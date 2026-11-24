@@ -282,6 +282,8 @@ struct AgentForm {
     sprite: Sprite,
     /// The avatar picker, open over the form (enter on the avatar rows).
     picker: Option<crate::picker::Picker>,
+    /// The color picker, open over the form (enter on the color row).
+    colorpick: Option<crate::colorpick::ColorPick>,
     field: usize,
     save: bool,
     error: Option<String>,
@@ -330,7 +332,7 @@ impl AgentForm {
         let mut prompt = TextArea::new(false, "standing instructions: role, focus, rules (system prompt)");
         let mut opts: Vec<(Option<String>, String)> = vec![(None, "none".into())];
         opts.extend(styles.iter().map(|s| (Some(s.id.clone()), s.name.clone())));
-        let (mut color, mut mode) = (4, 0);
+        let (mut color, mut mode) = (0, 0);
         let mut models: Vec<String> = std::iter::once("default".to_string()).chain(crate::config::models()).collect();
         let mut model = 0;
         let effort = agents::effort().and_then(|e| agents::EFFORTS.iter().position(|x| *x == e)).unwrap_or(0);
@@ -348,7 +350,7 @@ impl AgentForm {
             } else {
                 harness.set_text(&a.harness_model());
             }
-            color = a.color.as_deref().and_then(|c| agents::COLORS.iter().position(|x| *x == c)).unwrap_or(3);
+            color = a.color.as_deref().and_then(agents::color_index).unwrap_or(0);
             mode = agents::MODES.iter().position(|m| *m == a.mode).unwrap_or(0);
         } else {
             harness.set_text("claude");
@@ -375,6 +377,7 @@ impl AgentForm {
             style,
             styles: opts,
             picker: None,
+            colorpick: None,
             sprite,
             field: 0,
             save: true,
@@ -3763,6 +3766,19 @@ impl App {
             Modal::Agent(mut form) => {
                 let next = |f: usize| (f + 1) % FORM_FIELDS;
                 let prev = |f: usize| (f + FORM_FIELDS - 1) % FORM_FIELDS;
+                // the color picker: its keys first
+                if let Some(p) = form.colorpick.as_mut() {
+                    match p.key(k) {
+                        crate::colorpick::Act::None => {}
+                        crate::colorpick::Act::Close => form.colorpick = None,
+                        crate::colorpick::Act::Take(c) => {
+                            form.color = c;
+                            form.colorpick = None;
+                        }
+                    }
+                    self.modal = Some(Modal::Agent(form));
+                    return;
+                }
                 // the avatar picker: its keys first
                 if let Some(p) = form.picker.as_mut() {
                     match p.key(k) {
@@ -3800,6 +3816,7 @@ impl App {
                     KeyCode::Down if k.modifiers.is_empty() && form.text().is_some_and(|t| t.on_last_row()) => form.field = next(form.field),
                     KeyCode::Up if k.modifiers.is_empty() && form.text().is_some_and(|t| t.on_first_row()) => form.field = prev(form.field),
                     KeyCode::Char('r') if !ctrl && matches!(form.field, F_SET | F_SPRITE) => form.random_sprite(),
+                    KeyCode::Enter if form.field == F_COLOR => form.colorpick = Some(crate::colorpick::ColorPick::new(form.color)),
                     KeyCode::Enter if matches!(form.field, F_SET | F_SPRITE) => form.picker = Some(crate::picker::Picker::new(&form.sprite)),
                     KeyCode::Enter if form.field == F_BUTTONS => {
                         if form.save {
@@ -3943,6 +3960,14 @@ impl App {
         let down = matches!(m.kind, MouseEventKind::Down(MouseButton::Left));
         if let Some(Modal::Agent(form)) = &mut self.modal {
             // harness / model: a click opens the dropdown; an open one takes the click
+            // the color picker: a click on a swatch takes it, 0 click through to the form
+            if let Some(p) = form.colorpick.as_mut() {
+                if down && let crate::colorpick::Act::Take(c) = p.click(at) {
+                    form.color = c;
+                    form.colorpick = None;
+                }
+                return;
+            }
             let opens = if down && form.pick.is_none() { [F_HARNESS, F_MODEL].into_iter().find(|&i| form.areas[i].contains(at)) } else { None };
             if down && (form.pick.is_some() || opens.is_some()) {
                 let Some(Modal::Agent(mut form)) = self.modal.take() else { return };
@@ -5158,17 +5183,41 @@ impl App {
                     let ta = if i == 0 { &mut form.name } else { &mut form.harness };
                     ta.render(f, Rect { x: vr.x + 1, width: vr.width.saturating_sub(2), ..vr }, on);
                 }
+                F_COLOR => f.render_widget(Paragraph::new(crate::colorpick::row(form.color, on)), vr),
                 _ => {
                     let labels: Vec<(String, Style)> = match i {
                         F_MODEL => form.models.iter().map(|m| (m.clone(), theme::text())).collect(),
                         F_EFFORT => agents::EFFORTS.iter().map(|e| (e.to_string(), theme::text())).collect(),
-                        F_COLOR => agents::COLORS.iter().map(|c| (c.to_string(), Style::default().fg(agents::color(Some(c))))).collect(),
                         F_MODE => agents::MODES.iter().map(|m| (m.to_string(), theme::text())).collect(),
                         _ => form.styles.iter().map(|(_, n)| (n.clone(), theme::text())).collect(),
                     };
                     let cur = [form.model, form.effort, form.color, form.mode, form.style][i - F_MODEL];
-                    let mut spans = vec![Span::styled(if on { "‹" } else { " " }, theme::accent())];
-                    for (j, (l, st)) in labels.into_iter().enumerate() {
+                    let labels_len = labels.len();
+                    // more labels than room (23 colors): a window that keeps the current one in view
+                    let room = (vr.width as usize).saturating_sub(4);
+                    let w = |j: usize| labels[j].0.width() + 2;
+                    let (mut lo, mut hi) = (cur.min(labels.len().saturating_sub(1)), cur.min(labels.len().saturating_sub(1)) + 1);
+                    let mut used = if labels.is_empty() { 0 } else { w(lo) };
+                    loop {
+                        let mut grew = false;
+                        if hi < labels.len() && used + w(hi) <= room {
+                            used += w(hi);
+                            hi += 1;
+                            grew = true;
+                        }
+                        if lo > 0 && used + w(lo - 1) <= room {
+                            lo -= 1;
+                            used += w(lo);
+                            grew = true;
+                        }
+                        if !grew {
+                            break;
+                        }
+                    }
+                    let hi = hi.min(labels.len());
+                    let more = lo > 0 || hi < labels.len();
+                    let mut spans = vec![Span::styled(if on || lo > 0 { "‹" } else { " " }, if on { theme::accent() } else { theme::muted() })];
+                    for (j, (l, st)) in labels.into_iter().enumerate().skip(lo).take(hi - lo) {
                         let st = if j == cur {
                             let st = st.add_modifier(Modifier::BOLD);
                             if on { st.bg(theme::pal().surface0) } else { st }
@@ -5177,7 +5226,7 @@ impl App {
                         };
                         spans.push(Span::styled(format!(" {l} "), st));
                     }
-                    spans.push(Span::styled(if on { "›" } else { "" }, theme::accent()));
+                    spans.push(Span::styled(if on || (more && hi < labels_len) { "›" } else { "" }, if on { theme::accent() } else { theme::muted() }));
                     f.render_widget(Paragraph::new(Line::from(spans)), vr);
                 }
             }
@@ -5265,6 +5314,10 @@ impl App {
             let color = agents::color(Some(agents::COLORS[form.color]));
             if let Some(p) = form.picker.as_mut() {
                 p.render(f, inner, color);
+            }
+            if let Some(p) = form.colorpick.as_mut() {
+                let name = form.name.text().trim().to_string();
+                p.render(f, inner, &name, &form.sprite);
             }
         }
     }
@@ -6234,6 +6287,37 @@ mod render_tests {
         assert_eq!(a.rows.len(), 0, "filter \"hi\" matches 0 notes");
         key(&mut a, KeyCode::Char('z'), KeyModifiers::CONTROL);
         assert!(!a.rows.is_empty(), "undo rebuilds the list");
+    }
+
+    #[test]
+    fn agent_form_enter_opens_the_color_picker() {
+        let mut a = app();
+        a.run(Act::NewAgent);
+        let form = |a: &App| match &a.modal {
+            Some(Modal::Agent(f)) => (f.colorpick.is_some(), f.color),
+            _ => panic!("agent form closed"),
+        };
+        if let Some(Modal::Agent(f)) = &mut a.modal {
+            f.field = F_COLOR;
+        }
+        assert_eq!(form(&a), (false, 0));
+        key(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert!(form(&a).0, "enter: the picker");
+        let screen = dump(&mut a, 120, 42);
+        println!("--- color picker\n{screen}");
+        for c in agents::COLORS {
+            assert!(screen.contains(c), "{c}: every color at once");
+        }
+        // → →: the 3rd; enter: taken
+        key(&mut a, KeyCode::Right, KeyModifiers::NONE);
+        key(&mut a, KeyCode::Right, KeyModifiers::NONE);
+        key(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(form(&a), (false, 2));
+        // esc: the color stays
+        key(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        key(&mut a, KeyCode::Down, KeyModifiers::NONE);
+        key(&mut a, KeyCode::Esc, KeyModifiers::NONE);
+        assert_eq!(form(&a), (false, 2));
     }
 
     #[test]

@@ -8,6 +8,7 @@ mod app;
 mod ask;
 mod attach;
 mod cards;
+mod colorpick;
 mod changes;
 mod chatsearch;
 mod background;

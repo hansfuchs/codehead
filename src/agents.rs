@@ -9,8 +9,64 @@ use ratatui::text::{Line, Span};
 use crate::engine::{client, roster, store};
 use crate::theme;
 
-/// Agent colors. 0 yellow: yellow is a blocked agent (a question waits on the owner).
-pub const COLORS: [&str; 6] = ["red", "orange", "green", "blue", "purple", "gray"];
+/// Agent colors: soft pastels of every hue that sit well next to the lavender accent, after
+/// 90s alpine fleece (sage, mint, glacier, raspberry, butter blocks on lilac). Truecolor RGB: terminal palettes remap named colors.
+/// 0 yellow: yellow is a blocked agent (a question waits on the owner).
+pub const PALETTE: [(&str, (u8, u8, u8)); 23] = [
+    ("lavender", (184, 166, 255)),
+    ("lilac", (214, 172, 240)),
+    ("periwinkle", (152, 172, 246)),
+    ("sky", (128, 190, 238)),
+    ("glacier", (160, 208, 240)),
+    ("ice", (176, 222, 230)),
+    ("aqua", (126, 212, 206)),
+    ("teal", (100, 186, 176)),
+    ("mint", (164, 228, 194)),
+    ("jade", (118, 202, 152)),
+    ("sage", (162, 196, 148)),
+    ("fern", (138, 184, 112)),
+    ("moss", (182, 202, 124)),
+    ("lime", (206, 228, 146)),
+    ("sand", (228, 204, 170)),
+    ("apricot", (246, 182, 134)),
+    ("peach", (250, 166, 144)),
+    ("coral", (244, 140, 134)),
+    ("raspberry", (234, 120, 158)),
+    ("rose", (242, 160, 188)),
+    ("blush", (248, 194, 210)),
+    ("orchid", (230, 150, 214)),
+    ("slate", (152, 164, 190)),
+];
+
+/// The color names, in picker order.
+pub const COLORS: [&str; 23] = {
+    let mut out = [""; 23];
+    let mut i = 0;
+    while i < 23 {
+        out[i] = PALETTE[i].0;
+        i += 1;
+    }
+    out
+};
+
+/// Old color names (roster files before the pastels) → their pastel.
+fn legacy(name: &str) -> &str {
+    match name {
+        "red" => "raspberry",
+        "orange" => "apricot",
+        "green" => "sage",
+        "blue" => "glacier",
+        "purple" => "lavender",
+        "gray" | "grey" => "slate",
+        n => n,
+    }
+}
+
+/// The picker index of color NAME (old names too).
+pub fn color_index(name: &str) -> Option<usize> {
+    let n = legacy(name);
+    COLORS.iter().position(|c| *c == n)
+}
 pub const MODES: [&str; 4] = ["autopilot", "edits", "supervised", "plan"];
 /// Claude Code effort levels (`claude --effort`). "default": key unset, Claude Code decides.
 pub const EFFORTS: [&str; 6] = ["default", "low", "medium", "high", "xhigh", "max"];
@@ -152,15 +208,13 @@ pub struct Use {
 
 /// Agent colors.
 pub fn color(name: Option<&str>) -> Color {
-    match name {
-        Some("purple") => Color::Magenta,
-        Some("red") => Color::Red,
-        Some("green") => Color::Green,
-        Some("blue") => Color::Blue,
-        Some("gray") => Color::Gray,
-        Some("orange") => Color::Indexed(208),
+    match name.and_then(color_index) {
+        Some(i) => {
+            let (r, g, b) = PALETTE[i].1;
+            Color::Rgb(r, g, b)
+        }
         // yellow (gone: the blocked color), unknown: the accent
-        _ => theme::pal().accent,
+        None => theme::pal().accent,
     }
 }
 
@@ -523,6 +577,21 @@ pub fn sync(_all: &[Agent], _styles: &[crate::styles::Style], _global: Option<&s
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn colors_are_rgb_distinct_and_old_names_map() {
+        use super::*;
+        assert!(COLORS.len() >= 20);
+        assert!(COLORS.iter().all(|c| c.len() <= 10), "names fit the 10 columns of a swatch");
+        let mut seen = std::collections::HashSet::new();
+        for (n, rgb) in PALETTE {
+            assert!(seen.insert(rgb), "{n}: duplicate rgb");
+            assert!(matches!(color(Some(n)), Color::Rgb(..)), "{n}: not truecolor");
+        }
+        assert_eq!(color(Some("purple")), color(Some("lavender")));
+        assert_eq!(color_index("red"), color_index("raspberry"));
+        assert_eq!(color(Some("nope")), theme::pal().accent);
+    }
+
     use super::*;
 
     #[test]

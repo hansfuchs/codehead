@@ -208,7 +208,7 @@ impl Wizard {
             let k = (self.rand() % names.len().max(1) as u64) as usize;
             let name = if names.is_empty() { format!("AGENT{i}") } else { names.remove(k).to_string() };
             let avatar = self.random_avatar();
-            let color = crate::agents::COLORS[(i + self.preset) % 5];
+            let color = crate::agents::COLORS[(i * 5 + self.preset * 3) % crate::agents::COLORS.len()];
             let harness = if *role == Role::Reviewer { second } else { first };
             let spawn = self.spawn();
             self.crew.push(Member { name, role: *role, harness, avatar, color, spawn });
