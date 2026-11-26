@@ -93,7 +93,10 @@ pub(crate) fn start_at(threads: PathBuf) {
         let _ = os_tx.send(message);
     };
 
-    let watcher = match notify::recommended_watcher(handler) {
+    // 0 access events: each git read opens the index, its open event → 1 more read, in a loop
+    let config = notify::Config::default().with_event_kinds(notify::EventKindMask::CORE);
+
+    let watcher = match notify::RecommendedWatcher::new(handler, config) {
         Ok(watcher) => watcher,
         Err(event) => {
             crate::engine::trace(&format!("watch: {event}"));
