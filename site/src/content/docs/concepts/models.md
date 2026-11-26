@@ -98,39 +98,10 @@ its last messages). Else codehead resumes the agent when the window resets.
 
 ## Local models for agents
 
-An agent on a local model: harness `opencode`, model `<endpoint>/<model>`. codehead writes the
-OpenCode provider config itself (OpenCode 1.x and 2.x formats) and points `OPENCODE_CONFIG` at it:
-0 OpenCode config to edit.
-
-### OpenCode + llama.cpp
-
-1. Start `llama-server` with an alias and tool calls on:
-
-   ```sh
-   llama-server --model model.gguf --alias local-model --host 127.0.0.1 --port 8080 --jinja --n-gpu-layers 999 --ctx-size 131072
-   ```
-
-2. The agent, `local.toml` in the agents dir:
-
-   ```toml
-   harness = "opencode"
-   model = "llamacpp/local-model"
-   ```
-
-The same for every endpoint: `ollama/qwen3-coder:30b`, `lmstudio/openai/gpt-oss-20b`,
-`gpu/Qwen/Qwen3-Coder-30B-A3B-Instruct`. The model dropdown of the agent form lists the models of
-every endpoint that answers.
-
-What codehead sets for such an agent:
-
-- the provider: the endpoint's URL, its key (`{env:CODEHEAD_API_KEY_<NAME>}`), the model with
-  tool calls on.
-- the context window: llama.cpp's `n_ctx` (`/props`); output limit 1/8 of it, max. 8192. Other
-  servers: OpenCode's default.
-- the MCP servers (codehead's own, the agent's) in the same file with `codemode: false`: the
-  tools go to the model as tools. Behind OpenCode's Code Mode (`execute`), local models write
-  broken calls.
-- your own `OPENCODE_CONFIG`, when set, wins: codehead writes 0 file then.
+An agent on a local model: harness `opencode`, model `<endpoint>/<model>`
+(`llamacpp/local-model`). codehead writes the OpenCode provider config itself: 0 OpenCode config
+to edit. The walkthrough, what codehead writes, troubleshooting:
+[local agents with OpenCode](/docs/guides/local-agents/).
 
 ### Goose, Oh My Pi
 
