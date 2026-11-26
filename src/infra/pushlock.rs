@@ -120,23 +120,26 @@ pub(crate) fn shim_dir() -> PathBuf {
     crate::engine::data_dir().join("shim")
 }
 
-/// The shim in place: `<shim dir>/git` → this binary (a new binary after an update: the link
-/// follows).
+/// The shims in place: `<shim dir>/git` and `<shim dir>/gh` → this binary (a new binary after
+/// an update: the links follow).
 pub(crate) fn install() {
     let Ok(exe) = std::env::current_exe() else { return };
     let dir = shim_dir();
-    let link = dir.join("git");
 
-    if std::fs::read_link(&link).is_ok_and(|target| target == exe) {
-        return;
-    }
+    for name in ["git", "gh"] {
+        let link = dir.join(name);
 
-    let _ = std::fs::create_dir_all(&dir);
-    let tmp = dir.join(format!(".git-{}", std::process::id()));
-    let _ = std::fs::remove_file(&tmp);
+        if std::fs::read_link(&link).is_ok_and(|target| target == exe) {
+            continue;
+        }
 
-    if std::os::unix::fs::symlink(&exe, &tmp).is_ok() {
-        let _ = std::fs::rename(&tmp, &link);
+        let _ = std::fs::create_dir_all(&dir);
+        let tmp = dir.join(format!(".{name}-{}", std::process::id()));
+        let _ = std::fs::remove_file(&tmp);
+
+        if std::os::unix::fs::symlink(&exe, &tmp).is_ok() {
+            let _ = std::fs::rename(&tmp, &link);
+        }
     }
 }
 
@@ -151,18 +154,30 @@ pub(crate) fn path_with_shim() -> OsString {
 
 /// The real git: the 1st `git` on PATH that is no codehead shim.
 pub(crate) fn real_git() -> Option<PathBuf> {
+    real_bin("git")
+}
+
+/// The 1st BIN on PATH that is no codehead shim (this one's or another codehead's).
+pub(crate) fn real_bin(bin: &str) -> Option<PathBuf> {
     let me = std::env::current_exe().ok().and_then(|exe| exe.canonicalize().ok());
     let shim = shim_dir();
     let path = std::env::var_os("PATH")?;
 
     std::env::split_paths(&path)
         .filter(|dir| *dir != shim)
-        .map(|dir| dir.join("git"))
+        .map(|dir| dir.join(bin))
         .find(|candidate| {
             let resolved = candidate.canonicalize().ok();
 
+            // another codehead's shim (an agent's PATH holds the owner's): no real BIN either
+            let shim_of_codehead = resolved
+                .as_deref()
+                .and_then(Path::file_name)
+                .is_some_and(|name| name == "codehead");
+
             resolved.is_some()
                 && resolved != me
+                && !shim_of_codehead
                 && std::fs::metadata(candidate).is_ok_and(|meta| {
                     use std::os::unix::fs::PermissionsExt;
                     meta.is_file() && meta.permissions().mode() & 0o111 != 0
@@ -209,6 +224,11 @@ pub(crate) fn shim_main() -> ! {
     };
 
     let (globals, sub) = split_args(&args);
+
+    // in the sandbox: the calls that need the owner's keys run in the host
+    if crate::infra::shim_forward::forwarded("git", sub.as_deref()) {
+        crate::infra::shim_forward::forward("git", &args);
+    }
 
     if sub.as_deref() != Some("push") {
         let error = Command::new(&git).args(&args).exec();

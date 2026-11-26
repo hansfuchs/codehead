@@ -37,6 +37,8 @@ pub(crate) struct Agent {
     pub prompt: Option<String>,
     /// Last activity on any thread, in seconds since the epoch.
     pub last_seen: Option<i64>,
+    /// Its file says `sandbox = "off"`.
+    pub unsandboxed: bool,
 }
 
 impl Agent {
@@ -103,6 +105,7 @@ fn from_roster(record: &roster::Agent, seen: &HashMap<String, i64>) -> Agent {
         mode: record.mode.clone(),
         prompt: (!text.is_empty()).then_some(text),
         last_seen: seen.get(&record.name).copied(),
+        unsandboxed: record.sandbox.as_deref() == Some("off"),
     }
 }
 

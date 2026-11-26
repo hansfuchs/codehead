@@ -14,6 +14,8 @@ pub(crate) mod mcp_list;
 pub(crate) mod models;
 pub(crate) mod portless;
 pub(crate) mod pushlock;
+pub(crate) mod sandbox;
+pub(crate) mod shim_forward;
 pub(crate) mod skills;
 pub(crate) mod stray_paths;
 pub(crate) mod styles;

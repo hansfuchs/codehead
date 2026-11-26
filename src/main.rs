@@ -175,7 +175,9 @@ engine:  codehead runs the agents itself. 1 host process per thread (codehead ho
          harness session per agent and resumes it on the agent's next message. harnesses: claude
          (claude -p, stream-json), codex, opencode, goose, cursor, pi, omp, devin, grok, kimi, amp,
          hermes, openclaw (Agent Client Protocol; $CODEHEAD_ACP_<NAME> or `command` in the agent
-         file: another command). ACP autopilot: guarded commands (force push, sudo, …) still ask. records: ~/.local/share/codehead/threads/<id>/ (thread.json,
+         file: another command). every harness runs in an OS sandbox (bwrap / Seatbelt; setting sandbox: os | off):
+         0 ~/.ssh, writes in its worktree; git push and gh pr run in the host. ACP autopilot: guarded commands
+         (force push, sudo, …) still ask. records: ~/.local/share/codehead/threads/<id>/ (thread.json,
          events.jsonl; $CODEHEAD_HOME). agents: ~/.config/codehead/agents/<name>.toml.
          sockets: $XDG_RUNTIME_DIR/codehead. logs: ~/.local/share/codehead/logs.
          codehead ctl <thread> '<json>': 1 command to a thread's host (scripts).
@@ -258,6 +260,21 @@ fn main() {
         crate::infra::pushlock::shim_main();
     }
 
+    // called as `gh` (the shim): in the sandbox, PR calls go to the host
+    if std::env::args_os()
+        .next()
+        .is_some_and(|arg0| Path::new(&arg0).file_name().is_some_and(|name| name == "gh"))
+    {
+        crate::infra::shim_forward::gh_main();
+    }
+
+    // the proxy bridge inside a sandbox with 0 network: before any write to the data dir
+    if std::env::args().nth(1).as_deref() == Some("sandbox-bridge") {
+        let args: Vec<String> = std::env::args().skip(2).collect();
+
+        crate::infra::sandbox::bridge_main(&args);
+    }
+
     engine::trace("main");
     crate::infra::pushlock::install();
     enable_artifacts();
@@ -268,6 +285,7 @@ fn main() {
     let args = parse();
 
     crate::infra::update::spawn_check();
+    crate::infra::sandbox::probe_soon();
     crate::screens::application::start(args);
 }
 

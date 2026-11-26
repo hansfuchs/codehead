@@ -316,6 +316,29 @@ fn handle_control_request(agent: &String, id: String, req: serde_json::Value, ho
     }
 }
 
+impl Host {
+    /// GATE as an ask in the thread view: a command ask with its why; the owner's answer goes
+    /// to the waiting call (`command_answer`).
+    pub(crate) fn open_gate(&mut self, gate: super::Gate) {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let count = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let id = format!("gate-{}-{count}", crate::engine::now_ms());
+        let input = json!({"command": gate.command, "description": gate.why});
+
+        self.log(
+            Some(&gate.agent),
+            Kind::Ask {
+                id: id.clone(),
+                tool: "Bash".into(),
+                input: input.clone(),
+            },
+        );
+        self.asks
+            .insert(id.clone(), (gate.agent, json!({"gate": true, "input": input})));
+        self.gates.insert(id, gate.answer);
+    }
+}
+
 fn collect_open_turns(open: &mut Vec<String>, host: &Host) {
     for event in store::events(&host.id) {
         let Some(agent) = event.agent else { continue };

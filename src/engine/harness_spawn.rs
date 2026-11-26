@@ -26,10 +26,20 @@ pub(crate) fn json_lines(reader: impl std::io::Read, mut handle: impl FnMut(Valu
         }
     }
 }
-/// Spawn options of a harness process: its own process group (a kill reaches its children).
-pub(crate) fn harness_command(bin: &str, spec: &Spec) -> Command {
+/// Spawn options of a harness process: its own process group (a kill reaches its children), in
+/// the thread's OS sandbox when on (`engine::sandbox_policy`); the policy, if so.
+pub(crate) fn harness_command(
+    bin: &str,
+    spec: &Spec,
+    harness: &crate::engine::harnesses::Harness,
+) -> (Command, Option<crate::infra::sandbox::Policy>) {
     use std::os::unix::process::CommandExt;
-    let mut command = Command::new(bin);
+    let confined = crate::engine::sandbox_policy::of(spec, harness);
+
+    let mut command = match &confined {
+        Some((backend, policy)) => crate::infra::sandbox::command(backend, policy, bin, spec.exe),
+        None => Command::new(bin),
+    };
 
     command
         .current_dir(spec.dir)
@@ -69,11 +79,17 @@ pub(crate) fn harness_command(bin: &str, spec: &Spec) -> Command {
         }
     }
 
-    command
+    (command, confined.map(|(_, policy)| policy))
 }
 /// Claude Code's arguments. SERVERS: the agent's codehead MCP servers (`servers::claude_config`),
 /// ALLOW: their tool prefixes that run without an ask.
-pub(crate) fn args(spec: &Spec, servers: serde_json::Map<String, Value>, allow: &[String]) -> Vec<String> {
+/// NATIVE: Claude Code's own sandbox settings (`claude_sandbox`), when on.
+pub(crate) fn args(
+    spec: &Spec,
+    servers: serde_json::Map<String, Value>,
+    allow: &[String],
+    native: Option<&Value>,
+) -> Vec<String> {
     let mut all = serde_json::Map::new();
 
     all.insert(
@@ -87,7 +103,7 @@ pub(crate) fn args(spec: &Spec, servers: serde_json::Map<String, Value>, allow: 
     );
     all.extend(servers.into_iter().filter(|(key, _)| key != "codehead"));
     let mcp = json!({ "mcpServers": all });
-    let arguments: Vec<String> = [
+    let mut arguments: Vec<String> = [
         "-p",
         "--input-format",
         "stream-json",
@@ -112,6 +128,10 @@ pub(crate) fn args(spec: &Spec, servers: serde_json::Map<String, Value>, allow: 
     ]
     .map(String::from)
     .to_vec();
+
+    if let Some(settings) = native {
+        arguments.extend(["--settings".into(), settings.to_string()]);
+    }
 
     append_session_arguments(spec, allow, arguments)
 }
@@ -204,15 +224,14 @@ pub(crate) fn spawn_codex(
     harness: &crate::engine::harnesses::Harness,
     tx: Sender<(String, Out)>,
 ) -> Result<Session, String> {
-    let mut child = harness_command("codex", spec)
-        .arg("app-server")
-        .spawn()
-        .map_err(|error| {
-            format!(
-                "{} (codex app-server): {error}. install: {}",
-                harness.label, harness.install
-            )
-        })?;
+    let (mut command, policy) = harness_command("codex", spec, harness);
+
+    let mut child = command.arg("app-server").spawn().map_err(|error| {
+        format!(
+            "{} (codex app-server): {error}. install: {}",
+            harness.label, harness.install
+        )
+    })?;
 
     let stdin = child.stdin.take().ok_or("0 stdin")?;
     let stdout = child.stdout.take().ok_or("0 stdout")?;
@@ -236,12 +255,11 @@ pub(crate) fn spawn_codex(
         model: own_or_harness(spec.agent.model.as_deref(), harness.name, "model"),
         effort: own_or_harness(spec.agent.effort.as_deref(), harness.name, "effort"),
         instructions: spec.system.to_string(),
-        config: json!({"mcp_servers": crate::engine::codex::mcp_config(&spec.exe.display().to_string(), &env, &servers)}),
-        sandbox: if spec.agent.mode == "plan" {
-            "read-only"
-        } else {
-            "danger-full-access"
-        },
+        config: json!({
+            "mcp_servers": crate::engine::codex::mcp_config(&spec.exe.display().to_string(), &env, &servers),
+            "sandbox_workspace_write": crate::engine::sandbox_policy::codex_workspace(policy.as_ref(), spec.extra),
+        }),
+        sandbox: crate::engine::sandbox_policy::codex_sandbox(spec.agent, policy.is_some()),
     };
 
     let conn = crate::engine::codex::start(stdin, stdout, tail, setup, spec.agent.name.clone(), tx);
@@ -297,7 +315,7 @@ pub(crate) fn spawn_acp(
     let bin = cmd.first().ok_or("empty ACP command")?;
 
     let model = own_or_harness(spec.agent.model.as_deref(), harness.name, "model");
-    let mut command = harness_command(bin, spec);
+    let (mut command, _) = harness_command(bin, spec, harness);
     let mut setup = acp_setup(spec, harness);
 
     // an OpenCode agent on an endpoint's model (`llamacpp/local-model`): codehead's provider
@@ -342,8 +360,11 @@ pub(crate) fn spawn_claude(spec: &Spec, tx: Sender<(String, Out)>) -> Result<Ses
     let (entries, env, errors) = crate::engine::servers::claude_config(&servers);
 
     report_mcp_errors("claude", &errors, &tx, &spec.agent.name);
-    let mut child = harness_command("claude", spec)
-        .args(args(spec, entries, &allow))
+    let harness = crate::engine::harnesses::get("claude").ok_or("0 claude harness")?;
+    let (mut command, policy) = harness_command("claude", spec, harness);
+    let native = policy.as_ref().and_then(crate::engine::sandbox_policy::claude_sandbox);
+    let mut child = command
+        .args(args(spec, entries, &allow, native.as_ref()))
         // secrets of the MCP servers: `${CODEHEAD_MCP_<n>}` in the config, the values here
         .envs(env)
         // Claude Code leaves the Artifact tools out of SDK sessions without this

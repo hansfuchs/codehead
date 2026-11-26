@@ -21,6 +21,7 @@ Run the tests before you report done.
 sprite = { id = "geob:22 speed=0.5", rows = ["⣀⣤⡴⣶⣵⣄⡀", "⣿⢀⠎⠘⡄⠉⣹", "⢿⡧⠤⠤⢵⣴⢻", " ⠙⢄⡴⠾⠛⠁"] }
 skills = ["review"]       # optional: the skills it loads
 command = "npx pi-acp"    # optional, ACP harnesses: another command
+sandbox = "off"           # optional: this agent runs 0 sandbox (card: ⚠ unsandboxed)
 ```
 
 On an ACP harness, `model` goes to the agent as its model id (`session/set_model`), and the
@@ -46,6 +47,39 @@ publishing, dropped databases and the like.
 
 Questions show up in the [thread view](/docs/concepts/thread-view/). codehead's own tools
 (`send`, `agents`, `thread`, …) never ask.
+
+## Sandbox
+
+Agents never see your SSH keys. Every harness process runs in an OS sandbox, in every mode
+(setting `sandbox = "os"`, the default): bubblewrap on Linux, Seatbelt on macOS.
+
+| | Agents may | Agents never |
+| --- | --- | --- |
+| Write | the thread's worktree and its other checkouts, their git dirs, temp, the harness's own state (`~/.claude`, `~/.codex`, …), tool caches (`~/.cache`, `~/.cargo`, `~/.npm`, …) | your home, the main checkout, other repos, `.git/config` and `.git/hooks`, programs in the caches (`~/.cargo/bin`, …) |
+| Read | the rest of the file system | `~/.ssh`, `~/.aws`, `~/.config/gh`, `~/.gnupg`, `~/.kube`, `~/.netrc`, registry tokens, other repos and other threads' worktrees, `.env*` outside the worktree |
+| Network | every host (`network = "on"`) | with `network = "allow"`: other hosts than `network_allow` |
+
+- **Credentials stay outside.** `git push`, `fetch`, `pull`, `ls-remote` and `gh pr`,
+  `issue`, `run`, `api` (reads only) go from the sandbox to the thread's host, which runs them
+  with your keys: only in a checkout of the thread, only to a configured remote, 0 hooks.
+  Everything else of `gh` has 0 token in the sandbox.
+- **Native sandboxes stay on.** Codex runs with `workspace-write` (`read-only` in plan mode).
+  Claude Code's own sandbox (`sandbox.enabled`, `failIfUnavailable`) runs inside codehead's on
+  Linux when `socat` is installed. macOS refuses a sandbox inside Seatbelt: there, only
+  codehead's.
+- **The guard stays.** The guarded commands of ACP agents still wait for you.
+- **The card says so.** `⛨ os` next to the agent's name on its card: sandboxed. `⚠ unsandboxed` in yellow:
+  `sandbox = "off"`, or 0 bubblewrap / Seatbelt on the machine.
+
+- **`.git/config` stays read only in the sandbox.** A key like `core.fsmonitor` or
+  `core.sshCommand` would run its program at your next `git` call, outside the sandbox. So
+  `git config` and `git remote` go to the host: reads and `user.*`, `branch.*`, `push.*`,
+  `pull.*` run at once; every other change (`core.*`, `alias.*`, `remote add`, `set-url`, …)
+  waits for your yes in the thread view. `--global`, `--system`, `--file` and `-e` never run.
+
+An agent that needs more: `sandbox_write` and `sandbox_deny` in the
+[configuration](/docs/reference/configuration/), or `sandbox = "off"` in its file (only
+that agent; its card shows `⚠ unsandboxed`). Keep such an agent for setup work.
 
 ## Avatars
 

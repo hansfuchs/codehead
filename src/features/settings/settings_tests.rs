@@ -88,11 +88,11 @@ fn keyboard_entry_starts_before_existing_field_text() {
 #[test]
 fn fields_sit_in_groups_under_a_heading() {
     let (directory, mut form) = fixture("groups");
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(90, 160)).unwrap();
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(90, 180)).unwrap();
 
     terminal.draw(|frame| form.draw(frame, frame.area(), true)).unwrap();
     let buffer = terminal.backend().buffer().clone();
-    let lines: Vec<String> = (0..160)
+    let lines: Vec<String> = (0..180)
         .map(|y| (0..90).map(|x| buffer[(x, y)].symbol()).collect::<String>())
         .collect();
 
@@ -109,6 +109,7 @@ fn fields_sit_in_groups_under_a_heading() {
         "new threads ─",
         "thread view ─",
         "side jobs ─",
+        "sandbox ─",
         "keys ─",
         "colors ─",
         "path aliases ─",
@@ -124,8 +125,9 @@ fn fields_sit_in_groups_under_a_heading() {
         ("agent", 1),
         ("thoughts", 2),
         ("reviewer", 3),
-        ("menu", 4),
-        ("scheme", 5),
+        ("network", 4),
+        ("menu", 5),
+        ("scheme", 6),
     ] {
         let y = at(field);
 
@@ -161,13 +163,13 @@ fn ctrl_d_and_the_reset_mark_set_a_field_back_to_its_default() {
     assert_eq!((saved.messages, saved.menu_key.as_deref()), (None, Some("ctrl+p")));
 
     // a click on ↺ of the scheme field
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(90, 100)).unwrap();
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(90, 160)).unwrap();
 
     terminal.draw(|frame| form.draw(frame, frame.area(), true)).unwrap();
     let (reset_row, _) = *form
         .rows
         .iter()
-        .find(|(_, hit)| *hit == Hit::Reset(20))
+        .find(|(_, hit)| *hit == Hit::Reset(25))
         .expect("↺ on the set scheme field");
 
     form.mouse(MouseEvent {
@@ -181,8 +183,8 @@ fn ctrl_d_and_the_reset_mark_set_a_field_back_to_its_default() {
     assert!(!form.rows.iter().any(|(_, hit)| *hit == Hit::Reset(7)));
 
     // an invalid value: 0 write, the error shows
-    form.focus = 21;
-    form.fields[21].set_text("red");
+    form.focus = 26;
+    form.fields[26].set_text("red");
     form.commit();
 
     assert!(form.error && form.status.contains("#RRGGBB"));
@@ -325,12 +327,12 @@ fn alias_box_draws_a_border_and_highlights_when_locked() {
     key(&mut form, KeyCode::Down);
     form.paste("~/docs/");
     key(&mut form, KeyCode::Enter);
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 140)).unwrap();
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 180)).unwrap();
 
     terminal.draw(|frame| form.draw(frame, frame.area(), true)).unwrap();
     let buffer = terminal.backend().buffer().clone();
     let line = |y: u16| (0..80).map(|x| buffer[(x, y)].symbol()).collect::<String>();
-    let top = (0..140)
+    let top = (0..180)
         .find(|&y| line(y).contains("alias 1 · enter: edit · d: delete"))
         .expect("highlighted box");
 

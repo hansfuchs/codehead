@@ -5,7 +5,7 @@ pub(super) const fn spec(key: &'static str, label: &'static str, help: &'static 
 }
 
 /// The plain fields, then the alias boxes.
-pub(super) const SPECS: [Spec; 37] = [
+pub(super) const SPECS: [Spec; 42] = [
     spec(
         "notes",
         "notes",
@@ -110,6 +110,36 @@ pub(super) const SPECS: [Spec; 37] = [
         "CODEHEAD_ENDPOINTS",
     ),
     spec(
+        "sandbox",
+        "sandbox",
+        "os: every agent's harness in bubblewrap (Linux) / Seatbelt (macOS), 0 ~/.ssh, writes only in its worktree · off: 0 sandbox",
+        "CODEHEAD_SANDBOX",
+    ),
+    spec(
+        "network",
+        "network",
+        "sandboxed agents: on (every host), or allow (only the hosts below, through codehead's proxy)",
+        "CODEHEAD_NETWORK",
+    ),
+    spec(
+        "network_allow",
+        "allowed hosts",
+        "network allow: hosts, space separated: crates.io *.npmjs.org .github.com (the harnesses' own APIs always pass)",
+        "",
+    ),
+    spec(
+        "sandbox_write",
+        "more writes",
+        "paths sandboxed agents also write in, space separated (worktree, temp, caches: always)",
+        "",
+    ),
+    spec(
+        "sandbox_deny",
+        "more hidden",
+        "paths 0 sandboxed agent reads, space separated (~/.ssh, ~/.aws, ~/.config/gh, other repos: always)",
+        "",
+    ),
+    spec(
         "keys.menu",
         "menu",
         "opens the menu: F7-F12, ctrl+<letter>, alt+<letter> (not 1 codehead binds already)",
@@ -179,7 +209,7 @@ pub(super) const SPECS: [Spec; 37] = [
 pub(crate) const PLAIN: usize = SPECS.len();
 
 /// Groups: the 1st field, the title, what the group sets.
-pub(super) const SECTIONS: [(usize, &str, &str); 6] = [
+pub(super) const SECTIONS: [(usize, &str, &str); 7] = [
     (
         0,
         "paths",
@@ -196,8 +226,9 @@ pub(super) const SECTIONS: [(usize, &str, &str); 6] = [
         "side jobs",
         "who runs codehead's own model calls: any harness, or an OpenAI-compatible server (llama.cpp, Ollama …)",
     ),
-    (18, "keys", "keys of every screen"),
-    (20, "colors", "a preset; a set field below overrides 1 of its colors"),
+    (18, "sandbox", "what agents may read, write and reach"),
+    (23, "keys", "keys of every screen"),
+    (25, "colors", "a preset; a set field below overrides 1 of its colors"),
 ];
 
 /// The alias group, after the plain fields.

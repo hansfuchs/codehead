@@ -60,6 +60,17 @@ enum Input {
     Pull(bool, String),
     /// The new thread's worktree: (its path, its port) or the error.
     Worktree(Result<(PathBuf, u16), String>),
+    /// A sandboxed agent's call that runs only after the owner's yes.
+    Gate(Gate),
+}
+
+/// A call of a sandboxed agent that waits for the owner (`remote_calls`): who, what, why, where
+/// the answer goes.
+pub(crate) struct Gate {
+    agent: String,
+    command: String,
+    why: String,
+    answer: Sender<bool>,
 }
 
 struct Live {
@@ -80,6 +91,8 @@ struct Host {
     sessions: HashMap<String, Live>,
     /// Open asks: request id → (agent, request).
     asks: HashMap<String, (String, Value)>,
+    /// Asks of sandboxed agents' calls (`Gate`): ask id → where the owner's answer goes.
+    gates: HashMap<String, Sender<bool>>,
     harness_tx: Sender<(String, Out)>,
     last: Instant,
     /// `stop` came: exit after its reply.
@@ -256,7 +269,8 @@ fn catch_signals() {
     }
 }
 
-fn serve(conn: UnixStream, tx: &Sender<Input>) {
+/// 1 connection to the host of thread ID.
+fn serve(conn: UnixStream, tx: &Sender<Input>, id: &str) {
     let Ok(mut writer) = conn.try_clone() else { return };
 
     for line in BufReader::new(conn).lines().map_while(Result::ok) {
@@ -265,6 +279,11 @@ fn serve(conn: UnixStream, tx: &Sender<Input>) {
             Ok(request) if request["op"] == "subscribe" => {
                 serve_subscription(tx, &mut writer);
                 return;
+            }
+            // a sandboxed agent's git push, gh pr …: here, outside the host loop (a push takes
+            // seconds)
+            Ok(request) if request["op"] == "remote" => {
+                crate::engine::remote_calls::run(id, &request, &|call, why| owner_says_yes(tx, call, why))
             }
             Ok(request) => match forward_command(tx, request) {
                 Some(reply) => reply,
@@ -277,6 +296,20 @@ fn serve(conn: UnixStream, tx: &Sender<Input>) {
             return;
         }
     }
+}
+
+/// CALL of a sandboxed agent as an ask in the thread (WHY on it): the owner's answer. 0 answer
+/// (the ask went with the turn, the host stopped): no.
+fn owner_says_yes(tx: &Sender<Input>, call: &crate::engine::remote_calls::Call, why: &str) -> bool {
+    let (answer, answered) = mpsc::channel();
+    let gate = Gate {
+        agent: call.agent.clone(),
+        command: call.command_line(),
+        why: why.to_string(),
+        answer,
+    };
+
+    tx.send(Input::Gate(gate)).is_ok() && answered.recv().unwrap_or(false)
 }
 
 fn forward_command(tx: &Sender<Input>, request: Value) -> Option<Value> {

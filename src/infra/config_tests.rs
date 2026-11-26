@@ -357,3 +357,17 @@ fn prices_parse_per_model_and_saves_keep_them() {
         assert!(parse(broken).is_err(), "{broken}");
     }
 }
+
+#[test]
+fn sandbox_takes_os_or_off_network_on_or_allow() {
+    let text = "sandbox = \"off\"\nnetwork = \"allow\"\nnetwork_allow = \"crates.io *.npmjs.org\"\n";
+
+    let file = parse(text).unwrap();
+
+    assert_eq!(file.sandbox.as_deref(), Some("off"));
+    assert_eq!(file.network.as_deref(), Some("allow"));
+    assert_eq!(file.network_allow.as_deref(), Some("crates.io *.npmjs.org"));
+    assert!(parse("sandbox = \"docker\"\n").is_err());
+    assert!(parse("network = \"off\"\n").is_err());
+    assert_eq!(defaults().sandbox.as_deref(), Some("os"));
+}

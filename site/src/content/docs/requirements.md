@@ -36,6 +36,20 @@ is installed and the command codehead runs.
 - **Terminal**: true color. The kitty keyboard protocol (kitty, Ghostty, WezTerm, foot, …)
   enables ⌘ shortcuts, `ctrl+enter` and undo / redo keys.
 
+## Sandbox
+
+Every agent's harness runs in an OS sandbox (setting `sandbox = "os"`, the default):
+
+- **Linux**: `bwrap` ([bubblewrap](https://github.com/containers/bubblewrap)), with
+  unprivileged user namespaces on (the default of most distros). `apt install bubblewrap`,
+  `dnf install bubblewrap`, `pacman -S bubblewrap`.
+- **macOS**: Seatbelt (`/usr/bin/sandbox-exec`), part of the OS.
+- **socat** (Linux, optional): Claude Code's own sandbox needs it. With it, Claude Code's
+  sandbox runs inside codehead's as a 2nd layer; without it, only codehead's.
+
+0 sandbox on the machine: the agents run, and every agent card shows `⚠ unsandboxed` in
+yellow. See [Agents → Sandbox](/docs/concepts/agents/#sandbox).
+
 ## Optional
 
 - **Clipboard** (Linux): `wl-clipboard` on Wayland, `xclip` or `xsel` on X11.

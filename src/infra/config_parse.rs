@@ -116,6 +116,8 @@ fn parse_scalar(file: &mut File, key: &str, value: &toml::Value) -> Result<(), S
             | "commit"
             | "handoff"
             | "workers"
+            | "sandbox"
+            | "network"
     ) {
         validate(key, &value)?;
     }
@@ -123,7 +125,9 @@ fn parse_scalar(file: &mut File, key: &str, value: &toml::Value) -> Result<(), S
     match key {
         "notes" | "home" | "device" | "repo" | "styles" | "agent" | "prefix" | "models" | "thoughts" | "messages"
         | "edits" | "editor" | "previews" | "ports" | "rank" | "classify" | "review" | "commit" | "handoff"
-        | "workers" | "endpoints" => file.set(key, Some(value)),
+        | "workers" | "endpoints" | "sandbox" | "network" | "network_allow" | "sandbox_write" | "sandbox_deny" => {
+            file.set(key, Some(value));
+        }
         _ => return Err(format!("unknown key {key}")),
     }
 

@@ -176,6 +176,18 @@ install_codehead() {
   done
   [ -n "$found_harness" ] || warn "0 harnesses on PATH (claude, codex, opencode, goose, …): https://codehead.sh/docs/requirements/"
 
+  # the agents' OS sandbox: bubblewrap on Linux (macOS: Seatbelt, built in)
+  if [ "$(uname -s)" = "Linux" ]; then
+    if ! command -v bwrap >/dev/null 2>&1; then
+      warn "bwrap not found: agents run unsandboxed (cards show ⚠ unsandboxed). Install bubblewrap: https://codehead.sh/docs/requirements/#sandbox"
+    elif bwrap --ro-bind / / --dev /dev --unshare-pid --proc /proc true >/dev/null 2>&1; then
+      good "bwrap: $(bwrap --version 2>/dev/null | head -1)"
+    else
+      warn "bwrap cannot start (user namespaces off?): agents run unsandboxed. https://codehead.sh/docs/requirements/#sandbox"
+    fi
+    command -v socat >/dev/null 2>&1 || warn "socat not found: Claude Code's own sandbox stays off (codehead's sandbox still runs)"
+  fi
+
   # portless: dev servers at https://<worktree>.<app>.localhost, 1 per worktree (needs Node 24+)
   if command -v portless >/dev/null 2>&1; then
     good "portless: $(portless --version 2>/dev/null | head -1)"
