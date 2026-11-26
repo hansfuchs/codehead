@@ -27,7 +27,8 @@ never write over each other.
 
 ```
 ~/.local/share/codehead/threads/<id>/
-  thread.json    title, task, dir, branch, projects, agents (lead first), session per agent, state
+  thread.json    title, task, dir, branch, projects, agents (lead first), session per agent, state,
+                 parent + relation (handoff, branch) + chain (the root's id)
   events.jsonl   1 JSON event per line, append only
 ```
 
@@ -72,7 +73,8 @@ codehead ctl 6a1f3c '{"op":"stop"}'
 
 The `>` command **branch** copies a thread: its events, agents and directory. Each agent's
 next session forks its Claude Code session (`--fork-session`), so the 2 threads go their own
-ways from there. Files are shared: same directory or worktree.
+ways from there. Files are shared: same directory or worktree. The copy joins the thread's
+[chain](#chains) (`relation` `branch`).
 
 ## Your edits
 
@@ -141,8 +143,27 @@ state of the code, failed approaches, open todos, how to run and test, owner pre
 codehead adds exact facts (branch, directory, ports, uncommitted files, last commits). The new
 thread keeps the worktree, branch, ports and agents, starts fresh sessions (any harness), and
 opens with the document as its prompt draft: edit it, add the next goal, send. `thread.json`
-`parent` names the old thread. The open review comments go on in the new thread; the facts
-list them, the chat stays behind.
+`parent` names the old thread (`relation` `handoff`). The open review comments go on in the new
+thread; the facts list them, the chat stays behind.
+
+The document stays short (max. 350 words): the agents ask the old thread's log for detail with
+the MCP tool `thread_read` instead of carrying it. A cheap model (`harness.claude.side`) reads
+the logs and answers the question; only the answer (~200–300 tokens) enters the agent's context.
+
+## Chains
+
+A handoff and a branch link the new thread to its `parent`. All threads of 1 root form a
+**chain** (`thread.json` `chain`: the root's id; older threads: found up their parents).
+Sub-threads stay out.
+
+- Thread lists: 1 card per chain, its newest thread on top, `N threads →` on its bottom border.
+  `→` unfolds the chain below it, a line in the left gutter: `┣━` handoff, `┣╍` branch, `start`
+  for the 1st thread; `←` folds it.
+- Thread view: the view bar shows the chain right of the title (`↑ 2 earlier · ⑂ 1 branch ·
+  continues <title>`); a click opens the menu's threads tab on the chain. `[` `]` in the chat
+  with an empty prompt: the chain's previous / next thread.
+- Filter: `chain:<id>` (any id of the chain).
+- Agents: `thread_read` reads the chain's logs by default.
 
 When an agent's context passes 40 % of its window, the thread view suggests a handoff once (a
 toast): a fresh thread with a short document costs less per turn than a long history.

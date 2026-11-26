@@ -2,7 +2,7 @@ use super::{Instant, KeyCode, KeyEvent, Outcome, View};
 
 type KeyHandler = fn(&mut View, KeyEvent) -> Option<bool>;
 
-const HANDLERS: [KeyHandler; 15] = [
+const HANDLERS: [KeyHandler; 16] = [
     View::key_global,
     View::key_focus,
     View::key_search,
@@ -14,6 +14,7 @@ const HANDLERS: [KeyHandler; 15] = [
     View::key_ask,
     View::key_prompt_dropdown,
     View::key_escape,
+    View::key_chain,
     View::key_copy,
     View::key_controls,
     View::key_scroll,

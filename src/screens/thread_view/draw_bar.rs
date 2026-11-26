@@ -41,11 +41,10 @@ impl View {
         };
 
         let room = usize::from(top.width.saturating_sub(4)).saturating_sub(used + link_w + badge_w + 1);
+        let title = crate::ui::thread_card::fit(&self.title, room);
 
-        spans.push(Span::styled(
-            format!("{} ", crate::ui::thread_card::fit(&self.title, room)),
-            theme::bold(),
-        ));
+        spans.push(Span::styled(format!("{title} "), theme::bold()));
+        self.bar_chain(top, room.saturating_sub(title.chars().count() + 1), &mut spans);
         frame.render_widget(
             Paragraph::new(Line::from(spans)),
             Rect {
@@ -67,6 +66,28 @@ impl View {
                 used,
             },
         );
+    }
+    /// The chain label after the title, in ROOM columns (0 room, a lone thread: 0 label).
+    fn bar_chain(&mut self, top: Rect, room: usize, spans: &mut Vec<Span<'static>>) {
+        self.chain.rect = None;
+
+        let Some(label) = self.chain.label().filter(|_| room > 12) else {
+            return;
+        };
+
+        let used: usize = spans
+            .iter()
+            .map(|span| unicode_width::UnicodeWidthStr::width(span.content.as_ref()))
+            .sum();
+        let label = crate::ui::thread_card::fit(&label, room - 1);
+
+        self.chain.rect = Some(Rect {
+            x: top.x + 2 + used as u16,
+            y: top.y,
+            width: unicode_width::UnicodeWidthStr::width(label.as_str()) as u16,
+            height: 1,
+        });
+        spans.push(Span::styled(label, theme::muted()));
     }
     pub(super) fn bar_home(&mut self, top: Rect, x: &mut u16, spans: &mut Vec<Span<'static>>) {
         // home (the start screen), with the count of the other threads that need the owner

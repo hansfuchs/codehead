@@ -249,6 +249,8 @@ pub(crate) struct ThreadList {
     offset: u16,
     /// Manage: the picked threads (space).
     pub sel: HashSet<String>,
+    /// Chains (root ids) shown with all their threads (→).
+    unfolded: HashSet<String>,
     repos: TabGroup,
     repo_pick: Option<RepoTab>,
     projs: TabGroup,
@@ -304,6 +306,7 @@ impl ThreadList {
             cursor: 0,
             offset: 0,
             sel: HashSet::new(),
+            unfolded: HashSet::new(),
             repos: TabGroup::default(),
             repo_pick: None,
             projs: TabGroup::default(),
@@ -451,6 +454,8 @@ mod mouse;
 mod poll;
 
 mod tabs;
+
+mod chains;
 
 mod selection;
 

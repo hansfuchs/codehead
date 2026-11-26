@@ -52,6 +52,11 @@ impl View {
             return true;
         }
 
+        if click && self.chain.rect.is_some_and(|rect| rect.contains(at)) {
+            self.open_chain();
+            return true;
+        }
+
         // the view bar
         if click && let Some(&(_, pane)) = self.layout.bar_rects.iter().find(|(rect, _)| rect.contains(at)) {
             self.set_pane(pane);

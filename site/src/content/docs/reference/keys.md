@@ -48,7 +48,7 @@ Rules on every screen:
 | `ctrl+.` → flow | agents field: the flow of the card under the cursor (the flows, `→` its steps: the start step); the card shows it under its effort row. A flow picks the agent. The repo's last flow: the lead's default |
 | `←` `→` | the **where** row: branch or worktree |
 | `enter` | the **repo** row: the repo picker (a repo not on disk gets cloned at the start) |
-| `←` `→` | threads tab: the previous / next repo (menu → filter by repo: the dropdown); on the **project** row: the previous / next project |
+| `←` `→` | threads tab: the previous / next repo (menu → filter by repo: the dropdown); on a chain's card: `→` unfolds its threads, `←` folds them; on the **project** row: the previous / next project |
 | `enter` | the **project** row of the new tab: a dropdown (type: filter, the brief beside it); `enter` pick, `tab` add 1 more (`auto`: the agents pick) |
 | `n` · `enter` · `x` · `d d` · `o` | projects tab: new · edit the brief · done / active · delete · open in the IDE ([Projects](/docs/concepts/projects/)) |
 | `ctrl+v` | paste a clipboard image |
@@ -79,6 +79,7 @@ Rules on every screen:
 | `←` `→` | a question with several parts: previous / next part |
 | `esc` | back to live, else interrupt the running turns (after 0.5 s: a 2nd `esc` in time means back) |
 | `esc esc` | back to the start screen |
+| `[` `]` (chat, empty prompt) | the previous / next thread of the thread's [chain](/docs/concepts/threads/#chains) |
 | `ctrl+c` | the prompt's selection: copy; else clear the prompt (`ctrl+z`: back); twice on an empty prompt: quit |
 | `ctrl+o` | open / close all tool runs |
 | `ctrl+t` | open / close all thoughts (hidden: show them) |

@@ -63,6 +63,8 @@ fn list_key_thread_list(state: &mut ThreadList, key: KeyEvent) -> Out {
     let cards = state.view.cards();
 
     match key.code {
+        KeyCode::Right if !ctrl && cards && state.unfold() => return Out::None,
+        KeyCode::Left if !ctrl && cards && state.fold() => return Out::None,
         KeyCode::Left | KeyCode::Right if !ctrl => {
             return step_repo_key(key, state);
         }

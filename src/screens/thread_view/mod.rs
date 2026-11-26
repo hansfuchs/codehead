@@ -9,6 +9,7 @@ mod agents;
 mod agents_menu;
 mod agents_state;
 mod branch;
+mod chain;
 mod checkout_state;
 mod context_menu;
 mod cost_box_state;
@@ -302,6 +303,8 @@ struct View {
     notes_panel: Option<crate::features::notifications::Panel>,
     watch: crate::features::notifications::Watch,
 
+    /// The thread's chain: the bar's label, `[` `]`.
+    chain: chain::ChainState,
     /// `> handoff`: the document on its way.
     handing: Option<Receiver<Result<String, String>>>,
     /// `>branch`: the copy of the thread (its log: up to MBs) off the UI thread; its end opens it.

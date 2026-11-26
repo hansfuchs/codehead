@@ -43,6 +43,12 @@ pub(crate) struct Thread {
     pub setup: Option<String>,
     #[serde(default)]
     pub parent: Option<String>,
+    /// `handoff` / `branch` (`lineage::relation_of`).
+    #[serde(default)]
+    pub relation: Option<String>,
+    /// The root id of the thread's chain (`lineage::chain_of`).
+    #[serde(default)]
+    pub chain: String,
     /// portless: the worktree's live URLs.
     #[serde(default)]
     pub urls: Vec<String>,
@@ -276,6 +282,8 @@ fn scan_thread(
         port: thread.port,
         setup: thread.setup.clone(),
         parent: thread.parent.clone(),
+        relation: crate::domain::lineage::relation_of(&thread).map(String::from),
+        chain: crate::domain::lineage::chain_of(&thread),
         urls: thread
             .worktree
             .as_ref()

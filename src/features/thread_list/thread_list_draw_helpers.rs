@@ -1,3 +1,4 @@
+use super::chains::{GUTTER, Place};
 use super::{
     Act, Block, BorderType, Borders, Clear, Focus, Frame, Line, Mode, Modifier, Paragraph, Rect, RepoTab, Span,
     StatusTab, Style, ThreadList, View, theme, thread_card,
@@ -28,13 +29,20 @@ impl ThreadList {
             mode,
             selected,
             rows,
+            place,
         } = context;
 
-        let rect = Rect {
+        let mut rect = Rect {
             y: list.y + ys[pos] - offset,
             height: card_height(pos),
             ..list
         };
+
+        if matches!(place, Place::Member { .. }) {
+            rect.x += GUTTER;
+            rect.width = rect.width.saturating_sub(GUTTER);
+        }
+
         let card = &cards[vis[pos]];
 
         thread_card::draw_card(
@@ -49,6 +57,7 @@ impl ThreadList {
             tick,
         );
         crate::ui::notification_badge::card_badge(frame.buffer_mut(), rect, notes, &card.id);
+        super::chains::draw_place(frame.buffer_mut(), rect, place);
 
         if mode == Mode::Manage {
             draw_card_mark(frame, selected, rect, card);
@@ -168,10 +177,12 @@ struct CardRow<'cards, 'here, 'selected, 'rows> {
     mode: Mode,
     selected: &'selected std::collections::HashSet<String>,
     rows: &'rows mut Vec<(Rect, usize)>,
+    place: Place,
 }
 
 fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect, tick: usize) {
-    let vis = state.visible();
+    let places = state.rows();
+    let vis: Vec<usize> = places.iter().map(|(i, _)| *i).collect();
 
     if vis.is_empty() {
         draw_cards_msg(frame, list, state);
@@ -221,6 +232,7 @@ fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect,
                 mode: state.mode,
                 selected: &state.sel,
                 rows: &mut state.hit_regions.rows,
+                place: places[pos].1,
             },
             &vis,
             card_height,

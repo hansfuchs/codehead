@@ -36,6 +36,7 @@ impl View {
             ctx: None,
             notes_panel: None,
             watch: crate::features::notifications::Watch::default(),
+            chain: super::chain::ChainState::read(id),
             handing: None,
             forking: None,
             monitors: crate::features::activity_rows::monitors::Monitors::new(id),

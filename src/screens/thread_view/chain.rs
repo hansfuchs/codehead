@@ -1,0 +1,145 @@
+//! The thread's chain (`domain::lineage`) in the view bar, right of the title: `↑ 2 earlier ·
+//! ⑂ 1 branch · continues <title>`. A click: the menu's threads tab on the chain, unfolded.
+//! `[` `]` in the chat with an empty prompt: the chain's previous / next thread (the changes
+//! and merge views keep theirs).
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
+
+use super::{Exit, View};
+use crate::domain::lineage::{self, BRANCH};
+use crate::engine::store::{self, Thread};
+
+#[derive(Default)]
+pub(super) struct ChainState {
+    /// The chain's threads, oldest first (this thread too).
+    members: Vec<Thread>,
+    /// This thread's index in MEMBERS.
+    at: usize,
+    /// The label in the last draw (a click: the chain in the menu).
+    pub(super) rect: Option<Rect>,
+}
+
+impl ChainState {
+    pub(super) fn read(id: &str) -> ChainState {
+        let Some(thread) = store::load(id) else {
+            return ChainState::default();
+        };
+
+        let members = lineage::members(&thread);
+        let at = members.iter().position(|member| member.id == id).unwrap_or(0);
+
+        ChainState {
+            members,
+            at,
+            rect: None,
+        }
+    }
+
+    /// `↑ 2 earlier · ↓ 1 later · ⑂ 1 branch · continues <title>`; None: a lone thread.
+    pub(super) fn label(&self) -> Option<String> {
+        let me = self.members.get(self.at).filter(|_| self.members.len() > 1)?;
+        let branch = |member: &Thread| lineage::relation_of(member) == Some(BRANCH);
+        let later = self.members[self.at + 1..]
+            .iter()
+            .filter(|member| !branch(member))
+            .count();
+        let branches = self
+            .members
+            .iter()
+            .filter(|member| member.id != me.id && branch(member))
+            .count();
+        let mut parts = Vec::new();
+
+        if self.at > 0 {
+            parts.push(format!("↑ {} earlier", self.at));
+        }
+
+        if later > 0 {
+            parts.push(format!("↓ {later} later"));
+        }
+
+        if branches > 0 {
+            parts.push(format!("⑂ {branches} branch{}", if branches == 1 { "" } else { "es" }));
+        }
+
+        if let Some(parent) = self.parent() {
+            let verb = ["continues", "branch of"][usize::from(branch(me))];
+
+            parts.push(format!("{verb} {}", parent.title.lines().next().unwrap_or_default()));
+        }
+
+        Some(parts.join(" · "))
+    }
+
+    fn parent(&self) -> Option<&Thread> {
+        let parent = self.members.get(self.at)?.parent.as_deref()?;
+
+        self.members.iter().find(|member| member.id == parent)
+    }
+
+    /// The chain's thread DELTA steps from this one (oldest first).
+    fn step(&self, delta: isize) -> Option<&Thread> {
+        self.members.get(self.at.checked_add_signed(delta)?)
+    }
+
+    /// The root id of the chain.
+    fn root(&self) -> Option<String> {
+        self.members.get(self.at).map(lineage::chain_of)
+    }
+}
+
+impl View {
+    /// `[` `]` in the chat with an empty prompt, in a chain: its previous / next thread.
+    pub(super) fn key_chain(&mut self, key: KeyEvent) -> Option<bool> {
+        let delta = match key.code {
+            KeyCode::Char('[') => -1,
+            KeyCode::Char(']') => 1,
+            _ => return None,
+        };
+
+        if !key.modifiers.difference(KeyModifiers::SHIFT).is_empty()
+            || !self.prompt.input.is_empty()
+            || self.panes.pane != super::Pane::Chat
+            || self.chain.members.len() < 2
+        {
+            return None;
+        }
+
+        let edge = ["the chain's 1st thread", "the chain's newest thread"][usize::from(delta > 0)];
+
+        let Some(thread) = self.chain.step(delta) else {
+            self.toast(edge);
+            return Some(false);
+        };
+
+        self.exit = Exit::Open {
+            id: thread.id.clone(),
+            dir: thread.work_dir(),
+            title: thread.title.clone(),
+            note: "chain · [ ]: its other threads".into(),
+        };
+
+        Some(true)
+    }
+
+    /// A click on the chain label: the menu's threads tab with the chain only, unfolded.
+    pub(super) fn open_chain(&mut self) {
+        let Some(root) = self.chain.root() else {
+            return;
+        };
+
+        self.open_menu();
+
+        if let Some(menu) = self.menu.as_mut() {
+            menu.tab = crate::screens::quick_menu::Tab::Threads;
+            menu.list.show_chain(&root);
+        }
+
+        self.stream.dirty = true;
+    }
+}
+
+#[cfg(test)]
+#[path = "thread_view_chain_tests.rs"]
+mod tests;

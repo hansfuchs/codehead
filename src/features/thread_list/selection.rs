@@ -1,3 +1,4 @@
+use super::chains::Place;
 use super::{Card, Focus, KeyEvent, Mode, Position, Rect, ThreadList, View, thread_card};
 
 impl ThreadList {
@@ -22,7 +23,12 @@ impl ThreadList {
     }
     /// The cards of the view, status tab applied (active: by section, then match / activity).
     pub(crate) fn visible(&self) -> Vec<usize> {
-        let mut rows = self.base();
+        self.rows().into_iter().map(|(i, _)| i).collect()
+    }
+    /// `visible` with each row's place in its chain (1 row per folded chain).
+    pub(super) fn rows(&self) -> Vec<(usize, Place)> {
+        let base = self.base();
+        let mut rows = base.clone();
 
         if self.has_stats() {
             let tab = self.stat_tab();
@@ -31,7 +37,7 @@ impl ThreadList {
             rows.sort_by_key(|&i| Self::section(&self.cards[i]));
         }
 
-        rows
+        super::chains::fold_rows(&self.cards, rows, &base, &self.unfolded)
     }
     pub(crate) fn current(&self) -> Option<&Card> {
         self.visible().get(self.cursor).map(|&i| &self.cards[i])

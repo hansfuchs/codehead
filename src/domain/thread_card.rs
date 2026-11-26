@@ -33,6 +33,21 @@ pub(crate) struct Card {
     /// Projects of the thread (slugs of its repo's projects).
     #[serde(default)]
     pub projects: Vec<String>,
+    #[serde(flatten)]
+    pub lineage: Lineage,
+}
+
+/// Where a card sits in its chain (`domain::lineage`).
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Lineage {
+    /// The root id of the chain (empty: an older snapshot, the card's own id).
+    #[serde(default)]
+    pub chain: String,
+    #[serde(default)]
+    pub parent: Option<String>,
+    /// `handoff` / `branch`; None: the root.
+    #[serde(default)]
+    pub relation: Option<String>,
 }
 
 impl Card {
@@ -63,6 +78,15 @@ impl Card {
 }
 
 impl Card {
+    /// The root id of the card's chain.
+    pub(crate) fn chain(&self) -> &str {
+        if self.lineage.chain.is_empty() {
+            &self.id
+        } else {
+            &self.lineage.chain
+        }
+    }
+
     /// 1st line of the title, "untitled" for none.
     pub(crate) fn name(&self) -> String {
         let title = self.title.lines().next().unwrap_or_default().trim();
@@ -196,12 +220,6 @@ pub(crate) fn load() -> Vec<Card> {
                 (None, _) => false,
             };
 
-            let dir = [thread.worktree.clone(), thread.dir.clone()]
-                .into_iter()
-                .flatten()
-                .map(PathBuf::from)
-                .find(|dir| dir.is_dir());
-
             Card {
                 repo: crate::domain::threads::repo_of_thread(&thread),
                 agents: crate::domain::thread_card::AgentActivity {
@@ -213,7 +231,7 @@ pub(crate) fn load() -> Vec<Card> {
 
                 unread,
                 activity: last.unwrap_or(0).max(thread.updated * 1000),
-                dir,
+                dir: dir_of(&thread),
                 branch: thread.branch.clone().unwrap_or_default(),
                 draft: has_draft(&thread.id),
                 land: crate::domain::landed::of(&thread.id),
@@ -227,6 +245,11 @@ pub(crate) fn load() -> Vec<Card> {
                     .as_deref()
                     .is_some_and(|worktree| std::path::Path::new(worktree).is_dir()),
                 projects: thread.projects,
+                lineage: Lineage {
+                    chain: thread.chain,
+                    parent: thread.parent,
+                    relation: thread.relation,
+                },
                 id: thread.id,
                 title: thread.title,
                 state: thread.state,
@@ -243,6 +266,15 @@ pub(crate) fn load() -> Vec<Card> {
     cards
 }
 
+/// The thread's worktree, else its dir (the 1st that exists).
+fn dir_of(thread: &crate::domain::threads::Thread) -> Option<PathBuf> {
+    [thread.worktree.clone(), thread.dir.clone()]
+        .into_iter()
+        .flatten()
+        .map(PathBuf::from)
+        .find(|dir| dir.is_dir())
+}
+
 /// Fuzzy filter (title, branch) of CARDS: best match first; empty Q: all, order kept.
 pub(crate) fn filter(cards: &[Card], query: &str) -> Vec<usize> {
     // `kind:fix`, `area:menu`, `project:slug`: exact filters; the other words: the fuzzy match
@@ -251,7 +283,7 @@ pub(crate) fn filter(cards: &[Card], query: &str) -> Vec<usize> {
 
     for word in query.split_whitespace() {
         if let Some(filter) = CardFilter::parse(word) {
-            keep.push(filter);
+            keep.push(filter.resolved(cards));
         } else {
             words.push(word);
         }
@@ -283,6 +315,7 @@ enum CardFilter {
     Kind(String),
     Area(String),
     Project(String),
+    Chain(String),
 }
 
 impl CardFilter {
@@ -297,8 +330,21 @@ impl CardFilter {
             "kind" => Some(Self::Kind(value.to_lowercase())),
             "area" => Some(Self::Area(value.to_lowercase())),
             "project" => Some(Self::Project(value.to_lowercase())),
+            "chain" => Some(Self::Chain(value.to_lowercase())),
             _ => None,
         }
+    }
+
+    /// `chain:ID`: ID (a prefix too) of any thread of the chain → the chain's root.
+    fn resolved(self, cards: &[Card]) -> Self {
+        let Self::Chain(id) = &self else {
+            return self;
+        };
+
+        cards
+            .iter()
+            .find(|card| card.id.starts_with(id.as_str()) || card.chain().starts_with(id.as_str()))
+            .map_or(self, |card| Self::Chain(card.chain().to_string()))
     }
 
     fn matches(&self, card: &Card) -> bool {
@@ -306,6 +352,7 @@ impl CardFilter {
             Self::Kind(kind) => crate::domain::projects::kind_of(&card.branch) == Some(kind.as_str()),
             Self::Area(area) => crate::domain::projects::area_of(&card.title).as_deref() == Some(area.as_str()),
             Self::Project(project) => card.projects.iter().any(|slug| slug.starts_with(project)),
+            Self::Chain(chain) => card.chain() == chain,
         }
     }
 }

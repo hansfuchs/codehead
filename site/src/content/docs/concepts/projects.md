@@ -66,6 +66,7 @@ The filter takes words too:
 | `project:web` | in a project whose slug starts with `web` |
 | `kind:fix` | on a branch `fix/…` |
 | `area:menu` | with a title `menu: …` |
+| `chain:6b07e8b7` | of the [chain](/docs/concepts/threads/#chains) of that thread (any of its ids, a prefix too) |
 
 ## Names
 
