@@ -15,6 +15,7 @@ src/
   screens/     compose features: thread_view, start_screen, tutorial.
   perf/        perf suite (`just perf`).
 tests/tidy/    repo rules that rustfmt and clippy cannot check.
+lab/           ASCII lab, own crate (`just lab`): 0 CI, 0 git hook, 0 tidy. Free to experiment.
 ```
 
 Imports (checked by `tests/tidy`):

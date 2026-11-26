@@ -1,5 +1,5 @@
 //! Agent avatars: animated 7x4 braille portraits, 3 categories (the files are shared with the lab,
-//! examples/lab):
+//! lab/):
 //! - REGI: the regi successors (regi.rs): a 1-dot braille wireframe solid, eye dots that talk
 //!   and blink by status, the solids float
 //! - GEO A: ray marched solids (sdf.rs, geo.rs) in braille, each with its own motion
