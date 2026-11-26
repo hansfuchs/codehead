@@ -88,3 +88,38 @@ fn handoff_sizes_live() {
         println!("{id}: {} bytes, ~{} tokens", doc.len(), doc.len() / 4);
     }
 }
+
+/// The facts list each file the agents wrote once, 1st write first; reads stay out.
+#[test]
+fn facts_list_the_files_the_agents_wrote() {
+    let _env = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let thread = Thread::new("files", "task", Path::new("/tmp"), vec!["ada".into()]);
+
+    std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
+    thread.save().unwrap();
+
+    for (name, path) in [
+        ("Edit", "src/a.rs"),
+        ("Read", "src/b.rs"),
+        ("Write", "src/c.rs"),
+        ("Edit", "src/a.rs"),
+    ] {
+        let tool = Kind::Tool {
+            id: name.into(),
+            name: name.into(),
+            input: serde_json::json!({"file_path": path}),
+        };
+
+        store::append(&thread.id, &store::Event::new(Some("ada"), tool)).unwrap();
+    }
+
+    let text = facts(&thread);
+
+    assert!(
+        text.contains("- files the agents wrote:\n  - `src/a.rs`\n  - `src/c.rs`\n"),
+        "{text}"
+    );
+    assert!(!text.contains("src/b.rs"));
+}

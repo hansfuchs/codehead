@@ -272,6 +272,7 @@ fn account_turn(
     agent.cache_write += cache_write;
     agent.turns += 1;
     agent.usd += cost;
+    agent.last_turn = event.ts;
     let tokens = input + output + cache_read + cache_write;
 
     if tokens > 0 {

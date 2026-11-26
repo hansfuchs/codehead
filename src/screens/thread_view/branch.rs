@@ -29,10 +29,24 @@ impl View {
             return self.fork_due();
         }
 
-        self.toast("branch: copying the thread…");
+        self.toast(branch_toast(&self.thread_agents()));
         std::thread::spawn(copy);
 
         false
+    }
+
+    /// The agents on this thread with their harness.
+    fn thread_agents(&self) -> Vec<(String, String)> {
+        let members = store::load(&self.id).map_or_default(|thread| thread.agents);
+
+        members
+            .into_iter()
+            .map(|name| {
+                let harness = crate::engine::roster::get(&name).map_or_default(|profile| profile.harness);
+
+                (name, harness)
+            })
+            .collect()
     }
 
     /// The `>branch` copy is done: true → the view opens it (EXIT).
@@ -204,3 +218,26 @@ fn log_token_report(id: &str) -> Result<(), String> {
 
     store::append(id, &event)
 }
+
+/// The toast of a branch of AGENTS ((name, harness)): an ACP agent forks 0 session (its branch
+/// starts fresh, 0 history), Claude Code and Codex fork theirs.
+fn branch_toast(agents: &[(String, String)]) -> String {
+    let fresh: Vec<&str> = agents
+        .iter()
+        .filter(|(_, harness)| !matches!(harness.as_str(), "claude" | "codex"))
+        .map(|(name, _)| name.as_str())
+        .collect();
+
+    if fresh.is_empty() {
+        return "branch: copying the thread…".into();
+    }
+
+    format!(
+        "branch: copying the thread… · {} start fresh (ACP: 0 session fork, 0 history)",
+        fresh.join(", ")
+    )
+}
+
+#[cfg(test)]
+#[path = "thread_view_branch_toast_tests.rs"]
+mod branch_toast_tests;

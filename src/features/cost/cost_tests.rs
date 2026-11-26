@@ -322,6 +322,7 @@ fn render_snapshot(now: u64) -> Snap {
                     ctx: Some((38_000, 200_000)),
                     samples: vec![(now - 60, 5000)],
                     usd_per_token: 0.000_01,
+                    last_turn: 0,
                 },
             },
             AgentRow {
@@ -409,4 +410,34 @@ fn a_morph_moves_only_the_changed_cells() {
             .chars()
             .all(|character| character == '░' || character == '▒')
     );
+}
+
+/// A cold cache at a big context earns the hint; a warm one, a small context, 0 turn: none.
+#[test]
+fn cold_lists_big_contexts_past_their_cache_life() {
+    let now = 10_000_000_000;
+    let row = |name: &str, ctx: u64, last_turn: u64| AgentRow {
+        name: name.into(),
+        ctx: Some(ctx),
+        ctx_tokens: ctx * 2000,
+        usage: AgentUse {
+            harness: "claude".into(),
+            last_turn,
+            ..AgentUse::default()
+        },
+        ..AgentRow::default()
+    };
+    let snap = Snap {
+        agents: vec![
+            row("cold", 70, now - 2 * 3_600_000),
+            row("warm", 70, now - 60_000),
+            row("small", 20, now - 2 * 3_600_000),
+            row("new", 70, 0),
+        ],
+        ..Snap::default()
+    };
+    let names: Vec<String> = ["cold", "warm", "small", "new"].map(String::from).to_vec();
+
+    assert_eq!(snap.cold(&names, now), [("cold".to_string(), 140_000, 120)]);
+    assert_eq!(snap.cold(&["warm".to_string()], now), []);
 }

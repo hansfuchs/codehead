@@ -151,6 +151,13 @@ fn agent_lines(agent: &AgentRow, name_width: usize) -> [Line<'static>; 2] {
     });
 
     let live = if agent.live { "live" } else { "ended" };
+    let cache = crate::domain::cache::label(&usage.harness, usage.last_turn, crate::engine::now_ms());
+
+    let cache = if cache.is_empty() {
+        cache
+    } else {
+        format!(" · {cache}")
+    };
 
     let sessions = match usage.sessions {
         1 => "1 session".to_string(),
@@ -173,7 +180,10 @@ fn agent_lines(agent: &AgentRow, name_width: usize) -> [Line<'static>; 2] {
                 theme::text(),
             ),
         ]),
-        Line::styled(format!("{:name_width$}{live} · {sessions}{ctx}", ""), theme::muted()),
+        Line::styled(
+            format!("{:name_width$}{live} · {sessions}{ctx}{cache}", ""),
+            theme::muted(),
+        ),
     ]
 }
 

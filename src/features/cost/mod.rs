@@ -48,6 +48,31 @@ pub(crate) struct Snap {
     limits: Vec<Limit>,
 }
 
+/// Context share (%) from which a cold cache earns a hint before the next message.
+const COLD_AT: u64 = 50;
+
+impl Snap {
+    /// Of the agents NAMES: those at `COLD_AT` %+ context whose prompt cache went cold at NOW:
+    /// (name, context tokens, idle minutes). Their next turn re-writes the whole context.
+    pub(crate) fn cold(&self, names: &[String], now: u64) -> Vec<(String, u64, u64)> {
+        self.agents
+            .iter()
+            .filter(|agent| names.contains(&agent.name) && agent.ctx.unwrap_or_default() >= COLD_AT)
+            .filter(|agent| {
+                agent.usage.last_turn > 0
+                    && !crate::domain::cache::warm(&agent.usage.harness, agent.usage.last_turn, now)
+            })
+            .map(|agent| {
+                (
+                    agent.name.clone(),
+                    agent.ctx_tokens,
+                    now.saturating_sub(agent.usage.last_turn) / 60_000,
+                )
+            })
+            .collect()
+    }
+}
+
 /// Threads read at most for [`past_rate`] (newest first; the last 256 KB of each log).
 const RATE_THREADS: usize = 40;
 
@@ -104,6 +129,8 @@ pub(crate) struct AgentUse {
     pub samples: Vec<(u64, u64)>,
     /// $ per token of the last turn (every kind, cache incl.).
     pub usd_per_token: f64,
+    /// The end of the last turn (unix ms; 0: none): the prompt cache's warmth.
+    pub last_turn: u64,
 }
 
 /// 1 thread of the every-thread list: its id, title, $, tokens, turns.

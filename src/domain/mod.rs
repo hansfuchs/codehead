@@ -44,3 +44,5 @@ pub(crate) mod ship;
 pub(crate) mod workers;
 
 pub(crate) mod repo_map;
+
+pub(crate) mod cache;

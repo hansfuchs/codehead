@@ -114,6 +114,7 @@ pub(crate) fn facts(thread: &Thread) -> String {
         }
     }
 
+    append_files_touched(&mut text, &thread.id);
     append_open_comments(&mut text, &thread.id);
     let log = git(&["log", "--oneline", "-10"]);
 
@@ -126,6 +127,39 @@ pub(crate) fn facts(thread: &Thread) -> String {
     }
 
     text
+}
+
+/// Tools whose `file_path` / `path` input is a file the agent wrote.
+const WRITE_TOOLS: [&str; 5] = ["Edit", "Write", "MultiEdit", "NotebookEdit", "edit"];
+
+/// The files the agents of thread ID wrote, 1st write first: the file trail every summary loses
+/// first (Factory 2025), exact from the log.
+fn append_files_touched(text: &mut String, id: &str) {
+    let mut files: Vec<String> = Vec::new();
+
+    for event in store::events(id) {
+        let Kind::Tool { name, input, .. } = &event.kind else {
+            continue;
+        };
+
+        let path = input["file_path"].as_str().or_else(|| input["path"].as_str());
+
+        if let Some(path) = path.filter(|_| WRITE_TOOLS.contains(&name.as_str()))
+            && !files.iter().any(|file| file == path)
+        {
+            files.push(path.to_string());
+        }
+    }
+
+    if files.is_empty() {
+        return;
+    }
+
+    text.push_str("- files the agents wrote:\n");
+
+    for file in files.iter().take(60) {
+        let _ = writeln!(text, "  - `{file}`");
+    }
 }
 
 /// The thread's open review comments (`start` carries them into the new thread).

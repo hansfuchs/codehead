@@ -397,12 +397,19 @@ fn table(agent: &AgentTokens) -> String {
 
     text.push_str(&row("harness + rest", "-".into(), agent.harness()));
     text.push_str(&row("codehead total", "-".into(), agent.overhead()));
+
+    // the cache read share: the lever of cost (reads cost 0.05-0.1x); input per turn: the
+    // context each turn carries
+    let read_share = (agent.cache_read * 100).checked_div(agent.input).unwrap_or_default();
+    let per_turn = agent.input.checked_div(agent.turns).unwrap_or_default();
+
     let _ = writeln!(
         text,
-        "measured: input {} (cache read {}) · output {}",
+        "measured: input {} (cache read {}, {read_share}%) · output {} · input per turn {}",
         short(agent.input),
         short(agent.cache_read),
-        short(agent.output)
+        short(agent.output),
+        short(per_turn)
     );
 
     text

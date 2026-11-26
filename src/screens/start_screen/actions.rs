@@ -387,11 +387,20 @@ fn restart_changed_agent(app: &mut App, msg: String, old: agents::Agent, new: ag
     let logs = app.cfg.logs.clone();
     let head = msg;
 
+    // a resumed session on another model sends its whole context at the write price once
+    let cache_break = old.model != new.model;
+
     app.job(move || {
         let uses = agents::usage().remove(&new.name).unwrap_or_default();
         let result = agents::restart(&new, old.harness == new.harness, &uses, &logs);
 
-        Job::Restarted(format!("{head}{}", restart_note(&result)))
+        let cache = if cache_break && result.resumed > 0 {
+            " · model changed: each resumed session re-writes its prompt cache once"
+        } else {
+            ""
+        };
+
+        Job::Restarted(format!("{head}{}{cache}", restart_note(&result)))
     });
 }
 

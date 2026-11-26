@@ -73,6 +73,14 @@ impl View {
         self.bring_front(&named);
         self.prompt.pending.push((text.to_string(), Instant::now(), None));
 
+        let to = if named.is_empty() {
+            self.default_to()
+        } else {
+            named.clone()
+        };
+
+        self.hint_cold_cache(&to);
+
         // the owner's shell commands since the last message: to the agents along
         let context = if self.shell_state.shell_ctx.is_empty() {
             String::new()

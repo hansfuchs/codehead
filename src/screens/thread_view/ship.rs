@@ -21,6 +21,22 @@ impl View {
         self.toast("compact: the agents' contexts shrink…");
     }
 
+    /// TO's next turn after a cache gap at a big context: a hint (the message goes anyway; the
+    /// next one can compact or hand off first).
+    pub(super) fn hint_cold_cache(&mut self, to: &[String]) {
+        let Some(snap) = &self.cost_box.snap else { return };
+        let cold = snap.cold(to, crate::engine::now_ms());
+
+        let Some((agent, tokens, idle)) = cold.first() else {
+            return;
+        };
+
+        self.toast(format!(
+            "{agent}: cache cold (idle {idle} min) · this turn re-writes ~{}k tokens · next time `> compact` / `> handoff` first",
+            tokens / 1000
+        ));
+    }
+
     /// `> ship`: the check, staging and the message draft off the UI thread.
     pub(super) fn ship(&mut self) {
         if !self.thread.busy.is_empty() {
