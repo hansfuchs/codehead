@@ -119,9 +119,8 @@ impl View {
             return;
         }
 
-        let Some(model) = crate::infra::config::review_model() else {
-            return self.toast("handoff: the review model is off (setting review)");
-        };
+        // a side job: the cheapest Claude model (`harness.claude.side`)
+        let model = crate::infra::config::side_model("claude").unwrap_or_else(|| "haiku".into());
 
         let (tx, rx) = crate::infra::bus::channel();
         let id = self.id.clone();

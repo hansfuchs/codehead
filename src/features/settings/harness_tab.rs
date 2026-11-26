@@ -10,6 +10,18 @@ fn leak(text: String) -> &'static str {
     Box::leak(text.into_boxed_str())
 }
 
+/// The side jobs field: EMPTY says what an empty value means.
+fn side(key: &'static str, empty: &str) -> Spec {
+    Spec::new(
+        key,
+        "side jobs",
+        leak(format!(
+            "model of side jobs (classify, handoff document); empty: {empty}"
+        )),
+        "",
+    )
+}
+
 /// The fields of harness H.
 fn fields(harness: &Harness) -> Vec<Spec> {
     let key = |setting: &str| leak(format!("harness.{}.{setting}", harness.name));
@@ -29,6 +41,7 @@ fn fields(harness: &Harness) -> Vec<Spec> {
                 "low, medium, high, xhigh or max, for agents with 0 effort of their own",
                 "",
             ),
+            side(key("side"), "the cheapest (Claude: haiku)"),
             Spec::new(
                 key("args"),
                 "arguments",
@@ -44,6 +57,7 @@ fn fields(harness: &Harness) -> Vec<Spec> {
                 "reasoning effort of the model (low, medium, high, …), for agents with 0 effort of their own",
                 "",
             ),
+            side(key("side"), "the harness's default"),
             Spec::new(
                 key("command"),
                 "command",

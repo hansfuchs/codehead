@@ -95,7 +95,7 @@ Rules on every screen:
 
 ## Changes view
 
-The classifier agent (setting `classify`; empty: the default agent, with its harness and model;
+The classifier agent (setting `classify`; empty: the default agent, with its harness on its side model;
 Claude Code or Codex) sorts the files into levels: critical (security, money, important
 business logic), high, medium, low. The same call groups the files that do 1 thing, in reading
 order, with a title + why per group and a why per file. It runs in the background (`classifying…`),

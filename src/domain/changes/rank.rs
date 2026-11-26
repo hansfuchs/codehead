@@ -108,7 +108,8 @@ pub(crate) struct Runner {
 }
 
 /// The classifier: setting `classify` (an agent; `off`: path rules), else the default agent
-/// (`agent`, else amon, else the 1st agent), else the `rank` model (`off`: path rules).
+/// (`agent`, else amon, else the 1st agent), else the `rank` model (`off`: path rules). The
+/// agent's harness runs it on its side model (`config::side_model`).
 pub(crate) fn runner() -> Option<Runner> {
     let set = crate::infra::config::classify();
 
@@ -127,10 +128,13 @@ pub(crate) fn runner() -> Option<Runner> {
     });
 
     if let Some(agent) = name.as_deref().and_then(crate::engine::roster::get) {
-        let model = agent
-            .model
-            .clone()
-            .filter(|model| !model.is_empty() && model != "default");
+        // a side job: the cheapest model of the agent's harness, not the agent's own
+        let model = crate::infra::config::side_model(&agent.harness).or_else(|| {
+            agent
+                .model
+                .clone()
+                .filter(|model| !model.is_empty() && model != "default")
+        });
 
         return Some(Runner {
             label: agent.name.clone(),

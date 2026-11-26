@@ -32,6 +32,9 @@ command = ">"                         # $CODEHEAD_COMMAND_KEY
 scheme = "lavender"                   # $CODEHEAD_SCHEME
 accent = "#B8A6FF"                    # overrides 1 color of the scheme
 
+[harness.claude]
+side = "haiku"                        # model of side jobs (classify, handoff document)
+
 [aliases]
 "project:platform" = "~/projects/exampleorg/project/notes/platform/"
 
@@ -54,7 +57,8 @@ output = 10.0
 | `messages` | `bubbles` | Thread view messages: `bubbles` (boxes, your messages on the right) or `lines` (name badge, a bar in the agent's color) |
 | `thoughts` | `hidden` | Agent thoughts in the thread view: `hidden`, `folded` (a click opens them) or `open` |
 | `edits` | `diff` | What an agent gets told, before its next turn, of edits in its worktree it did not make: `off`, `files` (files and line ranges) or `diff` (also your diff, max. 150 lines) |
-| `classify` | the default agent | Changes view tabs and order: an agent (its harness and model; Claude Code or Codex) sorts the changed files into critical / high / medium / low and groups them (1 call per set of paths, in the background; cached in `threads/<id>/rank.json`), `off`: path rules only |
+| `classify` | the default agent | Changes view tabs and order: an agent (its harness, on its side model; Claude Code or Codex) sorts the changed files into critical / high / medium / low and groups them (1 call per set of paths, in the background; cached in `threads/<id>/rank.json`), `off`: path rules only |
+| `harness.<name>.side` | Claude: `haiku`; others: the harness's default | the model of side jobs on that harness: the classifier, the handoff document (Claude) |
 | `rank` | `claude:haiku` | Changes view: the model of that call when 0 agent is found (`classify` empty, 0 default agent); `off` with `classify` empty: path rules only |
 | `review` | `claude:sonnet` | Changes view `V`: `claude:<model>` reviews the branch diff with read-only tools (Read, Grep, Glob) and returns findings (file, line, severity, title, body), kept in `threads/<id>/findings.json`; `off`: 0 reviews |
 | `ports` | `auto` | Dev servers: `auto` (portless when it is on PATH), `portless`, or `block` (only the `$CODEHEAD_PORT` block). With portless, agents run `portless run <command>` and each worktree gets `https://<branch tail>.<app>.localhost` |

@@ -59,7 +59,17 @@ pub(crate) struct File {
 
 /// Fields of a `[harness.<name>]` table: the model, effort (Claude Code), the ACP command,
 /// extra arguments (Claude Code).
-pub(crate) const HARNESS_FIELDS: [&str; 4] = ["model", "effort", "command", "args"];
+pub(crate) const HARNESS_FIELDS: [&str; 5] = ["model", "effort", "command", "args", "side"];
+
+/// The model of side jobs (classify, handoff document) on HARNESS: `harness.<name>.side`, else
+/// the cheapest model codehead knows of it (Claude: haiku), else None (the harness's default).
+pub(crate) fn side_model(harness: &str) -> Option<String> {
+    let name = harness.split('/').next().unwrap_or_default();
+
+    harness_opt(name, "side")
+        .filter(|model| !model.trim().is_empty())
+        .or_else(|| (name == "claude").then(|| "haiku".to_string()))
+}
 
 /// Field FIELD of `[harness.NAME]`, read from the file now (a long-lived host sees edits).
 pub(crate) fn harness_opt(name: &str, field: &str) -> Option<String> {

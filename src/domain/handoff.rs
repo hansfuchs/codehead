@@ -1,5 +1,5 @@
 //! `>` handoff: a new thread that goes on from this one with a compact handoff document instead
-//! of the full history. The review model (setting `review`) writes the document from the
+//! of the full history. The side model (`harness.claude.side`) writes the document from the
 //! thread's log; codehead adds exact facts (branch, worktree, changed files). The new thread
 //! keeps the worktree, branch, ports and agents, starts fresh sessions, and opens with the
 //! document as its prompt draft: the owner edits it, adds the next goal, sends.
