@@ -169,6 +169,7 @@ fn read_event(view: &mut View, worktree: &mut bool, event: &store::Event) {
     }
 
     hint_handoff(view, event);
+    offer_fallback(view, event);
 
     if matches!(event.kind, store::Kind::Join | store::Kind::Leave) {
         view.agents.members = store::load(&view.id).map_or_default(|thread| thread.agents);
@@ -200,9 +201,55 @@ fn hint_handoff(view: &mut View, event: &store::Event) {
     ));
 }
 
+/// An agent stopped on a usage limit, or ended a turn with its harness's plan window at 100 %:
+/// the view offers an agent on another harness to take over (alt+r), once per pair.
+fn offer_fallback(view: &mut View, event: &store::Event) {
+    let Some(agent) = event.agent.as_deref() else { return };
+    let stopped = matches!(event.kind, store::Kind::Resume { .. });
+    let ended = matches!(event.kind, store::Kind::TurnEnd { .. });
+
+    if !(stopped || ended) || event.ts + HINT_AGE_MS < crate::engine::now_ms() {
+        return;
+    }
+
+    let Some((_, harness)) = view.agents.harness_of.iter().find(|(name, _)| name == agent).cloned() else {
+        return;
+    };
+
+    let windows = crate::engine::limits::read();
+    let base = harness.split('/').next().unwrap_or_default();
+
+    if ended && !crate::domain::limit_fallback::full(&windows, base) {
+        return;
+    }
+
+    let Some(new) =
+        crate::domain::limit_fallback::fallback(&view.agents.harness_of, &view.agents.members, &harness, &windows)
+    else {
+        return;
+    };
+
+    let pair = (agent.to_string(), new.clone());
+
+    if view.limit_offer.as_ref() == Some(&pair) {
+        return;
+    }
+
+    let label = crate::engine::harnesses::get(base).map_or(base, |known| known.label);
+
+    view.limit_offer = Some(pair);
+    view.toast(format!(
+        "{agent}: {label} plan window at 100 % · alt+r: @{new} takes over (⇄ replace)"
+    ));
+}
+
 /// A log line older than this (ms) gives 0 hint.
 const HINT_AGE_MS: u64 = 60_000;
 
 #[cfg(test)]
 #[path = "thread_view_handoff_hint_tests.rs"]
 mod handoff_hint_tests;
+
+#[cfg(test)]
+#[path = "thread_view_limit_offer_tests.rs"]
+mod limit_offer_tests;

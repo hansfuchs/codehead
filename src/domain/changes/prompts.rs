@@ -1,4 +1,5 @@
-use super::{Changes, Command, Path, Pr, Stdio, git};
+use super::{Changes, Path, Pr, git};
+use crate::engine::side_jobs::{self, Job};
 
 /// The base branch for `gh pr create --base`: BASE without its remote (`origin/main` → `main`).
 pub(crate) fn base_branch(base: &str) -> &str {
@@ -121,10 +122,10 @@ pub(crate) fn files_label(paths: &[String]) -> String {
         format!("{} files", paths.len())
     }
 }
-/// A commit message for DIR's staged diff by MODEL (blocking): subject + body, as the repo's
+/// A commit message for DIR's staged diff by the `commit` side job (blocking): subject + body, as the repo's
 /// recent subjects look. The owner edits it before the commit.
 /// WHY: the thread's requests and `change:` lines (`ship::intent`; empty: 0 thread).
-pub(crate) fn draft_message(dir: &Path, model: &str, why: &str) -> Result<String, String> {
+pub(crate) fn draft_message(dir: &Path, why: &str) -> Result<String, String> {
     let diff = git(dir, &["diff", "--cached", "--no-color", "--no-ext-diff", "-U2"])?;
 
     if diff.trim().is_empty() {
@@ -143,38 +144,19 @@ pub(crate) fn draft_message(dir: &Path, model: &str, why: &str) -> Result<String
     let prompt = format!(
         "Write the git commit message for this staged diff.\n- Subject: max. 72 chars, imperative, the same style (prefixes like feat: / fix:) as these recent subjects:\n{log}\n- Then 1 blank line and a short body: what changed and why, as `- ` lines, max. 72 chars each.\n- Output only the message.{why}\n\n```diff\n{diff}\n```"
     );
-    let out = Command::new("claude")
-        .current_dir(dir)
-        .args([
-            "-p",
-            "--model",
-            model,
-            "--tools",
-            "",
-            "--strict-mcp-config",
-            "--setting-sources",
-            "",
-            "--disable-slash-commands",
-            "--no-session-persistence",
-        ])
-        .args([
-            "--system-prompt",
-            "You write git commit messages. Output only the message: 0 notes, 0 fences, 0 extra text.",
-        ])
-        .args(["--output-format", "json"])
-        .arg(prompt)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .map_err(|error| format!("claude: {error}"))?;
-    let value: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|error| format!("claude: {error}"))?;
-    let text = value["result"].as_str().unwrap_or_default();
+    let runner = side_jobs::runner(Job::Commit)?.ok_or("commit: off (setting commit)")?;
+    let answer = side_jobs::ask(
+        &runner,
+        &side_jobs::Ask {
+            dir,
+            system: "You write git commit messages. Output only the message: 0 notes, 0 fences, 0 extra text.",
+            prompt: &prompt,
+            schema: None,
+            tools: false,
+        },
+    )?;
 
-    if value["is_error"] == true {
-        return Err(text.lines().next().unwrap_or("claude failed").to_string());
-    }
-
-    Ok(clean_message(text))
+    Ok(clean_message(&answer.text))
 }
 /// A model's commit message without fences and without a trailing note paragraph.
 pub(crate) fn clean_message(text: &str) -> String {

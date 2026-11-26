@@ -18,6 +18,9 @@ impl File {
             "rank" => self.rank.clone(),
             "classify" => self.classify.clone(),
             "review" => self.review.clone(),
+            "commit" => self.commit.clone(),
+            "handoff" => self.handoff.clone(),
+            "workers" => self.workers.clone(),
             "editor" => self.editor.clone(),
             "ports" => self.ports.clone(),
             "previews" => self.previews.clone(),
@@ -110,12 +113,9 @@ pub(crate) fn defaults() -> File {
         notes: Some(app_dir().join("notes").display().to_string()),
         styles: Some(app_dir().join("output-styles").display().to_string()),
         prefix: Some("task".into()),
-        models: Some("fable,opus,sonnet,haiku".into()),
         messages: Some("bubbles".into()),
         thoughts: Some("hidden".into()),
         edits: Some("diff".into()),
-        rank: Some("claude:haiku".into()),
-        review: Some("claude:sonnet".into()),
         editor: Some("auto".into()),
         ports: Some("auto".into()),
         previews: Some("auto".into()),
@@ -176,14 +176,25 @@ pub(crate) fn prefix() -> String {
 
 /// Claude Code models for the agent form: $`CODEHEAD_MODELS`, else `models` (comma-separated), else the aliases.
 pub(crate) fn models() -> Vec<String> {
-    let raw = env("CODEHEAD_MODELS")
-        .or_else(|| get().models.clone())
-        .unwrap_or_else(|| "fable,opus,sonnet,haiku".into());
+    models_override().unwrap_or_else(|| {
+        crate::infra::models::CLAUDE_IDS
+            .iter()
+            .map(|(alias, _)| (*alias).to_string())
+            .collect()
+    })
+}
 
-    raw.split(',')
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
-        .collect()
+/// The Claude Code models the owner set ($`CODEHEAD_MODELS`, `models`). None: unset (the list
+/// comes from Claude Code's ACP adapter where installed, else the aliases).
+pub(crate) fn models_override() -> Option<Vec<String>> {
+    let raw = env("CODEHEAD_MODELS").or_else(|| get().models.clone())?;
+
+    Some(
+        raw.split(',')
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+            .collect(),
+    )
 }
 
 /// How the thread view shows thoughts: $`CODEHEAD_THOUGHTS`, else `thoughts`, else hidden.
@@ -200,19 +211,6 @@ pub(crate) fn edits() -> crate::engine::edits::Mode {
         .or_else(|| get().edits.clone())
         .and_then(|value| crate::engine::edits::Mode::parse(&value))
         .unwrap_or_default()
-}
-
-/// The changes view's reviewer model: $`CODEHEAD_REVIEW`, else `review`, else claude:sonnet.
-/// None: `off`.
-pub(crate) fn review_model() -> Option<String> {
-    let value = env("CODEHEAD_REVIEW")
-        .or_else(|| get().review.clone())
-        .unwrap_or_else(|| "claude:sonnet".into());
-
-    value
-        .strip_prefix("claude:")
-        .filter(|value| !value.is_empty())
-        .map(str::to_string)
 }
 
 /// Image + pdf previews in the files view: $`CODEHEAD_PREVIEWS`, else `previews`, else `auto`:
@@ -239,24 +237,20 @@ pub(crate) fn editor() -> Option<String> {
     get().editor.clone().filter(|value| !value.is_empty())
 }
 
-/// The model that ranks the changes view: $`CODEHEAD_RANK`, else `rank`, else claude:haiku.
-/// None: `off` (path rules only).
-pub(crate) fn rank_model() -> Option<String> {
-    let value = env("CODEHEAD_RANK")
-        .or_else(|| get().rank.clone())
-        .unwrap_or_else(|| "claude:haiku".into());
+/// The setting of side job KEY (`review`, `classify`, `commit`, `handoff`, `workers`):
+/// $`CODEHEAD_<KEY>`, else the files. `classify` unset: the old `rank` key. None: unset (the
+/// default agent's harness runs the job).
+pub(crate) fn side_job(key: &str) -> Option<String> {
+    let value = env(&format!("CODEHEAD_{}", key.to_uppercase())).or_else(|| get().get(key));
+
+    let legacy = || {
+        (key == "classify")
+            .then(|| env("CODEHEAD_RANK").or_else(|| get().rank.clone()))
+            .flatten()
+    };
 
     value
-        .strip_prefix("claude:")
-        .filter(|value| !value.is_empty())
-        .map(str::to_string)
-}
-
-/// The changes view's classifier agent: $`CODEHEAD_CLASSIFY`, else `classify`. None: unset (the
-/// default agent classifies), `off`: path rules.
-pub(crate) fn classify() -> Option<String> {
-    env("CODEHEAD_CLASSIFY")
-        .or_else(|| get().classify.clone())
+        .or_else(legacy)
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty())
 }
@@ -285,6 +279,9 @@ fn set_key(file: &mut File, key: &str, value: Option<String>) {
         "rank" => file.rank = value,
         "classify" => file.classify = value,
         "review" => file.review = value,
+        "commit" => file.commit = value,
+        "handoff" => file.handoff = value,
+        "workers" => file.workers = value,
         "editor" => file.editor = value,
         "ports" => file.ports = value,
         "previews" => file.previews = value,

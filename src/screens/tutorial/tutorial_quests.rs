@@ -9,6 +9,7 @@ pub(super) fn make_quests(crew_tasks: Vec<Task>) -> Vec<Quest> {
         quest_merge(),
         quest_threads(),
         quest_flow(),
+        quest_local(),
         quest_finish(),
     ]
 }
@@ -110,6 +111,21 @@ fn quest_flow() -> Quest {
             "notes: the new tab attaches them. ask your agents to write them: 0 fixed format.",
         ],
         doc: "concepts/flows/",
+        advanced: true,
+    }
+}
+
+fn quest_local() -> Quest {
+    Quest {
+        title: "local models",
+        tasks: vec![Task::Local, Task::LocalDone],
+        about: &[
+            "an agent on a local model: harness opencode, goose or omp, model ollama/<name>.",
+            "the model runs on your machine: 0 tokens leave it, 0 plan limits.",
+            "side jobs (review, classify, commit drafts, handoff) too: review = api:ollama:<model>.",
+            "a plan window at 100 %: alt+r lets an agent on another harness take over.",
+        ],
+        doc: "concepts/models/",
         advanced: true,
     }
 }

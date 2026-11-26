@@ -121,7 +121,6 @@ impl Host {
 /// log. Blocking: runs on its own thread.
 fn write_carry(id: &str, agent: &str) {
     let Some(thread) = store::load(id) else { return };
-    let model = crate::infra::config::side_model("claude").unwrap_or_else(|| "haiku".into());
     let prompt = format!(
         "Summarize this coding thread for agent {agent}, who continues it with 0 memory. {FOCUS} \
 Markdown `##` sections. Max. 400 words. Facts only.\n\n# Task\n\n{}\n\n# Thread log\n{}",
@@ -130,7 +129,6 @@ Markdown `##` sections. Max. 400 words. Facts only.\n\n# Task\n\n{}\n\n# Thread 
     );
     let answer = crate::domain::handoff::ask(
         &thread.work_dir(),
-        &model,
         "You compact a coding agent's context. Output only the summary.",
         &prompt,
     );

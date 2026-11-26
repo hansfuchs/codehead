@@ -18,13 +18,12 @@ fn prompt_has_new_side_numbers() {
 
 #[test]
 fn parse_keeps_known_files_critical_first() {
-    let out = json!({"is_error": false, "structured_output": {"findings": [
+    let data = json!({"findings": [
         {"file": "src/a.rs", "line": 2, "severity": "minor", "title": "t1", "body": "b1"},
         {"file": "nope.rs", "line": 1, "severity": "critical", "title": "x", "body": "x"},
         {"file": "src/a.rs", "line": 0, "severity": "critical", "title": "t2\nnote", "body": "b2"}
-    ]}})
-    .to_string();
-    let findings = parse(&out, &files()).unwrap();
+    ]});
+    let findings = parse(&data, &files()).unwrap();
 
     assert_eq!(findings.len(), 2);
     assert_eq!((findings[0].title.as_str(), findings[0].line), ("t2", 1));

@@ -114,7 +114,7 @@ pub(crate) fn last_commit_ms(dir: &Path) -> u64 {
 }
 
 /// Run the check, stage everything, draft the message (blocking: minutes on a big check).
-pub(crate) fn prepare(dir: &Path, id: &str, model: &str) -> Result<Prepared, String> {
+pub(crate) fn prepare(dir: &Path, id: &str) -> Result<Prepared, String> {
     if let Some(command) = check_command(dir) {
         let out = Command::new(&command[0])
             .args(&command[1..])
@@ -140,7 +140,7 @@ pub(crate) fn prepare(dir: &Path, id: &str, model: &str) -> Result<Prepared, Str
     crate::domain::changes::git(dir, &["add", "-A"])?;
     let why = intent(id, last_commit_ms(dir));
 
-    crate::domain::changes::draft_message(dir, model, &why).map(Prepared::Message)
+    crate::domain::changes::draft_message(dir, &why).map(Prepared::Message)
 }
 
 /// The message for the agent after a failed check: the failures, the ask to fix them.

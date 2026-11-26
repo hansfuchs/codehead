@@ -340,6 +340,8 @@ struct View {
     toast: Option<(String, Instant)>,
     /// The handoff hint (a flow finished) showed: once per view.
     handoff_hinted: bool,
+    /// Fallback on limits: (agent on a full harness, the agent to take over); alt+r replaces.
+    limit_offer: Option<(String, String)>,
     /// `> ship`: the check + message draft on its way: since then, what runs (`just check`).
     shipping: Option<(Instant, String)>,
     started: Instant,

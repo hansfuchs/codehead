@@ -1,4 +1,4 @@
-use super::{Coach, Event, Kind, MARKER, Member, Path, REPO_EVERY, SEEDED, Task, make_quests, mock_merged};
+use super::{Coach, Event, Kind, LOCAL, MARKER, Member, Path, REPO_EVERY, SEEDED, Task, make_quests, mock_merged};
 
 impl Coach {
     pub(crate) fn new(crew: &[Member]) -> Coach {
@@ -120,6 +120,11 @@ impl Coach {
             (Task::Flow, _) => ("pick the flow \"chore\" on an agent card".into(), "f on a card · enter"),
             (Task::Start, _) => ("start the thread".into(), "ctrl+enter"),
             (Task::FlowRun, _) => ("watch the flow bar: 3 steps".into(), "wait"),
+            (Task::Local, _) => (
+                format!("ask the agent on a local model: @{LOCAL} what runs you?"),
+                "@ · ctrl+enter",
+            ),
+            (Task::LocalDone, _) => (format!("read {LOCAL}'s answer: OpenCode + Ollama"), "wait"),
             (Task::Leave, _) => ("done. leave the tutorial".into(), "esc esc"),
         }
     }
@@ -252,6 +257,7 @@ fn observe_event(coach: &mut Coach, moved: &mut bool, event: &Event) {
             *moved |= coach.reach_from(Task::AskPr, Task::Commit);
         }
         Kind::Flow { op, .. } if op == "finished" => *moved |= coach.tick(Task::FlowRun),
+        Kind::Text { .. } if event.agent.as_deref() == Some(LOCAL) => *moved |= coach.tick(Task::LocalDone),
         _ => {}
     }
 }
@@ -264,6 +270,10 @@ fn observe_prompt(coach: &mut Coach, moved: &mut bool, to: &[String], text: &str
         .is_some_and(|reviewer| to.contains(reviewer) || text.contains(&format!("@{reviewer}")));
 
     *moved |= coach.tick(Task::Send);
+
+    if to.iter().any(|name| name == LOCAL) || text.contains(&format!("@{LOCAL}")) {
+        *moved |= coach.tick(Task::Local);
+    }
 
     if to_reviewer || (coach.reviewer.is_none() && coach.owner_msgs >= 2) {
         // the files view skipped: the mention counts all the same

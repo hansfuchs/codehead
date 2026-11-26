@@ -1,8 +1,8 @@
 use super::*;
 
-/// Claude Code and Codex fork their sessions; an ACP agent's branch starts fresh: the toast names it.
+/// Claude Code and Codex fork their sessions; an ACP agent forks where it can, else gets the log.
 #[test]
-fn the_branch_toast_names_agents_that_start_fresh() {
+fn the_branch_toast_names_acp_agents_and_their_fork_path() {
     let agents = |pairs: &[(&str, &str)]| -> Vec<(String, String)> {
         pairs
             .iter()
@@ -16,6 +16,6 @@ fn the_branch_toast_names_agents_that_start_fresh() {
     );
     assert_eq!(
         branch_toast(&agents(&[("ada", "claude"), ("pi", "opencode")])),
-        "branch: copying the thread… · pi start fresh (ACP: 0 session fork, 0 history)"
+        "branch: copying the thread… · pi: session/fork, else a new session with the thread's log"
     );
 }

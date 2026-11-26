@@ -47,7 +47,7 @@ fn the_prompt_waits_for_the_handoff_document_then_takes_it() {
 
     std::fs::create_dir_all(store::thread_dir(&old.id)).unwrap();
     old.save().unwrap();
-    let thread = crate::domain::handoff::start_writing(&old, "haiku".into()).unwrap();
+    let thread = crate::domain::handoff::start_writing(&old).unwrap();
     let (tx, _rx) = crate::infra::bus::channel();
     let mut view = View::new(&thread.id, Path::new("/tmp"), "t", tx);
 

@@ -3,9 +3,9 @@
 //! tool set, not by a prompt), a fixed brief and a JSON schema for its report. codehead checks
 //! every citation against the files: the agent reads a checked report, 0 turns on double checks.
 
+use crate::engine::side_jobs::{self, Job, Runner};
 use std::fmt::Write as _;
 use std::path::Path;
-use std::process::{Command, Stdio};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -179,43 +179,35 @@ pub(crate) fn render(number: usize, brief: &Brief, report: &Report, dir: &Path) 
     text.chars().take(REPORT_MAX).collect()
 }
 
-/// Run 1 worker for BRIEF in DIR on MODEL (blocking).
-pub(crate) fn run(dir: &Path, brief: &Brief, model: &str) -> Result<Report, String> {
-    let out = Command::new("claude")
-        .current_dir(dir)
-        .args([
-            "-p",
-            "--model",
-            model,
-            "--tools",
-            "Read,Grep,Glob",
-            "--allowedTools",
-            "Read,Grep,Glob",
-        ])
-        .args([
-            "--strict-mcp-config",
-            "--setting-sources",
-            "",
-            "--no-session-persistence",
-        ])
-        .args(["--output-format", "json", "--json-schema", &schema().to_string()])
-        .args(["--system-prompt", SYSTEM])
-        .arg(brief_prompt(brief))
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .map_err(|error| format!("claude: {error}"))?;
-    let value: Value = serde_json::from_slice(&out.stdout).map_err(|error| format!("claude: {error}"))?;
+/// Run 1 worker for BRIEF in DIR on BY (blocking).
+pub(crate) fn run(dir: &Path, brief: &Brief, by: &Runner) -> Result<Report, String> {
+    let (schema, prompt) = (schema(), brief_prompt(brief));
+    let answer = side_jobs::ask(
+        by,
+        &side_jobs::Ask {
+            dir,
+            system: SYSTEM,
+            prompt: &prompt,
+            schema: Some(&schema),
+            tools: true,
+        },
+    )?;
 
-    if value["is_error"] == true {
-        return Err(value["result"].as_str().unwrap_or("worker failed").to_string());
-    }
-
-    serde_json::from_value(value["structured_output"].clone()).map_err(|error| format!("report: {error}"))
+    serde_json::from_value(answer.data.unwrap_or_default()).map_err(|error| format!("report: {error}"))
 }
 
-/// The `workers` tool: BRIEFS (JSON array) in parallel in DIR on MODEL; the checked reports.
-pub(crate) fn run_all(dir: &Path, briefs: &Value, model: &str) -> Result<String, String> {
+/// The `workers` tool: BRIEFS (JSON array) in parallel in DIR on the `workers` side job; the
+/// checked reports. The runner must read files: an `api:` endpoint cannot.
+pub(crate) fn run_all(dir: &Path, briefs: &Value) -> Result<String, String> {
+    let by = side_jobs::runner(Job::Workers)?.ok_or("workers: off (setting workers)")?;
+
+    if !by.has_tools() {
+        return Err(format!(
+            "workers: {} reads 0 files: set workers = <harness>[:<model>]",
+            by.label()
+        ));
+    }
+
     let briefs: Vec<Brief> = serde_json::from_value(briefs.clone()).map_err(|error| format!("briefs: {error}"))?;
 
     if briefs.is_empty() || briefs.len() > MAX_WORKERS {
@@ -225,7 +217,7 @@ pub(crate) fn run_all(dir: &Path, briefs: &Value, model: &str) -> Result<String,
     let reports: Vec<Result<Report, String>> = std::thread::scope(|scope| {
         let runs: Vec<_> = briefs
             .iter()
-            .map(|brief| scope.spawn(|| run(dir, brief, model)))
+            .map(|brief| scope.spawn(|| run(dir, brief, &by)))
             .collect();
 
         runs.into_iter()

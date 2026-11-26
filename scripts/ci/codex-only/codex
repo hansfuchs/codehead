@@ -1,0 +1,14 @@
+#!/bin/sh
+# CI's Codex-only profile: a stand-in `codex` (0 login, 0 network) with the `codex exec` interface
+# codehead's side jobs use. It answers every prompt with "ok": {"answer": "ok"} with a schema.
+last=""
+schema=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --output-last-message) last="$2"; shift ;;
+    --output-schema) schema="$2"; shift ;;
+  esac
+  shift
+done
+[ -n "$last" ] || { echo "fake codex: --output-last-message missing" >&2; exit 2; }
+if [ -n "$schema" ]; then printf '{"answer": "ok"}' > "$last"; else printf 'ok' > "$last"; fi

@@ -128,11 +128,10 @@ impl View {
             return;
         }
 
-        // a side job: the cheapest Claude model (`harness.claude.side`)
-        let model = crate::infra::config::side_model("claude").unwrap_or_else(|| "haiku".into());
+        // a side job (setting `handoff`): the default agent's harness, its cheapest model
         let started = store::load(&self.id)
             .ok_or_else(|| "thread gone".to_string())
-            .and_then(|old| crate::domain::handoff::start_writing(&old, model));
+            .and_then(|old| crate::domain::handoff::start_writing(&old));
 
         match started {
             Ok(thread) => {
@@ -244,8 +243,8 @@ fn log_token_report(id: &str) -> Result<(), String> {
     store::append(id, &event)
 }
 
-/// The toast of a branch of AGENTS ((name, harness)): an ACP agent forks 0 session (its branch
-/// starts fresh, 0 history), Claude Code and Codex fork theirs.
+/// The toast of a branch of AGENTS ((name, harness)): Claude Code and Codex fork their sessions;
+/// an ACP agent forks with `session/fork` where it offers it, else its new session gets the log.
 fn branch_toast(agents: &[(String, String)]) -> String {
     let fresh: Vec<&str> = agents
         .iter()
@@ -258,7 +257,7 @@ fn branch_toast(agents: &[(String, String)]) -> String {
     }
 
     format!(
-        "branch: copying the thread… · {} start fresh (ACP: 0 session fork, 0 history)",
+        "branch: copying the thread… · {}: session/fork, else a new session with the thread's log",
         fresh.join(", ")
     )
 }

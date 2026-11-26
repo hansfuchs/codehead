@@ -11,6 +11,7 @@ codehead --cost <thread>
 codehead --tokens <thread>
 codehead ctl <thread> '<json>'
 codehead setup [--dry]
+codehead side-jobs [--check]
 codehead --version
 codehead --update
 ```
@@ -28,6 +29,7 @@ codehead --update
 | `--tokens <thread>` | the token report of a thread, see [threads](/docs/concepts/threads/#token-report) |
 | `ctl <thread> '<json>'` | 1 command to a thread's host, see [threads](/docs/concepts/threads/#scripting) |
 | `setup [--dry]` | the setup wizard, full screen: harnesses, home repo, crew, a tutorial in a sandbox (scripted agents, 0 tokens; your threads, agents and settings stay untouched), next steps. `--dry`: every screen, 0 writes |
+| `side-jobs [--check]` | who runs each [side job](/docs/concepts/models/#side-jobs); `--check`: 1 small call per job in the current dir, exit 1 on a fail |
 | `-V`, `--version` | print the version |
 | `--update` | install the latest release with the install script |
 | `-h`, `--help` | full help, with every key |

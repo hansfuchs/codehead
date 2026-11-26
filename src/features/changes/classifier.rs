@@ -8,7 +8,7 @@ pub(super) struct Classification {
     pub(super) rank_error: Option<String>,
     pub(super) fresh_rank: bool,
     /// The classifier (setting `classify`), None: path rules.
-    pub(super) classifier: Option<crate::domain::changes::rank::Runner>,
+    pub(super) classifier: Option<crate::engine::side_jobs::Runner>,
     /// The level of each file (by index), reviewed / all files per level (by `build`).
     pub(super) lv: Vec<crate::domain::changes::rank::Level>,
     pub(super) counts: [(usize, usize); 4],

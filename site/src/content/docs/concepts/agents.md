@@ -35,6 +35,11 @@ agent's style, voice and instructions go in front of its 1st message.
 | `supervised` | `default` | everything but reads and searches |
 | `plan` | `plan` | everything but reads and searches |
 
+On an ACP harness, codehead also sets the agent's own mode where it lists a match
+(`session/set_mode`): `plan` → its plan / architect mode, `edits` → its accept-edits mode,
+`supervised` → its default / ask mode. Autopilot keeps the agent's default mode: an own auto
+mode would skip the permission requests the guard answers.
+
 **Guard.** In autopilot, an ACP agent's command that is hard to take back waits for you:
 recursive deletes outside the project, force pushes, hard resets, `sudo`, `curl | sh`,
 publishing, dropped databases and the like.

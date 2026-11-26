@@ -107,6 +107,10 @@ pub(super) fn turn(agent: &mut Agent, role: &str, kv: &HashMap<String, String>, 
             ));
             agent.hand(&builder, "hello.md: add a newline at the end, please (style guide).");
         }
+        "local" => agent.say(&format!(
+            "i run on OpenCode with {}: the model runs on this machine, 0 tokens leave it. codehead's side jobs can run there too: review = api:ollama:qwen3-coder:30b.",
+            super::LOCAL_MODEL
+        )),
         _ => agent.say("ok."),
     }
 }

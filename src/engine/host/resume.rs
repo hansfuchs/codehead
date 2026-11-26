@@ -3,7 +3,8 @@ use super::{Host, Instant, Kind, RESUME_TEXT, resume_at, store};
 impl Host {
     /// AGENT stopped on usage limit ERR: `continue` at the window's reset.
     pub(crate) fn schedule_resume(&mut self, agent: &str, err: &str) {
-        let at = resume_at(err, crate::engine::now_ms());
+        let harness = crate::engine::roster::get(agent).map_or_default(|profile| profile.harness);
+        let at = resume_at(err, crate::engine::now_ms(), &harness);
 
         self.resume.insert(agent.to_string(), at);
         let name = agent.to_string();

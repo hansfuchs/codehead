@@ -1,11 +1,11 @@
 use super::{
-    Coach, DONE, Duration, Event, FLOW_TASK, Kind, MARKER, PR_URL, Path, Spec, TASK, Task, git_out, json, start_thread,
-    store, style_path,
+    Coach, DONE, Duration, Event, FLOW_TASK, Kind, LOCAL, MARKER, PR_URL, Path, Spec, TASK, Task, git_out, json,
+    start_thread, store, style_path,
 };
 
 /// The quests without a screen: the owner's messages sent for the owner (shortcuts expanded,
 /// the attachment listed), the view tasks counted as done, the commit made with git, the mock
-/// PR merged through the gh mock, the flow thread run. Prints the threads' events and hello.md.
+/// PR merged through the gh mock, the flow thread run, `@local` asked. Prints the threads' events and hello.md.
 /// 0: the script ran through.
 pub(super) fn headless(id: &str, repo: &Path, spec: &Spec, root: &Path) -> i32 {
     let mut scenario = Scenario {
@@ -38,7 +38,11 @@ pub(super) fn headless(id: &str, repo: &Path, spec: &Spec, root: &Path) -> i32 {
         return 1;
     }
 
-    run_flow(&mut scenario)
+    if run_flow(&mut scenario).is_err() {
+        return 1;
+    }
+
+    run_local(&mut scenario)
 }
 struct Scenario<'context> {
     id: &'context str,
@@ -322,7 +326,7 @@ fn merge_pull_request(scenario: &mut Scenario<'_>) -> Result<(), ()> {
 
     Ok(())
 }
-fn run_flow(scenario: &mut Scenario<'_>) -> i32 {
+fn run_flow(scenario: &mut Scenario<'_>) -> Result<(), ()> {
     let repo = scenario.repo;
     let lead = &scenario.lead;
     let coach = &mut scenario.coach;
@@ -332,7 +336,7 @@ fn run_flow(scenario: &mut Scenario<'_>) -> i32 {
 
     let Some(fid) = start_thread(coach, repo, FLOW_TASK, Vec::new(), Vec::new(), lead) else {
         println!("flow thread: 0 start");
-        return 1;
+        return Err(());
     };
 
     let mut ftail = store::Tail::new(&fid);
@@ -349,7 +353,40 @@ fn run_flow(scenario: &mut Scenario<'_>) -> i32 {
 
     println!("next task: {:?}", coach.current());
 
-    if coach.current() == Some(Task::Leave) { DONE } else { 1 }
+    if coach.current() == Some(Task::Local) {
+        Ok(())
+    } else {
+        Err(())
+    }
+}
+
+/// Quest 8: `@local` in the 1st thread, its answer (the agent on `OpenCode` + Ollama).
+fn run_local(scenario: &mut Scenario<'_>) -> i32 {
+    let text = format!("@{LOCAL} what runs you?");
+
+    if let Err(error) = send_prompt(scenario.id, LOCAL, &text) {
+        println!("local: {error}");
+        return 1;
+    }
+
+    let start_at = std::time::Instant::now();
+
+    while start_at.elapsed() < Duration::from_secs(60) && scenario.coach.current() != Some(Task::Leave) {
+        std::thread::sleep(Duration::from_millis(300));
+
+        for event in scenario.tail.read() {
+            print(&event);
+            scenario.coach.see(std::slice::from_ref(&event));
+        }
+    }
+
+    println!("next task: {:?}", scenario.coach.current());
+
+    if scenario.coach.current() == Some(Task::Leave) {
+        DONE
+    } else {
+        1
+    }
 }
 
 fn run_git(repo: &Path, args: &[&str]) -> Result<(), String> {

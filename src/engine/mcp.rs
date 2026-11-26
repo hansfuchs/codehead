@@ -196,9 +196,8 @@ fn run_workers(thread: &str, args: &Value) -> Result<String, String> {
     let dir = super::store::load(thread)
         .map(|loaded| loaded.work_dir())
         .ok_or("0 thread")?;
-    let model = crate::infra::config::side_model("claude").unwrap_or_else(|| "haiku".into());
 
-    crate::domain::workers::run_all(&dir, &args["briefs"], &model)
+    crate::domain::workers::run_all(&dir, &args["briefs"])
 }
 fn add_review_comments(thread: &str, agent: &str, args: &Value) -> Result<String, String> {
     let root = super::store::load(thread).map(|loaded| loaded.work_dir());

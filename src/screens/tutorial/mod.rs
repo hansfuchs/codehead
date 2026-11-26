@@ -9,7 +9,8 @@
 //! watch the review) · 3 check and commit (changes view, a line in the IDE (mocked), stage
 //! hello.md only, commit). Then the owner may stop (esc esc: done). Advanced: 4 side questions
 //! (`>sub`) · 5 ship it (the lead posts a mock PR, merge view, merge) · 6 many threads (ctrl+p,
-//! the seeded thread) · 7 new thread with a flow (home repo, notes, the flow bar) · 8 finish.
+//! the seeded thread) · 7 new thread with a flow (home repo, notes, the flow bar) · 8 local
+//! models (an agent on `OpenCode` + Ollama, side jobs on `api:`) · 9 finish.
 //! The quest panel shows the current quest only: its concept (what, when), tasks, docs link.
 //!
 //! Mocks ($`CODEHEAD_TUTORIAL`, see [`active`]): 0 IDE opens (a toast), 0 browser opens, 0 GitHub
@@ -83,6 +84,10 @@ const PR_URL: &str = "https://github.com/crew/hello/pull/7";
 const SEEDED: &str = "fix the readme";
 /// The new thread's prompt, ready in the form.
 const FLOW_TASK: &str = "add a line on flows to hello.md";
+/// The agent on a local model (`OpenCode` + Ollama), next to the crew.
+pub(crate) const LOCAL: &str = "local";
+/// Its model, as `OpenCode` names it.
+pub(crate) const LOCAL_MODEL: &str = "ollama/qwen3-coder:30b";
 
 /// 1 task of a quest: done when the owner did it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -127,6 +132,10 @@ pub(crate) enum Task {
     Start,
     /// The flow finished.
     FlowRun,
+    /// An owner message to the agent on a local model (`@local`).
+    Local,
+    /// Its answer.
+    LocalDone,
     /// esc esc.
     Leave,
 }

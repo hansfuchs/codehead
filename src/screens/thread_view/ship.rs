@@ -51,7 +51,6 @@ impl View {
 
         let Some(thread) = store::load(&self.id) else { return };
         let (dir, id, tx) = (thread.work_dir(), self.id.clone(), self.tx.clone());
-        let model = crate::infra::config::side_model("claude").unwrap_or_else(|| "haiku".into());
 
         let check = crate::domain::ship::check_command(&dir).map_or_else(
             || "the message draft".to_string(),
@@ -62,7 +61,7 @@ impl View {
         self.stream.dirty = true;
 
         let run = move || {
-            let _ = tx.send(Msg::Shipped(crate::domain::ship::prepare(&dir, &id, &model)));
+            let _ = tx.send(Msg::Shipped(crate::domain::ship::prepare(&dir, &id)));
         };
 
         if cfg!(test) {

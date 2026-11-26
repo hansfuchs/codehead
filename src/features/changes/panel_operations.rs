@@ -139,11 +139,10 @@ fn draft(view: &mut View) -> Act {
 
     let (tx, rx) = crate::infra::bus::channel();
     let (dir, id) = (view.dir.clone(), view.id.clone());
-    let model = crate::infra::config::rank_model().unwrap_or_else(|| "haiku".into());
 
     std::thread::spawn(move || {
         let why = crate::domain::ship::intent(&id, crate::domain::ship::last_commit_ms(&dir));
-        let _ = tx.send(crate::features::changes::draft_message(&dir, &model, &why));
+        let _ = tx.send(crate::features::changes::draft_message(&dir, &why));
     });
 
     view.scm.drafting = Some(rx);

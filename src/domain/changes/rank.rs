@@ -1,20 +1,19 @@
-//! Review order and review levels of the changes view by an agent (setting `classify`, empty:
-//! the default agent; 0 agent: the `rank` model, default `claude:haiku`): files in groups that
+//! Review order and review levels of the changes view by a side job (setting `classify`, unset:
+//! the default agent's harness, its cheapest model; `engine::side_jobs`): files in groups that
 //! do 1 thing, groups in reading order (schema / API → logic → glue → UI → docs → tests →
 //! generated), a title + why per group, a why and a level (critical · high · medium · low) per
-//! file. 1 call per set of changed paths (`<thread dir>/rank.json`): Claude Code with a replaced
-//! system prompt, 0 tools, 0 MCP servers, structured output; Codex: `codex exec`, read-only.
+//! file. 1 call per set of changed paths (`<thread dir>/rank.json`), 0 tools, structured output.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::domain::changes::{Cat, FileDiff, Kind};
+use crate::engine::side_jobs::{self, Ask, Job, Runner};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct RFile {
@@ -97,57 +96,6 @@ pub(crate) fn guess(file: &FileDiff) -> Level {
         Cat::Logic if file.add + file.del >= 30 => Level::High,
         _ => Level::Medium,
     }
-}
-
-/// Who classifies: an agent's harness and model (None: the harness's default model).
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Runner {
-    pub label: String,
-    pub harness: String,
-    pub model: Option<String>,
-}
-
-/// The classifier: setting `classify` (an agent; `off`: path rules), else the default agent
-/// (`agent`, else amon, else the 1st agent), else the `rank` model (`off`: path rules). The
-/// agent's harness runs it on its side model (`config::side_model`).
-pub(crate) fn runner() -> Option<Runner> {
-    let set = crate::infra::config::classify();
-
-    // `classify = off`, or unset with `rank = off`: path rules
-    if set.as_deref() == Some("off") || (set.is_none() && crate::infra::config::rank_model().is_none()) {
-        return None;
-    }
-
-    let name = set.or_else(crate::infra::config::agent).or_else(|| {
-        let all = crate::engine::roster::active();
-
-        all.iter()
-            .find(|agent| agent.name == "amon")
-            .or(all.first())
-            .map(|agent| agent.name.clone())
-    });
-
-    if let Some(agent) = name.as_deref().and_then(crate::engine::roster::get) {
-        // a side job: the cheapest model of the agent's harness, not the agent's own
-        let model = crate::infra::config::side_model(&agent.harness).or_else(|| {
-            agent
-                .model
-                .clone()
-                .filter(|model| !model.is_empty() && model != "default")
-        });
-
-        return Some(Runner {
-            label: agent.name.clone(),
-            harness: agent.harness.clone(),
-            model,
-        });
-    }
-
-    crate::infra::config::rank_model().map(|model| Runner {
-        label: format!("claude/{model}"),
-        harness: "claude".into(),
-        model: Some(model),
-    })
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -272,22 +220,13 @@ fn line1(text: &str) -> String {
     text.lines().next().unwrap_or_default().trim().to_string()
 }
 
-/// Groups of Claude Code's JSON output OUT (`structured_output`, else `result` as JSON), only
-/// paths of FILES, each once.
-pub(crate) fn parse(out: &str, files: &[FileDiff]) -> Result<Vec<Group>, String> {
-    let value: Value = serde_json::from_str(out.trim()).map_err(|error| format!("rank: {error}"))?;
+/// The classifier (setting `classify`). None: `off` or 0 runner (path rules).
+pub(crate) fn runner() -> Option<Runner> {
+    side_jobs::runner(Job::Classify).ok().flatten()
+}
 
-    if value["is_error"] == true {
-        return Err(format!("rank: {}", line1(value["result"].as_str().unwrap_or("error"))));
-    }
-
-    let data = if value["structured_output"].is_object() {
-        value["structured_output"].clone()
-    } else {
-        serde_json::from_str::<Value>(value["result"].as_str().unwrap_or_default())
-            .map_err(|_| "rank: 0 structured output".to_string())?
-    };
-
+/// Groups of the structured answer DATA, only paths of FILES, each once.
+pub(crate) fn parse(data: &Value, files: &[FileDiff]) -> Result<Vec<Group>, String> {
     let mut seen = BTreeSet::new();
     let groups: Vec<Group> = data["groups"]
         .as_array()
@@ -332,97 +271,30 @@ pub(crate) fn run(id: &str, dir: &Path, files: &[FileDiff], by: &Runner) -> Resu
         return Err(format!("classify: {} files, max. {MAX_FILES}", files.len()));
     }
 
-    let out = match by.harness.as_str() {
-        "claude" => {
-            let mut command = Command::new("claude");
-
-            command.current_dir(dir).args([
-                "-p",
-                "--tools",
-                "",
-                "--strict-mcp-config",
-                "--setting-sources",
-                "",
-                "--disable-slash-commands",
-                "--no-session-persistence",
-            ]);
-
-            if let Some(model) = &by.model {
-                command.args(["--model", model]);
-            }
-
-            let out = command
-                .args(["--system-prompt", SYSTEM])
-                .args(["--output-format", "json", "--json-schema", &schema().to_string()])
-                .arg(prompt(files))
-                .stdin(Stdio::null())
-                .stderr(Stdio::null())
-                .output()
-                .map_err(|error| format!("classify: claude: {error}"))?;
-
-            String::from_utf8_lossy(&out.stdout).into_owned()
-        }
-        "codex" => codex(dir, files, by.model.as_deref())?,
-        harness => {
-            return Err(format!(
-                "classify: {harness} has 0 one-shot mode · setting classify: a claude or codex agent"
-            ));
-        }
-    };
-
-    let groups = parse(&out, files)?;
+    let schema = schema();
+    let prompt = prompt(files);
+    let answer = side_jobs::ask(
+        by,
+        &Ask {
+            dir,
+            system: SYSTEM,
+            prompt: &prompt,
+            schema: Some(&schema),
+            tools: false,
+        },
+    )
+    .map_err(|error| format!("classify: {error}"))?;
+    let data = answer.data.unwrap_or_default();
+    let groups = parse(&data, files)?;
     let rank = Rank {
         key: key(files),
-        model: by.label.clone(),
+        model: by.label(),
         groups,
     };
 
     store(id, &rank);
 
     Ok(rank)
-}
-
-/// `codex exec` read-only with the schema; its last message as Claude Code's JSON shape.
-fn codex(dir: &Path, files: &[FileDiff], model: Option<&str>) -> Result<String, String> {
-    let tmp = std::env::temp_dir().join(format!("codehead-classify-{}-{}", std::process::id(), key(files)));
-    let _ = std::fs::create_dir_all(&tmp);
-    let (schema_file, last) = (tmp.join("schema.json"), tmp.join("last.txt"));
-
-    std::fs::write(&schema_file, schema().to_string()).map_err(|error| format!("classify: {error}"))?;
-    let mut command = Command::new("codex");
-
-    command
-        .current_dir(dir)
-        .args([
-            "exec",
-            "--skip-git-repo-check",
-            "--sandbox",
-            "read-only",
-            "--output-schema",
-        ])
-        .arg(&schema_file)
-        .arg("--output-last-message")
-        .arg(&last);
-
-    if let Some(model) = model {
-        command.args(["-m", model]);
-    }
-
-    let status = command
-        .arg(format!("{SYSTEM}\n\n{}", prompt(files)))
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map_err(|error| format!("classify: codex: {error}"))?;
-    let text = std::fs::read_to_string(&last).unwrap_or_default();
-    let _ = std::fs::remove_dir_all(&tmp);
-
-    if !status.success() && text.trim().is_empty() {
-        return Err(format!("classify: codex exited with {status}"));
-    }
-
-    Ok(json!({"is_error": false, "result": text}).to_string())
 }
 
 #[cfg(test)]

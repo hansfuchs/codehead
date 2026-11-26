@@ -24,6 +24,8 @@ usage: codehead                    the thread updated last (0 threads: the start
        codehead --version         print the version
        codehead home [init]       what codehead keeps in the home repo; init: move agents, flows, servers, settings there
        codehead setup [--dry]     the setup wizard; --dry: every screen, 0 writes, then the list of what a real run does
+       codehead side-jobs [--check] who runs each side job (review, classify, commit, handoff, workers);
+                                  --check: 1 small call per job in this dir, exit 1 on a fail
        codehead --update          install the latest release (curl -fsSL https://codehead.sh/install | sh)
        codehead --kill-hosts      stop every thread host: its agents and their subagents end; the next
                                   message to a thread starts a new host (with the installed binary)
@@ -42,7 +44,7 @@ config:  ~/.config/codehead.toml ($CODEHEAD_CONFIG overrides). keys, each overri
            home   = \"~/home\"    home repo ($CODEHEAD_HOME_REPO). with home/codehead/ (codehead home init): settings
                                    there too, shared: codehead/settings.toml, this device: codehead/devices/<device>.toml
            device = \"mbp\"       this device's name (default: the host name)
-           models = \"fable,opus,sonnet,haiku\"  Claude models ($CODEHEAD_MODELS)
+           models = \"fable,opus,sonnet,haiku\"  Claude models ($CODEHEAD_MODELS; unset: Claude Code's ACP adapter, else these)
            messages = \"bubbles\"  thread view messages: bubbles or lines ($CODEHEAD_MESSAGES)
            thoughts = \"hidden\"  thread view thoughts: hidden, folded or open ($CODEHEAD_THOUGHTS)
            [keys]   menu = \"ctrl+p\" ($CODEHEAD_MENU_KEY), command = \">\" ($CODEHEAD_COMMAND_KEY)
@@ -137,7 +139,7 @@ thread view: the thread's agents on top (sprite, model, working / idle / waits o
          a #name left in the prompt: its text on send. ↑↓ in any dropdown: the row into the text at once.
          >: commands, as in the task prompt (files: of the thread's worktree), and
          branch: a copy of the thread (events, members, dir); each agent's next session forks its
-         Claude Code session (claude --resume ID --fork-session). the old thread stays.
+         own (claude --fork-session, codex thread/fork, ACP session/fork, else the log on top). the old thread stays.
          @: agent names. ←→ on a name: + add, or ⇄ replace an agent of the thread: on send, the old
          agent leaves and the new one gets the message with the old one's last messages.
          menu → IDE on the worktree (every pane): the IDE on the repo root, several repos: a picker (setting editor: auto, code, cursor, zed, idea …).
@@ -286,6 +288,7 @@ fn sub() {
         Some("setup") => crate::screens::tutorial::wizard::run(argv.iter().any(|arg| arg == "--dry")),
         Some("tutorial") => crate::screens::tutorial::run(&argv[1..]),
         Some("tutor-agent") => crate::screens::tutorial::agent(&argv[1..]),
+        Some("side-jobs") => engine::side_jobs::run(&argv[1..]),
         Some("ctl") => {
             // codehead ctl <thread> '<json command>': 1 command to the thread's host
             let command: serde_json::Value =

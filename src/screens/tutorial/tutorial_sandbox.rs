@@ -242,6 +242,9 @@ fn configure_tutorial(look: &crate::infra::config::File, crew: &[Member]) -> Res
         review: Some("off".into()),
         rank: Some("off".into()),
         classify: Some("off".into()),
+        commit: Some("off".into()),
+        handoff: Some("off".into()),
+        workers: Some("off".into()),
         ..Default::default()
     };
 
@@ -284,7 +287,16 @@ fn install_crew(crew: &[Member]) -> Result<(), String> {
         crate::engine::roster::save(&agent)?;
     }
 
-    Ok(())
+    // the local-models quest: an agent on OpenCode + Ollama (scripted like the crew)
+    crate::engine::roster::save(&crate::engine::roster::Agent {
+        name: super::LOCAL.into(),
+        harness: "opencode".into(),
+        model: Some(super::LOCAL_MODEL.into()),
+        mode: "autopilot".into(),
+        color: Some("green".into()),
+        command: Some(format!("'{}' tutor-agent role=local", exe.display())),
+        ..Default::default()
+    })
 }
 
 fn stop_sandbox_host(path: PathBuf) {

@@ -136,12 +136,13 @@ const KID_TEXT: usize = 20_000;
 /// The text an agent gets when its usage window reset.
 pub(crate) const RESUME_TEXT: &str = "[codehead: your usage limit window reset. Continue the task where you stopped.]";
 
-/// When a usage limit of error ERR ends (unix ms): the claude plan window at 100 % that resets
-/// last, else the `resets 1:50pm` of ERR (local time, the next one), else 30 min; + 1 min.
-pub(crate) fn resume_at(err: &str, now: u64) -> u64 {
+/// When a usage limit of error ERR on HARNESS ends (unix ms): its plan window at 100 % that
+/// resets last, else the `resets 1:50pm` of ERR (local time, the next one), else 30 min; + 1 min.
+pub(crate) fn resume_at(err: &str, now: u64, harness: &str) -> u64 {
+    let harness = harness.split('/').next().unwrap_or_default();
     let full = crate::engine::limits::read()
         .into_iter()
-        .filter(|window| window.harness == "claude" && window.pct >= 99.5)
+        .filter(|window| window.harness == harness && window.pct >= 99.5)
         .filter_map(|window| window.resets)
         .map(|seconds| seconds * 1000)
         .filter(|&reset_ms| reset_ms > now)

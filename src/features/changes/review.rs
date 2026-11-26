@@ -1,15 +1,15 @@
-//! Findings of a reviewer model on the changes view's diff (setting `review`, default
-//! `claude:sonnet`, `off`: 0 reviews): 1 Claude Code call with read-only tools (Read, Grep,
-//! Glob) in the worktree, a replaced system prompt, 0 MCP servers, structured output. Kept in
+//! Findings of a reviewer on the changes view's diff (setting `review`, a side job: unset, the
+//! default agent's harness on its cheapest model; `off`: 0 reviews): 1 call with read-only tools
+//! in the worktree where the runner has tools, structured output. Kept in
 //! `<thread dir>/findings.json`.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::engine::side_jobs::{self, Ask, Runner};
 use crate::features::changes::{FileDiff, Kind};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -75,29 +75,8 @@ fn schema() -> Value {
     })
 }
 
-/// Findings of Claude Code's JSON output OUT: only files of FILES, critical first.
-pub(crate) fn parse(out: &str, files: &[FileDiff]) -> Result<Vec<Finding>, String> {
-    let output: Value = serde_json::from_str(out.trim()).map_err(|error| format!("review: {error}"))?;
-
-    if output["is_error"] == true {
-        return Err(format!(
-            "review: {}",
-            output["result"]
-                .as_str()
-                .unwrap_or("error")
-                .lines()
-                .next()
-                .unwrap_or_default()
-        ));
-    }
-
-    let data = if output["structured_output"].is_object() {
-        output["structured_output"].clone()
-    } else {
-        serde_json::from_str::<Value>(output["result"].as_str().unwrap_or_default())
-            .map_err(|_| "review: 0 structured output".to_string())?
-    };
-
+/// Findings of the structured answer DATA: only files of FILES, critical first.
+pub(crate) fn parse(data: &Value, files: &[FileDiff]) -> Result<Vec<Finding>, String> {
     let one = |field: &Value| {
         field
             .as_str()
@@ -137,25 +116,28 @@ pub(crate) fn parse(out: &str, files: &[FileDiff]) -> Result<Vec<Finding>, Strin
     Ok(out)
 }
 
-/// Review FILES of DIR with MODEL (blocking: run it on a thread). Stores the result for ID.
-pub(crate) fn run(id: &str, dir: &Path, files: &[FileDiff], model: &str) -> Result<Review, String> {
-    let out = Command::new("claude")
-        .current_dir(dir)
-        .args(["-p", "--model", model, "--tools", "Read,Grep,Glob", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence"])
-        .args(["--system-prompt", "You review code changes for real defects. Read-only: you change 0 files. Output only the structured result: 0 notes, 0 extra text."])
-        .args(["--output-format", "json", "--json-schema", &schema().to_string()])
-        .arg(prompt(files))
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .map_err(|error| format!("review: claude: {error}"))?;
-    let findings = parse(&String::from_utf8_lossy(&out.stdout), files)?;
+/// Review FILES of DIR with BY (blocking: run it on a thread). Stores the result for ID.
+pub(crate) fn run(id: &str, dir: &Path, files: &[FileDiff], by: &Runner) -> Result<Review, String> {
+    let (schema, prompt) = (schema(), prompt(files));
+    let answer = side_jobs::ask(
+        by,
+        &Ask {
+            dir,
+            system: "You review code changes for real defects. Read-only: you change 0 files. Output only the structured result: 0 notes, 0 extra text.",
+            prompt: &prompt,
+            schema: Some(&schema),
+            tools: true,
+        },
+    )
+    .map_err(|error| format!("review: {error}"))?;
+    let findings = parse(&answer.data.unwrap_or_default(), files)?;
     let review = Review {
-        model: model.to_string(),
+        model: by.label(),
         findings,
     };
 
     store(id, &review);
+
     Ok(review)
 }
 

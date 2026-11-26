@@ -64,7 +64,7 @@ impl App {
         let mut items: Vec<(String, dropdown::Row)> = Vec::new();
         let mut status = None;
 
-        if harness == "claude" {
+        if harness == "claude" && !crate::infra::models::claude_probes() {
             items.extend(
                 crate::infra::models::claude(&crate::infra::config::models())
                     .iter()
@@ -122,7 +122,7 @@ impl App {
     /// The model list of harness HARNESS: from the cache file; 0 list or older than a day (or FORCE,
     /// `r`): read in the background.
     pub(super) fn ensure_models(&mut self, harness: &str, force: bool) {
-        if harness == "claude" {
+        if harness == "claude" && !crate::infra::models::claude_probes() {
             return;
         }
 

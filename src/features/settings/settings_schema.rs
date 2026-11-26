@@ -5,7 +5,7 @@ pub(super) const fn spec(key: &'static str, label: &'static str, help: &'static 
 }
 
 /// The plain fields, then the alias boxes.
-pub(super) const SPECS: [Spec; 34] = [
+pub(super) const SPECS: [Spec; 36] = [
     spec(
         "notes",
         "notes",
@@ -62,24 +62,6 @@ pub(super) const SPECS: [Spec; 34] = [
         "CODEHEAD_EDITS",
     ),
     spec(
-        "classify",
-        "classifier",
-        "changes view tabs (critical · high · medium · low) + order: an agent, empty: the default agent, off: path rules",
-        "CODEHEAD_CLASSIFY",
-    ),
-    spec(
-        "rank",
-        "review order",
-        "changes view: claude:<model> when 0 classifier agent is found, off: path rules",
-        "CODEHEAD_RANK",
-    ),
-    spec(
-        "review",
-        "reviewer",
-        "changes view V: claude:<model> reviews the diff (read-only tools), off: 0 reviews",
-        "CODEHEAD_REVIEW",
-    ),
-    spec(
         "editor",
         "editor",
         "IDE for e (changes, files) and menu → IDE: auto, or code, codium, cursor, zed, idea, flow …, terminal ($EDITOR), or a path",
@@ -90,6 +72,36 @@ pub(super) const SPECS: [Spec; 34] = [
         "previews",
         "files view: images + pdf drawn as images: auto (Ghostty, kitty, Rio, iTerm2, WezTerm, sixel terminals), kitty, iterm2, sixel, or off",
         "CODEHEAD_PREVIEWS",
+    ),
+    spec(
+        "classify",
+        "classifier",
+        "changes view tabs (critical · high · medium · low) + order · <harness>[:<model>], api:<endpoint>:<model> (ollama, lmstudio, vllm, llamacpp or a URL), an agent, off · empty: the default agent's harness, cheapest model",
+        "CODEHEAD_CLASSIFY",
+    ),
+    spec(
+        "review",
+        "reviewer",
+        "changes view V: reviews the diff · <harness>[:<model>], api:<endpoint>:<model> (ollama, lmstudio, vllm, llamacpp or a URL), an agent, off · empty: the default agent's harness, cheapest model",
+        "CODEHEAD_REVIEW",
+    ),
+    spec(
+        "commit",
+        "commit drafts",
+        "commit messages of > ship and the changes view · <harness>[:<model>], api:<endpoint>:<model> (ollama, lmstudio, vllm, llamacpp or a URL), an agent, off · empty: the default agent's harness, cheapest model",
+        "CODEHEAD_COMMIT",
+    ),
+    spec(
+        "handoff",
+        "handoff",
+        "> handoff documents, > compact summaries, reads of earlier threads · <harness>[:<model>], api:<endpoint>:<model> (ollama, lmstudio, vllm, llamacpp or a URL), an agent, off · empty: the default agent's harness, cheapest model",
+        "CODEHEAD_HANDOFF",
+    ),
+    spec(
+        "workers",
+        "workers",
+        "the workers tool: read-only research with citations · a harness (api: reads 0 files), an agent, off",
+        "CODEHEAD_WORKERS",
     ),
     spec(
         "keys.menu",
@@ -161,7 +173,7 @@ pub(super) const SPECS: [Spec; 34] = [
 pub(crate) const PLAIN: usize = SPECS.len();
 
 /// Groups: the 1st field, the title, what the group sets.
-pub(super) const SECTIONS: [(usize, &str, &str); 5] = [
+pub(super) const SECTIONS: [(usize, &str, &str); 6] = [
     (
         0,
         "paths",
@@ -171,10 +183,15 @@ pub(super) const SECTIONS: [(usize, &str, &str); 5] = [
     (
         7,
         "thread view",
-        "how messages and thoughts look, your edits, the review order, the IDE, previews",
+        "how messages and thoughts look, your edits, the IDE, previews",
     ),
-    (15, "keys", "keys of every screen"),
-    (17, "colors", "a preset; a set field below overrides 1 of its colors"),
+    (
+        12,
+        "side jobs",
+        "who runs codehead's own model calls: any harness, or an OpenAI-compatible server (Ollama …)",
+    ),
+    (17, "keys", "keys of every screen"),
+    (19, "colors", "a preset; a set field below overrides 1 of its colors"),
 ];
 
 /// The alias group, after the plain fields.

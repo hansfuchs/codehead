@@ -109,9 +109,8 @@ pub(crate) fn read(id: &str, target: Option<&str>, question: &str) -> Result<Str
         return Err("0 other threads in this thread's chain: give `id` only when the owner names a thread".into());
     }
 
-    let model = crate::infra::config::side_model("claude").unwrap_or_else(|| "haiku".into());
     let prompt = format!("# Question\n\n{}\n\n{}", question.trim(), logs(&sources));
-    let answer = super::handoff::ask(&thread.work_dir(), &model, READ_SYSTEM, &prompt)?;
+    let answer = super::handoff::ask(&thread.work_dir(), READ_SYSTEM, &prompt)?;
     let ids: Vec<&str> = sources.iter().map(|source| source.id.as_str()).collect();
 
     Ok(format!("{}\n\n(read: {})", answer.trim(), ids.join(", ")))

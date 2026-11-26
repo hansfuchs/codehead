@@ -95,6 +95,9 @@ fn session_state(
     let setup = Setup {
         cwd: "/".into(),
         resume: None,
+        fork: false,
+        mode: "autopilot".into(),
+        context: String::new(),
         model: None,
         mcp: (String::new(), Vec::new(), Vec::new()),
         preamble: String::new(),
@@ -186,4 +189,112 @@ fn agents_without_a_reported_cost_get_the_configured_price() {
     let (reported, _, _) = prompt_turn(&mut state, &rx, &[(9_500, 100_000, Some(7.5))]);
 
     assert!((reported - 0.5).abs() < 1e-9, "{reported}");
+}
+
+fn branch_state(
+    preamble: &str,
+) -> (
+    State,
+    std::sync::mpsc::Receiver<String>,
+    std::sync::mpsc::Receiver<(String, Out)>,
+) {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (stdin, lines) = std::sync::mpsc::channel::<String>();
+    let setup = Setup {
+        cwd: "/".into(),
+        resume: Some("old".into()),
+        fork: true,
+        mode: "autopilot".into(),
+        context: "owner: fix the bug".into(),
+        model: None,
+        mcp: (String::new(), Vec::new(), Vec::new()),
+        preamble: preamble.into(),
+        harness: "opencode".into(),
+        servers: Vec::new(),
+    };
+
+    (state(stdin, setup, "ada".into(), tx), lines, rx)
+}
+
+fn last_method(lines: &std::sync::mpsc::Receiver<String>) -> Value {
+    let line = lines.try_iter().last().unwrap();
+
+    serde_json::from_str(&line).unwrap()
+}
+
+#[test]
+fn a_branch_forks_where_the_agent_offers_it() {
+    let (mut state, lines, _rx) = branch_state("who you are");
+    let caps = json!({"result": {"agentCapabilities": {"loadSession": true, "sessionCapabilities": {"fork": {}}}}});
+
+    state.reply(Pending::Init, &caps).unwrap();
+    let request = last_method(&lines);
+
+    assert_eq!(request["method"], "session/fork");
+    assert_eq!(request["params"]["sessionId"], "old");
+
+    state
+        .reply(Pending::Fork, &json!({"result": {"sessionId": "new"}}))
+        .unwrap();
+
+    assert_eq!(state.session.as_deref(), Some("new"));
+    assert_eq!(state.preamble, None, "the forked session has its history");
+}
+
+#[test]
+fn a_branch_without_fork_gets_a_new_session_with_the_log_on_top() {
+    let (mut state, lines, _rx) = branch_state("who you are");
+
+    state
+        .reply(
+            Pending::Init,
+            &json!({"result": {"agentCapabilities": {"loadSession": true}}}),
+        )
+        .unwrap();
+
+    assert_eq!(last_method(&lines)["method"], "session/new");
+
+    let preamble = state.preamble.clone().unwrap();
+
+    assert!(preamble.starts_with("who you are"));
+    assert!(preamble.contains("[codehead branch]") && preamble.contains("owner: fix the bug"));
+
+    // a failed fork: the same way
+    let (mut state, lines, _rx) = branch_state("");
+    let caps = json!({"result": {"agentCapabilities": {"sessionCapabilities": {"fork": {}}}}});
+
+    state.reply(Pending::Init, &caps).unwrap();
+    state
+        .reply(Pending::Fork, &json!({"error": {"code": -32603, "message": "gone"}}))
+        .unwrap();
+
+    assert_eq!(last_method(&lines)["method"], "session/new");
+    assert!(state.preamble.unwrap().contains("owner: fix the bug"));
+}
+
+#[test]
+fn modes_map_to_the_agents_own_where_it_lists_a_match() {
+    let old = json!({"modes": {"currentModeId": "build", "availableModes": [
+        {"id": "build", "name": "Build"}, {"id": "plan", "name": "Plan"}, {"id": "acceptEdits", "name": "Accept edits"}
+    ]}});
+
+    assert_eq!(agent_mode("plan", &old), Some(("plan".into(), false)));
+    assert_eq!(agent_mode("edits", &old), Some(("acceptEdits".into(), false)));
+    assert_eq!(
+        agent_mode("supervised", &old),
+        None,
+        "0 match: codehead's answers alone"
+    );
+    assert_eq!(
+        agent_mode("autopilot", &old),
+        None,
+        "an own auto mode would skip the guard"
+    );
+
+    let options = json!({"configOptions": [{"id": "mode", "category": "mode", "options": [
+        {"value": "ask", "name": "Ask"}, {"value": "architect", "name": "Architect"}
+    ]}]});
+
+    assert_eq!(agent_mode("plan", &options), Some(("architect".into(), true)));
+    assert_eq!(agent_mode("supervised", &options), Some(("ask".into(), true)));
 }

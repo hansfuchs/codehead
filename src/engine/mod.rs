@@ -23,6 +23,7 @@ pub(crate) mod limits;
 pub(crate) mod mcp;
 pub(crate) mod roster;
 pub(crate) mod servers;
+pub(crate) mod side_jobs;
 pub(crate) mod store;
 pub(crate) mod subagents;
 pub(crate) mod warm;

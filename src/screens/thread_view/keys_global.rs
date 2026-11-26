@@ -40,6 +40,15 @@ impl View {
             return Some(self.ctx_out(&out));
         }
 
+        // fallback on limits: the offered agent takes over
+        if key.code == KeyCode::Char('r')
+            && key.modifiers == KeyModifiers::ALT
+            && let Some((old, new)) = self.limit_offer.take()
+        {
+            self.replace_agent(new, old);
+            return Some(false);
+        }
+
         if crate::ui::context_menu::is_key(&key) {
             self.open_ctx();
             return Some(false);

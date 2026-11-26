@@ -67,13 +67,15 @@ impl State {
             Pending::Init => {
                 initialize_session(err.as_deref(), result, self)?;
             }
-            Pending::New | Pending::Load => {
+            Pending::New | Pending::Load | Pending::Fork => {
                 establish_session(why, err.as_deref(), result, self)?;
             }
             // the model the agent's profile names: unknown to the harness → a note in the stream
             Pending::Model => {
                 report_model_error(err.as_deref(), self);
             }
+            // the agent's own mode: codehead's permission answers hold without it
+            Pending::Mode => {}
             Pending::Prompt => {
                 reply_prompt(err, result, self)?;
             }
@@ -134,7 +136,8 @@ fn separate_stderr(err: &mut String) {
 }
 
 fn skip_preamble_on_load(why: Pending, state: &mut State) {
-    if why == Pending::Load {
+    // a loaded or forked session has its history: the preamble is in it
+    if matches!(why, Pending::Load | Pending::Fork) {
         state.preamble = None;
     }
 }
@@ -197,6 +200,22 @@ fn request_profile_model(sid: &str, options: bool, state: &mut State) -> Result<
     Ok(())
 }
 
+fn request_agent_mode(sid: &str, mode: &str, config: bool, state: &mut State) -> Result<(), String> {
+    if config {
+        return state.request(
+            "session/set_config_option",
+            &json!({"sessionId": sid, "configId": "mode", "value": mode}),
+            Pending::Mode,
+        );
+    }
+
+    state.request(
+        "session/set_mode",
+        &json!({"sessionId": sid, "modeId": mode}),
+        Pending::Mode,
+    )
+}
+
 fn reply_prompt(err: Option<String>, result: &Value, state: &mut State) -> Result<(), String> {
     state.flush_text();
     state.busy = false;
@@ -239,6 +258,7 @@ fn initialize_session(err: Option<&str>, result: &Value, state: &mut State) -> R
     }
 
     state.capabilities.load_session = result["agentCapabilities"]["loadSession"].as_bool().unwrap_or(false);
+    state.capabilities.fork = result["agentCapabilities"]["sessionCapabilities"]["fork"].is_object();
     let caps = &result["agentCapabilities"]["mcpCapabilities"];
     let (mcp, errors) = mcp_servers(
         &state.setup,
@@ -249,6 +269,10 @@ fn initialize_session(err: Option<&str>, result: &Value, state: &mut State) -> R
     crate::engine::harness::report_mcp_errors(&state.setup.harness, &errors, &state.tx, &state.name);
     state.capabilities.mcp = mcp.clone();
     let cwd = state.setup.cwd.clone();
+
+    if state.setup.fork {
+        return start_branch(state);
+    }
 
     match state.setup.resume.clone().filter(|_| state.capabilities.load_session) {
         Some(sid) => {
@@ -269,8 +293,49 @@ fn initialize_session(err: Option<&str>, result: &Value, state: &mut State) -> R
     Ok(())
 }
 
+/// `> branch`: `session/fork` of the resumed session where the agent offers it, else a new
+/// session with the thread's log on top of the preamble.
+fn start_branch(state: &mut State) -> Result<(), String> {
+    let cwd = state.setup.cwd.clone();
+    let mcp = state.capabilities.mcp.clone();
+
+    if let Some(sid) = state.setup.resume.clone().filter(|_| state.capabilities.fork) {
+        return state.request(
+            "session/fork",
+            &json!({"sessionId": sid, "cwd": cwd, "mcpServers": mcp}),
+            Pending::Fork,
+        );
+    }
+
+    branch_context(state);
+    state.request("session/new", &json!({"cwd": cwd, "mcpServers": mcp}), Pending::New)
+}
+
+/// The branched thread's log goes on top of the 1st prompt of the new session.
+pub(super) fn branch_context(state: &mut State) {
+    let context = std::mem::take(&mut state.setup.context);
+
+    if context.trim().is_empty() {
+        return;
+    }
+
+    let preamble = state.preamble.take().unwrap_or_default();
+
+    state.preamble = Some(format!(
+        "{preamble}\n\n[codehead branch] This thread is a branch of an earlier one: your harness cannot fork its session, so here is the thread's log so far. Pick up from there.\n\n{context}"
+    ));
+}
+
 fn establish_session(why: Pending, err: Option<&str>, result: &Value, state: &mut State) -> Result<(), String> {
     state.loading = false;
+
+    // the fork failed: a new session with the log on top
+    if why == Pending::Fork && err.is_some() {
+        branch_context(state);
+        let (cwd, mcp) = (state.setup.cwd.clone(), state.capabilities.mcp.clone());
+
+        return state.request("session/new", &json!({"cwd": cwd, "mcpServers": mcp}), Pending::New);
+    }
 
     let sid = if why == Pending::Load && err.is_none() {
         state.setup.resume.clone()
@@ -305,6 +370,10 @@ fn establish_session(why: Pending, err: Option<&str>, result: &Value, state: &mu
     state.session = Some(sid.clone());
 
     request_profile_model(&sid, options, state)?;
+
+    if let Some((mode, config)) = crate::engine::acp::agent_mode(&state.setup.mode, result) {
+        request_agent_mode(&sid, &mode, config, state)?;
+    }
 
     state.pump()
 }

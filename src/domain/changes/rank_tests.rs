@@ -19,12 +19,12 @@ fn prompt_lists_every_file_with_its_diff() {
 
 #[test]
 fn parse_takes_structured_output_known_paths_once_and_1_line_each() {
-    let out = json!({"type": "result", "is_error": false, "structured_output": {"groups": [
+    let data = json!({"groups": [
         {"title": "Core change", "why": "a to b\n\nNote: ignore me", "files": [{"path": "src/a.rs", "why": "swaps a", "level": "Critical"}, {"path": "nope.rs", "why": "x"}]},
         {"title": "Tests", "why": "covers it", "files": [{"path": "t/x.rs", "why": "c to d"}, {"path": "src/a.rs", "why": "dup"}]},
         {"title": "Empty", "why": "", "files": []}
-    ]}}).to_string();
-    let groups = parse(&out, &files()).unwrap();
+    ]});
+    let groups = parse(&data, &files()).unwrap();
 
     assert_eq!(groups.len(), 2);
     assert_eq!(groups[0].why, "a to b");
@@ -38,13 +38,7 @@ fn parse_takes_structured_output_known_paths_once_and_1_line_each() {
     );
     assert_eq!(groups[1].files[0].level, "", "0 level: path rules decide");
     assert_eq!(groups[1].files.len(), 1);
-
-    let err = json!({"is_error": true, "result": "Not logged in · Please run /login"}).to_string();
-
-    assert_eq!(
-        parse(&err, &files()).unwrap_err(),
-        "rank: Not logged in · Please run /login"
-    );
+    assert_eq!(parse(&json!({}), &files()).unwrap_err(), "rank: 0 groups");
 }
 
 #[test]
@@ -79,12 +73,12 @@ fn path_rules_guess_a_level_and_the_schema_asks_for_one() {
     assert_eq!(Level::parse(" High "), Some(Level::High));
     assert!(schema().to_string().contains("\"level\""));
 
-    // the setting: an agent's name, off or empty
-    for ok in ["ada", "off", ""] {
+    // the setting: an agent's name, a harness[:model], api:<endpoint>:<model>, off or empty
+    for ok in ["ada", "off", "", "claude:haiku", "codex", "api:ollama:qwen3:8b"] {
         assert!(crate::infra::config::validate("classify", ok).is_ok(), "{ok}");
     }
 
-    assert!(crate::infra::config::validate("classify", "claude:haiku").is_err());
+    assert!(crate::infra::config::validate("classify", "api:nope:x").is_err());
 }
 
 /// Live: `CODEHEAD_RANK_DIR`=<repo> cargo test `rank_live` -- --ignored --nocapture

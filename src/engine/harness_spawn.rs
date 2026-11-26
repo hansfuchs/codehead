@@ -251,6 +251,9 @@ pub(crate) fn spawn_codex(
         driver: Box::new(conn),
     })
 }
+/// Chars of the thread's log a branched ACP session gets when its agent cannot fork.
+const BRANCH_CONTEXT_MAX: usize = 40_000;
+
 pub(crate) fn spawn_acp(
     spec: &Spec,
     harness: &crate::engine::harnesses::Harness,
@@ -273,7 +276,14 @@ pub(crate) fn spawn_acp(
     let tail = stderr_tail(child.stderr.take().ok_or("0 stderr")?);
     let setup = crate::engine::acp::Setup {
         cwd: spec.dir.display().to_string(),
-        resume: spec.resume.filter(|_| !spec.fork).map(String::from),
+        resume: spec.resume.map(String::from),
+        fork: spec.fork,
+        mode: spec.agent.mode.clone(),
+        context: if spec.fork {
+            crate::domain::handoff::transcript_since(spec.thread, 0, BRANCH_CONTEXT_MAX, 0)
+        } else {
+            String::new()
+        },
         model: spec
             .agent
             .model

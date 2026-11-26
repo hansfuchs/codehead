@@ -28,12 +28,16 @@ pub(crate) struct File {
     /// What an agent learns of edits in its worktree since its last turn, not its own: `off`,
     /// `files` or `diff` (default).
     pub edits: Option<String>,
-    /// Changes view order: `claude:<model>` (default `claude:haiku`) ranks the files, `off`: path rules.
+    /// Old name of `classify`: `claude:<model>` or `off`.
     pub rank: Option<String>,
-    /// Changes view classifier (tabs + order): an agent's name (empty: the default agent), `off`.
+    /// Side jobs (`engine::side_jobs::Spec`): the changes view classifier (tabs + order), the
+    /// reviewer, commit drafts, handoff documents, the `workers` tool. Unset: the default agent's
+    /// harness, its cheapest model.
     pub classify: Option<String>,
-    /// Changes view reviewer: `claude:<model>` (default `claude:sonnet`), `off`.
     pub review: Option<String>,
+    pub commit: Option<String>,
+    pub handoff: Option<String>,
+    pub workers: Option<String>,
     /// The IDE: `auto` (default), a command name (code, cursor, zed, idea …) or a path.
     pub editor: Option<String>,
     /// Dev server ports: `auto` (default: portless when on PATH), `portless`, `block`.
@@ -61,7 +65,7 @@ pub(crate) struct File {
 /// extra arguments (Claude Code).
 pub(crate) const HARNESS_FIELDS: [&str; 6] = ["model", "effort", "command", "args", "side", "subagent"];
 
-/// The model of side jobs (classify, handoff document) on HARNESS: `harness.<name>.side`, else
+/// The model of side jobs (`engine::side_jobs`) on HARNESS: `harness.<name>.side`, else
 /// the cheapest model codehead knows of it (Claude: haiku), else None (the harness's default).
 pub(crate) fn side_model(harness: &str) -> Option<String> {
     let name = harness.split('/').next().unwrap_or_default();
@@ -124,7 +128,7 @@ fn get() -> File {
 }
 
 /// The plain keys of a settings file (the tables: colors, aliases, harness).
-const PLAIN_KEYS: [&str; 20] = [
+const PLAIN_KEYS: [&str; 23] = [
     "notes",
     "home",
     "device",
@@ -139,6 +143,9 @@ const PLAIN_KEYS: [&str; 20] = [
     "rank",
     "classify",
     "review",
+    "commit",
+    "handoff",
+    "workers",
     "editor",
     "ports",
     "previews",
@@ -157,8 +164,7 @@ pub(crate) fn validate(key: &str, value: &str) -> Result<(), String> {
         "edits" if crate::engine::edits::Mode::parse(trimmed).is_none() => Err(format!("edits: off, files or diff, not {trimmed}")),
         "ports" if crate::infra::portless::Mode::parse(trimmed).is_none() => Err(format!("ports: auto, portless or block, not {trimmed}")),
         "previews" if !matches!(trimmed, "auto" | "kitty" | "iterm2" | "sixel" | "off") => Err(format!("previews: auto, kitty, iterm2, sixel or off, not {trimmed}")),
-        "rank" | "review" if trimmed != "off" && trimmed.strip_prefix("claude:").is_none_or(str::is_empty) => Err(format!("{key}: off or claude:<model>, not {trimmed}")),
-        "classify" if !trimmed.is_empty() && trimmed != "off" && !crate::engine::roster::valid_name(trimmed) => Err(format!("classify: an agent's name or off, not {trimmed}")),
+        "rank" | "classify" | "review" | "commit" | "handoff" | "workers" => crate::engine::side_jobs::parse(trimmed).map(|_| ()).map_err(|error| format!("{key}: {error}")),
         "keys.menu" => menu_bind(trimmed).map(|_| ()).ok_or_else(|| format!("keys.menu: F7-F12, ctrl+<letter> or alt+<letter> codehead binds to nothing else (free: ctrl+l, ctrl+p …), not {trimmed}")),
         "keys.command" => command_char(trimmed).map(|_| ()).ok_or_else(|| format!("keys.command: 1 symbol (not a letter, digit, space, @ ! # / ~), not {trimmed}")),
         "colors.scheme" if crate::domain::palette::Palette::preset(trimmed).is_none() => {
@@ -344,8 +350,8 @@ pub(crate) use prices::{Price, Tokens, price_of, prices};
 mod values;
 use values::env;
 pub(crate) use values::{
-    agent, apply, classify, default_repo, defaults, editor, edits, expand_aliases, home_repo, messages, models, notes,
-    palette_of, ports, prefix, previews, rank_model, resolve_alias, review_model, styles, thoughts,
+    agent, apply, default_repo, defaults, editor, edits, expand_aliases, home_repo, messages, models, models_override,
+    notes, palette_of, ports, prefix, previews, resolve_alias, side_job, styles, thoughts,
 };
 
 #[cfg(test)]

@@ -116,7 +116,7 @@ impl View {
         view.comment_state.comments.clear();
         view.stash_state.stash.clear();
         view.reviewer.review = None;
-        view.reviewer.review_model = None;
+        view.reviewer.runner = None;
         view.classifier.classifier = None;
         view.classifier.rank = None;
         view.scm.shown = false;
@@ -135,7 +135,7 @@ impl View {
         view.marks = read_marks(&view.marks_id);
         view.stash_state.stash.clear();
         view.reviewer.review = None;
-        view.reviewer.review_model = None;
+        view.reviewer.runner = None;
         view.classifier.classifier = None;
         view.classifier.rank = None;
         view.scm.shown = false;

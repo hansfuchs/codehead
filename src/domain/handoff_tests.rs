@@ -7,7 +7,7 @@ use std::path::Path;
 fn handoff_live() {
     let id = std::env::var("CODEHEAD_THREAD").unwrap();
 
-    println!("{}", write(&id, "haiku").unwrap());
+    println!("{}", write(&id).unwrap());
 }
 
 #[test]
@@ -44,7 +44,7 @@ fn start_copies_the_place_and_leaves_the_draft_once() {
         r#"[{"id":"c1","path":"a.rs","line":3,"text":"off by 1","state":"open"},{"id":"c2","path":"a.rs","line":9,"text":"done","state":"resolved"}]"#,
     )
     .unwrap();
-    let thread = start_writing(&old, "haiku".into()).unwrap();
+    let thread = start_writing(&old).unwrap();
 
     assert!(writing(&thread.id) == Writing::Busy && take_draft(&thread.id).is_none());
 
@@ -87,7 +87,7 @@ fn handoff_sizes_live() {
     let ids = std::env::var("HANDOFF_IDS").unwrap();
 
     for id in ids.split(',') {
-        let doc = write(id, "haiku").unwrap();
+        let doc = write(id).unwrap();
         let dir = std::env::var("HANDOFF_OUT").unwrap_or_else(|_| "/tmp".into());
 
         std::fs::write(format!("{dir}/{id}.md"), &doc).unwrap();

@@ -50,7 +50,8 @@ is installed and the command codehead runs.
   tokens per tool call. The install script offers `rtk init` for each harness on PATH (`-g`,
   `--codex`, `--opencode`, `--agent cursor`, …); codehead calls the `rtk` binary, never bundles
   it. Kimi: rtk writes the project's `AGENTS.md`, so run `rtk init --agent kimi` per project. Install: [rtk-ai/rtk](https://github.com/rtk-ai/rtk).
-- **claude** (Claude Code), logged in: the changes view order (`rank`), the reviewer (`review`),
-  commit message drafts and `> handoff`, also when the agents run on other harnesses.
+- **curl**: side jobs on an OpenAI-compatible server (`api:` settings, see [models](/docs/concepts/models/)).
+  Side jobs (classifier, reviewer, commit drafts, `> handoff`, workers) need 0 extra CLI: they
+  run on the default agent's harness, or on Ollama, LM Studio, vLLM or llama.cpp.
 - **gh**, logged in: pull requests and CI in the changes view (`O`, `F`, `M`); the install
   script checks each release's build provenance with it too.

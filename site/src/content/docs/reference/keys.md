@@ -83,6 +83,7 @@ Rules on every screen:
 | `ctrl+c` | the prompt's selection: copy; else clear the prompt (`ctrl+z`: back); twice on an empty prompt: quit |
 | `ctrl+o` | open / close all tool runs |
 | `ctrl+t` | open / close all thoughts (hidden: show them) |
+| `alt+r` | after a plan-limit offer: the offered agent on another harness takes over (⇄ replace), see [plan limits](/docs/concepts/models/#plan-limits) |
 | `ctrl+.` / menu → IDE on the worktree | the IDE (setting `editor`) on the thread's worktree: the window that has it open, else a new one (several repos: a picker) |
 | `pgup` `pgdn`, `shift+↑↓`, wheel | scroll the stream |
 | `F1`-`F4`, `ctrl+1`-`ctrl+4`, `alt+1`-`alt+4` | chat / changes / merge / files view (the view bar on the top row) |

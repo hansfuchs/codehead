@@ -1,5 +1,6 @@
 //! Model lists of the harnesses, for the model dropdown of the agent form.
-//! - Claude Code: the aliases (`models` setting) with their exact ids, then the exact ids.
+//! - Claude Code: the `models` setting where set; else a probe of its ACP adapter
+//!   (`claude-agent-acp`) where installed; else the aliases with their exact ids, then the ids.
 //! - Codex: `~/.codex/models_cache.json` (the codex CLI's server list: models of the picker,
 //!   by priority). The CLI refreshes it; codehead runs the same CLI (`codex app-server`).
 //! - `OpenCode`: `opencode models`, else an ACP probe.
@@ -136,7 +137,7 @@ pub(crate) fn read(harness: &str) -> Result<Vec<Model>, String> {
     };
 
     match (harness.name, &harness.drive) {
-        ("claude", _) | (_, Drive::Claude) => Ok(claude(&crate::infra::config::models())),
+        ("claude", _) | (_, Drive::Claude) => Ok(claude_models()),
         ("codex", _) => {
             let home = crate::infra::config::home();
             let cached = std::fs::read_to_string(home.join(".codex/models_cache.json"))
@@ -153,6 +154,34 @@ pub(crate) fn read(harness: &str) -> Result<Vec<Model>, String> {
             _ => probe(),
         },
         _ => probe(),
+    }
+}
+
+/// Claude Code's ACP adapters: the 1st on PATH answers the probe.
+pub(crate) const CLAUDE_ACP: [&str; 2] = ["claude-agent-acp", "claude-code-acp"];
+
+/// Claude Code's list comes from a probe: 0 `models` setting, an ACP adapter on PATH.
+pub(crate) fn claude_probes() -> bool {
+    crate::infra::config::models_override().is_none() && CLAUDE_ACP.iter().any(|bin| harnesses::on_path(bin))
+}
+
+/// Claude Code's models: the `models` setting, else its ACP adapter's session models, else the
+/// aliases.
+fn claude_models() -> Vec<Model> {
+    if let Some(set) = crate::infra::config::models_override() {
+        return claude(&set);
+    }
+
+    let probed = CLAUDE_ACP
+        .iter()
+        .find(|bin| harnesses::on_path(bin))
+        .and_then(|bin| acp(&[(*bin).to_string()], TIMEOUT).ok())
+        .filter(|models| !models.is_empty());
+
+    // the form puts its own `default` row first
+    match probed {
+        Some(models) => models.into_iter().filter(|model| model.id != "default").collect(),
+        None => claude(&crate::infra::config::models()),
     }
 }
 
@@ -226,7 +255,7 @@ pub(crate) fn session_models(result: &Value) -> Vec<Model> {
 }
 
 /// SIGTERM to the process group of CHILD, a short grace, SIGKILL, reaped.
-fn end(mut child: Child) {
+pub(crate) fn end(mut child: Child) {
     let pgid = -(child.id() as i32);
 
     // SAFETY: kill(2) on the process group the spawn created (process_group(0)).
@@ -247,7 +276,11 @@ fn end(mut child: Child) {
 }
 
 /// Spawn CMD in its own process group in DIR, stdout as lines over a channel.
-fn spawn(cmd: &[String], dir: &std::path::Path, stdin: bool) -> Result<(Child, mpsc::Receiver<String>), String> {
+pub(crate) fn spawn(
+    cmd: &[String],
+    dir: &std::path::Path,
+    stdin: bool,
+) -> Result<(Child, mpsc::Receiver<String>), String> {
     let (bin, args) = cmd.split_first().ok_or("empty command")?;
     let mut child = Command::new(bin)
         .args(args)

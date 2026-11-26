@@ -142,6 +142,23 @@ fn assert_remaining_pair_quests(mut coach: Coach) {
             text: String::new()
         }
     )]));
+
+    // quest 8: @local, its answer
+    assert_eq!(coach.current(), Some(Task::Local));
+    assert!(coach.see(&[ev(
+        None,
+        Kind::Prompt {
+            from: "owner".into(),
+            to: vec![LOCAL.into()],
+            text: "@local what runs you?".into()
+        }
+    )]));
+    assert!(coach.see(&[ev(
+        Some(LOCAL),
+        Kind::Text {
+            text: "i run on OpenCode".into()
+        }
+    )]));
     assert_eq!(coach.current(), Some(Task::Leave));
 }
 
@@ -201,7 +218,7 @@ fn panel_shows_the_current_quest_page_only() {
     let text = panel_text(&coach);
 
     assert!(
-        text.iter().any(|line| line.starts_with("2/8 work with the crew")),
+        text.iter().any(|line| line.starts_with("2/9 work with the crew")),
         "{text:?}"
     );
     assert!(
@@ -226,7 +243,7 @@ fn panel_shows_the_current_quest_page_only() {
     assert!(!text.iter().any(|line| line.contains("basics done")));
 
     // the dots: 1 done, this one, a gap before the advanced
-    assert_eq!(text[0], " ✓ ◆ ○ │ ○ ○ ○ ○ ○");
+    assert_eq!(text[0], " ✓ ◆ ○ │ ○ ○ ○ ○ ○ ○");
 }
 
 /// The screen of a W x H terminal at C's state, as text rows.

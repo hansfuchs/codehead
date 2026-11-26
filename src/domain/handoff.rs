@@ -5,8 +5,8 @@
 //! document as its prompt draft: the owner edits it, adds the next goal, sends.
 
 use std::fmt::Write as _;
-use std::process::{Command, Stdio};
 
+use crate::engine::side_jobs::{self, Job};
 use crate::engine::store::{self, Kind, Thread};
 
 /// Transcript chars sent to the model (the latest kept).
@@ -198,12 +198,11 @@ Max. 350 words. The reader asks this thread's log for more with its tool `thread
     )
 }
 
-/// The handoff document of thread ID by MODEL (blocking: run it on a thread).
-pub(crate) fn write(id: &str, model: &str) -> Result<String, String> {
+/// The handoff document of thread ID by the `handoff` side job (blocking: run it on a thread).
+pub(crate) fn write(id: &str) -> Result<String, String> {
     let thread = store::load(id).ok_or_else(|| format!("no thread {id}"))?;
     let text = ask(
         &thread.work_dir(),
-        model,
         "You write handoff documents between coding agents. Output only the document: 0 notes, 0 extra text.",
         &prompt(&thread, &transcript(id)),
     )?;
@@ -223,38 +222,22 @@ pub(crate) fn write(id: &str, model: &str) -> Result<String, String> {
     ))
 }
 
-/// The answer of MODEL (`claude -p`, 0 tools, 0 settings) to PROMPT with SYSTEM, run in DIR
-/// (blocking).
-pub(crate) fn ask(dir: &std::path::Path, model: &str, system: &str, prompt: &str) -> Result<String, String> {
-    let out = Command::new("claude")
-        .current_dir(dir)
-        .args([
-            "-p",
-            "--model",
-            model,
-            "--tools",
-            "",
-            "--strict-mcp-config",
-            "--setting-sources",
-            "",
-            "--disable-slash-commands",
-            "--no-session-persistence",
-        ])
-        .args(["--system-prompt", system])
-        .args(["--output-format", "json"])
-        .arg(prompt)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .map_err(|error| format!("claude: {error}"))?;
-    let value: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|error| format!("claude: {error}"))?;
-    let text = value["result"].as_str().unwrap_or_default();
+/// The answer of the `handoff` side job (`engine::side_jobs`, 0 tools) to PROMPT with SYSTEM,
+/// run in DIR (blocking).
+pub(crate) fn ask(dir: &std::path::Path, system: &str, prompt: &str) -> Result<String, String> {
+    let runner = side_jobs::runner(Job::Handoff)?.ok_or("handoff: off (setting handoff)")?;
+    let answer = side_jobs::ask(
+        &runner,
+        &side_jobs::Ask {
+            dir,
+            system,
+            prompt,
+            schema: None,
+            tools: false,
+        },
+    )?;
 
-    if value["is_error"] == true || text.trim().is_empty() {
-        return Err(text.lines().next().unwrap_or("0 answer").to_string());
-    }
-
-    Ok(text.to_string())
+    Ok(answer.text)
 }
 
 /// The file a view reads as its prompt draft once (then removes).
@@ -327,7 +310,7 @@ pub(crate) enum Writing {
 
 /// The new thread after OLD opens at once; the side model writes its document on a thread
 /// (then its prompt draft and its task). MODEL: the side model.
-pub(crate) fn start_writing(old: &Thread, model: String) -> Result<Thread, String> {
+pub(crate) fn start_writing(old: &Thread) -> Result<Thread, String> {
     let thread = create(old, "")?;
     let new = thread.id.clone();
     let old = old.id.clone();
@@ -339,7 +322,7 @@ pub(crate) fn start_writing(old: &Thread, model: String) -> Result<Thread, Strin
     }
 
     std::thread::spawn(move || {
-        let done = write(&old, &model).and_then(|doc| finish(&new, &doc));
+        let done = write(&old).and_then(|doc| finish(&new, &doc));
 
         match done {
             Ok(()) => forget(&new),

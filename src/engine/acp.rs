@@ -1,7 +1,8 @@
 //! Agent Client Protocol client: codehead drives any ACP agent (`OpenCode`, Goose, Cursor, Pi, …)
 //! over JSON-RPC 2.0 on the agent's stdio, 1 JSON message per line.
 //!
-//! Flow: `initialize` → `session/new` (or `session/load` to resume) → optional
+//! Flow: `initialize` → `session/new` (or `session/load` to resume, `session/fork` to branch:
+//! where the agent offers it, else a new session with the thread's log on top) → optional
 //! `session/set_model` → 1 `session/prompt` at a time. While a prompt runs, the agent streams
 //! `session/update` notifications (message chunks, tool calls) and asks
 //! `session/request_permission`; codehead answers that request once the owner (or the agent's
@@ -23,14 +24,23 @@ enum Pending {
     Init,
     New,
     Load,
+    Fork,
     Model,
+    Mode,
     Prompt,
 }
 
 pub(crate) struct Setup {
     pub cwd: String,
     pub resume: Option<String>,
+    /// Branch RESUME (`> branch`): a fork of it, not the session itself.
+    pub fork: bool,
+    /// The branched thread's log: on top of the preamble when the agent cannot fork.
+    pub context: String,
     pub model: Option<String>,
+    /// codehead's mode of the agent (`autopilot`, `edits`, `supervised`, `plan`): the agent's own
+    /// mode where it lists a match (`agent_mode`).
+    pub mode: String,
     /// The codehead MCP server (command, args, env).
     pub mcp: (String, Vec<String>, Vec<(String, String)>),
     /// Sent before the 1st prompt of a new session: who the agent is, the thread.
@@ -144,6 +154,52 @@ fn session_model(result: &Value) -> (String, bool) {
             false,
         ),
     }
+}
+
+/// Words of an agent's mode ids and names per codehead mode. Autopilot: 0 (an agent's own auto
+/// mode skips the permission requests codehead's guard answers).
+const MODE_WORDS: [(&str, &[&str]); 3] = [
+    ("plan", &["plan", "architect", "read-only", "readonly"]),
+    (
+        "edits",
+        &["acceptedits", "accept-edits", "accept_edits", "auto-edit", "autoedit"],
+    ),
+    ("supervised", &["default", "ask", "normal"]),
+];
+
+/// The agent's mode for codehead mode MODE in a new session R: (mode id, set as a config
+/// option). The modes: `configOptions` (category `mode`), else the older `modes.availableModes`.
+pub(crate) fn agent_mode(mode: &str, result: &Value) -> Option<(String, bool)> {
+    let words = MODE_WORDS.iter().find(|(name, _)| *name == mode)?.1;
+
+    let option = result["configOptions"].as_array().and_then(|options| {
+        options
+            .iter()
+            .find(|option| option["category"] == "mode" || option["id"] == "mode")
+    });
+
+    let (modes, key, config) = match option {
+        Some(option) => (option["options"].as_array(), "value", true),
+        None => (result["modes"]["availableModes"].as_array(), "id", false),
+    };
+
+    let matches = |item: &&Value| {
+        let text = format!(
+            "{} {}",
+            item[key].as_str().unwrap_or_default(),
+            item["name"].as_str().unwrap_or_default()
+        )
+        .to_lowercase()
+        .replace(' ', "-");
+
+        words.iter().any(|word| text.contains(word))
+    };
+
+    modes?
+        .iter()
+        .find(matches)
+        .and_then(|item| item[key].as_str())
+        .map(|id| (id.to_string(), config))
 }
 
 /// `mcpServers`: codehead's own, then the agent's servers the harness can run (HTTP, SSE: its
@@ -288,6 +344,8 @@ mod acp_events;
 #[derive(Default)]
 struct Capabilities {
     load_session: bool,
+    /// `sessionCapabilities.fork`: the agent forks a session (`session/fork`).
+    fork: bool,
     mcp: Value,
 }
 

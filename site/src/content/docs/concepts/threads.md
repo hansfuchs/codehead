@@ -72,8 +72,9 @@ codehead ctl 6a1f3c '{"op":"stop"}'
 ## Branching
 
 The `>` command **branch** copies a thread: its events, agents and directory. Each agent's
-next session forks its Claude Code session (`--fork-session`), so the 2 threads go their own
-ways from there. Files are shared: same directory or worktree. The copy joins the thread's
+next session forks its own session, so the 2 threads go their own ways from there: Claude Code
+`--fork-session`, Codex `thread/fork`, an ACP agent `session/fork` where it offers it. An ACP
+agent without it starts a new session with the thread's log on top. Files are shared: same directory or worktree. The copy joins the thread's
 [chain](#chains) (`relation` `branch`).
 
 ## Your edits

@@ -38,7 +38,7 @@ impl View {
 }
 
 fn start_review_view(view: &mut View) -> Act {
-    let Some(model) = view.reviewer.review_model.clone() else {
+    let Some(by) = view.reviewer.runner.clone() else {
         return Act::Toast("review: off (setting review)".into());
     };
 
@@ -50,7 +50,7 @@ fn start_review_view(view: &mut View) -> Act {
     let (id, dir, files) = (view.id.clone(), view.dir.clone(), view.changes.files.clone());
 
     std::thread::spawn(move || {
-        let _ = tx.send(crate::features::changes::review::run(&id, &dir, &files, &model));
+        let _ = tx.send(crate::features::changes::review::run(&id, &dir, &files, &by));
     });
 
     view.reviewer.reviewing = Some(rx);
