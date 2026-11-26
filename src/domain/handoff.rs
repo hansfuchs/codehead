@@ -25,11 +25,12 @@ pub(crate) fn tool_line(name: &str, input: &serde_json::Value) -> String {
 
 /// The thread's log as plain text: messages in full, tool calls as 1 line each.
 pub(crate) fn transcript(id: &str) -> String {
-    transcript_since(id, 0, TRANSCRIPT_MAX)
+    transcript_since(id, 0, TRANSCRIPT_MAX, 0)
 }
 
-/// The log of thread ID from SINCE (unix ms) on, max. MAX chars (the latest kept).
-pub(crate) fn transcript_since(id: &str, since: u64, max: usize) -> String {
+/// The log of thread ID from SINCE (unix ms) on, max. MAX chars (the latest kept). OUTPUTS:
+/// chars kept of each successful tool output (0: none).
+pub(crate) fn transcript_since(id: &str, since: u64, max: usize, outputs: usize) -> String {
     let mut out = String::new();
 
     for event in store::events(id).into_iter().filter(|event| event.ts >= since) {
@@ -41,6 +42,9 @@ pub(crate) fn transcript_since(id: &str, since: u64, max: usize) -> String {
             Kind::Tool { name, input, .. } => format!("- {who} ran: {}\n", tool_line(name, input)),
             Kind::ToolResult { ok: false, output, .. } => {
                 format!("  failed: {}\n", output.lines().next().unwrap_or_default())
+            }
+            Kind::ToolResult { output, .. } if outputs > 0 && !output.trim().is_empty() => {
+                output_lines(output, outputs)
             }
             Kind::Status { state, note } => format!("- {who} status: {state} · {note}\n"),
             Kind::Error { message } => format!("- {who} error: {message}\n"),
@@ -61,6 +65,17 @@ pub(crate) fn transcript_since(id: &str, since: u64, max: usize) -> String {
     }
 
     out
+}
+
+/// A successful tool OUTPUT, its 1st MAX chars, indented under its call.
+fn output_lines(output: &str, max: usize) -> String {
+    let mut kept: String = output.trim().chars().take(max).collect();
+
+    if kept.len() < output.trim().len() {
+        kept.push_str(" …");
+    }
+
+    format!("  output:\n    {}\n", kept.replace('\n', "\n    "))
 }
 
 /// What codehead knows exactly about thread T: branch, worktree, ports, changed files.

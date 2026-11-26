@@ -1,6 +1,6 @@
 //! The thread's chain (`domain::lineage`) in the view bar, right of the title: `↑ 2 earlier ·
-//! ⑂ 1 branch · continues <title>`. A click: the menu's threads tab on the chain, unfolded.
-//! `[` `]` in the chat with an empty prompt: the chain's previous / next thread (the changes
+//! ⑂ 1 branch` (a click: the menu's threads tab on the chain, unfolded); the chat's 1st row:
+//! `continues <title>`. `[` `]` in the chat with an empty prompt: the chain's previous / next thread (the changes
 //! and merge views keep theirs).
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -36,7 +36,7 @@ impl ChainState {
         }
     }
 
-    /// `↑ 2 earlier · ↓ 1 later · ⑂ 1 branch · continues <title>`; None: a lone thread.
+    /// `↑ 2 earlier · ↓ 1 later · ⑂ 1 branch`; None: a lone thread.
     pub(super) fn label(&self) -> Option<String> {
         let me = self.members.get(self.at).filter(|_| self.members.len() > 1)?;
         let branch = |member: &Thread| lineage::relation_of(member) == Some(BRANCH);
@@ -63,13 +63,29 @@ impl ChainState {
             parts.push(format!("⑂ {branches} branch{}", if branches == 1 { "" } else { "es" }));
         }
 
-        if let Some(parent) = self.parent() {
-            let verb = ["continues", "branch of"][usize::from(branch(me))];
-
-            parts.push(format!("{verb} {}", parent.title.lines().next().unwrap_or_default()));
-        }
-
         Some(parts.join(" · "))
+    }
+
+    /// The chat's items before the log: `continues <title>` (a branch: `branch of <title>`).
+    pub(super) fn new_chat(&self) -> crate::features::chat::Thread {
+        let mut chat = crate::features::chat::Thread::default();
+
+        let (Some(me), Some(parent)) = (self.members.get(self.at), self.parent()) else {
+            return chat;
+        };
+
+        let verb = ["continues", "branch of"][usize::from(lineage::relation_of(me) == Some(BRANCH))];
+
+        chat.items.push(crate::features::chat::Item::Note {
+            agent: "codehead".into(),
+            text: format!(
+                "{verb} {} · `[` `]`: the chain's threads",
+                parent.title.lines().next().unwrap_or_default()
+            ),
+            color: crate::ui::theme::pal().subtext0,
+        });
+
+        chat
     }
 
     fn parent(&self) -> Option<&Thread> {

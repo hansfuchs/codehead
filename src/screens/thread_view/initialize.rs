@@ -7,6 +7,8 @@ impl View {
         let roster = crate::domain::agents::roster_only();
         let mut view = Self::initial_state(id, cwd, title, tx, &roster);
 
+        view.thread = view.chain.new_chat();
+
         view.set_roster(roster);
         view.read();
         view.load_prompt();

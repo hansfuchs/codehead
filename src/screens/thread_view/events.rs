@@ -1,4 +1,4 @@
-use super::{Instant, Value, View, chat, store};
+use super::{Instant, Value, View, store};
 #[cfg(not(test))]
 use super::{Msg, client};
 
@@ -86,7 +86,7 @@ impl View {
     /// The log's head is in: the stream again from the 1st event (head, then the tail so far).
     pub(super) fn take_head(&mut self, head: &[store::Event]) {
         let Some(early) = self.early.take() else { return };
-        let mut thread = chat::Thread::default();
+        let mut thread = self.chain.new_chat();
 
         for event in head.iter().chain(&early) {
             thread.push(event);

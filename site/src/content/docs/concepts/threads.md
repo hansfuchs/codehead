@@ -148,7 +148,8 @@ thread; the facts list them, the chat stays behind.
 
 The document stays short (max. 350 words): the agents ask the old thread's log for detail with
 the MCP tool `thread_read` instead of carrying it. A cheap model (`harness.claude.side`) reads
-the logs and answers the question; only the answer (~200–300 tokens) enters the agent's context.
+the logs (messages, tool calls, the 1st 600 chars of each tool output) and answers the
+question; only the answer (~200–350 tokens) enters the agent's context.
 
 ## Chains
 
@@ -159,9 +160,10 @@ Sub-threads stay out.
 - Thread lists: 1 card per chain, its newest thread on top, `N threads →` on its bottom border.
   `→` unfolds the chain below it, a line in the left gutter: `┣━` handoff, `┣╍` branch, `start`
   for the 1st thread; `←` folds it.
-- Thread view: the view bar shows the chain right of the title (`↑ 2 earlier · ⑂ 1 branch ·
-  continues <title>`); a click opens the menu's threads tab on the chain. `[` `]` in the chat
-  with an empty prompt: the chain's previous / next thread.
+- Thread view: the view bar shows the chain right of the title (`↑ 2 earlier · ⑂ 1 branch`); a
+  click opens the menu's threads tab on the chain. The chat's 1st row: `continues <title>` (a
+  branch: `branch of <title>`). `[` `]` in the chat with an empty prompt: the chain's previous /
+  next thread.
 - Filter: `chain:<id>` (any id of the chain).
 - Agents: `thread_read` reads the chain's logs by default.
 

@@ -41,9 +41,10 @@ fn the_bar_shows_the_chain_and_brackets_walk_it() {
 
     let bar = row0(&mut view);
 
+    assert!(bar.contains("↑ 1 earlier · ⑂ 1 branch"), "{bar}");
     assert!(
-        bar.contains("↑ 1 earlier · ⑂ 1 branch · continues stacks: but"),
-        "{bar}"
+        matches!(view.thread.items.first(), Some(crate::features::chat::Item::Note { text, .. }) if text.starts_with("continues stacks: but spike")),
+        "the chat's 1st row"
     );
 
     let ended = view.key(KeyEvent::new(KeyCode::Char('['), KeyModifiers::NONE));

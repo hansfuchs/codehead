@@ -13,6 +13,9 @@ pub(crate) const BRANCH: &str = "branch";
 /// Log chars 1 `thread_read` answer reads (shared by its threads, the latest kept).
 const READ_MAX: usize = 120_000;
 
+/// Chars kept of each successful tool output (commands, file reads: the facts an answer quotes).
+const OUTPUT_MAX: usize = 600;
+
 const READ_SYSTEM: &str = "You answer a coding agent's question from the logs of earlier threads of its task. \
 Exact facts only: file paths, commands, decisions and why, errors. Quote the logs where wording matters. \
 The logs do not answer it: say `not in the logs`. Max. 250 words. Output only the answer.";
@@ -133,7 +136,7 @@ pub(crate) fn logs(sources: &[Thread]) -> String {
                 source.id,
                 source.title.lines().next().unwrap_or_default(),
                 relation_of(source).map_or_default(|relation| format!(", {relation}")),
-                super::handoff::transcript_since(&source.id, since, share)
+                super::handoff::transcript_since(&source.id, since, share, OUTPUT_MAX)
             )
         })
         .collect::<Vec<_>>()

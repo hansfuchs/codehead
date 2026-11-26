@@ -129,3 +129,31 @@ fn thread_read_live() {
         answer.len() / 4
     );
 }
+
+#[test]
+fn the_read_logs_keep_tool_output_cut_and_the_handoff_log_none() {
+    let _env = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let thread = Thread::new("rtk", "task", Path::new("/tmp"), vec!["ada".into()]);
+
+    thread.save().unwrap();
+
+    let long = format!("rtk init -g --codex\n{}", "x".repeat(2000));
+    let output = store::Kind::ToolResult {
+        id: "t1".into(),
+        ok: true,
+        output: long,
+    };
+
+    store::append(&thread.id, &store::Event::new(Some("ada"), output)).unwrap();
+
+    let read = logs(std::slice::from_ref(&thread));
+
+    assert!(
+        read.contains("    rtk init -g --codex") && read.contains(" …"),
+        "{read}"
+    );
+    assert!(read.len() < 1000, "cut to 600 chars");
+    assert!(!super::super::handoff::transcript(&thread.id).contains("rtk init"));
+}
