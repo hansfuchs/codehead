@@ -44,7 +44,7 @@ impl View {
             return;
         }
 
-        if self.shipping {
+        if self.shipping.is_some() {
             self.toast("ship: on its way");
             return;
         }
@@ -53,8 +53,13 @@ impl View {
         let (dir, id, tx) = (thread.work_dir(), self.id.clone(), self.tx.clone());
         let model = crate::infra::config::side_model("claude").unwrap_or_else(|| "haiku".into());
 
-        self.shipping = true;
-        self.toast("ship: checks run…");
+        let check = crate::domain::ship::check_command(&dir).map_or_else(
+            || "the message draft".to_string(),
+            |command| format!("`{}`", command.join(" ")),
+        );
+
+        self.shipping = Some((std::time::Instant::now(), check));
+        self.stream.dirty = true;
 
         let run = move || {
             let _ = tx.send(Msg::Shipped(crate::domain::ship::prepare(&dir, &id, &model)));
@@ -69,7 +74,8 @@ impl View {
 
     /// `> ship` came back: the message into the changes view, or the failures to the agent.
     pub(super) fn shipped(&mut self, result: Result<Prepared, String>) {
-        self.shipping = false;
+        self.shipping = None;
+        self.stream.dirty = true;
 
         match result {
             Ok(Prepared::Message(message)) => {

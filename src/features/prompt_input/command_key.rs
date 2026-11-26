@@ -1,4 +1,4 @@
-use super::{BRANCH, Command, KeyCode, KeyEvent, Level, TextArea, dropdown};
+use super::{ACTIONS, BRANCH, Command, KeyCode, KeyEvent, Level, TextArea, dropdown};
 
 impl Command {
     /// Key for the dropdown. true: used (the input must not see it).
@@ -88,6 +88,10 @@ fn key_command(command: &mut Command, key: KeyEvent, ta: &mut TextArea) -> bool 
         }
         KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown if plain => {}
         KeyCode::Tab | KeyCode::Enter if plain => super::activate(ta, at, &query, command),
+        // the send key on a command that runs at once (`>ship`): it runs, 0 message
+        KeyCode::Enter if send_key(key) && depth == 0 && runs_at_once(command, &query) => {
+            super::activate(ta, at, &query, command);
+        }
         KeyCode::Right
             if plain
                 && menu
@@ -109,4 +113,18 @@ fn key_command(command: &mut Command, key: KeyEvent, ta: &mut TextArea) -> bool 
     }
 
     true
+}
+
+/// ⌘⏎ / ctrl+⏎: the prompt's send key.
+fn send_key(key: KeyEvent) -> bool {
+    use ratatui::crossterm::event::KeyModifiers;
+
+    !key.modifiers.is_empty() && (KeyModifiers::CONTROL | KeyModifiers::SUPER).contains(key.modifiers)
+}
+
+/// The 1st level's current row: a command that runs at once (0 text follows).
+fn runs_at_once(command: &Command, query: &str) -> bool {
+    super::menu(Level::Commands, query, command)
+        .get(command.cursor[0])
+        .is_some_and(|i| ACTIONS.contains(i))
 }

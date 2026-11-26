@@ -1,4 +1,5 @@
 use super::*;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::Path;
 
 fn view() -> View {
@@ -12,7 +13,7 @@ fn view() -> View {
 fn a_failed_check_sends_its_failures_to_the_agent() {
     let mut view = view();
 
-    view.shipping = true;
+    view.shipping = Some((std::time::Instant::now(), "`just check`".into()));
     view.shipped(Ok(Prepared::Failed {
         command: "just check".into(),
         digest: "error: x".into(),
@@ -20,7 +21,7 @@ fn a_failed_check_sends_its_failures_to_the_agent() {
 
     let toast = view.toast.take().map_or_else(String::new, |(text, _)| text);
 
-    assert!(!view.shipping);
+    assert!(view.shipping.is_none());
     assert!(toast.starts_with("ship: `just check` failed"), "{toast}");
 }
 
@@ -50,4 +51,60 @@ fn compact_goes_to_the_host() {
         view.ops.borrow().last().map(|op| op["op"].clone()),
         Some(json!("compact"))
     );
+}
+
+#[test]
+fn ctrl_enter_on_the_ship_command_ships_and_sends_0_message() {
+    let (tx, _rx) = crate::infra::bus::channel();
+    let mut view = View::new("shipsend-0000", Path::new("/tmp"), "t", tx);
+
+    std::fs::create_dir_all(store::thread_dir("shipsend-0000")).unwrap();
+    store::Thread {
+        id: "shipsend-0000".into(),
+        ..store::Thread::new("t", "task", Path::new("/tmp"), vec!["ada".into()])
+    }
+    .save()
+    .unwrap();
+
+    for character in ">ship".chars() {
+        view.key(KeyEvent::new(KeyCode::Char(character), KeyModifiers::NONE));
+    }
+
+    view.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
+
+    assert!(view.shipping.is_some() && view.prompt.pending.is_empty() && view.prompt.input.text().is_empty());
+
+    let _ = std::fs::remove_dir_all(store::thread_dir("shipsend-0000"));
+}
+
+#[test]
+fn enter_on_the_ship_command_ships() {
+    let (tx, _rx) = crate::infra::bus::channel();
+    let mut view = View::new("shipenter-0000", Path::new("/tmp"), "t", tx);
+
+    std::fs::create_dir_all(store::thread_dir("shipenter-0000")).unwrap();
+    store::Thread {
+        id: "shipenter-0000".into(),
+        ..store::Thread::new("t", "task", Path::new("/tmp"), vec!["ada".into()])
+    }
+    .save()
+    .unwrap();
+
+    for character in ">ship".chars() {
+        view.key(KeyEvent::new(KeyCode::Char(character), KeyModifiers::NONE));
+    }
+
+    view.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+
+    assert!(view.shipping.is_some(), "{:?}", view.toast);
+
+    // the state stays in view while the check runs (a toast: 3 s)
+    assert!(
+        view.pending_rows()
+            .iter()
+            .any(|line| line.to_string().contains("ship: ") && line.to_string().contains(" runs · ")),
+        "0 ship row"
+    );
+
+    let _ = std::fs::remove_dir_all(store::thread_dir("shipenter-0000"));
 }

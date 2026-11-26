@@ -8,6 +8,11 @@ impl View {
             pending_message(&mut extra, right, *at, err.as_deref());
         }
 
+        // `> ship` runs (minutes: the whole check): its state stays in view until it ends
+        if let Some((started, check)) = &self.shipping {
+            ship_row(&mut extra, right, *started, check);
+        }
+
         if let Some((new, old, _)) = &self.prompt.queued {
             extra.push(Line::raw(""));
             extra.push(Line::styled(
@@ -33,5 +38,16 @@ fn pending_message(extra: &mut Vec<Line<'static>>, right: bool, at: std::time::I
         None => Line::styled(format!("sending… {}s  ", at.elapsed().as_secs()), theme::muted()),
     };
 
+    extra.push(if right { status.right_aligned() } else { status });
+}
+
+/// `> ship` runs: what, for how long.
+fn ship_row(extra: &mut Vec<Line<'static>>, right: bool, started: std::time::Instant, check: &str) {
+    let status = Line::styled(
+        format!("ship: {check} runs · {}s  ", started.elapsed().as_secs()),
+        theme::fg(theme::pal().progress()),
+    );
+
+    extra.push(Line::raw(""));
     extra.push(if right { status.right_aligned() } else { status });
 }

@@ -504,3 +504,26 @@ fn a_mention_is_quoted_after_its_kind_once() {
         "/review"
     );
 }
+
+#[test]
+fn the_send_key_on_an_action_runs_it_instead_of_sending_the_text() {
+    let mut ta = TextArea::new(false, "");
+    let mut command = Command {
+        can_branch: true,
+        ..Default::default()
+    };
+
+    ta.set_text(">ship");
+    ta.move_end();
+    super::open_level(&ta, &mut command);
+
+    assert!(command.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL), &mut ta));
+    assert_eq!((command.action, ta.text().as_str()), (Some(Action::Ship), ""));
+
+    // `>sub`: a task follows, the send key passes
+    ta.set_text(">sub");
+    ta.move_end();
+    super::open_level(&ta, &mut command);
+
+    assert!(!command.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::SUPER), &mut ta));
+}

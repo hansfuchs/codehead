@@ -340,8 +340,8 @@ struct View {
     toast: Option<(String, Instant)>,
     /// The handoff hint (a flow finished) showed: once per view.
     handoff_hinted: bool,
-    /// `> ship`: the check + message draft on its way.
-    shipping: bool,
+    /// `> ship`: the check + message draft on its way: since then, what runs (`just check`).
+    shipping: Option<(Instant, String)>,
     started: Instant,
     last_esc: Option<Instant>,
     /// A 1st Esc armed an interrupt: it fires after `DOUBLE_ESC` unless a 2nd Esc means back.
