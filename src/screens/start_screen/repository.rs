@@ -54,8 +54,7 @@ impl App {
         self.cfg
             .repo
             .as_ref()
-            .map(|repo| tilde(&repo.display().to_string()))
-            .unwrap_or_default()
+            .map_or_default(|repo| tilde(&repo.display().to_string()))
     }
 
     /// Short label of the where choice (the chip of the where row).
@@ -129,8 +128,7 @@ impl App {
 
         let name = root
             .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|name| name.to_string_lossy().into_owned());
 
         self.repository.repo = Some(crate::infra::home::Repo {
             name,
@@ -152,8 +150,7 @@ impl App {
 
         let name = root
             .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|name| name.to_string_lossy().into_owned());
 
         self.set_repo(crate::screens::start_screen::repo_pick::Entry {
             name,

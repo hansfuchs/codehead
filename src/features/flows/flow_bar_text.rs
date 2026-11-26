@@ -91,11 +91,7 @@ fn card_line_flow_bar(bar: &FlowBar) -> Option<(String, Style)> {
         ));
     }
 
-    let step = bar
-        .nodes
-        .get(run.node)
-        .map(|node| node.title.clone())
-        .unwrap_or_default();
+    let step = bar.nodes.get(run.node).map_or_default(|node| node.title.clone());
     let mut text = format!(
         "{} {}/{} {step}",
         if run.wait.is_some() { "⏸" } else { "◆" },
@@ -139,11 +135,7 @@ fn bar_line_flow_bar(bar: &FlowBar) -> (Vec<Span<'static>>, Style) {
     let mut spans = Vec::new();
     let mut style = theme::accent();
     let total = bar.nodes.len();
-    let step = bar
-        .nodes
-        .get(run.node)
-        .map(|node| node.title.clone())
-        .unwrap_or_default();
+    let step = bar.nodes.get(run.node).map_or_default(|node| node.title.clone());
 
     if run.finished {
         spans.push(Span::raw(format!("◆ {} · finished", bar.name)));

@@ -144,8 +144,7 @@ fn overview_hints(merge: &Merge) -> String {
         return tab
             .changes
             .as_ref()
-            .map(|view| format!("{}· ↑ on top: views ", view.hints()))
-            .unwrap_or_default();
+            .map_or_default(|view| format!("{}· ↑ on top: views ", view.hints()));
     }
 
     if tab.input.edit.is_some() {

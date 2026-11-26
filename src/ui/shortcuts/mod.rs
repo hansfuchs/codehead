@@ -326,8 +326,7 @@ impl Tab {
         let (name, text) = self
             .list
             .get(self.at)
-            .map(|shortcut| (shortcut.name.clone(), shortcut.text.clone()))
-            .unwrap_or_default();
+            .map_or_default(|shortcut| (shortcut.name.clone(), shortcut.text.clone()));
 
         self.name.set_text(&name);
         self.text.set_text(&text);

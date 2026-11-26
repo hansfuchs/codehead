@@ -216,7 +216,7 @@ pub(crate) fn snippet(message: &Msg, query: &str, width: usize) -> (String, Vec<
             at += token.chars().count() + 1;
         }
 
-        marks.extend(best.map(|found| found.1).unwrap_or_default());
+        marks.extend(best.map_or_default(|found| found.1));
     }
 
     marks.sort_unstable();

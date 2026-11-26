@@ -33,8 +33,7 @@ pub(crate) struct Editor {
 pub(crate) fn kind_of(bin: &Path) -> Kind {
     let name = bin
         .file_stem()
-        .map(|stem| stem.to_string_lossy().to_lowercase())
-        .unwrap_or_default();
+        .map_or_default(|stem| stem.to_string_lossy().to_lowercase());
 
     match name.as_str() {
         "code" | "codium" | "vscodium" | "code-oss" | "code-insiders" | "cursor" | "windsurf" | "positron" => {

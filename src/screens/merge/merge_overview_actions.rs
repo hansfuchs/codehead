@@ -143,8 +143,7 @@ fn append_action_heading(
         .auto_merge
         .as_ref()
         .filter(|_| overview.pr.queued.is_none())
-        .map(|method| format!(" · auto-merge on ({})", method.to_lowercase()))
-        .unwrap_or_default();
+        .map_or_default(|method| format!(" · auto-merge on ({})", method.to_lowercase()));
     let auto = crate::ui::thread_card::fit(&auto, left_w.saturating_sub(head.width()));
     let mut spans = vec![
         Span::styled("│ ", edge),

@@ -396,8 +396,7 @@ fn build_form(
     agents: Vec<(String, bool)>,
 ) -> Form {
     let all = crate::domain::threads::repo_of_thread_store(thread)
-        .map(|repo| crate::domain::projects::list(&repo))
-        .unwrap_or_default();
+        .map_or_default(|repo| crate::domain::projects::list(&repo));
     let mut projs: Vec<(String, bool)> = vec![("auto".into(), !thread.owner_choices.projects_set)];
 
     for project in all

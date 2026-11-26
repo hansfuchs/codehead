@@ -139,11 +139,7 @@ pub(super) fn mouse_compose_fields(app: &mut App, event: MouseEvent, at: Positio
         return true;
     }
 
-    if mouse_task_focus(app, at, down) {
-        return true;
-    }
-
-    false
+    mouse_task_focus(app, at, down)
 }
 
 pub(super) fn mouse_compose_agents(app: &mut App, event: MouseEvent, at: Position, down: bool) -> bool {

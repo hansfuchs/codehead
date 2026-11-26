@@ -207,7 +207,7 @@ fn card_tech(view: &View, name: &str) -> String {
         .map(|model| crate::domain::agents::model_name(model))
         .or_else(|| agent.map(crate::domain::agents::model_of))
         .unwrap_or_default();
-    let harness = agent.map(|agent| title_case(&agent.harness)).unwrap_or_default();
+    let harness = agent.map_or_default(|agent| title_case(&agent.harness));
 
     [harness, model]
         .into_iter()

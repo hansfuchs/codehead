@@ -259,7 +259,7 @@ fn flow_apply(
 
     flow_save(agent, &state, host)?;
     let nodes = crate::engine::flows::resolve(&flow, &lib);
-    let at = nodes.get(state.node).map(|node| node.title.clone()).unwrap_or_default();
+    let at = nodes.get(state.node).map_or_default(|node| node.title.clone());
 
     match from {
         Some(title) if title != flow.name || old.as_ref().is_some_and(|previous| previous.flow != flow.slug) => {
@@ -454,7 +454,7 @@ fn command_flow_suggest(text: impl Fn(&str) -> String, host: &mut Host) -> Resul
 fn command_flow_skip(op: &str, request: &Value, now: u64, host: &mut Host) -> Result<Value, String> {
     let agent = flow_agent(request, host)?;
     let (_, mut state, _, nodes) = flow_ctx(&agent, host)?;
-    let from = nodes.get(state.node).map(|node| node.title.clone()).unwrap_or_default();
+    let from = nodes.get(state.node).map_or_default(|node| node.title.clone());
 
     if op == "flow_skip" {
         state.skip(&nodes, now);
@@ -534,7 +534,7 @@ fn command_flow_answer(
     let agent = flow_agent(request, host)?;
     let (_, mut state, _, nodes) = flow_ctx(&agent, host)?;
     let choice = text("choice");
-    let title = nodes.get(state.node).map(|node| node.title.clone()).unwrap_or_default();
+    let title = nodes.get(state.node).map_or_default(|node| node.title.clone());
 
     state.answer(&nodes, &choice, now)?;
     flow_save(&agent, &state, host)?;

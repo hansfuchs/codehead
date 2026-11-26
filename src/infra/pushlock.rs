@@ -144,8 +144,7 @@ pub(crate) fn install() {
 pub(crate) fn path_with_shim() -> OsString {
     let dir = shim_dir();
     let rest: Vec<PathBuf> = std::env::var_os("PATH")
-        .map(|paths| std::env::split_paths(&paths).filter(|entry| *entry != dir).collect())
-        .unwrap_or_default();
+        .map_or_default(|paths| std::env::split_paths(&paths).filter(|entry| *entry != dir).collect());
 
     std::env::join_paths(std::iter::once(dir).chain(rest)).unwrap_or_default()
 }

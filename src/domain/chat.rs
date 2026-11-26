@@ -196,9 +196,7 @@ pub(crate) fn call_summary(name: &str, input: &Value) -> String {
 }
 
 fn short_path(path: &str) -> String {
-    let cwd = std::env::current_dir()
-        .map(|dir| dir.display().to_string() + "/")
-        .unwrap_or_default();
+    let cwd = std::env::current_dir().map_or_default(|dir| dir.display().to_string() + "/");
 
     path.strip_prefix(&cwd).unwrap_or(path).to_string()
 }

@@ -267,7 +267,7 @@ fn key_add(
             // the agent's `@name` in the text at once
             let typed = match mention.preview.typed(ta) {
                 Some((_, typed)) => typed,
-                None => ta.mention().map(|(_, query)| format!("@{query}")).unwrap_or_default(),
+                None => ta.mention().map_or_default(|(_, query)| format!("@{query}")),
             };
 
             let name = agents[shown[mention.cursor]].name.clone();

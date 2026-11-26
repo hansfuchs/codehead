@@ -168,8 +168,7 @@ impl Form {
 
             return palette
                 .get(name)
-                .map(|color| format!("{} ({scheme})", theme::hex(color)))
-                .unwrap_or_default();
+                .map_or_default(|color| format!("{} ({scheme})", theme::hex(color)));
         }
 
         if key == "classify" {

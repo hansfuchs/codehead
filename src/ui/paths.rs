@@ -361,15 +361,12 @@ mod tests;
 
 #[cfg(test)]
 fn matched_entries(paths: &mut Paths, ta: &TextArea) -> Vec<String> {
-    paths
-        .open(ta)
-        .map(|open| {
-            open.entries
-                .into_iter()
-                .map(|(name, is_dir)| if is_dir { format!("{name}/") } else { name })
-                .collect()
-        })
-        .unwrap_or_default()
+    paths.open(ta).map_or_default(|open| {
+        open.entries
+            .into_iter()
+            .map(|(name, is_dir)| if is_dir { format!("{name}/") } else { name })
+            .collect()
+    })
 }
 
 fn insert_entry(_paths: &mut Paths, ta: &mut TextArea, open: &Open, i: usize) {

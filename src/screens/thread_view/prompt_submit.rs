@@ -168,8 +168,7 @@ impl View {
             .kids
             .iter()
             .find(|sub| sub.id == kid)
-            .map(|sub| (sub.title.clone(), sub.agents.first().cloned().unwrap_or_default()))
-            .unwrap_or_default();
+            .map_or_default(|sub| (sub.title.clone(), sub.agents.first().cloned().unwrap_or_default()));
 
         self.host("sub_done", json!({"op": "sub_done", "id": kid, "title": title, "agent": agent, "state": "stopped", "text": "stopped by the owner"}));
 
@@ -228,7 +227,7 @@ impl View {
     /// leaves, NEW gets TEXT with the file's path.
     pub(super) fn run_replace(&mut self, new: String, old: String, text: &str) {
         let convo = self.thread.last_of(&old, HANDOFF_CHARS);
-        let task = store::load(&self.id).map(|thread| thread.task).unwrap_or_default();
+        let task = store::load(&self.id).map_or_default(|thread| thread.task);
         let dir = crate::infra::config::home().join(".cache/codehead/handoff");
         let file = dir.join(format!(
             "{}-{}-{new}.md",

@@ -146,11 +146,10 @@ fn agent_lines(agent: &AgentRow, name_width: usize) -> [Line<'static>; 2] {
         style = style.add_modifier(ratatui::style::Modifier::BOLD);
     }
 
-    let ctx = usage
-        .ctx
-        .filter(|(_, size)| *size > 0)
-        .map(|(used, size)| format!(" · context {} of {} ({}%)", human(used), human(size), used * 100 / size))
-        .unwrap_or_default();
+    let ctx = usage.ctx.filter(|(_, size)| *size > 0).map_or_default(|(used, size)| {
+        format!(" · context {} of {} ({}%)", human(used), human(size), used * 100 / size)
+    });
+
     let live = if agent.live { "live" } else { "ended" };
 
     let sessions = match usage.sessions {
@@ -197,10 +196,7 @@ fn window_line(limit: &Limit, cost_next: Option<(u64, f64)>, now: u64) -> Line<'
         String::new()
     };
 
-    let rate = limit
-        .usd_per_pct
-        .map(|rate| format!(" · ${rate:.2} per 1%"))
-        .unwrap_or_default();
+    let rate = limit.usd_per_pct.map_or_default(|rate| format!(" · ${rate:.2} per 1%"));
 
     Line::from(vec![
         Span::styled(format!("{:<10}", window(&limit.label)), theme::muted()),

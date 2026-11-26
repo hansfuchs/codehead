@@ -223,14 +223,13 @@ fn preview_agent_note(thread: &crate::domain::threads::Thread, out: &mut Vec<Lin
         .notes
         .iter()
         .find(|note| note.0 == *agent)
-        .map(|note| {
+        .map_or_default(|note| {
             if note.2.is_empty() {
                 note.1.clone()
             } else {
                 format!("{} · {}", note.1, note.2)
             }
-        })
-        .unwrap_or_default();
+        });
 
     out.push(Line::from(vec![
         Span::styled(format!("{agent:<10}"), theme::bold()),

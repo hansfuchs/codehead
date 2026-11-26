@@ -183,7 +183,7 @@ fn run_thread(session: &mut TutorialSession<'_>, id: &str, stage: StageLayout) -
     };
 
     let dir = store::load(id).map_or_else(|| session.context.repo.to_path_buf(), |thread| thread.work_dir());
-    let title = store::load(id).map(|thread| thread.title).unwrap_or_default();
+    let title = store::load(id).map_or_default(|thread| thread.title);
     let tail = session
         .progress
         .tails
@@ -220,9 +220,8 @@ pub(crate) fn run(args: &[String]) -> ! {
     }
 
     // the owner's look before the env moves to the sandbox
-    let look = crate::infra::config::read_layers(&crate::infra::config::path())
-        .map(|layers| layers.merged())
-        .unwrap_or_default();
+    let look =
+        crate::infra::config::read_layers(&crate::infra::config::path()).map_or_default(|layers| layers.merged());
 
     sweep();
     let root = sandbox_root(std::process::id());

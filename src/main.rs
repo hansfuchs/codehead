@@ -217,7 +217,7 @@ fn kill_hosts() -> ! {
     }
 
     for (id, error) in &out {
-        let title = engine::store::load(id).map(|thread| thread.title).unwrap_or_default();
+        let title = engine::store::load(id).map_or_default(|thread| thread.title);
 
         match error {
             None => println!("stopped  {id}  {title}"),

@@ -78,8 +78,7 @@ fn collect_selected_text(ta: &TextArea) -> Option<String> {
     let (start, end) = ta.range()?;
     let mut out = String::new();
 
-    for row in start.row..=end.row {
-        let line = &ta.lines[row];
+    for (row, line) in ta.lines.iter().enumerate().take(end.row + 1).skip(start.row) {
         let from = if row == start.row { start.col } else { 0 };
         let to = if row == end.row { end.col } else { line.len() };
 

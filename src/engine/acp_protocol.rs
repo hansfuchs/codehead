@@ -115,7 +115,7 @@ impl State {
             return;
         }
 
-        let mut err = stderr.lock().map(|lines| lines.join("\n")).unwrap_or_default();
+        let mut err = stderr.lock().map_or_default(|lines| lines.join("\n"));
 
         if !why.is_empty() {
             separate_stderr(&mut err);

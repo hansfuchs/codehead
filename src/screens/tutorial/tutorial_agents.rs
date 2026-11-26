@@ -299,16 +299,13 @@ fn handle_agent_method(agent: &mut Agent, role: &str, kv: &HashMap<String, Strin
             reply(agent, json!({"sessionId": sid}));
         }
         Some("session/prompt") => {
-            let text: String = message["params"]["prompt"]
-                .as_array()
-                .map(|blocks| {
-                    blocks
-                        .iter()
-                        .filter_map(|block| block["text"].as_str())
-                        .collect::<Vec<_>>()
-                        .join("\n")
-                })
-                .unwrap_or_default();
+            let text: String = message["params"]["prompt"].as_array().map_or_default(|blocks| {
+                blocks
+                    .iter()
+                    .filter_map(|block| block["text"].as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            });
 
             turn(agent, role, kv, &text, *turns);
             *turns += 1;

@@ -69,8 +69,7 @@ pub(super) fn import_current(mcp_tab: &mut McpTab) {
         .natives
         .iter()
         .find(|native| native.harness == harness && native.name == name)
-        .map(|native| native.source.clone())
-        .unwrap_or_default();
+        .map_or_default(|native| native.source.clone());
 
     if harness == "claude" && (source == "claudeai" || source == "plugin") {
         self::say("connectors and plugins stay with Claude Code", true, mcp_tab);

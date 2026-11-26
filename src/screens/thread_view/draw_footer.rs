@@ -34,8 +34,7 @@ impl View {
         // the mode the keys are in: a badge left, the keys right of it
         let badge = self
             .mode()
-            .map(|(label, risky)| theme::mode_badge(label, risky))
-            .unwrap_or_default();
+            .map_or_default(|(label, risky)| theme::mode_badge(label, risky));
         let badge_w = (badge.iter().map(|span| span.content.chars().count()).sum::<usize>() as u16).min(foot.width);
 
         frame.render_widget(Paragraph::new(Line::from(badge)), Rect { width: badge_w, ..foot });

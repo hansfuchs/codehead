@@ -29,8 +29,7 @@ pub(crate) fn git_out(repo: &Path, args: &[&str]) -> String {
         .output()
         .ok()
         .filter(|output| output.status.success())
-        .map(|output| String::from_utf8_lossy(&output.stdout).into_owned())
-        .unwrap_or_default()
+        .map_or_default(|output| String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
 /// The 1st commit of REPO (the PR's base).
@@ -134,7 +133,7 @@ fn build_mock_pr(
         merged: merged.then_some(now),
         base: "main".into(),
         head: "task/hello".into(),
-        head_oid: commits.last().map(|commit| commit.oid.clone()).unwrap_or_default(),
+        head_oid: commits.last().map_or_default(|commit| commit.oid.clone()),
         additions: adds,
         deletions: dels,
         files,

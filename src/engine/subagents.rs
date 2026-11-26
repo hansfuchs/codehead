@@ -238,7 +238,7 @@ impl Tracker {
                     .find(|(_, (run, _))| run.agent == agent && !to.is_empty() && run.task == to)
                     .map(|(id, _)| id.clone());
 
-                id.map(|id| self.resume(&id)).unwrap_or_default()
+                id.map_or_default(|id| self.resume(&id))
             }
             _ => Vec::new(),
         }
@@ -396,8 +396,7 @@ fn record_task_result(agent: &str, id: &String, ok: bool, output: &str, tracker:
             let transcript = run
                 .transcript
                 .as_ref()
-                .map(|path| path.display().to_string())
-                .unwrap_or_default();
+                .map_or_default(|path| path.display().to_string());
 
             return vec![(
                 agent.into(),

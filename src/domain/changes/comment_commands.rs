@@ -42,9 +42,7 @@ pub(crate) fn agent_comments(
             .trim_start_matches("./")
             .to_string();
         let level = rank::Level::parse(item["severity"].as_str().unwrap_or_default()).unwrap_or_default();
-        let root = at
-            .map(|checkout| checkout.to_string_lossy().into_owned())
-            .unwrap_or_default();
+        let root = at.map_or_default(|checkout| checkout.to_string_lossy().into_owned());
 
         add.push(Comment {
             path: rel,

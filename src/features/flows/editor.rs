@@ -193,8 +193,7 @@ fn store_editor_flows_tab(state: &mut FlowsTab) -> bool {
         texts
             .iter()
             .find(|(label, _)| *label == key)
-            .map(|(_, text)| text.clone())
-            .unwrap_or_default()
+            .map_or_default(|(_, text)| text.clone())
     };
 
     let non_empty = |text: String| Some(text.trim().to_string()).filter(|x| !x.is_empty());

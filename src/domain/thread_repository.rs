@@ -392,8 +392,7 @@ pub(crate) fn drop_worktree(main: &Path, wt: &Path) -> Result<(), String> {
     let _ = std::fs::create_dir_all(&trash);
     let name = wt
         .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|name| name.to_string_lossy().into_owned());
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()

@@ -63,7 +63,7 @@ pub(crate) const HARNESS_FIELDS: [&str; 4] = ["model", "effort", "command", "arg
 
 /// Field FIELD of `[harness.NAME]`, read from the file now (a long-lived host sees edits).
 pub(crate) fn harness_opt(name: &str, field: &str) -> Option<String> {
-    let file = read_layers(&path()).map(|layers| layers.merged()).unwrap_or_default();
+    let file = read_layers(&path()).map_or_default(|layers| layers.merged());
 
     file.harness
         .get(name)?

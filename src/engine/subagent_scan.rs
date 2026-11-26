@@ -62,8 +62,7 @@ impl Metadata {
         let tool = data["toolUseId"].as_str()?.to_string();
         let name = path
             .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|name| name.to_string_lossy().into_owned());
         let task = name
             .trim_start_matches("agent-")
             .trim_end_matches(".meta.json")

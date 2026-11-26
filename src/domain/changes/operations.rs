@@ -112,7 +112,7 @@ pub(crate) fn run_op(dir: &Path, op: &Op) -> Result<String, String> {
         Op::Push => git(dir, &["push", "-u", "origin", "HEAD"]),
         Op::Update(base) => {
             // `origin/main`: fetch origin first; a local branch: 0 fetch
-            let remote = base.split_once('/').map(|(remote, _)| remote).unwrap_or_default();
+            let remote = base.split_once('/').map_or_default(|(remote, _)| remote);
 
             if git(dir, &["remote"])
                 .unwrap_or_default()

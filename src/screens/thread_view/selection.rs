@@ -184,8 +184,7 @@ fn selected_row(view: &View, r0: usize, c0: u16, r1: usize, c1: u16, out: &mut V
 
     let piece: String = chars
         .get(start.min(end)..end)
-        .map(|slice| slice.iter().collect())
-        .unwrap_or_default();
+        .map_or_default(|slice| slice.iter().collect());
     let piece = piece.trim_end();
     let piece = piece
         .strip_prefix("↪ ")

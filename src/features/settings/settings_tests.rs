@@ -61,8 +61,8 @@ fn keyboard_entry_starts_before_existing_field_text() {
 
     key(&mut form, KeyCode::Down);
 
-    for i in PLAIN..PLAIN + 2 {
-        form.fields[i].move_end();
+    for field in &mut form.fields[PLAIN..PLAIN + 2] {
+        field.move_end();
     }
 
     key(&mut form, KeyCode::Enter);

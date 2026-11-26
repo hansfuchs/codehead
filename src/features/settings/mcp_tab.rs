@@ -268,18 +268,15 @@ impl EditForm {
             KINDS.iter().position(|key| *key == server.kind).unwrap_or(0)
         });
 
-        let target = server.map(Server::target).unwrap_or_default();
+        let target = server.map_or_default(Server::target);
 
-        let pairs = server
-            .map(server_secrets)
-            .map(|secrets| {
-                secrets
-                    .iter()
-                    .map(|(name, value)| format!("{name}={value}"))
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            })
-            .unwrap_or_default();
+        let pairs = server.map(server_secrets).map_or_default(|secrets| {
+            secrets
+                .iter()
+                .map(|(name, value)| format!("{name}={value}"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        });
 
         EditForm {
             old: server.map(|server| server.name.clone()),

@@ -34,8 +34,7 @@ impl App {
         self.project_selection
             .proj_cache
             .as_ref()
-            .map(|cache| cache.3.clone())
-            .unwrap_or_default()
+            .map_or_default(|cache| cache.3.clone())
     }
 
     /// Rows of the project dropdown: 0 = auto, I = the I-th project. With Q: the matches (title,

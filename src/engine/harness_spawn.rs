@@ -328,7 +328,7 @@ pub(crate) fn spawn_claude(spec: &Spec, tx: Sender<(String, Out)>) -> Result<Ses
         });
 
         if open {
-            let stderr = err_tail.lock().map(|lines| lines.join("\n")).unwrap_or_default();
+            let stderr = err_tail.lock().map_or_default(|lines| lines.join("\n"));
             let _ = tx.send((name, Out::Exit(stderr)));
         }
     });

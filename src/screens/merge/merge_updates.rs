@@ -18,8 +18,7 @@ impl Merge {
         let dir = self
             .dirs
             .get(&pr.pr.repo)
-            .map(|checkout| format!(" The checkout: `{}`.", checkout.display()))
-            .unwrap_or_default();
+            .map_or_default(|checkout| format!(" The checkout: `{}`.", checkout.display()));
 
         if pr.conflicts() {
             format!(

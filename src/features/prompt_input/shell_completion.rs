@@ -291,13 +291,12 @@ fn stale_shell_comp(shell: &ShellComp, ctx: &Ctx) -> Vec<(String, String)> {
             line.starts_with(head) && ctx.line.starts_with(line.as_str()) && !line[head.len()..].contains(' ')
         })
         .max_by_key(|(line, _)| line.len())
-        .map(|(_, rows)| {
+        .map_or_default(|(_, rows)| {
             rows.iter()
                 .filter(|(text, _)| text.starts_with(&ctx.word))
                 .cloned()
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 fn open_shell_comp(

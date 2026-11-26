@@ -46,8 +46,7 @@ pub(super) fn draw_sub_tabs(merge: &mut Merge, frame: &mut Frame<'_>, area: Rect
 
     let (reading, busy, read_at) = merge
         .tab_ref()
-        .map(|tab| (tab.reads.reading, tab.input.busy.is_some(), tab.reads.read_at))
-        .unwrap_or_default();
+        .map_or_default(|tab| (tab.reads.reading, tab.input.busy.is_some(), tab.reads.read_at));
 
     let state = if busy {
         "  · gh …".to_string()
@@ -56,9 +55,7 @@ pub(super) fn draw_sub_tabs(merge: &mut Merge, frame: &mut Frame<'_>, area: Rect
     } else if reading {
         "  · reading…".to_string()
     } else {
-        read_at
-            .map(|at| format!("  · read {}s ago · r: again", at.elapsed().as_secs()))
-            .unwrap_or_default()
+        read_at.map_or_default(|at| format!("  · read {}s ago · r: again", at.elapsed().as_secs()))
     };
 
     spans.push(Span::styled(state, theme::muted()));

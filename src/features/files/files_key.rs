@@ -97,7 +97,7 @@ fn list_key(view: &mut View, key: KeyEvent, armed: Option<std::time::Instant>, p
             }
 
             let paths: Vec<PathBuf> = view.files.iter().map(|entry| entry.path.clone()).collect();
-            let title = store::load(&view.id).map(|thread| thread.title).unwrap_or_default();
+            let title = store::load(&view.id).map_or_default(|thread| thread.title);
             let run = move || share(&home, &paths, &title).unwrap_or_else(|error| format!("share: {error}"));
 
             // 4 git runs: off the UI thread (tests: at once)

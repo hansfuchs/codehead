@@ -65,8 +65,7 @@ fn repository_labels(repos: &[std::path::PathBuf]) -> Vec<String> {
         .iter()
         .map(|repo| {
             repo.file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_default()
+                .map_or_default(|name| name.to_string_lossy().into_owned())
         })
         .collect()
 }

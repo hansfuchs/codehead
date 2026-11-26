@@ -55,8 +55,7 @@ pub(crate) fn model_name(model: &str) -> String {
             let mut characters = name.chars();
             let capitalized = characters
                 .next()
-                .map(|first| first.to_uppercase().collect::<String>() + characters.as_str())
-                .unwrap_or_default();
+                .map_or_default(|first| first.to_uppercase().collect::<String>() + characters.as_str());
 
             format!("{capitalized} {}{wide}", version.join("."))
         }

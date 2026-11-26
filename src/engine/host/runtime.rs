@@ -183,9 +183,5 @@ fn poll_host(host: &mut Host) -> bool {
     }
 
     // the thread was deleted: end with it
-    if !store::thread_dir(&host.id).join("thread.json").is_file() {
-        return false;
-    }
-
-    true
+    store::thread_dir(&host.id).join("thread.json").is_file()
 }

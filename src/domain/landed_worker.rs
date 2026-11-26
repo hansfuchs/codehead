@@ -270,8 +270,7 @@ fn read_co(dir: &str, full: bool, worker: &mut Worker) {
     }
 
     let (top, common, own) = crate::infra::watch::git_dirs(path)
-        .map(|(top, common, own)| (canon(&top), canon(&common), canon(&own)))
-        .unwrap_or_default();
+        .map_or_default(|(top, common, own)| (canon(&top), canon(&common), canon(&own)));
 
     let (branch, def, plain) = match task_branch(path, None) {
         Ok((branch, def)) => (Some(branch), def, Land::NoCode),

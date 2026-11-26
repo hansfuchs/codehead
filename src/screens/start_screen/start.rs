@@ -68,15 +68,13 @@ pub(crate) fn plan(repo: &Path, cwd: &Path, target: &Target) -> Plan {
             plan.label = plan
                 .dir
                 .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_default();
+                .map_or_default(|name| name.to_string_lossy().into_owned());
         }
         Target::InPlace => {
             plan.dir = cwd.to_path_buf();
             plan.label = cwd
                 .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_default();
+                .map_or_default(|name| name.to_string_lossy().into_owned());
         }
     }
 

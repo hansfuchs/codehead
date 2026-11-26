@@ -41,9 +41,7 @@ const PRICE_FIELDS: [&str; 4] = ["input", "cached", "output", "cache_write"];
 
 /// The `[prices]` tables of the files, read now (0 tables or a broken file: none).
 pub(crate) fn prices() -> BTreeMap<String, Price> {
-    read_layers(&path())
-        .map(|layers| layers.merged().prices)
-        .unwrap_or_default()
+    read_layers(&path()).map_or_default(|layers| layers.merged().prices)
 }
 
 /// The price of MODEL in PRICES: its own entry, else the entry of its name without the provider

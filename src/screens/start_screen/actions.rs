@@ -324,8 +324,7 @@ fn action_reset(app: &mut App) {
 fn run_paths(app: &mut App) {
     let paths: Vec<String> = if app.note_list.selected.is_empty() {
         app.current()
-            .map(|row| app.note_list.notes.inside(row.path()))
-            .unwrap_or_default()
+            .map_or_default(|row| app.note_list.notes.inside(row.path()))
     } else {
         app.note_list.selected.clone()
     };

@@ -227,8 +227,7 @@ fn draw_quest_panel(frame: &mut ratatui::Frame, coach: &Coach, side: Option<Rect
         let line = coach
             .current()
             .map(|task| coach.text(task))
-            .map(|(what, keys)| format!("› {what}  [{keys}]"))
-            .unwrap_or_default();
+            .map_or_default(|(what, keys)| format!("› {what}  [{keys}]"));
 
         frame.render_widget(
             Paragraph::new(Span::styled(

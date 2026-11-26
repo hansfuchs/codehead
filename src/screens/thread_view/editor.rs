@@ -5,9 +5,7 @@ impl View {
     /// (`repo ⎇ branch`); 0 repo: the work dir.
     pub(super) fn ide_dirs(&self) -> Vec<(PathBuf, String)> {
         let mut dirs: Vec<PathBuf> = Vec::new();
-        let all = store::load(&self.id)
-            .map(|thread| thread.all_checkouts())
-            .unwrap_or_default();
+        let all = store::load(&self.id).map_or_default(|thread| thread.all_checkouts());
 
         for dir in all
             .iter()

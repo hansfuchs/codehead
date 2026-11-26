@@ -138,7 +138,7 @@ fn resolve_node(lib: &Library, ids: &[String], at: &impl Fn(&str) -> Option<usiz
         gate,
         edges,
         loops,
-        needs: step.map(|step| step.needs.clone()).unwrap_or_default(),
+        needs: step.map_or_default(|step| step.needs.clone()),
         errors,
     }
 }

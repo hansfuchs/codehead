@@ -94,16 +94,14 @@ fn rename_agent_server(server: &Server, agent: &mut roster::Agent, old_name: &St
 pub(super) fn secure(server: &mut Server, old: Option<&Server>) -> Result<(), String> {
     let name = server.name.clone();
 
-    let olds: Vec<String> = old
-        .map(|previous| {
-            previous
-                .env
-                .values()
-                .chain(previous.headers.values())
-                .cloned()
-                .collect()
-        })
-        .unwrap_or_default();
+    let olds: Vec<String> = old.map_or_default(|previous| {
+        previous
+            .env
+            .values()
+            .chain(previous.headers.values())
+            .cloned()
+            .collect()
+    });
 
     for map in [&mut server.env, &mut server.headers] {
         store_secrets(&name, map)?;

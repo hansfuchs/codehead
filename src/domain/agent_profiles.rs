@@ -64,12 +64,8 @@ pub(crate) fn parse_profile(raw: Option<&str>, default_style: Option<&str>) -> P
 
     Profile {
         style: (id != "none").then(|| id.to_string()),
-        voice: section(raw, "<!-- codehead:voice -->")
-            .map(|body| strip(body, &[VOICE_HEAD, VOICE_INTRO]))
-            .unwrap_or_default(),
-        prompt: section(raw, "<!-- codehead:prompt -->")
-            .map(|body| strip(body, &[PROMPT_HEAD]))
-            .unwrap_or_default(),
+        voice: section(raw, "<!-- codehead:voice -->").map_or_default(|body| strip(body, &[VOICE_HEAD, VOICE_INTRO])),
+        prompt: section(raw, "<!-- codehead:prompt -->").map_or_default(|body| strip(body, &[PROMPT_HEAD])),
         // an old text sprite (`pcb-042`): None, the agent gets its default avatar
         sprite: section(raw, "<!-- codehead:sprite ")
             .and_then(|body| crate::domain::sprites::from_id(body.split_once(" -->")?.0.trim())),

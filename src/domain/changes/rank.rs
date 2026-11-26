@@ -299,8 +299,7 @@ pub(crate) fn parse(out: &str, files: &[FileDiff]) -> Result<Vec<Group>, String>
                 .filter_map(|file| {
                     let path = file["path"].as_str()?.trim();
                     let level = Level::parse(file["level"].as_str().unwrap_or_default())
-                        .map(|level| level.label().to_string())
-                        .unwrap_or_default();
+                        .map_or_default(|level| level.label().to_string());
 
                     (files.iter().any(|known| known.path == path) && seen.insert(path.to_string())).then(|| RFile {
                         path: path.to_string(),

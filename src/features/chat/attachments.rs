@@ -62,7 +62,7 @@ pub(super) fn clip_row(file: &Attachment, label: &str, style: Style, right: usiz
 
     Row {
         line: Line::from(spans),
-        links: link.map(|link| vec![(from, to, link)]).unwrap_or_default(),
+        links: link.map_or_default(|link| vec![(from, to, link)]),
         ..Default::default()
     }
 }

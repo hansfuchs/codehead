@@ -135,8 +135,7 @@ pub(super) fn start_thread(
     let flows = if flows.is_empty() {
         thread
             .lead()
-            .map(|lead| vec![(lead.to_string(), "chore".to_string(), 0)])
-            .unwrap_or_default()
+            .map_or_default(|lead| vec![(lead.to_string(), "chore".to_string(), 0)])
     } else {
         flows
     };

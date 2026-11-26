@@ -176,7 +176,7 @@ fn parse_commit_list(up: Option<String>, out: &str, remote_only: usize, local: O
         .collect();
 
     // HEAD: the log's 1st commit (0 commits: 0 pick, 0 uncommit, HEAD unused)
-    let head = list.first().map(|commit| commit.oid.clone()).unwrap_or_default();
+    let head = list.first().map_or_default(|commit| commit.oid.clone());
     let more = list.len() > MAX;
 
     list.truncate(MAX);

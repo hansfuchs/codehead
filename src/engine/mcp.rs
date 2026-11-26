@@ -231,9 +231,7 @@ fn set_thread_projects(thread: &str, args: &Value) -> Result<String, String> {
     crate::domain::projects::set_projects(thread, &projects)
 }
 fn list_thread_agents(thread: &str, agent: &str) -> std::string::String {
-    let on = super::store::load(thread)
-        .map(|loaded| loaded.agents)
-        .unwrap_or_default();
+    let on = super::store::load(thread).map_or_default(|loaded| loaded.agents);
     let rows: Vec<Value> = roster::active()
                 .iter()
                 .map(|member| json!({"name": member.name, "harness": super::harness::harness_label(member), "mode": member.mode, "on_thread": on.contains(&member.name), "you": member.name == agent}))

@@ -36,7 +36,7 @@ pub(crate) fn check_title(title: &str) -> Result<(), String> {
         return Err(format!("title: 0 area prefix. {format}"));
     };
 
-    let outcome = title.split_once(':').map(|parts| parts.1.trim()).unwrap_or_default();
+    let outcome = title.split_once(':').map_or_default(|parts| parts.1.trim());
 
     let words: Vec<String> = outcome
         .split_whitespace()

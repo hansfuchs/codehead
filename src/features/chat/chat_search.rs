@@ -167,8 +167,7 @@ fn item_text(thread: &chat::Thread, item: &Item) -> String {
         Item::Sub { sub, .. } => thread
             .subs
             .get(*sub)
-            .map(|sub| format!("{}\n{}", sub.description, sub.result))
-            .unwrap_or_default(),
+            .map_or_default(|sub| format!("{}\n{}", sub.description, sub.result)),
     }
 }
 

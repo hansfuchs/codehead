@@ -328,7 +328,7 @@ pub(crate) fn note(thread: &store::Thread, name: &str, input: &Value) {
         let dir = if path.is_dir() {
             path.clone()
         } else {
-            path.parent().map(Path::to_path_buf).unwrap_or_default()
+            path.parent().map_or_default(Path::to_path_buf)
         };
 
         let seen = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
