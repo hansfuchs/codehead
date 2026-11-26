@@ -73,7 +73,7 @@ pub(crate) fn args(spec: &Spec, servers: serde_json::Map<String, Value>, allow: 
             "type": "stdio",
             "command": spec.exe.display().to_string(),
             "args": ["mcp"],
-            "env": {"CODEHEAD_THREAD": spec.thread, "CODEHEAD_AGENT": spec.agent.name},
+            "env": {"CODEHEAD_THREAD": spec.thread, "CODEHEAD_AGENT": spec.agent.name, "CODEHEAD_TOOLS": spec.tools},
         }),
     );
     all.extend(servers.into_iter().filter(|(key, _)| key != "codehead"));
@@ -218,6 +218,7 @@ pub(crate) fn spawn_codex(
     let env = [
         ("CODEHEAD_THREAD".to_string(), spec.thread.to_string()),
         ("CODEHEAD_AGENT".to_string(), spec.agent.name.clone()),
+        ("CODEHEAD_TOOLS".to_string(), spec.tools.to_string()),
     ];
     let setup = crate::engine::codex::Setup {
         cwd: spec.dir.display().to_string(),
@@ -276,6 +277,7 @@ pub(crate) fn spawn_acp(
             vec![
                 ("CODEHEAD_THREAD".into(), spec.thread.into()),
                 ("CODEHEAD_AGENT".into(), spec.agent.name.clone()),
+                ("CODEHEAD_TOOLS".into(), spec.tools.into()),
             ],
         ),
         preamble: spec.system.to_string(),

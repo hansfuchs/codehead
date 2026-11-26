@@ -30,7 +30,7 @@ session of its harness that codehead starts, feeds and listens to.
 | `codehead` | the screens: task form, threads, agents, settings, thread view |
 | thread host | `codehead host <id>`: 1 detached process per thread, runs its agents |
 | agent session | 1 per agent: `claude -p` (stream-json), else the harness's ACP mode |
-| codehead MCP server | the `send`, `set_status` and `list_agents` tools every agent gets |
+| codehead MCP server | the `send`, `agents` and `thread` tools every agent gets, more groups when the thread uses them |
 | records | `thread.json` + `events.jsonl` per thread, 1 TOML file per agent |
 
 The host keeps running when you close codehead. Its agents finish their turns, and the next

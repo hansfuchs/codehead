@@ -203,7 +203,7 @@ fn an_owner_mention_sends_the_comment_at_once_and_skips_the_batch() {
         (vec!["REV".to_string()], "on comment c1 `src/a.rs:11`: @REV is 3 right?")
     );
     assert!(
-        context.contains("- owner: why 3?\n- owner: @REV is 3 right?\n") && context.contains("`comment_reply`"),
+        context.contains("- owner: why 3?\n- owner: @REV is 3 right?\n") && context.contains("op reply"),
         "{context}"
     );
     assert!(read_comments(id)[0].sent, "delivered: 0 batch");

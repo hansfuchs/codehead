@@ -40,7 +40,7 @@ recursive deletes outside the project, force pushes, hard resets, `sudo`, `curl 
 publishing, dropped databases and the like.
 
 Questions show up in the [thread view](/docs/concepts/thread-view/). codehead's own tools
-(`send`, `set_status`, `list_agents`) never ask.
+(`send`, `agents`, `thread`, …) never ask.
 
 ## Avatars
 

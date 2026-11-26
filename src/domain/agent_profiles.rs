@@ -18,10 +18,35 @@ pub(crate) fn session_prompt(agent: &roster::Agent) -> String {
     let styles = crate::infra::styles::load(&crate::infra::styles::dir());
     let global = crate::infra::styles::global_name();
 
-    // the section marks serve the editor only
-    compose(&profile, &styles, &agent.harness, global.as_deref())
+    let harnesses: std::collections::BTreeSet<String> = roster::active()
+        .into_iter()
+        .map(|member| member.harness.split('/').next().unwrap_or_default().to_string())
+        .collect();
+
+    session_sections(
+        &compose(&profile, &styles, &agent.harness, global.as_deref()),
+        harnesses.len() > 1,
+    )
+}
+
+/// The sections of a composed profile an agent's session gets: 0 sprite (the avatar serves the
+/// owner), the handoff only when the roster has another harness to hand off to. The section
+/// marks serve the editor only.
+pub(crate) fn session_sections(composed: &str, other_harness: bool) -> String {
+    let mut keep = true;
+
+    composed
         .lines()
-        .filter(|line| !line.starts_with(MARK))
+        .filter(|line| {
+            if !line.starts_with(MARK) {
+                return keep;
+            }
+
+            let handoff = line.starts_with("<!-- codehead:handoff");
+
+            keep = !line.starts_with("<!-- codehead:sprite") && (other_harness || !handoff);
+            false
+        })
         .collect::<Vec<_>>()
         .join("\n")
         .trim()

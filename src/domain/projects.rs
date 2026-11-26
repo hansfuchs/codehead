@@ -299,33 +299,30 @@ const VAGUE: &[&str] = &[
 
 // ---------- the agents' tools ----------
 
-/// The system prompt block on naming and projects for thread T.
-pub(crate) fn prompt(thread: &crate::engine::store::Thread) -> String {
+/// The system prompt block on naming and projects for thread T. ASSIGN: the session has the
+/// `projects` tool. The thread's own projects go into the messages (`harness::thread_facts`).
+pub(crate) fn prompt(thread: &crate::engine::store::Thread, assign: bool) -> String {
     let mut text = String::from(
         "\n\n# Naming\n\
-Name the thread after what it does, with the `set_title` tool of the `codehead` MCP server: after your 1st turn's work, \
-again when the work changes direction (not every turn). Title: `area: outcome`, imperative, e.g. `menu: live quick commands`; \
-never vague (`misc. improvements #8`).",
+Name the thread (`thread` op title) after what it does: after your 1st turn's work, again when the work changes direction. \
+Title: `area: outcome`, imperative, e.g. `menu: live quick commands`; never vague (`misc. improvements #8`).",
     );
 
     if thread.worktree.is_some() {
         let _ = write!(
             text,
-            " Branch (`branch` of `set_title`, this thread's worktree only): `<kind>/<area>-<slug>`, kind: {}, e.g. `feat/menu-live-commands`; \
-codehead renames it, also on the remote.",
-            KINDS.join(" ")
+            " Branch (this thread's worktree only): `<kind>/<area>-<slug>`, e.g. `feat/menu-live-commands`; codehead renames it, also on the remote."
         );
     }
 
     if thread.owner_choices.title_set {
-        text.push_str(" The owner wrote the title: it stays; `set_title` still names the branch.");
+        text.push_str(" The owner wrote the title: it stays; op title still names the branch.");
     }
 
     let Some(repo) = repo_of(thread) else { return text };
-    let all = list(&repo);
-    let active: Vec<&Project> = all.iter().filter(|project| !project.done).collect();
+    let active: Vec<Project> = list(&repo).into_iter().filter(|project| !project.done).collect();
 
-    if active.is_empty() && thread.projects.is_empty() {
+    if active.is_empty() {
         return text;
     }
 
@@ -336,36 +333,32 @@ codehead renames it, also on the remote.",
     );
 
     for project in &active {
-        let _ = write!(
-            text,
-            "\n- `{}`: {}{}",
-            project.slug,
-            project.title,
-            if project.goal.is_empty() {
-                String::new()
-            } else {
-                format!(" ({})", project.goal)
-            }
-        );
+        let goal = project.goal.trim().trim_start_matches("Goal:").trim();
+
+        let goal = if goal.is_empty() {
+            String::new()
+        } else {
+            format!(" ({goal})")
+        };
+
+        let _ = write!(text, "\n- `{}`: {}{goal}", project.slug, project.title);
     }
 
-    if thread.projects.is_empty() {
-        if !thread.owner_choices.projects_set {
-            text.push_str("\nThis thread: 0 projects yet. Once its work is clear, assign the fitting ones (0..n) with `set_projects`. Never make a project: only the owner does.");
-        }
-    } else {
-        let _ = write!(
-            text,
-            "\nThis thread: {}. Read their briefs before work.",
-            thread.projects.join(", ")
-        );
-
-        if !thread.owner_choices.projects_set {
-            text.push_str(" The work moved to other projects: `set_projects`.");
-        }
+    if assign {
+        text.push_str("\nOnce the thread's work is clear, assign the fitting ones (0..n) with `projects`. Never make a project: only the owner does.");
     }
 
     text
+}
+
+/// The agents may assign THREAD's projects: its repo has active projects, the owner did not pick
+/// them, the thread is no sub-thread.
+pub(crate) fn assignable(thread: &crate::engine::store::Thread) -> bool {
+    if thread.owner_choices.projects_set || thread.of.is_some() {
+        return false;
+    }
+
+    repo_of(thread).is_some_and(|repo| list(&repo).iter().any(|project| !project.done))
 }
 
 #[cfg(test)]

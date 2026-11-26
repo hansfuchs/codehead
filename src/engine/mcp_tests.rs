@@ -13,7 +13,8 @@ fn initialize_and_list() {
 
     let listed = handle("t", "a", &json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})).unwrap();
 
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 13);
+    // $CODEHEAD_TOOLS unset: every group
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 7);
     assert!(
         handle(
             "t",
@@ -25,15 +26,15 @@ fn initialize_and_list() {
 }
 
 #[test]
-fn comment_reply_adds_a_reply_and_lists_it() {
+fn review_reply_adds_a_reply_and_lists_it() {
     let thread = format!("mcp-reply-{}", std::process::id());
     let _ = std::fs::remove_dir_all(super::super::store::thread_dir(&thread));
 
     call(
         &thread,
         "REV",
-        "comment",
-        &json!({"comments": [{"file": "a.rs", "line": 3, "severity": "low", "text": "nit"}]}),
+        "review",
+        &json!({"op": "comment", "comments": [{"file": "a.rs", "line": 3, "severity": "low", "text": "nit"}]}),
     )
     .unwrap();
 
@@ -41,20 +42,26 @@ fn comment_reply_adds_a_reply_and_lists_it() {
         call(
             &thread,
             "REV",
-            "comment_reply",
-            &json!({"id": "c1", "text": "fixed in a.rs:4"})
+            "review",
+            &json!({"op": "reply", "id": "c1", "text": "fixed in a.rs:4"})
         )
         .unwrap(),
         "reply added to c1"
     );
     assert!(
-        call(&thread, "REV", "comment_reply", &json!({"id": "c9", "text": "x"}))
-            .unwrap_err()
-            .contains("c9")
+        call(
+            &thread,
+            "REV",
+            "review",
+            &json!({"op": "reply", "id": "c9", "text": "x"})
+        )
+        .unwrap_err()
+        .contains("c9")
     );
 
     let rows: Value =
-        serde_json::from_str(&call(&thread, "LEAD", "comments", &json!({"state": "open"})).unwrap()).unwrap();
+        serde_json::from_str(&call(&thread, "LEAD", "review", &json!({"op": "list", "state": "open"})).unwrap())
+            .unwrap();
 
     assert_eq!(
         (
@@ -66,4 +73,49 @@ fn comment_reply_adds_a_reply_and_lists_it() {
     );
 
     let _ = std::fs::remove_dir_all(super::super::store::thread_dir(&thread));
+}
+
+#[test]
+fn groups_list_only_their_tools_and_ops_dispatch() {
+    let groups = vec!["core".to_string(), "flow".to_string()];
+    let listed = tools(Some(&groups));
+    let names: Vec<&str> = listed
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|tool| tool["name"].as_str())
+        .collect();
+
+    assert_eq!(names, ["send", "agents", "thread", "flow"]);
+    assert!(listed[0].get("group").is_none());
+    assert!(schema_bytes(&["core"]) < schema_bytes(&["core", "review"]));
+    assert!(
+        call("t", "a", "thread", &json!({"op": "fly"}))
+            .unwrap_err()
+            .contains("unknown op `fly`")
+    );
+    assert!(
+        call("t", "a", "comment", &json!({}))
+            .unwrap_err()
+            .contains("unknown tool")
+    );
+}
+
+#[test]
+fn a_session_needs_review_flow_and_stash_only_when_the_message_asks() {
+    let thread =
+        crate::engine::store::Thread::new("t", "task", std::path::Path::new("/nonexistent"), vec!["ada".into()]);
+
+    assert_eq!(needed(&thread, "ada", "fix the bug"), ["core"]);
+    assert_eq!(needed(&thread, "ada", "Review the diff"), ["core", "review"]);
+    assert_eq!(
+        needed(&thread, "ada", "[codehead flow: chore · step 1/2: plan]\n\nplan it"),
+        ["core", "review", "flow"]
+    );
+    assert_eq!(needed(&thread, "ada", "x [codehead stash] name it"), ["core", "stash"]);
+    assert_eq!(
+        parse(Some("core,flow")),
+        Some(vec!["core".to_string(), "flow".to_string()])
+    );
+    assert_eq!(parse(None), None);
 }

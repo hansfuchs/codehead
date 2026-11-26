@@ -27,8 +27,9 @@ impl Host {
     pub(crate) fn thread(&self) -> Result<store::Thread, String> {
         store::load(&self.id).ok_or_else(|| format!("thread {} gone", self.id))
     }
-    /// AGENT on the thread (joins it first), with a running session.
-    pub(crate) fn ensure(&mut self, agent: &str) -> Result<(), String> {
+    /// AGENT on the thread (joins it first), with a running session that has the tool groups
+    /// MESSAGE needs.
+    pub(crate) fn ensure(&mut self, agent: &str, message: &str) -> Result<(), String> {
         let mut thread = self.thread()?;
 
         if !thread.agents.iter().any(|member| member == agent) {
@@ -41,12 +42,13 @@ impl Host {
 
         let profile = roster::get(agent).ok_or_else(|| format!("no agent {agent}"))?;
         let mcp = crate::engine::servers::stamp(&profile);
+        let groups = session_groups(agent, &thread, message, self);
 
-        // the MCP servers changed: an idle session restarts (resumed: the conversation stays)
-        let ready = self
-            .sessions
-            .get(agent)
-            .is_some_and(|live| live.busy || live.mcp == mcp);
+        // the MCP servers changed, or the message needs another tool group: an idle session
+        // restarts (resumed: the conversation stays)
+        let ready = self.sessions.get(agent).is_some_and(|live| {
+            live.busy || (live.mcp == mcp && groups.iter().all(|group| live.groups.contains(group)))
+        });
 
         if ready {
             return Ok(());
@@ -54,8 +56,8 @@ impl Host {
 
         remove_idle_session(agent, self);
 
-        let roster = roster::active();
-        let system = harness::system_prompt(&profile, &thread, &roster);
+        let system = harness::system_prompt(&profile, &thread, &groups);
+        let tools = crate::engine::mcp::join(&groups);
         let dir = thread.work_dir();
 
         if let Some(pruned) = crate::engine::checkouts::prune(&thread) {
@@ -78,10 +80,11 @@ impl Host {
             system: &system,
             exe: &self.exe,
             extra: &extra,
+            tools: &tools,
         };
         let session = harness::spawn(&spec, self.harness_tx.clone())?;
 
-        log_prefix(agent, &system, self);
+        log_prefix(agent, &system, &groups, self);
 
         self.sessions.insert(
             agent.to_string(),
@@ -90,6 +93,7 @@ impl Host {
                 busy: false,
                 interrupted: false,
                 mcp,
+                groups,
             },
         );
 
@@ -111,11 +115,13 @@ impl Host {
             return held;
         }
 
-        self.ensure(agent)?;
+        self.ensure(agent, text)?;
         let mut text = text.to_string();
 
-        // a new turn: edits in the worktree since the agent's last turn, not its own, go first
-        prepend_edits(agent, &mut text, self)?;
+        // a new turn: edits in the worktree since the agent's last turn (not its own) and new
+        // thread facts go last: the message's own text first
+        append_edits(agent, &mut text, self)?;
+        append_facts(agent, &mut text, self);
 
         let live = self.sessions.get_mut(agent).ok_or("0 session")?;
 
@@ -167,14 +173,47 @@ fn undelivered(agent: &str, error: String, host: &mut Host) {
 }
 
 /// The sizes of codehead's prefix of a new session: the token report reads them.
-fn log_prefix(agent: &str, system: &str, host: &Host) {
+fn log_prefix(agent: &str, system: &str, groups: &[&str], host: &Host) {
     host.log(
         Some(agent),
         Kind::Prefix {
             system: system.len() as u64,
-            tools: crate::engine::mcp::schema_bytes() as u64,
+            tools: crate::engine::mcp::schema_bytes(groups) as u64,
         },
     );
+}
+
+/// The tool groups of AGENT's next session: what MESSAGE needs + what its session has (a
+/// restart never drops a group the conversation used).
+fn session_groups(agent: &str, thread: &store::Thread, message: &str, host: &Host) -> Vec<&'static str> {
+    let mut groups = crate::engine::mcp::needed(thread, agent, message);
+
+    if let Some(live) = host.sessions.get(agent) {
+        groups.extend(
+            live.groups
+                .iter()
+                .filter(|group| !groups.contains(group))
+                .copied()
+                .collect::<Vec<_>>(),
+        );
+    }
+
+    groups
+}
+
+/// The thread facts (title, agents, projects) go with AGENT's message when they changed since
+/// it got them last: they stay out of the system prompt (its cache).
+fn append_facts(agent: &str, text: &mut String, host: &mut Host) {
+    let Ok(thread) = host.thread() else { return };
+    let facts = harness::thread_facts(agent, &thread, &roster::active());
+
+    if host.told.get(agent) == Some(&facts) {
+        return;
+    }
+
+    text.push_str("\n\n");
+    text.push_str(&facts);
+    host.told.insert(agent.to_string(), facts);
 }
 
 fn remove_idle_session(agent: &str, host: &mut Host) {
@@ -183,7 +222,7 @@ fn remove_idle_session(agent: &str, host: &mut Host) {
     }
 }
 
-fn prepend_edits(agent: &str, text: &mut String, host: &mut Host) -> Result<(), String> {
+fn append_edits(agent: &str, text: &mut String, host: &mut Host) -> Result<(), String> {
     if host.sessions.get(agent).is_some_and(|live| !live.busy) {
         let others = host.sessions.iter().any(|(name, live)| name != agent && live.busy);
         let dir = host.thread()?.work_dir();
@@ -196,7 +235,7 @@ fn prepend_edits(agent: &str, text: &mut String, host: &mut Host) -> Result<(), 
                     size: edits.text.len() as u64,
                 },
             );
-            *text = format!("{}\n\n{text}", edits.text);
+            *text = format!("{text}\n\n{}", edits.text);
         }
     }
 

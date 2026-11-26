@@ -10,7 +10,7 @@
 //!   writes a user file over it; reset removes that file.
 //! - an agent's flow (`FlowState` in `thread.json`, 1 per agent of a thread): the current node,
 //!   loop rounds, a wait (gate, loop max), a queued switch. The host moves it: the agent reports
-//!   a step done (`flow_step`), the owner answers gates, skips, jumps, switches.
+//!   a step done (`flow` op step), the owner answers gates, skips, jumps, switches.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

@@ -93,7 +93,7 @@ pub(crate) fn list_comments(thread: &str, state: &str) -> String {
 
     serde_json::to_string_pretty(&rows).unwrap_or_default()
 }
-/// MCP `comment_status`: AGENT sets comments IDS of THREAD to STATE (`resolved` / `open`) with
+/// MCP `review` op resolve: AGENT sets comments IDS of THREAD to STATE (`resolved` / `open`) with
 /// NOTE (what fixed it, why not). Ok: what changed.
 pub(crate) fn set_comment_state(
     thread: &str,
@@ -160,13 +160,13 @@ pub(crate) fn batch(comments: &[&Comment]) -> Option<String> {
     }
 
     let mut message = String::from(
-        "Review comments on the changes (file:line, new side). Address each one. After a fix, or with a reason not to fix, call the `comment_status` tool (codehead MCP) with its id, state `resolved` and a 1-line note:\n",
+        "Review comments on the changes (file:line, new side). Address each one. After a fix, or with a reason not to fix, call the `review` tool (codehead MCP) with op resolve, its id and a 1-line note:\n",
     );
 
     if comments.iter().any(|comment| !comment.replies.is_empty()) {
         message.insert_str(
             message.len() - 2,
-            ". A question in a thread (↳ replies): answer it with the `comment_reply` tool",
+            ". A question in a thread (↳ replies): answer it with `review` op reply",
         );
     }
 

@@ -64,6 +64,8 @@ struct Live {
     /// The agent's MCP servers at the session's start (`servers::stamp`): another stamp at the
     /// next message → a new process (resumed) with the new set.
     mcp: String,
+    /// The session's codehead tool groups (`mcp::needed`): fixed for its life.
+    groups: Vec<&'static str>,
 }
 
 struct Host {
@@ -101,6 +103,9 @@ struct Host {
     kid: Kid,
     /// The last look at this thread's running sub-threads (`kids_check`).
     kids_at: Instant,
+    /// Per agent: the thread facts it got last (`harness::thread_facts`): new ones go with its
+    /// next message.
+    told: HashMap<String, String>,
 }
 
 /// A sub-thread whose host is down this long after its start: lost.
@@ -208,7 +213,7 @@ pub(crate) fn mentions(text: &str, names: &[String]) -> Vec<String> {
 
 // ---------- flows ----------
 
-/// A flow move's result for the agent that reported (the `flow_step` tool's text).
+/// A flow move's result for the agent that reported (the `flow` tool's text, op step).
 fn moved_reply(text: Option<&String>, handed: Option<&String>, wait: Option<&str>) -> Value {
     json!({"text": text, "handed": handed, "wait": wait})
 }

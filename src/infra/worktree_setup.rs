@@ -281,6 +281,32 @@ pub(crate) fn run_teardown(thread: &crate::engine::store::Thread) -> Option<(Str
 }
 
 /// The lowest port block no other thread holds.
+/// Files that mark a dev server (or another listener) in a repo.
+const SERVER_MARKS: [&str; 7] = [
+    "package.json",
+    "Procfile",
+    "compose.yaml",
+    "docker-compose.yml",
+    "manage.py",
+    "Gemfile",
+    "deno.json",
+];
+
+/// DIR (or a folder in it) holds a dev server: the agents get the ports of the thread.
+pub(crate) fn serves(dir: &Path) -> bool {
+    let marked = |folder: &Path| SERVER_MARKS.iter().any(|mark| folder.join(mark).is_file());
+    let folders = std::fs::read_dir(dir).into_iter().flatten().flatten();
+
+    marked(dir)
+        || folders.map(|entry| entry.path()).any(|path| {
+            path.is_dir()
+                && !path
+                    .file_name()
+                    .is_some_and(|name| name.to_string_lossy().starts_with('.'))
+                && marked(&path)
+        })
+}
+
 pub(crate) fn free_port(threads: &[crate::engine::store::Thread]) -> u16 {
     let used: Vec<u16> = threads
         .iter()

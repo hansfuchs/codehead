@@ -97,17 +97,10 @@ pub(crate) fn urls_of(routes: &[(String, String)], prefix: &str) -> Vec<String> 
         .collect()
 }
 
-/// The system prompt lines for an agent in a worktree on BRANCH.
-pub(crate) fn prompt(branch: Option<&str>) -> String {
-    let label = branch.map(prefix).filter(|label| !label.is_empty());
-
-    let host = label.as_deref().map_or("<app>.localhost".to_string(), |label| {
-        format!("{label}.<app>.localhost")
-    });
-
-    format!(
-        "\nDev servers: start them through portless (`portless run <command>`, e.g. `portless run pnpm dev`): it picks a free port (PORT) and serves the app at {host} ($PORTLESS_PREFIX names this worktree; `portless get <app>` prints the full URL). Never pick HTTP ports by hand; give the owner the URL. Use $CODEHEAD_PORT only for non-HTTP services (databases, queues)."
-    )
+/// The system prompt lines on dev servers: the same for every branch ($`PORTLESS_PREFIX`), so a
+/// renamed branch keeps the prompt (and the harness's prompt cache).
+pub(crate) fn prompt() -> String {
+    "\nDev servers: start them through portless (`portless run <command>`, e.g. `portless run pnpm dev`): it picks a free port (PORT) and serves the app at $PORTLESS_PREFIX.<app>.localhost (`portless get <app>` prints the full URL). Never pick HTTP ports by hand; give the owner the URL. Use $CODEHEAD_PORT only for non-HTTP services (databases, queues).".into()
 }
 
 #[cfg(test)]

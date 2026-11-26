@@ -232,21 +232,18 @@ impl Agent {
         );
     }
 
-    /// The flow step done (as the MCP `flow_step` tool does). The next step's text, if it is
+    /// The flow step done (as the MCP `flow` tool does, op step). The next step's text, if it is
     /// this agent's.
     fn step_done(&mut self) -> Option<String> {
         let (thread, me) = (self.thread.clone(), self.me.clone());
         let mut next = None;
 
-        let out = self.tool(
-            "flow_step",
-            "other",
-            &(json!({})),
-            |_| match crate::engine::client::send(&thread, &json!({"op": "flow_step", "agent": me})) {
+        let out = self.tool("flow", "other", &(json!({})), |_| {
+            match crate::engine::client::send(&thread, &json!({"op": "flow_step", "agent": me})) {
                 Ok(result) => result.to_string(),
                 Err(error) => error,
-            },
-        );
+            }
+        });
 
         if let Ok(value) = serde_json::from_str::<Value>(&out) {
             next = value["text"].as_str().map(String::from);

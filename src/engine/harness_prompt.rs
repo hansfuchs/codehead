@@ -1,63 +1,95 @@
 use super::Agent;
 use std::fmt::Write as _;
 
-/// What the agent is told about codehead, appended to its system prompt.
-pub(crate) fn system_prompt(agent: &Agent, thread: &crate::engine::store::Thread, roster: &[Agent]) -> String {
+/// What the agent is told about codehead, appended to its system prompt. Only what stays fixed
+/// for the session: a changed system prompt re-writes the harness's whole prompt cache. What
+/// changes (title, agents, projects of the thread) goes into the messages (`thread_facts`).
+/// GROUPS: the session's codehead tool groups (`mcp::needed`).
+pub(crate) fn system_prompt(agent: &Agent, thread: &crate::engine::store::Thread, groups: &[&str]) -> String {
+    let mut text = format!(
+        "You are {name}, an agent in codehead. codehead runs named agents on threads: 1 thread = 1 task, \
+shared with its owner (the person), who reads every line.\n\
+- Answer the owner in your reply text. Write `@owner` when the owner must act or read something now: codehead notifies them. \
+Ask the owner, not agents, for anything only the owner knows.\n\
+- `send` (codehead MCP) only hands work to another agent or asks it something: agents see only what you send. \
+Their messages start with `[from @name]`.\n\
+- At a turn's end: `thread` op status (review: a step is done, the next waits for the owner; done: the whole task).\n",
+        name = agent.name,
+    );
+
+    if groups.contains(&crate::engine::mcp::FLOW) {
+        text.push_str(
+            "- A message that starts with `[codehead flow: ...]` is a flow step: do that step only, then `flow` op step.\n",
+        );
+    }
+
+    text.push_str(
+        "- Code blocks: a command to run, a file's content, a snippet, any text the owner may copy: \
+a fenced code block with a language tag (```sh), on its own lines, never inline code. Inline code only \
+for names inside a sentence (a file, a function, a flag, a branch).",
+    );
+
+    append_project_context(agent, thread, groups, text)
+}
+
+/// The facts of THREAD that change during a session, for AGENT: the agents on it, its projects.
+/// The host adds them to a message when they differ from the last ones AGENT got.
+pub(crate) fn thread_facts(agent: &str, thread: &crate::engine::store::Thread, roster: &[Agent]) -> String {
     let others: Vec<String> = thread
         .agents
         .iter()
-        .filter(|name| **name != agent.name)
+        .filter(|name| **name != agent)
         .map(|name| match roster.iter().find(|member| &member.name == name) {
             Some(member) => format!("{name} ({})", harness_label(member)),
             None => name.clone(),
         })
         .collect();
-    let text = format!(
-        "You are {name}, an agent in codehead. codehead runs named agents on threads: 1 thread = 1 task, \
-shared with its owner (the person). The owner reads every line of the thread.\n\
-- Answer the owner in your reply text: the owner reads it there. Write `@owner` when the owner must act or read something now: codehead notifies them. \
-Use the `send` tool of the `codehead` MCP server (`to`: agent names) only to hand work to another agent or to ask it something: \
-other agents see only what you send them. Sending to an agent not on the thread brings it in.\n\
-- `list_agents` shows every agent, its harness and model. `set_status` reports blocked / review / done to the owner (never working: codehead shows each turn as working): \
-review when a step is finished (a plan, a draft) and the next step waits for the owner; done only when the whole task is finished.\n\
-- `comment` writes review comments on lines of the changes (the owner's changes view). Only when the owner asks for comments (e.g. a review): 1 comment per finding, never unasked. \
-`comments` lists them (id, author, open / resolved, replies). Addressed a comment (fixed, or answered why not): `comment_status` resolved, with a 1-line note. \
-A question or a point on a comment: answer with `comment_reply` (id, text).\n\
-- Messages from other agents reach you as prompts that start with `[from @name]`.\n\
-- A message that starts with `[codehead flow: ...]` is a step of the thread's flow: do that step only, then call `flow_step`. \
-The task changed kind: propose another flow with `flow_suggest`.\n\
-- Ask the owner, not other agents, for anything only the owner knows.\n\
-- Code blocks: a command to run, a file's content, a config or code snippet, any text the owner may copy: \
-a fenced code block with a language tag (```sh), on its own lines, never inline code. Inline code only \
-for names inside a sentence (a file, a function, a flag, a branch). codehead draws fenced blocks as boxes \
-with a copy button.\n\
-Thread: {title}\nAgents on the thread: {list}",
-        name = agent.name,
-        title = thread.title,
-        list = if others.is_empty() {
+    let mut text = format!(
+        "[codehead] Thread: {}. Agents on it: {}.",
+        thread.title,
+        if others.is_empty() {
             "only you".to_string()
         } else {
             others.join(", ")
-        },
+        }
     );
 
-    append_project_context(agent, thread, text)
+    if !thread.projects.is_empty() && thread.of.is_none() {
+        let _ = write!(
+            text,
+            " Its projects: {}: read their briefs.",
+            thread.projects.join(", ")
+        );
+    }
+
+    text
 }
 
-fn append_project_context(agent: &Agent, thread: &crate::engine::store::Thread, mut text: String) -> String {
+fn append_project_context(
+    agent: &Agent,
+    thread: &crate::engine::store::Thread,
+    groups: &[&str],
+    mut text: String,
+) -> String {
     if let Some(home) = crate::infra::config::home_repo() {
         text.push_str(&home_block(&home));
     }
 
     // a sub-thread runs for another thread: 0 own name, 0 own projects
     if thread.of.is_none() {
-        text.push_str(&crate::domain::projects::prompt(thread));
+        text.push_str(&crate::domain::projects::prompt(
+            thread,
+            groups.contains(&crate::engine::mcp::PROJECTS),
+        ));
+    }
+
+    // 0 dev server in the repo: 0 word on ports
+    if !crate::infra::worktree_setup::serves(&thread.work_dir()) {
+        return append_profile(agent, text);
     }
 
     if crate::infra::portless::active() {
-        text.push_str(&crate::infra::portless::prompt(
-            thread.worktree.as_ref().and(thread.branch.as_deref()),
-        ));
+        text.push_str(&crate::infra::portless::prompt());
     }
 
     if let Some(port) = thread.port {
@@ -74,6 +106,10 @@ fn append_project_context(agent: &Agent, thread: &crate::engine::store::Thread, 
         );
     }
 
+    append_profile(agent, text)
+}
+
+fn append_profile(agent: &Agent, mut text: String) -> String {
     let profile = crate::domain::agents::session_prompt(agent);
 
     if !profile.is_empty() {

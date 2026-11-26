@@ -167,7 +167,7 @@ pub(crate) fn context(comment: &Comment) -> String {
 
     let _ = write!(
         message,
-        "Answer on the comment with the `comment_reply` tool (codehead MCP, id {}). Fixed or settled: `comment_status` resolved with a 1-line note.]",
+        "Answer on the comment with the `review` tool (codehead MCP, op reply, id {}). Fixed or settled: op resolve with a 1-line note.]",
         comment.id
     );
 

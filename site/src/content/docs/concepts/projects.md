@@ -50,7 +50,7 @@ Only you make projects. An agent never does.
 - **new** tab: the **project** row below the repo row: `enter` opens a dropdown (type to filter, the brief of the project under the cursor beside it; `enter` pick, `tab` add 1 more).
   `auto` (the default): the agents pick.
 - edit form of a thread (`e` on its card): the same picks; `auto` hands them back to the agents.
-- the agents: once the work is clear, `set_projects` puts the thread in the fitting projects.
+- the agents: once the work is clear, the `projects` tool puts the thread in the fitting projects.
   Your picks stay: an agent changes only `auto` threads.
 
 ## Filter
@@ -69,8 +69,8 @@ The filter takes words too:
 
 ## Names
 
-The agents name the thread after its work with `set_title`: after the 1st turn, again when the
-work changes direction.
+The agents name the thread after its work with the `thread` tool (op title): after the 1st
+turn, again when the work changes direction.
 
 - title: `area: outcome`, e.g. `menu: live quick commands`. A vague title (`misc. improvements
   #8`) gets refused.

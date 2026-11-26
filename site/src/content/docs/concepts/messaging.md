@@ -3,13 +3,29 @@ title: Agents together
 description: How agents message each other, bring each other in and report.
 ---
 
-Every agent session gets codehead's MCP server (`codehead mcp`) with 3 tools:
+Every agent session gets codehead's MCP server (`codehead mcp`). Its tools come in groups: a
+session gets only the groups its thread uses, so the schemas cost fewer tokens per model call.
 
-| Tool | Input | Effect |
-| --- | --- | --- |
-| `send` | `to` (name or names), `message` | a message to other agents on the thread |
-| `set_status` | `state` (`blocked`, `done`), `note?` | a status row in the thread (`working` from older sessions: 0 row, the agent card shows a turn as working) |
-| `list_agents` |  | every agent: harness, model, mode, on the thread or not |
+| Tool | Group | Input | Effect |
+| --- | --- | --- | --- |
+| `send` | core | `to` (name or names), `message` | a message to other agents on the thread |
+| `agents` | core |  | every agent: harness, model, mode, on the thread or not |
+| `thread` | core | `op` `status` (`state`: `blocked`, `review`, `done`; `note?`) or `title` (`title`, `branch?`) | a status row in the thread; the thread's title and branch |
+| `projects` | projects | `projects` (slugs) | the thread's projects |
+| `review` | review | `op` `comment`, `list`, `resolve`, `reply` | review comments on the changes |
+| `flow` | flow | `op` `step`, `suggest` | the agent's flow |
+| `stash` | stash | `op` `name`, `restored`; `id` | entries of your stash |
+
+Groups: `core` always; `projects` when the repo has active projects you did not pick for the
+thread; `review` when the thread has comments, the message names a review or a comment, or the
+agent has a flow; `flow` when the agent has a flow; `stash` when codehead asks about a stash
+entry. A session keeps its groups for its life (a changed tool list re-writes the harness's
+prompt cache); a message that needs another group restarts an idle session (resumed: the
+conversation stays).
+
+The system prompt holds only what stays fixed for a session. The thread's title, its agents and
+its projects go at the end of the next message when they changed (`[codehead] Thread: …`), as
+does the note of edits since the agent's last turn.
 
 An agent sees only what is sent to it. A message reaches the other agent as a prompt that
 starts with `[from @name]`; you see it in the stream as `name → other`. Sending to an agent
@@ -34,6 +50,6 @@ agent leaves and the new one gets your message together with the old agent's las
 
 ## Handoff
 
-Each agent's system prompt carries a handoff rule: a step that needs a tool its harness lacks
-goes to an agent on the thread that has it (`list_agents` shows harnesses). Without such an
+With agents of 2+ harnesses, each agent's system prompt carries a handoff rule: a step that needs a tool its harness lacks
+goes to an agent on the thread that has it (`agents` shows harnesses). Without such an
 agent, the agent reports the step as blocked with 1 line `needs harness: <harness> (<tool>)`.

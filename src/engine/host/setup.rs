@@ -129,14 +129,14 @@ impl Host {
             return;
         }
 
-        let mut agents: Vec<String> = self.queue.iter().map(|(agent, _)| agent.clone()).collect();
+        let mut queued: Vec<(String, String)> = self.queue.clone();
 
-        agents.sort();
-        agents.dedup();
+        queued.sort();
+        queued.dedup_by(|later, first| later.0 == first.0);
 
-        for agent in agents {
+        for (agent, text) in queued {
             // an error shows at the delivery (the message's own error event)
-            let _ = self.ensure(&agent);
+            let _ = self.ensure(&agent, &text);
         }
     }
     /// A thread on main: `git pull --ff-only` off the host loop; messages wait for its end.

@@ -7,7 +7,7 @@ fn system_prompt_asks_for_fenced_blocks_for_commands() {
         ..Default::default()
     };
     let thread = crate::engine::store::Thread::new("t", "task", std::path::Path::new("/tmp"), vec!["ada".into()]);
-    let text = system_prompt(&agent, &thread, &[]);
+    let text = system_prompt(&agent, &thread, &["core"]);
 
     assert!(
         text.contains("a fenced code block with a language tag (```sh)") && text.contains("never inline code"),

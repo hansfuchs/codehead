@@ -389,7 +389,7 @@ const HANDOFF: &str = "# Handoff
 
 A step needs a tool or access that your harness lacks. Example: Claude Code tools (Artifact, ArtifactComments, ArtifactData, claude.ai connectors) in Codex. Never stop at \"tool unavailable\":
 
-1. An agent on the thread runs a harness with that tool (`list_agents` of the `codehead` MCP server shows harnesses): hand the step to that agent with the `send` tool. Give the file paths, URLs and the exact action.
+1. An agent on the thread runs a harness with that tool (`agents` of the `codehead` MCP server shows harnesses): hand the step to that agent with the `send` tool. Give the file paths, URLs and the exact action.
 2. 0 such agent on the thread: report the step as blocked, with the cause and 1 line in exactly this form: `needs harness: <harness> (<tool>)`, e.g. `needs harness: claude (Artifact tool)`. codehead then suggests agents with that harness to the owner.";
 const SPRITE_INTRO: &str = "Your avatar in codehead, a 7x4 glyph portrait:";
 

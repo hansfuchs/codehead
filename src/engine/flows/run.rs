@@ -208,17 +208,17 @@ pub(crate) fn step_message(title: &str, nodes: &[Resolved], i: usize, state: &Fl
 
         let _ = write!(
             message,
-            "\n\nLoop (round {round}/{max}): when this step is done, check: {until}. Not met: `flow_step` with `again: true` (back to step {}: {}). Met: `flow_step` without it.",
+            "\n\nLoop (round {round}/{max}): when this step is done, check: {until}. Not met: `flow` op step with `again: true` (back to step {}: {}). Met: op step without it.",
             to + 1,
             nodes[*to].title
         );
     }
 
     if node.gate {
-        message.push_str("\n\nGate: after this step, the owner approves before the flow goes on. Call `flow_step` when the step is done; then wait for the owner.");
+        message.push_str("\n\nGate: after this step, the owner approves before the flow goes on. Call `flow` op step when the step is done; then wait for the owner.");
     }
 
-    message.push_str("\n\nWhen the step is done: call `flow_step` (codehead MCP). Do not start the next step before it: codehead gives you the next step.");
+    message.push_str("\n\nWhen the step is done: call `flow` op step (codehead MCP). Do not start the next step before it: codehead gives you the next step.");
 
     // the 1st step of a flow: the whole flow, so the agent knows what comes later
     if state.history.is_empty() && i == state.node {

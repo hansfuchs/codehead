@@ -7,43 +7,65 @@ use serde_json::{Value, json};
 
 use super::{client, roster};
 
-fn tools() -> Value {
-    serde_json::from_str(include_str!("mcp_tools.json")).expect("valid MCP tool definitions")
+/// The tool schemas of GROUPS (None: all), as `tools/list` gives them.
+fn tools(groups: Option<&[String]>) -> Value {
+    let all: Vec<Value> = serde_json::from_str(include_str!("mcp_tools.json")).expect("valid MCP tool definitions");
+
+    let listed = all
+        .into_iter()
+        .filter(|tool| {
+            let group = tool["group"].as_str().unwrap_or_default();
+
+            groups.is_none_or(|groups| groups.iter().any(|on| on == group))
+        })
+        .map(|mut tool| {
+            tool.as_object_mut().map(|fields| fields.remove("group"));
+            tool
+        });
+
+    Value::Array(listed.collect())
 }
 
-/// Bytes of the tool schemas a session gets (minified JSON, as harnesses pass them on).
-pub(crate) fn schema_bytes() -> usize {
-    tools().to_string().len()
+/// Bytes of the tool schemas of GROUPS (minified JSON, as harnesses pass them on).
+pub(crate) fn schema_bytes(groups: &[&str]) -> usize {
+    let groups: Vec<String> = groups.iter().map(|group| (*group).to_string()).collect();
+
+    tools(Some(&groups)).to_string().len()
 }
 
 fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Result<String, String> {
-    match name {
-        "send" => send_message(thread, agent, args),
-        "set_status" => set_agent_status(thread, agent, args),
-        "stash_name" => crate::domain::changes::stash::set_name(
-            thread,
-            args["id"].as_str().unwrap_or_default(),
-            args["name"].as_str().unwrap_or_default(),
-        ),
-        "stash_restored" => crate::domain::changes::stash::restored(thread, args["id"].as_str().unwrap_or_default()),
-        "comment" => add_review_comments(thread, agent, args),
-        "comments" => Ok(list_review_comments(thread, args)),
-        "comment_status" => set_review_comment_status(thread, agent, args),
-        "comment_reply" => reply_to_review_comment(thread, agent, args),
-        "flow_step" => advance_flow(thread, agent, args),
-        "flow_suggest" => suggest_flow(thread, agent, args),
-        "set_title" => crate::domain::projects::set_title(
+    let op = args["op"].as_str().unwrap_or_default();
+
+    match (name, op) {
+        ("send", _) => send_message(thread, agent, args),
+        ("agents", _) => Ok(list_thread_agents(thread, agent)),
+        ("thread", "status") => set_agent_status(thread, agent, args),
+        ("thread", "title") => crate::domain::projects::set_title(
             thread,
             args["title"].as_str().unwrap_or_default(),
             args["branch"].as_str(),
         ),
-        "set_projects" => set_thread_projects(thread, args),
-        "list_agents" => Ok(list_thread_agents(thread, agent)),
+        ("projects", _) => set_thread_projects(thread, args),
+        ("review", "comment") => add_review_comments(thread, agent, args),
+        ("review", "list") => Ok(list_review_comments(thread, args)),
+        ("review", "resolve") => set_review_comment_status(thread, agent, args),
+        ("review", "reply") => reply_to_review_comment(thread, agent, args),
+        ("flow", "step") => advance_flow(thread, agent, args),
+        ("flow", "suggest") => suggest_flow(thread, agent, args),
+        ("stash", "name") => crate::domain::changes::stash::set_name(
+            thread,
+            args["id"].as_str().unwrap_or_default(),
+            args["name"].as_str().unwrap_or_default(),
+        ),
+        ("stash", "restored") => {
+            crate::domain::changes::stash::restored(thread, args["id"].as_str().unwrap_or_default())
+        }
+        ("thread" | "review" | "flow" | "stash", _) => Err(format!("{name}: unknown op `{op}`")),
         _ => Err(format!("unknown tool {name}")),
     }
 }
 
-/// The `flow_step` reply for the agent: the next step's text, a handoff, a wait, the end.
+/// The `flow` op step reply for the agent: the next step's text, a handoff, a wait, the end.
 fn flow_reply(result: &Value) -> String {
     if let Some(next) = result["text"].as_str() {
         return format!("Step done. Your next step:\n\n{next}");
@@ -73,7 +95,11 @@ fn handle(thread: &str, agent: &str, req: &Value) -> Option<Value> {
             "serverInfo": {"name": "codehead", "version": crate::infra::update::VERSION},
         }),
         "ping" => json!({}),
-        "tools/list" => json!({"tools": tools()}),
+        "tools/list" => {
+            let groups = groups::parse(std::env::var("CODEHEAD_TOOLS").ok().as_deref());
+
+            json!({"tools": tools(groups.as_deref())})
+        }
         "tools/call" => {
             let params = &req["params"];
 
@@ -121,6 +147,10 @@ pub(crate) fn run() -> ! {
 #[cfg(test)]
 #[path = "mcp_tests.rs"]
 mod tests;
+
+#[path = "mcp_groups.rs"]
+mod groups;
+pub(crate) use groups::*;
 
 fn send_message(thread: &str, agent: &str, args: &Value) -> Result<String, String> {
     let reply = client::send(
@@ -174,7 +204,7 @@ fn set_review_comment_status(thread: &str, agent: &str, args: &Value) -> Result<
         .collect();
 
     if ids.is_empty() {
-        return Err("ids: 1 comment id or more (the `comments` tool lists them)".into());
+        return Err("ids: 1 comment id or more (op list lists them)".into());
     }
 
     crate::domain::changes::set_comment_state(

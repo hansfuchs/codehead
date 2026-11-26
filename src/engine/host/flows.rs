@@ -82,7 +82,7 @@ impl Host {
                 self.flow_log(&agent, "set", format!("switch of @{agent} to {} canceled", what.flow));
                 Ok(json!({}))
             }
-            // an agent reports the current step of its flow done (`flow_step` tool)
+            // an agent reports the current step of its flow done (`flow` tool, op step)
             "flow_step" => advance_agent_flow(request, text, now, self),
             // the owner answers the wait: CHOICE `approve` / an outcome (gate), `again` / `next`
             // (loop max); NOTE: the owner's words to the agent
@@ -169,7 +169,7 @@ fn flow_agent(request: &Value, host: &Host) -> Result<String, String> {
 }
 
 /// The current node of AGENT's flow starts: the agent gets its text. CALLER: the agent whose
-/// `flow_step` led here (its text goes back in the tool result, not as a message). NOTE: the
+/// `flow` op step led here (its text goes back in the tool result, not as a message). NOTE: the
 /// owner's words on top. Returns the reply for the caller.
 fn flow_enter(agent: &str, caller: Option<&str>, note: Option<&str>, host: &mut Host) -> Result<Value, String> {
     let (thread, mut state, flow, nodes) = flow_ctx(agent, host)?;

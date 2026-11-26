@@ -16,5 +16,5 @@ fn urls_of_a_worktree_from_the_route_list() {
     assert_eq!(routes.len(), 3);
     assert_eq!(urls_of(&routes, "fix-ui"), ["https://fix-ui.shop.localhost"]);
     assert_eq!(urls_of(&routes, ""), [] as [std::string::String; 0]);
-    assert!(prompt(Some("task/fix-ui")).contains("fix-ui.<app>.localhost"));
+    assert!(prompt().contains("$PORTLESS_PREFIX.<app>.localhost"));
 }

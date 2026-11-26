@@ -67,7 +67,7 @@ fn s_stages_only_the_selected_lines_p_stashes_them() {
     let ask = view.take_send().unwrap();
 
     assert!(
-        ask.contains("`stash_name`") && ask.contains(&view.stash_state.stash[0].id) && ask.contains("+five"),
+        ask.contains("`stash` (op name)") && ask.contains(&view.stash_state.stash[0].id) && ask.contains("+five"),
         "{ask}"
     );
 
@@ -85,7 +85,7 @@ fn s_stages_only_the_selected_lines_p_stashes_them() {
     let msg = view.take_send().unwrap();
 
     assert!(
-        msg.contains("`stash_restored`") && msg.contains("ask the owner"),
+        msg.contains("`stash` (op restored)") && msg.contains("ask the owner"),
         "{msg}"
     );
     assert!(view.stash_state.stash[0].restoring);

@@ -89,7 +89,7 @@ fn verify_a_flow_goes_with_the_task_moves_on_reports_and_waits_at_gates(thread: 
     let (to, review_step) = host.later.pop().unwrap();
 
     assert!(
-        to == "ada" && review_step.contains("peer-review") && review_step.contains("list_agents"),
+        to == "ada" && review_step.contains("peer-review") && review_step.contains("`agents`"),
         "{review_step}"
     );
 

@@ -3,7 +3,7 @@
 //! part's size from the log, billed once per model call while it is in the context. The rest of
 //! the measured input: the harness (its own system prompt, its tools, thinking, cut tool output).
 
-use std::collections::HashMap;
+use std::collections::HashSet;
 use std::fmt::Write as _;
 
 use crate::engine::store::{Event, Kind, Thread};
@@ -17,7 +17,7 @@ pub(crate) enum Part {
     System,
     /// codehead's MCP tool schemas.
     Tools,
-    /// Edits notes, flow steps (messages and `flow_step` replies).
+    /// Edits notes, flow steps (messages and `flow` op step replies).
     Notices,
     /// Messages of the owner and of other agents.
     Prompts,
@@ -180,7 +180,7 @@ pub(crate) fn tokens(bytes: u64) -> u64 {
 /// sessions of older logs (0 `prefix` events).
 pub(crate) fn report(thread: &Thread, events: &[Event], fallback: (u64, u64)) -> Report {
     let mut agents: Vec<AgentTokens> = Vec::new();
-    let mut tool_names: HashMap<String, String> = HashMap::new();
+    let mut flow_calls: HashSet<String> = HashSet::new();
     let has_prefix = events.iter().any(|event| matches!(event.kind, Kind::Prefix { .. }));
     let fallback = (!has_prefix).then_some(fallback);
 
@@ -196,7 +196,7 @@ pub(crate) fn report(thread: &Thread, events: &[Event], fallback: (u64, u64)) ->
 
         let agent = agent_mut(&mut agents, name);
 
-        account(agent, &event.kind, &mut tool_names, fallback);
+        account(agent, &event.kind, &mut flow_calls, fallback);
     }
 
     Report {
@@ -232,12 +232,7 @@ fn prompt_part(text: &str) -> Part {
 }
 
 /// FALLBACK: older logs: each new session gets this prefix.
-fn account(
-    agent: &mut AgentTokens,
-    kind: &Kind,
-    tool_names: &mut HashMap<String, String>,
-    fallback: Option<(u64, u64)>,
-) {
+fn account(agent: &mut AgentTokens, kind: &Kind, flow_calls: &mut HashSet<String>, fallback: Option<(u64, u64)>) {
     match kind {
         Kind::Prefix { system, tools } => agent.prefix(*system, *tools),
         Kind::Session { .. } => {
@@ -254,10 +249,14 @@ fn account(
         Kind::Tool { id, name, input } => {
             agent.call();
             agent.add(Part::ModelText, input.to_string().len());
-            tool_names.insert(id.clone(), name.clone());
+
+            // older sessions: `flow_step`
+            if name.ends_with("codehead__flow") || name.ends_with("flow_step") {
+                flow_calls.insert(id.clone());
+            }
         }
         Kind::ToolResult { id, output, .. } => {
-            let flow = tool_names.get(id).is_some_and(|name| name.ends_with("flow_step"));
+            let flow = flow_calls.contains(id);
             let part = if flow { Part::Notices } else { Part::ToolOutput };
 
             agent.add(part, output.len());
@@ -278,42 +277,59 @@ fn account(
 /// codehead prefix of the lead.
 pub(crate) fn of_thread(id: &str) -> Result<String, String> {
     let thread = crate::engine::store::load(id).ok_or_else(|| format!("0 thread {id}"))?;
-    let roster = crate::engine::roster::active();
-
-    let prompt_of = |name: &str| {
-        crate::engine::roster::get(name).map_or_else(String::new, |agent| {
-            crate::engine::harness::system_prompt(&agent, &thread, &roster)
-        })
-    };
-
-    let system = thread.lead().map_or(0, |lead| prompt_of(lead).len());
-    let tools = crate::engine::mcp::schema_bytes();
+    let prefixes: Vec<(String, Prefix)> = thread
+        .agents
+        .iter()
+        .map(|name| (name.clone(), prefix_today(&thread, name)))
+        .collect();
+    let lead = prefixes
+        .first()
+        .map_or((0, 0), |(_, prefix)| (prefix.system.len() as u64, prefix.tools as u64));
     let events = crate::engine::store::events(id);
-    let mut text = render(&report(&thread, &events, (system as u64, tools as u64)));
+    let mut text = render(&report(&thread, &events, lead));
 
-    let _ = writeln!(
-        text,
-        "\nprefix today: codehead tools {} tokens",
-        short(tokens(tools as u64))
-    );
+    text.push_str("\nprefix today (per model call):\n");
 
-    for name in &thread.agents {
-        text.push_str(&prompt_sections(name, &prompt_of(name)));
+    for (name, prefix) in &prefixes {
+        text.push_str(&prefix_sections(name, prefix));
     }
 
     Ok(text)
 }
 
-/// AGENT's codehead prompt: its tokens, per `# ` section.
-fn prompt_sections(agent: &str, prompt: &str) -> String {
+/// codehead's prefix of an agent's next session: its system prompt part, tool schema bytes,
+/// tool groups.
+struct Prefix {
+    system: String,
+    tools: usize,
+    groups: Vec<&'static str>,
+}
+
+fn prefix_today(thread: &Thread, name: &str) -> Prefix {
+    let groups = crate::engine::mcp::needed(thread, name, "");
+
+    let system = crate::engine::roster::get(name).map_or_else(String::new, |agent| {
+        crate::engine::harness::system_prompt(&agent, thread, &groups)
+    });
+
+    Prefix {
+        tools: crate::engine::mcp::schema_bytes(&groups),
+        system,
+        groups,
+    }
+}
+
+/// AGENT's codehead prefix: tools, prompt per `# ` section.
+fn prefix_sections(agent: &str, prefix: &Prefix) -> String {
     let mut text = format!(
-        "codehead prompt of {agent}: {} tokens\n",
-        short(tokens(prompt.len() as u64))
+        "{agent}: prompt {} + tools {} tokens (groups {})\n",
+        short(tokens(prefix.system.len() as u64)),
+        short(tokens(prefix.tools as u64)),
+        prefix.groups.join(", ")
     );
 
-    for section in prompt.split("\n# ") {
-        let head = section.lines().next().unwrap_or_default();
-        let head: String = head.chars().take(40).collect();
+    for section in prefix.system.split("\n# ") {
+        let head: String = section.lines().next().unwrap_or_default().chars().take(40).collect();
 
         let _ = writeln!(text, "  {:>6}  {head}", short(tokens(section.len() as u64)));
     }

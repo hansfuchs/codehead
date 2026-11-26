@@ -306,8 +306,9 @@ fn command_interrupt(host: &mut Host) -> Result<Value, String> {
 fn command_join(request: &Value, host: &mut Host) -> Result<Value, String> {
     let agent = request_text(request, "agent");
 
-    host.ensure(&agent)?;
     let text = request_text(request, "text");
+
+    host.ensure(&agent, &text)?;
 
     if !text.trim().is_empty() {
         host.log(

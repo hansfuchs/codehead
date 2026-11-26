@@ -122,6 +122,6 @@ The last layer wins per name. `r` in the flows tab resets an edited built-in.
 - an agent leaves: its flow ends. An agent replaced (agents box → `replace with`): the new agent
   takes the flow over, the current step again with its 1st message.
 
-An agent reports a step of its flow done with `flow_step` (codehead MCP); codehead hands it its
+An agent reports a step of its flow done with `flow` op step (codehead MCP); codehead hands it its
 next step, or holds the flow at a gate. An agent on autopilot can pass a gate itself
-(`pass_gate`); the thread marks it. An agent can propose another flow with `flow_suggest`.
+(`pass_gate`); the thread marks it. An agent can propose another flow with `flow` op suggest.

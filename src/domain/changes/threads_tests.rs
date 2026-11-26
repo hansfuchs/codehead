@@ -98,9 +98,7 @@ fn the_context_names_authors_without_at_and_the_tools() {
 
     assert!(text.starts_with("[codehead: comment c1 on `a.rs:3`"), "{text}");
     assert!(
-        text.contains("- REV: off by 1\n- owner: sure? @REV\n")
-            && text.contains("`comment_reply`")
-            && text.ends_with(']'),
+        text.contains("- REV: off by 1\n- owner: sure? @REV\n") && text.contains("op reply") && text.ends_with(']'),
         "{text}"
     );
     assert_eq!(

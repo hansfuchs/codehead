@@ -1,7 +1,7 @@
 //! The stash of a thread: lines (or whole files) the owner took out of the worktree, each with
 //! the patch that puts them back. Not a git stash: a loose list per thread in
 //! `<thread dir>/stash.json`. The agent that wrote the lines names an entry (MCP tool
-//! `stash_name`); a restore goes to an agent, which reports it done (`stash_restored`).
+//! `stash` op name); a restore goes to an agent, which reports it done (`stash` op restored).
 
 use std::path::PathBuf;
 
@@ -100,7 +100,7 @@ pub(crate) fn name_ask(entry: &Entry) -> String {
         .collect();
 
     format!(
-        "{at}[codehead stash] The owner took `{}` out of the worktree into the stash (entry `{}`). Name the entry: call the codehead MCP tool `stash_name` with id `{}` and 2-6 words on what these lines do. Nothing else: 0 file changes, 0 restore.\n\n```diff\n{}\n```",
+        "{at}[codehead stash] The owner took `{}` out of the worktree into the stash (entry `{}`). Name the entry: call the codehead MCP tool `stash` (op name) with id `{}` and 2-6 words on what these lines do. Nothing else: 0 file changes, 0 restore.\n\n```diff\n{}\n```",
         entry.spot(),
         entry.id,
         entry.id,
@@ -113,7 +113,7 @@ pub(crate) fn restore_ask(entry: &Entry) -> String {
     let at = entry.agent.as_ref().map_or_default(|agent| format!("@{agent} "));
 
     format!(
-        "{at}[codehead stash] Restore the stash entry “{}” (`{}`, id `{}`) at its original location: apply the patch below from the worktree root (`git apply`); it fails: `git apply -C1` (its context can hold the spot of an other stash entry). It may not apply cleanly: the code around it changed since. On any conflict or doubt, ask the owner how to resolve it before you change anything; never guess. When the lines are back, call the codehead MCP tool `stash_restored` with id `{}`.\n\n```diff\n{}\n```",
+        "{at}[codehead stash] Restore the stash entry “{}” (`{}`, id `{}`) at its original location: apply the patch below from the worktree root (`git apply`); it fails: `git apply -C1` (its context can hold the spot of an other stash entry). It may not apply cleanly: the code around it changed since. On any conflict or doubt, ask the owner how to resolve it before you change anything; never guess. When the lines are back, call the codehead MCP tool `stash` (op restored) with id `{}`.\n\n```diff\n{}\n```",
         entry.title(),
         entry.spot(),
         entry.id,
@@ -122,7 +122,7 @@ pub(crate) fn restore_ask(entry: &Entry) -> String {
     )
 }
 
-/// MCP `stash_name`: entry ID of THREAD gets NAME.
+/// MCP `stash` op name: entry ID of THREAD gets NAME.
 pub(crate) fn set_name(thread: &str, id: &str, name: &str) -> Result<String, String> {
     let name = name
         .trim()

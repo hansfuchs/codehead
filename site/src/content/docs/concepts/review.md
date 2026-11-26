@@ -30,7 +30,7 @@ comment has an id (`c3`), an author and a state (open, resolved).
 
 - `ctrl+enter` sends the open comments as 1 message to the lead: `id [severity] file:line by author: text`.
 - `space` on a comment picks it for the next prompt only: "work on c3".
-- Agents resolve the comments they addressed, with a note (MCP tool `comment_status`). A
+- Agents resolve the comments they addressed, with a note (MCP tool `review`, op resolve). A
   reviewer re-opens a comment whose fix does not hold.
 - `v` resolves the comment under the cursor; `d d` deletes it.
 - The panel (`tab` from the review) lists the comments, open by severity, then resolved.

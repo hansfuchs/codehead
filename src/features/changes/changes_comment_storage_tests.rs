@@ -114,7 +114,7 @@ fn the_batch_carries_replies_and_names_authors_without_at() {
     let plain = batch(&[&comment]).unwrap();
 
     assert!(
-        plain.ends_with("- c1 [medium] `a.rs:3` by REV: why?") && !plain.contains("comment_reply"),
+        plain.ends_with("- c1 [medium] `a.rs:3` by REV: why?") && !plain.contains("op reply"),
         "{plain}"
     );
 
@@ -128,7 +128,7 @@ fn the_batch_carries_replies_and_names_authors_without_at() {
 
     assert!(
         with_reply.ends_with("by REV: why?\n  ↳ you: @REV sure?\n    line 2")
-            && with_reply.contains("`comment_reply` tool:\n"),
+            && with_reply.contains("`review` op reply:\n"),
         "{with_reply}"
     );
 }

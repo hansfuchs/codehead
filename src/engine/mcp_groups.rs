@@ -1,0 +1,51 @@
+//! Tool groups of the codehead MCP server: a session gets the groups its thread uses, not all.
+//! The set stays fixed for a session's life (a changed tool list re-writes the harness's whole
+//! prompt cache): a group the next message needs restarts an idle session (resumed) with it.
+
+use crate::engine::store::Thread;
+
+/// Every session: `send`, `agents`, `thread`.
+pub(crate) const CORE: &str = "core";
+/// `projects`: the repo has projects the agents may assign.
+pub(crate) const PROJECTS: &str = "projects";
+/// `review`: comments on the changes.
+pub(crate) const REVIEW: &str = "review";
+/// `flow`: steps of the agent's flow.
+pub(crate) const FLOW: &str = "flow";
+/// `stash`: entries of the owner's stash to name or restore.
+pub(crate) const STASH: &str = "stash";
+
+/// The groups AGENT on THREAD needs for MESSAGE (sorted, `core` first).
+pub(crate) fn needed(thread: &Thread, agent: &str, message: &str) -> Vec<&'static str> {
+    let lower = message.to_lowercase();
+    let flow = thread.flow_of(agent).is_some() || message.contains("[codehead flow:");
+    let review = flow
+        || lower.contains("review")
+        || lower.contains("comment")
+        || !crate::domain::changes::read_comments(&thread.id).is_empty();
+    let wanted = [
+        (PROJECTS, crate::domain::projects::assignable(thread)),
+        (REVIEW, review),
+        (FLOW, flow),
+        (STASH, message.contains("[codehead stash]")),
+    ];
+
+    std::iter::once(CORE)
+        .chain(wanted.into_iter().filter(|(_, on)| *on).map(|(group, _)| group))
+        .collect()
+}
+
+/// `core,review`: $`CODEHEAD_TOOLS` of the MCP server.
+pub(crate) fn join(groups: &[&str]) -> String {
+    groups.join(",")
+}
+
+/// The groups of $`CODEHEAD_TOOLS` VALUE; None (unset): every group.
+pub(crate) fn parse(value: Option<&str>) -> Option<Vec<String>> {
+    value.map(|list| {
+        list.split(',')
+            .filter(|group| !group.is_empty())
+            .map(String::from)
+            .collect()
+    })
+}

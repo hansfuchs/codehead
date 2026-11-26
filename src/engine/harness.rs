@@ -110,6 +110,8 @@ pub(crate) struct Spec<'a> {
     pub exe: &'a Path,
     /// More dirs the agent may work in (the thread's other checkouts).
     pub extra: &'a [PathBuf],
+    /// The codehead tool groups of the session ($`CODEHEAD_TOOLS` of its MCP server).
+    pub tools: &'a str,
 }
 
 pub(crate) struct Session {

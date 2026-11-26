@@ -215,7 +215,7 @@ fn context_view(view: &View) -> Option<String> {
         .collect();
 
     if !picked.is_empty() {
-        text.push_str("Picked review comments (file:line, new side; `comment_status` resolves them):\n");
+        text.push_str("Picked review comments (file:line, new side; `review` op resolve resolves them):\n");
 
         append_picked_comments(&mut text, picked);
     }

@@ -116,10 +116,10 @@ Labels out of view stick to the top / bottom edge; a click on one scrolls to it.
 the left): the chat sits above the prompt (`t` or a click on its title row folds it). A message
 from the changes view takes the selected lines and the picked comments (`space` on a comment) along,
 once: "stage only these", "work on c3". 0 comment goes along unpicked; an agent reads all of them
-with the MCP tool `comments` when you ask it to.
+with the MCP tool `review` (op list) when you ask it to.
 
 Comments, as on GitHub: each has an id (`c3`), an author (`you`, `@REGI`) and a state, open or
-resolved. Agents resolve the comments they addressed (MCP tool `comment_status`, with a note) and
+resolved. Agents resolve the comments they addressed (MCP tool `review`, op resolve, with a note) and
 a reviewer re-opens one whose fix does not hold. A comment on a file with 0 uncommitted changes
 (committed or reverted) resolves itself (`✓ @codehead`). A resolved comment leaves the file
 view; the panel's RESOLVED lists it with who resolved it (`✓ @REGI`). The panel lists the
@@ -127,8 +127,8 @@ comments of the checkout in view; the open comments of another checkout (an agen
 worktree) are 1 row, `↗ 3 open in <worktree>`: `enter` goes there.
 
 The stash: lines or files out of the worktree, each with the patch that puts them back (not a git
-stash). The agent that wrote the lines names the entry (MCP tool `stash_name`). `↺` restore: the
-agent applies the patch at the lines' place (`git apply`, else `git apply -C1`) and asks you on any conflict (`stash_restored` ends
+stash). The agent that wrote the lines names the entry (MCP tool `stash`, op name). `↺` restore: the
+agent applies the patch at the lines' place (`git apply`, else `git apply -C1`) and asks you on any conflict (`stash` op restored ends
 the entry). `✕` remove one, `✕ clear` all (both ask first).
 
 The commits section at the bottom of the panel: "all changes" (a branch: its changes against

@@ -15,8 +15,7 @@ fn comments_sit_under_their_line_and_go_out_as_1_batch() {
     // ctrl+enter: the batch (id, severity, author, the tool); the comment stays open, sent
     match view.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL)) {
         Act::Send(batch) => assert!(
-            batch.contains("`comment_status`")
-                && batch.ends_with("- c1 [medium] `src/a.rs:11` by you: why 3?\n  keep 2"),
+            batch.contains("op resolve") && batch.ends_with("- c1 [medium] `src/a.rs:11` by you: why 3?\n  keep 2"),
             "{batch}"
         ),
         other => panic!("{other:?}"),

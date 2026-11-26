@@ -182,7 +182,7 @@ pub(crate) struct Comment {
     /// The agent that wrote it ("": the owner).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub by: String,
-    /// `c7`: agents name it in `comment_status` (an older file: given on read).
+    /// `c7`: agents name it in `review` op resolve (an older file: given on read).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub id: String,
     /// Open / resolved, as on GitHub: a resolved comment leaves the file view.

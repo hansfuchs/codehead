@@ -152,7 +152,7 @@ where its input tokens go, per agent and for the thread. The agents never get it
 | --- | --- |
 | codehead prompt | codehead's part of the system prompt |
 | codehead tools | the codehead MCP tool schemas |
-| codehead notices | edits notes, flow steps (messages and `flow_step` replies) |
+| codehead notices | edits notes, flow steps (messages and `flow` op step replies) |
 | messages | messages of the owner and of other agents |
 | tool output | tool results (the log keeps 4 KB of each: a lower bound) |
 | model text | agent text and tool call input (input again on the next model call) |

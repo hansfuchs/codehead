@@ -426,7 +426,7 @@ fn an_agent_named_in_a_comment_gets_it_at_once_with_its_thread() {
     );
     assert!(
         sent["context"].as_str().unwrap().contains("- owner: @REV why b?")
-            && sent["context"].as_str().unwrap().contains("`comment_reply`"),
+            && sent["context"].as_str().unwrap().contains("op reply"),
         "{sent}"
     );
     assert_eq!(view.prompt.input.text(), "my draft", "the prompt's draft stays");
