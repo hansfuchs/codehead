@@ -167,6 +167,8 @@ fn read_event(view: &mut View, worktree: &mut bool, event: &store::Event) {
         view.run_replace(new, old, &text);
     }
 
+    hint_handoff(view, event);
+
     if matches!(event.kind, store::Kind::Join | store::Kind::Leave) {
         view.agents.members = store::load(&view.id).map_or_default(|thread| thread.agents);
         view.prompt.mention.replaceable = view.agents.members.clone();
@@ -174,3 +176,29 @@ fn read_event(view: &mut View, worktree: &mut bool, event: &store::Event) {
         view.sync_flowbars();
     }
 }
+
+/// Context share (%) of an agent's window from which the view suggests `> handoff`: a fresh
+/// thread with a short document costs less per turn than a long history.
+const HANDOFF_AT: u64 = 40;
+
+fn hint_handoff(view: &mut View, event: &store::Event) {
+    let store::Kind::TurnEnd { ctx, window, .. } = &event.kind else {
+        return;
+    };
+
+    let share = (ctx * 100).checked_div(*window).unwrap_or_default();
+
+    if view.handoff_hinted || share < HANDOFF_AT {
+        return;
+    }
+
+    view.handoff_hinted = true;
+    view.toast(format!(
+        "{} at {share} % context · `> handoff`: a fresh thread with open comments + branch state, not the chat",
+        event.agent.as_deref().unwrap_or("agent")
+    ));
+}
+
+#[cfg(test)]
+#[path = "thread_view_handoff_hint_tests.rs"]
+mod handoff_hint_tests;

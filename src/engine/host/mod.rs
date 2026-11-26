@@ -35,6 +35,10 @@ use super::roster;
 use crate::engine::harness::{self, Out, Session};
 use crate::engine::store::{self, Event, Kind};
 
+/// The host's idle end. The harness's prompt cache outlives it: a resumed session sends the same
+/// prefix (the system prompt holds 0 per-turn text), and Claude Code's cache lives 1 h. Logs of
+/// 102 turns: a turn after a 15-60 min gap wrote a median 22k cache tokens (< 4 min: 14k), after
+/// 60+ min 139k. A warm session would save 0 tokens here.
 const IDLE: Duration = Duration::from_mins(15);
 /// Error of a turn the owner interrupted (the stream shows it as a note, not an error).
 pub(crate) const INTERRUPTED: &str = "interrupted";

@@ -47,6 +47,7 @@ impl View {
             menu: None,
             cost_box: CostBox::new(),
             toast: None,
+            handoff_hinted: false,
             started: Instant::now(),
             last_esc: None,
             esc_interrupt: None,

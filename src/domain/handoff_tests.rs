@@ -38,6 +38,12 @@ fn start_copies_the_place_and_leaves_the_draft_once() {
     old.branch = Some("task/fix".into());
     old.port = Some(40020);
     old.sessions.insert("ada".into(), "s1".into());
+    std::fs::create_dir_all(store::thread_dir(&old.id)).unwrap();
+    std::fs::write(
+        crate::domain::changes::comments_path(&old.id),
+        r#"[{"id":"c1","path":"a.rs","line":3,"text":"off by 1","state":"open"},{"id":"c2","path":"a.rs","line":9,"text":"done","state":"resolved"}]"#,
+    )
+    .unwrap();
     let thread = start(&old, "# Handoff\n\n## Goal\nship it").unwrap();
 
     assert_eq!(
@@ -53,8 +59,17 @@ fn start_copies_the_place_and_leaves_the_draft_once() {
     assert!(take_draft(&thread.id).unwrap().starts_with("# Handoff"));
     assert!(take_draft(&thread.id).is_none(), "once");
 
+    // the open comments go on in the new thread, the resolved ones stay behind
+    let carried: Vec<String> = crate::domain::changes::read_comments(&thread.id)
+        .into_iter()
+        .map(|comment| comment.id)
+        .collect();
+
+    assert_eq!(carried, ["c1"]);
+
     // a handoff of a handoff: 1 `(cont.)`
     assert_eq!(start(&thread, "x").unwrap().title, "fix deploy (cont.)");
 
     let _ = std::fs::remove_dir_all(store::thread_dir(&thread.id));
+    let _ = std::fs::remove_dir_all(store::thread_dir(&old.id));
 }

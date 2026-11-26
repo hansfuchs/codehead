@@ -94,6 +94,7 @@ pub(crate) fn facts(thread: &Thread) -> String {
         }
     }
 
+    append_open_comments(&mut text, &thread.id);
     let log = git(&["log", "--oneline", "-10"]);
 
     if !log.trim().is_empty() {
@@ -105,6 +106,24 @@ pub(crate) fn facts(thread: &Thread) -> String {
     }
 
     text
+}
+
+/// The thread's open review comments (`start` carries them into the new thread).
+fn append_open_comments(text: &mut String, id: &str) {
+    let comments = crate::domain::changes::read_comments(id);
+    let open: Vec<_> = comments.iter().filter(|comment| comment.open()).collect();
+
+    if open.is_empty() {
+        return;
+    }
+
+    text.push_str("- open review comments:\n");
+
+    for comment in open.iter().take(30) {
+        let line = comment.text.lines().next().unwrap_or_default();
+
+        let _ = writeln!(text, "  - {} `{}:{}`: {line}", comment.id, comment.path, comment.line);
+    }
 }
 
 /// The prompt for the model: the template, the task, the transcript.
@@ -206,9 +225,22 @@ pub(crate) fn start(old: &Thread, doc: &str) -> Result<Thread, String> {
 
     std::fs::create_dir_all(store::thread_dir(&thread.id)).map_err(|error| error.to_string())?;
     thread.save()?;
+    carry_open_comments(&old.id, &thread.id);
     std::fs::write(draft_path(&thread.id), format!("{doc}\n\n## Next\n\n")).map_err(|error| error.to_string())?;
 
     Ok(thread)
+}
+
+/// The open review comments of thread OLD go on in thread NEW (same worktree, same lines).
+fn carry_open_comments(old: &str, new: &str) {
+    let open: Vec<_> = crate::domain::changes::read_comments(old)
+        .into_iter()
+        .filter(crate::domain::changes::Comment::open)
+        .collect();
+
+    if !open.is_empty() {
+        crate::domain::changes::write_comments(new, &open);
+    }
 }
 
 /// A prompt draft of thread ID waiting for its view (read once).

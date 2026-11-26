@@ -323,6 +323,8 @@ struct View {
     ctx: Option<crate::ui::context_menu::Menu<Ctx>>,
     cost_box: CostBox,
     toast: Option<(String, Instant)>,
+    /// The handoff hint (an agent's context passed `HANDOFF_AT`) showed: once per view.
+    handoff_hinted: bool,
     started: Instant,
     last_esc: Option<Instant>,
     /// A 1st Esc armed an interrupt: it fires after `DOUBLE_ESC` unless a 2nd Esc means back.

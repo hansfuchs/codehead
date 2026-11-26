@@ -141,7 +141,11 @@ state of the code, failed approaches, open todos, how to run and test, owner pre
 codehead adds exact facts (branch, directory, ports, uncommitted files, last commits). The new
 thread keeps the worktree, branch, ports and agents, starts fresh sessions (any harness), and
 opens with the document as its prompt draft: edit it, add the next goal, send. `thread.json`
-`parent` names the old thread.
+`parent` names the old thread. The open review comments go on in the new thread; the facts
+list them, the chat stays behind.
+
+When an agent's context passes 40 % of its window, the thread view suggests a handoff once (a
+toast): a fresh thread with a short document costs less per turn than a long history.
 
 ## Token report
 
