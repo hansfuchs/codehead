@@ -178,7 +178,9 @@ fn branch_only_with_a_thread_and_skills_insert_their_name() {
 
     assert_eq!(
         super::menu(Level::Commands, "", &command),
-        [MENTION, BRANCH, SKILLS, HANDOFF, RELOAD, FLOW, SUB, TOKENS]
+        [
+            MENTION, BRANCH, SKILLS, HANDOFF, RELOAD, FLOW, SUB, TOKENS, COMPACT, SHIP, SPLIT
+        ]
     );
 
     // `>tok` enter: the token report action
@@ -187,6 +189,19 @@ fn branch_only_with_a_thread_and_skills_insert_their_name() {
 
     assert!(key(&mut command, &mut ta, KeyCode::Enter));
     assert_eq!((ta.text().as_str(), command.action.take()), ("", Some(Action::Tokens)));
+
+    // `>comp` enter: compact at once; `>spl` enter: `>split ` stays for its task
+    ta.set_text(">comp");
+    ta.move_end();
+
+    assert!(key(&mut command, &mut ta, KeyCode::Enter));
+    assert_eq!((ta.text().as_str(), command.action.take()), ("", Some(Action::Compact)));
+
+    ta.set_text(">spl");
+    ta.move_end();
+
+    assert!(key(&mut command, &mut ta, KeyCode::Enter));
+    assert_eq!((ta.text().as_str(), command.action.take()), (">split ", None));
 
     // `>su` enter: `>sub ` stays, 0 action (the send starts the sub-thread)
     ta.set_text(">su");
@@ -255,7 +270,7 @@ fn assert_skill_insertion(mut ta: TextArea, mut command: Command) {
 
     assert_eq!((command.settle(""), command.cursor[1]), (3, 0));
 
-    let area = screen(&mut command, &mut ta, 100, 24, Rect::new(0, 18, 100, 4));
+    let area = screen(&mut command, &mut ta, 100, 30, Rect::new(0, 24, 100, 4));
 
     // name + description in the row, the full description of the current row in a box above
     assert!(
@@ -355,7 +370,7 @@ fn artifact_labels_use_titles_and_insert_urls() {
         }],
         &mut command,
     );
-    let screen = screen(&mut command, &mut ta, 100, 24, Rect::new(0, 18, 100, 4));
+    let screen = screen(&mut command, &mut ta, 100, 30, Rect::new(0, 24, 100, 4));
 
     assert!(screen.contains("Search field design"), "{screen}");
     assert!(!screen.contains("claude.ai/"), "{screen}");

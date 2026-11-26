@@ -11,6 +11,8 @@
 //! - `join` {agent, text?}, `leave` {agent}: thread members.
 //! - `status` {agent, state, note}: the `set_status` tool.
 //! - `reload` {agent, fresh?}: end the agent's idle session (its profile changed).
+//! - `compact` `{agents?, min_share?}`: compact the idle agents' contexts (`min_share`: only
+//!   those at that context share (%) or more).
 //! - `ping`: live / busy agents, open asks.
 //! - `subscribe`: the connection stays open; the host writes 1 JSON line per push: `live`
 //!   {agent, text} (the live text so far, once), `delta` {agent, text} (a token chunk), `wake`
@@ -360,3 +362,5 @@ mod setup;
 mod flows;
 
 mod children;
+
+mod compact;

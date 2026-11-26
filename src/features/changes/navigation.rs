@@ -79,6 +79,19 @@ impl View {
         self.scm.msg_focus = false;
     }
 
+    /// `> ship`: MESSAGE in the commit box (an owner's own text stays), the keys on it, the
+    /// staged files read again.
+    pub(crate) fn ship_message(&mut self, message: &str) {
+        self.focus_panel(true);
+
+        if self.scm.msg.text().trim().is_empty() {
+            self.scm.msg.set_text(message);
+        }
+
+        self.scm.msg_focus = true;
+        self.refresh(true);
+    }
+
     /// The keys where FROM (another checkout's changes) had them: the panel, its commit message.
     pub(crate) fn focus_like(&mut self, view: &View) {
         if view.panel_focus() {

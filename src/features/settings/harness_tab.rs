@@ -43,6 +43,12 @@ fn fields(harness: &Harness) -> Vec<Spec> {
             ),
             side(key("side"), "the cheapest (Claude: haiku)"),
             Spec::new(
+                key("subagent"),
+                "subagent model",
+                "model of every subagent, Explore and Plan too (e.g. haiku); empty: Claude Code's own pick",
+                "",
+            ),
+            Spec::new(
                 key("args"),
                 "arguments",
                 "extra arguments of every `claude` session, e.g. --add-dir ~/x",

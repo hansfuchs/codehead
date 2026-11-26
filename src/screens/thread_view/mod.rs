@@ -40,6 +40,7 @@ mod panes_state;
 mod prompt_state;
 mod selection_state;
 mod shell_state;
+mod ship;
 mod stream_state;
 mod urls_state;
 use agents_state::AgentState;
@@ -227,6 +228,8 @@ enum Msg {
     Head(Vec<store::Event>),
     /// A 1-off action off the UI thread ended: its toast.
     Toast(String),
+    /// `> ship` prepared the commit (checks, staging, message) or failed.
+    Shipped(Result<crate::domain::ship::Prepared, String>),
 }
 
 /// tab: the agents box above the prompt has the keys. AT: the highlighted agent (index in
@@ -326,8 +329,10 @@ struct View {
     ctx: Option<crate::ui::context_menu::Menu<Ctx>>,
     cost_box: CostBox,
     toast: Option<(String, Instant)>,
-    /// The handoff hint (an agent's context passed `HANDOFF_AT`) showed: once per view.
+    /// The handoff hint (a flow finished) showed: once per view.
     handoff_hinted: bool,
+    /// `> ship`: the check + message draft on its way.
+    shipping: bool,
     started: Instant,
     last_esc: Option<Instant>,
     /// A 1st Esc armed an interrupt: it fires after `DOUBLE_ESC` unless a 2nd Esc means back.

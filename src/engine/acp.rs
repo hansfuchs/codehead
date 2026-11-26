@@ -67,6 +67,22 @@ struct State {
     name: String,
     /// `Out::Exit` went out: 1 per session, a later one would end the next session of the agent.
     dead: bool,
+    /// The slash commands the agent offers (`availableCommands`, `available_commands_update`).
+    commands: Vec<String>,
+}
+
+impl State {
+    /// COMMANDS (ACP `availableCommands`: `[{name, description}]`) as the agent's command list;
+    /// 0 array: the list stays.
+    pub(super) fn set_commands(&mut self, commands: &Value) {
+        let Some(list) = commands.as_array() else { return };
+
+        self.commands = list
+            .iter()
+            .filter_map(|command| command["name"].as_str())
+            .map(|name| name.trim_start_matches('/').to_string())
+            .collect();
+    }
 }
 
 /// The session's context and $ as `usage_update` reports them; the model and its price for an
@@ -235,6 +251,13 @@ impl Conn {
         state.send(&json!({"jsonrpc": "2.0", "id": rpc, "result": {"outcome": outcome}}))
     }
 
+    /// The agent offers slash command NAME (`compact`).
+    pub(crate) fn has_command(&self, name: &str) -> bool {
+        self.0
+            .lock()
+            .is_ok_and(|state| state.commands.iter().any(|command| command == name))
+    }
+
     pub(crate) fn cancel(&self) -> Result<(), String> {
         let mut state = self.0.lock().map_err(|error| error.to_string())?;
 
@@ -293,6 +316,7 @@ fn state(stdin: Sender<String>, setup: Setup, name: String, tx: Sender<(String, 
         tx,
         name,
         dead: false,
+        commands: Vec::new(),
     }
 }
 

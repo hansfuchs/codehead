@@ -293,6 +293,7 @@ fn establish_session(why: Pending, err: Option<&str>, result: &Value, state: &mu
     };
 
     skip_preamble_on_load(why, state);
+    state.set_commands(&result["availableCommands"]);
 
     let (model, options) = session_model(result);
 

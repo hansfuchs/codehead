@@ -11,6 +11,10 @@ pub(super) struct OperationState {
     /// The commit message box gets this after the git step on its way ends well (an uncommit:
     /// the messages of the commits taken out).
     pub(super) prefill: Option<String>,
+    /// A commit is the git step on its way; `committed`: it ended well (the thread view takes it
+    /// once: the agents compact).
+    pub(super) committing: bool,
+    pub(super) committed: bool,
 }
 
 impl OperationState {
@@ -21,6 +25,8 @@ impl OperationState {
             op: None,
             note: None,
             prefill: None,
+            committing: false,
+            committed: false,
         }
     }
 }

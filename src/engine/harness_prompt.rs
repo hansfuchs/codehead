@@ -13,7 +13,9 @@ shared with its owner (the person), who reads every line.\n\
 Ask the owner, not agents, for anything only the owner knows.\n\
 - `send` (codehead MCP) only hands work to another agent or asks it something: agents see only what you send. \
 Their messages start with `[from @name]`.\n\
-- At a turn's end: `thread` op status (review: a step is done, the next waits for the owner; done: the whole task).\n",
+- At a turn's end: `thread` op status (review: a step is done, the next waits for the owner; done: the whole task).\n\
+- A turn that changed files ends its reply with 1 line `change: <why, max. 15 words>`: codehead's commit message takes it. \
+Commits: the owner's `> ship` (codehead runs the checks and git); commit yourself only when asked.\n",
         name = agent.name,
     );
 

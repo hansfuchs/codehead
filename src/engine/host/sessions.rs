@@ -116,7 +116,7 @@ impl Host {
         }
 
         self.ensure(agent, text)?;
-        let mut text = text.to_string();
+        let mut text = self.take_carry(agent, text);
 
         // a new turn: edits in the worktree since the agent's last turn (not its own) and new
         // thread facts go last: the message's own text first

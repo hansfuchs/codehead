@@ -23,6 +23,11 @@ impl View {
         self.operation_state.note.take()
     }
 
+    /// A commit of this view ended well since the last call (once).
+    pub(crate) fn take_committed(&mut self) -> bool {
+        std::mem::take(&mut self.operation_state.committed)
+    }
+
     /// A message for the thread, once (the CI fix; the thread view sends it).
     pub(crate) fn take_send(&mut self) -> Option<String> {
         (!self.operation_state.outbox.is_empty()).then(|| self.operation_state.outbox.remove(0))
@@ -209,6 +214,9 @@ fn poll_op_view(view: &mut View) -> bool {
     }
 
     let prefill = view.operation_state.prefill.take();
+
+    view.operation_state.committed |= view.operation_state.committing && result.is_ok();
+    view.operation_state.committing = false;
 
     if result.is_ok()
         && let Some(message) = prefill

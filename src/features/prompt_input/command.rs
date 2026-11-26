@@ -45,6 +45,11 @@ pub(crate) enum Action {
     Flow,
     /// The token report of the thread into its log.
     Tokens,
+    /// The agents' contexts compacted (the harness's own compaction, else a fresh session with a
+    /// summary).
+    Compact,
+    /// codehead commits: checks, a side-model message, the commit; 0 agent turns.
+    Ship,
 }
 
 /// A dropdown of the open path.
@@ -64,8 +69,15 @@ const RELOAD: usize = 4;
 const FLOW: usize = 5;
 const SUB: usize = 6;
 const TOKENS: usize = 7;
+const COMPACT: usize = 8;
+const SHIP: usize = 9;
+const SPLIT: usize = 10;
+/// Commands that run at once (the `>text` goes): only in a thread.
+const ACTIONS: [usize; 7] = [BRANCH, HANDOFF, RELOAD, FLOW, TOKENS, COMPACT, SHIP];
+/// Commands whose text stays: a task follows (`>sub task`, `>split task`).
+const TASKS: [usize; 2] = [SUB, SPLIT];
 /// 1st level: name, what it does.
-const COMMANDS: [(&str, &str); 8] = [
+const COMMANDS: [(&str, &str); 11] = [
     ("mention", "path · name · url"),
     ("branch", "copy of this thread"),
     ("skills", "of the harnesses"),
@@ -74,6 +86,9 @@ const COMMANDS: [(&str, &str); 8] = [
     ("flow", "set / change the flow of the agent a message goes to"),
     ("sub", "sub-thread: 0 history, same checkout, reports here"),
     ("tokens", "where this thread's tokens go"),
+    ("compact", "shrink the agents' contexts, the thread stays"),
+    ("ship", "commit: checks, message from the log, 0 agent turns"),
+    ("split", "read-only workers explore, the agent writes"),
 ];
 /// 2nd level of `mention`: kind, name, what goes into the text.
 const KINDS: [(Kind, &str, &str); 4] = [

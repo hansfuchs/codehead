@@ -33,6 +33,10 @@ impl View {
             self.toast(note);
         }
 
+        if self.panes.changes.take_committed() {
+            self.after_commit();
+        }
+
         // the CI fix: the failed log to the agents of the last message
         if let Some(log) = self.panes.changes.take_send() {
             let to = self.default_to().join(", ");

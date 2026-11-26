@@ -123,6 +123,7 @@ fn commit(view: &mut View) -> Act {
     // the keys back to the review: P (push), O (PR) work at once
     view.scm.focus = false;
     view.scm.drafting = None;
+    view.operation_state.committing = true;
 
     view.start_op(Op::Commit(msg))
 }
@@ -137,11 +138,12 @@ fn draft(view: &mut View) -> Act {
     }
 
     let (tx, rx) = crate::infra::bus::channel();
-    let dir = view.dir.clone();
+    let (dir, id) = (view.dir.clone(), view.id.clone());
     let model = crate::infra::config::rank_model().unwrap_or_else(|| "haiku".into());
 
     std::thread::spawn(move || {
-        let _ = tx.send(crate::features::changes::draft_message(&dir, &model));
+        let why = crate::domain::ship::intent(&id, crate::domain::ship::last_commit_ms(&dir));
+        let _ = tx.send(crate::features::changes::draft_message(&dir, &model, &why));
     });
 
     view.scm.drafting = Some(rx);

@@ -31,6 +31,7 @@ enum Pending {
     Resume,
     Turn,
     Interrupt,
+    Compact,
     RateLimits,
 }
 
@@ -380,6 +381,18 @@ impl super::harness::Driver for Conn {
 
     fn host_allows(&self) -> bool {
         true
+    }
+
+    // unverified against a live app server: method name from third-party docs of its source
+    fn compact(&mut self, _focus: &str) -> Result<bool, String> {
+        let mut state = self.0.lock().map_err(|error| error.to_string())?;
+
+        let Some(thread) = state.thread.clone() else {
+            return Ok(false);
+        };
+
+        state.request("thread/compact/start", &json!({"threadId": thread}), Pending::Compact)?;
+        Ok(true)
     }
 }
 

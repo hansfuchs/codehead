@@ -21,6 +21,7 @@ impl Host {
             // current step again with TO's 1st message
             "leave" => command_leave(request, self),
             "reload" => command_reload(request, self),
+            "compact" => self.compact_cmd(request),
             "status" => command_status(request, self),
             "stop" => Ok(command_stop(self)),
             // a sub-thread of this thread started (the view made it): its agents' messages wait

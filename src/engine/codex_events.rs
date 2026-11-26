@@ -250,6 +250,13 @@ fn report_mcp_status(params: &Value, state: &mut State) {
 /// A finished item: the agent's text, a thought, a tool result.
 fn completed(item: &Value, state: &mut State) {
     match item["type"].as_str().unwrap_or_default() {
+        // `thread/compact/start` ran (or the app server's own auto compaction)
+        "contextCompaction" => state.out(Out::Event(Kind::Compact {
+            how: "native".into(),
+            before: 0,
+            after: 0,
+            note: String::new(),
+        })),
         "agentMessage" => {
             let text = item["text"].as_str().unwrap_or_default();
 

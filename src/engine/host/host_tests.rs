@@ -12,6 +12,9 @@ mod host_setup_tests;
 #[path = "host_stream_tests.rs"]
 mod host_stream_tests;
 
+#[path = "host_compact_tests.rs"]
+mod host_compact_tests;
+
 fn test_host(id: String, harness_tx: Sender<(String, Out)>) -> Host {
     Host {
         id,

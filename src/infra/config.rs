@@ -59,7 +59,7 @@ pub(crate) struct File {
 
 /// Fields of a `[harness.<name>]` table: the model, effort (Claude Code), the ACP command,
 /// extra arguments (Claude Code).
-pub(crate) const HARNESS_FIELDS: [&str; 5] = ["model", "effort", "command", "args", "side"];
+pub(crate) const HARNESS_FIELDS: [&str; 6] = ["model", "effort", "command", "args", "side", "subagent"];
 
 /// The model of side jobs (classify, handoff document) on HARNESS: `harness.<name>.side`, else
 /// the cheapest model codehead knows of it (Claude: haiku), else None (the harness's default).

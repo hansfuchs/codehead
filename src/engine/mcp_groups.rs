@@ -16,6 +16,8 @@ pub(crate) const FLOW: &str = "flow";
 pub(crate) const STASH: &str = "stash";
 /// `thread_read`: the thread continues another (a chain), or the message names a thread.
 pub(crate) const LINEAGE: &str = "lineage";
+/// `workers`: read-only explorers (`>split`).
+pub(crate) const WORKERS: &str = "workers";
 
 /// The groups AGENT on THREAD needs for MESSAGE (sorted, `core` first).
 pub(crate) fn needed(thread: &Thread, agent: &str, message: &str) -> Vec<&'static str> {
@@ -31,6 +33,7 @@ pub(crate) fn needed(thread: &Thread, agent: &str, message: &str) -> Vec<&'stati
         (FLOW, flow),
         (STASH, message.contains("[codehead stash]")),
         (LINEAGE, thread.parent.is_some() || names_thread(message)),
+        (WORKERS, message.contains("[codehead split]")),
     ];
 
     std::iter::once(CORE)

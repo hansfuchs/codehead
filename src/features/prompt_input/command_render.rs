@@ -1,7 +1,6 @@
 use super::{
-    BRANCH, COMMANDS, Command, FLOW, Frame, HANDOFF, INFO_ROWS, KINDS, Kind, Level, Line, MAX_W, MAX_W_SKILLS, MENTION,
-    Modifier, Paragraph, RELOAD, Rect, SKILLS, SUB, Span, Style, TOKENS, TextArea, UnicodeWidthStr, dropdown, head,
-    tail, theme,
+    ACTIONS, COMMANDS, Command, Frame, INFO_ROWS, KINDS, Kind, Level, Line, MAX_W, MAX_W_SKILLS, MENTION, Modifier,
+    Paragraph, Rect, SKILLS, Span, Style, TASKS, TextArea, UnicodeWidthStr, dropdown, head, tail, theme,
 };
 
 impl Command {
@@ -268,7 +267,7 @@ fn draw_menu_row(
         Level::Commands => (
             COMMANDS[menu[idx]].0.to_string(),
             COMMANDS[menu[idx]].1.to_string(),
-            !matches!(menu[idx], BRANCH | HANDOFF | RELOAD | FLOW | SUB | TOKENS),
+            !(ACTIONS.contains(&menu[idx]) || TASKS.contains(&menu[idx])),
         ),
         Level::Kinds => (KINDS[menu[idx]].1.to_string(), KINDS[menu[idx]].2.to_string(), true),
         Level::Items(_) => item_row(idx, command),

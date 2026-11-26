@@ -1,0 +1,89 @@
+use super::*;
+
+/// A justfile with a `check` recipe gives `just check`; 0 recipe, 0 justfile: 0 check.
+#[test]
+fn the_check_is_the_justfile_check_recipe() {
+    let dir = std::env::temp_dir().join(format!("codehead-ship-{}", crate::engine::new_id()));
+
+    std::fs::create_dir_all(&dir).unwrap();
+
+    assert_eq!(check_command(&dir), None);
+
+    std::fs::write(dir.join("justfile"), "build:\n    cargo build\n").unwrap();
+
+    assert_eq!(check_command(&dir), None);
+
+    std::fs::write(dir.join("justfile"), "# all\ncheck: fmt\n    cargo test\n").unwrap();
+
+    assert_eq!(check_command(&dir), Some(vec!["just".into(), "check".into()]));
+}
+
+/// The digest keeps error lines with their next line and the tail; 0 passing noise.
+#[test]
+fn the_digest_keeps_failures_and_the_tail() {
+    let mut output = String::new();
+
+    for i in 0..100 {
+        let _ = writeln!(output, "   Compiling crate{i}");
+    }
+
+    output.push_str("error[E0308]: mismatched types\n  --> src/a.rs:3:5\n");
+
+    for i in 0..30 {
+        let _ = writeln!(output, "noise {i}");
+    }
+
+    output.push_str("test result: FAILED. 1 failed\n");
+
+    let digest = digest(&output);
+
+    assert!(digest.contains("error[E0308]") && digest.contains("src/a.rs:3:5"));
+    assert!(digest.contains("test result: FAILED"));
+    assert!(!digest.contains("Compiling crate5\n"));
+}
+
+/// The why: the owner's messages and the agents' `change:` lines since the last commit.
+#[test]
+fn the_intent_holds_owner_requests_and_change_lines() {
+    let _env_lock = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let thread = store::Thread::new("ship", "task", Path::new("/tmp"), vec!["ada".into()]);
+
+    std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
+    thread.save().unwrap();
+
+    let events = [
+        (
+            None,
+            Kind::Prompt {
+                from: "owner".into(),
+                to: vec!["ada".into()],
+                text: "make the box round".into(),
+            },
+        ),
+        (
+            Some("ada"),
+            Kind::Text {
+                text: "Done.\nchange: rounded corners join the prompt box".into(),
+            },
+        ),
+        (
+            Some("ada"),
+            Kind::Text {
+                text: "a note without a change line".into(),
+            },
+        ),
+    ];
+
+    for (agent, kind) in events {
+        store::append(&thread.id, &store::Event::new(agent, kind)).unwrap();
+    }
+
+    let why = intent(&thread.id, 0);
+
+    assert_eq!(
+        why,
+        "- owner: make the box round\n- change: rounded corners join the prompt box\n"
+    );
+}

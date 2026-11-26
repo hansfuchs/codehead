@@ -66,6 +66,7 @@ impl State {
             Pending::Interrupt => {
                 report_interrupt_error(err, self);
             }
+            Pending::Compact => report_compact_error(err, self),
             // an API key login: 0 plan windows, 0 report
             Pending::RateLimits if err.is_none() => self.rate_limits(&result["rateLimits"]),
             Pending::RateLimits => {}
@@ -153,6 +154,17 @@ fn thread_params(state: &State) -> Value {
     }
 
     params
+}
+
+fn report_compact_error(err: Option<String>, state: &mut State) {
+    if let Some(note) = err {
+        state.out(Out::Event(Kind::Compact {
+            how: "failed".into(),
+            before: 0,
+            after: 0,
+            note,
+        }));
+    }
 }
 
 fn report_interrupt_error(err: Option<String>, state: &mut State) {

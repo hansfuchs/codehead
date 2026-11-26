@@ -122,5 +122,38 @@
       },
       "required": ["question"]
     }
+  },
+  {
+    "group": "workers",
+    "name": "workers",
+    "description": "Read-only workers: 1-6 briefs run in parallel on a cheap model with only Read/Grep/Glob, in the thread's checkout. Each report: answers as path:line + exact quote, checked by codehead (`checked` = quote found there), not-found with what was searched, files read. Use for wide reading (10+ files); you write the code.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "briefs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "objective": {"type": "string"},
+              "questions": {"type": "array", "items": {"type": "string"}, "description": "Numbered by order"},
+              "scope": {"type": "array", "items": {"type": "string"}, "description": "Paths / line ranges to look in first"},
+              "skip": {"type": "array", "items": {"type": "string"}}
+            },
+            "required": ["objective", "questions"]
+          }
+        }
+      },
+      "required": ["briefs"]
+    }
+  },
+  {
+    "group": "workers",
+    "name": "repo_map",
+    "description": "Map of the thread's checkout: 1 line per tracked file with its top-level symbols (universal-ctags), files with the most symbols first. Read it before a grep walk.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {"budget": {"type": "integer", "description": "Max. chars, default 4000 (~1k tokens)"}}
+    }
   }
 ]

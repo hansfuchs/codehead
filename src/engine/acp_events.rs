@@ -2,6 +2,12 @@ use super::{Kind, Out, State, TurnUse, Usage, Value, tool_of};
 
 impl State {
     pub(crate) fn update(&mut self, update: &Value) {
+        // the command list counts during a load too (it replays 0 history)
+        if update["sessionUpdate"] == "available_commands_update" {
+            self.set_commands(&update["availableCommands"]);
+            return;
+        }
+
         if self.loading {
             return;
         }

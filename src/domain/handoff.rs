@@ -247,6 +247,7 @@ pub(crate) fn start(old: &Thread, doc: &str) -> Result<Thread, String> {
         updated: now,
         state: "open".into(),
         sessions: std::collections::BTreeMap::default(),
+        carry: std::collections::BTreeMap::default(),
         fork: Vec::new(),
         setup: None,
         parent: Some(old.id.clone()),

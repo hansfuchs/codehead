@@ -146,6 +146,31 @@ pub(super) fn record_edits(thread: &mut Thread, event: &Event, agent: String) {
         text: format!("got the edits since its last turn · {summary}"),
     });
 }
+pub(super) fn record_compact(thread: &mut Thread, event: &Event, agent: String) {
+    let Kind::Compact {
+        how,
+        before,
+        after,
+        note,
+    } = &event.kind
+    else {
+        return;
+    };
+
+    let text = match how.as_str() {
+        "native" if *before > 0 => format!("context compacted · {}k → {}k tokens", before / 1000, after / 1000),
+        "native" => "context compacted".to_string(),
+        "restart" => "context compacted · fresh session, summary goes with the next message".to_string(),
+        "started" => format!("compacting the context · {note}"),
+        _ => format!("compact failed · {note}"),
+    };
+
+    thread.items.push(Item::Note {
+        agent,
+        text,
+        color: theme::pal().subtext0,
+    });
+}
 pub(super) fn record_sub_thread(thread: &mut Thread, event: &Event, agent: String) {
     let Kind::SubThread { title, state, text, .. } = &event.kind else {
         return;

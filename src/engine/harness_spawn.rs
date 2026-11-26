@@ -46,6 +46,15 @@ pub(crate) fn harness_command(bin: &str, spec: &Spec) -> Command {
         command.env("CODEHEAD_HOME_REPO", home);
     }
 
+    // Claude Code runs Explore on the main model's tier unless forced: the cheap model reads
+    if spec.agent.harness == "claude"
+        && let Some(model) = crate::infra::config::harness_opt("claude", "subagent").filter(|model| !model.is_empty())
+    {
+        command
+            .env("CLAUDE_CODE_SUBAGENT_MODEL", model)
+            .env("CLAUDE_CODE_SUBAGENT_MODEL_FORCE", "1");
+    }
+
     if let Some(thread) = crate::engine::store::load(spec.thread) {
         if let Some(port) = thread.port {
             command.env("CODEHEAD_PORT", port.to_string());

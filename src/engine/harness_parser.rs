@@ -62,6 +62,16 @@ impl Parser {
             "system" if value["subtype"] == "init" => {
                 parse_system_event(value, &mut out, self);
             }
+            "system" if value["subtype"] == "compact_boundary" => {
+                let metadata = &value["compact_metadata"];
+
+                out.push(Out::Event(Kind::Compact {
+                    how: "native".into(),
+                    before: metadata["pre_tokens"].as_u64().unwrap_or_default(),
+                    after: metadata["post_tokens"].as_u64().unwrap_or_default(),
+                    note: String::new(),
+                }));
+            }
             "assistant" if value["parent_tool_use_id"].is_null() => {
                 parse_assistant_event(value, &mut out, self);
             }

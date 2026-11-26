@@ -51,6 +51,7 @@ impl View {
             cost_box: CostBox::new(),
             toast: None,
             handoff_hinted: false,
+            shipping: false,
             started: Instant::now(),
             last_esc: None,
             esc_interrupt: None,

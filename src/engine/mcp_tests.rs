@@ -14,7 +14,7 @@ fn initialize_and_list() {
     let listed = handle("t", "a", &json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})).unwrap();
 
     // $CODEHEAD_TOOLS unset: every group
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 8);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 10);
     assert!(
         handle(
             "t",

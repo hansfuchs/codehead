@@ -123,7 +123,8 @@ pub(crate) fn files_label(paths: &[String]) -> String {
 }
 /// A commit message for DIR's staged diff by MODEL (blocking): subject + body, as the repo's
 /// recent subjects look. The owner edits it before the commit.
-pub(crate) fn draft_message(dir: &Path, model: &str) -> Result<String, String> {
+/// WHY: the thread's requests and `change:` lines (`ship::intent`; empty: 0 thread).
+pub(crate) fn draft_message(dir: &Path, model: &str, why: &str) -> Result<String, String> {
     let diff = git(dir, &["diff", "--cached", "--no-color", "--no-ext-diff", "-U2"])?;
 
     if diff.trim().is_empty() {
@@ -132,8 +133,15 @@ pub(crate) fn draft_message(dir: &Path, model: &str) -> Result<String, String> {
 
     let log = git(dir, &["log", "-8", "--format=%s"]).unwrap_or_default();
     let diff: String = diff.lines().take(1500).collect::<Vec<_>>().join("\n");
+
+    let why = if why.trim().is_empty() {
+        String::new()
+    } else {
+        format!("\n\nWhy (the thread's requests and the agents' `change:` lines; the body says why from these):\n{why}")
+    };
+
     let prompt = format!(
-        "Write the git commit message for this staged diff.\n- Subject: max. 72 chars, imperative, the same style (prefixes like feat: / fix:) as these recent subjects:\n{log}\n- Then 1 blank line and a short body: what changed and why, as `- ` lines, max. 72 chars each.\n- Output only the message.\n\n```diff\n{diff}\n```"
+        "Write the git commit message for this staged diff.\n- Subject: max. 72 chars, imperative, the same style (prefixes like feat: / fix:) as these recent subjects:\n{log}\n- Then 1 blank line and a short body: what changed and why, as `- ` lines, max. 72 chars each.\n- Output only the message.{why}\n\n```diff\n{diff}\n```"
     );
     let out = Command::new("claude")
         .current_dir(dir)

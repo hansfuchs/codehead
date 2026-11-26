@@ -83,6 +83,10 @@ pub(crate) struct Thread {
     /// Harness session id per agent: the next session of the agent resumes it.
     #[serde(default)]
     pub sessions: BTreeMap<String, String>,
+    /// Per agent: the summary of its compacted session (`> compact` by restart), for its next
+    /// message.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub carry: BTreeMap<String, String>,
     /// Agents whose next session forks its resumed one (a branched thread): the original thread
     /// keeps its own.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -529,6 +533,18 @@ pub(crate) enum Kind {
     /// A later `SubEnd` ends it again.
     SubResume {
         id: String,
+    },
+    /// The agent's context shrank (`> compact`): HOW `native` (the harness compacted, BEFORE →
+    /// AFTER tokens; 0: unknown) or `restart` (a fresh session, a side-model summary goes with its
+    /// next message), `started` (asked, the result comes later), `failed` (NOTE: why).
+    Compact {
+        how: String,
+        #[serde(default, skip_serializing_if = "crate::domain::serialization::is_default")]
+        before: u64,
+        #[serde(default, skip_serializing_if = "crate::domain::serialization::is_default")]
+        after: u64,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        note: String,
     },
     /// A sub-thread of this thread (`>sub`): STATE `running` (started, TEXT: its task), `done` /
     /// `failed` (TEXT: its result), `held` (a message waits for the sub-threads to end).

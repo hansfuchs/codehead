@@ -177,27 +177,30 @@ fn read_event(view: &mut View, worktree: &mut bool, event: &store::Event) {
     }
 }
 
-/// Context share (%) of an agent's window from which the view suggests `> handoff`: a fresh
-/// thread with a short document costs less per turn than a long history.
-const HANDOFF_AT: u64 = 40;
-
+/// A phase ended (an agent's flow finished): the view suggests `> handoff`, once. A handoff
+/// pays at phase changes, not at a context share: with the prompt cache a long context costs
+/// 0.05-0.1x per turn, and compaction (`> compact`) covers a long single task.
 fn hint_handoff(view: &mut View, event: &store::Event) {
-    let store::Kind::TurnEnd { ctx, window, .. } = &event.kind else {
+    let store::Kind::Flow { op, .. } = &event.kind else {
         return;
     };
 
-    let share = (ctx * 100).checked_div(*window).unwrap_or_default();
+    // an old line of the log (the view opened on it): 0 hint
+    let recent = event.ts + HINT_AGE_MS >= crate::engine::now_ms();
 
-    if view.handoff_hinted || share < HANDOFF_AT {
+    if view.handoff_hinted || op != "finished" || !recent {
         return;
     }
 
     view.handoff_hinted = true;
     view.toast(format!(
-        "{} at {share} % context · `> handoff`: a fresh thread with open comments + branch state, not the chat",
+        "{} finished its flow · next phase: `> handoff` (fresh thread, open comments + branch state)",
         event.agent.as_deref().unwrap_or("agent")
     ));
 }
+
+/// A log line older than this (ms) gives 0 hint.
+const HINT_AGE_MS: u64 = 60_000;
 
 #[cfg(test)]
 #[path = "thread_view_handoff_hint_tests.rs"]

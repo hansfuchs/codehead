@@ -1,0 +1,107 @@
+//! The repo map (MCP tool `repo_map`): 1 line per file with its top-level symbols, from
+//! universal-ctags over the tracked files, files with the most symbols first, cut to a budget
+//! (~1k tokens by default). The agent sees where things are without a grep walk. 0 ctags: an
+//! error that says so (0 map beats a wrong one).
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+use std::io::Write;
+use std::path::Path;
+use std::process::{Command, Stdio};
+
+/// Default chars of a map (~1k tokens).
+pub(crate) const BUDGET: usize = 4000;
+
+/// Kinds of symbols a map lists: the ones an agent navigates by.
+const KINDS: [&str; 12] = [
+    "function",
+    "method",
+    "struct",
+    "enum",
+    "trait",
+    "class",
+    "interface",
+    "type",
+    "typedef",
+    "implementation",
+    "macro",
+    "constant",
+];
+
+/// Symbols per file from ctags' JSON LINES (`--output-format=json`): path → names in order.
+pub(crate) fn symbols(lines: &str) -> BTreeMap<String, Vec<String>> {
+    let mut files: BTreeMap<String, Vec<String>> = BTreeMap::new();
+
+    for line in lines.lines() {
+        let Ok(tag) = serde_json::from_str::<serde_json::Value>(line) else {
+            continue;
+        };
+
+        let (Some(name), Some(path)) = (tag["name"].as_str(), tag["path"].as_str()) else {
+            continue;
+        };
+
+        let kind = tag["kind"].as_str().unwrap_or_default();
+
+        // members of a type (a scope): the type stands for them
+        if !KINDS.contains(&kind) || (tag.get("scope").is_some() && kind != "method") {
+            continue;
+        }
+
+        files.entry(path.to_string()).or_default().push(name.to_string());
+    }
+
+    files
+}
+
+/// FILES as map lines, the files with the most symbols first, max. BUDGET chars.
+pub(crate) fn render(files: &BTreeMap<String, Vec<String>>, budget: usize) -> String {
+    let mut ranked: Vec<(&String, &Vec<String>)> = files.iter().collect();
+
+    ranked.sort_by(|left, right| right.1.len().cmp(&left.1.len()).then(left.0.cmp(right.0)));
+
+    let mut text = String::new();
+    let mut left_out = 0;
+
+    for (path, names) in ranked {
+        let line = format!("{path}: {}\n", names.join(" "));
+
+        if text.len() + line.len() > budget {
+            left_out += 1;
+            continue;
+        }
+
+        text.push_str(&line);
+    }
+
+    if left_out > 0 {
+        let _ = writeln!(text, "… {left_out} more files (raise `budget`, or grep)");
+    }
+
+    text
+}
+
+/// The map of DIR's tracked files, max. BUDGET chars (blocking).
+pub(crate) fn build(dir: &Path, budget: usize) -> Result<String, String> {
+    let tracked = crate::domain::changes::git(dir, &["ls-files"])?;
+    let mut child = Command::new("ctags")
+        .current_dir(dir)
+        .args(["--output-format=json", "--fields=+nKZ", "-f", "-", "-L", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|error| format!("ctags: {error} · install universal-ctags for the repo map"))?;
+
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin.write_all(tracked.as_bytes()).map_err(|error| error.to_string())?;
+    }
+
+    let out = child.wait_with_output().map_err(|error| error.to_string())?;
+
+    Ok(render(&symbols(&String::from_utf8_lossy(&out.stdout)), budget))
+}
+
+#[cfg(test)]
+#[path = "repo_map_tests.rs"]
+mod tests;

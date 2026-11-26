@@ -1,6 +1,6 @@
 use super::{
-    Action, BRANCH, COMMANDS, Command, ControlFlow, FLOW, HANDOFF, KINDS, Kind, Level, Pos, RELOAD, SUB, TOKENS,
-    TextArea, UnicodeWidthStr,
+    ACTIONS, Action, BRANCH, COMMANDS, COMPACT, Command, ControlFlow, HANDOFF, KINDS, Kind, Level, Pos, RELOAD, SHIP,
+    TASKS, TOKENS, TextArea, UnicodeWidthStr,
 };
 
 pub(super) fn reset(command: &mut Command) {
@@ -35,7 +35,7 @@ pub(super) fn menu(level: Level, query: &str, command: &Command) -> Vec<usize> {
         Level::Commands => COMMANDS
             .iter()
             .enumerate()
-            .filter(|(i, _)| !matches!(*i, BRANCH | HANDOFF | RELOAD | FLOW | SUB | TOKENS) || command.can_branch)
+            .filter(|(i, _)| !(ACTIONS.contains(i) || TASKS.contains(i)) || command.can_branch)
             .map(|(i, row)| (i, row.0))
             .collect(),
         _ => KINDS.iter().enumerate().map(|(i, row)| (i, row.1)).collect(),
@@ -126,21 +126,23 @@ pub(super) fn activate_command(ta: &mut TextArea, at: Pos, query: &str, command:
 
     command.cursor[0] = i;
 
+    if ACTIONS.contains(&i) {
+        // the `>text` goes, the host / view runs the command
+        ta.replace_to_cursor(at, "");
+        self::reset(command);
+        command.action = Some(action_of(i));
+        return ControlFlow::Break(());
+    }
+
+    if TASKS.contains(&i) {
+        // `>sub ` / `>split ` stays in the text: the task follows (@agent, #shortcut, any
+        // text); the send runs it
+        ta.replace_to_cursor(at, &format!(">{} ", COMMANDS[i].0));
+        self::reset(command);
+        return ControlFlow::Break(());
+    }
+
     match i {
-        super::BRANCH | super::HANDOFF | super::RELOAD | super::FLOW | super::TOKENS => {
-            // the `>text` goes, the host / view runs the command
-            ta.replace_to_cursor(at, "");
-            self::reset(command);
-            command.action = Some(action_of(i));
-            return ControlFlow::Break(());
-        }
-        super::SUB => {
-            // `>sub ` stays in the text: the task follows (@agent, #shortcut, any
-            // text); the send starts the sub-thread
-            ta.replace_to_cursor(at, ">sub ");
-            self::reset(command);
-            return ControlFlow::Break(());
-        }
         super::SKILLS => {
             command.path.push(Level::Items(Kind::Skills));
             command.load(Kind::Skills);
@@ -173,6 +175,8 @@ fn action_of(i: usize) -> Action {
         HANDOFF => Action::Handoff,
         RELOAD => Action::Reload,
         TOKENS => Action::Tokens,
+        COMPACT => Action::Compact,
+        SHIP => Action::Ship,
         _ => Action::Flow,
     }
 }

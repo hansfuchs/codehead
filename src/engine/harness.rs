@@ -132,6 +132,11 @@ pub(crate) trait Driver {
     fn host_allows(&self) -> bool {
         false
     }
+    /// Ask the harness to compact its context, FOCUS: what the summary keeps. False: the
+    /// harness has 0 compaction of its own (the host restarts the session with a summary).
+    fn compact(&mut self, _focus: &str) -> Result<bool, String> {
+        Ok(false)
+    }
 }
 
 /// Claude Code: 1 JSON line per message on stdin.
@@ -167,6 +172,12 @@ impl Driver for ClaudeStream {
             &json!({"type": "control_request", "request_id": super::new_id(), "request": {"subtype": "interrupt"}}),
         )
     }
+
+    // `/compact` runs headless too: `compact_boundary` (tokens before, after), then a result
+    fn compact(&mut self, focus: &str) -> Result<bool, String> {
+        self.prompt(&format!("/compact {focus}"))?;
+        Ok(true)
+    }
 }
 
 impl Driver for super::acp::Conn {
@@ -188,6 +199,15 @@ impl Driver for super::acp::Conn {
 
     fn host_allows(&self) -> bool {
         true
+    }
+
+    fn compact(&mut self, focus: &str) -> Result<bool, String> {
+        if !self.has_command("compact") {
+            return Ok(false);
+        }
+
+        super::acp::Conn::prompt(self, &format!("/compact {focus}"))?;
+        Ok(true)
     }
 }
 
@@ -214,6 +234,10 @@ impl Session {
 
     pub(crate) fn interrupt(&mut self) -> Result<(), String> {
         self.driver.interrupt()
+    }
+
+    pub(crate) fn compact(&mut self, focus: &str) -> Result<bool, String> {
+        self.driver.compact(focus)
     }
 
     /// End the harness and its children (its process group): SIGTERM, 2 s grace, SIGKILL.

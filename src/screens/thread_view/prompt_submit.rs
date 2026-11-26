@@ -38,6 +38,11 @@ impl View {
             return;
         }
 
+        // `>split task`: the agent plans read-only workers, runs them, writes alone
+        if let Some(task) = crate::domain::workers::split_task(&text) {
+            text = crate::domain::workers::split_prompt(&task);
+        }
+
         self.prompt.attachments.clear();
         self.prompt.input.set_text("");
         self.prompt.hist_at = None;

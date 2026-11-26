@@ -51,6 +51,17 @@ fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Result<String, S
             args["id"].as_str(),
             args["question"].as_str().unwrap_or_default(),
         ),
+        ("workers", _) => run_workers(thread, args),
+        ("repo_map", _) => {
+            let dir = super::store::load(thread)
+                .map(|loaded| loaded.work_dir())
+                .ok_or("0 thread")?;
+            let budget = args["budget"]
+                .as_u64()
+                .map_or(crate::domain::repo_map::BUDGET, |budget| budget as usize);
+
+            crate::domain::repo_map::build(&dir, budget)
+        }
         ("review", "comment") => add_review_comments(thread, agent, args),
         ("review", "list") => Ok(list_review_comments(thread, args)),
         ("review", "resolve") => set_review_comment_status(thread, agent, args),
@@ -180,6 +191,14 @@ fn set_agent_status(thread: &str, agent: &str, args: &Value) -> Result<String, S
         &json!({"op": "status", "agent": agent, "state": args["state"], "note": args["note"]}),
     )?;
     Ok("status set".into())
+}
+fn run_workers(thread: &str, args: &Value) -> Result<String, String> {
+    let dir = super::store::load(thread)
+        .map(|loaded| loaded.work_dir())
+        .ok_or("0 thread")?;
+    let model = crate::infra::config::side_model("claude").unwrap_or_else(|| "haiku".into());
+
+    crate::domain::workers::run_all(&dir, &args["briefs"], &model)
 }
 fn add_review_comments(thread: &str, agent: &str, args: &Value) -> Result<String, String> {
     let root = super::store::load(thread).map(|loaded| loaded.work_dir());
