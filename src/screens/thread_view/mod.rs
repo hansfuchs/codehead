@@ -342,8 +342,8 @@ struct View {
     handoff_hinted: bool,
     /// Fallback on limits: (agent on a full harness, the agent to take over); alt+r replaces.
     limit_offer: Option<(String, String)>,
-    /// `> ship`: the check + message draft on its way: since then, what runs (`just check`).
-    shipping: Option<(Instant, String)>,
+    /// `> ship`: its row above the prompt (what runs, its output, how it ended).
+    ship_row: crate::features::activity_rows::ship::ShipRow,
     started: Instant,
     last_esc: Option<Instant>,
     /// A 1st Esc armed an interrupt: it fires after `DOUBLE_ESC` unless a 2nd Esc means back.

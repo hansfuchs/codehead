@@ -70,6 +70,13 @@ fn key_shell_comp(
             shell.cursor = (shell.cursor + 1) % count;
             show(shell, ta);
         }
+        (KeyCode::PageUp | KeyCode::PageDown, true) => {
+            let keys = crate::ui::list_nav::Keys::UnderInput;
+
+            shell.cursor = crate::ui::list_nav::key(&key, shell.cursor, count, crate::ui::dropdown::MAX_ROWS, keys)
+                .unwrap_or(shell.cursor);
+            show(shell, ta);
+        }
         (KeyCode::Enter, true) => shell.pick(ta, &ctx, &entries[shell.cursor]),
         (KeyCode::Esc, _) => {
             shell.preview.revert(ta);

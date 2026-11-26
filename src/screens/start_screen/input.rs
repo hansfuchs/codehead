@@ -16,6 +16,11 @@ impl App {
             return done;
         }
 
+        // the task's files tab: its keys (esc: back to the task)
+        if self.compose_files_key(key) {
+            return;
+        }
+
         // @ and > dropdowns of the prompt: their keys first (esc closes them, 0 double esc)
         if key_prompt_controls(self, key) {
             return;

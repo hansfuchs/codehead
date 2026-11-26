@@ -46,10 +46,21 @@ impl View {
         let Some((cur, off)) = self.ide.ide_pick else { return };
         let count = self.ide_dirs().len().max(1);
 
+        if let Some(next) = crate::ui::list_nav::key(
+            &key,
+            cur,
+            count,
+            crate::ui::dropdown::MAX_ROWS,
+            crate::ui::list_nav::Keys::All,
+        ) {
+            self.ide.ide_pick = Some((next, off));
+            return;
+        }
+
         match key.code {
             KeyCode::Esc => self.ide.ide_pick = None,
-            KeyCode::Up | KeyCode::Char('k') => self.ide.ide_pick = Some(((cur + count - 1) % count, off)),
-            KeyCode::Down | KeyCode::Char('j') => self.ide.ide_pick = Some(((cur + 1) % count, off)),
+            KeyCode::Char('k') => self.ide.ide_pick = Some(((cur + count - 1) % count, off)),
+            KeyCode::Char('j') => self.ide.ide_pick = Some(((cur + 1) % count, off)),
             KeyCode::Enter | KeyCode::Char(' ') => self.ide_pick_open(cur),
             _ => {}
         }

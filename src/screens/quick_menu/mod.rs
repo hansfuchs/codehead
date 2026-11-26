@@ -123,7 +123,7 @@ fn builtins() -> Vec<Item> {
             section: "codehead",
         },
         Item {
-            label: "home: the start screen (thread view: esc esc, ⌂ home)".into(),
+            label: "home: the start screen (thread view: esc esc, home)".into(),
             key: "h".into(),
             id: HOME,
             section: "codehead",

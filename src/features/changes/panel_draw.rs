@@ -209,6 +209,27 @@ fn poll_draft(view: &mut View) {
             Err(error) => view.operation_state.note = Some(format!("draft: {error}")),
         }
     }
+
+    // a `> ship` drafted the message while this view was away (or closed): it takes it now
+    if view.scm.msg.text().trim().is_empty()
+        && let Some(message) = crate::domain::ship_status::take_message(&view.id)
+    {
+        view.scm.msg.set_text(&message);
+    }
+}
+
+/// The commit box's title: a `> ship` on its way (its step, its seconds), a draft, the count.
+fn commit_title(view: &View) -> String {
+    if let Some(status) = crate::domain::ship_status::get(&view.id).filter(crate::domain::ship_status::Status::running)
+    {
+        return format!(" {} ", status.summary());
+    }
+
+    if view.scm.drafting.is_some() {
+        return " drafting… ".to_string();
+    }
+
+    format!(" commit · {} staged ", view.changes.staged.len())
 }
 
 fn draw_panel_view(view: &mut View, frame: &mut Frame, area: Rect) {
@@ -237,13 +258,7 @@ fn draw_panel_view(view: &mut View, frame: &mut Frame, area: Rect) {
         ..area
     };
     let edge = theme::border(view.scm.msg_focus);
-    let count = view.changes.staged.len();
-
-    let title = if view.scm.drafting.is_some() {
-        " drafting… ".to_string()
-    } else {
-        format!(" commit · {count} staged ")
-    };
+    let title = commit_title(view);
 
     frame.render_widget(
         Block::bordered()

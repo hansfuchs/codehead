@@ -41,6 +41,8 @@ pub(crate) mod token_report;
 
 pub(crate) mod ship;
 
+pub(crate) mod ship_status;
+
 pub(crate) mod workers;
 
 pub(crate) mod repo_map;

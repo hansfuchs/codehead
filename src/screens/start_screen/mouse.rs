@@ -46,6 +46,10 @@ impl App {
             return;
         }
 
+        if self.compose_files_mouse(event, at) {
+            return;
+        }
+
         if mouse_compose(self, event, at, down) {
             return;
         }

@@ -108,6 +108,7 @@ impl App {
         self.compose.prompt.set_text("");
         self.note_list.selected.clear();
         self.compose.files.clear();
+        self.compose.attachments = None;
         self.compose.carry.clear();
         self.compose.target = None;
         self.repository.checkout = true;
@@ -162,11 +163,14 @@ impl App {
     }
 
     /// The button of the drafts row under the cursor: "view drafts" only with 1+ drafts.
+    /// The drafts row's button in focus: 0 view drafts (1+ drafts), 1 save as draft, 2 files.
     pub(super) fn draft_btn(&self) -> usize {
+        let button = self.draft_selection.draft_btn.min(2);
+
         if self.draft_selection.drafts.is_empty() {
-            1
+            button.max(1)
         } else {
-            self.draft_selection.draft_btn.min(1)
+            button
         }
     }
 

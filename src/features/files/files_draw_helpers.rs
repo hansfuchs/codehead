@@ -88,7 +88,7 @@ fn draw_image_view(view: &mut View, frame: &mut Frame, path: &Path, head: Rect, 
     };
 
     let key: ImageKey = (path.to_path_buf(), mtime(path), body.width, body.height);
-    let hints = "e: IDE · ctrl+.: yazi, copy path · ctrl+f: filter";
+    let hints = "⏎: path to prompt · y: copy path · e: IDE · ctrl+.: more · ctrl+f: filter";
     let shown = view.shown(path);
 
     let line = |info: &str| {

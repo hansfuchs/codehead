@@ -29,6 +29,7 @@ impl View {
         self.flow_mouse(event)
             || self.subthreads.mouse(event)
             || self.subagents.mouse(event)
+            || self.ship_row.mouse(event)
             || self.monitors.mouse(event)
             || self
                 .prompt

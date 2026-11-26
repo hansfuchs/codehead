@@ -29,10 +29,18 @@ fn picker_key(key: KeyEvent, view: &mut View) -> Option<Act> {
         let count = view.pr_src.as_ref().map_or(0, |source| source.commits.len()) + 1;
 
         match key.code {
-            KeyCode::Up | KeyCode::Char('k') => view.scm.pick = Some(cur.saturating_sub(1)),
-            KeyCode::Down | KeyCode::Char('j') => view.scm.pick = Some((cur + 1).min(count - 1)),
-            KeyCode::Home => view.scm.pick = Some(0),
-            KeyCode::End => view.scm.pick = Some(count - 1),
+            KeyCode::Char('k') => view.scm.pick = Some(cur.saturating_sub(1)),
+            KeyCode::Char('j') => view.scm.pick = Some((cur + 1).min(count - 1)),
+            _ if let Some(next) = crate::ui::list_nav::key(
+                &key,
+                cur,
+                count,
+                crate::ui::dropdown::MAX_ROWS,
+                crate::ui::list_nav::Keys::All,
+            ) =>
+            {
+                view.scm.pick = Some(next);
+            }
             KeyCode::Enter | KeyCode::Right => view.pick(cur),
             KeyCode::Esc | KeyCode::Left => view.scm.pick = None,
             _ => {}

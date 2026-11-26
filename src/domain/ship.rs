@@ -7,6 +7,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+use crate::domain::ship_status::{self, End, Step};
 use crate::engine::store::{self, Kind};
 
 /// Max. chars of a failed check's digest (the agent gets it as its message).
@@ -113,23 +114,26 @@ pub(crate) fn last_commit_ms(dir: &Path) -> u64 {
         .map_or(0, |secs| secs * 1000)
 }
 
-/// Run the check, stage everything, draft the message (blocking: minutes on a big check).
+/// Run the check, stage everything, draft the message (blocking: minutes on a big check). Each
+/// step and the check's output go to `ship_status` (ID's ship row).
 pub(crate) fn prepare(dir: &Path, id: &str) -> Result<Prepared, String> {
+    let prepared = run_steps(dir, id);
+
+    let end = match &prepared {
+        Ok(Prepared::Message(message)) => End::Drafted(message.clone()),
+        Ok(Prepared::Failed { .. }) => End::CheckFailed,
+        Err(error) => End::Broke(error.clone()),
+    };
+
+    ship_status::end(id, end);
+    prepared
+}
+
+fn run_steps(dir: &Path, id: &str) -> Result<Prepared, String> {
     if let Some(command) = check_command(dir) {
-        let out = Command::new(&command[0])
-            .args(&command[1..])
-            .current_dir(dir)
-            .stdin(Stdio::null())
-            .output()
-            .map_err(|error| format!("{}: {error}", command.join(" ")))?;
+        let (passed, output) = run_check(dir, id, &command)?;
 
-        if !out.status.success() {
-            let output = format!(
-                "{}\n{}",
-                String::from_utf8_lossy(&out.stdout),
-                String::from_utf8_lossy(&out.stderr)
-            );
-
+        if !passed {
             return Ok(Prepared::Failed {
                 command: command.join(" "),
                 digest: digest(&output),
@@ -137,10 +141,45 @@ pub(crate) fn prepare(dir: &Path, id: &str) -> Result<Prepared, String> {
         }
     }
 
+    ship_status::step(id, Step::Stage);
     crate::domain::changes::git(dir, &["add", "-A"])?;
+    ship_status::step(id, Step::Draft);
     let why = intent(id, last_commit_ms(dir));
+    let message = crate::domain::changes::draft_message(dir, &why)?;
 
-    crate::domain::changes::draft_message(dir, &why).map(Prepared::Message)
+    if message.trim().is_empty() {
+        return Err("the side model answered 0 text".into());
+    }
+
+    Ok(Prepared::Message(message))
+}
+
+/// COMMAND in DIR, stdout + stderr line by line into ID's ship row. True: it passed; its output.
+fn run_check(dir: &Path, id: &str, command: &[String]) -> Result<(bool, String), String> {
+    let name = command.join(" ");
+    let (reader, writer) = std::io::pipe().map_err(|error| format!("{name}: {error}"))?;
+    let stderr = writer.try_clone().map_err(|error| format!("{name}: {error}"))?;
+
+    let mut child = Command::new(&command[0])
+        .args(&command[1..])
+        .current_dir(dir)
+        .stdin(Stdio::null())
+        .stdout(writer)
+        .stderr(stderr)
+        .spawn()
+        .map_err(|error| format!("{name}: {error}"))?;
+
+    let mut output = String::new();
+
+    for line in std::io::BufRead::lines(std::io::BufReader::new(reader)).map_while(Result::ok) {
+        ship_status::output(id, &line);
+        output.push_str(&line);
+        output.push('\n');
+    }
+
+    let status = child.wait().map_err(|error| format!("{name}: {error}"))?;
+
+    Ok((status.success(), output))
 }
 
 /// The message for the agent after a failed check: the failures, the ask to fix them.

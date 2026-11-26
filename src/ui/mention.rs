@@ -208,6 +208,19 @@ impl Mention {
 mod tests;
 
 fn handle_click(mention: &mut Mention, ev: MouseEvent, ta: &mut TextArea, agents: &[Agent]) -> bool {
+    let area = crate::ui::list_nav::rows_area(&mention.rows);
+
+    // the wheel over the cards: ↑ / ↓ (the name in the text, as the keys do)
+    if crate::ui::list_nav::is_wheel(ev, area) {
+        let count = mention.open(ta, agents).map_or(0, |(_, shown)| shown.len());
+
+        if let Some(key) = crate::ui::list_nav::wheel_key(ev, area, mention.cursor, count) {
+            mention.key(key, ta, agents);
+        }
+
+        return true;
+    }
+
     if !matches!(ev.kind, MouseEventKind::Down(MouseButton::Left)) {
         return false;
     }
@@ -257,12 +270,15 @@ fn key_add(
     } = settings;
 
     match key.code {
-        KeyCode::Up | KeyCode::Down if plain => {
-            mention.cursor = if key.code == KeyCode::Up {
-                (mention.cursor + count - 1) % count
-            } else {
-                (mention.cursor + 1) % count
-            };
+        KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown if plain => {
+            mention.cursor = crate::ui::list_nav::key(
+                &key,
+                mention.cursor,
+                count,
+                crate::ui::dropdown::MAX_ROWS,
+                crate::ui::list_nav::Keys::UnderInput,
+            )
+            .unwrap_or(mention.cursor);
 
             // the agent's `@name` in the text at once
             let typed = match mention.preview.typed(ta) {

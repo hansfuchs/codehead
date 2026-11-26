@@ -6,7 +6,7 @@ pub(super) fn mouse_compose(app: &mut App, event: MouseEvent, at: Position, down
     }
 
     // drafts dropdown: a click on a row loads it, a click next to it closes it
-    if app.drafts_mouse(event, at) || mouse_compose_menus(app, at, down) {
+    if app.drafts_mouse(event, at) || app.menus_wheel(event) || mouse_compose_menus(app, at, down) {
         return true;
     }
 
@@ -88,6 +88,17 @@ pub(super) fn mouse_compose_fields(app: &mut App, event: MouseEvent, at: Positio
         app.compose.field = Field::Drafts;
         app.draft_selection.draft_btn = 0;
         app.open_drafts();
+        return true;
+    }
+
+    if down && app.preview.regions.files_button.contains(at) {
+        app.compose.field = Field::Drafts;
+        app.draft_selection.draft_btn = 2;
+
+        if app.compose.attachments.take().is_none() {
+            app.open_compose_files();
+        }
+
         return true;
     }
 
@@ -187,4 +198,103 @@ pub(super) fn mouse_task_focus(app: &mut App, at: Position, down: bool) -> bool 
     }
 
     false
+}
+
+impl App {
+    /// The wheel over an open dropdown of the task (flows + steps, projects, where, the repo
+    /// picker): its ↑ / ↓ key. True: a dropdown is open (its area takes the wheel).
+    pub(super) fn menus_wheel(&mut self, event: MouseEvent) -> bool {
+        if !matches!(event.kind, MouseEventKind::ScrollUp | MouseEventKind::ScrollDown) {
+            return false;
+        }
+
+        flow_menu_wheel(self, event)
+            || proj_menu_wheel(self, event)
+            || where_menu_wheel(self, event)
+            || repo_pick_wheel(self, event)
+    }
+}
+
+fn flow_menu_wheel(app: &mut App, event: MouseEvent) -> bool {
+    use crate::ui::list_nav::{is_wheel, rows_area, wheel_key};
+
+    let Some((cursor, sub)) = app
+        .flow_selection
+        .flow_menu
+        .as_ref()
+        .map(|menu| (menu.cursor, menu.sub))
+    else {
+        return false;
+    };
+
+    let steps = rows_area(&app.preview.regions.flow_steps);
+
+    let key = match sub {
+        Some((step, _)) if is_wheel(event, steps) => wheel_key(event, steps, step, app.flow_steps(cursor).len()),
+        _ => {
+            let count = app.flow_selection.flow_lib.flows.len() + 1;
+
+            wheel_key(event, app.preview.regions.flow_menu, cursor, count)
+        }
+    };
+
+    if let Some(key) = key {
+        app.flow_menu_key(key);
+    }
+
+    true
+}
+
+fn proj_menu_wheel(app: &mut App, event: MouseEvent) -> bool {
+    let Some((cursor, query)) = app
+        .project_selection
+        .proj_menu
+        .as_ref()
+        .map(|menu| (menu.cursor, menu.query.clone()))
+    else {
+        return false;
+    };
+
+    let count = app.proj_rows(&query).len();
+    let area = crate::ui::list_nav::rows_area(&app.preview.regions.proj_rows);
+
+    if let Some(key) = crate::ui::list_nav::wheel_key(event, area, cursor, count) {
+        app.proj_key(key);
+    }
+
+    true
+}
+
+fn where_menu_wheel(app: &mut App, event: MouseEvent) -> bool {
+    let Some((cursor, query)) = app
+        .repository
+        .where_menu
+        .as_ref()
+        .map(|menu| (menu.cursor, menu.query.clone()))
+    else {
+        return false;
+    };
+
+    let count = app.where_rows(&query).len();
+    let area = crate::ui::list_nav::rows_area(&app.preview.regions.where_rows);
+
+    if let Some(key) = crate::ui::list_nav::wheel_key(event, area, cursor, count) {
+        app.where_key(key);
+    }
+
+    true
+}
+
+fn repo_pick_wheel(app: &mut App, event: MouseEvent) -> bool {
+    let area = app.preview.regions.repo_pick;
+
+    let Some(picker) = app.repository.repo_pick.as_mut() else {
+        return false;
+    };
+
+    if let Some(key) = crate::ui::list_nav::wheel_key(event, area, picker.cursor, picker.shown().len()) {
+        let _ = picker.key(key);
+    }
+
+    true
 }

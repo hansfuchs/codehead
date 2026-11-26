@@ -118,11 +118,12 @@ fn compose_shortcut(app: &mut App, key: KeyEvent) -> bool {
 fn compose_drafts_key(app: &mut App, key: KeyEvent) {
     match key.code {
         KeyCode::Enter | KeyCode::Char(' ') if app.draft_btn() == 0 => app.open_drafts(),
+        KeyCode::Enter | KeyCode::Char(' ') if app.draft_btn() == 2 => app.open_compose_files(),
         KeyCode::Enter | KeyCode::Char(' ') => app.save_draft(),
-        KeyCode::Left | KeyCode::Char('h') if !app.draft_selection.drafts.is_empty() => {
-            app.draft_selection.draft_btn = 0;
+        KeyCode::Left | KeyCode::Char('h') => {
+            app.draft_selection.draft_btn = app.draft_btn().saturating_sub(1);
         }
-        KeyCode::Right | KeyCode::Char('l') => app.draft_selection.draft_btn = 1,
+        KeyCode::Right | KeyCode::Char('l') => app.draft_selection.draft_btn = (app.draft_btn() + 1).min(2),
         KeyCode::Down => app.go_field(1),
         KeyCode::Up => app.go_field(-1),
         _ => {}

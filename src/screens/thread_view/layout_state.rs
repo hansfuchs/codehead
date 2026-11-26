@@ -2,7 +2,7 @@ use super::{Pane, Rect};
 
 pub(super) struct LayoutState {
     pub(super) bar_rects: Vec<(Rect, Pane)>,
-    /// The `⌂ home` pill left of the view bar (a click: the start screen).
+    /// The `home` pill left of the view bar (a click: the start screen).
     pub(super) home_rect: Rect,
     /// The changes view with the chat right of it (wide terminals; alt+\ toggles); the view's area.
     pub(super) split: bool,

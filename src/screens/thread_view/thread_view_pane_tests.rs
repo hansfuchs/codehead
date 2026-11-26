@@ -22,7 +22,7 @@ fn screen(view: &mut View) -> String {
         .join("\n")
 }
 
-/// Row 0: `⌂ home` left of the views; a click on it: the start screen (the view ends).
+/// Row 0: `home` left of the views; a click on it: the start screen (the view ends).
 #[test]
 fn the_home_pill_goes_to_the_start_screen() {
     let mut view = view();
@@ -30,7 +30,7 @@ fn the_home_pill_goes_to_the_start_screen() {
     let row0 = text.lines().next().unwrap_or_default();
 
     assert!(
-        row0.contains("⌂ home") && row0.find("⌂ home") < row0.find(" chat "),
+        row0.contains("home") && row0.find("home") < row0.find(" chat "),
         "{row0}"
     );
 
@@ -63,7 +63,7 @@ fn the_home_pill_goes_to_the_start_screen() {
         note("c", crate::domain::notifications::Kind::Done),
     ]);
 
-    assert_eq!((label.as_str(), on), (" ⌂ home ?2 ", true));
+    assert_eq!((label.as_str(), on), (" home ?2 ", true));
 }
 
 /// ctrl+p → threads → the card of this thread → ctrl+o → a → y: archived, the view goes to

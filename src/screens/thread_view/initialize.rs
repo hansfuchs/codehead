@@ -52,7 +52,7 @@ impl View {
             toast: None,
             handoff_hinted: false,
             limit_offer: None,
-            shipping: None,
+            ship_row: crate::features::activity_rows::ship::ShipRow::new(id),
             started: Instant::now(),
             last_esc: None,
             esc_interrupt: None,

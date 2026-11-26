@@ -84,6 +84,7 @@ impl PromptLayout {
 pub(super) struct ActivityLayout {
     pub(super) flow_rows: Vec<u16>,
     pub(super) flow: Rect,
+    pub(super) ship: Rect,
     pub(super) monitors: Rect,
     pub(super) subagents: Rect,
     pub(super) subthreads: Rect,
@@ -100,9 +101,15 @@ impl ActivityLayout {
             height: flow_height,
             ..area
         };
+        let ship_height = view.ship_row.rows(area.width, area.height / 3);
+        let ship = Rect {
+            y: flow.y.saturating_sub(ship_height),
+            height: ship_height,
+            ..area
+        };
         let monitor_height = view.monitors.rows(area.width, area.height / 3);
         let monitors = Rect {
-            y: flow.y.saturating_sub(monitor_height),
+            y: ship.y.saturating_sub(monitor_height),
             height: monitor_height,
             ..area
         };
@@ -126,6 +133,7 @@ impl ActivityLayout {
         Self {
             flow_rows,
             flow,
+            ship,
             monitors,
             subagents,
             subthreads,

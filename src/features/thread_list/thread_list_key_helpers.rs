@@ -87,8 +87,11 @@ fn list_key_thread_list(state: &mut ThreadList, key: KeyEvent) -> Out {
         KeyCode::Down | KeyCode::Char('j') if key.code == KeyCode::Down || state.mode == Mode::Manage => {
             cursor_down(count, state);
         }
-        KeyCode::PageUp => state.cursor = state.cursor.saturating_sub(5),
-        KeyCode::PageDown if count > 0 => state.cursor = (state.cursor + 5).min(count - 1),
+        KeyCode::PageUp | KeyCode::PageDown | KeyCode::Home | KeyCode::End => {
+            let keys = crate::ui::list_nav::Keys::All;
+
+            state.cursor = crate::ui::list_nav::key(&key, state.cursor, count, 5, keys).unwrap_or(state.cursor);
+        }
         KeyCode::Enter => return state.run(Act::Open),
         _ if crate::ui::context_menu::is_key(&key) => {
             open_actions(state);

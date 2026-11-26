@@ -67,6 +67,7 @@ impl View {
         !self.agents.members.is_empty()
             || !self.thread.busy.is_empty()
             || self.monitors.active()
+            || self.ship_row.active()
             || crate::features::activity_rows::subagents::Subagents::active(&self.thread.subs)
             || self.subthreads.active()
             || self.panes.changes.pushing()

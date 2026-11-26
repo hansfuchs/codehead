@@ -56,6 +56,8 @@ pub(super) struct ComposeState {
     /// Prompt pastes: images, long texts (files, listed in the message).
     pub(super) paster: Paster,
     pub(super) files: Vec<(String, PathBuf)>,
+    /// The task's files tab, open: its attachments with their previews.
+    pub(super) attachments: Option<crate::features::files::View>,
     pub(super) mention: Mention,
     /// `>` dropdown of the prompt: commands (mention a file / note / thread / artifact).
     pub(super) command: Command,

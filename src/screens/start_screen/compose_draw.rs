@@ -12,6 +12,18 @@ impl App {
 
         draw_task_drafts(self, frame, layout.r_drafts);
 
+        if self.compose.attachments.is_some() {
+            let files = Rect {
+                y: layout.r_drafts.bottom(),
+                height: area.bottom().saturating_sub(layout.r_drafts.bottom()),
+                ..area
+            };
+
+            self.preview.regions.attachments_area = files;
+            self.draw_compose_files(frame, files);
+            return;
+        }
+
         draw_task_title(self, frame, label, layout.l_title, layout.i_title);
 
         draw_task_repository(self, frame, label, &layout);
@@ -108,11 +120,28 @@ fn push_carry_line(lines: &mut Vec<Line<'_>>, session: &crate::infra::claude::Se
     ]));
 }
 
+/// The drafts row's files button at X: the task's attachments (open: lit, a click closes).
+fn draw_files_button(app: &mut App, frame: &mut Frame<'_>, r_drafts: Rect, x: u16, cur: bool) -> Rect {
+    let text = format!(" files ({}) ", app.compose.files.len());
+    let area = Rect {
+        x: x.min(r_drafts.right()),
+        width: (text.width() as u16).min(r_drafts.right().saturating_sub(x)),
+        height: 1,
+        ..r_drafts
+    };
+    let open = app.compose.attachments.is_some();
+
+    frame.render_widget(Paragraph::new(text).style(draft_button_style(cur || open)), area);
+    app.preview.regions.files_button = area;
+
+    area
+}
+
 fn draw_task_drafts_hint(frame: &mut Frame<'_>, r_drafts: Rect, btn: usize, save_area: Rect) {
-    let hint = if btn == 0 {
-        "enter: list of unsent tasks"
-    } else {
-        "enter: keep the task for later, start over"
+    let hint = match btn {
+        0 => "enter: list of unsent tasks",
+        1 => "enter: keep the task for later, start over",
+        _ => "enter: the task's attachments, with previews",
     };
 
     let hx = save_area.right() + 2;
@@ -189,9 +218,10 @@ fn draw_task_drafts(app: &mut App, frame: &mut Frame<'_>, r_drafts: Rect) {
 
     frame.render_widget(Paragraph::new(text).style(st(on && btn == 1)), save_area);
     app.preview.regions.save_draft = save_area;
+    let files_area = draw_files_button(app, frame, r_drafts, save_area.right() + 2, on && btn == 2);
 
     if on && app.draft_selection.drafts_menu.is_none() {
-        draw_task_drafts_hint(frame, r_drafts, btn, save_area);
+        draw_task_drafts_hint(frame, r_drafts, btn, files_area);
     }
 }
 

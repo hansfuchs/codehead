@@ -52,6 +52,7 @@ impl Runtime {
         let kids: Vec<String> = self.view.subthreads.kids.iter().map(|kid| kid.id.clone()).collect();
 
         self.dirty |= self.view.monitors.tick(&self.id, &kids);
+        self.dirty |= self.view.ship_row.tick();
         self.dirty |= self.view.subagents.tick(&self.view.thread.subs);
         self.dirty |= self.view.subthreads.tick(&self.id);
     }

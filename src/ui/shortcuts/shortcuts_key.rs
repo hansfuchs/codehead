@@ -28,12 +28,15 @@ fn pick_key(pick: &mut Pick, key: KeyEvent, ta: &mut TextArea) -> bool {
     let count = open.matches.len();
 
     match key.code {
-        KeyCode::Up | KeyCode::Down if plain => {
-            pick.cursor = if key.code == KeyCode::Up {
-                (pick.cursor + count - 1) % count
-            } else {
-                (pick.cursor + 1) % count
-            };
+        KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown if plain => {
+            pick.cursor = crate::ui::list_nav::key(
+                &key,
+                pick.cursor,
+                count,
+                crate::ui::dropdown::MAX_ROWS,
+                crate::ui::list_nav::Keys::UnderInput,
+            )
+            .unwrap_or(pick.cursor);
 
             pick.hover = None;
             let name = open.list[open.matches[pick.cursor]].name.clone();

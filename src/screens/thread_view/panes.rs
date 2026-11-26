@@ -259,6 +259,7 @@ impl View {
                 self.open_at(&file, 1);
             }
             crate::features::files::Act::Yazi(path) => self.panes.yazi = Some(path),
+            crate::features::files::Act::Prompt(path) => self.yazi_picked(&[path.display().to_string()]),
         }
     }
 
@@ -278,7 +279,7 @@ impl View {
             .collect();
 
         self.prompt.input.insert(&format!("{} ", shown.join(" ")));
-        self.toast(format!("yazi: {} path(s) in the prompt", shown.len()));
+        self.toast(format!("in the prompt: {}", shown.join(" ")));
     }
 
     /// The IDE (setting `editor`) at <FILE:LINE> of the worktree (VS Code: the window that has it open).

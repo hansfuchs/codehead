@@ -10,6 +10,7 @@ pub(crate) mod dropdown;
 pub(crate) mod frames;
 pub(crate) mod fuzzy;
 pub(crate) mod graphics;
+pub(crate) mod list_nav;
 pub(crate) mod markdown;
 pub(crate) mod mention;
 pub(crate) mod paths;

@@ -30,6 +30,11 @@ impl View {
             return Some(false);
         }
 
+        if let Some(act) = self.ship_row.key(key) {
+            ship_act(self, act);
+            return Some(false);
+        }
+
         if self.monitors.key(key) {
             take_monitor_note(self);
 
@@ -64,6 +69,12 @@ fn open_subthread(view: &mut View, kid: &str) -> bool {
         note: "sub-thread · esc esc: back to its thread".into(),
     };
     true
+}
+
+fn ship_act(view: &mut View, act: crate::features::activity_rows::ship::Act) {
+    if act == crate::features::activity_rows::ship::Act::Changes {
+        view.switch_pane(super::Pane::Changes);
+    }
 }
 
 fn take_monitor_note(view: &mut View) {

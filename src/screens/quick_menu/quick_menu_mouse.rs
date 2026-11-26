@@ -44,6 +44,10 @@ fn dispatch_mouse(menu: &mut Menu, event: MouseEvent) -> Action {
         MouseEventKind::ScrollDown | MouseEventKind::ScrollUp if menu.tab == Tab::Merge => {
             menu.prs.mouse(event);
         }
+        MouseEventKind::ScrollDown if menu.tab == Tab::Quick => {
+            menu.qcursor = (menu.qcursor + 1).min(menu.items.len().saturating_sub(1));
+        }
+        MouseEventKind::ScrollUp if menu.tab == Tab::Quick => menu.qcursor = menu.qcursor.saturating_sub(1),
         MouseEventKind::ScrollDown if menu.tab == Tab::Search => {
             menu.search_state.scursor =
                 (menu.search_state.scursor + 1).min(menu.search_state.hits.len().saturating_sub(1));

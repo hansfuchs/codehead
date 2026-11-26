@@ -8,6 +8,11 @@ impl View {
 }
 
 fn refresh_view(view: &mut View, now: bool) {
+    // a new task's attachments: `set_attached` sets the list
+    if view.attached.is_some() {
+        return;
+    }
+
     view.source_reads.again |= now;
 
     if !view.source_reads.again && view.source_reads.loaded.is_some() {

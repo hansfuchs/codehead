@@ -289,6 +289,7 @@ mod agents_draw;
 mod app_state;
 mod commands;
 mod compose_draw;
+mod compose_files;
 mod compose_input;
 mod drafts_menu;
 mod draw;

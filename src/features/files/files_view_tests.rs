@@ -288,7 +288,7 @@ fn an_image_previews_as_an_image_encoded_off_the_ui_thread_once() {
 
     assert!(
         rows.iter()
-            .any(|row| row.contains("2000×1000 px") && row.contains("ctrl+.: yazi")),
+            .any(|row| row.contains("2000×1000 px") && row.contains("⏎: path to prompt")),
         "{rows:#?}"
     );
     assert!(

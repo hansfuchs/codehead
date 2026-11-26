@@ -26,8 +26,18 @@ impl App {
             KeyCode::Left | KeyCode::Char('h') => step_repo(self, -1),
             KeyCode::Right | KeyCode::Char('l') => step_repo(self, 1),
             _ if count == 0 => {}
-            KeyCode::Up | KeyCode::Char('k') => set_drafts_cursor(self, (cur + count - 1) % count),
-            KeyCode::Down | KeyCode::Char('j') => set_drafts_cursor(self, (cur + 1) % count),
+            KeyCode::Char('k') => set_drafts_cursor(self, (cur + count - 1) % count),
+            KeyCode::Char('j') => set_drafts_cursor(self, (cur + 1) % count),
+            _ if let Some(next) = crate::ui::list_nav::key(
+                &key,
+                cur,
+                count,
+                crate::ui::dropdown::MAX_ROWS,
+                crate::ui::list_nav::Keys::All,
+            ) =>
+            {
+                set_drafts_cursor(self, next);
+            }
             KeyCode::Enter => self.load_draft(shown_drafts(self)[cur.min(count - 1)]),
             // d d: delete the draft (a 1st d asks)
             KeyCode::Char('d') | KeyCode::Delete if !armed => {

@@ -10,7 +10,7 @@ pub(super) fn cards_w(cards: &[Card]) -> u16 {
     }
 }
 
-/// The home pill of the view bar: ` ⌂ home ` + ` ?N` (N: other threads that need the owner: an
+/// The home pill of the view bar: ` home ` + ` ?N` (N: other threads that need the owner: an
 /// ask, a blocked agent, a gate, an error, a step to review). True: N > 0.
 pub(super) fn home_label(notes: &[crate::domain::notifications::Note]) -> (String, bool) {
     use crate::domain::notifications::Kind;
@@ -30,9 +30,9 @@ pub(super) fn home_label(notes: &[crate::domain::notifications::Note]) -> (Strin
     ids.dedup();
 
     if ids.is_empty() {
-        (" ⌂ home ".into(), false)
+        (" home ".into(), false)
     } else {
-        (format!(" ⌂ home ?{} ", ids.len()), true)
+        (format!(" home ?{} ", ids.len()), true)
     }
 }
 

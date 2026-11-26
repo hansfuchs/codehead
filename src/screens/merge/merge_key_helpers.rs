@@ -166,13 +166,23 @@ fn update_menu(
         Menu::Labels { .. } => label_opts.len(),
     };
 
+    let keys = if matches!(menu, Menu::Labels { .. }) {
+        crate::ui::list_nav::Keys::UnderInput
+    } else {
+        crate::ui::list_nav::Keys::All
+    };
+
     let cur = match menu {
         Menu::Status(cur, _) | Menu::Mine { cur, .. } | Menu::Labels { cur, .. } => cur,
     };
 
     match key.code {
-        KeyCode::Up => *cur = cur.saturating_sub(1),
-        KeyCode::Down => *cur = (*cur + 1).min(count.saturating_sub(1)),
+        // the labels' filter: home / end move its cursor
+        KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown | KeyCode::Home | KeyCode::End
+            if let Some(next) = crate::ui::list_nav::key(&key, *cur, count, crate::ui::dropdown::MAX_ROWS, keys) =>
+        {
+            *cur = next;
+        }
         KeyCode::Enter => {
             let selection = *cur;
 

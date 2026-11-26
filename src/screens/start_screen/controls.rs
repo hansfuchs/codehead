@@ -249,6 +249,9 @@ pub(super) enum Modal {
 #[derive(Default)]
 pub(super) struct Regions {
     pub(super) tabs: Vec<(Rect, Tab)>,
+    /// The drafts row's files button (the task's attachments); the open files tab's area.
+    pub(super) files_button: Rect,
+    pub(super) attachments_area: Rect,
     pub(super) list: Rect,
     pub(super) preview: Rect,
     pub(super) menu_rows: Vec<(Rect, usize)>,

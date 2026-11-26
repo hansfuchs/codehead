@@ -407,12 +407,15 @@ fn handle_key(paths: &mut Paths, key: KeyEvent, ta: &mut TextArea) -> bool {
     let count = open.entries.len();
 
     match key.code {
-        KeyCode::Up | KeyCode::Down => {
-            paths.cursor = if key.code == KeyCode::Up {
-                (paths.cursor + count - 1) % count
-            } else {
-                (paths.cursor + 1) % count
-            };
+        KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown => {
+            paths.cursor = crate::ui::list_nav::key(
+                &key,
+                paths.cursor,
+                count,
+                crate::ui::dropdown::MAX_ROWS,
+                crate::ui::list_nav::Keys::UnderInput,
+            )
+            .unwrap_or(paths.cursor);
 
             paths.moved = true;
 

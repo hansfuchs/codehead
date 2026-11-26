@@ -194,12 +194,11 @@ impl<A: Clone> Menu<A> {
                 self.cur = (self.cur + 1) % count;
                 Out::None
             }
-            KeyCode::Home => {
-                self.cur = 0;
-                Out::None
-            }
-            KeyCode::End => {
-                self.cur = count - 1;
+            KeyCode::Home | KeyCode::End | KeyCode::PageUp | KeyCode::PageDown => {
+                let keys = crate::ui::list_nav::Keys::All;
+
+                self.cur = crate::ui::list_nav::key(&key, self.cur, count, crate::ui::dropdown::MAX_ROWS, keys)
+                    .unwrap_or(self.cur);
                 Out::None
             }
             KeyCode::Enter => {

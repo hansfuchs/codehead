@@ -155,10 +155,17 @@ impl App {
             set_flow_cursor(app, cursor);
         };
 
+        if let Some(next) =
+            crate::ui::list_nav::key(&key, cur, count, dropdown::MAX_ROWS, crate::ui::list_nav::Keys::All)
+        {
+            set(self, next);
+            return;
+        }
+
         match key.code {
             KeyCode::Esc | KeyCode::Left | KeyCode::Char('h') => self.flow_selection.flow_menu = None,
-            KeyCode::Up | KeyCode::Char('k') => set(self, (cur + count - 1) % count),
-            KeyCode::Down | KeyCode::Char('j') => set(self, (cur + 1) % count),
+            KeyCode::Char('k') => set(self, (cur + count - 1) % count),
+            KeyCode::Char('j') => set(self, (cur + 1) % count),
             KeyCode::Enter | KeyCode::Right | KeyCode::Char(' ' | 'l') => {
                 flow_menu_enter(self, cur, fi, fs);
             }
@@ -320,14 +327,20 @@ fn flow_step_key_steps(app: &mut App, key: KeyEvent, cur: usize, step: usize) {
         }
     };
 
+    if let Some(next) = crate::ui::list_nav::key(&key, step, steps, dropdown::MAX_ROWS, crate::ui::list_nav::Keys::All)
+    {
+        set(app, next);
+        return;
+    }
+
     match key.code {
         KeyCode::Esc | KeyCode::Left | KeyCode::Char('h') => {
             if let Some(menu) = app.flow_selection.flow_menu.as_mut() {
                 menu.sub = None;
             }
         }
-        KeyCode::Up | KeyCode::Char('k') => set(app, (step + steps - 1) % steps),
-        KeyCode::Down | KeyCode::Char('j') => set(app, (step + 1) % steps),
+        KeyCode::Char('k') => set(app, (step + steps - 1) % steps),
+        KeyCode::Char('j') => set(app, (step + 1) % steps),
         KeyCode::Enter | KeyCode::Char(' ') => app.pick_flow(cur, step),
         _ => {}
     }

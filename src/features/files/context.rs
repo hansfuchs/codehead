@@ -26,17 +26,32 @@ impl View {
         match cmd {
             "yazi" => Act::Yazi(self.cur().map_or_else(|| self.dir.clone(), |entry| entry.path.clone())),
             "copy path" => match self.cur() {
-                Some(entry) => copy_path(entry),
+                Some(entry) => self.copy_path(entry),
                 None => Act::None,
             },
+            "prompt path" => self.cur().map_or(Act::None, |entry| Act::Prompt(entry.path.clone())),
             _ => Act::None,
         }
     }
 }
 
-fn copy_path(entry: &Entry) -> Act {
-    let path = entry.path.display().to_string();
-    let ok = crate::infra::clip::copy(&path);
+impl View {
+    /// ENTRY's path on the clipboard: relative to the work dir when inside it.
+    pub(crate) fn copy_path(&self, entry: &Entry) -> Act {
+        copy_path(&self.relative(&entry.path))
+    }
+
+    /// PATH relative to the work dir when inside it, else as is.
+    pub(crate) fn relative(&self, path: &std::path::Path) -> String {
+        path.strip_prefix(&self.dir).map_or_else(
+            |_| path.display().to_string(),
+            |relative| relative.display().to_string(),
+        )
+    }
+}
+
+fn copy_path(path: &str) -> Act {
+    let ok = crate::infra::clip::copy(path);
 
     Act::Toast(if ok {
         format!("copied {path}")
@@ -62,7 +77,12 @@ fn ctx_items_view(view: &mut View) -> (String, Vec<crate::ui::context_menu::Item
 
     if view.cur().is_some() {
         items.push(Item::new("open in the IDE", "e", key('e')));
-        items.push(Item::new("copy the path", "", ContextAction::Cmd("copy path")));
+        items.push(Item::new(
+            "the path into the prompt",
+            "⏎",
+            ContextAction::Cmd("prompt path"),
+        ));
+        items.push(Item::new("copy the path", "y", ContextAction::Cmd("copy path")));
     }
 
     items.push(Item::new(

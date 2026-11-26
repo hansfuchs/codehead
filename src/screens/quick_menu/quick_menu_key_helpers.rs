@@ -37,6 +37,11 @@ impl Menu {
         match key.code {
             KeyCode::Up | KeyCode::Char('k') => self.qcursor = self.qcursor.saturating_sub(1),
             KeyCode::Down | KeyCode::Char('j') => self.qcursor = (self.qcursor + 1).min(count - 1),
+            KeyCode::PageUp | KeyCode::PageDown | KeyCode::Home | KeyCode::End => {
+                let keys = crate::ui::list_nav::Keys::All;
+
+                self.qcursor = crate::ui::list_nav::key(&key, self.qcursor, count, 5, keys).unwrap_or(self.qcursor);
+            }
             KeyCode::Char('n') => return Action::Home(Home::New),
             KeyCode::Char('h') => return Action::Back,
             KeyCode::Char('f') => {

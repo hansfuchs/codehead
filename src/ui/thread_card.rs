@@ -140,6 +140,16 @@ fn card_status(card: &Card, tick: usize) -> Vec<Span<'static>> {
 
     if card.archived() {
         archived_status(card)
+    } else if let Some(ship) =
+        crate::domain::ship_status::get(&card.id).filter(crate::domain::ship_status::Status::running)
+    {
+        vec![
+            Span::styled(
+                format!("{} ", WAVE[tick % WAVE.len()]),
+                theme::fg(theme::pal().progress()),
+            ),
+            Span::styled(ship.summary(), theme::muted()),
+        ]
     } else if card.agents.blocked {
         vec![Span::styled("? blocked", theme::fg(theme::pal().attention()))]
     } else if card.agents.busy {

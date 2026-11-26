@@ -92,3 +92,15 @@ fn files_is_the_4th_view_with_its_keys() {
 
     assert_eq!(view.panes.pane, Pane::Chat);
 }
+
+/// ⏎ on a file of the files tab: its path into the prompt, relative to the worktree.
+#[test]
+fn a_file_path_goes_into_the_prompt() {
+    let (tx, _rx) = crate::infra::bus::channel();
+    let mut view = View::new("filesprompt-0000", Path::new("/tmp"), "t", tx);
+
+    view.prompt.input.insert("look at ");
+    view.files_act(crate::features::files::Act::Prompt("/tmp/src/a.rs".into()));
+
+    assert_eq!(view.prompt.input.text(), "look at src/a.rs ");
+}

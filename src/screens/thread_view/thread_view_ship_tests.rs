@@ -13,7 +13,8 @@ fn view() -> View {
 fn a_failed_check_sends_its_failures_to_the_agent() {
     let mut view = view();
 
-    view.shipping = Some((std::time::Instant::now(), "`just check`".into()));
+    crate::domain::ship_status::begin("shiptest-0001", "`just check`");
+    crate::domain::ship_status::end("shiptest-0001", crate::domain::ship_status::End::CheckFailed);
     view.shipped(Ok(Prepared::Failed {
         command: "just check".into(),
         digest: "error: x".into(),
@@ -21,7 +22,7 @@ fn a_failed_check_sends_its_failures_to_the_agent() {
 
     let toast = view.toast.take().map_or_else(String::new, |(text, _)| text);
 
-    assert!(view.shipping.is_none());
+    assert!(!crate::domain::ship_status::running("shiptest-0001"));
     assert!(toast.starts_with("ship: `just check` failed"), "{toast}");
 }
 
@@ -36,7 +37,7 @@ fn a_drafted_message_opens_the_changes_view() {
     assert!(
         view.toast
             .take()
-            .is_some_and(|(text, _)| text.contains("enter commits"))
+            .is_some_and(|(text, _)| text.contains("ctrl+⏎ commits"))
     );
 }
 
@@ -72,7 +73,11 @@ fn ctrl_enter_on_the_ship_command_ships_and_sends_0_message() {
 
     view.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
 
-    assert!(view.shipping.is_some() && view.prompt.pending.is_empty() && view.prompt.input.text().is_empty());
+    assert!(
+        crate::domain::ship_status::running("shipsend-0000")
+            && view.prompt.pending.is_empty()
+            && view.prompt.input.text().is_empty()
+    );
 
     let _ = std::fs::remove_dir_all(store::thread_dir("shipsend-0000"));
 }
@@ -96,14 +101,26 @@ fn enter_on_the_ship_command_ships() {
 
     view.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
 
-    assert!(view.shipping.is_some(), "{:?}", view.toast);
-
-    // the state stays in view while the check runs (a toast: 3 s)
     assert!(
-        view.pending_rows()
-            .iter()
-            .any(|line| line.to_string().contains("ship: ") && line.to_string().contains(" runs · ")),
-        "0 ship row"
+        crate::domain::ship_status::running("shipenter-0000"),
+        "{:?}",
+        view.toast
+    );
+
+    // the state stays in view while the check runs (a toast: 3 s): the ship row above the prompt
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
+
+    terminal.draw(|frame| view.draw(frame)).unwrap();
+
+    let rows: Vec<String> = (0..30)
+        .map(|y| (0..100).map(|x| terminal.backend().buffer()[(x, y)].symbol()).collect())
+        .collect();
+
+    assert!(
+        rows.iter()
+            .any(|row| row.contains("ship: 0 check runs · 0s") || row.contains("ship: `just check` runs")),
+        "0 ship row:\n{}",
+        rows.join("\n")
     );
 
     let _ = std::fs::remove_dir_all(store::thread_dir("shipenter-0000"));

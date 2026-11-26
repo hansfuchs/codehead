@@ -84,6 +84,9 @@ fn list_key(view: &mut View, key: KeyEvent, armed: Option<std::time::Instant>, p
         KeyCode::Char('g') | KeyCode::Home => view.text_preview.scroll = 0,
         // e: the file in the IDE, as on every screen
         KeyCode::Char('e') => return view.cur().map_or(Act::None, |entry| Act::Open(entry.path.clone())),
+        // ⏎: the path into the prompt (a reference for the next message); y: the path copied
+        KeyCode::Enter => return view.cur().map_or(Act::None, |entry| Act::Prompt(entry.path.clone())),
+        KeyCode::Char('y') => return view.cur().map_or(Act::None, |entry| view.copy_path(entry)),
         KeyCode::Char('r') => view.refresh(true),
         // S S: share the thread's home repo files (commit those paths, push if tracked)
         KeyCode::Char('S') => {

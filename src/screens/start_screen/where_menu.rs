@@ -102,14 +102,19 @@ impl App {
             return;
         };
 
+        if let Some(cursor) = crate::ui::list_nav::key(
+            &key,
+            menu.cursor,
+            count,
+            dropdown::MAX_ROWS,
+            crate::ui::list_nav::Keys::All,
+        ) {
+            menu.cursor = cursor;
+            return;
+        }
+
         match key.code {
             KeyCode::Esc => self.repository.where_menu = None,
-            KeyCode::Up if count > 0 => menu.cursor = (menu.cursor + count - 1) % count,
-            KeyCode::Down if count > 0 => menu.cursor = (menu.cursor + 1) % count,
-            KeyCode::PageUp => menu.cursor = menu.cursor.saturating_sub(dropdown::MAX_ROWS),
-            KeyCode::PageDown if count > 0 => {
-                menu.cursor = (menu.cursor + dropdown::MAX_ROWS).min(count - 1);
-            }
             KeyCode::Enter => {
                 let cursor = menu.cursor;
 

@@ -23,7 +23,7 @@ impl View {
             Span::styled(format!(" {} ", self.shown(path)), theme::bold()),
             Span::styled(
                 format!(
-                    "{} lines · e: IDE · ctrl+.: yazi, copy path · ctrl+f: filter",
+                    "{} lines · ⏎: path to prompt · y: copy path · e: IDE · ctrl+.: more · ctrl+f: filter",
                     lines.len()
                 ),
                 theme::muted(),
@@ -173,13 +173,13 @@ fn draw_view(view: &mut View, frame: &mut Frame, area: Rect) {
     view.refresh(hit);
 
     if view.files.is_empty() {
-        frame.render_widget(
-            Paragraph::new(Line::styled(
-                "  0 files yet: the files the agents write, and the home repo's notes of this thread · menu: yazi",
-                theme::muted(),
-            )),
-            area,
-        );
+        let empty = if view.attached.is_some() {
+            "  0 attachments yet: ctrl+v in the prompt pastes an image, a dropped file attaches it · esc: back"
+        } else {
+            "  0 files yet: the files the agents write, and the home repo's notes of this thread · menu: yazi"
+        };
+
+        frame.render_widget(Paragraph::new(Line::styled(empty, theme::muted())), area);
         return;
     }
 

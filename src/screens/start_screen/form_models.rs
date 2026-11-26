@@ -196,12 +196,19 @@ impl App {
         let Some(pick) = form.pick.as_mut() else { return };
         let (model, harness, query) = (pick.model, pick.harness.clone(), pick.query.clone());
 
+        if let Some(cursor) = crate::ui::list_nav::key(
+            &key,
+            pick.cursor,
+            count,
+            dropdown::MAX_ROWS,
+            crate::ui::list_nav::Keys::All,
+        ) {
+            pick.cursor = cursor;
+            return;
+        }
+
         match key.code {
             KeyCode::Esc => form.pick = None,
-            KeyCode::Up if count > 0 => pick.cursor = (pick.cursor + count - 1) % count,
-            KeyCode::Down if count > 0 => pick.cursor = (pick.cursor + 1) % count,
-            KeyCode::PageUp => pick.cursor = pick.cursor.saturating_sub(dropdown::MAX_ROWS),
-            KeyCode::PageDown if count > 0 => pick.cursor = (pick.cursor + dropdown::MAX_ROWS).min(count - 1),
             KeyCode::Enter => match items.get(pick.cursor) {
                 Some((value, _)) => self.choose_form_pick(form, value),
                 None if model && !query.trim().is_empty() => self.choose_form_pick(form, query.trim()),

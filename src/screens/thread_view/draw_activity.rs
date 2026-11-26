@@ -6,6 +6,7 @@ impl View {
     pub(super) fn draw_activity(&mut self, frame: &mut Frame, layout: &ActivityLayout) {
         let tick = self.tick();
 
+        self.ship_row.render(frame, layout.ship, tick);
         self.monitors.render(frame, layout.monitors, tick);
         draw_flowbars(self, frame, layout);
         self.subagents.render(frame, layout.subagents, tick, &self.thread.subs);

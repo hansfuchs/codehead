@@ -191,12 +191,11 @@ impl Picker {
             KeyCode::Esc if !self.query.is_empty() => self.set_query(String::new()),
             KeyCode::Esc => return Act::Close,
             KeyCode::Enter => return self.current().cloned().map_or(Act::None, Act::Pick),
-            KeyCode::Up if count > 0 => self.step((self.cursor + count - 1) % count),
-            KeyCode::Down if count > 0 => self.step((self.cursor + 1) % count),
-            KeyCode::PageUp => self.step(self.cursor.saturating_sub(ROWS)),
-            KeyCode::PageDown if count > 0 => self.step((self.cursor + ROWS).min(count - 1)),
-            KeyCode::Home => self.step(0),
-            KeyCode::End if count > 0 => self.step(count - 1),
+            _ if let Some(cursor) =
+                crate::ui::list_nav::key(&key, self.cursor, count, ROWS, crate::ui::list_nav::Keys::All) =>
+            {
+                self.step(cursor);
+            }
             KeyCode::Right | KeyCode::Tab => {
                 self.enter_first_kid();
             }

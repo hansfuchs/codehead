@@ -44,20 +44,19 @@ impl View {
             return;
         }
 
-        if self.shipping.is_some() {
-            self.toast("ship: on its way");
+        if crate::domain::ship_status::running(&self.id) {
+            self.toast("ship: on its way · its row above the prompt: click for details");
             return;
         }
 
         let Some(thread) = store::load(&self.id) else { return };
         let (dir, id, tx) = (thread.work_dir(), self.id.clone(), self.tx.clone());
 
-        let check = crate::domain::ship::check_command(&dir).map_or_else(
-            || "the message draft".to_string(),
-            |command| format!("`{}`", command.join(" ")),
-        );
+        let check = crate::domain::ship::check_command(&dir)
+            .map_or_else(|| "0 check".to_string(), |command| format!("`{}`", command.join(" ")));
 
-        self.shipping = Some((std::time::Instant::now(), check));
+        crate::domain::ship_status::begin(&self.id, &check);
+        self.ship_row.tick();
         self.stream.dirty = true;
 
         let run = move || {
@@ -73,14 +72,16 @@ impl View {
 
     /// `> ship` came back: the message into the changes view, or the failures to the agent.
     pub(super) fn shipped(&mut self, result: Result<Prepared, String>) {
-        self.shipping = None;
+        self.ship_row.tick();
         self.stream.dirty = true;
 
         match result {
             Ok(Prepared::Message(message)) => {
+                let message = crate::domain::ship_status::take_message(&self.id).unwrap_or(message);
+
                 self.switch_pane(Pane::Changes);
                 self.panes.changes.ship_message(&message);
-                self.toast("ship: checks passed · all staged · message drafted · enter commits");
+                self.toast("ship: checks passed · all staged · message drafted · ctrl+⏎ commits");
             }
             Ok(Prepared::Failed { command, digest }) => {
                 let to = self.default_to().join(", ");
@@ -88,13 +89,15 @@ impl View {
                 self.send_prompt(&crate::domain::ship::failure_message(&command, &digest));
                 self.toast(format!("ship: `{command}` failed · the failures went to {to}"));
             }
-            Err(error) => self.toast(format!("ship: {error}")),
+            Err(error) => self.toast(format!("ship: {error} · files staged, 0 message")),
         }
     }
 
     /// A commit of the changes view ended well: the agents of an open thread at `COMPACT_AT` or
     /// more compact (the cache is warm now), the next phase can hand off.
     pub(super) fn after_commit(&mut self) {
+        crate::domain::ship_status::clear(&self.id);
+        self.ship_row.tick();
         let open = store::load(&self.id).is_some_and(|thread| thread.state == "open");
 
         if open {

@@ -40,6 +40,8 @@ pub(crate) enum Act {
     Open(PathBuf),
     /// yazi with this file revealed.
     Yazi(PathBuf),
+    /// This file's path into the prompt (relative to the work dir).
+    Prompt(PathBuf),
 }
 
 /// A section of the list: where a file sits.
@@ -99,6 +101,8 @@ pub(crate) struct View {
     source_reads: SourceReadsState,
     share_task: ShareTaskState,
     filter_input: FilterInputState,
+    /// A new task's attachments (marker, path): the list, 0 reads of a thread's files.
+    attached: Option<Vec<(String, PathBuf)>>,
 }
 
 impl View {
@@ -157,7 +161,35 @@ impl View {
                 filter,
                 filtering: false,
             },
+            attached: None,
         }
+    }
+
+    /// The files of a task not started yet: its attachments (`set_attached`) only.
+    pub(crate) fn attachments(dir: &Path) -> View {
+        View {
+            attached: Some(Vec::new()),
+            ..View::new("", dir)
+        }
+    }
+
+    /// The task's attachments FILES (marker, path) as the list.
+    pub(crate) fn set_attached(&mut self, files: &[(String, PathBuf)]) {
+        if self.attached.as_deref() == Some(files) {
+            return;
+        }
+
+        self.attached = Some(files.to_vec());
+        let entries = files
+            .iter()
+            .filter(|(_, path)| path.is_file())
+            .map(|(marker, path)| Entry {
+                at: mtime(path),
+                path: path.clone(),
+                source: Source::Attached(Some(marker.clone())),
+            })
+            .collect();
+        let _ = self.apply(entries);
     }
 
     /// The S S share ended: its toast.
