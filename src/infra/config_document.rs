@@ -35,6 +35,7 @@ pub(super) fn document(base: &str, file: &File) -> Result<String, String> {
         ("commit", &file.commit),
         ("handoff", &file.handoff),
         ("workers", &file.workers),
+        ("endpoints", &file.endpoints),
         ("editor", &file.editor),
         ("ports", &file.ports),
         ("previews", &file.previews),

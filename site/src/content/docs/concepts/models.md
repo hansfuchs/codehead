@@ -40,28 +40,38 @@ How each harness runs a side job:
   1 `session/prompt`). Read tools allowed for the reviewer and workers; every other permission
   request rejected.
 
-### OpenAI-compatible servers
+### Endpoints: OpenAI-compatible servers
 
-`api:<endpoint>:<model>` sends 1 `POST <endpoint>/chat/completions` (over `curl`), with a JSON
-schema in `response_format` where the job needs structured output. The endpoint is a name or a URL
-with a path:
+An endpoint is a model server that speaks the OpenAI API (`/chat/completions`, `/models`):
+llama.cpp's `llama-server`, Ollama, LM Studio, vLLM, or a hosted one. 4 have a name already:
 
 | Name | URL |
 | --- | --- |
+| `llamacpp` | `http://127.0.0.1:8080/v1` |
 | `ollama` | `http://localhost:11434/v1` |
 | `lmstudio` | `http://localhost:1234/v1` |
 | `vllm` | `http://localhost:8000/v1` |
-| `llamacpp` | `http://localhost:8080/v1` |
+
+More, or another port: the `endpoints` setting (a name there replaces the preset).
 
 ```toml
 # ~/.config/codehead.toml
-classify = "api:ollama:qwen3-coder:30b"
-review = "api:http://gpu.lan:8000/v1:Qwen/Qwen3-Coder-30B-A3B-Instruct"
-commit = "api:lmstudio:openai/gpt-oss-20b"
+endpoints = "gpu=http://gpu.lan:8000/v1, work=https://llm.example.com/v1"
 ```
 
-The model keeps its own `:` and `/`. A hosted server with a key: set `$CODEHEAD_API_KEY`
-(codehead sends it as `Authorization: Bearer`, from a 0600 file, never on the command line).
+`api:<endpoint>:<model>` sends 1 `POST <endpoint>/chat/completions` (over `curl`), with a JSON
+schema in `response_format` where the job needs structured output. The endpoint: a name, or a URL
+with a path. The model keeps its own `:` and `/`.
+
+```toml
+classify = "api:llamacpp:local-model"   # llama-server --alias local-model
+review = "api:gpu:Qwen/Qwen3-Coder-30B-A3B-Instruct"
+commit = "api:ollama:qwen3-coder:30b"
+```
+
+A server with a key: `$CODEHEAD_API_KEY_<NAME>` (`CODEHEAD_API_KEY_WORK`), else
+`$CODEHEAD_API_KEY`. codehead sends it as `Authorization: Bearer`, from a 0600 file, never on the
+command line.
 
 An `api:` runner reads 0 files: the reviewer sees the diff only, and `workers` needs a harness
 (0 harness: `workers = off`).
@@ -88,47 +98,45 @@ its last messages). Else codehead resumes the agent when the window resets.
 
 ## Local models for agents
 
-An agent on a local model: a harness that speaks to Ollama (or LM Studio, vLLM, llama.cpp),
-the model in the agent's `harness` field.
+An agent on a local model: harness `opencode`, model `<endpoint>/<model>`. codehead writes the
+OpenCode provider config itself (OpenCode 1.x and 2.x formats) and points `OPENCODE_CONFIG` at it:
+0 OpenCode config to edit.
 
-### OpenCode + Ollama
+### OpenCode + llama.cpp
 
-1. Pull a model: `ollama pull qwen3-coder:30b`.
-2. Add Ollama as a provider in `~/.config/opencode/opencode.json`:
+1. Start `llama-server` with an alias and tool calls on:
 
-   ```json
-   {
-     "$schema": "https://opencode.ai/config.json",
-     "provider": {
-       "ollama": {
-         "npm": "@ai-sdk/openai-compatible",
-         "name": "Ollama",
-         "options": { "baseURL": "http://localhost:11434/v1" },
-         "models": { "qwen3-coder:30b": { "name": "Qwen3 Coder 30B" } }
-       }
-     }
-   }
+   ```sh
+   llama-server --model model.gguf --alias local-model --host 127.0.0.1 --port 8080 --jinja --n-gpu-layers 999 --ctx-size 131072
    ```
 
-3. The agent, `<data dir>/agents/local.toml`:
+2. The agent, `local.toml` in the agents dir:
 
    ```toml
    harness = "opencode"
-   model = "ollama/qwen3-coder:30b"
+   model = "llamacpp/local-model"
    ```
 
-### Goose + Ollama
+The same for every endpoint: `ollama/qwen3-coder:30b`, `lmstudio/openai/gpt-oss-20b`,
+`gpu/Qwen/Qwen3-Coder-30B-A3B-Instruct`. The model dropdown of the agent form lists the models of
+every endpoint that answers.
 
-1. `goose configure` → provider **Ollama**, host `http://localhost:11434`, the model.
-2. The agent: `harness = "goose"`, `model = "qwen3-coder:30b"`.
+What codehead sets for such an agent:
 
-### Oh My Pi + Ollama
+- the provider: the endpoint's URL, its key (`{env:CODEHEAD_API_KEY_<NAME>}`), the model with
+  tool calls on.
+- the context window: llama.cpp's `n_ctx` (`/props`); output limit 1/8 of it, max. 8192. Other
+  servers: OpenCode's default.
+- the MCP servers (codehead's own, the agent's) in the same file with `codemode: false`: the
+  tools go to the model as tools. Behind OpenCode's Code Mode (`execute`), local models write
+  broken calls.
+- your own `OPENCODE_CONFIG`, when set, wins: codehead writes 0 file then.
 
-1. Add Ollama as a provider in omp's model settings ([omp.sh](https://omp.sh)).
-2. The agent: `harness = "omp"`, the model id as omp lists it.
+### Goose, Oh My Pi
 
-A provider you add to the harness shows up in the model dropdown of the agent form (see
-[model lists](#model-lists)).
+Goose (`goose configure` → provider, host, model) and Oh My Pi (its model settings) keep their own
+provider config: set the endpoint there, then `harness = "goose"` or `"omp"` and the model id as
+the harness lists it.
 
 ### A fully local setup
 
@@ -136,11 +144,14 @@ A provider you add to the harness shows up in the model dropdown of the agent fo
 # ~/.config/codehead.toml
 agent = "local"
 workers = "local"                       # the default would also be local's harness
-classify = "api:ollama:qwen3-coder:30b" # 0 harness process per classify call
+classify = "api:llamacpp:local-model"   # 0 harness process per classify call
+review = "api:llamacpp:local-model"
+commit = "api:llamacpp:local-model"
+handoff = "api:llamacpp:local-model"
 ```
 
 Unset side jobs run on `local`'s harness (OpenCode) with its cheapest model; with
-`[harness.opencode] side = "ollama/qwen3-coder:30b"` they stay on that model.
+`[harness.opencode] side = "llamacpp/local-model"` they stay on that model.
 
 Small local models write weaker reviews than frontier models. The reviewer's findings are a
 reading aid: every line still gets read.

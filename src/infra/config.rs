@@ -38,6 +38,8 @@ pub(crate) struct File {
     pub commit: Option<String>,
     pub handoff: Option<String>,
     pub workers: Option<String>,
+    /// OpenAI-compatible servers besides the presets (`engine::endpoints`): `name=url, …`.
+    pub endpoints: Option<String>,
     /// The IDE: `auto` (default), a command name (code, cursor, zed, idea …) or a path.
     pub editor: Option<String>,
     /// Dev server ports: `auto` (default: portless when on PATH), `portless`, `block`.
@@ -128,7 +130,7 @@ fn get() -> File {
 }
 
 /// The plain keys of a settings file (the tables: colors, aliases, harness).
-const PLAIN_KEYS: [&str; 23] = [
+const PLAIN_KEYS: [&str; 24] = [
     "notes",
     "home",
     "device",
@@ -146,6 +148,7 @@ const PLAIN_KEYS: [&str; 23] = [
     "commit",
     "handoff",
     "workers",
+    "endpoints",
     "editor",
     "ports",
     "previews",
@@ -165,6 +168,7 @@ pub(crate) fn validate(key: &str, value: &str) -> Result<(), String> {
         "ports" if crate::infra::portless::Mode::parse(trimmed).is_none() => Err(format!("ports: auto, portless or block, not {trimmed}")),
         "previews" if !matches!(trimmed, "auto" | "kitty" | "iterm2" | "sixel" | "off") => Err(format!("previews: auto, kitty, iterm2, sixel or off, not {trimmed}")),
         "rank" | "classify" | "review" | "commit" | "handoff" | "workers" => crate::engine::side_jobs::parse(trimmed).map(|_| ()).map_err(|error| format!("{key}: {error}")),
+        "endpoints" => crate::engine::endpoints::parse(trimmed).map(|_| ()).map_err(|error| format!("endpoints: {error}")),
         "keys.menu" => menu_bind(trimmed).map(|_| ()).ok_or_else(|| format!("keys.menu: F7-F12, ctrl+<letter> or alt+<letter> codehead binds to nothing else (free: ctrl+l, ctrl+p …), not {trimmed}")),
         "keys.command" => command_char(trimmed).map(|_| ()).ok_or_else(|| format!("keys.command: 1 symbol (not a letter, digit, space, @ ! # / ~), not {trimmed}")),
         "colors.scheme" if crate::domain::palette::Palette::preset(trimmed).is_none() => {
@@ -350,8 +354,8 @@ pub(crate) use prices::{Price, Tokens, price_of, prices};
 mod values;
 use values::env;
 pub(crate) use values::{
-    agent, apply, default_repo, defaults, editor, edits, expand_aliases, home_repo, messages, models, models_override,
-    notes, palette_of, ports, prefix, previews, resolve_alias, side_job, styles, thoughts,
+    agent, apply, default_repo, defaults, editor, edits, endpoints, expand_aliases, home_repo, messages, models,
+    models_override, notes, palette_of, ports, prefix, previews, resolve_alias, side_job, styles, thoughts,
 };
 
 #[cfg(test)]

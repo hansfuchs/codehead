@@ -88,11 +88,11 @@ fn keyboard_entry_starts_before_existing_field_text() {
 #[test]
 fn fields_sit_in_groups_under_a_heading() {
     let (directory, mut form) = fixture("groups");
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(90, 130)).unwrap();
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(90, 160)).unwrap();
 
     terminal.draw(|frame| form.draw(frame, frame.area(), true)).unwrap();
     let buffer = terminal.backend().buffer().clone();
-    let lines: Vec<String> = (0..130)
+    let lines: Vec<String> = (0..160)
         .map(|y| (0..90).map(|x| buffer[(x, y)].symbol()).collect::<String>())
         .collect();
 
@@ -108,6 +108,7 @@ fn fields_sit_in_groups_under_a_heading() {
         "paths ─",
         "new threads ─",
         "thread view ─",
+        "side jobs ─",
         "keys ─",
         "colors ─",
         "path aliases ─",
@@ -118,7 +119,14 @@ fn fields_sit_in_groups_under_a_heading() {
 
     assert!(heads.windows(2).all(|pair| pair[0] < pair[1]), "{heads:?}");
 
-    for (field, group) in [("notes", 0), ("agent", 1), ("thoughts", 2), ("menu", 3), ("scheme", 4)] {
+    for (field, group) in [
+        ("notes", 0),
+        ("agent", 1),
+        ("thoughts", 2),
+        ("reviewer", 3),
+        ("menu", 4),
+        ("scheme", 5),
+    ] {
         let y = at(field);
 
         assert!(heads[group] < y && y < heads[group + 1], "{field}");
@@ -159,7 +167,7 @@ fn ctrl_d_and_the_reset_mark_set_a_field_back_to_its_default() {
     let (reset_row, _) = *form
         .rows
         .iter()
-        .find(|(_, hit)| *hit == Hit::Reset(19))
+        .find(|(_, hit)| *hit == Hit::Reset(20))
         .expect("↺ on the set scheme field");
 
     form.mouse(MouseEvent {
@@ -173,8 +181,8 @@ fn ctrl_d_and_the_reset_mark_set_a_field_back_to_its_default() {
     assert!(!form.rows.iter().any(|(_, hit)| *hit == Hit::Reset(7)));
 
     // an invalid value: 0 write, the error shows
-    form.focus = 20;
-    form.fields[20].set_text("red");
+    form.focus = 21;
+    form.fields[21].set_text("red");
     form.commit();
 
     assert!(form.error && form.status.contains("#RRGGBB"));

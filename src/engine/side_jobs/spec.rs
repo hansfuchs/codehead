@@ -1,14 +1,6 @@
 //! The setting of a side job: `off`, empty (the default), `<harness>`, `<harness>:<model>`,
 //! `api:<endpoint>:<model>`, or an agent's name (its harness, cheapest model).
 
-/// OpenAI-compatible servers by name: `api:ollama:qwen3-coder` instead of the URL.
-pub(crate) const PRESETS: [(&str, &str); 4] = [
-    ("ollama", "http://localhost:11434/v1"),
-    ("lmstudio", "http://localhost:1234/v1"),
-    ("vllm", "http://localhost:8000/v1"),
-    ("llamacpp", "http://localhost:8080/v1"),
-];
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Spec {
     Off,
@@ -67,8 +59,7 @@ pub(crate) fn parse(text: &str) -> Result<Spec, String> {
 
 /// `<preset>:<model>` or `<url with path>:<model>`; the model keeps its own `:` and `/`.
 fn api(rest: &str) -> Result<Spec, String> {
-    let usage =
-        "api:<endpoint>:<model>, endpoint: ollama, lmstudio, vllm, llamacpp or a URL with a path (http://host:port/v1)";
+    let usage = "api:<endpoint>:<model>, endpoint: ollama, lmstudio, vllm, llamacpp, a name of the endpoints setting or a URL with a path (http://host:port/v1)";
 
     let (endpoint, model) = if let Some(scheme) = rest.find("://") {
         let authority = scheme + 3;
@@ -78,10 +69,8 @@ fn api(rest: &str) -> Result<Spec, String> {
         (rest[..end].trim_end_matches('/').to_string(), &rest[end + 1..])
     } else {
         let (name, model) = rest.split_once(':').ok_or(usage)?;
-        let url = PRESETS
-            .iter()
-            .find(|(preset, _)| *preset == name)
-            .map(|(_, url)| (*url).to_string())
+        let url = crate::engine::endpoints::get(name)
+            .map(|endpoint| endpoint.url)
             .ok_or(usage)?;
 
         (url, model)

@@ -14,6 +14,7 @@ pub(crate) mod checkouts;
 pub(crate) mod client;
 pub(crate) mod codex;
 pub(crate) mod edits;
+pub(crate) mod endpoints;
 pub(crate) mod flows;
 pub(crate) mod guard;
 pub(crate) mod harness;

@@ -37,5 +37,6 @@ fn test_host(id: String, harness_tx: Sender<(String, Out)>) -> Host {
         kids_at: Instant::now(),
         told: HashMap::new(),
         resume: HashMap::new(),
+        models: HashMap::new(),
     }
 }

@@ -21,6 +21,7 @@ impl File {
             "commit" => self.commit.clone(),
             "handoff" => self.handoff.clone(),
             "workers" => self.workers.clone(),
+            "endpoints" => self.endpoints.clone(),
             "editor" => self.editor.clone(),
             "ports" => self.ports.clone(),
             "previews" => self.previews.clone(),
@@ -237,6 +238,11 @@ pub(crate) fn editor() -> Option<String> {
     get().editor.clone().filter(|value| !value.is_empty())
 }
 
+/// OpenAI-compatible servers besides the presets: $`CODEHEAD_ENDPOINTS`, else `endpoints`.
+pub(crate) fn endpoints() -> Option<String> {
+    env("CODEHEAD_ENDPOINTS").or_else(|| get().endpoints.clone())
+}
+
 /// The setting of side job KEY (`review`, `classify`, `commit`, `handoff`, `workers`):
 /// $`CODEHEAD_<KEY>`, else the files. `classify` unset: the old `rank` key. None: unset (the
 /// default agent's harness runs the job).
@@ -282,6 +288,7 @@ fn set_key(file: &mut File, key: &str, value: Option<String>) {
         "commit" => file.commit = value,
         "handoff" => file.handoff = value,
         "workers" => file.workers = value,
+        "endpoints" => file.endpoints = value,
         "editor" => file.editor = value,
         "ports" => file.ports = value,
         "previews" => file.previews = value,

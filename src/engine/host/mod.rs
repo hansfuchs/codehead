@@ -102,6 +102,8 @@ struct Host {
     sub_scan: Instant,
     /// Agents stopped on a usage limit: when each gets `continue` (unix ms; thread.json keeps it).
     resume: HashMap<String, u64>,
+    /// The model each agent's session logged last: a switch (ACP) logs the session again.
+    models: HashMap<String, String>,
     /// Messages to this thread's agents while a sub-thread of it runs (same checkout): they go
     /// at its `sub_done`.
     held: Vec<(String, String)>,

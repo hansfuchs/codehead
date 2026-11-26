@@ -145,6 +145,31 @@ fn close_failed_turn(agent: &str, host: &mut Host, live: &super::Live) {
     }
 }
 
+/// AGENT's harness reported SESSION on MODEL: false when the log has it (stream-json repeats
+/// its init line every turn), else it goes into the thread: 1 event per new session or model.
+fn record_session(agent: &str, session: &str, model: &str, host: &mut Host) -> bool {
+    let known = host
+        .thread()
+        .is_ok_and(|thread| thread.sessions.get(agent).map(String::as_str) == Some(session));
+    let switched = host
+        .models
+        .insert(agent.to_string(), model.to_string())
+        .is_some_and(|old| old != model);
+
+    if known && !switched {
+        return false;
+    }
+
+    let (agent_name, session_id) = (agent.to_string(), session.to_string());
+
+    let _ = store::update(&host.id, move |thread| {
+        thread.fork.retain(|forked| *forked != agent_name);
+        thread.sessions.insert(agent_name, session_id);
+    });
+
+    true
+}
+
 fn record_harness_event(agent: &String, mut kind: Kind, host: &mut Host) {
     let mut pending_resume: Option<String> = None;
 
@@ -162,21 +187,10 @@ fn record_harness_event(agent: &String, mut kind: Kind, host: &mut Host) {
     }
 
     match &kind {
-        Kind::Session { session, .. } => {
-            // stream-json repeats its init line every turn: 1 event per new session
-            if host
-                .thread()
-                .is_ok_and(|thread| thread.sessions.get(agent) == Some(session))
-            {
+        Kind::Session { session, model } => {
+            if !record_session(agent, session, model, host) {
                 return;
             }
-
-            let (agent_name, session_id) = (agent.clone(), session.clone());
-
-            let _ = store::update(&host.id, move |thread| {
-                thread.fork.retain(|forked| *forked != agent_name);
-                thread.sessions.insert(agent_name, session_id);
-            });
         }
         Kind::Text { .. } | Kind::Thought { .. } | Kind::Tool { .. } => {
             // an edit in another repo / worktree: that checkout joins the thread

@@ -17,7 +17,8 @@ const TIMEOUT: Duration = Duration::from_mins(10);
 const READ_KINDS: [&str; 3] = ["read", "search", "fetch"];
 
 pub(super) fn ask(command: &[String], model: Option<&str>, ask: &Ask) -> Result<String, String> {
-    let (mut child, rx) = crate::infra::models::spawn(command, ask.dir, true)?;
+    let envs = opencode_env(command, model);
+    let (mut child, rx) = crate::infra::models::spawn(command, ask.dir, true, &envs)?;
     let stdin = child.stdin.take();
     let mut session = Session {
         stdin,
@@ -33,6 +34,32 @@ pub(super) fn ask(command: &[String], model: Option<&str>, ask: &Ask) -> Result<
     crate::infra::models::end(child);
 
     result
+}
+
+/// An `OpenCode` session on an endpoint's model (`llamacpp/local-model`): its provider config.
+fn opencode_env(command: &[String], model: Option<&str>) -> Vec<(String, String)> {
+    let opencode = command.first().is_some_and(|bin| bin.ends_with("opencode"));
+
+    let slug: String = model
+        .unwrap_or_default()
+        .chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric() {
+                character
+            } else {
+                '-'
+            }
+        })
+        .collect();
+
+    let file = crate::engine::data_dir()
+        .join("opencode")
+        .join(format!("side-{slug}.json"));
+
+    opencode
+        .then(|| crate::engine::endpoints::opencode_env(model, &[], &file))
+        .flatten()
+        .map_or_default(|file| vec![("OPENCODE_CONFIG".to_string(), file.display().to_string())])
 }
 
 struct Session {

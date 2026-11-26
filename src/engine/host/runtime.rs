@@ -68,6 +68,7 @@ fn new_host(thread: &store::Thread, htx: Sender<(String, Out)>) -> Host {
         kids_at: Instant::now(),
         told: HashMap::new(),
         resume: thread.resume.clone().into_iter().collect(),
+        models: HashMap::new(),
     }
 }
 

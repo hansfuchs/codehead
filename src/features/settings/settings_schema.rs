@@ -5,7 +5,7 @@ pub(super) const fn spec(key: &'static str, label: &'static str, help: &'static 
 }
 
 /// The plain fields, then the alias boxes.
-pub(super) const SPECS: [Spec; 36] = [
+pub(super) const SPECS: [Spec; 37] = [
     spec(
         "notes",
         "notes",
@@ -104,6 +104,12 @@ pub(super) const SPECS: [Spec; 36] = [
         "CODEHEAD_WORKERS",
     ),
     spec(
+        "endpoints",
+        "endpoints",
+        "OpenAI-compatible servers besides ollama, lmstudio, vllm, llamacpp: name=url, … · side jobs: api:<name>:<model> · OpenCode agents: model <name>/<model>",
+        "CODEHEAD_ENDPOINTS",
+    ),
+    spec(
         "keys.menu",
         "menu",
         "opens the menu: F7-F12, ctrl+<letter>, alt+<letter> (not 1 codehead binds already)",
@@ -188,10 +194,10 @@ pub(super) const SECTIONS: [(usize, &str, &str); 6] = [
     (
         12,
         "side jobs",
-        "who runs codehead's own model calls: any harness, or an OpenAI-compatible server (Ollama …)",
+        "who runs codehead's own model calls: any harness, or an OpenAI-compatible server (llama.cpp, Ollama …)",
     ),
-    (17, "keys", "keys of every screen"),
-    (19, "colors", "a preset; a set field below overrides 1 of its colors"),
+    (18, "keys", "keys of every screen"),
+    (20, "colors", "a preset; a set field below overrides 1 of its colors"),
 ];
 
 /// The alias group, after the plain fields.

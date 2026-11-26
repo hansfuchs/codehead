@@ -143,12 +143,19 @@ fn skip_preamble_on_load(why: Pending, state: &mut State) {
 }
 
 fn report_model_error(err: Option<&str>, state: &mut State) {
-    if let Some(error) = err {
-        let model = state.setup.model.clone().unwrap_or_default();
+    let model = state.setup.model.clone().unwrap_or_default();
 
+    if let Some(error) = err {
         state.out(Out::Event(Kind::Error {
             message: format!("model {model}: {error}"),
         }));
+        return;
+    }
+
+    // the switch took: the log names the model the turns run on, not the session's 1st one
+    if let Some(session) = state.session.clone() {
+        state.usage.model.clone_from(&model);
+        state.out(Out::Event(Kind::Session { session, model }));
     }
 }
 

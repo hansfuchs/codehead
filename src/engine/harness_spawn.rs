@@ -251,30 +251,9 @@ pub(crate) fn spawn_codex(
         driver: Box::new(conn),
     })
 }
-/// Chars of the thread's log a branched ACP session gets when its agent cannot fork.
-const BRANCH_CONTEXT_MAX: usize = 40_000;
-
-pub(crate) fn spawn_acp(
-    spec: &Spec,
-    harness: &crate::engine::harnesses::Harness,
-    cmd: &[String],
-    tx: Sender<(String, Out)>,
-) -> Result<Session, String> {
-    let bin = cmd.first().ok_or("empty ACP command")?;
-
-    let mut child = harness_command(bin, spec).args(&cmd[1..]).spawn().map_err(|error| {
-        format!(
-            "{} ({}): {error}. install: {}",
-            harness.label,
-            cmd.join(" "),
-            harness.install
-        )
-    })?;
-
-    let stdin = child.stdin.take().ok_or("0 stdin")?;
-    let stdout = child.stdout.take().ok_or("0 stdout")?;
-    let tail = stderr_tail(child.stderr.take().ok_or("0 stderr")?);
-    let setup = crate::engine::acp::Setup {
+/// The ACP setup of SPEC's agent on HARNESS.
+fn acp_setup(spec: &Spec, harness: &crate::engine::harnesses::Harness) -> crate::engine::acp::Setup {
+    crate::engine::acp::Setup {
         cwd: spec.dir.display().to_string(),
         resume: spec.resume.map(String::from),
         fork: spec.fork,
@@ -302,7 +281,50 @@ pub(crate) fn spawn_acp(
         preamble: spec.system.to_string(),
         harness: harness.name.to_string(),
         servers: crate::engine::servers::for_agent(spec.agent),
-    };
+        mcp_in_config: false,
+    }
+}
+
+/// Chars of the thread's log a branched ACP session gets when its agent cannot fork.
+const BRANCH_CONTEXT_MAX: usize = 40_000;
+
+pub(crate) fn spawn_acp(
+    spec: &Spec,
+    harness: &crate::engine::harnesses::Harness,
+    cmd: &[String],
+    tx: Sender<(String, Out)>,
+) -> Result<Session, String> {
+    let bin = cmd.first().ok_or("empty ACP command")?;
+
+    let model = own_or_harness(spec.agent.model.as_deref(), harness.name, "model");
+    let mut command = harness_command(bin, spec);
+    let mut setup = acp_setup(spec, harness);
+
+    // an OpenCode agent on an endpoint's model (`llamacpp/local-model`): codehead's provider
+    // config, the MCP servers in it with `codemode: false` (local models miss Code Mode's calls)
+    if harness.name == "opencode" {
+        let (servers, _) = crate::engine::acp::mcp_servers(&setup, true, false);
+        let file = crate::engine::store::thread_dir(spec.thread).join(format!("opencode-{}.json", spec.agent.name));
+        let servers = servers.as_array().cloned().unwrap_or_default();
+
+        if let Some(file) = crate::engine::endpoints::opencode_env(model.as_deref(), &servers, &file) {
+            command.env("OPENCODE_CONFIG", file);
+            setup.mcp_in_config = true;
+        }
+    }
+
+    let mut child = command.args(&cmd[1..]).spawn().map_err(|error| {
+        format!(
+            "{} ({}): {error}. install: {}",
+            harness.label,
+            cmd.join(" "),
+            harness.install
+        )
+    })?;
+
+    let stdin = child.stdin.take().ok_or("0 stdin")?;
+    let stdout = child.stdout.take().ok_or("0 stdout")?;
+    let tail = stderr_tail(child.stderr.take().ok_or("0 stderr")?);
     let conn = crate::engine::acp::start(stdin, stdout, tail, setup, spec.agent.name.clone(), tx);
 
     Ok(Session {

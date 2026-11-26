@@ -48,6 +48,9 @@ pub(crate) struct Setup {
     /// The harness name (status rows) and the agent's codehead MCP servers.
     pub harness: String,
     pub servers: Vec<super::servers::Server>,
+    /// The MCP servers go in the harness's own config file (`OpenCode` on an endpoint's model:
+    /// `codemode: false`, which ACP cannot say): 0 servers in `session/new`.
+    pub mcp_in_config: bool,
 }
 
 struct State {
@@ -204,7 +207,11 @@ pub(crate) fn agent_mode(mode: &str, result: &Value) -> Option<(String, bool)> {
 
 /// `mcpServers`: codehead's own, then the agent's servers the harness can run (HTTP, SSE: its
 /// `mcpCapabilities`); the rest: (server, why).
-fn mcp_servers(setup: &Setup, http: bool, sse: bool) -> (Value, Vec<(String, String)>) {
+pub(crate) fn mcp_servers(setup: &Setup, http: bool, sse: bool) -> (Value, Vec<(String, String)>) {
+    if setup.mcp_in_config {
+        return (json!([]), Vec::new());
+    }
+
     let (cmd, args, env) = &setup.mcp;
     let own = json!({"name": "codehead", "command": cmd, "args": args, "env": env.iter().map(|(key, value)| json!({"name": key, "value": value})).collect::<Vec<_>>()});
     let (more, errors) = super::servers::acp_config(&setup.servers, http, sse);

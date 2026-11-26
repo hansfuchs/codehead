@@ -1,7 +1,7 @@
 //! A side job on an OpenAI-compatible server (`POST <endpoint>/chat/completions`): Ollama,
 //! LM Studio, vLLM, llama.cpp, any hosted one. Over `curl` (as the rest of codehead's HTTP).
-//! The key: `$CODEHEAD_API_KEY` (unset: 0 key, as local servers want), in a 0600 file for curl,
-//! never on the command line.
+//! The key: `$CODEHEAD_API_KEY_<NAME>`, else `$CODEHEAD_API_KEY` (unset: 0 key, as local servers
+//! want), in a 0600 file for curl, never on the command line.
 
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
@@ -16,7 +16,7 @@ const MAX_SECONDS: &str = "600";
 
 pub(super) fn ask(endpoint: &str, model: &str, ask: &Ask) -> Result<String, String> {
     let body = body(model, ask).to_string();
-    let header = key_file()?;
+    let header = key_file(endpoint)?;
     let mut command = Command::new("curl");
 
     command
@@ -102,12 +102,9 @@ pub(super) fn content(out: &str) -> Result<String, String> {
         .ok_or_else(|| "0 choices in the answer".into())
 }
 
-/// `$CODEHEAD_API_KEY` as a curl header file (0600). None: 0 key set.
-fn key_file() -> Result<Option<std::path::PathBuf>, String> {
-    let Some(key) = std::env::var("CODEHEAD_API_KEY")
-        .ok()
-        .filter(|key| !key.trim().is_empty())
-    else {
+/// The key of ENDPOINT (`engine::endpoints::key`) as a curl header file (0600). None: 0 key.
+fn key_file(endpoint: &str) -> Result<Option<std::path::PathBuf>, String> {
+    let Some(key) = crate::engine::endpoints::key(endpoint) else {
         return Ok(None);
     };
 

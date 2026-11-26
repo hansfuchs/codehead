@@ -29,3 +29,24 @@ fn parse_keeps_known_files_critical_first() {
     assert_eq!((findings[0].title.as_str(), findings[0].line), ("t2", 1));
     assert_eq!(as_comment(&findings[1]), "[minor] t1: b1");
 }
+
+/// Live: `CODEHEAD_REVIEW`=<spec> `CODEHEAD_REVIEW_DIR`=<repo> cargo test `review_live` -- --ignored --nocapture
+#[test]
+#[ignore = "requires a live reviewer"]
+fn review_live() {
+    let dir = std::path::PathBuf::from(std::env::var("CODEHEAD_REVIEW_DIR").unwrap());
+    let changes = crate::domain::changes::load(&dir).unwrap();
+    let by = crate::engine::side_jobs::runner(crate::engine::side_jobs::Job::Review)
+        .unwrap()
+        .expect("a reviewer");
+    let review = run("review-live-0000", &dir, &changes.files, &by).unwrap();
+
+    for finding in &review.findings {
+        println!(
+            "{}:{} [{}] {}: {}",
+            finding.file, finding.line, finding.severity, finding.title, finding.body
+        );
+    }
+
+    let _ = std::fs::remove_dir_all(crate::engine::store::thread_dir("review-live-0000"));
+}

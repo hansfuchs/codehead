@@ -3,7 +3,8 @@
 //!   (`claude-agent-acp`) where installed; else the aliases with their exact ids, then the ids.
 //! - Codex: `~/.codex/models_cache.json` (the codex CLI's server list: models of the picker,
 //!   by priority). The CLI refreshes it; codehead runs the same CLI (`codex app-server`).
-//! - `OpenCode`: `opencode models`, else an ACP probe.
+//! - `OpenCode`: the models of the OpenAI-compatible endpoints that answer (`engine::endpoints`),
+//!   then `opencode models`, else an ACP probe.
 //! - Other ACP harnesses: a probe: the ACP command, `initialize`, `session/new` in a temp dir,
 //!   the models of the session (config option `model`, else `models.availableModels`), kill.
 //!
@@ -149,11 +150,41 @@ pub(crate) fn read(harness: &str) -> Result<Vec<Model>, String> {
                 Ok(cached)
             }
         }
-        ("opencode", _) => match run(&["opencode".into(), "models".into()], TIMEOUT).map(|text| lines(&text)) {
-            Ok(models) if !models.is_empty() => Ok(models),
-            _ => probe(),
-        },
+        ("opencode", _) => {
+            let own = match run(&["opencode".into(), "models".into()], TIMEOUT).map(|text| lines(&text)) {
+                Ok(models) if !models.is_empty() => Ok(models),
+                _ => probe(),
+            };
+
+            with_endpoints(own)
+        }
         _ => probe(),
+    }
+}
+
+/// OWN (`OpenCode`'s models) and the models of every endpoint that answers
+/// (`engine::endpoints`): `<endpoint>/<model>`, which codehead gives `OpenCode` as a provider.
+fn with_endpoints(own: Result<Vec<Model>, String>) -> Result<Vec<Model>, String> {
+    let served: Vec<Model> = crate::engine::endpoints::all()
+        .iter()
+        .flat_map(|endpoint| {
+            crate::engine::endpoints::models(endpoint)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|id| Model {
+                    id: format!("{}/{id}", endpoint.name),
+                    name: format!("{} · {}", endpoint.name, endpoint.url),
+                })
+        })
+        .collect();
+
+    match own {
+        Ok(mut models) => {
+            models.splice(0..0, served);
+            Ok(models)
+        }
+        Err(_) if !served.is_empty() => Ok(served),
+        Err(error) => Err(error),
     }
 }
 
@@ -280,10 +311,12 @@ pub(crate) fn spawn(
     cmd: &[String],
     dir: &std::path::Path,
     stdin: bool,
+    envs: &[(String, String)],
 ) -> Result<(Child, mpsc::Receiver<String>), String> {
     let (bin, args) = cmd.split_first().ok_or("empty command")?;
     let mut child = Command::new(bin)
         .args(args)
+        .envs(envs.iter().map(|(key, value)| (key, value)))
         .current_dir(dir)
         .stdin(if stdin { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
@@ -313,7 +346,7 @@ fn read_model_lines(out: std::process::ChildStdout, tx: &mpsc::Sender<String>) {
 
 /// Stdout of CMD (max. TIMEOUT); the process goes in every case.
 fn run(cmd: &[String], timeout: Duration) -> Result<String, String> {
-    let (child, rx) = spawn(cmd, &std::env::temp_dir(), false)?;
+    let (child, rx) = spawn(cmd, &std::env::temp_dir(), false, &[])?;
     let deadline = Instant::now() + timeout;
     let mut out = String::new();
 
@@ -365,7 +398,7 @@ pub(crate) fn acp(cmd: &[String], timeout: Duration) -> Result<Vec<Model>, Strin
     let dir = std::env::temp_dir().join(format!("codehead-models-{}", std::process::id()));
 
     std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
-    let (mut child, rx) = spawn(cmd, &dir, true)?;
+    let (mut child, rx) = spawn(cmd, &dir, true, &[])?;
     let mut stdin = child.stdin.take();
     let deadline = Instant::now() + timeout;
 

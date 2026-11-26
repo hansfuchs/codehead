@@ -103,6 +103,7 @@ fn session_state(
         preamble: String::new(),
         harness: "opencode".into(),
         servers: Vec::new(),
+        mcp_in_config: false,
     };
     let mut state = state(stdin, setup, "ada".into(), tx);
 
@@ -211,6 +212,7 @@ fn branch_state(
         preamble: preamble.into(),
         harness: "opencode".into(),
         servers: Vec::new(),
+        mcp_in_config: false,
     };
 
     (state(stdin, setup, "ada".into(), tx), lines, rx)
@@ -297,4 +299,23 @@ fn modes_map_to_the_agents_own_where_it_lists_a_match() {
 
     assert_eq!(agent_mode("plan", &options), Some(("architect".into(), true)));
     assert_eq!(agent_mode("supervised", &options), Some(("ask".into(), true)));
+}
+
+#[test]
+fn a_model_switch_logs_the_new_model() {
+    let (mut state, _lines, rx) = session_state(true, "opencode/free");
+
+    state.setup.model = Some("llamacpp/local-model".into());
+    state.reply(Pending::Model, &json!({"result": {}})).unwrap();
+
+    let models: Vec<String> = rx
+        .try_iter()
+        .filter_map(|(_, out)| match out {
+            Out::Event(Kind::Session { model, .. }) => Some(model),
+            _ => None,
+        })
+        .collect();
+
+    assert_eq!(models, ["llamacpp/local-model"]);
+    assert_eq!(state.usage.model, "llamacpp/local-model");
 }

@@ -24,6 +24,7 @@ review = ""                           # $CODEHEAD_REVIEW
 commit = ""                           # $CODEHEAD_COMMIT
 handoff = ""                          # $CODEHEAD_HANDOFF
 workers = ""                          # $CODEHEAD_WORKERS
+endpoints = ""                        # $CODEHEAD_ENDPOINTS: name=url, … (OpenAI-compatible servers)
 editor = "auto"                      # $CODEHEAD_EDITOR
 
 [keys]
@@ -64,6 +65,7 @@ output = 10.0
 | `commit` | the default agent's harness | Side job: commit message drafts of `> ship` and the changes view |
 | `handoff` | the default agent's harness | Side job: `> handoff` documents, `> compact` summaries, reads of earlier threads |
 | `workers` | the default agent's harness | Side job: the `workers` MCP tool (needs a harness: it reads files) |
+| `endpoints` | the presets `llamacpp`, `ollama`, `lmstudio`, `vllm` | more OpenAI-compatible servers: `name=url, …`; side jobs `api:<name>:<model>`, OpenCode agents `<name>/<model>`. See [endpoints](/docs/concepts/models/#endpoints-openai-compatible-servers) |
 | `harness.<name>.side` | Claude: `haiku`; others: a cheap model of the harness's list, else its default | the model of side jobs on that harness |
 | `rank` | unset | Old name of `classify`, read when `classify` is unset |
 | `ports` | `auto` | Dev servers: `auto` (portless when it is on PATH), `portless`, or `block` (only the `$CODEHEAD_PORT` block). With portless, agents run `portless run <command>` and each worktree gets `https://<branch tail>.<app>.localhost` |
