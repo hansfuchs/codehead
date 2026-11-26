@@ -7,8 +7,8 @@
 //! just lab print shape 72 34                          # 1 moai frame as ANSI text (mode w h [yaw])
 //! ```
 //!
-//! Tabs: avatars (regi › catalog, float · geo › solid, outline · experiments › monolith, critters,
-//! frogs, mushrooms) · experiments (loaders, monolith, big, tokens).
+//! Tabs: avatars (regi › catalog, float · geo › solid, outline · experiments › monolith, frogs,
+//! mushrooms) · experiments (loaders, monolith, big, tokens).
 //! Keys: ↑↓ row (tab bars, filters, page) · ←→ change the row · tab next page · s status · p spawn ·
 //! e eyes · f float speed · c colors · space pause · esc tabs · q quit
 
@@ -125,17 +125,16 @@ fn main() -> std::io::Result<()> {
     res
 }
 
-/// Every sprite of a species category, every frame: sprites <monolith|critters|frogs|mushrooms>.
+/// Every sprite of a species category, working at 0, 0.6, 1.2 s: sprites <monolith|frogs|mushrooms>.
 fn print_sprites(args: &[String]) {
     let cat = match args.first().map(String::as_str) {
         Some("monolith") => species::Category::Monolith,
-        Some("critters") => species::Category::Critters,
         Some("mushrooms") => species::Category::Mushrooms,
         _ => species::Category::Frogs,
     };
-    for sp in cat.all().iter().step_by(if cat.patterned() { regi::PATTERNS.len() } else { 1 }) {
-        println!("{}", sp.name);
-        let frames: Vec<Vec<Cell>> = (0..sp.frames.len()).map(|f| species::render_frame(sp, f)).collect();
+    for sp in cat.all() {
+        println!("{} · {}", sp.name, sp.about);
+        let frames = species::preview(sp);
         for row in 0..4 {
             let line: Vec<String> = frames.iter().map(|cells| cells[row * 7..row * 7 + 7].iter().map(|c| c.ch).collect()).collect();
             println!("  {}", line.join("   "));

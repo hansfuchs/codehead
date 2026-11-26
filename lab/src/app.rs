@@ -153,7 +153,6 @@ impl App {
             "avatars/geo/solid" => Source::Cat(Cat::Geo),
             "avatars/geo/outline" => Source::Cat(Cat::GeoB),
             "avatars/experiments/monolith" => Source::Species(Category::Monolith),
-            "avatars/experiments/critters" => Source::Species(Category::Critters),
             "avatars/experiments/frogs" => Source::Species(Category::Frogs),
             "avatars/experiments/mushrooms" => Source::Species(Category::Mushrooms),
             _ => return None,
