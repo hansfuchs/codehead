@@ -46,6 +46,10 @@ is installed and the command codehead runs.
   and runs `portless trust` once (its local CA in the OS trust store; may ask for your password).
 - **yazi**: the file browser (menu → yazi, files view `ctrl+.`); the install script installs it (brew,
   else `cargo binstall`).
+- **rtk**: filters tool output (tests, git, ls, …) before it reaches an agent's context: fewer
+  tokens per tool call. The install script offers `rtk init` for each harness on PATH (`-g`,
+  `--codex`, `--opencode`, `--agent cursor`, …); codehead calls the `rtk` binary, never bundles
+  it. Install: [rtk-ai/rtk](https://github.com/rtk-ai/rtk).
 - **claude** (Claude Code), logged in: the changes view order (`rank`), the reviewer (`review`),
   commit message drafts and `> handoff`, also when the agents run on other harnesses.
 - **gh**, logged in: pull requests and CI in the changes view (`O`, `F`, `M`); the install

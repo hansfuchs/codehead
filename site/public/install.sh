@@ -74,6 +74,45 @@ latest_tag() {
   esac
 }
 
+# The `rtk init` flags of harness binary $1 (empty: rtk has 0 hook for it).
+rtk_flags() {
+  case "$1" in
+    claude) echo "-g" ;;
+    codex) echo "-g --codex" ;;
+    opencode) echo "-g --opencode" ;;
+    cursor-agent) echo "-g --agent cursor" ;;
+    pi) echo "-g --agent pi" ;;
+    omp) echo "-g --agent omp" ;;
+    hermes) echo "--agent hermes" ;;
+    kimi) echo "--agent kimi" ;;
+  esac
+}
+
+setup_rtk() {
+  # another project named rtk exists: the real one answers `rtk gain`
+  if ! command -v rtk >/dev/null 2>&1 || ! rtk gain >/dev/null 2>&1; then
+    say "rtk not found: fewer tokens per tool call (https://github.com/rtk-ai/rtk):"
+    say "  curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh"
+    say "  then run this installer again"
+    return 0
+  fi
+  if ! (: </dev/tty) 2>/dev/null; then
+    warn "0 terminal: run 'rtk init -g' (and --codex, --opencode, …) per harness later"
+    return 0
+  fi
+  for h in claude codex opencode cursor-agent pi omp hermes kimi; do
+    command -v "$h" >/dev/null 2>&1 || continue
+    flags=$(rtk_flags "$h")
+    printf '  rtk init %s (filter tool output for %s)? [Y/n] ' "$flags" "$h" >/dev/tty
+    read -r answer </dev/tty || answer=n
+    # shellcheck disable=SC2086 # $flags: 1-3 words, split on purpose
+    case "$answer" in
+      n|N|no) say "rtk: $h skipped" ;;
+      *) if rtk init $flags </dev/tty >/dev/tty 2>&1; then good "rtk: $h"; else warn "rtk init $flags failed"; fi ;;
+    esac
+  done
+}
+
 install_codehead() {
   need curl tar uname mktemp awk
   [ "$(id -u)" -ne 0 ] || fail "run as your own user: the binary goes into your home"
@@ -155,6 +194,10 @@ install_codehead() {
       warn "0 terminal: run 'portless trust' once for https://*.localhost"
     fi
   fi
+
+  # rtk: filters tool output (tests, git, ls, …) before it reaches the agent's context. codehead
+  # calls the rtk binary, never vendors it: `rtk init` per harness on PATH, after a yes.
+  setup_rtk
 
   # yazi: the file browser of the thread view (ctrl+y, files view y)
   if command -v yazi >/dev/null 2>&1; then
