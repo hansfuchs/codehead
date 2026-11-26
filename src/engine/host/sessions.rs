@@ -81,6 +81,8 @@ impl Host {
         };
         let session = harness::spawn(&spec, self.harness_tx.clone())?;
 
+        log_prefix(agent, &system, self);
+
         self.sessions.insert(
             agent.to_string(),
             Live {
@@ -164,6 +166,17 @@ fn undelivered(agent: &str, error: String, host: &mut Host) {
     host.log(Some(agent), Kind::Error { message: error });
 }
 
+/// The sizes of codehead's prefix of a new session: the token report reads them.
+fn log_prefix(agent: &str, system: &str, host: &Host) {
+    host.log(
+        Some(agent),
+        Kind::Prefix {
+            system: system.len() as u64,
+            tools: crate::engine::mcp::schema_bytes() as u64,
+        },
+    );
+}
+
 fn remove_idle_session(agent: &str, host: &mut Host) {
     if let Some(mut live) = host.sessions.remove(agent) {
         live.session.kill();
@@ -176,7 +189,13 @@ fn prepend_edits(agent: &str, text: &mut String, host: &mut Host) -> Result<(), 
         let dir = host.thread()?.work_dir();
 
         if let Some(edits) = crate::engine::edits::turn_start(&host.id, &dir, agent, others) {
-            host.log(Some(agent), Kind::Edits { summary: edits.summary });
+            host.log(
+                Some(agent),
+                Kind::Edits {
+                    summary: edits.summary,
+                    size: edits.text.len() as u64,
+                },
+            );
             *text = format!("{}\n\n{text}", edits.text);
         }
     }

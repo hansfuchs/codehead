@@ -462,6 +462,15 @@ pub(crate) enum Kind {
     /// (1 line: who, files, line ranges).
     Edits {
         summary: String,
+        /// Bytes of the note the agent got (0: older events).
+        #[serde(default, skip_serializing_if = "crate::domain::serialization::is_default")]
+        size: u64,
+    },
+    /// A harness session of the agent started (new or resumed): bytes of codehead's part of its
+    /// system prompt and of the codehead MCP tool schemas. The token report reads them.
+    Prefix {
+        system: u64,
+        tools: u64,
     },
     /// The owner ran COMMAND in the thread's worktree (shell mode, `!` in the prompt): its
     /// OUTPUT (stdout and stderr, cut to 16 KB), its exit CODE (-1: 0 code, a signal / timeout),

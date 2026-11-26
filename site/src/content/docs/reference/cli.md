@@ -8,6 +8,7 @@ codehead
 codehead [-a agent[,agent…]] [-b branch] [-c] [-n] [title...]
 codehead --view <thread>
 codehead --cost <thread>
+codehead --tokens <thread>
 codehead ctl <thread> '<json>'
 codehead setup [--dry]
 codehead --version
@@ -24,6 +25,7 @@ codehead --update
 | `title...` | prefills the title |
 | `--view <thread>` | the thread view of a thread (id or a unique prefix) |
 | `--cost <thread>` | the cost box of a thread, full screen |
+| `--tokens <thread>` | the token report of a thread, see [threads](/docs/concepts/threads/#token-report) |
 | `ctl <thread> '<json>'` | 1 command to a thread's host, see [threads](/docs/concepts/threads/#scripting) |
 | `setup [--dry]` | the setup wizard, full screen: harnesses, home repo, crew, a tutorial in a sandbox (scripted agents, 0 tokens; your threads, agents and settings stay untouched), next steps. `--dry`: every screen, 0 writes |
 | `-V`, `--version` | print the version |

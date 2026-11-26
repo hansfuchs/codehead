@@ -74,6 +74,7 @@ fn prompt_command(view: &mut View) -> bool {
         Some(crate::features::prompt_input::command::Action::Handoff) => view.handoff(),
         Some(crate::features::prompt_input::command::Action::Reload) => view.reload_sessions(),
         Some(crate::features::prompt_input::command::Action::Flow) => prompt_flow(view),
+        Some(crate::features::prompt_input::command::Action::Tokens) => view.token_report(),
         None => {}
     }
 

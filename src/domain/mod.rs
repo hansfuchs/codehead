@@ -35,3 +35,5 @@ pub(crate) mod sprites;
 pub(crate) mod drafts;
 
 pub(crate) mod serialization;
+
+pub(crate) mod token_report;

@@ -43,6 +43,8 @@ pub(crate) enum Action {
     Reload,
     /// The flow box of the agent a message goes to now, on the flows (change / set its flow).
     Flow,
+    /// The token report of the thread into its log.
+    Tokens,
 }
 
 /// A dropdown of the open path.
@@ -61,8 +63,9 @@ const HANDOFF: usize = 3;
 const RELOAD: usize = 4;
 const FLOW: usize = 5;
 const SUB: usize = 6;
+const TOKENS: usize = 7;
 /// 1st level: name, what it does.
-const COMMANDS: [(&str, &str); 7] = [
+const COMMANDS: [(&str, &str); 8] = [
     ("mention", "path · name · url"),
     ("branch", "copy of this thread"),
     ("skills", "of the harnesses"),
@@ -70,6 +73,7 @@ const COMMANDS: [(&str, &str); 7] = [
     ("reload", "new harness sessions: MCP servers, settings"),
     ("flow", "set / change the flow of the agent a message goes to"),
     ("sub", "sub-thread: 0 history, same checkout, reports here"),
+    ("tokens", "where this thread's tokens go"),
 ];
 /// 2nd level of `mention`: kind, name, what goes into the text.
 const KINDS: [(Kind, &str, &str); 4] = [

@@ -32,7 +32,9 @@ never write over each other.
 ```
 
 Events: `prompt`, `text`, `thought`, `tool`, `tool_result`, `ask`, `answer`, `turn_start`, `turn_end`
-(cost, tokens, context), `session`, `status`, `join`, `leave`, `error`. The thread view and
+(cost, tokens, context), `session`, `prefix` (bytes of codehead's system prompt and MCP tool
+schemas per new harness session), `status`, `join`, `leave`, `error`, `edits` (with the note's
+bytes). The thread view and
 the cost box read only this log; `$CODEHEAD_HOME` moves the whole folder.
 
 ## Messages
@@ -140,6 +142,25 @@ codehead adds exact facts (branch, directory, ports, uncommitted files, last com
 thread keeps the worktree, branch, ports and agents, starts fresh sessions (any harness), and
 opens with the document as its prompt draft: edit it, add the next goal, send. `thread.json`
 `parent` names the old thread.
+
+## Token report
+
+The `>` command **tokens** (or `codehead --tokens <thread>`) posts a report into the thread:
+where its input tokens go, per agent and for the thread. The agents never get it.
+
+| Row | What |
+| --- | --- |
+| codehead prompt | codehead's part of the system prompt |
+| codehead tools | the codehead MCP tool schemas |
+| codehead notices | edits notes, flow steps (messages and `flow_step` replies) |
+| messages | messages of the owner and of other agents |
+| tool output | tool results (the log keeps 4 KB of each: a lower bound) |
+| model text | agent text and tool call input (input again on the next model call) |
+| harness + rest | measured input the rows above do not explain: the harness's own prompt and tools, thinking |
+
+Measured: each turn's input (fresh + cache read + cache write) and output. Estimated (4 bytes =
+1 token): each row's `added` tokens, and `billed`: added × the model calls while it is in the
+context (1 call per tool call + 1 per turn; a compaction empties the history rows).
 
 ## Sub-threads
 

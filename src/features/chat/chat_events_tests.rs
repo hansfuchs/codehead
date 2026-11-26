@@ -96,12 +96,14 @@ fn the_edits_note_is_1_row_cut_with_an_ellipsis() {
             Some("ada"),
             Kind::Edits {
                 summary: format!("owner: {long}"),
+                size: 0,
             },
         ));
         thread.push(&ev(
             Some("bob"),
             Kind::Edits {
                 summary: "owner: a.rs:4".into(),
+                size: 0,
             },
         ));
         let dump = text(&draw(&thread, look, 60, &Colors::new(), &[], &fold, &Picker::default()));
@@ -127,6 +129,7 @@ fn assert_other_notes_wrap(fold: Fold<'_>, long: &str) {
         Some("ada"),
         Kind::Edits {
             summary: format!("owner: {long}"),
+            size: 0,
         },
     ));
     thread.push(&ev(

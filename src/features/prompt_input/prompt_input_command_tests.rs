@@ -178,8 +178,15 @@ fn branch_only_with_a_thread_and_skills_insert_their_name() {
 
     assert_eq!(
         super::menu(Level::Commands, "", &command),
-        [MENTION, BRANCH, SKILLS, HANDOFF, RELOAD, FLOW, SUB]
+        [MENTION, BRANCH, SKILLS, HANDOFF, RELOAD, FLOW, SUB, TOKENS]
     );
+
+    // `>tok` enter: the token report action
+    ta.set_text(">tok");
+    ta.move_end();
+
+    assert!(key(&mut command, &mut ta, KeyCode::Enter));
+    assert_eq!((ta.text().as_str(), command.action.take()), ("", Some(Action::Tokens)));
 
     // `>su` enter: `>sub ` stays, 0 action (the send starts the sub-thread)
     ta.set_text(">su");

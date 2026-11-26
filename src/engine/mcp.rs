@@ -11,6 +11,11 @@ fn tools() -> Value {
     serde_json::from_str(include_str!("mcp_tools.json")).expect("valid MCP tool definitions")
 }
 
+/// Bytes of the tool schemas a session gets (minified JSON, as harnesses pass them on).
+pub(crate) fn schema_bytes() -> usize {
+    tools().to_string().len()
+}
+
 fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Result<String, String> {
     match name {
         "send" => send_message(thread, agent, args),

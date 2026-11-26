@@ -1,0 +1,397 @@
+//! `> tokens` / `codehead --tokens ID`: where a thread's input tokens go. Measured: each turn's
+//! input (fresh + cache read + cache write) and output. Estimated (4 bytes = 1 token): each
+//! part's size from the log, billed once per model call while it is in the context. The rest of
+//! the measured input: the harness (its own system prompt, its tools, thinking, cut tool output).
+
+use std::collections::HashMap;
+use std::fmt::Write as _;
+
+use crate::engine::store::{Event, Kind, Thread};
+
+/// Bytes per token of the estimate.
+const BYTES_PER_TOKEN: u64 = 4;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Part {
+    /// codehead's part of the system prompt.
+    System,
+    /// codehead's MCP tool schemas.
+    Tools,
+    /// Edits notes, flow steps (messages and `flow_step` replies).
+    Notices,
+    /// Messages of the owner and of other agents.
+    Prompts,
+    ToolOutput,
+    /// Agent text and tool call input: the model's output, input again on the next call.
+    ModelText,
+}
+
+pub(crate) const PARTS: [Part; 6] = [
+    Part::System,
+    Part::Tools,
+    Part::Notices,
+    Part::Prompts,
+    Part::ToolOutput,
+    Part::ModelText,
+];
+
+impl Part {
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Part::System => "codehead prompt",
+            Part::Tools => "codehead tools",
+            Part::Notices => "codehead notices",
+            Part::Prompts => "messages",
+            Part::ToolOutput => "tool output",
+            Part::ModelText => "model text",
+        }
+    }
+}
+
+/// Tokens of a part: added to the context (sum), billed (size × model calls in context).
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub(crate) struct Share {
+    pub added: u64,
+    pub billed: u64,
+}
+
+#[derive(Clone, Default, PartialEq, Debug)]
+pub(crate) struct AgentTokens {
+    pub agent: String,
+    pub turns: u64,
+    /// Model calls (estimated: 1 per tool call + 1 per turn).
+    pub calls: u64,
+    pub sessions: u64,
+    /// Measured input: fresh + cache read + cache write.
+    pub input: u64,
+    pub cache_read: u64,
+    pub output: u64,
+    pub shares: [Share; 6],
+    /// Context per part now (tokens): billed on each model call.
+    context: [u64; 6],
+    last_ctx: u64,
+}
+
+impl AgentTokens {
+    pub(crate) fn share(&self, part: Part) -> Share {
+        self.shares[index(part)]
+    }
+
+    /// Measured input the parts do not explain: the harness.
+    pub(crate) fn harness(&self) -> u64 {
+        self.input
+            .saturating_sub(self.shares.iter().map(|share| share.billed).sum())
+    }
+
+    /// codehead's billed input: prompt, tools, notices.
+    pub(crate) fn overhead(&self) -> u64 {
+        [Part::System, Part::Tools, Part::Notices]
+            .iter()
+            .map(|part| self.share(*part).billed)
+            .sum()
+    }
+
+    fn absorb(&mut self, agent: &AgentTokens) {
+        self.turns += agent.turns;
+        self.calls += agent.calls;
+        self.sessions += agent.sessions;
+        self.input += agent.input;
+        self.cache_read += agent.cache_read;
+        self.output += agent.output;
+
+        for (sum, share) in self.shares.iter_mut().zip(agent.shares) {
+            sum.added += share.added;
+            sum.billed += share.billed;
+        }
+    }
+
+    fn add(&mut self, part: Part, bytes: usize) {
+        let tokens = tokens(bytes as u64);
+
+        self.context[index(part)] += tokens;
+        self.shares[index(part)].added += tokens;
+    }
+
+    fn call(&mut self) {
+        self.calls += 1;
+
+        for (share, size) in self.shares.iter_mut().zip(self.context) {
+            share.billed += size;
+        }
+    }
+
+    /// A new harness session: codehead's prefix again (a resumed session keeps its history).
+    fn prefix(&mut self, system: u64, tools: u64) {
+        self.sessions += 1;
+        self.context[index(Part::System)] = tokens(system);
+        self.context[index(Part::Tools)] = tokens(tools);
+        self.shares[index(Part::System)].added += tokens(system);
+        self.shares[index(Part::Tools)].added += tokens(tools);
+    }
+
+    fn turn_end(&mut self, input: u64, cache_read: u64, cache_write: u64, output: u64, ctx: u64) {
+        self.call();
+        self.turns += 1;
+        self.input += input + cache_read + cache_write;
+        self.cache_read += cache_read;
+        self.output += output;
+
+        // the harness compacted: the history went, the prefix stays
+        if ctx > 0 && ctx < self.last_ctx / 2 {
+            self.context[Part::Notices as usize..].fill(0);
+        }
+
+        if ctx > 0 {
+            self.last_ctx = ctx;
+        }
+    }
+}
+
+#[derive(Clone, Default, PartialEq, Debug)]
+pub(crate) struct Report {
+    pub title: String,
+    pub agents: Vec<AgentTokens>,
+}
+
+impl Report {
+    pub(crate) fn total(&self) -> AgentTokens {
+        let mut total = AgentTokens {
+            agent: "thread".into(),
+            ..Default::default()
+        };
+
+        for agent in &self.agents {
+            total.absorb(agent);
+        }
+
+        total
+    }
+}
+
+fn index(part: Part) -> usize {
+    part as usize
+}
+
+pub(crate) fn tokens(bytes: u64) -> u64 {
+    bytes.div_ceil(BYTES_PER_TOKEN)
+}
+
+/// The report of THREAD from its EVENTS. FALLBACK: codehead's prefix (system, tools bytes) for
+/// sessions of older logs (0 `prefix` events).
+pub(crate) fn report(thread: &Thread, events: &[Event], fallback: (u64, u64)) -> Report {
+    let mut agents: Vec<AgentTokens> = Vec::new();
+    let mut tool_names: HashMap<String, String> = HashMap::new();
+    let has_prefix = events.iter().any(|event| matches!(event.kind, Kind::Prefix { .. }));
+    let fallback = (!has_prefix).then_some(fallback);
+
+    for event in events {
+        if let Kind::Prompt { to, text, .. } = &event.kind {
+            add_prompt(&mut agents, to, text);
+            continue;
+        }
+
+        let Some(name) = event.agent.as_deref() else {
+            continue;
+        };
+
+        let agent = agent_mut(&mut agents, name);
+
+        account(agent, &event.kind, &mut tool_names, fallback);
+    }
+
+    Report {
+        title: thread.title.clone(),
+        agents,
+    }
+}
+
+fn agent_mut<'a>(agents: &'a mut Vec<AgentTokens>, name: &str) -> &'a mut AgentTokens {
+    let i = agents.iter().position(|agent| agent.agent == name).unwrap_or_else(|| {
+        agents.push(AgentTokens {
+            agent: name.into(),
+            ..Default::default()
+        });
+        agents.len() - 1
+    });
+
+    &mut agents[i]
+}
+
+fn add_prompt(agents: &mut Vec<AgentTokens>, to: &[String], text: &str) {
+    for name in to {
+        agent_mut(agents, name).add(prompt_part(text), text.len());
+    }
+}
+
+fn prompt_part(text: &str) -> Part {
+    if text.contains("[codehead flow:") {
+        Part::Notices
+    } else {
+        Part::Prompts
+    }
+}
+
+/// FALLBACK: older logs: each new session gets this prefix.
+fn account(
+    agent: &mut AgentTokens,
+    kind: &Kind,
+    tool_names: &mut HashMap<String, String>,
+    fallback: Option<(u64, u64)>,
+) {
+    match kind {
+        Kind::Prefix { system, tools } => agent.prefix(*system, *tools),
+        Kind::Session { .. } => {
+            if let Some((system, tools)) = fallback {
+                agent.prefix(system, tools);
+            }
+        }
+        Kind::Edits { summary, size } => {
+            let bytes = if *size > 0 { *size as usize } else { summary.len() };
+
+            agent.add(Part::Notices, bytes);
+        }
+        Kind::Text { text } => agent.add(Part::ModelText, text.len()),
+        Kind::Tool { id, name, input } => {
+            agent.call();
+            agent.add(Part::ModelText, input.to_string().len());
+            tool_names.insert(id.clone(), name.clone());
+        }
+        Kind::ToolResult { id, output, .. } => {
+            let flow = tool_names.get(id).is_some_and(|name| name.ends_with("flow_step"));
+            let part = if flow { Part::Notices } else { Part::ToolOutput };
+
+            agent.add(part, output.len());
+        }
+        Kind::TurnEnd {
+            input,
+            output,
+            cache_read,
+            cache_write,
+            ctx,
+            ..
+        } => agent.turn_end(*input, *cache_read, *cache_write, *output, *ctx),
+        _ => {}
+    }
+}
+
+/// The report of thread ID as text, with the prefix each agent gets today. Older logs: today's
+/// codehead prefix of the lead.
+pub(crate) fn of_thread(id: &str) -> Result<String, String> {
+    let thread = crate::engine::store::load(id).ok_or_else(|| format!("0 thread {id}"))?;
+    let roster = crate::engine::roster::active();
+
+    let prompt_of = |name: &str| {
+        crate::engine::roster::get(name).map_or_else(String::new, |agent| {
+            crate::engine::harness::system_prompt(&agent, &thread, &roster)
+        })
+    };
+
+    let system = thread.lead().map_or(0, |lead| prompt_of(lead).len());
+    let tools = crate::engine::mcp::schema_bytes();
+    let events = crate::engine::store::events(id);
+    let mut text = render(&report(&thread, &events, (system as u64, tools as u64)));
+
+    let _ = writeln!(
+        text,
+        "\nprefix today: codehead tools {} tokens",
+        short(tokens(tools as u64))
+    );
+
+    for name in &thread.agents {
+        text.push_str(&prompt_sections(name, &prompt_of(name)));
+    }
+
+    Ok(text)
+}
+
+/// AGENT's codehead prompt: its tokens, per `# ` section.
+fn prompt_sections(agent: &str, prompt: &str) -> String {
+    let mut text = format!(
+        "codehead prompt of {agent}: {} tokens\n",
+        short(tokens(prompt.len() as u64))
+    );
+
+    for section in prompt.split("\n# ") {
+        let head = section.lines().next().unwrap_or_default();
+        let head: String = head.chars().take(40).collect();
+
+        let _ = writeln!(text, "  {:>6}  {head}", short(tokens(section.len() as u64)));
+    }
+
+    text
+}
+
+/// `12`, `3.4k`, `5.6M`.
+pub(crate) fn short(tokens: u64) -> String {
+    match tokens {
+        0..1_000 => tokens.to_string(),
+        1_000..1_000_000 => format!("{:.1}k", tokens as f64 / 1e3),
+        _ => format!("{:.1}M", tokens as f64 / 1e6),
+    }
+}
+
+/// The report as plain text: per agent (and the thread, 2+ agents) 1 table.
+pub(crate) fn render(report: &Report) -> String {
+    let mut text = format!(
+        "tokens: {}\n~ estimate: 4 bytes = 1 token; billed = size × model calls while in the context\n",
+        report.title
+    );
+
+    let mut tables: Vec<AgentTokens> = report.agents.iter().filter(|agent| agent.turns > 0).cloned().collect();
+
+    if tables.len() > 1 {
+        tables.push(report.total());
+    }
+
+    for agent in &tables {
+        text.push('\n');
+        text.push_str(&table(agent));
+    }
+
+    text
+}
+
+fn table(agent: &AgentTokens) -> String {
+    let turns = agent.turns.max(1);
+
+    let row = |label: &str, added: String, billed: u64| {
+        let share = if agent.input == 0 {
+            0.0
+        } else {
+            billed as f64 * 100.0 / agent.input as f64
+        };
+
+        format!(
+            "{label:<18}{added:>10}{:>12}{:>10}{share:>6.1}%\n",
+            short(billed),
+            short(billed / turns),
+        )
+    };
+
+    let mut text = format!(
+        "{} · {} turns · ~{} calls · {} sessions\n{:<18}{:>10}{:>12}{:>10}{:>7}\n",
+        agent.agent, agent.turns, agent.calls, agent.sessions, "part", "added", "billed", "per turn", "share"
+    );
+
+    for part in PARTS {
+        let share = agent.share(part);
+
+        text.push_str(&row(part.label(), short(share.added), share.billed));
+    }
+
+    text.push_str(&row("harness + rest", "-".into(), agent.harness()));
+    text.push_str(&row("codehead total", "-".into(), agent.overhead()));
+    let _ = writeln!(
+        text,
+        "measured: input {} (cache read {}) · output {}",
+        short(agent.input),
+        short(agent.cache_read),
+        short(agent.output)
+    );
+
+    text
+}
+
+#[cfg(test)]
+#[path = "token_report_tests.rs"]
+mod tests;

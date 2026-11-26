@@ -1,6 +1,6 @@
 use super::{
-    Action, BRANCH, COMMANDS, Command, ControlFlow, FLOW, HANDOFF, KINDS, Kind, Level, Pos, RELOAD, SUB, TextArea,
-    UnicodeWidthStr,
+    Action, BRANCH, COMMANDS, Command, ControlFlow, FLOW, HANDOFF, KINDS, Kind, Level, Pos, RELOAD, SUB, TOKENS,
+    TextArea, UnicodeWidthStr,
 };
 
 pub(super) fn reset(command: &mut Command) {
@@ -35,7 +35,7 @@ pub(super) fn menu(level: Level, query: &str, command: &Command) -> Vec<usize> {
         Level::Commands => COMMANDS
             .iter()
             .enumerate()
-            .filter(|(i, _)| !matches!(*i, BRANCH | HANDOFF | RELOAD | FLOW | SUB) || command.can_branch)
+            .filter(|(i, _)| !matches!(*i, BRANCH | HANDOFF | RELOAD | FLOW | SUB | TOKENS) || command.can_branch)
             .map(|(i, row)| (i, row.0))
             .collect(),
         _ => KINDS.iter().enumerate().map(|(i, row)| (i, row.1)).collect(),
@@ -127,29 +127,11 @@ pub(super) fn activate_command(ta: &mut TextArea, at: Pos, query: &str, command:
     command.cursor[0] = i;
 
     match i {
-        super::BRANCH => {
-            // the `>text` goes, the host branches the thread
+        super::BRANCH | super::HANDOFF | super::RELOAD | super::FLOW | super::TOKENS => {
+            // the `>text` goes, the host / view runs the command
             ta.replace_to_cursor(at, "");
             self::reset(command);
-            command.action = Some(Action::Branch);
-            return ControlFlow::Break(());
-        }
-        super::HANDOFF => {
-            ta.replace_to_cursor(at, "");
-            self::reset(command);
-            command.action = Some(Action::Handoff);
-            return ControlFlow::Break(());
-        }
-        super::RELOAD => {
-            ta.replace_to_cursor(at, "");
-            self::reset(command);
-            command.action = Some(Action::Reload);
-            return ControlFlow::Break(());
-        }
-        super::FLOW => {
-            ta.replace_to_cursor(at, "");
-            self::reset(command);
-            command.action = Some(Action::Flow);
+            command.action = Some(action_of(i));
             return ControlFlow::Break(());
         }
         super::SUB => {
@@ -182,5 +164,15 @@ pub(super) fn back(ta: &mut TextArea, at: Pos, query: &str, command: &mut Comman
 
     if !query.is_empty() {
         ta.replace_to_cursor(at, &crate::infra::config::command_key().to_string());
+    }
+}
+
+fn action_of(i: usize) -> Action {
+    match i {
+        BRANCH => Action::Branch,
+        HANDOFF => Action::Handoff,
+        RELOAD => Action::Reload,
+        TOKENS => Action::Tokens,
+        _ => Action::Flow,
     }
 }

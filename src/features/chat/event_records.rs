@@ -137,7 +137,7 @@ pub(super) fn record_flow(_thread: &mut Thread, event: &Event, _agent: String) {
     let Kind::Flow { .. } = &event.kind else { return };
 }
 pub(super) fn record_edits(thread: &mut Thread, event: &Event, agent: String) {
-    let Kind::Edits { summary } = &event.kind else {
+    let Kind::Edits { summary, .. } = &event.kind else {
         return;
     };
 

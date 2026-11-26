@@ -20,6 +20,7 @@ usage: codehead                    the thread updated last (0 threads: the start
        codehead [-a agent[,agent…]] [-b branch] [-c] [-n] [title...]
        codehead --view <thread>   thread view of a thread (id or id prefix)
        codehead --cost <thread>   cost box of a thread, full screen
+       codehead --tokens <thread> token report of a thread: where its input tokens go
        codehead --version         print the version
        codehead home [init]       what codehead keeps in the home repo; init: move agents, flows, servers, settings there
        codehead setup [--dry]     the setup wizard; --dry: every screen, 0 writes, then the list of what a real run does
@@ -301,6 +302,15 @@ fn sub() {
     }
 }
 
+fn print_token_report(id: &str) -> ! {
+    match crate::domain::token_report::of_thread(id) {
+        Ok(text) => print!("{text}"),
+        Err(error) => fail(&error, 1),
+    }
+
+    std::process::exit(0)
+}
+
 fn parse_option(args: &mut Args, it: &mut impl Iterator<Item = String>, rest: &mut Vec<String>, arg: String) {
     match arg.as_str() {
         "-h" | "--help" => {
@@ -317,6 +327,7 @@ fn parse_option(args: &mut Args, it: &mut impl Iterator<Item = String>, rest: &m
         "-b" => args.branch = Some(it.next().unwrap_or_else(|| fail("-b: value required", 2))),
         "-c" => args.copy = true,
         "--cost" => crate::features::cost::run(&it.next().unwrap_or_else(|| fail("--cost: thread id required", 2))),
+        "--tokens" => print_token_report(&it.next().unwrap_or_else(|| fail("--tokens: thread id required", 2))),
         "--view" => args.view = Some(it.next().unwrap_or_else(|| fail("--view: thread id required", 2))),
         "-n" => args.dry = true,
         "--" => {

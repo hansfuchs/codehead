@@ -62,6 +62,22 @@ impl View {
     /// `>reload`: the idle sessions of the thread's agents end; each agent's next message starts
     /// a new harness process (resumed: the conversation stays) with the MCP servers and settings
     /// of now. A busy agent: after its turn.
+    /// The token report into the thread's log as a shell block: the owner sees it, the agents
+    /// never get it (0 tokens).
+    pub(super) fn token_report(&mut self) {
+        if cfg!(test) {
+            return;
+        }
+
+        let (id, tx) = (self.id.clone(), self.tx.clone());
+
+        // a long log reads for a while: off the UI thread
+        std::thread::spawn(move || {
+            let toast = log_token_report(&id).err().map(|error| format!("tokens: {error}"));
+
+            let _ = toast.map(|text| tx.send(Msg::Toast(text)));
+        });
+    }
     pub(super) fn reload_sessions(&mut self) {
         let Some(thread) = store::load(&self.id) else { return };
         let (idle, busy): (Vec<String>, Vec<String>) = thread
@@ -173,4 +189,19 @@ fn reload_idle_sessions(idle: Vec<String>, busy: &[String], id: &str) -> String 
     }
 
     toast
+}
+
+fn log_token_report(id: &str) -> Result<(), String> {
+    let output = crate::domain::token_report::of_thread(id).unwrap_or_else(|error| error);
+    let event = store::Event::new(
+        None,
+        store::Kind::Shell {
+            command: "codehead --tokens".into(),
+            output,
+            code: 0,
+            dir: None,
+        },
+    );
+
+    store::append(id, &event)
 }

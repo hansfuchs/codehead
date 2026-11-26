@@ -317,6 +317,8 @@ fn record_event(thread: &mut Thread, event: &Event) {
         // an ended subagent runs again: a new `Sub` (same id); the old one keeps its report
         // and row, the rerun's end gets its own row
         Kind::SubResume { .. } => record_sub_resume(thread, event, agent),
+        // sizes for the token report: 0 chat rows
+        Kind::Prefix { .. } => {}
     }
 }
 
