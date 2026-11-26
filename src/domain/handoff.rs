@@ -262,9 +262,9 @@ pub(crate) fn draft_path(id: &str) -> std::path::PathBuf {
     store::thread_dir(id).join("draft.md")
 }
 
-/// The new thread after OLD: same place, branch, ports, agents; fresh sessions; DOC as its
-/// task and its prompt draft.
-pub(crate) fn start(old: &Thread, doc: &str) -> Result<Thread, String> {
+/// The new thread after OLD: same place, branch, ports, agents; fresh sessions; TASK its task,
+/// 0 prompt draft yet.
+fn create(old: &Thread, task: &str) -> Result<Thread, String> {
     let now = crate::engine::now_ms();
     let thread = Thread {
         id: crate::engine::new_id(),
@@ -276,7 +276,7 @@ pub(crate) fn start(old: &Thread, doc: &str) -> Result<Thread, String> {
                 .unwrap_or_default()
                 .trim_end_matches(" (cont.)")
         ),
-        task: doc.to_string(),
+        task: task.to_string(),
         created: now,
         updated: now,
         state: "open".into(),
@@ -293,7 +293,6 @@ pub(crate) fn start(old: &Thread, doc: &str) -> Result<Thread, String> {
     std::fs::create_dir_all(store::thread_dir(&thread.id)).map_err(|error| error.to_string())?;
     thread.save()?;
     carry_open_comments(&old.id, &thread.id);
-    std::fs::write(draft_path(&thread.id), format!("{doc}\n\n## Next\n\n")).map_err(|error| error.to_string())?;
 
     Ok(thread)
 }
@@ -308,6 +307,80 @@ fn carry_open_comments(old: &str, new: &str) {
     if !open.is_empty() {
         crate::domain::changes::write_comments(new, &open);
     }
+}
+
+/// Handoff documents on their way, per new thread: `None` while the model writes, the error
+/// when it failed. In-process: a restart forgets them (the thread keeps its facts).
+static WRITING: std::sync::Mutex<std::collections::BTreeMap<String, Option<String>>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// Where the document of new thread ID is.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Writing {
+    /// 0 document on its way.
+    Idle,
+    /// The model writes it.
+    Busy,
+    /// The model failed (the error, once).
+    Failed(String),
+}
+
+/// The new thread after OLD opens at once; the side model writes its document on a thread
+/// (then its prompt draft and its task). MODEL: the side model.
+pub(crate) fn start_writing(old: &Thread, model: String) -> Result<Thread, String> {
+    let thread = create(old, "")?;
+    let new = thread.id.clone();
+    let old = old.id.clone();
+
+    set_writing(&new, None);
+
+    if cfg!(test) {
+        return Ok(thread);
+    }
+
+    std::thread::spawn(move || {
+        let done = write(&old, &model).and_then(|doc| finish(&new, &doc));
+
+        match done {
+            Ok(()) => forget(&new),
+            Err(error) => set_writing(&new, Some(error)),
+        }
+    });
+
+    Ok(thread)
+}
+
+/// The document DOC of new thread ID: its task, its prompt draft.
+pub(crate) fn finish(id: &str, doc: &str) -> Result<(), String> {
+    let mut thread = store::load(id).ok_or_else(|| "thread gone".to_string())?;
+
+    thread.task = doc.to_string();
+    thread.save()?;
+    std::fs::write(draft_path(id), format!("{doc}\n\n## Next\n\n")).map_err(|error| error.to_string())
+}
+
+/// The state of the document of new thread ID (a failure: reported once).
+pub(crate) fn writing(id: &str) -> Writing {
+    let mut map = writing_map();
+
+    match map.get(id) {
+        None => Writing::Idle,
+        Some(None) => Writing::Busy,
+        Some(Some(_)) => map.remove(id).flatten().map_or(Writing::Idle, Writing::Failed),
+    }
+}
+
+/// The document of new thread ID landed: 0 wait.
+pub(crate) fn forget(id: &str) {
+    writing_map().remove(id);
+}
+
+fn set_writing(id: &str, error: Option<String>) {
+    writing_map().insert(id.to_string(), error);
+}
+
+fn writing_map() -> std::sync::MutexGuard<'static, std::collections::BTreeMap<String, Option<String>>> {
+    WRITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// A prompt draft of thread ID waiting for its view (read once).

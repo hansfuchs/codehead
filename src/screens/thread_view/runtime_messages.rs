@@ -7,10 +7,6 @@ impl Runtime {
         match message {
             Msg::Done(command, result) => self.command_done(command, result),
             Msg::Cost(snapshot) => self.view.cost_box.snap = Some(*snapshot),
-            Msg::AllThreads(all) => {
-                self.view.cost_box.all = Some(*all);
-                self.view.cost_box.all_reading = false;
-            }
             Msg::Shell(command, output, code, dir) => {
                 self.view.shell_done(command, output, code, &dir);
                 self.wake = true;
@@ -61,6 +57,8 @@ impl Runtime {
             && let Some(index) = self.view.prompt.pending.iter().rposition(|pending| pending.2.is_none())
         {
             let (text, ..) = self.view.prompt.pending.remove(index);
+
+            self.view.stream.dirty = true;
 
             self.view.prompt.input.set_text(&text);
             self.view.prompt.input.move_end();

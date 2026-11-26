@@ -96,7 +96,7 @@ pub(super) fn activate(ta: &mut TextArea, at: Pos, query: &str, command: &mut Co
             command.path.push(Level::Items(KINDS[i].0));
             command.load(KINDS[i].0);
         }
-        Level::Items(_) => {
+        Level::Items(kind) => {
             let Some(item) = command
                 .matched
                 .1
@@ -106,7 +106,9 @@ pub(super) fn activate(ta: &mut TextArea, at: Pos, query: &str, command: &mut Co
                 return;
             };
 
-            ta.replace_to_cursor(at, &format!("{} ", item.insert));
+            let text = super::mention_text(ta, at, kind, &item.insert);
+
+            ta.replace_to_cursor(at, &format!("{text} "));
             self::reset(command);
             return;
         }

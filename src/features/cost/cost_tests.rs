@@ -144,7 +144,7 @@ fn live_fetch() {
     let next = Next::default();
     let show = Show {
         next: &next,
-        expanded: Some(Expanded { all: None, scroll: 0 }),
+        expanded: Some(Expanded { scroll: 0 }),
     };
     let (buffer, text) = render(&snap, show, 76, 40, now());
 
@@ -246,24 +246,9 @@ fn the_expanded_box_shows_the_details_over_the_compact_rows() {
         to: vec!["amon".into()],
         chars: 400,
     };
-    let all = AllThreads {
-        threads: vec![ThreadCost {
-            id: "t1".into(),
-            title: "codehead v2".into(),
-            usd: 28.47,
-            tokens: 98_299,
-            turns: 9,
-        }],
-        usd: 40.0,
-        tokens: 200_000,
-        day_usd: 12.5,
-    };
     let show = Show {
         next: &next,
-        expanded: Some(Expanded {
-            all: Some(&all),
-            scroll: 0,
-        }),
+        expanded: Some(Expanded { scroll: 0 }),
     };
 
     let (_, text) = render(&snap, show, 62, 40, now);
@@ -279,9 +264,6 @@ fn the_expanded_box_shows_the_details_over_the_compact_rows() {
         "1 session · context 38.0k of 200.0k (19%)",
         "resets in 2h · next +0.2% · $2.00 per 1%",
         "@amon  ≥38.1k tok ~$0.38",
-        "all threads",
-        "$40.00 · 200.0k tok · last 24h $12.50",
-        "› ",
     ] {
         assert!(text.contains(want), "{want}:\n{text}");
     }
@@ -298,7 +280,6 @@ fn the_expanded_box_shows_the_details_over_the_compact_rows() {
 fn render_snapshot(now: u64) -> Snap {
     Snap {
         found: true,
-        id: "t1".into(),
         title: "codehead v2".into(),
         cost: 28.47,
         agents: vec![

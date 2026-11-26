@@ -47,18 +47,22 @@ fn panel_mouse_commit(view: &mut View, i: usize, shift: bool, ci: usize) {
     }
 }
 
-fn panel_mouse_file(view: &mut View, i: usize, shift: bool, fi: usize) -> Option<Act> {
+fn panel_mouse_file(view: &mut View, i: usize, shift: bool, fi: usize) -> Act {
     if shift && let Some(anchor) = view.scm.anchor {
         select_panel_range(view, i, anchor);
 
         view.scm.at = i;
-        return Some(Act::None);
+        return Act::None;
     }
 
     view.scm.at = i;
     view.scm.anchor = Some(i);
     view.jump_file(fi);
-    None
+
+    // the file's head takes the cursor, as a click on the head itself
+    view.scm.focus = false;
+
+    Act::None
 }
 
 fn select_panel_range(view: &mut View, i: usize, anchor: usize) {
@@ -191,11 +195,7 @@ fn panel_mouse_view(view: &mut View, event: MouseEvent) -> Act {
     let shift = event.modifiers.contains(KeyModifiers::SHIFT);
 
     match row {
-        Some(PRow::File(fi, _)) => {
-            if let Some(act) = panel_mouse_file(view, i, shift, fi) {
-                return act;
-            }
-        }
+        Some(PRow::File(fi, _)) => return panel_mouse_file(view, i, shift, fi),
         Some(PRow::Comment(ci)) => {
             view.scm.at = i;
             view.jump_comment(ci);

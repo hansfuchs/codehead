@@ -187,9 +187,12 @@ pub(super) struct DraftSelectionState {
     pub(super) draft_saved: String,
     /// The draft on screen was saved on purpose (ctrl+s): its file stays kept.
     pub(super) draft_kept: bool,
-    /// The other drafts (oldest first), and the open drafts dropdown: cursor, 1st row in view.
+    /// The other drafts (oldest first), and the open drafts dropdown: cursor, 1st row in view
+    /// (both among the drafts of the picked repo).
     pub(super) drafts: Vec<Draft>,
     pub(super) drafts_menu: Option<(usize, usize)>,
+    /// The drafts dropdown's repo tabs: "all", then each repo of a draft.
+    pub(super) drafts_repo: crate::ui::tab_group::TabGroup,
     /// Button of the drafts row under the cursor: 0 "view drafts (n)", 1 "save as draft".
     pub(super) draft_btn: usize,
     /// Drafts dropdown: a 1st d on this row (a 2nd d deletes the draft).

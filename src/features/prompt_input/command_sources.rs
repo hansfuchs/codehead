@@ -133,6 +133,34 @@ pub(crate) fn notes(root: &Path) -> Vec<Item> {
     items
 }
 
+/// Local branches of the repo that holds CWD: oldest commit first, the latest last.
+pub(super) fn branches(cwd: &Path) -> Vec<Item> {
+    let (_, out, _) = crate::domain::threads::git(
+        cwd,
+        &[
+            "for-each-ref",
+            "--sort=committerdate",
+            "--format=%(committerdate:unix) %(refname:short)",
+            "refs/heads",
+        ],
+    );
+
+    out.lines()
+        .filter_map(|line| line.trim().split_once(' '))
+        .map(|(time, name)| {
+            let time = time.parse().unwrap_or(0);
+
+            Item {
+                label: name.to_string(),
+                detail: age(time),
+                insert: name.to_string(),
+                time,
+                info: String::new(),
+            }
+        })
+        .collect()
+}
+
 /// Every thread: its name (1st line of the title). Oldest first.
 pub(super) fn threads() -> Vec<Item> {
     let mut items: Vec<Item> = crate::domain::threads::all_threads_lite()

@@ -40,7 +40,6 @@ type Limit = crate::engine::limits::Window;
 #[derive(Default, Clone)]
 pub(crate) struct Snap {
     found: bool,
-    id: String,
     title: String,
     cost: f64,
     agents: Vec<AgentRow>,
@@ -133,36 +132,16 @@ pub(crate) struct AgentUse {
     pub last_turn: u64,
 }
 
-/// 1 thread of the every-thread list: its id, title, $, tokens, turns.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct ThreadCost {
-    pub id: String,
-    pub title: String,
-    pub usd: f64,
-    pub tokens: u64,
-    pub turns: u64,
-}
-
-/// Every thread's cost (the expanded box's last section): the top 8, the sums, the last 24h.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct AllThreads {
-    pub threads: Vec<ThreadCost>,
-    pub usd: f64,
-    pub tokens: u64,
-    pub day_usd: f64,
-}
-
-/// What the box shows besides the snapshot: the next message, every thread's cost (expanded).
+/// What the box shows besides the snapshot: the next message, the expanded box.
 #[derive(Clone, Copy)]
 pub(crate) struct Show<'a> {
     pub next: &'a Next,
-    pub expanded: Option<Expanded<'a>>,
+    pub expanded: Option<Expanded>,
 }
 
-/// The expanded box: every thread's cost (None: still on its way), rows scrolled off its top.
+/// The expanded box: rows scrolled off its top.
 #[derive(Clone, Copy)]
-pub(crate) struct Expanded<'a> {
-    pub all: Option<&'a AllThreads>,
+pub(crate) struct Expanded {
     pub scroll: u16,
 }
 
@@ -190,7 +169,6 @@ pub(crate) use terminal::run;
 
 #[path = "cost_detail.rs"]
 mod detail;
-pub(crate) use detail::all_threads;
 
 #[cfg(test)]
 use data::{add_running, last_rate, last_window, of_harnesses};

@@ -26,9 +26,12 @@ pub(super) struct PromptState {
     pub(super) pending: Vec<(String, Instant, Option<String>)>,
 }
 
+/// The prompt's placeholder.
+pub(super) const PLACEHOLDER: &str = "message the thread · @name for someone else";
+
 impl PromptState {
     pub(super) fn new(id: &str, cwd: &Path, roster: &[crate::domain::agents::Agent]) -> Self {
-        let mut input = TextArea::new(false, "message the thread · @name for someone else");
+        let mut input = TextArea::new(false, PLACEHOLDER);
 
         input.style = Some(theme::text());
         let mut command = crate::features::prompt_input::command::Command::new(cwd);

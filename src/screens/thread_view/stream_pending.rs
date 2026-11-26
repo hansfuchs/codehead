@@ -1,11 +1,11 @@
-use super::{Duration, Line, Span, Style, View, chat, theme};
+use super::{Duration, Line, Style, View, chat, theme};
 impl View {
     pub(super) fn pending_rows(&self) -> Vec<Line<'static>> {
         let mut extra: Vec<Line<'static>> = Vec::new();
         let right = self.stream.look == chat::Look::Bubbles;
 
-        for (text, at, err) in &self.prompt.pending {
-            pending_message(self, &mut extra, right, text, *at, err.as_deref());
+        for (_, at, err) in &self.prompt.pending {
+            pending_message(&mut extra, right, *at, err.as_deref());
         }
 
         if let Some((new, old, _)) = &self.prompt.queued {
@@ -20,31 +20,8 @@ impl View {
     }
 }
 
-fn pending_message(
-    view: &View,
-    extra: &mut Vec<Line<'static>>,
-    right: bool,
-    text: &str,
-    at: std::time::Instant,
-    err: Option<&str>,
-) {
-    extra.push(Line::raw(""));
-
-    for line in text.lines().take(6) {
-        // `@name`: in the agent's color, as in the stream
-        let mut spans = crate::ui::markdown::mention_spans(line, theme::muted(), &view.agents.names);
-
-        let line = if right {
-            spans.push(Span::styled(" ▐", theme::muted()));
-            Line::from(spans).right_aligned()
-        } else {
-            spans.insert(0, Span::styled("▌ ", theme::muted()));
-            Line::from(spans)
-        };
-
-        extra.push(line);
-    }
-
+/// A sent message's status below its bubble (the bubble: in the stream, `append_pending`).
+fn pending_message(extra: &mut Vec<Line<'static>>, right: bool, at: std::time::Instant, err: Option<&str>) {
     let status = match err {
         Some(error) => Line::styled(
             format!("send failed: {error}  "),

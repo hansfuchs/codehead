@@ -189,6 +189,7 @@ impl DraftSelectionState {
             draft_kept: false,
             drafts: Vec::new(),
             drafts_menu: None,
+            drafts_repo: crate::ui::tab_group::TabGroup::default(),
             draft_btn: 0,
             draft_armed: None,
         }

@@ -158,6 +158,7 @@ fn read_event(view: &mut View, worktree: &mut bool, event: &store::Event) {
         view.prompt
             .pending
             .retain(|(sent, _, _)| !text.starts_with(sent.as_str()) && !sent.starts_with(text.as_str()));
+        view.stream.dirty = true;
     }
 
     if let (store::Kind::TurnEnd { .. }, Some((_, old, _))) = (&event.kind, &view.prompt.queued)

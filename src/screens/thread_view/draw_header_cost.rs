@@ -69,11 +69,6 @@ fn draw_cost(view: &mut View, frame: &mut Frame<'_>, cost: Rect, top: u16) {
         read_cost(view);
     }
 
-    // every thread's cost read ahead: the box expands at its full height at once
-    if view.cost_box.wants_all() {
-        read_all(view);
-    }
-
     view.cost_box.rect = cost;
 
     // expanded: drawn after the prompt (its frame shares the prompt's top line)
@@ -119,7 +114,6 @@ impl View {
         let show = crate::features::cost::Show {
             next: &next,
             expanded: Some(crate::features::cost::Expanded {
-                all: self.cost_box.all.as_ref(),
                 scroll: self.cost_box.scroll,
             }),
         };
@@ -160,7 +154,6 @@ fn draw_expanded(
     };
     let block = Block::bordered()
         .border_style(theme::line())
-        .title(Span::styled(" tokens ", theme::muted()))
         .title_bottom(Line::styled(" ctrl+o · click: close ", theme::muted()).right_aligned());
     let inner = Rect {
         x: outer.x + 2,
@@ -168,11 +161,31 @@ fn draw_expanded(
         ..block.inner(outer)
     };
 
+    // the bottom corners on the prompt's top line: junctions into it, 0 corner of its own
+    let bottom_row = outer.bottom() - 1;
+    let joins = [outer.x, outer.right() - 1].map(|x| junction(frame.buffer_mut()[(x, bottom_row)].symbol()));
+
     frame.render_widget(Clear, outer);
     frame.render_widget(block, outer);
     crate::features::cost::draw_in(frame, inner, snap, show);
 
+    for (x, join) in [outer.x, outer.right() - 1].into_iter().zip(joins) {
+        if let Some(join) = join {
+            frame.buffer_mut()[(x, bottom_row)].set_symbol(join);
+        }
+    }
+
     outer
+}
+
+/// The box's bottom corner over the prompt's line UNDER: the junction that joins both.
+fn junction(under: &str) -> Option<&'static str> {
+    match under {
+        "─" => Some("┴"),
+        "┌" | "╭" => Some("├"),
+        "┐" | "╮" => Some("┤"),
+        _ => None,
+    }
 }
 
 fn read_cost(view: &mut View) {
@@ -181,16 +194,5 @@ fn read_cost(view: &mut View) {
 
     std::thread::spawn(move || {
         let _ = tx.send(Msg::Cost(Box::new(crate::features::cost::snapshot(&id))));
-    });
-}
-
-/// Every thread's cost, off the UI thread (every log: up to MBs).
-fn read_all(view: &mut View) {
-    view.cost_box.all_reading = true;
-    view.cost_box.all_due = false;
-    let tx = view.tx.clone();
-
-    std::thread::spawn(move || {
-        let _ = tx.send(Msg::AllThreads(Box::new(crate::features::cost::all_threads())));
     });
 }

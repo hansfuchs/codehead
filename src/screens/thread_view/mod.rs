@@ -205,12 +205,21 @@ const MIN_HEADER_SCREEN: u16 = 24;
 const HANDOFF_CHARS: usize = 12_000;
 const WAVE: [&str; 4] = ["░▒▓", "▒▓▒", "▓▒░", "▒░▒"];
 
+/// The `> handoff` state of a view.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Handoff {
+    #[default]
+    Idle,
+    /// `> handoff` ran here: the new thread opens.
+    HandedOff,
+    /// This thread came from a handoff: its prompt waits for the document.
+    Waiting,
+}
+
 enum Msg {
     /// A command to the host ended: what it was, Err(why).
     Done(&'static str, Result<Value, String>),
     Cost(Box<crate::features::cost::Snap>),
-    /// Every thread's cost (the expanded tokens box).
-    AllThreads(Box<crate::features::cost::AllThreads>),
     /// The host logged events: read the tail.
     Wake,
     /// Live text of an agent (token chunk): (agent, text).
@@ -308,8 +317,8 @@ struct View {
 
     /// The thread's chain: the bar's label, `[` `]`.
     chain: chain::ChainState,
-    /// `> handoff`: the document on its way.
-    handing: Option<Receiver<Result<String, String>>>,
+    /// `> handoff`: ran (the new thread opens), or the prompt waits for this thread's document.
+    handoff: Handoff,
     /// `>branch`: the copy of the thread (its log: up to MBs) off the UI thread; its end opens it.
     forking: Option<Receiver<Result<store::Thread, String>>>,
 

@@ -367,6 +367,14 @@ fn ctrl_o_and_a_click_expand_the_tokens_box_over_the_chat_and_esc_closes_it() {
 
     key(&mut view, KeyCode::Char('o'), KeyModifiers::CONTROL);
     let expanded = screen(&mut view);
+    let joined = expanded
+        .lines()
+        .find(|line| line.contains("ctrl+o · click: close"))
+        .unwrap_or_default();
+
+    // the box's bottom corners join the prompt's top line; 0 label on top
+    assert!(joined.contains('┴') && joined.trim_end().ends_with('┤'), "{expanded}");
+    assert!(!expanded.contains(" tokens "), "{expanded}");
 
     assert!(
         view.cost_box.expanded && expanded.contains("ctrl+o · click: close"),
@@ -410,28 +418,4 @@ fn ctrl_e_opens_every_tool_run_only_with_an_empty_prompt() {
 
     // the prompt's line end, the runs stay open
     assert!(view.stream.all_runs);
-}
-
-#[test]
-fn the_tokens_box_opens_on_the_last_thread_list_at_its_full_height() {
-    let mut view = view("agentsbox-0008");
-    let list = crate::features::cost::AllThreads {
-        threads: vec![crate::features::cost::ThreadCost::default(); 3],
-        ..Default::default()
-    };
-
-    view.cost_box.snap = Some(crate::features::cost::Snap::default());
-    view.cost_box.all = Some(list.clone());
-    view.cost_box.all_reading = true;
-    key(&mut view, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    screen(&mut view);
-    let opened = view.cost_box.rect;
-
-    // the new read comes: the same rows, the same box
-    view.cost_box.all = Some(list);
-    view.cost_box.all_reading = false;
-    screen(&mut view);
-
-    assert!(view.cost_box.all.is_some(), "the list stays while a new read runs");
-    assert_eq!(view.cost_box.rect, opened);
 }

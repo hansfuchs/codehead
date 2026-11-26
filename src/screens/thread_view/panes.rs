@@ -223,6 +223,7 @@ impl View {
                 self.stream.back = 0;
                 self.bring_front(&to);
                 self.prompt.pending.push((text.clone(), Instant::now(), None));
+                self.stream.dirty = true;
                 self.host(
                     "send",
                     json!({"op": "prompt", "text": text, "to": to, "context": context}),

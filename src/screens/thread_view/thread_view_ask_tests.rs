@@ -167,12 +167,14 @@ fn single_pick_answers_with_space_enter_digits_or_a_click() {
     assert_eq!(answers(&view)[0]["answers"]["Which keys?"], "alpha");
 }
 
+/// A sent message the log does not show yet: in its bubble at once, its `@name` colored.
 #[test]
 fn a_pending_send_colors_its_mentions() {
     let (tx, _rx) = crate::infra::bus::channel();
     let mut view = View::new("asktest-0002", Path::new("/tmp"), "t", tx);
 
     view.agents.names = vec![("ada".into(), Color::Rgb(200, 10, 10))];
+    view.agents.colors.insert("ada".into(), Color::Rgb(200, 10, 10));
     view.prompt.pending.push(("@ada go on".into(), Instant::now(), None));
     let mut term = Terminal::new(TestBackend::new(60, 20)).unwrap();
 
@@ -189,6 +191,13 @@ fn a_pending_send_colors_its_mentions() {
 
     assert!((x..x + 4).all(|x| buf[(x, y)].fg == Color::Rgb(200, 10, 10)));
     assert_ne!(buf[(x + 5, y)].fg, Color::Rgb(200, 10, 10));
+
+    let row: String = (0..60u16).map(|x| buf[(x, y)].symbol().to_string()).collect();
+
+    assert!(
+        row.contains('│') || buf[(x, y)].bg != Color::Reset,
+        "a bubble, 0 bare text: {row}"
+    );
 }
 
 /// `>sub @agent task` + ctrl+enter: a sub-thread in the same checkout, 0 message to this

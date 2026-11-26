@@ -39,7 +39,11 @@ fn move_cursor(key: KeyEvent, ta: &mut TextArea, context: &MenuContext<'_>, comm
             .and_then(|&i| command.items.get(i))
     {
         let typed = format!("{}{query}", crate::infra::config::command_key());
-        let insert = item.insert.clone();
+
+        let insert = match super::level(depth, command) {
+            Level::Items(kind) => super::mention_text(ta, at, kind, &item.insert),
+            _ => item.insert.clone(),
+        };
 
         command.preview.show(ta, at, &typed, &insert);
     }

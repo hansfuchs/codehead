@@ -19,6 +19,7 @@ impl View {
         let logged = self.thread.items.len();
 
         append_live_text(self);
+        append_pending(self);
         let fold = chat::Fold {
             runs: &self.stream.open,
             all_runs: self.stream.all_runs,
@@ -60,6 +61,22 @@ fn append_live_text(view: &mut View) {
             ts: now,
             thoughts: Vec::new(),
             key: 0,
+        });
+    }
+}
+
+/// Sent messages the log does not show yet: owner messages at the end, drawn as the log's copy
+/// will be (0 jump when it comes).
+fn append_pending(view: &mut View) {
+    let now = crate::engine::now_ms();
+    let to = view.recipients();
+
+    for (text, sent, _) in &view.prompt.pending {
+        view.thread.items.push(chat::Item::Prompt {
+            from: "owner".into(),
+            to: to.clone(),
+            text: text.clone(),
+            ts: now.saturating_sub(sent.elapsed().as_millis() as u64),
         });
     }
 }

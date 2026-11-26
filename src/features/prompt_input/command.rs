@@ -1,8 +1,8 @@
 //! `>` in a prompt input: a command dropdown above the prompt box (never over it), filtered as the
 //! text after the `>` is typed. Levels, each a dropdown beside its parent (0 room beside: above them):
-//! - `mention` → kinds (files, notes, threads, artifacts) → the items of the kind: oldest on top,
-//!   the latest at the bottom and current; typed text: fuzzy matches, the best at the bottom.
-//!   enter / tab inserts the item (relative file path, note path, thread name, artifact url).
+//! - `mention` → kinds (files, notes, threads, artifacts, branches) → the items of the kind: oldest
+//!   on top, the latest at the bottom and current; typed text: fuzzy matches, the best at the
+//!   bottom. enter / tab inserts the item, quoted after its kind: `branch "perf/test"`.
 //! - `branch` (thread view): the thread copied into a new one, the view switches to it.
 //! - `skills` → the skills of the thread's harnesses, with their description; enter inserts `/name`.
 //!
@@ -32,6 +32,7 @@ pub(crate) enum Kind {
     Notes,
     Threads,
     Artifacts,
+    Branches,
     Skills,
 }
 
@@ -91,11 +92,12 @@ const COMMANDS: [(&str, &str); 11] = [
     ("split", "read-only workers explore, the agent writes"),
 ];
 /// 2nd level of `mention`: kind, name, what goes into the text.
-const KINDS: [(Kind, &str, &str); 4] = [
+const KINDS: [(Kind, &str, &str); 5] = [
     (Kind::Files, "files", "relative path"),
     (Kind::Notes, "notes", "path"),
     (Kind::Threads, "threads", "name"),
     (Kind::Artifacts, "artifacts", "url"),
+    (Kind::Branches, "branches", "name"),
 ];
 
 /// Widest item dropdown (columns); skills (name + description): wider.
@@ -352,7 +354,7 @@ fn open_level(ta: &TextArea, command: &mut Command) -> Option<usize> {
 
 #[path = "command_sources.rs"]
 mod sources;
-use sources::threads;
+use sources::{branches, threads};
 pub(crate) use sources::{files, notes, skills};
 
 #[path = "command_artifacts.rs"]
@@ -423,6 +425,7 @@ fn load_command(command: &mut Command, kind: Kind) {
             Kind::Files => files(&cwd),
             Kind::Notes => notes(&root),
             Kind::Threads => threads(),
+            Kind::Branches => branches(&cwd),
             Kind::Skills => skills(&harnesses, &cwd),
             Kind::Artifacts => scan_artifacts(&crate::infra::config::home().join(".claude/projects")),
         };
@@ -533,6 +536,10 @@ fn update_artifact_labels(url: &str, items: &mut [Item], title: &str) {
         title.clone_into(&mut item.label);
     }
 }
+
+#[path = "command_mention.rs"]
+mod mention;
+use mention::mention_text;
 
 #[path = "command_navigation.rs"]
 mod navigation;

@@ -37,3 +37,32 @@ fn a_finished_flow_suggests_a_handoff_once() {
 
     assert!(view.toast.is_none(), "once per view");
 }
+
+#[test]
+fn the_prompt_waits_for_the_handoff_document_then_takes_it() {
+    let _env = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let old = store::Thread::new("fix deploy", "task", Path::new("/tmp"), vec!["ada".into()]);
+
+    std::fs::create_dir_all(store::thread_dir(&old.id)).unwrap();
+    old.save().unwrap();
+    let thread = crate::domain::handoff::start_writing(&old, "haiku".into()).unwrap();
+    let (tx, _rx) = crate::infra::bus::channel();
+    let mut view = View::new(&thread.id, Path::new("/tmp"), "t", tx);
+
+    view.start_handoff_wait();
+    view.prompt.input.set_text("then ship");
+
+    assert!(!view.poll_handoff() && view.prompt.input.placeholder.starts_with("handoff:"));
+
+    crate::domain::handoff::finish(&thread.id, "# Handoff").unwrap();
+    crate::domain::handoff::forget(&thread.id);
+
+    assert!(view.poll_handoff());
+    assert!(view.prompt.input.text().starts_with("# Handoff") && view.prompt.input.text().ends_with("then ship"));
+    assert!(!view.prompt.input.placeholder.starts_with("handoff:"));
+
+    let _ = std::fs::remove_dir_all(store::thread_dir(&thread.id));
+    let _ = std::fs::remove_dir_all(store::thread_dir(&old.id));
+}

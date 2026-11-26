@@ -282,6 +282,8 @@ pub(super) struct Regions {
     /// "save as draft" button, right of "view drafts (n)".
     pub(super) save_draft: Rect,
     pub(super) draft_rows: Vec<(Rect, usize)>,
+    /// The open drafts dropdown (a click in it: 0 close).
+    pub(super) drafts_menu: Rect,
 }
 
 /// The result of a 1-off action that ran off the UI thread.

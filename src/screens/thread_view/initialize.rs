@@ -39,7 +39,7 @@ impl View {
             notes_panel: None,
             watch: crate::features::notifications::Watch::default(),
             chain: super::chain::ChainState::read(id),
-            handing: None,
+            handoff: super::Handoff::Idle,
             forking: None,
             monitors: crate::features::activity_rows::monitors::Monitors::new(id),
             subagents: crate::features::activity_rows::subagents::Subagents::default(),

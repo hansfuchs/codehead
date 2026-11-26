@@ -290,6 +290,7 @@ mod app_state;
 mod commands;
 mod compose_draw;
 mod compose_input;
+mod drafts_menu;
 mod draw;
 mod form_draw;
 mod form_models;

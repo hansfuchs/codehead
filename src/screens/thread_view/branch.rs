@@ -1,4 +1,4 @@
-use super::{Duration, Exit, Msg, View, store};
+use super::{Duration, Exit, Handoff, Msg, View, store};
 use std::fmt::Write;
 
 impl View {
@@ -120,45 +120,19 @@ impl View {
         });
     }
 
-    /// `> handoff`: the review model writes the handoff document (on a thread); its end opens
-    /// the new thread with the document as its prompt draft.
+    /// `> handoff`: the new thread opens at once; the side model writes its handoff document
+    /// meanwhile (it lands in the new thread's prompt).
     pub(super) fn handoff(&mut self) {
         if !self.thread.busy.is_empty() {
             self.toast("handoff: wait for the turn to end");
             return;
         }
 
-        if self.handing.is_some() {
-            self.toast("handoff: on its way");
-            return;
-        }
-
         // a side job: the cheapest Claude model (`harness.claude.side`)
         let model = crate::infra::config::side_model("claude").unwrap_or_else(|| "haiku".into());
-
-        let (tx, rx) = crate::infra::bus::channel();
-        let id = self.id.clone();
-
-        std::thread::spawn(move || {
-            let _ = tx.send(crate::domain::handoff::write(&id, &model));
-        });
-
-        self.handing = Some(rx);
-        self.toast("handoff: writing the document…");
-    }
-
-    /// The handoff document came: the new thread opens. True: the view ends.
-    pub(super) fn handoff_due(&mut self) -> bool {
-        let Some(rx) = &self.handing else { return false };
-        let Ok(result) = rx.try_recv() else { return false };
-
-        self.handing = None;
-
-        let started = result.and_then(|doc| {
-            store::load(&self.id)
-                .ok_or_else(|| "thread gone".to_string())
-                .and_then(|old| crate::domain::handoff::start(&old, &doc))
-        });
+        let started = store::load(&self.id)
+            .ok_or_else(|| "thread gone".to_string())
+            .and_then(|old| crate::domain::handoff::start_writing(&old, model));
 
         match started {
             Ok(thread) => {
@@ -166,17 +140,68 @@ impl View {
                     id: thread.id.clone(),
                     dir: thread.work_dir(),
                     title: thread.title.clone(),
-                    note: "handoff: edit the document, add the next goal, send".into(),
+                    note: "handoff: the side model writes the document…".into(),
                 };
+                self.handoff = Handoff::HandedOff;
+            }
+            Err(error) => self.toast(format!("handoff: {error}")),
+        }
+    }
+
+    /// `> handoff` ran: the new thread opens. True: the view ends.
+    pub(super) fn handoff_due(&mut self) -> bool {
+        self.handoff == Handoff::HandedOff
+    }
+
+    /// The handoff document of this thread: on its way (the prompt waits), in the prompt, or
+    /// failed (a toast). True: it changed.
+    pub(super) fn poll_handoff(&mut self) -> bool {
+        if self.handoff != Handoff::Waiting {
+            return false;
+        }
+
+        match crate::domain::handoff::writing(&self.id) {
+            crate::domain::handoff::Writing::Busy => false,
+            crate::domain::handoff::Writing::Failed(error) => {
+                self.end_handoff_wait();
+                self.toast(format!("handoff: {error} · write the next goal yourself"));
                 true
             }
-            Err(error) => {
-                self.toast(format!("handoff: {error}"));
-                false
+            crate::domain::handoff::Writing::Idle => {
+                self.end_handoff_wait();
+                self.take_handoff_draft();
+                self.toast("handoff: edit the document, add the next goal, send");
+                true
             }
         }
     }
+
+    /// The handoff document before the text typed meanwhile.
+    fn take_handoff_draft(&mut self) {
+        let Some(draft) = crate::domain::handoff::take_draft(&self.id) else {
+            return;
+        };
+
+        let typed = self.prompt.input.text();
+
+        self.prompt.input.set_text(&format!("{draft}{typed}"));
+        self.prompt.input.move_end();
+        self.save_prompt();
+    }
+
+    /// The prompt waits for the handoff document of this thread (its placeholder says so).
+    pub(super) fn start_handoff_wait(&mut self) {
+        self.handoff = Handoff::Waiting;
+        self.prompt.input.placeholder = HANDOFF_WAIT.into();
+    }
+
+    fn end_handoff_wait(&mut self) {
+        self.handoff = Handoff::Idle;
+        self.prompt.input.placeholder = super::prompt_state::PLACEHOLDER.into();
+    }
 }
+
+const HANDOFF_WAIT: &str = "handoff: the side model writes the document… type the next goal meanwhile";
 
 fn reload_idle_sessions(idle: Vec<String>, busy: &[String], id: &str) -> String {
     let done: Vec<String> = idle

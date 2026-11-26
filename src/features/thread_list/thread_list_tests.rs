@@ -419,3 +419,28 @@ fn the_repo_tab_of_the_thread_in_view_comes_first() {
     assert_eq!(list.repo_tab(), RepoTab::Repo("/r/two".into()));
     assert_eq!(list.visible().len(), 2);
 }
+
+/// Scrolled: the cards at the list's top and bottom edge show in part, 0 blank gap.
+#[test]
+fn cards_at_the_list_edges_show_in_part() {
+    let cards: Vec<Card> = (0..30).map(|i| card(&format!("t{i:02}"), |_| {})).collect();
+    let mut list = ThreadList::new(Mode::Switch, None, None, cards);
+
+    list.stat_pick = Some(StatusTab::Open);
+
+    for _ in 0..7 {
+        list.key(key_event(KeyCode::Down));
+    }
+
+    let text = screen(&mut list, 80, 31);
+    let lines: Vec<&str> = text.lines().collect();
+    let list_rows = &lines[5..];
+
+    assert!(list_rows.iter().all(|line| !line.trim().is_empty()), "{text}");
+    assert!(
+        list.hit_regions
+            .rows
+            .iter()
+            .all(|(rect, _)| rect.y >= 5 && rect.bottom() <= 31)
+    );
+}

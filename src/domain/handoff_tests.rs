@@ -44,7 +44,12 @@ fn start_copies_the_place_and_leaves_the_draft_once() {
         r#"[{"id":"c1","path":"a.rs","line":3,"text":"off by 1","state":"open"},{"id":"c2","path":"a.rs","line":9,"text":"done","state":"resolved"}]"#,
     )
     .unwrap();
-    let thread = start(&old, "# Handoff\n\n## Goal\nship it").unwrap();
+    let thread = start_writing(&old, "haiku".into()).unwrap();
+
+    assert!(writing(&thread.id) == Writing::Busy && take_draft(&thread.id).is_none());
+
+    finish(&thread.id, "# Handoff\n\n## Goal\nship it").unwrap();
+    forget(&thread.id);
 
     assert_eq!(
         (
@@ -57,6 +62,7 @@ fn start_copies_the_place_and_leaves_the_draft_once() {
     );
     assert!(thread.sessions.is_empty() && thread.parent.as_deref() == Some(old.id.as_str()));
     assert!(take_draft(&thread.id).unwrap().starts_with("# Handoff"));
+    assert!(store::load(&thread.id).unwrap().task.starts_with("# Handoff"));
     assert!(take_draft(&thread.id).is_none(), "once");
 
     // the open comments go on in the new thread, the resolved ones stay behind
@@ -68,7 +74,7 @@ fn start_copies_the_place_and_leaves_the_draft_once() {
     assert_eq!(carried, ["c1"]);
 
     // a handoff of a handoff: 1 `(cont.)`
-    assert_eq!(start(&thread, "x").unwrap().title, "fix deploy (cont.)");
+    assert_eq!(create(&thread, "x").unwrap().title, "fix deploy (cont.)");
 
     let _ = std::fs::remove_dir_all(store::thread_dir(&thread.id));
     let _ = std::fs::remove_dir_all(store::thread_dir(&old.id));

@@ -110,7 +110,7 @@ fn levels_open_filter_insert_and_go_back() {
     }
 
     assert!(key(&mut command, &mut ta, KeyCode::Enter));
-    assert_eq!(ta.text(), "see src/app.rs ");
+    assert_eq!(ta.text(), "see file \"src/app.rs\" ");
     assert_eq!(super::open_level(&ta, &mut command), None);
 
     // esc on the 1st level: closed for this `>` only
@@ -375,7 +375,7 @@ fn artifact_labels_use_titles_and_insert_urls() {
     assert!(screen.contains("Search field design"), "{screen}");
     assert!(!screen.contains("claude.ai/"), "{screen}");
     assert!(key(&mut command, &mut ta, KeyCode::Enter));
-    assert_eq!(ta.text(), format!("{first} "));
+    assert_eq!(ta.text(), format!("artifact \"{first}\" "));
 }
 
 #[test]
@@ -468,4 +468,39 @@ fn assert_narrow_dropdowns(mut ta: TextArea, mut command: Command) {
     screen(&mut command, &mut ta, 100, 30, input);
 
     assert!(command.areas[0].y >= input.bottom(), "{:?}", command.areas);
+}
+
+#[test]
+fn a_mention_is_quoted_after_its_kind_once() {
+    let mut ta = TextArea::new(false, "");
+
+    let text = |ta: &mut TextArea, before: &str| {
+        ta.set_text(&format!("{before}>"));
+        ta.move_end();
+        let at = crate::ui::textarea::Pos {
+            row: 0,
+            col: before.chars().count(),
+        };
+
+        format!("{before}{}", super::mention_text(ta, at, Kind::Branches, "perf/test"))
+    };
+
+    assert_eq!(text(&mut ta, "rebase on "), "rebase on branch \"perf/test\"");
+    assert_eq!(
+        text(&mut ta, "rebase on the branch "),
+        "rebase on the branch \"perf/test\""
+    );
+    assert_eq!(text(&mut ta, "rebase on Branch"), "rebase on Branch \"perf/test\"");
+    assert_eq!(text(&mut ta, "both branches "), "both branches \"perf/test\"");
+    assert_eq!(text(&mut ta, "branch \""), "branch \"perf/test\"");
+    assert_eq!(text(&mut ta, "the subbranch "), "the subbranch branch \"perf/test\"");
+    assert_eq!(text(&mut ta, ""), "branch \"perf/test\"");
+
+    // skills: as they are
+    ta.set_text(">");
+
+    assert_eq!(
+        super::mention_text(&ta, crate::ui::textarea::Pos::default(), Kind::Skills, "/review"),
+        "/review"
+    );
 }

@@ -196,7 +196,9 @@ fn prepare_view(view: &mut View, id: &str, note: Option<&str>) {
         view.show_pr(&pr);
     }
 
-    if let Some(draft) = crate::domain::handoff::take_draft(id) {
+    if crate::domain::handoff::writing(id) == crate::domain::handoff::Writing::Busy {
+        view.start_handoff_wait();
+    } else if let Some(draft) = crate::domain::handoff::take_draft(id) {
         view.prompt.input.set_text(&draft);
         view.prompt.input.move_end();
     }

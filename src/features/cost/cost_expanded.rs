@@ -1,15 +1,13 @@
 use super::compact::{Group, groups};
 use super::detail::spark_over;
 use super::render::{next_cost, share_of};
-use super::{
-    AgentRow, AgentUse, AllThreads, Limit, Line, Show, Snap, Span, Style, agents, human, theme, until, window,
-};
+use super::{AgentRow, AgentUse, Limit, Line, Show, Snap, Span, Style, agents, human, theme, until, window};
 
 /// Width of the agents table's name column at least.
 const NAME_MIN: usize = 6;
 
 /// The expanded box's details, WIDTH columns: the thread, its harnesses (agents, plan windows),
-/// the next message, every thread. The compact rows go below them (`draw_at`).
+/// the next message. The compact rows go below them (`draw_at`).
 pub(super) fn expanded_lines(snapshot: &Snap, show: Show, now: u64, width: usize) -> Vec<Line<'static>> {
     let mut lines = thread_lines(snapshot, now, width);
 
@@ -22,13 +20,6 @@ pub(super) fn expanded_lines(snapshot: &Snap, show: Show, now: u64, width: usize
         lines.push(Line::raw(""));
         lines.push(next_line(snapshot, show));
     }
-
-    lines.push(Line::raw(""));
-    lines.extend(all_lines(
-        snapshot,
-        show.expanded.and_then(|expanded| expanded.all),
-        width,
-    ));
 
     lines
 }
@@ -239,46 +230,6 @@ fn next_line(snapshot: &Snap, show: Show) -> Line<'static> {
     }
 
     Line::from(spans)
-}
-
-/// Every thread: the sums, the top 8 by $ (› this thread). ALL None: still on its way.
-fn all_lines(snapshot: &Snap, all: Option<&AllThreads>, width: usize) -> Vec<Line<'static>> {
-    let mut lines = vec![Line::styled("all threads", theme::bold())];
-
-    // on its way: the rows of a full list held (the box keeps its height when it comes)
-    let Some(all) = all else {
-        lines.push(Line::styled("reading…", theme::muted()));
-        lines.extend(std::iter::repeat_n(Line::raw(""), 1 + super::detail::TOP));
-        return lines;
-    };
-
-    lines.push(Line::styled(
-        format!(
-            "${:.2} · {} tok · last 24h ${:.2}",
-            all.usd,
-            human(all.tokens),
-            all.day_usd
-        ),
-        theme::text(),
-    ));
-
-    for thread in &all.threads {
-        let here = thread.id == snapshot.id;
-        let style = if here { theme::accent() } else { theme::text() };
-        let tail = format!("  {} · {} turns", human(thread.tokens), thread.turns);
-        let room = width.saturating_sub(12 + tail.chars().count());
-
-        lines.push(Line::from(vec![
-            Span::styled(
-                format!("{}{:>8}", if here { "› " } else { "  " }, format!("${:.2}", thread.usd)),
-                style,
-            ),
-            Span::styled(format!("  {}", crate::ui::thread_card::fit(&thread.title, room)), style),
-            Span::styled(tail, theme::muted()),
-        ]));
-    }
-
-    lines
 }
 
 /// VALUE as `human`, 0 as `0` (in a sentence a `·` reads as a separator).

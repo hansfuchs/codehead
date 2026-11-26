@@ -72,6 +72,7 @@ impl View {
 
         self.bring_front(&named);
         self.prompt.pending.push((text.to_string(), Instant::now(), None));
+        self.stream.dirty = true;
 
         let to = if named.is_empty() {
             self.default_to()
@@ -232,6 +233,7 @@ impl View {
 
         text.push_str("\nFinish the task yourself, or start a new subagent with this context.");
         self.prompt.pending.push((text.clone(), Instant::now(), None));
+        self.stream.dirty = true;
         self.host("send", json!({"op": "prompt", "text": text, "to": [subagent.master]}));
         self.toast(format!("{} picks up “{}”", subagent.master, subagent.description));
     }

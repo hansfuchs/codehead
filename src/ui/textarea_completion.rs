@@ -123,6 +123,13 @@ impl TextArea {
         Some(self.lines[self.cur.row][from.col..self.cur.col].iter().collect())
     }
 
+    /// The text of AT's row before AT.
+    pub(crate) fn before(&self, at: Pos) -> String {
+        self.lines
+            .get(at.row)
+            .map_or_default(|line| line[..at.col.min(line.len())].iter().collect())
+    }
+
     /// `#query` right before the cursor: the `#` position + the query (a shortcut name). For
     /// the shortcut dropdown.
     pub(crate) fn shortcut(&self) -> Option<(Pos, String)> {

@@ -1,7 +1,4 @@
-use super::{
-    App, Draft, Duration, Field, Frame, KeyCode, KeyEvent, Line, Modifier, Paragraph, Paster, PathBuf, Rect, Span,
-    Style, UnicodeWidthStr, Where, claude, drafts, dropdown, theme, trash,
-};
+use super::{App, Draft, Field, Paster, PathBuf, Where, claude, drafts};
 
 impl App {
     /// The task as it is now.
@@ -181,43 +178,9 @@ impl App {
             return;
         }
 
-        // the latest (last) row is current
+        // every repo, the latest (last) row current
+        self.draft_selection.drafts_repo.i = 0;
         self.draft_selection.drafts_menu = Some((self.draft_selection.drafts.len() - 1, 0));
-    }
-
-    pub(super) fn drafts_key(&mut self, key: KeyEvent) {
-        let Some((cur, _)) = self.draft_selection.drafts_menu else {
-            return;
-        };
-
-        let count = self.draft_selection.drafts.len();
-
-        if count == 0 {
-            self.draft_selection.drafts_menu = None;
-            return;
-        }
-
-        let set = |app: &mut App, cursor: usize| {
-            set_drafts_cursor(app, cursor);
-        };
-
-        let armed = self.draft_selection.draft_armed.take() == Some(cur);
-
-        match key.code {
-            KeyCode::Esc => self.draft_selection.drafts_menu = None,
-            KeyCode::Up | KeyCode::Char('k') => set(self, (cur + count - 1) % count),
-            KeyCode::Down | KeyCode::Char('j') => set(self, (cur + 1) % count),
-            KeyCode::Enter => self.load_draft(cur),
-            // d d: delete the draft (a 1st d asks)
-            KeyCode::Char('d') | KeyCode::Delete if !armed => {
-                self.draft_selection.draft_armed = Some(cur);
-                self.toast("d again: delete the draft", false);
-            }
-            KeyCode::Char('d') | KeyCode::Delete => {
-                delete_draft(self, cur, count, set);
-            }
-            _ => {}
-        }
     }
 
     /// Draft I into the task screen. The task on screen stays a draft of its own (its file is
@@ -285,127 +248,5 @@ impl App {
         self.draft_selection.draft_saved = self.draft().content();
         self.draft_selection.drafts = drafts::load(&self.cfg.drafts, &self.draft_selection.draft_id);
         self.toast(format!("draft loaded: {}", draft.name()), false);
-    }
-
-    /// The open drafts dropdown, below its field.
-    pub(super) fn draw_drafts(&mut self, frame: &mut Frame, bounds: Rect) {
-        let Some((cur, off)) = self.draft_selection.drafts_menu else {
-            return;
-        };
-
-        let count = self.draft_selection.drafts.len();
-
-        // kept (ctrl+s): `★ saved` in the detail
-        let rows: Vec<(String, String)> = self
-            .draft_selection
-            .drafts
-            .iter()
-            .map(|draft| {
-                (
-                    draft.name(),
-                    format!(
-                        "{}{} · {}",
-                        if draft.kept { "★ saved · " } else { "" },
-                        draft.place,
-                        crate::domain::notes::ago(std::time::UNIX_EPOCH + Duration::from_secs(draft.saved))
-                    ),
-                )
-            })
-            .collect();
-
-        let width = rows
-            .iter()
-            .map(|(name, detail)| name.width().min(60) + detail.width() + 5)
-            .max()
-            .unwrap_or(0)
-            .clamp(44, 96) as u16;
-
-        let Some(area) = dropdown::place(self.preview.regions.drafts, width, count, bounds, false) else {
-            return;
-        };
-
-        let shown = (area.height as usize).saturating_sub(2);
-        let off = dropdown::fit(off, cur, count, shown);
-
-        self.draft_selection.drafts_menu = Some((cur, off));
-        let inner = dropdown::frame(
-            frame,
-            area,
-            "drafts",
-            "enter: load · d d: delete · esc: back",
-            dropdown::FrameState {
-                up: off > 0,
-                down: off + shown < count,
-                active: true,
-            },
-        );
-
-        draw_draft_rows(self, frame, cur, &rows, shown, off, inner);
-    }
-}
-
-fn set_drafts_cursor(app: &mut App, cursor: usize) {
-    if let Some(menu) = &mut app.draft_selection.drafts_menu {
-        menu.0 = cursor;
-    }
-}
-
-fn draw_draft_rows(
-    app: &mut App,
-    frame: &mut Frame<'_>,
-    cur: usize,
-    rows: &[(String, String)],
-    shown: usize,
-    off: usize,
-    inner: Rect,
-) {
-    for (i, (name, detail)) in rows.iter().enumerate().skip(off).take(shown) {
-        let row = Rect {
-            y: inner.y + (i - off) as u16,
-            height: 1,
-            ..inner
-        };
-        let hl = i == cur;
-
-        let st = if hl {
-            theme::pill().add_modifier(Modifier::BOLD)
-        } else {
-            Style::default().fg(theme::pal().text)
-        };
-
-        let dim = if hl { theme::pill() } else { theme::muted() };
-        let room = (row.width as usize).saturating_sub(detail.width() + 4);
-
-        let name: String = if name.width() > room {
-            name.chars().take(room.saturating_sub(1)).chain(['…']).collect()
-        } else {
-            name.clone()
-        };
-
-        let pad = room.saturating_sub(name.width());
-        let line = Line::from(vec![
-            Span::styled(format!(" {name}"), st),
-            Span::styled(" ".repeat(pad + 2), st),
-            Span::styled(format!("{detail} "), dim),
-        ]);
-
-        frame.render_widget(Paragraph::new(line).style(st), row);
-        app.preview.regions.draft_rows.push((row, i));
-    }
-}
-
-fn delete_draft(app: &mut App, cur: usize, count: usize, set: impl Fn(&mut App, usize)) {
-    let draft = app.draft_selection.drafts.remove(cur.min(count - 1));
-
-    match trash(&drafts::path(&app.cfg.drafts, &draft.id)) {
-        Ok(how) => app.toast(format!("draft {how}: {}", draft.name()), false),
-        Err(error) => app.toast(format!("draft not deleted: {error}"), true),
-    }
-
-    if app.draft_selection.drafts.is_empty() {
-        app.draft_selection.drafts_menu = None;
-        app.compose.field = Field::Prompt;
-    } else {
-        set(app, cur.min(app.draft_selection.drafts.len() - 1));
     }
 }

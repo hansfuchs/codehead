@@ -3,6 +3,7 @@ use super::{
     Act, Block, BorderType, Borders, Clear, Focus, Frame, Line, Mode, Modifier, Paragraph, Rect, RepoTab, Span,
     StatusTab, Style, ThreadList, View, theme, thread_card,
 };
+use ratatui::buffer::Buffer;
 
 impl ThreadList {
     pub(super) fn draw_cards(&mut self, frame: &mut Frame, list: Rect, tick: usize) {
@@ -12,58 +13,63 @@ impl ThreadList {
     fn draw_card(
         frame: &mut Frame<'_>,
         list: Rect,
-        context: CardRow<'_, '_, '_, '_>,
+        context: &mut CardRow<'_, '_, '_, '_>,
         vis: &[usize],
         card_height: impl Fn(usize) -> u16,
         ys: &[u16],
         notes: &[crate::domain::notifications::Note],
     ) {
-        let CardRow {
-            tick,
-            focused,
-            pos,
-            cards,
-            offset,
-            cursor,
-            here,
-            mode,
-            selected,
-            rows,
-            place,
-        } = context;
+        let (pos, offset, place) = (context.pos, context.offset, context.place);
 
-        let mut rect = Rect {
-            y: list.y + ys[pos] - offset,
+        // the card drawn whole off screen; its rows inside the list copied in (a card at the
+        // list's top / bottom edge shows in part, 0 gap)
+        let full = Rect {
+            y: 0,
             height: card_height(pos),
             ..list
         };
+        let mut rect = full;
 
         if matches!(place, Place::Member { .. }) {
             rect.x += GUTTER;
             rect.width = rect.width.saturating_sub(GUTTER);
         }
 
-        let card = &cards[vis[pos]];
+        let card = &context.cards[vis[pos]];
+        let mut buf = Buffer::empty(full);
+        let first_row = offset.saturating_sub(ys[pos]);
+        let end_row = (offset + list.height).saturating_sub(ys[pos]).min(full.height);
+        let screen_y = list.y + ys[pos] + first_row - offset;
+
+        copy_card_rows(&mut buf, frame.buffer_mut(), first_row..end_row, screen_y, true);
 
         thread_card::draw_card(
-            frame.buffer_mut(),
+            &mut buf,
             rect,
             card,
             thread_card::Look {
-                cur: pos == cursor && focused,
-                here: here == Some(card.id.as_str()),
+                cur: pos == context.cursor && context.focused,
+                here: context.here == Some(card.id.as_str()),
                 age: true,
             },
-            tick,
+            context.tick,
         );
-        crate::ui::notification_badge::card_badge(frame.buffer_mut(), rect, notes, &card.id);
-        super::chains::draw_place(frame.buffer_mut(), rect, place);
+        crate::ui::notification_badge::card_badge(&mut buf, rect, notes, &card.id);
+        super::chains::draw_place(&mut buf, rect, place);
 
-        if mode == Mode::Manage {
-            draw_card_mark(frame, selected, rect, card);
+        if context.mode == Mode::Manage {
+            draw_card_mark(&mut buf, context.selected, rect, card);
         }
 
-        rows.push((rect, pos));
+        copy_card_rows(&mut buf, frame.buffer_mut(), first_row..end_row, screen_y, false);
+        context.rows.push((
+            Rect {
+                y: screen_y,
+                height: end_row - first_row,
+                ..rect
+            },
+            pos,
+        ));
     }
 
     /// The actions dropdown: right of the list, below the cursor's card.
@@ -72,8 +78,27 @@ impl ThreadList {
     }
 }
 
+/// Rows ROWS of the off-screen CARD and the SCREEN rows from `SCREEN_Y` on: `INTO_CARD` the
+/// screen's cells into the card (what lies under it), else the card onto the screen.
+fn copy_card_rows(card: &mut Buffer, screen: &mut Buffer, rows: std::ops::Range<u16>, screen_y: u16, into_card: bool) {
+    let area = card.area;
+    let cells = rows
+        .clone()
+        .flat_map(|row| (area.x..area.right()).map(move |x| (x, row)));
+
+    for (x, row) in cells {
+        let y = screen_y + row - rows.start;
+
+        if into_card {
+            card[(x, row)] = screen[(x, y)].clone();
+        } else {
+            screen[(x, y)] = card[(x, row)].clone();
+        }
+    }
+}
+
 fn draw_card_mark(
-    frame: &mut Frame<'_>,
+    buf: &mut Buffer,
     selected: &std::collections::HashSet<String>,
     rect: Rect,
     card: &thread_card::Card,
@@ -86,7 +111,7 @@ fn draw_card_mark(
         Span::styled(" ◻ ", theme::line())
     };
 
-    frame.render_widget(
+    ratatui::widgets::Widget::render(
         Paragraph::new(mark),
         Rect {
             x: rect.x + 1,
@@ -94,6 +119,7 @@ fn draw_card_mark(
             width: 3,
             height: 1,
         },
+        buf,
     );
 }
 
@@ -215,13 +241,13 @@ fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect,
     state.offset = state.offset.min(total.saturating_sub(list.height));
     let notes = crate::domain::notifications::unseen(state.here.as_deref());
     let focused = state.focus == Focus::List && !state.filtering;
-    let fits = |pos: usize| ys[pos] >= state.offset && ys[pos] + card_height(pos) <= state.offset + list.height;
+    let shows = |pos: usize| ys[pos] < state.offset + list.height && ys[pos] + card_height(pos) > state.offset;
 
-    for pos in (0..vis.len()).filter(|&pos| fits(pos)) {
+    for pos in (0..vis.len()).filter(|&pos| shows(pos)) {
         ThreadList::draw_card(
             frame,
             list,
-            CardRow {
+            &mut CardRow {
                 tick,
                 focused,
                 pos,

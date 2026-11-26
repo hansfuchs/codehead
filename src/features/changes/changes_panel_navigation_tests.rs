@@ -210,3 +210,30 @@ fn arrows_and_page_keys_move_between_the_list_and_the_commit_message() {
     assert!(!view.scm.msg_focus);
     assert_eq!(view.scm.at, last);
 }
+
+#[test]
+fn a_click_on_a_panel_file_puts_the_cursor_on_its_head() {
+    let mut view = test_view();
+
+    draw(&mut view, 120, 30);
+    let (y, i) = view
+        .scm
+        .lines
+        .iter()
+        .find_map(|&(y, i, _)| matches!(view.scm.rows.get(i), Some(PRow::File(_, false))).then_some((y, i)))
+        .unwrap();
+
+    let PRow::File(file, _) = view.scm.rows[i] else {
+        panic!()
+    };
+
+    view.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: view.scm.rect.x + 4,
+        row: y,
+        modifiers: KeyModifiers::NONE,
+    });
+
+    assert!(!view.scm.focus && view.scm.at == i);
+    assert!(view.layout.rows[view.at].head && view.layout.rows[view.at].file == file);
+}

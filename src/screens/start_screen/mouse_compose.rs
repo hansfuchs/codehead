@@ -6,7 +6,7 @@ pub(super) fn mouse_compose(app: &mut App, event: MouseEvent, at: Position, down
     }
 
     // drafts dropdown: a click on a row loads it, a click next to it closes it
-    if mouse_compose_menus(app, at, down) {
+    if app.drafts_mouse(event, at) || mouse_compose_menus(app, at, down) {
         return true;
     }
 
@@ -31,23 +31,6 @@ pub(super) fn mouse_compose(app: &mut App, event: MouseEvent, at: Position, down
 }
 
 pub(super) fn mouse_compose_menus(app: &mut App, at: Position, down: bool) -> bool {
-    if app.draft_selection.drafts_menu.is_some() {
-        if down {
-            match app
-                .preview
-                .regions
-                .draft_rows
-                .iter()
-                .find(|(rect, _)| rect.contains(at))
-            {
-                Some(&(_, i)) => app.load_draft(i),
-                None => app.draft_selection.drafts_menu = None,
-            }
-        }
-
-        return true;
-    }
-
     // flow dropdown: a click on a flow opens its steps, on a step picks it, next to them closes it
     if app.flow_selection.flow_menu.is_some() {
         if down {

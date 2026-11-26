@@ -209,7 +209,6 @@ pub(super) fn fetch(id: &str, names: &Names) -> Snap {
 
     let mut snap = Snap {
         found: true,
-        id: thread.id.clone(),
         title: thread.title.clone(),
         ..Default::default()
     };

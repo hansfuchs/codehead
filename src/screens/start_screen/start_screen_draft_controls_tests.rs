@@ -195,7 +195,10 @@ fn ctrl_s_keeps_the_task_as_a_draft_and_starts_over() {
     app.compose.field = Field::Drafts;
     key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
 
-    assert!(dump(&mut app, 120, 40).contains("★ saved"));
+    let text = dump(&mut app, 120, 40);
+
+    // every draft saves itself: 0 "saved" label; the repo tabs open on "all"
+    assert!(!text.contains("★") && text.contains(" all "), "{text}");
 
     // loaded and edited: it stays kept
     key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
@@ -447,7 +450,7 @@ fn prompt_command_dropdown_inserts_a_file() {
     type_text(&mut app, "dply");
     key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
 
-    assert_eq!(app.compose.prompt.text(), "read infra/deploy.md ");
+    assert_eq!(app.compose.prompt.text(), "read file \"infra/deploy.md\" ");
 
     // esc on the dropdown: closed, 0 quit, the text stays
     type_text(&mut app, ">");
@@ -478,4 +481,55 @@ fn up_from_the_task_top_reaches_the_tabs() {
     key(&mut app, KeyCode::Up, KeyModifiers::NONE);
 
     assert!(app.tabs_focus);
+}
+
+#[test]
+fn the_drafts_dropdown_filters_by_repo_and_scrolls_with_the_wheel() {
+    let mut app = test_app();
+    let dir = app.cfg.drafts.clone();
+
+    for (id, place, title) in [
+        ("1-a", "alpha", "first"),
+        ("2-b", "beta", "second"),
+        ("3-a", "alpha", "third"),
+    ] {
+        let draft = crate::screens::start_screen::drafts::Draft {
+            id: id.into(),
+            place: place.into(),
+            title: title.into(),
+            ..Default::default()
+        };
+
+        drafts::save(&dir, &draft).unwrap();
+    }
+
+    app.open_drafts();
+    let text = dump(&mut app, 120, 40);
+
+    assert!(
+        text.contains(" all ") && text.contains("alpha") && text.contains("beta") && text.contains("second"),
+        "{text}"
+    );
+
+    // → alpha: the beta draft goes
+    key(&mut app, KeyCode::Right, KeyModifiers::NONE);
+    let text = dump(&mut app, 120, 40);
+
+    assert!(
+        text.contains("first") && text.contains("third") && !text.contains("second"),
+        "{text}"
+    );
+
+    // the wheel: the cursor up to the 1st alpha draft; enter loads it
+    let row = app.preview.regions.draft_rows[0].0;
+
+    app.mouse(MouseEvent {
+        kind: MouseEventKind::ScrollUp,
+        column: row.x + 1,
+        row: row.y,
+        modifiers: KeyModifiers::NONE,
+    });
+    key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+
+    assert_eq!(app.compose.title.text(), "first");
 }
