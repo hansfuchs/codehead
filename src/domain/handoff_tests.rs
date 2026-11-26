@@ -73,3 +73,18 @@ fn start_copies_the_place_and_leaves_the_draft_once() {
     let _ = std::fs::remove_dir_all(store::thread_dir(&thread.id));
     let _ = std::fs::remove_dir_all(store::thread_dir(&old.id));
 }
+
+/// Live: `HANDOFF_IDS`=<id,id> cargo test `handoff_sizes_live` -- --ignored --nocapture
+#[test]
+#[ignore = "requires a live Claude harness"]
+fn handoff_sizes_live() {
+    let ids = std::env::var("HANDOFF_IDS").unwrap();
+
+    for id in ids.split(',') {
+        let doc = write(id, "haiku").unwrap();
+        let dir = std::env::var("HANDOFF_OUT").unwrap_or_else(|_| "/tmp".into());
+
+        std::fs::write(format!("{dir}/{id}.md"), &doc).unwrap();
+        println!("{id}: {} bytes, ~{} tokens", doc.len(), doc.len() / 4);
+    }
+}

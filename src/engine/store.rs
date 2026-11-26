@@ -45,9 +45,16 @@ pub(crate) struct Thread {
     /// once the host logged it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub kickoff: bool,
-    /// The thread this one continues (`> handoff`).
+    /// The thread this one comes from: `> handoff` (goes on) or `> branch` (forked).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
+    /// How the thread comes from PARENT: `handoff` or `branch` (`lineage`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relation: Option<String>,
+    /// The root's id of the thread's chain, copied down. None: a root, or an older thread
+    /// (`lineage::chain_of` walks PARENT).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chain: Option<String>,
     /// A sub-thread (`>sub`): the thread it runs for. 0 history of it, same checkout; it reports
     /// to it and goes when its agents are done. Thread lists leave it out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -340,6 +347,9 @@ pub(crate) fn fork(id: &str) -> Result<Thread, String> {
         updated: now,
         state: open(),
         fork: old.sessions.keys().cloned().collect(),
+        parent: Some(old.id.clone()),
+        relation: Some(crate::domain::lineage::BRANCH.into()),
+        chain: Some(crate::domain::lineage::chain_of(&old)),
         ..old.clone()
     };
 

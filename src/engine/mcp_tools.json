@@ -109,5 +109,18 @@
       },
       "required": ["op", "id"]
     }
+  },
+  {
+    "group": "lineage",
+    "name": "thread_read",
+    "description": "Ask the logs of earlier threads instead of guessing or re-reading files: a cheap model answers from them. Default: every other thread of this thread's chain (handoffs, branches). id: another thread, only when the owner names it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "question": {"type": "string", "description": "What you need: a decision and why, a failed approach, a command"},
+        "id": {"type": "string", "description": "Thread id; omit for the chain"}
+      },
+      "required": ["question"]
+    }
   }
 ]

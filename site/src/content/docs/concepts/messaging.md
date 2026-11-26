@@ -15,11 +15,13 @@ session gets only the groups its thread uses, so the schemas cost fewer tokens p
 | `review` | review | `op` `comment`, `list`, `resolve`, `reply` | review comments on the changes |
 | `flow` | flow | `op` `step`, `suggest` | the agent's flow |
 | `stash` | stash | `op` `name`, `restored`; `id` | entries of your stash |
+| `thread_read` | lineage | `question`, `id?` | the side model answers from the logs of the thread's [chain](/docs/concepts/threads/#chains) (`id`: another thread, only when you name it) |
 
 Groups: `core` always; `projects` when the repo has active projects you did not pick for the
 thread; `review` when the thread has comments, the message names a review or a comment, or the
 agent has a flow; `flow` when the agent has a flow; `stash` when codehead asks about a stash
-entry. A session keeps its groups for its life (a changed tool list re-writes the harness's
+entry; `lineage` when the thread continues another (handoff, branch) or the message names a
+thread id. A session keeps its groups for its life (a changed tool list re-writes the harness's
 prompt cache); a message that needs another group restarts an idle session (resumed: the
 conversation stays).
 

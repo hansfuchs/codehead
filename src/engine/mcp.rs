@@ -46,6 +46,11 @@ fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Result<String, S
             args["branch"].as_str(),
         ),
         ("projects", _) => set_thread_projects(thread, args),
+        ("thread_read", _) => crate::domain::lineage::read(
+            thread,
+            args["id"].as_str(),
+            args["question"].as_str().unwrap_or_default(),
+        ),
         ("review", "comment") => add_review_comments(thread, agent, args),
         ("review", "list") => Ok(list_review_comments(thread, args)),
         ("review", "resolve") => set_review_comment_status(thread, agent, args),

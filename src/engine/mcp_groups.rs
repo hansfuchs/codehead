@@ -14,6 +14,8 @@ pub(crate) const REVIEW: &str = "review";
 pub(crate) const FLOW: &str = "flow";
 /// `stash`: entries of the owner's stash to name or restore.
 pub(crate) const STASH: &str = "stash";
+/// `thread_read`: the thread continues another (a chain), or the message names a thread.
+pub(crate) const LINEAGE: &str = "lineage";
 
 /// The groups AGENT on THREAD needs for MESSAGE (sorted, `core` first).
 pub(crate) fn needed(thread: &Thread, agent: &str, message: &str) -> Vec<&'static str> {
@@ -28,11 +30,20 @@ pub(crate) fn needed(thread: &Thread, agent: &str, message: &str) -> Vec<&'stati
         (REVIEW, review),
         (FLOW, flow),
         (STASH, message.contains("[codehead stash]")),
+        (LINEAGE, thread.parent.is_some() || names_thread(message)),
     ];
 
     std::iter::once(CORE)
         .chain(wanted.into_iter().filter(|(_, on)| *on).map(|(group, _)| group))
         .collect()
+}
+
+/// MESSAGE holds the id of a thread (16 hex chars): the owner asks to read it.
+fn names_thread(message: &str) -> bool {
+    message
+        .split(|char: char| !char.is_ascii_alphanumeric())
+        .filter(|word| word.len() == 16 && word.chars().all(|char| char.is_ascii_hexdigit()))
+        .any(|word| crate::engine::store::thread_dir(word).join("thread.json").is_file())
 }
 
 /// `core,review`: $`CODEHEAD_TOOLS` of the MCP server.

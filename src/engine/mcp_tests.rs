@@ -14,7 +14,7 @@ fn initialize_and_list() {
     let listed = handle("t", "a", &json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})).unwrap();
 
     // $CODEHEAD_TOOLS unset: every group
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 7);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 8);
     assert!(
         handle(
             "t",
@@ -118,4 +118,35 @@ fn a_session_needs_review_flow_and_stash_only_when_the_message_asks() {
         Some(vec!["core".to_string(), "flow".to_string()])
     );
     assert_eq!(parse(None), None);
+}
+
+#[test]
+fn a_continued_thread_or_a_named_thread_gets_thread_read() {
+    let _env = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let old = crate::engine::store::Thread::new("old", "task", std::path::Path::new("/tmp"), vec!["ada".into()]);
+
+    old.save().unwrap();
+
+    let mut thread = crate::engine::store::Thread::new("t", "task", std::path::Path::new("/tmp"), vec!["ada".into()]);
+
+    assert_eq!(
+        needed(&thread, "ada", "fix 0123456789abcdef"),
+        ["core"],
+        "0 such thread"
+    );
+    assert_eq!(
+        needed(&thread, "ada", &format!("what did {} decide?", old.id)),
+        ["core", "lineage"]
+    );
+
+    thread.parent = Some(old.id.clone());
+
+    assert_eq!(needed(&thread, "ada", "go on"), ["core", "lineage"]);
+    assert!(
+        call(&thread.id, "ada", "thread_read", &json!({"question": "why?"}))
+            .unwrap_err()
+            .contains("no thread")
+    );
 }

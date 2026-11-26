@@ -1,0 +1,131 @@
+use super::*;
+use std::path::Path;
+
+fn thread(id: &str, parent: Option<&str>, created: u64) -> Thread {
+    let mut thread = Thread::new(id, "task", Path::new("/tmp"), Vec::new());
+
+    thread.id = id.into();
+    thread.parent = parent.map(String::from);
+    thread.created = created;
+    thread
+}
+
+fn lookup(all: &[Thread]) -> impl Fn(&str) -> Option<Thread> + '_ {
+    |id| all.iter().find(|other| other.id == id).cloned()
+}
+
+#[test]
+fn an_older_thread_finds_its_root_up_its_parents() {
+    let all = [
+        thread("a", None, 1),
+        thread("b", Some("a"), 2),
+        thread("c", Some("b"), 3),
+    ];
+
+    let roots: Vec<String> = all.iter().map(|one| root(one, lookup(&all))).collect();
+
+    assert_eq!(roots, ["a", "a", "a"]);
+}
+
+#[test]
+fn a_saved_chain_wins_and_a_gone_parent_stays_the_root() {
+    let mut saved = thread("c", Some("b"), 3);
+
+    saved.chain = Some("x".into());
+
+    let orphan = thread("d", Some("gone"), 4);
+
+    assert_eq!(root(&saved, |_| None), "x");
+    assert_eq!(root(&orphan, |_| None), "gone");
+}
+
+#[test]
+fn a_parent_cycle_ends() {
+    let all = [thread("a", Some("b"), 1), thread("b", Some("a"), 2)];
+
+    assert_eq!(root(&all[0], lookup(&all)), "a");
+}
+
+#[test]
+fn members_are_the_chain_oldest_first_without_sub_threads() {
+    let mut sub = thread("s", Some("a"), 5);
+
+    sub.of = Some("a".into());
+
+    let mut fork = thread("f", Some("a"), 4);
+
+    fork.relation = Some(BRANCH.into());
+
+    let all = [
+        thread("b", Some("a"), 2),
+        thread("a", None, 1),
+        thread("z", None, 3),
+        fork,
+        sub,
+    ];
+
+    let ids: Vec<String> = members_in(&all, &all[0]).into_iter().map(|one| one.id).collect();
+
+    assert_eq!(ids, ["a", "b", "f"]);
+    assert_eq!(relation_of(&all[3]), Some(BRANCH));
+    assert_eq!(relation_of(&all[0]), Some(HANDOFF), "older threads: handoff");
+    assert_eq!(relation_of(&all[1]), None);
+}
+
+#[test]
+fn a_branch_log_holds_only_its_own_events() {
+    let _env = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let old = Thread::new("spike", "task", Path::new("/tmp"), vec!["ada".into()]);
+
+    old.save().unwrap();
+
+    let mut copied = store::Event::new(
+        Some("ada"),
+        store::Kind::Text {
+            text: "old plan".into(),
+        },
+    );
+
+    copied.ts = 10;
+    store::append(&old.id, &copied).unwrap();
+
+    let mut fork = store::fork(&old.id).unwrap();
+    let mut own = store::Event::new(
+        Some("ada"),
+        store::Kind::Text {
+            text: "new plan".into(),
+        },
+    );
+
+    own.ts = fork.created + 1;
+    store::append(&fork.id, &own).unwrap();
+    fork = store::load(&fork.id).unwrap();
+
+    let text = logs(&[fork.clone()]);
+
+    assert_eq!(
+        (fork.parent.as_deref(), relation_of(&fork), fork.chain.as_deref()),
+        (Some(old.id.as_str()), Some(BRANCH), Some(old.id.as_str()))
+    );
+    assert!(text.contains("new plan") && !text.contains("old plan"), "{text}");
+}
+
+/// Live: `CODEHEAD_THREAD`=<id> `READ_QUESTION`=<text> cargo test `thread_read_live` -- --ignored --nocapture
+#[test]
+#[ignore = "requires a live Claude harness"]
+fn thread_read_live() {
+    let id = std::env::var("CODEHEAD_THREAD").unwrap();
+    let question = std::env::var("READ_QUESTION").unwrap();
+    let thread = store::load(&id).unwrap();
+    let sources: Vec<Thread> = members(&thread).into_iter().filter(|other| other.id != id).collect();
+    let answer = read(&id, None, &question).unwrap();
+
+    println!("{answer}");
+    println!(
+        "logs read: ~{} tokens, answer: ~{} tokens",
+        logs(&sources).len() / 4,
+        answer.len() / 4
+    );
+}

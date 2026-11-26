@@ -25,9 +25,14 @@ pub(crate) fn tool_line(name: &str, input: &serde_json::Value) -> String {
 
 /// The thread's log as plain text: messages in full, tool calls as 1 line each.
 pub(crate) fn transcript(id: &str) -> String {
+    transcript_since(id, 0, TRANSCRIPT_MAX)
+}
+
+/// The log of thread ID from SINCE (unix ms) on, max. MAX chars (the latest kept).
+pub(crate) fn transcript_since(id: &str, since: u64, max: usize) -> String {
     let mut out = String::new();
 
-    for event in store::events(id) {
+    for event in store::events(id).into_iter().filter(|event| event.ts >= since) {
         let who = event.agent.clone().unwrap_or_else(|| "owner".into());
 
         let line = match &event.kind {
@@ -48,8 +53,8 @@ pub(crate) fn transcript(id: &str) -> String {
         out.push_str(&line);
     }
 
-    if out.len() > TRANSCRIPT_MAX {
-        let cut = out.len() - TRANSCRIPT_MAX;
+    if out.len() > max {
+        let cut = out.len() - max;
         let cut = (cut..out.len()).find(|&i| out.is_char_boundary(i)).unwrap_or(0);
 
         out = format!("[… older part cut]\n{}", &out[cut..]);
@@ -66,7 +71,7 @@ pub(crate) fn facts(thread: &Thread) -> String {
 
     let _ = writeln!(
         text,
-        "- previous thread: {} ({})",
+        "- previous thread: {} ({}): ask its log with `thread_read`",
         thread.id,
         thread.title.lines().next().unwrap_or_default()
     );
@@ -138,7 +143,7 @@ Sections, in this order, as Markdown `##` headings:\n\
 ## Open todos — in order.\n\
 ## How to run and test — exact commands.\n\
 ## Owner preferences — how the owner wants things done, seen in this thread.\n\
-Max. 600 words. Facts only, no filler. Output only the document.\n\n\
+Max. 350 words. The reader asks this thread's log for more with its tool `thread_read`: keep what it needs to start; leave out history, detail and reasons it can ask for. Facts only, no filler. Output only the document.\n\n\
 # Task of the thread\n\n{}\n\n# Thread log\n{transcript}",
         thread.task
     )
@@ -147,36 +152,12 @@ Max. 600 words. Facts only, no filler. Output only the document.\n\n\
 /// The handoff document of thread ID by MODEL (blocking: run it on a thread).
 pub(crate) fn write(id: &str, model: &str) -> Result<String, String> {
     let thread = store::load(id).ok_or_else(|| format!("no thread {id}"))?;
-    let out = Command::new("claude")
-        .current_dir(thread.work_dir())
-        .args([
-            "-p",
-            "--model",
-            model,
-            "--tools",
-            "",
-            "--strict-mcp-config",
-            "--setting-sources",
-            "",
-            "--disable-slash-commands",
-            "--no-session-persistence",
-        ])
-        .args([
-            "--system-prompt",
-            "You write handoff documents between coding agents. Output only the document: 0 notes, 0 extra text.",
-        ])
-        .args(["--output-format", "json"])
-        .arg(prompt(&thread, &transcript(id)))
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .map_err(|error| format!("claude: {error}"))?;
-    let value: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|error| format!("claude: {error}"))?;
-    let text = value["result"].as_str().unwrap_or_default();
-
-    if value["is_error"] == true || text.trim().is_empty() {
-        return Err(text.lines().next().unwrap_or("0 document").to_string());
-    }
+    let text = ask(
+        &thread.work_dir(),
+        model,
+        "You write handoff documents between coding agents. Output only the document: 0 notes, 0 extra text.",
+        &prompt(&thread, &transcript(id)),
+    )?;
 
     // a trailing note paragraph of the model goes
     let doc: Vec<&str> = text
@@ -191,6 +172,40 @@ pub(crate) fn write(id: &str, model: &str) -> Result<String, String> {
         doc.join("\n\n").trim(),
         facts(&thread)
     ))
+}
+
+/// The answer of MODEL (`claude -p`, 0 tools, 0 settings) to PROMPT with SYSTEM, run in DIR
+/// (blocking).
+pub(crate) fn ask(dir: &std::path::Path, model: &str, system: &str, prompt: &str) -> Result<String, String> {
+    let out = Command::new("claude")
+        .current_dir(dir)
+        .args([
+            "-p",
+            "--model",
+            model,
+            "--tools",
+            "",
+            "--strict-mcp-config",
+            "--setting-sources",
+            "",
+            "--disable-slash-commands",
+            "--no-session-persistence",
+        ])
+        .args(["--system-prompt", system])
+        .args(["--output-format", "json"])
+        .arg(prompt)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .map_err(|error| format!("claude: {error}"))?;
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|error| format!("claude: {error}"))?;
+    let text = value["result"].as_str().unwrap_or_default();
+
+    if value["is_error"] == true || text.trim().is_empty() {
+        return Err(text.lines().next().unwrap_or("0 answer").to_string());
+    }
+
+    Ok(text.to_string())
 }
 
 /// The file a view reads as its prompt draft once (then removes).
@@ -220,6 +235,8 @@ pub(crate) fn start(old: &Thread, doc: &str) -> Result<Thread, String> {
         fork: Vec::new(),
         setup: None,
         parent: Some(old.id.clone()),
+        relation: Some(crate::domain::lineage::HANDOFF.into()),
+        chain: Some(crate::domain::lineage::chain_of(old)),
         ..old.clone()
     };
 
