@@ -74,7 +74,8 @@ latest_tag() {
   esac
 }
 
-# The `rtk init` flags of harness binary $1 (empty: rtk has 0 hook for it).
+# The `rtk init` flags of harness binary $1, checked against rtk 97e68d5 (2026-11-25). 0 kimi:
+# rtk writes kimi's AGENTS.md into the current directory, here the directory of the install.
 rtk_flags() {
   case "$1" in
     claude) echo "-g" ;;
@@ -84,7 +85,6 @@ rtk_flags() {
     pi) echo "-g --agent pi" ;;
     omp) echo "-g --agent omp" ;;
     hermes) echo "--agent hermes" ;;
-    kimi) echo "--agent kimi" ;;
   esac
 }
 
@@ -100,10 +100,13 @@ setup_rtk() {
     warn "0 terminal: run 'rtk init -g' (and --codex, --opencode, …) per harness later"
     return 0
   fi
-  for h in claude codex opencode cursor-agent pi omp hermes kimi; do
+  for h in claude codex opencode cursor-agent pi omp hermes; do
     command -v "$h" >/dev/null 2>&1 || continue
     flags=$(rtk_flags "$h")
-    printf '  rtk init %s (filter tool output for %s)? [Y/n] ' "$flags" "$h" >/dev/tty
+    # rtk installs the opencode plugin only next to the Claude Code hook
+    also=""
+    [ "$h" = opencode ] && also=" + claude"
+    printf '  rtk init %s (filter tool output for %s%s)? [Y/n] ' "$flags" "$h" "$also" >/dev/tty
     read -r answer </dev/tty || answer=n
     # shellcheck disable=SC2086 # $flags: 1-3 words, split on purpose
     case "$answer" in
