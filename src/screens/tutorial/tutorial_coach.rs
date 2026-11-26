@@ -21,7 +21,7 @@ impl Coach {
         Coach {
             quests,
             done: Vec::new(),
-            lead: crew.first().map(|member| member.name.clone()).unwrap_or_default(),
+            lead: crew.first().map_or_default(|member| member.name.clone()),
             builder: by("builder").unwrap_or_default(),
             reviewer,
             owner_msgs: 0,
@@ -177,8 +177,7 @@ impl Coach {
                 .stderr(std::process::Stdio::null())
                 .output()
                 .ok()
-                .map(|output| String::from_utf8_lossy(&output.stdout).into_owned())
-                .unwrap_or_default()
+                .map_or_default(|output| String::from_utf8_lossy(&output.stdout).into_owned())
         };
 
         if task == Task::Merged {

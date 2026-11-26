@@ -280,14 +280,17 @@ pub(crate) fn draw(frame: &mut Frame, area: Rect, agent: &Agent, rows: &[String]
 
     let room = (inner.width as usize).saturating_sub(crate::ui::sprites::WIDTH + 2);
 
+    let badge = crate::infra::sandbox::status(agent.unsandboxed);
+
     let side: Vec<Vec<Span<'static>>> = rows
         .iter()
         .enumerate()
-        .map(|(i, row)| {
-            vec![Span::styled(
+        .map(|(i, row)| match badge.as_ref().filter(|_| i == 0) {
+            Some(status) => badged_row(row, room, status, name_st),
+            None => vec![Span::styled(
                 format!("  {}", crate::ui::thread_card::fit(row, room)),
                 if i == 0 { name_st } else { theme::muted() },
-            )]
+            )],
         })
         .collect();
 
@@ -299,6 +302,25 @@ pub(crate) fn draw(frame: &mut Frame, area: Rect, agent: &Agent, rows: &[String]
     if look.cur && look.border.is_some() {
         theme::accent_edge(frame.buffer_mut(), area);
     }
+}
+
+/// ROW (the name row, in its style) with the sandbox badge of STATUS at its end: `⛨ os`, or
+/// `⚠ unsandboxed` in yellow (never silently). The name row: short, the harness row stays whole.
+fn badged_row(row: &str, room: usize, status: &crate::infra::sandbox::Status, row_style: Style) -> Vec<Span<'static>> {
+    let badge = status.badge();
+
+    let style = if status.on() {
+        theme::muted()
+    } else {
+        theme::fg(theme::pal().yellow)
+    };
+
+    let text_room = room.saturating_sub(badge.width() + 1);
+
+    vec![
+        Span::styled(format!("  {} ", crate::ui::thread_card::fit(row, text_room)), row_style),
+        Span::styled(badge, style),
+    ]
 }
 
 /// Card border for the cursor / picked state (agent COLOR).

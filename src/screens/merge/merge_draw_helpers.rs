@@ -43,7 +43,7 @@ fn draw_merge(merge: &mut Merge, frame: &mut Frame, area: Rect, focused: bool) {
 
     // row 0: the PR tabs; row 1: the views
     draw_pull_request_tabs(merge, frame, area, tabs_focused);
-    let sub = merge.tab_ref().map(|tab| tab.sub).unwrap_or_default();
+    let sub = merge.tab_ref().map_or_default(|tab| tab.sub);
 
     draw_sub_tabs(merge, frame, area, subs_focused, sub);
     let body = Rect {

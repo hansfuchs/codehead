@@ -41,6 +41,16 @@ pub(crate) struct File {
     /// Files view image + pdf previews: `auto` (default: the protocol from the terminal's env),
     /// `kitty`, `iterm2`, `sixel`, or `off`.
     pub previews: Option<String>,
+    /// The agents' sandbox: `os` (default: bubblewrap / Seatbelt around every harness) or `off`.
+    pub sandbox: Option<String>,
+    /// Sandboxed network: `on` (default) or `allow` (only the hosts of `network_allow`).
+    pub network: Option<String>,
+    /// Hosts of `network = "allow"`, space or comma separated (`crates.io *.npmjs.org`).
+    pub network_allow: Option<String>,
+    /// More paths sandboxed agents write in, space separated.
+    pub sandbox_write: Option<String>,
+    /// More paths 0 sandboxed agent reads, space separated.
+    pub sandbox_deny: Option<String>,
     /// `[keys] menu`: the menu key (ctrl+p, on every screen).
     pub menu_key: Option<String>,
     /// `[keys] command`: the char that opens the command dropdown (`>`).
@@ -63,7 +73,7 @@ pub(crate) const HARNESS_FIELDS: [&str; 4] = ["model", "effort", "command", "arg
 
 /// Field FIELD of `[harness.NAME]`, read from the file now (a long-lived host sees edits).
 pub(crate) fn harness_opt(name: &str, field: &str) -> Option<String> {
-    let file = read_layers(&path()).map(|layers| layers.merged()).unwrap_or_default();
+    let file = read_layers(&path()).map_or_default(|layers| layers.merged());
 
     file.harness
         .get(name)?
@@ -114,7 +124,7 @@ fn get() -> File {
 }
 
 /// The plain keys of a settings file (the tables: colors, aliases, harness).
-const PLAIN_KEYS: [&str; 20] = [
+const PLAIN_KEYS: [&str; 25] = [
     "notes",
     "home",
     "device",
@@ -132,6 +142,11 @@ const PLAIN_KEYS: [&str; 20] = [
     "editor",
     "ports",
     "previews",
+    "sandbox",
+    "network",
+    "network_allow",
+    "sandbox_write",
+    "sandbox_deny",
     "keys.menu",
     "keys.command",
     "colors.scheme",
@@ -147,6 +162,8 @@ pub(crate) fn validate(key: &str, value: &str) -> Result<(), String> {
         "edits" if crate::engine::edits::Mode::parse(trimmed).is_none() => Err(format!("edits: off, files or diff, not {trimmed}")),
         "ports" if crate::infra::portless::Mode::parse(trimmed).is_none() => Err(format!("ports: auto, portless or block, not {trimmed}")),
         "previews" if !matches!(trimmed, "auto" | "kitty" | "iterm2" | "sixel" | "off") => Err(format!("previews: auto, kitty, iterm2, sixel or off, not {trimmed}")),
+        "sandbox" if !matches!(trimmed, "os" | "off") => Err(format!("sandbox: os or off, not {trimmed}")),
+        "network" if !matches!(trimmed, "on" | "allow") => Err(format!("network: on or allow, not {trimmed}")),
         "rank" | "review" if trimmed != "off" && trimmed.strip_prefix("claude:").is_none_or(str::is_empty) => Err(format!("{key}: off or claude:<model>, not {trimmed}")),
         "classify" if !trimmed.is_empty() && trimmed != "off" && !crate::engine::roster::valid_name(trimmed) => Err(format!("classify: an agent's name or off, not {trimmed}")),
         "keys.menu" => menu_bind(trimmed).map(|_| ()).ok_or_else(|| format!("keys.menu: F7-F12, ctrl+<letter> or alt+<letter> codehead binds to nothing else (free: ctrl+l, ctrl+p …), not {trimmed}")),
@@ -334,8 +351,9 @@ pub(crate) use prices::{Price, Tokens, price_of, prices};
 mod values;
 use values::env;
 pub(crate) use values::{
-    agent, apply, classify, default_repo, defaults, editor, edits, expand_aliases, home_repo, messages, models, notes,
-    palette_of, ports, prefix, previews, rank_model, resolve_alias, review_model, styles, thoughts,
+    Sandbox, agent, apply, classify, default_repo, defaults, editor, edits, expand_aliases, home_repo, messages,
+    models, notes, palette_of, ports, prefix, previews, rank_model, resolve_alias, review_model, sandbox, sandbox_tier,
+    styles, thoughts,
 };
 
 #[cfg(test)]

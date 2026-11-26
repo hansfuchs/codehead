@@ -111,8 +111,7 @@ pub(crate) fn step_pick_text(name: &String, tab: &mut FlowsTab) -> (String, Stri
 
     (
         format!("✓ {name}"),
-        step.map(|step| format!("{} · {} flows", step.description, tab.lib.users_of(name).len()))
-            .unwrap_or_default(),
+        step.map_or_default(|step| format!("{} · {} flows", step.description, tab.lib.users_of(name).len())),
     )
 }
 pub(crate) fn draw_picker_line(

@@ -23,6 +23,7 @@ fn agent(name: &str) -> Agent {
         mode: String::new(),
         prompt: None,
         last_seen: None,
+        unsandboxed: false,
     }
 }
 

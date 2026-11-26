@@ -125,8 +125,7 @@ fn comment_box(overview: &OverviewRows<'_>, index: usize, thread: &gh::Thread) -
     let on_line = thread
         .path
         .as_ref()
-        .map(|path| format!(" · {path}:{}", thread.line.unwrap_or(0)))
-        .unwrap_or_default();
+        .map_or_default(|path| format!(" · {path}:{}", thread.line.unwrap_or(0)));
 
     let state = if thread.resolved {
         " · resolved"

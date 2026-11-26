@@ -73,8 +73,7 @@ pub(super) fn error_hint(agent: &str, text: &str, roster: &[(String, String)], r
     let harness = roster
         .iter()
         .find(|(name, _)| name == agent)
-        .map(|(_, on)| on.clone())
-        .unwrap_or_default();
+        .map_or_default(|(_, on)| on.clone());
 
     if usage_limit(text) {
         let alt = agents_on(roster, &harness, false, agent);

@@ -94,8 +94,7 @@ pub(super) fn codehead_item(server: &Server, mcp_tab: &McpTab) -> Item {
 
     let tools = probe
         .and_then(|status| status.tools)
-        .map(|tool_count| format!("{tool_count} tools · "))
-        .unwrap_or_default();
+        .map_or_default(|tool_count| format!("{tool_count} tools · "));
     let allow = if server.auto_allow { " · auto-allow" } else { "" };
 
     let who = if users == 0 {
@@ -196,7 +195,7 @@ pub(super) fn info_for(item: &Item, mcp_tab: &McpTab) -> Modal {
     match &item.key {
         Key::Codehead(name) => {
             let server = mcp_tab.servers.iter().find(|server| &server.name == name);
-            let target = server.map(Server::target).unwrap_or_default();
+            let target = server.map_or_default(Server::target);
             let mut lines = vec![format!("{name}: {}", item.action), String::new()];
 
             if item.action.contains("HTTP") || item.action.contains("SSE") {

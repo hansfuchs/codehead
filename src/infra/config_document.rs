@@ -35,6 +35,11 @@ pub(super) fn document(base: &str, file: &File) -> Result<String, String> {
         ("editor", &file.editor),
         ("ports", &file.ports),
         ("previews", &file.previews),
+        ("sandbox", &file.sandbox),
+        ("network", &file.network),
+        ("network_allow", &file.network_allow),
+        ("sandbox_write", &file.sandbox_write),
+        ("sandbox_deny", &file.sandbox_deny),
     ] {
         set_scalar(&mut doc, key, value.as_deref());
     }

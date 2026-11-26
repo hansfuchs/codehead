@@ -91,11 +91,7 @@ pub(crate) fn new_id() -> String {
 
 /// The message that asks E's agent for a name (`@agent` first: the thread view routes it).
 pub(crate) fn name_ask(entry: &Entry) -> String {
-    let at = entry
-        .agent
-        .as_ref()
-        .map(|agent| format!("@{agent} "))
-        .unwrap_or_default();
+    let at = entry.agent.as_ref().map_or_default(|agent| format!("@{agent} "));
     let patch: Vec<&str> = entry
         .patch
         .lines()
@@ -114,11 +110,7 @@ pub(crate) fn name_ask(entry: &Entry) -> String {
 
 /// The message that asks an agent to put E back (`@agent` first: E's agent).
 pub(crate) fn restore_ask(entry: &Entry) -> String {
-    let at = entry
-        .agent
-        .as_ref()
-        .map(|agent| format!("@{agent} "))
-        .unwrap_or_default();
+    let at = entry.agent.as_ref().map_or_default(|agent| format!("@{agent} "));
 
     format!(
         "{at}[codehead stash] Restore the stash entry “{}” (`{}`, id `{}`) at its original location: apply the patch below from the worktree root (`git apply`); it fails: `git apply -C1` (its context can hold the spot of an other stash entry). It may not apply cleanly: the code around it changed since. On any conflict or doubt, ask the owner how to resolve it before you change anything; never guess. When the lines are back, call the codehead MCP tool `stash_restored` with id `{}`.\n\n```diff\n{}\n```",

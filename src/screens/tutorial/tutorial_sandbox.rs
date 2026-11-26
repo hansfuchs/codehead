@@ -113,8 +113,7 @@ pub(super) fn sandbox(
     let by = |role: &str| {
         crew.iter()
             .find(|member| member.role == role)
-            .map(|member| member.name.clone())
-            .unwrap_or_default()
+            .map_or_default(|member| member.name.clone())
     };
 
     // git in the sandbox (HOME: the sandbox's): an identity, 0 signing. The changes view's
@@ -258,8 +257,7 @@ fn install_crew(crew: &[Member]) -> Result<(), String> {
     let by = |role: &str| {
         crew.iter()
             .find(|member| member.role == role)
-            .map(|member| member.name.clone())
-            .unwrap_or_default()
+            .map_or_default(|member| member.name.clone())
     };
 
     for member in crew {

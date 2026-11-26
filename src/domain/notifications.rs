@@ -228,8 +228,8 @@ pub(crate) fn mark_all_seen(thread: &str) {
 
 /// Unseen notes, most urgent first, then the newest; EXCEPT: the thread in view (0 notes of it).
 pub(crate) fn unseen(except: Option<&str>) -> Vec<Note> {
-    let marks = seen().lock().map(|marks| marks.clone()).unwrap_or_default();
-    let mut notes: Vec<Note> = NOTES.lock().map(|notes| notes.clone()).unwrap_or_default();
+    let marks = seen().lock().map_or_default(|marks| marks.clone());
+    let mut notes: Vec<Note> = NOTES.lock().map_or_default(|notes| notes.clone());
 
     // a reply note: unseen until the owner sees the reply in the changes view (0 seen mark)
     notes.retain(|note| {
@@ -249,16 +249,13 @@ pub(crate) fn unseen_of(thread: &str) -> Vec<Note> {
         .and_then(|marks| marks.get(thread).copied())
         .unwrap_or(0);
 
-    NOTES
-        .lock()
-        .map(|notes| {
-            notes
-                .iter()
-                .filter(|note| note.thread == thread && note.kind != Kind::Reply && note.ts > seen_at)
-                .cloned()
-                .collect()
-        })
-        .unwrap_or_default()
+    NOTES.lock().map_or_default(|notes| {
+        notes
+            .iter()
+            .filter(|note| note.thread == thread && note.kind != Kind::Reply && note.ts > seen_at)
+            .cloned()
+            .collect()
+    })
 }
 
 /// Time between 2 PR passes (GitHub sends 0 push to codehead).

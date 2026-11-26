@@ -121,7 +121,7 @@ impl ProjectsTab {
     }
 
     pub(crate) fn reload(&mut self) {
-        self.items = self.repo().map(|repo| projects::list(repo)).unwrap_or_default();
+        self.items = self.repo().map_or_default(|repo| projects::list(repo));
         self.cursor = self.cursor.min(self.items.len().saturating_sub(1));
     }
 
@@ -239,12 +239,11 @@ fn open_ide(tab: &mut ProjectsTab) -> Out {
         return Out::Toast("terminal editor: enter edits here".into());
     }
 
-    let dir = project.path.parent().map(PathBuf::from).unwrap_or_default();
+    let dir = project.path.parent().map_or_default(PathBuf::from);
     let file = project
         .path
         .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|name| name.to_string_lossy().into_owned());
 
     match crate::infra::editor::spawn(&editor, &crate::infra::editor::args_at(editor.kind, &dir, &file, 1)) {
         Ok(()) => Out::Toast(format!("{} open in the editor · r: read again", project.slug)),
@@ -289,8 +288,7 @@ fn save_projects_tab(tab: &mut ProjectsTab) -> Out {
 
     let slug = path
         .file_stem()
-        .map(|stem| stem.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|stem| stem.to_string_lossy().into_owned());
 
     tab.form = None;
     tab.esc_at = None;

@@ -19,6 +19,8 @@ pub(crate) struct Harness {
     pub bin: &'static str,
     pub drive: Drive,
     pub install: &'static str,
+    /// Its state under $HOME (sessions, logins, settings): the sandbox lets it write there.
+    pub state: &'static [&'static str],
 }
 
 pub(crate) const ALL: [Harness; 13] = [
@@ -28,6 +30,13 @@ pub(crate) const ALL: [Harness; 13] = [
         bin: "claude",
         drive: Drive::Claude,
         install: "curl -fsSL https://claude.ai/install.sh | bash",
+        state: &[
+            ".claude",
+            ".claude.json",
+            ".claude.json.backup",
+            ".local/share/claude",
+            ".config/claude",
+        ],
     },
     Harness {
         name: "codex",
@@ -35,6 +44,7 @@ pub(crate) const ALL: [Harness; 13] = [
         bin: "codex",
         drive: Drive::Codex,
         install: "npm i -g @openai/codex",
+        state: &[".codex"],
     },
     Harness {
         name: "opencode",
@@ -42,6 +52,7 @@ pub(crate) const ALL: [Harness; 13] = [
         bin: "opencode",
         drive: Drive::Acp(&["opencode", "acp"]),
         install: "npm i -g opencode-ai",
+        state: &[".config/opencode", ".local/share/opencode"],
     },
     Harness {
         name: "goose",
@@ -49,6 +60,7 @@ pub(crate) const ALL: [Harness; 13] = [
         bin: "goose",
         drive: Drive::Acp(&["goose", "acp"]),
         install: "https://goose-docs.ai/docs/getting-started/installation/",
+        state: &[".config/goose", ".local/share/goose"],
     },
     Harness {
         name: "cursor",
@@ -56,6 +68,7 @@ pub(crate) const ALL: [Harness; 13] = [
         bin: "cursor-agent",
         drive: Drive::Acp(&["cursor-agent", "acp"]),
         install: "curl https://cursor.com/install -fsS | bash",
+        state: &[".cursor", ".config/cursor"],
     },
     Harness {
         name: "pi",
@@ -63,6 +76,7 @@ pub(crate) const ALL: [Harness; 13] = [
         bin: "pi",
         drive: Drive::Acp(&["pi-acp"]),
         install: "npm i -g @earendil-works/pi-coding-agent pi-acp",
+        state: &[".pi"],
     },
     Harness {
         name: "omp",
@@ -70,6 +84,7 @@ pub(crate) const ALL: [Harness; 13] = [
         bin: "omp",
         drive: Drive::Acp(&["omp", "acp"]),
         install: "https://omp.sh",
+        state: &[".omp"],
     },
     Harness {
         name: "devin",
@@ -77,6 +92,7 @@ pub(crate) const ALL: [Harness; 13] = [
         bin: "devin",
         drive: Drive::Acp(&["devin", "acp"]),
         install: "https://docs.devin.ai/cli",
+        state: &[".devin", ".config/devin", ".local/share/devin"],
     },
     Harness {
         name: "grok",
@@ -84,6 +100,7 @@ pub(crate) const ALL: [Harness; 13] = [
         bin: "grok",
         drive: Drive::Acp(&["grok", "agent", "stdio"]),
         install: "https://docs.x.ai/build/overview",
+        state: &[".grok"],
     },
     Harness {
         name: "kimi",
@@ -91,6 +108,7 @@ pub(crate) const ALL: [Harness; 13] = [
         bin: "kimi",
         drive: Drive::Acp(&["kimi", "acp"]),
         install: "https://kimi.ai/download",
+        state: &[".kimi"],
     },
     Harness {
         name: "amp",
@@ -98,6 +116,7 @@ pub(crate) const ALL: [Harness; 13] = [
         bin: "amp",
         drive: Drive::Acp(&["amp-acp"]),
         install: "npm i -g @sourcegraph/amp amp-acp",
+        state: &[".amp", ".config/amp", ".local/share/amp"],
     },
     Harness {
         name: "hermes",
@@ -105,6 +124,7 @@ pub(crate) const ALL: [Harness; 13] = [
         bin: "hermes",
         drive: Drive::Acp(&["hermes-acp"]),
         install: "https://hermes-agent.nousresearch.com",
+        state: &[".hermes"],
     },
     Harness {
         name: "openclaw",
@@ -112,6 +132,7 @@ pub(crate) const ALL: [Harness; 13] = [
         bin: "openclaw",
         drive: Drive::Acp(&["openclaw", "acp"]),
         install: "https://docs.openclaw.ai/start/getting-started",
+        state: &[".openclaw"],
     },
 ];
 

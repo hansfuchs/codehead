@@ -13,12 +13,7 @@ impl View {
             return painted.clone();
         }
 
-        let painted = std::rc::Rc::new(
-            file.hunks
-                .get(hunk)
-                .map(|diff_hunk| paint(file, diff_hunk))
-                .unwrap_or_default(),
-        );
+        let painted = std::rc::Rc::new(file.hunks.get(hunk).map_or_default(|diff_hunk| paint(file, diff_hunk)));
 
         self.layout.paints.borrow_mut().insert(key, painted.clone());
         painted

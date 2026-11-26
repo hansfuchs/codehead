@@ -109,7 +109,7 @@ impl Host {
                         output: error.clone(),
                     },
                 );
-                let dir = self.thread().map(|thread| thread.dir).unwrap_or_default();
+                let dir = self.thread().map_or_default(|thread| thread.dir);
                 let _ = store::update(&self.id, |stored| stored.worktree_pending = None);
 
                 self.setup_running = false;

@@ -131,8 +131,7 @@ fn save_edited_reply(view: &mut View, message: &str, id: &str, reply: usize) -> 
         .iter()
         .find(|comment| comment.id == id)
         .and_then(|comment| comment.replies.get(reply))
-        .map(|edited| edited.text.clone())
-        .unwrap_or_default();
+        .map_or_default(|edited| edited.text.clone());
 
     if let Err(error) = view.write_through(|thread_id| threads::edit(thread_id, id, Some(reply), message)) {
         return Act::Toast(error);

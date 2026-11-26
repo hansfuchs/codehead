@@ -183,13 +183,12 @@ pub(super) fn package_scripts(text: &str) -> Vec<(String, String)> {
     value
         .get("scripts")
         .and_then(|scripts| scripts.as_object())
-        .map(|scripts| {
+        .map_or_default(|scripts| {
             scripts
                 .iter()
                 .map(|(key, command)| (key.clone(), command.as_str().unwrap_or_default().to_string()))
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 /// Targets of a Makefile: (name, doc: `## doc` after it, else the comment line above it).

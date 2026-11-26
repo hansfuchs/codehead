@@ -250,7 +250,7 @@ fn start_subthread(scenario: &Scenario<'_>) -> Result<(), ()> {
     );
     let context = format!(
         "[codehead: you run in a sub-thread of the thread “{}”: the same checkout ({}), 0 history of it. The message below is your whole task. Do it, then end with your result as your last message: the thread waits for you; it gets that message.]",
-        main.map(|thread| thread.title).unwrap_or_default(),
+        main.map_or_default(|thread| thread.title),
         repo.display()
     );
     let _ = crate::engine::client::call(

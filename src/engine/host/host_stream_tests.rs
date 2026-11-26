@@ -5,7 +5,7 @@ pub(crate) fn subscribers_get_live_text_then_chunks_and_wakes() {
     let (server, client) = UnixStream::pair().unwrap();
     let (tx, rx) = mpsc::channel::<Input>();
 
-    std::thread::spawn(move || serve(server, &tx));
+    std::thread::spawn(move || serve(server, &tx, "t"));
     let mut writer = client.try_clone().unwrap();
 
     writeln!(writer, "{}", json!({"op": "subscribe"})).unwrap();
@@ -47,4 +47,58 @@ pub(crate) fn mentions_match_names_once_in_order() {
     assert_eq!(mentions("mail me@ada.dev", &names), Vec::<String>::new());
     assert_eq!(mentions("ask @r2-d2!", &names), vec!["r2-d2"]);
     assert_eq!(mentions("@carol", &names), [] as [std::string::String; 0]);
+}
+
+#[test]
+pub(crate) fn a_sandboxed_git_config_change_waits_for_the_owner_then_runs() {
+    let repo = std::env::temp_dir().join(format!("codehead-gate-{}", std::process::id()));
+
+    let _ = std::fs::remove_dir_all(&repo);
+
+    std::fs::create_dir_all(&repo).unwrap();
+    std::process::Command::new("git")
+        .current_dir(&repo)
+        .args(["init", "-q"])
+        .status()
+        .unwrap();
+
+    let thread = store::Thread::new("t", "", &repo, vec!["ada".into()]);
+
+    thread.save().unwrap();
+    let (server, client) = UnixStream::pair().unwrap();
+    let (tx, rx) = mpsc::channel::<Input>();
+    let id = thread.id.clone();
+
+    std::thread::spawn(move || serve(server, &tx, &id));
+    let mut writer = client.try_clone().unwrap();
+    let request = json!({"op": "remote", "tool": "git", "args": ["config", "core.sshCommand", "ssh -v"], "cwd": repo, "agent": "ada"});
+
+    writeln!(writer, "{request}").unwrap();
+
+    let Ok(Input::Gate(gate)) = rx.recv() else {
+        panic!("0 gate")
+    };
+
+    let (htx, _harness_rx) = mpsc::channel();
+    let mut host = test_host(thread.id.clone(), htx);
+
+    host.open_gate(gate);
+    let ask = host.asks.keys().next().cloned().unwrap();
+
+    host.cmd(&json!({"op": "answer", "id": ask, "allow": true})).unwrap();
+    let mut line = String::new();
+
+    BufReader::new(client).read_line(&mut line).unwrap();
+    let reply: Value = serde_json::from_str(&line).unwrap();
+    let value = std::process::Command::new("git")
+        .current_dir(&repo)
+        .args(["config", "core.sshCommand"])
+        .output()
+        .unwrap();
+
+    assert_eq!(reply["code"], 0, "{reply}");
+    assert!(host.asks.is_empty() && host.gates.is_empty());
+    assert_eq!(String::from_utf8_lossy(&value.stdout).trim(), "ssh -v");
+
+    let _ = std::fs::remove_dir_all(&repo);
 }

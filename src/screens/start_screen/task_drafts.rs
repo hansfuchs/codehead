@@ -12,8 +12,7 @@ impl App {
             .as_ref()
             .unwrap_or(&self.cfg.cwd)
             .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|name| name.to_string_lossy().into_owned());
 
         Draft {
             id: self.draft_selection.draft_id.clone(),
@@ -27,8 +26,7 @@ impl App {
                 .repository
                 .wheres
                 .get(self.repository.where_i)
-                .map(|choice| format!("{choice:?}"))
-                .unwrap_or_default(),
+                .map_or_default(|choice| format!("{choice:?}")),
             checkout: self.repository.checkout,
             stash: self.repository.stash,
             files: self

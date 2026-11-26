@@ -101,8 +101,7 @@ fn targets(view: &View) -> Vec<String> {
             .changes
             .files
             .get(*i)
-            .map(|file| vec![file.path.clone()])
-            .unwrap_or_default(),
+            .map_or_default(|file| vec![file.path.clone()]),
         _ => Vec::new(),
     }
 }

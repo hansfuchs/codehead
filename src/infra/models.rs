@@ -140,8 +140,7 @@ pub(crate) fn read(harness: &str) -> Result<Vec<Model>, String> {
         ("codex", _) => {
             let home = crate::infra::config::home();
             let cached = std::fs::read_to_string(home.join(".codex/models_cache.json"))
-                .map(|text| codex_cache(&text))
-                .unwrap_or_default();
+                .map_or_default(|text| codex_cache(&text));
 
             if cached.is_empty() {
                 Err("0 models in ~/.codex/models_cache.json: run `codex` once".into())

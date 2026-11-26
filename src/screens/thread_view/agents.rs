@@ -40,8 +40,7 @@ impl View {
                     .and_then(|entry| entry.effort)
                     .or_else(|| (agent.harness == "claude").then(|| global.clone()))
                     .filter(|effort| effort != "default")
-                    .map(|effort| effort_label(&effort))
-                    .unwrap_or_default();
+                    .map_or_default(|effort| effort_label(&effort));
 
                 (
                     agent.name.clone(),
@@ -51,7 +50,7 @@ impl View {
             .collect();
 
         self.agents.roster = roster;
-        self.agents.members = store::load(&self.id).map(|thread| thread.agents).unwrap_or_default();
+        self.agents.members = store::load(&self.id).map_or_default(|thread| thread.agents);
         self.prompt.mention.replaceable = self.agents.members.clone();
         self.changes_agents();
         self.sync_order();

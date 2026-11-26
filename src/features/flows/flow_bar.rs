@@ -446,8 +446,7 @@ fn wait_ask_flow_bar(bar: &FlowBar) -> Option<crate::domain::chat::Ask> {
     let back = |choice: &str| {
         node.and_then(|node| node.edges.iter().find(|(key, _)| key == choice))
             .and_then(|(_, j)| bar.nodes.get(*j))
-            .map(|target| format!(" · back to {}", target.title))
-            .unwrap_or_default()
+            .map_or_default(|target| format!(" · back to {}", target.title))
     };
 
     let (kind, question, options): (&str, String, Vec<(String, String)>) = match wait {

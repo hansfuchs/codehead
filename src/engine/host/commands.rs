@@ -177,13 +177,21 @@ fn command_send(request: &Value, host: &mut Host) -> Result<Value, String> {
 fn command_answer(request: &Value, host: &mut Host) -> Result<Value, String> {
     let id = request_text(request, "id");
     let (agent, ask) = host.asks.get(&id).cloned().ok_or_else(|| format!("no open ask {id}"))?;
+    let allow = request["allow"].as_bool().unwrap_or(false);
+
+    // a sandboxed agent's call waits in the host, not in its session
+    if let Some(answer) = host.gates.remove(&id) {
+        let _ = answer.send(allow);
+
+        host.asks.remove(&id);
+        log_answer(host, &agent, id, allow, request);
+        return Ok(json!({}));
+    }
 
     let Some(live) = host.sessions.get_mut(&agent) else {
         host.asks.remove(&id);
         return Err(format!("{agent}: session gone"));
     };
-
-    let allow = request["allow"].as_bool().unwrap_or(false);
 
     // an ACP option picks itself, allow or reject
     if allow || request["option"].is_string() {
@@ -210,16 +218,20 @@ fn command_answer(request: &Value, host: &mut Host) -> Result<Value, String> {
 
     // answered: the ask goes only now (a failed write keeps it open for a retry)
     host.asks.remove(&id);
+    log_answer(host, &agent, id, allow, request);
+
+    Ok(json!({}))
+}
+
+fn log_answer(host: &Host, agent: &str, id: String, allow: bool, request: &Value) {
     host.log(
-        Some(&agent),
+        Some(agent),
         Kind::Answer {
             id,
             allow,
             label: request_text(request, "label"),
         },
     );
-
-    Ok(json!({}))
 }
 
 fn command_sub_stop(request: &Value, host: &mut Host) -> Result<Value, String> {

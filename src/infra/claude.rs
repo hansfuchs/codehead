@@ -46,9 +46,7 @@ fn tail(path: &Path, max_bytes: u64) -> String {
 
     // 1st line of a cut file is partial
     if start > 0 {
-        text.split_once('\n')
-            .map(|(_, rest)| rest.to_string())
-            .unwrap_or_default()
+        text.split_once('\n').map_or_default(|(_, rest)| rest.to_string())
     } else {
         text
     }

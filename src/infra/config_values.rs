@@ -21,6 +21,11 @@ impl File {
             "editor" => self.editor.clone(),
             "ports" => self.ports.clone(),
             "previews" => self.previews.clone(),
+            "sandbox" => self.sandbox.clone(),
+            "network" => self.network.clone(),
+            "network_allow" => self.network_allow.clone(),
+            "sandbox_write" => self.sandbox_write.clone(),
+            "sandbox_deny" => self.sandbox_deny.clone(),
             "keys.menu" => self.menu_key.clone(),
             "keys.command" => self.command_key.clone(),
             "colors.scheme" => self.scheme.clone(),
@@ -119,6 +124,8 @@ pub(crate) fn defaults() -> File {
         editor: Some("auto".into()),
         ports: Some("auto".into()),
         previews: Some("auto".into()),
+        sandbox: Some("os".into()),
+        network: Some("on".into()),
         menu_key: Some("ctrl+p".into()),
         command_key: Some(">".into()),
         scheme: Some(crate::domain::palette::PRESETS[0].0.into()),
@@ -226,6 +233,54 @@ pub(crate) fn previews() -> String {
         .unwrap_or_else(|| "auto".into())
 }
 
+/// The agents' sandbox settings, read from the files now (a long-lived host sees edits).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Sandbox {
+    /// `os` or `off`.
+    pub tier: String,
+    /// `network = "allow"`: only the hosts of `allow`.
+    pub strict: bool,
+    pub allow: Vec<String>,
+    pub write: Vec<PathBuf>,
+    pub deny: Vec<PathBuf>,
+}
+
+/// $`CODEHEAD_SANDBOX`, $`CODEHEAD_NETWORK` first, then the files. Tests: the defaults, never
+/// the machine's settings.
+pub(crate) fn sandbox() -> Sandbox {
+    let file = if cfg!(test) {
+        File::default()
+    } else {
+        super::read_layers(&super::path()).map_or_default(|layers| layers.merged())
+    };
+
+    let words = |text: Option<String>| -> Vec<String> {
+        text.unwrap_or_default()
+            .split(|character: char| character.is_whitespace() || character == ',')
+            .filter(|word| !word.is_empty())
+            .map(String::from)
+            .collect()
+    };
+
+    let tier = env("CODEHEAD_SANDBOX").or(file.sandbox).unwrap_or_else(|| "os".into());
+    let network = env("CODEHEAD_NETWORK").or(file.network).unwrap_or_default();
+
+    Sandbox {
+        tier: tier.trim().to_string(),
+        strict: network.trim() == "allow",
+        allow: words(file.network_allow),
+        write: words(file.sandbox_write).iter().map(|path| expand(path)).collect(),
+        deny: words(file.sandbox_deny).iter().map(|path| expand(path)).collect(),
+    }
+}
+
+/// `sandbox` of the loaded settings ($`CODEHEAD_SANDBOX` first): `os` or `off`.
+pub(crate) fn sandbox_tier() -> String {
+    env("CODEHEAD_SANDBOX")
+        .or_else(|| get().sandbox.clone())
+        .map_or_else(|| "os".into(), |tier| tier.trim().to_string())
+}
+
 /// Dev server ports: $`CODEHEAD_PORTS`, else `ports`, else auto.
 pub(crate) fn ports() -> crate::infra::portless::Mode {
     env("CODEHEAD_PORTS")
@@ -288,6 +343,11 @@ fn set_key(file: &mut File, key: &str, value: Option<String>) {
         "editor" => file.editor = value,
         "ports" => file.ports = value,
         "previews" => file.previews = value,
+        "sandbox" => file.sandbox = value,
+        "network" => file.network = value,
+        "network_allow" => file.network_allow = value,
+        "sandbox_write" => file.sandbox_write = value,
+        "sandbox_deny" => file.sandbox_deny = value,
         "keys.menu" => file.menu_key = value,
         "keys.command" => file.command_key = value,
         "colors.scheme" => file.scheme = value,

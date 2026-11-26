@@ -27,12 +27,7 @@ fn merge_is_the_3rd_view_its_keys_its_context() {
     }
 
     view.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
-    let sent = view
-        .prompt
-        .pending
-        .last()
-        .map(|(text, ..)| text.clone())
-        .unwrap_or_default();
+    let sent = view.prompt.pending.last().map_or_default(|(text, ..)| text.clone());
 
     assert!(
         sent.starts_with("fix the lint")

@@ -13,8 +13,7 @@ impl Menu {
             .search_state
             .msgs
             .as_deref()
-            .map(|msgs| crate::domain::search::find(msgs, &query))
-            .unwrap_or_default();
+            .map_or_default(|msgs| crate::domain::search::find(msgs, &query));
         self.search_state.hits_for = query;
         self.search_state.scursor = 0;
         self.search_state.soffset = 0;

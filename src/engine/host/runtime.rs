@@ -27,12 +27,14 @@ pub(crate) fn run(id: &str) -> ! {
     std::thread::spawn(move || relay_harness(hrx, &relay_tx));
 
     let accept_tx = tx.clone();
+    let id = thread.id.clone();
 
     std::thread::spawn(move || {
         for conn in listener.incoming().flatten() {
             let tx = accept_tx.clone();
+            let id = id.clone();
 
-            std::thread::spawn(move || serve(conn, &tx));
+            std::thread::spawn(move || serve(conn, &tx, &id));
         }
     });
 
@@ -52,6 +54,7 @@ fn new_host(thread: &store::Thread, htx: Sender<(String, Out)>) -> Host {
         exe: crate::engine::exe(),
         sessions: HashMap::new(),
         asks: HashMap::new(),
+        gates: HashMap::new(),
         harness_tx: htx,
         last: Instant::now(),
         stopping: false,
@@ -116,9 +119,15 @@ fn receive_inputs(host: &mut Host, rx: &mpsc::Receiver<Input>, tx: &Sender<Input
             Ok(Input::Setup(label, ok, out)) => host.setup_done(&label, ok, out),
             Ok(Input::Pull(ok, out)) => host.pull_done(ok, out),
             Ok(Input::Worktree(result)) => host.worktree_done(result, tx.clone()),
+            Ok(Input::Gate(gate)) => host.open_gate(gate),
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
+
+        // an ask that went (its turn ended, its agent left): its call gets a no
+        let asks = &host.asks;
+
+        host.gates.retain(|id, _| asks.contains_key(id));
 
         if host.stopping || SIGNALED.load(std::sync::atomic::Ordering::Relaxed) {
             break;
@@ -183,9 +192,5 @@ fn poll_host(host: &mut Host) -> bool {
     }
 
     // the thread was deleted: end with it
-    if !store::thread_dir(&host.id).join("thread.json").is_file() {
-        return false;
-    }
-
-    true
+    store::thread_dir(&host.id).join("thread.json").is_file()
 }

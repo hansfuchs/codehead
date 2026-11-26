@@ -434,8 +434,7 @@ fn draw_separator<A>(
     // ├─ ship ──┤: the rule joins the border; a new subheading (`ship` of `ship/git`)
     // on it, a group of the same subheading: the rule alone
     let head = |i: Option<usize>| {
-        i.map(|i| menu.items[i].section.split('/').next().unwrap_or_default().to_string())
-            .unwrap_or_default()
+        i.map_or_default(|i| menu.items[i].section.split('/').next().unwrap_or_default().to_string())
     };
 
     let next = head(lines.get(li + 1).copied().flatten());

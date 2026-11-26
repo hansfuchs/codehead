@@ -168,7 +168,7 @@ fn read_event(view: &mut View, worktree: &mut bool, event: &store::Event) {
     }
 
     if matches!(event.kind, store::Kind::Join | store::Kind::Leave) {
-        view.agents.members = store::load(&view.id).map(|thread| thread.agents).unwrap_or_default();
+        view.agents.members = store::load(&view.id).map_or_default(|thread| thread.agents);
         view.prompt.mention.replaceable = view.agents.members.clone();
         view.sync_order();
         view.sync_flowbars();

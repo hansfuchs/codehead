@@ -53,6 +53,10 @@ pub(crate) struct Agent {
     /// codehead MCP servers the agent gets (names in `mcp.toml`; empty: 0).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mcp: Vec<String>,
+    /// `off`: this agent runs 0 sandbox (its card says `⚠ unsandboxed`), for the work the
+    /// sandbox refuses. Unset: the setting `sandbox`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sandbox: Option<String>,
     /// Archived agents keep their file (old threads still show them) but leave every list.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub archived: bool,

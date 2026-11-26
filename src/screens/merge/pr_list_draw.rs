@@ -56,8 +56,7 @@ fn draw_header(list: &PrList, frame: &mut Frame, area: Rect, count: usize) {
     } else {
         list.read
             .at
-            .map(|at| format!("read {}s ago", at.elapsed().as_secs()))
-            .unwrap_or_default()
+            .map_or_default(|at| format!("read {}s ago", at.elapsed().as_secs()))
     };
 
     let head = Line::from(vec![
@@ -128,16 +127,12 @@ fn draw_request(list: &mut PrList, frame: &mut Frame, index: usize, picked: usiz
     let entry = &list.entries[index];
     let (mark, color) = state_mark(entry.item.state);
 
-    let thread = entry
-        .thread
-        .as_ref()
-        .map(|thread| {
-            format!(
-                "  ⧉ {}",
-                crate::ui::thread_card::fit(thread.title.lines().next().unwrap_or_default(), 28)
-            )
-        })
-        .unwrap_or_default();
+    let thread = entry.thread.as_ref().map_or_default(|thread| {
+        format!(
+            "  ⧉ {}",
+            crate::ui::thread_card::fit(thread.title.lines().next().unwrap_or_default(), 28)
+        )
+    });
 
     let right = format!("{}{thread} ", gh::stamp(entry.item.created));
     let number = format!("   #{:<6}", entry.item.pr.number);

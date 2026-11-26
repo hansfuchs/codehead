@@ -58,8 +58,7 @@ pub(crate) fn new_id() -> String {
 fn strings(value: &Value) -> Vec<String> {
     value
         .as_array()
-        .map(|items| items.iter().filter_map(|x| x.as_str().map(String::from)).collect())
-        .unwrap_or_default()
+        .map_or_default(|items| items.iter().filter_map(|x| x.as_str().map(String::from)).collect())
 }
 
 impl Draft {
@@ -121,12 +120,8 @@ impl Draft {
             stash: value["stash"].as_bool().unwrap_or(false),
             files: value["files"]
                 .as_array()
-                .map(|pairs| pairs.iter().filter_map(pair).collect())
-                .unwrap_or_default(),
-            carry: value["carry"]
-                .as_array()
-                .map(|values| parse_carry(values))
-                .unwrap_or_default(),
+                .map_or_default(|pairs| pairs.iter().filter_map(pair).collect()),
+            carry: value["carry"].as_array().map_or_default(|values| parse_carry(values)),
             kept: value["kept"].as_bool().unwrap_or(false),
         })
     }

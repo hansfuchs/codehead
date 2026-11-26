@@ -74,8 +74,7 @@ impl App {
     pub(super) fn flow_steps(&self, i: usize) -> Vec<crate::engine::flows::Resolved> {
         i.checked_sub(1)
             .and_then(|i| self.flow_selection.flow_lib.flows.get(i))
-            .map(|flow| crate::engine::flows::resolve(flow, &self.flow_selection.flow_lib))
-            .unwrap_or_default()
+            .map_or_default(|flow| crate::engine::flows::resolve(flow, &self.flow_selection.flow_lib))
     }
 
     /// The flow field for the setup tutorial's coach: (the flow dropdown open, the picked flow's
@@ -121,8 +120,7 @@ impl App {
         let slug = i
             .checked_sub(1)
             .and_then(|i| self.flow_selection.flow_lib.flows.get(i))
-            .map(|flow| flow.slug.clone())
-            .unwrap_or_default();
+            .map_or_default(|flow| flow.slug.clone());
 
         let start = if slug.is_empty() {
             0
@@ -206,8 +204,7 @@ impl App {
             .flow_selection
             .flow_menu
             .as_ref()
-            .map(|menu| menu.agent.clone())
-            .unwrap_or_default();
+            .map_or_default(|menu| menu.agent.clone());
         let (fi, fs) = self.flow_at(&agent);
         let start = if i == fi { fs } else { 0 };
 

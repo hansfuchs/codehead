@@ -261,8 +261,7 @@ fn scan_entry(scan: &mut ArtifactScan<'_>, entry: &std::fs::DirEntry, depth: usi
         .strip_prefix(scan.root)
         .ok()
         .and_then(|relative| relative.components().next())
-        .map(|component| component.as_os_str().to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|component| component.as_os_str().to_string_lossy().into_owned());
     let place = project.rsplit('-').next().unwrap_or_default().to_string();
 
     for url in artifact_urls(&bytes) {

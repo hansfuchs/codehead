@@ -89,9 +89,7 @@ pub(crate) fn repos() -> Vec<Repo> {
         return Vec::new();
     };
 
-    std::fs::read_to_string(home.join("AGENTS.md"))
-        .map(|text| parse(&text))
-        .unwrap_or_default()
+    std::fs::read_to_string(home.join("AGENTS.md")).map_or_default(|text| parse(&text))
 }
 
 /// Clone URL into PATH (its parent made first). Err: git's 1st error line.

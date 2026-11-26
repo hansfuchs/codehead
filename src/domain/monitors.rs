@@ -61,13 +61,12 @@ pub(crate) fn kill(command: &str) -> usize {
             .args(["-P", &pid.to_string()])
             .stdin(Stdio::null())
             .output()
-            .map(|output| {
+            .map_or_default(|output| {
                 String::from_utf8_lossy(&output.stdout)
                     .lines()
                     .filter_map(|line| line.trim().parse().ok())
                     .collect()
-            })
-            .unwrap_or_default();
+            });
 
         unsafe { libc::kill(pid, libc::SIGTERM) };
 

@@ -280,8 +280,7 @@ fn scan_thread(
             .worktree
             .as_ref()
             .and(thread.branch.as_deref())
-            .map(|branch| crate::infra::portless::urls_of(routes, &crate::infra::portless::prefix(branch)))
-            .unwrap_or_default(),
+            .map_or_default(|branch| crate::infra::portless::urls_of(routes, &crate::infra::portless::prefix(branch))),
         updated: thread.updated / 1000,
         repo: thread.repo.clone(),
         projects: thread.projects.clone(),
@@ -305,7 +304,7 @@ fn when_of(path: &Path) -> String {
 
 /// Rows: every thread (newest first), then worktrees of REPO without a thread.
 pub(crate) fn load(repo: Option<&Path>) -> Vec<Worktree> {
-    let wts = repo.map(worktrees).unwrap_or_default();
+    let wts = repo.map_or_default(worktrees);
     let mut used = std::collections::HashSet::new();
     let mut out = Vec::new();
 

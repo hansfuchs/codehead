@@ -97,8 +97,7 @@ fn apply_operation_result(labels: &HashMap<String, Vec<gh::Label>>, pr: &PrRef, 
             let color = labels
                 .get(&pr.repo)
                 .and_then(|repo_labels| repo_labels.iter().find(|x| &x.name == name))
-                .map(|x| x.color.clone())
-                .unwrap_or_default();
+                .map_or_default(|x| x.color.clone());
 
             pull_request.labels.push(gh::Label {
                 name: name.clone(),

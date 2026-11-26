@@ -12,7 +12,7 @@ impl FlowBar {
 }
 
 fn queue_switch(slug: &str, bar: &mut FlowBar) -> Act {
-    let name = bar.lib.flow(slug).map(|flow| flow.name.clone()).unwrap_or_default();
+    let name = bar.lib.flow(slug).map_or_default(|flow| flow.name.clone());
 
     if let Some(run) = bar.state.as_mut() {
         run.queued = Some(flows::run::Switch {
@@ -57,7 +57,7 @@ fn undo_switch(bar: &mut FlowBar) -> Act {
 }
 
 fn edit_flow(bar: &mut FlowBar) -> Act {
-    let slug = bar.state.as_ref().map(|run| run.flow.clone()).unwrap_or_default();
+    let slug = bar.state.as_ref().map_or_default(|run| run.flow.clone());
 
     bar.popup_state.open = false;
     Act::Edit(slug)

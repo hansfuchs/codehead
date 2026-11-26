@@ -57,25 +57,22 @@ pub(crate) struct Picker {
 /// Dirs of DIR, hidden ones out, sorted by name (case off); HOME repos not on disk with DIR as
 /// their parent too.
 fn list(dir: &Path, home: &[crate::infra::home::Repo]) -> Vec<Entry> {
-    let mut entries: Vec<Entry> = std::fs::read_dir(dir)
-        .map(|listing| {
-            listing
-                .flatten()
-                .filter(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
-                .map(|entry| entry.path())
-                .filter(|path| path.is_dir())
-                .map(|path| Entry {
-                    name: path
-                        .file_name()
-                        .map(|name| name.to_string_lossy().into_owned())
-                        .unwrap_or_default(),
-                    git: path.join(".git").exists(),
-                    path,
-                    clone: None,
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let mut entries: Vec<Entry> = std::fs::read_dir(dir).map_or_default(|listing| {
+        listing
+            .flatten()
+            .filter(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
+            .map(|entry| entry.path())
+            .filter(|path| path.is_dir())
+            .map(|path| Entry {
+                name: path
+                    .file_name()
+                    .map_or_default(|name| name.to_string_lossy().into_owned()),
+                git: path.join(".git").exists(),
+                path,
+                clone: None,
+            })
+            .collect()
+    });
 
     for repo in home
         .iter()
@@ -85,8 +82,7 @@ fn list(dir: &Path, home: &[crate::infra::home::Repo]) -> Vec<Entry> {
             name: repo
                 .path
                 .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_default(),
+                .map_or_default(|name| name.to_string_lossy().into_owned()),
             path: repo.path.clone(),
             git: false,
             clone: repo.url.clone(),
@@ -144,8 +140,7 @@ impl Picker {
             self.parent.push(Entry {
                 name: dir
                     .file_name()
-                    .map(|name| name.to_string_lossy().into_owned())
-                    .unwrap_or_default(),
+                    .map_or_default(|name| name.to_string_lossy().into_owned()),
                 git: dir.join(".git").exists(),
                 path: dir.to_path_buf(),
                 clone: None,

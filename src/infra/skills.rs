@@ -158,8 +158,7 @@ fn scan_path(
 
         let skill = declared.unwrap_or_else(|| {
             dir.file_name()
-                .map(|stem| stem.to_string_lossy().into_owned())
-                .unwrap_or_default()
+                .map_or_default(|stem| stem.to_string_lossy().into_owned())
         });
 
         if skill.is_empty() {

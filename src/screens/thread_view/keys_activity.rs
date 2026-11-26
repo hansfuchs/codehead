@@ -79,8 +79,7 @@ fn stop_subagent(view: &mut View, act: crate::features::activity_rows::subagents
             .subs
             .iter()
             .find(|sub| sub.id == id)
-            .map(|sub| sub.description.clone())
-            .unwrap_or_default();
+            .map_or_default(|sub| sub.description.clone());
 
         view.host("sub_stop", json!({"op": "sub_stop", "id": id}));
         view.toast(format!("stopping subagent “{what}”…"));

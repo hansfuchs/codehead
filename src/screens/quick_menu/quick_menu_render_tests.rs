@@ -10,6 +10,7 @@ fn agent(name: &str, harness: &str) -> Agent {
         mode: String::new(),
         prompt: None,
         last_seen: None,
+        unsandboxed: false,
     }
 }
 

@@ -95,12 +95,7 @@ fn append_visible_spot(spots: &mut Vec<Spot>, row: &Row, view: &View) {
         None => spots.push(Spot {
             path: file.path.clone(),
             line,
-            lines: view
-                .selection_state
-                .sel
-                .get(&file.path)
-                .map(lines_label)
-                .unwrap_or_default(),
+            lines: view.selection_state.sel.get(&file.path).map_or_default(lines_label),
         }),
     }
 }

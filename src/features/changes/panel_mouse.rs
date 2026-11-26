@@ -24,8 +24,7 @@ fn confirm_drop_stash(view: &mut View, id: String) {
         .stash
         .iter()
         .find(|entry| entry.id == id)
-        .map(crate::features::changes::stash::Entry::title)
-        .unwrap_or_default();
+        .map_or_default(crate::features::changes::stash::Entry::title);
 
     view.modal_state.modal = Some(Modal::Confirm {
         question: format!("remove “{title}” from the stash? its lines are gone for good"),

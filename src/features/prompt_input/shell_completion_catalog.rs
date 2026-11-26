@@ -165,8 +165,7 @@ pub(super) fn append_unique_entry(out: &mut Vec<Entry>, detail: String, text: St
 pub(super) fn texts(ta: &TextArea, dir: &Path, shell: &mut ShellComp) -> Vec<String> {
     shell
         .open(ta, dir, &[])
-        .map(|(_, entries)| entries.into_iter().map(|entry| entry.text).collect())
-        .unwrap_or_default()
+        .map_or_default(|(_, entries)| entries.into_iter().map(|entry| entry.text).collect())
 }
 
 fn request_fish_rows(shell: &mut ShellComp, ctx: &Ctx, dir: &Path) {

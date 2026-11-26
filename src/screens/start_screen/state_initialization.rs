@@ -281,16 +281,11 @@ impl AgentListState {
 
 impl RepositoryState {
     pub(super) fn load(cfg: &Config) -> Self {
-        let choices = cfg
-            .repo
-            .as_deref()
-            .map(|repo| load_branch(cfg, repo))
-            .unwrap_or_default();
+        let choices = cfg.repo.as_deref().map_or_default(|repo| load_branch(cfg, repo));
         let repo = cfg.repo.as_ref().map(|path| crate::infra::home::Repo {
             name: path
                 .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_default(),
+                .map_or_default(|name| name.to_string_lossy().into_owned()),
             path: path.clone(),
             url: None,
         });

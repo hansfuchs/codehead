@@ -312,12 +312,8 @@ fn split_settings(home: &Path, local: &Path) -> Result<Vec<String>, String> {
     let mut out = vec![format!("device: {device}")];
 
     if after.merged() != before || layers.local.text != after.local.text {
-        let path = |layer: &Option<config::Layer>| {
-            layer
-                .as_ref()
-                .map(|layer| layer.path.display().to_string())
-                .unwrap_or_default()
-        };
+        let path =
+            |layer: &Option<config::Layer>| layer.as_ref().map_or_default(|layer| layer.path.display().to_string());
 
         out.push(format!(
             "settings: {} + {}; {} keeps home + device",

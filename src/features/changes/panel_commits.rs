@@ -145,8 +145,7 @@ fn commit_targets(view: &View) -> Vec<String> {
             .list
             .get(*i)
             .filter(|commit| !commit.pushed)
-            .map(|commit| vec![commit.oid.clone()])
-            .unwrap_or_default(),
+            .map_or_default(|commit| vec![commit.oid.clone()]),
         _ => Vec::new(),
     }
 }

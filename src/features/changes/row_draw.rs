@@ -428,17 +428,12 @@ fn head_line(i: usize, file: &FileDiff, width: usize, view: &View) -> Line<'stat
     let mut head = vec![Span::styled(open, border), mark, stage];
     let fitted = crate::ui::thread_card::fit(&name, room);
 
-    let marks: Vec<usize> = view
-        .filter_state
-        .hits
-        .get(&i)
-        .map(|hits| {
-            hits.iter()
-                .map(|hit| hit + skip)
-                .filter(|&hit| hit < fitted.chars().count())
-                .collect()
-        })
-        .unwrap_or_default();
+    let marks: Vec<usize> = view.filter_state.hits.get(&i).map_or_default(|hits| {
+        hits.iter()
+            .map(|hit| hit + skip)
+            .filter(|&hit| hit < fitted.chars().count())
+            .collect()
+    });
 
     head.extend(crate::ui::fuzzy::spans(
         &fitted,
@@ -499,7 +494,7 @@ fn line_view(view: &View, i: usize) -> Line<'static> {
         Body::Head => head_line(row.file, file, width, view),
         Body::Foot => Line::styled(format!("└{}┘", "─".repeat(width.saturating_sub(2))), border),
         Body::Why => {
-            let why = view.ranked(&file.path).map(|(_, _, why)| why).unwrap_or_default();
+            let why = view.ranked(&file.path).map_or_default(|(_, _, why)| why);
 
             bar(vec![Span::styled(
                 crate::ui::thread_card::fit(why, inner),

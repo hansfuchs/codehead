@@ -382,8 +382,7 @@ fn load_form_servers(form: &mut AgentForm) {
         .edit
         .as_ref()
         .and_then(|agent| crate::engine::roster::get(&agent.name))
-        .map(|entry| entry.mcp)
-        .unwrap_or_default();
+        .map_or_default(|entry| entry.mcp);
 
     form.mcp = crate::engine::servers::all()
         .into_iter()

@@ -170,7 +170,7 @@ fn panel_line_pushing(
     let wave = crate::ui::thread_card::WAVE[tick % crate::ui::thread_card::WAVE.len()];
 
     // another process's push: who (an agent, shell)
-    let by = view.push_by.as_ref().map(|who| format!(" · {who}")).unwrap_or_default();
+    let by = view.push_by.as_ref().map_or_default(|who| format!(" · {who}"));
 
     right_fill(
         &[
