@@ -13,6 +13,8 @@ pub const STATUS_NAMES: [&str; 5] = ["working", "thinking", "idle", "blocked", "
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Source {
     Cat(Cat),
+    /// Lab only: GEO A drawn by solid2.rs.
+    Solid2,
     Species(Category),
 }
 
@@ -28,6 +30,7 @@ impl Source {
     pub fn count(self) -> usize {
         match self {
             Source::Cat(cat) => cat.count(),
+            Source::Solid2 => Cat::Geo.count(),
             Source::Species(cat) => cat.all().len(),
         }
     }
@@ -36,6 +39,7 @@ impl Source {
     pub fn patterned(self) -> bool {
         match self {
             Source::Cat(cat) => cat == Cat::Regi,
+            Source::Solid2 => false,
             Source::Species(cat) => cat.patterned(),
         }
     }
@@ -43,6 +47,7 @@ impl Source {
     pub fn name(self, i: usize, look: Look) -> String {
         match self {
             Source::Cat(cat) => Avatar { cat, idx: i, eyes: look.eyes, speed: look.speed }.name(),
+            Source::Solid2 => Avatar { cat: Cat::Geo, idx: i, eyes: None, speed: look.speed }.name(),
             Source::Species(cat) => {
                 let sp = &cat.all()[i];
                 let eyes = look.eyes.map(|k| regi::PATTERNS[k]).or(sp.pattern);
@@ -56,6 +61,7 @@ impl Source {
     pub fn cells(self, i: usize, s: usize, t: f32, look: Look) -> Vec<Cell> {
         match self {
             Source::Cat(cat) => Avatar { cat, idx: i, eyes: look.eyes, speed: look.speed }.cells(STATUSES[s], t),
+            Source::Solid2 => crate::solid2::cells(i, s, t, look.speed),
             Source::Species(cat) => species::render(&cat.all()[i], s, t, look.eyes.map(|k| regi::PATTERNS[k]), look.palette),
         }
     }

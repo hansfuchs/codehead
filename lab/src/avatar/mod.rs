@@ -14,6 +14,7 @@ pub mod geo;
 pub mod glyph;
 pub mod glyphs;
 pub mod mono;
+pub mod novel;
 pub mod regi;
 pub mod sdf;
 pub mod spawn;
@@ -55,7 +56,7 @@ impl Cat {
     pub fn count(self) -> usize {
         match self {
             Cat::Regi => regi::all().len(),
-            Cat::Geo | Cat::GeoB => sdf::AVATARS.len() + geo::all().len(),
+            Cat::Geo | Cat::GeoB => sdf::AVATARS.len() + geo::all().len() - 2,
         }
     }
 
@@ -201,14 +202,22 @@ pub fn freeze(t: Option<f32>) {
     FROZEN.with(|c| c.set(t));
 }
 
-fn geo_at(i: usize) -> (sdf::Shape, String) {
+/// Gallery slot I: the 6 first solids (lab: 004-005 replaced by 2 new geo shapes), then the geo
+/// catalog without its 2 last entries (those stand in 004-005).
+pub fn geo_at(i: usize) -> (sdf::Shape, String) {
     let n = sdf::AVATARS.len();
-    if i < n { (sdf::AVATARS[i], sdf::AVATARS[i].name().to_string()) } else { (sdf::Shape::Geo((i - n) as u16), geo::all()[i - n].name.clone()) }
+    let slots = geo::avatar_slots();
+    let index = match i {
+        3 | 4 => slots[i - 3],
+        _ if i < n => return (sdf::AVATARS[i], sdf::AVATARS[i].name().to_string()),
+        _ => i - n,
+    };
+    (sdf::Shape::Geo(index as u16), geo::all()[index].name.clone())
 }
 
 /// A geo avatar at time T in braille: the view and render options of status S. The 6 first
 /// solids turn by status; geo shapes play their own motion, slowed or stopped by status.
-fn geo_view(shape: sdf::Shape, s: Status, t: f32, phase: f32, frame: usize) -> (sdf::View, glyph::Opts) {
+pub fn geo_view(shape: sdf::Shape, s: Status, t: f32, phase: f32, frame: usize) -> (sdf::View, glyph::Opts) {
     use sdf::Shape;
     let mut v = sdf::View::new(shape);
     let mut o = glyph::Opts::new(glyph::Mode::Braille);

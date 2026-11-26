@@ -21,7 +21,7 @@ pub static TREE: Node = Node {
             name: "avatars",
             kids: &[
                 Node { name: "regi", kids: &[leaf("catalog"), leaf("float")] },
-                Node { name: "geo", kids: &[leaf("solid"), leaf("outline")] },
+                Node { name: "geo", kids: &[leaf("solid"), leaf("solid 2"), leaf("outline")] },
                 Node { name: "experiments", kids: &[leaf("monolith"), leaf("frogs"), leaf("mushrooms")] },
             ],
         },

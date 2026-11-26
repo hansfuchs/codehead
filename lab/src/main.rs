@@ -7,7 +7,7 @@
 //! just lab print shape 72 34                          # 1 moai frame as ANSI text (mode w h [yaw])
 //! ```
 //!
-//! Tabs: avatars (regi › catalog, float · geo › solid, outline · experiments › monolith, frogs,
+//! Tabs: avatars (regi › catalog, float · geo › solid, solid 2, outline · experiments › monolith, frogs,
 //! mushrooms) · experiments (loaders, monolith, big, tokens).
 //! Keys: ↑↓ row (tab bars, filters, page) · ←→ change the row · tab next page · s status · p spawn ·
 //! e eyes · f float speed · c colors · space pause · esc tabs · q quit
@@ -19,6 +19,7 @@ mod fx;
 mod gallery;
 mod nav;
 mod pages;
+mod solid2;
 mod species;
 mod tokens;
 #[cfg(test)]
@@ -95,6 +96,7 @@ fn main() -> std::io::Result<()> {
         Some("print") => return Ok(export::print_frame(rest)),
         Some("page") => return Ok(print_page(rest)),
         Some("sprites") => return Ok(print_sprites(rest)),
+        Some("geo-sheet") => return Ok(print_geo(rest)),
         _ => {}
     }
     let mut app = app::App::new();
@@ -138,6 +140,23 @@ fn print_sprites(args: &[String]) {
         for row in 0..4 {
             let line: Vec<String> = frames.iter().map(|cells| cells[row * 7..row * 7 + 7].iter().map(|c| c.ch).collect()).collect();
             println!("  {}", line.join("   "));
+        }
+    }
+}
+
+/// Geo avatars as frames, solid then solid 2, 1 line each: geo-sheet <status 0-4> <index>...
+fn print_geo(args: &[String]) {
+    let status: usize = args.first().and_then(|s| s.parse().ok()).unwrap_or(0);
+    for id in args.iter().skip(1).filter_map(|s| s.parse::<usize>().ok()) {
+        let old = |t: f32| avatar::Avatar { cat: avatar::Cat::Geo, idx: id, eyes: None, speed: 1.0 }.cells(avatar::STATUSES[status], t);
+        let new = |t: f32| solid2::cells(id, status, t, 1.0);
+        println!("{:03} {}", id + 1, avatar::geo_at(id).1);
+        for render in [&old as &dyn Fn(f32) -> Vec<Cell>, &new] {
+            let frames: Vec<Vec<Cell>> = (0..8).map(|k| render(k as f32 * 0.35)).collect();
+            for row in 0..4 {
+                let line: Vec<String> = frames.iter().map(|cells| cells[row * 7..row * 7 + 7].iter().map(|c| c.ch).collect()).collect();
+                println!("{}", line.join("  "));
+            }
         }
     }
 }

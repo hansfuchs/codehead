@@ -2,6 +2,7 @@
 //! tori, frames, stars, stacks, cuts) times a motion (spin, tumble, snap, twist, pulse, morph,
 //! slice, orbit, wobble). Each fits a sphere of radius ~1.15. Rendered in braille, 7x4 cells.
 
+use super::novel::{self, Novel};
 use super::sdf::V;
 use std::f32::consts::{PI, TAU};
 
@@ -35,6 +36,8 @@ pub enum Base {
     Steps,
     Arch,
     Ring2,
+    /// Lab only: the new bases (novel.rs).
+    Novel(Novel),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -115,8 +118,9 @@ fn torus(p: V, big: f32, small: f32) -> f32 {
 }
 
 impl Base {
-    pub fn dist(self, p: V) -> f32 {
+    pub fn dist(self, p: V, t: f32) -> f32 {
         match self {
+            Base::Novel(novel) => novel.dist(p, t),
             Base::Tetra => tetra(p, 0.5),
             Base::Cube => rbox(p, V(0.62, 0.62, 0.62), 0.02),
             Base::Octa => (p.0.abs() + p.1.abs() + p.2.abs() - 1.1) * 0.577,
@@ -243,6 +247,7 @@ impl Base {
             Base::Steps => "ziggurat".into(),
             Base::Arch => "gate".into(),
             Base::Ring2 => "gimbal".into(),
+            Base::Novel(novel) => novel.name(),
         }
     }
 }
@@ -292,29 +297,29 @@ impl Geo {
         match self.motion {
             Motion::Twist => {
                 let k = 1.1 * (t * 0.8).sin();
-                self.base.dist(p.rot_y(p.1 * k))
+                self.base.dist(p.rot_y(p.1 * k), t)
             }
             Motion::Pulse => {
                 let s = 1.0 + 0.16 * (t * 2.0).sin();
-                self.base.dist(p * (1.0 / s)) * s
+                self.base.dist(p * (1.0 / s), t) * s
             }
             Motion::Morph => {
                 let m = ease(0.5 + 0.6 * (t * 0.7).sin());
-                self.base.dist(p) * (1.0 - m) + (p.len() - 0.8) * m
+                self.base.dist(p, t) * (1.0 - m) + (p.len() - 0.8) * m
             }
             Motion::Slice => {
                 // the 2 halves part along y, leaving a gap, then close
                 let open = 0.22 * ease(0.5 + 0.7 * (t * 0.9).sin());
                 let q = V(p.0, p.1 - p.1.signum() * open, p.2);
-                self.base.dist(q).max(open - p.1.abs())
+                self.base.dist(q, t).max(open - p.1.abs())
             }
             Motion::Orbit => {
                 let a = t * 2.2;
                 let o1 = V(a.cos() * 1.05, 0.25 * (a * 2.0).sin(), a.sin() * 1.05);
                 let small = (p - o1).len().min((p + o1).len()) - 0.12;
-                (self.base.dist(p * (1.0 / 0.78)) * 0.78).min(small)
+                (self.base.dist(p * (1.0 / 0.78), t) * 0.78).min(small)
             }
-            _ => self.base.dist(p),
+            _ => self.base.dist(p, t),
         }
     }
 }
@@ -366,17 +371,40 @@ pub fn catalog() -> Vec<Geo> {
     let mut out = Vec::new();
     for (base, motions) in bases {
         for m in motions {
-            let i = out.len() as f32;
-            out.push(Geo {
-                name: format!("{} · {}", base.name(), m.name()),
-                base,
-                motion: *m,
-                speed: 0.8 + 0.35 * ((i * 0.618).fract()),
-                phase: i * 1.37,
-            });
+            out.push(geo(out.len(), base, *m));
         }
     }
+    // lab only: the new bases take the dropped slots (the ids of the kept ones stay), the rest go
+    // to the end; the 2 last stand in the avatar slots 004-005 (`avatar_slots`)
+    let mut fresh = novel::bases().into_iter().flat_map(|(novel, motions)| motions.iter().map(move |m| (Base::Novel(novel), motion(m))));
+    for slot in DROPPED {
+        let Some((base, m)) = fresh.next() else { break };
+        out[slot] = geo(slot, base, m);
+    }
+    for (base, m) in fresh {
+        out.push(geo(out.len(), base, m));
+    }
     out
+}
+
+/// Geo indices the lab drops: 062, 076-081, 106-108 in the gallery (gallery = 6 + geo index + 1).
+const DROPPED: [usize; 10] = [55, 69, 70, 71, 72, 73, 74, 99, 100, 101];
+
+/// The 2 new geo entries that stand in the avatar slots 004-005 (monolith, hex pillar): the 2
+/// last entries of the catalog, out of the grid's tail.
+pub fn avatar_slots() -> [usize; 2] {
+    let n = all().len();
+    [n - 2, n - 1]
+}
+
+fn geo(i: usize, base: Base, motion: Motion) -> Geo {
+    let k = i as f32;
+    Geo { name: format!("{} · {}", base.name(), motion.name()), base, motion, speed: 0.8 + 0.35 * ((k * 0.618).fract()), phase: k * 1.37 }
+}
+
+fn motion(name: &str) -> Motion {
+    use Motion::*;
+    [Spin, Tumble, Snap, Twist, Pulse, Morph, Slice, Orbit, Wobble, Roll].into_iter().find(|m| m.name() == name).unwrap_or(Tumble)
 }
 
 /// The catalog, built once.

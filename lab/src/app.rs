@@ -151,6 +151,7 @@ impl App {
         Some(match self.nav.leaf().as_str() {
             "avatars/regi/catalog" => Source::Cat(Cat::Regi),
             "avatars/geo/solid" => Source::Cat(Cat::Geo),
+            "avatars/geo/solid 2" => Source::Solid2,
             "avatars/geo/outline" => Source::Cat(Cat::GeoB),
             "avatars/experiments/monolith" => Source::Species(Category::Monolith),
             "avatars/experiments/frogs" => Source::Species(Category::Frogs),
@@ -166,7 +167,7 @@ impl App {
                 out.push(Filter::Eyes);
             }
             match source {
-                Source::Cat(_) => out.push(Filter::Speed),
+                Source::Cat(_) | Source::Solid2 => out.push(Filter::Speed),
                 Source::Species(_) => out.push(Filter::Palette),
             }
             return out;
