@@ -38,7 +38,7 @@ demo *flows:
 
 # ASCII lab (lab/, own crate: 0 CI, 0 git hook, 0 tidy). Tabs: avatars, experiments. Hero: just lab monolith-frames 6 64 34 21 > site/public/monolith.json; favicon: python3 scripts/favicon.py 15 > site/public/favicon.svg
 lab *args:
-    cargo run --release --quiet --manifest-path lab/Cargo.toml -- {{args}}
+    @cargo run --release --quiet --manifest-path lab/Cargo.toml -- {{args}}
 
 # Perf suite (src/perf/mod.rs): every case under 20 ms, cold call included. Release build, 1 thread.
 # The release binary first: the thread start case starts real hosts with it.
