@@ -143,12 +143,27 @@ pub(crate) fn tree(dir: &Path) -> Option<String> {
     let sequence = NEXT_INDEX.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let tmp = std::env::temp_dir().join(format!("codehead-index-{}-{}-{sequence}", std::process::id(), now_ms()));
 
-    // a copy of the real index: its stat cache spares hashing unchanged files
-    let _ = std::fs::copy(real.trim(), &tmp);
+    // a copy of the real index: its stat cache spares hashing unchanged files. With the real
+    // index's mtime: git hashes again each entry not older than its index ("racily clean"); a
+    // copy dated now would pass a same-size edit in the tick of the last index write as clean
+    copy_index(Path::new(real.trim()), &tmp);
     let tree = git(dir, &["add", "-A"], Some(&tmp)).and_then(|_| git(dir, &["write-tree"], Some(&tmp)));
     let _ = std::fs::remove_file(&tmp);
 
     tree.map(|tree| tree.trim().to_string()).filter(|tree| !tree.is_empty())
+}
+
+/// The index REAL as TMP, with REAL's mtime.
+fn copy_index(real: &Path, tmp: &Path) {
+    let Ok(modified) = std::fs::metadata(real).and_then(|meta| meta.modified()) else {
+        return;
+    };
+
+    if std::fs::copy(real, tmp).is_ok()
+        && let Ok(file) = std::fs::File::options().write(true).open(tmp)
+    {
+        let _ = file.set_modified(modified);
+    }
 }
 
 /// A new turn of AGENT starts in DIR (`OTHERS_BUSY`: another agent is mid-turn). Records the
