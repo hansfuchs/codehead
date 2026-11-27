@@ -403,7 +403,10 @@ impl Solid {
     /// The mesh, the eye scale (x, y) in dots, the eye center y.
     pub fn mesh(self) -> (Mesh, (f32, f32), f32) {
         use std::f32::consts::{FRAC_PI_2, PI};
-        let p = |out: Vec<(f32, f32)>, d: f32, back: f32| Mesh::prism(&out, d, back, (0.0, 0.0), 0.0);
+        // lab: deeper solids (x 1.4, min. 3.8 dots): the side faces and the back edge show, a rock,
+        // not a plate
+        // and a plain prism's back face 1.25x its front (as the gem's): a 2nd contour rings the 1st
+        let p = |out: Vec<(f32, f32)>, d: f32, back: f32| Mesh::prism(&out, (d * 1.4).max(3.8), if back == 1.0 { 1.25 } else { back }, (0.0, 0.0), 0.0);
         let e = (4.0, 2.0);
         match self {
             Solid::Cube => (p(rect(5.5, 5.5), 6.0, 1.0), e, 0.0),
@@ -461,9 +464,9 @@ impl Solid {
             Solid::Rhomb => (p(vec![(6.8, 5.0), (-3.2, 5.0), (-6.8, -5.0), (3.2, -5.0)], 3.0, 1.0), e, 0.0),
             Solid::Crystal => {
                 let out = vec![(6.2, 1.0), (3.0, 6.8), (-3.6, 5.8), (-6.6, -0.5), (-3.0, -6.8), (3.6, -5.8)];
-                (Mesh::prism(&out, 4.0, 0.7, (1.2, -0.8), 0.25), e, 0.0)
+                (Mesh::prism(&out, 5.5, 1.2, (1.2, -0.8), 0.25), e, 0.0)
             }
-            Solid::Kite => (Mesh::prism(&[(0.0, 7.6), (-6.4, 1.5), (0.0, -7.6), (6.4, 1.5)], 4.0, 0.55, (0.0, 0.8), 0.0), (3.5, 2.0), 0.8),
+            Solid::Kite => (Mesh::prism(&[(0.0, 7.6), (-6.4, 1.5), (0.0, -7.6), (6.4, 1.5)], 5.5, 1.25, (0.0, 0.8), 0.0), (3.5, 2.0), 0.8),
             Solid::Gem => (p(ngon(8, 5.4, 5.4, PI / 8.0), 3.0, 1.3), e, 0.0),
             Solid::Star4 => {
                 // 4 points (up, down, left, right), the inner corners on the diagonals; the
@@ -526,7 +529,8 @@ impl Default for Look {
     }
 }
 
-const YAWS: [f32; 4] = [0.35, -0.35, 0.15, -0.5];
+// lab: 0.15 → 0.3, every solid turned enough that its depth shows
+const YAWS: [f32; 4] = [0.35, -0.35, 0.3, -0.5];
 
 /// The kept ones of the 1st sets (by their old number), then the new angular solids, then the
 /// 3rd round. Out: the flat frames, the obelisks, the arches.
@@ -733,11 +737,12 @@ pub fn pose(m: Motion, s: usize, t: f32) -> (f32, f32, f32) {
         _ => 1.3,
     };
     match m {
+        // lab: the float heights at ~0.4x (ominous: a slow, small rise and fall)
         Motion::Nod => (0.3 + 0.25 * (t * 1.6).sin(), 0.0, 0.0),
-        Motion::Float => (0.25, 0.0, 0.9 * (t * 1.8).sin()),
-        Motion::Hover => (0.25 + 0.06 * (t * 0.9 + 1.0).sin(), 0.0, 1.5 * (t * 0.9).sin()),
-        Motion::Drift => (0.25, 0.07 * (t * 0.8).sin(), 0.7 * (t * 1.3).sin()),
-        Motion::Bob => (0.25, 0.0, 0.45 * (t * 3.6).sin()),
+        Motion::Float => (0.25, 0.0, 0.35 * (t * 1.8).sin()),
+        Motion::Hover => (0.25 + 0.06 * (t * 0.9 + 1.0).sin(), 0.0, 0.6 * (t * 0.9).sin()),
+        Motion::Drift => (0.25, 0.07 * (t * 0.8).sin(), 0.3 * (t * 1.3).sin()),
+        Motion::Bob => (0.25, 0.0, 0.2 * (t * 3.6).sin()),
     }
 }
 
@@ -1121,7 +1126,8 @@ mod tests {
             for motion in MOTIONS {
                 for yaw in [-0.5f32, -0.2, 0.0, 0.3, 0.6] {
                     let f = fit(&mesh, motion, yaw);
-                    assert!(f.scale > 0.75, "{solid:?} {motion:?}: scale {}", f.scale);
+                    // lab: 0.7 (the deeper solids with their larger back face fit a little smaller)
+                    assert!(f.scale > 0.7, "{solid:?} {motion:?}: scale {}", f.scale);
                     for s in 0..4 {
                         for i in 0..400 {
                             let (pitch, roll, bob) = pose(motion, s, i as f32 * 0.05);

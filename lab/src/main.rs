@@ -101,6 +101,7 @@ fn main() -> std::io::Result<()> {
         Some("fit") => return Ok(print_fit(rest)),
         Some("edges") => return Ok(print_edges()),
         Some("jumps") => return Ok(print_jumps()),
+        Some("regi-sheet") => return Ok(print_regi(rest)),
         _ => {}
     }
     let mut app = app::App::new();
@@ -336,5 +337,19 @@ fn print_jumps() {
             println!("{line}");
         }
         println!("{group:?}: {} seams", found.len());
+    }
+}
+
+/// regi-sheet [status]: every regi avatar, 4 frames each (0, 0.5, 1, 1.5 s).
+fn print_regi(args: &[String]) {
+    let status: usize = args.first().and_then(|s| s.parse().ok()).unwrap_or(2);
+    let look = regi::Look::default();
+    for (i, avatar) in regi::all().iter().enumerate() {
+        println!("{:03} {}", i + 1, avatar.name(&look));
+        let frames: Vec<Vec<Cell>> = (0..4).map(|k| regi::render(avatar, status, k as f32 * 0.5, &look)).collect();
+        for row in 0..4 {
+            let line: Vec<String> = frames.iter().map(|cells| cells[row * 7..row * 7 + 7].iter().map(|c| c.ch).collect()).collect();
+            println!("{}", line.join("  "));
+        }
     }
 }

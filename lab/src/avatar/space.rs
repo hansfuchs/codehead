@@ -33,6 +33,8 @@ pub enum Space {
     Eclipse,
     DomeBase,
     PlanetMoon,
+    /// A galaxy type (GALAXIES), its disk turning in place.
+    Galaxy(u8),
     Ufo,
     UfoBeam,
     GreyHead,
@@ -69,6 +71,7 @@ impl Space {
             Space::Eclipse => "eclipse corona",
             Space::DomeBase => "lunar base",
             Space::PlanetMoon => "planet and moon",
+            Space::Galaxy(kind) => GALAXIES[kind as usize % GALAXIES.len()].0,
             Space::Ufo => "ufo",
             Space::UfoBeam => "ufo, tractor beam",
             Space::GreyHead => "grey alien",
@@ -275,10 +278,16 @@ impl Space {
                 let moon = (p - V(1.0 * a.cos(), 0.25 * a.sin(), 1.0 * a.sin())).len() - 0.18;
                 (p.len() - 0.62).min(moon)
             }
+            Space::Galaxy(kind) => galaxy(p, t, &GALAXIES[kind as usize % GALAXIES.len()].1),
             Space::Ufo => saucer(p, t, 1.0),
             Space::UfoBeam => {
                 let ship = saucer((p - V(0.0, 0.62, 0.0)) * (1.0 / 0.6), t, 1.0) * 0.6;
                 // the beam: a widening shell down to the ground, rings sink through it
+                // only while the agent works or thinks: idle, blocked, done: the ship alone
+                let busy = super::activity();
+                if busy < 0.3 {
+                    return ship;
+                }
                 let y = 0.5 - p.1;
                 let radius = 0.18 + 0.42 * (y / 1.6).clamp(0.0, 1.0);
                 let beam = ((len2(p.0, p.2) - radius).abs() - 0.035).max(-y).max(y - 1.6);
@@ -326,7 +335,9 @@ impl Space {
                 ((hull + panels) * 0.8).min(spire).min(tower).min(lights)
             }
             Space::NewMoon => {
-                // the sliver that is left: a disk less a disk beside it, facing the camera
+                // the sliver that is left: a disk less a disk beside it, facing the camera; turned
+                // 30° to the left (counterclockwise)
+                let p = p.rot_z(-std::f32::consts::FRAC_PI_6);
                 let wax = 0.25 + 0.04 * (t * 0.5).sin();
                 let sliver = (len2(p.0, p.1) - 0.85).max(-(len2(p.0 - wax, p.1) - 0.82));
                 sliver.max(p.2.abs() - 0.14)
@@ -339,6 +350,70 @@ impl Space {
             }
         }
     }
+}
+
+/// A galaxy: its disk tilted toward the camera by TILT (0: face on, 1.57: edge on), ARMS spiral
+/// arms winding by WIND, star knots along them, a BULGE, a BAR, a dust LANE in the disk's mid
+/// plane, a RING, a COMPANION at the end of an arm.
+struct GalaxyShape {
+    tilt: f32,
+    arms: f32,
+    wind: f32,
+    bulge: f32,
+    bar: f32,
+    lane: bool,
+    ring: bool,
+    companion: bool,
+}
+
+const fn shape(tilt: f32, arms: f32, wind: f32, bulge: f32) -> GalaxyShape {
+    GalaxyShape { tilt, arms, wind, bulge, bar: 0.0, lane: false, ring: false, companion: false }
+}
+
+const GALAXIES: [(&str, GalaxyShape); 7] = [
+    ("grand design spiral", shape(0.35, 2.0, 2.4, 0.34)),
+    ("barred spiral", GalaxyShape { bar: 0.55, ..shape(0.3, 2.0, 2.0, 0.3) }),
+    ("flocculent spiral", shape(0.45, 4.0, 3.2, 0.28)),
+    ("andromeda, inclined", shape(0.85, 2.0, 2.6, 0.36)),
+    ("sombrero", GalaxyShape { lane: true, ..shape(1.2, 0.0, 0.0, 0.5) }),
+    ("whirlpool and companion", GalaxyShape { companion: true, ..shape(0.3, 2.0, 2.2, 0.32) }),
+    ("ring galaxy", GalaxyShape { ring: true, ..shape(0.55, 0.0, 0.0, 0.24) }),
+];
+
+fn galaxy(p: V, t: f32, g: &GalaxyShape) -> f32 {
+    // the disk in the xz plane, its normal tilted from the camera's axis (+z) by TILT
+    let q = p.rot_x(std::f32::consts::FRAC_PI_2 - g.tilt);
+    let r = len2(q.0, q.2);
+    let a = q.2.atan2(q.0) + t * 0.35;
+    let falloff = (1.0 - r / 1.1).max(0.0);
+    let arm = if g.arms > 0.0 { (g.arms * a - g.wind * r.max(0.05).ln()).cos().max(0.0) } else { 0.0 };
+    // star forming knots: the arms break into clumps
+    let knots = 0.65 + 0.35 * (r * 15.0 + a * 3.0).sin();
+    // the bar: a band through the middle, turning with the arms
+    let turn = -t * 0.35;
+    let across = (q.2 * turn.cos() - q.0 * turn.sin()).abs();
+    let bar = if r < g.bar { (1.0 - across / 0.14).max(0.0) } else { 0.0 };
+    let h = 0.03 + 0.24 * (arm * knots).max(bar) * falloff;
+    let floor = if g.arms > 0.0 || g.bar > 0.0 { 0.18 } else { 0.0 };
+    let mut disk = if g.arms > 0.0 || g.bar > 0.0 { (q.1.abs() - h).max(r - 1.1).max(floor - (arm * knots).max(bar).max((0.4 - r).max(0.0) * 3.0)) * 0.5 } else { f32::MAX };
+    if g.lane {
+        // a wide thin disk of dust around the bulge
+        disk = disk.min((q.1.abs() - 0.17).max(r - 1.15));
+    }
+    if g.ring {
+        let knot = 0.03 * (a * 9.0).sin();
+        disk = disk.min(len2(r - 0.8, q.1 * 1.6) - 0.12 - knot);
+    }
+    let mut d = disk.min(ellipsoid(q, V(g.bulge, g.bulge * 0.72, g.bulge)));
+    if g.lane {
+        // the dark lane: the mid plane cut out of the near half, through the bulge too
+        d = d.max(-(q.1.abs() - 0.065).max(-p.2));
+    }
+    if g.companion {
+        let c = V(0.95, 0.0, 0.35);
+        d = d.min((q - c).len() - 0.2).min(seg(q, V(0.75, 0.0, 0.1), c) - 0.06);
+    }
+    d
 }
 
 /// A saucer: a lens hull, a dome, lights under the rim that run around. SCALE: 1.
@@ -379,9 +454,16 @@ pub fn bases() -> Vec<(Space, &'static [&'static str])> {
         (Eclipse, &["wobble", "spin"]),
         (DomeBase, &["spin", "wobble"]),
         (PlanetMoon, &["wobble", "tumble"]),
+        (Galaxy(0), &["still", "wobble"]),
+        (Galaxy(1), &["still", "wobble"]),
+        (Galaxy(2), &["still", "wobble"]),
+        (Galaxy(3), &["still"]),
+        (Galaxy(4), &["wobble"]),
+        (Galaxy(5), &["still", "wobble"]),
+        (Galaxy(6), &["still", "wobble"]),
         (Ufo, &["wobble", "spin"]),
         (UfoBeam, &["wobble", "spin"]),
-        (GreyHead, &["wobble", "still"]),
+        (GreyHead, &["wobble"]),
         (Mothership, &["wobble", "spin"]),
         (NewMoon, &["still", "wobble"]),
         (NewMoonShine, &["still", "wobble"]),
