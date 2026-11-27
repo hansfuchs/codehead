@@ -9,7 +9,7 @@ use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 
-use crate::domain::avatar::{Avatar, CATS, SPEEDS, STATUSES, regi};
+use crate::domain::avatar::{Avatar, CATS, SPEEDS, STATUSES, regi, rows_of};
 use crate::ui::sprites::{self, Sprite};
 use crate::ui::theme;
 
@@ -142,10 +142,12 @@ impl Picker {
             self.top = row + 1 - rows;
         }
 
-        let count = self.count();
+        let visible = self.top * self.per_row..self.count().min((self.top + rows) * self.per_row);
+        let avatars: Vec<_> = visible.clone().map(|index| self.avatar(index)).collect();
+        let drawn = rows_of(&avatars, status, crate::domain::avatar::now());
 
-        for index in self.top * self.per_row..count.min((self.top + rows) * self.per_row) {
-            draw_avatar_cell(frame, grid, color, index, status, self);
+        for (index, rows) in visible.zip(drawn) {
+            draw_avatar_cell(frame, grid, color, index, rows, self);
         }
 
         let keys = "tab category · ←→↑↓ pick · s status · f float · e eyes · enter take · esc back";
@@ -221,7 +223,7 @@ fn draw_avatar_cell(
     grid: Rect,
     color: Color,
     index: usize,
-    status: crate::domain::avatar::Status,
+    rows: [String; sprites::HEIGHT],
     picker: &Picker,
 ) {
     let (column, row) = (
@@ -230,7 +232,6 @@ fn draw_avatar_cell(
     );
     let (x, y) = (grid.x + column * CELL_W, grid.y + row * CELL_H);
     let selected = index == picker.picks[picker.cat];
-    let rows = picker.avatar(index).rows(status, crate::domain::avatar::now());
 
     let lines = rows
         .into_iter()

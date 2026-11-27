@@ -320,6 +320,45 @@ impl Avatar {
     }
 }
 
+/// The rows of AVATARS at TIME for STATUS, in order: a grid of them (the picker) on all cores,
+/// each thread takes the next avatar (a ray marched avatar: 0.1 to 1 ms; 60 in a row miss the
+/// frame).
+pub(crate) fn rows_of(avatars: &[Avatar], status: Status, time: f32) -> Vec<[String; HEIGHT]> {
+    let threads = std::thread::available_parallelism()
+        .map_or(4, std::num::NonZero::get)
+        .min(avatars.len().max(1));
+    let next = std::sync::atomic::AtomicUsize::new(0);
+
+    let mut drawn: Vec<(usize, [String; HEIGHT])> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..threads)
+            .map(|_| scope.spawn(|| take_rows(avatars, &next, status, time)))
+            .collect();
+
+        handles
+            .into_iter()
+            .flat_map(|handle| handle.join().unwrap_or_default())
+            .collect()
+    });
+
+    drawn.sort_by_key(|(index, _)| *index);
+    drawn.into_iter().map(|(_, rows)| rows).collect()
+}
+
+/// 1 thread of `rows_of`: the next avatar of AVATARS (by NEXT) until none is left.
+fn take_rows(
+    avatars: &[Avatar],
+    next: &std::sync::atomic::AtomicUsize,
+    status: Status,
+    time: f32,
+) -> Vec<(usize, [String; HEIGHT])> {
+    std::iter::from_fn(|| {
+        let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+
+        avatars.get(index).map(|avatar| (index, avatar.rows(status, time)))
+    })
+    .collect()
+}
+
 fn parse_avatar_options(words: std::str::SplitWhitespace<'_>, avatar: &mut Avatar) {
     for word in words {
         match word.split_once('=') {

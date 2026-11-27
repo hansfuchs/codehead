@@ -146,6 +146,28 @@ fn avatars_8_agents_1_frame() {
     });
 }
 
+/// The avatar picker's grid: 60 avatars of 1 category in 1 frame (the heaviest: bio, solid).
+#[test]
+#[ignore = "perf: just perf"]
+fn avatar_picker_60_avatars_1_frame() {
+    use crate::domain::avatar::{Avatar, Cat, Status, rows_of};
+
+    let grid: Vec<Avatar> = (0..60)
+        .map(|idx| Avatar {
+            cat: Cat::Bio,
+            idx,
+            eyes: None,
+            speed: 1.0,
+        })
+        .collect();
+    let mut time = 0.0;
+
+    bench("avatar picker: 60 avatars, 1 frame", || {
+        time += 0.033;
+        rows_of(&grid, Status::Working, time).len()
+    });
+}
+
 #[test]
 #[ignore = "perf: just perf"]
 fn markdown_100_blocks() {
