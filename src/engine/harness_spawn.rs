@@ -45,7 +45,7 @@ pub(crate) fn harness_command(
     let confined = crate::engine::sandbox_policy::of(spec, harness);
 
     let mut command = match &confined {
-        Some((backend, policy)) => crate::infra::sandbox::command(backend, policy, bin, spec.exe),
+        Some((backend, policy)) => crate::infra::sandbox::command(backend, policy, bin, spec.dir, spec.exe),
         None => Command::new(bin),
     };
 

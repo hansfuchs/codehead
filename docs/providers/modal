@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# codehead provider: Modal (https://modal.com). Untested: check the Modal sandbox docs first.
+# SSH: sshd in the sandbox, an unencrypted Modal TCP tunnel on port 22.
+# Needs: python3 with `modal`, `modal token set`; an image with sshd, git, codehead, your key.
+set -euo pipefail
+
+state="${XDG_STATE_HOME:-$HOME/.local/state}/codehead/modal"
+mkdir -p "$state"
+id_file="$state/${THREAD_ID}"
+
+case "$OP" in
+  spawn)
+    out="$(SANDBOX="$(cat "$id_file" 2>/dev/null || true)" python3 - <<'PY'
+import os, modal
+app = modal.App.lookup("codehead", create_if_missing=True)
+sid = os.environ.get("SANDBOX")
+snap = os.environ.get("SNAPSHOT")
+if sid:
+    box = modal.Sandbox.from_id(sid)
+else:
+    image = modal.Image.from_id(snap) if snap else modal.Image.from_registry(os.environ["IMAGE"])
+    box = modal.Sandbox.create("/usr/sbin/sshd", "-D", app=app, image=image, unencrypted_ports=[22], timeout=86400)
+host, port = box.tunnels()[22].tcp_socket
+print(box.object_id, f"{host}:{port}")
+PY
+)"
+    echo "${out%% *}" > "$id_file"
+    echo "${CODEHEAD_MODAL_USER:-root}@${out#* }"
+    ;;
+  pause|delete) SANDBOX="$(cat "$id_file")" python3 -c 'import os, modal; modal.Sandbox.from_id(os.environ["SANDBOX"]).terminate()'
+    rm -f "$id_file" ;;  # Modal sandboxes do not pause: the snapshot keeps the setup
+  snapshot) SANDBOX="$(cat "$id_file")" python3 -c 'import os, modal; print(modal.Sandbox.from_id(os.environ["SANDBOX"]).snapshot_filesystem().object_id)' ;;
+  *) echo "unknown OP $OP" >&2; exit 2 ;;
+esac

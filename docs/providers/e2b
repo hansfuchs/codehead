@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# codehead provider: E2B (https://e2b.dev). Untested: check the E2B SDK docs first.
+# E2B exposes ports over HTTPS only: sshd in the sandbox, websocat on both ends.
+# Needs: python3 with `e2b`, E2B_API_KEY, websocat; a template with sshd, git, codehead, your
+# public key (IMAGE: the template name, or CODEHEAD_E2B_TEMPLATE).
+set -euo pipefail
+
+state="${XDG_STATE_HOME:-$HOME/.local/state}/codehead/e2b"
+mkdir -p "$state"
+id_file="$state/${THREAD_ID}"
+template="${CODEHEAD_E2B_TEMPLATE:-$IMAGE}"
+
+py() { python3 - "$@"; }
+
+case "$OP" in
+  spawn)
+    sandbox="$(cat "$id_file" 2>/dev/null || true)"
+    sandbox="$(SANDBOX="$sandbox" TEMPLATE="${SNAPSHOT:-$template}" py <<'PY'
+import os
+from e2b import Sandbox
+sid = os.environ.get("SANDBOX")
+box = Sandbox.connect(sid) if sid else Sandbox(template=os.environ["TEMPLATE"], timeout=3600)
+box.commands.run("sudo /usr/sbin/sshd; nohup websocat --binary ws-l:0.0.0.0:8022 tcp:127.0.0.1:22 >/dev/null 2>&1 &", background=True)
+print(box.sandbox_id, box.get_host(8022))
+PY
+)"
+    echo "${sandbox%% *}" > "$id_file"
+    host="${sandbox#* }"
+    printf '{"target": "user@%s", "options": ["ProxyCommand=websocat --binary wss://%s"]}\n' "$THREAD_ID" "$host"
+    ;;
+  pause) SANDBOX="$(cat "$id_file")" py <<'PY'
+import os
+from e2b import Sandbox
+Sandbox.connect(os.environ["SANDBOX"]).beta_pause()
+PY
+    ;;
+  delete) SANDBOX="$(cat "$id_file")" py <<'PY'
+import os
+from e2b import Sandbox
+Sandbox.connect(os.environ["SANDBOX"]).kill()
+PY
+    rm -f "$id_file" ;;
+  snapshot) exit 0 ;;  # E2B: build a template from the setup instead (e2b template build)
+  *) echo "unknown OP $OP" >&2; exit 2 ;;
+esac

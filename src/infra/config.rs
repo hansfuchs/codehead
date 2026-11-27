@@ -47,8 +47,11 @@ pub(crate) struct File {
     /// Files view image + pdf previews: `auto` (default: the protocol from the terminal's env),
     /// `kitty`, `iterm2`, `sixel`, or `off`.
     pub previews: Option<String>,
-    /// The agents' sandbox: `os` (default: bubblewrap / Seatbelt around every harness) or `off`.
+    /// The agents' sandbox (`infra::sandbox::Tier`): `os` (default: bubblewrap / Seatbelt
+    /// around every harness), `container`, `ssh:<host>`, `provider:<name>` or `off`.
     pub sandbox: Option<String>,
+    /// The image of `sandbox = "container"` when the repo has 0 `.devcontainer/`.
+    pub container_image: Option<String>,
     /// Sandboxed network: `on` (default) or `allow` (only the hosts of `network_allow`).
     pub network: Option<String>,
     /// Hosts of `network = "allow"`, space or comma separated (`crates.io *.npmjs.org`).
@@ -145,7 +148,7 @@ fn get() -> File {
 }
 
 /// The plain keys of a settings file (the tables: colors, aliases, harness).
-const PLAIN_KEYS: [&str; 31] = [
+const PLAIN_KEYS: [&str; 32] = [
     "notes",
     "home",
     "device",
@@ -174,6 +177,7 @@ const PLAIN_KEYS: [&str; 31] = [
     "sandbox_write",
     "sandbox_read",
     "sandbox_deny",
+    "container_image",
     "keys.menu",
     "keys.command",
     "colors.scheme",
@@ -191,7 +195,7 @@ pub(crate) fn validate(key: &str, value: &str) -> Result<(), String> {
         "previews" if !matches!(trimmed, "auto" | "kitty" | "iterm2" | "sixel" | "off") => Err(format!("previews: auto, kitty, iterm2, sixel or off, not {trimmed}")),
         "rank" | "classify" | "review" | "commit" | "handoff" | "workers" => crate::engine::side_jobs::parse(trimmed).map(|_| ()).map_err(|error| format!("{key}: {error}")),
         "endpoints" => crate::engine::endpoints::parse(trimmed).map(|_| ()).map_err(|error| format!("endpoints: {error}")),
-        "sandbox" if !matches!(trimmed, "os" | "off") => Err(format!("sandbox: os or off, not {trimmed}")),
+        "sandbox" if crate::infra::sandbox::Tier::parse(trimmed).is_none() => Err(format!("sandbox: os, container, ssh:<host>, provider:<name> or off, not {trimmed}")),
         "network" if !matches!(trimmed, "on" | "allow") => Err(format!("network: on or allow, not {trimmed}")),
         "sandbox_access" if crate::domain::sandbox_access::Template::parse(trimmed).is_none() => Err(format!("sandbox_access: open, read or private, not {trimmed}")),
         "keys.menu" => menu_bind(trimmed).map(|_| ()).ok_or_else(|| format!("keys.menu: F7-F12, ctrl+<letter> or alt+<letter> codehead binds to nothing else (free: ctrl+l, ctrl+p …), not {trimmed}")),
@@ -379,9 +383,9 @@ pub(crate) use prices::{Price, Tokens, price_of, prices};
 mod values;
 use values::env;
 pub(crate) use values::{
-    Sandbox, agent, apply, default_repo, defaults, editor, edits, endpoints, expand_aliases, home_repo, messages,
-    models, models_override, notes, palette_of, ports, prefix, previews, resolve_alias, sandbox, sandbox_tier,
-    side_job, styles, thoughts,
+    Sandbox, agent, apply, container_image, default_repo, defaults, editor, edits, endpoints, expand_aliases,
+    home_repo, messages, models, models_override, notes, palette_of, ports, prefix, previews, resolve_alias, sandbox,
+    sandbox_tier, side_job, styles, thoughts,
 };
 
 #[cfg(test)]

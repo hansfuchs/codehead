@@ -108,18 +108,24 @@ fn probe(fixture: &Fixture, harness: &crate::engine::harnesses::Harness, templat
     };
 
     let policy = build(&inputs);
-    let out = crate::infra::sandbox::command(&backend, &policy, &bin.display().to_string(), Path::new("/0"))
-        .env("PROBE_HOME", &fixture.home)
-        .env("PROBE_WT", &fixture.worktree)
-        .env("PROBE_PEER", &fixture.peer)
-        .env("PROBE_OTHER", &fixture.other)
-        .env("PROBE_MAIN", &fixture.main)
-        .env("GIT_AUTHOR_NAME", "t")
-        .env("GIT_AUTHOR_EMAIL", "t@t")
-        .env("GIT_COMMITTER_NAME", "t")
-        .env("GIT_COMMITTER_EMAIL", "t@t")
-        .output()
-        .unwrap();
+    let out = crate::infra::sandbox::command(
+        &backend,
+        &policy,
+        &bin.display().to_string(),
+        Path::new("/"),
+        Path::new("/0"),
+    )
+    .env("PROBE_HOME", &fixture.home)
+    .env("PROBE_WT", &fixture.worktree)
+    .env("PROBE_PEER", &fixture.peer)
+    .env("PROBE_OTHER", &fixture.other)
+    .env("PROBE_MAIN", &fixture.main)
+    .env("GIT_AUTHOR_NAME", "t")
+    .env("GIT_AUTHOR_EMAIL", "t@t")
+    .env("GIT_COMMITTER_NAME", "t")
+    .env("GIT_COMMITTER_EMAIL", "t@t")
+    .output()
+    .unwrap();
 
     String::from_utf8_lossy(&out.stdout).lines().map(String::from).collect()
 }
@@ -199,6 +205,7 @@ fn each_harness_spawns_inside_the_sandbox() {
 
     let program = match &backend {
         Backend::Bwrap(path) | Backend::Seatbelt(path) => path.clone(),
+        Backend::Container(container) => container.engine.clone(),
     };
 
     let fixture = fixture("spawn");

@@ -1,4 +1,34 @@
-use super::{Event, Read, Seek, SeekFrom, Tail, Write, events_path};
+use serde::{Deserialize, Serialize};
+
+use super::{Kind, PathBuf, Read, Seek, SeekFrom, Write, events_path, now_ms};
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Event {
+    /// Milliseconds since the epoch.
+    pub ts: u64,
+    /// The agent the event is about (None: the owner or the thread).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    #[serde(flatten)]
+    pub kind: Kind,
+}
+
+impl Event {
+    pub(crate) fn new(agent: Option<&str>, kind: Kind) -> Event {
+        Event {
+            ts: now_ms(),
+            agent: agent.map(String::from),
+            kind,
+        }
+    }
+}
+
+/// Reads new events of a thread from a byte offset. A line without its `\n` yet waits.
+pub(crate) struct Tail {
+    path: PathBuf,
+    offset: u64,
+    partial: Vec<u8>,
+}
 
 /// Append EVENT to thread ID's log: 1 `write` per line (`O_APPEND`: lines never interleave).
 pub(crate) fn append(id: &str, event: &Event) -> Result<(), String> {

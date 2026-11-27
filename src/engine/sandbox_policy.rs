@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use crate::domain::sandbox_access::{Access, Level, Template};
-use crate::infra::sandbox::{Allowlist, Backend, Endpoint, Network, Policy};
+use crate::infra::sandbox::{Allowlist, Backend, Endpoint, Network, Policy, Tier};
 
 /// Tool caches and stores under $HOME: builds and installs write there.
 const CACHES: [&str; 16] = [
@@ -349,12 +349,18 @@ pub(crate) fn of(
     harness: &crate::engine::harnesses::Harness,
 ) -> Option<(Backend, Policy)> {
     let settings = crate::infra::config::sandbox();
+    let thread = super::store::load(spec.thread);
+    let tier = super::remote::tier_of(thread.as_ref());
 
-    if settings.tier == "off" || spec.agent.sandbox.as_deref() == Some("off") {
+    if tier == Tier::Off || spec.agent.sandbox.as_deref() == Some("off") {
         return None;
     }
 
-    let backend = crate::infra::sandbox::backend().ok()?;
+    let backend = match tier {
+        Tier::Container => Backend::Container(container_of(spec.dir, thread.as_ref())?),
+        _ => crate::infra::sandbox::backend().ok()?,
+    };
+
     let home = crate::infra::config::home();
     let mut checkouts = vec![spec.dir.to_path_buf()];
 
@@ -362,7 +368,6 @@ pub(crate) fn of(
     let git_dirs = checkouts.iter().flat_map(|dir| git_dirs(dir)).collect();
     let state = state_dirs(&home, harness);
     let network = network(&backend, spec.thread, &settings);
-    let thread = super::store::load(spec.thread);
     let repo = thread.as_ref().and_then(crate::domain::threads::repo_of_thread_store);
     let own = thread.map_or_default(|thread| thread.access);
     let inputs = Inputs {
@@ -381,6 +386,24 @@ pub(crate) fn of(
     };
 
     Some((backend, build(&inputs)))
+}
+
+/// The container of a harness in the checkout DIR of THREAD: its setup snapshot, else the
+/// repo's devcontainer image (a Dockerfile: built now when the setup did not), else the
+/// `container_image` setting. None: 0 docker / podman, or the build failed (the card says so).
+fn container_of(
+    dir: &Path,
+    thread: Option<&super::store::Thread>,
+) -> Option<crate::infra::sandbox::container::Container> {
+    use crate::infra::sandbox::container;
+
+    let engine = container::engine().ok()?;
+    let source = container::source(dir, &crate::infra::config::container_image());
+    let snapshot = thread.and_then(|thread| thread.setup_image.as_deref());
+    let image =
+        container::image_now(&engine, &source, snapshot).or_else(|| container::prepare(&engine, &source).ok())?;
+
+    Some(container::Container { engine, image })
 }
 
 /// The sandbox of the checks codehead runs in DIR (the ledger): writes in DIR, its git dirs,
@@ -456,7 +479,7 @@ fn network(backend: &Backend, thread: &str, settings: &crate::infra::config::San
                 crate::infra::sandbox::serve_unix(&socket, allow.clone()).map(|()| Endpoint::Unix(socket.clone()))
             })
         }
-        Backend::Seatbelt(_) => started("tcp", || {
+        Backend::Seatbelt(_) | Backend::Container(_) => started("tcp", || {
             crate::infra::sandbox::serve_tcp(allow.clone()).map(Endpoint::Tcp)
         }),
     }

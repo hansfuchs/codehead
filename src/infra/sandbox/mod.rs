@@ -6,10 +6,13 @@
 //! the 2nd layer; the policy of a thread comes from `engine::sandbox_policy`.
 
 mod bwrap;
+pub(crate) mod container;
 mod proxy;
 mod seatbelt;
+mod tier;
 
 pub(crate) use proxy::{Allowlist, bridge_main, serve_tcp, serve_unix};
+pub(crate) use tier::{Tier, current as tier, valid_host, valid_name};
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -112,6 +115,7 @@ fn real(path: &Path) -> Option<PathBuf> {
 pub(crate) enum Backend {
     Bwrap(PathBuf),
     Seatbelt(PathBuf),
+    Container(container::Container),
 }
 
 /// The sandbox state for an agent card.
@@ -119,6 +123,10 @@ pub(crate) enum Backend {
 pub(crate) enum Status {
     /// Every harness process runs in the OS sandbox.
     Os,
+    /// Every harness process runs in Docker / Podman.
+    Container,
+    /// The host and its harnesses run on another box (`ssh:<host>`, `provider:<name>`).
+    Remote(String),
     /// `sandbox = "off"`: the setting, or the agent's file.
     Off,
     /// 0 sandbox on this machine: why.
@@ -127,11 +135,16 @@ pub(crate) enum Status {
 
 impl Status {
     pub(crate) fn on(&self) -> bool {
-        *self == Status::Os
+        matches!(self, Status::Os | Status::Container | Status::Remote(_))
     }
 
-    pub(crate) fn badge(&self) -> &'static str {
-        if self.on() { "⛨ os" } else { "⚠ unsandboxed" }
+    pub(crate) fn badge(&self) -> String {
+        match self {
+            Status::Os => "⛨ os".into(),
+            Status::Container => "⛨ container".into(),
+            Status::Remote(label) => format!("⛨ {label}"),
+            Status::Off | Status::Missing(_) => "⚠ unsandboxed".into(),
+        }
     }
 }
 
@@ -198,20 +211,30 @@ pub(crate) fn on_path(bin: &str) -> Option<PathBuf> {
 /// runs still (`probe_soon`).
 /// UNSANDBOXED: the agent's file says `sandbox = "off"`.
 pub(crate) fn status(unsandboxed: bool) -> Option<Status> {
-    let tier = crate::infra::config::sandbox_tier();
-
-    if unsandboxed || tier == "off" {
-        return Some(Status::Off);
-    }
-
-    Some(match BACKEND.get()? {
-        Ok(_) => Status::Os,
-        Err(why) => Status::Missing(why.clone()),
-    })
+    status_of(&tier(), unsandboxed)
 }
 
-/// The command that runs BIN under POLICY in BACKEND. EXE: codehead (the proxy bridge).
-pub(crate) fn command(backend: &Backend, policy: &Policy, bin: &str, exe: &Path) -> Command {
+/// `status` of TIER. A remote tier: the box's own OS sandbox wraps the harnesses (the box's
+/// host checks it, this machine's probe says 0 about it).
+pub(crate) fn status_of(tier: &Tier, unsandboxed: bool) -> Option<Status> {
+    match tier {
+        _ if unsandboxed => Some(Status::Off),
+        Tier::Off => Some(Status::Off),
+        Tier::Ssh(_) | Tier::Provider(_) => Some(Status::Remote(tier.label())),
+        Tier::Container => Some(match container::engine() {
+            Ok(_) => Status::Container,
+            Err(why) => Status::Missing(why),
+        }),
+        Tier::Os => Some(match BACKEND.get()? {
+            Ok(_) => Status::Os,
+            Err(why) => Status::Missing(why.clone()),
+        }),
+    }
+}
+
+/// The command that runs BIN under POLICY in BACKEND, in CWD (a container's workdir). EXE:
+/// codehead (the proxy bridge, the shims).
+pub(crate) fn command(backend: &Backend, policy: &Policy, bin: &str, cwd: &Path, exe: &Path) -> Command {
     let mut command = match backend {
         Backend::Bwrap(path) => {
             let mut command = Command::new(path);
@@ -236,8 +259,15 @@ pub(crate) fn command(backend: &Backend, policy: &Policy, bin: &str, exe: &Path)
             command.arg("-p").arg(seatbelt::profile(policy)).arg(bin);
             command
         }
+        Backend::Container(container) => {
+            let mut command = Command::new(&container.engine);
+
+            command.args(container::args(container, policy, bin, cwd, exe));
+            command
+        }
     };
 
+    // the container's own value comes with its arguments (`--env`)
     command.env(MARK, "os");
 
     if let Some(port) = proxy_port(&policy.network) {

@@ -18,6 +18,8 @@
 //!   {agent, text} (the live text so far, once), `delta` {agent, text} (a token chunk), `wake`
 //!   (new log lines).
 //! - `stop`: end every session, exit.
+//! - `git` {args}: a read of git in the thread's work dir (`remote::host_git`): a remote
+//!   thread's changes view reads the box's worktree with it.
 //!
 //! Sessions start on the first message to their agent and resume the agent's last harness
 //! session. 15 min. without a turn, an open ask or a command: the host exits (sessions resume
@@ -298,6 +300,12 @@ fn serve(conn: UnixStream, tx: &Sender<Input>, id: &str) {
             Ok(request) if request["op"] == "remote" => {
                 crate::engine::remote_calls::run(id, &request, &|call, why| owner_says_yes(tx, call, why))
             }
+            // a read of git in the thread's worktree (a remote thread's changes view): here, off
+            // the host loop
+            Ok(request) if request["op"] == "git" => match store::load(id) {
+                Some(thread) => crate::engine::remote::host_git(&thread.work_dir(), &request),
+                None => json!({"ok": false, "error": format!("thread {id} gone")}),
+            },
             Ok(request) => match forward_command(tx, request) {
                 Some(reply) => reply,
                 None => return,

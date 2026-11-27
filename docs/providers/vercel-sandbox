@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# codehead provider: Vercel Sandbox (https://vercel.com/docs/vercel-sandbox). Untested: check
+# `vercel sandbox --help` first. Vercel Sandbox exposes ports over HTTPS only: sshd in the
+# sandbox, websocat on both ends. Needs: the `vercel` CLI, logged in; websocat.
+set -euo pipefail
+
+state="${XDG_STATE_HOME:-$HOME/.local/state}/codehead/vercel"
+mkdir -p "$state"
+id_file="$state/${THREAD_ID}"
+
+case "$OP" in
+  spawn)
+    sandbox="$(cat "$id_file" 2>/dev/null || true)"
+    if [ -z "$sandbox" ]; then
+      sandbox="$(vercel sandbox create --port 8022 --timeout 5h --json | jq -r .id)"
+      echo "$sandbox" > "$id_file"
+      # the box needs sshd, websocat, git, codehead, your public key: your own install line
+      vercel sandbox exec "$sandbox" -- sh -c "${CODEHEAD_VERCEL_INIT:?set CODEHEAD_VERCEL_INIT: the install line of the box}"
+    fi
+    vercel sandbox exec "$sandbox" -- sh -c 'sudo /usr/sbin/sshd; nohup websocat --binary ws-l:0.0.0.0:8022 tcp:127.0.0.1:22 >/dev/null 2>&1 &'
+    host="$(vercel sandbox url "$sandbox" --port 8022 | sed 's#https://##')"
+    printf '{"target": "vercel-sandbox@%s", "options": ["ProxyCommand=websocat --binary wss://%s"]}\n' "$THREAD_ID" "$host"
+    ;;
+  pause|delete) vercel sandbox stop "$(cat "$id_file")"; rm -f "$id_file" ;;
+  snapshot) vercel sandbox snapshot "$(cat "$id_file")" --name "codehead-$SNAPSHOT" ;;
+  *) echo "unknown OP $OP" >&2; exit 2 ;;
+esac

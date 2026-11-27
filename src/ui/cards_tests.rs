@@ -66,5 +66,5 @@ fn the_name_row_ends_in_the_sandbox_badge_yellow_when_off() {
 fn an_agent_whose_file_turns_the_sandbox_off_is_unsandboxed() {
     let status = crate::infra::sandbox::status(true);
 
-    assert_eq!(status.map(|status| status.badge()), Some("⚠ unsandboxed"));
+    assert_eq!(status.map(|status| status.badge()), Some("⚠ unsandboxed".to_string()));
 }

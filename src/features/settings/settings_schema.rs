@@ -5,7 +5,7 @@ pub(super) const fn spec(key: &'static str, label: &'static str, help: &'static 
 }
 
 /// The plain fields, then the alias boxes.
-pub(super) const SPECS: [Spec; 44] = [
+pub(super) const SPECS: [Spec; 45] = [
     spec(
         "notes",
         "notes",
@@ -112,7 +112,7 @@ pub(super) const SPECS: [Spec; 44] = [
     spec(
         "sandbox",
         "sandbox",
-        "os: every agent's harness in bubblewrap (Linux) / Seatbelt (macOS), 0 ~/.ssh, ~/.aws, tokens · off: 0 sandbox",
+        "os: every harness in bubblewrap / Seatbelt · container: Docker / Podman · ssh:<host>: the thread's host on that box · provider:<name>: a box from ~/.config/codehead/providers/<name> · off",
         "CODEHEAD_SANDBOX",
     ),
     spec(
@@ -149,6 +149,12 @@ pub(super) const SPECS: [Spec; 44] = [
         "sandbox_deny",
         "more hidden",
         "paths 0 sandboxed agent reads, space separated (~/.ssh, ~/.aws, ~/.config/gh: always)",
+        "",
+    ),
+    spec(
+        "container_image",
+        "container image",
+        "sandbox container, 0 .devcontainer/ in the repo: this image (default mcr.microsoft.com/devcontainers/base:ubuntu)",
         "",
     ),
     spec(
@@ -239,8 +245,8 @@ pub(super) const SECTIONS: [(usize, &str, &str); 7] = [
         "who runs codehead's own model calls: any harness, or an OpenAI-compatible server (llama.cpp, Ollama …)",
     ),
     (18, "sandbox", "what agents may read, write and reach"),
-    (25, "keys", "keys of every screen"),
-    (27, "colors", "a preset; a set field below overrides 1 of its colors"),
+    (26, "keys", "keys of every screen"),
+    (28, "colors", "a preset; a set field below overrides 1 of its colors"),
 ];
 
 /// The alias group, after the plain fields.

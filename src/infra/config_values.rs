@@ -32,6 +32,7 @@ impl File {
             "sandbox_write" => self.sandbox_write.clone(),
             "sandbox_read" => self.sandbox_read.clone(),
             "sandbox_deny" => self.sandbox_deny.clone(),
+            "container_image" => self.container_image.clone(),
             "keys.menu" => self.menu_key.clone(),
             "keys.command" => self.command_key.clone(),
             "colors.scheme" => self.scheme.clone(),
@@ -287,6 +288,16 @@ pub(crate) fn sandbox_tier() -> String {
         .map_or_else(|| "os".into(), |tier| tier.trim().to_string())
 }
 
+/// The image of `sandbox = "container"` when the repo has 0 `.devcontainer/`.
+pub(crate) fn container_image() -> String {
+    get()
+        .container_image
+        .clone()
+        .map(|image| image.trim().to_string())
+        .filter(|image| !image.is_empty())
+        .unwrap_or_else(|| crate::infra::sandbox::container::DEFAULT_IMAGE.into())
+}
+
 /// Dev server ports: $`CODEHEAD_PORTS`, else `ports`, else auto.
 pub(crate) fn ports() -> crate::infra::portless::Mode {
     env("CODEHEAD_PORTS")
@@ -361,6 +372,7 @@ fn set_key(file: &mut File, key: &str, value: Option<String>) {
         "sandbox_write" => file.sandbox_write = value,
         "sandbox_read" => file.sandbox_read = value,
         "sandbox_deny" => file.sandbox_deny = value,
+        "container_image" => file.container_image = value,
         "keys.menu" => file.menu_key = value,
         "keys.command" => file.command_key = value,
         "colors.scheme" => file.scheme = value,

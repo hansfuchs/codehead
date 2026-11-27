@@ -46,6 +46,7 @@ pub(super) fn document(base: &str, file: &File) -> Result<String, String> {
         ("sandbox_write", &file.sandbox_write),
         ("sandbox_read", &file.sandbox_read),
         ("sandbox_deny", &file.sandbox_deny),
+        ("container_image", &file.container_image),
     ] {
         set_scalar(&mut doc, key, value.as_deref());
     }

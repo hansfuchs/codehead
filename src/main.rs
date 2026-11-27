@@ -175,7 +175,9 @@ engine:  codehead runs the agents itself. 1 host process per thread (codehead ho
          harness session per agent and resumes it on the agent's next message. harnesses: claude
          (claude -p, stream-json), codex, opencode, goose, cursor, pi, omp, devin, grok, kimi, amp,
          hermes, openclaw (Agent Client Protocol; $CODEHEAD_ACP_<NAME> or `command` in the agent
-         file: another command). every harness runs in an OS sandbox (bwrap / Seatbelt; setting sandbox: os | off):
+         file: another command). every harness runs in an OS sandbox (bwrap / Seatbelt; setting sandbox: os | container | ssh:<host> |
+         provider:<name> | off; container: Docker / Podman, image from .devcontainer/; ssh / provider: the
+         thread's host on that box, its socket forwarded, its code by git push, pushes back here):
          0 ~/.ssh, writes in its worktree; git push and gh pr run in the host. ACP autopilot: guarded commands
          (force push, sudo, …) still ask. records: ~/.local/share/codehead/threads/<id>/ (thread.json,
          events.jsonl; $CODEHEAD_HOME). agents: ~/.config/codehead/agents/<name>.toml.
@@ -306,6 +308,9 @@ fn sub() {
 
     match argv.first().map(String::as_str) {
         Some("host") => engine::host::run(&arg(1)),
+        // a remote thread: the local stand-in of its host, and the box's side of it
+        Some("relay") => engine::remote::relay_main(&arg(1)),
+        Some("remote") => engine::remote::box_main(&argv[1..]),
         Some("mcp") => engine::mcp::run(),
         Some("home") => crate::infra::home_init::run(argv.get(1).map(String::as_str)),
         Some("setup") => crate::screens::tutorial::wizard::run(argv.iter().any(|arg| arg == "--dry")),

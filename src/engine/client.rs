@@ -94,14 +94,26 @@ pub(crate) fn ensure_with(id: &str, exe: &Path) -> Result<(), String> {
     let (mut child, log) = spawn_host(id, exe)?;
     let start = Instant::now();
 
-    while start.elapsed() < Duration::from_secs(5) {
+    // a remote thread's relay: ssh, a push, the box's host (a provider boots a box first)
+    let moved = super::remote::moved(id);
+
+    let wait = if moved {
+        Duration::from_secs(90)
+    } else {
+        Duration::from_secs(5)
+    };
+
+    while start.elapsed() < wait {
         if alive(id) {
             // reaped by nobody otherwise: a thread waits for it
             std::thread::spawn(move || child.wait());
             return Ok(());
         }
 
-        if let Ok(Some(status)) = child.try_wait() {
+        // a relay that ends at once with 0: another relay of the thread runs, it connects still
+        if let Ok(Some(status)) = child.try_wait()
+            && !(moved && status.success())
+        {
             return Err(format!("codehead host exited ({status}). log: {}", log.display()));
         }
 
@@ -130,8 +142,11 @@ pub(crate) fn start_with(id: &str, exe: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The host process of thread ID (detached, in its own session), its log file.
+/// The host process of thread ID (detached, in its own session), its log file. A remote
+/// thread (`engine::remote`): its relay, the host runs on the box.
 fn spawn_host(id: &str, exe: &Path) -> Result<(std::process::Child, std::path::PathBuf), String> {
+    super::remote::stamp_tier(id);
+    let role = if super::remote::moved(id) { "relay" } else { "host" };
     let logs = super::logs_dir();
 
     std::fs::create_dir_all(&logs).map_err(|error| error.to_string())?;
@@ -144,7 +159,7 @@ fn spawn_host(id: &str, exe: &Path) -> Result<(std::process::Child, std::path::P
     let mut command = Command::new(exe);
 
     command
-        .args(["host", id])
+        .args([role, id])
         .stdin(Stdio::null())
         .stdout(file.try_clone().map_err(|error| error.to_string())?)
         .stderr(file);

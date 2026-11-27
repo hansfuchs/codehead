@@ -5,6 +5,11 @@ use super::{
 use crate::infra::stray_paths;
 
 pub(crate) fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
+    // a remote thread: its box's worktree is the truth, the local one a mirror
+    if let Some(reply) = crate::engine::remote::git_through_host(dir, args) {
+        return reply;
+    }
+
     let out = Command::new(crate::infra::pushlock::git_bin())
         .arg("-C")
         .arg(dir)

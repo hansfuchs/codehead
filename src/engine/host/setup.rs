@@ -8,7 +8,13 @@ impl Host {
             return;
         };
 
-        let Some((_, label, _)) = crate::infra::worktree_setup::script(Path::new(wt), "setup") else {
+        let scripts = ["setup", "resume"].map(|kind| crate::infra::worktree_setup::script(Path::new(wt), kind));
+        let container = crate::engine::remote::tier_of(Some(thread)) == crate::infra::sandbox::Tier::Container;
+
+        let Some((_, label, _)) = scripts.into_iter().flatten().next().or_else(|| {
+            // the container tier: its image is ready before the 1st turn, script or not
+            container.then(|| (Vec::new(), "container image".to_string(), false))
+        }) else {
             let _ = store::update(&self.id, |stored| stored.setup = None);
 
             return;
@@ -26,7 +32,7 @@ impl Host {
         let thread = thread.clone();
 
         std::thread::spawn(move || {
-            let (label, ok, out) = crate::infra::worktree_setup::run_setup(&thread)
+            let (label, ok, out) = crate::engine::setup_snapshot::run_setup(&thread)
                 .unwrap_or_else(|| ("setup".into(), true, String::new()));
             let _ = tx.send(Input::Setup(label, ok, out));
         });
@@ -191,7 +197,10 @@ fn finish_worktree_setup(tx: Sender<Input>, branch: &String, worktree: &Path, po
             output: format!("{} on {branch}", worktree.display()),
         },
     );
-    let setup = crate::infra::worktree_setup::script(worktree, "setup").is_some();
+
+    // the container tier: its image is made (or built) before the 1st turn, script or not
+    let setup = crate::infra::worktree_setup::script(worktree, "setup").is_some()
+        || crate::engine::remote::tier_of(host.thread().ok().as_ref()) == crate::infra::sandbox::Tier::Container;
     let path = worktree.display().to_string();
 
     let updated = store::update(&host.id, |thread| {

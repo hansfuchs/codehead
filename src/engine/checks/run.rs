@@ -45,7 +45,7 @@ pub(crate) fn shell(dir: &Path, line: &str, timeout: Duration) -> Result<Output,
 pub(crate) fn low_priority(dir: &Path, program: &str) -> Command {
     let mut command = match crate::engine::sandbox_policy::for_checks(dir) {
         Some((backend, policy)) => {
-            crate::infra::sandbox::command(&backend, &policy, "nice", &crate::engine::build::agent_exe())
+            crate::infra::sandbox::command(&backend, &policy, "nice", dir, &crate::engine::build::agent_exe())
         }
         None => Command::new("nice"),
     };

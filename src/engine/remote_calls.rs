@@ -38,6 +38,13 @@ pub(crate) fn run(thread: &str, request: &Value, ask: &dyn Fn(&Call, &str) -> bo
             return Err(format!("the owner said no: {}", call.command_line()));
         }
 
+        // on a remote thread's box: the owner's keys are on the relay's machine
+        if crate::engine::remote::on_box()
+            && let Some(reply) = crate::engine::remote::forward_call(thread, &call)
+        {
+            return Ok(reply);
+        }
+
         call.run()
     });
 

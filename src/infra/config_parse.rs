@@ -127,7 +127,7 @@ fn parse_scalar(file: &mut File, key: &str, value: &toml::Value) -> Result<(), S
         "notes" | "home" | "device" | "repo" | "styles" | "agent" | "prefix" | "models" | "thoughts" | "messages"
         | "edits" | "editor" | "previews" | "ports" | "rank" | "classify" | "review" | "commit" | "handoff"
         | "workers" | "endpoints" | "sandbox" | "network" | "network_allow" | "sandbox_access" | "sandbox_write"
-        | "sandbox_read" | "sandbox_deny" => {
+        | "sandbox_read" | "sandbox_deny" | "container_image" => {
             file.set(key, Some(value));
         }
         _ => return Err(format!("unknown key {key}")),

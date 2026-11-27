@@ -102,6 +102,17 @@ pub(crate) struct Thread {
     /// versions added a checkout per `cd DIR` / `git -C DIR`, reads too.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub checkouts_pruned: bool,
+    /// The sandbox tier the thread's host started with (`infra::sandbox::Tier`): a later change
+    /// of the setting never moves a running thread to another box.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sandbox: Option<String>,
+    /// `sandbox = "container"`: the image the setup made (`docker commit`), the harnesses start
+    /// from it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setup_image: Option<String>,
+    /// The thread's host runs on another box (`engine::remote`): where, how its code gets there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote: Option<super::remote::Remote>,
     /// The owner's sandbox access of the thread, on top of the defaults of the settings.
     #[serde(default, skip_serializing_if = "crate::domain::sandbox_access::Access::is_empty")]
     pub access: crate::domain::sandbox_access::Access,
@@ -378,21 +389,15 @@ pub(crate) fn delete(id: &str) -> Result<(), String> {
         return Err(format!("no thread {id}"));
     }
 
+    // a provider's box goes with its thread
+    if let Some(thread) = load(id) {
+        super::remote::forget(&thread);
+    }
+
     std::fs::remove_dir_all(&dir).map_err(|error| format!("{}: {error}", dir.display()))
 }
 
 // ---------- events ----------
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub(crate) struct Event {
-    /// Milliseconds since the epoch.
-    pub ts: u64,
-    /// The agent the event is about (None: the owner or the thread).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub agent: Option<String>,
-    #[serde(flatten)]
-    pub kind: Kind,
-}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -557,23 +562,6 @@ pub(crate) enum Kind {
         state: String,
         text: String,
     },
-}
-
-impl Event {
-    pub(crate) fn new(agent: Option<&str>, kind: Kind) -> Event {
-        Event {
-            ts: now_ms(),
-            agent: agent.map(String::from),
-            kind,
-        }
-    }
-}
-
-/// Reads new events of a thread from a byte offset. A line without its `\n` yet waits.
-pub(crate) struct Tail {
-    path: PathBuf,
-    offset: u64,
-    partial: Vec<u8>,
 }
 
 #[cfg(test)]

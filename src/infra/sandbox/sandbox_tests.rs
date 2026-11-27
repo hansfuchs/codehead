@@ -111,7 +111,7 @@ fn a_proxy_endpoint_sets_the_proxy_env_and_the_bridge() {
         ..Policy::default()
     };
 
-    let command = command(&backend, &policy, "claude", Path::new("/bin/codehead"));
+    let command = command(&backend, &policy, "claude", Path::new("/"), Path::new("/bin/codehead"));
     let args: Vec<String> = command
         .get_args()
         .map(|arg| arg.to_string_lossy().into_owned())
