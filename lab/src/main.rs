@@ -7,7 +7,7 @@
 //! just lab print shape 72 34                          # 1 moai frame as ANSI text (mode w h [yaw])
 //! ```
 //!
-//! Tabs: avatars (regi › catalog, float · geo, bio, space › solid, solid 2, outline · experiments › monolith, frogs,
+//! Tabs: avatars (regi › catalog, float · geo, bio, space › solid, outline · experiments › monolith, frogs,
 //! mushrooms) · experiments (loaders, monolith, big, tokens).
 //! Keys: ↑↓ row (tab bars, filters, page) · ←→ change the row · tab next page · s status · p spawn ·
 //! e eyes · f float speed · c colors · space pause · esc tabs · q quit
@@ -100,6 +100,7 @@ fn main() -> std::io::Result<()> {
         Some("family-sheet") => return Ok(print_family(rest)),
         Some("fit") => return Ok(print_fit(rest)),
         Some("edges") => return Ok(print_edges()),
+        Some("jumps") => return Ok(print_jumps()),
         _ => {}
     }
     let mut app = app::App::new();
@@ -165,7 +166,7 @@ fn print_geo(args: &[String]) {
 }
 
 /// A family as frames (working, 4 per entry), 1 line per entry: family-sheet <geo|bio|space>
-/// <solid|solid2|outline> [from] [to].
+/// <solid|outline> [from] [to].
 fn print_family(args: &[String]) {
     use avatar::geo::Family;
     use gallery::{Look, Render, Source};
@@ -175,7 +176,6 @@ fn print_family(args: &[String]) {
         _ => Family::Geo,
     };
     let render = match args.get(1).map(String::as_str) {
-        Some("solid") => Render::Solid,
         Some("outline") => Render::Outline,
         _ => Render::Solid2,
     };
@@ -284,5 +284,57 @@ fn print_edges() {
                 println!("{:?} {}: {hits} edge dots", cat, sp.name);
             }
         }
+    }
+}
+
+/// jumps: per family entry and moving status, the seams of its animation over 12 s. Each frame
+/// step (1/30 s) that changes dots is halved 7 times toward its larger change: smooth motion
+/// shrinks to a few dots in 0.26 ms (a dither level flips on a flat face), a seam (a loop that
+/// restarts, a value that jumps) stays ≥ 10.
+fn print_jumps() {
+    use avatar::geo::Family;
+    use gallery::{Look, Render, Source};
+    let look = Look { eyes: None, speed: 1.0, palette: 1 };
+    let bits = |cells: &[Cell]| -> Vec<u32> { cells.iter().map(|c| (c.ch as u32).wrapping_sub(0x2800) & 0xFF).collect() };
+    let diff = |a: &[u32], b: &[u32]| a.iter().zip(b).map(|(x, y)| (x ^ y).count_ones()).sum::<u32>();
+    for group in [Family::Geo, Family::Bio, Family::Space] {
+        let source = Source::Family(group, Render::Solid2);
+        let found: Vec<String> = std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..16)
+                .map(|k| {
+                    scope.spawn(move || {
+                        let mut out = Vec::new();
+                        for i in (k..source.count()).step_by(16) {
+                            for s in 0..3 {
+                                let frame = |t: f32| bits(&source.cells(i, s, t, look));
+                                for step in 0..360 {
+                                    let (mut from, mut to) = (step as f32 / 30.0, (step + 1) as f32 / 30.0);
+                                    let (mut a, mut b) = (frame(from), frame(to));
+                                    if diff(&a, &b) < 6 {
+                                        continue;
+                                    }
+                                    for _ in 0..7 {
+                                        let mid = (from + to) / 2.0;
+                                        let m = frame(mid);
+                                        if diff(&a, &m) >= diff(&m, &b) { (to, b) = (mid, m) } else { (from, a) = (mid, m) }
+                                    }
+                                    let left = diff(&a, &b);
+                                    if left >= 10 {
+                                        out.push(format!("{group:?} {:03} {} · status {s}: seam at {from:.4} s ({left} dots in 0.26 ms)", i + 1, source.name(i, look)));
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        out
+                    })
+                })
+                .collect();
+            handles.into_iter().flat_map(|h| h.join().unwrap_or_default()).collect()
+        });
+        for line in &found {
+            println!("{line}");
+        }
+        println!("{group:?}: {} seams", found.len());
     }
 }

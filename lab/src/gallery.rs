@@ -19,10 +19,9 @@ pub enum Source {
     Species(Category),
 }
 
-/// How a family draws: GEO A (solid), solid2.rs, GEO B (outline).
+/// How a family draws: solid2.rs (the solid tab), GEO B (outline).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Render {
-    Solid,
     Solid2,
     Outline,
 }
@@ -76,7 +75,7 @@ impl Source {
                     return crate::solid2::shape_cells(shape, i, s, t, look.speed);
                 }
                 let (view, opts) = geo_view(shape, STATUSES[s], t * look.speed, i as f32 * 1.7, (t * 30.0) as usize);
-                if render == Render::Solid { avatar_glyph::render(&view, 7, 4, opts) } else { avatar_glyph::outline(&view, 7, 4, opts) }
+                avatar_glyph::outline(&view, 7, 4, opts)
             }
             Source::Species(cat) => species::render(&cat.all()[i], s, t, look.eyes.map(|k| regi::PATTERNS[k]), look.palette),
         }

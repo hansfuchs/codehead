@@ -16,6 +16,7 @@ pub enum Novel {
     Wormhole,
     Atom,
     Dna,
+    DnaTight,
     Virus,
     Phage,
     Jellyfish,
@@ -107,6 +108,7 @@ impl Novel {
             Novel::Wormhole => "wormhole",
             Novel::Atom => "atom",
             Novel::Dna => "dna helix",
+            Novel::DnaTight => "dna helix, tight",
             Novel::Virus => "virus",
             Novel::Phage => "bacteriophage",
             Novel::Jellyfish => "jellyfish",
@@ -159,15 +161,16 @@ impl Novel {
                 }
                 d
             }
-            Novel::Dna => {
-                let k = 3.2;
-                let angle = p.1 * k + t * 0.8;
+            Novel::Dna | Novel::DnaTight => {
+                // upright, it turns about its own axis: the strands travel up
+                let k = if self == Novel::Dna { 3.2 } else { 4.6 };
+                let angle = p.1 * k + t * 2.2;
                 let (c, s) = (angle.cos() * 0.48, angle.sin() * 0.48);
                 let strand = len2(p.0 - c, p.2 - s).min(len2(p.0 + c, p.2 + s)) * 0.62 - 0.11;
                 // the rungs: 1 per step, a bar through the axis between the 2 strands
                 let step = 0.3;
                 let y = (p.1 / step).round() * step;
-                let rung_angle = y * k + t * 0.8;
+                let rung_angle = y * k + t * 2.2;
                 let end = V(rung_angle.cos() * 0.48, y, rung_angle.sin() * 0.48);
                 let rung = seg(p, end, V(-end.0, y, -end.2)) - 0.06;
                 strand.min(rung).max(p.1.abs() - 1.05)
@@ -255,8 +258,8 @@ impl Novel {
             Novel::Hourglass => {
                 let glass = (len2(p.0, p.2) - (0.1 + 0.6 * (p.1.abs() / 0.8).powf(0.8))).max(p.1.abs() - 0.8) * 0.7;
                 let shell = glass.abs() - 0.04;
-                // the sand: falls from the top bulb into the bottom one
-                let fill = (t * 0.25).rem_euclid(1.0);
+                // the sand: falls from the top bulb into the bottom one and back, 0 seam
+                let fill = 0.5 - 0.5 * (t * 0.8).cos();
                 let sand = glass.max(p.1 - 0.8 + 0.8 * fill).max(-p.1).min(glass.max(p.1 + 0.8 - 0.8 * fill));
                 let caps = (len2(p.0, p.2) - 0.82).max((p.1.abs() - 0.9).abs() - 0.07);
                 let posts = len2(p.0.abs() - 0.62, p.2.abs() - 0.36).max(p.1.abs() - 0.9) - 0.05;
@@ -286,7 +289,8 @@ pub fn bases() -> Vec<(Novel, &'static [&'static str])> {
     use Novel::*;
     vec![
         (BlackHole, &["wobble", "spin"]),
-        (Dna, &["spin", "wobble"]),
+        (Dna, &["still"]),
+        (DnaTight, &["still"]),
         (Mobius, &["tumble", "wobble"]),
         (Trefoil, &["tumble", "spin"]),
         (Tesseract, &["tumble", "spin"]),

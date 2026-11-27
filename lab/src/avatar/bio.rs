@@ -1,7 +1,7 @@
 //! Lab only: bio bases. Microbes, cells, sea life, plants, fungi. Read at 7x4: a clear
 //! silhouette first, inner detail only where it is ≥ 1 dot thick.
 
-use super::kit::{cylinder, ellipsoid, hash, len2, path, seg, smin, sphere_dirs, torus};
+use super::kit::{cone, cylinder, ellipsoid, hash, len2, path, rbox, seg, smin, sphere_dirs, torus};
 use super::sdf::V;
 use std::f32::consts::{PI, TAU};
 
@@ -34,6 +34,13 @@ pub enum Bio {
     Kelp,
     Diatom,
     Cocci,
+    PollenGrain,
+    PineCone,
+    Brain,
+    Heart,
+    LotusPod,
+    Honeycomb,
+    Volvox,
 }
 
 /// A branching tree of tubes: (from, to, radius).
@@ -133,6 +140,13 @@ impl Bio {
             Bio::Kelp => "kelp",
             Bio::Diatom => "diatom",
             Bio::Cocci => "staphylococci",
+            Bio::PollenGrain => "pollen grain",
+            Bio::PineCone => "pine cone",
+            Bio::Brain => "brain",
+            Bio::Heart => "heart",
+            Bio::LotusPod => "lotus seed pod",
+            Bio::Honeycomb => "honeycomb",
+            Bio::Volvox => "volvox colony",
         }
         .to_string()
     }
@@ -367,13 +381,17 @@ impl Bio {
                 d
             }
             Bio::Diatom => {
-                // a pillbox with radial ribs on its face
+                // tilted toward the camera, 0 turn: its middle boils, as busy as the agent
+                let p = p.rot_x(0.75).rot_z(0.2);
                 let r = len2(p.0, p.2);
                 let a = p.2.atan2(p.0);
                 let rib = 0.025 * (a * 12.0).cos().max(0.0);
-                let pill = cylinder(p, 0.95, 0.18 + rib).max(-(cylinder(p, 0.25, 1.0)).max(p.1.abs() - 0.12));
+                let busy = super::activity();
+                let noise = ((p.0 * 9.0 + t * 7.0).sin() * (p.2 * 8.0 - t * 5.0).sin() + (p.0 * 5.0 - p.2 * 6.0 + t * 9.0).sin() * 0.6) * busy;
+                let middle = (0.48 - r).max(0.0) / 0.48;
+                let pill = cylinder(p, 0.95, 0.18 + rib + 0.14 * noise * middle);
                 let rim = torus(p, 0.95, 0.12);
-                (pill * 0.8).min(rim).max(r - 1.1)
+                (pill * 0.7).min(rim).max(r - 1.1)
             }
             Bio::Cocci => {
                 // a grape bunch of round cells
@@ -384,6 +402,75 @@ impl Bio {
                     d = d.min((p - at).len() - r);
                 }
                 d.min(p.len() - 0.32)
+            }
+            Bio::PollenGrain => {
+                // a ball packed with short cones and pits between them
+                let mut d = p.len() - 0.68;
+                for dir in sphere_dirs(30) {
+                    let along = p.dot(dir);
+                    let off = (p - dir * along).len();
+                    d = d.min((off - 0.16 * (1.0 - (along - 0.6) / 0.38)).max(0.6 - along).max(along - 0.98) * 0.7);
+                }
+                d
+            }
+            Bio::PineCone => {
+                // an egg of overlapping scales on a spiral
+                let egg = ellipsoid(p - V(0.0, 0.05, 0.0), V(0.66, 1.0, 0.66));
+                let a = p.2.atan2(p.0);
+                let scales = ((a * 5.0 + p.1 * 9.0).sin() * (a * 5.0 - p.1 * 9.0).sin()).max(0.0) * 0.1;
+                (egg + scales) * 0.8
+            }
+            Bio::Brain => {
+                // 2 hemispheres, a deep fissure between them, folds (gyri) all over
+                let lobes = ellipsoid(V(p.0.abs() - 0.42, p.1, p.2), V(0.5, 0.62, 0.92));
+                let folds = 0.05 * ((p.0 * 7.0).sin() * (p.2 * 6.0 + p.1 * 4.0).sin() + (p.1 * 8.0 - p.2 * 3.0).sin()).abs();
+                let stem = seg(p, V(0.0, -0.3, -0.2), V(0.0, -0.95, -0.35)) - 0.16;
+                ((lobes + folds) * 0.8).max(-(p.0.abs() - 0.03)).min(stem)
+            }
+            Bio::Heart => {
+                // anatomical: the muscle, aorta and vessels on top; it beats
+                let beat = 1.0 + 0.07 * (t * 5.0).sin().max(0.0).powi(4);
+                let q = p * (1.0 / beat);
+                let muscle = smin(ellipsoid(q - V(-0.15, -0.15, 0.0), V(0.55, 0.72, 0.55)), ellipsoid(q - V(0.3, 0.05, 0.05), V(0.42, 0.55, 0.48)), 0.2);
+                let aorta = seg(q, V(0.0, 0.3, 0.0), V(0.05, 0.85, 0.0)).min(seg(q, V(0.05, 0.85, 0.0), V(-0.45, 0.85, 0.0))) - 0.15;
+                let vessels = seg(q, V(0.25, 0.35, 0.1), V(0.6, 0.95, 0.15)) - 0.1;
+                muscle.min(aorta).min(vessels) * beat
+            }
+            Bio::LotusPod => {
+                // a cone, its flat top face full of seed holes
+                let pod = cone(V(p.0, -(p.1 - 0.45), p.2), 0.85, 1.3).max(p.1 - 0.45);
+                let mut holes = f32::MAX;
+                for k in 0..7 {
+                    let at = if k == 0 { V(0.0, 0.45, 0.0) } else { let a = k as f32 * TAU / 6.0; V(0.5 * a.cos(), 0.45, 0.5 * a.sin()) };
+                    holes = holes.min((p - at).len() - 0.15);
+                }
+                let stalk = seg(p, V(0.0, -0.8, 0.0), V(0.0, -1.15, 0.0)) - 0.09;
+                pod.max(-holes).min(stalk)
+            }
+            Bio::Honeycomb => {
+                // a slab of hexagonal cells, open toward the camera
+                let slab = rbox(p, V(0.95, 0.85, 0.3));
+                let (sx, sy) = (0.42, 0.364);
+                let row = (p.1 / sy).round();
+                let shift = if (row as i32).rem_euclid(2) == 1 { sx / 2.0 } else { 0.0 };
+                let col = ((p.0 - shift) / sx).round();
+                let c = V(p.0 - shift - col * sx, p.1 - row * sy, 0.0);
+                let sector = TAU / 6.0;
+                let a = c.1.atan2(c.0).rem_euclid(sector) - sector / 2.0 + PI / 6.0;
+                let cell = len2(c.0, c.1) * a.cos() - 0.15;
+                slab.max(-(cell.max(-(p.2 - 0.05))))
+            }
+            Bio::Volvox => {
+                // a hollow ball of cells, daughter colonies inside
+                let shell = (p.len() - 0.9).abs() - 0.07;
+                let bumps = sphere_dirs(40).into_iter().map(|dir| (p - dir * 0.9).len() - 0.09).fold(f32::MAX, f32::min);
+                let mut daughters = f32::MAX;
+                for k in 0..3 {
+                    let a = k as f32 * TAU / 3.0 + t * 0.3;
+                    daughters = daughters.min((p - V(0.4 * a.cos(), 0.15 * (k as f32 - 1.0), 0.4 * a.sin())).len() - 0.22);
+                }
+                // the near quarter open: the daughters show
+                shell.min(bumps).max(-(p.2 - 0.35)).min(daughters)
             }
         }
     }
@@ -396,29 +483,31 @@ pub fn bases() -> Vec<(Bio, &'static [&'static str])> {
         (Mycelium, &["tumble", "spin"]),
         (MyceliumMushroom, &["spin", "wobble"]),
         (Coral, &["spin", "wobble"]),
-        (BloodCell, &["tumble", "roll"]),
+        (BloodCell, &["tumble"]),
         (Antibody, &["wobble", "spin"]),
         (Bacillus, &["wobble", "spin"]),
         (Spirillum, &["spin", "wobble"]),
         (Amoeba, &["tumble", "wobble"]),
         (Tardigrade, &["spin", "wobble"]),
         (Urchin, &["tumble", "spin"]),
-        (Starfish, &["wobble"]),
         (Anemone, &["spin", "wobble"]),
         (Octopus, &["spin", "wobble"]),
         (Tree, &["spin", "wobble"]),
-        (Leaf, &["wobble", "spin"]),
+        (Leaf, &["wobble"]),
         (Dandelion, &["spin", "wobble"]),
         (Morula, &["tumble", "pulse"]),
         (Chromosome, &["wobble", "spin"]),
         (Adenovirus, &["tumble", "spin"]),
-        (Ebola, &["wobble", "spin"]),
-        (Synapse, &["wobble", "spin"]),
         (Mitochondrion, &["tumble", "wobble"]),
-        (Nematode, &["wobble"]),
-        (Kelp, &["wobble", "spin"]),
-        (Diatom, &["roll"]),
+        (Diatom, &["still"]),
         (Cocci, &["tumble", "wobble"]),
+        (PollenGrain, &["tumble", "spin"]),
+        (PineCone, &["spin", "wobble"]),
+        (Brain, &["wobble", "spin"]),
+        (Heart, &["wobble", "spin"]),
+        (LotusPod, &["wobble", "spin"]),
+        (Honeycomb, &["wobble", "spin"]),
+        (Volvox, &["tumble", "wobble"]),
     ]
 }
 

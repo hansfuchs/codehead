@@ -151,14 +151,11 @@ impl App {
     fn source(&self) -> Option<Source> {
         Some(match self.nav.leaf().as_str() {
             "avatars/regi/catalog" => Source::Cat(Cat::Regi),
-            "avatars/geo/solid" => Source::Family(Family::Geo, Render::Solid),
-            "avatars/geo/solid 2" => Source::Family(Family::Geo, Render::Solid2),
+            "avatars/geo/solid" => Source::Family(Family::Geo, Render::Solid2),
             "avatars/geo/outline" => Source::Family(Family::Geo, Render::Outline),
-            "avatars/bio/solid" => Source::Family(Family::Bio, Render::Solid),
-            "avatars/bio/solid 2" => Source::Family(Family::Bio, Render::Solid2),
+            "avatars/bio/solid" => Source::Family(Family::Bio, Render::Solid2),
             "avatars/bio/outline" => Source::Family(Family::Bio, Render::Outline),
-            "avatars/space/solid" => Source::Family(Family::Space, Render::Solid),
-            "avatars/space/solid 2" => Source::Family(Family::Space, Render::Solid2),
+            "avatars/space/solid" => Source::Family(Family::Space, Render::Solid2),
             "avatars/space/outline" => Source::Family(Family::Space, Render::Outline),
             "avatars/experiments/monolith" => Source::Species(Category::Monolith),
             "avatars/experiments/frogs" => Source::Species(Category::Frogs),

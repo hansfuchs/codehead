@@ -68,6 +68,8 @@ pub enum Motion {
     Wobble,
     /// Spin about x: a wheel.
     Roll,
+    /// Lab: 0 turn; the shape plays its own motion (a helix that turns in place, a cell).
+    Still,
 }
 
 pub struct Geo {
@@ -277,6 +279,7 @@ impl Motion {
             Motion::Orbit => "orbit",
             Motion::Wobble => "wobble",
             Motion::Roll => "roll",
+            Motion::Still => "still",
         }
     }
 }
@@ -300,6 +303,7 @@ impl Geo {
             }
             Motion::Wobble => (0.6 * (t * 1.3).sin(), 0.4, 0.25 * (t * 1.7).sin()),
             Motion::Roll => (0.5, t * 1.2, 0.0),
+            Motion::Still => (0.0, 0.0, 0.0),
         }
     }
 
@@ -428,7 +432,7 @@ pub fn family(base: Base) -> Option<Family> {
     use Novel::*;
     Some(match base {
         Base::Novel(Crescent) => return None,
-        Base::Bio(_) | Base::Novel(Dna | Virus | Phage | Jellyfish | Mitosis | Neuron) => Family::Bio,
+        Base::Bio(_) | Base::Novel(Dna | DnaTight | Virus | Phage | Jellyfish | Mitosis | Neuron) => Family::Bio,
         Base::Space(_) | Base::Saturn | Base::Novel(BlackHole | Pulsar | Wormhole | Atom) => Family::Space,
         _ => Family::Geo,
     })
@@ -451,7 +455,7 @@ fn geo(i: usize, base: Base, motion: Motion) -> Geo {
 
 fn motion(name: &str) -> Motion {
     use Motion::*;
-    [Spin, Tumble, Snap, Twist, Pulse, Morph, Slice, Orbit, Wobble, Roll].into_iter().find(|m| m.name() == name).unwrap_or(Tumble)
+    [Spin, Tumble, Snap, Twist, Pulse, Morph, Slice, Orbit, Wobble, Roll, Still].into_iter().find(|m| m.name() == name).unwrap_or(Tumble)
 }
 
 /// The catalog, built once.

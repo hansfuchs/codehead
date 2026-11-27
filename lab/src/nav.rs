@@ -12,8 +12,8 @@ const fn leaf(name: &'static str) -> Node {
     Node { name, kids: &[] }
 }
 
-/// The 3 renders of a family: GEO A, solid 2 (lab), GEO B.
-static RENDERS: [Node; 3] = [leaf("solid"), leaf("solid 2"), leaf("outline")];
+/// The 2 renders of a family: solid (the lab renderer, solid2.rs), outline (GEO B).
+static RENDERS: [Node; 2] = [leaf("solid"), leaf("outline")];
 
 /// avatars: every avatar the app has, 1 sub tab per category, + experiments (new types).
 /// experiments: everything else; new stuff goes there.

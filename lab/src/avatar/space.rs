@@ -1,8 +1,9 @@
-//! Lab only: space bases. Stars, galaxies, planets, small bodies, spacecraft. Out after a look
-//! at 7x4: space telescope (a blob). Read at 7x4: a
+//! Lab only: space bases. Stars, galaxies, planets, small bodies, spacecraft, aliens. Out after
+//! a look at 7x4: space telescope (a blob), standing grey alien (a thin stick figure); out on
+//! request: comet, ring nebula, ring station, rocket, deep space probe. Read at 7x4: a
 //! clear silhouette first; thin parts (jets, booms, rings) ≥ 0.07 thick.
 
-use super::kit::{cone, cylinder, ellipsoid, hash, len2, rbox, seg, sphere_dirs, torus};
+use super::kit::{cone, cylinder, ellipsoid, hash, len2, rbox, seg, smin, sphere_dirs, torus};
 use super::sdf::V;
 use std::f32::consts::TAU;
 
@@ -32,6 +33,13 @@ pub enum Space {
     Eclipse,
     DomeBase,
     PlanetMoon,
+    Ufo,
+    UfoBeam,
+    GreyHead,
+    GreyStanding,
+    Mothership,
+    NewMoon,
+    NewMoonShine,
 }
 
 impl Space {
@@ -61,6 +69,13 @@ impl Space {
             Space::Eclipse => "eclipse corona",
             Space::DomeBase => "lunar base",
             Space::PlanetMoon => "planet and moon",
+            Space::Ufo => "ufo",
+            Space::UfoBeam => "ufo, tractor beam",
+            Space::GreyHead => "grey alien",
+            Space::GreyStanding => "grey alien, standing",
+            Space::Mothership => "mothership",
+            Space::NewMoon => "new moon",
+            Space::NewMoonShine => "new moon, earthshine",
         }
         .to_string()
     }
@@ -68,16 +83,20 @@ impl Space {
     pub fn dist(self, p: V, t: f32) -> f32 {
         match self {
             Space::Supernova => {
-                // the shell of debris blows out, fades, starts again; the core stays
-                let age = (t * 0.3).fract();
-                let r = 0.35 + 0.7 * age;
-                let size = 0.16 * (1.0 - age * 0.6);
+                // 2 shells of debris blow out in turn; each grows from nothing and fades to
+                // nothing, so the loop has 0 seam
                 let mut d = p.len() - 0.2;
-                for (i, dir) in sphere_dirs(16).into_iter().enumerate() {
-                    let reach = r * (0.85 + 0.3 * hash(i as u64));
-                    d = d.min((p - dir * reach).len() - size);
+                for shell in 0..2 {
+                    let age = (t * 0.3 + shell as f32 * 0.5).fract();
+                    let fade = (age * std::f32::consts::PI).sin();
+                    let r = 0.3 + 0.75 * age;
+                    for (i, dir) in sphere_dirs(14).into_iter().enumerate() {
+                        let reach = r * (0.85 + 0.3 * hash(i as u64 + shell * 31));
+                        d = d.min((p - dir * reach).len() - 0.17 * fade);
+                    }
+                    d = d.min(torus(p.rot_x(0.5 + shell as f32), r * 0.95, 0.05 * fade));
                 }
-                d.min(torus(p.rot_x(0.5), r * 0.95, 0.05))
+                d
             }
             Space::Sun => {
                 let mut d = p.len() - 0.66;
@@ -256,8 +275,85 @@ impl Space {
                 let moon = (p - V(1.0 * a.cos(), 0.25 * a.sin(), 1.0 * a.sin())).len() - 0.18;
                 (p.len() - 0.62).min(moon)
             }
+            Space::Ufo => saucer(p, t, 1.0),
+            Space::UfoBeam => {
+                let ship = saucer((p - V(0.0, 0.62, 0.0)) * (1.0 / 0.6), t, 1.0) * 0.6;
+                // the beam: a widening shell down to the ground, rings sink through it
+                let y = 0.5 - p.1;
+                let radius = 0.18 + 0.42 * (y / 1.6).clamp(0.0, 1.0);
+                let beam = ((len2(p.0, p.2) - radius).abs() - 0.035).max(-y).max(y - 1.6);
+                let mut rings = f32::MAX;
+                for k in 0..2 {
+                    let age = (t * 0.45 + k as f32 * 0.5).fract();
+                    let ry = 0.5 - age * 1.6;
+                    let fade = (age * std::f32::consts::PI).sin();
+                    rings = rings.min(torus(p - V(0.0, ry, 0.0), 0.18 + 0.42 * age, 0.06 * fade));
+                }
+                ship.min(beam).min(rings)
+            }
+            Space::GreyHead => {
+                let cranium = ellipsoid(p - V(0.0, 0.2, 0.0), V(0.62, 0.72, 0.6));
+                let chin = ellipsoid(p - V(0.0, -0.42, 0.12), V(0.26, 0.34, 0.3));
+                let neck = seg(p, V(0.0, -0.5, -0.05), V(0.0, -1.05, -0.1)) - 0.13;
+                // 2 large almond eyes, cut clean through: they read as dark at 7x4
+                let eye = |side: f32| {
+                    let q = (p - V(0.26 * side, 0.0, 0.0)).rot_z(-0.5 * side);
+                    len2(q.0 / 0.26, q.1 / 0.13) * 0.13 - 0.13
+                };
+                smin(cranium, chin, 0.25).max(-eye(1.0)).max(-eye(-1.0)).min(neck)
+            }
+            Space::GreyStanding => {
+                let head = ellipsoid(p - V(0.0, 0.72, 0.0), V(0.3, 0.36, 0.3));
+                let eyes = ellipsoid((p - V(0.13, 0.7, 0.26)).rot_z(-0.4), V(0.12, 0.06, 0.1)).min(ellipsoid((p - V(-0.13, 0.7, 0.26)).rot_z(0.4), V(0.12, 0.06, 0.1)));
+                let body = ellipsoid(p - V(0.0, 0.05, 0.0), V(0.2, 0.36, 0.16));
+                let sway = 0.05 * (t * 1.1).sin();
+                let arms = seg(V(p.0.abs(), p.1, p.2), V(0.16, 0.3, 0.0), V(0.32 + sway, -0.45, 0.05)) - 0.08;
+                let legs = seg(V(p.0.abs(), p.1, p.2), V(0.09, -0.25, 0.0), V(0.15, -1.1, 0.0)) - 0.1;
+                head.max(-eyes).min(body).min(arms).min(legs)
+            }
+            Space::Mothership => {
+                let a = p.2.atan2(p.0);
+                let r = len2(p.0, p.2);
+                let hull = ellipsoid(p, V(1.12, 0.2, 1.12));
+                // rings of panels, the spire below, lights that run around the rim
+                let panels = 0.025 * (r * 14.0).sin().abs() + 0.02 * (a * 16.0).sin().abs();
+                let spire = cone(V(p.0, -(p.1 + 0.05), p.2), 0.3, 0.75);
+                let tower = cylinder(p - V(0.0, 0.2, 0.0), 0.24, 0.12);
+                let lights = (0..12).map(|k| {
+                    let la = k as f32 * TAU / 12.0 + t * 0.5;
+                    (p - V(1.0 * la.cos(), -0.06, 1.0 * la.sin())).len() - 0.08
+                }).fold(f32::MAX, f32::min);
+                ((hull + panels) * 0.8).min(spire).min(tower).min(lights)
+            }
+            Space::NewMoon => {
+                // the sliver that is left: a disk less a disk beside it, facing the camera
+                let wax = 0.25 + 0.04 * (t * 0.5).sin();
+                let sliver = (len2(p.0, p.1) - 0.85).max(-(len2(p.0 - wax, p.1) - 0.82));
+                sliver.max(p.2.abs() - 0.14)
+            }
+            Space::NewMoonShine => {
+                let sliver = (len2(p.0, p.1) - 0.85).max(-(len2(p.0 - 0.3, p.1) - 0.82)).max(p.2.abs() - 0.14);
+                // the dark face, lit faintly by the earth: its rim, thin
+                let rim = len2(len2(p.0, p.1) - 0.85, p.2) - 0.05;
+                sliver.min(rim)
+            }
         }
     }
+}
+
+/// A saucer: a lens hull, a dome, lights under the rim that run around. SCALE: 1.
+fn saucer(p: V, t: f32, scale: f32) -> f32 {
+    // tilted toward the camera: the dome and the top of the hull show
+    let q = (p * (1.0 / scale)).rot_x(0.45);
+    let hull = ellipsoid(q, V(1.05, 0.17, 1.05));
+    let dome = ellipsoid(q - V(0.0, 0.12, 0.0), V(0.45, 0.42, 0.45));
+    let lights = (0..8)
+        .map(|k| {
+            let a = k as f32 * TAU / 8.0 + t * 0.9;
+            (q - V(0.75 * a.cos(), -0.15, 0.75 * a.sin())).len() - 0.12
+        })
+        .fold(f32::MAX, f32::min);
+    hull.min(dome).min(lights) * scale
 }
 
 /// Every space base and its motions (geo motion names).
@@ -267,27 +363,28 @@ pub fn bases() -> Vec<(Space, &'static [&'static str])> {
         (Supernova, &["tumble", "spin"]),
         (Sun, &["spin", "wobble"]),
         (MilkyWay, &["tumble", "wobble"]),
-        (Comet, &["wobble", "spin"]),
         (Asteroid, &["tumble", "roll"]),
         (Moon, &["spin", "tumble"]),
         (BinaryStar, &["wobble", "tumble"]),
-        (RingNebula, &["tumble", "wobble"]),
         (Quasar, &["tumble", "wobble"]),
         (Satellite, &["tumble", "spin"]),
-        (Station, &["tumble", "roll"]),
-        (Rocket, &["wobble", "spin"]),
         (DysonRings, &["tumble", "spin"]),
         (Orrery, &["wobble", "tumble"]),
         (GasGiant, &["spin", "wobble"]),
         (Magnetar, &["tumble", "spin"]),
         (RadioDish, &["spin", "wobble"]),
-        (Probe, &["tumble", "wobble"]),
         (Lander, &["spin", "wobble"]),
         (Capsule, &["wobble", "tumble"]),
         (Sparkle, &["wobble", "spin"]),
         (Eclipse, &["wobble", "spin"]),
         (DomeBase, &["spin", "wobble"]),
         (PlanetMoon, &["wobble", "tumble"]),
+        (Ufo, &["wobble", "spin"]),
+        (UfoBeam, &["wobble", "spin"]),
+        (GreyHead, &["wobble", "still"]),
+        (Mothership, &["wobble", "spin"]),
+        (NewMoon, &["still", "wobble"]),
+        (NewMoonShine, &["still", "wobble"]),
     ]
 }
 

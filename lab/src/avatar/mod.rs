@@ -207,14 +207,14 @@ pub fn freeze(t: Option<f32>) {
     FROZEN.with(|c| c.set(t));
 }
 
-/// Lab only: the shapes of FAMILY, in catalog order: geo starts with 4 of the 6 first solids
+/// Lab only: the shapes of FAMILY, in catalog order (0 roll: a turn about x never reads well): geo starts with 4 of the 6 first solids
 /// (pyramid, torus, octahedron, corner), then every geo entry of the family.
 pub fn family(family: geo::Family) -> &'static [sdf::Shape] {
     static LISTS: OnceLock<[Vec<sdf::Shape>; 3]> = OnceLock::new();
     let lists = LISTS.get_or_init(|| {
         [geo::Family::Geo, geo::Family::Bio, geo::Family::Space].map(|wanted| {
             let first = if wanted == geo::Family::Geo { vec![sdf::AVATARS[0], sdf::AVATARS[1], sdf::AVATARS[2], sdf::AVATARS[5]] } else { Vec::new() };
-            let rest = geo::all().iter().enumerate().filter(|(_, g)| geo::family(g.base) == Some(wanted)).map(|(i, _)| sdf::Shape::Geo(i as u16));
+            let rest = geo::all().iter().enumerate().filter(|(_, g)| geo::family(g.base) == Some(wanted) && g.motion != geo::Motion::Roll).map(|(i, _)| sdf::Shape::Geo(i as u16));
             first.into_iter().chain(rest).collect()
         })
     });
@@ -242,9 +242,27 @@ pub fn geo_at(i: usize) -> (sdf::Shape, String) {
     (sdf::Shape::Geo(index as u16), geo::all()[index].name.clone())
 }
 
+thread_local! {
+    /// Lab: how busy the shape in view is (working 1, thinking 0.4, idle 0.15, else 0): shapes
+    /// whose motion is inside them (the diatom's noise) read it while they render.
+    static ACTIVITY: std::cell::Cell<f32> = const { std::cell::Cell::new(1.0) };
+}
+
+pub fn activity() -> f32 {
+    ACTIVITY.with(|cell| cell.get())
+}
+
 /// A geo avatar at time T in braille: the view and render options of status S. The 6 first
 /// solids turn by status; geo shapes play their own motion, slowed or stopped by status.
 pub fn geo_view(shape: sdf::Shape, s: Status, t: f32, phase: f32, frame: usize) -> (sdf::View, glyph::Opts) {
+    ACTIVITY.with(|cell| {
+        cell.set(match s {
+            Status::Working => 1.0,
+            Status::Thinking => 0.4,
+            Status::Idle => 0.15,
+            _ => 0.0,
+        })
+    });
     use sdf::Shape;
     let mut v = sdf::View::new(shape);
     let mut o = glyph::Opts::new(glyph::Mode::Braille);
