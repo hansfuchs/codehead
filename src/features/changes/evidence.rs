@@ -6,6 +6,7 @@ use std::time::SystemTime;
 use ratatui::style::Style;
 use ratatui::text::Span;
 
+use crate::engine::bench;
 use crate::engine::checks::{self, Gate, Ledger};
 use crate::ui::theme;
 
@@ -44,9 +45,14 @@ impl Evidence {
             return Vec::new();
         }
 
-        let color = if !ledger.red().is_empty() {
+        let regressed = ledger
+            .benches
+            .iter()
+            .any(|outcome| outcome.state == checks::State::Fail);
+
+        let color = if !ledger.red().is_empty() || regressed {
             theme::pal().error()
-        } else if ledger.unconfirmed || ledger.is_running() {
+        } else if ledger.unconfirmed || ledger.is_running() || ledger.bench_is_running() {
             theme::pal().caution()
         } else {
             theme::pal().success()
@@ -79,17 +85,36 @@ impl Ship {
 
 impl View {
     /// The ship gate now: the ledger, the worktree's tree (git, blocking: only on a ship key),
-    /// the unread files.
+    /// the unread files, the benches the change makes due (a due one starts now).
     pub(super) fn gate(&mut self) -> (Gate, Option<String>) {
         self.evidence.refresh(&self.id);
 
         let tree = crate::engine::edits::tree(&self.dir);
         let (read, all) = self.progress();
+        let due = bench::due(&self.id, &self.dir).names;
+        let items = bench::gate_items(self.evidence.ledger.as_ref(), tree.as_deref(), &due);
+
+        let waiting: Vec<String> = items
+            .iter()
+            .filter_map(|item| item.strip_prefix("bench due: "))
+            .map(String::from)
+            .collect();
+
+        if !waiting.is_empty() {
+            let _ = bench::request(&self.id, &self.dir, waiting);
+        }
 
         (
-            checks::evaluate(self.evidence.ledger.as_ref(), tree.as_deref(), all - read),
+            checks::evaluate(self.evidence.ledger.as_ref(), tree.as_deref(), all - read, items),
             tree,
         )
+    }
+
+    /// `B`: the benches base vs branch now (the due ones, else every bench).
+    pub(super) fn start_bench(&mut self) -> Act {
+        match bench::request(&self.id, &self.dir, Vec::new()) {
+            Ok(text) | Err(text) => Act::Toast(text),
+        }
     }
 
     /// Ship step STEP behind the gate: blocked → the question; its yes logs the override.

@@ -278,6 +278,9 @@ fn record_turn_end(agent: &str, host: &mut Host, pending_resume: &mut Option<Str
 
         // codehead runs the checks itself: the agent's word counts for 0
         crate::engine::checks::after_turn(&host.id, &thread.work_dir());
+
+        // benches: only once every agent stopped (never while an agent builds)
+        crate::engine::bench::after_turn(&host.id, &thread.work_dir(), idle);
     }
 }
 

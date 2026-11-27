@@ -226,15 +226,22 @@ fn append_facts(agent: &str, text: &mut String, host: &mut Host) {
     host.told.insert(agent.to_string(), facts);
 }
 
-/// Red checks since the last note (every agent), the 1 ask to confirm the checks (the lead).
+/// Red checks since the last note (every agent), the 1 ask to confirm the checks, the bench
+/// notes (the lead).
 fn append_checks(agent: &str, text: &mut String, host: &mut Host) {
     let Ok(thread) = host.thread() else { return };
     let lead = thread.agents.first().is_some_and(|first| first == agent);
     let nudge = lead
         .then(|| crate::engine::checks::nudge(&host.id, &thread.work_dir()))
         .flatten();
+    let bench = lead
+        .then(|| crate::engine::bench::nudge(&host.id, &thread.work_dir()))
+        .flatten();
 
-    for note in [crate::engine::checks::red_note(&host.id), nudge].into_iter().flatten() {
+    for note in [crate::engine::checks::red_note(&host.id), nudge, bench]
+        .into_iter()
+        .flatten()
+    {
         text.push_str("\n\n");
         text.push_str(&note);
     }

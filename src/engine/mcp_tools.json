@@ -24,16 +24,19 @@
   {
     "group": "core",
     "name": "thread",
-    "description": "op status: report at a turn's end. blocked: you cannot go on (why in note). review: a step is done, the next waits for the owner. done: the whole task is done (never for working). op title: name the thread `area: outcome` + its worktree's branch `<kind>/<area>-<slug>` after your 1st turn's work and when the work changes direction; an owner-written title stays. op checks: confirm the repo's check commands into .codehead/checks.toml once (`checks`; \"\" = 0 such check); 0 `checks`: the candidates.",
+    "description": "op status: report at a turn's end. blocked: you cannot go on (why in note). review: a step is done, the next waits for the owner. done: the whole task is done (never for working). op title: name the thread `area: outcome` + its worktree's branch `<kind>/<area>-<slug>` after your 1st turn's work and when the work changes direction; an owner-written title stays. op checks: confirm the repo's check commands into .codehead/checks.toml once (`checks`; \"\" = 0 such check); 0 `checks`: the candidates. op bench: confirm the repo's benches into .codehead/bench.toml (`bench` = {name: {cmd, build, paths, metric}}, a name → null removes it; {} = 0 bench); 0 `bench`: the candidates. A new bench for a perf-relevant change: only after the owner's yes.",
     "inputSchema": {
       "type": "object",
       "properties": {
-        "op": {"type": "string", "enum": ["status", "title", "checks"]},
+        "op": {"type": "string", "enum": ["status", "title", "checks", "bench"]},
         "state": {"type": "string", "enum": ["blocked", "review", "done"]},
         "note": {"type": "string"},
         "title": {"type": "string", "description": "imperative, max. 72 chars, 0 `#n`"},
         "branch": {"type": "string", "description": "kind: feat fix refactor perf docs test chore style ci build"},
-        "checks": {"type": "object", "description": "test, lint, types, format → read-only command"}
+        "checks": {"type": "object", "description": "test, lint, types, format → read-only command"},
+        "bench": {"type": "object", "description": "name → {cmd, build, paths: [globs], metric: time | memory | size, runs} or null"},
+        "bench_host": {"type": "string", "description": "\"\" = here; ssh:<host> = a quiet box"},
+        "threshold": {"type": "number", "description": "percent slower that counts as a regression (default 3)"}
       },
       "required": ["op"]
     }

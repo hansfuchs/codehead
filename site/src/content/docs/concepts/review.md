@@ -58,10 +58,46 @@ codehead runs the checks itself; an agent's "tests pass" counts for 0.
 - Red checks go to the agents with their next message (their failures only, once per change).
 - The reviewer (`V`) gets the ledger: it judges what a linter cannot.
 
+### Benchmarks
+
+codehead measures the branch against its base; an agent's "it is faster" counts for 0.
+
+- Benches: `.codehead/bench.toml` (git-tracked), confirmed once by the lead (`thread` op `bench`).
+  codehead finds candidates: `cargo bench` / criterion, `go test -bench`, pytest-benchmark,
+  vitest / tinybench `bench`, `hyperfine` and `oha` lines in the justfile / Makefile, k6 scripts.
+
+  ```toml
+  threshold = 3.0 # percent
+  runs = 15       # per side
+  bench_host = "" # "ssh:<host>": a quiet box (not wired yet: runs here, the ledger says so)
+
+  [bench.parse_large]
+  cmd = "target/release/app parse fixtures/big.json"
+  build = "cargo build --release"
+  paths = ["src/parser/**"] # due when a changed file matches
+  metric = "time"           # time · memory · size
+  ```
+
+- Due: a changed file matches `paths`; the classifier marks a group perf-relevant (benches with
+  0 `paths`); the performance flow (every bench); `B`; before ship. Automatic runs only once
+  every agent of the thread is idle.
+- How: 2 bench checkouts apart from the agents' worktrees (the base, the branch's snapshot), both
+  built; hyperfine in rounds that swap the order, so drift hits both sides. 1 measurement per
+  machine at a time, at the lowest priority, never while a compiler runs on the machine.
+- Base cache: the base build is kept per base commit, bench and machine (CPU, kernel,
+  governor): main moves → the base builds once, for every thread.
+- Verdict: a regression only when the branch is slower by more than `threshold` % and outside
+  both stddevs. The summary row: `bench ✓ parse_large −4.1 % ±0.8`; the PR body gets a table.
+- A perf-relevant change with 0 bench that covers it: the lead proposes one to you first, then
+  commits it as its own first commit (the stack's bottom layer), so it measures main too.
+- Needs [hyperfine](https://github.com/sharkdp/hyperfine) (≥ 1.19 for `memory`); the install
+  script installs it. Missing: the bench shows `–`.
+
 ### Ship gate
 
 Push, PR, merge and ship ask first when anything is open: a red or stale check, unconfirmed
-checks, unread files, source changed with 0 test change. `y` ships anyway; the override goes
+checks, a bench regression or a due bench with 0 result (it starts then), unread files, source
+changed with 0 test change. `y` ships anyway; the override goes
 into the ledger and the PR body (`Shipped with an override by owner: …`).
 
 ## Lines, not files

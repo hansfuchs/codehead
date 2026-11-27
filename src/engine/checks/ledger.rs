@@ -131,6 +131,18 @@ pub(crate) struct Ledger {
     /// The lead got the candidates for `checks.toml` once.
     #[serde(default)]
     pub asked: bool,
+    /// The benches' last results, 1 per bench (`engine::bench`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub benches: Vec<crate::engine::bench::Outcome>,
+    /// The pid of the process that runs benches now (0: none).
+    #[serde(default)]
+    pub bench_running: u32,
+    /// The lead got the bench candidates (or the ask for a missing bench) once.
+    #[serde(default)]
+    pub bench_asked: bool,
+    /// The tree whose bench regressions the lead got as a note.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub bench_told: String,
 }
 
 impl Ledger {
@@ -145,6 +157,15 @@ impl Ledger {
 
     pub(crate) fn base_run(&self, kind: Kind) -> Option<&Run> {
         self.base.as_ref()?.runs.iter().find(|run| run.kind == kind)
+    }
+
+    /// A process still runs benches for it.
+    pub(crate) fn bench_is_running(&self) -> bool {
+        alive(self.bench_running)
+    }
+
+    pub(crate) fn bench(&self, name: &str) -> Option<&crate::engine::bench::Outcome> {
+        self.benches.iter().find(|outcome| outcome.name == name)
     }
 
     pub(crate) fn red(&self) -> Vec<&Run> {
@@ -163,6 +184,12 @@ impl Ledger {
 
         if self.is_running() {
             parts.push(running.into());
+        }
+
+        parts.extend(self.benches.iter().map(crate::engine::bench::Outcome::badge));
+
+        if self.bench_is_running() {
+            parts.push("bench…".into());
         }
 
         parts.join(" · ")

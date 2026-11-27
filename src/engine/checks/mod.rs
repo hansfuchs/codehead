@@ -24,13 +24,15 @@ mod security;
 mod steps;
 mod turn;
 
+pub(crate) use base::commit as base_commit;
 pub(crate) use config::Config;
 pub(crate) use discovery::{discover, pick};
 pub(crate) use gate::{Gate, add_override, evaluate, pr_section};
-pub(crate) use ledger::{Ledger, Marker, Run, State, load, stamp};
+pub(crate) use ledger::{Ledger, Marker, Run, State, load, stamp, update as ledger_update};
 pub(crate) use notes::{confirm, nudge, red_note, review_section};
+pub(crate) use run::{collect_command, low_priority, shell};
 pub(crate) use steps::{StepCheck, run_step, step_commands, timeout as step_timeout};
-pub(crate) use turn::after_turn;
+pub(crate) use turn::{after_turn, changed_files};
 
 #[cfg(test)]
 pub(crate) use ledger::update as ledger_for_tests;

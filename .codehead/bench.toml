@@ -1,0 +1,39 @@
+# codehead runs these base vs branch (hyperfine) when a changed file matches `paths`, the
+# classifier marks a change perf-relevant, on `B` in the changes view, and before ship.
+# A regression: slower by more than `threshold` % and outside both stddevs.
+bench_host = "" # "ssh:<host>": a quiet box
+threshold = 3.0 # percent
+runs = 15 # per side
+timeout = 30 # minutes per build or measurement
+
+# The perf suite's slowest UI cases, 1 bench each: the test binary itself (0 cargo in the
+# measurement, its overhead would hide a slower case). The build copies it to a fixed path.
+[bench.avatar_picker]
+cmd = "target/release/perf-cases perf::cases::avatar_picker_60_avatars_1_frame --ignored --exact --test-threads=1"
+build = "cargo test --release --locked --bin codehead --no-run 2>&1 | sed -n 's/.*Executable unittests src\\/main.rs (\\(.*\\))$/\\1/p' | xargs -I{} cp {} target/release/perf-cases"
+paths = ["src/domain/avatar/**", "src/ui/avatar/**", "src/perf/**", "Cargo.lock"]
+metric = "time" # time · memory · size
+
+[bench.binary_size]
+cmd = "wc -c < target/release/codehead"
+build = "cargo build --release --locked"
+paths = ["src/**", "Cargo.toml", "Cargo.lock"]
+metric = "size" # time · memory · size
+
+[bench.chat_search]
+cmd = "target/release/perf-cases perf::cases::chat_search_1k_turns --ignored --exact --test-threads=1"
+build = "cargo test --release --locked --bin codehead --no-run 2>&1 | sed -n 's/.*Executable unittests src\\/main.rs (\\(.*\\))$/\\1/p' | xargs -I{} cp {} target/release/perf-cases"
+paths = ["src/features/chat/**", "src/domain/search.rs", "src/perf/**", "Cargo.lock"]
+metric = "time" # time · memory · size
+
+[bench.fuzzy_rank]
+cmd = "target/release/perf-cases perf::cases::fuzzy_rank_10k_paths --ignored --exact --test-threads=1"
+build = "cargo test --release --locked --bin codehead --no-run 2>&1 | sed -n 's/.*Executable unittests src\\/main.rs (\\(.*\\))$/\\1/p' | xargs -I{} cp {} target/release/perf-cases"
+paths = ["src/ui/fuzzy.rs", "src/domain/fuzzy.rs", "src/domain/matcher.rs", "src/perf/**", "Cargo.lock"]
+metric = "time" # time · memory · size
+
+[bench.thread_draw]
+cmd = "target/release/perf-cases perf::cases::thread_draw_250_turns --ignored --exact --test-threads=1"
+build = "cargo test --release --locked --bin codehead --no-run 2>&1 | sed -n 's/.*Executable unittests src\\/main.rs (\\(.*\\))$/\\1/p' | xargs -I{} cp {} target/release/perf-cases"
+paths = ["src/features/chat/**", "src/ui/markdown*", "src/ui/theme*", "src/perf/**", "Cargo.lock"]
+metric = "time" # time · memory · size

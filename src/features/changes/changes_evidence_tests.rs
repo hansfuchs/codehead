@@ -1,6 +1,7 @@
 use super::*;
 use crate::engine::checks::{Kind, Marker, Run, State};
 use crate::features::changes::tests_support::{draw, ship, test_view};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// A git checkout with 1 changed file and its ledger: `tests_pass` decides the tests' state.
 fn view_with_ledger(name: &str, tests_pass: bool) -> View {
@@ -100,4 +101,85 @@ fn green_ledger_and_read_files_ship_at_once() {
 
     assert!(matches!(act, Act::Sub(task) if task.contains("| tests | ✓ 41 | `cargo test` |")));
     assert!(view.modal_state.modal.is_none());
+}
+
+/// VIEW's repo gets a confirmed bench `parse` over `*.rs`; its result on the current tree is
+/// 9 % slower (STATE decides the verdict).
+fn with_bench(view: &View, state: State) {
+    let mut config = crate::engine::bench::Config::default();
+
+    config.bench.insert(
+        "parse".into(),
+        crate::engine::bench::Bench {
+            cmd: "true".into(),
+            paths: vec!["*.rs".into()],
+            ..crate::engine::bench::Bench::default()
+        },
+    );
+    std::fs::create_dir_all(view.dir.join(".codehead")).unwrap();
+    std::fs::write(view.dir.join(".codehead/bench.toml"), toml::to_string(&config).unwrap()).unwrap();
+
+    let tree = crate::engine::edits::tree(&view.dir).unwrap();
+
+    crate::engine::checks::ledger_for_tests(&view.id, |ledger| {
+        ledger.tree.clone_from(&tree);
+        ledger.benches = vec![crate::engine::bench::Outcome {
+            name: "parse".into(),
+            command: "true".into(),
+            state,
+            tree,
+            delta: 9.0,
+            noise: 1.0,
+            ..crate::engine::bench::Outcome::default()
+        }];
+    });
+}
+
+#[test]
+fn a_bench_regression_shows_in_the_row_and_blocks_ship() {
+    let mut view = view_with_ledger("bench-red", true);
+
+    with_bench(&view, State::Fail);
+    view.poll();
+
+    let all = draw(&mut view, 160, 30).join("\n");
+
+    let act = ship(&mut view, "ship: commit, push, PR, review, CI green");
+
+    assert!(all.contains("bench ✗ parse +9.0 % ±1.0"), "{all}");
+    assert!(matches!(act, Act::None));
+
+    let Some(Modal::Confirm { question, .. }) = &view.modal_state.modal else {
+        panic!("0 gate question");
+    };
+
+    assert!(question.contains("bench ✗ parse +9.0 % ±1.0"), "{question}");
+}
+
+#[test]
+fn a_bench_within_the_noise_ships_and_the_pr_body_gets_its_table() {
+    let mut view = view_with_ledger("bench-green", true);
+
+    with_bench(&view, State::Pass);
+
+    let act = ship(&mut view, "ship: commit, push, PR, review, CI green");
+
+    assert!(
+        matches!(&act, Act::Sub(task) if task.contains("### Benchmarks") && task.contains("| `parse` time |")),
+        "{act:?}"
+    );
+}
+
+#[test]
+fn b_without_bench_toml_says_what_to_do() {
+    let mut view = view_with_ledger("bench-key", true);
+
+    let key = KeyEvent::new(KeyCode::Char('B'), KeyModifiers::SHIFT);
+
+    let act = view.key(key);
+
+    assert!(
+        matches!(&act, Act::Toast(text) if text.contains("bench.toml")),
+        "{act:?}"
+    );
 }

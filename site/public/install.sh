@@ -229,6 +229,8 @@ install_codehead() {
   # gitleaks, osv-scanner: the ledger's secrets and deps checks (codehead runs them, 0 tokens)
   setup_scanner gitleaks gitleaks github.com/zricethezav/gitleaks/v8@latest https://github.com/gitleaks/gitleaks#installing
   setup_scanner osv-scanner osv-scanner github.com/google/osv-scanner/v2/cmd/osv-scanner@latest https://google.github.io/osv-scanner/installation/
+  # hyperfine: the benches, base vs branch (codehead runs them, 0 tokens)
+  setup_hyperfine
   printf '\nNext: run codehead in a git repository.\n'
 }
 
@@ -244,6 +246,25 @@ setup_scanner() {
     if go install "$3" >/dev/null 2>&1; then good "$1: installed (\$(go env GOPATH)/bin on PATH?)"; else warn "go install $3 failed: $4"; fi
   else
     warn "$1 not found: the ledger skips its check until you install it ($4)"
+  fi
+}
+
+# hyperfine: brew, else cargo binstall, else cargo install, else a hint.
+setup_hyperfine() {
+  docs=https://github.com/sharkdp/hyperfine#installation
+  if command -v hyperfine >/dev/null 2>&1; then
+    good "hyperfine: $(hyperfine --version 2>/dev/null | head -1)"
+  elif command -v brew >/dev/null 2>&1; then
+    say "installing hyperfine (brew) …"
+    if brew install hyperfine >/dev/null 2>&1; then good "hyperfine: installed"; else warn "brew install hyperfine failed: $docs"; fi
+  elif command -v cargo-binstall >/dev/null 2>&1; then
+    say "installing hyperfine (cargo binstall) …"
+    if cargo binstall -y hyperfine >/dev/null 2>&1; then good "hyperfine: installed"; else warn "cargo binstall hyperfine failed: $docs"; fi
+  elif command -v cargo >/dev/null 2>&1; then
+    say "installing hyperfine (cargo install, builds from source: 1-2 min) …"
+    if cargo install --locked hyperfine >/dev/null 2>&1; then good "hyperfine: installed"; else warn "cargo install hyperfine failed: $docs"; fi
+  else
+    warn "hyperfine not found: the ledger skips the benches until you install it ($docs)"
   fi
 }
 

@@ -248,6 +248,7 @@ fn a_comment_on_the_1st_changed_line_sits_under_it_not_under_the_why() {
                 why: "changes b".into(),
                 level: "high".into(),
             }],
+            perf: false,
         }],
     });
     view.apply_rank(false);

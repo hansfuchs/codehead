@@ -70,11 +70,13 @@ fn a_rank_orders_groups_and_shows_whys() {
                 title: "Test first".into(),
                 why: "the test drives it".into(),
                 files: vec![file("tests/a_test.rs", "adds the test")],
+                perf: false,
             },
             Group {
                 title: "Core".into(),
                 why: "b becomes 3".into(),
                 files: vec![file("src/a.rs", "changes b"), file("new.rs", "")],
+                perf: false,
             },
         ],
     });

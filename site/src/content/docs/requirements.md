@@ -62,6 +62,8 @@ yellow. See [Agents → Sandbox](/docs/concepts/agents/#sandbox).
   else `cargo binstall`).
 - **gitleaks**, **osv-scanner**: the ledger's secrets and deps checks; the install script installs
   them (brew, else `go install`). Missing: the check is skipped.
+- **hyperfine** (≥ 1.19): the benches, base vs branch; the install script installs it (brew, else
+  `cargo binstall`, else `cargo install`). Missing: the bench is skipped.
 - **rtk**: filters tool output (tests, git, ls, …) before it reaches an agent's context: fewer
   tokens per tool call. The install script offers `rtk init` for each harness on PATH (`-g`,
   `--codex`, `--opencode`, `--agent cursor`, …); codehead calls the `rtk` binary, never bundles

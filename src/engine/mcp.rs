@@ -56,13 +56,7 @@ pub(crate) fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Resul
             args["title"].as_str().unwrap_or_default(),
             args["branch"].as_str(),
         ),
-        ("thread", "checks") => {
-            let dir = super::store::load(thread)
-                .map(|loaded| loaded.work_dir())
-                .ok_or("0 thread")?;
-
-            crate::engine::checks::confirm(&dir, args)
-        }
+        ("thread", "checks" | "bench") => confirm_commands(thread, op, args),
         ("projects", _) => set_thread_projects(thread, args),
         ("thread_read", _) => crate::domain::lineage::read(
             thread,
@@ -100,10 +94,26 @@ pub(crate) fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Resul
 }
 
 /// Tool NAME's op OP writes codehead's records (titles, projects, checks, comments, stashes).
+/// The `thread` ops `checks` and `bench`: the lead confirms the repo's commands into
+/// `.codehead/checks.toml` / `bench.toml` of the thread's worktree.
+fn confirm_commands(thread: &str, op: &str, args: &Value) -> Result<String, String> {
+    let dir = super::store::load(thread)
+        .map(|loaded| loaded.work_dir())
+        .ok_or("0 thread")?;
+
+    if op == "bench" {
+        crate::engine::bench::confirm(&dir, args)
+    } else {
+        crate::engine::checks::confirm(&dir, args)
+    }
+}
+
 fn writes_records(name: &str, op: &str) -> bool {
     matches!(
         (name, op),
-        ("thread", "title" | "checks") | ("projects" | "stash", _) | ("review", "comment" | "resolve" | "reply")
+        ("thread", "title" | "checks" | "bench")
+            | ("projects" | "stash", _)
+            | ("review", "comment" | "resolve" | "reply")
     )
 }
 

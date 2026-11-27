@@ -114,6 +114,7 @@ fn ctx_items_view(view: &mut View) -> (String, Vec<crate::ui::context_menu::Item
             MenuAction::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL)),
         ),
         Item::new("the reviewer reads the diff", "V", MenuAction::Cmd("review")),
+        Item::new("bench base vs branch", "B", MenuAction::Cmd("bench")),
         Item::new("classify again", "", MenuAction::Cmd("classify")),
         Item::new("side by side / unified", "w", MenuAction::Cmd("side")),
         Item::new(
@@ -157,6 +158,7 @@ fn ctx_cmd_view(view: &mut View, command: &str) -> Act {
     match command {
         "classify" => view.classify_again(),
         "review" => view.start_review(),
+        "bench" => view.start_bench(),
         "side" => super::keys::toggle_side_key(view),
         "fold comment" => super::keys::fold_comment_key(view),
         "fold comments" => super::keys::fold_comments_key(view),

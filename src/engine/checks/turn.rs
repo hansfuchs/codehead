@@ -212,7 +212,7 @@ fn deps_run(dir: &Path, base: &str, changed: &[String], previous: &Ledger) -> Ru
 }
 
 /// Paths that differ from BASE (deleted ones too) + untracked files, repo-relative.
-fn changed_files(dir: &Path, base: &str) -> Vec<String> {
+pub(crate) fn changed_files(dir: &Path, base: &str) -> Vec<String> {
     let lines = |args: &[&str]| -> Vec<String> {
         std::process::Command::new("git")
             .arg("-C")

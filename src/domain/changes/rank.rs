@@ -103,6 +103,9 @@ pub(crate) struct Group {
     pub title: String,
     pub why: String,
     pub files: Vec<RFile>,
+    /// The group can change speed, memory or size of a hot path: codehead runs the benches.
+    #[serde(default)]
+    pub perf: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -152,6 +155,7 @@ pub(crate) fn prompt(files: &[FileDiff]) -> String {
 - Group files that do 1 thing together.\n\
 - Groups in reading order: data model, schema, API contracts first; then business logic; then glue (handlers, wiring, config); then UI; then docs; then tests; generated files and lockfiles last.\n\
 - Group: title (max. 6 words), why (1 sentence, max. 15 words: what it changes and why it matters).\n\
+- Group perf: true only when it can change the speed, memory or size of a hot path (parsing, rendering, queries, loops over data, allocation, caching, build output); false for docs, tests, config, UI text, plain wiring.\n\
 - File: why (max. 12 words: what the change in it does) and level: critical (security, auth, money, data loss, important business logic, other changes that must not break), high (likely needs a careful review), medium (worth a look), low (docs, tests, trivial or generated).\n\
 - Use every path below exactly once, spelled as given. 0 notes, 0 text outside the result.\n\n",
     );
@@ -206,11 +210,11 @@ fn schema() -> Value {
         "type": "object",
         "additionalProperties": false,
         "properties": {"groups": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {
-            "title": {"type": "string"}, "why": {"type": "string"},
+            "title": {"type": "string"}, "why": {"type": "string"}, "perf": {"type": "boolean"},
             "files": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {
                 "path": {"type": "string"}, "why": {"type": "string"},
                 "level": {"type": "string", "enum": ["critical", "high", "medium", "low"]}}, "required": ["path", "why", "level"]}}},
-            "required": ["title", "why", "files"]}}},
+            "required": ["title", "why", "perf", "files"]}}},
         "required": ["groups"]
     })
 }
@@ -235,6 +239,7 @@ pub(crate) fn parse(data: &Value, files: &[FileDiff]) -> Result<Vec<Group>, Stri
         .map(|group| Group {
             title: line1(group["title"].as_str().unwrap_or_default()),
             why: line1(group["why"].as_str().unwrap_or_default()),
+            perf: group["perf"].as_bool().unwrap_or_default(),
             files: group["files"]
                 .as_array()
                 .into_iter()

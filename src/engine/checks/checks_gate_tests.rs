@@ -20,7 +20,7 @@ fn green(tree: &str) -> Ledger {
 fn green_ledger_read_files_ship() {
     let ledger = green("t1");
 
-    let gate = evaluate(Some(&ledger), Some("t1"), 0);
+    let gate = evaluate(Some(&ledger), Some("t1"), 0, Vec::new());
 
     assert!(!gate.blocked());
     assert_eq!(gate.items, Vec::<String>::new());
@@ -33,7 +33,7 @@ fn red_check_stale_tree_and_unread_files_block() {
     ledger.runs[0].state = State::Fail;
     ledger.runs[0].failed = Some(1);
 
-    let gate = evaluate(Some(&ledger), Some("t2"), 2);
+    let gate = evaluate(Some(&ledger), Some("t2"), 2, Vec::new());
 
     assert!(gate.blocked());
     assert_eq!(gate.items, ["checks stale", "tests ✗ 1/5", "2 unread files"]);
@@ -52,9 +52,9 @@ fn override_holds_only_for_its_tree_and_items() {
         items: vec!["1 source file changed, 0 test change".into()],
     });
 
-    assert!(!evaluate(Some(&ledger), Some("t1"), 0).blocked());
-    assert!(evaluate(Some(&ledger), Some("t1"), 1).blocked());
-    assert!(evaluate(Some(&ledger), Some("t9"), 0).blocked());
+    assert!(!evaluate(Some(&ledger), Some("t1"), 0, Vec::new()).blocked());
+    assert!(evaluate(Some(&ledger), Some("t1"), 1, Vec::new()).blocked());
+    assert!(evaluate(Some(&ledger), Some("t9"), 0, Vec::new()).blocked());
 }
 
 #[test]
@@ -64,5 +64,5 @@ fn untested_needs_sources_and_0_test_files() {
 
     assert_eq!(untested(&sources), ["src/a.rs"]);
     assert_eq!(untested(&with_test), Vec::<String>::new());
-    assert_eq!(evaluate(None, None, 0).items, ["checks never ran"]);
+    assert_eq!(evaluate(None, None, 0, Vec::new()).items, ["checks never ran"]);
 }

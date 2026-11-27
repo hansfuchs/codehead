@@ -52,14 +52,17 @@ pub(crate) fn untested(changed: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// The gate for LEDGER, the worktree at TREE (None: unknown), UNREAD files in the changes view.
-pub(crate) fn evaluate(ledger: Option<&Ledger>, tree: Option<&str>, unread: usize) -> Gate {
+/// The gate for LEDGER, the worktree at TREE (None: unknown), UNREAD files in the changes view,
+/// EXTRA items (the benches' `bench due: x`, regressions).
+pub(crate) fn evaluate(ledger: Option<&Ledger>, tree: Option<&str>, unread: usize, extra: Vec<String>) -> Gate {
     let mut items = Vec::new();
 
     match ledger {
         None => items.push("checks never ran".to_string()),
         Some(ledger) => ledger_items(ledger, tree, &mut items),
     }
+
+    items.extend(extra);
 
     if unread > 0 {
         items.push(format!("{unread} unread file{}", if unread == 1 { "" } else { "s" }));
@@ -137,6 +140,8 @@ pub(crate) fn pr_section(id: &str) -> String {
             result_cell(&ledger, run)
         );
     }
+
+    text.push_str(&crate::engine::bench::pr_rows(&ledger));
 
     if !ledger.untested.is_empty() {
         let _ = writeln!(
