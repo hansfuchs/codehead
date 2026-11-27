@@ -213,8 +213,12 @@ fn star_mesh(prism: impl Fn(Vec<(f32, f32)>, f32, f32) -> Mesh) -> (Mesh, (f32, 
 }
 
 const DEFAULT_EYES: (f32, f32) = (4.0, 2.0);
+/// A prism, deeper than drawn (x 1.4, min. 3.8 dots) and, when its back is as large as its front,
+/// the back 1.25x the front: the side faces and a 2nd contour show, a rock, not a plate.
 fn prism_mesh(outline: Vec<(f32, f32)>, depth: f32, back: f32) -> Mesh {
-    Mesh::prism(outline, depth, back, (0.0, 0.0), 0.0)
+    let back = if (back - 1.0).abs() < f32::EPSILON { 1.25 } else { back };
+
+    Mesh::prism(outline, (depth * 1.4).max(3.8), back, (0.0, 0.0), 0.0)
 }
 
 fn obelisk_mesh() -> (Mesh, (f32, f32), f32) {
@@ -338,14 +342,14 @@ fn crystal_mesh() -> (Mesh, (f32, f32), f32) {
         (3.6, -5.8),
     ];
 
-    (Mesh::prism(outline, 4.0, 0.7, (1.2, -0.8), 0.25), DEFAULT_EYES, 0.0)
+    (Mesh::prism(outline, 5.5, 1.2, (1.2, -0.8), 0.25), DEFAULT_EYES, 0.0)
 }
 fn kite_mesh() -> (Mesh, (f32, f32), f32) {
     (
         Mesh::prism(
             [(0.0, 7.6), (-6.4, 1.5), (0.0, -7.6), (6.4, 1.5)],
-            4.0,
-            0.55,
+            5.5,
+            1.25,
             (0.0, 0.8),
             0.0,
         ),

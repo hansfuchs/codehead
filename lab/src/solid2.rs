@@ -8,7 +8,7 @@
 
 use crate::avatar::glyph::{Cell, bayer, color};
 use crate::avatar::sdf::{Px, Shape, V};
-use crate::avatar::{STATUSES, Status, geo_at, geo_view};
+use crate::avatar::{STATUSES, Status, geo_view};
 
 const DW: usize = 14;
 const DH: usize = 16;
@@ -31,11 +31,6 @@ struct Dot {
     lum: f32,
     depth: f32,
     normal: V,
-}
-
-/// 7x4 cells of gallery avatar I (the classic geo category) at time T for status S (0..5).
-pub fn cells(i: usize, s: usize, t: f32, speed: f32) -> Vec<Cell> {
-    shape_cells(geo_at(i).0, i, s, t, speed)
 }
 
 /// 7x4 cells of SHAPE (gallery slot I seeds its phase) at time T for status S (0..5).

@@ -15,7 +15,7 @@ const fn leaf(name: &'static str) -> Node {
 /// The 2 renders of a family: solid (the lab renderer, solid2.rs), outline (GEO B).
 static RENDERS: [Node; 2] = [leaf("solid"), leaf("outline")];
 
-/// avatars: every avatar the app has, 1 sub tab per category, + experiments (new types).
+/// avatars: every avatar the app has (codehead's src/domain/avatar), 1 sub tab per category.
 /// experiments: everything else; new stuff goes there.
 pub static TREE: Node = Node {
     name: "",
@@ -27,7 +27,6 @@ pub static TREE: Node = Node {
                 Node { name: "geo", kids: &RENDERS },
                 Node { name: "bio", kids: &RENDERS },
                 Node { name: "space", kids: &RENDERS },
-                Node { name: "experiments", kids: &[leaf("monolith"), leaf("frogs"), leaf("mushrooms")] },
             ],
         },
         Node { name: "experiments", kids: &[leaf("loaders"), leaf("monolith"), leaf("big"), leaf("tokens")] },

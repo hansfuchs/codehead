@@ -6,8 +6,7 @@ use std::cell::Cell as Shared;
 use crate::avatar::geo::Family;
 use crate::avatar::{Avatar, Cat, STATUSES, family, geo_view, glyph as avatar_glyph, shape_name};
 use crate::glyph::{BG, CORAL, Cell, INK, MUTED, mix};
-use crate::species::{self, Category};
-use crate::{blit, regi, spawn, write};
+use crate::{blit, spawn, write};
 
 pub const STATUS_NAMES: [&str; 5] = ["working", "thinking", "idle", "blocked", "done"];
 
@@ -16,7 +15,6 @@ pub enum Source {
     Cat(Cat),
     /// Lab only: a family (geo, bio, space) in 1 of 3 renders.
     Family(Family, Render),
-    Species(Category),
 }
 
 /// How a family draws: solid2.rs (the solid tab), GEO B (outline).
@@ -42,7 +40,6 @@ fn catalog_index(cat: Cat, i: usize) -> usize {
 pub struct Look {
     pub eyes: Option<usize>,
     pub speed: f32,
-    pub palette: usize,
 }
 
 impl Source {
@@ -52,7 +49,6 @@ impl Source {
             Source::Cat(Cat::Regi) => Cat::Regi.count() - HIDDEN_REGI.len(),
             Source::Cat(cat) => cat.count(),
             Source::Family(group, _) => family(group).len(),
-            Source::Species(cat) => cat.all().len(),
         }
     }
 
@@ -61,7 +57,6 @@ impl Source {
         match self {
             Source::Cat(cat) => cat == Cat::Regi,
             Source::Family(..) => false,
-            Source::Species(cat) => cat.patterned(),
         }
     }
 
@@ -69,12 +64,6 @@ impl Source {
         match self {
             Source::Cat(cat) => Avatar { cat, idx: catalog_index(cat, i), eyes: look.eyes, speed: look.speed }.name(),
             Source::Family(group, _) => shape_name(family(group)[i]),
-            Source::Species(cat) => {
-                let sp = &cat.all()[i];
-                let eyes = look.eyes.map(|k| regi::PATTERNS[k]).or(sp.pattern);
-                let eyes = eyes.map(|p| format!(" · eyes: {}", p.name())).unwrap_or_default();
-                format!("{} · {}{eyes}", sp.name, sp.about)
-            }
         }
     }
 
@@ -92,7 +81,6 @@ impl Source {
                 crate::solid2::overlay(&mut cells, &view, view.t, opts.tint);
                 cells
             }
-            Source::Species(cat) => species::render(&cat.all()[i], s, t, look.eyes.map(|k| regi::PATTERNS[k]), look.palette),
         }
     }
 

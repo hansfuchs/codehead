@@ -16,7 +16,8 @@ fn assert_turns_inside(solid: Solid, mesh: &Mesh, motion: Motion) {
     for yaw in [-0.5f32, -0.2, 0.0, 0.3, 0.6] {
         let fit = fit(mesh, motion, yaw);
 
-        assert!(fit.scale > 0.75, "{solid:?} {motion:?}: scale {}", fit.scale);
+        // the deep solids with their larger back face fit a little smaller
+        assert!(fit.scale > 0.7, "{solid:?} {motion:?}: scale {}", fit.scale);
 
         for status in 0..4 {
             assert_status_poses_inside(solid, mesh, motion, yaw, fit, status);

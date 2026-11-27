@@ -87,14 +87,20 @@ Each agent gets an animated 7×4 braille avatar, shown in the thread view, on th
 and in the menu. It acts out the agent's status: it talks and blinks with its eyes while it
 works, looks around while it monitors, flashes when it waits on you.
 
-3 categories:
+4 families, 7 categories:
 
-- **REGI** (`regi:<n>`, the default): a wireframe solid in 1-dot braille that floats (cube,
+- **REGI** (`regi:<n>`, the default): a wireframe rock in 1-dot braille that floats (cube,
   slab, stele, capsule, gem, 4-point star, ellipse …), with eye dots in 1 of 12 patterns that
   talk and blink
-- **GEO A** (`geo:<n>`): ray-marched solids, shaded, each with its own motion (tumble, snap,
-  spin, pulse, orbit)
-- **GEO B** (`geob:<n>`): the GEO A solids as outlines: only the silhouette and the folds
+- **GEO** (`geo:<n>`, `geob:<n>`): geometry: platonic solids, prisms, frames, knots, a
+  tesseract, gems and crystals
+- **BIO** (`bio:<n>`, `biob:<n>`): life: a DNA helix, viruses, neurons, mycelium, coral, a
+  brain, cells that divide
+- **SPACE** (`space:<n>`, `spaceb:<n>`): black holes, galaxies with star trails, planets,
+  moons, craft, UFOs
+
+GEO, BIO and SPACE are ray-marched, each shape with its own motion; **A** draws them solid,
+**B** as outlines (only the silhouette and the folds). Blocked, every avatar turns yellow.
 
 An id takes options: `regi:12 eyes=3 speed=0.5` (eye pattern, float speed), `geo:40 speed=2`.
 

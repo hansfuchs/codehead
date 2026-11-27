@@ -242,7 +242,8 @@ impl Default for Look {
     }
 }
 
-const YAWS: [f32; 4] = [0.35, -0.35, 0.15, -0.5];
+/// Turns of the solids: each >= 0.3 rad, so its depth shows.
+const YAWS: [f32; 4] = [0.35, -0.35, 0.3, -0.5];
 
 /// 7x4 cells of R at time T for status S (0 working, 1 thinking, 2 idle, 3 blocked, 4 done).
 pub(crate) fn render(regi: &Regi, status: usize, time: f32, look: Look) -> Vec<Cell> {

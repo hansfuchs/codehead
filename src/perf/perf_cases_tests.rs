@@ -111,6 +111,41 @@ fn frame_paint_200x60() {
     });
 }
 
+/// 8 agents' avatars in 1 frame (a thread with a full crew): the solid render casts 4 rays per
+/// dot, the outline 1; the heaviest shapes of each family.
+#[test]
+#[ignore = "perf: just perf"]
+fn avatars_8_agents_1_frame() {
+    use crate::domain::avatar::{Avatar, Cat, Status};
+
+    let crew: Vec<Avatar> = [
+        (Cat::Bio, 29),
+        (Cat::Space, 4),
+        (Cat::Space, 48),
+        (Cat::Geo, 85),
+        (Cat::GeoB, 120),
+        (Cat::BioB, 7),
+        (Cat::SpaceB, 59),
+        (Cat::Regi, 36),
+    ]
+    .into_iter()
+    .map(|(cat, idx)| Avatar {
+        cat,
+        idx,
+        eyes: None,
+        speed: 1.0,
+    })
+    .collect();
+    let mut time = 0.0;
+
+    bench("avatars: 8 agents, 1 frame", || {
+        time += 0.033;
+        crew.iter()
+            .map(|avatar| avatar.cells(Status::Working, time).len())
+            .sum::<usize>()
+    });
+}
+
 #[test]
 #[ignore = "perf: just perf"]
 fn markdown_100_blocks() {

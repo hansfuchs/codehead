@@ -1,4 +1,4 @@
-use super::{Cell, EYE, Opts, Px, View, color};
+use super::{Cell, EYE, Opts, Px, Rgb, View, color};
 
 const DOT_BITS: [u32; 8] = [0x01, 0x08, 0x02, 0x10, 0x04, 0x20, 0x40, 0x80];
 
@@ -8,6 +8,8 @@ const DOT_BITS: [u32; 8] = [0x01, 0x08, 0x02, 0x10, 0x04, 0x20, 0x40, 0x80];
 /// 0.2; the nearer of the 2 on), or it is the near side of a depth step. Eye dots: all on. Then lone dots and 1-dot spurs out.
 pub(crate) fn outline(view: &View, width: usize, height: usize, opts: Opts) -> Vec<Cell> {
     let mut outline = Outline::new(view, width, height);
+
+    outline.tint = opts.tint;
     let fold = 1.0 - opts.crease.max(0.2);
 
     for index in 0..outline.pixels.len() {
@@ -15,6 +17,7 @@ pub(crate) fn outline(view: &View, width: usize, height: usize, opts: Opts) -> V
     }
 
     crate::domain::avatar::regi::clean_in(&mut outline.dots, outline.width, outline.height, true);
+
     (0..width * height)
         .map(|index| outline_cell(index % width, index / width, &outline))
         .collect()
@@ -25,6 +28,7 @@ struct Outline {
     height: usize,
     pixels: Vec<Px>,
     dots: Vec<u8>,
+    tint: Option<Rgb>,
 }
 
 impl Outline {
@@ -47,6 +51,7 @@ impl Outline {
             height: dot_height,
             pixels,
             dots: vec![0; dot_width * dot_height],
+            tint: None,
         }
     }
 
@@ -113,7 +118,7 @@ fn outline_cell(x: usize, y: usize, outline: &Outline) -> Cell {
 
     Cell {
         ch: char::from_u32(0x2800 + bits).unwrap_or(' '),
-        fg: color(&pixel),
+        fg: color(&pixel, outline.tint),
         bg: None,
     }
 }

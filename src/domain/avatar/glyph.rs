@@ -30,13 +30,18 @@ pub(crate) fn mix(from: Rgb, to: Rgb, amount: f32) -> Rgb {
     (channel(from.0, to.0), channel(from.1, to.1), channel(from.2, to.2))
 }
 
-/// Color of a lit value.
-pub(crate) fn color(px: &Px) -> Rgb {
+/// Color of a lit value: ink, or shades of TINT (blocked: the warn yellow); an eye coral.
+pub(crate) fn color(px: &Px, tint: Option<Rgb>) -> Rgb {
     if px.mat == EYE {
         return mix(BG, CORAL, 0.25 + 0.75 * px.lum);
     }
 
-    mix((70, 42, 30), INK, px.lum.powf(0.8))
+    let lit = px.lum.powf(0.8);
+
+    match tint {
+        Some(shade) => mix(mix(BG, shade, 0.3), shade, lit),
+        None => mix((70, 42, 30), INK, lit),
+    }
 }
 
 pub(crate) const BAYER4: [[f32; 4]; 4] = [
@@ -56,96 +61,22 @@ pub(crate) fn bayer(x: usize, y: usize) -> f32 {
 pub(crate) struct Opts {
     /// Lit value multiplier: fades, dissolves.
     pub gain: f32,
-    /// Shift of the Bayer matrix per frame: shimmer in braille.
-    pub jitter: usize,
     /// Lowest lit value of a hit: tiny renders keep their silhouette.
     pub floor: f32,
     /// Shape mode: fold between neighbor normals that cuts a gap (1 - cos), 0 = off.
     pub crease: f32,
+    /// The color the shape takes (None: ink; blocked: the warn yellow).
+    pub tint: Option<Rgb>,
 }
 
 impl Opts {
     pub(crate) fn new() -> Opts {
         Opts {
             gain: 1.0,
-            jitter: 0,
             floor: 0.0,
             crease: 0.15,
+            tint: None,
         }
-    }
-}
-
-/// The view in a W x H cell grid, row-major. A cell: ~1:2 (w:h), so 1 cell = 1/H of the height
-/// in x, 2/H in y.
-pub(crate) fn render(view: &View, width: usize, height: usize, opts: Opts) -> Vec<Cell> {
-    let at = |cx: f32, cy: f32| -> Px {
-        let screen_x = (cx - width as f32 / 2.0) / height as f32;
-        let screen_y = 1.0 - 2.0 * cy / height as f32;
-        let mut px = view.sample(screen_x, screen_y);
-
-        if px.hit {
-            px.lum = ((opts.floor + (1.0 - opts.floor) * px.lum) * opts.gain).clamp(0.0, 1.0);
-        }
-
-        px
-    };
-
-    let mut out = vec![Cell::BLANK; width * height];
-
-    for y in 0..height {
-        for x in 0..width {
-            let (fx, fy) = (x as f32, y as f32);
-
-            out[y * width + x] = braille_cell(opts, at, y, x, fx, fy);
-        }
-    }
-
-    out
-}
-
-fn braille_cell(opts: Opts, at: impl Fn(f32, f32) -> Px, y: usize, x: usize, fx: f32, fy: f32) -> Cell {
-    const DOT_BITS: [u32; 8] = [0x01, 0x08, 0x02, 0x10, 0x04, 0x20, 0x40, 0x80];
-    let (mut bits, mut sum, mut count) = (0, 0.0, 0);
-    let mut eye = Px::default();
-
-    for (offset, bit) in DOT_BITS.iter().enumerate() {
-        let (dx, dy) = (offset % 2, offset / 2);
-        let pixel = at(fx + 0.25 + 0.5 * dx as f32, fy + 0.125 + 0.25 * dy as f32);
-
-        if !pixel.hit {
-            continue;
-        }
-
-        if pixel.mat == EYE {
-            eye = pixel;
-        }
-
-        if pixel.lum > bayer(x * 2 + dx + opts.jitter, y * 4 + dy + opts.jitter / 2) {
-            bits |= bit;
-        }
-
-        sum += pixel.lum;
-        count += 1;
-    }
-
-    if bits == 0 {
-        return Cell::BLANK;
-    }
-
-    let pixel = if eye.hit {
-        eye
-    } else {
-        Px {
-            hit: true,
-            lum: 0.35 + 0.65 * sum / count as f32,
-            ..Px::default()
-        }
-    };
-
-    Cell {
-        ch: char::from_u32(0x2800 + bits).unwrap_or(' '),
-        fg: color(&pixel),
-        bg: None,
     }
 }
 

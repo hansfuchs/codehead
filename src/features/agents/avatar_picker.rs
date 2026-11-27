@@ -41,7 +41,7 @@ impl Picker {
         let cat = CATS.iter().position(|candidate| *candidate == avatar.cat).unwrap_or(0);
         let mut picks = [0; CATS.len()];
 
-        picks[cat] = avatar.idx;
+        picks[cat] = avatar.cat.slot(avatar.idx);
         let speed = SPEEDS
             .iter()
             .position(|candidate| candidate.total_cmp(&avatar.speed).is_eq())
@@ -58,12 +58,13 @@ impl Picker {
         }
     }
 
-    fn avatar(&self, idx: usize) -> Avatar {
+    /// The avatar in picker slot SLOT of the category in view.
+    fn avatar(&self, slot: usize) -> Avatar {
         let cat = CATS[self.cat];
 
         Avatar {
             cat,
-            idx,
+            idx: cat.index(slot),
             eyes: if cat == crate::domain::avatar::Cat::Regi {
                 self.eyes
             } else {

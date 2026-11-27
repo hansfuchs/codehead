@@ -3,14 +3,16 @@
 //!
 //! ```sh
 //! just lab                                            # the TUI
-//! just lab page avatars/experiments/frogs 1.2 160 48   # 1 page as plain text (page t w h [pick] [status 1-5])
+//! just lab page avatars/bio/solid 1.2 160 48          # 1 page as plain text (page t w h [pick] [status 1-5])
 //! just lab print shape 72 34                          # 1 moai frame as ANSI text (mode w h [yaw])
 //! ```
 //!
-//! Tabs: avatars (regi › catalog, float · geo, bio, space › solid, outline · experiments › monolith, frogs,
-//! mushrooms) · experiments (loaders, monolith, big, tokens).
+//! Tabs: avatars (regi › catalog, float · geo, bio, space › solid, outline) · experiments (loaders,
+//! monolith, big, tokens).
+//! Checks: fit (zoom shares), fit check, jumps (animation seams), blocked (the warn yellow);
+//! family-sheet, regi-sheet (frames as text); export-live (the families for codehead).
 //! Keys: ↑↓ row (tab bars, filters, page) · ←→ change the row · tab next page · s status · p spawn ·
-//! e eyes · f float speed · c colors · space pause · esc tabs · q quit
+//! e eyes · f float speed · space pause · esc tabs · q quit
 
 mod app;
 mod big;
@@ -20,7 +22,6 @@ mod gallery;
 mod nav;
 mod pages;
 mod solid2;
-mod species;
 mod tokens;
 #[cfg(test)]
 mod app_tests;
@@ -95,13 +96,11 @@ fn main() -> std::io::Result<()> {
         Some("ppm") => return Ok(export::ppm(rest)),
         Some("print") => return Ok(export::print_frame(rest)),
         Some("page") => return Ok(print_page(rest)),
-        Some("sprites") => return Ok(print_sprites(rest)),
-        Some("geo-sheet") => return Ok(print_geo(rest)),
         Some("family-sheet") => return Ok(print_family(rest)),
         Some("fit") => return Ok(print_fit(rest)),
-        Some("edges") => return Ok(print_edges()),
         Some("jumps") => return Ok(print_jumps()),
         Some("blocked") => return Ok(print_blocked()),
+        Some("export-live") => return Ok(print_export()),
         Some("regi-sheet") => return Ok(print_regi(rest)),
         _ => {}
     }
@@ -133,40 +132,6 @@ fn main() -> std::io::Result<()> {
     res
 }
 
-/// Every sprite of a species category, working at 0, 0.6, 1.2 s: sprites <monolith|frogs|mushrooms>.
-fn print_sprites(args: &[String]) {
-    let cat = match args.first().map(String::as_str) {
-        Some("monolith") => species::Category::Monolith,
-        Some("mushrooms") => species::Category::Mushrooms,
-        _ => species::Category::Frogs,
-    };
-    for sp in cat.all() {
-        println!("{} · {}", sp.name, sp.about);
-        let frames = species::preview(sp);
-        for row in 0..4 {
-            let line: Vec<String> = frames.iter().map(|cells| cells[row * 7..row * 7 + 7].iter().map(|c| c.ch).collect()).collect();
-            println!("  {}", line.join("   "));
-        }
-    }
-}
-
-/// Geo avatars as frames, solid then solid 2, 1 line each: geo-sheet <status 0-4> <index>...
-fn print_geo(args: &[String]) {
-    let status: usize = args.first().and_then(|s| s.parse().ok()).unwrap_or(0);
-    for id in args.iter().skip(1).filter_map(|s| s.parse::<usize>().ok()) {
-        let old = |t: f32| avatar::Avatar { cat: avatar::Cat::Geo, idx: id, eyes: None, speed: 1.0 }.cells(avatar::STATUSES[status], t);
-        let new = |t: f32| solid2::cells(id, status, t, 1.0);
-        println!("{:03} {}", id + 1, avatar::geo_at(id).1);
-        for render in [&old as &dyn Fn(f32) -> Vec<Cell>, &new] {
-            let frames: Vec<Vec<Cell>> = (0..8).map(|k| render(k as f32 * 0.35)).collect();
-            for row in 0..4 {
-                let line: Vec<String> = frames.iter().map(|cells| cells[row * 7..row * 7 + 7].iter().map(|c| c.ch).collect()).collect();
-                println!("{}", line.join("  "));
-            }
-        }
-    }
-}
-
 /// A family as frames (working, 4 per entry), 1 line per entry: family-sheet <geo|bio|space>
 /// <solid|outline> [from] [to].
 fn print_family(args: &[String]) {
@@ -184,7 +149,7 @@ fn print_family(args: &[String]) {
     let source = Source::Family(group, render);
     let from: usize = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(0);
     let to: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(source.count());
-    let look = Look { eyes: None, speed: 1.0, palette: 1 };
+    let look = Look { eyes: None, speed: 1.0 };
     for i in from..to.min(source.count()) {
         println!("{:03} {}", i + 1, source.name(i, look));
         let frames: Vec<Vec<Cell>> = (0..4).map(|k| source.cells(i, 0, k as f32 * 0.5, look)).collect();
@@ -275,27 +240,6 @@ fn print_fit(args: &[String]) {
     println!("{} of {n} measured over 0.92 of the box (zoom changed)", shares.iter().filter(|e| **e > 0.92).count());
 }
 
-/// edges: the experiment sprites that light a dot on a side or the top edge of the box (likely
-/// cut off) at any time; the bottom edge is the floor they rest on.
-fn print_edges() {
-    use species::Category;
-    for cat in [Category::Monolith, Category::Frogs, Category::Mushrooms] {
-        for sp in cat.all() {
-            let mut hits = 0;
-            for s in 0..5 {
-                for k in 0..80 {
-                    let (lit, tone) = species::dots(sp, s, k as f32 * 0.1, None);
-                    let edge = |x: usize, y: usize| x == 0 || y == 0 || x == species::DW - 1;
-                    hits += (0..lit.len()).filter(|at| lit[*at] == 1 && tone[*at] > 0.0 && edge(at % species::DW, at / species::DW)).count();
-                }
-            }
-            if hits > 0 {
-                println!("{:?} {}: {hits} edge dots", cat, sp.name);
-            }
-        }
-    }
-}
-
 /// jumps: per family entry and moving status, the seams of its animation over 12 s. Each frame
 /// step (1/30 s) that changes dots is halved 7 times toward its larger change: smooth motion
 /// shrinks to a few dots in 0.26 ms (a dither level flips on a flat face), a seam (a loop that
@@ -303,7 +247,7 @@ fn print_edges() {
 fn print_jumps() {
     use avatar::geo::Family;
     use gallery::{Look, Render, Source};
-    let look = Look { eyes: None, speed: 1.0, palette: 1 };
+    let look = Look { eyes: None, speed: 1.0 };
     let bits = |cells: &[Cell]| -> Vec<u32> { cells.iter().map(|c| if ('\u{2800}'..='\u{28FF}').contains(&c.ch) { c.ch as u32 - 0x2800 } else { 0 }).collect() };
     let diff = |a: &[u32], b: &[u32]| a.iter().zip(b).map(|(x, y)| (x ^ y).count_ones()).sum::<u32>();
     for group in [Family::Geo, Family::Bio, Family::Space] {
@@ -367,15 +311,12 @@ fn print_regi(args: &[String]) {
 fn print_blocked() {
     use avatar::geo::Family;
     use gallery::{Look, Render, Source};
-    let look = Look { eyes: None, speed: 1.0, palette: 1 };
+    let look = Look { eyes: None, speed: 1.0 };
     let warn = |c: glyph::Rgb| c.0 as i32 > c.2 as i32 + 30 && c.1 as i32 > c.2 as i32 + 15 && c.0 >= c.1 && (c.1 as f32 / c.0.max(1) as f32 - 170.0 / 224.0).abs() < 0.12;
     let mut sources = vec![("regi", Source::Cat(avatar::Cat::Regi))];
     for (name, group) in [("geo", Family::Geo), ("bio", Family::Bio), ("space", Family::Space)] {
         sources.push((name, Source::Family(group, Render::Solid2)));
         sources.push((name, Source::Family(group, Render::Outline)));
-    }
-    for (name, cat) in [("monolith", species::Category::Monolith), ("frogs", species::Category::Frogs), ("mushrooms", species::Category::Mushrooms)] {
-        sources.push((name, Source::Species(cat)));
     }
     for (name, source) in sources {
         let mut bad = Vec::new();
@@ -392,5 +333,26 @@ fn print_blocked() {
             }
         }
         println!("{name}: {} of {} not all yellow {:?}", bad.len(), source.count(), &bad[..bad.len().min(12)]);
+    }
+}
+
+/// export-live: the 3 families as data for codehead (src/domain/avatar/families.rs): per entry
+/// the base, the motion, the speed, the phase and the zoom share, in gallery order.
+fn print_export() {
+    use avatar::geo::Family;
+    for group in [Family::Geo, Family::Bio, Family::Space] {
+        println!("== {group:?}");
+        for shape in avatar::family(group) {
+            match shape {
+                avatar::sdf::Shape::Geo(i) => {
+                    let entry = &avatar::geo::all()[*i as usize];
+                    println!("G|{:?}|{:?}|{:.4}|{:.4}|{:.3}", entry.base, entry.motion, entry.speed, entry.phase, avatar::fit::geo(*i as usize));
+                }
+                other => {
+                    let k = avatar::sdf::AVATARS.iter().position(|solid| solid == other).unwrap_or(0);
+                    println!("S|{other:?}|{:.3}", avatar::fit::solid(k));
+                }
+            }
+        }
     }
 }

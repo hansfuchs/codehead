@@ -101,42 +101,16 @@ fn pyramid(point: Vector, height: f32) -> f32 {
     ((d2 + local.2 * local.2) / m2).sqrt() * local.2.max(-point.1).signum()
 }
 
-/// Hexagonal prism (iq), the hexagon in xz: radius R, half height H.
-fn hex_prism(point: Vector, radius: f32, height: f32) -> f32 {
-    const TRIANGLE: (f32, f32, f32) = (-0.866_025_4, 0.5, 0.577_350_3);
-    let (mut x, mut y) = (point.0.abs(), point.2.abs());
-    let fold = 2.0 * (TRIANGLE.0 * x + TRIANGLE.1 * y).min(0.0);
-
-    x -= fold * TRIANGLE.0;
-    y -= fold * TRIANGLE.1;
-    let dx = (x - x.clamp(-TRIANGLE.2 * radius, TRIANGLE.2 * radius)).hypot(y - radius) * (y - radius).signum();
-    let dy = point.1.abs() - height;
-
-    dx.max(dy).min(0.0) + dx.max(0.0).hypot(dy.max(0.0))
-}
-
 /// Solids: the moai, and the abstract shapes of agent avatars.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Shape {
     Pyramid,
     Torus,
     Octa,
-    Monolith,
-    Pillar,
     Corner,
     /// Entry I of the geo catalog (geo.rs), animated by the view's time.
     Geo(u16),
 }
-
-/// The avatar shapes: plain, imposing geometry.
-pub(crate) const AVATARS: [Shape; 6] = [
-    Shape::Pyramid,
-    Shape::Torus,
-    Shape::Octa,
-    Shape::Monolith,
-    Shape::Pillar,
-    Shape::Corner,
-];
 
 impl Shape {
     pub(crate) fn name(self) -> &'static str {
@@ -144,8 +118,6 @@ impl Shape {
             Shape::Pyramid => "inverted pyramid",
             Shape::Torus => "ring",
             Shape::Octa => "octahedron",
-            Shape::Monolith => "monolith 1:4:9",
-            Shape::Pillar => "hex pillar",
             Shape::Corner => "cube on a vertex",
             Shape::Geo(_) => "geo",
         }
@@ -171,8 +143,6 @@ impl Shape {
 
                 (folded.0 + folded.1 + folded.2 - 1.15) * 0.577
             }
-            Shape::Monolith => rbox(point, Vector(0.44, 1.0, 0.1), 0.005),
-            Shape::Pillar => hex_prism(point, 0.5, 0.95),
             Shape::Corner => rbox(
                 point.rot_x(0.615_5).rot_z(-std::f32::consts::FRAC_PI_4),
                 Vector(0.6, 0.6, 0.6),
@@ -187,7 +157,6 @@ impl Shape {
     pub(crate) fn frame(self) -> (f32, f32, f32, f32) {
         match self {
             Shape::Torus => (0.0, 1.25, 6.0, 1.3),
-            Shape::Monolith | Shape::Pillar => (0.0, 1.15, 6.0, 1.3),
             Shape::Corner => (0.0, 1.2, 6.0, 1.2),
             Shape::Geo(_) => (0.0, 1.25, 6.0, 1.8),
             _ => (0.0, 1.2, 6.0, 1.6),
@@ -245,6 +214,15 @@ impl View {
 
     fn obj(self, world: Vector) -> Vector {
         world.rot_z(-self.roll).rot_x(-self.pitch).rot_y(-self.yaw)
+    }
+
+    /// Screen point (x, y) of object point POINT: the inverse of `sample`.
+    pub(crate) fn project(&self, point: Vector) -> (f32, f32) {
+        let (cy, half, dist, _) = self.shape.frame();
+        let scale = half / self.zoom / dist;
+        let camera = point.rot_y(self.yaw).rot_x(self.pitch).rot_z(self.roll) - Vector(0.0, cy + self.focus, dist);
+
+        (camera.0 / -camera.2 / scale, camera.1 / -camera.2 / scale)
     }
 
     /// Sample at screen point (U, V): -1..1 on y, x scaled the same (square units).

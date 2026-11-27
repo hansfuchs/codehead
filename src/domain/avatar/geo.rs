@@ -1,8 +1,14 @@
-//! ~100 animated geometric avatars: a base solid (platonic solids, n-gon prisms and pyramids,
-//! tori, frames, stars, stacks, cuts) times a motion (spin, tumble, snap, twist, pulse, morph,
-//! slice, orbit, wobble). Each fits a sphere of radius ~1.15. Rendered in braille, 7x4 cells.
+//! The geo, bio and space avatars: a base (platonic solids, prisms, pyramids, tori, frames, stacks
+//! (this file); math shapes, gems, life forms, space bodies and craft (math.rs, gems.rs, bio.rs,
+//! space.rs)) times a motion (spin, tumble, snap, twist, pulse, morph, slice, orbit, wobble,
+//! still). Each fits a sphere of radius ~1.15. Rendered in braille, 7x4 cells. The catalog: the
+//! 3 families of families.rs, in their order.
 
+use super::bio::Bio;
+use super::gems::Gem;
+use super::math::Math;
 use super::sdf::Vector;
+use super::space::Space;
 use std::f32::consts::{PI, TAU};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -21,8 +27,6 @@ pub(crate) enum Base {
     HexTorus,
     BoxFrame,
     OctaFrame,
-    Cross,
-    Jack,
     Menger,
     Saturn,
     Stack(u8),
@@ -31,10 +35,13 @@ pub(crate) enum Base {
     Lens,
     Capsule,
     Gyroid,
-    Slab,
     Steps,
     Arch,
     Ring2,
+    Math(Math),
+    Bio(Bio),
+    Space(Space),
+    Gem(Gem),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -57,17 +64,19 @@ pub(crate) enum Motion {
     Orbit,
     /// Rock side to side.
     Wobble,
-    /// Spin about x: a wheel.
-    Roll,
+    /// 0 turn: the shape plays its own motion (a helix that turns in place, a galaxy, a cell).
+    Still,
 }
 
 pub(crate) struct Geo {
     pub name: String,
     pub base: Base,
     pub motion: Motion,
-    /// Speed and phase, from the index.
+    /// Speed and phase (families.rs).
     pub speed: f32,
     pub phase: f32,
+    /// The zoom share that keeps it inside the 7x4 box over its whole animation (families.rs).
+    pub zoom: f32,
 }
 
 const PHI: f32 = std::f32::consts::GOLDEN_RATIO;
@@ -123,8 +132,12 @@ fn torus(point: Vector, big: f32, small: f32) -> f32 {
 }
 
 impl Base {
-    pub(crate) fn dist(self, point: Vector) -> f32 {
+    pub(crate) fn dist(self, point: Vector, time: f32) -> f32 {
         match self {
+            Base::Math(math) => math.dist(point, time),
+            Base::Bio(bio) => bio.dist(point, time),
+            Base::Space(space) => space.dist(point, time),
+            Base::Gem(gem) => gem.dist(point),
             Base::Tetra => tetra(point, 0.5),
             Base::Cube => rbox(point, Vector(0.62, 0.62, 0.62), 0.02),
             Base::Octa => (point.0.abs() + point.1.abs() + point.2.abs() - 1.1) * 0.577,
@@ -139,10 +152,6 @@ impl Base {
             Base::HexTorus => hex_torus_distance(point),
             Base::BoxFrame => box_frame_distance(point),
             Base::OctaFrame => octahedron_frame_distance(point),
-            Base::Cross => rbox(point, Vector(1.0, 0.22, 0.22), 0.0).min(rbox(point, Vector(0.22, 1.0, 0.22), 0.0)),
-            Base::Jack => rbox(point, Vector(0.95, 0.15, 0.15), 0.02)
-                .min(rbox(point, Vector(0.15, 0.95, 0.15), 0.02))
-                .min(rbox(point, Vector(0.15, 0.15, 0.95), 0.02)),
             Base::Menger => menger_distance(point),
             Base::Saturn => (point.len() - 0.55).min(torus(point.rot_x(0.4), 0.95, 0.06).max(-(point.len() - 0.7))),
             Base::Stack(slabs) => stack_distance(point, slabs),
@@ -152,7 +161,6 @@ impl Base {
                 .max(Vector(point.0, point.1 + 0.9, point.2).len() - 1.2),
             Base::Capsule => capsule_distance(point),
             Base::Gyroid => gyroid_distance(point),
-            Base::Slab => rbox(point, Vector(0.44, 1.0, 0.1), 0.0),
             Base::Steps => steps_distance(point),
             Base::Arch => arch_distance(point),
             Base::Ring2 => torus(point, 0.75, 0.09).min(torus(Vector(point.1, point.0, point.2), 0.75, 0.09)),
@@ -175,8 +183,6 @@ impl Base {
             Base::HexTorus => "hex ring".into(),
             Base::BoxFrame => "cube frame".into(),
             Base::OctaFrame => "octa shell".into(),
-            Base::Cross => "cross".into(),
-            Base::Jack => "jack".into(),
             Base::Menger => "menger cube".into(),
             Base::Saturn => "saturn".into(),
             Base::Stack(slabs) => format!("{slabs} stacked slabs"),
@@ -185,10 +191,13 @@ impl Base {
             Base::Lens => "lens".into(),
             Base::Capsule => "capsule".into(),
             Base::Gyroid => "gyroid ball".into(),
-            Base::Slab => "monolith".into(),
             Base::Steps => "ziggurat".into(),
             Base::Arch => "gate".into(),
             Base::Ring2 => "gimbal".into(),
+            Base::Math(math) => math.name().into(),
+            Base::Bio(bio) => bio.name().into(),
+            Base::Space(space) => space.name().into(),
+            Base::Gem(gem) => gem.name().into(),
         }
     }
 }
@@ -232,7 +241,7 @@ impl Motion {
             Motion::Slice => "slice",
             Motion::Orbit => "orbit",
             Motion::Wobble => "wobble",
-            Motion::Roll => "roll",
+            Motion::Still => "still",
         }
     }
 }
@@ -260,7 +269,15 @@ impl Geo {
                 (step * PI / 2.0, 0.45, 0.0)
             }
             Motion::Wobble => (0.6 * (local * 1.3).sin(), 0.4, 0.25 * (local * 1.7).sin()),
-            Motion::Roll => (0.5, local * 1.2, 0.0),
+            Motion::Still => (0.0, 0.0, 0.0),
+        }
+    }
+
+    /// Sparse star points at time TIME (galaxies), drawn as single dots over the shape.
+    pub(crate) fn trail(&self, time: f32) -> Vec<Vector> {
+        match self.base {
+            Base::Space(space) => space.trail(time * self.speed + self.phase),
+            _ => Vec::new(),
         }
     }
 
@@ -272,107 +289,53 @@ impl Geo {
             Motion::Twist => {
                 let twist = 1.1 * (local * 0.8).sin();
 
-                self.base.dist(point.rot_y(point.1 * twist))
+                self.base.dist(point.rot_y(point.1 * twist), local)
             }
             Motion::Pulse => {
                 let scale = 1.0 + 0.16 * (local * 2.0).sin();
 
-                self.base.dist(point * (1.0 / scale)) * scale
+                self.base.dist(point * (1.0 / scale), local) * scale
             }
             Motion::Morph => {
                 let blend = ease(0.5 + 0.6 * (local * 0.7).sin());
 
-                self.base.dist(point) * (1.0 - blend) + (point.len() - 0.8) * blend
+                self.base.dist(point, local) * (1.0 - blend) + (point.len() - 0.8) * blend
             }
             Motion::Slice => {
                 // the 2 halves part along y, leaving a gap, then close
                 let open = 0.22 * ease(0.5 + 0.7 * (local * 0.9).sin());
                 let parted = Vector(point.0, point.1 - point.1.signum() * open, point.2);
 
-                self.base.dist(parted).max(open - point.1.abs())
+                self.base.dist(parted, local).max(open - point.1.abs())
             }
             Motion::Orbit => {
                 let angle = local * 2.2;
                 let moon = Vector(angle.cos() * 1.05, 0.25 * (angle * 2.0).sin(), angle.sin() * 1.05);
                 let small = (point - moon).len().min((point + moon).len()) - 0.12;
 
-                (self.base.dist(point * (1.0 / 0.78)) * 0.78).min(small)
+                (self.base.dist(point * (1.0 / 0.78), local) * 0.78).min(small)
             }
-            _ => self.base.dist(point),
+            _ => self.base.dist(point, local),
         }
     }
 }
 
-/// The catalog: every base, each with a few motions, ~100 in all.
+/// The catalog: the geo, bio and space families (families.rs), in that order.
 pub(crate) fn catalog() -> Vec<Geo> {
-    use Base::{
-        Arch, Bipyramid, BoxFrame, Capsule, Cone, Cross, Cube, Cylinder, Dodeca, Gyroid, HexTorus, Icosa, Jack, Lens,
-        Menger, Octa, OctaFrame, Prism, Pyramid, Ring2, Saturn, Slab, SquareTorus, Stack, Star, Steps, Tetra, Torus,
-    };
+    use super::families::{BIO, GEO, SPACE};
 
-    use Motion::{Morph, Orbit, Pulse, Roll, Slice, Snap, Spin, Tumble, Twist, Wobble};
-    let bases: Vec<(Base, &[Motion])> = vec![
-        (Tetra, &[Tumble, Snap, Pulse, Orbit]),
-        (Cube, &[Tumble, Snap, Twist, Slice]),
-        (Octa, &[Spin, Tumble, Morph, Slice]),
-        (Dodeca, &[Tumble, Spin, Pulse]),
-        (Icosa, &[Tumble, Wobble, Orbit]),
-        (Star, &[Tumble, Snap, Pulse, Spin]),
-        (Prism(3), &[Spin, Roll, Twist]),
-        (Prism(5), &[Tumble, Twist]),
-        (Prism(6), &[Spin, Twist, Slice]),
-        (Prism(8), &[Roll, Snap]),
-        (Pyramid(3, false), &[Spin, Snap]),
-        (Pyramid(4, false), &[Spin, Slice, Pulse]),
-        (Pyramid(4, true), &[Spin, Wobble, Orbit, Slice]),
-        (Pyramid(6, true), &[Spin, Twist]),
-        (Bipyramid(3), &[Spin, Tumble]),
-        (Bipyramid(4), &[Spin, Twist, Morph]),
-        (Bipyramid(6), &[Spin, Wobble]),
-        (Torus(0.3), &[Tumble, Roll, Wobble, Morph]),
-        (Torus(0.12), &[Tumble, Orbit, Roll]),
-        (SquareTorus, &[Tumble, Twist, Snap]),
-        (HexTorus, &[Tumble, Spin, Roll]),
-        (BoxFrame, &[Tumble, Snap, Twist, Pulse]),
-        (OctaFrame, &[Tumble, Spin]),
-        (Cross, &[Snap, Roll, Twist]),
-        (Jack, &[Tumble, Snap, Orbit]),
-        (Menger, &[Tumble, Snap, Slice]),
-        (Saturn, &[Wobble, Spin]),
-        (Stack(3), &[Twist, Spin, Pulse]),
-        (Stack(5), &[Twist, Wobble]),
-        (Cylinder, &[Roll, Tumble, Slice]),
-        (Cone, &[Wobble, Tumble, Spin]),
-        (Lens, &[Roll, Tumble, Pulse]),
-        (Capsule, &[Tumble, Roll]),
-        (Gyroid, &[Spin, Tumble, Pulse]),
-        (Slab, &[Spin, Snap, Wobble]),
-        (Steps, &[Spin, Twist, Slice]),
-        (Arch, &[Wobble, Spin, Snap]),
-        (Ring2, &[Tumble, Spin, Morph]),
-    ];
-
-    motion_catalog(bases)
-}
-
-fn motion_catalog(bases: Vec<(Base, &[Motion])>) -> Vec<Geo> {
-    let mut out = Vec::new();
-
-    for (base, motions) in bases {
-        for motion in motions {
-            let i = out.len() as f32;
-
-            out.push(Geo {
-                name: format!("{} · {}", base.name(), motion.name()),
-                base,
-                motion: *motion,
-                speed: 0.8 + 0.35 * ((i * 0.618).fract()),
-                phase: i * 1.37,
-            });
-        }
-    }
-
-    out
+    GEO.iter()
+        .chain(BIO.iter())
+        .chain(SPACE.iter())
+        .map(|&(base, motion, speed, phase, zoom)| Geo {
+            name: format!("{} · {}", base.name(), motion.name()),
+            base,
+            motion,
+            speed,
+            phase,
+            zoom,
+        })
+        .collect()
 }
 
 /// The catalog, built once.

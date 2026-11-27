@@ -1,19 +1,26 @@
-//! Agent avatars: animated 7x4 braille portraits, 3 categories (the files are shared with the lab,
-//! examples/lab):
-//! - REGI: the regi successors (regi.rs): a 1-dot braille wireframe solid, eye dots that talk
-//!   and blink by status, the solids float
-//! - GEO A: ray marched solids (sdf.rs, geo.rs) in braille, each with its own motion
-//! - GEO B: the GEO A solids as outlines: only the silhouette and the folds on, the areas empty
+//! Agent avatars: animated 7x4 braille portraits, 7 categories (made in the lab, lab/):
+//! - REGI: the regi successors (regi.rs): a 1-dot braille wireframe rock, eye dots that talk and
+//!   blink by status, the rocks float
+//! - GEO, BIO, SPACE (families.rs): ray marched shapes (sdf.rs, geo.rs and the bases' files),
+//!   each with its own motion; A solid (solid.rs), B outline: only the silhouette and the folds
 //!
 //! An avatar: a category, an index, an eye pattern (regi; None: its own) and a float speed.
-//! Saved as `regi:12`, `regi:12 eyes=3 speed=0.5`, `geo:40 speed=2`, `geob:40`.
+//! Saved as `regi:12`, `regi:12 eyes=3 speed=0.5`, `geo:40 speed=2`, `geob:40`, `bio:3`,
+//! `spaceb:12`. Regi ids: catalog indices (2 hidden from the picker); the others: the family's.
 //! Spawn: spawn.rs, the agent forming out of braille goo on a 13x6 canvas.
 
 use std::fmt::Write as _;
+pub(crate) mod bio;
+pub(crate) mod families;
+pub(crate) mod gems;
 pub(crate) mod geo;
 pub(crate) mod glyph;
+pub(crate) mod kit;
+pub(crate) mod math;
 pub(crate) mod regi;
 pub(crate) mod sdf;
+pub(crate) mod solid;
+pub(crate) mod space;
 pub(crate) mod spawn;
 
 use std::ops::ControlFlow;
@@ -28,9 +35,32 @@ pub(crate) enum Cat {
     Regi,
     Geo,
     GeoB,
+    Bio,
+    BioB,
+    Space,
+    SpaceB,
 }
 
-pub(crate) const CATS: [Cat; 3] = [Cat::Regi, Cat::Geo, Cat::GeoB];
+pub(crate) const CATS: [Cat; 7] = [
+    Cat::Regi,
+    Cat::Geo,
+    Cat::GeoB,
+    Cat::Bio,
+    Cat::BioB,
+    Cat::Space,
+    Cat::SpaceB,
+];
+
+/// A family of ray marched shapes: geo, bio, space.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Family {
+    Geo,
+    Bio,
+    Space,
+}
+
+/// Regi catalog indices the picker leaves out (screen · bob, screen · float); their ids still load.
+const HIDDEN_REGI: [usize; 2] = [10, 11];
 
 impl Cat {
     /// The key in an avatar id.
@@ -39,6 +69,10 @@ impl Cat {
             Cat::Regi => "regi",
             Cat::Geo => "geo",
             Cat::GeoB => "geob",
+            Cat::Bio => "bio",
+            Cat::BioB => "biob",
+            Cat::Space => "space",
+            Cat::SpaceB => "spaceb",
         }
     }
 
@@ -48,18 +82,89 @@ impl Cat {
             Cat::Regi => "REGI",
             Cat::Geo => "GEO A",
             Cat::GeoB => "GEO B",
+            Cat::Bio => "BIO A",
+            Cat::BioB => "BIO B",
+            Cat::Space => "SPACE A",
+            Cat::SpaceB => "SPACE B",
         }
     }
 
-    pub(crate) fn count(self) -> usize {
+    /// The family and the render (true: outline) of a ray marched category.
+    fn family(self) -> Option<(Family, bool)> {
         match self {
-            Cat::Regi => regi::all().len(),
-            Cat::Geo | Cat::GeoB => sdf::AVATARS.len() + geo::all().len(),
+            Cat::Regi => None,
+            Cat::Geo => Some((Family::Geo, false)),
+            Cat::GeoB => Some((Family::Geo, true)),
+            Cat::Bio => Some((Family::Bio, false)),
+            Cat::BioB => Some((Family::Bio, true)),
+            Cat::Space => Some((Family::Space, false)),
+            Cat::SpaceB => Some((Family::Space, true)),
         }
+    }
+
+    /// The avatars the picker shows.
+    pub(crate) fn count(self) -> usize {
+        self.ids() - if self == Cat::Regi { HIDDEN_REGI.len() } else { 0 }
+    }
+
+    /// The ids that load: 0..ids.
+    fn ids(self) -> usize {
+        match self.family() {
+            None => regi::all().len(),
+            Some((group, _)) => family(group).len(),
+        }
+    }
+
+    /// The id of picker slot SLOT (regi: past the hidden ones).
+    pub(crate) fn index(self, slot: usize) -> usize {
+        if self != Cat::Regi {
+            return slot;
+        }
+
+        HIDDEN_REGI
+            .iter()
+            .fold(slot, |index, hidden| if index >= *hidden { index + 1 } else { index })
+    }
+
+    /// The picker slot of id INDEX (a hidden regi: the slot after it).
+    pub(crate) fn slot(self, index: usize) -> usize {
+        if self != Cat::Regi {
+            return index;
+        }
+
+        index - HIDDEN_REGI.iter().filter(|hidden| **hidden < index).count()
     }
 
     fn parse(text: &str) -> Option<Cat> {
         CATS.into_iter().find(|cat| cat.name() == text)
+    }
+}
+
+/// The shapes of FAMILY in picker order: geo starts with 4 of the first solids, then the
+/// family's catalog entries (geo.rs: geo, bio, space in a row).
+pub(crate) fn family(group: Family) -> &'static [sdf::Shape] {
+    static LISTS: OnceLock<[Vec<sdf::Shape>; 3]> = OnceLock::new();
+
+    let lists = LISTS.get_or_init(|| {
+        let (geo_count, bio_count) = (families::GEO.len(), families::BIO.len());
+        let entries = |range: std::ops::Range<usize>| range.map(|i| sdf::Shape::Geo(i as u16));
+        let solids = families::SOLIDS.iter().map(|(shape, _)| *shape);
+
+        [
+            solids.chain(entries(0..geo_count)).collect(),
+            entries(geo_count..geo_count + bio_count).collect(),
+            entries(geo_count + bio_count..geo::all().len()).collect(),
+        ]
+    });
+
+    &lists[group as usize]
+}
+
+/// The name of SHAPE.
+fn shape_name(shape: sdf::Shape) -> String {
+    match shape {
+        sdf::Shape::Geo(i) => geo::all()[usize::from(i)].name.clone(),
+        other => other.name().to_string(),
     }
 }
 
@@ -129,7 +234,7 @@ impl Avatar {
         let cat = Cat::parse(cat)?;
         let idx: usize = idx.parse().ok()?;
 
-        if idx >= cat.count() {
+        if idx >= cat.ids() {
             return None;
         }
 
@@ -163,7 +268,10 @@ impl Avatar {
     pub(crate) fn name(&self) -> String {
         match self.cat {
             Cat::Regi => regi::all()[self.idx].name(self.look()),
-            Cat::Geo | Cat::GeoB => geo_at(self.idx).1,
+            _ => self
+                .cat
+                .family()
+                .map_or_else(String::new, |(group, _)| shape_name(family(group)[self.idx])),
         }
     }
 
@@ -193,31 +301,22 @@ impl Avatar {
     }
 
     pub(crate) fn cells(&self, status: Status, time: f32) -> Vec<glyph::Cell> {
-        match self.cat {
-            Cat::Regi => regi::render(&regi::all()[self.idx], status.index(), time, self.look()),
-            Cat::Geo => {
-                let (view, opts) = geo_view(
-                    geo_at(self.idx).0,
-                    status,
-                    time * self.speed,
-                    self.idx as f32 * 1.7,
-                    (time * 30.0) as usize,
-                );
+        let Some((group, outline)) = self.cat.family() else {
+            return regi::render(&regi::all()[self.idx], status.index(), time, self.look());
+        };
 
-                glyph::render(&view, WIDTH, HEIGHT, opts)
-            }
-            Cat::GeoB => {
-                let (view, opts) = geo_view(
-                    geo_at(self.idx).0,
-                    status,
-                    time * self.speed,
-                    self.idx as f32 * 1.7,
-                    (time * 30.0) as usize,
-                );
+        let shape = family(group)[self.idx];
 
-                glyph::outline(&view, WIDTH, HEIGHT, opts)
-            }
+        if !outline {
+            return solid::cells(shape, self.idx, status, time * self.speed);
         }
+
+        let (view, opts) = geo_view(shape, status, time * self.speed, self.idx as f32 * 1.7);
+        let mut cells = glyph::outline(&view, WIDTH, HEIGHT, opts);
+
+        solid::overlay(&mut cells, &view, opts.tint);
+
+        cells
     }
 }
 
@@ -274,25 +373,45 @@ pub(crate) fn freeze(time: Option<f32>) {
     FROZEN.with(|clock| clock.set(time));
 }
 
-fn geo_at(i: usize) -> (sdf::Shape, String) {
-    let count = sdf::AVATARS.len();
+thread_local! {
+    /// How busy the avatar in view is (working 1, thinking 0.4, idle 0.15, else 0): shapes whose
+    /// motion is inside them (the diatom's boil, the ufo's beam) read it while they render.
+    static ACTIVITY: std::cell::Cell<f32> = const { std::cell::Cell::new(1.0) };
+}
 
-    if i < count {
-        (sdf::AVATARS[i], sdf::AVATARS[i].name().to_string())
-    } else {
-        (sdf::Shape::Geo((i - count) as u16), geo::all()[i - count].name.clone())
+pub(crate) fn activity() -> f32 {
+    ACTIVITY.with(std::cell::Cell::get)
+}
+
+/// The zoom share of SHAPE: the one that keeps it inside the box over its whole animation.
+fn zoom_share(shape: sdf::Shape) -> f32 {
+    match shape {
+        sdf::Shape::Geo(i) => geo::all()[usize::from(i)].zoom,
+        other => families::SOLIDS
+            .iter()
+            .find(|(solid, _)| *solid == other)
+            .map_or(1.0, |(_, zoom)| *zoom),
     }
 }
 
-/// A geo avatar at time T in braille: the view and render options of status S. The 6 first
-/// solids turn by status; geo shapes play their own motion, slowed or stopped by status.
-fn geo_view(shape: sdf::Shape, status: Status, time: f32, phase: f32, frame: usize) -> (sdf::View, glyph::Opts) {
-    use sdf::Shape;
+/// A geo avatar at time T: the view and render options of status S. The first solids turn by
+/// status; the catalog's shapes play their own motion, slowed or stopped by status. Blocked: the
+/// warn yellow, a shake now and then; done: dim.
+fn geo_view(shape: sdf::Shape, status: Status, time: f32, phase: f32) -> (sdf::View, glyph::Opts) {
     let mut view = sdf::View::new(shape);
     let mut opts = glyph::Opts::new();
 
+    ACTIVITY.with(|cell| {
+        cell.set(match status {
+            Status::Working => 1.0,
+            Status::Thinking => 0.4,
+            Status::Idle => 0.15,
+            Status::Blocked | Status::Done => 0.0,
+        });
+    });
+
     opts.floor = 0.3;
-    view.zoom = 1.15;
+    view.zoom = 1.15 * zoom_share(shape);
 
     let motion_time = match status {
         Status::Working => time,
@@ -304,14 +423,10 @@ fn geo_view(shape: sdf::Shape, status: Status, time: f32, phase: f32, frame: usi
 
     view.time = motion_time;
 
-    if let Shape::Geo(i) = shape {
-        (view.yaw, view.pitch, view.roll) = geo::all()[i as usize].pose(motion_time);
+    if let sdf::Shape::Geo(i) = shape {
+        (view.yaw, view.pitch, view.roll) = geo::all()[usize::from(i)].pose(motion_time);
     } else {
-        view.pitch = if matches!(shape, Shape::Monolith | Shape::Pillar | Shape::Pyramid) {
-            0.15
-        } else {
-            0.45
-        };
+        view.pitch = if shape == sdf::Shape::Pyramid { 0.15 } else { 0.45 };
 
         view.yaw = match status {
             Status::Working => time * 1.8 + phase,
@@ -322,8 +437,13 @@ fn geo_view(shape: sdf::Shape, status: Status, time: f32, phase: f32, frame: usi
     }
 
     match status {
-        Status::Thinking => opts.jitter = frame / 3,
-        Status::Blocked if (time * 0.8 + phase).fract() < 0.25 => view.yaw += (time * 45.0).sin() * 0.12,
+        Status::Blocked => {
+            opts.tint = Some(glyph::WARN);
+
+            if (time * 0.8 + phase).fract() < 0.25 {
+                view.yaw += (time * 45.0).sin() * 0.12;
+            }
+        }
         Status::Done => opts.gain = 0.55,
         _ => {}
     }
@@ -429,3 +549,7 @@ fn stop_at_free_animation(taken: &[usize], anim: usize) -> ControlFlow<()> {
 #[cfg(test)]
 #[path = "avatar_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "families_tests.rs"]
+mod families_tests;

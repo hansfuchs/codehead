@@ -13,7 +13,6 @@ use crate::avatar::geo::Family;
 use crate::gallery::{Gallery, Look, Render, STATUS_NAMES, Source};
 use crate::glyph::{BG, CORAL, Cell, INK, MODES, MUTED, Tint, mix};
 use crate::nav::Nav;
-use crate::species::{Category, PALETTES};
 use crate::{big, fx, mono, put, regi, spawn, tokens, write};
 
 /// REGI's avatar (`regi:36 eyes=11`), the 1st row of the float page.
@@ -47,7 +46,6 @@ pub enum Filter {
     Spawn,
     Eyes,
     Speed,
-    Palette,
     Design,
     StoneEyes,
     Mode,
@@ -80,7 +78,6 @@ pub struct App {
     pub speed: usize,
     /// Spawn animation for the grid (None: off).
     pub spawn: Option<usize>,
-    pub palette: usize,
     /// Monolith page: the design, the eye pattern.
     pub mpick: usize,
     pub epat: usize,
@@ -129,7 +126,6 @@ impl App {
             eyes: None,
             speed: 0,
             spawn: None,
-            palette: 1,
             mpick: 0,
             epat: 0,
             per_row: std::cell::Cell::new(1),
@@ -157,9 +153,6 @@ impl App {
             "avatars/bio/outline" => Source::Family(Family::Bio, Render::Outline),
             "avatars/space/solid" => Source::Family(Family::Space, Render::Solid2),
             "avatars/space/outline" => Source::Family(Family::Space, Render::Outline),
-            "avatars/experiments/monolith" => Source::Species(Category::Monolith),
-            "avatars/experiments/frogs" => Source::Species(Category::Frogs),
-            "avatars/experiments/mushrooms" => Source::Species(Category::Mushrooms),
             _ => return None,
         })
     }
@@ -172,7 +165,6 @@ impl App {
             }
             match source {
                 Source::Cat(_) | Source::Family(..) => out.push(Filter::Speed),
-                Source::Species(_) => out.push(Filter::Palette),
             }
             return out;
         }
@@ -207,7 +199,6 @@ impl App {
                 ("eyes", values, at)
             }
             Filter::Speed => ("float", SPEEDS.iter().map(|s| format!("{s}x")).collect(), self.speed),
-            Filter::Palette => ("colors", names(&PALETTES), self.palette),
             Filter::Design => ("design", mono::BODIES.iter().map(|b| b.name().to_string()).collect(), self.mpick),
             Filter::StoneEyes => ("eyes", regi::PATTERNS.iter().map(|p| p.name().to_string()).collect(), self.epat),
             Filter::Mode => ("mode", MODES.iter().map(|m| m.name().to_string()).collect(), self.mode),
@@ -226,7 +217,6 @@ impl App {
             Filter::Spawn => self.spawn = cycle_opt(self.spawn, spawn::count(), delta),
             Filter::Eyes => self.eyes = cycle_opt(self.eyes, regi::PATTERNS.len(), delta),
             Filter::Speed => self.speed = cycle(self.speed, SPEEDS.len(), delta),
-            Filter::Palette => self.palette = cycle(self.palette, PALETTES.len(), delta),
             Filter::Design => self.mpick = cycle(self.mpick, mono::BODIES.len(), delta),
             Filter::StoneEyes => self.epat = cycle(self.epat, regi::PATTERNS.len(), delta),
             Filter::Mode => self.mode = cycle(self.mode, MODES.len(), delta),
@@ -299,7 +289,6 @@ impl App {
             KeyCode::Char('e') => self.filter_step(if self.nav.leaf() == "experiments/monolith" { Filter::StoneEyes } else { Filter::Eyes }, 1),
             KeyCode::Char('f') => self.filter_step(Filter::Speed, 1),
             KeyCode::Char('p') => self.filter_step(Filter::Spawn, 1),
-            KeyCode::Char('c') => self.filter_step(Filter::Palette, 1),
             KeyCode::Char('m') => self.filter_step(Filter::Mode, 1),
             KeyCode::Char('t') => self.filter_step(Filter::Tint, 1),
             KeyCode::Char('l') => self.filter_step(Filter::Lines, 1),
@@ -406,7 +395,7 @@ impl App {
 
     fn page(&mut self, buf: &mut Buffer, body: Rect) {
         if let Some(source) = self.source() {
-            let look = Look { eyes: self.eyes, speed: SPEEDS[self.speed], palette: self.palette };
+            let look = Look { eyes: self.eyes, speed: SPEEDS[self.speed] };
             let gallery = Gallery { source, pick: self.pick(), status: self.status, spawn: self.spawn, look, t: self.t, per_row: &self.per_row };
             gallery.draw(buf, body);
             return;

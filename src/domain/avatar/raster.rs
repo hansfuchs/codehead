@@ -37,10 +37,11 @@ pub(crate) fn pose(motion: Motion, status: usize, time: f32) -> (f32, f32, f32) 
 
     match motion {
         Motion::Nod => (0.3 + 0.25 * (local * 1.6).sin(), 0.0, 0.0),
-        Motion::Float => (0.25, 0.0, 0.9 * (local * 1.8).sin()),
-        Motion::Hover => (0.25 + 0.06 * (local * 0.9 + 1.0).sin(), 0.0, 1.5 * (local * 0.9).sin()),
-        Motion::Drift => (0.25, 0.07 * (local * 0.8).sin(), 0.7 * (local * 1.3).sin()),
-        Motion::Bob => (0.25, 0.0, 0.45 * (local * 3.6).sin()),
+        // the float heights low: a slow, small rise and fall
+        Motion::Float => (0.25, 0.0, 0.35 * (local * 1.8).sin()),
+        Motion::Hover => (0.25 + 0.06 * (local * 0.9 + 1.0).sin(), 0.0, 0.6 * (local * 0.9).sin()),
+        Motion::Drift => (0.25, 0.07 * (local * 0.8).sin(), 0.3 * (local * 1.3).sin()),
+        Motion::Bob => (0.25, 0.0, 0.2 * (local * 3.6).sin()),
     }
 }
 /// Perspective: a camera 40 dots away. P relative to the canvas center, y up → (x, y) right, down.
