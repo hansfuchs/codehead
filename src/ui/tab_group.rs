@@ -4,7 +4,7 @@
 
 use ratatui::Frame;
 use ratatui::layout::{Position, Rect};
-use ratatui::style::{Modifier, Style};
+use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use unicode_width::UnicodeWidthStr;
@@ -105,11 +105,7 @@ impl TabGroup {
             let text = format!(" {label} ");
             let width = width(index);
 
-            let st = match (index == self.i, focused) {
-                (true, true) => theme::pill().add_modifier(Modifier::BOLD),
-                (true, false) => theme::panel().add_modifier(Modifier::BOLD),
-                _ => theme::muted(),
-            };
+            let st = theme::tab(index == self.i, focused);
 
             self.rects.push((
                 Rect {

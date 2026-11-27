@@ -46,9 +46,10 @@ impl View {
 
         self.follow_width(area);
 
-        // wide changes view: the changes left at full height; the chat column right of it (the
-        // header, the stream, the prompt) is laid out below as the whole area
-        let wide = self.panes.pane == Pane::Changes && self.layout.split && area.width >= SPLIT_MIN;
+        // wide changes / files view: the view left at full height; the chat column right of it
+        // (the header, the stream, the prompt) is laid out below as the whole area
+        let wide =
+            matches!(self.panes.pane, Pane::Changes | Pane::Files) && self.layout.split && area.width >= SPLIT_MIN;
 
         self.layout.wide_split = wide;
 

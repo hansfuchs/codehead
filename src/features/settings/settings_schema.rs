@@ -52,7 +52,7 @@ pub(super) const SPECS: [Spec; 42] = [
     spec(
         "thoughts",
         "thoughts",
-        "hidden, folded (a click opens) or open · ctrl+t in a thread",
+        "hidden, folded (a click opens) or open · ctrl+. → t in a thread",
         "CODEHEAD_THOUGHTS",
     ),
     spec(

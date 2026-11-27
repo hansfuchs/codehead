@@ -23,9 +23,13 @@ fn dispatch_key(menu: &mut Menu, key: KeyEvent) -> Action {
     let group = menu.grouped();
 
     match key.code {
-        // esc or the menu key again: closed
         KeyCode::Esc => return Action::Close,
-        _ if crate::infra::config::menu_key().matches(&key) => return Action::Close,
+        // the menu key again: the next tab (threads → quick → merge → search → threads)
+        _ if crate::infra::config::menu_key().matches(&key) => {
+            menu.switch(1);
+            menu.level = Level::Body;
+            return Action::None;
+        }
         // tab / shift+tab: the next / previous region (the tab bar, a tab group, the list),
         // as on every screen; ←→ on the tab bar: the tabs
         KeyCode::Tab | KeyCode::BackTab if !ctrl => {

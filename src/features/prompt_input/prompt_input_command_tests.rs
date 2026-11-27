@@ -527,3 +527,18 @@ fn the_send_key_on_an_action_runs_it_instead_of_sending_the_text() {
 
     assert!(!command.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::SUPER), &mut ta));
 }
+
+/// `>mention issues`: the open GitHub issues, `#number title`, the body in the box above them.
+#[test]
+fn issues_list_as_number_and_title_with_the_body() {
+    let json = r#"[
+        {"number": 12, "title": "webhook retries forever", "body": "410 Gone", "updatedAt": "2026-11-20T10:00:00Z"},
+        {"number": 7, "title": "older one", "body": "", "updatedAt": "2026-11-01T10:00:00Z"}
+    ]"#;
+    let items = super::sources::issue_items(json);
+
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[1].label, "#12 webhook retries forever", "the newest update last");
+    assert_eq!(items[1].insert, "#12 webhook retries forever");
+    assert_eq!(items[1].info, "410 Gone");
+}

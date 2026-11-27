@@ -27,8 +27,12 @@ pub(crate) enum Out {
     /// Agent text not final yet (a token chunk): shown live, 0 log line. The final text comes
     /// as `Kind::Text`.
     Delta(String),
-    /// The process ended: its last stderr lines.
-    Exit(String),
+    /// The process PID ended: its last stderr lines. The PID tells a session the host replaced
+    /// (its reader ends after the new session started) from the agent's live one.
+    Exit {
+        pid: u32,
+        err: String,
+    },
     /// MCP servers as a harness saw them (harness, rows): for the settings' MCP tab.
     Mcp(String, Vec<(String, super::servers::Status)>),
     /// Tokens of the running turn so far: the cost box shows them live, the turn end replaces
@@ -117,6 +121,19 @@ pub(crate) struct Spec<'a> {
 pub(crate) struct Session {
     pub child: Child,
     driver: Box<dyn Driver>,
+}
+
+#[cfg(test)]
+impl Session {
+    /// A session on CHILD (its stdin piped) with Claude Code's protocol: host tests.
+    pub(crate) fn on(mut child: Child) -> Self {
+        let stdin = child.stdin.take().expect("piped stdin");
+
+        Self {
+            child,
+            driver: Box::new(ClaudeStream(stdin)),
+        }
+    }
 }
 
 /// The protocol of a session on the harness's stdin: Claude Code's stream-json or ACP.

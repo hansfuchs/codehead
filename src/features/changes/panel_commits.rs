@@ -69,7 +69,7 @@ impl View {
     }
 
     /// The review shows the branch's changes against its base (STAY: the keys stay on the panel).
-    pub(super) fn open_all(&mut self, stay: bool) {
+    pub(in crate::features::changes) fn open_all(&mut self, stay: bool) {
         if !self.peek.as_ref().is_some_and(|peek| peek.all) {
             let mut peek = View::for_branch(&self.id, &self.dir);
 

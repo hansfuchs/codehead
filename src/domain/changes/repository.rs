@@ -5,7 +5,7 @@ use super::{
 use crate::infra::stray_paths;
 
 pub(crate) fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
-    let out = Command::new("git")
+    let out = Command::new(crate::infra::pushlock::git_bin())
         .arg("-C")
         .arg(dir)
         .args(["-c", "core.quotePath=false", "-c", "log.showSignature=false"])

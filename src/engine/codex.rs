@@ -85,6 +85,8 @@ struct State {
     setup: Setup,
     tx: Sender<(String, Out)>,
     name: String,
+    /// The harness process: its `Out::Exit` names it.
+    pid: u32,
     /// `Out::Exit` went out: 1 per session.
     dead: bool,
 }
@@ -296,6 +298,7 @@ fn state(stdin: Sender<String>, setup: Setup, name: String, tx: Sender<(String, 
         setup,
         tx,
         name,
+        pid: 0,
         dead: false,
     }
 }
@@ -307,6 +310,7 @@ pub(crate) fn start(
     stderr: Arc<Mutex<Vec<String>>>,
     setup: Setup,
     name: String,
+    pid: u32,
     tx: Sender<(String, Out)>,
 ) -> Conn {
     let writer = crate::engine::harness::json_writer(stdin);
@@ -314,6 +318,8 @@ pub(crate) fn start(
 
     {
         let mut state = conn.0.lock().expect("fresh lock");
+
+        state.pid = pid;
         let init = json!({"clientInfo": {"name": "codehead", "title": "codehead", "version": crate::infra::update::VERSION}, "capabilities": {"experimentalApi": true}});
 
         if let Err(error) = state.request("initialize", &init, Pending::Init) {

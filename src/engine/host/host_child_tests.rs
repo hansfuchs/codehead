@@ -170,7 +170,13 @@ pub(crate) fn subagents_go_into_the_log_and_end_lost_with_their_process() {
 
     assert!(ping["busy"].as_array().unwrap().is_empty(), "0 session: 0 busy entry");
 
-    host.harness("ada".into(), Out::Exit(String::new()));
+    host.harness(
+        "ada".into(),
+        Out::Exit {
+            pid: 0,
+            err: String::new(),
+        },
+    );
     let kinds: Vec<Kind> = store::events(&thread.id).into_iter().map(|event| event.kind).collect();
 
     assert!(
@@ -193,4 +199,57 @@ pub(crate) fn subagents_go_into_the_log_and_end_lost_with_their_process() {
 
     drop(harness_rx);
     drop(env_lock);
+}
+
+/// A message that needs a new tool group restarts the idle session: the old reader's end comes
+/// after the new session started and leaves the new one alive (it once killed it: "session ended
+/// (exit None)").
+#[test]
+fn the_end_of_a_replaced_session_leaves_the_new_one() {
+    use std::os::unix::process::CommandExt;
+
+    let (htx, _harness_rx) = mpsc::channel();
+    let mut host = test_host("replaced-session".into(), htx);
+    let child = std::process::Command::new("sleep")
+        .arg("30")
+        .stdin(std::process::Stdio::piped())
+        .process_group(0)
+        .spawn()
+        .unwrap();
+    let pid = child.id();
+
+    host.sessions.insert(
+        "ada".into(),
+        Live {
+            session: crate::engine::harness::Session::on(child),
+            busy: false,
+            interrupted: false,
+            mcp: String::new(),
+            groups: Vec::new(),
+        },
+    );
+
+    host.harness(
+        "ada".into(),
+        Out::Exit {
+            pid: pid + 1,
+            err: String::new(),
+        },
+    );
+
+    assert!(host.sessions.contains_key("ada"), "the new session stays");
+
+    if let Some(live) = host.sessions.get_mut("ada") {
+        live.session.kill();
+    }
+
+    host.harness(
+        "ada".into(),
+        Out::Exit {
+            pid,
+            err: String::new(),
+        },
+    );
+
+    assert!(!host.sessions.contains_key("ada"), "its own end removes it");
 }

@@ -95,7 +95,10 @@ pub(super) fn mouse_compose_fields(app: &mut App, event: MouseEvent, at: Positio
         app.compose.field = Field::Drafts;
         app.draft_selection.draft_btn = 2;
 
-        if app.compose.attachments.take().is_none() {
+        if app.compose.attachments.is_some() {
+            app.close_compose_files();
+            app.draft_selection.draft_btn = 2;
+        } else {
             app.open_compose_files();
         }
 

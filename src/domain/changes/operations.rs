@@ -196,7 +196,7 @@ fn gh(dir: &Path, args: &[&str], input: Option<&str>) -> Result<Result<String, S
 
 fn commit(dir: &Path, msg: &String) -> Result<Result<String, String>, String> {
     use std::io::Write;
-    let mut child = Command::new("git")
+    let mut child = Command::new(crate::infra::pushlock::git_bin())
         .arg("-C")
         .arg(dir)
         .args(["commit", "-q", "-F", "-"])
@@ -236,7 +236,7 @@ fn apply_hunk(dir: &Path, op: &Op, path: &str, line: u32) -> Result<Result<Strin
     }
 
     args.push("-");
-    let mut child = Command::new("git")
+    let mut child = Command::new(crate::infra::pushlock::git_bin())
         .arg("-C")
         .arg(dir)
         .args(&args)

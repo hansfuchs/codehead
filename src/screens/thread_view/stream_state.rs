@@ -8,7 +8,7 @@ pub(super) struct StreamState {
     pub(super) back: usize,
     pub(super) open: HashSet<usize>,
     pub(super) all_runs: bool,
-    /// Thoughts: how they show (setting), the open folds, ctrl+t: all open.
+    /// Thoughts: how they show (setting), the open folds, ctrl+. → t: all open.
     pub(super) thoughts: chat::Thoughts,
     pub(super) open_thoughts: HashSet<usize>,
     pub(super) all_thoughts: bool,

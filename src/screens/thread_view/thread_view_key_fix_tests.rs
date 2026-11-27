@@ -143,7 +143,7 @@ fn tab_completes_an_open_mention_while_an_ask_waits() {
 }
 
 #[test]
-fn ctrl_c_clears_the_prompt_and_ctrl_z_brings_it_back() {
+fn ctrl_c_keeps_the_prompt_text() {
     crate::engine::flows::fixtures::install();
 
     let mut view = view("keyfix-ctrlc-0000");
@@ -151,12 +151,8 @@ fn ctrl_c_clears_the_prompt_and_ctrl_z_brings_it_back() {
     typed(&mut view, "a long draft");
     key(&mut view, KeyCode::Char('c'), KeyModifiers::CONTROL);
 
-    assert_eq!(view.prompt.input.text(), "");
-    assert!(view.last_ctrl_c.is_none(), "a clear is 0 step to quit");
-
-    key(&mut view, KeyCode::Char('z'), KeyModifiers::CONTROL);
-
-    assert_eq!(view.prompt.input.text(), "a long draft");
+    assert_eq!(view.prompt.input.text(), "a long draft", "ctrl+c never clears");
+    assert!(view.last_ctrl_c.is_some(), "1st step to quit");
 }
 
 #[test]
@@ -177,7 +173,7 @@ fn ctrl_y_redoes_in_the_prompt_0_yazi() {
 }
 
 #[test]
-fn views_switch_on_f_keys_ctrl_and_alt_digits() {
+fn views_switch_on_f_keys_and_alt_digits() {
     crate::engine::flows::fixtures::install();
 
     let mut view = view("keyfix-pane-0000");
@@ -191,9 +187,9 @@ fn views_switch_on_f_keys_ctrl_and_alt_digits() {
         "F2: changes (macOS without option-as-alt)"
     );
 
-    key(&mut view, KeyCode::Char('1'), KeyModifiers::CONTROL);
+    key(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
 
-    assert_eq!(view.panes.pane, Pane::Chat, "ctrl+1: chat");
+    assert_eq!(view.panes.pane, Pane::Chat, "alt+1: chat");
 
     key(&mut view, KeyCode::Char('4'), KeyModifiers::ALT);
 

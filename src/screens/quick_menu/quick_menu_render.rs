@@ -1,6 +1,5 @@
 use super::{
-    Block, BorderType, Borders, Clear, Frame, Level, Line, Menu, Modifier, Paragraph, Rect, Span, TABS, Tab, theme,
-    thread_card,
+    Block, BorderType, Borders, Clear, Frame, Level, Line, Menu, Paragraph, Rect, Span, TABS, Tab, theme, thread_card,
 };
 
 impl Menu {
@@ -142,11 +141,7 @@ fn draw_tabs(menu: &mut Menu, frame: &mut Frame<'_>, inner: Rect) {
         let text = format!(" {label} ");
         let width = text.chars().count() as u16;
 
-        let style = match (tab == menu.tab, menu.level) {
-            (true, Level::Bar) => theme::pill().add_modifier(Modifier::BOLD),
-            (true, _) => theme::panel().add_modifier(Modifier::BOLD),
-            _ => theme::muted(),
-        };
+        let style = theme::tab(tab == menu.tab, menu.level == Level::Bar);
 
         let rect = Rect {
             x,

@@ -141,3 +141,20 @@ fn free_port_skips_held_blocks() {
         40010
     );
 }
+
+/// The new tab's line of a repo: its copied files, its setup script, the ports.
+#[test]
+fn the_recipe_names_the_copied_files_and_the_setup_script() {
+    let repo = std::env::temp_dir().join(format!("codehead-recipe-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&repo);
+
+    std::fs::create_dir_all(repo.join(".codehead")).unwrap();
+    std::fs::write(repo.join(".worktreeinclude"), ".env\n# a comment\nconfig/local.toml\n").unwrap();
+    std::fs::write(repo.join(".codehead/setup"), "pnpm install\n").unwrap();
+
+    let line = recipe_now(&repo);
+
+    assert_eq!(line, "copies .env, config/local.toml · runs .codehead/setup · 10 ports");
+
+    let _ = std::fs::remove_dir_all(&repo);
+}

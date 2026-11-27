@@ -34,6 +34,8 @@ pub(crate) enum Kind {
     Artifacts,
     Branches,
     Skills,
+    /// The open GitHub issues of the repo (`gh issue list`).
+    Issues,
 }
 
 /// A command the host runs (it has the thread).
@@ -92,12 +94,13 @@ const COMMANDS: [(&str, &str); 11] = [
     ("split", "read-only workers explore, the agent writes"),
 ];
 /// 2nd level of `mention`: kind, name, what goes into the text.
-const KINDS: [(Kind, &str, &str); 5] = [
+const KINDS: [(Kind, &str, &str); 6] = [
     (Kind::Files, "files", "relative path"),
     (Kind::Notes, "notes", "path"),
     (Kind::Threads, "threads", "name"),
     (Kind::Artifacts, "artifacts", "url"),
     (Kind::Branches, "branches", "name"),
+    (Kind::Issues, "issues", "#number title"),
 ];
 
 /// Widest item dropdown (columns); skills (name + description): wider.
@@ -354,7 +357,7 @@ fn open_level(ta: &TextArea, command: &mut Command) -> Option<usize> {
 
 #[path = "command_sources.rs"]
 mod sources;
-use sources::{branches, threads};
+use sources::{branches, issues, threads};
 pub(crate) use sources::{files, notes, skills};
 
 #[path = "command_artifacts.rs"]
@@ -426,6 +429,7 @@ fn load_command(command: &mut Command, kind: Kind) {
             Kind::Notes => notes(&root),
             Kind::Threads => threads(),
             Kind::Branches => branches(&cwd),
+            Kind::Issues => issues(&cwd),
             Kind::Skills => skills(&harnesses, &cwd),
             Kind::Artifacts => scan_artifacts(&crate::infra::config::home().join(".claude/projects")),
         };

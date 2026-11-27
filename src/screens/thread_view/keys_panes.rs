@@ -5,14 +5,9 @@ impl View {
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         let alt = key.modifiers.contains(KeyModifiers::ALT);
 
-        if alt && !ctrl && key.code == KeyCode::Char('\\') {
-            toggle_split(self);
-            return Some(false);
-        }
-
         let pane = match key.code {
             KeyCode::F(number @ 1..=4) if key.modifiers.is_empty() => Some(usize::from(number) - 1),
-            KeyCode::Char(digit @ '1'..='4') if alt != ctrl => Some(usize::from(digit as u8 - b'1')),
+            KeyCode::Char(digit @ '1'..='4') if alt && !ctrl => Some(usize::from(digit as u8 - b'1')),
             _ => None,
         };
 
@@ -72,14 +67,17 @@ fn checkout_step(key: KeyEvent) -> isize {
     }
 }
 
-fn toggle_split(view: &mut View) {
-    view.layout.split = !view.layout.split;
-    view.stream.dirty = true;
-    view.toast(if view.layout.split {
-        "changes: the chat on the right (≥ 160 columns)"
-    } else {
-        "changes: full width"
-    });
+impl View {
+    /// The chat right of the changes view on / off (`ctrl+.` row of the changes view).
+    pub(super) fn toggle_split(&mut self) {
+        self.layout.split = !self.layout.split;
+        self.stream.dirty = true;
+        self.toast(if self.layout.split {
+            "changes: the chat on the right (≥ 160 columns)"
+        } else {
+            "changes: full width"
+        });
+    }
 }
 
 fn key_repo(view: &mut View, key: KeyEvent) {

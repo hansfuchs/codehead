@@ -266,6 +266,8 @@ pub(crate) struct ThreadList {
     pub extra: [(usize, Vec<Option<PathBuf>>); 2],
     /// Jobs run on their own thread (tests: at once, the perf case: on their thread).
     pub inline: bool,
+    /// The switcher: the cursor goes to the previous thread, also after a card read, until a key.
+    pub pick_other: bool,
     form: Option<Form>,
     /// Agent names (the edit form's agents).
     pub roster: Vec<String>,
@@ -318,6 +320,7 @@ impl ThreadList {
             focus: Focus::List,
             extra: Default::default(),
             inline: cfg!(test),
+            pick_other: false,
             form: None,
             roster: Vec::new(),
             list: Rect::default(),
@@ -551,6 +554,8 @@ fn set_cards_thread_list(state: &mut ThreadList, mut cards: Vec<Card>) {
     {
         state.cursor = row;
     }
+
+    state.prefer_other();
 }
 
 fn new_card_reads(loading: Option<Receiver<Vec<Card>>>) -> CardReads {

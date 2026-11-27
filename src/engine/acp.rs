@@ -78,7 +78,9 @@ struct State {
     setup: Setup,
     tx: Sender<(String, Out)>,
     name: String,
-    /// `Out::Exit` went out: 1 per session, a later one would end the next session of the agent.
+    /// The harness process: its `Out::Exit` names it.
+    pid: u32,
+    /// `Out::Exit` went out: 1 per session.
     dead: bool,
     /// The slash commands the agent offers (`availableCommands`, `available_commands_update`).
     commands: Vec<String>,
@@ -265,6 +267,7 @@ pub(crate) fn start(
     stderr: Arc<Mutex<Vec<String>>>,
     setup: Setup,
     name: String,
+    pid: u32,
     tx: Sender<(String, Out)>,
 ) -> Conn {
     let writer = crate::engine::harness::json_writer(stdin);
@@ -272,6 +275,8 @@ pub(crate) fn start(
 
     {
         let mut state = conn.0.lock().expect("fresh lock");
+
+        state.pid = pid;
         let init = json!({"protocolVersion": 1, "clientCapabilities": {"fs": {"readTextFile": false, "writeTextFile": false}, "terminal": false},
             "clientInfo": {"name": "codehead", "version": crate::infra::update::VERSION}});
 
@@ -380,6 +385,7 @@ fn state(stdin: Sender<String>, setup: Setup, name: String, tx: Sender<(String, 
         setup,
         tx,
         name,
+        pid: 0,
         dead: false,
         commands: Vec::new(),
     }

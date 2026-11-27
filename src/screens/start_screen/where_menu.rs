@@ -186,7 +186,7 @@ impl App {
         }
 
         match self.target() {
-            Ok(Target::Branch(branch)) => format!("new worktree · branch {branch}"),
+            Ok(Target::Branch(branch)) => format!("new worktree · branch {branch}{}", self.worktree_recipe()),
             Ok(Target::Checkout { branch, switch, stash }) => match self.repository.checkouts.get(&branch) {
                 Some(path) => format!("works in {} (checked out there)", tilde(path)),
                 None if !switch => format!(
@@ -342,5 +342,14 @@ fn where_row_score(app: &App, needle: &str, pos: usize, i: usize) -> Option<(i64
 fn pick_where_row(app: &mut App, rows: &[usize], cursor: usize) {
     if let Some(&i) = rows.get(cursor) {
         app.pick_where(i);
+    }
+}
+
+impl App {
+    /// ` · copies .env · runs .codehead/setup · 10 ports`: what a new worktree of the repo gets.
+    fn worktree_recipe(&self) -> String {
+        self.cfg.repo.as_deref().map_or_else(String::new, |repo| {
+            format!(" · {}", crate::infra::worktree_setup::recipe(repo))
+        })
     }
 }

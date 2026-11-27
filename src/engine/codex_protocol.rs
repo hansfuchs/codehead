@@ -117,7 +117,7 @@ impl State {
             err.push_str(why);
         }
 
-        self.out(Out::Exit(err));
+        self.out(Out::Exit { pid: self.pid, err });
     }
 }
 

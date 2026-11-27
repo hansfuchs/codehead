@@ -270,7 +270,7 @@ fn pick_footer_hints(app: &App) -> &[(&str, &str)] {
             ("space", "select"),
             ("a", "archive"),
             ("e", "edit"),
-            ("ctrl+o", "actions"),
+            ("ctrl+.", "actions"),
             ("enter", "open"),
             ("ctrl+f", "filter"),
         ],

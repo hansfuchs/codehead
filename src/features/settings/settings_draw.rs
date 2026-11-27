@@ -27,7 +27,14 @@ struct FormLayout {
     body: Rect,
     label_width: u16,
     offset: usize,
+    /// A wide screen: the inputs this wide, each field's help right of it on the same row.
+    wide_input: Option<u16>,
 }
+
+/// From this width a field's help sits right of its input (1 row per field, not 2).
+const WIDE_FORM: u16 = 150;
+/// The input's width on a wide screen.
+const WIDE_INPUT: u16 = 64;
 
 impl FormLayout {
     fn at(&self, y: usize, height: usize) -> Option<Rect> {
@@ -49,10 +56,13 @@ impl FormLayout {
     }
 }
 
-fn form_rows(form: &Form) -> FormRows {
+fn form_rows(form: &Form, wide: bool) -> FormRows {
     let mut items = Vec::new();
     let mut headings = Vec::new();
     let mut y = 0;
+
+    // a wide screen: input + help on 1 row
+    let (height, step) = if wide { (1, 2) } else { (2, 3) };
 
     for i in 0..form.plain() {
         if let Some((_, title, description)) = form.sections.iter().find(|section| section.0 == i) {
@@ -60,8 +70,8 @@ fn form_rows(form: &Form) -> FormRows {
             y += 3;
         }
 
-        items.push((y, 2));
-        y += 3;
+        items.push((y, height));
+        y += step;
     }
 
     let alias_heading = y;
@@ -116,6 +126,7 @@ fn form_layout(form: &mut Form, area: Rect, rows: &FormRows) -> FormLayout {
         body,
         label_width: 12.min(body.width / 3),
         offset: form.offset,
+        wide_input: (area.width >= WIDE_FORM).then_some(WIDE_INPUT),
     }
 }
 
@@ -134,7 +145,7 @@ fn draw_form(form: &mut Form, frame: &mut Frame, area: Rect, active: bool) {
     }
 
     draw_form_path(form, frame, area);
-    let rows = form_rows(form);
+    let rows = form_rows(form, area.width >= WIDE_FORM);
     let layout = form_layout(form, area, &rows);
 
     draw_form_headings(form, frame, &rows, &layout);
@@ -164,6 +175,18 @@ fn draw_form(form: &mut Form, frame: &mut Frame, area: Rect, active: bool) {
 }
 
 fn draw_form_path(form: &Form, frame: &mut Frame, area: Rect) {
+    if let Some(jump) = &form.jump {
+        frame.render_widget(
+            Paragraph::new(Line::from(vec![
+                Span::styled("go to › ", theme::accent_bold()),
+                Span::styled(format!("{}▏", jump.query), theme::text()),
+                Span::styled("  a field's name · enter: there · esc: back", theme::muted()),
+            ])),
+            Rect { height: 1, ..area },
+        );
+        return;
+    }
+
     frame.render_widget(
         Paragraph::new(Line::from(vec![
             Span::styled(
@@ -226,13 +249,18 @@ fn draw_plain_field(
         .strip_prefix("colors.")
         .and_then(|color| palette.get(color));
     let tail = 3 + if swatch.is_some() { 3 } else { 0 };
+    let room = row.width.saturating_sub(layout.label_width + tail);
     let input = Rect {
         x: row.x + layout.label_width,
-        width: row.width.saturating_sub(layout.label_width + tail),
+        width: layout.wide_input.map_or(room, |wide| wide.min(room)),
         ..row
     };
 
-    frame.render_widget(Paragraph::new("").style(theme::panel()), input);
+    // the panel bg on the focused field only: 1 field looks picked, the one the keys go to
+    if focused {
+        frame.render_widget(Paragraph::new("").style(theme::panel()), input);
+    }
+
     form.fields[i].render(frame, input, focused);
     let mut x = input.right() + 1;
 
@@ -263,7 +291,10 @@ fn draw_plain_field(
 fn draw_field_hint(form: &Form, frame: &mut Frame, i: usize, active: bool, layout: &FormLayout, rows: &FormRows) {
     let focused = active && form.focus == i;
 
-    if let Some(hint_row) = layout.at(rows.items[i].0 + 1, 1) {
+    // a wide screen: the help right of the input (and its swatch, ↺), on the field's row
+    let below = usize::from(layout.wide_input.is_none());
+
+    if let Some(hint_row) = layout.at(rows.items[i].0 + below, 1) {
         let env = form.specs[i].env;
 
         let hint = (!env.is_empty())
@@ -278,11 +309,13 @@ fn draw_field_hint(form: &Form, frame: &mut Frame, i: usize, active: bool, layou
                 |value| format!("{env} override: {value}"),
             );
 
+        let left = layout.label_width + layout.wide_input.map_or(0, |wide| wide + 8);
+
         frame.render_widget(
             Paragraph::new(Line::styled(hint, theme::muted())),
             Rect {
-                x: hint_row.x + layout.label_width,
-                width: hint_row.width - layout.label_width,
+                x: hint_row.x + left,
+                width: hint_row.width.saturating_sub(left),
                 ..hint_row
             },
         );
@@ -428,11 +461,7 @@ fn draw_settings(settings: &mut Settings, frame: &mut Frame, area: Rect, active:
     for (sub, label) in SUBS {
         let selected = sub == settings.sub;
 
-        let style = match (selected, active && settings.bar) {
-            (true, true) => theme::pill(),
-            (true, false) => theme::accent_bold(),
-            _ => theme::muted(),
-        };
+        let style = theme::tab(selected, active && settings.bar);
 
         let text = format!(" {label} ");
         let width = text.chars().count() as u16;

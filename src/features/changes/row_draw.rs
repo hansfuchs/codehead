@@ -33,15 +33,18 @@ fn head_details(file: &FileDiff) -> (String, usize, String) {
     (name, skip, right)
 }
 
+/// A hunk's head: its function (git's `@@` context), `✓` once reviewed (`v` on the hunk).
 fn hunk_line(
     inner: usize,
     bar: impl Fn(Vec<Span<'static>>) -> Line<'static>,
     file: &FileDiff,
     hunk_index: usize,
+    reviewed: bool,
 ) -> Line<'static> {
     let hunk = &file.hunks[hunk_index];
     let label = format!(
-        "⋯ {}",
+        "{} {}",
+        if reviewed { "✓" } else { "⋯" },
         if hunk.ctx.is_empty() {
             format!("line {}", hunk.new)
         } else {
@@ -49,10 +52,13 @@ fn hunk_line(
         }
     );
 
-    bar(vec![Span::styled(
-        crate::ui::thread_card::fit(&label, inner),
-        theme::muted(),
-    )])
+    let style = if reviewed {
+        theme::fg(theme::pal().success())
+    } else {
+        theme::muted()
+    };
+
+    bar(vec![Span::styled(crate::ui::thread_card::fit(&label, inner), style)])
 }
 
 fn conflict_line(width: usize, conflicts: &[String]) -> Line<'static> {
@@ -517,7 +523,7 @@ fn line_view(view: &View, i: usize) -> Line<'static> {
             )])
         }
         Body::Note(note) => bar(vec![Span::styled(note.to_string(), theme::muted())]),
-        Body::Hunk(hunk_index) => hunk_line(inner, bar, file, hunk_index),
+        Body::Hunk(hunk_index) => hunk_line(inner, bar, file, hunk_index, view.hunk_reviewed(file, hunk_index)),
         Body::Diff(hunk_index, line_index) => diff_line(view, row, inner, bar, file, hunk_index, line_index),
         Body::Side(hunk_index, removed, added) => side_line(view, row, inner, bar, file, hunk_index, (removed, added)),
         Body::Finding(fi, line_index) => finding_line(view, inner, bar, fi, line_index),

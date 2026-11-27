@@ -244,8 +244,8 @@ fn quit(app: &mut App) {
 fn key_tabs(app: &mut App, key: KeyEvent, ctrl: bool) {
     let main_tab = match key.code {
         KeyCode::F(number @ 1..=6) => Some(usize::from(number - 1)),
-        // alt+1-6, ctrl+1-6 (kitty protocol), as the views of a thread
-        KeyCode::Char(number @ '1'..='6') if key.modifiers.contains(KeyModifiers::ALT) != ctrl => {
+        // alt+1-6, as the views of a thread
+        KeyCode::Char(number @ '1'..='6') if key.modifiers.contains(KeyModifiers::ALT) && !ctrl => {
             Some(usize::from(number as u8 - b'1'))
         }
         _ => None,

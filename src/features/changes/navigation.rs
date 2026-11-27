@@ -256,7 +256,7 @@ fn open_comment_row_view(view: &mut View, i: usize, click: bool) -> Act {
         return Act::None;
     }
 
-    Act::Toast("c: reply · e: edit · C: fold · d: resolve · ctrl+⏎: send the batch".into())
+    Act::Toast("c: reply · e: edit · v: resolve · ctrl+⏎: send the batch · ctrl+.: more".into())
 }
 
 fn rebuild_on_file_view(view: &mut View) {
@@ -310,10 +310,58 @@ fn take_finding_view(view: &mut View) -> Act {
     Act::None
 }
 
+/// The hunk of the row at the cursor (its head or 1 of its lines): None on a box head.
+fn hunk_at(view: &View) -> Option<usize> {
+    match view.layout.rows.get(view.at)?.body {
+        super::Body::Hunk(hunk) | super::Body::Diff(hunk, _) | super::Body::Side(hunk, _, _) => Some(hunk),
+        _ => None,
+    }
+}
+
+/// v on a hunk: that hunk reviewed (✓) / not; all of a file's hunks: the file too (it folds).
+fn toggle_hunk(view: &mut View, file: &super::FileDiff, hunk: usize) -> Act {
+    let key = super::hunk_mark(file, hunk);
+    let on = !view.marks.contains_key(&key.0);
+
+    if on {
+        view.marks.insert(key.0, key.1);
+    } else {
+        view.marks.remove(&key.0);
+        view.marks.remove(&file.path);
+    }
+
+    let all = (0..file.hunks.len()).all(|index| view.hunk_reviewed(file, index));
+
+    if all {
+        view.marks.insert(file.path.clone(), file.hash);
+    }
+
+    write_marks(&view.marks_id, &view.marks);
+    view.rebuild_on_file();
+
+    if on {
+        view.jump(true, |row| row.hunk || row.head);
+    }
+
+    let done = (0..file.hunks.len())
+        .filter(|&index| view.hunk_reviewed(file, index))
+        .count();
+
+    Act::Toast(format!(
+        "hunk {} · {done}/{} hunks of the file",
+        if on { "reviewed" } else { "not reviewed" },
+        file.hunks.len()
+    ))
+}
+
 fn toggle_reviewed_view(view: &mut View) -> Act {
     let Some(file) = view.file_at().cloned() else {
         return Act::None;
     };
+
+    if let Some(hunk) = hunk_at(view) {
+        return toggle_hunk(view, &file, hunk);
+    }
 
     let on = !view.is_reviewed(&file);
 

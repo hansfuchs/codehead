@@ -150,9 +150,9 @@ fn prepare_comment_thread() -> (&'static str, View) {
         "{rows:#?}"
     );
 
-    // C on the comment: 1 row, the reply count, the unseen count
+    // ctrl+. → C on the comment: 1 row, the reply count, the unseen count
     view.at = view.layout.rows.iter().position(|row| row.comment == Some(0)).unwrap();
-    view.key(KeyEvent::new(KeyCode::Char('C'), KeyModifiers::SHIFT));
+    view.ctx_cmd("fold comment");
     let folded = text(&view);
     let at = folded.iter().position(|line| line.contains("✎ c1")).unwrap();
 

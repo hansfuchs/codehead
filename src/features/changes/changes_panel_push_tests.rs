@@ -58,7 +58,7 @@ fn p_pushes_every_unpushed_commit_after_a_question() {
     assert!(all.contains("↑ push"), "{all}");
 
     view.scm.focus = true;
-    press(&mut view, KeyCode::Char('P'));
+    view.ask_push_all();
     let all = draw(&mut view, 140, 40).join("\n");
 
     assert!(
@@ -76,7 +76,7 @@ fn p_pushes_every_unpushed_commit_after_a_question() {
     // 0 unpushed: 0 question
     wait_read(&mut view);
 
-    assert!(matches!(press(&mut view, KeyCode::Char('P')), Act::Toast(toast) if toast.contains("0 unpushed")));
+    assert!(matches!(view.ask_push_all(), Act::Toast(toast) if toast.contains("0 unpushed")));
     assert!(view.modal_state.modal.is_none());
 
     crate::domain::changes::commits::fixture::drop(&dir);
@@ -174,7 +174,7 @@ fn an_agents_push_shows_as_pushing_with_its_name_and_blocks_the_panels_pushes() 
 
     view.scm.focus = true;
 
-    assert!(matches!(press(&mut view, KeyCode::Char('P')), Act::Toast(toast) if toast.contains("push")));
+    assert!(matches!(view.ask_push_all(), Act::Toast(toast) if toast.contains("push")));
     assert!(view.modal_state.modal.is_none() && view.operation_state.op.is_none());
 
     // the ship section: push grayed, running it toasts

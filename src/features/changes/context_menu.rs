@@ -46,7 +46,7 @@ fn comment_context_items(comment: &super::Comment, reply: bool, items: &mut Vec<
         key('v'),
     ));
     items.push(Item::new("pick for the next prompt", "space", key(' ')));
-    items.push(Item::new("1 row / whole text", "C", key('C')));
+    items.push(Item::new("1 row / whole text", "C", MenuAction::Cmd("fold comment")));
     items.push(Item::new(
         if reply { "delete the reply" } else { "delete" },
         "d d",
@@ -73,7 +73,7 @@ fn file_context_items(view: &View, items: &mut Vec<Item<MenuAction>>) -> String 
 
     if lines {
         items.push(Item::new("stage the selected lines", "s", key('s')));
-        items.push(Item::new("stash the selected lines", "p", key('p')));
+        items.push(Item::new("stash the selected lines", "z", key('z')));
     }
 
     items.push(Item::new("stage the file / hunk", "a", key('a')));
@@ -113,10 +113,17 @@ fn ctx_items_view(view: &mut View) -> (String, Vec<crate::ui::context_menu::Item
             "ctrl+enter",
             MenuAction::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL)),
         ),
-        Item::new("the reviewer reads the diff", "V", key('V')),
+        Item::new("the reviewer reads the diff", "V", MenuAction::Cmd("review")),
         Item::new("classify again", "", MenuAction::Cmd("classify")),
-        Item::new("side by side / unified", "w", key('w')),
-        Item::new("read git again", "r", key('r')),
+        Item::new("side by side / unified", "w", MenuAction::Cmd("side")),
+        Item::new(
+            "every comment: 1 row / whole text",
+            "",
+            MenuAction::Cmd("fold comments"),
+        ),
+        Item::new("chat above the prompt: fold / open", "t", MenuAction::Cmd("chat")),
+        Item::new("chat on the right: on / off", "\\", MenuAction::Cmd("split")),
+        Item::new("read git again", "r", MenuAction::Cmd("read")),
     ]);
 
     (title, items)
@@ -149,6 +156,16 @@ fn ctx_place_view(view: &View) -> crate::ui::context_menu::Place {
 fn ctx_cmd_view(view: &mut View, command: &str) -> Act {
     match command {
         "classify" => view.classify_again(),
+        "review" => view.start_review(),
+        "side" => super::keys::toggle_side_key(view),
+        "fold comment" => super::keys::fold_comment_key(view),
+        "fold comments" => super::keys::fold_comments_key(view),
+        "chat" => Act::ToggleChat,
+        "split" => Act::ToggleSplit,
+        "read" => {
+            view.refresh(true);
+            Act::Toast("changes: reading git".into())
+        }
         "uncommit" => view.ask_uncommit(),
         "clear stash" if !view.stash_state.stash.is_empty() => {
             view.modal_state.modal = Some(Modal::Confirm {

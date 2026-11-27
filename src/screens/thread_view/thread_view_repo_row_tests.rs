@@ -125,8 +125,8 @@ fn up_from_the_diffs_top_gives_the_repo_tabs_the_arrow_keys() {
     assert!(text.contains("alpha") && text.contains("beta"), "{text}");
     assert_eq!(
         tab_bg(&mut view, 0),
-        theme::panel().bg.unwrap(),
-        "the diff has the keys: 0 accent pill"
+        ratatui::style::Color::Reset,
+        "the diff has the keys: 0 pill, the picked repo underlined"
     );
 
     // ↑ at the top: the repo tabs, the accent pill, the footer names the keys
@@ -178,7 +178,7 @@ fn up_from_the_diffs_top_gives_the_repo_tabs_the_arrow_keys() {
     assert!(view.panes.prompt_focus);
     assert_eq!(
         tab_bg(&mut view, 0),
-        theme::panel().bg.unwrap(),
+        ratatui::style::Color::Reset,
         "the prompt has the keys"
     );
 

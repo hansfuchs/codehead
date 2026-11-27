@@ -24,8 +24,8 @@ impl Host {
                 self.turn_use.insert(agent, usage);
             }
             Out::Control(id, req) => handle_control_request(&agent, id, req, self),
-            Out::Exit(err) => {
-                handle_harness_exit(&agent, &err, self);
+            Out::Exit { pid, err } => {
+                handle_harness_exit(&agent, pid, &err, self);
             }
         }
     }
@@ -71,7 +71,17 @@ fn kill_unresponsive_session(killed: bool, live: &mut super::Live) {
     }
 }
 
-fn handle_harness_exit(agent: &str, err: &str, host: &mut Host) {
+fn handle_harness_exit(agent: &str, pid: u32, err: &str, host: &mut Host) {
+    // a session the host replaced (new tool groups, new MCP servers): its reader reports the
+    // end after the new session started; that end is not the new session's
+    if host
+        .sessions
+        .get(agent)
+        .is_some_and(|live| live.session.child.id() != pid)
+    {
+        return;
+    }
+
     host.live.remove(agent);
 
     finish_failed_session(agent, err, host);

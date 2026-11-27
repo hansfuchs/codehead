@@ -7,12 +7,17 @@ use std::fmt::Write as _;
 impl App {
     pub(super) fn draw_compose(&mut self, frame: &mut Frame, area: Rect) {
         let label = |text: &str, focused: bool| field_label(text, focused);
+        let wide = super::compose_files::split_task(area);
+        let form = wide.map_or(area, |(task, _)| task);
 
-        let layout = self.task_layout(area);
+        let layout = self.task_layout(form);
 
         draw_task_drafts(self, frame, layout.r_drafts);
 
-        if self.compose.attachments.is_some() {
+        if let Some((_, side)) = wide {
+            self.preview.regions.attachments_area = side;
+            self.draw_compose_side(frame, side);
+        } else if self.compose.attachments.is_some() {
             let files = Rect {
                 y: layout.r_drafts.bottom(),
                 height: area.bottom().saturating_sub(layout.r_drafts.bottom()),
@@ -94,11 +99,13 @@ fn field_label(text: &str, focused: bool) -> Line<'static> {
     )
 }
 
+/// A button: the accent pill with the keys on it, else bold text with 0 bg (a bg would read as
+/// picked, as a field's does).
 fn draft_button_style(cur: bool) -> Style {
     if cur {
         theme::pill().add_modifier(Modifier::BOLD)
     } else {
-        theme::pill_dim()
+        theme::bold()
     }
 }
 

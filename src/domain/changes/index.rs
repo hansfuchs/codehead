@@ -3,7 +3,7 @@ use super::{Command, FileDiff, Kind, Path, Stdio, git, parse, patch, stash};
 /// `git ARGS` in DIR with STDIN as its input.
 pub(crate) fn git_in(dir: &Path, args: &[&str], stdin: &str) -> Result<String, String> {
     use std::io::Write;
-    let mut child = Command::new("git")
+    let mut child = Command::new(crate::infra::pushlock::git_bin())
         .arg("-C")
         .arg(dir)
         .args(args)
@@ -44,7 +44,7 @@ pub(crate) fn file_diff(dir: &Path, rev: Option<&str>, path: &str) -> Result<Str
     }
 
     // `--no-index` exits 1 on a difference
-    let out = Command::new("git")
+    let out = Command::new(crate::infra::pushlock::git_bin())
         .arg("-C")
         .arg(dir)
         .args([

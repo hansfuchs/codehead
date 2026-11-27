@@ -316,6 +316,10 @@ enum CardFilter {
     Area(String),
     Project(String),
     Chain(String),
+    /// `repo:NAME`: the repo's dir name starts with NAME.
+    Repo(String),
+    /// `is:STATE`: working, blocked (a question waits), unread, draft, archived, shipped.
+    Is(String),
 }
 
 impl CardFilter {
@@ -331,6 +335,8 @@ impl CardFilter {
             "area" => Some(Self::Area(value.to_lowercase())),
             "project" => Some(Self::Project(value.to_lowercase())),
             "chain" => Some(Self::Chain(value.to_lowercase())),
+            "repo" => Some(Self::Repo(value.to_lowercase())),
+            "is" => Some(Self::Is(value.to_lowercase())),
             _ => None,
         }
     }
@@ -353,8 +359,28 @@ impl CardFilter {
             Self::Area(area) => crate::domain::projects::area_of(&card.title).as_deref() == Some(area.as_str()),
             Self::Project(project) => card.projects.iter().any(|slug| slug.starts_with(project)),
             Self::Chain(chain) => card.chain() == chain,
+            Self::Repo(repo) => card
+                .repo
+                .as_ref()
+                .and_then(|path| path.file_name())
+                .is_some_and(|name| name.to_string_lossy().to_lowercase().starts_with(repo.as_str())),
+            Self::Is(state) => is_state(card, state),
         }
     }
+}
+
+/// `is:STATE` of CARD (a prefix of the state's name: `is:block`).
+fn is_state(card: &Card, state: &str) -> bool {
+    let states = [
+        ("working", card.agents.busy),
+        ("blocked", card.agents.blocked),
+        ("unread", card.unread),
+        ("draft", card.draft),
+        ("archived", card.archived()),
+        ("shipped", card.shipped()),
+    ];
+
+    states.iter().any(|(name, on)| *on && name.starts_with(state))
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -383,3 +409,7 @@ pub(crate) struct Completion {
 #[cfg(test)]
 #[path = "thread_card_serialization_tests.rs"]
 mod serialization_tests;
+
+#[cfg(test)]
+#[path = "thread_card_filter_tests.rs"]
+mod filter_tests;

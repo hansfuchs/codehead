@@ -1,4 +1,4 @@
-use super::{Frame, Line, Merge, Modifier, Paragraph, PrRef, Rect, SLEEP, Span, Style, Sub, UnicodeWidthStr, theme};
+use super::{Frame, Line, Merge, Paragraph, PrRef, Rect, SLEEP, Span, Sub, UnicodeWidthStr, theme};
 
 pub(super) fn draw_pull_request_tabs(merge: &mut Merge, frame: &mut Frame<'_>, area: Rect, tabs_focused: bool) {
     let mut x = area.x + 1;
@@ -82,17 +82,7 @@ pub(super) fn draw_sub_tab(
 
     let label_width = label.width() as u16;
 
-    let style = if view == sub {
-        if on {
-            theme::pill().add_modifier(Modifier::BOLD)
-        } else {
-            Style::default()
-                .fg(theme::pal().accent)
-                .add_modifier(Modifier::BOLD | Modifier::UNDERLINED)
-        }
-    } else {
-        theme::muted()
-    };
+    let style = theme::tab(view == sub, on);
 
     merge.layout.sub_hits.push((
         Rect {
@@ -119,15 +109,7 @@ pub(super) fn draw_pull_request_tab(
     let label = format!(" {} ", pr.label());
     let width = label.width() as u16;
 
-    let style = if i == current {
-        if on {
-            theme::pill().add_modifier(Modifier::BOLD)
-        } else {
-            theme::pill()
-        }
-    } else {
-        theme::muted()
-    };
+    let style = theme::tab(i == current, on);
 
     tab_hits.push((
         Rect {

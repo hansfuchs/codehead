@@ -329,14 +329,17 @@ impl<A: Clone> Menu<A> {
 #[path = "context_menu_tests.rs"]
 mod tests;
 
+/// The right column of row IT: its state, then its key (`2 ahead of origin/main  p`).
+fn right_text<A>(it: &Item<A>) -> String {
+    match (it.state.is_empty(), it.hint.is_empty()) {
+        (true, _) => it.hint.clone(),
+        (false, true) => it.state.clone(),
+        (false, false) => format!("{}  {}", it.state, it.hint),
+    }
+}
+
 fn menu_area<A>(menu: &Menu<A>, place: Place, bounds: Rect, line_count: usize) -> Rect {
-    let right = |it: &Item<A>| {
-        if it.state.is_empty() {
-            it.hint.width()
-        } else {
-            it.state.width()
-        }
-    };
+    let right = |it: &Item<A>| right_text(it).width();
 
     let width = menu
         .items
@@ -475,10 +478,8 @@ fn draw_item<A>(menu: &mut Menu<A>, frame: &mut Frame, inner: Rect, y: u16, inde
 
     let state = if armed {
         "enter again".to_string()
-    } else if it.state.is_empty() {
-        it.hint.clone()
     } else {
-        it.state.clone()
+        right_text(it)
     };
 
     let state_st = if armed {

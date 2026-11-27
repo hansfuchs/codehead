@@ -71,6 +71,7 @@ fn draw_file_row(frame: &mut Frame<'_>, lw: u16, now: u64, hit: Style, area: Rec
         Source::Note => Span::styled("◆ ", theme::muted()),
         Source::Named => Span::styled("↗ ", theme::muted()),
         Source::Attached(_) => Span::styled("⧉ ", theme::muted()),
+        Source::Tree => Span::styled("  ", theme::muted()),
     };
 
     let age = crate::domain::notes::ago(SystemTime::UNIX_EPOCH + Duration::from_secs(entry.at.min(now)));

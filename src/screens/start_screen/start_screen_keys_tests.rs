@@ -24,24 +24,15 @@ fn q_on_the_tabs_row_never_quits() {
 }
 
 #[test]
-fn ctrl_c_clears_the_field_then_quits_on_a_2nd_press() {
+fn ctrl_c_keeps_the_field_and_quits_on_a_2nd_press() {
     let mut app = app_with(None);
 
     app.compose.field = Field::Prompt;
     app.compose.prompt.set_text("a task");
     key(&mut app, KeyCode::Char('c'), KeyModifiers::CONTROL);
 
-    assert_eq!(app.compose.prompt.text(), "");
-    assert!(app.outcome.is_none());
-
-    key(&mut app, KeyCode::Char('z'), KeyModifiers::CONTROL);
-
-    assert_eq!(app.compose.prompt.text(), "a task", "ctrl+z: the text back");
-
-    app.compose.prompt.set_text("");
-    key(&mut app, KeyCode::Char('c'), KeyModifiers::CONTROL);
-
-    assert!(app.outcome.is_none(), "1st ctrl+c on an empty field: a hint");
+    assert_eq!(app.compose.prompt.text(), "a task", "ctrl+c never clears");
+    assert!(app.outcome.is_none(), "1st ctrl+c: a hint");
 
     key(&mut app, KeyCode::Char('c'), KeyModifiers::CONTROL);
 

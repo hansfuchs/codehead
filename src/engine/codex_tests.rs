@@ -446,6 +446,7 @@ fn codex_live_turn_on_the_current_model() {
         tail,
         setup,
         "ada".into(),
+        child.id(),
         tx,
     );
 
@@ -456,7 +457,7 @@ fn codex_live_turn_on_the_current_model() {
         match rx.recv_timeout(std::time::Duration::from_secs(90)).unwrap().1 {
             Out::Event(Kind::Text { text: chunk }) => text.push_str(&chunk),
             Out::Event(Kind::TurnEnd { error, .. }) => break error,
-            Out::Exit(reason) => panic!("exit: {reason}"),
+            Out::Exit { err, .. } => panic!("exit: {err}"),
             _ => {}
         }
     };
@@ -505,6 +506,7 @@ fn codex_live_command_asks_and_runs_on_allow() {
         tail,
         setup,
         "ada".into(),
+        child.id(),
         tx,
     );
 
@@ -523,7 +525,7 @@ fn codex_live_command_asks_and_runs_on_allow() {
             }
             Out::Event(Kind::ToolResult { .. }) => ran = true,
             Out::Event(Kind::TurnEnd { error, .. }) => break error,
-            Out::Exit(reason) => panic!("exit: {reason}"),
+            Out::Exit { err, .. } => panic!("exit: {err}"),
             _ => {}
         }
     };

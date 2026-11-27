@@ -1,6 +1,6 @@
 //! The tokens box of the thread view (bottom right of the header), and `codehead --cost <thread>`.
 //! Compact: per harness its plan windows, per agent its context (dithered bars, 1 column grid).
-//! Expanded (ctrl+o / ⌘o / a click): everything else above it: tokens, $, cache, turns, the next
+//! Expanded (a click, ctrl+. → c): everything else above it: tokens, $, cache, turns, the next
 //! message, every thread's cost.
 //! Sources: the thread's event log (turn ends), the host's live agents, `limits.json`.
 

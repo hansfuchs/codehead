@@ -45,6 +45,8 @@ fn the_menu_has_0_agents_tab_and_n_starts_a_thread() {
             ..Default::default()
         }],
     );
+
+    menu.tab = Tab::Quick;
     let text = screen(&mut menu);
     let bar = text.lines().find(|line| line.contains("search")).unwrap_or_default();
 

@@ -185,9 +185,10 @@ impl PrList {
         handle_mouse(self, event)
     }
 
-    /// The list in AREA: the cache at once, a read's new PRs dissolve in.
+    /// The list in AREA: the cache at once, a read's new PRs dissolve in. ←→ and ↑↓ both act
+    /// here: the row is the cursor (the pill), the state tab the current one (underlined).
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
-        self.draw_levels(frame, area, focused, focused);
+        self.draw_levels(frame, area, false, focused);
     }
 
     /// The list in AREA, `TABS_ON`: the state tabs have the keys, `ROWS_ON`: the PR rows have them.

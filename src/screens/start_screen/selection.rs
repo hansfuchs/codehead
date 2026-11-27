@@ -99,8 +99,8 @@ impl App {
         }
     }
 
-    /// ctrl+c, everywhere: a selection in the focused input → copied. Else quit; with unsent text
-    /// (title or prompt) only on a 2nd ctrl+c within 1s.
+    /// ctrl+c, everywhere: a selection in the focused input → copied. Else quit on a 2nd ctrl+c
+    /// within 1 s. It never clears a field: typed text is no thing to lose on a copy key.
     pub(super) fn ctrl_c(&mut self) {
         let sel = match (self.compose.screen, self.compose.field) {
             (Screen::Compose, Field::Title) => self.compose.title.selected_text(),
@@ -113,21 +113,7 @@ impl App {
             return self.toast(format!("copied {} chars", text.chars().count()), false);
         }
 
-        // as in the thread view: the field's text → cleared (ctrl+z brings it back)
-        let field = match (self.compose.screen, self.compose.field) {
-            (Screen::Compose, Field::Title) => Some(&mut self.compose.title),
-            (Screen::Compose, Field::Prompt) => Some(&mut self.compose.prompt),
-            _ => None,
-        };
-
-        if let Some(ta) = field
-            && !ta.text().is_empty()
-        {
-            ta.load_text("");
-            return self.toast("cleared · ctrl+z: back", false);
-        }
-
-        // then: quit on a 2nd ctrl+c within 1 s (the task stays as a draft)
+        // quit on a 2nd ctrl+c within 1 s (the task stays as a draft)
         if self
             .overlays
             .last_ctrl_c

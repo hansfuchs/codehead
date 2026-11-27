@@ -90,7 +90,7 @@ impl App {
 
         if self.tab == Tab::Merge {
             self.merge_area = area;
-            self.merge_tab.draw(frame, area);
+            self.merge_tab.draw(frame, area, !self.tabs_focus);
             return;
         }
 

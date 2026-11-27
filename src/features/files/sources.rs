@@ -11,7 +11,13 @@ pub(crate) enum Source {
     Named,
     /// A file the owner attached to a message (a paste, a drop), with its marker (`[Image #1]`).
     Attached(Option<String>),
+    /// A file of the work dir's repo (tracked, or untracked and not ignored): the repo's tree.
+    Tree,
 }
+
+/// The repo tree's files at most: a larger repo shows its first ones (by path), the filter finds
+/// the rest by name in yazi.
+const TREE_MAX: usize = 5000;
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Entry {
     pub path: PathBuf,
@@ -146,9 +152,43 @@ pub(crate) fn load(id: &str, dir: &Path) -> Vec<Entry> {
         }
     }
 
+    add_tree(dir, &mut entries);
     entries.sort_by_key(|entry| std::cmp::Reverse(entry.at));
 
     entries
+}
+
+/// The files of DIR's repo (`git ls-files`: tracked + untracked, 0 ignored), by path, the ones
+/// listed already left out.
+fn add_tree(dir: &Path, entries: &mut Vec<Entry>) {
+    let out = std::process::Command::new(crate::infra::pushlock::git_bin())
+        .arg("-C")
+        .arg(dir)
+        .args(["ls-files", "--cached", "--others", "--exclude-standard", "-z"])
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output();
+
+    let Some(out) = out.ok().filter(|out| out.status.success()) else {
+        return;
+    };
+
+    let known: std::collections::HashSet<PathBuf> = entries.iter().map(|entry| entry.path.clone()).collect();
+    let mut paths: Vec<PathBuf> = String::from_utf8_lossy(&out.stdout)
+        .split('\0')
+        .filter(|name| !name.is_empty())
+        .map(|name| dir.join(name))
+        .filter(|path| !known.contains(path))
+        .collect();
+
+    paths.sort();
+    paths.dedup();
+
+    entries.extend(paths.into_iter().take(TREE_MAX).map(|path| Entry {
+        path,
+        source: Source::Tree,
+        at: 0,
+    }));
 }
 
 fn add_notes(id: &str, entries: &mut Vec<Entry>, home: &Path) {

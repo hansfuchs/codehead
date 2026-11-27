@@ -262,7 +262,7 @@ pub(crate) fn spawn_codex(
         sandbox: crate::engine::sandbox_policy::codex_sandbox(spec.agent, policy.is_some()),
     };
 
-    let conn = crate::engine::codex::start(stdin, stdout, tail, setup, spec.agent.name.clone(), tx);
+    let conn = crate::engine::codex::start(stdin, stdout, tail, setup, spec.agent.name.clone(), child.id(), tx);
 
     Ok(Session {
         child,
@@ -343,7 +343,7 @@ pub(crate) fn spawn_acp(
     let stdin = child.stdin.take().ok_or("0 stdin")?;
     let stdout = child.stdout.take().ok_or("0 stdout")?;
     let tail = stderr_tail(child.stderr.take().ok_or("0 stderr")?);
-    let conn = crate::engine::acp::start(stdin, stdout, tail, setup, spec.agent.name.clone(), tx);
+    let conn = crate::engine::acp::start(stdin, stdout, tail, setup, spec.agent.name.clone(), child.id(), tx);
 
     Ok(Session {
         child,
@@ -378,6 +378,7 @@ pub(crate) fn spawn_claude(spec: &Spec, tx: Sender<(String, Out)>) -> Result<Ses
     let stdout = child.stdout.take().ok_or("claude: 0 stdout")?;
     let err_tail = stderr_tail(child.stderr.take().ok_or("claude: 0 stderr")?);
     let name = spec.agent.name.clone();
+    let pid = child.id();
 
     std::thread::spawn(move || {
         let mut parser = Parser::default();
@@ -393,7 +394,7 @@ pub(crate) fn spawn_claude(spec: &Spec, tx: Sender<(String, Out)>) -> Result<Ses
 
         if open {
             let stderr = err_tail.lock().map_or_default(|lines| lines.join("\n"));
-            let _ = tx.send((name, Out::Exit(stderr)));
+            let _ = tx.send((name, Out::Exit { pid, err: stderr }));
         }
     });
 

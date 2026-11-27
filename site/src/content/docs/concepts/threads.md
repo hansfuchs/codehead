@@ -105,7 +105,9 @@ note. State: `threads/<id>/edits.json`.
 
 ## Worktrees
 
-A thread on a new branch + worktree works like the main checkout, with 0 manual steps:
+A thread on a new branch + worktree works like the main checkout, with 0 manual steps. The new
+tab's **where** row says what the worktree gets before you start it: `new worktree · branch
+fix/x · copies .env, .env.local · runs .codehead/setup · 10 ports`.
 
 - **Base**: a new branch starts from `origin/<default>` (fetched first), else from HEAD.
 - **Local files**: the paths in `.worktreeinclude` (repo root, 1 per line, `#` comments) are
@@ -205,3 +207,9 @@ sub-threads row above the subagents row shows each run (a click: its agents, its
 last steps; `d` stops it). At its end, the sub-thread posts its result into the thread as 1
 message, deletes itself and the held messages go out. A sub-thread gets 0 row of its own in the
 threads list.
+
+## Issues
+
+`>mention` → **issues** in a prompt lists the repo's open GitHub issues (`gh issue list`), the
+newest update last, each issue's text in a box above the list; the pick goes in as
+`issue "#12 title"`, and the agents read the rest with `gh issue view 12`.

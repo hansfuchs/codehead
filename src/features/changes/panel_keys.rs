@@ -260,18 +260,13 @@ fn panel_action_key(key: KeyEvent, last: usize, row: Option<PRow>, view: &mut Vi
         }
         KeyCode::Char('[') => view.jump_section(false),
         KeyCode::Char(']') => view.jump_section(true),
-        KeyCode::Char('P') => return view.ask_push_all(),
         KeyCode::Char('v') => {
             if let Some(act) = resolve_panel_comment_key(row.as_ref(), view) {
                 return act;
             }
         }
         KeyCode::Char('s') => return view.panel_stage(),
-        KeyCode::Char('p') => return view.panel_stash(),
-        KeyCode::Char('r') => {
-            view.refresh(true);
-            return Act::Toast("changes: reading git".into());
-        }
+        KeyCode::Char('z') => return view.panel_stash(),
         KeyCode::Char('d') | KeyCode::Delete
             if matches!(row, Some(PRow::Comment(_) | PRow::Stash(_))) && !view.del_armed(true, view.scm.at) =>
         {

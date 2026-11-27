@@ -1,4 +1,4 @@
-use super::{App, BRAND, Frame, Line, Modifier, Paragraph, Rect, Screen, Span, Style, Tab, UnicodeWidthStr, theme};
+use super::{App, BRAND, Frame, Line, Paragraph, Rect, Screen, Span, Tab, UnicodeWidthStr, theme};
 
 impl App {
     pub(super) fn draw_header(&mut self, frame: &mut Frame, area: Rect) {
@@ -40,13 +40,7 @@ pub(super) fn draw_header_active(app: &mut App, area: Rect, spans: &mut Vec<Span
         let active = app.cur_tab() == tab;
         let focused = active && app.tabs_focus;
 
-        let (bg, fg) = match (active, focused) {
-            (true, true) => (Some(theme::pal().accent), theme::pal().on_accent),
-            (true, false) => (theme::pill_dim().bg, theme::pal().accent),
-            _ => (None, theme::pal().subtext0),
-        };
-
-        let base = bg.map_or(Style::default(), |color| Style::default().bg(color));
+        let style = theme::tab(active, focused);
         let mut label = label.to_string();
 
         if tab == Tab::New && !app.note_list.selected.is_empty() {
@@ -65,11 +59,7 @@ pub(super) fn draw_header_active(app: &mut App, area: Rect, spans: &mut Vec<Span
             tab,
         ));
         *x += width + 1;
-        spans.push(Span::styled(
-            format!(" {label} "),
-            base.fg(fg)
-                .add_modifier(if active { Modifier::BOLD } else { Modifier::empty() }),
-        ));
+        spans.push(Span::styled(format!(" {label} "), style));
         spans.push(Span::raw(" "));
     }
 }

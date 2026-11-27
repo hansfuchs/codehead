@@ -50,6 +50,10 @@ impl App {
             return;
         }
 
+        if down && self.compose_side_click(at) {
+            return;
+        }
+
         if mouse_compose(self, event, at, down) {
             return;
         }

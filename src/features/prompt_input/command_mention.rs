@@ -9,6 +9,7 @@ fn words(kind: Kind) -> Option<(&'static str, &'static str)> {
         Kind::Threads => Some(("thread", "threads")),
         Kind::Artifacts => Some(("artifact", "artifacts")),
         Kind::Branches => Some(("branch", "branches")),
+        Kind::Issues => Some(("issue", "issues")),
         Kind::Skills => None,
     }
 }

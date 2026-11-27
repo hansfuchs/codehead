@@ -469,6 +469,14 @@ mod checkout_tests;
 #[path = "thread_view_flow_gate_tests.rs"]
 mod flow_gate_tests;
 
+#[cfg(test)]
+#[path = "thread_view_cursor_tests.rs"]
+mod cursor_tests;
+
+#[cfg(test)]
+#[path = "thread_view_key_budget_tests.rs"]
+mod key_budget_tests;
+
 use crate::domain::drafts::prompt_path;
 #[cfg(test)]
 use crate::domain::drafts::save_prompt_draft;

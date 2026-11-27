@@ -60,7 +60,7 @@ The tool calls of an agent between 2 of its messages fold into 1 row:
 
 A click opens the row: each call with its code and the tail of its output, as code blocks with
 syntax colors and a copy button (a Bash command, the text of a Write, an Edit as a diff).
-`ctrl+o` opens or closes all of them.
+`ctrl+.` → `o` opens or closes all of them.
 
 ## Thoughts
 
@@ -79,7 +79,7 @@ The `thoughts` setting picks how they show:
   A click opens it.
 - `open`: every thought, in full.
 
-`ctrl+t` opens or closes all thoughts; with `hidden`, it shows them for this view.
+`ctrl+.` → `t` opens or closes all thoughts; with `hidden`, it shows them for this view.
 
 ## Questions
 
@@ -102,7 +102,7 @@ so a branch switch by an agent shows within 3 s.
 
 - `esc`: interrupt the running turns after 0.5 s (scrolled up: back to live first).
 - `esc esc`: back to the start screen. The thread keeps running.
-- `ctrl+p` (every screen): the menu. `n` in its **quick** tab: a new thread. Its **agents** tab shows the agents of the
+- `ctrl+p` (every screen): the menu, on the thread switcher (`ctrl+p` `enter`: the previous thread). `n` in its **quick** tab (`ctrl+p` `ctrl+p`): a new thread. Its **agents** tab shows the agents of the
   thread as cards by harness, adds and removes them; **threads**
   switches to another thread.
 - `>` **branch**: a copy of the thread, see [threads](/docs/concepts/threads/#branching).

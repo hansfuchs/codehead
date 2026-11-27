@@ -180,6 +180,11 @@ fn the_menu_has_the_agents_box_actions_per_agent() {
     let mut view = view("agentsbox-0004");
 
     view.open_menu();
+
+    if let Some(menu) = view.menu.as_mut() {
+        menu.tab = crate::screens::quick_menu::Tab::Quick;
+    }
+
     let mut term = Terminal::new(TestBackend::new(110, 50)).unwrap();
 
     term.draw(|frame| view.draw(frame)).unwrap();
@@ -374,32 +379,36 @@ fn a_click_on_the_row_of_a_closed_flow_box_keeps_it_closed() {
 }
 
 #[test]
-fn ctrl_o_and_a_click_expand_the_tokens_box_over_the_chat_and_esc_closes_it() {
+fn a_click_expands_the_tokens_box_over_the_chat_and_esc_closes_it() {
     crate::engine::flows::fixtures::install();
 
     let mut view = view("agentsbox-0006");
 
     view.cost_box.snap = Some(crate::features::cost::Snap::default());
-    let compact = screen(&mut view);
+    screen(&mut view);
     let box_rect = view.cost_box.rect;
 
-    assert!(!compact.contains("ctrl+o · click: close"), "{compact}");
-
+    // ctrl+o: 0 key of its own (ctrl+. → c, a click)
     key(&mut view, KeyCode::Char('o'), KeyModifiers::CONTROL);
+
+    assert!(!view.cost_box.expanded);
+
+    view.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: box_rect.x + 1,
+        row: box_rect.y,
+        modifiers: KeyModifiers::NONE,
+    });
     let expanded = screen(&mut view);
     let joined = expanded
         .lines()
-        .find(|line| line.contains("ctrl+o · click: close"))
+        .find(|line| line.contains("click: close"))
         .unwrap_or_default();
 
     // the box's bottom corners join the prompt's top line; 0 label on top
     assert!(joined.contains('┴') && joined.trim_end().ends_with('┤'), "{expanded}");
     assert!(!expanded.contains(" tokens "), "{expanded}");
-
-    assert!(
-        view.cost_box.expanded && expanded.contains("ctrl+o · click: close"),
-        "{expanded}"
-    );
+    assert!(view.cost_box.expanded, "{expanded}");
     assert!(view.cost_box.rect.height > box_rect.height, "it grows up over the chat");
 
     key(&mut view, KeyCode::Esc, KeyModifiers::NONE);
@@ -408,36 +417,16 @@ fn ctrl_o_and_a_click_expand_the_tokens_box_over_the_chat_and_esc_closes_it() {
         !view.cost_box.expanded && view.last_esc.is_none(),
         "esc: closed, 0 back armed"
     );
-
-    // a click on the box: expanded; ⌘o: closed again
-    screen(&mut view);
-    view.mouse(MouseEvent {
-        kind: MouseEventKind::Down(MouseButton::Left),
-        column: box_rect.x + 1,
-        row: box_rect.y,
-        modifiers: KeyModifiers::NONE,
-    });
-
-    assert!(view.cost_box.expanded);
-
-    key(&mut view, KeyCode::Char('o'), KeyModifiers::SUPER);
-
-    assert!(!view.cost_box.expanded);
 }
 
 #[test]
-fn ctrl_e_opens_every_tool_run_only_with_an_empty_prompt() {
+fn ctrl_e_is_the_prompt_line_end_0_tool_runs() {
     crate::engine::flows::fixtures::install();
 
     let mut view = view("agentsbox-0007");
 
     key(&mut view, KeyCode::Char('e'), KeyModifiers::CONTROL);
 
-    assert!(view.stream.all_runs);
-
-    view.prompt.input.set_text("draft");
-    key(&mut view, KeyCode::Char('e'), KeyModifiers::CONTROL);
-
-    // the prompt's line end, the runs stay open
-    assert!(view.stream.all_runs);
+    // the tool runs: ctrl+. → o
+    assert!(!view.stream.all_runs);
 }

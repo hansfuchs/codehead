@@ -197,11 +197,8 @@ fn count_label(label: &str, count: usize) -> String {
 fn bar_panes_label(view: &mut View, top: Rect, x: &mut u16, spans: &mut Vec<Span<'static>>, pane: Pane) {
     let label = view.pane_label(pane);
 
-    let style = if pane == view.panes.pane {
-        theme::pill()
-    } else {
-        theme::muted()
-    };
+    // the view bar never has the keys (F1-F4 switch): the view in it is the current tab
+    let style = theme::tab(pane == view.panes.pane, false);
 
     let width = unicode_width::UnicodeWidthStr::width(label.as_str()) as u16;
 

@@ -237,3 +237,36 @@ fn a_click_on_a_panel_file_puts_the_cursor_on_its_head() {
     assert!(!view.scm.focus && view.scm.at == i);
     assert!(view.layout.rows[view.at].head && view.layout.rows[view.at].file == file);
 }
+
+/// `ctrl+.` on the panel: every ship step has its letter, shown right of its state; `p` `p` is
+/// the push (outward: a 2nd press), also on a file row (the file's stash: `z`).
+#[test]
+fn the_panel_menu_runs_the_push_on_p() {
+    let mut view = test_view();
+
+    view.changes.ahead = 2;
+    let (_, items) = view.panel_ctx_items();
+    let push = items.iter().position(|item| item.label == "push").expect("push row");
+
+    assert_eq!(items[push].hint, "p");
+    assert!(
+        !items.iter().any(|item| item.hint == "p" && item.label != "push"),
+        "p: only the push"
+    );
+
+    let mut menu = crate::ui::context_menu::Menu::new("panel", items).expect("items");
+    let letter = KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE);
+
+    // outward: the 1st p arms the row (enter again), the 2nd runs it
+    assert_eq!(menu.key(letter), crate::ui::context_menu::Out::None);
+
+    let out = menu.key(letter);
+
+    assert!(
+        matches!(
+            out,
+            crate::ui::context_menu::Out::Run(crate::ui::context_menu::Act::Step(_))
+        ),
+        "{out:?}"
+    );
+}
