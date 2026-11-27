@@ -154,6 +154,34 @@ fn eye_on(sp: &Sprite, s: usize, t: f32, group: usize) -> bool {
     }
 }
 
+/// The sprite shrunk to INSET around its bottom center: 1 dot of air at the sides and the top,
+/// so the blocked shake and the hop never push a part out of the box; the floor stays the floor.
+const INSET: f32 = 0.86;
+
+fn inset(frame: Frame) -> Frame {
+    let (cx, floor) = ((DW - 1) as f32 / 2.0, (DH - 1) as f32);
+    let near = |x: f32, y: f32| ((cx + (x - cx) * INSET).round() as i32, (floor + (y - floor) * INSET).round() as i32);
+    let mut tone = vec![0.0; DW * DH];
+    for y in 0..DH {
+        for x in 0..DW {
+            // the source dot this one shows (nearest)
+            let (sx, sy) = ((cx + (x as f32 - cx) / INSET).round(), (floor + (y as f32 - floor) / INSET).round());
+            if (0.0..DW as f32).contains(&sx) && (0.0..DH as f32).contains(&sy) {
+                tone[y * DW + x] = frame.tone[sy as usize * DW + sx as usize];
+            }
+        }
+    }
+    Frame {
+        tone,
+        eyes: frame.eyes.iter().map(|&(x, y, group)| {
+            let (nx, ny) = near(x as f32, y as f32);
+            (nx, ny, group)
+        }).collect(),
+        pattern_at: frame.pattern_at.map(|(x, y)| near(x as f32, y as f32)),
+        forced: frame.forced.iter().map(|&(x, y)| near(x as f32, y as f32)).collect(),
+    }
+}
+
 /// 14x16 dots of SP at time T, status S (0 off, 1 body, 2 eye) and their tones.
 pub fn dots(sp: &Sprite, s: usize, t: f32, eyes: Option<regi::Pattern>) -> (Vec<u8>, Vec<f32>) {
     let t = t + sp.phase;
@@ -163,6 +191,7 @@ pub fn dots(sp: &Sprite, s: usize, t: f32, eyes: Option<regi::Pattern>) -> (Vec<
         Kind::Frog(i) => frogs::frame(i, &motion),
         Kind::Mushroom(i) => mushrooms::frame(i, &motion),
     };
+    let frame = inset(frame);
     let shift: i32 = if s == 3 && (t * 0.8).fract() < 0.2 { if ((t * 18.0) as i32) % 2 == 0 { 1 } else { -1 } } else { 0 };
     let mut tone = frame.tone;
     let mut lit = vec![0u8; DW * DH];

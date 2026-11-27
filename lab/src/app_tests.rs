@@ -53,3 +53,14 @@ fn every_page_draws() {
         app.draw(&mut buf, area);
     }
 }
+
+#[test]
+fn no_shape_leaves_the_box_while_it_moves() {
+    let all = crate::avatar::geo::all().len();
+    let cut: Vec<usize> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..8).map(|k| scope.spawn(move || (k..all).step_by(8).filter(|i| crate::extent(crate::avatar::sdf::Shape::Geo(*i as u16), *i, 0.33) > 1.0).collect::<Vec<_>>())).collect();
+        handles.into_iter().flat_map(|h| h.join().unwrap_or_default()).collect()
+    });
+
+    assert!(cut.is_empty(), "cut off: {cut:?} (run `just lab fit`)");
+}

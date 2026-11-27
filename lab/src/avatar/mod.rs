@@ -12,6 +12,7 @@
 
 pub mod bio;
 pub mod gems;
+pub mod fit;
 pub mod geo;
 pub mod kit;
 pub mod glyph;
@@ -248,7 +249,12 @@ pub fn geo_view(shape: sdf::Shape, s: Status, t: f32, phase: f32, frame: usize) 
     let mut v = sdf::View::new(shape);
     let mut o = glyph::Opts::new(glyph::Mode::Braille);
     o.floor = 0.3;
-    v.zoom = 1.15;
+    // lab: each shape its own share of the zoom (fit.rs), so none leaves the box while it moves
+    let share = match shape {
+        Shape::Geo(i) => fit::geo(i as usize),
+        other => sdf::AVATARS.iter().position(|solid| *solid == other).map_or(1.0, fit::solid),
+    };
+    v.zoom = 1.15 * share;
     let tt = match s {
         Status::Working => t,
         Status::Thinking => t * 0.6,
