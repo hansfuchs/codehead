@@ -244,9 +244,7 @@ pub(crate) fn set_title(id: &str, title: &str, branch: Option<&str>) -> Result<S
             done.push(rename_branch(&thread.work_dir(), old, new)?);
             new_branch = Some((old.clone(), new.to_string()));
         }
-        (Some(_), None, _) => {
-            done.push("branch kept: the thread works in an existing checkout (0 codehead worktree)".into());
-        }
+        (Some(new), None, _) => done.push(branch_off_landed(&thread.work_dir(), new)),
         _ => {}
     }
 
@@ -267,6 +265,39 @@ pub(crate) fn set_title(id: &str, title: &str, branch: Option<&str>) -> Result<S
     } else {
         done.join(" · ")
     })
+}
+
+/// The `title` op's BRANCH in an existing checkout DIR. Its branch landed (every commit in the
+/// default branch, e.g. `feat/x` at main's tip): NEW made at the same commit and switched to,
+/// files kept, so the thread's commits never go onto the landed branch. Else the branch stays:
+/// other work of the owner may sit on it.
+pub(crate) fn branch_off_landed(dir: &Path, new: &str) -> String {
+    let current = crate::domain::threads::current_branch(dir);
+    let kept = format!("branch kept: {current}, an existing checkout (0 codehead worktree)");
+
+    let Some(default) = crate::domain::landed::default_branch(dir) else {
+        return kept;
+    };
+
+    if current.is_empty() || current == default || current == new {
+        return kept;
+    }
+
+    if !git(dir, &["merge-base", "--is-ancestor", "HEAD", &default]).0 {
+        return kept;
+    }
+
+    if git(dir, &["rev-parse", "--verify", "--quiet", &format!("refs/heads/{new}")]).0 {
+        return format!("branch kept: {current} (in {default} already); {new} exists");
+    }
+
+    let (ok, _, error) = git(dir, &["switch", "-q", "-c", new]);
+
+    if !ok {
+        return format!("branch kept: {current}; git switch -c {new}: {error}");
+    }
+
+    format!("branch: {current} is in {default} already → {new} made at the same commit, files kept")
 }
 
 fn rename_checkout_branches(thread: &mut crate::engine::store::Thread, old: &str, new: &str) {

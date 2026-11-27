@@ -165,3 +165,46 @@ fn rename_branch_moves_the_branch_and_its_upstream() {
 
     let _ = std::fs::remove_dir_all(&base);
 }
+
+#[test]
+fn a_title_branches_off_a_landed_branch_of_an_existing_checkout() {
+    use std::process::{Command, Stdio};
+    let base = std::env::temp_dir().join(format!("ch-landed-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+
+    std::fs::create_dir_all(&base).unwrap();
+
+    let sh = |script: &str| {
+        let ok = Command::new("sh")
+            .arg("-c")
+            .arg(script)
+            .current_dir(&base)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .unwrap()
+            .success();
+
+        assert!(ok, "{script}");
+    };
+
+    sh(
+        "git init -q -b main r && cd r && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m 1 && git switch -q -c feat/old && echo x > wip.txt",
+    );
+    let repo = base.join("r");
+
+    let out = branch_off_landed(&repo, "feat/new");
+
+    assert!(out.contains("feat/old is in main already → feat/new"), "{out}");
+    assert_eq!(crate::domain::threads::current_branch(&repo), "feat/new");
+    assert!(repo.join("wip.txt").is_file());
+
+    sh("cd r && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m 2");
+
+    let out = branch_off_landed(&repo, "feat/other");
+
+    assert!(out.starts_with("branch kept: feat/new"), "{out}");
+    assert_eq!(crate::domain::threads::current_branch(&repo), "feat/new");
+
+    let _ = std::fs::remove_dir_all(&base);
+}
