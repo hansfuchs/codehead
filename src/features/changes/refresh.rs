@@ -68,7 +68,14 @@ impl View {
 
     /// A finished read applies. True: something changed.
     pub(crate) fn poll(&mut self) -> bool {
-        poll_view(self)
+        // the ledger file moved (the host's checks ended): its row and file markers
+        let ledger = self.evidence.refresh(&self.id);
+
+        if ledger {
+            self.layout.built = None;
+        }
+
+        poll_view(self) || ledger
     }
 
     pub(crate) fn is_reviewed(&self, file: &FileDiff) -> bool {

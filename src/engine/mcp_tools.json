@@ -24,15 +24,16 @@
   {
     "group": "core",
     "name": "thread",
-    "description": "op status: report at a turn's end. blocked: you cannot go on (why in note). review: a step is done, the next waits for the owner. done: the whole task is done (never for working). op title: name the thread `area: outcome` + its worktree's branch `<kind>/<area>-<slug>` after your 1st turn's work and when the work changes direction; an owner-written title stays.",
+    "description": "op status: report at a turn's end. blocked: you cannot go on (why in note). review: a step is done, the next waits for the owner. done: the whole task is done (never for working). op title: name the thread `area: outcome` + its worktree's branch `<kind>/<area>-<slug>` after your 1st turn's work and when the work changes direction; an owner-written title stays. op checks: confirm the repo's check commands into .codehead/checks.toml once (`checks`; \"\" = 0 such check); 0 `checks`: the candidates.",
     "inputSchema": {
       "type": "object",
       "properties": {
-        "op": {"type": "string", "enum": ["status", "title"]},
+        "op": {"type": "string", "enum": ["status", "title", "checks"]},
         "state": {"type": "string", "enum": ["blocked", "review", "done"]},
         "note": {"type": "string"},
         "title": {"type": "string", "description": "imperative, max. 72 chars, 0 `#n`"},
-        "branch": {"type": "string", "description": "kind: feat fix refactor perf docs test chore style ci build"}
+        "branch": {"type": "string", "description": "kind: feat fix refactor perf docs test chore style ci build"},
+        "checks": {"type": "object", "description": "test, lint, types, format → read-only command"}
       },
       "required": ["op"]
     }

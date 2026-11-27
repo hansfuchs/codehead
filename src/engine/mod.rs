@@ -11,6 +11,7 @@
 
 pub(crate) mod acp;
 pub(crate) mod checkouts;
+pub(crate) mod checks;
 pub(crate) mod client;
 pub(crate) mod codex;
 pub(crate) mod edits;

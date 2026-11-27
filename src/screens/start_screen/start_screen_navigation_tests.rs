@@ -5,7 +5,7 @@ fn settings_esc_undoes_the_field_edit_and_never_applies() {
     let mut app = test_app();
     let before = std::fs::read_to_string(&app.settings_path).unwrap_or_default();
 
-    key(&mut app, KeyCode::Char('7'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Char('6'), KeyModifiers::ALT);
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
     assert!(app.tab == Tab::Settings && !app.tabs_focus);
@@ -87,8 +87,7 @@ fn alt_digits_switch_tabs_and_tab_walks_the_regions() {
         (Tab::Projects, '3'),
         (Tab::Merge, '4'),
         (Tab::Agents, '5'),
-        (Tab::Flows, '6'),
-        (Tab::Settings, '7'),
+        (Tab::Settings, '6'),
     ] {
         alt(&mut app, number);
 

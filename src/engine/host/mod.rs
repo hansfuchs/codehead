@@ -62,6 +62,8 @@ enum Input {
     Worktree(Result<(PathBuf, u16), String>),
     /// A sandboxed agent's call that runs only after the owner's yes.
     Gate(Gate),
+    /// A flow step's check ended (`flow_checks`).
+    Check(flow_checks::FlowCheck),
 }
 
 /// A call of a sandboxed agent that waits for the owner (`remote_calls`): who, what, why, where
@@ -127,6 +129,8 @@ struct Host {
     /// Per agent: the thread facts it got last (`harness::thread_facts`): new ones go with its
     /// next message.
     told: HashMap<String, String>,
+    /// The host loop's own inputs: background work (a step's check) reports back here.
+    inputs: Option<Sender<Input>>,
 }
 
 /// A sub-thread whose host is down this long after its start: lost.
@@ -396,6 +400,8 @@ mod events;
 mod setup;
 
 mod flows;
+
+mod flow_checks;
 
 mod children;
 

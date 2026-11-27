@@ -267,6 +267,31 @@ pub(crate) fn of(
     Some((backend, build(&inputs)))
 }
 
+/// The sandbox of the checks codehead runs in DIR (the ledger): writes in DIR, its git dirs,
+/// temp and caches; secrets and other repos hidden; network on (a test run fetches). None: off.
+pub(crate) fn for_checks(dir: &Path) -> Option<(Backend, Policy)> {
+    let settings = crate::infra::config::sandbox();
+
+    if settings.tier == "off" {
+        return None;
+    }
+
+    let backend = crate::infra::sandbox::backend().ok()?;
+    let checkouts = vec![dir.to_path_buf()];
+    let inputs = Inputs {
+        home: crate::infra::config::home(),
+        git_dirs: git_dirs(dir),
+        checkouts,
+        state: Vec::new(),
+        others: Vec::new(),
+        worktrees: super::data_dir().join("worktrees"),
+        settings,
+        network: Network::On,
+    };
+
+    Some((backend, build(&inputs)))
+}
+
 /// HARNESS's state dirs under HOME, made when missing (a file: only when there).
 fn state_dirs(home: &Path, harness: &crate::engine::harnesses::Harness) -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = harness.state.iter().map(|name| home.join(name)).collect();

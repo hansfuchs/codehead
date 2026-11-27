@@ -51,6 +51,8 @@ fn answers(view: &View) -> usize {
 
 #[test]
 fn a_new_ask_while_the_owner_types_waits_for_tab() {
+    crate::engine::flows::fixtures::install();
+
     let mut view = view("keyfix-ask-0000");
 
     typed(&mut view, "half");
@@ -78,6 +80,8 @@ fn a_new_ask_while_the_owner_types_waits_for_tab() {
 
 #[test]
 fn a_new_ask_takes_the_focus_on_an_empty_idle_prompt_only() {
+    crate::engine::flows::fixtures::install();
+
     let mut view = view("keyfix-ask-0001");
 
     ask(&mut view, "p1", false);
@@ -95,6 +99,8 @@ fn a_new_ask_takes_the_focus_on_an_empty_idle_prompt_only() {
 
 #[test]
 fn ctrl_w_in_other_edits_the_other_text_never_the_hidden_prompt() {
+    crate::engine::flows::fixtures::install();
+
     let mut view = view("keyfix-ask-0002");
 
     ask(&mut view, "q1", true);
@@ -117,6 +123,8 @@ fn ctrl_w_in_other_edits_the_other_text_never_the_hidden_prompt() {
 
 #[test]
 fn tab_completes_an_open_mention_while_an_ask_waits() {
+    crate::engine::flows::fixtures::install();
+
     let mut view = view("keyfix-ask-0003");
 
     view.agents.roster = vec![crate::domain::agents::Agent {
@@ -136,6 +144,8 @@ fn tab_completes_an_open_mention_while_an_ask_waits() {
 
 #[test]
 fn ctrl_c_clears_the_prompt_and_ctrl_z_brings_it_back() {
+    crate::engine::flows::fixtures::install();
+
     let mut view = view("keyfix-ctrlc-0000");
 
     typed(&mut view, "a long draft");
@@ -151,6 +161,8 @@ fn ctrl_c_clears_the_prompt_and_ctrl_z_brings_it_back() {
 
 #[test]
 fn ctrl_y_redoes_in_the_prompt_0_yazi() {
+    crate::engine::flows::fixtures::install();
+
     let mut view = view("keyfix-ctrly-0000");
 
     typed(&mut view, "ab");
@@ -166,6 +178,8 @@ fn ctrl_y_redoes_in_the_prompt_0_yazi() {
 
 #[test]
 fn views_switch_on_f_keys_ctrl_and_alt_digits() {
+    crate::engine::flows::fixtures::install();
+
     let mut view = view("keyfix-pane-0000");
 
     typed(&mut view, "draft");
@@ -202,6 +216,8 @@ fn views_switch_on_f_keys_ctrl_and_alt_digits() {
 
 #[test]
 fn a_flow_gate_waits_in_the_picker_behind_the_agents_asks() {
+    crate::engine::flows::fixtures::install();
+
     let mut view = view("keyfix-gate-0000");
 
     typed(&mut view, "looks good");

@@ -3,6 +3,8 @@ use super::*;
 /// Repo tabs over cards and this screen's rows; the claude view: the sessions of the repo.
 #[test]
 fn threads_tab_repo_tabs_and_the_claude_view() {
+    crate::engine::flows::fixtures::install();
+
     let mut app = test_app();
 
     app.thread_list.worktrees = Some(Vec::new());
@@ -82,6 +84,8 @@ fn threads_tab_repo_tabs_and_the_claude_view() {
 /// The preview of a card: the full read of its thread (title, not the dir).
 #[test]
 fn a_card_preview_uses_the_threads_full_read() {
+    crate::engine::flows::fixtures::install();
+
     let mut app = test_app();
     let worktree = Worktree {
         path: "/project".into(),
@@ -125,6 +129,8 @@ fn a_card_preview_uses_the_threads_full_read() {
 /// below the repo row filters the cards.
 #[test]
 fn the_projects_tab_lists_briefs_and_the_threads_filter_by_project() {
+    crate::engine::flows::fixtures::install();
+
     let _g = crate::engine::ENV_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -191,6 +197,8 @@ fn the_projects_tab_lists_briefs_and_the_threads_filter_by_project() {
 /// made after the 1st read shows at once.
 #[test]
 fn the_project_dropdown_filters_shows_the_brief_and_sees_new_projects() {
+    crate::engine::flows::fixtures::install();
+
     let _g = crate::engine::ENV_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -246,12 +254,23 @@ fn the_project_dropdown_filters_shows_the_brief_and_sees_new_projects() {
 
 #[test]
 fn the_flows_tab_draws_the_rail_with_its_arcs() {
+    crate::engine::flows::fixtures::install();
+
     let mut app = test_app();
 
+    // settings (alt+6), ↓: its sub-tab bar, ← from codehead: the last sub-tab, flows
     key(&mut app, KeyCode::Char('6'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Down, KeyModifiers::NONE);
+    key(&mut app, KeyCode::Up, KeyModifiers::NONE);
+    key(&mut app, KeyCode::Left, KeyModifiers::NONE);
 
     assert_eq!(app.tab, Tab::Flows);
+    assert!(
+        dump(&mut app, 130, 30).contains(" flows "),
+        "the settings' bar shows the sub-tab"
+    );
 
+    key(&mut app, KeyCode::Down, KeyModifiers::NONE);
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
     key(&mut app, KeyCode::Up, KeyModifiers::NONE);
     key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
@@ -260,7 +279,7 @@ fn the_flows_tab_draws_the_rail_with_its_arcs() {
     println!("--- flows\n{screen}");
 
     assert!(
-        screen.contains(" flows ") && screen.contains("new feature") && screen.contains("plan approval"),
+        screen.contains(" flows ") && screen.contains("default") && screen.contains("approach approval"),
         "{screen}"
     );
     assert!(
@@ -286,6 +305,8 @@ fn the_flows_tab_draws_the_rail_with_its_arcs() {
 
 #[test]
 fn screens() {
+    crate::engine::flows::fixtures::install();
+
     let mut app = test_app();
 
     app.compose.field = Field::Title;

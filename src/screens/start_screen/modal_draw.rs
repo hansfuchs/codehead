@@ -111,7 +111,7 @@ impl App {
                 ("↓", "prompt"),
                 ("⌘/ctrl+⏎", "start"),
                 ("ctrl+s", "save draft"),
-                ("F1-F7", "tabs"),
+                ("F1-F6", "tabs"),
             ],
             Screen::Compose if self.compose.field == Field::Prompt => prompt_hints,
             Screen::Compose if self.compose.field == Field::Notes => &[
@@ -126,7 +126,7 @@ impl App {
                 ("⌘/ctrl+⏎", "start"),
                 ("ctrl+s", "save draft"),
                 ("ctrl+.", "actions"),
-                ("F1-F7", "tabs"),
+                ("F1-F6", "tabs"),
                 ("esc esc", "quit"),
             ],
         }
@@ -275,7 +275,7 @@ fn pick_footer_hints(app: &App) -> &[(&str, &str)] {
             ("ctrl+f", "filter"),
         ],
         Screen::Pick if app.tab == Tab::Settings => app.settings.as_ref().map_or(&[], |settings| settings.help()),
-        Screen::Pick if app.tab == Tab::Flows => app.flows_tab.help(),
+        Screen::Pick if app.tab == Tab::Flows => app.flows_help(),
         Screen::Pick if app.tab == Tab::Projects => app.project_selection.projects_tab.hints(),
         Screen::Pick if app.agent_list.afilter_editing => {
             &[("type", "filter"), ("↑↓", "move"), ("enter / esc", "back to cards")]
@@ -284,7 +284,7 @@ fn pick_footer_hints(app: &App) -> &[(&str, &str)] {
             ("↑↓←→", "move"),
             ("ctrl+f", "filter"),
             ("enter", "edit"),
-            ("F1-F7", "tabs"),
+            ("F1-F6", "tabs"),
         ],
     }
 }

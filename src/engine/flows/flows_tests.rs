@@ -45,7 +45,9 @@ fn old_roles_parse_warn_and_go_on_save() {
 fn every_builtin_parses_and_resolves_without_errors() {
     let lib = Library::load(None);
 
-    assert_eq!(lib.flows.len(), BUILTIN_FLOWS.len(), "{:?}", lib.errors);
+    let builtin = lib.flows.iter().filter(|flow| flow.layer == Layer::Builtin).count();
+
+    assert_eq!(builtin, BUILTIN_FLOWS.len(), "{:?}", lib.errors);
     assert!(lib.errors.is_empty(), "{:?}", lib.errors);
 
     for flow in &lib.flows {
@@ -55,16 +57,16 @@ fn every_builtin_parses_and_resolves_without_errors() {
         }
     }
 
-    let new_feature = lib.flow("new feature").unwrap();
-    let nodes = resolve(new_feature, &lib);
-    let gate = nodes.iter().position(|node| node.title == "plan approval").unwrap();
+    let default = lib.flow("default").unwrap();
+    let nodes = resolve(default, &lib);
+    let gate = nodes.iter().position(|node| node.title == "approach approval").unwrap();
 
     assert!(nodes[gate].gate);
     assert_eq!(
         nodes[gate].edges,
         vec![(
             "changes".to_string(),
-            nodes.iter().position(|node| node.id == "plan").unwrap()
+            nodes.iter().position(|node| node.id == "scrutinize").unwrap()
         )]
     );
 
@@ -74,6 +76,42 @@ fn every_builtin_parses_and_resolves_without_errors() {
         address_review.loops.as_ref().unwrap().0,
         nodes.iter().position(|node| node.id == "review").unwrap()
     );
+
+    let checks: Vec<&str> = nodes.iter().map(|node| node.check.as_str()).collect();
+
+    assert_eq!(checks, ["", "", "", "checks", "", "", "checks", ""]);
+}
+
+#[test]
+fn kinds_add_steps_to_the_default_pipeline() {
+    let lib = Library::load(None);
+
+    let ids = |slug: &str| -> Vec<String> {
+        resolve(lib.flow(slug).unwrap(), &lib)
+            .into_iter()
+            .map(|node| node.id)
+            .collect()
+    };
+
+    let default = ids("default");
+    let bug = ids("bug-fix");
+    let perf = ids("performance");
+
+    assert_eq!(bug.len(), default.len() + 2);
+    assert_eq!(&bug[2..5], ["reproduce", "investigate", "implement"]);
+    assert_eq!(&perf[2..4], ["measure", "implement"]);
+    assert_eq!(perf[5], "measure-2");
+    assert_eq!(ids("refactor")[2], "baseline-checks");
+}
+
+#[test]
+fn step_check_reads_both_front_matter_forms() {
+    let colon = parse_step("a", "---\ncheck: cargo test -- --test-threads=1\n---\ntext");
+    let equals = parse_step("b", "---\ncheck = \"just check\"\n---\ntext");
+
+    assert_eq!(colon.check, "cargo test -- --test-threads=1");
+    assert_eq!(equals.check, "just check");
+    assert!(render_step(&colon).contains("check: cargo test -- --test-threads=1\n"));
 }
 
 #[test]

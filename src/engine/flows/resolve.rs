@@ -13,11 +13,17 @@ pub(crate) fn inline(node: &Node, step: &Step) -> Node {
             .done
             .clone()
             .or_else(|| Some(step.done.clone()).filter(|done| !done.is_empty())),
+        check: node
+            .check
+            .clone()
+            .or_else(|| Some(step.check.clone()).filter(|check| !check.is_empty())),
         gate: node
             .gate
             .clone()
             .or(if step.gate { Some(Gate::Flag(true)) } else { None }),
         loops: node.loops.clone(),
+        before: None,
+        after: None,
     }
 }
 /// One-off NODE as step NAME (saved by the caller): the node then uses it.
@@ -29,6 +35,7 @@ pub(crate) fn promote(node: &Node, name: &str) -> (Step, Node) {
         gate: matches!(node.gate, Some(Gate::Flag(true) | Gate::Edges(_))),
         done: node.done.clone().unwrap_or_default(),
         needs: Vec::new(),
+        check: node.check.clone().unwrap_or_default(),
         text: node.text.clone().unwrap_or_default(),
         layer: Layer::User,
         edited: false,
@@ -41,11 +48,14 @@ pub(crate) fn promote(node: &Node, name: &str) -> (Step, Node) {
         note: node.note.clone(),
         role: None,
         done: None,
+        check: None,
         gate: match &node.gate {
             Some(Gate::Edges(edges)) => Some(Gate::Edges(edges.clone())),
             _ => None,
         },
         loops: node.loops.clone(),
+        before: None,
+        after: None,
     };
 
     (step, promoted)
@@ -134,6 +144,11 @@ fn resolve_node(lib: &Library, ids: &[String], at: &impl Fn(&str) -> Option<usiz
             .done
             .clone()
             .or_else(|| step.map(|step| step.done.clone()))
+            .unwrap_or_default(),
+        check: node
+            .check
+            .clone()
+            .or_else(|| step.map(|step| step.check.clone()))
             .unwrap_or_default(),
         gate,
         edges,

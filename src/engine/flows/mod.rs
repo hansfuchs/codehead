@@ -17,7 +17,12 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+mod extend;
 pub(crate) mod run;
+
+#[cfg(test)]
+#[path = "flows_fixture_tests.rs"]
+pub(crate) mod fixtures;
 
 /// Where a step or a flow comes from.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -51,6 +56,9 @@ pub(crate) struct Step {
     pub done: String,
     /// What the agent of the step needs: `skill:<name>`, `mcp:<server>`, `harness:<name>`.
     pub needs: Vec<String>,
+    /// What codehead runs after the step (`checks`, `tests`, `lint`, … of `checks.toml`, or a
+    /// command): its exit code decides done, not the agent.
+    pub check: String,
     pub text: String,
     pub layer: Layer,
     /// A user / repo file over a built-in of the same name.
@@ -100,10 +108,18 @@ pub(crate) struct Node {
     pub role: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub done: Option<String>,
+    /// Over the step's `check`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gate: Option<Gate>,
     #[serde(default, rename = "loop", skip_serializing_if = "Option::is_none")]
     pub loops: Option<Loop>,
+    /// A kind's node in the flow it extends: before / after the node with this id (or step).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -114,6 +130,10 @@ pub(crate) struct Flow {
     pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
+    /// A kind: the flow it adds its nodes to (`before` / `after` a node, else at the end).
+    /// Resolved at load: the loaded flow holds every node, 0 `extends`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extends: Option<String>,
     /// An old flow file's roles: 0 effect, never written again.
     #[serde(default, skip_serializing)]
     pub roles: Vec<String>,
@@ -135,6 +155,8 @@ pub(crate) struct Resolved {
     pub step: Option<String>,
     pub text: String,
     pub done: String,
+    /// What codehead runs after the step (empty: 0 check).
+    pub check: String,
     pub gate: bool,
     /// Gate outcomes besides approve → next: (outcome, node index).
     pub edges: Vec<(String, usize)>,
@@ -165,22 +187,16 @@ const BUILTIN_STEPS: &[(&str, &str)] = &[
     ("measure", include_str!("builtin/steps/measure.md")),
     ("write-up", include_str!("builtin/steps/write-up.md")),
     ("report", include_str!("builtin/steps/report.md")),
+    ("checks", include_str!("builtin/steps/checks.md")),
+    ("ship-gate", include_str!("builtin/steps/ship-gate.md")),
 ];
 
+/// The default pipeline first: every thread runs it; the kinds only add steps to it.
 const BUILTIN_FLOWS: &[(&str, &str)] = &[
-    ("new-feature", include_str!("builtin/flows/new-feature.toml")),
+    ("default", include_str!("builtin/flows/default.toml")),
     ("bug-fix", include_str!("builtin/flows/bug-fix.toml")),
-    (
-        "bug-investigation",
-        include_str!("builtin/flows/bug-investigation.toml"),
-    ),
-    ("refactor", include_str!("builtin/flows/refactor.toml")),
-    ("concept", include_str!("builtin/flows/concept.toml")),
     ("performance", include_str!("builtin/flows/performance.toml")),
-    ("migration", include_str!("builtin/flows/migration.toml")),
-    ("hotfix", include_str!("builtin/flows/hotfix.toml")),
-    ("code-review", include_str!("builtin/flows/code-review.toml")),
-    ("chore", include_str!("builtin/flows/chore.toml")),
+    ("refactor", include_str!("builtin/flows/refactor.toml")),
 ];
 
 /// User layer dir: `<shared>/flows` or `<shared>/steps` (tests: the test data dir).
@@ -274,6 +290,7 @@ impl Library {
         }
 
         load_layers(&mut lib, layers);
+        extend::resolve_kinds(&mut lib);
 
         let builtin = BUILTIN_FLOWS.len().min(lib.flows.len());
 

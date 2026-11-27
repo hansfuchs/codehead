@@ -9,6 +9,9 @@ description: Every file codehead reads and writes.
 | `~/.config/codehead/agents/<name>.toml` | 1 agent |
 | `~/.local/share/codehead/threads/<id>/thread.json` | a thread: title, task, dir, agents, sessions |
 | `~/.local/share/codehead/threads/<id>/events.jsonl` | everything that happened on the thread |
+| `~/.local/share/codehead/threads/<id>/ledger.json` | the evidence ledger: checks codehead ran, exit codes, counts, overrides |
+| `~/.local/share/codehead/checks/<repo>/` | base worktree + cached base results per commit |
+| `<repo>/.codehead/checks.toml` | the repo's confirmed check commands (git-tracked) |
 | `~/.local/share/codehead/limits.json` | plan usage windows, as the last session saw them |
 | `~/.local/share/codehead/worktrees/<repo>/<branch>` | worktrees codehead made |
 | `~/.local/share/codehead/logs/` | host logs (`host-<id>.log`), `view.log` |

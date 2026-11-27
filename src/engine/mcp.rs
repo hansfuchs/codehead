@@ -45,6 +45,13 @@ fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Result<String, S
             args["title"].as_str().unwrap_or_default(),
             args["branch"].as_str(),
         ),
+        ("thread", "checks") => {
+            let dir = super::store::load(thread)
+                .map(|loaded| loaded.work_dir())
+                .ok_or("0 thread")?;
+
+            crate::engine::checks::confirm(&dir, args)
+        }
         ("projects", _) => set_thread_projects(thread, args),
         ("thread_read", _) => crate::domain::lineage::read(
             thread,
@@ -85,6 +92,12 @@ fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Result<String, S
 fn flow_reply(result: &Value) -> String {
     if let Some(next) = result["text"].as_str() {
         return format!("Step done. Your next step:\n\n{next}");
+    }
+
+    if let Some(check) = result["checking"].as_str() {
+        return format!(
+            "codehead runs this step's check now (`{check}`). End your turn: the result comes as your next message (pass: the next step; fail: the failures)."
+        );
     }
 
     if let Some(handed) = result["handed"].as_str() {

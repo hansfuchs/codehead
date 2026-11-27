@@ -255,16 +255,20 @@ pub(crate) enum Sub {
     Harnesses,
     Mcp,
     Shortcuts,
+    /// The flows editor: its own feature, the screen draws it below this bar and routes its keys.
+    Flows,
 }
 
-const SUBS: [(Sub, &str); 4] = [
+const SUBS: [(Sub, &str); 5] = [
     (Sub::Codehead, "codehead"),
     (Sub::Harnesses, "harnesses"),
     (Sub::Mcp, "mcp servers"),
     (Sub::Shortcuts, "shortcuts"),
+    (Sub::Flows, "flows"),
 ];
 
-/// The settings tab: a bar of sub-tabs (codehead, harnesses, mcp servers, shortcuts), the sub-tab below.
+/// The settings tab: a bar of sub-tabs (codehead, harnesses, mcp servers, shortcuts, flows), the
+/// sub-tab below.
 /// ↑ from the 1st row of a sub-tab: the bar; ←→ there: another sub-tab; ↑ again: the main tabs.
 pub(crate) struct Settings {
     pub(crate) form: Form,
@@ -300,7 +304,7 @@ impl Settings {
         match self.sub {
             Sub::Codehead => self.form.commit(),
             Sub::Harnesses => self.harness.commit(),
-            Sub::Mcp | Sub::Shortcuts => {}
+            Sub::Mcp | Sub::Shortcuts | Sub::Flows => {}
         }
     }
 
@@ -315,7 +319,7 @@ impl Settings {
         match self.sub {
             Sub::Codehead => self.form.focus_input(),
             Sub::Harnesses => self.harness.focus_input(),
-            Sub::Mcp | Sub::Shortcuts => {}
+            Sub::Mcp | Sub::Shortcuts | Sub::Flows => {}
         }
     }
 
@@ -325,6 +329,7 @@ impl Settings {
             Sub::Harnesses => self.harness.paste(text),
             Sub::Mcp => self.mcp.paste(text),
             Sub::Shortcuts => self.shortcuts.paste(text),
+            Sub::Flows => {}
         }
     }
 
@@ -336,7 +341,7 @@ impl Settings {
         match self.sub {
             Sub::Codehead => self.form.row_at(at),
             Sub::Harnesses => self.harness.row_at(at),
-            Sub::Mcp => None,
+            Sub::Mcp | Sub::Flows => None,
             Sub::Shortcuts => self.shortcuts.row_at(at),
         }
     }
@@ -477,6 +482,7 @@ fn switch_settings(settings: &mut Settings, sub: Sub) {
         }
         Sub::Mcp => settings.mcp.enter(),
         Sub::Shortcuts => settings.shortcuts.enter(),
+        Sub::Flows => {}
     }
 }
 
@@ -502,5 +508,6 @@ fn help_settings(settings: &Settings) -> &'static [(&'static str, &'static str)]
         ],
         Sub::Mcp => settings.mcp.help(),
         Sub::Shortcuts => settings.shortcuts.help(),
+        Sub::Flows => &[],
     }
 }

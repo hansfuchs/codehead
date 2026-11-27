@@ -226,7 +226,25 @@ install_codehead() {
   else
     warn "yazi not found: install it for the file browser (https://yazi-rs.github.io/docs/installation)"
   fi
+  # gitleaks, osv-scanner: the ledger's secrets and deps checks (codehead runs them, 0 tokens)
+  setup_scanner gitleaks gitleaks github.com/zricethezav/gitleaks/v8@latest https://github.com/gitleaks/gitleaks#installing
+  setup_scanner osv-scanner osv-scanner github.com/google/osv-scanner/v2/cmd/osv-scanner@latest https://google.github.io/osv-scanner/installation/
   printf '\nNext: run codehead in a git repository.\n'
+}
+
+# Scanner $1 (brew formula $2, go package $3, docs $4): brew, else go install, else a hint.
+setup_scanner() {
+  if command -v "$1" >/dev/null 2>&1; then
+    good "$1: found"
+  elif command -v brew >/dev/null 2>&1; then
+    say "installing $1 (brew) …"
+    if brew install "$2" >/dev/null 2>&1; then good "$1: installed"; else warn "brew install $2 failed: $4"; fi
+  elif command -v go >/dev/null 2>&1; then
+    say "installing $1 (go install) …"
+    if go install "$3" >/dev/null 2>&1; then good "$1: installed (\$(go env GOPATH)/bin on PATH?)"; else warn "go install $3 failed: $4"; fi
+  else
+    warn "$1 not found: the ledger skips its check until you install it ($4)"
+  fi
 }
 
 install_codehead "$@"

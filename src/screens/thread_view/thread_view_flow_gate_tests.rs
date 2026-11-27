@@ -24,6 +24,8 @@ fn screen(view: &mut View) -> Vec<String> {
 
 #[test]
 fn a_gate_never_blocks_the_owners_message() {
+    crate::engine::flows::fixtures::install();
+
     let _g = crate::engine::ENV_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -125,6 +127,8 @@ fn assert_owner_gate(
 
 #[test]
 fn the_flow_row_shows_a_gate_and_its_box_answers_and_switches() {
+    crate::engine::flows::fixtures::install();
+
     let _g = crate::engine::ENV_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);

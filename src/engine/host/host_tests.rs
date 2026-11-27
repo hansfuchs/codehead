@@ -3,6 +3,9 @@ use super::*;
 #[path = "host_flow_tests.rs"]
 mod host_flow_tests;
 
+#[path = "host_flow_check_tests.rs"]
+mod host_flow_check_tests;
+
 #[path = "host_child_tests.rs"]
 mod host_child_tests;
 
@@ -37,6 +40,7 @@ fn test_host(id: String, harness_tx: Sender<(String, Out)>) -> Host {
         kid: Kid::default(),
         kids_at: Instant::now(),
         told: HashMap::new(),
+        inputs: None,
         resume: HashMap::new(),
         models: HashMap::new(),
     }

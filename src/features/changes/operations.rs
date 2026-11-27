@@ -74,7 +74,7 @@ fn start_op_view(view: &mut View, op: Op) -> Act {
         .map(|commit| commit.oid.clone());
 
     view.pushing = match &op {
-        Op::Push | Op::OpenPr => unpushed.collect(),
+        Op::Push | Op::OpenPr(_) => unpushed.collect(),
         Op::PushTo(oid) => unpushed.skip_while(|unpushed_oid| unpushed_oid != oid).collect(),
         _ => Vec::new(),
     };

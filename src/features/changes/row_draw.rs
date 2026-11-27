@@ -410,7 +410,9 @@ fn head_line(i: usize, file: &FileDiff, width: usize, view: &View) -> Line<'stat
     };
 
     let (name, skip, right) = head_details(file);
-    let room = width.saturating_sub(right.width() + 8 + if updated { 9 } else { 0 });
+    let flags = head_flags(updated, file, view);
+    let flags_width: usize = flags.iter().map(|span| span.content.width() + 1).sum();
+    let room = width.saturating_sub(right.width() + 8 + flags_width);
 
     let stage = match view.changes.staged.get(&file.path) {
         Some(true) => Span::styled("● ", Style::default().fg(theme::pal().success())),
@@ -442,9 +444,7 @@ fn head_line(i: usize, file: &FileDiff, width: usize, view: &View) -> Line<'stat
         theme::accent_bold().add_modifier(Modifier::UNDERLINED),
     ));
 
-    if updated {
-        head.push(Span::styled(" updated", theme::fg(theme::pal().attention())));
-    }
+    head.extend(flags);
 
     let used: usize = head.iter().map(|span| span.content.width()).sum();
     let padding = width.saturating_sub(used + right.width() + 3);
@@ -454,6 +454,21 @@ fn head_line(i: usize, file: &FileDiff, width: usize, view: &View) -> Line<'stat
     head.push(Span::styled(close, border));
 
     Line::from(head)
+}
+
+/// ` updated` (changed since marked read), ` ✗3` (red checks' findings in the file).
+fn head_flags(updated: bool, file: &FileDiff, view: &View) -> Vec<Span<'static>> {
+    let mut flags = Vec::new();
+
+    if updated {
+        flags.push(Span::styled(" updated", theme::fg(theme::pal().attention())));
+    }
+
+    if let Some(marker) = view.evidence.marker(&file.path) {
+        flags.push(Span::styled(format!(" {marker}"), theme::fg(theme::pal().error())));
+    }
+
+    flags
 }
 
 fn line_view(view: &View, i: usize) -> Line<'static> {

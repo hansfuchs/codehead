@@ -183,6 +183,7 @@ pub(crate) struct View {
     operation_state: operation_state::OperationState,
     pull_request: pull_request::PullRequest,
     reviewer: reviewer::Reviewer,
+    evidence: evidence::Evidence,
     comment_state: comment_state::CommentState,
     stash_state: stash_state::StashState,
     modal_state: modal_state::ModalState,
@@ -251,6 +252,7 @@ mod comment_editor;
 mod comment_navigation;
 mod context_menu;
 mod draw;
+mod evidence;
 mod keys;
 mod lifecycle;
 mod modal;

@@ -40,14 +40,13 @@ use crate::ui::cards::CARD_H;
 /// Below this width the preview goes under the list (1/3 list, 2/3 preview).
 const THIN: u16 = 110;
 
-/// The main tabs in order (F1-F7, alt+1-7).
-const MAIN_TABS: [Tab; 7] = [
+/// The main tabs in order (F1-F6, alt+1-6). Flows: a sub-tab of the settings.
+const MAIN_TABS: [Tab; 6] = [
     Tab::New,
     Tab::Threads,
     Tab::Projects,
     Tab::Merge,
     Tab::Agents,
-    Tab::Flows,
     Tab::Settings,
 ];
 
@@ -308,6 +307,7 @@ mod project_menu;
 mod refresh;
 mod repository;
 mod selection;
+mod settings_flows;
 mod state_initialization;
 mod tabs;
 mod task_context;

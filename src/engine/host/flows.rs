@@ -111,7 +111,7 @@ fn skip_sent_step(state: &crate::engine::flows::run::FlowState) -> ControlFlow<(
 }
 
 /// AGENT's flow: the thread, the flow's state, the flow, its nodes.
-fn flow_ctx(
+pub(super) fn flow_ctx(
     agent: &str,
     host: &Host,
 ) -> Result<
@@ -135,7 +135,7 @@ fn flow_ctx(
     Ok((thread, state, flow, nodes))
 }
 
-fn flow_save(agent: &str, state: &crate::engine::flows::run::FlowState, host: &Host) -> Result<(), String> {
+pub(super) fn flow_save(agent: &str, state: &crate::engine::flows::run::FlowState, host: &Host) -> Result<(), String> {
     let (agent, state) = (agent.to_string(), state.clone());
 
     store::update(&host.id, move |thread| thread.set_flow(&agent, Some(state))).map(|_| ())
@@ -171,7 +171,12 @@ fn flow_agent(request: &Value, host: &Host) -> Result<String, String> {
 /// The current node of AGENT's flow starts: the agent gets its text. CALLER: the agent whose
 /// `flow` op step led here (its text goes back in the tool result, not as a message). NOTE: the
 /// owner's words on top. Returns the reply for the caller.
-fn flow_enter(agent: &str, caller: Option<&str>, note: Option<&str>, host: &mut Host) -> Result<Value, String> {
+pub(super) fn flow_enter(
+    agent: &str,
+    caller: Option<&str>,
+    note: Option<&str>,
+    host: &mut Host,
+) -> Result<Value, String> {
     let (thread, mut state, flow, nodes) = flow_ctx(agent, host)?;
 
     if state.finished {
@@ -216,7 +221,7 @@ fn flow_enter(agent: &str, caller: Option<&str>, note: Option<&str>, host: &mut 
 }
 
 /// AGENT's flow ended: the queued switch starts, else the end in the log.
-fn flow_finished(agent: &str, caller: Option<&str>, host: &mut Host) -> Result<Value, String> {
+pub(super) fn flow_finished(agent: &str, caller: Option<&str>, host: &mut Host) -> Result<Value, String> {
     let thread = host.thread()?;
     let state = thread.flow_of(agent).unwrap_or_default();
 
@@ -349,7 +354,14 @@ fn advance_agent_flow(
     }
 
     let note = text("note");
-    let moved = state.step_done(&nodes, request["again"].as_bool().unwrap_or(false), pass, now);
+    let again = request["again"].as_bool().unwrap_or(false);
+
+    // a step with a check: codehead runs it, its exit code decides done (a loop back: 0 check)
+    if !step.check.is_empty() && !again {
+        return host.start_flow_check(&agent, &mut state, &step);
+    }
+
+    let moved = state.step_done(&nodes, again, pass, now);
 
     flow_save(&agent, &state, host)?;
 
@@ -385,7 +397,7 @@ fn advance_agent_flow(
     }
 }
 
-fn report_owner_wait(
+pub(super) fn report_owner_wait(
     host: &mut Host,
     agent: &str,
     step: &crate::engine::flows::Resolved,
@@ -407,6 +419,12 @@ fn report_owner_wait(
         crate::engine::flows::run::Wait::LoopMax => format!(
             "⏸ loop of {}: max rounds reached · 1 more round, or move on{tail}",
             step.title
+        ),
+        crate::engine::flows::run::Wait::CheckMax => format!(
+            "⏸ check `{}` of {}: failed {} times · 1 more round, or move on (override){tail}",
+            step.check,
+            step.title,
+            crate::engine::flows::run::CHECK_MAX
         ),
     };
 

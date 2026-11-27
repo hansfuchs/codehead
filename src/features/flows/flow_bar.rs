@@ -92,6 +92,28 @@ impl Default for FlowBar {
     }
 }
 
+/// A loop or a check at its max: (kind, question, choices).
+fn limit_wait(wait: &Wait, node: Option<&Resolved>, step: &str) -> (&'static str, String, Vec<(String, String)>) {
+    let mut choices = choices(wait, node);
+
+    choices.push((
+        REPLY.into(),
+        "reply · the prompt's text to the agent, the wait stays".into(),
+    ));
+
+    let (kind, what) = if *wait == Wait::LoopMax {
+        ("loop", "ran its max rounds")
+    } else {
+        ("check", "failed its check 3 times")
+    };
+
+    (
+        kind,
+        format!("“{step}” {what} (text in the prompt: your note)"),
+        choices,
+    )
+}
+
 /// Choices of wait W at node N: (choice sent, label).
 fn choices(wait: &Wait, node: Option<&Resolved>) -> Vec<(String, String)> {
     match wait {
@@ -99,6 +121,10 @@ fn choices(wait: &Wait, node: Option<&Resolved>) -> Vec<(String, String)> {
         Wait::LoopMax => vec![
             ("again".into(), "1 more round".into()),
             ("next".into(), "move on".into()),
+        ],
+        Wait::CheckMax => vec![
+            ("again".into(), "1 more round".into()),
+            ("next".into(), "move on · override, logged".into()),
         ],
     }
 }
@@ -466,19 +492,7 @@ fn wait_ask_flow_bar(bar: &FlowBar) -> Option<crate::domain::chat::Ask> {
                 choices,
             )
         }
-        Wait::LoopMax => {
-            let mut choices = choices(wait, node);
-
-            choices.push((
-                REPLY.into(),
-                "reply · the prompt's text to the agent, the wait stays".into(),
-            ));
-            (
-                "loop",
-                format!("“{step}” ran its max rounds (text in the prompt: your note)"),
-                choices,
-            )
-        }
+        Wait::LoopMax | Wait::CheckMax => limit_wait(wait, node, &step),
     };
 
     let options_json: Vec<Value> = options

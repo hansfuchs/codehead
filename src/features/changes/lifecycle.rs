@@ -1,6 +1,6 @@
 use super::{
-    Changes, HashSet, Path, PrSrc, View, classifier, comment_state, commits, filter_state, layout, modal_state,
-    operation_state, pull_request, read_marks, reviewer, scm, selection_state, stash_state,
+    Changes, HashSet, Path, PrSrc, View, classifier, comment_state, commits, evidence, filter_state, layout,
+    modal_state, operation_state, pull_request, read_marks, reviewer, scm, selection_state, stash_state,
 };
 
 impl View {
@@ -60,6 +60,7 @@ impl View {
             operation_state: operation_state::OperationState::new(),
             pull_request: pull_request::PullRequest::new(),
             reviewer: reviewer::Reviewer::new(id),
+            evidence: evidence::Evidence::default(),
             comment_state: comment_state::CommentState::new(id),
             stash_state: stash_state::StashState::new(id),
             modal_state: modal_state::ModalState::new(),

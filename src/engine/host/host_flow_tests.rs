@@ -5,6 +5,8 @@ pub(crate) fn a_flow_goes_with_the_task_moves_on_reports_and_waits_at_gates() {
     let env_lock = crate::engine::ENV_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+    crate::engine::flows::fixtures::install();
     let thread = store::Thread::new("flow test", "task", Path::new("/tmp"), vec!["ada".into()]);
 
     std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
@@ -122,6 +124,8 @@ pub(crate) fn each_agent_runs_its_own_flow() {
     let env_lock = crate::engine::ENV_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+    crate::engine::flows::fixtures::install();
     let thread = store::Thread::new("2 flows", "task", Path::new("/tmp"), vec!["ada".into(), "zed".into()]);
 
     std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
@@ -132,7 +136,7 @@ pub(crate) fn each_agent_runs_its_own_flow() {
 
     host.cmd(&json!({"op": "flow_set", "flow": "chore", "agent": "ada"}))
         .unwrap();
-    host.cmd(&json!({"op": "flow_set", "flow": "code review", "agent": "zed"}))
+    host.cmd(&json!({"op": "flow_set", "flow": "new feature", "agent": "zed"}))
         .unwrap();
 
     assert!(
@@ -161,7 +165,7 @@ pub(crate) fn each_agent_runs_its_own_flow() {
         "{ada}"
     );
     assert!(
-        zed.starts_with("[codehead flow: code review · step 1/2: review-diff]") && zed.ends_with("do it"),
+        zed.starts_with("[codehead flow: new feature · step 1/9: scrutinize-task]") && zed.ends_with("do it"),
         "{zed}"
     );
     assert_eq!(host.later.len(), 2);
@@ -170,7 +174,7 @@ pub(crate) fn each_agent_runs_its_own_flow() {
     let result = host.cmd(&json!({"op": "flow_step", "agent": "zed"})).unwrap();
 
     assert!(
-        result["text"].as_str().unwrap().contains("step 2/2: report"),
+        result["text"].as_str().unwrap().contains("step 2/9: open-questions"),
         "{result}"
     );
     assert_eq!((flow("ada").unwrap().node, flow("zed").unwrap().node), (0, 1));
@@ -207,7 +211,7 @@ fn verify_each_agent_runs_its_own_flow(
     assert!(
         flows
             .iter()
-            .any(|(agent, line)| agent.as_deref() == Some("zed") && line.starts_with("▶ code review · step 1/2")),
+            .any(|(agent, line)| agent.as_deref() == Some("zed") && line.starts_with("▶ new feature · step 1/9")),
         "{flows:?}"
     );
 

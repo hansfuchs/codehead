@@ -478,5 +478,6 @@ fn draw_settings(settings: &mut Settings, frame: &mut Frame, area: Rect, active:
         Sub::Harnesses => settings.harness.draw(frame, body, inner),
         Sub::Mcp => settings.mcp.draw(frame, body, inner),
         Sub::Shortcuts => settings.shortcuts.draw(frame, body, inner),
+        Sub::Flows => {}
     }
 }

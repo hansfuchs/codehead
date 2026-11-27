@@ -1,24 +1,13 @@
 name = "bug fix"
-description = "reproduce, root cause, fix, regression test"
+description = "default + reproduce first, root cause"
+extends = "default"
 
 [[step]]
 use = "reproduce"
+before = "implement"
+note = "Write the test that reproduces the fault: it fails now. After the fix the checks prove it passes."
 
 [[step]]
 use = "investigate"
-
-[[step]]
-use = "plan"
-note = "The smallest fix of the root cause, not of the symptom."
-
-[[step]]
-id = "fix"
-use = "implement"
-
-[[step]]
-use = "verify"
-note = "Add a regression test that fails without the fix."
-loop = { to = "fix", until = "the regression test and every other test pass", max = 3 }
-
-[[step]]
-use = "report"
+before = "implement"
+note = "The root cause, not the symptom."

@@ -51,9 +51,12 @@ pub(crate) fn parse_step(name: &str, text: &str) -> Step {
 
 fn read_step_frontmatter<'text>(step: &mut Step, rest: &'text str, end: usize) -> &'text str {
     for line in rest[..end].lines() {
-        let Some((key, value)) = line.split_once(':') else {
+        // `key: value` or `key = "value"` (a command holds `:` and `=`: the 1st one splits)
+        let Some(at) = line.find([':', '=']) else {
             continue;
         };
+
+        let (key, value) = (&line[..at], &line[at + 1..]);
 
         let value = unquote(value.trim());
 
@@ -65,6 +68,7 @@ fn read_step_frontmatter<'text>(step: &mut Step, rest: &'text str, end: usize) -
             "gate" => step.gate = value == "true" || value == "yes",
             "done" => step.done = value.to_string(),
             "needs" => step.needs = list(value),
+            "check" => step.check = value.to_string(),
             _ => {}
         }
     }
@@ -107,6 +111,10 @@ pub(crate) fn render_step(step: &Step) -> String {
 
     if !step.needs.is_empty() {
         let _ = writeln!(out, "needs: [{}]", step.needs.join(", "));
+    }
+
+    if !step.check.is_empty() {
+        let _ = writeln!(out, "check: {}", one(&step.check));
     }
 
     out.push_str("---\n");

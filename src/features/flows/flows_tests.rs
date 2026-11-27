@@ -12,6 +12,8 @@ fn typed(tab: &mut FlowsTab, text: &str) {
 
 #[test]
 fn a_new_flow_gets_steps_a_loop_and_a_promoted_one_off() {
+    crate::engine::flows::fixtures::install();
+
     let _g = crate::engine::ENV_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -82,6 +84,8 @@ fn editing_a_shared_step_from_a_flow_changes_it_for_every_flow() {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let _ = std::fs::remove_dir_all(flows::user_dir("flows").parent().unwrap());
+
+    crate::engine::flows::fixtures::install();
     let mut tab = FlowsTab::new(None);
 
     tab.open("chore");

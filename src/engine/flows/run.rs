@@ -16,7 +16,12 @@ pub(crate) enum Wait {
     Gate,
     /// A loop reached its max: 1 more round, or move on.
     LoopMax,
+    /// The step's check failed `CHECK_MAX` times: 1 more round, or move on (an override).
+    CheckMax,
 }
+
+/// Failed checks of 1 step before the flow waits on the owner.
+pub(crate) const CHECK_MAX: u32 = 3;
 
 /// A wait of `thread.json`; an old kind (`role`: roles are gone) reads as 0 wait.
 fn lenient_wait<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Wait>, D::Error> {
@@ -72,6 +77,12 @@ pub(crate) struct FlowState {
     /// The last node ended.
     #[serde(default)]
     pub finished: bool,
+    /// codehead runs the current node's check now.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub checking: bool,
+    /// Failed checks per node id (a pass clears it).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub fails: BTreeMap<String, u32>,
 }
 
 /// What a step-done report did.
@@ -167,8 +178,37 @@ impl FlowState {
         match self.wait.clone() {
             Some(Wait::Gate) => answer_gate(nodes, choice, now, &node, self),
             Some(Wait::LoopMax) => answer_loop_limit(nodes, choice, now, &node, self),
+            Some(Wait::CheckMax) => answer_check_limit(nodes, choice, now, &node, self),
             None => Err("the flow waits on 0 answer".into()),
         }
+    }
+
+    /// The current node's check passed: the step is done (a gate still waits).
+    pub(crate) fn check_passed(&mut self, nodes: &[Resolved], now: u64) -> Moved {
+        self.checking = false;
+
+        if let Some(node) = nodes.get(self.node) {
+            self.fails.remove(&node.id);
+        }
+
+        self.step_done(nodes, false, false, now)
+    }
+
+    /// The current node's check failed: Ok(the failed round, 1-based); at `CHECK_MAX`: the wait.
+    pub(crate) fn check_failed(&mut self, nodes: &[Resolved]) -> Result<u32, Wait> {
+        self.checking = false;
+
+        let id = nodes.get(self.node).map_or_default(|node| node.id.clone());
+        let fails = self.fails.entry(id).or_default();
+
+        *fails += 1;
+
+        if *fails >= CHECK_MAX {
+            self.wait = Some(Wait::CheckMax);
+            return Err(Wait::CheckMax);
+        }
+
+        Ok(*fails)
     }
 
     pub(crate) fn skip(&mut self, nodes: &[Resolved], now: u64) -> Moved {
@@ -214,6 +254,14 @@ pub(crate) fn step_message(title: &str, nodes: &[Resolved], i: usize, state: &Fl
         );
     }
 
+    if !node.check.is_empty() {
+        let _ = write!(
+            message,
+            "\n\nCheck: when you report this step done, codehead runs `{}`; its exit code decides done, its failures come back to you.",
+            node.check
+        );
+    }
+
     if node.gate {
         message.push_str("\n\nGate: after this step, the owner approves before the flow goes on. Call `flow` op step when the step is done; then wait for the owner.");
     }
@@ -254,6 +302,10 @@ pub(crate) fn outline(nodes: &[Resolved], state: &FlowState) -> String {
 
             if node.gate {
                 line.push_str(" [gate]");
+            }
+
+            if !node.check.is_empty() {
+                let _ = write!(line, " [check: {}]", node.check);
             }
 
             if let Some((to, _, max)) = &node.loops {
@@ -378,6 +430,27 @@ fn answer_loop_limit(
             Ok(state.next(nodes, now))
         }
         other => Err(format!("loop: 0 choice {other} (again, next)")),
+    }
+}
+
+fn answer_check_limit(
+    nodes: &[Resolved],
+    choice: &str,
+    now: u64,
+    node: &Resolved,
+    state: &mut FlowState,
+) -> Result<Moved, String> {
+    match choice {
+        "again" => {
+            state.fails.remove(&node.id);
+            Ok(state.enter(state.node, now))
+        }
+        "next" => {
+            state.fails.remove(&node.id);
+            state.leave(nodes, "check overridden by owner", now);
+            Ok(state.next(nodes, now))
+        }
+        other => Err(format!("check: 0 choice {other} (again, next)")),
     }
 }
 

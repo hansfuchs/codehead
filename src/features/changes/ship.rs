@@ -140,7 +140,10 @@ fn ship_full(view: &mut View) -> Act {
     };
 
     view.pull_request.pr_at = None;
-    Act::Sub(ship_task(&branch, &view.changes, view.pull_request.pr.as_ref()))
+    Act::Sub(with_evidence(
+        ship_task(&branch, &view.changes, view.pull_request.pr.as_ref()),
+        view,
+    ))
 }
 
 fn ship_prrebase(view: &mut View) -> Act {
@@ -193,7 +196,18 @@ fn ship_agentpr(view: &mut View, draft: bool) -> Act {
     };
 
     view.pull_request.pr_at = None;
-    Act::Sub(pr_task(&branch, &view.changes.base, draft))
+    Act::Sub(with_evidence(pr_task(&branch, &view.changes.base, draft), view))
+}
+
+/// TASK + the ledger's section the PR body must carry (overrides included).
+fn with_evidence(task: String, view: &View) -> String {
+    let section = view.evidence_section();
+
+    if section.is_empty() {
+        return task;
+    }
+
+    format!("{task}\n\nEnd the PR body with this section, unchanged (codehead's evidence):\n\n{section}")
 }
 
 fn ship_resolve(view: &mut View) -> Act {
@@ -225,8 +239,16 @@ fn checkout_branch(view: &View) -> Result<String, String> {
     Ok(branch)
 }
 
-/// Step STEP of the ship section.
+/// Step STEP of the ship section, behind the ship gate.
 fn ship(step: Ship, view: &mut View) -> Act {
+    if let Some(question) = view.gated(step) {
+        return question;
+    }
+
+    ship_step(step, view)
+}
+
+fn ship_step(step: Ship, view: &mut View) -> Act {
     match step {
         Ship::Push => view.start_op(Op::Push),
         Ship::PushTo => view.ask_push_to(),
@@ -236,7 +258,7 @@ fn ship(step: Ship, view: &mut View) -> Act {
         Ship::Resolve => ship_resolve(view),
         Ship::OpenPr => {
             view.pull_request.pr_at = None;
-            view.start_op(Op::OpenPr)
+            view.start_op(Op::OpenPr(view.evidence_section()))
         }
         Ship::Merge => {
             view.pull_request.pr_at = None;
@@ -266,6 +288,10 @@ fn confirm_view(view: &mut View, yes: bool) -> Act {
             view.pull_request.pr_at = None;
             return view.start_op(Op::PushTo(oid));
         }
+        Then::Override(step, items, tree) => {
+            crate::engine::checks::add_override(&view.id, &items, &tree);
+            return ship_step(step, view);
+        }
         _ => {}
     }
 
@@ -275,7 +301,7 @@ fn confirm_view(view: &mut View, yes: bool) -> Act {
     match then {
         Then::DropStash(id) => view.stash_state.stash.retain(|entry| entry.id != id),
         Then::ClearStash => view.stash_state.stash.clear(),
-        Then::Uncommit(..) | Then::PushTo(_) => {}
+        Then::Uncommit(..) | Then::PushTo(_) | Then::Override(..) => {}
     }
 
     stash::write(&view.id, &view.stash_state.stash);

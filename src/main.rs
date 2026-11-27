@@ -53,7 +53,7 @@ config:  ~/.config/codehead.toml ($CODEHEAD_CONFIG overrides). keys, each overri
            \"project:platform\" = \"~/projects/exampleorg/project/notes/platform/\"
            [prices.\"<model>\"] input = 1.25, cached = 0.125, output = 10.0   $ per 1M tokens, for
                                    harnesses that report 0 $ (codex, ACP); 0 entry: 0 $
-settings: 7th tab (F7). edit fields and path aliases; ctrl+s saves, ctrl+r discards edits / reloads.
+settings: 6th tab (F6); its last sub-tab: flows. edit fields and path aliases; ctrl+s saves, ctrl+r discards edits / reloads.
           enter on + add (menu: add path alias) adds an alias; d d removes the current alias, on a
           field ctrl+d: back to its default (↺ too).
           path fields use the prompt's path suggestions: tab completes, esc closes suggestions.
@@ -100,7 +100,7 @@ keys:    1 key, 1 meaning: a letter key never acts with ctrl / alt / ⌘ held (a
          the same keys on every screen: tab / shift+tab: the next / previous region (focus); arrows:
          inside it. ctrl+. (shift+F10 in any terminal): the context menu, the actions of the thing in
          focus, beside it. ctrl+p: the menu. e: the IDE / editor at the thing. d d: delete. r: read again.
-tabs:    start screen: F1-F7 (alt+1-7, ctrl+1-7) switch tabs (word jumps: ctrl / alt+←→). tab /
+tabs:    start screen: F1-F6 (alt+1-6, ctrl+1-6) switch tabs (word jumps: ctrl / alt+←→). tab /
          shift+tab: the tabs row ↔ the tab's content (settings: its sub-tabs too). ←→ on a row of tabs:
          the next / previous tab; ↑↓: the fields.
 quit:    esc esc on the start screen; ctrl+c 2× within 1 s (a 1st ctrl+c on text: clears it, ctrl+z back);

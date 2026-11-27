@@ -122,6 +122,7 @@ impl Host {
         // thread facts go last: the message's own text first
         append_edits(agent, &mut text, self)?;
         append_facts(agent, &mut text, self);
+        append_checks(agent, &mut text, self);
 
         let live = self.sessions.get_mut(agent).ok_or("0 session")?;
 
@@ -214,6 +215,20 @@ fn append_facts(agent: &str, text: &mut String, host: &mut Host) {
     text.push_str("\n\n");
     text.push_str(&facts);
     host.told.insert(agent.to_string(), facts);
+}
+
+/// Red checks since the last note (every agent), the 1 ask to confirm the checks (the lead).
+fn append_checks(agent: &str, text: &mut String, host: &mut Host) {
+    let Ok(thread) = host.thread() else { return };
+    let lead = thread.agents.first().is_some_and(|first| first == agent);
+    let nudge = lead
+        .then(|| crate::engine::checks::nudge(&host.id, &thread.work_dir()))
+        .flatten();
+
+    for note in [crate::engine::checks::red_note(&host.id), nudge].into_iter().flatten() {
+        text.push_str("\n\n");
+        text.push_str(&note);
+    }
 }
 
 fn remove_idle_session(agent: &str, host: &mut Host) {

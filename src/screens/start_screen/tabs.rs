@@ -3,10 +3,10 @@ use super::{App, KeyCode, KeyEvent, KeyModifiers, Screen, Tab, styles};
 impl App {
     /// The tab the header shows as active.
     pub(super) fn cur_tab(&self) -> Tab {
-        if self.compose.screen == Screen::Compose {
-            Tab::New
-        } else {
-            self.tab
+        match (self.compose.screen, self.tab) {
+            (Screen::Compose, _) => Tab::New,
+            (_, Tab::Flows) => Tab::Settings,
+            (_, tab) => tab,
         }
     }
 
@@ -42,6 +42,7 @@ impl App {
         }
 
         if tab == Tab::Flows {
+            self.open_flows();
             self.flows_tab.enter();
         }
 
@@ -59,6 +60,7 @@ impl App {
         }
 
         self.tab = tab;
+        self.sync_settings_sub();
         self.note_list.filter_editing = false;
         self.preview.pscroll = 0;
     }
@@ -96,6 +98,7 @@ impl App {
             .map_or(crate::features::settings::Action::None, |settings| settings.key(key));
 
         self.settings_action(action);
+        self.sync_settings_sub();
     }
 
     pub(super) fn preview_key(&mut self, key: KeyEvent) -> bool {
@@ -155,11 +158,7 @@ impl App {
             }
             Tab::Agents | Tab::New => self.agents_key(key),
             Tab::Settings => self.settings_key(key),
-            Tab::Flows => {
-                let output = self.flows_tab.key(key);
-
-                self.flows_out(output);
-            }
+            Tab::Flows => self.flows_key(key),
             Tab::Projects => {
                 let output = self.project_selection.projects_tab.key(key);
 

@@ -35,7 +35,6 @@ pub(super) fn draw_header_active(app: &mut App, area: Rect, spans: &mut Vec<Span
         (Tab::Projects, "projects"),
         (Tab::Merge, "merge"),
         (Tab::Agents, "agents"),
-        (Tab::Flows, "flows"),
         (Tab::Settings, "settings"),
     ] {
         let active = app.cur_tab() == tab;

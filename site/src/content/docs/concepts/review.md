@@ -42,6 +42,28 @@ comment has an id (`c3`), an author and a state (open, resolved).
 output. Each finding shows under its line
 (`⚠ severity · title`). `c` takes a finding into your comment batch, `d d` dismisses it.
 
+## The evidence ledger
+
+codehead runs the checks itself; an agent's "tests pass" counts for 0.
+
+- Commands: `.codehead/checks.toml` (git-tracked), 1 per kind: `test`, `lint`, `types`,
+  `format`. codehead finds candidates in the justfile, Makefile, `package.json`, CI workflows,
+  `Cargo.toml`, `pyproject.toml`, `go.mod`; the lead confirms them once (`thread` op `checks`).
+- Runs: after each agent turn that changed files, in the background at the lowest priority;
+  on the base once per base commit, in 1 base worktree per repo.
+- Scanners, 0 config: gitleaks on the lines the branch adds; osv-scanner when a lockfile changes
+  (only vulnerabilities the base lacks count). Missing tool: the check shows `–`.
+- The summary row: `tests ✓ 412 (+3) · lint ✓ · types – · secrets ✓ · deps –`. A file with
+  findings of a red check shows `✗n` in its head.
+- Red checks go to the agents with their next message (their failures only, once per change).
+- The reviewer (`V`) gets the ledger: it judges what a linter cannot.
+
+### Ship gate
+
+Push, PR, merge and ship ask first when anything is open: a red or stale check, unconfirmed
+checks, unread files, source changed with 0 test change. `y` ships anyway; the override goes
+into the ledger and the PR body (`Shipped with an override by owner: …`).
+
 ## Lines, not files
 
 - `s` stages only the selected lines; `a` / `u` stage or unstage a file or a hunk.

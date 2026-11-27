@@ -10,8 +10,9 @@ impl App {
         )
     }
 
-    /// The flows of the task's repo read again; the lead's default: the repo's last flow. A pick
-    /// of a flow the repo lacks: 0 flow.
+    /// The flows of the task's repo read again; the lead's default: the repo's last flow, else
+    /// the default pipeline (every thread runs it, 0 pick needed). A pick of a flow the repo
+    /// lacks: 0 flow.
     pub(crate) fn load_task_flows(&mut self) {
         let dir = self
             .repository
@@ -22,8 +23,11 @@ impl App {
         self.flow_selection.flow_lib = crate::engine::flows::Library::load(Some(&dir));
         let lib = &self.flow_selection.flow_lib;
 
-        self.flow_selection.flow_default =
-            flow_default_get(&self.flow_key()).filter(|slug| lib.flows.iter().any(|flow| flow.slug == *slug));
+        let exists = |slug: &String| lib.flows.iter().any(|flow| flow.slug == *slug);
+
+        self.flow_selection.flow_default = flow_default_get(&self.flow_key())
+            .filter(exists)
+            .or_else(|| Some("default".to_string()).filter(exists));
 
         self.flow_selection
             .agent_flows

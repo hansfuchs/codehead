@@ -73,7 +73,7 @@ pub(super) enum Tab {
     /// The owner's pull requests (mergetab.rs).
     Merge,
     Agents,
-    /// Flows and their steps (flows.rs).
+    /// The settings with their flows sub-tab open (`settings_flows.rs`).
     Flows,
     Settings,
 }
@@ -85,9 +85,8 @@ impl Tab {
             Tab::Threads => Tab::Projects,
             Tab::Projects => Tab::Merge,
             Tab::Merge => Tab::Agents,
-            Tab::Agents => Tab::Flows,
-            Tab::Flows => Tab::Settings,
-            Tab::Settings => Tab::New,
+            Tab::Agents => Tab::Settings,
+            Tab::Flows | Tab::Settings => Tab::New,
         }
     }
     pub(super) fn prev(self) -> Tab {
@@ -97,8 +96,7 @@ impl Tab {
             Tab::Projects => Tab::Threads,
             Tab::Merge => Tab::Projects,
             Tab::Agents => Tab::Merge,
-            Tab::Flows => Tab::Agents,
-            Tab::Settings => Tab::Flows,
+            Tab::Flows | Tab::Settings => Tab::Agents,
         }
     }
 }

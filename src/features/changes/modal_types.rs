@@ -135,4 +135,6 @@ pub(super) enum Then {
     Uncommit(Vec<String>, String),
     /// Push up to this commit.
     PushTo(String),
+    /// The ship gate's override: run this step despite these items, at this worktree tree.
+    Override(Ship, Vec<String>, String),
 }

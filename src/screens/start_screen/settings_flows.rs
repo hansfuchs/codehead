@@ -1,0 +1,77 @@
+//! The flows editor as the settings' last sub-tab: the settings feature draws its bar, the
+//! flows feature the rest. `Tab::Flows` = the settings tab with that sub-tab open.
+
+use super::{App, Frame, KeyEvent, Rect, Tab};
+use crate::features::settings::Sub;
+
+impl App {
+    /// The tab follows the settings' sub-tab: flows open → `Tab::Flows`, another → settings.
+    pub(super) fn sync_settings_sub(&mut self) {
+        let flows = self
+            .settings
+            .as_ref()
+            .is_some_and(|settings| settings.sub == Sub::Flows);
+
+        match (self.tab, flows) {
+            (Tab::Settings, true) => {
+                self.tab = Tab::Flows;
+                self.flows_tab.enter();
+            }
+            (Tab::Flows, false) => self.tab = Tab::Settings,
+            _ => {}
+        }
+    }
+
+    /// The settings' sub-tab bar has the keys.
+    pub(super) fn settings_bar(&self) -> bool {
+        self.settings.as_ref().is_some_and(|settings| settings.bar)
+    }
+
+    /// The settings with the flows sub-tab open (made if missing), the keys in the editor.
+    pub(super) fn open_flows(&mut self) {
+        let settings = self
+            .settings
+            .get_or_insert_with(|| crate::features::settings::Settings::new(self.settings_path.clone()));
+
+        settings.switch(Sub::Flows);
+        settings.bar = false;
+    }
+
+    /// A key of the flows sub-tab: the settings' bar, else the editor.
+    pub(super) fn flows_key(&mut self, key: KeyEvent) {
+        if self.settings_bar() {
+            self.settings_key(key);
+            return;
+        }
+
+        let output = self.flows_tab.key(key);
+
+        self.flows_out(output);
+    }
+
+    /// The settings' bar on top, the flows editor below.
+    pub(super) fn draw_flows_sub(&mut self, frame: &mut Frame<'_>, area: Rect) {
+        let bar = self.settings_bar();
+
+        if let Some(settings) = &mut self.settings {
+            settings.draw(frame, area, !self.tabs_focus);
+        }
+
+        let body = Rect {
+            y: area.y + 2,
+            height: area.height.saturating_sub(2),
+            ..area
+        };
+
+        self.flows_area = body;
+        self.flows_tab.draw(frame, body, !self.tabs_focus && !bar);
+    }
+
+    /// Help keys of the flows sub-tab.
+    pub(super) fn flows_help(&self) -> &'static [(&'static str, &'static str)] {
+        match &self.settings {
+            Some(settings) if settings.bar => settings.help(),
+            _ => self.flows_tab.help(),
+        }
+    }
+}

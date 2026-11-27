@@ -4,7 +4,7 @@ use super::{
 };
 
 /// The real new-thread form in the frame, the prompt ready: a flow picked, started → the new
-/// thread (with its flow; 0 flow picked: chore). None: the terminal failed.
+/// thread (with its flow; 0 flow picked: the default pipeline). None: the terminal failed.
 pub(super) fn new_thread(
     top: &mut Terminal<ratatui::backend::CrosstermBackend<crate::ui::frames::Frames>>,
     coach: &mut Coach,
@@ -113,7 +113,7 @@ fn form_event(
     None
 }
 
-/// The new thread of the form: in the sandbox repo, each agent's flow (0 picked: chore for the
+/// The new thread of the form: in the sandbox repo, each agent's flow (0 picked: the default pipeline for the
 /// lead), the message to its agents. Its id.
 pub(super) fn start_thread(
     coach: &mut Coach,
@@ -135,7 +135,7 @@ pub(super) fn start_thread(
     let flows = if flows.is_empty() {
         thread
             .lead()
-            .map_or_default(|lead| vec![(lead.to_string(), "chore".to_string(), 0)])
+            .map_or_default(|lead| vec![(lead.to_string(), "default".to_string(), 0)])
     } else {
         flows
     };

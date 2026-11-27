@@ -265,6 +265,9 @@ fn record_turn_end(agent: &str, host: &mut Host, pending_resume: &mut Option<Str
         let idle = !host.sessions.values().any(|live| live.busy);
 
         crate::engine::edits::turn_end(&host.id, &thread.work_dir(), agent, idle);
+
+        // codehead runs the checks itself: the agent's word counts for 0
+        crate::engine::checks::after_turn(&host.id, &thread.work_dir());
     }
 }
 

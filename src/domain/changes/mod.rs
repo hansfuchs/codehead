@@ -135,8 +135,8 @@ pub(crate) enum Op {
     /// Stage / unstage the hunk of PATH that holds new-side LINE.
     StageHunk(String, u32),
     UnstageHunk(String, u32),
-    /// Push, then `gh pr create --fill`.
-    OpenPr,
+    /// Push, `gh pr create --fill`; the ledger's evidence section (empty: 0) below the body.
+    OpenPr(String),
     /// `gh pr merge --squash --auto` (merges when the checks pass).
     Merge,
     /// Stage / unstage these files.

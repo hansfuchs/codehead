@@ -5,7 +5,7 @@ use super::{
 impl Op {
     /// The step pushes commits.
     pub(crate) fn pushes(&self) -> bool {
-        matches!(self, Op::Push | Op::PushTo(_) | Op::OpenPr)
+        matches!(self, Op::Push | Op::PushTo(_) | Op::OpenPr(_))
     }
     pub(crate) fn label(&self) -> String {
         match self {
@@ -18,7 +18,7 @@ impl Op {
             Op::Abort => "rebase aborted".into(),
             Op::StageHunk(path, line) => format!("staged the hunk at {path}:{line}"),
             Op::UnstageHunk(path, line) => format!("unstaged the hunk at {path}:{line}"),
-            Op::OpenPr => "pull request opened".into(),
+            Op::OpenPr(_) => "pull request opened".into(),
             Op::Merge => "merge on green set".into(),
             Op::StageFiles(paths) => format!("staged {}", files_label(paths)),
             Op::UnstageFiles(paths) => format!("unstaged {}", files_label(paths)),
@@ -63,7 +63,7 @@ pub(crate) fn expected(
                 _ => Land::Unpushed(1),
             })
         }
-        Op::Push | Op::OpenPr if matches!(now, Some(Land::Unpushed(_))) => Some(Land::Unmerged),
+        Op::Push | Op::OpenPr(_) if matches!(now, Some(Land::Unpushed(_))) => Some(Land::Unmerged),
         _ => None,
     }
 }
@@ -127,28 +127,61 @@ pub(crate) fn run_op(dir: &Path, op: &Op) -> Result<String, String> {
         Op::Continue => git(dir, &["-c", "core.editor=true", "rebase", "--continue"]),
         Op::Abort => git(dir, &["rebase", "--abort"]),
         Op::StageHunk(path, line) | Op::UnstageHunk(path, line) => apply_hunk(dir, op, path, *line)?,
-        Op::OpenPr | Op::Merge => run_pull_request(dir, op)?,
+        Op::OpenPr(_) | Op::Merge => run_pull_request(dir, op)?,
     }
     .map(|_| op.label())
 }
 
 fn run_pull_request(dir: &Path, op: &Op) -> Result<Result<String, String>, String> {
-    if *op == Op::OpenPr {
-        git(dir, &["push", "-u", "origin", "HEAD"])?;
-    }
+    let evidence = match op {
+        Op::OpenPr(evidence) => {
+            git(dir, &["push", "-u", "origin", "HEAD"])?;
+            Some(evidence.as_str())
+        }
+        _ => None,
+    };
 
-    let args: &[&str] = if *op == Op::OpenPr {
+    let args: &[&str] = if evidence.is_some() {
         &["pr", "create", "--fill"]
     } else {
         &["pr", "merge", "--squash", "--auto"]
     };
 
-    let output = Command::new("gh")
+    let created = gh(dir, args, None)?;
+
+    // the ledger and the ship gate's overrides go below the body `--fill` wrote
+    if let (Ok(_), Some(evidence)) = (&created, evidence.filter(|evidence| !evidence.is_empty())) {
+        let body = gh(dir, &["pr", "view", "--json", "body", "-q", ".body"], None)?.unwrap_or_default();
+
+        gh(
+            dir,
+            &["pr", "edit", "--body-file", "-"],
+            Some(&format!("{}\n\n{evidence}", body.trim_end())),
+        )?
+        .map_err(|error| format!("PR opened, evidence not added: {error}"))?;
+    }
+
+    Ok(created)
+}
+
+/// `gh ARGS` in DIR, INPUT on stdin. Ok(Err): gh ran and failed (its 1st stderr line).
+fn gh(dir: &Path, args: &[&str], input: Option<&str>) -> Result<Result<String, String>, String> {
+    use std::io::Write;
+
+    let mut child = Command::new("gh")
         .current_dir(dir)
         .args(args)
-        .stdin(Stdio::null())
-        .output()
+        .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
         .map_err(|error| format!("gh: {error}"))?;
+
+    if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
+        let _ = stdin.write_all(text.as_bytes());
+    }
+
+    let output = child.wait_with_output().map_err(|error| format!("gh: {error}"))?;
 
     Ok(if output.status.success() {
         Ok(String::from_utf8_lossy(&output.stdout).into_owned())

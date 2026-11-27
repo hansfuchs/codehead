@@ -38,7 +38,11 @@ impl App {
         match output {
             crate::features::flows::Out::None => {}
             crate::features::flows::Out::Toast(text) => self.toast(text, false),
-            crate::features::flows::Out::Up => self.tabs_focus = true,
+            // ↑ from the editor's top: the settings' sub-tab bar
+            crate::features::flows::Out::Up => match &mut self.settings {
+                Some(settings) => settings.bar = true,
+                None => self.tabs_focus = true,
+            },
         }
     }
 

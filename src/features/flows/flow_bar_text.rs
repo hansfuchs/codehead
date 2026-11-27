@@ -35,6 +35,10 @@ pub(super) fn push_wait_and_switches(
             "  ⏸ loop max reached: answer below".to_string(),
             theme::fg(theme::pal().attention()).add_modifier(Modifier::BOLD),
         )),
+        Some(Wait::CheckMax) => spans.push(Span::styled(
+            "  ⏸ check failed 3 times: answer below".to_string(),
+            theme::fg(theme::pal().error()).add_modifier(Modifier::BOLD),
+        )),
         None => {}
     }
 

@@ -41,6 +41,7 @@ pub(super) fn test_view() -> View {
         ..Default::default()
     };
     view.loaded = Some(Instant::now());
+    view.evidence.gate_off = true;
 
     view
 }

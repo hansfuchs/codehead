@@ -14,6 +14,8 @@ fn waiting_bar(wait: Wait) -> FlowBar {
 
 #[test]
 fn a_loop_at_its_max_asks_1_more_round_or_move_on() {
+    crate::engine::flows::fixtures::install();
+
     let mut bar = waiting_bar(Wait::LoopMax);
     let ask = bar.wait_ask().unwrap();
 
@@ -37,6 +39,8 @@ fn a_loop_at_its_max_asks_1_more_round_or_move_on() {
 
 #[test]
 fn two_d_presses_remove_the_flow_x_does_not() {
+    crate::engine::flows::fixtures::install();
+
     let press = |bar: &mut FlowBar, key: char| bar.key(KeyEvent::new(KeyCode::Char(key), KeyModifiers::NONE));
     let mut bar = FlowBar::new("ada");
 

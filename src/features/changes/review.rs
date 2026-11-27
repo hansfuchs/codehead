@@ -118,7 +118,9 @@ pub(crate) fn parse(data: &Value, files: &[FileDiff]) -> Result<Vec<Finding>, St
 
 /// Review FILES of DIR with BY (blocking: run it on a thread). Stores the result for ID.
 pub(crate) fn run(id: &str, dir: &Path, files: &[FileDiff], by: &Runner) -> Result<Review, String> {
-    let (schema, prompt) = (schema(), prompt(files));
+    // the checks' findings first: the model judges what a linter cannot
+    let prompt = format!("{}{}", crate::engine::checks::review_section(id), prompt(files));
+    let schema = schema();
     let answer = side_jobs::ask(
         by,
         &Ask {

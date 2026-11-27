@@ -233,14 +233,20 @@ fn summary_view(view: &View) -> Line<'static> {
         "path order".to_string()
     };
 
-    Line::from(vec![
+    let mut spans = vec![
         Span::styled(format!(" {all} files · "), theme::muted()),
         Span::styled(format!("+{add}"), Style::default().fg(theme::pal().success())),
         Span::styled(format!(" −{del}"), Style::default().fg(theme::pal().error())),
+    ];
+
+    spans.extend(view.evidence.spans());
+    spans.extend([
         Span::styled(
             format!(" · {done}/{all} reviewed · {} · {order}", view.against()),
             theme::muted(),
         ),
         Span::styled(git_state(view), theme::accent()),
-    ])
+    ]);
+
+    Line::from(spans)
 }

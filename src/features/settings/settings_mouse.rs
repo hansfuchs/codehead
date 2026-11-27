@@ -117,5 +117,6 @@ fn mouse_settings(settings: &mut Settings, event: MouseEvent) -> Action {
             settings.shortcuts.mouse(event);
             Action::None
         }
+        Sub::Flows => Action::None,
     }
 }

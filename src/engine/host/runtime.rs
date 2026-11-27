@@ -70,12 +70,14 @@ fn new_host(thread: &store::Thread, htx: Sender<(String, Out)>) -> Host {
         kid: Kid::default(),
         kids_at: Instant::now(),
         told: HashMap::new(),
+        inputs: None,
         resume: thread.resume.clone().into_iter().collect(),
         models: HashMap::new(),
     }
 }
 
 fn restore_host(host: &mut Host, thread: &store::Thread, tx: &Sender<Input>) {
+    host.inputs = Some(tx.clone());
     catch_signals();
     host.close_open_turns();
 
@@ -122,6 +124,10 @@ fn receive_inputs(host: &mut Host, rx: &mpsc::Receiver<Input>, tx: &Sender<Input
             Ok(Input::Pull(ok, out)) => host.pull_done(ok, out),
             Ok(Input::Worktree(result)) => host.worktree_done(result, tx.clone()),
             Ok(Input::Gate(gate)) => host.open_gate(gate),
+            Ok(Input::Check(done)) => {
+                host.flow_check_done(done);
+                host.deliver_later();
+            }
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }

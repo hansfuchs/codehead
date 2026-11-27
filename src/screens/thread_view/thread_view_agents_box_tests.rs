@@ -39,6 +39,8 @@ fn screen(view: &mut View) -> String {
 
 #[test]
 fn tab_highlights_an_agent_and_its_menu_opens_above_it() {
+    crate::engine::flows::fixtures::install();
+
     let mut view = view("agentsbox-0000");
 
     view.prompt.input.set_text("draft");
@@ -85,6 +87,8 @@ fn tab_highlights_an_agent_and_its_menu_opens_above_it() {
 
 #[test]
 fn flow_opens_that_agents_flow_picker_and_sets_it_for_that_agent() {
+    crate::engine::flows::fixtures::install();
+
     let mut view = view("agentsbox-0001");
 
     key(&mut view, KeyCode::Tab, KeyModifiers::NONE);
@@ -98,7 +102,7 @@ fn flow_opens_that_agents_flow_picker_and_sets_it_for_that_agent() {
     assert!(text.contains("pick a flow for @zed"), "{text}");
 
     // a flow, then its start step: flow_set for zed
-    for character in "chore".chars() {
+    for character in "bug fix".chars() {
         key(&mut view, KeyCode::Char(character), KeyModifiers::NONE);
     }
 
@@ -114,12 +118,14 @@ fn flow_opens_that_agents_flow_picker_and_sets_it_for_that_agent() {
 
     assert_eq!(
         (op["flow"].as_str(), op["agent"].as_str()),
-        (Some("chore"), Some("zed"))
+        (Some("bug-fix"), Some("zed"))
     );
 }
 
 #[test]
 fn remove_asks_a_2nd_enter_and_replace_picks_an_agent_off_the_thread() {
+    crate::engine::flows::fixtures::install();
+
     let mut view = view("agentsbox-0002");
 
     key(&mut view, KeyCode::Tab, KeyModifiers::NONE);
@@ -169,6 +175,8 @@ fn remove_asks_a_2nd_enter_and_replace_picks_an_agent_off_the_thread() {
 /// ctrl+p: per agent of the thread 3 rows (flow, remove, replace with), the agents box's actions.
 #[test]
 fn the_menu_has_the_agents_box_actions_per_agent() {
+    crate::engine::flows::fixtures::install();
+
     let mut view = view("agentsbox-0004");
 
     view.open_menu();
@@ -230,6 +238,8 @@ fn the_menu_has_the_agents_box_actions_per_agent() {
 /// reply on a gate of a non-lead agent: the message goes to that agent, the gate stays.
 #[test]
 fn reply_on_a_gate_goes_to_the_waiting_agent() {
+    crate::engine::flows::fixtures::install();
+
     let mut view = view("agentsbox-0005");
 
     view.flowbars[1].state = Some(crate::engine::flows::run::FlowState {
@@ -275,6 +285,8 @@ fn reply_on_a_gate_goes_to_the_waiting_agent() {
 /// ctrl+f, then another view: the view gets the keys, 0 hidden search bar takes them.
 #[test]
 fn a_view_switch_takes_the_keys_from_the_search_bar() {
+    crate::engine::flows::fixtures::install();
+
     let mut view = view("agentsbox-0006");
 
     key(&mut view, KeyCode::Char('f'), KeyModifiers::CONTROL);
@@ -291,6 +303,8 @@ fn a_view_switch_takes_the_keys_from_the_search_bar() {
 /// The menu's agent rows keep their agent when the order changes before the pick.
 #[test]
 fn menu_agent_rows_keep_their_agent_after_a_join() {
+    crate::engine::flows::fixtures::install();
+
     let mut view = view("agentsbox-0007");
 
     view.open_menu();
@@ -309,6 +323,8 @@ fn menu_agent_rows_keep_their_agent_after_a_join() {
 
 #[test]
 fn ctrl_m_gives_the_prompt_back_from_the_search_bar_and_another_view() {
+    crate::engine::flows::fixtures::install();
+
     let mut view = view("agentsbox-0003");
 
     key(&mut view, KeyCode::Char('f'), KeyModifiers::CONTROL);
@@ -337,6 +353,8 @@ fn ctrl_m_gives_the_prompt_back_from_the_search_bar_and_another_view() {
 
 #[test]
 fn a_click_on_the_row_of_a_closed_flow_box_keeps_it_closed() {
+    crate::engine::flows::fixtures::install();
+
     let mut view = view("agentsbox-0005");
 
     view.open_flow("ada", false);
@@ -357,6 +375,8 @@ fn a_click_on_the_row_of_a_closed_flow_box_keeps_it_closed() {
 
 #[test]
 fn ctrl_o_and_a_click_expand_the_tokens_box_over_the_chat_and_esc_closes_it() {
+    crate::engine::flows::fixtures::install();
+
     let mut view = view("agentsbox-0006");
 
     view.cost_box.snap = Some(crate::features::cost::Snap::default());
@@ -407,6 +427,8 @@ fn ctrl_o_and_a_click_expand_the_tokens_box_over_the_chat_and_esc_closes_it() {
 
 #[test]
 fn ctrl_e_opens_every_tool_run_only_with_an_empty_prompt() {
+    crate::engine::flows::fixtures::install();
+
     let mut view = view("agentsbox-0007");
 
     key(&mut view, KeyCode::Char('e'), KeyModifiers::CONTROL);

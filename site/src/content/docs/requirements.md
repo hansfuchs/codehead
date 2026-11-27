@@ -60,6 +60,8 @@ yellow. See [Agents → Sandbox](/docs/concepts/agents/#sandbox).
   and runs `portless trust` once (its local CA in the OS trust store; may ask for your password).
 - **yazi**: the file browser (menu → yazi, files view `ctrl+.`); the install script installs it (brew,
   else `cargo binstall`).
+- **gitleaks**, **osv-scanner**: the ledger's secrets and deps checks; the install script installs
+  them (brew, else `go install`). Missing: the check is skipped.
 - **rtk**: filters tool output (tests, git, ls, …) before it reaches an agent's context: fewer
   tokens per tool call. The install script offers `rtk init` for each harness on PATH (`-g`,
   `--codex`, `--opencode`, `--agent cursor`, …); codehead calls the `rtk` binary, never bundles

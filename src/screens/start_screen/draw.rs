@@ -107,10 +107,7 @@ impl App {
         self.flows_area = Rect::default();
 
         if self.tab == Tab::Flows {
-            self.flows_area = area;
-            let active = !self.tabs_focus;
-
-            self.flows_tab.draw(frame, area, active);
+            self.draw_flows_sub(frame, area);
             return;
         }
 

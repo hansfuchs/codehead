@@ -74,7 +74,10 @@ pub(super) fn mouse_navigation(app: &mut App, event: MouseEvent, at: Position, d
         return true;
     }
 
-    if app.compose.screen == Screen::Pick && app.tab == Tab::Settings {
+    // the flows sub-tab: its bar row is the settings'
+    let settings_bar = app.tab == Tab::Flows && !app.flows_area.contains(at);
+
+    if app.compose.screen == Screen::Pick && (app.tab == Tab::Settings || settings_bar) {
         app.tabs_focus = false;
 
         let action = app
@@ -85,6 +88,7 @@ pub(super) fn mouse_navigation(app: &mut App, event: MouseEvent, at: Position, d
             });
 
         app.settings_action(action);
+        app.sync_settings_sub();
         return true;
     }
 

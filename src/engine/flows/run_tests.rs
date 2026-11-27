@@ -29,6 +29,8 @@ text = "report"
 
 #[test]
 fn gates_wait_and_outcomes_pick_the_edge() {
+    crate::engine::flows::fixtures::install();
+
     let (flow, nodes) = sample_flow();
     let mut state = FlowState::new(&flow, &Library::default(), 0, 0);
 
@@ -56,6 +58,8 @@ fn gates_wait_and_outcomes_pick_the_edge() {
 
 #[test]
 fn loops_go_back_until_max_then_wait() {
+    crate::engine::flows::fixtures::install();
+
     let (flow, nodes) = sample_flow();
     let mut state = FlowState::new(&flow, &Library::default(), 3, 0);
 
@@ -78,6 +82,8 @@ fn loops_go_back_until_max_then_wait() {
 
 #[test]
 fn step_messages_say_how_to_report() {
+    crate::engine::flows::fixtures::install();
+
     let (flow, nodes) = sample_flow();
     let state = FlowState::new(&flow, &Library::default(), 3, 0);
     let message = step_message("t", &nodes, 3, &state, Some("the task"));
@@ -93,6 +99,8 @@ fn step_messages_say_how_to_report() {
 /// An old `thread.json` flow: its role map is ignored, a `role` wait reads as 0 wait.
 #[test]
 fn an_old_state_with_roles_and_a_role_wait_loads() {
+    crate::engine::flows::fixtures::install();
+
     let state: FlowState = serde_json::from_str(r#"{"flow":"chore","title":"chore","node":1,"roles":{"lead":"ada","reviewer":"zed"},"wait":{"kind":"role","role":"reviewer"}}"#).unwrap();
 
     assert_eq!((state.node, state.wait), (1, None));
