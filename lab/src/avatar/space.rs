@@ -1,0 +1,293 @@
+//! Lab only: space bases. Stars, galaxies, planets, small bodies, spacecraft. Out after a look
+//! at 7x4: space telescope (a blob). Read at 7x4: a
+//! clear silhouette first; thin parts (jets, booms, rings) ≥ 0.07 thick.
+
+use super::kit::{cone, cylinder, ellipsoid, hash, len2, rbox, seg, sphere_dirs, torus};
+use super::sdf::V;
+use std::f32::consts::TAU;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Space {
+    Supernova,
+    Sun,
+    MilkyWay,
+    Comet,
+    Asteroid,
+    Moon,
+    BinaryStar,
+    RingNebula,
+    Quasar,
+    Satellite,
+    Station,
+    Rocket,
+    DysonRings,
+    Orrery,
+    GasGiant,
+    Magnetar,
+    RadioDish,
+    Probe,
+    Lander,
+    Capsule,
+    Sparkle,
+    Eclipse,
+    DomeBase,
+    PlanetMoon,
+}
+
+impl Space {
+    pub fn name(self) -> String {
+        match self {
+            Space::Supernova => "supernova",
+            Space::Sun => "sun, flares",
+            Space::MilkyWay => "milky way",
+            Space::Comet => "comet",
+            Space::Asteroid => "asteroid",
+            Space::Moon => "cratered moon",
+            Space::BinaryStar => "binary star",
+            Space::RingNebula => "ring nebula",
+            Space::Quasar => "quasar",
+            Space::Satellite => "satellite",
+            Space::Station => "ring station",
+            Space::Rocket => "rocket",
+            Space::DysonRings => "dyson rings",
+            Space::Orrery => "orrery",
+            Space::GasGiant => "gas giant",
+            Space::Magnetar => "magnetar",
+            Space::RadioDish => "radio dish",
+            Space::Probe => "deep space probe",
+            Space::Lander => "lander",
+            Space::Capsule => "capsule",
+            Space::Sparkle => "twinkling star",
+            Space::Eclipse => "eclipse corona",
+            Space::DomeBase => "lunar base",
+            Space::PlanetMoon => "planet and moon",
+        }
+        .to_string()
+    }
+
+    pub fn dist(self, p: V, t: f32) -> f32 {
+        match self {
+            Space::Supernova => {
+                // the shell of debris blows out, fades, starts again; the core stays
+                let age = (t * 0.3).fract();
+                let r = 0.35 + 0.7 * age;
+                let size = 0.16 * (1.0 - age * 0.6);
+                let mut d = p.len() - 0.2;
+                for (i, dir) in sphere_dirs(16).into_iter().enumerate() {
+                    let reach = r * (0.85 + 0.3 * hash(i as u64));
+                    d = d.min((p - dir * reach).len() - size);
+                }
+                d.min(torus(p.rot_x(0.5), r * 0.95, 0.05))
+            }
+            Space::Sun => {
+                let mut d = p.len() - 0.66;
+                for k in 0..3 {
+                    // a prominence: an arc that rises off the surface and falls back
+                    let a = k as f32 * TAU / 3.0 + 0.4;
+                    let lift = 0.2 + 0.12 * (t * 1.1 + k as f32 * 2.0).sin();
+                    let q = (p - V(a.cos(), 0.25 * (k as f32 - 1.0), a.sin()) * 0.66).rot_y(-a);
+                    d = d.min(torus(V(q.0, q.2, q.1), lift + 0.05, 0.06).max(-(p.len() - 0.66)));
+                }
+                d
+            }
+            Space::MilkyWay => {
+                // 2 tall arms over a thin disk: a swirl, face on; a small bulge
+                let r = len2(p.0, p.2);
+                let a = p.2.atan2(p.0);
+                let arm = (2.0 * a - 2.2 * r.max(0.05).ln() - t * 0.5).cos().max(0.0);
+                let h = 0.03 + 0.3 * arm * (1.0 - r / 1.1).max(0.0);
+                let disk = (p.1.abs() - h).max(r - 1.1).max(0.25 - arm.max((0.45 - r).max(0.0) * 4.0)) * 0.5;
+                disk.min(ellipsoid(p, V(0.26, 0.2, 0.26)))
+            }
+            Space::Comet => {
+                let nucleus = (p - V(0.55, 0.3, 0.0)).len() - 0.24;
+                // the dust tail: a widening plume away from the sun, it sways
+                let q = p - V(0.55, 0.3, 0.0);
+                let along = (-q.0 - q.1 * 0.5).max(0.0);
+                let sway = 0.08 * (t * 1.2 + along * 3.0).sin();
+                let tail = (len2(q.1 + along * 0.55 - sway, q.2) - (0.06 + 0.26 * along)).max(-q.0 - 1.6).max(q.0 - 0.1) * 0.7;
+                let ion = seg(p, V(0.55, 0.3, 0.0), V(-0.95, -0.25, 0.0)) - 0.05;
+                nucleus.min(tail).min(ion)
+            }
+            Space::Asteroid => {
+                let lumps = 0.11 * (p.0 * 3.1 + 1.0).sin() * (p.1 * 2.7).cos() + 0.07 * (p.2 * 4.3 + p.0 * 2.0).sin();
+                let rock = (ellipsoid(p, V(0.95, 0.62, 0.7)) + lumps) * 0.7;
+                rock.max(-((p - V(0.35, 0.45, 0.45)).len() - 0.25)).max(-((p - V(-0.5, 0.1, 0.5)).len() - 0.2))
+            }
+            Space::Moon => {
+                let mut d = p.len() - 0.88;
+                for (i, dir) in sphere_dirs(7).into_iter().enumerate() {
+                    let r = 0.16 + 0.12 * hash(i as u64 + 3);
+                    d = d.max(-((p - dir * (0.88 + r * 0.55)).len() - r));
+                }
+                d
+            }
+            Space::BinaryStar => {
+                let a = t * 1.3;
+                let (big, small) = (V(0.45 * a.cos(), 0.0, 0.45 * a.sin()), V(-0.62 * a.cos(), 0.0, -0.62 * a.sin()));
+                let stream = seg(p, big, small) - 0.07;
+                let disk = torus(p - small, 0.32, 0.05);
+                ((p - big).len() - 0.42).min((p - small).len() - 0.18).min(stream).min(disk)
+            }
+            Space::RingNebula => {
+                let shell = len2(len2(p.0, p.2) - 0.68, p.1 * 1.4) - 0.26 - 0.04 * (t * 1.2 + p.0 * 3.0).sin();
+                (shell * 0.8).min(p.len() - 0.1)
+            }
+            Space::Quasar => {
+                let r = len2(p.0, p.2);
+                let disk = (p.1.abs() - 0.07).max(0.22 - r).max(r - 0.95);
+                let jets = (r - 0.07 - 0.03 * (p.1 * 6.0 - t * 5.0).sin().abs()).max(p.1.abs() - 1.15);
+                disk.min(jets).min(p.len() - 0.18)
+            }
+            Space::Satellite => {
+                let body = rbox(p, V(0.24, 0.3, 0.24));
+                let panels = rbox(V(p.0.abs() - 0.72, p.1, p.2), V(0.42, 0.03, 0.22));
+                let struts = seg(V(p.0.abs(), p.1, p.2), V(0.24, 0.0, 0.0), V(0.3, 0.0, 0.0)) - 0.05;
+                let dish = (V(p.0, p.1 - 0.75, p.2).len() - 0.3).abs().max(0.55 - p.1).max(p.1 - 0.72) - 0.02;
+                body.min(panels).min(struts).min(dish.min(seg(p, V(0.0, 0.3, 0.0), V(0.0, 0.55, 0.0)) - 0.04))
+            }
+            Space::Station => {
+                let ring = torus(p, 0.85, 0.11);
+                let hub = cylinder(p, 0.2, 0.22);
+                let a = p.2.atan2(p.0);
+                let sector = TAU / 4.0;
+                let local = a.rem_euclid(sector) - sector / 2.0;
+                let r = len2(p.0, p.2);
+                let spoke = len2(r * local.sin(), p.1) - 0.05;
+                ring.min(hub).min(spoke.max(r - 0.85))
+            }
+            Space::Rocket => {
+                let body = cylinder(p - V(0.0, -0.05, 0.0), 0.2, 0.55);
+                let nose = cone(p - V(0.0, 0.5, 0.0), 0.2, 0.5);
+                let a = p.2.atan2(p.0);
+                let local = a.rem_euclid(TAU / 3.0) - TAU / 6.0;
+                let r = len2(p.0, p.2);
+                let fins = ((r * local.sin()).abs() - 0.03).max(r - 0.48).max(0.2 - r).max(p.1 + 0.55).max(-p.1 - 0.95);
+                let flame = cone(V(p.0, -(p.1 + 0.62), p.2), 0.15, 0.3 + 0.12 * (t * 9.0).sin().abs()).max(-(p.1 + 0.62) - 0.42);
+                body.min(nose).min(fins).min(flame)
+            }
+            Space::DysonRings => {
+                let mut d = p.len() - 0.3;
+                for (k, tilt) in [0.0f32, 0.8, 1.6, 2.4].iter().enumerate() {
+                    let spin = t * (0.6 + 0.2 * k as f32);
+                    d = d.min(torus(p.rot_y(*tilt).rot_x(1.2 + 0.2 * k as f32).rot_y(spin), 0.85, 0.05));
+                }
+                d
+            }
+            Space::Orrery => {
+                let mut d = p.len() - 0.26;
+                for (k, r) in [0.5f32, 0.78, 1.05].iter().enumerate() {
+                    let a = t * (1.6 - 0.4 * k as f32) + k as f32 * 2.0;
+                    d = d.min(torus(p, *r, 0.03)).min((p - V(r * a.cos(), 0.0, r * a.sin())).len() - (0.1 + 0.03 * k as f32));
+                }
+                d
+            }
+            Space::GasGiant => {
+                let bands = 0.035 * (p.1 * 9.0).sin().abs();
+                let storm = (p - V(0.45, -0.25, 0.6).norm() * 0.85).len() - 0.16;
+                ((p.len() - 0.85 + bands) * 0.9).max(-storm)
+            }
+            Space::Magnetar => {
+                let mut d = p.len() - 0.28;
+                for k in 0..4 {
+                    let q = p.rot_y(k as f32 * TAU / 8.0 + t * 0.4);
+                    // a field loop: a circle in a vertical plane through both poles
+                    d = d.min(len2(len2(q.0.abs() - 0.5, q.1) - 0.52, q.2) - 0.045);
+                }
+                d
+            }
+            Space::RadioDish => {
+                let q = (p - V(0.0, 0.25, 0.0)).rot_x(-0.6);
+                let bowl = ((q.1 - 0.55 * (q.0 * q.0 + q.2 * q.2)).abs() * 0.7 - 0.05).max(len2(q.0, q.2) - 0.8);
+                let feed = seg(q, V(0.0, 0.0, 0.0), V(0.0, 0.6, 0.0)) - 0.05;
+                let mount = seg(p, V(0.0, 0.2, 0.0), V(0.0, -0.8, 0.0)) - 0.1;
+                let base = cylinder(p - V(0.0, -0.9, 0.0), 0.45, 0.1);
+                bowl.min(feed).min(mount).min(base)
+            }
+            Space::Probe => {
+                let dish = ((p.1 - 0.5 - 0.35 * (p.0 * p.0 + p.2 * p.2)).abs() * 0.7 - 0.04).max(len2(p.0, p.2) - 0.65);
+                let bus = rbox(p - V(0.0, 0.25, 0.0), V(0.2, 0.15, 0.2));
+                let boom = seg(p, V(0.0, 0.15, 0.0), V(1.0, -0.7, 0.0)) - 0.04;
+                let rtg = seg(p, V(0.0, 0.15, 0.0), V(-0.75, -0.55, 0.3)) - 0.07;
+                dish.min(bus).min(boom).min(rtg)
+            }
+            Space::Lander => {
+                let body = rbox(p - V(0.0, 0.05, 0.0), V(0.38, 0.25, 0.38));
+                let top = cone(p - V(0.0, 0.3, 0.0), 0.32, 0.4);
+                let q = V(p.0.abs(), p.1, p.2.abs());
+                let legs = seg(q, V(0.3, -0.1, 0.3), V(0.72, -0.85, 0.72)) - 0.05;
+                let pads = cylinder(q - V(0.72, -0.88, 0.72), 0.13, 0.03);
+                body.min(top).min(legs).min(pads)
+            }
+            Space::Capsule => {
+                let shell = cone(p - V(0.0, -0.5, 0.0), 0.75, 1.5).max(p.1 - 0.45);
+                let shield = cylinder(p - V(0.0, -0.55, 0.0), 0.8, 0.06);
+                let window = (p - V(0.0, 0.0, 0.5)).len() - 0.12;
+                shell.max(-window).min(shield)
+            }
+            Space::Sparkle => {
+                // a 4 point star in the xy plane, it twinkles
+                let k = 1.0 + 0.15 * (t * 3.0).sin();
+                let (x, y) = (p.0.abs() / k, p.1.abs() / k);
+                let star = (x.sqrt() + y.sqrt() - 1.05_f32.sqrt()).max(p.2.abs() - 0.1 * (1.0 - (x + y) / 1.1).max(0.2));
+                (star * 0.5).min(p.len() - 0.16)
+            }
+            Space::Eclipse => {
+                // the dark disk, the corona: rays in the plane facing the camera
+                let mut d = p.len() - 0.55;
+                for i in 0..12 {
+                    let a = i as f32 * TAU / 12.0 + 0.1 * (t * 0.8).sin();
+                    let reach = 0.85 + 0.2 * ((i * 7) as f32).sin().abs();
+                    d = d.min(seg(p, V(0.55 * a.cos(), 0.55 * a.sin(), 0.0), V(reach * a.cos(), reach * a.sin(), 0.0)) - 0.06);
+                }
+                d
+            }
+            Space::DomeBase => {
+                let ground = cylinder(p - V(0.0, -0.75, 0.0), 1.05, 0.05);
+                let big = (p - V(-0.25, -0.7, 0.0)).len() - 0.55;
+                let small = (p - V(0.55, -0.7, 0.2)).len() - 0.32;
+                let tube = seg(p, V(-0.25, -0.55, 0.0), V(0.55, -0.55, 0.2)) - 0.1;
+                let mast = seg(p, V(-0.25, -0.15, 0.0), V(-0.25, 0.7, 0.0)) - 0.04;
+                let dish = (V(p.0 + 0.25, p.1 - 0.85, p.2).len() - 0.22).abs().max(0.8 - p.1) - 0.03;
+                ground.min(big.max(-0.7 - p.1)).min(small.max(-0.7 - p.1)).min(tube).min(mast).min(dish)
+            }
+            Space::PlanetMoon => {
+                let a = t * 1.1;
+                let moon = (p - V(1.0 * a.cos(), 0.25 * a.sin(), 1.0 * a.sin())).len() - 0.18;
+                (p.len() - 0.62).min(moon)
+            }
+        }
+    }
+}
+
+/// Every space base and its motions (geo motion names).
+pub fn bases() -> Vec<(Space, &'static [&'static str])> {
+    use Space::*;
+    vec![
+        (Supernova, &["tumble", "spin"]),
+        (Sun, &["spin", "wobble"]),
+        (MilkyWay, &["tumble", "wobble"]),
+        (Comet, &["wobble", "spin"]),
+        (Asteroid, &["tumble", "roll"]),
+        (Moon, &["spin", "tumble"]),
+        (BinaryStar, &["wobble", "tumble"]),
+        (RingNebula, &["tumble", "wobble"]),
+        (Quasar, &["tumble", "wobble"]),
+        (Satellite, &["tumble", "spin"]),
+        (Station, &["tumble", "roll"]),
+        (Rocket, &["wobble", "spin"]),
+        (DysonRings, &["tumble", "spin"]),
+        (Orrery, &["wobble", "tumble"]),
+        (GasGiant, &["spin", "wobble"]),
+        (Magnetar, &["tumble", "spin"]),
+        (RadioDish, &["spin", "wobble"]),
+        (Probe, &["tumble", "wobble"]),
+        (Lander, &["spin", "wobble"]),
+        (Capsule, &["wobble", "tumble"]),
+        (Sparkle, &["wobble", "spin"]),
+        (Eclipse, &["wobble", "spin"]),
+        (DomeBase, &["spin", "wobble"]),
+        (PlanetMoon, &["wobble", "tumble"]),
+    ]
+}
+

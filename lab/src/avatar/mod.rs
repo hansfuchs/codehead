@@ -10,13 +10,17 @@
 //! Spawn: spawn.rs, the agent forming out of braille goo on a 13x6 canvas.
 #![allow(dead_code)]
 
+pub mod bio;
+pub mod gems;
 pub mod geo;
+pub mod kit;
 pub mod glyph;
 pub mod glyphs;
 pub mod mono;
 pub mod novel;
 pub mod regi;
 pub mod sdf;
+pub mod space;
 pub mod spawn;
 
 use std::sync::OnceLock;
@@ -56,7 +60,7 @@ impl Cat {
     pub fn count(self) -> usize {
         match self {
             Cat::Regi => regi::all().len(),
-            Cat::Geo | Cat::GeoB => sdf::AVATARS.len() + geo::all().len() - 2,
+            Cat::Geo | Cat::GeoB => sdf::AVATARS.len() + geo::classic_len() - 2,
         }
     }
 
@@ -200,6 +204,28 @@ thread_local! {
 #[cfg(test)]
 pub fn freeze(t: Option<f32>) {
     FROZEN.with(|c| c.set(t));
+}
+
+/// Lab only: the shapes of FAMILY, in catalog order: geo starts with 4 of the 6 first solids
+/// (pyramid, torus, octahedron, corner), then every geo entry of the family.
+pub fn family(family: geo::Family) -> &'static [sdf::Shape] {
+    static LISTS: OnceLock<[Vec<sdf::Shape>; 3]> = OnceLock::new();
+    let lists = LISTS.get_or_init(|| {
+        [geo::Family::Geo, geo::Family::Bio, geo::Family::Space].map(|wanted| {
+            let first = if wanted == geo::Family::Geo { vec![sdf::AVATARS[0], sdf::AVATARS[1], sdf::AVATARS[2], sdf::AVATARS[5]] } else { Vec::new() };
+            let rest = geo::all().iter().enumerate().filter(|(_, g)| geo::family(g.base) == Some(wanted)).map(|(i, _)| sdf::Shape::Geo(i as u16));
+            first.into_iter().chain(rest).collect()
+        })
+    });
+    &lists[family as usize]
+}
+
+/// The name of SHAPE.
+pub fn shape_name(shape: sdf::Shape) -> String {
+    match shape {
+        sdf::Shape::Geo(i) => geo::all()[i as usize].name.clone(),
+        other => other.name().to_string(),
+    }
 }
 
 /// Gallery slot I: the 6 first solids (lab: 004-005 replaced by 2 new geo shapes), then the geo

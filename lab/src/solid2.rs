@@ -7,7 +7,7 @@
 //! - motion with holds: the turn eases into a readable pose every 1.6 s instead of a constant spin
 
 use crate::avatar::glyph::{Cell, Tint, bayer, color};
-use crate::avatar::sdf::{Px, V};
+use crate::avatar::sdf::{Px, Shape, V};
 use crate::avatar::{STATUSES, Status, geo_at, geo_view};
 
 const DW: usize = 14;
@@ -33,12 +33,17 @@ struct Dot {
     normal: V,
 }
 
-/// 7x4 cells of gallery avatar I (the geo category) at time T for status S (0..5).
+/// 7x4 cells of gallery avatar I (the classic geo category) at time T for status S (0..5).
 pub fn cells(i: usize, s: usize, t: f32, speed: f32) -> Vec<Cell> {
+    shape_cells(geo_at(i).0, i, s, t, speed)
+}
+
+/// 7x4 cells of SHAPE (gallery slot I seeds its phase) at time T for status S (0..5).
+pub fn shape_cells(shape: Shape, i: usize, s: usize, t: f32, speed: f32) -> Vec<Cell> {
     let status = STATUSES[s];
     let t = t * speed;
     let moving = matches!(status, Status::Working | Status::Thinking | Status::Idle);
-    let (view, opts) = geo_view(geo_at(i).0, status, if moving { hold(t) } else { t }, i as f32 * 1.7, 0);
+    let (view, opts) = geo_view(shape, status, if moving { hold(t) } else { t }, i as f32 * 1.7, 0);
     let breath = if status == Status::Thinking { 0.85 + 0.15 * (t * 1.3).sin() } else { 1.0 };
     let dots = sample(&view, opts.floor, opts.gain * breath);
     let on = lit(&dots);

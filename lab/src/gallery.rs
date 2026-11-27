@@ -3,7 +3,8 @@
 
 use std::cell::Cell as Shared;
 
-use crate::avatar::{Avatar, Cat, STATUSES};
+use crate::avatar::geo::Family;
+use crate::avatar::{Avatar, Cat, STATUSES, family, geo_view, glyph as avatar_glyph, shape_name};
 use crate::glyph::{BG, CORAL, Cell, INK, MUTED, mix};
 use crate::species::{self, Category};
 use crate::{blit, regi, spawn, write};
@@ -13,9 +14,17 @@ pub const STATUS_NAMES: [&str; 5] = ["working", "thinking", "idle", "blocked", "
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Source {
     Cat(Cat),
-    /// Lab only: GEO A drawn by solid2.rs.
-    Solid2,
+    /// Lab only: a family (geo, bio, space) in 1 of 3 renders.
+    Family(Family, Render),
     Species(Category),
+}
+
+/// How a family draws: GEO A (solid), solid2.rs, GEO B (outline).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Render {
+    Solid,
+    Solid2,
+    Outline,
 }
 
 /// The look filters of a gallery.
@@ -30,7 +39,7 @@ impl Source {
     pub fn count(self) -> usize {
         match self {
             Source::Cat(cat) => cat.count(),
-            Source::Solid2 => Cat::Geo.count(),
+            Source::Family(group, _) => family(group).len(),
             Source::Species(cat) => cat.all().len(),
         }
     }
@@ -39,7 +48,7 @@ impl Source {
     pub fn patterned(self) -> bool {
         match self {
             Source::Cat(cat) => cat == Cat::Regi,
-            Source::Solid2 => false,
+            Source::Family(..) => false,
             Source::Species(cat) => cat.patterned(),
         }
     }
@@ -47,7 +56,7 @@ impl Source {
     pub fn name(self, i: usize, look: Look) -> String {
         match self {
             Source::Cat(cat) => Avatar { cat, idx: i, eyes: look.eyes, speed: look.speed }.name(),
-            Source::Solid2 => Avatar { cat: Cat::Geo, idx: i, eyes: None, speed: look.speed }.name(),
+            Source::Family(group, _) => shape_name(family(group)[i]),
             Source::Species(cat) => {
                 let sp = &cat.all()[i];
                 let eyes = look.eyes.map(|k| regi::PATTERNS[k]).or(sp.pattern);
@@ -61,7 +70,14 @@ impl Source {
     pub fn cells(self, i: usize, s: usize, t: f32, look: Look) -> Vec<Cell> {
         match self {
             Source::Cat(cat) => Avatar { cat, idx: i, eyes: look.eyes, speed: look.speed }.cells(STATUSES[s], t),
-            Source::Solid2 => crate::solid2::cells(i, s, t, look.speed),
+            Source::Family(group, render) => {
+                let shape = family(group)[i];
+                if render == Render::Solid2 {
+                    return crate::solid2::shape_cells(shape, i, s, t, look.speed);
+                }
+                let (view, opts) = geo_view(shape, STATUSES[s], t * look.speed, i as f32 * 1.7, (t * 30.0) as usize);
+                if render == Render::Solid { avatar_glyph::render(&view, 7, 4, opts) } else { avatar_glyph::outline(&view, 7, 4, opts) }
+            }
             Source::Species(cat) => species::render(&cat.all()[i], s, t, look.eyes.map(|k| regi::PATTERNS[k]), look.palette),
         }
     }

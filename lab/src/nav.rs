@@ -12,6 +12,9 @@ const fn leaf(name: &'static str) -> Node {
     Node { name, kids: &[] }
 }
 
+/// The 3 renders of a family: GEO A, solid 2 (lab), GEO B.
+static RENDERS: [Node; 3] = [leaf("solid"), leaf("solid 2"), leaf("outline")];
+
 /// avatars: every avatar the app has, 1 sub tab per category, + experiments (new types).
 /// experiments: everything else; new stuff goes there.
 pub static TREE: Node = Node {
@@ -21,7 +24,9 @@ pub static TREE: Node = Node {
             name: "avatars",
             kids: &[
                 Node { name: "regi", kids: &[leaf("catalog"), leaf("float")] },
-                Node { name: "geo", kids: &[leaf("solid"), leaf("solid 2"), leaf("outline")] },
+                Node { name: "geo", kids: &RENDERS },
+                Node { name: "bio", kids: &RENDERS },
+                Node { name: "space", kids: &RENDERS },
                 Node { name: "experiments", kids: &[leaf("monolith"), leaf("frogs"), leaf("mushrooms")] },
             ],
         },

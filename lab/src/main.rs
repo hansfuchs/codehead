@@ -7,7 +7,7 @@
 //! just lab print shape 72 34                          # 1 moai frame as ANSI text (mode w h [yaw])
 //! ```
 //!
-//! Tabs: avatars (regi › catalog, float · geo › solid, solid 2, outline · experiments › monolith, frogs,
+//! Tabs: avatars (regi › catalog, float · geo, bio, space › solid, solid 2, outline · experiments › monolith, frogs,
 //! mushrooms) · experiments (loaders, monolith, big, tokens).
 //! Keys: ↑↓ row (tab bars, filters, page) · ←→ change the row · tab next page · s status · p spawn ·
 //! e eyes · f float speed · c colors · space pause · esc tabs · q quit
@@ -97,6 +97,7 @@ fn main() -> std::io::Result<()> {
         Some("page") => return Ok(print_page(rest)),
         Some("sprites") => return Ok(print_sprites(rest)),
         Some("geo-sheet") => return Ok(print_geo(rest)),
+        Some("family-sheet") => return Ok(print_family(rest)),
         _ => {}
     }
     let mut app = app::App::new();
@@ -157,6 +158,35 @@ fn print_geo(args: &[String]) {
                 let line: Vec<String> = frames.iter().map(|cells| cells[row * 7..row * 7 + 7].iter().map(|c| c.ch).collect()).collect();
                 println!("{}", line.join("  "));
             }
+        }
+    }
+}
+
+/// A family as frames (working, 4 per entry), 1 line per entry: family-sheet <geo|bio|space>
+/// <solid|solid2|outline> [from] [to].
+fn print_family(args: &[String]) {
+    use avatar::geo::Family;
+    use gallery::{Look, Render, Source};
+    let group = match args.first().map(String::as_str) {
+        Some("bio") => Family::Bio,
+        Some("space") => Family::Space,
+        _ => Family::Geo,
+    };
+    let render = match args.get(1).map(String::as_str) {
+        Some("solid") => Render::Solid,
+        Some("outline") => Render::Outline,
+        _ => Render::Solid2,
+    };
+    let source = Source::Family(group, render);
+    let from: usize = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(0);
+    let to: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(source.count());
+    let look = Look { eyes: None, speed: 1.0, palette: 1 };
+    for i in from..to.min(source.count()) {
+        println!("{:03} {}", i + 1, source.name(i, look));
+        let frames: Vec<Vec<Cell>> = (0..4).map(|k| source.cells(i, 0, k as f32 * 0.5, look)).collect();
+        for row in 0..4 {
+            let line: Vec<String> = frames.iter().map(|cells| cells[row * 7..row * 7 + 7].iter().map(|c| c.ch).collect()).collect();
+            println!("{}", line.join("  "));
         }
     }
 }

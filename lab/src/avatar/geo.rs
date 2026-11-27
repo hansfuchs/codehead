@@ -2,7 +2,10 @@
 //! tori, frames, stars, stacks, cuts) times a motion (spin, tumble, snap, twist, pulse, morph,
 //! slice, orbit, wobble). Each fits a sphere of radius ~1.15. Rendered in braille, 7x4 cells.
 
+use super::bio::{self, Bio};
+use super::gems::{self, Gem};
 use super::novel::{self, Novel};
+use super::space::{self, Space};
 use super::sdf::V;
 use std::f32::consts::{PI, TAU};
 
@@ -36,8 +39,11 @@ pub enum Base {
     Steps,
     Arch,
     Ring2,
-    /// Lab only: the new bases (novel.rs).
+    /// Lab only: the new bases (novel.rs, bio.rs, space.rs, gems.rs).
     Novel(Novel),
+    Bio(Bio),
+    Space(Space),
+    Gem(Gem),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -121,6 +127,9 @@ impl Base {
     pub fn dist(self, p: V, t: f32) -> f32 {
         match self {
             Base::Novel(novel) => novel.dist(p, t),
+            Base::Bio(bio) => bio.dist(p, t),
+            Base::Space(space) => space.dist(p, t),
+            Base::Gem(gem) => gem.dist(p, t),
             Base::Tetra => tetra(p, 0.5),
             Base::Cube => rbox(p, V(0.62, 0.62, 0.62), 0.02),
             Base::Octa => (p.0.abs() + p.1.abs() + p.2.abs() - 1.1) * 0.577,
@@ -248,6 +257,9 @@ impl Base {
             Base::Arch => "gate".into(),
             Base::Ring2 => "gimbal".into(),
             Base::Novel(novel) => novel.name(),
+            Base::Bio(bio) => bio.name(),
+            Base::Space(space) => space.name(),
+            Base::Gem(gem) => gem.name(),
         }
     }
 }
@@ -384,16 +396,51 @@ pub fn catalog() -> Vec<Geo> {
     for (base, m) in fresh {
         out.push(geo(out.len(), base, m));
     }
+    CLASSIC.set(out.len()).ok();
+    // lab only: the families bio, space and more geo (gems), after the classic catalog
+    let more = bio::bases().into_iter().flat_map(|(b, ms)| ms.iter().map(move |m| (Base::Bio(b), motion(m))));
+    let more = more.chain(space::bases().into_iter().flat_map(|(b, ms)| ms.iter().map(move |m| (Base::Space(b), motion(m)))));
+    let more = more.chain(gems::bases().into_iter().flat_map(|(b, ms)| ms.iter().map(move |m| (Base::Gem(b), motion(m)))));
+    for (base, m) in more {
+        out.push(geo(out.len(), base, m));
+    }
     out
+}
+
+/// The classic catalog's length (the website's ids live there; the families come after it).
+static CLASSIC: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+
+pub fn classic_len() -> usize {
+    all();
+    CLASSIC.get().copied().unwrap_or(0)
+}
+
+/// Lab only: the 3 avatar families.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Family {
+    Geo,
+    Bio,
+    Space,
+}
+
+/// The family of BASE (None: in no family; the crescent reads as a plain ball at 7x4).
+pub fn family(base: Base) -> Option<Family> {
+    use Novel::*;
+    Some(match base {
+        Base::Novel(Crescent) => return None,
+        Base::Bio(_) | Base::Novel(Dna | Virus | Phage | Jellyfish | Mitosis | Neuron) => Family::Bio,
+        Base::Space(_) | Base::Saturn | Base::Novel(BlackHole | Pulsar | Wormhole | Atom) => Family::Space,
+        _ => Family::Geo,
+    })
 }
 
 /// Geo indices the lab drops: 062, 076-081, 106-108 in the gallery (gallery = 6 + geo index + 1).
 const DROPPED: [usize; 10] = [55, 69, 70, 71, 72, 73, 74, 99, 100, 101];
 
 /// The 2 new geo entries that stand in the avatar slots 004-005 (monolith, hex pillar): the 2
-/// last entries of the catalog, out of the grid's tail.
+/// last entries of the classic catalog, out of the grid's tail.
 pub fn avatar_slots() -> [usize; 2] {
-    let n = all().len();
+    let n = classic_len();
     [n - 2, n - 1]
 }
 
