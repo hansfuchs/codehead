@@ -21,7 +21,10 @@ pub(super) fn shell(dir: &Path, command: &str) -> (String, i32) {
         .arg("-c")
         .arg(command)
         .current_dir(dir)
-        .env("PATH", crate::infra::pushlock::path_with_shim())
+        .env(
+            "PATH",
+            crate::infra::pushlock::path_with_shims(&crate::engine::build::current().map_or_default(|build| build.dir)),
+        )
         .stdin(std::process::Stdio::null())
         .stdout(writer)
         .stderr(stderr)

@@ -276,7 +276,12 @@ fn main() {
     }
 
     engine::trace("main");
-    crate::infra::pushlock::install();
+
+    // the build agents run (its dir made once), old builds 0 live host runs gone
+    if !crate::infra::shim_forward::sandboxed() {
+        engine::build::sweep(&engine::build::in_use());
+    }
+
     enable_artifacts();
     sub();
 

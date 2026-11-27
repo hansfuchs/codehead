@@ -22,6 +22,8 @@ fn test_host(id: String, harness_tx: Sender<(String, Out)>) -> Host {
     Host {
         id,
         exe: PathBuf::new(),
+        build: None,
+        build_checked: Instant::now(),
         sessions: HashMap::new(),
         asks: HashMap::new(),
         gates: HashMap::new(),

@@ -162,6 +162,7 @@ impl Host {
         }
 
         let _ = std::fs::remove_file(socket(&self.id));
+        let _ = std::fs::remove_file(crate::engine::build::marker(&self.id));
     }
 }
 

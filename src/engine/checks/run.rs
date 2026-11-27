@@ -44,7 +44,9 @@ pub(crate) fn shell(dir: &Path, line: &str, timeout: Duration) -> Result<Output,
 /// sandbox when on: a check runs the branch's code, the agent wrote it.
 pub(crate) fn low_priority(dir: &Path, program: &str) -> Command {
     let mut command = match crate::engine::sandbox_policy::for_checks(dir) {
-        Some((backend, policy)) => crate::infra::sandbox::command(&backend, &policy, "nice", &crate::engine::exe()),
+        Some((backend, policy)) => {
+            crate::infra::sandbox::command(&backend, &policy, "nice", &crate::engine::build::agent_exe())
+        }
         None => Command::new("nice"),
     };
 

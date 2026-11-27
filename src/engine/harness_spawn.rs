@@ -26,6 +26,14 @@ pub(crate) fn json_lines(reader: impl std::io::Read, mut handle: impl FnMut(Valu
         }
     }
 }
+/// The shims beside the build binary EXE (`engine::build`); 0 build dir: the current build's.
+fn shims_of(exe: &std::path::Path) -> std::path::PathBuf {
+    match exe.parent() {
+        Some(dir) if dir.join("git").exists() => dir.to_path_buf(),
+        _ => crate::engine::build::current().map_or_else(crate::engine::build::root, |build| build.dir),
+    }
+}
+
 /// Spawn options of a harness process: its own process group (a kill reaches its children), in
 /// the thread's OS sandbox when on (`engine::sandbox_policy`); the policy, if so.
 pub(crate) fn harness_command(
@@ -45,8 +53,9 @@ pub(crate) fn harness_command(
         .current_dir(spec.dir)
         .env("CODEHEAD_THREAD", spec.thread)
         .env("CODEHEAD_AGENT", &spec.agent.name)
-        // `git` through codehead's shim: 1 push per checkout at a time (crate::infra::pushlock)
-        .env("PATH", crate::infra::pushlock::path_with_shim())
+        // `git` through the shims of the host's build: 1 push per checkout at a time
+        // (crate::infra::pushlock)
+        .env("PATH", crate::infra::pushlock::path_with_shims(&shims_of(spec.exe)))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

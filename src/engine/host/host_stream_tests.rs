@@ -57,6 +57,7 @@ pub(crate) fn a_sandboxed_git_config_change_waits_for_the_owner_then_runs() {
 
     std::fs::create_dir_all(&repo).unwrap();
     std::process::Command::new("git")
+        .env_remove(crate::infra::sandbox::MARK)
         .current_dir(&repo)
         .args(["init", "-q"])
         .status()
@@ -91,6 +92,7 @@ pub(crate) fn a_sandboxed_git_config_change_waits_for_the_owner_then_runs() {
     BufReader::new(client).read_line(&mut line).unwrap();
     let reply: Value = serde_json::from_str(&line).unwrap();
     let value = std::process::Command::new("git")
+        .env_remove(crate::infra::sandbox::MARK)
         .current_dir(&repo)
         .args(["config", "core.sshCommand"])
         .output()

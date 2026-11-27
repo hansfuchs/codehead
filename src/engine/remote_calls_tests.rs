@@ -60,6 +60,7 @@ fn a_call_must_run_in_a_checkout_of_the_thread() {
 
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
+        .env_remove(crate::infra::sandbox::MARK)
         .current_dir(dir)
         .args([
             "-c",

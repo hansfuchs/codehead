@@ -11,9 +11,10 @@ pub(crate) const GIT: [&str; 6] = ["push", "fetch", "pull", "ls-remote", "config
 /// gh commands that run in the host (the rest: 0 token in the sandbox, gh says so).
 pub(crate) const GH: [&str; 8] = ["pr", "issue", "run", "workflow", "search", "repo", "release", "api"];
 
-/// This process runs in codehead's sandbox.
+/// This process runs in codehead's sandbox. Tests: never (checks run inside a sandbox, a
+/// test must behave the same in it as outside).
 pub(crate) fn sandboxed() -> bool {
-    std::env::var_os(crate::infra::sandbox::MARK).is_some_and(|value| !value.is_empty())
+    !cfg!(test) && std::env::var_os(crate::infra::sandbox::MARK).is_some_and(|value| !value.is_empty())
 }
 
 /// TOOL's subcommand SUB goes to the host.

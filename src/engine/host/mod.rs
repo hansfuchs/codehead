@@ -89,7 +89,13 @@ struct Live {
 
 struct Host {
     id: String,
+    /// The codehead binary of the host's build (`engine::build`): its agents' MCP servers,
+    /// shims and proxy bridge run it.
     exe: PathBuf,
+    /// The build the host runs, the last look for a newer one (`poll_host`: idle on an older
+    /// build, the host ends; the next message starts it on the newest).
+    build: Option<String>,
+    build_checked: Instant,
     sessions: HashMap<String, Live>,
     /// Open asks: request id → (agent, request).
     asks: HashMap<String, (String, Value)>,

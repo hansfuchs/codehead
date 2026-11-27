@@ -23,6 +23,7 @@ impl Host {
             "reload" => command_reload(request, self),
             "compact" => self.compact_cmd(request),
             "status" => command_status(request, self),
+            "tool" => command_tool(request, self),
             "stop" => Ok(command_stop(self)),
             // a sub-thread of this thread started (the view made it): its agents' messages wait
             "sub_start" => command_sub_start(request, self),
@@ -411,6 +412,18 @@ fn command_status(request: &Value, host: &mut Host) -> Result<Value, String> {
         },
     );
     Ok(json!({}))
+}
+
+/// A tool call of a sandboxed agent's MCP server that writes codehead's records.
+fn command_tool(request: &Value, host: &mut Host) -> Result<Value, String> {
+    let text = crate::engine::mcp::call(
+        &host.id,
+        &request_text(request, "agent"),
+        &request_text(request, "name"),
+        &request["args"],
+    )?;
+
+    Ok(json!({"text": text}))
 }
 
 fn command_stop(host: &mut Host) -> serde_json::Value {

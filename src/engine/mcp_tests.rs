@@ -150,3 +150,13 @@ fn a_continued_thread_or_a_named_thread_gets_thread_read() {
             .contains("no thread")
     );
 }
+
+#[test]
+fn ops_that_write_records_go_to_the_host_from_a_sandbox() {
+    assert!(writes_records("thread", "title"));
+    assert!(writes_records("projects", "set"));
+    assert!(writes_records("review", "comment"));
+    assert!(!writes_records("thread", "status"));
+    assert!(!writes_records("review", "list"));
+    assert!(!writes_records("workers", ""));
+}

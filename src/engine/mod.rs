@@ -10,6 +10,7 @@
 //! - `servers`: the MCP servers codehead owns and connects to every harness.
 
 pub(crate) mod acp;
+pub(crate) mod build;
 pub(crate) mod checkouts;
 pub(crate) mod checks;
 pub(crate) mod client;

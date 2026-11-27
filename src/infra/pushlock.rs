@@ -115,41 +115,21 @@ pub(crate) fn busy_text(holder: &Holder) -> String {
     format!("a push of this thread runs ({}): wait for it to end", holder.by)
 }
 
-/// The shim's dir: put first on PATH, its `git` is codehead.
-pub(crate) fn shim_dir() -> PathBuf {
-    crate::engine::data_dir().join("shim")
+/// DIR holds codehead's shims: a build dir (`engine::build`), or the 1 shim dir of older
+/// codehead versions.
+fn shim_like(dir: &Path) -> bool {
+    dir.parent() == Some(crate::engine::build::root().as_path()) || dir == crate::engine::data_dir().join("shim")
 }
 
-/// The shims in place: `<shim dir>/git` and `<shim dir>/gh` → this binary (a new binary after
-/// an update: the links follow).
-pub(crate) fn install() {
-    let Ok(exe) = std::env::current_exe() else { return };
-    let dir = shim_dir();
+/// PATH with SHIMS first (a build dir: its `git` and `gh` are codehead), 0 other shim dir.
+pub(crate) fn path_with_shims(shims: &Path) -> OsString {
+    let rest: Vec<PathBuf> = std::env::var_os("PATH").map_or_default(|paths| {
+        std::env::split_paths(&paths)
+            .filter(|entry| !shim_like(entry))
+            .collect()
+    });
 
-    for name in ["git", "gh"] {
-        let link = dir.join(name);
-
-        if std::fs::read_link(&link).is_ok_and(|target| target == exe) {
-            continue;
-        }
-
-        let _ = std::fs::create_dir_all(&dir);
-        let tmp = dir.join(format!(".{name}-{}", std::process::id()));
-        let _ = std::fs::remove_file(&tmp);
-
-        if std::os::unix::fs::symlink(&exe, &tmp).is_ok() {
-            let _ = std::fs::rename(&tmp, &link);
-        }
-    }
-}
-
-/// PATH with the shim's dir first (once).
-pub(crate) fn path_with_shim() -> OsString {
-    let dir = shim_dir();
-    let rest: Vec<PathBuf> = std::env::var_os("PATH")
-        .map_or_default(|paths| std::env::split_paths(&paths).filter(|entry| *entry != dir).collect());
-
-    std::env::join_paths(std::iter::once(dir).chain(rest)).unwrap_or_default()
+    std::env::join_paths(std::iter::once(shims.to_path_buf()).chain(rest)).unwrap_or_default()
 }
 
 /// The real git: the 1st `git` on PATH that is no codehead shim.
@@ -170,11 +150,10 @@ pub(crate) fn git_bin() -> PathBuf {
 /// The 1st BIN on PATH that is no codehead shim (this one's or another codehead's).
 pub(crate) fn real_bin(bin: &str) -> Option<PathBuf> {
     let me = std::env::current_exe().ok().and_then(|exe| exe.canonicalize().ok());
-    let shim = shim_dir();
     let path = std::env::var_os("PATH")?;
 
     std::env::split_paths(&path)
-        .filter(|dir| *dir != shim)
+        .filter(|dir| !shim_like(dir))
         .map(|dir| dir.join(bin))
         .find(|candidate| {
             let resolved = candidate.canonicalize().ok();
@@ -183,7 +162,8 @@ pub(crate) fn real_bin(bin: &str) -> Option<PathBuf> {
             let shim_of_codehead = resolved
                 .as_deref()
                 .and_then(Path::file_name)
-                .is_some_and(|name| name == "codehead");
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name == "codehead" || name.starts_with("codehead-"));
 
             resolved.is_some()
                 && resolved != me

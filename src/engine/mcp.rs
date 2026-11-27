@@ -33,8 +33,19 @@ pub(crate) fn schema_bytes(groups: &[&str]) -> usize {
     tools(Some(&groups)).to_string().len()
 }
 
-fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Result<String, String> {
+/// Tool NAME with ARGS of AGENT on THREAD. Inside the sandbox the ops that write codehead's
+/// records (read only there) run in the thread's host (`tool` command).
+pub(crate) fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Result<String, String> {
     let op = args["op"].as_str().unwrap_or_default();
+
+    if crate::infra::shim_forward::sandboxed() && writes_records(name, op) {
+        let reply = client::send(
+            thread,
+            &json!({"op": "tool", "agent": agent, "name": name, "args": args}),
+        )?;
+
+        return Ok(reply["text"].as_str().unwrap_or_default().to_string());
+    }
 
     match (name, op) {
         ("send", _) => send_message(thread, agent, args),
@@ -86,6 +97,14 @@ fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Result<String, S
         ("thread" | "review" | "flow" | "stash", _) => Err(format!("{name}: unknown op `{op}`")),
         _ => Err(format!("unknown tool {name}")),
     }
+}
+
+/// Tool NAME's op OP writes codehead's records (titles, projects, checks, comments, stashes).
+fn writes_records(name: &str, op: &str) -> bool {
+    matches!(
+        (name, op),
+        ("thread", "title" | "checks") | ("projects" | "stash", _) | ("review", "comment" | "resolve" | "reply")
+    )
 }
 
 /// The `flow` op step reply for the agent: the next step's text, a handoff, a wait, the end.

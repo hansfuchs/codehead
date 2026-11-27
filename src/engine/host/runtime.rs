@@ -40,6 +40,13 @@ pub(crate) fn run(id: &str) -> ! {
 
     let mut host = new_host(&thread, htx);
 
+    // the build this host runs: a sweep keeps its dir while the host lives
+    if let Some(build) = &host.build {
+        let _ = std::fs::write(crate::engine::build::marker(&host.id), build);
+    }
+
+    crate::engine::build::sweep(&crate::engine::build::in_use());
+
     restore_host(&mut host, &thread, &tx);
     receive_inputs(&mut host, &rx, &tx);
     host.stop();
@@ -49,9 +56,15 @@ pub(crate) fn run(id: &str) -> ! {
 }
 
 fn new_host(thread: &store::Thread, htx: Sender<(String, Out)>) -> Host {
+    let build = crate::engine::build::current();
+
     Host {
         id: thread.id.clone(),
-        exe: crate::engine::exe(),
+        exe: build
+            .as_ref()
+            .map_or_else(crate::engine::exe, crate::engine::build::Build::exe),
+        build: build.map(|build| build.id),
+        build_checked: Instant::now(),
         sessions: HashMap::new(),
         asks: HashMap::new(),
         gates: HashMap::new(),
@@ -147,6 +160,23 @@ fn receive_inputs(host: &mut Host, rx: &mpsc::Receiver<Input>, tx: &Sender<Input
     }
 }
 
+/// A newer build than the host's is on disk (looked at every 10 s), and 0 monitor or
+/// background command runs: the host can end for it.
+fn newer_build(host: &mut Host) -> bool {
+    if host.build_checked.elapsed() < Duration::from_secs(10) {
+        return false;
+    }
+
+    host.build_checked = Instant::now();
+
+    let Some(build) = &host.build else {
+        return false;
+    };
+
+    crate::engine::build::outdated(build)
+        && !crate::domain::monitors::watching(&host.id, &host.sessions.keys().cloned().collect::<Vec<_>>())
+}
+
 fn relay_harness(rx: mpsc::Receiver<(String, Out)>, input_tx: &Sender<Input>) {
     for (agent, output) in rx {
         if input_tx.send(Input::Harness(agent, output)).is_err() {
@@ -183,14 +213,22 @@ fn poll_host(host: &mut Host) -> bool {
     let busy = host.sessions.values().any(|live| live.busy);
 
     // running subagents keep the host (and their harness process) alive; a resume waits too
-    if !busy
+    let quiet = !busy
         && !host.subagents.any()
         && !host.setup_running
         && host.asks.is_empty()
         && host.resume.is_empty()
-        && host.last.elapsed() >= IDLE
-        && !host.has_kids()
-    {
+        && !host.has_kids();
+
+    if quiet && newer_build(host) {
+        eprintln!(
+            "codehead host {}: a newer build: ends, the next message starts it",
+            host.id
+        );
+        return false;
+    }
+
+    if quiet && host.last.elapsed() >= IDLE {
         // a monitor or background command runs: the host (and its harness) stays
         if !crate::domain::monitors::watching(&host.id, &host.sessions.keys().cloned().collect::<Vec<_>>()) {
             return false;
