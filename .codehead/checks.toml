@@ -1,0 +1,8 @@
+# codehead runs these after each agent turn that changes files, and on the base.
+# Exit code 0 = pass. Empty = this repo has 0 such check. Ship stays blocked on a red one.
+[checks]
+test = "cargo test --locked"
+lint = "cargo clippy --all-targets --locked -- -D warnings"
+types = ""
+format = "cargo fmt --check"
+timeout = 30 # minutes per command
