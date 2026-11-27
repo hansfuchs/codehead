@@ -201,7 +201,7 @@ fn run(
     stdin: Option<&str>,
 ) -> Result<String, (i32, String, String)> {
     use std::io::Write;
-    let mut command = Command::new("git");
+    let mut command = Command::new(crate::infra::pushlock::git_bin());
 
     command
         .arg("-C")

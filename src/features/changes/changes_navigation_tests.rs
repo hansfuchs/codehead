@@ -54,15 +54,15 @@ fn e_opens_the_line_under_the_cursor() {
 
     view.selection_state.sel.clear();
 
-    // j: the next box head
+    // ctrl+↓: the next box head
     view.at = view.layout.rows.iter().position(|row| row.head).unwrap();
-    view.key(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE));
+    view.key(KeyEvent::new(KeyCode::Down, KeyModifiers::CONTROL));
 
     assert!(view.layout.rows[view.at].head && view.changes.files[view.layout.rows[view.at].file].path == "new.rs");
 }
 
 #[test]
-fn arrows_go_1_line_j_k_and_ctrl_arrows_1_file_the_box_border_lights_up() {
+fn arrows_go_1_line_j_k_1_hunk_ctrl_arrows_1_file_the_box_border_lights_up() {
     let mut view = view(parse(DIFF));
     let text = screen(&mut view, 100, 30);
 
@@ -95,15 +95,18 @@ fn arrows_go_1_line_j_k_and_ctrl_arrows_1_file_the_box_border_lights_up() {
     assert_eq!(buf[(0, head as u16 + 1)].fg, theme::pal().accent);
     assert_ne!(buf[(0, next as u16 + 1)].fg, theme::pal().accent);
 
+    // j k: 1 hunk (src/a.rs has 1: j goes on to the next box)
     press(&mut view, KeyCode::Char('j'));
     let after_j = screen(&mut view, 100, 30);
 
-    assert!(after_j[next].ends_with('▌'), "j: 1 file down: {after_j:#?}");
+    assert!(after_j[next].ends_with('▌'), "j: the next hunk: {after_j:#?}");
 
     press(&mut view, KeyCode::Char('k'));
     let after_k = screen(&mut view, 100, 30);
 
-    assert!(after_k[head].ends_with('▌'), "k: 1 file up: {after_k:#?}");
+    assert!(after_k[head + 1].ends_with('▌'), "k: the hunk before: {after_k:#?}");
+
+    press(&mut view, KeyCode::Char('k'));
 
     view.key(KeyEvent::new(KeyCode::Down, KeyModifiers::CONTROL));
     let after_ctrl_down = screen(&mut view, 100, 30);
@@ -414,4 +417,48 @@ fn a_mouse_drag_selects_the_lines_it_passes() {
     view.mouse(event(MouseEventKind::Up(MouseButton::Right), last));
 
     assert!(view.selection_state.sel.is_empty());
+}
+
+/// v on a hunk: that hunk reviewed (✓ on its head), the file not yet; v on its last hunk: the
+/// whole file reviewed.
+#[test]
+fn v_on_a_hunk_reviews_the_hunk_the_last_one_the_file() {
+    let two = "diff --git a/src/b.rs b/src/b.rs
+--- a/src/b.rs
++++ b/src/b.rs
+@@ -1,3 +1,3 @@ fn one() {
+ let a = 1;
+-let b = 2;
++let b = 3;
+@@ -20,3 +20,3 @@ fn two() {
+ let c = 1;
+-let d = 2;
++let d = 4;
+";
+    let mut view = view(parse(two));
+
+    view.build(100);
+    let first = view.layout.rows.iter().position(|row| row.hunk).unwrap();
+
+    view.at = first;
+    press(&mut view, KeyCode::Char('v'));
+    let file = view.changes.files[0].clone();
+
+    assert!(view.hunk_reviewed(&file, 0) && !view.hunk_reviewed(&file, 1));
+    assert!(!view.is_reviewed(&file), "1 of 2 hunks: the file not yet");
+    assert!(
+        screen(&mut view, 100, 30)
+            .iter()
+            .any(|line| line.contains("✓ fn one()"))
+    );
+
+    let second = view.layout.rows.iter().rposition(|row| row.hunk).unwrap();
+
+    view.at = second;
+    press(&mut view, KeyCode::Char('v'));
+
+    assert!(
+        view.is_reviewed(&view.changes.files[0].clone()),
+        "every hunk: the file reviewed"
+    );
 }

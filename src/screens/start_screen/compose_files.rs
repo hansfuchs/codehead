@@ -5,13 +5,64 @@
 use super::{App, Field, Frame, KeyCode, KeyEvent, MouseEvent, Position, Rect, Screen};
 use crate::features::files::{Act, View};
 
+/// From this width the task's files show right of the task, always (narrower: a tab of their own).
+pub(super) const WIDE_TASK: u16 = 200;
+
+/// AREA of the task on a wide screen: the task left (3/5, min. 100 columns), the files right.
+pub(super) fn split_task(area: Rect) -> Option<(Rect, Rect)> {
+    if area.width < WIDE_TASK {
+        return None;
+    }
+
+    let form = (area.width * 3 / 5).max(100);
+    let gap = 2;
+    let task = Rect { width: form, ..area };
+    let side = Rect {
+        x: area.x + form + gap,
+        width: area.width.saturating_sub(form + gap),
+        ..area
+    };
+
+    Some((task, side))
+}
+
 impl App {
-    /// The files tab of the task opens (its attachments as the list).
+    /// The files tab of the task opens (its attachments as the list), with the keys.
     pub(super) fn open_compose_files(&mut self) {
-        let mut view = View::attachments(&self.cfg.cwd);
+        let mut view = self
+            .compose
+            .side_files
+            .take()
+            .unwrap_or_else(|| View::attachments(&self.cfg.cwd));
 
         view.set_attached(&self.compose.files);
         self.compose.attachments = Some(view);
+    }
+
+    /// The files tab gives the keys back to the task (a wide screen: its pane stays in view).
+    pub(super) fn close_compose_files(&mut self) {
+        self.compose.side_files = self.compose.attachments.take();
+        self.compose.field = Field::Drafts;
+    }
+
+    /// A wide screen: the files pane right of the task, the keys on it or on the task.
+    pub(super) fn draw_compose_side(&mut self, frame: &mut Frame, area: Rect) {
+        let files = self.compose.files.clone();
+        let cwd = self.cfg.cwd.clone();
+        let focused = self.compose.attachments.is_some();
+
+        let view = match self.compose.attachments.as_mut() {
+            Some(view) => view,
+            None => self.compose.side_files.get_or_insert_with(|| View::attachments(&cwd)),
+        };
+
+        view.set_attached(&files);
+        view.poll();
+        view.draw(frame, area);
+
+        if !focused {
+            crate::ui::theme::dim(frame.buffer_mut(), area);
+        }
     }
 
     /// The task's files tab open.
@@ -41,8 +92,7 @@ impl App {
         };
 
         if key.code == KeyCode::Esc && key.modifiers.is_empty() && !view.typing() {
-            self.compose.attachments = None;
-            self.compose.field = Field::Drafts;
+            self.close_compose_files();
             return true;
         }
 
@@ -64,8 +114,11 @@ impl App {
             return false;
         }
 
-        // the drafts row (its files button: back to the task) and the tabs row: their own clicks
-        if at.y < self.preview.regions.attachments_area.y {
+        // the drafts row (its files button: back to the task) and the tabs row: their own clicks;
+        // a wide screen: the task left of the files pane, its own clicks too
+        let pane = self.preview.regions.attachments_area;
+
+        if at.y < pane.y || at.x < pane.x {
             return false;
         }
 
@@ -73,6 +126,18 @@ impl App {
             view.mouse(event);
         }
 
+        true
+    }
+
+    /// A click on the wide screen's idle files pane: the files take the keys. True: it took it.
+    pub(super) fn compose_side_click(&mut self, at: Position) -> bool {
+        let pane = self.preview.regions.attachments_area;
+
+        if self.compose.screen != Screen::Compose || self.compose.attachments.is_some() || !pane.contains(at) {
+            return false;
+        }
+
+        self.open_compose_files();
         true
     }
 }
@@ -84,7 +149,7 @@ fn compose_files_act(app: &mut App, act: Act) {
         Act::Prompt(path) => {
             let shown = super::tilde(&path.display().to_string());
 
-            app.compose.attachments = None;
+            app.compose.side_files = app.compose.attachments.take();
             app.compose.field = Field::Prompt;
             app.compose.prompt.insert(&format!("{shown} "));
             app.toast(format!("in the prompt: {shown}"), false);

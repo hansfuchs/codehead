@@ -27,6 +27,13 @@ fn agent(name: &str) -> Agent {
     }
 }
 
+/// MENU on its quick tab (it opens on the threads tab).
+fn on_quick(mut menu: Menu) -> Menu {
+    menu.tab = Tab::Quick;
+    menu.level = Level::Body;
+    menu
+}
+
 fn menu() -> Menu {
     let items = vec![Item {
         label: "keys".into(),
@@ -47,16 +54,29 @@ fn menu() -> Menu {
 fn tabs_cycle_and_esc_closes() {
     let mut menu = menu();
 
-    assert_eq!(menu.tab, Tab::Quick);
+    // the switcher first: the list has the keys, its cursor on the previous thread
+    assert_eq!((menu.tab, menu.level), (Tab::Threads, Level::Body));
+    assert_eq!(menu.list.current().map(|card| card.id.as_str()), Some("t2"));
 
-    menu.key(key_event(KeyCode::Right));
+    // the menu key again: the next tab, and on to the threads tab again
+    let menu_key = KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL);
 
-    assert_eq!((menu.tab, menu.level), (Tab::Threads, Level::Bar));
+    menu.key(menu_key);
+
+    assert_eq!((menu.tab, menu.level), (Tab::Quick, Level::Body));
+
+    for _ in 0..3 {
+        menu.key(menu_key);
+    }
+
+    assert_eq!(menu.tab, Tab::Threads);
+
+    menu.level = Level::Bar;
 
     // the tab bar keeps the keys: ←→ walk past the tabs with a tab group
     menu.key(key_event(KeyCode::Right));
 
-    assert_eq!(menu.tab, Tab::Merge);
+    assert_eq!(menu.tab, Tab::Quick);
 
     menu.key(key_event(KeyCode::Left));
 
@@ -104,6 +124,7 @@ fn assert_tabs_close(mut menu: Menu) {
     assert_eq!(menu.level, Level::Bar);
 
     menu.key(key_event(KeyCode::Right));
+    menu.key(key_event(KeyCode::Right));
 
     assert_eq!(menu.tab, Tab::Merge);
 
@@ -142,17 +163,17 @@ fn assert_tabs_close(mut menu: Menu) {
     // 0 agents tab, 0 tokens tab (the tokens box of the thread view, ctrl+o, has them) (the agents box of the thread view, tab, has their actions)
     menu.key(key_event(KeyCode::Right));
 
-    assert_eq!(menu.tab, Tab::Quick);
+    assert_eq!(menu.tab, Tab::Threads);
 
     menu.key(key_event(KeyCode::Left));
 
     assert_eq!(menu.tab, Tab::Search);
     assert_eq!(menu.key(key_event(KeyCode::Esc)), Action::Close);
 
-    // the menu key closes it too; tab: the next region (0 close)
+    // the menu key: the next tab (0 close); tab: the next region (0 close)
     assert_eq!(
         menu.key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL)),
-        Action::Close
+        Action::None
     );
     assert_ne!(menu.key(key_event(KeyCode::Tab)), Action::Close);
 }
@@ -178,7 +199,7 @@ fn a_command_palette_below_the_header_centered_on_wide_screens() {
 
 #[test]
 fn quick_commands_run() {
-    let mut menu = menu();
+    let mut menu = on_quick(menu());
 
     assert_eq!(menu.key(key_event(KeyCode::Enter)), Action::Home(Home::New));
 
@@ -221,7 +242,7 @@ fn quick_commands_run() {
 #[test]
 fn search_finds_messages_moves_and_jumps() {
     use crate::domain::search::Msg;
-    let mut menu = menu();
+    let mut menu = on_quick(menu());
 
     // f: the search tab, its filter takes every letter (f too)
     menu.key(key_event(KeyCode::Char('f')));
@@ -294,7 +315,7 @@ fn live_cards_keep_the_cursor_on_its_thread() {
 #[test]
 fn live_messages_keep_the_cursor_on_its_message() {
     use crate::domain::search::Msg;
-    let mut menu = menu();
+    let mut menu = on_quick(menu());
 
     menu.key(key_event(KeyCode::Char('f')));
     menu.set_msgs(vec![
@@ -331,12 +352,12 @@ fn live_quick_items_keep_the_cursor_on_its_command() {
         id,
         section: "agents",
     };
-    let mut menu = Menu::new(
+    let mut menu = on_quick(Menu::new(
         vec![item("@a: flow (0 flow)", 100), item("@b: flow (0 flow)", 103)],
         None,
         Vec::new(),
         vec![card("t1", "a")],
-    );
+    ));
 
     for _ in 0..5 {
         menu.key(key_event(KeyCode::Down));
@@ -439,9 +460,9 @@ fn threads_repo_tabs_start_on_the_current_threads_repo() {
     ];
     let mut menu = Menu::new(Vec::new(), Some("t1".into()), Vec::new(), cards);
 
-    menu.key(key_event(KeyCode::Right));
-
     assert_eq!(menu.tab, Tab::Threads);
+
+    menu.level = Level::Bar;
 
     menu.key(key_event(KeyCode::Down));
 

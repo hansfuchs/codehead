@@ -81,7 +81,7 @@ fn panel_ctx_items_file(
     items.push(Item::new("open in the IDE", "e", key('e')));
     items.push(Item::new("pick", "space", key(' ')));
     items.push(Item::new("stage the picked files (staged: unstage)", "s", key('s')));
-    items.push(Item::new("stash the picked files", "p", key('p')));
+    items.push(Item::new("stash the picked files", "z", key('z')));
 
     view.changes
         .files
@@ -105,12 +105,12 @@ fn panel_ctx_items_view(view: &mut View) -> (String, Vec<crate::ui::context_menu
 
     items.extend([
         Item::new("commit message", "m", key('m')),
-        Item::new("read git again", "r", key('r')),
+        Item::new("read git again", "r", MenuAction::Cmd("read")),
     ]);
 
     // the ship steps valid now (a stopped rebase: only its steps), as the ship menu had them
     for (i, step) in view.ship_rows().into_iter().enumerate() {
-        let mut it = Item::new(step.label, "", MenuAction::Step(i)).in_section(match step.group {
+        let mut it = Item::new(step.label, step.step.key(), MenuAction::Step(i)).in_section(match step.group {
             crate::features::changes::ShipGroup::Ship => "ship/ship",
             crate::features::changes::ShipGroup::Git => "ship/git",
             crate::features::changes::ShipGroup::Pr => "ship/pr",

@@ -1,6 +1,7 @@
 use super::{
-    Cat, Changes, Comment, FileDiff, HashMap, HashSet, Instant, SIDE_MIN, View, comments_stamp, committed, give_ids,
-    load_commit, load_from, load_pr, merge_comments, read_comments, resolve_committed, stash, update_comments,
+    AutoAll, Cat, Changes, Comment, FileDiff, HashMap, HashSet, Instant, SIDE_MIN, View, comments_stamp, committed,
+    give_ids, load_commit, load_from, load_pr, merge_comments, read_comments, resolve_committed, stash,
+    update_comments,
 };
 use crate::infra::bus::{Git, Topic};
 
@@ -82,6 +83,11 @@ impl View {
         self.marks.get(&file.path) == Some(&file.hash)
     }
 
+    /// Hunk I of FILE reviewed: its own mark, or the whole file's.
+    pub(crate) fn hunk_reviewed(&self, file: &FileDiff, i: usize) -> bool {
+        self.is_reviewed(file) || self.marks.contains_key(&super::hunk_mark(file, i).0)
+    }
+
     /// Reviewed boxes / all boxes.
     pub(crate) fn progress(&self) -> (usize, usize) {
         (
@@ -98,6 +104,40 @@ impl View {
 
     pub(super) fn side_by_side(&self, width: u16) -> bool {
         self.side.unwrap_or(width >= SIDE_MIN)
+    }
+}
+
+/// 0 uncommitted changes, commits on the branch: the review shows "all changes" by itself (an
+/// empty review shows nothing to read). New uncommitted changes take the review back; a closed
+/// auto view stays closed until the branch is clean again.
+fn auto_all(view: &mut View) -> bool {
+    if view.all || view.commit_src.is_some() || view.pr_src.is_some() {
+        return false;
+    }
+
+    let clean = view.changes.files.is_empty() && !view.changes.commits.list.is_empty();
+    let shown = view.peek.as_ref().is_some_and(|peek| peek.all);
+
+    match (view.auto_all, clean) {
+        (AutoAll::Off, true) if view.peek.is_none() => {
+            view.open_all(view.scm.focus);
+            view.auto_all = AutoAll::Shown;
+            true
+        }
+        (AutoAll::Shown, true) if view.peek.is_none() => {
+            view.auto_all = AutoAll::Closed;
+            false
+        }
+        (AutoAll::Shown, false) if shown => {
+            view.peek = None;
+            view.auto_all = AutoAll::Off;
+            true
+        }
+        (_, false) => {
+            view.auto_all = AutoAll::Off;
+            false
+        }
+        _ => false,
     }
 }
 
@@ -332,7 +372,7 @@ fn poll_view(view: &mut View) -> bool {
     }
 
     match result {
-        Ok(read) => apply_read(read, view),
+        Ok(read) => apply_read(read, view) | auto_all(view),
         Err(error) => {
             let changed = view.error.as_deref() != Some(error.as_str());
 

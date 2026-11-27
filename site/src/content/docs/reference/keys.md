@@ -24,15 +24,15 @@ Rules on every screen:
 
 | Key | Action |
 | --- | --- |
-| `ctrl+p` | menu, from every field: quick commands (`n`: new thread, `f`: search; in a thread per agent: its flow, remove, replace with), threads, merge, search, tokens (`←→`: tabs, outside threads and merge, where they step the repos / states; `tab` / `shift+tab`: tab bar → tab groups → list; `esc` / `ctrl+p`: close) |
+| `ctrl+p` | menu, from every field. It opens on **threads**, the switcher: the cursor on the previous thread (`ctrl+p` `enter` goes back to it), typing filters every repo, archived threads too. `ctrl+p` again: the next tab (quick, merge, search). **quick**: commands, each with its letter (`n` new thread, `h` home, `,` settings, `f` search; in a thread: `e` IDE, `x` interrupt, `y` yazi, `a` agents box, `s` search the chat, `o` tool calls, `t` thoughts, `c` tokens, per agent: its flow, remove, replace with). `tab` / `shift+tab`: tab bar → tab groups → list; `esc`: close |
 | `ctrl+n` | notifications, from everywhere: questions, blocked agents, flow gates, errors, usage limits, PR conflicts / failed checks / comments, `@owner` mentions, context ≥ 90 %, threads done (`↑↓` move, `enter` jump to the event, `x` mark seen, `esc` close). The header shows the counts; a note goes once its event was on screen for 1 s |
 | `tab` / `shift+tab` | the next / previous region: the focus key. Start screen: the tabs row ↔ the tab's content (settings: its sub-tabs too; a PR of the merge tab: its prompt). Thread view: the prompt → the view → the source control panel → the repo tabs → an open question → the agents box. The menu: its tab bar → tab groups → list. A dropdown of the prompt and shell mode keep `tab` (it completes). `↑` `↓` walk the fields |
-| `ctrl+.` | the context menu: the actions of the thing in focus (a line, a comment, a file, a commit, a PR stop, an agent, a card, the prompt), each with its key; beside / above / below the thing, never over it (the panel's: right of the panel). `↑↓` `enter`, `1`-`9`, a row's key; an outward row: `enter enter`. `shift+F10` and the menu key: the same, in any terminal (`ctrl+.` needs the kitty keyboard protocol) |
-| `F1`-`F6`, `alt+1`-`alt+6`, `ctrl+1`-`ctrl+6` | start screen: the tabs new, threads, projects, merge, agents, settings (flows: its last sub-tab; macOS: Option as Meta) |
+| `ctrl+.` | the context menu: the actions of the thing in focus (a line, a comment, a file, a commit, a PR stop, an agent, a card, the prompt), each with its letter (the letter runs the row; the actions with 0 key of their own live only here); beside / above / below the thing, never over it (the panel's: right of the panel). `↑↓` `enter`, `1`-`9`, a row's key; an outward row: `enter enter`. `shift+F10` and the menu key: the same, in any terminal (`ctrl+.` needs the kitty keyboard protocol) |
+| `F1`-`F6`, `alt+1`-`alt+6` | start screen: the tabs new, threads, projects, merge, agents, settings (flows: its last sub-tab; macOS: Option as Meta) |
 | `ctrl+←` `ctrl+→`, `alt+←` `alt+→` | word jumps in a text field |
 | `esc` | 1 level back: never saves, never drops edits unasked (edited text: `esc` again within 2 s) |
 | `ctrl+z` / `ctrl+shift+z`, `ctrl+y` | undo / redo in any text field (`⌘z` / `⌘⇧z`) |
-| `ctrl+c` | the selection: copy; else the field's text: cleared (`ctrl+z` brings it back); else 2× within 1 s: quit |
+| `ctrl+c` | the selection: copy; else 2× within 1 s: quit. It never clears a field |
 | `ctrl+m` | thread view: the prompt has the keys again, from every pane, box, filter, dropdown and the menu (kitty keyboard protocol; a legacy terminal sends `ctrl+m` as `enter`) |
 
 ## Start screen
@@ -56,7 +56,7 @@ Rules on every screen:
 | `esc` | settings: undo the field's edit (0 apply); agent form with edits: asks first |
 | `enter` on **+ add** (menu: add path alias) / `d d` | settings: add / remove an alias |
 | `ctrl+d`, click `↺` | settings: the field back to its default |
-| `ctrl+f` | settings → mcp servers, notes, threads, agents, flows: filter |
+| `ctrl+f` | settings → mcp servers, notes, threads, agents, flows: filter; settings → codehead: go to a field by its name (the focus moves as you type, `enter` stays, `esc` back). From 150 columns a field's help sits right of it |
 | `n` · `R` · `d d` | settings → shortcuts: new · rename · delete; `enter` edits the text, `ctrl+s` saves |
 
 ## Thread view
@@ -80,14 +80,13 @@ Rules on every screen:
 | `esc` | back to live, else interrupt the running turns (after 0.5 s: a 2nd `esc` in time means back) |
 | `esc esc` | back to the start screen |
 | `[` `]` (chat, empty prompt) | the previous / next thread of the thread's [chain](/docs/concepts/threads/#chains) |
-| `ctrl+c` | the prompt's selection: copy; else clear the prompt (`ctrl+z`: back); twice on an empty prompt: quit |
-| `ctrl+o` | open / close all tool runs |
-| `ctrl+t` | open / close all thoughts (hidden: show them) |
+| `ctrl+c` | the prompt's selection: copy; else twice within 1 s: quit (the prompt keeps its text) |
+| `ctrl+.` → `o` / `t` / `c` | open / close all tool runs · all thoughts (hidden: show them) · the tokens box |
 | `alt+r` | after a plan-limit offer: the offered agent on another harness takes over (⇄ replace), see [plan limits](/docs/concepts/models/#plan-limits) |
 | `ctrl+.` / menu → IDE on the worktree | the IDE (setting `editor`) on the thread's worktree: the window that has it open, else a new one (several repos: a picker) |
 | `pgup` `pgdn`, `shift+↑↓`, wheel | scroll the stream |
-| `F1`-`F4`, `ctrl+1`-`ctrl+4`, `alt+1`-`alt+4` | chat / changes / merge / files view (the view bar on the top row) |
-| `alt+\` | changes view: the chat on its right on / off (from 160 columns; on by default) |
+| `F1`-`F4`, `alt+1`-`alt+4` | chat / changes / merge / files view (the view bar on the top row) |
+| `ctrl+.` → `\` | changes view: the chat on its right on / off (from 160 columns; on by default) |
 | `ctrl+f` | the search bar above the prompt: the chat's messages, notes, shell, tool calls; `enter` / `↑` the next older match, `↓` the next newer one (both wrap), `esc` closes. Another view: its filter |
 | `tab` → the agents box | the agents box above the prompt has the keys: `←` `→` an agent, its menu above it: `flow` (that agent's flow box), `remove` (`enter` twice), `replace with` (an agent off the thread takes over, its flow too); `1`-`3` pick a row, `esc` / `ctrl+m` back to the prompt |
 | agents box → flow, `> flow` | an agent's flow box: the steps (`s` skip, `j` jump, `c` change, `e` edit, `d d` remove); 0 flow: the flows to pick. `> flow`: the agent a message goes to |
@@ -104,7 +103,9 @@ order, with a title + why per group and a why per file. It runs in the backgroun
 1 call per set of paths (`threads/<id>/rank.json`); without it (or while it runs): path rules.
 
 The branch's changes against its base (merge-base with `origin/<default>`; on the default
-branch: uncommitted only), 1 box per file, by level, then in review order: schema / API, logic,
+branch: uncommitted only). 0 uncommitted changes with commits on the branch: the review shows
+**all changes** by itself (new uncommitted changes take it back; closed, it stays closed until
+the branch is clean again). 1 box per file, by level, then in review order: schema / API, logic,
 config, UI, docs, tests, generated (folded: 1 line). Side by side from 170 columns. A reviewed
 box folds; if its diff changes later, it shows `updated`. The summary row and the filter (fuzzy,
 by file name and diff content, best hit first) stay on top; a box's head (and its why) stays
@@ -152,34 +153,34 @@ The old HEAD stays at `refs/codehead/uncommit/<thread>` (with a reflog: older un
 
 | Key | Action |
 | --- | --- |
-| `j` / `k`, `ctrl+↓` / `ctrl+↑` | 1 file down / up (the box head; its border lights up) |
-| `n` / `N` | next / previous hunk |
+| `j` / `k` | next / previous hunk (a box head counts: a new file has 0 hunk) |
+| `ctrl+↓` / `ctrl+↑` | 1 file down / up (the box head; its border lights up) |
 | `↑` `↓`, `pgup` `pgdn`, `g` `G` | move the cursor (`↑` `↓`: 1 line) |
 | `space` | select the line on / off, the cursor goes 1 down (lines apart are fine); `esc` clears |
 | click, drag | add the lines to the selection; `shift+click`: the lines from the last click |
 | right click, right drag | take the lines out of the selection; 2 right clicks: clear it |
 | `s` | stage only the selected lines (a part of each file: `git apply --cached`) |
-| `p` | stash the selected lines (out of the worktree, into the panel's stash) |
-| `v` | reviewed on / off (the cursor goes to the next box) |
+| `z` | stash the selected lines (out of the worktree, into the panel's stash) |
+| `v` | reviewed on / off: on a hunk, that hunk (`✓` on its head; the cursor goes to the next hunk), once every hunk is: the file (it folds); on a box head, the whole file. A hunk that changes later loses its mark, the others keep theirs |
 | `←` / `→`, `enter` | fold / open, toggle the box |
 | `ctrl+f`, click | the filter: type, `enter` jumps to the 1st hit, `esc` clears |
 | `e` | edit in the IDE (setting `editor`): at the 1st selected line, else at the line under the cursor (a removed line: where it was); the window that has the worktree open, else a new one (VS Code family, Zed, JetBrains); `flow` (flow-control.dev): a running instance with the worktree as a project gets the file (`--connect`), else a new GUI window (`--gui`); `terminal`: full screen in codehead's terminal, back on quit |
-| `w` | side by side / unified |
-| `r` (`ctrl+r`) | read git again (it also does every 4 s) |
+| `ctrl+.` → `w` | side by side / unified |
+| `ctrl+.` → `r` | read git again (it also does every 4 s) |
 | `ctrl+.` → classify again | the classifier again (setting `classify`) |
 | `c` | comment on the selected lines (else the line under the cursor): a modal shows the lines per file (`alt+↑` `↓`, the wheel: scroll them), `⌘/ctrl+⏎` adds it to the batch, `esc` closes (typed text: `esc` again within 2 s) |
 | `enter`, click on a comment | a folded comment: unfold; else edit it in the modal (0 text: deleted) |
 | `d d` | delete the comment / reply (or dismiss the finding) under the cursor |
 | `space` on a comment | pick it: the next prompt takes it along (once) |
 | `v` on a comment | resolved (it leaves the file view) |
-| `C` | every comment: 1 row (`+n lines`) / its whole text |
+| `ctrl+.` → `C` | the comment (`ctrl+.` → every comment: all): 1 row (`+n lines`) / its whole text |
 | `ctrl+enter` (`⌘enter`, `alt+enter`) | send the open comments not sent yet as 1 message to the lead (`id [severity] file:line by author`: text each); they stay open until resolved |
 | `a` / `u` | stage / unstage: on a box head the file, on a diff row its hunk (box head: `●` staged, `◐` a part) |
-| `m` | the commit message (panel): `ctrl+g` drafts it from the staged diff (setting `rank` model), `⌘/ctrl+⏎` commits (the keys go back to the review: `P` / panel `ctrl+.` → ship next), `esc` leaves it |
+| `m` | the commit message (panel): `ctrl+g` drafts it from the staged diff (setting `rank` model), `⌘/ctrl+⏎` commits (the keys go back to the review: panel `ctrl+.` → `p` `p` pushes), `esc` leaves it |
 | `tab` → the repo tabs, `↑` on the 1st row | the repo tabs (several checkouts): `←→` a checkout |
-| `t` | the chat above the prompt: fold / open |
-| panel `ctrl+.` → **ship** | the ship steps valid now, each with its state, right of the panel; `↑↓` `j` `k`, `enter` runs, an outward step asks first (`enter enter`), `esc` closes. Steps: push (`git push -u origin HEAD`, `n ahead`) · push up to the newest picked commit (its older unpushed commits go along; a question lists them first) · fetch + rebase on the base (`origin/<default>`, `n behind`) · push + open the pull request (`gh pr create --fill`) · merge the PR when its checks pass (`gh pr merge --squash --auto`, `✓ ✗ ●`) · CI failed: the latest failed run's log (last 150 lines) to the agents of your last message. A rebase stopped on conflicts: only its steps: the agents resolve · continue · abort |
-| `V` | the reviewer (setting `review`) reads the diff: findings show under their line (`⚠ severity · title`) |
+| `ctrl+.` → `t` | the chat above the prompt: fold / open |
+| panel `ctrl+.` → **ship** | the ship steps valid now, each with its state and its letter (`p` push, `t` push up to the picked commit, `b` fetch + rebase, `o` / `O` the agents open the PR / a draft, `g` push + `gh pr create`, `u` update the PR, `i` its description, `M` merge, `l` the CI log, `f` the whole ship; outward: the letter twice), right of the panel; `↑↓` `j` `k`, `enter` runs, an outward step asks first (`enter enter`), `esc` closes. Steps: push (`git push -u origin HEAD`, `n ahead`) · push up to the newest picked commit (its older unpushed commits go along; a question lists them first) · fetch + rebase on the base (`origin/<default>`, `n behind`) · push + open the pull request (`gh pr create --fill`) · merge the PR when its checks pass (`gh pr merge --squash --auto`, `✓ ✗ ●`) · CI failed: the latest failed run's log (last 150 lines) to the agents of your last message. A rebase stopped on conflicts: only its steps: the agents resolve · continue · abort |
+| `ctrl+.` → `V` | the reviewer (setting `review`) reads the diff: findings show under their line (`⚠ severity · title`) |
 | `c` | on a finding: into the comment batch (`ctrl+enter` sends it) |
 | `tab` / `shift+tab` | the next / previous region (the panel, the repo tabs, …, the prompt) |
 | `ctrl+.` | the actions of the row under the cursor (above / below it) |
@@ -195,7 +196,7 @@ In the panel:
 | `v` | on a comment: resolved / open again |
 | `ctrl+.` | right of the panel: the actions of the row under the cursor (uncommit, clear the stash, …), then under **ship** the ship steps |
 | `s` | stage the picked files (staged section: unstage) |
-| `p` | stash the picked files (whole) |
+| `z` | stash the picked files (whole) |
 | `enter` | on a comment: edit it; on a file: jump to it, the keys to the review; on a commit: its files in the review (read only, `esc`: back) |
 | `d d` | delete the comment / remove the stash entry |
 | `enter` (stash entry) | restore the stash entry (its agent) |
@@ -205,8 +206,10 @@ In the panel:
 ## Files view
 
 The files the thread's agents wrote or edited (their Write / Edit calls), the home repo's
-notes of the thread (`thread: <id>` on line 1) and, last, the attachments of your messages
-(`[Image #1] image-1.png`), newest first; a preview right (Markdown rendered, code in syntax
+notes of the thread (`thread: <id>` on line 1), **repo files** (every other file of the work
+dir's repo, tracked or untracked and not ignored, by path; the filter matches their names) and,
+last, the attachments of your messages (`[Image #1] image-1.png`), newest first; from 160
+columns the chat sits right of the files, as in the changes view; a preview right (Markdown rendered, code in syntax
 colors). Images (png, jpeg, gif, webp, heic) and a pdf's page 1 are drawn as images in
 Ghostty, kitty, Rio, iTerm2, WezTerm and sixel terminals (setting `previews`; 0 in tmux, zellij, screen). A
 click on an attachment's marker or `📎` row in the chat opens this view on it.

@@ -1,5 +1,5 @@
 use super::{
-    Changes, HashSet, Path, PrSrc, View, classifier, comment_state, commits, evidence, filter_state, layout,
+    AutoAll, Changes, HashSet, Path, PrSrc, View, classifier, comment_state, commits, evidence, filter_state, layout,
     modal_state, operation_state, pull_request, read_marks, reviewer, scm, selection_state, stash_state,
 };
 
@@ -105,6 +105,7 @@ impl View {
             agents: Vec::new(),
             members: Vec::new(),
             all: false,
+            auto_all: AutoAll::Off,
             marks_id: id.to_string(),
         }
     }

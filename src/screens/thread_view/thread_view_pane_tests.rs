@@ -324,7 +324,11 @@ fn tab_moves_between_the_view_and_the_prompt_ctrl_p_is_the_menu() {
 
     press(&mut view, KeyCode::Char('p'), KeyModifiers::CONTROL);
 
-    assert!(view.menu.is_none(), "ctrl+p again: closed");
+    assert!(view.menu.is_some(), "ctrl+p again: the next tab, still open");
+
+    press(&mut view, KeyCode::Esc, KeyModifiers::NONE);
+
+    assert!(view.menu.is_none(), "esc: closed");
 
     // the changes view with the keys: ctrl+p opens the menu there too
     press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);

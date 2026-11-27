@@ -57,6 +57,8 @@ pub(crate) enum Sec {
     Other,
     /// A file a message named.
     Named,
+    /// Every other file of the work dir's repo, by path.
+    Tree,
     /// A file the owner attached to a message: last.
     Attached,
 }
@@ -69,6 +71,7 @@ impl Sec {
             Sec::Home => "home repo",
             Sec::Other => "other files",
             Sec::Named => "named in messages",
+            Sec::Tree => "repo files",
             Sec::Attached => "attachments",
         }
     }

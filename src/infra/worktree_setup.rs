@@ -153,6 +153,44 @@ pub(crate) fn script(wt: &Path, kind: &str) -> Option<(Vec<String>, String, bool
     ))
 }
 
+/// What a new worktree of REPO gets, 1 line for the new tab: the copied local files, the setup
+/// script, the ports (`copies .env, .env.local · runs .codehead/setup · 10 ports`). Cached 5 s
+/// per repo: the new tab draws it every frame, `includes` asks git per `.env` file.
+pub(crate) fn recipe(repo: &Path) -> String {
+    type Cache = Option<(PathBuf, Instant, String)>;
+    static CACHE: std::sync::Mutex<Cache> = std::sync::Mutex::new(None);
+
+    let mut cache = CACHE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+
+    if let Some((cached, at, text)) = cache.as_ref()
+        && cached == repo
+        && at.elapsed() < Duration::from_secs(5)
+    {
+        return text.clone();
+    }
+
+    let text = recipe_now(repo);
+
+    *cache = Some((repo.to_path_buf(), Instant::now(), text.clone()));
+
+    text
+}
+
+fn recipe_now(repo: &Path) -> String {
+    let files = includes(repo);
+
+    let copies = match files.len() {
+        0 => "0 local files copied".to_string(),
+        1..=3 => format!("copies {}", files.join(", ")),
+        count => format!("copies {}, … ({count})", files[..2].join(", ")),
+    };
+
+    let setup =
+        script(repo, "setup").map_or_else(|| "0 setup script".to_string(), |(_, label, _)| format!("runs {label}"));
+
+    format!("{copies} · {setup} · {PORTS} ports")
+}
+
 /// The env of a script for thread ID: main checkout ROOT, worktree WT, BRANCH, PORT.
 pub(crate) fn env(root: &Path, wt: &Path, id: &str, branch: &str, port: Option<u16>) -> Vec<(String, String)> {
     let mut env = vec![

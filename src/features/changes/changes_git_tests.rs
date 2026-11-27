@@ -143,12 +143,12 @@ fn prepare_selected_lines() -> (PathBuf, String, View) {
     );
     assert!(staging.selection_state.sel.is_empty(), "the selection clears");
 
-    // p: `five` out of the worktree, into the stash; its agent (0 known: the lead) asked for a name
+    // z: `five` out of the worktree, into the stash; its agent (0 known: the lead) asked for a name
     let mut stashing = real_view(&dir, &id);
 
     select(&mut stashing, "+ five");
     select(&mut stashing, "- 5");
-    press(&mut stashing, KeyCode::Char('p'));
+    press(&mut stashing, KeyCode::Char('z'));
 
     (dir, id, stashing)
 }
@@ -177,7 +177,7 @@ fn check_restore_order(order: [usize; 2]) {
     select(&mut first_stash, "+ B");
     select(&mut first_stash, "+ ten");
     select(&mut first_stash, "- 10");
-    press(&mut first_stash, KeyCode::Char('p'));
+    press(&mut first_stash, KeyCode::Char('z'));
 
     assert!(
         wait_op(&mut first_stash).contains("stashed"),
@@ -188,7 +188,7 @@ fn check_restore_order(order: [usize; 2]) {
     let mut second_stash = real_view(&dir, &id);
 
     select(&mut second_stash, "- 25");
-    press(&mut second_stash, KeyCode::Char('p'));
+    press(&mut second_stash, KeyCode::Char('z'));
 
     assert!(
         wait_op(&mut second_stash).contains("stashed"),

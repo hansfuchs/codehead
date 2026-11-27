@@ -152,3 +152,6 @@ mod navigation;
 
 #[path = "start_screen_tab_content_tests.rs"]
 mod tab_content;
+
+#[path = "start_screen_cursor_tests.rs"]
+mod cursor;

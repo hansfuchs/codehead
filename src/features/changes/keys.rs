@@ -79,7 +79,7 @@ fn key_gate(view: &mut View, key: KeyEvent, ctrl: bool) -> Option<Act> {
         return Some(Act::Toast(format!("commit {}: read only · esc: back", commit.short)));
     }
 
-    if view.all && matches!(key.code, KeyCode::Char('s' | 'p' | 'a' | 'u' | 'm' | 'S' | 'V' | 'R')) {
+    if view.all && matches!(key.code, KeyCode::Char('s' | 'z' | 'a' | 'u' | 'm' | 'S' | 'V' | 'R')) {
         return Some(Act::Toast(
             "all changes: comments only · git steps on the uncommitted changes (esc)".into(),
         ));
@@ -94,16 +94,17 @@ fn movement_key(view: &mut View, key: KeyEvent, ctrl: bool) -> Option<Act> {
     match key.code {
         KeyCode::Down if !ctrl => view.at = (view.at + 1).min(last),
         KeyCode::Up if !ctrl => view.at = view.at.saturating_sub(1),
-        KeyCode::Char('j') | KeyCode::Down => view.jump(true, |row| row.head),
-        KeyCode::Char('k') | KeyCode::Up => view.jump(false, |row| row.head),
+        // j k: the review's unit, 1 hunk (a box head counts: a new or binary file has 0 hunk);
+        // ctrl+↓↑: 1 file
+        KeyCode::Char('j') => view.jump(true, |row| row.hunk || row.head),
+        KeyCode::Char('k') => view.jump(false, |row| row.hunk || row.head),
+        KeyCode::Down => view.jump(true, |row| row.head),
+        KeyCode::Up => view.jump(false, |row| row.head),
         KeyCode::PageDown => view.at = (view.at + view.page()).min(last),
         KeyCode::PageUp => view.at = view.at.saturating_sub(view.page()),
-        KeyCode::Char('n') => view.jump(true, |row| row.hunk || row.head),
-        KeyCode::Char('N') => view.jump(false, |row| row.hunk || row.head),
         KeyCode::Char('g') | KeyCode::Home => view.at = 0,
         KeyCode::Char('G') | KeyCode::End => view.at = last,
         KeyCode::Esc => clear_selection_key(view),
-        KeyCode::Char('w') => return Some(toggle_side_key(view)),
         KeyCode::Enter if !send_modifier(key) => return Some(open_row_key(view).unwrap_or(Act::None)),
         _ => return None,
     }
@@ -120,10 +121,6 @@ fn comment_key(view: &mut View, key: KeyEvent) -> Option<Act> {
         KeyCode::Char(' ') if comment.is_some() => select_comment_key(view, last),
         KeyCode::Char(' ') => select_line_key(view, last),
         KeyCode::Char('v') if comment.is_some() => return comment.map(|index| view.toggle_resolved(index)),
-        KeyCode::Char('C') if view.row_comment(view.at).is_some() => {
-            return Some(fold_comment_key(view));
-        }
-        KeyCode::Char('C') => return Some(fold_comments_key(view)),
         KeyCode::Enter if send_modifier(key) => return Some(send_comments_key(view)),
         KeyCode::Char('c') => return Some(comment_at_cursor_key(view, finding)),
         KeyCode::Char('d') | KeyCode::Delete if comment.is_some() || finding.is_some() => {
@@ -153,20 +150,13 @@ fn comment_at_cursor_key(view: &mut View, finding: Option<usize>) -> Act {
 
 fn operation_key(view: &mut View, key: KeyEvent) -> Act {
     match key.code {
-        KeyCode::Char('r') => {
-            view.refresh(true);
-            Act::Toast("changes: reading git".into())
-        }
         KeyCode::Char('v') => view.toggle_reviewed(),
-        KeyCode::Char('t') => Act::ToggleChat,
-        KeyCode::Char('s' | 'p') => stage_selection_key(view, key),
+        KeyCode::Char('s' | 'z') => stage_selection_key(view, key),
         KeyCode::Char('a' | 'u') => stage_hunk_key(view, key).unwrap_or(Act::None),
         KeyCode::Char('m') => {
             view.focus_message();
             Act::None
         }
-        KeyCode::Char('P') => view.ask_push_all(),
-        KeyCode::Char('V') => view.start_review(),
         KeyCode::Char('e') => view.open_spot().map_or(Act::None, |(path, line)| Act::Open(path, line)),
         _ => Act::None,
     }
@@ -265,7 +255,7 @@ fn stage_selection_key(view: &mut View, key: KeyEvent) -> Act {
 
     view.selection_state.sel.clear();
 
-    if key.code == KeyCode::Char('p') {
+    if key.code == KeyCode::Char('z') {
         return view.stash_op(picks);
     }
 
@@ -274,7 +264,7 @@ fn stage_selection_key(view: &mut View, key: KeyEvent) -> Act {
     ))
 }
 
-fn toggle_side_key(view: &mut View) -> Act {
+pub(super) fn toggle_side_key(view: &mut View) -> Act {
     let now = view.side_by_side(view.layout.area.width.saturating_sub(1));
 
     view.side = Some(!now);
@@ -331,7 +321,7 @@ fn clear_selection_key(view: &mut View) {
     }
 }
 
-fn fold_comments_key(view: &mut View) -> Act {
+pub(super) fn fold_comments_key(view: &mut View) -> Act {
     view.comment_state.comments_folded = !view.comment_state.comments_folded;
     view.comment_state.comment_flip.clear();
     view.rebuild_here();
@@ -342,7 +332,7 @@ fn fold_comments_key(view: &mut View) -> Act {
     })
 }
 
-fn fold_comment_key(view: &mut View) -> Act {
+pub(super) fn fold_comment_key(view: &mut View) -> Act {
     let Some((ci, _)) = view.row_comment(view.at) else {
         return Act::None;
     };

@@ -17,11 +17,10 @@ impl View {
     /// `menu_agents`, the agents the per-agent ids point to.
     pub(super) fn menu_items(&mut self) -> Vec<crate::screens::quick_menu::Item> {
         let mut items = vec![
-            menu_item("IDE on the repo root (several repos: pick 1)", "", 2, "thread"),
-            menu_item("interrupt the agents", "esc", 12, "thread"),
-            menu_item("yazi on the worktree (its pick: into the prompt)", "", 14, "thread"),
-            menu_item("views: chat · changes · merge · files", "F1-F4", 15, "thread"),
-            menu_item("agents box: flow, remove, replace", "tab", 17, "agents"),
+            menu_item("IDE on the repo root (several repos: pick 1)", "e", 2, "thread"),
+            menu_item("interrupt the agents", "x", 12, "thread"),
+            menu_item("yazi on the worktree (its pick: into the prompt)", "y", 14, "thread"),
+            menu_item("agents box: flow, remove, replace", "a", 17, "agents"),
         ];
 
         self.agents.menu_agents.clone_from(&self.agents.order);
@@ -93,18 +92,10 @@ fn menu_item(
 }
 fn prompt_menu_items() -> Vec<crate::screens::quick_menu::Item> {
     vec![
-        menu_item("search the chat", "ctrl+f", 16, "chat"),
-        menu_item("tool calls: open / close all", "ctrl+e", 1, "chat"),
-        menu_item("thoughts: open / close all", "ctrl+t", 13, "chat"),
-        menu_item("tokens: details (or a click on the tokens box)", "ctrl+o", 18, "chat"),
-        menu_item("scroll the stream", "wheel · pgup", 10, "chat"),
-        menu_item(
-            "select + copy · double click: word · click code: copy",
-            "drag",
-            9,
-            "chat",
-        ),
-        menu_item("send · new line", "⌘/ctrl+⏎ · ⏎", 11, "prompt"),
+        menu_item("search the chat", "s", 16, "chat"),
+        menu_item("tool calls: open / close all", "o", 1, "chat"),
+        menu_item("thoughts: open / close all", "t", 13, "chat"),
+        menu_item("tokens: details (or a click on the tokens box)", "c", 18, "chat"),
         menu_item("agents: mention · →: replace an agent", "@", 4, "prompt"),
         menu_item(
             "commands: files, notes, threads, skills, branch",
@@ -112,7 +103,7 @@ fn prompt_menu_items() -> Vec<crate::screens::quick_menu::Item> {
             5,
             "prompt",
         ),
-        menu_item("paste a clipboard image", "ctrl+v", 7, "prompt"),
+        menu_item("paste a clipboard image", "v", 7, "prompt"),
     ]
 }
 

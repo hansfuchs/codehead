@@ -13,6 +13,7 @@ impl ComposeState {
             paster,
             files: Vec::new(),
             attachments: None,
+            side_files: None,
             mention: Mention::default(),
             command: Command::new(&cfg.cwd),
             paths: crate::ui::paths::Paths::new(&cfg.cwd),

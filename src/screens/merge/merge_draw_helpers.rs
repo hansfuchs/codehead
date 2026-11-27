@@ -1,6 +1,6 @@
 use super::{
-    Block, Borders, Edit, Frame, Line, Menu, Merge, Modifier, Paragraph, PrRef, Rect, SLEEP, Span, Stop, Style, Sub,
-    UnicodeWidthStr, shift, theme,
+    Block, Borders, Edit, Frame, Line, Menu, Merge, Paragraph, PrRef, Rect, SLEEP, Span, Stop, Sub, UnicodeWidthStr,
+    shift, theme,
 };
 
 impl Merge {

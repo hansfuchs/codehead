@@ -436,8 +436,11 @@ pub(crate) struct FrameState {
 }
 
 fn beside_column(parent: Rect, stack: Rect, bounds: Rect, width: u16) -> Option<u16> {
-    if parent.right() + width <= bounds.right() {
-        Some(parent.right())
+    // right of the parent and of every open dropdown (a wider one below the parent: past it)
+    let right = parent.right().max(stack.right());
+
+    if right + width <= bounds.right() {
+        Some(right)
     } else if stack.x >= bounds.x + width {
         // left of every open dropdown (left of the parent only: over the parent's parent)
         Some(stack.x - width)

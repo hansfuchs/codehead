@@ -44,7 +44,7 @@ pub(crate) fn same_dir(left: &Path, right: &Path) -> bool {
 /// rename). None: 0 git read.
 pub(crate) fn uncommitted(root: &Path) -> Option<HashSet<String>> {
     // 0 index refresh: a write of the index would come back as a watcher topic (a loop)
-    let out = Command::new("git")
+    let out = Command::new(crate::infra::pushlock::git_bin())
         .arg("-C")
         .arg(root)
         .args([

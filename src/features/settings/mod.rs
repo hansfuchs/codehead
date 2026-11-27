@@ -98,6 +98,8 @@ pub(crate) struct Form {
     entry: Option<(usize, String)>,
     /// The open alias box at its unlock: (its 1st field, name, target): Esc puts both back.
     pair_entry: Option<(usize, String, String)>,
+    /// ctrl+f: the jump to a field by its name, while it runs.
+    pub(crate) jump: Option<jump::Jump>,
 }
 
 impl Form {
@@ -134,6 +136,7 @@ impl Form {
             applied: None,
             entry: None,
             pair_entry: None,
+            jump: None,
         };
 
         if self::reload(&mut form).is_none() {
@@ -358,6 +361,8 @@ mod tests;
 
 #[path = "settings_draw.rs"]
 mod draw;
+#[path = "settings_jump.rs"]
+mod jump;
 #[path = "settings_key.rs"]
 mod key;
 #[path = "settings_key_helpers.rs"]

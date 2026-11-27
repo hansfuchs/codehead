@@ -307,7 +307,7 @@ fn panel_rows_view(view: &View) -> Vec<PRow> {
 
     if !panel.folded.contains(&Fold::Sec(Sec::Stash)) {
         if view.stash_state.stash.is_empty() {
-            rows.push(PRow::Empty("p on lines / files: stash them"));
+            rows.push(PRow::Empty("z on lines / files: stash them"));
         }
 
         rows.extend((0..view.stash_state.stash.len()).map(PRow::Stash));

@@ -70,8 +70,8 @@ fn prepare_comment_batch() -> View {
 
     assert!(rows[end + 1].starts_with('└'), "orphan at the box end: {rows:#?}");
 
-    // C: 1 row per comment, the hidden line count; C again: the whole text
-    view.key(KeyEvent::new(KeyCode::Char('C'), KeyModifiers::SHIFT));
+    // ctrl+. → every comment: 1 row per comment, the hidden line count; again: the whole text
+    view.ctx_cmd("fold comments");
     let folded = text(&view);
     let at = folded.iter().position(|line| line.contains("✎ c1")).unwrap();
 
@@ -80,7 +80,7 @@ fn prepare_comment_batch() -> View {
         "{folded:#?}"
     );
 
-    view.key(KeyEvent::new(KeyCode::Char('C'), KeyModifiers::SHIFT));
+    view.ctx_cmd("fold comments");
 
     assert!(text(&view).iter().any(|line| line.contains("keep 2")));
 

@@ -73,6 +73,23 @@ impl ThreadList {
             self.offset = 0;
         }
     }
+    /// The switcher's cursor on the 1st thread that is not the one in view (the previous
+    /// thread: `ctrl+p` `enter` goes back to it), until a key moves it.
+    pub(crate) fn prefer_other(&mut self) {
+        if !self.pick_other {
+            return;
+        }
+
+        let here = self.here.as_deref();
+
+        if let Some(row) = self
+            .visible()
+            .iter()
+            .position(|&i| Some(self.cards[i].id.as_str()) != here)
+        {
+            self.cursor = row;
+        }
+    }
     /// The host's top row: ↑ goes to the view tabs.
     pub(crate) fn focus_views(&mut self) {
         self.focus = Focus::Views;
@@ -96,13 +113,18 @@ fn base_thread_list(state: &ThreadList) -> Vec<usize> {
     let tab = state.repo_tab();
     let proj = state.proj_tab();
     let archived = state.view == View::Archived;
+    let query = state.filter.text();
 
-    thread_card::filter(&state.cards, &state.filter.text())
+    // the menu's switcher: a typed name finds the thread in every repo, archived ones too
+    let everywhere = state.mode == Mode::Switch && !query.trim().is_empty();
+
+    thread_card::filter(&state.cards, &query)
         .into_iter()
         .filter(|&i| {
-            state.cards[i].archived() == archived
-                && tab.keeps(state.cards[i].repo.as_deref())
-                && proj.keeps(&state.cards[i].projects)
+            everywhere
+                || (state.cards[i].archived() == archived
+                    && tab.keeps(state.cards[i].repo.as_deref())
+                    && proj.keeps(&state.cards[i].projects))
         })
         .collect()
 }

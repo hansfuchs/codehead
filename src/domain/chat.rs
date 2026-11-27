@@ -101,7 +101,7 @@ pub(crate) enum Thoughts {
     /// 0 rows.
     #[default]
     Hidden,
-    /// A folded row each (a click / ctrl+t opens it); in a run: a count, open with the run.
+    /// A folded row each (a click / ctrl+. → t opens it); in a run: a count, open with the run.
     Folded,
     /// Their full text, always.
     Open,

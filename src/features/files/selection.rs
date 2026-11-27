@@ -49,12 +49,22 @@ fn sec(entry: &Entry, view: &View) -> Sec {
         Source::Note => Sec::Notes,
         Source::Named => Sec::Named,
         Source::Attached(_) => Sec::Attached,
+        Source::Tree => Sec::Tree,
         Source::Agent if entry.path.starts_with(&view.dir) => Sec::Repo,
         Source::Agent if crate::infra::config::home_repo().is_some_and(|home| entry.path.starts_with(home)) => {
             Sec::Home
         }
         Source::Agent => Sec::Other,
     }
+}
+
+/// The filter's text of file I: its content, a repo tree file: 0 (thousands of reads per key).
+fn body_of(i: usize, view: &mut View) -> String {
+    if view.files[i].source == Source::Tree {
+        return String::new();
+    }
+
+    text_of(i, view)
 }
 
 /// The text of file I for the filter (cached per mtime).
@@ -107,14 +117,25 @@ fn rebuild_view(view: &mut View) {
     let cur = view.cur().map(|entry| entry.path.clone());
     let mut order: Vec<usize> = (0..view.files.len()).collect();
 
-    order.sort_by_key(|&i| (sec(&view.files[i], view), std::cmp::Reverse(view.files[i].at)));
+    // newest first per section; the repo tree (0 time): by path
+    order.sort_by(|&left, &right| {
+        let key = |i: usize| (sec(&view.files[i], view), std::cmp::Reverse(view.files[i].at));
+
+        key(left)
+            .cmp(&key(right))
+            .then_with(|| view.files[left].path.cmp(&view.files[right].path))
+    });
+
     let query = view.filter_input.filter.text();
 
     view.visible = if query.trim().is_empty() {
         order.into_iter().map(|i| (i, Vec::new())).collect()
     } else {
         let names: Vec<String> = order.iter().map(|&i| view.label(&view.files[i])).collect();
-        let bodies: Vec<String> = order.iter().map(|&i| text_of(i, view)).collect();
+
+        // the repo tree: names only (its content: thousands of reads per key)
+        let bodies: Vec<String> = order.iter().map(|&i| body_of(i, view)).collect();
+
         let idx: Vec<usize> = (0..order.len()).collect();
 
         crate::ui::fuzzy::rank(

@@ -154,7 +154,7 @@ fn draw_expanded(
     };
     let block = Block::bordered()
         .border_style(theme::line())
-        .title_bottom(Line::styled(" ctrl+o · click: close ", theme::muted()).right_aligned());
+        .title_bottom(Line::styled(" click: close ", theme::muted()).right_aligned());
     let inner = Rect {
         x: outer.x + 2,
         width: inner_width,

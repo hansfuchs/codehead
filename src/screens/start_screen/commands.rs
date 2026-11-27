@@ -92,7 +92,7 @@ impl App {
 
         items.push(crate::screens::quick_menu::Item {
             label: "keys of this screen".into(),
-            key: String::new(),
+            key: "?".into(),
             id: KEYS_ITEM,
             section: "help",
         });

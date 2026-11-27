@@ -1,6 +1,7 @@
-//! The menu (ctrl+p): 1 modal for the start screen and the thread view. Tabs: quick (commands; in
-//! a thread: per agent its flow, remove, replace), threads (the thread list: filter, repo + view
-//! tabs, cards, actions), merge, search (the messages of every thread). Focus levels: the
+//! The menu (ctrl+p): 1 modal for the start screen and the thread view. Tabs: threads (the
+//! switcher: filter, repo + view tabs, cards, actions; it opens here, on the previous thread),
+//! quick (commands; in a thread: per agent its flow, remove, replace), merge, search (the
+//! messages of every thread). ctrl+p again: the next tab. Focus levels: the
 //! tab bar, a tab's tab groups (threads: repos, views; merge: states), its list. ↑ at the top of a
 //! list: up 1 level; ↓: down 1 level. ←→ on the tab bar (a list without a tab group too): next /
 //! previous tab; on a tab group: its tabs. enter: run, a single esc or tab closes.
@@ -31,8 +32,8 @@ pub(crate) enum Tab {
 }
 
 const TABS: [(Tab, &str); 4] = [
-    (Tab::Quick, "quick"),
     (Tab::Threads, "threads"),
+    (Tab::Quick, "quick"),
     (Tab::Merge, "merge"),
     (Tab::Search, "search"),
 ];
@@ -130,7 +131,7 @@ fn builtins() -> Vec<Item> {
         },
         Item {
             label: "settings: start screen, settings tab".into(),
-            key: String::new(),
+            key: ",".into(),
             id: SETTINGS,
             section: "codehead",
         },
@@ -156,9 +157,12 @@ impl Menu {
         let mut list = ThreadList::new(thread_list::Mode::Switch, thread.clone(), None, cards);
 
         list.roster = roster.iter().map(|agent| agent.name.clone()).collect();
+        list.pick_other = thread.is_some();
+        list.prefer_other();
 
+        // the switcher first: `ctrl+p` `enter` goes to the previous thread, typing filters
         Menu {
-            tab: Tab::Quick,
+            tab: Tab::Threads,
             level: Level::Body,
             items: all,
             qcursor: 0,
@@ -432,6 +436,10 @@ mod tests;
 #[cfg(test)]
 #[path = "quick_menu_render_tests.rs"]
 mod render_tests;
+
+#[cfg(test)]
+#[path = "quick_menu_budget_tests.rs"]
+mod budget_tests;
 
 #[path = "quick_menu_draw_helpers.rs"]
 mod draw_helpers;

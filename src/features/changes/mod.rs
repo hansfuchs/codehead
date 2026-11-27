@@ -40,6 +40,27 @@ fn read_marks(id: &str) -> HashMap<String, u64> {
         .unwrap_or_default()
 }
 
+/// The review mark of hunk I of FILE: its key (`path#hash`: a changed hunk loses its mark, the
+/// others keep theirs) and its hash.
+fn hunk_mark(file: &FileDiff, i: usize) -> (String, u64) {
+    use std::hash::{Hash, Hasher};
+
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+
+    if let Some(hunk) = file.hunks.get(i) {
+        hunk.ctx.hash(&mut hasher);
+
+        for line in &hunk.lines {
+            line.text.hash(&mut hasher);
+            format!("{:?}", line.kind).hash(&mut hasher);
+        }
+    }
+
+    let hash = hasher.finish();
+
+    (format!("{}#{hash:016x}", file.path), hash)
+}
+
 fn write_marks(id: &str, marks: &HashMap<String, u64>) {
     if let Ok(bytes) = serde_json::to_vec_pretty(marks) {
         let _ = crate::engine::write_atomic(&marks_path(id), &bytes);
@@ -59,6 +80,8 @@ pub(crate) enum Act {
     Sub(String),
     /// The chat above the prompt: open / folded.
     ToggleChat,
+    /// The chat right of the changes view: on / off (from 160 columns).
+    ToggleSplit,
     /// The view on the checkout at this root (its comments).
     Checkout(PathBuf),
     /// An `@agent` in a comment / reply of the owner: TEXT to agents TO at once, CONTEXT (the
@@ -179,6 +202,15 @@ fn lines_label(keys: &std::collections::BTreeSet<LKey>) -> String {
     }
 }
 
+/// The review's own "all changes" view: 0 (or the branch has uncommitted changes), shown, closed
+/// by the owner (it stays closed until the branch is clean again).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum AutoAll {
+    Off,
+    Shown,
+    Closed,
+}
+
 pub(crate) struct View {
     operation_state: operation_state::OperationState,
     pull_request: pull_request::PullRequest,
@@ -243,6 +275,8 @@ pub(crate) struct View {
     /// The branch's changes against its merge-base (the panel's "all changes" row): comments and
     /// reviewed marks (own file), 0 git steps. Else the uncommitted changes.
     all: bool,
+    /// The "all changes" view the review opened by itself (0 uncommitted changes).
+    auto_all: AutoAll,
     /// Where the reviewed marks live (`<id>~all` for the branch view: its diffs differ).
     marks_id: String,
 }

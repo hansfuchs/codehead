@@ -40,7 +40,7 @@ fn the_commits_section_lists_unpushed_then_pushed_space_picks_brackets_jump() {
 
     assert_eq!(view.scm.commit_picks.len(), 1);
     assert!(
-        view.hints().contains("ctrl+.: uncommit"),
+        view.hints().contains("ctrl+.: push, uncommit"),
         "the cursor on c3: commit keys"
     );
 
@@ -340,4 +340,43 @@ fn uncommit_asks_then_uncommits_the_picked_commit_its_message_goes_to_the_box() 
     assert!(view.modal_state.modal.is_none());
 
     crate::domain::changes::commits::fixture::drop(&dir);
+}
+
+/// 0 uncommitted changes, commits on the branch: the review shows "all changes" by itself; new
+/// uncommitted changes take the review back.
+#[test]
+fn a_clean_branch_shows_all_changes_by_itself() {
+    use crate::features::changes::{Changes, FileDiff};
+
+    let read = |files: Vec<FileDiff>| {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let commit = crate::features::changes::commits::Commit {
+            oid: "c1".into(),
+            ..Default::default()
+        };
+        let mut changes = Changes {
+            base: "origin/main".into(),
+            files,
+            ..Default::default()
+        };
+
+        changes.commits.list.push(commit);
+        let _ = tx.send(Ok(changes));
+
+        rx
+    };
+
+    let mut view = test_view();
+
+    view.loading = Some(read(Vec::new()));
+    view.poll();
+
+    assert!(view.peek.as_ref().is_some_and(|peek| peek.all), "clean: all changes");
+
+    let files = crate::features::changes::parse(DIFF);
+
+    view.loading = Some(read(files));
+    view.poll();
+
+    assert!(view.peek.is_none(), "uncommitted changes: the review again");
 }

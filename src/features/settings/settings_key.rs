@@ -2,6 +2,10 @@ use super::{Action, Form, KeyCode, KeyEvent, SUBS, Settings, Sub};
 
 impl Form {
     pub(crate) fn key(&mut self, key: KeyEvent) -> Action {
+        if let Some(action) = self.jump_key(key) {
+            return action;
+        }
+
         let (before, was_editing) = (super::field(self), self.editing);
         let action = super::key_helpers::key_inner(key, self);
 

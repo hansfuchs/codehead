@@ -20,6 +20,9 @@ fn commit_view(dir: &std::path::Path, id: &str) -> View {
     view.loaded = Some(std::time::Instant::now());
     view.scm.focus = true;
 
+    // the ship gate has its own tests (evidence): here the steps run without its question
+    view.evidence.gate_off = true;
+
     view
 }
 

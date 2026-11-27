@@ -3,7 +3,7 @@ use super::{Frame, Line, Pane, Paragraph, Rect, Span, View, theme};
 impl View {
     pub(super) fn draw_pane(&mut self, frame: &mut Frame, area: Rect, changes_left: Option<Rect>) {
         if self.panes.pane == Pane::Files {
-            self.panes.files.draw(frame, area);
+            draw_files_pane(self, frame, area, changes_left);
         } else if self.panes.pane == Pane::Merge {
             draw_merge_pane(self, frame, area);
         } else if self.panes.pane == Pane::Chat {
@@ -145,4 +145,18 @@ fn draw_mini_chat_rows(view: &mut View, frame: &mut Frame<'_>, area: Rect) -> Re
         height: title.y - area.y,
         ..area
     }
+}
+
+/// The files view in AREA; wide (LEFT): the stream in the chat column, the files left (as the
+/// changes view).
+fn draw_files_pane(view: &mut View, frame: &mut Frame, area: Rect, left: Option<Rect>) {
+    let files_area = match left {
+        Some(left) => {
+            view.draw_stream(frame, area);
+            left
+        }
+        None => area,
+    };
+
+    view.panes.files.draw(frame, files_area);
 }

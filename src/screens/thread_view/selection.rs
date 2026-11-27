@@ -123,7 +123,7 @@ impl View {
         self.stream.back = (self.stream.back as isize + delta).clamp(0, max as isize) as usize;
     }
 
-    /// ctrl+t: every thought open / folded. Hidden (setting): shown folded first.
+    /// ctrl+. → t: every thought open / folded. Hidden (setting): shown folded first.
     pub(super) fn toggle_thoughts(&mut self) {
         if self.stream.thoughts == chat::Thoughts::Hidden {
             self.stream.thoughts = chat::Thoughts::Folded;

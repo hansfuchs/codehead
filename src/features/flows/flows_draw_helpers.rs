@@ -174,13 +174,21 @@ fn draw_flow_flows_tab(state: &mut FlowsTab, frame: &mut Frame, area: Rect, acti
     let errs = flow_errors(&nodes);
 
     let errors_h = errs.len().min(3) as u16;
+
+    // a wide screen: the rail left, the step under its cursor right (its prompt, done when, check)
+    let (rail_w, detail) = split_rail(area, editor_h);
     let rail = Rect {
         y: area.y + 3,
+        width: rail_w,
         height: area
             .height
             .saturating_sub(3 + editor_h + errors_h + u16::from(editor_h > 0)),
         ..area
     };
+
+    if let (Some(detail), Some(node)) = (detail, nodes.get(state.node)) {
+        draw_node_details(frame, detail, node);
+    }
 
     let rows: Vec<flow_rail::Row> = rail_rows(&nodes)
         .into_iter()
@@ -218,6 +226,70 @@ fn draw_flow_flows_tab(state: &mut FlowsTab, frame: &mut Frame, area: Rect, acti
 
         state.draw_editor(frame, editor_area, active);
     }
+}
+
+/// From this width the flow's rail leaves room for the details of its step under the cursor.
+const WIDE_RAIL: u16 = 140;
+
+/// The rail's width in AREA and the details pane right of it (a wide screen, 0 editor open).
+fn split_rail(area: Rect, editor_h: u16) -> (u16, Option<Rect>) {
+    if area.width < WIDE_RAIL || editor_h > 0 {
+        return (area.width, None);
+    }
+
+    let rail_w = (area.width / 2).min(90);
+    let detail = Rect {
+        x: area.x + rail_w + 2,
+        y: area.y + 3,
+        width: area.width.saturating_sub(rail_w + 2),
+        height: area.height.saturating_sub(3),
+    };
+
+    (rail_w, Some(detail))
+}
+
+/// The step NODE of the flow: its title, done when, check, gate, then its prompt.
+fn draw_node_details(frame: &mut Frame, area: Rect, node: &crate::engine::flows::Resolved) {
+    let field = |key: &str, value: String| {
+        Line::from(vec![
+            Span::styled(format!("{key:<10}"), theme::muted()),
+            Span::styled(value, theme::text()),
+        ])
+    };
+
+    let mut lines = vec![
+        Line::from(vec![
+            Span::styled(node.title.clone(), theme::bold()),
+            Span::styled(
+                format!(
+                    "{}{}",
+                    node.step
+                        .as_ref()
+                        .map_or_else(String::new, |step| format!(" · step {step}")),
+                    if node.gate { " · gate" } else { "" }
+                ),
+                theme::muted(),
+            ),
+        ]),
+        Line::raw(""),
+        field("done when", node.done.clone()),
+    ];
+
+    if !node.check.is_empty() {
+        lines.push(field("check", node.check.clone()));
+    }
+
+    if !node.needs.is_empty() {
+        lines.push(field("needs", node.needs.join(", ")));
+    }
+
+    lines.push(Line::raw(""));
+    lines.extend(
+        node.text
+            .lines()
+            .map(|line| Line::styled(line.to_string(), theme::text())),
+    );
+    frame.render_widget(Paragraph::new(lines).wrap(ratatui::widgets::Wrap { trim: false }), area);
 }
 
 fn draw_step_flows_tab(state: &mut FlowsTab, frame: &mut Frame, area: Rect, active: bool) {

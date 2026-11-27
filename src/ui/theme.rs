@@ -80,6 +80,16 @@ pub(crate) fn bold() -> Style {
 pub(crate) fn accent_bold() -> Style {
     accent().add_modifier(Modifier::BOLD)
 }
+/// A tab of a tab row, the 1 look per state on every screen: the picked tab of the row that has
+/// the keys → the accent pill (the cursor: keys act here); picked, 0 keys → accent text,
+/// underlined, 0 bg (the tab in view); else muted.
+pub(crate) fn tab(picked: bool, focused: bool) -> Style {
+    match (picked, focused) {
+        (true, true) => pill().add_modifier(Modifier::BOLD),
+        (true, false) => accent().add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
+        _ => muted(),
+    }
+}
 /// Selection pill: full row, accent bg, dark text.
 pub(crate) fn pill() -> Style {
     Style::default().bg(pal().accent).fg(pal().on_accent)
@@ -318,4 +328,58 @@ fn palette_query() -> String {
 
     query.push_str("\x1b[c");
     query
+}
+
+/// Tests: the areas on the accent bg in BUFFER (cells of 1 row in a run, runs of rows next to
+/// each other that overlap in x: 1 area). The 1-cursor rule: max. 1 per screen.
+#[cfg(test)]
+pub(crate) fn cursor_areas(buffer: &Buffer) -> Vec<Rect> {
+    let area = buffer.area;
+    let runs = (area.top()..area.bottom())
+        .flat_map(|y| accent_runs(buffer, y))
+        .collect();
+
+    merge_runs(runs)
+}
+
+/// Tests: the runs of cells on the accent bg in row Y of BUFFER.
+#[cfg(test)]
+fn accent_runs(buffer: &Buffer, y: u16) -> Vec<Rect> {
+    let accent = pal().accent;
+    let area = buffer.area;
+    let mut runs = Vec::new();
+    let mut start: Option<u16> = None;
+
+    for x in area.left()..=area.right() {
+        let on = x < area.right() && buffer[(x, y)].bg == accent;
+
+        match (on, start) {
+            (true, None) => start = Some(x),
+            (false, Some(from)) => {
+                runs.push(Rect::new(from, y, x - from, 1));
+                start = None;
+            }
+            _ => {}
+        }
+    }
+
+    runs
+}
+
+#[cfg(test)]
+fn merge_runs(runs: Vec<Rect>) -> Vec<Rect> {
+    let mut areas: Vec<Rect> = Vec::new();
+
+    for run in runs {
+        let touching = areas
+            .iter_mut()
+            .find(|area| area.bottom() == run.y && area.left() < run.right() && run.left() < area.right());
+
+        match touching {
+            Some(area) => *area = area.union(run),
+            None => areas.push(run),
+        }
+    }
+
+    areas
 }

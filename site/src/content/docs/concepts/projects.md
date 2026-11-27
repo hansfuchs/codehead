@@ -67,6 +67,8 @@ The filter takes words too:
 | `kind:fix` | on a branch `fix/…` |
 | `area:menu` | with a title `menu: …` |
 | `chain:6b07e8b7` | of the [chain](/docs/concepts/threads/#chains) of that thread (any of its ids, a prefix too) |
+| `repo:payd` | in a repo whose dir name starts with `payd` |
+| `is:working` | whose state starts so: `working`, `blocked` (a question waits), `unread`, `draft`, `archived`, `shipped` |
 
 ## Names
 

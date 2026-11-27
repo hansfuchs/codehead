@@ -54,6 +54,27 @@ pub(super) enum ShipGroup {
 }
 
 impl Ship {
+    /// The step's letter in the panel's `ctrl+.` menu (`p`: push), apart from the row actions'
+    /// keys there (`m`, `r`, `e`, `s`, `z`, `v`, `d`).
+    pub(super) fn key(self) -> &'static str {
+        match self {
+            Ship::Push => "p",
+            Ship::PushTo => "t",
+            Ship::Update => "b",
+            Ship::OpenPr => "g",
+            Ship::AgentPr { draft: false } => "o",
+            Ship::AgentPr { draft: true } => "O",
+            Ship::PrDesc => "i",
+            Ship::PrRebase => "u",
+            Ship::Full => "f",
+            Ship::Merge => "M",
+            Ship::CiLog => "l",
+            Ship::Resolve => "x",
+            Ship::Continue => "c",
+            Ship::Abort => "a",
+        }
+    }
+
     pub(super) fn group(self) -> ShipGroup {
         match self {
             Ship::Full => ShipGroup::Ship,

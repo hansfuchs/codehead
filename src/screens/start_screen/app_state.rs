@@ -58,6 +58,9 @@ pub(super) struct ComposeState {
     pub(super) files: Vec<(String, PathBuf)>,
     /// The task's files tab, open: its attachments with their previews.
     pub(super) attachments: Option<crate::features::files::View>,
+    /// A wide screen: the files pane right of the task while the keys are on the task (the
+    /// files tab's view, kept for its next open).
+    pub(super) side_files: Option<crate::features::files::View>,
     pub(super) mention: Mention,
     /// `>` dropdown of the prompt: commands (mention a file / note / thread / artifact).
     pub(super) command: Command,

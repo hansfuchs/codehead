@@ -121,9 +121,10 @@ impl MergeTab {
         }
     }
 
-    pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect) {
+    /// FOCUSED: the tab's content has the keys (else the start screen's tab row has them).
+    pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
         let Some(detail) = self.detail.as_mut() else {
-            self.list.draw(frame, area, true);
+            self.list.draw(frame, area, focused);
             return;
         };
 
@@ -134,7 +135,7 @@ impl MergeTab {
             ..area
         };
 
-        detail.draw(frame, top, !self.input_focus);
+        detail.draw(frame, top, focused && !self.input_focus);
         let input_area = Rect {
             y: top.bottom() + 1,
             height: input_height.min(area.height),

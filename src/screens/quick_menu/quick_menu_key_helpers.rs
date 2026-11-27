@@ -31,6 +31,16 @@ impl Menu {
         dispatch_threads_key(self, key)
     }
 
+    /// The quick row whose key is LETTER runs (0 such row: 0 action).
+    fn run_letter(&mut self, letter: char) -> Action {
+        let name = letter.to_string();
+
+        match self.items.iter().position(|item| item.key == name) {
+            Some(i) => self.run_item(i),
+            None => Action::None,
+        }
+    }
+
     pub(super) fn quick_key(&mut self, key: KeyEvent) -> Action {
         let count = self.items.len();
 
@@ -49,6 +59,15 @@ impl Menu {
                 self.level = Level::Body;
             }
             KeyCode::Enter => return self.run_item(self.qcursor),
+            // a row's letter (its key column): that row
+            KeyCode::Char(letter)
+                if key
+                    .modifiers
+                    .difference(ratatui::crossterm::event::KeyModifiers::SHIFT)
+                    .is_empty() =>
+            {
+                return self.run_letter(letter);
+            }
             _ => {}
         }
 
@@ -107,6 +126,7 @@ fn dispatch_threads_key(menu: &mut Menu, key: KeyEvent) -> Action {
         return threads_bar_key(menu, key);
     }
 
+    menu.list.pick_other = false;
     let out = menu.list.key(key);
 
     menu.list_out(out)

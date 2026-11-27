@@ -161,6 +161,57 @@ pub(super) fn branches(cwd: &Path) -> Vec<Item> {
         .collect()
 }
 
+/// The open GitHub issues of CWD's repo (`gh issue list`), newest last: `#12 title`, its body in
+/// the box above the dropdown. 0 gh, 0 GitHub remote: 0 items.
+pub(super) fn issues(cwd: &Path) -> Vec<Item> {
+    let out = std::process::Command::new("gh")
+        .current_dir(cwd)
+        .args([
+            "issue",
+            "list",
+            "--state",
+            "open",
+            "--limit",
+            "100",
+            "--json",
+            "number,title,body,updatedAt",
+        ])
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output();
+
+    let Some(out) = out.ok().filter(|out| out.status.success()) else {
+        return Vec::new();
+    };
+
+    issue_items(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// `gh issue list --json number,title,body,updatedAt` as items, the most recent update last.
+pub(super) fn issue_items(json: &str) -> Vec<Item> {
+    let list: Vec<serde_json::Value> = serde_json::from_str(json).unwrap_or_default();
+
+    let mut items: Vec<Item> = list
+        .iter()
+        .filter_map(|issue| {
+            let number = issue["number"].as_u64()?;
+            let title = issue["title"].as_str().unwrap_or_default();
+            let time = crate::infra::gh::iso(issue["updatedAt"].as_str().unwrap_or_default());
+
+            Some(Item {
+                label: format!("#{number} {title}"),
+                detail: age(time),
+                insert: format!("#{number} {title}"),
+                time,
+                info: issue["body"].as_str().unwrap_or_default().to_string(),
+            })
+        })
+        .collect();
+
+    items.sort_by_key(|item| item.time);
+    items
+}
+
 /// Every thread: its name (1st line of the title). Oldest first.
 pub(super) fn threads() -> Vec<Item> {
     let mut items: Vec<Item> = crate::domain::threads::all_threads_lite()

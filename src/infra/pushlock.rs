@@ -157,6 +157,16 @@ pub(crate) fn real_git() -> Option<PathBuf> {
     real_bin("git")
 }
 
+/// The git binary codehead's own git calls run: the real one, never the shim. A push holds the
+/// push lock, the shim waits for that lock: through the shim (codehead started from an agent's
+/// shell, the shim first on its PATH) the push would stop itself.
+pub(crate) fn git_bin() -> PathBuf {
+    static BIN: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+    BIN.get_or_init(|| real_git().unwrap_or_else(|| PathBuf::from("git")))
+        .clone()
+}
+
 /// The 1st BIN on PATH that is no codehead shim (this one's or another codehead's).
 pub(crate) fn real_bin(bin: &str) -> Option<PathBuf> {
     let me = std::env::current_exe().ok().and_then(|exe| exe.canonicalize().ok());
