@@ -66,15 +66,16 @@ pub(crate) struct Use {
     pub dir: String,
 }
 
-/// Agent colors.
+/// Agent colors. RGB, never ANSI names: a terminal theme repaints those (an amber theme turns
+/// magenta orange).
 pub(crate) fn color(name: Option<&str>) -> Color {
     match name {
-        Some("purple") => Color::Magenta,
-        Some("red") => Color::Red,
-        Some("green") => Color::Green,
-        Some("blue") => Color::Blue,
-        Some("gray") => Color::Gray,
-        Some("orange") => Color::Indexed(208),
+        Some("purple") => Color::Rgb(176, 124, 246),
+        Some("red") => Color::Rgb(236, 98, 108),
+        Some("green") => Color::Rgb(128, 208, 116),
+        Some("blue") => Color::Rgb(98, 152, 246),
+        Some("gray") => Color::Rgb(160, 160, 172),
+        Some("orange") => Color::Rgb(246, 148, 66),
         // yellow (gone: the blocked color), unknown: the accent
         _ => theme::pal().accent,
     }

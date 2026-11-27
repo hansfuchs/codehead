@@ -92,3 +92,12 @@ fn effort_keeps_other_keys() {
 
     let _ = std::fs::remove_file(&path);
 }
+
+#[test]
+fn colors_are_rgb_not_terminal_slots() {
+    for name in COLORS {
+        let shade = color(Some(name));
+
+        assert!(matches!(shade, Color::Rgb(..)), "{name}: {shade:?}");
+    }
+}
