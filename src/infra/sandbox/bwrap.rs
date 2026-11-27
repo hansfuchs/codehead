@@ -31,7 +31,7 @@ pub(super) fn args(policy: &Policy) -> Vec<OsString> {
             }
             Rule::Hide => ("--ro-bind", OsString::from("/dev/null")),
             Rule::Write => ("--bind", path.clone().into_os_string()),
-            Rule::Protect => ("--ro-bind", path.clone().into_os_string()),
+            Rule::Read | Rule::Protect => ("--ro-bind", path.clone().into_os_string()),
         };
 
         out.extend([flag.into(), source, path.into_os_string()]);

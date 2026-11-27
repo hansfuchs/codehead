@@ -151,7 +151,7 @@ fn where_row_branch_new_branch_worktree_verify_state(dir: &Path, mut app: App, p
 
     assert_eq!(app.where_chip(), "current branch · feature/x");
 
-    // field order: title → repo → projects → branch → opts (2 rows, also with disabled boxes) → agents
+    // field order: title → repo → projects → access → branch → opts (2 rows, also with disabled boxes) → agents
     app.compose.field = Field::Title;
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
@@ -160,6 +160,10 @@ fn where_row_branch_new_branch_worktree_verify_state(dir: &Path, mut app: App, p
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
     assert!(app.compose.field == Field::Projects);
+
+    key(&mut app, KeyCode::Down, KeyModifiers::NONE);
+
+    assert!(app.compose.field == Field::Access);
 
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
@@ -202,7 +206,7 @@ fn where_row_branch_new_branch_worktree_verify_out(dir: &Path, mut app: App) {
         },
     ];
     app.compose.picks = vec!["amon".into()];
-    let out = dump(&mut app, 110, 39);
+    let out = dump(&mut app, 110, 40);
 
     assert!(out.contains("branch  current branch · feature/x"), "{out}");
     assert!(out.contains("◼ checkout selected branch"), "{out}");

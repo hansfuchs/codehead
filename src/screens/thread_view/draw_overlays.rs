@@ -38,6 +38,10 @@ impl View {
         if let Some(panel) = self.notes_panel.as_mut() {
             panel.draw(frame, frame.area());
         }
+
+        if let Some(panel) = self.access_panel.as_mut() {
+            panel.draw(frame, frame.area());
+        }
     }
 
     pub(super) fn draw_prompt_dropdowns(

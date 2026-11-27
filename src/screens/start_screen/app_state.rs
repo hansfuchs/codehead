@@ -35,6 +35,7 @@ pub(crate) struct App {
     pub(super) repository: RepositoryState,
     pub(super) flow_selection: FlowSelectionState,
     pub(super) project_selection: ProjectSelectionState,
+    pub(super) task_access: TaskAccessState,
     pub(super) model_catalog: ModelCatalogState,
     pub(super) draft_selection: DraftSelectionState,
     pub(super) overlays: OverlaysState,
@@ -160,6 +161,15 @@ pub(super) struct FlowSelectionState {
     pub(super) flow_default: Option<String>,
     pub(super) flow_menu: Option<FlowMenu>,
     pub(super) flow_lib: crate::engine::flows::Library,
+}
+
+/// The task's sandbox access (the access row): the thread's own, the defaults under it (the
+/// settings', the repo's: read every 2 s at most, 0 file read per frame), the open panel.
+#[derive(Default)]
+pub(super) struct TaskAccessState {
+    pub(super) own: crate::domain::sandbox_access::Access,
+    pub(super) defaults: Option<(std::time::Instant, crate::domain::sandbox_access::Access)>,
+    pub(super) panel: Option<crate::ui::access_panel::Panel>,
 }
 
 pub(super) struct ProjectSelectionState {

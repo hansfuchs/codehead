@@ -13,6 +13,7 @@ pub(super) struct TaskLayout {
     pub(super) l_where: Rect,
     pub(super) repo_row: Rect,
     pub(super) proj_row: Rect,
+    pub(super) access_row: Rect,
     pub(super) info: Rect,
     pub(super) opts: Rect,
     pub(super) l_agents: Rect,
@@ -46,6 +47,7 @@ impl App {
             l_where,
             repo_row,
             proj_row,
+            access_row,
             info,
             opts,
             _,
@@ -80,6 +82,7 @@ impl App {
             l_where,
             repo_row,
             proj_row,
+            access_row,
             info,
             opts,
             l_agents,
@@ -101,7 +104,7 @@ struct TaskHeights {
     drafts_h: u16,
 }
 
-fn task_rectangles(area: Rect, heights: TaskHeights) -> [Rect; 19] {
+fn task_rectangles(area: Rect, heights: TaskHeights) -> [Rect; 20] {
     let TaskHeights {
         title_rows,
         note_rows,
@@ -123,6 +126,7 @@ fn task_rectangles(area: Rect, heights: TaskHeights) -> [Rect; 19] {
         Constraint::Length(1),
         Constraint::Length(1),
         Constraint::Length(proj_h),
+        Constraint::Length(1),
         Constraint::Length(branch_h),
         Constraint::Length(opts_h),
         Constraint::Length(1),
@@ -139,7 +143,7 @@ fn task_rectangles(area: Rect, heights: TaskHeights) -> [Rect; 19] {
 fn task_location_heights(app: &App, area: Rect, title_rows: u16, note_rows: u16) -> (u16, u16, u16, u16, u16) {
     let opts_h = if app.repository.wheres.is_empty() { 0 } else { 2 };
 
-    // "where": a label, the repo row, the branch row (a git repo only)
+    // "where": a label, the repo row, the access row, the branch row (a git repo only)
     let branch_h = u16::from(!app.repository.wheres.is_empty());
 
     // the projects row: a git repo only
@@ -149,7 +153,7 @@ fn task_location_heights(app: &App, area: Rect, title_rows: u16, note_rows: u16)
     let drafts_h = 2;
     let available = area
         .height
-        .saturating_sub(drafts_h + title_rows + opts_h + note_rows + branch_h + proj_h + 15);
+        .saturating_sub(drafts_h + title_rows + opts_h + note_rows + branch_h + proj_h + 16);
 
     (opts_h, branch_h, proj_h, drafts_h, available)
 }

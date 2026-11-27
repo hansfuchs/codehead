@@ -13,6 +13,8 @@ impl App {
             fields.push(Field::Projects);
         }
 
+        fields.push(Field::Access);
+
         if !self.repository.wheres.is_empty() {
             fields.extend([Field::Where, Field::Opts]);
         }
@@ -43,6 +45,7 @@ impl App {
             Field::Drafts => compose_drafts_key(self, key),
             Field::Repo => compose_repo_key(self, key),
             Field::Projects => compose_projects_key(self, key),
+            Field::Access => self.task_access_key(key),
             Field::Where => compose_where_key(self, key),
             Field::Opts => compose_opts_key(self, key),
             Field::Notes => compose_notes_key(self, key),

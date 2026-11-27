@@ -155,3 +155,6 @@ mod tab_content;
 
 #[path = "start_screen_cursor_tests.rs"]
 mod cursor;
+
+#[path = "start_screen_task_access_tests.rs"]
+mod task_access;

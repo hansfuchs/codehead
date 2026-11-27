@@ -43,11 +43,13 @@ impl Host {
         let profile = roster::get(agent).ok_or_else(|| format!("no agent {agent}"))?;
         let mcp = crate::engine::servers::stamp(&profile);
         let groups = session_groups(agent, &thread, message, self);
+        let access = access_stamp(&thread);
 
-        // the MCP servers changed, or the message needs another tool group: an idle session
-        // restarts (resumed: the conversation stays)
+        // the MCP servers or the sandbox access changed, or the message needs another tool
+        // group: an idle session restarts (resumed: the conversation stays)
         let ready = self.sessions.get(agent).is_some_and(|live| {
-            live.busy || (live.mcp == mcp && groups.iter().all(|group| live.groups.contains(group)))
+            live.busy
+                || (live.mcp == mcp && live.access == access && groups.iter().all(|group| live.groups.contains(group)))
         });
 
         if ready {
@@ -94,6 +96,7 @@ impl Host {
                 interrupted: false,
                 mcp,
                 groups,
+                access,
             },
         );
 
@@ -164,6 +167,11 @@ impl Host {
         let _ = std::fs::remove_file(socket(&self.id));
         let _ = std::fs::remove_file(crate::engine::build::marker(&self.id));
     }
+}
+
+/// The sandbox access of THREAD as it applies now (its own + the settings' defaults).
+fn access_stamp(thread: &store::Thread) -> String {
+    serde_json::to_string(&crate::domain::sandbox_access::of_record(thread)).unwrap_or_default()
 }
 
 /// A message to AGENT did not go (its harness did not start, …): the error in the log; a

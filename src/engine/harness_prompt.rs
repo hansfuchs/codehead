@@ -34,7 +34,8 @@ for names inside a sentence (a file, a function, a flag, a branch).",
     append_project_context(agent, thread, groups, text)
 }
 
-/// The facts of THREAD that change during a session, for AGENT: the agents on it, its projects.
+/// The facts of THREAD that change during a session, for AGENT: the agents on it, its projects,
+/// its sandbox access.
 /// The host adds them to a message when they differ from the last ones AGENT got.
 pub(crate) fn thread_facts(agent: &str, thread: &crate::engine::store::Thread, roster: &[Agent]) -> String {
     let others: Vec<String> = thread
@@ -64,6 +65,33 @@ pub(crate) fn thread_facts(agent: &str, thread: &crate::engine::store::Thread, r
         );
     }
 
+    let sandboxed = roster
+        .iter()
+        .find(|member| member.name == agent)
+        .is_none_or(|member| member.sandbox.as_deref() != Some("off"));
+
+    if sandboxed && crate::infra::config::sandbox().tier != "off" {
+        text.push(' ');
+        text.push_str(&sandbox_fact(&crate::domain::sandbox_access::of_record(thread)));
+    }
+
+    text
+}
+
+/// ACCESS for the agent: the template, each path's level; only the owner changes it.
+fn sandbox_fact(access: &crate::domain::sandbox_access::Access) -> String {
+    let mut text = format!(
+        "Sandbox (set by the owner; need more: ask `@owner`): outside this thread's repos {}",
+        access.template().help()
+    );
+
+    for rule in &access.rules {
+        let path = crate::infra::paths::tilde(&rule.path.display().to_string());
+
+        let _ = write!(text, "; {path}: {}", rule.level.name());
+    }
+
+    text.push('.');
     text
 }
 

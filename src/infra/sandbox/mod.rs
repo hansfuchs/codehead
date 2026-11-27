@@ -1,6 +1,7 @@
 //! The OS sandbox around each harness process (setting `sandbox = "os"`, the default):
 //! bubblewrap on Linux, Seatbelt on macOS. Write: the thread's checkouts, temp, the harness's
-//! state, tool caches. Hidden: secrets, other repos, `.env*` outside the checkouts. Network: on,
+//! state, tool caches, + what the owner's access allows. Hidden: secrets, `.env*` outside the
+//! checkouts, + what the access hides. Read only: what the access says. Network: on,
 //! or only through codehead's proxy (`network = "allow"`). The guard (`engine::guard`) stays as
 //! the 2nd layer; the policy of a thread comes from `engine::sandbox_policy`.
 
@@ -66,6 +67,8 @@ pub(crate) struct Policy {
     pub write: Vec<PathBuf>,
     /// 0 read, 0 write: an empty dir or an empty file in its place.
     pub hide: Vec<PathBuf>,
+    /// Read only, also inside a hidden or a write path (the owner's `read` rules).
+    pub read: Vec<PathBuf>,
     /// Read only, also inside a write path (`.git/config`, `.git/hooks`).
     pub protect: Vec<PathBuf>,
     pub network: Network,
@@ -76,6 +79,7 @@ pub(crate) struct Policy {
 pub(crate) enum Rule {
     Hide,
     Write,
+    Read,
     Protect,
 }
 
@@ -86,6 +90,7 @@ impl Policy {
         let mut rules: Vec<(Rule, PathBuf)> = [
             (Rule::Hide, &self.hide),
             (Rule::Write, &self.write),
+            (Rule::Read, &self.read),
             (Rule::Protect, &self.protect),
         ]
         .into_iter()

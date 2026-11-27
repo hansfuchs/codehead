@@ -41,7 +41,54 @@ impl Form {
         Some(build_form(&thread, auto, repos, repo_i, title, agents))
     }
     pub(super) fn n_rows(&self) -> usize {
-        2 + self.projs.len() + self.links.len() + self.agents.len()
+        3 + self.projs.len() + self.links.len() + self.agents.len()
+    }
+
+    /// The sandbox access row: the last.
+    pub(super) fn access_row(&self) -> usize {
+        self.n_rows() - 1
+    }
+
+    pub(super) fn open_access(&mut self) {
+        let Some(thread) = crate::engine::store::load(&self.id) else {
+            return;
+        };
+
+        let mut fixed = vec![thread.work_dir()];
+
+        fixed.extend(
+            thread
+                .checkouts
+                .iter()
+                .map(|checkout| std::path::PathBuf::from(&checkout.dir)),
+        );
+        self.access_panel = Some(crate::ui::access_panel::Panel::open(
+            &self.title.text(),
+            Some(&self.id),
+            &self.access,
+            &fixed,
+        ));
+    }
+
+    /// A key / click of the open access panel: a save keeps the access for the form's save.
+    pub(super) fn access_pick(&mut self, pick: crate::ui::access_panel::Pick) {
+        use crate::ui::access_panel::Pick;
+
+        match pick {
+            Pick::Stay => {}
+            Pick::Close => self.access_panel = None,
+            Pick::Save(access) => {
+                self.access = access;
+                self.access_panel = None;
+            }
+        }
+
+        // the panel may have saved a repo default
+        if self.access_panel.is_none()
+            && let Some(thread) = crate::engine::store::load(&self.id)
+        {
+            self.access_defaults = super::access_defaults(&thread);
+        }
     }
     pub(super) fn save(&mut self) -> FormOut {
         save_form(self)
@@ -83,6 +130,7 @@ fn save_form(form: &mut Form) -> FormOut {
             .map(|link| link.0.clone())
             .collect(),
         agents,
+        access: form.access.clone(),
         projects: (!form.projs[0].1).then(|| {
             form.projs
                 .iter()

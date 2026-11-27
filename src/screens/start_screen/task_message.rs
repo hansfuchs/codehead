@@ -137,5 +137,6 @@ fn start_agents(app: &mut App, target: super::Target) {
         flows,
         projects,
         title_set,
+        access: Box::new(app.task_access.own.clone()),
     });
 }

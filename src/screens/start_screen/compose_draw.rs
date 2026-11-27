@@ -162,7 +162,7 @@ fn draw_task_drafts_hint(frame: &mut Frame<'_>, r_drafts: Rect, btn: usize, save
     frame.render_widget(Paragraph::new(Line::styled(hint, theme::muted())), hint_area);
 }
 
-fn draw_chip_row(
+pub(super) fn draw_chip_row(
     chip: Style,
     frame: &mut Frame<'_>,
     row_area: Rect,
@@ -274,6 +274,7 @@ fn draw_task_repository(
         l_where,
         repo_row,
         proj_row,
+        access_row,
         info,
         opts,
         ..
@@ -281,7 +282,7 @@ fn draw_task_repository(
 
     let any = matches!(
         app.compose.field,
-        Field::Repo | Field::Projects | Field::Where | Field::Opts
+        Field::Repo | Field::Projects | Field::Access | Field::Where | Field::Opts
     );
 
     frame.render_widget(Paragraph::new(label("where", any)), l_where);
@@ -318,6 +319,7 @@ fn draw_task_repository(
     app.preview.regions.repo_row = repo_row;
 
     draw_task_branch(app, frame, proj_h, proj_row, info, row);
+    app.draw_task_access(frame, access_row, chip);
 
     // opts: ◼ checkout, ◻ stash below it, in the column of the sub-labels
     draw_task_options(app, frame, opts_h, opts);

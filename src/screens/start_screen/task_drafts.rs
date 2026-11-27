@@ -115,6 +115,7 @@ impl App {
         self.repository.stash = false;
         self.project_selection.proj_picks = None;
         self.project_selection.proj_menu = None;
+        self.task_access = super::app_state::TaskAccessState::default();
 
         self.repository.where_i = if self.cfg.branch.is_some() {
             self.repository

@@ -120,6 +120,7 @@ fn edit_sets_title_repo_and_linked_repos() {
         checkouts: vec!["/b".into()],
         agents: vec!["ada".into()],
         projects: Some(vec!["ux".into()]),
+        ..Edit::default()
     };
     let out = edit(&thread.id, &form).unwrap();
 
@@ -168,6 +169,7 @@ fn verify_edit_sets_title_repo_and_linked_repos(
                 checkouts: vec!["/b".into()],
                 agents: vec!["ada".into()],
                 projects: None,
+                ..Edit::default()
             }
         },
     )

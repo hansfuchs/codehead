@@ -126,7 +126,14 @@ fn alt_digits_switch_tabs_and_tab_walks_the_regions_verify_word(mut app: App, al
 
     assert!(app.compose.field == Field::Notes);
 
-    for file in [Field::Agents, Field::Repo, Field::Title, Field::Prompt, Field::Drafts] {
+    for file in [
+        Field::Agents,
+        Field::Access,
+        Field::Repo,
+        Field::Title,
+        Field::Prompt,
+        Field::Drafts,
+    ] {
         key(&mut app, KeyCode::Up, KeyModifiers::NONE);
 
         assert!(app.compose.field == file);

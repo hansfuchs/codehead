@@ -118,6 +118,7 @@ fn new_thread(outcome: Outcome, application: &mut Application) -> Option<ReturnT
         flows,
         projects,
         title_set,
+        access,
     } = outcome
     else {
         return None;
@@ -126,16 +127,8 @@ fn new_thread(outcome: Outcome, application: &mut Application) -> Option<ReturnT
     engine::trace("start: submit");
     engine::transition_begin("start: submit → thread view");
 
-    // a home repo not on disk yet: clone it first
     if let Some((url, path)) = &clone {
-        let _ = application.session.term.draw(|frame| {
-            crate::screens::start_screen::draw_status(frame, &format!("cloning {url}…"), 0);
-        });
-
-        if let Err(error) = crate::infra::home::clone(url, path) {
-            application.session.tty.leave(&mut application.session.out);
-            fail(&error, 1)
-        }
+        clone_home_repo(url, path, application);
     }
 
     let repo = application.app.cfg.repo.clone().unwrap_or(application.cwd.clone());
@@ -159,6 +152,7 @@ fn new_thread(outcome: Outcome, application: &mut Application) -> Option<ReturnT
         flows: &flows,
         projects: projects.as_deref(),
         title_set,
+        access: &access,
     };
 
     let (thread, note) = match crate::screens::start_screen::start::launch(&start, &plan, engine::client::start) {
@@ -182,6 +176,18 @@ fn new_thread(outcome: Outcome, application: &mut Application) -> Option<ReturnT
         &application.cwd,
         note,
     ))
+}
+
+/// A home repo not on disk yet: cloned before the start (failed: codehead ends with git's error).
+fn clone_home_repo(url: &str, path: &std::path::Path, application: &mut Application) {
+    let _ = application.session.term.draw(|frame| {
+        crate::screens::start_screen::draw_status(frame, &format!("cloning {url}…"), 0);
+    });
+
+    if let Err(error) = crate::infra::home::clone(url, path) {
+        application.session.tty.leave(&mut application.session.out);
+        fail(&error, 1)
+    }
 }
 
 fn show_start_status(

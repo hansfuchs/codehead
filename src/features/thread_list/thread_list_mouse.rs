@@ -13,7 +13,13 @@ fn mouse_thread_list(state: &mut ThreadList, event: MouseEvent) -> Out {
         y: event.row,
     };
 
-    if state.form.is_some() {
+    if let Some(form) = state.form.as_mut() {
+        if let Some(panel) = form.access_panel.as_mut() {
+            let pick = panel.mouse(event);
+
+            form.access_pick(pick);
+        }
+
         return Out::None;
     }
 

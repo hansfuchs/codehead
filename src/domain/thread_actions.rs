@@ -301,6 +301,10 @@ fn edit_changes(thread: &store::Thread, edit: &Edit) -> EditChanges {
         changed.push("linked repos");
     }
 
+    if edit.access != thread.access {
+        changed.push("sandbox access");
+    }
+
     let gone: Vec<String> = thread
         .agents
         .iter()
@@ -384,6 +388,7 @@ fn apply_edit(thread: &store::Thread, edit: &Edit, changes: EditChanges) -> Resu
 
         record.repo.clone_from(&repo);
         record.checkouts.clone_from(&checkouts);
+        record.access.clone_from(&edit.access);
 
         // the order of E (lead first); a join of a live host added its agent already
         record.agents.clone_from(&edit.agents);

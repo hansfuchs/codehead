@@ -55,6 +55,24 @@ impl Form {
             self.draw_agent_row(AgentRowLayout { frame, y: &mut y, lead }, &line, &check, i, name, *on);
         }
 
+        let applied = crate::domain::sandbox_access::effective(&self.access_defaults, &self.access);
+        let on = self.row == self.access_row();
+        let style = if on { theme::pill() } else { theme::text() };
+
+        line(
+            frame,
+            y,
+            Line::from(vec![
+                field_label(on, "access"),
+                Span::styled(format!(" {} ", applied.summary()), style),
+                Span::styled(
+                    format!("  {} · enter: per repo", applied.template().help()),
+                    theme::muted(),
+                ),
+            ]),
+        );
+        y += 1;
+
         if let Some(error) = &self.error {
             line(frame, y, Line::styled(error.clone(), theme::fg(theme::pal().error())));
             y += 1;
@@ -259,6 +277,10 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
 
     if let Some(form) = state.form.as_mut() {
         form.draw(frame, area);
+
+        if let Some(panel) = form.access_panel.as_mut() {
+            panel.draw(frame, area);
+        }
     }
 }
 
@@ -513,6 +535,7 @@ fn form_bounds(state: &Form, area: Rect) -> Rect {
         + state.links.len().max(1)
         + 1
         + state.agents.len()
+        + 1
         + 2
         + usize::from(state.error.is_some());
     let height = (body as u16 + 2).min(area.height);

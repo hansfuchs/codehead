@@ -118,7 +118,7 @@ fn task_reuses_agent_groups_with_selection_and_scroll_verify_narrow(mut app: App
     key(&mut app, KeyCode::Up, KeyModifiers::NONE);
 
     assert!(
-        app.compose.field == Field::Opts || app.compose.field == Field::Repo,
+        matches!(app.compose.field, Field::Opts | Field::Access),
         "↑ on the top row of cards: the field above"
     );
 

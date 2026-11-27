@@ -29,6 +29,7 @@ impl App {
             repository: RepositoryState::load(&cfg),
             flow_selection: FlowSelectionState::new(),
             project_selection: ProjectSelectionState::new(),
+            task_access: super::app_state::TaskAccessState::default(),
             model_catalog: ModelCatalogState::new(),
             draft_selection: DraftSelectionState::new(),
             overlays: OverlaysState::new(),

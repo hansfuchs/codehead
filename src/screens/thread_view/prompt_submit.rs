@@ -135,6 +135,9 @@ impl View {
         thread.worktree.clone_from(&main.worktree);
         thread.branch.clone_from(&main.branch);
         thread.port = main.port;
+
+        // same checkout, same sandbox: the owner's access of the main thread
+        thread.access.clone_from(&main.access);
         thread.of = Some(main.id.clone());
 
         if let Err(error) = thread.save() {

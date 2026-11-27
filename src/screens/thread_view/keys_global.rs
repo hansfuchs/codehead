@@ -7,6 +7,13 @@ impl View {
             return Some(false);
         }
 
+        if let Some(panel) = self.access_panel.as_mut() {
+            let pick = panel.key(key);
+
+            self.access_pick(pick);
+            return Some(false);
+        }
+
         // notifications (ctrl+n): over everything, the menu too
         if let Some(panel) = self.notes_panel.as_mut() {
             let pick = panel.key(key);

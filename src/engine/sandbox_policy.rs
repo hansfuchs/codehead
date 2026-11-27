@@ -1,9 +1,12 @@
 //! The sandbox policy of 1 harness process: what the agent of a thread may write, what it never
-//! reads, how it reaches the network. The mechanism: `infra::sandbox`.
+//! reads, how it reaches the network. The owner's access of the thread
+//! (`domain::sandbox_access`) sets what lies outside its checkouts; secrets stay hidden and
+//! codehead's own files read only in every template. The mechanism: `infra::sandbox`.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
+use crate::domain::sandbox_access::{Access, Level, Template};
 use crate::infra::sandbox::{Allowlist, Backend, Endpoint, Network, Policy};
 
 /// Tool caches and stores under $HOME: builds and installs write there.
@@ -37,6 +40,25 @@ const PROGRAMS: [&str; 8] = [
     "go/bin",
     ".local/share/pnpm/global",
     ".local/share/mise/shims",
+];
+
+/// Files under $HOME that run as the owner later (shells, logins, git): read only with
+/// `open` (an agent that writes `~/.bashrc` runs at the owner's next shell).
+const AUTOSTART: [&str; 14] = [
+    ".bashrc",
+    ".bash_profile",
+    ".bash_login",
+    ".profile",
+    ".zshrc",
+    ".zshenv",
+    ".zprofile",
+    ".zlogin",
+    ".config/fish",
+    ".config/autostart",
+    ".config/systemd",
+    ".config/environment.d",
+    ".gitconfig",
+    ".config/git",
 ];
 
 /// The harnesses' own API hosts: `network = "allow"` lets them through always.
@@ -75,7 +97,11 @@ pub(crate) struct Inputs {
     pub others: Vec<PathBuf>,
     /// codehead's worktrees dir: every thread's worktree.
     pub worktrees: PathBuf,
-    pub settings: crate::infra::config::Sandbox,
+    /// codehead's own files (settings, agents, thread records): read only, so 0 agent changes
+    /// its own access.
+    pub codehead: Vec<PathBuf>,
+    /// The owner's access of the thread (`sandbox_access::effective`).
+    pub access: Access,
     pub network: Network,
 }
 
@@ -83,6 +109,7 @@ pub(crate) struct Inputs {
 pub(crate) fn build(inputs: &Inputs) -> Policy {
     let home = &inputs.home;
     let under_home = |names: &[&str]| -> Vec<PathBuf> { names.iter().map(|name| home.join(name)).collect() };
+    let template = inputs.access.template();
 
     let mut write = inputs.checkouts.clone();
 
@@ -90,27 +117,100 @@ pub(crate) fn build(inputs: &Inputs) -> Policy {
     write.extend(temp_dirs());
     write.extend(inputs.state.iter().cloned());
     write.extend(under_home(&CACHES));
-    write.extend(inputs.settings.write.iter().cloned());
 
     let mut hide = under_home(&crate::infra::sandbox::SECRETS);
 
-    hide.push(inputs.worktrees.clone());
-    hide.extend(others(inputs));
     hide.extend(env_files(inputs));
-    hide.extend(inputs.settings.deny.iter().cloned());
 
     let mut protect = under_home(&PROGRAMS);
+
+    protect.extend(inputs.codehead.iter().cloned());
 
     for dir in &inputs.git_dirs {
         protect.extend(["config", "config.worktree", "hooks"].map(|name| dir.join(name)));
     }
 
-    Policy {
+    match template {
+        Template::Open => {
+            let others = others(inputs);
+
+            // $HOME, and every known repo wherever it lies (/srv, /mnt …): the main checkout
+            // of the thread's worktree too
+            write.extend([home.clone(), inputs.worktrees.clone()]);
+            write.extend(own_repos(inputs));
+            write.extend(others.iter().cloned());
+            protect.extend(under_home(&AUTOSTART));
+            protect.extend(others.iter().flat_map(|repo| git_guard(repo)));
+        }
+        Template::Read => {}
+        Template::Private => {
+            hide.push(inputs.worktrees.clone());
+            hide.extend(others(inputs));
+        }
+    }
+
+    let mut policy = Policy {
         write,
         hide,
+        read: Vec::new(),
         protect,
         network: inputs.network.clone(),
+    };
+
+    apply_rules(&inputs.access, &mut policy);
+
+    policy
+}
+
+/// The owner's rules of ACCESS on top of POLICY: a rule's path leaves the lists it is in, then
+/// gets its level (its children's rules stay: a key inside a written repo stays hidden).
+fn apply_rules(access: &Access, policy: &mut Policy) {
+    for rule in &access.rules {
+        let same = |path: &PathBuf| path == &rule.path || (real(path).is_some() && real(path) == real(&rule.path));
+
+        for list in [
+            &mut policy.write,
+            &mut policy.hide,
+            &mut policy.read,
+            &mut policy.protect,
+        ] {
+            list.retain(|path| !same(path));
+        }
+
+        match rule.level {
+            Level::Write => {
+                policy.write.push(rule.path.clone());
+                policy.protect.extend(git_guard(&rule.path));
+            }
+            Level::Read => policy.read.push(rule.path.clone()),
+            Level::Hidden => policy.hide.push(rule.path.clone()),
+        }
     }
+}
+
+/// The git config and hooks of the repo at DIR: read only (a hook runs at the owner's next git
+/// call, outside the sandbox).
+fn git_guard(dir: &Path) -> Vec<PathBuf> {
+    let git = dir.join(".git");
+
+    if !git.is_dir() {
+        return Vec::new();
+    }
+
+    ["config", "hooks"].map(|name| git.join(name)).to_vec()
+}
+
+/// codehead's own files: the settings, the agents, flows, thread records, the shims.
+pub(crate) fn codehead_files() -> Vec<PathBuf> {
+    let mut files = vec![
+        crate::infra::config::path(),
+        super::config_dir(),
+        super::shared_dir(),
+        super::data_dir(),
+    ];
+
+    files.dedup();
+    files
 }
 
 fn temp_dirs() -> Vec<PathBuf> {
@@ -118,6 +218,15 @@ fn temp_dirs() -> Vec<PathBuf> {
 
     dirs.dedup();
     dirs
+}
+
+/// The main checkouts of the thread's checkouts (a linked worktree: its repo's).
+fn own_repos(inputs: &Inputs) -> Vec<PathBuf> {
+    inputs
+        .checkouts
+        .iter()
+        .filter_map(|dir| crate::domain::threads::repo_root(dir))
+        .collect()
 }
 
 /// The other repos: 0 checkout's own repo, 0 repo that holds a checkout (or is held by one).
@@ -216,9 +325,9 @@ pub(crate) fn git_dirs(dir: &Path) -> Vec<PathBuf> {
     dirs
 }
 
-/// The repos 0 agent of thread THREAD reads: the other threads', the home repo's list (the home
+/// The repos of the other threads and of the home repo's list, outside thread THREAD (the home
 /// repo itself stays: every agent reads its AGENTS.md).
-fn other_repos(thread: &str) -> Vec<PathBuf> {
+pub(crate) fn other_repos(thread: &str) -> Vec<PathBuf> {
     let home_repo = crate::infra::config::home_repo().and_then(|path| real(&path));
     let mut repos: Vec<PathBuf> = crate::infra::home::repos().into_iter().map(|repo| repo.path).collect();
 
@@ -253,6 +362,9 @@ pub(crate) fn of(
     let git_dirs = checkouts.iter().flat_map(|dir| git_dirs(dir)).collect();
     let state = state_dirs(&home, harness);
     let network = network(&backend, spec.thread, &settings);
+    let thread = super::store::load(spec.thread);
+    let repo = thread.as_ref().and_then(crate::domain::threads::repo_of_thread_store);
+    let own = thread.map_or_default(|thread| thread.access);
     let inputs = Inputs {
         home,
         checkouts,
@@ -260,7 +372,11 @@ pub(crate) fn of(
         state,
         others: other_repos(spec.thread),
         worktrees: super::data_dir().join("worktrees"),
-        settings,
+        codehead: codehead_files(),
+        access: crate::domain::sandbox_access::effective(
+            &crate::domain::sandbox_access::defaults_in(&settings, repo.as_deref()),
+            &own,
+        ),
         network,
     };
 
@@ -268,7 +384,8 @@ pub(crate) fn of(
 }
 
 /// The sandbox of the checks codehead runs in DIR (the ledger): writes in DIR, its git dirs,
-/// temp and caches; secrets and other repos hidden; network on (a test run fetches). None: off.
+/// temp and caches, reads the rest (template `read`, the owner's rules on top); secrets
+/// hidden; network on (a test run fetches). None: off.
 pub(crate) fn for_checks(dir: &Path) -> Option<(Backend, Policy)> {
     let settings = crate::infra::config::sandbox();
 
@@ -285,7 +402,14 @@ pub(crate) fn for_checks(dir: &Path) -> Option<(Backend, Policy)> {
         state: Vec::new(),
         others: Vec::new(),
         worktrees: super::data_dir().join("worktrees"),
-        settings,
+        codehead: codehead_files(),
+        access: crate::domain::sandbox_access::effective(
+            &crate::domain::sandbox_access::defaults_in(&settings, crate::domain::threads::repo_root(dir).as_deref()),
+            &Access {
+                template: Some(Template::Read),
+                rules: Vec::new(),
+            },
+        ),
         network: Network::On,
     };
 
@@ -426,8 +550,8 @@ pub(crate) fn claude_settings(policy: &Policy, port: u16) -> serde_json::Value {
         "filesystem": {
             "allowWrite": paths(&policy.write),
             "denyRead": paths(&policy.hide),
-            "denyWrite": paths(&policy.protect),
-            "allowRead": [super::run_dir().display().to_string()],
+            "denyWrite": paths(&[policy.protect.as_slice(), policy.read.as_slice()].concat()),
+            "allowRead": paths(&[policy.read.as_slice(), &[super::run_dir()]].concat()),
         },
         "network": {"httpProxyPort": port, "allowAllUnixSockets": true},
     }})

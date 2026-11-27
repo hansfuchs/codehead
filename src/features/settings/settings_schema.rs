@@ -5,7 +5,7 @@ pub(super) const fn spec(key: &'static str, label: &'static str, help: &'static 
 }
 
 /// The plain fields, then the alias boxes.
-pub(super) const SPECS: [Spec; 42] = [
+pub(super) const SPECS: [Spec; 44] = [
     spec(
         "notes",
         "notes",
@@ -112,8 +112,14 @@ pub(super) const SPECS: [Spec; 42] = [
     spec(
         "sandbox",
         "sandbox",
-        "os: every agent's harness in bubblewrap (Linux) / Seatbelt (macOS), 0 ~/.ssh, writes only in its worktree · off: 0 sandbox",
+        "os: every agent's harness in bubblewrap (Linux) / Seatbelt (macOS), 0 ~/.ssh, ~/.aws, tokens · off: 0 sandbox",
         "CODEHEAD_SANDBOX",
+    ),
+    spec(
+        "sandbox_access",
+        "access",
+        "outside a thread's repos: open (read + write) · read (read only) · private (other repos hidden) · per thread: menu → sandbox access",
+        "",
     ),
     spec(
         "network",
@@ -134,9 +140,15 @@ pub(super) const SPECS: [Spec; 42] = [
         "",
     ),
     spec(
+        "sandbox_read",
+        "read only",
+        "paths sandboxed agents read but never write, space separated",
+        "",
+    ),
+    spec(
         "sandbox_deny",
         "more hidden",
-        "paths 0 sandboxed agent reads, space separated (~/.ssh, ~/.aws, ~/.config/gh, other repos: always)",
+        "paths 0 sandboxed agent reads, space separated (~/.ssh, ~/.aws, ~/.config/gh: always)",
         "",
     ),
     spec(
@@ -227,8 +239,8 @@ pub(super) const SECTIONS: [(usize, &str, &str); 7] = [
         "who runs codehead's own model calls: any harness, or an OpenAI-compatible server (llama.cpp, Ollama …)",
     ),
     (18, "sandbox", "what agents may read, write and reach"),
-    (23, "keys", "keys of every screen"),
-    (25, "colors", "a preset; a set field below overrides 1 of its colors"),
+    (25, "keys", "keys of every screen"),
+    (27, "colors", "a preset; a set field below overrides 1 of its colors"),
 ];
 
 /// The alias group, after the plain fields.

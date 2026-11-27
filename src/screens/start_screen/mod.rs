@@ -310,6 +310,7 @@ mod selection;
 mod settings_flows;
 mod state_initialization;
 mod tabs;
+mod task_access;
 mod task_context;
 mod task_drafts;
 mod task_flows;

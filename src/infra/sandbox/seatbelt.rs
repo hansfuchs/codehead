@@ -19,6 +19,7 @@ pub(super) fn profile(policy: &Policy) -> String {
         let line = match rule {
             Rule::Hide => format!("(deny file-read* file-write* (subpath {quoted}))"),
             Rule::Write => format!("(allow file-read* file-write* (subpath {quoted}))"),
+            Rule::Read => format!("(allow file-read* (subpath {quoted}))\n(deny file-write* (subpath {quoted}))"),
             Rule::Protect => format!("(deny file-write* (subpath {quoted}))"),
         };
 

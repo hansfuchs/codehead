@@ -1,5 +1,6 @@
 //! ui
 
+pub(crate) mod access_panel;
 pub(crate) mod ansi;
 pub(crate) mod avatar;
 pub(crate) mod cards;

@@ -93,6 +93,8 @@ pub(crate) struct Start<'a> {
     pub projects: Option<&'a [String]>,
     /// The owner wrote the title: the agents' `set_title` leaves it.
     pub title_set: bool,
+    /// The owner's sandbox access of the thread (empty: the settings' defaults).
+    pub access: &'a crate::domain::sandbox_access::Access,
 }
 
 /// Start thread S along PLAN: the branch switch (if any), thread.json, its host (HOST: starts the
@@ -111,6 +113,7 @@ pub(crate) fn launch(
     let mut thread = Thread::new(&title, start.message, &plan.dir, start.agents.to_vec());
 
     thread.owner_choices.title_set = start.title_set;
+    thread.access = start.access.clone();
 
     if let Some(projects) = start.projects {
         thread.projects = projects.to_vec();

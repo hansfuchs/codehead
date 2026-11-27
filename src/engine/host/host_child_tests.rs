@@ -226,6 +226,7 @@ fn the_end_of_a_replaced_session_leaves_the_new_one() {
             interrupted: false,
             mcp: String::new(),
             groups: Vec::new(),
+            access: String::new(),
         },
     );
 

@@ -40,6 +40,11 @@ pub(super) fn mouse_compose_menus(app: &mut App, at: Position, down: bool) -> bo
         return true;
     }
 
+    if app.task_access.panel.is_some() {
+        app.access_panel_click(at, down);
+        return true;
+    }
+
     // project dropdown: a click on a row picks it, a click next to it closes it
     if app.project_selection.proj_menu.is_some() {
         if down {
@@ -188,6 +193,10 @@ pub(super) fn mouse_task_focus(app: &mut App, at: Position, down: bool) -> bool 
         } else if app.preview.regions.proj_row.contains(at) && app.cfg.repo.is_some() {
             app.compose.field = Field::Projects;
             app.open_projects();
+            return true;
+        } else if app.preview.regions.access_row.contains(at) {
+            app.compose.field = Field::Access;
+            app.open_task_access();
             return true;
         } else if app.preview.regions.where_row.contains(at) {
             app.compose.field = Field::Where;

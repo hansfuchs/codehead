@@ -434,9 +434,19 @@ fn build_form(
             .map(|checkout| (checkout.dir.clone(), true))
             .collect(),
         agents,
+        access: thread.access.clone(),
+        access_defaults: access_defaults(thread),
+        access_panel: None,
         row: 0,
         error: None,
     }
+}
+
+/// The sandbox defaults of THREAD: the settings', its repo's on top.
+fn access_defaults(thread: &crate::engine::store::Thread) -> crate::domain::sandbox_access::Access {
+    let repo = crate::domain::threads::repo_of_thread_store(thread);
+
+    crate::domain::sandbox_access::defaults_in(&crate::infra::config::sandbox(), repo.as_deref())
 }
 
 #[cfg(test)]
@@ -480,6 +490,11 @@ pub(super) struct Form {
     projs: Vec<(String, bool)>,
     links: Vec<(String, bool)>,
     agents: Vec<(String, bool)>,
+    /// The last row: the thread's own sandbox access, the defaults under it (the settings', its
+    /// repo's: read at open, 0 file read per frame), its open panel.
+    access: crate::domain::sandbox_access::Access,
+    access_defaults: crate::domain::sandbox_access::Access,
+    access_panel: Option<crate::ui::access_panel::Panel>,
     row: usize,
     error: Option<String>,
 }

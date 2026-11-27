@@ -402,6 +402,8 @@ pub(crate) struct Edit {
     pub repo: Option<String>,
     pub checkouts: Vec<String>,
     pub agents: Vec<String>,
+    /// The owner's sandbox access of the thread.
+    pub access: crate::domain::sandbox_access::Access,
     /// The owner's projects (slugs); None: auto (the agents assign them).
     pub projects: Option<Vec<String>>,
 }

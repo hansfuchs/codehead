@@ -50,3 +50,5 @@ pub(crate) mod repo_map;
 pub(crate) mod cache;
 
 pub(crate) mod limit_fallback;
+
+pub(crate) mod sandbox_access;

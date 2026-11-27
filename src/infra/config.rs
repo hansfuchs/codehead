@@ -53,8 +53,13 @@ pub(crate) struct File {
     pub network: Option<String>,
     /// Hosts of `network = "allow"`, space or comma separated (`crates.io *.npmjs.org`).
     pub network_allow: Option<String>,
+    /// What agents get outside their thread's checkouts: `open` (default: read + write),
+    /// `read` (read only) or `private` (other repos hidden).
+    pub sandbox_access: Option<String>,
     /// More paths sandboxed agents write in, space separated.
     pub sandbox_write: Option<String>,
+    /// More paths sandboxed agents only read, space separated.
+    pub sandbox_read: Option<String>,
     /// More paths 0 sandboxed agent reads, space separated.
     pub sandbox_deny: Option<String>,
     /// `[keys] menu`: the menu key (ctrl+p, on every screen).
@@ -140,7 +145,7 @@ fn get() -> File {
 }
 
 /// The plain keys of a settings file (the tables: colors, aliases, harness).
-const PLAIN_KEYS: [&str; 29] = [
+const PLAIN_KEYS: [&str; 31] = [
     "notes",
     "home",
     "device",
@@ -165,7 +170,9 @@ const PLAIN_KEYS: [&str; 29] = [
     "sandbox",
     "network",
     "network_allow",
+    "sandbox_access",
     "sandbox_write",
+    "sandbox_read",
     "sandbox_deny",
     "keys.menu",
     "keys.command",
@@ -186,6 +193,7 @@ pub(crate) fn validate(key: &str, value: &str) -> Result<(), String> {
         "endpoints" => crate::engine::endpoints::parse(trimmed).map(|_| ()).map_err(|error| format!("endpoints: {error}")),
         "sandbox" if !matches!(trimmed, "os" | "off") => Err(format!("sandbox: os or off, not {trimmed}")),
         "network" if !matches!(trimmed, "on" | "allow") => Err(format!("network: on or allow, not {trimmed}")),
+        "sandbox_access" if crate::domain::sandbox_access::Template::parse(trimmed).is_none() => Err(format!("sandbox_access: open, read or private, not {trimmed}")),
         "keys.menu" => menu_bind(trimmed).map(|_| ()).ok_or_else(|| format!("keys.menu: F7-F12, ctrl+<letter> or alt+<letter> codehead binds to nothing else (free: ctrl+l, ctrl+p …), not {trimmed}")),
         "keys.command" => command_char(trimmed).map(|_| ()).ok_or_else(|| format!("keys.command: 1 symbol (not a letter, digit, space, @ ! # / ~), not {trimmed}")),
         "colors.scheme" if crate::domain::palette::Palette::preset(trimmed).is_none() => {

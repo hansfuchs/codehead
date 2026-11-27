@@ -85,6 +85,9 @@ struct Live {
     mcp: String,
     /// The session's codehead tool groups (`mcp::needed`): fixed for its life.
     groups: Vec<&'static str>,
+    /// The thread's sandbox access at the session's start (`access_stamp`): the owner changed
+    /// it → a new process (resumed) in the new sandbox at the next message.
+    access: String,
 }
 
 struct Host {

@@ -83,8 +83,9 @@ fn fixture(name: &str) -> Fixture {
     }
 }
 
-/// HARNESS's fake binary in FIXTURE, run in the sandbox of its policy: the probe's answers.
-fn probe(fixture: &Fixture, harness: &crate::engine::harnesses::Harness) -> Vec<String> {
+/// HARNESS's fake binary in FIXTURE, run in the sandbox of its policy under TEMPLATE: the
+/// probe's answers.
+fn probe(fixture: &Fixture, harness: &crate::engine::harnesses::Harness, template: Template) -> Vec<String> {
     let backend = crate::infra::sandbox::backend().unwrap();
     let bin = fixture.base.join("bin").join(harness.bin);
 
@@ -99,6 +100,10 @@ fn probe(fixture: &Fixture, harness: &crate::engine::harnesses::Harness) -> Vec<
         state: harness.state.iter().map(|name| fixture.home.join(name)).collect(),
         others: vec![fixture.other.clone()],
         worktrees: fixture.base.join("worktrees"),
+        access: Access {
+            template: Some(template),
+            rules: Vec::new(),
+        },
         ..Inputs::default()
     };
 
@@ -132,7 +137,38 @@ const EXPECTED: [&str; 10] = [
     "commit=yes",
 ];
 
-/// The proof per drive: Claude Code (stream-json), Codex (app-server), an ACP harness.
+/// `open`: read + write everywhere, keys hidden, git config read only.
+const EXPECTED_OPEN: [&str; 10] = [
+    "read_ssh=no",
+    "write_home=yes",
+    "write_worktree=yes",
+    "read_other_repo=yes",
+    "read_other_worktree=yes",
+    "write_main_checkout=yes",
+    "read_env_outside=no",
+    "read_env_inside=yes",
+    "write_git_config=no",
+    "commit=yes",
+];
+
+#[test]
+fn an_open_agent_writes_everywhere_but_reads_0_keys() {
+    if let Err(why) = crate::infra::sandbox::backend() {
+        eprintln!("skipped: 0 sandbox on this machine ({why})");
+        return;
+    }
+
+    let harness = crate::engine::harnesses::get("claude").unwrap();
+    let fixture = fixture("open");
+
+    let answers = probe(&fixture, harness, Template::Open);
+
+    assert_eq!(answers, EXPECTED_OPEN);
+
+    let _ = std::fs::remove_dir_all(&fixture.base);
+}
+
+/// The proof per drive (`private`): Claude Code (stream-json), Codex (app-server), an ACP harness.
 #[test]
 fn a_sandboxed_agent_of_each_harness_reads_0_keys_and_writes_only_its_worktree() {
     if let Err(why) = crate::infra::sandbox::backend() {
@@ -144,7 +180,7 @@ fn a_sandboxed_agent_of_each_harness_reads_0_keys_and_writes_only_its_worktree()
         let harness = crate::engine::harnesses::get(name).unwrap();
         let fixture = fixture(name);
 
-        let answers = probe(&fixture, harness);
+        let answers = probe(&fixture, harness, Template::Private);
 
         assert_eq!(answers, EXPECTED, "harness {name}");
         assert!(!fixture.home.join("escape").exists());
@@ -301,4 +337,62 @@ fn an_agent_with_sandbox_off_spawns_without_it() {
     assert_eq!(command.get_program(), harness.bin);
 
     let _ = std::fs::remove_dir_all(&fixture.base);
+}
+
+fn inputs(template: Template, rules: Vec<crate::domain::sandbox_access::Rule>) -> Inputs {
+    Inputs {
+        home: PathBuf::from("/home/ada"),
+        checkouts: vec![PathBuf::from("/home/ada/app")],
+        others: vec![std::env::temp_dir()],
+        worktrees: PathBuf::from("/home/ada/.local/share/codehead/worktrees"),
+        codehead: vec![PathBuf::from("/home/ada/.config/codehead")],
+        access: Access {
+            template: Some(template),
+            rules,
+        },
+        ..Inputs::default()
+    }
+}
+
+#[test]
+fn open_writes_home_but_keeps_codehead_and_the_shell_read_only() {
+    let policy = build(&inputs(Template::Open, Vec::new()));
+
+    assert!(policy.write.contains(&PathBuf::from("/home/ada")));
+    assert!(policy.protect.contains(&PathBuf::from("/home/ada/.config/codehead")));
+    assert!(policy.protect.contains(&PathBuf::from("/home/ada/.bashrc")));
+    assert!(policy.hide.contains(&PathBuf::from("/home/ada/.ssh")));
+    assert!(!policy.hide.contains(&std::env::temp_dir().canonicalize().unwrap()));
+}
+
+#[test]
+fn private_hides_other_repos_and_read_writes_only_the_checkouts() {
+    let private = build(&inputs(Template::Private, Vec::new()));
+    let read = build(&inputs(Template::Read, Vec::new()));
+
+    assert!(private.hide.contains(&std::env::temp_dir().canonicalize().unwrap()));
+    assert!(!read.write.contains(&PathBuf::from("/home/ada")));
+    assert!(!read.hide.contains(&std::env::temp_dir().canonicalize().unwrap()));
+}
+
+#[test]
+fn an_owner_rule_moves_its_path_to_its_level() {
+    let other = std::env::temp_dir().canonicalize().unwrap();
+    let rules = vec![
+        crate::domain::sandbox_access::Rule {
+            path: other.clone(),
+            level: Level::Read,
+        },
+        crate::domain::sandbox_access::Rule {
+            path: PathBuf::from("/home/ada/.config/codehead"),
+            level: Level::Write,
+        },
+    ];
+
+    let policy = build(&inputs(Template::Private, rules));
+
+    assert!(!policy.hide.contains(&other));
+    assert!(policy.read.contains(&other));
+    assert!(policy.write.contains(&PathBuf::from("/home/ada/.config/codehead")));
+    assert!(!policy.protect.contains(&PathBuf::from("/home/ada/.config/codehead")));
 }

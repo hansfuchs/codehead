@@ -23,7 +23,7 @@ fn rules_go_parents_first_so_a_child_rule_wins() {
         write: vec![own.clone()],
         hide: vec![worktrees.clone(), root.join("missing")],
         protect: vec![config.clone()],
-        network: Network::On,
+        ..Policy::default()
     };
 
     let rules = policy.rules();
@@ -145,4 +145,41 @@ fn the_badge_warns_unless_sandboxed() {
     assert_eq!(Status::Os.badge(), "⛨ os");
     assert_eq!(Status::Off.badge(), "⚠ unsandboxed");
     assert_eq!(Status::Missing("bwrap not installed".into()).badge(), "⚠ unsandboxed");
+}
+
+/// A read path inside a hidden one: readable again, never writable (Seatbelt: the last match
+/// wins, so it comes after the hide; bwrap: a read-only bind over the tmpfs).
+#[test]
+fn a_read_path_inside_a_hidden_one_reads_but_never_writes() {
+    let root = temp("read");
+    let other = root.join("other");
+    let shared = other.join("shared");
+
+    std::fs::create_dir_all(&shared).unwrap();
+
+    let policy = Policy {
+        hide: vec![other.clone()],
+        read: vec![shared.clone()],
+        ..Policy::default()
+    };
+
+    let profile = seatbelt::profile(&policy);
+    let hide = profile.find(&format!(
+        "(deny file-read* file-write* (subpath \"{}\"))",
+        other.display()
+    ));
+    let read = profile.find(&format!("(allow file-read* (subpath \"{}\"))", shared.display()));
+    let args: Vec<String> = bwrap::args(&policy)
+        .iter()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let tmpfs = args.iter().position(|arg| *arg == other.display().to_string());
+
+    let bind = args.windows(3).position(|window| {
+        window[0] == "--ro-bind" && window[1] == shared.display().to_string() && window[2] == window[1]
+    });
+
+    assert!(hide.is_some() && read.is_some() && hide < read, "{profile}");
+    assert!(profile.contains(&format!("(deny file-write* (subpath \"{}\"))", shared.display())));
+    assert!(tmpfs.is_some() && bind.is_some() && tmpfs < bind, "{args:?}");
 }

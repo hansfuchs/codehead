@@ -28,7 +28,9 @@ impl File {
             "sandbox" => self.sandbox.clone(),
             "network" => self.network.clone(),
             "network_allow" => self.network_allow.clone(),
+            "sandbox_access" => self.sandbox_access.clone(),
             "sandbox_write" => self.sandbox_write.clone(),
+            "sandbox_read" => self.sandbox_read.clone(),
             "sandbox_deny" => self.sandbox_deny.clone(),
             "keys.menu" => self.menu_key.clone(),
             "keys.command" => self.command_key.clone(),
@@ -240,7 +242,10 @@ pub(crate) struct Sandbox {
     /// `network = "allow"`: only the hosts of `allow`.
     pub strict: bool,
     pub allow: Vec<String>,
+    /// `sandbox_access`: `open`, `read` or `private` (`domain::sandbox_access::Template`).
+    pub access: String,
     pub write: Vec<PathBuf>,
+    pub read: Vec<PathBuf>,
     pub deny: Vec<PathBuf>,
 }
 
@@ -268,7 +273,9 @@ pub(crate) fn sandbox() -> Sandbox {
         tier: tier.trim().to_string(),
         strict: network.trim() == "allow",
         allow: words(file.network_allow),
+        access: file.sandbox_access.unwrap_or_default().trim().to_string(),
         write: words(file.sandbox_write).iter().map(|path| expand(path)).collect(),
+        read: words(file.sandbox_read).iter().map(|path| expand(path)).collect(),
         deny: words(file.sandbox_deny).iter().map(|path| expand(path)).collect(),
     }
 }
@@ -350,7 +357,9 @@ fn set_key(file: &mut File, key: &str, value: Option<String>) {
         "sandbox" => file.sandbox = value,
         "network" => file.network = value,
         "network_allow" => file.network_allow = value,
+        "sandbox_access" => file.sandbox_access = value,
         "sandbox_write" => file.sandbox_write = value,
+        "sandbox_read" => file.sandbox_read = value,
         "sandbox_deny" => file.sandbox_deny = value,
         "keys.menu" => file.menu_key = value,
         "keys.command" => file.command_key = value,

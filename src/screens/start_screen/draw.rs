@@ -200,6 +200,11 @@ pub(super) fn draw_anchor(app: &mut App, frame: &mut Frame<'_>, area: Rect, body
     app.draw_drafts(frame, area);
     app.draw_where_menu(frame, area);
     app.draw_proj_menu(frame, area);
+
+    if let Some(panel) = app.task_access.panel.as_mut() {
+        panel.draw(frame, area);
+    }
+
     app.draw_flow_menu(frame, area);
     let anchor = app.preview.regions.repo_chip;
 

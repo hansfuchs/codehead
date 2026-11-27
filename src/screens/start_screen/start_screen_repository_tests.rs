@@ -133,27 +133,23 @@ fn repo_field_picks_a_repo_in_2_panes_and_a_missing_one_gets_cloned_first() {
     app.compose.screen = Screen::Compose;
     app.compose.title.set_text("fix it");
 
-    // ↓ from the title: the repo row, the projects row, then the branch row (0 field skipped)
+    // ↓ from the title: the repo row, the projects row, the access row, then the branch row (0 field skipped)
     app.compose.field = Field::Title;
-    key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Repo);
+    for field in [Field::Repo, Field::Projects, Field::Access, Field::Where] {
+        key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
-    key(&mut app, KeyCode::Down, KeyModifiers::NONE);
-
-    assert!(app.compose.field == Field::Projects);
-
-    key(&mut app, KeyCode::Down, KeyModifiers::NONE);
-
-    assert!(app.compose.field == Field::Where);
+        assert!(app.compose.field == field);
+    }
 
     // r on the branch row: 0 repo switch (the hotkey is gone)
     key(&mut app, KeyCode::Char('r'), KeyModifiers::NONE);
 
     assert_eq!(app.cfg.repo.as_deref(), Some(start.as_path()));
 
-    key(&mut app, KeyCode::Up, KeyModifiers::NONE);
-    key(&mut app, KeyCode::Up, KeyModifiers::NONE);
+    for _ in 0..3 {
+        key(&mut app, KeyCode::Up, KeyModifiers::NONE);
+    }
 
     // enter: the picker on start; left: base's dirs (gone: a clone), right: start's dirs
     key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
@@ -289,7 +285,7 @@ fn repo_field_picks_a_repo_in_2_panes_and_a_missing_one_gets_cloned_first_verify
         (Some(start), 0, start.to_path_buf())
     );
 
-    // "where" a label; the repo row and the branch row below it, the boxes in their column
+    // "where" a label; the repo, project, access and branch rows below it, the boxes in their column
     let text = dump(&mut app, 120, 40);
 
     let at = |pat: &str| {
@@ -306,8 +302,8 @@ fn repo_field_picks_a_repo_in_2_panes_and_a_missing_one_gets_cloned_first_verify
 
     assert!(text.lines().any(|line| line.trim() == "where"), "{text}");
     assert_eq!(
-        (at(" repo "), at(" project "), at(" branch ")),
-        (at("where") + 1, at("where") + 2, at("where") + 3),
+        (at(" repo "), at(" project "), at(" access "), at(" branch ")),
+        (at("where") + 1, at("where") + 2, at("where") + 3, at("where") + 4),
         "{text}"
     );
     assert!(
@@ -333,6 +329,10 @@ fn outside_of_a_git_repo_the_repo_row_stays_in_the_field_order() {
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
     assert!(app.compose.field == Field::Repo);
+
+    key(&mut app, KeyCode::Down, KeyModifiers::NONE);
+
+    assert!(app.compose.field == Field::Access);
 
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 

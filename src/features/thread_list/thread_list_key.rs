@@ -205,6 +205,13 @@ fn toggle_link_or_agent(form: &mut Form) {
 }
 
 fn key_form(state: &mut Form, key: KeyEvent) -> FormOut {
+    if let Some(panel) = state.access_panel.as_mut() {
+        let pick = panel.key(key);
+
+        state.access_pick(pick);
+        return FormOut::Stay;
+    }
+
     let ctrl = key.modifiers.contains(KeyModifiers::CONTROL) || key.modifiers.contains(KeyModifiers::SUPER);
     let rows = state.n_rows();
 
@@ -220,6 +227,7 @@ fn key_form(state: &mut Form, key: KeyEvent) -> FormOut {
         KeyCode::Left | KeyCode::Right if state.row == 1 => {
             step_repo_pick(key, state);
         }
+        KeyCode::Char(' ') | KeyCode::Enter if state.row == state.access_row() => state.open_access(),
         KeyCode::Char(' ') | KeyCode::Enter if state.row >= 2 && state.row < 2 + state.projs.len() => {
             toggle_project(state);
         }

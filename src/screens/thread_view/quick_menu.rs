@@ -21,6 +21,7 @@ impl View {
             menu_item("interrupt the agents", "x", 12, "thread"),
             menu_item("yazi on the worktree (its pick: into the prompt)", "y", 14, "thread"),
             menu_item("agents box: flow, remove, replace", "a", 17, "agents"),
+            menu_item("sandbox access: what the agents read and write", "w", 19, "thread"),
         ];
 
         self.agents.menu_agents.clone_from(&self.agents.order);
@@ -157,6 +158,7 @@ fn menu_command(view: &mut View, id: usize) -> bool {
         14 => view.panes.yazi = Some(view.cwd.clone()),
         16 => return view.key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::CONTROL)),
         17 => view.focus_agents(None),
+        19 => view.open_access(),
         id if id >= AGENT_ITEMS => return menu_agent_row(view, id),
         _ => {}
     }

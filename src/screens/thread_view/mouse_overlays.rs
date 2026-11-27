@@ -2,6 +2,13 @@ use super::{MouseEvent, MouseEventKind, Position, View};
 
 impl View {
     pub(super) fn mouse_overlays(&mut self, event: MouseEvent) -> bool {
+        if let Some(panel) = self.access_panel.as_mut() {
+            let pick = panel.mouse(event);
+
+            self.access_pick(pick);
+            return true;
+        }
+
         if self.notes_panel.is_some() {
             mouse_notes(self, event);
             return true;

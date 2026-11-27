@@ -37,6 +37,7 @@ impl View {
             ops: std::cell::RefCell::default(),
             ctx: None,
             notes_panel: None,
+            access_panel: None,
             watch: crate::features::notifications::Watch::default(),
             chain: super::chain::ChainState::read(id),
             handoff: super::Handoff::Idle,

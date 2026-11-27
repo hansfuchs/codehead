@@ -393,6 +393,12 @@ fn key_local_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
         };
     }
 
+    if app.task_access.panel.is_some() && app.overlays.modal.is_none() {
+        app.overlays.last_esc = None;
+        app.access_panel_key(key);
+        return Some(());
+    }
+
     if app.project_selection.proj_menu.is_some() && app.overlays.modal.is_none() {
         app.overlays.last_esc = None;
         return {

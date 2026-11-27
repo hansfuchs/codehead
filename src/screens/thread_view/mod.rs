@@ -56,6 +56,7 @@ use selection_state::SelectionState;
 use shell_state::ShellState;
 use stream_state::StreamState;
 use urls_state::UrlState;
+mod access;
 mod keys;
 mod keys_activity;
 mod keys_controls;
@@ -313,6 +314,8 @@ struct View {
 
     /// The notifications dropdown (ctrl+n); the seen tracker of this thread's stream.
     notes_panel: Option<crate::features::notifications::Panel>,
+    /// The sandbox access panel of the thread (the quick menu): the owner's only.
+    access_panel: Option<crate::ui::access_panel::Panel>,
     watch: crate::features::notifications::Watch,
 
     /// The thread's chain: the bar's label, `[` `]`.
@@ -476,6 +479,10 @@ mod cursor_tests;
 #[cfg(test)]
 #[path = "thread_view_key_budget_tests.rs"]
 mod key_budget_tests;
+
+#[cfg(test)]
+#[path = "thread_view_access_tests.rs"]
+mod access_tests;
 
 use crate::domain::drafts::prompt_path;
 #[cfg(test)]
