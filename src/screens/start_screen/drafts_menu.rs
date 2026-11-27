@@ -2,8 +2,8 @@
 //! drafts of the picked repo; enter / a click loads one, d d deletes it, the wheel scrolls.
 
 use super::{
-    App, Duration, Field, Frame, KeyCode, KeyEvent, Line, Modifier, MouseEvent, MouseEventKind, Paragraph, Position,
-    Rect, Span, Style, UnicodeWidthStr, drafts, dropdown, theme, trash,
+    App, Draft, Duration, Field, Frame, KeyCode, KeyEvent, Line, Modifier, MouseEvent, MouseEventKind, Paragraph,
+    Position, Rect, Span, Style, UnicodeWidthStr, drafts, dropdown, theme, trash,
 };
 
 impl App {
@@ -81,9 +81,8 @@ impl App {
             .iter()
             .map(|&i| {
                 let draft = &self.draft_selection.drafts[i];
-                let ago = crate::domain::notes::ago(std::time::UNIX_EPOCH + Duration::from_secs(draft.saved));
 
-                (i, draft.name(), format!("{} · {ago}", draft.place))
+                (i, draft.name(), draft_detail(draft))
             })
             .collect();
 
@@ -140,6 +139,17 @@ impl App {
 }
 
 /// A click: on a repo tab picks it, on a row loads it, next to the dropdown closes it.
+/// The row's detail of DRAFT: repo, the agent that wrote it (if any), age.
+fn draft_detail(draft: &Draft) -> String {
+    let ago = crate::domain::notes::ago(std::time::UNIX_EPOCH + Duration::from_secs(draft.saved));
+
+    if draft.author.is_empty() {
+        return format!("{} · {ago}", draft.place);
+    }
+
+    format!("{} · from {} · {ago}", draft.place, draft.author)
+}
+
 fn click_drafts(app: &mut App, at: Position) {
     if app.draft_selection.drafts_repo.click(at) {
         pick_repo(app);

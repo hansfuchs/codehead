@@ -128,6 +128,21 @@
     }
   },
   {
+    "group": "spawn",
+    "name": "thread_create",
+    "description": "Write a new thread as a draft: a task that needs its own thread (a follow-up, a side task). 0 thread starts: the owner starts it from the new tab's drafts, with this thread as context. Tell the owner.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {"type": "string", "description": "`area: outcome`, imperative, max. 72 chars"},
+        "message": {"type": "string", "description": "The task, as the owner would write it: goal, scope, file paths"},
+        "agents": {"type": "array", "items": {"type": "string"}, "description": "Agent names; omit: the owner picks"},
+        "where": {"type": "string", "enum": ["worktree", "current"], "description": "Default: worktree (a new one)"}
+      },
+      "required": ["message"]
+    }
+  },
+  {
     "group": "workers",
     "name": "workers",
     "description": "Read-only workers: 1-6 briefs run in parallel on a cheap model with only Read/Grep/Glob, in the thread's checkout. Each report: answers as path:line + exact quote, checked by codehead (`checked` = quote found there), not-found with what was searched, files read. Use for wide reading (10+ files); you write the code.",

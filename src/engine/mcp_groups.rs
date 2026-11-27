@@ -18,6 +18,18 @@ pub(crate) const STASH: &str = "stash";
 pub(crate) const LINEAGE: &str = "lineage";
 /// `workers`: read-only explorers (`>split`).
 pub(crate) const WORKERS: &str = "workers";
+/// `thread_create`: the message asks for another thread.
+pub(crate) const SPAWN: &str = "spawn";
+
+/// Words of a message that asks for another thread.
+const SPAWN_WORDS: [&str; 6] = [
+    "new thread",
+    "another thread",
+    "separate thread",
+    "own thread",
+    "follow-up thread",
+    "thread_create",
+];
 
 /// The groups AGENT on THREAD needs for MESSAGE (sorted, `core` first).
 pub(crate) fn needed(thread: &Thread, agent: &str, message: &str) -> Vec<&'static str> {
@@ -34,6 +46,7 @@ pub(crate) fn needed(thread: &Thread, agent: &str, message: &str) -> Vec<&'stati
         (STASH, message.contains("[codehead stash]")),
         (LINEAGE, thread.parent.is_some() || names_thread(message)),
         (WORKERS, message.contains("[codehead split]")),
+        (SPAWN, SPAWN_WORDS.iter().any(|words| lower.contains(words))),
     ];
 
     std::iter::once(CORE)

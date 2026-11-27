@@ -14,7 +14,7 @@ fn initialize_and_list() {
     let listed = handle("t", "a", &json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})).unwrap();
 
     // $CODEHEAD_TOOLS unset: every group
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 10);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 11);
     assert!(
         handle(
             "t",
@@ -114,6 +114,10 @@ fn a_session_needs_review_flow_and_stash_only_when_the_message_asks() {
     );
     assert_eq!(needed(&thread, "ada", "x [codehead stash] name it"), ["core", "stash"]);
     assert_eq!(
+        needed(&thread, "ada", "put the docs in a New Thread"),
+        ["core", "spawn"]
+    );
+    assert_eq!(
         parse(Some("core,flow")),
         Some(vec!["core".to_string(), "flow".to_string()])
     );
@@ -156,6 +160,7 @@ fn ops_that_write_records_go_to_the_host_from_a_sandbox() {
     assert!(writes_records("thread", "title"));
     assert!(writes_records("projects", "set"));
     assert!(writes_records("review", "comment"));
+    assert!(writes_records("thread_create", ""));
     assert!(!writes_records("thread", "status"));
     assert!(!writes_records("review", "list"));
     assert!(!writes_records("workers", ""));

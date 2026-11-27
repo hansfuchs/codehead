@@ -222,7 +222,7 @@ fn configuration(args: &Args) -> (PathBuf, Config) {
         prefix: crate::infra::config::prefix(),
         copy_mode: args.copy,
         logs: engine::logs_dir(),
-        drafts: crate::screens::start_screen::drafts::dir(),
+        drafts: crate::domain::drafts::dir(),
     };
 
     (cwd, cfg)

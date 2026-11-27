@@ -189,6 +189,7 @@ impl DraftSelectionState {
             draft_id: drafts::new_id(),
             draft_saved: String::new(),
             draft_kept: false,
+            draft_author: String::new(),
             drafts: Vec::new(),
             drafts_menu: None,
             drafts_repo: crate::ui::tab_group::TabGroup::default(),

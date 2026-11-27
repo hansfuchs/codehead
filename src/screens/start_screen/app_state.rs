@@ -202,6 +202,8 @@ pub(super) struct DraftSelectionState {
     pub(super) draft_saved: String,
     /// The draft on screen was saved on purpose (ctrl+s): its file stays kept.
     pub(super) draft_kept: bool,
+    /// The agent that wrote the draft on screen (MCP `thread_create`); "": the owner.
+    pub(super) draft_author: String,
     /// The other drafts (oldest first), and the open drafts dropdown: cursor, 1st row in view
     /// (both among the drafts of the picked repo).
     pub(super) drafts: Vec<Draft>,

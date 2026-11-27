@@ -60,7 +60,7 @@ fn save_load_remove() {
 
     remove(&dir, "a");
 
-    assert_eq!(load(&dir, "b"), [] as [crate::screens::start_screen::drafts::Draft; 0]);
+    assert_eq!(load(&dir, "b"), [] as [crate::domain::drafts::Draft; 0]);
 
     let _ = std::fs::remove_dir_all(&dir);
 }

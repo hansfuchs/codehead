@@ -64,6 +64,7 @@ pub(crate) fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Resul
             args["question"].as_str().unwrap_or_default(),
         ),
         ("workers", _) => run_workers(thread, args),
+        ("thread_create", _) => super::thread_create::create(thread, agent, args),
         ("repo_map", _) => {
             let dir = super::store::load(thread)
                 .map(|loaded| loaded.work_dir())
@@ -112,7 +113,7 @@ fn writes_records(name: &str, op: &str) -> bool {
     matches!(
         (name, op),
         ("thread", "title" | "checks" | "bench")
-            | ("projects" | "stash", _)
+            | ("projects" | "stash" | "thread_create", _)
             | ("review", "comment" | "resolve" | "reply")
     )
 }

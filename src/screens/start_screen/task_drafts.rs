@@ -46,6 +46,7 @@ impl App {
                 })
                 .collect(),
             kept: self.draft_selection.draft_kept,
+            author: self.draft_selection.draft_author.clone(),
         }
     }
 
@@ -148,6 +149,7 @@ impl App {
         );
         self.draft_selection.draft_id = drafts::new_id();
         self.draft_selection.draft_kept = false;
+        self.draft_selection.draft_author.clear();
         self.draft_selection.draft_saved = self.draft().content();
         self.compose.field = Field::Prompt;
     }
@@ -199,6 +201,7 @@ impl App {
 
         self.draft_selection.draft_id.clone_from(&draft.id);
         self.draft_selection.draft_kept = draft.kept;
+        self.draft_selection.draft_author.clone_from(&draft.author);
         self.compose.title.set_text(&draft.title);
         self.compose.prompt.set_text(&draft.prompt);
         self.note_list.selected = draft

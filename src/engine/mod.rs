@@ -35,6 +35,7 @@ pub(crate) mod setup_snapshot;
 pub(crate) mod side_jobs;
 pub(crate) mod store;
 pub(crate) mod subagents;
+pub(crate) mod thread_create;
 pub(crate) mod warm;
 
 use std::path::PathBuf;

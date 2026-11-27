@@ -169,10 +169,7 @@ fn ctrl_s_keeps_the_task_as_a_draft_and_starts_over() {
     // 0 text: 0 draft
     key(&mut app, KeyCode::Char('s'), KeyModifiers::CONTROL);
 
-    assert_eq!(
-        drafts::load(&dir, ""),
-        [] as [crate::screens::start_screen::drafts::Draft; 0]
-    );
+    assert_eq!(drafts::load(&dir, ""), [] as [crate::domain::drafts::Draft; 0]);
 
     app.compose.field = Field::Title;
     type_text(&mut app, "idea for later");
@@ -276,10 +273,7 @@ fn drafts_backup_list_load_delete() {
     let dir = app.cfg.drafts.clone();
 
     // 0 text: 0 draft file, 0 drafts field
-    assert_eq!(
-        drafts::load(&dir, ""),
-        [] as [crate::screens::start_screen::drafts::Draft; 0]
-    );
+    assert_eq!(drafts::load(&dir, ""), [] as [crate::domain::drafts::Draft; 0]);
     assert!(!dump(&mut app, 120, 40).contains("view drafts"));
 
     // every key: the draft file has the text
@@ -304,10 +298,7 @@ fn drafts_backup_list_load_delete() {
     assert_eq!(drafts::load(&dir, "")[0].prompt, "- a\n- b");
 
     // its own draft: not in its list
-    assert_eq!(
-        app.draft_selection.drafts,
-        [] as [crate::screens::start_screen::drafts::Draft; 0]
-    );
+    assert_eq!(app.draft_selection.drafts, [] as [crate::domain::drafts::Draft; 0]);
 
     // another codehead (the 1st one died): the draft shows, ↑ from the prompt reaches the field
     let mut restarted = app_with(Some(&dir));
@@ -366,10 +357,7 @@ fn drafts_backup_list_load_delete_verify_old(dir: &std::path::Path, mut third: A
             && third.draft_selection.drafts_menu.is_none()
             && third.compose.field == Field::Prompt
     );
-    assert_eq!(
-        drafts::load(dir, ""),
-        [] as [crate::screens::start_screen::drafts::Draft; 0]
-    );
+    assert_eq!(drafts::load(dir, ""), [] as [crate::domain::drafts::Draft; 0]);
 
     // a started thread drops its draft; an emptied task too
     type_text(&mut third, "x");
@@ -378,18 +366,12 @@ fn drafts_backup_list_load_delete_verify_old(dir: &std::path::Path, mut third: A
 
     key(&mut third, KeyCode::Backspace, KeyModifiers::NONE);
 
-    assert_eq!(
-        drafts::load(dir, ""),
-        [] as [crate::screens::start_screen::drafts::Draft; 0]
-    );
+    assert_eq!(drafts::load(dir, ""), [] as [crate::domain::drafts::Draft; 0]);
 
     type_text(&mut third, "y");
     third.drop_draft();
 
-    assert_eq!(
-        drafts::load(dir, ""),
-        [] as [crate::screens::start_screen::drafts::Draft; 0]
-    );
+    assert_eq!(drafts::load(dir, ""), [] as [crate::domain::drafts::Draft; 0]);
 
     // a started thread clears the form: the next new task starts empty, 0 old draft
     third.compose.field = Field::Prompt;
@@ -412,10 +394,7 @@ fn drafts_backup_list_load_delete_verify_old(dir: &std::path::Path, mut third: A
             && third.compose.field == Field::Prompt
             && third.draft_selection.draft_id != old
     );
-    assert_eq!(
-        drafts::load(dir, ""),
-        [] as [crate::screens::start_screen::drafts::Draft; 0]
-    );
+    assert_eq!(drafts::load(dir, ""), [] as [crate::domain::drafts::Draft; 0]);
 
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -493,7 +472,7 @@ fn the_drafts_dropdown_filters_by_repo_and_scrolls_with_the_wheel() {
         ("2-b", "beta", "second"),
         ("3-a", "alpha", "third"),
     ] {
-        let draft = crate::screens::start_screen::drafts::Draft {
+        let draft = crate::domain::drafts::Draft {
             id: id.into(),
             place: place.into(),
             title: title.into(),

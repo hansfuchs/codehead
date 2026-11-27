@@ -4,7 +4,7 @@ pub(crate) mod start;
 
 pub(crate) mod repo_pick;
 
-pub(crate) mod drafts;
+use crate::domain::drafts;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -19,6 +19,7 @@ use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph, Wrap};
 use unicode_width::UnicodeWidthStr;
 
 use crate::domain::agents::{self, Agent, Use};
+use crate::domain::drafts::Draft;
 use crate::domain::notes::{Notes, Row, slug};
 use crate::domain::threads::{self, Worktree};
 use crate::features::prompt_input::attach::{Pasted, Paster};
@@ -26,7 +27,6 @@ use crate::features::prompt_input::command::Command;
 use crate::infra::background::{self, Reads};
 use crate::infra::claude::{self, Session};
 use crate::infra::styles::{self, Style as OutStyle};
-use crate::screens::start_screen::drafts::Draft;
 use crate::ui::dropdown;
 use crate::ui::mention::Mention;
 use crate::ui::preview::Previews;

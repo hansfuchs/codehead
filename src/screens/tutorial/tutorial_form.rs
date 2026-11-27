@@ -176,7 +176,7 @@ fn tutorial_form(spec: &Spec, repo: &Path, root: &Path) -> crate::screens::start
         prefix: "task".into(),
         copy_mode: false,
         logs: crate::engine::logs_dir(),
-        drafts: crate::screens::start_screen::drafts::dir(),
+        drafts: crate::domain::drafts::dir(),
     };
     let mut app = crate::screens::start_screen::App::new(cfg, "");
 

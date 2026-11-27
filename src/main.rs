@@ -90,7 +90,8 @@ drafts:  an unsent task goes to ~/.cache/codehead/drafts ($CODEHEAD_DRAFTS) afte
          shows \"view drafts (n)\" on top: enter lists them; enter loads 1, d d deletes it, esc: back.
          a started thread drops its draft. drafts older than 30 days go. \"save as draft\" (right of
          it) or ctrl+s: the task as a kept draft (★ saved, 0 cleanup by age), the form starts over.
-         n in the menu: an empty form, the task on screen stays a draft.
+         n in the menu: an empty form, the task on screen stays a draft. an agent's new thread (MCP
+         thread_create): a kept draft \"from <agent>\", its thread as context; only you start it.
 artifacts: codehead sets CLAUDE_CODE_ARTIFACT=1 for the sessions it starts: Claude Code agents can
          publish web artifacts (off by default in SDK sessions). a value set before codehead stays.
 esc:     1 level back: never saves, never drops edits unasked (edited text: esc again within 2 s drops
