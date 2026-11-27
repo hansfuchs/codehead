@@ -101,6 +101,7 @@ fn main() -> std::io::Result<()> {
         Some("fit") => return Ok(print_fit(rest)),
         Some("edges") => return Ok(print_edges()),
         Some("jumps") => return Ok(print_jumps()),
+        Some("blocked") => return Ok(print_blocked()),
         Some("regi-sheet") => return Ok(print_regi(rest)),
         _ => {}
     }
@@ -208,6 +209,13 @@ fn extent(shape: avatar::sdf::Shape, i: usize, offset: f32) -> f32 {
             _ => avatar::Status::Working,
         };
         let (view, _) = avatar::geo_view(shape, status, t, i as f32 * 1.7, 0);
+        // the star points of a galaxy count too
+        if let avatar::sdf::Shape::Geo(index) = shape {
+            for point in avatar::geo::all()[index as usize].trail(view.t) {
+                let (u, v) = view.project(point);
+                worst = worst.max((u.abs() / half_u).max(v.abs() / half_v));
+            }
+        }
         let mut u = -1.5f32;
         while u <= 1.5 {
             let mut v = -1.7f32;
@@ -296,7 +304,7 @@ fn print_jumps() {
     use avatar::geo::Family;
     use gallery::{Look, Render, Source};
     let look = Look { eyes: None, speed: 1.0, palette: 1 };
-    let bits = |cells: &[Cell]| -> Vec<u32> { cells.iter().map(|c| (c.ch as u32).wrapping_sub(0x2800) & 0xFF).collect() };
+    let bits = |cells: &[Cell]| -> Vec<u32> { cells.iter().map(|c| if ('\u{2800}'..='\u{28FF}').contains(&c.ch) { c.ch as u32 - 0x2800 } else { 0 }).collect() };
     let diff = |a: &[u32], b: &[u32]| a.iter().zip(b).map(|(x, y)| (x ^ y).count_ones()).sum::<u32>();
     for group in [Family::Geo, Family::Bio, Family::Space] {
         let source = Source::Family(group, Render::Solid2);
@@ -351,5 +359,38 @@ fn print_regi(args: &[String]) {
             let line: Vec<String> = frames.iter().map(|cells| cells[row * 7..row * 7 + 7].iter().map(|c| c.ch).collect()).collect();
             println!("{}", line.join("  "));
         }
+    }
+}
+
+/// blocked: every gallery's avatars in the blocked status: the cells that are not the warn
+/// yellow (each drawn cell: a mix of the background and WARN).
+fn print_blocked() {
+    use avatar::geo::Family;
+    use gallery::{Look, Render, Source};
+    let look = Look { eyes: None, speed: 1.0, palette: 1 };
+    let warn = |c: glyph::Rgb| c.0 as i32 > c.2 as i32 + 30 && c.1 as i32 > c.2 as i32 + 15 && c.0 >= c.1 && (c.1 as f32 / c.0.max(1) as f32 - 170.0 / 224.0).abs() < 0.12;
+    let mut sources = vec![("regi", Source::Cat(avatar::Cat::Regi))];
+    for (name, group) in [("geo", Family::Geo), ("bio", Family::Bio), ("space", Family::Space)] {
+        sources.push((name, Source::Family(group, Render::Solid2)));
+        sources.push((name, Source::Family(group, Render::Outline)));
+    }
+    for (name, cat) in [("monolith", species::Category::Monolith), ("frogs", species::Category::Frogs), ("mushrooms", species::Category::Mushrooms)] {
+        sources.push((name, Source::Species(cat)));
+    }
+    for (name, source) in sources {
+        let mut bad = Vec::new();
+        for i in 0..source.count() {
+            for k in 0..6 {
+                let cells = source.cells(i, 3, k as f32 * 0.7, look);
+                if let Some(cell) = cells.iter().find(|c| c.ch != ' ' && c.ch != '\u{2800}' && !warn(c.fg)) {
+                    if std::env::var("BLOCKED_DEBUG").is_ok() {
+                        eprintln!("{name} {:03}: {:?} {}", i + 1, cell.fg, cell.ch);
+                    }
+                    bad.push(i + 1);
+                    break;
+                }
+            }
+        }
+        println!("{name}: {} of {} not all yellow {:?}", bad.len(), source.count(), &bad[..bad.len().min(12)]);
     }
 }

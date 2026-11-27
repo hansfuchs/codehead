@@ -308,6 +308,15 @@ impl Geo {
     }
 
     /// Distance at P, time T: the base, deformed or cut by the motion.
+    /// Lab: sparse star points at time T (galaxies), drawn as single dots over the shape.
+    pub fn trail(&self, t: f32) -> Vec<V> {
+        let t = t * self.speed + self.phase;
+        match self.base {
+            Base::Space(space) => space::trail(space, t),
+            _ => Vec::new(),
+        }
+    }
+
     pub fn dist(&self, p: V, t: f32) -> f32 {
         let t = t * self.speed + self.phase;
         match self.motion {

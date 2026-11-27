@@ -26,6 +26,17 @@ pub enum Render {
     Outline,
 }
 
+/// Regi catalog indices the lab gallery leaves out: 011-012 (screen · bob, screen · float).
+const HIDDEN_REGI: [usize; 2] = [10, 11];
+
+/// The catalog index of gallery slot I in CAT (regi: past the hidden ones).
+fn catalog_index(cat: Cat, i: usize) -> usize {
+    if cat != Cat::Regi {
+        return i;
+    }
+    HIDDEN_REGI.iter().fold(i, |index, hidden| if index >= *hidden { index + 1 } else { index })
+}
+
 /// The look filters of a gallery.
 #[derive(Clone, Copy)]
 pub struct Look {
@@ -37,6 +48,8 @@ pub struct Look {
 impl Source {
     pub fn count(self) -> usize {
         match self {
+            // lab: regi 011-012 (the screens) hidden; the catalog keeps its ids (the website's)
+            Source::Cat(Cat::Regi) => Cat::Regi.count() - HIDDEN_REGI.len(),
             Source::Cat(cat) => cat.count(),
             Source::Family(group, _) => family(group).len(),
             Source::Species(cat) => cat.all().len(),
@@ -54,7 +67,7 @@ impl Source {
 
     pub fn name(self, i: usize, look: Look) -> String {
         match self {
-            Source::Cat(cat) => Avatar { cat, idx: i, eyes: look.eyes, speed: look.speed }.name(),
+            Source::Cat(cat) => Avatar { cat, idx: catalog_index(cat, i), eyes: look.eyes, speed: look.speed }.name(),
             Source::Family(group, _) => shape_name(family(group)[i]),
             Source::Species(cat) => {
                 let sp = &cat.all()[i];
@@ -68,14 +81,16 @@ impl Source {
     /// 7x4 cells of avatar I, status S (0..5), at time T.
     pub fn cells(self, i: usize, s: usize, t: f32, look: Look) -> Vec<Cell> {
         match self {
-            Source::Cat(cat) => Avatar { cat, idx: i, eyes: look.eyes, speed: look.speed }.cells(STATUSES[s], t),
+            Source::Cat(cat) => Avatar { cat, idx: catalog_index(cat, i), eyes: look.eyes, speed: look.speed }.cells(STATUSES[s], t),
             Source::Family(group, render) => {
                 let shape = family(group)[i];
                 if render == Render::Solid2 {
                     return crate::solid2::shape_cells(shape, i, s, t, look.speed);
                 }
                 let (view, opts) = geo_view(shape, STATUSES[s], t * look.speed, i as f32 * 1.7, (t * 30.0) as usize);
-                avatar_glyph::outline(&view, 7, 4, opts)
+                let mut cells = avatar_glyph::outline(&view, 7, 4, opts);
+                crate::solid2::overlay(&mut cells, &view, view.t, opts.tint);
+                cells
             }
             Source::Species(cat) => species::render(&cat.all()[i], s, t, look.eyes.map(|k| regi::PATTERNS[k]), look.palette),
         }

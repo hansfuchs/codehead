@@ -416,6 +416,57 @@ fn galaxy(p: V, t: f32, g: &GalaxyShape) -> f32 {
     d
 }
 
+/// Stars past the ends of a galaxy's arms (and its halo): sparse points in object space at time
+/// T, drawn as single dots over the shape. 0 points: SPACE has 0 trail.
+pub fn trail(space: Space, t: f32) -> Vec<V> {
+    match space {
+        Space::MilkyWay => arm_points(2.0, 2.2, -t * 0.5 / 2.0, 0.0, 0.0, 17),
+        Space::Galaxy(kind) => {
+            let g = &GALAXIES[kind as usize % GALAXIES.len()].1;
+            let tilt = std::f32::consts::FRAC_PI_2 - g.tilt;
+            let mut points = if g.arms > 0.0 { arm_points(g.arms, g.wind, -t * 0.35, tilt, g.bar, kind as u64) } else { halo(t, tilt, kind as u64) };
+            if g.lane {
+                points.retain(|p| p.2 < 0.0 || p.1.abs() > 0.08);
+            }
+            points
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// The arms' continuation from r 0.8 to 1.3, every 0.075, ~1/3 of the points left out (by a
+/// hash, fixed per point: 0 flicker), a little scatter across the arm; the disk turned by TURN,
+/// tilted by TILT about x (the inverse of the galaxy's own tilt).
+fn arm_points(arms: f32, wind: f32, turn: f32, tilt: f32, _bar: f32, seed: u64) -> Vec<V> {
+    let mut out = Vec::new();
+    for n in 0..arms as usize {
+        for step in 0..8 {
+            let r = 0.8 + 0.075 * step as f32;
+            let key = seed * 1000 + n as u64 * 50 + step as u64;
+            // the farther out, the sparser
+            if hash(key) < 0.12 + 0.06 * step as f32 {
+                continue;
+            }
+            let a = (wind * r.ln() + TAU * n as f32) / arms + turn + 0.12 * (hash(key + 7) - 0.5);
+            let q = V(r * a.cos(), 0.04 * (hash(key + 3) - 0.5), r * a.sin());
+            out.push(q.rot_x(-tilt));
+        }
+    }
+    out
+}
+
+/// A sparse halo of stars, r 0.95 to 1.25, turning slowly.
+fn halo(t: f32, tilt: f32, seed: u64) -> Vec<V> {
+    (0..10)
+        .map(|k| {
+            let key = seed * 100 + k;
+            let a = TAU * hash(key) - t * 0.2;
+            let r = 0.95 + 0.3 * hash(key + 1);
+            V(r * a.cos(), 0.05 * (hash(key + 2) - 0.5), r * a.sin()).rot_x(-tilt)
+        })
+        .collect()
+}
+
 /// A saucer: a lens hull, a dome, lights under the rim that run around. SCALE: 1.
 fn saucer(p: V, t: f32, scale: f32) -> f32 {
     // tilted toward the camera: the dome and the top of the hull show

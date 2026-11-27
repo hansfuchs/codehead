@@ -6,7 +6,7 @@
 //! - 0 Bayer jitter while thinking (it broke the shape every frame): a slow light breath instead
 //! - motion with holds: the turn eases into a readable pose every 1.6 s instead of a constant spin
 
-use crate::avatar::glyph::{Cell, Tint, bayer, color};
+use crate::avatar::glyph::{Cell, bayer, color};
 use crate::avatar::sdf::{Px, Shape, V};
 use crate::avatar::{STATUSES, Status, geo_at, geo_view};
 
@@ -46,6 +46,7 @@ pub fn shape_cells(shape: Shape, i: usize, s: usize, t: f32, speed: f32) -> Vec<
     let (view, opts) = geo_view(shape, status, if moving { hold(t) } else { t }, i as f32 * 1.7, 0);
     let breath = if status == Status::Thinking { 0.85 + 0.15 * (t * 1.3).sin() } else { 1.0 };
     let dots = sample(&view, opts.floor, opts.gain * breath);
+    let trail = view.t;
     let on = lit(&dots);
     let mut out = Vec::with_capacity(DW * DH / 8);
     const BIT: [[u32; 2]; 4] = [[0x01, 0x08], [0x02, 0x10], [0x04, 0x20], [0x40, 0x80]];
@@ -67,9 +68,10 @@ pub fn shape_cells(shape: Shape, i: usize, s: usize, t: f32, speed: f32) -> Vec<
                 continue;
             }
             let px = Px { hit: true, lum: 0.35 + 0.65 * sum / count as f32, ..Px::default() };
-            out.push(Cell { ch: char::from_u32(0x2800 + bits).unwrap_or(' '), fg: color(Tint::Ink, &px), bg: None });
+            out.push(Cell { ch: char::from_u32(0x2800 + bits).unwrap_or(' '), fg: color(opts.tint, &px), bg: None });
         }
     }
+    overlay(&mut out, &view, trail, opts.tint);
     out
 }
 
@@ -122,4 +124,26 @@ fn lit(dots: &[Dot]) -> Vec<bool> {
         }
     }
     out
+}
+
+/// The star points of VIEW's shape at time T (galaxies' trails) as single dots over CELLS.
+pub fn overlay(cells: &mut [Cell], view: &crate::avatar::sdf::View, t: f32, tint: crate::avatar::glyph::Tint) {
+    let Shape::Geo(i) = view.shape else { return };
+    const BIT: [[u32; 2]; 4] = [[0x01, 0x08], [0x02, 0x10], [0x04, 0x20], [0x40, 0x80]];
+    for point in crate::avatar::geo::all()[i as usize].trail(t) {
+        let (u, v) = view.project(point);
+        let (x, y) = ((8.0 * u + 7.0).floor(), (8.0 * (1.0 - v)).floor());
+        if !(0.0..DW as f32).contains(&x) || !(0.0..DH as f32).contains(&y) {
+            continue;
+        }
+        let (x, y) = (x as usize, y as usize);
+        let cell = &mut cells[(y / 4) * (DW / 2) + x / 2];
+        // a blank cell holds ' ', not U+2800
+        let bits = if ('\u{2800}'..='\u{28FF}').contains(&cell.ch) { cell.ch as u32 - 0x2800 } else { 0 };
+        if bits == 0 {
+            // a star alone in its cell: dim
+            cell.fg = color(tint, &Px { hit: true, lum: 0.4, ..Px::default() });
+        }
+        cell.ch = char::from_u32(0x2800 + (bits | BIT[y % 4][x % 2])).unwrap_or(' ');
+    }
 }

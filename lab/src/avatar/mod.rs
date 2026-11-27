@@ -294,7 +294,13 @@ pub fn geo_view(shape: sdf::Shape, s: Status, t: f32, phase: f32, frame: usize) 
     }
     match s {
         Status::Thinking => o.jitter = frame / 3,
-        Status::Blocked if (t * 0.8 + phase).fract() < 0.25 => v.yaw += (t * 45.0).sin() * 0.12,
+        Status::Blocked => {
+            // lab: blocked is the warn yellow, as every avatar's
+            o.tint = glyph::Tint::Mono(glyph::WARN);
+            if (t * 0.8 + phase).fract() < 0.25 {
+                v.yaw += (t * 45.0).sin() * 0.12;
+            }
+        }
         Status::Done => o.gain = 0.55,
         _ => {}
     }
