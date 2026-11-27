@@ -243,9 +243,9 @@ fn event_step(application: &mut Application) -> bool {
     }
 
     // every waiting event before the next draw: a burst (OS text substitution) stays 1 burst
-    // sleep until the next frame is due (1 per second: relative times); keys, background
-    // results and bus changes wake the loop sooner
-    let wait = if crate::ui::dissolve::active() {
+    // sleep until the next frame is due (1 per second: relative times; 30 per second: a dissolve,
+    // avatars on screen); keys, background results and bus changes wake the loop sooner
+    let wait = if crate::ui::dissolve::active() || application.app.avatars_on_screen() {
         Duration::from_millis(33)
     } else {
         Duration::from_secs(1)

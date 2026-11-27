@@ -142,6 +142,13 @@ impl App {
         });
     }
 
+    /// Avatars on screen (agents tab, agent form, picker, menu): they animate at 30 fps.
+    pub(crate) fn avatars_on_screen(&self) -> bool {
+        matches!(self.overlays.modal, Some(Modal::Agent(_)))
+            || self.cur_tab() == Tab::Agents
+            || self.overlays.menu.is_some()
+    }
+
     /// Background reads in. True: something on screen may change (a redraw is due).
     pub(crate) fn tick(&mut self) -> bool {
         let mut dirty = self.preview.previews.poll();
@@ -165,6 +172,9 @@ impl App {
         dirty || self.overlays.menu.is_some() || self.compose.command.busy()
     }
 }
+
+/// Milliseconds between 2 frames of the avatars on screen (30 fps, as in the lab).
+pub(crate) const AVATAR_FRAME_MS: u64 = 33;
 
 fn poll_controls(app: &mut App, dirty: &mut bool) {
     for (repo, branches) in app.repository.where_reads.poll() {
@@ -203,16 +213,13 @@ fn poll_controls(app: &mut App, dirty: &mut bool) {
 
     app.warmed = compose;
 
-    // avatars on screen (agents tab, agent form, picker, menu): a frame every 150 ms
-    if matches!(app.overlays.modal, Some(Modal::Agent(_)))
-        || app.cur_tab() == Tab::Agents
-        || app.overlays.menu.is_some()
-    {
+    // avatars on screen: a frame every 33 ms (the loop wakes as often: `avatar_frame_due`)
+    if app.avatars_on_screen() {
         use std::sync::atomic::{AtomicU64, Ordering};
         static LAST: AtomicU64 = AtomicU64::new(0);
         let ms = (crate::domain::avatar::now() * 1000.0) as u64;
 
-        if ms.saturating_sub(LAST.load(Ordering::Relaxed)) >= 150 {
+        if ms.saturating_sub(LAST.load(Ordering::Relaxed)) >= AVATAR_FRAME_MS {
             LAST.store(ms, Ordering::Relaxed);
             *dirty = true;
         }

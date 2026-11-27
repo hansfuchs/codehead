@@ -410,6 +410,7 @@ fn agent_form_enter_opens_the_avatar_picker() {
     key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
 
     assert!(form(&app).0, "enter: the picker");
+    assert!(app.avatars_on_screen(), "the picker animates: the loop wakes at 30 fps");
 
     dump(&mut app, 120, 42);
 
