@@ -9,7 +9,7 @@ import Tabs from '../components/Tabs.astro';
 import Install from '../components/Install.astro';
 import '../styles/landing.css';
 
-const DRAFT = true;
+const DRAFT = false;
 const repo = 'https://github.com/hansfuchs/codehead';
 const lead =
   'codehead runs coding agents in your terminal, checks their work with your tests, linters and benchmarks, and sorts the diff so you read the risky part first.';
@@ -151,8 +151,6 @@ const jsonld = {
   <Tabs current="home" title="a terminal UI for coding agents" />
 
   <main class="content tui">
-    {DRAFT && <p class="draft">● draft copy · written by an agent · not for deploy</p>}
-
     <section class="hero">
       <div class="hero-text">
         <h1>Keep your head in the code.</h1>
