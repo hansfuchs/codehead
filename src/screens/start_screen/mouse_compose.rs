@@ -21,8 +21,8 @@ pub(super) fn mouse_compose(app: &mut App, event: MouseEvent, at: Position, down
     app.compose.title.mouse(event);
     app.compose.prompt.mouse(event);
 
-    for ta in [&mut app.compose.title, &mut app.compose.prompt] {
-        if let Some(chars) = ta.copied.take() {
+    for input in [&mut app.compose.title, &mut app.compose.prompt] {
+        if let Some(chars) = input.copied.take() {
             app.overlays.toast = Some((format!("copied {chars} chars"), Instant::now(), false));
         }
     }

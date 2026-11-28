@@ -11,9 +11,9 @@
 //! Probes run in a background thread (app.rs) and land in `<data dir>/models.json` with their
 //! time: older than [`MAX_AGE`] → read again.
 
+use crate::infra::process::Detached;
 use std::collections::HashMap;
-use std::io::{BufRead, BufReader, Write};
-use std::os::unix::process::CommandExt;
+use std::io::Write;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -51,12 +51,6 @@ pub(crate) const CLAUDE_IDS: [(&str, &str); 4] = [
     ("haiku", "claude-haiku-5-5"),
 ];
 
-fn now() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs())
-}
-
 fn path() -> std::path::PathBuf {
     crate::engine::data_dir().join("models.json")
 }
@@ -73,7 +67,7 @@ pub(crate) fn load() -> HashMap<String, Entry> {
 pub(crate) fn store(harness: &str, models: &[Model]) -> Entry {
     let mut all = load();
     let entry = Entry {
-        at: now(),
+        at: crate::engine::now_secs(),
         models: models.to_vec(),
     };
 
@@ -97,7 +91,7 @@ pub(crate) fn store(harness: &str, models: &[Model]) -> Entry {
 
 /// E is younger than [`MAX_AGE`].
 pub(crate) fn fresh(entry: &Entry) -> bool {
-    now().saturating_sub(entry.at) < MAX_AGE.as_secs()
+    crate::engine::now_secs().saturating_sub(entry.at) < MAX_AGE.as_secs()
 }
 
 /// Claude Code: `default`, the ALIASES (exact id as name), then the exact ids.
@@ -193,7 +187,7 @@ pub(crate) const CLAUDE_ACP: [&str; 2] = ["claude-agent-acp", "claude-code-acp"]
 
 /// Claude Code's list comes from a probe: 0 `models` setting, an ACP adapter on PATH.
 pub(crate) fn claude_probes() -> bool {
-    crate::infra::config::models_override().is_none() && CLAUDE_ACP.iter().any(|bin| harnesses::on_path(bin))
+    crate::infra::config::models_override().is_none() && CLAUDE_ACP.iter().any(|bin| crate::infra::paths::on_path(bin))
 }
 
 /// Claude Code's models: the `models` setting, else its ACP adapter's session models, else the
@@ -205,7 +199,7 @@ fn claude_models() -> Vec<Model> {
 
     let probed = CLAUDE_ACP
         .iter()
-        .find(|bin| harnesses::on_path(bin))
+        .find(|bin| crate::infra::paths::on_path(bin))
         .and_then(|bin| acp(&[(*bin).to_string()], TIMEOUT).ok())
         .filter(|models| !models.is_empty());
 
@@ -287,85 +281,83 @@ pub(crate) fn session_models(result: &Value) -> Vec<Model> {
 
 /// SIGTERM to the process group of CHILD, a short grace, SIGKILL, reaped.
 pub(crate) fn end(mut child: Child) {
-    let pgid = -(child.id() as i32);
-
-    // SAFETY: kill(2) on the process group the spawn created (process_group(0)).
-    unsafe { libc::kill(pgid, libc::SIGTERM) };
-    let at = Instant::now();
-
-    while at.elapsed() < Duration::from_millis(500) {
-        if !matches!(child.try_wait(), Ok(None)) {
-            break;
-        }
-
-        std::thread::sleep(Duration::from_millis(20));
-    }
-
-    // SAFETY: as above; children left after the leader's exit go too.
-    unsafe { libc::kill(pgid, libc::SIGKILL) };
-    let _ = child.wait();
+    crate::infra::process::end_group(&mut child, Duration::from_millis(500));
 }
 
 /// Spawn CMD in its own process group in DIR, stdout as lines over a channel.
 pub(crate) fn spawn(
-    cmd: &[String],
+    mut command: Command,
     dir: &std::path::Path,
     stdin: bool,
     envs: &[(String, String)],
 ) -> Result<(Child, mpsc::Receiver<String>), String> {
-    let (bin, args) = cmd.split_first().ok_or("empty command")?;
-    let mut child = Command::new(bin)
-        .args(args)
+    let name = command.get_program().to_string_lossy().into_owned();
+    let mut child = command
         .envs(envs.iter().map(|(key, value)| (key, value)))
         .current_dir(dir)
         .stdin(if stdin { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
-        .process_group(0)
+        .detached()
         .spawn()
-        .map_err(|error| format!("{bin}: {error}"))?;
+        .map_err(|error| format!("{name}: {error}"))?;
     let out = child.stdout.take().ok_or("0 stdout")?;
     let (tx, rx) = mpsc::channel();
 
     std::thread::spawn(move || {
-        read_model_lines(out, &(tx));
+        crate::infra::process::each_line(out, |line| {
+            let _ = tx.send(line.trim_end_matches(['\n', '\r']).to_string());
+        });
     });
 
     Ok((child, rx))
 }
 
-fn read_model_lines(out: std::process::ChildStdout, tx: &mpsc::Sender<String>) {
-    for line in BufReader::new(out).lines() {
-        let Ok(line) = line else { break };
+/// COMMAND as a probe of a harness CLI: in a new dir of its own (`paths::Scratch`, never the
+/// shared temp dir or a checkout: an agent writes there, a harness loads the project config of
+/// its cwd), 0 project config. The dir lives as long as the guard returned.
+pub(crate) fn isolate(command: &mut Command) -> Result<crate::infra::paths::Scratch, String> {
+    let dir = crate::infra::paths::Scratch::new("probe").map_err(|error| error.to_string())?;
 
-        if tx.send(line).is_err() {
-            break;
-        }
-    }
+    command.current_dir(&*dir).env("OPENCODE_DISABLE_PROJECT_CONFIG", "1");
+
+    Ok(dir)
 }
 
-/// Stdout of CMD (max. TIMEOUT); the process goes in every case.
+/// COMMAND as a probe (`isolate`), INPUT on stdin, WAIT at most.
+pub(crate) fn probe(
+    mut command: Command,
+    input: Option<&[u8]>,
+    wait: Duration,
+) -> Result<crate::infra::process::Finished, String> {
+    let _dir = isolate(&mut command)?;
+
+    crate::infra::process::run(command, input, wait)
+}
+
+fn probe_spawn(
+    cmd: &[String],
+    stdin: bool,
+) -> Result<(Child, mpsc::Receiver<String>, crate::infra::paths::Scratch), String> {
+    let (bin, args) = cmd.split_first().ok_or("empty command")?;
+    let mut command = Command::new(bin);
+
+    command.args(args);
+    let dir = isolate(&mut command)?;
+    let (child, rx) = spawn(command, &dir, stdin, &[])?;
+
+    Ok((child, rx, dir))
+}
+
+/// Stdout of CMD (max. TIMEOUT), as a probe; the process goes in every case.
 fn run(cmd: &[String], timeout: Duration) -> Result<String, String> {
-    let (child, rx) = spawn(cmd, &std::env::temp_dir(), false, &[])?;
-    let deadline = Instant::now() + timeout;
-    let mut out = String::new();
+    let (bin, args) = cmd.split_first().ok_or("empty command")?;
+    let mut command = Command::new(bin);
 
-    let res = loop {
-        match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
-            Ok(line) => {
-                out.push_str(&line);
-                out.push('\n');
-            }
-            Err(mpsc::RecvTimeoutError::Disconnected) => break Ok(out),
-            Err(mpsc::RecvTimeoutError::Timeout) => {
-                break Err(format!("{}: 0 answer in {} s", cmd[0], timeout.as_secs()));
-            }
-        }
-    };
+    command.args(args);
 
-    end(child);
-
-    res
+    // a failed run's text never becomes model ids (cached for a day)
+    probe(command, None, timeout)?.text(bin, timeout)
 }
 
 /// The result of request ID from the lines of RX (other messages: skipped), until DEADLINE.
@@ -373,7 +365,7 @@ fn answer(rx: &mpsc::Receiver<String>, id: u64, deadline: Instant) -> Result<Val
     loop {
         let line = match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
             Ok(line) => line,
-            Err(mpsc::RecvTimeoutError::Timeout) => return Err(format!("0 answer in {} s", TIMEOUT.as_secs())),
+            Err(mpsc::RecvTimeoutError::Timeout) => return Err("0 answer in time".into()),
             Err(mpsc::RecvTimeoutError::Disconnected) => return Err("the agent quit".into()),
         };
 
@@ -395,10 +387,7 @@ fn answer(rx: &mpsc::Receiver<String>, id: u64, deadline: Instant) -> Result<Val
 
 /// ACP probe: CMD, `initialize`, `session/new` (temp dir, 0 MCP servers), the session's models.
 pub(crate) fn acp(cmd: &[String], timeout: Duration) -> Result<Vec<Model>, String> {
-    let dir = std::env::temp_dir().join(format!("codehead-models-{}", std::process::id()));
-
-    std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
-    let (mut child, rx) = spawn(cmd, &dir, true, &[])?;
+    let (mut child, rx, dir) = probe_spawn(cmd, true)?;
     let mut stdin = child.stdin.take();
     let deadline = Instant::now() + timeout;
 
@@ -416,7 +405,7 @@ pub(crate) fn acp(cmd: &[String], timeout: Duration) -> Result<Vec<Model>, Strin
 
         send(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": init}))?;
         answer(&rx, 1, deadline).map_err(|error| format!("initialize: {error}"))?;
-        send(json!({"jsonrpc": "2.0", "id": 2, "method": "session/new", "params": {"cwd": dir, "mcpServers": []}}))?;
+        send(json!({"jsonrpc": "2.0", "id": 2, "method": "session/new", "params": {"cwd": &*dir, "mcpServers": []}}))?;
         let result = answer(&rx, 2, deadline).map_err(|error| format!("session/new: {error}"))?;
         let models = session_models(&result);
 
@@ -429,7 +418,6 @@ pub(crate) fn acp(cmd: &[String], timeout: Duration) -> Result<Vec<Model>, Strin
 
     drop(stdin);
     end(child);
-    let _ = std::fs::remove_dir_all(&dir);
 
     res
 }

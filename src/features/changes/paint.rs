@@ -234,11 +234,7 @@ fn apply_word_marks(hunk: &Hunk, out: &mut [Painted]) {
             continue;
         }
 
-        let removed = lines[offset..].iter().take_while(|line| line.kind == Kind::Del).count();
-        let added = lines[offset + removed..]
-            .iter()
-            .take_while(|line| line.kind == Kind::Add)
-            .count();
+        let (removed, added) = super::rows::change_run(lines, offset);
 
         for j in 0..removed.min(added) {
             let (removed_at, added_at) = (offset + j, offset + removed + j);

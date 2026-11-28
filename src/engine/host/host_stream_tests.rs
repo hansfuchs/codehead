@@ -8,9 +8,11 @@ pub(crate) fn subscribers_get_live_text_then_chunks_and_wakes() {
     std::thread::spawn(move || serve(server, &tx, "t"));
     let mut writer = client.try_clone().unwrap();
 
+    // 0 token: refused; the owner's key: subscribed
     writeln!(writer, "{}", json!({"op": "subscribe"})).unwrap();
+    writeln!(writer, "{}", crate::engine::auth::signed(&json!({"op": "subscribe"}))).unwrap();
 
-    let Ok(Input::Subscribe(subscriber)) = rx.recv() else {
+    let Ok(Input::Subscribe(subscriber)) = rx.recv_timeout(Duration::from_secs(10)) else {
         panic!("0 subscribe")
     };
 
@@ -30,6 +32,7 @@ pub(crate) fn subscribers_get_live_text_then_chunks_and_wakes() {
         serde_json::from_str::<Value>(&line).unwrap()
     };
 
+    assert_eq!(next_line()["ok"], false);
     assert_eq!(next_line()["ok"], true);
     assert_eq!(next_line(), json!({"op": "live", "agent": "ada", "text": "Hel"}));
     assert_eq!(next_line(), json!({"op": "delta", "agent": "ada", "text": "lo"}));
@@ -51,11 +54,8 @@ pub(crate) fn mentions_match_names_once_in_order() {
 
 #[test]
 pub(crate) fn a_sandboxed_git_config_change_waits_for_the_owner_then_runs() {
-    let repo = std::env::temp_dir().join(format!("codehead-gate-{}", std::process::id()));
+    let repo = crate::infra::fixture::temp_dir("gate");
 
-    let _ = std::fs::remove_dir_all(&repo);
-
-    std::fs::create_dir_all(&repo).unwrap();
     std::process::Command::new("git")
         .env_remove(crate::infra::sandbox::MARK)
         .current_dir(&repo)
@@ -72,11 +72,12 @@ pub(crate) fn a_sandboxed_git_config_change_waits_for_the_owner_then_runs() {
 
     std::thread::spawn(move || serve(server, &tx, &id));
     let mut writer = client.try_clone().unwrap();
-    let request = json!({"op": "remote", "tool": "git", "args": ["config", "core.sshCommand", "ssh -v"], "cwd": repo, "agent": "ada"});
+    let token = crate::engine::auth::agent_token(&thread.id, "ada").unwrap();
+    let request = json!({"op": "remote", "tool": "git", "args": ["config", "core.sshCommand", "ssh -v"], "cwd": repo, "agent": "ada", "token": token});
 
     writeln!(writer, "{request}").unwrap();
 
-    let Ok(Input::Gate(gate)) = rx.recv() else {
+    let Ok(Input::Gate(gate)) = rx.recv_timeout(Duration::from_secs(10)) else {
         panic!("0 gate")
     };
 
@@ -103,4 +104,38 @@ pub(crate) fn a_sandboxed_git_config_change_waits_for_the_owner_then_runs() {
     assert_eq!(String::from_utf8_lossy(&value.stdout).trim(), "ssh -v");
 
     let _ = std::fs::remove_dir_all(&repo);
+}
+
+/// An agent's token: its own ops under its own name; the owner's ops refused; another thread's
+/// host refuses it.
+#[test]
+pub(crate) fn an_agent_token_sends_only_agent_ops() {
+    let (server, client) = UnixStream::pair().unwrap();
+    let (tx, _rx) = mpsc::channel::<Input>();
+
+    std::thread::spawn(move || serve(server, &tx, "auth-host-a"));
+    let mut writer = client.try_clone().unwrap();
+    let token = crate::engine::auth::agent_token("auth-host-a", "ada").unwrap();
+    let other = crate::engine::auth::agent_token("auth-host-b", "ada").unwrap();
+
+    writeln!(
+        writer,
+        "{}",
+        json!({"op": "answer", "id": "gate-1", "allow": true, "token": token})
+    )
+    .unwrap();
+    writeln!(writer, "{}", json!({"op": "subscribe", "token": token})).unwrap();
+    writeln!(writer, "{}", json!({"op": "prompt", "text": "x", "token": other})).unwrap();
+    let mut reader = BufReader::new(client);
+
+    let mut next_line = || {
+        let mut line = String::new();
+
+        reader.read_line(&mut line).unwrap();
+        serde_json::from_str::<Value>(&line).unwrap()
+    };
+
+    assert_eq!(next_line()["ok"], false);
+    assert_eq!(next_line()["ok"], false);
+    assert_eq!(next_line()["ok"], false);
 }

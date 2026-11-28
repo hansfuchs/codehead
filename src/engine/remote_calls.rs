@@ -5,26 +5,19 @@
 //! and safe keys at once, the rest after the owner's yes (`engine::repo_config`). gh: the
 //! commands of `shim_forward::GH`, `gh api` only to read.
 
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use serde_json::{Value, json};
 
-/// git options that name a program to run, or a git dir to use.
-const GIT_REFUSED: [&str; 6] = [
-    "--upload-pack",
-    "--receive-pack",
-    "--exec",
-    "--git-dir",
-    "--work-tree",
-    "-c",
-];
+/// A call's deadline: under the shim's 15 min wait for the reply.
+const CALL_MAX: std::time::Duration = std::time::Duration::from_mins(14);
 
 /// git subcommands that reach a remote.
 const REMOTE_CALLS: [&str; 4] = ["push", "fetch", "pull", "ls-remote"];
 
-/// gh api options that write (POST and more).
-const GH_API_REFUSED: [&str; 7] = ["-f", "-F", "--field", "--raw-field", "--input", "-X", "--method"];
+use crate::infra::git::{AGENT_GUARDS, agent_guard_args};
 
 use super::repo_config::Gate;
 
@@ -93,21 +86,23 @@ pub(crate) fn check(
         .canonicalize()
         .map_err(|error| format!("cwd: {error}"))?;
 
-    let inside = checkouts
+    // the call runs at the checkout's root, never in the agent's cwd: a nested repo there (its
+    // own `.git`, its config naming programs) would be the repo git uses
+    let Some(cwd) = checkouts
         .iter()
         .filter_map(|dir| dir.canonicalize().ok())
-        .any(|dir| cwd.starts_with(dir));
-
-    if !inside {
+        .filter(|dir| cwd.starts_with(dir))
+        .max_by_key(|dir| dir.components().count())
+    else {
         return Err(format!("{}: not a checkout of this thread", cwd.display()));
-    }
+    };
 
     let tool = text("tool");
 
     let gate = match (tool.as_str(), args.first().map(String::as_str)) {
         ("git", Some("config" | "remote")) => super::repo_config::gate(&args)?,
-        ("git", _) => check_git(&args, &remotes(&cwd)).map(|()| Gate::Run)?,
-        ("gh", _) => check_gh(&args).map(|()| Gate::Run)?,
+        ("git", _) => check_git(&args, &remotes(&cwd), &|sub| effective_remote(&cwd, sub)).map(|()| Gate::Run)?,
+        ("gh", _) => check_gh(&args, github_repo(&cwd).as_deref()).map(|()| Gate::Run)?,
         (other, _) => return Err(format!("{other}: not run by the host")),
     };
 
@@ -120,8 +115,10 @@ pub(crate) fn check(
     })
 }
 
-/// ARGS of git: a remote subcommand first, 0 refused option, a remote of REMOTES (if named).
-pub(crate) fn check_git(args: &[String], remotes: &[String]) -> Result<(), String> {
+/// ARGS of git: a remote subcommand first, its options in full from an allowlist
+/// (`remote_rules`), a remote of REMOTES: the one named, else the one git takes (DEFAULT of the
+/// subcommand: `branch.<b>.pushRemote`, `branch.<b>.remote`, `origin`).
+pub(crate) fn check_git(args: &[String], remotes: &[String], default: &dyn Fn(&str) -> String) -> Result<(), String> {
     let Some((sub, rest)) = args.split_first() else {
         return Err("git: 0 subcommand".into());
     };
@@ -132,47 +129,48 @@ pub(crate) fn check_git(args: &[String], remotes: &[String]) -> Result<(), Strin
         ));
     }
 
-    let refused = |arg: &String| {
-        GIT_REFUSED
-            .iter()
-            .any(|flag| arg == flag || arg.starts_with(&format!("{flag}=")))
-            || (sub == "ls-remote" && arg == "-u")
-    };
+    let remote = super::remote_rules::git_operand(sub, rest)?.unwrap_or_else(|| default(sub));
 
-    if let Some(arg) = rest.iter().find(|arg| refused(arg)) {
-        return Err(format!("git {sub} {arg}: not run by the host"));
+    if remotes.contains(&remote) {
+        return Ok(());
     }
 
-    match rest.iter().find(|arg| !arg.starts_with('-')) {
-        Some(remote) if !remotes.contains(remote) => Err(format!(
-            "git {sub} {remote}: only a configured remote ({})",
-            remotes.join(", ")
-        )),
-        _ => Ok(()),
-    }
+    Err(format!(
+        "git {sub} {remote}: only a configured remote ({})",
+        remotes.join(", ")
+    ))
 }
 
-/// ARGS of gh: a command of `shim_forward::GH`; `gh api` only reads.
-pub(crate) fn check_gh(args: &[String]) -> Result<(), String> {
-    let sub = args.first().map_or_default(String::as_str);
+/// ARGS of gh: a command and action of `remote_rules`, 0 flag that reads a host file, sends
+/// elsewhere or (gh api) writes.
+pub(crate) fn check_gh(args: &[String], repo: Option<&str>) -> Result<(), String> {
+    super::remote_rules::check_gh(args, repo)
+}
 
-    if !crate::infra::shim_forward::GH.contains(&sub) {
-        return Err(format!("gh {sub}: not run by the host"));
+/// The GitHub `owner/name` of DIR's `origin`. None: 0 such remote.
+fn github_repo(dir: &Path) -> Option<String> {
+    let url = crate::infra::git::line(dir, &["remote", "get-url", "origin"])?;
+
+    super::remote_rules::github_repo(&url)
+}
+
+/// The remote git's SUB takes in DIR with 0 remote named.
+fn effective_remote(dir: &Path, sub: &str) -> String {
+    let config = |key: &str| crate::infra::git::line(dir, &["config", "--get", key]).filter(|value| !value.is_empty());
+
+    let branch = crate::domain::threads::current_branch(dir);
+    let mut keys = Vec::new();
+
+    if sub == "push" {
+        keys.push(format!("branch.{branch}.pushRemote"));
+        keys.push("remote.pushDefault".to_string());
     }
 
-    let writes = |arg: &String| {
-        GH_API_REFUSED.iter().any(|flag| {
-            arg == flag || arg.starts_with(&format!("{flag}=")) || (flag.len() == 2 && arg.starts_with(flag))
-        })
-    };
+    keys.push(format!("branch.{branch}.remote"));
 
-    if sub == "api"
-        && let Some(arg) = args.iter().find(|arg| writes(arg))
-    {
-        return Err(format!("gh api {arg}: the host runs gh api only to read"));
-    }
-
-    Ok(())
+    keys.iter()
+        .find_map(|key| config(key))
+        .unwrap_or_else(|| "origin".into())
 }
 
 /// The remotes of the repo at DIR.
@@ -202,12 +200,19 @@ impl Call {
         command
             .current_dir(&self.cwd)
             .env("GIT_TERMINAL_PROMPT", "0")
-            .env("GH_PROMPT_DISABLED", "1")
-            .stdin(Stdio::null());
+            .env("GH_PROMPT_DISABLED", "1");
+
+        // git, and the git calls gh makes: 0 program of the agent's repo runs here
+        command
+            .env(
+                "GIT_CONFIG_PARAMETERS",
+                crate::infra::git::with_guards(std::env::var("GIT_CONFIG_PARAMETERS").ok().as_deref(), &AGENT_GUARDS),
+            )
+            .env("GIT_EDITOR", "true")
+            .env("GIT_SEQUENCE_EDITOR", "true");
 
         if self.tool == "git" {
-            // the agent writes the worktree's hook files: 0 hook runs outside the sandbox
-            command.args(["-c", "core.hooksPath=/dev/null", "-c", "protocol.ext.allow=never"]);
+            command.args(agent_guard_args());
         }
 
         // 1 push per checkout at a time, as the shim outside the sandbox does
@@ -217,15 +222,24 @@ impl Call {
             None
         };
 
-        let out = command.args(&self.args).output().map_err(|error| error.to_string())?;
+        command.args(&self.args);
+
+        // a hung push never keeps the push lock (the shim waits 15 min for its reply)
+        let out = crate::infra::process::run(command, None, CALL_MAX)?;
 
         drop(lock);
 
+        let mut stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+
+        if out.timed_out {
+            let _ = write!(stderr, "\ncodehead: stopped after {} min", CALL_MAX.as_secs() / 60);
+        }
+
         Ok(json!({
             "ok": true,
-            "code": out.status.code().unwrap_or(1),
+            "code": out.code.unwrap_or(1),
             "stdout": String::from_utf8_lossy(&out.stdout),
-            "stderr": String::from_utf8_lossy(&out.stderr),
+            "stderr": stderr,
         }))
     }
 

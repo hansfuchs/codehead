@@ -51,8 +51,13 @@ fn mouse_link(view: &mut View, row: usize, col: u16) -> bool {
             return true;
         }
 
-        open_url(&url);
-        view.toast(format!("open {url}"));
+        // an agent's link: web and mail only (a custom scheme runs a handler program)
+        if open_url(&url) {
+            view.toast(format!("open {url}"));
+        } else {
+            view.toast(format!("not opened (only http, https, mailto): {url}"));
+        }
+
         return true;
     }
 

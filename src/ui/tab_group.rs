@@ -105,7 +105,7 @@ impl TabGroup {
             let text = format!(" {label} ");
             let width = width(index);
 
-            let st = theme::tab(index == self.i, focused);
+            let state = theme::tab(index == self.i, focused);
 
             self.rects.push((
                 Rect {
@@ -116,7 +116,7 @@ impl TabGroup {
                 },
                 index,
             ));
-            spans.push(Span::styled(text, st));
+            spans.push(Span::styled(text, state));
             spans.push(Span::raw(" "));
             x += width + 1;
         }

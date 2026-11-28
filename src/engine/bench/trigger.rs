@@ -2,9 +2,7 @@
 //! after an idle turn, `B`, the ship gate's items. 1 run per thread at a time; a request during
 //! a run → 1 more run after it.
 
-use std::collections::HashMap;
 use std::path::Path;
-use std::sync::Mutex;
 use std::time::Duration;
 
 use super::checkout;
@@ -16,14 +14,8 @@ use crate::engine::checks::{self, Ledger, State};
 /// Max. wait for the machine's builds to end before a measurement.
 const QUIET_PATIENCE: Duration = Duration::from_mins(30);
 
-/// Threads with a bench run under way in this process → another run is due after it.
-static RUNNING: Mutex<Option<HashMap<String, bool>>> = Mutex::new(None);
-
-fn with<T>(apply: impl FnOnce(&mut HashMap<String, bool>) -> T) -> T {
-    let mut guard = RUNNING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-
-    apply(guard.get_or_insert_with(HashMap::new))
-}
+/// Threads with a bench run under way in this process.
+static RUNNING: crate::engine::runs::Runs = crate::engine::runs::Runs::new();
 
 /// Why benches are due, and which.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -167,46 +159,29 @@ pub(crate) fn request(id: &str, dir: &Path, names: Vec<String>) -> Result<String
     Ok(text)
 }
 
-/// The run of NAMES for thread ID, unless one runs already (then 1 more after it).
+/// The run of NAMES for thread ID, unless one runs already (then NAMES join 1 more after it).
 fn start(id: &str, dir: &Path, names: Vec<String>) {
-    let claimed = with(|running| {
-        if let Some(again) = running.get_mut(id) {
-            *again = true;
-            return false;
-        }
+    let (thread, dir) = (id.to_string(), dir.to_path_buf());
+    let mut last: Option<(String, Vec<String>)> = None;
 
-        running.insert(id.to_string(), false);
-        true
+    // a round per tree: a request during a run runs after it, on the same tree only its new benches
+    RUNNING.start(id, names, move |names| {
+        let Some(tree) = crate::engine::edits::tree(&dir) else {
+            return;
+        };
+
+        let due: Vec<String> = match &last {
+            Some((done_tree, done)) if *done_tree == tree => {
+                names.iter().filter(|name| !done.contains(name)).cloned().collect()
+            }
+            _ => names.to_vec(),
+        };
+
+        if !due.is_empty() {
+            run(&thread, &dir, &due, &tree);
+            last = Some((tree, names.to_vec()));
+        }
     });
-
-    if !claimed {
-        return;
-    }
-
-    let (id, dir) = (id.to_string(), dir.to_path_buf());
-
-    std::thread::spawn(move || run_until_settled(&id, &dir, &names));
-}
-
-fn run_until_settled(id: &str, dir: &Path, names: &[String]) {
-    let mut last = String::new();
-
-    while let Some(tree) = crate::engine::edits::tree(dir) {
-        if tree == last {
-            break;
-        }
-
-        run(id, dir, names, &tree);
-        last = tree;
-
-        let again = with(|running| running.insert(id.to_string(), false).unwrap_or_default());
-
-        if !again {
-            break;
-        }
-    }
-
-    with(|running| running.remove(id));
 }
 
 /// NAMES of thread ID's benches on tree TREE of DIR; the ledger after each.
@@ -252,7 +227,7 @@ fn one(
     let skipped = |note: String| Outcome::skipped(name, &bench.cmd, tree, note);
     let timeout = Duration::from_secs(config.timeout.max(1) * 60);
 
-    if bench.metric != super::Metric::Size && !crate::engine::harnesses::on_path("hyperfine") {
+    if bench.metric != super::Metric::Size && !crate::infra::paths::on_path("hyperfine") {
         return skipped("hyperfine not found: install it (https://github.com/sharkdp/hyperfine)".into());
     }
 

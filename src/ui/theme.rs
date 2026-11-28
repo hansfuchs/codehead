@@ -166,14 +166,17 @@ pub(crate) fn hints(hint_line: &str) -> Vec<ratatui::text::Span<'static>> {
 pub(crate) fn mode_badge(label: &str, risky: bool) -> Vec<ratatui::text::Span<'static>> {
     use ratatui::text::Span;
 
-    let st = if risky {
+    let style = if risky {
         Style::default().bg(pal().caution()).fg(pal().on_accent)
     } else {
         Style::default().bg(pal().surface1).fg(pal().text)
     };
 
     vec![
-        Span::styled(format!(" {} ", label.to_uppercase()), st.add_modifier(Modifier::BOLD)),
+        Span::styled(
+            format!(" {} ", label.to_uppercase()),
+            style.add_modifier(Modifier::BOLD),
+        ),
         Span::raw(" "),
     ]
 }

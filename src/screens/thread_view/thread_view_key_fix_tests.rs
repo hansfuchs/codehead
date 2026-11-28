@@ -152,7 +152,7 @@ fn ctrl_c_keeps_the_prompt_text() {
     key(&mut view, KeyCode::Char('c'), KeyModifiers::CONTROL);
 
     assert_eq!(view.prompt.input.text(), "a long draft", "ctrl+c never clears");
-    assert!(view.last_ctrl_c.is_some(), "1st step to quit");
+    assert!(view.keys.last_ctrl_c.is_some(), "1st step to quit");
 }
 
 #[test]

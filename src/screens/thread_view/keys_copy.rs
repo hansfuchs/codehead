@@ -30,12 +30,16 @@ fn copy_or_quit(view: &mut View) -> bool {
         return false;
     }
 
-    if view.last_ctrl_c.is_some_and(|at| at.elapsed() < Duration::from_secs(1)) {
+    if view
+        .keys
+        .last_ctrl_c
+        .is_some_and(|at| at.elapsed() < Duration::from_secs(1))
+    {
         view.exit = Exit::Quit;
         return true;
     }
 
-    view.last_ctrl_c = Some(Instant::now());
+    view.keys.last_ctrl_c = Some(Instant::now());
     view.toast("ctrl+c again: quit");
 
     false

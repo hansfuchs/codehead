@@ -7,12 +7,16 @@ pub(crate) mod claude;
 pub(crate) mod clip;
 pub(crate) mod config;
 pub(crate) mod editor;
+#[cfg(test)]
+pub(crate) mod fixture;
 pub(crate) mod gh;
+pub(crate) mod git;
 pub(crate) mod home;
 pub(crate) mod home_init;
 pub(crate) mod mcp_list;
 pub(crate) mod models;
 pub(crate) mod portless;
+pub(crate) mod process;
 pub(crate) mod providers;
 pub(crate) mod pushlock;
 pub(crate) mod sandbox;

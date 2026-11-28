@@ -1,6 +1,4 @@
-use super::{
-    Changes, Command, Op, Path, Stdio, commits, file_diff, files_label, git, git_in, hunk_patch, patch, stash_items,
-};
+use super::{Changes, Op, Path, commits, file_diff, files_label, git, git_in, hunk_patch, patch, stash_items};
 
 impl Op {
     /// The step pushes commits.
@@ -108,7 +106,7 @@ pub(crate) fn run_op(dir: &Path, op: &Op) -> Result<String, String> {
         Op::Unstage(path) => {
             git(dir, &["restore", "--staged", "--", path]).or_else(|_| git(dir, &["rm", "--cached", "-q", "--", path]))
         }
-        Op::Commit(msg) => commit(dir, msg)?,
+        Op::Commit(msg) => git_in(dir, &["commit", "-q", "-F", "-"], msg).map(|_| String::new()),
         Op::Push => git(dir, &["push", "-u", "origin", "HEAD"]),
         Op::Update(base) => {
             // `origin/main`: fetch origin first; a local branch: 0 fetch
@@ -147,120 +145,34 @@ fn run_pull_request(dir: &Path, op: &Op) -> Result<Result<String, String>, Strin
         &["pr", "merge", "--squash", "--auto"]
     };
 
-    let created = gh(dir, args, None)?;
+    let gh = |args: &[&str], input: Option<&str>| crate::infra::gh::in_dir(Some(dir), args, input);
+    let created = gh(args, None);
 
     // the ledger and the ship gate's overrides go below the body `--fill` wrote
     if let (Ok(_), Some(evidence)) = (&created, evidence.filter(|evidence| !evidence.is_empty())) {
-        let body = gh(dir, &["pr", "view", "--json", "body", "-q", ".body"], None)?.unwrap_or_default();
+        let body = gh(&["pr", "view", "--json", "body", "-q", ".body"], None).unwrap_or_default();
 
         gh(
-            dir,
             &["pr", "edit", "--body-file", "-"],
             Some(&format!("{}\n\n{evidence}", body.trim_end())),
-        )?
+        )
         .map_err(|error| format!("PR opened, evidence not added: {error}"))?;
     }
 
     Ok(created)
 }
 
-/// `gh ARGS` in DIR, INPUT on stdin. Ok(Err): gh ran and failed (its 1st stderr line).
-fn gh(dir: &Path, args: &[&str], input: Option<&str>) -> Result<Result<String, String>, String> {
-    use std::io::Write;
-
-    let mut child = Command::new("gh")
-        .current_dir(dir)
-        .args(args)
-        .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|error| format!("gh: {error}"))?;
-
-    if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
-        let _ = stdin.write_all(text.as_bytes());
-    }
-
-    let output = child.wait_with_output().map_err(|error| format!("gh: {error}"))?;
-
-    Ok(if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-    } else {
-        Err(String::from_utf8_lossy(&output.stderr)
-            .lines()
-            .find(|line| !line.trim().is_empty())
-            .unwrap_or("gh failed")
-            .to_string())
-    })
-}
-
-fn commit(dir: &Path, msg: &String) -> Result<Result<String, String>, String> {
-    use std::io::Write;
-    let mut child = Command::new(crate::infra::pushlock::git_bin())
-        .arg("-C")
-        .arg(dir)
-        .args(["commit", "-q", "-F", "-"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|error| format!("git: {error}"))?;
-
-    if let Some(mut pipe) = child.stdin.take() {
-        let _ = pipe.write_all(msg.as_bytes());
-    }
-
-    let out = child.wait_with_output().map_err(|error| format!("git: {error}"))?;
-
-    Ok(if out.status.success() {
-        Ok(String::new())
-    } else {
-        let err = String::from_utf8_lossy(&out.stderr).into_owned() + &String::from_utf8_lossy(&out.stdout);
-
-        Err(err
-            .lines()
-            .find(|line| !line.trim().is_empty())
-            .unwrap_or("commit failed")
-            .to_string())
-    })
-}
-
 fn apply_hunk(dir: &Path, op: &Op, path: &str, line: u32) -> Result<Result<String, String>, String> {
-    use std::io::Write;
     let unstage = matches!(op, Op::UnstageHunk(..));
     let hunk = hunk_patch(dir, path, line, unstage)?;
-    let mut args = vec!["apply", "--cached", "--unidiff-zero"];
 
-    if unstage {
-        args.push("-R");
-    }
-
-    args.push("-");
-    let mut child = Command::new(crate::infra::pushlock::git_bin())
-        .arg("-C")
-        .arg(dir)
-        .args(&args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|error| format!("git: {error}"))?;
-
-    if let Some(mut pipe) = child.stdin.take() {
-        let _ = pipe.write_all(hunk.as_bytes());
-    }
-
-    let out = child.wait_with_output().map_err(|error| format!("git: {error}"))?;
-
-    Ok(if out.status.success() {
-        Ok(String::new())
+    let args: &[&str] = if unstage {
+        &["apply", "--cached", "--unidiff-zero", "-R", "-"]
     } else {
-        Err(String::from_utf8_lossy(&out.stderr)
-            .lines()
-            .next()
-            .unwrap_or("git apply failed")
-            .to_string())
-    })
+        &["apply", "--cached", "--unidiff-zero", "-"]
+    };
+
+    Ok(git_in(dir, args, &hunk).map(|_| String::new()))
 }
 
 fn stage_selected_lines(dir: &Path, items: &Vec<(String, patch::Pick)>) -> Result<Result<String, String>, String> {

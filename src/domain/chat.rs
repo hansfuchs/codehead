@@ -96,7 +96,7 @@ impl Ask {
 }
 
 /// How the stream shows the agents' thoughts (setting `thoughts`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub(crate) enum Thoughts {
     /// 0 rows.
     #[default]
@@ -119,7 +119,7 @@ impl Thoughts {
 }
 
 /// How the stream draws messages (setting `messages`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub(crate) enum Look {
     /// hell's: an agent's turn in a box (name, time in its top border), the owner's
     /// messages in a bubble on the right.

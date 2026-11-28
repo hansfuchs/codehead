@@ -196,7 +196,7 @@ pub(super) fn draw_chip_row(
 fn draw_task_drafts(app: &mut App, frame: &mut Frame<'_>, r_drafts: Rect) {
     let on = app.compose.field == Field::Drafts;
     let btn = app.draft_btn();
-    let st = |cur: bool| draft_button_style(cur);
+    let state = |cur: bool| draft_button_style(cur);
     let mut x = r_drafts.x;
 
     app.preview.regions.drafts = Rect::default();
@@ -210,7 +210,7 @@ fn draw_task_drafts(app: &mut App, frame: &mut Frame<'_>, r_drafts: Rect) {
             ..r_drafts
         };
 
-        frame.render_widget(Paragraph::new(text).style(st(on && btn == 0)), view_area);
+        frame.render_widget(Paragraph::new(text).style(state(on && btn == 0)), view_area);
         app.preview.regions.drafts = view_area;
         x = view_area.right() + 2;
     }
@@ -223,7 +223,7 @@ fn draw_task_drafts(app: &mut App, frame: &mut Frame<'_>, r_drafts: Rect) {
         ..r_drafts
     };
 
-    frame.render_widget(Paragraph::new(text).style(st(on && btn == 1)), save_area);
+    frame.render_widget(Paragraph::new(text).style(state(on && btn == 1)), save_area);
     app.preview.regions.save_draft = save_area;
     let files_area = draw_files_button(app, frame, r_drafts, save_area.right() + 2, on && btn == 2);
 
@@ -294,17 +294,13 @@ fn draw_task_repository(
     };
 
     let (repo_name, repo_text) = match &app.repository.repo {
-        Some(repo) if app.clone_first().is_some() => (
-            repo.name.clone(),
-            format!("{} · 0 clone yet", tilde(&repo.path.display().to_string())),
-        ),
-        Some(repo) => (repo.name.clone(), tilde(&repo.path.display().to_string())),
+        Some(repo) if app.clone_first().is_some() => {
+            (repo.name.clone(), format!("{} · 0 clone yet", tilde(&repo.path)))
+        }
+        Some(repo) => (repo.name.clone(), tilde(&repo.path)),
         None => (
             "0 git repo".into(),
-            format!(
-                "works in {} · enter: pick a repo",
-                tilde(&app.cfg.cwd.display().to_string())
-            ),
+            format!("works in {} · enter: pick a repo", tilde(&app.cfg.cwd)),
         ),
     };
 

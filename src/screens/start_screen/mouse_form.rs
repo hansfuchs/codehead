@@ -67,15 +67,15 @@ pub(super) fn mouse_agent_form(app: &mut App, event: MouseEvent, at: Position, d
 
     let field = form.field;
 
-    for (i, ta) in [
+    for (i, input) in [
         (F_NAME, &mut form.name),
         (F_HARNESS, &mut form.harness),
         (F_VOICE, &mut form.voice),
         (F_PROMPT, &mut form.prompt),
     ] {
         if i == field
-            && ta.mouse(event)
-            && let Some(chars) = ta.copied.take()
+            && input.mouse(event)
+            && let Some(chars) = input.copied.take()
         {
             app.overlays.toast = Some((format!("copied {chars} chars"), Instant::now(), false));
         }

@@ -5,10 +5,7 @@ use std::sync::OnceLock;
 use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd};
 use ratatui::style::Color;
 use two_face::re_exports::syntect::{
-    easy::HighlightLines,
-    highlighting::{Theme, ThemeSet},
-    parsing::SyntaxSet,
-    util::LinesWithEndings,
+    easy::HighlightLines, highlighting::Theme, parsing::SyntaxSet, util::LinesWithEndings,
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -66,10 +63,9 @@ fn theme() -> &'static Theme {
     static THEME: OnceLock<Theme> = OnceLock::new();
 
     THEME.get_or_init(|| {
-        ThemeSet::load_defaults()
-            .themes
-            .remove("base16-ocean.dark")
-            .expect("embedded theme")
+        two_face::theme::extra()
+            .get(two_face::theme::EmbeddedThemeName::Base16OceanDark)
+            .clone()
     })
 }
 
@@ -254,32 +250,51 @@ pub(crate) type Lines = std::sync::Arc<Vec<Vec<(Color, char)>>>;
 /// Blocks kept by `highlight`: a redraw renders each block again.
 const CACHE_CAP: usize = 256;
 
+/// The highlight cache: a use counter, per (text hash, language) its lines and last use.
+type Highlights = (u64, std::collections::HashMap<(u64, String), (Lines, u64)>);
+
 /// Each source line as colored characters, in 1 pass: the parser state goes through
 /// multiline strings and comments. Cached per (text, language): redraws and streamed
 /// continuations of other blocks cost 0 highlight.
 pub(crate) fn highlight(text: &str, language: &str) -> Lines {
-    use std::collections::HashMap;
     use std::hash::{Hash, Hasher};
     use std::sync::Mutex;
-    static CACHE: OnceLock<Mutex<HashMap<(u64, String), Lines>>> = OnceLock::new();
+
+    // each entry with its last use (a counter): a full cache drops its older half, never all
+    // (a code block typed in the prompt adds 1 entry per key)
+    static CACHE: OnceLock<Mutex<Highlights>> = OnceLock::new();
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
 
     text.hash(&mut hasher);
     let key = (hasher.finish(), language.to_string());
     let cache = CACHE.get_or_init(Default::default);
 
-    if let Some(cached) = cache.lock().ok().and_then(|map| map.get(&key).cloned()) {
-        return cached;
+    if let Ok(mut guard) = cache.lock() {
+        let (clock, map) = &mut *guard;
+
+        *clock += 1;
+
+        if let Some((cached, used)) = map.get_mut(&key) {
+            *used = *clock;
+            return cached.clone();
+        }
     }
 
     let lines = Lines::new(highlight_all(text, language));
 
-    if let Ok(mut map) = cache.lock() {
+    if let Ok(mut guard) = cache.lock() {
+        let (clock, map) = &mut *guard;
+
         if map.len() >= CACHE_CAP {
-            map.clear();
+            let mut uses: Vec<u64> = map.values().map(|(_, used)| *used).collect();
+
+            uses.sort_unstable();
+            let median = uses[uses.len() / 2];
+
+            map.retain(|_, (_, used)| *used > median);
         }
 
-        map.insert(key, lines.clone());
+        map.insert(key, (lines.clone(), *clock));
     }
 
     lines

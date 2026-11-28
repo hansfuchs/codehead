@@ -4,14 +4,14 @@ use super::*;
 fn thoughts_fold_into_runs_and_messages() {
     let mut thread = Thread::default();
 
-    thread.push(&ev(Some("ada"), Kind::TurnStart));
-    thread.push(&ev(
+    thread.push(&event_of(Some("ada"), Kind::TurnStart));
+    thread.push(&event_of(
         Some("ada"),
         Kind::Thought {
             text: "Look at the logs first.".into(),
         },
     ));
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Tool {
             id: "1".into(),
@@ -19,13 +19,13 @@ fn thoughts_fold_into_runs_and_messages() {
             input: json!({"command": "ls", "description": "List files"}),
         },
     ));
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Thought {
             text: "Cause found: CI=true missing, so I am fixing it now.".into(),
         },
     ));
-    thread.push(&ev(Some("ada"), Kind::Text { text: "Fixed.".into() }));
+    thread.push(&event_of(Some("ada"), Kind::Text { text: "Fixed.".into() }));
 
     // the 1st thought: in the run before its call; the 2nd: on the message
     let Item::Run { thoughts, .. } = &thread.items[0] else {
@@ -114,13 +114,13 @@ fn thoughts_fold_into_runs_and_messages_verify_open(
     );
 
     // a turn that ends on a thought, 0 text: a message of its own; hidden: 0 rows
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Thought {
             text: "Nothing left.".into(),
         },
     ));
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::TurnEnd {
             cost: 0.0,

@@ -20,7 +20,7 @@ pub(super) fn node_bench(dir: &Path, files: &[String], paths: &[String], found: 
         return;
     };
 
-    let manager = manager(dir);
+    let manager = crate::engine::checks::node_manager(dir);
     let scripts = package["scripts"].as_object().cloned().unwrap_or_default();
 
     let script = |name: &str| {
@@ -54,7 +54,9 @@ pub(super) fn node_bench(dir: &Path, files: &[String], paths: &[String], found: 
 
     let cmd = match named {
         Some(name) if !script(&name).is_empty() => format!("{manager} run {name}"),
-        _ if depends("vitest") && bench_file => format!("{} vitest bench --run", exec(manager)),
+        _ if depends("vitest") && bench_file => {
+            format!("{} vitest bench --run", crate::engine::checks::node_exec(manager))
+        }
         _ => return,
     };
 
@@ -67,27 +69,6 @@ pub(super) fn node_bench(dir: &Path, files: &[String], paths: &[String], found: 
     };
 
     found.push(candidate("node_bench", bench, "package.json", ""));
-}
-
-fn manager(dir: &Path) -> &'static str {
-    [
-        ("bun.lock", "bun"),
-        ("bun.lockb", "bun"),
-        ("pnpm-lock.yaml", "pnpm"),
-        ("yarn.lock", "yarn"),
-    ]
-    .into_iter()
-    .find(|(lockfile, _)| dir.join(lockfile).is_file())
-    .map_or("npm", |(_, manager)| manager)
-}
-
-fn exec(manager: &str) -> &'static str {
-    match manager {
-        "pnpm" => "pnpm exec",
-        "yarn" => "yarn",
-        "bun" => "bunx",
-        _ => "npx",
-    }
 }
 
 /// Tracked `.js` / `.ts` files that import k6: `k6 run --quiet <file>`.

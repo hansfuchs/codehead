@@ -14,34 +14,16 @@ pub(crate) fn share(home: &Path, files: &[PathBuf], title: &str) -> Result<Strin
         return Err("0 home repo files in this thread".into());
     }
 
-    let git = |args: &[&str]| -> Result<String, String> {
-        let output = std::process::Command::new("git")
-            .arg("-C")
-            .arg(home)
-            .args(args)
-            .stdin(std::process::Stdio::null())
-            .output()
-            .map_err(|error| format!("git: {error}"))?;
-
-        if output.status.success() {
-            Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-        } else {
-            Err(String::from_utf8_lossy(&output.stderr)
-                .lines()
-                .next()
-                .unwrap_or("git failed")
-                .to_string())
-        }
-    };
+    let git = |args: &[&str]| crate::infra::git::run(home, args, None, None);
 
     let mut add = vec!["add", "--"];
 
     add.extend(rel.iter().map(String::as_str));
     git(&add)?;
-    let mut st = vec!["diff", "--cached", "--name-only", "--"];
+    let mut args = vec!["diff", "--cached", "--name-only", "--"];
 
-    st.extend(rel.iter().map(String::as_str));
-    let staged = git(&st)?;
+    args.extend(rel.iter().map(String::as_str));
+    let staged = git(&args)?;
 
     if staged.trim().is_empty() {
         return Ok("home repo: 0 changes to share".into());
@@ -55,14 +37,10 @@ pub(crate) fn share(home: &Path, files: &[PathBuf], title: &str) -> Result<Strin
     let committed = staged.lines().count();
 
     if git(&["rev-parse", "--abbrev-ref", "@{u}"]).is_ok() {
-        let _ = std::process::Command::new("git")
-            .arg("-C")
-            .arg(home)
-            .args(["push", "-q"])
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn();
+        // off the UI thread, 0 prompt on the terminal, reaped
+        let home = home.to_path_buf();
+
+        std::thread::spawn(move || crate::infra::git::run(&home, &["push", "-q"], None, None));
 
         Ok(format!("home repo: {committed} files committed, pushing"))
     } else {
@@ -94,7 +72,9 @@ pub(crate) fn yazi_config() -> PathBuf {
 }
 /// The yazi command for TARGET (a dir, or a file to reveal): argv, env, the chooser file.
 pub(crate) fn yazi_cmd(target: &Path) -> (Vec<String>, Vec<(String, String)>, PathBuf) {
-    let chooser = std::env::temp_dir().join(format!("codehead-yazi-{}", std::process::id()));
+    // the run dir (0700): 0 other user swaps the pick in a shared temp dir
+    let dir = crate::engine::ensure_run_dir().unwrap_or_else(|_| std::env::temp_dir());
+    let chooser = dir.join(format!("yazi-{}", std::process::id()));
     let _ = std::fs::remove_file(&chooser);
     let argv = vec![
         "yazi".to_string(),

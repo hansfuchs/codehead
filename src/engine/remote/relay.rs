@@ -232,11 +232,16 @@ fn send_owner_fields(id: &str, target: &Target, sent: Option<Value>) -> Option<V
     }
 }
 
+/// A link up this long resets the retry count.
+const STABLE_LINK: Duration = Duration::from_mins(1);
+
 /// The forward + the record stream, again after a lost link. Ok: the box's host ended.
 fn attach(id: &str, remote: &Remote, mirror: &mpsc::Sender<()>, tier: &Tier) -> Result<(), String> {
     let mut failures = 0;
 
     loop {
+        let linked = std::time::Instant::now();
+
         let ended = start_forward(id, remote).and_then(|mut forward| {
             let ended = stream(id, remote, mirror, tier);
 
@@ -252,7 +257,12 @@ fn attach(id: &str, remote: &Remote, mirror: &mpsc::Sender<()>, tier: &Tier) -> 
             Err(error) => eprintln!("codehead relay {id}: {error}"),
         }
 
-        failures += 1;
+        // a link that held a while: a new drop, not the next try of the same one
+        failures = if linked.elapsed() > STABLE_LINK {
+            1
+        } else {
+            failures + 1
+        };
 
         if failures > RETRIES {
             return Err(format!("0 link to {} after {RETRIES} tries", remote.target.label()));

@@ -19,7 +19,7 @@ fn crew(roles: &[&str]) -> Vec<Member> {
         .collect()
 }
 
-fn ev(agent: Option<&str>, kind: Kind) -> Event {
+fn event_of(agent: Option<&str>, kind: Kind) -> Event {
     Event {
         ts: 0,
         agent: agent.map(String::from),
@@ -51,7 +51,7 @@ fn coach_follows_a_pair_through_every_quest() {
     let mut coach = Coach::new(&crew(&["builder", "reviewer"]));
 
     assert_eq!(coach.current(), Some(Task::Send));
-    assert!(coach.see(&[ev(None, prompt("owner", &["ADA"], TASK))]));
+    assert!(coach.see(&[event_of(None, prompt("owner", &["ADA"], TASK))]));
     assert!(
         coach.see_view(&peek(Pane::Files, false)),
         "the attachment's click: the files view"
@@ -59,17 +59,17 @@ fn coach_follows_a_pair_through_every_quest() {
     assert!(coach.text(coach.current().unwrap()).0.contains("@NOVA #review"));
 
     // a message to the builder again: 0 step
-    assert!(!coach.see(&[ev(None, prompt("owner", &["ADA"], "more"))]));
-    assert!(coach.see(&[ev(None, prompt("owner", &["NOVA"], "@NOVA review the change"))]));
+    assert!(!coach.see(&[event_of(None, prompt("owner", &["ADA"], "more"))]));
+    assert!(coach.see(&[event_of(None, prompt("owner", &["NOVA"], "@NOVA review the change"))]));
 
     // the reviewer's 1st turn end: not yet (the builder has not fixed)
     assert!(!coach.see(&[
-        ev(Some("NOVA"), prompt("NOVA", &["ADA"], "nit")),
-        ev(Some("NOVA"), turn_end())
+        event_of(Some("NOVA"), prompt("NOVA", &["ADA"], "nit")),
+        event_of(Some("NOVA"), turn_end())
     ]));
     assert!(coach.see(&[
-        ev(Some("ADA"), prompt("ADA", &["NOVA"], "fixed")),
-        ev(Some("NOVA"), turn_end())
+        event_of(Some("ADA"), prompt("ADA", &["NOVA"], "fixed")),
+        event_of(Some("NOVA"), turn_end())
     ]));
 
     // quest 3: the changes view, the IDE (mocked), then git's state (stage, commit)
@@ -92,7 +92,7 @@ fn coach_follows_a_pair_through_every_quest() {
     assert!(panel_text(&coach).iter().any(|line| line.contains("basics done")));
 
     // quest 4: the sub-thread's start and end
-    assert!(coach.see(&[ev(
+    assert!(coach.see(&[event_of(
         None,
         Kind::SubThread {
             id: "k".into(),
@@ -107,7 +107,7 @@ fn coach_follows_a_pair_through_every_quest() {
 
 fn assert_remaining_pair_quests(mut coach: Coach) {
     assert!(!coach.at_stop(), "an advanced task done: 0 stop offer");
-    assert!(coach.see(&[ev(
+    assert!(coach.see(&[event_of(
         None,
         Kind::SubThread {
             id: "k".into(),
@@ -118,7 +118,7 @@ fn assert_remaining_pair_quests(mut coach: Coach) {
     )]));
 
     // quest 5: the PR link, the merge view, the merge
-    assert!(coach.see(&[ev(
+    assert!(coach.see(&[event_of(
         Some("ADA"),
         Kind::Text {
             text: format!("PR opened: {PR_URL}")
@@ -135,7 +135,7 @@ fn assert_remaining_pair_quests(mut coach: Coach) {
     assert!(coach.reach(Task::New));
     assert!(coach.tick(Task::Flow));
     assert!(coach.reach(Task::Start));
-    assert!(coach.see(&[ev(
+    assert!(coach.see(&[event_of(
         None,
         Kind::Flow {
             op: "finished".into(),
@@ -145,7 +145,7 @@ fn assert_remaining_pair_quests(mut coach: Coach) {
 
     // quest 8: @local, its answer
     assert_eq!(coach.current(), Some(Task::Local));
-    assert!(coach.see(&[ev(
+    assert!(coach.see(&[event_of(
         None,
         Kind::Prompt {
             from: "owner".into(),
@@ -153,7 +153,7 @@ fn assert_remaining_pair_quests(mut coach: Coach) {
             text: "@local what runs you?".into()
         }
     )]));
-    assert!(coach.see(&[ev(
+    assert!(coach.see(&[event_of(
         Some(LOCAL),
         Kind::Text {
             text: "i run on OpenCode".into()
@@ -168,12 +168,12 @@ fn reach_marks_skipped_tasks_and_solo_has_0_watch() {
 
     assert!(!coach.order().contains(&Task::Watch));
 
-    coach.see(&[ev(None, prompt("owner", &["ADA"], TASK))]);
+    coach.see(&[event_of(None, prompt("owner", &["ADA"], TASK))]);
 
     assert!(coach.text(Task::Mention).0.contains("@ADA #polish"));
 
     // the files view skipped: the 2nd message counts all the same
-    assert!(coach.see(&[ev(None, prompt("owner", &["ADA"], "@ADA add a 2nd line"))]));
+    assert!(coach.see(&[event_of(None, prompt("owner", &["ADA"], "@ADA add a 2nd line"))]));
     assert!(coach.is_done(Task::Attach) && coach.is_done(Task::Mention));
 
     // n in the menu early: the tasks before count as done
@@ -192,13 +192,13 @@ fn reach_marks_skipped_tasks_and_solo_has_0_watch() {
 fn an_advanced_event_before_the_commit_counts_nothing() {
     let mut coach = Coach::new(&crew(&["builder"]));
 
-    assert!(!coach.see(&[ev(
+    assert!(!coach.see(&[event_of(
         Some("ADA"),
         Kind::Text {
             text: format!("PR opened: {PR_URL}")
         }
     )]));
-    assert!(!coach.see(&[ev(
+    assert!(!coach.see(&[event_of(
         None,
         Kind::SubThread {
             id: "k".into(),
@@ -299,10 +299,8 @@ fn asks_pr_needs_the_word() {
 
 #[test]
 fn mock_pr_shows_the_owners_commits_and_merges() {
-    let dir = std::env::temp_dir().join(format!("codehead-tmock-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::infra::fixture::temp_dir("tmock");
 
-    std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("hello.md"), "hello\n").unwrap();
     git(&dir, &["init", "-q", "-b", "main"]).unwrap();
     git(&dir, &["add", "."]).unwrap();

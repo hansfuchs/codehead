@@ -28,6 +28,11 @@ fn problem(name: &str) -> Option<&'static str> {
     let words = words(trimmed);
     let last = words.last().map_or("", String::as_str);
 
+    // letters of a word, not the word: `style`, `commits`, `worktree`
+    if matches!(trimmed, "st" | "cs" | "wt" | "hl" | "ta" | "ev") {
+        return Some("2 letters of a word: name it with the whole word");
+    }
+
     if trimmed.len() > 1 && (trimmed.ends_with('_') || trimmed.contains("__")) {
         return Some("trailing or double `_`: a generated name");
     }

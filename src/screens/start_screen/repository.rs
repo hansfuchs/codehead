@@ -51,10 +51,7 @@ impl App {
     }
 
     pub(super) fn repo_text(&self) -> String {
-        self.cfg
-            .repo
-            .as_ref()
-            .map_or_default(|repo| tilde(&repo.display().to_string()))
+        self.cfg.repo.as_ref().map_or_default(tilde)
     }
 
     /// Short label of the where choice (the chip of the where row).
@@ -104,10 +101,7 @@ impl App {
         };
 
         let Some(root) = root else {
-            return self.toast(
-                format!("{}: 0 git repo", tilde(&entry.path.display().to_string())),
-                true,
-            );
+            return self.toast(format!("{}: 0 git repo", tilde(&entry.path)), true);
         };
 
         self.repository.repo_pick = None;

@@ -2,9 +2,8 @@
 //! on the box, the socket forward, git's transport. The owner's own SSH config and agent hold
 //! the keys: codehead never reads `~/.ssh`. `BatchMode`: 0 password prompt in a detached relay.
 
-use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 /// Options of every ssh call: 0 prompt, a dead link noticed within 60 s.
 const OPTIONS: [&str; 8] = [
@@ -119,28 +118,15 @@ pub(crate) fn codehead(target: &Target, args: &[&str]) -> Command {
     command
 }
 
-/// `codehead ARGS` on TARGET with INPUT on its stdin: its stdout. Err: its stderr.
+/// A `codehead` call on a box: its deadline.
+const RUN_MAX: std::time::Duration = std::time::Duration::from_mins(10);
+
+/// `codehead ARGS` on TARGET with INPUT on its stdin: its stdout. Err: why it failed.
 pub(crate) fn run(target: &Target, args: &[&str], input: &str) -> Result<String, String> {
-    let mut child = codehead(target, args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|error| format!("ssh: {error}"))?;
-
-    if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(input.as_bytes());
-    }
-
-    let out = child.wait_with_output().map_err(|error| format!("ssh: {error}"))?;
-
-    if out.status.success() {
-        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-    } else {
-        let stderr = String::from_utf8_lossy(&out.stderr);
-
-        Err(format!("ssh {}: {}", target.label(), stderr.trim()))
-    }
+    // a stalled box never holds the caller for good
+    crate::infra::process::run(codehead(target, args), Some(input.as_bytes()), RUN_MAX)
+        .map_err(|error| format!("ssh: {error}"))?
+        .text(&format!("ssh {}", target.label()), RUN_MAX)
 }
 
 /// The forward of a remote thread: the box's host socket at LOCAL here, this machine's

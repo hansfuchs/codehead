@@ -147,6 +147,9 @@ impl Runtime {
 
         self.poll();
 
+        // a draft held back while typing goes to disk (`save_prompt_soon`)
+        self.view.save_prompt_soon();
+
         while let Ok(message) = self.messages.try_recv() {
             self.message(message);
         }
@@ -169,6 +172,8 @@ impl Runtime {
     }
 
     fn exit(&mut self) -> Exit {
+        // a draft held back while typing (`save_prompt_soon`): on disk before the view goes
+        self.view.save_prompt();
         crate::ui::thread_card::mark_seen_now(&self.id);
         to_main(std::mem::replace(&mut self.view.exit, Exit::Back), self.main.as_deref())
     }

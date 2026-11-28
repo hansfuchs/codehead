@@ -3,7 +3,7 @@ name = "codehead"
 version = "0.3.0"
 edition = "2024"
 publish = false
-description = "write the task, pick named agents, follow and steer the thread: agent work in 1 terminal"
+description = "a terminal UI for coding agents: runs them in your terminal, checks their work with your tests, linters and benchmarks, sorts the diff by risk"
 license = "Apache-2.0"
 repository = "https://github.com/hansfuchs/codehead"
 homepage = "https://codehead.sh"
@@ -23,9 +23,8 @@ toml = "1.2.1"
 toml_edit = "0.25.19"
 unicode-width = "0.2"
 pulldown-cmark = { version = "0.13.6", default-features = false }
-unicase = "2.10"
 two-face = { version = "0.5.2", default-features = false, features = [
-  "syntect-default-onig",
+  "syntect-onig",
 ] }
 keyring = "4.2.0"
 hyperpolyglot = "0.1.7"
@@ -39,6 +38,9 @@ syn = { version = "2", features = ["full", "visit"] }
 
 [profile.release]
 strip = true
+# 1 unit, thin LTO: a smaller, faster binary (the release build takes longer)
+lto = "thin"
+codegen-units = 1
 
 # hyperpolyglot 0.1.7 with `pub mod detectors` (classify a paste without a file)
 [patch.crates-io]

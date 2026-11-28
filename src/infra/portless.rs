@@ -24,15 +24,9 @@ impl Mode {
     }
 }
 
-/// portless on PATH.
-pub(crate) fn on_path() -> bool {
-    std::env::var_os("PATH")
-        .is_some_and(|paths| std::env::split_paths(&paths).any(|dir| dir.join("portless").is_file()))
-}
-
 /// Agents start dev servers through portless (setting `ports`, portless on PATH).
 pub(crate) fn active() -> bool {
-    crate::infra::config::ports() != Mode::Block && on_path()
+    crate::infra::config::ports() != Mode::Block && crate::infra::paths::on_path("portless")
 }
 
 /// The worktree label of BRANCH as portless makes it: its last segment, lower case, letters,

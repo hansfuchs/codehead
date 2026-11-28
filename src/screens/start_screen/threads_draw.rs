@@ -53,9 +53,9 @@ impl App {
                 height: 1,
                 ..area
             };
-            let hl = row == self.thread_list.tcursor;
-            let style = self.row_style(hl && !dim);
-            let spans = thread_row_spans(self, i, nw, items, hl, dim);
+            let highlighted = row == self.thread_list.tcursor;
+            let style = self.row_style(highlighted && !dim);
+            let spans = thread_row_spans(self, i, nw, items, highlighted, dim);
 
             frame.render_widget(Paragraph::new(Line::from(spans)).style(style), rect);
         }
@@ -67,10 +67,10 @@ fn thread_row_spans(
     i: usize,
     nw: usize,
     items: &[super::Worktree],
-    hl: bool,
+    highlighted: bool,
     dim: bool,
 ) -> Vec<Span<'static>> {
-    let on_pill = hl && !dim;
+    let on_pill = highlighted && !dim;
 
     let fg = |style: Style| {
         if on_pill {

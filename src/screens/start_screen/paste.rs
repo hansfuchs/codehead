@@ -10,9 +10,9 @@ impl App {
         self.settings_typed |= self.compose.screen == Screen::Pick && self.tab == Tab::Settings;
 
         if let Some(Modal::Agent(form)) = &mut self.overlays.modal
-            && let Some(ta) = form.text()
+            && let Some(input) = form.text()
         {
-            ta.insert(text);
+            input.insert(text);
             return;
         }
 

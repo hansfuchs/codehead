@@ -5,7 +5,7 @@ fn bubbles_box_turns_and_put_owner_messages_right() {
     let file = attached_file("bubble", "a.png");
     let mut thread = Thread::default();
 
-    thread.push(&ev(
+    thread.push(&event_of(
         None,
         Kind::Prompt {
             from: "owner".into(),
@@ -13,8 +13,8 @@ fn bubbles_box_turns_and_put_owner_messages_right() {
             text: format!("fix it\n\nAttachments (read these files):\n- {}", file.display()),
         },
     ));
-    thread.push(&ev(Some("ada"), Kind::TurnStart));
-    thread.push(&ev(
+    thread.push(&event_of(Some("ada"), Kind::TurnStart));
+    thread.push(&event_of(
         Some("ada"),
         Kind::Tool {
             id: "1".into(),
@@ -22,7 +22,7 @@ fn bubbles_box_turns_and_put_owner_messages_right() {
             input: json!({"command": "ls", "description": "List files"}),
         },
     ));
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::ToolResult {
             id: "1".into(),
@@ -34,7 +34,7 @@ fn bubbles_box_turns_and_put_owner_messages_right() {
 }
 
 fn assert_owner_bubble(mut thread: Thread) {
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Text {
             text: "※ SUMMARY\nDONE. it works.".into(),
@@ -116,12 +116,12 @@ fn assert_agent_box(mut thread: Thread, drawn: &Drawn, dump: &str, rows: &[&str]
     assert!(drawn.hits.values().any(|hit| *hit == Hit::Run(1)));
 
     // an answered question: the agent's question in its box, the answer as the owner's bubble
-    thread.push(&ev(Some("ada"), Kind::Ask { id: "q".into(), tool: "AskUserQuestion".into(), input: json!({"questions": [{"question": "color?", "header": "Color", "options": [{"label": "red", "description": ""}], "multiSelect": false}]}) }));
+    thread.push(&event_of(Some("ada"), Kind::Ask { id: "q".into(), tool: "AskUserQuestion".into(), input: json!({"questions": [{"question": "color?", "header": "Color", "options": [{"label": "red", "description": ""}], "multiSelect": false}]}) }));
     assert_answered_question(thread);
 }
 
 fn assert_answered_question(mut thread: Thread) {
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Answer {
             id: "q".into(),
@@ -167,7 +167,7 @@ fn assert_answered_question(mut thread: Thread) {
 }
 
 fn assert_declined_ask(mut thread: Thread) {
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Ask {
             id: "p".into(),
@@ -175,7 +175,7 @@ fn assert_declined_ask(mut thread: Thread) {
             input: json!({"command": "rm x"}),
         },
     ));
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Answer {
             id: "p".into(),

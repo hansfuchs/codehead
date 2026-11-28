@@ -20,3 +20,15 @@ fn guard_and_modes() {
     assert!(!auto_allow("supervised", "Edit", "edit", &json!({})));
     assert!(auto_allow("supervised", "codehead_send", "other", &json!({})));
 }
+
+/// Only codehead's own tools by their name: a title that mentions codehead, a server named
+/// like it, a familiar kind: an ask.
+#[test]
+fn only_codeheads_own_tools_run_without_an_ask() {
+    assert!(own_tool("mcp__codehead__send", "other"));
+    assert!(own_tool("codehead_thread", ""));
+    assert!(!own_tool("echo codehead; rm -rf ~", "other"));
+    assert!(!own_tool("codeheadx_send", "other"));
+    assert!(!own_tool("codehead_send", "execute"));
+    assert!(!own_tool("codehead_nope", "other"));
+}

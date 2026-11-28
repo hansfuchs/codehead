@@ -10,7 +10,6 @@
 use std::collections::HashSet;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::Mutex;
 
 use serde_json::Value;
@@ -274,18 +273,7 @@ fn toplevel(path: &Path) -> Option<(PathBuf, Option<String>)> {
         directory = directory.parent()?.to_path_buf();
     }
 
-    let git = |args: &[&str]| {
-        Command::new("git")
-            .arg("-C")
-            .arg(&directory)
-            .args(args)
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .output()
-            .ok()
-            .filter(|output| output.status.success())
-            .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string())
-    };
+    let git = |args: &[&str]| crate::infra::git::line(&directory, args);
 
     let top = PathBuf::from(git(&["rev-parse", "--show-toplevel"])?);
     let branch = git(&["rev-parse", "--abbrev-ref", "HEAD"]).filter(|branch| branch != "HEAD");

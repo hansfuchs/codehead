@@ -76,7 +76,7 @@ impl ChainState {
 
         let verb = ["continues", "branch of"][usize::from(lineage::relation_of(me) == Some(BRANCH))];
 
-        chat.items.push(crate::features::chat::Item::Note {
+        chat.add(crate::features::chat::Item::Note {
             agent: "codehead".into(),
             text: format!(
                 "{verb} {} · `[` `]`: the chain's threads",

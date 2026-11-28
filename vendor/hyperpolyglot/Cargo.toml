@@ -16,18 +16,13 @@ name = "hyperpolyglot"
 version = "0.1.7"
 authors = ["Connor Monks <monkslc@gmail.com>"]
 exclude = ["samples/", "vendor.yml", "heuristics.yml", "documentation.yml", "languages.yml"]
-default-run = "hyply"
 description = "A fast programming language detector"
 homepage = "https://github.com/monkslc/hyperpolyglot"
 readme = "README.md"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/monkslc/hyperpolyglot"
-
-[[bin]]
-name = "hyply"
-path = "src/bin/main.rs"
-[dependencies.clap]
-version = "2.33.0"
+# codehead: the library only (its CLI and codegen bins pulled clap 2, serde_yaml 0.8, termcolor)
+autobins = false
 
 [dependencies.ignore]
 version = "0.4.1"
@@ -44,21 +39,8 @@ version = "0.2.3"
 [dependencies.phf]
 version = "0.8"
 
-[dependencies.phf_codegen]
-version = "0.8.0"
-
 [dependencies.polyglot_tokenizer]
 version = "0.2.1"
 
 [dependencies.regex]
 version = "1.3.5"
-
-[dependencies.serde]
-version = "1.0.105"
-features = ["derive"]
-
-[dependencies.serde_yaml]
-version = "0.8"
-
-[dependencies.termcolor]
-version = "1.1.0"

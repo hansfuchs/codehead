@@ -58,7 +58,7 @@ fn the_files_filter_takes_every_letter_and_esc() {
     view.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
 
     assert!(
-        !view.panes.files.typing() && view.last_esc.is_none(),
+        !view.panes.files.typing() && view.keys.last_esc.is_none(),
         "esc: the filter only"
     );
 }

@@ -1,3 +1,4 @@
+// DRAFT 2026-11-28: copy by an agent, the owner rewrites it before a deploy
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
 import { nav, href } from '../nav';
@@ -8,7 +9,10 @@ export const GET: APIRoute = async ({ site }) => {
   const out = [
     '# codehead',
     '',
-    '> A terminal app for agent work: write the task with notes, pick named agents and a branch, then follow the thread (every message, tool run and question of its agents) and steer it, in one terminal. codehead runs the agents itself, on Claude Code, Codex, OpenCode, Goose, Cursor, Pi, Amp and other ACP agents.',
+    '> A terminal UI for coding agents, for Linux and macOS. codehead runs the agents in your terminal (Claude Code over `claude -p`, Codex over `codex app-server`, others over the Agent Client Protocol), runs your tests, linters and 2 scanners after each turn that changed files and your benchmarks base vs branch when a change touches their paths and before ship, sorts the diff by risk, tracks what you read, and asks before a push when something is open. Agents run in an OS sandbox by default. Apache-2.0, 0 telemetry, 0 account.',
+    '',
+    `Install: curl -fsSL ${new URL('/install', site)} | sh (1 binary into ~/.local/bin)`,
+    'Source: https://github.com/hansfuchs/codehead',
     '',
     `Full text of every page: ${new URL('/llms-full.txt', site)}`,
     '',

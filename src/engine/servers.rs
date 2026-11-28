@@ -347,11 +347,11 @@ pub(crate) fn acp_auto_allowed(tool: &str, servers: &[Server]) -> bool {
     servers.iter().filter(|server| server.auto_allow).any(|server| {
         let name = server.name.to_ascii_lowercase();
 
-        ["__", "_", ".", "/", ":", " "].iter().any(|sep| {
-            tool.starts_with(&format!("{name}{sep}"))
-                || tool.contains(&format!("mcp__{name}__"))
-                || tool.contains(&format!(" {name}{sep}"))
-        })
+        // its name first: a title that only mentions the server (a command's text) is not its tool
+        tool.starts_with(&format!("mcp__{name}__"))
+            || ["__", "_", ".", "/", ":"]
+                .iter()
+                .any(|sep| tool.starts_with(&format!("{name}{sep}")))
     })
 }
 

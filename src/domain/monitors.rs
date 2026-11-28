@@ -21,8 +21,10 @@ impl Watch {
     }
 }
 
-/// End the processes running COMMAND (their command line holds its 1st line): each one with its
-/// children, SIGTERM. Never codehead itself. The number ended.
+/// End the processes running COMMAND (their command line holds its 1st line) that an agent
+/// started: each one a descendant of a codehead host, with its children, SIGTERM. Never
+/// codehead itself, never a process of the owner's own (a `cargo build` in another terminal
+/// with the same text). The number ended.
 pub(crate) fn kill(command: &str) -> usize {
     let needle = command
         .lines()
@@ -35,40 +37,25 @@ pub(crate) fn kill(command: &str) -> usize {
     }
 
     let Ok(out) = Command::new("ps")
-        .args(["-axwwo", "pid=,command="])
+        .args(["-axwwo", "pid=,ppid=,command="])
         .stdin(Stdio::null())
         .output()
     else {
         return 0;
     };
 
-    let me = std::process::id();
-
-    let pids: Vec<i32> = String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .filter_map(|line| {
-            let (pid, cmd) = line.trim_start().split_once(' ')?;
-            let pid: u32 = pid.parse().ok()?;
-
-            // the shell that runs the command, not a `ps` / `grep` that only names it
-            (pid != me && cmd.contains(needle) && !cmd.starts_with("ps ")).then_some(pid as i32)
-        })
-        .collect();
+    let table = processes(&String::from_utf8_lossy(&out.stdout));
+    let pids = agent_processes(&table, needle, std::process::id());
 
     for &pid in &pids {
         // children first listed, the shell ended first (else it goes on to its next command)
-        let children: Vec<i32> = Command::new("pgrep")
-            .args(["-P", &pid.to_string()])
-            .stdin(Stdio::null())
-            .output()
-            .map_or_default(|output| {
-                String::from_utf8_lossy(&output.stdout)
-                    .lines()
-                    .filter_map(|line| line.trim().parse().ok())
-                    .collect()
-            });
+        let children: Vec<i32> = table
+            .iter()
+            .filter(|process| process.parent == pid)
+            .map(|process| process.pid as i32)
+            .collect();
 
-        unsafe { libc::kill(pid, libc::SIGTERM) };
+        unsafe { libc::kill(pid as i32, libc::SIGTERM) };
 
         for child in children {
             unsafe { libc::kill(child, libc::SIGTERM) };
@@ -76,6 +63,75 @@ pub(crate) fn kill(command: &str) -> usize {
     }
 
     pids.len()
+}
+
+/// 1 row of `ps`.
+pub(crate) struct Process {
+    pub pid: u32,
+    pub parent: u32,
+    pub command: String,
+}
+
+/// The rows of `ps -o pid=,ppid=,command=` output TEXT.
+pub(crate) fn processes(text: &str) -> Vec<Process> {
+    text.lines()
+        .filter_map(|line| {
+            let mut words = line.split_whitespace();
+            let pid = words.next()?.parse().ok()?;
+            let parent = words.next()?.parse().ok()?;
+
+            Some(Process {
+                pid,
+                parent,
+                command: words.collect::<Vec<_>>().join(" "),
+            })
+        })
+        .collect()
+}
+
+/// The pids of TABLE that run NEEDLE below a codehead host (never ME, never `ps` naming it).
+pub(crate) fn agent_processes(table: &[Process], needle: &str, me: u32) -> Vec<u32> {
+    table
+        .iter()
+        .filter(|process| {
+            process.pid != me
+                && process.command.contains(needle)
+                && !process.command.starts_with("ps ")
+                && below_host(table, process.pid)
+        })
+        .map(|process| process.pid)
+        .collect()
+}
+
+/// PID of TABLE has a codehead host (`…/codehead host <id>`) among its parents. A chain of 64
+/// at most: a cycle (a pid reused) never loops.
+fn below_host(table: &[Process], pid: u32) -> bool {
+    let mut current = pid;
+
+    for _ in 0..64 {
+        let Some(process) = table.iter().find(|process| process.pid == current) else {
+            return false;
+        };
+
+        if is_host(process) {
+            return true;
+        }
+
+        if process.parent == 0 || process.parent == current {
+            return false;
+        }
+
+        current = process.parent;
+    }
+
+    false
+}
+
+fn is_host(process: &Process) -> bool {
+    let mut words = process.command.split_whitespace();
+    let program = words.next().unwrap_or_default();
+
+    program.rsplit('/').next() == Some("codehead") && words.next() == Some("host")
 }
 
 pub(crate) fn task_id(output: &Value) -> Option<String> {

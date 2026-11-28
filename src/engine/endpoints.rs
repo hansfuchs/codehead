@@ -204,21 +204,24 @@ fn opencode_major() -> u32 {
     static MAJOR: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
 
     *MAJOR.get_or_init(|| {
-        Command::new("opencode")
-            .arg("--version")
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .output()
-            .ok()
-            .and_then(|out| {
-                let text = String::from_utf8_lossy(&out.stdout).into_owned();
-                let digits = text
-                    .split(|character: char| !character.is_ascii_digit())
-                    .find(|part| !part.is_empty())?;
+        let mut command = Command::new("opencode");
 
-                digits.parse().ok()
-            })
-            .unwrap_or(2)
+        command.arg("--version");
+
+        // a first-run prompt or an update check never holds every caller
+        let out = crate::infra::models::probe(command, None, std::time::Duration::from_secs(10))
+            .ok()
+            .filter(crate::infra::process::Finished::success);
+
+        out.and_then(|out| {
+            let text = String::from_utf8_lossy(&out.stdout).into_owned();
+            let digits = text
+                .split(|character: char| !character.is_ascii_digit())
+                .find(|part| !part.is_empty())?;
+
+            digits.parse().ok()
+        })
+        .unwrap_or(2)
     })
 }
 

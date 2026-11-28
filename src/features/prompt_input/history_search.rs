@@ -55,7 +55,7 @@ impl Default for HistSearch {
             tx,
             rx,
             picked: None,
-            fzf: crate::engine::harnesses::on_path("fzf"),
+            fzf: crate::infra::paths::on_path("fzf"),
         }
     }
 }

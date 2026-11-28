@@ -2,13 +2,13 @@ use super::*;
 use ratatui::crossterm::event::KeyModifiers;
 use std::path::Path;
 
-fn key(paths: &mut Paths, ta: &mut TextArea, code: KeyCode) -> bool {
-    paths.key(KeyEvent::new(code, KeyModifiers::NONE), ta)
+fn key(paths: &mut Paths, input: &mut TextArea, code: KeyCode) -> bool {
+    paths.key(KeyEvent::new(code, KeyModifiers::NONE), input)
 }
 
-fn typed(ta: &mut TextArea, text: &str) {
-    ta.set_text(text);
-    ta.move_end();
+fn typed(input: &mut TextArea, text: &str) {
+    input.set_text(text);
+    input.move_end();
 }
 
 #[test]
@@ -19,26 +19,26 @@ fn a_name_with_a_space_gets_quotes_and_the_dropdown_goes_on_inside() {
     std::fs::create_dir_all(dir.join("My Notes/sub dir")).unwrap();
     std::fs::write(dir.join("My Notes/a b.md"), "x").unwrap();
     let mut paths = Paths::new(&dir);
-    let mut ta = TextArea::new(false, "");
+    let mut input = TextArea::new(false, "");
 
-    typed(&mut ta, "see ./M");
+    typed(&mut input, "see ./M");
 
-    assert!(key(&mut paths, &mut ta, KeyCode::Tab));
-    assert_eq!(ta.text(), "see \"./My Notes/");
+    assert!(key(&mut paths, &mut input, KeyCode::Tab));
+    assert_eq!(input.text(), "see \"./My Notes/");
 
     // inside the quote: the entries of the dir with the space
-    assert_eq!(paths.names(&ta), ["sub dir/", "a b.md"]);
+    assert_eq!(paths.names(&input), ["sub dir/", "a b.md"]);
 
-    key(&mut paths, &mut ta, KeyCode::Down);
+    key(&mut paths, &mut input, KeyCode::Down);
 
-    assert!(key(&mut paths, &mut ta, KeyCode::Tab));
-    assert_eq!(ta.text(), "see \"./My Notes/a b.md\" ");
+    assert!(key(&mut paths, &mut input, KeyCode::Tab));
+    assert_eq!(input.text(), "see \"./My Notes/a b.md\" ");
 
     // dirs only: 0 files
     paths.dirs_only = true;
-    typed(&mut ta, "\"./My Notes/");
+    typed(&mut input, "\"./My Notes/");
 
-    assert_eq!(paths.names(&ta), ["sub dir/"]);
+    assert_eq!(paths.names(&input), ["sub dir/"]);
 
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -57,42 +57,42 @@ fn lists_the_directory_as_the_path_is_typed() {
     }
 
     let mut paths = Paths::new(&dir);
-    let mut ta = TextArea::new(false, "");
+    let mut field = TextArea::new(false, "");
 
     // relative: `apps/` → its entries, dirs first; hidden ones only after a `.`
-    typed(&mut ta, "look at apps/");
+    typed(&mut field, "look at apps/");
 
-    assert_eq!(paths.names(&ta), ["api/", "web/", "readme.md"]);
+    assert_eq!(paths.names(&field), ["api/", "web/", "readme.md"]);
 
-    typed(&mut ta, "look at apps/.");
+    typed(&mut field, "look at apps/.");
 
-    assert_eq!(paths.names(&ta), [".env"]);
+    assert_eq!(paths.names(&field), [".env"]);
 
     // typed name: entries that start with it, then entries that hold it
-    typed(&mut ta, "apps/e");
+    typed(&mut field, "apps/e");
 
-    assert_eq!(paths.names(&ta), ["web/", "readme.md"]);
+    assert_eq!(paths.names(&field), ["web/", "readme.md"]);
 
     // tab: the entry in; a dir keeps the dropdown open on its entries
-    typed(&mut ta, "see apps/w");
+    typed(&mut field, "see apps/w");
 
-    assert!(key(&mut paths, &mut ta, KeyCode::Tab));
-    assert_eq!(ta.text(), "see apps/web/");
-    assert_eq!(paths.names(&ta), ["src/", "index.ts"]);
+    assert!(key(&mut paths, &mut field, KeyCode::Tab));
+    assert_eq!(field.text(), "see apps/web/");
+    assert_eq!(paths.names(&field), ["src/", "index.ts"]);
 
     // enter: the input's key, until ↑↓ picked a row
-    assert!(!key(&mut paths, &mut ta, KeyCode::Enter));
-    assert!(key(&mut paths, &mut ta, KeyCode::Down));
-    assert!(key(&mut paths, &mut ta, KeyCode::Enter));
-    assert_eq!(ta.text(), "see apps/web/index.ts ");
-    assert_eq!(paths.names(&ta), [] as [std::string::String; 0]);
+    assert!(!key(&mut paths, &mut field, KeyCode::Enter));
+    assert!(key(&mut paths, &mut field, KeyCode::Down));
+    assert!(key(&mut paths, &mut field, KeyCode::Enter));
+    assert_eq!(field.text(), "see apps/web/index.ts ");
+    assert_eq!(paths.names(&field), [] as [std::string::String; 0]);
 
     // a full file name: nothing to offer
-    typed(&mut ta, "apps/web/index.ts");
+    typed(&mut field, "apps/web/index.ts");
 
-    assert_eq!(paths.names(&ta), [] as [std::string::String; 0]);
+    assert_eq!(paths.names(&field), [] as [std::string::String; 0]);
 
-    assert_path_modes(&dir, &mut paths, &mut ta);
+    assert_path_modes(&dir, &mut paths, &mut field);
 
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -100,24 +100,24 @@ fn lists_the_directory_as_the_path_is_typed() {
 #[test]
 fn root_entries_only_by_prefix() {
     let mut paths = Paths::new(&std::env::temp_dir());
-    let mut ta = TextArea::new(false, "");
+    let mut input = TextArea::new(false, "");
 
     // `/us` → /usr (a prefix); `/zz-no-such` (a slash command): 0 dropdown
-    typed(&mut ta, "/us");
+    typed(&mut input, "/us");
 
     assert!(
-        paths.names(&ta).iter().any(|name| name == "usr/"),
+        paths.names(&input).iter().any(|name| name == "usr/"),
         "{:?}",
-        paths.names(&ta)
+        paths.names(&input)
     );
 
-    typed(&mut ta, "/general:antislop");
+    typed(&mut input, "/general:antislop");
 
-    assert_eq!(paths.names(&ta), [] as [std::string::String; 0]);
+    assert_eq!(paths.names(&input), [] as [std::string::String; 0]);
 
-    typed(&mut ta, "/usr/");
+    typed(&mut input, "/usr/");
 
-    assert!(paths.names(&ta).iter().any(|name| name == "bin/"));
+    assert!(paths.names(&input).iter().any(|name| name == "bin/"));
 }
 
 #[test]
@@ -181,37 +181,37 @@ fn configured_aliases_complete_paths_and_expand_sent_text() {
     let _ = std::fs::remove_dir_all(root);
 }
 
-fn assert_path_modes(dir: &Path, paths: &mut Paths, ta: &mut TextArea) {
+fn assert_path_modes(dir: &Path, paths: &mut Paths, field: &mut TextArea) {
     // absolute and ./ paths
-    typed(ta, &format!("{}/apps/", dir.display()));
+    typed(field, &format!("{}/apps/", dir.display()));
 
-    assert_eq!(paths.names(ta), ["api/", "web/", "readme.md"]);
+    assert_eq!(paths.names(field), ["api/", "web/", "readme.md"]);
 
-    typed(ta, "./do");
+    typed(field, "./do");
 
-    assert_eq!(paths.names(ta), ["docs/"]);
+    assert_eq!(paths.names(field), ["docs/"]);
 
     // 0 such dir, a url, a lone slash, an @ word: 0 dropdown, keys pass
     for text in ["and/or", "https://example.com/a", "a / b /", "@apps/", "x >apps/"] {
-        typed(ta, text);
+        typed(field, text);
 
-        assert!(paths.names(ta).is_empty(), "{text}");
-        assert!(!key(paths, ta, KeyCode::Tab), "{text}");
+        assert!(paths.names(field).is_empty(), "{text}");
+        assert!(!key(paths, field, KeyCode::Tab), "{text}");
     }
 
     // esc: closed for this word; a new word opens again
-    typed(ta, "apps/");
+    typed(field, "apps/");
 
-    assert!(key(paths, ta, KeyCode::Esc));
-    assert_eq!(paths.names(ta), [] as [std::string::String; 0]);
+    assert!(key(paths, field, KeyCode::Esc));
+    assert_eq!(paths.names(field), [] as [std::string::String; 0]);
 
-    ta.insert("w");
+    field.insert("w");
 
-    assert_eq!(paths.names(ta), [] as [std::string::String; 0]);
+    assert_eq!(paths.names(field), [] as [std::string::String; 0]);
 
-    ta.insert(" docs/../apps/");
+    field.insert(" docs/../apps/");
 
-    assert_eq!(paths.names(ta).len(), 3);
+    assert_eq!(paths.names(field).len(), 3);
 
     // drawn above the prompt box
     let backend = ratatui::backend::TestBackend::new(60, 20);
@@ -219,8 +219,8 @@ fn assert_path_modes(dir: &Path, paths: &mut Paths, ta: &mut TextArea) {
     let input = Rect::new(0, 14, 60, 4);
 
     term.draw(|frame| {
-        ta.render(frame, input, true);
-        paths.render(frame, ta, frame.area(), input);
+        field.render(frame, input, true);
+        paths.render(frame, field, frame.area(), input);
     })
     .unwrap();
 

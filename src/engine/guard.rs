@@ -58,7 +58,7 @@ pub(crate) fn risky(input: &Value) -> bool {
 /// The host answers this permission request of an ACP agent in MODE itself: TOOL its name,
 /// KIND the ACP kind (read, edit, execute, …).
 pub(crate) fn auto_allow(mode: &str, tool: &str, kind: &str, input: &Value) -> bool {
-    if tool.contains("codehead") {
+    if own_tool(tool, kind) {
         return true;
     }
 
@@ -69,6 +69,30 @@ pub(crate) fn auto_allow(mode: &str, tool: &str, kind: &str, input: &Value) -> b
         "edits" => safe || kind == "edit",
         _ => !risky(input),
     }
+}
+
+/// TOOL (of the ACP KIND) is 1 of codehead's own MCP tools: `codehead` as its server, then 1 of
+/// its tool names (`mcp__codehead__send`, `codehead_send`). A title that only mentions
+/// codehead (a shell command's text) is not.
+pub(crate) fn own_tool(tool: &str, kind: &str) -> bool {
+    // a familiar kind (execute, edit, …) is never an MCP tool of codehead
+    if !matches!(kind, "" | "other") {
+        return false;
+    }
+
+    let lower = tool.to_ascii_lowercase();
+    let rest = [
+        "mcp__codehead__",
+        "codehead__",
+        "codehead_",
+        "codehead/",
+        "codehead.",
+        "codehead:",
+    ]
+    .iter()
+    .find_map(|prefix| lower.strip_prefix(prefix));
+
+    rest.is_some_and(|name| crate::engine::mcp::tool_names().iter().any(|own| own == name))
 }
 
 #[cfg(test)]

@@ -3,10 +3,12 @@ title: Flows
 description: The steps an agent of a thread takes for a kind of task, with gates and loops.
 ---
 
+<!-- DRAFT 2026-11-28: copy by an agent, the owner rewrites it before a deploy -->
+
 A **flow** is the order of steps an agent of a thread takes, 1 step at a time. Each step says
 what to do and when it is done. A **gate** holds the flow until you approve. A **loop** goes
-back until its condition holds. A **check** is a command codehead runs after the step: its exit
-code decides done, not the agent.
+back until its condition holds. A **check** is a command codehead runs after the step: codehead
+takes done from its exit code.
 
 Every new thread runs the **default pipeline**, 0 picking:
 

@@ -28,18 +28,18 @@ fn main_checkout_worktree_and_detached_head() {
     );
 
     // a linked worktree: .git file → its git dir, detached
-    let wt = root.join("wt");
+    let work_tree = root.join("wt");
 
-    std::fs::create_dir_all(&wt).unwrap();
+    std::fs::create_dir_all(&work_tree).unwrap();
     std::fs::write(
-        wt.join(".git"),
+        work_tree.join(".git"),
         format!("gitdir: {}\n", main.join(".git/worktrees/wt").display()),
     )
     .unwrap();
     std::fs::write(main.join(".git/worktrees/wt/HEAD"), "0123456789abcdef\n").unwrap();
 
     assert_eq!(
-        spot(&wt, None),
+        spot(&work_tree, None),
         Spot {
             repo: "app".into(),
             branch: Some("@0123456".into()),
@@ -61,7 +61,7 @@ fn main_checkout_worktree_and_detached_head() {
         }
     );
 
-    let text: String = spans(&[spot(&main, None), spot(&wt, None)])
+    let text: String = spans(&[spot(&main, None), spot(&work_tree, None)])
         .iter()
         .map(|span| span.content.to_string())
         .collect();

@@ -79,14 +79,14 @@ fn assert_minute_divider(thread: &Thread, base: u64, fold: Fold<'_>) {
 fn a_new_turn_shows_no_box_until_its_1st_output() {
     let mut thread = Thread::default();
 
-    thread.push(&ev(Some("ada"), Kind::TurnStart));
-    thread.push(&ev(
+    thread.push(&event_of(Some("ada"), Kind::TurnStart));
+    thread.push(&event_of(
         Some("ada"),
         Kind::Text {
             text: "first answer".into(),
         },
     ));
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::TurnEnd {
             cost: 0.0,
@@ -100,7 +100,7 @@ fn a_new_turn_shows_no_box_until_its_1st_output() {
             error: None,
         },
     ));
-    thread.push(&ev(
+    thread.push(&event_of(
         None,
         Kind::Prompt {
             from: "owner".into(),
@@ -108,7 +108,7 @@ fn a_new_turn_shows_no_box_until_its_1st_output() {
             text: "next".into(),
         },
     ));
-    thread.push(&ev(Some("ada"), Kind::TurnStart));
+    thread.push(&event_of(Some("ada"), Kind::TurnStart));
     let fold = Fold {
         runs: &HashSet::new(),
         all_runs: false,
@@ -140,7 +140,7 @@ fn assert_wave_waits_for_output(mut thread: Thread, fold: Fold<'_>, drawn: &Draw
     assert_eq!(rows.iter().filter(|row| row.starts_with("└─ ada")).count(), 1, "{dump}");
 
     // the 1st output of the turn: the wave moves into its box (bottom border), 0 empty box
-    thread.push(&ev(Some("ada"), Kind::Text { text: "second".into() }));
+    thread.push(&event_of(Some("ada"), Kind::Text { text: "second".into() }));
     let after = draw(
         &thread,
         Look::Bubbles,
@@ -166,8 +166,8 @@ fn assert_wave_waits_for_output(mut thread: Thread, fold: Fold<'_>, drawn: &Draw
 fn the_agent_name_sits_in_the_bottom_border_of_its_box() {
     let mut thread = Thread::default();
 
-    thread.push(&ev(Some("ada"), Kind::Text { text: "one".into() }));
-    thread.push(&ev(
+    thread.push(&event_of(Some("ada"), Kind::Text { text: "one".into() }));
+    thread.push(&event_of(
         None,
         Kind::Prompt {
             from: "ada".into(),
@@ -175,7 +175,7 @@ fn the_agent_name_sits_in_the_bottom_border_of_its_box() {
             text: "take it".into(),
         },
     ));
-    thread.push(&ev(
+    thread.push(&event_of(
         None,
         Kind::Prompt {
             from: "owner".into(),
@@ -183,7 +183,7 @@ fn the_agent_name_sits_in_the_bottom_border_of_its_box() {
             text: "go".into(),
         },
     ));
-    thread.push(&ev(Some("bob"), Kind::Ask { id: "q".into(), tool: "AskUserQuestion".into(), input: json!({"questions": [{"question": "color?", "header": "Color", "options": [{"label": "red", "description": ""}], "multiSelect": false}]}) }));
+    thread.push(&event_of(Some("bob"), Kind::Ask { id: "q".into(), tool: "AskUserQuestion".into(), input: json!({"questions": [{"question": "color?", "header": "Color", "options": [{"label": "red", "description": ""}], "multiSelect": false}]}) }));
     let fold = Fold {
         runs: &HashSet::new(),
         all_runs: false,
@@ -247,7 +247,10 @@ fn assert_box_borders(
     // a name wider than the border: cut with …, the border W wide
     let mut long_name = Thread::default();
 
-    long_name.push(&ev(Some("a-very-long-agent-name"), Kind::Text { text: "hi".into() }));
+    long_name.push(&event_of(
+        Some("a-very-long-agent-name"),
+        Kind::Text { text: "hi".into() },
+    ));
     let long_dump = text(&draw(
         &long_name,
         Look::Bubbles,

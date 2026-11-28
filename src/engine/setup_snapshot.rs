@@ -69,32 +69,38 @@ pub(crate) fn record(name: &str, key: &str) {
 /// The setup of THREAD for its tier (blocking, off the host loop): (label, ok, output). None: 0
 /// setup script and 0 resume script.
 pub(crate) fn run_setup(thread: &Thread) -> Option<(String, bool, String)> {
-    let wt = PathBuf::from(thread.worktree.as_deref()?);
+    let checkout = PathBuf::from(thread.worktree.as_deref()?);
 
     // a box booted from a snapshot: only the resume script
     if super::remote::on_box() && thread.setup_image.is_some() {
-        return run_resume(thread, &wt);
+        return run_resume(thread, &checkout);
     }
 
     if super::remote::tier_of(Some(thread)) != Tier::Container {
         return crate::infra::worktree_setup::run_setup(thread);
     }
 
-    Some(in_container(thread, &wt))
+    Some(in_container(thread, &checkout))
 }
 
-fn run_resume(thread: &Thread, wt: &Path) -> Option<(String, bool, String)> {
-    let (argv, label, _) = crate::infra::worktree_setup::script(wt, "resume")?;
-    let env = script_env(thread, wt);
-    let (ok, out) = crate::infra::worktree_setup::run(&argv, wt, &env, std::time::Duration::from_mins(20));
+fn run_resume(thread: &Thread, work_tree: &Path) -> Option<(String, bool, String)> {
+    // after the agent wrote the worktree: the committed script of the main checkout
+    let (argv, label, _) = crate::infra::worktree_setup::committed_script(
+        Path::new(&thread.dir),
+        // 0 recorded base: 0 resume (HEAD's branch may be one the agent moved)
+        thread.base_commit.as_deref()?,
+        "resume",
+    )?;
+    let env = script_env(thread, work_tree);
+    let (ok, out) = crate::infra::worktree_setup::run(&argv, work_tree, &env, std::time::Duration::from_mins(20));
 
     Some((label, ok, out))
 }
 
-fn script_env(thread: &Thread, wt: &Path) -> Vec<(String, String)> {
+fn script_env(thread: &Thread, worktree: &Path) -> Vec<(String, String)> {
     crate::infra::worktree_setup::env(
         Path::new(&thread.dir),
-        wt,
+        worktree,
         &thread.id,
         thread.branch.as_deref().unwrap_or_default(),
         thread.port,
@@ -103,29 +109,29 @@ fn script_env(thread: &Thread, wt: &Path) -> Vec<(String, String)> {
 
 /// The container tier's setup: from KEY's snapshot (resume only), else the setup in the
 /// container of the repo's image, committed as the snapshot.
-fn in_container(thread: &Thread, wt: &Path) -> (String, bool, String) {
+fn in_container(thread: &Thread, worktree: &Path) -> (String, bool, String) {
     let failed = |why: String| ("container setup".to_string(), false, why);
 
     let Ok(engine) = container::engine() else {
         return failed("0 docker or podman on PATH".into());
     };
 
-    let Some(key) = key_of(wt) else {
+    let Some(key) = key_of(worktree) else {
         return failed("0 commit: 0 snapshot key".into());
     };
 
     let tag = image_tag(&key);
-    let env = script_env(thread, wt);
+    let env = script_env(thread, worktree);
 
     let from_snapshot = container::has_image(&engine, &tag);
-    let script = crate::infra::worktree_setup::script(wt, if from_snapshot { "resume" } else { "setup" });
+    let script = crate::infra::worktree_setup::script(worktree, if from_snapshot { "resume" } else { "setup" });
 
     let image = if from_snapshot {
         Ok(tag.clone())
     } else {
         container::prepare(
             &engine,
-            &container::source(wt, &crate::infra::config::container_image()),
+            &container::source(worktree, &crate::infra::config::container_image()),
         )
     };
 
@@ -142,7 +148,7 @@ fn in_container(thread: &Thread, wt: &Path) -> (String, bool, String) {
 
     // from the snapshot: the resume runs, 0 commit
     let commit = (!from_snapshot).then_some(tag.as_str());
-    let result = container::run_script(&engine, &image, commit, (&argv, wt), &env);
+    let result = container::run_script(&engine, &image, commit, (&argv, worktree), &env);
 
     // a failed setup: 0 snapshot, the harnesses start from the image as it was
     let used = if result.is_ok() || from_snapshot {

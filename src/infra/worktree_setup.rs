@@ -6,10 +6,12 @@
 //!   main checkout (APFS clone on macOS, reflink where the file system has it). 0 file: every
 //!   gitignored `.env*` file of the root.
 //! - setup: `.codehead/setup`, else `.agents/setup` (Amp), else `conductor.json` `scripts.setup`.
-//! - teardown: `.codehead/teardown`, else `conductor.json` `scripts.archive`.
+//! - teardown: `.codehead/teardown`, else `conductor.json` `scripts.archive`: as committed in the
+//!   main checkout (the agent writes the worktree; a teardown runs outside the sandbox).
 //! - env of both: `CODEHEAD_ROOT`, `CODEHEAD_WORKTREE`, `CODEHEAD_THREAD`, `CODEHEAD_BRANCH`,
 //!   `CODEHEAD_PORT` (+ `CONDUCTOR_ROOT_PATH`, `CONDUCTOR_PORT` for conductor.json scripts).
 
+use crate::infra::git::stdout as git;
 use std::fmt::Write as FormatWrite;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -22,21 +24,6 @@ pub(crate) const PORTS: u16 = 10;
 const SETUP_MAX: Duration = Duration::from_mins(20);
 /// Output of a script kept in the thread log.
 const OUTPUT_MAX: usize = 4096;
-
-fn git(dir: &Path, args: &[&str]) -> Option<String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
-
-    out.status
-        .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
-}
 
 /// Paths `.worktreeinclude` of REPO lists; 0 file: the gitignored `.env*` files of the root.
 pub(crate) fn includes(repo: &Path) -> Vec<String> {
@@ -58,15 +45,7 @@ pub(crate) fn includes(repo: &Path) -> Vec<String> {
         .filter(|entry| entry.path().is_file())
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .filter(|name| name.starts_with(".env"))
-        .filter(|name| {
-            Command::new("git")
-                .arg("-C")
-                .arg(repo)
-                .args(["check-ignore", "-q", name])
-                .stdin(Stdio::null())
-                .status()
-                .is_ok_and(|status| status.success())
-        })
+        .filter(|name| crate::infra::git::run(repo, &["check-ignore", "-q", name], None, None).is_ok())
         .collect();
 
     names.sort();
@@ -75,8 +54,8 @@ pub(crate) fn includes(repo: &Path) -> Vec<String> {
 
 /// Copy PATH (relative) of REPO into WT: a clone where the file system can (APFS: `cp -c`,
 /// Linux: `--reflink=auto`), else a plain copy. A path already in WT (tracked) stays.
-fn copy_one(repo: &Path, wt: &Path, path: &str) -> Result<bool, String> {
-    let (src, dst) = (repo.join(path), wt.join(path));
+fn copy_one(repo: &Path, checkout: &Path, path: &str) -> Result<bool, String> {
+    let (src, dst) = (repo.join(path), checkout.join(path));
 
     if !src.exists() || dst.exists() || path.contains("..") {
         return Ok(false);
@@ -111,16 +90,16 @@ fn copy_one(repo: &Path, wt: &Path, path: &str) -> Result<bool, String> {
 }
 
 /// Copy the include paths of REPO into the new worktree WT. Returns the copied paths.
-pub(crate) fn copy_includes(repo: &Path, wt: &Path) -> Vec<String> {
+pub(crate) fn copy_includes(repo: &Path, worktree: &Path) -> Vec<String> {
     includes(repo)
         .into_iter()
-        .filter(|path| copy_one(repo, wt, path).unwrap_or(false))
+        .filter(|path| copy_one(repo, worktree, path).unwrap_or(false))
         .collect()
 }
 
 /// The command of script KIND (`setup` / `teardown`) in WT: (argv, label, conductor-style).
-pub(crate) fn script(wt: &Path, kind: &str) -> Option<(Vec<String>, String, bool)> {
-    let own = wt.join(".codehead").join(kind);
+pub(crate) fn script(checkout: &Path, kind: &str) -> Option<(Vec<String>, String, bool)> {
+    let own = checkout.join(".codehead").join(kind);
 
     if own.is_file() {
         return Some((
@@ -130,18 +109,21 @@ pub(crate) fn script(wt: &Path, kind: &str) -> Option<(Vec<String>, String, bool
         ));
     }
 
-    if kind == "setup" && wt.join(".agents/setup").is_file() {
+    if kind == "setup" && checkout.join(".agents/setup").is_file() {
         return Some((
-            vec!["sh".into(), wt.join(".agents/setup").display().to_string()],
+            vec!["sh".into(), checkout.join(".agents/setup").display().to_string()],
             ".agents/setup".into(),
             false,
         ));
     }
 
-    let key = if kind == "setup" { "setup" } else { "archive" };
-    let conductor: serde_json::Value = std::fs::read(wt.join("conductor.json"))
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())?;
+    conductor_script(&std::fs::read_to_string(checkout.join("conductor.json")).ok()?, kind)
+}
+
+/// Script KIND of a `conductor.json` TEXT (its `teardown` is `archive`; 0 `resume` there).
+fn conductor_script(text: &str, kind: &str) -> Option<(Vec<String>, String, bool)> {
+    let key = if kind == "teardown" { "archive" } else { kind };
+    let conductor: serde_json::Value = serde_json::from_str(text).ok()?;
     let cmd = conductor["scripts"][key]
         .as_str()
         .filter(|text| !text.trim().is_empty())?;
@@ -192,10 +174,10 @@ fn recipe_now(repo: &Path) -> String {
 }
 
 /// The env of a script for thread ID: main checkout ROOT, worktree WT, BRANCH, PORT.
-pub(crate) fn env(root: &Path, wt: &Path, id: &str, branch: &str, port: Option<u16>) -> Vec<(String, String)> {
+pub(crate) fn env(root: &Path, checkout: &Path, id: &str, branch: &str, port: Option<u16>) -> Vec<(String, String)> {
     let mut env = vec![
         ("CODEHEAD_ROOT".to_string(), root.display().to_string()),
-        ("CODEHEAD_WORKTREE".to_string(), wt.display().to_string()),
+        ("CODEHEAD_WORKTREE".to_string(), checkout.display().to_string()),
         ("CODEHEAD_THREAD".to_string(), id.to_string()),
         ("CODEHEAD_BRANCH".to_string(), branch.to_string()),
         ("CONDUCTOR_ROOT_PATH".to_string(), root.display().to_string()),
@@ -215,9 +197,11 @@ pub(crate) fn env(root: &Path, wt: &Path, id: &str, branch: &str, port: Option<u
 }
 
 /// Run ARGV in WT with ENV (stdout + stderr together), at most MAX. (ok, last `OUTPUT_MAX` bytes).
-pub(crate) fn run(argv: &[String], wt: &Path, env: &[(String, String)], max: Duration) -> (bool, String) {
-    use std::io::Read;
+pub(crate) fn run(argv: &[String], worktree: &Path, env: &[(String, String)], max: Duration) -> (bool, String) {
     use std::os::unix::process::CommandExt;
+
+    // a file, not a pipe: a service the script starts (`npm run dev &`) outlives it and keeps
+    // its output open; only a timeout ends the group
 
     // 1 log per run: 2 runs in the same ms (tests in parallel) never share 1 file
     static RUNS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -238,7 +222,7 @@ pub(crate) fn run(argv: &[String], wt: &Path, env: &[(String, String)], max: Dur
 
     let child = Command::new(&argv[0])
         .args(&argv[1..])
-        .current_dir(wt)
+        .current_dir(worktree)
         .envs(env.iter().cloned())
         .stdin(Stdio::null())
         .stdout(file)
@@ -252,14 +236,17 @@ pub(crate) fn run(argv: &[String], wt: &Path, env: &[(String, String)], max: Dur
     };
 
     let start = Instant::now();
+    let mut timed_out = false;
 
     let ok = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status.success(),
             Ok(None) if start.elapsed() > max => {
                 // the whole group: the script's children too
-                unsafe { libc::kill(-(child.id() as i32), libc::SIGKILL) };
+                crate::infra::process::kill_group(child.id());
                 let _ = child.wait();
+
+                timed_out = true;
 
                 break false;
             }
@@ -268,57 +255,71 @@ pub(crate) fn run(argv: &[String], wt: &Path, env: &[(String, String)], max: Dur
         }
     };
 
-    let mut out = String::new();
-
-    if let Ok(mut file) = std::fs::File::open(&log) {
-        let _ = file.read_to_string(&mut out);
-    }
-
+    // bytes: 1 non-UTF-8 byte (a progress bar) never hides the whole output
+    let mut out = String::from_utf8_lossy(&std::fs::read(&log).unwrap_or_default()).into_owned();
     let _ = std::fs::remove_file(&log);
 
-    if start.elapsed() > max {
+    if timed_out {
         let _ = write!(out, "\n… stopped after {} min", max.as_secs() / 60);
     }
 
-    let cut = out.len().saturating_sub(OUTPUT_MAX);
-    let cut = (cut..out.len()).find(|&i| out.is_char_boundary(i)).unwrap_or(out.len());
+    let cut = out.ceil_char_boundary(out.len().saturating_sub(OUTPUT_MAX));
 
     (ok, out[cut..].to_string())
 }
 
 /// The setup of thread T (blocking): (label, ok, output). None: 0 setup script.
 pub(crate) fn run_setup(thread: &crate::engine::store::Thread) -> Option<(String, bool, String)> {
-    let wt = PathBuf::from(thread.worktree.as_deref()?);
-    let (argv, label, _) = script(&wt, "setup")?;
+    let work_tree = PathBuf::from(thread.worktree.as_deref()?);
+    let (argv, label, _) = script(&work_tree, "setup")?;
     let env = env(
         Path::new(&thread.dir),
-        &wt,
+        &work_tree,
         &thread.id,
         thread.branch.as_deref().unwrap_or_default(),
         thread.port,
     );
-    let (ok, out) = run(&argv, &wt, &env, SETUP_MAX);
+    let (ok, out) = run(&argv, &work_tree, &env, SETUP_MAX);
 
     Some((label, ok, out))
 }
 
-/// The teardown of thread T before its worktree goes (blocking, 2 min max). None: 0 script.
+/// The command of script KIND as committed at COMMIT (the worktree's base commit) in the repo of
+/// ROOT: never the worktree's copy. A teardown and a resume run after the agent wrote the
+/// worktree, outside the sandbox: the agent's version of them would run as the owner.
+pub(crate) fn committed_script(root: &Path, commit: &str, kind: &str) -> Option<(Vec<String>, String, bool)> {
+    let show = |path: &str| git(root, &["show", &format!("{commit}:{path}")]).filter(|text| !text.trim().is_empty());
+    let own = format!(".codehead/{kind}");
+
+    if let Some(text) = show(&own) {
+        return Some((vec!["sh".into(), "-c".into(), text, own.clone()], own, false));
+    }
+
+    conductor_script(&show("conductor.json")?, kind)
+}
+
+/// The teardown of thread T before its worktree goes (blocking, 2 min max): the committed one
+/// of its main checkout (`committed_script`). None: 0 script.
 pub(crate) fn run_teardown(thread: &crate::engine::store::Thread) -> Option<(String, bool, String)> {
-    let wt = PathBuf::from(thread.worktree.as_deref()?);
-    let (argv, label, _) = script(&wt, "teardown")?;
+    let checkout = PathBuf::from(thread.worktree.as_deref()?);
+    let (argv, label, _) = committed_script(
+        Path::new(&thread.dir),
+        // 0 recorded base: 0 teardown (HEAD's branch may be one the agent moved)
+        thread.base_commit.as_deref()?,
+        "teardown",
+    )?;
     let env = env(
         Path::new(&thread.dir),
-        &wt,
+        &checkout,
         &thread.id,
         thread.branch.as_deref().unwrap_or_default(),
         thread.port,
     );
-    let (ok, out) = run(&argv, &wt, &env, Duration::from_secs(120));
+    let (ok, out) = run(&argv, &checkout, &env, Duration::from_secs(120));
 
     Some((label, ok, out))
 }
 
-/// The lowest port block no other thread holds.
 /// Files that mark a dev server (or another listener) in a repo.
 const SERVER_MARKS: [&str; 7] = [
     "package.json",
@@ -345,6 +346,7 @@ pub(crate) fn serves(dir: &Path) -> bool {
         })
 }
 
+/// The lowest port block no other thread holds.
 pub(crate) fn free_port(threads: &[crate::engine::store::Thread]) -> u16 {
     let used: Vec<u16> = threads
         .iter()
@@ -361,14 +363,7 @@ pub(crate) fn free_port(threads: &[crate::engine::store::Thread]) -> u16 {
 /// The base a new worktree branch starts from: `origin/<default>` after a fetch, else HEAD.
 pub(crate) fn new_branch_base(repo: &Path) -> String {
     if git(repo, &["remote"]).is_some_and(|remotes| remotes.lines().any(|line| line == "origin")) {
-        let _ = Command::new("git")
-            .arg("-C")
-            .arg(repo)
-            .args(["fetch", "-q", "origin"])
-            .env("GIT_TERMINAL_PROMPT", "0")
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
+        let _ = crate::infra::git::run(repo, &["fetch", "-q", "origin"], None, None);
     }
 
     let def = git(repo, &["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])

@@ -68,8 +68,36 @@ impl Level {
     }
 }
 
+/// Files that run as the owner later, outside any sandbox: harness hooks and MCP servers,
+/// direnv, CI, git hooks, build scripts. Critical whatever a ranking says (an agent that writes
+/// one gets code run by the owner's next session, `cd`, CI or build).
+const RUNS_LATER: [&str; 9] = [
+    ".claude/",
+    ".mcp.json",
+    ".envrc",
+    ".github/workflows/",
+    ".husky/",
+    ".githooks/",
+    ".vscode/tasks.json",
+    "build.rs",
+    ".codehead/",
+];
+
+/// PATH runs as the owner later (`RUNS_LATER`).
+pub(crate) fn runs_later(path: &str) -> bool {
+    let lowered = path.to_ascii_lowercase();
+
+    RUNS_LATER
+        .iter()
+        .any(|part| lowered.starts_with(part) || lowered.contains(&format!("/{part}")))
+}
+
 /// The level of F by path rules (before or without the agent's call).
 pub(crate) fn guess(file: &FileDiff) -> Level {
+    if runs_later(&file.path) {
+        return Level::Critical;
+    }
+
     let lowered = file.path.to_ascii_lowercase();
     let risky = [
         "auth",
@@ -246,8 +274,13 @@ pub(crate) fn parse(data: &Value, files: &[FileDiff]) -> Result<Vec<Group>, Stri
                 .flatten()
                 .filter_map(|file| {
                     let path = file["path"].as_str()?.trim();
-                    let level = Level::parse(file["level"].as_str().unwrap_or_default())
-                        .map_or_default(|level| level.label().to_string());
+
+                    let level = if runs_later(path) {
+                        Level::Critical.label().to_string()
+                    } else {
+                        Level::parse(file["level"].as_str().unwrap_or_default())
+                            .map_or_default(|level| level.label().to_string())
+                    };
 
                     (files.iter().any(|known| known.path == path) && seen.insert(path.to_string())).then(|| RFile {
                         path: path.to_string(),

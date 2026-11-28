@@ -322,7 +322,7 @@ fn command_join(request: &Value, host: &mut Host) -> Result<Value, String> {
 
     let text = request_text(request, "text");
 
-    host.ensure(&agent, &text)?;
+    host.ensure(&agent)?;
 
     if !text.trim().is_empty() {
         host.log(
@@ -404,18 +404,51 @@ fn command_status(request: &Value, host: &mut Host) -> Result<Value, String> {
         return Err("status: working, blocked, review or done".into());
     }
 
-    host.log(
-        Some(&request_text(request, "agent")),
-        Kind::Status {
-            state,
-            note: request_text(request, "note"),
-        },
-    );
-    Ok(json!({}))
+    // "done" / "review" with red or stale checks: the agent hears it, the owner reads it
+    let unverified = if matches!(state.as_str(), "review" | "done") {
+        unverified_checks(host)
+    } else {
+        Vec::new()
+    };
+
+    let mut note = request_text(request, "note");
+
+    if !unverified.is_empty() {
+        note = format!("{note} · not verified: {}", unverified.join(", "))
+            .trim_start_matches(" · ")
+            .to_string();
+    }
+
+    host.log(Some(&request_text(request, "agent")), Kind::Status { state, note });
+
+    Ok(json!({"unverified": unverified}))
+}
+
+/// The checks of the thread's tree that are red or stale (the gate's items, 0 unread count).
+/// Empty: green, or 0 check confirmed in the repo.
+fn unverified_checks(host: &Host) -> Vec<String> {
+    let Some(ledger) = crate::engine::checks::load(&host.id) else {
+        return Vec::new();
+    };
+
+    let tree = host
+        .thread()
+        .ok()
+        .and_then(|thread| crate::engine::edits::tree(&thread.work_dir()));
+
+    crate::engine::checks::evaluate(Some(&ledger), tree.as_deref(), 0, Vec::new()).items
 }
 
 /// A tool call of a sandboxed agent's MCP server that writes codehead's records.
 fn command_tool(request: &Value, host: &mut Host) -> Result<Value, String> {
+    let name = request_text(request, "name");
+
+    // the host runs a tool outside the sandbox: only those that write codehead's records (read
+    // only in the sandbox); the rest runs in the agent's own MCP server
+    if !crate::engine::mcp::writes_records(&name, request["args"]["op"].as_str().unwrap_or_default()) {
+        return Err(format!("tool {name}: runs in the agent's MCP server, not in the host"));
+    }
+
     let text = crate::engine::mcp::call(
         &host.id,
         &request_text(request, "agent"),
@@ -436,6 +469,11 @@ fn command_sub_start(request: &Value, host: &mut Host) -> Result<Value, String> 
 
     if id.is_empty() {
         return Err("sub_start: id required".into());
+    }
+
+    // only a sub-thread of this thread: a lost kid gets deleted (`children::check_child_hosts`)
+    if store::load(&id).and_then(|child| child.of) != Some(host.id.clone()) {
+        return Err(format!("sub_start: {id} is no sub-thread of {}", host.id));
     }
 
     let kid = id.clone();

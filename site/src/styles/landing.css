@@ -90,7 +90,7 @@ crew-strip .strip-line {
   grid-template-columns: minmax(0, 1fr);
   gap: 32px;
   align-items: center;
-  padding: 16px 0 40px;
+  padding: 8px 0 32px;
 }
 
 .hero-head {
@@ -131,12 +131,16 @@ crew-strip .strip-line {
 @media (min-width: 1069px) {
   .hero {
     grid-template-columns: minmax(600px, 1fr) auto;
-    gap: 64px;
-    padding: 80px 0 64px;
+    gap: 24px 64px;
+    padding: 32px 0 40px;
   }
   .hero-head {
     order: 2;
-    margin: 0;
+    margin: -24px 0;
+  }
+  .hero .still {
+    order: 3;
+    grid-column: 1 / -1;
   }
 }
 
@@ -227,41 +231,11 @@ ascii-monolith:hover .monolith-keys {
 }
 @media (min-width: 1069px) {
   ascii-monolith pre {
-    font-size: 11.5px;
+    font-size: 8.5px;
   }
 }
 
-/* ---------- demo player: right under the hero ---------- */
-.content > .demo {
-  margin-top: 24px;
-}
-
-/* ---------- manifesto ---------- */
-.manifesto {
-  padding-top: 40px;
-  border-top: 1px solid var(--line);
-}
-.manifesto-body {
-  display: grid;
-  gap: 20px;
-}
-.manifesto-body p {
-  max-width: 60ch;
-  margin: 0;
-  color: var(--soft);
-  font-size: 17px;
-}
-.manifesto-body p:first-child {
-  color: var(--ink);
-}
-@media (min-width: 1069px) {
-  .manifesto-body {
-    grid-template-columns: 1fr 1fr;
-    gap: 48px;
-  }
-}
-
-/* ---------- the 4 moves ---------- */
+/* ---------- a thread, from task to merge: 5 steps, then the clips ---------- */
 .move-list {
   display: grid;
   margin: 0;
@@ -309,173 +283,21 @@ ascii-monolith:hover .monolith-keys {
   .move:nth-child(4) {
     border-left: 1px solid var(--line);
   }
+  .move:nth-child(5) {
+    grid-column: 1 / -1;
+  }
 }
 @media (min-width: 1069px) {
   .move-list {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .move:nth-child(5) {
+    grid-column: auto;
   }
   .move + .move {
     border-top: 0;
     border-left: 1px solid var(--line);
   }
-}
-
-/* ---------- the crew (src/lib/crew.ts) ---------- */
-.crew-head {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 28px;
-}
-.crew-head h2 {
-  margin: 0 !important;
-}
-.crew-head p {
-  max-width: 64ch;
-  margin: 0;
-}
-@media (min-width: 1069px) {
-  .crew-head {
-    grid-template-columns: 1fr 1.4fr;
-    gap: 48px;
-    align-items: start;
-  }
-}
-crew-stage {
-  display: block;
-  border: 1px solid var(--line);
-  background: var(--code-bg);
-}
-.crew-cards {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-.crew-card {
-  --agent: var(--ink);
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  padding: 20px 8px 16px;
-  border-bottom: 1px solid var(--line-faint);
-  transition: background 0.3s;
-}
-.crew-card:nth-child(odd) {
-  border-right: 1px solid var(--line-faint);
-}
-.crew-card pre {
-  margin: 0;
-  color: var(--agent);
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
-  font-size: clamp(13px, 3.6vw, 20px);
-  line-height: 1.15;
-  letter-spacing: 0;
-}
-.crew-meta {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  text-align: center;
-}
-.crew-name {
-  color: var(--agent);
-  font-family: var(--mono);
-}
-.crew-harness {
-  color: var(--soft);
-  font-size: 12px;
-}
-.crew-status {
-  margin-top: 4px;
-  color: var(--soft);
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.crew-card[data-status='-'] .crew-meta {
-  opacity: 0.35;
-}
-.crew-card[data-status='working'] .crew-status,
-.crew-card[data-status='thinking'] .crew-status {
-  color: var(--agent);
-}
-/* waits on you: amber, as in codehead; a blocked agent stands out at once */
-.crew-card[data-status='blocked'] {
-  background: color-mix(in oklab, var(--attention) 9%, transparent);
-}
-.crew-card[data-status='blocked'] pre,
-.crew-card[data-status='blocked'] .crew-name,
-.crew-card[data-status='blocked'] .crew-status {
-  color: var(--attention);
-}
-.crew-card[data-status='done'] pre {
-  opacity: 0.55;
-}
-/* a send: the sender's card lights, the receiver's border flashes */
-.crew-card.sending::after,
-.crew-card.receiving::after {
-  content: '';
-  position: absolute;
-  inset: 4px;
-  border: 1px solid var(--agent);
-  pointer-events: none;
-}
-.crew-card.sending::before {
-  content: 'send →';
-  position: absolute;
-  top: 8px;
-  right: 10px;
-  color: var(--agent);
-  font-family: var(--mono);
-  font-size: 11px;
-}
-.crew-card.receiving::after {
-  border-style: dashed;
-}
-@media (min-width: 735px) {
-  .crew-cards {
-    grid-template-columns: repeat(4, 1fr);
-  }
-  .crew-card:nth-child(odd) {
-    border-right: 0;
-  }
-  .crew-card + .crew-card {
-    border-left: 1px solid var(--line-faint);
-  }
-}
-.crew-log {
-  display: grid;
-  gap: 6px;
-  min-height: calc(4 * 1.5em + 3 * 6px + 32px);
-  margin: 0;
-  padding: 16px var(--gutter);
-  list-style: none;
-  font-family: var(--mono);
-  font-size: 13px;
-  line-height: 1.5;
-}
-.crew-log li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  color: var(--soft);
-}
-.crew-log li.fresh {
-  color: var(--ink);
-}
-.crew-log .who::after {
-  content: '  ';
-}
-@media (min-width: 735px) {
-  .crew-log li {
-    grid-template-columns: 16ch minmax(0, 1fr);
-  }
-}
-.crew-toml {
-  margin-top: 16px;
-  border: 1px solid var(--line-faint);
-  font-size: 13px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 /* ---------- split sections: the head left (sticky), hairline rows right ---------- */
@@ -534,160 +356,7 @@ crew-stage {
   }
 }
 
-/* ---------- quality of life ---------- */
-.qol-grid {
-  display: grid;
-  gap: 32px;
-  margin-bottom: 24px;
-}
-.qol-area {
-  margin: 0 0 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--line);
-  color: var(--accent);
-}
-.qol-col ul {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.qol-col li {
-  display: grid;
-  grid-template-columns: 9ch minmax(0, 1fr);
-  gap: 12px;
-  align-items: baseline;
-  font-size: 14px;
-  line-height: 1.5;
-}
-.qol-col kbd {
-  justify-self: start;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 12px;
-}
-.qol-col li span {
-  color: var(--soft);
-}
-.qol-col code {
-  font-size: 13px;
-}
-@media (min-width: 735px) {
-  .qol-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 40px 32px;
-  }
-}
-@media (min-width: 1069px) {
-  .qol-grid {
-    grid-template-columns: repeat(4, 1fr);
-  }
-  .qol-col li {
-    grid-template-columns: 1fr;
-    gap: 4px;
-  }
-}
-
-/* ---------- numbers ---------- */
-.stat-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin: 0 0 32px;
-  border-top: 1px solid var(--line);
-  border-left: 1px solid var(--line);
-}
-.stat-grid > div {
-  padding: 20px var(--gutter) 22px;
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-.stat {
-  color: var(--accent);
-  font-family: var(--mono);
-  font-size: clamp(34px, 8vw, 56px);
-  white-space: nowrap;
-  line-height: 1;
-  letter-spacing: -0.06em;
-}
-.stat-grid dd {
-  margin: 12px 0 0;
-  color: var(--soft);
-  font-size: 14px;
-}
-@media (min-width: 1069px) {
-  .stat-grid {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
-.files-row {
-  display: grid;
-  gap: 20px;
-  align-items: center;
-}
-.files-row p {
-  max-width: 52ch;
-  margin: 0;
-}
-.term.files {
-  border: 1px solid var(--line-faint);
-  font-size: 13px;
-  overflow-x: auto;
-}
-@media (min-width: 1069px) {
-  .files-row {
-    grid-template-columns: 1fr 1.2fr;
-    gap: 48px;
-  }
-}
-
-/* ---------- opinions ---------- */
-.opinion-list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: op;
-  border-top: 1px solid var(--line);
-}
-.opinion-list li {
-  display: grid;
-  grid-template-columns: 3ch minmax(0, 1fr);
-  gap: 4px 16px;
-  padding: 18px 0;
-  border-bottom: 1px solid var(--line);
-  counter-increment: op;
-}
-.opinion-list li::before {
-  content: counter(op, decimal-leading-zero);
-  grid-row: span 2;
-  color: var(--accent);
-  font-family: var(--mono);
-  font-size: 13px;
-  line-height: 1.6;
-}
-.opinion-list h3 {
-  margin: 0;
-  font-size: 16px;
-}
-.opinion-list p {
-  margin: 0;
-}
-@media (min-width: 735px) {
-  .opinion-list li {
-    grid-template-columns: 3ch minmax(0, 1fr) minmax(0, 1.2fr);
-    align-items: baseline;
-  }
-  .opinion-list li::before {
-    grid-row: auto;
-  }
-}
-
 /* ---------- harnesses ---------- */
-.harnesses > p {
-  margin: -8px 0 20px;
-}
 .harness-list {
   display: flex;
   flex-wrap: wrap;
@@ -703,18 +372,6 @@ crew-stage {
   border-bottom: 1px solid var(--line-faint);
   font-family: var(--mono);
   font-size: 14px;
-}
-
-/* ---------- nothing to sell ---------- */
-.nothing {
-  padding: 32px var(--gutter);
-  border: 1px solid var(--accent);
-  background: color-mix(in oklab, var(--accent) 5%, transparent);
-}
-.nothing p:last-child {
-  max-width: 64ch;
-  margin: 0;
-  font-size: 17px;
 }
 
 /* ---------- faq ---------- */
@@ -756,7 +413,9 @@ crew-stage {
   display: grid;
   justify-items: center;
   margin-bottom: 96px;
-  padding: 64px 0;
+  padding: 48px var(--gutter);
+  border: 1px solid var(--line);
+  background: var(--raise);
   text-align: center;
 }
 .cta h2 {
@@ -782,10 +441,6 @@ crew-stage {
 }
 .cta .actions {
   justify-content: center;
-}
-.cta-glow {
-  z-index: -1;
-  inset: 0;
 }
 
 /* ---------- demo player on phones: 1 row of tabs that scrolls, a tap opens the clip full screen ---------- */
@@ -831,13 +486,11 @@ crew-stage {
  * hover: the surface1 bg on the row (a little wider than the text); a focused card: its far
  * left column on the accent, a solid bar. 0 layout shift: both are shadows. */
 .spec li,
-.opinion-list li,
 .faq details,
 .move {
   transition: background 0.12s, box-shadow 0.12s;
 }
 .spec li:hover,
-.opinion-list li:hover,
 .faq details:hover,
 .faq details:focus-within {
   background: var(--raise);
@@ -854,4 +507,131 @@ crew-stage {
 .harness-list li:hover {
   background: var(--accent);
   color: var(--on-accent);
+}
+
+/* ---------- draft strip: gone once index.astro sets DRAFT = false ---------- */
+.draft {
+  margin: 16px 0 0;
+  padding: 8px 12px;
+  border: 1px dashed var(--attention);
+  color: var(--attention);
+}
+
+/* ---------- the still: the changes view as text, inside the first viewport ---------- */
+.still {
+  min-width: 0;
+  margin: 0;
+}
+.still .term {
+  border: 1px solid var(--line);
+  font-size: clamp(9px, 1.9vw, 13px);
+}
+.still figcaption {
+  max-width: 96ch;
+  margin-top: 10px;
+}
+.still figcaption b {
+  color: var(--ink);
+}
+.term .ok {
+  color: var(--success);
+}
+.term .bad {
+  color: var(--error);
+}
+.term .warn {
+  color: var(--attention);
+}
+.term .crit {
+  background: var(--error);
+  color: var(--paper);
+}
+
+/* ---------- the 2 peaks of the page: what it checks, who made this ---------- */
+.content > section.peak h2 {
+  font-size: clamp(26px, 5vw, 38px);
+  line-height: 1.1;
+  letter-spacing: -0.05em;
+}
+.peak {
+  padding-top: 40px;
+  border-top: 1px solid var(--line);
+}
+.split-head a,
+.works a,
+.founder a,
+.faq a,
+.steps > p a {
+  color: var(--accent);
+}
+
+/* ---------- steps: the clips sit right under them ---------- */
+.steps > p {
+  max-width: 80ch;
+  margin: 20px 0 0;
+}
+.steps .demo {
+  margin-top: 40px;
+}
+
+/* ---------- works with ---------- */
+.works-grid {
+  display: grid;
+  gap: 32px;
+  margin-bottom: 20px;
+}
+.works-grid p {
+  max-width: 60ch;
+  margin: 0 0 20px;
+}
+.works-label {
+  margin: 0 0 8px !important;
+  color: var(--soft);
+}
+.harness-list {
+  margin-bottom: 20px;
+}
+.harness-list.wired li {
+  color: var(--soft);
+}
+@media (min-width: 1069px) {
+  .works-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: 64px;
+    align-items: start;
+  }
+}
+
+/* ---------- founder note ---------- */
+.founder-body {
+  display: grid;
+  gap: 18px;
+  max-width: 68ch;
+}
+.founder-body p {
+  margin: 0;
+  color: var(--soft);
+  font-size: 17px;
+}
+.founder-body p:first-child {
+  color: var(--ink);
+}
+
+/* ---------- demo: play / pause (components/Demo.astro) ---------- */
+.demo-toggle {
+  float: right;
+  margin: 8px var(--gutter) 0 12px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }

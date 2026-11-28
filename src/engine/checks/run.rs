@@ -1,7 +1,6 @@
 //! 1 check command: `sh -c` in the checkout at the lowest CPU and IO priority, stdout + stderr
 //! together, killed (its whole process group) after its timeout.
 
-use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
@@ -43,11 +42,28 @@ pub(crate) fn shell(dir: &Path, line: &str, timeout: Duration) -> Result<Output,
 /// PROGRAM in DIR at the lowest priority (`nice -n 19`, + `ionice -c 3` on Linux), in the OS
 /// sandbox when on: a check runs the branch's code, the agent wrote it.
 pub(crate) fn low_priority(dir: &Path, program: &str) -> Command {
-    let mut command = match crate::engine::sandbox_policy::for_checks(dir) {
-        Some((backend, policy)) => {
+    low_priority_in(dir, std::slice::from_ref(&dir.to_path_buf()), program)
+}
+
+/// `low_priority` in DIR, writing only in WRITES (`sandbox_policy::for_checks`).
+pub(crate) fn low_priority_in(dir: &Path, writes: &[std::path::PathBuf], program: &str) -> Command {
+    let mut command = match crate::engine::sandbox_policy::for_checks(dir, writes) {
+        Ok(Some((backend, policy))) => {
             crate::infra::sandbox::command(&backend, &policy, "nice", dir, &crate::engine::build::agent_exe())
         }
-        None => Command::new("nice"),
+        Ok(None) => Command::new("nice"),
+        // the sandbox is on, but 0 here: the check fails with why, never runs outside
+        Err(why) => {
+            let mut refused = Command::new("sh");
+
+            refused
+                .arg("-c")
+                .arg("echo \"codehead: 0 OS sandbox for checks: $1\" >&2; exit 125")
+                .arg("refused")
+                .arg(why);
+            refused.current_dir(dir).stdin(Stdio::null());
+            return refused;
+        }
     };
 
     command.args(["-n", "19"]);
@@ -70,69 +86,24 @@ pub(crate) fn low_priority(dir: &Path, program: &str) -> Command {
 fn ionice() -> bool {
     static FOUND: OnceLock<bool> = OnceLock::new();
 
-    *FOUND.get_or_init(|| crate::engine::harnesses::on_path("ionice"))
+    *FOUND.get_or_init(|| crate::infra::paths::on_path("ionice"))
 }
 
-pub(crate) fn collect_command(mut command: Command, name: &str, timeout: Duration) -> Result<Output, String> {
-    use std::os::unix::process::CommandExt;
-
-    let (reader, writer) = std::io::pipe().map_err(|error| format!("{name}: {error}"))?;
-    let stderr = writer.try_clone().map_err(|error| format!("{name}: {error}"))?;
+pub(crate) fn collect_command(command: Command, name: &str, timeout: Duration) -> Result<Output, String> {
     let started = Instant::now();
 
-    let mut child = command
-        .stdout(writer)
-        .stderr(stderr)
-        .process_group(0)
-        .spawn()
-        .map_err(|error| format!("{name}: {error}"))?;
-
-    // the pipe's write ends live in the child only: EOF once it and its children end
-    drop(command);
-
-    let lines = std::thread::spawn(move || read_capped(reader));
-    let mut timed_out = false;
-
-    let status = loop {
-        if let Some(status) = child.try_wait().map_err(|error| format!("{name}: {error}"))? {
-            break Some(status);
-        }
-
-        if started.elapsed() > timeout {
-            kill_group(child.id());
-            timed_out = true;
-            break child.wait().ok();
-        }
-
-        std::thread::sleep(Duration::from_millis(100));
-    };
+    let (exit, timed_out, text) = crate::infra::process::run_lines(command, timeout, |reader| {
+        // its end: the summary lines and the failures
+        crate::infra::process::tail_lines(reader, OUTPUT_MAX, |_| {})
+    })
+    .map_err(|error| format!("{name}: {error}"))?;
 
     Ok(Output {
-        exit: status.and_then(|status| status.code()).filter(|_| !timed_out),
-        text: lines.join().unwrap_or_default(),
+        exit,
+        text,
         seconds: started.elapsed().as_secs_f64(),
         timed_out,
     })
-}
-
-fn read_capped(reader: std::io::PipeReader) -> String {
-    let mut text = String::new();
-
-    for line in BufReader::new(reader).lines().map_while(Result::ok) {
-        if text.len() < OUTPUT_MAX {
-            text.push_str(&line);
-            text.push('\n');
-        }
-    }
-
-    text
-}
-
-fn kill_group(pid: u32) {
-    let Ok(pid) = libc::pid_t::try_from(pid) else { return };
-
-    // SAFETY: kill(2) with a negative pid signals the process group the child leads.
-    unsafe { libc::kill(-pid, libc::SIGKILL) };
 }
 
 /// Tests passed and failed in a test run's TEXT, summed over every summary line (cargo prints

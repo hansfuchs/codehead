@@ -40,7 +40,7 @@ fn a_thread_host_sees_the_monitors_of_its_live_agents() {
 
     std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
     thread.save().unwrap();
-    let ev = |kind| Event {
+    let event = |kind| Event {
         ts: crate::engine::now_ms(),
         agent: Some("ada".into()),
         kind,
@@ -48,7 +48,7 @@ fn a_thread_host_sees_the_monitors_of_its_live_agents() {
 
     store::append(
         &thread.id,
-        &ev(Kind::Tool {
+        &event(Kind::Tool {
             id: "c1".into(),
             name: "Monitor".into(),
             input: json!({"command":"gh run watch","description":"CI run"}),
@@ -57,7 +57,7 @@ fn a_thread_host_sees_the_monitors_of_its_live_agents() {
     .unwrap();
     store::append(
         &thread.id,
-        &ev(Kind::ToolResult {
+        &event(Kind::ToolResult {
             id: "c1".into(),
             output: "Monitor started (task w1, expires in 30m)".into(),
             ok: true,
@@ -84,7 +84,7 @@ fn a_background_task_ends_by_the_newest_transcript_copy() {
     thread.sessions.insert("ada".into(), "sid-moved".into());
     std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
     thread.save().unwrap();
-    let ev = |kind| Event {
+    let event = |kind| Event {
         ts: crate::engine::now_ms(),
         agent: Some("ada".into()),
         kind,
@@ -92,7 +92,7 @@ fn a_background_task_ends_by_the_newest_transcript_copy() {
 
     store::append(
         &thread.id,
-        &ev(Kind::Tool {
+        &event(Kind::Tool {
             id: "c1".into(),
             name: "Bash".into(),
             input: json!({"command":"run ci","description":"local CI","run_in_background":true}),
@@ -101,7 +101,7 @@ fn a_background_task_ends_by_the_newest_transcript_copy() {
     .unwrap();
     store::append(
         &thread.id,
-        &ev(Kind::ToolResult {
+        &event(Kind::ToolResult {
             id: "c1".into(),
             output: "Command running in background with ID: bg1. Output is being written to: /tmp/bg1.output".into(),
             ok: true,
@@ -274,9 +274,18 @@ fn d_ends_the_selected_watch_and_its_process() {
         (crate::engine::now_ms() / 1000)
     );
 
+    // a stand-in host (`…/codehead host`: sh running the file `host`) runs the watch's shell;
     // `; echo`: sh keeps running (0 exec of the last command), like a harness shell
-    let mut child = Command::new("sh")
-        .args(["-c", &format!("sleep 30; echo {tag}")])
+    let fake = std::env::temp_dir().join(&tag);
+
+    std::fs::create_dir_all(&fake).unwrap();
+    let _ = std::fs::remove_file(fake.join("codehead"));
+
+    std::os::unix::fs::symlink("/bin/sh", fake.join("codehead")).unwrap();
+    std::fs::write(fake.join("host"), format!("sh -c 'sleep 30; echo {tag}'\n")).unwrap();
+    let mut child = Command::new(fake.join("codehead"))
+        .arg("host")
+        .current_dir(&fake)
         .spawn()
         .unwrap();
     let mut watch = monitor("watch1");
@@ -307,4 +316,24 @@ fn d_ends_the_selected_watch_and_its_process() {
     panel.watches.retain(|watch| !panel.ended.contains(&watch.key()));
 
     assert!(panel.watches.is_empty());
+
+    let _ = std::fs::remove_dir_all(&fake);
+}
+
+/// Only an agent's process ends: below a codehead host. The owner's own process with the same
+/// command line stays.
+#[test]
+fn a_watch_ends_only_processes_below_a_host() {
+    let table = processes(
+        "1 0 /sbin/init\n\
+         10 1 /home/u/.local/bin/codehead host abc\n\
+         11 10 bwrap --ro-bind / / -- claude\n\
+         12 11 sh -c cargo watch -x test\n\
+         20 1 zsh\n\
+         21 20 sh -c cargo watch -x test\n",
+    );
+
+    let pids = agent_processes(&table, "cargo watch -x test", 99);
+
+    assert_eq!(pids, [12]);
 }

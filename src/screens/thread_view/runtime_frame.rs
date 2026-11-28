@@ -1,5 +1,8 @@
 use super::{Backend, Duration, Event, Instant, KeyEventKind, Pane, Path, Runtime, Terminal, run_outside, suspended};
 
+/// The shortest time between 2 frames.
+const MIN_FRAME: Duration = Duration::from_millis(16);
+
 impl Runtime {
     pub(super) fn frame_interval(&self) -> Duration {
         if self.view.spawning()
@@ -32,6 +35,12 @@ impl Runtime {
             return Ok(());
         }
 
+        // 1 frame per `MIN_FRAME` at most: an agent's stream (100 chunks a second) redraws at
+        // 60 fps, not per chunk; a key waits 16 ms at most
+        if self.drawn.elapsed() < MIN_FRAME {
+            return Ok(());
+        }
+
         let (pane, menu) = (self.view.panes.pane, self.view.menu.is_some());
         let _watch = crate::engine::watch(move || format!("view: draw {pane:?}{}", if menu { " + menu" } else { "" }));
 
@@ -49,7 +58,9 @@ impl Runtime {
     }
 
     pub(super) fn read_keys(&mut self, every: Duration) -> Result<bool, String> {
-        let wait = every.saturating_sub(self.drawn.elapsed()).max(Duration::from_millis(1));
+        // a frame due (dirty): wake for it once `MIN_FRAME` passed
+        let until = if self.dirty { MIN_FRAME } else { every };
+        let wait = until.saturating_sub(self.drawn.elapsed()).max(Duration::from_millis(1));
 
         Ok(crate::infra::terminal::read_ready(wait)?
             .into_iter()
@@ -74,7 +85,7 @@ impl Runtime {
         let done = self.route_event(event);
 
         crate::ui::textarea::stamp(None);
-        self.view.save_prompt();
+        self.view.save_prompt_soon();
 
         done
     }

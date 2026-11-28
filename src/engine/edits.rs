@@ -14,7 +14,6 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 use serde::{Deserialize, Serialize};
 
@@ -64,6 +63,9 @@ pub(crate) struct State {
     seen: BTreeMap<String, u64>,
     #[serde(default)]
     log: Vec<Change>,
+    /// The last agent turn that changed files (`undo`): kept when the log drops it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    last_turn: Option<Change>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -88,10 +90,7 @@ fn path(id: &str) -> PathBuf {
 }
 
 fn load(id: &str) -> State {
-    std::fs::read(path(id))
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default()
+    super::read_record(&path(id))
 }
 
 fn save(id: &str, state: &State) {
@@ -102,24 +101,7 @@ fn save(id: &str, state: &State) {
 
 /// Stdout of `git ARGS` in DIR (INDEX: its index file), None on a failure.
 fn git(dir: &Path, args: &[&str], index: Option<&Path>) -> Option<String> {
-    let mut command = Command::new("git");
-
-    command
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null());
-
-    if let Some(index) = index {
-        command.env("GIT_INDEX_FILE", index);
-    }
-
-    let out = command.output().ok()?;
-
-    out.status
-        .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+    crate::infra::git::run(dir, args, index, None).ok()
 }
 
 /// Tree of DIR's worktree now (tracked + untracked files, ignored ones left out). None: not
@@ -176,16 +158,16 @@ pub(crate) fn turn_start(id: &str, dir: &Path, agent: &str, others_busy: bool) -
     }
 
     let now = tree(dir)?;
-    let mut st = load(id);
+    let mut state = load(id);
 
-    st.start(now, now_ms(), agent, others_busy);
-    let note = st
+    state.start(now, now_ms(), agent, others_busy);
+    let note = state
         .seen
         .get(agent)
-        .and_then(|since| note(dir, &st.log, *since, agent, mode));
+        .and_then(|since| note(dir, &state.log, *since, agent, mode));
 
-    trim(&mut st);
-    save(id, &st);
+    trim(&mut state);
+    save(id, &state);
 
     note
 }
@@ -197,19 +179,27 @@ pub(crate) fn turn_end(id: &str, dir: &Path, agent: &str, all_idle: bool) {
     }
 
     let Some(end) = tree(dir) else { return };
-    let mut st = load(id);
+    let mut state = load(id);
 
-    st.end(end, now_ms(), agent, all_idle);
-    trim(&mut st);
-    save(id, &st);
+    state.end(end, now_ms(), agent, all_idle);
+    trim(&mut state);
+    save(id, &state);
+}
+
+/// The last agent turn of thread ID that changed files: (agent, tree before, tree after).
+pub(crate) fn last_agent_change(id: &str) -> Option<(String, String, String)> {
+    let change = load(id).last_turn?;
+
+    Some((change.by?, change.from, change.to))
 }
 
 /// The agent whose turn last changed PATH in DIR (the edits log of thread ID). None: the
 /// owner, or 0 record.
 pub(crate) fn writer(id: &str, dir: &Path, path: &str) -> Option<String> {
-    let st = load(id);
+    let state = load(id);
 
-    st.log
+    state
+        .log
         .iter()
         .rev()
         .find(|change| {
@@ -248,12 +238,15 @@ impl State {
         if let Some(start) = self.start.remove(agent)
             && start != end
         {
-            self.log.push(Change {
+            let change = Change {
                 ts,
                 by: Some(agent.to_string()),
                 from: start,
                 to: end.clone(),
-            });
+            };
+
+            self.last_turn = Some(change.clone());
+            self.log.push(change);
         }
 
         self.seen.insert(agent.to_string(), ts);
@@ -265,15 +258,15 @@ impl State {
 }
 
 /// Changes no agent needs any more go; `MAX_LOG` at most.
-fn trim(st: &mut State) {
-    if let Some(oldest) = st.seen.values().min().copied() {
-        st.log.retain(|change| change.ts > oldest);
+fn trim(state: &mut State) {
+    if let Some(oldest) = state.seen.values().min().copied() {
+        state.log.retain(|change| change.ts > oldest);
     }
 
-    let count = st.log.len();
+    let count = state.log.len();
 
     if count > MAX_LOG {
-        st.log.drain(..count - MAX_LOG);
+        state.log.drain(..count - MAX_LOG);
     }
 }
 

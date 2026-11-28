@@ -38,11 +38,11 @@ pub(crate) fn preview(worktree: &Worktree) -> Vec<Line<'static>> {
     }
 
     // the rule of the landed dirty count: 0 index write, 0 nested worktree, 0 temp file
-    let (_, st, _) = git(
+    let (_, style, _) = git(
         dir,
         &["--no-optional-locks", "status", "--porcelain", "--untracked-files=all"],
     );
-    let st: Vec<&str> = st
+    let style: Vec<&str> = style
         .lines()
         .filter(|line| crate::domain::landed::counts_as_dirty(line))
         .collect();
@@ -56,10 +56,10 @@ pub(crate) fn preview(worktree: &Worktree) -> Vec<Line<'static>> {
     };
 
     out.push(Line::styled(
-        format!("uncommitted: {} files", st.len()),
-        col(!st.is_empty()),
+        format!("uncommitted: {} files", style.len()),
+        col(!style.is_empty()),
     ));
-    out.extend(st.iter().take(15).map(|line| Line::raw(format!("  {line}"))));
+    out.extend(style.iter().take(15).map(|line| Line::raw(format!("  {line}"))));
 
     let rev = if !worktree.linked || worktree.branch == "(detached)" {
         "HEAD".to_string()
@@ -290,14 +290,14 @@ fn preview_task(thread: &crate::domain::threads::Thread, out: &mut Vec<Line<'sta
 
 fn teardown(worktree: &Worktree, out: &mut Vec<Line<'static>>, warn: Style) {
     if let Some(thread) = &worktree.thread
-        && let Some(st) = store::load(&thread.id)
-        && let Some((label, ok, output)) = crate::infra::worktree_setup::run_teardown(&st)
+        && let Some(style) = store::load(&thread.id)
+        && let Some((label, ok, output)) = crate::infra::worktree_setup::run_teardown(&style)
     {
-        let st = if ok { theme::muted() } else { warn };
+        let style = if ok { theme::muted() } else { warn };
 
         out.push(Line::styled(
             format!("  {label}: {}", if ok { "ran" } else { "failed" }),
-            st,
+            style,
         ));
 
         if !ok {

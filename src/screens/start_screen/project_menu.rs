@@ -137,8 +137,8 @@ impl App {
 
                 select_project_row(self, &rows, cursor, key.code == KeyCode::Enter);
             }
-            KeyCode::Backspace | KeyCode::Char('u' | 'w' | 'h') if { delete_from_query(key, &current, &mut query) } => {
-            }
+            KeyCode::Backspace | KeyCode::Char('u' | 'w' | 'h')
+                if { super::where_menu::delete_from_query(key, &current, &mut query) } => {}
             KeyCode::Char(character) if typed => query = Some(format!("{current}{character}")),
             _ => {}
         }
@@ -235,15 +235,6 @@ impl App {
         if let Some(project) = rows.get(j).filter(|&&i| i > 0).map(|&i| &all[i - 1]) {
             draw_project_brief(frame, bounds, area, &drawn, j, project);
         }
-    }
-}
-
-fn delete_from_query(key: KeyEvent, current: &str, query: &mut Option<String>) -> bool {
-    let mut text = current.to_owned();
-
-    crate::ui::textarea::delete_key(&mut text, &key) && {
-        *query = Some(text);
-        true
     }
 }
 

@@ -6,7 +6,7 @@
 
 use crate::engine::client::State;
 use std::collections::HashMap;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
@@ -47,7 +47,8 @@ pub(crate) struct Snap {
     limits: Vec<Limit>,
 }
 
-/// Context share (%) from which a cold cache earns a hint before the next message.
+/// Context share (%, weighted by size: `cache::weighted_share`) from which a cold cache earns a
+/// hint before the next message.
 const COLD_AT: u64 = 50;
 
 impl Snap {
@@ -56,7 +57,10 @@ impl Snap {
     pub(crate) fn cold(&self, names: &[String], now: u64) -> Vec<(String, u64, u64)> {
         self.agents
             .iter()
-            .filter(|agent| names.contains(&agent.name) && agent.ctx.unwrap_or_default() >= COLD_AT)
+            .filter(|agent| {
+                names.contains(&agent.name)
+                    && crate::domain::cache::weighted_share(agent.ctx.unwrap_or_default(), agent.ctx_tokens) >= COLD_AT
+            })
             .filter(|agent| {
                 agent.usage.last_turn > 0
                     && !crate::domain::cache::warm(&agent.usage.harness, agent.usage.last_turn, now)
@@ -145,29 +149,23 @@ pub(crate) struct Expanded {
     pub scroll: u16,
 }
 
-#[path = "cost_data.rs"]
 mod data;
 pub(crate) use data::snapshot;
 use data::{fetch, names, now};
 
-#[path = "cost_render.rs"]
 mod render;
 pub(crate) use render::{box_rows, draw_in, draw_last, expanded_rows, human, morphing};
 use render::{dither_bar, draw_at, until, window, window_bar};
 
-#[path = "cost_compact.rs"]
 mod compact;
 use compact::compact_lines;
 
-#[path = "cost_expanded.rs"]
 mod expanded;
 use expanded::expanded_lines;
 
-#[path = "cost_terminal.rs"]
 mod terminal;
 pub(crate) use terminal::run;
 
-#[path = "cost_detail.rs"]
 mod detail;
 
 #[cfg(test)]

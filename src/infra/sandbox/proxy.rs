@@ -9,30 +9,94 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::sync::Arc;
 
+/// Max. wait for a request head.
+const HEAD_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// Max. bytes of a request head.
 const HEAD_MAX: usize = 64 * 1024;
 
 /// The hosts the proxy lets through: `example.com` (that host), `*.example.com` (its sub
-/// hosts), `.example.com` (both). Empty: every host.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Allowlist(Vec<String>);
+/// hosts), `.example.com` (both). Empty, or `public`: every public host. A host on this machine
+/// or its network: only by name.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct Allowlist {
+    hosts: Vec<String>,
+    public: bool,
+}
+
+impl Default for Allowlist {
+    fn default() -> Self {
+        Allowlist::new(Vec::new())
+    }
+}
 
 impl Allowlist {
     pub(crate) fn new(hosts: impl IntoIterator<Item = String>) -> Allowlist {
-        Allowlist(
-            hosts
-                .into_iter()
-                .map(|host| host.trim().to_ascii_lowercase())
-                .filter(|host| !host.is_empty())
-                .collect(),
-        )
+        let hosts: Vec<String> = hosts
+            .into_iter()
+            .map(|host| host.trim().to_ascii_lowercase())
+            .filter(|host| !host.is_empty())
+            .collect();
+
+        Allowlist {
+            public: hosts.is_empty(),
+            hosts,
+        }
+    }
+
+    /// Every public host, and the local ones HOSTS names.
+    pub(crate) fn public(hosts: impl IntoIterator<Item = String>) -> Allowlist {
+        Allowlist {
+            public: true,
+            ..Allowlist::new(hosts)
+        }
     }
 
     pub(crate) fn allows(&self, host: &str) -> bool {
+        self.public || self.names(host)
+    }
+
+    /// HOST is on the list by name.
+    fn names(&self, host: &str) -> bool {
         let host = host.trim_end_matches('.').to_ascii_lowercase();
 
-        self.0.is_empty() || self.0.iter().any(|pattern| host_matches(pattern, &host))
+        self.hosts.iter().any(|pattern| host_matches(pattern, &host))
     }
+}
+
+/// ADDR is on this machine or its local network: loopback, private, link-local, unique local.
+/// Only a host the allowlist names reaches it (a sandbox's network is its own: its proxy must
+/// not hand it the owner's local database or another tool's service).
+fn local(addr: &std::net::SocketAddr) -> bool {
+    match addr.ip() {
+        std::net::IpAddr::V4(ip) => local_v4(ip),
+        std::net::IpAddr::V6(ip) => local_v6(ip),
+    }
+}
+
+/// Loopback, private, link-local, unspecified, CGNAT `100.64.0.0/10` (a tailnet's machines).
+fn local_v4(ip: std::net::Ipv4Addr) -> bool {
+    let [first, second, ..] = ip.octets();
+
+    ip.is_loopback()
+        || ip.is_private()
+        || ip.is_link_local()
+        || ip.is_unspecified()
+        || (first == 100 && second & 0xc0 == 64)
+}
+
+/// Loopback, unspecified, unique local, link-local; an IPv4 inside one (`::ffff:127.0.0.1`,
+/// NAT64 `64:ff9b::7f00:1`): as that IPv4.
+fn local_v6(ip: std::net::Ipv6Addr) -> bool {
+    let [high, second, .., third, fourth] = ip.segments();
+    let nat64 = (high == 0x64 && second == 0xff9b)
+        .then(|| std::net::Ipv4Addr::from((u32::from(third) << 16) | u32::from(fourth)));
+
+    ip.to_ipv4_mapped().or(nat64).is_some_and(local_v4)
+        || ip.is_loopback()
+        || ip.is_unspecified()
+        || ip.is_unique_local()
+        || ip.is_unicast_link_local()
 }
 
 fn host_matches(pattern: &str, host: &str) -> bool {
@@ -48,45 +112,39 @@ fn host_matches(pattern: &str, host: &str) -> bool {
 }
 
 /// A stream the proxy splices: TCP or Unix.
-trait Duplex: Read + Write + Send + Sized + 'static {
+pub(super) trait Duplex: Read + Write + Send + Sized + 'static {
     fn duplicate(&self) -> std::io::Result<Self>;
     fn close_write(&self);
+    fn read_timeout(&self, wait: Option<std::time::Duration>);
 }
 
-impl Duplex for TcpStream {
-    fn duplicate(&self) -> std::io::Result<Self> {
-        self.try_clone()
-    }
+macro_rules! duplex {
+    ($stream:ty) => {
+        impl Duplex for $stream {
+            fn duplicate(&self) -> std::io::Result<Self> {
+                self.try_clone()
+            }
 
-    fn close_write(&self) {
-        let _ = self.shutdown(Shutdown::Write);
-    }
+            fn close_write(&self) {
+                let _ = self.shutdown(Shutdown::Write);
+            }
+
+            fn read_timeout(&self, wait: Option<std::time::Duration>) {
+                let _ = self.set_read_timeout(wait);
+            }
+        }
+    };
 }
 
-impl Duplex for UnixStream {
-    fn duplicate(&self) -> std::io::Result<Self> {
-        self.try_clone()
-    }
-
-    fn close_write(&self) {
-        let _ = self.shutdown(Shutdown::Write);
-    }
-}
+duplex!(TcpStream);
+duplex!(UnixStream);
 
 /// The proxy on a Unix socket at PATH (an old socket file goes first), in its own thread.
 pub(crate) fn serve_unix(path: &Path, allow: Allowlist) -> std::io::Result<()> {
     let _ = std::fs::remove_file(path);
     let listener = UnixListener::bind(path)?;
-    let allow = Arc::new(allow);
 
-    std::thread::spawn(move || {
-        for conn in listener.incoming().flatten() {
-            let allow = allow.clone();
-
-            std::thread::spawn(move || handle(conn, &allow));
-        }
-    });
-
+    serve(listener, move |conn| handle(conn, &allow));
     Ok(())
 }
 
@@ -94,24 +152,81 @@ pub(crate) fn serve_unix(path: &Path, allow: Allowlist) -> std::io::Result<()> {
 pub(crate) fn serve_tcp(allow: Allowlist) -> std::io::Result<u16> {
     let listener = TcpListener::bind("127.0.0.1:0")?;
     let port = listener.local_addr()?.port();
-    let allow = Arc::new(allow);
 
-    std::thread::spawn(move || {
-        for conn in listener.incoming().flatten() {
-            let allow = allow.clone();
+    serve(listener, move |conn| handle(conn, &allow));
+    Ok(port)
+}
 
-            std::thread::spawn(move || handle(conn, &allow));
+/// A listener `serve` takes connections from: TCP or Unix.
+pub(super) trait Listener: Send + 'static {
+    type Conn: Duplex;
+
+    fn take(&self) -> Option<Self::Conn>;
+}
+
+/// Each connection of LISTENER, on a thread of its own, spliced with what CONNECT opens.
+pub(super) fn relay<Opened: Duplex>(
+    listener: impl Listener,
+    connect: impl Fn() -> Option<Opened> + Send + Sync + 'static,
+) {
+    serve(listener, move |conn| {
+        if let Some(other) = connect() {
+            splice(conn, other);
         }
     });
+}
 
-    Ok(port)
+/// The next connection of LISTENER: a failed accept (0 fd left, an aborted connection) is a
+/// pause, never the listener's end.
+fn accepted<L: Listener>(listener: &L) -> L::Conn {
+    loop {
+        if let Some(conn) = listener.take() {
+            return conn;
+        }
+
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
+macro_rules! listener {
+    ($listener:ty, $stream:ty) => {
+        impl Listener for $listener {
+            type Conn = $stream;
+
+            fn take(&self) -> Option<$stream> {
+                self.accept().ok().map(|(conn, _)| conn)
+            }
+        }
+    };
+}
+
+listener!(TcpListener, TcpStream);
+listener!(UnixListener, UnixStream);
+
+/// Each connection of LISTENER, to HANDLE on a thread of its own, for the process's life.
+pub(super) fn serve<L: Listener>(listener: L, handle: impl Fn(L::Conn) + Send + Sync + 'static) {
+    let handle = Arc::new(handle);
+
+    std::thread::spawn(move || {
+        loop {
+            let conn = accepted(&listener);
+            let handle = handle.clone();
+
+            std::thread::spawn(move || handle(conn));
+        }
+    });
 }
 
 /// 1 client connection: its request head, the target, then bytes both ways.
 fn handle(mut client: impl Duplex, allow: &Allowlist) {
+    // a client that never sends its head: its thread ends, never piles up in the host
+    client.read_timeout(Some(HEAD_WAIT));
+
     let Some((head, rest)) = read_head(&mut client) else {
         return;
     };
+
+    client.read_timeout(None);
 
     let Some(target) = Target::parse(&head) else {
         let _ = client.write_all(&reply(400, "codehead proxy: 0 target in the request\n"));
@@ -126,7 +241,19 @@ fn handle(mut client: impl Duplex, allow: &Allowlist) {
         return;
     }
 
-    let Ok(mut upstream) = TcpStream::connect((target.host.as_str(), target.port)) else {
+    // the addresses resolved once and checked: the connect goes to these, never a 2nd lookup
+    let addrs: Vec<std::net::SocketAddr> =
+        std::net::ToSocketAddrs::to_socket_addrs(&(target.host.as_str(), target.port))
+            .map_or_else(|_| Vec::new(), Iterator::collect);
+
+    if !allow.names(&target.host) && addrs.iter().any(local) {
+        let text = format!("codehead sandbox: {} is on this machine or its network\n", target.host);
+        let _ = client.write_all(&reply(403, &text));
+
+        return;
+    }
+
+    let Ok(mut upstream) = TcpStream::connect(&addrs[..]) else {
         let _ = client.write_all(&reply(
             502,
             &format!("codehead proxy: 0 connection to {}\n", target.host),
@@ -147,7 +274,7 @@ fn handle(mut client: impl Duplex, allow: &Allowlist) {
 }
 
 /// Bytes A → B in a thread, B → A here; each side's end closes the other's write half.
-fn splice(left: impl Duplex, right: impl Duplex) {
+pub(super) fn splice(left: impl Duplex, right: impl Duplex) {
     let (Ok(mut left_reader), Ok(mut right_reader)) = (left.duplicate(), right.duplicate()) else {
         return;
     };
@@ -168,11 +295,19 @@ fn splice(left: impl Duplex, right: impl Duplex) {
 }
 
 /// The request head (through the blank line) and the bytes read after it. None: 0 head.
-fn read_head(stream: &mut impl Read) -> Option<(Vec<u8>, Vec<u8>)> {
+fn read_head(stream: &mut impl Duplex) -> Option<(Vec<u8>, Vec<u8>)> {
     let mut buf = Vec::new();
     let mut chunk = [0_u8; 4096];
 
+    // 1 deadline for the whole head: a client sending 1 byte per pause never holds a thread long
+    let deadline = std::time::Instant::now() + HEAD_WAIT;
+
     loop {
+        let left = deadline
+            .checked_duration_since(std::time::Instant::now())
+            .filter(|left| !left.is_zero())?;
+
+        stream.read_timeout(Some(left));
         let count = stream.read(&mut chunk).ok().filter(|count| *count > 0)?;
 
         buf.extend_from_slice(&chunk[..count]);
@@ -252,38 +387,42 @@ fn reply(code: u16, text: &str) -> Vec<u8> {
     .into_bytes()
 }
 
-/// `codehead sandbox-bridge <socket> <port> -- <command…>`: inside a sandbox with 0 network,
-/// localhost:PORT → the proxy's Unix SOCKET; the command runs as a child, its exit code is the
-/// bridge's. Never returns.
+/// `codehead sandbox-bridge <socket> <port> [--publish …] -- <command…>`: inside a sandbox with
+/// its own network, localhost:PORT → the proxy's Unix SOCKET, the thread's published ports
+/// (`publish::Publish`) → localhost; the command runs as a child, its exit code is the bridge's.
+/// Never returns.
 pub(crate) fn bridge_main(args: &[String]) -> ! {
-    let (socket, port, command) = match args {
-        [socket, port, dashes, command @ ..] if dashes == "--" && !command.is_empty() => (socket, port, command),
-        _ => fail("usage: codehead sandbox-bridge <socket> <port> -- <command…>"),
+    let usage = "usage: codehead sandbox-bridge <socket> <port> [--publish <dir> <first> <count>] -- <command…>";
+
+    let [socket, port, rest @ ..] = args else { fail(usage) };
+
+    let (publish, rest) = match rest.split_at_checked(4) {
+        Some((head, tail)) if head[0] == "--publish" => (
+            Some(super::publish::Publish::parse(head).unwrap_or_else(|| fail(usage))),
+            tail,
+        ),
+        _ => (None, rest),
     };
+
+    let command = match rest {
+        [dashes, command @ ..] if dashes == "--" && !command.is_empty() => command,
+        _ => fail(usage),
+    };
+
+    if let Some(publish) = publish {
+        publish.serve_inside();
+    }
 
     let port: u16 = port.parse().unwrap_or_else(|_| fail("sandbox-bridge: bad port"));
     let listener =
         TcpListener::bind(("127.0.0.1", port)).unwrap_or_else(|error| fail(&format!("sandbox-bridge: {error}")));
     let socket = std::path::PathBuf::from(socket);
 
-    std::thread::spawn(move || {
-        for conn in listener.incoming().flatten() {
-            let socket = socket.clone();
-
-            std::thread::spawn(move || bridge(conn, &socket));
-        }
-    });
+    relay(listener, move || UnixStream::connect(&socket).ok());
 
     let status = std::process::Command::new(&command[0]).args(&command[1..]).status();
 
     std::process::exit(status.map_or(127, |status| status.code().unwrap_or(1)));
-}
-
-/// 1 connection of the bridge: CONN ↔ the proxy at SOCKET.
-fn bridge(conn: TcpStream, socket: &Path) {
-    if let Ok(proxy) = UnixStream::connect(socket) {
-        splice(conn, proxy);
-    }
 }
 
 fn fail(text: &str) -> ! {

@@ -93,18 +93,18 @@ fn up(id: &str, input: &Value) -> Result<Value, String> {
         serde_json::from_value(input["thread"].clone()).map_err(|error| format!("thread: {error}"))?;
     let clone = clone_dir(input["key"].as_str().unwrap_or_default())?;
     let branch = local.branch.clone().ok_or("the thread has 0 branch")?;
-    let wt = crate::engine::data_dir().join("worktrees").join(id);
+    let checkout = crate::engine::data_dir().join("worktrees").join(id);
 
-    code::add_worktree(&clone, &wt, &branch)?;
+    code::add_worktree(&clone, &checkout, &branch)?;
 
     // the forge refs the relay pushed: origin/main for the changes view's base
-    let _ = code::git(&wt, &["fetch", "-q", "origin"], &[]);
+    let _ = code::git(&checkout, &["fetch", "-q", "origin"], &[]);
 
     if store::load(id).is_none() {
         let port = crate::infra::worktree_setup::free_port(&store::all());
         let mut thread = records::for_box(
             &local,
-            &wt.display().to_string(),
+            &checkout.display().to_string(),
             &clone.display().to_string(),
             Some(port),
         );
@@ -114,13 +114,13 @@ fn up(id: &str, input: &Value) -> Result<Value, String> {
         let kind = if snapshot.is_some() { "resume" } else { "setup" };
 
         thread.setup_image = snapshot.map(String::from);
-        thread.setup = crate::infra::worktree_setup::script(&wt, kind).map(|_| "pending".into());
+        thread.setup = crate::infra::worktree_setup::script(&checkout, kind).map(|_| "pending".into());
         thread.save()?;
     }
 
     start_host(id)?;
 
-    Ok(json!({"socket": crate::engine::host::socket(id), "worktree": wt}))
+    Ok(json!({"socket": crate::engine::host::socket(id), "worktree": checkout}))
 }
 
 /// The thread's host on the box: its harnesses in the box's OS sandbox, its remote calls back

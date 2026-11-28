@@ -119,9 +119,8 @@ use crate::ui::mention::Mention;
 use crate::ui::textarea::{Outcome, TextArea};
 use crate::ui::theme;
 
-use header_labels::{
-    cards_w, effort_label, header_rows, hint_keys, home_label, input_width, tilde, title_case, to_width,
-};
+use crate::infra::paths::tilde;
+use header_labels::{cards_w, effort_label, header_rows, hint_keys, home_label, input_width, title_case, to_width};
 use outside::{open_url, run_outside, suspended};
 #[cfg(test)]
 pub(crate) use runtime::open_1st_frame;
@@ -297,6 +296,17 @@ const AGENT_MENU: [&str; 3] = ["flow", "remove", "replace with"];
 /// The 1st id of the menu's agent rows: 3 per agent (flow, remove, replace with).
 const AGENT_ITEMS: usize = 1000;
 
+/// When keys came: double presses (esc esc, ctrl+c ctrl+c), the focus rule of a new ask.
+#[derive(Default)]
+struct KeyTimes {
+    last_esc: Option<Instant>,
+    /// A 1st Esc armed an interrupt: it fires after `DOUBLE_ESC` unless a 2nd Esc means back.
+    esc_interrupt: Option<Instant>,
+    last_ctrl_c: Option<Instant>,
+    /// The last key press: a new ask takes the focus only after 1 s of 0 keys (and an empty prompt).
+    last_key: Option<Instant>,
+}
+
 struct View {
     id: String,
     title: String,
@@ -348,12 +358,7 @@ struct View {
     /// `> ship`: its row above the prompt (what runs, its output, how it ended).
     ship_row: crate::features::activity_rows::ship::ShipRow,
     started: Instant,
-    last_esc: Option<Instant>,
-    /// A 1st Esc armed an interrupt: it fires after `DOUBLE_ESC` unless a 2nd Esc means back.
-    esc_interrupt: Option<Instant>,
-    last_ctrl_c: Option<Instant>,
-    /// The last key press: a new ask takes the focus only after 1 s of 0 keys (and an empty prompt).
-    last_key: Option<Instant>,
+    keys: KeyTimes,
     exit: Exit,
     /// A menu click switched threads: the view ends with EXIT.
     mouse_exit: bool,

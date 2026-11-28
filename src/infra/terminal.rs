@@ -188,10 +188,10 @@ pub(crate) fn read_ready(wait: Duration) -> Result<Vec<(Event, Instant)>, String
             break;
         }
 
-        let ev = event::read().map_err(|error| error.to_string())?;
+        let logged = event::read().map_err(|error| error.to_string())?;
 
-        key_log(&ev);
-        out.push((ev, Instant::now()));
+        key_log(&logged);
+        out.push((logged, Instant::now()));
         wait = Duration::ZERO;
     }
 
@@ -200,14 +200,14 @@ pub(crate) fn read_ready(wait: Duration) -> Result<Vec<(Event, Instant)>, String
 
 /// $`CODEHEAD_KEYLOG=1`: each key event as 1 line in ~/.cache/codehead/keys.log (what the terminal
 /// sends for a key).
-fn key_log(ev: &Event) {
+fn key_log(event: &Event) {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
 
     if !*ON.get_or_init(|| std::env::var_os("CODEHEAD_KEYLOG").is_some_and(|value| !value.is_empty() && value != "0")) {
         return;
     }
 
-    let Event::Key(key) = ev else { return };
+    let Event::Key(key) = event else { return };
     let path = crate::infra::config::home().join(".cache/codehead/keys.log");
 
     if let Some(dir) = path.parent() {

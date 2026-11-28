@@ -251,7 +251,7 @@ pub(crate) fn update<T>(id: &str, change: impl FnOnce(&mut Ledger) -> T) -> T {
 
     // 0 lock (a read-only data dir): the write may race, the ledger stays readable
     let held = crate::engine::lock(&file.with_extension("lock"), true).ok();
-    let mut ledger = load(id).unwrap_or_default();
+    let mut ledger: Ledger = crate::engine::read_record(&file);
     let result = change(&mut ledger);
 
     save(&file, &ledger);

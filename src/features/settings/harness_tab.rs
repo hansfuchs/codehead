@@ -118,12 +118,7 @@ pub(crate) fn form(path: PathBuf) -> Form {
 }
 
 fn which(binary: &str) -> Option<String> {
-    let path = std::env::var_os("PATH")?;
-
-    std::env::split_paths(&path)
-        .map(|directory| directory.join(binary))
-        .find(|candidate| candidate.is_file())
-        .map(|found| found.display().to_string())
+    crate::infra::paths::which(binary).map(|found| found.display().to_string())
 }
 
 /// The placeholder of harness field KEY: what applies while it is empty.
@@ -143,7 +138,7 @@ pub(crate) fn default_of(key: &str) -> Option<String> {
 pub(crate) fn missing() -> Vec<(&'static str, &'static str)> {
     harnesses::ALL
         .iter()
-        .filter(|harness| !harnesses::on_path(harness.bin))
+        .filter(|harness| !crate::infra::paths::on_path(harness.bin))
         .map(|harness| (harness.label, harness.install))
         .collect()
 }

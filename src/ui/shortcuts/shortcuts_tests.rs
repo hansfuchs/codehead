@@ -39,26 +39,26 @@ fn the_dropdown_previews_the_name_and_tab_puts_the_text_in() {
     ])
     .unwrap();
     let mut pick = Pick::default();
-    let mut ta = TextArea::new(false, "");
+    let mut input = TextArea::new(false, "");
 
-    ta.set_text("go #re");
-    ta.move_end();
+    input.set_text("go #re");
+    input.move_end();
     let press = |code| KeyEvent::new(code, KeyModifiers::NONE);
 
     // ↓: the 2nd row's name in the text at once; the typed query keeps both rows
-    assert!(pick.key(press(KeyCode::Down), &mut ta));
-    assert_eq!(ta.text(), "go #review");
-    assert!(pick.key(press(KeyCode::Down), &mut ta));
-    assert_eq!(ta.text(), "go #rebase");
+    assert!(pick.key(press(KeyCode::Down), &mut input));
+    assert_eq!(input.text(), "go #review");
+    assert!(pick.key(press(KeyCode::Down), &mut input));
+    assert_eq!(input.text(), "go #rebase");
 
     // a name char: the typed query again, the char after it
-    assert!(!pick.key(press(KeyCode::Char('v')), &mut ta));
-    assert_eq!(ta.text(), "go #re");
+    assert!(!pick.key(press(KeyCode::Char('v')), &mut input));
+    assert_eq!(input.text(), "go #re");
 
-    ta.insert("v");
+    input.insert("v");
 
-    assert!(pick.key(press(KeyCode::Tab), &mut ta));
-    assert_eq!(ta.text(), "go review it\nall");
+    assert!(pick.key(press(KeyCode::Tab), &mut input));
+    assert_eq!(input.text(), "go review it\nall");
 
     let _ = std::fs::remove_file(path());
 }

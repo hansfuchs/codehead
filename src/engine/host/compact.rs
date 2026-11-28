@@ -58,7 +58,7 @@ impl Host {
             return Err("0 session".into());
         }
 
-        self.ensure(agent, "")?;
+        self.ensure(agent)?;
         let live = self.sessions.get_mut(agent).ok_or("0 session")?;
 
         if !live.session.compact(FOCUS)? {
@@ -176,7 +176,8 @@ fn thread_harness(agent: &str) -> String {
     super::roster::get(agent).map_or_default(|profile| profile.harness)
 }
 
-/// Per agent of thread ID: the context share (%) of its last turn end (0: unknown window).
+/// Per agent of thread ID: the context share (%) of its last turn end, weighted by its size
+/// (`cache::weighted_share`). 0: unknown window.
 pub(crate) fn context_shares(id: &str) -> std::collections::HashMap<String, u64> {
     let mut shares = std::collections::HashMap::new();
 
@@ -186,7 +187,10 @@ pub(crate) fn context_shares(id: &str) -> std::collections::HashMap<String, u64>
         };
 
         if *window > 0 {
-            shares.insert(agent.clone(), ctx * 100 / window);
+            shares.insert(
+                agent.clone(),
+                crate::domain::cache::weighted_share(ctx * 100 / window, *ctx),
+            );
         }
     }
 

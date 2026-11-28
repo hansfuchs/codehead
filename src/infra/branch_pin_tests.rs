@@ -28,17 +28,17 @@ fn a_pinned_worktree_switches_back_detached_and_rebase_pass_repo_hooks_run() {
         "git init -q -b main r && cd r && {cfg} && mkdir .hooks && printf '#!/bin/sh\\ntouch \"$(git rev-parse --git-dir)/pre-commit-ran\"\\n' > .hooks/pre-commit && chmod +x .hooks/pre-commit && git add .hooks && git commit -qm a && git config core.hooksPath .hooks && git branch feat && git commit -q --allow-empty -m b && git switch -q -c other"
     ));
     sh("cd r && git worktree add -q ../w feat");
-    let wt = base.join("w");
+    let work_tree = base.join("w");
 
-    pin(&wt, "feat").unwrap_or_else(|error| panic!("{error}"));
-    let branch = || crate::domain::threads::current_branch(&wt);
+    pin(&work_tree, "feat").unwrap_or_else(|error| panic!("{error}"));
+    let branch = || crate::domain::threads::current_branch(&work_tree);
 
     // a switch: back on feat, exit 1 (the `&&` chain stops), untracked files stay
     sh("cd w && echo u > u");
 
     assert!(!run("cd w && git checkout -q main && touch pulled"));
     assert_eq!(branch(), "feat");
-    assert!(wt.join("u").exists() && !wt.join("pulled").exists());
+    assert!(work_tree.join("u").exists() && !work_tree.join("pulled").exists());
     assert!(!run("cd w && git switch -q -c side"));
     assert_eq!(branch(), "feat");
 
@@ -52,9 +52,15 @@ fn a_pinned_worktree_switches_back_detached_and_rebase_pass_repo_hooks_run() {
     assert_eq!(branch(), "feat");
 
     // the repo's own hooks still run; the main checkout: 0 pin
-    let gitdir = PathBuf::from(git(&wt, &["rev-parse", "--absolute-git-dir"]).1.trim());
+    let gitdir = PathBuf::from(git(&work_tree, &["rev-parse", "--absolute-git-dir"]).1.trim());
 
     assert!(gitdir.join("pre-commit-ran").exists());
+
+    // a relative `core.hooksPath`: the main checkout's hook, never the agent's copy in the worktree
+    assert_eq!(
+        std::fs::read_link(gitdir.join("codehead-hooks/pre-commit")).unwrap(),
+        base.join("r/.hooks/pre-commit")
+    );
 
     pin(&base.join("r"), "other").unwrap();
     sh("cd r && git switch -q main");

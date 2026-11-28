@@ -385,6 +385,6 @@ use mouse_form::mouse_agent_form;
 #[cfg(test)]
 mod start_screen_mouse_tests;
 
-pub(crate) use crate::domain::fuzzy::fuzzy;
+pub(crate) use crate::domain::matcher::fuzzy;
 pub(crate) use crate::infra::paths::tilde;
 pub(crate) use crate::ui::keys::key_name;

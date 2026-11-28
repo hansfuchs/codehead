@@ -304,7 +304,7 @@ fn a_comment_opens_a_modal_and_the_prompt_keeps_its_draft() {
     view.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
 
     assert_eq!(view.panes.changes.comment_count(), 1);
-    assert!(!view.panes.changes.typing() && view.last_esc.is_none());
+    assert!(!view.panes.changes.typing() && view.keys.last_esc.is_none());
     assert_eq!(view.prompt.input.text(), "half a message");
 
     let _ = std::fs::remove_dir_all(crate::engine::store::thread_dir("commenttest-0000"));

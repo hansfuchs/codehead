@@ -73,7 +73,10 @@ fn hyperfine(
     swapped: bool,
     timeout: Duration,
 ) -> Result<String, String> {
-    let export = sides.root.join(format!("hyperfine-{}.json", std::process::id()));
+    // the bench writes its 2 sides and its export only: never the root's records or git
+    let out = sides.root.join("out");
+    let _ = std::fs::create_dir_all(&out);
+    let export = out.join(format!("hyperfine-{}.json", std::process::id()));
     let base = format!("cd {} && {cmd}", quoted(sides.base));
     let branch = format!("cd {} && {cmd}", quoted(sides.branch));
     let mut named = [("base", base), ("branch", branch)];
@@ -82,7 +85,8 @@ fn hyperfine(
         named.reverse();
     }
 
-    let mut command = crate::engine::checks::low_priority(sides.root, "hyperfine");
+    let writes = [sides.base.to_path_buf(), sides.branch.to_path_buf(), out];
+    let mut command = crate::engine::checks::low_priority_in(sides.root, &writes, "hyperfine");
 
     command
         .args([

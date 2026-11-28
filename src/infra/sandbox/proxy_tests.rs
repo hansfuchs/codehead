@@ -83,3 +83,34 @@ fn the_proxy_tunnels_to_an_allowed_host_and_refuses_the_rest() {
     assert!(head.starts_with("HTTP/1.1 200"), "{head}");
     assert!(denied.starts_with("HTTP/1.1 403"), "{denied}");
 }
+
+/// Every public host, but this machine's: loopback only by name (the owner's local database).
+#[test]
+fn a_public_list_refuses_this_machine_unless_named() {
+    let open = serve_tcp(Allowlist::public(Vec::new())).unwrap();
+    let named = serve_tcp(Allowlist::public(["127.0.0.1".to_string()])).unwrap();
+
+    let ask = |port: u16| {
+        let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+        let mut answer = String::new();
+
+        stream
+            .write_all(b"CONNECT 127.0.0.1:9 HTTP/1.1\r\nHost: 127.0.0.1:9\r\n\r\n")
+            .unwrap();
+        let _ = std::io::Read::read_to_string(&mut stream, &mut answer);
+
+        answer
+    };
+
+    assert!(ask(open).starts_with("HTTP/1.1 403"), "{}", ask(open));
+    assert!(!ask(named).starts_with("HTTP/1.1 403"));
+}
+
+#[test]
+fn local_addresses_include_tailnets_and_embedded_ipv4() {
+    let local = |text: &str| super::local(&format!("{text}:1").parse().unwrap());
+
+    assert!(local("127.0.0.1") && local("10.1.2.3") && local("100.100.1.1"));
+    assert!(local("[::ffff:127.0.0.1]") && local("[64:ff9b::7f00:1]") && local("[fd00::1]"));
+    assert!(!local("1.1.1.1") && !local("100.128.0.1") && !local("[2606:4700::1111]"));
+}

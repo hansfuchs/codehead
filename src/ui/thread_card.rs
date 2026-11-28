@@ -174,13 +174,13 @@ fn card_status(card: &Card, tick: usize) -> Vec<Span<'static>> {
             theme::fg(theme::pal().caution()),
         )]
     } else if let Some(land) = card.land.as_ref().filter(|_| card.shipped()) {
-        let st = if *land == crate::domain::landed::Land::Landed {
+        let style = if *land == crate::domain::landed::Land::Landed {
             theme::fg(theme::pal().success())
         } else {
             theme::muted()
         };
 
-        vec![Span::styled(format!("⇲ {}", land.badge()), st)]
+        vec![Span::styled(format!("⇲ {}", land.badge()), style)]
     } else if card.stale(crate::engine::now_ms()) {
         stale_status(card)
     } else if card.agents.live == 0 {

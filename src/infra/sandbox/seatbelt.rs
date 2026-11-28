@@ -1,10 +1,10 @@
 //! Seatbelt profile of a policy (`sandbox-exec -p`): reads allowed, writes denied, then the
-//! rules (parents first: in a profile the last match wins). A proxy endpoint: outbound network
-//! to localhost only.
+//! rules (parents first: in a profile the last match wins). 0 Apple Event, 0 Launch Services
+//! open. A proxy endpoint: outbound network to the proxy's port only.
 
 use std::fmt::Write as _;
 
-use super::{Network, Policy, Rule};
+use super::{Endpoint, Network, Policy, Rule};
 
 pub(super) fn profile(policy: &Policy) -> String {
     let mut out = String::from(
@@ -18,7 +18,7 @@ pub(super) fn profile(policy: &Policy) -> String {
 
         let line = match rule {
             Rule::Hide => format!("(deny file-read* file-write* (subpath {quoted}))"),
-            Rule::Write => format!("(allow file-read* file-write* (subpath {quoted}))"),
+            Rule::Write | Rule::Layered => format!("(allow file-read* file-write* (subpath {quoted}))"),
             Rule::Read => format!("(allow file-read* (subpath {quoted}))\n(deny file-write* (subpath {quoted}))"),
             Rule::Protect => format!("(deny file-write* (subpath {quoted}))"),
         };
@@ -26,11 +26,22 @@ pub(super) fn profile(policy: &Policy) -> String {
         let _ = writeln!(out, "{line}");
     }
 
-    if let Network::Proxy(_) = policy.network {
-        out.push_str(
+    // other apps run outside the sandbox: 0 Apple Event (`osascript … do script`), 0 Launch
+    // Services open (`open x.command`)
+    out.push_str("(deny appleevent-send)\n(deny lsopen)\n");
+
+    // strict: the proxy's port only (another localhost service would be a way around it)
+    if let Network::Proxy(endpoint) = &policy.network {
+        let port = match endpoint {
+            Endpoint::Tcp(port) => port.to_string(),
+            Endpoint::Unix(_) => "0".into(),
+        };
+
+        let _ = write!(
+            out,
             "(deny network-outbound)\n\
-             (allow network-outbound (remote ip \"localhost:*\"))\n\
-             (allow network-outbound (remote unix-socket))\n",
+             (allow network-outbound (remote ip \"localhost:{port}\"))\n\
+             (allow network-outbound (remote unix-socket))\n"
         );
     }
 

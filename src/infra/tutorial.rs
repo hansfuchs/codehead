@@ -20,16 +20,7 @@ pub(crate) fn mock_merged(repo: &Path) -> bool {
 
 /// git's output in REPO ("" on a fail).
 pub(crate) fn git_out(repo: &Path, args: &[&str]) -> String {
-    std::process::Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(args)
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .output()
-        .ok()
-        .filter(|output| output.status.success())
-        .map_or_default(|output| String::from_utf8_lossy(&output.stdout).into_owned())
+    crate::infra::git::stdout(repo, args).unwrap_or_default()
 }
 
 /// The 1st commit of REPO (the PR's base).

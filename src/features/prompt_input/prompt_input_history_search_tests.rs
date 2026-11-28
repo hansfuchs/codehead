@@ -51,7 +51,7 @@ fn out_of_shell_mode_closes() {
 
 #[test]
 fn fzf_ranks_when_present() {
-    if !crate::engine::harnesses::on_path("fzf") {
+    if !crate::infra::paths::on_path("fzf") {
         return;
     }
 

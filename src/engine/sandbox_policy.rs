@@ -4,84 +4,19 @@
 //! codehead's own files read only in every template. The mechanism: `infra::sandbox`.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
 
+use super::sandbox_paths::{
+    AUTOSTART, BUILT_LATER, CACHES, HARNESS_CREDENTIALS, HARNESS_PROGRAMS, JUDGED, PROGRAMS, RUNS_LATER,
+};
 use crate::domain::sandbox_access::{Access, Level, Template};
-use crate::infra::sandbox::{Allowlist, Backend, Endpoint, Network, Policy, Tier};
+use crate::infra::sandbox::{Backend, Network, Policy, Tier};
 
-/// Tool caches and stores under $HOME: builds and installs write there.
-const CACHES: [&str; 16] = [
-    ".cache",
-    ".cargo",
-    ".npm",
-    ".bun",
-    ".yarn",
-    ".pnpm-store",
-    ".local/share/pnpm",
-    ".local/share/uv",
-    ".local/share/mise",
-    ".local/state",
-    ".gradle",
-    ".m2",
-    "go",
-    ".deno",
-    ".nuget",
-    ".pub-cache",
-];
-
-/// Programs and configs inside the caches: read only (an agent that swaps `~/.cargo/bin/cargo`
-/// runs as the owner the next time).
-const PROGRAMS: [&str; 8] = [
-    ".cargo/bin",
-    ".cargo/env",
-    ".cargo/config.toml",
-    ".cargo/config",
-    ".bun/bin",
-    "go/bin",
-    ".local/share/pnpm/global",
-    ".local/share/mise/shims",
-];
-
-/// Files under $HOME that run as the owner later (shells, logins, git): read only with
-/// `open` (an agent that writes `~/.bashrc` runs at the owner's next shell).
-const AUTOSTART: [&str; 14] = [
-    ".bashrc",
-    ".bash_profile",
-    ".bash_login",
-    ".profile",
-    ".zshrc",
-    ".zshenv",
-    ".zprofile",
-    ".zlogin",
-    ".config/fish",
-    ".config/autostart",
-    ".config/systemd",
-    ".config/environment.d",
-    ".gitconfig",
-    ".config/git",
-];
-
-/// The harnesses' own API hosts: `network = "allow"` lets them through always.
-const HARNESS_HOSTS: [&str; 18] = [
-    ".anthropic.com",
-    ".claude.ai",
-    ".claude.com",
-    ".openai.com",
-    ".chatgpt.com",
-    ".opencode.ai",
-    ".cursor.com",
-    ".cursor.sh",
-    ".x.ai",
-    ".moonshot.ai",
-    ".moonshot.cn",
-    ".kimi.com",
-    ".ampcode.com",
-    ".sourcegraph.com",
-    ".devin.ai",
-    ".openrouter.ai",
-    ".nousresearch.com",
-    ".googleapis.com",
-];
+pub(crate) use super::sandbox_git::git_dirs;
+use super::sandbox_git::{ensure_guarded, git_guard, is_shared, submodule_guards};
+use super::sandbox_home::{claude_scripts, codex_home_programs, ensure_caches};
+pub(crate) use super::sandbox_network::open_proxy_port;
+use super::sandbox_network::{network, published};
 
 /// What the policy of a thread's harness is built from.
 #[derive(Clone, Debug, Default)]
@@ -103,6 +38,10 @@ pub(crate) struct Inputs {
     /// The owner's access of the thread (`sandbox_access::effective`).
     pub access: Access,
     pub network: Network,
+    /// The owner's session sockets and codehead's keys (`engine::auth`): hidden.
+    pub session: Vec<PathBuf>,
+    /// codehead's run dir (the host sockets): read only, also inside a hidden session dir.
+    pub run: Vec<PathBuf>,
 }
 
 /// The policy of INPUTS.
@@ -118,29 +57,32 @@ pub(crate) fn build(inputs: &Inputs) -> Policy {
     write.extend(inputs.state.iter().cloned());
     write.extend(under_home(&CACHES));
 
-    let mut hide = under_home(&crate::infra::sandbox::SECRETS);
-
-    hide.extend(env_files(inputs));
+    let mut hide = hidden(inputs);
 
     let mut protect = under_home(&PROGRAMS);
 
+    protect.extend(under_home(&HARNESS_PROGRAMS));
+    protect.extend(codex_home_programs());
+    protect.extend(claude_scripts(&home.join(".claude/settings.json"), home));
+
     protect.extend(inputs.codehead.iter().cloned());
 
-    for dir in &inputs.git_dirs {
-        protect.extend(["config", "config.worktree", "hooks"].map(|name| dir.join(name)));
-    }
+    // the git dirs' programs (config, hooks), and what names a git dir: a `.git` file or a
+    // `commondir` that points elsewhere gives host-side git another config
+    protect.extend(repo_guards(inputs));
 
     match template {
         Template::Open => {
             let others = others(inputs);
+            let repos: Vec<PathBuf> = own_repos(inputs).into_iter().chain(others.iter().cloned()).collect();
 
             // $HOME, and every known repo wherever it lies (/srv, /mnt …): the main checkout
             // of the thread's worktree too
             write.extend([home.clone(), inputs.worktrees.clone()]);
-            write.extend(own_repos(inputs));
-            write.extend(others.iter().cloned());
+            write.extend(repos.iter().cloned());
             protect.extend(under_home(&AUTOSTART));
             protect.extend(others.iter().flat_map(|repo| git_guard(repo)));
+            protect.extend(repos.iter().flat_map(|repo| RUNS_LATER.map(|name| repo.join(name))));
         }
         Template::Read => {}
         Template::Private => {
@@ -149,17 +91,140 @@ pub(crate) fn build(inputs: &Inputs) -> Policy {
         }
     }
 
+    let mut read = inputs.run.clone();
+
+    if let Network::Proxy(crate::infra::sandbox::Endpoint::Unix(socket)) = &inputs.network {
+        read.push(socket.clone());
+    }
+
     let mut policy = Policy {
         write,
         hide,
-        read: Vec::new(),
+        read,
         protect,
+        layered: under_home(&BUILT_LATER),
         network: inputs.network.clone(),
+        publish: None,
     };
 
     apply_rules(&inputs.access, &mut policy);
 
     policy
+}
+
+/// What INPUTS' sandbox never reads: secrets, `.env` files, the owner's session sockets, its
+/// sockets and key files anywhere in $HOME (never the sandbox's own), other harnesses' logins,
+/// other threads' proxies and published ports.
+fn hidden(inputs: &Inputs) -> Vec<PathBuf> {
+    let home = &inputs.home;
+    let mut hide: Vec<PathBuf> = crate::infra::sandbox::SECRETS
+        .iter()
+        .map(|name| home.join(name))
+        .collect();
+
+    // the sandbox's own checkouts and state only: another thread's worktree `.env` hides too
+    let keep: Vec<PathBuf> = inputs.checkouts.iter().chain(&inputs.state).cloned().collect();
+
+    hide.extend(env_files(inputs));
+    hide.extend(inputs.session.iter().cloned());
+    hide.extend(super::sandbox_home::home_secrets(home, &keep));
+    hide.extend(
+        HARNESS_CREDENTIALS
+            .iter()
+            .map(|name| home.join(name))
+            .filter(|login| !inputs.state.iter().any(|state| login.starts_with(state))),
+    );
+
+    hide.extend(
+        inputs.run.iter().flat_map(|run| {
+            [super::sandbox_network::PROXIES, super::sandbox_network::PORTS].map(|name| run.join(name))
+        }),
+    );
+
+    hide
+}
+
+/// What in the checkouts and their git dirs runs a program or names a rule outside the
+/// sandbox: read only.
+fn repo_guards(inputs: &Inputs) -> Vec<PathBuf> {
+    let mut protect = Vec::new();
+
+    // `codehead-hooks`, `codehead-branch`: a worktree's hooks dir and pinned branch
+    // (`infra::branch_pin`); `worktrees`: the other
+    // threads' git dirs in a shared one (the own one is a write path: it wins inside)
+    for dir in &inputs.git_dirs {
+        protect.extend(
+            [
+                "config",
+                "config.worktree",
+                "hooks",
+                "codehead-hooks",
+                "codehead-branch",
+                "commondir",
+                "gitdir",
+                "worktrees",
+            ]
+            .map(|name| dir.join(name)),
+        );
+        protect.extend(submodule_guards(dir));
+    }
+
+    let shared: Vec<&PathBuf> = inputs.git_dirs.iter().filter(|dir| is_shared(dir)).collect();
+    let main_checkout = inputs.checkouts.iter().any(|checkout| checkout.join(".git").is_dir());
+
+    for common in shared {
+        // remote-tracking refs: the Changes view, the checks and a new thread's base read
+        // `origin/*` (fetch, pull and push run in the host: the agent never writes them)
+        protect.extend([common.join("refs/remotes"), common.join(super::sandbox_git::ALTERNATES)]);
+
+        // the hooks dir host-side git runs: a `core.hooksPath` may name one in a written place
+        // (`.husky` of the main checkout under `open`, `~/.githooks`)
+        protect.extend(hooks_dirs(&inputs.checkouts, common));
+
+        // 0 checkout is the main one: the shared git dir's HEAD is the owner's (its branch)
+        if !main_checkout {
+            protect.push(common.join("HEAD"));
+        }
+    }
+
+    // the rules the agent is judged by: its checks, benches, flows (`thread checks` / `bench`
+    // write them through the host, never the agent itself)
+    for checkout in &inputs.checkouts {
+        // a worktree's `.git` file (a dir: the main checkout's own git dir, written by git)
+        if checkout.join(".git").is_file() {
+            protect.push(checkout.join(".git"));
+        }
+
+        // the dir too: a renamed `.codehead` would leave its read-only files behind
+        protect.push(checkout.join(".codehead"));
+        protect.extend(JUDGED.map(|name| checkout.join(".codehead").join(name)));
+        protect.extend(RUNS_LATER.map(|name| checkout.join(name)));
+    }
+
+    protect
+}
+
+/// The hooks dir host-side git runs for each of CHECKOUTS (COMMON: the shared git dir), and its
+/// parent when that lies in a checkout: husky's `.husky/_` runs `.husky/<hook>`.
+fn hooks_dirs(checkouts: &[PathBuf], common: &Path) -> Vec<PathBuf> {
+    let inside = |dir: &Path| {
+        checkouts
+            .iter()
+            .any(|checkout| dir.starts_with(checkout) && dir != checkout)
+    };
+
+    let hooks: Vec<PathBuf> = checkouts
+        .iter()
+        .map(|checkout| crate::infra::branch_pin::repo_hooks(checkout, common))
+        .collect();
+    let parents: Vec<PathBuf> = hooks
+        .iter()
+        .filter_map(|dir| dir.parent())
+        .filter(|parent| inside(parent))
+        .map(Path::to_path_buf)
+        .collect();
+
+    hooks.into_iter().chain(parents).collect()
 }
 
 /// The owner's rules of ACCESS on top of POLICY: a rule's path leaves the lists it is in, then
@@ -188,16 +253,18 @@ fn apply_rules(access: &Access, policy: &mut Policy) {
     }
 }
 
-/// The git config and hooks of the repo at DIR: read only (a hook runs at the owner's next git
-/// call, outside the sandbox).
-fn git_guard(dir: &Path) -> Vec<PathBuf> {
-    let git = dir.join(".git");
+/// The hidden session paths and the read-only run dir of a sandbox (`Inputs::session`, `run`).
+fn session_paths() -> (Vec<PathBuf>, Vec<PathBuf>) {
+    let mut session = crate::infra::sandbox::session_sockets();
 
-    if !git.is_dir() {
-        return Vec::new();
+    if let Ok(keys) = super::auth::ensure_keys_dir() {
+        session.push(keys);
     }
 
-    ["config", "hooks"].map(|name| git.join(name)).to_vec()
+    // the scratch dirs: another thread's side-job answer, a check's report
+    session.push(super::run_dir().join(crate::infra::paths::SCRATCH));
+
+    (session, vec![super::run_dir()])
 }
 
 /// codehead's own files: the settings, the agents, flows, thread records, the shims.
@@ -294,37 +361,6 @@ fn scan_env_files(dir: &Path, depth: usize, found: &mut Vec<PathBuf>) {
     }
 }
 
-/// The git dirs of the checkout DIR: the shared one and its own (a worktree's).
-pub(crate) fn git_dirs(dir: &Path) -> Vec<PathBuf> {
-    let Some(git) = crate::infra::pushlock::real_git() else {
-        return Vec::new();
-    };
-
-    let out = std::process::Command::new(git)
-        .current_dir(dir)
-        .args([
-            "rev-parse",
-            "--path-format=absolute",
-            "--git-common-dir",
-            "--absolute-git-dir",
-        ])
-        .stderr(std::process::Stdio::null())
-        .output();
-
-    let Some(out) = out.ok().filter(|out| out.status.success()) else {
-        return Vec::new();
-    };
-
-    let mut dirs: Vec<PathBuf> = String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .map(PathBuf::from)
-        .collect();
-
-    dirs.dedup();
-
-    dirs
-}
-
 /// The repos of the other threads and of the home repo's list, outside thread THREAD (the home
 /// repo itself stays: every agent reads its AGENTS.md).
 pub(crate) fn other_repos(thread: &str) -> Vec<PathBuf> {
@@ -365,10 +401,21 @@ pub(crate) fn of(
     let mut checkouts = vec![spec.dir.to_path_buf()];
 
     checkouts.extend(spec.extra.iter().cloned());
-    let git_dirs = checkouts.iter().flat_map(|dir| git_dirs(dir)).collect();
+    let git_dirs: Vec<PathBuf> = checkouts.iter().flat_map(|dir| git_dirs(dir)).collect();
+
+    ensure_guarded(&git_dirs, &checkouts);
+
+    ensure_caches(&home);
+
+    let (session, run) = session_paths();
     let state = state_dirs(&home, harness);
     let network = network(&backend, spec.thread, &settings);
     let repo = thread.as_ref().and_then(crate::domain::threads::repo_of_thread_store);
+
+    // a thread and its sub-threads share 1 port block: 1 ports dir per family
+    let block = thread
+        .as_ref()
+        .and_then(|thread| Some((thread.of.clone().unwrap_or_else(|| thread.id.clone()), thread.port?)));
     let own = thread.map_or_default(|thread| thread.access);
     let inputs = Inputs {
         home,
@@ -383,9 +430,18 @@ pub(crate) fn of(
             &own,
         ),
         network,
+        session,
+        run,
     };
 
-    Some((backend, build(&inputs)))
+    let mut policy = build(&inputs);
+
+    policy.publish = block.and_then(|(family, first)| published(&backend, &family, first, &policy.network));
+    policy
+        .write
+        .extend(policy.publish.iter().map(|publish| publish.dir.clone()));
+
+    Some((backend, policy))
 }
 
 /// The container of a harness in the checkout DIR of THREAD: its setup snapshot, else the
@@ -406,23 +462,52 @@ fn container_of(
     Some(container::Container { engine, image })
 }
 
-/// The sandbox of the checks codehead runs in DIR (the ledger): writes in DIR, its git dirs,
-/// temp and caches, reads the rest (template `read`, the owner's rules on top); secrets
-/// hidden; network on (a test run fetches). None: off.
-pub(crate) fn for_checks(dir: &Path) -> Option<(Backend, Policy)> {
+/// The sandbox of the checks codehead runs in DIR (the ledger, the benches): writes in WRITES
+/// (DIR; a bench: its 2 sides and its output dir), temp and caches, reads the rest (template
+/// `read`, the owner's rules on top); secrets hidden; the network of the agents (a test run
+/// fetches; strict: through the proxy). Their git (a `.git` dir or file, the shared git dir)
+/// stays read only: a check is the agent's code, a moved ref or a hook there would reach the
+/// owner's next git call. Ok(None): off. Err: on, but 0 OS sandbox here (the agent wrote the
+/// checks: they never run unsandboxed).
+pub(crate) fn for_checks(dir: &Path, writes: &[PathBuf]) -> Result<Option<(Backend, Policy)>, String> {
+    read_only(dir, writes, Vec::new())
+}
+
+/// The sandbox of a side job (a review, a commit message) of HARNESS in DIR: the checks' with 0
+/// write in DIR (WRITES only: its answer file), the harness's state written. The agent wrote
+/// DIR: a project plugin or hook there (`.opencode/plugin`, `opencode.json`) runs when the
+/// harness starts.
+pub(crate) fn for_side_job(
+    dir: &Path,
+    harness: &crate::engine::harnesses::Harness,
+    writes: &[PathBuf],
+) -> Result<Option<(Backend, Policy)>, String> {
+    read_only(dir, writes, state_dirs(&crate::infra::config::home(), harness))
+}
+
+/// The `read` template in DIR: writes in WRITES and STATE, temp and caches (`for_checks`).
+fn read_only(dir: &Path, writes: &[PathBuf], state: Vec<PathBuf>) -> Result<Option<(Backend, Policy)>, String> {
     let settings = crate::infra::config::sandbox();
 
     if settings.tier == "off" {
-        return None;
+        return Ok(None);
     }
 
-    let backend = crate::infra::sandbox::backend().ok()?;
-    let checkouts = vec![dir.to_path_buf()];
+    // tests: the checks' own logic, also where bwrap is there but cannot start (inside another
+    // sandbox); the sandbox proofs run on their own (`sandbox_policy_tests`)
+    if cfg!(test) {
+        return Ok(None);
+    }
+
+    let backend = crate::infra::sandbox::backend()?;
+
+    let network = network(&backend, "checks", &settings);
+    let (session, run) = session_paths();
     let inputs = Inputs {
         home: crate::infra::config::home(),
-        git_dirs: git_dirs(dir),
-        checkouts,
-        state: Vec::new(),
+        git_dirs: Vec::new(),
+        checkouts: writes.to_vec(),
+        state,
         others: Vec::new(),
         worktrees: super::data_dir().join("worktrees"),
         codehead: codehead_files(),
@@ -433,10 +518,17 @@ pub(crate) fn for_checks(dir: &Path) -> Option<(Backend, Policy)> {
                 rules: Vec::new(),
             },
         ),
-        network: Network::On,
+        network,
+        session,
+        run,
     };
+    let mut policy = build(&inputs);
 
-    Some((backend, build(&inputs)))
+    policy
+        .protect
+        .extend(writes.iter().map(|checkout| checkout.join(".git")));
+
+    Ok(Some((backend, policy)))
 }
 
 /// HARNESS's state dirs under HOME, made when missing (a file: only when there).
@@ -457,127 +549,19 @@ fn state_dirs(home: &Path, harness: &crate::engine::harnesses::Harness) -> Vec<P
     dirs
 }
 
-/// The network of a sandbox: on, or (`network = "allow"`) the proxy of this host, started once.
-fn network(backend: &Backend, thread: &str, settings: &crate::infra::config::Sandbox) -> Network {
-    if !settings.strict {
-        return Network::On;
-    }
+/// The path a tool OUTPUT says the sandbox refused (`/x: Read-only file system`, `cannot
+/// open '/x': Permission denied`). None: 0 such refusal.
+pub(crate) fn blocked_path(output: &str) -> Option<String> {
+    static PATTERN: OnceLock<regex::Regex> = OnceLock::new();
 
-    let allow = Allowlist::new(
-        settings
-            .allow
-            .iter()
-            .cloned()
-            .chain(HARNESS_HOSTS.iter().map(|host| (*host).to_string())),
-    );
+    let pattern = PATTERN.get_or_init(|| {
+        regex::Regex::new(
+            r"'?((?:/|~/)[^\s:'\x22]+)'?: (?:Read-only file system|Permission denied|Operation not permitted)",
+        )
+        .expect("valid pattern")
+    });
 
-    match backend {
-        Backend::Bwrap(_) => {
-            let socket = super::run_dir().join(format!("{thread}.proxy"));
-
-            started(&format!("unix:{}", socket.display()), || {
-                crate::infra::sandbox::serve_unix(&socket, allow.clone()).map(|()| Endpoint::Unix(socket.clone()))
-            })
-        }
-        Backend::Seatbelt(_) | Backend::Container(_) => started("tcp", || {
-            crate::infra::sandbox::serve_tcp(allow.clone()).map(Endpoint::Tcp)
-        }),
-    }
-    .map_or(Network::On, Network::Proxy)
-}
-
-/// A proxy of this process with an allow-all list on localhost: Claude Code's own sandbox
-/// sends its traffic there with `network = "on"`.
-pub(crate) fn open_proxy_port() -> Option<u16> {
-    match started("open", || {
-        crate::infra::sandbox::serve_tcp(Allowlist::default()).map(Endpoint::Tcp)
-    }) {
-        Some(Endpoint::Tcp(port)) => Some(port),
-        _ => None,
-    }
-}
-
-/// The endpoint of the proxy KEY of this process: START runs once per key.
-fn started(key: &str, start: impl FnOnce() -> std::io::Result<Endpoint>) -> Option<Endpoint> {
-    static PROXIES: OnceLock<Mutex<Vec<(String, Endpoint)>>> = OnceLock::new();
-    let mut proxies = PROXIES.get_or_init(Mutex::default).lock().ok()?;
-
-    if let Some((_, endpoint)) = proxies.iter().find(|(name, _)| name == key) {
-        return Some(endpoint.clone());
-    }
-
-    let endpoint = start().ok()?;
-
-    proxies.push((key.to_string(), endpoint.clone()));
-
-    Some(endpoint)
-}
-
-/// Codex's own sandbox for AGENT; CONFINED: in codehead's OS sandbox. Off only with
-/// `sandbox = "off"` (the setting or the agent's file), or inside Seatbelt (macOS refuses a
-/// sandbox inside a sandbox).
-pub(crate) fn codex_sandbox(agent: &crate::engine::roster::Agent, confined: bool) -> &'static str {
-    let nested_refused = confined && matches!(crate::infra::sandbox::backend(), Ok(Backend::Seatbelt(_)));
-    let off = crate::infra::config::sandbox().tier == "off" || agent.sandbox.as_deref() == Some("off");
-
-    if agent.mode == "plan" {
-        "read-only"
-    } else if off || nested_refused {
-        "danger-full-access"
-    } else {
-        "workspace-write"
-    }
-}
-
-/// Codex's `sandbox_workspace_write`: the cwd and EXTRA checkouts, the git dirs, caches
-/// (POLICY's write paths, when confined), network on (codehead's sandbox sets the network).
-pub(crate) fn codex_workspace(policy: Option<&Policy>, extra: &[PathBuf]) -> serde_json::Value {
-    let roots: Vec<String> = policy
-        .map_or(extra, |policy| policy.write.as_slice())
-        .iter()
-        .filter(|path| path.exists())
-        .map(|path| path.display().to_string())
-        .collect();
-
-    serde_json::json!({"writable_roots": roots, "network_access": true})
-}
-
-/// Claude Code's own sandbox (`--settings`) inside POLICY: on with `failIfUnavailable` where
-/// it can start (Linux: bwrap + socat; macOS refuses a sandbox inside Seatbelt). Its traffic
-/// goes to codehead's proxy, its Bash may reach the host socket (the git and gh shims).
-pub(crate) fn claude_sandbox(policy: &Policy) -> Option<serde_json::Value> {
-    let bwrap = matches!(crate::infra::sandbox::backend(), Ok(Backend::Bwrap(_)));
-
-    if !bwrap || crate::infra::sandbox::on_path("socat").is_none() {
-        return None;
-    }
-
-    let port = crate::infra::sandbox::proxy_port(&policy.network).or_else(open_proxy_port)?;
-
-    Some(claude_settings(policy, port))
-}
-
-/// Claude Code's `--settings` of its own sandbox in POLICY, its traffic to the proxy at PORT.
-pub(crate) fn claude_settings(policy: &Policy, port: u16) -> serde_json::Value {
-    let paths = |list: &[PathBuf]| -> Vec<String> {
-        list.iter()
-            .filter(|path| path.exists())
-            .map(|path| path.display().to_string())
-            .collect()
-    };
-
-    serde_json::json!({"sandbox": {
-        "enabled": true,
-        "failIfUnavailable": true,
-        "autoAllowBashIfSandboxed": true,
-        "filesystem": {
-            "allowWrite": paths(&policy.write),
-            "denyRead": paths(&policy.hide),
-            "denyWrite": paths(&[policy.protect.as_slice(), policy.read.as_slice()].concat()),
-            "allowRead": paths(&[policy.read.as_slice(), &[super::run_dir()]].concat()),
-        },
-        "network": {"httpProxyPort": port, "allowAllUnixSockets": true},
-    }})
+    pattern.captures(output).map(|found| found[1].to_string())
 }
 
 #[cfg(test)]

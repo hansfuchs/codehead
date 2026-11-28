@@ -26,25 +26,25 @@ pub(crate) struct Preview {
 
 impl Preview {
     /// TA holds the preview: its start and the text typed before it. None: 0 preview.
-    pub(crate) fn typed(&self, ta: &crate::ui::textarea::TextArea) -> Option<(crate::ui::textarea::Pos, String)> {
+    pub(crate) fn typed(&self, input: &crate::ui::textarea::TextArea) -> Option<(crate::ui::textarea::Pos, String)> {
         let at = self.at?;
 
-        (ta.since(at)? == self.shown).then(|| (at, self.typed.clone()))
+        (input.since(at)? == self.shown).then(|| (at, self.typed.clone()))
     }
 
     /// TEXT into TA from AT to the cursor (in place of TYPED, the query, or the last preview).
     pub(crate) fn show(
         &mut self,
-        ta: &mut crate::ui::textarea::TextArea,
+        input: &mut crate::ui::textarea::TextArea,
         at: crate::ui::textarea::Pos,
         typed: &str,
         text: &str,
     ) {
-        if self.typed(ta).is_none() {
+        if self.typed(input).is_none() {
             self.typed = typed.to_string();
         }
 
-        ta.replace_to_cursor(at, text);
+        input.replace_to_cursor(at, text);
         self.at = Some(at);
         self.shown = text.to_string();
     }
@@ -55,12 +55,12 @@ impl Preview {
 
     /// A key that goes on with the query (a filter char): the typed text back in place of the
     /// preview (the key then types after it). True: a preview was in the text.
-    pub(crate) fn revert(&mut self, ta: &mut crate::ui::textarea::TextArea) -> bool {
-        let Some((at, typed)) = self.typed(ta) else {
+    pub(crate) fn revert(&mut self, input: &mut crate::ui::textarea::TextArea) -> bool {
+        let Some((at, typed)) = self.typed(input) else {
             return false;
         };
 
-        ta.replace_to_cursor(at, &typed);
+        input.replace_to_cursor(at, &typed);
         self.at = None;
         true
     }
@@ -84,6 +84,26 @@ pub(crate) fn fit(offset: usize, cursor: usize, len: usize, shown: usize) -> usi
     } else {
         off
     }
+}
+
+/// The side of AVOID (the prompt box) a dropdown for column X takes inside BOUNDS: above it when
+/// that side has `up_rows` rows or more room than below. (above, the room on that side, the anchor).
+pub(crate) fn beside(bounds: Rect, avoid: Rect, x: u16, up_rows: u16) -> (bool, Rect, Rect) {
+    let above = Rect {
+        height: avoid.y.saturating_sub(bounds.y).min(bounds.height),
+        ..bounds
+    };
+    let below_y = avoid.bottom().clamp(bounds.y, bounds.bottom());
+    let below = Rect {
+        y: below_y,
+        height: bounds.bottom() - below_y,
+        ..bounds
+    };
+    let up = above.height >= up_rows || above.height >= below.height;
+    let anchor_y = if up { avoid.y } else { avoid.bottom().saturating_sub(1) };
+    let anchor = Rect::new(x, anchor_y, 1, 1);
+
+    (up, if up { above } else { below }, anchor)
 }
 
 /// Area of a dropdown of ROWS rows (max. `MAX_ROWS` in view) and width W at ANCHOR, inside BOUNDS.
@@ -236,18 +256,18 @@ pub(crate) fn frame(frame: &mut Frame, area: Rect, label: &str, note: &str, stat
 
 fn frame_buf(frame: &mut Frame<'_>, area: Rect, up: bool, down: bool, inner: Rect) {
     let x = area.right() - 1;
-    let st = theme::accent_bold().bg(theme::pal().on_accent);
+    let style = theme::accent_bold().bg(theme::pal().on_accent);
     let buf = frame.buffer_mut();
 
     if up && down && inner.height == 1 {
-        buf[(x, inner.y)].set_symbol("↕").set_style(st);
+        buf[(x, inner.y)].set_symbol("↕").set_style(style);
     } else {
         if up {
-            buf[(x, inner.y)].set_symbol("▲").set_style(st);
+            buf[(x, inner.y)].set_symbol("▲").set_style(style);
         }
 
         if down {
-            buf[(x, inner.bottom() - 1)].set_symbol("▼").set_style(st);
+            buf[(x, inner.bottom() - 1)].set_symbol("▼").set_style(style);
         }
     }
 }
@@ -348,15 +368,15 @@ fn draw_list_row(
         height: 1,
         ..inner
     };
-    let hl = j == cur;
+    let highlighted = j == cur;
 
-    let st = if hl {
+    let style = if highlighted {
         theme::pill().add_modifier(Modifier::BOLD)
     } else {
         Style::default().fg(theme::pal().text)
     };
 
-    let dim = if hl { theme::pill() } else { theme::muted() };
+    let dim = if highlighted { theme::pill() } else { theme::muted() };
     let mark = if it.now { "● " } else { "  " };
 
     // the detail: max. half the row, a long path keeps its end (`worktree …/end`)
@@ -382,7 +402,20 @@ fn draw_list_row(
         it.detail.clone()
     };
 
-    draw_list_text(frame, out, j, it, &(detail), RowStyles { row, hl, st, dim, mark });
+    draw_list_text(
+        frame,
+        out,
+        j,
+        it,
+        &(detail),
+        RowStyles {
+            row,
+            highlighted,
+            style,
+            dim,
+            mark,
+        },
+    );
 }
 
 fn draw_list_text(
@@ -393,7 +426,13 @@ fn draw_list_text(
     detail: &String,
     settings: RowStyles<'_>,
 ) {
-    let RowStyles { row, hl, st, dim, mark } = settings;
+    let RowStyles {
+        row,
+        highlighted,
+        style,
+        dim,
+        mark,
+    } = settings;
 
     let room = (row.width as usize).saturating_sub(detail.width() + 6);
 
@@ -405,22 +444,22 @@ fn draw_list_text(
 
     let pad = room.saturating_sub(text.width());
 
-    let hit = if hl {
-        st.add_modifier(Modifier::UNDERLINED)
+    let hit = if highlighted {
+        style.add_modifier(Modifier::UNDERLINED)
     } else {
-        st.fg(theme::pal().accent)
+        style.fg(theme::pal().accent)
     };
 
-    let mut spans = vec![Span::styled(format!(" {mark}"), st)];
+    let mut spans = vec![Span::styled(format!(" {mark}"), style)];
 
-    spans.extend(crate::ui::fuzzy::spans(&text, &it.marks, st, hit));
+    spans.extend(crate::ui::fuzzy::spans(&text, &it.marks, style, hit));
     spans.extend([
-        Span::styled(" ".repeat(pad + 1), st),
+        Span::styled(" ".repeat(pad + 1), style),
         Span::styled(format!("{detail} "), dim),
     ]);
     let line = Line::from(spans);
 
-    frame.render_widget(Paragraph::new(line).style(st), row);
+    frame.render_widget(Paragraph::new(line).style(style), row);
     out.push((row, j));
 }
 
@@ -452,8 +491,8 @@ fn beside_column(parent: Rect, stack: Rect, bounds: Rect, width: u16) -> Option<
 #[derive(Clone, Copy)]
 struct RowStyles<'context> {
     row: Rect,
-    hl: bool,
-    st: Style,
+    highlighted: bool,
+    style: Style,
     dim: Style,
     mark: &'context str,
 }

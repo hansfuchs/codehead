@@ -104,7 +104,7 @@ fn assert_ide_picker(root: &PathBuf, alpha: &PathBuf, beta: &PathBuf, mut view: 
     view.menu_action(crate::screens::quick_menu::Action::Command(2));
     view.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
 
-    assert!(view.ide.ide_pick.is_none() && view.last_esc.is_none());
+    assert!(view.ide.ide_pick.is_none() && view.keys.last_esc.is_none());
 
     let _ = std::fs::remove_dir_all(store::thread_dir(&thread.id));
     let _ = std::fs::remove_dir_all(root);

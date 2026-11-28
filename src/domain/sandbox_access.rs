@@ -42,9 +42,10 @@ impl Level {
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Template {
     /// Read + write everywhere.
-    #[default]
     Open,
-    /// Read everywhere, write in the thread's checkouts.
+    /// Read everywhere, write in the thread's checkouts (the default: an agent that writes all
+    /// of $HOME finds a way to run code as the owner in a path 0 list names).
+    #[default]
     Read,
     /// Other repos and worktrees hidden, write in the thread's checkouts.
     Private,
@@ -55,8 +56,8 @@ impl Template {
 
     pub(crate) fn parse(text: &str) -> Option<Template> {
         match text.trim() {
-            "" | "open" => Some(Template::Open),
-            "read" => Some(Template::Read),
+            "open" => Some(Template::Open),
+            "" | "read" => Some(Template::Read),
             "private" => Some(Template::Private),
             _ => None,
         }

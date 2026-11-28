@@ -155,10 +155,7 @@ fn a_commit_leaves_open_a_comment_whose_last_owner_reply_names_an_agent() {
         text: "thanks".into(),
         ..Default::default()
     });
-    let dir = std::env::temp_dir().join(format!("codehead-waits-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::infra::fixture::temp_dir("waits");
 
     assert!(
         Command::new("git")

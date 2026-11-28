@@ -1,16 +1,16 @@
 //! Side jobs on the 2 CLIs with a 1-shot mode of their own: `claude -p`, `codex exec`.
 
-use std::process::{Command, Stdio};
+use crate::engine::harnesses::Harness;
 
-use super::{Answer, Ask};
+use super::{Answer, Ask, TIMEOUT};
 
 /// Read-only tools of a Claude Code side job.
 const READ_TOOLS: &str = "Read,Grep,Glob";
 
 /// `claude -p`: 0 settings, 0 MCP, 0 session file; the schema as `--json-schema`.
-pub(super) fn claude(model: Option<&str>, ask: &Ask) -> Result<Answer, String> {
+pub(super) fn claude(harness: &Harness, model: Option<&str>, ask: &Ask) -> Result<Answer, String> {
     let tools = if ask.tools { READ_TOOLS } else { "" };
-    let mut command = Command::new("claude");
+    let mut command = super::command(harness, "claude", ask.dir, &[])?;
 
     command.current_dir(ask.dir).args(["-p", "--tools", tools]);
 
@@ -36,12 +36,13 @@ pub(super) fn claude(model: Option<&str>, ask: &Ask) -> Result<Answer, String> {
         command.args(["--json-schema", &schema.to_string()]);
     }
 
-    let out = command
-        .arg(ask.prompt)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
+    // the prompt (a thread's log: maybe tokens) on stdin: 0 argv `ps` shows, 0 E2BIG
+    let out = crate::infra::process::run(command, Some(ask.prompt.as_bytes()), TIMEOUT)
         .map_err(|error| format!("claude: {error}"))?;
+
+    if out.timed_out {
+        return Err(format!("claude: 0 answer in {} min", TIMEOUT.as_secs() / 60));
+    }
 
     claude_answer(&String::from_utf8_lossy(&out.stdout), ask.schema.is_some())
 }
@@ -68,21 +69,30 @@ pub(super) fn claude_answer(out: &str, structured: bool) -> Result<Answer, Strin
     }
 }
 
-/// `codex exec` in a read-only sandbox; the schema as `--output-schema`; its last message.
-pub(super) fn codex(model: Option<&str>, ask: &Ask) -> Result<String, String> {
-    let tmp = std::env::temp_dir().join(format!(
-        "codehead-side-{}-{}",
-        std::process::id(),
-        crate::engine::new_id()
-    ));
+/// Codex's own sandbox in the side jobs' one: read only; inside Seatbelt none (macOS refuses a
+/// sandbox in a sandbox), codehead's read-only one stays. codehead's off: Codex's own.
+fn nested_sandbox() -> &'static str {
+    let seatbelt = matches!(
+        crate::infra::sandbox::backend(),
+        Ok(crate::infra::sandbox::Backend::Seatbelt(_))
+    );
 
-    std::fs::create_dir_all(&tmp).map_err(|error| format!("codex: {error}"))?;
+    if seatbelt && crate::infra::config::sandbox().tier != "off" {
+        "danger-full-access"
+    } else {
+        "read-only"
+    }
+}
+
+/// `codex exec` in a read-only sandbox; the schema as `--output-schema`; its last message.
+pub(super) fn codex(harness: &Harness, model: Option<&str>, ask: &Ask) -> Result<String, String> {
+    let tmp = crate::infra::paths::Scratch::new("side").map_err(|error| format!("codex: {error}"))?;
     let last = tmp.join("last.txt");
-    let mut command = Command::new("codex");
+    let mut command = super::command(harness, "codex", ask.dir, &[tmp.to_path_buf()])?;
 
     command
         .current_dir(ask.dir)
-        .args(["exec", "--skip-git-repo-check", "--sandbox", "read-only"]);
+        .args(["exec", "--skip-git-repo-check", "--sandbox", nested_sandbox()]);
 
     if let Some(schema) = ask.schema {
         let file = tmp.join("schema.json");
@@ -95,21 +105,20 @@ pub(super) fn codex(model: Option<&str>, ask: &Ask) -> Result<String, String> {
         command.args(["-m", model]);
     }
 
-    let status = command
-        .arg("--output-last-message")
-        .arg(&last)
-        .arg(format!("{}\n\n{}", ask.system, ask.prompt))
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
+    // `-`: the prompt from stdin (0 argv `ps` shows, 0 E2BIG)
+    command.arg("--output-last-message").arg(&last).arg("-");
+    let prompt = format!("{}\n\n{}", ask.system, ask.prompt);
+    let status = crate::infra::process::run(command, Some(prompt.as_bytes()), TIMEOUT)
         .map_err(|error| format!("codex: {error}"));
     let text = std::fs::read_to_string(&last).unwrap_or_default();
-    let _ = std::fs::remove_dir_all(&tmp);
     let status = status?;
 
     if !status.success() && text.trim().is_empty() {
-        return Err(format!("codex exited with {status}"));
+        return Err(if status.timed_out {
+            format!("codex: 0 answer in {} min", TIMEOUT.as_secs() / 60)
+        } else {
+            format!("codex exited with {:?}", status.code)
+        });
     }
 
     Ok(text)

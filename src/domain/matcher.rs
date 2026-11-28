@@ -1,3 +1,11 @@
+/// QUERY's words (whitespace apart) each a match in TEXT (`word`): their summed score. The 1
+/// fuzzy score of codehead: every list ranks the same. None: a word matches 0.
+pub(crate) fn fuzzy(query: &str, text: &str) -> Option<i64> {
+    query
+        .split_whitespace()
+        .try_fold(0, |sum, term| word(term, text).map(|(points, _)| sum + points))
+}
+
 /// Score of 1 query word in TEXT (higher: better) and the matched char positions. None: 0 match.
 pub(crate) fn word(query: &str, text: &str) -> Option<(i64, Vec<usize>)> {
     if query.is_empty() {

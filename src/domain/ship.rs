@@ -5,13 +5,17 @@
 
 use std::fmt::Write as _;
 use std::path::Path;
-use std::process::{Command, Stdio};
 
 use crate::domain::ship_status::{self, End, Step};
 use crate::engine::store::{self, Kind};
 
+/// A ship check's deadline.
+const CHECK_MAX: std::time::Duration = std::time::Duration::from_mins(30);
 /// Max. chars of a failed check's digest (the agent gets it as its message).
 const DIGEST_MAX: usize = 4000;
+
+/// A check's output kept for the digest, at most.
+const OUTPUT_KEEP: usize = 1 << 20;
 /// Last lines of a failed check's output kept in its digest (the summary line sits there).
 const TAIL_LINES: usize = 15;
 /// Max. chars of the thread's why in the message prompt.
@@ -154,32 +158,26 @@ fn run_steps(dir: &Path, id: &str) -> Result<Prepared, String> {
     Ok(Prepared::Message(message))
 }
 
-/// COMMAND in DIR, stdout + stderr line by line into ID's ship row. True: it passed; its output.
+/// COMMAND in DIR, stdout + stderr line by line into ID's ship row, in the OS sandbox of the
+/// checks (the agent wrote the worktree's justfile), at most `CHECK_MAX`. True: it passed; its
+/// output.
 fn run_check(dir: &Path, id: &str, command: &[String]) -> Result<(bool, String), String> {
-    let name = command.join(" ");
-    let (reader, writer) = std::io::pipe().map_err(|error| format!("{name}: {error}"))?;
-    let stderr = writer.try_clone().map_err(|error| format!("{name}: {error}"))?;
+    let mut sandboxed = crate::engine::checks::low_priority(dir, &command[0]);
+    let row = id.to_string();
 
-    let mut child = Command::new(&command[0])
-        .args(&command[1..])
-        .current_dir(dir)
-        .stdin(Stdio::null())
-        .stdout(writer)
-        .stderr(stderr)
-        .spawn()
-        .map_err(|error| format!("{name}: {error}"))?;
+    sandboxed.args(&command[1..]);
+    let (exit, _, output) =
+        crate::infra::process::run_lines(sandboxed, CHECK_MAX, move |reader| stream_lines(reader, &row))
+            .map_err(|error| format!("{}: {error}", command.join(" ")))?;
 
-    let mut output = String::new();
+    Ok((exit == Some(0), output))
+}
 
-    for line in std::io::BufRead::lines(std::io::BufReader::new(reader)).map_while(Result::ok) {
-        ship_status::output(id, &line);
-        output.push_str(&line);
-        output.push('\n');
-    }
-
-    let status = child.wait().map_err(|error| format!("{name}: {error}"))?;
-
-    Ok((status.success(), output))
+/// READER's lines into ship row ID as they come (bytes: a non-UTF-8 line never ends it).
+fn stream_lines(reader: std::io::PipeReader, id: &str) -> String {
+    crate::infra::process::tail_lines(reader, OUTPUT_KEEP, |line| {
+        ship_status::output(id, line.trim_end_matches('\n'));
+    })
 }
 
 /// The message for the agent after a failed check: the failures, the ask to fix them.

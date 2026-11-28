@@ -207,7 +207,8 @@ fn draw_note(frame: &mut Frame, row: Rect, note: &Note, cur: bool, tw: usize) {
 fn mark_selected_seen(panel: &mut Panel, count: usize) -> Pick {
     let note = panel.notes.remove(panel.cursor.min(count - 1));
 
-    mark_seen(&note.thread, note.ts);
+    // this note only: the thread's other notes (a pending ask) stay
+    dismiss(&note);
     panel.cursor = panel.cursor.min(panel.notes.len().saturating_sub(1));
 
     if panel.notes.is_empty() {

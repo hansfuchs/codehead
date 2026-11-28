@@ -22,10 +22,7 @@ fn the_subcommand_comes_after_the_git_options() {
 
 #[test]
 fn one_holder_at_a_time_a_dead_one_frees_the_lock() {
-    let dir = std::env::temp_dir().join(format!("codehead-pushlock-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::infra::fixture::temp_dir("pushlock");
 
     let guard = acquire_in(&dir, "GIGAS", std::process::id()).unwrap();
 
@@ -36,17 +33,24 @@ fn one_holder_at_a_time_a_dead_one_frees_the_lock() {
 
     assert!(held_in(&dir).is_none());
 
-    // a holder that ended (pid of a finished child): its lock goes at the next look
-    let mut child = Command::new("true").spawn().unwrap();
-    let pid = child.id();
-
-    child.wait().unwrap();
-    let stale = acquire_in(&dir, "ADA", pid).unwrap();
-
-    std::mem::forget(stale);
+    // a holder that crashed: its text stays, its flock went with its process
+    std::fs::write(dir.join(FILE), r#"{"pid": 1, "by": "ADA", "at": 0}"#).unwrap();
 
     assert!(held_in(&dir).is_none());
     assert!(acquire_in(&dir, "you", std::process::id()).is_ok());
+
+    // a holder in another process: held until that process ends
+    let mut other = Command::new("flock").arg(dir.join(FILE)).args(["sleep", "2"]).spawn();
+
+    if let Ok(child) = &mut other {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+
+        assert!(acquire_in(&dir, "you", std::process::id()).is_err());
+
+        child.wait().unwrap();
+
+        assert!(acquire_in(&dir, "you", std::process::id()).is_ok());
+    }
 
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -1,22 +1,14 @@
 //! After an agent turn that changed the worktree: the checks run in the background (1 run per
 //! thread at a time; turns during a run → 1 more run after it), branch first, then the base.
 
-use std::collections::HashMap;
 use std::path::Path;
-use std::sync::Mutex;
 use std::time::Duration;
 
 use super::ledger::{self, Ledger};
 use super::{Config, Kind, Run, State, base, gate, run, security};
 
-/// Threads with a run under way in this process → another run is due after it.
-static RUNNING: Mutex<Option<HashMap<String, bool>>> = Mutex::new(None);
-
-fn with<T>(apply: impl FnOnce(&mut HashMap<String, bool>) -> T) -> T {
-    let mut guard = RUNNING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-
-    apply(guard.get_or_insert_with(HashMap::new))
-}
+/// Threads with a check run under way in this process.
+static RUNNING: crate::engine::runs::Runs = crate::engine::runs::Runs::new();
 
 /// An agent turn of thread ID ended in DIR: the checks run when the worktree moved since the
 /// ledger's last run.
@@ -29,53 +21,18 @@ pub(crate) fn after_turn(id: &str, dir: &Path) {
         return;
     }
 
-    let claimed = with(|running| {
-        if let Some(again) = running.get_mut(id) {
-            *again = true;
-            return false;
-        }
+    let (thread, dir) = (id.to_string(), dir.to_path_buf());
+    let mut last = None;
 
-        running.insert(id.to_string(), false);
-        true
+    // a round per tree: a turn during a run, on a tree since, runs once more
+    RUNNING.start(id, Vec::new(), move |_| {
+        let Some(now) = crate::engine::edits::tree(&dir).filter(|now| last.as_ref() != Some(now)) else {
+            return;
+        };
+
+        check_all(&thread, &dir, &now);
+        last = Some(now);
     });
-
-    if !claimed {
-        return;
-    }
-
-    let (id, dir) = (id.to_string(), dir.to_path_buf());
-
-    std::thread::spawn(move || run_until_settled(&id, &dir, tree));
-}
-
-fn run_until_settled(id: &str, dir: &Path, mut tree: String) {
-    loop {
-        check_all(id, dir, &tree);
-
-        let again = take_again(id);
-
-        match crate::engine::edits::tree(dir) {
-            Some(now) if again && now != tree => tree = now,
-            _ => break,
-        }
-    }
-
-    with(|running| running.remove(id));
-}
-
-/// A turn came during thread ID's run: true, the flag cleared. Else its entry goes.
-fn take_again(id: &str) -> bool {
-    with(|running| {
-        let again = running.get(id).copied().unwrap_or_default();
-
-        if !again {
-            running.remove(id);
-            return false;
-        }
-
-        running.insert(id.to_string(), false);
-        true
-    })
 }
 
 /// Every check of thread ID on tree TREE of DIR, then the base; the ledger after each.
@@ -214,14 +171,8 @@ fn deps_run(dir: &Path, base: &str, changed: &[String], previous: &Ledger) -> Ru
 /// Paths that differ from BASE (deleted ones too) + untracked files, repo-relative.
 pub(crate) fn changed_files(dir: &Path, base: &str) -> Vec<String> {
     let lines = |args: &[&str]| -> Vec<String> {
-        std::process::Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(args)
-            .stdin(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .output()
-            .map_or_default(|output| String::from_utf8_lossy(&output.stdout).into_owned())
+        crate::infra::git::stdout(dir, args)
+            .unwrap_or_default()
             .split(['\n', '\0'])
             .filter(|line| !line.is_empty())
             .map(String::from)

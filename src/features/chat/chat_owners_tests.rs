@@ -5,7 +5,7 @@ fn owner_messages_have_a_copy_button_in_both_looks() {
     let mut thread = Thread::default();
     let msg = "fix **the deploy**\nsecond line";
 
-    thread.push(&ev(
+    thread.push(&event_of(
         None,
         Kind::Prompt {
             from: "owner".into(),
@@ -49,7 +49,7 @@ fn owner_messages_have_a_copy_button_in_both_looks() {
 fn owner_messages_render_markdown_in_both_looks() {
     let mut thread = Thread::default();
 
-    thread.push(&ev(
+    thread.push(&event_of(
         None,
         Kind::Prompt {
             from: "owner".into(),

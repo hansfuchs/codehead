@@ -1,6 +1,5 @@
 [
   {
-    "group": "core",
     "name": "send",
     "description": "Message agents. They see only what you send; the owner sees all. An agent not on the thread joins it.",
     "inputSchema": {
@@ -16,13 +15,11 @@
     }
   },
   {
-    "group": "core",
     "name": "agents",
     "description": "Every agent: name, harness/model, mode, on this thread or not.",
     "inputSchema": {"type": "object", "properties": {}}
   },
   {
-    "group": "core",
     "name": "thread",
     "description": "op status: report at a turn's end. blocked: you cannot go on (why in note). review: a step is done, the next waits for the owner. done: the whole task is done (never for working). op title: name the thread `area: outcome` + its worktree's branch `<kind>/<area>-<slug>` after your 1st turn's work and when the work changes direction; an owner-written title stays. op checks: confirm the repo's check commands into .codehead/checks.toml once (`checks`; \"\" = 0 such check); 0 `checks`: the candidates. op bench: confirm the repo's benches into .codehead/bench.toml (`bench` = {name: {cmd, build, paths, metric}}, a name → null removes it; {} = 0 bench); 0 `bench`: the candidates. A new bench for a perf-relevant change: only after the owner's yes.",
     "inputSchema": {
@@ -42,7 +39,6 @@
     }
   },
   {
-    "group": "projects",
     "name": "projects",
     "description": "Assign the thread to 0..n existing projects of its repo (slugs of the system prompt's Projects list). Never invent one. Owner-picked projects stay.",
     "inputSchema": {
@@ -52,7 +48,6 @@
     }
   },
   {
-    "group": "review",
     "name": "review",
     "description": "Review comments on lines of the changes (the owner's changes view). op comment: only when the owner asks (1 per finding). op list: id, file, line, severity, author, state, text, replies. op resolve: addressed (fixed, or why not), 1-line note; state open re-opens. op reply: answer on a comment; `@name` in text sends it to that agent.",
     "inputSchema": {
@@ -84,7 +79,6 @@
     }
   },
   {
-    "group": "flow",
     "name": "flow",
     "description": "op step: the current step of your flow is done (its `Done when` holds); returns the next step or a gate. op suggest: the task changed kind, propose another flow to the owner; go on until the owner switches.",
     "inputSchema": {
@@ -101,7 +95,6 @@
     }
   },
   {
-    "group": "stash",
     "name": "stash",
     "description": "Entries of the owner's stash, only when codehead asks. op name: 2-6 words on what the lines do. op restored: the entry's lines are back in the worktree (patch applied, conflicts settled).",
     "inputSchema": {
@@ -115,7 +108,6 @@
     }
   },
   {
-    "group": "lineage",
     "name": "thread_read",
     "description": "Ask the logs of earlier threads instead of guessing or re-reading files: a cheap model answers from them. Default: every other thread of this thread's chain (handoffs, branches). id: another thread, only when the owner names it.",
     "inputSchema": {
@@ -128,7 +120,6 @@
     }
   },
   {
-    "group": "spawn",
     "name": "thread_create",
     "description": "Write a new thread as a draft: a task that needs its own thread (a follow-up, a side task). 0 thread starts: the owner starts it from the new tab's drafts, with this thread as context. Tell the owner.",
     "inputSchema": {
@@ -143,7 +134,6 @@
     }
   },
   {
-    "group": "workers",
     "name": "workers",
     "description": "Read-only workers: 1-6 briefs run in parallel on a cheap model with only Read/Grep/Glob, in the thread's checkout. Each report: answers as path:line + exact quote, checked by codehead (`checked` = quote found there), not-found with what was searched, files read. Use for wide reading (10+ files); you write the code.",
     "inputSchema": {
@@ -167,7 +157,6 @@
     }
   },
   {
-    "group": "workers",
     "name": "repo_map",
     "description": "Map of the thread's checkout: 1 line per tracked file with its top-level symbols (universal-ctags), files with the most symbols first. Read it before a grep walk.",
     "inputSchema": {

@@ -28,14 +28,17 @@ impl View {
             all_thoughts: self.stream.all_thoughts,
         };
 
-        self.stream.drawn = chat::draw(
+        // the last frame's rows: its earlier turns stay, only the current one is drawn
+        let previous = std::mem::take(&mut self.stream.drawn);
+
+        self.stream.drawn = chat::draw_reusing(
             &self.thread,
-            self.stream.look,
-            area.width,
+            (self.stream.look, area.width),
             &self.colors_now(),
             &self.agents.harness_of,
             &fold,
             &self.ask,
+            previous,
         );
         self.thread.items.truncate(logged);
         self.stream.dirty = false;
@@ -50,9 +53,7 @@ impl View {
 }
 
 fn append_live_text(view: &mut View) {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since_epoch| since_epoch.as_millis() as u64);
+    let now = crate::engine::now_ms();
 
     for (agent, text) in &view.stream.live {
         view.thread.items.push(chat::Item::Text {

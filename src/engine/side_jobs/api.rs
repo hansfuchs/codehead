@@ -5,7 +5,7 @@
 
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 use serde_json::{Value, json};
 
@@ -29,7 +29,7 @@ pub(super) fn ask(endpoint: &str, model: &str, ask: &Ask) -> Result<String, Stri
         command.arg("-H").arg(format!("@{}", file.display()));
     }
 
-    let result = post(&mut command, &body);
+    let result = post(command, &body);
 
     if let Some(file) = header {
         let _ = std::fs::remove_file(file);
@@ -57,29 +57,10 @@ pub(super) fn body(model: &str, ask: &Ask) -> Value {
     body
 }
 
-fn post(command: &mut Command, body: &str) -> Result<String, String> {
-    let mut child = command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|error| format!("curl: {error}"))?;
-
-    if let Some(mut stdin) = child.stdin.take() {
-        stdin
-            .write_all(body.as_bytes())
-            .map_err(|error| format!("curl: {error}"))?;
-    }
-
-    let out = child.wait_with_output().map_err(|error| format!("curl: {error}"))?;
-
-    if !out.status.success() {
-        let error = String::from_utf8_lossy(&out.stderr);
-
-        return Err(error.lines().next().unwrap_or("curl failed").to_string());
-    }
-
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+fn post(command: Command, body: &str) -> Result<String, String> {
+    crate::infra::process::run(command, Some(body.as_bytes()), super::TIMEOUT)
+        .map_err(|error| format!("curl: {error}"))?
+        .text("curl", super::TIMEOUT)
 }
 
 /// The answer text in response OUT, or the server's error.
@@ -108,11 +89,10 @@ fn key_file(endpoint: &str) -> Result<Option<std::path::PathBuf>, String> {
         return Ok(None);
     };
 
-    let file = std::env::temp_dir().join(format!(
-        "codehead-key-{}-{}",
-        std::process::id(),
-        crate::engine::new_id()
-    ));
+    // the keys dir: hidden in every sandbox (the shared temp dir: an agent there reads it)
+    let file = crate::engine::auth::ensure_keys_dir()
+        .map_err(|error| format!("key file: {error}"))?
+        .join(format!("api-{}", crate::engine::new_id()));
     let mut handle = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)

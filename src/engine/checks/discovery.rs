@@ -153,7 +153,7 @@ fn package_scripts(dir: &Path, found: &mut Vec<Candidate>) {
         return;
     };
 
-    let manager = package_manager(dir);
+    let manager = node_manager(dir);
     let scripts = package["scripts"].as_object().cloned().unwrap_or_default();
 
     for (kind, wanted) in SCRIPTS {
@@ -170,18 +170,14 @@ fn package_scripts(dir: &Path, found: &mut Vec<Candidate>) {
     }
 
     if dir.join("tsconfig.json").is_file() {
-        let exec = match manager {
-            "pnpm" => "pnpm exec",
-            "yarn" => "yarn",
-            "bun" => "bunx",
-            _ => "npx",
-        };
+        let exec = node_exec(manager);
 
         push(found, Kind::Types, format!("{exec} tsc --noEmit"), "tsconfig.json");
     }
 }
 
-fn package_manager(dir: &Path) -> &'static str {
+/// The Node package manager of DIR, by its lockfile (npm without one).
+pub(crate) fn node_manager(dir: &Path) -> &'static str {
     [
         ("bun.lock", "bun"),
         ("bun.lockb", "bun"),
@@ -191,6 +187,16 @@ fn package_manager(dir: &Path) -> &'static str {
     .into_iter()
     .find(|(lockfile, _)| dir.join(lockfile).is_file())
     .map_or("npm", |(_, manager)| manager)
+}
+
+/// How MANAGER runs a package's binary.
+pub(crate) fn node_exec(manager: &str) -> &'static str {
+    match manager {
+        "pnpm" => "pnpm exec",
+        "yarn" => "yarn",
+        "bun" => "bunx",
+        _ => "npx",
+    }
 }
 
 /// Single-line `run:` commands of GitHub workflows and `- cmd` lines of `.gitlab-ci.yml`.

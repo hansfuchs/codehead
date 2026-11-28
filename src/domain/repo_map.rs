@@ -5,9 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Stdio};
 
 /// Default chars of a map (~1k tokens).
 pub(crate) const BUDGET: usize = 4000;
@@ -81,26 +79,40 @@ pub(crate) fn render(files: &BTreeMap<String, Vec<String>>, budget: usize) -> St
     text
 }
 
-/// The map of DIR's tracked files, max. BUDGET chars (blocking).
+/// The map of DIR's tracked files, max. BUDGET chars (blocking). ctags runs in the checks'
+/// sandbox (the agent wrote DIR: a symlink to a key there, a `.ctags.d` regex that prints every
+/// line), on regular files only, with 0 option file and 0 file name read as an option.
 pub(crate) fn build(dir: &Path, budget: usize) -> Result<String, String> {
-    let tracked = crate::domain::changes::git(dir, &["ls-files"])?;
-    let mut child = Command::new("ctags")
-        .current_dir(dir)
-        .args(["--output-format=json", "--fields=+nKZ", "-f", "-", "-L", "-"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|error| format!("ctags: {error} · install universal-ctags for the repo map"))?;
+    let staged = crate::domain::changes::git(dir, &["ls-files", "-s", "-z"])?;
+    let files: Vec<&str> = staged
+        .split('\0')
+        .filter_map(|entry| entry.split_once('\t'))
+        .filter(|(meta, name)| (meta.starts_with("100644") || meta.starts_with("100755")) && !name.starts_with('-'))
+        .map(|(_, name)| name)
+        .collect();
+    let files = files.join("\n");
+    let mut command = crate::engine::checks::low_priority_in(dir, &[], "ctags");
 
-    if let Some(mut stdin) = child.stdin.take() {
-        stdin.write_all(tracked.as_bytes()).map_err(|error| error.to_string())?;
-    }
+    command.args([
+        "--options=NONE",
+        "--links=no",
+        "--output-format=json",
+        "--fields=+nKZ",
+        "-f",
+        "-",
+        "-L",
+        "-",
+    ]);
 
-    let out = child.wait_with_output().map_err(|error| error.to_string())?;
+    let tags = crate::infra::process::run(command, Some(files.as_bytes()), CTAGS_MAX)
+        .and_then(|out| out.text("ctags", CTAGS_MAX))
+        .map_err(|error| format!("{error} · install universal-ctags for the repo map"))?;
 
-    Ok(render(&symbols(&String::from_utf8_lossy(&out.stdout)), budget))
+    Ok(render(&symbols(&tags), budget))
 }
+
+/// A repo map's ctags run: its deadline.
+const CTAGS_MAX: std::time::Duration = std::time::Duration::from_mins(2);
 
 #[cfg(test)]
 #[path = "repo_map_tests.rs"]

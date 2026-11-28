@@ -294,17 +294,11 @@ fn list_names(names: &[String]) -> String {
 #[path = "flows_tests.rs"]
 mod tests;
 
-#[path = "flows_draw.rs"]
 mod draw;
-#[path = "flows_draw_helpers.rs"]
 mod draw_helpers;
-#[path = "flows_key.rs"]
 mod key;
-#[path = "flows_key_helpers.rs"]
 mod key_helpers;
-#[path = "flows_mouse.rs"]
 mod mouse;
-#[path = "flows_updates.rs"]
 mod updates;
 
 mod storage;

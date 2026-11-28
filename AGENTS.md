@@ -28,6 +28,7 @@ Folders:
 - 1 folder per feature or screen. `mod.rs` holds its public surface (`pub(crate) use`). Other files private where possible.
 - module names: snake_case, full words (`context_menu`, not `ctxmenu`).
 - `mod.rs` style only: never `foo.rs` next to `foo/` (clippy `self_named_module_files`).
+- a module is its file in its folder: `#[path]` only attaches a test file (tidy `paths`).
 
 ## Code
 

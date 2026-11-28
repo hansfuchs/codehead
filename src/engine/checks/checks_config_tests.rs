@@ -1,17 +1,8 @@
 use super::*;
 
-fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("codehead-checks-config-{name}-{}", std::process::id()));
-
-    let _ = std::fs::remove_dir_all(&dir);
-
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
 #[test]
 fn saved_config_loads_back_with_empty_kinds() {
-    let dir = temp_dir("roundtrip");
+    let dir = crate::infra::fixture::temp_dir("checks-config-roundtrip");
     let mut config = Config {
         timeout: 12,
         ..Config::default()
@@ -35,7 +26,7 @@ fn saved_config_loads_back_with_empty_kinds() {
 
 #[test]
 fn missing_file_is_none_and_broken_file_is_an_error() {
-    let dir = temp_dir("missing");
+    let dir = crate::infra::fixture::temp_dir("checks-config-missing");
 
     assert!(load(&dir).is_none());
 
@@ -49,7 +40,7 @@ fn missing_file_is_none_and_broken_file_is_an_error() {
 
 #[test]
 fn quotes_in_commands_survive() {
-    let dir = temp_dir("quotes");
+    let dir = crate::infra::fixture::temp_dir("checks-config-quotes");
     let mut config = Config::default();
 
     config.set(Kind::Format, r#"test -z "$(gofmt -l .)""#);

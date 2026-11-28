@@ -16,6 +16,9 @@ const MAX_WORKERS: usize = 6;
 const QUOTE_SLACK: usize = 3;
 /// Max. chars of 1 rendered report (the agent carries it for the rest of its session).
 const REPORT_MAX: usize = 8000;
+/// Max. chars of all reports of 1 split together: 6 workers never add 48k chars to every
+/// later turn of the agent; each report gets its share.
+const REPORTS_MAX: usize = 16_000;
 
 const SYSTEM: &str = "You are a read-only code explorer for a coding agent. Answer the brief's questions from the files, nothing else. \
 Rules: 1 answer per place (a 2nd place: a 2nd answer). `at` is `path:line` (path relative to the working directory). \
@@ -225,12 +228,13 @@ pub(crate) fn run_all(dir: &Path, briefs: &Value) -> Result<String, String> {
             .collect()
     });
 
+    let share = (REPORTS_MAX / briefs.len().max(1)).min(REPORT_MAX);
     let parts: Vec<String> = briefs
         .iter()
         .zip(reports)
         .enumerate()
         .map(|(i, (brief, report))| match report {
-            Ok(report) => render(i + 1, brief, &report, dir),
+            Ok(report) => render(i + 1, brief, &report, dir).chars().take(share).collect(),
             Err(error) => format!("## Worker {}: {}\n- failed: {error}\n", i + 1, brief.objective),
         })
         .collect();

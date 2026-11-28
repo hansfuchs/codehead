@@ -57,6 +57,7 @@ const first = clips[0];
       aria-label={first.text}></video>
   </div>
   <div class="demo-foot">
+    <button class="demo-toggle label" id="demo-toggle" type="button" aria-pressed="false">pause</button>
     <p class="muted" id="demo-text">{first.text}</p>
   </div>
 </section>}
@@ -70,6 +71,7 @@ const first = clips[0];
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let at = 0;
     let raf = 0;
+    let held = false;
     // the playing tab fills left to right with the clip's progress
     const tick = () => {
       const bar = tabs[at].querySelector('.demo-progress');
@@ -89,9 +91,11 @@ const first = clips[0];
       video.src = `/demo/${id}.mp4`;
       video.setAttribute('aria-label', b.dataset.text);
       text.textContent = b.dataset.text;
-      if (play) video.play().catch(() => {});
+      if (play && !held) video.play().catch(() => {});
     };
+    const toggle = document.getElementById('demo-toggle');
     if (still) {
+      toggle?.remove();
       video.controls = true;
       tabs.forEach((b, i) => b.addEventListener('click', () => show(i, false)));
       return;
@@ -100,8 +104,16 @@ const first = clips[0];
     video.addEventListener('ended', () => show(at + 1, true));
     tabs.forEach((b, i) => b.addEventListener('click', () => show(i, true)));
     // play while in view only
+    // pause / play: a paused player stays paused when it scrolls back into view
+    toggle?.addEventListener('click', () => {
+      held = !held;
+      toggle.textContent = held ? 'play' : 'pause';
+      toggle.setAttribute('aria-pressed', String(held));
+      if (held) video.pause();
+      else video.play().catch(() => {});
+    });
     new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) {
+      if (e.isIntersecting && !held) {
         video.play().catch(() => {});
         cancelAnimationFrame(raf);
         raf = requestAnimationFrame(tick);

@@ -27,7 +27,7 @@ impl View {
             return false;
         }
 
-        self.last_key = Some(Instant::now());
+        self.keys.last_key = Some(Instant::now());
         self.merge_state.merge.touch();
 
         if self.menu.is_none() && self.stream.flash.take().is_some() {

@@ -1,0 +1,391 @@
+//! Settings: ~/.config/codehead.toml ($`CODEHEAD_CONFIG` overrides the path); with a home repo that
+//! has its codehead dir also `<home>/codehead/settings.toml` (shared) and
+//! `<home>/codehead/devices/<device>.toml` (this device). Per key: env var first, then the files
+//! (device, shared, codehead.toml), then the built-in default.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::OnceLock;
+use std::sync::RwLock;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct File {
+    pub notes: Option<String>,
+    /// Home repo: a git repo with AGENTS.md (steering, notes, other repos) every agent reads.
+    pub home: Option<String>,
+    /// This device's name: its file in the home repo (`codehead/devices/<device>.toml`). Unset: the host name.
+    pub device: Option<String>,
+    /// Repo of the new tab's where row; unset: the repo of the dir codehead starts in.
+    pub repo: Option<String>,
+    pub styles: Option<String>,
+    pub agent: Option<String>,
+    pub prefix: Option<String>,
+    pub models: Option<String>,
+    /// Thread view messages: `bubbles` (default) or `lines`.
+    pub messages: Option<String>,
+    /// Thread view thoughts: `hidden` (default), `folded` or `open`.
+    pub thoughts: Option<String>,
+    /// What an agent learns of edits in its worktree since its last turn, not its own: `off`,
+    /// `files` or `diff` (default).
+    pub edits: Option<String>,
+    /// Old name of `classify`: `claude:<model>` or `off`.
+    pub rank: Option<String>,
+    /// Side jobs (`engine::side_jobs::Spec`): the changes view classifier (tabs + order), the
+    /// reviewer, commit drafts, handoff documents, the `workers` tool. Unset: the default agent's
+    /// harness, its cheapest model.
+    pub classify: Option<String>,
+    pub review: Option<String>,
+    pub commit: Option<String>,
+    pub handoff: Option<String>,
+    pub workers: Option<String>,
+    /// OpenAI-compatible servers besides the presets (`engine::endpoints`): `name=url, …`.
+    pub endpoints: Option<String>,
+    /// The IDE: `auto` (default), a command name (code, cursor, zed, idea …) or a path.
+    pub editor: Option<String>,
+    /// Dev server ports: `auto` (default: portless when on PATH), `portless`, `block`.
+    pub ports: Option<String>,
+    /// Files view image + pdf previews: `auto` (default: the protocol from the terminal's env),
+    /// `kitty`, `iterm2`, `sixel`, or `off`.
+    pub previews: Option<String>,
+    /// The agents' sandbox (`infra::sandbox::Tier`): `os` (default: bubblewrap / Seatbelt
+    /// around every harness), `container`, `ssh:<host>`, `provider:<name>` or `off`.
+    pub sandbox: Option<String>,
+    /// The image of `sandbox = "container"` when the repo has 0 `.devcontainer/`.
+    pub container_image: Option<String>,
+    /// Sandboxed network: `on` (default) or `allow` (only the hosts of `network_allow`).
+    pub network: Option<String>,
+    /// Hosts of `network = "allow"`, space or comma separated (`crates.io *.npmjs.org`).
+    pub network_allow: Option<String>,
+    /// What agents get outside their thread's checkouts: `open` (default: read + write),
+    /// `read` (read only) or `private` (other repos hidden).
+    pub sandbox_access: Option<String>,
+    /// More paths sandboxed agents write in, space separated.
+    pub sandbox_write: Option<String>,
+    /// More paths sandboxed agents only read, space separated.
+    pub sandbox_read: Option<String>,
+    /// More paths 0 sandboxed agent reads, space separated.
+    pub sandbox_deny: Option<String>,
+    /// `[keys] menu`: the menu key (ctrl+p, on every screen).
+    pub menu_key: Option<String>,
+    /// `[keys] command`: the char that opens the command dropdown (`>`).
+    pub command_key: Option<String>,
+    /// `[colors] scheme`: a preset (coral, amber).
+    pub scheme: Option<String>,
+    /// `[colors]` overrides: color name (`theme::NAMES`, or an old name of `theme::ALIASES`) → `#RRGGBB`.
+    pub colors: BTreeMap<String, String>,
+    pub aliases: BTreeMap<String, String>,
+    /// `[harness.<name>]`: defaults of a harness's agents (`HARNESS_FIELDS`) → value.
+    pub harness: BTreeMap<String, BTreeMap<String, String>>,
+    /// `[prices."<model>"]`: $ per 1M tokens of a model (`config_prices`). Saves leave the
+    /// table's text as it is.
+    pub prices: BTreeMap<String, Price>,
+}
+
+/// Fields of a `[harness.<name>]` table: the model, effort (Claude Code), the ACP command,
+/// extra arguments (Claude Code).
+pub(crate) const HARNESS_FIELDS: [&str; 6] = ["model", "effort", "command", "args", "side", "subagent"];
+
+/// The model of side jobs (`engine::side_jobs`) on HARNESS: `harness.<name>.side`, else
+/// the cheapest model codehead knows of it (Claude: haiku), else None (the harness's default).
+pub(crate) fn side_model(harness: &str) -> Option<String> {
+    let name = harness.split('/').next().unwrap_or_default();
+
+    harness_opt(name, "side")
+        .filter(|model| !model.trim().is_empty())
+        .or_else(|| (name == "claude").then(|| "haiku".to_string()))
+}
+
+/// Field FIELD of `[harness.NAME]`, read from the file now (a long-lived host sees edits).
+pub(crate) fn harness_opt(name: &str, field: &str) -> Option<String> {
+    let file = read_layers(&path()).map_or_default(|layers| layers.merged());
+
+    file.harness
+        .get(name)?
+        .get(field)
+        .cloned()
+        .filter(|value| !value.trim().is_empty())
+}
+
+static CFG: OnceLock<RwLock<File>> = OnceLock::new();
+
+pub(crate) fn home() -> PathBuf {
+    PathBuf::from(std::env::var("HOME").unwrap_or_default())
+}
+
+pub(crate) fn path() -> PathBuf {
+    std::env::var_os("CODEHEAD_CONFIG")
+        .filter(|value| !value.is_empty())
+        .map_or_else(|| home().join(".config/codehead.toml"), PathBuf::from)
+}
+
+/// `~` and `~/x` → $HOME; relative paths resolve against $HOME.
+pub(crate) fn expand(path: &str) -> PathBuf {
+    let rest = path.strip_prefix("~/").or(if path == "~" { Some("") } else { None });
+
+    match rest {
+        Some(rest) => home().join(rest),
+        None => home().join(path),
+    }
+}
+
+/// Missing file → defaults. Broken file → error (codehead refuses to start on a typo).
+pub(crate) fn load() -> Result<File, String> {
+    if let Some(lock) = CFG.get() {
+        return lock.read().map(|file| file.clone()).map_err(|error| error.to_string());
+    }
+
+    let file = read_layers(&path())?.merged();
+
+    crate::domain::palette::set_palette(palette_of(&file));
+    CFG.get_or_init(|| RwLock::new(file))
+        .read()
+        .map(|file| file.clone())
+        .map_err(|error| error.to_string())
+}
+
+fn get() -> File {
+    load().unwrap_or_else(|error| crate::infra::terminal::fail(&error, 2))
+}
+
+/// The plain keys of a settings file (the tables: colors, aliases, harness).
+const PLAIN_KEYS: [&str; 32] = [
+    "notes",
+    "home",
+    "device",
+    "repo",
+    "styles",
+    "agent",
+    "prefix",
+    "models",
+    "messages",
+    "thoughts",
+    "edits",
+    "rank",
+    "classify",
+    "review",
+    "commit",
+    "handoff",
+    "workers",
+    "endpoints",
+    "editor",
+    "ports",
+    "previews",
+    "sandbox",
+    "network",
+    "network_allow",
+    "sandbox_access",
+    "sandbox_write",
+    "sandbox_read",
+    "sandbox_deny",
+    "container_image",
+    "keys.menu",
+    "keys.command",
+    "colors.scheme",
+];
+
+/// Value V of setting KEY (a settings field: `messages`, `keys.menu`, `colors.accent` …): Err(why).
+pub(crate) fn validate(key: &str, value: &str) -> Result<(), String> {
+    let trimmed = value.trim();
+
+    match key {
+        "messages" if crate::domain::chat::Look::parse(trimmed).is_none() => Err(format!("messages: bubbles or lines, not {trimmed}")),
+        "thoughts" if crate::domain::chat::Thoughts::parse(trimmed).is_none() => Err(format!("thoughts: hidden, folded or open, not {trimmed}")),
+        "edits" if crate::engine::edits::Mode::parse(trimmed).is_none() => Err(format!("edits: off, files or diff, not {trimmed}")),
+        "ports" if crate::infra::portless::Mode::parse(trimmed).is_none() => Err(format!("ports: auto, portless or block, not {trimmed}")),
+        "previews" if !matches!(trimmed, "auto" | "kitty" | "iterm2" | "sixel" | "off") => Err(format!("previews: auto, kitty, iterm2, sixel or off, not {trimmed}")),
+        "rank" | "classify" | "review" | "commit" | "handoff" | "workers" => crate::engine::side_jobs::parse(trimmed).map(|_| ()).map_err(|error| format!("{key}: {error}")),
+        "endpoints" => crate::engine::endpoints::parse(trimmed).map(|_| ()).map_err(|error| format!("endpoints: {error}")),
+        "sandbox" if crate::infra::sandbox::Tier::parse(trimmed).is_none() => Err(format!("sandbox: os, container, ssh:<host>, provider:<name> or off, not {trimmed}")),
+        "network" if !matches!(trimmed, "on" | "allow") => Err(format!("network: on or allow, not {trimmed}")),
+        "sandbox_access" if crate::domain::sandbox_access::Template::parse(trimmed).is_none() => Err(format!("sandbox_access: open, read or private, not {trimmed}")),
+        "keys.menu" => menu_bind(trimmed).map(|_| ()).ok_or_else(|| format!("keys.menu: F7-F12, ctrl+<letter> or alt+<letter> codehead binds to nothing else (free: ctrl+l, ctrl+p …), not {trimmed}")),
+        "keys.command" => command_char(trimmed).map(|_| ()).ok_or_else(|| format!("keys.command: 1 symbol (not a letter, digit, space, @ ! # / ~), not {trimmed}")),
+        "colors.scheme" if crate::domain::palette::Palette::preset(trimmed).is_none() => {
+            Err(format!("colors.scheme: {}, not {trimmed}", crate::domain::palette::PRESETS.iter().map(|preset| preset.0).collect::<Vec<_>>().join(" or ")))
+        }
+        harness_key if harness_key.starts_with("harness.") => {
+            let mut parts = harness_key.splitn(3, '.').skip(1);
+            let (name, field) = (parts.next().unwrap_or_default(), parts.next().unwrap_or_default());
+
+            if crate::engine::harnesses::get(name).is_none() {
+                return Err(format!("{harness_key}: unknown harness {name}"));
+            }
+
+            if !HARNESS_FIELDS.contains(&field) {
+                return Err(format!("unknown key {harness_key}"));
+            }
+
+            if field == "effort" && !trimmed.is_empty() && !["low", "medium", "high", "xhigh", "max"].contains(&trimmed) {
+                return Err(format!("{harness_key}: low, medium, high, xhigh or max, not {trimmed}"));
+            }
+
+            Ok(())
+        }
+        color_key if color_key.starts_with("colors.") && color_key != "colors.scheme" => {
+            let name = &color_key["colors.".len()..];
+
+            if !crate::domain::palette::NAMES.contains(&crate::domain::palette::slot_name(name)) {
+                return Err(format!("unknown key {color_key}"));
+            }
+
+            crate::domain::palette::parse_hex(trimmed).map(|_| ()).ok_or_else(|| format!("{color_key}: #RRGGBB, not {trimmed}"))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// A key of the keyboard as a setting: `F2`, `ctrl+p`, `alt+m`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Bind {
+    pub code: ratatui::crossterm::event::KeyCode,
+    pub mods: ratatui::crossterm::event::KeyModifiers,
+    /// As the hints show it.
+    pub label: String,
+}
+
+impl Bind {
+    pub(crate) fn parse(text: &str) -> Option<Bind> {
+        use ratatui::crossterm::event::{KeyCode, KeyModifiers};
+        let trimmed = text.trim();
+        let lower = trimmed.to_ascii_lowercase();
+
+        if let Some(number) = lower
+            .strip_prefix('f')
+            .and_then(|number_text| number_text.parse::<u8>().ok())
+            .filter(|number| (1..=12).contains(number))
+        {
+            return Some(Bind {
+                code: KeyCode::F(number),
+                mods: KeyModifiers::NONE,
+                label: format!("F{number}"),
+            });
+        }
+
+        let (mods, rest, name) = if let Some(after_ctrl) = lower.strip_prefix("ctrl+") {
+            (KeyModifiers::CONTROL, after_ctrl, "ctrl")
+        } else {
+            (KeyModifiers::ALT, lower.strip_prefix("alt+")?, "alt")
+        };
+
+        let mut chars = rest.chars();
+        let character = chars.next().filter(char::is_ascii_lowercase)?;
+
+        chars.next().is_none().then(|| Bind {
+            code: KeyCode::Char(character),
+            mods,
+            label: format!("{name}+{character}"),
+        })
+    }
+
+    /// K is this key.
+    pub(crate) fn matches(&self, key: &ratatui::crossterm::event::KeyEvent) -> bool {
+        use ratatui::crossterm::event::{KeyCode, KeyModifiers};
+        let core = KeyModifiers::CONTROL | KeyModifiers::ALT;
+
+        // ⌘ (kitty protocol: super) = ctrl: cmd+p as ctrl+p
+        let mut mods = key.modifiers;
+
+        if mods.contains(KeyModifiers::SUPER) {
+            mods.insert(KeyModifiers::CONTROL);
+        }
+
+        match (self.code, key.code) {
+            (KeyCode::Char(agent), KeyCode::Char(bytes)) => {
+                agent == bytes.to_ascii_lowercase() && mods.intersection(core) == self.mods
+            }
+            (bound, pressed) => bound == pressed && mods.intersection(core) == self.mods,
+        }
+    }
+}
+
+/// The command trigger of S: 1 symbol, not a trigger of its own (@ agents, ! shell, # shortcuts,
+/// / ~ paths).
+fn command_char(text: &str) -> Option<char> {
+    let mut character = text.trim().chars();
+    let ch = character.next()?;
+
+    (character.next().is_none() && !ch.is_alphanumeric() && !ch.is_whitespace() && !"@!#/~".contains(ch)).then_some(ch)
+}
+
+/// Keys codehead binds itself: a menu key on 1 of them never fires or hides a built-in.
+const TAKEN: [&str; 30] = [
+    "ctrl+a", "ctrl+b", "ctrl+c", "ctrl+d", "ctrl+e", "ctrl+f", "ctrl+g", "ctrl+h", "ctrl+i", "ctrl+k", "ctrl+m",
+    "ctrl+n", "ctrl+o", "ctrl+q", "ctrl+r", "ctrl+s", "ctrl+t", "ctrl+u", "ctrl+v", "ctrl+w", "ctrl+x", "ctrl+y",
+    "ctrl+z", "ctrl+.", "F1", "F2", "F3", "F4", "F5", "F6",
+];
+
+/// The menu key of S: a valid key codehead binds to nothing else (alt+b/d/f: word keys too).
+fn menu_bind(text: &str) -> Option<Bind> {
+    Bind::parse(text).filter(|candidate| {
+        !TAKEN.contains(&candidate.label.as_str()) && !matches!(candidate.label.as_str(), "alt+b" | "alt+d" | "alt+f")
+    })
+}
+
+pub(crate) fn validate_alias(name: &str, target: &str) -> Result<(), String> {
+    if name.is_empty()
+        || !name
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || "_-.:".contains(character))
+        || matches!(name, "." | "..")
+    {
+        return Err("alias name: use letters, numbers, colon, dot, dash, underscore".into());
+    }
+
+    if target.trim().is_empty() || target.contains(['\n', '\r', '\0']) {
+        return Err(format!("alias {name}: path required"));
+    }
+
+    Ok(())
+}
+
+/// The menu key: $`CODEHEAD_MENU_KEY`, else `[keys] menu`, else ctrl+p.
+pub(crate) fn menu_key() -> Bind {
+    // tests: the defaults, never the machine's config
+    let set = if cfg!(test) {
+        None
+    } else {
+        env("CODEHEAD_MENU_KEY").or_else(|| load().ok()?.menu_key)
+    };
+
+    // a key codehead binds itself (F1-F6: the tabs, ctrl+n: notifications …): the default
+    set.and_then(|key| menu_bind(&key))
+        .unwrap_or_else(|| Bind::parse("ctrl+p").expect("ctrl+p parses"))
+}
+
+/// The command trigger: $`CODEHEAD_COMMAND_KEY`, else `[keys] command`, else `>`.
+pub(crate) fn command_key() -> char {
+    let set = if cfg!(test) {
+        None
+    } else {
+        env("CODEHEAD_COMMAND_KEY").or_else(|| load().ok()?.command_key)
+    };
+
+    set.and_then(|key| command_char(&key)).unwrap_or('>')
+}
+
+#[cfg(test)]
+#[path = "config_tests.rs"]
+mod tests;
+
+mod parse;
+use parse::parse;
+mod layers;
+pub(crate) use layers::{Layer, Layers, device_of, layout, layout_of, read_layers, save_layers};
+mod document;
+pub(crate) use document::{read_file, save_file};
+mod prices;
+pub(crate) use prices::{Price, Tokens, price_of, prices};
+mod values;
+use values::env;
+pub(crate) use values::{
+    Sandbox, agent, apply, container_image, default_repo, defaults, editor, edits, endpoints, expand_aliases,
+    home_repo, messages, models, models_override, notes, palette_of, ports, prefix, previews, resolve_alias, sandbox,
+    sandbox_tier, side_job, styles, thoughts,
+};
+
+#[cfg(test)]
+use document::document;
+#[cfg(test)]
+use layers::{Scope, host_device, overlay, scope, slug, split};
+#[cfg(test)]
+use values::{alias_path, expand_with};

@@ -7,6 +7,7 @@ export const nav: { label: string; items: { slug: string; label: string }[] }[] 
       { slug: 'requirements', label: 'Requirements' },
       { slug: 'installation', label: 'Installation' },
       { slug: 'quick-start', label: 'Quick start' },
+      { slug: 'faq', label: 'Questions' },
     ],
   },
   {
@@ -34,6 +35,7 @@ export const nav: { label: string; items: { slug: string; label: string }[] }[] 
     items: [
       { slug: 'reference/cli', label: 'CLI' },
       { slug: 'reference/keys', label: 'Keys' },
+      { slug: 'reference/features', label: 'Features by key' },
       { slug: 'reference/configuration', label: 'Configuration' },
       { slug: 'reference/files', label: 'Files' },
     ],

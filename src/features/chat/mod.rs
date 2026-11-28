@@ -124,6 +124,11 @@ pub(crate) struct Thread {
     pub subs: Vec<Sub>,
     /// Per agent stopped on a usage limit: when the host resumes it (unix ms).
     pub resumes: HashMap<String, u64>,
+    /// The lowest item changed in place (or 0: state the rows read) since the last draw: a draw
+    /// keeps the earlier turns' rows (`prefix`) only below it. Appends change 0 item.
+    pub(crate) touched: std::cell::Cell<usize>,
+    /// The items logged so far; items past them are the view's own for 1 draw (live text, sends).
+    pub(crate) logged: usize,
 }
 
 /// What a row of the stream does on a click.
@@ -173,6 +178,8 @@ impl Fold<'_> {
 /// The drawn stream: rows, the clickable ones.
 #[derive(Default)]
 pub(crate) struct Drawn {
+    /// Where the earlier turns end (`prefix`): the next frame keeps the rows up to there.
+    pub(crate) resume: Option<prefix::Resume>,
     pub rows: Vec<Row>,
     pub hits: HashMap<usize, Hit>,
     /// The body rows of a section (an open run, a long report): a click on them toggles the
@@ -222,6 +229,7 @@ pub(crate) type Colors = HashMap<String, Color>;
 
 /// Draw T at WIDTH in LOOK. FOLD: what is open (runs, thoughts). `ASK_AT`: the choice under the
 /// cursor of the 1st open ask; PICKS: its picked choices (multi).
+#[cfg(test)]
 pub(crate) fn draw(
     thread: &Thread,
     look: Look,
@@ -231,21 +239,49 @@ pub(crate) fn draw(
     fold: &Fold,
     ask: &Picker,
 ) -> Drawn {
+    draw_reusing(thread, (look, width), colors, roster, fold, ask, Drawn::default())
+}
+
+/// `draw` on top of PREVIOUS (the last frame's rows of THREAD): the earlier turns' rows stay
+/// when nothing they depend on changed (`prefix`), only the current turn is drawn.
+pub(crate) fn draw_reusing(
+    thread: &Thread,
+    (look, width): (Look, u16),
+    colors: &Colors,
+    roster: &[(String, String)],
+    fold: &Fold,
+    ask: &Picker,
+    previous: Drawn,
+) -> Drawn {
     // `@name` of an agent: in its color, in every message and note of this draw
     let mut marks: Vec<(String, Color)> = colors.iter().map(|(name, color)| (name.clone(), *color)).collect();
 
     marks.sort_by(|left, right| left.0.cmp(&right.0));
     markdown::set_marks(marks);
 
+    let checkpoint = prefix::Checkpoint::of(thread, look, width, colors, roster, fold);
+    let start = checkpoint.resume(previous);
+    let resumed = start.is_some();
+
     let drawn = match look {
-        Look::Lines => draw_lines(thread, width, colors, roster, fold, ask),
-        Look::Bubbles => draw_bubbles(thread, width, colors, roster, fold, ask),
+        Look::Lines => draw_lines(thread, width, colors, roster, fold, ask, (checkpoint, start)),
+        Look::Bubbles => draw_bubbles(thread, width, colors, roster, fold, ask, (checkpoint, start)),
     };
 
-    memo::sweep();
+    if resumed {
+        memo::sweep_frame();
+    } else {
+        memo::sweep();
+    }
 
     drawn
 }
+
+mod prefix;
+
+#[cfg(test)]
+#[path = "chat_prefix_tests.rs"]
+mod prefix_tests;
 
 mod memo;
 
@@ -273,12 +309,11 @@ use rows::sub_rows;
 use rows::thought_rows;
 
 mod metadata;
-use metadata::agents_on;
+use metadata::ask_title;
 use metadata::badge;
 use metadata::color_of;
 use metadata::edits_row;
-use metadata::error_hint;
-use metadata::resume_of;
+use metadata::note_rows;
 use metadata::thought_count;
 
 mod calls;
@@ -312,6 +347,7 @@ mod shell;
 use shell::shell_rows;
 
 /// A box under construction: its 1st row, the style of its border.
+#[derive(Clone)]
 pub(super) struct Open {
     start: usize,
     border: Style,

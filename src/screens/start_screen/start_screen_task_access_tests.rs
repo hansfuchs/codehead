@@ -20,14 +20,16 @@ fn the_access_row_opens_the_panel_and_its_save_goes_into_the_new_thread() {
     assert!(opened);
     assert!(drawn.contains("sandbox access · new task"), "{drawn}");
     assert!(app.task_access.panel.is_none());
-    assert_eq!(app.task_access.own.template, Some(Template::Read));
-    assert!(row.contains("access  read"), "{row}");
+
+    // from the default `read`: space is the next template, `private`
+    assert_eq!(app.task_access.own.template, Some(Template::Private));
+    assert!(row.contains("access  private"), "{row}");
     assert!(row.contains("this task's own"), "{row}");
 
     key(&mut app, KeyCode::Enter, KeyModifiers::CONTROL);
 
     match app.outcome.take() {
-        Some(Outcome::New { access, .. }) => assert_eq!(access.template, Some(Template::Read)),
+        Some(Outcome::New { access, .. }) => assert_eq!(access.template, Some(Template::Private)),
         _ => panic!("0 new thread"),
     }
 }

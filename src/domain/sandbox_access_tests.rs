@@ -7,14 +7,15 @@ fn rule(path: &str, level: Level) -> Rule {
     }
 }
 
+/// 0 setting: `read` (the agent writes its checkouts only).
 #[test]
-fn an_unset_access_is_open_everywhere() {
+fn an_unset_access_reads_everywhere() {
     let access = Access::default();
 
     let level = access.level(Path::new("/home/ada/other-repo"));
 
-    assert_eq!(level, Level::Write);
-    assert_eq!(access.summary(), "open");
+    assert_eq!(level, Level::Read);
+    assert_eq!(access.summary(), "read");
 }
 
 #[test]
@@ -118,6 +119,6 @@ fn a_repo_default_sits_between_the_settings_and_the_thread() {
 
     assert_eq!(applied.template, Some(Template::Read));
     assert_eq!(applied.rule(Path::new("/srv/site")), Some(Level::Hidden));
-    assert_eq!(elsewhere.template, Some(Template::Open));
+    assert_eq!(elsewhere.template, Some(Template::Read));
     assert!(repo_default(&repo).is_empty());
 }

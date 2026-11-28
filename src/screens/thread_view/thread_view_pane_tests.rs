@@ -358,7 +358,7 @@ fn changes_view_keeps_letters_from_the_prompt_until_ctrl_m() {
     press(&mut view, KeyCode::Esc, KeyModifiers::NONE);
 
     assert!(!view.panes.prompt_focus && view.prompt.input.text() == "h");
-    assert!(view.last_esc.is_none(), "0 interrupt / back timer");
+    assert!(view.keys.last_esc.is_none(), "0 interrupt / back timer");
 }
 
 #[test]
@@ -408,7 +408,7 @@ fn changes_view_selects_lines_comments_on_them_and_filters_with_i_and_esc() {
 
     press(&mut view, KeyCode::Esc, KeyModifiers::NONE);
 
-    assert!(!view.panes.changes.typing() && view.last_esc.is_none());
+    assert!(!view.panes.changes.typing() && view.keys.last_esc.is_none());
 
     let _ = std::fs::remove_dir_all(crate::engine::store::thread_dir("panetest-0000"));
 }

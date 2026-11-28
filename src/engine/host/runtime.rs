@@ -18,6 +18,9 @@ pub(crate) fn run(id: &str) -> ! {
         }
     };
 
+    // the sandbox's $HOME scan ready before the 1st spawn
+    std::thread::spawn(crate::engine::sandbox_home::warm);
+
     // a plan window ends: its next one starts 1 min after (agents work without the screen too)
     crate::engine::warm::watch();
     let (tx, rx) = mpsc::channel::<Input>();
@@ -83,6 +86,9 @@ fn new_host(thread: &store::Thread, htx: Sender<(String, Out)>) -> Host {
         kid: Kid::default(),
         kids_at: Instant::now(),
         told: HashMap::new(),
+        blocked: std::collections::HashSet::new(),
+        repeats: HashMap::new(),
+        watch: std::cell::RefCell::default(),
         inputs: None,
         resume: thread.resume.clone().into_iter().collect(),
         models: HashMap::new(),
@@ -109,8 +115,10 @@ fn restore_host(host: &mut Host, thread: &store::Thread, tx: &Sender<Input>) {
     }
 
     // the hooks of the repo change: each host start pins the worktree again
-    if let (Some(wt), Some(branch), None) = (thread.worktree.clone(), thread.branch.clone(), &thread.worktree_pending) {
-        std::thread::spawn(move || pin_branch(Path::new(&wt), &branch));
+    if let (Some(work_tree), Some(branch), None) =
+        (thread.worktree.clone(), thread.branch.clone(), &thread.worktree_pending)
+    {
+        std::thread::spawn(move || pin_branch(Path::new(&work_tree), &branch));
     }
 
     if thread.worktree_pending.is_some() {

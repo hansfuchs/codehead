@@ -223,22 +223,18 @@ pub(crate) fn host_git(work_dir: &Path, request: &serde_json::Value) -> serde_js
         return serde_json::json!({"ok": false, "error": error});
     }
 
-    let out = std::process::Command::new(crate::infra::pushlock::git_bin())
-        .arg("-C")
-        .arg(work_dir)
-        .args(["-c", "core.quotePath=false", "-c", "log.showSignature=false"])
-        .args(&args)
-        .stdin(std::process::Stdio::null())
-        .output();
+    let mut all = vec!["-c", "core.quotePath=false", "-c", "log.showSignature=false"];
 
-    match out {
+    all.extend(args.iter().map(String::as_str));
+
+    match crate::infra::git::finished(work_dir, &all, &[], None, crate::infra::git::GIT_MAX) {
         Ok(out) => serde_json::json!({
             "ok": true,
-            "code": out.status.code().unwrap_or(1),
+            "code": out.code.unwrap_or(1),
             "stdout": String::from_utf8_lossy(&out.stdout),
             "stderr": String::from_utf8_lossy(&out.stderr),
         }),
-        Err(error) => serde_json::json!({"ok": false, "error": error.to_string()}),
+        Err(error) => serde_json::json!({"ok": false, "error": error}),
     }
 }
 
@@ -252,10 +248,13 @@ pub(crate) fn check_read(args: &[String]) -> Result<(), String> {
         return Err(format!("git {sub}: not a read"));
     }
 
+    // options that write a file, run a program (diff driver, textconv, filters) or leave the
+    // repo; long ones also as git's unique prefixes (`--outp=x`)
     let refused = [
         "--output",
         "--ext-diff",
         "--textconv",
+        "--filters",
         "--no-index",
         "-c",
         "--exec",
@@ -263,10 +262,18 @@ pub(crate) fn check_read(args: &[String]) -> Result<(), String> {
         "--work-tree",
     ];
 
-    match args
-        .iter()
-        .find(|arg| refused.iter().any(|option| arg.starts_with(option)))
-    {
+    // `symbolic-ref NAME REF` writes NAME, `-d NAME` deletes it
+    let deletes = args.iter().any(|arg| arg == "-d" || arg == "--delete");
+
+    if sub == "symbolic-ref" && (deletes || args.iter().skip(1).filter(|arg| !arg.starts_with('-')).count() > 1) {
+        return Err("git symbolic-ref NAME REF: writes, refused".into());
+    }
+
+    let named = |arg: &String, option: &str| {
+        arg.starts_with(option) || (option.starts_with("--") && crate::engine::remote_rules::names_option(arg, option))
+    };
+
+    match args.iter().find(|arg| refused.iter().any(|option| named(arg, option))) {
         Some(arg) => Err(format!("git {sub} {arg}: refused")),
         None => Ok(()),
     }

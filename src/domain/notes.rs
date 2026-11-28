@@ -192,59 +192,6 @@ fn truncate_chars(text: &str, count: usize) -> &str {
     }
 }
 
-/// Score TERM as a fuzzy subsequence of TEXT (case-insensitive). None = no match.
-pub(crate) fn fuzzy(term: &str, text: &str) -> Option<i64> {
-    let chars: Vec<char> = text.to_lowercase().chars().collect();
-    let query: Vec<char> = term.chars().collect();
-
-    if query.is_empty() {
-        return Some(0);
-    }
-
-    let alnum = |i: usize| chars[i].is_alphanumeric();
-
-    // contiguous match wins
-    if let Some(i) = (0..chars.len()).find(|&i| chars[i..].starts_with(&query)) {
-        let boundary = if i == 0 || !alnum(i - 1) { 20 } else { 0 };
-
-        return Some(100 + 12 * query.len() as i64 + boundary);
-    }
-
-    let find = |character: char, from: usize| (from..chars.len()).find(|&i| chars[i] == character);
-    let mut best: Option<i64> = None;
-    let mut start = find(query[0], 0);
-    let mut tries = 0;
-
-    while let Some(s0) = start {
-        if tries >= 20 {
-            break;
-        }
-
-        tries += 1;
-
-        let Some(score) = subsequence_score(&chars, &query, s0) else {
-            break;
-        };
-
-        best = Some(best.map_or(score, |best| best.max(score)));
-        start = find(query[0], s0 + 1);
-    }
-
-    best
-}
-
-fn add_boundary_score(alnum: impl Fn(usize) -> bool, score: &mut i64, index: usize) {
-    if index == 0 || !alnum(index - 1) {
-        *score += 6;
-    }
-}
-
-fn subtract_gap_score(score: &mut i64, prev: i64, index: usize) {
-    if prev >= 0 {
-        *score -= (index as i64 - prev - 1).min(10);
-    }
-}
-
 fn snippet(line: &str, term: &str) -> String {
     let line: String = line.split_whitespace().collect::<Vec<_>>().join(" ");
     let chars: Vec<char> = line.chars().collect();
@@ -360,7 +307,7 @@ fn rank_file<'path>(notes: &Notes, path: &'path String, terms: &[String]) -> Opt
     };
 
     for term in terms {
-        let name_score = fuzzy(term, path);
+        let name_score = crate::domain::matcher::fuzzy(term, path);
         let best = best_line(term, &lines);
 
         if name_score.is_none() && best.is_none() {
@@ -382,11 +329,17 @@ fn rank_file<'path>(notes: &Notes, path: &'path String, terms: &[String]) -> Opt
     Some(matched)
 }
 
+/// `matcher::word`'s score of a substring match at least.
+const SUBSTRING: i64 = 1000;
+
 fn best_line<'line>(term: &str, lines: &[&'line str]) -> Option<(&'line str, i64)> {
     let mut best = None;
 
     for line in lines {
-        let score = fuzzy(term, line).filter(|score| *score >= 12 * term.chars().count() as i64);
+        // a line counts as a substring hit only: fuzzy over a whole file matches anything
+        let score = crate::domain::matcher::word(term, line)
+            .map(|(points, _)| points)
+            .filter(|points| *points >= SUBSTRING);
 
         if let Some(score) = score
             && best.is_none_or(|(_, previous)| score > previous)
@@ -396,27 +349,4 @@ fn best_line<'line>(term: &str, lines: &[&'line str]) -> Option<(&'line str, i64
     }
 
     best
-}
-
-fn subsequence_score(text: &[char], query: &[char], start: usize) -> Option<i64> {
-    let (mut score, mut position, mut previous) = (0, start, -2);
-    let alphanumeric = |index: usize| text[index].is_alphanumeric();
-
-    for character in query {
-        let index = (position..text.len()).find(|&index| text[index] == *character)?;
-
-        score += 10;
-
-        if index as i64 == previous + 1 {
-            score += 8;
-        } else {
-            subtract_gap_score(&mut score, previous, index);
-        }
-
-        add_boundary_score(alphanumeric, &mut score, index);
-        previous = index as i64;
-        position = index + 1;
-    }
-
-    Some(score)
 }

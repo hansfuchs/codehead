@@ -63,15 +63,26 @@ fn a_sweep_keeps_the_builds_in_use_and_drops_old_copies() {
     let old = root.join("1-2-3");
     let legacy = root.join("codehead-30706456-1795795612");
 
+    let young = root.join("4-5-6");
+    let hour_ago = std::time::SystemTime::now() - std::time::Duration::from_hours(1);
+
     stage(&bin, &build).unwrap();
     std::fs::create_dir_all(&old).unwrap();
+    std::fs::create_dir_all(&young).unwrap();
     std::fs::write(&legacy, "old").unwrap();
+
+    for path in [&old, &legacy] {
+        std::fs::File::open(path).unwrap().set_modified(hour_ago).unwrap();
+    }
 
     sweep_in(&root, std::slice::from_ref(&build.id));
 
     assert!(build.exe().is_file());
     assert!(!old.exists());
     assert!(!legacy.exists());
+
+    // a host that just started (its marker not written yet): its build stays
+    assert!(young.exists());
 
     let _ = std::fs::remove_dir_all(&base);
 }

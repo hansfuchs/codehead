@@ -115,6 +115,9 @@ fn stage(exe: &Path, build: &Build) -> std::io::Result<()> {
         .ok_or_else(|| std::io::Error::other("0 build dir"))
 }
 
+/// A build dir this young is never swept.
+const SWEEP_GRACE: std::time::Duration = std::time::Duration::from_mins(2);
+
 /// The build dirs (and older codehead's copies) but the ones of KEEP go.
 pub(crate) fn sweep(keep: &[String]) {
     sweep_in(&root(), keep);
@@ -128,12 +131,19 @@ fn sweep_in(root: &Path, keep: &[String]) {
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         let staging = name.starts_with('.');
+        let path = entry.path();
 
-        if staging || keep.contains(&name) {
+        // a host that just started writes its marker a moment after its bind: a young build
+        // stays this round
+        let young = std::fs::metadata(&path)
+            .and_then(|meta| meta.modified())
+            .ok()
+            .and_then(|at| at.elapsed().ok())
+            .is_some_and(|age| age < SWEEP_GRACE);
+
+        if staging || young || keep.contains(&name) {
             continue;
         }
-
-        let path = entry.path();
 
         let _ = if path.is_dir() {
             std::fs::remove_dir_all(&path)

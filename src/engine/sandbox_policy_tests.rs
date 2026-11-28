@@ -160,7 +160,7 @@ const EXPECTED_OPEN: [&str; 10] = [
 #[test]
 fn an_open_agent_writes_everywhere_but_reads_0_keys() {
     if let Err(why) = crate::infra::sandbox::backend() {
-        eprintln!("skipped: 0 sandbox on this machine ({why})");
+        crate::infra::sandbox::skip_unsandboxed(&format!("0 sandbox on this machine ({why})"));
         return;
     }
 
@@ -178,7 +178,7 @@ fn an_open_agent_writes_everywhere_but_reads_0_keys() {
 #[test]
 fn a_sandboxed_agent_of_each_harness_reads_0_keys_and_writes_only_its_worktree() {
     if let Err(why) = crate::infra::sandbox::backend() {
-        eprintln!("skipped: 0 sandbox on this machine ({why})");
+        crate::infra::sandbox::skip_unsandboxed(&format!("0 sandbox on this machine ({why})"));
         return;
     }
 
@@ -222,7 +222,6 @@ fn each_harness_spawns_inside_the_sandbox() {
         system: "",
         exe: Path::new("/0"),
         extra: &[],
-        tools: "",
     };
 
     for name in ["claude", "codex", "opencode"] {
@@ -241,44 +240,6 @@ fn each_harness_spawns_inside_the_sandbox() {
 }
 
 #[test]
-fn codex_keeps_its_own_sandbox_outside_plan_mode() {
-    let agent = |mode: &str, sandbox: Option<&str>| crate::engine::roster::Agent {
-        mode: mode.into(),
-        sandbox: sandbox.map(String::from),
-        ..Default::default()
-    };
-
-    assert_eq!(codex_sandbox(&agent("plan", None), true), "read-only");
-    assert_eq!(
-        codex_sandbox(&agent("autopilot", Some("off")), false),
-        "danger-full-access"
-    );
-
-    if cfg!(target_os = "linux") {
-        assert_eq!(codex_sandbox(&agent("autopilot", None), true), "workspace-write");
-        assert_eq!(codex_sandbox(&agent("supervised", None), false), "workspace-write");
-    }
-}
-
-#[test]
-fn claude_settings_turn_its_sandbox_on_and_fail_without_it() {
-    let policy = Policy {
-        write: vec![std::env::temp_dir()],
-        ..Policy::default()
-    };
-
-    let settings = claude_settings(&policy, 4100);
-
-    assert_eq!(settings["sandbox"]["enabled"], true);
-    assert_eq!(settings["sandbox"]["failIfUnavailable"], true);
-    assert_eq!(settings["sandbox"]["network"]["httpProxyPort"], 4100);
-    assert_eq!(
-        settings["sandbox"]["filesystem"]["allowWrite"][0],
-        std::env::temp_dir().display().to_string()
-    );
-}
-
-#[test]
 fn caches_write_but_their_programs_stay_read_only() {
     let inputs = Inputs {
         home: PathBuf::from("/home/ada"),
@@ -287,7 +248,8 @@ fn caches_write_but_their_programs_stay_read_only() {
 
     let policy = build(&inputs);
 
-    assert!(policy.write.contains(&PathBuf::from("/home/ada/.cargo")));
+    assert!(policy.write.contains(&PathBuf::from("/home/ada/.cargo/registry")));
+    assert!(!policy.write.contains(&PathBuf::from("/home/ada/.cargo")));
     assert!(policy.protect.contains(&PathBuf::from("/home/ada/.cargo/bin")));
     assert!(
         policy
@@ -295,26 +257,6 @@ fn caches_write_but_their_programs_stay_read_only() {
             .contains(&PathBuf::from("/home/ada/.cargo/credentials.toml"))
     );
     assert!(policy.hide.contains(&PathBuf::from("/home/ada/.aws")));
-}
-
-/// bwrap + socat on the machine: Claude Code gets its own sandbox inside codehead's.
-#[test]
-fn claude_code_sandbox_turns_on_where_it_can_start() {
-    let bwrap = matches!(crate::infra::sandbox::backend(), Ok(Backend::Bwrap(_)));
-
-    if !bwrap || crate::infra::sandbox::on_path("socat").is_none() {
-        eprintln!("skipped: 0 bwrap + socat on this machine");
-        return;
-    }
-
-    let settings = claude_sandbox(&Policy::default()).expect("Claude Code's sandbox on");
-
-    assert_eq!(settings["sandbox"]["failIfUnavailable"], true);
-    assert!(
-        settings["sandbox"]["network"]["httpProxyPort"]
-            .as_u64()
-            .is_some_and(|port| port > 0)
-    );
 }
 
 #[test]
@@ -334,7 +276,6 @@ fn an_agent_with_sandbox_off_spawns_without_it() {
         system: "",
         exe: Path::new("/0"),
         extra: &[],
-        tools: "",
     };
     let harness = crate::engine::harnesses::get("opencode").unwrap();
 
@@ -370,6 +311,13 @@ fn open_writes_home_but_keeps_codehead_and_the_shell_read_only() {
     assert!(policy.protect.contains(&PathBuf::from("/home/ada/.bashrc")));
     assert!(policy.hide.contains(&PathBuf::from("/home/ada/.ssh")));
     assert!(!policy.hide.contains(&std::env::temp_dir().canonicalize().unwrap()));
+
+    // an other repo's `.envrc` runs at the owner's next `cd` there
+    assert!(
+        policy
+            .protect
+            .contains(&std::env::temp_dir().canonicalize().unwrap().join(".envrc"))
+    );
 }
 
 #[test]
@@ -402,4 +350,176 @@ fn an_owner_rule_moves_its_path_to_its_level() {
     assert!(policy.read.contains(&other));
     assert!(policy.write.contains(&PathBuf::from("/home/ada/.config/codehead")));
     assert!(!policy.protect.contains(&PathBuf::from("/home/ada/.config/codehead")));
+}
+
+/// What points host-side git elsewhere (the `.git` file, `commondir`) and the rules the agent
+/// is judged by (checks, benches, flows): read only in every template; the owner's session
+/// sockets and codehead's keys: hidden; the run dir: read only.
+#[test]
+fn git_pointers_judged_rules_and_session_sockets_are_out_of_reach() {
+    let mut inputs = inputs(Template::Open, Vec::new());
+
+    inputs.git_dirs = vec![PathBuf::from("/home/ada/app/.git/worktrees/x")];
+    inputs.session = vec![
+        PathBuf::from("/run/user/1000"),
+        PathBuf::from("/run/user/1000/codehead/keys"),
+    ];
+    inputs.run = vec![PathBuf::from("/run/user/1000/codehead")];
+
+    let policy = build(&inputs);
+
+    for path in [
+        "/home/ada/app/.git/worktrees/x/commondir",
+        "/home/ada/app/.git/worktrees/x/gitdir",
+        "/home/ada/app/.git/worktrees/x/codehead-hooks",
+        "/home/ada/app/.git/worktrees/x/worktrees",
+        "/home/ada/app/.codehead",
+        "/home/ada/app/.codehead/checks.toml",
+        "/home/ada/app/.codehead/bench.toml",
+        "/home/ada/app/.codehead/flows",
+    ] {
+        assert!(policy.protect.contains(&PathBuf::from(path)), "{path}");
+    }
+
+    assert!(policy.hide.contains(&PathBuf::from("/run/user/1000")));
+    assert!(policy.hide.contains(&PathBuf::from("/run/user/1000/codehead/keys")));
+    assert!(policy.read.contains(&PathBuf::from("/run/user/1000/codehead")));
+}
+
+/// A worktree's `.git` file is read only (it names the git dir host-side git uses); a main
+/// checkout's `.git` dir stays writable (git writes its index, refs, objects there).
+#[test]
+fn only_a_git_file_is_read_only() {
+    let base = std::env::temp_dir().join(format!("codehead-gitfile-{}", std::process::id()));
+    let worktree = base.join("wt");
+    let main = base.join("main");
+
+    std::fs::create_dir_all(&worktree).unwrap();
+    std::fs::create_dir_all(main.join(".git")).unwrap();
+    std::fs::write(worktree.join(".git"), "gitdir: /x\n").unwrap();
+
+    let mut inputs = inputs(Template::Read, Vec::new());
+
+    inputs.checkouts = vec![worktree.clone(), main.clone()];
+    let policy = build(&inputs);
+
+    assert!(policy.protect.contains(&worktree.join(".git")));
+    assert!(!policy.protect.contains(&main.join(".git")));
+
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// What a refused tool call prints: its path, for the owner's hint.
+#[test]
+fn a_refused_path_comes_out_of_the_tool_output() {
+    assert_eq!(
+        blocked_path("touch: cannot touch '/home/ada/.bashrc': Read-only file system").as_deref(),
+        Some("/home/ada/.bashrc")
+    );
+    assert_eq!(
+        blocked_path("cat: /home/ada/.ssh/id_ed25519: Permission denied").as_deref(),
+        Some("/home/ada/.ssh/id_ed25519")
+    );
+    assert_eq!(blocked_path("error: 3 tests failed"), None);
+}
+
+/// The shared git dir gets a `commondir` of `.`: git still finds itself, the agent finds a
+/// read-only file instead of 0 file (one it wrote would point host-side git at its config).
+#[test]
+fn the_shared_git_dir_points_at_itself() {
+    let dir = std::env::temp_dir().join(format!("codehead-commondir-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let ok = std::process::Command::new("git")
+        .args(["init", "-q"])
+        .arg(&dir)
+        .status()
+        .unwrap()
+        .success();
+    let git_dir = dir.join(".git");
+
+    super::ensure_guarded(std::slice::from_ref(&git_dir), &[]);
+
+    let common = crate::infra::git::line(&dir, &["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+
+    assert!(ok);
+    assert_eq!(std::fs::read_to_string(git_dir.join("commondir")).unwrap(), ".\n");
+    assert_eq!(common.map(PathBuf::from), git_dir.canonicalize().ok());
+    assert!(super::is_shared(&git_dir));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A relative `core.hooksPath` names a dir of the main checkout: read only, also where the
+/// template lets the agent write that checkout.
+#[test]
+fn the_hooks_dir_host_git_runs_is_read_only() {
+    let dir = crate::infra::fixture::temp_dir("hookspath");
+
+    crate::infra::fixture::sh(&dir, "git init -q && git config core.hooksPath .husky");
+    let mut inputs = inputs(Template::Open, Vec::new());
+
+    inputs.checkouts = vec![dir.clone()];
+    inputs.git_dirs = vec![dir.join(".git")];
+
+    super::ensure_guarded(&inputs.git_dirs, &inputs.checkouts);
+    let policy = build(&inputs);
+
+    assert!(
+        dir.join(".husky").is_dir(),
+        "a missing hooks dir gets made: else 0 bind"
+    );
+    assert!(policy.protect.contains(&dir.join(".husky")), "{:?}", policy.protect);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The scripts Claude Code's settings run (status line, hooks): read only like the settings.
+#[test]
+fn scripts_the_claude_settings_run_are_read_only() {
+    let home = crate::infra::fixture::temp_dir("claude-scripts");
+    let settings = home.join("settings.json");
+
+    std::fs::write(home.join("status.sh"), "").unwrap();
+    std::fs::write(home.join("hook.sh"), "").unwrap();
+    std::fs::write(
+        &settings,
+        r#"{"statusLine":{"command":"~/status.sh"},"hooks":{"Stop":[{"hooks":[{"command":"bash \"$HOME/hook.sh\" --x"}]}]}}"#,
+    )
+    .unwrap();
+
+    let scripts = super::claude_scripts(&settings, &home);
+
+    assert_eq!(scripts, [home.join("hook.sh"), home.join("status.sh")]);
+
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// The owner's sockets and key files in $HOME: hidden; the same in a checkout: kept.
+#[test]
+fn home_keys_and_sockets_are_hidden_but_the_checkouts_own() {
+    let home = crate::infra::fixture::temp_dir("home-secrets");
+    let checkout = home.join("projects/app");
+
+    std::fs::create_dir_all(home.join(".tool")).unwrap();
+    std::fs::create_dir_all(&checkout).unwrap();
+    std::fs::write(home.join("HF.pfx"), "").unwrap();
+    std::fs::write(home.join(".tool/session"), "").unwrap();
+    std::fs::write(home.join(".tool/notes.txt"), "").unwrap();
+    std::fs::write(checkout.join("test.pem"), "").unwrap();
+    let _server = std::os::unix::net::UnixListener::bind(home.join(".tool/ipc.sock")).unwrap();
+
+    let mut hidden = super::super::sandbox_home::home_secrets(&home, std::slice::from_ref(&checkout));
+
+    hidden.sort();
+
+    assert_eq!(
+        hidden,
+        [
+            home.join(".tool/ipc.sock"),
+            home.join(".tool/session"),
+            home.join("HF.pfx")
+        ]
+    );
+
+    let _ = std::fs::remove_dir_all(&home);
 }

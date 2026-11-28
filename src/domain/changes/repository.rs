@@ -1,6 +1,5 @@
 use super::{
-    Changes, Command, EMPTY_TREE, FileDiff, HashSet, MAX_UNTRACKED, Path, PathBuf, Pr, Stdio, commits, order, parse,
-    untracked, z_paths,
+    Changes, EMPTY_TREE, FileDiff, HashSet, MAX_UNTRACKED, Path, PathBuf, Pr, commits, order, parse, untracked, z_paths,
 };
 use crate::infra::stray_paths;
 
@@ -10,25 +9,11 @@ pub(crate) fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
         return reply;
     }
 
-    let out = Command::new(crate::infra::pushlock::git_bin())
-        .arg("-C")
-        .arg(dir)
-        .args(["-c", "core.quotePath=false", "-c", "log.showSignature=false"])
-        .args(args)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| format!("git: {error}"))?;
+    let args = [&["-c", "core.quotePath=false", "-c", "log.showSignature=false"], args].concat();
 
-    if out.status.success() {
-        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-    } else {
-        Err(String::from_utf8_lossy(&out.stderr)
-            .lines()
-            .next()
-            .unwrap_or("git failed")
-            .to_string())
-    }
+    crate::infra::git::run(dir, &args, None, None)
 }
+
 /// The base the branch gets compared with: its merge-base with the remote's default branch
 /// (label: `origin/main`). On the default branch itself, or 0 remote: HEAD (uncommitted only).
 pub(crate) fn base(dir: &Path) -> (String, String) {
@@ -178,19 +163,13 @@ pub(crate) fn numstat_paths(text: &str) -> HashSet<String> {
 }
 /// The pull request of DIR's branch (gh pr view). None: 0 PR, 0 gh.
 pub(crate) fn pr_state(dir: &Path) -> Option<Pr> {
-    let out = Command::new("gh")
-        .current_dir(dir)
-        .args(["pr", "view", "--json", "number,url,state,statusCheckRollup"])
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
-
-    if !out.status.success() {
-        return None;
-    }
-
-    let value: serde_json::Value = serde_json::from_slice(&out.stdout).ok()?;
+    let out = crate::infra::gh::in_dir(
+        Some(dir),
+        &["pr", "view", "--json", "number,url,state,statusCheckRollup"],
+        None,
+    )
+    .ok()?;
+    let value: serde_json::Value = serde_json::from_str(&out).ok()?;
 
     parse_pr(&value)
 }
@@ -223,24 +202,7 @@ pub(crate) fn parse_pr(value: &serde_json::Value) -> Option<Pr> {
 /// The failed CI log of DIR's branch (the latest failed run, last 150 lines) as a message for
 /// the lead.
 pub(crate) fn ci_fix_message(dir: &Path) -> Result<String, String> {
-    let gh = |args: &[&str]| -> Result<String, String> {
-        let output = Command::new("gh")
-            .current_dir(dir)
-            .args(args)
-            .stdin(Stdio::null())
-            .output()
-            .map_err(|error| format!("gh: {error}"))?;
-
-        if output.status.success() {
-            Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-        } else {
-            Err(String::from_utf8_lossy(&output.stderr)
-                .lines()
-                .next()
-                .unwrap_or("gh failed")
-                .to_string())
-        }
-    };
+    let gh = |args: &[&str]| crate::infra::gh::in_dir(Some(dir), args, None);
 
     let branch = git(dir, &["rev-parse", "--abbrev-ref", "HEAD"])?.trim().to_string();
     let runs: serde_json::Value = serde_json::from_str(&gh(&[

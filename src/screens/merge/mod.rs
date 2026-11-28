@@ -419,23 +419,12 @@ fn associate(sources: &Sources) -> Result<Vec<PrRef>, String> {
     }
 }
 
-fn associate_repo(out: &mut Vec<PrRef>, err: &mut Option<String>, dir: &PathBuf, stored: Option<&str>) {
+fn associate_repo(out: &mut Vec<PrRef>, err: &mut Option<String>, dir: &std::path::Path, stored: Option<&str>) {
     let Some(repo) = gh::repo_of_dir(dir) else {
         return;
     };
 
-    let git = |args: &[&str]| {
-        std::process::Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(args)
-            .stdin(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .output()
-            .ok()
-            .filter(|output| output.status.success())
-            .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string())
-    };
+    let git = |args: &[&str]| crate::infra::git::line(dir, args);
 
     let branch = git(&["rev-parse", "--abbrev-ref", "HEAD"])
         .filter(|head| head != "HEAD")
@@ -477,34 +466,22 @@ pub(crate) mod tests;
 
 pub(crate) use crate::infra::browser::open_url;
 
-#[path = "merge_draw.rs"]
 mod draw;
-#[path = "merge_draw_helpers.rs"]
 mod draw_helpers;
-#[path = "merge_key.rs"]
 mod key;
-#[path = "merge_key_helpers.rs"]
 mod key_helpers;
-#[path = "merge_mouse.rs"]
 mod mouse;
-#[path = "merge_poll.rs"]
 mod poll;
-#[path = "merge_updates.rs"]
 mod updates;
 
-#[path = "merge_setup.rs"]
 mod setup;
 
-#[path = "merge_requests.rs"]
 mod requests;
 
-#[path = "merge_context.rs"]
 mod context;
 
-#[path = "merge_navigation.rs"]
 mod navigation;
 
-#[path = "merge_overview.rs"]
 mod overview;
 
 impl Row {
@@ -554,7 +531,6 @@ struct ReadState {
 #[path = "merge_actions_tests.rs"]
 mod action_tests;
 #[cfg(test)]
-#[path = "merge_test_support.rs"]
 mod test_support;
 
 use navigation::{PendingAct, resolve_pending};

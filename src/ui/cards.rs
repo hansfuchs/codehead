@@ -48,7 +48,7 @@ pub(crate) fn matches(agent: &Agent, query: &str) -> bool {
     let query = query.trim().to_lowercase();
 
     query.is_empty()
-        || crate::domain::fuzzy::fuzzy(
+        || crate::domain::matcher::fuzzy(
             &query,
             &format!("{} {} {}", agent.name, agent.harness, agents::model_of(agent)),
         )

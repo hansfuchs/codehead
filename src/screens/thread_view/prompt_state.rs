@@ -18,6 +18,8 @@ pub(super) struct PromptState {
     pub(super) draft: String,
     /// The prompt draft as last written to disk (`prompt_path`): 0 write without a change.
     pub(super) prompt_saved: String,
+    /// When `prompt_saved` went to disk, with its count of unlogged sends.
+    pub(super) prompt_saved_at: Option<(std::time::Instant, usize)>,
     /// `@new` picked with "replace OLD": on send, OLD leaves and NEW gets the handoff.
     pub(super) replace: Option<(String, String)>,
     /// A replace waiting for OLD's turn to end: (new, old, message).
@@ -53,6 +55,7 @@ impl PromptState {
             hist_at: None,
             draft: String::new(),
             prompt_saved: String::new(),
+            prompt_saved_at: None,
             replace: None,
             queued: None,
             pending: Vec::new(),

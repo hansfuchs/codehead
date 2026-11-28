@@ -99,3 +99,21 @@ fn rank_live() {
 
     let _ = std::fs::remove_dir_all(crate::engine::store::thread_dir("rank-live-0000"));
 }
+
+/// A file that runs as the owner later is critical by path, whatever else it is.
+#[test]
+fn files_that_run_later_are_critical() {
+    for path in [
+        ".claude/settings.json",
+        ".mcp.json",
+        "app/.envrc",
+        ".github/workflows/ci.yml",
+        "build.rs",
+        "crates/x/build.rs",
+    ] {
+        assert!(super::runs_later(path), "{path}");
+    }
+
+    assert!(!super::runs_later("src/builder.rs"));
+    assert!(!super::runs_later("docs/claude.md"));
+}

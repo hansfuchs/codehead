@@ -10,6 +10,7 @@
 use std::path::Path;
 
 use crate::infra::config;
+use crate::infra::git::line as git;
 
 /// What `init` moves from the config dir into the codehead dir.
 const MOVED: [&str; 5] = ["agents", "flows", "steps", "mcp.toml", "shortcuts.toml"];
@@ -72,21 +73,6 @@ pub(crate) fn run(arg: Option<&str>) -> ! {
     }
 
     std::process::exit(0)
-}
-
-fn git(dir: &Path, args: &[&str]) -> Option<String> {
-    let out = std::process::Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .output()
-        .ok()?;
-
-    out.status
-        .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
 /// Entries of DIR (files or dirs), by name.

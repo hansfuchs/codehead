@@ -23,7 +23,7 @@ pub(super) fn markdown(blocks: usize) -> String {
 pub(super) fn events(turns: usize) -> Vec<Event> {
     let base = 1_795_090_200_000u64;
     let mut events = Vec::new();
-    let ev = |ts: u64, agent: Option<&str>, kind: Kind| Event {
+    let event = |ts: u64, agent: Option<&str>, kind: Kind| Event {
         ts,
         agent: agent.map(Into::into),
         kind,
@@ -32,7 +32,7 @@ pub(super) fn events(turns: usize) -> Vec<Event> {
     for i in 0..turns {
         let ts = base + i as u64 * 60_000;
 
-        events.push(ev(
+        events.push(event(
             ts,
             None,
             Kind::Prompt {
@@ -41,8 +41,8 @@ pub(super) fn events(turns: usize) -> Vec<Event> {
                 text: format!("turn {i}: fix the build"),
             },
         ));
-        events.push(ev(ts + 1, Some("ada"), Kind::TurnStart));
-        events.push(ev(
+        events.push(event(ts + 1, Some("ada"), Kind::TurnStart));
+        events.push(event(
             ts + 2,
             Some("ada"),
             Kind::Thought {
@@ -53,7 +53,7 @@ pub(super) fn events(turns: usize) -> Vec<Event> {
         for call in 0..3 {
             let id = format!("t{i}-{call}");
 
-            events.push(ev(
+            events.push(event(
                 ts + 3,
                 Some("ada"),
                 Kind::Tool {
@@ -62,7 +62,7 @@ pub(super) fn events(turns: usize) -> Vec<Event> {
                     input: json!({"command": "cargo test", "description": "run tests"}),
                 },
             ));
-            events.push(ev(
+            events.push(event(
                 ts + 4,
                 Some("ada"),
                 Kind::ToolResult {
@@ -73,7 +73,7 @@ pub(super) fn events(turns: usize) -> Vec<Event> {
             ));
         }
 
-        events.push(ev(ts + 5, Some("ada"), Kind::Text { text: markdown(1) }));
+        events.push(event(ts + 5, Some("ada"), Kind::Text { text: markdown(1) }));
     }
 
     events

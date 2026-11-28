@@ -119,21 +119,21 @@ fn paint_selection(selection: &ScreenSel, area: Rect, buf: &mut Buffer) {
         return;
     }
 
-    let st = theme::pill();
+    let style = theme::pill();
 
     for y in start.y.max(area.y)..=end.y.min(area.bottom().saturating_sub(1)) {
-        paint_row(selection, area, buf, st, y);
+        paint_row(selection, area, buf, style, y);
     }
 }
 
-fn paint_row(selection: &ScreenSel, area: Rect, buf: &mut Buffer, st: ratatui::prelude::Style, y: u16) {
+fn paint_row(selection: &ScreenSel, area: Rect, buf: &mut Buffer, style: ratatui::prelude::Style, y: u16) {
     let Some((x0, x1)) = selection.cols(area, y) else {
         return;
     };
 
     for x in x0..=x1.min(area.right().saturating_sub(1)) {
         if let Some(cell) = buf.cell_mut((x, y)) {
-            cell.set_style(st);
+            cell.set_style(style);
         }
     }
 }

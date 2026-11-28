@@ -47,7 +47,7 @@ fn attachments_link_their_markers_and_clip_rows_to_the_files() {
 fn draw_attachment_thread(msg: &str, look: Look) -> Drawn {
     let mut thread = Thread::default();
 
-    thread.push(&ev(
+    thread.push(&event_of(
         None,
         Kind::Prompt {
             from: "owner".into(),

@@ -1,20 +1,16 @@
 use super::*;
-use std::process::Stdio;
 
 #[test]
 fn a_hunk_stages_and_unstages_alone() {
-    let dir = std::env::temp_dir().join(format!("codehead-hunks-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::infra::fixture::temp_dir("hunks");
 
-    std::fs::create_dir_all(&dir).unwrap();
-
-    run_shell(
+    crate::infra::fixture::sh(
         &dir,
         "git init -q && git config user.email t@t && git config user.name t && seq 1 20 > x.txt && git add -A && git commit -qm init",
     );
 
     // 2 hunks: line 3 changed, line 18 removed
-    run_shell(&dir, "seq 1 20 | sed 's/^3$/three/' | sed '/^18$/d' > x.txt");
+    crate::infra::fixture::sh(&dir, "seq 1 20 | sed 's/^3$/three/' | sed '/^18$/d' > x.txt");
     run_op(&dir, &Op::StageHunk("x.txt".into(), 3)).unwrap();
     let cached = git(&dir, &["diff", "--cached", "-U0"]).unwrap();
 
@@ -75,7 +71,7 @@ fn s_stages_only_the_selected_lines_p_stashes_them() {
     let patch_file = dir.join("p.diff");
 
     std::fs::write(&patch_file, &view.stash_state.stash[0].patch).unwrap();
-    run_shell(&dir, "git apply p.diff && rm p.diff");
+    crate::infra::fixture::sh(&dir, "git apply p.diff && rm p.diff");
 
     assert!(std::fs::read_to_string(dir.join("x.txt")).unwrap().contains("\nfive\n"));
 
@@ -106,18 +102,15 @@ fn s_stages_only_the_selected_lines_p_stashes_them() {
 }
 
 fn prepare_selected_lines() -> (PathBuf, String, View) {
-    let dir = std::env::temp_dir().join(format!("codehead-lines-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::infra::fixture::temp_dir("lines");
 
-    std::fs::create_dir_all(&dir).unwrap();
-
-    run_shell(
+    crate::infra::fixture::sh(
         &dir,
         "git init -q && git config user.email t@t && git config user.name t && seq 1 20 > x.txt && git add -A && git commit -qm init",
     );
 
     // 1 hunk, 2 changes: 3 → three, 5 → five; a new file of 3 lines
-    run_shell(
+    crate::infra::fixture::sh(
         &dir,
         "seq 1 20 | sed 's/^3$/three/;s/^5$/five/' > x.txt && printf 'a\\nb\\nc\\n' > n.txt",
     );
@@ -212,7 +205,7 @@ fn check_restore_order(order: [usize; 2]) {
     assert_eq!(stash.len(), 2);
 
     // the agent's edits since: 3 lines on top, a line between the spots
-    run_shell(
+    crate::infra::fixture::sh(
         &dir,
         "{ printf 'h1\\nh2\\nh3\\n'; sed 's/^15$/15\\nmid/' x.txt; } > y && mv y x.txt",
     );
@@ -222,7 +215,7 @@ fn check_restore_order(order: [usize; 2]) {
 
         // the restore's steps: `git apply`, else with 1 line of context (the context of an
         // entry can hold the spot of an other entry)
-        run_shell(&dir, "{ git apply p.diff || git apply -C1 p.diff; } && rm p.diff");
+        crate::infra::fixture::sh(&dir, "{ git apply p.diff || git apply -C1 p.diff; } && rm p.diff");
     }
 
     let got = std::fs::read_to_string(dir.join("x.txt")).unwrap();
@@ -240,13 +233,13 @@ fn prepare_restore_lines(order: [usize; 2]) -> (PathBuf, String) {
 
     std::fs::create_dir_all(&dir).unwrap();
 
-    run_shell(
+    crate::infra::fixture::sh(
         &dir,
         "git init -q && git config user.email t@t && git config user.name t && seq 1 30 > x.txt && git add -A && git commit -qm init",
     );
 
     // A after 5, 10 → ten, B C after 20, 25 removed; ten staged
-    run_shell(
+    crate::infra::fixture::sh(
         &dir,
         "seq 1 30 | sed 's/^5$/5\\nA/;s/^10$/ten/;s/^20$/20\\nB\\nC/;/^25$/d' > x.txt",
     );
@@ -262,16 +255,13 @@ fn prepare_restore_lines(order: [usize; 2]) -> (PathBuf, String) {
 
 #[test]
 fn git_steps_stage_unstage_commit_and_see_a_stopped_rebase() {
-    let dir = std::env::temp_dir().join(format!("codehead-gitops-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::infra::fixture::temp_dir("gitops");
 
-    std::fs::create_dir_all(&dir).unwrap();
-
-    run_shell(
+    crate::infra::fixture::sh(
         &dir,
         "git init -q -b main && git config user.email t@t && git config user.name t && printf 'a\\nb\\n' > x.rs && git add -A && git commit -qm init",
     );
-    run_shell(&dir, "printf 'a\\nB\\n' > x.rs && printf 'n\\n' > y.rs");
+    crate::infra::fixture::sh(&dir, "printf 'a\\nB\\n' > x.rs && printf 'n\\n' > y.rs");
     run_op(&dir, &Op::Stage("x.rs".into())).unwrap();
     run_op(&dir, &Op::Stage("y.rs".into())).unwrap();
     let changes = load(&dir).unwrap();
@@ -282,7 +272,7 @@ fn git_steps_stage_unstage_commit_and_see_a_stopped_rebase() {
     );
 
     // a part staged: another edit after the stage
-    run_shell(&dir, "printf 'a\\nB\\nc\\n' > x.rs");
+    crate::infra::fixture::sh(&dir, "printf 'a\\nB\\nc\\n' > x.rs");
 
     assert_eq!(load(&dir).unwrap().staged.get("x.rs"), Some(&false));
 
@@ -300,7 +290,7 @@ fn git_steps_stage_unstage_commit_and_see_a_stopped_rebase() {
     assert!(load(&dir).unwrap().stopped.is_none());
 
     // a conflict: 2 branches change line 1, rebase stops
-    run_shell(
+    crate::infra::fixture::sh(
         &dir,
         "git add -A && git commit -qm wip && git checkout -qb other HEAD~1 && printf 'Z\\nB\\n' > x.rs && git commit -qam other && git checkout -q main && printf 'Q\\nB\\nc\\n' > x.rs && git commit -qam main",
     );
@@ -323,16 +313,13 @@ fn git_steps_stage_unstage_commit_and_see_a_stopped_rebase() {
 
 #[test]
 fn load_reads_a_real_repo_with_untracked_files() {
-    let dir = std::env::temp_dir().join(format!("codehead-changes-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::infra::fixture::temp_dir("changes");
 
-    std::fs::create_dir_all(&dir).unwrap();
-
-    run_shell(
+    crate::infra::fixture::sh(
         &dir,
         "git init -q && git config user.email t@t && git config user.name t && printf 'a\\nb\\n' > x.rs && git add -A && git commit -qm init",
     );
-    run_shell(&dir, "printf 'a\\nB\\n' > x.rs && printf 'new\\n' > y.md");
+    crate::infra::fixture::sh(&dir, "printf 'a\\nB\\n' > x.rs && printf 'new\\n' > y.md");
     let changes = load(&dir).unwrap();
 
     assert_eq!(changes.base, "HEAD");
@@ -343,19 +330,4 @@ fn load_reads_a_real_repo_with_untracked_files() {
     assert_eq!(changes.files[1].status, Status::New);
 
     let _ = std::fs::remove_dir_all(dir);
-}
-
-fn run_shell(dir: &Path, script: &str) {
-    assert!(
-        Command::new("sh")
-            .arg("-c")
-            .arg(script)
-            .current_dir(dir)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .unwrap()
-            .success(),
-        "{script}"
-    );
 }

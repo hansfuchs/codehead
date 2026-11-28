@@ -152,14 +152,14 @@ struct Open {
 
 impl Pick {
     /// The dropdown shows for TA.
-    pub(crate) fn is_open(&mut self, ta: &TextArea) -> bool {
-        self.open(ta).is_some()
+    pub(crate) fn is_open(&mut self, input: &TextArea) -> bool {
+        self.open(input).is_some()
     }
 
-    fn open(&mut self, ta: &TextArea) -> Option<Open> {
-        let found = ta.shortcut();
+    fn open(&mut self, input: &TextArea) -> Option<Open> {
+        let found = input.shortcut();
 
-        let (at, query) = match self.preview.typed(ta) {
+        let (at, query) = match self.preview.typed(input) {
             Some((pos, typed)) if found.as_ref().is_some_and(|shortcut| shortcut.0 == pos) => {
                 (pos, typed.chars().skip(1).collect())
             }
@@ -195,12 +195,12 @@ impl Pick {
     }
 
     /// The shortcut's text in place of `#query`.
-    fn pick(&mut self, ta: &mut TextArea, open: &Open, i: usize) {
+    fn pick(&mut self, input: &mut TextArea, open: &Open, i: usize) {
         let Some(shortcut) = open.matches.get(i).map(|&index| &open.list[index]) else {
             return;
         };
 
-        ta.replace_to_cursor(open.at, &shortcut.text);
+        input.replace_to_cursor(open.at, &shortcut.text);
         self.preview.clear();
         self.cursor = 0;
         self.hover = None;
@@ -222,7 +222,7 @@ impl Pick {
 /// CURSOR: TA has the keys (its cursor counts).
 pub(crate) fn render_popup(
     frame: &mut Frame,
-    ta: &TextArea,
+    field: &TextArea,
     at: Option<Position>,
     cursor: bool,
     bounds: Rect,
@@ -233,11 +233,15 @@ pub(crate) fn render_popup(
     }
 
     let hit = at
-        .and_then(|pos_at| ta.shortcut_at(Some(pos_at)))
-        .or_else(|| if cursor { ta.shortcut_at(None) } else { None });
+        .and_then(|pos_at| field.shortcut_at(Some(pos_at)))
+        .or_else(|| if cursor { field.shortcut_at(None) } else { None });
     let Some((pos, name)) = hit else { return };
     let Some(text) = get(&name) else { return };
-    let Some(cursor_pos) = ta.screen_pos(pos) else { return };
+
+    let Some(cursor_pos) = field.screen_pos(pos) else {
+        return;
+    };
+
     let (width, rows) = box_size(&text, bounds);
     let anchor = Rect {
         x: cursor_pos.x,
@@ -449,11 +453,7 @@ mod tests;
 
 pub(crate) use crate::domain::shortcuts::*;
 
-#[path = "shortcuts_draw.rs"]
 mod draw;
-#[path = "shortcuts_key.rs"]
 mod key;
-#[path = "shortcuts_mouse.rs"]
 mod mouse;
-#[path = "shortcuts_render.rs"]
 mod render;

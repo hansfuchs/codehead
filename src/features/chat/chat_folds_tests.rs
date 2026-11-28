@@ -4,7 +4,7 @@ use super::*;
 fn folds_runs_and_asks() {
     let mut thread = Thread::default();
 
-    thread.push(&ev(
+    thread.push(&event_of(
         None,
         Kind::Prompt {
             from: "owner".into(),
@@ -12,8 +12,8 @@ fn folds_runs_and_asks() {
             text: "fix it\n\nAttachments (read these files):\n- /tmp/a.png".into(),
         },
     ));
-    thread.push(&ev(Some("ada"), Kind::TurnStart));
-    thread.push(&ev(
+    thread.push(&event_of(Some("ada"), Kind::TurnStart));
+    thread.push(&event_of(
         Some("ada"),
         Kind::Tool {
             id: "1".into(),
@@ -21,7 +21,7 @@ fn folds_runs_and_asks() {
             input: json!({"command": "ls", "description": "list"}),
         },
     ));
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::ToolResult {
             id: "1".into(),
@@ -29,7 +29,7 @@ fn folds_runs_and_asks() {
             output: "a\nb".into(),
         },
     ));
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Tool {
             id: "2".into(),
@@ -41,13 +41,13 @@ fn folds_runs_and_asks() {
 }
 
 fn folds_runs_and_asks_verify_ask(mut thread: Thread) {
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Text {
             text: "done **now**".into(),
         },
     ));
-    thread.push(&ev(Some("ada"), Kind::Ask { id: "q".into(), tool: "AskUserQuestion".into(), input: json!({"questions": [{"question": "color?", "header": "Color", "options": [{"label": "red", "description": ""}, {"label": "blue", "description": ""}], "multiSelect": false}]}) }));
+    thread.push(&event_of(Some("ada"), Kind::Ask { id: "q".into(), tool: "AskUserQuestion".into(), input: json!({"questions": [{"question": "color?", "header": "Color", "options": [{"label": "red", "description": ""}, {"label": "blue", "description": ""}], "multiSelect": false}]}) }));
 
     assert_eq!(thread.items.len(), 3);
     assert!(thread.busy.contains("ada"));
@@ -107,7 +107,7 @@ fn folds_runs_and_asks_verify_open(mut thread: Thread, drawn: &Drawn, dump: &str
         "{open_dump}"
     );
 
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Answer {
             id: "q".into(),
@@ -119,7 +119,7 @@ fn folds_runs_and_asks_verify_open(mut thread: Thread, drawn: &Drawn, dump: &str
 }
 
 fn folds_runs_and_asks_verify_state(mut thread: Thread) {
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::TurnEnd {
             cost: 0.1,
@@ -160,11 +160,11 @@ fn folds_runs_and_asks_verify_state(mut thread: Thread) {
 fn open_runs_show_code_blocks() {
     let mut thread = Thread::default();
 
-    thread.push(&ev(Some("ada"), Kind::TurnStart));
+    thread.push(&event_of(Some("ada"), Kind::TurnStart));
     let cmd =
         "bun -e 'const d = await Bun.file(\"/very/long/path/to/some/report/data/file.json\").json(); console.log(d)'";
 
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Tool {
             id: "1".into(),
@@ -172,7 +172,7 @@ fn open_runs_show_code_blocks() {
             input: json!({"command": cmd, "description": "Show data"}),
         },
     ));
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::ToolResult {
             id: "1".into(),
@@ -180,7 +180,7 @@ fn open_runs_show_code_blocks() {
             output: "{\"a\": 1}".into(),
         },
     ));
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Tool {
             id: "2".into(),
@@ -188,7 +188,7 @@ fn open_runs_show_code_blocks() {
             input: json!({"file_path": "src/x.rs", "old_string": "let a = 1;", "new_string": "let a = 2;"}),
         },
     ));
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::ToolResult {
             id: "2".into(),

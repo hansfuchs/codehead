@@ -172,8 +172,8 @@ impl Paths {
         }
     }
 
-    fn open(&mut self, ta: &TextArea) -> Option<Open> {
-        let found = ta.path_word_quoted();
+    fn open(&mut self, input: &TextArea) -> Option<Open> {
+        let found = input.path_word_quoted();
 
         if found.is_none() {
             self.closed = None;
@@ -189,7 +189,7 @@ impl Paths {
         };
         let typed = self
             .preview
-            .typed(ta)
+            .typed(input)
             .filter(|(pos, _)| *pos == name_at)
             .map(|(_, typed)| typed);
         let name = typed.as_deref().unwrap_or(name);
@@ -244,24 +244,24 @@ impl Paths {
     }
 
     #[cfg(test)]
-    fn names(&mut self, ta: &TextArea) -> Vec<String> {
-        matched_entries(self, ta)
+    fn names(&mut self, input: &TextArea) -> Vec<String> {
+        matched_entries(self, input)
     }
 
     /// The entry into the text: a dir with `/` (its entries show next), a file with a space. A
     /// name with a space (or a quote char): the path gets a `"` in front (a file: one after it).
-    fn pick(&mut self, ta: &mut TextArea, open: &Open, i: usize) {
-        insert_entry(self, ta, open, i);
+    fn pick(&mut self, input: &mut TextArea, open: &Open, i: usize) {
+        insert_entry(self, input, open, i);
     }
 
     /// The dropdown shows (a path at the cursor, 1+ entries).
-    pub(crate) fn is_open(&mut self, ta: &TextArea) -> bool {
-        self.open(ta).is_some()
+    pub(crate) fn is_open(&mut self, field: &TextArea) -> bool {
+        self.open(field).is_some()
     }
 
     /// Key for the dropdown. true: used (the input must not see it).
-    pub(crate) fn key(&mut self, key: KeyEvent, ta: &mut TextArea) -> bool {
-        handle_key(self, key, ta)
+    pub(crate) fn key(&mut self, key: KeyEvent, input: &mut TextArea) -> bool {
+        handle_key(self, key, input)
     }
 
     /// Not drawn this frame: 0 rows for hover / clicks.
@@ -276,32 +276,22 @@ impl Paths {
     }
 
     /// Click on a row: inserted. Wheel: the cursor. true: used.
-    pub(crate) fn mouse(&mut self, event: MouseEvent, ta: &mut TextArea) -> bool {
-        handle_mouse(self, event, ta)
+    pub(crate) fn mouse(&mut self, event: MouseEvent, input: &mut TextArea) -> bool {
+        handle_mouse(self, event, input)
     }
 
     /// The dropdown for the path word of TA (TA rendered this frame), inside BOUNDS and never over
     /// AVOID (the prompt box): above it, at the column of the name (0 room above: below).
-    pub(crate) fn render(&mut self, frame: &mut Frame, ta: &TextArea, bounds: Rect, avoid: Rect) {
+    pub(crate) fn render(&mut self, frame: &mut Frame, input: &TextArea, bounds: Rect, avoid: Rect) {
         self.rows.clear();
         self.area = Rect::default();
-        let Some(open) = self.open(ta) else { return };
+        let Some(open) = self.open(input) else { return };
 
-        let Some(cursor_pos) = ta.screen_pos(open.at) else {
+        let Some(cursor_pos) = input.screen_pos(open.at) else {
             return;
         };
 
-        let above = Rect {
-            height: avoid.y.saturating_sub(bounds.y).min(bounds.height),
-            ..bounds
-        };
-        let below_y = avoid.bottom().clamp(bounds.y, bounds.bottom());
-        let below = Rect {
-            y: below_y,
-            height: bounds.bottom() - below_y,
-            ..bounds
-        };
-        let up = above.height >= 5 || above.height >= below.height;
+        let (up, room, anchor) = dropdown::beside(bounds, avoid, cursor_pos.x, 5);
         let count = open.entries.len();
 
         let label: String = { dir_label(&open) };
@@ -310,33 +300,7 @@ impl Paths {
             .max(label.width() + 6)
             .clamp(24, 72) as u16;
 
-        let area = if up {
-            dropdown::place(
-                Rect {
-                    x: cursor_pos.x,
-                    y: avoid.y,
-                    width: 1,
-                    height: 1,
-                },
-                width,
-                count,
-                above,
-                true,
-            )
-        } else {
-            dropdown::place(
-                Rect {
-                    x: cursor_pos.x,
-                    y: avoid.bottom().saturating_sub(1),
-                    width: 1,
-                    height: 1,
-                },
-                width,
-                count,
-                below,
-                false,
-            )
-        };
+        let area = dropdown::place(anchor, width, count, room, up);
 
         let Some(area) = area else { return };
         let shown = (area.height as usize).saturating_sub(2);
@@ -360,8 +324,8 @@ fn dir_label(open: &Open) -> String {
 mod tests;
 
 #[cfg(test)]
-fn matched_entries(paths: &mut Paths, ta: &TextArea) -> Vec<String> {
-    paths.open(ta).map_or_default(|open| {
+fn matched_entries(paths: &mut Paths, input: &TextArea) -> Vec<String> {
+    paths.open(input).map_or_default(|open| {
         open.entries
             .into_iter()
             .map(|(name, is_dir)| if is_dir { format!("{name}/") } else { name })
@@ -369,7 +333,7 @@ fn matched_entries(paths: &mut Paths, ta: &TextArea) -> Vec<String> {
     })
 }
 
-fn insert_entry(_paths: &mut Paths, ta: &mut TextArea, open: &Open, i: usize) {
+fn insert_entry(_paths: &mut Paths, input: &mut TextArea, open: &Open, i: usize) {
     let Some((name, dir)) = open.entries.get(i) else {
         return;
     };
@@ -387,16 +351,16 @@ fn insert_entry(_paths: &mut Paths, ta: &mut TextArea, open: &Open, i: usize) {
             character.is_whitespace() || matches!(character, '(' | ')' | '[' | ']' | '\'' | '`' | '<' | '>' | ',')
         })
     {
-        ta.replace_to_cursor(open.at, &format!("{name}{end}"));
+        input.replace_to_cursor(open.at, &format!("{name}{end}"));
     } else {
         let end = if *dir { "/" } else { "\" " };
 
-        ta.replace_to_cursor(open.word_at, &format!("\"{}{name}{end}", open.dir));
+        input.replace_to_cursor(open.word_at, &format!("\"{}{name}{end}", open.dir));
     }
 }
 
-fn handle_key(paths: &mut Paths, key: KeyEvent, ta: &mut TextArea) -> bool {
-    let Some(open) = paths.open(ta) else {
+fn handle_key(paths: &mut Paths, key: KeyEvent, field: &mut TextArea) -> bool {
+    let Some(open) = paths.open(field) else {
         return false;
     };
 
@@ -427,16 +391,16 @@ fn handle_key(paths: &mut Paths, key: KeyEvent, ta: &mut TextArea) -> bool {
                     .chars()
                     .any(|character| character.is_whitespace() || character == '"')
             {
-                paths.preview.show(ta, open.at, &open.name, name);
+                paths.preview.show(field, open.at, &open.name, name);
             }
         }
-        KeyCode::Tab => paths.pick(ta, &open, paths.cursor),
+        KeyCode::Tab => paths.pick(field, &open, paths.cursor),
         // enter stays the input's key, unless ↑↓ picked a row
-        KeyCode::Enter if paths.moved => paths.pick(ta, &open, paths.cursor),
+        KeyCode::Enter if paths.moved => paths.pick(field, &open, paths.cursor),
         KeyCode::Esc => paths.closed = Some(open.word_at),
         // a name char after a preview (not `/`: it goes into the previewed dir): the typed
         // name again, the char after it
-        KeyCode::Char(ch) if !ch.is_whitespace() && ch != '/' && paths.preview.revert(ta) => {
+        KeyCode::Char(ch) if !ch.is_whitespace() && ch != '/' && paths.preview.revert(field) => {
             return false;
         }
         _ => return false,
@@ -445,7 +409,7 @@ fn handle_key(paths: &mut Paths, key: KeyEvent, ta: &mut TextArea) -> bool {
     true
 }
 
-fn handle_mouse(paths: &mut Paths, event: MouseEvent, ta: &mut TextArea) -> bool {
+fn handle_mouse(paths: &mut Paths, event: MouseEvent, input: &mut TextArea) -> bool {
     let at = Position {
         x: event.column,
         y: event.row,
@@ -455,7 +419,7 @@ fn handle_mouse(paths: &mut Paths, event: MouseEvent, ta: &mut TextArea) -> bool
         return false;
     }
 
-    let Some(open) = paths.open(ta) else {
+    let Some(open) = paths.open(input) else {
         return false;
     };
 
@@ -466,7 +430,7 @@ fn handle_mouse(paths: &mut Paths, event: MouseEvent, ta: &mut TextArea) -> bool
         MouseEventKind::ScrollDown => paths.cursor = (paths.cursor + 3).min(count - 1),
         MouseEventKind::Down(MouseButton::Left) => {
             if let Some(&(_, i)) = paths.rows.iter().find(|(rect, _)| rect.contains(at)) {
-                paths.pick(ta, &open, i);
+                paths.pick(input, &open, i);
             }
         }
         _ => {}
@@ -512,9 +476,9 @@ fn draw_entry(frame: &mut Frame<'_>, off: usize, inner: Rect, i: usize, name: &s
         height: 1,
         ..inner
     };
-    let hl = i == paths.cursor;
+    let highlighted = i == paths.cursor;
 
-    let st = if hl {
+    let state = if highlighted {
         theme::pill().add_modifier(Modifier::BOLD)
     } else if dir {
         Style::default().fg(theme::pal().text).add_modifier(Modifier::BOLD)
@@ -522,7 +486,7 @@ fn draw_entry(frame: &mut Frame<'_>, off: usize, inner: Rect, i: usize, name: &s
         Style::default().fg(theme::pal().text)
     };
 
-    let dim = if hl { theme::pill() } else { theme::muted() };
+    let dim = if highlighted { theme::pill() } else { theme::muted() };
     let room = (row.width as usize).saturating_sub(3);
 
     let text: String = if name.width() > room {
@@ -532,10 +496,10 @@ fn draw_entry(frame: &mut Frame<'_>, off: usize, inner: Rect, i: usize, name: &s
     };
 
     let line = Line::from(vec![
-        Span::styled(format!(" {text}"), st),
+        Span::styled(format!(" {text}"), state),
         Span::styled(if dir { "/" } else { "" }, dim),
     ]);
 
-    frame.render_widget(Paragraph::new(line).style(st), row);
+    frame.render_widget(Paragraph::new(line).style(state), row);
     paths.rows.push((row, i));
 }

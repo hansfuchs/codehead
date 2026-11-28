@@ -1,31 +1,11 @@
 use super::*;
-use std::process::Stdio;
-
-fn run_shell(dir: &Path, script: &str) {
-    assert!(
-        Command::new("sh")
-            .arg("-c")
-            .arg(script)
-            .current_dir(dir)
-            .env("GIT_AUTHOR_NAME", "t")
-            .env("GIT_AUTHOR_EMAIL", "t@t")
-            .env("GIT_COMMITTER_NAME", "t")
-            .env("GIT_COMMITTER_EMAIL", "t@t")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .unwrap()
-            .success(),
-        "{script}"
-    );
-}
 
 fn temp_repo(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("codehead-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
 
     std::fs::create_dir_all(&dir).unwrap();
-    run_shell(
+    crate::infra::fixture::sh(
         &dir,
         "git init -q -b main && printf 'x\\n' > x.txt && printf 'y\\n' > y.txt && git add -A && git commit -qm init",
     );
@@ -61,7 +41,7 @@ fn read_now(view: &mut View) {
 fn nested_worktrees_and_temp_files_never_show() {
     let dir = temp_repo("read-strays");
 
-    run_shell(
+    crate::infra::fixture::sh(
         &dir,
         "git worktree add -q -b sub .claude/worktrees/agent-1 && mkdir -p vendor/lib && git -C vendor/lib init -q \
          && printf 'a\\n' > x.txt.tmp.4821.0123456789ab && printf 'b\\n' > .new.md.swp && printf 'new\\n' > new.md",
@@ -89,7 +69,7 @@ fn nested_worktrees_and_temp_files_never_show() {
 fn a_read_writes_no_index() {
     let dir = temp_repo("read-index");
 
-    run_shell(
+    crate::infra::fixture::sh(
         &dir,
         "printf 'y2\\n' > y.txt && git add y.txt && touch -t 202001010000 x.txt y.txt",
     );
@@ -104,7 +84,7 @@ fn a_read_writes_no_index() {
 
     // the case is real: porcelain diff rewrites the index here
     std::thread::sleep(std::time::Duration::from_millis(20));
-    run_shell(&dir, "git diff --quiet HEAD -- x.txt; git diff > /dev/null");
+    crate::infra::fixture::sh(&dir, "git diff --quiet HEAD -- x.txt; git diff > /dev/null");
 
     assert_ne!(
         index_stamp(&dir),

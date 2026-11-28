@@ -74,6 +74,54 @@ fn thread_draw_250_turns() {
     }
 }
 
+/// A streamed chunk on a long thread (the live text is the only new item). At 60 frames a
+/// second this is the stream's CPU cost.
+#[test]
+#[ignore = "perf: just perf"]
+fn thread_draw_2000_turns_streaming() {
+    let mut thread = thread(2000);
+    let none = HashSet::new();
+    let fold = Fold {
+        runs: &none,
+        all_runs: false,
+        thoughts: Thoughts::Hidden,
+        open_thoughts: &none,
+        all_thoughts: false,
+    };
+    let colors = Colors::from([("ada".to_string(), ratatui::style::Color::Cyan)]);
+    let mut chunk = 0;
+    let mut previous = chat::Drawn::default();
+
+    // the 1st call: the thread opens (every row laid out once, about 30 ms at 2000 turns); each
+    // chunk after it keeps the earlier turns' rows (`chat::prefix`)
+    bench_within(
+        "thread draw 2000 turns, 1 streamed chunk",
+        std::time::Duration::from_millis(40),
+        || {
+            chunk += 1;
+            thread.items.push(chat::Item::Text {
+                agent: "ada".into(),
+                text: format!("live text {chunk}"),
+                ts: 0,
+                thoughts: Vec::new(),
+                key: 0,
+            });
+
+            previous = chat::draw_reusing(
+                &thread,
+                (Look::Bubbles, 120),
+                &colors,
+                &[],
+                &fold,
+                &Picker::default(),
+                std::mem::take(&mut previous),
+            );
+            thread.items.pop();
+            previous.rows.len()
+        },
+    );
+}
+
 /// ctrl+f in a long chat: 1 key of the query runs the match over every message (cold: the
 /// texts of the items built once).
 #[test]
@@ -87,7 +135,7 @@ fn chat_search_1k_turns() {
 
     bench(&format!("chat search {} items (1 key)", thread.items.len()), || {
         count += 1;
-        search.ta.set_text(if count.is_multiple_of(2) {
+        search.input.set_text(if count.is_multiple_of(2) {
             "deploy fix"
         } else {
             "deploy fi"

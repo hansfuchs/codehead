@@ -71,33 +71,24 @@ fn changes_follow_the_worktree_an_agent_moved_the_work_to_until_the_owner_picks(
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let root = std::env::temp_dir().join(format!("codehead-moved-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
-    let (repo, wt) = (root.join("app"), root.join("app-feat"));
+    let (repo, work_tree) = (root.join("app"), root.join("app-feat"));
 
     std::fs::create_dir_all(&repo).unwrap();
 
-    let sh = |script: &str| {
-        assert!(
-            std::process::Command::new("sh")
-                .arg("-c")
-                .arg(script)
-                .current_dir(&repo)
-                .output()
-                .unwrap()
-                .status
-                .success(),
-            "{script}"
-        );
-    };
-
-    sh(
-        "git init -q && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m init && git worktree add -q -b feat ../app-feat",
+    assert!(
+        std::process::Command::new("sh")
+            .args(["-c", "git init -q && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m init && git worktree add -q -b feat ../app-feat"])
+            .current_dir(&repo)
+            .status()
+            .unwrap()
+            .success()
     );
 
     // the thread's work dir: the main checkout; its agent moved to the worktree
     let mut thread = store::Thread::new("moved", "task", &repo, vec!["ada".into()]);
 
     thread.checkouts.push(store::Checkout {
-        dir: wt.display().to_string(),
+        dir: work_tree.display().to_string(),
         branch: Some("feat".into()),
     });
     thread.checkouts_pruned = true;
@@ -108,10 +99,10 @@ fn changes_follow_the_worktree_an_agent_moved_the_work_to_until_the_owner_picks(
 
     view.load_checkouts();
 
-    assert_eq!(view.checkout_state.checkouts, vec![repo.clone(), wt.clone()]);
+    assert_eq!(view.checkout_state.checkouts, vec![repo.clone(), work_tree.clone()]);
     assert_eq!(
         view.panes.changes.dir(),
-        wt.as_path(),
+        work_tree.as_path(),
         "the worktree, not the main checkout"
     );
 
@@ -124,7 +115,7 @@ fn changes_follow_the_worktree_an_agent_moved_the_work_to_until_the_owner_picks(
     // a thread in its own worktree, an agent edit in the main checkout: the worktree stays
     let mut thread = store::Thread::new("own worktree", "task", &repo, vec!["ada".into()]);
 
-    thread.worktree = Some(wt.display().to_string());
+    thread.worktree = Some(work_tree.display().to_string());
     thread.checkouts.push(store::Checkout {
         dir: repo.display().to_string(),
         branch: None,
@@ -133,11 +124,15 @@ fn changes_follow_the_worktree_an_agent_moved_the_work_to_until_the_owner_picks(
     std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
     thread.save().unwrap();
     let (tx, _rx) = crate::infra::bus::channel();
-    let mut view = View::new(&thread.id, &wt, "own worktree", tx);
+    let mut view = View::new(&thread.id, &work_tree, "own worktree", tx);
 
     view.load_checkouts();
 
-    assert_eq!(view.panes.changes.dir(), wt.as_path(), "the thread's own worktree");
+    assert_eq!(
+        view.panes.changes.dir(),
+        work_tree.as_path(),
+        "the thread's own worktree"
+    );
 
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -8,14 +8,14 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use super::{Policy, Rule};
+use super::{Endpoint, Network, Policy, Rule};
 
 /// The image when the repo names none: a devcontainer base with git, curl, a shell.
 pub(crate) const DEFAULT_IMAGE: &str = "mcr.microsoft.com/devcontainers/base:ubuntu";
 
 /// Env vars the harness gets from codehead's environment (`-e NAME`: the value of the docker
 /// process, set by the host after this command).
-const PASSED: [&str; 22] = [
+const PASSED: [&str; 27] = [
     "CODEHEAD_THREAD",
     "CODEHEAD_AGENT",
     "CODEHEAD_HOME_REPO",
@@ -37,7 +37,13 @@ const PASSED: [&str; 22] = [
     "LANG",
     "HTTPS_PROXY",
     "HTTP_PROXY",
+    "ALL_PROXY",
     "NO_PROXY",
+    // curl reads only the lower-case `http_proxy`
+    "https_proxy",
+    "http_proxy",
+    "all_proxy",
+    "no_proxy",
 ];
 
 /// The container engine and the image of 1 harness run.
@@ -50,17 +56,35 @@ pub(crate) struct Container {
 
 /// docker, else podman, on $PATH. Err: neither.
 pub(crate) fn engine() -> Result<PathBuf, String> {
-    super::on_path("docker")
-        .or_else(|| super::on_path("podman"))
+    crate::infra::paths::which("docker")
+        .or_else(|| crate::infra::paths::which("podman"))
         .ok_or_else(|| "0 docker or podman on PATH".into())
 }
 
 /// The `docker run` arguments of BIN under POLICY in CONTAINER, cwd CWD. EXE: codehead (its dir
 /// holds the git and gh shims).
 pub(crate) fn args(container: &Container, policy: &Policy, bin: &str, cwd: &Path, exe: &Path) -> Vec<OsString> {
-    let mut out: Vec<OsString> = ["run", "--rm", "-i", "--init", "--network", "host"]
-        .map(OsString::from)
-        .to_vec();
+    // never the host's network: its loopback services, its abstract sockets. Through the proxy:
+    // 0 network, the proxy through codehead's bridge (as in bwrap)
+    let network = match policy.network {
+        Network::Proxy(_) => "none",
+        Network::On => "bridge",
+    };
+
+    let mut out: Vec<OsString> = [
+        "run",
+        "--rm",
+        "-i",
+        "--init",
+        "--network",
+        network,
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+    ]
+    .map(OsString::from)
+    .to_vec();
 
     // SAFETY: getuid / getgid have 0 failure modes.
     let (uid, gid) = unsafe { (libc::getuid(), libc::getgid()) };
@@ -90,8 +114,19 @@ pub(crate) fn args(container: &Container, policy: &Policy, bin: &str, cwd: &Path
         "--env".into(),
         format!("{}=container", super::MARK).into(),
         container.image.clone().into(),
-        bin.into(),
     ]);
+
+    if let Network::Proxy(Endpoint::Unix(socket)) = &policy.network {
+        out.extend([
+            exe.as_os_str().to_os_string(),
+            "sandbox-bridge".into(),
+            socket.as_os_str().to_os_string(),
+            super::BRIDGE_PORT.to_string().into(),
+            "--".into(),
+        ]);
+    }
+
+    out.push(bin.into());
 
     out
 }
@@ -103,15 +138,15 @@ fn mount(rule: Rule, path: &Path) -> Vec<OsString> {
     match rule {
         Rule::Hide if path.is_dir() => vec!["--tmpfs".into(), path.as_os_str().to_os_string()],
         Rule::Hide => vec!["--volume".into(), format!("/dev/null:{shown}:ro").into()],
-        Rule::Write => vec!["--volume".into(), format!("{shown}:{shown}").into()],
+        Rule::Write | Rule::Layered => vec!["--volume".into(), format!("{shown}:{shown}").into()],
         Rule::Read | Rule::Protect => vec!["--volume".into(), format!("{shown}:{shown}:ro").into()],
     }
 }
 
 /// The dirs the harness needs from this machine, read only: BIN's real dir, codehead's dir
-/// (the shims and the MCP server), the run dir (host sockets: written by the host only).
+/// (the shims and the MCP server).
 fn tool_dirs(bin: &str, exe: &Path) -> Vec<PathBuf> {
-    let real_bin = super::on_path(bin)
+    let real_bin = crate::infra::paths::which(bin)
         .or_else(|| Some(PathBuf::from(bin)).filter(|path| path.is_absolute()))
         .and_then(|path| path.canonicalize().ok());
 
@@ -122,7 +157,7 @@ fn tool_dirs(bin: &str, exe: &Path) -> Vec<PathBuf> {
         .map(Path::to_path_buf)
         .collect();
 
-    dirs.push(crate::engine::run_dir());
+    // the run dir comes with the policy (`read`): a 2nd mount of it makes docker refuse
     dirs.retain(|dir| dir.exists() && dir != Path::new("/"));
     dirs.sort();
     dirs.dedup();
@@ -167,12 +202,26 @@ pub(crate) fn source(dir: &Path, fallback: &str) -> Source {
     let build = &config["build"];
     let dockerfile = build["dockerfile"].as_str().or_else(|| config["dockerFile"].as_str());
 
-    match dockerfile {
-        Some(name) => Source::Dockerfile {
-            file: base.join(name),
-            context: base.join(build["context"].as_str().unwrap_or(".")),
-        },
-        None => fallback(),
+    let Some(name) = dockerfile else {
+        return fallback();
+    };
+
+    // the repo's file names the build context: never outside the checkout (`../..` = $HOME
+    // would copy the owner's hidden keys into the image)
+    let inside = |path: PathBuf| {
+        let real = path.canonicalize().ok()?;
+
+        dir.canonicalize()
+            .is_ok_and(|root| real.starts_with(root))
+            .then_some(real)
+    };
+
+    match (
+        inside(base.join(name)),
+        inside(base.join(build["context"].as_str().unwrap_or("."))),
+    ) {
+        (Some(file), Some(context)) => Source::Dockerfile { file, context },
+        _ => fallback(),
     }
 }
 
@@ -259,6 +308,9 @@ pub(crate) fn has_image(engine: &Path, image: &str) -> bool {
         .is_ok_and(|status| status.success())
 }
 
+/// An image build's deadline.
+const BUILD_MAX: std::time::Duration = std::time::Duration::from_mins(30);
+
 /// The image of SOURCE, built when a Dockerfile's tag is missing (blocking: the host's setup
 /// runs it before the 1st turn). Err: the build's output.
 pub(crate) fn prepare(engine: &Path, source: &Source) -> Result<String, String> {
@@ -274,17 +326,24 @@ pub(crate) fn prepare(engine: &Path, source: &Source) -> Result<String, String> 
         return Ok(tag);
     }
 
-    let out = Command::new(engine)
+    let mut command = Command::new(engine);
+
+    command
         .arg("build")
         .arg("--file")
         .arg(file)
         .args(["--tag", &tag])
-        .arg(context)
-        .stdin(Stdio::null())
-        .output()
+        .arg(context);
+
+    // a build that hangs (a stalled registry) never holds the thread's setup for good
+    let out = crate::infra::process::run(command, None, BUILD_MAX)
         .map_err(|error| format!("{}: {error}", engine.display()))?;
 
-    if out.status.success() {
+    if out.timed_out {
+        return Err(format!("image build: stopped after {} min", BUILD_MAX.as_secs() / 60));
+    }
+
+    if out.success() {
         Ok(tag)
     } else {
         Err(String::from_utf8_lossy(&out.stderr).into_owned())
@@ -318,19 +377,19 @@ pub(crate) fn run_script(
     script: (&[String], &Path),
     env: &[(String, String)],
 ) -> Result<String, String> {
-    let (argv, wt) = script;
+    let (argv, worktree) = script;
     let name = format!(
         "codehead-setup-{}-{}",
         std::process::id(),
-        fnv(wt.as_os_str().as_encoded_bytes())
+        fnv(worktree.as_os_str().as_encoded_bytes())
     );
     let mut command = Command::new(engine);
 
     command
-        .args(["run", "--name", &name, "--network", "host", "--workdir"])
-        .arg(wt)
+        .args(["run", "--name", &name, "--network", "bridge", "--workdir"])
+        .arg(worktree)
         .arg("--volume")
-        .arg(format!("{0}:{0}", wt.display()));
+        .arg(format!("{0}:{0}", worktree.display()));
 
     for (key, value) in env {
         command.arg("--env").arg(format!("{key}={value}"));

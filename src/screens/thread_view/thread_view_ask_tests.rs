@@ -320,11 +320,11 @@ fn esc_and_the_menu_key_stay_the_views() {
 
     press(&mut view, &[KeyCode::Esc]);
 
-    assert!(view.last_esc.is_some());
+    assert!(view.keys.last_esc.is_some());
     assert_eq!(answers(&view), [] as [serde_json::Value; 0]);
 
     // ctrl+c on an empty prompt: the quit arm, 0 ask key
     view.key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
 
-    assert!(view.last_ctrl_c.is_some());
+    assert!(view.keys.last_ctrl_c.is_some());
 }

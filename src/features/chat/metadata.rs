@@ -1,7 +1,111 @@
 use super::{
     Color, Colors, Fold, Item, Line, Modifier, Row, Span, Style, Thoughts, Thread, UnicodeWidthStr, clock, countdown,
-    theme, usage_limit,
+    markdown, theme, usage_limit,
 };
+
+/// The rows of AGENT's note TEXT in COLOR (`● agent text`), an error note's hints after them.
+pub(super) fn note_rows(
+    thread: &Thread,
+    item: &Item,
+    (agent, agent_color): (&str, Color),
+    (text, color): (&str, Color),
+    roster: &[(String, String)],
+    width: usize,
+) -> Vec<Row> {
+    let pre = [
+        Span::styled("● ", Style::default().fg(color)),
+        Span::styled(format!("{agent} "), Style::default().fg(agent_color)),
+    ];
+    let mut rows = markdown::plain(text, width, Style::default().fg(color), &pre);
+
+    if color == theme::pal().error() {
+        for hint in error_hint(agent, text, roster, resume_of(thread, item)) {
+            rows.extend(markdown::plain(&hint, width, theme::muted(), &[Span::raw("  ")]));
+        }
+    }
+
+    rows
+}
+
+/// The rows of an agent's ask for a harness it lacks (`needs_harness` in TEXT): what it needs,
+/// the roster's agents on it. LEAD opens each row (a bubble's bar). Empty: 0 such ask.
+pub(super) fn needs_harness_rows(
+    text: &str,
+    agent: &str,
+    roster: &[(String, String)],
+    width: usize,
+    lead: &[Span<'static>],
+) -> Vec<Row> {
+    let Some((harness, what)) = super::needs_harness(text) else {
+        return Vec::new();
+    };
+
+    let label = crate::engine::harnesses::get(&harness).map_or(harness.as_str(), |known| known.label);
+
+    let what = if what.is_empty() {
+        String::new()
+    } else {
+        format!(" for {what}")
+    };
+
+    let capable = agents_on(roster, &harness, true, agent);
+
+    let list = if capable.is_empty() {
+        "none".to_string()
+    } else {
+        capable
+            .iter()
+            .map(|(name, _)| format!("@{name}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+            + " · @agent → + adds it"
+    };
+
+    let attention = theme::fg(theme::pal().attention());
+    let mut pre = lead.to_vec();
+    let mut indent = lead.to_vec();
+
+    pre.push(Span::styled("● ", attention));
+    indent.push(Span::raw("  "));
+    let mut rows = markdown::plain(&format!("{agent} needs a {label} agent{what}."), width, attention, &pre);
+
+    rows.extend(markdown::plain(
+        &format!("Agents on {label}: {list}"),
+        width,
+        theme::muted(),
+        &indent,
+    ));
+
+    rows
+}
+
+/// The title of THREAD's 1st open ask: its agent (in its color) and what it wants, in EDGE.
+pub(super) fn ask_title(thread: &Thread, agent_color: Color, edge: Style) -> Vec<Span<'static>> {
+    let Some(open_ask) = thread.asks.first() else {
+        return Vec::new();
+    };
+
+    let more = match thread.asks.len() {
+        0 | 1 => String::new(),
+        count => format!(" · {} more waiting", count - 1),
+    };
+
+    let what = if open_ask.tool == crate::engine::flows::run::WAIT_TOOL {
+        "waits on you"
+    } else if open_ask.questions().is_empty() {
+        "asks to run"
+    } else {
+        "asks"
+    };
+
+    vec![
+        Span::styled(
+            open_ask.agent.clone(),
+            Style::default().fg(agent_color).add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(format!(" {what}{more}"), edge),
+    ]
+}
 
 /// The row of AGENT's edits note TEXT (C: the agent's color): 1 row of W columns, cut with ….
 pub(super) fn edits_row(agent: &str, text: &str, color: Color, width: usize) -> Row {

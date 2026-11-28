@@ -7,7 +7,6 @@ use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 const REPO: &str = "hansfuchs/codehead";
@@ -48,12 +47,6 @@ fn cache_path() -> PathBuf {
     crate::infra::config::home().join(".cache/codehead/release")
 }
 
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs())
-}
-
 /// Cache file: `<unix seconds> <version>`. Fresh cache → 0 requests.
 fn cached_latest() -> Option<String> {
     let path = cache_path();
@@ -64,7 +57,7 @@ fn cached_latest() -> Option<String> {
         Some((at.parse::<u64>().ok()?, version.to_string()))
     });
 
-    let now = now();
+    let now = crate::engine::now_secs();
 
     if let Some((at, version)) = &cached
         && *at <= now

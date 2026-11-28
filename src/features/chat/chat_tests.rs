@@ -44,7 +44,7 @@ fn mention_fg(rows: &[(String, Vec<Option<Color>>)], name: &str, after: usize) -
     panic!("0 {at}: {:?}", rows.iter().map(|row| &row.0).collect::<Vec<_>>());
 }
 
-fn ev(agent: Option<&str>, kind: Kind) -> Event {
+fn event_of(agent: Option<&str>, kind: Kind) -> Event {
     Event {
         ts: 1_000_000,
         agent: agent.map(String::from),

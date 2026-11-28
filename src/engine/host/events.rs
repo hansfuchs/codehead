@@ -96,17 +96,21 @@ fn handle_harness_exit(agent: &str, pid: u32, err: &str, host: &mut Host) {
     host.asks.retain(|_, (asker, _)| *asker != agent);
 }
 
+/// How long the host loop waits for a harness that closed its stdout to end.
+const EXIT_GRACE: Duration = Duration::from_millis(300);
+
 fn finish_failed_session(agent: &str, err: &str, host: &mut Host) {
     let Some(mut live) = host.sessions.remove(agent) else {
         return;
     };
 
-    // stdout closed or the setup failed: the process can still run. A short
-    // grace, then kill: a blocking wait here stops the host loop.
+    // stdout closed or the setup failed: the process can still run. A short grace (it ends
+    // at once, mostly), then kill: a wait here stops the host loop, every other agent's
+    // events wait with it
     let at = Instant::now();
     let mut status = None;
 
-    while at.elapsed() < Duration::from_secs(2) {
+    while at.elapsed() < EXIT_GRACE {
         match live.session.child.try_wait() {
             Ok(Some(exited)) => {
                 status = Some(exited);
@@ -208,6 +212,7 @@ fn record_harness_event(agent: &String, mut kind: Kind, host: &mut Host) {
                 && let Ok(thread) = host.thread()
             {
                 crate::engine::checkouts::note(&thread, name, input);
+                note_repeat(agent, name, input, host);
             }
 
             // a queued message runs as its own turn: it starts with output
@@ -228,7 +233,13 @@ fn record_harness_event(agent: &String, mut kind: Kind, host: &mut Host) {
     let subs = host.subagents.event(agent, &kind);
     let boundary = matches!(kind, Kind::ToolResult { .. } | Kind::TurnEnd { .. });
 
+    let blocked = match &kind {
+        Kind::ToolResult { ok: false, output, .. } => crate::engine::sandbox_policy::blocked_path(output),
+        _ => None,
+    };
+
     host.log(Some(agent), kind);
+    sandbox_hint(agent, blocked, host);
 
     if boundary {
         host.flow_boundary(agent);
@@ -242,6 +253,54 @@ fn record_harness_event(agent: &String, mut kind: Kind, host: &mut Host) {
     if let Some(limit_error) = pending_resume {
         host.schedule_resume(agent, &limit_error);
     }
+}
+
+/// Calls of 1 tool with the same input in a row from which the owner hears of it: an agent in
+/// a loop burns its context on 1 call.
+const REPEATS: u32 = 4;
+
+/// AGENT called tool NAME with INPUT: the same call `REPEATS` times in a row → 1 line for the
+/// owner (a message steers the agent out).
+fn note_repeat(agent: &str, name: &str, input: &serde_json::Value, host: &mut Host) {
+    let call = format!("{name} {input}");
+
+    let count = match host.repeats.get(agent) {
+        Some((last, count)) if *last == call => count + 1,
+        _ => 1,
+    };
+
+    host.repeats.insert(agent.to_string(), (call, count));
+
+    if count == REPEATS {
+        host.log(
+            Some(agent),
+            Kind::Error {
+                message: format!(
+                    "{agent} made the same {name} call {REPEATS} times in a row: stuck? a message steers it"
+                ),
+            },
+        );
+    }
+}
+
+/// A tool call the sandbox refused (PATH): the owner hears it once per path, with where to
+/// grant it. The agent sees its own error and may try another way.
+fn sandbox_hint(agent: &str, path: Option<String>, host: &mut Host) {
+    // 0 sandbox: a refusal is the file system's own
+    if crate::infra::config::sandbox().tier == "off" {
+        return;
+    }
+
+    let Some(path) = path.filter(|path| host.blocked.insert(path.clone())) else {
+        return;
+    };
+
+    host.log(
+        Some(agent),
+        Kind::Error {
+            message: format!("the sandbox blocked {path} · the thread's access: quick menu, w"),
+        },
+    );
 }
 
 fn record_turn_end(agent: &str, host: &mut Host, pending_resume: &mut Option<String>, cost: f64, error: Option<&str>) {

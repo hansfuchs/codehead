@@ -302,7 +302,7 @@ fn a_view_switch_takes_the_keys_from_the_search_bar() {
 
     key(&mut view, KeyCode::Char('j'), KeyModifiers::NONE);
 
-    assert_eq!(view.find.ta.text(), "x", "j went to the files view");
+    assert_eq!(view.find.input.text(), "x", "j went to the files view");
 }
 
 /// The menu's agent rows keep their agent when the order changes before the pick.
@@ -414,7 +414,7 @@ fn a_click_expands_the_tokens_box_over_the_chat_and_esc_closes_it() {
     key(&mut view, KeyCode::Esc, KeyModifiers::NONE);
 
     assert!(
-        !view.cost_box.expanded && view.last_esc.is_none(),
+        !view.cost_box.expanded && view.keys.last_esc.is_none(),
         "esc: closed, 0 back armed"
     );
 }

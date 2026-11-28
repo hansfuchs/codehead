@@ -176,7 +176,7 @@ impl App {
 
             return format!(
                 "clones {url} into {}, then a new worktree · branch {branch}",
-                tilde(&path.display().to_string())
+                tilde(&path)
             );
         }
 
@@ -302,7 +302,8 @@ impl App {
     }
 }
 
-fn delete_from_query(key: KeyEvent, current: &str, query: &mut Option<String>) -> bool {
+/// KEY deletes from CURRENT (backspace, ctrl-u/w/h): the rest goes to QUERY. False: not a delete.
+pub(super) fn delete_from_query(key: KeyEvent, current: &str, query: &mut Option<String>) -> bool {
     let mut text = current.to_owned();
 
     crate::ui::textarea::delete_key(&mut text, &key) && {

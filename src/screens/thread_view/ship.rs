@@ -21,6 +21,20 @@ impl View {
         self.toast("compact: the agents' contexts shrink…");
     }
 
+    /// `> undo`: the files back as before the agents' last turn (`engine::undo`); the agent
+    /// hears of it at its next turn.
+    pub(super) fn undo_turn(&mut self) {
+        if !self.thread.busy.is_empty() {
+            self.toast("undo: wait for the turn to end");
+            return;
+        }
+
+        let dir = crate::engine::store::load(&self.id).map_or_else(|| self.cwd.clone(), |thread| thread.work_dir());
+        let done = crate::engine::undo::last_turn(&self.id, &dir);
+
+        self.toast(done.unwrap_or_else(|error| format!("undo: {error}")));
+    }
+
     /// TO's next turn after a cache gap at a big context: a hint (the message goes anyway; the
     /// next one can compact or hand off first).
     pub(super) fn hint_cold_cache(&mut self, to: &[String]) {

@@ -301,36 +301,59 @@ fn open_comment_view(view: &mut View, spots: Vec<Spot>) {
     });
 }
 
-fn edit_comment_view(view: &mut View, ci: usize, reply: Option<usize>) {
-    let Some(comment) = view.comment_state.comments.get(ci) else {
-        return;
-    };
-
-    let title = format!("{}:{}", comment.path, comment.at());
+/// The modal on COMMENT for TARGET: its quoted code; the thread up to the reply edited, or all
+/// of it with its newest in view for a reply.
+fn comment_modal(
+    comment: &crate::domain::changes::Comment,
+    target: Target,
+    text: Box<crate::ui::textarea::TextArea>,
+) -> Modal {
     let mut quote: Vec<QLine> = comment
         .quote
         .lines()
         .map(|line| QLine::Code(line.to_string()))
         .collect();
 
-    let (target, text) = match reply.and_then(|index| comment.replies.get(index).map(|edited| (index, edited))) {
-        Some((index, edited)) => {
-            quote.extend(thread_lines(comment, Some(index)));
-            (Target::EditReply(comment.id.clone(), index), edited.text.clone())
-        }
-        None => (Target::Edit(comment.id.clone()), comment.text.clone()),
+    match &target {
+        Target::EditReply(_, index) => quote.extend(thread_lines(comment, Some(*index))),
+        Target::Reply(_) => quote.extend(thread_lines(comment, None)),
+        _ => {}
+    }
+
+    // a reply: the newest replies in view (the draw caps the scroll)
+    let scroll = if matches!(target, Target::Reply(_)) {
+        quote.len()
+    } else {
+        0
     };
 
-    view.modal_state.modal = Some(Modal::Comment {
-        title,
+    Modal::Comment {
+        title: format!("{}:{}", comment.path, comment.at()),
         quote,
-        scroll: 0,
+        scroll,
         target,
         spots: Vec::new(),
-        text: comment_area(&text),
+        text,
         level: comment.level,
         on_level: false,
-    });
+    }
+}
+
+fn edit_comment_view(view: &mut View, ci: usize, reply: Option<usize>) {
+    let Some(comment) = view.comment_state.comments.get(ci) else {
+        return;
+    };
+
+    let modal = match reply.and_then(|index| comment.replies.get(index).map(|edited| (index, edited))) {
+        Some((index, edited)) => comment_modal(
+            comment,
+            Target::EditReply(comment.id.clone(), index),
+            comment_area(&edited.text),
+        ),
+        None => comment_modal(comment, Target::Edit(comment.id.clone()), comment_area(&comment.text)),
+    };
+
+    view.modal_state.modal = Some(modal);
 }
 
 fn reply_comment_view(view: &mut View, ci: usize) {
@@ -338,28 +361,7 @@ fn reply_comment_view(view: &mut View, ci: usize) {
         return;
     };
 
-    let title = format!("{}:{}", comment.path, comment.at());
-    let mut quote: Vec<QLine> = comment
-        .quote
-        .lines()
-        .map(|line| QLine::Code(line.to_string()))
-        .collect();
-
-    quote.extend(thread_lines(comment, None));
-
-    // the newest replies in view (the draw caps the scroll)
-    let scroll = quote.len();
-
-    view.modal_state.modal = Some(Modal::Comment {
-        title,
-        quote,
-        scroll,
-        target: Target::Reply(comment.id.clone()),
-        spots: Vec::new(),
-        text: reply_area(),
-        level: comment.level,
-        on_level: false,
-    });
+    view.modal_state.modal = Some(comment_modal(comment, Target::Reply(comment.id.clone()), reply_area()));
 }
 
 fn save_comment_view(view: &mut View) -> Act {

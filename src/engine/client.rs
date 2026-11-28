@@ -110,9 +110,10 @@ pub(crate) fn ensure_with(id: &str, exe: &Path) -> Result<(), String> {
             return Ok(());
         }
 
-        // a relay that ends at once with 0: another relay of the thread runs, it connects still
+        // a host (or relay) that ends at once with 0: another one of the thread started at the
+        // same time and holds its lock; it binds still
         if let Ok(Some(status)) = child.try_wait()
-            && !(moved && status.success())
+            && !status.success()
         {
             return Err(format!("codehead host exited ({status}). log: {}", log.display()));
         }
@@ -200,7 +201,7 @@ fn send_at(sock: &Path, id: &str, command: &Value, wait: Duration) -> Result<Val
     let mut stream = UnixStream::connect(sock).map_err(|error| format!("host of {id}: {error}"))?;
 
     stream.set_read_timeout(Some(wait)).ok();
-    writeln!(stream, "{command}").map_err(|error| error.to_string())?;
+    writeln!(stream, "{}", super::auth::signed(command)).map_err(|error| error.to_string())?;
     let mut line = String::new();
 
     BufReader::new(&stream)

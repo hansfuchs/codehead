@@ -126,12 +126,6 @@ fn write_seen(seen: &HashMap<String, u64>) {
     }
 }
 
-fn now_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| since.as_millis() as u64)
-}
-
 /// Thread ID shown now: its agent items so far are read.
 pub(crate) fn mark_seen(id: &str) {
     mark_seen_at(id, false);
@@ -148,7 +142,7 @@ fn mark_seen_at(id: &str, force: bool) {
     }
 
     let mut seen = read_seen();
-    let now = now_ms();
+    let now = crate::engine::now_ms();
 
     // the thread view marks every 3s: 1 write per 15s is enough (its last mark comes at its end)
     if !force && seen.get(id).is_some_and(|at| now.saturating_sub(*at) < 15_000) {
@@ -301,7 +295,7 @@ pub(crate) fn filter(cards: &[Card], query: &str) -> Vec<usize> {
         .enumerate()
         .filter(|(_, card)| passes(card))
         .filter_map(|(i, card)| {
-            crate::domain::fuzzy::fuzzy(&fuzzy_query, &format!("{} {}", card.name(), card.branch))
+            crate::domain::matcher::fuzzy(&fuzzy_query, &format!("{} {}", card.name(), card.branch))
                 .map(|score| (score, i))
         })
         .collect();

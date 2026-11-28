@@ -25,7 +25,7 @@ pub(crate) fn check(source: &Source) -> Vec<Finding> {
         depth: feature_depth(&parts),
     };
 
-    source
+    let mut findings: Vec<Finding> = source
         .lines()
         .iter()
         .enumerate()
@@ -36,7 +36,85 @@ pub(crate) fn check(source: &Source) -> Vec<Finding> {
                 .map(move |message| (index, message))
         })
         .map(|(index, message)| source.finding(index + 1, message))
-        .collect()
+        .collect();
+
+    // `use crate::{ui::theme, …}` (1 line or more): each name of the group as `crate::name`
+    findings.extend(
+        grouped(&source.text)
+            .into_iter()
+            .filter(|(_, head)| rules.forbidden.contains(&head.as_str()))
+            .map(|(line, head)| source.finding(line, format!("`{}` must not import `crate::{head}`", rules.layer))),
+    );
+
+    findings
+}
+
+/// The 1st name of each item in the `crate::{…}` groups of TEXT, with its line (1-based).
+fn grouped(text: &str) -> Vec<(usize, String)> {
+    let mut found = Vec::new();
+    let mut group: Option<Group> = None;
+
+    for (index, line) in text.lines().enumerate() {
+        let rest = match (&group, line.find("crate::{")) {
+            (Some(_), _) => line,
+            (None, Some(at)) => &line[at + "crate::{".len()..],
+            (None, None) => continue,
+        };
+
+        let open = group.get_or_insert_with(Group::default);
+
+        if rest.chars().any(|letter| open.step(letter, index + 1, &mut found)) {
+            group = None;
+        }
+    }
+
+    found
+}
+
+/// 1 `crate::{…}` group being read: its brace depth, the item so far and its line.
+#[derive(Default)]
+struct Group {
+    depth: usize,
+    item: String,
+    line: usize,
+}
+
+impl Group {
+    /// LETTER of LINE; true: the group closed.
+    fn step(&mut self, letter: char, line: usize, found: &mut Vec<(usize, String)>) -> bool {
+        match (letter, self.depth) {
+            ('{', _) => self.depth += 1,
+            ('}', 0) => return self.take(found),
+            ('}', _) => self.depth -= 1,
+            (',', 0) => {
+                self.take(found);
+            }
+            (_, 0) if letter.is_alphanumeric() || letter == '_' || letter == ':' => self.add(letter, line),
+            _ => {}
+        }
+
+        false
+    }
+
+    fn add(&mut self, letter: char, line: usize) {
+        if self.item.is_empty() {
+            self.line = line;
+        }
+
+        self.item.push(letter);
+    }
+
+    /// The item's 1st name into FOUND; true (the caller's "closed" when at a `}`).
+    fn take(&mut self, found: &mut Vec<(usize, String)>) -> bool {
+        let head = self.item.split("::").next().unwrap_or_default();
+
+        if !head.is_empty() {
+            found.push((self.line, head.to_string()));
+        }
+
+        self.item.clear();
+        true
+    }
 }
 
 fn problems(rules: &Rules, code: &str) -> Vec<String> {

@@ -4,11 +4,11 @@ impl Host {
     /// Thread T's setup is pending: it runs on a thread (a `setup` tool run in the log); the
     /// messages wait until it ends.
     pub(crate) fn start_setup(&mut self, thread: &store::Thread, tx: Sender<Input>) {
-        let Some(wt) = thread.worktree.as_deref() else {
+        let Some(work_tree) = thread.worktree.as_deref() else {
             return;
         };
 
-        let scripts = ["setup", "resume"].map(|kind| crate::infra::worktree_setup::script(Path::new(wt), kind));
+        let scripts = ["setup", "resume"].map(|kind| crate::infra::worktree_setup::script(Path::new(work_tree), kind));
         let container = crate::engine::remote::tier_of(Some(thread)) == crate::infra::sandbox::Tier::Container;
 
         let Some((_, label, _)) = scripts.into_iter().flatten().next().or_else(|| {
@@ -135,14 +135,14 @@ impl Host {
             return;
         }
 
-        let mut queued: Vec<(String, String)> = self.queue.clone();
+        let mut agents: Vec<String> = self.queue.iter().map(|(agent, _)| agent.clone()).collect();
 
-        queued.sort();
-        queued.dedup_by(|later, first| later.0 == first.0);
+        agents.sort();
+        agents.dedup();
 
-        for (agent, text) in queued {
+        for agent in agents {
             // an error shows at the delivery (the message's own error event)
-            let _ = self.ensure(&agent, &text);
+            let _ = self.ensure(&agent);
         }
     }
     /// A thread on main: `git pull --ff-only` off the host loop; messages wait for its end.
@@ -203,7 +203,10 @@ fn finish_worktree_setup(tx: Sender<Input>, branch: &String, worktree: &Path, po
         || crate::engine::remote::tier_of(host.thread().ok().as_ref()) == crate::infra::sandbox::Tier::Container;
     let path = worktree.display().to_string();
 
+    let base_commit = crate::infra::git::line(worktree, &["rev-parse", "HEAD"]);
+
     let updated = store::update(&host.id, |thread| {
+        thread.base_commit = base_commit;
         thread.worktree = Some(path);
         thread.branch = Some(branch.clone());
         thread.port = Some(port);

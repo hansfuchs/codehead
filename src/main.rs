@@ -278,6 +278,8 @@ fn main() {
         crate::infra::sandbox::bridge_main(&args);
     }
 
+    // every git of this process and its children: 0 program of an agent's repo runs
+    crate::infra::git::guard_process();
     engine::trace("main");
 
     // the build agents run (its dir made once), old builds 0 live host runs gone

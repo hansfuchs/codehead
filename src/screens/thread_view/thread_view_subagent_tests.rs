@@ -19,7 +19,7 @@ fn screen(view: &mut View) -> Vec<String> {
         .collect()
 }
 
-fn ev(agent: &str, ts: u64, kind: store::Kind) -> store::Event {
+fn event_of(agent: &str, ts: u64, kind: store::Kind) -> store::Event {
     store::Event {
         ts,
         agent: Some(agent.into()),
@@ -108,11 +108,11 @@ fn running_subagents_show_grouped_by_master_and_stop_with_d() {
     let now = crate::engine::now_ms();
 
     view.thread
-        .push(&ev("ada", now, start("t1", None, "scan the repo", true)));
+        .push(&event_of("ada", now, start("t1", None, "scan the repo", true)));
     view.thread
-        .push(&ev("ada", now, start("t2", Some("t1"), "read the docs", false)));
+        .push(&event_of("ada", now, start("t2", Some("t1"), "read the docs", false)));
     view.thread
-        .push(&ev("bob", now, start("t3", None, "run the tests", false)));
+        .push(&event_of("bob", now, start("t3", None, "run the tests", false)));
     view.subagents.set_now("t2", "Read docs/a.md");
 
     // ada's turn ended: her subagents run, so she still works
@@ -199,8 +199,8 @@ fn a_report_is_a_message_of_the_master_folded_and_a_lost_one_can_be_picked_up() 
 
     view.agents.members = vec!["ada".into()];
     view.thread
-        .push(&ev("ada", 1_000, start("t1", None, "scan the repo", false)));
-    view.thread.push(&ev(
+        .push(&event_of("ada", 1_000, start("t1", None, "scan the repo", false)));
+    view.thread.push(&event_of(
         "ada",
         1_000,
         store::Kind::SubInfo {
@@ -215,7 +215,7 @@ fn a_report_is_a_message_of_the_master_folded_and_a_lost_one_can_be_picked_up() 
         let _ = writeln!(report, "line {i}");
     }
 
-    view.thread.push(&ev(
+    view.thread.push(&event_of(
         "ada",
         71_000,
         store::Kind::SubEnd {
@@ -254,8 +254,8 @@ fn a_report_is_a_message_of_the_master_folded_and_a_lost_one_can_be_picked_up() 
 
 fn assert_subagent_recovery(mut view: View, at: impl Fn(&[String], &str) -> Option<usize>) {
     view.thread
-        .push(&ev("ada", 80_000, start("t2", None, "fix the build", true)));
-    view.thread.push(&ev(
+        .push(&event_of("ada", 80_000, start("t2", None, "fix the build", true)));
+    view.thread.push(&event_of(
         "ada",
         80_000,
         store::Kind::SubInfo {
@@ -264,7 +264,7 @@ fn assert_subagent_recovery(mut view: View, at: impl Fn(&[String], &str) -> Opti
             task: "2".into(),
         },
     ));
-    view.thread.push(&ev(
+    view.thread.push(&event_of(
         "ada",
         90_000,
         store::Kind::SubEnd {
@@ -304,8 +304,8 @@ fn a_resumed_subagent_reports_in_a_2nd_block_at_the_bottom() {
 
     view.agents.members = vec!["ada".into()];
     view.thread
-        .push(&ev("ada", 1_000, start("t1", None, "fix the flakes", true)));
-    view.thread.push(&ev(
+        .push(&event_of("ada", 1_000, start("t1", None, "fix the flakes", true)));
+    view.thread.push(&event_of(
         "ada",
         61_000,
         store::Kind::SubEnd {
@@ -318,7 +318,7 @@ fn a_resumed_subagent_reports_in_a_2nd_block_at_the_bottom() {
     assert!(!view.thread.working("ada"));
 
     view.thread
-        .push(&ev("ada", 100_000, store::Kind::SubResume { id: "t1".into() }));
+        .push(&event_of("ada", 100_000, store::Kind::SubResume { id: "t1".into() }));
 
     assert!(
         view.thread.working("ada") && !view.thread.busy.contains("ada"),
@@ -352,7 +352,7 @@ fn a_resumed_subagent_reports_in_a_2nd_block_at_the_bottom() {
 }
 
 fn assert_subagent_resume(mut view: View, count: impl Fn(&[String], &str) -> usize) {
-    view.thread.push(&ev(
+    view.thread.push(&event_of(
         "ada",
         130_000,
         store::Kind::SubEnd {

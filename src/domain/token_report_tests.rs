@@ -68,20 +68,20 @@ fn prefix_bills_once_per_model_call() {
     assert_eq!(
         ada.share(Part::System),
         Share {
-            added: 100,
-            billed: 200
+            added: 134,
+            billed: 268
         }
     );
     assert_eq!(
         ada.share(Part::Tools),
         Share {
-            added: 200,
-            billed: 400
+            added: 267,
+            billed: 534
         }
     );
-    assert_eq!(ada.share(Part::Prompts), Share { added: 10, billed: 20 });
-    assert_eq!(ada.share(Part::ToolOutput), Share { added: 20, billed: 20 });
-    assert_eq!(ada.harness(), 10_000 - 200 - 400 - 20 - 20 - 1);
+    assert_eq!(ada.share(Part::Prompts), Share { added: 14, billed: 28 });
+    assert_eq!(ada.share(Part::ToolOutput), Share { added: 27, billed: 27 });
+    assert_eq!(ada.harness(), 10_000 - 268 - 534 - 28 - 27 - 1);
 }
 
 #[test]
@@ -108,7 +108,7 @@ fn flow_steps_and_edits_count_as_notices() {
     let report = report(&Thread::default(), &events, (0, 0));
 
     // the header's `·`: 2 bytes
-    assert_eq!(report.agents[0].share(Part::Notices).added, 26 + 100);
+    assert_eq!(report.agents[0].share(Part::Notices).added, (104 + 400) / 3);
 }
 
 #[test]
@@ -126,6 +126,6 @@ fn older_logs_get_the_fallback_prefix_per_session() {
 
     let report = report(&Thread::default(), &events, (40, 0));
 
-    assert_eq!(report.agents[0].share(Part::System), Share { added: 10, billed: 10 });
+    assert_eq!(report.agents[0].share(Part::System), Share { added: 14, billed: 14 });
     assert!(render(&report).contains("codehead prompt"));
 }

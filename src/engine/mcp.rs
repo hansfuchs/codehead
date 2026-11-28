@@ -7,30 +7,26 @@ use serde_json::{Value, json};
 
 use super::{client, roster};
 
-/// The tool schemas of GROUPS (None: all), as `tools/list` gives them.
-fn tools(groups: Option<&[String]>) -> Value {
-    let all: Vec<Value> = serde_json::from_str(include_str!("mcp_tools.json")).expect("valid MCP tool definitions");
-
-    let listed = all
-        .into_iter()
-        .filter(|tool| {
-            let group = tool["group"].as_str().unwrap_or_default();
-
-            groups.is_none_or(|groups| groups.iter().any(|on| on == group))
-        })
-        .map(|mut tool| {
-            tool.as_object_mut().map(|fields| fields.remove("group"));
-            tool
-        });
-
-    Value::Array(listed.collect())
+/// The tool schemas, as `tools/list` gives them. Every session gets all of them, always: a
+/// changed tool list re-writes the harness's whole prompt cache (logs: 12 of 41 sessions
+/// changed theirs, each a re-write of 100k+ tokens), all tools cost about 2k cached tokens.
+fn tools() -> Value {
+    serde_json::from_str(include_str!("mcp_tools.json")).expect("valid MCP tool definitions")
 }
 
-/// Bytes of the tool schemas of GROUPS (minified JSON, as harnesses pass them on).
-pub(crate) fn schema_bytes(groups: &[&str]) -> usize {
-    let groups: Vec<String> = groups.iter().map(|group| (*group).to_string()).collect();
+/// The names of codehead's MCP tools.
+pub(crate) fn tool_names() -> Vec<String> {
+    tools()
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|tool| tool["name"].as_str().map(String::from))
+        .collect()
+}
 
-    tools(Some(&groups)).to_string().len()
+/// Bytes of the tool schemas (minified JSON, as harnesses pass them on).
+pub(crate) fn schema_bytes() -> usize {
+    tools().to_string().len()
 }
 
 /// Tool NAME with ARGS of AGENT on THREAD. Inside the sandbox the ops that write codehead's
@@ -109,7 +105,7 @@ fn confirm_commands(thread: &str, op: &str, args: &Value) -> Result<String, Stri
     }
 }
 
-fn writes_records(name: &str, op: &str) -> bool {
+pub(crate) fn writes_records(name: &str, op: &str) -> bool {
     matches!(
         (name, op),
         ("thread", "title" | "checks" | "bench")
@@ -154,11 +150,7 @@ fn handle(thread: &str, agent: &str, req: &Value) -> Option<Value> {
             "serverInfo": {"name": "codehead", "version": crate::infra::update::VERSION},
         }),
         "ping" => json!({}),
-        "tools/list" => {
-            let groups = groups::parse(std::env::var("CODEHEAD_TOOLS").ok().as_deref());
-
-            json!({"tools": tools(groups.as_deref())})
-        }
+        "tools/list" => json!({"tools": tools()}),
         "tools/call" => {
             let params = &req["params"];
 
@@ -207,10 +199,6 @@ pub(crate) fn run() -> ! {
 #[path = "mcp_tests.rs"]
 mod tests;
 
-#[path = "mcp_groups.rs"]
-mod groups;
-pub(crate) use groups::*;
-
 fn send_message(thread: &str, agent: &str, args: &Value) -> Result<String, String> {
     let reply = client::send(
         thread,
@@ -229,11 +217,25 @@ fn send_message(thread: &str, agent: &str, args: &Value) -> Result<String, Strin
     ))
 }
 fn set_agent_status(thread: &str, agent: &str, args: &Value) -> Result<String, String> {
-    client::send(
+    let reply = client::send(
         thread,
         &json!({"op": "status", "agent": agent, "state": args["state"], "note": args["note"]}),
     )?;
-    Ok("status set".into())
+    let unverified: Vec<&str> = reply["unverified"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+
+    if unverified.is_empty() {
+        return Ok("status set".into());
+    }
+
+    Ok(format!(
+        "status set, marked not verified: {}. codehead runs the checks itself; fix a red one, or say in your reply why it stays red.",
+        unverified.join(", ")
+    ))
 }
 fn run_workers(thread: &str, args: &Value) -> Result<String, String> {
     let dir = super::store::load(thread)

@@ -47,20 +47,6 @@ pub(crate) fn kind_of(bin: &Path) -> Kind {
     }
 }
 
-fn on_path(name: &str) -> Option<PathBuf> {
-    let paths = Path::new(name);
-
-    if paths.is_absolute() {
-        return paths.is_file().then(|| paths.to_path_buf());
-    }
-
-    std::env::var_os("PATH").and_then(|paths| {
-        std::env::split_paths(&paths)
-            .map(|dir| dir.join(name))
-            .find(|candidate| candidate.is_file())
-    })
-}
-
 /// The CLI inside a macOS app bundle, in /Applications or ~/Applications.
 fn in_apps() -> Option<PathBuf> {
     let home = crate::infra::config::home();
@@ -111,10 +97,10 @@ pub(crate) fn find() -> Option<Editor> {
             .as_deref()
             .and_then(|command| command.split_whitespace().next())
             .map(str::to_string)
-            .or_else(|| on_path("nvim").map(|_| "nvim".into()))
+            .or_else(|| crate::infra::paths::which("nvim").map(|_| "nvim".into()))
             .unwrap_or_else(|| "vi".into());
 
-        return on_path(&name).map(|bin| Editor {
+        return crate::infra::paths::which(&name).map(|bin| Editor {
             bin,
             kind: Kind::Terminal,
         });
@@ -133,10 +119,10 @@ pub(crate) fn find() -> Option<Editor> {
             "rustrover",
         ]
         .iter()
-        .find_map(|name| on_path(name))
+        .find_map(|name| crate::infra::paths::which(name))
         .or_else(in_apps)
     } else {
-        on_path(&want)
+        crate::infra::paths::which(&want)
     }?;
 
     // the Zed bundle's CLI is called `cli`
@@ -150,19 +136,23 @@ pub(crate) fn find() -> Option<Editor> {
 }
 
 /// Arguments that open FILE (relative to WT) at LINE.
-pub(crate) fn args_at(kind: Kind, wt: &Path, file: &str, line: u32) -> Vec<OsString> {
-    let full = wt.join(file);
+pub(crate) fn args_at(kind: Kind, checkout: &Path, file: &str, line: u32) -> Vec<OsString> {
+    let full = checkout.join(file);
 
     match kind {
-        Kind::VsCode => vec![wt.into(), "-g".into(), format!("{}:{line}", full.display()).into()],
+        Kind::VsCode => vec![
+            checkout.into(),
+            "-g".into(),
+            format!("{}:{line}", full.display()).into(),
+        ],
         Kind::JetBrains => vec!["--line".into(), line.to_string().into(), full.into()],
         Kind::Terminal => vec![format!("+{line}").into(), full.into()],
         // the worktree too: Zed takes the window that has it open, else a new one
-        Kind::Zed => vec![wt.into(), format!("{}:{line}", full.display()).into()],
+        Kind::Zed => vec![checkout.into(), format!("{}:{line}", full.display()).into()],
         Kind::Flow => vec![
             "--gui".into(),
             "--project".into(),
-            wt.into(),
+            checkout.into(),
             format!("{}:{line}", full.display()).into(),
         ],
         Kind::Other => vec![format!("{}:{line}", full.display()).into()],
@@ -177,16 +167,16 @@ impl Kind {
 }
 
 /// Arguments that open the worktree WT: the window that has it open, else a new one.
-pub(crate) fn args_dir(kind: Kind, wt: &Path) -> Vec<OsString> {
+pub(crate) fn args_dir(kind: Kind, worktree: &Path) -> Vec<OsString> {
     match kind {
-        Kind::Flow => vec!["--gui".into(), "--project".into(), wt.into()],
-        _ => vec![wt.into()],
+        Kind::Flow => vec!["--gui".into(), "--project".into(), worktree.into()],
+        _ => vec![worktree.into()],
     }
 }
 
 /// A running Flow instance with WT as a project, from `flow --list-servers --json`: its
 /// socket. None: 0 instance, or a Flow without remote control.
-pub(crate) fn flow_instance(bin: &Path, wt: &Path) -> Option<String> {
+pub(crate) fn flow_instance(bin: &Path, worktree: &Path) -> Option<String> {
     use std::io::Read;
     let mut child = std::process::Command::new(bin)
         .args(["--list-servers", "--json"])
@@ -199,7 +189,7 @@ pub(crate) fn flow_instance(bin: &Path, wt: &Path) -> Option<String> {
 
     loop {
         match child.try_wait().ok()? {
-            Some(st) if st.success() => break,
+            Some(status) if status.success() => break,
             Some(_) => return None,
             None if start.elapsed() > std::time::Duration::from_millis(1500) => {
                 let _ = child.kill();
@@ -215,13 +205,13 @@ pub(crate) fn flow_instance(bin: &Path, wt: &Path) -> Option<String> {
 
     child.stdout.take()?.read_to_string(&mut out).ok()?;
 
-    flow_pick(&out, wt)
+    flow_pick(&out, worktree)
 }
 
 /// The socket of the instance in OUT (`--list-servers --json`: an array, or 1 object per line)
 /// whose projects have WT.
-fn flow_pick(out: &str, wt: &Path) -> Option<String> {
-    let want = std::fs::canonicalize(wt).unwrap_or_else(|_| wt.to_path_buf());
+fn flow_pick(out: &str, worktree: &Path) -> Option<String> {
+    let want = std::fs::canonicalize(worktree).unwrap_or_else(|_| worktree.to_path_buf());
 
     let all: Vec<serde_json::Value> = match serde_json::from_str::<serde_json::Value>(out.trim()) {
         Ok(serde_json::Value::Array(instances)) => instances,
@@ -258,17 +248,17 @@ fn has_project(want: &Path, instance: &serde_json::Value) -> bool {
 
 /// E's arguments for a window that has WT open already, with FILE at LINE (None: the worktree
 /// alone). None: 0 such window known (the usual arguments apply).
-pub(crate) fn reuse_args(editor: &Editor, wt: &Path, target: Option<(&str, u32)>) -> Option<Vec<OsString>> {
+pub(crate) fn reuse_args(editor: &Editor, worktree: &Path, target: Option<(&str, u32)>) -> Option<Vec<OsString>> {
     if editor.kind != Kind::Flow {
         return None;
     }
 
-    let sock = flow_instance(&editor.bin, wt)?;
+    let sock = flow_instance(&editor.bin, worktree)?;
     let mut args: Vec<OsString> = vec!["--connect".into(), sock.into(), "--no-wait".into()];
 
     match target {
-        Some((file, line)) => args.push(format!("{}:{line}", wt.join(file).display()).into()),
-        None => args.push(wt.into()),
+        Some((file, line)) => args.push(format!("{}:{line}", worktree.join(file).display()).into()),
+        None => args.push(worktree.into()),
     }
 
     Some(args)
@@ -288,10 +278,10 @@ pub(crate) fn spawn(editor: &Editor, args: &[OsString]) -> Result<(), String> {
 
 /// Once per machine, for a worktree under codehead's worktrees dir: how to stop the trust
 /// prompt / restricted mode for every worktree at once.
-pub(crate) fn trust_hint(wt: &Path) -> Option<String> {
+pub(crate) fn trust_hint(checkout: &Path) -> Option<String> {
     let root = crate::engine::data_dir().join("worktrees");
 
-    if !wt.starts_with(&root) {
+    if !checkout.starts_with(&root) {
         return None;
     }
 
@@ -317,17 +307,13 @@ pub(crate) fn trust_hint(wt: &Path) -> Option<String> {
 #[path = "editor_tests.rs"]
 mod tests;
 
-fn env_program_exists(bin: &str) -> bool {
-    std::env::var_os("PATH").is_some_and(|paths| std::env::split_paths(&paths).any(|dir| dir.join(bin).is_file()))
-}
-
 pub(crate) fn edit_env(path: &Path) {
     let ed = std::env::var("VISUAL")
         .ok()
         .filter(|value| !value.is_empty())
         .or_else(|| std::env::var("EDITOR").ok().filter(|value| !value.is_empty()))
         .unwrap_or_else(|| {
-            if env_program_exists("nvim") {
+            if crate::infra::paths::which("nvim").is_some() {
                 "nvim".into()
             } else {
                 "vi".into()

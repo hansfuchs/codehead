@@ -2,10 +2,7 @@ use super::*;
 
 #[test]
 fn where_row_branch_new_branch_worktree() {
-    let dir = std::env::temp_dir().join(format!("codehead-where-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::infra::fixture::temp_dir("where");
     let run = |args: &[&str]| assert!(threads::git(&dir, args).0, "git {args:?}");
 
     run(&["init", "-q", "-b", "main"]);
@@ -221,10 +218,10 @@ fn where_row_branch_new_branch_worktree_verify_out(dir: &Path, mut app: App) {
             .unwrap_or_else(|| panic!("{text}\n{out}"))
     };
 
-    let (co, st) = (row("checkout selected branch"), row("stash conflicting local changes"));
+    let (co, state) = (row("checkout selected branch"), row("stash conflicting local changes"));
 
-    assert_eq!((row("branch  current"), co), (co - 1, st - 1), "{out}");
-    assert_eq!(lines[co].find("checkout"), lines[st].find("stash"), "{out}");
+    assert_eq!((row("branch  current"), co), (co - 1, state - 1), "{out}");
+    assert_eq!(lines[co].find("checkout"), lines[state].find("stash"), "{out}");
     assert!(
         out.contains("claude · Opus 5.5") && out.contains("codex · gpt-5.5"),
         "{out}"

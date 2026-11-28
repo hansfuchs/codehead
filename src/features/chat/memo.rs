@@ -1,6 +1,6 @@
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
+use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
@@ -11,11 +11,15 @@ use crate::ui::markdown::Row;
 type Map = HashMap<u64, Rc<Vec<Row>>>;
 
 thread_local! {
-    /// (used in this draw, used in the draw before).
+    /// (used since the last full draw, used in the full draw before).
     static MEMO: RefCell<(Map, Map)> = RefCell::default();
+    /// Keys used in this frame.
+    static FRAME: RefCell<HashSet<u64>> = RefCell::default();
 }
 
 fn get(key: u64, make: impl FnOnce() -> Vec<Row>) -> Vec<Row> {
+    FRAME.with_borrow_mut(|frame| frame.insert(key));
+
     let hit = MEMO.with_borrow_mut(|(cur, prev)| {
         if let Some(rows) = cur.get(&key) {
             return Some(rows.clone());
@@ -59,14 +63,52 @@ pub(crate) fn markdown(text: &str, width: usize, prefix: &[Span<'static>]) -> Ve
 }
 
 pub(crate) fn call(call: &super::Call, width: usize, margin: &[Span<'static>]) -> Vec<Row> {
+    // the input hashed in place: 0 JSON text built per call and frame
     let memo_key = key("call", width, margin, |hasher| {
-        (&call.id, &call.name, call.input.to_string(), &call.output).hash(hasher);
+        (&call.id, &call.name, &call.output).hash(hasher);
+        hash_json(&call.input, hasher);
     });
 
     get(memo_key, || super::call_rows(call, width, margin))
 }
 
-/// End of a draw: bodies this draw did not use go.
+/// VALUE into HASHER, its structure and every scalar (keys in order).
+fn hash_json(value: &serde_json::Value, hasher: &mut DefaultHasher) {
+    use serde_json::Value;
+
+    std::mem::discriminant(value).hash(hasher);
+
+    // the length too: `[[], []]` and `[[[]]]` differ
+    match value {
+        Value::Array(items) => items.len(),
+        Value::Object(fields) => fields.len(),
+        _ => 0,
+    }
+    .hash(hasher);
+
+    match value {
+        Value::Null => {}
+        Value::Bool(flag) => flag.hash(hasher),
+        Value::Number(number) => number.hash(hasher),
+        Value::String(text) => text.hash(hasher),
+        Value::Array(items) => items.iter().for_each(|item| hash_json(item, hasher)),
+        Value::Object(fields) => fields.iter().for_each(|(name, item)| {
+            name.hash(hasher);
+            hash_json(item, hasher);
+        }),
+    }
+}
+
+/// End of a full draw: bodies this draw did not use go.
 pub(crate) fn sweep() {
     MEMO.with_borrow_mut(|(cur, prev)| *prev = std::mem::take(cur));
+    FRAME.with_borrow_mut(HashSet::clear);
+}
+
+/// End of a frame on kept rows: the current turn's bodies it did not use go (a streamed
+/// text's earlier states); the kept rows' bodies stay for the next full draw.
+pub(crate) fn sweep_frame() {
+    let used = FRAME.take();
+
+    MEMO.with_borrow_mut(|(cur, _)| cur.retain(|key, _| used.contains(key)));
 }

@@ -121,7 +121,7 @@ fn cache_round_trip_and_age() {
     assert!(fresh(&entry));
     assert_eq!(ids(&load()["probe-test"].models), ["x"]);
     assert!(!fresh(&Entry {
-        at: now() - MAX_AGE.as_secs() - 1,
+        at: crate::engine::now_secs() - MAX_AGE.as_secs() - 1,
         models: Vec::new()
     }));
 }

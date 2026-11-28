@@ -55,14 +55,8 @@ pub(super) fn candidate(name: &str, bench: Bench, source: &str, note: &str) -> C
 
 /// The files git tracks in DIR (0 git: none).
 fn tracked(dir: &Path) -> Vec<String> {
-    std::process::Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(["ls-files", "-z"])
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .output()
-        .map_or_default(|output| String::from_utf8_lossy(&output.stdout).into_owned())
+    crate::infra::git::stdout(dir, &["ls-files", "-z"])
+        .unwrap_or_default()
         .split('\0')
         .filter(|path| !path.is_empty())
         .map(String::from)

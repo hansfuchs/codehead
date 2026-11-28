@@ -414,8 +414,8 @@ impl Menu {
         })
     }
 
-    fn row_style(hl: bool) -> (Style, Style) {
-        if hl {
+    fn row_style(highlighted: bool) -> (Style, Style) {
+        if highlighted {
             (
                 Style::default().fg(theme::pal().on_accent).add_modifier(Modifier::BOLD),
                 Style::default().fg(theme::pal().on_accent),
@@ -441,19 +441,12 @@ mod render_tests;
 #[path = "quick_menu_budget_tests.rs"]
 mod budget_tests;
 
-#[path = "quick_menu_draw_helpers.rs"]
 mod draw_helpers;
-#[path = "quick_menu_key.rs"]
 mod key;
-#[path = "quick_menu_key_helpers.rs"]
 mod key_helpers;
-#[path = "quick_menu_mouse.rs"]
 mod mouse;
-#[path = "quick_menu_poll.rs"]
 mod poll;
-#[path = "quick_menu_render.rs"]
 mod render;
-#[path = "quick_menu_updates.rs"]
 mod updates;
 
 struct SearchState {

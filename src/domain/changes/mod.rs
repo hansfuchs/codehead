@@ -1,7 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 pub(crate) mod commits;
 pub(crate) mod patch;
 pub(crate) mod rank;

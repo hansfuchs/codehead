@@ -10,6 +10,7 @@
 //! - `servers`: the MCP servers codehead owns and connects to every harness.
 
 pub(crate) mod acp;
+pub(crate) mod auth;
 pub(crate) mod bench;
 pub(crate) mod build;
 pub(crate) mod checkouts;
@@ -21,14 +22,24 @@ pub(crate) mod endpoints;
 pub(crate) mod flows;
 pub(crate) mod guard;
 pub(crate) mod harness;
+pub(crate) mod harness_sandbox;
 pub(crate) mod harnesses;
 pub(crate) mod host;
+pub(crate) mod later_guard;
 pub(crate) mod limits;
 pub(crate) mod mcp;
+pub(crate) mod ref_guard;
 pub(crate) mod remote;
 pub(crate) mod remote_calls;
+pub(crate) mod remote_rules;
 pub(crate) mod repo_config;
 pub(crate) mod roster;
+pub(crate) mod rpc_transport;
+pub(crate) mod runs;
+pub(crate) mod sandbox_git;
+pub(crate) mod sandbox_home;
+pub(crate) mod sandbox_network;
+pub(crate) mod sandbox_paths;
 pub(crate) mod sandbox_policy;
 pub(crate) mod servers;
 pub(crate) mod setup_snapshot;
@@ -36,6 +47,7 @@ pub(crate) mod side_jobs;
 pub(crate) mod store;
 pub(crate) mod subagents;
 pub(crate) mod thread_create;
+pub(crate) mod undo;
 pub(crate) mod warm;
 
 use std::path::PathBuf;
@@ -47,13 +59,20 @@ pub(crate) static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Data dir: $`CODEHEAD_HOME`, else $`XDG_DATA_HOME/codehead`, else ~/.local/share/codehead.
 pub(crate) fn data_dir() -> PathBuf {
-    if let Some(home) = std::env::var_os("CODEHEAD_HOME").filter(|path| !path.is_empty()) {
-        return PathBuf::from(home);
+    let own = std::env::var_os("CODEHEAD_HOME")
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from);
+
+    // tests never write to the owner's data dir: 1 temp dir per test process ($CODEHEAD_HOME
+    // only inside temp: a test's host gets its test's dir; an exported owner's value never)
+    if cfg!(test) {
+        return own
+            .filter(|path| path.starts_with(std::env::temp_dir()))
+            .unwrap_or_else(|| std::env::temp_dir().join(test_dir_name()));
     }
 
-    // tests never write to the owner's data dir: 1 temp dir per test process
-    if cfg!(test) {
-        return std::env::temp_dir().join(format!("codehead-test-{}", std::process::id()));
+    if let Some(home) = own {
+        return home;
     }
 
     std::env::var_os("XDG_DATA_HOME")
@@ -81,6 +100,46 @@ pub(crate) fn logs_dir() -> PathBuf {
     data_dir().join("logs")
 }
 
+/// The data and run dir name of this test process: its pid and start (a sandbox's pid namespace
+/// gives the same small pids each run: 0 run reads the leftovers of another). The 1st call
+/// sweeps the dirs of test runs older than a day.
+fn test_dir_name() -> String {
+    static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+    NAME.get_or_init(|| {
+        let started = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.as_micros() % 1_000_000_000);
+
+        sweep_test_dirs();
+        format!("codehead-test-{}-{started}", std::process::id())
+    })
+    .clone()
+}
+
+/// Test dirs (`codehead-test-*`) of runs older than a day: gone.
+fn sweep_test_dirs() {
+    let day = std::time::Duration::from_hours(24);
+
+    let stale = |entry: &std::fs::DirEntry| {
+        entry.file_name().to_string_lossy().starts_with("codehead-test-")
+            && entry
+                .metadata()
+                .and_then(|meta| meta.modified())
+                .ok()
+                .and_then(|at| at.elapsed().ok())
+                .is_some_and(|age| age > day)
+    };
+
+    for root in [std::env::temp_dir(), PathBuf::from("/tmp")] {
+        let entries = std::fs::read_dir(&root).into_iter().flatten().flatten();
+
+        for entry in entries.filter(|entry| stale(entry)) {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
 /// Host sockets: $`XDG_RUNTIME_DIR/codehead`, else /tmp/codehead-<uid>. Not under the data dir:
 /// a Unix socket path holds max. 104-108 bytes.
 pub(crate) fn run_dir() -> PathBuf {
@@ -90,7 +149,7 @@ pub(crate) fn run_dir() -> PathBuf {
 
     // tests never bind sockets in the owner's run dir (short: a socket path holds max. 104 bytes)
     if cfg!(test) {
-        return PathBuf::from(format!("/tmp/codehead-test-{}", std::process::id()));
+        return PathBuf::from("/tmp").join(test_dir_name());
     }
 
     match std::env::var_os("XDG_RUNTIME_DIR").filter(|path| !path.is_empty()) {
@@ -98,6 +157,38 @@ pub(crate) fn run_dir() -> PathBuf {
         // SAFETY: getuid has 0 failure modes.
         None => std::env::temp_dir().join(format!("codehead-{}", unsafe { libc::getuid() })),
     }
+}
+
+/// The run dir, made 0700 when missing. Err: it belongs to another user or others may write in
+/// it (a /tmp fallback another user made first: their sockets would answer as hosts).
+pub(crate) fn ensure_run_dir() -> Result<PathBuf, String> {
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+
+    let dir = run_dir();
+
+    if !dir.is_dir() {
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&dir)
+            .map_err(|error| format!("{}: {error}", dir.display()))?;
+    }
+
+    let meta = std::fs::symlink_metadata(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+
+    // SAFETY: getuid has 0 failure modes.
+    let uid = unsafe { libc::getuid() };
+
+    if !meta.is_dir() || meta.uid() != uid {
+        return Err(format!("{}: not a dir of this user", dir.display()));
+    }
+
+    if meta.mode() & 0o077 != 0 {
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))
+            .map_err(|error| format!("{}: {error}", dir.display()))?;
+    }
+
+    Ok(dir)
 }
 
 /// The codehead binary to start hosts and MCP servers with. A rebuild while codehead runs
@@ -139,6 +230,11 @@ pub(crate) fn now_ms() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since_epoch| since_epoch.as_millis() as u64)
+}
+
+/// Seconds since the epoch.
+pub(crate) fn now_secs() -> u64 {
+    now_ms() / 1000
 }
 
 /// 16 hex chars: 8 from the clock (sorts by creation), 8 random.
@@ -200,15 +296,84 @@ pub(crate) fn lock(path: &std::path::Path, wait: bool) -> std::io::Result<std::f
     Ok(file)
 }
 
+/// The JSON record at PATH; 0 file: the default. A file that does not parse (written by a newer
+/// codehead, or broken) is set aside as `<name>.unreadable-<ms>` first: the next save starts
+/// anew but never overwrites what it could not read.
+pub(crate) fn read_record<T: serde::de::DeserializeOwned + Default>(path: &std::path::Path) -> T {
+    let Ok(bytes) = std::fs::read(path) else {
+        return T::default();
+    };
+
+    if let Ok(value) = serde_json::from_slice(&bytes) {
+        return value;
+    }
+
+    let mut aside = path.file_name().unwrap_or_default().to_os_string();
+
+    aside.push(format!(".unreadable-{}", now_ms()));
+    let _ = std::fs::rename(path, path.with_file_name(aside));
+
+    T::default()
+}
+
+/// BYTES into PATH: all or nothing, also on a crash or power loss mid-write.
 pub(crate) fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    write_with_mode(path, bytes, 0o644, true)
+}
+
+/// `write_atomic`, readable by the owner only.
+pub(crate) fn write_private(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    write_with_mode(path, bytes, 0o600, true)
+}
+
+/// `write_atomic` with 0 fsync, for the UI thread (an fsync under load takes 20 ms and more):
+/// a crash keeps the file before or the new one; a power loss may leave it empty.
+pub(crate) fn write_quick(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    write_with_mode(path, bytes, 0o644, false)
+}
+
+fn write_with_mode(path: &std::path::Path, bytes: &[u8], mode: u32, durable: bool) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+
+    static WRITES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
     if let Some(directory) = path.parent() {
         std::fs::create_dir_all(directory)?;
     }
 
-    let tmp = path.with_extension(format!("tmp-{}", std::process::id()));
+    // per write: 2 threads of 1 process never share a temp file
+    let count = WRITES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
 
-    std::fs::write(&tmp, bytes)?;
-    std::fs::rename(&tmp, path)
+    name.push(format!(".tmp-{}-{count}", std::process::id()));
+    let tmp = path.with_file_name(name);
+
+    let written = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(mode)
+        .open(&tmp)
+        .and_then(|mut file| {
+            file.write_all(bytes)?;
+
+            if durable { file.sync_all() } else { Ok(()) }
+        })
+        .and_then(|()| std::fs::rename(&tmp, path))
+        // the rename itself durable: the dir's entry on disk too
+        .and_then(
+            |()| match path.parent().filter(|dir| durable && !dir.as_os_str().is_empty()) {
+                Some(dir) => std::fs::File::open(dir).and_then(|dir| dir.sync_all()),
+                None => Ok(()),
+            },
+        );
+
+    if written.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+
+    written
 }
 
 /// The UI's budget per step (a key, a draw, a tick, a screen change): longer = a hang.
@@ -350,3 +515,7 @@ fn trace_elapsed<F: FnOnce() -> String>(took: std::time::Duration, watch: &mut W
         ));
     }
 }
+
+#[cfg(test)]
+#[path = "engine_tests.rs"]
+mod tests;

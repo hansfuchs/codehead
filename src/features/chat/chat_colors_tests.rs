@@ -4,7 +4,7 @@ use super::*;
 fn mentions_get_the_agent_color_in_every_message_and_both_looks() {
     let mut thread = Thread::default();
 
-    thread.push(&ev(
+    thread.push(&event_of(
         None,
         Kind::Prompt {
             from: "owner".into(),
@@ -12,13 +12,13 @@ fn mentions_get_the_agent_color_in_every_message_and_both_looks() {
             text: "@ada continue, cc @bob".into(),
         },
     ));
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Text {
             text: "asked **@bob** here; `@bob` in code stays; mail@bob too\n\n```\n@bob in a block\n```".into(),
         },
     ));
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Prompt {
             from: "ada".into(),
@@ -26,7 +26,7 @@ fn mentions_get_the_agent_color_in_every_message_and_both_looks() {
             text: "@bob take the build".into(),
         },
     ));
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("bob"),
         Kind::Status {
             state: "blocked".into(),

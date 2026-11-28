@@ -144,15 +144,15 @@ impl View {
         target: Option<(&str, u32)>,
         what: String,
     ) {
-        let wt = self.cwd.clone();
+        let worktree = self.cwd.clone();
 
-        self.open_editor_in(&wt, args, target, what);
+        self.open_editor_in(&worktree, args, target, what);
     }
 
     /// [`Self::open_editor`] for the checkout WT.
     pub(super) fn open_editor_in(
         &mut self,
-        wt: &Path,
+        worktree: &Path,
         build_command: impl Fn(crate::infra::editor::Kind) -> Vec<std::ffi::OsString>,
         target: Option<(&str, u32)>,
         what: String,
@@ -178,7 +178,7 @@ impl View {
             return;
         }
 
-        let (argv, reused) = match crate::infra::editor::reuse_args(&editor, wt, target) {
+        let (argv, reused) = match crate::infra::editor::reuse_args(&editor, worktree, target) {
             Some(args) => (args, true),
             None => (build_command(editor.kind), false),
         };
@@ -187,7 +187,7 @@ impl View {
 
         match crate::infra::editor::spawn(&editor, &argv) {
             Ok(()) => {
-                let hint = crate::infra::editor::trust_hint(wt);
+                let hint = crate::infra::editor::trust_hint(worktree);
 
                 self.toast(hint.unwrap_or_else(|| format!("IDE: {what}")));
             }

@@ -1,18 +1,5 @@
 use super::*;
-
-fn sh(dir: &Path, cmd: &str) {
-    let ok = Command::new("sh")
-        .arg("-c")
-        .arg(cmd)
-        .current_dir(dir)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .unwrap()
-        .success();
-
-    assert!(ok, "{cmd}");
-}
+use crate::infra::fixture::sh;
 
 fn repo(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("codehead-edits-{name}-{}", std::process::id()));
@@ -138,10 +125,11 @@ fn owner_and_other_agent_edits_reach_the_agent_its_own_do_not() {
 
 #[test]
 fn owner_spans_are_the_gaps_with_0_agents_at_work() {
-    let mut st = State::default();
+    let mut state = State::default();
 
-    let by = |st: &State| {
-        st.log
+    let by = |state: &State| {
+        state
+            .log
             .iter()
             .map(|change| {
                 (
@@ -154,12 +142,12 @@ fn owner_spans_are_the_gaps_with_0_agents_at_work() {
     };
 
     // ada: t0 → t1; the owner: t1 → t2; ada again
-    st.start("t0".into(), 1, "ada", false);
-    st.end("t1".into(), 2, "ada", true);
-    st.start("t2".into(), 3, "ada", false);
+    state.start("t0".into(), 1, "ada", false);
+    state.end("t1".into(), 2, "ada", true);
+    state.start("t2".into(), 3, "ada", false);
 
     assert_eq!(
-        by(&st),
+        by(&state),
         [
             ("ada".into(), "t0".into(), "t1".into()),
             ("owner".into(), "t1".into(), "t2".into())
@@ -167,17 +155,17 @@ fn owner_spans_are_the_gaps_with_0_agents_at_work() {
     );
 
     // bob starts while ada works: 0 owner span; ada ends while bob works: 0 quiet tree
-    st.start("t3".into(), 4, "bob", true);
-    st.end("t4".into(), 5, "ada", false);
+    state.start("t3".into(), 4, "bob", true);
+    state.end("t4".into(), 5, "ada", false);
 
-    assert_eq!(st.quiet, None);
+    assert_eq!(state.quiet, None);
 
     // bob ends, all idle: the next start (same tree) adds 0 owner span
-    st.end("t5".into(), 6, "bob", true);
-    st.start("t5".into(), 7, "ada", false);
+    state.end("t5".into(), 6, "bob", true);
+    state.start("t5".into(), 7, "ada", false);
 
-    assert_eq!(by(&st).len(), 4, "{:?}", by(&st));
-    assert_eq!(st.seen.get("bob"), Some(&6));
+    assert_eq!(by(&state).len(), 4, "{:?}", by(&state));
+    assert_eq!(state.seen.get("bob"), Some(&6));
 }
 
 #[test]

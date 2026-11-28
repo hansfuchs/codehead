@@ -11,7 +11,7 @@
 //! window. 1 process wins per window (the `_warm` mark under the file's lock). A harness without a
 //! report (0 plan window, an API key): 0 trigger.
 
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 use serde_json::Value;
 
@@ -124,7 +124,7 @@ fn watch_loop() -> ! {
 
 fn warm_due_windows(limits: &Value, now: u64) {
     for warm in ALL.iter().filter(|warm| due_new(limits, warm.harness, now)) {
-        if super::harnesses::get(warm.harness).is_some_and(|harness| super::harnesses::on_path(harness.bin))
+        if super::harnesses::get(warm.harness).is_some_and(|harness| crate::infra::paths::on_path(harness.bin))
             && super::limits::claim_warm(warm.harness, now, |current| due_new(current, warm.harness, now))
         {
             super::trace(&format!("warm: new {WINDOW} window of {}", warm.harness));
@@ -143,7 +143,7 @@ pub(crate) fn warm() {
         let now = super::now_ms() / 1000;
 
         for warm in ALL.iter().filter(|warm| {
-            super::harnesses::get(warm.harness).is_some_and(|harness| super::harnesses::on_path(harness.bin))
+            super::harnesses::get(warm.harness).is_some_and(|harness| crate::infra::paths::on_path(harness.bin))
         }) {
             claim_due_window(now, warm);
         }
@@ -157,16 +157,18 @@ fn claim_due_window(now: u64, warm: &Warm) {
 }
 
 /// 1 message on WARM: its limit reports into `limits.json`.
+/// A warm-up call's deadline.
+const WARM_MAX: std::time::Duration = std::time::Duration::from_mins(2);
+
 fn run(warm: &Warm) {
     let cmd = (warm.cmd)();
 
-    let Ok(output) = Command::new(&cmd[0])
-        .args(&cmd[1..])
-        .current_dir(super::data_dir())
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-    else {
+    let mut command = Command::new(&cmd[0]);
+
+    command.args(&cmd[1..]).current_dir(super::data_dir());
+
+    // a stalled network never holds the warm thread for good
+    let Ok(output) = crate::infra::process::run(command, None, WARM_MAX) else {
         return;
     };
 

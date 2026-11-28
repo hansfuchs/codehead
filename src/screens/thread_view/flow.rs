@@ -57,7 +57,10 @@ impl View {
     /// A new ask may take the focus: an empty prompt and 0 keys for 1 s.
     pub(super) fn ask_may_focus(&self) -> bool {
         self.prompt.input.text().trim().is_empty()
-            && self.last_key.is_none_or(|at| at.elapsed() >= Duration::from_secs(1))
+            && self
+                .keys
+                .last_key
+                .is_none_or(|at| at.elapsed() >= Duration::from_secs(1))
     }
 
     /// Bind the picker to the 1st open ask.

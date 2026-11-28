@@ -5,10 +5,7 @@ pub(crate) fn a_prompt_replies_first_and_a_pending_pull_holds_the_first_turn() {
     let env_lock = crate::engine::ENV_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let base = std::env::temp_dir().join(format!("codehead-host-pull-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
-
-    std::fs::create_dir_all(&base).unwrap();
+    let base = crate::infra::fixture::temp_dir("host-pull");
 
     let sh = |script: &str| {
         assert!(
@@ -94,6 +91,26 @@ fn verify_a_prompt_replies_first_and_a_pending_pull_holds_the_first_turn(base: P
     drop(harness_rx);
 }
 
+/// A repo in BASE and a kickoff thread on it with a pending worktree: (repo, branch, thread).
+fn kickoff_thread(base: &Path) -> (PathBuf, String, store::Thread) {
+    std::fs::create_dir_all(base).unwrap();
+
+    assert_shell_success(
+        base,
+        "git init -q -b main r && cd r && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m 1",
+    );
+    let repo = base.join("r");
+    let branch = format!("kick-{}", std::process::id());
+    let mut thread = store::Thread::new("kickoff test", "do the thing", &repo, vec!["nobody-agent".into()]);
+
+    thread.kickoff = true;
+    thread.worktree_pending = Some(branch.clone());
+    std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
+    thread.save().unwrap();
+
+    (repo, branch, thread)
+}
+
 /// A new thread (`kickoff`, `worktree_pending`): the host logs the task at once, the task waits
 /// for the worktree; the worktree lands in thread.json (path, branch, port), then the task goes
 /// out. A failed worktree: the task goes with a note on it.
@@ -105,20 +122,7 @@ pub(crate) fn a_kickoff_logs_the_task_and_a_pending_worktree_holds_it() {
     let base = std::env::temp_dir().join(format!("codehead-host-kickoff-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
 
-    std::fs::create_dir_all(&base).unwrap();
-
-    assert_shell_success(
-        &base,
-        "git init -q -b main r && cd r && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m 1",
-    );
-    let repo = base.join("r");
-    let branch = format!("kick-{}", std::process::id());
-    let mut thread = store::Thread::new("kickoff test", "do the thing", &repo, vec!["nobody-agent".into()]);
-
-    thread.kickoff = true;
-    thread.worktree_pending = Some(branch.clone());
-    std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
-    thread.save().unwrap();
+    let (repo, branch, thread) = kickoff_thread(&base);
     let (htx, harness_rx) = mpsc::channel();
     let mut host = test_host(thread.id.clone(), htx);
     let (tx, rx) = mpsc::channel();
@@ -152,9 +156,9 @@ pub(crate) fn a_kickoff_logs_the_task_and_a_pending_worktree_holds_it() {
 
     host.worktree_done(created, tx.clone());
     let after = store::load(&thread.id).unwrap();
-    let wt = PathBuf::from(after.worktree.clone().expect("worktree in thread.json"));
+    let checkout = PathBuf::from(after.worktree.clone().expect("worktree in thread.json"));
 
-    assert!(wt.join(".git").is_file());
+    assert!(checkout.join(".git").is_file());
     assert_eq!(
         (
             after.branch.as_deref(),
@@ -164,7 +168,15 @@ pub(crate) fn a_kickoff_logs_the_task_and_a_pending_worktree_holds_it() {
         (Some(branch.as_str()), None, true)
     );
 
-    verify_a_kickoff_logs_the_task_and_a_pending_worktree_holds_it(base, &repo, &branch, &thread, host, (tx, &rx), &wt);
+    verify_a_kickoff_logs_the_task_and_a_pending_worktree_holds_it(
+        base,
+        &repo,
+        &branch,
+        &thread,
+        host,
+        (tx, &rx),
+        &checkout,
+    );
 
     drop(harness_rx);
     drop(env_lock);
@@ -177,7 +189,7 @@ fn verify_a_kickoff_logs_the_task_and_a_pending_worktree_holds_it(
     thread: &store::Thread,
     mut host: Host,
     (tx, rx): (Sender<Input>, &mpsc::Receiver<Input>),
-    wt: &Path,
+    checkout: &Path,
 ) {
     assert!(
         !host.setup_running && host.queue.is_empty(),
@@ -219,7 +231,7 @@ fn verify_a_kickoff_logs_the_task_and_a_pending_worktree_holds_it(
             "worktree",
             "remove",
             "--force",
-            &wt.display().to_string(),
+            &checkout.display().to_string(),
         ])
         .output();
     let _ = std::fs::remove_dir_all(store::thread_dir(&thread.id));
@@ -233,14 +245,14 @@ pub(crate) fn a_pending_setup_runs_first_and_messages_wait_for_it() {
     let env_lock = crate::engine::ENV_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let wt = std::env::temp_dir().join(format!("codehead-host-setup-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&wt);
+    let checkout = std::env::temp_dir().join(format!("codehead-host-setup-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&checkout);
 
-    std::fs::create_dir_all(wt.join(".codehead")).unwrap();
-    std::fs::write(wt.join(".codehead/setup"), "echo installed on $CODEHEAD_PORT\n").unwrap();
-    let mut thread = store::Thread::new("setup test", "task", &wt, vec!["nobody-agent".into()]);
+    std::fs::create_dir_all(checkout.join(".codehead")).unwrap();
+    std::fs::write(checkout.join(".codehead/setup"), "echo installed on $CODEHEAD_PORT\n").unwrap();
+    let mut thread = store::Thread::new("setup test", "task", &checkout, vec!["nobody-agent".into()]);
 
-    thread.worktree = Some(wt.display().to_string());
+    thread.worktree = Some(checkout.display().to_string());
     thread.port = Some(40090);
     thread.setup = Some("pending".into());
     std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
@@ -291,7 +303,7 @@ pub(crate) fn a_pending_setup_runs_first_and_messages_wait_for_it() {
     );
 
     let _ = std::fs::remove_dir_all(store::thread_dir(&thread.id));
-    let _ = std::fs::remove_dir_all(wt);
+    let _ = std::fs::remove_dir_all(checkout);
 
     drop(harness_rx);
     drop(env_lock);

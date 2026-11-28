@@ -80,8 +80,8 @@ impl View {
 
     /// Fire an interrupt armed by a single Esc once `DOUBLE_ESC` ends. True: state changed.
     pub(super) fn tick_esc(&mut self) -> bool {
-        if self.esc_interrupt.is_some_and(|at| at.elapsed() >= DOUBLE_ESC) {
-            self.esc_interrupt = None;
+        if self.keys.esc_interrupt.is_some_and(|at| at.elapsed() >= DOUBLE_ESC) {
+            self.keys.esc_interrupt = None;
             self.interrupt();
             return true;
         }

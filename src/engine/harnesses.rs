@@ -141,13 +141,11 @@ pub(crate) fn get(name: &str) -> Option<&'static Harness> {
     ALL.iter().find(|harness| harness.name == name)
 }
 
-pub(crate) fn on_path(bin: &str) -> bool {
-    std::env::var_os("PATH").is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join(bin).is_file()))
-}
-
 /// The harnesses with their CLI on PATH.
 pub(crate) fn installed() -> Vec<&'static Harness> {
-    ALL.iter().filter(|height| on_path(height.bin)).collect()
+    ALL.iter()
+        .filter(|harness| crate::infra::paths::on_path(harness.bin))
+        .collect()
 }
 
 /// The ACP command of HARNESS for an agent: the agent's own `command`, else

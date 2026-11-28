@@ -3,7 +3,6 @@
 //! URL: git's URL of the box's clone (`box:/path`; tests: a local path).
 
 use std::path::Path;
-use std::process::{Command, Stdio};
 
 /// The box's clone as git reaches it: its URL, the ssh command with the box's options.
 pub(crate) struct BoxClone {
@@ -38,34 +37,35 @@ fn fetched_ref(id: &str, what: &str) -> String {
     format!("refs/codehead/remote/{id}/{what}")
 }
 
-/// git ARGS in DIR, 0 hook, 0 prompt, the box's ssh options: stdout. Err: its stderr, 1 line.
+/// git ARGS in DIR, 0 hook, 0 prompt, the box's ssh options: stdout. Err: all its stderr lines
+/// (a push names its rejection in the middle of them).
 pub(crate) fn git(dir: &Path, args: &[&str], envs: &[(&str, &str)]) -> Result<String, String> {
-    let out = Command::new(crate::infra::pushlock::git_bin())
-        .arg("-C")
-        .arg(dir)
-        .args(["-c", "core.hooksPath=/dev/null"])
-        .args(args)
-        .env("GIT_SSH_COMMAND", crate::infra::ssh::git_ssh_command(None))
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .envs(envs.iter().copied())
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| format!("git: {error}"))?;
+    use std::ffi::OsStr;
 
-    if out.status.success() {
+    let ssh = crate::infra::ssh::git_ssh_command(None);
+    let env: Vec<(&str, &OsStr)> = std::iter::once(("GIT_SSH_COMMAND", OsStr::new(&ssh)))
+        .chain(envs.iter().map(|(key, value)| (*key, OsStr::new(*value))))
+        .collect();
+    let args = [&["-c", "core.hooksPath=/dev/null"], args].concat();
+    let wait = crate::infra::git::GIT_MAX;
+
+    // a stalled box (ssh up, its git hung) never blocks a sync for good
+    let out = crate::infra::git::finished(dir, &args, &env, None, wait)?;
+
+    if out.success() {
         return Ok(String::from_utf8_lossy(&out.stdout).trim().to_string());
     }
 
     let stderr = String::from_utf8_lossy(&out.stderr);
     let lines: Vec<&str> = stderr.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
 
-    let text = if lines.is_empty() {
-        "failed".to_string()
-    } else {
-        lines.join(" · ")
+    let said = match (out.timed_out, lines.is_empty()) {
+        (true, _) => format!("0 answer in {} min", wait.as_secs() / 60),
+        (false, true) => "failed".to_string(),
+        (false, false) => lines.join(" · "),
     };
 
-    Err(format!("git {}: {text}", args.first().unwrap_or(&"")))
+    Err(format!("git {}: {said}", args.get(2).unwrap_or(&"")))
 }
 
 /// The box's clone at CLONE, made when missing: a plain repo whose `origin` is itself (fed by
@@ -119,21 +119,21 @@ pub(crate) fn push_forge_refs(local: &Path, clone: &BoxClone, remote: &str) -> R
 }
 
 /// The thread's worktree WT of BRANCH in CLONE, made when missing.
-pub(crate) fn add_worktree(clone: &Path, wt: &Path, branch: &str) -> Result<(), String> {
-    if wt.join(".git").exists() {
+pub(crate) fn add_worktree(clone: &Path, checkout: &Path, branch: &str) -> Result<(), String> {
+    if checkout.join(".git").exists() {
         return Ok(());
     }
 
-    let path = wt.display().to_string();
+    let path = checkout.display().to_string();
 
     git(clone, &["worktree", "add", "-q", &path, branch], &[]).map(|_| ())
 }
 
 /// The tree of WT's files as they are (tracked + untracked, 0 ignored), through a temp index:
 /// the worktree's own index stays.
-pub(crate) fn files_tree(wt: &Path) -> Result<String, String> {
+pub(crate) fn files_tree(worktree: &Path) -> Result<String, String> {
     let index = git(
-        wt,
+        worktree,
         &[
             "rev-parse",
             "--path-format=absolute",
@@ -144,7 +144,7 @@ pub(crate) fn files_tree(wt: &Path) -> Result<String, String> {
     )?;
     let env = [("GIT_INDEX_FILE", index.as_str())];
 
-    let head = git(wt, &["rev-parse", "--verify", "--quiet", "HEAD"], &[]).is_ok();
+    let head = git(worktree, &["rev-parse", "--verify", "--quiet", "HEAD"], &[]).is_ok();
 
     let reset: &[&str] = if head {
         &["read-tree", "HEAD"]
@@ -152,9 +152,9 @@ pub(crate) fn files_tree(wt: &Path) -> Result<String, String> {
         &["read-tree", "--empty"]
     };
 
-    git(wt, reset, &env)?;
-    git(wt, &["add", "-A"], &env)?;
-    let tree = git(wt, &["write-tree"], &env);
+    git(worktree, reset, &env)?;
+    git(worktree, &["add", "-A"], &env)?;
+    let tree = git(worktree, &["write-tree"], &env);
     let _ = std::fs::remove_file(&index);
 
     tree
@@ -162,11 +162,11 @@ pub(crate) fn files_tree(wt: &Path) -> Result<String, String> {
 
 /// The box's side of a mirror: WT's HEAD and a snapshot commit of its files (parent HEAD) at
 /// `snapshot_ref(ID)`. (head, snapshot).
-pub(crate) fn snapshot(wt: &Path, id: &str) -> Result<(String, String), String> {
-    let head = git(wt, &["rev-parse", "HEAD"], &[])?;
-    let tree = files_tree(wt)?;
+pub(crate) fn snapshot(checkout: &Path, id: &str) -> Result<(String, String), String> {
+    let head = git(checkout, &["rev-parse", "HEAD"], &[])?;
+    let tree = files_tree(checkout)?;
     let commit = git(
-        wt,
+        checkout,
         &["commit-tree", &tree, "-p", &head, "-m", "codehead mirror"],
         &[
             ("GIT_AUTHOR_NAME", "codehead"),
@@ -176,7 +176,7 @@ pub(crate) fn snapshot(wt: &Path, id: &str) -> Result<(String, String), String> 
         ],
     )?;
 
-    git(wt, &["update-ref", &snapshot_ref(id), &commit], &[])?;
+    git(checkout, &["update-ref", &snapshot_ref(id), &commit], &[])?;
 
     Ok((head, commit))
 }

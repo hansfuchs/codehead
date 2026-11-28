@@ -1,7 +1,9 @@
 ---
 title: Files
-description: Every file codehead reads and writes.
+description: The files codehead reads and writes, with paths.
 ---
+
+<!-- DRAFT 2026-11-28: copy by an agent, the owner rewrites it before a deploy -->
 
 | Path | Content |
 | --- | --- |

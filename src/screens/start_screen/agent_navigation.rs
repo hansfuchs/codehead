@@ -89,7 +89,7 @@ impl App {
             Pasted::Text(text) => self.compose.prompt.paste(&text),
             Pasted::File { path, marker } => {
                 self.compose.prompt.insert(&marker.clone());
-                self.toast(format!("{marker}: {}", tilde(&path.display().to_string())), false);
+                self.toast(format!("{marker}: {}", tilde(&path)), false);
                 self.compose.files.push((marker, path));
             }
             Pasted::Nothing => self.toast("clipboard: 0 image, 0 text", true),

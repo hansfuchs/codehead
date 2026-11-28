@@ -147,7 +147,7 @@ fn compose_files_act(app: &mut App, act: Act) {
         Act::None => {}
         Act::Toast(toast) => app.toast(toast, false),
         Act::Prompt(path) => {
-            let shown = super::tilde(&path.display().to_string());
+            let shown = super::tilde(&path);
 
             app.compose.side_files = app.compose.attachments.take();
             app.compose.field = Field::Prompt;

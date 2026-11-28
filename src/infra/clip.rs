@@ -3,10 +3,6 @@
 use std::io::Write;
 use std::process::{Command, Stdio};
 
-fn have(bin: &str) -> bool {
-    std::env::var_os("PATH").is_some_and(|paths| std::env::split_paths(&paths).any(|dir| dir.join(bin).is_file()))
-}
-
 fn wayland() -> bool {
     std::env::var_os("WAYLAND_DISPLAY").is_some()
 }
@@ -50,7 +46,7 @@ thread_local! {
 pub(crate) fn copy_with(tools: &[(&str, &[&str])], text: &str, wait: bool) -> bool {
     let Some((bin, args)) = tools
         .iter()
-        .find(|(bin, _)| have(bin) && (*bin != "wl-copy" || wayland()))
+        .find(|(bin, _)| crate::infra::paths::which(bin).is_some() && (*bin != "wl-copy" || wayland()))
     else {
         return false;
     };
@@ -96,23 +92,7 @@ pub(crate) fn paste() -> Option<String> {
         ("pbpaste", &[]),
     ];
 
-    for (bin, args) in tools {
-        if !have(bin) || (bin == "wl-paste" && !wayland()) {
-            continue;
-        }
-
-        if let Ok(output) = Command::new(bin)
-            .args(args)
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .output()
-            && output.status.success()
-        {
-            return Some(String::from_utf8_lossy(&output.stdout).into_owned());
-        }
-    }
-
-    None
+    first_output(&tools, |_| true).map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
 }
 
 /// Clipboard image → PNG file at DEST. false: 0 image in the clipboard (or 0 tools).
@@ -124,7 +104,7 @@ pub(crate) fn paste_image(dest: &std::path::Path) -> bool {
 
     let png = |bytes: &[u8]| bytes.starts_with(b"\x89PNG");
 
-    if have("osascript") {
+    if crate::infra::paths::which("osascript").is_some() {
         let dest_text = dest.display().to_string().replace('\\', "\\\\").replace('"', "\\\"");
         let script = format!(
             "try\nset d to (the clipboard as «class PNGf»)\non error\nreturn \"none\"\nend try\n\
@@ -148,22 +128,22 @@ pub(crate) fn paste_image(dest: &std::path::Path) -> bool {
         ("xclip", &["-selection", "clipboard", "-t", "image/png", "-o"]),
     ];
 
-    for (bin, args) in tools {
-        if !have(bin) || (bin == "wl-paste" && !wayland()) {
-            continue;
-        }
+    first_output(&tools, png).is_some_and(|bytes| std::fs::write(dest, bytes).is_ok())
+}
 
-        if let Ok(output) = Command::new(bin)
-            .args(args)
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .output()
-            && output.status.success()
-            && png(&output.stdout)
-        {
-            return std::fs::write(dest, &output.stdout).is_ok();
-        }
-    }
-
-    false
+/// The stdout of the 1st of TOOLS (program, args) here that passes and that ACCEPT takes.
+fn first_output(tools: &[(&str, &[&str])], accept: impl Fn(&[u8]) -> bool) -> Option<Vec<u8>> {
+    tools
+        .iter()
+        .filter(|(bin, _)| crate::infra::paths::on_path(bin) && (*bin != "wl-paste" || wayland()))
+        .filter_map(|(bin, args)| {
+            Command::new(bin)
+                .args(*args)
+                .stdin(Stdio::null())
+                .stderr(Stdio::null())
+                .output()
+                .ok()
+        })
+        .find(|output| output.status.success() && accept(&output.stdout))
+        .map(|output| output.stdout)
 }

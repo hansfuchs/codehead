@@ -65,7 +65,7 @@ fn zero_matches_label_and_esc_closes() {
         search.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE), &thread),
         Act::Close
     );
-    assert!(!search.open && search.ta.text().is_empty());
+    assert!(!search.open && search.input.text().is_empty());
 }
 
 #[test]

@@ -1,12 +1,9 @@
 use super::*;
 
 fn temp(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("codehead-sandbox-{name}-{}", std::process::id()));
-
-    let _ = std::fs::remove_dir_all(&dir);
-
-    std::fs::create_dir_all(&dir).unwrap();
-    dir.canonicalize().unwrap()
+    crate::infra::fixture::temp_dir(&format!("sandbox-{name}"))
+        .canonicalize()
+        .unwrap()
 }
 
 #[test]
@@ -31,6 +28,33 @@ fn rules_go_parents_first_so_a_child_rule_wins() {
     assert_eq!(
         rules,
         vec![(Rule::Hide, worktrees), (Rule::Write, own), (Rule::Protect, config)]
+    );
+}
+
+/// The dirs between a write path and a read-only file in it get a bind of their own: a mount
+/// point, which `mv` cannot move (else a renamed parent takes the read-only file away).
+#[test]
+fn the_dirs_above_a_read_only_file_are_pinned() {
+    let root = temp("pinned");
+    let settings = root.join(".claude/sub/settings.json");
+
+    std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+    std::fs::write(&settings, "{}").unwrap();
+
+    let policy = Policy {
+        write: vec![root.clone()],
+        protect: vec![settings.clone()],
+        ..Policy::default()
+    };
+
+    assert_eq!(
+        policy.rules(),
+        vec![
+            (Rule::Write, root.clone()),
+            (Rule::Write, root.join(".claude")),
+            (Rule::Write, root.join(".claude/sub")),
+            (Rule::Protect, settings),
+        ]
     );
 }
 
@@ -182,4 +206,58 @@ fn a_read_path_inside_a_hidden_one_reads_but_never_writes() {
     assert!(hide.is_some() && read.is_some() && hide < read, "{profile}");
     assert!(profile.contains(&format!("(deny file-write* (subpath \"{}\"))", shared.display())));
     assert!(tmpfs.is_some() && bind.is_some() && tmpfs < bind, "{args:?}");
+}
+
+/// Seatbelt: 0 Apple Event and 0 Launch Services open (both run programs outside); strict
+/// network reaches the proxy's port only.
+#[test]
+fn seatbelt_blocks_other_apps_and_other_localhost_ports() {
+    let policy = Policy {
+        network: Network::Proxy(Endpoint::Tcp(4100)),
+        ..Policy::default()
+    };
+
+    let profile = seatbelt::profile(&policy);
+
+    assert!(profile.contains("(deny appleevent-send)"));
+    assert!(profile.contains("(deny lsopen)"));
+    assert!(profile.contains("(remote ip \"localhost:4100\")"));
+    assert!(!profile.contains("localhost:*"));
+}
+
+/// bwrap: its own session (0 TIOCSTI into a terminal outside), 0 process after the host.
+#[test]
+fn bwrap_runs_in_its_own_session_and_dies_with_its_parent() {
+    let args: Vec<String> = bwrap::args(&Policy::default())
+        .iter()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+
+    assert!(args.contains(&"--new-session".to_string()));
+    assert!(args.contains(&"--die-with-parent".to_string()));
+}
+
+/// A build cache's sources: a layer (the agent's writes vanish with its sandbox) in bwrap;
+/// a plain write elsewhere.
+#[test]
+fn layered_paths_get_a_tmpfs_overlay_in_bwrap() {
+    let root = temp("layered");
+    let policy = Policy {
+        layered: vec![root.clone()],
+        ..Policy::default()
+    };
+
+    let args: Vec<String> = bwrap::args(&policy)
+        .iter()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let shown = root.display().to_string();
+    let at = args.iter().position(|arg| arg == "--overlay-src");
+
+    assert!(at.is_some(), "{args:?}");
+    assert_eq!(
+        args[at.unwrap() + 1..at.unwrap() + 4],
+        [shown.clone(), "--tmp-overlay".into(), shown.clone()]
+    );
+    assert!(seatbelt::profile(&policy).contains(&format!("(allow file-read* file-write* (subpath \"{shown}\"))")));
 }

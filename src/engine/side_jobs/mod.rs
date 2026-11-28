@@ -43,6 +43,9 @@ impl Job {
     }
 }
 
+/// Most time a side job gets, on every runner.
+const TIMEOUT: std::time::Duration = std::time::Duration::from_mins(10);
+
 /// Who runs a side job.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Runner {
@@ -207,6 +210,24 @@ pub(crate) fn cheapest(harness: &str) -> Option<String> {
     })
 }
 
+/// BIN of HARNESS for a side job in DIR, in the side jobs' sandbox (`for_side_job`). Err: the
+/// sandbox is on, but 0 OS sandbox here: never unsandboxed in a checkout the agent wrote.
+fn command(
+    harness: &harnesses::Harness,
+    bin: &str,
+    dir: &Path,
+    writes: &[std::path::PathBuf],
+) -> Result<std::process::Command, String> {
+    let exe = crate::engine::build::agent_exe();
+
+    Ok(
+        match crate::engine::sandbox_policy::for_side_job(dir, harness, writes)? {
+            Some((backend, policy)) => crate::infra::sandbox::command(&backend, &policy, bin, dir, &exe),
+            None => std::process::Command::new(bin),
+        },
+    )
+}
+
 /// The answer of RUNNER to ASK (blocking: seconds to minutes).
 pub(crate) fn ask(runner: &Runner, ask: &Ask) -> Result<Answer, String> {
     let label = runner.label();
@@ -223,16 +244,16 @@ pub(crate) fn ask(runner: &Runner, ask: &Ask) -> Result<Answer, String> {
 
             match (&known.drive, command) {
                 (Drive::Claude, _) => {
-                    return cli::claude(model.as_deref(), ask).map_err(|error| format!("{label}: {error}"));
+                    return cli::claude(known, model.as_deref(), ask).map_err(|error| format!("{label}: {error}"));
                 }
                 (Drive::Codex, None) if harnesses::acp_command(known, None).is_none() => {
-                    cli::codex(model.as_deref(), ask)
+                    cli::codex(known, model.as_deref(), ask)
                 }
                 _ => {
                     let command = harnesses::acp_command(known, command.as_deref())
                         .ok_or_else(|| format!("{harness}: 0 ACP command"))?;
 
-                    acp::ask(&command, model.as_deref(), ask)
+                    acp::ask(known, &command, model.as_deref(), ask)
                 }
             }
         }

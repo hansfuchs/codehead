@@ -44,7 +44,7 @@ fn the_menus_access_item_opens_the_panel_and_enter_saves_the_thread_access() {
     view.menu_action(crate::screens::quick_menu::Action::Command(19));
     let drawn = screen(&mut view);
 
-    key(&mut view, KeyCode::Right);
+    // from the default `read`: 1 right is `private`
     key(&mut view, KeyCode::Right);
     key(&mut view, KeyCode::Enter);
 

@@ -37,7 +37,7 @@ pub(crate) struct ChatSearch {
     pub open: bool,
     /// The bar takes the keys (else the prompt does; ctrl+f gives them back).
     pub focus: bool,
-    pub ta: TextArea,
+    pub input: TextArea,
     /// Items that match, in stream order.
     hits: Vec<usize>,
     /// Index in HITS of the shown match.
@@ -55,7 +55,7 @@ impl Default for ChatSearch {
         ChatSearch {
             open: false,
             focus: false,
-            ta: TextArea::new(true, "search the chat"),
+            input: TextArea::new(true, "search the chat"),
             hits: Vec::new(),
             cur: None,
             msgs: Vec::new(),
@@ -69,7 +69,7 @@ impl ChatSearch {
     pub(crate) fn open(&mut self) {
         self.open = true;
         self.focus = true;
-        self.ta.move_end();
+        self.input.move_end();
     }
 
     pub(crate) fn close(&mut self) {
@@ -88,7 +88,7 @@ impl ChatSearch {
     /// The query words (lowercased), 0 while closed.
     pub(crate) fn words(&self) -> Vec<String> {
         if self.open {
-            search::words(&self.ta.text())
+            search::words(&self.input.text())
         } else {
             Vec::new()
         }
@@ -130,7 +130,7 @@ impl ChatSearch {
 
     /// `3/12`, `0 matches`, or empty (0 query).
     pub(crate) fn label(&self) -> String {
-        if self.ta.text().trim().is_empty() {
+        if self.input.text().trim().is_empty() {
             return String::new();
         }
 
@@ -188,11 +188,11 @@ pub(crate) fn mark(line: &Line<'static>, words: &[String]) -> Line<'static> {
         return line.clone();
     }
 
-    let hl = theme::pill().add_modifier(Modifier::BOLD);
+    let highlighted = theme::pill().add_modifier(Modifier::BOLD);
     let out: Vec<Span<'static>> = Vec::new();
     let at = 0;
 
-    finish_mark(line, &on, hl, out, at)
+    finish_mark(line, &on, highlighted, out, at)
 }
 
 fn mark_word(low: &[char], on: &mut [bool], word: &str) {
@@ -212,12 +212,12 @@ fn mark_word(low: &[char], on: &mut [bool], word: &str) {
 fn finish_mark(
     line: &Line<'static>,
     on: &[bool],
-    hl: ratatui::prelude::Style,
+    highlighted: ratatui::prelude::Style,
     mut out: Vec<Span<'static>>,
     mut at: usize,
 ) -> Line<'static> {
     for span in &line.spans {
-        mark_span(on, hl, &mut out, &mut at, span);
+        mark_span(on, highlighted, &mut out, &mut at, span);
     }
 
     Line {
@@ -226,7 +226,13 @@ fn finish_mark(
     }
 }
 
-fn mark_span(on: &[bool], hl: ratatui::prelude::Style, out: &mut Vec<Span<'static>>, at: &mut usize, span: &Span<'_>) {
+fn mark_span(
+    on: &[bool],
+    highlighted: ratatui::prelude::Style,
+    out: &mut Vec<Span<'static>>,
+    at: &mut usize,
+    span: &Span<'_>,
+) {
     let chars: Vec<char> = span.content.chars().collect();
     let mut buf = String::new();
     let mut cur: Option<bool> = None;
@@ -235,7 +241,7 @@ fn mark_span(on: &[bool], hl: ratatui::prelude::Style, out: &mut Vec<Span<'stati
         push_char(
             SearchRunState {
                 on,
-                hl,
+                highlighted,
                 out,
                 at,
                 buf: &mut buf,
@@ -251,7 +257,7 @@ fn mark_span(on: &[bool], hl: ratatui::prelude::Style, out: &mut Vec<Span<'stati
         out.push(Span::styled(
             buf,
             if cur == Some(true) {
-                span.style.patch(hl)
+                span.style.patch(highlighted)
             } else {
                 span.style
             },
@@ -264,7 +270,7 @@ fn mark_span(on: &[bool], hl: ratatui::prelude::Style, out: &mut Vec<Span<'stati
 fn push_char(context: SearchRunState<'_>, span: &Span<'_>, j: usize, character: char) {
     let SearchRunState {
         on,
-        hl,
+        highlighted,
         out,
         at,
         buf,
@@ -277,7 +283,7 @@ fn push_char(context: SearchRunState<'_>, span: &Span<'_>, j: usize, character: 
         out.push(Span::styled(
             std::mem::take(buf),
             if *cur == Some(true) {
-                span.style.patch(hl)
+                span.style.patch(highlighted)
             } else {
                 span.style
             },
@@ -297,7 +303,7 @@ fn refresh_chat_search(bar: &mut ChatSearch, thread: &chat::Thread) -> Option<us
         return None;
     }
 
-    let query = bar.ta.text();
+    let query = bar.input.text();
     let count = thread.items.len();
     let mut grown = false;
     let mut grow: Vec<usize> = (count.saturating_sub(TAIL)..count).chain(thread.open_runs()).collect();
@@ -364,7 +370,7 @@ fn key_chat_search(bar: &mut ChatSearch, key: KeyEvent, thread: &chat::Thread) -
         _ => {}
     }
 
-    if matches!(bar.ta.key(key), Outcome::Ignored) {
+    if matches!(bar.input.key(key), Outcome::Ignored) {
         return Act::Pass;
     }
 
@@ -396,7 +402,7 @@ fn render_chat_search(bar: &mut ChatSearch, frame: &mut Frame, area: Rect) {
     let x = area.x + pill.len() as u16 + 1;
     let qw = area.width.saturating_sub(pill.len() as u16 + 1 + rw);
 
-    bar.ta.render(frame, Rect { x, width: qw, ..area }, bar.focus);
+    bar.input.render(frame, Rect { x, width: qw, ..area }, bar.focus);
 
     let style = if label == "0 matches" {
         theme::fg(theme::pal().caution())
@@ -416,7 +422,7 @@ fn render_chat_search(bar: &mut ChatSearch, frame: &mut Frame, area: Rect) {
 
 pub(super) struct SearchRunState<'render> {
     pub(super) on: &'render [bool],
-    pub(super) hl: ratatui::prelude::Style,
+    pub(super) highlighted: ratatui::prelude::Style,
     pub(super) out: &'render mut Vec<Span<'static>>,
     pub(super) at: &'render mut usize,
     pub(super) buf: &'render mut String,

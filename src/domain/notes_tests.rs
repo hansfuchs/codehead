@@ -1,4 +1,5 @@
 use super::*;
+use crate::domain::matcher::fuzzy;
 
 #[test]
 fn slug_cuts_and_trims() {

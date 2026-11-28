@@ -9,17 +9,26 @@ pub(crate) fn the_host_ends_gone_and_lost_sub_threads() {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut lost = store::Thread::new("lost one", "x", Path::new("/tmp"), vec!["ada".into()]);
 
+    let mut thread = store::Thread::new("main", "task", Path::new("/tmp"), vec!["ada".into()]);
+
     lost.created = crate::engine::now_ms() - 60_000;
+    lost.of = Some(thread.id.clone());
     std::fs::create_dir_all(store::thread_dir(&lost.id)).unwrap();
     lost.save().unwrap();
     let mut young = store::Thread::new("young one", "x", Path::new("/tmp"), vec!["ada".into()]);
 
-    young.of = Some("x".into());
+    young.of = Some(thread.id.clone());
     std::fs::create_dir_all(store::thread_dir(&young.id)).unwrap();
     young.save().unwrap();
-    let mut thread = store::Thread::new("main", "task", Path::new("/tmp"), vec!["ada".into()]);
 
-    thread.kids = vec!["gone-kid".into(), lost.id.clone(), young.id.clone()];
+    // an old thread of another parent named as a kid (a forged `sub_start`): never deleted
+    let mut foreign = store::Thread::new("foreign", "x", Path::new("/tmp"), vec!["ada".into()]);
+
+    foreign.created = crate::engine::now_ms() - 60_000;
+    std::fs::create_dir_all(store::thread_dir(&foreign.id)).unwrap();
+    foreign.save().unwrap();
+
+    thread.kids = vec!["gone-kid".into(), lost.id.clone(), young.id.clone(), foreign.id.clone()];
     std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
     thread.save().unwrap();
     let (htx, harness_rx) = mpsc::channel();
@@ -30,14 +39,19 @@ pub(crate) fn the_host_ends_gone_and_lost_sub_threads() {
     // 5 s between looks
     host.kids_check();
 
-    assert_eq!(store::load(&thread.id).unwrap().kids.len(), 3);
+    assert_eq!(store::load(&thread.id).unwrap().kids.len(), 4);
 
     host.kids_at = Instant::now().checked_sub(Duration::from_secs(6)).unwrap();
     host.kids_check();
 
-    // the gone one and the lost one end; the young one (host not up yet) runs on
-    assert_eq!(store::load(&thread.id).unwrap().kids, [young.id.clone()]);
+    // the gone one and the lost one end; the young one (host not up yet) runs on; the foreign
+    // one stays a kid, its thread stays
+    assert_eq!(
+        store::load(&thread.id).unwrap().kids,
+        [young.id.clone(), foreign.id.clone()]
+    );
     assert!(store::load(&lost.id).is_none(), "the lost one's thread goes");
+    assert!(store::load(&foreign.id).is_some(), "a thread of another parent stays");
 
     let ends: Vec<(String, String)> = store::events(&thread.id)
         .into_iter()
@@ -74,10 +88,20 @@ pub(crate) fn a_sub_thread_holds_messages_until_it_reports_its_end() {
     thread.save().unwrap();
     let (htx, harness_rx) = mpsc::channel();
     let mut host = test_host(thread.id.clone(), htx);
+    let mut kid = store::Thread::new("kid", "commit it", Path::new("/tmp"), vec!["ada".into()]);
+
+    kid.id = "kid1".into();
+    kid.of = Some(thread.id.clone());
+    std::fs::create_dir_all(store::thread_dir(&kid.id)).unwrap();
+    kid.save().unwrap();
+
+    // a thread of another parent: refused (a lost kid gets deleted)
+    let other = host.cmd(&json!({"op": "sub_start", "id": thread.id, "title": "x"}));
 
     host.cmd(&json!({"op": "sub_start", "id": "kid1", "title": "commit it", "text": "@ada · commit it"}))
         .unwrap();
 
+    assert!(other.is_err());
     assert_eq!(store::load(&thread.id).unwrap().kids, ["kid1"]);
 
     // 0 harness spawned: the message waits
@@ -225,7 +249,6 @@ fn the_end_of_a_replaced_session_leaves_the_new_one() {
             busy: false,
             interrupted: false,
             mcp: String::new(),
-            groups: Vec::new(),
             access: String::new(),
         },
     );

@@ -50,7 +50,7 @@ impl View {
     }
     /// The preview of P at WIDTH: from the cache, else None and a render off the UI thread
     /// (tests: at once).
-    pub(super) fn preview_lines(&mut self, path: &Path, width: u16) -> Option<Vec<Line<'static>>> {
+    pub(super) fn preview_lines(&mut self, path: &Path, width: u16) -> Option<std::rc::Rc<Vec<Line<'static>>>> {
         preview_lines_view(self, path, width)
     }
 }
@@ -69,10 +69,7 @@ fn keep_named(files: &mut Vec<Entry>, named: &std::path::PathBuf) {
 }
 /// The preview rows of P at WIDTH: markdown, else highlighted code.
 pub(super) fn render_preview(path: &Path, width: u16) -> Vec<Line<'static>> {
-    let text = std::fs::read(path).map_or_else(
-        |error| format!("{error}"),
-        |bytes| String::from_utf8_lossy(&bytes).into_owned(),
-    );
+    let text = crate::ui::preview::read_shown(path).unwrap_or_else(|why| why);
     let columns = usize::from(width);
 
     if path.extension().is_some_and(|extension| extension == "md") {
@@ -161,7 +158,9 @@ fn apply_view(view: &mut View, mut files: Vec<Entry>) -> bool {
     false
 }
 
-fn preview_lines_view(view: &mut View, file: &Path, width: u16) -> Option<Vec<Line<'static>>> {
+/// A shared handle on the cached rows: a frame takes the rows in view only, never a copy of
+/// the whole file's.
+fn preview_lines_view(view: &mut View, file: &Path, width: u16) -> Option<std::rc::Rc<Vec<Line<'static>>>> {
     let key = (file.to_path_buf(), width, mtime(file));
 
     if let Some(lines) = view.text_preview.cache.get(&key) {
@@ -169,7 +168,7 @@ fn preview_lines_view(view: &mut View, file: &Path, width: u16) -> Option<Vec<Li
     }
 
     if cfg!(test) {
-        let lines = render_preview(file, width);
+        let lines = std::rc::Rc::new(render_preview(file, width));
 
         view.text_preview.cache.insert(key, lines.clone());
         return Some(lines);

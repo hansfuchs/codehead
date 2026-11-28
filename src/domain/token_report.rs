@@ -8,8 +8,9 @@ use std::fmt::Write as _;
 
 use crate::engine::store::{Event, Kind, Thread};
 
-/// Bytes per token of the estimate.
-const BYTES_PER_TOKEN: u64 = 4;
+/// Bytes per token of the estimate: about 3 for the current Claude tokenizer (≈30 % more
+/// tokens per byte than the older one's 4).
+const BYTES_PER_TOKEN: u64 = 3;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Part {
@@ -297,35 +298,29 @@ pub(crate) fn of_thread(id: &str) -> Result<String, String> {
     Ok(text)
 }
 
-/// codehead's prefix of an agent's next session: its system prompt part, tool schema bytes,
-/// tool groups.
+/// codehead's prefix of an agent's next session: its system prompt part, tool schema bytes.
 struct Prefix {
     system: String,
     tools: usize,
-    groups: Vec<&'static str>,
 }
 
 fn prefix_today(thread: &Thread, name: &str) -> Prefix {
-    let groups = crate::engine::mcp::needed(thread, name, "");
-
     let system = crate::engine::roster::get(name).map_or_else(String::new, |agent| {
-        crate::engine::harness::system_prompt(&agent, thread, &groups)
+        crate::engine::harness::system_prompt(&agent, thread)
     });
 
     Prefix {
-        tools: crate::engine::mcp::schema_bytes(&groups),
+        tools: crate::engine::mcp::schema_bytes(),
         system,
-        groups,
     }
 }
 
 /// AGENT's codehead prefix: tools, prompt per `# ` section.
 fn prefix_sections(agent: &str, prefix: &Prefix) -> String {
     let mut text = format!(
-        "{agent}: prompt {} + tools {} tokens (groups {})\n",
+        "{agent}: prompt {} + tools {} tokens\n",
         short(tokens(prefix.system.len() as u64)),
         short(tokens(prefix.tools as u64)),
-        prefix.groups.join(", ")
     );
 
     for section in prefix.system.split("\n# ") {

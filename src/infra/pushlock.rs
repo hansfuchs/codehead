@@ -1,4 +1,4 @@
-//! 1 push per checkout at a time: a lock file in the checkout's git dir
+//! 1 push per checkout at a time: an flock(2) on a file in the checkout's git dir
 //! (`<git-dir>/codehead-push.lock`, a worktree has its own) while a push runs. Every push of a
 //! thread takes it: the changes panel's steps, shell mode, the agents. The agents and shell
 //! mode run `git` through codehead's shim (`<data dir>/shim/git` → the codehead binary, first on
@@ -20,17 +20,41 @@ pub(crate) struct Holder {
     pub at: u64,
 }
 
-/// The lock while it lives: dropped, the file goes. None: 0 file (a git dir 0 one can write
-/// in, e.g. an agent's sandbox): the push runs unguarded rather than never.
+/// The lock while it lives: an flock(2) on the file, held by its open file (a crash, a kill
+/// frees it: 0 stale lock). Dropped: its text goes, the file stays (a removed file would let a
+/// 2nd process lock a new one while a 3rd still holds the old). None: 0 file (a git dir 0 one
+/// can write in, e.g. an agent's sandbox): the push runs unguarded rather than never.
 #[derive(Debug)]
-pub(crate) struct Guard(Option<PathBuf>);
+pub(crate) struct Guard(Option<std::fs::File>);
 
 impl Drop for Guard {
     fn drop(&mut self) {
-        if let Some(path) = &self.0 {
-            let _ = std::fs::remove_file(path);
+        if let Some(file) = &self.0 {
+            let _ = file.set_len(0);
         }
     }
+}
+
+/// FILE locked now (0 wait). False: another process holds it.
+fn try_lock(file: &std::fs::File) -> bool {
+    use std::os::fd::AsRawFd;
+
+    // SAFETY: flock(2) on an fd FILE owns; the lock ends when FILE closes.
+    unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) == 0 }
+}
+
+/// The holder FILE names (its text; empty: it is being written, `?`).
+fn holder_of(file: &mut std::fs::File) -> Holder {
+    use std::io::{Read, Seek};
+
+    let mut text = String::new();
+    let _ = file.rewind().and_then(|()| file.read_to_string(&mut text));
+
+    serde_json::from_str(&text).unwrap_or_else(|_| Holder {
+        pid: 0,
+        by: "?".into(),
+        at: 0,
+    })
 }
 
 /// The git dir of the checkout DIR (a worktree: its own), GLOBALS the git options before the
@@ -49,65 +73,59 @@ pub(crate) fn git_dir(dir: &Path, globals: &[OsString]) -> Option<PathBuf> {
     (out.status.success() && !trimmed.is_empty()).then(|| PathBuf::from(trimmed))
 }
 
-/// PID runs.
-fn alive(pid: u32) -> bool {
-    // signal 0: 0 signal sent, only the check (EPERM: it runs, as another user)
-    let sent = unsafe { libc::kill(pid as libc::pid_t, 0) };
-
-    sent == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
-}
-
-/// The holder of the lock in `GIT_DIR`. A lock of a process that ended: gone, None.
+/// The holder of the lock in `GIT_DIR`. None: free (its holder ended, crashed or never was).
 pub(crate) fn held_in(git_dir: &Path) -> Option<Holder> {
-    let path = git_dir.join(FILE);
-    let text = std::fs::read_to_string(&path).ok()?;
+    let mut file = std::fs::OpenOptions::new().read(true).open(git_dir.join(FILE)).ok()?;
 
-    match serde_json::from_str::<Holder>(&text) {
-        Ok(holder) if alive(holder.pid) => Some(holder),
-        // a crashed holder, or a lock being written (0 text yet): only a dead one goes
-        Err(_) if text.is_empty() => Some(Holder {
-            pid: 0,
-            by: "?".into(),
-            at: 0,
-        }),
-        Ok(_) | Err(_) => {
-            let _ = std::fs::remove_file(&path);
-
-            None
-        }
+    if try_lock(&file) {
+        // free: the lock this look took ends with FILE
+        return None;
     }
+
+    Some(holder_of(&mut file))
 }
 
 /// The lock in `GIT_DIR` for BY (process PID). Err: its holder.
 pub(crate) fn acquire_in(git_dir: &Path, by: &str, pid: u32) -> Result<Guard, Holder> {
     use std::io::Write;
-    let path = git_dir.join(FILE);
 
-    for _ in 0..2 {
-        match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
-            Ok(mut file) => {
-                let holder = Holder {
-                    pid,
-                    by: by.to_string(),
-                    at: crate::engine::now_ms(),
-                };
-                let _ = file.write_all(serde_json::to_string(&holder).unwrap_or_default().as_bytes());
+    let opened = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(git_dir.join(FILE));
 
-                return Ok(Guard(Some(path)));
-            }
-            // held: a live holder stops the push; a dead one's file is gone, 1 more try
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                held_in(git_dir).map_or(Ok(()), Err)?;
-            }
-            Err(_) => return Ok(Guard(None)),
+    let Ok(mut file) = opened else {
+        return Ok(Guard(None));
+    };
+
+    // a look at the lock (`held_in`) holds it for a moment: 3 tries over 30 ms before "held"
+    let mut locked = try_lock(&file);
+
+    for _ in 0..3 {
+        if locked {
+            break;
         }
+
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        locked = try_lock(&file);
     }
 
-    Err(Holder {
-        pid: 0,
-        by: "?".into(),
-        at: 0,
-    })
+    if !locked {
+        return Err(holder_of(&mut file));
+    }
+
+    let holder = Holder {
+        pid,
+        by: by.to_string(),
+        at: crate::engine::now_ms(),
+    };
+
+    let _ = file.set_len(0);
+    let _ = file.write_all(serde_json::to_string(&holder).unwrap_or_default().as_bytes());
+
+    Ok(Guard(Some(file)))
 }
 
 /// The toast / message when HOLDER holds the lock.

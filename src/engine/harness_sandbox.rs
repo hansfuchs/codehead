@@ -1,0 +1,77 @@
+//! The harnesses' own sandboxes inside codehead's (`sandbox_policy`): Codex's sandbox mode and
+//! writable roots, Claude Code's `--settings` sandbox. Both follow the thread's policy.
+
+use std::path::PathBuf;
+
+use crate::infra::sandbox::{Backend, Policy};
+
+/// Codex's own sandbox for AGENT; CONFINED: in codehead's OS sandbox. Off only with
+/// `sandbox = "off"` (the setting or the agent's file), or inside Seatbelt (macOS refuses a
+/// sandbox inside a sandbox).
+pub(crate) fn codex_sandbox(agent: &crate::engine::roster::Agent, confined: bool) -> &'static str {
+    let nested_refused = confined && matches!(crate::infra::sandbox::backend(), Ok(Backend::Seatbelt(_)));
+    let off = crate::infra::config::sandbox().tier == "off" || agent.sandbox.as_deref() == Some("off");
+
+    if agent.mode == "plan" {
+        "read-only"
+    } else if off || nested_refused {
+        "danger-full-access"
+    } else {
+        "workspace-write"
+    }
+}
+
+/// Codex's `sandbox_workspace_write`: the cwd and EXTRA checkouts, the git dirs, caches
+/// (POLICY's write paths, when confined), network on (codehead's sandbox sets the network).
+pub(crate) fn codex_workspace(policy: Option<&Policy>, extra: &[PathBuf]) -> serde_json::Value {
+    let roots: Vec<String> = policy
+        .map_or(extra, |policy| policy.write.as_slice())
+        .iter()
+        .filter(|path| path.exists())
+        .map(|path| path.display().to_string())
+        .collect();
+
+    serde_json::json!({"writable_roots": roots, "network_access": true})
+}
+
+/// Claude Code's own sandbox (`--settings`) inside POLICY: on with `failIfUnavailable` where
+/// it can start (Linux: bwrap + socat; macOS refuses a sandbox inside Seatbelt). Its traffic
+/// goes to codehead's proxy, its Bash may reach the host socket (the git and gh shims).
+pub(crate) fn claude_sandbox(policy: &Policy) -> Option<serde_json::Value> {
+    let bwrap = matches!(crate::infra::sandbox::backend(), Ok(Backend::Bwrap(_)));
+
+    if !bwrap || crate::infra::paths::which("socat").is_none() {
+        return None;
+    }
+
+    let port = crate::infra::sandbox::proxy_port(&policy.network).or_else(super::sandbox_policy::open_proxy_port)?;
+
+    Some(claude_settings(policy, port))
+}
+
+/// Claude Code's `--settings` of its own sandbox in POLICY, its traffic to the proxy at PORT.
+pub(crate) fn claude_settings(policy: &Policy, port: u16) -> serde_json::Value {
+    let paths = |list: &[PathBuf]| -> Vec<String> {
+        list.iter()
+            .filter(|path| path.exists())
+            .map(|path| path.display().to_string())
+            .collect()
+    };
+
+    serde_json::json!({"sandbox": {
+        "enabled": true,
+        "failIfUnavailable": true,
+        "autoAllowBashIfSandboxed": true,
+        "filesystem": {
+            "allowWrite": paths(&policy.write),
+            "denyRead": paths(&policy.hide),
+            "denyWrite": paths(&[policy.protect.as_slice(), policy.read.as_slice()].concat()),
+            "allowRead": paths(&policy.read),
+        },
+        "network": {"httpProxyPort": port, "allowAllUnixSockets": true},
+    }})
+}
+
+#[cfg(test)]
+#[path = "harness_sandbox_tests.rs"]
+mod tests;

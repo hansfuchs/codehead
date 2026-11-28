@@ -1,7 +1,7 @@
 use super::*;
 use ratatui::crossterm::event::KeyModifiers;
 
-fn ev(kind: MouseEventKind, x: u16, y: u16) -> MouseEvent {
+fn event_of(kind: MouseEventKind, x: u16, y: u16) -> MouseEvent {
     MouseEvent {
         kind,
         column: x,
@@ -20,26 +20,26 @@ fn a_drag_copies_the_cells_and_clicks_a_word_or_the_row() {
     let mut selection = ScreenSel::default();
 
     assert_eq!(
-        selection.mouse(ev(MouseEventKind::Down(MouseButton::Left), 6, 0), area, &buf),
+        selection.mouse(event_of(MouseEventKind::Down(MouseButton::Left), 6, 0), area, &buf),
         None
     );
 
-    selection.mouse(ev(MouseEventKind::Drag(MouseButton::Left), 5, 1), area, &buf);
+    selection.mouse(event_of(MouseEventKind::Drag(MouseButton::Left), 5, 1), area, &buf);
 
     assert_eq!(
         selection
-            .mouse(ev(MouseEventKind::Up(MouseButton::Left), 5, 1), area, &buf)
+            .mouse(event_of(MouseEventKind::Up(MouseButton::Left), 5, 1), area, &buf)
             .as_deref(),
         Some("world\nsecond")
     );
 
     // 2 clicks: the word
-    selection.mouse(ev(MouseEventKind::Down(MouseButton::Left), 9, 1), area, &buf);
-    selection.mouse(ev(MouseEventKind::Up(MouseButton::Left), 9, 1), area, &buf);
+    selection.mouse(event_of(MouseEventKind::Down(MouseButton::Left), 9, 1), area, &buf);
+    selection.mouse(event_of(MouseEventKind::Up(MouseButton::Left), 9, 1), area, &buf);
 
     assert_eq!(
         selection
-            .mouse(ev(MouseEventKind::Down(MouseButton::Left), 9, 1), area, &buf)
+            .mouse(event_of(MouseEventKind::Down(MouseButton::Left), 9, 1), area, &buf)
             .as_deref(),
         Some("row")
     );
@@ -47,7 +47,7 @@ fn a_drag_copies_the_cells_and_clicks_a_word_or_the_row() {
     // 3 clicks: the row
     assert_eq!(
         selection
-            .mouse(ev(MouseEventKind::Down(MouseButton::Left), 9, 1), area, &buf)
+            .mouse(event_of(MouseEventKind::Down(MouseButton::Left), 9, 1), area, &buf)
             .as_deref(),
         Some("second row here")
     );

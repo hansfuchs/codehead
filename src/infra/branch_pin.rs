@@ -50,17 +50,17 @@ fi
 
 /// Pin the linked worktree WT to BRANCH (again: the hooks of the repo now). Err: git's message;
 /// the main checkout or a `core.worktree` repo: Ok, 0 pin.
-pub(crate) fn pin(wt: &Path, branch: &str) -> Result<(), String> {
+pub(crate) fn pin(work_tree: &Path, branch: &str) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
 
-    let out = |args: &[&str]| command_result(wt, args);
+    let out = |args: &[&str]| command_result(work_tree, args);
 
     let gitdir = PathBuf::from(out(&["rev-parse", "--absolute-git-dir"])?);
     let common = PathBuf::from(out(&["rev-parse", "--path-format=absolute", "--git-common-dir"])?);
 
     if gitdir == common
         || git(
-            wt,
+            work_tree,
             &[
                 "config",
                 "--file",
@@ -73,7 +73,7 @@ pub(crate) fn pin(wt: &Path, branch: &str) -> Result<(), String> {
         return Ok(());
     }
 
-    let orig = repo_hooks(wt, &common);
+    let orig = repo_hooks(work_tree, &common);
     let dir = gitdir.join("codehead-hooks");
     let io = |error: std::io::Error| format!("{}: {error}", dir.display());
     let _ = std::fs::remove_dir_all(&dir);
@@ -103,9 +103,12 @@ pub(crate) fn pin(wt: &Path, branch: &str) -> Result<(), String> {
     std::fs::set_permissions(&guard, std::fs::Permissions::from_mode(0o755)).map_err(io)?;
     std::fs::write(gitdir.join("codehead-branch"), format!("{branch}\n")).map_err(io)?;
 
-    if git(wt, &["config", "--get", "--type=bool", "extensions.worktreeConfig"])
-        .1
-        .trim()
+    if git(
+        work_tree,
+        &["config", "--get", "--type=bool", "extensions.worktreeConfig"],
+    )
+    .1
+    .trim()
         != "true"
     {
         out(&[
@@ -123,10 +126,11 @@ pub(crate) fn pin(wt: &Path, branch: &str) -> Result<(), String> {
 }
 
 /// The hooks dir of the repo for worktree WT: the last `core.hooksPath` outside the worktree's
-/// own config (relative: to WT), else `<COMMON>/hooks`.
-fn repo_hooks(wt: &Path, common: &Path) -> PathBuf {
+/// own config, else `<COMMON>/hooks`. A relative one (`.husky`) resolves in the main checkout,
+/// never in WT: the agent writes WT, and the host's commits there run these hooks as the owner.
+pub(crate) fn repo_hooks(checkout: &Path, common: &Path) -> PathBuf {
     let (_, output, _) = git(
-        wt,
+        checkout,
         &["config", "--show-scope", "--type=path", "--get-all", "core.hooksPath"],
     );
     let configured = output
@@ -138,7 +142,10 @@ fn repo_hooks(wt: &Path, common: &Path) -> PathBuf {
 
     match configured {
         Some(path) if Path::new(&path).is_absolute() => PathBuf::from(path),
-        Some(path) => wt.join(path),
+        Some(path) => match common.parent().filter(|_| common.ends_with(".git")) {
+            Some(main) => main.join(path),
+            None => common.join("hooks"),
+        },
         None => common.join("hooks"),
     }
 }
@@ -152,8 +159,8 @@ fn is_exec(path: &Path) -> bool {
 #[path = "branch_pin_tests.rs"]
 mod tests;
 
-fn command_result(wt: &Path, args: &[&str]) -> Result<String, String> {
-    let (ok, output, error) = git(wt, args);
+fn command_result(worktree: &Path, args: &[&str]) -> Result<String, String> {
+    let (ok, output, error) = git(worktree, args);
 
     if ok {
         Ok(output.trim().to_string())

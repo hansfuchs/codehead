@@ -1,30 +1,14 @@
 use super::{Backend, Path, Terminal};
 
-pub(super) fn open_url(url: &str) {
-    if crate::infra::tutorial::active().is_some() {
-        return;
-    }
-
-    let bin = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-    let _ = std::process::Command::new(bin)
-        .arg(url)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn();
+/// URL in the browser: web and mail links only (`infra::browser`). False: refused.
+pub(super) fn open_url(url: &str) -> bool {
+    crate::infra::browser::open_url(url)
 }
 
 /// Run yazi on TARGET full screen: the terminal modes off (raw, mouse, paste, keyboard flags,
 /// alternate screen), yazi, the modes on again, a full redraw. Returns yazi's picked paths.
 pub(super) fn run_outside<B: Backend>(term: &mut Terminal<B>, target: &Path) -> Result<Vec<String>, String> {
-    if std::env::var_os("PATH")
-        .and_then(|paths| {
-            std::env::split_paths(&paths)
-                .map(|dir| dir.join("yazi"))
-                .find(|bin| bin.is_file())
-        })
-        .is_none()
-    {
+    if crate::infra::paths::which("yazi").is_none() {
         return Err("yazi: not on PATH (brew install yazi)".into());
     }
 

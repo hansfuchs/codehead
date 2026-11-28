@@ -137,9 +137,9 @@ impl App {
         }
     }
 
-    pub(super) fn row_style(&self, hl: bool) -> Style {
+    pub(super) fn row_style(&self, highlighted: bool) -> Style {
         match (
-            hl,
+            highlighted,
             self.tabs_focus || self.note_list.filter_editing || self.thread_list.tlist.filtering,
         ) {
             (true, false) => theme::pill(),

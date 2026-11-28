@@ -174,13 +174,13 @@ fn checkouts_join_once() {
 fn a_worktree_inside_a_checkout_counts_as_its_own() {
     let root = std::env::temp_dir().join(format!("codehead-nested-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
-    let wt = root.join(".claude/worktrees/x");
+    let work_tree = root.join(".claude/worktrees/x");
 
-    std::fs::create_dir_all(wt.join("src")).unwrap();
+    std::fs::create_dir_all(work_tree.join("src")).unwrap();
     std::fs::create_dir_all(root.join(".git")).unwrap();
-    std::fs::write(wt.join(".git"), "gitdir: ../../../.git/worktrees/x").unwrap();
+    std::fs::write(work_tree.join(".git"), "gitdir: ../../../.git/worktrees/x").unwrap();
 
-    assert!(nested(&wt.join("src/a.rs"), &root), "under the nested worktree");
+    assert!(nested(&work_tree.join("src/a.rs"), &root), "under the nested worktree");
     assert!(!nested(&root.join("src/a.rs"), &root), "the checkout's own file");
 
     // a submodule: the checkout's own

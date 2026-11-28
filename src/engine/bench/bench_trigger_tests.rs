@@ -181,7 +181,7 @@ fn a_size_bench_runs_base_vs_branch_in_its_own_checkouts() {
 
 #[test]
 fn a_time_bench_with_hyperfine_finds_a_slower_branch() {
-    if !crate::engine::harnesses::on_path("hyperfine") {
+    if !crate::infra::paths::on_path("hyperfine") {
         return;
     }
 
@@ -217,4 +217,32 @@ fn a_time_bench_with_hyperfine_finds_a_slower_branch() {
     assert_eq!(outcome.base.count, 4);
     assert_eq!(outcome.branch.count, 4);
     assert!(outcome.delta > 100.0, "{outcome:?}");
+}
+
+#[test]
+fn a_branch_worktree_of_a_gone_repo_at_the_same_path_is_made_anew() {
+    let _lock = crate::engine::ENV_LOCK.lock();
+    let id = format!("bench-gone-{}", std::process::id());
+
+    let commit = |dir: &Path| {
+        git(dir, &["add", "-A"]);
+        git(dir, &["commit", "-q", "-m", "init"]);
+        crate::engine::edits::tree(dir).unwrap()
+    };
+
+    let old = repo("gone", "old");
+    let old_tree = commit(&old);
+
+    checkout::branch(&old, &id, "HEAD", &old_tree).unwrap();
+
+    // the same path again: a pid seen before in a sandbox, the data dir kept
+    let dir = repo("gone", "new text");
+    let tree = commit(&dir);
+
+    let worktree = checkout::branch(&dir, &id, "HEAD", &tree).unwrap();
+
+    assert_eq!(
+        std::fs::read_to_string(worktree.join("src/lib.rs")).unwrap(),
+        "new text"
+    );
 }

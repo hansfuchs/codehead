@@ -132,7 +132,7 @@ fn draw_form_field_list_row(
         F_MODEL if !form.is_claude() => {
             let message = form.model_id();
 
-            let st = if on {
+            let state = if on {
                 theme::bold().bg(theme::pal().surface0)
             } else {
                 theme::bold()
@@ -140,7 +140,7 @@ fn draw_form_field_list_row(
 
             let line = Line::from(vec![
                 Span::styled(if on { "▾" } else { " " }, theme::accent()),
-                Span::styled(format!(" {message} "), st),
+                Span::styled(format!(" {message} "), state),
                 Span::styled(format!("  {} models: enter", form.harness_name()), theme::muted()),
             ]);
 
@@ -148,9 +148,9 @@ fn draw_form_field_list_row(
         }
         F_NAME | F_HARNESS => {
             frame.render_widget(Paragraph::new("").style(theme::panel()), vr);
-            let ta = if i == 0 { &mut form.name } else { &mut form.harness };
+            let input = if i == 0 { &mut form.name } else { &mut form.harness };
 
-            ta.render(
+            input.render(
                 frame,
                 Rect {
                     x: vr.x + 1,
@@ -191,24 +191,24 @@ fn draw_form_choices(frame: &mut Frame<'_>, form: &mut Box<super::AgentForm>, i:
     let cur = [form.model, form.effort, form.color, form.mode, form.style][i - F_MODEL];
     let mut spans = vec![Span::styled(if on { "‹" } else { " " }, theme::accent())];
 
-    for (j, (label, st)) in labels.into_iter().enumerate() {
-        push_choice(on, cur, &mut spans, j, &label, st);
+    for (j, (label, state)) in labels.into_iter().enumerate() {
+        push_choice(on, cur, &mut spans, j, &label, state);
     }
 
     spans.push(Span::styled(if on { "›" } else { "" }, theme::accent()));
     frame.render_widget(Paragraph::new(Line::from(spans)), vr);
 }
 
-fn push_choice(on: bool, cur: usize, spans: &mut Vec<Span<'_>>, j: usize, label: &str, st: Style) {
-    let st = if j == cur {
-        let st = st.add_modifier(Modifier::BOLD);
+fn push_choice(on: bool, cur: usize, spans: &mut Vec<Span<'_>>, j: usize, label: &str, style: Style) {
+    let style = if j == cur {
+        let style = style.add_modifier(Modifier::BOLD);
 
-        if on { st.bg(theme::pal().surface0) } else { st }
+        if on { style.bg(theme::pal().surface0) } else { style }
     } else {
         theme::muted()
     };
 
-    spans.push(Span::styled(format!(" {label} "), st));
+    spans.push(Span::styled(format!(" {label} "), style));
 }
 
 fn draw_form_note(
@@ -266,13 +266,16 @@ fn draw_form_servers(
     }
 
     for (j, (name, sel)) in form.mcp.iter().enumerate() {
-        let st = match (on && j == form.mcp_cur, *sel) {
+        let style = match (on && j == form.mcp_cur, *sel) {
             (true, _) => theme::bold().bg(theme::pal().surface0),
             (false, true) => theme::bold(),
             _ => theme::muted(),
         };
 
-        spans.push(Span::styled(format!(" {} {name} ", if *sel { "☑" } else { "☐" }), st));
+        spans.push(Span::styled(
+            format!(" {} {name} ", if *sel { "☑" } else { "☐" }),
+            style,
+        ));
     }
 
     spans.push(Span::styled(
@@ -310,7 +313,7 @@ fn push_category(
     spans: &mut Vec<Span<'_>>,
     category: crate::domain::avatar::Cat,
 ) {
-    let st = if category == cat {
+    let style = if category == cat {
         if on {
             theme::bold().bg(theme::pal().surface0)
         } else {
@@ -320,7 +323,7 @@ fn push_category(
         theme::muted()
     };
 
-    spans.push(Span::styled(format!(" {} ", category.name()), st));
+    spans.push(Span::styled(format!(" {} ", category.name()), style));
 }
 
 fn draw_form_avatar(
@@ -390,13 +393,13 @@ fn draw_form_text(frame: &mut Frame<'_>, form: &mut Box<super::AgentForm>, rows:
         frame.render_widget(Paragraph::new("").style(theme::panel()), box_row);
         form.areas[field] = box_row;
 
-        let ta = if field == F_VOICE {
+        let input = if field == F_VOICE {
             &mut form.voice
         } else {
             &mut form.prompt
         };
 
-        ta.render(
+        input.render(
             frame,
             Rect {
                 x: box_row.x + 1,

@@ -1,4 +1,4 @@
-use super::{COMMITTED, CState, Command, Comment, HashMap, HashSet, Path, PathBuf, Reply, threads};
+use super::{COMMITTED, CState, Comment, HashMap, HashSet, Path, PathBuf, Reply, threads};
 
 impl Reply {
     /// The author for the owner's eyes: `you`, `@REGI`.
@@ -44,24 +44,17 @@ pub(crate) fn same_dir(left: &Path, right: &Path) -> bool {
 /// rename). None: 0 git read.
 pub(crate) fn uncommitted(root: &Path) -> Option<HashSet<String>> {
     // 0 index refresh: a write of the index would come back as a watcher topic (a loop)
-    let out = Command::new(crate::infra::pushlock::git_bin())
-        .arg("-C")
-        .arg(root)
-        .args([
+    let text = crate::infra::git::stdout(
+        root,
+        &[
             "--no-optional-locks",
             "status",
+            "--ignore-submodules=all",
             "--porcelain=v1",
             "-z",
             "--untracked-files=all",
-        ])
-        .output()
-        .ok()?;
-
-    if !out.status.success() {
-        return None;
-    }
-
-    let text = String::from_utf8_lossy(&out.stdout);
+        ],
+    )?;
     let mut set = HashSet::new();
     let mut parts = text.split('\0').filter(|part| !part.is_empty());
 

@@ -92,30 +92,17 @@ pub(crate) fn repos() -> Vec<Repo> {
     std::fs::read_to_string(home.join("AGENTS.md")).map_or_default(|text| parse(&text))
 }
 
-/// Clone URL into PATH (its parent made first). Err: git's 1st error line.
+/// Clone URL into PATH (its parent made first). Err: why git failed.
 pub(crate) fn clone(url: &str, path: &Path) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|error| format!("{}: {error}", parent.display()))?;
     }
 
-    let out = std::process::Command::new("git")
-        .arg("clone")
-        .arg("-q")
-        .arg(url)
-        .arg(path)
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .stdin(std::process::Stdio::null())
-        .output()
-        .map_err(|error| format!("git clone: {error}"))?;
+    let target = path.display().to_string();
 
-    if out.status.success() {
-        Ok(())
-    } else {
-        Err(format!(
-            "git clone {url}: {}",
-            String::from_utf8_lossy(&out.stderr).lines().next().unwrap_or("failed")
-        ))
-    }
+    crate::infra::git::run(Path::new("."), &["clone", "-q", "--", url, &target], None, None)
+        .map(|_| ())
+        .map_err(|error| format!("git clone {url}: {error}"))
 }
 
 #[cfg(test)]

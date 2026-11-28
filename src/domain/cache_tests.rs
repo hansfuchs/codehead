@@ -22,3 +22,12 @@ fn the_label_says_the_time_left_or_the_idle_time() {
     assert_eq!(label("claude", now - 74 * MIN, now), "cache cold · idle 74 min");
     assert_eq!(label("claude", 0, now), "");
 }
+
+/// 150k tokens on a 1M window count as half full: the compaction and the cold hint come at
+/// 150k, not at 500k.
+#[test]
+fn a_big_context_counts_half_full_at_least() {
+    assert_eq!(super::weighted_share(15, 150_000), 50);
+    assert_eq!(super::weighted_share(70, 140_000), 70);
+    assert_eq!(super::weighted_share(30, 300_000), 100);
+}

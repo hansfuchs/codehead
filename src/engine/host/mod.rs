@@ -1,6 +1,7 @@
 //! `codehead host <thread>`: the detached process that owns a thread. It keeps 1 harness session
 //! per working agent, writes every event to the thread's log, and takes commands on a Unix socket
-//! (`<data>/run/<thread>.sock`, 1 JSON object per line, 1 reply line each).
+//! (`<data>/run/<thread>.sock`, 1 JSON object per line, 1 reply line each). Each request carries
+//! a `token` (`engine::auth`): the owner's key, or an agent's token (only the agent ops).
 //!
 //! Commands (`op`):
 //! - `prompt` {text, to?}: an owner message. TO, else the @names in TEXT, else the lead.
@@ -85,8 +86,6 @@ struct Live {
     /// The agent's MCP servers at the session's start (`servers::stamp`): another stamp at the
     /// next message → a new process (resumed) with the new set.
     mcp: String,
-    /// The session's codehead tool groups (`mcp::needed`): fixed for its life.
-    groups: Vec<&'static str>,
     /// The thread's sandbox access at the session's start (`access_stamp`): the owner changed
     /// it → a new process (resumed) in the new sandbox at the next message.
     access: String,
@@ -140,8 +139,25 @@ struct Host {
     /// Per agent: the thread facts it got last (`harness::thread_facts`): new ones go with its
     /// next message.
     told: HashMap<String, String>,
+    /// What the running turns may change for later (`sessions::note_watch`).
+    watch: std::cell::RefCell<Watch>,
+    /// Per agent: its last tool call and how often in a row (`events::note_repeat`).
+    repeats: HashMap<String, (String, u32)>,
+    /// Paths the sandbox blocked for an agent, told to the owner once each (`sandbox_hint`).
+    blocked: std::collections::HashSet<String>,
     /// The host loop's own inputs: background work (a step's check) reports back here.
     inputs: Option<Sender<Input>>,
+}
+
+/// What the host notes when the running turns started, to name at their end what changed.
+#[derive(Default)]
+struct Watch {
+    /// the repo's branches, tags and replace refs (`ref_guard`)
+    refs: Option<crate::engine::ref_guard::Refs>,
+    /// the thread's own branches at the turn start (a later `symbolic-ref` changes 0)
+    own: Vec<String>,
+    /// what runs as the owner later (`later_guard`)
+    later: Option<crate::engine::later_guard::Marks>,
 }
 
 /// A sub-thread whose host is down this long after its start: lost.
@@ -289,7 +305,15 @@ fn serve(conn: UnixStream, tx: &Sender<Input>, id: &str) {
     let Ok(mut writer) = conn.try_clone() else { return };
 
     for line in BufReader::new(conn).lines().map_while(Result::ok) {
-        let reply = match serde_json::from_str::<Value>(&line) {
+        let request = serde_json::from_str::<Value>(&line)
+            .map_err(|error| format!("bad json: {error}"))
+            .and_then(|request| {
+                let role = crate::engine::auth::role(id, request["token"].as_str());
+
+                crate::engine::auth::authorize(&role, request)
+            });
+
+        let reply = match request {
             // a view subscribes: this connection carries the host's lines from now on
             Ok(request) if request["op"] == "subscribe" => {
                 serve_subscription(tx, &mut writer);
@@ -310,7 +334,7 @@ fn serve(conn: UnixStream, tx: &Sender<Input>, id: &str) {
                 Some(reply) => reply,
                 None => return,
             },
-            Err(error) => json!({"ok": false, "error": format!("bad json: {error}")}),
+            Err(error) => json!({"ok": false, "error": error}),
         };
 
         if writeln!(writer, "{reply}").is_err() {
@@ -374,7 +398,7 @@ fn serve_subscription(tx: &Sender<Input>, writer: &mut UnixStream) {
 fn bind(id: &str) -> Result<(UnixListener, std::fs::File), String> {
     let path = socket(id);
 
-    std::fs::create_dir_all(super::run_dir()).map_err(|error| error.to_string())?;
+    super::ensure_run_dir()?;
     let lock = super::lock(&super::run_dir().join(format!("{id}.lock")), false)
         .map_err(|_| "a host serves this thread".to_string())?;
 
@@ -389,9 +413,9 @@ fn bind(id: &str) -> Result<(UnixListener, std::fs::File), String> {
 }
 
 /// Worktree WT stays on BRANCH (`crate::infra::branch_pin`); a failure: in the host's log.
-fn pin_branch(wt: &Path, branch: &str) {
-    if let Err(error) = crate::infra::branch_pin::pin(wt, branch) {
-        eprintln!("codehead host: pin {} to {branch}: {error}", wt.display());
+fn pin_branch(worktree: &Path, branch: &str) {
+    if let Err(error) = crate::infra::branch_pin::pin(worktree, branch) {
+        eprintln!("codehead host: pin {} to {branch}: {error}", worktree.display());
     }
 }
 

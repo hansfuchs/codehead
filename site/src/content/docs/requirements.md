@@ -3,16 +3,18 @@ title: Requirements
 description: What codehead needs on your machine.
 ---
 
+<!-- DRAFT 2026-11-28: copy by an agent, the owner rewrites it before a deploy -->
+
 ## A harness
 
 codehead's agents run on a **harness**: a coding agent's own CLI. Install at least 1, log it
-in once, and keep it on your `PATH`. Claude Code runs as `claude -p` (stream-json); every
-other harness runs over the [Agent Client Protocol](https://agentclientprotocol.com).
+in once, and keep it on your `PATH`. Claude Code runs as `claude -p` (stream-json), Codex as
+`codex app-server`; every other harness runs over the [Agent Client Protocol](https://agentclientprotocol.com).
 
 | Harness | Name | codehead runs | Install |
 | --- | --- | --- | --- |
 | Claude Code | `claude` | `claude -p` (stream-json) | `curl -fsSL https://claude.ai/install.sh \| bash` |
-| Codex | `codex` | `codex-acp` | `npm i -g @openai/codex @zed-industries/codex-acp` |
+| Codex | `codex` | `codex app-server` | `npm i -g @openai/codex` |
 | OpenCode | `opencode` | `opencode acp` | `npm i -g opencode-ai` |
 | Goose | `goose` | `goose acp` | [goose-docs.ai](https://goose-docs.ai/docs/getting-started/installation/) |
 | Cursor | `cursor` | `cursor-agent acp` | `curl https://cursor.com/install -fsS \| bash` |
@@ -52,21 +54,22 @@ yellow. See [Agents → Sandbox](/docs/concepts/agents/#sandbox).
 
 ## Optional
 
+The install script installs none of these by default: it prints which ones it found. With
+`--with-extras` it installs portless, yazi, gitleaks, osv-scanner and hyperfine and offers
+`portless trust` and `rtk init` ([installation](/docs/installation/)).
+
 - **Clipboard** (Linux): `wl-clipboard` on Wayland, `xclip` or `xsel` on X11.
 - **Editor**: `$VISUAL` or `$EDITOR` (default `nvim`, else `vi`), to edit notes.
 - **IDE**: VS Code, VSCodium, Cursor, Zed or a JetBrains IDE (setting `editor`), for `e` (changes,
   files view) and menu → IDE on the worktree.
-- **portless** (Node 24+): dev server URLs per worktree; the install script installs it (`npm -g`)
-  and runs `portless trust` once (its local CA in the OS trust store; may ask for your password).
-- **yazi**: the file browser (menu → yazi, files view `ctrl+.`); the install script installs it (brew,
-  else `cargo binstall`).
-- **gitleaks**, **osv-scanner**: the ledger's secrets and deps checks; the install script installs
-  them (brew, else `go install`). Missing: the check is skipped.
-- **hyperfine** (≥ 1.19): the benches, base vs branch; the install script installs it (brew, else
-  `cargo binstall`, else `cargo install`). Missing: the bench is skipped.
+- **portless** (Node 24+): dev server URLs per worktree. `npm install -g portless`, then `portless trust`
+  once (its local CA in the OS trust store; may ask for your password).
+- **yazi**: the file browser (menu → yazi, files view `ctrl+.`).
+- **gitleaks**, **osv-scanner**: the ledger's secrets and deps checks. Missing: the check is skipped.
+- **hyperfine** (≥ 1.19): the benches, base vs branch. Missing: the bench is skipped.
 - **rtk**: filters tool output (tests, git, ls, …) before it reaches an agent's context: fewer
-  tokens per tool call. The install script offers `rtk init` for each harness on PATH (`-g`,
-  `--codex`, `--opencode`, `--agent cursor`, …); codehead calls the `rtk` binary, never bundles
+  tokens per tool call. Run `rtk init` per harness (`-g`, `--codex`, `--opencode`,
+  `--agent cursor`, …); codehead calls the `rtk` binary, never bundles
   it. Kimi: rtk writes the project's `AGENTS.md`, so run `rtk init --agent kimi` per project. Install: [rtk-ai/rtk](https://github.com/rtk-ai/rtk).
 - **curl**: side jobs on an OpenAI-compatible server (`api:` settings, see [models](/docs/concepts/models/)).
   Side jobs (classifier, reviewer, commit drafts, `> handoff`, workers) need 0 extra CLI: they

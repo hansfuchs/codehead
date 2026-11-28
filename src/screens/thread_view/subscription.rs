@@ -42,7 +42,7 @@ fn open_subscription(path: &Path) -> std::io::Result<UnixStream> {
     let mut stream = UnixStream::connect(path)?;
 
     stream.set_read_timeout(Some(Duration::from_secs(1)))?;
-    writeln!(stream, "{}", json!({"op":"subscribe"}))?;
+    writeln!(stream, "{}", crate::engine::auth::signed(&json!({"op":"subscribe"})))?;
     Ok(stream)
 }
 

@@ -238,7 +238,7 @@ impl View {
         }
 
         #[cfg(test)]
-        self.thread.items.push(chat::Item::Shell {
+        self.thread.add(chat::Item::Shell {
             command,
             output,
             code,

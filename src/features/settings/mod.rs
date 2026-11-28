@@ -359,28 +359,19 @@ impl Settings {
 #[path = "settings_tests.rs"]
 mod tests;
 
-#[path = "settings_draw.rs"]
 mod draw;
-#[path = "settings_jump.rs"]
 mod jump;
-#[path = "settings_key.rs"]
 mod key;
-#[path = "settings_key_helpers.rs"]
 mod key_helpers;
-#[path = "settings_mouse.rs"]
 mod mouse;
-#[path = "settings_poll.rs"]
 mod poll;
-#[path = "settings_updates.rs"]
 mod updates;
 
-#[path = "settings_schema.rs"]
 mod schema;
 #[cfg(test)]
 pub(crate) use schema::PLAIN;
 use schema::{ALIASES, INDENT, SECTIONS, SPECS, spec};
 
-#[path = "settings_fields.rs"]
 mod fields;
 use fields::{add_item, alias_of, aliases, delete_alias, dirty, field, reset, revert, starts, values};
 

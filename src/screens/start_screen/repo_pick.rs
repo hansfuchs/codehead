@@ -155,7 +155,7 @@ impl Picker {
         let query = self.query.trim().to_lowercase();
 
         (0..self.parent.len())
-            .filter(|&i| query.is_empty() || crate::domain::fuzzy::fuzzy(&query, &self.parent[i].name).is_some())
+            .filter(|&i| query.is_empty() || crate::domain::matcher::fuzzy(&query, &self.parent[i].name).is_some())
             .collect()
     }
 
@@ -279,7 +279,7 @@ impl Picker {
         let width = bounds.width.min(110);
         let count = self.shown().len().max(self.kids.len());
         let area = dropdown::place_max(Rect { x: bounds.x, ..anchor }, width, count, ROWS, bounds, false)?;
-        let parent = self.parent_dir().map_or_else(|| "/".into(), |path| tilde(&path));
+        let parent = self.parent_dir().map_or_else(|| "/".into(), |path| super::tilde(&path));
 
         let label = if self.query.is_empty() {
             format!("repo · {parent}")
@@ -386,7 +386,7 @@ impl Picker {
 
     /// A dir row: its name, `git` / `clone` at the right; CUR: the cursor row.
     fn row(frame: &mut Frame, row: Rect, entry: &Entry, cur: bool) {
-        let st = if cur {
+        let state = if cur {
             theme::pill().add_modifier(Modifier::BOLD)
         } else if entry.git {
             Style::default().fg(theme::pal().text)
@@ -415,25 +415,15 @@ impl Picker {
 
         let pad = room.saturating_sub(name.width());
         let line = Line::from(vec![
-            Span::styled(format!(" {name}"), st),
-            Span::styled(" ".repeat(pad + 1), st),
+            Span::styled(format!(" {name}"), state),
+            Span::styled(" ".repeat(pad + 1), state),
             Span::styled(format!("{detail} "), dim),
         ]);
 
-        frame.render_widget(Paragraph::new(line).style(st), row);
+        frame.render_widget(Paragraph::new(line).style(state), row);
     }
 }
 
 #[cfg(test)]
 #[path = "start_screen_repo_pick_tests.rs"]
 mod tests;
-
-fn tilde(path: &Path) -> String {
-    let text = path.display().to_string();
-    let home = crate::infra::config::home().display().to_string();
-
-    match text.strip_prefix(&home) {
-        Some(rest) if !home.is_empty() => format!("~{rest}"),
-        _ => text,
-    }
-}

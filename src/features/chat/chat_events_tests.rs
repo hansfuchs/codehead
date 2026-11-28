@@ -5,7 +5,7 @@ use super::*;
 fn a_working_status_adds_0_chat_rows() {
     let mut thread = Thread::default();
 
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Status {
             state: "working".into(),
@@ -19,14 +19,14 @@ fn a_working_status_adds_0_chat_rows() {
         thread.items
     );
 
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Status {
             state: "blocked".into(),
             note: "waits on @bob".into(),
         },
     ));
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Status {
             state: "done".into(),
@@ -43,27 +43,27 @@ fn a_working_status_adds_0_chat_rows() {
 fn flow_lines_add_0_chat_items() {
     let mut thread = Thread::default();
 
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Text {
             text: "plan written".into(),
         },
     ));
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Flow {
             op: "step".into(),
             text: "▶ refactor · step 3/8 plan approval · @ada".into(),
         },
     ));
-    thread.push(&ev(
+    thread.push(&event_of(
         None,
         Kind::Flow {
             op: "wait".into(),
             text: "owner: approve · plan approval".into(),
         },
     ));
-    thread.push(&ev(Some("ada"), Kind::Text { text: "waiting".into() }));
+    thread.push(&event_of(Some("ada"), Kind::Text { text: "waiting".into() }));
 
     assert_eq!(thread.items.len(), 2, "{:?}", thread.items);
     assert!(
@@ -92,14 +92,14 @@ fn the_edits_note_is_1_row_cut_with_an_ellipsis() {
     for look in [Look::Bubbles, Look::Lines] {
         let mut thread = Thread::default();
 
-        thread.push(&ev(
+        thread.push(&event_of(
             Some("ada"),
             Kind::Edits {
                 summary: format!("owner: {long}"),
                 size: 0,
             },
         ));
-        thread.push(&ev(
+        thread.push(&event_of(
             Some("bob"),
             Kind::Edits {
                 summary: "owner: a.rs:4".into(),
@@ -125,14 +125,14 @@ fn the_edits_note_is_1_row_cut_with_an_ellipsis() {
 fn assert_other_notes_wrap(fold: Fold<'_>, long: &str) {
     let mut thread = Thread::default();
 
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Edits {
             summary: format!("owner: {long}"),
             size: 0,
         },
     ));
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Error {
             message: format!("boom {long}"),
@@ -167,15 +167,15 @@ fn interrupted_turns_are_no_errors() {
         error: Some(error.into()),
     };
 
-    thread.push(&ev(Some("ada"), Kind::TurnStart));
-    thread.push(&ev(Some("ada"), end(crate::engine::host::INTERRUPTED)));
+    thread.push(&event_of(Some("ada"), Kind::TurnStart));
+    thread.push(&event_of(Some("ada"), end(crate::engine::host::INTERRUPTED)));
 
     assert!(
         matches!(thread.items.last(), Some(Item::Note { text, color, .. }) if text == "interrupted" && *color == theme::pal().subtext0)
     );
 
-    thread.push(&ev(Some("ada"), Kind::TurnStart));
-    thread.push(&ev(Some("ada"), end("error_during_execution")));
+    thread.push(&event_of(Some("ada"), Kind::TurnStart));
+    thread.push(&event_of(Some("ada"), end("error_during_execution")));
 
     assert!(matches!(thread.items.last(), Some(Item::Note { color, .. }) if *color == theme::pal().error()));
 }

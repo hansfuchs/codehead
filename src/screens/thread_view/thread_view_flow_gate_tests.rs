@@ -31,10 +31,10 @@ fn a_gate_never_blocks_the_owners_message() {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut thread = store::Thread::new("gate input", "task", Path::new("/tmp"), vec!["ada".into()]);
     let lib = crate::engine::flows::Library::load(None);
-    let mut st = crate::engine::flows::run::FlowState::new(lib.flow("new-feature").unwrap(), &lib, 3, 0);
+    let mut state = crate::engine::flows::run::FlowState::new(lib.flow("new-feature").unwrap(), &lib, 3, 0);
 
-    st.wait = Some(crate::engine::flows::run::Wait::Gate);
-    thread.flow = Some(st);
+    state.wait = Some(crate::engine::flows::run::Wait::Gate);
+    thread.flow = Some(state);
     std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
     thread.save().unwrap();
     let (tx, _rx) = crate::infra::bus::channel();
@@ -134,10 +134,10 @@ fn the_flow_row_shows_a_gate_and_its_box_answers_and_switches() {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut thread = store::Thread::new("flow view", "task", Path::new("/tmp"), vec!["ada".into()]);
     let lib = crate::engine::flows::Library::load(None);
-    let mut st = crate::engine::flows::run::FlowState::new(lib.flow("new-feature").unwrap(), &lib, 3, 0);
+    let mut state = crate::engine::flows::run::FlowState::new(lib.flow("new-feature").unwrap(), &lib, 3, 0);
 
-    st.wait = Some(crate::engine::flows::run::Wait::Gate);
-    thread.flow = Some(st);
+    state.wait = Some(crate::engine::flows::run::Wait::Gate);
+    thread.flow = Some(state);
     std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
     thread.save().unwrap();
     let (tx, _rx) = crate::infra::bus::channel();

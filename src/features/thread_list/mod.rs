@@ -453,17 +453,11 @@ fn access_defaults(thread: &crate::engine::store::Thread) -> crate::domain::sand
 #[path = "thread_list_tests.rs"]
 mod tests;
 
-#[path = "thread_list_draw.rs"]
 mod draw;
-#[path = "thread_list_draw_helpers.rs"]
 mod draw_helpers;
-#[path = "thread_list_key.rs"]
 mod key;
-#[path = "thread_list_key_helpers.rs"]
 mod key_helpers;
-#[path = "thread_list_mouse.rs"]
 mod mouse;
-#[path = "thread_list_poll.rs"]
 mod poll;
 
 mod tabs;

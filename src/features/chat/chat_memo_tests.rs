@@ -4,7 +4,7 @@ use super::*;
 fn memo_redraw_shows_new_tool_output_and_equals_a_cold_draw() {
     let mut thread = Thread::default();
 
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::Tool {
             id: "1".into(),
@@ -33,7 +33,7 @@ fn memo_redraw_shows_new_tool_output_and_equals_a_cold_draw() {
 
     assert!(!first.contains("fresh-output"), "{first}");
 
-    thread.push(&ev(
+    thread.push(&event_of(
         Some("ada"),
         Kind::ToolResult {
             id: "1".into(),
@@ -45,7 +45,7 @@ fn memo_redraw_shows_new_tool_output_and_equals_a_cold_draw() {
 }
 
 fn verify_memo_redraw_shows_new_tool_output_and_equals_a_cold_draw(mut thread: Thread, fold: Fold<'_>) {
-    thread.push(&ev(Some("ada"), Kind::Text { text: "a **b**".into() }));
+    thread.push(&event_of(Some("ada"), Kind::Text { text: "a **b**".into() }));
     let warm = text(&draw(
         &thread,
         Look::Bubbles,

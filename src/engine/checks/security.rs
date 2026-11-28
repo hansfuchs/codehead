@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{Hash, Hasher};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use super::{Kind, Marker, Run, State, run};
@@ -35,7 +35,10 @@ pub(crate) fn added_lines(dir: &Path, base: &str) -> BTreeMap<String, Vec<(u32, 
 
     let untracked = git(dir, &["ls-files", "--others", "--exclude-standard", "-z"]);
 
-    for path in untracked.split('\0').filter(|path| !path.is_empty()) {
+    // regular files only: a symlink to a key outside reads 0 of it
+    let regular = |path: &&str| std::fs::symlink_metadata(dir.join(path)).is_ok_and(|meta| meta.is_file());
+
+    for path in untracked.split('\0').filter(|path| !path.is_empty()).filter(regular) {
         let Ok(text) = std::fs::read_to_string(dir.join(path)) else {
             continue;
         };
@@ -54,12 +57,19 @@ pub(crate) fn parse_added(diff: &str) -> BTreeMap<String, Vec<(u32, String)>> {
     let mut path: Option<String> = None;
     let mut next = 0u32;
 
+    // a file's header: from `diff --git` to its 1st hunk; in a hunk, a `+++ b/x` line is an
+    // added line `++ b/x` (the agent's text), never a file name
+    let mut header = false;
+
     for line in diff.lines() {
-        if let Some(name) = line.strip_prefix("+++ ") {
+        if line.starts_with("diff --git ") {
+            header = true;
+        } else if let Some(name) = line.strip_prefix("+++ ").filter(|_| header) {
             path = name.strip_prefix("b/").map(String::from);
         } else if let Some(hunk) = line.strip_prefix("@@ ") {
+            header = false;
             next = hunk_start(hunk);
-        } else if let (Some(text), Some(name)) = (line.strip_prefix('+'), &path) {
+        } else if let (Some(text), Some(name), false) = (line.strip_prefix('+'), &path, header) {
             added.entry(name.clone()).or_default().push((next, text.to_string()));
             next += 1;
         }
@@ -80,13 +90,23 @@ fn hunk_start(hunk: &str) -> u32 {
 /// gitleaks over ADDED: each file rebuilt in a temp dir with only its added lines, at their own
 /// line numbers (a secret the base already had is not the branch's).
 pub(crate) fn secrets(added: &BTreeMap<String, Vec<(u32, String)>>) -> Run {
-    if !crate::engine::harnesses::on_path("gitleaks") {
+    if !crate::infra::paths::on_path("gitleaks") {
         return Run::skipped(Kind::Secrets, "gitleaks not installed");
     }
 
-    let scratch = scratch_dir("gitleaks");
+    let scratch = match crate::infra::paths::Scratch::new("gitleaks") {
+        Ok(scratch) => scratch,
+        Err(error) => return Run::skipped(Kind::Secrets, error.to_string()),
+    };
 
-    for (path, lines) in added {
+    // a path git named, relative and below the tree only: never a write outside the scratch dir
+    let plain = |path: &str| {
+        Path::new(path)
+            .components()
+            .all(|part| matches!(part, std::path::Component::Normal(_)))
+    };
+
+    for (path, lines) in added.iter().filter(|(path, _)| plain(path)) {
         write_sparse(&scratch.join("tree").join(path), lines);
     }
 
@@ -109,7 +129,6 @@ pub(crate) fn secrets(added: &BTreeMap<String, Vec<(u32, String)>>) -> Run {
 
     let output = run::collect_command(command, "gitleaks", SCAN_TIMEOUT);
     let findings = std::fs::read_to_string(&report).unwrap_or_default();
-    let _ = std::fs::remove_dir_all(&scratch);
 
     match output {
         Ok(output) if output.exit == Some(0) => secrets_run(&findings, output.seconds),
@@ -204,7 +223,7 @@ pub(crate) fn deps(dir: &Path, base: &str, lockfiles: &[String]) -> Run {
         return Run::skipped(Kind::Deps, "0 lockfile changed");
     }
 
-    if !crate::engine::harnesses::on_path("osv-scanner") {
+    if !crate::infra::paths::on_path("osv-scanner") {
         return Run::skipped(Kind::Deps, "osv-scanner not installed");
     }
 
@@ -247,15 +266,16 @@ fn base_vulnerabilities(dir: &Path, base: &str, lockfile: &str) -> BTreeSet<Stri
         return BTreeSet::new();
     }
 
-    let scratch = scratch_dir("osv");
+    let Ok(scratch) = crate::infra::paths::Scratch::new("osv") else {
+        return BTreeSet::new();
+    };
+
     let name = lockfile.rsplit('/').next().unwrap_or(lockfile);
     let copy = scratch.join(name);
 
     let _ = std::fs::write(&copy, text);
-    let found = vulnerabilities(&scratch, &copy).unwrap_or_default();
-    let _ = std::fs::remove_dir_all(&scratch);
 
-    found
+    vulnerabilities(&scratch, &copy).unwrap_or_default()
 }
 
 /// Vulnerability ids osv-scanner reports for LOCKFILE. Exit 0: none, 1: some, 128: 0 packages.
@@ -299,29 +319,8 @@ fn last_line(text: &str) -> &str {
         .unwrap_or("0 output")
 }
 
-fn scratch_dir(tool: &str) -> PathBuf {
-    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
-    let sequence = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("codehead-{tool}-{}-{sequence}", std::process::id()));
-
-    let _ = std::fs::remove_dir_all(&dir);
-    let _ = std::fs::create_dir_all(&dir);
-
-    dir
-}
-
 fn git(dir: &Path, args: &[&str]) -> String {
-    std::process::Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .output()
-        .ok()
-        .filter(|output| output.status.success())
-        .map_or_default(|output| String::from_utf8_lossy(&output.stdout).into_owned())
+    crate::infra::git::stdout(dir, args).unwrap_or_default()
 }
 
 #[cfg(test)]

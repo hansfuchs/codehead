@@ -203,11 +203,8 @@ fn paste_into_form(text: &str, form: &mut Form) {
 #[path = "projects_tests.rs"]
 mod tests;
 
-#[path = "projects_draw.rs"]
 mod draw;
-#[path = "projects_key.rs"]
 mod key;
-#[path = "projects_mouse.rs"]
 mod mouse;
 
 impl Form {

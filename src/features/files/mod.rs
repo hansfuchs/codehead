@@ -241,17 +241,11 @@ mod tests;
 #[path = "files_view_tests.rs"]
 mod view_tests;
 
-#[path = "files_draw.rs"]
 mod draw;
-#[path = "files_draw_helpers.rs"]
 mod draw_helpers;
-#[path = "files_key.rs"]
 mod key;
-#[path = "files_mouse.rs"]
 mod mouse;
-#[path = "files_poll.rs"]
 mod poll;
-#[path = "files_updates.rs"]
 mod updates;
 
 mod sources;
@@ -289,7 +283,7 @@ struct ImageCacheState {
 }
 struct TextPreviewState {
     /// Preview: rows per (path, width, mtime), scroll.
-    cache: HashMap<(PathBuf, u16, u64), Vec<Line<'static>>>,
+    cache: HashMap<(PathBuf, u16, u64), std::rc::Rc<Vec<Line<'static>>>>,
     /// File text for the filter: per (path, mtime), the first 256 KiB.
     texts: HashMap<(PathBuf, u64), String>,
     scroll: usize,

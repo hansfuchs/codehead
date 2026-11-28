@@ -1,4 +1,4 @@
-use super::{Card, HEADER_H, MAX_HEADER_H, Path, Rect};
+use super::{Card, HEADER_H, MAX_HEADER_H, Rect};
 
 /// Agents box of CARDS: left border + 1 space, the cards, 2 spaces + right border (the last card's
 /// 4 gap columns hold 3 of those). 0 cards: 0.
@@ -92,16 +92,5 @@ pub(super) fn hint_keys(mode: PromptHint) -> &'static str {
         "! for shell mode · ⌘/ctrl+⏎ send · ↑↓ history "
     } else {
         "⌘/ctrl+⏎ send · ↑↓ history "
-    }
-}
-
-/// PATH with the home dir as `~`.
-pub(super) fn tilde(path: &Path) -> String {
-    let home = crate::infra::config::home();
-
-    match path.strip_prefix(&home) {
-        Ok(rest) if rest.as_os_str().is_empty() => "~".into(),
-        Ok(rest) => format!("~/{}", rest.display()),
-        Err(_) => path.display().to_string(),
     }
 }

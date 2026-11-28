@@ -1,7 +1,9 @@
 ---
 title: Keys
-description: Every key, per screen.
+description: The keys of each screen.
 ---
+
+<!-- DRAFT 2026-11-28: copy by an agent, the owner rewrites it before a deploy -->
 
 `codehead --help` prints the full list. ⌘ keys need a terminal with the kitty keyboard protocol.
 `ctrl+p` and `>` are the defaults of the settings `[keys] menu` and `[keys] command` (a key

@@ -328,6 +328,24 @@ fn command_flow_set(request: &Value, text: impl Fn(&str) -> String, host: &mut H
     }
 }
 
+/// A `flow step` call that would pass a step without its check: AGAIN where the STEP has 0
+/// loop, or a 2nd call while its check runs (STATE). Err: why.
+fn refuse_step(
+    again: bool,
+    step: &crate::engine::flows::Resolved,
+    state: &crate::engine::flows::run::FlowState,
+) -> Result<(), String> {
+    if again && step.loops.is_none() {
+        return Err("again: this step has 0 loop; call flow step without it".into());
+    }
+
+    if state.checking {
+        return Err("the step's check runs: wait for its result".into());
+    }
+
+    Ok(())
+}
+
 fn advance_agent_flow(
     request: &Value,
     text: impl Fn(&str) -> String,
@@ -355,6 +373,8 @@ fn advance_agent_flow(
 
     let note = text("note");
     let again = request["again"].as_bool().unwrap_or(false);
+
+    refuse_step(again, &step, &state)?;
 
     // a step with a check: codehead runs it, its exit code decides done (a loop back: 0 check)
     if !step.check.is_empty() && !again {

@@ -5,8 +5,7 @@ impl Host {
     /// `KID_DONE)`: its result (the last agent text) to the thread it runs for, then it goes (thread
     /// deleted, host ends).
     pub(crate) fn kid_check(&mut self) {
-        let Ok(thread) = self.thread() else { return };
-        let Some(main) = thread.of.clone() else { return };
+        // the cheap checks first: a host at work (each harness line) reads 0 record
         let idle = self.kid.turns > 0
             && !self.sessions.values().any(|session| session.busy)
             && self.later.is_empty()
@@ -25,6 +24,9 @@ impl Host {
         if since.elapsed() < KID_DONE {
             return;
         }
+
+        let Ok(thread) = self.thread() else { return };
+        let Some(main) = thread.of.clone() else { return };
 
         // a monitor or background command of its agents runs: not done (its result comes later)
         if crate::domain::monitors::watching(&self.id, &self.sessions.keys().cloned().collect::<Vec<_>>()) {
@@ -106,6 +108,8 @@ fn check_child_hosts(thread: store::Thread, host: &mut Host) {
                 String::new(),
                 "the sub-thread is gone (deleted before its end)",
             )),
+            // never a thread of another parent: 0 delete
+            Some(child) if child.of.as_deref() != Some(host.id.as_str()) => None,
             Some(child)
                 if !crate::engine::client::alive(&id)
                     && crate::engine::now_ms().saturating_sub(child.created) > KID_LOST =>

@@ -6,9 +6,9 @@
 use std::collections::BTreeSet;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::time::Duration;
 
+pub(crate) use crate::infra::git::stdout as git;
 use serde::{Deserialize, Serialize};
 
 /// What the base worktree holds: its commit, the builds done there (cache keys).
@@ -84,7 +84,15 @@ pub(crate) fn branch(dir: &Path, id: &str, base_commit: &str, tree: &str) -> Res
         detached(dir, &worktree, base_commit)?;
     }
 
-    git(&worktree, &["read-tree", "-u", "--reset", tree]).ok_or("git read-tree of the branch snapshot failed")?;
+    // a worktree of a gone repo at the same path (a test repo, a pid again in a sandbox) keeps
+    // its `.git` but 0 objects of TREE: made anew once
+    if git(&worktree, &["read-tree", "-u", "--reset", tree]).is_none() {
+        let _ = std::fs::remove_dir_all(&worktree);
+
+        detached(dir, &worktree, base_commit)?;
+        git(&worktree, &["read-tree", "-u", "--reset", tree]).ok_or("git read-tree of the branch snapshot failed")?;
+    }
+
     git(&worktree, &["clean", "-fdq"]);
 
     Ok(worktree)
@@ -141,20 +149,4 @@ fn write_state(root: &Path, state: &BaseState) {
     if let Ok(bytes) = serde_json::to_vec_pretty(state) {
         let _ = crate::engine::write_atomic(&root.join("base.json"), &bytes);
     }
-}
-
-pub(crate) fn git(dir: &Path, args: &[&str]) -> Option<String> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
-
-    output
-        .status
-        .success()
-        .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
 }

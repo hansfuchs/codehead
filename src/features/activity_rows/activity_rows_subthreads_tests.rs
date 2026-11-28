@@ -76,14 +76,14 @@ fn the_row_shows_running_ones_and_goes_with_the_last() {
 
 #[test]
 fn an_open_ask_shows_and_enter_opens_the_sub_thread() {
-    let ev = |kind: Kind| store::Event {
+    let event = |kind: Kind| store::Event {
         ts: 0,
         agent: Some("ADA".into()),
         kind,
     };
 
     let ask = || {
-        ev(Kind::Ask {
+        event(Kind::Ask {
             id: "q1".into(),
             tool: "Bash".into(),
             input: serde_json::Value::Null,
@@ -93,7 +93,7 @@ fn an_open_ask_shows_and_enter_opens_the_sub_thread() {
     assert!(asking(&[ask()]));
     assert!(!asking(&[
         ask(),
-        ev(Kind::Answer {
+        event(Kind::Answer {
             id: "q1".into(),
             allow: true,
             label: String::new()
@@ -141,7 +141,7 @@ fn a_sub_thread_that_waits_on_a_monitor_says_so() {
 
 #[test]
 fn steps_keep_the_last_texts_and_tools() {
-    let ev = |agent: &str, kind: Kind| store::Event {
+    let event = |agent: &str, kind: Kind| store::Event {
         ts: 0,
         agent: Some(agent.into()),
         kind,
@@ -149,14 +149,14 @@ fn steps_keep_the_last_texts_and_tools() {
 
     let events: Vec<store::Event> = (0..6)
         .map(|i| {
-            ev(
+            event(
                 "ADA",
                 Kind::Text {
                     text: format!("step {i}\nmore"),
                 },
             )
         })
-        .chain([ev("ADA", Kind::TurnStart)])
+        .chain([event("ADA", Kind::TurnStart)])
         .collect();
 
     let kept = steps(&events);

@@ -4,7 +4,7 @@ use crate::engine::store::Event;
 #[test]
 fn the_last_limit_note_counts_down_until_a_message_or_a_turn() {
     let mut thread = Thread::default();
-    let ev = |agent: Option<&str>, kind: Kind| Event {
+    let event = |agent: Option<&str>, kind: Kind| Event {
         ts: 1,
         agent: agent.map(String::from),
         kind,
@@ -21,11 +21,11 @@ fn the_last_limit_note_counts_down_until_a_message_or_a_turn() {
         error: Some(err.into()),
     };
 
-    thread.push(&ev(Some("ada"), end("You've hit your 5-hour limit · resets 1:50pm")));
-    thread.push(&ev(Some("ada"), end("You've hit your 5-hour limit · resets 6:50pm")));
+    thread.push(&event(Some("ada"), end("You've hit your 5-hour limit · resets 1:50pm")));
+    thread.push(&event(Some("ada"), end("You've hit your 5-hour limit · resets 6:50pm")));
     let at = crate::engine::now_ms() + 12 * 60_000 + 30_000;
 
-    thread.push(&ev(Some("ada"), Kind::Resume { at }));
+    thread.push(&event(Some("ada"), Kind::Resume { at }));
     let none = HashSet::new();
     let fold = Fold {
         runs: &none,
@@ -35,12 +35,12 @@ fn the_last_limit_note_counts_down_until_a_message_or_a_turn() {
         all_thoughts: false,
     };
 
-    verify_the_last_limit_note_counts_down_until_a_message_or_a_turn(thread, ev, fold);
+    verify_the_last_limit_note_counts_down_until_a_message_or_a_turn(thread, event, fold);
 }
 
 fn verify_the_last_limit_note_counts_down_until_a_message_or_a_turn(
     mut thread: Thread,
-    ev: impl Fn(Option<&str>, Kind) -> Event,
+    event: impl Fn(Option<&str>, Kind) -> Event,
     fold: Fold<'_>,
 ) {
     let roster = vec![("ada".to_string(), "claude".to_string())];
@@ -69,7 +69,7 @@ fn verify_the_last_limit_note_counts_down_until_a_message_or_a_turn(
     );
 
     // the owner writes: 0 resume
-    thread.push(&ev(
+    thread.push(&event(
         None,
         Kind::Prompt {
             from: "owner".into(),

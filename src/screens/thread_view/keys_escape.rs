@@ -28,20 +28,20 @@ impl View {
 }
 
 fn press_escape(view: &mut View) -> bool {
-    if view.last_esc.is_some_and(|at| at.elapsed() < DOUBLE_ESC) {
-        view.esc_interrupt = None;
+    if view.keys.last_esc.is_some_and(|at| at.elapsed() < DOUBLE_ESC) {
+        view.keys.esc_interrupt = None;
         view.exit = Exit::Back;
         return true;
     }
 
-    view.last_esc = Some(Instant::now());
+    view.keys.last_esc = Some(Instant::now());
 
     if view.selection.sel.take().is_some() {
     } else if view.stream.back > 0 {
         view.stream.back = 0;
     } else if !view.thread.busy.is_empty() || view.prompt.queued.is_some() {
         // a 2nd Esc within DOUBLE_ESC means back: the interrupt waits for it
-        view.esc_interrupt = Some(Instant::now());
+        view.keys.esc_interrupt = Some(Instant::now());
     }
 
     false

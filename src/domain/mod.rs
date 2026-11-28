@@ -15,8 +15,6 @@ pub(crate) mod shortcuts;
 
 pub(crate) mod chat;
 
-pub(crate) mod fuzzy;
-
 pub(crate) mod palette;
 
 pub(crate) mod matcher;

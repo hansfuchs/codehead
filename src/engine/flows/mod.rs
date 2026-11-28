@@ -527,10 +527,8 @@ fn free(base: &str, taken: impl Fn(&str) -> bool) -> String {
 #[path = "flows_tests.rs"]
 mod tests;
 
-#[path = "format.rs"]
 mod format;
 pub(crate) use format::*;
 
-#[path = "resolve.rs"]
 mod resolve;
 pub(crate) use resolve::*;

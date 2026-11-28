@@ -3,6 +3,8 @@ title: Agents
 description: Named agents with a model, a mode, a style and a face.
 ---
 
+<!-- DRAFT 2026-11-28: copy by an agent, the owner rewrites it before a deploy -->
+
 An agent is a name, a [harness](/docs/requirements/#a-harness) and a profile, kept in 1 TOML
 file: `~/.config/codehead/agents/<name>.toml`. The **agents** tab edits the same file; its
 harness field takes `harness` or `harness/model` (`claude/opus`, `codex/gpt-5.5`, `opencode`).
@@ -50,14 +52,17 @@ Questions show up in the [thread view](/docs/concepts/thread-view/). codehead's 
 
 ## Sandbox
 
-Agents never see your SSH keys. Every harness process runs in an OS sandbox, in every mode
-(setting `sandbox = "os"`, the default): bubblewrap on Linux, Seatbelt on macOS.
+With `sandbox = "os"` (the default) and bubblewrap (Linux) or Seatbelt (macOS) on the machine,
+every harness process runs in an OS sandbox, in every mode. The table shows the default access,
+the template `read`. The template `private` also hides other repos and other threads' worktrees.
+The template `open` lets agents write your home and your other repos; you pick it per thread or
+as your default.
 
 | | Agents may | Agents never |
 | --- | --- | --- |
 | Write | the thread's worktree and its other checkouts, their git dirs, temp, the harness's own state (`~/.claude`, `~/.codex`, …), tool caches (`~/.cache`, `~/.cargo`, `~/.npm`, …) | your home, the main checkout, other repos, `.git/config` and `.git/hooks`, programs in the caches (`~/.cargo/bin`, …) |
-| Read | the rest of the file system | `~/.ssh`, `~/.aws`, `~/.config/gh`, `~/.gnupg`, `~/.kube`, `~/.netrc`, registry tokens, other repos and other threads' worktrees, `.env*` outside the worktree |
-| Network | every host (`network = "on"`) | with `network = "allow"`: other hosts than `network_allow` |
+| Read | the rest of the file system | `~/.ssh`, `~/.aws`, `~/.config/gh`, `~/.gnupg`, `~/.kube`, `~/.netrc`, registry tokens, `.env*` outside the worktree |
+| Network | every public host, through codehead's proxy (`network = "on"`) | localhost and private addresses, unless `network_allow` names them; with `network = "allow"`: every host `network_allow` does not name |
 
 - **Credentials stay outside.** `git push`, `fetch`, `pull`, `ls-remote` and `gh pr`,
   `issue`, `run`, `api` (reads only) go from the sandbox to the thread's host, which runs them
@@ -76,6 +81,35 @@ Agents never see your SSH keys. Every harness process runs in an OS sandbox, in 
   `git config` and `git remote` go to the host: reads and `user.*`, `branch.*`, `push.*`,
   `pull.*` run at once; every other change (`core.*`, `alias.*`, `remote add`, `set-url`, …)
   waits for your yes in the thread view. `--global`, `--system`, `--file` and `-e` never run.
+
+- **The network goes through a proxy.** On Linux the sandbox has its own network namespace and
+  reaches the outside only through codehead's proxy. Traffic that is not HTTP (ssh, a database
+  port) and tools that ignore the proxy variables get no network. With `network = "on"` and
+  `localhost`, `127.0.0.1` or `::1` in `network_allow` (a model gateway on your machine), the
+  sandbox keeps your network instead, with no proxy in between. A dev server listens on the
+  thread's ports (`$PORT`, `$CODEHEAD_PORT` to +9); codehead forwards those from your
+  `127.0.0.1` into the sandbox.
+- **The session's sockets are hidden.** `$XDG_RUNTIME_DIR` (D-Bus, systemd, ssh-agent, gpg-agent),
+  the X11 and ICE sockets and the docker and podman sockets: a process could start programs
+  outside the sandbox through them. Shell histories, browser profiles and X11 cookies are hidden
+  with the key folders.
+- **Files that name programs stay read only.** In a checkout: the `.git` file, `.claude`,
+  `.vscode`, `.codex`, `.mcp.json`, `.envrc`. Under your home: the harnesses' binaries and their
+  hook and MCP configs. They run later as you, outside the sandbox: Claude Code and Codex hooks, direnv on
+  `cd`, editor tasks.
+- **Build caches get a throwaway layer (Linux).** With bubblewrap, `~/.cargo/registry/src`,
+  `~/.cargo/git/checkouts`, `~/.local/share/mise/installs`, `~/.local/share/uv/tools`,
+  `~/.local/share/uv/python` and `~/go/pkg/mod` are layered per agent session: the agent's writes
+  there go away when the session ends, and your copy stays as it was. On macOS (Seatbelt) and in
+  the container tier these folders are plainly writable.
+- **A refusal shows once.** When the sandbox blocks a path, the thread shows
+  `the sandbox blocked <path> · the thread's access: quick menu, w`, once per path.
+- **Moved refs are named.** An agent writes the shared git dir, so it can move a branch or tag
+  that is not its own. codehead compares the refs before and after each turn and names every
+  other ref that moved, with the command that puts it back. It does not put it back by itself.
+- **Scripts come from the base commit.** The teardown and resume scripts codehead runs as you come
+  from the commit the worktree started on (without one: the main checkout's HEAD), never from
+  the worktree's copy.
 
 An agent that needs more: `sandbox_write` and `sandbox_deny` in the
 [configuration](/docs/reference/configuration/), or `sandbox = "off"` in its file (only

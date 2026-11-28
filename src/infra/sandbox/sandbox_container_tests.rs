@@ -44,15 +44,28 @@ fn the_image_comes_from_devcontainer_else_the_setting() {
         r#"{"build": {"dockerfile": "Dockerfile", "context": ".."}}"#,
     )
     .unwrap();
+    std::fs::write(with_file.join(".devcontainer/Dockerfile"), "FROM x\n").unwrap();
+    let outside = temp("outside");
+
+    std::fs::create_dir_all(outside.join(".devcontainer")).unwrap();
+    std::fs::write(outside.join(".devcontainer/Dockerfile"), "FROM x\n").unwrap();
+    std::fs::write(
+        outside.join(".devcontainer/devcontainer.json"),
+        r#"{"build": {"dockerfile": "Dockerfile", "context": "../../.."}}"#,
+    )
+    .unwrap();
 
     assert_eq!(source(&with_image, "base"), Source::Image("node:22".into()));
     assert_eq!(
         source(&with_file, "base"),
         Source::Dockerfile {
-            file: with_file.join(".devcontainer/Dockerfile"),
-            context: with_file.join(".devcontainer/.."),
+            file: with_file.join(".devcontainer/Dockerfile").canonicalize().unwrap(),
+            context: with_file.canonicalize().unwrap(),
         }
     );
+
+    // a build context outside the checkout (`../../..`: maybe $HOME): the setting's image
+    assert_eq!(source(&outside, "base"), Source::Default("base".into()));
     assert_eq!(source(&without, "base"), Source::Default("base".into()));
 }
 
@@ -65,17 +78,17 @@ fn a_changed_dockerfile_gets_a_new_tag() {
 #[test]
 fn the_policy_becomes_mounts_at_the_same_paths() {
     let root = temp("mounts");
-    let wt = root.join("wt");
+    let worktree = root.join("wt");
     let secret = root.join("secret");
-    let config = wt.join(".git-config");
+    let config = worktree.join(".git-config");
 
-    for dir in [&wt, &secret] {
+    for dir in [&worktree, &secret] {
         std::fs::create_dir_all(dir).unwrap();
     }
 
     std::fs::write(&config, "").unwrap();
     let policy = Policy {
-        write: vec![wt.clone()],
+        write: vec![worktree.clone()],
         hide: vec![secret.clone()],
         protect: vec![config.clone()],
         ..Policy::default()
@@ -85,17 +98,23 @@ fn the_policy_becomes_mounts_at_the_same_paths() {
         image: "node:22".into(),
     };
 
-    let args: Vec<String> = args(&container, &policy, "claude", &wt, Path::new("/opt/codehead/codehead"))
-        .iter()
-        .map(|arg| arg.to_string_lossy().into_owned())
-        .collect();
+    let args: Vec<String> = args(
+        &container,
+        &policy,
+        "claude",
+        &worktree,
+        Path::new("/opt/codehead/codehead"),
+    )
+    .iter()
+    .map(|arg| arg.to_string_lossy().into_owned())
+    .collect();
     let real = |path: &Path| path.canonicalize().unwrap().display().to_string();
     let pair = |flag: &str, value: String| args.windows(2).any(|window| window[0] == flag && window[1] == value);
 
-    assert!(pair("--volume", format!("{0}:{0}", real(&wt))), "{args:?}");
+    assert!(pair("--volume", format!("{0}:{0}", real(&worktree))), "{args:?}");
     assert!(pair("--volume", format!("{0}:{0}:ro", real(&config))), "{args:?}");
     assert!(pair("--tmpfs", real(&secret)), "{args:?}");
-    assert!(pair("--workdir", wt.display().to_string()));
+    assert!(pair("--workdir", worktree.display().to_string()));
     assert!(pair("--env", "CODEHEAD_SANDBOXED=container".into()));
     assert!(args.ends_with(&["node:22".into(), "claude".into()]));
     assert!(!args.iter().any(|arg| arg.contains("GH_TOKEN")));

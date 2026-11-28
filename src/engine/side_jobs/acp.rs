@@ -4,21 +4,27 @@
 
 use std::io::Write;
 use std::sync::mpsc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use serde_json::{Value, json};
 
-use super::Ask;
-
-/// Most time a side job gets.
-const TIMEOUT: Duration = Duration::from_mins(10);
+use super::{Ask, TIMEOUT};
 
 /// Tool kinds a read-only job may run.
 const READ_KINDS: [&str; 3] = ["read", "search", "fetch"];
 
-pub(super) fn ask(command: &[String], model: Option<&str>, ask: &Ask) -> Result<String, String> {
+pub(super) fn ask(
+    harness: &crate::engine::harnesses::Harness,
+    command: &[String],
+    model: Option<&str>,
+    ask: &Ask,
+) -> Result<String, String> {
     let envs = opencode_env(command, model);
-    let (mut child, rx) = crate::infra::models::spawn(command, ask.dir, true, &envs)?;
+    let (bin, args) = command.split_first().ok_or("empty command")?;
+    let mut sandboxed = super::command(harness, bin, ask.dir, &[])?;
+
+    sandboxed.args(args);
+    let (mut child, rx) = crate::infra::models::spawn(sandboxed, ask.dir, true, &envs)?;
     let stdin = child.stdin.take();
     let mut session = Session {
         stdin,

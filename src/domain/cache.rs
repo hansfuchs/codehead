@@ -2,6 +2,18 @@
 //! cache's life. A cold cache re-writes the whole context at the write price on the next turn
 //! (1.25x-2x input, against 0.05-0.1x for a read): a big context is cheap only while warm.
 
+/// A context this big costs on each turn like a full window does (a read of it all; a re-write
+/// after a gap): the compaction and the cold hint count it half full at least. Logs of 240
+/// turns: 101 ran above 200k tokens on 1M windows and took 86 % of the cache reads, while a 50 %
+/// share (500k) was reached 11 times.
+pub(crate) const HEAVY_TOKENS: u64 = 150_000;
+
+/// The share (%) the compaction and the cold hint count for a context of TOKENS at SHARE (%) of
+/// its window: SHARE, or half per `HEAVY_TOKENS`, the larger.
+pub(crate) fn weighted_share(share: u64, tokens: u64) -> u64 {
+    share.max(tokens * 50 / HEAVY_TOKENS)
+}
+
 /// The cache life of HARNESS (ms). Claude Code: 1 h (its requests ask for the 1 h cache);
 /// others: 5 min (the providers' default; unverified per agent).
 pub(crate) fn ttl_ms(harness: &str) -> u64 {

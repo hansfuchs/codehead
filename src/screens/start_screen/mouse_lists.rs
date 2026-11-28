@@ -11,14 +11,14 @@ pub(super) fn mouse_lists(
     let mut copied = None;
     let mut took = false;
 
-    for (on, ta) in [
+    for (on, input) in [
         (app.note_list.filter_editing, &mut app.note_list.filter_ta),
         (app.thread_list.tlist.filtering, &mut app.thread_list.tlist.filter),
         (app.agent_list.afilter_editing, &mut app.agent_list.afilter_ta),
     ] {
-        if on && ta.mouse(event) {
+        if on && input.mouse(event) {
             took = true;
-            copied = ta.copied.take();
+            copied = input.copied.take();
         }
     }
 

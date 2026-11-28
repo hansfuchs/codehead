@@ -3,7 +3,7 @@
  * lavender scheme (src/theme.rs LAVENDER: text ramp, accent, hues) on warm brown paper, so the
  * pastel lavender accent pops. Rules from the TUI: the accent marks focus, selection and the 1
  * action; a hue means a state (attention: waits on you, success, error, info). */
-@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
 @import '@fontsource-variable/rethink-sans';
 
 /* Server Mono (servermono.com, SIL OFL 1.1, public/fonts/ServerMono-LICENSE.md) */

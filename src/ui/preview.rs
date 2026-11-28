@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::SystemTime;
 
@@ -19,20 +19,61 @@ pub(crate) struct Previews {
     rx: Receiver<(Key, String)>,
 }
 
-fn render(path: &PathBuf, width: u16) -> String {
-    let glow = Command::new("glow")
-        .args(["-s", "dark", "-w", &width.to_string()])
-        .arg(path)
-        .env("CLICOLOR_FORCE", "1")
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output();
+/// Max. bytes of a file a preview reads: a 2 GB log never fills the memory.
+pub(crate) const SHOWN_MAX: u64 = 2 * 1024 * 1024;
 
-    match glow {
-        Ok(output) if output.status.success() && !output.stdout.is_empty() => {
+/// Max. renders kept: 1 per file (its newest), this many files.
+const CACHED_MAX: usize = 64;
+
+/// The text of PATH for a preview: a regular file only (a FIFO or `/dev/zero` behind a link
+/// never blocks or fills the memory), its first `SHOWN_MAX` bytes. Err: why 0 text.
+pub(crate) fn read_shown(path: &std::path::Path) -> Result<String, String> {
+    use std::fmt::Write;
+    use std::io::Read;
+
+    let meta = std::fs::metadata(path).map_err(|error| error.to_string())?;
+
+    if !meta.is_file() {
+        return Err(format!("{}: not a regular file", path.display()));
+    }
+
+    let mut bytes = Vec::new();
+
+    std::fs::File::open(path)
+        .and_then(|file| file.take(SHOWN_MAX).read_to_end(&mut bytes))
+        .map_err(|error| error.to_string())?;
+
+    let mut text = String::from_utf8_lossy(&bytes).into_owned();
+
+    if meta.len() > SHOWN_MAX {
+        let _ = write!(
+            text,
+            "
+… {} MB more, not shown",
+            (meta.len() - SHOWN_MAX) / (1024 * 1024)
+        );
+    }
+
+    Ok(text)
+}
+
+fn render(path: &std::path::Path, width: u16) -> String {
+    let text = match read_shown(path) {
+        Ok(text) => text,
+        Err(why) => return why,
+    };
+
+    let mut glow = Command::new("glow");
+
+    glow.args(["-s", "dark", "-w", &width.to_string(), "-"])
+        .env("CLICOLOR_FORCE", "1");
+
+    // the text on stdin (the size cap holds); a hung glow ends after 10 s
+    match crate::infra::process::run(glow, Some(text.as_bytes()), std::time::Duration::from_secs(10)) {
+        Ok(output) if output.success() && !output.stdout.is_empty() => {
             String::from_utf8_lossy(&output.stdout).into_owned()
         }
-        _ => std::fs::read_to_string(path).unwrap_or_default(),
+        _ => text,
     }
 }
 
@@ -109,6 +150,16 @@ fn poll_previews(previews: &mut Previews) -> bool {
     while let Ok((key, out)) = previews.rx.try_recv() {
         if previews.pending.as_ref() == Some(&key) {
             previews.pending = None;
+        }
+
+        // 1 render per file (its newest), `CACHED_MAX` files: a file an agent rewrites each
+        // second never grows the cache
+        previews.cache.retain(|cached, _| cached.0 != key.0);
+
+        if previews.cache.len() >= CACHED_MAX
+            && let Some(oldest) = previews.cache.keys().min_by_key(|cached| cached.2).cloned()
+        {
+            previews.cache.remove(&oldest);
         }
 
         previews.cache.insert(key, ansi::to_lines(&out));

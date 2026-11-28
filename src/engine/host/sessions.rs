@@ -2,12 +2,85 @@ use super::{Event, Host, Kind, Live, PathBuf, Sender, Value, harness, json, rost
 
 impl Host {
     pub(crate) fn log(&self, agent: Option<&str>, kind: Kind) {
+        let turn_end = matches!(kind, Kind::TurnEnd { .. });
+
+        if matches!(kind, Kind::TurnStart) {
+            self.note_watch();
+        }
+
         if let Err(error) = store::append(&self.id, &Event::new(agent, kind)) {
             eprintln!("log: {error}");
         }
 
         self.push(&json!({"op": "wake"}));
+
+        if turn_end {
+            self.guard_watch(agent);
+        }
     }
+
+    /// A turn starts: the repo's refs and what runs later as they are, unless another agent's
+    /// turn noted them already.
+    fn note_watch(&self) {
+        let mut watch = self.watch.borrow_mut();
+
+        // `refs` stays None outside a repo: `later` marks a noted turn
+        if watch.later.is_some() {
+            return;
+        }
+
+        let Ok(thread) = self.thread() else { return };
+
+        watch.refs = crate::engine::ref_guard::snapshot(&thread.work_dir());
+        watch.own = crate::engine::ref_guard::own_branches(&thread.all_checkouts());
+        watch.later = Some(crate::engine::later_guard::snapshot(&watched_dirs(&thread)));
+    }
+
+    /// A turn of AGENT ended, 0 other agent at work: the refs that moved (but the thread's own)
+    /// with the command that puts each back, and what runs later that came or changed, go into
+    /// the log, once.
+    fn guard_watch(&self, agent: Option<&str>) {
+        if self.sessions.values().any(|session| session.busy) {
+            return;
+        }
+
+        let Ok(thread) = self.thread() else { return };
+        let notes = self.watch_notes(&thread);
+
+        self.watch.replace(super::Watch::default());
+
+        for message in notes {
+            self.log(agent, Kind::Error { message });
+        }
+    }
+
+    fn watch_notes(&self, thread: &store::Thread) -> Vec<String> {
+        let watch = self.watch.borrow();
+
+        let moved = watch.refs.as_ref().map_or_else(Vec::new, |before| {
+            crate::engine::ref_guard::report(&thread.work_dir(), before, &watch.own)
+        });
+
+        let changed = watch.later.as_ref().map_or_else(Vec::new, |before| {
+            crate::engine::later_guard::changed(before, &crate::engine::later_guard::snapshot(&watched_dirs(thread)))
+        });
+
+        [
+            (
+                moved,
+                "refs of other work moved during this turn (yours? keep them; else put back)",
+            ),
+            (
+                changed,
+                "came or changed during this turn, runs as you later (read it before the next `claude` there)",
+            ),
+        ]
+        .into_iter()
+        .filter(|(names, _)| !names.is_empty())
+        .map(|(names, what)| format!("{what}: {}", names.join(" · ")))
+        .collect()
+    }
+
     /// A view subscribed: the live text so far first, then each push.
     pub(crate) fn subscribe(&self, subscriber: Sender<String>) {
         for (agent, text) in &self.live {
@@ -27,9 +100,8 @@ impl Host {
     pub(crate) fn thread(&self) -> Result<store::Thread, String> {
         store::load(&self.id).ok_or_else(|| format!("thread {} gone", self.id))
     }
-    /// AGENT on the thread (joins it first), with a running session that has the tool groups
-    /// MESSAGE needs.
-    pub(crate) fn ensure(&mut self, agent: &str, message: &str) -> Result<(), String> {
+    /// AGENT on the thread (joins it first), with a running session.
+    pub(crate) fn ensure(&mut self, agent: &str) -> Result<(), String> {
         let mut thread = self.thread()?;
 
         if !thread.agents.iter().any(|member| member == agent) {
@@ -42,15 +114,14 @@ impl Host {
 
         let profile = roster::get(agent).ok_or_else(|| format!("no agent {agent}"))?;
         let mcp = crate::engine::servers::stamp(&profile);
-        let groups = session_groups(agent, &thread, message, self);
         let access = access_stamp(&thread);
 
-        // the MCP servers or the sandbox access changed, or the message needs another tool
-        // group: an idle session restarts (resumed: the conversation stays)
-        let ready = self.sessions.get(agent).is_some_and(|live| {
-            live.busy
-                || (live.mcp == mcp && live.access == access && groups.iter().all(|group| live.groups.contains(group)))
-        });
+        // the MCP servers or the sandbox access changed: an idle session restarts (resumed: the
+        // conversation stays)
+        let ready = self
+            .sessions
+            .get(agent)
+            .is_some_and(|live| live.busy || (live.mcp == mcp && live.access == access));
 
         if ready {
             return Ok(());
@@ -58,8 +129,7 @@ impl Host {
 
         remove_idle_session(agent, self);
 
-        let system = harness::system_prompt(&profile, &thread, &groups);
-        let tools = crate::engine::mcp::join(&groups);
+        let system = harness::system_prompt(&profile, &thread);
         let dir = thread.work_dir();
 
         if let Some(pruned) = crate::engine::checkouts::prune(&thread) {
@@ -82,11 +152,10 @@ impl Host {
             system: &system,
             exe: &self.exe,
             extra: &extra,
-            tools: &tools,
         };
         let session = harness::spawn(&spec, self.harness_tx.clone())?;
 
-        log_prefix(agent, &system, &groups, self);
+        log_prefix(agent, &system, self);
 
         self.sessions.insert(
             agent.to_string(),
@@ -95,7 +164,6 @@ impl Host {
                 busy: false,
                 interrupted: false,
                 mcp,
-                groups,
                 access,
             },
         );
@@ -118,7 +186,7 @@ impl Host {
             return held;
         }
 
-        self.ensure(agent, text)?;
+        self.ensure(agent)?;
         let mut text = self.take_carry(agent, text);
 
         // a new turn: edits in the worktree since the agent's last turn (not its own) and new
@@ -183,32 +251,14 @@ fn undelivered(agent: &str, error: String, host: &mut Host) {
 }
 
 /// The sizes of codehead's prefix of a new session: the token report reads them.
-fn log_prefix(agent: &str, system: &str, groups: &[&str], host: &Host) {
+fn log_prefix(agent: &str, system: &str, host: &Host) {
     host.log(
         Some(agent),
         Kind::Prefix {
             system: system.len() as u64,
-            tools: crate::engine::mcp::schema_bytes(groups) as u64,
+            tools: crate::engine::mcp::schema_bytes() as u64,
         },
     );
-}
-
-/// The tool groups of AGENT's next session: what MESSAGE needs + what its session has (a
-/// restart never drops a group the conversation used).
-fn session_groups(agent: &str, thread: &store::Thread, message: &str, host: &Host) -> Vec<&'static str> {
-    let mut groups = crate::engine::mcp::needed(thread, agent, message);
-
-    if let Some(live) = host.sessions.get(agent) {
-        groups.extend(
-            live.groups
-                .iter()
-                .filter(|group| !groups.contains(group))
-                .copied()
-                .collect::<Vec<_>>(),
-        );
-    }
-
-    groups
 }
 
 /// The thread facts (title, agents, projects) go with AGENT's message when they changed since
@@ -307,4 +357,31 @@ fn stop_session(agent: &str, mut live: Live, host: &mut Host) {
     if live.busy {
         host.log(Some(agent), session_ended());
     }
+}
+
+/// The dirs where what runs later is watched (`later_guard`): THREAD's checkouts and the
+/// main checkouts of their repos.
+fn watched_dirs(thread: &store::Thread) -> Vec<PathBuf> {
+    let mut dirs = checkout_dirs(thread);
+    let roots: Vec<PathBuf> = dirs
+        .iter()
+        .filter_map(|dir| crate::domain::threads::repo_root(dir))
+        .collect();
+
+    for root in roots {
+        if !dirs.contains(&root) {
+            dirs.push(root);
+        }
+    }
+
+    dirs
+}
+
+/// The dirs of THREAD's checkouts.
+fn checkout_dirs(thread: &store::Thread) -> Vec<PathBuf> {
+    thread
+        .all_checkouts()
+        .into_iter()
+        .map(|checkout| PathBuf::from(checkout.dir))
+        .collect()
 }

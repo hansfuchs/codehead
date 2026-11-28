@@ -1,5 +1,8 @@
 use super::{PathBuf, Value, View, json, prompt_path};
 
+/// At most 1 draft write per this while typing.
+const DRAFT_EVERY: std::time::Duration = std::time::Duration::from_millis(500);
+
 impl View {
     /// The unsent prompt: the draft under a history step, else the prompt's text; with its
     /// pasted files.
@@ -28,25 +31,51 @@ impl View {
         json!({"text": text, "attachments": files, "unsent": unsent}).to_string()
     }
 
-    /// After every key, paste, click: the unsent prompt to disk, if it changed (0 text: 0 file).
-    /// A crash, a closed terminal, a kill: the next view of the thread has it back.
+    /// The unsent prompt to disk now, if it changed (0 text: 0 file). A crash, a closed terminal,
+    /// a kill: the next view of the thread has it back.
     pub(super) fn save_prompt(&mut self) {
+        let draft = self.prompt_draft();
+
+        if draft != self.prompt.prompt_saved {
+            self.write_prompt(draft);
+        }
+    }
+
+    /// After every key, paste, click and each tick: `save_prompt`, at most 1 write per
+    /// `DRAFT_EVERY` while typing (each write wakes the watchers of the thread dir). A new send
+    /// and an emptied prompt: at once.
+    pub(super) fn save_prompt_soon(&mut self) {
         let draft = self.prompt_draft();
 
         if draft == self.prompt.prompt_saved {
             return;
         }
 
+        let sends = self.prompt.pending.len();
+        let due = self
+            .prompt
+            .prompt_saved_at
+            .is_none_or(|(at, saved_sends)| at.elapsed() >= DRAFT_EVERY || saved_sends != sends);
+
+        if due || draft.is_empty() {
+            self.write_prompt(draft);
+        }
+    }
+
+    fn write_prompt(&mut self, draft: String) {
         let path = prompt_path(&self.id);
 
         let saved = if draft.is_empty() {
             remove_draft(&path)
         } else {
-            crate::engine::write_atomic(&path, draft.as_bytes())
+            crate::engine::write_quick(&path, draft.as_bytes())
         };
 
         match saved {
-            Ok(()) => self.prompt.prompt_saved = draft,
+            Ok(()) => {
+                self.prompt.prompt_saved = draft;
+                self.prompt.prompt_saved_at = Some((std::time::Instant::now(), self.prompt.pending.len()));
+            }
             Err(error) => self.toast(format!("prompt draft not saved: {error}")),
         }
     }

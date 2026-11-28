@@ -1,19 +1,5 @@
 use super::*;
-
-fn sh(dir: &Path, script: &str) {
-    assert!(
-        Command::new("sh")
-            .arg("-c")
-            .arg(script)
-            .current_dir(dir)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .unwrap()
-            .success(),
-        "{script}"
-    );
-}
+use crate::infra::fixture::sh;
 
 fn repo(name: &str) -> PathBuf {
     let repo_dir = std::env::temp_dir().join(format!("codehead-setup-{name}-{}", std::process::id()));
@@ -53,20 +39,20 @@ fn copy_includes_brings_ignored_files_and_dirs_into_the_worktree() {
         &repo_dir,
         "echo S=1 > .env && mkdir -p certs/a && echo k > certs/a/key.pem && printf '.env\\ncerts\\nmissing\\n' > .worktreeinclude",
     );
-    let wt = repo_dir.join("wt");
+    let checkout = repo_dir.join("wt");
 
     sh(&repo_dir, "git worktree add -q -b t wt");
-    let copied = copy_includes(&repo_dir, &wt);
+    let copied = copy_includes(&repo_dir, &checkout);
 
     assert_eq!(copied, [".env", "certs"]);
-    assert_eq!(std::fs::read_to_string(wt.join(".env")).unwrap(), "S=1\n");
-    assert!(wt.join("certs/a/key.pem").is_file());
+    assert_eq!(std::fs::read_to_string(checkout.join(".env")).unwrap(), "S=1\n");
+    assert!(checkout.join("certs/a/key.pem").is_file());
 
     // a 2nd run: 0 copies over existing files
-    std::fs::write(wt.join(".env"), "S=2\n").unwrap();
+    std::fs::write(checkout.join(".env"), "S=2\n").unwrap();
 
-    assert_eq!(copy_includes(&repo_dir, &wt), [] as [std::string::String; 0]);
-    assert_eq!(std::fs::read_to_string(wt.join(".env")).unwrap(), "S=2\n");
+    assert_eq!(copy_includes(&repo_dir, &checkout), [] as [std::string::String; 0]);
+    assert_eq!(std::fs::read_to_string(checkout.join(".env")).unwrap(), "S=2\n");
 
     let _ = std::fs::remove_dir_all(repo_dir);
 }
@@ -157,4 +143,25 @@ fn the_recipe_names_the_copied_files_and_the_setup_script() {
     assert_eq!(line, "copies .env, config/local.toml · runs .codehead/setup · 10 ports");
 
     let _ = std::fs::remove_dir_all(&repo);
+}
+
+/// A teardown the agent wrote into the worktree never runs: only the one committed in the main
+/// checkout.
+#[test]
+fn a_teardown_comes_from_the_committed_main_checkout() {
+    let repo_dir = repo("committed");
+
+    assert!(committed_script(&repo_dir, "HEAD", "teardown").is_none());
+
+    std::fs::create_dir_all(repo_dir.join(".codehead")).unwrap();
+    std::fs::write(repo_dir.join(".codehead/teardown"), "echo committed\n").unwrap();
+    sh(&repo_dir, "git add -A && git commit -qm teardown");
+    std::fs::write(repo_dir.join(".codehead/teardown"), "echo agent\n").unwrap();
+
+    let (argv, label, _) = committed_script(&repo_dir, "HEAD", "teardown").unwrap();
+
+    assert_eq!(label, ".codehead/teardown");
+    assert_eq!(argv[2], "echo committed\n");
+
+    let _ = std::fs::remove_dir_all(&repo_dir);
 }

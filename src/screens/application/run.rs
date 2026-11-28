@@ -251,7 +251,12 @@ fn event_step(application: &mut Application) -> bool {
     // every waiting event before the next draw: a burst (OS text substitution) stays 1 burst
     // sleep until the next frame is due (1 per second: relative times; 30 per second: a dissolve,
     // avatars on screen); keys, background results and bus changes wake the loop sooner
-    let wait = if crate::ui::dissolve::active() || application.app.avatars_on_screen() {
+    let wait = if application.dirty {
+        // a frame held back by `MIN_FRAME`: wake for it
+        MIN_FRAME
+            .saturating_sub(application.drawn.elapsed())
+            .max(Duration::from_millis(1))
+    } else if crate::ui::dissolve::active() || application.app.avatars_on_screen() {
         Duration::from_millis(33)
     } else {
         Duration::from_secs(1)
@@ -301,6 +306,9 @@ fn read_events(mut wait: Duration, application: &mut Application) -> bool {
     failed
 }
 
+/// The shortest time between 2 frames.
+const MIN_FRAME: Duration = Duration::from_millis(16);
+
 fn draw_if_due(application: &mut Application) {
     let version = crate::domain::notifications::version() + crate::infra::bus::version();
 
@@ -314,7 +322,8 @@ fn draw_if_due(application: &mut Application) {
         || application.drawn.elapsed() >= Duration::from_secs(1)
         || (crate::ui::dissolve::active() && application.drawn.elapsed() >= Duration::from_millis(33));
 
-    if !due {
+    // 1 frame per `MIN_FRAME` at most: a burst of bus changes (agents at work) is 1 frame
+    if !due || application.drawn.elapsed() < MIN_FRAME {
         return;
     }
 

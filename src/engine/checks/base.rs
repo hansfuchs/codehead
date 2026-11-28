@@ -3,10 +3,10 @@
 
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 use super::ledger::BaseRuns;
 use super::{Config, Run};
+use crate::infra::git::stdout as git;
 
 /// The commit the branch in DIR forked from: merge-base with origin/HEAD, origin/main or
 /// origin/master; else HEAD.
@@ -95,20 +95,4 @@ fn checkout(dir: &Path, commit: &str) -> Result<PathBuf, String> {
     git(dir, &["worktree", "add", "--detach", &path, commit]).ok_or("git worktree add failed")?;
 
     Ok(worktree)
-}
-
-fn git(dir: &Path, args: &[&str]) -> Option<String> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
-
-    output
-        .status
-        .success()
-        .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
 }

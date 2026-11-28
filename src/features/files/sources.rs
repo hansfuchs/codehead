@@ -161,20 +161,13 @@ pub(crate) fn load(id: &str, dir: &Path) -> Vec<Entry> {
 /// The files of DIR's repo (`git ls-files`: tracked + untracked, 0 ignored), by path, the ones
 /// listed already left out.
 fn add_tree(dir: &Path, entries: &mut Vec<Entry>) {
-    let out = std::process::Command::new(crate::infra::pushlock::git_bin())
-        .arg("-C")
-        .arg(dir)
-        .args(["ls-files", "--cached", "--others", "--exclude-standard", "-z"])
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .output();
-
-    let Some(out) = out.ok().filter(|out| out.status.success()) else {
+    let Some(out) = crate::infra::git::stdout(dir, &["ls-files", "--cached", "--others", "--exclude-standard", "-z"])
+    else {
         return;
     };
 
     let known: std::collections::HashSet<PathBuf> = entries.iter().map(|entry| entry.path.clone()).collect();
-    let mut paths: Vec<PathBuf> = String::from_utf8_lossy(&out.stdout)
+    let mut paths: Vec<PathBuf> = out
         .split('\0')
         .filter(|name| !name.is_empty())
         .map(|name| dir.join(name))

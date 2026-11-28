@@ -11,9 +11,14 @@ use crate::domain::avatar::Status;
 /// H lines of the live frame (status S) in COLOR, SIDE[i] appended to row i. Each cell dimmed
 /// toward the background by its tone (regi: a line that moves by less than 1 dot fades first);
 /// 1 span per run of cells in 1 tone.
-pub(crate) fn lines_as(sprite: &Sprite, color: Color, st: Status, side: Vec<Vec<Span<'static>>>) -> Vec<Line<'static>> {
+pub(crate) fn lines_as(
+    sprite: &Sprite,
+    color: Color,
+    state: Status,
+    side: Vec<Vec<Span<'static>>>,
+) -> Vec<Line<'static>> {
     let mut side = side.into_iter();
-    let (rows, tones) = sprite.avatar.toned(st, crate::domain::avatar::now());
+    let (rows, tones) = sprite.avatar.toned(state, crate::domain::avatar::now());
     let base = crate::ui::theme::pal().base;
 
     rows.into_iter()

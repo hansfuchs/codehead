@@ -29,7 +29,27 @@ jobs:
       - name: clippy, warnings fail
         if: runner.os == 'Linux'
         run: cargo clippy --all-targets --locked -- -D warnings
+      # the sandbox proofs run for real (a skip fails): bwrap + socat, user namespaces on
+      - name: bubblewrap + socat
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq bubblewrap socat
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          echo CODEHEAD_REQUIRE_SANDBOX=1 >> "$GITHUB_ENV"
       - run: cargo test --locked
+
+  # the UI budget (`just perf`, every case under 20 ms): shared runners are slower and noisy, so
+  # it reports in the log, never fails a pull request
+  perf:
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      # the thread-start case runs the release binary
+      - run: cargo build --release --locked
+      - run: "cargo test --release --locked --bin codehead perf::cases:: -- --ignored --test-threads=1 --nocapture"
 
   # codehead without Claude Code: the tutorial and every side job on Codex only, or on an Ollama
   # server only (0 harness). scripts/ci/profile.sh.

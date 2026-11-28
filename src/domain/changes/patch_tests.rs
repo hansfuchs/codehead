@@ -1,5 +1,6 @@
 use super::*;
-use std::process::{Command, Stdio};
+use crate::infra::fixture::sh;
+use std::process::Command;
 
 const DIFF: &str = "diff --git a/x b/x
 --- a/x
@@ -91,23 +92,6 @@ fn a_new_file_part_and_whole() {
     );
 }
 
-fn sh(directory: &std::path::Path, script: &str) -> String {
-    let output = Command::new("sh")
-        .arg("-c")
-        .arg(script)
-        .current_dir(directory)
-        .stderr(Stdio::piped())
-        .output()
-        .unwrap();
-
-    assert!(
-        output.status.success(),
-        "{script}: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    String::from_utf8_lossy(&output.stdout).into_owned()
-}
-
 fn apply(directory: &std::path::Path, patch: &str, args: &str) {
     let file = directory.join("p.diff");
 
@@ -117,10 +101,8 @@ fn apply(directory: &std::path::Path, patch: &str, args: &str) {
 
 #[test]
 fn real_git_takes_the_patches() {
-    let directory = std::env::temp_dir().join(format!("codehead-patch-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&directory);
+    let directory = crate::infra::fixture::temp_dir("patch");
 
-    std::fs::create_dir_all(&directory).unwrap();
     sh(
         &directory,
         "git init -q && git config user.email t@t && git config user.name t && seq 1 30 > x && git add x && git commit -qm i",

@@ -204,50 +204,39 @@ use crate::infra::tutorial::{git_out, mock_merged};
 #[cfg(test)]
 use crate::infra::tutorial::{mock_diff, mock_pr, mock_run};
 
-#[path = "tutorial_tick.rs"]
 mod tick;
-#[path = "tutorial_updates.rs"]
 mod updates;
 
-#[path = "tutorial_coach.rs"]
 mod coach;
 
-#[path = "tutorial_sandbox.rs"]
 mod sandbox;
 
 use sandbox::{run_dir, sandbox, sandbox_root, style_path, sweep};
 
-#[path = "tutorial_layout.rs"]
 mod layout;
 
 use layout::{layout, size, size_gate, wipe, wrap};
 
-#[path = "tutorial_panel.rs"]
 mod panel;
 
 use panel::chrome;
 
-#[path = "tutorial_view.rs"]
 mod view;
 
 pub(crate) use view::run;
 
-#[path = "tutorial_form.rs"]
 mod form;
 
 use form::{new_thread, start_thread};
 
-#[path = "tutorial_scenario.rs"]
 mod scenario;
 
 use scenario::headless;
 
-#[path = "tutorial_agents.rs"]
 mod agents;
 
 pub(crate) use agents::agent;
 
-#[path = "tutorial_quests.rs"]
 mod quests;
 use quests::make_quests;
 
