@@ -49,6 +49,23 @@ pub(crate) struct TurnUse {
     pub ctx: u64,
 }
 
+impl TurnUse {
+    /// The turn end of these tokens: COST ($), the context's WINDOW, MS long, ERROR.
+    pub(crate) fn turn_end(self, cost: f64, window: u64, ms: u64, error: Option<String>) -> Kind {
+        Kind::TurnEnd {
+            cost,
+            input: self.input,
+            output: self.output,
+            cache_read: self.cache_read,
+            cache_write: self.cache_write,
+            ctx: self.ctx,
+            window,
+            ms,
+            error,
+        }
+    }
+}
+
 /// Model prices (`[prices]` of the config) for a new session: edits apply to the next one. Tests:
 /// 0 prices, never the machine's config.
 pub(super) fn price_table() -> Prices {
@@ -224,9 +241,6 @@ impl Driver for super::acp::Conn {
         Ok(true)
     }
 }
-
-/// Output of a tool result kept in the log.
-const OUTPUT_CAP: usize = 4096;
 
 impl Session {
     /// The host answers this session's permission requests per the agent's mode (ACP).

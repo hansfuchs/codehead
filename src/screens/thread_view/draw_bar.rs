@@ -1,4 +1,4 @@
-use super::{Frame, Line, Modifier, Pane, Paragraph, Rect, Span, View, home_label, theme};
+use super::{Frame, Line, Modifier, Pane, Paragraph, Rect, Span, View, theme};
 
 struct BarRight {
     link: Option<(String, String)>,
@@ -66,6 +66,9 @@ impl View {
                 used,
             },
         );
+
+        // the bar: a solid band, 0 rule below it
+        theme::fill(frame.buffer_mut(), top, theme::section());
     }
     /// The chain label after the title, in ROOM columns (0 room, a lone thread: 0 label).
     fn bar_chain(&mut self, top: Rect, room: usize, spans: &mut Vec<Span<'static>>) {
@@ -90,9 +93,9 @@ impl View {
         spans.push(Span::styled(label, theme::muted()));
     }
     pub(super) fn bar_home(&mut self, top: Rect, x: &mut u16, spans: &mut Vec<Span<'static>>) {
-        // home (the start screen), with the count of the other threads that need the owner
-        let (home, waiting) = home_label(&crate::domain::notifications::unseen(Some(&self.id)));
-        let home_w = unicode_width::UnicodeWidthStr::width(home.as_str()) as u16;
+        // home (the start screen): 0 count of waiting threads here, the sidebar's cards show them
+        let home = " home ";
+        let home_w = home.len() as u16;
 
         self.layout.home_rect = Rect {
             x: *x,
@@ -101,14 +104,7 @@ impl View {
             height: 1,
         };
         *x += home_w + 1;
-        spans.push(Span::styled(
-            home,
-            if waiting {
-                theme::fg(theme::pal().attention()).add_modifier(Modifier::BOLD)
-            } else {
-                theme::muted()
-            },
-        ));
+        spans.push(Span::styled(home, theme::muted()));
         spans.push(Span::styled("│ ", theme::line()));
         *x += 2;
     }

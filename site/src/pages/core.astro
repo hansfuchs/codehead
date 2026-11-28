@@ -1,0 +1,160 @@
+---
+/* DRAFT COPY (2026-11-28), written by an agent: the owner rewrites it before a deploy. Every
+ * fact on this page is from src/content/docs/concepts/threads.md and reference/cli.md. */
+import Base from '../layouts/Base.astro';
+import Tabs from '../components/Tabs.astro';
+import Install from '../components/Install.astro';
+import '../styles/landing.css';
+
+const DRAFT = true;
+const lead =
+  'Each thread runs in its own detached process, the thread host. It runs the agents, writes every event to 1 log, and takes commands on a Unix socket. The screens are 1 client of it.';
+---
+
+<Base title="codehead core: the thread host" description={lead} noindex={DRAFT}>
+  <Tabs current="core" title="codehead host · the thread host" />
+
+  <main class="content tui">
+    {DRAFT && <p class="draft">● draft copy · written by an agent · not for deploy</p>}
+
+    <section class="hero core-hero">
+      <div class="hero-text">
+        <p class="status"><i aria-hidden="true">●</i> core · codehead host</p>
+        <h1>Agents keep working when you close codehead.</h1>
+        <p class="lead">{lead}</p>
+        <p class="hints"><span><b>codehead host</b>: 1 per thread</span><span><b>codehead ctl</b>: script it</span><span><b>codehead mcp</b>: the agents’ tools</span></p>
+      </div>
+    </section>
+
+    <section class="pair" aria-labelledby="processes">
+      <div class="pair-text">
+        <p class="status"><i aria-hidden="true">●</i> 01 · processes</p>
+        <h2 id="processes">1 host per thread, in its own session</h2>
+        <p>codehead starts the host with the first message. The host runs 1 harness session per working agent, each in its own process group: an interrupt reaches the harness’s children too.</p>
+      </div>
+      <figure class="tbox">
+<pre class="term">codehead               <span class="d">the screens: 1 client</span>
+codehead host 6a1f3c   <span class="d">1 per thread, detached</span>
+  claude -p            <span class="d">EVA’s session</span>
+  codex app-server     <span class="d">HAL’s session</span>
+codehead mcp           <span class="d">the agents’ tools</span>
+
+<span class="d">$XDG_RUNTIME_DIR/codehead/6a1f3c.sock</span></pre>
+        <figcaption class="tbox-name">processes</figcaption>
+      </figure>
+    </section>
+
+    <section class="pair" aria-labelledby="lifetime">
+      <div class="pair-text">
+        <p class="status"><i aria-hidden="true">●</i> 02 · lifetime</p>
+        <h2 id="lifetime">It finishes the turn, then exits on its own</h2>
+        <p>Close the terminal: the turn goes on. 15 minutes after the last turn, with 0 open questions, the host ends its sessions and exits. The next message starts it again, and each agent resumes its last session.</p>
+      </div>
+      <figure class="tbox">
+<pre class="term"><span class="s">●</span> message          <span class="d">host starts</span>
+<span class="s">●</span> EVA works        <span class="d">codehead open</span>
+<span class="w">●</span> you quit         <span class="d">EVA still works</span>
+<span class="s">●</span> EVA done         <span class="d">in events.jsonl</span>
+<span class="d">● 15 min idle      host exits</span>
+<span class="s">●</span> next message     <span class="d">host starts, EVA resumes</span></pre>
+        <figcaption class="tbox-name">lifetime</figcaption>
+      </figure>
+    </section>
+
+    <section class="pair" aria-labelledby="records">
+      <div class="pair-text">
+        <p class="status"><i aria-hidden="true">●</i> 03 · records</p>
+        <h2 id="records">A thread is 2 plain files</h2>
+        <p>The thread view and the cost box read only this log. Read it with <code>jq</code>, back it up with <code>cp</code>, move the whole folder with <code>$CODEHEAD_HOME</code>.</p>
+      </div>
+      <figure class="tbox">
+<pre class="term"><span class="d">~/.local/share/codehead/threads/6a1f3c/</span>
+  thread.json    <span class="d">title, task, dir, branch, agents, state</span>
+  events.jsonl   <span class="d">1 JSON event per line, append only</span>
+
+<span class="d">events:</span> prompt · text · thought · tool · tool_result
+        ask · answer · turn_start · turn_end · status
+        join · leave · session · error · edits</pre>
+        <figcaption class="tbox-name">records</figcaption>
+      </figure>
+    </section>
+
+    <section class="pair" aria-labelledby="scripting">
+      <div class="pair-text">
+        <p class="status"><i aria-hidden="true">●</i> 04 · scripting</p>
+        <h2 id="scripting">1 command scripts a thread</h2>
+        <p><code>codehead ctl</code> sends 1 JSON command to a thread’s host, starts the host if it is down, and prints the reply. A cron job, a git hook or another program can run a thread.</p>
+        <p class="hints"><span><a href="/docs/concepts/threads/#scripting">all fields →</a></span></p>
+      </div>
+      <figure class="tbox">
+<pre class="term"><span class="d">$</span> codehead ctl 6a1f3c '&#123;"op":"prompt","text":"run the tests again"&#125;'
+<span class="d">$</span> codehead ctl 6a1f3c '&#123;"op":"ping"&#125;'
+<span class="d">$</span> codehead ctl 6a1f3c '&#123;"op":"stop"&#125;'
+
+<span class="a">prompt</span>      <span class="d">an owner message</span>
+<span class="a">answer</span>      <span class="d">answer an open question</span>
+<span class="a">interrupt</span>   <span class="d">stop the running turns</span>
+<span class="a">join leave</span>  <span class="d">add, remove an agent</span>
+<span class="a">ping</span>        <span class="d">live and busy agents, open questions</span>
+<span class="a">subscribe</span>   <span class="d">text as it streams, new events</span>
+<span class="a">stop</span>        <span class="d">end every session, exit</span></pre>
+        <figcaption class="tbox-name">codehead ctl</figcaption>
+      </figure>
+    </section>
+
+    <section class="pair" aria-labelledby="mcp">
+      <div class="pair-text">
+        <p class="status"><i aria-hidden="true">●</i> 05 · agents</p>
+        <h2 id="mcp">Agents reach the thread through 1 MCP server</h2>
+        <p><code>codehead mcp</code> gives each agent the thread’s tools: a message to another agent, the list of agents, the thread’s status. Claude Code, Codex and ACP agents use the same tools.</p>
+        <p class="hints"><span><a href="/docs/concepts/messaging/">messaging →</a></span></p>
+      </div>
+      <figure class="tbox">
+<pre class="term"><span class="a">send</span>     <span class="d">a message to another agent</span>
+<span class="a">agents</span>   <span class="d">who can join the thread</span>
+<span class="a">thread</span>   <span class="d">title, status: review, done</span>
+
+<span class="d">sessions</span>
+claude -p          <span class="d">stream-json</span>
+codex app-server
+<span class="d">all others:</span> agent client protocol</pre>
+        <figcaption class="tbox-name">codehead mcp</figcaption>
+      </figure>
+    </section>
+
+    <section class="cta" aria-labelledby="install">
+      <header class="sec-head">
+        <div>
+          <p class="status"><i aria-hidden="true">●</i> install</p>
+          <h2 id="install">The host ships in the same binary</h2>
+        </div>
+      </header>
+      <div class="prompt">
+        <Install id="install-cmd" />
+        <p class="hints end"><span><a href="/docs/concepts/threads/">threads, in detail →</a></span><span><a href="/docs/reference/cli/">cli →</a></span></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="keys">
+    <p class="keys-left"><span>→ maintained by hans fuchs</span><span>0 telemetry</span><span>apache-2.0</span></p>
+    <p class="keys-right"><a href="/">home</a><a href="/docs/">docs</a><a href="https://github.com/hansfuchs/codehead">github</a></p>
+  </footer>
+
+  <script is:inline>
+    document.querySelectorAll('[data-copy]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const text = document.getElementById(button.dataset.copy)?.textContent ?? '';
+
+        try {
+          await navigator.clipboard.writeText(text);
+          button.textContent = 'copied';
+        } catch {
+          button.textContent = 'select + copy';
+        }
+
+        setTimeout(() => (button.textContent = 'copy'), 1500);
+      });
+    });
+  </script>
+</Base>

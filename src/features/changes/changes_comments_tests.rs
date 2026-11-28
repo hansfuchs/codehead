@@ -68,7 +68,7 @@ fn prepare_comment_batch() -> View {
 
     let end = rows.iter().position(|line| line.contains("outside any hunk")).unwrap();
 
-    assert!(rows[end + 1].starts_with('└'), "orphan at the box end: {rows:#?}");
+    assert!(rows[end + 1].starts_with('─'), "orphan at the file's end: {rows:#?}");
 
     // ctrl+. → every comment: 1 row per comment, the hidden line count; again: the whole text
     view.ctx_cmd("fold comments");

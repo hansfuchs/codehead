@@ -49,7 +49,8 @@ fn folds_runs_and_asks_verify_ask(mut thread: Thread) {
     ));
     thread.push(&event_of(Some("ada"), Kind::Ask { id: "q".into(), tool: "AskUserQuestion".into(), input: json!({"questions": [{"question": "color?", "header": "Color", "options": [{"label": "red", "description": ""}, {"label": "blue", "description": ""}], "multiSelect": false}]}) }));
 
-    assert_eq!(thread.items.len(), 3);
+    // a Bash call, then a Read call: 2 kinds, 2 runs
+    assert_eq!(thread.items.len(), 4);
     assert!(thread.busy.contains("ada"));
 
     let mut ask = Picker::default();
@@ -75,13 +76,24 @@ fn folds_runs_and_asks_verify_ask(mut thread: Thread) {
 
     assert!(dump.contains("  fix it"), "{dump}");
     assert!(dump.contains("📎 /tmp/a.png"), "{dump}");
-    assert!(dump.contains("Bash: list · Read: x.rs · 2 calls"), "{dump}");
+    assert!(dump.contains("▸ Bash: list · 1 call"), "{dump}");
+    assert!(dump.contains("◦ explore read x.rs · 1 call"), "{dump}");
     assert!(dump.contains("│ done now"), "{dump}");
     folds_runs_and_asks_verify_open(thread, &drawn, &dump);
 }
 
 fn folds_runs_and_asks_verify_open(mut thread: Thread, drawn: &Drawn, dump: &str) {
-    assert!(dump.contains("┃ › 2. blue") && dump.contains("┃   1. red"), "{dump}");
+    // each choice: 1 segment; the cursor one: its left border on the accent
+    assert!(dump.contains("┃   2. blue") && dump.contains("┃ │ 1. red"), "{dump}");
+    assert!(
+        dump.contains("┃ ┌──") && dump.contains("┃ ├──") && dump.contains("┃ └──"),
+        "{dump}"
+    );
+
+    let cursor_row = drawn.rows.iter().find(|row| row.line.to_string().contains("2. blue"));
+    let accent = crate::ui::theme::pal().accent;
+
+    assert!(cursor_row.is_some_and(|row| row.line.spans.iter().any(|span| span.style.bg == Some(accent))));
     assert!(drawn.hits.values().any(|hit| *hit == Hit::Run(1)));
     assert!(widest(drawn) <= 60);
 
@@ -196,7 +208,7 @@ fn open_runs_show_code_blocks() {
             output: "no match".into(),
         },
     ));
-    let open: HashSet<usize> = [1].into();
+    let open: HashSet<usize> = [1, 2].into();
 
     assert_code_blocks(&thread, cmd, &open);
 }
@@ -233,7 +245,7 @@ fn assert_code_blocks(thread: &Thread, cmd: &str, open: &HashSet<usize>) {
             "{dump}"
         );
         assert!(
-            dump.contains("-let a = 1;") && dump.contains("+let a = 2;") && dump.contains(" diff "),
+            dump.contains(" - let a = 1;") && dump.contains(" + let a = 2;") && dump.contains("+1 −1 ─┐"),
             "{dump}"
         );
         assert!(dump.contains(" json ") && dump.contains("no match"), "{dump}");

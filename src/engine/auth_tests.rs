@@ -67,6 +67,11 @@ fn anyone_pings_only_the_owner_sends_all() {
 fn the_keys_dir_is_the_owners_only() {
     use std::os::unix::fs::PermissionsExt;
 
+    // other tests move the data dir (its env) under this lock: the key and its read in 1 dir
+    let _env_lock = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+
     owner_key().unwrap();
 
     let dir = std::fs::metadata(super::keys_dir()).unwrap().permissions().mode() & 0o777;

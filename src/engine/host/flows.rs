@@ -1,5 +1,6 @@
 use std::ops::ControlFlow;
 
+use super::flow_owner::{command_flow_answer, command_flow_skip, command_flow_suggest};
 use super::{Host, Kind, Value, json, moved_reply, roster, store};
 
 impl Host {
@@ -143,7 +144,7 @@ pub(super) fn flow_save(agent: &str, state: &crate::engine::flows::run::FlowStat
 
 /// The agent whose flow an owner op means: `agent`, else the only agent with a flow, else
 /// (0 flow) the lead. 2+ flows and 0 `agent`: an error that names them.
-fn flow_agent(request: &Value, host: &Host) -> Result<String, String> {
+pub(super) fn flow_agent(request: &Value, host: &Host) -> Result<String, String> {
     if let Some(agent) = request["agent"].as_str().filter(|agent| !agent.is_empty()) {
         return Ok(agent.to_string());
     }
@@ -460,59 +461,6 @@ fn save_unsent_step(agent: &str, state: &crate::engine::flows::run::FlowState, h
     ControlFlow::Continue(())
 }
 
-fn command_flow_suggest(text: impl Fn(&str) -> String, host: &mut Host) -> Result<Value, String> {
-    let thread = host.thread()?;
-    let lib = crate::engine::flows::Library::load(Some(&thread.work_dir()));
-
-    let flow = lib.flow(&text("flow")).ok_or_else(|| {
-        format!(
-            "flow {} not found. flows: {}",
-            text("flow"),
-            lib.flows
-                .iter()
-                .map(|listed| listed.slug.as_str())
-                .collect::<Vec<_>>()
-                .join(", ")
-        )
-    })?;
-
-    host.flow_log(
-        &text("agent"),
-        "suggest",
-        format!(
-            "@{} suggests flow {} · {} · agents box (tab) → flow to switch",
-            text("agent"),
-            flow.name,
-            text("reason")
-        ),
-    );
-    Ok(json!({}))
-}
-
-fn command_flow_skip(op: &str, request: &Value, now: u64, host: &mut Host) -> Result<Value, String> {
-    let agent = flow_agent(request, host)?;
-    let (_, mut state, _, nodes) = flow_ctx(&agent, host)?;
-    let from = nodes.get(state.node).map_or_default(|node| node.title.clone());
-
-    if op == "flow_skip" {
-        state.skip(&nodes, now);
-        flow_save(&agent, &state, host)?;
-        host.flow_log(&agent, "skip", format!("owner skipped {from}"));
-    } else {
-        let to = request["node"].as_u64().ok_or("flow_jump: `node` required")? as usize;
-
-        state.jump(&nodes, to, now)?;
-        flow_save(&agent, &state, host)?;
-        host.flow_log(&agent, "jump", format!("owner: {from} → {}", nodes[to].title));
-    }
-
-    if state.finished {
-        return flow_finished(&agent, None, host);
-    }
-
-    flow_enter(&agent, None, None, host)
-}
-
 fn prepare_unsent_steps(
     thread: &store::Thread,
     to: &[String],
@@ -549,38 +497,4 @@ fn prepare_unsent_steps(
             host.later.push((agent, message));
         }
     }
-}
-
-fn finish_answered_flow(
-    agent: &str,
-    state: &crate::engine::flows::run::FlowState,
-    host: &mut Host,
-) -> Option<Result<Value, String>> {
-    if state.finished {
-        return Some(flow_finished(agent, None, host));
-    }
-
-    None
-}
-
-fn command_flow_answer(
-    request: &Value,
-    text: impl Fn(&str) -> String,
-    now: u64,
-    host: &mut Host,
-) -> Result<Value, String> {
-    let agent = flow_agent(request, host)?;
-    let (_, mut state, _, nodes) = flow_ctx(&agent, host)?;
-    let choice = text("choice");
-    let title = nodes.get(state.node).map_or_default(|node| node.title.clone());
-
-    state.answer(&nodes, &choice, now)?;
-    flow_save(&agent, &state, host)?;
-    host.flow_log(&agent, "answer", format!("owner: {choice} · {title}"));
-
-    if let Some(reply) = finish_answered_flow(&agent, &state, host) {
-        return reply;
-    }
-
-    flow_enter(&agent, None, Some(&text("note")), host)
 }

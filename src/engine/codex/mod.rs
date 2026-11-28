@@ -225,22 +225,7 @@ fn result_of(item: &Value) -> (bool, String) {
         return (false, "declined".into());
     }
 
-    (ok, cap(text))
-}
-
-fn cap(mut text: String) -> String {
-    if text.len() > 4096 {
-        let mut end = 4096;
-
-        while !text.is_char_boundary(end) {
-            end -= 1;
-        }
-
-        text.truncate(end);
-        text.push_str("\n…");
-    }
-
-    text
+    (ok, crate::engine::store::cap_output(text))
 }
 
 /// A token breakdown of `thread/tokenUsage/updated` → codehead's numbers: input without the
@@ -319,10 +304,7 @@ pub(crate) fn start(
 
 impl super::harness::Driver for Conn {
     fn prompt(&mut self, text: &str) -> Result<(), String> {
-        let mut state = self.0.lock().map_err(|error| error.to_string())?;
-
-        state.queue.push_back(text.to_string());
-        state.pump()
+        super::rpc_transport::prompt(&self.0, text)
     }
 
     fn allow(&mut self, id: &str, input: &Value) -> Result<(), String> {
@@ -408,8 +390,20 @@ impl super::rpc_transport::Protocol for State {
         self.dead
     }
 
-    fn exit(&mut self, stderr: &Mutex<Vec<String>>, why: &str) {
-        State::exit(self, stderr, why);
+    fn dead(&mut self) -> &mut bool {
+        &mut self.dead
+    }
+
+    fn pid(&self) -> u32 {
+        self.pid
+    }
+
+    fn queue(&mut self) -> &mut VecDeque<String> {
+        &mut self.queue
+    }
+
+    fn pump(&mut self) -> Result<(), String> {
+        State::pump(self)
     }
 
     fn out(&self, output: Out) {

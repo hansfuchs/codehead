@@ -31,13 +31,16 @@ fn a_failed_check_sends_its_failures_to_the_agent() {
 fn a_drafted_message_opens_the_changes_view() {
     let mut view = view();
 
-    view.shipped(Ok(Prepared::Message("feat: x".into())));
+    view.shipped(Ok(Prepared::Message {
+        message: "feat: x".into(),
+        lines: crate::domain::ship::Lines { added: 12, removed: 3 },
+    }));
 
     assert_eq!(view.panes.pane, Pane::Changes);
     assert!(
         view.toast
             .take()
-            .is_some_and(|(text, _)| text.contains("ctrl+⏎ commits"))
+            .is_some_and(|(text, _)| text.contains("+12 −3 lines") && text.contains("ctrl+⏎ commits"))
     );
 }
 

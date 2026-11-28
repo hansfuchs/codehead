@@ -1,0 +1,278 @@
+//! The chat view's sidebar (wide + tall screens): the threads on top (the menu's thread list: a
+//! click on it gives it the keys, a click on a card opens the thread), below
+//! them the agents of this thread as cards in a column, the tokens box at the bottom. The rows
+//! the header took above the prompt go to the chat. Smaller screens: 0 sidebar, the header.
+
+use super::{
+    Exit, Frame, KeyCode, KeyEvent, Line, MouseEvent, Paragraph, Position, Rect, Span, View, header_rows, theme,
+};
+use crate::features::thread_list::{self, ThreadList};
+use crate::ui::thread_card::Card as ThreadCard;
+
+/// Columns of the sidebar (the divider right of it not incl.).
+const WIDTH: u16 = 52;
+/// Rows of an agent card + the gap below it.
+const CARD_ROWS: u16 = crate::ui::sprites::HEIGHT as u16 + 1;
+/// The agents + tokens take max. this share of the sidebar's rows (the threads: the rest).
+const AGENTS_SHARE: (u16, u16) = (2, 3);
+/// Rows the thread list needs: its filter, its 4 tab rows, 1 card.
+const LIST_ROWS: u16 = 10;
+
+#[derive(Default)]
+pub(super) struct Sidebar {
+    /// The sidebar as drawn (0 width: off).
+    rect: Rect,
+    /// The threads as the menu's threads tab: filter, tabs, cards (made on the 1st draw).
+    pub(super) list: Option<ThreadList>,
+    /// The list as drawn.
+    list_rect: Rect,
+    /// The list has the keys (a click on it; esc or a click out of it: the prompt again).
+    pub(super) keys: bool,
+}
+
+impl Sidebar {
+    pub(super) fn shown(&self) -> bool {
+        self.rect.width > 0
+    }
+
+    /// AREA short of the sidebar's columns and the gap right of them (FITS; else AREA, 0 sidebar).
+    pub(super) fn split(&mut self, area: Rect, fits: bool) -> Rect {
+        if !fits {
+            self.rect = Rect::default();
+            self.list_rect = Rect::default();
+            self.keys = false;
+            return area;
+        }
+
+        // 0 divider: the sidebar's solid bg ends 1 empty column left of the chat
+        self.rect = Rect { width: WIDTH, ..area };
+
+        Rect {
+            x: area.x + WIDTH + 1,
+            width: area.width - WIDTH - 1,
+            ..area
+        }
+    }
+}
+
+impl View {
+    /// The sidebar in its columns; TOP: the row the expanded tokens box grows to.
+    pub(super) fn draw_sidebar(&mut self, frame: &mut Frame, top: u16) {
+        let rect = self.sidebar.rect;
+
+        if rect.width == 0 {
+            return;
+        }
+
+        let cost_rows = header_rows(self.member_harnesses(), self.agents.members.len()) - 1;
+        let need = 2 + self.agents.order.len() as u16 * CARD_ROWS + 1 + cost_rows + 1;
+        let agents_rows = need.min(rect.height * AGENTS_SHARE.0 / AGENTS_SHARE.1);
+        let threads = Rect {
+            height: rect.height - agents_rows,
+            ..rect
+        };
+        let agents = Rect {
+            y: threads.bottom(),
+            height: agents_rows,
+            ..rect
+        };
+
+        self.draw_threads(frame, threads);
+        let cost = Rect {
+            x: rect.x + 2,
+            y: (agents.bottom() - 1).saturating_sub(cost_rows),
+            width: rect.width - 4,
+            height: cost_rows,
+        };
+
+        self.draw_agent_cards(
+            frame,
+            Rect {
+                height: cost.y.saturating_sub(1 + agents.y),
+                ..agents
+            },
+        );
+        draw_title(
+            frame,
+            Rect {
+                y: cost.y - 1,
+                ..agents
+            },
+            "tokens",
+            false,
+        );
+        super::draw_header_cost::draw_cost(self, frame, cost, top);
+        theme::fill(frame.buffer_mut(), rect, theme::section());
+    }
+
+    /// The threads: the menu's thread list (its filter, its tabs, its cards, the counts of
+    /// the cards above + below) below the title.
+    fn draw_threads(&mut self, frame: &mut Frame, area: Rect) {
+        let tick = self.tick();
+        let roster: Vec<String> = self.agents.roster.iter().map(|agent| agent.name.clone()).collect();
+        let id = self.id.clone();
+        let sidebar = &mut self.sidebar;
+
+        draw_title(frame, area, "threads", sidebar.keys);
+        sidebar.list_rect = Rect {
+            x: area.x + 1,
+            y: area.y + 1,
+            width: area.width - 2,
+            height: area.height.saturating_sub(1),
+        };
+
+        if sidebar.list_rect.height < LIST_ROWS {
+            sidebar.list_rect = Rect::default();
+            return;
+        }
+
+        let list = sidebar
+            .list
+            .get_or_insert_with(|| ThreadList::new(thread_list::Mode::Switch, Some(id), None, Vec::new()));
+
+        list.roster = roster;
+        list.poll(true);
+        list.draw(frame, sidebar.list_rect, tick);
+    }
+
+    /// The agents of the thread, 1 card per `CARD_ROWS` (as many as AREA holds): their sprite
+    /// slots and flow lines as the header's.
+    fn draw_agent_cards(&mut self, frame: &mut Frame, area: Rect) {
+        draw_title(frame, area, "agents", false);
+
+        // 1 empty row below the title
+        let sprite = Rect {
+            x: area.x + 1,
+            y: area.y + 2,
+            width: crate::ui::sprites::WIDTH as u16,
+            height: crate::ui::sprites::HEIGHT as u16,
+        };
+        let slots: Vec<(String, Rect)> = self
+            .agents
+            .order
+            .iter()
+            .zip((sprite.y..).step_by(usize::from(CARD_ROWS)))
+            .take_while(|(_, y)| y + sprite.height <= area.bottom())
+            .map(|(name, y)| (name.clone(), Rect { y, ..sprite }))
+            .collect();
+
+        for (name, slot) in &slots {
+            let card = self.card(name);
+            let lines = crate::ui::sprites::lines_as(&card.sprite, card.color, self.avatar_status(name), card.side);
+
+            frame.render_widget(
+                Paragraph::new(lines),
+                Rect {
+                    width: area.width - 2,
+                    ..*slot
+                },
+            );
+        }
+
+        let flow_slots = slots
+            .iter()
+            .filter(|(name, _)| {
+                self.flowbars
+                    .iter()
+                    .any(|flow| flow.agent == *name && flow.state.is_some())
+            })
+            .map(|(name, slot)| (name.clone(), flow_line(*slot, area)))
+            .collect();
+
+        *self.agents.slots.borrow_mut() = slots;
+        *self.agents.flow_slots.borrow_mut() = flow_slots;
+    }
+
+    /// The sidebar's mouse: the thread list takes its events (a click on a card opens the
+    /// thread) and the keys; a click out of the list gives the keys back. True: the event was
+    /// the sidebar's.
+    pub(super) fn mouse_sidebar(&mut self, event: MouseEvent, at: Position, click: bool) -> bool {
+        let on_list = self.sidebar.list_rect.contains(at);
+
+        if click {
+            self.sidebar.keys = on_list;
+        }
+
+        if !self.sidebar.rect.contains(at) {
+            return false;
+        }
+
+        let Some(list) = self.sidebar.list.as_mut().filter(|_| on_list) else {
+            return true;
+        };
+
+        let out = list.mouse(event);
+
+        self.mouse_exit = self.sidebar_out(out);
+
+        true
+    }
+
+    /// A key while the thread list has the keys: esc gives them back, the list's keys filter,
+    /// move, open. Other keys: the view's.
+    pub(super) fn key_sidebar(&mut self, key: KeyEvent) -> Option<bool> {
+        if !self.sidebar.keys || self.menu.is_some() {
+            return None;
+        }
+
+        let list = self.sidebar.list.as_mut()?;
+
+        if key.code == KeyCode::Esc && !list.modal() {
+            self.sidebar.keys = false;
+            return Some(false);
+        }
+
+        match list.key(key) {
+            thread_list::Out::Pass => None,
+            out => Some(self.sidebar_out(out)),
+        }
+    }
+
+    /// What the thread list's OUT means for the view. True: the view ends (another thread, the
+    /// start screen).
+    fn sidebar_out(&mut self, out: thread_list::Out) -> bool {
+        match out {
+            thread_list::Out::Open(card) => self.open_sidebar_thread(*card),
+            thread_list::Out::Home => {
+                self.exit = Exit::Home(crate::screens::quick_menu::Home::Threads);
+                true
+            }
+            thread_list::Out::None | thread_list::Out::Pass | thread_list::Out::Up => false,
+        }
+    }
+
+    fn open_sidebar_thread(&mut self, card: ThreadCard) -> bool {
+        if card.id == self.id {
+            return false;
+        }
+
+        self.exit = Exit::Open {
+            id: card.id.clone(),
+            dir: card.dir.clone().unwrap_or_else(|| self.cwd.clone()),
+            title: card.title,
+            note: String::new(),
+        };
+        true
+    }
+}
+
+/// The flow line of the card with its sprite in SLOT: the card's last row, right of the sprite.
+fn flow_line(slot: Rect, area: Rect) -> Rect {
+    Rect {
+        x: slot.right(),
+        y: slot.y + 3,
+        width: (area.right() - 1).saturating_sub(slot.right()),
+        height: 1,
+    }
+}
+
+/// ` title` on the 1st row of AREA, a solid band (0 rule). KEYS: the block below has the keys
+/// (accent).
+fn draw_title(frame: &mut Frame, area: Rect, title: &str, keys: bool) {
+    let style = if keys { theme::accent_bold() } else { theme::muted() };
+
+    frame.render_widget(
+        Paragraph::new(Line::from(Span::styled(format!(" {title}"), style))).style(theme::panel()),
+        Rect { height: 1, ..area },
+    );
+}

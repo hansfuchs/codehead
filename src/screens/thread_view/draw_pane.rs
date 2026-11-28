@@ -5,7 +5,7 @@ impl View {
         if self.panes.pane == Pane::Files {
             draw_files_pane(self, frame, area, changes_left);
         } else if self.panes.pane == Pane::Merge {
-            draw_merge_pane(self, frame, area);
+            draw_merge_pane(self, frame, area, changes_left);
         } else if self.panes.pane == Pane::Chat {
             self.draw_stream(frame, area);
         } else {
@@ -85,7 +85,17 @@ impl View {
     }
 }
 
-fn draw_merge_pane(view: &mut View, frame: &mut Frame<'_>, area: Rect) {
+/// The merge view in AREA; wide (LEFT): the stream in the chat column, the merge view left.
+fn draw_merge_pane(view: &mut View, frame: &mut Frame<'_>, area: Rect, left: Option<Rect>) {
+    let area = match left {
+        Some(left) => {
+            view.draw_stream(frame, area);
+            left
+        }
+        None => area,
+    };
+
+    view.layout.view_rect = area;
     view.merge_sources(false);
     view.merge_state.merge.draw(frame, area, !view.panes.prompt_focus);
 
@@ -158,5 +168,6 @@ fn draw_files_pane(view: &mut View, frame: &mut Frame, area: Rect, left: Option<
         None => area,
     };
 
+    view.layout.view_rect = files_area;
     view.panes.files.draw(frame, files_area);
 }

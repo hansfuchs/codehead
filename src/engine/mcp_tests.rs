@@ -113,3 +113,23 @@ fn ops_that_write_records_go_to_the_host_from_a_sandbox() {
     assert!(!writes_records("review", "list"));
     assert!(!writes_records("workers", ""));
 }
+
+/// A review comment whose quote is not at its line goes; one without a quote stays.
+#[test]
+fn review_comments_with_a_false_quote_are_dropped() {
+    let root = crate::infra::fixture::temp_dir("review-quotes");
+
+    std::fs::write(root.join("lib.rs"), "fn a() {}\nfn b() { panic!() }\n").unwrap();
+    let comments = json!([
+        {"file": "lib.rs", "line": 2, "severity": "high", "text": "panics", "quote": "fn b() { panic!() }"},
+        {"file": "lib.rs", "line": 2, "severity": "high", "text": "unwraps", "quote": "x.unwrap()"},
+        {"file": "lib.rs", "line": 1, "severity": "low", "text": "empty fn"},
+    ]);
+
+    let (kept, dropped) = super::quoted_comments(Some(&root), &comments);
+
+    assert_eq!(kept.as_array().map(Vec::len), Some(2));
+    assert_eq!(dropped, vec!["lib.rs:2".to_string()]);
+
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -257,6 +257,7 @@ pub(crate) fn draw_status(frame: &mut Frame, text: &str, tick: usize) {
     ]);
 
     frame.render_widget(Paragraph::new(line), Rect { height: 1, ..area });
+    theme::backdrop(frame.buffer_mut());
 }
 
 /// The flow a new task of repo KEY starts with: the last one picked there.

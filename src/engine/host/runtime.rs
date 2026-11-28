@@ -19,7 +19,7 @@ pub(crate) fn run(id: &str) -> ! {
     };
 
     // the sandbox's $HOME scan ready before the 1st spawn
-    std::thread::spawn(crate::engine::sandbox_home::warm);
+    std::thread::spawn(crate::engine::sandbox::warm);
 
     // a plan window ends: its next one starts 1 min after (agents work without the screen too)
     crate::engine::warm::watch();

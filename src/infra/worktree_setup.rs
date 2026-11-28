@@ -25,9 +25,12 @@ const SETUP_MAX: Duration = Duration::from_mins(20);
 /// Output of a script kept in the thread log.
 const OUTPUT_MAX: usize = 4096;
 
+/// Max. bytes of a script's log read back (its tail goes into `OUTPUT_MAX`).
+const LOG_READ_MAX: u64 = 4 * 1024 * 1024;
+
 /// Paths `.worktreeinclude` of REPO lists; 0 file: the gitignored `.env*` files of the root.
 pub(crate) fn includes(repo: &Path) -> Vec<String> {
-    if let Ok(status) = std::fs::read_to_string(repo.join(".worktreeinclude")) {
+    if let Some(status) = crate::infra::agent_files::read_text(repo, ".worktreeinclude") {
         return status
             .lines()
             .map(str::trim)
@@ -55,9 +58,15 @@ pub(crate) fn includes(repo: &Path) -> Vec<String> {
 /// Copy PATH (relative) of REPO into WT: a clone where the file system can (APFS: `cp -c`,
 /// Linux: `--reflink=auto`), else a plain copy. A path already in WT (tracked) stays.
 fn copy_one(repo: &Path, checkout: &Path, path: &str) -> Result<bool, String> {
-    let (src, dst) = (repo.join(path), checkout.join(path));
+    // a linked parent (`link/id_ed25519`, `link` → `~/.ssh`) would copy a hidden file into the
+    // next worktree: both sides inside their root, 0 link followed (`cp -P`)
+    let agent_files = crate::infra::agent_files::inside;
 
-    if !src.exists() || dst.exists() || path.contains("..") {
+    let (Some(src), Some(dst)) = (agent_files(repo, path), agent_files(checkout, path)) else {
+        return Ok(false);
+    };
+
+    if std::fs::symlink_metadata(&src).is_err() || std::fs::symlink_metadata(&dst).is_ok() {
         return Ok(false);
     }
 
@@ -82,7 +91,7 @@ fn copy_one(repo: &Path, checkout: &Path, path: &str) -> Result<bool, String> {
             .is_ok_and(|status| status.success())
     };
 
-    if ok(&[clone, "-R"]) || ok(&["-R"]) {
+    if ok(&[clone, "-R", "-P"]) || ok(&["-R", "-P"]) {
         Ok(true)
     } else {
         Err(format!("cp {path} failed"))
@@ -94,6 +103,23 @@ pub(crate) fn copy_includes(repo: &Path, worktree: &Path) -> Vec<String> {
     includes(repo)
         .into_iter()
         .filter(|path| copy_one(repo, worktree, path).unwrap_or(false))
+        .collect()
+}
+
+/// The include files of REPO a sandboxed setup emptied in WORKTREE (it copied them again from
+/// REPO, where the sandbox hides them: an empty file): copied back from REPO. The paths.
+pub(crate) fn restore_emptied(repo: &Path, worktree: &Path) -> Vec<String> {
+    // the setup shaped WORKTREE: 0 symlink followed, 0 write outside it
+    let empty = |path: &Path| std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_file() && meta.len() == 0);
+
+    includes(repo)
+        .into_iter()
+        .filter(|path| crate::infra::agent_files::inside(worktree, path).is_some_and(|inner| empty(&inner)))
+        .filter(|path| {
+            crate::infra::agent_files::read_regular(repo, path)
+                .filter(|bytes| !bytes.is_empty())
+                .is_some_and(|bytes| crate::infra::agent_files::write_inside(worktree, path, &bytes).is_ok())
+        })
         .collect()
 }
 
@@ -117,7 +143,7 @@ pub(crate) fn script(checkout: &Path, kind: &str) -> Option<(Vec<String>, String
         ));
     }
 
-    conductor_script(&std::fs::read_to_string(checkout.join("conductor.json")).ok()?, kind)
+    conductor_script(&crate::infra::agent_files::read_text(checkout, "conductor.json")?, kind)
 }
 
 /// Script KIND of a `conductor.json` TEXT (its `teardown` is `archive`; 0 `resume` there).
@@ -197,7 +223,13 @@ pub(crate) fn env(root: &Path, checkout: &Path, id: &str, branch: &str, port: Op
 }
 
 /// Run ARGV in WT with ENV (stdout + stderr together), at most MAX. (ok, last `OUTPUT_MAX` bytes).
-pub(crate) fn run(argv: &[String], worktree: &Path, env: &[(String, String)], max: Duration) -> (bool, String) {
+/// WRAP: the command of a program (`Command::new`, or one in a sandbox).
+pub(crate) fn run(
+    argv: &[String],
+    worktree: &Path,
+    env: &[(String, String)],
+    (max, wrap): (Duration, &dyn Fn(&str) -> Command),
+) -> (bool, String) {
     use std::os::unix::process::CommandExt;
 
     // a file, not a pipe: a service the script starts (`npm run dev &`) outlives it and keeps
@@ -206,21 +238,25 @@ pub(crate) fn run(argv: &[String], worktree: &Path, env: &[(String, String)], ma
     // 1 log per run: 2 runs in the same ms (tests in parallel) never share 1 file
     static RUNS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let log = std::env::temp_dir().join(format!(
-        "codehead-setup-{}-{}-{run}.log",
+
+    // the run dir (hidden from agents), a new file (2nd guard), read back through its own fd
+    let Ok(log) = crate::engine::host_temp(&format!(
+        "setup-{}-{}-{run}.log",
         std::process::id(),
         crate::engine::now_ms()
-    ));
-
-    let Ok(file) = std::fs::File::create(&log) else {
+    )) else {
         return (false, "0 log file".into());
     };
 
-    let Ok(err) = file.try_clone() else {
+    let Ok(file) = new_log(&log) else {
         return (false, "0 log file".into());
     };
 
-    let child = Command::new(&argv[0])
+    let (Ok(err), Ok(reader)) = (file.try_clone(), file.try_clone()) else {
+        return (false, "0 log file".into());
+    };
+
+    let child = wrap(&argv[0])
         .args(&argv[1..])
         .current_dir(worktree)
         .envs(env.iter().cloned())
@@ -256,7 +292,7 @@ pub(crate) fn run(argv: &[String], worktree: &Path, env: &[(String, String)], ma
     };
 
     // bytes: 1 non-UTF-8 byte (a progress bar) never hides the whole output
-    let mut out = String::from_utf8_lossy(&std::fs::read(&log).unwrap_or_default()).into_owned();
+    let mut out = String::from_utf8_lossy(&read_log(&reader)).into_owned();
     let _ = std::fs::remove_file(&log);
 
     if timed_out {
@@ -268,8 +304,12 @@ pub(crate) fn run(argv: &[String], worktree: &Path, env: &[(String, String)], ma
     (ok, out[cut..].to_string())
 }
 
-/// The setup of thread T (blocking): (label, ok, output). None: 0 setup script.
-pub(crate) fn run_setup(thread: &crate::engine::store::Thread) -> Option<(String, bool, String)> {
+/// The setup of thread T (blocking), each program through WRAP: (label, ok, output). None: 0
+/// setup script.
+pub(crate) fn run_setup(
+    thread: &crate::engine::store::Thread,
+    wrap: &dyn Fn(&str) -> Command,
+) -> Option<(String, bool, String)> {
     let work_tree = PathBuf::from(thread.worktree.as_deref()?);
     let (argv, label, _) = script(&work_tree, "setup")?;
     let env = env(
@@ -279,7 +319,7 @@ pub(crate) fn run_setup(thread: &crate::engine::store::Thread) -> Option<(String
         thread.branch.as_deref().unwrap_or_default(),
         thread.port,
     );
-    let (ok, out) = run(&argv, &work_tree, &env, SETUP_MAX);
+    let (ok, out) = run(&argv, &work_tree, &env, (SETUP_MAX, wrap));
 
     Some((label, ok, out))
 }
@@ -315,7 +355,12 @@ pub(crate) fn run_teardown(thread: &crate::engine::store::Thread) -> Option<(Str
         thread.branch.as_deref().unwrap_or_default(),
         thread.port,
     );
-    let (ok, out) = run(&argv, &checkout, &env, Duration::from_secs(120));
+    let (ok, out) = run(
+        &argv,
+        &checkout,
+        &env,
+        (Duration::from_secs(120), &|program| Command::new(program)),
+    );
 
     Some((label, ok, out))
 }
@@ -377,6 +422,41 @@ pub(crate) fn new_branch_base(repo: &Path) -> String {
         });
 
     def.unwrap_or_else(|| "HEAD".into())
+}
+
+/// A new log file at PATH, owner only, read + write (the read goes through a clone of its fd): Err when anything is there already (a link too).
+fn new_log(path: &Path) -> std::io::Result<std::fs::File> {
+    use std::os::unix::fs::OpenOptionsExt;
+
+    // host file: create_new: a planted link fails, never written through
+    std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path)
+}
+
+/// The log the script wrote, read through FILE: its last `LOG_READ_MAX` bytes. `pread`: the
+/// fd shares its offset with a service the script left running, a seek would move its writes.
+fn read_log(file: &std::fs::File) -> Vec<u8> {
+    use std::os::unix::fs::FileExt;
+
+    let length = file.metadata().map_or(0, |meta| meta.len());
+    let start = length.saturating_sub(LOG_READ_MAX);
+    let mut bytes = vec![0; usize::try_from(length - start).unwrap_or_default()];
+    let mut filled = 0;
+
+    while filled < bytes.len() {
+        match file.read_at(&mut bytes[filled..], start + filled as u64) {
+            Ok(0) | Err(_) => break,
+            Ok(read) => filled += read,
+        }
+    }
+
+    bytes.truncate(filled);
+
+    bytes
 }
 
 #[cfg(test)]

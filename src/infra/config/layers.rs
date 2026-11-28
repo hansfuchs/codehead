@@ -14,7 +14,7 @@ pub(crate) fn scope(key: &str) -> Scope {
         "home" | "device" => Scope::Local,
         // paths and programs of this machine
         "notes" | "styles" | "repo" | "editor" | "ports" | "previews" | "sandbox_write" | "sandbox_read"
-        | "sandbox_deny" => Scope::Device,
+        | "sandbox_deny" | "setup_read" => Scope::Device,
         alias_key if alias_key.starts_with("aliases.") => Scope::Device,
         harness_key if harness_key.starts_with("harness.") && harness_key.ends_with(".command") => Scope::Device,
         _ => Scope::Shared,

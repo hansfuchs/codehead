@@ -55,6 +55,8 @@ pub(crate) struct Paster {
     pub dir: PathBuf,
     pub images: usize,
     pub texts: usize,
+    /// Pasted text goes into the input whole, however long (the prompt of a new thread).
+    pub whole: bool,
 }
 
 impl Paster {
@@ -65,6 +67,7 @@ impl Paster {
             dir,
             images: 0,
             texts: 0,
+            whole: false,
         };
 
         for entry in std::fs::read_dir(&paster.dir).into_iter().flatten().flatten() {
@@ -76,6 +79,12 @@ impl Paster {
         }
 
         paster
+    }
+
+    /// Never a `[Pasted text #n]` marker: the text itself.
+    pub(crate) fn whole(mut self) -> Paster {
+        self.whole = true;
+        self
     }
 
     /// MARKER (`[Image #3]`, `[Pasted text #2 +5 lines]`) is in use: new pastes number after it.
@@ -155,7 +164,7 @@ fn paste_into(paster: &mut Paster, text: &str) -> Pasted {
         return Pasted::Text(file.display().to_string());
     }
 
-    if text.chars().count() <= PASTE_INLINE_MAX || crate::ui::code::looks_code(text) {
+    if paster.whole || text.chars().count() <= PASTE_INLINE_MAX || crate::ui::code::looks_code(text) {
         return Pasted::Text(text.to_string());
     }
 

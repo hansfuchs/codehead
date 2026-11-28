@@ -1,3 +1,4 @@
+use super::super::kinds;
 use super::{
     Call, Color, Drawn, Fold, HashMap, Hit, Item, Line, Modifier, Open, Row, Span, Style, Thoughts, Thread,
     call_summary, clock, color_of, markdown, memo, minute_divider, owner_bubble, run_lines, run_thought_rows, sub_rows,
@@ -146,23 +147,14 @@ pub(super) fn draw_run(
         write!(stats, " · {failed} failed").unwrap();
     }
 
-    let row_at = drawn.rows.len();
-    let pre = [bar[0].clone(), Span::styled(mark, theme::accent())];
     let rest = [bar[0].clone(), Span::raw("  ")];
-    let mut rows = markdown::plain(&head, inner, theme::text(), &pre);
 
-    for row in rows.iter_mut().skip(1) {
-        row.line.spans[1] = Span::raw("  ");
-    }
-
-    rows.extend(markdown::plain(&stats, inner, theme::muted(), &rest));
-
-    for i in 0..rows.len() {
-        drawn.hits.insert(row_at + i, Hit::Run(key));
-    }
-
-    drawn.rows.extend(rows);
+    run_head_rows(drawn, key, calls, (&head, &stats), inner, (bar, mark));
     let body_at = drawn.rows.len();
+
+    if !shown {
+        drawn.rows.extend(kinds::peek_rows(thread, calls, inner, &rest));
+    }
 
     if think && !shown {
         for calls_before in 0..=calls.len() {
@@ -175,6 +167,38 @@ pub(super) fn draw_run(
     }
 
     drawn.body(body_at, Hit::Run(key));
+}
+/// The rows of run KEY: MARK, the kind of its work, HEAD; below them STATS.
+fn run_head_rows(
+    drawn: &mut Drawn,
+    key: usize,
+    calls: &[Call],
+    (head, stats): (&str, &str),
+    inner: usize,
+    (bar, mark): (&[Span<'static>; 1], &'static str),
+) {
+    let row_at = drawn.rows.len();
+    let (word, word_style) = kinds::tag(calls);
+    let pre = [
+        bar[0].clone(),
+        Span::styled(mark, theme::accent()),
+        Span::styled(word, word_style),
+    ];
+    let rest = [bar[0].clone(), Span::raw("  ")];
+    let mut rows = markdown::plain(head, inner, theme::text(), &pre);
+
+    for row in rows.iter_mut().skip(1) {
+        row.line.spans[1] = Span::raw("  ");
+        row.line.spans[2] = Span::raw("");
+    }
+
+    rows.extend(markdown::plain(stats, inner, theme::muted(), &rest));
+
+    for i in 0..rows.len() {
+        drawn.hits.insert(row_at + i, Hit::Run(key));
+    }
+
+    drawn.rows.extend(rows);
 }
 pub(super) fn draw_run_calls(
     inner: usize,
@@ -256,6 +280,11 @@ pub(super) struct BubbleRunContext<'render> {
     pub(super) bar: &'render [Span<'static>; 1],
 }
 
+/// The border of AGENT's bubble: its color, faded.
+pub(super) fn agent_border(colors: &HashMap<String, Color>, agent: &str) -> Style {
+    Style::default().fg(theme::desaturate(color_of(colors, agent), 0.4))
+}
+
 fn prepare_agent_bubble(
     context: &mut BubbleAgentContext<'_>,
     close: &impl Fn(&mut Drawn, &mut Option<Open>),
@@ -264,7 +293,7 @@ fn prepare_agent_bubble(
     ts: u64,
 ) -> Style {
     let color = color_of(context.colors, agent);
-    let border = Style::default().fg(theme::desaturate(color, 0.4));
+    let border = agent_border(context.colors, agent);
     let bar = [Span::styled("│ ", border)];
 
     if context.cur.as_ref().and_then(|open| open.agent.as_deref()) != Some(agent) {

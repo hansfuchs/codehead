@@ -61,6 +61,7 @@ pub(super) fn record_turn_start(thread: &mut Thread, event: &Event, agent: Strin
     let Kind::TurnStart = &event.kind else { return };
 
     thread.resumes.remove(&agent);
+    thread.turn_starts(&agent, event.ts);
     thread.busy.insert(agent);
 }
 pub(super) fn record_resume(thread: &mut Thread, event: &Event, agent: &str) {

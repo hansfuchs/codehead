@@ -74,3 +74,25 @@ fn a_plus_line_in_a_hunk_is_text_not_a_file() {
     assert_eq!(added.keys().collect::<Vec<_>>(), ["a.txt"]);
     assert_eq!(added["a.txt"].len(), 2);
 }
+
+/// A lockfile linked to a key or a FIFO keys as an empty file: 0 read of the key, 0 hang.
+#[test]
+fn a_linked_or_piped_lockfile_keys_as_empty() {
+    let dir = crate::infra::fixture::temp_dir("lockfiles-key-link");
+    let secret = crate::infra::fixture::temp_dir("lockfiles-key-secret").join("key");
+    let fifo = std::ffi::CString::new(dir.join("Cargo.lock").as_os_str().as_encoded_bytes()).unwrap();
+
+    std::fs::write(&secret, "SECRET").unwrap();
+    std::os::unix::fs::symlink(&secret, dir.join("package-lock.json")).unwrap();
+
+    // SAFETY: mkfifo(3) of a NUL-terminated path.
+    assert_eq!(unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) }, 0);
+
+    let linked = lockfiles_key(&dir, &["package-lock.json".into(), "Cargo.lock".into()]);
+
+    std::fs::remove_file(dir.join("package-lock.json")).unwrap();
+    std::fs::remove_file(dir.join("Cargo.lock")).unwrap();
+    let missing = lockfiles_key(&dir, &["package-lock.json".into(), "Cargo.lock".into()]);
+
+    assert_eq!(linked, missing);
+}

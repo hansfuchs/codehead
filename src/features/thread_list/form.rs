@@ -1,4 +1,4 @@
-use super::{Card, Form, FormOut, Path, TextArea, build_form, push_repo, repo_name, theme};
+use super::{Card, Path, PathBuf, TextArea, repo_name, theme};
 
 impl Form {
     pub(super) fn open(id: &str, cards: &[Card], roster: &[String]) -> Option<Form> {
@@ -87,7 +87,7 @@ impl Form {
         if self.access_panel.is_none()
             && let Some(thread) = crate::engine::store::load(&self.id)
         {
-            self.access_defaults = super::access_defaults(&thread);
+            self.access_defaults = access_defaults(&thread);
         }
     }
     pub(super) fn save(&mut self) -> FormOut {
@@ -142,4 +142,93 @@ fn save_form(form: &mut Form) -> FormOut {
     };
 
     FormOut::Save(form.id.clone(), edit)
+}
+
+fn push_repo(auto: Option<&PathBuf>, repos: &mut Vec<Option<String>>, repo: String) {
+    if !repos.contains(&Some(repo.clone())) && Some(repo.as_str()) != auto.as_ref().and_then(|auto| auto.to_str()) {
+        repos.push(Some(repo));
+    }
+}
+
+fn build_form(
+    thread: &crate::engine::store::Thread,
+    auto: Option<PathBuf>,
+    repos: Vec<Option<String>>,
+    repo_i: usize,
+    title: TextArea,
+    agents: Vec<(String, bool)>,
+) -> Form {
+    let all = crate::domain::threads::repo_of_thread_store(thread)
+        .map_or_default(|repo| crate::domain::projects::list(&repo));
+    let mut projs: Vec<(String, bool)> = vec![("auto".into(), !thread.owner_choices.projects_set)];
+
+    for project in all
+        .iter()
+        .filter(|project| !project.done || thread.projects.contains(&project.slug))
+    {
+        projs.push((project.slug.clone(), thread.projects.contains(&project.slug)));
+    }
+
+    // gone briefs: kept until dropped here
+    for slug in thread
+        .projects
+        .iter()
+        .filter(|slug| !all.iter().any(|project| &project.slug == *slug))
+    {
+        projs.push((slug.clone(), true));
+    }
+
+    Form {
+        id: thread.id.clone(),
+        title,
+        projs,
+        repos,
+        auto: auto.map_or_else(|| "outside git".into(), |repo| repo_name(&repo)),
+        repo_i,
+        links: thread
+            .checkouts
+            .iter()
+            .map(|checkout| (checkout.dir.clone(), true))
+            .collect(),
+        agents,
+        access: thread.access.clone(),
+        access_defaults: access_defaults(thread),
+        access_panel: None,
+        row: 0,
+        error: None,
+    }
+}
+
+/// The sandbox defaults of THREAD: the settings', its repo's on top.
+fn access_defaults(thread: &crate::engine::store::Thread) -> crate::domain::sandbox_access::Access {
+    let repo = crate::domain::threads::repo_of_thread_store(thread);
+
+    crate::domain::sandbox_access::defaults_in(&crate::infra::config::sandbox(), repo.as_deref())
+}
+
+/// The edit form of a thread: title, repo (←→), linked repos and agents (space: on / off).
+pub(super) struct Form {
+    pub(super) id: String,
+    pub(super) title: TextArea,
+    /// Repo picks: None = the repo of its dirs (AUTO).
+    pub(super) repos: Vec<Option<String>>,
+    pub(super) auto: String,
+    pub(super) repo_i: usize,
+    /// Row 0: auto (the agents assign), then the projects of the repo: (slug, on).
+    pub(super) projs: Vec<(String, bool)>,
+    pub(super) links: Vec<(String, bool)>,
+    pub(super) agents: Vec<(String, bool)>,
+    /// The last row: the thread's own sandbox access, the defaults under it (the settings', its
+    /// repo's: read at open, 0 file read per frame), its open panel.
+    pub(super) access: crate::domain::sandbox_access::Access,
+    pub(super) access_defaults: crate::domain::sandbox_access::Access,
+    pub(super) access_panel: Option<crate::ui::access_panel::Panel>,
+    pub(super) row: usize,
+    pub(super) error: Option<String>,
+}
+
+pub(super) enum FormOut {
+    Stay,
+    Close,
+    Save(String, crate::domain::threads::Edit),
 }

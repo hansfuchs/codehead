@@ -56,6 +56,7 @@ fn path(thread: &str) -> PathBuf {
 }
 
 pub(crate) fn read(thread: &str) -> Vec<Entry> {
+    // host file: the thread dir, 0 agent writes there
     std::fs::read(path(thread))
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())

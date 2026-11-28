@@ -76,12 +76,7 @@ fn run_view(id: &str) -> View {
         agent: Some("ada".into()),
         kind: store::Kind::TurnStart,
     });
-    tool(
-        &mut view,
-        "1",
-        "Bash",
-        serde_json::json!({"command": "ls", "description": "list"}),
-    );
+    tool(&mut view, "1", "Read", serde_json::json!({"file_path": "w.rs"}));
     tool(&mut view, "2", "Read", serde_json::json!({"file_path": "x.rs"}));
     view.thread.push(&store::Event {
         ts: 4,

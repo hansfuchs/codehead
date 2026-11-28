@@ -114,7 +114,9 @@ pub(crate) fn brief_prompt(brief: &Brief) -> String {
 pub(crate) fn quote_holds(dir: &Path, at: &str, quote: &str) -> Option<bool> {
     let (path, line) = at.trim().rsplit_once(':')?;
     let line: usize = line.trim().parse().ok()?;
-    let text = std::fs::read_to_string(dir.join(path.trim())).ok()?;
+
+    // the agent names the path: a symlink to a hidden file would answer whether a quote holds
+    let text = String::from_utf8(crate::infra::agent_files::read_regular(dir, path.trim())?).ok()?;
     let wanted = squash(quote.lines().find(|row| !row.trim().is_empty()).unwrap_or_default());
 
     if wanted.is_empty() {

@@ -66,3 +66,27 @@ fn untested_needs_sources_and_0_test_files() {
     assert_eq!(untested(&with_test), Vec::<String>::new());
     assert_eq!(evaluate(None, None, 0, Vec::new()).items, ["checks never ran"]);
 }
+
+/// Test files by dir and name pattern; code whose name only contains `test` stays code.
+#[test]
+fn test_files_by_dir_and_name_not_by_substring() {
+    let tests = [
+        "tests/it.rs",
+        "src/__tests__/a.ts",
+        "src/a_test.go",
+        "src/a_tests.rs",
+        "web/a.test.ts",
+        "web/a.spec.js",
+        "py/test_a.py",
+        "src/FooTest.java",
+    ];
+    let code = [
+        "src/latest.rs",
+        "src/inspect.ts",
+        "src/attestation.rs",
+        "src/contest/main.rs",
+    ];
+
+    assert!(tests.iter().all(|path| is_test(path)), "{tests:?}");
+    assert!(!code.iter().any(|path| is_test(path)), "{code:?}");
+}

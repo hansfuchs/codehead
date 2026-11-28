@@ -383,9 +383,9 @@ fn reply_area() -> Box<crate::ui::textarea::TextArea> {
     area
 }
 
-/// The code's background inside the boxes: the panel color, darker.
+/// The code's background in a file's rows: the base, as the files tab's code.
 fn code_bg() -> ratatui::style::Color {
-    theme::tint(ratatui::style::Color::Rgb(0, 0, 0), theme::pal().surface0, 0.55)
+    theme::pal().base
 }
 
 /// The panel shows from this many columns.
@@ -472,7 +472,7 @@ pub(crate) use crate::domain::changes::*;
 
 mod modal_draw;
 
-mod paint;
+use crate::ui::diff_paint as paint;
 #[cfg(test)]
 pub(crate) use paint::word_marks;
 use paint::{Painted, body_text, paint, painted_spans, sign_span};

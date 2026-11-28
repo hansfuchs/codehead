@@ -45,25 +45,8 @@ fn the_home_pill_goes_to_the_start_screen() {
 
     assert!(view.mouse_exit && matches!(view.exit, Exit::Back));
 
-    // other threads that need the owner: their count on the pill
-    let note = |thread: &str, kind| crate::domain::notifications::Note {
-        thread: thread.into(),
-        title: thread.into(),
-        dir: PathBuf::new(),
-        kind,
-        agents: vec![],
-        ts: 1,
-        text: String::new(),
-        comment: String::new(),
-    };
-    let (label, on) = home_label(&[
-        note("a", crate::domain::notifications::Kind::Ask),
-        note("a", crate::domain::notifications::Kind::Error),
-        note("b", crate::domain::notifications::Kind::Blocked),
-        note("c", crate::domain::notifications::Kind::Done),
-    ]);
-
-    assert_eq!((label.as_str(), on), (" home ?2 ", true));
+    // 0 count of waiting threads on the pill
+    assert!(row0.contains(" home │"), "{row0}");
 }
 
 /// ctrl+p → threads → the card of this thread → ctrl+o → a → y: archived, the view goes to
@@ -371,7 +354,7 @@ fn changes_view_selects_lines_comments_on_them_and_filters_with_i_and_esc() {
     ));
     let text = screen(&mut view);
 
-    assert!(text.contains("▾ medium") && text.contains("┌─ ☐ src/a.rs"), "{text}");
+    assert!(text.contains("▾ medium") && text.contains("├── ☐ src/a.rs"), "{text}");
 
     // ↓ ↓ ↓: head → hunk → ` x` → `- a`; space selects 2 lines (the cursor goes down)
     for _ in 0..3 {

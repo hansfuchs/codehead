@@ -1,7 +1,7 @@
 //! Who sends a host command. Every sandbox reaches the host sockets (the git and gh shims need
 //! them), so a socket alone proves nothing: each request carries a token. The owner's key and
 //! the agents' tokens live in `<run>/keys` (0700), which every sandbox hides
-//! (`sandbox_policy::build`). An agent gets its own token in its env ($`CODEHEAD_TOKEN`): its
+//! (`sandbox::build`). An agent gets its own token in its env ($`CODEHEAD_TOKEN`): its
 //! host binds the agent's name to it and takes only the agent ops from it.
 
 use std::collections::BTreeMap;

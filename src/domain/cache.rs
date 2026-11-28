@@ -8,6 +8,14 @@
 /// share (500k) was reached 11 times.
 pub(crate) const HEAVY_TOKENS: u64 = 150_000;
 
+/// The window a harness compacts in by itself (Claude Code `CLAUDE_CODE_AUTO_COMPACT_WINDOW`,
+/// Codex `model_auto_compact_token_limit` less its summary room). The harnesses' default is the
+/// model's window: on 1M, Claude Code compacted past 950k tokens, each turn re-read all of it.
+pub(crate) const COMPACT_WINDOW: u64 = 200_000;
+
+/// The room a compaction's summary takes below `COMPACT_WINDOW` (Codex fires at the limit itself).
+pub(crate) const SUMMARY_ROOM: u64 = 30_000;
+
 /// The share (%) the compaction and the cold hint count for a context of TOKENS at SHARE (%) of
 /// its window: SHARE, or half per `HEAVY_TOKENS`, the larger.
 pub(crate) fn weighted_share(share: u64, tokens: u64) -> u64 {

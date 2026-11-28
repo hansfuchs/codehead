@@ -27,9 +27,34 @@ pub(crate) trait Protocol: Send + 'static {
     fn set_up(&self) -> bool;
     /// The session ended (`exit` ran).
     fn ended(&self) -> bool;
-    /// End the session once: the stderr tail, then WHY.
-    fn exit(&mut self, stderr: &Mutex<Vec<String>>, why: &str);
+    /// The flag `exit` sets: true once the session ended.
+    fn dead(&mut self) -> &mut bool;
+    /// The harness's process id.
+    fn pid(&self) -> u32;
     fn out(&self, output: Out);
+    /// The messages waiting for the turn (`pump` sends the next one).
+    fn queue(&mut self) -> &mut std::collections::VecDeque<String>;
+    /// Send the next waiting message when the harness can take one.
+    fn pump(&mut self) -> Result<(), String>;
+
+    /// End the session once: the stderr tail, then WHY. The host kills the process.
+    fn exit(&mut self, stderr: &Mutex<Vec<String>>, why: &str) {
+        if std::mem::replace(self.dead(), true) {
+            return;
+        }
+
+        let err = exit_text(stderr, why);
+
+        self.out(Out::Exit { pid: self.pid(), err });
+    }
+}
+
+/// TEXT into the queue of STATE, sent when the harness can take it.
+pub(crate) fn prompt<P: Protocol>(state: &Mutex<P>, text: &str) -> Result<(), String> {
+    let mut state = state.lock().map_err(|error| error.to_string())?;
+
+    state.queue().push_back(text.to_string());
+    state.pump()
 }
 
 /// Read STDOUT into STATE until it closes, then end the session (its last stderr lines first).

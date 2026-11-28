@@ -52,6 +52,12 @@ pub(crate) struct Run {
     /// What the result depends on beyond the tree (deps: the lockfiles' hash): equal = reused.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub key: String,
+    /// Tests that skipped themselves, why (`run::SKIPS_ENV`): they count as passed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skips: Vec<String>,
+    /// Every skip line (`skips` keeps the first 50).
+    #[serde(default)]
+    pub skipped: u64,
 }
 
 impl Run {
@@ -78,7 +84,12 @@ impl Run {
             _ => String::new(),
         };
 
-        format!("{} {mark}{count}", self.kind.label())
+        let skips = match self.skips.first() {
+            Some(why) => format!(" ({} skipped: {why})", self.skipped.max(self.skips.len() as u64)),
+            None => String::new(),
+        };
+
+        format!("{} {mark}{count}{skips}", self.kind.label())
     }
 }
 
@@ -120,6 +131,10 @@ pub(crate) struct Ledger {
     pub runs: Vec<Run>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base: Option<BaseRuns>,
+    /// The branch's test files on the base's code (`base::repro`): Fail there, Pass on the branch
+    /// → the tests reproduce what the branch fixes. Its `key`: the base commit and those files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repro: Option<Run>,
     /// Source files changed, 0 test file changed (guardrail 4): the changed source files.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub untested: Vec<String>,
@@ -186,6 +201,7 @@ impl Ledger {
             parts.push(running.into());
         }
 
+        parts.extend(self.repro_badge());
         parts.extend(self.benches.iter().map(crate::engine::bench::Outcome::badge));
 
         if self.bench_is_running() {
@@ -193,6 +209,19 @@ impl Ledger {
         }
 
         parts.join(" · ")
+    }
+
+    /// `repro ✓` (the branch's tests fail on the base), `repro ✗ (pass on base)`, `repro ?` (red
+    /// with 0 failed test counted: they did not build there); 0 run: None.
+    fn repro_badge(&self) -> Option<String> {
+        let repro = self.repro.as_ref()?;
+
+        match (repro.state, repro.failed) {
+            (State::Fail, Some(failed)) if failed > 0 => Some("repro ✓".into()),
+            (State::Fail, _) => Some("repro ? (0 test ran on base)".into()),
+            (State::Pass, _) => Some("repro ✗ (pass on base)".into()),
+            (State::Skip, _) => None,
+        }
     }
 
     fn badge_with_delta(&self, run: &Run) -> String {
@@ -235,6 +264,7 @@ pub(crate) fn path(id: &str) -> PathBuf {
 }
 
 pub(crate) fn load(id: &str) -> Option<Ledger> {
+    // host file: the thread dir, 0 agent writes there
     std::fs::read(path(id))
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())

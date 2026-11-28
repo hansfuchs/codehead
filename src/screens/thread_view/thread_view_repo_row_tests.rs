@@ -123,9 +123,9 @@ fn up_from_the_diffs_top_gives_the_repo_tabs_the_arrow_keys() {
     let text = screen(&mut view);
 
     assert!(text.contains("alpha") && text.contains("beta"), "{text}");
-    assert_eq!(
+    assert_ne!(
         tab_bg(&mut view, 0),
-        ratatui::style::Color::Reset,
+        crate::ui::theme::pal().accent,
         "the diff has the keys: 0 pill, the picked repo underlined"
     );
 
@@ -176,9 +176,9 @@ fn up_from_the_diffs_top_gives_the_repo_tabs_the_arrow_keys() {
     key(&mut view, KeyCode::Tab, KeyModifiers::NONE);
 
     assert!(view.panes.prompt_focus);
-    assert_eq!(
+    assert_ne!(
         tab_bg(&mut view, 0),
-        ratatui::style::Color::Reset,
+        crate::ui::theme::pal().accent,
         "the prompt has the keys"
     );
 

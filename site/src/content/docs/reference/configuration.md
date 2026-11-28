@@ -34,8 +34,8 @@ menu    = "ctrl+p"                      # $CODEHEAD_MENU_KEY
 command = ">"                         # $CODEHEAD_COMMAND_KEY
 
 [colors]
-scheme = "lavender"                   # $CODEHEAD_SCHEME
-accent = "#B8A6FF"                    # overrides 1 color of the scheme
+scheme = "ember"                      # $CODEHEAD_SCHEME
+accent = "#CC5C10"                    # overrides 1 color of the scheme
 
 [harness.claude]
 side = "haiku"                        # model of side jobs on this harness
@@ -81,7 +81,7 @@ output = 10.0
 | `sandbox_deny` | none | More paths 0 sandboxed agent reads, space separated (this device) |
 | `[keys] menu` | `ctrl+p` | the menu key: `F1`-`F12`, `ctrl+<letter>`, `alt+<letter>` |
 | `[keys] command` | `>` | the char that opens the command dropdown in a prompt: 1 symbol |
-| `[colors] scheme` | `lavender` | color preset: `lavender` (violet grays, pastel lavender accent), `coral` (cool grays, coral accent) or `amber` (warm paper, amber accent) |
+| `[colors] scheme` | `ember` | color preset: `ember` (dark brown, burnt orange accent), `lavender` (violet grays, pastel lavender accent), `coral` (cool grays, coral accent) or `amber` (warm paper, amber accent) |
 | `[colors] <name>` | the scheme's | `#RRGGBB` for 1 slot (base16 / catppuccin model): `base`, `surface0`-`surface2`, `overlay0`, `subtext0`, `text`, `accent`, `on_accent`, `red`, `peach`, `yellow`, `green`, `teal`, `sky`, `mauve`. Old names still work: `panel` → `surface0`, `hover` → `surface1`, `muted` → `subtext0`, `line` → `overlay0`, `ok` → `green`, `danger` → `red`, `warn` → `yellow` |
 | `[aliases]` | none | short names for directories, see [aliases](/docs/concepts/notes/#path-aliases) |
 | `[prices."<model>"]` | none | $ per 1M tokens of a model: `input`, `output` (required), `cached`, `cache_write` (default: `input`). Prices the turns of harnesses that report 0 $: Codex always, ACP agents unless their `usage_update` carries a USD cost. The model name as the harness reports it; `provider/model` also finds `model`. 0 entry: the turn costs 0 $. codehead ships 0 prices. Read when an agent's session starts; the settings tab leaves the table as it is |

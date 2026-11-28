@@ -41,14 +41,14 @@ fn shims_of(exe: &std::path::Path) -> std::path::PathBuf {
 }
 
 /// Spawn options of a harness process: its own process group (a kill reaches its children), in
-/// the thread's OS sandbox when on (`engine::sandbox_policy`); the policy, if so.
+/// the thread's OS sandbox when on (`engine::sandbox`); the policy, if so.
 pub(crate) fn harness_command(
     bin: &str,
     spec: &Spec,
     harness: &crate::engine::harnesses::Harness,
 ) -> (Command, Option<crate::infra::sandbox::Policy>) {
     use std::os::unix::process::CommandExt;
-    let confined = crate::engine::sandbox_policy::of(spec, harness);
+    let confined = crate::engine::sandbox::of(spec, harness);
 
     let mut command = match &confined {
         Some((backend, policy)) => crate::infra::sandbox::command(backend, policy, bin, spec.dir, spec.exe),
@@ -110,12 +110,12 @@ pub(crate) fn harness_command(
 }
 /// Claude Code's arguments. SERVERS: the agent's codehead MCP servers (`servers::claude_config`),
 /// ALLOW: their tool prefixes that run without an ask.
-/// NATIVE: Claude Code's own sandbox settings (`claude_sandbox`), when on.
+/// NATIVE: the file of Claude Code's own sandbox settings (`native_settings`), when on.
 pub(crate) fn args(
     spec: &Spec,
     servers: serde_json::Map<String, Value>,
     allow: &[String],
-    native: Option<&Value>,
+    native: Option<&std::path::Path>,
 ) -> Vec<String> {
     let mut all = serde_json::Map::new();
 
@@ -157,10 +157,23 @@ pub(crate) fn args(
     .to_vec();
 
     if let Some(settings) = native {
-        arguments.extend(["--settings".into(), settings.to_string()]);
+        arguments.extend(["--settings".into(), settings.display().to_string()]);
     }
 
     append_session_arguments(spec, allow, arguments)
+}
+
+/// SETTINGS (Claude Code's own sandbox) in a file of SPEC's thread: its `denyRead` lists every
+/// secret found in $HOME, past Linux's 128 KiB limit of 1 argument (E2BIG).
+pub(crate) fn native_settings(spec: &Spec, settings: &Value) -> Result<std::path::PathBuf, String> {
+    let dir = crate::engine::store::thread_dir(spec.thread);
+    let file = dir.join(format!("claude-settings-{}.json", spec.agent.name));
+
+    std::fs::create_dir_all(&dir)
+        .and_then(|()| std::fs::write(&file, settings.to_string()))
+        .map_err(|error| format!("claude: sandbox settings {}: {error}", file.display()))?;
+
+    Ok(file)
 }
 
 fn append_session_arguments(spec: &Spec<'_>, allow: &[String], mut arguments: Vec<String>) -> Vec<String> {
@@ -302,9 +315,10 @@ pub(crate) fn spawn_codex(
         instructions: spec.system.to_string(),
         config: json!({
             "mcp_servers": crate::engine::codex::mcp_config(&spec.exe.display().to_string(), &env, &servers),
-            "sandbox_workspace_write": crate::engine::harness_sandbox::codex_workspace(policy.as_ref(), spec.extra),
+            "sandbox_workspace_write": crate::engine::sandbox::codex_workspace(policy.as_ref(), spec.extra),
+            "model_auto_compact_token_limit": crate::domain::cache::COMPACT_WINDOW - crate::domain::cache::SUMMARY_ROOM,
         }),
-        sandbox: crate::engine::harness_sandbox::codex_sandbox(spec.agent, policy.is_some()),
+        sandbox: crate::engine::sandbox::codex_sandbox(spec.agent, policy.is_some()),
     };
 
     let conn = crate::engine::codex::start(stdin, stdout, tail, setup, spec.agent.name.clone(), child.id(), tx);
@@ -407,15 +421,25 @@ pub(crate) fn spawn_claude(spec: &Spec, tx: Sender<(String, Out)>) -> Result<Ses
     report_mcp_errors("claude", &errors, &tx, &spec.agent.name);
     let harness = crate::engine::harnesses::get("claude").ok_or("0 claude harness")?;
     let (mut command, policy) = harness_command("claude", spec, harness);
-    let native = policy.as_ref().and_then(crate::engine::harness_sandbox::claude_sandbox);
+    let native = policy
+        .as_ref()
+        .and_then(crate::engine::sandbox::claude_sandbox)
+        .map(|settings| native_settings(spec, &settings))
+        .transpose()?;
     let mut child = command
-        .args(args(spec, entries, &allow, native.as_ref()))
+        .args(args(spec, entries, &allow, native.as_deref()))
         // secrets of the MCP servers: `${CODEHEAD_MCP_<n>}` in the config, the values here
         .envs(env)
         // Claude Code leaves the Artifact tools out of SDK sessions without this
         .env(
             "CLAUDE_CODE_ARTIFACT",
             std::env::var("CLAUDE_CODE_ARTIFACT").unwrap_or_else(|_| "1".into()),
+        )
+        // else it compacts at the model's window (1M): the owner's own value wins
+        .env(
+            "CLAUDE_CODE_AUTO_COMPACT_WINDOW",
+            std::env::var("CLAUDE_CODE_AUTO_COMPACT_WINDOW")
+                .unwrap_or_else(|_| crate::domain::cache::COMPACT_WINDOW.to_string()),
         )
         .spawn()
         .map_err(|error| format!("claude: {error}"))?;
@@ -463,3 +487,7 @@ pub(crate) fn json_writer(mut stdin: std::process::ChildStdin) -> Sender<String>
 
     sender
 }
+
+#[cfg(test)]
+#[path = "harness_limits_tests.rs"]
+mod limits_tests;

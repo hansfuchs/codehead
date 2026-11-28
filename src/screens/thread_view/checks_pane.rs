@@ -1,0 +1,245 @@
+//! The checks box right of the prompt: the checks that failed in the thread, red until a later
+//! run of the same command passes (then green). As high as the prompt box; a click on its
+//! border or its `more` row opens it upwards (all checks, each with its full result), as the
+//! tokens box. A click on a check: the chat on the check's run, open.
+
+use super::{Frame, KeyCode, KeyEvent, Line, Paragraph, Position, Rect, Span, View, chat, theme};
+use ratatui::widgets::{Block, Borders, Clear};
+use unicode_width::UnicodeWidthStr;
+
+/// Columns of the box, the gap to the prompt incl.
+const WIDTH: u16 = 42;
+/// Below this width: 0 box (the prompt takes the row).
+const MIN_SCREEN: u16 = 100;
+
+#[derive(Default)]
+pub(super) struct ChecksPane {
+    /// The rows of the last draw: (rows of a check, index in `Thread::checks`).
+    rows: Vec<(Rect, usize)>,
+    /// The box as drawn: a click on it (not on a check) opens / closes it.
+    rect: Rect,
+    /// Open: every check, its result on a row of its own.
+    pub(super) expanded: bool,
+}
+
+impl ChecksPane {
+    /// Columns the box takes right of the prompt in AREA: 0 with 0 checks or a thin screen.
+    pub(super) fn width(checks: &[chat::Check], area: Rect) -> u16 {
+        if checks.is_empty() || area.width < MIN_SCREEN {
+            0
+        } else {
+            WIDTH
+        }
+    }
+
+    /// CHECKS as a box in AREA (next to the prompt box, as high), the failed ones first; more
+    /// than its rows: the last row counts the rest. Open: the box grows up to TOP.
+    pub(super) fn draw(&mut self, frame: &mut Frame, area: Rect, checks: &[chat::Check], top: u16) {
+        self.rows.clear();
+        self.rect = Rect::default();
+
+        if area.width < 8 || area.height < 3 || checks.is_empty() {
+            self.expanded = false;
+            return;
+        }
+
+        let order = failed_first(checks);
+        let room = area.bottom().saturating_sub(top);
+
+        let height = if self.expanded {
+            (order.len() as u16 * 2 + 2).clamp(area.height, room.max(area.height))
+        } else {
+            area.height
+        };
+
+        let outer = Rect {
+            y: area.bottom() - height,
+            height,
+            ..area
+        };
+        let block = frame_block(checks, self.expanded);
+        let inner = block.inner(outer);
+
+        frame.render_widget(Clear, outer);
+        frame.render_widget(block, outer);
+        self.rect = outer;
+
+        let per = if self.expanded { 2 } else { 1 };
+        let fits = usize::from(inner.height / per);
+
+        let shown = if order.len() > fits {
+            (usize::from(inner.height) - 1) / usize::from(per)
+        } else {
+            order.len()
+        };
+
+        for (y, &i) in (inner.y..).step_by(usize::from(per)).zip(&order[..shown]) {
+            let rows = Rect {
+                y,
+                height: per,
+                ..inner
+            };
+
+            frame.render_widget(
+                Paragraph::new(check_lines(&checks[i], inner.width, self.expanded)),
+                rows,
+            );
+            self.rows.push((rows, i));
+        }
+
+        if shown < order.len() {
+            let rest: Vec<&chat::Check> = order[shown..].iter().map(|&i| &checks[i]).collect();
+            let row = Rect {
+                y: inner.bottom() - 1,
+                height: 1,
+                ..inner
+            };
+
+            frame.render_widget(Paragraph::new(rest_line(&rest, inner.width)), row);
+        }
+    }
+
+    /// The check (index in `Thread::checks`) of the row at AT.
+    pub(super) fn at(&self, at: Position) -> Option<usize> {
+        self.rows.iter().find(|(row, _)| row.contains(at)).map(|(_, i)| *i)
+    }
+}
+
+/// The box: `┌ checks ── 2 ✗ · 1 ✓ ┐`, red while a check fails, else green; the fold mark on
+/// its bottom border.
+fn frame_block(checks: &[chat::Check], expanded: bool) -> Block<'static> {
+    let pal = theme::pal();
+    let failed = checks.iter().filter(|check| check.failed).count();
+    let fixed = checks.len() - failed;
+    let color = if failed > 0 { pal.error() } else { pal.success() };
+    let mut counts = vec![Span::raw(" ")];
+
+    if failed > 0 {
+        counts.push(Span::styled(format!("{failed} ✗ "), theme::fg(pal.error())));
+    }
+
+    if fixed > 0 {
+        counts.push(Span::styled(format!("{fixed} ✓ "), theme::fg(pal.success())));
+    }
+
+    Block::default()
+        .borders(Borders::ALL)
+        .border_style(theme::fg(color))
+        .title(Line::from(Span::styled(" checks ", theme::fg(color))))
+        .title(Line::from(counts).right_aligned())
+        .title_bottom(
+            Line::from(Span::styled(if expanded { " ▾ esc " } else { " ▴ " }, theme::muted())).right_aligned(),
+        )
+}
+
+fn failed_first(checks: &[chat::Check]) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..checks.len()).collect();
+
+    order.sort_by_key(|&i| !checks[i].failed);
+    order
+}
+
+/// A check: its mark + command, its result right of it (OPEN: on the next row, in full).
+fn check_lines(check: &chat::Check, width: u16, open: bool) -> Vec<Line<'static>> {
+    let pal = theme::pal();
+
+    let (mark, color) = if check.failed {
+        (" ✗ ", pal.error())
+    } else {
+        (" ✓ ", pal.success())
+    };
+
+    let room = usize::from(width).saturating_sub(4);
+
+    if open {
+        return vec![
+            Line::from(vec![
+                Span::styled(mark, theme::fg(color)),
+                Span::styled(crate::ui::thread_card::fit(&check.command, room), theme::bold()),
+            ]),
+            Line::from(Span::styled(
+                format!("   {}", crate::ui::thread_card::fit(&check.detail, room)),
+                theme::muted(),
+            )),
+        ];
+    }
+
+    let detail = crate::ui::thread_card::fit(&check.detail, room * 2 / 3);
+    let command = crate::ui::thread_card::fit(&check.command, room.saturating_sub(detail.width() + 2));
+    let gap = room.saturating_sub(command.width() + detail.width());
+
+    vec![Line::from(vec![
+        Span::styled(mark, theme::fg(color)),
+        Span::styled(command, theme::text()),
+        Span::raw(" ".repeat(gap)),
+        Span::styled(detail, theme::muted()),
+    ])]
+}
+
+/// `+ 2 ✗ · 1 ✓ ··· more`: the checks below the box's rows.
+fn rest_line(rest: &[&chat::Check], width: u16) -> Line<'static> {
+    let failed = rest.iter().filter(|check| check.failed).count();
+    let fixed = rest.len() - failed;
+    let mut parts = Vec::new();
+
+    if failed > 0 {
+        parts.push(format!("{failed} ✗"));
+    }
+
+    if fixed > 0 {
+        parts.push(format!("{fixed} ✓"));
+    }
+
+    let left = format!(" + {}", parts.join(" · "));
+    let gap = usize::from(width).saturating_sub(left.width() + 5);
+
+    Line::from(vec![
+        Span::styled(left, theme::muted()),
+        Span::raw(" ".repeat(gap)),
+        Span::styled("more", theme::accent()),
+    ])
+}
+
+impl View {
+    /// A click on the checks box. On a check: the chat on the check's run, the run open. On the
+    /// rest of the box: the box opens / closes.
+    pub(super) fn mouse_checks(&mut self, at: Position, click: bool) -> bool {
+        if !self.checks_pane.rect.contains(at) {
+            return false;
+        }
+
+        if !click {
+            return self.checks_pane.expanded;
+        }
+
+        let picked = self.checks_pane.at(at).and_then(|i| self.thread.checks.get(i));
+
+        let Some(check) = picked else {
+            self.checks_pane.expanded = !self.checks_pane.expanded;
+            return true;
+        };
+
+        let (key, item) = (check.key, check.item);
+
+        if !self.layout.wide_split {
+            self.set_pane(super::Pane::Chat);
+        }
+
+        self.checks_pane.expanded = false;
+        self.stream.open.insert(key);
+        self.find_to = Some(item);
+        self.stream.dirty = true;
+
+        true
+    }
+
+    /// Esc closes the open checks box.
+    pub(super) fn key_checks(&mut self, key: KeyEvent) -> Option<bool> {
+        if key.code != KeyCode::Esc || !self.checks_pane.expanded || self.menu.is_some() {
+            return None;
+        }
+
+        self.checks_pane.expanded = false;
+        Some(false)
+    }
+}

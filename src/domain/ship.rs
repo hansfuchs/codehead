@@ -24,8 +24,9 @@ const INTENT_MAX: usize = 6000;
 /// What `prepare` found.
 #[derive(Debug, PartialEq)]
 pub(crate) enum Prepared {
-    /// Checks passed (or 0 check), every change staged: the drafted message.
-    Message(String),
+    /// Checks passed (or 0 check), every change staged: the drafted message, the staged lines
+    /// outside tests (`staged_lines`).
+    Message { message: String, lines: Lines },
     /// The check failed: its command, its failures only.
     Failed { command: String, digest: String },
 }
@@ -124,7 +125,7 @@ pub(crate) fn prepare(dir: &Path, id: &str) -> Result<Prepared, String> {
     let prepared = run_steps(dir, id);
 
     let end = match &prepared {
-        Ok(Prepared::Message(message)) => End::Drafted(message.clone()),
+        Ok(Prepared::Message { message, .. }) => End::Drafted(message.clone()),
         Ok(Prepared::Failed { .. }) => End::CheckFailed,
         Err(error) => End::Broke(error.clone()),
     };
@@ -155,7 +156,38 @@ fn run_steps(dir: &Path, id: &str) -> Result<Prepared, String> {
         return Err("the side model answered 0 text".into());
     }
 
-    Ok(Prepared::Message(message))
+    Ok(Prepared::Message {
+        message,
+        lines: staged_lines(dir),
+    })
+}
+
+/// Lines a ship adds and removes outside tests: the size the owner reviews. A guard that adds
+/// lines should take an older one out (`+120 −40`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Lines {
+    pub added: u64,
+    pub removed: u64,
+}
+
+/// The staged lines of DIR outside test files (`*_tests.rs`, `tests/`, `test_*`, `*.test.*`,
+/// `*_test.*`, `*.spec.*`).
+pub(crate) fn staged_lines(dir: &Path) -> Lines {
+    let numstat =
+        crate::infra::git::stdout(dir, &["diff", "--cached", "--numstat", "--no-renames"]).unwrap_or_default();
+
+    numstat
+        .lines()
+        .filter_map(|row| {
+            let mut fields = row.split('\t');
+            let (added, removed, path) = (fields.next()?, fields.next()?, fields.next()?);
+
+            (!crate::engine::checks::is_test(path)).then(|| (added.parse().unwrap_or(0), removed.parse().unwrap_or(0)))
+        })
+        .fold(Lines::default(), |sum, (added, removed): (u64, u64)| Lines {
+            added: sum.added + added,
+            removed: sum.removed + removed,
+        })
 }
 
 /// COMMAND in DIR, stdout + stderr line by line into ID's ship row, in the OS sandbox of the

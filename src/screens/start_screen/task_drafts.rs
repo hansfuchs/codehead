@@ -47,6 +47,7 @@ impl App {
                 .collect(),
             kept: self.draft_selection.draft_kept,
             author: self.draft_selection.draft_author.clone(),
+            access: self.task_access.own.clone(),
         }
     }
 
@@ -146,7 +147,8 @@ impl App {
         self.compose.paster = Paster::new(
             home.join(".cache/codehead/paste")
                 .join(format!("new-{}", (crate::engine::now_ms() / 1000))),
-        );
+        )
+        .whole();
         self.draft_selection.draft_id = drafts::new_id();
         self.draft_selection.draft_kept = false;
         self.draft_selection.draft_author.clear();
@@ -232,6 +234,7 @@ impl App {
 
         self.repository.checkout = draft.checkout;
         self.repository.stash = draft.stash;
+        self.task_access.own = draft.access.clone();
         self.compose.target = None;
         self.compose.files = draft
             .files

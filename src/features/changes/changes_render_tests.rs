@@ -6,10 +6,10 @@ fn boxes_unified_and_side_by_side_by_width() {
 
     view.build(120);
     let rows = text(&view);
-    let head_row = rows.iter().position(|line| line.starts_with("┌─ ☐ src/a.rs")).unwrap();
+    let head_row = rows.iter().position(|line| line.starts_with("── ☐ src/a.rs")).unwrap();
 
     assert!(
-        rows[head_row].ends_with("logic · +2 −1 ─┐") && summary(&view).contains("4 files"),
+        rows[head_row].ends_with("logic · +2 −1 ──") && summary(&view).contains("4 files"),
         "{rows:#?}"
     );
     assert!(rows.iter().any(|line| line.contains("⋯ fn run() {")), "{rows:#?}");
@@ -23,9 +23,9 @@ fn boxes_unified_and_side_by_side_by_width() {
     );
     assert!(
         rows.iter()
-            .filter(|line| line.starts_with(['┌', '│', '└']))
+            .filter(|line| line.starts_with('─') || line.contains("let "))
             .all(|line| line.width() == 120),
-        "every box row 120 wide: {rows:#?}"
+        "every row of a file 120 wide: {rows:#?}"
     );
 
     // binary: folded
@@ -180,7 +180,7 @@ fn v_marks_reviewed_folds_and_a_changed_diff_shows_updated() {
     let head_row = rows.iter().position(|line| line.contains("☑ src/a.rs")).unwrap();
 
     assert!(
-        rows[head_row].starts_with("── ☑") && rows[head_row].ends_with("──") && !rows[head_row + 1].starts_with('│'),
+        rows[head_row].starts_with("── ☑") && rows[head_row].ends_with("──") && !rows[head_row + 1].starts_with(' '),
         "folded: 1 line: {rows:#?}"
     );
 
@@ -243,9 +243,9 @@ fn every_level_shows_and_the_summary_stays_on_top() {
     let pinned = screen(&mut view, 100, 12);
 
     assert!(pinned[0].contains("4 files"), "{pinned:#?}");
-    assert!(pinned[2].starts_with("┌─ ☐ src/a.rs"), "the head pinned: {pinned:#?}");
+    assert!(pinned[2].starts_with("── ☐ src/a.rs"), "the head pinned: {pinned:#?}");
     assert!(
-        !pinned.iter().skip(3).any(|line| line.contains("┌─ ☐ src/a.rs")),
+        !pinned.iter().skip(3).any(|line| line.contains("── ☐ src/a.rs")),
         "{pinned:#?}"
     );
 
@@ -317,4 +317,51 @@ fn a_re_read_of_the_same_diffs_keeps_the_rows_and_takes_the_git_state() {
     screen(&mut view, 100, 30);
 
     assert_eq!(view.at, at);
+}
+
+#[test]
+fn a_files_rules_join_the_lines_left_and_right_of_the_view() {
+    let mut view = view(parse(DIFF));
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(82, 30)).unwrap();
+
+    // a line left and right of the view (a panel, the chat column): the rules end in joints
+    terminal
+        .draw(|frame| {
+            for y in 0..30 {
+                frame.buffer_mut()[(0, y)].set_symbol("│");
+                frame.buffer_mut()[(81, y)].set_symbol("│");
+            }
+
+            view.draw_now(frame, Rect::new(1, 0, 80, 30));
+        })
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    let row = |y: u16| (0..82).map(|x| buf[(x, y)].symbol()).collect::<String>();
+    let head = (0..30).find(|&y| row(y).contains("☐ src/a.rs")).unwrap();
+
+    // the head has the cursor (`▌` in its column): the rule of the file's end runs through
+    let foot = (head..30).find(|&y| row(y).starts_with("├───")).unwrap();
+
+    assert!(
+        row(head).starts_with("├── ☐ src/a.rs") && row(head).ends_with('┤'),
+        "{}",
+        row(head)
+    );
+    assert!(row(foot).ends_with("───┤"), "{}", row(foot));
+
+    // the file's text: 0 side borders, 1 blank column, then the text
+    assert!(
+        row(head + 1).starts_with("│ ⋯ fn run() {") && row(head + 1).ends_with(" │"),
+        "{}",
+        row(head + 1)
+    );
+
+    // 0 line next to the view: the rules end, 0 joint
+    let rows = screen(&mut view, 80, 30);
+
+    assert!(
+        !rows.iter().any(|line| line.contains('├') || line.contains('┤')),
+        "{rows:#?}"
+    );
 }

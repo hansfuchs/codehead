@@ -55,6 +55,7 @@ impl App {
 }
 
 fn settings_path() -> PathBuf {
+    // temp dir: tests only
     if cfg!(test) {
         std::env::temp_dir().join(format!(
             "codehead-settings-app-{}-{:?}.toml",

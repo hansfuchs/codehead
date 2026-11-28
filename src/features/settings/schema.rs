@@ -5,7 +5,7 @@ pub(super) const fn spec(key: &'static str, label: &'static str, help: &'static 
 }
 
 /// The plain fields, then the alias boxes.
-pub(super) const SPECS: [Spec; 45] = [
+pub(super) const SPECS: [Spec; 46] = [
     spec(
         "notes",
         "notes",
@@ -130,7 +130,7 @@ pub(super) const SPECS: [Spec; 45] = [
     spec(
         "network_allow",
         "allowed hosts",
-        "network allow: hosts, space separated: crates.io *.npmjs.org .github.com (the harnesses' own APIs always pass)",
+        "network allow: hosts, space separated: crates.io *.npmjs.org .github.com localhost:4000 (host:port: that port only; the harnesses' own APIs always pass, never for Claude Code's shell commands)",
         "",
     ),
     spec(
@@ -149,6 +149,12 @@ pub(super) const SPECS: [Spec; 45] = [
         "sandbox_deny",
         "more hidden",
         "paths 0 sandboxed agent reads, space separated (~/.ssh, ~/.aws, ~/.config/gh: always)",
+        "",
+    ),
+    spec(
+        "setup_read",
+        "setup reads",
+        "paths a worktree's setup script reads in its sandbox, space separated (.env: relative to the main checkout); others: a blocked path",
         "",
     ),
     spec(
@@ -172,7 +178,7 @@ pub(super) const SPECS: [Spec; 45] = [
     spec(
         "colors.scheme",
         "scheme",
-        "preset: lavender, coral or amber",
+        "preset: ember, lavender, coral or amber",
         "CODEHEAD_SCHEME",
     ),
     spec(

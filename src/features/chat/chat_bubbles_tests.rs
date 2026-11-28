@@ -111,8 +111,8 @@ fn assert_agent_box(mut thread: Thread, drawn: &Drawn, dump: &str, rows: &[&str]
 
     // at work: 1 wave in its bottom border, after the name
     assert_eq!(drawn.waves.len(), 1);
-    assert_eq!(drawn.waves[0].1, 7, "{dump}");
-    assert_eq!(drawn.waves[0].0, bottom);
+    assert_eq!(drawn.waves[0].col, 7, "{dump}");
+    assert_eq!(drawn.waves[0].row, bottom);
     assert!(drawn.hits.values().any(|hit| *hit == Hit::Run(1)));
 
     // an answered question: the agent's question in its box, the answer as the owner's bubble

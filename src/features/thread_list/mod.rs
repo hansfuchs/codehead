@@ -280,9 +280,12 @@ pub(crate) struct ThreadList {
 impl ThreadList {
     /// CARDS: the host's (empty: the last read at once, a new read in the background).
     pub(crate) fn new(mode: Mode, here: Option<String>, home_repo: Option<PathBuf>, cards: Vec<Card>) -> ThreadList {
-        let loading = (cards.is_empty() && !cfg!(test)).then(read_cards);
+        // tests: 0 reads of the machine's threads, the cards the test gave
+        let machine = !cfg!(test);
+        let read = cards.is_empty() && machine;
+        let loading = read.then(read_cards);
 
-        let cards = if cards.is_empty() && !cfg!(test) {
+        let cards = if read {
             crate::infra::background::snapshot("cards").unwrap_or_default()
         } else {
             cards
@@ -298,6 +301,7 @@ impl ThreadList {
         );
 
         filter.style = Some(theme::text());
+
         Self {
             mode,
             cards,
@@ -319,12 +323,12 @@ impl ThreadList {
             stat_pick: None,
             focus: Focus::List,
             extra: Default::default(),
-            inline: cfg!(test),
+            inline: !machine,
             pick_other: false,
             form: None,
             roster: Vec::new(),
             list: Rect::default(),
-            card_reads: new_card_reads(loading),
+            card_reads: new_card_reads(loading, machine),
             job_state: JobState {
                 actions: None,
                 pending: None,
@@ -343,7 +347,7 @@ impl ThreadList {
 
     /// A new read now (a job ended, the host's `r`).
     pub(crate) fn reload(&mut self) {
-        if !cfg!(test) && self.card_reads.loading.is_none() {
+        if self.card_reads.machine && self.card_reads.loading.is_none() {
             self.card_reads.loading = Some(read_cards());
             self.card_reads.cards_at = Some(Instant::now());
         }
@@ -387,68 +391,6 @@ impl ThreadList {
 
 // ---------- edit form ----------
 
-fn push_repo(auto: Option<&PathBuf>, repos: &mut Vec<Option<String>>, repo: String) {
-    if !repos.contains(&Some(repo.clone())) && Some(repo.as_str()) != auto.as_ref().and_then(|auto| auto.to_str()) {
-        repos.push(Some(repo));
-    }
-}
-
-fn build_form(
-    thread: &crate::engine::store::Thread,
-    auto: Option<PathBuf>,
-    repos: Vec<Option<String>>,
-    repo_i: usize,
-    title: TextArea,
-    agents: Vec<(String, bool)>,
-) -> Form {
-    let all = crate::domain::threads::repo_of_thread_store(thread)
-        .map_or_default(|repo| crate::domain::projects::list(&repo));
-    let mut projs: Vec<(String, bool)> = vec![("auto".into(), !thread.owner_choices.projects_set)];
-
-    for project in all
-        .iter()
-        .filter(|project| !project.done || thread.projects.contains(&project.slug))
-    {
-        projs.push((project.slug.clone(), thread.projects.contains(&project.slug)));
-    }
-
-    // gone briefs: kept until dropped here
-    for slug in thread
-        .projects
-        .iter()
-        .filter(|slug| !all.iter().any(|project| &project.slug == *slug))
-    {
-        projs.push((slug.clone(), true));
-    }
-
-    Form {
-        id: thread.id.clone(),
-        title,
-        projs,
-        repos,
-        auto: auto.map_or_else(|| "outside git".into(), |repo| repo_name(&repo)),
-        repo_i,
-        links: thread
-            .checkouts
-            .iter()
-            .map(|checkout| (checkout.dir.clone(), true))
-            .collect(),
-        agents,
-        access: thread.access.clone(),
-        access_defaults: access_defaults(thread),
-        access_panel: None,
-        row: 0,
-        error: None,
-    }
-}
-
-/// The sandbox defaults of THREAD: the settings', its repo's on top.
-fn access_defaults(thread: &crate::engine::store::Thread) -> crate::domain::sandbox_access::Access {
-    let repo = crate::domain::threads::repo_of_thread_store(thread);
-
-    crate::domain::sandbox_access::defaults_in(&crate::infra::config::sandbox(), repo.as_deref())
-}
-
 #[cfg(test)]
 #[path = "thread_list_tests.rs"]
 mod tests;
@@ -471,33 +413,8 @@ mod actions;
 mod hints;
 
 mod form;
-
-/// The edit form of a thread: title, repo (←→), linked repos and agents (space: on / off).
-pub(super) struct Form {
-    id: String,
-    title: TextArea,
-    /// Repo picks: None = the repo of its dirs (AUTO).
-    repos: Vec<Option<String>>,
-    auto: String,
-    repo_i: usize,
-    /// Row 0: auto (the agents assign), then the projects of the repo: (slug, on).
-    projs: Vec<(String, bool)>,
-    links: Vec<(String, bool)>,
-    agents: Vec<(String, bool)>,
-    /// The last row: the thread's own sandbox access, the defaults under it (the settings', its
-    /// repo's: read at open, 0 file read per frame), its open panel.
-    access: crate::domain::sandbox_access::Access,
-    access_defaults: crate::domain::sandbox_access::Access,
-    access_panel: Option<crate::ui::access_panel::Panel>,
-    row: usize,
-    error: Option<String>,
-}
-
-pub(super) enum FormOut {
-    Stay,
-    Close,
-    Save(String, crate::domain::threads::Edit),
-}
+mod form_draw;
+use form::{Form, FormOut};
 
 fn apply_moved(cards: &mut Vec<Card>, thread_list: &mut ThreadList) {
     cards.retain(|card| !matches!(thread_list.job_state.moved.get(&card.id), Some(None)));
@@ -510,6 +427,8 @@ fn apply_moved(cards: &mut Vec<Card>, thread_list: &mut ThreadList) {
 }
 
 struct CardReads {
+    /// Reads the machine's threads (tests: only the cards they gave).
+    machine: bool,
     loading: Option<Receiver<Vec<Card>>>,
     cards_at: Option<Instant>,
     /// `landed::version` of the cards' lands.
@@ -567,8 +486,9 @@ fn set_cards_thread_list(state: &mut ThreadList, mut cards: Vec<Card>) {
     state.prefer_other();
 }
 
-fn new_card_reads(loading: Option<Receiver<Vec<Card>>>) -> CardReads {
+fn new_card_reads(loading: Option<Receiver<Vec<Card>>>, machine: bool) -> CardReads {
     CardReads {
+        machine,
         cards_at: loading.is_some().then(Instant::now),
         land_v: crate::domain::landed::version(),
         topics: crate::infra::bus::subscribe(),

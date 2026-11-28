@@ -43,7 +43,8 @@ def run(name: str, explore: bool = False):
     shots = CACHE / "shots" / name
     cast = (shots if explore else CACHE / "casts") / f"{name}.cast"
     cast.parent.mkdir(parents=True, exist_ok=True)
-    d = Driver(fixture.argv(root, "codehead"), fixture.env(root), "/", cols, rows, str(cast), speed=4.0 if explore else 1.0)
+    # frontmatter `cmd: sh`: start in a shell (the script types `codehead`), default: codehead
+    d = Driver(fixture.argv(root, rec.meta.get("cmd", "codehead")), fixture.env(root), "/", cols, rows, str(cast), speed=4.0 if explore else 1.0)
     n = [0]
 
     def shot(label):

@@ -163,6 +163,7 @@ fn path(id: &str) -> PathBuf {
 }
 
 pub(crate) fn cached(id: &str) -> Option<Rank> {
+    // host file: the thread dir, 0 agent writes there
     std::fs::read(path(id))
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
@@ -323,7 +324,9 @@ pub(crate) fn run(id: &str, dir: &Path, files: &[FileDiff], by: &Runner) -> Resu
     )
     .map_err(|error| format!("classify: {error}"))?;
     let data = answer.data.unwrap_or_default();
-    let groups = parse(&data, files)?;
+    let mut groups = parse(&data, files)?;
+
+    raise_by_fixes(&mut groups, &fix_counts(dir));
     let rank = Rank {
         key: key(files),
         model: by.label(),
@@ -333,6 +336,50 @@ pub(crate) fn run(id: &str, dir: &Path, files: &[FileDiff], by: &Runner) -> Resu
     store(id, &rank);
 
     Ok(rank)
+}
+
+/// Fix commits a file needs in `FIX_WINDOW` for its level to go 1 step up.
+const FIXES_RAISE: usize = 3;
+const FIX_WINDOW: &str = "--since=180.days";
+
+/// Per path of DIR: the commits of `FIX_WINDOW` whose subject starts with `fix` (git history:
+/// a file fixed often breaks often, whatever the model read in the diff).
+pub(crate) fn fix_counts(dir: &Path) -> std::collections::HashMap<String, usize> {
+    let log = crate::infra::git::stdout(
+        dir,
+        &["log", FIX_WINDOW, "--no-merges", "--name-only", "--format=%x00%s"],
+    )
+    .unwrap_or_default();
+    let mut counts = std::collections::HashMap::new();
+
+    for commit in log.split('\0').filter(|commit| !commit.trim().is_empty()) {
+        let mut lines = commit.lines();
+        let fix = lines
+            .next()
+            .is_some_and(|subject| subject.trim_start().to_ascii_lowercase().starts_with("fix"));
+
+        for path in lines.filter(|line| fix && !line.trim().is_empty()) {
+            *counts.entry(path.trim().to_string()).or_insert(0) += 1;
+        }
+    }
+
+    counts
+}
+
+/// A file of GROUPS fixed `FIXES_RAISE` times or more (FIXES): its level 1 step up (low and
+/// medium only), its why names the fixes.
+pub(crate) fn raise_by_fixes(groups: &mut [Group], fixes: &std::collections::HashMap<String, usize>) {
+    for file in groups.iter_mut().flat_map(|group| group.files.iter_mut()) {
+        let count = fixes.get(&file.path).copied().unwrap_or_default();
+        let level = Level::parse(&file.level).unwrap_or_default();
+
+        if count < FIXES_RAISE || level <= Level::High {
+            continue;
+        }
+
+        file.level = level.step(-1).label().to_string();
+        let _ = write!(file.why, " · {count} fixes in 180 days");
+    }
 }
 
 #[cfg(test)]

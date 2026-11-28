@@ -77,25 +77,26 @@ fn resolve_git_directory(dir: &Path, gitdir: PathBuf) -> PathBuf {
 }
 /// Repo of a thread: the owner's pick, else its project dir's, else its worktree's.
 pub(crate) fn repo_of_thread(thread: &Thread) -> Option<PathBuf> {
-    if let Some(repo) = thread.repo.as_deref().filter(|repo| !repo.is_empty()) {
-        return Some(PathBuf::from(repo));
-    }
-
-    [thread.dir.as_deref(), thread.worktree.as_deref()]
-        .into_iter()
-        .flatten()
-        .find_map(|path| repo_root(Path::new(path)))
+    picked_or_found(
+        thread.repo.as_deref(),
+        [thread.dir.as_deref(), thread.worktree.as_deref()],
+    )
 }
 /// `repo_of_thread` of a thread record.
 pub(crate) fn repo_of_thread_store(thread: &store::Thread) -> Option<PathBuf> {
-    if let Some(repo) = thread.repo.as_deref().filter(|repo| !repo.is_empty()) {
+    picked_or_found(
+        thread.repo.as_deref(),
+        [Some(thread.dir.as_str()), thread.worktree.as_deref()],
+    )
+}
+
+/// The owner's PICK, else the repo of the 1st of DIRS in one.
+fn picked_or_found(pick: Option<&str>, dirs: [Option<&str>; 2]) -> Option<PathBuf> {
+    if let Some(repo) = pick.filter(|repo| !repo.is_empty()) {
         return Some(PathBuf::from(repo));
     }
 
-    [Some(thread.dir.as_str()), thread.worktree.as_deref()]
-        .into_iter()
-        .flatten()
-        .find_map(|path| repo_root(Path::new(path)))
+    dirs.into_iter().flatten().find_map(|path| repo_root(Path::new(path)))
 }
 pub(crate) fn real(path: &str) -> String {
     std::fs::canonicalize(path).map_or_else(|_| path.to_string(), |resolved| resolved.to_string_lossy().into_owned())

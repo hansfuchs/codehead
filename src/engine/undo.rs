@@ -50,7 +50,7 @@ pub(crate) fn last_turn(id: &str, dir: &Path) -> Result<String, String> {
 
     // only what the turn changed: 0 rewrite (and 0 rebuild) of the files it left alone
     let back = changed("--diff-filter=DMT")?;
-    let index = std::env::temp_dir().join(format!("codehead-undo-{}-{id}", std::process::id()));
+    let index = crate::engine::host_temp(&format!("undo-{}-{id}", std::process::id()))?;
 
     let restored = git(dir, &["read-tree", &before], Some(&index), None).and_then(|_| {
         git(

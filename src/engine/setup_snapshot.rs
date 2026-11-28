@@ -10,6 +10,7 @@
 //!   keys each provider holds.
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use crate::engine::store::Thread;
@@ -77,10 +78,41 @@ pub(crate) fn run_setup(thread: &Thread) -> Option<(String, bool, String)> {
     }
 
     if super::remote::tier_of(Some(thread)) != Tier::Container {
-        return crate::infra::worktree_setup::run_setup(thread);
+        return sandboxed_setup(thread, &checkout);
     }
 
     Some(in_container(thread, &checkout))
+}
+
+/// The setup script of THREAD in the OS sandbox (`sandbox::for_setup`): it runs the repo's code
+/// (an install's scripts too) before any agent turn. On but 0 OS sandbox here: refused.
+fn sandboxed_setup(thread: &Thread, checkout: &Path) -> Option<(String, bool, String)> {
+    match super::sandbox::for_setup(checkout, Path::new(&thread.dir)) {
+        Ok(None) => crate::infra::worktree_setup::run_setup(thread, &|program| std::process::Command::new(program)),
+        Ok(Some((backend, policy))) => {
+            let exe = super::build::agent_exe();
+            let (label, ok, mut out) = crate::infra::worktree_setup::run_setup(thread, &|program| {
+                crate::infra::sandbox::command(&backend, &policy, program, checkout, &exe)
+            })?;
+
+            let restored = crate::infra::worktree_setup::restore_emptied(Path::new(&thread.dir), checkout);
+
+            if !restored.is_empty() {
+                let _ = write!(
+                    out,
+                    "\ncodehead: the setup read {} hidden in its sandbox (copied empty; codehead's copy put back) · the setting setup_read lists what it may read",
+                    restored.join(", ")
+                );
+            }
+
+            Some((label, ok, out))
+        }
+        Err(why) => Some((
+            "setup".into(),
+            false,
+            format!("0 OS sandbox for the setup script ({why}): run it in a terminal, or sandbox = \"off\""),
+        )),
+    }
 }
 
 fn run_resume(thread: &Thread, work_tree: &Path) -> Option<(String, bool, String)> {
@@ -92,7 +124,14 @@ fn run_resume(thread: &Thread, work_tree: &Path) -> Option<(String, bool, String
         "resume",
     )?;
     let env = script_env(thread, work_tree);
-    let (ok, out) = crate::infra::worktree_setup::run(&argv, work_tree, &env, std::time::Duration::from_mins(20));
+    let (ok, out) = crate::infra::worktree_setup::run(
+        &argv,
+        work_tree,
+        &env,
+        (std::time::Duration::from_mins(20), &|program| {
+            std::process::Command::new(program)
+        }),
+    );
 
     Some((label, ok, out))
 }

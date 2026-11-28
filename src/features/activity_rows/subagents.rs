@@ -92,16 +92,6 @@ fn append_orphans<'subs>(running: &[&'subs Sub], out: &mut Vec<(&'subs Sub, usiz
     }
 }
 
-fn took(start: u64) -> String {
-    let secs = crate::engine::now_ms().saturating_sub(start) / 1000;
-
-    if secs >= 60 {
-        format!("{}m{:02}s", secs / 60, secs % 60)
-    } else {
-        format!("{secs}s")
-    }
-}
-
 impl Subagents {
     /// Running subagents shown: their row animates.
     pub(crate) fn active(subs: &[Sub]) -> bool {
@@ -369,7 +359,7 @@ fn lines_subagents(subagents: &mut Subagents, subs: &[Sub], width: usize) -> Vec
             tags.push("background".into());
         }
 
-        tags.push(took(subagent.start));
+        tags.push(super::took(subagent.start));
         let tail = format!(" · {}", tags.join(" · "));
 
         description = super::popup::truncate(description, width.saturating_sub(tail.chars().count()));

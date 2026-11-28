@@ -17,6 +17,7 @@ order: 1                    # tab order
 caption: EVA fixes the bug  # text below the video
 ctx: EVA=64000, HAL=24000  # context tokens per agent at the start (default 30000)
 font: 26                    # px per cell row (default 17: about 190 columns; 26: about 120)
+cmd: env PS1='$ ' sh        # start in a shell, the keys type `codehead` (default: codehead itself)
 ---
 ```
 

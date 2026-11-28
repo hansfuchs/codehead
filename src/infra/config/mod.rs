@@ -54,7 +54,8 @@ pub(crate) struct File {
     pub container_image: Option<String>,
     /// Sandboxed network: `on` (default) or `allow` (only the hosts of `network_allow`).
     pub network: Option<String>,
-    /// Hosts of `network = "allow"`, space or comma separated (`crates.io *.npmjs.org`).
+    /// Hosts of `network = "allow"`, space or comma separated (`crates.io *.npmjs.org`,
+    /// `localhost:4000`: that port only).
     pub network_allow: Option<String>,
     /// What agents get outside their thread's checkouts: `open` (default: read + write),
     /// `read` (read only) or `private` (other repos hidden).
@@ -65,6 +66,9 @@ pub(crate) struct File {
     pub sandbox_read: Option<String>,
     /// More paths 0 sandboxed agent reads, space separated.
     pub sandbox_deny: Option<String>,
+    /// Paths a worktree's setup script reads in its sandbox (`.env` of the main checkout),
+    /// space separated; relative: to the main checkout. Default: none.
+    pub setup_read: Option<String>,
     /// `[keys] menu`: the menu key (ctrl+p, on every screen).
     pub menu_key: Option<String>,
     /// `[keys] command`: the char that opens the command dropdown (`>`).
@@ -148,7 +152,7 @@ fn get() -> File {
 }
 
 /// The plain keys of a settings file (the tables: colors, aliases, harness).
-const PLAIN_KEYS: [&str; 32] = [
+const PLAIN_KEYS: [&str; 33] = [
     "notes",
     "home",
     "device",
@@ -177,6 +181,7 @@ const PLAIN_KEYS: [&str; 32] = [
     "sandbox_write",
     "sandbox_read",
     "sandbox_deny",
+    "setup_read",
     "container_image",
     "keys.menu",
     "keys.command",

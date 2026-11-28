@@ -128,6 +128,9 @@ pub(crate) use spawn_paths::*;
 mod spawn_render;
 pub(crate) use spawn_render::*;
 
+mod spawn_play;
+pub(crate) use spawn_play::{SPAWN_AT, SPAWN_H, SPAWN_W, Spawn};
+
 #[cfg(test)]
 impl Family {
     fn names(self) -> [&'static str; 5] {

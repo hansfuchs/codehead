@@ -97,7 +97,8 @@ pub(super) fn codex(harness: &Harness, model: Option<&str>, ask: &Ask) -> Result
     if let Some(schema) = ask.schema {
         let file = tmp.join("schema.json");
 
-        std::fs::write(&file, schema.to_string()).map_err(|error| format!("codex: {error}"))?;
+        crate::infra::agent_files::write_inside(&tmp, "schema.json", schema.to_string().as_bytes())
+            .map_err(|error| format!("codex: {error}"))?;
         command.arg("--output-schema").arg(file);
     }
 
@@ -110,7 +111,9 @@ pub(super) fn codex(harness: &Harness, model: Option<&str>, ask: &Ask) -> Result
     let prompt = format!("{}\n\n{}", ask.system, ask.prompt);
     let status = crate::infra::process::run(command, Some(prompt.as_bytes()), TIMEOUT)
         .map_err(|error| format!("codex: {error}"));
-    let text = std::fs::read_to_string(&last).unwrap_or_default();
+
+    // the sandboxed codex wrote TMP: a link there never reads a hidden file into the answer
+    let text = crate::infra::agent_files::read_text(&tmp, "last.txt").unwrap_or_default();
     let status = status?;
 
     if !status.success() && text.trim().is_empty() {

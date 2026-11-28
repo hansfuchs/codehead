@@ -79,3 +79,32 @@ fn ledger_survives_a_roundtrip_through_update() {
     assert_eq!(loaded.run(Kind::Lint).unwrap().state, State::Fail);
     assert!(!loaded.is_running());
 }
+
+/// A red repro with failed tests counted reproduces; red with 0 counted did not build there.
+#[test]
+fn repro_badges_tell_a_failed_test_from_a_failed_build() {
+    let repro = |failed: Option<u64>, state: State| Ledger {
+        repro: Some(Run {
+            failed,
+            ..run(Kind::Test, state)
+        }),
+        ..Ledger::default()
+    };
+
+    assert_eq!(repro(Some(1), State::Fail).row(), "repro ✓");
+    assert_eq!(repro(None, State::Fail).row(), "repro ? (0 test ran on base)");
+    assert_eq!(repro(Some(0), State::Pass).row(), "repro ✗ (pass on base)");
+}
+
+#[test]
+fn skipped_tests_show_their_count_and_the_first_reason() {
+    let run = Run {
+        passed: Some(12),
+        skips: vec!["0 bwrap here".into(), "0 bwrap here".into()],
+        ..run(Kind::Test, State::Pass)
+    };
+
+    let badge = run.badge();
+
+    assert_eq!(badge, "tests ✓ 12 (2 skipped: 0 bwrap here)");
+}

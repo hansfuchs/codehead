@@ -34,13 +34,18 @@ notify = "9"
 
 [dev-dependencies]
 proc-macro2 = { version = "1", features = ["span-locations"] }
+quote = "1"
 syn = { version = "2", features = ["full", "visit"] }
+
+# the dependencies without debug info: a smaller dev binary (345 → 143 MB), a faster link
+[profile.dev.package."*"]
+debug = false
 
 [profile.release]
 strip = true
-# 1 unit, thin LTO: a smaller, faster binary (the release build takes longer)
+# thin LTO over 16 units: a build after a change 35 s, not 190 s (1 unit), the binary 8 % larger
 lto = "thin"
-codegen-units = 1
+codegen-units = 16
 
 # hyperpolyglot 0.1.7 with `pub mod detectors` (classify a paste without a file)
 [patch.crates-io]

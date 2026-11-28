@@ -160,11 +160,12 @@ pub(crate) fn untracked(dir: &Path, path: &str) -> FileDiff {
     let mut file = FileDiff::new(path.to_string());
 
     file.status = Status::New;
-    let full = dir.join(path);
-    let big = std::fs::metadata(&full).map_or(true, |metadata| metadata.len() > MAX_FILE);
 
-    match (big, std::fs::read(&full)) {
-        (false, Ok(bytes)) if !bytes.contains(&0) => {
+    // the agent shapes the worktree: a link or a FIFO shows as binary, 0 read through it
+    let read = crate::infra::agent_files::read_capped(dir, path, MAX_FILE + 1);
+
+    match read {
+        Some(bytes) if bytes.len() as u64 <= MAX_FILE && !bytes.contains(&0) => {
             let text = String::from_utf8_lossy(&bytes);
             let lines: Vec<DLine> = text
                 .lines()

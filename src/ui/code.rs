@@ -59,14 +59,22 @@ fn syntaxes() -> &'static SyntaxSet {
     SET.get_or_init(two_face::syntax::extra_newlines)
 }
 
+/// The syntax colors that fit the scheme: warm ones on a warm base (ember, amber), else cool ones.
 fn theme() -> &'static Theme {
-    static THEME: OnceLock<Theme> = OnceLock::new();
+    static THEMES: OnceLock<[Theme; 2]> = OnceLock::new();
 
-    THEME.get_or_init(|| {
-        two_face::theme::extra()
-            .get(two_face::theme::EmbeddedThemeName::Base16OceanDark)
-            .clone()
-    })
+    let themes = THEMES.get_or_init(|| {
+        let extra = two_face::theme::extra();
+
+        [
+            extra.get(two_face::theme::EmbeddedThemeName::Base16OceanDark).clone(),
+            extra.get(two_face::theme::EmbeddedThemeName::GruvboxDark).clone(),
+        ]
+    });
+
+    let (red, _, blue) = crate::ui::theme::rgb(crate::ui::theme::pal().base);
+
+    &themes[usize::from(red > blue)]
 }
 
 fn token(language: &str) -> &str {

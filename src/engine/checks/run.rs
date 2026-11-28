@@ -16,6 +16,17 @@ const OUTPUT_MAX: usize = 2 * 1024 * 1024;
 /// Max. markers per command: a broken build names every file.
 const MARKERS_MAX: usize = 200;
 
+/// The file a check's tests append 1 line per skipped test to (why): a skip passes in the
+/// runner's counts, the ledger names it (`skip_unsandboxed`).
+pub(crate) const SKIPS_ENV: &str = "CODEHEAD_SKIPS";
+
+/// Max. skip lines kept per command.
+const SKIPS_MAX: usize = 50;
+
+/// Max. bytes of the skip file read, max. chars kept per skip line.
+const SKIPS_BYTES: u64 = 64 * 1024;
+const SKIP_CHARS: usize = 200;
+
 #[derive(Debug, Default)]
 pub(crate) struct Output {
     /// None: killed (timeout, signal) or never started.
@@ -23,6 +34,10 @@ pub(crate) struct Output {
     pub text: String,
     pub seconds: f64,
     pub timed_out: bool,
+    /// Tests that skipped themselves: why, 1 line each (`SKIPS_ENV`), at most `SKIPS_MAX`.
+    pub skips: Vec<String>,
+    /// Every skip line of the file (`skips` keeps the first `SKIPS_MAX`).
+    pub skipped: u64,
 }
 
 impl Output {
@@ -33,10 +48,57 @@ impl Output {
 
 /// LINE in DIR via `sh -c`, at most TIMEOUT. Err: it did not start.
 pub(crate) fn shell(dir: &Path, line: &str, timeout: Duration) -> Result<Output, String> {
-    let mut command = low_priority(dir, "sh");
+    let skips = skips_dir()?;
+    let mut command = low_priority_in(dir, &[dir.to_path_buf(), skips.clone()], "sh");
 
-    command.arg("-c").arg(line);
-    collect_command(command, line, timeout)
+    command.arg("-c").arg(line).env(SKIPS_ENV, skips.join("skips"));
+
+    let output = collect_command(command, line, timeout).map(|output| {
+        let (kept, skipped) = read_skips(&skips);
+
+        Output {
+            skips: kept,
+            skipped,
+            ..output
+        }
+    });
+
+    let _ = std::fs::remove_dir_all(&skips);
+
+    output
+}
+
+/// A new dir of its own per check command, writable in the sandbox, for `SKIPS_ENV`. `/tmp` is
+/// the agents' too: a random name, made new (a planted dir or symlink there: Err), owner only.
+fn skips_dir() -> Result<std::path::PathBuf, String> {
+    use std::os::unix::fs::DirBuilderExt;
+
+    // temp dir: the check's sandbox writes it, the run dir stays hidden from it; a random name,
+    // made new (0 planted dir taken)
+    let dir = std::env::temp_dir().join(format!("codehead-skips-{}", crate::engine::new_id()));
+
+    std::fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&dir)
+        .map_err(|error| format!("{}: {error}", dir.display()))?;
+
+    Ok(dir)
+}
+
+/// The skip lines of the check's skip file in DIR (0 file: 0 skip): the first `SKIPS_MAX`, and
+/// how many there were. A regular file only: the check wrote it, a symlink never reads.
+fn read_skips(dir: &Path) -> (Vec<String>, u64) {
+    let bytes = crate::infra::agent_files::read_capped(dir, "skips", SKIPS_BYTES).unwrap_or_default();
+    let text = String::from_utf8_lossy(&bytes);
+    let lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
+    let skipped = lines.clone().count() as u64;
+
+    let kept = lines
+        .take(SKIPS_MAX)
+        .map(|line| line.chars().take(SKIP_CHARS).collect())
+        .collect();
+
+    (kept, skipped)
 }
 
 /// PROGRAM in DIR at the lowest priority (`nice -n 19`, + `ionice -c 3` on Linux), in the OS
@@ -45,9 +107,9 @@ pub(crate) fn low_priority(dir: &Path, program: &str) -> Command {
     low_priority_in(dir, std::slice::from_ref(&dir.to_path_buf()), program)
 }
 
-/// `low_priority` in DIR, writing only in WRITES (`sandbox_policy::for_checks`).
+/// `low_priority` in DIR, writing only in WRITES (`sandbox::for_checks`).
 pub(crate) fn low_priority_in(dir: &Path, writes: &[std::path::PathBuf], program: &str) -> Command {
-    let mut command = match crate::engine::sandbox_policy::for_checks(dir, writes) {
+    let mut command = match crate::engine::sandbox::for_checks(dir, writes) {
         Ok(Some((backend, policy))) => {
             crate::infra::sandbox::command(&backend, &policy, "nice", dir, &crate::engine::build::agent_exe())
         }
@@ -103,6 +165,8 @@ pub(crate) fn collect_command(command: Command, name: &str, timeout: Duration) -
         text,
         seconds: started.elapsed().as_secs_f64(),
         timed_out,
+        skips: Vec::new(),
+        skipped: 0,
     })
 }
 

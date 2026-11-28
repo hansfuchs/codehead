@@ -277,10 +277,7 @@ const SETUP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
 
 impl Conn {
     pub(crate) fn prompt(&self, text: &str) -> Result<(), String> {
-        let mut state = self.0.lock().map_err(|error| error.to_string())?;
-
-        state.queue.push_back(text.to_string());
-        state.pump()
+        super::rpc_transport::prompt(&self.0, text)
     }
 
     /// Answer ask ID with the option OPTION (an option id), else the 1st option of KINDS.
@@ -384,8 +381,20 @@ impl super::rpc_transport::Protocol for State {
         self.dead
     }
 
-    fn exit(&mut self, stderr: &Mutex<Vec<String>>, why: &str) {
-        State::exit(self, stderr, why);
+    fn dead(&mut self) -> &mut bool {
+        &mut self.dead
+    }
+
+    fn pid(&self) -> u32 {
+        self.pid
+    }
+
+    fn queue(&mut self) -> &mut VecDeque<String> {
+        &mut self.queue
+    }
+
+    fn pump(&mut self) -> Result<(), String> {
+        State::pump(self)
     }
 
     fn out(&self, output: Out) {

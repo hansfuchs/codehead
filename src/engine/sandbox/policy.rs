@@ -6,17 +6,16 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use super::sandbox_paths::{
+use super::paths::{
     AUTOSTART, BUILT_LATER, CACHES, HARNESS_CREDENTIALS, HARNESS_PROGRAMS, JUDGED, PROGRAMS, RUNS_LATER,
 };
 use crate::domain::sandbox_access::{Access, Level, Template};
 use crate::infra::sandbox::{Backend, Network, Policy, Tier};
 
-pub(crate) use super::sandbox_git::git_dirs;
-use super::sandbox_git::{ensure_guarded, git_guard, is_shared, submodule_guards};
-use super::sandbox_home::{claude_scripts, codex_home_programs, ensure_caches};
-pub(crate) use super::sandbox_network::open_proxy_port;
-use super::sandbox_network::{network, published};
+use super::git::git_dirs;
+use super::git::{ensure_guarded, git_guard, is_shared, submodule_guards};
+use super::home::{claude_scripts, codex_home_programs, ensure_caches};
+use super::network::{network, published};
 
 /// What the policy of a thread's harness is built from.
 #[derive(Clone, Debug, Default)]
@@ -38,6 +37,8 @@ pub(crate) struct Inputs {
     /// The owner's access of the thread (`sandbox_access::effective`).
     pub access: Access,
     pub network: Network,
+    /// The tools proxy's socket (`Policy::tools`).
+    pub tools: Option<PathBuf>,
     /// The owner's session sockets and codehead's keys (`engine::auth`): hidden.
     pub session: Vec<PathBuf>,
     /// codehead's run dir (the host sockets): read only, also inside a hidden session dir.
@@ -97,6 +98,8 @@ pub(crate) fn build(inputs: &Inputs) -> Policy {
         read.push(socket.clone());
     }
 
+    read.extend(inputs.tools.iter().cloned());
+
     let mut policy = Policy {
         write,
         hide,
@@ -104,6 +107,7 @@ pub(crate) fn build(inputs: &Inputs) -> Policy {
         protect,
         layered: under_home(&BUILT_LATER),
         network: inputs.network.clone(),
+        tools: inputs.tools.clone(),
         publish: None,
     };
 
@@ -127,7 +131,7 @@ fn hidden(inputs: &Inputs) -> Vec<PathBuf> {
 
     hide.extend(env_files(inputs));
     hide.extend(inputs.session.iter().cloned());
-    hide.extend(super::sandbox_home::home_secrets(home, &keep));
+    hide.extend(super::home::home_secrets(home, &keep));
     hide.extend(
         HARNESS_CREDENTIALS
             .iter()
@@ -136,9 +140,10 @@ fn hidden(inputs: &Inputs) -> Vec<PathBuf> {
     );
 
     hide.extend(
-        inputs.run.iter().flat_map(|run| {
-            [super::sandbox_network::PROXIES, super::sandbox_network::PORTS].map(|name| run.join(name))
-        }),
+        inputs
+            .run
+            .iter()
+            .flat_map(|run| [super::network::PROXIES, super::network::PORTS].map(|name| run.join(name))),
     );
 
     hide
@@ -174,8 +179,14 @@ fn repo_guards(inputs: &Inputs) -> Vec<PathBuf> {
 
     for common in shared {
         // remote-tracking refs: the Changes view, the checks and a new thread's base read
-        // `origin/*` (fetch, pull and push run in the host: the agent never writes them)
-        protect.extend([common.join("refs/remotes"), common.join(super::sandbox_git::ALTERNATES)]);
+        // `origin/*` (fetch, pull and push run in the host: the agent never writes them). Git
+        // packs refs into `packed-refs`: a line there moves `origin/main` as well (the agent's
+        // commits write loose refs; deleting a packed branch fails for it)
+        protect.extend([
+            common.join("refs/remotes"),
+            common.join("packed-refs"),
+            common.join(super::git::ALTERNATES),
+        ]);
 
         // the hooks dir host-side git runs: a `core.hooksPath` may name one in a written place
         // (`.husky` of the main checkout under `open`, `~/.githooks`)
@@ -205,7 +216,8 @@ fn repo_guards(inputs: &Inputs) -> Vec<PathBuf> {
 }
 
 /// The hooks dir host-side git runs for each of CHECKOUTS (COMMON: the shared git dir), and its
-/// parent when that lies in a checkout: husky's `.husky/_` runs `.husky/<hook>`.
+/// parent when that lies in a checkout: husky's `.husky/_` runs `.husky/<hook>`. Never COMMON
+/// itself (the default `.git/hooks`): git writes its own dir, its programs are guarded one by one.
 fn hooks_dirs(checkouts: &[PathBuf], common: &Path) -> Vec<PathBuf> {
     let inside = |dir: &Path| {
         checkouts
@@ -220,7 +232,7 @@ fn hooks_dirs(checkouts: &[PathBuf], common: &Path) -> Vec<PathBuf> {
     let parents: Vec<PathBuf> = hooks
         .iter()
         .filter_map(|dir| dir.parent())
-        .filter(|parent| inside(parent))
+        .filter(|parent| inside(parent) && *parent != common)
         .map(Path::to_path_buf)
         .collect();
 
@@ -254,26 +266,31 @@ fn apply_rules(access: &Access, policy: &mut Policy) {
 }
 
 /// The hidden session paths and the read-only run dir of a sandbox (`Inputs::session`, `run`).
-fn session_paths() -> (Vec<PathBuf>, Vec<PathBuf>) {
+pub(super) fn session_paths() -> (Vec<PathBuf>, Vec<PathBuf>) {
     let mut session = crate::infra::sandbox::session_sockets();
 
-    if let Ok(keys) = super::auth::ensure_keys_dir() {
+    if let Ok(keys) = crate::engine::auth::ensure_keys_dir() {
         session.push(keys);
     }
 
     // the scratch dirs: another thread's side-job answer, a check's report
-    session.push(super::run_dir().join(crate::infra::paths::SCRATCH));
+    session.push(crate::engine::run_dir().join(crate::infra::paths::SCRATCH));
 
-    (session, vec![super::run_dir()])
+    // codehead's own temp files: the owner's prompt, other threads' index copies and setup logs
+    if let Ok(host) = crate::engine::ensure_host_temp_dir() {
+        session.push(host);
+    }
+
+    (session, vec![crate::engine::run_dir()])
 }
 
 /// codehead's own files: the settings, the agents, flows, thread records, the shims.
 pub(crate) fn codehead_files() -> Vec<PathBuf> {
     let mut files = vec![
         crate::infra::config::path(),
-        super::config_dir(),
-        super::shared_dir(),
-        super::data_dir(),
+        crate::engine::config_dir(),
+        crate::engine::shared_dir(),
+        crate::engine::data_dir(),
     ];
 
     files.dedup();
@@ -367,7 +384,10 @@ pub(crate) fn other_repos(thread: &str) -> Vec<PathBuf> {
     let home_repo = crate::infra::config::home_repo().and_then(|path| real(&path));
     let mut repos: Vec<PathBuf> = crate::infra::home::repos().into_iter().map(|repo| repo.path).collect();
 
-    for other in super::store::all().into_iter().filter(|other| other.id != thread) {
+    for other in crate::engine::store::all()
+        .into_iter()
+        .filter(|other| other.id != thread)
+    {
         repos.extend(crate::domain::threads::repo_root(Path::new(&other.dir)));
     }
 
@@ -381,12 +401,12 @@ pub(crate) fn other_repos(thread: &str) -> Vec<PathBuf> {
 /// The sandbox of SPEC's harness HARNESS: None when off or 0 sandbox on this machine (the card
 /// says so).
 pub(crate) fn of(
-    spec: &super::harness::Spec,
+    spec: &crate::engine::harness::Spec,
     harness: &crate::engine::harnesses::Harness,
 ) -> Option<(Backend, Policy)> {
     let settings = crate::infra::config::sandbox();
-    let thread = super::store::load(spec.thread);
-    let tier = super::remote::tier_of(thread.as_ref());
+    let thread = crate::engine::store::load(spec.thread);
+    let tier = crate::engine::remote::tier_of(thread.as_ref());
 
     if tier == Tier::Off || spec.agent.sandbox.as_deref() == Some("off") {
         return None;
@@ -410,6 +430,7 @@ pub(crate) fn of(
     let (session, run) = session_paths();
     let state = state_dirs(&home, harness);
     let network = network(&backend, spec.thread, &settings);
+    let tools = super::network::tools(&backend, spec.thread, &settings);
     let repo = thread.as_ref().and_then(crate::domain::threads::repo_of_thread_store);
 
     // a thread and its sub-threads share 1 port block: 1 ports dir per family
@@ -423,13 +444,14 @@ pub(crate) fn of(
         git_dirs,
         state,
         others: other_repos(spec.thread),
-        worktrees: super::data_dir().join("worktrees"),
+        worktrees: crate::engine::data_dir().join("worktrees"),
         codehead: codehead_files(),
         access: crate::domain::sandbox_access::effective(
             &crate::domain::sandbox_access::defaults_in(&settings, repo.as_deref()),
             &own,
         ),
         network,
+        tools,
         session,
         run,
     };
@@ -449,7 +471,7 @@ pub(crate) fn of(
 /// `container_image` setting. None: 0 docker / podman, or the build failed (the card says so).
 fn container_of(
     dir: &Path,
-    thread: Option<&super::store::Thread>,
+    thread: Option<&crate::engine::store::Thread>,
 ) -> Option<crate::infra::sandbox::container::Container> {
     use crate::infra::sandbox::container;
 
@@ -462,77 +484,8 @@ fn container_of(
     Some(container::Container { engine, image })
 }
 
-/// The sandbox of the checks codehead runs in DIR (the ledger, the benches): writes in WRITES
-/// (DIR; a bench: its 2 sides and its output dir), temp and caches, reads the rest (template
-/// `read`, the owner's rules on top); secrets hidden; the network of the agents (a test run
-/// fetches; strict: through the proxy). Their git (a `.git` dir or file, the shared git dir)
-/// stays read only: a check is the agent's code, a moved ref or a hook there would reach the
-/// owner's next git call. Ok(None): off. Err: on, but 0 OS sandbox here (the agent wrote the
-/// checks: they never run unsandboxed).
-pub(crate) fn for_checks(dir: &Path, writes: &[PathBuf]) -> Result<Option<(Backend, Policy)>, String> {
-    read_only(dir, writes, Vec::new())
-}
-
-/// The sandbox of a side job (a review, a commit message) of HARNESS in DIR: the checks' with 0
-/// write in DIR (WRITES only: its answer file), the harness's state written. The agent wrote
-/// DIR: a project plugin or hook there (`.opencode/plugin`, `opencode.json`) runs when the
-/// harness starts.
-pub(crate) fn for_side_job(
-    dir: &Path,
-    harness: &crate::engine::harnesses::Harness,
-    writes: &[PathBuf],
-) -> Result<Option<(Backend, Policy)>, String> {
-    read_only(dir, writes, state_dirs(&crate::infra::config::home(), harness))
-}
-
-/// The `read` template in DIR: writes in WRITES and STATE, temp and caches (`for_checks`).
-fn read_only(dir: &Path, writes: &[PathBuf], state: Vec<PathBuf>) -> Result<Option<(Backend, Policy)>, String> {
-    let settings = crate::infra::config::sandbox();
-
-    if settings.tier == "off" {
-        return Ok(None);
-    }
-
-    // tests: the checks' own logic, also where bwrap is there but cannot start (inside another
-    // sandbox); the sandbox proofs run on their own (`sandbox_policy_tests`)
-    if cfg!(test) {
-        return Ok(None);
-    }
-
-    let backend = crate::infra::sandbox::backend()?;
-
-    let network = network(&backend, "checks", &settings);
-    let (session, run) = session_paths();
-    let inputs = Inputs {
-        home: crate::infra::config::home(),
-        git_dirs: Vec::new(),
-        checkouts: writes.to_vec(),
-        state,
-        others: Vec::new(),
-        worktrees: super::data_dir().join("worktrees"),
-        codehead: codehead_files(),
-        access: crate::domain::sandbox_access::effective(
-            &crate::domain::sandbox_access::defaults_in(&settings, crate::domain::threads::repo_root(dir).as_deref()),
-            &Access {
-                template: Some(Template::Read),
-                rules: Vec::new(),
-            },
-        ),
-        network,
-        session,
-        run,
-    };
-    let mut policy = build(&inputs);
-
-    policy
-        .protect
-        .extend(writes.iter().map(|checkout| checkout.join(".git")));
-
-    Ok(Some((backend, policy)))
-}
-
 /// HARNESS's state dirs under HOME, made when missing (a file: only when there).
-fn state_dirs(home: &Path, harness: &crate::engine::harnesses::Harness) -> Vec<PathBuf> {
+pub(super) fn state_dirs(home: &Path, harness: &crate::engine::harnesses::Harness) -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = harness.state.iter().map(|name| home.join(name)).collect();
 
     if harness.name == "codex"

@@ -19,6 +19,9 @@ use serde::{Deserialize, Serialize};
 
 use super::{now_ms, store, write_atomic};
 
+mod diff_files;
+use diff_files::{File, files};
+
 /// What an agent gets told (setting `edits`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Mode {
@@ -123,7 +126,7 @@ pub(crate) fn tree(dir: &Path) -> Option<String> {
 
     // 1 name per call: 2 calls in 1 ms (threads, tests) never share a temp index
     let sequence = NEXT_INDEX.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let tmp = std::env::temp_dir().join(format!("codehead-index-{}-{}-{sequence}", std::process::id(), now_ms()));
+    let tmp = crate::engine::host_temp(&format!("index-{}-{}-{sequence}", std::process::id(), now_ms())).ok()?;
 
     // a copy of the real index: its stat cache spares hashing unchanged files. With the real
     // index's mtime: git hashes again each entry not older than its index ("racily clean"); a
@@ -137,15 +140,12 @@ pub(crate) fn tree(dir: &Path) -> Option<String> {
 
 /// The index REAL as TMP, with REAL's mtime.
 fn copy_index(real: &Path, tmp: &Path) {
-    let Ok(modified) = std::fs::metadata(real).and_then(|meta| meta.modified()) else {
+    // the agent writes its git dir: 0 link followed into a hidden file (`copy_out`)
+    let (Some(git_dir), Some(name)) = (real.parent(), real.file_name().and_then(|name| name.to_str())) else {
         return;
     };
 
-    if std::fs::copy(real, tmp).is_ok()
-        && let Ok(file) = std::fs::File::options().write(true).open(tmp)
-    {
-        let _ = file.set_modified(modified);
-    }
+    let _ = crate::infra::agent_files::copy_out(git_dir, name, tmp);
 }
 
 /// A new turn of AGENT starts in DIR (`OTHERS_BUSY`: another agent is mid-turn). Records the
@@ -267,76 +267,6 @@ fn trim(state: &mut State) {
 
     if count > MAX_LOG {
         state.log.drain(..count - MAX_LOG);
-    }
-}
-
-/// A file in a change: path, lines added, removed, new-side line ranges, new / deleted.
-#[derive(Clone, Debug, Default, PartialEq)]
-struct File {
-    path: String,
-    add: usize,
-    del: usize,
-    ranges: Vec<(usize, usize)>,
-    new: bool,
-    gone: bool,
-}
-
-impl File {
-    fn label(&self) -> String {
-        let mut text = self.path.clone();
-
-        if !self.new && !self.gone && !self.ranges.is_empty() {
-            let mut ranges: Vec<String> = self.ranges.iter().take(MAX_RANGES).map(range_label).collect();
-
-            append_range_remainder(&mut ranges, self);
-
-            text.push(':');
-            text.push_str(&ranges.join(", "));
-        }
-
-        let tag = if self.new {
-            " (new)".to_string()
-        } else if self.gone {
-            " (deleted)".to_string()
-        } else {
-            format!(" (+{} −{})", self.add, self.del)
-        };
-
-        text + &tag
-    }
-}
-
-/// Files of `git diff -U0 -w` output DIFF (whitespace-only changes left out).
-fn files(diff: &str) -> Vec<File> {
-    let mut out: Vec<File> = Vec::new();
-    let mut old: Option<String> = None;
-
-    for line in diff.lines() {
-        if let Some(path) = line.strip_prefix("--- ") {
-            old = (path != "/dev/null").then(|| path.trim_start_matches("a/").to_string());
-        } else if let Some(path) = line.strip_prefix("+++ ") {
-            let file = diff_file(path, old.as_deref());
-
-            out.push(file);
-        } else if let Some(hunk) = line.strip_prefix("@@ ")
-            && let Some(file) = out.last_mut()
-        {
-            append_range(file, hunk);
-        } else if line.starts_with('+') {
-            count_added_line(&mut out);
-        } else if line.starts_with('-')
-            && let Some(file) = out.last_mut()
-        {
-            file.del += 1;
-        }
-    }
-
-    out
-}
-
-fn count_added_line(out: &mut [File]) {
-    if let Some(file) = out.last_mut() {
-        file.add += 1;
     }
 }
 
@@ -502,58 +432,6 @@ fn append_diff_lines(text: &mut String, lines: &[String]) {
 #[cfg(test)]
 #[path = "edits_tests.rs"]
 mod tests;
-
-fn append_range_remainder(labels: &mut Vec<String>, file: &File) {
-    if file.ranges.len() > MAX_RANGES {
-        labels.push("…".into());
-    }
-}
-
-fn range_label(&(start, end): &(usize, usize)) -> String {
-    if start == end {
-        start.to_string()
-    } else {
-        format!("{start}-{end}")
-    }
-}
-
-// `@@ -a,b +c,d @@`: new side c..c+d-1 (d 0: lines removed after c)
-fn append_range(file: &mut File, hunk: &str) {
-    let Some(new) = hunk.split(' ').find(|side| side.starts_with('+')) else {
-        return;
-    };
-
-    let mut numbers = new[1..].split(',');
-    let first: usize = numbers.next().and_then(|number| number.parse().ok()).unwrap_or(0);
-    let len: usize = numbers.next().and_then(|number| number.parse().ok()).unwrap_or(1);
-
-    let (start, end) = if len == 0 {
-        (first.max(1), first.max(1))
-    } else {
-        (first, first + len - 1)
-    };
-
-    match file.ranges.last_mut() {
-        Some(last) if start <= last.1 + 1 => last.1 = last.1.max(end),
-        _ => file.ranges.push((start, end)),
-    }
-}
-
-fn diff_file(path: &str, old: Option<&str>) -> File {
-    if path == "/dev/null" {
-        File {
-            path: old.unwrap_or_default().to_string(),
-            gone: true,
-            ..File::default()
-        }
-    } else {
-        File {
-            path: path.trim_start_matches("b/").to_string(),
-            new: old.is_none(),
-            ..File::default()
-        }
-    }
-}
 
 fn change_diffs(dir: &Path, changes: &[&Change]) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();

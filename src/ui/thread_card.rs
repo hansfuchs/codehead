@@ -91,6 +91,8 @@ pub(crate) fn draw_card(
 
     let mut status = card_status(card, tick);
 
+    append_leftover(card, &mut status);
+
     if age {
         append_age(card, width, &mut status);
     }
@@ -187,6 +189,18 @@ fn card_status(card: &Card, tick: usize) -> Vec<Span<'static>> {
         vec![Span::styled("◦ ended", theme::muted())]
     } else {
         vec![Span::styled("◦ idle", theme::muted())]
+    }
+}
+
+/// `· 2 processes left`: what its ended agents left running.
+fn append_leftover(card: &Card, status: &mut Vec<Span<'static>>) {
+    let noun = if card.leftover == 1 { "process" } else { "processes" };
+
+    if card.leftover > 0 && !card.archived() {
+        status.push(Span::styled(
+            format!(" · {} {noun} left", card.leftover),
+            theme::fg(theme::pal().caution()),
+        ));
     }
 }
 

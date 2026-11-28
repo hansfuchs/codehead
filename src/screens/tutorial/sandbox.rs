@@ -163,17 +163,20 @@ pub(super) fn style_path(root: &Path) -> PathBuf {
 
 /// The sandbox of the tutorial process PID.
 pub(super) fn sandbox_root(pid: u32) -> PathBuf {
+    // temp dir: made new, mode 0700 (`view::run`), a planted one stops the tutorial
     std::env::temp_dir().join(format!("codehead-tutorial-{pid}"))
 }
 
 /// The host sockets of the tutorial process PID: short (a socket path holds max. 104 bytes).
 pub(super) fn run_dir(pid: u32) -> PathBuf {
+    // temp dir: sockets only; `ensure_run_dir` makes it 0700 and checks owner and mode
     PathBuf::from(format!("/tmp/codehead-tutorial-{pid}"))
 }
 
 /// Sandboxes of tutorials whose process is gone (a kill, a crash): their hosts stopped, the
 /// dirs deleted.
 pub(super) fn sweep() {
+    // temp dir: dead tutorials' dirs, 0 file written
     for base in [std::env::temp_dir(), PathBuf::from("/tmp")] {
         sweep_dir(&base);
     }

@@ -135,17 +135,6 @@ fn file_rows(rows: &mut Vec<Row>, i: usize, file: &FileDiff, side: bool, view: &
     rows.push(Row::new(Body::Foot, i, None));
 }
 
-/// The removed lines from OFFSET of LINES and the added ones right after them: 1 change.
-pub(super) fn change_run(lines: &[super::DLine], offset: usize) -> (usize, usize) {
-    let removed = lines[offset..].iter().take_while(|line| line.kind == Kind::Del).count();
-    let added = lines[offset + removed..]
-        .iter()
-        .take_while(|line| line.kind == Kind::Add)
-        .count();
-
-    (removed, added)
-}
-
 fn side_rows(rows: &mut Vec<Row>, i: usize, hunk_index: usize, lines: &[super::DLine], mut offset: usize) {
     while offset < lines.len() {
         if lines[offset].kind == Kind::Ctx {
@@ -158,7 +147,7 @@ fn side_rows(rows: &mut Vec<Row>, i: usize, hunk_index: usize, lines: &[super::D
             continue;
         }
 
-        let (removed, added) = change_run(lines, offset);
+        let (removed, added) = crate::ui::diff_paint::change_run(lines, offset);
 
         for j in 0..removed.max(added) {
             let (old_index, new_index) = (

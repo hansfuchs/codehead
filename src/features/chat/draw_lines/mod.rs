@@ -3,10 +3,26 @@ use super::prefix::{Checkpoint, State};
 use super::{
     Attachment, Call, Color, Colors, Drawn, Fold, HashMap, Hit, Item, Line, Picker, Row, Span, Style, Thoughts, Thread,
     UnicodeWidthStr, ask_rows, ask_title, attachments, badge, call_summary, clip_row, clock, color_of, edits_row,
-    kid_rows, kid_tag, link_markers, markdown, memo, note_rows, run_summary, run_thought_rows, shell_rows, sub_rows,
-    theme, thought_count, thought_rows, tool_label,
+    kid_rows, kid_tag, kinds, link_markers, markdown, memo, note_rows, run_summary, run_thought_rows, shell_rows,
+    sub_rows, theme, thought_count, thought_rows, tool_label,
 };
 use std::fmt::Write as FormatWrite;
+
+/// The agents' message bodies of a full draw (`memo::warm_markdown`), as `draw_message_lines` lays them out.
+fn line_jobs<'text>(thread: &'text Thread, colors: &Colors, width: usize) -> Vec<memo::Job<'text>> {
+    thread
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Text { agent, text, .. } if !text.trim().is_empty() => Some((
+                text.as_str(),
+                width,
+                vec![Span::styled("│ ", Style::default().fg(color_of(colors, agent)))],
+            )),
+            _ => None,
+        })
+        .collect()
+}
 
 pub(super) fn draw_lines(
     thread: &Thread,
@@ -26,6 +42,10 @@ pub(super) fn draw_lines(
         Some((drawn, State::Lines(agent, minute), from)) => (drawn, agent, minute, from),
         _ => (Drawn::default(), None, String::new(), 0),
     };
+
+    if from == 0 {
+        memo::warm_markdown(line_jobs(thread, colors, width));
+    }
 
     let divider = |drawn: &mut Drawn, color: Color, at: &str| {
         let fill = width.saturating_sub(2 + at.width() + 1);
@@ -228,31 +248,15 @@ fn draw_run_item(
 
     let think = fold.thoughts != Thoughts::Hidden && (shown || fold.thoughts == Thoughts::Open);
     let tbar = [Span::styled("│   ", Style::default().fg(color))];
-    let row_at = drawn.rows.len();
-    let pre = [
-        Span::styled("│ ", Style::default().fg(color)),
-        Span::styled(mark, theme::accent()),
-    ];
     let rest = [Span::styled("│   ", Style::default().fg(color))];
 
-    for (i, row) in markdown::plain(&summary, width, theme::muted(), &pre)
-        .into_iter()
-        .enumerate()
-    {
-        let row = if i == 0 {
-            row
-        } else {
-            Row {
-                line: Line::from([rest.to_vec(), row.line.spans[2..].to_vec()].concat()),
-                ..row
-            }
-        };
-
-        drawn.hits.insert(row_at + i, Hit::Run(key));
-        drawn.rows.push(row);
-    }
+    run_head_rows(drawn, key, calls, &summary, width, (color, mark));
 
     let body_at = drawn.rows.len();
+
+    if !shown {
+        drawn.rows.extend(kinds::peek_rows(layout.thread, calls, width, &rest));
+    }
 
     if think && !shown {
         for calls_before in 0..=calls.len() {
@@ -265,6 +269,42 @@ fn draw_run_item(
     }
 
     drawn.body(body_at, Hit::Run(key));
+}
+
+/// The row of run KEY: bar, MARK, the kind of its work, SUMMARY (wrapped: under the mark).
+fn run_head_rows(
+    drawn: &mut Drawn,
+    key: usize,
+    calls: &[Call],
+    summary: &str,
+    width: usize,
+    (color, mark): (Color, &'static str),
+) {
+    let row_at = drawn.rows.len();
+    let (word, word_style) = kinds::tag(calls);
+    let pre = [
+        Span::styled("│ ", Style::default().fg(color)),
+        Span::styled(mark, theme::accent()),
+        Span::styled(word, word_style),
+    ];
+    let rest = [Span::styled("│   ", Style::default().fg(color))];
+
+    for (i, row) in markdown::plain(summary, width, theme::muted(), &pre)
+        .into_iter()
+        .enumerate()
+    {
+        let row = if i == 0 {
+            row
+        } else {
+            Row {
+                line: Line::from([rest.to_vec(), row.line.spans[3..].to_vec()].concat()),
+                ..row
+            }
+        };
+
+        drawn.hits.insert(row_at + i, Hit::Run(key));
+        drawn.rows.push(row);
+    }
 }
 
 fn draw_run_calls(

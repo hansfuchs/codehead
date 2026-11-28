@@ -169,7 +169,14 @@ fn dir() -> PathBuf {
     crate::engine::data_dir().join("notify")
 }
 
+/// The seen and dismissed marks live in files (tests: in memory only, 0 file of the machine).
+const STORED: bool = !cfg!(test);
+
 fn load_map(name: &str) -> HashMap<String, u64> {
+    if !STORED {
+        return HashMap::new();
+    }
+
     std::fs::read(dir().join(name))
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
@@ -177,7 +184,7 @@ fn load_map(name: &str) -> HashMap<String, u64> {
 }
 
 fn save_map(name: &str, map: &HashMap<String, u64>) {
-    if cfg!(test) {
+    if !STORED {
         return;
     }
 
@@ -189,13 +196,7 @@ fn save_map(name: &str, map: &HashMap<String, u64>) {
 }
 
 fn seen() -> &'static Mutex<HashMap<String, u64>> {
-    SEEN.get_or_init(|| {
-        Mutex::new(if cfg!(test) {
-            HashMap::new()
-        } else {
-            load_map("seen.json")
-        })
-    })
+    SEEN.get_or_init(|| Mutex::new(load_map("seen.json")))
 }
 
 pub(crate) fn version() -> u64 {
@@ -223,13 +224,7 @@ static DISMISSED: OnceLock<Mutex<HashMap<String, u64>>> = OnceLock::new();
 const DISMISSED_KEEP_MS: u64 = 30 * 24 * 3600 * 1000;
 
 fn dismissed() -> &'static Mutex<HashMap<String, u64>> {
-    DISMISSED.get_or_init(|| {
-        Mutex::new(if cfg!(test) {
-            HashMap::new()
-        } else {
-            load_map("dismissed.json")
-        })
-    })
+    DISMISSED.get_or_init(|| Mutex::new(load_map("dismissed.json")))
 }
 
 /// The key of 1 note: its thread, kind, time, comment.

@@ -142,6 +142,52 @@ pub(crate) fn logs(sources: &[Thread]) -> String {
         .join("\n\n")
 }
 
+/// Max. threads 1 `thread_read` search lists.
+const SEARCH_MAX: usize = 10;
+
+/// The other threads of thread ID's repo whose messages match QUERY: 1 line per thread (id,
+/// title, its best message), best first. 0 model call.
+pub(crate) fn search(id: &str, query: &str) -> Result<String, String> {
+    let thread = store::load(id).ok_or_else(|| format!("no thread {id}"))?;
+    let repo = super::threads::repo_of_thread_store(&thread);
+    let others: Vec<Thread> = store::all()
+        .into_iter()
+        .filter(|other| other.id != id && super::threads::repo_of_thread_store(other) == repo)
+        .collect();
+
+    Ok(search_lines(&super::search::load_of(&others), query))
+}
+
+/// The `search` reply of MSGS for QUERY.
+pub(crate) fn search_lines(msgs: &[super::search::Msg], query: &str) -> String {
+    let mut seen: HashSet<&str> = HashSet::new();
+    let mut lines = Vec::new();
+
+    for i in super::search::find(msgs, query) {
+        let message = &msgs[i];
+
+        if lines.len() == SEARCH_MAX || !seen.insert(message.thread.as_str()) {
+            continue;
+        }
+
+        let (snippet, _) = super::search::snippet(message, query, 160);
+
+        lines.push(format!(
+            "- {} · {} · {}: {snippet}",
+            message.thread, message.title, message.from
+        ));
+    }
+
+    if lines.is_empty() {
+        return format!("0 threads of this repo match `{query}`.");
+    }
+
+    format!(
+        "{}\n\nAsk 1 of them: `thread_read` with its `id` and a `question`.",
+        lines.join("\n")
+    )
+}
+
 #[cfg(test)]
 #[path = "lineage_tests.rs"]
 mod tests;

@@ -142,6 +142,7 @@ pub(super) fn chrome(frame: &mut ratatui::Frame, coach: &Coach, dry: bool, view:
 
     draw_quest_panel(frame, coach, side, geometry.border);
     draw_footer(frame, coach.finished(), geometry);
+    crate::ui::theme::backdrop(frame.buffer_mut());
 }
 
 #[derive(Clone, Copy)]

@@ -46,20 +46,28 @@ struct Piece {
 thread_local! {
     /// `@name` mentions of this draw: (agent name, color). The stream sets them per draw.
     static MARKS: std::cell::RefCell<Vec<(String, Color)>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// The hash of MARKS, set with them: every memo key of a draw reads it.
+    static MARKS_HASH: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 /// The agents whose `@name` mentions rows drawn from now on color (the stream's roster).
 pub(crate) fn set_marks(marks: Vec<(String, Color)>) {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+
+    marks.hash(&mut hasher);
+    MARKS_HASH.set(hasher.finish());
     MARKS.with_borrow_mut(|current| *current = marks);
+}
+
+/// The marks of this thread's draws (a worker that lays out rows for them sets the same).
+pub(crate) fn marks() -> Vec<(String, Color)> {
+    MARKS.with_borrow(Clone::clone)
 }
 
 /// A hash of the marks: cached rows of another roster are stale.
 pub(crate) fn marks_hash() -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-
-    MARKS.with_borrow(|current| current.hash(&mut hasher));
-    hasher.finish()
+    MARKS_HASH.get()
 }
 
 /// TEXT in STYLE as spans, each `@name` of MARKS in its agent's color, bold. The matcher of the

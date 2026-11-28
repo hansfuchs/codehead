@@ -124,3 +124,27 @@ fn owner_choices_keep_the_legacy_json_fields() {
     assert!(!restored.owner_choices.projects_set);
     assert!(!restored.owner_choices.title_set);
 }
+
+/// `> branch`: the copy keeps the parent's sandbox and access, never the settings' defaults.
+#[test]
+fn a_branch_keeps_the_parents_sandbox_access() {
+    use crate::domain::sandbox_access::{Access, Template};
+
+    let mut thread = Thread::new("t", "do it", Path::new("/tmp"), vec!["ada".into()]);
+
+    thread.access = Access {
+        template: Some(Template::Private),
+        rules: Vec::new(),
+    };
+    thread.sandbox = Some("bwrap".into());
+    thread.save().unwrap();
+
+    let branch = fork(&thread.id).unwrap();
+
+    assert_eq!(branch.access, thread.access);
+    assert_eq!(branch.sandbox, thread.sandbox);
+    assert_eq!(
+        load(&branch.id).map(|loaded| loaded.access),
+        Some(thread.access.clone())
+    );
+}

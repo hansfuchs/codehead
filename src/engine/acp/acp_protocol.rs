@@ -1,4 +1,4 @@
-use super::{Kind, Mutex, Out, Pending, State, TurnUse, Value, error_text, json, mcp_servers, session_model, tool_of};
+use super::{Kind, Out, Pending, State, TurnUse, Value, error_text, json, mcp_servers, session_model, tool_of};
 
 impl State {
     pub(crate) fn send(&mut self, value: &Value) -> Result<(), String> {
@@ -110,18 +110,6 @@ impl State {
         Ok(())
     }
 }
-impl State {
-    /// End the session once: the stderr tail, then WHY. The host kills the process.
-    pub(crate) fn exit(&mut self, stderr: &Mutex<Vec<String>>, why: &str) {
-        if std::mem::replace(&mut self.dead, true) {
-            return;
-        }
-
-        let err = crate::engine::rpc_transport::exit_text(stderr, why);
-
-        self.out(Out::Exit { pid: self.pid, err });
-    }
-}
 
 fn skip_preamble_on_load(why: Pending, state: &mut State) {
     // a loaded or forked session has its history: the preamble is in it
@@ -231,17 +219,12 @@ fn reply_prompt(err: Option<String>, result: &Value, state: &mut State) -> Resul
     };
 
     // `totalTokens` is the turn's sum, not the context: the context is the last `usage_update`
-    state.out(Out::Event(Kind::TurnEnd {
-        cost: state.usage.turn_usd(tokens),
-        input: tokens.input,
-        output: tokens.output,
-        cache_read: tokens.cache_read,
-        cache_write: tokens.cache_write,
-        ctx: tokens.ctx,
-        window: state.usage.size,
-        ms: 0,
+    state.out(Out::Event(tokens.turn_end(
+        state.usage.turn_usd(tokens),
+        state.usage.size,
+        0,
         error,
-    }));
+    )));
     state.pump()?;
 
     Ok(())

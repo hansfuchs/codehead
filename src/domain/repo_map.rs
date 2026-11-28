@@ -52,11 +52,30 @@ pub(crate) fn symbols(lines: &str) -> BTreeMap<String, Vec<String>> {
     files
 }
 
-/// FILES as map lines, the files with the most symbols first, max. BUDGET chars.
-pub(crate) fn render(files: &BTreeMap<String, Vec<String>>, budget: usize) -> String {
-    let mut ranked: Vec<(&String, &Vec<String>)> = files.iter().collect();
+/// FILES as map lines, max. BUDGET chars: the files of TOUCHED first (the thread's own work,
+/// marked `*`), then the files with the most symbols.
+pub(crate) fn render(files: &BTreeMap<String, Vec<String>>, budget: usize, touched: &[String]) -> String {
+    let mut ranked: Vec<(String, &Vec<String>)> = files
+        .iter()
+        .map(|(path, names)| {
+            let shown = if touched.contains(path) {
+                format!("* {path}")
+            } else {
+                path.clone()
+            };
 
-    ranked.sort_by(|left, right| right.1.len().cmp(&left.1.len()).then(left.0.cmp(right.0)));
+            (shown, names)
+        })
+        .collect();
+
+    ranked.sort_by(|left, right| {
+        let mine = |path: &String| !path.starts_with("* ");
+
+        mine(&left.0)
+            .cmp(&mine(&right.0))
+            .then(right.1.len().cmp(&left.1.len()))
+            .then(left.0.cmp(&right.0))
+    });
 
     let mut text = String::new();
     let mut left_out = 0;
@@ -108,7 +127,15 @@ pub(crate) fn build(dir: &Path, budget: usize) -> Result<String, String> {
         .and_then(|out| out.text("ctags", CTAGS_MAX))
         .map_err(|error| format!("{error} · install universal-ctags for the repo map"))?;
 
-    Ok(render(&symbols(&tags), budget))
+    // the thread's own files: changed since its base (committed or not)
+    let base = crate::engine::checks::base_commit(dir).unwrap_or_else(|| "HEAD".into());
+    let touched: Vec<String> = crate::infra::git::stdout(dir, &["diff", "--name-only", &base])
+        .unwrap_or_default()
+        .lines()
+        .map(String::from)
+        .collect();
+
+    Ok(render(&symbols(&tags), budget, &touched))
 }
 
 /// A repo map's ctags run: its deadline.

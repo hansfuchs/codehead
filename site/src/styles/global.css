@@ -1,7 +1,7 @@
 /* codehead.sh. The TUI's look on the web: sharp corners, 1px plain lines, flat surfaces, a mono
  * (Server Mono) for headings and code, Rethink Sans for copy. Dark only. Colors: the TUI's
- * lavender scheme (src/theme.rs LAVENDER: text ramp, accent, hues) on warm brown paper, so the
- * pastel lavender accent pops. Rules from the TUI: the accent marks focus, selection and the 1
+ * ember scheme (src/domain/palette.rs EMBER: surfaces, text ramp, accent, hues): burnt orange
+ * on dark brown paper. Rules from the TUI: the accent marks focus, selection and the 1
  * action; a hue means a state (attention: waits on you, success, error, info). */
 @import '@fontsource/ibm-plex-mono/latin-400.css';
 @import '@fontsource-variable/rethink-sans';
@@ -18,21 +18,21 @@
 :root {
   color-scheme: dark;
   /* surfaces (TUI slots base < surface0 < surface1 < surface2), warm: hue 20 */
-  --paper: #140700;
-  --raise: #22120a;
-  --hover: #2e1c13;
-  --surface2: #3d2a20;
+  --paper: #120700;
+  --raise: #24130a;
+  --hover: #362014;
+  --surface2: #482f21;
   --code-bg: #0d0400;
-  /* text ramp + accent: the TUI's lavender scheme. accent on paper: 9.4:1, text: 15.9:1 */
-  --ink: #e8e4f6;
-  --soft: #ada7c6;
-  --accent: #b8a6ff;
+  /* text ramp + accent: the TUI's ember scheme (src/domain/palette.rs EMBER). accent on paper: 4.8:1 */
+  --ink: #ece0d2;
+  --soft: #b09c8a;
+  --accent: #cc5c10;
   --on-accent: var(--paper);
   /* roles (src/theme.rs): 1 hue, 1 meaning */
-  --attention: #edd48a;
-  --success: #9ddb98;
-  --error: #f47a8e;
-  --info: #8ccef0;
+  --attention: #e8cc60;
+  --success: #96be6e;
+  --error: #ec5c70;
+  --info: #82b4cd;
   --tint: var(--ink);
   --line: color-mix(in oklab, var(--ink) 26%, var(--paper));
   --line-faint: color-mix(in oklab, var(--ink) 13%, var(--paper));
@@ -369,6 +369,20 @@ kbd {
 }
 
 /* ---------- prose ---------- */
+/* phones: a long inline code line wraps, it never leaves the page */
+@media (max-width: 734px) {
+  .prose :is(p, li) > code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .prose table {
+    display: block;
+    overflow-x: auto;
+  }
+  .prose td:last-child {
+    min-width: 34ch;
+  }
+}
 .prose h1 {
   margin: 0 0 12px;
   font-size: clamp(32px, 5vw, 48px);

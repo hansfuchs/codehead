@@ -71,6 +71,8 @@ impl View {
             merge_state: MergeState::new(id),
             urls_state: UrlState::new(),
             mini_chat_state: MiniChatState::new(),
+            checks_pane: super::checks_pane::ChecksPane::default(),
+            sidebar: super::sidebar::Sidebar::default(),
         }
     }
 }

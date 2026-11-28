@@ -1,9 +1,9 @@
-//! What of the owner's $HOME a sandbox policy must find (`sandbox_policy::build`): the scripts
+//! What of the owner's $HOME a sandbox policy must find (`policy::build`): the scripts
 //! the harnesses' own configs run, Codex's own home, the cache dirs the tools make.
 
 use std::path::{Path, PathBuf};
 
-use super::sandbox_paths::{BUILT_LATER, CACHES};
+use super::paths::{BUILT_LATER, CACHES};
 
 /// Dirs the secret scan skips by name, anywhere: build and package trees, 0 key there.
 const SCAN_SKIPS: [&str; 3] = [".git", "node_modules", "target"];

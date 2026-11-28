@@ -10,32 +10,6 @@ pub(super) fn cards_w(cards: &[Card]) -> u16 {
     }
 }
 
-/// The home pill of the view bar: ` home ` + ` ?N` (N: other threads that need the owner: an
-/// ask, a blocked agent, a gate, an error, a step to review). True: N > 0.
-pub(super) fn home_label(notes: &[crate::domain::notifications::Note]) -> (String, bool) {
-    use crate::domain::notifications::Kind;
-
-    let mut ids: Vec<&str> = notes
-        .iter()
-        .filter(|note| {
-            matches!(
-                note.kind,
-                Kind::Ask | Kind::Blocked | Kind::Gate | Kind::Error | Kind::Step
-            )
-        })
-        .map(|note| note.thread.as_str())
-        .collect();
-
-    ids.sort_unstable();
-    ids.dedup();
-
-    if ids.is_empty() {
-        (" home ".into(), false)
-    } else {
-        (format!(" home ?{} ", ids.len()), true)
-    }
-}
-
 /// Header rows (inside its frame + its top border) for COUNT agents on HARNESSES harnesses.
 pub(super) fn header_rows(harnesses: usize, count: usize) -> u16 {
     // tokens box: 1 row per harness (its plan windows), 1 per agent (its context)

@@ -46,13 +46,18 @@ fn lower(text: &str) -> String {
 
 /// The messages of every thread, oldest first.
 pub(crate) fn load() -> Vec<Msg> {
+    load_of(&store::all())
+}
+
+/// The messages of THREADS, oldest first.
+pub(crate) fn load_of(threads: &[store::Thread]) -> Vec<Msg> {
     let mut out = Vec::new();
 
-    for thread in store::all() {
+    for thread in threads {
         let dir = Some(thread.work_dir());
         let title = thread.title.lines().next().unwrap_or_default().to_string();
 
-        load_thread_messages(&mut out, &thread, dir.as_ref(), &title);
+        load_thread_messages(&mut out, thread, dir.as_ref(), &title);
     }
 
     out.sort_by_key(|message| message.ts);

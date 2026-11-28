@@ -328,7 +328,11 @@ fn draw_if_due(application: &mut Application) {
     }
 
     let _w = engine::watch(|| "start: draw".to_string());
-    let _ = application.session.term.draw(|frame| application.app.draw(frame));
+
+    let _ = application.session.term.draw(|frame| {
+        application.app.draw(frame);
+        crate::ui::theme::backdrop(frame.buffer_mut());
+    });
 
     application.dirty = false;
     application.drawn = Instant::now();
@@ -361,9 +365,24 @@ fn suspend(action: Suspend, application: &mut Application) {
 }
 
 fn edit_prompt(application: &mut Application) {
-    let path = std::env::temp_dir().join(format!("codehead-prompt-{}.md", std::process::id()));
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
 
-    if std::fs::write(&path, application.app.prompt_text()).is_ok() {
+    // the run dir, a new file: a link an agent planted at a guessed `/tmp` name never takes the
+    // prompt over an owner file
+    let Ok(path) = crate::engine::host_temp(&format!("prompt-{}.md", std::process::id())) else {
+        return;
+    };
+
+    let _ = std::fs::remove_file(&path);
+    let written = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&path)
+        .and_then(|mut file| file.write_all(application.app.prompt_text().as_bytes()));
+
+    if written.is_ok() {
         editor(&path);
 
         if let Ok(text) = std::fs::read_to_string(&path) {

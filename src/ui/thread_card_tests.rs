@@ -178,3 +178,27 @@ fn filter_matches_title_and_branch() {
     assert_eq!(filter(&cards, "deploy"), [0]);
     assert_eq!(filter(&cards, "menu"), [1]);
 }
+
+/// What the ended agents left running: on the status line, archive ends it.
+#[test]
+fn a_card_names_the_processes_its_ended_agents_left() {
+    let card = Card {
+        leftover: 2,
+        ..card("t", "open", 0)
+    };
+    let mut buf = ratatui::buffer::Buffer::empty(ratatui::layout::Rect::new(0, 0, 50, CARD_H));
+    let area = buf.area;
+    let look = Look {
+        cur: false,
+        here: false,
+        age: false,
+    };
+
+    draw_card(&mut buf, area, &card, look, 0);
+    let text: String = (0..CARD_H)
+        .flat_map(|y| (0..50).map(move |x| (x, y)))
+        .map(|cell| buf[cell].symbol().to_string())
+        .collect();
+
+    assert!(text.contains("◦ ended · 2 processes left"), "{text}");
+}

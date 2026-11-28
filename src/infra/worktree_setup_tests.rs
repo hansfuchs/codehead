@@ -89,7 +89,7 @@ fn scripts_in_order_and_their_env() {
         &argv,
         &repo_dir,
         &env(Path::new("/r"), &repo_dir, "t1", "b", Some(40010)),
-        Duration::from_secs(10),
+        (Duration::from_secs(10), &|program| Command::new(program)),
     );
 
     assert!(!ok, "exit 3: failed");
@@ -105,7 +105,7 @@ fn a_script_over_its_time_gets_killed() {
         &["sh".into(), "-c".into(), "echo start; sleep 30".into()],
         &repo_dir,
         &[],
-        Duration::from_secs(2),
+        (Duration::from_secs(2), &|program| Command::new(program)),
     );
 
     assert!(!ok && out.contains("start") && out.contains("stopped after"), "{out}");
@@ -164,4 +164,51 @@ fn a_teardown_comes_from_the_committed_main_checkout() {
     assert_eq!(argv[2], "echo committed\n");
 
     let _ = std::fs::remove_dir_all(&repo_dir);
+}
+
+/// A sandboxed setup copied `.env` again from the main checkout, where the sandbox hides it: the
+/// empty copy goes, the main checkout's comes back.
+#[test]
+fn an_include_the_setup_emptied_comes_back() {
+    let repo = crate::infra::fixture::temp_dir("restore-repo");
+    let worktree = crate::infra::fixture::temp_dir("restore-worktree");
+
+    std::fs::write(repo.join(".worktreeinclude"), ".env\nconfig.json\n").unwrap();
+    std::fs::write(repo.join(".env"), "KEY=1\n").unwrap();
+    std::fs::write(repo.join("config.json"), "{}").unwrap();
+    std::fs::write(worktree.join(".env"), "").unwrap();
+    std::fs::write(worktree.join("config.json"), "{\"own\": 1}").unwrap();
+
+    let restored = restore_emptied(&repo, &worktree);
+
+    assert_eq!(restored, vec![".env".to_string()]);
+    assert_eq!(std::fs::read_to_string(worktree.join(".env")).unwrap(), "KEY=1\n");
+    assert_eq!(
+        std::fs::read_to_string(worktree.join("config.json")).unwrap(),
+        "{\"own\": 1}"
+    );
+
+    let _ = std::fs::remove_dir_all(&repo);
+    let _ = std::fs::remove_dir_all(&worktree);
+}
+
+/// `.worktreeinclude` names `link/id_ed25519`, `link` a symlink in the repo to a hidden dir:
+/// 0 files copied, the hidden file never reaches the worktree.
+#[test]
+fn an_include_below_a_linked_dir_copies_0_files() {
+    let repo_dir = repo("linked-include");
+    let hidden = crate::infra::fixture::temp_dir("linked-include-hidden");
+
+    std::fs::write(hidden.join("id_ed25519"), "SECRET").unwrap();
+    std::os::unix::fs::symlink(&hidden, repo_dir.join("link")).unwrap();
+    std::fs::write(repo_dir.join(".worktreeinclude"), "link/id_ed25519\n").unwrap();
+    sh(&repo_dir, "git worktree add -q -b t wt");
+    let checkout = repo_dir.join("wt");
+
+    let copied = copy_includes(&repo_dir, &checkout);
+
+    assert_eq!(copied, [] as [String; 0]);
+    assert!(!checkout.join("link").exists());
+
+    let _ = std::fs::remove_dir_all(repo_dir);
 }

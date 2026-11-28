@@ -30,14 +30,43 @@ impl Gate {
     }
 }
 
+/// Dirs that hold tests.
+const TEST_DIRS: [&str; 8] = [
+    "test",
+    "tests",
+    "spec",
+    "specs",
+    "__tests__",
+    "testdata",
+    "e2e",
+    "fixtures",
+];
+
+/// PATH is a test file: in a test dir (`tests/`, `__tests__/`), or named like one (`test_x.py`,
+/// `x_test.go`, `x_tests.rs`, `x.test.ts`, `x.spec.js`, `XTest.java`). Not by a substring:
+/// `latest.rs`, `inspect.ts`, `attestation.rs` are code.
+pub(crate) fn is_test(path: &str) -> bool {
+    let mut parts: Vec<&str> = path.split('/').collect();
+    let name = parts.pop().unwrap_or_default();
+    let stem = name.split('.').next().unwrap_or(name);
+    let lower = stem.to_ascii_lowercase();
+
+    parts
+        .iter()
+        .any(|dir| TEST_DIRS.contains(&dir.to_ascii_lowercase().as_str()))
+        || lower.starts_with("test_")
+        || lower == "test"
+        || lower == "tests"
+        || ["_test", "_tests", "-test", "_spec"]
+            .iter()
+            .any(|end| lower.ends_with(end))
+        || name.split('.').skip(1).any(|part| part == "test" || part == "spec")
+        || stem.ends_with("Test")
+        || stem.ends_with("Tests")
+}
+
 /// Source files among CHANGED when 0 test file changed (guardrail 4); else empty.
 pub(crate) fn untested(changed: &[String]) -> Vec<String> {
-    let is_test = |path: &str| {
-        let lower = path.to_lowercase();
-
-        lower.contains("test") || lower.contains("spec")
-    };
-
     if changed.iter().any(|path| is_test(path)) {
         return Vec::new();
     }

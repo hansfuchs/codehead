@@ -86,14 +86,14 @@ fn arrows_go_1_line_j_k_1_hunk_ctrl_arrows_1_file_the_box_border_lights_up() {
 
     assert!(after_up[head + 1].ends_with('▌'), "↑: 1 up: {after_up:#?}");
 
-    // the focused box: accent border; the other box: the line color
+    // the focused file: accent rules; the other file: the line color
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
 
     terminal.draw(|frame| view.draw(frame, frame.area())).unwrap();
     let buf = terminal.backend().buffer().clone();
 
-    assert_eq!(buf[(0, head as u16 + 1)].fg, theme::pal().accent);
-    assert_ne!(buf[(0, next as u16 + 1)].fg, theme::pal().accent);
+    assert_eq!(buf[(0, head as u16)].fg, theme::pal().accent);
+    assert_ne!(buf[(0, next as u16)].fg, theme::pal().accent);
 
     // j k: 1 hunk (src/a.rs has 1: j goes on to the next box)
     press(&mut view, KeyCode::Char('j'));
@@ -224,7 +224,7 @@ fn prepare_space_selection() -> View {
     press(&mut view, KeyCode::Down);
     press(&mut view, KeyCode::Char(' '));
     let selected = screen(&mut view, 100, 30);
-    let mark = |y: usize| selected[y].chars().nth(1) == Some('▌');
+    let mark = |y: usize| selected[y].starts_with('▌');
 
     assert!(
         mark(b2) && !mark(b2 + 1) && mark(b2 + 2),
@@ -376,10 +376,7 @@ fn a_mouse_drag_selects_the_lines_it_passes() {
     view.mouse(event(MouseEventKind::Up(MouseButton::Left), last));
     let dragged = screen(&mut view, 100, 30);
 
-    assert!(
-        (first..=last).all(|y| dragged[y].chars().nth(1) == Some('▌')),
-        "{dragged:#?}"
-    );
+    assert!((first..=last).all(|y| dragged[y].starts_with('▌')), "{dragged:#?}");
     assert!(dragged[last + 1].chars().nth(1) != Some('▌'), "{dragged:#?}");
     assert_eq!(view.selection_state.sel["src/a.rs"].len(), 3);
 

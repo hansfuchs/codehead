@@ -1,6 +1,7 @@
 //! `codehead mcp`: the MCP server (stdio, JSON-RPC 2.0) every agent session gets. Its tools
 //! message the thread's host. $`CODEHEAD_THREAD`, $`CODEHEAD_AGENT`: the thread, the agent.
 
+use std::fmt::Write as _;
 use std::io::{BufRead, Write};
 
 use serde_json::{Value, json};
@@ -54,6 +55,9 @@ pub(crate) fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Resul
         ),
         ("thread", "checks" | "bench") => confirm_commands(thread, op, args),
         ("projects", _) => set_thread_projects(thread, args),
+        ("thread_read", _) if args["search"].as_str().is_some_and(|query| !query.trim().is_empty()) => {
+            crate::domain::lineage::search(thread, args["search"].as_str().unwrap_or_default())
+        }
         ("thread_read", _) => crate::domain::lineage::read(
             thread,
             args["id"].as_str(),
@@ -246,13 +250,55 @@ fn run_workers(thread: &str, args: &Value) -> Result<String, String> {
 }
 fn add_review_comments(thread: &str, agent: &str, args: &Value) -> Result<String, String> {
     let root = super::store::load(thread).map(|loaded| loaded.work_dir());
-    let ids = crate::domain::changes::agent_comments(thread, agent, root.as_deref(), &args["comments"])?;
-
-    Ok(format!(
+    let (kept, dropped) = quoted_comments(root.as_deref(), &args["comments"]);
+    let ids = crate::domain::changes::agent_comments(thread, agent, root.as_deref(), &kept)?;
+    let mut reply = format!(
         "{} comments added to the changes view (open): {}",
         ids.len(),
         ids.join(", ")
-    ))
+    );
+
+    if !dropped.is_empty() {
+        let _ = write!(
+            reply,
+            "\n{} dropped, the quote is not at the line (read the file again): {}",
+            dropped.len(),
+            dropped.join(", ")
+        );
+    }
+
+    Ok(reply)
+}
+
+/// COMMENTS whose `quote` stands at their `file:line` in ROOT (`workers::quote_holds`), or
+/// that carry 0 quote; the dropped ones as `file:line`. A finding on a line it never read is a
+/// guess: the owner reads it as a fact.
+pub(crate) fn quoted_comments(root: Option<&std::path::Path>, comments: &Value) -> (Value, Vec<String>) {
+    // 0 array: `agent_comments` says what it needs
+    if !comments.is_array() {
+        return (comments.clone(), Vec::new());
+    }
+
+    let mut kept = Vec::new();
+    let mut dropped = Vec::new();
+
+    for comment in comments.as_array().into_iter().flatten() {
+        let at = format!("{}:{}", comment["file"].as_str().unwrap_or_default(), comment["line"]);
+        let quote = comment["quote"].as_str().filter(|quote| !quote.trim().is_empty());
+
+        let holds = match (root, quote) {
+            (Some(root), Some(quote)) => crate::domain::workers::quote_holds(root, &at, quote) == Some(true),
+            _ => true,
+        };
+
+        if holds {
+            kept.push(comment.clone());
+        } else {
+            dropped.push(at);
+        }
+    }
+
+    (Value::Array(kept), dropped)
 }
 fn list_review_comments(thread: &str, args: &Value) -> std::string::String {
     // comments on files with 0 uncommitted changes: resolved first

@@ -1,7 +1,7 @@
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use super::run;
+use super::{end_all, of_thread, per_thread, run};
 
 #[test]
 fn input_goes_on_stdin_output_comes_back() {
@@ -51,4 +51,37 @@ fn a_child_runs_in_its_own_session() {
 
     assert_eq!(ids.len(), 2, "{text}");
     assert_eq!(ids[0], ids[1], "the child is its session's leader");
+}
+
+/// A process with the thread in its environment is found and ended; 1 without it is not found.
+#[test]
+fn processes_of_a_thread_are_found_by_their_environment_and_end() {
+    if !std::path::Path::new("/proc/self/environ").exists() {
+        return;
+    }
+
+    let id = format!("proc-test-{}", std::process::id());
+    let mut mine = Command::new("sleep")
+        .arg("30")
+        .env("CODEHEAD_THREAD", &id)
+        .spawn()
+        .unwrap();
+    let mut other = Command::new("sleep")
+        .arg("30")
+        .env("CODEHEAD_THREAD", "other")
+        .spawn()
+        .unwrap();
+
+    let found = of_thread(&id);
+    let counted = per_thread().get(&id).copied();
+    let ended = end_all(&found, Duration::from_secs(1));
+    let status = mine.wait().unwrap();
+
+    assert_eq!(found, vec![mine.id()]);
+    assert_eq!(counted, Some(1));
+    assert_eq!(ended, 1);
+    assert!(!status.success());
+
+    let _ = other.kill();
+    let _ = other.wait();
 }

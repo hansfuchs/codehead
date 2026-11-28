@@ -1,10 +1,10 @@
-//! The paths each rule of a sandbox policy covers (`sandbox_policy::build`): under $HOME,
+//! The paths each rule of a sandbox policy covers (`policy::build`): under $HOME,
 //! in a checkout, and the harnesses' own hosts.
 
 /// Stores under $HOME that builds and installs write, and that hold 0 program the owner runs
 /// later (content-addressed, checked on use): never a tool's whole dir, whose `bin` sits on
 /// PATH (`~/.local/share/pnpm/pnpm`, `~/.bun/bin`). A missing path gets 0 bind: the dirs the
-/// tools make are made first (`sandbox_policy::ensure_caches`).
+/// tools make are made first (`home::ensure_caches`).
 pub(super) const CACHES: [&str; 10] = [
     ".cargo/registry",
     ".cargo/git",
@@ -21,7 +21,7 @@ pub(super) const CACHES: [&str; 10] = [
 /// Inside the harnesses' state (written by them): their programs and the configs that name
 /// programs (hooks, MCP servers, plugins). Read only: the owner's next plain `claude` or `codex`
 /// runs them outside any sandbox.
-pub(super) const HARNESS_PROGRAMS: [&str; 45] = [
+pub(crate) const HARNESS_PROGRAMS: [&str; 45] = [
     ".local/share/claude/versions",
     ".claude/settings.json",
     ".claude/settings.local.json",
@@ -114,7 +114,7 @@ pub(super) const BUILT_LATER: [&str; 20] = [
 
 /// Programs and configs inside the caches: read only (an agent that swaps `~/.cargo/bin/cargo`
 /// runs as the owner the next time).
-pub(super) const PROGRAMS: [&str; 12] = [
+pub(crate) const PROGRAMS: [&str; 12] = [
     ".cargo/bin",
     ".cargo/env",
     ".cargo/config.toml",
@@ -131,7 +131,7 @@ pub(super) const PROGRAMS: [&str; 12] = [
 
 /// Files under $HOME that run as the owner later (shells, logins, git): read only with
 /// `open` (an agent that writes `~/.bashrc` runs at the owner's next shell).
-pub(super) const AUTOSTART: [&str; 43] = [
+pub(crate) const AUTOSTART: [&str; 43] = [
     ".bashrc",
     ".bash_profile",
     ".bash_login",
@@ -190,7 +190,7 @@ pub(super) const JUDGED: [&str; 4] = ["checks.toml", "bench.toml", "flows", "ste
 /// What in a checkout runs as the owner later, outside the sandbox: the harnesses' project hooks,
 /// plugins and MCP servers there, direnv on `cd`, editor tasks. Read only, whole dirs (a
 /// renamed dir would leave its read-only files behind).
-pub(super) const RUNS_LATER: [&str; 16] = [
+pub(crate) const RUNS_LATER: [&str; 16] = [
     ".claude",
     ".mcp.json",
     ".envrc",

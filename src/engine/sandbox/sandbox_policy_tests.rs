@@ -386,6 +386,37 @@ fn git_pointers_judged_rules_and_session_sockets_are_out_of_reach() {
     assert!(policy.read.contains(&PathBuf::from("/run/user/1000/codehead")));
 }
 
+/// codehead's own temp files (the owner's prompt, another thread's index copy): 0 read from
+/// a sandbox, though the run dir around them is read only there.
+#[test]
+fn a_sandboxed_process_reads_0_host_temp_files() {
+    let backend = match crate::infra::sandbox::backend() {
+        Ok(backend) => backend,
+        Err(why) => {
+            crate::infra::sandbox::skip_unsandboxed(&format!("0 sandbox on this machine ({why})"));
+            return;
+        }
+    };
+
+    let file = crate::engine::host_temp("proof-secret").unwrap();
+    let (session, run) = session_paths();
+    let mut inputs = inputs(Template::Open, Vec::new());
+
+    std::fs::write(&file, "SECRET").unwrap();
+    inputs.session = session;
+    inputs.run = run;
+
+    let out = crate::infra::sandbox::command(&backend, &build(&inputs), "cat", Path::new("/"), Path::new("/0"))
+        .arg(&file)
+        .output()
+        .unwrap();
+
+    let _ = std::fs::remove_file(&file);
+
+    assert!(!String::from_utf8_lossy(&out.stdout).contains("SECRET"));
+    assert!(!out.status.success());
+}
+
 /// A worktree's `.git` file is read only (it names the git dir host-side git uses); a main
 /// checkout's `.git` dir stays writable (git writes its index, refs, objects there).
 #[test]
@@ -443,6 +474,10 @@ fn the_shared_git_dir_points_at_itself() {
 
     assert!(ok);
     assert_eq!(std::fs::read_to_string(git_dir.join("commondir")).unwrap(), ".\n");
+    assert!(
+        git_dir.join("packed-refs").is_file(),
+        "a missing packed-refs gets made: else 0 bind"
+    );
     assert_eq!(common.map(PathBuf::from), git_dir.canonicalize().ok());
     assert!(super::is_shared(&git_dir));
 
@@ -469,6 +504,11 @@ fn the_hooks_dir_host_git_runs_is_read_only() {
         "a missing hooks dir gets made: else 0 bind"
     );
     assert!(policy.protect.contains(&dir.join(".husky")), "{:?}", policy.protect);
+    assert!(
+        policy.protect.contains(&dir.join(".git/packed-refs")),
+        "{:?}",
+        policy.protect
+    );
 
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -508,7 +548,7 @@ fn home_keys_and_sockets_are_hidden_but_the_checkouts_own() {
     std::fs::write(checkout.join("test.pem"), "").unwrap();
     let _server = std::os::unix::net::UnixListener::bind(home.join(".tool/ipc.sock")).unwrap();
 
-    let mut hidden = super::super::sandbox_home::home_secrets(&home, std::slice::from_ref(&checkout));
+    let mut hidden = super::super::home::home_secrets(&home, std::slice::from_ref(&checkout));
 
     hidden.sort();
 
@@ -522,4 +562,24 @@ fn home_keys_and_sockets_are_hidden_but_the_checkouts_own() {
     );
 
     let _ = std::fs::remove_dir_all(&home);
+}
+
+/// A main checkout with the default hooks dir: `.git` itself stays written (the index, objects),
+/// its hooks dir read only.
+#[test]
+fn the_default_hooks_dir_never_locks_the_whole_git_dir() {
+    let dir = crate::infra::fixture::temp_dir("default-hooks");
+
+    crate::infra::fixture::sh(&dir, "git init -q");
+    let mut inputs = inputs(Template::Open, Vec::new());
+
+    inputs.checkouts = vec![dir.clone()];
+    inputs.git_dirs = vec![dir.join(".git")];
+
+    let policy = build(&inputs);
+
+    assert!(!policy.protect.contains(&dir.join(".git")), "{:?}", policy.protect);
+    assert!(policy.protect.contains(&dir.join(".git/hooks")));
+
+    let _ = std::fs::remove_dir_all(&dir);
 }

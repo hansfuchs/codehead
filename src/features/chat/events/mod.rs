@@ -1,4 +1,8 @@
+use super::kinds::{CheckResult, Facts, check_command, kind_of, record_check, verdict};
 use super::{Ask, Call, Event, Item, KID, Kind, Sub, Thread, Value, theme};
+
+/// Most items back a tool result looks for its call.
+const RESULT_REACH: usize = 64;
 use std::fmt::Write as FormatWrite;
 use std::ops::ControlFlow;
 
@@ -135,6 +139,7 @@ fn end_turn(event: &Event, agent: String, error: Option<&str>, thread: &mut Thre
 
     thread.open_run.remove(&agent);
     thread.busy.remove(&agent);
+    thread.turn_ends(&agent, event.ts, error.is_none());
 
     // a turn ends: its open asks are moot
     thread.asks.retain(|ask| ask.agent != *agent);
@@ -161,24 +166,11 @@ fn push_call(event: &Event, agent: String, id: &str, name: &str, input: &Value, 
         name: name.to_owned(),
         input: input.clone(),
         output: None,
+        facts: Facts::default(),
     };
     let before = thread.pending.remove(&agent).unwrap_or_default();
 
-    let i = if let Some(i) = thread.open_run.get(&agent).copied() {
-        i
-    } else {
-        thread.runs += 1;
-        thread.open_run.insert(agent.clone(), thread.items.len());
-        thread.items.push(Item::Run {
-            agent,
-            key: thread.runs,
-            calls: Vec::new(),
-            start: event.ts,
-            end: event.ts,
-            thoughts: Vec::new(),
-        });
-        thread.items.len() - 1
-    };
+    let i = run_for(event, agent, &call, thread);
 
     if let Some(Item::Run {
         calls, end, thoughts, ..
@@ -188,6 +180,34 @@ fn push_call(event: &Event, agent: String, id: &str, name: &str, input: &Value, 
         calls.push(call);
         *end = event.ts;
     }
+}
+
+/// The run CALL goes into: the open one of AGENT when it holds calls of the same kind, else a
+/// new one (a run row names 1 kind of work: explore, change, check).
+fn run_for(event: &Event, agent: String, call: &Call, thread: &mut Thread) -> usize {
+    let open = thread.open_run.get(&agent).copied();
+
+    let same = open.is_some_and(|i| match &thread.items[i] {
+        Item::Run { calls, .. } => calls.first().is_none_or(|first| kind_of(first) == kind_of(call)),
+        _ => false,
+    });
+
+    if let Some(i) = open.filter(|_| same) {
+        return i;
+    }
+
+    thread.runs += 1;
+    thread.open_run.insert(agent.clone(), thread.items.len());
+    thread.items.push(Item::Run {
+        agent,
+        key: thread.runs,
+        calls: Vec::new(),
+        start: event.ts,
+        end: event.ts,
+        thoughts: Vec::new(),
+    });
+
+    thread.items.len() - 1
 }
 
 fn set_resume(agent: &str, at: u64, thread: &mut Thread) {
@@ -381,13 +401,53 @@ fn push_leave(thread: &mut Thread, agent: String) {
 }
 
 fn set_call_output(thread: &mut Thread, event: &Event, agent: &str, id: &String, ok: bool, output: &str) {
-    if let Some(i) = thread.open_run.get(agent).copied()
-        && let Some(Item::Run { calls, end, .. }) = thread.item_mut(i)
-        && let Some(call) = calls.iter_mut().find(|call| &call.id == id)
-    {
-        call.output = Some((ok, output.to_owned()));
-        *end = event.ts;
+    let Some(i) = run_of_call(thread, agent, id) else {
+        return;
+    };
+
+    let Some(Item::Run { calls, end, key, .. }) = thread.item_mut(i) else {
+        return;
+    };
+
+    let Some(call) = calls.iter_mut().find(|call| &call.id == id) else {
+        return;
+    };
+
+    call.output = Some((ok, output.to_owned()));
+    call.facts = Facts::default();
+    *end = event.ts;
+
+    let result = check_command(call).map(|command| (command, verdict(call), *key));
+
+    if let Some((command, (state, detail), key)) = result {
+        record_check(
+            thread,
+            CheckResult {
+                command,
+                state,
+                detail,
+                key,
+                item: i,
+                call: id.clone(),
+            },
+        );
     }
+}
+
+/// The item of AGENT's run with call ID: the open run, else an earlier one of this turn (calls
+/// of 2 kinds in 1 message: 2 runs, the results come later).
+fn run_of_call(thread: &Thread, agent: &str, id: &String) -> Option<usize> {
+    let holds = |i: &usize| match &thread.items[*i] {
+        Item::Run {
+            agent: owner, calls, ..
+        } => owner == agent && calls.iter().any(|call| &call.id == id),
+        _ => false,
+    };
+
+    let open = thread.open_run.get(agent).copied().filter(holds);
+    let from = thread.items.len().saturating_sub(RESULT_REACH);
+
+    open.or_else(|| (from..thread.items.len()).rev().find(holds))
 }
 
 fn push_subthread(event: &Event, agent: String, title: &str, state: &str, text: &str, thread: &mut Thread) {

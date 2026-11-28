@@ -1,4 +1,4 @@
-use super::{INPUT_ROWS, MIN_HEADER_SCREEN, Pane, Rect, View, header_rows, input_width};
+use super::{INPUT_ROWS, MIN_HEADER_SCREEN, MIN_INPUT_ROWS, Pane, Rect, View, header_rows, input_width};
 
 pub(super) struct PromptLayout {
     pub(super) area: Rect,
@@ -6,6 +6,8 @@ pub(super) struct PromptLayout {
     pub(super) hint: Rect,
     pub(super) input: Rect,
     pub(super) bubble: Rect,
+    /// The checks pane right of the bubble (0 width: off).
+    pub(super) checks: Rect,
     pub(super) header: Rect,
     pub(super) search: Rect,
     pub(super) title: Rect,
@@ -22,8 +24,10 @@ impl PromptLayout {
             y: footer.y.saturating_sub(1),
             ..footer
         };
-        let width = input_width(area.width).max(1);
-        let rows = (view.prompt.input.rows_for(width) as u16).clamp(1, INPUT_ROWS);
+        let side = super::checks_pane::ChecksPane::width(&view.thread.checks, area);
+        let width = input_width(area.width - side).max(1);
+        let least = MIN_INPUT_ROWS.min(area.height / 4).max(1);
+        let rows = (view.prompt.input.rows_for(width) as u16).clamp(least, INPUT_ROWS);
         let bottom = hint.y.saturating_sub(1);
         let input_top = bottom.saturating_sub(rows);
         let input = Rect {
@@ -35,9 +39,11 @@ impl PromptLayout {
         let bubble_top = input_top.saturating_sub(1);
         let bubble = Rect {
             y: bubble_top,
+            width: area.width - side,
             height: bottom + 1 - bubble_top,
             ..area
         };
+        let checks = checks_rect(bubble, side);
         let header_height = Self::header_height(view, area);
         let search_height = u16::from(view.find.open && (view.panes.pane == Pane::Chat || view.layout.wide_split));
         let search = Rect {
@@ -63,6 +69,7 @@ impl PromptLayout {
             hint,
             input,
             bubble,
+            checks,
             header,
             search,
             title,
@@ -71,6 +78,7 @@ impl PromptLayout {
 
     fn header_height(view: &View, area: Rect) -> u16 {
         if area.height >= MIN_HEADER_SCREEN
+            && !view.sidebar.shown()
             && !view.agents.members.is_empty()
             && (view.panes.pane == Pane::Chat || view.layout.wide_split)
         {
@@ -78,6 +86,15 @@ impl PromptLayout {
         } else {
             0
         }
+    }
+}
+
+/// The checks box right of BUBBLE (SIDE columns, 0: off): as high as the bubble, 1 column gap.
+fn checks_rect(bubble: Rect, side: u16) -> Rect {
+    Rect {
+        x: bubble.right() + u16::from(side > 0),
+        width: side.saturating_sub(1),
+        ..bubble
     }
 }
 

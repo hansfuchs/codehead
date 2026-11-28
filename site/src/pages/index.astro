@@ -5,72 +5,82 @@
  * not to index it. Facts were checked against src/ on 2026-11-28: notes/site-rework-2026-11-28.md. */
 import Base from '../layouts/Base.astro';
 import Demo from '../components/Demo.astro';
-import Wordmark from '../components/Wordmark.astro';
+import Tabs from '../components/Tabs.astro';
 import Install from '../components/Install.astro';
 import '../styles/landing.css';
 
 const DRAFT = true;
 const repo = 'https://github.com/hansfuchs/codehead';
 const lead =
-  'For developers who have to work with coding agents and would rather not hate it. codehead runs the agents in your terminal, runs your tests, linters and benchmarks against what they wrote, and sorts the diff so you read the risky part first.';
+  'codehead runs coding agents in your terminal, checks their work with your tests, linters and benchmarks, and sorts the diff so you read the risky part first.';
 
-/** What codehead checks: name, body, where to verify it. */
-const checks: [string, string][] = [
-  [
-    'your checks',
-    'codehead finds your test, lint, type and format commands in the justfile, Makefile, <code>package.json</code> or CI files; the lead agent confirms them once into <code>.codehead/checks.toml</code>, which you can edit. It runs them after each agent turn that changed files, and once on the base branch. codehead reads the exit code and ignores what the agent reports about it.',
-  ],
-  [
-    'scanners',
-    'gitleaks reads the lines the branch adds. osv-scanner runs when a lockfile changes and counts only vulnerabilities the base does not have. A scanner that is not installed shows <code>–</code> in the row.',
-  ],
-  [
-    'benchmarks',
-    'Base and branch are built in 2 separate checkouts and measured with hyperfine in rounds that swap the order. A result counts as a regression when the branch is slower by more than the threshold (3 % by default) and outside both standard deviations.',
-  ],
-  [
-    'ship gate',
-    'Push, pull request and merge ask first when a check is red or stale, a benchmark regressed or a file is unread. You can still ship with <kbd>y</kbd>, and the override is written into the ledger and the pull request body.',
-  ],
-  [
-    'sandbox',
-    'Each agent process runs in an OS sandbox by default: bubblewrap on Linux, Seatbelt on macOS. It writes to the thread’s checkouts, temp and caches, and cannot read <code>~/.ssh</code>, <code>~/.aws</code> or your <code>gh</code> login. <code>git push</code> and <code>gh</code> go through codehead, which holds the keys outside the sandbox.',
-  ],
-];
+interface Feature {
+  id: string;
+  /** The TUI view the frame shows: the label on the box. */
+  view: string;
+  title: string;
+  body: string;
+  keys: [string, string][];
+  /** public/shots/<shot>.webp: a frame of a recording, cropped, 0 redrawn pixels. */
+  shot: string;
+  width: number;
+  height: number;
+  alt: string;
+}
 
-/** Reading the diff: name, body. */
-const reading: [string, string][] = [
-  [
-    'sorted by risk',
-    'A classifier sorts the changed files into critical, high, medium and low and groups the files that do 1 thing, with a title and a reason per group. Inside a level the order is schema and API, logic, config, UI, docs, tests, generated. Without the classifier, path rules do the sorting.',
-  ],
-  [
-    'read marks',
-    '<kbd>v</kbd> marks a hunk or a file as read and folds it. When an agent changes it later, it opens again and shows <code>updated</code>. The summary row counts what you read, for example <code>2/7 reviewed</code>.',
-  ],
-  [
-    'comments on the line',
-    'Select lines and press <kbd>c</kbd>. <kbd>ctrl+enter</kbd> sends the open comments to the agent as <code>file:line</code> notes. The agent resolves each comment it fixed, with a note.',
-  ],
-  [
-    'a second reader',
-    '<kbd>ctrl+.</kbd> → <kbd>V</kbd> sends the diff and the check results to a reviewer agent with read-only tools. Its findings appear under the lines they are about, and you decide which ones become comments.',
-  ],
-];
-
-/** A thread from task to merge: key, title, body. */
-const steps: [string, string, string][] = [
-  ['@', 'Write the task', 'Type the task, pick 1 or more named agents with <kbd>@</kbd>, and choose where the work runs: the current branch, a new branch, or a new branch in its own worktree.'],
-  ['esc', 'Watch, and stop early', 'Messages, tool calls and questions stream in as they happen. When an agent heads the wrong way, <kbd>esc</kbd> interrupts the turn and your next message continues the same session.'],
-  ['auto', 'The checks run', 'After a turn that changed files, codehead runs your checks in the background. Failures go back to the agent with its next message.'],
-  ['F2', 'Read the diff', 'The changes view opens with <kbd>F2</kbd> and sits left of the chat from 160 columns. Comment with <kbd>c</kbd>, mark files read with <kbd>v</kbd>.'],
-  ['ctrl+.', 'Ship', 'The ship menu lists the steps that are valid now: push, rebase, open the pull request, merge when CI passes. A failed CI run sends its log to the agent.'],
+const features: Feature[] = [
+  {
+    id: 'review',
+    view: 'changes',
+    title: 'Read the diff next to the chat',
+    body: 'The changes view sits left of the chat from 160 columns. Files are grouped by what they do, schema and API first, generated last, and your comment on a line goes to the agent as a <code>file:line</code> note.',
+    keys: [['F2', 'changes'], ['c', 'comment'], ['v', 'mark read'], ['e', 'editor']],
+    shot: 'review',
+    width: 1920,
+    height: 1080,
+    alt: 'the changes view of a thread: commits, the diff of 2 files, and the chat where the agent fixes a line comment',
+  },
+  {
+    id: 'ask',
+    view: 'chat · questions',
+    title: 'Agents ask before they guess',
+    body: 'A question opens in the stream with its options. Pick with 1 key, and the tab shows how many questions wait on you.',
+    keys: [['1-9', 'pick'], ['enter', 'answer'], ['tab', 'prompt']],
+    shot: 'ask',
+    width: 1920,
+    height: 830,
+    alt: 'an agent asks which partition key to use, with 4 options, in the chat of a thread',
+  },
+  {
+    id: 'handoff',
+    view: 'chat · usage limit',
+    title: 'A usage limit hands the thread to the next agent',
+    body: 'When an agent hits its limit, <code>@name</code> → replace puts an agent on another harness in its place. It goes on from the thread’s messages and changed files.',
+    keys: [['@', 'agents'], ['←→', 'add / replace'], ['ctrl+enter', 'send']],
+    shot: 'handoff',
+    width: 1920,
+    height: 640,
+    alt: 'an agent on Claude Code hits its usage limit; the owner picks an agent on OpenCode to replace it',
+  },
+  {
+    id: 'crew',
+    view: 'chat · crew',
+    title: 'Agents review each other in 1 thread',
+    body: 'Named agents on different harnesses share a thread and message each other. The cost box counts tokens, cost and context per agent.',
+    keys: [['@', 'another agent'], ['ctrl+q', 'agents'], ['esc', 'interrupt']],
+    shot: 'crew',
+    width: 1920,
+    height: 860,
+    alt: 'an agent on Codex approves the commits of an agent on Claude Code; the cost box lists both',
+  },
 ];
 
 /** Harnesses on the landing page: coding agents only (the docs table holds all 13). */
-const daily = ['Claude Code'];
-const native = ['Codex'];
-const wired = ['OpenCode', 'Goose', 'Cursor', 'Pi', 'Oh My Pi', 'Devin', 'Grok Build', 'Kimi Code', 'Amp'];
+const harnesses: [string, string[]][] = [
+  ['in daily use', ['Claude Code']],
+  ['wired · codex app-server', ['Codex']],
+  ['wired · agent client protocol', ['OpenCode', 'Goose', 'Cursor', 'Pi', 'Oh My Pi', 'Devin', 'Grok Build', 'Kimi Code', 'Amp']],
+];
 
 /** The tools codehead drives: key, tool, what it does there. */
 const tools: [string, string, string][] = [
@@ -100,7 +110,7 @@ const faq: [string, string][] = [
   ],
   [
     'Was codehead written by agents?',
-    'Yes. Agents wrote it, most of it inside codehead itself. The maintainer wrote 0 lines of its Rust and has read a few percent of it line by line. The section “Who made this, and how” says what holds the standard instead.',
+    'Yes. Coding agents wrote codehead, most of it inside codehead itself. The maintainer directs the work, wrote none of the Rust by hand and has read a few percent of it line by line. Rules that CI enforces hold the standard: 1,000+ tests on Linux and macOS, 0 lint exceptions, a 20 ms budget per screen. No Rust developer from outside has reviewed the sandbox yet; this answer will name the review when one has happened.',
   ],
   [
     'Windows? WSL?',
@@ -138,172 +148,181 @@ const jsonld = {
   jsonld={jsonld}
   noindex={DRAFT}
 >
-  <header class="bar">
-    <a class="cell brand frame" data-dither href="/" aria-label="codehead home"><Wordmark /></a>
-    <span class="cell grow crew-cell" aria-label="a thread in codehead: its agents and what they do"><crew-strip src="/crew.json"></crew-strip></span>
-    <a class="cell frame label" data-dither href="/docs/">docs</a>
-    <a class="cell frame label" data-dither href={repo}>github</a>
-  </header>
+  <Tabs current="home" title="a terminal UI for coding agents" />
 
-  <main class="content">
-    {DRAFT && <p class="draft label">draft copy · written by an agent · not for deploy</p>}
+  <main class="content tui">
+    {DRAFT && <p class="draft">● draft copy · written by an agent · not for deploy</p>}
 
     <section class="hero">
-      <figure class="hero-head">
-        <ascii-monolith src="/monolith.json"></ascii-monolith>
-      </figure>
       <div class="hero-text">
-        <p class="tag label">codehead · a terminal UI for coding agents</p>
         <h1>Keep your head in the code.</h1>
         <p class="lead">{lead}</p>
         <Install id="install-cmd" />
-        <p class="meta label"><span>linux · macos</span><span>sandboxed by default</span><span>0 telemetry</span><span>apache-2.0</span></p>
+        <p class="hints"><span>linux · macos</span><span>sandboxed by default</span><span>0 telemetry</span><span>apache-2.0</span></p>
       </div>
-      <figure class="still">
-<pre class="term" aria-label="the changes view of a thread, redrawn as text"><span class="d"> changes · fix/stop-the-410-retry-storm                          </span><span class="a">2/7 reviewed</span>
- tests <span class="ok">✓</span> 412 (+3) · lint <span class="ok">✓</span> · types <span class="d">–</span> · secrets <span class="ok">✓</span> · deps <span class="d">–</span> · bench <span class="ok">✓</span> retry_loop −4.1 % ±0.8
-
- <span class="crit">critical</span>  Stop retries after a 410              <span class="d">changes when a customer is charged again</span>
-   migrations/0042_attempt_state.sql   <span class="ok">+18</span>        <span class="a">✓ read</span>
-   src/webhooks/retry.rs               <span class="ok">+41</span> <span class="bad">−12</span>    <span class="warn">c1 open</span>
- <span class="warn">high</span>      Retry budget per endpoint            <span class="d">new config key with a default</span>
-   src/config/limits.rs                <span class="ok">+9</span> <span class="bad">−2</span>
- <span class="d">low       lockfile, generated · 3 files, folded</span></pre>
-        <figcaption class="muted small">
-          The changes view, redrawn as text with example values. <b>Row 2</b>: the checks codehead ran itself.
-          <b>Groups</b>: the diff sorted by risk, each with a reason. <b>Top right</b>: what you have read so far.
-        </figcaption>
+      <figure class="card">
+        <ascii-monolith src="/monolith.json"></ascii-monolith>
       </figure>
     </section>
 
-    <section class="peak split" aria-labelledby="checks">
-      <div class="split-head">
-        <h2 id="checks">What codehead checks before you ship</h2>
-        <p class="muted">
-          The results sit in 1 row above the diff and in a ledger file per thread. A green row means your own checks
-          passed; it says nothing about whether the code is right.
-          <a href="/docs/concepts/review/#the-evidence-ledger">How the ledger works</a>.
-        </p>
-      </div>
-      <ul class="spec">
-        {
-          checks.map(([name, body]) => (
-            <li>
-              <span class="spec-name">{name}</span>
-              <span class="spec-body" set:html={body} />
-            </li>
-          ))
-        }
-      </ul>
-    </section>
+    <Demo title="recorded in the terminal · scripted agents" />
 
-    <section class="split" aria-labelledby="reading">
-      <div class="split-head">
-        <h2 id="reading">Reading the diff</h2>
-        <p class="muted">
-          Read the critical and high groups and fold the rest, or mark every file read. The ship gate asks about
-          unread files either way.
-        </p>
-      </div>
-      <ul class="spec">
-        {
-          reading.map(([name, body]) => (
-            <li>
-              <span class="spec-name">{name}</span>
-              <span class="spec-body" set:html={body} />
-            </li>
-          ))
-        }
-      </ul>
-    </section>
-
-    <section class="steps" aria-labelledby="thread">
-      <h2 id="thread">A thread, from task to merge</h2>
-      <ol class="move-list">
-        {
-          steps.map(([key, title, body], i) => (
-            <li class="move">
-              <span class="move-n label">0{i + 1}</span>
-              <kbd class="move-key">{key}</kbd>
-              <h3>{title}</h3>
+    {
+      features.map(({ id, view, title, body, keys, shot, width, height, alt }) => (
+        <section class="feature" aria-labelledby={id}>
+          <header class="sec-head">
+            <div>
+              <p class="status"><i aria-hidden="true">●</i> {view}</p>
+              <h2 id={id}>{title}</h2>
+            </div>
+            <div>
               <p set:html={body} />
-            </li>
-          ))
-        }
-      </ol>
-      <p class="muted small">
-        A thread runs in its own detached process. When you close the terminal the agents finish their turn, and the
-        thread is there when you open codehead again. The clips below are recordings of the real TUI with scripted
-        agents.
-      </p>
-      <Demo title="recorded in the terminal" />
+              <p class="hints">{keys.map(([key, name]) => <span><b>{key}</b>: {name}</span>)}</p>
+            </div>
+          </header>
+          <figure class="tbox shot">
+            <a href={`/shots/${shot}.webp`} aria-label={`${alt}: full size`}>
+              <img src={`/shots/${shot}.webp`} width={width} height={height} alt={alt} loading="lazy" decoding="async" />
+            </a>
+            <figcaption class="tbox-name">{view}</figcaption>
+            <span class="tbox-time" aria-hidden="true">real frame</span>
+          </figure>
+        </section>
+      ))
+    }
+
+    <section class="split" aria-labelledby="checks">
+      <header class="sec-head">
+        <div>
+          <p class="status"><i aria-hidden="true">●</i> checks</p>
+          <h2 id="checks">codehead runs your checks, not the agent</h2>
+        </div>
+        <div>
+          <p>
+            Your test, lint, type and format commands run after each agent turn that changed files, and once on the
+            base branch. codehead reads the exit code and ignores what the agent reports about it.
+          </p>
+          <p class="hints"><span><a href="/docs/concepts/review/#the-evidence-ledger">how the ledger works →</a></span></p>
+        </div>
+      </header>
+      <div class="boxes two">
+        <figure class="tbox">
+<pre class="term"><span class="d"># codehead runs these after each agent turn that changes files, and on the base.</span>
+<span class="d"># Exit code 0 = pass. Ship stays blocked on a red one.</span>
+<span class="a">[checks]</span>
+test = <span class="s">"cargo test --locked"</span>
+lint = <span class="s">"cargo clippy --all-targets --locked -- -D warnings"</span>
+types = <span class="s">""</span>
+format = <span class="s">"cargo fmt --check"</span></pre>
+          <figcaption class="tbox-name">.codehead/checks.toml</figcaption>
+          <span class="tbox-time" aria-hidden="true">codehead’s own repo</span>
+        </figure>
+        <figure class="tbox warn">
+<pre class="term"><span class="w">[codehead bench]</span> Slower than the base beyond the noise
+(codehead measured, fix the cause or explain it to the owner):
+- bench <span class="r">✗</span> binary_size <span class="r">+9.3 %</span> ±0.0
+  `wc -c &lt; target/release/codehead`:
+  base 28.1 MiB → branch 30.7 MiB</pre>
+          <figcaption class="tbox-name">codehead → agent</figcaption>
+          <span class="tbox-time" aria-hidden="true">2026-11-28</span>
+        </figure>
+      </div>
     </section>
 
-    <section class="works" aria-labelledby="works">
-      <h2 id="works">Agents and tools codehead works with</h2>
-      <div class="works-grid">
+    <section class="split" aria-labelledby="core">
+      <header class="sec-head">
         <div>
-          <p class="muted">
-            codehead starts the agent CLI you already installed and logged in to, with its plan or key. It needs no
-            API key of its own. Each agent is 1 TOML file that holds a harness, a model and a mode, and 1 thread can mix agents.
+          <p class="status"><i aria-hidden="true">●</i> core · the thread host</p>
+          <h2 id="core">Agents keep working when you close codehead</h2>
+        </div>
+        <div>
+          <p>
+            Each thread runs in its own detached process. It runs the agents, finishes their turns without the
+            screens, and exits 15 minutes after the last turn. A thread is 2 plain files, and 1 command scripts it.
           </p>
-          <p class="label works-label">used every day to build codehead</p>
-          <ul class="harness-list">{daily.map((name) => <li>{name}</li>)}</ul>
-          <p class="label works-label">wired over codex app-server · not tested end to end yet (2026-11-28)</p>
-          <ul class="harness-list wired">{native.map((name) => <li>{name}</li>)}</ul>
-          <p class="label works-label">wired over ACP · not tested end to end yet (2026-11-28)</p>
-          <ul class="harness-list wired">{wired.map((name) => <li>{name}</li>)}</ul>
-          <p class="muted small">
-            Commands and install lines: <a href="/docs/requirements/#a-harness">requirements</a>. Your
-            <code>.env</code> files are copied into each worktree, and <code>.codehead/setup</code>, Amp’s
-            <code>.agents/setup</code> and Conductor’s <code>conductor.json</code> setup scripts run as they are.
+          <p class="hints"><span><a href="/core/">the core, in detail →</a></span></p>
+        </div>
+      </header>
+      <div class="boxes two-one">
+        <figure class="tbox">
+<pre class="term">codehead               <span class="d">the screens</span>
+codehead host 6a1f3c   <span class="d">1 per thread, detached</span>
+  claude -p            <span class="d">EVA’s session</span>
+  codex app-server     <span class="d">HAL’s session</span>
+codehead mcp           <span class="d">send · agents · thread</span></pre>
+          <figcaption class="tbox-name">processes</figcaption>
+        </figure>
+        <figure class="tbox">
+<pre class="term"><span class="d">~/.local/share/codehead/threads/6a1f3c/</span>
+  thread.json    <span class="d">title, branch, agents, state</span>
+  events.jsonl   <span class="d">1 JSON event per line,</span>
+                 <span class="d">append only</span></pre>
+          <figcaption class="tbox-name">records</figcaption>
+        </figure>
+        <figure class="tbox">
+<pre class="term"><span class="d">$</span> codehead ctl 6a1f3c '&#123;"op":"prompt","text":"run the tests again"&#125;'
+<span class="d">$</span> codehead ctl 6a1f3c '&#123;"op":"ping"&#125;'
+<span class="d">$</span> codehead ctl 6a1f3c '&#123;"op":"stop"&#125;'</pre>
+          <figcaption class="tbox-name">script it</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="split" aria-labelledby="works">
+      <header class="sec-head">
+        <div>
+          <p class="status"><i aria-hidden="true">●</i> agents · tools</p>
+          <h2 id="works">Your agent CLIs, your terminal tools</h2>
+        </div>
+        <div>
+          <p>
+            codehead starts the agent CLI you already installed and logged in to. It needs no API key of its own.
+            Each agent is 1 TOML file, and 1 thread can mix agents.
           </p>
         </div>
-        <ul class="spec">
+      </header>
+      <div class="boxes two">
+        <div class="tbox list">
           {
-            tools.map(([key, name, body]) => (
-              <li>
-                <span class="spec-name">{name}</span>
-                <span class="spec-body"><kbd>{key}</kbd> <Fragment set:html={body} /></span>
-              </li>
+            harnesses.map(([state, names]) => (
+              <div class="list-group">
+                <p class="list-head">{state} · {names.length}</p>
+                <ul>{names.map((name) => <li>{name}</li>)}</ul>
+              </div>
             ))
           }
-        </ul>
-      </div>
-      <p class="muted small">More of what the keys do: <a href="/docs/reference/features/">features by key</a>.</p>
-    </section>
-
-    <section class="peak founder" aria-labelledby="founder">
-      <h2 id="founder">Who made this, and how</h2>
-      <div class="founder-body">
-        <p>
-          I’m Hans Fuchs, and I maintain codehead alone. I have not written a single line of Rust. codehead is about
-          178,000 lines of it, tests included. Agents wrote them, most of them inside codehead itself, since 2026-11-18. I have
-          read maybe 3 % line by line.
-        </p>
-        <p>
-          What I do instead is what this page describes. The compiler lints run with warnings as errors and without a
-          single exception in the code. A rule suite caps files at 600 lines and functions at 60 and checks which
-          layer may import which. About 1,000 tests run in CI on Linux and macOS before each release. On Linux, CI
-          also fails when a sandbox test is skipped. A perf suite fails when a screen case takes 20 ms or longer (<code>just perf</code>,
-          <a href={`${repo}/tree/main/src/perf`}>src/perf</a>). codehead runs its own ledger and benchmarks on itself.
-        </p>
-        <p>
-          No Rust developer from outside has reviewed the sandbox yet. I will name the review here when one has
-          happened.
-        </p>
-        <p>
-          I built it because I have to work with agents like everyone else, and I did not like what that did to my
-          day. There is nothing to buy: codehead has no server, no account and no running cost, and the code released so far stays
-          Apache-2.0. codehead runs no service of its own. With the default
-          sandbox the agents run on your machine and stop when it sleeps; the ssh and provider settings move a
-          thread’s host to another box.
-        </p>
+          <p class="note">
+            Wired harnesses are not verified end to end yet (2026-11-28):{' '}
+            <a href="/docs/requirements/#a-harness">requirements</a>.
+          </p>
+          <span class="tbox-name">agents</span>
+        </div>
+        <div class="tbox list">
+          <ul class="tools">
+            {
+              tools.map(([key, name, body]) => (
+                <li>
+                  <b>{key}</b>
+                  <span class="tool-name">{name}</span>
+                  <span class="tool-body" set:html={body} />
+                </li>
+              ))
+            }
+          </ul>
+          <p class="note">More keys: <a href="/docs/reference/features/">features by key</a>.</p>
+          <span class="tbox-name">tools</span>
+        </div>
       </div>
     </section>
 
     <section class="faq" aria-labelledby="faq">
-      <h2 id="faq">Questions</h2>
+      <header class="sec-head">
+        <div>
+          <p class="status"><i aria-hidden="true">●</i> faq</p>
+          <h2 id="faq">Questions</h2>
+        </div>
+        <div><p class="hints"><span><a href="/docs/faq/">more answers →</a></span></p></div>
+      </header>
       <div class="faq-list">
         {
           faq.map(([question, answer]) => (
@@ -317,37 +336,57 @@ const jsonld = {
     </section>
 
     <section class="cta" aria-labelledby="install">
-      <h2 id="install">Install</h2>
-      <Install id="install-cmd-cta" />
-<pre class="term setup" aria-label="what the installer prints"><span class="a">[ok]</span> sha256 matches
+      <header class="sec-head">
+        <div>
+          <p class="status"><i aria-hidden="true">●</i> install</p>
+          <h2 id="install">Install codehead</h2>
+        </div>
+        <div>
+          <p>1 binary into <code>~/.local/bin</code>. It needs git and 1 agent CLI that is logged in.</p>
+        </div>
+      </header>
+      <div class="prompt">
+        <Install id="install-cmd-cta" />
+        <p class="hints end"><span><a href="/docs/quick-start/">quick start →</a></span><span><a href={repo}>github →</a></span></p>
+      </div>
+      <figure class="tbox">
+<pre class="term setup"><span class="a">[ok]</span> sha256 matches
 <span class="a">[ok]</span> codehead 0.3.216 -> ~/.local/bin/codehead
 <span class="a">[ok]</span> bwrap: bubblewrap 0.11.0
 <span class="d">Optional tools (codehead runs without them):</span>
 <span class="d">  gh           found</span>
 <span class="d">  hyperfine    missing   the benches show -</span>
 <span class="d">$</span> codehead</pre>
-      <p class="muted small">
-        The script puts 1 binary into <code>~/.local/bin</code> and prints which optional tools it found. It needs
-        git and 1 agent CLI that is logged in. Linux and macOS.
-      </p>
-      <div class="actions">
-        <a class="button frame" data-dither href="/docs/quick-start/">quick start →</a>
-        <a class="button outline frame" data-dither href={repo}>github</a>
-      </div>
+        <figcaption class="tbox-name">what the installer prints</figcaption>
+      </figure>
     </section>
   </main>
 
-  <footer class="footer">
-    <span>maintained by hans fuchs</span>
-    <a class="frame" data-dither href={repo}>github</a>
-    <a class="frame" data-dither href={`${repo}/releases`}>changelog</a>
-    <a class="frame" data-dither href={`${repo}/security`}>security</a>
-    <a class="frame" data-dither href="/docs/">docs</a>
-    <a class="frame" data-dither href="/llms.txt">llms.txt</a>
-    <span class="grow"></span>
-    <span>0 telemetry · apache-2.0</span>
+  <footer class="keys">
+    <p class="keys-left">
+      <span>→ maintained by hans fuchs</span><span>0 telemetry</span><span>apache-2.0</span>
+    </p>
+    <p class="keys-right">
+      <a href={repo}>github</a><a href={`${repo}/releases`}>changelog</a><a href={`${repo}/security`}>security</a><a href="/docs/">docs</a><a href="/llms.txt">llms.txt</a>
+    </p>
+    <p class="keys-hint" aria-hidden="true">
+      <span><b>j k</b>: sections</span><span><b>c</b>: copy install</span><span><b>d</b>: docs</span><span><b>g</b>: github</span>
+    </p>
   </footer>
 
+  <script is:inline define:vars={{ repo }}>
+    // the page's keys, like the TUI's hint row: j k sections, c copy, d docs, g github
+    addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.target.closest('input, textarea, [contenteditable]')) return;
+      const sections = [...document.querySelectorAll('main > section')];
+      const at = sections.findLastIndex((section) => section.getBoundingClientRect().top < 120);
+      if (event.key === 'j') sections[Math.min(at + 1, sections.length - 1)]?.scrollIntoView({ block: 'start' });
+      if (event.key === 'k') sections[Math.max(at - 1, 0)]?.scrollIntoView({ block: 'start' });
+      if (event.key === 'c') document.querySelector('[data-copy]')?.click();
+      if (event.key === 'd') location.href = '/docs/';
+      if (event.key === 'g') location.href = repo;
+    });
+  </script>
   <script is:inline>
     document.querySelectorAll('[data-copy]').forEach((b) =>
       b.addEventListener('click', async () => {

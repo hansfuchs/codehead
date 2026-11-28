@@ -1,7 +1,7 @@
 //! codehead's palette: the base16 / catppuccin slot model (surfaces, overlay, text ramp, 1
-//! accent, 7 hues) as a preset (lavender, coral, amber) + overrides, with roles over the hues,
-//! pills, panels, 0 cursor glyph. 0 solid background: `base` is the bg the colors assume, for
-//! tints only.
+//! accent, 7 hues) as a preset (ember, lavender, coral, amber) + overrides, with roles over the
+//! hues, pills, panels, 0 cursor glyph. Every cell has a solid bg: `base` (`backdrop`, the last
+//! step of a frame), `section` for the parts next to the main one (a sidebar, a bar).
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -100,6 +100,36 @@ pub(crate) fn pill_dim() -> Style {
 }
 pub(crate) fn panel() -> Style {
     Style::default().bg(pal().surface0).fg(pal().text)
+}
+/// The bg of a part of the screen next to the main one (a sidebar, a bar): between `base` and
+/// `surface0`.
+pub(crate) fn section() -> Color {
+    tint(pal().surface0, pal().base, 0.5)
+}
+
+/// COLOR as the bg of R: every cell with 0 bg of its own (pills, inputs, hovers keep theirs).
+pub(crate) fn fill(buf: &mut Buffer, area: Rect, color: Color) {
+    let clipped = area.intersection(buf.area);
+
+    for y in clipped.top()..clipped.bottom() {
+        for x in clipped.left()..clipped.right() {
+            fill_cell(buf, x, y, color);
+        }
+    }
+}
+
+/// The last step of a frame: `base` on every cell with 0 bg of its own, so the screen has the
+/// scheme's bg in every terminal.
+pub(crate) fn backdrop(buf: &mut Buffer) {
+    fill(buf, buf.area, pal().base);
+}
+
+fn fill_cell(buf: &mut Buffer, x: u16, y: u16, color: Color) {
+    if let Some(cell) = buf.cell_mut((x, y))
+        && cell.bg == Color::Reset
+    {
+        cell.set_bg(color);
+    }
 }
 
 /// A picked row (of a multi-pick) in R: the accent's tint as bg, `▌` in the accent at BAR (a

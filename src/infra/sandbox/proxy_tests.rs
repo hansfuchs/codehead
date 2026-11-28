@@ -6,14 +6,40 @@ use std::io::{BufRead, BufReader};
 fn the_allowlist_matches_hosts_subhosts_and_both() {
     let allow = Allowlist::new(["crates.io".into(), "*.npmjs.org".into(), ".github.com".into()]);
 
-    assert!(allow.allows("crates.io"));
-    assert!(!allow.allows("static.crates.io"));
-    assert!(allow.allows("registry.npmjs.org"));
-    assert!(!allow.allows("npmjs.org"));
-    assert!(allow.allows("github.com"));
-    assert!(allow.allows("api.github.com"));
-    assert!(!allow.allows("evilgithub.com"));
-    assert!(Allowlist::default().allows("anything.example"));
+    assert!(allow.allows("crates.io", 443));
+    assert!(!allow.allows("static.crates.io", 443));
+    assert!(allow.allows("registry.npmjs.org", 443));
+    assert!(!allow.allows("npmjs.org", 443));
+    assert!(allow.allows("github.com", 443));
+    assert!(allow.allows("api.github.com", 443));
+    assert!(!allow.allows("evilgithub.com", 443));
+    assert!(Allowlist::default().allows("anything.example", 443));
+}
+
+/// `host:port`: that port only; `host`: every port.
+#[test]
+fn a_host_with_a_port_allows_that_port_only() {
+    let allow = Allowlist::new(["localhost:4000".to_string(), "crates.io".to_string()]);
+
+    assert!(allow.allows("localhost", 4000));
+    assert!(!allow.allows("localhost", 5432));
+    assert!(allow.allows("crates.io", 8443));
+}
+
+/// A list less the vendors' APIs: the API host refused, its other hosts still let through.
+#[test]
+fn a_list_without_hosts_refuses_them_first() {
+    let allow = Allowlist::new([".anthropic.com".to_string(), "crates.io".to_string()]).without(["api.anthropic.com"]);
+
+    assert!(!allow.allows("api.anthropic.com", 443));
+    assert!(!allow.allows("API.anthropic.com.", 443));
+    assert!(allow.allows("docs.anthropic.com", 443));
+    assert!(allow.allows("crates.io", 443));
+    assert!(
+        !Allowlist::default()
+            .without(["api.openai.com"])
+            .allows("api.openai.com", 443)
+    );
 }
 
 #[test]
@@ -113,4 +139,94 @@ fn local_addresses_include_tailnets_and_embedded_ipv4() {
     assert!(local("127.0.0.1") && local("10.1.2.3") && local("100.100.1.1"));
     assert!(local("[::ffff:127.0.0.1]") && local("[64:ff9b::7f00:1]") && local("[fd00::1]"));
     assert!(!local("1.1.1.1") && !local("100.128.0.1") && !local("[2606:4700::1111]"));
+}
+
+/// A request head of any shape: a target or None, 0 panic; a parsed one has a host.
+#[test]
+fn any_request_head_parses_without_a_panic() {
+    let pieces = [
+        "CONNECT ",
+        "GET ",
+        "http://",
+        "[",
+        "]",
+        ":",
+        "443",
+        "99999",
+        "a.b",
+        "/",
+        " HTTP/1.1",
+        "\r\n",
+        "@",
+        "",
+    ];
+
+    for text in crate::infra::fixture::random_texts(20_000, &pieces) {
+        if let Some(target) = Target::parse(text.as_bytes()) {
+            assert!(!target.host.is_empty(), "{text:?}");
+        }
+    }
+}
+
+/// 2000 generated lists and hosts: a denied host never goes through; a named list lets only
+/// a host through that ends with a listed name; case and a trailing dot change nothing.
+#[test]
+fn generated_lists_deny_first_and_name_only_their_hosts() {
+    const PATTERNS: [&str; 6] = [
+        "crates.io",
+        "*.npmjs.org",
+        ".github.com",
+        "localhost:4000",
+        "a.io",
+        "evil.io",
+    ];
+
+    const HOSTS: [&str; 8] = [
+        "crates.io",
+        "registry.npmjs.org",
+        "npmjs.org",
+        "api.github.com",
+        "github.com",
+        "localhost",
+        "notcrates.io",
+        "a.io.evil.io",
+    ];
+
+    let mut random = crate::infra::fixture::Random::default();
+
+    for _ in 0..2000 {
+        let named: Vec<String> = (0..random.below(3))
+            .map(|_| random.pick(&PATTERNS).to_string())
+            .collect();
+        let denied = random.pick(&PATTERNS);
+        let allow = if random.below(2) == 0 {
+            Allowlist::new(named.clone())
+        } else {
+            Allowlist::public(named.clone())
+        }
+        .without([denied]);
+        let host = random.pick(&HOSTS);
+        let port = [443, 4000][random.below(2)];
+
+        let through = allow.allows(host, port);
+
+        assert_eq!(through, allow.allows(&format!("{}.", host.to_uppercase()), port));
+
+        if matches_any(&[denied.to_string()], host, port) {
+            assert!(!through, "{denied} denied, {host} through");
+        }
+
+        if through && !allow.public {
+            assert!(names_host(&named, host), "{named:?} let {host} through");
+        }
+    }
+}
+
+/// HOST ends with a name 1 of PATTERNS lists (its port and wildcard dropped).
+fn names_host(patterns: &[String], host: &str) -> bool {
+    patterns.iter().any(|pattern| {
+        let name = pattern.split(':').next().unwrap_or_default();
+
+        host.ends_with(name.trim_start_matches("*.").trim_start_matches('.'))
+    })
 }

@@ -1,8 +1,10 @@
 //! Repo rules that rustfmt and clippy cannot check: file size, fn length, blank lines between
-//! blocks, test file names, imports between layers, orphan files, `#[expect]`. `TIDY_FIX=1 cargo test --test tidy` inserts
+//! blocks, test file names, imports between layers, orphan files, `#[expect]`, fn bodies twice, raw file calls on agent paths. `TIDY_FIX=1 cargo test --test tidy` inserts
 //! the missing blank lines.
 
+mod agent_paths;
 mod blank_lines;
+mod duplicates;
 mod imports;
 mod modules;
 mod names;
@@ -125,6 +127,8 @@ fn layers() {
 
     findings.extend(sources.iter().flat_map(tree::tests));
     findings.extend(sources.iter().flat_map(imports::check));
+    findings.extend(sources.iter().flat_map(agent_paths::check));
+    findings.extend(sources.iter().flat_map(agent_paths::temp_check));
     findings.extend(modules::orphans(&sources));
     findings.extend(sources.iter().flat_map(modules::expects));
     findings.extend(
@@ -134,6 +138,15 @@ fn layers() {
             .flat_map(modules::paths),
     );
 
+    report(&findings);
+}
+
+#[test]
+fn duplicates() {
+    let sources = sources();
+    let mut findings = duplicates::check(&sources);
+
+    findings.extend(duplicates::test_switches(&sources));
     report(&findings);
 }
 

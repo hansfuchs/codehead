@@ -132,6 +132,24 @@ fn count_picked(
     None
 }
 
+/// The git dir's INDEX copied to TMP: 0 link followed (the agent writes the git dir).
+fn copy_index(index: &Path, tmp: &Path) -> Result<(), String> {
+    let (Some(git_dir), Some(name)) = (index.parent(), index.file_name().and_then(|name| name.to_str())) else {
+        return Err(format!("{}: 0 index name", index.display()));
+    };
+
+    crate::infra::agent_files::copy_out(git_dir, name, tmp).map_err(|error| format!("index copy: {error}"))
+}
+
+/// The merged index TMP written into LOCK (codehead's own file there). false: a read or write
+/// error, the old index stays.
+fn into_lock(tmp: &Path, lock: &mut std::fs::File) -> bool {
+    use std::io::Write;
+
+    // host file: TMP is codehead's own file in the run dir
+    std::fs::read(tmp).is_ok_and(|bytes| lock.write_all(&bytes).is_ok())
+}
+
 fn reject_root_commit(oid: &str, parents: &[String]) -> Option<Result<Uncommitted, String>> {
     if parents.is_empty() {
         return Some(Err(format!("{}: the root commit (0 uncommit)", short(oid))));
@@ -148,9 +166,13 @@ pub(crate) fn move_head(dir: &Path, old: &str, new: &str, thread: &str, done: &m
     let index =
         std::path::PathBuf::from(git(dir, &["rev-parse", "--path-format=absolute", "--git-path", "index"])?.trim());
     let lock = index.with_extension("lock");
-    let tmp = index.with_extension("codehead-uncommit");
 
-    std::fs::OpenOptions::new()
+    // the merge's index: codehead's own temp file, never 1 in the git dir the agent writes
+    let tmp = crate::engine::host_temp(&format!("uncommit-index-{}-{}", std::process::id(), short(new)))?;
+
+    // host file: create_new: a planted link fails, never written through; the new index goes
+    // into this fd, never by the lock's path
+    let mut lock_file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&lock)
@@ -163,8 +185,8 @@ pub(crate) fn move_head(dir: &Path, old: &str, new: &str, thread: &str, done: &m
         // a missing index (0 file yet): the merge starts from an empty one
         let _ = std::fs::remove_file(&tmp);
 
-        if index.exists() {
-            std::fs::copy(&index, &tmp).map_err(|error| format!("index copy: {error}"))?;
+        if std::fs::symlink_metadata(&index).is_ok() {
+            copy_index(&index, &tmp)?;
         }
 
         let env = [("GIT_INDEX_FILE", tmp.to_string_lossy().into_owned())];
@@ -186,7 +208,8 @@ pub(crate) fn move_head(dir: &Path, old: &str, new: &str, thread: &str, done: &m
 
         // HEAD moved: the new index in place through the lock file (as git writes it); a write
         // error: the old index stays (the note says so), 0 Err after HEAD moved
-        renamed = merged && std::fs::copy(&tmp, &lock).is_ok() && std::fs::rename(&lock, &index).is_ok();
+        // host file: a rename moves the entry, 0 link followed
+        renamed = merged && into_lock(&tmp, &mut lock_file) && std::fs::rename(&lock, &index).is_ok();
         done.index_kept = !renamed;
         Ok(())
     })();
@@ -243,7 +266,7 @@ pub(crate) fn replay(
     }
 
     // a temp index: the merged tree, each conflicted path as CUR has it
-    let idx = std::env::temp_dir().join(format!("codehead-uncommit-{}-{}", std::process::id(), short(commit)));
+    let idx = crate::engine::host_temp(&format!("uncommit-{}-{}", std::process::id(), short(commit)))?;
     let env = [("GIT_INDEX_FILE", idx.to_string_lossy().into_owned())];
     let result = (|| {
         run(dir, &["read-tree", &tree], &env, None).map_err(|error| error.2)?;

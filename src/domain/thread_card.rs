@@ -35,6 +35,10 @@ pub(crate) struct Card {
     pub projects: Vec<String>,
     #[serde(flatten)]
     pub lineage: Lineage,
+    /// Processes its agents left running after they ended (a dev server, a watcher): archive
+    /// ends them. 0 while an agent runs (its own processes count there).
+    #[serde(default)]
+    pub leftover: usize,
 }
 
 /// Where a card sits in its chain (`domain::lineage`).
@@ -196,6 +200,7 @@ pub(crate) fn load() -> Vec<Card> {
     let threads = crate::domain::threads::all_threads_lite();
     let mut seen = read_seen();
     let mut new_seen = false;
+    let processes = crate::infra::process::per_thread();
 
     let mut cards: Vec<Card> = threads
         .into_iter()
@@ -215,6 +220,7 @@ pub(crate) fn load() -> Vec<Card> {
             };
 
             Card {
+                leftover: leftover_of(&thread, &processes),
                 repo: crate::domain::threads::repo_of_thread(&thread),
                 agents: crate::domain::thread_card::AgentActivity {
                     busy: thread.busy,
@@ -258,6 +264,15 @@ pub(crate) fn load() -> Vec<Card> {
     cards.sort_by_key(|card| std::cmp::Reverse(card.activity));
 
     cards
+}
+
+/// THREAD's processes in PROCESSES (`process::per_thread`) while 0 agent of it runs.
+fn leftover_of(thread: &crate::domain::threads::Thread, processes: &HashMap<String, usize>) -> usize {
+    if thread.live > 0 || thread.state == "archived" {
+        return 0;
+    }
+
+    processes.get(&thread.id).copied().unwrap_or(0)
 }
 
 /// The thread's worktree, else its dir (the 1st that exists).

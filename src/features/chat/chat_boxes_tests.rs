@@ -155,7 +155,7 @@ fn assert_wave_waits_for_output(mut thread: Thread, fold: Fold<'_>, drawn: &Draw
 
     assert_eq!(after.waves.len(), 1, "{after_dump}");
     assert!(
-        rows[after.waves[0].0 - 2].contains("second") && rows[after.waves[0].0].starts_with("└─ ada"),
+        rows[after.waves[0].row - 2].contains("second") && rows[after.waves[0].row].starts_with("└─ ada"),
         "{after_dump}"
     );
 }

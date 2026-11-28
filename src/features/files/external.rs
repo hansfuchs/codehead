@@ -73,6 +73,7 @@ pub(crate) fn yazi_config() -> PathBuf {
 /// The yazi command for TARGET (a dir, or a file to reveal): argv, env, the chooser file.
 pub(crate) fn yazi_cmd(target: &Path) -> (Vec<String>, Vec<(String, String)>, PathBuf) {
     // the run dir (0700): 0 other user swaps the pick in a shared temp dir
+    // temp dir: only when 0 run dir; the chooser goes before yazi writes it
     let dir = crate::engine::ensure_run_dir().unwrap_or_else(|_| std::env::temp_dir());
     let chooser = dir.join(format!("yazi-{}", std::process::id()));
     let _ = std::fs::remove_file(&chooser);

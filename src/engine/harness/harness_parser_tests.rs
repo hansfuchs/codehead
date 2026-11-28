@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::super::{Kind, Out, Parser};
-use super::{cap, window_of};
+use super::window_of;
 
 fn turn_end(out: &[Out]) -> (f64, Option<String>, u64) {
     out.iter()
@@ -118,13 +118,68 @@ fn rate_limits_and_compaction_become_their_events() {
     ));
 }
 
-/// A tool output past the cap: cut at a char boundary, marked.
+/// Any line Claude Code could print, also one of the wrong shape (a string for an object, a
+/// huge number): events or none, 0 panic.
 #[test]
-fn a_long_output_is_cut_at_a_char_boundary() {
-    let long = "é".repeat(super::super::OUTPUT_CAP);
+fn any_stream_json_line_parses_without_a_panic() {
+    let mut parser = Parser::default();
+    let mut state: u64 = 0x2545_F491_4F6C_DD1D;
 
-    let cut = cap(long);
+    let mut next = move || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state
+    };
 
-    assert!(cut.ends_with("\n…"));
-    assert!(cut.len() <= super::super::OUTPUT_CAP + "\n…".len());
+    for _ in 0..20_000 {
+        let _ = parser.line(&random_json(&mut next, 4));
+    }
+}
+
+/// A JSON value with the keys and words of stream-json, DEPTH levels at most.
+fn random_json(next: &mut impl FnMut() -> u64, depth: u32) -> serde_json::Value {
+    const KEYS: [&str; 12] = [
+        "type",
+        "subtype",
+        "message",
+        "content",
+        "usage",
+        "result",
+        "is_error",
+        "text",
+        "input_tokens",
+        "modelUsage",
+        "compact_metadata",
+        "tool_use_id",
+    ];
+
+    const WORDS: [&str; 8] = [
+        "result",
+        "assistant",
+        "system",
+        "user",
+        "compact_boundary",
+        "error",
+        "text",
+        "tool_use",
+    ];
+
+    match next() % if depth == 0 { 4 } else { 6 } {
+        0 => json!(null),
+        1 => json!(WORDS[(next() as usize) % WORDS.len()]),
+        2 => json!((next() as i64) >> (next() % 64)),
+        3 => json!(f64::from_bits(next()).is_finite()),
+        4 => serde_json::Value::Array((0..next() % 4).map(|_| random_json(next, depth - 1)).collect()),
+        _ => serde_json::Value::Object(
+            (0..next() % 6)
+                .map(|_| {
+                    (
+                        KEYS[(next() as usize) % KEYS.len()].to_string(),
+                        random_json(next, depth - 1),
+                    )
+                })
+                .collect(),
+        ),
+    }
 }

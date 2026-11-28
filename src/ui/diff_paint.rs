@@ -1,14 +1,23 @@
-use super::{FileDiff, HashMap, Hunk, Kind, Modifier, Span, Style, theme};
+//! A diff's lines ready to draw: syntax colors, the sign column, the changed words on a tint.
+//! The changes view and the chat's open change runs draw with it.
+
+use std::collections::HashMap;
+
+use ratatui::style::{Modifier, Style};
+use ratatui::text::Span;
+
+use crate::domain::changes::{DLine, FileDiff, Hunk, Kind};
+use crate::ui::theme;
 
 /// A diff line ready to draw: its chars in syntax colors, the chars of the changed words.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(super) struct Painted {
-    pub(super) chars: Vec<(ratatui::style::Color, char)>,
-    pub(super) marks: Vec<bool>,
+pub(crate) struct Painted {
+    pub(crate) chars: Vec<(ratatui::style::Color, char)>,
+    pub(crate) marks: Vec<bool>,
 }
 
 /// The diff text of FILE (its lines and hunk contexts): what the filter matches as content.
-pub(super) fn body_text(file: &FileDiff) -> String {
+pub(crate) fn body_text(file: &FileDiff) -> String {
     let mut text = String::new();
 
     for hunk in &file.hunks {
@@ -25,7 +34,7 @@ pub(super) fn body_text(file: &FileDiff) -> String {
 }
 
 /// Syntax token of PATH: its extension (`rs`, `ts` …), else `text`.
-pub(super) fn lang_of(path: &str) -> &str {
+pub(crate) fn lang_of(path: &str) -> &str {
     let name = path.rsplit('/').next().unwrap_or(path);
 
     match name.rsplit_once('.') {
@@ -37,7 +46,7 @@ pub(super) fn lang_of(path: &str) -> &str {
 }
 
 /// Word tokens of CHARS: a run of letters / digits / `_`, a run of spaces, else 1 char.
-pub(super) fn tokens(chars: &[char]) -> Vec<std::ops::Range<usize>> {
+pub(crate) fn tokens(chars: &[char]) -> Vec<std::ops::Range<usize>> {
     let mut out = Vec::new();
     let mut start = 0;
 
@@ -157,7 +166,7 @@ fn changed_chars(tokens: &[std::ops::Range<usize>], length: usize, kept: &[bool]
 
 /// The lines of HUNK of FILE painted: syntax colors (old side / new side highlighted apart), the
 /// changed words of each removed line and the added line it pairs with.
-pub(super) fn paint(file: &FileDiff, hunk: &Hunk) -> Vec<Painted> {
+pub(crate) fn paint(file: &FileDiff, hunk: &Hunk) -> Vec<Painted> {
     let lang = lang_of(&file.path);
 
     let (new_colors, old_colors) = (
@@ -234,7 +243,7 @@ fn apply_word_marks(hunk: &Hunk, out: &mut [Painted]) {
             continue;
         }
 
-        let (removed, added) = super::rows::change_run(lines, offset);
+        let (removed, added) = change_run(lines, offset);
 
         for j in 0..removed.min(added) {
             let (removed_at, added_at) = (offset + j, offset + removed + j);
@@ -251,10 +260,10 @@ fn apply_word_marks(hunk: &Hunk, out: &mut [Painted]) {
 }
 
 /// Syntax colors: the theme's saturation times this.
-pub(super) const SATURATION: f32 = 1.45;
+pub(crate) const SATURATION: f32 = 1.45;
 
 /// ` + ` / ` - ` / 3 spaces: the sign column, on the add / remove color (0 tint on the line).
-pub(super) fn sign_span(kind: Kind) -> Span<'static> {
+pub(crate) fn sign_span(kind: Kind) -> Span<'static> {
     let (bg, _) = tints(kind);
 
     let sign = match kind {
@@ -269,7 +278,7 @@ pub(super) fn sign_span(kind: Kind) -> Span<'static> {
 }
 
 /// Sign column color and changed-word tint of KIND (0 for context lines).
-pub(super) fn tints(kind: Kind) -> (Option<ratatui::style::Color>, Option<ratatui::style::Color>) {
+pub(crate) fn tints(kind: Kind) -> (Option<ratatui::style::Color>, Option<ratatui::style::Color>) {
     let base = theme::pal().surface0;
 
     match kind {
@@ -286,7 +295,7 @@ pub(super) fn tints(kind: Kind) -> (Option<ratatui::style::Color>, Option<ratatu
 }
 
 /// PAINTED as spans in ROOM columns (cut with `…`), padded to ROOM; changed words on their tint.
-pub(super) fn painted_spans(painted: &Painted, kind: Kind, room: usize) -> Vec<Span<'static>> {
+pub(crate) fn painted_spans(painted: &Painted, kind: Kind, room: usize) -> Vec<Span<'static>> {
     let (_, mark) = tints(kind);
 
     let style = |color, marked: bool| {
@@ -352,4 +361,15 @@ fn highlight_side(hunk: &Hunk, lang: &str, keep: Kind) -> crate::ui::code::Lines
         .collect();
 
     crate::ui::code::highlight(&text.join("\n"), lang)
+}
+
+/// The removed lines from OFFSET of LINES and the added ones right after them: 1 change.
+pub(crate) fn change_run(lines: &[DLine], offset: usize) -> (usize, usize) {
+    let removed = lines[offset..].iter().take_while(|line| line.kind == Kind::Del).count();
+    let added = lines[offset + removed..]
+        .iter()
+        .take_while(|line| line.kind == Kind::Add)
+        .count();
+
+    (removed, added)
 }

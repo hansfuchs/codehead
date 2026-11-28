@@ -78,7 +78,7 @@ fn mouse(&mut self, event: MouseEvent) {
 ```sh
 just check                            # all checks, like CI
 TIDY_FIX=1 cargo test --test tidy     # insert missing blank lines
-cargo test --test tidy                # tree, sizes, imports, blank lines
+cargo test --test tidy                # tree, sizes, imports, blank lines, duplicate fn bodies
 just perf                             # UI budget: every case under 20 ms
 just install                          # release build into ~/.local/bin
 ```

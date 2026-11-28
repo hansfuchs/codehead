@@ -1,4 +1,4 @@
-//! The git side of a sandbox (`sandbox_policy`): a checkout's git dirs, the files in them that
+//! The git side of a sandbox (`policy`): a checkout's git dirs, the files in them that
 //! run programs at the owner's next git call (config, hooks), made read only.
 
 use std::path::{Path, PathBuf};
@@ -53,10 +53,10 @@ pub(super) const ALTERNATES: &str = "objects/info/alternates";
 /// What a protect rule must find in each git dir of DIRS: a missing path gets 0 read-only
 /// bind, so the agent could make it. In the shared one a `hooks` dir (a hook runs at the
 /// owner's next git call), a `refs/remotes` dir (an `origin/HEAD` it made moves the review's
-/// base) and a `commondir` of `.` (itself: one the agent wrote would point
-/// host-side git at its own config); an empty `config.worktree` in each (with
-/// `extensions.worktreeConfig`, which `infra::branch_pin` turns on, it is config that names
-/// programs); the hooks dir a `core.hooksPath` names for each of CHECKOUTS (`.husky`).
+/// base), a `packed-refs` file (the same refs, packed) and a `commondir` of `.` (itself: one
+/// the agent wrote would point host-side git at its own config); an empty `config.worktree`
+/// in each (with `extensions.worktreeConfig`, which `infra::branch_pin` turns on, it is config
+/// that names programs); the hooks dir a `core.hooksPath` names for each of CHECKOUTS (`.husky`).
 pub(super) fn ensure_guarded(dirs: &[PathBuf], checkouts: &[PathBuf]) {
     for dir in dirs.iter().filter(|dir| is_shared(dir)) {
         let hooks = checkouts
@@ -68,8 +68,13 @@ pub(super) fn ensure_guarded(dirs: &[PathBuf], checkouts: &[PathBuf]) {
             let _ = std::fs::create_dir_all(made);
         }
 
-        if !dir.join(ALTERNATES).exists() {
-            let _ = std::fs::write(dir.join(ALTERNATES), "");
+        // an empty file: git reads it as 0 packed refs
+        for file in [ALTERNATES, "packed-refs"]
+            .map(|name| dir.join(name))
+            .into_iter()
+            .filter(|file| !file.exists())
+        {
+            let _ = std::fs::write(file, "");
         }
     }
 

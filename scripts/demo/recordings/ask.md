@@ -1,8 +1,8 @@
 ---
 label: questions
-order: 6
+order: 5
 font: 24
-caption: DMON asks before a database query, then asks the owner 2 questions in the stream: 1 pick, then several.
+caption: DMON asks the owner 2 questions in the stream: 1 pick, then several.
 ctx: DMON=31000
 ---
 

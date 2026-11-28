@@ -109,7 +109,7 @@ fn runner_recipes(dir: &Path, found: &mut Vec<Candidate>) {
     for (program, files) in runners {
         let Some((file, text)) = files
             .iter()
-            .find_map(|name| std::fs::read_to_string(dir.join(name)).ok().map(|text| (*name, text)))
+            .find_map(|name| crate::infra::agent_files::read_text(dir, name).map(|text| (*name, text)))
         else {
             continue;
         };
@@ -146,8 +146,7 @@ fn recipe_names(text: &str) -> Vec<String> {
 }
 
 fn package_scripts(dir: &Path, found: &mut Vec<Candidate>) {
-    let Some(package) = std::fs::read_to_string(dir.join("package.json"))
-        .ok()
+    let Some(package) = crate::infra::agent_files::read_text(dir, "package.json")
         .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
     else {
         return;
@@ -216,7 +215,9 @@ fn ci_commands(dir: &Path, found: &mut Vec<Candidate>) {
     files.push(dir.join(".gitlab-ci.yml"));
 
     for file in files {
-        let Ok(text) = std::fs::read_to_string(&file) else {
+        let rel = file.strip_prefix(dir).unwrap_or(&file).to_string_lossy();
+
+        let Some(text) = crate::infra::agent_files::read_text(dir, &rel) else {
             continue;
         };
 
@@ -279,7 +280,7 @@ fn cargo_defaults(dir: &Path, found: &mut Vec<Candidate>) {
 }
 
 fn python_defaults(dir: &Path, found: &mut Vec<Candidate>) {
-    let Ok(text) = std::fs::read_to_string(dir.join("pyproject.toml")) else {
+    let Some(text) = crate::infra::agent_files::read_text(dir, "pyproject.toml") else {
         return;
     };
 

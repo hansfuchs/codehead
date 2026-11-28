@@ -99,6 +99,64 @@ fn hash_json(value: &serde_json::Value, hasher: &mut DefaultHasher) {
     }
 }
 
+/// Fewer missing bodies than this: 0 worker threads (their start costs more than they save).
+const WARM_MIN: usize = 64;
+
+/// A markdown body a draw is about to lay out: text, width, prefix.
+pub(crate) type Job<'text> = (&'text str, usize, Vec<Span<'static>>);
+
+/// The bodies of JOBS not in the memo yet, laid out on worker threads ahead of a full draw: a
+/// long thread opened, resized or refolded waits for the slowest worker, not for the sum.
+pub(crate) fn warm_markdown(jobs: Vec<Job<'_>>) {
+    let workers = std::thread::available_parallelism().map_or(1, usize::from).min(8);
+    let mut seen = HashSet::new();
+    let missing: Vec<(u64, Job<'_>)> = jobs
+        .into_iter()
+        .map(|job| (key("md", job.1, &job.2, |hasher| job.0.hash(hasher)), job))
+        .filter(|(key, _)| seen.insert(*key))
+        .filter(|(key, _)| MEMO.with_borrow(|(cur, prev)| !cur.contains_key(key) && !prev.contains_key(key)))
+        .collect();
+
+    if missing.len() < WARM_MIN || workers < 2 {
+        return;
+    }
+
+    let marks = crate::ui::markdown::marks();
+
+    let made: Vec<(u64, Vec<Row>)> = std::thread::scope(|scope| {
+        let handles: Vec<_> = missing
+            .chunks(missing.len().div_ceil(workers))
+            .map(|part| {
+                let marks = marks.clone();
+
+                scope.spawn(move || lay_out(part, marks))
+            })
+            .collect();
+
+        handles
+            .into_iter()
+            .filter_map(|handle| handle.join().ok())
+            .flatten()
+            .collect()
+    });
+
+    MEMO.with_borrow_mut(|(cur, _)| cur.extend(made.into_iter().map(|(key, rows)| (key, Rc::new(rows)))));
+}
+
+/// The rows of PART on this worker thread, its mentions colored by MARKS (the draw's roster).
+fn lay_out(part: &[(u64, Job<'_>)], marks: Vec<(String, ratatui::style::Color)>) -> Vec<(u64, Vec<Row>)> {
+    crate::ui::markdown::set_marks(marks);
+    part.iter()
+        .map(|(key, (text, width, prefix))| (*key, crate::ui::markdown::markdown(text, *width, prefix)))
+        .collect()
+}
+
+/// The bodies the memo holds (current and last full draw).
+#[cfg(test)]
+pub(crate) fn entries() -> usize {
+    MEMO.with_borrow(|(cur, prev)| cur.len() + prev.len())
+}
+
 /// End of a full draw: bodies this draw did not use go.
 pub(crate) fn sweep() {
     MEMO.with_borrow_mut(|(cur, prev)| *prev = std::mem::take(cur));

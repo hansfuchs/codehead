@@ -1,4 +1,4 @@
-use super::{Frame, Pane, Paragraph, Rect, SPLIT_MIN, View, theme};
+use super::{Frame, Pane, Paragraph, Rect, SIDEBAR_MIN, SIDEBAR_MIN_ROWS, SPLIT_MIN, View, theme};
 
 impl View {
     pub(super) fn prepare_draw(&mut self) {
@@ -15,6 +15,15 @@ impl View {
             self.sync_order();
         }
     }
+
+    /// The chat view on a screen with room for the sidebar (threads, agents, tokens) left of it.
+    fn sidebar_fits(&self, area: Rect) -> bool {
+        self.panes.pane == Pane::Chat
+            && area.width >= SIDEBAR_MIN
+            && area.height >= SIDEBAR_MIN_ROWS
+            && !self.agents.members.is_empty()
+    }
+
     pub(super) fn draw_bounds(&mut self, frame: &mut Frame) -> (Rect, Rect, Option<Rect>) {
         let full = frame.area();
 
@@ -31,12 +40,8 @@ impl View {
             ..full
         };
 
-        // a dotted line below the view bar (as the fold line above the prompt)
+        // 1 empty row below the view bar (the bar: a solid band)
         let sep = u16::from(below.height > 8);
-
-        if sep > 0 {
-            draw_bar_separator(frame, below);
-        }
 
         let area = Rect {
             y: below.y + sep,
@@ -46,31 +51,25 @@ impl View {
 
         self.follow_width(area);
 
-        // wide changes / files view: the view left at full height; the chat column right of it
-        // (the header, the stream, the prompt) is laid out below as the whole area
-        let wide =
-            matches!(self.panes.pane, Pane::Changes | Pane::Files) && self.layout.split && area.width >= SPLIT_MIN;
+        // wide changes / merge / files view: the view left at full height; the chat column right
+        // of it (the header, the stream, the prompt) is laid out below as the whole area
+        let wide = self.panes.pane != Pane::Chat && self.layout.split && area.width >= SPLIT_MIN;
 
         self.layout.wide_split = wide;
 
         let (area, changes_left) = if wide {
+            // 0 sidebar here: its columns of the chat view's last draw go
+            self.sidebar.split(area, false);
             split_changes_left(frame, area)
         } else {
-            (area, None)
+            (self.sidebar.split(area, self.sidebar_fits(area)), None)
         };
 
         (top, area, changes_left)
     }
 }
 
-fn draw_bar_separator(frame: &mut Frame<'_>, below: Rect) {
-    let buf = frame.buffer_mut();
-
-    for x in below.x..below.right() {
-        buf[(x, below.y)].set_symbol("┄").set_style(theme::line());
-    }
-}
-
+/// AREA as the view (left, 3/5), a line, the chat column right of it.
 fn split_changes_left(frame: &mut Frame<'_>, area: Rect) -> (Rect, Option<Rect>) {
     let left_w = area.width * 3 / 5;
     let buf = frame.buffer_mut();

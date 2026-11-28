@@ -1,4 +1,4 @@
-use super::{Kind, OUTPUT_CAP, Out, Parser, TurnUse, Value};
+use super::{Kind, Out, Parser, TurnUse, Value};
 
 /// Context window of the result's `modelUsage`: the session model's entry, else the largest
 /// (subagents on other models add entries). 0: unknown.
@@ -26,20 +26,6 @@ pub(crate) fn text_of(content: &Value) -> String {
             .join("\n"),
         _ => String::new(),
     }
-}
-pub(crate) fn cap(mut text: String) -> String {
-    if text.len() > OUTPUT_CAP {
-        let mut end = OUTPUT_CAP;
-
-        while !text.is_char_boundary(end) {
-            end -= 1;
-        }
-
-        text.truncate(end);
-        text.push_str("\n…");
-    }
-
-    text
 }
 impl Parser {
     /// The running turn's tokens: the sum of its model calls, the last call's context.
@@ -104,7 +90,7 @@ fn parse_user_event(value: &Value, out: &mut Vec<Out>) {
             out.push(Out::Event(Kind::ToolResult {
                 id: block["tool_use_id"].as_str().unwrap_or_default().into(),
                 ok: !block["is_error"].as_bool().unwrap_or(false),
-                output: cap(text_of(&block["content"])),
+                output: crate::engine::store::cap_output(text_of(&block["content"])),
             }));
         }
     }
@@ -192,17 +178,21 @@ fn parse_result_event(value: &Value, out: &mut Vec<Out>, parser: &mut Parser) {
         None
     };
 
-    out.push(Out::Event(Kind::TurnEnd {
-        cost,
+    let turn = TurnUse {
         input: tokens("input_tokens"),
         output: tokens("output_tokens"),
         cache_read: tokens("cache_read_input_tokens"),
         cache_write: tokens("cache_creation_input_tokens"),
         ctx: parser.ctx,
-        window: window_of(&value["modelUsage"], &parser.model),
-        ms: value["duration_ms"].as_u64().unwrap_or(0),
+    };
+    let window = window_of(&value["modelUsage"], &parser.model);
+
+    out.push(Out::Event(turn.turn_end(
+        cost,
+        window,
+        value["duration_ms"].as_u64().unwrap_or(0),
         error,
-    }));
+    )));
 }
 
 fn parse_assistant_event(value: &Value, out: &mut Vec<Out>, parser: &mut Parser) {

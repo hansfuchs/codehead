@@ -239,6 +239,8 @@ pub(crate) use repository::*;
 mod operations;
 pub(crate) use operations::*;
 
+mod commit_hooks;
+
 mod prompts;
 pub(crate) use prompts::*;
 

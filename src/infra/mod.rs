@@ -1,5 +1,6 @@
 //! infra
 
+pub(crate) mod agent_files;
 pub(crate) mod background;
 pub(crate) mod branch_pin;
 pub(crate) mod bus;

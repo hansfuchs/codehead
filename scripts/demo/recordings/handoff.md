@@ -1,7 +1,7 @@
 ---
 label: limit handoff
 order: 4
-caption: EVA hits the Claude usage limit. @ENOCH → replace: ENOCH on OpenCode goes on from EVA's messages.
+caption: EVA hits the Claude usage limit, and @ENOCH → replace puts ENOCH on OpenCode in its place.
 ctx: EVA=96000, ENOCH=30000
 font: 24
 ---

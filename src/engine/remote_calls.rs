@@ -7,7 +7,7 @@
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 use serde_json::{Value, json};
 
@@ -175,16 +175,7 @@ fn effective_remote(dir: &Path, sub: &str) -> String {
 
 /// The remotes of the repo at DIR.
 fn remotes(dir: &Path) -> Vec<String> {
-    let Some(git) = crate::infra::pushlock::real_git() else {
-        return Vec::new();
-    };
-
-    Command::new(git)
-        .current_dir(dir)
-        .arg("remote")
-        .stderr(Stdio::null())
-        .output()
-        .map_or_default(|out| String::from_utf8_lossy(&out.stdout).lines().map(String::from).collect())
+    crate::infra::git::stdout(dir, &["remote"]).map_or_default(|out| out.lines().map(String::from).collect())
 }
 
 impl Call {

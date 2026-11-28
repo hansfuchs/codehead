@@ -60,7 +60,7 @@ fn prefix_bills_once_per_model_call() {
         event(Some("ada"), turn_end(10_000)),
     ];
 
-    let report = report(&Thread::default(), &events, (0, 0));
+    let report = report(&Thread::default(), &events);
 
     let ada = &report.agents[0];
 
@@ -105,27 +105,47 @@ fn flow_steps_and_edits_count_as_notices() {
         event(Some("ada"), turn_end(1_000)),
     ];
 
-    let report = report(&Thread::default(), &events, (0, 0));
+    let report = report(&Thread::default(), &events);
 
     // the header's `·`: 2 bytes
     assert_eq!(report.agents[0].share(Part::Notices).added, (104 + 400) / 3);
 }
 
+/// The largest tool outputs by the bytes the model got, the tool named by its call.
 #[test]
-fn older_logs_get_the_fallback_prefix_per_session() {
-    let events = vec![
-        event(
+fn the_largest_tool_outputs_come_first_with_their_tool() {
+    let tool = |id: &str, name: &str| {
+        Event::new(
             Some("ada"),
-            Kind::Session {
-                session: "s1".into(),
-                model: "m".into(),
+            Kind::Tool {
+                id: id.into(),
+                name: name.into(),
+                input: serde_json::json!({}),
             },
-        ),
-        event(Some("ada"), turn_end(1_000)),
+        )
+    };
+
+    let result = |id: &str, bytes: usize| {
+        Event::new(
+            Some("ada"),
+            Kind::ToolResult {
+                id: id.into(),
+                ok: true,
+                output: "x".repeat(bytes),
+            },
+        )
+    };
+
+    let events = [
+        tool("1", "Bash"),
+        result("1", 3000),
+        tool("2", "Read"),
+        result("2", 30_000),
+        result("3", 30),
     ];
 
-    let report = report(&Thread::default(), &events, (40, 0));
+    let text = largest_outputs(&events, 2);
 
-    assert_eq!(report.agents[0].share(Part::System), Share { added: 14, billed: 14 });
-    assert!(render(&report).contains("codehead prompt"));
+    assert_eq!(text, "largest tool outputs (tokens): Read 10.0k · Bash 1.0k\n");
+    assert_eq!(largest_outputs(&[], 2), "");
 }

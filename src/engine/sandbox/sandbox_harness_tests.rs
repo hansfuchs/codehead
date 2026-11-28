@@ -57,3 +57,23 @@ fn claude_code_sandbox_turns_on_where_it_can_start() {
             .is_some_and(|port| port > 0)
     );
 }
+
+/// With a tools proxy, Claude Code's Bash finds the harness's own proxy socket hidden: it would
+/// reach the vendors' APIs through it.
+#[test]
+fn a_tools_proxy_hides_the_harness_proxy_from_bash() {
+    let socket = crate::infra::fixture::temp_dir("harness-proxy").join("t.proxy");
+
+    std::fs::write(&socket, "").unwrap();
+    let policy = Policy {
+        network: Network::Proxy(Endpoint::Unix(socket.clone())),
+        tools: Some("/run/t-tools.proxy".into()),
+        ..Policy::default()
+    };
+
+    let hidden = claude_settings(&policy, 3129)["sandbox"]["filesystem"]["denyRead"].clone();
+    let open = claude_settings(&Policy { tools: None, ..policy }, 3128)["sandbox"]["filesystem"]["denyRead"].clone();
+
+    assert_eq!(hidden, serde_json::json!([socket.display().to_string()]));
+    assert_eq!(open, serde_json::json!([]));
+}

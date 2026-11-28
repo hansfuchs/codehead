@@ -34,3 +34,51 @@ pub(crate) fn sh(dir: &Path, script: &str) -> String {
 
     String::from_utf8_lossy(&out.stdout).into_owned()
 }
+
+/// COUNT pseudo-random strings (a fixed seed: a failure repeats), made of the bytes and words
+/// a parser meets: the fuzz input of a property test.
+pub(crate) fn random_texts(count: usize, pieces: &[&str]) -> Vec<String> {
+    let mut random = Random::default();
+    let mut next = move || random.next();
+
+    (0..count)
+        .map(|_| {
+            let parts = next() % 12;
+
+            (0..parts)
+                .map(|_| match next() % 4 {
+                    0 => char::from_u32((next() % 0x2FF) as u32).unwrap_or('?').to_string(),
+                    _ => pieces[(next() as usize) % pieces.len()].to_string(),
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// A pseudo-random sequence (xorshift64, a fixed seed): a failed property test repeats.
+pub(crate) struct Random(u64);
+
+impl Default for Random {
+    fn default() -> Self {
+        Random(0x9E37_79B9_7F4A_7C15)
+    }
+}
+
+impl Random {
+    pub(crate) fn next(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+
+    /// A number below COUNT.
+    pub(crate) fn below(&mut self, count: usize) -> usize {
+        usize::try_from(self.next() % count as u64).unwrap_or_default()
+    }
+
+    /// 1 of ITEMS.
+    pub(crate) fn pick<'item, Item: ?Sized>(&mut self, items: &[&'item Item]) -> &'item Item {
+        items[self.below(items.len())]
+    }
+}

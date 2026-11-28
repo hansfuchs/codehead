@@ -22,6 +22,8 @@ const HEAD_MAX: usize = 64 * 1024;
 pub(crate) struct Allowlist {
     hosts: Vec<String>,
     public: bool,
+    /// Hosts never let through, also on the list or public (`without`).
+    denied: Vec<String>,
 }
 
 impl Default for Allowlist {
@@ -41,7 +43,15 @@ impl Allowlist {
         Allowlist {
             public: hosts.is_empty(),
             hosts,
+            denied: Vec::new(),
         }
+    }
+
+    /// This list less HOSTS (patterns as `new` takes them).
+    pub(crate) fn without<'host>(mut self, hosts: impl IntoIterator<Item = &'host str>) -> Allowlist {
+        self.denied
+            .extend(hosts.into_iter().map(|host| host.trim().to_ascii_lowercase()));
+        self
     }
 
     /// Every public host, and the local ones HOSTS names.
@@ -52,16 +62,29 @@ impl Allowlist {
         }
     }
 
-    pub(crate) fn allows(&self, host: &str) -> bool {
-        self.public || self.names(host)
+    /// HOST at PORT goes through.
+    pub(crate) fn allows(&self, host: &str, port: u16) -> bool {
+        !matches_any(&self.denied, host, port) && (self.public || self.names(host, port))
     }
 
-    /// HOST is on the list by name.
-    fn names(&self, host: &str) -> bool {
-        let host = host.trim_end_matches('.').to_ascii_lowercase();
-
-        self.hosts.iter().any(|pattern| host_matches(pattern, &host))
+    /// HOST at PORT is on the list by name.
+    fn names(&self, host: &str, port: u16) -> bool {
+        matches_any(&self.hosts, host, port)
     }
+}
+
+/// HOST at PORT matches 1 of PATTERNS: `host` (any port) or `host:port` (that port only).
+fn matches_any(patterns: &[String], host: &str, port: u16) -> bool {
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+
+    patterns.iter().any(|pattern| {
+        let (name, only) = match pattern.rsplit_once(':') {
+            Some((name, only)) if !name.contains(':') => (name, only.parse::<u16>().ok()),
+            _ => (pattern.as_str(), None),
+        };
+
+        host_matches(name, &host) && only.is_none_or(|only| only == port)
+    })
 }
 
 /// ADDR is on this machine or its local network: loopback, private, link-local, unique local.
@@ -234,8 +257,11 @@ fn handle(mut client: impl Duplex, allow: &Allowlist) {
         return;
     };
 
-    if !allow.allows(&target.host) {
-        let text = format!("codehead sandbox: {} is not in network_allow\n", target.host);
+    if !allow.allows(&target.host, target.port) {
+        let text = format!(
+            "codehead sandbox: {}:{} is not in network_allow\n",
+            target.host, target.port
+        );
         let _ = client.write_all(&reply(403, &text));
 
         return;
@@ -245,15 +271,35 @@ fn handle(mut client: impl Duplex, allow: &Allowlist) {
     let addrs: Vec<std::net::SocketAddr> =
         std::net::ToSocketAddrs::to_socket_addrs(&(target.host.as_str(), target.port))
             .map_or_else(|_| Vec::new(), Iterator::collect);
+    let on_this_network = addrs.iter().any(local);
+    let named = allow.names(&target.host, target.port);
 
-    if !allow.names(&target.host) && addrs.iter().any(local) {
-        let text = format!("codehead sandbox: {} is on this machine or its network\n", target.host);
+    // through the owner's proxy, a name 0 local resolver knows could be an inside host of its
+    // network: only by name
+    let unknown = addrs.is_empty() && super::upstream::Upstream::from_env().is_some();
+
+    if !named && (on_this_network || unknown) {
+        let why = if unknown {
+            "resolves only behind the owner's proxy: name it in network_allow"
+        } else {
+            "is on this machine or its network"
+        };
+
+        let text = format!("codehead sandbox: {} {why}\n", target.host);
         let _ = client.write_all(&reply(403, &text));
 
         return;
     }
 
-    let Ok(mut upstream) = TcpStream::connect(&addrs[..]) else {
+    // the owner's own proxy (a company network): public hosts through it, as the owner's tools go
+    let chained = super::upstream::Upstream::from_env().filter(|chain| !on_this_network && !chain.bypass(&target.host));
+
+    let connected = match chained {
+        Some(chain) => chain.open(&target.host, target.port),
+        None => TcpStream::connect(&addrs[..]),
+    };
+
+    let Ok(mut upstream) = connected else {
         let _ = client.write_all(&reply(
             502,
             &format!("codehead proxy: 0 connection to {}\n", target.host),
@@ -392,7 +438,8 @@ fn reply(code: u16, text: &str) -> Vec<u8> {
 /// (`publish::Publish`) → localhost; the command runs as a child, its exit code is the bridge's.
 /// Never returns.
 pub(crate) fn bridge_main(args: &[String]) -> ! {
-    let usage = "usage: codehead sandbox-bridge <socket> <port> [--publish <dir> <first> <count>] -- <command…>";
+    let usage = "usage: codehead sandbox-bridge <socket> <port> [--publish <dir> <first> <count>] \
+[--tools <socket> <port>] -- <command…>";
 
     let [socket, port, rest @ ..] = args else { fail(usage) };
 
@@ -401,6 +448,11 @@ pub(crate) fn bridge_main(args: &[String]) -> ! {
             Some(super::publish::Publish::parse(head).unwrap_or_else(|| fail(usage))),
             tail,
         ),
+        _ => (None, rest),
+    };
+
+    let (tools, rest) = match rest {
+        [flag, socket, port, tail @ ..] if flag == "--tools" => (Some((socket, port)), tail),
         _ => (None, rest),
     };
 
@@ -413,16 +465,23 @@ pub(crate) fn bridge_main(args: &[String]) -> ! {
         publish.serve_inside();
     }
 
+    for (socket, port) in std::iter::once((socket, port)).chain(tools) {
+        bridge(socket, port);
+    }
+
+    let status = std::process::Command::new(&command[0]).args(&command[1..]).status();
+
+    std::process::exit(status.map_or(127, |status| status.code().unwrap_or(1)));
+}
+
+/// Inside the sandbox: localhost PORT → the proxy's Unix SOCKET outside, in its own thread.
+fn bridge(socket: &str, port: &str) {
     let port: u16 = port.parse().unwrap_or_else(|_| fail("sandbox-bridge: bad port"));
     let listener =
         TcpListener::bind(("127.0.0.1", port)).unwrap_or_else(|error| fail(&format!("sandbox-bridge: {error}")));
     let socket = std::path::PathBuf::from(socket);
 
     relay(listener, move || UnixStream::connect(&socket).ok());
-
-    let status = std::process::Command::new(&command[0]).args(&command[1..]).status();
-
-    std::process::exit(status.map_or(127, |status| status.code().unwrap_or(1)));
 }
 
 fn fail(text: &str) -> ! {

@@ -23,11 +23,16 @@ fn the_map_ranks_files_and_keeps_the_budget() {
     let files = symbols(TAGS);
 
     assert_eq!(
-        render(&files, BUDGET),
+        render(&files, BUDGET, &[]),
         "src/host.rs: Host run ensure\nsrc/main.rs: main\n"
     );
     assert_eq!(
-        render(&files, 30),
+        render(&files, BUDGET, &["src/main.rs".to_string()]),
+        "* src/main.rs: main\nsrc/host.rs: Host run ensure\n",
+        "the thread's own files first"
+    );
+    assert_eq!(
+        render(&files, 30, &[]),
         "src/host.rs: Host run ensure\n… 1 more files (raise `budget`, or grep)\n"
     );
 }

@@ -250,7 +250,8 @@ impl ComposeState {
         let paster = Paster::new(
             home.join(".cache/codehead/paste")
                 .join(format!("new-{}", crate::engine::now_ms() / 1000)),
-        );
+        )
+        .whole();
 
         Self::new(cfg, input, prompt, picks, paster)
     }

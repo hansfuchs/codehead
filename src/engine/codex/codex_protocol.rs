@@ -1,4 +1,4 @@
-use super::{Ask, Kind, Mutex, Out, Pending, State, TurnUse, Value, error_text, json};
+use super::{Ask, Kind, Out, Pending, State, TurnUse, Value, error_text, json};
 
 impl State {
     pub(crate) fn send(&mut self, value: &Value) -> Result<(), String> {
@@ -102,16 +102,6 @@ impl State {
         };
 
         self.send(&json!({"id": rpc, "result": result}))
-    }
-    /// End the session once: the stderr tail, then WHY. The host kills the process.
-    pub(crate) fn exit(&mut self, stderr: &Mutex<Vec<String>>, why: &str) {
-        if std::mem::replace(&mut self.dead, true) {
-            return;
-        }
-
-        let err = crate::engine::rpc_transport::exit_text(stderr, why);
-
-        self.out(Out::Exit { pid: self.pid, err });
     }
 }
 

@@ -74,6 +74,7 @@ pub(crate) fn check_all(id: &str, dir: &Path, tree: &str) {
     });
 
     base_runs(id, dir, &base_commit, &confirmed);
+    repro_run(id, dir, &base_commit, &confirmed, &changed);
     ledger::update(id, |ledger| ledger.running = 0);
 }
 
@@ -99,6 +100,35 @@ fn base_runs(id: &str, dir: &Path, commit: &str, config: &Config) {
     });
 
     ledger::update(id, |ledger: &mut Ledger| ledger.base = Some(base));
+}
+
+/// The branch's changed test files on the base's code, once per base commit and their content:
+/// only when the branch's tests pass (a red branch proves 0 fix).
+fn repro_run(id: &str, dir: &Path, commit: &str, config: &Config, changed: &[String]) {
+    let Some((kind, command)) = config.commands().into_iter().find(|(kind, _)| *kind == Kind::Test) else {
+        return;
+    };
+
+    let tests: Vec<String> = changed.iter().filter(|path| gate::is_test(path)).cloned().collect();
+    let ledger = ledger::load(id).unwrap_or_default();
+    let green = ledger.run(Kind::Test).is_some_and(|run| run.state == State::Pass);
+
+    if tests.is_empty() || !green {
+        return;
+    }
+
+    let key = base::repro_key(dir, commit, &tests);
+
+    if ledger.repro.is_some_and(|repro| repro.key == key) {
+        return;
+    }
+
+    let run = base::repro(dir, commit, &tests, |worktree| {
+        command_run(worktree, kind, &command, config, &[])
+    })
+    .unwrap_or_else(|error| Run::skipped(Kind::Test, format!("repro: {error}")));
+
+    ledger::update(id, |ledger| ledger.repro = Some(Run { key, ..run }));
 }
 
 /// 1 repo command as a ledger run.
@@ -149,6 +179,8 @@ fn command_run(dir: &Path, kind: Kind, command: &str, config: &Config, changed: 
         } else {
             String::new()
         },
+        skips: output.skips,
+        skipped: output.skipped,
         ..Run::default()
     }
 }

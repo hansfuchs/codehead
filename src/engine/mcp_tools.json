@@ -64,7 +64,8 @@
               "line": {"type": "integer", "description": "New side"},
               "lines": {"type": "string", "description": "e.g. `11-13, 15`"},
               "severity": {"type": "string", "enum": ["critical", "high", "medium", "low"]},
-              "text": {"type": "string", "description": "What is wrong, how to fix it"}
+              "text": {"type": "string", "description": "What is wrong, how to fix it"},
+              "quote": {"type": "string", "description": "Exact text of that line: a quote not there drops the comment"}
             },
             "required": ["file", "line", "severity", "text"]
           }
@@ -109,14 +110,14 @@
   },
   {
     "name": "thread_read",
-    "description": "Ask the logs of earlier threads instead of guessing or re-reading files: a cheap model answers from them. Default: every other thread of this thread's chain (handoffs, branches). id: another thread, only when the owner names it.",
+    "description": "Ask the logs of earlier threads instead of guessing or re-reading files: a cheap model answers from them. Default: every other thread of this thread's chain (handoffs, branches). id: another thread, from `search` or named by the owner. search: words; lists this repo's threads whose messages match (0 model call).",
     "inputSchema": {
       "type": "object",
       "properties": {
         "question": {"type": "string", "description": "What you need: a decision and why, a failed approach, a command"},
-        "id": {"type": "string", "description": "Thread id; omit for the chain"}
-      },
-      "required": ["question"]
+        "id": {"type": "string", "description": "Thread id; omit for the chain"},
+        "search": {"type": "string", "description": "Words to find past threads of this repo; omit question"}
+      }
     }
   },
   {

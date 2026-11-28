@@ -36,12 +36,25 @@ demo *flows:
     cargo build --release --locked
     ~/.cache/codehead-demo/venv/bin/python scripts/demo/demo.py {{flows}}
 
-# ASCII lab (lab/, own crate: 0 CI, 0 git hook, 0 tidy). Tabs: avatars, experiments. Hero: just lab monolith-frames 6 64 34 21 > site/public/monolith.json; favicon: python3 scripts/favicon.py 15 > site/public/favicon.svg
+# ASCII lab (lab/, own crate: 0 CI, 0 git hook, 0 tidy). Tabs: avatars, experiments. Hero: just lab monolith-frames 6 64 34 21 > site/public/monolith.json; favicon: (cd lab && cargo run -q -- avatar-frames 10 1 regi:33) | python3 scripts/favicon_avatar.py > site/public/favicon.svg
 lab *args:
     @cargo run --release --quiet --manifest-path lab/Cargo.toml -- {{args}}
 
+# Run outside any sandbox (a plain terminal): a skipped proof fails here, it never passes quietly.
+# The sandbox proofs on this machine: bwrap / Seatbelt, seccomp, the policies of agents and jobs.
+sandbox-proof:
+    CODEHEAD_REQUIRE_SANDBOX=1 cargo test --locked --bin codehead sandbox -- --test-threads=4
+
+# Left out: perf (`just perf`) and the manual tools `bench_draw`, `print_screens`,
+# `dump_family_frames` (each one's `#[ignore]` says how to run it).
+# The `#[ignore]`d tests against live harnesses, GitHub and the keychain: before a release.
+live *filter:
+    cargo test --locked --bin codehead {{filter}} -- --ignored --skip perf::cases --skip every_frame --skip bench_draw --skip print_screens --skip dump_family_frames --test-threads=1
+
 # Perf suite (src/perf/mod.rs): every case under 20 ms, cold call included. Release build, 1 thread.
+# Then the full sweeps (`every_frame`) the debug test run samples.
 # The release binary first: the thread start case starts real hosts with it.
 perf *filter:
     cargo build --release --locked
     cargo test --release --locked --bin codehead perf::cases::{{filter}} -- --ignored --test-threads=1 --nocapture
+    cargo test --release --locked --bin codehead every_frame -- --ignored

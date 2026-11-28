@@ -64,3 +64,17 @@ fn save_load_remove() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A broken `access` refuses the draft (the defaults can be wider than the parent's rules); a
+/// draft without the key (written before it) takes the defaults.
+#[test]
+fn a_broken_access_refuses_the_draft_and_a_missing_one_takes_the_defaults() {
+    let broken = Draft::parse("a", r#"{"prompt": "x", "access": {"rules": 7}}"#);
+    let missing = Draft::parse("b", r#"{"prompt": "x"}"#);
+
+    assert!(broken.is_none());
+    assert_eq!(
+        missing.map(|draft| draft.access),
+        Some(crate::domain::sandbox_access::Access::default())
+    );
+}

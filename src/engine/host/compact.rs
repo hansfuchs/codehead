@@ -99,6 +99,36 @@ impl Host {
         Ok(())
     }
 
+    /// AGENT's next turn after its cache went cold at a context of `HEAVY_TOKENS` or more: a
+    /// native compaction first. Its summary re-reads the context once, every later turn reads the
+    /// small one (logs: 42 cold turns at 150k+ re-wrote 11.2M tokens). Claude Code only: its
+    /// `/compact` is a turn, the message waits behind it in its input.
+    pub(crate) fn compact_if_cold(&mut self, agent: &str) {
+        let harness = thread_harness(agent);
+
+        if harness.split('/').next() != Some("claude") {
+            return;
+        }
+
+        let Some((ended, ctx)) = last_turn_end(&self.id, agent) else {
+            return;
+        };
+
+        let now = crate::engine::now_ms();
+
+        if !cold_and_heavy(&harness, ended, ctx, now) {
+            return;
+        }
+
+        let Some(live) = self.sessions.get_mut(agent).filter(|live| !live.busy) else {
+            return;
+        };
+
+        if live.session.compact(FOCUS).is_ok() {
+            self.log(Some(agent), compact_event("started", "native · cache cold"));
+        }
+    }
+
     /// The summary of AGENT's compacted session, on top of TEXT (once).
     pub(crate) fn take_carry(&mut self, agent: &str, text: &str) -> String {
         let Ok(thread) = self.thread() else {
@@ -170,6 +200,22 @@ fn compact_event(how: &str, note: &str) -> Kind {
         after: 0,
         note: note.into(),
     }
+}
+
+/// A context of CTX tokens whose last turn ended at ENDED (unix ms) is worth a compaction at NOW.
+pub(crate) fn cold_and_heavy(harness: &str, ended: u64, ctx: u64, now: u64) -> bool {
+    ctx >= crate::domain::cache::HEAVY_TOKENS && !crate::domain::cache::warm(harness, ended, now)
+}
+
+/// AGENT's last turn end in thread ID: when (unix ms), its context (tokens).
+fn last_turn_end(id: &str, agent: &str) -> Option<(u64, u64)> {
+    store::events(id)
+        .iter()
+        .rev()
+        .find_map(|event| match (&event.agent, &event.kind) {
+            (Some(name), Kind::TurnEnd { ctx, .. }) if name == agent => Some((event.ts, *ctx)),
+            _ => None,
+        })
 }
 
 fn thread_harness(agent: &str) -> String {

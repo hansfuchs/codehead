@@ -31,7 +31,7 @@ fn one_holder_at_a_time_a_dead_one_frees_the_lock() {
 
     drop(guard);
 
-    assert!(held_in(&dir).is_none());
+    assert!(freed(&dir));
 
     // a holder that crashed: its text stays, its flock went with its process
     std::fs::write(dir.join(FILE), r#"{"pid": 1, "by": "ADA", "at": 0}"#).unwrap();
@@ -53,4 +53,18 @@ fn one_holder_at_a_time_a_dead_one_frees_the_lock() {
     }
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The lock in DIR is free within 1 s: a child another test forks in parallel holds a copy of
+/// the lock's descriptor until its exec closes it (`O_CLOEXEC` acts at exec, not at fork).
+fn freed(dir: &std::path::Path) -> bool {
+    (0..100).any(|_| {
+        let free = held_in(dir).is_none();
+
+        if !free {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+
+        free
+    })
 }

@@ -1,0 +1,23 @@
+---
+/** The site's header, drawn as the TUI's tab bar: ⌂ home │ tabs │ title, the crew on the right. */
+import Wordmark from './Wordmark.astro';
+
+interface Props {
+  current: 'home' | 'core';
+  title: string;
+}
+const { current, title } = Astro.props;
+const repo = 'https://github.com/hansfuchs/codehead';
+---
+
+<header class="tabs">
+  <a class="tab brand" href="/" aria-label="codehead home"><span aria-hidden="true">⌂</span><Wordmark /></a>
+  <nav class="tab-group" aria-label="site">
+    <a class="tab" href="/" aria-current={current === 'home' ? 'page' : undefined}>home</a>
+    <a class="tab" href="/core/" aria-current={current === 'core' ? 'page' : undefined}>core</a>
+    <a class="tab" href="/docs/">docs</a>
+    <a class="tab" href={repo}>github</a>
+  </nav>
+  <span class="tab-title">{title}</span>
+  <span class="tab-crew" aria-label="a thread in codehead: its agents and what they do"><crew-strip src="/crew.json"></crew-strip></span>
+</header>

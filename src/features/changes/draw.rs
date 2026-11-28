@@ -103,16 +103,10 @@ fn draw_row(frame: &mut Frame, rect: Rect, i: usize, x0: u16, width: u16, view: 
     if view.selected(i) {
         // a selected line: a bar in the gutter, its text on the selection tint (the sign
         // column keeps its color)
-        let area = Rect {
-            x: rect.x + 1,
-            width: rect.width.saturating_sub(3),
-            ..rect
-        };
-
-        theme::picked(buf, area, Some(rect.x + 1), true);
+        theme::picked(buf, rect, Some(rect.x), true);
     }
 
-    // inside a box: the code's dark background
+    // a file's rows: the code's dark background
     if view.layout.rows.get(i).is_some_and(|row| {
         matches!(
             row.body,
@@ -131,17 +125,18 @@ fn draw_row(frame: &mut Frame, rect: Rect, i: usize, x0: u16, width: u16, view: 
         tint_code_background(rect, buf, bg);
     }
 
+    if view
+        .layout
+        .rows
+        .get(i)
+        .is_some_and(|row| matches!(row.body, Body::Head | Body::Foot))
+    {
+        join_rule(frame.buffer_mut(), rect);
+    }
+
     // the cursor line: on the accent, as the cursor row of every list
     if i == view.at && !view.scm.focus {
-        // inside the box: its borders keep their color (the picked box: the accent)
-        theme::cursor_row(
-            frame.buffer_mut(),
-            Rect {
-                x: x0 + 1,
-                width: width.saturating_sub(2),
-                ..rect
-            },
-        );
+        theme::cursor_row(frame.buffer_mut(), Rect { x: x0, width, ..rect });
         frame.render_widget(
             Paragraph::new(Span::styled("▌", theme::accent())),
             Rect {
@@ -153,8 +148,30 @@ fn draw_row(frame: &mut Frame, rect: Rect, i: usize, x0: u16, width: u16, view: 
     }
 }
 
+/// A file's rule in RECT up to what is left and right of the view: through the cursor's column,
+/// and a line there (the panel's, the chat column's) takes a joint. 0 line: the rule ends.
+fn join_rule(buf: &mut ratatui::prelude::Buffer, rect: Rect) {
+    let style = buf
+        .cell((rect.x, rect.y))
+        .map_or_else(theme::line, ratatui::buffer::Cell::style);
+
+    if let Some(cell) = buf.cell_mut((rect.right(), rect.y)) {
+        cell.set_symbol("─").set_style(style);
+    }
+
+    let joints = [(rect.x.checked_sub(1), "├"), (rect.right().checked_add(1), "┤")];
+
+    for (x, joint) in joints {
+        if let Some(cell) = x.and_then(|x| buf.cell_mut((x, rect.y)))
+            && cell.symbol() == "│"
+        {
+            cell.set_symbol(joint);
+        }
+    }
+}
+
 fn tint_code_background(rect: Rect, buf: &mut ratatui::prelude::Buffer, bg: ratatui::prelude::Color) {
-    for x in rect.x + 1..rect.right().saturating_sub(1) {
+    for x in rect.x..rect.right() {
         if let Some(cell) = buf.cell_mut((x, rect.y))
             && cell.bg == ratatui::style::Color::Reset
         {

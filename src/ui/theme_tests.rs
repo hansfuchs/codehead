@@ -44,7 +44,7 @@ fn old_color_names_still_set_a_slot() {
         (palette.red, palette.surface0),
         (Color::Rgb(0x11, 0x22, 0x33), Color::Rgb(0x44, 0x55, 0x66))
     );
-    assert_eq!(Palette::build(None, []), LAVENDER);
+    assert_eq!(Palette::build(None, []), EMBER);
 }
 
 #[test]
@@ -86,7 +86,7 @@ fn lavender_accent_is_no_status_hue() {
 
 #[test]
 fn lavender_base_is_violet_gray() {
-    // the default's bg: cool violet gray, the site's warm brown #140700 stays on the site
+    // lavender's bg: cool violet gray
     assert_eq!(LAVENDER.base, Color::Rgb(29, 26, 40));
     assert_eq!(LAVENDER.on_accent, LAVENDER.base);
 }
@@ -127,4 +127,20 @@ fn desaturation_keeps_hue() {
     };
 
     assert_eq!((red, green, blue), (179, 77, 77));
+}
+
+#[test]
+fn the_default_is_ember_burnt_orange_on_dark_brown() {
+    assert_eq!(PRESETS[0], ("ember", EMBER));
+    assert_eq!(
+        (hex(EMBER.accent), hex(EMBER.base)),
+        ("#CC5C10".to_string(), "#120700".to_string())
+    );
+    assert_eq!(EMBER.on_accent, EMBER.base);
+
+    // the accent on the base: ≥ 4.5:1 (WCAG AA)
+    let lum = |color: Color| lavender_accent_contrast_lin(color);
+    let ratio = (lum(EMBER.accent) + 0.05) / (lum(EMBER.base) + 0.05);
+
+    assert!(ratio >= 4.5, "{ratio}");
 }

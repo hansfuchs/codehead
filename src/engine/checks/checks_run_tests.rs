@@ -49,3 +49,32 @@ fn markers_name_changed_files_with_the_message_above() {
     assert_eq!(found[1].path, "src/b.ts");
     assert_eq!(found[1].line, 7);
 }
+
+#[test]
+fn skipped_tests_reach_the_output_through_the_skip_file() {
+    let dir = std::env::temp_dir();
+    let line = format!("echo bwrap >> \"${SKIPS_ENV}\"; echo 'bwrap 2' >> \"${SKIPS_ENV}\"; echo ok");
+
+    let output = shell(&dir, &line, Duration::from_secs(10)).unwrap();
+
+    assert!(output.passed(), "{}", output.text);
+    assert_eq!(output.skips, ["bwrap", "bwrap 2"]);
+}
+
+#[test]
+fn a_skip_file_link_reads_as_0_skips_and_every_skip_counts() {
+    let dir = std::env::temp_dir();
+    let secret = crate::infra::fixture::temp_dir("skips-secret").join("key");
+
+    std::fs::write(&secret, "SECRET").unwrap();
+    let planted = format!("ln -s '{}' \"${SKIPS_ENV}\"", secret.display());
+    let many = format!("for i in $(seq 79); do echo skip >> \"${SKIPS_ENV}\"; done");
+
+    let linked = shell(&dir, &planted, Duration::from_secs(10)).unwrap();
+    let counted = shell(&dir, &many, Duration::from_secs(10)).unwrap();
+
+    assert!(linked.skips.is_empty(), "{:?}", linked.skips);
+    assert_eq!(linked.skipped, 0);
+    assert_eq!(counted.skips.len(), 50);
+    assert_eq!(counted.skipped, 79);
+}

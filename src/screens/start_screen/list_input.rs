@@ -67,7 +67,7 @@ impl App {
                 self.compose.field = Field::Notes;
             }
             _ => {
-                run_note_command(self, key);
+                run_command(self, key);
             }
         }
     }
@@ -176,7 +176,7 @@ impl App {
             }
             KeyCode::Enter => self.run(Act::EditAgent),
             _ => {
-                run_agent_command(self, key);
+                run_command(self, key);
             }
         }
     }
@@ -253,11 +253,12 @@ fn threads_other_key(app: &mut App, key: KeyEvent) {
     if let KeyCode::Char('c') = key.code {
         app.toggle_context();
     } else {
-        run_thread_command(app, key);
+        run_command(app, key);
     }
 }
 
-fn run_thread_command(app: &mut App, key: KeyEvent) {
+/// The command of the focused list whose key is KEY.
+fn run_command(app: &mut App, key: KeyEvent) {
     let name = key_name(&key);
 
     if let Some(command) = app.commands().0.into_iter().find(|command| command.key == name) {
@@ -308,27 +309,11 @@ fn fold_parent(app: &mut App, parent: &str) {
     }
 }
 
-fn run_note_command(app: &mut App, key: KeyEvent) {
-    let name = key_name(&key);
-
-    if let Some(command) = app.commands().0.into_iter().find(|command| command.key == name) {
-        app.run(command.act);
-    }
-}
-
 fn threads_view_changed(app: &mut App, before: &(usize, crate::features::thread_list::View, String)) {
     app.preview.pscroll = 0;
 
     if before.1 != app.thread_list.tlist.view || before.2 != app.thread_list.tlist.query() {
         app.thread_list.tcursor = 0;
-    }
-}
-
-fn run_agent_command(app: &mut App, key: KeyEvent) {
-    let name = key_name(&key);
-
-    if let Some(command) = app.commands().0.into_iter().find(|command| command.key == name) {
-        app.run(command.act);
     }
 }
 

@@ -53,6 +53,7 @@ plain_keys! {
     "sandbox_write" => sandbox_write,
     "sandbox_read" => sandbox_read,
     "sandbox_deny" => sandbox_deny,
+    "setup_read" => setup_read,
     "container_image" => container_image,
     "keys.menu" => menu_key,
     "keys.command" => command_key,
@@ -277,6 +278,8 @@ pub(crate) struct Sandbox {
     pub write: Vec<PathBuf>,
     pub read: Vec<PathBuf>,
     pub deny: Vec<PathBuf>,
+    /// `setup_read`: what a setup script reads in its sandbox (relative: to the main checkout).
+    pub setup_read: Vec<String>,
 }
 
 /// $`CODEHEAD_SANDBOX`, $`CODEHEAD_NETWORK` first, then the files. Tests: the defaults, never
@@ -307,6 +310,7 @@ pub(crate) fn sandbox() -> Sandbox {
         write: words(file.sandbox_write).iter().map(|path| expand(path)).collect(),
         read: words(file.sandbox_read).iter().map(|path| expand(path)).collect(),
         deny: words(file.sandbox_deny).iter().map(|path| expand(path)).collect(),
+        setup_read: words(file.setup_read),
     }
 }
 

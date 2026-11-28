@@ -35,11 +35,11 @@ pub(crate) fn added_lines(dir: &Path, base: &str) -> BTreeMap<String, Vec<(u32, 
 
     let untracked = git(dir, &["ls-files", "--others", "--exclude-standard", "-z"]);
 
-    // regular files only: a symlink to a key outside reads 0 of it
-    let regular = |path: &&str| std::fs::symlink_metadata(dir.join(path)).is_ok_and(|meta| meta.is_file());
-
-    for path in untracked.split('\0').filter(|path| !path.is_empty()).filter(regular) {
-        let Ok(text) = std::fs::read_to_string(dir.join(path)) else {
+    // regular files only, 0 symlinked parent: a link to a key outside reads 0 of it
+    for path in untracked.split('\0').filter(|path| !path.is_empty()) {
+        let Some(text) =
+            crate::infra::agent_files::read_regular(dir, path).and_then(|bytes| String::from_utf8(bytes).ok())
+        else {
             continue;
         };
 
@@ -128,7 +128,9 @@ pub(crate) fn secrets(added: &BTreeMap<String, Vec<(u32, String)>>) -> Run {
         .arg(&report);
 
     let output = run::collect_command(command, "gitleaks", SCAN_TIMEOUT);
-    let findings = std::fs::read_to_string(&report).unwrap_or_default();
+
+    // the scan ran sandboxed with the scratch dir writable: a regular file only
+    let findings = crate::infra::agent_files::read_text(&scratch, "report.json").unwrap_or_default();
 
     match output {
         Ok(output) if output.exit == Some(0) => secrets_run(&findings, output.seconds),
@@ -189,6 +191,7 @@ fn write_sparse(path: &Path, lines: &[(u32, String)]) {
         let _ = std::fs::create_dir_all(parent);
     }
 
+    // host file: a new scratch dir of codehead, before the scan runs
     let _ = std::fs::write(path, text);
 }
 
@@ -211,7 +214,11 @@ pub(crate) fn lockfiles_key(dir: &Path, lockfiles: &[String]) -> String {
 
     for path in lockfiles {
         path.hash(&mut hasher);
-        std::fs::read(dir.join(path)).unwrap_or_default().hash(&mut hasher);
+
+        // the agent names and shapes the file: a link or a FIFO never reads
+        crate::infra::agent_files::read_regular(dir, path)
+            .unwrap_or_default()
+            .hash(&mut hasher);
     }
 
     format!("{:016x}", hasher.finish())
@@ -273,6 +280,7 @@ fn base_vulnerabilities(dir: &Path, base: &str, lockfile: &str) -> BTreeSet<Stri
     let name = lockfile.rsplit('/').next().unwrap_or(lockfile);
     let copy = scratch.join(name);
 
+    // host file: a new scratch dir of codehead, before the scan runs
     let _ = std::fs::write(&copy, text);
 
     vulnerabilities(&scratch, &copy).unwrap_or_default()

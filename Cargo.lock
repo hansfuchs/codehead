@@ -439,6 +439,7 @@ dependencies = [
  "notify",
  "proc-macro2",
  "pulldown-cmark",
+ "quote",
  "ratatui",
  "ratatui-image",
  "regex",

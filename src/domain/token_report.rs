@@ -1,7 +1,8 @@
 //! `> tokens` / `codehead --tokens ID`: where a thread's input tokens go. Measured: each turn's
 //! input (fresh + cache read + cache write) and output. Estimated (4 bytes = 1 token): each
 //! part's size from the log, billed once per model call while it is in the context. The rest of
-//! the measured input: the harness (its own system prompt, its tools, thinking, cut tool output).
+//! the measured input: the harness (its own system prompt, its tools, thinking). A cut tool
+//! output counts whole: its mark names the cut bytes.
 
 use std::collections::HashSet;
 use std::fmt::Write as _;
@@ -177,13 +178,10 @@ pub(crate) fn tokens(bytes: u64) -> u64 {
     bytes.div_ceil(BYTES_PER_TOKEN)
 }
 
-/// The report of THREAD from its EVENTS. FALLBACK: codehead's prefix (system, tools bytes) for
-/// sessions of older logs (0 `prefix` events).
-pub(crate) fn report(thread: &Thread, events: &[Event], fallback: (u64, u64)) -> Report {
+/// The report of THREAD from its EVENTS.
+pub(crate) fn report(thread: &Thread, events: &[Event]) -> Report {
     let mut agents: Vec<AgentTokens> = Vec::new();
     let mut flow_calls: HashSet<String> = HashSet::new();
-    let has_prefix = events.iter().any(|event| matches!(event.kind, Kind::Prefix { .. }));
-    let fallback = (!has_prefix).then_some(fallback);
 
     for event in events {
         if let Kind::Prompt { to, text, .. } = &event.kind {
@@ -197,7 +195,7 @@ pub(crate) fn report(thread: &Thread, events: &[Event], fallback: (u64, u64)) ->
 
         let agent = agent_mut(&mut agents, name);
 
-        account(agent, &event.kind, &mut flow_calls, fallback);
+        account(agent, &event.kind, &mut flow_calls);
     }
 
     Report {
@@ -232,15 +230,9 @@ fn prompt_part(text: &str) -> Part {
     }
 }
 
-/// FALLBACK: older logs: each new session gets this prefix.
-fn account(agent: &mut AgentTokens, kind: &Kind, flow_calls: &mut HashSet<String>, fallback: Option<(u64, u64)>) {
+fn account(agent: &mut AgentTokens, kind: &Kind, flow_calls: &mut HashSet<String>) {
     match kind {
         Kind::Prefix { system, tools } => agent.prefix(*system, *tools),
-        Kind::Session { .. } => {
-            if let Some((system, tools)) = fallback {
-                agent.prefix(system, tools);
-            }
-        }
         Kind::Edits { summary, size } => {
             let bytes = if *size > 0 { *size as usize } else { summary.len() };
 
@@ -251,8 +243,7 @@ fn account(agent: &mut AgentTokens, kind: &Kind, flow_calls: &mut HashSet<String
             agent.call();
             agent.add(Part::ModelText, input.to_string().len());
 
-            // older sessions: `flow_step`
-            if name.ends_with("codehead__flow") || name.ends_with("flow_step") {
+            if name.ends_with("codehead__flow") {
                 flow_calls.insert(id.clone());
             }
         }
@@ -260,7 +251,7 @@ fn account(agent: &mut AgentTokens, kind: &Kind, flow_calls: &mut HashSet<String
             let flow = flow_calls.contains(id);
             let part = if flow { Part::Notices } else { Part::ToolOutput };
 
-            agent.add(part, output.len());
+            agent.add(part, crate::engine::store::output_bytes(output));
         }
         Kind::TurnEnd {
             input,
@@ -274,8 +265,7 @@ fn account(agent: &mut AgentTokens, kind: &Kind, flow_calls: &mut HashSet<String
     }
 }
 
-/// The report of thread ID as text, with the prefix each agent gets today. Older logs: today's
-/// codehead prefix of the lead.
+/// The report of thread ID as text, with the prefix each agent gets today.
 pub(crate) fn of_thread(id: &str) -> Result<String, String> {
     let thread = crate::engine::store::load(id).ok_or_else(|| format!("0 thread {id}"))?;
     let prefixes: Vec<(String, Prefix)> = thread
@@ -283,12 +273,12 @@ pub(crate) fn of_thread(id: &str) -> Result<String, String> {
         .iter()
         .map(|name| (name.clone(), prefix_today(&thread, name)))
         .collect();
-    let lead = prefixes
-        .first()
-        .map_or((0, 0), |(_, prefix)| (prefix.system.len() as u64, prefix.tools as u64));
     let events = crate::engine::store::events(id);
-    let mut text = render(&report(&thread, &events, lead));
+    let mut text = render(&report(&thread, &events));
 
+    text.push('\n');
+    text.push_str(&crate::domain::owner_time::line(crate::domain::owner_time::of(&events)));
+    text.push_str(&largest_outputs(&events, 5));
     text.push_str("\nprefix today (per model call):\n");
 
     for (name, prefix) in &prefixes {
@@ -333,6 +323,40 @@ fn prefix_sections(agent: &str, prefix: &Prefix) -> String {
 }
 
 /// `12`, `3.4k`, `5.6M`.
+/// The COUNT largest tool outputs of EVENTS (bytes the model got): what to filter at the
+/// source first. 0 tool result: empty.
+pub(crate) fn largest_outputs(events: &[Event], count: usize) -> String {
+    let mut names = std::collections::HashMap::new();
+    let mut sizes: Vec<(usize, String)> = Vec::new();
+
+    for event in events {
+        match &event.kind {
+            Kind::Tool { id, name, .. } => {
+                names.insert(id.as_str(), name.as_str());
+            }
+            Kind::ToolResult { id, output, .. } => sizes.push((
+                crate::engine::store::output_bytes(output),
+                names.get(id.as_str()).copied().unwrap_or("?").to_string(),
+            )),
+            _ => {}
+        }
+    }
+
+    if sizes.is_empty() {
+        return String::new();
+    }
+
+    sizes.sort_by_key(|(bytes, _)| std::cmp::Reverse(*bytes));
+
+    let rows: Vec<String> = sizes
+        .iter()
+        .take(count)
+        .map(|(bytes, name)| format!("{name} {}", short(*bytes as u64 / BYTES_PER_TOKEN)))
+        .collect();
+
+    format!("largest tool outputs (tokens): {}\n", rows.join(" · "))
+}
+
 pub(crate) fn short(tokens: u64) -> String {
     match tokens {
         0..1_000 => tokens.to_string(),

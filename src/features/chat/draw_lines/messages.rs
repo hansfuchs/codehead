@@ -2,6 +2,7 @@ use super::{
     Attachment, Color, Drawn, Fold, HashMap, Line, Row, Span, Style, UnicodeWidthStr, attachments, badge, clip_row,
     clock, color_of, link_markers, markdown, memo, theme, thought_rows,
 };
+use crate::ui::padding;
 
 pub(super) fn draw_settled_line(
     colors: &HashMap<String, Color>,
@@ -106,6 +107,16 @@ fn finish_message(
     ));
     *last_agent = Some(agent.to_string());
 }
+/// The recipients after the time of an owner message: when more than 1, or not the agent of
+/// the message above (`last_agent`).
+fn owner_to_note(to: &[String], last_agent: Option<&str>) -> String {
+    if to.len() > 1 || last_agent != to.first().map(String::as_str) {
+        format!(" → {}", to.join(", "))
+    } else {
+        String::new()
+    }
+}
+
 pub(super) fn draw_owner_prompt(
     width: usize,
     drawn: &mut Drawn,
@@ -118,22 +129,17 @@ pub(super) fn draw_owner_prompt(
     // the owner's message: a bubble on the right, solid hover bg, the time on its left
     blank(drawn);
 
-    let to_note = if to.len() > 1 || last_agent.as_deref() != to.first().map(String::as_str) {
-        format!(" → {}", to.join(", "))
-    } else {
-        String::new()
-    };
-
+    let to_note = owner_to_note(to, last_agent.as_deref());
     let bg = Style::default().bg(theme::pal().surface1);
     let rows = owner_message_rows(width, text);
-    let inner = rows.iter().map(|row| row.line.width()).max().unwrap_or(0);
+    let inner = rows.iter().map(|row| padding::width(&row.line)).max().unwrap_or(0);
     let box_w = inner + 4;
     let left = width.saturating_sub(box_w);
     let stamp = format!("{}{to_note} ", clock(ts));
     let row_count = rows.len();
 
     for (i, row) in rows.into_iter().enumerate() {
-        let pad = inner - row.line.width();
+        let pad = inner - padding::width(&row.line);
 
         // left of the box: the time on the 1st row, a copy button on the last
         let time = if i == 0 && stamp.width() < left {
@@ -144,7 +150,10 @@ pub(super) fn draw_owner_prompt(
 
         let copy = i + 1 == row_count && time.width() + 6 < left;
         let used = time.width() + if copy { 5 } else { 0 };
-        let mut spans = vec![Span::raw(" ".repeat(left - used)), Span::styled(time, theme::muted())];
+        let mut spans = vec![
+            Span::raw(padding::spaces(left - used)),
+            Span::styled(time, theme::muted()),
+        ];
         let mut copies: Vec<(u16, u16, String)> = Vec::new();
 
         if copy {
@@ -154,7 +163,7 @@ pub(super) fn draw_owner_prompt(
 
         spans.push(Span::styled("  ", bg));
         spans.extend(row.line.spans);
-        spans.push(Span::styled(" ".repeat(pad + 2), bg));
+        spans.push(Span::styled(padding::spaces(pad + 2), bg));
         let shift = (left + 2) as u16;
 
         copies.extend(

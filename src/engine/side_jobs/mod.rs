@@ -220,12 +220,10 @@ fn command(
 ) -> Result<std::process::Command, String> {
     let exe = crate::engine::build::agent_exe();
 
-    Ok(
-        match crate::engine::sandbox_policy::for_side_job(dir, harness, writes)? {
-            Some((backend, policy)) => crate::infra::sandbox::command(&backend, &policy, bin, dir, &exe),
-            None => std::process::Command::new(bin),
-        },
-    )
+    Ok(match crate::engine::sandbox::for_side_job(dir, harness, writes)? {
+        Some((backend, policy)) => crate::infra::sandbox::command(&backend, &policy, bin, dir, &exe),
+        None => std::process::Command::new(bin),
+    })
 }
 
 /// The answer of RUNNER to ASK (blocking: seconds to minutes).

@@ -118,6 +118,15 @@ pub(crate) fn archive(id: &str) -> Result<String, String> {
             );
         }
 
+        // what its agents left running (a dev server, a watcher): it ends with the thread
+        let left = crate::infra::process::of_thread(&thread.id);
+
+        if !left.is_empty() {
+            let count = crate::infra::process::end_all(&left, std::time::Duration::from_secs(2));
+
+            done.push(format!("{count} background processes of its agents ended"));
+        }
+
         let (Some(dir), Some(branch)) = (&checkout, &branch) else {
             return Ok(());
         };

@@ -426,12 +426,8 @@ fn head_line(i: usize, file: &FileDiff, width: usize, view: &View) -> Line<'stat
         None => Span::raw(""),
     };
 
-    // a folded box: 1 line, 0 corners
-    let (open, close) = if view.folded(file) {
-        ("── ", "──")
-    } else {
-        ("┌─ ", "─┐")
-    };
+    // a rule over the whole width: it joins the lines left and right of the view
+    let (open, close) = ("── ", "──");
 
     let mut head = vec![Span::styled(open, border), mark, stage];
     let fitted = crate::ui::thread_card::fit(&name, room);
@@ -483,16 +479,17 @@ fn line_view(view: &View, i: usize) -> Line<'static> {
     };
 
     let width = usize::from(view.layout.built.map_or(80, |built| built.0));
-    let inner = width.saturating_sub(4);
+
+    // 0 side borders: 1 blank column left and right of the text
+    let inner = width.saturating_sub(2);
     let border = border(row.file, view);
 
     let bar = |mut spans: Vec<Span<'static>>| -> Line<'static> {
         let used: usize = spans.iter().map(|span| span.content.width()).sum();
-        let mut line = vec![Span::styled("│ ", border)];
+        let mut line = vec![Span::raw(" ")];
 
         line.append(&mut spans);
-        line.push(Span::raw(" ".repeat(inner.saturating_sub(used))));
-        line.push(Span::styled(" │", border));
+        line.push(Span::raw(" ".repeat(inner.saturating_sub(used) + 1)));
         Line::from(line)
     };
 
@@ -513,7 +510,7 @@ fn line_view(view: &View, i: usize) -> Line<'static> {
             theme::muted(),
         ),
         Body::Head => head_line(row.file, file, width, view),
-        Body::Foot => Line::styled(format!("└{}┘", "─".repeat(width.saturating_sub(2))), border),
+        Body::Foot => Line::styled("─".repeat(width), border),
         Body::Why => {
             let why = view.ranked(&file.path).map_or_default(|(_, _, why)| why);
 

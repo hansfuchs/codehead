@@ -187,6 +187,7 @@ impl Host {
         }
 
         self.ensure(agent)?;
+        self.compact_if_cold(agent);
         let mut text = self.take_carry(agent, text);
 
         // a new turn: edits in the worktree since the agent's last turn (not its own) and new

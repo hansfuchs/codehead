@@ -87,3 +87,21 @@ fn the_intent_holds_owner_requests_and_change_lines() {
         "- owner: make the box round\n- change: rounded corners join the prompt box\n"
     );
 }
+
+/// The staged lines outside tests: a test file's lines count for 0.
+#[test]
+fn staged_lines_leave_out_test_files() {
+    let dir = crate::infra::fixture::temp_dir("ship-lines");
+
+    crate::infra::fixture::sh(
+        &dir,
+        "git init -q && mkdir -p src tests && printf 'a\\nb\\n' > src/lib.rs && printf 'x\\n' > src/lib_tests.rs \
+         && printf 'y\\n' > tests/it.rs && git add -A",
+    );
+
+    let lines = staged_lines(&dir);
+
+    assert_eq!(lines, Lines { added: 2, removed: 0 });
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

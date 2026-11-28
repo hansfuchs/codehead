@@ -64,7 +64,7 @@ impl View {
     }
 }
 
-fn draw_cost(view: &mut View, frame: &mut Frame<'_>, cost: Rect, top: u16) {
+pub(super) fn draw_cost(view: &mut View, frame: &mut Frame<'_>, cost: Rect, top: u16) {
     if view.cost_box.read_at.elapsed() > Duration::from_secs(3) {
         read_cost(view);
     }

@@ -33,8 +33,29 @@ pub(crate) struct Palette {
     pub mauve: Color,
 }
 
-/// Soft pastel lavender on cool violet grays. The default: its accent is 0 status hue, so red
-/// means "error" only.
+/// Burnt orange #CC5C10 on dark brown #120700, bone text. The default. Its accent sits between
+/// its red and its peach: both are lighter and less saturated than it.
+pub(crate) const EMBER: Palette = Palette {
+    base: Color::Rgb(18, 7, 0),
+    surface0: Color::Rgb(36, 19, 10),
+    surface1: Color::Rgb(54, 32, 20),
+    surface2: Color::Rgb(72, 47, 33),
+    overlay0: Color::Rgb(112, 86, 70),
+    subtext0: Color::Rgb(176, 156, 138),
+    text: Color::Rgb(236, 224, 210),
+    accent: Color::Rgb(204, 92, 16),
+    on_accent: Color::Rgb(18, 7, 0),
+    red: Color::Rgb(236, 92, 112),
+    peach: Color::Rgb(244, 176, 110),
+    yellow: Color::Rgb(232, 204, 96),
+    green: Color::Rgb(150, 190, 110),
+    teal: Color::Rgb(110, 180, 160),
+    sky: Color::Rgb(130, 180, 205),
+    mauve: Color::Rgb(196, 140, 200),
+};
+
+/// Soft pastel lavender on cool violet grays. Its accent is 0 status hue, so red means "error"
+/// only.
 pub(crate) const LAVENDER: Palette = Palette {
     base: Color::Rgb(29, 26, 40),
     surface0: Color::Rgb(43, 39, 57),
@@ -96,7 +117,12 @@ pub(crate) const AMBER: Palette = Palette {
 };
 
 /// Presets: name, palette. The 1st one: the default.
-pub(crate) const PRESETS: [(&str, Palette); 3] = [("lavender", LAVENDER), ("coral", CORAL), ("amber", AMBER)];
+pub(crate) const PRESETS: [(&str, Palette); 4] = [
+    ("ember", EMBER),
+    ("lavender", LAVENDER),
+    ("coral", CORAL),
+    ("amber", AMBER),
+];
 
 /// The color names a `[colors]` override can set.
 pub(crate) const NAMES: [&str; 16] = [
@@ -249,11 +275,11 @@ pub(crate) fn hex(color: Color) -> String {
     format!("#{red:02X}{green:02X}{blue:02X}")
 }
 
-static PAL: std::sync::RwLock<Palette> = std::sync::RwLock::new(LAVENDER);
+static PAL: std::sync::RwLock<Palette> = std::sync::RwLock::new(EMBER);
 
 /// The palette in use.
 pub(crate) fn pal() -> Palette {
-    PAL.read().map_or(LAVENDER, |palette| *palette)
+    PAL.read().map_or(EMBER, |palette| *palette)
 }
 
 /// Use P from now on (start, settings).

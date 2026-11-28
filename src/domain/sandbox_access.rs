@@ -3,7 +3,7 @@
 //! `<data>/sandbox-repos.json`), the thread's own. Only the owner sets them (the settings, the
 //! access panel): 0 agent tool changes them, and the sandbox keeps codehead's own files (the
 //! data dir too) read only. A repo's default never lives in the repo: its agents write there.
-//! The policy built from it: `engine::sandbox_policy`.
+//! The policy built from it: `engine::sandbox`.
 
 use std::path::{Path, PathBuf};
 

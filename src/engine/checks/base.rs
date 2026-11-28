@@ -26,6 +26,7 @@ pub(crate) fn commit(dir: &Path) -> Option<String> {
 pub(crate) fn runs(dir: &Path, commit: &str, config: &Config, check: impl Fn(&Path) -> Vec<Run>) -> BaseRuns {
     let cache = cache_file(dir, commit, config);
 
+    // host file: the cache in the data dir, 0 agent writes there
     if let Some(cached) = std::fs::read(&cache)
         .ok()
         .and_then(|bytes| serde_json::from_slice::<BaseRuns>(&bytes).ok())
@@ -54,6 +55,50 @@ pub(crate) fn runs(dir: &Path, commit: &str, config: &Config, check: impl Fn(&Pa
     }
 
     base
+}
+
+/// FILES (the branch's test files, repo-relative) of DIR on the base's code at COMMIT, checked
+/// with CHECK in the base worktree (a file gone on the branch: gone there too). Err: 0 base
+/// worktree, or a file that is no regular file (a symlink to a key) or leaves the worktree.
+pub(crate) fn repro(dir: &Path, commit: &str, files: &[String], check: impl Fn(&Path) -> Run) -> Result<Run, String> {
+    let held = crate::engine::lock(&repo_dir(dir).join("base.lock"), true).ok();
+    let worktree = checkout(dir, commit)?;
+
+    // the agent shaped both trees: regular files only, 0 write through a link it left
+    for file in files {
+        match crate::infra::agent_files::read_regular(dir, file) {
+            Some(bytes) => crate::infra::agent_files::write_inside(&worktree, file, &bytes)?,
+            None if std::fs::symlink_metadata(dir.join(file)).is_err() => {
+                crate::infra::agent_files::remove_inside(&worktree, file)?;
+            }
+            None => return Err(format!("{file}: not a regular file in the branch")),
+        }
+    }
+
+    let run = check(&worktree);
+
+    // the next base run checks out a clean tree (`checkout`)
+    drop(held);
+
+    Ok(run)
+}
+
+/// The key of a repro: COMMIT and the contents of FILES in DIR.
+pub(crate) fn repro_key(dir: &Path, commit: &str, files: &[String]) -> String {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+
+    commit.hash(&mut hasher);
+
+    for file in files {
+        file.hash(&mut hasher);
+
+        // the agent names and shapes the file: a link or a FIFO never reads
+        crate::infra::agent_files::read_regular(dir, file)
+            .unwrap_or_default()
+            .hash(&mut hasher);
+    }
+
+    format!("{:016x}", hasher.finish())
 }
 
 /// The repo's folder under `<data>/checks`: 1 per git common dir.

@@ -289,8 +289,8 @@ def build(root: Path, script: dict, threads: list | None = None, config: dict | 
            "classify": "off", "rank": "off", "review": "off"}
     cfg.update(config or {})
     lines = [f"{k} = {json.dumps(v)}" for k, v in cfg.items() if not isinstance(v, dict)]
-    # the default scheme: lavender on warm paper, as codehead.sh
-    lines += ["", "[colors]", 'scheme = "lavender"', "", "[aliases]", f'"payd:notes" = "{H}/notes/"']
+    # the default scheme: ember (burnt orange on dark brown), as codehead.sh
+    lines += ["", "[colors]", 'scheme = "ember"', "", "[aliases]", f'"payd:notes" = "{H}/notes/"']
     write(home / ".config/codehead.toml", "\n".join(lines) + "\n")
 
     for name, a in AGENTS.items():

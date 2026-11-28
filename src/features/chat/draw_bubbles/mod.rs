@@ -1,10 +1,11 @@
 use self::messages::{BubbleAgentContext, BubbleAnswerContent, BubbleAnswerLayout};
+use crate::ui::padding;
 
 use super::prefix::{Checkpoint, State};
 use super::{
     Call, Color, Colors, Drawn, Fold, HashMap, Hit, Item, Line, Modifier, Open, Picker, Row, Span, Style, Thoughts,
-    Thread, ask_rows, ask_title, bottom_border, call_summary, clock, color_of, edits_row, kid_rows, kid_tag, markdown,
-    memo, minute_divider, note_rows, owner_bubble, run_lines, run_thought_rows, shell_rows, sub_rows, theme,
+    Thread, Wave, ask_rows, ask_title, bottom_border, call_summary, clock, color_of, edits_row, kid_rows, kid_tag,
+    markdown, memo, minute_divider, note_rows, owner_bubble, run_lines, run_thought_rows, shell_rows, sub_rows, theme,
     thought_count, thought_rows, tool_label, top_border,
 };
 
@@ -27,6 +28,10 @@ pub(super) fn draw_bubbles(
         Some((drawn, State::Bubbles(cur), from)) => (drawn, cur, from),
         _ => (Drawn::default(), None, 0),
     };
+
+    if from == 0 {
+        memo::warm_markdown(bubble_jobs(thread, colors, width));
+    }
 
     let close = |drawn: &mut Drawn, cur: &mut Option<Open>| close_bubble(width, drawn, cur);
 
@@ -79,7 +84,7 @@ pub(super) fn draw_bubbles(
 }
 
 fn close_row(width: usize, open: &Open, row: &mut Row) {
-    let row_width = row.line.width();
+    let row_width = padding::width(&row.line);
 
     // a full row (a minute divider): its own right end
     if row_width >= width {
@@ -88,7 +93,7 @@ fn close_row(width: usize, open: &Open, row: &mut Row) {
 
     row.line
         .spans
-        .push(Span::raw(" ".repeat((width - 1).saturating_sub(row_width))));
+        .push(Span::raw(padding::spaces((width - 1).saturating_sub(row_width))));
     row.line.spans.push(Span::styled("│", open.border));
 }
 
@@ -124,13 +129,7 @@ fn draw_bubble_item(
             close(drawn, cur);
             gap(drawn);
 
-            let to_note = if to.len() > 1 {
-                format!("→ {}", to.join(", "))
-            } else {
-                String::new()
-            };
-
-            owner_bubble(drawn, context.width, text, &to_note, *ts);
+            owner_bubble(drawn, context.width, text, &to_note(to), *ts);
         }
         Item::Settled { .. } => {
             render_bubble_settled(&context, drawn, cur, &close, &gap, idx, item);
@@ -269,13 +268,49 @@ fn close_bubble(width: usize, drawn: &mut Drawn, cur: &mut Option<Open>) {
         close_row(width, &open, row);
     }
 
-    let (bottom, wave_at) = bottom_border(width, open.border, open.name, open.wave.is_some());
+    let room = open.wave.map_or(0, |_| super::progress::room(width));
+    let (bottom, wave_at) = bottom_border(width, open.border, open.name, usize::from(room));
 
-    if let Some(color) = open.wave {
-        drawn.waves.push((drawn.rows.len(), wave_at, color));
+    if let (Some(color), Some(agent)) = (open.wave, open.agent) {
+        drawn.waves.push(Wave {
+            row: drawn.rows.len(),
+            col: wave_at,
+            color,
+            agent,
+            room,
+        });
     }
 
     drawn.rows.push(bottom);
+}
+
+/// The note in an owner bubble's top border: its recipients when more than 1.
+fn to_note(to: &[String]) -> String {
+    if to.len() > 1 {
+        format!("→ {}", to.join(", "))
+    } else {
+        String::new()
+    }
+}
+
+/// The markdown bodies of a full draw (`memo::warm_markdown`): the owner's messages and the
+/// agents' texts, each as its bubble lays it out.
+fn bubble_jobs<'text>(thread: &'text Thread, colors: &Colors, width: usize) -> Vec<memo::Job<'text>> {
+    thread
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Prompt { from, to, text, ts } if from == "owner" => {
+                Some(super::bubbles::owner_job(width, text, &to_note(to), *ts))
+            }
+            Item::Text { agent, text, .. } if !text.trim().is_empty() => {
+                let bar = vec![Span::styled("│ ", messages::agent_border(colors, agent))];
+
+                Some((text.as_str(), width - 2, bar))
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 fn last_working_items(thread: &Thread) -> HashMap<&str, usize> {

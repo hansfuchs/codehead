@@ -286,8 +286,17 @@ pub(super) fn ask_rows(drawn: &mut Drawn, open_ask: &Ask, width: usize, bar: &[S
         }
     }
 
-    for (i, row) in ask.rows(open_ask).into_iter().enumerate() {
-        choice_rows(drawn, width, bar, ask, multi, i, &row);
+    let choices = ask.rows(open_ask);
+
+    for (i, row) in choices.iter().enumerate() {
+        drawn
+            .rows
+            .push(segment_border(if i == 0 { "┌" } else { "├" }, width, bar));
+        choice_rows(drawn, width, bar, ask, multi, i, row);
+    }
+
+    if !choices.is_empty() {
+        drawn.rows.push(segment_border("└", width, bar));
     }
 
     drawn
@@ -356,6 +365,23 @@ fn question_tabs_row(
     ));
 }
 
+/// The border above / below a choice: CORNER + a line to the right edge (0 right border: a
+/// segment of a chain, as the messages of the stream).
+fn segment_border(corner: &'static str, width: usize, bar: &[Span<'static>]) -> Row {
+    let bar_width: usize = bar.iter().map(|span| span.content.width()).sum();
+    let mut line = bar.to_vec();
+
+    line.push(Span::styled(corner, theme::line()));
+    line.push(Span::styled(
+        "─".repeat(width.saturating_sub(bar_width + 1)),
+        theme::line(),
+    ));
+
+    Row::plain(Line::from(line))
+}
+
+/// Choice I as 1 segment: its label, below it the description in the label's column. The
+/// focused one: its left border on the accent, as the cursor card of the threads menu.
 fn choice_rows(
     drawn: &mut Drawn,
     width: usize,
@@ -375,42 +401,35 @@ fn choice_rows(
         (false, false) => "",
     };
 
-    let label_style = if focused { theme::accent_bold() } else { theme::text() };
+    let number = format!("{mark}{}. ", i + 1);
+    let empty_other = row.other && row.label.is_empty() && !focused;
 
-    let line = if row.other {
-        let text = if row.label.is_empty() && !focused {
-            "type an answer".to_string()
-        } else {
-            row.label.clone()
-        };
-
-        format!("{mark}{}. Other: {text}{}", i + 1, if focused { "▏" } else { "" })
-    } else {
-        format!("{mark}{}. {}", i + 1, row.label)
+    let label = match (row.other, empty_other) {
+        (true, true) => "Other: type an answer".to_string(),
+        (true, false) => format!("Other: {}{}", row.label, if focused { "▏" } else { "" }),
+        (false, _) => row.label.clone(),
     };
 
+    let style = match (empty_other, focused) {
+        (true, _) => theme::muted(),
+        (false, true) => theme::accent_bold(),
+        (false, false) => theme::text(),
+    };
+
+    let edge = if focused {
+        Span::styled(" ", theme::fg(theme::pal().on_accent).bg(theme::pal().accent))
+    } else {
+        Span::styled("│", theme::line())
+    };
+
+    let pre = [bar.to_vec(), vec![edge, Span::raw(" ")]].concat();
     let at = drawn.rows.len();
-    let pre = [
-        bar.to_vec(),
-        vec![Span::styled(if focused { "› " } else { "  " }, theme::accent())],
-    ]
-    .concat();
-
-    let style = if row.other && row.label.is_empty() && !focused {
-        theme::muted()
-    } else {
-        label_style
-    };
-
-    let mut rows = markdown::plain(&line, width, style, &pre);
+    let mut rows = markdown::plain(&format!("{number}{label}"), width, style, &pre);
 
     if !row.desc.is_empty() {
-        rows.extend(markdown::plain(
-            &format!("     {}", row.desc),
-            width,
-            theme::muted(),
-            bar,
-        ));
+        let indent = [pre, vec![Span::raw(" ".repeat(number.width()))]].concat();
+
+        rows.extend(markdown::plain(&row.desc, width, theme::muted(), &indent));
     }
 
     for offset in 0..rows.len() {

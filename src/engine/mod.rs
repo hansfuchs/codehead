@@ -22,7 +22,6 @@ pub(crate) mod endpoints;
 pub(crate) mod flows;
 pub(crate) mod guard;
 pub(crate) mod harness;
-pub(crate) mod harness_sandbox;
 pub(crate) mod harnesses;
 pub(crate) mod host;
 pub(crate) mod later_guard;
@@ -36,11 +35,7 @@ pub(crate) mod repo_config;
 pub(crate) mod roster;
 pub(crate) mod rpc_transport;
 pub(crate) mod runs;
-pub(crate) mod sandbox_git;
-pub(crate) mod sandbox_home;
-pub(crate) mod sandbox_network;
-pub(crate) mod sandbox_paths;
-pub(crate) mod sandbox_policy;
+pub(crate) mod sandbox;
 pub(crate) mod servers;
 pub(crate) mod setup_snapshot;
 pub(crate) mod side_jobs;
@@ -50,7 +45,7 @@ pub(crate) mod thread_create;
 pub(crate) mod undo;
 pub(crate) mod warm;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Tests that need the data dir to stay put while they run. 0 test sets $`CODEHEAD_HOME`: a set
 /// var moves the data dir of every test of the process (1 process, tests in threads).
@@ -66,8 +61,10 @@ pub(crate) fn data_dir() -> PathBuf {
     // tests never write to the owner's data dir: 1 temp dir per test process ($CODEHEAD_HOME
     // only inside temp: a test's host gets its test's dir; an exported owner's value never)
     if cfg!(test) {
+        // temp dir: tests only
         return own
             .filter(|path| path.starts_with(std::env::temp_dir()))
+            // temp dir: tests only
             .unwrap_or_else(|| std::env::temp_dir().join(test_dir_name()));
     }
 
@@ -131,6 +128,7 @@ fn sweep_test_dirs() {
                 .is_some_and(|age| age > day)
     };
 
+    // temp dir: the stale test dirs, 0 file written
     for root in [std::env::temp_dir(), PathBuf::from("/tmp")] {
         let entries = std::fs::read_dir(&root).into_iter().flatten().flatten();
 
@@ -149,12 +147,14 @@ pub(crate) fn run_dir() -> PathBuf {
 
     // tests never bind sockets in the owner's run dir (short: a socket path holds max. 104 bytes)
     if cfg!(test) {
+        // temp dir: tests only
         return PathBuf::from("/tmp").join(test_dir_name());
     }
 
     match std::env::var_os("XDG_RUNTIME_DIR").filter(|path| !path.is_empty()) {
         Some(runtime) => PathBuf::from(runtime).join("codehead"),
         // SAFETY: getuid has 0 failure modes.
+        // temp dir: 0 XDG_RUNTIME_DIR; `ensure_run_dir` checks owner and mode
         None => std::env::temp_dir().join(format!("codehead-{}", unsafe { libc::getuid() })),
     }
 }
@@ -189,6 +189,57 @@ pub(crate) fn ensure_run_dir() -> Result<PathBuf, String> {
     }
 
     Ok(dir)
+}
+
+/// The path of codehead's own temp file NAME (a temp index, the prompt for the editor): in
+/// `ensure_host_temp_dir`, never in `/tmp`, where an agent plants a link at a name it guesses.
+/// Err: 0 run dir of this user.
+pub(crate) fn host_temp(name: &str) -> Result<PathBuf, String> {
+    ensure_host_temp_dir().map(|dir| dir.join(name))
+}
+
+/// The dir of `host_temp` files, made 0700 when missing: `host` in the run dir. Every sandbox
+/// binds the run dir read only and hides this dir (the owner's prompt, another thread's index
+/// copy and setup log live there).
+pub(crate) fn ensure_host_temp_dir() -> Result<PathBuf, String> {
+    use std::os::unix::fs::DirBuilderExt;
+
+    static SWEPT: std::sync::Once = std::sync::Once::new();
+
+    let dir = ensure_run_dir()?.join("host");
+
+    match std::fs::DirBuilder::new().mode(0o700).create(&dir) {
+        Err(error) if error.kind() != std::io::ErrorKind::AlreadyExists => {
+            return Err(format!("{}: {error}", dir.display()));
+        }
+        _ => {}
+    }
+
+    if !std::fs::symlink_metadata(&dir).is_ok_and(|meta| meta.is_dir()) {
+        return Err(format!("{}: no dir", dir.display()));
+    }
+
+    SWEPT.call_once(|| sweep_host_temp(&dir));
+
+    Ok(dir)
+}
+
+/// Host temp files older than a day (left by a crash; a live one lasts seconds to hours): gone.
+fn sweep_host_temp(dir: &Path) {
+    let day = std::time::Duration::from_hours(24);
+
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let old = entry
+            .metadata()
+            .and_then(|meta| meta.modified())
+            .ok()
+            .and_then(|at| at.elapsed().ok())
+            .is_some_and(|age| age > day);
+
+        if old {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
 }
 
 /// The codehead binary to start hosts and MCP servers with. A rebuild while codehead runs

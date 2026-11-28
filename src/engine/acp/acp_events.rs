@@ -40,12 +40,6 @@ impl State {
     }
 }
 
-fn floor_char_boundary(text: &str, end: &mut usize) {
-    while !text.is_char_boundary(*end) {
-        *end -= 1;
-    }
-}
-
 fn handle_usage_update(update: &Value, state: &mut State) {
     if let Some(used) = state.usage.update(update) {
         state.out(Out::Usage(TurnUse {
@@ -161,16 +155,7 @@ fn result_of(update: &Value, state: &mut State) {
         out.push(raw.as_str().map_or_else(|| raw.to_string(), String::from));
     }
 
-    let mut text = out.join("\n");
-
-    if text.len() > 4096 {
-        let mut end = 4096;
-
-        floor_char_boundary(&text, &mut end);
-
-        text.truncate(end);
-        text.push_str("\n…");
-    }
+    let text = crate::engine::store::cap_output(out.join("\n"));
 
     state.out(Out::Event(Kind::ToolResult {
         id: update["toolCallId"].as_str().unwrap_or_default().into(),

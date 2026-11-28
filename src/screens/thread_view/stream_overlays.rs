@@ -1,5 +1,5 @@
 use super::stream::StreamFrame;
-use super::{Frame, Line, Paragraph, Rect, Span, Style, View, WAVE, chat, theme};
+use super::{Frame, Line, Paragraph, Rect, View, chat, theme};
 impl View {
     pub(super) fn draw_stream_waves(&self, frame: &mut Frame, window: &StreamFrame) {
         draw_waves(self, frame, window);
@@ -124,20 +124,22 @@ fn draw_waves(view: &View, frame: &mut Frame, window: &StreamFrame) {
         ..
     } = *window;
 
-    for (row, col, color) in &view.stream.drawn.waves {
-        if *row < start + cut || *row >= end {
+    let now = crate::engine::now_ms();
+
+    for wave in &view.stream.drawn.waves {
+        if wave.row < start + cut || wave.row >= end {
             continue;
         }
 
-        let y = shown.y + (row - start - cut) as u16;
+        let y = shown.y + (wave.row - start - cut) as u16;
 
-        if y < shown.bottom() && area.x + col + 3 <= area.right() {
+        if y < shown.bottom() && area.x + wave.col + wave.room <= area.right() {
             frame.render_widget(
-                Paragraph::new(Span::styled(WAVE[tick % WAVE.len()], Style::default().fg(*color))),
+                Paragraph::new(chat::progress_bar(&view.thread, wave, tick, now)),
                 Rect {
-                    x: area.x + col,
+                    x: area.x + wave.col,
                     y,
-                    width: 3,
+                    width: wave.room,
                     height: 1,
                 },
             );

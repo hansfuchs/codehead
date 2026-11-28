@@ -1,4 +1,4 @@
-//! What runs as the owner later, outside the sandbox: `sandbox_paths::RUNS_LATER` in the
+//! What runs as the owner later, outside the sandbox: `sandbox::RUNS_LATER` in the
 //! thread's checkouts and their main checkouts, the harnesses' programs in their state dirs,
 //! the MCP servers of `~/.claude.json`. The sandbox
 //! makes the existing ones read only; a missing one it cannot (0 path to bind), and Claude Code
@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 
-use super::sandbox_paths::{AUTOSTART, HARNESS_PROGRAMS, PROGRAMS, RUNS_LATER};
+use super::sandbox::{AUTOSTART, HARNESS_PROGRAMS, PROGRAMS, RUNS_LATER};
 
 /// What runs later → its mark (latest change time, or a hash of its content).
 pub(crate) type Marks = BTreeMap<String, u64>;

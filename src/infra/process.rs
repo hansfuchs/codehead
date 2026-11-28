@@ -212,6 +212,80 @@ pub(crate) fn kill_group(pid: u32) {
     unsafe { libc::kill(-group, libc::SIGKILL) };
 }
 
+/// Processes of this user whose environment names thread ID (`CODEHEAD_THREAD`): what its
+/// agents and setup started, also the ones that left the harness's group (`setsid`, `nohup`).
+/// Linux: from `/proc`; elsewhere: 0.
+pub(crate) fn of_thread(id: &str) -> Vec<u32> {
+    user_pids()
+        .into_iter()
+        .filter(|pid| thread_in_environ(*pid).as_deref() == Some(id))
+        .collect()
+}
+
+/// `of_thread` for every thread in 1 scan: thread ID → how many processes.
+pub(crate) fn per_thread() -> std::collections::HashMap<String, usize> {
+    let mut counts = std::collections::HashMap::new();
+
+    for thread in user_pids().into_iter().filter_map(thread_in_environ) {
+        *counts.entry(thread).or_insert(0) += 1;
+    }
+
+    counts
+}
+
+/// The pids in `/proc` (only this user's environ files read), this process left out.
+fn user_pids() -> Vec<u32> {
+    let me = std::process::id();
+
+    let Ok(entries) = std::fs::read_dir("/proc") else {
+        return Vec::new();
+    };
+
+    entries
+        .flatten()
+        .filter_map(|entry| entry.file_name().to_str()?.parse::<u32>().ok())
+        .filter(|pid| *pid != me)
+        .collect()
+}
+
+/// The `CODEHEAD_THREAD` value in PID's environment (another user's process: None).
+fn thread_in_environ(pid: u32) -> Option<String> {
+    let environ = std::fs::read(format!("/proc/{pid}/environ")).ok()?;
+
+    environ
+        .split(|byte| *byte == 0)
+        .find_map(|pair| pair.strip_prefix(b"CODEHEAD_THREAD="))
+        .map(|value| String::from_utf8_lossy(value).into_owned())
+}
+
+/// PIDS ended: SIGTERM, up to GRACE, then SIGKILL to the ones still there. How many there were.
+pub(crate) fn end_all(pids: &[u32], grace: Duration) -> usize {
+    let signal = |pid: u32, number: i32| {
+        if let Ok(pid) = i32::try_from(pid) {
+            // SAFETY: kill(2) on 1 process of this user; 0 memory is touched.
+            unsafe { libc::kill(pid, number) };
+        }
+    };
+
+    let alive = |pid: &u32| std::path::Path::new(&format!("/proc/{pid}")).exists();
+
+    for pid in pids {
+        signal(*pid, libc::SIGTERM);
+    }
+
+    let started = std::time::Instant::now();
+
+    while started.elapsed() < grace && pids.iter().any(alive) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+
+    for pid in pids.iter().filter(|pid| alive(pid)) {
+        signal(*pid, libc::SIGKILL);
+    }
+
+    pids.len()
+}
+
 fn drain(mut reader: impl Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
     std::thread::spawn(move || {
         let mut bytes = Vec::new();

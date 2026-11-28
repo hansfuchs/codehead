@@ -157,3 +157,20 @@ fn the_read_logs_keep_tool_output_cut_and_the_handoff_log_none() {
     assert!(read.len() < 1000, "cut to 600 chars");
     assert!(!super::super::handoff::transcript(&thread.id).contains("rtk init"));
 }
+
+#[test]
+fn a_search_lists_each_matching_thread_once_best_first() {
+    let msgs = vec![
+        crate::domain::search::Msg::new("t1", "proxy: 1 process", "ada", 1, "the proxy allowlist"),
+        crate::domain::search::Msg::new("t1", "proxy: 1 process", "owner", 2, "proxy allowlist again"),
+        crate::domain::search::Msg::new("t2", "menu: search", "bob", 3, "an allowlist for the menu"),
+        crate::domain::search::Msg::new("t3", "docs", "bob", 4, "nothing here"),
+    ];
+
+    let reply = super::search_lines(&msgs, "allowlist");
+
+    assert_eq!(reply.matches("- t1 ·").count(), 1);
+    assert!(reply.contains("- t2 · menu: search · bob: an allowlist"));
+    assert!(!reply.contains("t3"));
+    assert!(super::search_lines(&msgs, "zebra").starts_with("0 threads"));
+}

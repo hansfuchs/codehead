@@ -54,7 +54,7 @@ impl Panel {
     /// The panel of thread THREAD (None: a new task) with access OWN, its checkouts FIXED.
     pub(crate) fn open(title: &str, thread: Option<&str>, own: &Access, fixed: &[PathBuf]) -> Panel {
         let settings = crate::domain::sandbox_access::defaults(&crate::infra::config::sandbox());
-        let repos = crate::engine::sandbox_policy::other_repos(thread.unwrap_or_default());
+        let repos = crate::engine::sandbox::other_repos(thread.unwrap_or_default());
         let repo = thread
             .and_then(crate::engine::store::load)
             .and_then(|record| crate::domain::threads::repo_of_thread_store(&record))

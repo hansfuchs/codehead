@@ -9,6 +9,10 @@ use crate::domain::ship::Prepared;
 /// summary on the agent's model) costs more than its cheaper turns save.
 const COMPACT_AT: u64 = 50;
 
+/// Net non-test lines of 1 ship from which the toast asks what they bought: every round of work
+/// adds code, 1 that removes as much as it adds keeps the tree its size.
+const LINE_BUDGET: u64 = 200;
+
 impl View {
     /// `> compact`: every idle agent of the thread.
     pub(super) fn compact_sessions(&mut self) {
@@ -90,12 +94,17 @@ impl View {
         self.stream.dirty = true;
 
         match result {
-            Ok(Prepared::Message(message)) => {
+            Ok(Prepared::Message { message, lines }) => {
                 let message = crate::domain::ship_status::take_message(&self.id).unwrap_or(message);
 
                 self.switch_pane(Pane::Changes);
                 self.panes.changes.ship_message(&message);
-                self.toast("ship: checks passed · all staged · message drafted · ctrl+⏎ commits");
+                let budget = budget_note(lines);
+
+                self.toast(format!(
+                    "ship: checks passed · all staged (+{} −{} lines, tests aside){budget} · message drafted · ctrl+⏎ commits",
+                    lines.added, lines.removed
+                ));
             }
             Ok(Prepared::Failed { command, digest }) => {
                 let to = self.default_to().join(", ");
@@ -121,6 +130,15 @@ impl View {
         self.toast(format!(
             "committed · agents at {COMPACT_AT} %+ context compact · next phase: `> handoff`"
         ));
+    }
+}
+
+/// The toast's note on a ship over `LINE_BUDGET` net new lines; else empty.
+fn budget_note(lines: crate::domain::ship::Lines) -> String {
+    if lines.added.saturating_sub(lines.removed) > LINE_BUDGET {
+        format!(" · over {LINE_BUDGET} new lines: say in the message what they bought")
+    } else {
+        String::new()
     }
 }
 

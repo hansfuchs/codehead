@@ -11,6 +11,7 @@ mod agents_state;
 mod branch;
 mod chain;
 mod checkout_state;
+mod checks_pane;
 mod context_menu;
 mod cost_box_state;
 mod draw;
@@ -41,6 +42,7 @@ mod prompt_state;
 mod selection_state;
 mod shell_state;
 mod ship;
+mod sidebar;
 mod stream_state;
 mod urls_state;
 use agents_state::AgentState;
@@ -120,7 +122,7 @@ use crate::ui::textarea::{Outcome, TextArea};
 use crate::ui::theme;
 
 use crate::infra::paths::tilde;
-use header_labels::{cards_w, effort_label, header_rows, hint_keys, home_label, input_width, title_case, to_width};
+use header_labels::{cards_w, effort_label, header_rows, hint_keys, input_width, title_case, to_width};
 use outside::{open_url, run_outside, suspended};
 #[cfg(test)]
 pub(crate) use runtime::open_1st_frame;
@@ -184,10 +186,16 @@ impl Pane {
 /// changes left at full height, the agents, the stream and the prompt right. Narrower (a window
 /// that shrinks when the editor opens next to it): the chat alone.
 const SPLIT_MIN: u16 = 160;
+/// The chat view from this many columns and rows: the sidebar (threads, agents, tokens) left of
+/// the chat, 0 header above the prompt. Smaller: the header, the chat at full width.
+const SIDEBAR_MIN: u16 = 130;
+const SIDEBAR_MIN_ROWS: u16 = 30;
 /// 2 Esc presses within this time: back to the start screen. A single Esc interrupts once this time ends without a 2nd one.
 const DOUBLE_ESC: Duration = Duration::from_millis(500);
 /// Most rows the prompt grows to; longer text scrolls.
 const INPUT_ROWS: u16 = 8;
+/// The prompt's text rows at least (its borders not incl.) on a screen with room: 1/4 of its rows.
+const MIN_INPUT_ROWS: u16 = 5;
 /// Below this width: 0 tokens box (the agents box takes the header row).
 const MIN_COST_WIDTH: u16 = 70;
 /// Narrowest / widest tokens box (borders incl.); squeezed: a thin screen with 1 card.
@@ -377,6 +385,8 @@ struct View {
     merge_state: MergeState,
     urls_state: UrlState,
     mini_chat_state: MiniChatState,
+    checks_pane: checks_pane::ChecksPane,
+    sidebar: sidebar::Sidebar,
 }
 
 /// Header card: sprite, color, the lines right of the sprite, width.
@@ -488,6 +498,10 @@ mod key_budget_tests;
 #[cfg(test)]
 #[path = "thread_view_access_tests.rs"]
 mod access_tests;
+
+#[cfg(test)]
+#[path = "thread_view_sidebar_tests.rs"]
+mod sidebar_tests;
 
 use crate::domain::drafts::prompt_path;
 #[cfg(test)]

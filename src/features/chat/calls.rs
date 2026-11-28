@@ -1,3 +1,4 @@
+use super::kinds::result_label;
 use super::{Call, Row, Span, call_summary, markdown, theme};
 use std::fmt::Write as FormatWrite;
 
@@ -7,8 +8,19 @@ pub(super) fn tool_label(name: &str) -> String {
         None => name.to_string(),
     }
 }
-/// The run row: ` ◦ Bash: cargo test · Read: x.rs and 3 more · 5 calls · 12.0s`.
+/// The run row: `read x.rs, y.rs · 5 calls · 12.0s`; a run of no kind:
+/// `Bash: ls · Bash: pwd and 3 more · 5 calls · 12.0s`.
 pub(super) fn run_summary(calls: &[Call], secs: f64) -> String {
+    let head = result_label(calls).unwrap_or_else(|| tool_head(calls));
+    let count = calls.len();
+
+    format!(
+        "{head} · {count} call{} · {secs:.1}s",
+        if count == 1 { "" } else { "s" }
+    )
+}
+
+fn tool_head(calls: &[Call]) -> String {
     let labels: Vec<String> = calls
         .iter()
         .take(2)
@@ -29,24 +41,11 @@ pub(super) fn run_summary(calls: &[Call], secs: f64) -> String {
         write!(head, " and {} more", calls.len() - 2).unwrap();
     }
 
-    let count = calls.len();
-
-    format!(
-        "{head} · {count} call{} · {secs:.1}s",
-        if count == 1 { "" } else { "s" }
-    )
+    head
 }
 /// Most lines of a code block in an open run (the rest: `… n more lines`); of an output: the last ones.
 pub(super) const CALL_CODE_LINES: usize = 40;
 pub(super) const CALL_OUTPUT_LINES: usize = 12;
-/// Language of FILE for the colors: its extension (`src/app.rs` → `rs`), else from the text.
-pub(super) fn file_lang(file: &str) -> String {
-    std::path::Path::new(file)
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .unwrap_or_default()
-        .to_string()
-}
 /// Max. `CALL_CODE_LINES` of TEXT; the rest as a count.
 pub(super) fn head_lines(text: &str) -> (String, usize) {
     let lines: Vec<&str> = text.lines().collect();
@@ -54,15 +53,8 @@ pub(super) fn head_lines(text: &str) -> (String, usize) {
 
     (lines[..lines.len() - more].join("\n"), more)
 }
-/// `-` OLD lines, `+` NEW lines: an edit as a diff.
-pub(super) fn diff(old: &str, new: &str) -> String {
-    let mut out: Vec<String> = old.lines().map(|line| format!("-{line}")).collect();
-
-    out.extend(new.lines().map(|line| format!("+{line}")));
-    out.join("\n")
-}
 /// The open rows of CALL below its head row, MARGIN before each: its code (the command of a Bash
-/// call, the text of a Write, the diff of an Edit) and its output, as code blocks with colors.
+/// call) or its file change (Write, Edit: `change_rows`), and its output.
 pub(super) fn call_rows(call: &Call, width: usize, margin: &[Span<'static>]) -> Vec<Row> {
     let mut out = Vec::new();
     let note = |count: usize, what: &str| markdown::plain(&format!("… {count} {what}"), width, theme::muted(), margin);
@@ -87,18 +79,8 @@ pub(super) fn call_rows(call: &Call, width: usize, margin: &[Span<'static>]) -> 
                 code(&mut out, cmd, "sh");
             }
         }
-        "Write" => {
-            if let (Some(file), Some(text)) = (input("file_path"), input("content")) {
-                code(&mut out, text, &file_lang(file));
-            }
-        }
-        "Edit" => {
-            if let (Some(old), Some(new)) = (input("old_string"), input("new_string")) {
-                code(&mut out, &diff(old, new), "diff");
-            }
-        }
-        "MultiEdit" => {
-            multi_edit_rows(call, &mut out, code);
+        "Edit" | "MultiEdit" | "Write" => {
+            out.extend(super::change_rows::change_rows(call, width, margin).unwrap_or_default());
         }
         _ => {}
     }
@@ -140,23 +122,6 @@ fn output_rows(
     }
 }
 
-fn multi_edit_rows(call: &Call, out: &mut Vec<Row>, code: impl Fn(&mut Vec<Row>, &str, &str)) {
-    let edits = call.input["edits"].as_array().cloned().unwrap_or_default();
-
-    let all: Vec<String> = edits
-        .iter()
-        .map(|edit| {
-            diff(
-                edit["old_string"].as_str().unwrap_or_default(),
-                edit["new_string"].as_str().unwrap_or_default(),
-            )
-        })
-        .collect();
-
-    if !all.is_empty() {
-        code(out, &all.join("\n"), "diff");
-    }
-}
 /// Short label of 1 call for a bubble's run row: `run tests`, `read view.rs`, `search foo`.
 pub(super) fn call_label(call: &Call) -> String {
     let text = |key: &str| call.input[key].as_str().map(String::from);
@@ -207,14 +172,19 @@ pub(super) fn call_label(call: &Call) -> String {
 
     label.lines().next().unwrap_or_default().chars().take(80).collect()
 }
-/// The bubble's run rows: `Load skills_list, run tests, read x.rs and 5 more`, `8 calls · 20.7s`.
+/// The bubble's run rows: `Read x.rs, y.rs`, `8 calls · 20.7s`; a run of no kind:
+/// `Load skills_list, run ls and 5 more`.
 pub(super) fn run_lines(calls: &[Call], secs: f64) -> (String, String) {
-    let labels: Vec<String> = calls.iter().take(3).map(call_label).collect();
-    let mut joined = labels.join(", ");
+    let joined = result_label(calls).unwrap_or_else(|| {
+        let labels: Vec<String> = calls.iter().take(3).map(call_label).collect();
+        let mut joined = labels.join(", ");
 
-    if calls.len() > 3 {
-        write!(joined, " and {} more", calls.len() - 3).unwrap();
-    }
+        if calls.len() > 3 {
+            write!(joined, " and {} more", calls.len() - 3).unwrap();
+        }
+
+        joined
+    });
 
     let mut chars = joined.chars();
     let head = chars

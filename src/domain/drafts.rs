@@ -60,6 +60,9 @@ pub(crate) struct Draft {
     pub kept: bool,
     /// The agent that wrote the draft (MCP `thread_create`); "": the owner.
     pub author: String,
+    /// The thread's sandbox access (`thread_create`: the parent's, so a child thread never gets
+    /// more than the thread that wrote it). Empty: the settings' defaults.
+    pub access: crate::domain::sandbox_access::Access,
 }
 
 pub(crate) fn dir() -> PathBuf {
@@ -126,6 +129,7 @@ impl Draft {
             "carry": self.carry.iter().map(|(thread, path, title)| json!({"thread": thread, "path": path, "title": title})).collect::<Vec<_>>(),
             "kept": self.kept,
             "author": self.author,
+            "access": self.access,
         })
         .to_string()
     }
@@ -134,6 +138,14 @@ impl Draft {
         let value: Value = serde_json::from_str(text).ok()?;
         let field = |key: &str| value[key].as_str().unwrap_or_default().to_string();
         let pair = |x: &Value| Some((x[0].as_str()?.to_string(), x[1].as_str()?.to_string()));
+
+        // the parent's sandbox rules: a key that fails to parse refuses the draft (the
+        // settings' defaults can be wider than the parent's); only a missing key (a draft from
+        // before the key) takes the defaults
+        let access = match value.get("access") {
+            Some(access) => serde_json::from_value(access.clone()).ok()?,
+            None => crate::domain::sandbox_access::Access::default(),
+        };
 
         Some(Draft {
             id: id.to_string(),
@@ -152,6 +164,7 @@ impl Draft {
             carry: value["carry"].as_array().map_or_default(|values| parse_carry(values)),
             kept: value["kept"].as_bool().unwrap_or(false),
             author: field("author"),
+            access,
         })
     }
 }

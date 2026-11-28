@@ -114,8 +114,11 @@ fn the_ask_box_shows_boxes_cursor_other_and_hint() {
     press(&mut view, &[KeyCode::Down, KeyCode::Char(' ')]);
     let text = screen(&mut view).join("\n");
 
-    assert!(text.contains("[ ] 1. alpha"), "{text}");
-    assert!(text.contains("› [x] 2. beta"), "{text}");
+    assert!(
+        text.contains("│ │ [ ] 1. alpha") && text.contains("│ │        1st"),
+        "{text}"
+    );
+    assert!(text.contains("│   [x] 2. beta") && text.contains("│ ├──"), "{text}");
     assert!(text.contains("[ ] 4. Other: type an answer"), "{text}");
     assert!(
         text.contains("space: pick · enter: answer · type: other · tab: prompt"),
@@ -126,7 +129,7 @@ fn the_ask_box_shows_boxes_cursor_other_and_hint() {
     press(&mut view, &[KeyCode::Char('z'), KeyCode::Char('z')]);
     let text = screen(&mut view).join("\n");
 
-    assert!(text.contains("› [x] 4. Other: zz▏"), "{text}");
+    assert!(text.contains("│   [x] 4. Other: zz▏"), "{text}");
 
     // focus on the prompt: 0 cursor row, the hint says how back
     press(&mut view, &[KeyCode::Tab]);

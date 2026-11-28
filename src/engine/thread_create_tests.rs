@@ -54,3 +54,33 @@ fn draft_refuses_0_message_unknown_agents_and_unknown_wheres() {
     assert!(refused(json!({"message": "x", "agents": ["eve"]})).contains("unknown agent `eve`"));
     assert!(refused(json!({"message": "x", "where": "moon"})).contains("unknown where `moon`"));
 }
+
+/// A child thread never gets more than its parent: the draft keeps the parent's access through
+/// its file (Codex 0.168 lost a child thread's sandbox rules).
+#[test]
+fn draft_keeps_the_parents_sandbox_access_through_its_file() {
+    use crate::domain::sandbox_access::{Access, Level, Rule, Template};
+
+    let access = Access {
+        template: Some(Template::Private),
+        rules: vec![Rule {
+            path: "/home/ada/notes".into(),
+            level: Level::Read,
+        }],
+    };
+    let thread = Thread {
+        access: access.clone(),
+        ..parent()
+    };
+    let dir = crate::infra::fixture::temp_dir("thread-create-access");
+    let made = draft(&thread, "ada", &json!({"message": "go"}), &known()).unwrap();
+
+    drafts::save(&dir, &made).unwrap();
+    let loaded = drafts::load(&dir, "");
+
+    assert_eq!(made.access, access);
+    assert_eq!(loaded.len(), 1);
+    assert_eq!(loaded[0].access, access);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

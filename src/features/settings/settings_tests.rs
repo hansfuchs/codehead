@@ -169,7 +169,7 @@ fn ctrl_d_and_the_reset_mark_set_a_field_back_to_its_default() {
     let (reset_row, _) = *form
         .rows
         .iter()
-        .find(|(_, hit)| *hit == Hit::Reset(28))
+        .find(|(_, hit)| *hit == Hit::Reset(field("colors.scheme")))
         .expect("↺ on the set scheme field");
 
     form.mouse(MouseEvent {
@@ -183,8 +183,8 @@ fn ctrl_d_and_the_reset_mark_set_a_field_back_to_its_default() {
     assert!(!form.rows.iter().any(|(_, hit)| *hit == Hit::Reset(7)));
 
     // an invalid value: 0 write, the error shows
-    form.focus = 29;
-    form.fields[29].set_text("red");
+    form.focus = field("colors.accent");
+    form.fields[field("colors.accent")].set_text("red");
     form.commit();
 
     assert!(form.error && form.status.contains("#RRGGBB"));
@@ -464,4 +464,9 @@ fn complete_alias_target(
     );
 
     let _ = std::fs::remove_dir_all(directory);
+}
+
+/// The field index of KEY (a new setting moves the ones after it).
+fn field(key: &str) -> usize {
+    super::SPECS.iter().position(|spec| spec.key == key).unwrap()
 }

@@ -229,3 +229,35 @@ fn event_of(output: Out) -> Option<Kind> {
         None
     }
 }
+
+#[test]
+fn native_settings_past_one_argument_limit_go_in_a_file() {
+    let agent = crate::engine::roster::Agent {
+        name: "ada".into(),
+        ..Default::default()
+    };
+    let spec = Spec {
+        agent: &agent,
+        thread: "native-settings",
+        dir: std::path::Path::new("/tmp"),
+        resume: None,
+        fork: false,
+        system: "",
+        exe: std::path::Path::new("/bin/codehead"),
+        extra: &[],
+    };
+    let hidden: Vec<String> = (0..2000)
+        .map(|index| format!("/home/owner/some/deep/dir/secret-{index}.pem"))
+        .collect();
+    let settings = json!({"sandbox": {"filesystem": {"denyRead": hidden}}});
+
+    let file = native_settings(&spec, &settings).unwrap();
+    let arguments = args(&spec, serde_json::Map::new(), &[], Some(&file));
+
+    let at = arguments.iter().position(|argument| argument == "--settings").unwrap();
+    let written: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+
+    assert_eq!(arguments[at + 1], file.display().to_string());
+    assert!(arguments.iter().all(|argument| argument.len() < 128 * 1024));
+    assert_eq!(written, settings);
+}

@@ -4,13 +4,21 @@ impl View {
         let at = Position::new(event.column, event.row);
         let click = matches!(event.kind, MouseEventKind::Down(MouseButton::Left));
 
-        if self.mouse_overlays(event) || self.mouse_cost_box(event, at, click) || self.mouse_activity(event) {
+        if self.mouse_overlays(event) || self.mouse_cost_box(event, at, click) || self.mouse_checks(at, click) {
+            return;
+        }
+
+        if self.mouse_activity(event) {
             return;
         }
 
         self.selection.hover = Some(at);
 
         if self.mouse_agents(event, at, click) || self.mouse_navigation(at, click) {
+            return;
+        }
+
+        if self.mouse_sidebar(event, at, click) {
             return;
         }
 

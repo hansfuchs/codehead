@@ -227,7 +227,12 @@ pub(crate) fn run(args: &[String]) -> ! {
     let root = sandbox_root(std::process::id());
     let _ = std::fs::remove_dir_all(&root);
     let run = run_dir(std::process::id());
-    let _ = std::fs::create_dir_all(root.join("home"));
+
+    // `/tmp` is the agents' too: the root made new, owner only (a dir or link planted at the
+    // name: the tutorial stops), never a planted one followed into the owner's files
+    if let Err(error) = new_private_dir(&root).and_then(|()| std::fs::create_dir(root.join("home"))) {
+        crate::infra::terminal::fail(&format!("codehead tutorial: {}: {error}", root.display()), 1);
+    }
 
     // 1 thread at this point: 0 other thread reads the env. HOME too: drafts, seen marks, paste
     // dirs, snapshots (~/.cache/codehead/…) stay in the sandbox, 0 trace in the owner's lists
@@ -272,4 +277,11 @@ pub(crate) fn run(args: &[String]) -> ! {
     let _ = std::fs::remove_dir_all(&run);
 
     std::process::exit(code)
+}
+
+/// DIR made new, mode 0700: Err when anything is there.
+fn new_private_dir(dir: &std::path::Path) -> std::io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+
+    std::fs::DirBuilder::new().mode(0o700).create(dir)
 }

@@ -1,9 +1,9 @@
-//! The network of a sandbox (`sandbox_policy`): the proxy of this host process per thread, the
+//! The network of a sandbox (`policy`): the proxy of this host process per thread, the
 //! thread's published ports.
 
 use std::sync::{Mutex, OnceLock};
 
-use super::sandbox_paths::HARNESS_HOSTS;
+use super::paths::HARNESS_HOSTS;
 
 /// The proxies' sockets in the run dir: hidden in every sandbox but its own (another thread's
 /// proxy would lend its allowlist).
@@ -28,13 +28,7 @@ pub(super) fn network(backend: &Backend, thread: &str, settings: &crate::infra::
     }
 
     let allow = if settings.strict {
-        Allowlist::new(
-            settings
-                .allow
-                .iter()
-                .cloned()
-                .chain(HARNESS_HOSTS.iter().map(|host| (*host).to_string())),
-        )
+        strict_allowlist(settings)
     } else {
         Allowlist::public(settings.allow.iter().cloned())
     };
@@ -44,7 +38,7 @@ pub(super) fn network(backend: &Backend, thread: &str, settings: &crate::infra::
         Backend::Bwrap(_) | Backend::Container(_) => {
             // 1 socket per host process and allowlist: 2 hosts of 1 label never take over each
             // other's, an edited allowlist gets a proxy of its own
-            let dir = super::run_dir().join(PROXIES);
+            let dir = crate::engine::run_dir().join(PROXIES);
             let socket = dir.join(format!("{thread}-{}-{}.proxy", std::process::id(), key(&allow)));
             let _ = std::fs::create_dir_all(&dir);
 
@@ -57,6 +51,54 @@ pub(super) fn network(backend: &Backend, thread: &str, settings: &crate::infra::
         }),
     }
     .map_or_else(|| Network::Proxy(Endpoint::Tcp(0)), Network::Proxy)
+}
+
+/// The model vendors' API hosts: the tools proxy denies them (`Policy::tools`).
+pub(super) const VENDOR_APIS: [&str; 8] = [
+    "api.anthropic.com",
+    "api.openai.com",
+    "api.x.ai",
+    "api.moonshot.ai",
+    "api.moonshot.cn",
+    "openrouter.ai",
+    "generativelanguage.googleapis.com",
+    "api.deepseek.com",
+];
+
+/// The socket of the tools proxy of THREAD (`Policy::tools`): the strict allowlist less
+/// `VENDOR_APIS`. `strict` only: on a public network an upload goes anywhere, the APIs too
+/// (an app's own tests may call one). None: not strict, not bwrap, 0 proxy.
+pub(super) fn tools(
+    backend: &Backend,
+    thread: &str,
+    settings: &crate::infra::config::Sandbox,
+) -> Option<std::path::PathBuf> {
+    if !settings.strict || !matches!(backend, Backend::Bwrap(_)) {
+        return None;
+    }
+
+    let allow = strict_allowlist(settings).without(VENDOR_APIS);
+    let dir = crate::engine::run_dir().join(PROXIES);
+    let socket = dir.join(format!("{thread}-{}-{}.proxy", std::process::id(), key(&allow)));
+    let _ = std::fs::create_dir_all(&dir);
+
+    match started(&format!("unix:{}", socket.display()), || {
+        crate::infra::sandbox::serve_unix(&socket, allow.clone()).map(|()| Endpoint::Unix(socket.clone()))
+    })? {
+        Endpoint::Unix(path) => Some(path),
+        Endpoint::Tcp(_) => None,
+    }
+}
+
+/// The allowlist of `strict`: the owner's hosts and the harnesses' own.
+fn strict_allowlist(settings: &crate::infra::config::Sandbox) -> Allowlist {
+    Allowlist::new(
+        settings
+            .allow
+            .iter()
+            .cloned()
+            .chain(HARNESS_HOSTS.iter().map(|host| (*host).to_string())),
+    )
 }
 
 /// The port block from FIRST of thread family FAMILY, published (`infra::sandbox::Publish`) when
@@ -76,7 +118,7 @@ pub(super) fn published(
 
     // per thread family (FAMILY: the root thread): 2 threads that got 1 block (a race) never share
     // a dir, the 2nd one's host waits for the port instead
-    let dir = super::run_dir().join(PORTS).join(family);
+    let dir = crate::engine::run_dir().join(PORTS).join(family);
     let publish = crate::infra::sandbox::Publish {
         dir: dir.clone(),
         first,

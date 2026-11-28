@@ -81,3 +81,18 @@ fn the_carry_goes_with_the_next_message_once() {
     assert!(first.contains("ship it") && first.ends_with("next step"));
     assert_eq!(second, "next step");
 }
+
+/// A cold cache at a heavy context compacts first; a warm cache or a light context goes as is.
+#[test]
+fn cold_and_heavy_needs_both_a_cold_cache_and_a_heavy_context() {
+    let hour = 3_600_000;
+    let heavy = crate::domain::cache::HEAVY_TOKENS;
+
+    let cases = [
+        super::compact::cold_and_heavy("claude", 1, heavy, 1 + hour),
+        super::compact::cold_and_heavy("claude", 1, heavy, hour / 2),
+        super::compact::cold_and_heavy("claude", 1, heavy - 1, 1 + hour),
+    ];
+
+    assert_eq!(cases, [true, false, false]);
+}

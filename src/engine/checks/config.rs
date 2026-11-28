@@ -84,7 +84,7 @@ pub(crate) fn path(dir: &Path) -> PathBuf {
 
 /// DIR's confirmed checks. None: 0 file (never confirmed). Err: the file does not parse.
 pub(crate) fn load(dir: &Path) -> Option<Result<Config, String>> {
-    let text = std::fs::read_to_string(path(dir)).ok()?;
+    let text = crate::infra::agent_files::read_text(dir, ".codehead/checks.toml")?;
 
     Some(
         toml::from_str::<File>(&text)

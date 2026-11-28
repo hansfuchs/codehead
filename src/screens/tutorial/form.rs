@@ -40,7 +40,11 @@ pub(super) fn new_thread(
             term = fixed(view)?;
         }
 
-        let _ = term.draw(|frame| app.draw(frame));
+        let _ = term.draw(|frame| {
+            app.draw(frame);
+            crate::ui::theme::backdrop(frame.buffer_mut());
+        });
+
         let (_, flow) = app.flow_peek();
 
         if flow.is_some() && coach.tick(Task::Flow) {

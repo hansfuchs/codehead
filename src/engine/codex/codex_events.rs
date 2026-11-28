@@ -192,17 +192,16 @@ fn handle_turn_completed(params: &Value, state: &mut State) {
     let usage = state.turn_use();
 
     // the app server reports 0 $: the config's price of the model
-    state.out(Out::Event(Kind::TurnEnd {
-        cost: crate::engine::harness::priced_usd(&state.prices, &state.model, usage),
-        input: usage.input,
-        output: usage.output,
-        cache_read: usage.cache_read,
-        cache_write: usage.cache_write,
-        ctx: state.ctx,
-        window: state.window,
-        ms: turn["durationMs"].as_u64().unwrap_or(0),
-        error,
-    }));
+    let cost = crate::engine::harness::priced_usd(&state.prices, &state.model, usage);
+    let ms = turn["durationMs"].as_u64().unwrap_or(0);
+
+    state.out(Out::Event(
+        crate::engine::harness::TurnUse {
+            ctx: state.ctx,
+            ..usage
+        }
+        .turn_end(cost, state.window, ms, error),
+    ));
 
     if let Err(error) = state.pump() {
         state.out(Out::Event(Kind::Error {

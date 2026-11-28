@@ -154,16 +154,6 @@ pub(crate) fn asking(events: &[store::Event]) -> bool {
     !open.is_empty()
 }
 
-fn took(start: u64) -> String {
-    let secs = crate::engine::now_ms().saturating_sub(start) / 1000;
-
-    if secs >= 60 {
-        format!("{}m{:02}s", secs / 60, secs % 60)
-    } else {
-        format!("{secs}s")
-    }
-}
-
 impl SubThreads {
     pub(crate) fn active(&self) -> bool {
         !self.kids.is_empty()
@@ -382,7 +372,7 @@ fn lines_sub_threads(subthreads: &SubThreads, width: usize) -> Vec<Line<'static>
             "starting".to_string()
         };
 
-        let tail = format!(" · @{} · {} · {state}", kid.agents.join(" @"), took(kid.start));
+        let tail = format!(" · @{} · {} · {state}", kid.agents.join(" @"), super::took(kid.start));
         let title = super::popup::truncate(
             format!("{}{}", if selected_row { "› " } else { "  " }, kid.title),
             width.saturating_sub(tail.chars().count()),

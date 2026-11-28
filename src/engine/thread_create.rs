@@ -52,6 +52,7 @@ pub(crate) fn draft(thread: &Thread, agent: &str, args: &Value, known: &[String]
         carry: vec![(Some(thread.id.clone()), String::new(), thread.title.clone())],
         kept: true,
         author: agent.to_string(),
+        access: thread.access.clone(),
         ..Draft::default()
     })
 }

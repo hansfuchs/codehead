@@ -2,7 +2,7 @@
 label: the crew
 order: 3
 font: 24
-caption: EVA asks HAL for a review. HAL joins on Codex, blocks on 1 line, EVA fixes it, HAL approves. The owner writes 1 line.
+caption: EVA asks HAL for a review: HAL blocks on 1 line, EVA fixes it, HAL approves.
 ctx: EVA=82000, HAL=24000
 ---
 
@@ -31,4 +31,5 @@ sleep 0.5
 key ctrl+enter
 wait 'Approved from my side' 150
 sleep 3
+shot crew
 ```

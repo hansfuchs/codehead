@@ -106,7 +106,12 @@ pub(crate) fn run_op(dir: &Path, op: &Op) -> Result<String, String> {
         Op::Unstage(path) => {
             git(dir, &["restore", "--staged", "--", path]).or_else(|_| git(dir, &["rm", "--cached", "-q", "--", path]))
         }
-        Op::Commit(msg) => git_in(dir, &["commit", "-q", "-F", "-"], msg).map(|_| String::new()),
+        // its note (hooks changed the index) says more than the label
+        Op::Commit(msg) => {
+            let note = super::commit_hooks::commit(dir, msg)?;
+
+            return Ok(if note.is_empty() { op.label() } else { note });
+        }
         Op::Push => git(dir, &["push", "-u", "origin", "HEAD"]),
         Op::Update(base) => {
             // `origin/main`: fetch origin first; a local branch: 0 fetch

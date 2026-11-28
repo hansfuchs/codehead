@@ -26,6 +26,8 @@ pub(crate) struct Call {
     pub input: Value,
     /// (ok, output) once the result came.
     pub output: Option<(bool, String)>,
+    /// What the call is, how it ended: read 1 time per output (`kinds`).
+    pub(crate) facts: kinds::Facts,
 }
 
 #[derive(Clone, Debug)]
@@ -124,6 +126,10 @@ pub(crate) struct Thread {
     pub subs: Vec<Sub>,
     /// Per agent stopped on a usage limit: when the host resumes it (unix ms).
     pub resumes: HashMap<String, u64>,
+    /// Per agent: its open turn's start, how long its finished turns took.
+    turns: HashMap<String, progress::Turns>,
+    /// The checks that failed in the thread, by 1st failure: failed, or fixed since.
+    pub checks: Vec<Check>,
     /// The lowest item changed in place (or 0: state the rows read) since the last draw: a draw
     /// keeps the earlier turns' rows (`prefix`) only below it. Appends change 0 item.
     pub(crate) touched: std::cell::Cell<usize>,
@@ -185,9 +191,8 @@ pub(crate) struct Drawn {
     /// The body rows of a section (an open run, a long report): a click on them toggles the
     /// section on release, so a drag over them still selects text.
     pub bodies: HashMap<usize, Hit>,
-    /// Where the view draws the working wave (3 cols): row, col, color (bubbles: the box of an
-    /// agent at work).
-    pub waves: Vec<(usize, u16, Color)>,
+    /// Where the view draws the progress of an agent at work (bubbles: its box's bottom border).
+    pub waves: Vec<Wave>,
     /// Per item: its 1st row (the scroll anchor of a view scrolled back).
     pub starts: Vec<usize>,
 }
@@ -316,7 +321,15 @@ use metadata::edits_row;
 use metadata::note_rows;
 use metadata::thought_count;
 
+mod kinds;
+pub(crate) use kinds::Check;
+
+mod progress;
+pub(crate) use progress::Wave;
+pub(crate) use progress::bar as progress_bar;
+
 mod calls;
+mod change_rows;
 use calls::call_rows;
 use calls::run_lines;
 use calls::run_summary;

@@ -49,11 +49,23 @@ fn lines_have_no_loose_ends() {
 }
 
 fn assert_all_regis_closed() {
-    for (index, model) in all().iter().enumerate() {
+    each_regi(|index, model| {
         for status in 0..5 {
             assert_closed_frames(index, model, status);
         }
-    }
+    });
+}
+
+/// CHECK per regi, each on its own thread: the sweeps are the suite's longest tests (debug
+/// build: 127 s on 1 thread). A panic of 1 fails the test.
+fn each_regi(check: impl Fn(usize, &Regi) + Sync) {
+    std::thread::scope(|scope| {
+        for (index, model) in all().iter().enumerate() {
+            let check = &check;
+
+            scope.spawn(move || check(index, model));
+        }
+    });
 }
 
 fn assert_closed_frames(index: usize, model: &Regi, status: usize) {
@@ -116,9 +128,29 @@ fn working_eyes_blink_one_by_one() {
 
 #[test]
 fn eye_patterns_stay_rigid() {
-    for (index, model) in all().iter().enumerate() {
-        assert_model_rigid(index, model);
-    }
+    // every 7th frame: the drift of a pattern shows on any frame, the full sweep in `just perf`
+    assert_all_rigid(7);
+}
+
+#[test]
+#[ignore = "every frame (debug build: 127 s): `just perf` runs it on the release build"]
+fn eye_patterns_stay_rigid_every_frame() {
+    assert_all_rigid(1);
+}
+
+/// Every regi and pattern on its own thread, each STEP-th frame of 10 s.
+fn assert_all_rigid(step: usize) {
+    let checks = all().iter().enumerate().flat_map(|(index, model)| {
+        std::iter::once(model.pattern)
+            .chain(PATTERNS)
+            .map(move |pattern| (index, model, pattern))
+    });
+
+    std::thread::scope(|scope| {
+        for (index, model, pattern) in checks {
+            scope.spawn(move || assert_pattern_rigid(index, model, pattern, step));
+        }
+    });
 }
 
 type EyeDots = Vec<(i32, i32)>;
@@ -130,22 +162,16 @@ struct RigidityCheck<'model> {
     shape: Option<EyeDots>,
 }
 
-fn assert_model_rigid(index: usize, model: &Regi) {
-    for pattern in std::iter::once(model.pattern).chain(PATTERNS) {
-        let mut check = RigidityCheck {
-            index,
-            model,
-            pattern,
-            shape: None,
-        };
+fn assert_pattern_rigid(index: usize, model: &Regi, pattern: Pattern, step: usize) {
+    let mut check = RigidityCheck {
+        index,
+        model,
+        pattern,
+        shape: None,
+    };
 
-        assert_pattern_rigid(&mut check);
-    }
-}
-
-fn assert_pattern_rigid(check: &mut RigidityCheck<'_>) {
     for status in 0..5 {
-        for frame in 0..100 {
+        for frame in (0..100).step_by(step) {
             check.frame(status, frame as f32 / 10.0);
         }
     }

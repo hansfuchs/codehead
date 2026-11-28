@@ -11,6 +11,8 @@ use crate::engine::harness::Out;
 #[derive(Default)]
 struct Fake {
     set_up: bool,
+    dead: bool,
+    queue: std::collections::VecDeque<String>,
     ended: Option<String>,
     seen: Vec<Value>,
 }
@@ -35,6 +37,22 @@ impl Protocol for Fake {
 
     fn ended(&self) -> bool {
         self.ended.is_some()
+    }
+
+    fn dead(&mut self) -> &mut bool {
+        &mut self.dead
+    }
+
+    fn pid(&self) -> u32 {
+        0
+    }
+
+    fn queue(&mut self) -> &mut std::collections::VecDeque<String> {
+        &mut self.queue
+    }
+
+    fn pump(&mut self) -> Result<(), String> {
+        Ok(())
     }
 
     fn exit(&mut self, _: &Mutex<Vec<String>>, why: &str) {

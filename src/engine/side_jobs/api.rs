@@ -93,6 +93,8 @@ fn key_file(endpoint: &str) -> Result<Option<std::path::PathBuf>, String> {
     let file = crate::engine::auth::ensure_keys_dir()
         .map_err(|error| format!("key file: {error}"))?
         .join(format!("api-{}", crate::engine::new_id()));
+
+    // host file: codehead's own keys dir, create_new
     let mut handle = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)

@@ -117,3 +117,37 @@ fn files_that_run_later_are_critical() {
     assert!(!super::runs_later("src/builder.rs"));
     assert!(!super::runs_later("docs/claude.md"));
 }
+
+/// A file fixed 3 times in 180 days goes 1 level up; a high one stays; git history counts only
+/// `fix` subjects.
+#[test]
+fn files_fixed_often_rank_higher() {
+    let dir = crate::infra::fixture::temp_dir("rank-fixes");
+
+    crate::infra::fixture::sh(
+        &dir,
+        "git init -q && git config user.email t@t && git config user.name t \
+         && for i in 1 2 3; do echo $i >> a.rs; echo $i >> b.rs; git add -A; git commit -qm \"fix: $i\"; done \
+         && echo x >> c.rs && git add -A && git commit -qm 'feat: c'",
+    );
+    let file = |path: &str, level: &str| RFile {
+        path: path.into(),
+        why: "logic".into(),
+        level: level.into(),
+    };
+    let mut groups = vec![Group {
+        title: "all".into(),
+        why: String::new(),
+        files: vec![file("a.rs", "low"), file("b.rs", "high"), file("c.rs", "low")],
+        perf: false,
+    }];
+
+    raise_by_fixes(&mut groups, &fix_counts(&dir));
+
+    let levels: Vec<&str> = groups[0].files.iter().map(|file| file.level.as_str()).collect();
+
+    assert_eq!(levels, ["medium", "high", "low"]);
+    assert_eq!(groups[0].files[0].why, "logic · 3 fixes in 180 days");
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

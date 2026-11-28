@@ -83,3 +83,76 @@ fn verify_memo_redraw_shows_new_tool_output_and_equals_a_cold_draw(mut thread: T
 
     assert!(widest(&narrow) <= 30);
 }
+
+#[test]
+fn warmed_bodies_equal_bodies_laid_out_in_place() {
+    let bar = vec![Span::styled("│ ", Style::default().fg(Color::Cyan))];
+    let texts: Vec<String> = (0..100)
+        .map(|i| format!("**message {i}**: see `src/f{i}.rs`\n\n- a\n- b"))
+        .collect();
+    let jobs = texts.iter().map(|text| (text.as_str(), 40, bar.clone())).collect();
+
+    crate::features::chat::memo::warm_markdown(jobs);
+
+    for text in &texts {
+        let made = crate::ui::markdown::markdown(text, 40, &bar);
+        let kept = crate::features::chat::memo::markdown(text, 40, &bar);
+
+        assert_eq!(rows_text(&kept), rows_text(&made));
+    }
+
+    assert_eq!(crate::features::chat::memo::entries(), 100);
+}
+
+#[test]
+fn a_full_draw_warms_exactly_the_bodies_it_draws() {
+    let mut thread = Thread::default();
+
+    for i in 0..80 {
+        thread.push(&event_of(
+            None,
+            Kind::Prompt {
+                from: "owner".into(),
+                to: vec!["ada".into(), "bob".into()],
+                text: format!("turn {i}: ask @ada"),
+            },
+        ));
+        thread.push(&event_of(
+            Some("ada"),
+            Kind::Text {
+                text: format!("answer {i} to @bob"),
+            },
+        ));
+    }
+
+    let none = HashSet::new();
+    let fold = Fold {
+        runs: &none,
+        all_runs: false,
+        thoughts: Thoughts::Hidden,
+        open_thoughts: &none,
+        all_thoughts: false,
+    };
+    let colors = Colors::from([("ada".to_string(), Color::Cyan), ("bob".to_string(), Color::Red)]);
+
+    for look in [Look::Bubbles, Look::Lines] {
+        crate::features::chat::memo::sweep();
+        crate::features::chat::memo::sweep();
+        let warmed = text(&draw(&thread, look, 90, &colors, &[], &fold, &Picker::default()));
+        let entries = crate::features::chat::memo::entries();
+
+        crate::features::chat::memo::sweep();
+        crate::features::chat::memo::sweep();
+        crate::ui::markdown::set_marks(Vec::new());
+        let again = text(&draw(&thread, look, 90, &colors, &[], &fold, &Picker::default()));
+
+        // 80 prompts, 80 answers: a warmed body under a key the draw never asks for would be 1
+        // entry more per message
+        assert_eq!(warmed, again, "{look:?}");
+        assert_eq!(entries, 160, "{look:?}");
+    }
+}
+
+fn rows_text(rows: &[Row]) -> Vec<String> {
+    rows.iter().map(|row| format!("{:?}", row.line)).collect()
+}

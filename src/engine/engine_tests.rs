@@ -1,4 +1,4 @@
-use super::{read_record, write_atomic, write_private};
+use super::{read_record, sweep_host_temp, write_atomic, write_private};
 
 /// A record that does not parse is set aside, never overwritten by the next save.
 #[test]
@@ -48,4 +48,28 @@ fn writes_leave_0_temp_file_and_private_ones_stay_the_owners() {
     assert_eq!(mode, 0o600);
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A host temp file a crash left (over a day old) goes; a fresh one stays.
+#[test]
+fn the_host_temp_sweep_removes_only_files_over_a_day_old() {
+    let dir = crate::infra::fixture::temp_dir("host-temp-sweep");
+    let old = dir.join("index-old");
+    let fresh = dir.join("index-fresh");
+
+    std::fs::write(&old, "x").unwrap();
+    std::fs::write(&fresh, "x").unwrap();
+    let two_days = std::time::SystemTime::now() - std::time::Duration::from_hours(48);
+
+    std::fs::File::options()
+        .write(true)
+        .open(&old)
+        .unwrap()
+        .set_modified(two_days)
+        .unwrap();
+
+    sweep_host_temp(&dir);
+
+    assert!(!old.exists());
+    assert!(fresh.exists());
 }

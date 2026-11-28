@@ -72,3 +72,15 @@ fn a_new_paster_numbers_after_the_files_and_markers_in_use() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_whole_paster_never_folds_text_into_a_file() {
+    let dir = std::env::temp_dir().join(format!("codehead-paste-whole-{}", std::process::id()));
+    let long = "a long line of plain text\n".repeat(200);
+    let mut paster = Paster::new(dir.clone()).whole();
+
+    let result = paster.paste(&long);
+
+    assert_eq!(result, Pasted::Text(long));
+    assert!(!dir.exists());
+}

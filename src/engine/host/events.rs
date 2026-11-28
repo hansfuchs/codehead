@@ -234,7 +234,7 @@ fn record_harness_event(agent: &String, mut kind: Kind, host: &mut Host) {
     let boundary = matches!(kind, Kind::ToolResult { .. } | Kind::TurnEnd { .. });
 
     let blocked = match &kind {
-        Kind::ToolResult { ok: false, output, .. } => crate::engine::sandbox_policy::blocked_path(output),
+        Kind::ToolResult { ok: false, output, .. } => crate::engine::sandbox::blocked_path(output),
         _ => None,
     };
 

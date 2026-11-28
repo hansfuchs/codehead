@@ -96,6 +96,8 @@ mod folds;
 mod memo;
 #[path = "chat_owners_tests.rs"]
 mod owners;
+#[path = "chat_kinds_tests.rs"]
+mod run_kinds;
 #[path = "chat_subthreads_tests.rs"]
 mod subthreads;
 #[path = "chat_thoughts_tests.rs"]

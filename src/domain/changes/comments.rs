@@ -145,6 +145,7 @@ pub(crate) fn comments_path(id: &str) -> PathBuf {
 }
 /// The comments of thread ID; comments of an older file get their id (written back).
 pub(crate) fn read_comments(id: &str) -> Vec<Comment> {
+    // host file: the thread dir, 0 agent writes there
     let mut comments: Vec<Comment> = std::fs::read(comments_path(id))
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())

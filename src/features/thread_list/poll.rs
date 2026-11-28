@@ -54,7 +54,7 @@ fn poll_thread_list(thread_list: &mut ThreadList, shown: bool) {
         Some(at) => thread_list.card_reads.cards_due && at.elapsed() >= READ_EVERY,
     };
 
-    if shown && due && thread_list.card_reads.loading.is_none() && !cfg!(test) {
+    if shown && due && thread_list.card_reads.loading.is_none() && thread_list.card_reads.machine {
         thread_list.card_reads.cards_due = false;
         thread_list.reload();
     }

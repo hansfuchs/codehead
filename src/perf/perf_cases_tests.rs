@@ -92,7 +92,7 @@ fn thread_draw_2000_turns_streaming() {
     let mut chunk = 0;
     let mut previous = chat::Drawn::default();
 
-    // the 1st call: the thread opens (every row laid out once, about 30 ms at 2000 turns); each
+    // the 1st call: the thread opens (every row laid out once, about 21 ms at 2000 turns); each
     // chunk after it keeps the earlier turns' rows (`chat::prefix`)
     bench_within(
         "thread draw 2000 turns, 1 streamed chunk",

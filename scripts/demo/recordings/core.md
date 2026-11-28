@@ -1,0 +1,47 @@
+---
+label: the core
+order: 6
+font: 24
+caption: The owner quits codehead while EVA works: the thread host finishes the turn, and codehead ctl reads its state from the shell.
+ctx: EVA=64000
+cmd: env PS1='$ ' sh
+---
+
+# seed 7c2e91 · Stop the 410 retry storm
+agents EVA · branch fix/stop-the-410-retry-storm · age 1800 · span 300
+
+## owner · use task
+## EVA · use analysis
+
+# live
+
+## EVA · use fix · when Go ahead
+
+# keys
+
+`cmd`: the recording starts in a shell, so the screen keeps going after codehead quits.
+
+```keys
+sleep 0.8
+type "codehead\n"
+wait 'Go ahead\?'
+sleep 1.5
+type "Go ahead."
+sleep 0.4
+key ctrl+enter
+wait 'working' 30
+sleep 3
+shot working
+# ctrl+c twice: quit. The host is its own session: the turn goes on
+key ctrl+c 2 0.2
+sleep 1
+type "clear\n"
+sleep 0.6
+type "codehead ctl 7c2e91 '{\"op\":\"ping\"}'\n"
+sleep 3
+shot ping
+type "codehead\n"
+wait 'Want it\?' 150
+sleep 2.5
+shot back
+```

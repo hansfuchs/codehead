@@ -261,3 +261,32 @@ fn layered_paths_get_a_tmpfs_overlay_in_bwrap() {
     );
     assert!(seatbelt::profile(&policy).contains(&format!("(allow file-read* file-write* (subpath \"{shown}\"))")));
 }
+
+/// A tools proxy: the bridge serves its socket on `TOOLS_PORT`, the harness's Bash goes there.
+#[test]
+fn a_tools_proxy_gets_its_own_bridge_port() {
+    let backend = Backend::Bwrap("/usr/bin/bwrap".into());
+    let policy = Policy {
+        network: Network::Proxy(Endpoint::Unix("/run/t.proxy".into())),
+        tools: Some("/run/t-tools.proxy".into()),
+        ..Policy::default()
+    };
+
+    let command = command(&backend, &policy, "claude", Path::new("/"), Path::new("/bin/codehead"));
+    let args: Vec<String> = command
+        .get_args()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+
+    assert!(args.ends_with(&[
+        "/run/t.proxy".into(),
+        "3128".into(),
+        "--tools".into(),
+        "/run/t-tools.proxy".into(),
+        "3129".into(),
+        "--".into(),
+        "claude".into(),
+    ]));
+    assert_eq!(tools_port(&policy), Some(TOOLS_PORT));
+    assert_eq!(tools_port(&Policy { tools: None, ..policy }), Some(BRIDGE_PORT));
+}
