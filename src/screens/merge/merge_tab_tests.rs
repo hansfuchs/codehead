@@ -85,6 +85,7 @@ fn a_wide_screen_keeps_the_list_left_of_the_open_pr() {
     let title = row_of(&rows, "change 2");
 
     assert!(rows[0].starts_with(" pull requests · 2 "), "{:?}", rows[0]);
+    assert!(rows[1].starts_with(" space       personal "), "{:?}", rows[1]);
     assert!(rows[usize::from(title) + 1].contains("app #2 · me"), "{rows:#?}");
     assert!(right_of(&rows[0]).contains("0 pull request open"), "{:?}", rows[0]);
     assert!(rows.iter().all(|row| !right_of(row).contains("change")), "{rows:#?}");

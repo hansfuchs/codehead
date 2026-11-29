@@ -182,7 +182,7 @@ impl PrList {
     /// the keys (a filter line or the PR rows).
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
         draw_now(self, frame, area, focused);
-        let head = head_rows(&self.meta);
+        let head = head_rows(self);
         let list = Rect {
             y: area.y + head,
             height: area.height.saturating_sub(head),

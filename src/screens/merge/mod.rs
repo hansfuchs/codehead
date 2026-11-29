@@ -411,9 +411,9 @@ fn associate(sources: &Sources) -> Result<Vec<PrRef>, String> {
         associate_repo(&mut out, &mut err, dir, stored.as_deref());
     }
 
-    for link in &sources.links {
-        if !out.contains(link) {
-            out.push(link.clone());
+    for link in links::real(&sources.links, &gh::exists) {
+        if !out.contains(&link) {
+            out.push(link);
         }
     }
 
@@ -474,6 +474,7 @@ mod draw;
 mod draw_helpers;
 mod key;
 mod key_helpers;
+mod links;
 mod mouse;
 mod poll;
 mod updates;

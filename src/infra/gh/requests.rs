@@ -90,6 +90,21 @@ pub(crate) fn for_branch(repo: &str, branch: &str) -> Result<Vec<u64>, String> {
         .collect())
 }
 
+/// PR is on GitHub (false: 0 such repo or number, or 0 access to it). Err: 0 answer.
+pub(crate) fn exists(pr: &PrRef) -> Result<bool, String> {
+    let (owner, name) = pr.repo.split_once('/').ok_or("0 owner")?;
+    let query = "query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){number}}}";
+
+    match graphql(
+        query,
+        &[("o", json!(owner)), ("r", json!(name)), ("n", json!(pr.number))],
+    ) {
+        Ok(data) => Ok(data["repository"]["pullRequest"]["number"].is_u64()),
+        Err(error) if error.contains("Could not resolve") => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
 /// The labels of REPO.
 pub(crate) fn labels(repo: &str) -> Result<Vec<Label>, String> {
     if crate::infra::tutorial::active().is_some() {

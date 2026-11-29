@@ -511,7 +511,7 @@ pub(crate) use list::{Listing, Provider, absorb, listing};
 mod parse;
 use parse::{nodes, parse_detail};
 mod requests;
-pub(crate) use requests::{diff, fetch, for_branch, in_dir, labels, quote, run};
+pub(crate) use requests::{diff, exists, fetch, for_branch, in_dir, labels, quote, run};
 
 pub(crate) type Pr = PullRequest;
 

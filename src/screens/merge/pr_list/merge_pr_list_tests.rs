@@ -328,6 +328,33 @@ fn the_provider_line_shows_with_2_providers_only() {
 }
 
 #[test]
+fn the_sidebar_names_the_orgs_with_0_access_on_a_row_of_their_own() {
+    let mut list = crew();
+
+    list.meta.blocked = vec!["acme-corp".into()];
+    list.narrow = true;
+    let rows = draw(&mut list, 52, 20);
+
+    // the head, the notice, the filter lines 1 column in, 1 blank, 2 rows per PR
+    assert!(rows[0].starts_with(" pull requests · 1 "), "{:?}", rows[0]);
+    assert_eq!(rows[1].trim_end(), " 0 access (SSO): acme-corp · gh auth refresh");
+    assert!(rows[2].starts_with(" space       personal "), "{:?}", rows[2]);
+    assert!(rows[8].starts_with(" ● pr 1"), "{rows:#?}");
+    assert!(rows[9].starts_with("   dots #1 · me"), "{rows:#?}");
+
+    // the wide list: the notice in the head
+    list.narrow = false;
+    let rows = draw(&mut list, 120, 20);
+
+    assert!(
+        rows[0].contains("enter: open · 0 access (SSO): acme-corp · gh auth refresh"),
+        "{:?}",
+        rows[0]
+    );
+    assert!(rows[1].starts_with("space       personal "), "{:?}", rows[1]);
+}
+
+#[test]
 fn the_age_of_a_pr_is_short() {
     let now = 40_000_000;
     let of = |secs: u64| drawing::ago(now - secs, now);

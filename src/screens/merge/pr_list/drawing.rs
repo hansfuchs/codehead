@@ -9,16 +9,22 @@ use unicode_width::UnicodeWidthStr;
 
 use super::filter_bar::FilterBar;
 use super::filters::repo_label;
-use super::{Entry, Meta, PrList, state_mark, theme};
+use super::{Entry, PrList, state_mark, theme};
 use crate::ui::thread_card::fit;
 
 /// The widest repo column.
 const REPO_MAX: usize = 24;
 const AUTHOR_MAX: usize = 16;
 
-/// Rows over the PR rows: the head, the filter lines, 1 blank.
-pub(super) fn head_rows(meta: &Meta) -> u16 {
-    FilterBar::height(meta) + 2
+/// Rows over the PR rows: the head (the sidebar: the orgs with 0 access on a row of their own),
+/// the filter lines, 1 blank.
+pub(super) fn head_rows(list: &PrList) -> u16 {
+    FilterBar::height(&list.meta) + 2 + notice_rows(list)
+}
+
+/// The sidebar's head has 0 room for the orgs with 0 access: 1 row below it.
+fn notice_rows(list: &PrList) -> u16 {
+    u16::from(list.narrow && !list.meta.blocked.is_empty())
 }
 
 pub(super) fn draw_now(list: &mut PrList, frame: &mut Frame, area: Rect, focused: bool) {
@@ -32,14 +38,19 @@ pub(super) fn draw_now(list: &mut PrList, frame: &mut Frame, area: Rect, focused
 
     list.cursor = list.cursor.min(shown.len().saturating_sub(1));
     draw_header(list, frame, area, shown.len());
+
+    // the sidebar: the lines start below the head's text, 1 column in
+    let inset = u16::from(list.narrow);
+    let top = 1 + notice_rows(list);
     let lines = Rect {
-        y: area.y + 1,
-        height: area.height - 1,
-        ..area
+        x: area.x + inset,
+        y: area.y + top,
+        width: area.width.saturating_sub(2 * inset),
+        height: area.height.saturating_sub(top),
     };
 
     list.bar.draw(frame, lines, &list.entries, &list.meta, focused);
-    let head = head_rows(&list.meta);
+    let head = head_rows(list);
     let area = Rect {
         y: area.y + head,
         height: area.height.saturating_sub(head),
@@ -106,10 +117,10 @@ fn draw_header(list: &PrList, frame: &mut Frame, area: Rect, count: usize) {
     };
 
     // the sidebar: 0 room for the keys (the hint row has them)
-    let (lead, keys, fix) = if list.narrow {
-        (" ", "", "")
+    let (lead, keys) = if list.narrow {
+        (" ", "")
     } else {
-        ("", " · r: read again · enter: open", " · gh auth refresh")
+        ("", " · r: read again · enter: open")
     };
 
     let mut head = vec![
@@ -118,11 +129,26 @@ fn draw_header(list: &PrList, frame: &mut Frame, area: Rect, count: usize) {
     ];
 
     // an org with SAML SSO the gh token has 0 grant for: its PRs are not in the list
-    if !list.meta.blocked.is_empty() {
-        head.push(Span::styled(
-            format!(" · 0 access (SSO): {}{fix}", list.meta.blocked.join(", ")),
-            Style::default().fg(theme::pal().caution()),
-        ));
+    let notice = Span::styled(
+        format!(
+            "{lead}0 access (SSO): {} · gh auth refresh",
+            list.meta.blocked.join(", ")
+        ),
+        Style::default().fg(theme::pal().caution()),
+    );
+
+    if notice_rows(list) == 1 {
+        frame.render_widget(
+            Paragraph::new(Line::from(notice)),
+            Rect {
+                y: area.y + 1,
+                height: 1,
+                ..area
+            },
+        );
+    } else if !list.meta.blocked.is_empty() {
+        head.push(Span::styled(" · ", theme::muted()));
+        head.push(notice);
     }
 
     let head = Line::from(head);
@@ -266,6 +292,9 @@ fn draw_card(frame: &mut Frame, entry: &Entry, columns: &Columns, rect: Rect, ba
     let (review, review_color) = review_mark(&item.review);
     let muted = base.fg(theme::pal().subtext0);
     let picked = base != Style::default();
+
+    // the picked PR: muted text on the pill's bg is hard to read
+    let about_style = if picked { base } else { muted };
     let width = usize::from(rect.width);
     let age = ago(item.updated, columns.now);
     let place = format!(
@@ -293,10 +322,10 @@ fn draw_card(frame: &mut Frame, entry: &Entry, columns: &Columns, rect: Rect, ba
     let about = Line::from(vec![
         Span::styled(
             format!("   {}", padded(&place, width.saturating_sub(7 + age.width()))),
-            muted,
+            about_style,
         ),
         Span::styled(format!(" {review} "), if picked { base } else { base.fg(review_color) }),
-        Span::styled(format!("{age} "), muted),
+        Span::styled(format!("{age} "), about_style),
     ]);
 
     frame.render_widget(Paragraph::new(vec![title, about]).style(base), rect);
