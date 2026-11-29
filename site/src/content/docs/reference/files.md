@@ -22,7 +22,7 @@ description: The files codehead reads and writes, with paths.
 | `~/.local/share/codehead/paste/` | pasted images and long texts |
 | `$XDG_RUNTIME_DIR/codehead/<id>.sock` | a running host's socket |
 | `~/.cache/codehead/drafts` | unsent tasks |
-| `~/.cache/codehead/seen.json` | unread state of the thread cards |
+| `~/.cache/codehead/seen.json` | unread state of the thread rows |
 | `~/.cache/codehead/release` | daily update check cache |
 | `~/.cache/codehead/keys.log` | key events, with `CODEHEAD_KEYLOG=1` |
 | `~/.claude/projects/…/<session>.jsonl` | Claude Code's own transcripts of the agents' sessions |

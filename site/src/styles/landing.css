@@ -84,6 +84,8 @@
 }
 .tab-group {
   display: flex;
+  align-self: stretch;
+  align-items: center;
   gap: 1ch;
   padding: 0 2ch;
   border-left: 1px solid var(--line);
@@ -112,17 +114,16 @@ crew-strip .strip-faces {
   flex: none;
   gap: 6px;
 }
-crew-strip pre {
-  margin: 0;
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
-  font-size: 8.5px;
-  line-height: 1.15;
-  letter-spacing: 0;
+crew-strip canvas {
+  display: block;
 }
-crew-strip pre[data-status='blocked'] {
+crew-strip canvas[hidden] {
+  display: none;
+}
+crew-strip canvas[data-status='blocked'] {
   color: var(--attention) !important;
 }
-crew-strip pre[data-status='done'] {
+crew-strip canvas[data-status='done'] {
   opacity: 0.5;
 }
 crew-strip .strip-line {
@@ -136,6 +137,18 @@ crew-strip .strip-line {
 /* ---------- status row: ● HAL done · … ---------- */
 .status {
   color: var(--success);
+}
+
+/* the dot: drawn, the font's ● is an oval */
+.status i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 2px;
+  border-radius: 50%;
+  background: currentColor;
+  font-size: 0;
+  vertical-align: middle;
 }
 .draft {
   padding: 10px 0 0;
@@ -164,11 +177,39 @@ crew-strip .strip-line {
   font-weight: 400;
 }
 
+/* a key: its name in a box with sharp corners */
+.tui kbd,
+.keys kbd {
+  display: inline-block;
+  min-width: 3ch;
+  padding: 0 0.75ch;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+.tui kbd + kbd,
+.keys kbd + kbd {
+  margin-left: 0.5ch;
+}
+.hints.kbds,
+.keys-hint {
+  gap: 6px 2.5ch;
+}
+.hints.kbds {
+  margin-top: 16px;
+}
+.hints.kbds span + span::before,
+.keys p.keys-hint > * + *::before {
+  content: none;
+}
+
 /* ---------- box: the label sits on the border line (agent name bottom left, time top right) ---------- */
 .tbox {
   position: relative;
   margin: 0;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--line);
 }
 .tbox.warn {
   border-color: var(--attention);
@@ -185,8 +226,7 @@ crew-strip .strip-line {
 .tbox-name {
   left: 2ch;
   bottom: -0.55em;
-  color: var(--accent);
-  font-weight: 700;
+  color: var(--soft);
 }
 .tbox.warn .tbox-name {
   color: var(--attention);
@@ -248,7 +288,7 @@ crew-strip .strip-line {
   display: flex;
   align-items: stretch;
   max-width: 62ch;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--line);
 }
 .install-row .term {
   flex: 1;
@@ -267,7 +307,7 @@ crew-strip .strip-line {
   flex: none;
   padding: 0 2ch;
   border: 0;
-  border-left: 1px solid var(--accent);
+  border-left: 1px solid var(--line);
   background: transparent;
   color: var(--accent);
   font: inherit;
@@ -335,7 +375,7 @@ ascii-monolith .monolith-keys {
   position: relative;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--line);
 
   /* solid, above the hero: the stone's lower 1/3 goes behind the box */
   z-index: 1;
@@ -349,10 +389,10 @@ ascii-monolith .monolith-keys {
   padding: 0 1ch;
   border: 0;
   background: var(--paper);
-  color: var(--accent);
+  color: var(--soft);
   font-family: var(--mono);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1;
   letter-spacing: 0;
   text-transform: none;
@@ -422,32 +462,32 @@ ascii-monolith .monolith-keys {
   cursor: pointer;
 }
 
-/* ---------- section head: status row + h2 left, 2 sentences + keys right ---------- */
+/* ---------- section: status row + h2, the boxes, then 2 sentences + keys below them ---------- */
 .sec-head {
-  display: grid;
-  gap: 16px 48px;
   margin-bottom: 28px;
 }
 .sec-head h2 {
-  max-width: 28ch;
   margin: 4px 0 0;
   font-size: 22px;
   line-height: 1.25;
 }
-.sec-head > div:last-child > p:first-child:not(.hints) {
-  max-width: 64ch;
+.sec-text {
+  margin-top: 28px;
+}
+.sec-text > p:first-child:not(.hints) {
+  max-width: 84ch;
   color: var(--soft);
 }
-@media (min-width: 900px) {
-  .sec-head {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    align-items: end;
-  }
+.sec-text > .hints:first-child {
+  margin-top: 0;
 }
 
 /* ---------- a frame of a recording, in a box ---------- */
 .shot a {
   display: block;
+
+  /* room for the label on the border: it covers 0 rows of the frame */
+  padding-bottom: 12px;
   line-height: 0;
   cursor: zoom-in;
 }
@@ -455,6 +495,109 @@ ascii-monolith .monolith-keys {
   display: block;
   width: 100%;
   height: auto;
+}
+
+/* ---------- the frame with numbered parts, their names below it ---------- */
+.marked a {
+  position: relative;
+}
+.mark {
+  position: absolute;
+  border: 1px solid var(--ink);
+  pointer-events: none;
+}
+.mark b,
+.legend-head b,
+.flow b {
+  display: inline-block;
+  min-width: 2.2ch;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+}
+.mark b {
+  position: absolute;
+  right: -1px;
+  bottom: 100%;
+}
+/* a part's name under the pointer or with the focus (a click): the frame around its box goes dark */
+.marked a {
+  overflow: hidden;
+}
+.mark {
+  transition: box-shadow 0.15s;
+}
+.feature:has(.legend li:nth-child(1):is(:hover, :focus)) .mark:nth-of-type(1),
+.feature:has(.legend li:nth-child(2):is(:hover, :focus)) .mark:nth-of-type(2),
+.feature:has(.legend li:nth-child(3):is(:hover, :focus)) .mark:nth-of-type(3),
+.feature:has(.legend li:nth-child(4):is(:hover, :focus)) .mark:nth-of-type(4) {
+  z-index: 1;
+  box-shadow: 0 0 0 200vmax color-mix(in oklab, var(--paper) 55%, transparent);
+}
+.legend li {
+  cursor: pointer;
+  outline: 0;
+}
+.legend li:is(:hover, :focus) .legend-head {
+  color: var(--accent);
+}
+.legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22ch, 1fr));
+  gap: 20px 3ch;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--soft);
+}
+.legend-head {
+  margin-bottom: 4px;
+  color: var(--ink);
+}
+.legend-head b {
+  margin-right: 1ch;
+}
+
+/* ---------- 2 small frames, each with its own heading and text ---------- */
+.duo {
+  display: grid;
+  gap: 80px 48px;
+}
+.duo > * {
+  min-width: 0;
+}
+.duo .sec-head {
+  margin-bottom: 24px;
+}
+.duo .sec-text {
+  margin-top: 24px;
+}
+
+/* ---------- 1 frame in 2 crops: the same rows in both, so the text has 1 size ---------- */
+.crops {
+  align-items: start;
+}
+
+/* ---------- steps in a row, an arrow between them ---------- */
+.flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 0;
+  margin: 0 0 28px;
+  padding: 0;
+  list-style: none;
+  color: var(--soft);
+  font-size: 14px;
+}
+.flow li + li::before {
+  content: '→';
+  margin: 0 1.5ch;
+}
+.flow b {
+  margin-right: 0.5ch;
 }
 
 /* ---------- boxes side by side ---------- */
@@ -474,6 +617,13 @@ ascii-monolith .monolith-keys {
   }
   .boxes.two-one > :last-child {
     grid-column: 1 / -1;
+  }
+  .boxes.crops {
+    /* widths so both crops get the same height: 735/545 and 1160/580 */
+    grid-template-columns: 1349fr 2000fr;
+  }
+  .duo {
+    grid-template-columns: 1fr 1fr;
   }
   .pair {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
@@ -538,9 +688,8 @@ ascii-monolith .monolith-keys {
   grid-template-columns: 10ch 12ch minmax(0, 1fr);
   gap: 0 1ch;
 }
-.tools b {
-  color: var(--accent);
-  font-weight: 400;
+.tool-keys {
+  color: var(--soft);
 }
 .tool-name {
   color: var(--ink);
@@ -588,6 +737,9 @@ ascii-monolith .monolith-keys {
 .cta .prompt {
   max-width: 62ch;
   margin-bottom: 36px;
+}
+.cta .sec-text {
+  max-width: 62ch;
 }
 .cta .tbox {
   max-width: 62ch;
@@ -707,6 +859,11 @@ ascii-monolith .monolith-keys {
   .tool-body {
     grid-column: 1 / -1;
     color: var(--soft);
+  }
+
+  /* the phone's crop of the frame has other coordinates: the names stay, the boxes go */
+  .mark {
+    display: none;
   }
   .tui .demo-tabs {
     flex-wrap: nowrap;

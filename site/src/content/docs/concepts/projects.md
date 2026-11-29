@@ -49,15 +49,15 @@ Only you make projects. An agent never does.
 
 - **new** tab: the **project** row below the repo row: `enter` opens a dropdown (type to filter, the brief of the project under the cursor beside it; `enter` pick, `tab` add 1 more).
   `auto` (the default): the agents pick.
-- edit form of a thread (`e` on its card): the same picks; `auto` hands them back to the agents.
+- edit form of a thread (`e` on its row): the same picks; `auto` hands them back to the agents.
 - the agents: once the work is clear, the `projects` tool puts the thread in the fitting projects.
   Your picks stay: an agent changes only `auto` threads.
 
 ## Filter
 
 The thread lists (threads tab, `ctrl+p` → threads) have a **project** row below the **repo**
-row: `all`, each project (most threads first), `0 projects`. The card names its projects on its
-bottom border.
+row: `all`, each project (most threads first), `0 projects`. The thread's row names its projects on a
+line below its title.
 
 The filter takes words too:
 

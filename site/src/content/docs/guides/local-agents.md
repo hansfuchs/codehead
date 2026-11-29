@@ -87,7 +87,7 @@ The model id keeps its own `:` and `/`.
 ## 3. Use it
 
 Like any agent: pick it on the new tab, or `@local` in a thread (it joins). Its card shows the
-model it runs on; the cost box shows its context against the server's window.
+model it runs on; the tokens box shows its context against the server's window.
 
 Mix it with other agents: a cloud agent plans and reviews, the local one implements, or the
 other way round. `send` between them works the same.
@@ -158,6 +158,6 @@ stdout; Ollama: `journalctl -u ollama` or its `serve` output.
 
 - Small local models are weaker than frontier models: more wrong turns, weaker reviews. Read the
   diff in the [changes view](/docs/concepts/review/) like any agent's.
-- OpenCode reports 0 $ for a local model: the cost box counts tokens only.
+- OpenCode reports 0 $ for a local model: the tokens box counts tokens only.
 - Goose and Oh My Pi keep their own provider config: set the server there, then
   `harness = "goose"` or `"omp"` and the model id as the harness lists it.
