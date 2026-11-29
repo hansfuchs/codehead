@@ -431,8 +431,13 @@ fn threads_tab_marks_the_thread_in_view_and_sorts_by_section() {
         .map(|y| (0..90).map(|x| buffer[(x, y)].symbol().to_string()).collect::<String>() + "\n")
         .collect();
 
+    // the thread in view: its title and status rows on the accent
+    let accent = crate::ui::theme::pal().accent;
+    let on_accent = |y: u16| (0..90).filter(|&x| buffer[(x, y)].bg == accent).count() > 20;
+
+    assert_eq!((0..34).filter(|&y| on_accent(y)).count(), 2, "{text}");
     assert!(
-        text.contains(" here ") && text.contains("open 2") && text.contains("shipped 1") && text.contains("ctrl+."),
+        text.contains("open 2") && text.contains("shipped 1") && text.contains("ctrl+."),
         "{text}"
     );
 

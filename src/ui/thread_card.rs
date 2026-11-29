@@ -2,7 +2,7 @@ pub(crate) use crate::domain::thread_card::{Card, filter, load, mark_seen, mark_
 use crate::ui::theme;
 use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, Borders, Paragraph, Widget};
+use ratatui::widgets::{Paragraph, Widget};
 /// "3m ago"-style age of unix ms AT.
 pub(crate) fn ago(at: u64) -> String {
     if at == 0 {
@@ -16,8 +16,8 @@ pub(crate) fn ago(at: u64) -> String {
 pub(crate) const WAVE: [&str; 4] = ["░▒▓", "▒▓▒", "▓▒░", "▒░▒"];
 pub(crate) const WAVE_MS: u128 = 150;
 
-/// Rows of a card: border, title, status, border.
-pub(crate) const CARD_H: u16 = 4;
+/// Rows of a row: an empty row (the gap to the row above), title, status.
+pub(crate) const CARD_H: u16 = 3;
 
 /// Rows of card C: `CARD_H`, +1 for its projects line.
 pub(crate) fn card_h(card: &Card) -> u16 {
@@ -51,6 +51,8 @@ pub(crate) fn fit(text: &str, width: usize) -> String {
     out
 }
 
+/// CARD as a row in AREA: an empty row on top, then title, projects, status. 0 borders, 0 rules:
+/// the empty row parts 2 threads.
 pub(crate) fn draw_card(
     buf: &mut ratatui::buffer::Buffer,
     area: ratatui::layout::Rect,
@@ -58,30 +60,23 @@ pub(crate) fn draw_card(
     look: Look,
     tick: usize,
 ) {
-    let Look { cur, here, age } = look;
+    let Look { cursor, here, age } = look;
+    let cur = cursor == Cursor::On;
 
     if area.width < 6 || area.height < CARD_H {
         return;
     }
 
-    let border = if cur { theme::accent_bold() } else { theme::line() };
-    let mut block = Block::new()
-        .borders(Borders::ALL)
-        .border_type(BorderType::Plain)
-        .border_style(border)
-        .style(theme::text());
+    let body = ratatui::layout::Rect {
+        x: area.x + 2,
+        y: area.y + 1,
+        width: area.width.saturating_sub(3),
+        height: area.height - 1,
+    };
+    let width = body.width as usize;
 
-    if here {
-        block = block.title(Span::styled(
-            " here ",
-            if cur { theme::accent_bold() } else { theme::muted() },
-        ));
-    }
-
-    let inner = block.inner(area);
-
-    block.render(area, buf);
-    let width = inner.width.saturating_sub(2) as usize;
+    // the unread dot: right of the title, on its row
+    let title_width = if card.unread { width.saturating_sub(2) } else { width };
 
     let title_st = if card.unread || cur {
         theme::bold()
@@ -97,7 +92,7 @@ pub(crate) fn draw_card(
         append_age(card, width, &mut status);
     }
 
-    let mut lines = vec![Line::from(Span::styled(fit(&card.name(), width), title_st))];
+    let mut lines = vec![title_line(card, title_width, title_st)];
 
     // the projects: own line, below the title, above the status line
     if !card.projects.is_empty() {
@@ -108,19 +103,64 @@ pub(crate) fn draw_card(
     }
 
     lines.push(Line::from(status));
-    let body = ratatui::layout::Rect {
-        x: inner.x + 1,
-        width: inner.width.saturating_sub(2),
-        ..inner
-    };
+    Paragraph::new(lines).style(theme::text()).render(body, buf);
 
-    Paragraph::new(lines).render(body, buf);
-
-    if cur {
-        theme::accent_edge(buf, area);
+    if card.unread {
+        buf.set_string(
+            area.right().saturating_sub(2),
+            area.y + 1,
+            "●",
+            theme::fg(theme::pal().info()).add_modifier(Modifier::BOLD),
+        );
     }
 
-    draw_marks(buf, area, card);
+    if here {
+        here_fill(buf, area);
+    }
+
+    // the row on the accent keeps its full width: there the bold title alone marks the cursor
+    if cur && !here {
+        cursor_edge(buf, area);
+    }
+}
+
+/// The open thread's row: its rows (not the gap above) on the accent, the text on it readable.
+fn here_fill(buf: &mut ratatui::buffer::Buffer, area: ratatui::layout::Rect) {
+    let cells = (area.y + 1..area.bottom()).flat_map(|y| (area.x..area.right()).map(move |x| (x, y)));
+
+    for at in cells {
+        if let Some(cell) = buf.cell_mut(at) {
+            cell.set_bg(theme::pal().accent).set_fg(theme::pal().on_accent);
+        }
+    }
+}
+
+/// The title, and right of it `✎ unsent`: a message waits in the thread's prompt.
+fn title_line(card: &Card, width: usize, style: ratatui::style::Style) -> Line<'static> {
+    let tag = "✎ unsent";
+    let tag_width = tag.chars().count();
+
+    if !card.draft || width < tag_width + 8 {
+        return Line::from(Span::styled(fit(&card.name(), width), style));
+    }
+
+    let title = fit(&card.name(), width - tag_width - 1);
+    let gap = width - tag_width - unicode_width::UnicodeWidthStr::width(title.as_str());
+
+    Line::from(vec![
+        Span::styled(title, style),
+        Span::raw(" ".repeat(gap)),
+        Span::styled(tag, theme::fg(theme::pal().caution()).add_modifier(Modifier::BOLD)),
+    ])
+}
+
+/// The cursor's row: its far left column on the accent (a solid bar).
+fn cursor_edge(buf: &mut ratatui::buffer::Buffer, area: ratatui::layout::Rect) {
+    for y in area.y + 1..area.bottom() {
+        if let Some(cell) = buf.cell_mut((area.x, y)) {
+            cell.set_symbol(" ").set_bg(theme::pal().accent);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -132,9 +172,18 @@ use crate::domain::thread_card::has_draft;
 
 #[derive(Clone, Copy)]
 pub(crate) struct Look {
-    pub cur: bool,
+    pub cursor: Cursor,
     pub here: bool,
     pub age: bool,
+}
+
+/// Where the list's cursor is, seen from a row.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Cursor {
+    /// On another row, or the list has 0 keys.
+    Off,
+    /// On this row: accent bar, bold title.
+    On,
 }
 
 fn card_status(card: &Card, tick: usize) -> Vec<Span<'static>> {
@@ -214,42 +263,6 @@ fn append_age(card: &Card, width: usize, status: &mut Vec<Span<'static>>) {
 
     if !tail.is_empty() && used + 3 < width {
         status.push(Span::styled(fit(&format!(" · {tail}"), width - used), theme::muted()));
-    }
-}
-
-fn draw_marks(buf: &mut ratatui::buffer::Buffer, area: ratatui::layout::Rect, card: &Card) {
-    if card.unread {
-        let dot = ratatui::layout::Rect {
-            x: area.right().saturating_sub(3),
-            y: area.y,
-            width: 1,
-            height: 1,
-        };
-
-        Paragraph::new(Span::styled(
-            "●",
-            theme::fg(theme::pal().info()).add_modifier(Modifier::BOLD),
-        ))
-        .render(dot, buf);
-    }
-
-    // an unsent message in the prompt: on the bottom border, right
-    let tag = " ✎ unsent ";
-
-    if card.draft && area.width >= tag.chars().count() as u16 + 8 {
-        let width = tag.chars().count() as u16;
-        let at = ratatui::layout::Rect {
-            x: area.right() - width - 3,
-            y: area.bottom() - 1,
-            width,
-            height: 1,
-        };
-
-        Paragraph::new(Span::styled(
-            tag,
-            theme::fg(theme::pal().caution()).add_modifier(Modifier::BOLD),
-        ))
-        .render(at, buf);
     }
 }
 

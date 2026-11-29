@@ -7,7 +7,7 @@ use ratatui::buffer::Buffer;
 
 impl ThreadList {
     pub(super) fn draw_cards(&mut self, frame: &mut Frame, list: Rect, tick: usize) {
-        draw_cards_thread_list(self, frame, list, tick);
+        draw_cards_thread_list(self, frame, padded(list), tick);
     }
 
     fn draw_card(
@@ -48,7 +48,7 @@ impl ThreadList {
             rect,
             card,
             thread_card::Look {
-                cur: pos == context.cursor && context.focused,
+                cursor: context.cursor_from(pos),
                 here: context.here == Some(card.id.as_str()),
                 age: true,
             },
@@ -206,6 +206,27 @@ struct CardRow<'cards, 'here, 'selected, 'rows> {
     place: Place,
 }
 
+impl CardRow<'_, '_, '_, '_> {
+    /// The cursor as the row at POS sees it.
+    fn cursor_from(&self, pos: usize) -> thread_card::Cursor {
+        if self.focused && pos == self.cursor {
+            thread_card::Cursor::On
+        } else {
+            thread_card::Cursor::Off
+        }
+    }
+}
+
+/// OUTER short of 1 row at its top and its bottom: a scrolled row never touches the tabs above
+/// or what lies below.
+fn padded(outer: Rect) -> Rect {
+    Rect {
+        y: outer.y + 1,
+        height: outer.height.saturating_sub(2),
+        ..outer
+    }
+}
+
 fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect, tick: usize) {
     let places = state.rows();
     let vis: Vec<usize> = places.iter().map(|(i, _)| *i).collect();
@@ -320,8 +341,9 @@ fn draw_actions_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rec
 
 fn draw_overflow(frame: &mut Frame, list: Rect, above: usize, below: usize) {
     if above + below > 0 {
+        // on the last tab row: above the list's empty top row
         let area = Rect {
-            y: list.y.saturating_sub(1),
+            y: list.y.saturating_sub(2),
             height: 1,
             ..list
         };
@@ -332,3 +354,7 @@ fn draw_overflow(frame: &mut Frame, list: Rect, above: usize, below: usize) {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "thread_list_rows_tests.rs"]
+mod tests;

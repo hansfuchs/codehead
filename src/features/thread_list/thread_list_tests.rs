@@ -420,7 +420,8 @@ fn the_repo_tab_of_the_thread_in_view_comes_first() {
     assert_eq!(list.visible().len(), 2);
 }
 
-/// Scrolled: the cards at the list's top and bottom edge show in part, 0 blank gap.
+/// Scrolled: the cards at the list's top and bottom edge show in part: only the 1 empty row
+/// between 2 threads is blank.
 #[test]
 fn cards_at_the_list_edges_show_in_part() {
     let cards: Vec<Card> = (0..30).map(|i| card(&format!("t{i:02}"), |_| {})).collect();
@@ -434,13 +435,22 @@ fn cards_at_the_list_edges_show_in_part() {
 
     let text = screen(&mut list, 80, 31);
     let lines: Vec<&str> = text.lines().collect();
-    let list_rows = &lines[5..];
 
-    assert!(list_rows.iter().all(|line| !line.trim().is_empty()), "{text}");
+    // 1 empty row inside the list's top and bottom
+    assert!(lines[5].trim().is_empty() && lines[30].trim().is_empty(), "{text}");
+
+    let list_rows = &lines[6..30];
+
+    let blank = |line: &&str| line.trim().is_empty();
+
+    assert!(
+        list_rows.windows(2).all(|pair| !(blank(&pair[0]) && blank(&pair[1]))),
+        "{text}"
+    );
     assert!(
         list.hit_regions
             .rows
             .iter()
-            .all(|(rect, _)| rect.y >= 5 && rect.bottom() <= 31)
+            .all(|(rect, _)| rect.y >= 6 && rect.bottom() <= 30)
     );
 }

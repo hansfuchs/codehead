@@ -1,5 +1,5 @@
 //! Chains in the list (`domain::lineage`): 1 card per chain, its newest thread on top with
-//! `N threads` on its bottom border. → unfolds the chain's other threads below it (a line in the
+//! `N threads` right on its status row. → unfolds the chain's other threads below it (a line in the
 //! left gutter, 1 glyph per relation: `┣━` handoff, `┣╍` branch), ← folds it.
 
 use std::collections::{HashMap, HashSet};
@@ -171,14 +171,22 @@ fn members(cards: &[Card], others: &[usize]) -> Vec<(usize, Place)> {
         .collect()
 }
 
-/// The marks of PLACE on the card at RECT: the count tag of a chain's top card (bottom border),
-/// the relation (top border) and the gutter line of an unfolded chain's thread.
+/// The marks of PLACE on the card at RECT: the count tag of a chain's top card (status row),
+/// the relation (its rule) and the gutter line of an unfolded chain's thread.
 pub(super) fn draw_place(buf: &mut Buffer, rect: Rect, place: Place) {
     match place {
         Place::Head { count, open } if count > 1 => {
             let tag = format!(" {count} threads {} ", if open { "←" } else { "→" });
 
-            draw_tag(buf, rect.x + 2, rect.bottom().saturating_sub(1), rect.right(), &tag);
+            let width = tag.chars().count() as u16;
+
+            draw_tag(
+                buf,
+                rect.right().saturating_sub(width + 2),
+                rect.bottom().saturating_sub(1),
+                rect.right(),
+                &tag,
+            );
         }
         Place::Member { came, last } => {
             let tag = came.label();
