@@ -12,13 +12,16 @@ use ratatui::layout::Rect;
 
 use crate::ui::theme;
 
-/// Length of 1 dissolve.
-pub(crate) const TIME: Duration = Duration::from_millis(450);
+/// Length of 1 dissolve: short, new data reads as a flick, not as a wait.
+pub(crate) const TIME: Duration = Duration::from_millis(220);
 
-/// Unix ms until which a dissolve runs somewhere: the screens draw at 30 frames per second.
+/// Time between 2 frames of a dissolve (60 per second): 30 per second shows as steps.
+pub(crate) const FRAME: Duration = Duration::from_millis(16);
+
+/// Unix ms until which a dissolve runs somewhere: the screens draw every `FRAME`.
 static UNTIL: AtomicU64 = AtomicU64::new(0);
 
-/// A dissolve runs: the next frame in 33 ms.
+/// A dissolve runs: the next frame in `FRAME`.
 pub(crate) fn active() -> bool {
     crate::engine::now_ms() < UNTIL.load(Ordering::Relaxed)
 }
@@ -83,7 +86,7 @@ pub(crate) fn mix(from: &Buffer, to: &Buffer, progress: f32) -> Buffer {
     let mut out = to.clone();
     let bounds = to.area;
     let blank = Cell::default();
-    let frame = (progress * 1000.0 / 33.0) as u64;
+    let frame = (progress * TIME.as_secs_f32() / FRAME.as_secs_f32()) as u64;
 
     for y in 0..bounds.height {
         mix_row(
@@ -208,7 +211,13 @@ fn apply_transition(dissolve: &mut Dissolve, frame: &mut Frame, area: Rect, vers
             && prev.area == fresh.area
             && prev != fresh
         {
-            dissolve.morph = Some((prev, Instant::now()));
+            // new data in the middle of a morph: the morph goes on, it never starts again
+            let started = match dissolve.morph.take() {
+                Some((_, at)) if at.elapsed() < TIME => at,
+                _ => Instant::now(),
+            };
+
+            dissolve.morph = Some((prev, started));
         }
 
         dissolve.version = Some(version);

@@ -5,8 +5,9 @@ const MIN_FRAME: Duration = Duration::from_millis(16);
 
 impl Runtime {
     pub(super) fn frame_interval(&self) -> Duration {
-        if self.view.spawning()
-            || crate::ui::dissolve::active()
+        if crate::ui::dissolve::active() {
+            crate::ui::dissolve::FRAME
+        } else if self.view.spawning()
             || self
                 .view
                 .menu
