@@ -1,8 +1,8 @@
 use super::super::kinds;
 use super::{
     Call, Color, Drawn, Fold, HashMap, Hit, Item, Line, Modifier, Open, Row, Span, Style, Thoughts, Thread,
-    call_summary, clock, color_of, markdown, memo, minute_divider, owner_bubble, run_lines, run_thought_rows, sub_rows,
-    theme, thought_count, thought_rows, tool_label, top_border,
+    call_summary, clock, color_of, markdown, memo, minute_divider, owner_bubble, run_lines, run_secs, run_thought_rows,
+    sub_rows, theme, thought_count, thought_rows, tool_label, top_border,
 };
 use std::fmt::Write as FormatWrite;
 
@@ -134,7 +134,7 @@ pub(super) fn draw_run(
         .iter()
         .filter(|call| matches!(call.output, Some((false, _))))
         .count();
-    let (head, mut stats) = run_lines(calls, end.saturating_sub(start) as f64 / 1000.0);
+    let (head, mut stats) = run_lines(calls, run_secs(start, end, running));
     let think = fold.thoughts != Thoughts::Hidden && (shown || fold.thoughts == Thoughts::Open);
     let tbar = [bar[0].clone(), Span::raw("  ")];
 

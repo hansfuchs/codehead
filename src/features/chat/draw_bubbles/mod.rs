@@ -5,8 +5,8 @@ use super::prefix::{Checkpoint, State};
 use super::{
     Call, Color, Colors, Drawn, Fold, HashMap, Hit, Item, Line, Modifier, Open, Picker, Row, Span, Style, Thoughts,
     Thread, Wave, ask_rows, ask_title, bottom_border, call_summary, clock, color_of, edits_row, kid_rows, kid_tag,
-    markdown, memo, minute_divider, note_rows, owner_bubble, run_lines, run_thought_rows, shell_rows, sub_rows, theme,
-    thought_count, thought_rows, tool_label, top_border,
+    markdown, memo, minute_divider, note_rows, owner_bubble, run_lines, run_secs, run_thought_rows, shell_rows,
+    sub_rows, theme, thought_count, thought_rows, tool_label, top_border,
 };
 
 pub(super) fn draw_bubbles(

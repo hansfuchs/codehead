@@ -3,8 +3,8 @@ use super::prefix::{Checkpoint, State};
 use super::{
     Attachment, Call, Color, Colors, Drawn, Fold, HashMap, Hit, Item, Line, Picker, Row, Span, Style, Thoughts, Thread,
     UnicodeWidthStr, ask_rows, ask_title, attachments, badge, call_summary, clip_row, clock, color_of, edits_row,
-    kid_rows, kid_tag, kinds, link_markers, markdown, memo, note_rows, run_summary, run_thought_rows, shell_rows,
-    sub_rows, theme, thought_count, thought_rows, tool_label,
+    kid_rows, kid_tag, kinds, link_markers, markdown, memo, note_rows, run_secs, run_summary, run_thought_rows,
+    shell_rows, sub_rows, theme, thought_count, thought_rows, tool_label,
 };
 use std::fmt::Write as FormatWrite;
 
@@ -240,7 +240,7 @@ fn draw_run_item(
     let shown = layout.fold.run(key);
     let running = calls.iter().any(|call| call.output.is_none()) && layout.thread.busy.contains(agent);
     let mark = layout.fold.run_mark(key, running);
-    let summary = summary_with_thoughts(calls, start, end, thoughts, layout.fold);
+    let summary = summary_with_thoughts(calls, run_secs(start, end, running), thoughts, layout.fold);
 
     let fold: &Fold<'_> = layout.fold;
     let width: usize = layout.width;
@@ -406,12 +406,12 @@ fn begin_run(
     color
 }
 
-fn summary_with_thoughts(calls: &[Call], start: u64, end: u64, thoughts: &[(usize, String)], fold: &Fold) -> String {
+fn summary_with_thoughts(calls: &[Call], secs: f64, thoughts: &[(usize, String)], fold: &Fold) -> String {
     let failed = calls
         .iter()
         .filter(|call| matches!(call.output, Some((false, _))))
         .count();
-    let mut summary = run_summary(calls, end.saturating_sub(start) as f64 / 1000.0);
+    let mut summary = run_summary(calls, secs);
 
     summary.push_str(&thought_count(thoughts, fold));
 

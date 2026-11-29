@@ -332,8 +332,8 @@ mod calls;
 mod change_rows;
 use calls::call_rows;
 use calls::run_lines;
-use calls::run_summary;
 use calls::tool_label;
+use calls::{run_secs, run_summary};
 
 mod draw_lines;
 use draw_lines::draw_lines;

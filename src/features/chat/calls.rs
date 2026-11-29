@@ -8,6 +8,14 @@ pub(super) fn tool_label(name: &str) -> String {
         None => name.to_string(),
     }
 }
+/// Seconds of a run from START: to END, a RUNNING one (its last call has 0 result, so END is
+/// still START) to now.
+pub(super) fn run_secs(start: u64, end: u64, running: bool) -> f64 {
+    let end = if running { crate::engine::now_ms().max(end) } else { end };
+
+    end.saturating_sub(start) as f64 / 1000.0
+}
+
 /// The run row: `read x.rs, y.rs · 5 calls · 12.0s`; a run of no kind:
 /// `Bash: ls · Bash: pwd and 3 more · 5 calls · 12.0s`.
 pub(super) fn run_summary(calls: &[Call], secs: f64) -> String {

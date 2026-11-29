@@ -259,3 +259,14 @@ fn assert_code_blocks(thread: &Thread, cmd: &str, open: &HashSet<usize>) {
         assert!(drawn.rows.iter().any(|row| row.copies.iter().any(|copy| copy.2 == cmd)));
     }
 }
+
+#[test]
+fn a_running_run_counts_its_time_to_now_and_an_ended_one_to_its_end() {
+    let start = crate::engine::now_ms() - 5_000;
+
+    let running = run_secs(start, start, true);
+    let ended = run_secs(start, start + 1_200, false);
+
+    assert!((5.0..60.0).contains(&running), "{running}");
+    assert!((ended - 1.2).abs() < 0.001, "{ended}");
+}
