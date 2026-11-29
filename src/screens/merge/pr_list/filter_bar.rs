@@ -65,13 +65,18 @@ impl FilterBar {
         click_choice(self, at, entries, meta)
     }
 
-    /// The lines from the top of AREA. FOCUSED: the list has the keys.
-    pub(super) fn draw(&mut self, frame: &mut Frame, area: Rect, entries: &[Entry], meta: &Meta, focused: bool) {
+    /// The lines of READ (the PRs, who reads them) from the top of AREA. BRIEF: the sidebar, a
+    /// choice as its 1st word (every scope fits its row). FOCUSED: the list has the keys.
+    pub(super) fn draw(&mut self, frame: &mut Frame, area: Rect, read: (&[Entry], &Meta), brief: bool, focused: bool) {
+        let (entries, meta) = read;
         let shown = Line::shown(meta);
 
         for (at_line, line) in shown.into_iter().enumerate().take(usize::from(area.height)) {
             let choices = self.picked.choices(line, entries, meta);
-            let labels: Vec<String> = choices.iter().map(|(label, _)| label.clone()).collect();
+            let labels: Vec<String> = choices
+                .iter()
+                .map(|(label, _)| short_label(line, label, brief))
+                .collect();
             let group = &mut self.groups[line as usize];
             let row = Rect {
                 y: area.y + at_line as u16,
@@ -88,6 +93,15 @@ impl FilterBar {
     #[cfg(test)]
     pub(super) fn rect_of(&self, line: Line, i: usize) -> Option<Rect> {
         self.groups[line as usize].rect_of(i)
+    }
+}
+
+/// The sidebar: a scope as its 1st word (`assigned to me` → `assigned`).
+fn short_label(line: Line, label: &str, brief: bool) -> String {
+    if brief && line == Line::Scope {
+        label.split(' ').next().unwrap_or(label).to_string()
+    } else {
+        label.to_string()
     }
 }
 

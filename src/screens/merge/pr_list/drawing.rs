@@ -39,17 +39,17 @@ pub(super) fn draw_now(list: &mut PrList, frame: &mut Frame, area: Rect, focused
     list.cursor = list.cursor.min(shown.len().saturating_sub(1));
     draw_header(list, frame, area, shown.len());
 
-    // the sidebar: the lines start below the head's text, 1 column in
-    let inset = u16::from(list.narrow);
+    // the head, the lines and the PR rows start in 1 column: 1 column in
     let top = 1 + notice_rows(list);
     let lines = Rect {
-        x: area.x + inset,
+        x: area.x + 1,
         y: area.y + top,
-        width: area.width.saturating_sub(2 * inset),
+        width: area.width.saturating_sub(2),
         height: area.height.saturating_sub(top),
     };
+    let brief = list.narrow;
 
-    list.bar.draw(frame, lines, &list.entries, &list.meta, focused);
+    list.bar.draw(frame, lines, (&list.entries, &list.meta), brief, focused);
     let head = head_rows(list);
     let area = Rect {
         y: area.y + head,
@@ -117,23 +117,20 @@ fn draw_header(list: &PrList, frame: &mut Frame, area: Rect, count: usize) {
     };
 
     // the sidebar: 0 room for the keys (the hint row has them)
-    let (lead, keys) = if list.narrow {
-        (" ", "")
+    let keys = if list.narrow {
+        ""
     } else {
-        ("", " · r: read again · enter: open")
+        " · r: read again · enter: open"
     };
 
     let mut head = vec![
-        Span::styled(format!("{lead}pull requests · {count} "), theme::bold()),
+        Span::styled(format!(" pull requests · {count} "), theme::bold()),
         Span::styled(format!("· {state}{keys}"), theme::muted()),
     ];
 
     // an org with SAML SSO the gh token has 0 grant for: its PRs are not in the list
     let notice = Span::styled(
-        format!(
-            "{lead}0 access (SSO): {} · gh auth refresh",
-            list.meta.blocked.join(", ")
-        ),
+        format!("0 access (SSO): {} · gh auth refresh", list.meta.blocked.join(", ")),
         Style::default().fg(theme::pal().caution()),
     );
 
@@ -141,9 +138,10 @@ fn draw_header(list: &PrList, frame: &mut Frame, area: Rect, count: usize) {
         frame.render_widget(
             Paragraph::new(Line::from(notice)),
             Rect {
+                x: area.x + 1,
                 y: area.y + 1,
+                width: area.width.saturating_sub(1),
                 height: 1,
-                ..area
             },
         );
     } else if !list.meta.blocked.is_empty() {

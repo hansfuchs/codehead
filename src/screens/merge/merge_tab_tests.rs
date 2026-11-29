@@ -69,7 +69,7 @@ fn click(tab: &mut MergeTab, column: u16, row: u16) -> Out {
 
 /// ROW right of the sidebar and its gap.
 fn right_of(row: &str) -> String {
-    row.chars().skip(53).collect()
+    row.chars().skip(61).collect()
 }
 
 fn row_of(rows: &[String], text: &str) -> u16 {
@@ -81,11 +81,16 @@ fn a_wide_screen_keeps_the_list_left_of_the_open_pr() {
     let mut tab = listed();
     let rows = draw(&mut tab, 160);
 
-    // 0 PR open: the list in its 52 columns, 2 rows per PR, the right side says what opens one
+    // 0 PR open: the list in its 60 columns, 2 rows per PR, the right side says what opens one
     let title = row_of(&rows, "change 2");
 
     assert!(rows[0].starts_with(" pull requests · 2 "), "{:?}", rows[0]);
     assert!(rows[1].starts_with(" space       personal "), "{:?}", rows[1]);
+    assert!(
+        rows[2].starts_with(" scope       mine   assigned   review   involves   all "),
+        "{:?}",
+        rows[2]
+    );
     assert!(rows[usize::from(title) + 1].contains("app #2 · me"), "{rows:#?}");
     assert!(right_of(&rows[0]).contains("0 pull request open"), "{:?}", rows[0]);
     assert!(rows.iter().all(|row| !right_of(row).contains("change")), "{rows:#?}");
@@ -150,7 +155,7 @@ fn a_narrow_screen_shows_the_list_or_the_pr() {
     // the list takes the tab: 1 row per PR, the 1st click picks, the 2nd opens
     let latest = row_of(&rows, "change 2");
 
-    assert!(rows[0].starts_with("pull requests · 2 "), "{:?}", rows[0]);
+    assert!(rows[0].starts_with(" pull requests · 2 "), "{:?}", rows[0]);
     assert!(rows[usize::from(latest)].contains("app  #2"), "{rows:#?}");
 
     click(&mut tab, 10, latest + 1);

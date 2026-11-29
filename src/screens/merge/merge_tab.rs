@@ -28,8 +28,8 @@ pub(crate) enum Out {
     Back,
 }
 
-/// Columns of the list as a sidebar (the chat view's sidebar has as many).
-const SIDE_WIDTH: u16 = 52;
+/// Columns of the list as a sidebar: every scope of the scope line fits.
+const SIDE_WIDTH: u16 = 60;
 /// Columns from which the list stays left of the PR.
 const SIDE_MIN: u16 = 130;
 

@@ -253,17 +253,17 @@ fn the_filter_lines_and_the_rows_draw_and_take_clicks() {
     list.entries[2].item.review = "APPROVED".into();
     let rows = draw(&mut list, 100, 14);
 
-    assert!(rows[0].starts_with("pull requests · 4 "), "{}", rows[0]);
+    assert!(rows[0].starts_with(" pull requests · 4 "), "{}", rows[0]);
     assert!(
-        rows[1].starts_with("space       personal   acme   other   all"),
+        rows[1].starts_with(" space       personal   acme   other   all"),
         "{}",
         rows[1]
     );
-    assert!(rows[2].starts_with("scope       mine   assigned to me   review requested"));
-    assert!(rows[3].starts_with("state       open   merged   closed   all"));
-    assert!(rows[4].starts_with("repo        all   api 3   web 1"), "{}", rows[4]);
+    assert!(rows[2].starts_with(" scope       mine   assigned to me   review requested"));
+    assert!(rows[3].starts_with(" state       open   merged   closed   all"));
+    assert!(rows[4].starts_with(" repo        all   api 3   web 1"), "{}", rows[4]);
     assert!(
-        rows[5].starts_with("author      all   ann 2   bob 1   me 1"),
+        rows[5].starts_with(" author      all   ann 2   bob 1   me 1"),
         "{}",
         rows[5]
     );
@@ -281,7 +281,7 @@ fn the_filter_lines_and_the_rows_draw_and_take_clicks() {
 
     let rows = draw(&mut list, 100, 14);
 
-    assert!(rows[0].starts_with("pull requests · 1 "));
+    assert!(rows[0].starts_with(" pull requests · 1 "));
     assert!(!rows[0].contains("SSO"));
 
     // an org the token has 0 access to: the head names it
@@ -306,13 +306,13 @@ fn the_provider_line_shows_with_2_providers_only() {
     gitlab.item.url = "https://gitlab.com/me/infra/-/merge_requests/9".into();
     list.entries.push(gitlab);
 
-    assert!(!draw(&mut list, 100, 14).iter().any(|row| row.starts_with("provider")));
+    assert!(!draw(&mut list, 100, 14).iter().any(|row| row.starts_with(" provider")));
     assert_eq!(numbers(&list), vec![9, 1]);
 
     list.meta.both = true;
     let rows = draw(&mut list, 100, 14);
 
-    assert!(rows[1].starts_with("provider    all   GitHub   GitLab"), "{}", rows[1]);
+    assert!(rows[1].starts_with(" provider    all   GitHub   GitLab"), "{}", rows[1]);
 
     let github = list.bar.rect_of(Line::Provider, 1).unwrap();
 
@@ -351,7 +351,7 @@ fn the_sidebar_names_the_orgs_with_0_access_on_a_row_of_their_own() {
         "{:?}",
         rows[0]
     );
-    assert!(rows[1].starts_with("space       personal "), "{:?}", rows[1]);
+    assert!(rows[1].starts_with(" space       personal "), "{:?}", rows[1]);
 }
 
 #[test]
