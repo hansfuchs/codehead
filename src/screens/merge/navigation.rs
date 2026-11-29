@@ -279,15 +279,33 @@ fn edit_tab(tab: &mut Tab, edit: Edit, text: &str, single: bool) {
     tab.input.edit = Some((edit, textarea));
 }
 
+/// The input for the text of a review that requests changes, in the new comment's place.
+pub(super) fn edit_review(tab: &mut Tab) {
+    edit_tab(tab, Edit::RequestChanges, "", false);
+    tab.focus = Some(Stop::NewComment);
+}
+
 fn open_status_menu(tab: &mut Tab, pr: &gh::PullRequest) -> Act {
-    let opts: Vec<(&'static str, Op)> = match pr.state {
+    let edits: Vec<(&'static str, Op)> = match pr.state {
         State::Open => vec![("convert to draft", Op::Draft), ("close pull request", Op::Close)],
         State::Draft => vec![("ready for review", Op::Ready), ("close pull request", Op::Close)],
         State::Closed => vec![("reopen pull request", Op::Reopen)],
         State::Merged => return Act::Toast("merged: 0 status changes".into()),
     };
 
-    if !pr.can_edit {
+    // a review: GitHub takes 0 review of the own pull request
+    let mut opts: Vec<(&'static str, Op)> = Vec::new();
+
+    if pr.state == State::Open && pr.author != pr.viewer {
+        opts.push(("approve", Op::Approve));
+        opts.push(("request changes", Op::RequestChanges(String::new())));
+    }
+
+    if pr.can_edit {
+        opts.extend(edits);
+    }
+
+    if opts.is_empty() {
         return Act::Toast("0 rights to change this pull request".into());
     }
 

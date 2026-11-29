@@ -37,6 +37,7 @@ pub(super) fn draw_inline_input(merge: &mut Merge, frame: &mut Frame<'_>, focuse
             Edit::Title => " title · enter: save · esc: drop ",
             Edit::Body => " description · ctrl+⏎: save · esc: drop ",
             Edit::Comment => " new comment · ctrl+⏎: post · esc: drop ",
+            Edit::RequestChanges => " request changes · ctrl+⏎: post · esc: drop ",
             Edit::Reply(..) => " reply · ctrl+⏎: post · esc: drop ",
             Edit::Change(..) => " edit comment · ctrl+⏎: save · esc: drop ",
         };

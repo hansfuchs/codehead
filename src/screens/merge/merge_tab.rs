@@ -111,9 +111,21 @@ impl MergeTab {
         dispatch_tab_mouse(self, event)
     }
 
+    /// The list shows, its 1st filter line has the keys (↑ leaves the tab's content).
+    pub(crate) fn list_at_top(&self) -> bool {
+        self.detail.is_none() && self.list.at_top()
+    }
+
+    /// The list's 1st filter line gets the keys (↓ from the tab row).
+    pub(crate) fn focus_filters(&mut self) {
+        if self.detail.is_none() {
+            self.list.focus_filters();
+        }
+    }
+
     pub(crate) fn hints(&self) -> String {
         match &self.detail {
-            None => "←→ state · ↑↓ move · enter: open · r: read again ".into(),
+            None => "←→ filter · ↑↓ filter lines, PRs · enter: open · r: read again ".into(),
             Some(_) if self.input_focus => {
                 "ctrl+⏎: new thread with this task · tab / esc: back to the pull request ".into()
             }

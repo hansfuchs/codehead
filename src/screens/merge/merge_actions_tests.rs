@@ -286,3 +286,39 @@ fn the_context_names_the_pr_and_its_failed_checks() {
         "{context}"
     );
 }
+
+#[test]
+fn a_pr_of_another_author_takes_a_review_the_own_one_does_not() {
+    let mut reviewed = pr();
+
+    reviewed.author = "ann".into();
+    let mut merge = with(reviewed);
+
+    draw(&mut merge, 100, 30);
+    key(&mut merge, KeyCode::Down);
+    key(&mut merge, KeyCode::Enter);
+    let menu = draw(&mut merge, 100, 30);
+
+    assert!(menu.contains("approve") && menu.contains("request changes"), "{menu}");
+
+    // request changes: its text first (GitHub takes 0 such review without one)
+    key(&mut merge, KeyCode::Down);
+    key(&mut merge, KeyCode::Enter);
+    let edit = draw(&mut merge, 100, 30);
+
+    assert!(edit.contains("request changes · ctrl+⏎: post"), "{edit}");
+    assert!(matches!(
+        merge.tab_ref().unwrap().input.edit,
+        Some((Edit::RequestChanges, _))
+    ));
+
+    // the own pull request: GitHub takes 0 review of it
+    let mut merge = with(pr());
+
+    draw(&mut merge, 100, 30);
+    key(&mut merge, KeyCode::Down);
+    key(&mut merge, KeyCode::Enter);
+    let menu = draw(&mut merge, 100, 30);
+
+    assert!(menu.contains("convert to draft") && !menu.contains("approve"), "{menu}");
+}

@@ -1,4 +1,4 @@
-use super::{COMMENT, Command, Item, Kind, Label, Op, Pr, PrRef, Value, json, nodes, parse_detail, parse_items};
+use super::{COMMENT, Command, Kind, Label, Op, Pr, PrRef, Value, json, nodes, parse_detail};
 
 /// A gh call's deadline.
 const GH_MAX: std::time::Duration = std::time::Duration::from_secs(120);
@@ -77,34 +77,6 @@ pub(crate) fn fetch(pr: &PrRef) -> Result<Pr, String> {
     )?;
 
     parse_detail(pr, &data).ok_or_else(|| format!("{}: 0 such pull request", pr.label()))
-}
-
-/// The viewer's PRs (every repo, every state), newest first: max. PAGES x 100.
-pub(crate) fn mine(pages: usize) -> Result<Vec<Item>, String> {
-    let query = "query($q:String!,$after:String){search(query:$q,type:ISSUE,first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{... on PullRequest{number title state isDraft createdAt headRefName repository{nameWithOwner}}}}}";
-    let mut out = Vec::new();
-    let mut after = Value::Null;
-
-    for _ in 0..pages.max(1) {
-        let data = graphql(
-            query,
-            &[
-                ("q", json!("author:@me is:pr sort:created-desc")),
-                ("after", after.clone()),
-            ],
-        )?;
-
-        out.extend(parse_items(&data["search"]));
-        let pi = &data["search"]["pageInfo"];
-
-        if pi["hasNextPage"] != true {
-            break;
-        }
-
-        after = pi["endCursor"].clone();
-    }
-
-    Ok(out)
 }
 
 /// The PRs of BRANCH (as head) in REPO, every state.
@@ -220,6 +192,12 @@ pub(crate) fn run(pr: &PrRef, op: &Op) -> Result<(), String> {
             &[("id", json!(id))],
         )
         .map(|_| ()),
+        Op::Approve => pr_command(pr, &["review", &number, "--approve"], None),
+        Op::RequestChanges(body) => pr_command(
+            pr,
+            &["review", &number, "--request-changes", "--body-file", "-"],
+            Some(body),
+        ),
     }
 }
 

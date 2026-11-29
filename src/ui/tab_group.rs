@@ -40,11 +40,6 @@ impl TabGroup {
         self.rects.iter().find(|(_, index)| *index == i).map(|(rect, _)| *rect)
     }
 
-    /// AT on a tab (last draw).
-    pub(crate) fn hit(&self, at: Position) -> bool {
-        self.rects.iter().any(|(rect, _)| rect.contains(at))
-    }
-
     /// The x right of the last tab in view (last draw).
     pub(crate) fn end(&self) -> Option<u16> {
         self.rects.last().map(|(rect, _)| rect.right())

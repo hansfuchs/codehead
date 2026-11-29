@@ -80,27 +80,12 @@ fn dispatch_region_key(menu: &mut Menu, key: KeyEvent) -> Option<Action> {
 
     match menu.level {
         Level::Body if up && menu.at_top() => {
-            menu.level = if menu.grouped() { Level::Group } else { Level::Bar };
+            menu.level = Level::Bar;
 
             Some(Action::None)
         }
         Level::Body => None,
         Level::Bar => dispatch_bar_key(menu, key),
-        Level::Group => {
-            match key.code {
-                KeyCode::Up => menu.level = Level::Bar,
-                KeyCode::Down | KeyCode::Enter => menu.level = Level::Body,
-                KeyCode::Left | KeyCode::Right => {
-                    menu.prs.key(key);
-                }
-                _ => {
-                    menu.level = Level::Body;
-                    return None;
-                }
-            }
-
-            Some(Action::None)
-        }
     }
 }
 
@@ -109,7 +94,14 @@ fn dispatch_bar_key(menu: &mut Menu, key: KeyEvent) -> Option<Action> {
         KeyCode::Left | KeyCode::Right => {
             menu.switch(if key.code == KeyCode::Right { 1 } else { -1 });
         }
-        KeyCode::Down | KeyCode::Enter => menu.level = if menu.grouped() { Level::Group } else { Level::Body },
+        KeyCode::Down | KeyCode::Enter => {
+            menu.level = Level::Body;
+
+            // the merge tab: from its 1st filter line down
+            if menu.tab == Tab::Merge {
+                menu.prs.focus_filters();
+            }
+        }
         KeyCode::Up => {}
         // a letter: the list (its filter) takes it
         _ => {

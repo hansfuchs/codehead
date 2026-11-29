@@ -1,31 +1,13 @@
-use super::{Entry, HashMap, Item, Link, PathBuf, PrRef, State, Value, gh, json};
+use super::filters::Filters;
+use super::{Entry, HashMap, Item, Link, Meta, PathBuf, Value, gh, json};
+use crate::infra::gh::{Listing, absorb};
+use crate::infra::glab;
 
 /// Pages of 100 PRs read.
 pub(super) const PAGES: usize = 5;
 
 pub(super) fn dir() -> PathBuf {
     crate::engine::data_dir().join("prs")
-}
-
-pub(super) fn item_json(item: &Item) -> Value {
-    json!({"repo": item.pr.repo, "number": item.pr.number, "title": item.title, "state": item.state.label(), "created": item.created, "head": item.head})
-}
-
-pub(super) fn item_of(value: &Value) -> Option<Item> {
-    let state = match value["state"].as_str()? {
-        "draft" => State::Draft,
-        "merged" => State::Merged,
-        "closed" => State::Closed,
-        _ => State::Open,
-    };
-
-    Some(Item {
-        pr: PrRef::new(value["repo"].as_str()?, value["number"].as_u64()?),
-        title: value["title"].as_str().unwrap_or_default().into(),
-        state,
-        created: value["created"].as_u64().unwrap_or(0),
-        head: value["head"].as_str().unwrap_or_default().into(),
-    })
 }
 
 /// PR → its thread: the remembered lists, then the threads' checkouts on the PR's branch.
@@ -96,35 +78,82 @@ pub(super) fn index_checkouts<'threads>(
     }
 }
 
-pub(super) fn load() -> Result<Vec<Entry>, String> {
-    let items = gh::mine(PAGES)?;
-    let _ = std::fs::create_dir_all(dir());
-    let _ = crate::engine::write_atomic(
-        &dir().join("mine.json"),
-        json!(items.iter().map(item_json).collect::<Vec<_>>())
-            .to_string()
-            .as_bytes(),
-    );
-    let links = link(&items);
+/// A provider's read into ALL: a PR once, the viewers, orgs and providers joined.
+fn join(all: &mut Listing, more: Listing) {
+    absorb(&mut all.items, more.items, false);
+    all.me.extend(more.me);
+    all.orgs.extend(more.orgs);
+    all.providers.extend(more.providers);
+    all.blocked.extend(more.blocked);
+}
 
-    Ok(items
+fn entries_of(listing: Listing, links: Vec<Option<Link>>) -> (Vec<Entry>, Meta) {
+    let meta = Meta {
+        me: listing.me,
+        orgs: listing.orgs,
+        both: listing.providers.len() > 1,
+        blocked: listing.blocked,
+    };
+    let entries = listing
+        .items
         .into_iter()
         .zip(links)
         .map(|(item, thread)| Entry { item, thread })
-        .collect())
+        .collect();
+
+    (entries, meta)
 }
 
-pub(super) fn cached() -> Vec<Entry> {
-    let cache: Value = std::fs::read(dir().join("mine.json"))
+/// GitHub, and GitLab when glab is logged in. Err: 0 provider answered.
+pub(super) fn load() -> Result<(Vec<Entry>, Meta), String> {
+    let reads = [Some(gh::listing(PAGES)), glab::connected().then(glab::listing)];
+    let mut all = Listing::default();
+    let mut failed = None;
+
+    for read in reads.into_iter().flatten() {
+        match read {
+            Ok(listing) => join(&mut all, listing),
+            Err(error) => failed = Some(error),
+        }
+    }
+
+    if all.providers.is_empty() {
+        return Err(failed.unwrap_or_else(|| "0 provider".into()));
+    }
+
+    let _ = std::fs::create_dir_all(dir());
+
+    if let Ok(bytes) = serde_json::to_vec(&all) {
+        let _ = crate::engine::write_atomic(&dir().join("all.json"), &bytes);
+    }
+
+    let links = link(&all.items);
+
+    Ok(entries_of(all, links))
+}
+
+pub(super) fn cached() -> (Vec<Entry>, Meta) {
+    let listing: Listing = std::fs::read(dir().join("all.json"))
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default();
+    let links = vec![None; listing.items.len()];
 
-    cache
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(item_of)
-        .map(|item| Entry { item, thread: None })
-        .collect()
+    entries_of(listing, links)
+}
+
+/// The filter picks of the last run.
+pub(super) fn saved_filters() -> Filters {
+    std::fs::read(dir().join("filters.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
+pub(super) fn save_filters(filters: &Filters) {
+    let _ = std::fs::create_dir_all(dir());
+
+    if let Ok(bytes) = serde_json::to_vec(filters) {
+        let _ = crate::engine::write_atomic(&dir().join("filters.json"), &bytes);
+    }
 }

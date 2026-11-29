@@ -228,6 +228,38 @@ click on an attachment's marker or `📎` row in the chat opens this view on it.
 | `S S` | share: commit the thread's home repo files (only those paths, message `notes: <title>`), push when the branch has an upstream |
 | `tab` / `shift+tab` | the next / previous region (the prompt) |
 
+## Pull request list
+
+The start screen's merge tab and the menu's merge tab: the pull requests of the GitHub account
+(`gh`) and the GitLab account (`glab`), 1 flat list, the latest activity first. The owner's own
+PRs, the PRs that involve them, the PRs of the repos of their account and orgs. A repo with 0 PRs
+never shows.
+
+Filter lines over the list, each with 1 pick:
+
+| Line | Choices |
+| --- | --- |
+| provider | all, GitHub, GitLab (only with both CLIs logged in) |
+| space | personal (the own account), each org with PRs (the latest activity first), other (repos of others), all |
+| scope | mine, assigned to me, review requested, involves me, all |
+| state | open (drafts too), merged, closed, all |
+| repo | all, the repos of the picked space, each with its PR count |
+| author | all, the authors of the PRs the lines above keep |
+
+A row: state, repo, number, title, author, review (`✓` approved, `±` changes requested, `◷` a
+review waits), time since the last activity, the PR's thread. The picks stay for the next start.
+An org with SAML SSO needs its own grant for `gh` (`gh auth refresh`): the head of the list names
+such orgs.
+
+| Key | Action |
+| --- | --- |
+| `↑` `↓`, `j` / `k` | the previous / next PR; `↑` on the 1st PR: the filter lines; there: the previous / next line |
+| `←` `→` | the previous / next choice of the filter line (in the PRs: of the state line) |
+| `enter` | open the PR (a GitLab merge request: in the browser); on a filter line: back to the PRs |
+| `g` `G`, `pgup` `pgdn` | the 1st / last PR, 10 PRs up / down |
+| `r` | read the list again |
+| click | a choice: pick it; a PR: move there; the current PR: open it |
+
 ## Merge view
 
 The thread's pull requests (`alt+3`), or a pull request of the start screen's merge tab (`F4`).
@@ -238,7 +270,7 @@ PR's diff (the changes view, read only).
 | --- | --- |
 | `j` / `k`, `↑` `↓`, `g` `G`, `pgup` `pgdn` | the previous / next stop |
 | `←` `→` | along a row (PR tabs, views, checks) |
-| `enter` | act on the stop: edit the title / body, the status menu, add a label, a comment |
+| `enter` | act on the stop: edit the title / body, the status menu (a PR of another author: approve, request changes with a text), add a label, a comment |
 | `enter enter` | remove a label · the agents update the branch · merge (when ready: auto-merge) · auto-merge off · status → close |
 | `o` | open the stop on GitHub |
 | `[` `]` · `<` `>` | the previous / next PR · overview / diff (typed as text in a filter or a comment) |

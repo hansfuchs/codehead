@@ -1,4 +1,4 @@
-use super::{Check, Comment, Commit, Item, Kind, Label, Pr, PrRef, Queued, State, Thread, Value, Verdict, iso};
+use super::{Check, Comment, Commit, Kind, Label, Pr, PrRef, Queued, State, Thread, Value, Verdict, iso};
 
 pub(super) fn comment(value: &Value, kind: Kind) -> Comment {
     Comment {
@@ -235,21 +235,4 @@ fn parse_commit(value: &Value) -> Commit {
         headline: text(&commit["messageHeadline"]),
         date: timestamp(&commit["committedDate"]).unwrap_or(0),
     }
-}
-
-pub(super) fn parse_items(value: &Value) -> Vec<Item> {
-    nodes(value)
-        .filter_map(|node| {
-            Some(Item {
-                pr: PrRef::new(node["repository"]["nameWithOwner"].as_str()?, node["number"].as_u64()?),
-                title: node["title"].as_str().unwrap_or_default().to_string(),
-                state: State::of(
-                    node["state"].as_str().unwrap_or_default(),
-                    node["isDraft"].as_bool().unwrap_or(false),
-                ),
-                created: iso(node["createdAt"].as_str().unwrap_or_default()),
-                head: node["headRefName"].as_str().unwrap_or_default().to_string(),
-            })
-        })
-        .collect()
 }

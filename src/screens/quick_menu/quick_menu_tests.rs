@@ -128,7 +128,7 @@ fn assert_tabs_close(mut menu: Menu) {
 
     assert_eq!(menu.tab, Tab::Merge);
 
-    // merge: the same 3 levels; tab walks them (bar → states → list → bar), shift+tab back
+    // merge: ↓ walks its filter lines, ↑ on the 1st one: the bar; tab: bar ↔ content
     menu.key(key_event(KeyCode::Down));
     menu.key(key_event(KeyCode::Down));
 
@@ -141,11 +141,7 @@ fn assert_tabs_close(mut menu: Menu) {
 
     menu.key(key_event(KeyCode::Tab));
 
-    assert_eq!((menu.tab, menu.level), (Tab::Merge, Level::Group));
-
-    menu.key(key_event(KeyCode::Tab));
-
-    assert_eq!(menu.level, Level::Body);
+    assert_eq!((menu.tab, menu.level), (Tab::Merge, Level::Body));
 
     menu.key(key_event(KeyCode::Tab));
 

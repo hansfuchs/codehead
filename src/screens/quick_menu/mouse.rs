@@ -73,10 +73,10 @@ fn dispatch_click(menu: &mut Menu, event: MouseEvent, at: Position) -> Option<Ac
     }
 
     if menu.tab == Tab::Merge {
-        menu.level = if menu.prs.tab_at(at) { Level::Group } else { Level::Body };
+        menu.level = Level::Body;
 
         return Some(match menu.prs.mouse(event) {
-            crate::screens::merge::pr_list::Pick::Open(entry) => Action::Pr(entry),
+            crate::screens::merge::pr_list::Pick::Open(entry) => Action::Pr(*entry),
             _ => Action::None,
         });
     }

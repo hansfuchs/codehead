@@ -54,7 +54,7 @@ fn dispatch_key(menu: &mut Menu, key: KeyEvent) -> Action {
         Tab::Threads => Action::None,
         Tab::Search => menu.search_key(key),
         Tab::Merge => match menu.prs.key(key) {
-            crate::screens::merge::pr_list::Pick::Open(entry) => Action::Pr(entry),
+            crate::screens::merge::pr_list::Pick::Open(entry) => Action::Pr(*entry),
             _ => Action::None,
         },
     }

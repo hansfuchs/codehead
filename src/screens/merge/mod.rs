@@ -100,6 +100,8 @@ enum Edit {
     Body,
     /// A new comment (a quote of another one, or empty).
     Comment,
+    /// The text of a review that requests changes.
+    RequestChanges,
     /// A reply on line thread I (its 1st comment's id).
     Reply(usize, u64),
     /// Comment K of thread I (its kind, id).
@@ -372,6 +374,8 @@ fn busy_label(op: &Op) -> Option<&'static str> {
         Op::Merge(_, true) => Some(" auto-merge on… "),
         Op::DisableAuto => Some(" auto-merge off… "),
         Op::Dequeue(_) => Some(" leaving queue… "),
+        Op::Approve => Some(" approving… "),
+        Op::RequestChanges(_) => Some(" requesting changes… "),
         _ => None,
     }
 }

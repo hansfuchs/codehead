@@ -88,7 +88,7 @@ struct CommentBox {
 
 fn append_new_comment(overview: &mut OverviewRows<'_>) {
     match overview.edit {
-        Some((Edit::Comment, textarea)) => {
+        Some((Edit::Comment | Edit::RequestChanges, textarea)) => {
             overview.rows.push(Row::stop(
                 Line::styled(
                     "  + write a comment",

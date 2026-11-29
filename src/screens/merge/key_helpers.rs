@@ -109,6 +109,7 @@ fn save_edit(tab: &mut super::Tab, text: String) -> PendingAct {
         Edit::Body => Op::Body(text),
         _ if text.trim().is_empty() => return PendingAct::Act(Act::Toast("0 text: 0 comment".into())),
         Edit::Comment => Op::Comment(text),
+        Edit::RequestChanges => Op::RequestChanges(text),
         Edit::Reply(_, id) => Op::Reply(id, text),
         Edit::Change(_, _, kind, id) => Op::Edit(kind, id, text),
     };
@@ -220,6 +221,12 @@ fn select_menu(
             }
 
             tab.input.menu = None;
+
+            // changes requested: GitHub wants the reason, the input opens for it
+            if matches!(op, Some(Op::RequestChanges(_))) {
+                super::navigation::edit_review(tab);
+                return PendingAct::Act(Act::None);
+            }
 
             if let Some(op) = op {
                 return PendingAct::Operation(op);
