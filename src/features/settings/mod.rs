@@ -5,6 +5,7 @@
 pub(crate) mod mcp_tab;
 
 pub(crate) mod harness_tab;
+pub(crate) mod trackers_tab;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -258,26 +259,33 @@ pub(crate) enum Sub {
     Harnesses,
     Mcp,
     Shortcuts,
+    /// The repo's issue tracker: `.codehead/tracker.toml`, the Linear key.
+    Trackers,
     /// The flows editor: its own feature, the screen draws it below this bar and routes its keys.
     Flows,
+    /// The repo's projects (briefs): their own feature, drawn and routed like the flows.
+    Projects,
 }
 
-const SUBS: [(Sub, &str); 5] = [
+const SUBS: [(Sub, &str); 7] = [
     (Sub::Codehead, "codehead"),
     (Sub::Harnesses, "harnesses"),
     (Sub::Mcp, "mcp servers"),
     (Sub::Shortcuts, "shortcuts"),
+    (Sub::Trackers, "trackers"),
     (Sub::Flows, "flows"),
+    (Sub::Projects, "projects"),
 ];
 
-/// The settings tab: a bar of sub-tabs (codehead, harnesses, mcp servers, shortcuts, flows), the
-/// sub-tab below.
+/// The settings tab: a bar of sub-tabs (codehead, harnesses, mcp servers, shortcuts, trackers,
+/// flows, projects), the sub-tab below.
 /// ↑ from the 1st row of a sub-tab: the bar; ←→ there: another sub-tab; ↑ again: the main tabs.
 pub(crate) struct Settings {
     pub(crate) form: Form,
     pub(crate) harness: Form,
     pub(crate) mcp: crate::features::settings::mcp_tab::McpTab,
     pub(crate) shortcuts: crate::ui::shortcuts::Tab,
+    pub(crate) trackers: trackers_tab::TrackersTab,
     pub(crate) sub: Sub,
     /// The keys go to the sub-tab bar.
     pub(crate) bar: bool,
@@ -291,10 +299,16 @@ impl Settings {
             harness: crate::features::settings::harness_tab::form(path),
             mcp: crate::features::settings::mcp_tab::McpTab::new(),
             shortcuts: crate::ui::shortcuts::Tab::new(),
+            trackers: trackers_tab::TrackersTab::new(),
             sub: Sub::Codehead,
             bar: false,
             bar_hits: Vec::new(),
         }
+    }
+
+    /// The repo of the task screen: the trackers sub-tab edits its tracker.
+    pub(crate) fn set_repo(&mut self, repo: Option<&std::path::Path>) {
+        self.trackers.set_repo(repo);
     }
 
     /// Sub-tab S: the last edit of the form left applies, the form entered reads the file again
@@ -307,7 +321,7 @@ impl Settings {
         match self.sub {
             Sub::Codehead => self.form.commit(),
             Sub::Harnesses => self.harness.commit(),
-            Sub::Mcp | Sub::Shortcuts | Sub::Flows => {}
+            Sub::Mcp | Sub::Shortcuts | Sub::Trackers | Sub::Flows | Sub::Projects => {}
         }
     }
 
@@ -322,7 +336,7 @@ impl Settings {
         match self.sub {
             Sub::Codehead => self.form.focus_input(),
             Sub::Harnesses => self.harness.focus_input(),
-            Sub::Mcp | Sub::Shortcuts | Sub::Flows => {}
+            Sub::Mcp | Sub::Shortcuts | Sub::Trackers | Sub::Flows | Sub::Projects => {}
         }
     }
 
@@ -332,7 +346,8 @@ impl Settings {
             Sub::Harnesses => self.harness.paste(text),
             Sub::Mcp => self.mcp.paste(text),
             Sub::Shortcuts => self.shortcuts.paste(text),
-            Sub::Flows => {}
+            Sub::Trackers => self.trackers.paste(text),
+            Sub::Flows | Sub::Projects => {}
         }
     }
 
@@ -344,8 +359,9 @@ impl Settings {
         match self.sub {
             Sub::Codehead => self.form.row_at(at),
             Sub::Harnesses => self.harness.row_at(at),
-            Sub::Mcp | Sub::Flows => None,
+            Sub::Mcp | Sub::Flows | Sub::Projects => None,
             Sub::Shortcuts => self.shortcuts.row_at(at),
+            Sub::Trackers => self.trackers.row_at(at),
         }
     }
 
@@ -478,7 +494,8 @@ fn switch_settings(settings: &mut Settings, sub: Sub) {
         }
         Sub::Mcp => settings.mcp.enter(),
         Sub::Shortcuts => settings.shortcuts.enter(),
-        Sub::Flows => {}
+        Sub::Trackers => settings.trackers.enter(),
+        Sub::Flows | Sub::Projects => {}
     }
 }
 
@@ -504,6 +521,7 @@ fn help_settings(settings: &Settings) -> &'static [(&'static str, &'static str)]
         ],
         Sub::Mcp => settings.mcp.help(),
         Sub::Shortcuts => settings.shortcuts.help(),
-        Sub::Flows => &[],
+        Sub::Trackers => settings.trackers.help(),
+        Sub::Flows | Sub::Projects => &[],
     }
 }

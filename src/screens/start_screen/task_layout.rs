@@ -146,8 +146,8 @@ fn task_location_heights(app: &App, area: Rect, title_rows: u16, note_rows: u16)
     // "where": a label, the repo row, the access row, the branch row (a git repo only)
     let branch_h = u16::from(!app.repository.wheres.is_empty());
 
-    // the projects row: a git repo only
-    let proj_h = u16::from(app.cfg.repo.is_some());
+    // the issue row (a tracker), else the projects row (1+ project)
+    let proj_h = u16::from(app.place_row().is_some());
 
     // the drafts row: "view drafts (n)" (1+ drafts), "save as draft"; a blank row below
     let drafts_h = 2;

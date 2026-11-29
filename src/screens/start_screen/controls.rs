@@ -53,6 +53,8 @@ pub(crate) enum Outcome {
         title_set: bool,
         /// The thread's own sandbox access (empty: the settings' defaults).
         access: Box<crate::domain::sandbox_access::Access>,
+        /// The tracker issue the task comes from: the start attaches it to the thread's chain.
+        issue: Option<Box<crate::domain::issues::Pick>>,
     },
     Resume(Box<Worktree>),
 }
@@ -70,7 +72,7 @@ pub(super) enum Tab {
     /// Sub-screen of task: enter on the notes field.
     Notes,
     Threads,
-    /// Projects of a repo: their briefs (projtab.rs).
+    /// The settings with their projects sub-tab open: a repo's briefs (`settings_projects.rs`).
     Projects,
     /// The owner's pull requests (mergetab.rs).
     Merge,
@@ -84,21 +86,19 @@ impl Tab {
     pub(super) fn next(self) -> Tab {
         match self {
             Tab::New | Tab::Notes => Tab::Threads,
-            Tab::Threads => Tab::Projects,
-            Tab::Projects => Tab::Merge,
+            Tab::Threads => Tab::Merge,
             Tab::Merge => Tab::Agents,
             Tab::Agents => Tab::Settings,
-            Tab::Flows | Tab::Settings => Tab::New,
+            Tab::Flows | Tab::Projects | Tab::Settings => Tab::New,
         }
     }
     pub(super) fn prev(self) -> Tab {
         match self {
             Tab::New | Tab::Notes => Tab::Settings,
             Tab::Threads => Tab::New,
-            Tab::Projects => Tab::Threads,
-            Tab::Merge => Tab::Projects,
+            Tab::Merge => Tab::Threads,
             Tab::Agents => Tab::Merge,
-            Tab::Flows | Tab::Settings => Tab::Agents,
+            Tab::Flows | Tab::Projects | Tab::Settings => Tab::Agents,
         }
     }
 }
@@ -170,6 +170,8 @@ pub(super) enum Field {
     Repo,
     /// The projects row of "where" (←→ a project, space: on / off; auto: the agents pick).
     Projects,
+    /// The issue row of "where", in place of the projects row (a repo with a tracker).
+    Issue,
     /// The access row of "where" (enter: the sandbox access panel).
     Access,
     /// The branch row of "where" (enter: the where dropdown).
@@ -278,6 +280,8 @@ pub(super) struct Regions {
     /// 0 = auto / I = the I-th project).
     pub(super) proj_chip: Rect,
     pub(super) proj_rows: Vec<(Rect, usize)>,
+    /// Rows of the open issue picker (area, issue index); its chip: `proj_chip` (same row).
+    pub(super) issue_rows: Vec<(Rect, usize)>,
     /// Rows of the open harness / model dropdown of the agent form (area, row).
     pub(super) form_rows: Vec<(Rect, usize)>,
     pub(super) task_agents: Rect,

@@ -158,7 +158,7 @@ fn the_projects_tab_lists_briefs_and_the_threads_filter_by_project() {
         card("two", &["website-refinement", "bug-fixes"]),
         card("three", &[]),
     ]);
-    key(&mut app, KeyCode::Char('3'), KeyModifiers::ALT);
+    app.switch_tab(Tab::Projects);
 
     assert_eq!(app.tab, Tab::Projects);
 
@@ -258,10 +258,14 @@ fn the_flows_tab_draws_the_rail_with_its_arcs() {
 
     let mut app = test_app();
 
-    // settings (alt+6), ↓: its sub-tab bar, ← from codehead: the last sub-tab, flows
-    key(&mut app, KeyCode::Char('6'), KeyModifiers::ALT);
+    // settings (alt+5), ↓: its sub-tab bar, ← ← from codehead: projects, then flows
+    key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
     key(&mut app, KeyCode::Up, KeyModifiers::NONE);
+    key(&mut app, KeyCode::Left, KeyModifiers::NONE);
+
+    assert_eq!(app.tab, Tab::Projects);
+
     key(&mut app, KeyCode::Left, KeyModifiers::NONE);
 
     assert_eq!(app.tab, Tab::Flows);
@@ -338,7 +342,7 @@ fn screens() {
 
     assert!(app.tab == Tab::Threads, "0 number keys for tabs");
 
-    key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Char('4'), KeyModifiers::ALT);
     println!("--- agents\n{}", dump(&mut app, 120, 14));
     key(&mut app, KeyCode::Char('n'), KeyModifiers::NONE);
     println!("--- new agent\n{}", dump(&mut app, 120, 42));

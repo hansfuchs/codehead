@@ -488,7 +488,7 @@ mod key;
 mod parse;
 use parse::{nodes, parse_detail, parse_items};
 mod requests;
-pub(crate) use requests::{diff, fetch, for_branch, in_dir, labels, mine, quote, run};
+pub(crate) use requests::{diff, fetch, for_branch, in_dir, labels, mine, quote, run, test_offline};
 
 pub(crate) type Pr = PullRequest;
 

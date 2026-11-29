@@ -312,7 +312,7 @@ fn settings_tab_entry_keeps_paths_unfocused() {
     std::fs::write(&app.settings_path, &config).unwrap();
 
     app.switch_tab(Tab::Agents);
-    key(&mut app, KeyCode::Char('6'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
 
     assert!(app.tab == Tab::Settings && app.tabs_focus);
 
@@ -325,7 +325,7 @@ fn settings_tab_entry_keeps_paths_unfocused() {
     assert!(app.compose.screen == Screen::Compose);
     assert_eq!(std::fs::read_to_string(&app.settings_path).unwrap(), config);
 
-    key(&mut app, KeyCode::Char('6'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
 
     assert!(app.tab == Tab::Settings && app.tabs_focus);
 
@@ -344,7 +344,7 @@ fn settings_tab_entry_keeps_paths_unfocused() {
 
     // Re-entry must remove focus even after the path field was active.
     app.switch_tab(Tab::Agents);
-    key(&mut app, KeyCode::Char('6'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
 
     assert!(app.tab == Tab::Settings && app.tabs_focus);
 
@@ -352,7 +352,7 @@ fn settings_tab_entry_keeps_paths_unfocused() {
 
     assert!(!screen.contains("deploy.md"), "{screen}");
 
-    key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Char('4'), KeyModifiers::ALT);
 
     assert_eq!(app.tab, Tab::Agents);
     assert_eq!(std::fs::read_to_string(&app.settings_path).unwrap(), config);
@@ -411,7 +411,7 @@ fn settings_sub_tabs_reach_the_mcp_servers_and_its_add_form() {
     crate::engine::servers::save(&[server]).unwrap();
     let mut app = test_app();
 
-    key(&mut app, KeyCode::Char('6'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
     // ↑ from the 1st field: the sub-tab bar; → →: mcp servers
@@ -478,7 +478,7 @@ fn settings_tab_keeps_form_edits_and_task_text() {
 
     app.compose.title.set_text("task title");
     app.compose.prompt.set_text("task prompt");
-    key(&mut app, KeyCode::Char('6'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
 
     assert_eq!(app.tab, Tab::Settings);
 
@@ -503,12 +503,12 @@ fn settings_tab_keeps_form_edits_and_task_text() {
     assert_eq!(app.compose.title.text(), "task title");
     assert_eq!(app.compose.prompt.text(), "task prompt");
 
-    key(&mut app, KeyCode::Char('6'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
     let screen = dump(&mut app, 100, 24);
 
     assert!(screen.contains("~/notes/platform/"), "{screen}");
 
-    key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Char('4'), KeyModifiers::ALT);
 
     assert_eq!(app.tab, Tab::Agents);
 }

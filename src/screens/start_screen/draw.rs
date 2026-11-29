@@ -97,10 +97,7 @@ impl App {
         self.project_selection.projects_area = Rect::default();
 
         if self.tab == Tab::Projects {
-            self.project_selection.projects_area = area;
-            let active = !self.tabs_focus;
-
-            self.project_selection.projects_tab.draw(frame, area, active);
+            self.draw_projects_sub(frame, area);
             return;
         }
 
@@ -200,6 +197,7 @@ pub(super) fn draw_anchor(app: &mut App, frame: &mut Frame<'_>, area: Rect, body
     app.draw_drafts(frame, area);
     app.draw_where_menu(frame, area);
     app.draw_proj_menu(frame, area);
+    app.draw_issue_menu(frame, area);
 
     if let Some(panel) = app.task_access.panel.as_mut() {
         panel.draw(frame, area);
@@ -226,6 +224,7 @@ pub(super) fn jump_to_note(app: &mut App, note: &crate::domain::notifications::N
 
 pub(super) fn draw_pick_settings(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
     if let Some(settings) = &mut app.settings {
+        settings.set_repo(app.cfg.repo.as_deref());
         settings.draw(frame, area, !app.tabs_focus);
     }
 }

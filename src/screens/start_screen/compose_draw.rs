@@ -282,7 +282,7 @@ fn draw_task_repository(
 
     let any = matches!(
         app.compose.field,
-        Field::Repo | Field::Projects | Field::Access | Field::Where | Field::Opts
+        Field::Repo | Field::Projects | Field::Issue | Field::Access | Field::Where | Field::Opts
     );
 
     frame.render_widget(Paragraph::new(label("where", any)), l_where);
@@ -329,8 +329,10 @@ fn draw_task_branch(
     info: Rect,
     row: impl Fn(&mut Frame<'_>, Rect, &str, bool, String, String) -> Rect,
 ) {
-    if proj_h > 0 {
-        draw_task_projects(app, frame, proj_row, &row);
+    match app.place_row().filter(|_| proj_h > 0) {
+        Some(Field::Issue) => draw_task_issue(app, frame, proj_row, &row),
+        Some(_) => draw_task_projects(app, frame, proj_row, &row),
+        None => {}
     }
 
     if !app.repository.wheres.is_empty() {
@@ -362,7 +364,7 @@ fn draw_task_projects(
     };
 
     let text = if count == 0 {
-        "projects tab (F3): new project".to_string()
+        "settings → projects: new project".to_string()
     } else if app.project_selection.proj_picks.is_none() {
         format!("agents assign projects · {count} in this repo")
     } else {
@@ -371,6 +373,19 @@ fn draw_task_projects(
 
     app.preview.regions.proj_chip = row(frame, proj_row, "project", on, value, text);
     app.preview.regions.proj_row = proj_row;
+}
+
+fn draw_task_issue(
+    app: &mut App,
+    frame: &mut Frame<'_>,
+    issue_row: Rect,
+    row: &impl Fn(&mut Frame<'_>, Rect, &str, bool, String, String) -> Rect,
+) {
+    let on = app.compose.field == Field::Issue;
+    let (value, text) = app.issue_chip_text();
+
+    app.preview.regions.proj_chip = row(frame, issue_row, "issue", on, value, text);
+    app.preview.regions.proj_row = issue_row;
 }
 
 fn draw_task_options(app: &mut App, frame: &mut Frame<'_>, opts_h: u16, opts: Rect) {

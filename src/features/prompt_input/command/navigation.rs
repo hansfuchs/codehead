@@ -1,6 +1,6 @@
 use super::{
-    ACTIONS, Action, BRANCH, COMMANDS, COMPACT, Command, ControlFlow, HANDOFF, KINDS, Kind, Level, Pos, RELOAD, SHIP,
-    TASKS, TOKENS, TextArea, UNDO, UnicodeWidthStr,
+    ACTIONS, Action, BRANCH, COMMANDS, COMPACT, Command, ControlFlow, HANDOFF, ISSUE, KINDS, Kind, Level, Pos, RELOAD,
+    SHIP, STARTS, TASKS, TOKENS, TextArea, UNDO, UnicodeWidthStr,
 };
 
 pub(super) fn reset(command: &mut Command) {
@@ -35,7 +35,7 @@ pub(super) fn menu(level: Level, query: &str, command: &Command) -> Vec<usize> {
         Level::Commands => COMMANDS
             .iter()
             .enumerate()
-            .filter(|(i, _)| !(ACTIONS.contains(i) || TASKS.contains(i)) || command.can_branch)
+            .filter(|(i, _)| shown(*i, command))
             .map(|(i, row)| (i, row.0))
             .collect(),
         _ => KINDS.iter().enumerate().map(|(i, row)| (i, row.1)).collect(),
@@ -121,6 +121,15 @@ pub(super) fn activate(input: &mut TextArea, at: Pos, query: &str, command: &mut
     }
 }
 
+/// Thread commands only with a thread, task-screen commands only without; `issue`: with a tracker.
+fn shown(i: usize, command: &Command) -> bool {
+    if STARTS.contains(&i) {
+        return !command.can_branch && (i != ISSUE || command.issues);
+    }
+
+    !(ACTIONS.contains(&i) || TASKS.contains(&i)) || command.can_branch
+}
+
 pub(super) fn activate_command(input: &mut TextArea, at: Pos, query: &str, command: &mut Command) -> ControlFlow<()> {
     let Some(&i) = self::menu(Level::Commands, query, command).get(command.cursor[0]) else {
         return ControlFlow::Break(());
@@ -128,7 +137,7 @@ pub(super) fn activate_command(input: &mut TextArea, at: Pos, query: &str, comma
 
     command.cursor[0] = i;
 
-    if ACTIONS.contains(&i) {
+    if ACTIONS.contains(&i) || STARTS.contains(&i) {
         // the `>text` goes, the host / view runs the command
         input.replace_to_cursor(at, "");
         self::reset(command);
@@ -180,6 +189,8 @@ fn action_of(i: usize) -> Action {
         COMPACT => Action::Compact,
         SHIP => Action::Ship,
         UNDO => Action::Undo,
+        ISSUE => Action::Issue,
+        super::PROJECTS => Action::Projects,
         _ => Action::Flow,
     }
 }

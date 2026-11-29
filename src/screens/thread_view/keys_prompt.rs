@@ -78,7 +78,11 @@ fn prompt_command(view: &mut View) -> bool {
         Some(crate::features::prompt_input::command::Action::Compact) => view.compact_sessions(),
         Some(crate::features::prompt_input::command::Action::Ship) => view.ship(),
         Some(crate::features::prompt_input::command::Action::Undo) => view.undo_turn(),
-        None => {}
+        Some(
+            crate::features::prompt_input::command::Action::Issue
+            | crate::features::prompt_input::command::Action::Projects,
+        )
+        | None => {}
     }
 
     false

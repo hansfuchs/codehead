@@ -35,6 +35,8 @@ pub(crate) struct App {
     pub(super) repository: RepositoryState,
     pub(super) flow_selection: FlowSelectionState,
     pub(super) project_selection: ProjectSelectionState,
+    /// The issue row: the tracker's issues, the picked one.
+    pub(super) issues: super::issue_menu::IssueState,
     pub(super) task_access: TaskAccessState,
     pub(super) model_catalog: ModelCatalogState,
     pub(super) draft_selection: DraftSelectionState,

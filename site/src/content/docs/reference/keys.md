@@ -84,6 +84,7 @@ Rules on every screen:
 | `[` `]` (chat, empty prompt) | the previous / next thread of the thread's [chain](/docs/concepts/threads/#chains) |
 | `ctrl+c` | the prompt's selection: copy; else twice within 1 s: quit (the prompt keeps its text) |
 | `ctrl+.` → `o` / `t` / `c` | open / close all tool runs · all thoughts (hidden: show them) · the tokens box |
+| `ctrl+.` → send / dismiss the new comments | prompt: new comments on the thread's issue, to the lead or away, see [issue trackers](/docs/guides/issue-trackers/#new-comments) |
 | `alt+r` | after a plan-limit offer: the offered agent on another harness takes over (⇄ replace), see [plan limits](/docs/concepts/models/#plan-limits) |
 | `ctrl+.` / menu → IDE on the worktree | the IDE (setting `editor`) on the thread's worktree: the window that has it open, else a new one (several repos: a picker) |
 | `pgup` `pgdn`, `shift+↑↓`, wheel | scroll the stream |

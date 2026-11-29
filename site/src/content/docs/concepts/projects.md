@@ -31,8 +31,12 @@ its `projects/`. 0 home repo: `~/.local/share/codehead/projects/<repo name>/`.
 
 ## The projects tab
 
-`F3` (`alt+3`). The repo row (`←` `→`), the projects of that repo with their thread counts, the
-brief of the project under the cursor.
+Settings → projects, or `>projects` on the task screen. The repo row (`←` `→`), the projects of
+that repo with their thread counts, the brief of the project under the cursor.
+
+The task screen shows its project row only in a repo with 1+ open project, and never in a repo
+with an issue tracker (`.codehead/tracker.toml`): the issue row takes its place. Agents get the
+`projects` tool only in a repo with projects.
 
 | Key | Action |
 | --- | --- |
