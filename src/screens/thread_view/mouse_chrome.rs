@@ -42,6 +42,33 @@ impl View {
             return true;
         }
 
+        click && self.mouse_agent_menu(at)
+    }
+
+    /// A click on a row of the open agent's menu, on an agent's card (its menu opens; open:
+    /// closes). A click out of both closes the menu (false: the click goes on).
+    fn mouse_agent_menu(&mut self, at: Position) -> bool {
+        if self.click_agents_menu(at) {
+            return true;
+        }
+
+        let card_at = self
+            .agents
+            .cards
+            .borrow()
+            .iter()
+            .find(|(_, rect)| rect.contains(at))
+            .map(|(agent, _)| agent.clone());
+
+        if let Some(agent) = card_at {
+            self.click_agent(&agent);
+            return true;
+        }
+
+        if self.agents.agents_focus.take().is_some() {
+            self.stream.dirty = true;
+        }
+
         false
     }
 
@@ -86,7 +113,7 @@ impl View {
 
         // the chat's title row in the changes view: folds / opens it
         if click && self.mini_chat_state.mini_rect.contains(at) {
-            self.mini_chat_state.mini_chat = !self.mini_chat_state.mini_chat;
+            self.mini_chat_state.toggle(self.layout.short());
             self.stream.dirty = true;
             return ControlFlow::Break(());
         }

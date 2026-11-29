@@ -35,6 +35,15 @@ impl Sidebar {
         self.rect.width > 0
     }
 
+    /// The thread list is on screen: tab reaches it.
+    pub(super) fn has_list(&self) -> bool {
+        self.list_rect.height > 0
+    }
+
+    pub(super) fn list_rect(&self) -> Rect {
+        self.list_rect
+    }
+
     /// AREA short of the sidebar's columns and the gap right of them (FITS; else AREA, 0 sidebar).
     pub(super) fn split(&mut self, area: Rect, fits: bool) -> Rect {
         if !fits {
@@ -56,17 +65,32 @@ impl Sidebar {
 }
 
 impl View {
-    /// The sidebar in its columns; TOP: the row the expanded tokens box grows to.
-    pub(super) fn draw_sidebar(&mut self, frame: &mut Frame, top: u16) {
+    /// The sidebar in its columns. The expanded tokens box takes rows of the thread list (the
+    /// list keeps 1 row at least).
+    pub(super) fn draw_sidebar(&mut self, frame: &mut Frame) {
         let rect = self.sidebar.rect;
 
         if rect.width == 0 {
             return;
         }
 
-        let cost_rows = header_rows(self.member_harnesses(), self.agents.members.len()) - 1;
-        let need = 2 + self.agents.order.len() as u16 * CARD_ROWS + 1 + cost_rows + 1;
-        let agents_rows = need.min(rect.height * AGENTS_SHARE.0 / AGENTS_SHARE.1);
+        let (harnesses, members) = (self.member_harnesses(), self.agents.members.len());
+
+        // 1 empty row under the box's rows
+        let compact =
+            (header_rows(harnesses, members) - 1).max(crate::features::cost::box_rows(harnesses, members) + 1);
+        let expanded = self.expanded_cost_rows(rect.width - 4).map(|rows| rows + 1);
+        let cards = 2 + self.agents.order.len() as u16 * CARD_ROWS + 1;
+        let share = rect.height * AGENTS_SHARE.0 / AGENTS_SHARE.1;
+
+        let most = if expanded.is_some() {
+            share.max(rect.height.saturating_sub(LIST_ROWS + 1))
+        } else {
+            share
+        };
+
+        let agents_rows = (cards + expanded.unwrap_or(compact).max(compact)).min(most);
+        let cost_rows = expanded.map_or(compact, |rows| rows.min(agents_rows.saturating_sub(cards)).max(compact));
         let threads = Rect {
             height: rect.height - agents_rows,
             ..rect
@@ -80,9 +104,9 @@ impl View {
         self.draw_threads(frame, threads);
         let cost = Rect {
             x: rect.x + 2,
-            y: (agents.bottom() - 1).saturating_sub(cost_rows),
+            y: agents.bottom().saturating_sub(cost_rows),
             width: rect.width - 4,
-            height: cost_rows,
+            height: cost_rows - 1,
         };
 
         self.draw_agent_cards(
@@ -101,7 +125,7 @@ impl View {
             "tokens",
             false,
         );
-        super::draw_header_cost::draw_cost(self, frame, cost, top);
+        super::draw_header_cost::draw_cost(self, frame, cost);
         theme::fill(frame.buffer_mut(), rect, theme::section());
     }
 
@@ -156,17 +180,23 @@ impl View {
             .map(|(name, y)| (name.clone(), Rect { y, ..sprite }))
             .collect();
 
-        for (name, slot) in &slots {
+        let cards: Vec<(String, Rect)> = slots
+            .iter()
+            .map(|(name, slot)| {
+                let rect = Rect {
+                    width: area.width - 2,
+                    ..*slot
+                };
+
+                (name.clone(), rect)
+            })
+            .collect();
+
+        for (name, rect) in &cards {
             let card = self.card(name);
             let lines = crate::ui::sprites::lines_as(&card.sprite, card.color, self.avatar_status(name), card.side);
 
-            frame.render_widget(
-                Paragraph::new(lines),
-                Rect {
-                    width: area.width - 2,
-                    ..*slot
-                },
-            );
+            frame.render_widget(Paragraph::new(lines), *rect);
         }
 
         let flow_slots = slots
@@ -181,6 +211,7 @@ impl View {
 
         *self.agents.slots.borrow_mut() = slots;
         *self.agents.flow_slots.borrow_mut() = flow_slots;
+        *self.agents.cards.borrow_mut() = cards;
     }
 
     /// The sidebar's mouse: the thread list takes its events (a click on a card opens the
@@ -219,6 +250,12 @@ impl View {
 
         if key.code == KeyCode::Esc && !list.modal() {
             self.sidebar.keys = false;
+            return Some(false);
+        }
+
+        // tab / shift+tab: on to the next region (the prompt, …)
+        if let Some(step) = tab_step(key.code).filter(|_| !list.modal()) {
+            self.cycle(step);
             return Some(false);
         }
 
@@ -268,6 +305,15 @@ fn flow_line(slot: Rect, area: Rect) -> Rect {
 
 /// ` title` on the 1st row of AREA, a solid band (0 rule). KEYS: the block below has the keys
 /// (accent).
+/// Tab: 1 region on, shift+tab: 1 back.
+fn tab_step(code: KeyCode) -> Option<isize> {
+    match code {
+        KeyCode::Tab => Some(1),
+        KeyCode::BackTab => Some(-1),
+        _ => None,
+    }
+}
+
 fn draw_title(frame: &mut Frame, area: Rect, title: &str, keys: bool) {
     let style = if keys { theme::accent_bold() } else { theme::muted() };
 

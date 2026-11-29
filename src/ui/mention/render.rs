@@ -3,9 +3,9 @@ use super::{
     cards, dropdown, order, theme, visible,
 };
 impl Mention {
-    /// Dropdown right above the `@` of TA (TA rendered this frame), inside BOUNDS. Below it when 0
-    /// room above. Replace mode: the 2nd dropdown beside it.
-    pub(crate) fn render(&mut self, frame: &mut Frame, input: &TextArea, agents: &[Agent], bounds: Rect) {
+    /// Dropdown above AVOID (the box of TA, TA rendered this frame) at the column of the `@`, inside
+    /// BOUNDS. Below the box when 0 room above. Replace mode: the 2nd dropdown beside it.
+    pub(crate) fn render(&mut self, frame: &mut Frame, input: &TextArea, agents: &[Agent], bounds: Rect, avoid: Rect) {
         self.rows.clear();
         self.sync(input);
 
@@ -29,20 +29,11 @@ impl Mention {
         let toggle = !self.replaceable.is_empty();
         let width = (grid.card_width + 3).max(if toggle { 22 } else { 16 });
 
+        // never over the box: the text typed so far stays in view
+        let (above, room, anchor) = dropdown::beside(bounds, avoid, cursor_pos.x, 5);
+
         // as tall as the cards need, cut to the room of the screen
-        let Some(area) = dropdown::place_max(
-            Rect {
-                x: cursor_pos.x,
-                y: cursor_pos.y,
-                width: 1,
-                height: 1,
-            },
-            width,
-            grid.height,
-            usize::from(bounds.height),
-            bounds,
-            true,
-        ) else {
+        let Some(area) = dropdown::place_max(anchor, width, grid.height, usize::from(room.height), room, above) else {
             return;
         };
 

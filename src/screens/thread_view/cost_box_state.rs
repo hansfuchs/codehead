@@ -1,8 +1,8 @@
 use super::{Instant, Rect};
 use crate::features::cost::Snap;
 
-/// The tokens box: its numbers, compact or expanded (a click, ctrl+. → c), the expanded box's
-/// scroll.
+/// The tokens box: its numbers, compact or expanded (a click, ctrl+. → c: its section takes more
+/// rows), the expanded box's scroll.
 pub(super) struct CostBox {
     pub(super) snap: Option<Snap>,
     pub(super) read_at: Instant,
@@ -10,8 +10,6 @@ pub(super) struct CostBox {
     pub(super) scroll: u16,
     /// The box as drawn: a click in it toggles.
     pub(super) rect: Rect,
-    /// Expanded: the compact box's place and the top it grows to, for the draw after the prompt.
-    pub(super) anchor: Option<(Rect, u16)>,
 }
 
 impl CostBox {
@@ -24,7 +22,6 @@ impl CostBox {
             expanded: false,
             scroll: 0,
             rect: Rect::default(),
-            anchor: None,
         }
     }
 

@@ -105,11 +105,9 @@ fn draw_merge_pane(view: &mut View, frame: &mut Frame<'_>, area: Rect, left: Opt
 }
 
 fn draw_mini_chat_rows(view: &mut View, frame: &mut Frame<'_>, area: Rect) -> Rect {
-    let rows = if view.mini_chat_state.mini_chat {
-        (area.height / 3).clamp(4, 14)
-    } else {
-        0
-    };
+    let open = view.mini_chat_state.open(view.layout.short());
+
+    let rows = if open { (area.height / 3).clamp(4, 14) } else { 0 };
 
     let title = Rect {
         y: area.bottom() - rows - 1,
@@ -122,7 +120,7 @@ fn draw_mini_chat_rows(view: &mut View, frame: &mut Frame<'_>, area: Rect) -> Re
         ..area
     };
 
-    let label = if view.mini_chat_state.mini_chat {
+    let label = if open {
         "▾ chat · t: fold "
     } else {
         "▸ chat · t: open "

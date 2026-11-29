@@ -19,6 +19,10 @@ pub(super) struct AgentState {
     pub(super) slots: std::cell::RefCell<Vec<(String, Rect)>>,
     /// The flow lines of the cards of the last draw (agent, its rect): a click opens its flow box.
     pub(super) flow_slots: std::cell::RefCell<Vec<(String, Rect)>>,
+    /// The cards of the last draw (agent, sprite + text): a click opens the agent's menu.
+    pub(super) cards: std::cell::RefCell<Vec<(String, Rect)>>,
+    /// The rows of the agent's menu as drawn (rect, row): a click runs the row.
+    pub(super) menu_rows: Vec<(Rect, usize)>,
     /// tab: the agents box has the keys (None: the prompt or a view).
     pub(super) agents_focus: Option<AgentsFocus>,
     /// The next sent message goes to this agent (a flow wait's reply), not the default.
@@ -41,6 +45,8 @@ impl AgentState {
             spawns: HashMap::new(),
             slots: std::cell::RefCell::new(Vec::new()),
             flow_slots: std::cell::RefCell::new(Vec::new()),
+            cards: std::cell::RefCell::new(Vec::new()),
+            menu_rows: Vec::new(),
             agents_focus: None,
             reply_to: None,
             menu_agents: Vec::new(),

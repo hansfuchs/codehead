@@ -381,7 +381,7 @@ fn with_view_context(view: &mut View, mut text: String) -> String {
         && let Some(context) = view.panes.changes.context()
     {
         text = format!("{text}\n\n{context}");
-        view.mini_chat_state.mini_chat = true;
+        view.mini_chat_state.pick = Some(true);
         view.panes.changes.took_context();
     }
 

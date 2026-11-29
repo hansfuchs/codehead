@@ -103,10 +103,21 @@ fn a_wide_chat_view_has_the_sidebar_and_0_header() {
         rows[threads + 5].contains("status") && rows[threads + 5].contains("shipped"),
         "{rows:#?}"
     );
-    assert!(rows[threads + 5].contains("0↑ · 6↓"), "{rows:#?}");
-    assert!(rows[threads + 6].contains("┌ here ─"), "{rows:#?}");
+    assert!(rows[threads + 5].contains("0↑ · 5↓"), "{rows:#?}");
+
+    // rows, not cards: 1 empty row between 2 threads, 0 rule, 0 side borders
+    // 1 empty row inside the list's top, then the 1st row's gap
     assert!(
-        rows[threads + 7].contains("title 0") && rows[threads + 11].contains("title 1"),
+        rows[threads + 6].chars().take(52).all(|symbol| symbol == ' ')
+            && rows[threads + 7].chars().take(52).all(|symbol| symbol == ' '),
+        "{rows:#?}"
+    );
+    assert!(
+        rows[threads + 10].chars().take(52).all(|symbol| symbol == ' ') && !rows[threads + 8].contains('│'),
+        "{rows:#?}"
+    );
+    assert!(
+        rows[threads + 8].contains("title 0") && rows[threads + 11].contains("title 1"),
         "{rows:#?}"
     );
     assert!(
@@ -387,4 +398,195 @@ fn every_part_of_the_screen_has_a_solid_background() {
 
     assert_eq!(buf[(40, 20)].bg, theme::pal().base);
     assert_eq!(buf[(180, 20)].bg, theme::section());
+}
+
+/// A short screen (under `SHORT_ROWS` rows) in the changes, merge and files views: the empty
+/// prompt and the checks box take 3 rows, the chat under the changes is folded. More rows or
+/// the chat view: as before.
+#[test]
+fn a_short_screen_gives_the_rows_of_the_prompt_and_the_chat_to_the_view() {
+    let mut view = view("shorttest-0000");
+
+    fail_checks(&mut view, &["cargo test"]);
+
+    for pane in [Pane::Changes, Pane::Merge, Pane::Files] {
+        view.set_pane(pane);
+        let rows = screen(&mut view, 120, 40);
+        let top = row_of(&rows, "┌ checks ");
+
+        assert_eq!(view.layout.input_rect.height, 1, "{pane:?}: {rows:#?}");
+        assert_eq!(top + 1, usize::from(view.layout.input_rect.y), "{rows:#?}");
+        assert!(
+            rows[top + 1].contains("✗ cargo test") && rows[top + 2].contains('└'),
+            "{rows:#?}"
+        );
+    }
+
+    view.set_pane(Pane::Changes);
+    let rows = screen(&mut view, 120, 40);
+
+    assert!(rows.iter().any(|row| row.contains("▸ chat · t: open")), "{rows:#?}");
+
+    // text in the prompt: its rows
+    view.prompt.input.set_text("1\n2\n3");
+    screen(&mut view, 120, 40);
+
+    assert_eq!(view.layout.input_rect.height, 3);
+
+    view.prompt.input.set_text("");
+
+    // the screen gets rows: the prompt of 5 rows, the chat open
+    let rows = screen(&mut view, 120, 70);
+
+    assert_eq!(view.layout.input_rect.height, 5, "{rows:#?}");
+    assert!(rows.iter().any(|row| row.contains("▾ chat · t: fold")), "{rows:#?}");
+
+    // short again, the chat view: its prompt stays
+    view.set_pane(Pane::Chat);
+    screen(&mut view, 120, 40);
+
+    assert_eq!(view.layout.input_rect.height, 5);
+
+    let _ = std::fs::remove_dir_all(crate::engine::store::thread_dir("shorttest-0000"));
+}
+
+#[test]
+fn the_expanded_tokens_box_of_the_sidebar_stays_on_the_screen() {
+    let mut view = view("side-cost");
+    let rows = screen(&mut view, 158, 85);
+
+    row_of(&rows, "tokens");
+    view.cost_box.expanded = true;
+
+    screen(&mut view, 158, 85);
+
+    assert!(view.cost_box.rect.bottom() <= 85, "{:?}", view.cost_box.rect);
+}
+
+/// The expanded tokens box of the sidebar: its section grows up (the thread list gives the
+/// rows), its last rows stay in their rows, 0 box over the chat.
+#[test]
+fn the_tokens_box_of_the_sidebar_grows_in_its_section_on_a_click() {
+    let mut view = view("side-cost-rows");
+    let rows = screen(&mut view, 158, 85);
+    let (compact, list) = (view.cost_box.rect, view.sidebar.list_rect());
+
+    assert_eq!(compact.bottom(), 84, "{compact:?}");
+    assert!(rows[84].chars().take(52).all(|cell| cell == ' '), "{}", rows[84]);
+
+    view.cost_box.expanded = true;
+
+    let rows = screen(&mut view, 158, 85);
+    let expanded = view.cost_box.rect;
+
+    assert_eq!((expanded.bottom(), expanded.width), (84, compact.width), "{expanded:?}");
+    assert!(expanded.height > compact.height, "{expanded:?}");
+    assert!(view.sidebar.list_rect().height < list.height, "the list gives the rows");
+    assert!(rows.iter().all(|row| !row.contains("click: close")), "{rows:#?}");
+}
+
+fn buffer(view: &mut View, width: u16, height: u16) -> ratatui::buffer::Buffer {
+    let mut term = Terminal::new(TestBackend::new(width, height)).unwrap();
+
+    term.draw(|frame| view.draw(frame)).unwrap();
+
+    term.backend().buffer().clone()
+}
+
+/// The thread in view: its title and status rows on the accent, the gap above them not.
+#[test]
+fn the_row_of_the_thread_in_view_is_on_the_accent() {
+    let mut view = view("side-here");
+    let rows = screen(&mut view, 140, 40);
+    let title = row_of(&rows, "title 0") as u16;
+    let drawn = buffer(&mut view, 140, 40);
+    let accent = theme::pal().accent;
+    let on_accent = |y: u16| (1..51).all(|x| drawn[(x, y)].bg == accent);
+
+    assert!(on_accent(title) && on_accent(title + 1), "{rows:#?}");
+    assert!(!on_accent(title - 1) && !on_accent(title + 2), "{rows:#?}");
+    assert_eq!(drawn[(4, title)].fg, theme::pal().on_accent);
+}
+
+/// shift+tab from the prompt: the thread list has the keys (↓ moves its cursor); tab: the
+/// prompt again.
+#[test]
+fn tab_walks_to_the_thread_list_and_back() {
+    let mut view = view("side-tab");
+    let press = |view: &mut View, code: KeyCode| view.key(KeyEvent::new(code, KeyModifiers::NONE));
+
+    screen(&mut view, 140, 40);
+
+    assert_eq!(view.region(), Region::Prompt);
+
+    press(&mut view, KeyCode::BackTab);
+
+    assert_eq!((view.sidebar.keys, view.region()), (true, Region::Threads));
+
+    press(&mut view, KeyCode::Down);
+
+    assert_eq!(view.sidebar.list.as_ref().unwrap().cursor, 1);
+
+    press(&mut view, KeyCode::Tab);
+
+    assert_eq!((view.sidebar.keys, view.region()), (false, Region::Prompt));
+
+    // a narrow screen: 0 sidebar, 0 such region
+    screen(&mut view, 80, 40);
+
+    assert!(!view.regions().contains(&Region::Threads));
+}
+
+#[test]
+fn a_click_on_an_agent_of_the_sidebar_opens_its_menu_right_above_its_name() {
+    let mut view = view("sidebartest-0009");
+
+    view.agents.roster.push(crate::domain::agents::Agent {
+        name: "kit".into(),
+        harness: "claude".into(),
+        ..Default::default()
+    });
+    let rows = screen(&mut view, 140, 40);
+    let name = row_of(&rows, "zed");
+    let column = rows[name]
+        .find("zed")
+        .map(|at| rows[name][..at].chars().count())
+        .unwrap();
+
+    click(&mut view, 3, name + 1);
+    let rows = screen(&mut view, 140, 40);
+
+    assert_eq!(view.region(), Region::Agents);
+
+    // the menu: in the sidebar's columns, its bottom border on the row above the name
+    let top = row_of(&rows, "@zed");
+    let left = rows[top].chars().position(|character| character == '┌').unwrap();
+
+    assert_eq!(left, column, "{rows:#?}");
+    assert_eq!(rows[name - 1].chars().nth(column), Some('└'), "{rows:#?}");
+    assert!(rows[top + 2].contains("remove"), "{rows:#?}");
+
+    // a click on a row runs it: replace with … opens the picker
+    click(&mut view, left as u16 + 3, top + 3);
+    let rows = screen(&mut view, 140, 40);
+
+    assert!(rows.iter().any(|row| row.contains("replace @zed with")), "{rows:#?}");
+
+    // a click on the card again: closed
+    click(&mut view, 3, name + 1);
+
+    assert_eq!(view.region(), Region::Prompt);
+}
+
+#[test]
+fn a_click_out_of_the_menu_of_an_agent_closes_it() {
+    let mut view = view("sidebartest-0010");
+    let rows = screen(&mut view, 140, 40);
+    let name = row_of(&rows, "ada");
+
+    click(&mut view, 3, name);
+    screen(&mut view, 140, 40);
+    click(&mut view, 100, 20);
+
+    assert!(view.agents.agents_focus.is_none());
 }

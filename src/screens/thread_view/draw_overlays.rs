@@ -10,6 +10,8 @@ impl View {
     ) {
         // dropdowns over everything, then the menu
         if self.menu.is_none() {
+            // the agent's menu: at its card, in the sidebar too (the screen, not the chat column)
+            self.draw_agents_menu(frame, frame.area());
             self.draw_prompt_dropdowns(frame, area, cwd_rect, comp_cmds);
         }
 
@@ -19,8 +21,9 @@ impl View {
 
         let place = self.ctx_place();
 
+        // above its trigger, where that is: the trigger can be in the sidebar
         if let Some(ctx) = self.ctx.as_mut() {
-            ctx.render(frame, place, area);
+            ctx.render(frame, place, frame.area());
         }
 
         if self.menu.is_some() {
@@ -53,10 +56,13 @@ impl View {
     ) {
         let shell = self.shell_mode();
 
-        self.draw_agents_menu(frame, area);
-        self.prompt
-            .mention
-            .render(frame, &self.prompt.input, &self.agents.roster, area);
+        self.prompt.mention.render(
+            frame,
+            &self.prompt.input,
+            &self.agents.roster,
+            area,
+            self.layout.input_rect,
+        );
         self.prompt.hist.render(frame, area, self.layout.input_rect);
         self.prompt
             .command

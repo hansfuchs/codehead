@@ -57,6 +57,7 @@ impl View {
         if area.height == 0 {
             self.agents.slots.borrow_mut().clear();
             self.agents.flow_slots.borrow_mut().clear();
+            self.agents.cards.borrow_mut().clear();
             return;
         }
 
@@ -86,6 +87,7 @@ impl View {
             x: area.x + 2,
             slots: Vec::new(),
             flow_slots: Vec::new(),
+            cards: Vec::new(),
         };
         let _ = cards
             .into_iter()
@@ -94,6 +96,7 @@ impl View {
 
         *self.agents.slots.borrow_mut() = layout.slots;
         *self.agents.flow_slots.borrow_mut() = layout.flow_slots;
+        *self.agents.cards.borrow_mut() = layout.cards;
     }
 
     /// Who gets a message now: the @named agents of the input, else the lead.
@@ -130,6 +133,7 @@ struct HeaderLayout {
     x: u16,
     slots: Vec<(String, Rect)>,
     flow_slots: Vec<(String, Rect)>,
+    cards: Vec<(String, Rect)>,
 }
 impl HeaderLayout {
     fn draw(&mut self, frame: &mut Frame, view: &View, card: Card, name: &str) -> ControlFlow<()> {
@@ -138,6 +142,11 @@ impl HeaderLayout {
         }
 
         let status = view.avatar_status(name);
+        let rect = Rect {
+            x: self.x,
+            width: card.width - 4,
+            ..self.rows
+        };
 
         frame.render_widget(
             Paragraph::new(crate::ui::sprites::lines_as(
@@ -146,12 +155,9 @@ impl HeaderLayout {
                 status,
                 card.side,
             )),
-            Rect {
-                x: self.x,
-                width: card.width - 4,
-                ..self.rows
-            },
+            rect,
         );
+        self.cards.push((name.to_string(), rect));
         self.slots.push((
             name.to_string(),
             Rect {

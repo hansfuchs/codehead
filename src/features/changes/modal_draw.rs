@@ -204,7 +204,9 @@ fn comment(frame: &mut Frame, area: Rect, modal: &mut Modal, modal_draw: &mut Mo
     };
 
     text.render(frame, text_rect, !*on_level);
-    modal_draw.mention.render(frame, text, modal_draw.agents, area);
+    modal_draw
+        .mention
+        .render(frame, text, modal_draw.agents, area, text_rect);
     comment_buttons(frame, target, inner, modal_draw);
 }
 

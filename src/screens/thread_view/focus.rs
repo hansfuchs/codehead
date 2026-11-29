@@ -8,6 +8,7 @@ impl View {
         self.ide.ide_pick = None;
         self.agents.agents_focus = None;
         self.find.focus = false;
+        self.sidebar.keys = false;
         self.flowbars
             .iter_mut()
             .for_each(crate::features::flows::flow_bar::FlowBar::close);
@@ -33,6 +34,7 @@ impl View {
             ..Default::default()
         });
         self.find.focus = false;
+        self.sidebar.keys = false;
         self.flowbars
             .iter_mut()
             .for_each(crate::features::flows::flow_bar::FlowBar::close);
@@ -62,12 +64,18 @@ impl View {
             regions.push(Region::Agents);
         }
 
+        if self.sidebar.has_list() {
+            regions.push(Region::Threads);
+        }
+
         regions
     }
 
     /// The region with the keys.
     pub(super) fn region(&self) -> Region {
-        if self.agents.agents_focus.is_some() {
+        if self.sidebar.keys && self.sidebar.has_list() {
+            Region::Threads
+        } else if self.agents.agents_focus.is_some() {
             Region::Agents
         } else if self.ask.focus && !self.thread.asks.is_empty() {
             Region::Ask
@@ -84,13 +92,14 @@ impl View {
         self.ask.focus = false;
         self.checkout_state.repo_focus = false;
         self.find.focus = false;
+        self.sidebar.keys = region == Region::Threads;
         self.flowbars
             .iter_mut()
             .for_each(crate::features::flows::flow_bar::FlowBar::close);
         let side = self.panes.pane != Pane::Chat;
 
         match region {
-            Region::Prompt => self.panes.prompt_focus = side,
+            Region::Prompt | Region::Threads => self.panes.prompt_focus = side,
             Region::View | Region::Panel => {
                 focus_view_region(self, region);
             }
