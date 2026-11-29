@@ -1,7 +1,7 @@
 use super::{
     ARCHIVE_FIRST, ARCHIVE_MS, Arc, BATCHES, Co, DAY_MS, Duration, FETCH_EVERY, HashMap, HashSet, IDLE_AT, In, Instant,
-    LANDS, Land, Ordering, Path, PathBuf, READ_US, Receiver, RecvTimeoutError, Refs, Seen, Topic, Worker, bus,
-    cache_path, canon, dirty_count, fetch, git, idle_kind, prs_of, refs, set, store, task_branch, thread, unset,
+    LANDS, Land, MainRead, Ordering, Path, PathBuf, READ_US, Receiver, RecvTimeoutError, Refs, Seen, Topic, Worker,
+    bus, cache_path, canon, dirty_count, fetch, git, idle_kind, prs_of, refs, set, store, task_branch, thread, unset,
     with_prs,
 };
 
@@ -264,6 +264,8 @@ fn read_co(dir: &str, full: bool, worker: &mut Worker) {
     if !full && let Some(co) = worker.cos.get_mut(dir) {
         if co.branch.is_some() {
             co.dirty = dirty_count(path);
+        } else if co.plain == Land::Main {
+            co.main.dirty = super::landed_main::dirty_times(&co.top);
         }
 
         return;
@@ -282,6 +284,12 @@ fn read_co(dir: &str, full: bool, worker: &mut Worker) {
         None => (0, Refs::NoCode),
     };
 
+    let main = if plain == Land::Main {
+        MainRead::of(&top)
+    } else {
+        MainRead::default()
+    };
+
     worker.cos.insert(
         dir.to_string(),
         Co {
@@ -293,6 +301,7 @@ fn read_co(dir: &str, full: bool, worker: &mut Worker) {
             def,
             dirty,
             refs,
+            main,
         },
     );
 
@@ -315,12 +324,25 @@ fn land(id: &str, worker: &Worker) -> Option<Land> {
         .into_iter()
         .filter_map(|dir| worker.cos.get(&dir).cloned())
         .map(|co| match &co.branch {
-            None => co.plain.clone(),
+            None => plain_land(&co, id, thread),
             Some(_) if co.dirty > 0 => Land::Dirty(co.dirty),
             Some(branch) => with_prs(&co.refs, branch, &prs),
         });
 
     Some(lands.min_by_key(Land::rank).unwrap_or(Land::NoCode))
+}
+
+/// The state of thread ID on checkout CO with 0 task branch: 0 code; on main, or landed there.
+fn plain_land(co: &Co, id: &str, thread: &store::Thread) -> Land {
+    if co.plain != Land::Main {
+        return co.plain.clone();
+    }
+
+    let activity = crate::domain::thread_card::last_item(id)
+        .unwrap_or(0)
+        .max(thread.updated);
+
+    co.main.land(thread.created, activity)
 }
 
 /// Fetch each repo of the threads whose last fetch is older than `FETCH_EVERY` (1 at a time per

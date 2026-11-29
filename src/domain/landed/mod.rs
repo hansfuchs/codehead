@@ -2,9 +2,10 @@
 //! unmerged, PR open) or 0 work left (shipped: landed, abandoned, 0 code). The thread lists put
 //! open threads and shipped threads in 2 sections; shipped ones are ready to archive.
 //!
-//! 1 state per checkout, the worst wins. A checkout on the default branch (main / master): on
-//! main, never shipped (0 branch to tell landed work from open work: the owner archives it, or
-//! stale after 3 idle days). A dir without git: 0 code. A branch landed when its content is
+//! 1 state per checkout, the worst wins. A checkout on the default branch (main / master): 0
+//! branch tells landed work from open work. A thread there landed when a commit came after its
+//! start and 0 file that changed in its time is uncommitted (`landed_main`); until then on main
+//! (the owner archives it, or stale after 3 idle days). A dir without git: 0 code. A branch landed when its content is
 //! in `origin/<default>` or the local `<default>` (a local merge): ancestor, same patches
 //! (`git cherry`: rebase merges), or a merge that changes 0 (`git merge-tree`: squash merges).
 //! A new branch (0 commit since its creation) counts as 0 code too. 0 code: shipped only when
@@ -78,7 +79,7 @@ pub(crate) enum Land {
     /// 0 task branch (0 git) or a new branch without a commit. Shipped only when every agent
     /// reported done (`Card::shipped`).
     NoCode,
-    /// A checkout on the default branch: never shipped (the owner archives it).
+    /// A checkout on the default branch, its work not (all) in a commit yet.
     Main,
 }
 
@@ -364,6 +365,8 @@ struct Co {
     def: Option<String>,
     dirty: usize,
     refs: Refs,
+    /// PLAIN on main: its HEAD, its uncommitted files.
+    main: MainRead,
 }
 
 impl Co {
@@ -409,5 +412,8 @@ mod tests;
 
 mod landed_repository;
 pub(crate) use landed_repository::*;
+
+mod landed_main;
+use landed_main::MainRead;
 
 mod landed_worker;
