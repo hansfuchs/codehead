@@ -6,6 +6,7 @@ pub(crate) mod avatar;
 pub(crate) mod cards;
 pub(crate) mod code;
 pub(crate) mod context_menu;
+pub(crate) mod date_picker;
 pub(crate) mod diff_paint;
 pub(crate) mod dissolve;
 pub(crate) mod dropdown;

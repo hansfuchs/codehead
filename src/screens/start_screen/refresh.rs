@@ -168,6 +168,8 @@ impl App {
 
         poll_models(self, &mut dirty);
 
+        dirty |= self.poll_issues();
+
         // the menu animates (working waves) and reads in the background; the > dropdown reads too
         dirty || self.overlays.menu.is_some() || self.compose.command.busy()
     }

@@ -98,7 +98,7 @@ fn context_items(view: &mut View) -> Option<(String, Vec<crate::ui::context_menu
 
 fn prompt_context(view: &View) -> (String, Vec<crate::ui::context_menu::Item<Ctx>>) {
     use crate::ui::context_menu::Item;
-    let mut items = Vec::new();
+    let mut items = view.issue_items();
 
     if view.shell_mode() {
         items.push(Item::new("search the shell history", "", Ctx::Hist));

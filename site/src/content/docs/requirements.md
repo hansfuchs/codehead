@@ -79,3 +79,5 @@ A missing tool shows as a `system` notification (`ctrl+n`).
   run on the default agent's harness, or on Ollama, LM Studio, vLLM or llama.cpp.
 - **gh**, logged in: pull requests and CI in the changes view (`O`, `F`, `M`); the install
   script checks each release's build provenance with it too.
+- **glab**, logged in: the GitLab merge requests in the pull request list of the merge tab (the
+  PR view itself reads GitHub; a merge request opens in the browser).

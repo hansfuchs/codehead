@@ -17,6 +17,13 @@ fn dispatch_key(menu: &mut Menu, key: KeyEvent) -> Action {
         return menu.list_out(out);
     }
 
+    // the PR list's date picker: every key is its own (esc closes it, not the menu)
+    if menu.tab == Tab::Merge && menu.prs.picking() {
+        menu.prs.key(key);
+
+        return Action::None;
+    }
+
     // tab / shift+tab: the next / previous menu tab, from every level; a tab with a tab group
     // (threads: repos + views, merge: states): ←→ move in the group; the other tabs: ←→
     // switch them too; ctrl+←→: the filter's word jumps
@@ -54,7 +61,7 @@ fn dispatch_key(menu: &mut Menu, key: KeyEvent) -> Action {
         Tab::Threads => Action::None,
         Tab::Search => menu.search_key(key),
         Tab::Merge => match menu.prs.key(key) {
-            crate::screens::merge::pr_list::Pick::Open(entry) => Action::Pr(entry),
+            crate::screens::merge::pr_list::Pick::Open(entry) => Action::Pr(*entry),
             _ => Action::None,
         },
     }

@@ -1,10 +1,11 @@
-//! The owner's pull requests (every repo, every state), grouped by repo (the repo of the newest
-//! PR first), newest first in a repo: the start screen's merge tab and the menu's. Each PR with
-//! its thread, if one has it: a checkout of the thread on the PR's branch, or the PR among the
-//! thread's PRs the merge tab found (`<data>/prs/threads.json`).
+//! The pull requests of the owner's accounts (GitHub, GitLab): their own, the ones that involve
+//! them, the ones of the repos of their account and orgs. 1 flat list, the latest activity first,
+//! under the filter lines (`filter_bar.rs`): the start screen's merge tab and the menu's. Each PR
+//! with its thread, if one has it: a checkout of the thread on the PR's branch, or the PR among
+//! the thread's PRs the merge tab found (`<data>/prs/threads.json`).
 //!
-//! Read in the background: the last list from `<data>/prs/mine.json` at once, GitHub again when
-//! it is older than 2 min (r: now, 3 s apart).
+//! Read in the background: the last list from `<data>/prs/all.json` at once, the providers again
+//! when it is older than 2 min (r: now, 3 s apart).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -17,7 +18,7 @@ use ratatui::layout::{Position, Rect};
 use ratatui::style::Color;
 use serde_json::{Value, json};
 
-use crate::infra::gh::{self, Item, PrRef, State};
+use crate::infra::gh::{self, Item, Provider, State};
 use crate::ui::theme;
 
 const STALE: Duration = Duration::from_secs(120);
@@ -41,56 +42,17 @@ pub(crate) struct Entry {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Pick {
     None,
-    Open(Entry),
+    Open(Box<Entry>),
     Toast(String),
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Filter {
-    #[default]
-    Open,
-    Merged,
-    Closed,
-    All,
-}
-
-impl Filter {
-    /// The state tabs, in order.
-    const ALL: [Filter; 4] = [Filter::Open, Filter::Merged, Filter::Closed, Filter::All];
-
-    fn keeps(self, state: State) -> bool {
-        match self {
-            Filter::All => true,
-            Filter::Open => matches!(state, State::Open | State::Draft),
-            Filter::Merged => state == State::Merged,
-            Filter::Closed => state == State::Closed,
-        }
-    }
-
-    fn label(self) -> &'static str {
-        match self {
-            Filter::All => "all",
-            Filter::Open => "open",
-            Filter::Merged => "merged",
-            Filter::Closed => "closed",
-        }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-enum RowKind {
-    Repo(String, usize),
-    Pr(usize),
 }
 
 #[derive(Default)]
 pub(crate) struct PrList {
     entries: Vec<Entry>,
+    meta: Meta,
     read: ReadState,
-    filter: Filter,
-    /// The state tabs (←→): open, merged, closed, all.
-    tabs: crate::ui::tab_group::TabGroup,
-    /// Index into the PR rows (headers skipped).
+    bar: FilterBar,
+    /// Index into the PR rows.
     cursor: usize,
     offset: usize,
     /// The view follows the cursor (a key moved it); a mouse scroll frees the view.
@@ -99,22 +61,35 @@ pub(crate) struct PrList {
     /// Data version: up with each read that brings new PRs (the list dissolves in).
     version: u64,
     fx: crate::ui::dissolve::Dissolve,
+    /// The list as a sidebar left of the open PR (the host sets it): 2 rows per PR, 1 click opens.
+    pub(crate) narrow: bool,
+    /// The PR the host shows next to the list: its rows have a mark.
+    pub(crate) opened: Option<gh::PrRef>,
 }
+
+/// A read of the providers: the PRs and who reads them. Err: 0 provider answered.
+type Read = Result<(Vec<Entry>, Meta), String>;
 
 #[derive(Default)]
 struct ReadState {
-    receiver: Option<Receiver<Result<Vec<Entry>, String>>>,
+    receiver: Option<Receiver<Read>>,
     at: Option<Instant>,
     cached: bool,
+    /// The filter picks came from the disk: each new pick goes back there.
+    stored: bool,
     error: Option<String>,
 }
 
 impl PrList {
-    /// Tests: ENTRIES as read.
+    /// Tests: ENTRIES as read by the viewer `me`.
     #[cfg(test)]
     pub(crate) fn with(entries: Vec<Entry>) -> PrList {
         PrList {
             entries,
+            meta: Meta {
+                me: vec!["me".into()],
+                ..Meta::default()
+            },
             read: ReadState {
                 at: Some(Instant::now()),
                 cached: true,
@@ -128,7 +103,9 @@ impl PrList {
     pub(crate) fn ensure(&mut self) {
         if !self.read.cached && !cfg!(test) {
             self.read.cached = true;
-            self.entries = cached();
+            (self.entries, self.meta) = cached();
+            self.bar.picked = saved_filters();
+            self.read.stored = true;
         }
 
         if self.read.receiver.is_none() && self.read.at.is_none_or(|at| at.elapsed() > STALE) {
@@ -162,19 +139,49 @@ impl PrList {
         poll_entries(self)
     }
 
-    /// The rows: per repo (the newest PR's repo first) a head, its PRs newest first.
-    fn layout(&self) -> (Vec<RowKind>, Vec<usize>) {
-        layout_rows(self)
+    /// The PRs the filters keep, the latest activity first (indexes into the entries).
+    fn shown(&self) -> Vec<usize> {
+        let mut shown: Vec<usize> = (0..self.entries.len())
+            .filter(|&i| self.bar.picked.keeps(&self.entries[i].item, &self.meta))
+            .collect();
+
+        shown.sort_by_key(|&i| std::cmp::Reverse(self.entries[i].item.updated));
+
+        shown
     }
 
-    /// The cursor on the 1st PR (↑ leaves the list).
+    /// The PR of the cursor's row, if the PR view can show it (GitHub).
+    pub(crate) fn picked(&self) -> Option<gh::PrRef> {
+        let shown = self.shown();
+        let item = &self.entries[*shown.get(self.cursor.min(shown.len().saturating_sub(1)))?].item;
+
+        (item.provider == Provider::GitHub).then(|| item.pr.clone())
+    }
+
+    /// The 1st filter line has the keys (↑ leaves the list).
     pub(crate) fn at_top(&self) -> bool {
-        self.cursor == 0
+        self.bar.line == Some(0)
     }
 
-    /// AT on a state tab (last draw).
-    pub(crate) fn tab_at(&self, at: Position) -> bool {
-        self.tabs.hit(at)
+    /// The date picker of the line `updated` is open: every key is its own (esc too).
+    pub(crate) fn picking(&self) -> bool {
+        self.bar.window.picking()
+    }
+
+    /// The PR rows get the keys (the host's tab row hands them over, as the threads list: the
+    /// list first, ↑ from its 1st row reaches the filter lines).
+    pub(crate) fn focus_rows(&mut self) {
+        self.bar.line = None;
+    }
+
+    /// The filters changed: the list from its top, the picks kept for the next start.
+    fn refilter(&mut self) {
+        self.cursor = 0;
+        self.offset = 0;
+
+        if self.read.stored {
+            save_filters(&self.bar.picked);
+        }
     }
 
     pub(crate) fn key(&mut self, key: KeyEvent) -> Pick {
@@ -185,26 +192,19 @@ impl PrList {
         handle_mouse(self, event)
     }
 
-    /// The list in AREA: the cache at once, a read's new PRs dissolve in. ←→ and ↑↓ both act
-    /// here: the row is the cursor (the pill), the state tab the current one (underlined).
+    /// The list in AREA: the cache at once, a read's new PRs dissolve in. FOCUSED: the list has
+    /// the keys (a filter line or the PR rows).
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
-        self.draw_levels(frame, area, false, focused);
-    }
-
-    /// The list in AREA, `TABS_ON`: the state tabs have the keys, `ROWS_ON`: the PR rows have them.
-    pub(crate) fn draw_levels(&mut self, frame: &mut Frame, area: Rect, tabs_on: bool, rows_on: bool) {
-        self.draw_now(frame, area, tabs_on, rows_on);
+        draw_now(self, frame, area, focused);
+        let head = head_rows(self);
         let list = Rect {
-            y: area.y + 3,
-            height: area.height.saturating_sub(3),
+            y: area.y + head,
+            height: area.height.saturating_sub(head),
             ..area
         };
 
         self.fx.apply(frame, list, self.version);
-    }
-
-    fn draw_now(&mut self, frame: &mut Frame, area: Rect, tabs_on: bool, focused: bool) {
-        draw_now(self, frame, area, tabs_on, focused);
+        self.bar.window.draw_picker(frame, area);
     }
 }
 
@@ -233,12 +233,13 @@ fn poll_entries(list: &mut PrList) -> bool {
     list.read.receiver = None;
 
     match result {
-        Ok(entries) => {
+        Ok((entries, meta)) => {
             if entries != list.entries {
                 list.version += 1;
             }
 
             list.entries = entries;
+            list.meta = meta;
             list.read.error = None;
         }
         Err(error) => list.read.error = Some(error),
@@ -247,79 +248,76 @@ fn poll_entries(list: &mut PrList) -> bool {
     true
 }
 
-fn layout_rows(list: &PrList) -> (Vec<RowKind>, Vec<usize>) {
-    let mut repos: Vec<(String, u64)> = Vec::new();
-
-    for entry in list
-        .entries
-        .iter()
-        .filter(|candidate| list.filter.keeps(candidate.item.state))
-    {
-        match repos.iter_mut().find(|group| group.0 == entry.item.pr.repo) {
-            Some(existing_repo) => existing_repo.1 = existing_repo.1.max(entry.item.created),
-            None => repos.push((entry.item.pr.repo.clone(), entry.item.created)),
-        }
-    }
-
-    repos.sort_by(|left, right| right.1.cmp(&left.1).then_with(|| left.0.cmp(&right.0)));
-    let mut rows = Vec::new();
-    let mut prs = Vec::new();
-
-    for (repo, _) in repos {
-        let mut repo_prs: Vec<usize> = (0..list.entries.len())
-            .filter(|&i| list.entries[i].item.pr.repo == repo && list.filter.keeps(list.entries[i].item.state))
-            .collect();
-
-        repo_prs.sort_by(|&left, &right| list.entries[right].item.created.cmp(&list.entries[left].item.created));
-
-        rows.push(RowKind::Repo(repo, repo_prs.len()));
-
-        for i in repo_prs {
-            rows.push(RowKind::Pr(i));
-            prs.push(i);
-        }
-    }
-
-    (rows, prs)
-}
-
 fn handle_key(list: &mut PrList, key: KeyEvent) -> Pick {
-    let (_, prs) = list.layout();
-    let count = prs.len();
-
     list.free = false;
 
-    match key.code {
-        KeyCode::Up | KeyCode::Char('k') => list.cursor = list.cursor.saturating_sub(1),
-        KeyCode::Down | KeyCode::Char('j') => {
-            list.cursor = (list.cursor + 1).min(count.saturating_sub(1));
+    if list.picking() {
+        if list.bar.window.key(key, &mut list.bar.picked) {
+            list.refilter();
         }
-        KeyCode::PageUp => list.cursor = list.cursor.saturating_sub(10),
-        KeyCode::PageDown => list.cursor = (list.cursor + 10).min(count.saturating_sub(1)),
-        KeyCode::Home | KeyCode::Char('g') => list.cursor = 0,
-        KeyCode::End | KeyCode::Char('G') => list.cursor = count.saturating_sub(1),
-        KeyCode::Left | KeyCode::Right => {
-            list.tabs.i = Filter::ALL
-                .iter()
-                .position(|filter| *filter == list.filter)
-                .unwrap_or(0);
-            list.tabs
-                .step(if key.code == KeyCode::Right { 1 } else { -1 }, Filter::ALL.len());
-            list.filter = Filter::ALL[list.tabs.i];
-            list.cursor = 0;
-            list.offset = 0;
-        }
-        KeyCode::Char('r') => {
-            if list.read.receiver.is_some() || list.read.at.is_some_and(|at| at.elapsed() < MIN_MANUAL) {
-                return Pick::Toast("pull requests: a read on its way".into());
-            }
 
-            list.start();
-            return Pick::Toast("pull requests: reading GitHub".into());
+        return Pick::None;
+    }
+
+    match key.code {
+        KeyCode::Left | KeyCode::Right => {
+            let delta = if key.code == KeyCode::Right { 1 } else { -1 };
+
+            if list.bar.step(delta, &list.entries, &list.meta) {
+                list.refilter();
+            }
         }
+        KeyCode::Char('r') => return read_again(list),
+        _ if list.bar.line.is_some() => filter_line_key(list, key),
+        _ => return rows_key(list, key),
+    }
+
+    Pick::None
+}
+
+fn read_again(list: &mut PrList) -> Pick {
+    if list.read.receiver.is_some() || list.read.at.is_some_and(|at| at.elapsed() < MIN_MANUAL) {
+        return Pick::Toast("pull requests: a read on its way".into());
+    }
+
+    list.start();
+
+    Pick::Toast("pull requests: reading".into())
+}
+
+fn filter_line_key(list: &mut PrList, key: KeyEvent) {
+    match key.code {
+        KeyCode::Up | KeyCode::Char('k') => list.bar.up(),
+        KeyCode::Down | KeyCode::Char('j') => list.bar.down(&list.meta),
+        KeyCode::Enter if list.bar.on_window(&list.meta) => list.bar.window.open(&list.bar.picked),
+        KeyCode::Enter => list.bar.line = None,
+        KeyCode::Backspace | KeyCode::Delete if list.bar.on_window(&list.meta) => clear_day(list),
+        _ => {}
+    }
+}
+
+/// Backspace on a date field: 0 day there.
+fn clear_day(list: &mut PrList) {
+    if list.bar.window.clear(&mut list.bar.picked) {
+        list.refilter();
+    }
+}
+
+fn rows_key(list: &mut PrList, key: KeyEvent) -> Pick {
+    let shown = list.shown();
+    let bottom = shown.len().saturating_sub(1);
+
+    match key.code {
+        KeyCode::Up | KeyCode::Char('k') if list.cursor == 0 => list.bar.enter_from_below(&list.meta),
+        KeyCode::Up | KeyCode::Char('k') => list.cursor -= 1,
+        KeyCode::Down | KeyCode::Char('j') => list.cursor = (list.cursor + 1).min(bottom),
+        KeyCode::PageUp => list.cursor = list.cursor.saturating_sub(10),
+        KeyCode::PageDown => list.cursor = (list.cursor + 10).min(bottom),
+        KeyCode::Home | KeyCode::Char('g') => list.cursor = 0,
+        KeyCode::End | KeyCode::Char('G') => list.cursor = bottom,
         KeyCode::Enter => {
-            if let Some(entry) = prs.get(list.cursor).map(|&i| list.entries[i].clone()) {
-                return Pick::Open(entry);
+            if let Some(entry) = shown.get(list.cursor).map(|&i| list.entries[i].clone()) {
+                return open(entry);
             }
         }
         _ => {}
@@ -328,11 +326,32 @@ fn handle_key(list: &mut PrList, key: KeyEvent) -> Pick {
     Pick::None
 }
 
+/// The PR view reads GitHub: a GitLab merge request opens in the browser.
+fn open(entry: Entry) -> Pick {
+    if entry.item.provider == Provider::GitHub {
+        return Pick::Open(Box::new(entry));
+    }
+
+    if crate::infra::browser::open_url(&entry.item.url) {
+        Pick::Toast("GitLab: the merge request opens in the browser".into())
+    } else {
+        Pick::Toast("GitLab: 0 URL to open".into())
+    }
+}
+
 fn handle_mouse(list: &mut PrList, event: MouseEvent) -> Pick {
     let at = Position {
         x: event.column,
         y: event.row,
     };
+
+    if list.picking() {
+        if list.bar.window.mouse(event, &mut list.bar.picked) {
+            list.refilter();
+        }
+
+        return Pick::None;
+    }
 
     match event.kind {
         MouseEventKind::ScrollDown => {
@@ -351,30 +370,42 @@ fn handle_mouse(list: &mut PrList, event: MouseEvent) -> Pick {
 }
 
 fn click_list(list: &mut PrList, at: Position) -> Pick {
-    if list.tabs.click(at) {
-        list.filter = Filter::ALL[list.tabs.i.min(Filter::ALL.len() - 1)];
-        list.cursor = 0;
-        list.offset = 0;
+    let before = list.bar.picked.clone();
+
+    if list.bar.click(at, &list.entries, &list.meta) {
+        // a click on a date field opens its picker: 0 new pick, the list stays where it is
+        if list.bar.picked != before {
+            list.refilter();
+        }
+
         return Pick::None;
     }
 
     if let Some(&(_, row_index)) = list.rows.iter().find(|(area, _)| area.contains(at)) {
-        list.free = true;
+        let again = list.bar.line.is_none() && list.cursor == row_index;
 
-        if list.cursor == row_index {
+        list.free = true;
+        list.bar.line = None;
+        list.cursor = row_index;
+
+        if list.narrow || again {
             return list.key(KeyEvent::from(KeyCode::Enter));
         }
-
-        list.cursor = row_index;
     }
 
     Pick::None
 }
 
 mod drawing;
-use drawing::draw_now;
+use drawing::{draw_now, head_rows};
+
+mod filter_bar;
+use filter_bar::FilterBar;
+
+mod filters;
+pub(crate) use filters::Meta;
 
 mod store;
-use store::{cached, load};
-#[cfg(test)]
-use store::{item_json, item_of};
+use store::{cached, load, save_filters, saved_filters};
+
+mod window;

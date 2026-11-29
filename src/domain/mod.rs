@@ -2,6 +2,7 @@
 
 pub(crate) mod agents;
 pub(crate) mod handoff;
+pub(crate) mod issues;
 pub(crate) mod landed;
 pub(crate) mod lineage;
 pub(crate) mod notes;

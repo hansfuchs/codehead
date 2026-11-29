@@ -77,12 +77,11 @@ pub(crate) struct Item {
     pub section: &'static str,
 }
 
-/// Where the keys go: the tab bar, the tab group of the tab (merge), the list. The threads tab:
-/// Bar, else its thread list's own focus.
+/// Where the keys go: the tab bar, the tab's content. The threads tab: Bar, else its thread
+/// list's own focus. The merge tab: its PR list's own focus (a filter line, the PR rows).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Level {
     Bar,
-    Group,
     Body,
 }
 
@@ -273,12 +272,11 @@ impl Menu {
     }
 
     /// Tab (BACK: shift+tab): the next / previous region of the tab: the bar, its groups
-    /// (threads: repos, projects, views, status; merge: states), its list.
+    /// (threads: repos, projects, views, status), its list.
     fn cycle(&mut self, back: bool) {
         #[derive(Clone, Copy, PartialEq)]
         enum Region {
             Bar,
-            Group,
             Repos,
             Projects,
             Views,
@@ -302,13 +300,11 @@ impl Menu {
                 Region::Views,
                 Region::Body,
             ],
-            Tab::Merge => &[Region::Bar, Region::Group, Region::Body],
             _ => &[Region::Bar, Region::Body],
         };
 
         let now = match (self.level, self.tab) {
             (Level::Bar, _) => Region::Bar,
-            (Level::Group, _) => Region::Group,
             (Level::Body, Tab::Threads) => match self.list.focus {
                 thread_list::Focus::Repos => Region::Repos,
                 thread_list::Focus::Projects => Region::Projects,
@@ -324,7 +320,6 @@ impl Menu {
 
         self.level = match to {
             Region::Bar => Level::Bar,
-            Region::Group => Level::Group,
             _ => Level::Body,
         };
 
@@ -338,7 +333,7 @@ impl Menu {
         }
     }
 
-    /// The tab has a tab group (threads: repos + views, merge: states).
+    /// ←→ belong to the tab's content (threads: repos + views, merge: the filter lines).
     fn grouped(&self) -> bool {
         matches!(self.tab, Tab::Threads | Tab::Merge)
     }

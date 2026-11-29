@@ -1,4 +1,4 @@
-use super::{Act, Edit, KeyCode, KeyEvent, KeyModifiers, Kind, Menu, Merge, Op, Outcome, Stop, Sub, TextArea, twice};
+use super::{Act, Edit, KeyCode, KeyEvent, KeyModifiers, Kind, Menu, Merge, Op, Outcome, Stop, TextArea, twice};
 use super::{EditState, PendingAct, Pr, resolve_pending};
 
 impl Merge {
@@ -32,11 +32,7 @@ fn dispatch_bar_key(merge: &mut Merge, stop: Stop, key: KeyEvent) -> Act {
             return act;
         }
         (Stop::Subs, KeyCode::Left | KeyCode::Right) => {
-            let act = merge.set_sub(if key.code == KeyCode::Right {
-                Sub::Changes
-            } else {
-                Sub::Overview
-            });
+            let act = merge.step_sub(if key.code == KeyCode::Right { 1 } else { -1 });
 
             to(merge, Some(Stop::Subs));
             return act;
@@ -109,6 +105,7 @@ fn save_edit(tab: &mut super::Tab, text: String) -> PendingAct {
         Edit::Body => Op::Body(text),
         _ if text.trim().is_empty() => return PendingAct::Act(Act::Toast("0 text: 0 comment".into())),
         Edit::Comment => Op::Comment(text),
+        Edit::RequestChanges => Op::RequestChanges(text),
         Edit::Reply(_, id) => Op::Reply(id, text),
         Edit::Change(_, _, kind, id) => Op::Edit(kind, id, text),
     };
@@ -220,6 +217,12 @@ fn select_menu(
             }
 
             tab.input.menu = None;
+
+            // changes requested: GitHub wants the reason, the input opens for it
+            if matches!(op, Some(Op::RequestChanges(_))) {
+                super::navigation::edit_review(tab);
+                return PendingAct::Act(Act::None);
+            }
 
             if let Some(op) = op {
                 return PendingAct::Operation(op);

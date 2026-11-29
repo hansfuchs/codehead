@@ -5,19 +5,26 @@ use super::{App, Frame, KeyEvent, Rect, Tab};
 use crate::features::settings::Sub;
 
 impl App {
-    /// The tab follows the settings' sub-tab: flows open → `Tab::Flows`, another → settings.
+    /// The tab follows the settings' sub-tab: flows open → `Tab::Flows`, projects →
+    /// `Tab::Projects`, another → settings.
     pub(super) fn sync_settings_sub(&mut self) {
-        let flows = self
-            .settings
-            .as_ref()
-            .is_some_and(|settings| settings.sub == Sub::Flows);
+        if !matches!(self.tab, Tab::Settings | Tab::Flows | Tab::Projects) {
+            return;
+        }
 
-        match (self.tab, flows) {
-            (Tab::Settings, true) => {
+        let sub = self.settings.as_ref().map(|settings| settings.sub);
+
+        match (self.tab, sub) {
+            (Tab::Settings | Tab::Projects, Some(Sub::Flows)) => {
                 self.tab = Tab::Flows;
                 self.flows_tab.enter();
             }
-            (Tab::Flows, false) => self.tab = Tab::Settings,
+            (Tab::Settings | Tab::Flows, Some(Sub::Projects)) => {
+                self.tab = Tab::Projects;
+                self.enter_projects();
+            }
+            (Tab::Flows, sub) if sub != Some(Sub::Flows) => self.tab = Tab::Settings,
+            (Tab::Projects, sub) if sub != Some(Sub::Projects) => self.tab = Tab::Settings,
             _ => {}
         }
     }

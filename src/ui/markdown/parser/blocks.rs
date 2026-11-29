@@ -40,7 +40,7 @@ pub(super) fn start_heading(state: &mut MarkdownState<'_>, level: HeadingLevel, 
         first: margin.clone(),
         rest: margin,
     });
-    state.styles.push(theme::bold());
+    state.styles.push(theme::accent_bold());
 }
 
 pub(super) fn end_heading(state: &mut MarkdownState<'_>) {

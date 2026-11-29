@@ -34,6 +34,7 @@ mod header;
 mod header_labels;
 mod ide_state;
 mod initialize;
+mod issue;
 mod layout_state;
 mod merge_state;
 mod mini_chat_state;
@@ -249,6 +250,8 @@ enum Msg {
     Head(Vec<store::Event>),
     /// A 1-off action off the UI thread ended: its toast.
     Toast(String),
+    /// The poll of the thread's tracker issue (status back, new comments).
+    Issue(Box<crate::domain::issues::Poll>),
     /// `> ship` prepared the commit (checks, staging, message) or failed.
     Shipped(Result<crate::domain::ship::Prepared, String>),
 }
@@ -369,6 +372,8 @@ struct View {
     handoff_hinted: bool,
     /// Fallback on limits: (agent on a full harness, the agent to take over); alt+r replaces.
     limit_offer: Option<(String, String)>,
+    /// The last poll of the chain's tracker issue: its unsent comments (the ctrl+. menu sends or dismisses them).
+    issue: Option<crate::domain::issues::Poll>,
     /// `> ship`: its row above the prompt (what runs, its output, how it ended).
     ship_row: crate::features::activity_rows::ship::ShipRow,
     started: Instant,

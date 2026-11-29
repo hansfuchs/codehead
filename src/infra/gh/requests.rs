@@ -1,7 +1,12 @@
-use super::{COMMENT, Command, Item, Kind, Label, Op, Pr, PrRef, Value, json, nodes, parse_detail, parse_items};
+use super::{COMMENT, Command, Kind, Label, Op, Pr, PrRef, Value, json, nodes, parse_detail};
 
 /// A gh call's deadline.
 const GH_MAX: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// Forge and tracker calls (`gh`, `glab`, `curl`) are off in tests, unless `$CODEHEAD_GH_LIVE`.
+pub(crate) fn test_offline() -> bool {
+    cfg!(test) && std::env::var_os("CODEHEAD_GH_LIVE").is_none()
+}
 
 /// gh ARGS (STDIN piped in), its stdout. Err: why it failed.
 pub(super) fn gh(args: &[&str], stdin: Option<&str>) -> Result<String, String> {
@@ -11,7 +16,7 @@ pub(super) fn gh(args: &[&str], stdin: Option<&str>) -> Result<String, String> {
 /// `gh` ARGS in DIR (None: here), STDIN piped in: its stdout. Err: why it failed. 0 call in tests
 /// or the setup tutorial (its mock PR); 0 stalled GitHub holds a worker for good.
 pub(crate) fn in_dir(dir: Option<&std::path::Path>, args: &[&str], stdin: Option<&str>) -> Result<String, String> {
-    if cfg!(test) && std::env::var_os("CODEHEAD_GH_LIVE").is_none() {
+    if test_offline() {
         return Err("gh: 0 calls in tests".into());
     }
 
@@ -79,34 +84,6 @@ pub(crate) fn fetch(pr: &PrRef) -> Result<Pr, String> {
     parse_detail(pr, &data).ok_or_else(|| format!("{}: 0 such pull request", pr.label()))
 }
 
-/// The viewer's PRs (every repo, every state), newest first: max. PAGES x 100.
-pub(crate) fn mine(pages: usize) -> Result<Vec<Item>, String> {
-    let query = "query($q:String!,$after:String){search(query:$q,type:ISSUE,first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{... on PullRequest{number title state isDraft createdAt headRefName repository{nameWithOwner}}}}}";
-    let mut out = Vec::new();
-    let mut after = Value::Null;
-
-    for _ in 0..pages.max(1) {
-        let data = graphql(
-            query,
-            &[
-                ("q", json!("author:@me is:pr sort:created-desc")),
-                ("after", after.clone()),
-            ],
-        )?;
-
-        out.extend(parse_items(&data["search"]));
-        let pi = &data["search"]["pageInfo"];
-
-        if pi["hasNextPage"] != true {
-            break;
-        }
-
-        after = pi["endCursor"].clone();
-    }
-
-    Ok(out)
-}
-
 /// The PRs of BRANCH (as head) in REPO, every state.
 pub(crate) fn for_branch(repo: &str, branch: &str) -> Result<Vec<u64>, String> {
     let (owner, name) = repo.split_once('/').ok_or("0 owner")?;
@@ -116,6 +93,21 @@ pub(crate) fn for_branch(repo: &str, branch: &str) -> Result<Vec<u64>, String> {
     Ok(nodes(&data["repository"]["pullRequests"])
         .filter_map(|node| node["number"].as_u64())
         .collect())
+}
+
+/// PR is on GitHub (false: 0 such repo or number, or 0 access to it). Err: 0 answer.
+pub(crate) fn exists(pr: &PrRef) -> Result<bool, String> {
+    let (owner, name) = pr.repo.split_once('/').ok_or("0 owner")?;
+    let query = "query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){number}}}";
+
+    match graphql(
+        query,
+        &[("o", json!(owner)), ("r", json!(name)), ("n", json!(pr.number))],
+    ) {
+        Ok(data) => Ok(data["repository"]["pullRequest"]["number"].is_u64()),
+        Err(error) if error.contains("Could not resolve") => Ok(false),
+        Err(error) => Err(error),
+    }
 }
 
 /// The labels of REPO.
@@ -220,6 +212,12 @@ pub(crate) fn run(pr: &PrRef, op: &Op) -> Result<(), String> {
             &[("id", json!(id))],
         )
         .map(|_| ()),
+        Op::Approve => pr_command(pr, &["review", &number, "--approve"], None),
+        Op::RequestChanges(body) => pr_command(
+            pr,
+            &["review", &number, "--request-changes", "--body-file", "-"],
+            Some(body),
+        ),
     }
 }
 

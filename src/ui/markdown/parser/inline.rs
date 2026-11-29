@@ -91,7 +91,7 @@ pub(super) fn text_event(state: &mut MarkdownState<'_>, text: &str, style: Style
         }
     });
 
-    let status = if state.heading { theme::bold() } else { style };
+    let status = if state.heading { theme::accent_bold() } else { style };
 
     // a bare URL in text: clickable too
     for (i, part) in text.split(' ').enumerate() {

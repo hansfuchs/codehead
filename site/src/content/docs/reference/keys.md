@@ -28,9 +28,9 @@ Rules on every screen:
 | --- | --- |
 | `ctrl+p` | menu, from every field. It opens on **threads**, the switcher: the cursor on the previous thread (`ctrl+p` `enter` goes back to it), typing filters every repo, archived threads too. `ctrl+p` again: the next tab (quick, merge, search). **quick**: commands, each with its letter (`n` new thread, `h` home, `,` settings, `f` search; in a thread: `e` IDE, `x` interrupt, `y` yazi, `a` agents box, `s` search the chat, `o` tool calls, `t` thoughts, `c` tokens, per agent: its flow, remove, replace with). `tab` / `shift+tab`: tab bar → tab groups → list; `esc`: close |
 | `ctrl+n` | notifications, from everywhere: questions, blocked agents, flow gates, errors, usage limits, PR conflicts / failed checks / comments, `@owner` mentions, context ≥ 90 %, threads done, `system` (a missing tool: `enter` copies the command that fixes it) (`↑↓` move, `enter` jump to the event, `x` mark seen, `esc` close). The header shows the counts; a note goes once its event was on screen for 1 s |
-| `tab` / `shift+tab` | the next / previous region: the focus key. Start screen: the tabs row ↔ the tab's content (settings: its sub-tabs too; a PR of the merge tab: its prompt). Thread view: the prompt → the view → the source control panel → the repo tabs → an open question → the agents box. The menu: its tab bar → tab groups → list. A dropdown of the prompt and shell mode keep `tab` (it completes). `↑` `↓` walk the fields |
+| `tab` / `shift+tab` | the next / previous region: the focus key. Start screen: the tabs row ↔ the tab's content (settings: its sub-tabs too; the merge tab: the list → the open PR → its prompt). Thread view: the prompt → the view → the source control panel → the repo tabs → an open question → the agents box. The menu: its tab bar → tab groups → list. A dropdown of the prompt and shell mode keep `tab` (it completes). `↑` `↓` walk the fields |
 | `ctrl+.` | the context menu: the actions of the thing in focus (a line, a comment, a file, a commit, a PR stop, an agent, a card, the prompt), each with its letter (the letter runs the row; the actions with 0 key of their own live only here); beside / above / below the thing, never over it (the panel's: right of the panel). `↑↓` `enter`, `1`-`9`, a row's key; an outward row: `enter enter`. `shift+F10` and the menu key: the same, in any terminal (`ctrl+.` needs the kitty keyboard protocol) |
-| `F1`-`F6`, `alt+1`-`alt+6` | start screen: the tabs new, threads, projects, merge, agents, settings (flows: its last sub-tab; macOS: Option as Meta) |
+| `F1`-`F5`, `alt+1`-`alt+5` | start screen: the tabs new, threads, merge, agents, settings (flows: its last sub-tab; macOS: Option as Meta) |
 | `ctrl+←` `ctrl+→`, `alt+←` `alt+→` | word jumps in a text field |
 | `esc` | 1 level back: never saves, never drops edits unasked (edited text: `esc` again within 2 s) |
 | `ctrl+z` / `ctrl+shift+z`, `ctrl+y` | undo / redo in any text field (`⌘z` / `⌘⇧z`) |
@@ -84,6 +84,7 @@ Rules on every screen:
 | `[` `]` (chat, empty prompt) | the previous / next thread of the thread's [chain](/docs/concepts/threads/#chains) |
 | `ctrl+c` | the prompt's selection: copy; else twice within 1 s: quit (the prompt keeps its text) |
 | `ctrl+.` → `o` / `t` / `c` | open / close all tool runs · all thoughts (hidden: show them) · the tokens box |
+| `ctrl+.` → send / dismiss the new comments | prompt: new comments on the thread's issue, to the lead or away, see [issue trackers](/docs/guides/issue-trackers/#new-comments) |
 | `alt+r` | after a plan-limit offer: the offered agent on another harness takes over (⇄ replace), see [plan limits](/docs/concepts/models/#plan-limits) |
 | `ctrl+.` / menu → IDE on the worktree | the IDE (setting `editor`) on the thread's worktree: the window that has it open, else a new one (several repos: a picker) |
 | `pgup` `pgdn`, `shift+↑↓`, wheel | scroll the stream |
@@ -228,21 +229,91 @@ click on an attachment's marker or `📎` row in the chat opens this view on it.
 | `S S` | share: commit the thread's home repo files (only those paths, message `notes: <title>`), push when the branch has an upstream |
 | `tab` / `shift+tab` | the next / previous region (the prompt) |
 
-## Merge view
+## Pull request list
 
-The thread's pull requests (`alt+3`), or a pull request of the start screen's merge tab (`F4`).
-An overview of stops (title, body, status, labels, update, merge, checks, comments) and the
-PR's diff (the changes view, read only).
+The start screen's merge tab and the menu's merge tab: the pull requests of the GitHub account
+(`gh`) and the GitLab account (`glab`), 1 flat list, the latest activity first. The owner's own
+PRs, the PRs that involve them, the PRs of the repos of their account and orgs. A repo with 0 PRs
+never shows.
+
+Filter lines over the list, each with 1 pick:
+
+| Line | Choices |
+| --- | --- |
+| provider | all, GitHub, GitLab (only with both CLIs logged in) |
+| space | personal (the own account), each org with PRs (the latest activity first), other (repos of others), all |
+| scope | mine, assigned to me, review requested, involves me, all |
+| state | open (drafts too), merged, closed, all |
+| repo | all, the repos of the picked space, each with its PR count |
+| author | all, the authors of the PRs the lines above keep |
+| updated | 2 date fields, `from` and `to`: the PRs with their last activity in that window of days (both days count, local time); `any`: 0 limit on that side |
+
+A row: state, repo, number, title, author, review (`✓` approved, `±` changes requested, `◷` a
+review waits), time since the last activity, the PR's thread. The picks stay for the next start.
+An org with SAML SSO needs its own grant for `gh` (`gh auth refresh`): the head of the list names
+such orgs.
+
+A terminal 130 columns wide or more (the start screen's merge tab): the list stays left of the
+open pull request as a sidebar of 60 columns: 2 rows per PR, a mark on the open one, each scope
+as its 1st word (`assigned`, `review`, `involves`). The latest PR is open from the start, the
+list has the keys: `tab` (or `enter` on a PR) gives them to the PR, `shift+tab` / `esc` back to
+the list.
+
+| Key | Sidebar |
+| --- | --- |
+| `Enter`, a click on a PR | open the PR right of the list, the PR has the keys |
+| `Esc` in the PR | the list has the keys again, the PR stays |
+| a click on the list, on the PR | that side has the keys |
+
+A narrower terminal: the list or the PR. `Enter` (a click on the picked row) opens, `Esc` goes
+back to the list.
 
 | Key | Action |
 | --- | --- |
-| `j` / `k`, `↑` `↓`, `g` `G`, `pgup` `pgdn` | the previous / next stop |
+| `↑` `↓`, `j` / `k` | the previous / next PR (the PRs have the keys first); `↑` on the 1st PR: the filter lines; there: the previous / next line, `↑` on the 1st line: the tab row |
+| `←` `→` | the previous / next choice of the filter line (in the PRs: of the state line) |
+| `enter` | open the PR (a GitLab merge request: in the browser); on a filter line: back to the PRs; on a date field of the line `updated`: the date picker |
+| `backspace` | on a date field: 0 day (`any`) |
+| `g` `G`, `pgup` `pgdn` | the 1st / last PR, 10 PRs up / down |
+| `r` | read the list again |
+| click | a choice: pick it; a date field: its date picker; a PR: move there; the current PR: open it |
+
+The date picker: 1 month as a calendar under its field, the week from Monday, today in the
+accent color. A window that ends before it starts becomes 1 day: the picked one. The window
+filters the PRs of the last read (the list reads no older PRs for it).
+
+| Key | Action |
+| --- | --- |
+| `←` `→`, `h` / `l` | the previous / next day |
+| `↑` `↓`, `k` / `j` | the previous / next week |
+| `pgup` `pgdn`, the wheel | the previous / next month |
+| `<` `>` | the previous / next year |
+| `enter`, a click on a day | pick the day |
+| `t`, a click on `today` | pick today |
+| `backspace`, a click on `any` | 0 day: 0 limit on that side |
+| a click on `‹` `›` | the previous / next month |
+| `esc`, a click beside the picker | close, the field keeps its day |
+
+## Merge view
+
+The thread's pull requests (`alt+3`), or a pull request of the start screen's merge tab (`F3`).
+The top row: the PR tabs (more than 1 PR) and the state of the last read. Then the stops:
+title, status, labels, update, merge, checks, and the views row with 3 views: **comments**
+(the default), **description**, **changes** (the PR's diff: the changes view, read only, the
+views row on its top). A comment thread is 1 panel on the background of a file box, each
+panel 84 columns wide at most (text: 80 columns), replies 2 columns in, the thread in focus
+with an accent edge. Dates are absolute (`2026-11-29 14:05`). The headings of a description
+or a comment have the accent color.
+
+| Key | Action |
+| --- | --- |
+| `j` / `k`, `↑` `↓`, `g` `G`, `pgup` `pgdn` | the previous / next stop. A stop taller than the view (a long comment, the description): `↑` `↓` scroll it by a row, `pgup` `pgdn` by 10 rows, then on to the next stop |
 | `←` `→` | along a row (PR tabs, views, checks) |
-| `enter` | act on the stop: edit the title / body, the status menu, add a label, a comment |
+| `enter` | act on the stop: edit the title / the description, the status menu (a PR of another author: approve, request changes with a text), add a label, a comment; on the views row: into the view |
 | `enter enter` | remove a label · the agents update the branch · merge (when ready: auto-merge) · auto-merge off · status → close |
 | `o` | open the stop on GitHub |
-| `[` `]` · `<` `>` | the previous / next PR · overview / diff (typed as text in a filter or a comment) |
+| `[` `]` · `<` `>` | the previous / next PR · the previous / next view (typed as text in a filter or a comment) |
 | `r` | read the PR again (the diff too) |
 | `esc` | an edit: close (edited text: `esc` again within 2 s); the start screen: back to the list |
-| `tab` / `shift+tab` | the next / previous region (the prompt) |
+| `tab` / `shift+tab` | the next / previous region (the prompt; the merge tab's sidebar: the list) |
 | `ctrl+.` | the actions of the stop in focus (the diff: of its row) |

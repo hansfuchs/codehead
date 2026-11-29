@@ -94,15 +94,13 @@ fn draw_menu_content(menu: &mut Menu, frame: &mut Frame<'_>, body: Rect, foot: R
             list_hints
         }
         Tab::Merge => {
-            menu.prs
-                .draw_levels(frame, body, menu.level == Level::Group, menu.level == Level::Body);
+            menu.prs.draw(frame, body, menu.level == Level::Body);
 
             match menu.level {
-                Level::Bar => &[("←→", "tabs"), ("↓", "states"), ("esc", "close")],
-                Level::Group => &[("←→", "state"), ("↑", "tabs"), ("↓", "list"), ("esc", "close")],
+                Level::Bar => &[("←→", "tabs"), ("↓", "filters"), ("esc", "close")],
                 Level::Body => &[
-                    ("←→", "state"),
-                    ("↑↓", "move"),
+                    ("←→", "filter"),
+                    ("↑↓", "filter lines, PRs"),
                     ("enter", "open: its thread, else the merge tab"),
                     ("tab", "tabs"),
                     ("esc", "close"),

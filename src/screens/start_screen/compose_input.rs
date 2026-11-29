@@ -9,8 +9,8 @@ impl App {
         // the repo row: always (the picker finds a repo also when codehead runs outside of one)
         fields.extend([Field::Prompt, Field::Title, Field::Repo]);
 
-        if self.cfg.repo.is_some() {
-            fields.push(Field::Projects);
+        if let Some(place) = self.place_row() {
+            fields.push(place);
         }
 
         fields.push(Field::Access);
@@ -45,6 +45,7 @@ impl App {
             Field::Drafts => compose_drafts_key(self, key),
             Field::Repo => compose_repo_key(self, key),
             Field::Projects => compose_projects_key(self, key),
+            Field::Issue => compose_issue_key(self, key),
             Field::Access => self.task_access_key(key),
             Field::Where => compose_where_key(self, key),
             Field::Opts => compose_opts_key(self, key),
@@ -145,6 +146,17 @@ fn compose_repo_key(app: &mut App, key: KeyEvent) {
 fn compose_projects_key(app: &mut App, key: KeyEvent) {
     match key.code {
         KeyCode::Char(' ') | KeyCode::Enter => app.open_projects(),
+        KeyCode::Up => app.go_field(-1),
+        KeyCode::Down => app.go_field(1),
+        _ => {}
+    }
+}
+
+/// The issue row: enter / space: the picker, x / ⌫: the picked issue off (the task text stays).
+fn compose_issue_key(app: &mut App, key: KeyEvent) {
+    match key.code {
+        KeyCode::Char(' ') | KeyCode::Enter => app.open_issues(),
+        KeyCode::Char('x') | KeyCode::Backspace | KeyCode::Delete => app.issues.pick = None,
         KeyCode::Up => app.go_field(-1),
         KeyCode::Down => app.go_field(1),
         _ => {}

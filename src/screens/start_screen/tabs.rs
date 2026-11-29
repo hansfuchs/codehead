@@ -5,7 +5,7 @@ impl App {
     pub(super) fn cur_tab(&self) -> Tab {
         match (self.compose.screen, self.tab) {
             (Screen::Compose, _) => Tab::New,
-            (_, Tab::Flows) => Tab::Settings,
+            (_, Tab::Flows | Tab::Projects) => Tab::Settings,
             (_, tab) => tab,
         }
     }
@@ -13,6 +13,7 @@ impl App {
     pub(super) fn switch_tab(&mut self, tab: Tab) {
         self.repository.where_menu = None;
         self.project_selection.proj_menu = None;
+        self.issues.menu = None;
         self.flow_selection.flow_menu = None;
         self.repository.repo_pick = None;
 
@@ -47,6 +48,7 @@ impl App {
         }
 
         if tab == Tab::Projects {
+            self.open_projects_sub();
             self.enter_projects();
         }
 
@@ -151,6 +153,8 @@ impl App {
         match self.tab {
             Tab::Notes => self.notes_key(key),
             Tab::Threads => self.threads_key(key),
+            // ↑ on the 1st filter line: the tab row
+            Tab::Merge if key.code == KeyCode::Up && self.merge_tab.list_at_top() => self.tabs_focus = true,
             Tab::Merge => {
                 let output = self.merge_tab.key(key);
 
@@ -159,11 +163,7 @@ impl App {
             Tab::Agents | Tab::New => self.agents_key(key),
             Tab::Settings => self.settings_key(key),
             Tab::Flows => self.flows_key(key),
-            Tab::Projects => {
-                let output = self.project_selection.projects_tab.key(key);
-
-                self.projects_out(output);
-            }
+            Tab::Projects => self.projects_key(key),
         }
     }
 }
@@ -177,6 +177,11 @@ fn focus_content(app: &mut App, key: KeyEvent) {
         && let Some(settings) = &mut app.settings
     {
         settings.focus_input();
+    }
+
+    // the merge tab: its PRs first (↑ on the 1st PR: the filter lines)
+    if app.compose.screen == Screen::Pick && app.tab == Tab::Merge {
+        app.merge_tab.focus_list();
     }
 
     // the threads tab: its repo tabs first (↓↓: the view tabs, the list)

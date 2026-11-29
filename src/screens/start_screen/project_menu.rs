@@ -250,7 +250,7 @@ fn draw_project_brief(
     let text = text.trim_end();
 
     let text = if text.is_empty() {
-        "0 brief yet: projects tab (F3)"
+        "0 brief yet: settings → projects"
     } else {
         text
     };
