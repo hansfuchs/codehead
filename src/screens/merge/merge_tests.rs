@@ -450,3 +450,94 @@ fn a_comment_is_a_panel_of_1_width_on_the_bg_of_a_file() {
         "{comments}"
     );
 }
+
+/// PARAGRAPHS numbered paragraphs, 1 row each: `row 0`, a blank row, `row 1`, …
+fn tall(paragraphs: usize) -> String {
+    (0..paragraphs)
+        .map(|i| format!("row {i}"))
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
+#[test]
+fn the_arrows_scroll_through_a_comment_taller_than_the_view() {
+    let mut fixture = pr();
+
+    fixture.threads[0].root.body = tall(30);
+    let mut merge = with(fixture);
+
+    merge.tab().unwrap().focus = Some(Stop::Comment(0, 0));
+    let text = draw(&mut merge, 100, 20);
+
+    // the comment starts in view, its end is under the view
+    assert!(text.contains("row 0") && !text.contains("row 29"), "{text}");
+
+    // ↓: the view moves, the comment keeps the keys, until its last row shows
+    let mut presses = 0;
+
+    while !draw(&mut merge, 100, 20).contains("row 29") {
+        key(&mut merge, KeyCode::Down);
+        presses += 1;
+
+        assert_eq!(focus(&merge), Some(Stop::Comment(0, 0)));
+        assert!(presses < 80, "the view never reached the comment's end");
+    }
+
+    assert!(presses > 10, "{presses}");
+
+    // page up: 10 rows back; ↑: on to the comment's 1st row, then the stop above
+    key(&mut merge, KeyCode::PageUp);
+
+    assert_eq!(focus(&merge), Some(Stop::Comment(0, 0)));
+    assert!(!draw(&mut merge, 100, 20).contains("row 29"));
+
+    let mut back = 0;
+
+    while focus(&merge) == Some(Stop::Comment(0, 0)) && back < 80 {
+        key(&mut merge, KeyCode::Up);
+        draw(&mut merge, 100, 20);
+        back += 1;
+    }
+
+    assert!(back > 5, "{back}");
+    assert_eq!(focus(&merge), Some(Stop::NewComment));
+
+    // ↓ from the comment's end: the next comment, all of it in view
+    merge.tab().unwrap().focus = Some(Stop::Comment(0, 0));
+    draw(&mut merge, 100, 20);
+
+    for _ in 0..presses {
+        key(&mut merge, KeyCode::Down);
+        draw(&mut merge, 100, 20);
+    }
+
+    key(&mut merge, KeyCode::Down);
+    let text = draw(&mut merge, 100, 20);
+
+    assert_eq!(focus(&merge), Some(Stop::Comment(1, 0)));
+    assert!(text.contains("why?"), "{text}");
+}
+
+#[test]
+fn page_down_scrolls_through_a_long_description() {
+    let mut fixture = pr();
+
+    fixture.body = tall(40);
+    let mut merge = with(fixture);
+
+    key(&mut merge, KeyCode::Char('>'));
+    merge.tab().unwrap().focus = Some(Stop::Body);
+    let text = draw(&mut merge, 100, 20);
+
+    assert!(text.contains("row 0") && !text.contains("row 12"), "{text}");
+
+    key(&mut merge, KeyCode::PageDown);
+    let text = draw(&mut merge, 100, 20);
+
+    assert_eq!(focus(&merge), Some(Stop::Body));
+    assert!(text.contains("row 12") && !text.contains("row 0\n"), "{text}");
+
+    key(&mut merge, KeyCode::PageUp);
+
+    assert!(draw(&mut merge, 100, 20).contains("row 0"));
+}

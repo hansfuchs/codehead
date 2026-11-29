@@ -465,3 +465,47 @@ fn start_threads_tab_edits_a_thread() {
 
     let _ = crate::engine::store::delete(&thread.id);
 }
+
+#[test]
+fn tab_walks_the_list_the_pr_and_its_prompt_on_a_wide_merge_tab() {
+    use crate::screens::merge::pr_list::{Entry, PrList};
+
+    let mut app = test_app();
+    let entry = Entry {
+        item: crate::infra::gh::Item {
+            pr: crate::infra::gh::PrRef::new("me/app", 1),
+            title: "change 1".into(),
+            author: "me".into(),
+            ..Default::default()
+        },
+        thread: None,
+    };
+
+    key(&mut app, KeyCode::Char('4'), KeyModifiers::ALT);
+    app.merge_tab.list = PrList::with(vec![entry]);
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 30)).unwrap();
+
+    // 160 columns: the list is a sidebar, its PR is open right of it, the list has the keys
+    term.draw(|frame| app.merge_tab.draw(frame, frame.area(), true))
+        .unwrap();
+
+    assert_eq!(app.region(), Region::Content);
+
+    let mut walk = |code: KeyCode| {
+        key(&mut app, code, KeyModifiers::NONE);
+
+        (app.region(), app.merge_tab.holds_esc())
+    };
+
+    // tab: the PR (esc is its own: back to the list), its prompt, the tabs row, the list
+    assert_eq!(walk(KeyCode::Tab), (Region::Detail, true));
+    assert_eq!(walk(KeyCode::Tab).0, Region::Input);
+    assert_eq!(walk(KeyCode::Tab).0, Region::Tabs);
+    assert_eq!(walk(KeyCode::Tab), (Region::Content, false));
+
+    // shift+tab: the same way back
+    assert_eq!(walk(KeyCode::BackTab).0, Region::Tabs);
+    assert_eq!(walk(KeyCode::BackTab).0, Region::Input);
+    assert_eq!(walk(KeyCode::BackTab), (Region::Detail, true));
+    assert_eq!(walk(KeyCode::BackTab), (Region::Content, false));
+}

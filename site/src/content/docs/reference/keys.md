@@ -28,7 +28,7 @@ Rules on every screen:
 | --- | --- |
 | `ctrl+p` | menu, from every field. It opens on **threads**, the switcher: the cursor on the previous thread (`ctrl+p` `enter` goes back to it), typing filters every repo, archived threads too. `ctrl+p` again: the next tab (quick, merge, search). **quick**: commands, each with its letter (`n` new thread, `h` home, `,` settings, `f` search; in a thread: `e` IDE, `x` interrupt, `y` yazi, `a` agents box, `s` search the chat, `o` tool calls, `t` thoughts, `c` tokens, per agent: its flow, remove, replace with). `tab` / `shift+tab`: tab bar → tab groups → list; `esc`: close |
 | `ctrl+n` | notifications, from everywhere: questions, blocked agents, flow gates, errors, usage limits, PR conflicts / failed checks / comments, `@owner` mentions, context ≥ 90 %, threads done, `system` (a missing tool: `enter` copies the command that fixes it) (`↑↓` move, `enter` jump to the event, `x` mark seen, `esc` close). The header shows the counts; a note goes once its event was on screen for 1 s |
-| `tab` / `shift+tab` | the next / previous region: the focus key. Start screen: the tabs row ↔ the tab's content (settings: its sub-tabs too; a PR of the merge tab: its prompt). Thread view: the prompt → the view → the source control panel → the repo tabs → an open question → the agents box. The menu: its tab bar → tab groups → list. A dropdown of the prompt and shell mode keep `tab` (it completes). `↑` `↓` walk the fields |
+| `tab` / `shift+tab` | the next / previous region: the focus key. Start screen: the tabs row ↔ the tab's content (settings: its sub-tabs too; the merge tab: the list → the open PR → its prompt). Thread view: the prompt → the view → the source control panel → the repo tabs → an open question → the agents box. The menu: its tab bar → tab groups → list. A dropdown of the prompt and shell mode keep `tab` (it completes). `↑` `↓` walk the fields |
 | `ctrl+.` | the context menu: the actions of the thing in focus (a line, a comment, a file, a commit, a PR stop, an agent, a card, the prompt), each with its letter (the letter runs the row; the actions with 0 key of their own live only here); beside / above / below the thing, never over it (the panel's: right of the panel). `↑↓` `enter`, `1`-`9`, a row's key; an outward row: `enter enter`. `shift+F10` and the menu key: the same, in any terminal (`ctrl+.` needs the kitty keyboard protocol) |
 | `F1`-`F6`, `alt+1`-`alt+6` | start screen: the tabs new, threads, projects, merge, agents, settings (flows: its last sub-tab; macOS: Option as Meta) |
 | `ctrl+←` `ctrl+→`, `alt+←` `alt+→` | word jumps in a text field |
@@ -255,7 +255,8 @@ such orgs.
 A terminal 130 columns wide or more (the start screen's merge tab): the list stays left of the
 open pull request as a sidebar of 60 columns: 2 rows per PR, a mark on the open one, each scope
 as its 1st word (`assigned`, `review`, `involves`). The latest PR is open from the start, the
-list has the keys.
+list has the keys: `tab` (or `enter` on a PR) gives them to the PR, `shift+tab` / `esc` back to
+the list.
 
 | Key | Sidebar |
 | --- | --- |
@@ -305,7 +306,7 @@ or a comment have the accent color.
 
 | Key | Action |
 | --- | --- |
-| `j` / `k`, `↑` `↓`, `g` `G`, `pgup` `pgdn` | the previous / next stop |
+| `j` / `k`, `↑` `↓`, `g` `G`, `pgup` `pgdn` | the previous / next stop. A stop taller than the view (a long comment, the description): `↑` `↓` scroll it by a row, `pgup` `pgdn` by 10 rows, then on to the next stop |
 | `←` `→` | along a row (PR tabs, views, checks) |
 | `enter` | act on the stop: edit the title / the description, the status menu (a PR of another author: approve, request changes with a text), add a label, a comment; on the views row: into the view |
 | `enter enter` | remove a label · the agents update the branch · merge (when ready: auto-merge) · auto-merge off · status → close |
@@ -313,5 +314,5 @@ or a comment have the accent color.
 | `[` `]` · `<` `>` | the previous / next PR · the previous / next view (typed as text in a filter or a comment) |
 | `r` | read the PR again (the diff too) |
 | `esc` | an edit: close (edited text: `esc` again within 2 s); the start screen: back to the list |
-| `tab` / `shift+tab` | the next / previous region (the prompt) |
+| `tab` / `shift+tab` | the next / previous region (the prompt; the merge tab's sidebar: the list) |
 | `ctrl+.` | the actions of the stop in focus (the diff: of its row) |

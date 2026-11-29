@@ -65,7 +65,8 @@ enum OverviewAction {
 }
 
 fn navigate_overview(tab: &mut Tab, key: KeyEvent, ctrl: bool, stops: &[Stop]) -> OverviewAction {
-    tab.free = false;
+    let free = std::mem::take(&mut tab.free);
+    let (above, below) = tab.hidden;
     let cur = tab
         .focus
         .filter(|stop| stops.contains(stop))
@@ -80,19 +81,16 @@ fn navigate_overview(tab: &mut Tab, key: KeyEvent, ctrl: bool, stops: &[Stop]) -
     let mv = |tab: &mut Tab, i: usize| tab.focus = stops.get(i).copied();
 
     match key.code {
-        // the last stop (the last comment, the description): ↓ scrolls on to its end
-        KeyCode::Down | KeyCode::Char('j') if pos == last && cur.is_some() => {
-            tab.free = true;
-            tab.scroll += 1;
-        }
+        // a stop taller than the view (a long comment, the description): ↑↓ scroll through
+        // it, then walk on; the last stop: ↓ scrolls on to the page's end
+        KeyCode::Down | KeyCode::Char('j') if cur.is_some() && (below || pos == last) => scroll_by(tab, 1),
         KeyCode::Down | KeyCode::Char('j') => move_down(tab, stops, pos, last),
-        KeyCode::Up | KeyCode::Char('k') if pos == last && tab.free && tab.scroll > 0 => {
-            tab.free = true;
-            tab.scroll -= 1;
-        }
+        KeyCode::Up | KeyCode::Char('k') if free && above => scroll_by(tab, -1),
         KeyCode::Up | KeyCode::Char('k') => move_up(tab, stops, pos),
         KeyCode::Home | KeyCode::Char('g') => mv(tab, 0),
         KeyCode::End | KeyCode::Char('G') => mv(tab, last),
+        KeyCode::PageDown if below => scroll_by(tab, PAGE),
+        KeyCode::PageUp if free && above => scroll_by(tab, -PAGE),
         KeyCode::PageDown => mv(tab, (pos + 6).min(last)),
         KeyCode::PageUp => mv(tab, pos.saturating_sub(6)),
         KeyCode::Left | KeyCode::Right => {
@@ -116,6 +114,15 @@ fn navigate_overview(tab: &mut Tab, key: KeyEvent, ctrl: bool, stops: &[Stop]) -
     }
 
     OverviewAction::None
+}
+
+/// Rows per page up / down inside a stop taller than the view.
+const PAGE: isize = 10;
+
+/// The view moves ROWS, the focused stop keeps the keys (the draw caps the scroll).
+fn scroll_by(tab: &mut Tab, rows: isize) {
+    tab.free = true;
+    tab.scroll = tab.scroll.saturating_add_signed(rows);
 }
 
 fn navigate_horizontal(

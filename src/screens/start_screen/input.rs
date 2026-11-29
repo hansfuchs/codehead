@@ -46,7 +46,13 @@ impl App {
 
         regions.push(Region::Content);
 
-        if self.compose.screen == Screen::Pick && self.tab == Tab::Merge && self.merge_tab.is_detail() {
+        let merge = self.compose.screen == Screen::Pick && self.tab == Tab::Merge;
+
+        if merge && self.merge_tab.split() {
+            regions.push(Region::Detail);
+        }
+
+        if merge && self.merge_tab.is_detail() {
             regions.push(Region::Input);
         }
 
@@ -63,6 +69,8 @@ impl App {
             Region::SubTabs
         } else if self.compose.screen == Screen::Pick && self.tab == Tab::Merge && self.merge_tab.input_focus {
             Region::Input
+        } else if self.compose.screen == Screen::Pick && self.tab == Tab::Merge && self.merge_tab.request_keys() {
+            Region::Detail
         } else {
             Region::Content
         }
@@ -88,6 +96,11 @@ impl App {
 
         self.apply_settings();
         self.merge_tab.input_focus = to == Region::Input;
+
+        if matches!(to, Region::Content | Region::Detail) {
+            self.merge_tab.hand_keys(to == Region::Content);
+        }
+
         self.tabs_focus = to == Region::Tabs;
 
         if to == Region::Content && self.compose.screen == Screen::Compose && self.compose.field == Field::Drafts {

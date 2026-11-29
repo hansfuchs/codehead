@@ -102,6 +102,23 @@ impl MergeTab {
         self.detail.is_some()
     }
 
+    /// The list is a sidebar left of an open PR: 2 regions for tab, the list and the PR.
+    pub(crate) fn split(&self) -> bool {
+        self.detail.is_some() && self.side.rect.width > 0
+    }
+
+    /// The sidebar shows and the PR right of it has the keys.
+    pub(crate) fn request_keys(&self) -> bool {
+        self.split() && !self.side.keys
+    }
+
+    /// Tab: the keys to the sidebar's LIST, or to the PR right of it.
+    pub(crate) fn hand_keys(&mut self, list: bool) {
+        if self.split() {
+            self.side.keys = list;
+        }
+    }
+
     /// Keys typed into an input (the start screen's letter keys stay off).
     pub(crate) fn typing(&self) -> bool {
         self.input_focus || self.list.picking() || self.detail.as_ref().is_some_and(super::Merge::typing)
@@ -175,9 +192,14 @@ impl MergeTab {
             Some(_) if self.input_focus => {
                 "ctrl+⏎: new thread with this task · tab / esc: back to the pull request ".into()
             }
+            Some(detail) if self.request_keys() => format!("{}· shift+tab / esc: the list ", detail.hints()),
             Some(detail) if !self.list_keys() => format!("{}· esc: the list ", detail.hints()),
             _ if self.list.picking() => {
                 "←→ day · ↑↓ week · pgup / pgdn: month · < >: year · enter: pick · t: today · ⌫: any · esc ".into()
+            }
+            _ if self.split() => {
+                "←→ filter · ↑↓ filter lines, PRs · enter: open, pick a date · tab: the pull request · r: read again "
+                    .into()
             }
             _ => "←→ filter · ↑↓ filter lines, PRs · enter: open, pick a date · r: read again ".into(),
         }

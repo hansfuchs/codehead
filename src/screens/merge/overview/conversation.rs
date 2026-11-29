@@ -76,7 +76,9 @@ fn append_description(overview: &mut OverviewRows<'_>) {
             ),
             Stop::Body,
         ));
-        overview.rows.push(Row::new(Line::raw("")));
+
+        // a row of the description too: its stop is 1 span of rows for the scroll
+        overview.rows.push(Row::stop(Line::raw(""), Stop::Body));
     }
 
     if overview.pr.body.trim().is_empty() {

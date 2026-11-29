@@ -140,6 +140,8 @@ struct Tab {
     scroll: usize,
     /// A mouse scroll moved the view: the focused stop need not be in view (a key: it is again).
     free: bool,
+    /// Last draw: rows of the focused stop above / below the view (↑↓ scroll to them).
+    hidden: (bool, bool),
     checks_open: bool,
 
     changes: Option<crate::features::changes::View>,

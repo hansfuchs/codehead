@@ -19,11 +19,8 @@ pub(super) fn draw_overview(merge: &mut Merge, frame: &mut Frame<'_>, focused: b
         ..body
     };
     let rows = merge.rows(&pull_request, inner.width as usize, focused);
-    let focused_row = rows
-        .iter()
-        .position(|row| row.stops.iter().any(|(_, _, stop)| Some(*stop) == focus));
     let visible_height = inner.height as usize;
-    let scroll = scroll_overview(merge, focused_row, &rows, visible_height);
+    let scroll = scroll_overview(merge, focus, &rows, visible_height);
     let input_at = draw_overview_rows(merge, frame, inner, &rows, scroll);
 
     draw_inline_input(merge, frame, focused, input_at);
@@ -56,33 +53,40 @@ pub(super) fn draw_inline_input(merge: &mut Merge, frame: &mut Frame<'_>, focuse
     merge.draw_menu(frame, focused);
 }
 
+/// The scroll that keeps the focused stop in view: all its rows (a comment's panel, the
+/// description, an open editor); taller than the view: from its 1st row.
 pub(super) fn scroll_overview(
     merge: &mut Merge,
-    focused_row: Option<usize>,
+    focus: Option<Stop>,
     rows: &[super::super::Row],
     visible_height: usize,
 ) -> usize {
     let tab = merge.tab().expect("a tab");
+    let held = |row: &super::super::Row| row.stops.iter().any(|(_, _, stop)| Some(*stop) == focus);
+    let first = rows.iter().position(held);
+    let total: usize = rows.iter().map(|row| (row.input as usize).max(1)).sum();
 
-    if let Some(i) = focused_row.filter(|_| !tab.free) {
-        let span = rows
+    let end = first.map_or(0, |i| {
+        let span: usize = rows[i..]
             .iter()
-            .skip(i + 1)
-            .take_while(|row| row.input > 0)
-            .map(|row| row.input as usize)
-            .sum::<usize>()
-            + 1;
+            .take_while(|row| row.input > 0 || held(row))
+            .map(|row| (row.input as usize).max(1))
+            .sum();
 
+        i + span
+    });
+
+    if let Some(i) = first.filter(|_| !tab.free) {
         if i < tab.scroll {
             tab.scroll = i.saturating_sub(1);
-        } else if i + span > tab.scroll + visible_height {
-            tab.scroll = (i + span).saturating_sub(visible_height);
+        } else if end > tab.scroll + visible_height {
+            tab.scroll = i.min(end.saturating_sub(visible_height));
         }
     }
 
-    let total: usize = rows.iter().map(|row| (row.input as usize).max(1)).sum();
-
     tab.scroll = tab.scroll.min(total.saturating_sub(visible_height));
+    tab.hidden = (first.is_some_and(|i| i < tab.scroll), end > tab.scroll + visible_height);
+
     tab.scroll
 }
 
