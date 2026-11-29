@@ -13,7 +13,7 @@ const DRAFT = false;
 const repo = 'https://github.com/hansfuchs/codehead';
 /** The hero's text: who codehead is for, then why. `lead` stays the plain description (meta, JSON-LD). */
 const pitch =
-  'codehead is for terminal power users who work with coding agents. Run Claude Code, Codex, OpenCode and 8 more next to fzf, yazi, git and your editor, and keep 1 keyboard-first workflow.';
+  'codehead is for terminal power users who work with coding agents. It runs your tests, linters and benchmarks after each agent turn, sorts the diff so you read the risky part first, and shows your pull requests with their checks and comments, so review and merge stay in the terminal.';
 const lead =
   'codehead runs coding agents in your terminal, checks their work with your tests, linters and benchmarks, and sorts the diff so you read the risky part first.';
 
@@ -82,8 +82,40 @@ const crew = {
   ],
 };
 
-/** After a turn: what codehead does with your check commands. */
-const flow = ['agent turn changes files', 'codehead runs your commands', 'exit code 0 = pass', 'a red check blocks ship'];
+/** The checks in 3 steps, 1 scenario: who acts, 1 sentence, the text codehead shows (example values). */
+const steps: { name: string; body: string; box: string; term: string; warn?: boolean }[] = [
+  {
+    name: 'you name the commands',
+    body: '1 command per check, in a file that git tracks.',
+    box: '.codehead/checks.toml',
+    term: `<span class="a">[checks]</span>
+test   = <span class="s">"cargo test --locked"</span>
+lint   = <span class="s">"cargo clippy -- -D warnings"</span>
+types  = <span class="s">""</span>
+format = <span class="s">"cargo fmt --check"</span>`,
+  },
+  {
+    name: 'codehead runs them',
+    body: 'After each agent turn that changed files. The exit code counts, the agent’s report does not.',
+    box: 'ledger',
+    term: `tests    <span class="s">✓</span> 412 (+3)
+lint     <span class="s">✓</span>
+format   <span class="s">✓</span>
+secrets  <span class="s">✓</span>
+bench    <span class="e">✗</span> binary_size <span class="e">+9.3 %</span>`,
+  },
+  {
+    name: 'ship asks first',
+    body: 'Push, pull request and merge wait while 1 item is open. Your override goes into the pull request.',
+    box: 'ship gate',
+    warn: true,
+    term: `<span class="w">ship gate:</span>
+  bench <span class="e">✗</span> binary_size +9.3 %
+  2 unread files
+
+<span class="w">y</span>  ship anyway, on record`,
+  },
+];
 
 /** Harnesses on the landing page: coding agents only (the docs table holds all 13). */
 const harnesses: [string, string[]][] = [
@@ -274,37 +306,22 @@ const jsonld = {
           <h2 id="checks">codehead runs your checks, not the agent</h2>
         </div>
       </header>
-      <ol class="flow">{flow.map((step, at) => <li><b>{at + 1}</b> {step}</li>)}</ol>
-      <div class="boxes two">
-        <figure class="tbox">
-<pre class="term"><span class="d"># Run by codehead after each turn that changes files,</span>
-<span class="d"># and once on the base. Exit code 0 = pass.</span>
-<span class="d"># Ship stays blocked on a red one.</span>
-<span class="a">[checks]</span>
-test = <span class="s">"cargo test --locked"</span>
-lint = <span class="s">"cargo clippy --all-targets --locked -- -D warnings"</span>
-types = <span class="s">""</span>
-format = <span class="s">"cargo fmt --check"</span></pre>
-          <figcaption class="tbox-name">.codehead/checks.toml</figcaption>
-          <span class="tbox-time" aria-hidden="true">codehead’s own repo</span>
-        </figure>
-        <figure class="tbox warn">
-<pre class="term"><span class="w">[codehead bench]</span> Slower than the base beyond the noise
-(codehead measured, fix the cause or explain it to the
-owner):
-- bench <span class="r">✗</span> binary_size <span class="r">+9.3 %</span> ±0.0
-  `wc -c &lt; target/release/codehead`:
-  base 28.1 MiB → branch 30.7 MiB</pre>
-          <figcaption class="tbox-name">codehead → agent</figcaption>
-          <span class="tbox-time" aria-hidden="true">2026-11-28</span>
-        </figure>
-      </div>
+      <ol class="steps">
+        {
+          steps.map(({ name, body, box, term, warn }, at) => (
+            <li>
+              <p class="legend-head"><b aria-hidden="true">{at + 1}</b> {name}</p>
+              <p>{body}</p>
+              <figure class={warn ? 'tbox warn' : 'tbox'}>
+                <pre class="term" set:html={term} />
+                <figcaption class="tbox-name">{box}</figcaption>
+              </figure>
+            </li>
+          ))
+        }
+      </ol>
       <div class="sec-text">
-        <p>
-          Your test, lint, type and format commands run after each agent turn that changed files, and once on the
-          base branch. codehead reads the exit code and ignores what the agent reports about it.
-        </p>
-        <p class="hints"><span><a href="/docs/concepts/review/#the-evidence-ledger">how the ledger works →</a></span></p>
+        <p class="hints"><span><a href="/docs/concepts/review/#the-evidence-ledger">how the ledger works →</a></span><span><a href="/docs/concepts/review/#ship-gate">the ship gate →</a></span></p>
       </div>
     </section>
 

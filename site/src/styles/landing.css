@@ -252,6 +252,9 @@ crew-strip .strip-line {
 .term .w {
   color: var(--attention);
 }
+.term .e {
+  color: var(--error);
+}
 
 /* ---------- hero: text left, the stone right: its top 2/3 above the clips' box ---------- */
 .hero {
@@ -507,8 +510,7 @@ ascii-monolith .monolith-keys {
   pointer-events: none;
 }
 .mark b,
-.legend-head b,
-.flow b {
+.legend-head b {
   display: inline-block;
   min-width: 2.2ch;
   background: var(--ink);
@@ -581,23 +583,49 @@ ascii-monolith .monolith-keys {
   align-items: start;
 }
 
-/* ---------- steps in a row, an arrow between them ---------- */
-.flow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 0;
-  margin: 0 0 28px;
+/* ---------- steps side by side: number + name, 1 sentence, its box; the rows line up across the steps ---------- */
+.steps {
+  display: grid;
+  gap: 40px 24px;
+  margin: 0;
   padding: 0;
   list-style: none;
   color: var(--soft);
-  font-size: 14px;
 }
-.flow li + li::before {
-  content: '→';
-  margin: 0 1.5ch;
+.steps li {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  gap: 0;
+  min-width: 0;
 }
-.flow b {
-  margin-right: 0.5ch;
+.steps li > p {
+  margin: 0 0 16px;
+}
+.steps .legend-head {
+  margin-bottom: 4px;
+}
+.steps .tbox {
+  color: var(--ink);
+}
+@media (min-width: 900px) {
+  .steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* the arrow from a step's box to the next one, in the gap between them */
+  .steps li + li .tbox::before {
+    content: '→';
+    position: absolute;
+    top: 50%;
+    right: 100%;
+    width: 24px;
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 16px;
+    line-height: 1;
+    text-align: center;
+    transform: translateY(-50%);
+  }
 }
 
 /* ---------- boxes side by side ---------- */
