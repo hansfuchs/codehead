@@ -383,9 +383,9 @@ fn reply_area() -> Box<crate::ui::textarea::TextArea> {
     area
 }
 
-/// The code's background in a file's rows: the base, as the files tab's code.
+/// The code's background in a file's rows: as the files tab's code (`markdown::code_rows`).
 fn code_bg() -> ratatui::style::Color {
-    theme::pal().base
+    theme::pal().surface0
 }
 
 /// The panel shows from this many columns.

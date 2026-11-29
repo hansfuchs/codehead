@@ -315,12 +315,7 @@ fn draw_now_view(view: &mut View, frame: &mut Frame, area: Rect) {
     let (panel_rect, area) = if panel {
         let panel_width = (area.width / 4).clamp(30, 46);
 
-        for y in area.y..area.bottom() {
-            frame.buffer_mut()[(area.x + panel_width, y)]
-                .set_symbol("│")
-                .set_style(theme::line());
-        }
-
+        // 0 divider: the panel's solid bg (as the chat view's sidebar) ends 1 empty column left of the review
         (
             Rect {
                 width: panel_width,
@@ -343,7 +338,7 @@ fn draw_now_view(view: &mut View, frame: &mut Frame, area: Rect) {
         peek.draw_now(frame, area);
 
         if panel {
-            view.draw_panel(frame, panel_rect);
+            draw_side_panel(view, frame, panel_rect);
         }
 
         view.draw_modal(frame, full);
@@ -370,8 +365,14 @@ fn draw_now_view(view: &mut View, frame: &mut Frame, area: Rect) {
     draw_review_rows(frame, bars, area, msg, width, view);
 
     if panel {
-        view.draw_panel(frame, panel_rect);
+        draw_side_panel(view, frame, panel_rect);
     }
 
     view.draw_modal(frame, full);
+}
+
+/// The source control panel on the section bg, as the chat view's sidebar.
+fn draw_side_panel(view: &mut View, frame: &mut Frame, panel: Rect) {
+    view.draw_panel(frame, panel);
+    theme::fill(frame.buffer_mut(), panel, theme::section());
 }
