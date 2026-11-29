@@ -36,7 +36,7 @@ Events: `prompt`, `text`, `thought`, `tool`, `tool_result`, `ask`, `answer`, `tu
 (cost, tokens, context), `session`, `prefix` (bytes of codehead's system prompt and MCP tool
 schemas per new harness session), `status`, `join`, `leave`, `error`, `edits` (with the note's
 bytes). The thread view and
-the cost box read only this log; `$CODEHEAD_HOME` moves the whole folder.
+the tokens box read only this log; `$CODEHEAD_HOME` moves the whole folder.
 
 ## Messages
 
@@ -160,7 +160,7 @@ A handoff and a branch link the new thread to its `parent`. All threads of 1 roo
 **chain** (`thread.json` `chain`: the root's id; older threads: found up their parents).
 Sub-threads stay out.
 
-- Thread lists: 1 card per chain, its newest thread on top, `N threads →` on its bottom border.
+- Thread lists: 1 row per chain, its newest thread on top, `N threads →` right on its status line.
   `→` unfolds the chain below it, a line in the left gutter: `┣━` handoff, `┣╍` branch, `start`
   for the 1st thread; `←` folds it.
 - Thread view: the view bar shows the chain right of the title (`↑ 2 earlier · ⑂ 1 branch`); a

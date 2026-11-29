@@ -91,6 +91,36 @@ pub(crate) fn urls_of(routes: &[(String, String)], prefix: &str) -> Vec<String> 
         .collect()
 }
 
+/// portless's local CA is in the OS trust store (`portless doctor`). None: 0 portless, or a
+/// doctor that says nothing of it. codehead only reads this: `portless trust` runs after the
+/// owner's own yes, never by itself.
+pub(crate) fn ca_trusted() -> Option<bool> {
+    if !crate::infra::paths::on_path("portless") {
+        return None;
+    }
+
+    let out = Command::new("portless")
+        .args(["doctor", "--json"])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+
+    parse_ca_trusted(&String::from_utf8_lossy(&out.stdout))
+}
+
+fn parse_ca_trusted(json: &str) -> Option<bool> {
+    let root: serde_json::Value = serde_json::from_str(json.trim()).ok()?;
+
+    let finding = root["findings"].as_array()?.iter().find(|finding| {
+        finding["message"]
+            .as_str()
+            .is_some_and(|message| message.contains("Local CA"))
+    })?;
+
+    Some(finding["status"] == "ok")
+}
+
 /// The system prompt lines on dev servers: the same for every branch ($`PORTLESS_PREFIX`), so a
 /// renamed branch keeps the prompt (and the harness's prompt cache).
 pub(crate) fn prompt() -> String {

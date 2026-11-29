@@ -112,7 +112,7 @@ use ratatui::crossterm::event::{
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Clear, Paragraph};
+use ratatui::widgets::{Clear, Paragraph};
 use serde_json::{Value, json};
 
 use crate::engine::{client, store};
@@ -197,6 +197,10 @@ const DOUBLE_ESC: Duration = Duration::from_millis(500);
 const INPUT_ROWS: u16 = 8;
 /// The prompt's text rows at least (its borders not incl.) on a screen with room: 1/4 of its rows.
 const MIN_INPUT_ROWS: u16 = 5;
+/// A screen with fewer rows is short (1/2 the height of a 4k monitor: about 48 rows): the
+/// changes, merge and files views get the rows. The empty prompt: 1 text row (with the checks
+/// box next to it: 3 rows), the chat under the changes: folded.
+const SHORT_ROWS: u16 = 60;
 /// Below this width: 0 tokens box (the agents box takes the header row).
 const MIN_COST_WIDTH: u16 = 70;
 /// Narrowest / widest tokens box (borders incl.); squeezed: a thin screen with 1 card.
@@ -277,6 +281,8 @@ enum Region {
     Ask,
     /// The agents box above the prompt.
     Agents,
+    /// The thread list of the sidebar.
+    Threads,
 }
 
 /// A row of the context menu: a key for the region in focus, a quick command of the menu

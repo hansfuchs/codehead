@@ -379,7 +379,7 @@ fn a_click_on_the_row_of_a_closed_flow_box_keeps_it_closed() {
 }
 
 #[test]
-fn a_click_expands_the_tokens_box_over_the_chat_and_esc_closes_it() {
+fn a_click_expands_the_tokens_box_in_the_header_and_esc_closes_it() {
     crate::engine::flows::fixtures::install();
 
     let mut view = view("agentsbox-0006");
@@ -400,16 +400,13 @@ fn a_click_expands_the_tokens_box_over_the_chat_and_esc_closes_it() {
         modifiers: KeyModifiers::NONE,
     });
     let expanded = screen(&mut view);
-    let joined = expanded
-        .lines()
-        .find(|line| line.contains("click: close"))
-        .unwrap_or_default();
 
-    // the box's bottom corners join the prompt's top line; 0 label on top
-    assert!(joined.contains('┴') && joined.trim_end().ends_with('┤'), "{expanded}");
-    assert!(!expanded.contains(" tokens "), "{expanded}");
+    // 0 box over the chat: the header grows with its tokens box, the stream gives the rows
     assert!(view.cost_box.expanded, "{expanded}");
-    assert!(view.cost_box.rect.height > box_rect.height, "it grows up over the chat");
+    assert!(!expanded.contains("click: close"), "{expanded}");
+    assert!(view.cost_box.rect.height > box_rect.height, "{expanded}");
+    assert_eq!(view.cost_box.rect.bottom(), box_rect.bottom(), "{expanded}");
+    assert!(view.layout.stream_rect.bottom() < view.cost_box.rect.y, "{expanded}");
 
     key(&mut view, KeyCode::Esc, KeyModifiers::NONE);
 
@@ -429,4 +426,27 @@ fn ctrl_e_is_the_prompt_line_end_0_tool_runs() {
 
     // the tool runs: ctrl+. → o
     assert!(!view.stream.all_runs);
+}
+
+#[test]
+fn a_click_on_an_agent_of_the_header_opens_its_menu_above_its_name() {
+    let mut view = view("agentsbox-0011");
+    let rows: Vec<String> = screen(&mut view).lines().map(String::from).collect();
+    let name = rows.iter().position(|row| row.contains("zed")).unwrap();
+    let column = rows[name]
+        .find("zed")
+        .map(|at| rows[name][..at].chars().count())
+        .unwrap();
+
+    view.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: column as u16,
+        row: name as u16,
+        modifiers: KeyModifiers::NONE,
+    });
+    let rows: Vec<String> = screen(&mut view).lines().map(String::from).collect();
+
+    assert_eq!(view.agents.agents_focus.as_ref().map(|focus| focus.at), Some(1));
+    assert_eq!(rows[name - 1].chars().nth(column), Some('└'), "{rows:#?}");
+    assert!(rows[name - 5].contains("@zed"), "{rows:#?}");
 }

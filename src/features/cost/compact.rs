@@ -1,7 +1,7 @@
 use super::{AgentRow, Limit, Line, Snap, Span, Style, agents, dither_bar, theme, until, window, window_bar};
 
-/// Width of a window's tail: ` 55% 3h`.
-const WINDOW_TAIL: usize = 8;
+/// Width of a window's tail: ` 55% 11h`.
+const WINDOW_TAIL: usize = 9;
 /// Width of a context's tail: `  26%`.
 const CONTEXT_TAIL: usize = 5;
 
@@ -123,7 +123,7 @@ impl Grid {
 
         let tail = match limit.resets {
             _ if fresh => " new".to_string(),
-            Some(at) => format!(" {:>3.0}% {:>2}", pct, until(at, self.now)),
+            Some(at) => format!(" {:>3.0}% {:>3}", pct, until(at, self.now)),
             None => format!(" {pct:>3.0}%"),
         };
 

@@ -274,7 +274,8 @@ fn commands_merge() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
             ("↑↓ / j k", "move: PRs; in a PR: the things to act on"),
             ("enter", "open the PR · act (edit, dropdown, merge, update)"),
             ("o / ctrl+click", "open on GitHub"),
-            ("←→", "state tabs: open, merged, closed, all"),
+            ("←→", "the filter line's choice (in the PRs: the state)"),
+            ("↑ on the 1st PR", "the filter lines: space, scope, state, repo, author"),
             ("[ ] · < >", "previous / next PR · overview / changes"),
             (
                 "↑ on top · ←→",

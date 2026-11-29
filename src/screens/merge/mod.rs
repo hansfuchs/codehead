@@ -1,10 +1,10 @@
 //! The merge tab: the pull requests of a thread (the branches of its checkouts, the PR links in
 //! its log), or 1 PR without a thread (the start screen's merge tab). 1 tab per PR
-//! (`platform#1234`), 2 views each: overview (hero, actions, checks, comments, description) and
-//! changes (the changes view on the PR's diff, a commit picker in its panel).
+//! (`platform#1234`): the hero, the actions and the checks, then 1 of 3 views: comments,
+//! description, changes (the changes view on the PR's diff, a commit picker in its panel).
 //!
 //! Keys: ↑↓ (j k) move between the things to act on (not lines), ←→ along a row, enter acts,
-//! ctrl+enter / ctrl+click opens on GitHub, [ ] the previous / next PR, < > overview / changes,
+//! ctrl+enter / ctrl+click opens on GitHub, [ ] the previous / next PR, < > the view before / after,
 //! r reads again. Edits happen in place (inline inputs): ctrl+enter (alt+enter) saves, esc drops.
 //!
 //! gh use: 1 GraphQL call per read of a PR. The PR in view: every 30 s (every 12 s for 2 min
@@ -87,19 +87,14 @@ impl Stop {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Sub {
-    #[default]
-    Overview,
-    Changes,
-}
-
 /// An inline input: what it edits.
 enum Edit {
     Title,
     Body,
     /// A new comment (a quote of another one, or empty).
     Comment,
+    /// The text of a review that requests changes.
+    RequestChanges,
     /// A reply on line thread I (its 1st comment's id).
     Reply(usize, u64),
     /// Comment K of thread I (its kind, id).
@@ -145,6 +140,8 @@ struct Tab {
     scroll: usize,
     /// A mouse scroll moved the view: the focused stop need not be in view (a key: it is again).
     free: bool,
+    /// Last draw: rows of the focused stop above / below the view (↑↓ scroll to them).
+    hidden: (bool, bool),
     checks_open: bool,
 
     changes: Option<crate::features::changes::View>,
@@ -372,6 +369,8 @@ fn busy_label(op: &Op) -> Option<&'static str> {
         Op::Merge(_, true) => Some(" auto-merge on… "),
         Op::DisableAuto => Some(" auto-merge off… "),
         Op::Dequeue(_) => Some(" leaving queue… "),
+        Op::Approve => Some(" approving… "),
+        Op::RequestChanges(_) => Some(" requesting changes… "),
         _ => None,
     }
 }
@@ -407,9 +406,9 @@ fn associate(sources: &Sources) -> Result<Vec<PrRef>, String> {
         associate_repo(&mut out, &mut err, dir, stored.as_deref());
     }
 
-    for link in &sources.links {
-        if !out.contains(link) {
-            out.push(link.clone());
+    for link in links::real(&sources.links, &gh::exists) {
+        if !out.contains(&link) {
+            out.push(link);
         }
     }
 
@@ -470,6 +469,7 @@ mod draw;
 mod draw_helpers;
 mod key;
 mod key_helpers;
+mod links;
 mod mouse;
 mod poll;
 mod updates;
@@ -483,6 +483,9 @@ mod context;
 mod navigation;
 
 mod overview;
+
+mod views;
+use views::{Sub, view_tabs};
 
 impl Row {
     pub(super) fn new(line: Line<'static>) -> Row {

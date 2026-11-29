@@ -11,14 +11,20 @@
 #   2. downloads it with its .sha256 file and compares the two
 #   3. with a logged-in `gh`: checks the build's GitHub attestation too
 #   4. puts the `codehead` binary into $CODEHEAD_INSTALL_DIR (default ~/.local/bin)
-#   5. prints which optional tools it found, and 1 install line for each missing one
-# Without --with-extras: 0 sudo, 0 other files touched. The body runs only once the whole
-# script is here.
+#   5. runs `codehead tools`: which tools it found, and 1 install line for each missing one
+# Without --with-extras: 0 other files touched. Never sudo, with or without it. The body runs
+# only once the whole script is here.
 #
-# --with-extras also installs the optional tools it can (portless, yazi, gitleaks, osv-scanner,
-# hyperfine: npm -g, brew, go install, cargo), each step printed before it runs, and offers
-# `portless trust` (a local CA into the OS trust store) and `rtk init`, each after a yes. The
-# extras come unpinned: the newest version at the time of the run.
+# The list of tools lives in the binary, 1 place: `codehead tools` (this script), the setup
+# wizard and the system notifications read it.
+#
+# --with-extras runs `codehead tools install`: the missing tools with a user-level install
+# (npm -g, brew, go install, cargo), each command printed before it runs; a tool that needs a
+# system package gets its `sudo …` line printed, never run. Then it offers `rtk init`, after a
+# yes. The extras come unpinned: the newest version at the time of the run.
+#
+# portless's local CA: this script never touches the OS trust store. `codehead setup` asks;
+# `codehead tools trust` does it later.
 
 set -eu
 
@@ -132,36 +138,15 @@ codehead installer
   sh install.sh [version] [--with-extras]
 
   version         a release, e.g. 0.3.216 (default: the latest)
-  --with-extras   also install the optional tools (portless, yazi, gitleaks, osv-scanner,
-                  hyperfine); asks before `portless trust` and `rtk init`
+  --with-extras   also run `codehead tools install`: the missing tools that need 0 root
+                  (portless, yazi, gitleaks, osv-scanner, hyperfine); asks before `rtk init`
   -h, --help      this text
 
   CODEHEAD_INSTALL_DIR   where the binary goes (default ~/.local/bin)
 
-Without --with-extras: 1 file is written, the codehead binary. 0 sudo.
+Without --with-extras: 1 file is written, the codehead binary. Never sudo, never a change to
+the OS trust store: `codehead setup` asks about the tools and about `portless trust`.
 USAGE
-}
-
-# 1 row of the tools table: tool $1 (binary $2), what codehead does without it $3, install $4.
-tool_row() {
-  if command -v "$2" >/dev/null 2>&1; then
-    printf '  %-12s found\n' "$1"
-  else
-    printf '  %-12s missing   %s\n               %s\n' "$1" "$3" "$4"
-  fi
-}
-
-# What codehead works with, found or missing. Nothing here installs or changes a file.
-tools_table() {
-  printf '\nOptional tools (codehead runs without them):\n'
-  tool_row gh gh "0 pull requests and CI in the changes view" "https://cli.github.com"
-  tool_row gitleaks gitleaks "the secrets check shows -" "https://github.com/gitleaks/gitleaks#installing"
-  tool_row osv-scanner osv-scanner "the deps check shows -" "https://google.github.io/osv-scanner/installation/"
-  tool_row hyperfine hyperfine "the benches show -" "https://github.com/sharkdp/hyperfine#installation"
-  tool_row yazi yazi "0 file browser (menu: yazi)" "https://yazi-rs.github.io/docs/installation"
-  tool_row portless portless "agents use \$CODEHEAD_PORT, 0 https://*.localhost" "npm install -g portless (Node 24+)"
-  tool_row rtk rtk "tool output reaches the agents unfiltered" "https://github.com/rtk-ai/rtk"
-  printf '\n  portless, yazi, gitleaks, osv-scanner and hyperfine in 1 run:\n  curl -fsSL https://codehead.sh/install | sh -s -- --with-extras\n'
 }
 
 install_codehead() {
@@ -242,114 +227,27 @@ install_codehead() {
       ;;
   esac
 
-  found_harness=
-  for h in claude codex opencode goose cursor-agent pi omp devin grok kimi amp hermes openclaw; do
-    command -v "$h" >/dev/null 2>&1 && found_harness=1
-  done
-  [ -n "$found_harness" ] || warn "0 harnesses on PATH (claude, codex, opencode, goose, …): https://codehead.sh/docs/requirements/"
-
-  # the agents' OS sandbox: bubblewrap on Linux (macOS: Seatbelt, built in)
-  if [ "$(uname -s)" = "Linux" ]; then
-    if ! command -v bwrap >/dev/null 2>&1; then
-      warn "bwrap not found: agents run unsandboxed (cards show ⚠ unsandboxed). Install bubblewrap: https://codehead.sh/docs/requirements/#sandbox"
-    elif bwrap --ro-bind / / --dev /dev --unshare-pid --proc /proc true >/dev/null 2>&1; then
-      good "bwrap: $(bwrap --version 2>/dev/null | head -1)"
-    else
-      warn "bwrap cannot start (user namespaces off?): agents run unsandboxed. https://codehead.sh/docs/requirements/#sandbox"
-    fi
-    command -v socat >/dev/null 2>&1 || warn "socat not found: Claude Code's own sandbox stays off (codehead's sandbox still runs)"
-  fi
-
-  if [ -z "$extras" ]; then
-    tools_table
-    printf '\nNext: run codehead in a git repository.\n'
+  # an older release has 0 `codehead tools`: there the word would open the TUI
+  if ! "$DEST/codehead" --help 2>/dev/null | grep -q 'codehead tools'; then
+    say "tools codehead works with: https://codehead.sh/docs/requirements/"
+    printf '\nNext: codehead setup\n'
     return 0
   fi
 
-  # portless: dev servers at https://<worktree>.<app>.localhost, 1 per worktree (needs Node 24+)
-  if command -v portless >/dev/null 2>&1; then
-    good "portless: $(portless --version 2>/dev/null | head -1)"
-  elif command -v npm >/dev/null 2>&1 && [ "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" -ge 24 ]; then
-    say "installing portless (npm -g) …"
-    if npm install -g portless >/dev/null 2>&1; then good "portless: installed"; else warn "npm install -g portless failed: https://github.com/vercel-labs/portless"; fi
+  printf '\n'
+  if [ -n "$extras" ]; then
+    # each command printed before it runs, 0 root: a system package gets its line printed
+    "$DEST/codehead" tools install </dev/null || warn "an install failed: codehead tools shows what is missing"
+    # rtk: filters tool output before it reaches the agent's context. `rtk init` per harness on
+    # PATH, after a yes
+    setup_rtk
   else
-    warn "portless needs Node 24+ and npm: https://github.com/vercel-labs/portless (agents use \$CODEHEAD_PORT meanwhile)"
-  fi
-  # its local CA in the OS trust store: https://*.localhost without browser warnings (once)
-  if command -v portless >/dev/null 2>&1; then
-    if portless doctor --json 2>/dev/null | grep -q "Local CA is trusted"; then
-      good "portless: local CA trusted"
-    elif (: </dev/tty) 2>/dev/null; then
-      # curl | sh: stdin is the script, so the prompt reads the terminal
-      printf '  portless trust: add its local CA to the OS trust store (may ask for your password)? [y/N] ' >/dev/tty
-      read -r answer </dev/tty || answer=n
-      case "$answer" in
-        y | Y | yes)
-          if portless trust </dev/tty >/dev/tty 2>&1; then good "portless: local CA trusted"; else warn "portless trust failed: run 'portless trust' later"; fi
-          ;;
-        *) say "portless trust skipped: run 'portless trust' later for https://*.localhost" ;;
-      esac
-    else
-      warn "0 terminal: run 'portless trust' once for https://*.localhost"
-    fi
+    # the table: found / missing, 1 install line each. exit 1 (a required tool is missing) is
+    # the table's news, never the installer's failure
+    "$DEST/codehead" tools || true
   fi
 
-  # rtk: filters tool output (tests, git, ls, …) before it reaches the agent's context. codehead
-  # calls the rtk binary, never vendors it: `rtk init` per harness on PATH, after a yes.
-  setup_rtk
-
-  # yazi: the file browser (menu: yazi)
-  if command -v yazi >/dev/null 2>&1; then
-    good "yazi: $(yazi --version 2>/dev/null | head -1)"
-  elif command -v brew >/dev/null 2>&1; then
-    say "installing yazi (brew) …"
-    if brew install yazi >/dev/null 2>&1; then good "yazi: installed"; else warn "brew install yazi failed: https://yazi-rs.github.io/docs/installation"; fi
-  elif command -v cargo-binstall >/dev/null 2>&1; then
-    say "installing yazi (cargo binstall; may build from source: 1-2 min) …"
-    if cargo binstall -y yazi-build >/dev/null 2>&1; then good "yazi: installed"; else warn "cargo binstall yazi-build failed: https://yazi-rs.github.io/docs/installation"; fi
-  else
-    warn "yazi not found: install it for the file browser (https://yazi-rs.github.io/docs/installation)"
-  fi
-  # gitleaks, osv-scanner: the ledger's secrets and deps checks (codehead runs them, 0 tokens)
-  setup_scanner gitleaks gitleaks github.com/zricethezav/gitleaks/v8@latest https://github.com/gitleaks/gitleaks#installing
-  setup_scanner osv-scanner osv-scanner github.com/google/osv-scanner/v2/cmd/osv-scanner@latest https://google.github.io/osv-scanner/installation/
-  # hyperfine: the benches, base vs branch (codehead runs them, 0 tokens)
-  setup_hyperfine
-  printf '\nNext: run codehead in a git repository.\n'
-}
-
-# Scanner $1 (brew formula $2, go package $3, docs $4): brew, else go install, else a hint.
-setup_scanner() {
-  if command -v "$1" >/dev/null 2>&1; then
-    good "$1: found"
-  elif command -v brew >/dev/null 2>&1; then
-    say "installing $1 (brew) …"
-    if brew install "$2" >/dev/null 2>&1; then good "$1: installed"; else warn "brew install $2 failed: $4"; fi
-  elif command -v go >/dev/null 2>&1; then
-    say "installing $1 (go install) …"
-    if go install "$3" >/dev/null 2>&1; then good "$1: installed (\$(go env GOPATH)/bin on PATH?)"; else warn "go install $3 failed: $4"; fi
-  else
-    warn "$1 not found: the ledger skips its check until you install it ($4)"
-  fi
-}
-
-# hyperfine: brew, else cargo binstall, else cargo install, else a hint.
-setup_hyperfine() {
-  docs=https://github.com/sharkdp/hyperfine#installation
-  if command -v hyperfine >/dev/null 2>&1; then
-    good "hyperfine: $(hyperfine --version 2>/dev/null | head -1)"
-  elif command -v brew >/dev/null 2>&1; then
-    say "installing hyperfine (brew) …"
-    if brew install hyperfine >/dev/null 2>&1; then good "hyperfine: installed"; else warn "brew install hyperfine failed: $docs"; fi
-  elif command -v cargo-binstall >/dev/null 2>&1; then
-    say "installing hyperfine (cargo binstall) …"
-    if cargo binstall -y hyperfine >/dev/null 2>&1; then good "hyperfine: installed"; else warn "cargo binstall hyperfine failed: $docs"; fi
-  elif command -v cargo >/dev/null 2>&1; then
-    say "installing hyperfine (cargo install, builds from source: 1-2 min) …"
-    if cargo install --locked hyperfine >/dev/null 2>&1; then good "hyperfine: installed"; else warn "cargo install hyperfine failed: $docs"; fi
-  else
-    warn "hyperfine not found: the ledger skips the benches until you install it ($docs)"
-  fi
+  printf '\nNext: codehead setup (harnesses, missing tools, portless trust: each asked, 0 unasked)\n'
 }
 
 install_codehead "$@"

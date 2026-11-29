@@ -73,6 +73,11 @@ fn run_setup(
             continue;
         }
 
+        if wizard.tools_state.pending {
+            install_tools(wizard, tty, out, term)?;
+            continue;
+        }
+
         term.draw(|frame| {
             wizard.draw(frame);
             crate::ui::theme::backdrop(frame.buffer_mut());
@@ -116,6 +121,49 @@ fn launch_tutorial(
         wizard.tutorial_ended(code);
     } else {
         wizard.harness_state.note = err.lines().last().unwrap_or_default().to_string();
+    }
+
+    Ok(())
+}
+
+/// The picked installs, then `portless trust` after the owner's yes: `codehead tools` in the
+/// plain terminal, so every command and its output shows (and sudo can ask).
+fn install_tools(
+    wizard: &mut Wizard,
+    tty: &mut crate::ui::terminal::Tty,
+    out: &mut io::Stdout,
+    term: &mut ratatui::Terminal<ratatui::prelude::CrosstermBackend<crate::ui::frames::Frames>>,
+) -> io::Result<()> {
+    use ratatui::crossterm::terminal::{EnterAlternateScreen, LeaveAlternateScreen};
+
+    let picked = wizard.tools_state.picked();
+    let trust = wizard.tools_state.trust;
+
+    wizard.tools_state.pending = false;
+    tty.release(out);
+    ratatui::crossterm::execute!(out, LeaveAlternateScreen)?;
+
+    let tools = |args: &[&str]| {
+        std::process::Command::new(crate::engine::exe())
+            .arg("tools")
+            .args(args)
+            .status()
+            .is_ok_and(|status| status.success())
+    };
+
+    let installed = picked.is_empty() || tools(&[&["install"], picked.as_slice()].concat());
+    let trusted = !trust || tools(&["trust"]);
+
+    println!("\nenter: back to setup");
+    let _ = io::stdin().read_line(&mut String::new());
+
+    ratatui::crossterm::execute!(out, EnterAlternateScreen)?;
+    tty.enter(out)?;
+    term.clear()?;
+    wizard.tools_state.ran();
+
+    if !(installed && trusted) {
+        wizard.harness_state.note = "a step failed: its output is above the setup (scroll back)".into();
     }
 
     Ok(())

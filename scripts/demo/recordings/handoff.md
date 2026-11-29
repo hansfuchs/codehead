@@ -4,6 +4,8 @@ order: 4
 caption: EVA hits the Claude usage limit, and @ENOCH → replace puts ENOCH on OpenCode in its place.
 ctx: EVA=96000, ENOCH=30000
 font: 24
+poster: handoff
+still: handoff=handoff 740,545,1180,525
 ---
 
 # seed 7c2e91 · Stop the 410 retry storm
@@ -40,6 +42,7 @@ type "en"
 sleep 0.8
 key right
 sleep 1.2
+shot handoff
 key enter
 sleep 1
 type "take over from EVA: the backfill, dry run on staging first."

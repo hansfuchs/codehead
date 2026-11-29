@@ -18,6 +18,9 @@ caption: EVA fixes the bug  # text below the video
 ctx: EVA=64000, HAL=24000  # context tokens per agent at the start (default 30000)
 font: 26                    # px per cell row (default 17: about 190 columns; 26: about 120)
 cmd: env PS1='$ ' sh        # start in a shell, the keys type `codehead` (default: codehead itself)
+poster: gate                # the video's poster: the frame at `shot gate` (default: 2 s before the end)
+still: review=green 0,0,1920,1080; gate=gate   # at `shot green`: site/public/shots/review.webp, cropped to x,y,width,height (0 box: the whole frame)
+sandbox: off                # codehead's sandbox setting in the demo world: `off` lets the repo's checks run there
 ---
 ```
 
@@ -45,7 +48,11 @@ before the 1st step).
 ## Steps
 
 A `###` heading per step. Options after ` · `: a duration (`300ms`, `7.4s`), `fails`, `asks`
-(the agent's mode decides; a supervised agent asks).
+(the agent's mode decides; a supervised agent asks). `host` on a `bash` step with a `git` or `gh`
+command: the thread's host runs it, as for an agent in the sandbox (a push with the owner's keys,
+a `git config` change after the owner's yes); its reply is the output, 0 output block. `real` on an `edit` or `write`: the file changes
+in the demo world, so codehead's checks run after the turn (`cargo` there is a fake: its result
+comes from the state of the checkout, see `fixture.py`).
 
 | step | body |
 | --- | --- |

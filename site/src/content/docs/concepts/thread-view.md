@@ -11,8 +11,10 @@ itself, and widens back. Once you pick a view (`F1`-`F4`, `alt+1`-`alt+4`), it s
 
 The thread view has these parts, top to bottom:
 
-- **Threads** (`tab`): a card per open thread: title, a wave while agents work, `●` unread.
-  `←` `→` pick, `enter` or a click switches, `esc` closes.
+- **Threads** (the sidebar, on wide screens): a row per open thread (1 empty row between 2 threads): title, a wave while
+  agents work, `●` unread; the row of the thread in view is on the accent. `shift+tab` from the prompt (or `tab`
+  around the regions, or a click) gives the list the keys: `↑` `↓` pick, `enter` or a click switches, `tab` or
+  `esc` gives the keys back to the prompt.
 - **Stream**: every message, tool run and question of the thread. Agent text streams in as
   the harness writes it (Claude Code's partial messages, ACP chunks). It renders
   Markdown (tables too) with syntax colors in code blocks. Links open on a click. Scrolled
@@ -21,7 +23,8 @@ The thread view has these parts, top to bottom:
 - **Header**: a card per agent (avatar, name, harness and model, effort, and
   **working…**, **monitoring…** or **waits on you**) and, on screens 70 columns and wider,
   the tokens box: tokens, cost and context per agent, the last hour as a sparkline, and your
-  plan's usage windows.
+  plan's usage windows. A click on it (or `ctrl+.` → `c`) gives it more rows in its place for the
+  details (the stream or the thread list gives the rows); a click or `esc` folds it again.
 - **Prompt**: a bubble below the header. `enter` adds a line, `ctrl+enter` sends
   (`⌘enter`, `alt+enter` too; `ctrl+s` never sends). `↑` on the 1st row of an empty prompt walks your
   sent messages. The row below names who gets the message (`→ ada`: the lead, or the

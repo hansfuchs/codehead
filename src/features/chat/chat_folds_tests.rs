@@ -89,6 +89,10 @@ fn folds_runs_and_asks_verify_open(mut thread: Thread, drawn: &Drawn, dump: &str
         dump.contains("┃ ┌──") && dump.contains("┃ ├──") && dump.contains("┃ └──"),
         "{dump}"
     );
+    assert!(
+        dump.contains("──┐") && dump.contains("──┤") && dump.contains("──┘"),
+        "a segment has a right border: {dump}"
+    );
 
     let cursor_row = drawn.rows.iter().find(|row| row.line.to_string().contains("2. blue"));
     let accent = crate::ui::theme::pal().accent;

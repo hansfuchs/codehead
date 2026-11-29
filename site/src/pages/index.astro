@@ -11,8 +11,14 @@ import '../styles/landing.css';
 
 const DRAFT = false;
 const repo = 'https://github.com/hansfuchs/codehead';
+/** The hero's text: who codehead is for, then why. `lead` stays the plain description (meta, JSON-LD). */
+const pitch =
+  'codehead is for terminal power users who work with coding agents. Run Claude Code, Codex, OpenCode and 8 more next to fzf, yazi, git and your editor, and keep 1 keyboard-first workflow.';
 const lead =
   'codehead runs coding agents in your terminal, checks their work with your tests, linters and benchmarks, and sorts the diff so you read the risky part first.';
+
+/** Per hint: the keys (1 box per key, split at spaces), what they do. */
+type Keys = [string, string][];
 
 interface Feature {
   id: string;
@@ -20,7 +26,7 @@ interface Feature {
   view: string;
   title: string;
   body: string;
-  keys: [string, string][];
+  keys: Keys;
   /** public/shots/<shot>.webp: a frame of a recording, cropped, 0 redrawn pixels. */
   shot: string;
   width: number;
@@ -28,18 +34,21 @@ interface Feature {
   alt: string;
 }
 
-const features: Feature[] = [
-  {
-    id: 'review',
-    view: 'changes',
-    title: 'Read the diff next to the chat',
-    body: 'The changes view sits left of the chat from 160 columns. Files are grouped by what they do, schema and API first, generated last, and your comment on a line goes to the agent as a <code>file:line</code> note.',
-    keys: [['F2', 'changes'], ['c', 'comment'], ['v', 'mark read'], ['e', 'editor']],
-    shot: 'review',
-    width: 1920,
-    height: 1080,
-    alt: 'the changes view of a thread: commits, the diff of 2 files, and the chat where the agent fixes a line comment',
-  },
+/** The changes view's frame (1920 × 1080): the parts the page points at. Box: x, y, width, height in frame
+ * pixels; up: page pixels the box moves up (set by eye). */
+const review = {
+  keys: [['F2', 'changes'], ['c', 'comment'], ['v', 'mark read'], ['e', 'editor']] as Keys,
+  alt: 'the changes view of a thread: the row of check results, the diff of 3 files in groups, and the chat where the agent fixes a line comment',
+  marks: [
+    { name: 'check results', body: 'Your tests and linters, run by codehead on this branch.', box: [350, 80, 792, 28], up: 2 },
+    { name: 'files by risk', body: 'Grouped by what they do: schema and API first, generated last.', box: [14, 256, 320, 150], up: 4 },
+    { name: 'line comment', body: 'Your comment on a line goes to the agent as a <code>file:line</code> note.', box: [350, 331, 780, 28], up: 6 },
+    { name: 'the chat', body: 'Stays next to the diff from 160 columns.', box: [1155, 268, 750, 152], up: 0 },
+  ],
+};
+
+/** 2 small frames side by side. */
+const pair: Feature[] = [
   {
     id: 'ask',
     view: 'chat · questions',
@@ -47,33 +56,34 @@ const features: Feature[] = [
     body: 'A question opens in the stream with its options. Pick with 1 key, and the tab shows how many questions wait on you.',
     keys: [['1-9', 'pick'], ['enter', 'answer'], ['tab', 'prompt']],
     shot: 'ask',
-    width: 1920,
-    height: 830,
-    alt: 'an agent asks which partition key to use, with 4 options, in the chat of a thread',
+    width: 1180,
+    height: 580,
+    alt: 'an agent asks which partition key to use, with 3 options and a free answer',
   },
   {
     id: 'handoff',
     view: 'chat · usage limit',
     title: 'A usage limit hands the thread to the next agent',
     body: 'When an agent hits its limit, <code>@name</code> → replace puts an agent on another harness in its place. It goes on from the thread’s messages and changed files.',
-    keys: [['@', 'agents'], ['←→', 'add / replace'], ['ctrl+enter', 'send']],
+    keys: [['@', 'agents'], ['← →', 'add / replace'], ['ctrl+enter', 'send']],
     shot: 'handoff',
-    width: 1920,
-    height: 640,
-    alt: 'an agent on Claude Code hits its usage limit; the owner picks an agent on OpenCode to replace it',
-  },
-  {
-    id: 'crew',
-    view: 'chat · crew',
-    title: 'Agents review each other in 1 thread',
-    body: 'Named agents on different harnesses share a thread and message each other. The cost box counts tokens, cost and context per agent.',
-    keys: [['@', 'another agent'], ['ctrl+q', 'agents'], ['esc', 'interrupt']],
-    shot: 'crew',
-    width: 1920,
-    height: 860,
-    alt: 'an agent on Codex approves the commits of an agent on Claude Code; the cost box lists both',
+    width: 1180,
+    height: 525,
+    alt: 'an agent hits its usage limit; the owner types @en and picks an agent on OpenCode to replace it',
   },
 ];
+
+/** The crew frame in 2 crops: who is on the thread, what they said. */
+const crew = {
+  keys: [['@', 'another agent'], ['ctrl+q', 'agents'], ['esc', 'interrupt']] as Keys,
+  crops: [
+    { shot: 'crew-agents', name: 'agents · tokens', width: 735, height: 545, alt: 'the agents EVA on Claude Code and HAL on Codex, and the tokens box with the plan windows and the context of each' },
+    { shot: 'crew-chat', name: 'chat', width: 1160, height: 580, alt: 'EVA reports a fix to HAL; HAL reads the commit, approves it and sets the thread to done' },
+  ],
+};
+
+/** After a turn: what codehead does with your check commands. */
+const flow = ['agent turn changes files', 'codehead runs your commands', 'exit code 0 = pass', 'a red check blocks ship'];
 
 /** Harnesses on the landing page: coding agents only (the docs table holds all 13). */
 const harnesses: [string, string[]][] = [
@@ -88,13 +98,13 @@ const tools: [string, string, string][] = [
   ['menu', 'yazi', 'The file browser, full screen on the thread’s worktree.'],
   ['e', 'your editor', 'Opens the file at the line you are reviewing: Zed, VS Code, Cursor, a JetBrains IDE or <code>$EDITOR</code>.'],
   ['ctrl+.', 'gh', 'Push, open the pull request, watch the checks, merge.'],
-  ['s · a · z', 'git', 'Stage selected lines or hunks, stash lines out of the worktree.'],
+  ['s a z', 'git', 'Stage selected lines or hunks, stash lines out of the worktree.'],
 ];
 
 const faq: [string, string][] = [
   [
     'What does the install script change on my machine?',
-    `It downloads the release build for your OS and CPU from GitHub, compares its sha256, checks the build attestation when <code>gh</code> is logged in, and puts 1 file, <code>codehead</code>, into <code>~/.local/bin</code>. Then it prints which optional tools it found. It installs nothing else and never asks for sudo. <code>--with-extras</code> also installs the optional tools, prints each step first, and asks before <code>portless trust</code>, which may ask for your password. The script: <a href="${repo}/blob/main/site/public/install.sh">install.sh</a>.`,
+    `It downloads the release build for your OS and CPU from GitHub, compares its sha256, checks the build attestation when <code>gh</code> is logged in, and puts 1 file, <code>codehead</code>, into <code>~/.local/bin</code>. Then it prints which tools it found (<code>codehead tools</code>). It installs nothing else, never runs sudo and never changes the OS trust store. <code>--with-extras</code> also installs the optional tools that need 0 root and prints each command first. <code>portless trust</code> (a local CA) runs only after your yes in <code>codehead setup</code>. The script: <a href="${repo}/blob/main/site/public/install.sh">install.sh</a>.`,
   ],
   [
     'Does codehead send anything anywhere?',
@@ -153,8 +163,8 @@ const jsonld = {
   <main class="content tui">
     <section class="hero">
       <div class="hero-text">
-        <h1>Keep your head in the code.</h1>
-        <p class="lead">{lead}</p>
+        <h1>Keep your head<br />in the code.</h1>
+        <p class="lead">{pitch}</p>
         <Install id="install-cmd" />
         <p class="hints"><span>linux · macos</span><span>sandboxed by default</span><span>0 telemetry</span><span>apache-2.0</span></p>
       </div>
@@ -165,29 +175,97 @@ const jsonld = {
 
     <Demo title="recorded in the terminal · scripted agents" />
 
-    {
-      features.map(({ id, view, title, body, keys, shot, width, height, alt }) => (
-        <section class="feature" aria-labelledby={id}>
-          <header class="sec-head">
-            <div>
+    <section class="feature" aria-labelledby="review">
+      <header class="sec-head">
+        <div>
+          <p class="status"><i aria-hidden="true">●</i> changes</p>
+          <h2 id="review">Read the diff next to the chat</h2>
+        </div>
+      </header>
+      <figure class="tbox shot marked">
+        <a href="/shots/review.webp" aria-label={`${review.alt}: full size`}>
+          <picture>
+            <source media="(max-width: 640px)" srcset="/shots/review-phone.webp" width="800" height="820" />
+            <img src="/shots/review.webp" width="1920" height="1080" alt={review.alt} loading="lazy" decoding="async" />
+          </picture>
+          {
+            review.marks.map(({ box: [x, y, width, height], up }, at) => (
+              <span
+                class="mark"
+                aria-hidden="true"
+                style={`left:${x / 19.2}%;top:${y / 10.8}%;width:${width / 19.2}%;height:${height / 10.8}%;margin-top:-${up}px`}
+              >
+                <b>{at + 1}</b>
+              </span>
+            ))
+          }
+        </a>
+        <figcaption class="tbox-name">changes</figcaption>
+        <span class="tbox-time" aria-hidden="true">real frame</span>
+      </figure>
+      <ol class="legend">
+        {
+          review.marks.map(({ name, body }, at) => (
+            <li tabindex="0">
+              <p class="legend-head"><b aria-hidden="true">{at + 1}</b> {name}</p>
+              <p set:html={body} />
+            </li>
+          ))
+        }
+      </ol>
+      <p class="hints kbds">{review.keys.map(([key, name]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {name}</span>)}</p>
+    </section>
+
+    <section class="duo">
+      {
+        pair.map(({ id, view, title, body, keys, shot, width, height, alt }) => (
+          <article aria-labelledby={id}>
+            <header class="sec-head">
               <p class="status"><i aria-hidden="true">●</i> {view}</p>
               <h2 id={id}>{title}</h2>
-            </div>
-            <div>
+            </header>
+            <figure class="tbox shot">
+              <a href={`/shots/${shot}.webp`} aria-label={`${alt}: full size`}>
+                <img src={`/shots/${shot}.webp`} width={width} height={height} alt={alt} loading="lazy" decoding="async" />
+              </a>
+              <figcaption class="tbox-name">{view}</figcaption>
+            </figure>
+            <div class="sec-text">
               <p set:html={body} />
-              <p class="hints">{keys.map(([key, name]) => <span><b>{key}</b>: {name}</span>)}</p>
+              <p class="hints kbds">{keys.map(([key, name]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {name}</span>)}</p>
             </div>
-          </header>
-          <figure class="tbox shot">
-            <a href={`/shots/${shot}.webp`} aria-label={`${alt}: full size`}>
-              <img src={`/shots/${shot}.webp`} width={width} height={height} alt={alt} loading="lazy" decoding="async" />
-            </a>
-            <figcaption class="tbox-name">{view}</figcaption>
-            <span class="tbox-time" aria-hidden="true">real frame</span>
-          </figure>
-        </section>
-      ))
-    }
+          </article>
+        ))
+      }
+    </section>
+
+    <section class="feature" aria-labelledby="crew">
+      <header class="sec-head">
+        <div>
+          <p class="status"><i aria-hidden="true">●</i> chat · crew</p>
+          <h2 id="crew">Agents review each other in 1 thread</h2>
+        </div>
+      </header>
+      <div class="boxes crops">
+        {
+          crew.crops.map(({ shot, name, width, height, alt }) => (
+            <figure class="tbox shot">
+              <a href="/shots/crew.webp" aria-label={`${alt}: the full frame`}>
+                <img src={`/shots/${shot}.webp`} width={width} height={height} alt={alt} loading="lazy" decoding="async" />
+              </a>
+              <figcaption class="tbox-name">{name}</figcaption>
+            </figure>
+          ))
+        }
+      </div>
+      <div class="sec-text">
+        <p>
+          Named agents on different harnesses share a thread and message each other. The tokens box shows the plan
+          windows and the context of each agent.
+        </p>
+        <p class="hints kbds">{crew.keys.map(([key, name]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {name}</span>)}</p>
+      </div>
+    </section>
 
     <section class="split" aria-labelledby="checks">
       <header class="sec-head">
@@ -195,18 +273,13 @@ const jsonld = {
           <p class="status"><i aria-hidden="true">●</i> checks</p>
           <h2 id="checks">codehead runs your checks, not the agent</h2>
         </div>
-        <div>
-          <p>
-            Your test, lint, type and format commands run after each agent turn that changed files, and once on the
-            base branch. codehead reads the exit code and ignores what the agent reports about it.
-          </p>
-          <p class="hints"><span><a href="/docs/concepts/review/#the-evidence-ledger">how the ledger works →</a></span></p>
-        </div>
       </header>
+      <ol class="flow">{flow.map((step, at) => <li><b>{at + 1}</b> {step}</li>)}</ol>
       <div class="boxes two">
         <figure class="tbox">
-<pre class="term"><span class="d"># codehead runs these after each agent turn that changes files, and on the base.</span>
-<span class="d"># Exit code 0 = pass. Ship stays blocked on a red one.</span>
+<pre class="term"><span class="d"># Run by codehead after each turn that changes files,</span>
+<span class="d"># and once on the base. Exit code 0 = pass.</span>
+<span class="d"># Ship stays blocked on a red one.</span>
 <span class="a">[checks]</span>
 test = <span class="s">"cargo test --locked"</span>
 lint = <span class="s">"cargo clippy --all-targets --locked -- -D warnings"</span>
@@ -217,13 +290,21 @@ format = <span class="s">"cargo fmt --check"</span></pre>
         </figure>
         <figure class="tbox warn">
 <pre class="term"><span class="w">[codehead bench]</span> Slower than the base beyond the noise
-(codehead measured, fix the cause or explain it to the owner):
+(codehead measured, fix the cause or explain it to the
+owner):
 - bench <span class="r">✗</span> binary_size <span class="r">+9.3 %</span> ±0.0
   `wc -c &lt; target/release/codehead`:
   base 28.1 MiB → branch 30.7 MiB</pre>
           <figcaption class="tbox-name">codehead → agent</figcaption>
           <span class="tbox-time" aria-hidden="true">2026-11-28</span>
         </figure>
+      </div>
+      <div class="sec-text">
+        <p>
+          Your test, lint, type and format commands run after each agent turn that changed files, and once on the
+          base branch. codehead reads the exit code and ignores what the agent reports about it.
+        </p>
+        <p class="hints"><span><a href="/docs/concepts/review/#the-evidence-ledger">how the ledger works →</a></span></p>
       </div>
     </section>
 
@@ -232,13 +313,6 @@ format = <span class="s">"cargo fmt --check"</span></pre>
         <div>
           <p class="status"><i aria-hidden="true">●</i> core · the thread host</p>
           <h2 id="core">Agents keep working when you close codehead</h2>
-        </div>
-        <div>
-          <p>
-            Each thread runs in its own detached process. It runs the agents, finishes their turns without the
-            screens, and exits 15 minutes after the last turn. A thread is 2 plain files, and 1 command scripts it.
-          </p>
-          <p class="hints"><span><a href="/core/">the core, in detail →</a></span></p>
         </div>
       </header>
       <div class="boxes two-one">
@@ -264,6 +338,13 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
           <figcaption class="tbox-name">script it</figcaption>
         </figure>
       </div>
+      <div class="sec-text">
+        <p>
+          Each thread runs in its own detached process. It runs the agents, finishes their turns without the
+          screens, and exits 15 minutes after the last turn. A thread is 2 plain files, and 1 command scripts it.
+        </p>
+        <p class="hints"><span><a href="/core/">the core, in detail →</a></span></p>
+      </div>
     </section>
 
     <section class="split" aria-labelledby="works">
@@ -271,12 +352,6 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
         <div>
           <p class="status"><i aria-hidden="true">●</i> agents · tools</p>
           <h2 id="works">Your agent CLIs, your terminal tools</h2>
-        </div>
-        <div>
-          <p>
-            codehead starts the agent CLI you already installed and logged in to. It needs no API key of its own.
-            Each agent is 1 TOML file, and 1 thread can mix agents.
-          </p>
         </div>
       </header>
       <div class="boxes two">
@@ -300,7 +375,7 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
             {
               tools.map(([key, name, body]) => (
                 <li>
-                  <b>{key}</b>
+                  <span class="tool-keys">{key === 'menu' ? key : key.split(' ').map((one) => <kbd>{one}</kbd>)}</span>
                   <span class="tool-name">{name}</span>
                   <span class="tool-body" set:html={body} />
                 </li>
@@ -311,6 +386,12 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
           <span class="tbox-name">tools</span>
         </div>
       </div>
+      <div class="sec-text">
+        <p>
+          codehead starts the agent CLI you already installed and logged in to. It needs no API key of its own.
+          Each agent is 1 TOML file, and 1 thread can mix agents.
+        </p>
+      </div>
     </section>
 
     <section class="faq" aria-labelledby="faq">
@@ -319,7 +400,6 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
           <p class="status"><i aria-hidden="true">●</i> faq</p>
           <h2 id="faq">Questions</h2>
         </div>
-        <div><p class="hints"><span><a href="/docs/faq/">more answers →</a></span></p></div>
       </header>
       <div class="faq-list">
         {
@@ -331,6 +411,7 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
           ))
         }
       </div>
+      <div class="sec-text"><p class="hints"><span><a href="/docs/faq/">more answers →</a></span></p></div>
     </section>
 
     <section class="cta" aria-labelledby="install">
@@ -338,9 +419,6 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
         <div>
           <p class="status"><i aria-hidden="true">●</i> install</p>
           <h2 id="install">Install codehead</h2>
-        </div>
-        <div>
-          <p>1 binary into <code>~/.local/bin</code>. It needs git and 1 agent CLI that is logged in.</p>
         </div>
       </header>
       <div class="prompt">
@@ -357,6 +435,9 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
 <span class="d">$</span> codehead</pre>
         <figcaption class="tbox-name">what the installer prints</figcaption>
       </figure>
+      <div class="sec-text">
+        <p>1 binary into <code>~/.local/bin</code>. It needs git and 1 agent CLI that is logged in.</p>
+      </div>
     </section>
   </main>
 
@@ -368,7 +449,7 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
       <a href={repo}>github</a><a href={`${repo}/releases`}>changelog</a><a href={`${repo}/security`}>security</a><a href="/docs/">docs</a><a href="/llms.txt">llms.txt</a>
     </p>
     <p class="keys-hint" aria-hidden="true">
-      <span><b>j k</b>: sections</span><span><b>c</b>: copy install</span><span><b>d</b>: docs</span><span><b>g</b>: github</span>
+      <span><kbd>j</kbd><kbd>k</kbd> sections</span><span><kbd>c</kbd> copy install</span><span><kbd>d</kbd> docs</span><span><kbd>g</kbd> github</span>
     </p>
   </footer>
 

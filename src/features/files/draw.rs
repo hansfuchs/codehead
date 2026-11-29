@@ -4,6 +4,20 @@ use std::path::Path;
 impl View {
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect) {
         draw_view(self, frame, area);
+
+        // the list column on the section bg, as the chat view's sidebar
+        if !self.files.is_empty() {
+            let (list_width, ..) = file_layout(area);
+
+            theme::fill(
+                frame.buffer_mut(),
+                Rect {
+                    width: list_width,
+                    ..area
+                },
+                theme::section(),
+            );
+        }
     }
 
     fn draw_text_preview(&mut self, frame: &mut Frame<'_>, preview: Rect, path: &Path) {
@@ -191,13 +205,6 @@ fn draw_view(view: &mut View, frame: &mut Frame, area: Rect) {
 
     view.list = list;
     view.preview = preview;
-
-    // the divider
-    for y in area.y..area.bottom() {
-        frame.buffer_mut()[(area.x + lw, y)]
-            .set_symbol("│")
-            .set_style(theme::line());
-    }
 
     view.drawn.clear();
 

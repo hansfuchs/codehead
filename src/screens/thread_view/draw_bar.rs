@@ -12,7 +12,9 @@ impl View {
         let mut spans: Vec<Span<'static>> = Vec::new();
 
         self.layout.bar_rects.clear();
-        let mut x = top.x + 2;
+
+        // column 0: the bar's text lines up with the sidebar's titles
+        let mut x = top.x;
 
         self.bar_home(top, &mut x, &mut spans);
 
@@ -40,19 +42,12 @@ impl View {
             0
         };
 
-        let room = usize::from(top.width.saturating_sub(4)).saturating_sub(used + link_w + badge_w + 1);
+        let room = usize::from(top.width.saturating_sub(2)).saturating_sub(used + link_w + badge_w + 1);
         let title = crate::ui::thread_card::fit(&self.title, room);
 
         spans.push(Span::styled(format!("{title} "), theme::bold()));
         self.bar_chain(top, room.saturating_sub(title.chars().count() + 1), &mut spans);
-        frame.render_widget(
-            Paragraph::new(Line::from(spans)),
-            Rect {
-                x: top.x + 2,
-                width: top.width.saturating_sub(2),
-                ..top
-            },
-        );
+        frame.render_widget(Paragraph::new(Line::from(spans)), top);
 
         draw_bar_right(
             self,
@@ -85,7 +80,7 @@ impl View {
         let label = crate::ui::thread_card::fit(&label, room - 1);
 
         self.chain.rect = Some(Rect {
-            x: top.x + 2 + used as u16,
+            x: top.x + used as u16,
             y: top.y,
             width: unicode_width::UnicodeWidthStr::width(label.as_str()) as u16,
             height: 1,

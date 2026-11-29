@@ -157,6 +157,8 @@ pub(super) enum Region {
     /// The settings' sub-tabs row.
     SubTabs,
     Content,
+    /// The PR right of the list as a sidebar (merge tab; 0 sidebar: the PR is the content).
+    Detail,
     /// The prompt under a PR (merge tab).
     Input,
 }

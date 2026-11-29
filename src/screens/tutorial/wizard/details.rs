@@ -7,6 +7,10 @@ impl Wizard {
     pub(super) fn title(&self) -> (&'static str, String) {
         match SCREENS[self.screen] {
             Screen::Harness => ("harnesses", "agents run on a harness. 1 needed.".into()),
+            Screen::Tools => (
+                "tools",
+                "codehead calls these, never bundles them. 0 installs unasked.".into(),
+            ),
             Screen::Home => (
                 "home repo",
                 "1 git repo: your crew, notes, settings. synced to every device.".into(),
@@ -33,6 +37,13 @@ impl Wizard {
                 ("r", "check again"),
                 ("enter", "next"),
             ],
+            Screen::Tools => vec![
+                ("↑↓", "pick"),
+                ("space", "toggle"),
+                ("c", "copy"),
+                ("r", "check again"),
+                ("enter", "install / next"),
+            ],
             Screen::Home if HOME_CHOICES[self.home_state.home].0 == HomeChoice::Skip => {
                 vec![("↑↓", "pick"), ("enter", "next")]
             }
@@ -57,7 +68,7 @@ impl Wizard {
     }
     /// What a real run does, 1 line each.
     pub(crate) fn plan(&self) -> Vec<String> {
-        let mut out = Vec::new();
+        let mut out = self.tools_state.plan();
         let path = self.home_state.paths[self.home_state.home].clone();
 
         out.push(match HOME_CHOICES[self.home_state.home].0 {

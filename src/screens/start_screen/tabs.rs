@@ -153,6 +153,8 @@ impl App {
         match self.tab {
             Tab::Notes => self.notes_key(key),
             Tab::Threads => self.threads_key(key),
+            // ↑ on the 1st filter line: the tab row
+            Tab::Merge if key.code == KeyCode::Up && self.merge_tab.list_at_top() => self.tabs_focus = true,
             Tab::Merge => {
                 let output = self.merge_tab.key(key);
 
@@ -175,6 +177,11 @@ fn focus_content(app: &mut App, key: KeyEvent) {
         && let Some(settings) = &mut app.settings
     {
         settings.focus_input();
+    }
+
+    // the merge tab: its PRs first (↑ on the 1st PR: the filter lines)
+    if app.compose.screen == Screen::Pick && app.tab == Tab::Merge {
+        app.merge_tab.focus_list();
     }
 
     // the threads tab: its repo tabs first (↓↓: the view tabs, the list)

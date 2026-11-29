@@ -22,7 +22,7 @@ fn screen(mention: &mut Mention, input: &mut TextArea, agents: &[Agent]) -> Stri
 
     term.draw(|frame| {
         input.render(frame, Rect::new(2, 28, 60, 1), true);
-        mention.render(frame, input, agents, frame.area());
+        mention.render(frame, input, agents, frame.area(), Rect::new(2, 28, 60, 1));
     })
     .unwrap();
 

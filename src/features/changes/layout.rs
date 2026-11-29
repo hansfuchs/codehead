@@ -17,6 +17,10 @@ pub(super) struct Layout {
     pub(super) area: Rect,
     pub(super) summary_rect: Rect,
     pub(super) filter_rect: Rect,
+    /// Rows the host keeps on top of the review column (the thread view's repo tabs), and
+    /// where they are (the panel left of them keeps its full height).
+    pub(super) head_rows: u16,
+    pub(super) head_rect: Rect,
     /// The row index on each screen row of the rows' area (pinned rows included).
     pub(super) shown_rows: Vec<usize>,
 }
@@ -33,6 +37,8 @@ impl Layout {
             num_w: HashMap::new(),
             area: Rect::default(),
             summary_rect: Rect::default(),
+            head_rows: 0,
+            head_rect: Rect::default(),
             filter_rect: Rect::default(),
             shown_rows: Vec::new(),
         }

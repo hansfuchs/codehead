@@ -113,16 +113,29 @@ impl State {
     }
 }
 
-/// A row of the owner's PR list.
-#[derive(Clone, Debug, Default, PartialEq)]
+/// A row of the PR list.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub(crate) struct Item {
     pub pr: PrRef,
+    pub provider: Provider,
     pub title: String,
+    pub url: String,
     pub state: State,
     /// Unix s.
     pub created: u64,
+    /// Unix s: the last activity.
+    pub updated: u64,
     /// The head branch.
     pub head: String,
+    pub author: String,
+    pub assignees: Vec<String>,
+    /// Users asked for a review.
+    pub requested: Vec<String>,
+    /// `APPROVED`, `CHANGES_REQUESTED`, `REVIEW_REQUIRED`, "".
+    pub review: String,
+    /// The provider's `involves` search has it (author, assignee, mention, comment).
+    pub involved: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -453,6 +466,10 @@ pub(crate) enum Op {
     DisableAuto,
     /// Out of the merge queue: the PR's node id.
     Dequeue(String),
+    /// A review that approves.
+    Approve,
+    /// A review that requests changes: its text.
+    RequestChanges(String),
 }
 
 impl Op {
@@ -475,6 +492,8 @@ impl Op {
             Op::Merge(_, false) => "merged",
             Op::DisableAuto => "auto-merge off",
             Op::Dequeue(_) => "out of the merge queue",
+            Op::Approve => "approved",
+            Op::RequestChanges(_) => "changes requested",
         }
     }
 }
@@ -485,10 +504,14 @@ mod tests;
 
 mod key;
 
+mod list;
+#[cfg(test)]
+use list::parse_items;
+pub(crate) use list::{Listing, Provider, absorb, listing};
 mod parse;
-use parse::{nodes, parse_detail, parse_items};
+use parse::{nodes, parse_detail};
 mod requests;
-pub(crate) use requests::{diff, fetch, for_branch, in_dir, labels, mine, quote, run, test_offline};
+pub(crate) use requests::{diff, exists, fetch, for_branch, in_dir, labels, quote, run, test_offline};
 
 pub(crate) type Pr = PullRequest;
 

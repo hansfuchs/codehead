@@ -26,7 +26,7 @@ impl PromptLayout {
         };
         let side = super::checks_pane::ChecksPane::width(&view.thread.checks, area);
         let width = input_width(area.width - side).max(1);
-        let least = MIN_INPUT_ROWS.min(area.height / 4).max(1);
+        let least = least_rows(view, area);
         let rows = (view.prompt.input.rows_for(width) as u16).clamp(least, INPUT_ROWS);
         let bottom = hint.y.saturating_sub(1);
         let input_top = bottom.saturating_sub(rows);
@@ -82,10 +82,24 @@ impl PromptLayout {
             && !view.agents.members.is_empty()
             && (view.panes.pane == Pane::Chat || view.layout.wide_split)
         {
-            header_rows(view.member_harnesses(), view.agents.members.len()) + 1
+            let compact = header_rows(view.member_harnesses(), view.agents.members.len()) + 1;
+
+            // the expanded tokens box: the header grows for it, the stream gives the rows
+            view.expanded_header_rows(area)
+                .map_or(compact, |rows| rows.max(compact))
         } else {
             0
         }
+    }
+}
+
+/// Text rows of the empty prompt in AREA: 1/4 of the rows, max. `MIN_INPUT_ROWS`; 1 on a short
+/// screen in the changes, merge and files views.
+fn least_rows(view: &View, area: Rect) -> u16 {
+    if view.compact() {
+        1
+    } else {
+        MIN_INPUT_ROWS.min(area.height / 4).max(1)
     }
 }
 

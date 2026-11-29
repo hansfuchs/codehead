@@ -54,16 +54,19 @@ yellow. See [Agents → Sandbox](/docs/concepts/agents/#sandbox).
 
 ## Optional
 
-The install script installs none of these by default: it prints which ones it found. With
-`--with-extras` it installs portless, yazi, gitleaks, osv-scanner and hyperfine and offers
-`portless trust` and `rtk init` ([installation](/docs/installation/)).
+`codehead tools` prints which of these it found, and 1 install line per missing one. The
+install script installs none by default; `codehead setup` asks, and
+`codehead tools install` (the script's `--with-extras`) installs portless, yazi, gitleaks,
+osv-scanner and hyperfine: the ones that need 0 root ([installation](/docs/installation/#tools)).
+A missing tool shows as a `system` notification (`ctrl+n`).
 
 - **Clipboard** (Linux): `wl-clipboard` on Wayland, `xclip` or `xsel` on X11.
 - **Editor**: `$VISUAL` or `$EDITOR` (default `nvim`, else `vi`), to edit notes.
 - **IDE**: VS Code, VSCodium, Cursor, Zed or a JetBrains IDE (setting `editor`), for `e` (changes,
   files view) and menu → IDE on the worktree.
-- **portless** (Node 24+): dev server URLs per worktree. `npm install -g portless`, then `portless trust`
-  once (its local CA in the OS trust store; may ask for your password).
+- **portless** (Node 24+): dev server URLs per worktree. `npm install -g portless`. `portless trust`
+  (its local CA in the OS trust store; may ask for your password) is your call: `codehead setup`
+  asks, `codehead tools trust` runs it later. Without it, browsers warn on `https://*.localhost`.
 - **yazi**: the file browser (menu → yazi, files view `ctrl+.`).
 - **gitleaks**, **osv-scanner**: the ledger's secrets and deps checks. Missing: the check is skipped.
 - **hyperfine** (≥ 1.19): the benches, base vs branch. Missing: the bench is skipped.
@@ -76,3 +79,5 @@ The install script installs none of these by default: it prints which ones it fo
   run on the default agent's harness, or on Ollama, LM Studio, vLLM or llama.cpp.
 - **gh**, logged in: pull requests and CI in the changes view (`O`, `F`, `M`); the install
   script checks each release's build provenance with it too.
+- **glab**, logged in: the GitLab merge requests in the pull request list of the merge tab (the
+  PR view itself reads GitHub; a merge request opens in the browser).

@@ -29,6 +29,9 @@ from term import Painter, Style
 
 W, H = 1920, 1080
 OUT = HERE.parents[1] / "site/public/demo"
+STILLS = HERE.parents[1] / "site/public/shots"
+# the video starts here (s into the cast): codehead's 1st frame is drawn
+START = "0.4"
 CACHE = Path(os.path.expanduser("~/.cache/codehead-demo"))
 PY = str(CACHE / "venv/bin/python")
 
@@ -36,7 +39,10 @@ PY = str(CACHE / "venv/bin/python")
 def run(name: str, explore: bool = False):
     rec = script.parse_all()[name]
     root = CACHE / f"w-{name}"
-    fixture.build(root, rec.script(), rec.threads())
+    # frontmatter `sandbox: off`: the demo world is a namespace of its own, 0 nested OS sandbox starts
+    # there. A recording whose checks must run turns it off (the agent picker shows `unsandboxed` then).
+    config = {"sandbox": rec.meta["sandbox"]} if "sandbox" in rec.meta else None
+    fixture.build(root, rec.script(), rec.threads(), config)
     # frontmatter `font: 26` (px): fewer, larger cells (default 17 px: about 190 columns)
     painter = Painter(Style(font_px=int(rec.meta.get("font", 17))))
     cols, rows = painter.grid(W, H)
@@ -46,9 +52,16 @@ def run(name: str, explore: bool = False):
     # frontmatter `cmd: sh`: start in a shell (the script types `codehead`), default: codehead
     d = Driver(fixture.argv(root, rec.meta.get("cmd", "codehead")), fixture.env(root), "/", cols, rows, str(cast), speed=4.0 if explore else 1.0)
     n = [0]
+    times = {}
+    stills = still_boxes(rec.meta.get("still", ""))
 
     def shot(label):
+        times[label] = d.t()
         if not explore:
+            for still, box in stills.get(label, []):
+                img = painter.frame(d.screen, W, H)
+                STILLS.mkdir(parents=True, exist_ok=True)
+                (img.crop(box) if box else img).save(STILLS / f"{still}.webp", quality=90, method=6)
             return
         n[0] += 1
         painter.frame(d.screen, W, H).save(shots / f"{n[0]:02d}-{label}.png")
@@ -65,10 +78,24 @@ def run(name: str, explore: bool = False):
         print(f"shots: {shots}")
         return
     OUT.mkdir(parents=True, exist_ok=True)
-    r = subprocess.run([PY, str(HERE / "render.py"), str(cast), str(OUT / f"{name}.mp4"), f"{W}x{H}", "--start", "0.4",
-                        "--font", str(painter.s.font_px)],
+    # frontmatter `poster: gate`: the video's poster is the frame at that `shot` key (default: 2 s before the end)
+    poster = times.get(rec.meta.get("poster", ""))
+    r = subprocess.run([PY, str(HERE / "render.py"), str(cast), str(OUT / f"{name}.mp4"), f"{W}x{H}", "--start", START,
+                        "--font", str(painter.s.font_px)] + (["--poster", str(max(0.0, poster - float(START)))] if poster else []),
                        capture_output=True, text=True)
     print(f"{name}: {r.stdout.strip() or r.stderr.strip()[-400:]}", flush=True)
+
+
+def still_boxes(text: str) -> dict:
+    """Frontmatter `still: review=green 0,0,1920,1080; ask=ask`: at `shot green` the frame, cropped to
+    x,y,width,height (0 box: the whole frame), goes to site/public/shots/review.webp."""
+    found = {}
+    for part in filter(None, (p.strip() for p in text.split(";"))):
+        target, _, box = part.partition(" ")
+        still, _, label = target.partition("=")
+        x, y, w, h = map(int, box.split(",")) if box.strip() else (0, 0, W, H)
+        found.setdefault(label, []).append((still, (x, y, x + w, y + h)))
+    return found
 
 
 def job(name: str) -> str:

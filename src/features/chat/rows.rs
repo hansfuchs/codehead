@@ -291,12 +291,12 @@ pub(super) fn ask_rows(drawn: &mut Drawn, open_ask: &Ask, width: usize, bar: &[S
     for (i, row) in choices.iter().enumerate() {
         drawn
             .rows
-            .push(segment_border(if i == 0 { "┌" } else { "├" }, width, bar));
+            .push(segment_border(if i == 0 { ("┌", "┐") } else { ("├", "┤") }, width, bar));
         choice_rows(drawn, width, bar, ask, multi, i, row);
     }
 
     if !choices.is_empty() {
-        drawn.rows.push(segment_border("└", width, bar));
+        drawn.rows.push(segment_border(("└", "┘"), width, bar));
     }
 
     drawn
@@ -365,19 +365,29 @@ fn question_tabs_row(
     ));
 }
 
-/// The border above / below a choice: CORNER + a line to the right edge (0 right border: a
-/// segment of a chain, as the messages of the stream).
-fn segment_border(corner: &'static str, width: usize, bar: &[Span<'static>]) -> Row {
+/// The border above / below a choice: the left CORNERS one, a line, the right one.
+fn segment_border(corners: (&'static str, &'static str), width: usize, bar: &[Span<'static>]) -> Row {
     let bar_width: usize = bar.iter().map(|span| span.content.width()).sum();
     let mut line = bar.to_vec();
 
-    line.push(Span::styled(corner, theme::line()));
+    line.push(Span::styled(corners.0, theme::line()));
     line.push(Span::styled(
-        "─".repeat(width.saturating_sub(bar_width + 1)),
+        "─".repeat(width.saturating_sub(bar_width + 2)),
         theme::line(),
     ));
+    line.push(Span::styled(corners.1, theme::line()));
 
     Row::plain(Line::from(line))
+}
+
+/// ROW of a choice, closed: spaces up to the right border of its segment, at WIDTH.
+fn close_choice(row: &mut Row, width: usize) {
+    let used = crate::ui::padding::width(&row.line);
+
+    row.line
+        .spans
+        .push(Span::raw(crate::ui::padding::spaces(width.saturating_sub(used + 1))));
+    row.line.spans.push(Span::styled("│", theme::line()));
 }
 
 /// Choice I as 1 segment: its label, below it the description in the label's column. The
@@ -424,15 +434,19 @@ fn choice_rows(
 
     let pre = [bar.to_vec(), vec![edge, Span::raw(" ")]].concat();
     let at = drawn.rows.len();
-    let mut rows = markdown::plain(&format!("{number}{label}"), width, style, &pre);
+
+    // 2 cells at the right: a space, the segment's right border
+    let room = width.saturating_sub(2);
+    let mut rows = markdown::plain(&format!("{number}{label}"), room, style, &pre);
 
     if !row.desc.is_empty() {
         let indent = [pre, vec![Span::raw(" ".repeat(number.width()))]].concat();
 
-        rows.extend(markdown::plain(&row.desc, width, theme::muted(), &indent));
+        rows.extend(markdown::plain(&row.desc, room, theme::muted(), &indent));
     }
 
-    for offset in 0..rows.len() {
+    for (offset, row) in rows.iter_mut().enumerate() {
+        close_choice(row, width);
         drawn.hits.insert(at + offset, Hit::Choice(i));
     }
 

@@ -234,9 +234,15 @@ fn each_harness_spawns_inside_the_sandbox() {
         assert!(command.get_args().any(|arg| arg == harness.bin));
         assert!(policy.hide.contains(&crate::infra::config::home().join(".ssh")));
         assert!(policy.write.contains(&fixture.worktree));
+
+        let temp = std::env::temp_dir().join("codehead-sandbox-spawn-ada");
+        let tmpdir = command.get_envs().find(|(key, _)| *key == "TMPDIR");
+
+        assert_eq!(tmpdir, Some((std::ffi::OsStr::new("TMPDIR"), Some(temp.as_os_str()))));
     }
 
     let _ = std::fs::remove_dir_all(&fixture.base);
+    let _ = std::fs::remove_dir(std::env::temp_dir().join("codehead-sandbox-spawn-ada"));
 }
 
 #[test]

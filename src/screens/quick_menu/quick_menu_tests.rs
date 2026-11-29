@@ -128,24 +128,27 @@ fn assert_tabs_close(mut menu: Menu) {
 
     assert_eq!(menu.tab, Tab::Merge);
 
-    // merge: the same 3 levels; tab walks them (bar → states → list → bar), shift+tab back
-    menu.key(key_event(KeyCode::Down));
+    // merge: ↓ gives its PRs the keys; ↑ on the 1st PR: the filter lines (space, scope, state,
+    // repo, author, updated), ↑ on the 1st one: the bar; tab: bar ↔ content
     menu.key(key_event(KeyCode::Down));
 
     assert_eq!(menu.level, Level::Body);
+    assert!(!menu.prs.at_top());
 
-    menu.key(key_event(KeyCode::Up));
+    for _ in 0..6 {
+        menu.key(key_event(KeyCode::Up));
+    }
+
+    assert_eq!(menu.level, Level::Body);
+    assert!(menu.prs.at_top());
+
     menu.key(key_event(KeyCode::Up));
 
     assert_eq!(menu.level, Level::Bar);
 
     menu.key(key_event(KeyCode::Tab));
 
-    assert_eq!((menu.tab, menu.level), (Tab::Merge, Level::Group));
-
-    menu.key(key_event(KeyCode::Tab));
-
-    assert_eq!(menu.level, Level::Body);
+    assert_eq!((menu.tab, menu.level), (Tab::Merge, Level::Body));
 
     menu.key(key_event(KeyCode::Tab));
 
@@ -431,8 +434,13 @@ fn threads_tab_marks_the_thread_in_view_and_sorts_by_section() {
         .map(|y| (0..90).map(|x| buffer[(x, y)].symbol().to_string()).collect::<String>() + "\n")
         .collect();
 
+    // the thread in view: its title and status rows on the accent
+    let accent = crate::ui::theme::pal().accent;
+    let on_accent = |y: u16| (0..90).filter(|&x| buffer[(x, y)].bg == accent).count() > 20;
+
+    assert_eq!((0..34).filter(|&y| on_accent(y)).count(), 2, "{text}");
     assert!(
-        text.contains(" here ") && text.contains("open 2") && text.contains("shipped 1") && text.contains("ctrl+."),
+        text.contains("open 2") && text.contains("shipped 1") && text.contains("ctrl+."),
         "{text}"
     );
 

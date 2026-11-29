@@ -6,7 +6,7 @@ import Tabs from '../components/Tabs.astro';
 import Install from '../components/Install.astro';
 import '../styles/landing.css';
 
-const DRAFT = true;
+const DRAFT = false;
 const lead =
   'Each thread runs in its own detached process, the thread host. It runs the agents, writes every event to 1 log, and takes commands on a Unix socket. The screens are 1 client of it.';
 ---
@@ -65,7 +65,7 @@ codehead mcp           <span class="d">the agents’ tools</span>
       <div class="pair-text">
         <p class="status"><i aria-hidden="true">●</i> 03 · records</p>
         <h2 id="records">A thread is 2 plain files</h2>
-        <p>The thread view and the cost box read only this log. Read it with <code>jq</code>, back it up with <code>cp</code>, move the whole folder with <code>$CODEHEAD_HOME</code>.</p>
+        <p>The thread view and the tokens box read only this log. Read it with <code>jq</code>, back it up with <code>cp</code>, move the whole folder with <code>$CODEHEAD_HOME</code>.</p>
       </div>
       <figure class="tbox">
 <pre class="term"><span class="d">~/.local/share/codehead/threads/6a1f3c/</span>

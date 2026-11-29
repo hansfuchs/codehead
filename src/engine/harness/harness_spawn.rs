@@ -40,6 +40,41 @@ fn shims_of(exe: &std::path::Path) -> std::path::PathBuf {
     }
 }
 
+/// SPEC's agent's own temp dir in the host's (0700, the owner's): `codehead-<thread>-<agent>`.
+/// The `codehead` in its name keeps its sockets out of the hidden ones (`session_sockets`).
+/// None: it can not be made, or another user owns it.
+pub(crate) fn private_temp(spec: &Spec) -> Option<std::path::PathBuf> {
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+
+    let name: String = format!("codehead-{}-{}", spec.thread, spec.agent.name)
+        .chars()
+        .map(|letter| {
+            if letter.is_ascii_alphanumeric() || letter == '_' {
+                letter
+            } else {
+                '-'
+            }
+        })
+        .collect();
+
+    // temp dir: the agent's own, in the shared one its sandbox writes anyway (`host_temp` is
+    // hidden from it); the owner check below refuses a dir another user planted
+    let dir = std::env::temp_dir().join(name);
+
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&dir)
+        .ok()?;
+
+    let meta = std::fs::symlink_metadata(&dir).ok()?;
+
+    // SAFETY: getuid(2) only reads the process's user id
+    let uid = unsafe { libc::getuid() };
+
+    (meta.is_dir() && meta.uid() == uid).then_some(dir)
+}
+
 /// Spawn options of a harness process: its own process group (a kill reaches its children), in
 /// the thread's OS sandbox when on (`engine::sandbox`); the policy, if so.
 pub(crate) fn harness_command(
@@ -69,6 +104,14 @@ pub(crate) fn harness_command(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .process_group(0);
+
+    // in its own PID namespace each harness gets the same pids: per-pid names in a shared /tmp
+    // collide (Claude Code's `srt-mux-<pid>-<n>.sock`, a stale one hidden under a mount)
+    if confined.is_some()
+        && let Some(temp) = private_temp(spec)
+    {
+        command.env("TMPDIR", temp);
+    }
 
     if let Some(home) = crate::infra::config::home_repo() {
         command.env("CODEHEAD_HOME_REPO", home);

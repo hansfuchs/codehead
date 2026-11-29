@@ -1,7 +1,7 @@
 //! The tokens box of the thread view (bottom right of the header), and `codehead --cost <thread>`.
 //! Compact: per harness its plan windows, per agent its context (dithered bars, 1 column grid).
-//! Expanded (a click, ctrl+. → c): everything else above it: tokens, $, cache, turns, the next
-//! message, every thread's cost.
+//! Expanded (a click, ctrl+. → c: its section takes more rows): everything else above it:
+//! tokens, $, cache, turns, the next message, every thread's cost.
 //! Sources: the thread's event log (turn ends), the host's live agents, `limits.json`.
 
 use crate::engine::client::State;
@@ -89,7 +89,7 @@ pub(crate) struct Next {
 }
 
 /// Seconds of a cost box morph.
-const MORPH_TIME: Duration = Duration::from_millis(450);
+const MORPH_TIME: Duration = crate::ui::dissolve::TIME;
 
 static MORPH: std::sync::Mutex<Option<Morph>> = std::sync::Mutex::new(None);
 

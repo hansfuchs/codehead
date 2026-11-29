@@ -30,7 +30,7 @@ fn a_card_with_an_open_question_shows_blocked_also_while_its_turn_runs() {
         area,
         &card,
         Look {
-            cur: false,
+            cursor: Cursor::Off,
             here: false,
             age: false,
         },
@@ -44,7 +44,7 @@ fn a_card_with_an_open_question_shows_blocked_also_while_its_turn_runs() {
     assert!(text.contains("? blocked") && !text.contains("working"), "{text}");
 }
 
-/// The projects of a thread: own line below the title, above the status line; the bottom border stays plain.
+/// The projects of a thread: own line below the title, above the status line; 0 side borders.
 #[test]
 fn a_card_shows_its_projects_below_the_title() {
     let base = card("t", "open", 0);
@@ -65,7 +65,7 @@ fn a_card_shows_its_projects_below_the_title() {
         area,
         &card,
         Look {
-            cur: false,
+            cursor: Cursor::Off,
             here: false,
             age: false,
         },
@@ -104,7 +104,7 @@ fn a_card_with_a_running_monitor_shows_monitoring() {
         area,
         &card,
         Look {
-            cur: false,
+            cursor: Cursor::Off,
             here: false,
             age: false,
         },
@@ -121,7 +121,7 @@ fn a_card_with_a_running_monitor_shows_monitoring() {
     );
 }
 
-/// An unsent message in the thread's prompt: the card says so (bottom border).
+/// An unsent message in the thread's prompt: the row says so (right of its title).
 #[test]
 fn a_card_with_an_unsent_prompt_shows_it() {
     let id = "drafttest-0000";
@@ -154,15 +154,16 @@ fn a_card_with_an_unsent_prompt_shows_it() {
         area,
         &card,
         Look {
-            cur: false,
+            cursor: Cursor::Off,
             here: false,
             age: false,
         },
         0,
     );
-    let bottom: String = (0..40).map(|x| buf[(x, CARD_H - 1)].symbol().to_string()).collect();
+    let row = |y: u16| (0..40).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>();
 
-    assert!(bottom.contains("✎ unsent"), "{bottom}");
+    assert!(row(1).trim_end().ends_with("✎ unsent"), "{}", row(1));
+    assert!(row(0).trim().is_empty(), "0 rule above the title: {}", row(0));
 
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -189,7 +190,7 @@ fn a_card_names_the_processes_its_ended_agents_left() {
     let mut buf = ratatui::buffer::Buffer::empty(ratatui::layout::Rect::new(0, 0, 50, CARD_H));
     let area = buf.area;
     let look = Look {
-        cur: false,
+        cursor: Cursor::Off,
         here: false,
         age: false,
     };
@@ -201,4 +202,22 @@ fn a_card_names_the_processes_its_ended_agents_left() {
         .collect();
 
     assert!(text.contains("◦ ended · 2 processes left"), "{text}");
+}
+
+#[test]
+fn the_cursor_on_the_row_in_view_keeps_the_row_at_its_full_width() {
+    let mut buf = ratatui::buffer::Buffer::empty(ratatui::layout::Rect::new(0, 0, 40, CARD_H));
+    let area = buf.area;
+    let look = Look {
+        cursor: Cursor::On,
+        here: true,
+        age: false,
+    };
+
+    draw_card(&mut buf, area, &card("t", "open", 0), look, 0);
+
+    for y in 1..CARD_H {
+        assert_eq!(buf[(0, y)].symbol(), " ");
+        assert_eq!(buf[(0, y)].bg, theme::pal().accent);
+    }
 }

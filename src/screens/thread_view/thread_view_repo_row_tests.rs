@@ -283,3 +283,22 @@ fn a_click_on_a_repo_tab_picks_it_and_gives_the_tabs_the_keys() {
 
     done(&view, &root);
 }
+
+#[test]
+fn the_repo_row_is_on_top_of_the_review_and_the_panel_starts_on_its_row() {
+    let (mut view, root, ..) = two_repos("row-right", false);
+    let text = screen(&mut view);
+    let rows: Vec<&str> = text.lines().collect();
+    let repo = rows.iter().position(|row| row.contains("repo")).unwrap();
+
+    let panel = rows.iter().position(|row| row.starts_with('┌')).unwrap();
+
+    assert_eq!(repo, panel, "the panel starts on the repo row: {text}");
+    assert!(
+        rows[repo].contains("┐  repo"),
+        "the repo row is right of the panel: {text}"
+    );
+    assert!(rows[repo].contains("alpha") && rows[repo].contains("beta"), "{text}");
+
+    let _ = std::fs::remove_dir_all(root);
+}

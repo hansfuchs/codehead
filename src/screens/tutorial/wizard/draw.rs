@@ -57,6 +57,7 @@ fn draw_screen_content(
 ) {
     match SCREENS[wizard.screen] {
         Screen::Harness => wizard.draw_harness(&mut lines),
+        Screen::Tools => super::tools::draw_tools(wizard, &mut lines),
         Screen::Home => wizard.draw_home(&mut lines),
         Screen::Crew => wizard.draw_crew(&mut lines),
         Screen::Try => wizard.draw_try(&mut lines, width),

@@ -24,29 +24,28 @@ impl View {
             && !self.agents.members.is_empty()
     }
 
+    /// A short screen in the changes, merge or files view: the view gets the rows of the prompt.
+    pub(super) fn compact(&self) -> bool {
+        self.layout.short() && self.panes.pane != Pane::Chat
+    }
+
     pub(super) fn draw_bounds(&mut self, frame: &mut Frame) -> (Rect, Rect, Option<Rect>) {
         let full = frame.area();
 
         frame.render_widget(Paragraph::new("").style(theme::text()), full);
+        self.layout.screen_rows = full.height;
 
         // row 0: the view bar (views of the thread, the title)
         let top = Rect {
             height: full.height.min(1),
             ..full
         };
-        let below = Rect {
+
+        // 0 empty row below the view bar: the content starts right under its solid band
+        let area = Rect {
             y: full.y + top.height,
             height: full.height - top.height,
             ..full
-        };
-
-        // 1 empty row below the view bar (the bar: a solid band)
-        let sep = u16::from(below.height > 8);
-
-        let area = Rect {
-            y: below.y + sep,
-            height: below.height - sep,
-            ..below
         };
 
         self.follow_width(area);

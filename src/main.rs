@@ -24,6 +24,8 @@ usage: codehead                    the thread updated last (0 threads: the start
        codehead --version         print the version
        codehead home [init]       what codehead keeps in the home repo; init: move agents, flows, servers, settings there
        codehead setup [--dry]     the setup wizard; --dry: every screen, 0 writes, then the list of what a real run does
+       codehead tools [install]   the tools codehead works with (gh, portless, yazi, …): found / missing, 1 install
+                                  line each; install [name…]: the missing ones, 0 root; trust: portless trust (--help)
        codehead side-jobs [--check] who runs each side job (review, classify, commit, handoff, workers);
                                   --check: 1 small call per job in this dir, exit 1 on a fail
        codehead linear-key        a Linear API key from stdin into the keychain (issue trackers)
@@ -109,6 +111,8 @@ quit:    esc esc on the start screen; ctrl+c 2× within 1 s (a 1st ctrl+c on tex
          menu → quit codehead. q never quits.
 updates: 1 check per day (github.com releases, in the background). a newer release: 1 line after
          codehead quits. codehead --update installs it. $CODEHEAD_NO_UPDATE_CHECK=1: 0 checks.
+tools:   a missing tool (codehead tools): a system notification (ctrl+n) with the command that fixes
+         it. 0 installs unasked, 0 root, 0 change to the OS trust store. $CODEHEAD_NO_TOOL_NOTES=1: 0 notes.
 debug:   $CODEHEAD_KEYLOG=<file>: every key of the text inputs, with its time (a report on keys the
          terminal sends in a way codehead does not expect, e.g. the macOS double-space period).
 inputs:  all text fields (title, prompt, agent form, filters, thread prompt): ctrl+z / ⌘z undo,
@@ -323,6 +327,7 @@ fn sub() {
         Some("tutorial") => crate::screens::tutorial::run(&argv[1..]),
         Some("tutor-agent") => crate::screens::tutorial::agent(&argv[1..]),
         Some("side-jobs") => engine::side_jobs::run(&argv[1..]),
+        Some("tools") => crate::infra::tools::run(&argv[1..]),
         Some("ctl") => {
             // codehead ctl <thread> '<json command>': 1 command to the thread's host
             let command: serde_json::Value =

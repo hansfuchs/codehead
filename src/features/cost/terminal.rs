@@ -31,7 +31,7 @@ pub(super) fn run_loop(term: &mut DefaultTerminal, id: &str) -> std::io::Result<
 
         // the morph animation: frames until it ends; else sleep until a key, a change, the clock
         let wait = if morph.elapsed() < MORPH_TIME {
-            Duration::from_millis(33)
+            crate::ui::dissolve::FRAME
         } else {
             CLOCK.saturating_sub(at.elapsed()).max(Duration::from_millis(1))
         };

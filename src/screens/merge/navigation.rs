@@ -18,6 +18,13 @@ impl Merge {
         select_subview(self, sub)
     }
 
+    /// DELTA views on from the view picked (< >, ←→ on the views row).
+    pub(super) fn step_sub(&mut self, delta: isize) -> Act {
+        let sub = self.tab_ref().map_or_default(|tab| tab.sub);
+
+        select_subview(self, sub.step(delta))
+    }
+
     pub(super) fn changes_view(&mut self) -> Option<&mut crate::features::changes::View> {
         self.tab()?.changes.as_mut()
     }
@@ -50,16 +57,16 @@ impl Merge {
 
     /// The stops of the tab in view, in order.
     pub(super) fn stops(&self) -> Vec<Stop> {
-        let mut stops = vec![Stop::Tabs, Stop::Subs];
-        let Some(tab) = self.tab_ref() else { return stops };
+        let bar = vec![Stop::Tabs, Stop::Subs];
+        let Some(tab) = self.tab_ref() else { return bar };
 
         if tab.sub == Sub::Changes {
-            return stops;
+            return bar;
         }
 
-        let Some(pr) = &tab.pr else { return stops };
+        let Some(pr) = &tab.pr else { return bar };
+        let mut stops = vec![Stop::Tabs, Stop::Title, Stop::Status];
 
-        stops.extend([Stop::Title, Stop::Status]);
         stops.extend((0..pr.labels.len()).map(Stop::Label));
 
         if pr.can_edit {
@@ -80,13 +87,18 @@ impl Merge {
             stops.extend((0..pr.checks.iter().filter(|check| check.verdict != Verdict::Skip).count()).map(Stop::Check));
         }
 
+        stops.push(Stop::Subs);
+
+        if tab.sub == Sub::Description {
+            stops.push(Stop::Body);
+            return stops;
+        }
+
         stops.push(Stop::NewComment);
 
         for (i, thread) in pr.threads.iter().enumerate() {
             stops.extend((0..=thread.replies.len()).map(|comment| Stop::Comment(i, comment)));
         }
-
-        stops.push(Stop::Body);
 
         stops
     }
@@ -108,6 +120,12 @@ fn select_subview(merge: &mut Merge, sub: Sub) -> Act {
 
     tab.sub = sub;
     tab.input.menu = None;
+
+    // comments, description: the views row keeps the keys, in view (its rows changed)
+    if sub != Sub::Changes {
+        tab.focus = Some(Stop::Subs);
+        tab.free = false;
+    }
 
     if sub == Sub::Changes && tab.changes.is_none() {
         let mut view = crate::features::changes::View::for_pr(&pr, &dir);
@@ -170,10 +188,13 @@ fn activate_stop(merge: &mut Merge, stop: Stop) -> Act {
 
     match stop {
         Stop::Tabs => return merge.step_pr(1),
-        // enter on the views row: the changes, the keys in the diff
+        // enter on the views row: into the view
         Stop::Subs => {
-            tab.focus = None;
-            return merge.set_sub(Sub::Changes);
+            tab.focus = Some(if tab.sub == Sub::Description {
+                Stop::Body
+            } else {
+                Stop::NewComment
+            });
         }
         Stop::Title if pr.can_edit => edit_tab(tab, Edit::Title, &pr.title, true),
         Stop::Body if pr.can_edit => edit_tab(tab, Edit::Body, &pr.body, false),
@@ -279,15 +300,33 @@ fn edit_tab(tab: &mut Tab, edit: Edit, text: &str, single: bool) {
     tab.input.edit = Some((edit, textarea));
 }
 
+/// The input for the text of a review that requests changes, in the new comment's place.
+pub(super) fn edit_review(tab: &mut Tab) {
+    edit_tab(tab, Edit::RequestChanges, "", false);
+    tab.focus = Some(Stop::NewComment);
+}
+
 fn open_status_menu(tab: &mut Tab, pr: &gh::PullRequest) -> Act {
-    let opts: Vec<(&'static str, Op)> = match pr.state {
+    let edits: Vec<(&'static str, Op)> = match pr.state {
         State::Open => vec![("convert to draft", Op::Draft), ("close pull request", Op::Close)],
         State::Draft => vec![("ready for review", Op::Ready), ("close pull request", Op::Close)],
         State::Closed => vec![("reopen pull request", Op::Reopen)],
         State::Merged => return Act::Toast("merged: 0 status changes".into()),
     };
 
-    if !pr.can_edit {
+    // a review: GitHub takes 0 review of the own pull request
+    let mut opts: Vec<(&'static str, Op)> = Vec::new();
+
+    if pr.state == State::Open && pr.author != pr.viewer {
+        opts.push(("approve", Op::Approve));
+        opts.push(("request changes", Op::RequestChanges(String::new())));
+    }
+
+    if pr.can_edit {
+        opts.extend(edits);
+    }
+
+    if opts.is_empty() {
         return Act::Toast("0 rights to change this pull request".into());
     }
 

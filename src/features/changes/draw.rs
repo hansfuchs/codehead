@@ -7,6 +7,16 @@ impl View {
         self.layout.fx.apply(frame, area, self.layout.version);
     }
 
+    /// The host draws ROWS rows of its own on top of the review column (0: none).
+    pub(crate) fn keep_head_rows(&mut self, rows: u16) {
+        self.layout.head_rows = rows;
+    }
+
+    /// The rows kept for the host, as of the last draw.
+    pub(crate) fn head_rect(&self) -> Rect {
+        self.layout.head_rect
+    }
+
     pub(super) fn draw_now(&mut self, frame: &mut Frame, area: Rect) {
         draw_now_view(self, frame, area);
     }
@@ -315,12 +325,7 @@ fn draw_now_view(view: &mut View, frame: &mut Frame, area: Rect) {
     let (panel_rect, area) = if panel {
         let panel_width = (area.width / 4).clamp(30, 46);
 
-        for y in area.y..area.bottom() {
-            frame.buffer_mut()[(area.x + panel_width, y)]
-                .set_symbol("│")
-                .set_style(theme::line());
-        }
-
+        // 0 divider: the panel's solid bg (as the chat view's sidebar) ends 1 empty column left of the review
         (
             Rect {
                 width: panel_width,
@@ -338,12 +343,25 @@ fn draw_now_view(view: &mut View, frame: &mut Frame, area: Rect) {
         (Rect::default(), area)
     };
 
+    // the host's rows: on top of the review only, the panel starts 1 row higher
+    let head_rows = view.layout.head_rows.min(area.height);
+
+    view.layout.head_rect = Rect {
+        height: head_rows,
+        ..area
+    };
+    let area = Rect {
+        y: area.y + head_rows,
+        height: area.height - head_rows,
+        ..area
+    };
+
     // the panel's commit in the review's place
     if let Some(peek) = view.peek.as_mut() {
         peek.draw_now(frame, area);
 
         if panel {
-            view.draw_panel(frame, panel_rect);
+            draw_side_panel(view, frame, panel_rect);
         }
 
         view.draw_modal(frame, full);
@@ -370,8 +388,14 @@ fn draw_now_view(view: &mut View, frame: &mut Frame, area: Rect) {
     draw_review_rows(frame, bars, area, msg, width, view);
 
     if panel {
-        view.draw_panel(frame, panel_rect);
+        draw_side_panel(view, frame, panel_rect);
     }
 
     view.draw_modal(frame, full);
+}
+
+/// The source control panel on the section bg, as the chat view's sidebar.
+fn draw_side_panel(view: &mut View, frame: &mut Frame, panel: Rect) {
+    view.draw_panel(frame, panel);
+    theme::fill(frame.buffer_mut(), panel, theme::section());
 }

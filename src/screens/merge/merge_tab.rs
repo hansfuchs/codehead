@@ -1,13 +1,15 @@
 //! The start screen's merge tab: the owner's pull requests (prlist.rs); enter opens 1 as the
-//! thread view's merge tab shows it (merge.rs), a prompt input below it. 0 thread here: the
+//! thread view's merge tab shows it (merge.rs), a prompt input below it. A wide screen: the list
+//! stays left of the PR as a sidebar (as the chat view's threads), enter / a click opens the
+//! next PR, esc gives the keys back to the list; the latest PR is open from the start. 0 thread here: the
 //! prompt (and update / resolve) opens the new-thread view, the task written for the owner to
 //! send.
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
-use ratatui::text::Span;
-use ratatui::widgets::{Block, Borders};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::{Block, Borders, Paragraph};
 
 use crate::infra::gh::PrRef;
 use crate::screens::merge::pr_list::{Pick, PrList};
@@ -26,12 +28,27 @@ pub(crate) enum Out {
     Back,
 }
 
+/// Columns of the list as a sidebar: every scope of the scope line fits.
+const SIDE_WIDTH: u16 = 60;
+/// Columns from which the list stays left of the PR.
+const SIDE_MIN: u16 = 130;
+
+/// The list as a sidebar left of the PR.
+#[derive(Default)]
+struct Side {
+    /// As drawn (0 width: off, the list or the PR takes the tab).
+    rect: Rect,
+    /// The list has the keys (else the PR right of it).
+    keys: bool,
+}
+
 pub(crate) struct MergeTab {
     pub list: PrList,
     detail: Option<Merge>,
     input: TextArea,
     pub(crate) input_focus: bool,
     input_rect: Rect,
+    side: Side,
 }
 
 impl Default for MergeTab {
@@ -48,29 +65,63 @@ impl Default for MergeTab {
             input,
             input_focus: false,
             input_rect: Rect::default(),
+            side: Side {
+                keys: true,
+                ..Side::default()
+            },
         }
     }
 }
 
 impl MergeTab {
-    /// The tab shows: the list read (cache, stale: GitHub).
+    /// The tab shows: the list read (cache, stale: GitHub), its PR rows with the keys.
     pub(crate) fn ensure(&mut self) {
         self.list.ensure();
+        self.focus_list();
     }
 
     /// Show PR (the menu picked 1 without a thread).
     pub(crate) fn open(&mut self, pr: &PrRef) {
         self.detail = Some(Merge::one(pr.clone()));
         self.input_focus = false;
+        self.side.keys = false;
+    }
+
+    /// The list has the keys: 0 PR open, or the sidebar took them.
+    fn list_keys(&self) -> bool {
+        self.detail.is_none() || (self.side.rect.width > 0 && self.side.keys)
+    }
+
+    /// The open PR has the keys: esc leaves it (else esc is the start screen's). The list's
+    /// date picker: esc closes it.
+    pub(crate) fn holds_esc(&self) -> bool {
+        !self.list_keys() || self.list.picking()
     }
 
     pub(crate) fn is_detail(&self) -> bool {
         self.detail.is_some()
     }
 
+    /// The list is a sidebar left of an open PR: 2 regions for tab, the list and the PR.
+    pub(crate) fn split(&self) -> bool {
+        self.detail.is_some() && self.side.rect.width > 0
+    }
+
+    /// The sidebar shows and the PR right of it has the keys.
+    pub(crate) fn request_keys(&self) -> bool {
+        self.split() && !self.side.keys
+    }
+
+    /// Tab: the keys to the sidebar's LIST, or to the PR right of it.
+    pub(crate) fn hand_keys(&mut self, list: bool) {
+        if self.split() {
+            self.side.keys = list;
+        }
+    }
+
     /// Keys typed into an input (the start screen's letter keys stay off).
     pub(crate) fn typing(&self) -> bool {
-        self.input_focus || self.detail.as_ref().is_some_and(super::Merge::typing)
+        self.input_focus || self.list.picking() || self.detail.as_ref().is_some_and(super::Merge::typing)
     }
 
     /// True: a redraw is due.
@@ -103,6 +154,18 @@ impl MergeTab {
         }
     }
 
+    /// What the list picked: a PR opens (it has the keys).
+    fn take(&mut self, pick: Pick) -> Out {
+        match pick {
+            Pick::Open(entry) => {
+                self.open(&entry.item.pr);
+                Out::None
+            }
+            Pick::Toast(toast) => Out::Toast(toast),
+            Pick::None => Out::None,
+        }
+    }
+
     pub(crate) fn key(&mut self, key: KeyEvent) -> Out {
         dispatch_tab_key(self, key)
     }
@@ -111,20 +174,85 @@ impl MergeTab {
         dispatch_tab_mouse(self, event)
     }
 
+    /// The list shows, its 1st filter line has the keys (↑ leaves the tab's content).
+    pub(crate) fn list_at_top(&self) -> bool {
+        self.list_keys() && !self.input_focus && self.list.at_top() && !self.list.picking()
+    }
+
+    /// The list's PR rows get the keys (the tab row hands them over).
+    pub(crate) fn focus_list(&mut self) {
+        if self.detail.is_none() || self.side.rect.width > 0 {
+            self.side.keys = true;
+            self.list.focus_rows();
+        }
+    }
+
     pub(crate) fn hints(&self) -> String {
         match &self.detail {
-            None => "←→ state · ↑↓ move · enter: open · r: read again ".into(),
             Some(_) if self.input_focus => {
                 "ctrl+⏎: new thread with this task · tab / esc: back to the pull request ".into()
             }
-            Some(detail) => format!("{}· esc: the list ", detail.hints()),
+            Some(detail) if self.request_keys() => format!("{}· shift+tab / esc: the list ", detail.hints()),
+            Some(detail) if !self.list_keys() => format!("{}· esc: the list ", detail.hints()),
+            _ if self.list.picking() => {
+                "←→ day · ↑↓ week · pgup / pgdn: month · < >: year · enter: pick · t: today · ⌫: any · esc ".into()
+            }
+            _ if self.split() => {
+                "←→ filter · ↑↓ filter lines, PRs · enter: open, pick a date · tab: the pull request · r: read again "
+                    .into()
+            }
+            _ => "←→ filter · ↑↓ filter lines, PRs · enter: open, pick a date · r: read again ".into(),
         }
     }
 
     /// FOCUSED: the tab's content has the keys (else the start screen's tab row has them).
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
+        let wide = area.width >= SIDE_MIN;
+
+        self.list.narrow = wide;
+
+        // the sidebar: 0 empty side, the PR of the cursor (the latest at first) opens, the list
+        // keeps the keys
+        if let (true, None, Some(pr)) = (wide, &self.detail, self.list.picked()) {
+            self.detail = Some(Merge::one(pr));
+        }
+
+        self.list.opened = self.detail.as_ref().and_then(|detail| detail.current().cloned());
+        self.side.rect = Rect::default();
+
+        if !wide {
+            match self.detail {
+                Some(_) => self.draw_request(frame, area, focused),
+                None => self.list.draw(frame, area, focused),
+            }
+
+            return;
+        }
+
+        // 0 divider: the sidebar's solid bg ends 1 empty column left of the PR
+        self.side.rect = Rect {
+            width: SIDE_WIDTH,
+            ..area
+        };
+        let right = Rect {
+            x: area.x + SIDE_WIDTH + 1,
+            width: area.width - SIDE_WIDTH - 1,
+            ..area
+        };
+        let list_on = focused && self.list_keys() && !self.input_focus;
+
+        self.list.draw(frame, self.side.rect, list_on);
+        theme::fill(frame.buffer_mut(), self.side.rect, theme::section());
+        self.draw_request(frame, right, focused && !list_on);
+    }
+
+    /// The open PR over its prompt (0 PR open: what opens one).
+    fn draw_request(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
         let Some(detail) = self.detail.as_mut() else {
-            self.list.draw(frame, area, focused);
+            let hint = Line::styled("  0 pull request open · enter / a click on one: open", theme::muted());
+
+            self.input_rect = Rect::default();
+            frame.render_widget(Paragraph::new(hint), area);
             return;
         };
 
@@ -170,26 +298,31 @@ impl MergeTab {
 mod tests;
 
 fn dispatch_tab_key(tab: &mut MergeTab, key: KeyEvent) -> Out {
-    let Some(detail) = tab.detail.as_mut() else {
-        return match tab.list.key(key) {
-            Pick::Open(entry) => {
-                tab.open(&entry.item.pr);
-                Out::None
-            }
-            Pick::Toast(toast) => Out::Toast(toast),
-            Pick::None => Out::None,
-        };
-    };
-
     let ctrl = key
         .modifiers
         .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER);
 
-    if tab.input_focus {
+    if tab.input_focus && tab.detail.is_some() {
         return dispatch_prompt_key(tab, key, ctrl);
     }
 
+    if tab.list_keys() {
+        let pick = tab.list.key(key);
+
+        return tab.take(pick);
+    }
+
+    let Some(detail) = tab.detail.as_mut() else {
+        return Out::None;
+    };
+
     if key.code == KeyCode::Esc && !detail.takes_esc() {
+        // the sidebar: the PR stays, the list has the keys again
+        if tab.side.rect.width > 0 {
+            tab.side.keys = true;
+            return Out::None;
+        }
+
         tab.detail = None;
         return Out::Back;
     }
@@ -232,28 +365,36 @@ fn dispatch_tab_mouse(tab: &mut MergeTab, event: MouseEvent) -> Out {
         y: event.row,
     };
 
+    let down = matches!(event.kind, MouseEventKind::Down(MouseButton::Left));
+
+    if tab.detail.is_none() || tab.side.rect.contains(at) {
+        if down {
+            tab.side.keys = true;
+            tab.input_focus = false;
+        }
+
+        let pick = tab.list.mouse(event);
+
+        return tab.take(pick);
+    }
+
     let Some(detail) = tab.detail.as_mut() else {
-        return match tab.list.mouse(event) {
-            Pick::Open(entry) => {
-                tab.open(&entry.item.pr);
-                Out::None
-            }
-            Pick::Toast(toast) => Out::Toast(toast),
-            Pick::None => Out::None,
-        };
+        return Out::None;
     };
 
     if tab.input_rect.contains(at) {
-        if matches!(event.kind, MouseEventKind::Down(MouseButton::Left)) {
+        if down {
             tab.input_focus = true;
+            tab.side.keys = false;
         }
 
         tab.input.mouse(event);
         return Out::None;
     }
 
-    if matches!(event.kind, MouseEventKind::Down(MouseButton::Left)) {
+    if down {
         tab.input_focus = false;
+        tab.side.keys = false;
     }
 
     let act = detail.mouse(event);

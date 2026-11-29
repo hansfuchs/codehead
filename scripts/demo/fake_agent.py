@@ -14,6 +14,9 @@ Steps:
   {"think": text}                                  a thought (reasoning summary)
   {"say": markdown, "cps": 260}                    text, streamed in chunks
   {"tool": name, "input": {...}, "output": text, "ok": true, "ms": 900, "ask": false}
+                                                   "host": {"tool": "git", "args": [..]} (Claude): the thread's
+                                                   host runs the call, its reply is the output
+                                                   "apply": true: an Edit / Write changes the file
   {"question": [questions], "ms": 400}             AskUserQuestion: waits on the owner
   {"send": {"to": [..], "message": text}}          codehead MCP send (delivered via ctl)
   {"status": {"state": .., "note": ..}}            codehead MCP set_status
@@ -29,6 +32,7 @@ import queue
 import random
 import re
 import subprocess
+import tempfile
 import sys
 import threading
 import time
@@ -38,6 +42,12 @@ AGENT = os.environ.get("CODEHEAD_AGENT", "agent")
 THREAD = os.environ.get("CODEHEAD_THREAD", "")
 SCRIPT = json.load(open(os.environ["DEMO_SCRIPT"])) if os.environ.get("DEMO_SCRIPT") else {}
 STATE = os.environ.get("DEMO_STATE", "/tmp")
+if not os.access(STATE, os.W_OK):
+    # codehead's sandbox: the home folder is read only. The state moves to the temp folder, 1 folder
+    # per demo world (the script file is new in each world)
+    made = os.stat(os.environ.get("DEMO_SCRIPT", __file__))
+    STATE = os.path.join(tempfile.gettempdir(), f"codehead-demo-{made.st_ino}-{made.st_mtime_ns}")
+    os.makedirs(STATE, exist_ok=True)
 ME = SCRIPT.get(AGENT, {})
 LOG = open(os.path.join(STATE, f"{AGENT}.log"), "a", buffering=1)
 
@@ -75,13 +85,28 @@ def next_turn(prompt):
     return {"steps": [{"say": "Done here. Nothing left on my side."}]}
 
 
-def ctl(op):
+def ctl(op, timeout=10):
     if not THREAD:
-        return
+        return None
     try:
-        subprocess.run(["codehead", "ctl", THREAD, json.dumps(op)], capture_output=True, timeout=10)
+        return subprocess.run(["codehead", "ctl", THREAD, json.dumps(op)], capture_output=True, text=True, timeout=timeout)
     except Exception as e:
         log("ctl", e)
+        return None
+
+
+def host_call(call):
+    """A git / gh call the thread's host runs for a sandboxed agent (`op: remote`), as the shim
+    in a real sandbox sends it: (output, ok). The host asks the owner first where its rules say so."""
+    done = ctl({"op": "remote", "agent": AGENT, "cwd": os.getcwd(), **call}, timeout=300)
+    try:
+        reply = json.loads(done.stdout.strip().splitlines()[-1])
+    except (AttributeError, IndexError, ValueError):
+        # the host's error (`the owner said no: ...`): `codehead ctl` prints it on stderr
+        return (done.stderr.strip() if done else "") or "codehead: 0 reply from the host", False
+    if not reply.get("ok"):
+        return "codehead: " + reply.get("error", "refused"), False
+    return (reply.get("stdout", "") + reply.get("stderr", "")).strip(), reply.get("code", 1) == 0
 
 
 def chunks(text, cps):
@@ -169,6 +194,8 @@ class Claude:
         self.sleep(ms / 1000)
         if callable(output):
             output = output(inp)
+        if isinstance(output, tuple):
+            output, ok = output
         emit({"type": "user", "parent_tool_use_id": None, "session_id": self.session,
               "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": tid, "is_error": not ok, "content": output}]}})
         self.ctx += len(output) // 4
@@ -212,7 +239,9 @@ class Claude:
                 self.sleep(pause)
             self.assistant([{"type": "text", "text": s["say"]}], grow=len(s["say"]) // 3)
         elif "tool" in s:
-            self.tool(s["tool"], s.get("input", {}), s.get("output", ""), s.get("ok", True), s.get("ms", 800), s.get("ask", False))
+            apply(s)
+            output = (lambda _inp: host_call(s["host"])) if "host" in s else s.get("output", "")
+            self.tool(s["tool"], s.get("input", {}), output, s.get("ok", True), s.get("ms", 800), s.get("ask", False))
         elif "question" in s:
             self.sleep(s.get("ms", 400) / 1000)
 
@@ -242,6 +271,24 @@ class Claude:
 
 class Failed(Exception):
     pass
+
+
+def apply(step):
+    """A step with `apply`: its Edit / Write changes the file for real (codehead's checks run
+    on the worktree after the turn)."""
+    if not step.get("apply"):
+        return
+    inp = step.get("input", {})
+    path = inp.get("file_path", "")
+    try:
+        if step["tool"] == "Write":
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            open(path, "w").write(inp.get("content", ""))
+        elif step["tool"] == "Edit":
+            text = open(path).read()
+            open(path, "w").write(text.replace(inp["old_string"], inp["new_string"], 1))
+    except OSError as e:
+        log("apply failed", path, e)
 
 
 # ---------------------------------------------------------------- ACP
@@ -341,6 +388,7 @@ class Acp:
                 self.sleep(pause)
             self.ctx += len(s["say"]) // 3
         elif "tool" in s:
+            apply(s)
             self.tool(s["tool"], s.get("input", {}), s.get("output", ""), s.get("ok", True), s.get("ms", 800), s.get("ask", False))
         elif "send" in s:
             inp = {"to": s["send"]["to"], "message": s["send"]["message"]}

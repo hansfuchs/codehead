@@ -128,13 +128,38 @@ fn readiness() {
 
 #[test]
 fn list_items_parse() {
-    let search = json!({"nodes": [{"number": 3, "title": "t", "state": "MERGED", "isDraft": false, "createdAt": "2026-01-01T00:00:00Z", "repository": {"nameWithOwner": "a/b"}}, {}]});
+    let search = json!({"nodes": [{"number": 3, "title": "t", "state": "MERGED", "isDraft": false, "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-02T00:00:00Z", "author": {"login": "kit"}, "repository": {"nameWithOwner": "a/b"}, "assignees": {"nodes": [{"login": "me"}]}, "reviewRequests": {"nodes": [{"requestedReviewer": {"login": "hal"}}, {"requestedReviewer": {}}]}}, {}]});
     let items = parse_items(&search);
 
     assert_eq!(items.len(), 1);
     assert_eq!(
         (items[0].pr.label(), items[0].state),
         ("b#3".to_string(), State::Merged)
+    );
+    assert_eq!(items[0].updated - items[0].created, 86_400);
+    assert_eq!(
+        (items[0].author.as_str(), &items[0].assignees, &items[0].requested),
+        ("kit", &vec!["me".to_string()], &vec!["hal".to_string()])
+    );
+}
+
+#[test]
+fn a_pr_of_2_reads_is_in_the_list_once_and_keeps_involved() {
+    let item = |number: u64| Item {
+        pr: PrRef::new("a/b", number),
+        ..Item::default()
+    };
+
+    let mut items = Vec::new();
+
+    absorb(&mut items, vec![item(1)], false);
+    absorb(&mut items, vec![item(1), item(2)], true);
+    absorb(&mut items, vec![item(2), item(3)], false);
+
+    assert_eq!(items.iter().map(|item| item.pr.number).collect::<Vec<_>>(), [1, 2, 3]);
+    assert_eq!(
+        items.iter().map(|item| item.involved).collect::<Vec<_>>(),
+        [true, true, false]
     );
 }
 
@@ -148,7 +173,7 @@ fn live_queries() {
         !pr.title.is_empty() && !pr.checks.is_empty() && !pr.threads.is_empty(),
         "{pr:?}"
     );
-    assert_ne!(mine(1).unwrap(), [] as [crate::infra::gh::Item; 0]);
+    assert_ne!(listing(1).unwrap().items, [] as [crate::infra::gh::Item; 0]);
     assert!(diff(&pr.pr, None).unwrap().starts_with("diff --git"));
     assert!(diff(&pr.pr, Some(&pr.commits[0].oid)).unwrap().contains("diff --git"));
     assert_ne!(labels("cli/cli").unwrap(), [] as [crate::infra::gh::Label; 0]);

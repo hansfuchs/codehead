@@ -1,5 +1,8 @@
 use super::{AGENT_MENU, Frame, KeyCode, KeyEvent, KeyModifiers, Rect, View, json};
 
+/// Columns between a card's sprite and its name.
+const NAME_GAP: u16 = 2;
+
 impl View {
     /// Agents of the roster that can replace AGENT: 0 on the thread.
     pub(super) fn replace_candidates(&self) -> Vec<crate::domain::agents::Agent> {
@@ -90,8 +93,80 @@ impl View {
         }
     }
 
-    /// The agents box's menu above the highlighted agent (or its replace picker).
+    /// Where the menu of AGENT opens: its name on its card (the menu right above it, in the
+    /// sidebar too). 0 card drawn (a narrow or short screen): the prompt.
+    pub(super) fn agent_anchor(&self, agent: &str) -> Rect {
+        let slot = self
+            .agents
+            .slots
+            .borrow()
+            .iter()
+            .find(|(name, _)| name == agent)
+            .map(|(_, rect)| *rect);
+
+        // the name: the card's 2nd row (a card with a flow line: its 1st)
+        let flow = self.agents.flow_slots.borrow().iter().any(|(name, _)| name == agent);
+        let above = u16::from(!flow);
+
+        match slot {
+            Some(slot) => Rect {
+                x: slot.right() + NAME_GAP,
+                y: slot.y + above,
+                width: 1,
+                height: slot.height.saturating_sub(above),
+            },
+            None => Rect {
+                y: self.layout.input_rect.y.saturating_sub(1),
+                height: 1,
+                width: 1,
+                ..self.layout.input_rect
+            },
+        }
+    }
+
+    /// A click on the card of AGENT: its menu opens (open: closes).
+    pub(super) fn click_agent(&mut self, agent: &str) {
+        let at = self.agents.order.iter().position(|name| name == agent);
+        let open = self.agents.agents_focus.as_ref().map(|focus| focus.at);
+
+        if open.is_some() && open == at {
+            self.agents.agents_focus = None;
+        } else {
+            self.focus_agents(Some(agent));
+        }
+
+        self.stream.dirty = true;
+    }
+
+    /// A click on a row of the agent's menu: the row runs, as its enter.
+    pub(super) fn click_agents_menu(&mut self, at: ratatui::layout::Position) -> bool {
+        let row = self
+            .agents
+            .menu_rows
+            .iter()
+            .find(|(rect, _)| rect.contains(at))
+            .map(|(_, row)| *row);
+
+        let (Some(row), Some(focus)) = (row, self.agents.agents_focus.as_mut()) else {
+            return false;
+        };
+
+        match focus.replace.as_mut() {
+            Some((cur, _)) => *cur = row,
+            None => focus.cur = row,
+        }
+
+        self.agents_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        self.stream.dirty = true;
+
+        true
+    }
+
+    /// The agents box's menu above the highlighted agent's name (or its replace picker). BOUNDS:
+    /// the screen (the card can be in the sidebar).
     pub(super) fn draw_agents_menu(&mut self, frame: &mut Frame, bounds: Rect) {
+        self.agents.menu_rows.clear();
+
         let Some(focus) = self.agents.agents_focus.clone() else {
             return;
         };
@@ -100,20 +175,7 @@ impl View {
             return;
         };
 
-        // the agent's card (0 drawn: a narrow or short screen): else over the prompt
-        let slot = self
-            .agents
-            .slots
-            .borrow()
-            .iter()
-            .find(|(name, _)| *name == agent)
-            .map(|(_, rect)| *rect);
-        let anchor = slot.unwrap_or(Rect {
-            y: self.layout.input_rect.y.saturating_sub(1),
-            height: 1,
-            width: 1,
-            ..self.layout.input_rect
-        });
+        let anchor = self.agent_anchor(&agent);
 
         if let Some(cursor) = focus.replace {
             draw_agents_menu_rows(self, frame, bounds, &agent, anchor, cursor);
@@ -136,7 +198,7 @@ impl View {
             return;
         };
 
-        crate::ui::dropdown::list(
+        let (_, drawn) = crate::ui::dropdown::list(
             frame,
             row,
             crate::ui::dropdown::List {
@@ -148,6 +210,8 @@ impl View {
                 empty: "",
             },
         );
+
+        self.agents.menu_rows = drawn;
     }
 }
 
@@ -229,7 +293,7 @@ fn draw_agents_menu_rows(
         return;
     };
 
-    let (off, _) = crate::ui::dropdown::list(
+    let (off, drawn) = crate::ui::dropdown::list(
         frame,
         row,
         crate::ui::dropdown::List {
@@ -241,6 +305,8 @@ fn draw_agents_menu_rows(
             empty: "0 other agents",
         },
     );
+
+    view.agents.menu_rows = drawn;
 
     if let Some(focus) = view.agents.agents_focus.as_mut() {
         focus.replace = Some((cur, off));

@@ -1,7 +1,7 @@
 //! The setup wizard: full screen, 1 decision per screen, the concepts shown, not explained.
 //!
-//! 0 harnesses (only when 0 is ready, the dry run always) · 1 home · 2 crew · 3 try it (the
-//! tutorial) · 4 next steps.
+//! 0 harnesses (only when 0 is ready, the dry run always) · 1 tools (only when 1 is missing, the
+//! dry run always) · 2 home · 3 crew · 4 try it (the tutorial) · 5 next steps.
 //!
 //! `codehead setup --dry`: every screen, 0 writes; on exit the list of what a real run does. The
 //! tutorial plays a scripted thread (the real one runs on ephemeral sub-threads, not built yet).
@@ -38,13 +38,26 @@ const OFFER: [&str; 5] = ["claude", "codex", "opencode", "cursor", "amp"];
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Screen {
     Harness,
+    Tools,
     Home,
     Crew,
     Try,
     Next,
 }
 
-const SCREENS: [Screen; 5] = [Screen::Harness, Screen::Home, Screen::Crew, Screen::Try, Screen::Next];
+const SCREENS: [Screen; 6] = [
+    Screen::Harness,
+    Screen::Tools,
+    Screen::Home,
+    Screen::Crew,
+    Screen::Try,
+    Screen::Next,
+];
+
+/// The index of SCREEN.
+fn at(screen: Screen) -> usize {
+    SCREENS.iter().position(|other| *other == screen).unwrap_or(0)
+}
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum HomeChoice {
@@ -136,10 +149,16 @@ pub(crate) struct Wizard {
     home_state: HomeState,
     // crew screen
     crew_state: CrewState,
+    tools_state: tools::ToolsState,
 }
 
 impl Wizard {
     pub(crate) fn new(dry: bool) -> Wizard {
+        Wizard::on(dry, tools::this_machine)
+    }
+
+    /// The wizard on the machine PROBE reads (tests: a fixed one).
+    fn on(dry: bool, probe: tools::Probe) -> Wizard {
         let seed = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(7, |elapsed| elapsed.as_nanos() as u64);
@@ -167,13 +186,15 @@ impl Wizard {
                 crew: Vec::new(),
                 focus: 0,
             },
+            tools_state: tools::ToolsState::detect(probe),
         };
 
         wizard.detect();
 
-        // a real run skips the harness screen when 1 harness is ready
+        // a real run skips the harness screen when 1 harness is ready, the tools screen when
+        // 0 tools are missing
         if !dry && !wizard.harness_state.installed.is_empty() {
-            wizard.screen = 1;
+            wizard.screen = wizard.after_harness();
         }
 
         wizard.build_crew();
@@ -191,6 +212,15 @@ impl Wizard {
 
     fn detect(&mut self) {
         self.harness_state.installed = harnesses::installed().iter().map(|harness| harness.name).collect();
+    }
+
+    /// The screen after the harness screen: the tools, or home when a real run has 0 to install.
+    fn after_harness(&self) -> usize {
+        if !self.dry && self.tools_state.complete() {
+            at(Screen::Home)
+        } else {
+            at(Screen::Tools)
+        }
     }
 
     /// Harness rows: installed ones, then the offered ones not installed.
@@ -356,6 +386,7 @@ mod draw_helpers;
 mod key;
 
 mod details;
+mod tools;
 
 struct HarnessState {
     installed: Vec<&'static str>,
