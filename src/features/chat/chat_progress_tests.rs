@@ -46,41 +46,41 @@ fn wave(room: u16) -> Wave {
 }
 
 #[test]
-fn the_estimate_is_the_median_of_the_finished_turns_and_grows_with_a_long_turn() {
+fn the_time_left_is_the_median_rest_of_the_turns_longer_than_the_open_one() {
     let mut thread = Thread::default();
 
-    // 0 finished turn: the 1st estimate (2 min)
+    // 0 finished turn: 0 estimate
     turn(&mut thread, 0, None);
 
-    assert_eq!(thread.progress("ada", 30_000), Some((0.25, 90_000)));
+    assert_eq!(thread.time_left("ada", 30_000), None);
 
     end(&mut thread, 40_000);
     turn(&mut thread, 100_000, Some(120_000));
     turn(&mut thread, 200_000, Some(260_000));
     turn(&mut thread, 300_000, None);
 
-    // turns of 40 s, 20 s, 60 s: 40 s
-    assert_eq!(thread.progress("ada", 310_000), Some((0.25, 30_000)));
+    // turns of 40 s, 20 s, 60 s; 10 s in: 30 s, 10 s, 50 s left of them: 30 s
+    assert_eq!(thread.time_left("ada", 310_000), Some(30_000));
 
-    // past the estimate: 90 % done, the rest 1/9 of the time spent
-    let (share, left) = thread.progress("ada", 390_000).unwrap();
+    // 30 s in: only the turns of 40 s and 60 s count: 10 s, 30 s left
+    assert_eq!(thread.time_left("ada", 330_000), Some(30_000));
 
-    assert!((share - 0.9).abs() < 1e-9 && left == 10_000, "{share} {left}");
-    assert_eq!(thread.progress("bob", 1), None);
+    // 50 s in: 1 longer turn is a guess, 0 number
+    assert_eq!(thread.time_left("ada", 350_000), None);
+    assert_eq!(thread.time_left("bob", 1), None);
 }
 
 #[test]
-fn the_bar_is_at_least_the_wave_and_names_the_time_left() {
+fn the_border_shows_the_wave_and_the_time_left() {
     let mut thread = Thread::default();
 
-    turn(&mut thread, 0, None);
+    turn(&mut thread, 0, Some(40_000));
+    turn(&mut thread, 100_000, Some(160_000));
+    turn(&mut thread, 300_000, None);
 
-    let start = text(&bar(&thread, &wave(33), 0, 1_000));
-    let half = text(&bar(&thread, &wave(33), 1, 60_000));
-
-    assert_eq!(start, format!("░▒▓{} ~1m 59s", "┄".repeat(21)));
-    assert_eq!(half, format!("▒▓▒░▒▓▒░▒▓▒░{} ~1m 00s", "┄".repeat(12)));
+    assert_eq!(text(&bar(&thread, &wave(12), 0, 310_000)), "░▒▓ ~50s");
+    assert_eq!(text(&bar(&thread, &wave(12), 1, 399_000)), "▒▓▒");
 
     // a thin box: the wave alone
-    assert_eq!(text(&bar(&thread, &wave(3), 2, 60_000)), "▓▒░");
+    assert_eq!(text(&bar(&thread, &wave(3), 2, 310_000)), "▓▒░");
 }

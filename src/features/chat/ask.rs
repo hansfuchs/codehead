@@ -323,7 +323,7 @@ fn push_question_hints(ask: &Ask, qs: &[Question], hints: &mut Vec<&str>, picker
     hints.push("type: other");
 
     if qs.len() > 1 {
-        hints.push("←→ questions");
+        hints.push("←→: questions");
     }
 }
 
@@ -395,7 +395,7 @@ fn picker_hint(picker: &Picker, ask: &Ask) -> String {
     }
 
     let qs = questions(ask);
-    let mut hints: Vec<&str> = vec!["↑↓ move"];
+    let mut hints: Vec<&str> = vec!["↑↓"];
 
     if qs.is_empty() {
         push_choice_hints(ask, &mut hints);
