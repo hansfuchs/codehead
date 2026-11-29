@@ -5,7 +5,7 @@ impl App {
     pub(super) fn cur_tab(&self) -> Tab {
         match (self.compose.screen, self.tab) {
             (Screen::Compose, _) => Tab::New,
-            (_, Tab::Flows) => Tab::Settings,
+            (_, Tab::Flows | Tab::Projects) => Tab::Settings,
             (_, tab) => tab,
         }
     }
@@ -13,6 +13,7 @@ impl App {
     pub(super) fn switch_tab(&mut self, tab: Tab) {
         self.repository.where_menu = None;
         self.project_selection.proj_menu = None;
+        self.issues.menu = None;
         self.flow_selection.flow_menu = None;
         self.repository.repo_pick = None;
 
@@ -47,6 +48,7 @@ impl App {
         }
 
         if tab == Tab::Projects {
+            self.open_projects_sub();
             self.enter_projects();
         }
 
@@ -159,11 +161,7 @@ impl App {
             Tab::Agents | Tab::New => self.agents_key(key),
             Tab::Settings => self.settings_key(key),
             Tab::Flows => self.flows_key(key),
-            Tab::Projects => {
-                let output = self.project_selection.projects_tab.key(key);
-
-                self.projects_out(output);
-            }
+            Tab::Projects => self.projects_key(key),
         }
     }
 }

@@ -28,7 +28,10 @@ export const nav: { label: string; items: { slug: string; label: string }[] }[] 
   },
   {
     label: 'Guides',
-    items: [{ slug: 'guides/local-agents', label: 'Local agents (OpenCode)' }],
+    items: [
+      { slug: 'guides/local-agents', label: 'Local agents (OpenCode)' },
+      { slug: 'guides/issue-trackers', label: 'Issue trackers' },
+    ],
   },
   {
     label: 'Reference',

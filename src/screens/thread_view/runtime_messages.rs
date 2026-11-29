@@ -13,6 +13,7 @@ impl Runtime {
             }
             Msg::Head(head) => self.view.take_head(&head),
             Msg::Toast(toast) => self.view.toast(toast),
+            Msg::Issue(poll) => self.view.take_issue(*poll),
             Msg::Shipped(result) => self.view.shipped(result),
             Msg::ShellCwd(dir) => {
                 self.view.shell_state.shell_cwd = dir;

@@ -13,6 +13,7 @@ impl View {
         view.read();
         view.load_prompt();
         view.load_shell_cwd();
+        view.poll_issue();
 
         view
     }
@@ -53,6 +54,7 @@ impl View {
             toast: None,
             handoff_hinted: false,
             limit_offer: None,
+            issue: None,
             ship_row: crate::features::activity_rows::ship::ShipRow::new(id),
             started: Instant::now(),
             keys: super::KeyTimes::default(),

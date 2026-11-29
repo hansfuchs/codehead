@@ -35,19 +35,27 @@ impl App {
             return Ok(Target::Checkout { branch, switch, stash });
         }
 
-        let name = slug(&self.task_title());
-
-        if name.is_empty() {
-            return Err("title needs letters or digits (branch name)".into());
-        }
-
-        let branch = format!("{}/{name}", self.cfg.prefix);
+        let branch = match self.issue_branch() {
+            Some(branch) => branch,
+            None => self.title_branch()?,
+        };
 
         Ok(if choice == Where::NewBranch {
             Target::NewBranch(branch)
         } else {
             Target::Branch(branch)
         })
+    }
+
+    /// `<prefix>/<slug of the title>`.
+    fn title_branch(&self) -> Result<String, String> {
+        let name = slug(&self.task_title());
+
+        if name.is_empty() {
+            return Err("title needs letters or digits (branch name)".into());
+        }
+
+        Ok(format!("{}/{name}", self.cfg.prefix))
     }
 
     pub(super) fn repo_text(&self) -> String {

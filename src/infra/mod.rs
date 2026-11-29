@@ -27,6 +27,7 @@ pub(crate) mod ssh;
 pub(crate) mod stray_paths;
 pub(crate) mod styles;
 pub(crate) mod terminal;
+pub(crate) mod trackers;
 pub(crate) mod update;
 pub(crate) mod watch;
 pub(crate) mod worktree_setup;

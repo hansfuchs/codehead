@@ -159,6 +159,8 @@ fn menu_command(view: &mut View, id: usize) -> bool {
         16 => return view.key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::CONTROL)),
         17 => view.focus_agents(None),
         19 => view.open_access(),
+        super::issue::ISSUE_SEND => view.settle_issue_comments(true),
+        super::issue::ISSUE_DISMISS => view.settle_issue_comments(false),
         id if id >= AGENT_ITEMS => return menu_agent_row(view, id),
         _ => {}
     }

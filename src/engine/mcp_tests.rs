@@ -13,7 +13,8 @@ fn initialize_and_list() {
 
     let listed = handle("t", "a", &json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})).unwrap();
 
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 11);
+    // thread `t` has 0 repo: 0 projects, 0 `projects` tool
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 10);
     assert!(
         handle(
             "t",

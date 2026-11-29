@@ -167,13 +167,20 @@ fn backspace_on_an_empty_filter_goes_back() {
 }
 
 #[test]
-fn branch_only_with_a_thread_and_skills_insert_their_name() {
-    let mut input = TextArea::new(false, "");
+fn the_task_screen_offers_projects_and_issue_a_thread_its_actions() {
     let mut command = Command::default();
 
-    // 0 thread (task screen): 0 branch
-    assert_eq!(super::menu(Level::Commands, "", &command), [MENTION, SKILLS]);
+    // 0 thread (task screen): 0 branch, `projects`; `issue` only with a tracker
+    assert_eq!(super::menu(Level::Commands, "", &command), [MENTION, SKILLS, PROJECTS]);
 
+    command.issues = true;
+
+    assert_eq!(
+        super::menu(Level::Commands, "", &command),
+        [MENTION, SKILLS, ISSUE, PROJECTS]
+    );
+
+    // a thread: branch and the thread actions, 0 task-screen command
     command.can_branch = true;
 
     assert_eq!(
@@ -182,6 +189,15 @@ fn branch_only_with_a_thread_and_skills_insert_their_name() {
             MENTION, BRANCH, SKILLS, HANDOFF, RELOAD, FLOW, SUB, TOKENS, COMPACT, SHIP, SPLIT, UNDO
         ]
     );
+}
+
+#[test]
+fn branch_only_with_a_thread_and_skills_insert_their_name() {
+    let mut input = TextArea::new(false, "");
+    let mut command = Command {
+        can_branch: true,
+        ..Command::default()
+    };
 
     // `>tok` enter: the token report action
     input.set_text(">tok");

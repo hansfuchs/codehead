@@ -55,6 +55,10 @@ pub(crate) enum Action {
     Ship,
     /// The files back as before the agents' last turn that changed them (`engine::undo`).
     Undo,
+    /// The issue picker of the repo's tracker (task screen).
+    Issue,
+    /// Settings → projects (task screen).
+    Projects,
 }
 
 /// A dropdown of the open path.
@@ -78,12 +82,16 @@ const COMPACT: usize = 8;
 const SHIP: usize = 9;
 const SPLIT: usize = 10;
 const UNDO: usize = 11;
+const ISSUE: usize = 12;
+const PROJECTS: usize = 13;
 /// Commands that run at once (the `>text` goes): only in a thread.
 const ACTIONS: [usize; 8] = [BRANCH, HANDOFF, RELOAD, FLOW, TOKENS, COMPACT, SHIP, UNDO];
+/// Commands that run at once: only on the task screen (0 thread).
+const STARTS: [usize; 2] = [ISSUE, PROJECTS];
 /// Commands whose text stays: a task follows (`>sub task`, `>split task`).
 const TASKS: [usize; 2] = [SUB, SPLIT];
 /// 1st level: name, what it does.
-const COMMANDS: [(&str, &str); 12] = [
+const COMMANDS: [(&str, &str); 14] = [
     ("mention", "path · name · url"),
     ("branch", "copy of this thread"),
     ("skills", "of the harnesses"),
@@ -96,6 +104,8 @@ const COMMANDS: [(&str, &str); 12] = [
     ("ship", "commit: checks, message from the log, 0 agent turns"),
     ("split", "read-only workers explore, the agent writes"),
     ("undo", "files back as before the agents' last turn"),
+    ("issue", "task from an issue"),
+    ("projects", "briefs"),
 ];
 /// 2nd level of `mention`: kind, name, what goes into the text.
 const KINDS: [(Kind, &str, &str); 6] = [
@@ -166,6 +176,8 @@ pub(crate) struct Command {
     pub can_branch: bool,
     /// Harnesses of the thread's agents (task screen: of the picked agents), for `skills`.
     pub harnesses: Vec<String>,
+    /// The repo has a tracker (`.codehead/tracker.toml`): `issue` shows on the task screen.
+    pub issues: bool,
     /// `branch` picked: the host takes it.
     pub action: Option<Action>,
 }
