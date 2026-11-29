@@ -422,3 +422,44 @@ fn cold_lists_big_contexts_past_their_cache_life() {
     assert_eq!(snap.cold(&names, now), [("cold".to_string(), 140_000, 120)]);
     assert_eq!(snap.cold(&["warm".to_string()], now), []);
 }
+
+/// A reset in 10+ hours: 3 characters (`11h`), all in the box.
+#[test]
+fn a_window_shows_a_reset_of_3_characters_whole() {
+    let now = 1_000_000;
+    let mut snap = render_snapshot(now);
+
+    snap.limits[1].resets = Some(now + 11 * 3600 + 60);
+    snap.limits[0].resets = Some(now + 17 * 60);
+
+    let lines = compact_lines(&snap, 46, now, None);
+    let text: String = lines[0].spans.iter().map(|span| span.content.as_ref()).collect();
+
+    assert!(text.trim_end().ends_with("95% 11h"), "{text}");
+    assert!(text.contains("13% 17m  7d"), "{text}");
+    assert!(text.chars().count() <= 46, "{text}");
+}
+
+/// The sidebar's box (48 columns): 0 detail row loses its end. The table has 0 turns column, the
+/// long rows go on in a 2nd row.
+#[test]
+fn the_expanded_box_fits_its_details_into_the_sidebar() {
+    let now = 1_000_000;
+    let snap = render_snapshot(now);
+    let next = Next {
+        to: vec!["amon".into()],
+        chars: 40,
+    };
+    let show = Show {
+        next: &next,
+        expanded: Some(Expanded { scroll: 0 }),
+    };
+
+    let (_, text) = render(&snap, show, 48, 30, now);
+
+    for want in ["534.0k   $28.47", "context 38.0k of 200.0k (19%)", "$2.00 per 1%"] {
+        assert!(text.contains(want), "{want}:\n{text}");
+    }
+
+    assert!(!text.contains("turns   "), "{text}");
+}
