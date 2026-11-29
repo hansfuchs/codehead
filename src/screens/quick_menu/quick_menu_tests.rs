@@ -129,13 +129,13 @@ fn assert_tabs_close(mut menu: Menu) {
     assert_eq!(menu.tab, Tab::Merge);
 
     // merge: ↓ gives its PRs the keys; ↑ on the 1st PR: the filter lines (space, scope, state,
-    // repo, author), ↑ on the 1st one: the bar; tab: bar ↔ content
+    // repo, author, updated), ↑ on the 1st one: the bar; tab: bar ↔ content
     menu.key(key_event(KeyCode::Down));
 
     assert_eq!(menu.level, Level::Body);
     assert!(!menu.prs.at_top());
 
-    for _ in 0..5 {
+    for _ in 0..6 {
         menu.key(key_event(KeyCode::Up));
     }
 

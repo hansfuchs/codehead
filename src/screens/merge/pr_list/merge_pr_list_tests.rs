@@ -3,6 +3,7 @@ use ratatui::crossterm::event::KeyModifiers;
 use super::filters::{Filters, Line, Scope, Space, StateTab};
 use super::*;
 use crate::infra::gh::PrRef;
+use crate::ui::date_picker::Day;
 
 fn entry(repo: &str, number: u64, updated: u64, state: State) -> Entry {
     Entry {
@@ -202,11 +203,12 @@ fn the_repos_follow_the_space_and_the_authors_follow_the_repo() {
 fn keys_walk_the_filter_lines_and_a_new_space_drops_the_repo_pick() {
     let mut list = crew();
 
-    // ↑ on the 1st PR: the last filter line (author); ↑↑↑↑: the 1st line (space)
+    // ↑ on the 1st PR: the last filter line (updated); ↑↑↑↑↑: the 1st line (space)
     press(&mut list, KeyCode::Up);
 
-    assert_eq!(list.bar.line, Some(4));
+    assert_eq!(list.bar.line, Some(5));
 
+    press(&mut list, KeyCode::Up);
     press(&mut list, KeyCode::Up);
     press(&mut list, KeyCode::Right);
 
@@ -233,7 +235,7 @@ fn keys_walk_the_filter_lines_and_a_new_space_drops_the_repo_pick() {
         "a new space: the repo pick is gone"
     );
 
-    for _ in 0..5 {
+    for _ in 0..6 {
         press(&mut list, KeyCode::Down);
     }
 
@@ -267,9 +269,10 @@ fn the_filter_lines_and_the_rows_draw_and_take_clicks() {
         "{}",
         rows[5]
     );
-    assert_eq!(rows[6].trim(), "");
-    assert!(rows[7].starts_with(" ● api  #5     pr 5"), "{}", rows[7]);
-    assert!(rows[9].contains("ann  ✓"), "the review: {}", rows[9]);
+    assert_eq!(rows[6].trim_end(), " updated     from  any   to  any");
+    assert_eq!(rows[7].trim(), "");
+    assert!(rows[8].starts_with(" ● api  #5     pr 5"), "{}", rows[8]);
+    assert!(rows[10].contains("ann  ✓"), "the review: {}", rows[10]);
 
     // a click on a choice picks it, its line has the keys
     let web = list.bar.rect_of(Line::Repo, 2).unwrap();
@@ -339,8 +342,9 @@ fn the_sidebar_names_the_orgs_with_0_access_on_a_row_of_their_own() {
     assert!(rows[0].starts_with(" pull requests · 1 "), "{:?}", rows[0]);
     assert_eq!(rows[1].trim_end(), " 0 access (SSO): acme-corp · gh auth refresh");
     assert!(rows[2].starts_with(" space       personal "), "{:?}", rows[2]);
-    assert!(rows[8].starts_with(" ● pr 1"), "{rows:#?}");
-    assert!(rows[9].starts_with("   dots #1 · me"), "{rows:#?}");
+    assert!(rows[7].starts_with(" updated     from  any   to  any"), "{:?}", rows[7]);
+    assert!(rows[9].starts_with(" ● pr 1"), "{rows:#?}");
+    assert!(rows[10].starts_with("   dots #1 · me"), "{rows:#?}");
 
     // the wide list: the notice in the head
     list.narrow = false;
@@ -378,4 +382,134 @@ fn live_prlist_draws() {
 
     list.meta = meta;
     println!("{}", draw(&mut list, 140, 24).join("\n"));
+}
+
+const DAY: u64 = 86_400;
+const START: u64 = 1_700_000_000;
+
+/// 3 PRs of `me`, 10 days apart: #1 the oldest, #3 the latest.
+fn decade() -> PrList {
+    PrList::with(vec![
+        entry("me/dots", 1, START, State::Open),
+        entry("me/dots", 2, START + 10 * DAY, State::Open),
+        entry("me/dots", 3, START + 20 * DAY, State::Open),
+    ])
+}
+
+#[test]
+fn the_window_keeps_the_prs_between_its_2_days() {
+    let mut list = decade();
+    let middle = Day::of(START + 10 * DAY);
+
+    list.bar.picked.from = Some(middle);
+
+    assert_eq!(numbers(&list), [3, 2], "from: the day counts");
+
+    list.bar.picked.to = Some(middle);
+
+    assert_eq!(numbers(&list), [2]);
+
+    list.bar.picked.from = None;
+
+    assert_eq!(numbers(&list), [2, 1], "to: the day counts");
+
+    // a window that ends before it starts: 1 day, the picked one
+    let mut picked = Filters {
+        from: Some(Day::of(START + 20 * DAY)),
+        ..Filters::default()
+    };
+
+    picked.set_day(1, Some(Day::of(START)));
+
+    assert_eq!((picked.from, picked.to), (Some(Day::of(START)), Some(Day::of(START))));
+}
+
+#[test]
+fn enter_on_a_date_field_opens_the_picker_and_its_keys_set_the_day() {
+    let mut list = decade();
+    let middle = Day::of(START + 10 * DAY);
+
+    list.bar.picked.from = Some(middle);
+    list.cursor = 1;
+
+    // ↑ on the 1st PR: the line `updated`, its field `from`; enter: the picker on the field's day
+    press(&mut list, KeyCode::Home);
+    press(&mut list, KeyCode::Up);
+    press(&mut list, KeyCode::Enter);
+
+    assert!(list.picking());
+
+    let rows = draw(&mut list, 100, 24);
+    let line = rows.iter().position(|row| row.contains("updated     from")).unwrap();
+
+    assert!(rows[line + 1].contains("┌ updated from "), "{rows:#?}");
+    assert!(rows[line + 3].contains("Mo Tu We Th Fr Sa Su"), "{rows:#?}");
+
+    // ↑↑: 2 weeks back, enter: the day is the field's, the picker is gone
+    press(&mut list, KeyCode::Up);
+    press(&mut list, KeyCode::Up);
+
+    assert_eq!(press(&mut list, KeyCode::Enter), Pick::None);
+    assert!(!list.picking());
+    assert_eq!(list.bar.picked.from, Some(middle.plus_days(-14)));
+    assert_eq!(numbers(&list), [3, 2, 1]);
+    assert!(draw(&mut list, 100, 24)[line].contains(&format!("from  {}   to  any", middle.plus_days(-14).label())));
+
+    // →: the field `to`; esc closes the picker, the field keeps 0 day
+    press(&mut list, KeyCode::Right);
+    press(&mut list, KeyCode::Enter);
+
+    assert!(list.picking());
+
+    press(&mut list, KeyCode::Esc);
+
+    assert!(!list.picking());
+    assert_eq!(list.bar.picked.to, None);
+
+    // ←: `from` again; backspace: 0 day
+    press(&mut list, KeyCode::Left);
+    press(&mut list, KeyCode::Backspace);
+
+    assert_eq!(list.bar.picked.from, None);
+    assert_eq!(list.bar.line, Some(5), "the line keeps the keys");
+}
+
+#[test]
+fn a_click_on_a_date_field_opens_the_picker_and_a_click_on_a_day_picks_it() {
+    let mut list = decade();
+    let middle = Day::of(START + 10 * DAY);
+
+    list.bar.picked.to = Some(middle);
+    draw(&mut list, 100, 24);
+    let field = list.bar.window.rect_of(1);
+
+    click(&mut list, field);
+
+    assert!(list.picking());
+    assert_eq!(list.bar.line, Some(5));
+
+    // the 1st day of the popup's 1st week: before the month's 2nd day
+    let rows = draw(&mut list, 100, 24);
+    let weekdays = rows.iter().position(|row| row.contains("Mo Tu We")).unwrap();
+    let column = rows[weekdays].chars().position(|letter| letter == 'M').unwrap() as u16;
+
+    click(&mut list, Rect::new(column, weekdays as u16 + 1, 1, 1));
+
+    let to = list.bar.picked.to.expect("a day");
+
+    assert!(!list.picking());
+    assert!(to < Day { date: 2, ..middle }, "{to:?}");
+
+    // a click beside the popup closes it: the PR under the click stays shut
+    let field = list.bar.window.rect_of(0);
+
+    click(&mut list, field);
+
+    assert!(list.picking());
+
+    let (row, _) = list.rows.first().copied().unwrap_or_default();
+
+    assert_eq!(click(&mut list, Rect { x: 90, ..row }), Pick::None);
+    assert!(!list.picking());
+    assert_eq!(list.bar.picked.from, None);
 }

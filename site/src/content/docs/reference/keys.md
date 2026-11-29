@@ -245,6 +245,7 @@ Filter lines over the list, each with 1 pick:
 | state | open (drafts too), merged, closed, all |
 | repo | all, the repos of the picked space, each with its PR count |
 | author | all, the authors of the PRs the lines above keep |
+| updated | 2 date fields, `from` and `to`: the PRs with their last activity in that window of days (both days count, local time); `any`: 0 limit on that side |
 
 A row: state, repo, number, title, author, review (`✓` approved, `±` changes requested, `◷` a
 review waits), time since the last activity, the PR's thread. The picks stay for the next start.
@@ -269,25 +270,47 @@ back to the list.
 | --- | --- |
 | `↑` `↓`, `j` / `k` | the previous / next PR (the PRs have the keys first); `↑` on the 1st PR: the filter lines; there: the previous / next line, `↑` on the 1st line: the tab row |
 | `←` `→` | the previous / next choice of the filter line (in the PRs: of the state line) |
-| `enter` | open the PR (a GitLab merge request: in the browser); on a filter line: back to the PRs |
+| `enter` | open the PR (a GitLab merge request: in the browser); on a filter line: back to the PRs; on a date field of the line `updated`: the date picker |
+| `backspace` | on a date field: 0 day (`any`) |
 | `g` `G`, `pgup` `pgdn` | the 1st / last PR, 10 PRs up / down |
 | `r` | read the list again |
-| click | a choice: pick it; a PR: move there; the current PR: open it |
+| click | a choice: pick it; a date field: its date picker; a PR: move there; the current PR: open it |
+
+The date picker: 1 month as a calendar under its field, the week from Monday, today in the
+accent color. A window that ends before it starts becomes 1 day: the picked one. The window
+filters the PRs of the last read (the list reads no older PRs for it).
+
+| Key | Action |
+| --- | --- |
+| `←` `→`, `h` / `l` | the previous / next day |
+| `↑` `↓`, `k` / `j` | the previous / next week |
+| `pgup` `pgdn`, the wheel | the previous / next month |
+| `<` `>` | the previous / next year |
+| `enter`, a click on a day | pick the day |
+| `t`, a click on `today` | pick today |
+| `backspace`, a click on `any` | 0 day: 0 limit on that side |
+| a click on `‹` `›` | the previous / next month |
+| `esc`, a click beside the picker | close, the field keeps its day |
 
 ## Merge view
 
 The thread's pull requests (`alt+3`), or a pull request of the start screen's merge tab (`F4`).
-An overview of stops (title, body, status, labels, update, merge, checks, comments) and the
-PR's diff (the changes view, read only).
+The top row: the PR tabs (more than 1 PR) and the state of the last read. Then the stops:
+title, status, labels, update, merge, checks, and the views row with 3 views: **comments**
+(the default), **description**, **changes** (the PR's diff: the changes view, read only, the
+views row on its top). A comment thread is 1 panel on the background of a file box, each
+panel 84 columns wide at most (text: 80 columns), replies 2 columns in, the thread in focus
+with an accent edge. Dates are absolute (`2026-11-29 14:05`). The headings of a description
+or a comment have the accent color.
 
 | Key | Action |
 | --- | --- |
 | `j` / `k`, `↑` `↓`, `g` `G`, `pgup` `pgdn` | the previous / next stop |
 | `←` `→` | along a row (PR tabs, views, checks) |
-| `enter` | act on the stop: edit the title / body, the status menu (a PR of another author: approve, request changes with a text), add a label, a comment |
+| `enter` | act on the stop: edit the title / the description, the status menu (a PR of another author: approve, request changes with a text), add a label, a comment; on the views row: into the view |
 | `enter enter` | remove a label · the agents update the branch · merge (when ready: auto-merge) · auto-merge off · status → close |
 | `o` | open the stop on GitHub |
-| `[` `]` · `<` `>` | the previous / next PR · overview / diff (typed as text in a filter or a comment) |
+| `[` `]` · `<` `>` | the previous / next PR · the previous / next view (typed as text in a filter or a comment) |
 | `r` | read the PR again (the diff too) |
 | `esc` | an edit: close (edited text: `esc` again within 2 s); the start screen: back to the list |
 | `tab` / `shift+tab` | the next / previous region (the prompt) |

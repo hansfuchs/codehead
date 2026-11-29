@@ -174,3 +174,27 @@ fn a_narrow_screen_shows_the_list_or_the_pr() {
     assert_eq!(tab.key(KeyEvent::from(KeyCode::Esc)), Out::Back);
     assert!(!tab.is_detail());
 }
+
+#[test]
+fn the_date_picker_of_the_list_keeps_esc_and_the_letters() {
+    let mut tab = listed();
+
+    draw(&mut tab, 100);
+
+    assert!(!tab.holds_esc());
+
+    // ↑ on the 1st PR: the line `updated`; enter: the picker
+    tab.key(KeyEvent::from(KeyCode::Up));
+    tab.key(KeyEvent::from(KeyCode::Enter));
+
+    assert!(tab.holds_esc() && tab.typing() && !tab.list_at_top());
+    assert!(tab.hints().contains("enter: pick"), "{}", tab.hints());
+    assert!(
+        draw(&mut tab, 100)
+            .iter()
+            .any(|row| row.contains("Mo Tu We Th Fr Sa Su"))
+    );
+
+    assert_eq!(tab.key(KeyEvent::from(KeyCode::Esc)), Out::None);
+    assert!(!tab.holds_esc() && !tab.typing());
+}

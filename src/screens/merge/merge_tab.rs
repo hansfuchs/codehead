@@ -92,9 +92,10 @@ impl MergeTab {
         self.detail.is_none() || (self.side.rect.width > 0 && self.side.keys)
     }
 
-    /// The open PR has the keys: esc leaves it (else esc is the start screen's).
+    /// The open PR has the keys: esc leaves it (else esc is the start screen's). The list's
+    /// date picker: esc closes it.
     pub(crate) fn holds_esc(&self) -> bool {
-        !self.list_keys()
+        !self.list_keys() || self.list.picking()
     }
 
     pub(crate) fn is_detail(&self) -> bool {
@@ -103,7 +104,7 @@ impl MergeTab {
 
     /// Keys typed into an input (the start screen's letter keys stay off).
     pub(crate) fn typing(&self) -> bool {
-        self.input_focus || self.detail.as_ref().is_some_and(super::Merge::typing)
+        self.input_focus || self.list.picking() || self.detail.as_ref().is_some_and(super::Merge::typing)
     }
 
     /// True: a redraw is due.
@@ -158,7 +159,7 @@ impl MergeTab {
 
     /// The list shows, its 1st filter line has the keys (↑ leaves the tab's content).
     pub(crate) fn list_at_top(&self) -> bool {
-        self.list_keys() && !self.input_focus && self.list.at_top()
+        self.list_keys() && !self.input_focus && self.list.at_top() && !self.list.picking()
     }
 
     /// The list's PR rows get the keys (the tab row hands them over).
@@ -175,7 +176,10 @@ impl MergeTab {
                 "ctrl+⏎: new thread with this task · tab / esc: back to the pull request ".into()
             }
             Some(detail) if !self.list_keys() => format!("{}· esc: the list ", detail.hints()),
-            _ => "←→ filter · ↑↓ filter lines, PRs · enter: open · r: read again ".into(),
+            _ if self.list.picking() => {
+                "←→ day · ↑↓ week · pgup / pgdn: month · < >: year · enter: pick · t: today · ⌫: any · esc ".into()
+            }
+            _ => "←→ filter · ↑↓ filter lines, PRs · enter: open, pick a date · r: read again ".into(),
         }
     }
 

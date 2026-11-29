@@ -1,4 +1,5 @@
-//! What the PR list keeps: 1 pick per filter line (provider, space, scope, state, repo, author).
+//! What the PR list keeps: 1 pick per filter line (provider, space, scope, state, repo, author)
+//! and a window of days on the last line (updated: from, to).
 //! A line's choices come from the PRs the lines above it keep: the repos of the picked space, the
 //! authors of the picked repo. A picked repo / author / org stays a choice with 0 PRs too, so a
 //! change of a line above never drops a pick without a trace.
@@ -7,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Entry;
 use crate::infra::gh::{Item, Provider, State};
+use crate::ui::date_picker::Day;
 
 /// Who reads the list.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -137,6 +139,8 @@ pub(super) enum Line {
     State,
     Repo,
     Author,
+    /// 0 choices: the 2 date fields of the window (`window.rs`).
+    Updated,
 }
 
 impl Line {
@@ -149,6 +153,7 @@ impl Line {
             Line::State,
             Line::Repo,
             Line::Author,
+            Line::Updated,
         ];
 
         all.into_iter()
@@ -165,6 +170,7 @@ impl Line {
             Line::State => "state   ",
             Line::Repo => "repo    ",
             Line::Author => "author  ",
+            Line::Updated => "updated ",
         }
     }
 }
@@ -178,6 +184,8 @@ pub(super) enum Choice {
     State(StateTab),
     Repo(Option<String>),
     Author(Option<String>),
+    /// The window: its 1st day, its last day.
+    Updated(Option<Day>, Option<Day>),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -189,6 +197,10 @@ pub(super) struct Filters {
     pub state: StateTab,
     pub repo: Option<String>,
     pub author: Option<String>,
+    /// The window's 1st day: PRs with their last activity before it are out.
+    pub from: Option<Day>,
+    /// The window's last day: PRs with their last activity after it are out.
+    pub to: Option<Day>,
 }
 
 impl Filters {
@@ -205,6 +217,35 @@ impl Filters {
             && (!on(Line::State) || self.state.keeps(item.state))
             && (!on(Line::Repo) || repo)
             && (!on(Line::Author) || author)
+            && (!on(Line::Updated) || self.in_window(item.updated))
+    }
+
+    /// The local day of unix second UPDATED lies in the window (both days count).
+    fn in_window(&self, updated: u64) -> bool {
+        if self.from.is_none() && self.to.is_none() {
+            return true;
+        }
+
+        let day = Day::of(updated);
+
+        self.from.is_none_or(|from| day >= from) && self.to.is_none_or(|to| day <= to)
+    }
+
+    /// DAY (None: 0 limit) in the window's field (0: from, else: to). A window that ends before
+    /// it starts: the other field moves to DAY too (a window of 1 day).
+    pub(super) fn set_day(&mut self, field: usize, day: Option<Day>) {
+        if field == 0 {
+            self.from = day;
+        } else {
+            self.to = day;
+        }
+
+        if let (Some(from), Some(to), Some(day)) = (self.from, self.to, day)
+            && from > to
+        {
+            self.from = Some(day);
+            self.to = Some(day);
+        }
     }
 
     pub(super) fn keeps(&self, item: &Item, meta: &Meta) -> bool {
@@ -220,6 +261,7 @@ impl Filters {
             Line::State => Choice::State(self.state),
             Line::Repo => Choice::Repo(self.repo.clone()),
             Line::Author => Choice::Author(self.author.clone()),
+            Line::Updated => Choice::Updated(self.from, self.to),
         }
     }
 
@@ -244,6 +286,7 @@ impl Filters {
                 self.author = None;
             }
             Choice::Author(author) => self.author = author,
+            Choice::Updated(from, to) => (self.from, self.to) = (from, to),
         }
     }
 
@@ -279,6 +322,7 @@ impl Filters {
                 .collect(),
             Line::Repo => self.repos(kept),
             Line::Author => self.authors(kept),
+            Line::Updated => Vec::new(),
         }
     }
 

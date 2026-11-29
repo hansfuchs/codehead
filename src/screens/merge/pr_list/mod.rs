@@ -163,6 +163,11 @@ impl PrList {
         self.bar.line == Some(0)
     }
 
+    /// The date picker of the line `updated` is open: every key is its own (esc too).
+    pub(crate) fn picking(&self) -> bool {
+        self.bar.window.picking()
+    }
+
     /// The PR rows get the keys (the host's tab row hands them over, as the threads list: the
     /// list first, ↑ from its 1st row reaches the filter lines).
     pub(crate) fn focus_rows(&mut self) {
@@ -199,6 +204,7 @@ impl PrList {
         };
 
         self.fx.apply(frame, list, self.version);
+        self.bar.window.draw_picker(frame, area);
     }
 }
 
@@ -245,6 +251,14 @@ fn poll_entries(list: &mut PrList) -> bool {
 fn handle_key(list: &mut PrList, key: KeyEvent) -> Pick {
     list.free = false;
 
+    if list.picking() {
+        if list.bar.window.key(key, &mut list.bar.picked) {
+            list.refilter();
+        }
+
+        return Pick::None;
+    }
+
     match key.code {
         KeyCode::Left | KeyCode::Right => {
             let delta = if key.code == KeyCode::Right { 1 } else { -1 };
@@ -275,8 +289,17 @@ fn filter_line_key(list: &mut PrList, key: KeyEvent) {
     match key.code {
         KeyCode::Up | KeyCode::Char('k') => list.bar.up(),
         KeyCode::Down | KeyCode::Char('j') => list.bar.down(&list.meta),
+        KeyCode::Enter if list.bar.on_window(&list.meta) => list.bar.window.open(&list.bar.picked),
         KeyCode::Enter => list.bar.line = None,
+        KeyCode::Backspace | KeyCode::Delete if list.bar.on_window(&list.meta) => clear_day(list),
         _ => {}
+    }
+}
+
+/// Backspace on a date field: 0 day there.
+fn clear_day(list: &mut PrList) {
+    if list.bar.window.clear(&mut list.bar.picked) {
+        list.refilter();
     }
 }
 
@@ -322,6 +345,14 @@ fn handle_mouse(list: &mut PrList, event: MouseEvent) -> Pick {
         y: event.row,
     };
 
+    if list.picking() {
+        if list.bar.window.mouse(event, &mut list.bar.picked) {
+            list.refilter();
+        }
+
+        return Pick::None;
+    }
+
     match event.kind {
         MouseEventKind::ScrollDown => {
             list.free = true;
@@ -339,8 +370,14 @@ fn handle_mouse(list: &mut PrList, event: MouseEvent) -> Pick {
 }
 
 fn click_list(list: &mut PrList, at: Position) -> Pick {
+    let before = list.bar.picked.clone();
+
     if list.bar.click(at, &list.entries, &list.meta) {
-        list.refilter();
+        // a click on a date field opens its picker: 0 new pick, the list stays where it is
+        if list.bar.picked != before {
+            list.refilter();
+        }
+
         return Pick::None;
     }
 
@@ -370,3 +407,5 @@ pub(crate) use filters::Meta;
 
 mod store;
 use store::{cached, load, save_filters, saved_filters};
+
+mod window;
