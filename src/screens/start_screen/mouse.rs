@@ -78,8 +78,9 @@ pub(super) fn mouse_navigation(app: &mut App, event: MouseEvent, at: Position, d
         return true;
     }
 
-    // the flows sub-tab: its bar row is the settings'
-    let settings_bar = app.tab == Tab::Flows && !app.flows_area.contains(at);
+    // the flows and projects sub-tabs: their bar row is the settings'
+    let settings_bar = (app.tab == Tab::Flows && !app.flows_area.contains(at))
+        || (app.tab == Tab::Projects && !app.project_selection.projects_area.contains(at));
 
     if app.compose.screen == Screen::Pick && (app.tab == Tab::Settings || settings_bar) {
         app.tabs_focus = false;

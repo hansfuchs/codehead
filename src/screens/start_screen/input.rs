@@ -128,6 +128,7 @@ impl App {
             && self.draft_selection.drafts_menu.is_none()
             && self.repository.where_menu.is_none()
             && self.project_selection.proj_menu.is_none()
+            && self.issues.menu.is_none()
             && self.flow_selection.flow_menu.is_none()
             && self.repository.repo_pick.is_none()
             && !notes
@@ -150,6 +151,7 @@ impl App {
         self.draft_selection.drafts_menu = None;
         self.repository.where_menu = None;
         self.project_selection.proj_menu = None;
+        self.issues.menu = None;
         self.flow_selection.flow_menu = None;
         self.repository.repo_pick = None;
         self.note_list.filter_editing = false;
@@ -184,6 +186,7 @@ fn key_prompt_controls(app: &mut App, key: KeyEvent) -> bool {
         harnesses.sort();
         harnesses.dedup();
         app.compose.command.harnesses = harnesses;
+        app.compose.command.issues = app.cfg.repo.as_deref().is_some_and(crate::infra::trackers::configured);
 
         if app
             .compose
@@ -194,11 +197,23 @@ fn key_prompt_controls(app: &mut App, key: KeyEvent) -> bool {
             || app.compose.paths.key(key, &mut app.compose.prompt)
         {
             app.overlays.last_esc = None;
+            command_action(app);
             return true;
         }
     }
 
     false
+}
+
+/// `>issue`, `>projects` picked on the task screen.
+fn command_action(app: &mut App) {
+    use crate::features::prompt_input::command::Action;
+
+    match app.compose.command.action.take() {
+        Some(Action::Issue) => app.open_issues(),
+        Some(Action::Projects) => app.switch_tab(Tab::Projects),
+        _ => {}
+    }
 }
 
 fn key_escape(app: &mut App, key: KeyEvent, ctrl: bool) -> Option<()> {
@@ -256,9 +271,9 @@ fn quit(app: &mut App) {
 
 fn key_tabs(app: &mut App, key: KeyEvent, ctrl: bool) {
     let main_tab = match key.code {
-        KeyCode::F(number @ 1..=6) => Some(usize::from(number - 1)),
-        // alt+1-6, as the views of a thread
-        KeyCode::Char(number @ '1'..='6') if key.modifiers.contains(KeyModifiers::ALT) && !ctrl => {
+        KeyCode::F(number @ 1..=5) => Some(usize::from(number - 1)),
+        // alt+1-5, as the views of a thread
+        KeyCode::Char(number @ '1'..='5') if key.modifiers.contains(KeyModifiers::ALT) && !ctrl => {
             Some(usize::from(number as u8 - b'1'))
         }
         _ => None,
@@ -305,9 +320,7 @@ fn key_tabs(app: &mut App, key: KeyEvent, ctrl: bool) {
             }
 
             if app.tab == Tab::Projects && !app.tabs_focus {
-                let output = app.project_selection.projects_tab.key(key);
-
-                app.projects_out(output);
+                app.projects_key(key);
                 return;
             }
 
@@ -409,6 +422,12 @@ fn key_local_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
     if app.task_access.panel.is_some() && app.overlays.modal.is_none() {
         app.overlays.last_esc = None;
         app.access_panel_key(key);
+        return Some(());
+    }
+
+    if app.issues.menu.is_some() && app.overlays.modal.is_none() {
+        app.overlays.last_esc = None;
+        app.issue_key(key);
         return Some(());
     }
 

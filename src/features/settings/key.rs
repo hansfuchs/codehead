@@ -55,7 +55,8 @@ fn key_settings(settings: &mut Settings, key: KeyEvent) -> Action {
         Sub::Harnesses => matches!(settings.harness.key(key), Action::Header),
         Sub::Mcp => !settings.mcp.key(key),
         Sub::Shortcuts => !settings.shortcuts.key(key),
-        Sub::Flows => false,
+        Sub::Trackers => !settings.trackers.key(key),
+        Sub::Flows | Sub::Projects => false,
     };
 
     if up {

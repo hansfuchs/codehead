@@ -3,6 +3,11 @@ use super::{COMMENT, Command, Kind, Label, Op, Pr, PrRef, Value, json, nodes, pa
 /// A gh call's deadline.
 const GH_MAX: std::time::Duration = std::time::Duration::from_secs(120);
 
+/// Forge and tracker calls (`gh`, `glab`, `curl`) are off in tests, unless `$CODEHEAD_GH_LIVE`.
+pub(crate) fn test_offline() -> bool {
+    cfg!(test) && std::env::var_os("CODEHEAD_GH_LIVE").is_none()
+}
+
 /// gh ARGS (STDIN piped in), its stdout. Err: why it failed.
 pub(super) fn gh(args: &[&str], stdin: Option<&str>) -> Result<String, String> {
     in_dir(None, args, stdin)
@@ -11,7 +16,7 @@ pub(super) fn gh(args: &[&str], stdin: Option<&str>) -> Result<String, String> {
 /// `gh` ARGS in DIR (None: here), STDIN piped in: its stdout. Err: why it failed. 0 call in tests
 /// or the setup tutorial (its mock PR); 0 stalled GitHub holds a worker for good.
 pub(crate) fn in_dir(dir: Option<&std::path::Path>, args: &[&str], stdin: Option<&str>) -> Result<String, String> {
-    if cfg!(test) && std::env::var_os("CODEHEAD_GH_LIVE").is_none() {
+    if test_offline() {
         return Err("gh: 0 calls in tests".into());
     }
 

@@ -24,7 +24,7 @@ impl Form {
 
         if i == 0 && self.projs.len() == 1 {
             spans.push(Span::styled(
-                "  0 projects in this repo: projects tab (F3)",
+                "  0 projects in this repo: settings → projects",
                 theme::muted(),
             ));
         }

@@ -107,6 +107,7 @@ impl View {
 
         self.prompt.history = self.thread.sent();
         self.stream.dirty = true;
+        self.issue_note();
     }
 
     pub(super) fn toast(&mut self, toast: impl Into<String>) {

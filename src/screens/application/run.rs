@@ -119,6 +119,7 @@ fn new_thread(outcome: Outcome, application: &mut Application) -> Option<ReturnT
         projects,
         title_set,
         access,
+        issue,
     } = outcome
     else {
         return None;
@@ -162,6 +163,10 @@ fn new_thread(outcome: Outcome, application: &mut Application) -> Option<ReturnT
             fail(&error, 1)
         }
     };
+
+    if let Some(pick) = issue {
+        crate::domain::issues::start(&pick, &thread);
+    }
 
     let title = thread.title.clone();
 

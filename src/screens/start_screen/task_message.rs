@@ -138,5 +138,6 @@ fn start_agents(app: &mut App, target: super::Target) {
         projects,
         title_set,
         access: Box::new(app.task_access.own.clone()),
+        issue: app.issues.pick.take().map(Box::new),
     });
 }

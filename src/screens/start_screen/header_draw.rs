@@ -32,7 +32,6 @@ pub(super) fn draw_header_active(app: &mut App, area: Rect, spans: &mut Vec<Span
     for (tab, label) in [
         (Tab::New, "new"),
         (Tab::Threads, "threads"),
-        (Tab::Projects, "projects"),
         (Tab::Merge, "merge"),
         (Tab::Agents, "agents"),
         (Tab::Settings, "settings"),

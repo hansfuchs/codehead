@@ -30,7 +30,7 @@ Rules on every screen:
 | `ctrl+n` | notifications, from everywhere: questions, blocked agents, flow gates, errors, usage limits, PR conflicts / failed checks / comments, `@owner` mentions, context ≥ 90 %, threads done, `system` (a missing tool: `enter` copies the command that fixes it) (`↑↓` move, `enter` jump to the event, `x` mark seen, `esc` close). The header shows the counts; a note goes once its event was on screen for 1 s |
 | `tab` / `shift+tab` | the next / previous region: the focus key. Start screen: the tabs row ↔ the tab's content (settings: its sub-tabs too; the merge tab: the list → the open PR → its prompt). Thread view: the prompt → the view → the source control panel → the repo tabs → an open question → the agents box. The menu: its tab bar → tab groups → list. A dropdown of the prompt and shell mode keep `tab` (it completes). `↑` `↓` walk the fields |
 | `ctrl+.` | the context menu: the actions of the thing in focus (a line, a comment, a file, a commit, a PR stop, an agent, a card, the prompt), each with its letter (the letter runs the row; the actions with 0 key of their own live only here); beside / above / below the thing, never over it (the panel's: right of the panel). `↑↓` `enter`, `1`-`9`, a row's key; an outward row: `enter enter`. `shift+F10` and the menu key: the same, in any terminal (`ctrl+.` needs the kitty keyboard protocol) |
-| `F1`-`F6`, `alt+1`-`alt+6` | start screen: the tabs new, threads, projects, merge, agents, settings (flows: its last sub-tab; macOS: Option as Meta) |
+| `F1`-`F5`, `alt+1`-`alt+5` | start screen: the tabs new, threads, merge, agents, settings (flows: its last sub-tab; macOS: Option as Meta) |
 | `ctrl+←` `ctrl+→`, `alt+←` `alt+→` | word jumps in a text field |
 | `esc` | 1 level back: never saves, never drops edits unasked (edited text: `esc` again within 2 s) |
 | `ctrl+z` / `ctrl+shift+z`, `ctrl+y` | undo / redo in any text field (`⌘z` / `⌘⇧z`) |
@@ -84,6 +84,7 @@ Rules on every screen:
 | `[` `]` (chat, empty prompt) | the previous / next thread of the thread's [chain](/docs/concepts/threads/#chains) |
 | `ctrl+c` | the prompt's selection: copy; else twice within 1 s: quit (the prompt keeps its text) |
 | `ctrl+.` → `o` / `t` / `c` | open / close all tool runs · all thoughts (hidden: show them) · the tokens box |
+| `ctrl+.` → send / dismiss the new comments | prompt: new comments on the thread's issue, to the lead or away, see [issue trackers](/docs/guides/issue-trackers/#new-comments) |
 | `alt+r` | after a plan-limit offer: the offered agent on another harness takes over (⇄ replace), see [plan limits](/docs/concepts/models/#plan-limits) |
 | `ctrl+.` / menu → IDE on the worktree | the IDE (setting `editor`) on the thread's worktree: the window that has it open, else a new one (several repos: a picker) |
 | `pgup` `pgdn`, `shift+↑↓`, wheel | scroll the stream |
@@ -295,7 +296,7 @@ filters the PRs of the last read (the list reads no older PRs for it).
 
 ## Merge view
 
-The thread's pull requests (`alt+3`), or a pull request of the start screen's merge tab (`F4`).
+The thread's pull requests (`alt+3`), or a pull request of the start screen's merge tab (`F3`).
 The top row: the PR tabs (more than 1 PR) and the state of the last read. Then the stops:
 title, status, labels, update, merge, checks, and the views row with 3 views: **comments**
 (the default), **description**, **changes** (the PR's diff: the changes view, read only, the

@@ -8,11 +8,26 @@ use serde_json::{Value, json};
 
 use super::{client, roster};
 
-/// The tool schemas, as `tools/list` gives them. Every session gets all of them, always: a
+/// The tool schemas. Every session of a repo gets the same list, always (`tools_of`): a
 /// changed tool list re-writes the harness's whole prompt cache (logs: 12 of 41 sessions
 /// changed theirs, each a re-write of 100k+ tokens), all tools cost about 2k cached tokens.
 fn tools() -> Value {
     serde_json::from_str(include_str!("mcp_tools.json")).expect("valid MCP tool definitions")
+}
+
+/// The tools of THREAD's sessions: all, `projects` only when the thread's repo has 1+ project
+/// (done ones count: the list stays the same per repo, so the prompt cache does too).
+fn tools_of(thread: &str) -> Value {
+    let mut all = tools();
+    let projects = super::store::load(thread)
+        .and_then(|loaded| crate::domain::projects::repo_of(&loaded))
+        .is_some_and(|repo| !crate::domain::projects::list(&repo).is_empty());
+
+    if !projects && let Some(list) = all.as_array_mut() {
+        list.retain(|tool| tool["name"] != "projects");
+    }
+
+    all
 }
 
 /// The names of codehead's MCP tools.
@@ -154,7 +169,7 @@ fn handle(thread: &str, agent: &str, req: &Value) -> Option<Value> {
             "serverInfo": {"name": "codehead", "version": crate::infra::update::VERSION},
         }),
         "ping" => json!({}),
-        "tools/list" => json!({"tools": tools()}),
+        "tools/list" => json!({"tools": tools_of(thread)}),
         "tools/call" => {
             let params = &req["params"];
 
