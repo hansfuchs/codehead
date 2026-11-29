@@ -118,6 +118,10 @@ fn draw_overview_rows(
 
         frame.render_widget(Paragraph::new(row.line.clone()), rect);
 
+        if row.stops.iter().any(|(_, _, stop)| *stop == Stop::Subs) {
+            super::push_view_hits(merge, inner.x, y);
+        }
+
         for &(x0, width, stop) in &row.stops {
             merge.layout.hits.push((
                 Rect {

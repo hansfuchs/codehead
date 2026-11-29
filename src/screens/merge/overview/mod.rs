@@ -1,7 +1,7 @@
 use std::fmt::Write as FormatWrite;
 
 use super::{
-    ARM, Edit, Kind, Line, Merge, MergeBtn, Modifier, Pr, Ready, Row, Span, State, Stop, Style, Tab, TextArea,
+    ARM, Edit, Kind, Line, Merge, MergeBtn, Modifier, Pr, Ready, Row, Span, State, Stop, Style, Sub, Tab, TextArea,
     UnicodeWidthStr, Verdict, busy_label, check_name, chip, gh, hex, secs, theme,
 };
 
@@ -35,8 +35,7 @@ impl Merge {
         append_labels(&mut overview);
         actions::append_actions(&mut overview);
         checks::append_checks(&mut overview);
-        conversation::append_comments(&mut overview);
-        conversation::append_description(&mut overview);
+        conversation::append_view(&mut overview);
 
         overview.rows
     }

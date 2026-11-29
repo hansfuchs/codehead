@@ -98,8 +98,7 @@ fn click_overview(merge: &mut Merge, event: MouseEvent, at: Position) -> Act {
         | Stop::Update
         | Stop::Merge
         | Stop::NewComment
-        | Stop::Tabs
-        | Stop::Subs => merge.activate(stop),
+        | Stop::Tabs => merge.activate(stop),
         _ => Act::None,
     }
 }

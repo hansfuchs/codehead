@@ -1,10 +1,10 @@
 //! The merge tab: the pull requests of a thread (the branches of its checkouts, the PR links in
 //! its log), or 1 PR without a thread (the start screen's merge tab). 1 tab per PR
-//! (`platform#1234`), 2 views each: overview (hero, actions, checks, comments, description) and
-//! changes (the changes view on the PR's diff, a commit picker in its panel).
+//! (`platform#1234`): the hero, the actions and the checks, then 1 of 3 views: comments,
+//! description, changes (the changes view on the PR's diff, a commit picker in its panel).
 //!
 //! Keys: ↑↓ (j k) move between the things to act on (not lines), ←→ along a row, enter acts,
-//! ctrl+enter / ctrl+click opens on GitHub, [ ] the previous / next PR, < > overview / changes,
+//! ctrl+enter / ctrl+click opens on GitHub, [ ] the previous / next PR, < > the view before / after,
 //! r reads again. Edits happen in place (inline inputs): ctrl+enter (alt+enter) saves, esc drops.
 //!
 //! gh use: 1 GraphQL call per read of a PR. The PR in view: every 30 s (every 12 s for 2 min
@@ -85,13 +85,6 @@ impl Stop {
             _ => 0,
         }
     }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Sub {
-    #[default]
-    Overview,
-    Changes,
 }
 
 /// An inline input: what it edits.
@@ -488,6 +481,9 @@ mod context;
 mod navigation;
 
 mod overview;
+
+mod views;
+use views::{Sub, view_tabs};
 
 impl Row {
     pub(super) fn new(line: Line<'static>) -> Row {

@@ -31,8 +31,8 @@ fn dispatch_key(merge: &mut Merge, key: KeyEvent) -> Act {
         match key.code {
             KeyCode::Char('[') => return merge.step_pr(-1),
             KeyCode::Char(']') => return merge.step_pr(1),
-            KeyCode::Char('<') => return merge.set_sub(Sub::Overview),
-            KeyCode::Char('>') => return merge.set_sub(Sub::Changes),
+            KeyCode::Char('<') => return merge.step_sub(-1),
+            KeyCode::Char('>') => return merge.step_sub(1),
             _ => {}
         }
     }
@@ -69,7 +69,7 @@ fn navigate_overview(tab: &mut Tab, key: KeyEvent, ctrl: bool, stops: &[Stop]) -
     let cur = tab
         .focus
         .filter(|stop| stops.contains(stop))
-        .or(stops.get(2).copied())
+        .or(stops.get(1).copied())
         .or(stops.first().copied());
 
     tab.focus = cur;
@@ -80,7 +80,7 @@ fn navigate_overview(tab: &mut Tab, key: KeyEvent, ctrl: bool, stops: &[Stop]) -
     let mv = |tab: &mut Tab, i: usize| tab.focus = stops.get(i).copied();
 
     match key.code {
-        // the last stop (the description): ↓ scrolls on to its end
+        // the last stop (the last comment, the description): ↓ scrolls on to its end
         KeyCode::Down | KeyCode::Char('j') if pos == last && cur.is_some() => {
             tab.free = true;
             tab.scroll += 1;
@@ -129,7 +129,7 @@ fn navigate_horizontal(
 
     match cur {
         Some(Stop::Tabs) => return Some(Navigation::Tabs(if right { 1 } else { -1 })),
-        Some(Stop::Subs) => return Some(Navigation::Sub(if right { Sub::Changes } else { Sub::Overview })),
+        Some(Stop::Subs) => return Some(Navigation::Sub(if right { 1 } else { -1 })),
         Some(Stop::Checks) => tab.checks_open = right,
         Some(Stop::Check(_)) if !right => {
             tab.checks_open = false;
@@ -151,7 +151,7 @@ fn navigate_horizontal(
 #[derive(Clone, Copy)]
 enum Navigation {
     Tabs(isize),
-    Sub(Sub),
+    Sub(isize),
 }
 
 fn apply_navigation(merge: &mut Merge, navigation: Navigation) -> Act {
@@ -165,7 +165,7 @@ fn apply_navigation(merge: &mut Merge, navigation: Navigation) -> Act {
 
             action
         }
-        Navigation::Sub(sub) => merge.set_sub(sub),
+        Navigation::Sub(direction) => merge.step_sub(direction),
     }
 }
 

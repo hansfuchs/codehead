@@ -1,4 +1,4 @@
-use super::{Frame, Line, Merge, Paragraph, PrRef, Rect, SLEEP, Span, Sub, UnicodeWidthStr, theme};
+use super::{Frame, Line, Merge, Paragraph, PrRef, Rect, SLEEP, Span, UnicodeWidthStr, theme, view_tabs};
 
 pub(super) fn draw_pull_request_tabs(merge: &mut Merge, frame: &mut Frame<'_>, area: Rect, tabs_focused: bool) {
     let mut x = area.x + 1;
@@ -25,43 +25,24 @@ pub(super) fn draw_pull_request_tabs(merge: &mut Merge, frame: &mut Frame<'_>, a
     frame.render_widget(Paragraph::new(Line::from(spans)), Rect { height: 1, ..area });
 }
 
-pub(super) fn draw_sub_tabs(merge: &mut Merge, frame: &mut Frame<'_>, area: Rect, subs_focused: bool, sub: Sub) {
-    let mut x = area.x + 1;
-    let mut spans = Vec::new();
-
-    for (view, label) in [(Sub::Overview, " overview "), (Sub::Changes, " changes ")] {
-        draw_sub_tab(
-            merge,
-            SubTabLabel {
-                area,
-                on: subs_focused,
-                sub,
-            },
-            &mut x,
-            &mut spans,
-            view,
-            label,
-        );
-    }
-
+/// Row 1: when the PR was read (0 tabs: the views have their row under the checks).
+pub(super) fn draw_read_state(merge: &Merge, frame: &mut Frame<'_>, area: Rect) {
     let (reading, busy, read_at) = merge
         .tab_ref()
         .map_or_default(|tab| (tab.reads.reading, tab.input.busy.is_some(), tab.reads.read_at));
 
     let state = if busy {
-        "  · gh …".to_string()
+        " gh …".to_string()
     } else if merge.active.elapsed() > SLEEP {
-        "  · asleep: a key wakes it".to_string()
+        " asleep: a key wakes it".to_string()
     } else if reading {
-        "  · reading…".to_string()
+        " reading…".to_string()
     } else {
-        read_at.map_or_default(|at| format!("  · read {}s ago · r: again", at.elapsed().as_secs()))
+        read_at.map_or_default(|at| format!(" read {}s ago · r: again", at.elapsed().as_secs()))
     };
 
-    spans.push(Span::styled(state, theme::muted()));
-    spans.push(Span::styled("  < >: view", theme::muted()));
     frame.render_widget(
-        Paragraph::new(Line::from(spans)),
+        Paragraph::new(Line::styled(state, theme::muted())),
         Rect {
             y: area.y + 1,
             height: 1,
@@ -70,31 +51,33 @@ pub(super) fn draw_sub_tabs(merge: &mut Merge, frame: &mut Frame<'_>, area: Rect
     );
 }
 
-pub(super) fn draw_sub_tab(
-    merge: &mut Merge,
-    sub_tab_label: SubTabLabel,
-    x: &mut u16,
-    spans: &mut Vec<Span<'_>>,
-    view: Sub,
-    label: &'static str,
-) {
-    let SubTabLabel { area, on, sub } = sub_tab_label;
+/// The views row at X, Y (the overview draws it as 1 of its rows): where a click picks a view.
+pub(super) fn push_view_hits(merge: &mut Merge, x: u16, y: u16) {
+    let Some(tab) = merge.tab_ref() else { return };
+    let comments = tab.pr.as_ref().map_or(0, |pr| pr.threads.len());
+    let (_, cells) = view_tabs(tab.sub, comments, false);
 
-    let label_width = label.width() as u16;
+    for (from, width, view) in cells {
+        merge.layout.sub_hits.push((
+            Rect {
+                x: x + from,
+                y,
+                width,
+                height: 1,
+            },
+            view,
+        ));
+    }
+}
 
-    let style = theme::tab(view == sub, on);
+/// The views row over the changes view (the overview has it among its rows).
+pub(super) fn draw_view_row(merge: &mut Merge, frame: &mut Frame<'_>, row: Rect, focused: bool) {
+    let Some(tab) = merge.tab_ref() else { return };
+    let comments = tab.pr.as_ref().map_or(0, |pr| pr.threads.len());
+    let (line, _) = view_tabs(tab.sub, comments, focused);
 
-    merge.layout.sub_hits.push((
-        Rect {
-            x: *x,
-            y: area.y + 1,
-            width: label_width,
-            height: 1,
-        },
-        view,
-    ));
-    spans.push(Span::styled(label, style));
-    *x += label_width + 1;
+    frame.render_widget(Paragraph::new(line), row);
+    push_view_hits(merge, row.x, row.y);
 }
 
 pub(super) fn draw_pull_request_tab(
@@ -130,11 +113,4 @@ pub(super) struct TabLabel {
     area: Rect,
     current: usize,
     on: bool,
-}
-
-#[derive(Clone, Copy)]
-pub(super) struct SubTabLabel {
-    area: Rect,
-    on: bool,
-    sub: Sub,
 }

@@ -1,6 +1,6 @@
 use super::{
     Block, Borders, Edit, Frame, Line, Menu, Merge, Paragraph, PrRef, Rect, SLEEP, Span, Stop, Sub, UnicodeWidthStr,
-    shift, theme,
+    shift, theme, view_tabs,
 };
 
 impl Merge {
@@ -41,11 +41,10 @@ fn draw_merge(merge: &mut Merge, frame: &mut Frame, area: Rect, focused: bool) {
     let tabs_focused = focused && focus == Some(Stop::Tabs);
     let subs_focused = focused && focus == Some(Stop::Subs);
 
-    // row 0: the PR tabs; row 1: the views
+    // row 0: the PR tabs; row 1: the read state
     draw_pull_request_tabs(merge, frame, area, tabs_focused);
+    draw_read_state(merge, frame, area);
     let sub = merge.tab_ref().map_or_default(|tab| tab.sub);
-
-    draw_sub_tabs(merge, frame, area, subs_focused, sub);
     let body = Rect {
         y: area.y + 3,
         height: area.height.saturating_sub(3),
@@ -55,7 +54,22 @@ fn draw_merge(merge: &mut Merge, frame: &mut Frame, area: Rect, focused: bool) {
     merge.layout.body_area = body;
 
     if sub == Sub::Changes {
-        draw_changes(merge, frame, body);
+        // the diff takes the room of the hero: the views row, then the changes view
+        let row = Rect {
+            x: body.x + 1,
+            width: body.width.saturating_sub(2),
+            height: 1,
+            ..body
+        };
+        let diff = Rect {
+            y: body.y + 1,
+            height: body.height.saturating_sub(1),
+            ..body
+        };
+
+        merge.layout.body_area = diff;
+        draw_view_row(merge, frame, row, subs_focused);
+        draw_changes(merge, frame, diff);
 
         return;
     }
@@ -82,7 +96,7 @@ fn association_message(merge: &Merge) -> String {
 }
 
 mod tabs;
-use tabs::{draw_pull_request_tabs, draw_sub_tabs};
+use tabs::{draw_pull_request_tabs, draw_read_state, draw_view_row, push_view_hits};
 mod dropdown;
 use dropdown::draw_dropdown;
 mod overview;

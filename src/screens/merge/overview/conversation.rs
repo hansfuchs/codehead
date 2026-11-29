@@ -1,21 +1,41 @@
 use super::{
-    Edit, Kind, Line, Modifier, OverviewRows, Row, Span, Stop, Style, UnicodeWidthStr, gh, highlight, input_rows, theme,
+    Edit, Kind, Line, Modifier, OverviewRows, Row, Span, Stop, Style, Sub, UnicodeWidthStr, gh, highlight, input_rows,
+    theme,
 };
 
-pub(super) fn append_comments(overview: &mut OverviewRows<'_>) {
-    // comments: latest first, replies in the box
-    overview.rows.push(Row::new(Line::styled(
-        format!("COMMENTS · {}", overview.pr.threads.len()),
-        theme::bold(),
-    )));
+/// The text of a comment and of the description: max. this many columns (a line reads in 1 look).
+const TEXT_CAP: usize = 80;
+/// The columns a comment's panel has around its text: the edge left, the same room right.
+const PANEL_PAD: usize = 4;
 
+/// The views row (comments, description, changes), then the rows of the view picked.
+pub(super) fn append_view(overview: &mut OverviewRows<'_>) {
+    let sub = overview.tab.map_or_default(|tab| tab.sub);
+    let (line, _) = super::super::view_tabs(sub, overview.pr.threads.len(), overview.focus == Some(Stop::Subs));
+    let width = line.width() as u16;
+
+    overview.rows.push(Row {
+        line,
+        stops: vec![(0, width, Stop::Subs)],
+        input: 0,
+    });
+    overview.rows.push(Row::new(Line::raw("")));
+
+    if sub == Sub::Description {
+        append_description(overview);
+    } else {
+        append_comments(overview);
+    }
+}
+
+fn append_comments(overview: &mut OverviewRows<'_>) {
+    // latest first, replies in the panel of their thread
     append_new_comment(overview);
+    overview.rows.push(Row::new(Line::raw("")));
 
     for (index, thread) in overview.pr.threads.iter().enumerate() {
         append_thread(overview, index, thread);
     }
-
-    overview.rows.push(Row::new(Line::raw("")));
 }
 
 fn comment_hint(comment: &gh::Comment) -> &'static str {
@@ -38,52 +58,74 @@ fn append_edit_input(overview: &mut OverviewRows<'_>) {
     }
 }
 
-pub(super) fn append_description(overview: &mut OverviewRows<'_>) {
-    // the description
-    overview.rows.push(Row::stop(
-        Line::styled(
-            if overview.focus == Some(Stop::Body) {
-                "DESCRIPTION  enter: edit"
-            } else {
-                "DESCRIPTION"
-            },
-            highlight(overview.focus, Stop::Body, theme::bold()),
-        ),
-        Stop::Body,
-    ));
-
-    match overview.edit {
-        Some((Edit::Body, textarea)) => overview.rows.push(Row {
+fn append_description(overview: &mut OverviewRows<'_>) {
+    if let Some((Edit::Body, textarea)) = overview.edit {
+        overview.rows.push(Row {
             line: Line::raw(""),
-            stops: Vec::new(),
+            stops: vec![(0, 0, Stop::Body)],
             input: input_rows(overview.width, textarea, false),
-        }),
-        _ if overview.pr.body.trim().is_empty() => {
-            overview
-                .rows
-                .push(Row::stop(Line::styled("  0 description", theme::muted()), Stop::Body));
-        }
-        _ => {
-            for rendered in
-                crate::ui::markdown::markdown(&overview.pr.body, overview.width.saturating_sub(2), &[Span::raw("  ")])
-            {
-                let width = rendered.line.width() as u16;
+        });
+        return;
+    }
 
-                overview.rows.push(Row {
-                    line: rendered.line,
-                    stops: vec![(0, width, Stop::Body)],
-                    input: 0,
-                });
-            }
-        }
+    if overview.pr.can_edit {
+        overview.rows.push(Row::stop(
+            Line::styled(
+                "  edit the description",
+                highlight(overview.focus, Stop::Body, theme::muted()),
+            ),
+            Stop::Body,
+        ));
+        overview.rows.push(Row::new(Line::raw("")));
+    }
+
+    if overview.pr.body.trim().is_empty() {
+        overview
+            .rows
+            .push(Row::stop(Line::styled("  0 description", theme::muted()), Stop::Body));
+        return;
+    }
+
+    let room = overview.width.saturating_sub(2).min(TEXT_CAP);
+
+    for rendered in crate::ui::markdown::markdown(&overview.pr.body, room, &[Span::raw("  ")]) {
+        overview.rows.push(Row::stop(rendered.line, Stop::Body));
     }
 }
 
-struct CommentBox {
+/// 1 thread's panel: the bg of a file's rows in the changes view, 1 width for every row.
+struct Panel {
     index: usize,
-    border: Style,
+    width: usize,
+    /// The left edge: accent on the thread with the focus (as the open PR's row in the list).
+    edge: Span<'static>,
     on_line: String,
     state: &'static str,
+}
+
+impl Panel {
+    /// LINE on the panel's bg, filled to its width; a click on it: STOP.
+    fn row(&self, line: Line<'static>, stop: Stop) -> Row {
+        let bg = theme::pal().surface0;
+        let fill = self.width.saturating_sub(line.width());
+
+        let mut spans: Vec<Span<'static>> = line
+            .spans
+            .into_iter()
+            .map(|span| {
+                let style = Style {
+                    bg: span.style.bg.or(Some(bg)),
+                    ..span.style
+                };
+
+                Span::styled(span.content, style)
+            })
+            .collect();
+
+        spans.push(Span::styled(" ".repeat(fill), Style::default().bg(bg)));
+
+        Row::stop(Line::from(spans), stop)
+    }
 }
 
 fn append_new_comment(overview: &mut OverviewRows<'_>) {
@@ -112,15 +154,8 @@ fn append_new_comment(overview: &mut OverviewRows<'_>) {
     }
 }
 
-fn comment_box(overview: &OverviewRows<'_>, index: usize, thread: &gh::Thread) -> CommentBox {
-    // the comment box with the focus: an accent border (as a picked file's box)
+fn panel(overview: &OverviewRows<'_>, index: usize, thread: &gh::Thread) -> Panel {
     let picked = matches!(overview.focus, Some(Stop::Comment(focused, _)) if focused == index);
-
-    let border = if picked {
-        theme::accent_bold()
-    } else {
-        Style::default().fg(theme::pal().overlay0)
-    };
 
     let on_line = thread
         .path
@@ -135,20 +170,30 @@ fn comment_box(overview: &OverviewRows<'_>, index: usize, thread: &gh::Thread) -
         ""
     };
 
-    CommentBox {
+    Panel {
         index,
-        border,
+        width: overview.width.min(TEXT_CAP + PANEL_PAD),
+        edge: if picked {
+            Span::styled("▌ ", theme::accent())
+        } else {
+            Span::raw("  ")
+        },
         on_line,
         state,
     }
 }
 
 fn append_thread(overview: &mut OverviewRows<'_>, index: usize, thread: &gh::Thread) {
-    let context = comment_box(overview, index, thread);
-    let top = overview.rows.len();
+    let panel = panel(overview, index, thread);
 
     for (position, comment) in std::iter::once(&thread.root).chain(&thread.replies).enumerate() {
-        append_comment(overview, &context, position, comment);
+        if position > 0 {
+            let above = Stop::Comment(index, position - 1);
+
+            overview.rows.push(panel.row(Line::from(panel.edge.clone()), above));
+        }
+
+        append_comment(overview, &panel, position, comment);
     }
 
     if let Some((Edit::Reply(reply_thread, _), textarea)) = overview.edit
@@ -161,26 +206,11 @@ fn append_thread(overview: &mut OverviewRows<'_>, index: usize, thread: &gh::Thr
         });
     }
 
-    // the bottom line: as wide as the box's widest row (a table), min. 40
-    let widest = overview.rows[top..]
-        .iter()
-        .map(|row| row.line.width())
-        .max()
-        .unwrap_or(0);
-
-    overview.rows.push(Row::new(Line::styled(
-        format!(
-            "╰{}",
-            "─".repeat(widest.saturating_sub(1).max(40).min(overview.width.saturating_sub(1)))
-        ),
-        context.border,
-    )));
+    overview.rows.push(Row::new(Line::raw("")));
 }
 
-fn comment_heading(comment: &gh::Comment, position: usize, context: &CommentBox) -> String {
-    let on_line = &context.on_line;
-    let state = context.state;
-
+/// Who wrote COMMENT, and the rest of its head: when (the full stamp), the verdict, the line.
+fn comment_heading(comment: &gh::Comment, position: usize, panel: &Panel) -> (String, String) {
     let verdict = match comment.verdict.as_str() {
         "APPROVED" => " · approved",
         "CHANGES_REQUESTED" => " · requested changes",
@@ -194,49 +224,42 @@ fn comment_heading(comment: &gh::Comment, position: usize, context: &CommentBox)
     };
 
     if position == 0 {
-        format!("{who} · {}{verdict}{on_line}{state}", gh::stamp(comment.created))
+        let rest = format!(
+            " · {}{verdict}{}{}",
+            gh::stamp(comment.created),
+            panel.on_line,
+            panel.state
+        );
+
+        (who, rest)
     } else {
-        format!("↳ {who} · {}", gh::stamp(comment.created))
+        (format!("↳ {who}"), format!(" · {}", gh::stamp(comment.created)))
     }
 }
 
-fn append_comment(overview: &mut OverviewRows<'_>, context: &CommentBox, position: usize, comment: &gh::Comment) {
-    let stop = Stop::Comment(context.index, position);
+fn append_comment(overview: &mut OverviewRows<'_>, panel: &Panel, position: usize, comment: &gh::Comment) {
+    let stop = Stop::Comment(panel.index, position);
+    let indent = if position == 0 { "" } else { "  " };
 
-    let head = comment_heading(comment, position, context);
-
-    let indent = append_comment_header(overview, context, position, comment, stop, &head);
-    let editing = matches!(overview.edit, Some((Edit::Change(edit_thread, edit_position, ..), _)) if *edit_thread == context.index && *edit_position == position);
+    append_comment_head(overview, panel, position, comment);
+    let editing = matches!(overview.edit, Some((Edit::Change(edit_thread, edit_position, ..), _)) if *edit_thread == panel.index && *edit_position == position);
 
     if editing {
         append_edit_input(overview);
         return;
     }
 
-    let prefix = [Span::styled(indent, context.border)];
+    let prefix = [panel.edge.clone(), Span::raw(indent)];
+    let room = panel.width.saturating_sub(PANEL_PAD + indent.width());
 
-    for rendered in crate::ui::markdown::markdown(
-        &comment.body,
-        overview.width.saturating_sub(indent.width() + 1),
-        &prefix,
-    ) {
-        overview.rows.push(Row::new(rendered.line));
+    for rendered in crate::ui::markdown::markdown(&comment.body, room, &prefix) {
+        overview.rows.push(panel.row(rendered.line, stop));
     }
 }
 
-fn append_comment_header(
-    overview: &mut OverviewRows<'_>,
-    context: &CommentBox,
-    position: usize,
-    comment: &gh::Comment,
-    stop: Stop,
-    head: &str,
-) -> &'static str {
-    let (lead, indent) = if position == 0 {
-        ("╭─ ", "│ ")
-    } else {
-        ("│  ", "│    ")
-    };
+fn append_comment_head(overview: &mut OverviewRows<'_>, panel: &Panel, position: usize, comment: &gh::Comment) {
+    let stop = Stop::Comment(panel.index, position);
+    let (who, rest) = comment_heading(comment, position, panel);
 
     let hint = if overview.focus == Some(stop) {
         comment_hint(comment)
@@ -244,32 +267,24 @@ fn append_comment_header(
         ""
     };
 
-    let name_style = highlight(
-        overview.focus,
-        stop,
-        Style::default()
-            .fg(if comment.mine {
-                theme::pal().info()
-            } else {
-                theme::pal().text
-            })
-            .add_modifier(Modifier::BOLD),
-    );
+    let name = Style::default()
+        .fg(if comment.mine {
+            theme::pal().info()
+        } else {
+            theme::pal().text
+        })
+        .add_modifier(Modifier::BOLD);
+    let room = panel.width.saturating_sub(PANEL_PAD + who.width() + hint.width());
+
     let line = Line::from(vec![
-        Span::styled(lead, context.border),
+        panel.edge.clone(),
+        Span::styled(who, highlight(overview.focus, stop, name)),
         Span::styled(
-            crate::ui::thread_card::fit(head, overview.width.saturating_sub(lead.width() + hint.width())),
-            name_style,
+            crate::ui::thread_card::fit(&rest, room),
+            highlight(overview.focus, stop, theme::muted()),
         ),
         Span::styled(hint, theme::muted()),
     ]);
-    let width = line.width() as u16;
 
-    overview.rows.push(Row {
-        line,
-        stops: vec![(0, width, stop)],
-        input: 0,
-    });
-
-    indent
+    overview.rows.push(panel.row(line, stop));
 }

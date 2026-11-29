@@ -114,11 +114,8 @@ impl Merge {
         items.extend([
             Item::new("previous PR", "[", key('[')),
             Item::new("next PR", "]", key(']')),
-            Item::new(
-                if diff { "overview" } else { "diff" },
-                if diff { "<" } else { ">" },
-                key(if diff { '<' } else { '>' }),
-            ),
+            Item::new("previous view", "<", key('<')),
+            Item::new("next view", ">", key('>')),
             Item::new("read the PR again", "r", key('r')),
         ]);
 

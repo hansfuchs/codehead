@@ -1,4 +1,4 @@
-use super::{Act, Edit, KeyCode, KeyEvent, KeyModifiers, Kind, Menu, Merge, Op, Outcome, Stop, Sub, TextArea, twice};
+use super::{Act, Edit, KeyCode, KeyEvent, KeyModifiers, Kind, Menu, Merge, Op, Outcome, Stop, TextArea, twice};
 use super::{EditState, PendingAct, Pr, resolve_pending};
 
 impl Merge {
@@ -32,11 +32,7 @@ fn dispatch_bar_key(merge: &mut Merge, stop: Stop, key: KeyEvent) -> Act {
             return act;
         }
         (Stop::Subs, KeyCode::Left | KeyCode::Right) => {
-            let act = merge.set_sub(if key.code == KeyCode::Right {
-                Sub::Changes
-            } else {
-                Sub::Overview
-            });
+            let act = merge.step_sub(if key.code == KeyCode::Right { 1 } else { -1 });
 
             to(merge, Some(Stop::Subs));
             return act;

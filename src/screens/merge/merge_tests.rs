@@ -43,10 +43,16 @@ fn the_keys_walk_the_stops_not_the_lines() {
 
     assert_eq!(focus(&merge), Some(Stop::Check(1)));
 
+    // the views row, then the view's stops
+    key(&mut merge, KeyCode::Down);
+
+    assert_eq!(focus(&merge), Some(Stop::Subs));
+
     key(&mut merge, KeyCode::Down);
 
     assert_eq!(focus(&merge), Some(Stop::NewComment));
 
+    key(&mut merge, KeyCode::Up);
     key(&mut merge, KeyCode::Up);
     key(&mut merge, KeyCode::Left);
 
@@ -180,6 +186,7 @@ fn a_label_goes_on_a_2nd_enter_and_brackets_type_into_the_diff_filter() {
 
     // the PR diff's filter takes [ ] < > as text, 0 PR switch
     key(&mut merge, KeyCode::Char('>'));
+    key(&mut merge, KeyCode::Char('>'));
     merge.tab().unwrap().focus = None;
     merge.key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::CONTROL));
 
@@ -196,18 +203,27 @@ fn the_changes_view_reaches_the_bar_rows() {
     let mut merge = with(pr());
     let sub = |merge: &Merge| merge.tab_ref().unwrap().sub;
 
+    // > steps the views: comments → description → changes, the views row has the keys
     key(&mut merge, KeyCode::Char('>'));
 
-    assert_eq!((sub(&merge), focus(&merge)), (Sub::Changes, None));
+    assert_eq!((sub(&merge), focus(&merge)), (Sub::Description, Some(Stop::Subs)));
 
-    // ↑ on the diff's 1st row: the views row; ←→ there: overview / changes, the focus stays
+    key(&mut merge, KeyCode::Char('>'));
+
+    assert_eq!((sub(&merge), focus(&merge)), (Sub::Changes, Some(Stop::Subs)));
+
+    // ↓: into the diff; ↑ on its 1st row: the views row; ←→ there: the view, the focus stays
+    key(&mut merge, KeyCode::Down);
+
+    assert_eq!(focus(&merge), None);
+
     key(&mut merge, KeyCode::Up);
 
     assert_eq!(focus(&merge), Some(Stop::Subs));
 
     key(&mut merge, KeyCode::Left);
 
-    assert_eq!((sub(&merge), focus(&merge)), (Sub::Overview, Some(Stop::Subs)));
+    assert_eq!((sub(&merge), focus(&merge)), (Sub::Description, Some(Stop::Subs)));
 
     key(&mut merge, KeyCode::Right);
 
@@ -260,8 +276,6 @@ fn the_overview_draws() {
 
     for want in [
         "platform#12",
-        "overview",
-        "changes",
         "Add X #12",
         "open ▾",
         "main ← feat/x",
@@ -275,16 +289,17 @@ fn the_overview_draws() {
         "1 skipped",
         "CI / lint",
         "required",
-        "COMMENTS · 2",
+        " comments 2   description   changes ",
         "+ write a comment",
         "rev ·",
         "↳ me (you)",
         "because",
-        "DESCRIPTION",
-        "the body",
     ] {
         assert!(text.contains(want), "{want} missing:\n{text}");
     }
+
+    // the description: a view of its own, 0 rows of it under the comments
+    assert!(!text.contains("the body"), "{text}");
 
     // the skipped check: only counted
     assert!(!text.contains("CD / deploy"));
@@ -338,5 +353,100 @@ fn a_label_click_removes_the_plus_opens_the_dropdown() {
     assert_eq!(
         merge.label_opts("b").first().map(|label| label.name.as_str()),
         Some("backend")
+    );
+}
+
+fn click_text(merge: &mut Merge, text: &str) {
+    let screen = draw(merge, 100, 60);
+    let (row, line) = screen
+        .lines()
+        .enumerate()
+        .find(|(_, line)| line.contains(text))
+        .expect("the text is on screen");
+    let column = line[..line.find(text).unwrap()].chars().count() as u16;
+
+    merge.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: column + 1,
+        row: row as u16,
+        modifiers: KeyModifiers::NONE,
+    });
+}
+
+#[test]
+fn the_views_row_picks_comments_description_changes() {
+    let mut merge = with(pr());
+    let text = draw(&mut merge, 100, 60);
+    let rows: Vec<&str> = text.lines().collect();
+
+    // row 1: 0 tabs (the views have their row under the checks)
+    assert!(!rows[1].contains("changes"), "{}", rows[1]);
+    assert_eq!(merge.tab_ref().unwrap().sub, Sub::Comments);
+
+    // a click on a view picks it; the views row keeps the keys
+    click_text(&mut merge, " description ");
+    let text = draw(&mut merge, 100, 60);
+
+    assert_eq!(merge.tab_ref().unwrap().sub, Sub::Description);
+    assert!(text.contains("the body"), "{text}");
+    assert!(!text.contains("+ write a comment"), "{text}");
+    assert_eq!(focus(&merge), Some(Stop::Subs));
+
+    // enter: into the view (the description: its edit); ↓ from the views row too
+    key(&mut merge, KeyCode::Enter);
+
+    assert_eq!(focus(&merge), Some(Stop::Body));
+
+    // the changes: the views row stays in view, over the diff
+    click_text(&mut merge, " changes ");
+    let text = draw(&mut merge, 100, 60);
+
+    assert_eq!(merge.tab_ref().unwrap().sub, Sub::Changes);
+    assert!(
+        text.lines()
+            .nth(3)
+            .unwrap()
+            .contains(" comments 2   description   changes "),
+        "{text}"
+    );
+
+    click_text(&mut merge, " comments 2 ");
+
+    assert_eq!(merge.tab_ref().unwrap().sub, Sub::Comments);
+}
+
+#[test]
+fn a_comment_is_a_panel_of_1_width_on_the_bg_of_a_file() {
+    let mut merge = with(pr());
+    let buf = buffer(&mut merge, 120, 60);
+    let panel = crate::ui::theme::pal().surface0;
+
+    let row_of = |text: &str| {
+        (0..60u16)
+            .find(|&y| {
+                (0..120u16)
+                    .map(|x| buf[(x, y)].symbol().to_string())
+                    .collect::<String>()
+                    .contains(text)
+            })
+            .expect("the text is on screen")
+    };
+
+    // the head, the text, a reply: every row of a panel ends in the same column (text: max. 80)
+    for text in ["rev · ? · src/x.rs:4", "why?", "↳ me (you)", "because"] {
+        let y = row_of(text);
+        let cells: Vec<bool> = (0..120u16).map(|x| buf[(x, y)].bg == panel).collect();
+
+        assert_eq!(cells.iter().filter(|on| **on).count(), 84, "{text}");
+        assert!(cells[1] && cells[84] && !cells[85], "{text}");
+    }
+
+    // 0 box lines
+    let text = draw(&mut merge, 120, 60);
+    let comments = text.split(" comments 2 ").nth(1).unwrap();
+
+    assert!(
+        !comments.contains('╭') && !comments.contains('╰') && !comments.contains('│'),
+        "{comments}"
     );
 }
