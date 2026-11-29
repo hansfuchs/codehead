@@ -253,7 +253,8 @@ such orgs.
 
 A terminal 130 columns wide or more (the start screen's merge tab): the list stays left of the
 open pull request as a sidebar of 60 columns: 2 rows per PR, a mark on the open one, each scope
-as its 1st word (`assigned`, `review`, `involves`).
+as its 1st word (`assigned`, `review`, `involves`). The latest PR is open from the start, the
+list has the keys.
 
 | Key | Sidebar |
 | --- | --- |

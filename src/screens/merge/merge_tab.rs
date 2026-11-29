@@ -1,7 +1,7 @@
 //! The start screen's merge tab: the owner's pull requests (prlist.rs); enter opens 1 as the
 //! thread view's merge tab shows it (merge.rs), a prompt input below it. A wide screen: the list
 //! stays left of the PR as a sidebar (as the chat view's threads), enter / a click opens the
-//! next PR, esc gives the keys back to the list. 0 thread here: the
+//! next PR, esc gives the keys back to the list; the latest PR is open from the start. 0 thread here: the
 //! prompt (and update / resolve) opens the new-thread view, the task written for the owner to
 //! send.
 
@@ -183,6 +183,13 @@ impl MergeTab {
         let wide = area.width >= SIDE_MIN;
 
         self.list.narrow = wide;
+
+        // the sidebar: 0 empty side, the PR of the cursor (the latest at first) opens, the list
+        // keeps the keys
+        if let (true, None, Some(pr)) = (wide, &self.detail, self.list.picked()) {
+            self.detail = Some(Merge::one(pr));
+        }
+
         self.list.opened = self.detail.as_ref().and_then(|detail| detail.current().cloned());
         self.side.rect = Rect::default();
 

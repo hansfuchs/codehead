@@ -81,7 +81,8 @@ fn a_wide_screen_keeps_the_list_left_of_the_open_pr() {
     let mut tab = listed();
     let rows = draw(&mut tab, 160);
 
-    // 0 PR open: the list in its 60 columns, 2 rows per PR, the right side says what opens one
+    // the list in its 60 columns, 2 rows per PR; the latest PR is open right of it from the
+    // start, the list has the keys
     let title = row_of(&rows, "change 2");
 
     assert!(rows[0].starts_with(" pull requests · 2 "), "{:?}", rows[0]);
@@ -92,19 +93,21 @@ fn a_wide_screen_keeps_the_list_left_of_the_open_pr() {
         rows[2]
     );
     assert!(rows[usize::from(title) + 1].contains("app #2 · me"), "{rows:#?}");
-    assert!(right_of(&rows[0]).contains("0 pull request open"), "{:?}", rows[0]);
-    assert!(rows.iter().all(|row| !right_of(row).contains("change")), "{rows:#?}");
+    assert!(right_of(&rows[0]).trim_start().starts_with("app#2"), "{:?}", rows[0]);
+    assert_eq!(tab.list.opened, Some(PrRef::new("me/app", 2)));
+    assert!(rows[usize::from(title)].starts_with("▌"), "{rows:#?}");
+    assert!(!tab.holds_esc());
 
-    // ↓ to the PR rows, enter: the latest PR opens right of the list, it has the keys
+    // ↓ to the older PR, enter: it opens, it has the keys
     for _ in 0..5 {
         tab.key(KeyEvent::from(KeyCode::Down));
     }
 
-    tab.key(KeyEvent::from(KeyCode::Up));
     tab.key(KeyEvent::from(KeyCode::Enter));
     let rows = draw(&mut tab, 160);
+    let title = row_of(&rows, "change 1");
 
-    assert_eq!(tab.list.opened, Some(PrRef::new("me/app", 2)));
+    assert_eq!(tab.list.opened, Some(PrRef::new("me/app", 1)));
     assert!(tab.holds_esc());
     assert!(rows[usize::from(title)].starts_with("▌"), "{rows:#?}");
     assert!(rows[0].starts_with(" pull requests · 2 "), "{:?}", rows[0]);

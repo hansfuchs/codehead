@@ -150,6 +150,14 @@ impl PrList {
         shown
     }
 
+    /// The PR of the cursor's row, if the PR view can show it (GitHub).
+    pub(crate) fn picked(&self) -> Option<gh::PrRef> {
+        let shown = self.shown();
+        let item = &self.entries[*shown.get(self.cursor.min(shown.len().saturating_sub(1)))?].item;
+
+        (item.provider == Provider::GitHub).then(|| item.pr.clone())
+    }
+
     /// The 1st filter line has the keys (↑ leaves the list).
     pub(crate) fn at_top(&self) -> bool {
         self.bar.line == Some(0)
