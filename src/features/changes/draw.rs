@@ -7,6 +7,16 @@ impl View {
         self.layout.fx.apply(frame, area, self.layout.version);
     }
 
+    /// The host draws ROWS rows of its own on top of the review column (0: none).
+    pub(crate) fn keep_head_rows(&mut self, rows: u16) {
+        self.layout.head_rows = rows;
+    }
+
+    /// The rows kept for the host, as of the last draw.
+    pub(crate) fn head_rect(&self) -> Rect {
+        self.layout.head_rect
+    }
+
     pub(super) fn draw_now(&mut self, frame: &mut Frame, area: Rect) {
         draw_now_view(self, frame, area);
     }
@@ -331,6 +341,19 @@ fn draw_now_view(view: &mut View, frame: &mut Frame, area: Rect) {
         view.scm.focus = false;
         view.scm.rect = Rect::default();
         (Rect::default(), area)
+    };
+
+    // the host's rows: on top of the review only, the panel starts 1 row higher
+    let head_rows = view.layout.head_rows.min(area.height);
+
+    view.layout.head_rect = Rect {
+        height: head_rows,
+        ..area
+    };
+    let area = Rect {
+        y: area.y + head_rows,
+        height: area.height - head_rows,
+        ..area
     };
 
     // the panel's commit in the review's place

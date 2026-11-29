@@ -24,10 +24,8 @@ impl View {
 
         let area = self.draw_mini_chat(frame, area);
 
-        let area = self.draw_repo_tabs(frame, area);
-
         self.layout.view_rect = area;
-        self.panes.changes.draw(frame, area);
+        self.draw_changes_with_repo_tabs(frame, area);
 
         if let Some(note) = self.panes.changes.take_note() {
             self.toast(note);
@@ -56,32 +54,40 @@ impl View {
         }
     }
 
-    pub(super) fn draw_repo_tabs(&mut self, frame: &mut Frame, area: Rect) -> Rect {
-        // the repo tabs on top, a gap below them
+    /// The repo tabs: 1 row on top of the review column (right of the panel, which keeps its
+    /// full height). The changes view keeps the row free, the tabs go into it.
+    pub(super) fn draw_changes_with_repo_tabs(&mut self, frame: &mut Frame, area: Rect) {
         if self.checkout_state.checkouts.is_empty() {
             self.load_checkouts();
         }
 
-        if area.height > 6 && !self.checkout_state.checkout_labels.is_empty() {
-            self.checkout_state.checkout_tabs.i = self.checkout_state.checkout;
-            let labels = self.checkout_state.checkout_labels.clone();
+        let tabs = area.height > 6 && !self.checkout_state.checkout_labels.is_empty();
 
-            // the accent pill: the tabs have the keys; else the picked repo as a panel pill
-            self.checkout_state.checkout_tabs.draw(
-                frame,
-                Rect { height: 1, ..area },
-                "repo",
-                &labels,
-                self.checkout_state.repo_focus && !self.panes.prompt_focus,
-            );
-            Rect {
-                y: area.y + 2,
-                height: area.height - 2,
-                ..area
-            }
-        } else {
-            area
+        self.panes.changes.keep_head_rows(u16::from(tabs));
+        self.panes.changes.draw(frame, area);
+
+        let row = self.panes.changes.head_rect();
+
+        if row.height == 0 {
+            return;
         }
+
+        self.checkout_state.checkout_tabs.i = self.checkout_state.checkout;
+        let labels = self.checkout_state.checkout_labels.clone();
+
+        // the accent pill: the tabs have the keys; else the picked repo as a panel pill
+        self.checkout_state.checkout_tabs.draw(
+            frame,
+            // 1 column in: the label lines up with the summary row below it
+            Rect {
+                x: row.x + 1,
+                width: row.width.saturating_sub(1),
+                ..row
+            },
+            "repo",
+            &labels,
+            self.checkout_state.repo_focus && !self.panes.prompt_focus,
+        );
     }
 }
 
