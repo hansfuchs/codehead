@@ -80,15 +80,7 @@ fn draw_pick_view(view: &mut View, frame: &mut Frame, area: Rect) {
         })
         .collect();
 
-    let anchor = Rect {
-        y: area.y,
-        height: 1,
-        ..area
-    };
-    let width = area.width.max(50);
-    let bounds = Rect { width, ..frame.area() };
-
-    let Some(rect) = crate::ui::dropdown::place(anchor, width, count, bounds, false) else {
+    let Some(rect) = pick_area(area, count, frame.area()) else {
         return;
     };
 
@@ -107,3 +99,17 @@ fn draw_pick_view(view: &mut View, frame: &mut Frame, area: Rect) {
 
     view.scm.pick_rows = hits;
 }
+
+/// The dropdown's area under the picker row (the 1st row of PANEL), from the panel's left
+/// edge: the panel is not always at the screen's left edge (the merge tab: right of the PR
+/// list). Min. 50 columns, over the diff right of the panel; at SCREEN's right edge: shifted
+/// left.
+fn pick_area(panel: Rect, count: usize, screen: Rect) -> Option<Rect> {
+    let anchor = Rect { height: 1, ..panel };
+
+    crate::ui::dropdown::place(anchor, panel.width.max(50), count, screen, false)
+}
+
+#[cfg(test)]
+#[path = "changes_panel_picker_tests.rs"]
+mod tests;
