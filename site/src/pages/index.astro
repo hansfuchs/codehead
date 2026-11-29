@@ -1,318 +1,471 @@
 ---
+/* DRAFT COPY (2026-11-28). Every public sentence on this page was written by an agent from
+ * notes/gtm-brief.md. The owner rewrites all of it in their own words before a deploy, the
+ * founder note first. While DRAFT is true the page shows a draft strip and asks search engines
+ * not to index it. Facts were checked against src/ on 2026-11-28: notes/site-rework-2026-11-28.md. */
 import Base from '../layouts/Base.astro';
-import DitherGlow from '../components/DitherGlow.astro';
 import Demo from '../components/Demo.astro';
-import Wordmark from '../components/Wordmark.astro';
+import Tabs from '../components/Tabs.astro';
 import Install from '../components/Install.astro';
 import '../styles/landing.css';
 
-/** The 4 moves of a thread: key, title, body. */
-const moves: [string, string, string][] = [
-  ['@', 'Pick the crew.', '1 task, 1 branch or worktree, the 2 or 3 agents it needs. Small enough to hold in your head.'],
-  ['esc', 'Stop it early.', 'Every token and tool call streams in as it happens. Wrong direction at line 12? <kbd>esc</kbd>, 1 sentence, same session.'],
-  ['ctrl+⏎', 'Point at the line.', 'The diff sits left of the chat, sorted: schema and money first, lockfiles last. Select lines, write, send. The agent gets <code>file:line</code> notes.'],
-  ['r', 'Mark it read.', 'A reviewed file folds. It opens again the moment an agent touches it. Done means read.'],
+const DRAFT = false;
+const repo = 'https://github.com/hansfuchs/codehead';
+/** The hero's text: who codehead is for, then why. `lead` stays the plain description (meta, JSON-LD). */
+const pitch =
+  'codehead is for terminal power users who work with coding agents. Run Claude Code, Codex, OpenCode and 8 more next to fzf, yazi, git and your editor, and keep 1 keyboard-first workflow.';
+const lead =
+  'codehead runs coding agents in your terminal, checks their work with your tests, linters and benchmarks, and sorts the diff so you read the risky part first.';
+
+/** Per hint: the keys (1 box per key, split at spaces), what they do. */
+type Keys = [string, string][];
+
+interface Feature {
+  id: string;
+  /** The TUI view the frame shows: the label on the box. */
+  view: string;
+  title: string;
+  body: string;
+  keys: Keys;
+  /** public/shots/<shot>.webp: a frame of a recording, cropped, 0 redrawn pixels. */
+  shot: string;
+  width: number;
+  height: number;
+  alt: string;
+}
+
+/** The changes view's frame (1920 × 1080): the parts the page points at. Box: x, y, width, height in frame
+ * pixels; up: page pixels the box moves up (set by eye). */
+const review = {
+  keys: [['F2', 'changes'], ['c', 'comment'], ['v', 'mark read'], ['e', 'editor']] as Keys,
+  alt: 'the changes view of a thread: the row of check results, the diff of 3 files in groups, and the chat where the agent fixes a line comment',
+  marks: [
+    { name: 'check results', body: 'Your tests and linters, run by codehead on this branch.', box: [350, 80, 792, 28], up: 2 },
+    { name: 'files by risk', body: 'Grouped by what they do: schema and API first, generated last.', box: [14, 256, 320, 150], up: 4 },
+    { name: 'line comment', body: 'Your comment on a line goes to the agent as a <code>file:line</code> note.', box: [350, 331, 780, 28], up: 6 },
+    { name: 'the chat', body: 'Stays next to the diff from 160 columns.', box: [1155, 268, 750, 152], up: 0 },
+  ],
+};
+
+/** 2 small frames side by side. */
+const pair: Feature[] = [
+  {
+    id: 'ask',
+    view: 'chat · questions',
+    title: 'Agents ask before they guess',
+    body: 'A question opens in the stream with its options. Pick with 1 key, and the tab shows how many questions wait on you.',
+    keys: [['1-9', 'pick'], ['enter', 'answer'], ['tab', 'prompt']],
+    shot: 'ask',
+    width: 1180,
+    height: 580,
+    alt: 'an agent asks which partition key to use, with 3 options and a free answer',
+  },
+  {
+    id: 'handoff',
+    view: 'chat · usage limit',
+    title: 'A usage limit hands the thread to the next agent',
+    body: 'When an agent hits its limit, <code>@name</code> → replace puts an agent on another harness in its place. It goes on from the thread’s messages and changed files.',
+    keys: [['@', 'agents'], ['← →', 'add / replace'], ['ctrl+enter', 'send']],
+    shot: 'handoff',
+    width: 1180,
+    height: 525,
+    alt: 'an agent hits its usage limit; the owner types @en and picks an agent on OpenCode to replace it',
+  },
+];
+
+/** The crew frame in 2 crops: who is on the thread, what they said. */
+const crew = {
+  keys: [['@', 'another agent'], ['ctrl+q', 'agents'], ['esc', 'interrupt']] as Keys,
+  crops: [
+    { shot: 'crew-agents', name: 'agents · tokens', width: 735, height: 545, alt: 'the agents EVA on Claude Code and HAL on Codex, and the tokens box with the plan windows and the context of each' },
+    { shot: 'crew-chat', name: 'chat', width: 1160, height: 580, alt: 'EVA reports a fix to HAL; HAL reads the commit, approves it and sets the thread to done' },
+  ],
+};
+
+/** After a turn: what codehead does with your check commands. */
+const flow = ['agent turn changes files', 'codehead runs your commands', 'exit code 0 = pass', 'a red check blocks ship'];
+
+/** Harnesses on the landing page: coding agents only (the docs table holds all 13). */
+const harnesses: [string, string[]][] = [
+  ['in daily use', ['Claude Code']],
+  ['wired · codex app-server', ['Codex']],
+  ['wired · agent client protocol', ['OpenCode', 'Goose', 'Cursor', 'Pi', 'Oh My Pi', 'Devin', 'Grok Build', 'Kimi Code', 'Amp']],
 ];
 
 /** The tools codehead drives: key, tool, what it does there. */
 const tools: [string, string, string][] = [
-  ['! · ctrl+r', 'fzf', 'Shell mode in the thread. Your history and the thread’s commands, best match at the bottom.'],
-  ['ctrl+y', 'yazi', 'Full screen on the worktree, themed to match. A picked file lands in the prompt.'],
-  ['e', 'your editor', 'Opens the file at the line you review: Zed, VS Code, Cursor, JetBrains, Flow Control, $EDITOR.'],
-  ['url', 'portless', 'Every worktree gets its own https://branch.app.localhost. 0 port clashes.'],
-  ['O · M', 'gh', 'Push, open the PR, watch the checks, send a failed CI log to the agent, merge.'],
-  ['s · a · p', 'git', 'Stage selected lines, stage hunks, stash lines with the agent that wrote them.'],
-];
-
-/** Quality of life, by area: key, text. */
-const qol: { area: string; items: [string, string][] }[] = [
-  {
-    area: 'prompt',
-    items: [
-      ['/', 'A path completes as you type: <code>src/</code>, <code>~/x/</code>, <code>/etc/</code>. Spaces get quoted.'],
-      ['>', 'Commands: files, notes, threads, skills, handoff, branch, reload.'],
-      ['@', 'Agent cards by harness. <kbd>→</kbd> turns add into replace.'],
-      ['ctrl+p', 'The menu, from anywhere: threads, agents, tokens. Current thread on top.'],
-      ['enter', 'Markdown lists continue. <kbd>space</kbd> after a marker indents.'],
-      ['ctrl+v', 'Images paste as <code>[Image #1]</code>. Long pastes fold to 1 line.'],
-    ],
-  },
-  {
-    area: 'stream',
-    items: [
-      ['md', 'Markdown first: tables, syntax colors, links, copy buttons on code.'],
-      ['ctrl+o', 'Tool runs fold into 1 row. A click opens them as code and diffs.'],
-      ['1-9', 'Agent questions and permissions answered inline, a few keys each.'],
-      ['ctrl+t', 'Thoughts hidden, folded or open. Your pick.'],
-      ['$', 'Tokens, cost, context per agent. Your plan’s usage windows.'],
-      ['diff', 'Your own edits between turns go to the agents as a diff.'],
-    ],
-  },
-  {
-    area: 'review',
-    items: [
-      ['alt+\\', 'Changes left, chat right. A narrow window falls back to the chat.'],
-      ['alt+2', 'Changes grouped by what they do, each group with a why.'],
-      ['V', 'A reviewer agent puts findings under the line. <kbd>y</kbd> takes one.'],
-      ['ctrl+g', 'The commit message, drafted from the staged diff.'],
-      ['F', 'CI failed: the log goes to the agent that wrote the code.'],
-      ['p', 'Stash lines out of the worktree. The agent puts them back.'],
-    ],
-  },
-  {
-    area: 'environment',
-    items: [
-      ['-b', 'A worktree per thread: <code>.env</code> copied, 10 ports, your setup script.'],
-      ['setup', 'Conductor and Amp setup scripts run as they are.'],
-      ['esc esc', 'Close the terminal: a detached host per thread lets agents finish.'],
-      ['>', '<code>handoff</code>: a long thread continues fresh, with a written handoff.'],
-      ['ctl', '<code>codehead ctl</code> scripts any thread. Records are plain JSON.'],
-      ['acp', '13 harnesses, mixed freely in 1 thread.'],
-    ],
-  },
-];
-
-const harnesses = ['Claude Code', 'Codex', 'OpenCode', 'Goose', 'Cursor', 'Pi', 'Oh My Pi', 'Devin', 'Grok Build', 'Kimi Code', 'Amp', 'Hermes Agent', 'OpenClaw'];
-
-/** The opinions: rule, reason. */
-const opinions: [string, string][] = [
-  ['1 task per thread.', 'Small enough to hold in your head.'],
-  ['A few agents, not 10.', 'Output you can still read is output you can keep.'],
-  ['Review sorted by gravity.', 'Schema and money first, lockfiles last.'],
-  ['Done means read.', 'A file folds only when you mark it.'],
-  ['Terminal only. No phone app.', 'Your agents work. You live your life. Nothing pings you at dinner.'],
-  ['Your machine, your files.', 'No cloud, no account, plain JSON you can grep.'],
+  ['!', 'fzf', 'Shell mode in the thread. The history search runs on fzf when it is installed.'],
+  ['menu', 'yazi', 'The file browser, full screen on the thread’s worktree.'],
+  ['e', 'your editor', 'Opens the file at the line you are reviewing: Zed, VS Code, Cursor, a JetBrains IDE or <code>$EDITOR</code>.'],
+  ['ctrl+.', 'gh', 'Push, open the pull request, watch the checks, merge.'],
+  ['s a z', 'git', 'Stage selected lines or hunks, stash lines out of the worktree.'],
 ];
 
 const faq: [string, string][] = [
-  ['What is codehead?', 'An opinionated dev+AI OS for the terminal. 1 thread holds 1 task and the few agents it needs. Every token, tool call and diff streams in front of you, the changes view sorts the diff for review, and your terminal tools sit 1 key away.'],
-  ['Which agents does it run?', 'Claude Code over <code>claude -p</code>, and Codex, OpenCode, Goose, Cursor, Amp and 7 more over the Agent Client Protocol. Mix them in 1 thread.'],
-  ['Do I need an API key?', 'No. codehead uses the harness you already logged in to, and its plan or key.'],
-  ['What does it cost?', 'Nothing, and there is nothing to upgrade to. No pricing page, no cloud, no team plan, no account. Apache-2.0.'],
-  ['What happens when I close the terminal?', 'Each thread runs in a detached host. The agents finish their turn. Reopen the thread from anywhere.'],
-  ['Where is my data?', 'On your disk, in plain files: a folder per thread with <code>thread.json</code> and an append-only <code>events.jsonl</code>. 0 telemetry, in the tool and on this site.'],
+  [
+    'What does the install script change on my machine?',
+    `It downloads the release build for your OS and CPU from GitHub, compares its sha256, checks the build attestation when <code>gh</code> is logged in, and puts 1 file, <code>codehead</code>, into <code>~/.local/bin</code>. Then it prints which tools it found (<code>codehead tools</code>). It installs nothing else, never runs sudo and never changes the OS trust store. <code>--with-extras</code> also installs the optional tools that need 0 root and prints each command first. <code>portless trust</code> (a local CA) runs only after your yes in <code>codehead setup</code>. The script: <a href="${repo}/blob/main/site/public/install.sh">install.sh</a>.`,
+  ],
+  [
+    'Does codehead send anything anywhere?',
+    'No telemetry, in the tool or on this site, and no analytics script. The site’s host keeps standard request logs. The tool makes at most 1 request per day to github.com to look for a newer release; <code>CODEHEAD_NO_UPDATE_CHECK=1</code> turns that off. Your agents talk to their own providers, as they do without codehead. <code>git</code> and <code>gh</code> talk to your remote when you push, open a pull request or watch CI. Side jobs such as the classifier and the reviewer run on your default agent’s harness or on a model server you configure, for example Ollama.',
+  ],
+  [
+    'What does it add over tmux or an agent multiplexer?',
+    'A multiplexer shows you several agents at once. codehead also runs your checks after each turn that changed files, runs your benchmarks when a change touches their paths and before ship, keeps the results per thread, sorts the diff for reading, tracks what you read, and asks before a push when something is open. It runs the agents in a sandbox and keeps each thread as plain files on disk.',
+  ],
+  [
+    'Is it OK to run my Claude or Codex subscription this way?',
+    'codehead starts the CLI you installed and logged in to: <code>claude -p</code> for Claude Code, <code>codex app-server</code> for Codex, the Agent Client Protocol for the others. Your login stays inside that CLI, and codehead has no API key of its own and no token proxy. Whether your plan covers this kind of use is a question for your provider’s terms.',
+  ],
+  [
+    'Was codehead written by agents?',
+    'Yes. Coding agents wrote codehead, most of it inside codehead itself. The maintainer directs the work, wrote none of the Rust by hand and has read a few percent of it line by line. Rules that CI enforces hold the standard: 1,000+ tests on Linux and macOS, 0 lint exceptions, a 20 ms budget per screen. No Rust developer from outside has reviewed the sandbox yet; this answer will name the review when one has happened.',
+  ],
+  [
+    'Windows? WSL?',
+    'Release builds exist for Linux and macOS, x86_64 and arm64. codehead is developed on Linux; on macOS the test suite runs in CI. There is no Windows build, and WSL has not been tested.',
+  ],
+  [
+    'Who maintains it, and what if they stop?',
+    'Hans Fuchs, alone. codehead is Apache-2.0, has no server and no account, and stores threads as <code>thread.json</code> and <code>events.jsonl</code> in a folder per thread. If the project stops, the binary you have keeps working and the source stays forkable.',
+  ],
+  [
+    'Which harnesses are tested?',
+    'Claude Code is the harness codehead is built with every day. Codex is wired over its own <code>codex app-server</code> and 9 more coding agents over the Agent Client Protocol; none of these 10 has been tested end to end yet (state of 2026-11-28). Hermes Agent and OpenClaw are wired over ACP too and untested; they are general assistants, so this page does not list them. The <a href="/docs/requirements/#a-harness">requirements page</a> lists all of them with the command codehead runs.',
+  ],
 ];
+
+const jsonld = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'codehead',
+  applicationCategory: 'DeveloperApplication',
+  operatingSystem: 'Linux, macOS',
+  description: lead,
+  url: 'https://codehead.sh/',
+  downloadUrl: 'https://codehead.sh/install',
+  license: 'https://www.apache.org/licenses/LICENSE-2.0',
+  codeRepository: repo,
+  author: { '@type': 'Person', name: 'Hans Fuchs' },
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+};
 ---
 
 <Base
-  title="codehead · keep your head in the code"
-  description="An opinionated dev+AI OS for the terminal, for engineers who sign their code. Agents write at agent speed, you keep the standard: every line in view, esc to stop, comments on the line, a diff marked read. 1-line install, 0 config, nothing to buy."
+  title="codehead · a terminal UI for coding agents"
+  description="A terminal UI for coding agents. codehead runs them in your terminal, checks their work with your tests, linters and benchmarks, and sorts the diff by risk."
+  jsonld={jsonld}
+  noindex={DRAFT}
 >
-  <header class="bar">
-    <a class="cell brand frame" data-dither href="/" aria-label="codehead home"><Wordmark /></a>
-    <span class="cell grow crew-cell" aria-label="a thread in codehead: its agents and what they do"><crew-strip src="/crew.json"></crew-strip></span>
-    <a class="cell frame label" data-dither href="/docs/">docs</a>
-    <a class="cell frame label" data-dither href="https://github.com/hansfuchs/codehead">github</a>
-  </header>
+  <Tabs current="home" title="a terminal UI for coding agents" />
 
-  <main class="content">
+  <main class="content tui">
     <section class="hero">
-      <figure class="hero-head">
+      <div class="hero-text">
+        <h1>Keep your head<br />in the code.</h1>
+        <p class="lead">{pitch}</p>
+        <Install id="install-cmd" />
+        <p class="hints"><span>linux · macos</span><span>sandboxed by default</span><span>0 telemetry</span><span>apache-2.0</span></p>
+      </div>
+      <figure class="card">
         <ascii-monolith src="/monolith.json"></ascii-monolith>
       </figure>
-      <div class="hero-text">
-        <p class="tag label">codehead · the dev+AI OS for your terminal</p>
-        <h1>Keep your head in the code.</h1>
-        <p class="lead">
-          Agents write at agent speed. You keep the standard: every line in view as it lands, a turn stopped with
-          <kbd>esc</kbd>, a comment on the exact line, a diff marked read before it ships.
-        </p>
-        <Install id="install-cmd" />
-        <p class="meta label"><span>linux · macos</span><span>0 config</span><span>0 telemetry</span><span>apache-2.0</span></p>
-      </div>
     </section>
 
-    <Demo title="the real tui" />
+    <Demo title="recorded in the terminal · scripted agents" />
 
-    <section class="manifesto" aria-labelledby="codeheads">
-      <p class="kicker label">[ for codeheads ]</p>
-      <h2 id="codeheads">For the engineer who signs the code.</h2>
-      <div class="manifesto-body">
-        <p>
-          Not for the output leaderboard. Some tools count agents per hour and lines per day. codehead keeps 1 standard:
-          you understand what ships. Agents make you faster. codehead makes sure faster stays good.
-        </p>
-        <p>
-          Fleet tools turn engineers into approval queues: 10 tabs, a 4,000-line PR at 5 pm, a phone app that pings at
-          dinner. That loop is built to keep you hooked. codehead is built to let you go: 1 task, a few agents, done
-          when you read it. Close the laptop. Nothing follows you home.
-        </p>
-      </div>
-    </section>
-
-    <section class="moves" aria-labelledby="moves">
-      <p class="kicker label">[ the loop ]</p>
-      <h2 id="moves">4 moves. Every thread.</h2>
-      <ol class="move-list">
+    <section class="feature" aria-labelledby="review">
+      <header class="sec-head">
+        <div>
+          <p class="status"><i aria-hidden="true">●</i> changes</p>
+          <h2 id="review">Read the diff next to the chat</h2>
+        </div>
+      </header>
+      <figure class="tbox shot marked">
+        <a href="/shots/review.webp" aria-label={`${review.alt}: full size`}>
+          <picture>
+            <source media="(max-width: 640px)" srcset="/shots/review-phone.webp" width="800" height="820" />
+            <img src="/shots/review.webp" width="1920" height="1080" alt={review.alt} loading="lazy" decoding="async" />
+          </picture>
+          {
+            review.marks.map(({ box: [x, y, width, height], up }, at) => (
+              <span
+                class="mark"
+                aria-hidden="true"
+                style={`left:${x / 19.2}%;top:${y / 10.8}%;width:${width / 19.2}%;height:${height / 10.8}%;margin-top:-${up}px`}
+              >
+                <b>{at + 1}</b>
+              </span>
+            ))
+          }
+        </a>
+        <figcaption class="tbox-name">changes</figcaption>
+        <span class="tbox-time" aria-hidden="true">real frame</span>
+      </figure>
+      <ol class="legend">
         {
-          moves.map(([k, t, b], i) => (
-            <li class="move">
-              <span class="move-n label">0{i + 1}</span>
-              <kbd class="move-key">{k}</kbd>
-              <h3>{t}</h3>
-              <p set:html={b} />
+          review.marks.map(({ name, body }, at) => (
+            <li tabindex="0">
+              <p class="legend-head"><b aria-hidden="true">{at + 1}</b> {name}</p>
+              <p set:html={body} />
             </li>
           ))
         }
       </ol>
+      <p class="hints kbds">{review.keys.map(([key, name]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {name}</span>)}</p>
     </section>
 
-    <section class="crew" aria-labelledby="crew">
-      <p class="kicker label">[ the crew ]</p>
-      <div class="crew-head">
-        <h2 id="crew">Agents with names, not tabs.</h2>
-        <p class="muted">
-          Each agent is a name, a harness, a model and a face: 1 TOML file. Claude Code writes, Codex reviews, OpenCode
-          takes over when Claude’s usage runs out. In 1 thread, in front of you. The faces act out the work: they talk
-          while they work, flash when they wait on you, and form out of braille goo when they join.
-        </p>
-      </div>
-      <crew-stage src="/crew.json"></crew-stage>
-      <pre class="term crew-toml" aria-label="an agent file"><span class="d"># ~/.config/codehead/agents/HAL.toml</span>
-harness = <span class="a">"codex"</span>
-model   = <span class="a">"gpt-5.5"</span>
-mode    = <span class="a">"autopilot"</span>
-voice   = <span class="a">"Reviewer. Name the risk, the file and the line."</span>
-sprite  = &#123; id = <span class="a">"regi:40"</span> &#125;</pre>
-    </section>
-
-    <section class="os split" aria-labelledby="os">
-      <div class="split-head">
-        <p class="kicker label">[ the os ]</p>
-        <h2 id="os">It drives your setup. It doesn’t replace it.</h2>
-        <p class="muted">
-          1 loop from task to merge, with the terminal tools power users already trust 1 key away. You jump into the
-          code when it matters. Everything else stays in the thread.
-        </p>
-      </div>
-      <ul class="spec">
-        {
-          tools.map(([k, t, b]) => (
-            <li>
-              <span class="spec-name">{t}</span>
-              <span class="spec-body"><kbd>{k}</kbd> {b}</span>
-            </li>
-          ))
-        }
-      </ul>
-    </section>
-
-    <section class="qol" aria-labelledby="qol">
-      <p class="kicker label">[ the small things ]</p>
-      <h2 id="qol">Every key earns its place.</h2>
-      <div class="qol-grid">
-        {
-          qol.map((g) => (
-            <div class="qol-col">
-              <p class="label qol-area">{g.area}</p>
-              <ul>
-                {g.items.map(([k, t]) => (
-                  <li>
-                    <kbd>{k}</kbd>
-                    <span set:html={t} />
-                  </li>
-                ))}
-              </ul>
+    <section class="duo">
+      {
+        pair.map(({ id, view, title, body, keys, shot, width, height, alt }) => (
+          <article aria-labelledby={id}>
+            <header class="sec-head">
+              <p class="status"><i aria-hidden="true">●</i> {view}</p>
+              <h2 id={id}>{title}</h2>
+            </header>
+            <figure class="tbox shot">
+              <a href={`/shots/${shot}.webp`} aria-label={`${alt}: full size`}>
+                <img src={`/shots/${shot}.webp`} width={width} height={height} alt={alt} loading="lazy" decoding="async" />
+              </a>
+              <figcaption class="tbox-name">{view}</figcaption>
+            </figure>
+            <div class="sec-text">
+              <p set:html={body} />
+              <p class="hints kbds">{keys.map(([key, name]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {name}</span>)}</p>
             </div>
-          ))
-        }
-      </div>
-      <p class="muted small">Every key, per screen: <a href="/docs/reference/keys/">the key reference</a>.</p>
+          </article>
+        ))
+      }
     </section>
 
-    <section class="numbers" aria-labelledby="numbers">
-      <p class="kicker label">[ under the hood ]</p>
-      <h2 id="numbers">Fast enough to forget it’s there.</h2>
-      <dl class="stat-grid">
-        <div><dt class="stat">7 ms</dt><dd>from <code>codehead</code> to the 1st frame</dd></div>
-        <div><dt class="stat">&lt;20 ms</dt><dd>per screen change, every screen</dd></div>
-        <div><dt class="stat">0</dt><dd>frames drawn while idle</dd></div>
-        <div><dt class="stat">0</dt><dd>bytes of telemetry. Ever.</dd></div>
-      </dl>
-      <div class="files-row">
-        <p class="muted">
-          Rust, 1 binary. A thread is a folder: <code>thread.json</code> and an append-only <code>events.jsonl</code>. grep
-          it, or script the host with <code>codehead ctl</code>.
-        </p>
-<pre class="term files" aria-label="a thread on disk"><span class="d">$</span> ls ~/.local/share/codehead/threads/refunds
-thread.json  events.jsonl
-<span class="d">$</span> grep -c tool_call events.jsonl
-<span class="a">214</span>
-<span class="d">$</span> codehead ctl send refunds "@EVA run the tests"
-<span class="d">sent</span></pre>
-      </div>
-    </section>
-
-    <section class="opinions split" aria-labelledby="opinions">
-      <div class="split-head">
-        <p class="kicker label">[ opinions ]</p>
-        <h2 id="opinions">Opinions, so you don’t need settings.</h2>
-        <p class="muted">codehead decides the workflow. You spend the saved hours on the code.</p>
-      </div>
-      <ol class="opinion-list">
+    <section class="feature" aria-labelledby="crew">
+      <header class="sec-head">
+        <div>
+          <p class="status"><i aria-hidden="true">●</i> chat · crew</p>
+          <h2 id="crew">Agents review each other in 1 thread</h2>
+        </div>
+      </header>
+      <div class="boxes crops">
         {
-          opinions.map(([r, why]) => (
-            <li>
-              <h3>{r}</h3>
-              <p class="muted">{why}</p>
-            </li>
+          crew.crops.map(({ shot, name, width, height, alt }) => (
+            <figure class="tbox shot">
+              <a href="/shots/crew.webp" aria-label={`${alt}: the full frame`}>
+                <img src={`/shots/${shot}.webp`} width={width} height={height} alt={alt} loading="lazy" decoding="async" />
+              </a>
+              <figcaption class="tbox-name">{name}</figcaption>
+            </figure>
           ))
         }
-      </ol>
+      </div>
+      <div class="sec-text">
+        <p>
+          Named agents on different harnesses share a thread and message each other. The tokens box shows the plan
+          windows and the context of each agent.
+        </p>
+        <p class="hints kbds">{crew.keys.map(([key, name]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {name}</span>)}</p>
+      </div>
     </section>
 
-    <section class="harnesses" aria-labelledby="harnesses">
-      <p class="kicker label">[ harnesses ]</p>
-      <h2 id="harnesses">Bring the agent you already pay for.</h2>
-      <p class="muted">No API key. codehead uses your harness’s login and plan.</p>
-      <ul class="harness-list">{harnesses.map((h) => <li>{h}</li>)}</ul>
+    <section class="split" aria-labelledby="checks">
+      <header class="sec-head">
+        <div>
+          <p class="status"><i aria-hidden="true">●</i> checks</p>
+          <h2 id="checks">codehead runs your checks, not the agent</h2>
+        </div>
+      </header>
+      <ol class="flow">{flow.map((step, at) => <li><b>{at + 1}</b> {step}</li>)}</ol>
+      <div class="boxes two">
+        <figure class="tbox">
+<pre class="term"><span class="d"># Run by codehead after each turn that changes files,</span>
+<span class="d"># and once on the base. Exit code 0 = pass.</span>
+<span class="d"># Ship stays blocked on a red one.</span>
+<span class="a">[checks]</span>
+test = <span class="s">"cargo test --locked"</span>
+lint = <span class="s">"cargo clippy --all-targets --locked -- -D warnings"</span>
+types = <span class="s">""</span>
+format = <span class="s">"cargo fmt --check"</span></pre>
+          <figcaption class="tbox-name">.codehead/checks.toml</figcaption>
+          <span class="tbox-time" aria-hidden="true">codehead’s own repo</span>
+        </figure>
+        <figure class="tbox warn">
+<pre class="term"><span class="w">[codehead bench]</span> Slower than the base beyond the noise
+(codehead measured, fix the cause or explain it to the
+owner):
+- bench <span class="r">✗</span> binary_size <span class="r">+9.3 %</span> ±0.0
+  `wc -c &lt; target/release/codehead`:
+  base 28.1 MiB → branch 30.7 MiB</pre>
+          <figcaption class="tbox-name">codehead → agent</figcaption>
+          <span class="tbox-time" aria-hidden="true">2026-11-28</span>
+        </figure>
+      </div>
+      <div class="sec-text">
+        <p>
+          Your test, lint, type and format commands run after each agent turn that changed files, and once on the
+          base branch. codehead reads the exit code and ignores what the agent reports about it.
+        </p>
+        <p class="hints"><span><a href="/docs/concepts/review/#the-evidence-ledger">how the ledger works →</a></span></p>
+      </div>
     </section>
 
-    <section class="nothing" aria-labelledby="nothing">
-      <p class="kicker label">[ nothing to sell ]</p>
-      <h2 id="nothing">There is no pricing page.</h2>
-      <p>
-        No cloud, no team plan, no waitlist, no account, no telemetry. codehead is Apache-2.0 and stays that way. It
-        exists for 1 reason: AI fatigue is real, and the fix is not more AI. It is better work with less noise.
-      </p>
+    <section class="split" aria-labelledby="core">
+      <header class="sec-head">
+        <div>
+          <p class="status"><i aria-hidden="true">●</i> core · the thread host</p>
+          <h2 id="core">Agents keep working when you close codehead</h2>
+        </div>
+      </header>
+      <div class="boxes two-one">
+        <figure class="tbox">
+<pre class="term">codehead               <span class="d">the screens</span>
+codehead host 6a1f3c   <span class="d">1 per thread, detached</span>
+  claude -p            <span class="d">EVA’s session</span>
+  codex app-server     <span class="d">HAL’s session</span>
+codehead mcp           <span class="d">send · agents · thread</span></pre>
+          <figcaption class="tbox-name">processes</figcaption>
+        </figure>
+        <figure class="tbox">
+<pre class="term"><span class="d">~/.local/share/codehead/threads/6a1f3c/</span>
+  thread.json    <span class="d">title, branch, agents, state</span>
+  events.jsonl   <span class="d">1 JSON event per line,</span>
+                 <span class="d">append only</span></pre>
+          <figcaption class="tbox-name">records</figcaption>
+        </figure>
+        <figure class="tbox">
+<pre class="term"><span class="d">$</span> codehead ctl 6a1f3c '&#123;"op":"prompt","text":"run the tests again"&#125;'
+<span class="d">$</span> codehead ctl 6a1f3c '&#123;"op":"ping"&#125;'
+<span class="d">$</span> codehead ctl 6a1f3c '&#123;"op":"stop"&#125;'</pre>
+          <figcaption class="tbox-name">script it</figcaption>
+        </figure>
+      </div>
+      <div class="sec-text">
+        <p>
+          Each thread runs in its own detached process. It runs the agents, finishes their turns without the
+          screens, and exits 15 minutes after the last turn. A thread is 2 plain files, and 1 command scripts it.
+        </p>
+        <p class="hints"><span><a href="/core/">the core, in detail →</a></span></p>
+      </div>
+    </section>
+
+    <section class="split" aria-labelledby="works">
+      <header class="sec-head">
+        <div>
+          <p class="status"><i aria-hidden="true">●</i> agents · tools</p>
+          <h2 id="works">Your agent CLIs, your terminal tools</h2>
+        </div>
+      </header>
+      <div class="boxes two">
+        <div class="tbox list">
+          {
+            harnesses.map(([state, names]) => (
+              <div class="list-group">
+                <p class="list-head">{state} · {names.length}</p>
+                <ul>{names.map((name) => <li>{name}</li>)}</ul>
+              </div>
+            ))
+          }
+          <p class="note">
+            Wired harnesses are not verified end to end yet (2026-11-28):{' '}
+            <a href="/docs/requirements/#a-harness">requirements</a>.
+          </p>
+          <span class="tbox-name">agents</span>
+        </div>
+        <div class="tbox list">
+          <ul class="tools">
+            {
+              tools.map(([key, name, body]) => (
+                <li>
+                  <span class="tool-keys">{key === 'menu' ? key : key.split(' ').map((one) => <kbd>{one}</kbd>)}</span>
+                  <span class="tool-name">{name}</span>
+                  <span class="tool-body" set:html={body} />
+                </li>
+              ))
+            }
+          </ul>
+          <p class="note">More keys: <a href="/docs/reference/features/">features by key</a>.</p>
+          <span class="tbox-name">tools</span>
+        </div>
+      </div>
+      <div class="sec-text">
+        <p>
+          codehead starts the agent CLI you already installed and logged in to. It needs no API key of its own.
+          Each agent is 1 TOML file, and 1 thread can mix agents.
+        </p>
+      </div>
     </section>
 
     <section class="faq" aria-labelledby="faq">
-      <p class="kicker label" id="faq">[ faq ]</p>
+      <header class="sec-head">
+        <div>
+          <p class="status"><i aria-hidden="true">●</i> faq</p>
+          <h2 id="faq">Questions</h2>
+        </div>
+      </header>
       <div class="faq-list">
         {
-          faq.map(([q, a]) => (
+          faq.map(([question, answer]) => (
             <details>
-              <summary>{q}</summary>
-              <p set:html={a} />
+              <summary>{question}</summary>
+              <p set:html={answer} />
             </details>
           ))
         }
       </div>
+      <div class="sec-text"><p class="hints"><span><a href="/docs/faq/">more answers →</a></span></p></div>
     </section>
 
-    <section class="cta">
-      <DitherGlow class="cta-glow" peak={0.4} />
-      <h2>Read what ships.</h2>
-      <Install id="install-cmd-cta" />
-<pre class="term setup" aria-label="what the installer checks"><span class="a">✓</span> codehead   <span class="a">✓</span> git   <span class="a">✓</span> claude <span class="d">(logged in)</span>   <span class="a">✓</span> portless <span class="d">+ local CA</span>
+    <section class="cta" aria-labelledby="install">
+      <header class="sec-head">
+        <div>
+          <p class="status"><i aria-hidden="true">●</i> install</p>
+          <h2 id="install">Install codehead</h2>
+        </div>
+      </header>
+      <div class="prompt">
+        <Install id="install-cmd-cta" />
+        <p class="hints end"><span><a href="/docs/quick-start/">quick start →</a></span><span><a href={repo}>github →</a></span></p>
+      </div>
+      <figure class="tbox">
+<pre class="term setup"><span class="a">[ok]</span> sha256 matches
+<span class="a">[ok]</span> codehead 0.3.216 -> ~/.local/bin/codehead
+<span class="a">[ok]</span> bwrap: bubblewrap 0.11.0
+<span class="d">Optional tools (codehead runs without them):</span>
+<span class="d">  gh           found</span>
+<span class="d">  hyperfine    missing   the benches show -</span>
 <span class="d">$</span> codehead</pre>
-      <p class="muted small">Your harness login. Your <code>.env</code> copied into each worktree. Your Conductor or Amp setup script runs as it is.</p>
-      <div class="actions">
-        <a class="button frame" data-dither href="/docs/quick-start/">quick start →</a>
-        <a class="button outline frame" data-dither href="https://github.com/hansfuchs/codehead">github</a>
+        <figcaption class="tbox-name">what the installer prints</figcaption>
+      </figure>
+      <div class="sec-text">
+        <p>1 binary into <code>~/.local/bin</code>. It needs git and 1 agent CLI that is logged in.</p>
       </div>
     </section>
   </main>
 
-  <footer class="footer">
-    <a class="frame" data-dither href="https://github.com/hansfuchs/codehead">github</a>
-    <a class="frame" data-dither href="/docs/">docs</a>
-    <a class="frame" data-dither href="/llms.txt">llms.txt</a>
-    <span class="grow"></span>
-    <span>0 telemetry · apache-2.0</span>
+  <footer class="keys">
+    <p class="keys-left">
+      <span>→ maintained by hans fuchs</span><span>0 telemetry</span><span>apache-2.0</span>
+    </p>
+    <p class="keys-right">
+      <a href={repo}>github</a><a href={`${repo}/releases`}>changelog</a><a href={`${repo}/security`}>security</a><a href="/docs/">docs</a><a href="/llms.txt">llms.txt</a>
+    </p>
+    <p class="keys-hint" aria-hidden="true">
+      <span><kbd>j</kbd><kbd>k</kbd> sections</span><span><kbd>c</kbd> copy install</span><span><kbd>d</kbd> docs</span><span><kbd>g</kbd> github</span>
+    </p>
   </footer>
 
+  <script is:inline define:vars={{ repo }}>
+    // the page's keys, like the TUI's hint row: j k sections, c copy, d docs, g github
+    addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.target.closest('input, textarea, [contenteditable]')) return;
+      const sections = [...document.querySelectorAll('main > section')];
+      const at = sections.findLastIndex((section) => section.getBoundingClientRect().top < 120);
+      if (event.key === 'j') sections[Math.min(at + 1, sections.length - 1)]?.scrollIntoView({ block: 'start' });
+      if (event.key === 'k') sections[Math.max(at - 1, 0)]?.scrollIntoView({ block: 'start' });
+      if (event.key === 'c') document.querySelector('[data-copy]')?.click();
+      if (event.key === 'd') location.href = '/docs/';
+      if (event.key === 'g') location.href = repo;
+    });
+  </script>
   <script is:inline>
     document.querySelectorAll('[data-copy]').forEach((b) =>
       b.addEventListener('click', async () => {

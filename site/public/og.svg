@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="codehead: a terminal UI for coding agents">
+  <!-- DRAFT (2026-11-28): text-only source of the og image. Copy by an agent: the owner rewrites it.
+       Not wired: Base.astro still points og:image at /og.png (most crawlers refuse SVG). Export this
+       file to og.png (1200 x 630) with Server Mono installed, then replace the old PNG. -->
+  <rect width="1200" height="630" fill="#120700"/>
+  <rect x="24.5" y="24.5" width="1151" height="581" fill="none" stroke="#362014"/>
+  <g font-family="'Server Mono', 'IBM Plex Mono', ui-monospace, monospace" fill="#ece0d2">
+    <text x="72" y="112" font-size="20" letter-spacing="3" fill="#cc5c10">CODEHEAD · A TERMINAL UI FOR CODING AGENTS</text>
+    <text x="72" y="214" font-size="76" letter-spacing="-4">KEEP YOUR HEAD</text>
+    <text x="72" y="296" font-size="76" letter-spacing="-4">IN THE CODE.</text>
+    <rect x="72" y="352" width="1056" height="148" fill="#0c0400" stroke="#362014"/>
+    <text x="96" y="396" font-size="22" xml:space="preserve">tests <tspan fill="#96be6e">✓</tspan> 412 (+3) · lint <tspan fill="#96be6e">✓</tspan> · secrets <tspan fill="#96be6e">✓</tspan> · bench <tspan fill="#96be6e">✓</tspan> −4.1 % ±0.8</text>
+    <text x="96" y="436" font-size="22" xml:space="preserve"><tspan fill="#ec5c70">critical</tspan>  Stop retries after a 410           <tspan fill="#cc5c10">2/7 reviewed</tspan></text>
+    <text x="96" y="476" font-size="22" fill="#b09c8a" xml:space="preserve">low       lockfile, generated · 3 files, folded</text>
+    <text x="72" y="562" font-size="20" letter-spacing="3" fill="#b09c8a">LINUX · MACOS  ■  AGENTS SANDBOXED  ■  0 TELEMETRY  ■  APACHE-2.0</text>
+  </g>
+</svg>

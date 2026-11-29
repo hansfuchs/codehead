@@ -19,21 +19,35 @@ models = "fable,opus,sonnet,haiku"    # $CODEHEAD_MODELS
 messages = "bubbles"                  # $CODEHEAD_MESSAGES
 thoughts = "hidden"                   # $CODEHEAD_THOUGHTS
 edits = "diff"                       # $CODEHEAD_EDITS
-classify = ""                         # $CODEHEAD_CLASSIFY (empty: the default agent)
-rank = "claude:haiku"                # $CODEHEAD_RANK
-review = "claude:sonnet"             # $CODEHEAD_REVIEW
+classify = ""                         # $CODEHEAD_CLASSIFY (empty: the default agent's harness)
+review = ""                           # $CODEHEAD_REVIEW
+commit = ""                           # $CODEHEAD_COMMIT
+handoff = ""                          # $CODEHEAD_HANDOFF
+workers = ""                          # $CODEHEAD_WORKERS
+endpoints = ""                        # $CODEHEAD_ENDPOINTS: name=url, … (OpenAI-compatible servers)
 editor = "auto"                      # $CODEHEAD_EDITOR
+sandbox = "os"                       # $CODEHEAD_SANDBOX
+network = "on"                       # $CODEHEAD_NETWORK
 
 [keys]
 menu    = "ctrl+p"                      # $CODEHEAD_MENU_KEY
 command = ">"                         # $CODEHEAD_COMMAND_KEY
 
 [colors]
-scheme = "lavender"                   # $CODEHEAD_SCHEME
-accent = "#B8A6FF"                    # overrides 1 color of the scheme
+scheme = "ember"                      # $CODEHEAD_SCHEME
+accent = "#CC5C10"                    # overrides 1 color of the scheme
+
+[harness.claude]
+side = "haiku"                        # model of side jobs on this harness
 
 [aliases]
 "project:platform" = "~/projects/exampleorg/project/notes/platform/"
+
+[prices."gpt-6.1-sol"]                # $ per 1M tokens of a model
+input  = 1.25
+cached = 0.125                        # cache reads (default: input)
+output = 10.0
+# cache_write = 1.25                  # cache writes (default: input)
 ```
 
 | Key | Default | Meaning |
@@ -48,16 +62,28 @@ accent = "#B8A6FF"                    # overrides 1 color of the scheme
 | `messages` | `bubbles` | Thread view messages: `bubbles` (boxes, your messages on the right) or `lines` (name badge, a bar in the agent's color) |
 | `thoughts` | `hidden` | Agent thoughts in the thread view: `hidden`, `folded` (a click opens them) or `open` |
 | `edits` | `diff` | What an agent gets told, before its next turn, of edits in its worktree it did not make: `off`, `files` (files and line ranges) or `diff` (also your diff, max. 150 lines) |
-| `classify` | the default agent | Changes view tabs and order: an agent (its harness and model; Claude Code or Codex) sorts the changed files into critical / high / medium / low and groups them (1 call per set of paths, in the background; cached in `threads/<id>/rank.json`), `off`: path rules only |
-| `rank` | `claude:haiku` | Changes view: the model of that call when 0 agent is found (`classify` empty, 0 default agent); `off` with `classify` empty: path rules only |
-| `review` | `claude:sonnet` | Changes view `V`: `claude:<model>` reviews the branch diff with read-only tools (Read, Grep, Glob) and returns findings (file, line, severity, title, body), kept in `threads/<id>/findings.json`; `off`: 0 reviews |
-| `ports` | `auto` | Dev servers: `auto` (portless when it is on PATH), `portless`, or `block` (only the `$CODEHEAD_PORT` block). With portless, agents run `portless run <command>` and each worktree gets `https://<branch tail>.<app>.localhost` |
+| `classify` | the default agent's harness | Side job: changes view tabs and order. Sorts the changed files into critical / high / medium / low and groups them (1 call per set of paths, in the background; cached in `threads/<id>/rank.json`), `off`: path rules only. Values of every side job: [models](/docs/concepts/models/#side-jobs) |
+| `review` | the default agent's harness | Side job: changes view `V` reviews the branch diff (read-only tools on a harness) and returns findings (file, line, severity, title, body), kept in `threads/<id>/findings.json`; `off`: 0 reviews |
+| `commit` | the default agent's harness | Side job: commit message drafts of `> ship` and the changes view |
+| `handoff` | the default agent's harness | Side job: `> handoff` documents, `> compact` summaries, reads of earlier threads |
+| `workers` | the default agent's harness | Side job: the `workers` MCP tool (needs a harness: it reads files) |
+| `endpoints` | the presets `llamacpp`, `ollama`, `lmstudio`, `vllm` | more OpenAI-compatible servers: `name=url, …`; side jobs `api:<name>:<model>`, OpenCode agents `<name>/<model>`. See [endpoints](/docs/concepts/models/#endpoints-openai-compatible-servers) |
+| `harness.<name>.side` | Claude: `haiku`; others: a cheap model of the harness's list, else its default | the model of side jobs on that harness |
+| `rank` | unset | Old name of `classify`, read when `classify` is unset |
+| `ports` | `auto` | Dev servers: `auto` (portless when it is on PATH), `portless`, or `block` (only the `$CODEHEAD_PORT` block). With portless, agents run `portless run <command>` and each worktree gets `https://<branch tail>.<app>.localhost`. A dev server of a sandboxed agent must listen on the thread's ports (`$PORT`, `$CODEHEAD_PORT` to +9): codehead forwards those from your `127.0.0.1` into the sandbox |
 | `previews` | `auto` | Files view: images and a pdf's page 1 drawn as images. `auto`: the protocol from the terminal's `TERM` / `TERM_PROGRAM` (Ghostty, kitty: kitty; Rio, iTerm2, WezTerm: iterm2; foot, mlterm, contour: sixel; 0 in tmux, zellij, screen). `kitty`, `iterm2`, `sixel`: that protocol. `off`: text previews only. pdf: `pdftoppm` (poppler), else `sips` (macOS). Applies at once |
-| `editor` | `auto` | The IDE of `ctrl+i` and the changes view `o`: `auto` (VS Code, VSCodium, Cursor, Zed, JetBrains: the 1st found), a command (`code`, `cursor`, `zed`, `idea` …), a path, or `terminal` ($VISUAL / $EDITOR full screen in codehead's terminal, at the line). Trust codehead's worktrees dir once in the IDE: every worktree under it is trusted |
+| `editor` | `auto` | The IDE of `e` (changes, files view) and menu → IDE on the worktree: `auto` (VS Code, VSCodium, Cursor, Zed, JetBrains: the 1st found), a command (`code`, `cursor`, `zed`, `idea` …), a path, or `terminal` ($VISUAL / $EDITOR full screen in codehead's terminal, at the line). Trust codehead's worktrees dir once in the IDE: every worktree under it is trusted |
+| `sandbox` | `os` | The agents' sandbox: `os` (every harness process in bubblewrap on Linux, Seatbelt on macOS; see [Agents → Sandbox](/docs/concepts/agents/#sandbox)) or `off` (0 sandbox; every agent card shows `⚠ unsandboxed`). Applies to the next session |
+| `network` | `on` | Sandboxed agents' network, always through codehead's proxy: `on` (every public host; localhost and private addresses only when `network_allow` names them) or `allow` (only the hosts of `network_allow` and the harnesses' own APIs). Linux: the sandbox has 0 other network |
+| `network_allow` | none | Hosts of `network = "allow"`, and the local hosts `network = "on"` may reach, space or comma separated: `crates.io` (that host), `*.npmjs.org` (its sub hosts), `.github.com` (both) |
+| `sandbox_access` | `read` | What sandboxed agents get outside their thread's checkouts: `read` (read everywhere, write only the checkouts, temp, caches and the harness's state), `private` (other repos and other threads' worktrees hidden too) or `open` (read + write everywhere). Secrets stay hidden in all 3. A repo's or a thread's own access (the access panel) goes on top |
+| `sandbox_write` | none | More paths sandboxed agents write in, space separated (this device) |
+| `sandbox_deny` | none | More paths 0 sandboxed agent reads, space separated (this device) |
 | `[keys] menu` | `ctrl+p` | the menu key: `F1`-`F12`, `ctrl+<letter>`, `alt+<letter>` |
 | `[keys] command` | `>` | the char that opens the command dropdown in a prompt: 1 symbol |
-| `[colors] scheme` | `lavender` | color preset: `lavender` (violet grays, pastel lavender accent), `coral` (cool grays, coral accent) or `amber` (warm paper, amber accent) |
+| `[colors] scheme` | `ember` | color preset: `ember` (dark brown, burnt orange accent), `lavender` (violet grays, pastel lavender accent), `coral` (cool grays, coral accent) or `amber` (warm paper, amber accent) |
 | `[colors] <name>` | the scheme's | `#RRGGBB` for 1 slot (base16 / catppuccin model): `base`, `surface0`-`surface2`, `overlay0`, `subtext0`, `text`, `accent`, `on_accent`, `red`, `peach`, `yellow`, `green`, `teal`, `sky`, `mauve`. Old names still work: `panel` → `surface0`, `hover` → `surface1`, `muted` → `subtext0`, `line` → `overlay0`, `ok` → `green`, `danger` → `red`, `warn` → `yellow` |
 | `[aliases]` | none | short names for directories, see [aliases](/docs/concepts/notes/#path-aliases) |
+| `[prices."<model>"]` | none | $ per 1M tokens of a model: `input`, `output` (required), `cached`, `cache_write` (default: `input`). Prices the turns of harnesses that report 0 $: Codex always, ACP agents unless their `usage_update` carries a USD cost. The model name as the harness reports it; `provider/model` also finds `model`. 0 entry: the turn costs 0 $. codehead ships 0 prices. Read when an agent's session starts; the settings tab leaves the table as it is |
 
 Agents have their own files: see [agents](/docs/concepts/agents/).

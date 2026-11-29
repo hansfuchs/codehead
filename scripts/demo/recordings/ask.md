@@ -1,9 +1,12 @@
 ---
 label: questions
-order: 6
+sandbox: off
+order: 5
 font: 24
-caption: DMON asks before a database query, then asks the owner 2 questions in the stream: 1 pick, then several.
+caption: DMON asks the owner 2 questions in the stream: 1 pick, then several.
 ctx: DMON=31000
+poster: ask
+still: ask=ask 740,160,1180,580
 ---
 
 # seed d41b07 · Partition webhook_attempts
@@ -31,6 +34,7 @@ key enter
 # question 1: 1 pick
 wait 'Which partition key' 40
 sleep 2.5
+shot ask
 key down
 sleep 0.5
 key up

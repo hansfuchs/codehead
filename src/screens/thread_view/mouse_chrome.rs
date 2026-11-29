@@ -1,0 +1,142 @@
+use super::{Exit, KeyModifiers, MouseEvent, Pane, Position, View, open_url};
+use std::ops::ControlFlow;
+impl View {
+    pub(super) fn mouse_agents(&mut self, event: MouseEvent, at: Position, click: bool) -> bool {
+        if click
+            && event.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::SUPER)
+            && let Some(url) = crate::ui::urls::at(&self.selection.last_frame, at)
+        {
+            crate::infra::browser::open_url(&url);
+            self.toast(format!("open {url}"));
+            return true;
+        }
+
+        // the worktree's URL (portless): the browser
+        if click
+            && let Some((rect, url)) = &self.urls_state.url_rect
+            && rect.contains(at)
+        {
+            let url = url.clone();
+
+            open_url(&url);
+            self.toast(format!("open {url}"));
+            return true;
+        }
+
+        // the flow line of an agent card: its flow box opens (open: closes)
+        let flow_at = self
+            .agents
+            .flow_slots
+            .borrow()
+            .iter()
+            .find(|(_, rect)| rect.contains(at))
+            .map(|(agent, _)| agent.clone());
+
+        if click && let Some(agent) = flow_at {
+            match self.flowbars.iter_mut().find(|bar| bar.agent == agent && bar.is_open()) {
+                Some(bar) => bar.close(),
+                None => self.open_flow(&agent, false),
+            }
+
+            self.stream.dirty = true;
+            return true;
+        }
+
+        click && self.mouse_agent_menu(at)
+    }
+
+    /// A click on a row of the open agent's menu, on an agent's card (its menu opens; open:
+    /// closes). A click out of both closes the menu (false: the click goes on).
+    fn mouse_agent_menu(&mut self, at: Position) -> bool {
+        if self.click_agents_menu(at) {
+            return true;
+        }
+
+        let card_at = self
+            .agents
+            .cards
+            .borrow()
+            .iter()
+            .find(|(_, rect)| rect.contains(at))
+            .map(|(agent, _)| agent.clone());
+
+        if let Some(agent) = card_at {
+            self.click_agent(&agent);
+            return true;
+        }
+
+        if self.agents.agents_focus.take().is_some() {
+            self.stream.dirty = true;
+        }
+
+        false
+    }
+
+    pub(super) fn mouse_navigation(&mut self, at: Position, click: bool) -> bool {
+        if click && self.layout.home_rect.contains(at) {
+            self.exit = Exit::Back;
+            self.mouse_exit = true;
+            return true;
+        }
+
+        if click && self.chain.rect.is_some_and(|rect| rect.contains(at)) {
+            self.open_chain();
+            return true;
+        }
+
+        // the view bar
+        if click && let Some(&(_, pane)) = self.layout.bar_rects.iter().find(|(rect, _)| rect.contains(at)) {
+            self.set_pane(pane);
+            return true;
+        }
+
+        // a repo tab of the changes view
+        if click && self.panes.pane == Pane::Changes && self.checkout_state.checkout_tabs.click(at) {
+            self.pick_checkout(self.checkout_state.checkout_tabs.i);
+            self.checkout_state.repo_focus = self.checkout_state.checkouts.len() > 1;
+            self.panes.prompt_focus = false;
+            return true;
+        }
+
+        false
+    }
+
+    pub(super) fn mouse_act(&mut self, event: MouseEvent, at: Position, click: bool) -> ControlFlow<()> {
+        if self.layout.view_rect.contains(at) {
+            self.panes.prompt_focus = self.panes.prompt_focus && !click;
+            self.checkout_state.repo_focus = self.checkout_state.repo_focus && !click;
+
+            mouse_view(self, event);
+
+            return ControlFlow::Break(());
+        }
+
+        // the chat's title row in the changes view: folds / opens it
+        if click && self.mini_chat_state.mini_rect.contains(at) {
+            self.mini_chat_state.toggle(self.layout.short());
+            self.stream.dirty = true;
+            return ControlFlow::Break(());
+        }
+
+        // the chat of the split: as the chat view below (scroll, links, selection + copy)
+        if click && self.layout.input_rect.contains(at) {
+            self.panes.prompt_focus = true;
+        }
+
+        ControlFlow::Continue(())
+    }
+}
+
+fn mouse_view(view: &mut View, event: MouseEvent) {
+    if view.panes.pane == Pane::Files {
+        view.panes.files.mouse(event);
+    } else if view.panes.pane == Pane::Merge {
+        let act = view.merge_state.merge.mouse(event);
+
+        view.merge_act(act);
+    } else {
+        let act = view.panes.changes.mouse(event);
+
+        view.changes_act(act);
+    }
+}

@@ -5,14 +5,16 @@ description: The agents, the stream, your prompt and the cost, in 1 terminal.
 
 From 160 columns (and in a git checkout), a thread opens side by side: the changes view left at
 full height, the agents, the stream and the prompt right. The prompt has the keys; `esc` with 0
-agents at work gives them to the changes, `i` gives them back. Narrower, the thread shows the
+agents at work gives them to the changes, `tab` walks the regions (prompt, changes, panel, …). Narrower, the thread shows the
 chat alone: a window that shrinks when your editor opens next to it falls back to the chat by
 itself, and widens back. Once you pick a view (`F1`-`F4`, `alt+1`-`alt+4`), it stays.
 
 The thread view has these parts, top to bottom:
 
-- **Threads** (`tab`): a card per open thread: title, a wave while agents work, `●` unread.
-  `←` `→` pick, `enter` or a click switches, `esc` closes.
+- **Threads** (the sidebar, on wide screens): a row per open thread (1 empty row between 2 threads): title, a wave while
+  agents work, `●` unread; the row of the thread in view is on the accent. `shift+tab` from the prompt (or `tab`
+  around the regions, or a click) gives the list the keys: `↑` `↓` pick, `enter` or a click switches, `tab` or
+  `esc` gives the keys back to the prompt.
 - **Stream**: every message, tool run and question of the thread. Agent text streams in as
   the harness writes it (Claude Code's partial messages, ACP chunks). It renders
   Markdown (tables too) with syntax colors in code blocks. Links open on a click. Scrolled
@@ -21,7 +23,8 @@ The thread view has these parts, top to bottom:
 - **Header**: a card per agent (avatar, name, harness and model, effort, and
   **working…**, **monitoring…** or **waits on you**) and, on screens 70 columns and wider,
   the tokens box: tokens, cost and context per agent, the last hour as a sparkline, and your
-  plan's usage windows.
+  plan's usage windows. A click on it (or `ctrl+.` → `c`) gives it more rows in its place for the
+  details (the stream or the thread list gives the rows); a click or `esc` folds it again.
 - **Prompt**: a bubble below the header. `enter` adds a line, `ctrl+enter` sends
   (`⌘enter`, `alt+enter` too; `ctrl+s` never sends). `↑` on the 1st row of an empty prompt walks your
   sent messages. The row below names who gets the message (`→ ada`: the lead, or the
@@ -60,7 +63,7 @@ The tool calls of an agent between 2 of its messages fold into 1 row:
 
 A click opens the row: each call with its code and the tail of its output, as code blocks with
 syntax colors and a copy button (a Bash command, the text of a Write, an Edit as a diff).
-`ctrl+o` opens or closes all of them.
+`ctrl+.` → `o` opens or closes all of them.
 
 ## Thoughts
 
@@ -79,7 +82,7 @@ The `thoughts` setting picks how they show:
   A click opens it.
 - `open`: every thought, in full.
 
-`ctrl+t` opens or closes all thoughts; with `hidden`, it shows them for this view.
+`ctrl+.` → `t` opens or closes all thoughts; with `hidden`, it shows them for this view.
 
 ## Questions
 
@@ -102,7 +105,7 @@ so a branch switch by an agent shows within 3 s.
 
 - `esc`: interrupt the running turns after 0.5 s (scrolled up: back to live first).
 - `esc esc`: back to the start screen. The thread keeps running.
-- `ctrl+p` (every screen): the menu. `n` in its **quick** tab: a new thread. Its **agents** tab shows the agents of the
+- `ctrl+p` (every screen): the menu, on the thread switcher (`ctrl+p` `enter`: the previous thread). `n` in its **quick** tab (`ctrl+p` `ctrl+p`): a new thread. Its **agents** tab shows the agents of the
   thread as cards by harness, adds and removes them; **threads**
   switches to another thread.
 - `>` **branch**: a copy of the thread, see [threads](/docs/concepts/threads/#branching).

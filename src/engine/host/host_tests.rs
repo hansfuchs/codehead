@@ -1,0 +1,114 @@
+use super::*;
+
+#[path = "host_flow_tests.rs"]
+mod host_flow_tests;
+
+#[path = "host_flow_check_tests.rs"]
+mod host_flow_check_tests;
+
+#[path = "host_child_tests.rs"]
+mod host_child_tests;
+
+#[path = "host_setup_tests.rs"]
+mod host_setup_tests;
+
+#[path = "host_stream_tests.rs"]
+mod host_stream_tests;
+
+#[path = "host_compact_tests.rs"]
+mod host_compact_tests;
+
+fn test_host(id: String, harness_tx: Sender<(String, Out)>) -> Host {
+    Host {
+        id,
+        exe: PathBuf::new(),
+        build: None,
+        build_checked: Instant::now(),
+        sessions: HashMap::new(),
+        asks: HashMap::new(),
+        gates: HashMap::new(),
+        harness_tx,
+        last: Instant::now(),
+        stopping: false,
+        subs: std::cell::RefCell::default(),
+        live: HashMap::new(),
+        turn_use: HashMap::new(),
+        setup_running: false,
+        queue: Vec::new(),
+        later: Vec::new(),
+        subagents: crate::engine::subagents::Tracker::default(),
+        sub_scan: Instant::now(),
+        held: Vec::new(),
+        kid: Kid::default(),
+        kids_at: Instant::now(),
+        told: HashMap::new(),
+        blocked: std::collections::HashSet::new(),
+        repeats: HashMap::new(),
+        watch: std::cell::RefCell::default(),
+        inputs: None,
+        resume: HashMap::new(),
+        models: HashMap::new(),
+    }
+}
+
+/// An agent's "done" while its checks are stale or red: logged and answered as not verified;
+/// "working": as it is.
+#[test]
+fn done_with_stale_checks_is_marked_not_verified() {
+    let thread = store::Thread::new("t", "task", Path::new("/tmp"), vec!["ada".into()]);
+
+    std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
+    thread.save().unwrap();
+    crate::engine::checks::ledger_update(&thread.id, |_| ());
+    let (htx, _harness_rx) = mpsc::channel();
+    let mut host = test_host(thread.id.clone(), htx);
+
+    let done = host
+        .cmd(&json!({"op": "status", "agent": "ada", "state": "done", "note": "all good"}))
+        .unwrap();
+    let working = host
+        .cmd(&json!({"op": "status", "agent": "ada", "state": "working", "note": ""}))
+        .unwrap();
+    let notes: Vec<String> = store::events(&thread.id)
+        .into_iter()
+        .filter_map(|event| match event.kind {
+            Kind::Status { note, .. } => Some(note),
+            _ => None,
+        })
+        .collect();
+
+    assert_eq!(done["unverified"], json!(["checks stale"]));
+    assert_eq!(working["unverified"], json!([]));
+    assert_eq!(notes[0], "all good · not verified: checks stale");
+}
+
+/// The same tool call 4 times in a row: 1 line for the owner; a different call starts anew.
+#[test]
+fn a_repeated_tool_call_is_named_once() {
+    let thread = store::Thread::new("t", "task", Path::new("/tmp"), vec!["ada".into()]);
+
+    std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
+    thread.save().unwrap();
+    let (htx, _harness_rx) = mpsc::channel();
+    let mut host = test_host(thread.id.clone(), htx);
+
+    let call = |id: &str, command: &str| {
+        Out::Event(Kind::Tool {
+            id: id.into(),
+            name: "Bash".into(),
+            input: json!({"command": command}),
+        })
+    };
+
+    for i in 0..5 {
+        host.harness("ada".into(), call(&format!("t{i}"), "ls"));
+    }
+
+    host.harness("ada".into(), call("t9", "pwd"));
+    let stuck = store::events(&thread.id)
+        .into_iter()
+        .filter(|event| matches!(&event.kind, Kind::Error { message } if message.contains("4 times in a row")))
+        .count();
+
+    assert_eq!(stuck, 1);
+}

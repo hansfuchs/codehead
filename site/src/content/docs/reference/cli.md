@@ -8,7 +8,10 @@ codehead
 codehead [-a agent[,agent…]] [-b branch] [-c] [-n] [title...]
 codehead --view <thread>
 codehead --cost <thread>
+codehead --tokens <thread>
 codehead ctl <thread> '<json>'
+codehead setup [--dry]
+codehead side-jobs [--check]
 codehead --version
 codehead --update
 ```
@@ -23,7 +26,10 @@ codehead --update
 | `title...` | prefills the title |
 | `--view <thread>` | the thread view of a thread (id or a unique prefix) |
 | `--cost <thread>` | the cost box of a thread, full screen |
+| `--tokens <thread>` | the token report of a thread, see [threads](/docs/concepts/threads/#token-report) |
 | `ctl <thread> '<json>'` | 1 command to a thread's host, see [threads](/docs/concepts/threads/#scripting) |
+| `setup [--dry]` | the setup wizard, full screen: harnesses, home repo, crew, a tutorial in a sandbox (scripted agents, 0 tokens; your threads, agents and settings stay untouched), next steps. `--dry`: every screen, 0 writes |
+| `side-jobs [--check]` | who runs each [side job](/docs/concepts/models/#side-jobs); `--check`: 1 small call per job in the current dir, exit 1 on a fail |
 | `-V`, `--version` | print the version |
 | `--update` | install the latest release with the install script |
 | `-h`, `--help` | full help, with every key |
@@ -40,7 +46,7 @@ agents' MCP server). codehead starts them; you do not need to.
 | `CODEHEAD_HOME` | data folder (default `~/.local/share/codehead`) |
 | `CODEHEAD_RUN` | socket folder (default `$XDG_RUNTIME_DIR/codehead`) |
 | `CODEHEAD_ACP_<NAME>` | the ACP command of harness NAME (`CODEHEAD_ACP_PI="npx pi-acp"`) |
-| `CODEHEAD_VSCODE` | VS Code binary for `ctrl+i` |
+| `CODEHEAD_VSCODE` | VS Code binary for the IDE (`e`, menu → IDE) |
 | `CODEHEAD_DRAFTS` | drafts folder (default `~/.cache/codehead/drafts`) |
 | `CODEHEAD_NO_UPDATE_CHECK` | `1`: no daily release check |
 | `CODEHEAD_KEYLOG` | `1`: log every key event to `~/.cache/codehead/keys.log` (what the terminal sends) |

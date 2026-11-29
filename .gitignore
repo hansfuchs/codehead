@@ -1,2 +1,16 @@
 /target
 /notes
+/lab/target
+
+# empty mount points (/dev/null) a sandboxed agent session leaves at the repo root
+/.bash_profile
+/.bashrc
+/.gitconfig
+/.gitmodules
+/.idea
+/.mcp.json
+/.profile
+/.ripgreprc
+/.vscode
+/.zprofile
+/.zshrc

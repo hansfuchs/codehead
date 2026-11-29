@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# codehead provider: Daytona (https://daytona.io). Untested: check `daytona --help` first.
+# Needs: the `daytona` CLI, logged in. SSH: Daytona's gateway, 1 token per sandbox.
+set -euo pipefail
+
+name="codehead-${THREAD_ID}"
+
+case "$OP" in
+  spawn)
+    if ! daytona sandbox info "$name" >/dev/null 2>&1; then
+      if [ -n "$SNAPSHOT" ]; then
+        daytona sandbox create --name "$name" --snapshot "codehead-$SNAPSHOT" >&2
+      else
+        daytona sandbox create --name "$name" --image "$IMAGE" >&2
+      fi
+    fi
+    daytona sandbox start "$name" >&2 || true
+    token="$(daytona sandbox ssh-access "$name" --expires 1440 --format json | jq -r .token)"
+    echo "${token}@ssh.app.daytona.io"
+    ;;
+  pause) daytona sandbox stop "$name" ;;
+  delete) daytona sandbox delete "$name" ;;
+  snapshot) daytona snapshot create "codehead-$SNAPSHOT" --sandbox "$name" ;;
+  *) echo "unknown OP $OP" >&2; exit 2 ;;
+esac

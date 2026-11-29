@@ -2,7 +2,8 @@
 """Fake harness for the demo recordings: plays scripted turns, 0 model calls.
 
 Run as `claude` (any args): Claude Code's stream-json protocol on stdin / stdout.
-Run under any other name (`codex-acp`, `opencode acp`, ...): the Agent Client Protocol.
+Run as `codex app-server`: the Codex app server protocol (JSON-RPC, item/* notifications).
+Run under any other name (`opencode acp`, `goose acp`, ...): the Agent Client Protocol.
 
 Script: $DEMO_SCRIPT, a JSON file {agent: {"model": ..., "turns": [turn, ...]}}. A turn is
 {"match": regex (optional), "steps": [step, ...], "usage": {...} (optional)}. Each prompt to
@@ -13,6 +14,9 @@ Steps:
   {"think": text}                                  a thought (reasoning summary)
   {"say": markdown, "cps": 260}                    text, streamed in chunks
   {"tool": name, "input": {...}, "output": text, "ok": true, "ms": 900, "ask": false}
+                                                   "host": {"tool": "git", "args": [..]} (Claude): the thread's
+                                                   host runs the call, its reply is the output
+                                                   "apply": true: an Edit / Write changes the file
   {"question": [questions], "ms": 400}             AskUserQuestion: waits on the owner
   {"send": {"to": [..], "message": text}}          codehead MCP send (delivered via ctl)
   {"status": {"state": .., "note": ..}}            codehead MCP set_status
@@ -28,6 +32,7 @@ import queue
 import random
 import re
 import subprocess
+import tempfile
 import sys
 import threading
 import time
@@ -37,6 +42,12 @@ AGENT = os.environ.get("CODEHEAD_AGENT", "agent")
 THREAD = os.environ.get("CODEHEAD_THREAD", "")
 SCRIPT = json.load(open(os.environ["DEMO_SCRIPT"])) if os.environ.get("DEMO_SCRIPT") else {}
 STATE = os.environ.get("DEMO_STATE", "/tmp")
+if not os.access(STATE, os.W_OK):
+    # codehead's sandbox: the home folder is read only. The state moves to the temp folder, 1 folder
+    # per demo world (the script file is new in each world)
+    made = os.stat(os.environ.get("DEMO_SCRIPT", __file__))
+    STATE = os.path.join(tempfile.gettempdir(), f"codehead-demo-{made.st_ino}-{made.st_mtime_ns}")
+    os.makedirs(STATE, exist_ok=True)
 ME = SCRIPT.get(AGENT, {})
 LOG = open(os.path.join(STATE, f"{AGENT}.log"), "a", buffering=1)
 
@@ -74,13 +85,28 @@ def next_turn(prompt):
     return {"steps": [{"say": "Done here. Nothing left on my side."}]}
 
 
-def ctl(op):
+def ctl(op, timeout=10):
     if not THREAD:
-        return
+        return None
     try:
-        subprocess.run(["codehead", "ctl", THREAD, json.dumps(op)], capture_output=True, timeout=10)
+        return subprocess.run(["codehead", "ctl", THREAD, json.dumps(op)], capture_output=True, text=True, timeout=timeout)
     except Exception as e:
         log("ctl", e)
+        return None
+
+
+def host_call(call):
+    """A git / gh call the thread's host runs for a sandboxed agent (`op: remote`), as the shim
+    in a real sandbox sends it: (output, ok). The host asks the owner first where its rules say so."""
+    done = ctl({"op": "remote", "agent": AGENT, "cwd": os.getcwd(), **call}, timeout=300)
+    try:
+        reply = json.loads(done.stdout.strip().splitlines()[-1])
+    except (AttributeError, IndexError, ValueError):
+        # the host's error (`the owner said no: ...`): `codehead ctl` prints it on stderr
+        return (done.stderr.strip() if done else "") or "codehead: 0 reply from the host", False
+    if not reply.get("ok"):
+        return "codehead: " + reply.get("error", "refused"), False
+    return (reply.get("stdout", "") + reply.get("stderr", "")).strip(), reply.get("code", 1) == 0
 
 
 def chunks(text, cps):
@@ -168,6 +194,8 @@ class Claude:
         self.sleep(ms / 1000)
         if callable(output):
             output = output(inp)
+        if isinstance(output, tuple):
+            output, ok = output
         emit({"type": "user", "parent_tool_use_id": None, "session_id": self.session,
               "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": tid, "is_error": not ok, "content": output}]}})
         self.ctx += len(output) // 4
@@ -211,7 +239,9 @@ class Claude:
                 self.sleep(pause)
             self.assistant([{"type": "text", "text": s["say"]}], grow=len(s["say"]) // 3)
         elif "tool" in s:
-            self.tool(s["tool"], s.get("input", {}), s.get("output", ""), s.get("ok", True), s.get("ms", 800), s.get("ask", False))
+            apply(s)
+            output = (lambda _inp: host_call(s["host"])) if "host" in s else s.get("output", "")
+            self.tool(s["tool"], s.get("input", {}), output, s.get("ok", True), s.get("ms", 800), s.get("ask", False))
         elif "question" in s:
             self.sleep(s.get("ms", 400) / 1000)
 
@@ -241,6 +271,24 @@ class Claude:
 
 class Failed(Exception):
     pass
+
+
+def apply(step):
+    """A step with `apply`: its Edit / Write changes the file for real (codehead's checks run
+    on the worktree after the turn)."""
+    if not step.get("apply"):
+        return
+    inp = step.get("input", {})
+    path = inp.get("file_path", "")
+    try:
+        if step["tool"] == "Write":
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            open(path, "w").write(inp.get("content", ""))
+        elif step["tool"] == "Edit":
+            text = open(path).read()
+            open(path, "w").write(text.replace(inp["old_string"], inp["new_string"], 1))
+    except OSError as e:
+        log("apply failed", path, e)
 
 
 # ---------------------------------------------------------------- ACP
@@ -340,6 +388,7 @@ class Acp:
                 self.sleep(pause)
             self.ctx += len(s["say"]) // 3
         elif "tool" in s:
+            apply(s)
             self.tool(s["tool"], s.get("input", {}), s.get("output", ""), s.get("ok", True), s.get("ms", 800), s.get("ask", False))
         elif "send" in s:
             inp = {"to": s["send"]["to"], "message": s["send"]["message"]}
@@ -374,10 +423,128 @@ class Acp:
                 "cachedReadTokens": u.get("cache_read", self.ctx), "cachedWriteTokens": 0, "totalTokens": self.ctx}}})
 
 
+# ---------------------------------------------------------------- Codex app server
+class Codex(Acp):
+    """`codex app-server`: JSON-RPC on stdio (src/engine/codex.rs). initialize → thread/start →
+    turn/start; a turn streams item/* notifications and ends with turn/completed."""
+
+    def __init__(self):
+        super().__init__()
+        self.tid = None
+        self.turn_id = None
+
+    def send(self, v):
+        emit(v)
+
+    def read(self):
+        for line in sys.stdin:
+            try:
+                v = json.loads(line)
+            except ValueError:
+                continue
+            m = v.get("method")
+            if m is None:
+                with self.cv:
+                    self.pending[v.get("id")] = v.get("result") or {}
+                    self.cv.notify_all()
+            elif m == "initialize":
+                self.send({"id": v["id"], "result": {"userAgent": "codex-demo"}})
+            elif m in ("thread/start", "thread/resume", "thread/fork"):
+                self.tid = v["params"].get("threadId") or "thr_" + uuid.uuid4().hex[:16]
+                self.send({"id": v["id"], "result": {"model": self.model, "thread": {"id": self.tid}}})
+            elif m == "turn/start":
+                text = " ".join(b.get("text", "") for b in v["params"].get("input", []))
+                self.turn_id = "turn_" + uuid.uuid4().hex[:12]
+                self.send({"id": v["id"], "result": {"turn": {"id": self.turn_id}}})
+                self.prompts.put((self.turn_id, text))
+            elif m == "turn/interrupt":
+                self.cancel.set()
+                self.send({"id": v["id"], "result": {}})
+                with self.cv:
+                    self.cv.notify_all()
+            elif "id" in v:
+                self.send({"id": v["id"], "result": {}})
+        os._exit(0)
+
+    def note(self, method, params):
+        self.send({"method": method, "params": params})
+
+    def item(self, name, inp):
+        """A scripted tool → an app server item (started)."""
+        iid = "item_" + uuid.uuid4().hex[:12]
+        if name in ("Edit", "Write"):
+            path = inp.get("file_path", "")
+            return {"type": "fileChange", "id": iid, "status": "inProgress", "changes": [{"path": path, "kind": {"type": "update"}, "diff": ""}]}
+        if name.startswith("mcp__"):
+            _, server, tool = name.split("__", 2)
+            return {"type": "mcpToolCall", "id": iid, "status": "inProgress", "server": server, "tool": tool, "arguments": inp}
+        cmd = inp.get("command") or {"Read": "cat", "Grep": "rg", "Glob": "ls"}.get(name, name) + " " + str(inp.get("file_path") or inp.get("pattern") or inp.get("path") or "")
+        return {"type": "commandExecution", "id": iid, "status": "inProgress", "command": cmd.strip(), "cwd": os.getcwd()}
+
+    def tool(self, name, inp, output, ok=True, ms=800, ask=False):
+        it = self.item(name, inp)
+        self.note("item/started", {"item": it, "threadId": self.tid, "turnId": self.turn_id})
+        if ask and it["type"] == "commandExecution":
+            r = self.request("item/commandExecution/requestApproval", {"itemId": it["id"], "threadId": self.tid, "turnId": self.turn_id, "command": it["command"], "cwd": it["cwd"]})
+            if r.get("decision") not in ("accept", "acceptForSession"):
+                self.note("item/completed", {"item": dict(it, status="declined")})
+                return
+        self.sleep(ms / 1000)
+        if callable(output):
+            output = output(inp)
+        done = dict(it, status="completed" if ok else "failed")
+        if it["type"] == "commandExecution":
+            done.update(exitCode=0 if ok else 1, aggregatedOutput=output)
+        elif it["type"] == "fileChange":
+            done["changes"] = [dict(done["changes"][0], diff=output)]
+        else:
+            done["result"] = {"content": [{"type": "text", "text": output}]}
+        self.note("item/completed", {"item": done})
+        self.ctx += len(output) // 4
+
+    def step(self, s):
+        if "think" in s:
+            self.sleep(s.get("ms", 600) / 1000)
+            self.note("item/completed", {"item": {"type": "reasoning", "id": "r_" + uuid.uuid4().hex[:8], "summary": [s["think"]], "content": []}})
+        elif "say" in s:
+            iid = "msg_" + uuid.uuid4().hex[:8]
+            for part, pause in chunks(s["say"], s.get("cps", 260)):
+                self.note("item/agentMessage/delta", {"itemId": iid, "delta": part})
+                self.sleep(pause)
+            self.note("item/completed", {"item": {"type": "agentMessage", "id": iid, "text": s["say"]}})
+            self.ctx += len(s["say"]) // 3
+        else:
+            super().step(s)
+
+    def run(self):
+        threading.Thread(target=self.read, daemon=True).start()
+        while True:
+            tid, text = self.prompts.get()
+            self.cancel.clear()
+            self.note("turn/started", {"turn": {"id": tid}})
+            t = next_turn(text)
+            status, error = "completed", None
+            t0 = time.time()
+            try:
+                self.sleep(t.get("delay", 0.8))
+                for s in t["steps"]:
+                    self.step(s)
+            except Cancelled:
+                status = "interrupted"
+            except Failed as f:
+                status, error = "failed", {"message": str(f)}
+            u = t.get("usage", {})
+            last = {"inputTokens": u.get("input", 2100) + self.ctx, "cachedInputTokens": self.ctx, "outputTokens": u.get("output", 1900), "totalTokens": self.ctx}
+            self.note("thread/tokenUsage/updated", {"tokenUsage": {"total": last, "last": last, "modelContextWindow": ME.get("window", 272000)}})
+            self.note("turn/completed", {"turn": {"id": tid, "status": status, "error": error, "durationMs": int((time.time() - t0) * 1000)}})
+
+
 if __name__ == "__main__":
     try:
         if os.path.basename(sys.argv[0]) == "claude":
             Claude().run()
+        elif os.path.basename(sys.argv[0]) == "codex" and "app-server" in sys.argv[1:]:
+            Codex().run()
         else:
             Acp().run()
     except BrokenPipeError:

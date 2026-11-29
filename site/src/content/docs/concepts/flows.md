@@ -3,14 +3,22 @@ title: Flows
 description: The steps an agent of a thread takes for a kind of task, with gates and loops.
 ---
 
-A **flow** is the order of steps for a kind of task: new feature, bug fix, refactor, ...
-A flow belongs to 1 agent of a thread: give an agent a flow, and it gets 1 step at a time. Two
-agents of a thread can run different flows (a builder on `new feature`, a reviewer on
-`code review`). Each step says what to do and when it is done. A **gate** holds the flow until
-you approve. A **loop** goes back until its condition holds.
+<!-- DRAFT 2026-11-28: copy by an agent, the owner rewrites it before a deploy -->
 
-codehead ships 10 flows: new feature, bug fix, bug investigation, refactor, concept,
-performance, migration / upgrade, incident / hotfix, code review, chore.
+A **flow** is the order of steps an agent of a thread takes, 1 step at a time. Each step says
+what to do and when it is done. A **gate** holds the flow until you approve. A **loop** goes
+back until its condition holds. A **check** is a command codehead runs after the step: codehead
+takes done from its exit code.
+
+Every new thread runs the **default pipeline**, 0 picking:
+
+```
+scrutinize → approach approval (gate) → implement → checks → peer review → address → checks → ship gate
+```
+
+**Kinds** only add steps to it: `bug fix` (reproduce + investigate before implement),
+`performance` (baseline before, measure after the checks), `refactor` (green checks before the
+change). Custom flows stay possible as repo files.
 
 ## Steps
 
@@ -31,6 +39,11 @@ Get a review of the full diff of this thread from another agent ...
 - `done`: the exit criteria the agent checks.
 - `needs`: `skill:<name>`, `mcp:<server>`, `harness:<name>`. The flow's agent lacks one: the
   thread shows a warning.
+- `check`: what codehead runs when the agent reports the step done: `checks` (every confirmed
+  command of `.codehead/checks.toml`), `tests`, `lint`, `types`, `format`, or a command
+  (`check = "just check"` works too). Pass: the next step. Fail: the failures go to the agent,
+  it fixes and reports again. 3 fails: the flow waits for you (1 more round, or move on: an
+  override, logged).
 - the text: `#shortcuts` expand when the step starts.
 
 A step that needs another agent says so in its text: `peer-review` has the agent ask a reviewer
@@ -63,8 +76,20 @@ text = "Update CHANGELOG.md"     # a one-off step
 ```
 
 Per step: `use` (a shared step) or `text` (a one-off), `id`, `label`, `note` (text for this
-flow after the step's text), `done`, `gate`, `loop`. A loop at its `max` waits for you: 1 more
-round, or move on.
+flow after the step's text), `done`, `check`, `gate`, `loop`. A loop at its `max` waits for
+you: 1 more round, or move on.
+
+A kind extends a flow; its steps go `before` / `after` a step of it (an id, else a step name),
+else at the end:
+
+```toml
+name = "bug fix"
+extends = "default"
+
+[[step]]
+use = "reproduce"
+before = "implement"
+```
 
 Roles are gone: a `role` / `roles` key of an older file gives a warning and has 0 effect; the
 next save drops it.
@@ -79,11 +104,12 @@ built-in                     in the codehead binary
 <repo>/.codehead/flows/      <slug>.toml    repo flows
 ```
 
-The last layer wins per name. `r` in the flows tab resets an edited built-in.
+The last layer wins per name. `r` in the flows editor resets an edited built-in.
 
-## The flows tab
+## The flows editor
 
-`F5` (alt+5). `←→` on the list: flows / steps. Every edit is saved at once.
+Settings (`F6`, alt+6) → the last sub-tab, **flows**. `←→` on the list: flows / steps. Every
+edit is saved at once.
 
 - flows: `n` new, `D` duplicate, `R` rename, `d d` delete, `m` user ↔ repo, `ctrl+f` filter,
   `r` read the files again, `ctrl+d ctrl+d` an edited built-in back to its default,
@@ -91,7 +117,7 @@ The last layer wins per name. `r` in the flows tab resets an edited built-in.
 - the rail: `a` add a step (type: a shared step, a new shared step, or a one-off), `enter`
   edit, `J` `K` move, `d d` remove, `g` gate, `o` gate outcome (`O` clears), `L` loop (`+`
   `-` its max), `s` save a one-off as a shared step.
-- the step editor: `tab` next field, `ctrl+g` gate, `ctrl+f` fork a shared step into a
+- the step editor: `↑↓` the fields, `ctrl+g` gate, `ctrl+f` fork a shared step into a
   one-off of this flow, `#` shortcuts, `ctrl+s` save, `esc` close (edits: `esc` again within 2 s
   drops them).
 - steps: usage count per step, `n` new, `enter` edit, `R` rename (flows follow), `d d`
@@ -99,15 +125,15 @@ The last layer wins per name. `r` in the flows tab resets an edited built-in.
 
 ## On a thread
 
-- new task: each agent card shows its flow under the effort row. `f` on a card: the flows
+- new task: each agent card shows its flow under the effort row. `ctrl+.` → flow on a card: the flows
   (`→` a flow's steps: start at a later step, `0` none). A flow picks the agent. The last flow of
   a repo is the lead's default for the next task. Each agent's step 1 goes to it with the task.
 - the thread view: the agent card of an agent with a flow shows its step below the effort
-  (`◆ 4/8 implement`; a wait: `⏸`, warnings: `!2`, a queued switch: `→ chore`). A click on that
-  line, or `ctrl+q` → an agent → `flow`, opens the agent's flow box (`> flow`: of the agent a
+  (`◆ 4/8 implement`; a wait: `⏸`, warnings: `!2`, a queued switch: `→ bug fix`). A click on that
+  line, or `tab` to the agents box → an agent → `flow`, opens the agent's flow box (`> flow`: of the agent a
   message goes to): its row (the flow, the step, the agent, a wait, warnings), the steps with
   their arcs, `enter` a step's text, `s` skip, `j` jump, `c` change the flow, `u` undo a
-  queued change, `e` edit it, `x x` remove it. The menu (`ctrl+p`) has the same per agent.
+  queued change, `e` edit it, `d d` remove it. The menu (`ctrl+p`) has the same per agent.
 - the stream: 0 flow lines. The agent card shows the step.
 - a wait: the card says `⏸`, the flow box's row `⏸ … answer below`. The wait is a question in
   the picker under the stream, after the agents' questions. It never takes the keys: write in
@@ -119,9 +145,9 @@ The last layer wins per name. `r` in the flows tab resets an edited built-in.
   - `reply`: the prompt's text as a message, the wait stays.
 - change the flow: `switch now` stops the agent's running turn at its next tool boundary and
   starts the new flow at the step you pick; `after current flow` queues it.
-- an agent leaves: its flow ends. An agent replaced (`ctrl+q` → `replace with`): the new agent
+- an agent leaves: its flow ends. An agent replaced (agents box → `replace with`): the new agent
   takes the flow over, the current step again with its 1st message.
 
-An agent reports a step of its flow done with `flow_step` (codehead MCP); codehead hands it its
+An agent reports a step of its flow done with `flow` op step (codehead MCP); codehead hands it its
 next step, or holds the flow at a gate. An agent on autopilot can pass a gate itself
-(`pass_gate`); the thread marks it. An agent can propose another flow with `flow_suggest`.
+(`pass_gate`); the thread marks it. An agent can propose another flow with `flow` op suggest.

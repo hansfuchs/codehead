@@ -1,0 +1,16 @@
+# The ASCII lab: its own crate, outside codehead's package. 0 CI, 0 git hook, 0 tidy:
+# `cargo fmt`, `cargo clippy` and `cargo test` of the repo root do not see it.
+[package]
+name = "lab"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+ratatui = "0.30"
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[profile.release]
+debug = false

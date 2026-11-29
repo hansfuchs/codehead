@@ -2,8 +2,11 @@
 label: the loop
 order: 1
 font: 19
-caption: The diff left, the chat right. EVA heads the wrong way: esc, 1 sentence, back on track. Migration first: 1 line comment, fixed, marked read.
+caption: 1 comment on a line, EVA changes it, codehead runs the tests: red. The ship gate holds, the red check goes back to EVA, the row turns green.
 ctx: EVA=64000
+sandbox: off
+poster: gate
+still: review=green; review-phone=green 345,80,800,820
 ---
 
 # seed 7c2e91 · Stop the 410 retry storm
@@ -11,40 +14,17 @@ agents EVA · branch fix/stop-the-410-retry-storm · age 1800 · span 300
 
 ## owner · use task
 ## EVA · use analysis
+## owner · use followup
+## EVA · use fix
 
 # live
-
-## EVA · name wrong · when Go ahead · delay 1.0
-
-### think
-Fastest fix: keep retrying, just slower. A 24 h cap with a longer backoff stops the storm.
-
-### say
-Plan: keep retrying 410 too, with a longer backoff (base 60 s) and a 24 h cap. Editing `retry.rs`.
-
-### edit src/webhook/retry.rs · 12s
-```old
-pub fn verdict(status: u16, attempt: u32, b: &Backoff) -> Verdict {
-    // every non-2xx status retries
-    Verdict::Retry(b.base_ms * (b.factor as u64).pow(attempt))
-}
-```
-```new
-pub fn verdict(status: u16, attempt: u32, b: &Backoff) -> Verdict {
-    // every non-2xx status retries, slower, for 24 h at most
-    let delay = 60_000 * (b.factor as u64).pow(attempt);
-    if delay > 24 * 3_600_000 { Verdict::GiveUp } else { Verdict::Retry(delay) }
-}
-```
-
-## EVA · use fix · when gone
 
 ## EVA · name line-fix · when 0009 · cost 0.21 · delay 0.8
 
 ### think
-A free-text reason can't be queried. An enum type in the migration, the sender writes it.
+A free-text reason can't be queried. An enum type in the migration.
 
-### edit migrations/0009_endpoint_disabled.sql
+### edit migrations/0009_endpoint_disabled.sql · real
 ```old
 alter table webhook_endpoints add column disabled_reason text;
 ```
@@ -53,41 +33,49 @@ create type endpoint_disabled_reason as enum ('gone', 'manual');
 alter table webhook_endpoints add column disabled_reason endpoint_disabled_reason;
 ```
 
-### bash Migrate a scratch database, run the tests · 4.2s
-```sh
-sqlx migrate run --database-url "$SCRATCH_URL" && cargo test 2>&1 | grep -c '^test result: ok'
+### say
+Done: `disabled_reason` is an enum now (`gone`, `manual`).
+
+## EVA · name red-fix · when green · cost 0.34 · delay 0.8
+
+### think
+codehead's test run is red: the sender still binds a string to the enum column. A Rust enum for it, 1 test.
+
+### edit src/webhook/sender.rs · real
+```old
+        .bind("gone")
 ```
+```new
+        .bind(DisableReason::Gone)
 ```
-Applied 9/migrate endpoint disabled (12.4ms)
-3
+
+### edit tests/webhook_retry.rs · real
+```old
+// 5 tests: 410, 5xx + 429, timeouts, other 4xx, the 30 min cap
+```
+```new
+// 5 tests: 410, 5xx + 429, timeouts, other 4xx, the 30 min cap
+// + the reason is an enum: `gone` round-trips through the column
 ```
 
 ### say
-Done: `disabled_reason` is an enum now (`gone`, `manual`). Migration applies on a scratch database, all 3 test suites pass.
+Fixed the cause: the sender binds `DisableReason::Gone`, 1 new test for the round trip.
 
 # keys
 
 ```keys
-wait 'Go ahead\?'
-sleep 1.5
-type "Go ahead."
-sleep 0.4
-key ctrl+enter
-# the wrong plan streams in: stop it mid-edit
-wait 'longer backoff' 40
-sleep 2.2
-key esc
+wait 'Want it\?'
 sleep 1.2
-type "No: 410 means gone. Disable the endpoint, don't retry it. Tests first."
-sleep 0.5
-key ctrl+enter
-wait 'Want it\?' 150
-sleep 2
-shot fixed
 # wide: the changes left, the chat right. esc (0 agents at work) gives the keys to the changes
 key esc
+sleep 0.6
+# the branch's commits: the panel's "all changes" row (the default view: uncommitted only)
+click 'all changes'
 sleep 1.5
-shot changes
+shot review
+# the keys to the review: a click on the migration's box head
+click 'migrations/0009_endpoint_disabled\.sql'
+sleep 0.8
 type "n"
 sleep 0.6
 key down 3 0.25
@@ -98,12 +86,44 @@ type "c"
 sleep 0.8
 type "an enum, not free text: we will filter on it"
 sleep 0.5
+shot comment
 key ctrl+enter
 sleep 0.8
 key ctrl+enter
 wait 'is an enum now' 60
-sleep 1.5
-type "r"
+# codehead runs the repo's checks on the new tree
+wait 'tests . 1/45' 60
+sleep 2.5
+shot red
+# ship: the gate holds (red tests, unread files)
+click 'UNPUSHED'
+sleep 0.5
+key ctrl+.
+sleep 1.2
+shot menu
+type "p"
+sleep 0.8
+key enter
+sleep 3
+shot gate
+key esc
+sleep 0.6
+click 'message the thread'
+sleep 0.4
+type "make it green"
+sleep 0.5
+key ctrl+enter
+wait 'Fixed the cause' 60
+wait 'tests . 46' 60
+# the branch's tests on the base: red there = they reproduce the bug
+wait 'deps . · repro' 60
+sleep 2.5
+shot green
+key esc
+sleep 0.5
+click 'migrations/0009_endpoint_disabled\.sql ─'
+sleep 0.8
+type "v"
 sleep 2.5
 shot end
 ```

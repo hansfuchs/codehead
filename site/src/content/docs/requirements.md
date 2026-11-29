@@ -3,16 +3,18 @@ title: Requirements
 description: What codehead needs on your machine.
 ---
 
+<!-- DRAFT 2026-11-28: copy by an agent, the owner rewrites it before a deploy -->
+
 ## A harness
 
 codehead's agents run on a **harness**: a coding agent's own CLI. Install at least 1, log it
-in once, and keep it on your `PATH`. Claude Code runs as `claude -p` (stream-json); every
-other harness runs over the [Agent Client Protocol](https://agentclientprotocol.com).
+in once, and keep it on your `PATH`. Claude Code runs as `claude -p` (stream-json), Codex as
+`codex app-server`; every other harness runs over the [Agent Client Protocol](https://agentclientprotocol.com).
 
 | Harness | Name | codehead runs | Install |
 | --- | --- | --- | --- |
 | Claude Code | `claude` | `claude -p` (stream-json) | `curl -fsSL https://claude.ai/install.sh \| bash` |
-| Codex | `codex` | `codex-acp` | `npm i -g @openai/codex @zed-industries/codex-acp` |
+| Codex | `codex` | `codex app-server` | `npm i -g @openai/codex` |
 | OpenCode | `opencode` | `opencode acp` | `npm i -g opencode-ai` |
 | Goose | `goose` | `goose acp` | [goose-docs.ai](https://goose-docs.ai/docs/getting-started/installation/) |
 | Cursor | `cursor` | `cursor-agent acp` | `curl https://cursor.com/install -fsS \| bash` |
@@ -36,17 +38,44 @@ is installed and the command codehead runs.
 - **Terminal**: true color. The kitty keyboard protocol (kitty, Ghostty, WezTerm, foot, …)
   enables ⌘ shortcuts, `ctrl+enter` and undo / redo keys.
 
+## Sandbox
+
+Every agent's harness runs in an OS sandbox (setting `sandbox = "os"`, the default):
+
+- **Linux**: `bwrap` ([bubblewrap](https://github.com/containers/bubblewrap)), with
+  unprivileged user namespaces on (the default of most distros). `apt install bubblewrap`,
+  `dnf install bubblewrap`, `pacman -S bubblewrap`.
+- **macOS**: Seatbelt (`/usr/bin/sandbox-exec`), part of the OS.
+- **socat** (Linux, optional): Claude Code's own sandbox needs it. With it, Claude Code's
+  sandbox runs inside codehead's as a 2nd layer; without it, only codehead's.
+
+0 sandbox on the machine: the agents run, and every agent card shows `⚠ unsandboxed` in
+yellow. See [Agents → Sandbox](/docs/concepts/agents/#sandbox).
+
 ## Optional
+
+`codehead tools` prints which of these it found, and 1 install line per missing one. The
+install script installs none by default; `codehead setup` asks, and
+`codehead tools install` (the script's `--with-extras`) installs portless, yazi, gitleaks,
+osv-scanner and hyperfine: the ones that need 0 root ([installation](/docs/installation/#tools)).
+A missing tool shows as a `system` notification (`ctrl+n`).
 
 - **Clipboard** (Linux): `wl-clipboard` on Wayland, `xclip` or `xsel` on X11.
 - **Editor**: `$VISUAL` or `$EDITOR` (default `nvim`, else `vi`), to edit notes.
-- **IDE**: VS Code, VSCodium, Cursor, Zed or a JetBrains IDE (setting `editor`), for `ctrl+i` and
-  the changes view `o`.
-- **portless** (Node 24+): dev server URLs per worktree; the install script installs it (`npm -g`)
-  and runs `portless trust` once (its local CA in the OS trust store; may ask for your password).
-- **yazi**: the file browser (`ctrl+y`, files view `y`); the install script installs it (brew,
-  else `cargo binstall`).
-- **claude** (Claude Code), logged in: the changes view order (`rank`), the reviewer (`review`),
-  commit message drafts and `> handoff`, also when the agents run on other harnesses.
+- **IDE**: VS Code, VSCodium, Cursor, Zed or a JetBrains IDE (setting `editor`), for `e` (changes,
+  files view) and menu → IDE on the worktree.
+- **portless** (Node 24+): dev server URLs per worktree. `npm install -g portless`. `portless trust`
+  (its local CA in the OS trust store; may ask for your password) is your call: `codehead setup`
+  asks, `codehead tools trust` runs it later. Without it, browsers warn on `https://*.localhost`.
+- **yazi**: the file browser (menu → yazi, files view `ctrl+.`).
+- **gitleaks**, **osv-scanner**: the ledger's secrets and deps checks. Missing: the check is skipped.
+- **hyperfine** (≥ 1.19): the benches, base vs branch. Missing: the bench is skipped.
+- **rtk**: filters tool output (tests, git, ls, …) before it reaches an agent's context: fewer
+  tokens per tool call. Run `rtk init` per harness (`-g`, `--codex`, `--opencode`,
+  `--agent cursor`, …); codehead calls the `rtk` binary, never bundles
+  it. Kimi: rtk writes the project's `AGENTS.md`, so run `rtk init --agent kimi` per project. Install: [rtk-ai/rtk](https://github.com/rtk-ai/rtk).
+- **curl**: side jobs on an OpenAI-compatible server (`api:` settings, see [models](/docs/concepts/models/)).
+  Side jobs (classifier, reviewer, commit drafts, `> handoff`, workers) need 0 extra CLI: they
+  run on the default agent's harness, or on Ollama, LM Studio, vLLM or llama.cpp.
 - **gh**, logged in: pull requests and CI in the changes view (`O`, `F`, `M`); the install
   script checks each release's build provenance with it too.

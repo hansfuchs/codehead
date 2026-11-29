@@ -1,0 +1,35 @@
+name = "default"
+description = "scrutinize, gate, implement, checks, peer review, address, checks, ship gate"
+
+[[step]]
+id = "scrutinize"
+use = "scrutinize-task"
+
+[[step]]
+use = "owner-gate"
+label = "approach approval"
+gate = { changes = "scrutinize" }
+
+[[step]]
+id = "implement"
+use = "implement"
+
+[[step]]
+id = "checks"
+use = "checks"
+
+[[step]]
+id = "review"
+use = "peer-review"
+
+[[step]]
+use = "address-review"
+loop = { to = "review", until = "the reviewer reports 0 findings of severity medium or higher", max = 3 }
+
+[[step]]
+id = "final-checks"
+use = "checks"
+label = "checks again"
+
+[[step]]
+use = "ship-gate"

@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# codehead provider: Fly Sprites (https://sprites.dev). Untested: check `sprite --help` first.
+# A sprite sleeps when idle and keeps its disk: pause is a no-op, snapshot a checkpoint.
+# SSH: sshd in the sprite, the `sprite proxy` command as ProxyCommand.
+set -euo pipefail
+
+name="codehead-${THREAD_ID}"
+
+case "$OP" in
+  spawn)
+    if ! sprite list | grep -qx "$name"; then
+      sprite create "$name" >&2
+      if [ -n "$SNAPSHOT" ]; then
+        sprite restore "$name" "codehead-$SNAPSHOT" >&2 || true
+      fi
+    fi
+    sprite exec -s "$name" -- sh -c 'pgrep sshd >/dev/null || sudo /usr/sbin/sshd' >&2
+    printf '{"target": "sprite@%s", "options": ["ProxyCommand=sprite proxy -s %s 22 --stdio"]}\n' "$name" "$name"
+    ;;
+  pause) exit 0 ;;
+  delete) sprite destroy "$name" --force ;;
+  snapshot) sprite checkpoint create -s "$name" "codehead-$SNAPSHOT" ;;
+  *) echo "unknown OP $OP" >&2; exit 2 ;;
+esac

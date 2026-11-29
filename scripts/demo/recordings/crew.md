@@ -1,9 +1,12 @@
 ---
 label: the crew
+sandbox: off
 order: 3
 font: 24
-caption: EVA asks HAL for a review. HAL joins on Codex, blocks on 1 line, EVA fixes it, HAL approves. The owner writes 1 line.
+caption: EVA asks HAL for a review: HAL blocks on 1 line, EVA fixes it, HAL approves.
 ctx: EVA=82000, HAL=24000
+poster: crew
+still: crew=crew; crew-agents=crew 0,488,735,545; crew-chat=crew 750,160,1160,580
 ---
 
 # seed 7c2e91 · Stop the 410 retry storm
@@ -31,4 +34,5 @@ sleep 0.5
 key ctrl+enter
 wait 'Approved from my side' 150
 sleep 3
+shot crew
 ```

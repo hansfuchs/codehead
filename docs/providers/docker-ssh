@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# codehead provider: a local Docker container with sshd. Tests the contract on 1 machine.
+# Needs: docker; an image with sshd, git, codehead and your public key (IMAGE, or
+# CODEHEAD_DOCKER_SSH_IMAGE).
+set -euo pipefail
+
+name="codehead-${THREAD_ID}"
+image="${CODEHEAD_DOCKER_SSH_IMAGE:-$IMAGE}"
+
+case "$OP" in
+  spawn)
+    if [ -n "$SNAPSHOT" ] && docker image inspect "codehead-snap:$SNAPSHOT" >/dev/null 2>&1; then
+      image="codehead-snap:$SNAPSHOT"
+    fi
+    if docker inspect "$name" >/dev/null 2>&1; then
+      docker start "$name" >/dev/null
+    else
+      docker run -d --name "$name" -p 127.0.0.1::22 "$image" /usr/sbin/sshd -D >/dev/null
+    fi
+    port="$(docker port "$name" 22/tcp | head -n1 | sed 's/.*://')"
+    echo "${CODEHEAD_DOCKER_SSH_USER:-dev}@127.0.0.1:$port"
+    ;;
+  pause) docker stop "$name" >/dev/null ;;
+  delete) docker rm -f "$name" >/dev/null ;;
+  snapshot) docker commit "$name" "codehead-snap:$SNAPSHOT" >/dev/null ;;
+  *) echo "unknown OP $OP" >&2; exit 2 ;;
+esac

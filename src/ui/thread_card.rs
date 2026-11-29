@@ -1,0 +1,296 @@
+pub(crate) use crate::domain::thread_card::{Card, filter, load, mark_seen, mark_seen_now};
+use crate::ui::theme;
+use ratatui::style::Modifier;
+use ratatui::text::{Line, Span};
+use ratatui::widgets::{Paragraph, Widget};
+/// "3m ago"-style age of unix ms AT.
+pub(crate) fn ago(at: u64) -> String {
+    if at == 0 {
+        return String::new();
+    }
+
+    crate::domain::notes::ago(std::time::UNIX_EPOCH + std::time::Duration::from_millis(at))
+}
+
+/// Working wave frames (as the agent header), 1 per `WAVE_MS`.
+pub(crate) const WAVE: [&str; 4] = ["░▒▓", "▒▓▒", "▓▒░", "▒░▒"];
+pub(crate) const WAVE_MS: u128 = 150;
+
+/// Rows of a row: an empty row (the gap to the row above), title, status.
+pub(crate) const CARD_H: u16 = 3;
+
+/// Rows of card C: `CARD_H`, +1 for its projects line.
+pub(crate) fn card_h(card: &Card) -> u16 {
+    CARD_H + u16::from(!card.projects.is_empty())
+}
+
+/// S cut to W display columns (… at the cut).
+pub(crate) fn fit(text: &str, width: usize) -> String {
+    use unicode_width::UnicodeWidthChar;
+
+    if unicode_width::UnicodeWidthStr::width(text) <= width {
+        return text.to_string();
+    }
+
+    let mut out = String::new();
+    let mut used = 0;
+
+    for character in text.chars() {
+        let cw = character.width().unwrap_or(0);
+
+        if used + cw + 1 > width {
+            break;
+        }
+
+        out.push(character);
+        used += cw;
+    }
+
+    out.push('…');
+
+    out
+}
+
+/// CARD as a row in AREA: an empty row on top, then title, projects, status. 0 borders, 0 rules:
+/// the empty row parts 2 threads.
+pub(crate) fn draw_card(
+    buf: &mut ratatui::buffer::Buffer,
+    area: ratatui::layout::Rect,
+    card: &Card,
+    look: Look,
+    tick: usize,
+) {
+    let Look { cursor, here, age } = look;
+    let cur = cursor == Cursor::On;
+
+    if area.width < 6 || area.height < CARD_H {
+        return;
+    }
+
+    let body = ratatui::layout::Rect {
+        x: area.x + 2,
+        y: area.y + 1,
+        width: area.width.saturating_sub(3),
+        height: area.height - 1,
+    };
+    let width = body.width as usize;
+
+    // the unread dot: right of the title, on its row
+    let title_width = if card.unread { width.saturating_sub(2) } else { width };
+
+    let title_st = if card.unread || cur {
+        theme::bold()
+    } else {
+        theme::text()
+    };
+
+    let mut status = card_status(card, tick);
+
+    append_leftover(card, &mut status);
+
+    if age {
+        append_age(card, width, &mut status);
+    }
+
+    let mut lines = vec![title_line(card, title_width, title_st)];
+
+    // the projects: own line, below the title, above the status line
+    if !card.projects.is_empty() {
+        lines.push(Line::from(Span::styled(
+            fit(&card.projects.join(" · "), width),
+            theme::muted(),
+        )));
+    }
+
+    lines.push(Line::from(status));
+    Paragraph::new(lines).style(theme::text()).render(body, buf);
+
+    if card.unread {
+        buf.set_string(
+            area.right().saturating_sub(2),
+            area.y + 1,
+            "●",
+            theme::fg(theme::pal().info()).add_modifier(Modifier::BOLD),
+        );
+    }
+
+    if here {
+        here_fill(buf, area);
+    }
+
+    // the row on the accent keeps its full width: there the bold title alone marks the cursor
+    if cur && !here {
+        cursor_edge(buf, area);
+    }
+}
+
+/// The open thread's row: its rows (not the gap above) on the accent, the text on it readable.
+fn here_fill(buf: &mut ratatui::buffer::Buffer, area: ratatui::layout::Rect) {
+    let cells = (area.y + 1..area.bottom()).flat_map(|y| (area.x..area.right()).map(move |x| (x, y)));
+
+    for at in cells {
+        if let Some(cell) = buf.cell_mut(at) {
+            cell.set_bg(theme::pal().accent).set_fg(theme::pal().on_accent);
+        }
+    }
+}
+
+/// The title, and right of it `✎ unsent`: a message waits in the thread's prompt.
+fn title_line(card: &Card, width: usize, style: ratatui::style::Style) -> Line<'static> {
+    let tag = "✎ unsent";
+    let tag_width = tag.chars().count();
+
+    if !card.draft || width < tag_width + 8 {
+        return Line::from(Span::styled(fit(&card.name(), width), style));
+    }
+
+    let title = fit(&card.name(), width - tag_width - 1);
+    let gap = width - tag_width - unicode_width::UnicodeWidthStr::width(title.as_str());
+
+    Line::from(vec![
+        Span::styled(title, style),
+        Span::raw(" ".repeat(gap)),
+        Span::styled(tag, theme::fg(theme::pal().caution()).add_modifier(Modifier::BOLD)),
+    ])
+}
+
+/// The cursor's row: its far left column on the accent (a solid bar).
+fn cursor_edge(buf: &mut ratatui::buffer::Buffer, area: ratatui::layout::Rect) {
+    for y in area.y + 1..area.bottom() {
+        if let Some(cell) = buf.cell_mut((area.x, y)) {
+            cell.set_symbol(" ").set_bg(theme::pal().accent);
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "thread_card_tests.rs"]
+mod tests;
+
+#[cfg(test)]
+use crate::domain::thread_card::has_draft;
+
+#[derive(Clone, Copy)]
+pub(crate) struct Look {
+    pub cursor: Cursor,
+    pub here: bool,
+    pub age: bool,
+}
+
+/// Where the list's cursor is, seen from a row.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Cursor {
+    /// On another row, or the list has 0 keys.
+    Off,
+    /// On this row: accent bar, bold title.
+    On,
+}
+
+fn card_status(card: &Card, tick: usize) -> Vec<Span<'static>> {
+    let open = card.land.as_ref().filter(|land| land.open());
+
+    if card.archived() {
+        archived_status(card)
+    } else if let Some(ship) =
+        crate::domain::ship_status::get(&card.id).filter(crate::domain::ship_status::Status::running)
+    {
+        vec![
+            Span::styled(
+                format!("{} ", WAVE[tick % WAVE.len()]),
+                theme::fg(theme::pal().progress()),
+            ),
+            Span::styled(ship.summary(), theme::muted()),
+        ]
+    } else if card.agents.blocked {
+        vec![Span::styled("? blocked", theme::fg(theme::pal().attention()))]
+    } else if card.agents.busy {
+        let word = if card.agents.monitoring {
+            "monitoring…"
+        } else {
+            "working…"
+        };
+
+        vec![
+            Span::styled(
+                format!("{} ", WAVE[tick % WAVE.len()]),
+                theme::fg(theme::pal().progress()),
+            ),
+            Span::styled(word, theme::muted()),
+        ]
+    } else if card.completion.review {
+        vec![Span::styled("▷ step to review", theme::fg(theme::pal().info()))]
+    } else if let Some(land) = open {
+        vec![Span::styled(
+            format!("◇ {}", land.badge()),
+            theme::fg(theme::pal().caution()),
+        )]
+    } else if let Some(land) = card.land.as_ref().filter(|_| card.shipped()) {
+        let style = if *land == crate::domain::landed::Land::Landed {
+            theme::fg(theme::pal().success())
+        } else {
+            theme::muted()
+        };
+
+        vec![Span::styled(format!("⇲ {}", land.badge()), style)]
+    } else if card.stale(crate::engine::now_ms()) {
+        stale_status(card)
+    } else if card.agents.live == 0 {
+        vec![Span::styled("◦ ended", theme::muted())]
+    } else {
+        vec![Span::styled("◦ idle", theme::muted())]
+    }
+}
+
+/// `· 2 processes left`: what its ended agents left running.
+fn append_leftover(card: &Card, status: &mut Vec<Span<'static>>) {
+    let noun = if card.leftover == 1 { "process" } else { "processes" };
+
+    if card.leftover > 0 && !card.archived() {
+        status.push(Span::styled(
+            format!(" · {} {noun} left", card.leftover),
+            theme::fg(theme::pal().caution()),
+        ));
+    }
+}
+
+fn append_age(card: &Card, width: usize, status: &mut Vec<Span<'static>>) {
+    let used: usize = status.iter().map(ratatui::prelude::Span::width).sum();
+    let tail = [ago(card.activity), card.branch.clone()]
+        .into_iter()
+        .filter(|text| !text.is_empty())
+        .collect::<Vec<_>>()
+        .join(" · ");
+
+    if !tail.is_empty() && used + 3 < width {
+        status.push(Span::styled(fit(&format!(" · {tail}"), width - used), theme::muted()));
+    }
+}
+
+fn archived_status(card: &Card) -> Vec<Span<'static>> {
+    let open = card.land.as_ref().filter(|land| land.open());
+    let mut spans = vec![Span::styled("▣ archived", theme::muted())];
+
+    if let Some(land) = open {
+        spans.push(Span::styled(
+            format!(" · ◇ {}", land.badge()),
+            theme::fg(theme::pal().caution()),
+        ));
+    }
+
+    spans
+}
+
+fn stale_status(card: &Card) -> Vec<Span<'static>> {
+    let days = crate::domain::landed::archive_in_days(card.activity, crate::engine::now_ms());
+
+    let what = if card.land == Some(crate::domain::landed::Land::Main) {
+        "on main"
+    } else {
+        "0 code"
+    };
+
+    vec![Span::styled(
+        format!("◌ {what} · auto-archive in {days}d"),
+        theme::fg(theme::pal().caution()),
+    )]
+}

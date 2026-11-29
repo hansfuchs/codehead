@@ -1,0 +1,252 @@
+//! The host runs the git and gh calls of its sandboxed agents that need the owner's keys
+//! (`infra::shim_forward`): outside the sandbox, after checks. The cwd: a checkout of the
+//! thread. git: push / fetch / pull / ls-remote only to a configured remote, 0 options that
+//! run a program, 0 hooks (the agent writes the worktree's hook files); config / remote: reads
+//! and safe keys at once, the rest after the owner's yes (`engine::repo_config`). gh: the
+//! commands of `shim_forward::GH`, `gh api` only to read.
+
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use serde_json::{Value, json};
+
+/// A call's deadline: under the shim's 15 min wait for the reply.
+const CALL_MAX: std::time::Duration = std::time::Duration::from_mins(14);
+
+/// git subcommands that reach a remote.
+const REMOTE_CALLS: [&str; 4] = ["push", "fetch", "pull", "ls-remote"];
+
+use crate::infra::git::{AGENT_GUARDS, agent_guard_args};
+
+use super::repo_config::Gate;
+
+/// The reply to REQUEST (`op: remote`) of a sandboxed agent of thread THREAD. ASK: the owner's
+/// answer to a call that waits for it (the call, why); it blocks until then.
+pub(crate) fn run(thread: &str, request: &Value, ask: &dyn Fn(&Call, &str) -> bool) -> Value {
+    let result = checked(thread, request).and_then(|call| {
+        if let Gate::Ask(why) = &call.gate
+            && !ask(&call, why)
+        {
+            return Err(format!("the owner said no: {}", call.command_line()));
+        }
+
+        // on a remote thread's box: the owner's keys are on the relay's machine
+        if crate::engine::remote::on_box()
+            && let Some(reply) = crate::engine::remote::forward_call(thread, &call)
+        {
+            return Ok(reply);
+        }
+
+        call.run()
+    });
+
+    match result {
+        Ok(reply) => reply,
+        Err(error) => json!({"ok": false, "error": error}),
+    }
+}
+
+/// 1 checked call.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Call {
+    pub tool: String,
+    pub args: Vec<String>,
+    pub cwd: PathBuf,
+    pub agent: String,
+    pub gate: Gate,
+}
+
+fn checked(thread: &str, request: &Value) -> Result<Call, String> {
+    let stored = super::store::load(thread).ok_or_else(|| format!("thread {thread} gone"))?;
+    let checkouts: Vec<PathBuf> = stored
+        .all_checkouts()
+        .into_iter()
+        .map(|checkout| PathBuf::from(checkout.dir))
+        .collect();
+
+    check(request, &checkouts, &remotes)
+}
+
+/// REQUEST as a call: Err(why) when it leaves CHECKOUTS or does more than reach a remote.
+/// REMOTES: the configured remotes of a dir.
+pub(crate) fn check(
+    request: &Value,
+    checkouts: &[PathBuf],
+    remotes: &dyn Fn(&Path) -> Vec<String>,
+) -> Result<Call, String> {
+    let text = |key: &str| request[key].as_str().unwrap_or_default().to_string();
+    let args: Vec<String> = request["args"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|arg| arg.as_str().map(String::from))
+        .collect();
+    let cwd = Path::new(&text("cwd"))
+        .canonicalize()
+        .map_err(|error| format!("cwd: {error}"))?;
+
+    // the call runs at the checkout's root, never in the agent's cwd: a nested repo there (its
+    // own `.git`, its config naming programs) would be the repo git uses
+    let Some(cwd) = checkouts
+        .iter()
+        .filter_map(|dir| dir.canonicalize().ok())
+        .filter(|dir| cwd.starts_with(dir))
+        .max_by_key(|dir| dir.components().count())
+    else {
+        return Err(format!("{}: not a checkout of this thread", cwd.display()));
+    };
+
+    let tool = text("tool");
+
+    let gate = match (tool.as_str(), args.first().map(String::as_str)) {
+        ("git", Some("config" | "remote")) => super::repo_config::gate(&args)?,
+        ("git", _) => check_git(&args, &remotes(&cwd), &|sub| effective_remote(&cwd, sub)).map(|()| Gate::Run)?,
+        ("gh", _) => check_gh(&args, github_repo(&cwd).as_deref()).map(|()| Gate::Run)?,
+        (other, _) => return Err(format!("{other}: not run by the host")),
+    };
+
+    Ok(Call {
+        tool,
+        args,
+        cwd,
+        agent: text("agent"),
+        gate,
+    })
+}
+
+/// ARGS of git: a remote subcommand first, its options in full from an allowlist
+/// (`remote_rules`), a remote of REMOTES: the one named, else the one git takes (DEFAULT of the
+/// subcommand: `branch.<b>.pushRemote`, `branch.<b>.remote`, `origin`).
+pub(crate) fn check_git(args: &[String], remotes: &[String], default: &dyn Fn(&str) -> String) -> Result<(), String> {
+    let Some((sub, rest)) = args.split_first() else {
+        return Err("git: 0 subcommand".into());
+    };
+
+    if !REMOTE_CALLS.contains(&sub.as_str()) {
+        return Err(format!(
+            "git {sub}: not run by the host (options before the subcommand neither)"
+        ));
+    }
+
+    let remote = super::remote_rules::git_operand(sub, rest)?.unwrap_or_else(|| default(sub));
+
+    if remotes.contains(&remote) {
+        return Ok(());
+    }
+
+    Err(format!(
+        "git {sub} {remote}: only a configured remote ({})",
+        remotes.join(", ")
+    ))
+}
+
+/// ARGS of gh: a command and action of `remote_rules`, 0 flag that reads a host file, sends
+/// elsewhere or (gh api) writes.
+pub(crate) fn check_gh(args: &[String], repo: Option<&str>) -> Result<(), String> {
+    super::remote_rules::check_gh(args, repo)
+}
+
+/// The GitHub `owner/name` of DIR's `origin`. None: 0 such remote.
+fn github_repo(dir: &Path) -> Option<String> {
+    let url = crate::infra::git::line(dir, &["remote", "get-url", "origin"])?;
+
+    super::remote_rules::github_repo(&url)
+}
+
+/// The remote git's SUB takes in DIR with 0 remote named.
+fn effective_remote(dir: &Path, sub: &str) -> String {
+    let config = |key: &str| crate::infra::git::line(dir, &["config", "--get", key]).filter(|value| !value.is_empty());
+
+    let branch = crate::domain::threads::current_branch(dir);
+    let mut keys = Vec::new();
+
+    if sub == "push" {
+        keys.push(format!("branch.{branch}.pushRemote"));
+        keys.push("remote.pushDefault".to_string());
+    }
+
+    keys.push(format!("branch.{branch}.remote"));
+
+    keys.iter()
+        .find_map(|key| config(key))
+        .unwrap_or_else(|| "origin".into())
+}
+
+/// The remotes of the repo at DIR.
+fn remotes(dir: &Path) -> Vec<String> {
+    crate::infra::git::stdout(dir, &["remote"]).map_or_default(|out| out.lines().map(String::from).collect())
+}
+
+impl Call {
+    /// The call as the owner reads it in an ask.
+    pub(crate) fn command_line(&self) -> String {
+        format!("{} {}", self.tool, self.args.join(" "))
+    }
+
+    fn run(&self) -> Result<Value, String> {
+        let bin = crate::infra::pushlock::real_bin(&self.tool).ok_or_else(|| format!("0 {} on PATH", self.tool))?;
+        let mut command = Command::new(bin);
+
+        command
+            .current_dir(&self.cwd)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .env("GH_PROMPT_DISABLED", "1");
+
+        // git, and the git calls gh makes: 0 program of the agent's repo runs here
+        command
+            .env(
+                "GIT_CONFIG_PARAMETERS",
+                crate::infra::git::with_guards(std::env::var("GIT_CONFIG_PARAMETERS").ok().as_deref(), &AGENT_GUARDS),
+            )
+            .env("GIT_EDITOR", "true")
+            .env("GIT_SEQUENCE_EDITOR", "true");
+
+        if self.tool == "git" {
+            command.args(agent_guard_args());
+        }
+
+        // 1 push per checkout at a time, as the shim outside the sandbox does
+        let lock = if self.args.first().is_some_and(|sub| sub == "push") && self.tool == "git" {
+            self.push_lock()?
+        } else {
+            None
+        };
+
+        command.args(&self.args);
+
+        // a hung push never keeps the push lock (the shim waits 15 min for its reply)
+        let out = crate::infra::process::run(command, None, CALL_MAX)?;
+
+        drop(lock);
+
+        let mut stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+
+        if out.timed_out {
+            let _ = write!(stderr, "\ncodehead: stopped after {} min", CALL_MAX.as_secs() / 60);
+        }
+
+        Ok(json!({
+            "ok": true,
+            "code": out.code.unwrap_or(1),
+            "stdout": String::from_utf8_lossy(&out.stdout),
+            "stderr": stderr,
+        }))
+    }
+
+    fn push_lock(&self) -> Result<Option<crate::infra::pushlock::Guard>, String> {
+        let Some(dir) = crate::infra::pushlock::git_dir(&self.cwd, &[]) else {
+            return Ok(None);
+        };
+
+        let by = if self.agent.is_empty() { "agent" } else { &self.agent };
+
+        crate::infra::pushlock::acquire_in(&dir, by, std::process::id())
+            .map(Some)
+            .map_err(|holder| format!("{}. The push did not run.", crate::infra::pushlock::busy_text(&holder)))
+    }
+}
+
+#[cfg(test)]
+#[path = "remote_calls_tests.rs"]
+mod tests;

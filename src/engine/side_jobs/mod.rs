@@ -1,0 +1,308 @@
+//! Side jobs: codehead's own model calls (review, classify, commit drafts, handoff documents,
+//! workers). Each job has its setting (`Spec`); unset, the default agent's harness runs it on its
+//! cheapest model. Runners: Claude Code (`claude -p`), Codex (`codex exec`), every other harness
+//! over a 1-shot ACP session, and OpenAI-compatible servers over HTTP (Ollama, LM Studio, vLLM,
+//! llama.cpp): 0 harness needed.
+
+mod acp;
+mod api;
+mod check;
+mod cli;
+mod spec;
+
+use std::path::Path;
+
+use serde_json::Value;
+
+pub(crate) use check::run;
+pub(crate) use spec::{Spec, parse};
+
+use crate::engine::harnesses::{self, Drive};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Job {
+    Review,
+    Classify,
+    Commit,
+    /// Handoff documents, compact summaries, reads of earlier threads.
+    Handoff,
+    /// The `workers` MCP tool: read-only research with file citations.
+    Workers,
+}
+
+impl Job {
+    /// Its setting's key.
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Self::Review => "review",
+            Self::Classify => "classify",
+            Self::Commit => "commit",
+            Self::Handoff => "handoff",
+            Self::Workers => "workers",
+        }
+    }
+}
+
+/// Most time a side job gets, on every runner.
+const TIMEOUT: std::time::Duration = std::time::Duration::from_mins(10);
+
+/// Who runs a side job.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Runner {
+    /// A harness's CLI; MODEL None: the harness's default; COMMAND: an agent's own ACP command.
+    Harness {
+        harness: String,
+        model: Option<String>,
+        command: Option<String>,
+        label: String,
+    },
+    Api {
+        endpoint: String,
+        model: String,
+    },
+}
+
+impl Runner {
+    /// Its name in the UI: `amon`, `codex/gpt-5-mini`, `api:qwen3-coder`.
+    pub(crate) fn label(&self) -> String {
+        match self {
+            Self::Harness { label, .. } => label.clone(),
+            Self::Api { model, .. } => format!("api:{model}"),
+        }
+    }
+
+    /// It reads files itself (the harnesses do; an HTTP endpoint sees the prompt only).
+    pub(crate) fn has_tools(&self) -> bool {
+        matches!(self, Self::Harness { .. })
+    }
+}
+
+/// 1 call: SYSTEM + PROMPT in DIR. SCHEMA: the answer is 1 JSON object of that schema. TOOLS:
+/// the runner may read files (read-only in every case).
+pub(crate) struct Ask<'a> {
+    pub dir: &'a Path,
+    pub system: &'a str,
+    pub prompt: &'a str,
+    pub schema: Option<&'a Value>,
+    pub tools: bool,
+}
+
+/// TEXT: the answer; DATA: its JSON object (with a schema).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Answer {
+    pub text: String,
+    pub data: Option<Value>,
+}
+
+/// The runner of JOB: its setting, else the default. Ok(None): `off`.
+pub(crate) fn runner(job: Job) -> Result<Option<Runner>, String> {
+    let setting = crate::infra::config::side_job(job.key()).unwrap_or_default();
+    let spec = parse(&setting).map_err(|error| format!("{}: {error}", job.key()))?;
+
+    let fix = if job == Job::Workers {
+        "install a harness (workers read files) or set workers = off"
+    } else {
+        "set it to api:ollama:<model>"
+    };
+
+    resolve(&spec).map_err(|error| format!("{}: {}", job.key(), error.replace(NO_RUNNER_FIX, fix)))
+}
+
+/// The fix in the error of an unset job with 0 agent and 0 harness (`runner` names it per job).
+const NO_RUNNER_FIX: &str = "<fix>";
+
+/// The runner of SPEC. Ok(None): `off`.
+pub(crate) fn resolve(spec: &Spec) -> Result<Option<Runner>, String> {
+    match spec {
+        Spec::Off => Ok(None),
+        Spec::Api { endpoint, model } => Ok(Some(Runner::Api {
+            endpoint: endpoint.clone(),
+            model: model.clone(),
+        })),
+        Spec::Harness { name, model } => Ok(Some(harness_runner(name, model.clone(), None, None))),
+        Spec::Agent(name) => {
+            let agent = crate::engine::roster::get(name).ok_or_else(|| format!("0 agent {name}"))?;
+
+            Ok(Some(agent_runner(&agent)))
+        }
+        Spec::Default => default_runner().map(Some),
+    }
+}
+
+/// The default agent's runner (`agent`, else amon, else the 1st agent), else the 1st installed
+/// harness.
+fn default_runner() -> Result<Runner, String> {
+    let all = crate::engine::roster::active();
+    let agent = crate::infra::config::agent()
+        .and_then(|name| crate::engine::roster::get(&name))
+        .or_else(|| all.iter().find(|agent| agent.name == "amon").cloned())
+        .or_else(|| all.first().cloned());
+
+    if let Some(agent) = agent {
+        return Ok(agent_runner(&agent));
+    }
+
+    harnesses::installed()
+        .first()
+        .map(|harness| harness_runner(harness.name, None, None, None))
+        .ok_or_else(|| format!("0 agent, 0 harness on PATH: {NO_RUNNER_FIX}"))
+}
+
+/// AGENT's harness on its cheapest model (not the agent's own), with the agent's ACP command.
+fn agent_runner(agent: &crate::engine::roster::Agent) -> Runner {
+    let harness = agent.harness.split('/').next().unwrap_or_default();
+    let own = agent
+        .model
+        .clone()
+        .filter(|model| !model.is_empty() && model != "default");
+
+    harness_runner(harness, None, agent.command.clone(), Some(&agent.name)).with_fallback_model(own)
+}
+
+fn harness_runner(harness: &str, model: Option<String>, command: Option<String>, agent: Option<&str>) -> Runner {
+    let model = model.or_else(|| cheapest(harness));
+
+    let label = match (agent, &model) {
+        (Some(agent), _) => agent.to_string(),
+        (None, Some(model)) => format!("{harness}/{model}"),
+        (None, None) => harness.to_string(),
+    };
+
+    Runner::Harness {
+        harness: harness.to_string(),
+        model,
+        command,
+        label,
+    }
+}
+
+impl Runner {
+    /// MODEL when 0 cheap model of the harness is known.
+    fn with_fallback_model(mut self, fallback: Option<String>) -> Self {
+        if let Self::Harness { model, .. } = &mut self
+            && model.is_none()
+        {
+            *model = fallback;
+        }
+
+        self
+    }
+}
+
+/// Words of cheap model ids, in order of preference.
+const CHEAP: [&str; 7] = ["haiku", "mini", "flash", "nano", "lite", "small", "fast"];
+
+/// The cheapest model of HARNESS: `harness.<name>.side`, else (Claude) haiku, else the 1st cached
+/// model (`infra::models`) with a cheap word in its id. None: the harness's default.
+pub(crate) fn cheapest(harness: &str) -> Option<String> {
+    if let Some(model) = crate::infra::config::side_model(harness) {
+        return Some(model);
+    }
+
+    let cached = crate::infra::models::load().remove(harness)?;
+
+    CHEAP.iter().find_map(|word| {
+        cached
+            .models
+            .iter()
+            .find(|model| model.id.to_lowercase().contains(word))
+            .map(|model| model.id.clone())
+    })
+}
+
+/// BIN of HARNESS for a side job in DIR, in the side jobs' sandbox (`for_side_job`). Err: the
+/// sandbox is on, but 0 OS sandbox here: never unsandboxed in a checkout the agent wrote.
+fn command(
+    harness: &harnesses::Harness,
+    bin: &str,
+    dir: &Path,
+    writes: &[std::path::PathBuf],
+) -> Result<std::process::Command, String> {
+    let exe = crate::engine::build::agent_exe();
+
+    Ok(match crate::engine::sandbox::for_side_job(dir, harness, writes)? {
+        Some((backend, policy)) => crate::infra::sandbox::command(&backend, &policy, bin, dir, &exe),
+        None => std::process::Command::new(bin),
+    })
+}
+
+/// The answer of RUNNER to ASK (blocking: seconds to minutes).
+pub(crate) fn ask(runner: &Runner, ask: &Ask) -> Result<Answer, String> {
+    let label = runner.label();
+
+    let text = match runner {
+        Runner::Api { endpoint, model } => api::ask(endpoint, model, ask),
+        Runner::Harness {
+            harness,
+            model,
+            command,
+            ..
+        } => {
+            let known = harnesses::get(harness).ok_or_else(|| format!("unknown harness {harness}"))?;
+
+            match (&known.drive, command) {
+                (Drive::Claude, _) => {
+                    return cli::claude(known, model.as_deref(), ask).map_err(|error| format!("{label}: {error}"));
+                }
+                (Drive::Codex, None) if harnesses::acp_command(known, None).is_none() => {
+                    cli::codex(known, model.as_deref(), ask)
+                }
+                _ => {
+                    let command = harnesses::acp_command(known, command.as_deref())
+                        .ok_or_else(|| format!("{harness}: 0 ACP command"))?;
+
+                    acp::ask(known, &command, model.as_deref(), ask)
+                }
+            }
+        }
+    }
+    .map_err(|error| format!("{label}: {error}"))?;
+
+    answer(text, ask.schema.is_some()).map_err(|error| format!("{label}: {error}"))
+}
+
+/// TEXT as the answer; STRUCTURED: its JSON object goes into `data`.
+fn answer(text: String, structured: bool) -> Result<Answer, String> {
+    if text.trim().is_empty() {
+        return Err("0 answer".into());
+    }
+
+    let data = if structured {
+        Some(json_object(&text).ok_or("0 JSON object in the answer")?)
+    } else {
+        None
+    };
+
+    Ok(Answer { text, data })
+}
+
+/// The 1st JSON object of TEXT: plain, in a code fence, or between notes.
+pub(crate) fn json_object(text: &str) -> Option<Value> {
+    let trimmed = text.trim();
+
+    if let Ok(value @ Value::Object(_)) = serde_json::from_str::<Value>(trimmed) {
+        return Some(value);
+    }
+
+    let start = trimmed.find('{')?;
+    let end = trimmed.rfind('}')?;
+
+    (start < end)
+        .then(|| serde_json::from_str::<Value>(&trimmed[start..=end]).ok())
+        .flatten()
+        .filter(Value::is_object)
+}
+
+/// The prompt for a runner without a schema option: PROMPT, then the output rule.
+pub(crate) fn with_schema(prompt: &str, schema: Option<&Value>) -> String {
+    match schema {
+        Some(schema) => format!(
+            "{prompt}\n\nOutput only 1 JSON object that matches this JSON schema: 0 fences, 0 other text.\n{schema}"
+        ),
+        None => prompt.to_string(),
+    }
+}
+
+#[cfg(test)]
+#[path = "side_jobs_tests.rs"]
+mod tests;

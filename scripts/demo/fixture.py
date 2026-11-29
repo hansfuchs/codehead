@@ -21,16 +21,16 @@ HERE = Path(__file__).resolve().parent
 H = "/home/dev"  # the home folder as the recording sees it
 
 AGENTS = {
-    "EVA": dict(harness="claude", model="opus", effort="high", mode="autopilot", color="red", style="mecha",
-                voice="Short, exact, numbers first.", sprite="regi:45",
+    "EVA": dict(harness="claude", model="opus", effort="high", mode="autopilot", color="lavender", style="mecha",
+                voice="Short, exact, numbers first.", sprite="regi:47",
                 prompt="Run the tests before you report done. Small commits, 1 concern each."),
-    "HAL": dict(harness="codex", model="gpt-5.5", effort="high", mode="autopilot", color="blue",
-                 voice="Reviewer. Name the risk, the file and the line.", sprite="regi:40",
+    "HAL": dict(harness="codex", model="gpt-5.5", effort="high", mode="autopilot", color="glacier",
+                 voice="Reviewer. Name the risk, the file and the line.", sprite="geob:20",
                  prompt="You review diffs. Block on correctness, nit on style."),
-    "DMON": dict(harness="claude", model="sonnet", effort="medium", mode="supervised", color="purple",
-                 voice="Database person. Careful with migrations.", sprite="regi:30 eyes=11 speed=0.5",
+    "DMON": dict(harness="claude", model="sonnet", effort="medium", mode="supervised", color="orchid",
+                 voice="Database person. Careful with migrations.", sprite="regi:48 speed=0.5",
                  prompt="Plan schema changes. Never run a migration on production unasked."),
-    "ENOCH": dict(harness="opencode", model="kimi-k2", mode="autopilot", color="green", sprite="regi:61",
+    "ENOCH": dict(harness="opencode", model="kimi-k2", mode="autopilot", color="sage", sprite="geob:27",
                 voice="Fast, pragmatic.", prompt="Finish what others started. Keep their style."),
 }
 
@@ -151,7 +151,55 @@ pub fn verdict(status: u16, attempt: u32, b: &Backoff) -> Verdict {
     "tests/ledger_balance.rs": "// balance tests\n",
     "justfile": "test:\n    cargo test\n\nmigrate:\n    sqlx migrate run\n",
     ".gitignore": "/target\n",
+    ".codehead/checks.toml": """# codehead runs these after each agent turn that changes files, and on the base.
+# Exit code 0 = pass. Empty = this repo has 0 such check. Ship stays blocked on a red one.
+[checks]
+test = "cargo test"
+lint = "cargo clippy --all-targets -- -D warnings"
+types = ""
+format = ""
+timeout = 30 # minutes per command
+""",
 }
+
+# `cargo` of the demo world: 0 compiler, the result comes from the state of the checkout.
+# base: 40 tests. The fix branch: 45. The base with the branch's tests (codehead's repro run):
+# they fail. An enum column in the migration while the sender still binds a string: 1 fails.
+CARGO = r"""#!/bin/sh
+tests=40
+grep -q '5 tests' tests/webhook_retry.rs 2>/dev/null && tests=45
+grep -q 'the reason is an enum' tests/webhook_retry.rs 2>/dev/null && tests=46
+
+case "$1" in
+test)
+    sleep 2.4
+    if [ "$tests" -gt 40 ] && ! grep -q 'Disable' src/webhook/retry.rs; then
+        echo "error[E0599]: no variant named \`Disable\` found for enum \`Verdict\`"
+        echo "test result: FAILED. 40 passed; $((tests - 40)) failed; 0 ignored; finished in 1.92s"
+        exit 101
+    fi
+    if grep -q 'create type endpoint_disabled_reason' migrations/0009_endpoint_disabled.sql 2>/dev/null \
+        && ! grep -q 'DisableReason' src/webhook/sender.rs; then
+        echo "running $tests tests"
+        echo "test gone_disables_the_endpoint ... FAILED"
+        echo
+        echo "failures:"
+        echo "---- gone_disables_the_endpoint stdout ----"
+        echo "error: column \"disabled_reason\" is of type endpoint_disabled_reason but expression is of type text"
+        echo "  --> src/webhook/sender.rs:22"
+        echo
+        echo "test result: FAILED. $((tests - 1)) passed; 1 failed; 0 ignored; finished in 2.31s"
+        exit 101
+    fi
+    echo "running $tests tests"
+    echo "test result: ok. $tests passed; 0 failed; 0 ignored; finished in 2.28s"
+    ;;
+clippy)
+    sleep 1.1
+    echo "    Finished \`dev\` profile [unoptimized + debuginfo] target(s) in 1.04s"
+    ;;
+esac
+"""
 
 NOTES = {
     "incidents/2026-11-03-webhook-storm.md": """# 2026-11-03: webhook retry storm
@@ -206,7 +254,7 @@ printf '// 5 tests: 410, 5xx + 429, timeouts, other 4xx, the 30 min cap\n' > tes
 # more files of different gravity for the changes view: a migration, the sender, the docs
 mkdir -p migrations docs
 printf 'alter table webhook_endpoints add column disabled_at timestamptz;\nalter table webhook_endpoints add column disabled_reason text;\ncreate index webhook_endpoints_live on webhook_endpoints (id) where disabled_at is null;\n' > migrations/0009_endpoint_disabled.sql
-printf '\n/// Disabled endpoints get 0 deliveries (migration 0009).\npub fn live(e: &Endpoint) -> bool { e.disabled_at.is_none() }\n' >> src/webhook/sender.rs
+printf '%s' "$SENDER_FIX" >> src/webhook/sender.rs
 printf '# Webhooks\n\n410 Gone disables the endpoint. 429, 5xx and timeouts back off, 30 min in total.\n' > docs/webhooks.md
 git add -A
 git commit -qm 'fix(webhook): give up on 410, cap the total wait at 30 min'
@@ -254,9 +302,26 @@ RETRY_V2 = RETRY_V1.replace("""            let delay = b.base_ms * (b.factor as 
             if waited_ms.saturating_add(delay) > MAX_WAIT_MS { Verdict::GiveUp } else { Verdict::Retry(delay) }""")
 
 
+# sender.rs on the fix branch: appended to the base file
+SENDER_FIX = """
+/// Disabled endpoints get 0 deliveries (migration 0009).
+pub fn live(e: &Endpoint) -> bool { e.disabled_at.is_none() }
+
+/// 410 Gone: the endpoint is off until the merchant enables it again.
+pub async fn disable(db: &PgPool, id: Uuid) -> Result<(), Error> {
+    sqlx::query("update webhook_endpoints set disabled_at = now(), disabled_reason = $2 where id = $1")
+        .bind(id)
+        .bind("gone")
+        .execute(db)
+        .await?;
+    Ok(())
+}
+"""
+
+
 def setup_git(root: Path):
     """Remote, branches and a worktree, made inside the namespace: paths read /home/dev."""
-    env = dict(os.environ, HOME=H, RETRY_V1=RETRY_V1, RETRY_V2=RETRY_V2,
+    env = dict(os.environ, HOME=H, RETRY_V1=RETRY_V1, RETRY_V2=RETRY_V2, SENDER_FIX=SENDER_FIX,
                GIT_AUTHOR_NAME="Dev", GIT_AUTHOR_EMAIL="dev@acme.test", GIT_COMMITTER_NAME="Dev", GIT_COMMITTER_EMAIL="dev@acme.test")
     subprocess.run(["unshare", "-rm", "/bin/sh", "-c", f"mount --bind {root} /home && {SETUP}"], check=True, env=env,
                    capture_output=True)
@@ -272,7 +337,8 @@ def build(root: Path, script: dict, threads: list | None = None, config: dict | 
         subprocess.run(["chmod", "-R", "u+w", str(root)], check=False)
         shutil.rmtree(root)
     home = root / "dev"
-    (home / ".run").mkdir(parents=True)
+    shutil.rmtree(run_dir(root), ignore_errors=True)
+    run_dir(root).mkdir(parents=True, mode=0o700)
     write(home / ".gitconfig", "[user]\n\tname = Dev\n\temail = dev@acme.test\n[init]\n\tdefaultBranch = main\n[advice]\n\tdetachedHead = false\n")
     build_repo(root)
     hashes = setup_git(root)
@@ -289,7 +355,8 @@ def build(root: Path, script: dict, threads: list | None = None, config: dict | 
            "classify": "off", "rank": "off", "review": "off"}
     cfg.update(config or {})
     lines = [f"{k} = {json.dumps(v)}" for k, v in cfg.items() if not isinstance(v, dict)]
-    lines += ["", "[colors]", 'scheme = "coral"', "", "[aliases]", f'"payd:notes" = "{H}/notes/"']
+    # the default scheme: ember (burnt orange on dark brown), as codehead.sh
+    lines += ["", "[colors]", 'scheme = "ember"', "", "[aliases]", f'"payd:notes" = "{H}/notes/"']
     write(home / ".config/codehead.toml", "\n".join(lines) + "\n")
 
     for name, a in AGENTS.items():
@@ -306,6 +373,7 @@ def build(root: Path, script: dict, threads: list | None = None, config: dict | 
     bin_.mkdir()
     shutil.copy(REPO / "target/release/codehead", bin_ / "codehead")
     fake = (HERE / "fake_agent.py").read_text()
+    write(bin_ / "cargo", CARGO, 0o755)
     for b in ["claude", "codex", "codex-acp", "opencode", "amp", "amp-acp", "goose", "pi", "pi-acp"]:
         write(bin_ / b, fake, 0o755)
 
@@ -357,12 +425,18 @@ def seed_thread(home: Path, t: dict):
     write(d / "events.jsonl", "\n".join(evs) + ("\n" if evs else ""))
 
 
+def run_dir(root: Path) -> Path:
+    """codehead's runtime dir of the demo world ROOT: outside the home folder. A sandbox hides the
+    owner's sockets below $HOME, the thread host's socket there too: 0 git call reaches the host."""
+    return Path("/tmp/codehead-demo-run") / root.name
+
+
 def env(root: Path) -> dict:
     return {
         "HOME": H, "USER": "dev", "LOGNAME": "dev", "SHELL": "/bin/sh",
         "PATH": f"{H}/bin:/usr/local/bin:/usr/bin:/bin",
         "TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8",
-        "XDG_RUNTIME_DIR": f"{H}/.run", "CODEHEAD_NO_UPDATE_CHECK": "1",
+        "XDG_RUNTIME_DIR": str(run_dir(root)), "CODEHEAD_NO_UPDATE_CHECK": "1", "CODEHEAD_NO_TOOL_NOTES": "1",
         "DEMO_SCRIPT": f"{H}/.demo/script.json", "DEMO_STATE": f"{H}/.demo/state",
         "EDITOR": "vi", "TZ": "Europe/Berlin",
     }

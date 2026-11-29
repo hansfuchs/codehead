@@ -1,9 +1,0 @@
-name = "code review"
-description = "review a diff or a PR, 1 comment per finding"
-
-[[step]]
-use = "review-diff"
-note = "The diff is the one the owner names (a branch, a PR, the worktree)."
-
-[[step]]
-use = "report"

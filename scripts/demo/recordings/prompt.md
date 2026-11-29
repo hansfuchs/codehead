@@ -2,7 +2,7 @@
 label: the prompt
 order: 2
 font: 24
-caption: Markdown lists that continue, paths that complete as you type, > commands, @ agents. ctrl+enter, and the thread runs. tab opens the menu: every thread 1 key away.
+caption: Paths complete as you type, > opens commands, @ adds an agent. Then ! runs a shell command in the thread, the menu opens yazi.
 ctx: EVA=21000
 ---
 
@@ -99,11 +99,20 @@ sleep 0.5
 key ctrl+enter
 wait 'Go ahead\?' 60
 sleep 2
-# tab: the menu (threads, agents, quick commands)
-key tab
-sleep 1.2
-key right
+shot prompt
+# ! : shell mode, the output lands in the thread
+type "! ls src/webhook"
+sleep 0.6
+key enter
+sleep 2.5
+shot shell
+# the menu's quick tab, y: yazi on the worktree, q back
+key ctrl+p 2 0.8
+sleep 1
+shot menu
+type "y"
 sleep 3
-key esc
+shot yazi
+type "q"
 sleep 1.5
 ```

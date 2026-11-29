@@ -91,12 +91,16 @@ def step(b: Block, subs: list[Block]) -> dict:
     if kind == "bash":
         cmd = next(c for i, c in fs if i in ("sh", "bash", "shell"))
         out = next((c for i, c in fs if i not in ("sh", "bash", "shell")), "")
-        return lib.bash(cmd, out, rest, ms=ms_of(opts, 1200), ok="fails" not in opts, ask="asks" in opts)
+        made = lib.bash(cmd, out, rest, ms=ms_of(opts, 1200), ok="fails" not in opts, ask="asks" in opts)
+        if "host" in opts:
+            tool, *args = shlex.split(cmd)
+            made["host"] = {"tool": tool, "args": args}
+        return made
     if kind == "edit":
         f = dict(fs)
-        return lib.edit(rest, f["old"], f["new"], ms=ms_of(opts, 250))
+        return {**lib.edit(rest, f["old"], f["new"], ms=ms_of(opts, 250)), "apply": "real" in opts}
     if kind == "write":
-        return lib.write(rest, fs[0][1] + "\n", ms=ms_of(opts, 250))
+        return {**lib.write(rest, fs[0][1] + "\n", ms=ms_of(opts, 250)), "apply": "real" in opts}
     if kind == "send":
         return lib.send([n.strip() for n in rest.split(",")], text)
     if kind == "status":

@@ -27,13 +27,16 @@ never write over each other.
 
 ```
 ~/.local/share/codehead/threads/<id>/
-  thread.json    title, task, dir, branch, agents (lead first), session per agent, state
+  thread.json    title, task, dir, branch, projects, agents (lead first), session per agent, state,
+                 parent + relation (handoff, branch) + chain (the root's id)
   events.jsonl   1 JSON event per line, append only
 ```
 
 Events: `prompt`, `text`, `thought`, `tool`, `tool_result`, `ask`, `answer`, `turn_start`, `turn_end`
-(cost, tokens, context), `session`, `status`, `join`, `leave`, `error`. The thread view and
-the cost box read only this log; `$CODEHEAD_HOME` moves the whole folder.
+(cost, tokens, context), `session`, `prefix` (bytes of codehead's system prompt and MCP tool
+schemas per new harness session), `status`, `join`, `leave`, `error`, `edits` (with the note's
+bytes). The thread view and
+the tokens box read only this log; `$CODEHEAD_HOME` moves the whole folder.
 
 ## Messages
 
@@ -69,8 +72,10 @@ codehead ctl 6a1f3c '{"op":"stop"}'
 ## Branching
 
 The `>` command **branch** copies a thread: its events, agents and directory. Each agent's
-next session forks its Claude Code session (`--fork-session`), so the 2 threads go their own
-ways from there. Files are shared: same directory or worktree.
+next session forks its own session, so the 2 threads go their own ways from there: Claude Code
+`--fork-session`, Codex `thread/fork`, an ACP agent `session/fork` where it offers it. An ACP
+agent without it starts a new session with the thread's log on top. Files are shared: same directory or worktree. The copy joins the thread's
+[chain](#chains) (`relation` `branch`).
 
 ## Your edits
 
@@ -100,7 +105,9 @@ note. State: `threads/<id>/edits.json`.
 
 ## Worktrees
 
-A thread on a new branch + worktree works like the main checkout, with 0 manual steps:
+A thread on a new branch + worktree works like the main checkout, with 0 manual steps. The new
+tab's **where** row says what the worktree gets before you start it: `new worktree · branch
+fix/x · copies .env, .env.local · runs .codehead/setup · 10 ports`.
 
 - **Base**: a new branch starts from `origin/<default>` (fetched first), else from HEAD.
 - **Local files**: the paths in `.worktreeinclude` (repo root, 1 per line, `#` comments) are
@@ -134,9 +141,75 @@ echo "PORT=$CODEHEAD_PORT" >> .env.local
 ## Handoff
 
 The `>` command **handoff** continues a thread in a new one, with a short document instead of
-the full history: the `review` model writes it from the thread's log (goal, decisions with why,
+the full history: the side model (`harness.claude.side`, default haiku) writes it from the thread's log (goal, decisions with why,
 state of the code, failed approaches, open todos, how to run and test, owner preferences), and
 codehead adds exact facts (branch, directory, ports, uncommitted files, last commits). The new
 thread keeps the worktree, branch, ports and agents, starts fresh sessions (any harness), and
 opens with the document as its prompt draft: edit it, add the next goal, send. `thread.json`
-`parent` names the old thread.
+`parent` names the old thread (`relation` `handoff`). The open review comments go on in the new
+thread; the facts list them, the chat stays behind.
+
+The document stays short (max. 350 words): the agents ask the old thread's log for detail with
+the MCP tool `thread_read` instead of carrying it. A cheap model (`harness.claude.side`) reads
+the logs (messages, tool calls, the 1st 600 chars of each tool output) and answers the
+question; only the answer (~200–350 tokens) enters the agent's context.
+
+## Chains
+
+A handoff and a branch link the new thread to its `parent`. All threads of 1 root form a
+**chain** (`thread.json` `chain`: the root's id; older threads: found up their parents).
+Sub-threads stay out.
+
+- Thread lists: 1 row per chain, its newest thread on top, `N threads →` right on its status line.
+  `→` unfolds the chain below it, a line in the left gutter: `┣━` handoff, `┣╍` branch, `start`
+  for the 1st thread; `←` folds it.
+- Thread view: the view bar shows the chain right of the title (`↑ 2 earlier · ⑂ 1 branch`); a
+  click opens the menu's threads tab on the chain. The chat's 1st row: `continues <title>` (a
+  branch: `branch of <title>`). `[` `]` in the chat with an empty prompt: the chain's previous /
+  next thread.
+- Filter: `chain:<id>` (any id of the chain).
+- Agents: `thread_read` reads the chain's logs by default.
+
+When an agent's context passes 40 % of its window, the thread view suggests a handoff once (a
+toast): a fresh thread with a short document costs less per turn than a long history.
+
+## Token report
+
+The `>` command **tokens** (or `codehead --tokens <thread>`) posts a report into the thread:
+where its input tokens go, per agent and for the thread. The agents never get it.
+
+| Row | What |
+| --- | --- |
+| codehead prompt | codehead's part of the system prompt |
+| codehead tools | the codehead MCP tool schemas |
+| codehead notices | edits notes, flow steps (messages and `flow` op step replies) |
+| messages | messages of the owner and of other agents |
+| tool output | tool results (the log keeps 4 KB of each: a lower bound) |
+| model text | agent text and tool call input (input again on the next model call) |
+| harness + rest | measured input the rows above do not explain: the harness's own prompt and tools, thinking |
+
+Measured: each turn's input (fresh + cache read + cache write) and output. Estimated (4 bytes =
+1 token): each row's `added` tokens, and `billed`: added × the model calls while it is in the
+context (1 call per tool call + 1 per turn; a compaction empties the history rows).
+
+## Sub-threads
+
+A side question should not fill the thread's history. `>sub <task>` hands it to a sub-thread:
+0 history of the thread, the same checkout, the same branch and ports. The task takes
+`@names` (else the agents your last message went to), `#shortcuts` and any text:
+
+```text
+>sub @HAL why does retry.rs cap at 30 min? 1 paragraph.
+```
+
+While a sub-thread runs, the thread waits: your messages to its agents are held, the
+sub-threads row above the subagents row shows each run (a click: its agents, its time, its
+last steps; `d` stops it). At its end, the sub-thread posts its result into the thread as 1
+message, deletes itself and the held messages go out. A sub-thread gets 0 row of its own in the
+threads list.
+
+## Issues
+
+`>mention` → **issues** in a prompt lists the repo's open GitHub issues (`gh issue list`), the
+newest update last, each issue's text in a box above the list; the pick goes in as
+`issue "#12 title"`, and the agents read the rest with `gh issue view 12`.

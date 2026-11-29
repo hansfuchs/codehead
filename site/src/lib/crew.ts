@@ -1,6 +1,6 @@
 /**
  * The crew: codehead's agent avatars on the website, from the real renderer (examples/lab,
- * `just lab avatar-frames 10 4 "regi:45" "regi:40" "regi:30 eyes=11 speed=0.5" "regi:61" >
+ * `just lab avatar-frames 10 4 "regi:47" "geob:20" "regi:48 speed=0.5" "geob:27" >
  * site/public/crew.json`): per avatar, 4 s of frames per status and 1 spawn (the goo forming
  * the sprite). 1 scripted thread plays on a 24 s loop, the same clock for every element:
  *
@@ -36,12 +36,13 @@ interface Agent {
   color: string;
 }
 
-/** The crew, in crew.json's order. */
+/** The crew, in crew.json's order. Colors: the TUI's agent pastels (src/agents.rs PALETTE: lavender,
+ * glacier, orchid, sage); 0 yellow, yellow is a blocked agent. */
 const AGENTS: Agent[] = [
-  { name: 'EVA', harness: 'Claude Code · opus', color: 'var(--coral)' },
-  { name: 'HAL', harness: 'Codex · gpt-5.5', color: '#8fb3d9' },
-  { name: 'DMON', harness: 'Claude Code · sonnet', color: '#b9a0d9' },
-  { name: 'ENOCH', harness: 'OpenCode · kimi-k2', color: '#9cc28a' },
+  { name: 'EVA', harness: 'Claude Code · opus', color: 'var(--accent)' },
+  { name: 'HAL', harness: 'Codex · gpt-5.5', color: '#a0d0f0' },
+  { name: 'DMON', harness: 'Claude Code · sonnet', color: '#e696d6' },
+  { name: 'ENOCH', harness: 'OpenCode · kimi-k2', color: '#a2c494' },
 ];
 
 /** 1 beat of the scripted thread: from T (s), the agents' states and the line it adds. */
@@ -110,6 +111,29 @@ function canvas(d: Data, a: Avatar, st: Status | 'spawn' | '-', since: number, t
   const right = ' '.repeat(d.sw - x - d.w);
   const blank = ' '.repeat(d.sw);
   return Array.from({ length: d.sh }, (_, r) => (r >= y && r < y + d.h ? pad + rows[r - y] + right : blank));
+}
+
+/** CSS px between 2 dots of the header's avatars. */
+const STRIP_PITCH = 2;
+
+/** Column, row of braille dots 1-8 (bit 0-7) in their 2x4 cell. */
+const DOTS: [number, number][] = [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [0, 3], [1, 3]];
+
+/** Draws braille ROWS on FACE: 1 square of DOT device px per set dot, 1 DOT of space between. */
+function dots(face: HTMLCanvasElement, rows: string[], dot: number): void {
+  const ctx = face.getContext('2d');
+  if (!ctx) return;
+  ctx.clearRect(0, 0, face.width, face.height);
+  ctx.fillStyle = getComputedStyle(face).color;
+  rows.forEach((row, r) => {
+    [...row].forEach((ch, c) => {
+      const bits = ch.codePointAt(0)! - 0x2800;
+      if (bits <= 0 || bits > 255) return;
+      DOTS.forEach(([dx, dy], bit) => {
+        if (bits & (1 << bit)) ctx.fillRect((c * 2 + dx) * dot * 2, (r * 4 + dy) * dot * 2, dot, dot);
+      });
+    });
+  });
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -224,19 +248,28 @@ class CrewStage extends CrewBase {
 
 /** The header cell: the avatars on the thread, small, and 1 line of what happens. */
 class CrewStrip extends CrewBase {
-  #pres: HTMLPreElement[] = [];
+  #faces: HTMLCanvasElement[] = [];
   #line?: HTMLElement;
+  #dot = 2;
 
   protected build() {
     const d = this.d!;
     const faces = document.createElement('span');
     faces.className = 'strip-faces';
     faces.setAttribute('aria-hidden', 'true');
+    // 1 braille cell = 2x4 dots. Drawn as dots on 1 even grid of whole device pixels: braille
+    // glyphs come from a fallback font, whose cell and dot pitch differ per machine
+    const ratio = window.devicePixelRatio || 1;
+    this.#dot = Math.max(1, Math.round(STRIP_PITCH * ratio * 0.5));
     d.avatars.forEach((_, i) => {
-      const pre = document.createElement('pre');
-      pre.style.color = AGENTS[i]!.color;
-      faces.append(pre);
-      this.#pres.push(pre);
+      const face = document.createElement('canvas');
+      face.width = d.w * 2 * this.#dot * 2;
+      face.height = d.h * 4 * this.#dot * 2;
+      face.style.width = `${face.width / ratio}px`;
+      face.style.height = `${face.height / ratio}px`;
+      face.style.color = AGENTS[i]!.color;
+      faces.append(face);
+      this.#faces.push(face);
     });
     this.#line = document.createElement('span');
     this.#line.className = 'strip-line truncate';
@@ -246,13 +279,16 @@ class CrewStrip extends CrewBase {
   protected draw(t: number) {
     const d = this.d!;
     const [beat, since] = beatAt(t);
-    this.#pres.forEach((pre, i) => {
+    this.#faces.forEach((face, i) => {
       const s = beat.s[i] ?? '-';
+      const [x, y] = d.avatars[i]!.at;
       // the 7x4 sprite only (the spawn's 13x6 canvas is too wide for the bar)
-      const rows = canvas(d, d.avatars[i]!, s, since, t).slice(d.avatars[i]!.at[1], d.avatars[i]!.at[1] + d.h);
-      pre.textContent = rows.map((r) => r.slice(d.avatars[i]!.at[0], d.avatars[i]!.at[0] + d.w)).join('\n');
-      pre.dataset.status = s === 'spawn' ? 'idle' : s;
-      pre.hidden = s === '-';
+      const rows = canvas(d, d.avatars[i]!, s, since, t)
+        .slice(y, y + d.h)
+        .map((r) => r.slice(x, x + d.w));
+      face.dataset.status = s === 'spawn' ? 'idle' : s;
+      face.hidden = s === '-';
+      if (!face.hidden) dots(face, rows, this.#dot);
     });
     const on = beat.s
       .map((s, i) => (s === '-' ? '' : `${AGENTS[i]!.name} ${LABEL[s === 'spawn' ? 'spawn' : s]}`))

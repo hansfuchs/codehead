@@ -3,7 +3,7 @@
 //! over the Agent Client Protocol (`engine::acp`). `$CODEHEAD_ACP_<NAME>` (or `command` in the
 //! agent file) replaces the ACP command; for Codex it runs that ACP agent instead.
 
-pub enum Drive {
+pub(crate) enum Drive {
     /// `claude -p`, stream-json.
     Claude,
     /// `codex app-server`: the CLI's own JSON-RPC protocol.
@@ -12,104 +12,203 @@ pub enum Drive {
     Acp(&'static [&'static str]),
 }
 
-pub struct Harness {
+pub(crate) struct Harness {
     pub name: &'static str,
     pub label: &'static str,
     /// The CLI that must be on PATH.
     pub bin: &'static str,
     pub drive: Drive,
     pub install: &'static str,
+    /// Its state under $HOME (sessions, logins, settings): the sandbox lets it write there.
+    pub state: &'static [&'static str],
 }
 
-pub const ALL: [Harness; 13] = [
-    Harness { name: "claude", label: "Claude Code", bin: "claude", drive: Drive::Claude, install: "curl -fsSL https://claude.ai/install.sh | bash" },
-    Harness { name: "codex", label: "Codex", bin: "codex", drive: Drive::Codex, install: "npm i -g @openai/codex" },
-    Harness { name: "opencode", label: "OpenCode", bin: "opencode", drive: Drive::Acp(&["opencode", "acp"]), install: "npm i -g opencode-ai" },
-    Harness { name: "goose", label: "Goose", bin: "goose", drive: Drive::Acp(&["goose", "acp"]), install: "https://goose-docs.ai/docs/getting-started/installation/" },
-    Harness { name: "cursor", label: "Cursor", bin: "cursor-agent", drive: Drive::Acp(&["cursor-agent", "acp"]), install: "curl https://cursor.com/install -fsS | bash" },
-    Harness { name: "pi", label: "Pi", bin: "pi", drive: Drive::Acp(&["pi-acp"]), install: "npm i -g @earendil-works/pi-coding-agent pi-acp" },
-    Harness { name: "omp", label: "Oh My Pi", bin: "omp", drive: Drive::Acp(&["omp", "acp"]), install: "https://omp.sh" },
-    Harness { name: "devin", label: "Devin", bin: "devin", drive: Drive::Acp(&["devin", "acp"]), install: "https://docs.devin.ai/cli" },
-    Harness { name: "grok", label: "Grok Build", bin: "grok", drive: Drive::Acp(&["grok", "agent", "stdio"]), install: "https://docs.x.ai/build/overview" },
-    Harness { name: "kimi", label: "Kimi Code", bin: "kimi", drive: Drive::Acp(&["kimi", "acp"]), install: "https://kimi.ai/download" },
-    Harness { name: "amp", label: "Amp", bin: "amp", drive: Drive::Acp(&["amp-acp"]), install: "npm i -g @sourcegraph/amp amp-acp" },
-    Harness { name: "hermes", label: "Hermes Agent", bin: "hermes", drive: Drive::Acp(&["hermes-acp"]), install: "https://hermes-agent.nousresearch.com" },
-    Harness { name: "openclaw", label: "OpenClaw", bin: "openclaw", drive: Drive::Acp(&["openclaw", "acp"]), install: "https://docs.openclaw.ai/start/getting-started" },
+pub(crate) const ALL: [Harness; 13] = [
+    Harness {
+        name: "claude",
+        label: "Claude Code",
+        bin: "claude",
+        drive: Drive::Claude,
+        install: "curl -fsSL https://claude.ai/install.sh | bash",
+        state: &[
+            ".claude",
+            ".claude.json",
+            ".claude.json.backup",
+            ".local/share/claude",
+            ".config/claude",
+        ],
+    },
+    Harness {
+        name: "codex",
+        label: "Codex",
+        bin: "codex",
+        drive: Drive::Codex,
+        install: "npm i -g @openai/codex",
+        state: &[".codex"],
+    },
+    Harness {
+        name: "opencode",
+        label: "OpenCode",
+        bin: "opencode",
+        drive: Drive::Acp(&["opencode", "acp"]),
+        install: "npm i -g opencode-ai",
+        state: &[".config/opencode", ".local/share/opencode"],
+    },
+    Harness {
+        name: "goose",
+        label: "Goose",
+        bin: "goose",
+        drive: Drive::Acp(&["goose", "acp"]),
+        install: "https://goose-docs.ai/docs/getting-started/installation/",
+        state: &[".config/goose", ".local/share/goose"],
+    },
+    Harness {
+        name: "cursor",
+        label: "Cursor",
+        bin: "cursor-agent",
+        drive: Drive::Acp(&["cursor-agent", "acp"]),
+        install: "curl https://cursor.com/install -fsS | bash",
+        state: &[".cursor", ".config/cursor"],
+    },
+    Harness {
+        name: "pi",
+        label: "Pi",
+        bin: "pi",
+        drive: Drive::Acp(&["pi-acp"]),
+        install: "npm i -g @earendil-works/pi-coding-agent pi-acp",
+        state: &[".pi"],
+    },
+    Harness {
+        name: "omp",
+        label: "Oh My Pi",
+        bin: "omp",
+        drive: Drive::Acp(&["omp", "acp"]),
+        install: "https://omp.sh",
+        state: &[".omp"],
+    },
+    Harness {
+        name: "devin",
+        label: "Devin",
+        bin: "devin",
+        drive: Drive::Acp(&["devin", "acp"]),
+        install: "https://docs.devin.ai/cli",
+        state: &[".devin", ".config/devin", ".local/share/devin"],
+    },
+    Harness {
+        name: "grok",
+        label: "Grok Build",
+        bin: "grok",
+        drive: Drive::Acp(&["grok", "agent", "stdio"]),
+        install: "https://docs.x.ai/build/overview",
+        state: &[".grok"],
+    },
+    Harness {
+        name: "kimi",
+        label: "Kimi Code",
+        bin: "kimi",
+        drive: Drive::Acp(&["kimi", "acp"]),
+        install: "https://kimi.ai/download",
+        state: &[".kimi"],
+    },
+    Harness {
+        name: "amp",
+        label: "Amp",
+        bin: "amp",
+        drive: Drive::Acp(&["amp-acp"]),
+        install: "npm i -g @sourcegraph/amp amp-acp",
+        state: &[".amp", ".config/amp", ".local/share/amp"],
+    },
+    Harness {
+        name: "hermes",
+        label: "Hermes Agent",
+        bin: "hermes",
+        drive: Drive::Acp(&["hermes-acp"]),
+        install: "https://hermes-agent.nousresearch.com",
+        state: &[".hermes"],
+    },
+    Harness {
+        name: "openclaw",
+        label: "OpenClaw",
+        bin: "openclaw",
+        drive: Drive::Acp(&["openclaw", "acp"]),
+        install: "https://docs.openclaw.ai/start/getting-started",
+        state: &[".openclaw"],
+    },
 ];
 
 /// Harness NAME (`claude`, `cursor`, …).
-pub fn get(name: &str) -> Option<&'static Harness> {
-    ALL.iter().find(|h| h.name == name)
-}
-
-pub fn on_path(bin: &str) -> bool {
-    std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(bin).is_file()))
+pub(crate) fn get(name: &str) -> Option<&'static Harness> {
+    ALL.iter().find(|harness| harness.name == name)
 }
 
 /// The harnesses with their CLI on PATH.
-pub fn installed() -> Vec<&'static Harness> {
-    ALL.iter().filter(|h| on_path(h.bin)).collect()
+pub(crate) fn installed() -> Vec<&'static Harness> {
+    ALL.iter()
+        .filter(|harness| crate::infra::paths::on_path(harness.bin))
+        .collect()
 }
 
-/// The ACP command of harness H for an agent: the agent's own `command`, else
+/// The ACP command of HARNESS for an agent: the agent's own `command`, else
 /// `$CODEHEAD_ACP_<NAME>`, else `[harness.<name>] command`, else the default. None: Claude Code,
 /// Codex without an ACP command of its own (the app server).
-pub fn acp_command(h: &Harness, own: Option<&str>) -> Option<Vec<String>> {
-    let default: &[&str] = match h.drive {
+pub(crate) fn acp_command(harness: &Harness, own: Option<&str>) -> Option<Vec<String>> {
+    let default: &[&str] = match harness.drive {
         Drive::Claude => return None,
         Drive::Codex => &[],
-        Drive::Acp(d) => d,
+        Drive::Acp(command) => command,
     };
-    let env = std::env::var(format!("CODEHEAD_ACP_{}", h.name.to_uppercase())).ok();
-    match own.map(String::from).or(env).or_else(|| crate::config::harness_opt(h.name, "command")).filter(|c| !c.trim().is_empty()) {
-        Some(c) => Some(split(&c)),
+
+    let env = std::env::var(format!("CODEHEAD_ACP_{}", harness.name.to_uppercase())).ok();
+
+    match own
+        .map(String::from)
+        .or(env)
+        .or_else(|| crate::infra::config::harness_opt(harness.name, "command"))
+        .filter(|command| !command.trim().is_empty())
+    {
+        Some(command) => Some(split(&command)),
         None if default.is_empty() => None,
-        None => Some(default.iter().map(|s| s.to_string()).collect()),
+        None => Some(default.iter().map(std::string::ToString::to_string).collect()),
     }
 }
 
 /// A command line split at spaces, single and double quotes kept together.
-pub fn split(s: &str) -> Vec<String> {
+pub(crate) fn split(text: &str) -> Vec<String> {
     let mut out = Vec::new();
-    let mut cur = String::new();
+    let mut current = String::new();
     let mut quote: Option<char> = None;
-    let mut any = false;
-    for c in s.chars() {
-        match (quote, c) {
-            (Some(q), c) if c == q => quote = None,
-            (Some(_), c) => cur.push(c),
+    let mut quoted = false;
+
+    for character in text.chars() {
+        match (quote, character) {
+            (Some(open), closing) if closing == open => quote = None,
+            (Some(_), inside) => current.push(inside),
             (None, '\'' | '"') => {
-                quote = Some(c);
-                any = true;
+                quote = Some(character);
+                quoted = true;
             }
-            (None, c) if c.is_whitespace() => {
-                if !cur.is_empty() || any {
-                    out.push(std::mem::take(&mut cur));
-                }
-                any = false;
+            (None, space) if space.is_whitespace() => {
+                push_shell_argument(&mut out, &mut current, &mut quoted);
             }
-            (None, c) => cur.push(c),
+            (None, plain) => current.push(plain),
         }
     }
-    if !cur.is_empty() || any {
-        out.push(cur);
+
+    if !current.is_empty() || quoted {
+        out.push(current);
     }
+
     out
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn registry_and_commands() {
-        assert_eq!(ALL.len(), 13);
-        assert!(acp_command(get("claude").unwrap(), None).is_none());
-        // codex: the app server, an ACP agent only on an own command
-        assert!(acp_command(get("codex").unwrap(), None).is_none());
-        assert_eq!(acp_command(get("codex").unwrap(), Some("codex-acp")).unwrap(), ["codex-acp"]);
-        assert_eq!(acp_command(get("grok").unwrap(), None).unwrap(), ["grok", "agent", "stdio"]);
-        assert_eq!(acp_command(get("pi").unwrap(), Some("npx 'pi-acp' --x")).unwrap(), ["npx", "pi-acp", "--x"]);
-        assert_eq!(split(r#"a "b c" ''"#), ["a", "b c", ""]);
+fn push_shell_argument(out: &mut Vec<String>, current: &mut String, quoted: &mut bool) {
+    if !current.is_empty() || *quoted {
+        out.push(std::mem::take(current));
     }
+
+    *quoted = false;
 }
+
+#[cfg(test)]
+#[path = "harnesses_tests.rs"]
+mod tests;

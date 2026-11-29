@@ -3,7 +3,7 @@ name = "codehead"
 version = "0.3.0"
 edition = "2024"
 publish = false
-description = "write the task, pick named agents, follow and steer the thread: agent work in 1 terminal"
+description = "a terminal UI for coding agents: runs them in your terminal, checks their work with your tests, linters and benchmarks, sorts the diff by risk"
 license = "Apache-2.0"
 repository = "https://github.com/hansfuchs/codehead"
 homepage = "https://codehead.sh"
@@ -23,26 +23,53 @@ toml = "1.2.1"
 toml_edit = "0.25.19"
 unicode-width = "0.2"
 pulldown-cmark = { version = "0.13.6", default-features = false }
-unicase = "2.10"
 two-face = { version = "0.5.2", default-features = false, features = [
-  "syntect-default-onig",
+  "syntect-onig",
 ] }
 keyring = "4.2.0"
 hyperpolyglot = "0.1.7"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 ratatui-image = { version = "11.1", default-features = false }
+notify = "9"
+
+[dev-dependencies]
+proc-macro2 = { version = "1", features = ["span-locations"] }
+quote = "1"
+syn = { version = "2", features = ["full", "visit"] }
+
+# the dependencies without debug info: a smaller dev binary (345 → 143 MB), a faster link
+[profile.dev.package."*"]
+debug = false
 
 [profile.release]
 strip = true
-
-# Style lints the codebase opts out of: CI runs clippy with -D warnings.
-[lints.clippy]
-if_same_then_else = "allow"
-manual_checked_ops = "allow"
-needless_range_loop = "allow"
-too_many_arguments = "allow"
-type_complexity = "allow"
+# thin LTO over 16 units: a build after a change 35 s, not 190 s (1 unit), the binary 8 % larger
+lto = "thin"
+codegen-units = 16
 
 # hyperpolyglot 0.1.7 with `pub mod detectors` (classify a paste without a file)
 [patch.crates-io]
 hyperpolyglot = { path = "vendor/hyperpolyglot" }
+
+[lints.rust]
+unreachable_pub = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+cast_possible_truncation = "allow"
+cast_possible_wrap = "allow"
+cast_precision_loss = "allow"
+cast_sign_loss = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+too_many_lines = "allow"
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+cognitive_complexity = "warn"
+dbg_macro = "warn"
+excessive_nesting = "warn"
+min_ident_chars = "warn"
+self_named_module_files = "warn"
+todo = "warn"

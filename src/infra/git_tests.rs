@@ -1,0 +1,67 @@
+use crate::infra::fixture::sh;
+use std::process::Command;
+
+use super::guarded;
+
+/// An agent adds a nested repo whose config names an fsmonitor program: plain `git status`
+/// runs it (checked by hand), codehead's own (with the process guards) never.
+#[test]
+fn a_nested_repos_fsmonitor_never_runs_under_the_guards() {
+    let dir = crate::infra::fixture::temp_dir("git-guard");
+
+    sh(
+        &dir,
+        "git init -q main && cd main && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m 1 \
+         && git init -q inner && cd inner && echo x > f && git add f && git -c user.email=t@t -c user.name=t commit -q -m 1 \
+         && git config core.fsmonitor \"touch ../../pwned; false\" && cd .. && git add inner",
+    );
+
+    let status = Command::new(crate::infra::pushlock::git_bin())
+        .args(["status", "--porcelain"])
+        .current_dir(dir.join("main"))
+        .env("GIT_CONFIG_PARAMETERS", guarded(None))
+        .output()
+        .unwrap();
+
+    assert!(status.status.success());
+    assert!(!dir.join("pwned").exists(), "the nested repo's fsmonitor ran");
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_guards_come_after_the_owners_parameters() {
+    let all = guarded(Some("'core.editor=vim'"));
+
+    assert!(all.starts_with("'core.editor=vim'"));
+    assert!(all.contains("'core.fsmonitor=false'"));
+}
+
+/// `status` and `diff` never look into submodules; other subcommands stay as they are.
+#[test]
+fn looks_at_the_tree_skip_submodules() {
+    assert_eq!(
+        super::skip_submodules(&["--no-optional-locks", "status", "--porcelain"]),
+        [
+            "--no-optional-locks",
+            "status",
+            "--ignore-submodules=dirty",
+            "--porcelain"
+        ]
+    );
+    assert_eq!(
+        super::skip_submodules(&["diff", "HEAD"]),
+        ["diff", "--ignore-submodules=dirty", "HEAD"]
+    );
+    assert_eq!(super::skip_submodules(&["log", "-1"]), ["log", "-1"]);
+
+    // a `-c name=value` before the subcommand is git's option, never the subcommand
+    assert_eq!(
+        super::skip_submodules(&["-c", "core.quotePath=false", "diff"]),
+        ["-c", "core.quotePath=false", "diff", "--ignore-submodules=dirty"]
+    );
+    assert_eq!(
+        super::skip_submodules(&["status", "--ignore-submodules=dirty"]),
+        ["status", "--ignore-submodules=dirty"]
+    );
+}

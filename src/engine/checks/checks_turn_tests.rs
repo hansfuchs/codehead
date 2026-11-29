@@ -1,0 +1,133 @@
+use super::*;
+
+fn git(dir: &Path, args: &[&str]) {
+    let status = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .unwrap();
+
+    assert!(status.success(), "git {args:?}");
+}
+
+fn repo(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("codehead-checks-turn-{name}-{}", std::process::id()));
+
+    let _ = std::fs::remove_dir_all(&dir);
+
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    git(&dir, &["init", "-q", "-b", "main"]);
+    git(&dir, &["config", "user.email", "test@example.com"]);
+    git(&dir, &["config", "user.name", "test"]);
+    std::fs::write(dir.join("src/lib.rs"), "fn a() {}\n").unwrap();
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "init"]);
+
+    dir
+}
+
+#[test]
+fn check_all_records_runs_untested_sources_and_the_base() {
+    let _lock = crate::engine::ENV_LOCK.lock();
+    let dir = repo("all");
+    let id = format!("turn-test-all-{}", std::process::id());
+    let mut config = Config::default();
+
+    config.set(Kind::Test, "echo 'test result: ok. 3 passed; 0 failed'");
+    config.set(Kind::Lint, "echo 'error: bad' ; echo ' --> src/lib.rs:2:1'; exit 1");
+    super::super::config::save(&dir, &config).unwrap();
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "checks"]);
+    std::fs::write(dir.join("src/lib.rs"), "fn a() {}\nfn b() {}\n").unwrap();
+
+    let tree = crate::engine::edits::tree(&dir).unwrap();
+
+    check_all(&id, &dir, &tree);
+
+    let ledger = ledger::load(&id).unwrap();
+
+    assert_eq!(ledger.tree, tree);
+    assert!(!ledger.unconfirmed);
+    assert_eq!(ledger.run(Kind::Test).unwrap().passed, Some(3));
+    assert_eq!(ledger.run(Kind::Lint).unwrap().state, State::Fail);
+    assert_eq!(ledger.run(Kind::Lint).unwrap().markers[0].path, "src/lib.rs");
+    assert_eq!(ledger.untested, ["src/lib.rs"]);
+    assert_eq!(ledger.base.as_ref().unwrap().runs.len(), 2, "{:?}", ledger.base);
+    assert_eq!(ledger.running, 0);
+}
+
+#[test]
+fn unconfirmed_repo_runs_only_the_scanners() {
+    let _lock = crate::engine::ENV_LOCK.lock();
+    let dir = repo("unconfirmed");
+    let id = format!("turn-test-unconfirmed-{}", std::process::id());
+    let tree = crate::engine::edits::tree(&dir).unwrap();
+
+    check_all(&id, &dir, &tree);
+
+    let ledger = ledger::load(&id).unwrap();
+    let kinds: Vec<Kind> = ledger.runs.iter().map(|run| run.kind).collect();
+
+    assert!(ledger.unconfirmed);
+    assert_eq!(kinds, [Kind::Secrets, Kind::Deps]);
+    assert!(ledger.base.is_none());
+}
+
+/// A branch fix with a new test: the test passes on the branch and fails on the base's code
+/// → `repro ✓`. The test reads `src/lib.rs`: the base's has 0 `fixed`.
+#[test]
+fn a_new_test_that_fails_on_the_base_is_a_repro() {
+    let _lock = crate::engine::ENV_LOCK.lock();
+    let dir = repo("repro");
+    let id = format!("turn-test-repro-{}", std::process::id());
+    let mut config = Config::default();
+
+    config.set(Kind::Test, "sh tests/fix_test.sh");
+    super::super::config::save(&dir, &config).unwrap();
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "checks"]);
+    std::fs::create_dir_all(dir.join("tests")).unwrap();
+    std::fs::write(
+        dir.join("tests/fix_test.sh"),
+        "if grep -q fixed src/lib.rs; then echo '1 passed'; else echo '1 failed'; exit 1; fi\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("src/lib.rs"), "fn a() {} // fixed\n").unwrap();
+
+    let tree = crate::engine::edits::tree(&dir).unwrap();
+
+    check_all(&id, &dir, &tree);
+
+    let ledger = ledger::load(&id).unwrap();
+
+    assert_eq!(ledger.run(Kind::Test).unwrap().state, State::Pass);
+    assert_eq!(
+        ledger.repro.as_ref().map(|run| run.state),
+        Some(State::Fail),
+        "{:?}",
+        ledger.repro
+    );
+    assert!(ledger.row().contains("repro ✓"), "{}", ledger.row());
+}
+
+/// A test file that is a symlink (to a key outside): 0 copy into the base worktree, the repro
+/// says why.
+#[test]
+fn a_symlinked_test_file_never_reaches_the_base() {
+    let _lock = crate::engine::ENV_LOCK.lock();
+    let dir = repo("repro-link");
+    let secret = std::env::temp_dir().join(format!("codehead-repro-secret-{}", std::process::id()));
+
+    std::fs::write(&secret, "SECRET").unwrap();
+    std::os::unix::fs::symlink(&secret, dir.join("x_test.rs")).unwrap();
+    let commit = base::commit(&dir).unwrap();
+
+    let run = base::repro(&dir, &commit, &["x_test.rs".to_string()], |_| Run::default());
+
+    assert!(run.unwrap_err().contains("not a regular file"));
+
+    let _ = std::fs::remove_file(&secret);
+}

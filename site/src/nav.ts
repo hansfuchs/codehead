@@ -7,6 +7,7 @@ export const nav: { label: string; items: { slug: string; label: string }[] }[] 
       { slug: 'requirements', label: 'Requirements' },
       { slug: 'installation', label: 'Installation' },
       { slug: 'quick-start', label: 'Quick start' },
+      { slug: 'faq', label: 'Questions' },
     ],
   },
   {
@@ -14,18 +15,27 @@ export const nav: { label: string; items: { slug: string; label: string }[] }[] 
     items: [
       { slug: 'concepts/tasks', label: 'Tasks' },
       { slug: 'concepts/threads', label: 'Threads' },
+      { slug: 'concepts/projects', label: 'Projects' },
       { slug: 'concepts/agents', label: 'Agents' },
       { slug: 'concepts/messaging', label: 'Agents together' },
       { slug: 'concepts/thread-view', label: 'Thread view' },
+      { slug: 'concepts/review', label: 'Review' },
+      { slug: 'concepts/models', label: 'Models' },
+      { slug: 'concepts/shortcuts', label: 'Shortcuts' },
       { slug: 'concepts/flows', label: 'Flows' },
       { slug: 'concepts/notes', label: 'Notes and aliases' },
     ],
+  },
+  {
+    label: 'Guides',
+    items: [{ slug: 'guides/local-agents', label: 'Local agents (OpenCode)' }],
   },
   {
     label: 'Reference',
     items: [
       { slug: 'reference/cli', label: 'CLI' },
       { slug: 'reference/keys', label: 'Keys' },
+      { slug: 'reference/features', label: 'Features by key' },
       { slug: 'reference/configuration', label: 'Configuration' },
       { slug: 'reference/files', label: 'Files' },
     ],

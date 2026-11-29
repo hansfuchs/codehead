@@ -1,0 +1,39 @@
+//! infra
+
+pub(crate) mod agent_files;
+pub(crate) mod background;
+pub(crate) mod branch_pin;
+pub(crate) mod bus;
+pub(crate) mod claude;
+pub(crate) mod clip;
+pub(crate) mod config;
+pub(crate) mod editor;
+#[cfg(test)]
+pub(crate) mod fixture;
+pub(crate) mod gh;
+pub(crate) mod git;
+pub(crate) mod home;
+pub(crate) mod home_init;
+pub(crate) mod mcp_list;
+pub(crate) mod models;
+pub(crate) mod portless;
+pub(crate) mod process;
+pub(crate) mod providers;
+pub(crate) mod pushlock;
+pub(crate) mod sandbox;
+pub(crate) mod shim_forward;
+pub(crate) mod skills;
+pub(crate) mod ssh;
+pub(crate) mod stray_paths;
+pub(crate) mod styles;
+pub(crate) mod terminal;
+pub(crate) mod tools;
+pub(crate) mod update;
+pub(crate) mod watch;
+pub(crate) mod worktree_setup;
+
+pub(crate) mod tutorial;
+
+pub(crate) mod browser;
+
+pub(crate) mod paths;
