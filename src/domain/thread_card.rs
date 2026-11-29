@@ -60,17 +60,14 @@ impl Card {
     }
 
     /// 0 work left to land: the branch landed / abandoned, or 0 code and every agent done (a new
-    /// thread has 0 code too: not shipped). On main: never; a step to review: not yet.
+    /// thread has 0 code too: not shipped; a step to review: not yet). Landed work stays shipped
+    /// with a step to review: 0 step waits on work that is in the base.
     pub(crate) fn shipped(&self) -> bool {
         use crate::domain::landed::Land;
 
-        if self.completion.review {
-            return false;
-        }
-
         match &self.land {
             Some(Land::Landed | Land::Abandoned(_)) => true,
-            Some(Land::NoCode) => self.completion.done,
+            Some(Land::NoCode) => self.completion.done && !self.completion.review,
             _ => false,
         }
     }

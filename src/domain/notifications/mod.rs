@@ -74,7 +74,7 @@ impl Kind {
             Kind::Context => "context",
             Kind::System => "system",
             Kind::Done => "done",
-            Kind::Merged => "merged",
+            Kind::Merged => "shipped",
         }
     }
 

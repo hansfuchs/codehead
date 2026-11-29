@@ -44,9 +44,9 @@ impl Came {
 
     fn label(self) -> &'static str {
         match self {
-            Came::Start => " start ",
-            Came::Handoff => " handoff ",
-            Came::Branch => " branch ",
+            Came::Start => "start",
+            Came::Handoff => "handoff",
+            Came::Branch => "branch",
         }
     }
 }
@@ -173,7 +173,17 @@ fn members(cards: &[Card], others: &[usize]) -> Vec<(usize, Place)> {
 
 /// The marks of PLACE on the card at RECT: the count tag of a chain's top card (status row),
 /// the relation (its rule) and the gutter line of an unfolded chain's thread.
-pub(super) fn draw_place(buf: &mut Buffer, rect: Rect, place: Place) {
+/// How the thread at PLACE came into its unfolded chain (a tag of its card); a head: None.
+pub(super) fn came_tag(place: Place) -> Option<&'static str> {
+    match place {
+        Place::Member { came, .. } => Some(came.label()),
+        Place::Head { .. } => None,
+    }
+}
+
+/// The chain marks of the card in RECT: a head's `N threads` right on its status row (the row
+/// above its tags line, if TAGGED), a member's gutter.
+pub(super) fn draw_place(buf: &mut Buffer, rect: Rect, place: Place, tagged: bool) {
     match place {
         Place::Head { count, open } if count > 1 => {
             let tag = format!(" {count} threads {} ", if open { "←" } else { "→" });
@@ -183,16 +193,12 @@ pub(super) fn draw_place(buf: &mut Buffer, rect: Rect, place: Place) {
             draw_tag(
                 buf,
                 rect.right().saturating_sub(width + 2),
-                rect.bottom().saturating_sub(1),
+                rect.bottom().saturating_sub(1 + u16::from(tagged)),
                 rect.right(),
                 &tag,
             );
         }
         Place::Member { came, last } => {
-            let tag = came.label();
-            let width = tag.chars().count() as u16;
-
-            draw_tag(buf, rect.right().saturating_sub(width + 5), rect.y, rect.right(), tag);
             draw_gutter(buf, rect, came == Came::Branch, last);
         }
         Place::Head { .. } => {}

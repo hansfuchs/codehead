@@ -33,6 +33,8 @@ fn a_card_with_an_open_question_shows_blocked_also_while_its_turn_runs() {
             cursor: Cursor::Off,
             here: false,
             age: false,
+            tags: &[],
+            mark: None,
         },
         0,
     );
@@ -53,7 +55,7 @@ fn a_card_shows_its_projects_below_the_title() {
         agents: crate::domain::thread_card::AgentActivity { live: 1, ..base.agents },
         ..base
     };
-    let height = card_h(&card);
+    let height = card_h(&card, false);
 
     assert_eq!(height, CARD_H + 1);
 
@@ -68,6 +70,8 @@ fn a_card_shows_its_projects_below_the_title() {
             cursor: Cursor::Off,
             here: false,
             age: false,
+            tags: &[],
+            mark: None,
         },
         0,
     );
@@ -107,6 +111,8 @@ fn a_card_with_a_running_monitor_shows_monitoring() {
             cursor: Cursor::Off,
             here: false,
             age: false,
+            tags: &[],
+            mark: None,
         },
         0,
     );
@@ -157,6 +163,8 @@ fn a_card_with_an_unsent_prompt_shows_it() {
             cursor: Cursor::Off,
             here: false,
             age: false,
+            tags: &[],
+            mark: None,
         },
         0,
     );
@@ -193,6 +201,8 @@ fn a_card_names_the_processes_its_ended_agents_left() {
         cursor: Cursor::Off,
         here: false,
         age: false,
+        tags: &[],
+        mark: None,
     };
 
     draw_card(&mut buf, area, &card, look, 0);
@@ -212,6 +222,8 @@ fn the_cursor_on_the_row_in_view_keeps_the_row_at_its_full_width() {
         cursor: Cursor::On,
         here: true,
         age: false,
+        tags: &[],
+        mark: None,
     };
 
     draw_card(&mut buf, area, &card("t", "open", 0), look, 0);
@@ -220,4 +232,73 @@ fn the_cursor_on_the_row_in_view_keeps_the_row_at_its_full_width() {
         assert_eq!(buf[(0, y)].symbol(), " ");
         assert_eq!(buf[(0, y)].bg, theme::pal().accent);
     }
+}
+
+/// Landed work with a step to review: `shipped`, never `step to review`. The tags: own line below
+/// the status line; the row above the title stays empty.
+#[test]
+fn a_landed_card_shows_shipped_and_its_tags_below_the_status() {
+    let base = card("t", "open", 0);
+    let card = Card {
+        land: Some(crate::domain::landed::Land::Landed),
+        completion: crate::domain::thread_card::Completion {
+            review: true,
+            ..base.completion
+        },
+        ..base
+    };
+    let tags = [Span::raw("✗ ci failed")];
+    let height = card_h(&card, true);
+    let mut buf = ratatui::buffer::Buffer::empty(ratatui::layout::Rect::new(0, 0, 40, height));
+    let area = buf.area;
+
+    draw_card(
+        &mut buf,
+        area,
+        &card,
+        Look {
+            cursor: Cursor::Off,
+            here: false,
+            age: false,
+            tags: &tags,
+            mark: None,
+        },
+        0,
+    );
+    let row = |y: u16| (0..40).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>();
+
+    assert_eq!(height, CARD_H + 1);
+    assert!(row(0).trim().is_empty(), "{}", row(0));
+    assert!(
+        row(2).contains("⇲ shipped") && !row(2).contains("step to review"),
+        "{}",
+        row(2)
+    );
+    assert!(row(3).contains("✗ ci failed"), "{}", row(3));
+}
+
+#[test]
+fn the_select_mark_sits_on_the_title_row_and_the_title_gives_way() {
+    let card = card("a title of more columns than the row holds", "open", 0);
+    let mut buf = ratatui::buffer::Buffer::empty(ratatui::layout::Rect::new(0, 0, 24, CARD_H));
+    let area = buf.area;
+
+    draw_card(
+        &mut buf,
+        area,
+        &card,
+        Look {
+            cursor: Cursor::Off,
+            here: false,
+            age: false,
+            tags: &[],
+            mark: Some(true),
+        },
+        0,
+    );
+    let row = |y: u16| (0..24).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>();
+
+    assert!(row(0).trim().is_empty(), "{}", row(0));
+    assert!(row(1).starts_with("  ◼ a title"), "{}", row(1));
+    assert!(row(1).trim_end().ends_with('…'), "{}", row(1));
 }

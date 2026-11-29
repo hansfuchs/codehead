@@ -3,6 +3,7 @@ use super::{
     Act, Block, BorderType, Borders, Clear, Focus, Frame, Line, Mode, Modifier, Paragraph, Rect, RepoTab, Span,
     StatusTab, Style, ThreadList, View, theme, thread_card,
 };
+use crate::domain::notifications::{Kind, Note};
 use ratatui::buffer::Buffer;
 
 impl ThreadList {
@@ -17,7 +18,7 @@ impl ThreadList {
         vis: &[usize],
         card_height: impl Fn(usize) -> u16,
         ys: &[u16],
-        notes: &[crate::domain::notifications::Note],
+        tags: &[Span<'static>],
     ) {
         let (pos, offset, place) = (context.pos, context.offset, context.place);
 
@@ -51,15 +52,12 @@ impl ThreadList {
                 cursor: context.cursor_from(pos),
                 here: context.here == Some(card.id.as_str()),
                 age: true,
+                tags,
+                mark: (context.mode == Mode::Manage).then(|| context.selected.contains(&card.id)),
             },
             context.tick,
         );
-        crate::ui::notification_badge::card_badge(&mut buf, rect, notes, &card.id);
-        super::chains::draw_place(&mut buf, rect, place);
-
-        if context.mode == Mode::Manage {
-            draw_card_mark(&mut buf, context.selected, rect, card);
-        }
+        super::chains::draw_place(&mut buf, rect, place, !tags.is_empty());
 
         copy_card_rows(&mut buf, frame.buffer_mut(), first_row..end_row, screen_y, false);
         context.rows.push((
@@ -95,32 +93,6 @@ fn copy_card_rows(card: &mut Buffer, screen: &mut Buffer, rows: std::ops::Range<
             screen[(x, y)] = card[(x, row)].clone();
         }
     }
-}
-
-fn draw_card_mark(
-    buf: &mut Buffer,
-    selected: &std::collections::HashSet<String>,
-    rect: Rect,
-    card: &thread_card::Card,
-) {
-    let on = selected.contains(&card.id);
-
-    let mark = if on {
-        Span::styled(" ◼ ", theme::accent_bold())
-    } else {
-        Span::styled(" ◻ ", theme::line())
-    };
-
-    ratatui::widgets::Widget::render(
-        Paragraph::new(mark),
-        Rect {
-            x: rect.x + 1,
-            y: rect.y,
-            width: 3,
-            height: 1,
-        },
-        buf,
-    );
 }
 
 fn draw_actions_list(
@@ -192,6 +164,38 @@ fn draw_cards_msg(frame: &mut Frame<'_>, list: Rect, thread_list: &mut ThreadLis
     );
 }
 
+/// Virtual y of each of COUNT cards (`card_height` per position), and the height of them all.
+fn card_tops(count: usize, card_height: impl Fn(usize) -> u16) -> (Vec<u16>, u16) {
+    let mut ys = Vec::with_capacity(count);
+    let mut y = 0u16;
+
+    for pos in 0..count {
+        ys.push(y);
+        y += card_height(pos);
+    }
+
+    (ys, y)
+}
+
+/// The tags of CARD (own line below its status line): its top note, how it came into its chain.
+fn card_tags(card: &thread_card::Card, place: Place, notes: &[Note]) -> Vec<Span<'static>> {
+    // a shipped thread: its status line says so, 0 step waits on work that is in the base
+    let hidden = |kind: Kind| card.shipped() && matches!(kind, Kind::Step | Kind::Merged);
+    let mine: Vec<&Note> = notes
+        .iter()
+        .filter(|note| note.thread == card.id && !hidden(note.kind))
+        .collect();
+    let mut tags: Vec<Span<'static>> = crate::ui::notification_badge::card_tag(&mine).into_iter().collect();
+
+    if let Some(came) = super::chains::came_tag(place) {
+        let gap = if tags.is_empty() { "" } else { " · " };
+
+        tags.push(Span::styled(format!("{gap}{came}"), theme::muted()));
+    }
+
+    tags
+}
+
 struct CardRow<'cards, 'here, 'selected, 'rows> {
     tick: usize,
     focused: bool,
@@ -238,18 +242,14 @@ fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect,
 
     state.cursor = state.cursor.min(vis.len() - 1);
     let cards = &state.cards;
-    let card_height = |pos: usize| thread_card::card_h(&cards[vis[pos]]);
+    let notes = crate::domain::notifications::unseen(state.here.as_deref());
+    let tags: Vec<Vec<Span<'static>>> = places
+        .iter()
+        .map(|(i, place)| card_tags(&cards[*i], *place, &notes))
+        .collect();
+    let card_height = |pos: usize| thread_card::card_h(&cards[vis[pos]], !tags[pos].is_empty());
 
-    // virtual y of each card
-    let mut ys = Vec::with_capacity(vis.len());
-    let mut y = 0u16;
-
-    for pos in 0..vis.len() {
-        ys.push(y);
-        y += card_height(pos);
-    }
-
-    let total = y;
+    let (ys, total) = card_tops(vis.len(), card_height);
     let top = ys[state.cursor];
     let bottom = top + card_height(state.cursor);
 
@@ -260,7 +260,6 @@ fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect,
     }
 
     state.offset = state.offset.min(total.saturating_sub(list.height));
-    let notes = crate::domain::notifications::unseen(state.here.as_deref());
     let focused = state.focus == Focus::List && !state.filtering;
     let shows = |pos: usize| ys[pos] < state.offset + list.height && ys[pos] + card_height(pos) > state.offset;
 
@@ -284,7 +283,7 @@ fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect,
             &vis,
             card_height,
             &ys,
-            &notes,
+            &tags[pos],
         );
     }
 

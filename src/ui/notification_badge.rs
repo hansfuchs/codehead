@@ -1,8 +1,5 @@
-use ratatui::widgets::Paragraph;
-
 use crate::domain::notifications::{Kind, Note};
 use crate::ui::theme;
-use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::Span;
 /// Header counts of NOTES: `✓ done 2  ⏸ blocked 1  ctrl+n`; empty: 0 notes.
@@ -43,42 +40,19 @@ pub(crate) fn width(spans: &[Span]) -> u16 {
         .sum()
 }
 
-/// The note of the highest kind of thread ID, on the top border of its card R (the threads tab).
-pub(crate) fn card_badge(buf: &mut ratatui::buffer::Buffer, area: Rect, notes: &[Note], id: &str) {
-    use ratatui::widgets::Widget;
-
-    let Some(top) = notes
-        .iter()
-        .filter(|note| note.thread == id)
-        .min_by_key(|note| note.kind)
-    else {
-        return;
-    };
-
-    let more = notes.iter().filter(|note| note.thread == id).count() - 1;
+/// The tag of a thread's card for its NOTES: the note of the highest kind, `+N` for the others.
+pub(crate) fn card_tag(notes: &[&Note]) -> Option<Span<'static>> {
+    let top = notes.iter().min_by_key(|note| note.kind)?;
+    let more = notes.len() - 1;
 
     let text = if more > 0 {
-        format!(" {} {} +{more} ", top.kind.icon(), top.kind.label())
+        format!("{} {} +{more}", top.kind.icon(), top.kind.label())
     } else {
-        format!(" {} {} ", top.kind.icon(), top.kind.label())
+        format!("{} {}", top.kind.icon(), top.kind.label())
     };
 
-    let width = unicode_width::UnicodeWidthStr::width(text.as_str()) as u16;
-
-    if area.width < width + 8 {
-        return;
-    }
-
-    let at = Rect {
-        x: area.right() - width - 5,
-        y: area.y,
-        width,
-        height: 1,
-    };
-
-    Paragraph::new(Span::styled(
+    Some(Span::styled(
         text,
         Style::default().fg(top.kind.color()).add_modifier(Modifier::BOLD),
     ))
-    .render(at, buf);
 }

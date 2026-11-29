@@ -54,7 +54,8 @@ fn sections_and_the_archived_view() {
             card.completion.done = true;
         }),
         card("plan", |card| {
-            card.land = Some(Land::Landed);
+            card.land = Some(Land::NoCode);
+            card.completion.done = true;
             card.completion.review = true;
         }),
         card("onmain", |card| {
@@ -95,7 +96,7 @@ fn sections_and_the_archived_view() {
     assert_eq!(ids(&list), ["idle", "asks", "busy", "plan", "onmain", "new", "loose"]);
 
     // 0 code: shipped only when the agents reported done; idle 3 days: stale (code: never);
-    // a step to review: open; on main: never shipped (done or not), stale after 3 days
+    // a step to review on 0 code: open; on main (0 commit since its start): stale after 3 days
     list.stat_pick = Some(StatusTab::All);
 
     check_the_all_tab(list, ids);

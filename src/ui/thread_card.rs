@@ -19,9 +19,9 @@ pub(crate) const WAVE_MS: u128 = 150;
 /// Rows of a row: an empty row (the gap to the row above), title, status.
 pub(crate) const CARD_H: u16 = 3;
 
-/// Rows of card C: `CARD_H`, +1 for its projects line.
-pub(crate) fn card_h(card: &Card) -> u16 {
-    CARD_H + u16::from(!card.projects.is_empty())
+/// Rows of card C: `CARD_H`, +1 for its projects line, +1 for its tags line (TAGGED).
+pub(crate) fn card_h(card: &Card, tagged: bool) -> u16 {
+    CARD_H + u16::from(!card.projects.is_empty()) + u16::from(tagged)
 }
 
 /// S cut to W display columns (… at the cut).
@@ -51,17 +51,16 @@ pub(crate) fn fit(text: &str, width: usize) -> String {
     out
 }
 
-/// CARD as a row in AREA: an empty row on top, then title, projects, status. 0 borders, 0 rules:
-/// the empty row parts 2 threads.
+/// CARD as a row in AREA: an empty row on top, then title, projects, status, tags. 0 borders,
+/// 0 rules: the empty row parts 2 threads and stays empty.
 pub(crate) fn draw_card(
     buf: &mut ratatui::buffer::Buffer,
     area: ratatui::layout::Rect,
     card: &Card,
-    look: Look,
+    look: Look<'_>,
     tick: usize,
 ) {
-    let Look { cursor, here, age } = look;
-    let cur = cursor == Cursor::On;
+    let cur = look.cursor == Cursor::On;
 
     if area.width < 6 || area.height < CARD_H {
         return;
@@ -73,36 +72,8 @@ pub(crate) fn draw_card(
         width: area.width.saturating_sub(3),
         height: area.height - 1,
     };
-    let width = body.width as usize;
+    let lines = card_lines(card, look, body.width as usize, tick);
 
-    // the unread dot: right of the title, on its row
-    let title_width = if card.unread { width.saturating_sub(2) } else { width };
-
-    let title_st = if card.unread || cur {
-        theme::bold()
-    } else {
-        theme::text()
-    };
-
-    let mut status = card_status(card, tick);
-
-    append_leftover(card, &mut status);
-
-    if age {
-        append_age(card, width, &mut status);
-    }
-
-    let mut lines = vec![title_line(card, title_width, title_st)];
-
-    // the projects: own line, below the title, above the status line
-    if !card.projects.is_empty() {
-        lines.push(Line::from(Span::styled(
-            fit(&card.projects.join(" · "), width),
-            theme::muted(),
-        )));
-    }
-
-    lines.push(Line::from(status));
     Paragraph::new(lines).style(theme::text()).render(body, buf);
 
     if card.unread {
@@ -114,13 +85,68 @@ pub(crate) fn draw_card(
         );
     }
 
-    if here {
+    if look.here {
         here_fill(buf, area);
     }
 
     // the row on the accent keeps its full width: there the bold title alone marks the cursor
-    if cur && !here {
+    if cur && !look.here {
         cursor_edge(buf, area);
+    }
+}
+
+/// The lines of CARD in WIDTH columns: title, projects, status, tags.
+fn card_lines(card: &Card, look: Look<'_>, width: usize, tick: usize) -> Vec<Line<'static>> {
+    // the unread dot: right of the title, on its row
+    let title_width = width
+        .saturating_sub(if card.unread { 2 } else { 0 })
+        .saturating_sub(if look.mark.is_some() { 2 } else { 0 });
+
+    let title_st = if card.unread || look.cursor == Cursor::On {
+        theme::bold()
+    } else {
+        theme::text()
+    };
+
+    let mut status = card_status(card, tick);
+
+    append_leftover(card, &mut status);
+
+    if look.age {
+        append_age(card, width, &mut status);
+    }
+
+    let mut title = title_line(card, title_width, title_st);
+
+    // the select mark: on the title row, the title gives up its 2 columns
+    if let Some(picked) = look.mark {
+        title.spans.insert(0, mark_span(picked));
+    }
+
+    let mut lines = vec![title];
+
+    // the projects: own line, below the title, above the status line
+    if !card.projects.is_empty() {
+        lines.push(Line::from(Span::styled(
+            fit(&card.projects.join(" · "), width),
+            theme::muted(),
+        )));
+    }
+
+    lines.push(Line::from(status));
+
+    if !look.tags.is_empty() {
+        lines.push(Line::from(look.tags.to_vec()));
+    }
+
+    lines
+}
+
+fn mark_span(picked: bool) -> Span<'static> {
+    if picked {
+        Span::styled("◼ ", theme::accent_bold())
+    } else {
+        Span::styled("◻ ", theme::line())
     }
 }
 
@@ -171,10 +197,14 @@ mod tests;
 use crate::domain::thread_card::has_draft;
 
 #[derive(Clone, Copy)]
-pub(crate) struct Look {
+pub(crate) struct Look<'tags> {
     pub cursor: Cursor,
     pub here: bool,
     pub age: bool,
+    /// Its tags (a note, its place in a chain): own line below the status line. Empty: 0 line.
+    pub tags: &'tags [Span<'static>],
+    /// The select mark left of the title (manage mode): picked or not. `None`: 0 mark.
+    pub mark: Option<bool>,
 }
 
 /// Where the list's cursor is, seen from a row.
@@ -217,7 +247,7 @@ fn card_status(card: &Card, tick: usize) -> Vec<Span<'static>> {
             ),
             Span::styled(word, theme::muted()),
         ]
-    } else if card.completion.review {
+    } else if card.completion.review && !card.shipped() {
         vec![Span::styled("▷ step to review", theme::fg(theme::pal().info()))]
     } else if let Some(land) = open {
         vec![Span::styled(
