@@ -29,6 +29,7 @@ pub(crate) fn start() {
                 prs: HashMap::new(),
                 first: load_map("prs.json"),
                 replies: HashMap::new(),
+                system: Vec::new(),
             };
             let threads: HashMap<String, store::Thread> = store::all()
                 .into_iter()
@@ -104,6 +105,7 @@ fn poll_due_pull_requests(cache: &mut Cache, threads: &HashMap<String, store::Th
         let list: Vec<store::Thread> = threads.values().cloned().collect();
 
         pr_pass(&list, cache);
+        cache.system = super::system::notes();
     }
 }
 
@@ -165,7 +167,7 @@ pub(super) fn read_thread(thread: &store::Thread, cache: &mut Cache) {
 }
 /// The notes of every thread from the caches (0 read); a change wakes the UI.
 pub(super) fn publish(threads: &HashMap<String, store::Thread>, cache: &Cache) {
-    let mut all = Vec::new();
+    let mut all = cache.system.clone();
     let mut last = HashMap::new();
     let mut ids: Vec<&String> = threads.keys().collect();
 

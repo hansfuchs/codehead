@@ -28,6 +28,8 @@ pub(crate) struct Panel {
     pub notes: Vec<Note>,
     cursor: usize,
     rows: Vec<(Rect, usize)>,
+    /// The footer after enter on a system note: the command copied.
+    copied: String,
 }
 
 pub(crate) enum Pick {
@@ -53,14 +55,16 @@ impl Panel {
             KeyCode::Esc => Pick::Close,
             _ if is_key(&key) => Pick::Close,
             KeyCode::Up | KeyCode::Char('k') => {
+                self.copied.clear();
                 self.cursor = self.cursor.saturating_sub(1);
                 Pick::Stay
             }
             KeyCode::Down | KeyCode::Char('j') => {
+                self.copied.clear();
                 self.cursor = (self.cursor + 1).min(count.saturating_sub(1));
                 Pick::Stay
             }
-            KeyCode::Enter => self.notes.get(self.cursor).cloned().map_or(Pick::Close, Pick::Jump),
+            KeyCode::Enter => self.pick(self.cursor),
             // x: mark seen without a jump
             KeyCode::Char('x') if count > 0 => mark_selected_seen(self, count),
             _ => Pick::Stay,
@@ -70,8 +74,40 @@ impl Panel {
     /// A click at AT: the note's jump.
     pub(crate) fn click(&mut self, at: ratatui::layout::Position) -> Pick {
         match self.rows.iter().find(|(rect, _)| rect.contains(at)) {
-            Some(&(_, i)) => self.notes.get(i).cloned().map_or(Pick::Close, Pick::Jump),
+            Some(&(_, i)) => self.pick(i),
             None => Pick::Close,
+        }
+    }
+
+    /// Note I picked: a jump to its event; a system note has 0 thread: its command is copied.
+    fn pick(&mut self, i: usize) -> Pick {
+        let Some(note) = self.notes.get(i) else {
+            return Pick::Close;
+        };
+
+        if note.kind != Kind::System {
+            return Pick::Jump(note.clone());
+        }
+
+        self.cursor = i;
+
+        self.copied = if crate::infra::clip::copy(&note.comment) {
+            format!(" copied: {} ", note.comment)
+        } else {
+            format!(" run: {} ", note.comment)
+        };
+
+        Pick::Stay
+    }
+
+    fn footer(&self) -> String {
+        if !self.copied.is_empty() {
+            return self.copied.clone();
+        }
+
+        match self.notes.get(self.cursor) {
+            Some(note) if note.kind == Kind::System => " ↑↓ move · enter copy command · x dismiss · esc close ".into(),
+            _ => " ↑↓ move · enter jump · x seen · esc close ".into(),
         }
     }
 
@@ -95,10 +131,7 @@ impl Panel {
                 format!(" notifications {} ", self.notes.len()),
                 theme::accent_bold(),
             ))
-            .title_bottom(Span::styled(
-                " ↑↓ move · enter jump · x seen · esc close ",
-                theme::muted(),
-            ))
+            .title_bottom(Span::styled(self.footer(), theme::muted()))
             .style(theme::text());
         let inner = block.inner(panel);
 

@@ -30,6 +30,8 @@ pub(crate) enum Kind {
     Reply,
     /// An agent's context window ≥ 90 %.
     Context,
+    /// The machine, not a thread: a tool codehead works with is missing.
+    System,
     /// Every agent on the thread reported done.
     Done,
     /// Every PR of the thread is merged or closed (1 merged at least): archive it.
@@ -50,6 +52,7 @@ impl Kind {
             Kind::Step => "▷",
             Kind::Reply => "↳",
             Kind::Context => "◔",
+            Kind::System => "⚙",
             Kind::Done => "✓",
             Kind::Merged => "⇲",
         }
@@ -69,6 +72,7 @@ impl Kind {
             Kind::Step => "step to review",
             Kind::Reply => "reply",
             Kind::Context => "context",
+            Kind::System => "system",
             Kind::Done => "done",
             Kind::Merged => "merged",
         }
@@ -80,7 +84,7 @@ impl Kind {
         match self {
             Kind::Error | Kind::Conflict | Kind::Ci => palette.error(),
             Kind::Ask | Kind::Blocked | Kind::Gate => palette.attention(),
-            Kind::Limit | Kind::Context => palette.caution(),
+            Kind::Limit | Kind::Context | Kind::System => palette.caution(),
             Kind::Review | Kind::Mention | Kind::Step | Kind::Reply => palette.info(),
             Kind::Done | Kind::Merged => palette.success(),
         }
@@ -98,7 +102,8 @@ pub(crate) struct Note {
     /// Unix ms of the event: the jump target, the seen check.
     pub ts: u64,
     pub text: String,
-    /// A reply note: the comment (the jump opens the changes view on it).
+    /// A reply note: the comment (the jump opens the changes view on it). A system note: the
+    /// command that fixes it (enter copies it).
     pub comment: String,
 }
 
@@ -131,6 +136,8 @@ struct Cache {
     first: HashMap<String, u64>,
     /// per thread: its comments file's time → its reply notes (unseen agent replies)
     replies: HashMap<String, (Option<SystemTime>, Vec<Note>)>,
+    /// the machine's notes (the last PR pass): missing tools
+    system: Vec<Note>,
 }
 
 static NOTES: Mutex<Vec<Note>> = Mutex::new(Vec::new());
@@ -227,6 +234,9 @@ fn dismissed() -> &'static Mutex<HashMap<String, u64>> {
     DISMISSED.get_or_init(|| Mutex::new(load_map("dismissed.json")))
 }
 
+/// How the key of every system note starts: 0 thread.
+const SYSTEM_KEYS: &str = "|System|";
+
 /// The key of 1 note: its thread, kind, time, comment.
 fn note_key(note: &Note) -> String {
     format!("{}|{:?}|{}|{}", note.thread, note.kind, note.ts, note.comment)
@@ -237,7 +247,8 @@ pub(crate) fn dismiss(note: &Note) {
     let Ok(mut keys) = dismissed().lock() else { return };
     let now = crate::engine::now_ms();
 
-    keys.retain(|_, &mut at| now.saturating_sub(at) < DISMISSED_KEEP_MS);
+    // a system note holds while its tool is missing: its dismissal never ages out
+    keys.retain(|key, &mut at| key.starts_with(SYSTEM_KEYS) || now.saturating_sub(at) < DISMISSED_KEEP_MS);
     keys.insert(note_key(note), note.ts.max(now));
     save_map("dismissed.json", &keys);
     VERSION.fetch_add(1, Ordering::Relaxed);
@@ -294,11 +305,14 @@ fn unseen_now(except: Option<&str>) -> Vec<Note> {
     let mut notes: Vec<Note> = NOTES.lock().map_or_default(|notes| notes.clone());
 
     // a reply note: unseen until the owner sees the reply in the changes view (0 seen mark) or
-    // dismisses it
+    // dismisses it. a system note has 0 thread to see: it stays until its tool is found, or
+    // dismissed
     notes.retain(|note| {
-        Some(note.thread.as_str()) != except
+        let marked = matches!(note.kind, Kind::Reply | Kind::System);
+
+        (note.kind == Kind::System || Some(note.thread.as_str()) != except)
             && !is_dismissed(&keys, note)
-            && (note.kind == Kind::Reply || marks.get(&note.thread).is_none_or(|&at| note.ts > at))
+            && (marked || marks.get(&note.thread).is_none_or(|&at| note.ts > at))
     });
 
     notes.sort_by(|left, right| left.kind.cmp(&right.kind).then(right.ts.cmp(&left.ts)));
@@ -341,6 +355,8 @@ pub(crate) use notification_events::*;
 
 mod notification_worker;
 pub(crate) use notification_worker::*;
+
+mod system;
 
 struct LogSnapshot {
     stamp: (u64, SystemTime),

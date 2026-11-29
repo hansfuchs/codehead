@@ -1,5 +1,5 @@
 use super::{
-    HOME_CHOICES, HomeChoice, KeyCode, KeyEvent, KeyModifiers, PRESETS, SCREENS, Screen, Wizard, clean_name, edit,
+    HOME_CHOICES, HomeChoice, KeyCode, KeyEvent, KeyModifiers, PRESETS, SCREENS, Screen, Wizard, at, clean_name, edit,
 };
 
 impl Wizard {
@@ -20,6 +20,7 @@ fn dispatch_key(wizard: &mut Wizard, key: KeyEvent) {
         // every screen, every state
         (_, KeyCode::Esc) => wizard.back(),
         (Screen::Harness, _) => key_harness(wizard, key),
+        (Screen::Tools, _) => super::tools::key_tools(wizard, key),
         (Screen::Home, _) => key_home(wizard, key),
         (Screen::Crew, _) => key_crew(wizard, key),
 
@@ -57,7 +58,7 @@ fn accept_home_choice(wizard: &mut Wizard) {
     // clone: its crew comes from home (the dry run shows the crew screen anyway)
     let skip_crew = choice == HomeChoice::Clone && !wizard.dry;
 
-    wizard.go(if skip_crew { 3 } else { 2 });
+    wizard.go(at(if skip_crew { Screen::Try } else { Screen::Crew }));
 }
 
 fn key_harness(wizard: &mut Wizard, key: KeyEvent) {
@@ -80,7 +81,7 @@ fn key_harness(wizard: &mut Wizard, key: KeyEvent) {
             if wizard.harness_state.installed.is_empty() && !wizard.dry {
                 wizard.harness_state.note = "install 1 harness first, then r".into();
             } else {
-                wizard.go(1);
+                wizard.go(wizard.after_harness());
             }
         }
         _ => {}
@@ -130,7 +131,7 @@ fn key_crew(wizard: &mut Wizard, key: KeyEvent) {
             if let Some(why) = wizard.crew_problem() {
                 wizard.harness_state.note = why;
             } else {
-                wizard.go(3);
+                wizard.go(at(Screen::Try));
             }
         }
         _ => {

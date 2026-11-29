@@ -18,3 +18,23 @@ fn urls_of_a_worktree_from_the_route_list() {
     assert_eq!(urls_of(&routes, ""), [] as [std::string::String; 0]);
     assert!(prompt().contains("$PORTLESS_PREFIX.<app>.localhost"));
 }
+
+#[test]
+fn the_ca_state_comes_from_the_doctor_findings() {
+    let doctor = |status: &str, message: &str| {
+        format!(
+            r#"{{"findings":[{{"status":"ok","message":"Node.js 26 ok"}},{{"status":"{status}","message":"{message}"}}]}}"#
+        )
+    };
+
+    assert_eq!(
+        parse_ca_trusted(&doctor("ok", "Local CA is trusted by the OS trust store.")),
+        Some(true)
+    );
+    assert_eq!(
+        parse_ca_trusted(&doctor("warn", "Local CA is not trusted by the OS trust store.")),
+        Some(false)
+    );
+    assert_eq!(parse_ca_trusted(&doctor("ok", "Proxy is responding")), None);
+    assert_eq!(parse_ca_trusted("not json"), None);
+}

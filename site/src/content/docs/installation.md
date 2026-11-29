@@ -32,12 +32,33 @@ The optional tools too:
 curl -fsSL https://codehead.sh/install | sh -s -- --with-extras
 ```
 
-`--with-extras` installs portless (`npm -g`), yazi, gitleaks, osv-scanner and hyperfine (brew,
-else `go install` or cargo) and prints each step before it runs. It asks before `portless trust`
-(a local CA in the OS trust store, may ask for your password) and before each `rtk init`.
-These tools come unpinned: the newest version from brew, `npm -g`, `go install …@latest` or
-cargo at the time you run it.
+`--with-extras` runs `codehead tools install`: portless (`npm -g`), yazi, gitleaks, osv-scanner
+and hyperfine (brew, else `go install` or cargo), each command printed before it runs. It asks
+before each `rtk init`. These tools come unpinned: the newest version from brew, `npm -g`,
+`go install …@latest` or cargo at the time you run it.
 `--help` prints the usage.
+
+The script never runs sudo and never changes the OS trust store. A tool that needs a system
+package (git, bubblewrap, socat, a clipboard tool) gets its line printed: you run it.
+
+## Tools
+
+codehead calls other tools (git, gh, portless, yazi, …), it never bundles them. 1 list, in the
+binary:
+
+```sh
+codehead tools                  # found / missing, what codehead does without each, 1 install line
+codehead tools install          # the missing ones that need 0 root, each command printed first
+codehead tools install yazi     # 1 tool
+codehead tools trust            # portless trust: its local CA into the OS trust store
+```
+
+- `codehead setup` shows the missing tools on its own screen: pick the ones to install. It asks
+  about `portless trust` there too. The answer starts at no: codehead never adds a CA to the
+  trust store unasked.
+- A missing tool later: a `system` notification (`ctrl+n`) says what is off and which command
+  fixes it. `enter` copies the command, `x` marks it seen for good.
+  `CODEHEAD_NO_TOOL_NOTES=1` turns these off.
 
 ## Updates
 

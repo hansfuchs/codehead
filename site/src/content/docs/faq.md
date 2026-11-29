@@ -9,9 +9,10 @@ description: What the install script changes, what codehead sends, who maintains
 
 It downloads the release build for your OS and CPU from GitHub, compares its sha256, checks the
 build attestation when `gh` is logged in, and puts 1 file, `codehead`, into `~/.local/bin`. Then
-it prints which optional tools it found. It installs nothing else and never asks for sudo.
-`--with-extras` also installs the optional tools, prints each step first, and asks before
-`portless trust`, which may ask for your password. See
+it prints which tools it found (`codehead tools`). It installs nothing else, never runs sudo and
+never changes the OS trust store. `--with-extras` also installs the optional tools that need 0
+root and prints each command first. `portless trust` (a local CA) runs only after your yes in
+`codehead setup`, or with `codehead tools trust`. See
 [installation](/docs/installation/).
 
 ## Does codehead send anything anywhere?
