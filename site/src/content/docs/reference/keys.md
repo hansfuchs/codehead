@@ -251,6 +251,18 @@ review waits), time since the last activity, the PR's thread. The picks stay for
 An org with SAML SSO needs its own grant for `gh` (`gh auth refresh`): the head of the list names
 such orgs.
 
+A terminal 130 columns wide or more (the start screen's merge tab): the list stays left of the
+open pull request as a sidebar, 2 rows per PR, a mark on the open one.
+
+| Key | Sidebar |
+| --- | --- |
+| `Enter`, a click on a PR | open the PR right of the list, the PR has the keys |
+| `Esc` in the PR | the list has the keys again, the PR stays |
+| a click on the list, on the PR | that side has the keys |
+
+A narrower terminal: the list or the PR. `Enter` (a click on the picked row) opens, `Esc` goes
+back to the list.
+
 | Key | Action |
 | --- | --- |
 | `↑` `↓`, `j` / `k` | the previous / next PR; `↑` on the 1st PR: the filter lines; there: the previous / next line |

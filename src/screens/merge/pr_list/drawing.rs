@@ -57,18 +57,24 @@ pub(super) fn draw_now(list: &mut PrList, frame: &mut Frame, area: Rect, focused
         return;
     }
 
-    scroll_to_cursor(list, shown.len(), usize::from(area.height));
-    let columns = Columns::of(list, &shown);
+    draw_rows(list, frame, area, &shown, focused);
+}
+
+fn draw_rows(list: &mut PrList, frame: &mut Frame, area: Rect, shown: &[usize], focused: bool) {
+    let per = if list.narrow { 2 } else { 1 };
+    let fit_rows = usize::from(area.height) / per;
+
+    scroll_to_cursor(list, shown.len(), fit_rows);
+    let columns = Columns::of(list, shown);
     let rows_on = focused && list.bar.line.is_none();
 
-    for (at, &index) in shown
-        .iter()
-        .enumerate()
-        .skip(list.offset)
-        .take(usize::from(area.height))
-    {
-        let y = area.y + (at - list.offset) as u16;
-        let rect = Rect { y, height: 1, ..area };
+    for (at, &index) in shown.iter().enumerate().skip(list.offset).take(fit_rows) {
+        let entry = &list.entries[index];
+        let rect = Rect {
+            y: area.y + ((at - list.offset) * per) as u16,
+            height: per as u16,
+            ..area
+        };
 
         let base = match (at == list.cursor, rows_on) {
             (true, true) => theme::pill(),
@@ -76,7 +82,14 @@ pub(super) fn draw_now(list: &mut PrList, frame: &mut Frame, area: Rect, focused
             _ => Style::default(),
         };
 
-        draw_request(frame, &list.entries[index], &columns, rect, base);
+        if list.narrow {
+            let opened = list.opened.as_ref() == Some(&entry.item.pr);
+
+            draw_card(frame, entry, &columns, rect, base, opened);
+        } else {
+            draw_request(frame, entry, &columns, rect, base);
+        }
+
         list.rows.push((rect, at));
     }
 }
@@ -92,15 +105,22 @@ fn draw_header(list: &PrList, frame: &mut Frame, area: Rect, count: usize) {
             .map_or_default(|at| format!("read {}s ago", at.elapsed().as_secs()))
     };
 
+    // the sidebar: 0 room for the keys (the hint row has them)
+    let (lead, keys, fix) = if list.narrow {
+        (" ", "", "")
+    } else {
+        ("", " · r: read again · enter: open", " · gh auth refresh")
+    };
+
     let mut head = vec![
-        Span::styled(format!("pull requests · {count} "), theme::bold()),
-        Span::styled(format!("· {state} · r: read again · enter: open"), theme::muted()),
+        Span::styled(format!("{lead}pull requests · {count} "), theme::bold()),
+        Span::styled(format!("· {state}{keys}"), theme::muted()),
     ];
 
     // an org with SAML SSO the gh token has 0 grant for: its PRs are not in the list
     if !list.meta.blocked.is_empty() {
         head.push(Span::styled(
-            format!(" · 0 access (SSO): {} · gh auth refresh", list.meta.blocked.join(", ")),
+            format!(" · 0 access (SSO): {}{fix}", list.meta.blocked.join(", ")),
             Style::default().fg(theme::pal().caution()),
         ));
     }
@@ -236,4 +256,48 @@ fn draw_request(frame: &mut Frame, entry: &Entry, columns: &Columns, rect: Rect,
     ]);
 
     frame.render_widget(Paragraph::new(line).style(base), rect);
+}
+
+/// A PR of the sidebar: its title, below it where it is, who wrote it, its review, its age.
+/// OPENED: the host shows this PR.
+fn draw_card(frame: &mut Frame, entry: &Entry, columns: &Columns, rect: Rect, base: Style, opened: bool) {
+    let item = &entry.item;
+    let (mark, color) = state_mark(item.state);
+    let (review, review_color) = review_mark(&item.review);
+    let muted = base.fg(theme::pal().subtext0);
+    let picked = base != Style::default();
+    let width = usize::from(rect.width);
+    let age = ago(item.updated, columns.now);
+    let place = format!(
+        "{} #{} · {}",
+        repo_name(entry, columns.short),
+        item.pr.number,
+        item.author
+    );
+
+    let title = Line::from(vec![
+        Span::styled(
+            if opened { "▌" } else { " " },
+            if picked { base } else { theme::accent() },
+        ),
+        Span::styled(format!("{mark} "), if picked { base } else { base.fg(color) }),
+        Span::styled(
+            padded(&item.title, width.saturating_sub(4)),
+            if picked || opened {
+                base.add_modifier(Modifier::BOLD)
+            } else {
+                base.fg(theme::pal().text)
+            },
+        ),
+    ]);
+    let about = Line::from(vec![
+        Span::styled(
+            format!("   {}", padded(&place, width.saturating_sub(7 + age.width()))),
+            muted,
+        ),
+        Span::styled(format!(" {review} "), if picked { base } else { base.fg(review_color) }),
+        Span::styled(format!("{age} "), muted),
+    ]);
+
+    frame.render_widget(Paragraph::new(vec![title, about]).style(base), rect);
 }

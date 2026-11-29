@@ -61,6 +61,10 @@ pub(crate) struct PrList {
     /// Data version: up with each read that brings new PRs (the list dissolves in).
     version: u64,
     fx: crate::ui::dissolve::Dissolve,
+    /// The list as a sidebar left of the open PR (the host sets it): 2 rows per PR, 1 click opens.
+    pub(crate) narrow: bool,
+    /// The PR the host shows next to the list: its rows have a mark.
+    pub(crate) opened: Option<gh::PrRef>,
 }
 
 /// A read of the providers: the PRs and who reads them. Err: 0 provider answered.
@@ -332,16 +336,15 @@ fn click_list(list: &mut PrList, at: Position) -> Pick {
     }
 
     if let Some(&(_, row_index)) = list.rows.iter().find(|(area, _)| area.contains(at)) {
-        let had_keys = list.bar.line.is_none();
+        let again = list.bar.line.is_none() && list.cursor == row_index;
 
         list.free = true;
         list.bar.line = None;
+        list.cursor = row_index;
 
-        if had_keys && list.cursor == row_index {
+        if list.narrow || again {
             return list.key(KeyEvent::from(KeyCode::Enter));
         }
-
-        list.cursor = row_index;
     }
 
     Pick::None

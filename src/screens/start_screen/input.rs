@@ -102,7 +102,7 @@ impl App {
     pub(super) fn at_start(&self) -> bool {
         let notes = self.compose.screen == Screen::Pick && self.tab == Tab::Notes;
         let pr_open = self.compose.screen == Screen::Pick
-            && ((self.tab == Tab::Merge && (self.merge_tab.is_detail() || self.merge_tab.typing()))
+            && ((self.tab == Tab::Merge && (self.merge_tab.holds_esc() || self.merge_tab.typing()))
                 || (self.tab == Tab::Flows && self.flows_tab.typing())
                 || (self.tab == Tab::Projects && self.project_selection.projects_tab.typing()));
         let threads = self.compose.screen == Screen::Pick && self.tab == Tab::Threads;
