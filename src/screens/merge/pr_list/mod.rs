@@ -163,9 +163,10 @@ impl PrList {
         self.bar.line == Some(0)
     }
 
-    /// The 1st filter line gets the keys (↓ from the host's tab row).
-    pub(crate) fn focus_filters(&mut self) {
-        self.bar.line = Some(0);
+    /// The PR rows get the keys (the host's tab row hands them over, as the threads list: the
+    /// list first, ↑ from its 1st row reaches the filter lines).
+    pub(crate) fn focus_rows(&mut self) {
+        self.bar.line = None;
     }
 
     /// The filters changed: the list from its top, the picks kept for the next start.

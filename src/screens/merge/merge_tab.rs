@@ -74,9 +74,10 @@ impl Default for MergeTab {
 }
 
 impl MergeTab {
-    /// The tab shows: the list read (cache, stale: GitHub).
+    /// The tab shows: the list read (cache, stale: GitHub), its PR rows with the keys.
     pub(crate) fn ensure(&mut self) {
         self.list.ensure();
+        self.focus_list();
     }
 
     /// Show PR (the menu picked 1 without a thread).
@@ -160,11 +161,11 @@ impl MergeTab {
         self.list_keys() && !self.input_focus && self.list.at_top()
     }
 
-    /// The list's 1st filter line gets the keys (↓ from the tab row).
-    pub(crate) fn focus_filters(&mut self) {
+    /// The list's PR rows get the keys (the tab row hands them over).
+    pub(crate) fn focus_list(&mut self) {
         if self.detail.is_none() || self.side.rect.width > 0 {
             self.side.keys = true;
-            self.list.focus_filters();
+            self.list.focus_rows();
         }
     }
 

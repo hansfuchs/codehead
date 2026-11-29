@@ -97,9 +97,9 @@ fn dispatch_bar_key(menu: &mut Menu, key: KeyEvent) -> Option<Action> {
         KeyCode::Down | KeyCode::Enter => {
             menu.level = Level::Body;
 
-            // the merge tab: from its 1st filter line down
+            // the merge tab: its PRs first (↑ on the 1st PR: the filter lines)
             if menu.tab == Tab::Merge {
-                menu.prs.focus_filters();
+                menu.prs.focus_rows();
             }
         }
         KeyCode::Up => {}

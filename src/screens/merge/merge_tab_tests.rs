@@ -98,11 +98,10 @@ fn a_wide_screen_keeps_the_list_left_of_the_open_pr() {
     assert!(rows[usize::from(title)].starts_with("▌"), "{rows:#?}");
     assert!(!tab.holds_esc());
 
-    // ↓ to the older PR, enter: it opens, it has the keys
-    for _ in 0..5 {
-        tab.key(KeyEvent::from(KeyCode::Down));
-    }
-
+    // the tab row hands the keys over: the PR rows have them, not a filter line. ↓ to the older
+    // PR, enter: it opens, it has the keys
+    tab.focus_list();
+    tab.key(KeyEvent::from(KeyCode::Down));
     tab.key(KeyEvent::from(KeyCode::Enter));
     let rows = draw(&mut tab, 160);
     let title = row_of(&rows, "change 1");

@@ -267,7 +267,7 @@ back to the list.
 
 | Key | Action |
 | --- | --- |
-| `↑` `↓`, `j` / `k` | the previous / next PR; `↑` on the 1st PR: the filter lines; there: the previous / next line |
+| `↑` `↓`, `j` / `k` | the previous / next PR (the PRs have the keys first); `↑` on the 1st PR: the filter lines; there: the previous / next line, `↑` on the 1st line: the tab row |
 | `←` `→` | the previous / next choice of the filter line (in the PRs: of the state line) |
 | `enter` | open the PR (a GitLab merge request: in the browser); on a filter line: back to the PRs |
 | `g` `G`, `pgup` `pgdn` | the 1st / last PR, 10 PRs up / down |

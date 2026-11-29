@@ -181,8 +181,9 @@ fn focus_content(app: &mut App, key: KeyEvent) {
         settings.focus_input();
     }
 
-    if app.compose.screen == Screen::Pick && app.tab == Tab::Merge && key.code == KeyCode::Down {
-        app.merge_tab.focus_filters();
+    // the merge tab: its PRs first (↑ on the 1st PR: the filter lines)
+    if app.compose.screen == Screen::Pick && app.tab == Tab::Merge {
+        app.merge_tab.focus_list();
     }
 
     // the threads tab: its repo tabs first (↓↓: the view tabs, the list)
