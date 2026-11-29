@@ -2,8 +2,11 @@
 label: the loop
 order: 1
 font: 19
-caption: The diff left, the chat right: 1 comment on a line of the migration, EVA fixes it, the file is marked read.
+caption: 1 comment on a line, EVA changes it, codehead runs the tests: red. The ship gate holds, the red check goes back to EVA, the row turns green.
 ctx: EVA=64000
+sandbox: off
+poster: gate
+still: review=green; review-phone=green 345,80,800,820
 ---
 
 # seed 7c2e91 · Stop the 410 retry storm
@@ -19,9 +22,9 @@ agents EVA · branch fix/stop-the-410-retry-storm · age 1800 · span 300
 ## EVA · name line-fix · when 0009 · cost 0.21 · delay 0.8
 
 ### think
-A free-text reason can't be queried. An enum type in the migration, the sender writes it.
+A free-text reason can't be queried. An enum type in the migration.
 
-### edit migrations/0009_endpoint_disabled.sql
+### edit migrations/0009_endpoint_disabled.sql · real
 ```old
 alter table webhook_endpoints add column disabled_reason text;
 ```
@@ -30,17 +33,33 @@ create type endpoint_disabled_reason as enum ('gone', 'manual');
 alter table webhook_endpoints add column disabled_reason endpoint_disabled_reason;
 ```
 
-### bash Migrate a scratch database, run the tests · 4.2s
-```sh
-sqlx migrate run --database-url "$SCRATCH_URL" && cargo test 2>&1 | grep -c '^test result: ok'
+### say
+Done: `disabled_reason` is an enum now (`gone`, `manual`).
+
+## EVA · name red-fix · when green · cost 0.34 · delay 0.8
+
+### think
+codehead's test run is red: the sender still binds a string to the enum column. A Rust enum for it, 1 test.
+
+### edit src/webhook/sender.rs · real
+```old
+        .bind("gone")
 ```
+```new
+        .bind(DisableReason::Gone)
 ```
-Applied 9/migrate endpoint disabled (12.4ms)
-3
+
+### edit tests/webhook_retry.rs · real
+```old
+// 5 tests: 410, 5xx + 429, timeouts, other 4xx, the 30 min cap
+```
+```new
+// 5 tests: 410, 5xx + 429, timeouts, other 4xx, the 30 min cap
+// + the reason is an enum: `gone` round-trips through the column
 ```
 
 ### say
-Done: `disabled_reason` is an enum now (`gone`, `manual`). Migration applies on a scratch database, all 3 test suites pass.
+Fixed the cause: the sender binds `DisableReason::Gone`, 1 new test for the round trip.
 
 # keys
 
@@ -72,7 +91,38 @@ key ctrl+enter
 sleep 0.8
 key ctrl+enter
 wait 'is an enum now' 60
-sleep 1.5
+# codehead runs the repo's checks on the new tree
+wait 'tests . 1/45' 60
+sleep 2.5
+shot red
+# ship: the gate holds (red tests, unread files)
+click 'UNPUSHED'
+sleep 0.5
+key ctrl+.
+sleep 1.2
+shot menu
+type "p"
+sleep 0.8
+key enter
+sleep 3
+shot gate
+key esc
+sleep 0.6
+click 'message the thread'
+sleep 0.4
+type "make it green"
+sleep 0.5
+key ctrl+enter
+wait 'Fixed the cause' 60
+wait 'tests . 46' 60
+# the branch's tests on the base: red there = they reproduce the bug
+wait 'deps . · repro' 60
+sleep 2.5
+shot green
+key esc
+sleep 0.5
+click 'migrations/0009_endpoint_disabled\.sql ─'
+sleep 0.8
 type "v"
 sleep 2.5
 shot end

@@ -1,5 +1,6 @@
 ---
 label: the core
+sandbox: off
 order: 6
 font: 24
 caption: The owner quits codehead while EVA works: the thread host finishes the turn, and codehead ctl reads its state from the shell.

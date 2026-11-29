@@ -8,6 +8,7 @@ A live pyte screen follows the output, so a script can wait for text on screen.
 from __future__ import annotations
 
 import base64
+import codecs
 import fcntl
 import json
 import os
@@ -32,11 +33,12 @@ KEYS = {
     "shift+up": "\x1b[1;2A", "shift+down": "\x1b[1;2B",
     "pgup": "\x1b[5~", "pgdn": "\x1b[6~", "home": "\x1b[H", "end": "\x1b[F",
     "ctrl+enter": "\x1b[13;5u", "shift+enter": "\x1b[13;2u", "alt+enter": "\x1b[13;3u",
-    "f2": "\x1bOQ",
+    "f1": "\x1bOP", "f2": "\x1bOQ", "f3": "\x1bOR", "f4": "\x1bOS",
 }
 for ch in "abcdefghijklmnopqrstuvwxyz":
     KEYS[f"ctrl+{ch}"] = f"\x1b[{ord(ch)};5u"
 KEYS["ctrl+c"] = "\x1b[99;5u"
+KEYS["ctrl+."] = "\x1b[46;5u"
 # alt+<char> (alt+1-3: the thread views)
 for ch in "0123456789abcdefghijklmnopqrstuvwxyz\\":
     KEYS[f"alt+{ch}"] = f"\x1b[{ord(ch)};3u"
@@ -58,6 +60,7 @@ class Driver:
             os.execvpe(argv[0], argv, env)
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
         self.pointer = None
+        self.decoder = codecs.getincrementaldecoder("utf-8")("replace")
 
     # ---------- io ----------
     def _reply(self, data: str):
@@ -79,7 +82,8 @@ class Driver:
                     return False
                 if not data:
                     return False
-                self.out.write(json.dumps([round(self.t(), 4), "o", data.decode("utf-8", "replace")]) + "\n")
+                # a read can end inside a character: the decoder keeps its 1st bytes for the next read
+                self.out.write(json.dumps([round(self.t(), 4), "o", self.decoder.decode(data)]) + "\n")
                 self.stream.feed(data)
             elif time.monotonic() >= end:
                 return True
