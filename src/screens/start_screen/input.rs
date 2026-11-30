@@ -5,6 +5,7 @@ use super::{
 impl App {
     pub(crate) fn key(&mut self, key: KeyEvent) {
         self.key_inner(key);
+        self.take_mcp_login();
         self.backup();
     }
 

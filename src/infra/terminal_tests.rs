@@ -61,3 +61,37 @@ fn pseudo_terminal() -> (File, File) {
 
     (master, slave)
 }
+
+fn input_flags(fd: i32) -> libc::tcflag_t {
+    super::line_settings(fd).unwrap().c_iflag
+}
+
+/// A CLI that ends in raw mode (`stty raw`): run in the foreground, the terminal gets its line
+/// settings back (enter → newline); run plain, it stays raw.
+#[test]
+fn a_foreground_command_gets_the_line_settings_back() {
+    if crate::infra::sandbox::skip_nested("a pty") {
+        return;
+    }
+
+    let (_master, slave_file) = pseudo_terminal();
+    let slave = slave_file.as_raw_fd();
+
+    let raw = || {
+        let mut command = std::process::Command::new("stty");
+
+        command.args(["raw", "-icrnl"]).stdin(slave_file.try_clone().unwrap());
+        command
+    };
+
+    assert_ne!(input_flags(slave) & libc::ICRNL, 0, "a new pty translates enter");
+
+    let status = super::run_foreground(&mut raw(), slave).unwrap();
+
+    assert!(status.success());
+    assert_ne!(input_flags(slave) & libc::ICRNL, 0, "back after the command");
+
+    raw().status().unwrap();
+
+    assert_eq!(input_flags(slave) & libc::ICRNL, 0, "a plain run stays raw");
+}

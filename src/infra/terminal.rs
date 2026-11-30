@@ -226,6 +226,31 @@ fn key_log(event: &Event) {
     }
 }
 
+/// COMMAND in the foreground on the terminal of FD, its line settings (termios) back after it: a
+/// full-screen CLI (claude's MCP sign-in) can end with raw-mode bits still set, where enter comes
+/// as `^M` and a line read waits forever. Keys typed meanwhile are dropped.
+pub(crate) fn run_foreground(
+    command: &mut std::process::Command,
+    fd: libc::c_int,
+) -> io::Result<std::process::ExitStatus> {
+    let saved = line_settings(fd);
+    let status = command.status();
+
+    if let Some(saved) = saved {
+        // SAFETY: SAVED came from tcgetattr on FD.
+        let _ = unsafe { libc::tcsetattr(fd, libc::TCSAFLUSH, &raw const saved) };
+    }
+
+    status
+}
+
+fn line_settings(fd: libc::c_int) -> Option<libc::termios> {
+    let mut settings = std::mem::MaybeUninit::<libc::termios>::uninit();
+
+    // SAFETY: tcgetattr fills SETTINGS when it returns 0; only then it is read.
+    unsafe { (libc::tcgetattr(fd, settings.as_mut_ptr()) == 0).then(|| settings.assume_init()) }
+}
+
 #[cfg(test)]
 #[path = "terminal_tests.rs"]
 mod tests;

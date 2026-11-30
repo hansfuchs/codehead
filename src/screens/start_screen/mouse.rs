@@ -10,6 +10,7 @@ impl App {
         }
 
         self.mouse_inner(event);
+        self.take_mcp_login();
 
         if !matches!(event.kind, MouseEventKind::Moved) {
             self.backup();

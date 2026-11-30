@@ -59,10 +59,12 @@ pub(crate) enum Outcome {
     Resume(Box<Worktree>),
 }
 
-/// $EDITOR on: a note, the compose prompt, the sprite of the open agent form.
+/// The plain terminal for: $EDITOR on a note or the compose prompt, a harness CLI sign-in to
+/// an MCP server.
 pub(crate) enum Suspend {
     Note(PathBuf),
     Prompt,
+    Login(crate::features::settings::mcp_tab::Login),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

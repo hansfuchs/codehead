@@ -526,3 +526,41 @@ fn form(app: &mut App) -> &mut AgentForm {
         _ => panic!("0 agent form"),
     }
 }
+
+#[test]
+fn l_in_the_mcp_tab_suspends_codehead_for_the_sign_in() {
+    let mut app = test_app();
+
+    app.switch_tab(Tab::Settings);
+    let settings = app.settings.as_mut().unwrap();
+
+    settings.sub = crate::features::settings::Sub::Mcp;
+    settings.bar = false;
+    settings.mcp.seed_native(crate::infra::mcp_list::Native {
+        harness: "claude".into(),
+        name: "plugin:general:linear".into(),
+        source: "plugin".into(),
+        target: String::new(),
+        status: crate::engine::servers::Status {
+            state: "needs-auth".into(),
+            ..Default::default()
+        },
+    });
+    app.tabs_focus = false;
+    let screen = dump(&mut app, 140, 30);
+
+    assert!(screen.contains("plugin:general:linear"), "{screen}");
+
+    key(&mut app, KeyCode::Char('l'), KeyModifiers::NONE);
+
+    let Some(Suspend::Login(login)) = app.suspend.take() else {
+        panic!("0 sign-in suspend");
+    };
+
+    assert_eq!(login.argv.join(" "), "claude mcp login plugin:general:linear");
+
+    app.mcp_login_ended(&login.name, Ok(true));
+    let screen = dump(&mut app, 140, 30);
+
+    assert!(screen.contains("plugin:general:linear: signed in"), "{screen}");
+}

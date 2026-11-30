@@ -45,7 +45,6 @@ struct Item {
 enum Msg {
     Refreshed(mcp_list::Found),
     Probed,
-    Done(String, bool),
     /// An import of a harness's server ended: (harness, name, the server + its toast).
     Imported {
         harness: String,
@@ -103,7 +102,7 @@ enum Then {
 struct McpJobs {
     tx: crate::infra::bus::Tx<Msg>,
     rx: Receiver<Msg>,
-    /// Jobs running: CLI refresh, probe, sign-in.
+    /// Jobs running: CLI refresh, probe, import, save.
     refreshing: bool,
     probing: bool,
     busy: Vec<String>,
@@ -132,6 +131,11 @@ pub(crate) struct McpTab {
     esc_at: Option<std::time::Instant>,
     /// The edit form whose save (keychain, file) runs off the UI thread: back on an error.
     saving: Option<Box<EditForm>>,
+    /// A sign-in the screen runs in the plain terminal (its CLI needs one).
+    login: Option<Login>,
+    /// The server signed in to last: the refresh after it tells whether it connects. true: a
+    /// refresh started before the sign-in still runs, its result is old.
+    checking: Option<(String, bool)>,
 }
 
 impl McpTab {
@@ -166,6 +170,8 @@ impl McpTab {
             modal_hits: Vec::new(),
             esc_at: None,
             saving: None,
+            login: None,
+            checking: None,
         };
 
         tab.load();
@@ -205,7 +211,7 @@ impl McpTab {
         self.items().0.get(self.cursor).cloned()
     }
 
-    fn login(&mut self, harness: String, name: String) {
+    fn login(&mut self, harness: &str, name: String) {
         login_mcp_tab(self, harness, name);
     }
 
@@ -314,6 +320,10 @@ use catalog::{codehead_item, ever_connected, harness_label, harness_order, icon,
 
 mod edit;
 use edit::{import, save_edit, secrets_at_end, secrets_at_start};
+
+mod login;
+pub(crate) use login::Login;
+use login::{login_mcp_tab, report_checked};
 
 mod actions;
 use actions::{
@@ -433,35 +443,6 @@ fn items_mcp_tab(mcp_tab: &McpTab) -> (Vec<Item>, usize) {
     out.extend(all);
 
     (out, action_count)
-}
-
-fn login_mcp_tab(mcp_tab: &mut McpTab, harness: String, name: String) {
-    if mcp_list::login_command(&harness, &name).is_none() {
-        mcp_tab.modal = Some(Modal::Info {
-            title: format!("{name} · sign in"),
-            lines: vec![
-                format!("{} has 0 sign-in command codehead can run.", harness_label(&harness)),
-                format!("Open {} and sign in to {name} there.", harness_label(&harness)),
-            ],
-            login: None,
-        });
-        return;
-    }
-
-    mcp_tab.jobs.busy.push(name.clone());
-    self::say(format!("signing in to {name}: the browser opens"), false, mcp_tab);
-    let sender = mcp_tab.jobs.tx.clone();
-
-    std::thread::spawn(move || {
-        let result = mcp_list::login(&harness, &name);
-
-        let message = match result {
-            Ok(()) => (format!("{name}: signed in · r: refresh"), false),
-            Err(error) => (format!("{name}: {error}"), true),
-        };
-
-        let _ = sender.send(Msg::Done(message.0, message.1));
-    });
 }
 
 fn run_mcp_tab(mcp_tab: &mut McpTab, then: Then) {

@@ -363,6 +363,7 @@ fn suspend(action: Suspend, application: &mut Application) {
             application.app.reload_notes();
         }
         Suspend::Prompt => edit_prompt(application),
+        Suspend::Login(login) => mcp_login(&login, application),
     }
 
     let _ = application.session.tty.enter(&mut application.session.out);
@@ -424,4 +425,44 @@ fn handle_event(event: Event, at: Instant, application: &mut Application) -> boo
     }
 
     false
+}
+
+/// A harness CLI sign-in in the plain terminal: claude refuses one without a terminal, and the
+/// owner may have to paste the redirect URL back. Enter after it: back to codehead.
+fn mcp_login(login: &crate::features::settings::mcp_tab::Login, application: &mut Application) {
+    use std::io::Write;
+
+    let mut out = std::io::stdout();
+    let _ = writeln!(
+        out,
+        "\ncodehead: signing in to {} · {}\n",
+        login.name,
+        login.argv.join(" ")
+    );
+    let _ = out.flush();
+
+    let mut command = std::process::Command::new(&login.argv[0]);
+
+    command.args(&login.argv[1..]);
+    let status =
+        crate::infra::terminal::run_foreground(&mut command, std::os::fd::AsRawFd::as_raw_fd(&std::io::stdin()));
+
+    // a full-screen CLI can leave its key modes on: enter must come as a plain newline
+    let _ = ratatui::crossterm::execute!(
+        out,
+        ratatui::crossterm::event::PopKeyboardEnhancementFlags,
+        ratatui::crossterm::event::DisableBracketedPaste,
+        ratatui::crossterm::event::DisableMouseCapture,
+        ratatui::crossterm::cursor::Show
+    );
+
+    let result = status
+        .map(|status| status.success())
+        .map_err(|error| format!("{}: {error}", login.argv[0]));
+
+    let _ = write!(out, "\nenter: back to codehead ");
+    let _ = out.flush();
+    let _ = std::io::stdin().read_line(&mut String::new());
+
+    application.app.mcp_login_ended(&login.name, result);
 }

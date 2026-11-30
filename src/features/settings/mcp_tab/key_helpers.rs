@@ -12,7 +12,7 @@ pub(super) fn modal_key(key: KeyEvent, mcp_tab: &mut McpTab) {
             KeyCode::Char('l') if login.is_some() => {
                 let (harness, name) = login.unwrap_or_default();
 
-                mcp_tab.login(harness, name);
+                mcp_tab.login(&harness, name);
                 None
             }
             KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q') => None,

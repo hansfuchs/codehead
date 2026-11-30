@@ -29,6 +29,22 @@ impl App {
         }
     }
 
+    /// A sign-in the mcp sub-tab asked for: the plain terminal runs it (`Suspend::Login`).
+    pub(super) fn take_mcp_login(&mut self) {
+        let login = self.settings.as_mut().and_then(|settings| settings.mcp.take_login());
+
+        if let Some(login) = login {
+            self.suspend = Some(super::Suspend::Login(login));
+        }
+    }
+
+    /// The sign-in of `take_mcp_login` ended: the mcp sub-tab shows it, refreshes.
+    pub(crate) fn mcp_login_ended(&mut self, name: &str, result: Result<bool, String>) {
+        if let Some(settings) = self.settings.as_mut() {
+            settings.mcp.login_ended(name, result);
+        }
+    }
+
     /// The settings' sub-tab bar has the keys.
     pub(super) fn settings_bar(&self) -> bool {
         self.settings.as_ref().is_some_and(|settings| settings.bar)

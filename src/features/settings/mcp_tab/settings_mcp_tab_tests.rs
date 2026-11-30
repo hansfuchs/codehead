@@ -244,3 +244,86 @@ fn env_references_need_no_keychain() {
     assert!(secure(&mut server, None).is_ok());
     assert_eq!(server.env["K"], "${VAR}");
 }
+
+fn screen(mcp_tab: &mut McpTab) -> String {
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 20)).unwrap();
+
+    term.draw(|frame| mcp_tab.draw(frame, frame.area(), true)).unwrap();
+    let buffer = term.backend().buffer().clone();
+
+    (0..20)
+        .map(|y| (0..120).map(|x| buffer[(x, y)].symbol()).collect::<String>())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn l_on_a_needs_sign_in_row_hands_the_sign_in_to_the_terminal() {
+    let mut mcp_tab = tab(
+        Vec::new(),
+        vec![native("claude", "plugin:general:figma", "plugin", "needs-auth")],
+    );
+
+    mcp_tab.filter.set_text("figma");
+    mcp_tab.key(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::NONE));
+
+    assert_eq!(
+        mcp_tab.take_login(),
+        Some(Login {
+            name: "plugin:general:figma".into(),
+            argv: ["claude", "mcp", "login", "plugin:general:figma"]
+                .map(String::from)
+                .to_vec(),
+        })
+    );
+    assert!(mcp_tab.take_login().is_none(), "1 sign-in per l");
+    assert!(!mcp_tab.updating(), "0 background sign-in");
+    assert!(screen(&mut mcp_tab).contains("signing in to plugin:general:figma in the terminal"));
+
+    mcp_tab.login_ended("plugin:general:figma", Ok(false));
+
+    assert!(screen(&mut mcp_tab).contains("plugin:general:figma: sign-in failed"));
+}
+
+#[test]
+fn l_on_a_codehead_server_starts_0_sign_in() {
+    let files = Server {
+        name: "files".into(),
+        kind: "stdio".into(),
+        command: Some("npx".into()),
+        ..Default::default()
+    };
+    let mut mcp_tab = tab(vec![files], Vec::new());
+
+    mcp_tab.key(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::NONE));
+
+    assert!(mcp_tab.take_login().is_none());
+    assert!(screen(&mut mcp_tab).contains("l: sign in works on a harness's own server"));
+}
+
+#[test]
+fn a_sign_in_shows_checking_until_the_refresh_tells_connected() {
+    let mut mcp_tab = tab(
+        Vec::new(),
+        vec![native("claude", "plugin:general:linear", "plugin", "needs-auth")],
+    );
+
+    mcp_tab.login_ended("plugin:general:linear", Ok(true));
+    let drawn = screen(&mut mcp_tab);
+
+    assert!(drawn.contains("signed in · checking the connection"), "{drawn}");
+    assert!(!drawn.contains("needs action"), "{drawn}");
+
+    let found = mcp_list::Found {
+        natives: vec![native("claude", "plugin:general:linear", "plugin", "connected")],
+        errors: Vec::new(),
+    };
+    let _ = mcp_tab.jobs.tx.send(Msg::Refreshed(found));
+
+    assert!(mcp_tab.poll());
+
+    let drawn = screen(&mut mcp_tab);
+
+    assert!(drawn.contains("plugin:general:linear: connected"), "{drawn}");
+    assert!(mcp_tab.checking.is_none());
+}

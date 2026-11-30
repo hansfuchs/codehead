@@ -256,7 +256,8 @@ pub(crate) fn parse_opencode(text: &str) -> Vec<Native> {
 // ---------- sign-in, removal, import ----------
 
 /// The CLI call that signs in to server NAME of HARNESS (it opens the browser), None: the
-/// harness has none.
+/// harness has none. It needs a terminal: claude refuses without one (the redirect URL may
+/// have to be pasted back), so the caller runs it in the foreground, never piped.
 pub(crate) fn login_command(harness: &str, name: &str) -> Option<Vec<String>> {
     let argv: Vec<&str> = match harness {
         "claude" => vec!["claude", "mcp", "login", name],
@@ -266,23 +267,6 @@ pub(crate) fn login_command(harness: &str, name: &str) -> Option<Vec<String>> {
     };
 
     Some(argv.into_iter().map(String::from).collect())
-}
-
-/// A sign-in's deadline (the browser flow).
-const LOGIN_MAX: std::time::Duration = std::time::Duration::from_mins(5);
-
-/// Sign in to NAME of HARNESS: its CLI, up to `LOGIN_MAX`.
-pub(crate) fn login(harness: &str, name: &str) -> Result<(), String> {
-    let cmd = login_command(harness, name).ok_or_else(|| format!("{harness}: 0 sign-in command"))?;
-    let mut command = Command::new(&cmd[0]);
-
-    command.args(&cmd[1..]);
-
-    // an abandoned browser flow ends after 5 min
-    crate::infra::models::probe(command, None, LOGIN_MAX)
-        .map_err(|error| format!("{}: {error}", cmd[0]))?
-        .text(&cmd.join(" "), LOGIN_MAX)
-        .map(|_| ())
 }
 
 /// Native server NAME of HARNESS as a codehead server (secrets still plain: the caller moves

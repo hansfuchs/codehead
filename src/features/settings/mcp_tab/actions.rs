@@ -54,7 +54,7 @@ pub(super) fn login_current(mcp_tab: &mut McpTab) {
         return;
     };
 
-    mcp_tab.login(harness, name);
+    mcp_tab.login(&harness, name);
 }
 
 pub(super) fn import_current(mcp_tab: &mut McpTab) {

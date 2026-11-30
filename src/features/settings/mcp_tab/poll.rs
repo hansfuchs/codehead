@@ -33,6 +33,7 @@ fn poll_jobs(any: &mut bool, mcp_tab: &mut McpTab) {
                 mcp_tab.jobs.refreshing = false;
                 mcp_tab.natives = found.natives;
                 mcp_tab.jobs.cli_errors = found.errors;
+                super::report_checked(mcp_tab);
             }
             Msg::Probed => mcp_tab.jobs.probing = false,
             Msg::Saved(result) => {
@@ -41,10 +42,6 @@ fn poll_jobs(any: &mut bool, mcp_tab: &mut McpTab) {
             Msg::Imported { harness, name, result } => {
                 mcp_tab.jobs.busy.pop();
                 super::imported(&harness, &name, result, mcp_tab);
-            }
-            Msg::Done(text, error) => {
-                mcp_tab.jobs.busy.pop();
-                super::say(text, error, mcp_tab);
             }
         }
 

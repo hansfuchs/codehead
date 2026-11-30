@@ -7,7 +7,7 @@ pub(super) fn icon(state: &str) -> (&'static str, Style) {
         "connected" => ("✔", Style::default().fg(palette.success())),
         "needs-auth" => ("⚠", Style::default().fg(palette.attention())),
         "failed" => ("✘", Style::default().fg(palette.error())),
-        "pending" => ("⏸", Style::default().fg(palette.progress())),
+        "pending" | "checking" => ("⏸", Style::default().fg(palette.progress())),
         "off" => ("○", theme::muted()),
         _ => ("·", theme::muted()),
     }
@@ -159,6 +159,7 @@ pub(super) fn native_item(native: &Native, mcp_tab: &McpTab) -> Item {
         "pending" => "pending approval".into(),
         "off" => "disabled".into(),
         "failed" => "failed".into(),
+        "checking" => "signed in · checking the connection".into(),
         _ => String::new(),
     };
 
@@ -249,7 +250,7 @@ fn native_server_info(item: &Item, harness: &String, name: &String) -> Modal {
 
     match item.state.as_str() {
         "needs-auth" if login.is_some() => lines.extend([
-            "l: sign in now (the browser opens), or in a terminal:".to_string(),
+            "l: sign in now (codehead steps aside for the terminal), or by hand:".to_string(),
             format!("  {}", login.clone().unwrap_or_default().join(" ")),
         ]),
         "needs-auth" | "failed" | "pending" => lines.extend([
