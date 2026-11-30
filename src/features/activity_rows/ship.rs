@@ -1,4 +1,4 @@
-//! The `> ship` row above the prompt: what runs (the check, staging, the message draft) and for
+//! The "commit thread" / "commit all" (changes view) row above the prompt: what runs (the check, staging, the message draft) and for
 //! how long; a click opens its details (the steps, the check's live output). An ended ship stays
 //! until the next ship, a commit or `d`.
 
@@ -179,7 +179,7 @@ impl ShipRow {
 
     fn bar_style(&self, status: &Status) -> ratatui::style::Style {
         let style = match &status.ended {
-            None | Some((_, End::Drafted(_))) => theme::accent(),
+            None | Some((_, End::Drafted(_) | End::Committed(_))) => theme::accent(),
             Some(_) => theme::fg(theme::pal().error()),
         };
 
@@ -211,7 +211,7 @@ impl ShipRow {
 fn bar_text(status: &Status, open: bool, tick: usize) -> String {
     let mark = match &status.ended {
         None => ["◐", "◓", "◑", "◒"][tick % 4],
-        Some((_, End::Drafted(_))) => "✓",
+        Some((_, End::Drafted(_) | End::Committed(_))) => "✓",
         Some(_) => "✗",
     };
 
@@ -231,7 +231,7 @@ fn detail_lines(status: &Status, width: usize) -> Vec<Line<'static>> {
     let failed = status
         .ended
         .as_ref()
-        .is_some_and(|(_, end)| !matches!(end, End::Drafted(_)));
+        .is_some_and(|(_, end)| !matches!(end, End::Drafted(_) | End::Committed(_)));
     let mut out = Vec::new();
 
     for step in [Step::Check, Step::Stage, Step::Draft] {

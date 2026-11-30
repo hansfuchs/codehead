@@ -1,4 +1,4 @@
-//! What `> ship` does now, per thread, in this process: the chat's ship row, the commit box and
+//! What "commit thread" / "commit all" (changes view) does now, per thread, in this process: the chat's ship row, the commit box and
 //! the thread cards read it. A ship runs off the UI thread and outlives the thread view: its end
 //! (the drafted message, the error) stays here until the next ship or a dismiss.
 
@@ -32,6 +32,8 @@ impl Step {
 pub(crate) enum End {
     /// Checks passed, all staged, the message drafted.
     Drafted(String),
+    /// Checks passed, every change went to N commits for other threads on the checkout.
+    Committed(usize),
     /// The check failed: its failures went to the agent.
     CheckFailed,
     /// A step broke (git, the side model): the error.
@@ -67,11 +69,14 @@ impl Status {
         let seconds = self.seconds();
 
         match &self.ended {
-            None if self.step == Step::Check => format!("ship: {} runs · {seconds}s", self.check),
-            None => format!("ship: {} · {seconds}s", self.step.label()),
-            Some((_, End::Drafted(_))) => format!("ship: ready to commit · {seconds}s"),
-            Some((_, End::CheckFailed)) => format!("ship: {} failed · failures sent to the agent", self.check),
-            Some((_, End::Broke(error))) => format!("ship: {} failed: {error}", self.step.label()),
+            None if self.step == Step::Check => format!("commit: {} runs · {seconds}s", self.check),
+            None => format!("commit: {} · {seconds}s", self.step.label()),
+            Some((_, End::Drafted(_))) => format!("commit: ready to commit · {seconds}s"),
+            Some((_, End::Committed(others))) => {
+                format!("commit: {others} commits for other threads · 0 changes of this thread · {seconds}s")
+            }
+            Some((_, End::CheckFailed)) => format!("commit: {} failed · failures sent to the agent", self.check),
+            Some((_, End::Broke(error))) => format!("commit: {} failed: {error}", self.step.label()),
         }
     }
 }
