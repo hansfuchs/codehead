@@ -1,0 +1,72 @@
+---
+/** A full frame of a recording with numbered parts. On a wide, tall screen the frame stays in view
+ * while the page scrolls and the parts take the light 1 by 1 (the script in pages/index.astro adds
+ * `live`); elsewhere all parts show at once, a part's name under the pointer lights its box. */
+interface Mark {
+  name: string;
+  body: string;
+  /** x, y, width, height in pixels of the 1920 × 1080 frame. */
+  box: number[];
+  /** Page pixels the box moves up (set by eye). */
+  up: number;
+}
+
+interface Props {
+  id: string;
+  view: string;
+  title: string;
+  sub?: string;
+  shot: string;
+  /** The phone's crop of the frame: its width and height. */
+  phone: [number, number];
+  alt: string;
+  label: string;
+  marks: Mark[];
+  keys: [string, string][];
+}
+
+const { id, view, title, sub, shot, phone, alt, label, marks, keys } = Astro.props;
+---
+
+<div class="scrolly" style={`--steps:${marks.length}`}>
+  <div class="pin">
+    <header class="sec-head">
+      <p class="status"><i aria-hidden="true">●</i> {view}</p>
+      <h2 id={id}>{title}</h2>
+      {sub && <p class="sub" set:html={sub} />}
+    </header>
+    <figure class="tbox shot marked">
+      <a href={`/shots/${shot}.webp`} aria-label={`${alt}: full size`}>
+        <picture>
+          <source media="(max-width: 640px)" srcset={`/shots/${shot}-phone.webp`} width={phone[0]} height={phone[1]} />
+          <img src={`/shots/${shot}.webp`} width="1920" height="1080" alt={alt} loading="lazy" decoding="async" />
+        </picture>
+        {
+          marks.map(({ box: [x = 0, y = 0, width = 0, height = 0], up }, at) => (
+            <span
+              class="mark"
+              aria-hidden="true"
+              style={`left:${x / 19.2}%;top:${y / 10.8}%;width:${width / 19.2}%;height:${height / 10.8}%;margin-top:-${up}px`}
+            >
+              <b>{at + 1}</b>
+            </span>
+          ))
+        }
+      </a>
+      <figcaption class="tbox-name">{label}</figcaption>
+      <span class="tbox-time" aria-hidden="true">real frame</span>
+    </figure>
+    <ol class="legend">
+      {
+        marks.map(({ name, body }, at) => (
+          <li tabindex="0">
+            <p class="legend-head"><b aria-hidden="true">{at + 1}</b> {name}</p>
+            <p set:html={body} />
+          </li>
+        ))
+      }
+    </ol>
+    <p class="hints kbds">{keys.map(([key, name]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {name}</span>)}</p>
+  </div>
+  <div class="scroll-room" aria-hidden="true"></div>
+</div>

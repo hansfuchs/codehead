@@ -163,6 +163,7 @@ fn unescape(field: &str) -> String {
     out
 }
 
-#[cfg(test)]
+// bwrap: Linux only (macOS paths canonicalize to /private, other mounts)
+#[cfg(all(test, target_os = "linux"))]
 #[path = "bwrap_tests.rs"]
 mod tests;

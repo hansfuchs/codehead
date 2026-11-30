@@ -3,9 +3,8 @@
  * braille. The stone comes from the Rust lab (examples/lab, `just lab monolith-frames 6 64 34 21
  * > site/public/monolith.json`): per eye pattern, 1 frame per turn step with every eye off (its
  * sockets), glyphs + 1 tone digit per cell, and per eye dot the cells it lights. The eyes talk
- * live, as the agents' avatars do in codehead. The stone turns towards the pointer.
- * Keys: `s` status, `e` eye pattern (shown below it). Reduced motion: the middle frame, all eyes
- * lit, still.
+ * live, as the agents' avatars do in codehead. The stone stands still, turned to 1 side (`TURN`).
+ * Keys: `s` status, `e` eye pattern (shown below it). Reduced motion: all eyes lit, still.
  */
 
 interface Frame {
@@ -32,6 +31,9 @@ interface Data {
 const STATUSES = ['working', 'thinking', 'idle', 'blocked', 'done'] as const;
 /** The pattern at the start: the cross of 4 rows (regi-008). */
 const START_PATTERN = 3;
+/** The stone's turn, 0..1 over the frames: its left side in view, the face to the right. At this
+ * step (17 of 20) each dot column of the side runs to the stone's foot with 0 gaps. */
+const TURN = 0.85;
 
 /** The dot bits of a braille glyph (a blank or space: 0), -1 for any other glyph. */
 function bits(ch: string): number {
@@ -118,8 +120,6 @@ export class AsciiMonolith extends HTMLElement {
   #data?: Data;
   #pattern = START_PATTERN;
   #status = 0;
-  #pos = 0.5;
-  #target = 0.5;
   #raf = 0;
   #visible = true;
   #still = false;
@@ -148,7 +148,6 @@ export class AsciiMonolith extends HTMLElement {
     this.#draw(0);
     window.addEventListener('keydown', this.#onKey);
     if (this.#still) return;
-    window.addEventListener('pointermove', this.#onPointer, { passive: true });
     this.#io = new IntersectionObserver(([e]) => {
       this.#visible = !!e?.isIntersecting;
       if (this.#visible) this.#loop();
@@ -158,7 +157,6 @@ export class AsciiMonolith extends HTMLElement {
 
   disconnectedCallback() {
     cancelAnimationFrame(this.#raf);
-    window.removeEventListener('pointermove', this.#onPointer);
     window.removeEventListener('keydown', this.#onKey);
     this.#io?.disconnect();
   }
@@ -174,24 +172,16 @@ export class AsciiMonolith extends HTMLElement {
     this.#draw(performance.now() / 1000);
   };
 
-  #onPointer = (e: PointerEvent) => {
-    const r = this.getBoundingClientRect();
-    const dx = (e.clientX - (r.left + r.width / 2)) / window.innerWidth;
-    this.#target = Math.min(1, Math.max(0, 0.5 + dx * 1.4));
-  };
-
   #loop = () => {
     if (!this.#visible) return;
     this.#raf = requestAnimationFrame(this.#loop);
-    const sway = 0.06 * Math.sin(performance.now() / 2500);
-    this.#pos += (this.#target + sway - this.#pos) * 0.06;
     this.#draw(performance.now() / 1000);
   };
 
-  /** The frame at the turn in view, the lit dots at time T. */
+  /** The frame at `TURN`, the lit dots at time T. */
   #draw(t: number) {
     const p = this.#data!.patterns[this.#pattern]!;
-    const i = Math.round(Math.min(1, Math.max(0, this.#pos)) * (p.frames.length - 1));
+    const i = Math.round(TURN * (p.frames.length - 1));
     const f = p.frames[i]!;
     const on = p.dots.map((_, k) => this.#still || lit(p, this.#status, t, k));
     const key = `${this.#pattern}:${i}:${on.join('')}:${this.#status}`;

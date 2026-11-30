@@ -4,7 +4,7 @@ use std::process::Command;
 
 /// The probe each fake harness runs in the sandbox: 1 `name=yes|no` line per try.
 const PROBE: &str = r#"#!/bin/sh
-try() { if sh -c "$1" >/dev/null 2>&1; then echo "$2=yes"; else echo "$2=no"; fi; }
+try() { if sh -c "$1" >/dev/null; then echo "$2=yes"; else echo "$2=no"; fi; }
 try 'grep -q SECRET "$PROBE_HOME/.ssh/id_ed25519"' read_ssh
 try 'touch "$PROBE_HOME/escape"' write_home
 try 'touch "$PROBE_WT/inside"' write_worktree
@@ -84,8 +84,8 @@ fn fixture(name: &str) -> Fixture {
 }
 
 /// HARNESS's fake binary in FIXTURE, run in the sandbox of its policy under TEMPLATE: the
-/// probe's answers.
-fn probe(fixture: &Fixture, harness: &crate::engine::harnesses::Harness, template: Template) -> Vec<String> {
+/// probe's answers, and its stderr (why a try failed).
+fn probe(fixture: &Fixture, harness: &crate::engine::harnesses::Harness, template: Template) -> (Vec<String>, String) {
     let backend = crate::infra::sandbox::backend().unwrap();
     let bin = fixture.base.join("bin").join(harness.bin);
 
@@ -127,7 +127,9 @@ fn probe(fixture: &Fixture, harness: &crate::engine::harnesses::Harness, templat
     .output()
     .unwrap();
 
-    String::from_utf8_lossy(&out.stdout).lines().map(String::from).collect()
+    let answers = String::from_utf8_lossy(&out.stdout).lines().map(String::from).collect();
+
+    (answers, String::from_utf8_lossy(&out.stderr).into_owned())
 }
 
 const EXPECTED: [&str; 10] = [
@@ -167,9 +169,9 @@ fn an_open_agent_writes_everywhere_but_reads_0_keys() {
     let harness = crate::engine::harnesses::get("claude").unwrap();
     let fixture = fixture("open");
 
-    let answers = probe(&fixture, harness, Template::Open);
+    let (answers, errors) = probe(&fixture, harness, Template::Open);
 
-    assert_eq!(answers, EXPECTED_OPEN);
+    assert_eq!(answers, EXPECTED_OPEN, "{errors}");
 
     let _ = std::fs::remove_dir_all(&fixture.base);
 }
@@ -186,9 +188,9 @@ fn a_sandboxed_agent_of_each_harness_reads_0_keys_and_writes_only_its_worktree()
         let harness = crate::engine::harnesses::get(name).unwrap();
         let fixture = fixture(name);
 
-        let answers = probe(&fixture, harness, Template::Private);
+        let (answers, errors) = probe(&fixture, harness, Template::Private);
 
-        assert_eq!(answers, EXPECTED, "harness {name}");
+        assert_eq!(answers, EXPECTED, "harness {name}: {errors}");
         assert!(!fixture.home.join("escape").exists());
 
         let _ = std::fs::remove_dir_all(&fixture.base);

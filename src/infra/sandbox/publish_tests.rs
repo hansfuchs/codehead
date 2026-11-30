@@ -44,8 +44,9 @@ fn a_socket_inside_reaches_the_local_port() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Outside: localhost:PORT reaches the bridge's socket for that port.
+/// Outside: localhost:PORT reaches the bridge's socket for that port (bwrap only: Linux).
 #[test]
+#[cfg(target_os = "linux")]
 fn the_local_port_outside_reaches_the_socket() {
     let port = free_port();
     let dir = crate::infra::fixture::temp_dir("publish-outside");

@@ -7,13 +7,14 @@ import Base from '../layouts/Base.astro';
 import Demo from '../components/Demo.astro';
 import Tabs from '../components/Tabs.astro';
 import Install from '../components/Install.astro';
+import Marked from '../components/Marked.astro';
 import '../styles/landing.css';
 
 const DRAFT = false;
 const repo = 'https://github.com/hansfuchs/codehead';
 /** The hero's text: who codehead is for, then why. `lead` stays the plain description (meta, JSON-LD). */
 const pitch =
-  'codehead is for terminal power users who work with coding agents. It runs your tests, linters and benchmarks after each agent turn, sorts the diff so you read the risky part first, and shows your pull requests with their checks and comments, so review and merge stay in the terminal.';
+  'For terminal power users who work with coding agents. codehead checks their work with your tests, linters and benchmarks, and sorts the diff so you read the risky part first.';
 const lead =
   'codehead runs coding agents in your terminal, checks their work with your tests, linters and benchmarks, and sorts the diff so you read the risky part first.';
 
@@ -53,7 +54,7 @@ const pair: Feature[] = [
     id: 'ask',
     view: 'chat · questions',
     title: 'Agents ask before they guess',
-    body: 'A question opens in the stream with its options. Pick with 1 key, and the tab shows how many questions wait on you.',
+    body: 'A question opens in the stream with its options. Pick with 1 key.',
     keys: [['1-9', 'pick'], ['enter', 'answer'], ['tab', 'prompt']],
     shot: 'ask',
     width: 1180,
@@ -64,7 +65,7 @@ const pair: Feature[] = [
     id: 'handoff',
     view: 'chat · usage limit',
     title: 'A usage limit hands the thread to the next agent',
-    body: 'When an agent hits its limit, <code>@name</code> → replace puts an agent on another harness in its place. It goes on from the thread’s messages and changed files.',
+    body: '<code>@name</code> → replace puts an agent on another harness in its place.',
     keys: [['@', 'agents'], ['← →', 'add / replace'], ['ctrl+enter', 'send']],
     shot: 'handoff',
     width: 1180,
@@ -133,12 +134,17 @@ const merge = {
     ['find the pull requests that wait on you', 'the merge tab: all repos, the latest activity first'],
     ['read why CI is red', '<kbd>→</kbd> on checks'],
     ['answer a review comment', '<kbd>enter</kbd> on the comment'],
-    ['draft, ready, close, labels', '<kbd>enter</kbd> on the state or a label'],
-    ['read the diff', '<kbd>&gt;</kbd> to the changes view'],
     ['merge, auto-merge, merge queue', '<kbd>enter</kbd> <kbd>enter</kbd> on the merge box'],
-    ['hand a failed check to an agent', 'the prompt: the agent gets the URL, the failed checks, the open threads'],
   ] as [string, string][],
 };
+
+/** Where a thread's agents run: the `sandbox` setting, what it names, 1 sentence. The provider scripts
+ * are untested starting points (docs/providers/README.md). */
+const devices: { name: string; setting: string; body: string }[] = [
+  { name: 'a machine you own', setting: 'sandbox = "ssh:mac-mini"', body: 'Each host of your SSH config: a Mac mini, a workstation, a server.' },
+  { name: 'a cloud box', setting: 'sandbox = "provider:e2b"', body: 'Your own script boots the box. codehead holds 0 provider account.' },
+  { name: 'your keys stay here', setting: 'git push · gh', body: 'Push, fetch and <code>gh</code> run on this machine. The box holds 0 forge token.' },
+];
 
 /** Harnesses on the landing page: coding agents only (the docs table holds all 13). */
 const harnesses: [string, string[]][] = [
@@ -235,44 +241,17 @@ const jsonld = {
     <Demo title="recorded in the terminal · scripted agents" />
 
     <section class="feature" aria-labelledby="review">
-      <header class="sec-head">
-        <div>
-          <p class="status"><i aria-hidden="true">●</i> changes</p>
-          <h2 id="review">Read the diff next to the chat</h2>
-        </div>
-      </header>
-      <figure class="tbox shot marked">
-        <a href="/shots/review.webp" aria-label={`${review.alt}: full size`}>
-          <picture>
-            <source media="(max-width: 640px)" srcset="/shots/review-phone.webp" width="800" height="820" />
-            <img src="/shots/review.webp" width="1920" height="1080" alt={review.alt} loading="lazy" decoding="async" />
-          </picture>
-          {
-            review.marks.map(({ box: [x, y, width, height], up }, at) => (
-              <span
-                class="mark"
-                aria-hidden="true"
-                style={`left:${x / 19.2}%;top:${y / 10.8}%;width:${width / 19.2}%;height:${height / 10.8}%;margin-top:-${up}px`}
-              >
-                <b>{at + 1}</b>
-              </span>
-            ))
-          }
-        </a>
-        <figcaption class="tbox-name">changes</figcaption>
-        <span class="tbox-time" aria-hidden="true">real frame</span>
-      </figure>
-      <ol class="legend">
-        {
-          review.marks.map(({ name, body }, at) => (
-            <li tabindex="0">
-              <p class="legend-head"><b aria-hidden="true">{at + 1}</b> {name}</p>
-              <p set:html={body} />
-            </li>
-          ))
-        }
-      </ol>
-      <p class="hints kbds">{review.keys.map(([key, name]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {name}</span>)}</p>
+      <Marked
+        id="review"
+        view="changes"
+        title="Read the diff next to the chat"
+        shot="review"
+        phone={[800, 820]}
+        alt={review.alt}
+        label="changes"
+        marks={review.marks}
+        keys={review.keys}
+      />
     </section>
 
     <section class="duo">
@@ -282,6 +261,7 @@ const jsonld = {
             <header class="sec-head">
               <p class="status"><i aria-hidden="true">●</i> {view}</p>
               <h2 id={id}>{title}</h2>
+              <p class="sub" set:html={body} />
             </header>
             <figure class="tbox shot">
               <a href={`/shots/${shot}.webp`} aria-label={`${alt}: full size`}>
@@ -289,10 +269,7 @@ const jsonld = {
               </a>
               <figcaption class="tbox-name">{view}</figcaption>
             </figure>
-            <div class="sec-text">
-              <p set:html={body} />
-              <p class="hints kbds">{keys.map(([key, name]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {name}</span>)}</p>
-            </div>
+            <p class="hints kbds">{keys.map(([key, name]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {name}</span>)}</p>
           </article>
         ))
       }
@@ -303,6 +280,7 @@ const jsonld = {
         <div>
           <p class="status"><i aria-hidden="true">●</i> chat · crew</p>
           <h2 id="crew">Agents review each other in 1 thread</h2>
+          <p class="sub">Named agents on different harnesses share a thread and message each other.</p>
         </div>
       </header>
       <div class="boxes crops">
@@ -317,13 +295,7 @@ const jsonld = {
           ))
         }
       </div>
-      <div class="sec-text">
-        <p>
-          Named agents on different harnesses share a thread and message each other. The tokens box shows the plan
-          windows and the context of each agent.
-        </p>
-        <p class="hints kbds">{crew.keys.map(([key, name]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {name}</span>)}</p>
-      </div>
+      <p class="hints kbds">{crew.keys.map(([key, name]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {name}</span>)}</p>
     </section>
 
     <section class="split" aria-labelledby="checks">
@@ -353,43 +325,18 @@ const jsonld = {
     </section>
 
     <section class="feature" aria-labelledby="merge">
-      <header class="sec-head">
-        <div>
-          <p class="status"><i aria-hidden="true">●</i> merge</p>
-          <h2 id="merge">Review your pull requests without leaving codehead</h2>
-        </div>
-      </header>
-      <figure class="tbox shot marked">
-        <a href="/shots/merge.webp" aria-label={`${merge.alt}: full size`}>
-          <picture>
-            <source media="(max-width: 640px)" srcset="/shots/merge-phone.webp" width="1150" height="880" />
-            <img src="/shots/merge.webp" width="1920" height="1080" alt={merge.alt} loading="lazy" decoding="async" />
-          </picture>
-          {
-            merge.marks.map(({ box: [x, y, width, height], up }, at) => (
-              <span
-                class="mark"
-                aria-hidden="true"
-                style={`left:${x / 19.2}%;top:${y / 10.8}%;width:${width / 19.2}%;height:${height / 10.8}%;margin-top:-${up}px`}
-              >
-                <b>{at + 1}</b>
-              </span>
-            ))
-          }
-        </a>
-        <figcaption class="tbox-name">merge · 1 pull request</figcaption>
-        <span class="tbox-time" aria-hidden="true">real frame</span>
-      </figure>
-      <ol class="legend">
-        {
-          merge.marks.map(({ name, body }, at) => (
-            <li tabindex="0">
-              <p class="legend-head"><b aria-hidden="true">{at + 1}</b> {name}</p>
-              <p set:html={body} />
-            </li>
-          ))
-        }
-      </ol>
+      <Marked
+        id="merge"
+        view="merge"
+        title="Review your pull requests without leaving codehead"
+        sub="codehead reads and writes them with the <code>gh</code> you are logged in to."
+        shot="merge"
+        phone={[1150, 880]}
+        alt={merge.alt}
+        label="merge · 1 pull request"
+        marks={merge.marks}
+        keys={merge.keys}
+      />
       <div class="boxes two swap-row">
         <figure class="tbox shot">
           <a href="/shots/merge-list.webp" aria-label={`${merge.listAlt}: full size`}>
@@ -413,12 +360,6 @@ const jsonld = {
         </div>
       </div>
       <div class="sec-text">
-        <p>
-          The merge tab lists the pull requests of your GitHub account and orgs, and opens 1 beside the list or
-          beside the thread’s chat. codehead reads and writes them with the <code>gh</code> you are logged in to.
-          GitLab merge requests show in the list and open in the browser.
-        </p>
-        <p class="hints kbds">{merge.keys.map(([key, name]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {name}</span>)}</p>
         <p class="hints"><span><a href="/docs/concepts/merge/">how the merge view works →</a></span></p>
       </div>
     </section>
@@ -428,9 +369,10 @@ const jsonld = {
         <div>
           <p class="status"><i aria-hidden="true">●</i> core · the thread host</p>
           <h2 id="core">Agents keep working when you close codehead</h2>
+          <p class="sub">Each thread runs in its own detached process. A thread is 2 plain files.</p>
         </div>
       </header>
-      <div class="boxes two-one">
+      <div class="boxes two">
         <figure class="tbox">
 <pre class="term">codehead               <span class="d">the screens</span>
 codehead host 6a1f3c   <span class="d">1 per thread, detached</span>
@@ -446,19 +388,41 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
                  <span class="d">append only</span></pre>
           <figcaption class="tbox-name">records</figcaption>
         </figure>
-        <figure class="tbox">
-<pre class="term"><span class="d">$</span> codehead ctl 6a1f3c '&#123;"op":"prompt","text":"run the tests again"&#125;'
-<span class="d">$</span> codehead ctl 6a1f3c '&#123;"op":"ping"&#125;'
-<span class="d">$</span> codehead ctl 6a1f3c '&#123;"op":"stop"&#125;'</pre>
-          <figcaption class="tbox-name">script it</figcaption>
-        </figure>
       </div>
       <div class="sec-text">
-        <p>
-          Each thread runs in its own detached process. It runs the agents, finishes their turns without the
-          screens, and exits 15 minutes after the last turn. A thread is 2 plain files, and 1 command scripts it.
-        </p>
         <p class="hints"><span><a href="/core/">the core, in detail →</a></span></p>
+      </div>
+    </section>
+
+    <section class="split" aria-labelledby="devices">
+      <header class="sec-head">
+        <div>
+          <p class="status"><i aria-hidden="true">●</i> remote</p>
+          <h2 id="devices">1 codehead, agents on your other machines</h2>
+          <p class="sub">A thread’s agents run on a box you reach over SSH. You read, review and merge on the machine in front of you.</p>
+        </div>
+      </header>
+      <figure class="tbox">
+<pre class="term"><span class="a">work laptop</span>                        <span class="d">the screens, your keys, git + gh</span>
+  codehead
+  codehead host  6a1f3c            <span class="d">a thread on this machine</span>
+  codehead relay 9d02be  ─ ssh ─▶  <span class="a">mac-mini</span>   codehead host 9d02be   <span class="d">claude -p</span>
+  codehead relay c41a7e  ─ ssh ─▶  <span class="a">e2b box</span>    codehead host c41a7e   <span class="d">codex app-server</span></pre>
+        <figcaption class="tbox-name">processes · 3 threads, 3 machines</figcaption>
+      </figure>
+      <ul class="cells">
+        {
+          devices.map(({ name, setting, body }) => (
+            <li>
+              <p class="cell-name">{name}</p>
+              <p set:html={body} />
+              <p class="cell-foot">{setting}</p>
+            </li>
+          ))
+        }
+      </ul>
+      <div class="sec-text">
+        <p class="hints"><span>the provider scripts are starting points, not tested end to end</span><span><a href={`${repo}/blob/main/docs/providers/README.md`}>what a box needs →</a></span></p>
       </div>
     </section>
 
@@ -467,6 +431,7 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
         <div>
           <p class="status"><i aria-hidden="true">●</i> agents · tools</p>
           <h2 id="works">Your agent CLIs, your terminal tools</h2>
+          <p class="sub">codehead starts the agent CLI you already logged in to. It needs no API key of its own.</p>
         </div>
       </header>
       <div class="boxes two">
@@ -500,12 +465,6 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
           <p class="note">More keys: <a href="/docs/reference/features/">features by key</a>.</p>
           <span class="tbox-name">tools</span>
         </div>
-      </div>
-      <div class="sec-text">
-        <p>
-          codehead starts the agent CLI you already installed and logged in to. It needs no API key of its own.
-          Each agent is 1 TOML file, and 1 thread can mix agents.
-        </p>
       </div>
     </section>
 
@@ -580,6 +539,44 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
       if (event.key === 'd') location.href = '/docs/';
       if (event.key === 'g') location.href = repo;
     });
+  </script>
+  <script is:inline>
+    // a marked frame stays in view while the page scrolls; its parts take the light 1 by 1
+    {
+      const top = 72;
+      const wide = matchMedia('(min-width: 900px) and (min-height: 700px) and (prefers-reduced-motion: no-preference)');
+      const frames = [...document.querySelectorAll('.scrolly')];
+      const room = (frame) => frame.querySelector('.scroll-room').offsetHeight;
+
+      const light = () => {
+        for (const frame of frames) {
+          frame.classList.toggle('live', wide.matches);
+          const names = [...frame.querySelectorAll('.legend li')];
+          const gone = top - frame.getBoundingClientRect().top;
+          const at = Math.max(0, Math.min(names.length - 1, Math.floor((gone / (room(frame) || 1)) * names.length)));
+          names.forEach((name, i) => name.classList.toggle('on', wide.matches && i === at));
+          frame.querySelectorAll('.mark').forEach((mark, i) => mark.classList.toggle('on', wide.matches && i === at));
+        }
+      };
+
+      let queued = false;
+      addEventListener('scroll', () => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => ((queued = false), light()));
+      }, { passive: true });
+      addEventListener('resize', light);
+      wide.addEventListener('change', light);
+      for (const frame of frames) {
+        const names = [...frame.querySelectorAll('.legend li')];
+        names.forEach((name, i) => name.addEventListener('click', () => {
+          if (!wide.matches) return;
+          const start = scrollY + frame.getBoundingClientRect().top - top;
+          scrollTo({ top: start + ((i + 0.5) * room(frame)) / names.length, behavior: 'smooth' });
+        }));
+      }
+      light();
+    }
   </script>
   <script is:inline>
     document.querySelectorAll('[data-copy]').forEach((b) =>

@@ -8,6 +8,9 @@ fn a_pinned_worktree_switches_back_detached_and_rebase_pass_repo_hooks_run() {
 
     std::fs::create_dir_all(&base).unwrap();
 
+    // macOS: the temp dir is a link (/var → /private/var), git names the real path
+    let base = base.canonicalize().unwrap();
+
     let run = |script: &str| {
         Command::new("sh")
             .arg("-c")
