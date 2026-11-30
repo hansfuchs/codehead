@@ -19,6 +19,7 @@ ctx: EVA=64000, HAL=24000  # context tokens per agent at the start (default 3000
 font: 26                    # px per cell row (default 17: about 190 columns; 26: about 120)
 cmd: env PS1='$ ' sh        # start in a shell, the keys type `codehead` (default: codehead itself)
 poster: gate                # the video's poster: the frame at `shot gate` (default: 2 s before the end)
+gh: 7c2e91                  # a fake `gh` (scripts/demo/fake_gh.py) with 10 pull requests; #212 belongs to this seed thread
 still: review=green 0,0,1920,1080; gate=gate   # at `shot green`: site/public/shots/review.webp, cropped to x,y,width,height (0 box: the whole frame)
 sandbox: off                # codehead's sandbox setting in the demo world: `off` lets the repo's checks run there
 ---

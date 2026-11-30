@@ -728,6 +728,42 @@ ascii-monolith .monolith-keys {
   font-size: 14px;
 }
 
+/* ---------- merge: the list's crop, then what github.com needs a tab for and its keys here ---------- */
+.swap-row {
+  margin-top: 40px;
+}
+/* both boxes take the row's height: the rows of the list spread over it */
+.swap-row .tbox.list {
+  display: flex;
+  flex-direction: column;
+}
+.tbox.list ul.swaps {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 0;
+}
+.swaps li {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 0 2ch;
+  padding: 6px 0;
+  border-bottom: 1px dotted var(--line);
+  color: var(--soft);
+}
+.swaps li:last-child {
+  border-bottom: 0;
+}
+.swaps li > :last-child,
+.swaps .swaps-head {
+  color: var(--ink);
+}
+.swaps .swaps-head > :last-child {
+  color: var(--accent);
+}
+
 /* ---------- faq: folded rows, like a tool call in the stream ---------- */
 .faq-list {
   border-top: 1px dotted var(--line);

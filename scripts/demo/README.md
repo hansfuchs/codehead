@@ -25,6 +25,8 @@ record again.
    messages, thinking, tool calls, `can_use_tool` asks, rate limits, results with cost), all
    other names speak ACP. It plays the `# live` turns of the recording; `send` and
    `set_status` go to the host with `codehead ctl`, as the MCP server does.
+   `fake_gh.py` is `gh` for a recording with `gh:` in its frontmatter: 10 pull requests of 4
+   repos, 1 of them with checks, reviews and comments; comments, labels and the merge persist.
 5. `render.py` replays the cast into a pyte screen and draws each frame in JetBrains Mono;
    box drawing, blocks and braille are drawn as shapes, like Ghostty does. Pointer overlay
    for clicks. Output: H.264 MP4 + poster PNG.

@@ -331,8 +331,9 @@ def setup_git(root: Path):
 
 
 # ------------------------------------------------------------------ home folder
-def build(root: Path, script: dict, threads: list | None = None, config: dict | None = None):
-    """A fresh demo world under ROOT (mounted on /home). SCRIPT: the fake harness turns."""
+def build(root: Path, script: dict, threads: list | None = None, config: dict | None = None, gh: str = ""):
+    """A fresh demo world under ROOT (mounted on /home). SCRIPT: the fake harness turns. GH: the id of
+    the seeded thread that owns acme/payd#212; the world then has a `gh` (fake_gh.py) that is logged in."""
     if root.exists():
         subprocess.run(["chmod", "-R", "u+w", str(root)], check=False)
         shutil.rmtree(root)
@@ -376,6 +377,13 @@ def build(root: Path, script: dict, threads: list | None = None, config: dict | 
     write(bin_ / "cargo", CARGO, 0o755)
     for b in ["claude", "codex", "codex-acp", "opencode", "amp", "amp-acp", "goose", "pi", "pi-acp"]:
         write(bin_ / b, fake, 0o755)
+
+    if gh:
+        write(bin_ / "gh", (HERE / "fake_gh.py").read_text(), 0o755)
+        # the merge tab's list shows a PR's thread from this file
+        write(home / ".local/share/codehead/prs/threads.json", json.dumps({gh: ["acme/payd/212"]}))
+        # codehead reads a checkout's GitHub repo from its remotes: `origin` stays the local one (pushes work)
+        git(home / "projects/payd", "remote", "add", "github", "git@github.com:acme/payd.git")
 
     demo = home / ".demo"
     (demo / "state").mkdir(parents=True)

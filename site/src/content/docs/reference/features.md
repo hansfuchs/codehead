@@ -47,6 +47,22 @@ actions of the thing in focus, each with its letter.
 | `e` | open the line in your IDE |
 | `ctrl+.` → **ship** | push, rebase, open the pull request, merge |
 
+## Merge view
+
+[Merge](/docs/concepts/merge/): the pull requests of a thread, or all of your account on the start screen.
+
+| Key | What it does |
+| --- | --- |
+| `F3`, `alt+3` | the merge view of the thread; on the start screen: the pull request list |
+| `←` `→` on a filter line | pick the space, scope, state, repo, author |
+| `enter` | act on the stop: edit the title, the state menu, add a label, reply to a comment |
+| `enter enter` | merge (not ready yet: auto-merge), remove a label, update the branch |
+| `→` on checks | show each CI run |
+| `<` `>` | comments, description, changes |
+| `[` `]` | the previous / next pull request |
+| `o` | open the stop on GitHub |
+| `r` | read again |
+
 ## Environment
 
 - A worktree per thread, on request: gitignored `.env*` files copied, your setup script run

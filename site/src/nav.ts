@@ -20,6 +20,7 @@ export const nav: { label: string; items: { slug: string; label: string }[] }[] 
       { slug: 'concepts/messaging', label: 'Agents together' },
       { slug: 'concepts/thread-view', label: 'Thread view' },
       { slug: 'concepts/review', label: 'Review' },
+      { slug: 'concepts/merge', label: 'Merge' },
       { slug: 'concepts/models', label: 'Models' },
       { slug: 'concepts/shortcuts', label: 'Shortcuts' },
       { slug: 'concepts/flows', label: 'Flows' },

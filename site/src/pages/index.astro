@@ -117,6 +117,29 @@ bench    <span class="e">✗</span> binary_size <span class="e">+9.3 %</span>`,
   },
 ];
 
+/** The merge view's frame (1920 × 1080), marked like the changes frame; the list is a crop of the start
+ * screen's merge tab. `swaps`: what a pull request needs on github.com, the keys for it in codehead. */
+const merge = {
+  keys: [['F3', 'merge'], ['[ ]', 'pull request'], ['< >', 'view'], ['enter', 'act'], ['o', 'GitHub']] as Keys,
+  alt: 'the merge view of a thread: a pull request with its state, labels, the merge box, 4 passed checks and 3 comments, next to the chat',
+  listAlt: 'the pull request list: filter lines for space, scope, state, repo, author and date, then 7 pull requests of 4 repos',
+  marks: [
+    { name: 'title, state, labels', body: 'Edit the title, set draft or ready, close, add and remove labels.', box: [14, 94, 660, 92], up: 2 },
+    { name: 'merge', body: 'The box names what blocks the merge. <kbd>enter</kbd> twice merges; not ready yet: auto-merge.', box: [14, 212, 1120, 68], up: 2 },
+    { name: 'checks', body: 'Each CI run with its result and time. <kbd>ctrl+enter</kbd> opens a run on GitHub.', box: [14, 296, 700, 174], up: 8 },
+    { name: 'comments', body: 'Reviews and line threads with absolute dates. Reply, edit and delete in place.', box: [14, 576, 846, 290], up: 8 },
+  ],
+  swaps: [
+    ['find the pull requests that wait on you', 'the merge tab: all repos, the latest activity first'],
+    ['read why CI is red', '<kbd>→</kbd> on checks'],
+    ['answer a review comment', '<kbd>enter</kbd> on the comment'],
+    ['draft, ready, close, labels', '<kbd>enter</kbd> on the state or a label'],
+    ['read the diff', '<kbd>&gt;</kbd> to the changes view'],
+    ['merge, auto-merge, merge queue', '<kbd>enter</kbd> <kbd>enter</kbd> on the merge box'],
+    ['hand a failed check to an agent', 'the prompt: the agent gets the URL, the failed checks, the open threads'],
+  ] as [string, string][],
+};
+
 /** Harnesses on the landing page: coding agents only (the docs table holds all 13). */
 const harnesses: [string, string[]][] = [
   ['in daily use', ['Claude Code']],
@@ -153,6 +176,10 @@ const faq: [string, string][] = [
   [
     'Was codehead written by agents?',
     'Yes. Coding agents wrote codehead, most of it inside codehead itself. The maintainer directs the work, wrote none of the Rust by hand and has read a few percent of it line by line. Rules that CI enforces hold the standard: 1,000+ tests on Linux and macOS, 0 lint exceptions, a 20 ms budget per screen. No Rust developer from outside has reviewed the sandbox yet; this answer will name the review when one has happened.',
+  ],
+  [
+    'What does the merge tab need, and how often does it call GitHub?',
+    'The GitHub CLI, logged in: <code>gh auth login</code>. codehead has no token of its own; each read and each action is a <code>gh</code> call with your login. The open pull request is read every 30 s (every 20 s while checks run, every 12 s for 2 min after an edit) and the reads stop after 5 min without a key. The list is read when it is older than 2 min. An org with SAML SSO needs its own grant: <code>gh auth refresh</code>. More: <a href="/docs/concepts/merge/">the merge view</a>.',
   ],
   [
     'Windows? WSL?',
@@ -322,6 +349,77 @@ const jsonld = {
       </ol>
       <div class="sec-text">
         <p class="hints"><span><a href="/docs/concepts/review/#the-evidence-ledger">how the ledger works →</a></span><span><a href="/docs/concepts/review/#ship-gate">the ship gate →</a></span></p>
+      </div>
+    </section>
+
+    <section class="feature" aria-labelledby="merge">
+      <header class="sec-head">
+        <div>
+          <p class="status"><i aria-hidden="true">●</i> merge</p>
+          <h2 id="merge">Review your pull requests without leaving codehead</h2>
+        </div>
+      </header>
+      <figure class="tbox shot marked">
+        <a href="/shots/merge.webp" aria-label={`${merge.alt}: full size`}>
+          <picture>
+            <source media="(max-width: 640px)" srcset="/shots/merge-phone.webp" width="1150" height="880" />
+            <img src="/shots/merge.webp" width="1920" height="1080" alt={merge.alt} loading="lazy" decoding="async" />
+          </picture>
+          {
+            merge.marks.map(({ box: [x, y, width, height], up }, at) => (
+              <span
+                class="mark"
+                aria-hidden="true"
+                style={`left:${x / 19.2}%;top:${y / 10.8}%;width:${width / 19.2}%;height:${height / 10.8}%;margin-top:-${up}px`}
+              >
+                <b>{at + 1}</b>
+              </span>
+            ))
+          }
+        </a>
+        <figcaption class="tbox-name">merge · 1 pull request</figcaption>
+        <span class="tbox-time" aria-hidden="true">real frame</span>
+      </figure>
+      <ol class="legend">
+        {
+          merge.marks.map(({ name, body }, at) => (
+            <li tabindex="0">
+              <p class="legend-head"><b aria-hidden="true">{at + 1}</b> {name}</p>
+              <p set:html={body} />
+            </li>
+          ))
+        }
+      </ol>
+      <div class="boxes two swap-row">
+        <figure class="tbox shot">
+          <a href="/shots/merge-list.webp" aria-label={`${merge.listAlt}: full size`}>
+            <img src="/shots/merge-list.webp" width="612" height="496" alt={merge.listAlt} loading="lazy" decoding="async" />
+          </a>
+          <figcaption class="tbox-name">merge · all pull requests</figcaption>
+        </figure>
+        <div class="tbox list">
+          <ul class="swaps">
+            <li class="swaps-head"><span>on github.com</span><span>in codehead</span></li>
+            {
+              merge.swaps.map(([web, here]) => (
+                <li>
+                  <span>{web}</span>
+                  <span set:html={here} />
+                </li>
+              ))
+            }
+          </ul>
+          <span class="tbox-name">0 browser tab</span>
+        </div>
+      </div>
+      <div class="sec-text">
+        <p>
+          The merge tab lists the pull requests of your GitHub account and orgs, and opens 1 beside the list or
+          beside the thread’s chat. codehead reads and writes them with the <code>gh</code> you are logged in to.
+          GitLab merge requests show in the list and open in the browser.
+        </p>
+        <p class="hints kbds">{merge.keys.map(([key, name]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {name}</span>)}</p>
+        <p class="hints"><span><a href="/docs/concepts/merge/">how the merge view works →</a></span></p>
       </div>
     </section>
 
