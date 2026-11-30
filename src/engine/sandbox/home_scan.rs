@@ -1,7 +1,8 @@
-//! The scan of the owner's $HOME for sockets and key files (`home::home_secrets`). A big $HOME
-//! (557k dirs: 10 worktrees of a monorepo) takes about a minute: a spawn never waits for it
-//! once 1 scan ran. The last scan lives in memory and on disk; an old one is used while a new
-//! one runs in the background.
+//! The scan of the owner's $HOME for sockets and key files (`home::home_secrets`). A walk of
+//! every dir took a minute (557k dirs: 30 copies of a monorepo), so the walk stays where keys
+//! lie: hidden dirs (0 Spotlight there) whole, visible dirs and git repos their top levels, 0
+//! build output. Spotlight (`mdfind`) finds the key-named files deeper in visible dirs. The last
+//! scan lives in memory and on disk; an old one is used while a new one runs in the background.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,9 +12,13 @@ use super::home::{hidden_file, scan_skips};
 /// How old a $HOME scan may be before a new one starts (in the background).
 const SCAN_FRESH: std::time::Duration = std::time::Duration::from_secs(60);
 
-/// Levels below a linked worktree or submodule (a `.git` file) the scan reads: their keys and
-/// `.env` files lie at the top, the rest is a copy of a repo scanned elsewhere.
-const WORKTREE_DEPTH: usize = 3;
+/// Levels below a git repo's root (a `.git` dir or file) the walk reads: its `.env` files and
+/// keys lie at the top, the rest is source code.
+const REPO_DEPTH: usize = 3;
+
+/// Levels below a visible dir of $HOME (`projects`, `Downloads`) the walk reads: Spotlight
+/// indexes the rest.
+const VISIBLE_DEPTH: usize = 3;
 
 type Scans = Vec<(PathBuf, std::time::Instant, Vec<PathBuf>)>;
 
@@ -82,7 +87,12 @@ fn rescan(home: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let skips = scan_skips(home);
 
-    scan(home, usize::MAX, &skips, &mut found);
+    walk_home(home, &skips, &mut found);
+    #[cfg(target_os = "macos")]
+    found.extend(super::spotlight::key_files(home, &skips));
+
+    found.sort();
+    found.dedup();
 
     if let Ok(mut scans) = SCANS.lock() {
         scans.retain(|(scanned, ..)| scanned != home);
@@ -94,27 +104,52 @@ fn rescan(home: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// The owner's sockets and key-named files in DIR and DEPTH levels below into FOUND. The
-/// entry's own type (0 stat per file); a dir with a `.git` file: `WORKTREE_DEPTH` levels.
-pub(super) fn scan(dir: &Path, depth: usize, skips: &[PathBuf], found: &mut Vec<PathBuf>) {
-    let entries: Vec<(PathBuf, std::fs::FileType)> = std::fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|entry| Some((entry.path(), entry.file_type().ok()?)))
-        .collect();
-    let linked = entries
-        .iter()
-        .any(|(path, kind)| kind.is_file() && path.file_name().is_some_and(|name| name == ".git"));
-    let depth = if linked { depth.min(WORKTREE_DEPTH) } else { depth };
+/// HOME's sockets and key-named files into FOUND: a hidden dir (`.config`, `.local`) all levels
+/// (Spotlight skips it), a visible one `VISIBLE_DEPTH` levels.
+pub(super) fn walk_home(home: &Path, skips: &[PathBuf], found: &mut Vec<PathBuf>) {
+    for (path, kind) in entries(home) {
+        let hidden_dir = path
+            .file_name()
+            .is_some_and(|name| name.as_encoded_bytes().starts_with(b"."));
+        let depth = if hidden_dir { usize::MAX } else { VISIBLE_DEPTH };
 
-    for (path, kind) in entries {
-        if kind.is_dir() && depth > 0 && !skipped(&path, skips) {
-            scan(&path, depth - 1, skips, found);
+        if kind.is_dir() && !skipped(&path, skips) {
+            scan(&path, depth, false, skips, found);
         } else if hidden_file(&path, kind) {
             found.push(path);
         }
     }
+}
+
+/// The owner's sockets and key-named files in DIR and DEPTH levels below into FOUND. The
+/// entry's own type (0 stat per file); a git repo's root: `REPO_DEPTH` levels from there. A
+/// repo inside a repo (a Claude Code worktree in `.claude/worktrees`) keeps the outer depth: 1 reset
+/// per nested worktree once read 30 of them 3 levels deep.
+pub(super) fn scan(dir: &Path, depth: usize, in_repo: bool, skips: &[PathBuf], found: &mut Vec<PathBuf>) {
+    let entries = entries(dir);
+    let root = !in_repo
+        && entries
+            .iter()
+            .any(|(path, _)| path.file_name().is_some_and(|name| name == ".git"));
+    let depth = if root { REPO_DEPTH } else { depth };
+
+    for (path, kind) in entries {
+        if kind.is_dir() && depth > 0 && !skipped(&path, skips) {
+            scan(&path, depth - 1, in_repo || root, skips, found);
+        } else if hidden_file(&path, kind) {
+            found.push(path);
+        }
+    }
+}
+
+/// DIR's entries with their own type (0 stat).
+fn entries(dir: &Path) -> Vec<(PathBuf, std::fs::FileType)> {
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| Some((entry.path(), entry.file_type().ok()?)))
+        .collect()
 }
 
 /// A hidden dir (SECRETS: Steam, the Trash, browser profiles) or a build tree: 0 scan inside.

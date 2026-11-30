@@ -5,11 +5,31 @@ use std::path::{Path, PathBuf};
 
 use super::paths::{BUILT_LATER, CACHES};
 
-/// Dirs the secret scan skips by name, anywhere: build and package trees, 0 key there.
-pub(super) const SCAN_SKIPS: [&str; 3] = [".git", "node_modules", "target"];
+/// Dirs the secret scan skips by name, anywhere: build output and package trees, 0 key there.
+/// By name, not by `.gitignore`: 1 git call per dir would cost more than the walk.
+pub(super) const SCAN_SKIPS: [&str; 18] = [
+    ".git",
+    "node_modules",
+    "target",
+    ".svelte-kit",
+    "dist",
+    "build",
+    ".turbo",
+    ".next",
+    ".sst",
+    ".tsbuild",
+    "coverage",
+    ".output",
+    ".vercel",
+    "__pycache__",
+    ".venv",
+    ".gradle",
+    "Pods",
+    "DerivedData",
+];
 
-/// Dirs of $HOME the secret scan skips (besides `CACHES` and `SECRETS`): toolchains.
-const HOME_SKIPS: [&str; 3] = [".cache", ".rustup", "go"];
+/// Dirs of $HOME the secret scan skips (besides `CACHES` and `SECRETS`): toolchains, caches.
+const HOME_SKIPS: [&str; 5] = [".cache", ".rustup", "go", ".bun/install/cache", "Library/Caches"];
 
 /// Extensions of data files: a login-named file with one of these (or none) holds a login.
 const DATA_EXTENSIONS: [&str; 15] = [
@@ -55,7 +75,7 @@ fn own(path: &Path) -> bool {
 }
 
 /// PATH's name says it holds a key or a login.
-fn secret_name(path: &Path) -> bool {
+pub(super) fn secret_name(path: &Path) -> bool {
     let name = path
         .file_name()
         .map_or_default(|name| name.to_string_lossy().to_lowercase());

@@ -20,6 +20,8 @@ mod jobs;
 mod network;
 mod paths;
 mod policy;
+#[cfg(target_os = "macos")]
+mod spotlight;
 
 pub(crate) use harness::{claude_sandbox, codex_sandbox, codex_workspace};
 pub(crate) use home_scan::warm;
