@@ -10,6 +10,7 @@
 //!   differs from the base (only vulnerabilities the base lacks count).
 //! - ledger: `threads/<id>/ledger.json`. The changes view shows its row and per-file markers,
 //!   the reviewer model gets it, the ship gate blocks on it.
+//! - passed: the trees whose checks all passed. `> ship` and the pre-push hook skip them.
 
 use serde::{Deserialize, Serialize};
 
@@ -19,6 +20,7 @@ mod discovery;
 mod gate;
 mod ledger;
 mod notes;
+mod passed;
 mod run;
 mod security;
 mod steps;
@@ -31,7 +33,8 @@ pub(crate) use gate::is_test;
 pub(crate) use gate::{Gate, add_override, evaluate, pr_section};
 pub(crate) use ledger::{Ledger, Marker, Run, State, load, stamp, update as ledger_update};
 pub(crate) use notes::{confirm, nudge, red_note, review_section};
-pub(crate) use run::{collect_command, low_priority, low_priority_in, shell};
+pub(crate) use passed::{main as checked_main, record as record_passed, source as passed_source};
+pub(crate) use run::{collect_command, foreground, low_priority_in, shell};
 pub(crate) use steps::{StepCheck, run_step, step_commands, timeout as step_timeout};
 pub(crate) use turn::{after_turn, changed_files};
 

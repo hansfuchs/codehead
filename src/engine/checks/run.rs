@@ -109,11 +109,24 @@ pub(crate) fn low_priority(dir: &Path, program: &str) -> Command {
 
 /// `low_priority` in DIR, writing only in WRITES (`sandbox::for_checks`).
 pub(crate) fn low_priority_in(dir: &Path, writes: &[std::path::PathBuf], program: &str) -> Command {
+    sandboxed(dir, writes, program, true)
+}
+
+/// PROGRAM in DIR at normal priority, in the OS sandbox when on: a check the owner waits on.
+pub(crate) fn foreground(dir: &Path, program: &str) -> Command {
+    sandboxed(dir, std::slice::from_ref(&dir.to_path_buf()), program, false)
+}
+
+/// PROGRAM in DIR in the checks' sandbox, writing only in WRITES. LOW: behind `nice -n 19` (+
+/// `ionice -c 3`).
+fn sandboxed(dir: &Path, writes: &[std::path::PathBuf], program: &str, low: bool) -> Command {
+    let first = if low { "nice" } else { program };
+
     let mut command = match crate::engine::sandbox::for_checks(dir, writes) {
         Ok(Some((backend, policy))) => {
-            crate::infra::sandbox::command(&backend, &policy, "nice", dir, &crate::engine::build::agent_exe())
+            crate::infra::sandbox::command(&backend, &policy, first, dir, &crate::engine::build::agent_exe())
         }
-        Ok(None) => Command::new("nice"),
+        Ok(None) => Command::new(first),
         // the sandbox is on, but 0 here: the check fails with why, never runs outside
         Err(why) => {
             let mut refused = Command::new("sh");
@@ -128,14 +141,17 @@ pub(crate) fn low_priority_in(dir: &Path, writes: &[std::path::PathBuf], program
         }
     };
 
-    command.args(["-n", "19"]);
+    if low {
+        command.args(["-n", "19"]);
 
-    if ionice() {
-        command.args(["ionice", "-c", "3"]);
+        if ionice() {
+            command.args(["ionice", "-c", "3"]);
+        }
+
+        command.arg(program);
     }
 
     command
-        .arg(program)
         .current_dir(dir)
         .env("CI", "1")
         .env("NO_COLOR", "1")

@@ -58,6 +58,8 @@ pub(crate) fn check_all(id: &str, dir: &Path, tree: &str) {
         .map(|(kind, command)| command_run(dir, kind, &command, &confirmed, &changed))
         .collect();
 
+    let ledger_runs = runs.clone();
+
     runs.push(security::secrets(&added));
     runs.push(deps_run(dir, &base_commit, &changed, &previous));
 
@@ -73,9 +75,21 @@ pub(crate) fn check_all(id: &str, dir: &Path, tree: &str) {
         ledger.untested = gate::untested(&changed);
     });
 
+    // a file changed during the runs: they checked a mix, 0 stamp
+    let still = || crate::engine::edits::tree(dir).as_deref() == Some(tree);
+
+    if config.as_ref().is_some_and(Result::is_ok) && all_passed(&ledger_runs) && still() {
+        super::passed::record(tree, "checks.toml");
+    }
+
     base_runs(id, dir, &base_commit, &confirmed);
     repro_run(id, dir, &base_commit, &confirmed, &changed);
     ledger::update(id, |ledger| ledger.running = 0);
+}
+
+/// RUNS of the repo's commands: 1 at least, each passed.
+fn all_passed(runs: &[Run]) -> bool {
+    !runs.is_empty() && runs.iter().all(|run| run.state == State::Pass)
 }
 
 fn base_runs(id: &str, dir: &Path, commit: &str, config: &Config) {
