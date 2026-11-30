@@ -201,8 +201,14 @@ pub(crate) fn write_inside(root: &Path, rel: &str, bytes: &[u8]) -> Result<(), S
 fn open_for_write(root: &Path, rel: &str, path: &Path) -> std::io::Result<std::fs::File> {
     #[cfg(target_os = "linux")]
     let beneath = create_beneath(root, rel);
+
+    // `openat2` exists on Linux only: elsewhere the O_NOFOLLOW open below, ROOT and REL unused
     #[cfg(not(target_os = "linux"))]
-    let beneath: Option<std::io::Result<std::fs::File>> = None;
+    let beneath: Option<std::io::Result<std::fs::File>> = {
+        let _ = (root, rel);
+
+        None
+    };
 
     let file = match beneath {
         Some(opened) => opened?,

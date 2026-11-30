@@ -118,7 +118,6 @@ fn jump(at: usize, to: usize) -> u8 {
 }
 
 /// The filter into `FD` of COMMAND's child, before it runs bwrap (a memfd: 0 file on disk).
-#[cfg(target_os = "linux")]
 pub(super) fn attach(command: &mut Command) {
     let program = program();
 
@@ -144,10 +143,6 @@ pub(super) fn attach(command: &mut Command) {
     }
 }
 
-/// 0 bwrap off Linux (Seatbelt there): 0 filter to hand over.
-#[cfg(not(target_os = "linux"))]
-pub(super) fn attach(_command: &mut Command) {}
-
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 #[path = "seccomp_tests.rs"]
 mod tests;

@@ -13,6 +13,7 @@ mod proxy;
 mod publish;
 pub(crate) use publish::Publish;
 mod seatbelt;
+#[cfg(target_os = "linux")]
 mod seccomp;
 mod tier;
 mod upstream;
@@ -255,11 +256,16 @@ pub(crate) fn command(backend: &Backend, policy: &Policy, bin: &str, cwd: &Path,
         Backend::Bwrap(path) => {
             let mut command = Command::new(path);
 
-            command
-                .args(bwrap::args(policy))
-                .args(["--seccomp".to_string(), seccomp::FD.to_string()])
-                .arg("--");
-            seccomp::attach(&mut command);
+            command.args(bwrap::args(policy));
+
+            // bwrap runs on Linux only (Seatbelt on macOS): its filter too
+            #[cfg(target_os = "linux")]
+            {
+                command.args(["--seccomp".to_string(), seccomp::FD.to_string()]);
+                seccomp::attach(&mut command);
+            }
+
+            command.arg("--");
 
             if let Network::Proxy(Endpoint::Unix(socket)) = &policy.network {
                 command

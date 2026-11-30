@@ -1,11 +1,15 @@
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
-use std::os::unix::net::{UnixListener, UnixStream};
+use std::os::unix::net::UnixStream;
 
 use super::Publish;
 
+#[cfg(target_os = "linux")]
 fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
+    std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
 }
 
 fn echo_once(mut conn: impl Read + Write) {
@@ -18,7 +22,7 @@ fn echo_once(mut conn: impl Read + Write) {
 /// Inside: a connection to a port's socket reaches the server on localhost:PORT.
 #[test]
 fn a_socket_inside_reaches_the_local_port() {
-    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = server.local_addr().unwrap().port();
     let dir = crate::infra::fixture::temp_dir("publish-inside");
     let publish = Publish {
@@ -50,7 +54,7 @@ fn a_socket_inside_reaches_the_local_port() {
 fn the_local_port_outside_reaches_the_socket() {
     let port = free_port();
     let dir = crate::infra::fixture::temp_dir("publish-outside");
-    let bridge = UnixListener::bind(dir.join(format!("{port}-bridge"))).unwrap();
+    let bridge = std::os::unix::net::UnixListener::bind(dir.join(format!("{port}-bridge"))).unwrap();
     let publish = Publish {
         dir: dir.clone(),
         first: port,
@@ -71,7 +75,7 @@ fn the_local_port_outside_reaches_the_socket() {
     let mut conn = (0..100)
         .find_map(|_| {
             std::thread::sleep(std::time::Duration::from_millis(20));
-            TcpStream::connect(("127.0.0.1", port)).ok()
+            std::net::TcpStream::connect(("127.0.0.1", port)).ok()
         })
         .unwrap();
 
@@ -102,7 +106,7 @@ fn the_bridge_args_round_trip() {
 fn a_symlink_in_the_ports_dir_is_never_followed() {
     let dir = crate::infra::fixture::temp_dir("publish-symlink");
     let elsewhere = dir.join("owner.sock");
-    let _owner = UnixListener::bind(&elsewhere).unwrap();
+    let _owner = std::os::unix::net::UnixListener::bind(&elsewhere).unwrap();
     let ports = dir.join("ports");
 
     std::fs::create_dir_all(&ports).unwrap();
