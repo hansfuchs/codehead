@@ -35,6 +35,7 @@ usage: codehead                    the thread updated last (0 threads: the start
                                   sign-in into its file; piped stdin: the token from it. codehead's
                                   start does this on its own when due
        codehead --update          install the latest release (curl -fsSL https://codehead.sh/install | sh)
+       codehead --checked <tree>  exit 0 + the source when the checks passed on that git tree (pre-push hook)
        codehead --kill-hosts      stop every thread host: its agents and their subagents end; the next
                                   message to a thread starts a new host (with the installed binary)
   -a  agents preselected for the new thread (default: the default agent)
@@ -378,6 +379,9 @@ fn parse_option(args: &mut Args, it: &mut impl Iterator<Item = String>, rest: &m
         }
         "--update" => crate::infra::update::run(),
         "--kill-hosts" => kill_hosts(),
+        "--checked" => {
+            engine::checks::checked_main(&it.next().unwrap_or_else(|| fail("--checked: tree id required", 2)))
+        }
         "-a" => args.agent = Some(it.next().unwrap_or_else(|| fail("-a: value required", 2))),
         "-b" => args.branch = Some(it.next().unwrap_or_else(|| fail("-b: value required", 2))),
         "-c" => args.copy = true,
