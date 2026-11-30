@@ -285,6 +285,9 @@ fn main() {
 
     // every git of this process and its children: 0 program of an agent's repo runs
     crate::infra::git::guard_process();
+
+    // the file watcher's FSEvents roots: a GUI terminal's 256 fds close the tty
+    crate::infra::open_files::raise_limit();
     engine::trace("main");
 
     // the build agents run (its dir made once), old builds 0 live host runs gone
