@@ -6,16 +6,13 @@ use std::time::{Duration, Instant};
 fn publish_reaches_subscribers_and_changed_wakes_the_loop() {
     let (first, second) = (subscribe(), subscribe());
 
-    publish(&(Topic::Git(PathBuf::from("/r/.git"), Git::All)));
+    let git = Topic::Git(PathBuf::from("/r/.git"), Git::All);
 
-    assert_eq!(
-        first.try_recv().unwrap(),
-        Topic::Git(PathBuf::from("/r/.git"), Git::All)
-    );
-    assert_eq!(
-        second.try_recv().unwrap(),
-        Topic::Git(PathBuf::from("/r/.git"), Git::All)
-    );
+    publish(&git);
+
+    // other tests publish to the same bus: only this test's topic counts
+    assert!(first.try_iter().any(|topic| topic == git));
+    assert!(second.try_iter().any(|topic| topic == git));
 
     // a pipe nobody writes: only the wake ends the wait
     let mut fds = [0 as RawFd; 2];
@@ -43,4 +40,63 @@ fn publish_reaches_subscribers_and_changed_wakes_the_loop() {
         libc::close(fds[0]);
         libc::close(fds[1]);
     }
+}
+
+/// A subscriber that reads nothing holds each distinct topic once (a hidden view, hours of agent
+/// logs), in publish order; after a read the same topic queues again.
+#[test]
+fn unread_topics_queue_once_each() {
+    let topics = subscribe();
+    let log = Topic::Thread("bus-test-once".into(), Part::Log);
+    let meta = Topic::Thread("bus-test-once".into(), Part::Meta);
+
+    for _ in 0..10_000 {
+        publish(&log);
+        publish(&meta);
+    }
+
+    let mine = |topics: &Topics| -> Vec<Topic> {
+        topics
+            .try_iter()
+            .filter(|topic| matches!(topic, Topic::Thread(id, _) if id == "bus-test-once"))
+            .collect()
+    };
+
+    assert_eq!(mine(&topics), [log.clone(), meta]);
+
+    publish(&log);
+
+    assert_eq!(mine(&topics), [log]);
+}
+
+/// `recv_timeout`: a topic from another thread ends the wait; 0 topic: None after the wait.
+#[test]
+fn recv_timeout_wakes_on_publish() {
+    let topics = subscribe();
+    let work = Topic::Work(PathBuf::from("/bus-test-wake"));
+    let sent = work.clone();
+
+    let publisher = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(30));
+        publish(&sent);
+    });
+
+    let at = Instant::now();
+    let got = std::iter::from_fn(|| topics.recv_timeout(Duration::from_secs(5))).find(|topic| *topic == work);
+
+    assert_eq!(got, Some(work));
+    assert!(at.elapsed() < Duration::from_secs(2));
+
+    publisher.join().unwrap();
+
+    let quiet = subscribe();
+
+    let none = Topic::Work(PathBuf::from("/bus-test-none"));
+
+    assert_eq!(
+        quiet
+            .recv_timeout(Duration::from_millis(10))
+            .filter(|topic| *topic == none),
+        None
+    );
 }

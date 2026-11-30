@@ -17,6 +17,9 @@ const MIN_BOX: usize = 64;
 const TURNS: usize = 25;
 /// Finished turns longer than the open one that an estimate needs: 1 turn is a guess.
 const MIN_LONGER: usize = 2;
+/// The ms an open turn runs before the time spent stands in for its time left: a guess from 1 s
+/// flickers.
+const GUESS_FROM: u64 = 10_000;
 
 /// The turns of 1 agent.
 #[derive(Default)]
@@ -36,6 +39,8 @@ pub(crate) struct Wave {
     pub agent: String,
     /// Columns kept free for it: the wave alone (3), or the wave and the time left.
     pub room: u16,
+    /// The box's border: the columns the time left leaves free.
+    pub border: Style,
 }
 
 /// Columns a box of WIDTH keeps free in its bottom border.
@@ -68,34 +73,41 @@ impl Thread {
     }
 
     /// The ms the open turn of AGENT still takes at NOW: of the finished turns that took longer
-    /// than the open one runs by now, the median of what they took from here. None: 0 open turn,
-    /// or fewer than `MIN_LONGER` such turns (the open turn is longer than what the thread saw:
-    /// 0 number is better than a wrong one).
+    /// than the open one runs by now (AGENT's, else every agent's of the thread), the median of
+    /// what they took from here. Fewer than `MIN_LONGER` such turns (a 1st turn, or one longer
+    /// than any the thread saw): the time spent so far, from `GUESS_FROM` on. Turn times have a
+    /// long tail: a turn that ran 4 min runs about as long again. None: 0 open turn.
     pub(crate) fn time_left(&self, agent: &str, now: u64) -> Option<u64> {
         let turns = self.turns.get(agent)?;
         let spent = now.saturating_sub(turns.started?);
+        let everyone = self.turns.values().flat_map(|turns| last(&turns.took));
 
-        let mut rest: Vec<u64> = turns
-            .took
-            .iter()
-            .rev()
-            .take(TURNS)
-            .filter(|&&took| took > spent)
-            .map(|took| took - spent)
-            .collect();
-
-        if rest.len() < MIN_LONGER {
-            return None;
-        }
-
-        rest.sort_unstable();
-
-        Some(rest[rest.len() / 2])
+        rest(last(&turns.took), spent)
+            .or_else(|| rest(everyone, spent))
+            .or_else(|| (spent >= GUESS_FROM).then_some(spent))
     }
 }
 
+/// The last `TURNS` of TOOK.
+fn last(took: &[u64]) -> impl Iterator<Item = &u64> {
+    took.iter().rev().take(TURNS)
+}
+
+/// The median rest of the turns of TOOK longer than SPENT; None: fewer than `MIN_LONGER`.
+fn rest<'turns>(took: impl Iterator<Item = &'turns u64>, spent: u64) -> Option<u64> {
+    let mut rest: Vec<u64> = took.filter(|&&took| took > spent).map(|took| took - spent).collect();
+
+    if rest.len() < MIN_LONGER {
+        return None;
+    }
+
+    rest.sort_unstable();
+
+    Some(rest[rest.len() / 2])
+}
+
 /// WAVE as drawn at TICK and NOW: the working wave, the time left (when the thread's turns
-/// give one).
+/// give one), the border on to the gap column right of the room (wide boxes: `room` + 1 columns).
 pub(crate) fn bar(thread: &Thread, wave: &Wave, tick: usize, now: u64) -> Line<'static> {
     let moving = Span::styled(WAVE[tick % WAVE.len()], Style::default().fg(wave.color));
 
@@ -104,8 +116,16 @@ pub(crate) fn bar(thread: &Thread, wave: &Wave, tick: usize, now: u64) -> Line<'
     }
 
     let left = thread.time_left(&wave.agent, now).map_or_default(time_left);
+    let free = usize::from(wave.room - WAVE_COLUMNS).saturating_sub(left.chars().count());
 
-    Line::from(vec![moving, Span::styled(left, theme::muted())])
+    // the free columns and the border's gap after them: 1 gap right of the time, then the border
+    let rule = format!(" {}", "─".repeat(free));
+
+    Line::from(vec![
+        moving,
+        Span::styled(left, theme::muted()),
+        Span::styled(rule, wave.border),
+    ])
 }
 
 /// ` ~45s`, ` ~3m 05s`, ` ~1h 12m`.

@@ -450,3 +450,26 @@ fn a_click_on_an_agent_of_the_header_opens_its_menu_above_its_name() {
     assert_eq!(rows[name - 1].chars().nth(column), Some('└'), "{rows:#?}");
     assert!(rows[name - 5].contains("@zed"), "{rows:#?}");
 }
+
+/// ctrl+. on an agent: its flow row has the key f, f opens that agent's flow picker.
+#[test]
+fn f_in_the_agent_context_menu_opens_that_agents_flow_picker() {
+    crate::engine::flows::fixtures::install();
+
+    let mut view = view("agentsbox-0009");
+
+    key(&mut view, KeyCode::Tab, KeyModifiers::NONE);
+    key(&mut view, KeyCode::Right, KeyModifiers::NONE);
+    key(&mut view, KeyCode::Char('.'), KeyModifiers::CONTROL);
+    let menu = screen(&mut view);
+
+    assert!(
+        menu.lines().any(|line| line.contains("flow") && line.contains(" f │")),
+        "{menu}"
+    );
+
+    key(&mut view, KeyCode::Char('f'), KeyModifiers::NONE);
+    let text = screen(&mut view);
+
+    assert!(text.contains("pick a flow for @zed"), "{text}");
+}

@@ -237,7 +237,7 @@ pub(crate) struct View {
     loading: Option<Receiver<Result<Changes, String>>>,
     loaded: Option<Instant>,
     /// Bus topics: a change in this checkout reads git again (0 timer).
-    topics: Receiver<crate::infra::bus::Topic>,
+    topics: crate::infra::bus::Topics,
     /// This checkout's work tree stays watched while the view lives.
     _shown: crate::infra::watch::Shown,
     /// (top dir, common git dir, own git dir), canonical: the watcher's paths.

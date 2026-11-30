@@ -234,6 +234,28 @@ fn the_cursor_on_the_row_in_view_keeps_the_row_at_its_full_width() {
     }
 }
 
+/// The cursor moved off the row in view: that row keeps its fill, its start column dithers.
+#[test]
+fn the_row_in_view_dithers_its_bar_while_the_cursor_is_elsewhere() {
+    let mut buf = ratatui::buffer::Buffer::empty(ratatui::layout::Rect::new(0, 0, 40, CARD_H));
+    let area = buf.area;
+    let look = Look {
+        cursor: Cursor::Elsewhere,
+        here: true,
+        age: false,
+        tags: &[],
+        mark: None,
+    };
+
+    draw_card(&mut buf, area, &card("t", "open", 0), look, 0);
+
+    for y in 1..CARD_H {
+        assert_eq!(buf[(0, y)].symbol(), "▒");
+        assert_eq!(buf[(0, y)].fg, theme::pal().accent);
+        assert_eq!(buf[(1, y)].bg, theme::pal().accent, "the fill stays");
+    }
+}
+
 /// Landed work with a step to review: `shipped`, never `step to review`. The tags: own line below
 /// the status line; the row above the title stays empty.
 #[test]

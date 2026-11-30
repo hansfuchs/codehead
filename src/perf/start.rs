@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use ratatui::{Terminal, backend::TestBackend};
 
-use super::{BUDGET, fixture, measure_split, ms};
+use super::{BUDGET, fixture, measure_split, ms, within};
 use crate::engine::{client, store};
 use crate::screens::start_screen::{Target, start};
 
@@ -130,10 +130,8 @@ pub(super) fn run() {
     }
 
     settle(&fixture);
-    assert!(
-        slow.is_empty(),
-        "thread start ≥ budget {} ms: {}",
-        BUDGET.as_millis(),
-        slow.join(", ")
-    );
+
+    within(slow.is_empty(), || {
+        format!("thread start ≥ budget {} ms: {}", BUDGET.as_millis(), slow.join(", "))
+    });
 }

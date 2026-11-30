@@ -35,6 +35,13 @@ interface Feature {
   alt: string;
 }
 
+/** Font size of a recording in frame pixels (scripts/demo/recordings/<name>.md `font`): the page shows
+ * every frame at 1 text size, so a frame's width on the page is its pixels × the page's size / its font. */
+const fonts = { review: 19, merge: 17, chat: 24 };
+
+/** The custom properties that give a frame of WIDTH pixels its size on the page (landing.css `.shot img`). */
+const sized = (width: number, font: number) => `--px:${width};--font:${font}`;
+
 /** The changes view's frame (1920 × 1080): the parts the page points at. Box: x, y, width, height in frame
  * pixels; up: page pixels the box moves up (set by eye). */
 const review = {
@@ -246,6 +253,7 @@ const jsonld = {
         view="changes"
         title="Read the diff next to the chat"
         shot="review"
+        font={fonts.review}
         alt={review.alt}
         marks={review.marks}
         keys={review.keys}
@@ -263,7 +271,7 @@ const jsonld = {
             </header>
             <figure class="tbox shot">
               <a href={`/shots/${shot}.webp`} aria-label={`${alt}: full size`}>
-                <img src={`/shots/${shot}.webp`} width={width} height={height} alt={alt} loading="lazy" decoding="async" />
+                <img src={`/shots/${shot}.webp`} width={width} height={height} style={sized(width, fonts.chat)} alt={alt} loading="lazy" decoding="async" />
               </a>
               <figcaption class="tbox-name">{view}</figcaption>
             </figure>
@@ -286,7 +294,7 @@ const jsonld = {
           crew.crops.map(({ shot, name, width, height, alt }) => (
             <figure class="tbox shot">
               <a href="/shots/crew.webp" aria-label={`${alt}: the full frame`}>
-                <img src={`/shots/${shot}.webp`} width={width} height={height} alt={alt} loading="lazy" decoding="async" />
+                <img src={`/shots/${shot}.webp`} width={width} height={height} style={sized(width, fonts.chat)} alt={alt} loading="lazy" decoding="async" />
               </a>
               <figcaption class="tbox-name">{name}</figcaption>
             </figure>
@@ -334,6 +342,7 @@ const jsonld = {
         title="Review your pull requests without leaving codehead"
         sub="codehead reads and writes them with the <code>gh</code> you are logged in to."
         shot="merge"
+        font={fonts.merge}
         alt={merge.alt}
         marks={merge.marks}
         keys={merge.keys}
@@ -341,7 +350,7 @@ const jsonld = {
       <div class="boxes two swap-row">
         <figure class="tbox shot">
           <a href="/shots/merge-list.webp" aria-label={`${merge.listAlt}: full size`}>
-            <img src="/shots/merge-list.webp" width="612" height="496" alt={merge.listAlt} loading="lazy" decoding="async" />
+            <img src="/shots/merge-list.webp" width="612" height="496" style={sized(612, fonts.merge)} alt={merge.listAlt} loading="lazy" decoding="async" />
           </a>
           <figcaption class="tbox-name">merge · all pull requests</figcaption>
         </figure>
@@ -542,20 +551,23 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
     });
   </script>
   <script is:inline>
-    // a zoomed frame stays in view while the page scrolls; its parts show 1 by 1
+    // a zoomed frame stays in the middle of the screen while the page scrolls; its parts show 1 by 1
     {
-      const top = 72;
-      const wide = matchMedia('(min-width: 900px) and (min-height: 700px) and (prefers-reduced-motion: no-preference)');
+      const bar = 48;
+      const calm = matchMedia('(min-height: 480px) and (prefers-reduced-motion: no-preference)');
       const frames = [...document.querySelectorAll('.scrolly')];
-      const room = (frame) => frame.querySelector('.scroll-room').offsetHeight;
 
       const light = () => {
         for (const frame of frames) {
-          frame.classList.toggle('live', wide.matches);
+          frame.classList.toggle('live', calm.matches);
           const names = [...frame.querySelectorAll('.zooms li')];
+          const free = innerHeight - bar - frame.querySelector('.pin').offsetHeight;
+          const top = bar + Math.max(12, free / 2);
+          const room = frame.querySelector('.scroll-room').offsetHeight || 1;
           const gone = top - frame.getBoundingClientRect().top;
-          const at = Math.max(0, Math.min(names.length - 1, Math.floor((gone / (room(frame) || 1)) * names.length)));
-          names.forEach((name, i) => name.classList.toggle('on', wide.matches && i === at));
+          const at = Math.max(0, Math.min(names.length - 1, Math.floor((gone / room) * names.length)));
+          frame.style.setProperty('--pin-top', `${Math.round(top)}px`);
+          names.forEach((name, i) => name.classList.toggle('on', calm.matches && i === at));
         }
       };
 
@@ -566,7 +578,8 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
         requestAnimationFrame(() => ((queued = false), light()));
       }, { passive: true });
       addEventListener('resize', light);
-      wide.addEventListener('change', light);
+      addEventListener('load', light);
+      calm.addEventListener('change', light);
       light();
     }
   </script>

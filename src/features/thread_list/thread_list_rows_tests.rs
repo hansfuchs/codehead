@@ -49,3 +49,38 @@ fn threads_are_rows_with_an_empty_row_between() {
 
     assert!(!bar(one) && bar(one + 3) && bar(one + 4), "cursor on the last row");
 }
+
+/// A step to review: the status line says so, the step note adds 0 tag. Another note still tags.
+#[test]
+fn a_step_to_review_shows_once_on_its_card() {
+    use crate::domain::notifications::{Kind, Note};
+
+    let note = |kind: Kind| Note {
+        thread: "one".into(),
+        title: "one title".into(),
+        dir: std::path::PathBuf::new(),
+        kind,
+        agents: Vec::new(),
+        ts: 1,
+        text: String::new(),
+        comment: String::new(),
+    };
+    let mut review = card("one");
+
+    review.completion.review = true;
+    let place = crate::features::thread_list::chains::Place::Head { count: 1, open: false };
+
+    let tags = |notes: &[Note]| {
+        super::card_tags(&review, place, notes)
+            .iter()
+            .map(|span| span.content.to_string())
+            .collect::<String>()
+    };
+
+    assert_eq!(tags(&[note(Kind::Step)]), "");
+    assert!(
+        tags(&[note(Kind::Ask)]).contains("question"),
+        "{}",
+        tags(&[note(Kind::Ask)])
+    );
+}

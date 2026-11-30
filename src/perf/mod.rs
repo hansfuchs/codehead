@@ -19,12 +19,23 @@ fn bench<T>(name: &str, run: impl FnMut() -> T) {
 fn bench_within<T>(name: &str, budget: Duration, mut run: impl FnMut() -> T) {
     let worst = measure_budget(name, budget, || (), |()| run());
 
-    assert!(
-        worst < budget,
-        "{name}: {:.2} ms ≥ budget {} ms",
-        ms(worst),
-        budget.as_millis()
-    );
+    within(worst < budget, || {
+        format!("{name}: {:.2} ms ≥ budget {} ms", ms(worst), budget.as_millis())
+    });
+}
+
+/// A case over its budget fails its test. On a shared CI runner (`CODEHEAD_PERF_REPORT` set:
+/// 4 slow, noisy cores, 2 to 7 times the times of a dev machine) it is a warning on the run,
+/// never a red check.
+fn within(ok: bool, message: impl FnOnce() -> String) {
+    if ok {
+        return;
+    }
+
+    let message = message();
+
+    assert!(std::env::var_os("CODEHEAD_PERF_REPORT").is_some(), "{message}");
+    println!("::warning title=perf over budget::{message}");
 }
 
 /// `bench` without the assert: the slowest run (several cases in 1 test: each prints its line,

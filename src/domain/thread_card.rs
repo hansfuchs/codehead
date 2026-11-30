@@ -172,11 +172,40 @@ pub(crate) fn has_draft(id: &str) -> bool {
 }
 
 /// Time of the last agent event of thread ID (its text, error, question), unix ms. Reads
-/// only the tail of the log.
+/// only the tail of the log. A log of the same size and mtime as at the last call: the last
+/// answer (the cards read every log each second while agents work, 64 KB per log).
 pub(crate) fn last_item(id: &str) -> Option<u64> {
+    /// Per log: its size and mtime at the read, the answer.
+    type Known = HashMap<PathBuf, ((u64, Option<std::time::SystemTime>), Option<u64>)>;
+
+    static KNOWN: std::sync::OnceLock<std::sync::Mutex<Known>> = std::sync::OnceLock::new();
+
+    let path = crate::engine::store::events_path(id);
+    let meta = std::fs::metadata(&path).ok()?;
+    let stamp = (meta.len(), meta.modified().ok());
+    let known = KNOWN.get_or_init(Default::default);
+    let cached = known
+        .lock()
+        .ok()
+        .and_then(|known| known.get(&path).copied())
+        .and_then(|(was, last)| (was == stamp).then_some(last));
+
+    if let Some(last) = cached {
+        return last;
+    }
+
+    let last = read_last_item(&path, meta.len());
+
+    if let Ok(mut known) = known.lock() {
+        known.insert(path, (stamp, last));
+    }
+
+    last
+}
+
+fn read_last_item(path: &std::path::Path, len: u64) -> Option<u64> {
     use std::io::{Read, Seek, SeekFrom};
-    let mut file = std::fs::File::open(crate::engine::store::events_path(id)).ok()?;
-    let len = file.metadata().ok()?.len();
+    let mut file = std::fs::File::open(path).ok()?;
 
     file.seek(SeekFrom::Start(len.saturating_sub(64 << 10))).ok()?;
     let mut buf = String::new();

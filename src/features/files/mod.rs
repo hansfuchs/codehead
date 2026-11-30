@@ -297,7 +297,7 @@ struct SourceReadsState {
     /// A change came: 1 more read (after the one under way).
     again: bool,
     /// Bus topics: the thread's log, its work tree, the home repo → 1 read (0 timer).
-    topics: std::sync::mpsc::Receiver<crate::infra::bus::Topic>,
+    topics: crate::infra::bus::Topics,
     /// The work trees the list comes from (canonical), watched while the view lives.
     roots: Vec<PathBuf>,
     _shown: Vec<crate::infra::watch::Shown>,

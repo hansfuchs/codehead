@@ -9,6 +9,7 @@ pub(crate) fn delete_thread(id: &str) -> bool {
         let _ = client::send(id, &serde_json::json!({"op": "stop"}));
     }
 
+    super::drop_bench_checkouts(id);
     store::delete(id).is_ok()
 }
 /// Dir of worktree dirs on their way out (`drop_worktree`): their files go in the background.
@@ -126,6 +127,8 @@ pub(crate) fn archive(id: &str) -> Result<String, String> {
 
             done.push(format!("{count} background processes of its agents ended"));
         }
+
+        super::drop_bench_checkouts(&thread.id);
 
         let (Some(dir), Some(branch)) = (&checkout, &branch) else {
             return Ok(());

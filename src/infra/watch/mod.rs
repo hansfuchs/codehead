@@ -24,6 +24,8 @@ use crate::infra::bus::{self, Git, Part, Topic};
 enum Msg {
     /// Paths from the OS stream.
     Paths(Vec<PathBuf>),
+    /// Paths that came (created, renamed here): a new dir of a work tree gets its watches.
+    Came(Vec<PathBuf>),
     /// The OS stream lost events.
     Rescan,
     /// Work tree to watch while view TOKEN shows it (None: the view is gone).
@@ -86,7 +88,10 @@ pub(crate) fn start_at(threads: PathBuf) {
     let handler = move |result: notify::Result<notify::Event>| {
         let message = match result {
             Ok(event) if event.need_rescan() => Msg::Rescan,
-            Ok(event) => Msg::Paths(event.paths),
+            Ok(event) => {
+                send_came(&os_tx, &event);
+                Msg::Paths(event.paths)
+            }
             Err(_) => Msg::Rescan,
         };
 
@@ -94,7 +99,11 @@ pub(crate) fn start_at(threads: PathBuf) {
     };
 
     // 0 access events: each git read opens the index, its open event → 1 more read, in a loop
-    let config = notify::Config::default().with_event_kinds(notify::EventKindMask::CORE);
+    // 0 symlink followed: a link to `/` (wine's `dosdevices/z:`) once walked `/proc` → 36 GB.
+    // Git tracks a link itself, never its target.
+    let config = notify::Config::default()
+        .with_event_kinds(notify::EventKindMask::CORE)
+        .with_follow_symlinks(false);
 
     let watcher = match notify::RecommendedWatcher::new(handler, config) {
         Ok(watcher) => watcher,
@@ -108,6 +117,18 @@ pub(crate) fn start_at(threads: PathBuf) {
         .name("watch".into())
         .spawn(move || run(watcher, &threads, &rx))
         .ok();
+}
+
+/// A create or rename event: its paths as came (a new dir of a work tree gets its watches).
+fn send_came(tx: &Sender<Msg>, event: &notify::Event) {
+    let came = matches!(
+        event.kind,
+        notify::EventKind::Create(_) | notify::EventKind::Modify(notify::event::ModifyKind::Name(_))
+    );
+
+    if came {
+        let _ = tx.send(Msg::Came(event.paths.clone()));
+    }
 }
 
 pub(crate) fn canon(path: &Path) -> PathBuf {
@@ -184,6 +205,8 @@ struct Watch {
     plain: HashSet<PathBuf>,
     /// work tree → (path relative to it → ignored).
     ignores: HashMap<PathBuf, HashMap<PathBuf, bool>>,
+    /// git work tree → its watched dirs (1 watch each, 0 in an ignored dir).
+    trees: HashMap<PathBuf, HashSet<PathBuf>>,
 }
 
 /// The class of 1 path.
@@ -428,10 +451,20 @@ use runtime::run;
 
 mod settle;
 
+mod tree;
+
 fn add_plain_root(dir: &Path, shown: &[PathBuf], works: &mut HashSet<PathBuf>) {
-    if shown.iter().any(|path| path == dir) && dir.is_dir() {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+
+    if shown.iter().any(|path| path == dir) && dir.is_dir() && !holds_home(&canon(dir), home.as_deref()) {
         works.insert(canon(dir));
     }
+}
+
+/// DIR is `/`, HOME or a dir above it: 1 watch per dir of the whole disk, 0 ignore rules to skip
+/// caches and builds (a thread in `~` once cost 500k inotify watches and 36 GB).
+fn holds_home(dir: &Path, home: Option<&Path>) -> bool {
+    dir.parent().is_none() || home.is_some_and(|home| home.starts_with(dir))
 }
 
 fn file_git_dirs(top: &Path, marker: &Path) -> Option<(PathBuf, PathBuf, PathBuf)> {

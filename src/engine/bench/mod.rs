@@ -33,6 +33,7 @@ mod notes;
 mod trigger;
 mod verdict;
 
+pub(crate) use checkout::branch_checkouts;
 pub(crate) use config::{Bench, Config};
 pub(crate) use notes::{confirm, nudge};
 pub(crate) use trigger::{after_turn, due, gate_items, request};

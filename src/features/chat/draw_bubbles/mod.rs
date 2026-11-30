@@ -278,6 +278,7 @@ fn close_bubble(width: usize, drawn: &mut Drawn, cur: &mut Option<Open>) {
             color,
             agent,
             room,
+            border: open.border,
         });
     }
 

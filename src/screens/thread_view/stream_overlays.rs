@@ -133,13 +133,14 @@ fn draw_waves(view: &View, frame: &mut Frame, window: &StreamFrame) {
 
         let y = shown.y + (wave.row - start - cut) as u16;
 
-        if y < shown.bottom() && area.x + wave.col + wave.room <= area.right() {
+        // + 1: the border's gap column right of the room (the bar's rule ends there)
+        if y < shown.bottom() && area.x + wave.col + wave.room < area.right() {
             frame.render_widget(
                 Paragraph::new(chat::progress_bar(&view.thread, wave, tick, now)),
                 Rect {
                     x: area.x + wave.col,
                     y,
-                    width: wave.room,
+                    width: wave.room + 1,
                     height: 1,
                 },
             );

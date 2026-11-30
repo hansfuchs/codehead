@@ -434,7 +434,7 @@ struct CardReads {
     /// `landed::version` of the cards' lands.
     land_v: u64,
     /// Bus topics: a thread changed → the cards again.
-    topics: std::sync::mpsc::Receiver<crate::infra::bus::Topic>,
+    topics: crate::infra::bus::Topics,
     cards_due: bool,
     /// Data version of the cards (a new read dissolves in).
     version: u64,

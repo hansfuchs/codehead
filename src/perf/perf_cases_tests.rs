@@ -4,7 +4,7 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::widgets::Paragraph;
 
-use super::{bench, bench_within, fixture, ms};
+use super::{bench, bench_within, fixture, ms, within};
 use crate::engine::store::Event;
 use crate::features::chat::ask::Picker;
 use crate::features::chat::{self, Colors, Fold, Look, Thoughts, Thread};
@@ -344,7 +344,9 @@ fn mcp_edit_form_open_and_save() {
         },
     );
 
-    assert!(worst < FORM, "mcp form save: {:.2} ms ≥ budget 50 ms", ms(worst));
+    within(worst < FORM, || {
+        format!("mcp form save: {:.2} ms ≥ budget 50 ms", ms(worst))
+    });
 
     let saved = crate::engine::servers::load().unwrap();
 

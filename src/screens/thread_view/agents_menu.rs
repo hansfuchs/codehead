@@ -52,6 +52,10 @@ impl View {
             }
             KeyCode::Up | KeyCode::Char('k') => focus.cur = focus.cur.saturating_sub(1),
             KeyCode::Down | KeyCode::Char('j') => focus.cur = (focus.cur + 1).min(AGENT_MENU.len() - 1),
+            KeyCode::Char('f') => {
+                self.open_flow(&agent, false);
+                return;
+            }
             KeyCode::Char(digit @ '1'..='3') => {
                 focus.cur = usize::from(digit as u8 - b'1');
                 self.agents.agents_focus = Some(focus);

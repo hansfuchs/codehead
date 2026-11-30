@@ -95,7 +95,27 @@ pub(crate) fn branch(dir: &Path, id: &str, base_commit: &str, tree: &str) -> Res
 
     git(&worktree, &["clean", "-fdq"]);
 
+    // the sweep's clock (`domain::threads::sweep_bench_checkouts`): a checkout unused for a day goes
+    if let Ok(dir) = std::fs::File::open(&worktree) {
+        let _ = dir.set_modified(std::time::SystemTime::now());
+    }
+
     Ok(worktree)
+}
+
+/// The branch checkouts of every repo: (thread id, dir).
+pub(crate) fn branch_checkouts() -> Vec<(String, PathBuf)> {
+    let Ok(repos) = std::fs::read_dir(crate::engine::data_dir().join("bench")) else {
+        return Vec::new();
+    };
+
+    repos
+        .flatten()
+        .filter_map(|repo| std::fs::read_dir(repo.path().join("threads")).ok())
+        .flat_map(Iterator::flatten)
+        .filter(|checkout| checkout.file_type().is_ok_and(|kind| kind.is_dir()))
+        .map(|checkout| (checkout.file_name().to_string_lossy().into_owned(), checkout.path()))
+        .collect()
 }
 
 /// WORKTREE detached at COMMIT: checked out again in place, else made anew.

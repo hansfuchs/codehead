@@ -60,8 +60,6 @@ pub(crate) fn draw_card(
     look: Look<'_>,
     tick: usize,
 ) {
-    let cur = look.cursor == Cursor::On;
-
     if area.width < 6 || area.height < CARD_H {
         return;
     }
@@ -89,9 +87,12 @@ pub(crate) fn draw_card(
         here_fill(buf, area);
     }
 
-    // the row on the accent keeps its full width: there the bold title alone marks the cursor
-    if cur && !look.here {
-        cursor_edge(buf, area);
+    // the row on the accent keeps its full width: there the bold title alone marks the cursor.
+    // The cursor on another row: the open row's bar dithered, the solid bar the cursor's.
+    match (look.here, look.cursor) {
+        (true, Cursor::Elsewhere) => here_edge(buf, area),
+        (false, Cursor::On) => cursor_edge(buf, area),
+        _ => {}
     }
 }
 
@@ -189,6 +190,18 @@ fn cursor_edge(buf: &mut ratatui::buffer::Buffer, area: ratatui::layout::Rect) {
     }
 }
 
+/// The open thread's row (on the accent), the cursor on another row: its far left column
+/// dithered (`▒`: the accent on the row's ink), the cursor's solid bar as a pattern.
+fn here_edge(buf: &mut ratatui::buffer::Buffer, area: ratatui::layout::Rect) {
+    for y in area.y + 1..area.bottom() {
+        if let Some(cell) = buf.cell_mut((area.x, y)) {
+            cell.set_symbol("▒")
+                .set_fg(theme::pal().accent)
+                .set_bg(theme::pal().on_accent);
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "thread_card_tests.rs"]
 mod tests;
@@ -210,8 +223,10 @@ pub(crate) struct Look<'tags> {
 /// Where the list's cursor is, seen from a row.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Cursor {
-    /// On another row, or the list has 0 keys.
+    /// The list has 0 keys.
     Off,
+    /// The list has the keys, the cursor on another row.
+    Elsewhere,
     /// On this row: accent bar, bold title.
     On,
 }

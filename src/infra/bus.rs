@@ -4,11 +4,13 @@
 //! The UI loop sleeps in `read_ready` on the tty and on 1 self-pipe: `changed` (new data for the
 //! screen) writes 1 byte, the loop wakes in µs and draws.
 
+use std::collections::{HashSet, VecDeque};
 use std::os::fd::RawFd;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, Weak};
+use std::time::Duration;
 
 /// The part of a thread's dir that changed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -49,25 +51,94 @@ pub(crate) enum Topic {
     Rescan(PathBuf),
 }
 
-static SUBS: Mutex<Vec<Sender<Topic>>> = Mutex::new(Vec::new());
+static SUBS: Mutex<Vec<Weak<Queue>>> = Mutex::new(Vec::new());
 static VERSION: AtomicU64 = AtomicU64::new(0);
 
-/// A receiver of every topic published from now on.
-pub(crate) fn subscribe() -> Receiver<Topic> {
-    let (tx, rx) = std::sync::mpsc::channel();
+/// The topics a subscriber has not read yet: each one once (a view that is not drawn, a screen kept
+/// in memory, reads nothing for hours; its queue holds each distinct topic once, never 1 per publish).
+#[derive(Default)]
+struct Queue {
+    pending: Mutex<(VecDeque<Topic>, HashSet<Topic>)>,
+    ready: Condvar,
+}
 
-    if let Ok(mut text) = SUBS.lock() {
-        text.push(tx);
+/// The read end of `subscribe`.
+pub(crate) struct Topics(Arc<Queue>);
+
+impl Topics {
+    /// The oldest unread topic, if any.
+    pub(crate) fn try_recv(&self) -> Option<Topic> {
+        let mut pending = self.0.pending.lock().ok()?;
+        let topic = pending.0.pop_front()?;
+
+        pending.1.remove(&topic);
+        Some(topic)
     }
 
-    rx
+    /// Every unread topic, oldest first.
+    pub(crate) fn try_iter(&self) -> impl Iterator<Item = Topic> + '_ {
+        std::iter::from_fn(|| self.try_recv())
+    }
+
+    /// The oldest unread topic; waits up to WAIT for one.
+    pub(crate) fn recv_timeout(&self, wait: Duration) -> Option<Topic> {
+        let pending = self.0.pending.lock().ok()?;
+        let (mut pending, _) = self
+            .0
+            .ready
+            .wait_timeout_while(pending, wait, |pending| pending.0.is_empty())
+            .ok()?;
+        let topic = pending.0.pop_front()?;
+
+        pending.1.remove(&topic);
+        Some(topic)
+    }
+
+    /// The oldest unread topic; waits for one.
+    pub(crate) fn recv(&self) -> Option<Topic> {
+        let mut pending = self.0.pending.lock().ok()?;
+
+        while pending.0.is_empty() {
+            pending = self.0.ready.wait(pending).ok()?;
+        }
+
+        let topic = pending.0.pop_front()?;
+
+        pending.1.remove(&topic);
+        Some(topic)
+    }
+}
+
+/// A receiver of every topic published from now on.
+pub(crate) fn subscribe() -> Topics {
+    let queue = Arc::new(Queue::default());
+
+    if let Ok(mut subs) = SUBS.lock() {
+        subs.push(Arc::downgrade(&queue));
+    }
+
+    Topics(queue)
 }
 
 /// Send T to every subscriber (gone ones drop out).
 pub(crate) fn publish(topic: &Topic) {
     if let Ok(mut subs) = SUBS.lock() {
-        subs.retain(|tx| tx.send(topic.clone()).is_ok());
+        subs.retain(|weak| weak.upgrade().is_some_and(|queue| queue_topic(&queue, topic)));
     }
+}
+
+/// TOPIC into QUEUE, unless it waits there already. False: the queue is broken.
+fn queue_topic(queue: &Queue, topic: &Topic) -> bool {
+    let Ok(mut pending) = queue.pending.lock() else {
+        return false;
+    };
+
+    if pending.1.insert(topic.clone()) {
+        pending.0.push_back(topic.clone());
+        queue.ready.notify_one();
+    }
+
+    true
 }
 
 /// New data for the screen: the version goes up, the UI loop wakes.

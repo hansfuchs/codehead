@@ -8,6 +8,7 @@ fn watch_state() -> Watch {
         works: vec!["/wt".into(), "/r".into()],
         plain: HashSet::new(),
         ignores: HashMap::new(),
+        trees: HashMap::new(),
     }
 }
 
@@ -177,6 +178,7 @@ fn nested_repositories_and_temp_files_publish_nothing() {
         works: vec![work.clone()],
         plain: HashSet::new(),
         ignores: HashMap::new(),
+        trees: HashMap::new(),
     };
     let mut topics = |rel: &str| watch.topics(&[work.join(rel)], &mut |_: &Path, _: &[PathBuf]| HashSet::new());
     let edit = vec![Topic::Work(work.clone())];
@@ -191,6 +193,39 @@ fn nested_repositories_and_temp_files_publish_nothing() {
 
     assert_eq!(topics("vendor/.git"), []);
     assert_eq!(topics("vendor/y.rs"), []);
+
+    std::fs::remove_dir_all(&base).unwrap();
+}
+
+/// `/`, the home dir and the dirs above it: never a plain root (1 watch per dir of the disk).
+#[test]
+fn plain_roots_never_hold_home() {
+    let home = Path::new("/home/owner");
+
+    let verdicts: Vec<bool> = ["/", "/home", "/home/owner", "/home/owner/notes", "/tmp/transcripts"]
+        .iter()
+        .map(|dir| holds_home(Path::new(dir), Some(home)))
+        .collect();
+
+    assert_eq!(verdicts, [true, true, true, false, false]);
+}
+
+/// A shown dir without git: watched; the home dir: 0 watch.
+#[test]
+fn shown_home_is_not_watched() {
+    let base = canon(&std::env::temp_dir()).join(format!("ch-watch-plain-{}", std::process::id()));
+
+    std::fs::create_dir_all(&base).unwrap();
+
+    let home = std::env::var_os("HOME").map_or_default(PathBuf::from);
+    let shown = [base.clone(), home];
+    let mut works = HashSet::new();
+
+    for dir in &shown {
+        add_plain_root(dir, &shown, &mut works);
+    }
+
+    assert_eq!(works, HashSet::from([base.clone()]));
 
     std::fs::remove_dir_all(&base).unwrap();
 }

@@ -45,7 +45,7 @@ pub(crate) fn start() {
 }
 
 fn poll_loop(
-    topics: &std::sync::mpsc::Receiver<crate::infra::bus::Topic>,
+    topics: &crate::infra::bus::Topics,
     open: &impl Fn(&store::Thread) -> bool,
     mut cache: Cache,
     mut threads: HashMap<String, store::Thread>,
@@ -62,13 +62,9 @@ fn poll_loop(
         // the next topic, or the next PR pass
         let wait = pr_at.map_or(Duration::ZERO, |at| PR_EVERY.saturating_sub(at.elapsed()));
 
-        let first = match topics.recv_timeout(wait) {
-            Ok(topic) => Some(topic),
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => None,
-            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
-        };
+        let first = topics.recv_timeout(wait);
 
-        for topic in first.into_iter().chain(std::iter::from_fn(|| topics.try_recv().ok())) {
+        for topic in first.into_iter().chain(std::iter::from_fn(|| topics.try_recv())) {
             dispatch_topic(topic, open, &mut threads, &mut due);
         }
     }

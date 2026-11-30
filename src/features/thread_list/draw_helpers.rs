@@ -179,8 +179,13 @@ fn card_tops(count: usize, card_height: impl Fn(usize) -> u16) -> (Vec<u16>, u16
 
 /// The tags of CARD (own line below its status line): its top note, how it came into its chain.
 fn card_tags(card: &thread_card::Card, place: Place, notes: &[Note]) -> Vec<Span<'static>> {
-    // a shipped thread: its status line says so, 0 step waits on work that is in the base
-    let hidden = |kind: Kind| card.shipped() && matches!(kind, Kind::Step | Kind::Merged);
+    // a shipped thread: its status line says so, 0 step waits on work that is in the base. A step
+    // to review: the status line says so, 0 tag repeats it
+    let hidden = |kind: Kind| match kind {
+        Kind::Step => card.shipped() || card.completion.review,
+        Kind::Merged => card.shipped(),
+        _ => false,
+    };
     let mine: Vec<&Note> = notes
         .iter()
         .filter(|note| note.thread == card.id && !hidden(note.kind))
@@ -213,10 +218,10 @@ struct CardRow<'cards, 'here, 'selected, 'rows> {
 impl CardRow<'_, '_, '_, '_> {
     /// The cursor as the row at POS sees it.
     fn cursor_from(&self, pos: usize) -> thread_card::Cursor {
-        if self.focused && pos == self.cursor {
-            thread_card::Cursor::On
-        } else {
-            thread_card::Cursor::Off
+        match (self.focused, pos == self.cursor) {
+            (true, true) => thread_card::Cursor::On,
+            (true, false) => thread_card::Cursor::Elsewhere,
+            (false, _) => thread_card::Cursor::Off,
         }
     }
 }

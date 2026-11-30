@@ -7,9 +7,9 @@ impl View {
             Some((toast, at)) if at.elapsed() < Duration::from_secs(3) => {
                 Line::from(Span::styled(format!("{toast} "), theme::fg(theme::pal().info())))
             }
-            _ if self.agents.agents_focus.is_some() => {
-                Line::from(theme::hints("←→ agent · ↑↓ · enter · 1-3 · tab: next · esc: prompt "))
-            }
+            _ if self.agents.agents_focus.is_some() => Line::from(theme::hints(
+                "←→ agent · ↑↓ · enter · 1-3 · f: flow · tab: next · esc: prompt ",
+            )),
             _ if self.panes.pane == Pane::Changes && !self.panes.prompt_focus && self.checkout_state.repo_focus => {
                 Line::from(theme::hints("←→ repo · ↓ / enter / esc: the changes · tab: next "))
             }

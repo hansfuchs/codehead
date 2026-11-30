@@ -1,10 +1,9 @@
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use ratatui::{Terminal, backend::TestBackend};
 
-use super::{BUDGET, RUNS, fixture, ms};
+use super::{BUDGET, RUNS, fixture, ms, within};
 use crate::domain::landed::{self, Land};
 use crate::engine::store;
 use crate::features::thread_list::{Mode, ThreadList};
@@ -198,7 +197,7 @@ fn commits(fixture: &mut LandedFixture) -> Timing {
     timing
 }
 
-fn idle(topics: &Receiver<Topic>) -> (usize, u64) {
+fn idle(topics: &crate::infra::bus::Topics) -> (usize, u64) {
     let before = landed::batches();
 
     std::thread::sleep(Duration::from_secs(3));
@@ -221,7 +220,7 @@ fn install(root: &std::path::Path) {
     }
 }
 
-fn storm(fixture: &mut LandedFixture, topics: &Receiver<Topic>) -> (Timing, usize, u64) {
+fn storm(fixture: &mut LandedFixture, topics: &crate::infra::bus::Topics) -> (Timing, usize, u64) {
     let node_modules = fixture.root.join("wt1/node_modules");
     let storm = std::thread::spawn(move || install(&node_modules));
     let before = landed::batches();
@@ -259,23 +258,24 @@ pub(super) fn run() {
     let (storm, storm_work, storm_reads) = storm(&mut fixture, &topics);
     let _ = std::fs::remove_dir_all(&fixture.root);
 
-    assert!(
-        timing.to_read < BUDGET && timing.to_screen < BUDGET,
-        "commit → label: {:.2} ms to the read, {:.2} ms to the screen",
-        ms(timing.to_read),
-        ms(timing.to_screen)
-    );
+    within(timing.to_read < BUDGET && timing.to_screen < BUDGET, || {
+        format!(
+            "commit → label: {:.2} ms to the read, {:.2} ms to the screen",
+            ms(timing.to_read),
+            ms(timing.to_screen)
+        )
+    });
+
     assert!(
         idle_topics == 0 && idle_reads == 0,
         "idle: {idle_topics} topics, {idle_reads} reads"
     );
-    assert!(
-        storm_work == 0 && storm_reads <= 2,
-        "storm: {storm_work} wt1 topics, {storm_reads} reads"
-    );
-    assert!(
-        storm.to_read < BUDGET && storm.to_screen < BUDGET,
-        "storm: commit → label {:.2} ms to the read",
-        ms(storm.to_read)
-    );
+
+    // a slow runner splits the storm's watcher batch: 1 read more, 0 topic of wt1 still
+    assert_eq!(storm_work, 0, "storm: {storm_work} wt1 topics");
+    within(storm_reads <= 2, || format!("storm: {storm_reads} reads"));
+
+    within(storm.to_read < BUDGET && storm.to_screen < BUDGET, || {
+        format!("storm: commit → label {:.2} ms to the read", ms(storm.to_read))
+    });
 }

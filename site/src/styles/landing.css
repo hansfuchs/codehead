@@ -11,6 +11,10 @@
   line-height: 1.6;
   letter-spacing: 0;
 }
+.tui {
+  /* the text size of every frame of a recording on the page: 1 zoom level for all of them */
+  --shot: clamp(11px, 1.136vw, 14px);
+}
 .content.tui {
   max-width: 1232px;
   margin: 0 auto;
@@ -495,17 +499,28 @@ ascii-monolith .monolith-keys {
 }
 
 /* ---------- a frame of a recording, in a box ---------- */
+.tbox.shot {
+  width: fit-content;
+  max-width: 100%;
+}
 .shot a {
   display: block;
 
   /* room for the label on the border: it covers 0 rows of the frame */
   padding-bottom: 12px;
+
+  /* a frame wider than the screen keeps its text size: it scrolls sideways */
+  overflow-x: auto;
+  scrollbar-width: none;
   line-height: 0;
   cursor: zoom-in;
 }
 .shot img {
   display: block;
-  width: 100%;
+
+  /* --px: the frame's pixels, --font: its font size in pixels (pages/index.astro `sized`) */
+  width: calc(var(--px) * var(--shot) / var(--font));
+  max-width: none;
   height: auto;
 }
 
@@ -536,7 +551,7 @@ ascii-monolith .monolith-keys {
 }
 .zooms .stage {
   /* the window runs off the stage at the right and the foot */
-  padding: clamp(20px, 4vw, 44px) 0 0 clamp(20px, 4vw, 44px);
+  padding: clamp(24px, 4.5vw, 56px) 0 0 clamp(24px, 4.5vw, 56px);
 }
 .window {
   position: relative;
@@ -547,7 +562,21 @@ ascii-monolith .monolith-keys {
   background: var(--paper);
 }
 .window img {
+  /* 1 frame pixel on the page; --x --y --w --h: the part's box in frame pixels (1920 × 1080) */
+  --unit: calc(var(--shot) / var(--font));
+
   position: absolute;
+
+  /* the part in the window's middle; a part wider than the window starts 24 frame pixels in */
+  left: max(
+    100% - 1920 * var(--unit),
+    min(0px, max(50% - (var(--x) + var(--w) / 2) * var(--unit), (24 - var(--x)) * var(--unit)))
+  );
+  top: max(
+    100% - 1080 * var(--unit),
+    min(0px, max(50% - (var(--y) + var(--h) / 2) * var(--unit), (24 - var(--y)) * var(--unit)))
+  );
+  width: calc(1920 * var(--unit));
   max-width: none;
   height: auto;
 }
@@ -568,9 +597,10 @@ ascii-monolith .monolith-keys {
   max-width: 40ch;
   margin: 0;
 }
-.step-tag {
+/* `.tui`: over `.tui p`, which sets the margin of each paragraph to 0 */
+.tui .step-tag {
   display: inline-block;
-  margin: 0 0 16px;
+  margin: 0 0 12px;
   padding: 2px 1ch;
   background: color-mix(in oklab, var(--accent) 22%, var(--paper));
   color: var(--ink);
@@ -578,10 +608,11 @@ ascii-monolith .monolith-keys {
   font-size: 13px;
 }
 
-/* wide + tall screen: the steps share 1 place that stays while the page scrolls, 1 step in view */
+/* the steps share 1 place that stays in the screen's middle while the page scrolls, 1 step in view.
+ * --pin-top: set by the script in pages/index.astro from the pin's height */
 .scrolly.live .pin {
   position: sticky;
-  top: 72px;
+  top: var(--pin-top, 72px);
 }
 .scrolly.live .scroll-room {
   height: calc(var(--steps) * 45vh);
@@ -592,9 +623,8 @@ ascii-monolith .monolith-keys {
 .scrolly.live .zooms li {
   display: grid;
   grid-area: 1 / 1;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
-  gap: 64px;
-  align-items: center;
+  gap: 20px;
+  align-content: start;
   visibility: hidden;
   opacity: 0;
   transition: opacity 0.3s, visibility 0.3s;
@@ -603,35 +633,63 @@ ascii-monolith .monolith-keys {
   visibility: visible;
   opacity: 1;
 }
-.scrolly.live .stage {
-  /* the pin fits the screen: heading, stage and keys */
-  width: min(100%, (100svh - 330px) * 1.45);
-}
 .scrolly.live .zoom-text {
   margin-top: 0;
+}
+
+/* narrow screen: the window above the text; its height is what the screen leaves */
+@media (max-width: 899px) {
+  .scrolly.live .sec-head {
+    margin-bottom: 16px;
+  }
+  .scrolly.live .zooms .stage {
+    padding: 20px 0 0 20px;
+  }
+  .scrolly.live .window {
+    height: clamp(110px, 100svh - 450px, 62vw);
+    aspect-ratio: auto;
+  }
+  .scrolly.live .zoom-text h3 {
+    margin-bottom: 6px;
+    font-size: 18px;
+  }
+
+  /* the keys in 1 row that scrolls sideways: the pin keeps its height */
+  .scrolly.live .hints.kbds {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
+  }
+  .scrolly.live .hints.kbds span {
+    flex: none;
+  }
+}
+@media (min-width: 900px) {
+  .scrolly.live .zooms li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 32ch);
+    gap: 48px;
+    align-items: center;
+  }
+  .scrolly.live .stage {
+    /* the pin fits the screen: heading, stage and keys */
+    width: min(100%, (100svh - 330px) * 1.45);
+  }
 }
 
 /* ---------- 2 small frames, each with its own heading and text ---------- */
 .duo {
   display: grid;
-  gap: 0 64px;
-}
-.duo article + article {
-  margin-top: 112px;
-}
-.duo > * {
-  min-width: 0;
+  gap: 112px;
 }
 .duo article {
-  display: grid;
-  grid-template-rows: subgrid;
-  grid-row: span 3;
+  min-width: 0;
 }
 .duo .sec-head {
   margin-bottom: 32px;
 }
 
-/* ---------- 1 frame in 2 crops: the same rows in both, so the text has 1 size ---------- */
+/* ---------- 1 frame in 2 crops, each at its own width ---------- */
 .crops {
   align-items: start;
 }
@@ -697,19 +755,41 @@ ascii-monolith .monolith-keys {
     border-top: 0;
     border-left: 1px solid var(--line);
   }
-  .boxes.crops {
-    /* widths so both crops get the same height: 735/545 and 1160/580 */
-    grid-template-columns: 1349fr 2000fr;
+  .boxes.swap-row {
+    /* the list's crop at its own width, the table takes the rest */
+    grid-template-columns: auto minmax(0, 1fr);
   }
-  .duo {
-    grid-template-columns: 1fr 1fr;
+
+  /* the frame left at its own width, the text beside it: like the zoomed frames */
+  .duo article {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 48px;
   }
-  .duo article + article {
-    margin-top: 0;
+  .duo .shot {
+    grid-area: 1 / 1 / 3 / 2;
+    align-self: center;
+  }
+  .duo .sec-head {
+    grid-area: 1 / 2;
+    align-self: end;
+    margin-bottom: 0;
+  }
+  .duo .hints {
+    grid-area: 2 / 2;
+    align-self: start;
+    margin-top: 28px;
   }
   .pair {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     align-items: center;
+  }
+}
+
+@media (min-width: 960px) {
+  .boxes.crops {
+    grid-template-columns: auto auto;
+    justify-content: space-between;
   }
 }
 
@@ -968,16 +1048,12 @@ ascii-monolith .monolith-keys {
     margin-top: 0;
   }
   .hero {
-    /* 1 column: the whole stone above the text, small */
-    --stone-cell: 4.6px;
-
+    /* 1 column, 0 stone: the heading opens the page */
     grid-template-columns: minmax(0, 1fr);
-    padding: 24px 0 28px;
+    padding: 40px 0 36px;
   }
   .card {
-    order: -1;
-    justify-self: center;
-    margin: 0;
+    display: none;
   }
   .install-row .term {
     padding: 12px 1ch;
@@ -1001,7 +1077,31 @@ ascii-monolith .monolith-keys {
     right: 1ch;
   }
   .tools li {
-    grid-template-columns: 8ch minmax(0, 1fr);
+    grid-template-columns: 11ch minmax(0, 1fr);
+  }
+  .tools li + li {
+    margin-top: 8px;
+  }
+
+  /* a wrapped row never starts with the dot: the dot ends the item before it */
+  .hints:not(.kbds) span + span::before,
+  .keys p:not(.keys-hint) > * + *::before {
+    content: none;
+  }
+  .hints:not(.kbds) span:not(:last-child)::after,
+  .keys p:not(.keys-hint) > :not(:last-child)::after {
+    content: '·';
+    margin-left: 1ch;
+    color: var(--soft);
+  }
+
+  /* the checks' cards: the box sets the stage's height */
+  .steps .stage {
+    min-height: 0;
+    padding: 24px 12px;
+  }
+  .step-text {
+    padding: 20px 2ch 24px;
   }
   .tool-body {
     grid-column: 1 / -1;

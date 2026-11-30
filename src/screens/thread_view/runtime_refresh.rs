@@ -6,7 +6,7 @@ impl Runtime {
         self.resume_countdown();
         let mut roster_due = false;
 
-        while let Ok(topic) = self.topics.try_recv() {
+        while let Some(topic) = self.topics.try_recv() {
             roster_due |= self.topic(topic);
         }
 

@@ -291,6 +291,7 @@ fn main() {
     if !crate::infra::shim_forward::sandboxed() {
         engine::build::sweep(&engine::build::in_use());
         engine::store::log_migration::run();
+        std::thread::spawn(domain::threads::sweep_bench_checkouts);
     }
 
     enable_artifacts();

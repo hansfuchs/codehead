@@ -1,8 +1,10 @@
 ---
-/** A recording's frame, 1 zoomed part per step: each part is a crop of the same frame in a window on
- * a dithered stage, its name and sentence beside it. On a wide, tall screen the steps share 1 place
- * that stays in view while the page scrolls (the script in pages/index.astro adds `live` and moves
- * `on`); elsewhere the steps stand below each other. */
+/** A recording's frame, 1 part per step: each part is a crop of the same frame in a window on a
+ * stage, its name and sentence beside it. Each stage shows its own dithered painting,
+ * public/stages/<id>-<step>.webp. The steps share 1 place that stays in the middle of the screen
+ * while the page scrolls (the script in pages/index.astro adds `live` and moves `on`); with reduced
+ * motion the steps stand below each other. The frame keeps 1 zoom level: landing.css sizes it from
+ * `--font`, the window moves to the part. */
 interface Part {
   name: string;
   body: string;
@@ -16,31 +18,22 @@ interface Props {
   title: string;
   sub?: string;
   shot: string;
+  /** The recording's font size in frame pixels (scripts/demo/recordings/<name>.md `font`). */
+  font: number;
   alt: string;
   marks: Part[];
   keys: [string, string][];
 }
 
-const { id, view, title, sub, shot, alt, marks, keys } = Astro.props;
-const frame = { width: 1920, height: 1080 };
-/** The window's width / height (landing.css `.window`). */
-const ratio = 1.5;
-/** Frame pixels around a part, and the least width of a crop: the text stays under 1.3× its size. */
-const margin = 24;
-const least = 720;
+const { id, view, title, sub, shot, font, alt, marks, keys } = Astro.props;
 
-/** The crop of the frame that shows BOX in the window, as the image's width, left and top in %. */
-function crop([x = 0, y = 0, width = 0, height = 0]: number[]): string {
-  const wide = Math.min(frame.width, Math.max(width + 2 * margin, (height + 2 * margin) * ratio, least));
-  const high = wide / ratio;
-  const left = Math.max(0, Math.min(frame.width - wide, x + width / 2 - wide / 2));
-  const top = Math.max(0, Math.min(frame.height - high, y + height / 2 - high / 2));
-
-  return `width:${(frame.width / wide) * 100}%;left:${(-left / wide) * 100}%;top:${(-top / high) * 100}%`;
+/** The part's box as the custom properties the window's crop reads. */
+function place([x = 0, y = 0, width = 0, height = 0]: number[]): string {
+  return `--x:${x};--y:${y};--w:${width};--h:${height}`;
 }
 ---
 
-<div class="scrolly" style={`--steps:${marks.length}`}>
+<div class="scrolly" style={`--steps:${marks.length};--font:${font}`}>
   <div class="pin">
     <header class="sec-head">
       <p class="status"><i aria-hidden="true">●</i> {view}</p>
@@ -51,9 +44,9 @@ function crop([x = 0, y = 0, width = 0, height = 0]: number[]): string {
       {
         marks.map(({ name, body, box }, at) => (
           <li>
-            <figure class={`stage cloud-${(at % 3) + 1}`}>
+            <figure class="stage" style={`--cloud:url(/stages/${id}-${at + 1}.webp)`}>
               <div class="window">
-                <img src={`/shots/${shot}.webp`} style={crop(box)} alt={`${alt}: ${name}`} loading="lazy" decoding="async" />
+                <img src={`/shots/${shot}.webp`} style={place(box)} alt={`${alt}: ${name}`} loading="lazy" decoding="async" />
               </div>
             </figure>
             <div class="zoom-text">

@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::{Terminal, backend::TestBackend};
 
-use super::{BUDGET, fixture, measure_split, ms};
+use super::{BUDGET, fixture, measure_split, ms, within};
 use crate::engine::store;
 use crate::features::thread_list::{Mode, ThreadList};
 use crate::ui::thread_card::Card;
@@ -161,10 +161,11 @@ pub(super) fn run() {
     );
     let _ = std::fs::remove_dir_all(&fixture.root);
 
-    assert!(
-        worst < BUDGET,
-        "archive yes → card gone: {:.2} ms ≥ budget {} ms",
-        ms(worst),
-        BUDGET.as_millis()
-    );
+    within(worst < BUDGET, || {
+        format!(
+            "archive yes → card gone: {:.2} ms ≥ budget {} ms",
+            ms(worst),
+            BUDGET.as_millis()
+        )
+    });
 }

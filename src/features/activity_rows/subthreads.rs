@@ -46,7 +46,7 @@ pub(crate) enum Act {
 struct SubthreadReads {
     read: Option<std::sync::mpsc::Receiver<Vec<Kid>>>,
     /// Bus topics: a file of the main thread or of a kid changed → 1 read (0 timer).
-    topics: Option<std::sync::mpsc::Receiver<crate::infra::bus::Topic>>,
+    topics: Option<crate::infra::bus::Topics>,
     /// A read is due (the 1st one, a topic during a read).
     due: bool,
     read_once: bool,

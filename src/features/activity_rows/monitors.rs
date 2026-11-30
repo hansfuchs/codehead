@@ -16,7 +16,7 @@ struct MonitorReads {
     reads: Reads<String, Option<Vec<Watch>>>,
     retry: bool,
     /// Bus topics: a file of the thread or of a kid changed → 1 read (0 timer).
-    topics: Option<std::sync::mpsc::Receiver<crate::infra::bus::Topic>>,
+    topics: Option<crate::infra::bus::Topics>,
     read_once: bool,
 }
 

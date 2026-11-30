@@ -47,7 +47,7 @@ pub(super) struct Runtime {
     pub(super) kickoff: Option<Instant>,
     pub(super) view: View,
     pub(super) messages: Receiver<Msg>,
-    pub(super) topics: Receiver<crate::infra::bus::Topic>,
+    pub(super) topics: crate::infra::bus::Topics,
     pub(super) opening: Option<Instant>,
     pub(super) drawn: Instant,
     pub(super) dirty: bool,

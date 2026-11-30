@@ -38,11 +38,13 @@ jobs:
           echo CODEHEAD_REQUIRE_SANDBOX=1 >> "$GITHUB_ENV"
       - run: cargo test --locked
 
-  # the UI budget (`just perf`, every case under 20 ms): shared runners are slower and noisy, so
-  # it reports in the log, never fails a pull request
+  # the UI budget (`just perf`, every case under 20 ms): shared runners are 2 to 7 times slower
+  # and noisy, so a case over its budget is a warning on the run (CODEHEAD_PERF_REPORT), never a
+  # red check. A crash or a wrong result still fails the job.
   perf:
     runs-on: ubuntu-24.04
-    continue-on-error: true
+    env:
+      CODEHEAD_PERF_REPORT: 1
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install

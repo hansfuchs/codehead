@@ -1,7 +1,8 @@
 use super::settle::Settle;
+use super::tree;
 use super::{
-    ControlFlow, Git, HashMap, HashSet, Msg, Part, PathBuf, Receiver, Topic, Watch, Watcher, bus, canon, check_ignore,
-    roots, store,
+    ControlFlow, Git, HashMap, HashSet, Msg, Part, PathBuf, Receiver, Topic, Watch, bus, canon, check_ignore, roots,
+    store,
 };
 use std::path::Path;
 use std::sync::mpsc::RecvTimeoutError;
@@ -16,6 +17,7 @@ pub(super) fn run(mut watcher: notify::RecommendedWatcher, threads: &Path, rx: &
         works: Vec::new(),
         plain: HashSet::new(),
         ignores: HashMap::new(),
+        trees: HashMap::new(),
     };
     let mut roots_watched: HashSet<PathBuf> = HashSet::new();
     let mut shown: HashMap<u64, PathBuf> = HashMap::new();
@@ -66,7 +68,7 @@ fn run_once(settings: WatchLoop<'_>) -> ControlFlow<()> {
     };
 
     if let Some(first) = next {
-        handle_events(
+        let came = handle_events(
             first,
             Vec::new(),
             WatchEvents {
@@ -80,6 +82,8 @@ fn run_once(settings: WatchLoop<'_>) -> ControlFlow<()> {
                 settle: &mut *settle,
             },
         );
+
+        tree::apply(watcher, came);
     }
 
     for work in settle.due(Instant::now()) {
@@ -102,7 +106,8 @@ fn next_message(rx: &Receiver<Msg>, settle: &Settle) -> Result<Option<Msg>, ()> 
     }
 }
 
-fn handle_events(first: Msg, mut paths: Vec<PathBuf>, settings: WatchEvents<'_>) {
+/// Classify and publish the queued events. The watch ops of the dirs that came: out.
+fn handle_events(first: Msg, mut paths: Vec<PathBuf>, settings: WatchEvents<'_>) -> Vec<notify::PathOp> {
     let WatchEvents {
         rx,
         threads,
@@ -113,10 +118,12 @@ fn handle_events(first: Msg, mut paths: Vec<PathBuf>, settings: WatchEvents<'_>)
         roots_due,
         settle,
     } = settings;
+    let mut came = Vec::new();
 
     for message in std::iter::once(first).chain(std::iter::from_fn(|| rx.try_recv().ok())) {
         match message {
             Msg::Paths(changed) => paths.extend(changed),
+            Msg::Came(new) => came.extend(new),
             Msg::Rescan => {
                 *all = store::all_in(threads)
                     .into_iter()
@@ -155,6 +162,12 @@ fn handle_events(first: Msg, mut paths: Vec<PathBuf>, settings: WatchEvents<'_>)
         *roots_due |= matches!(topic, Topic::Git(_, Git::Worktree(_)));
         bus::publish(&(topic));
     }
+
+    let mut ops = tree::retree_ops(watch, &paths, &mut check_ignore);
+
+    ops.extend(tree::watch_came(watch, &came, &mut check_ignore));
+
+    ops
 }
 
 struct WatchLoop<'context> {
@@ -197,27 +210,46 @@ fn update_watch_roots(
         .chain(watch.gits.iter().cloned())
         .chain(watch.works.iter().cloned())
         .collect();
-    let mut ops: Vec<notify::PathOp> = roots_watched
-        .difference(&want)
-        .map(|path| notify::PathOp::unwatch(path.clone()))
-        .collect();
+    let removed: Vec<PathBuf> = roots_watched.difference(&want).cloned().collect();
     let added: Vec<PathBuf> = want.difference(&*roots_watched).cloned().collect();
 
-    ops.extend(added.iter().map(|path| notify::PathOp::watch_recursive(path.clone())));
-
-    if !ops.is_empty() {
-        if let Err(error) = watcher.update_paths(ops) {
-            crate::engine::trace(&format!("watch: {error}"));
-        }
-
-        // new roots: what happened before their watch is unknown (the 1st set: the
-        // readers read everything at their start)
-        if !roots_watched.is_empty() {
-            publish_rescans(&added);
-        }
-
-        *roots_watched = want;
+    if removed.is_empty() && added.is_empty() {
+        return;
     }
+
+    let mut ops: Vec<notify::PathOp> = Vec::new();
+
+    for path in &removed {
+        ops.extend(tree::unwatch_tree(watch, path).unwrap_or_else(|| vec![notify::PathOp::unwatch(path.clone())]));
+    }
+
+    for path in &added {
+        ops.extend(root_ops(watch, path));
+    }
+
+    tree::apply(watcher, ops);
+
+    // new roots: what happened before their watch is unknown (the 1st set: the readers read
+    // everything at their start)
+    if !roots_watched.is_empty() {
+        publish_rescans(&added);
+    }
+
+    *roots_watched = want;
+}
+
+/// The watch ops of root PATH: a git work tree 1 per dir it does not ignore, a dir without git
+/// its own entries, the threads dir and a git dir all below them.
+fn root_ops(watch: &mut Watch, path: &Path) -> Vec<notify::PathOp> {
+    if watch.plain.contains(path) {
+        return vec![notify::PathOp::watch_non_recursive(path.to_path_buf())];
+    }
+
+    if watch.works.iter().any(|work| work == path) {
+        return tree::watch_tree(watch, path, &mut check_ignore);
+    }
+
+    vec![notify::PathOp::watch_recursive(path.to_path_buf())]
 }
 
 fn update_shown(shown: &mut HashMap<u64, PathBuf>, token: u64, dir: Option<PathBuf>) -> bool {

@@ -32,7 +32,7 @@ struct TranscriptReads {
     /// The transcript dirs of the running subagents, watched while they run (canonical dir,
     /// its guard).
     watched: Vec<(PathBuf, crate::infra::watch::Shown)>,
-    topics: Option<std::sync::mpsc::Receiver<crate::infra::bus::Topic>>,
+    topics: Option<crate::infra::bus::Topics>,
     /// A transcript changed (or a new subagent runs): 1 read.
     due: bool,
 }

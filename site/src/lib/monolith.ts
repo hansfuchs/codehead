@@ -169,6 +169,10 @@ export class AsciiMonolith extends HTMLElement {
     this.#label = document.createElement('p');
     this.#label.className = 'label monolith-keys';
     this.append(stack, this.#label);
+
+    // a phone hides the stone (landing.css): 0 fetch of its 1.7 MB there
+    if (!this.getClientRects().length) return;
+
     try {
       this.#data = await (await fetch(this.getAttribute('src') || '/monolith.json')).json();
     } catch {

@@ -325,7 +325,7 @@ pub(crate) fn start_at(threads: PathBuf) {
 
     let topics = bus::subscribe();
 
-    std::thread::spawn(move || forward_bus_topics(&tx, topics));
+    std::thread::spawn(move || forward_bus_topics(&tx, &topics));
 
     std::thread::Builder::new()
         .name("landed".into())
@@ -333,8 +333,8 @@ pub(crate) fn start_at(threads: PathBuf) {
         .ok();
 }
 
-fn forward_bus_topics(tx: &Sender<In>, topics: Receiver<Topic>) {
-    for topic in topics {
+fn forward_bus_topics(tx: &Sender<In>, topics: &bus::Topics) {
+    while let Some(topic) = topics.recv() {
         if let ControlFlow::Break(()) = send_bus_topic(tx, topic) {
             return;
         }
