@@ -1,0 +1,76 @@
+---
+/** A recording's frame, 1 zoomed part per step: each part is a crop of the same frame in a window on
+ * a dithered stage, its name and sentence beside it. On a wide, tall screen the steps share 1 place
+ * that stays in view while the page scrolls (the script in pages/index.astro adds `live` and moves
+ * `on`); elsewhere the steps stand below each other. */
+interface Part {
+  name: string;
+  body: string;
+  /** x, y, width, height in pixels of the 1920 × 1080 frame. */
+  box: number[];
+}
+
+interface Props {
+  id: string;
+  view: string;
+  title: string;
+  sub?: string;
+  shot: string;
+  alt: string;
+  marks: Part[];
+  keys: [string, string][];
+}
+
+const { id, view, title, sub, shot, alt, marks, keys } = Astro.props;
+const frame = { width: 1920, height: 1080 };
+/** The window's width / height (landing.css `.window`). */
+const ratio = 1.5;
+/** Frame pixels around a part, and the least width of a crop: the text stays under 1.3× its size. */
+const margin = 24;
+const least = 720;
+
+/** The crop of the frame that shows BOX in the window, as the image's width, left and top in %. */
+function crop([x = 0, y = 0, width = 0, height = 0]: number[]): string {
+  const wide = Math.min(frame.width, Math.max(width + 2 * margin, (height + 2 * margin) * ratio, least));
+  const high = wide / ratio;
+  const left = Math.max(0, Math.min(frame.width - wide, x + width / 2 - wide / 2));
+  const top = Math.max(0, Math.min(frame.height - high, y + height / 2 - high / 2));
+
+  return `width:${(frame.width / wide) * 100}%;left:${(-left / wide) * 100}%;top:${(-top / high) * 100}%`;
+}
+---
+
+<div class="scrolly" style={`--steps:${marks.length}`}>
+  <div class="pin">
+    <header class="sec-head">
+      <p class="status"><i aria-hidden="true">●</i> {view}</p>
+      <h2 id={id}>{title}</h2>
+      {sub && <p class="sub" set:html={sub} />}
+    </header>
+    <ol class="zooms">
+      {
+        marks.map(({ name, body, box }, at) => (
+          <li>
+            <figure class={`stage cloud-${(at % 3) + 1}`}>
+              <div class="window">
+                <img src={`/shots/${shot}.webp`} style={crop(box)} alt={`${alt}: ${name}`} loading="lazy" decoding="async" />
+              </div>
+            </figure>
+            <div class="zoom-text">
+              <p class="step-tag">
+                {at + 1} / {marks.length}
+              </p>
+              <h3>{name}</h3>
+              <p set:html={body} />
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+    <p class="hints kbds">
+      {keys.map(([key, name]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {name}</span>)}
+      <span><a href={`/shots/${shot}.webp`}>the full frame →</a></span>
+    </p>
+  </div>
+  <div class="scroll-room" aria-hidden="true"></div>
+</div>

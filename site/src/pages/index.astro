@@ -7,7 +7,7 @@ import Base from '../layouts/Base.astro';
 import Demo from '../components/Demo.astro';
 import Tabs from '../components/Tabs.astro';
 import Install from '../components/Install.astro';
-import Marked from '../components/Marked.astro';
+import Zoomed from '../components/Zoomed.astro';
 import '../styles/landing.css';
 
 const DRAFT = false;
@@ -41,10 +41,10 @@ const review = {
   keys: [['F2', 'changes'], ['c', 'comment'], ['v', 'mark read'], ['e', 'editor']] as Keys,
   alt: 'the changes view of a thread: the row of check results, the diff of 3 files in groups, and the chat where the agent fixes a line comment',
   marks: [
-    { name: 'check results', body: 'Your tests and linters, run by codehead on this branch.', box: [350, 55, 792, 27], up: 0 },
-    { name: 'files by risk', body: 'Grouped by what they do: schema and API first, generated last.', box: [14, 180, 326, 177], up: 0 },
-    { name: 'line comment', body: 'Your comment on a line goes to the agent as a <code>file:line</code> note.', box: [350, 305, 780, 27], up: 0 },
-    { name: 'the chat', body: 'Stays next to the diff from 160 columns.', box: [1155, 268, 750, 152], up: 0 },
+    { name: 'check results', body: 'Your tests and linters, run by codehead on this branch.', box: [350, 55, 792, 27] },
+    { name: 'files by risk', body: 'Grouped by what they do: schema and API first, generated last.', box: [14, 180, 326, 177] },
+    { name: 'line comment', body: 'Your comment on a line goes to the agent as a <code>file:line</code> note.', box: [350, 305, 780, 27] },
+    { name: 'the chat', body: 'Stays next to the diff from 160 columns.', box: [1155, 268, 750, 152] },
   ],
 };
 
@@ -118,17 +118,17 @@ bench    <span class="e">✗</span> binary_size <span class="e">+9.3 %</span>`,
   },
 ];
 
-/** The merge view's frame (1920 × 1080), marked like the changes frame; the list is a crop of the start
+/** The merge view's frame (1920 × 1080), zoomed part by part like the changes frame; the list is a crop of the start
  * screen's merge tab. `swaps`: what a pull request needs on github.com, the keys for it in codehead. */
 const merge = {
   keys: [['F3', 'merge'], ['[ ]', 'pull request'], ['< >', 'view'], ['enter', 'act'], ['o', 'GitHub']] as Keys,
   alt: 'the merge view of a thread: a pull request with its state, labels, the merge box, 4 passed checks and 3 comments, next to the chat',
   listAlt: 'the pull request list: filter lines for space, scope, state, repo, author and date, then 7 pull requests of 4 repos',
   marks: [
-    { name: 'title, state, labels', body: 'Edit the title, set draft or ready, close, add and remove labels.', box: [14, 94, 660, 92], up: 2 },
-    { name: 'merge', body: 'The box names what blocks the merge. <kbd>enter</kbd> twice merges; not ready yet: auto-merge.', box: [14, 212, 1120, 68], up: 2 },
-    { name: 'checks', body: 'Each CI run with its result and time. <kbd>ctrl+enter</kbd> opens a run on GitHub.', box: [14, 296, 700, 174], up: 8 },
-    { name: 'comments', body: 'Reviews and line threads with absolute dates. Reply, edit and delete in place.', box: [14, 576, 846, 290], up: 8 },
+    { name: 'title, state, labels', body: 'Edit the title, set draft or ready, close, add and remove labels.', box: [14, 94, 660, 92] },
+    { name: 'merge', body: 'The box names what blocks the merge. <kbd>enter</kbd> twice merges; not ready yet: auto-merge.', box: [14, 212, 1120, 68] },
+    { name: 'checks', body: 'Each CI run with its result and time. <kbd>ctrl+enter</kbd> opens a run on GitHub.', box: [14, 296, 700, 174] },
+    { name: 'comments', body: 'Reviews and line threads with absolute dates. Reply, edit and delete in place.', box: [14, 576, 846, 290] },
   ],
   swaps: [
     ['find the pull requests that wait on you', 'the merge tab: all repos, the latest activity first'],
@@ -241,14 +241,12 @@ const jsonld = {
     <Demo title="recorded in the terminal · scripted agents" />
 
     <section class="feature" aria-labelledby="review">
-      <Marked
+      <Zoomed
         id="review"
         view="changes"
         title="Read the diff next to the chat"
         shot="review"
-        phone={[800, 820]}
         alt={review.alt}
-        label="changes"
         marks={review.marks}
         keys={review.keys}
       />
@@ -309,12 +307,17 @@ const jsonld = {
         {
           steps.map(({ name, body, box, term, warn }, at) => (
             <li>
-              <p class="legend-head"><b aria-hidden="true">{at + 1}</b> {name}</p>
-              <p>{body}</p>
-              <figure class={warn ? 'tbox warn' : 'tbox'}>
-                <pre class="term" set:html={term} />
-                <figcaption class="tbox-name">{box}</figcaption>
-              </figure>
+              <div class={`stage cloud-${at + 1}`}>
+                <figure class={warn ? 'tbox warn' : 'tbox'}>
+                  <pre class="term" set:html={term} />
+                  <figcaption class="tbox-name">{box}</figcaption>
+                </figure>
+              </div>
+              <div class="step-text">
+                <p class="step-tag">step {at + 1}</p>
+                <h3>{name}</h3>
+                <p>{body}</p>
+              </div>
             </li>
           ))
         }
@@ -325,15 +328,13 @@ const jsonld = {
     </section>
 
     <section class="feature" aria-labelledby="merge">
-      <Marked
+      <Zoomed
         id="merge"
         view="merge"
         title="Review your pull requests without leaving codehead"
         sub="codehead reads and writes them with the <code>gh</code> you are logged in to."
         shot="merge"
-        phone={[1150, 880]}
         alt={merge.alt}
-        label="merge · 1 pull request"
         marks={merge.marks}
         keys={merge.keys}
       />
@@ -541,7 +542,7 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
     });
   </script>
   <script is:inline>
-    // a marked frame stays in view while the page scrolls; its parts take the light 1 by 1
+    // a zoomed frame stays in view while the page scrolls; its parts show 1 by 1
     {
       const top = 72;
       const wide = matchMedia('(min-width: 900px) and (min-height: 700px) and (prefers-reduced-motion: no-preference)');
@@ -551,11 +552,10 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
       const light = () => {
         for (const frame of frames) {
           frame.classList.toggle('live', wide.matches);
-          const names = [...frame.querySelectorAll('.legend li')];
+          const names = [...frame.querySelectorAll('.zooms li')];
           const gone = top - frame.getBoundingClientRect().top;
           const at = Math.max(0, Math.min(names.length - 1, Math.floor((gone / (room(frame) || 1)) * names.length)));
           names.forEach((name, i) => name.classList.toggle('on', wide.matches && i === at));
-          frame.querySelectorAll('.mark').forEach((mark, i) => mark.classList.toggle('on', wide.matches && i === at));
         }
       };
 
@@ -567,14 +567,6 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
       }, { passive: true });
       addEventListener('resize', light);
       wide.addEventListener('change', light);
-      for (const frame of frames) {
-        const names = [...frame.querySelectorAll('.legend li')];
-        names.forEach((name, i) => name.addEventListener('click', () => {
-          if (!wide.matches) return;
-          const start = scrollY + frame.getBoundingClientRect().top - top;
-          scrollTo({ top: start + ((i + 0.5) * room(frame)) / names.length, behavior: 'smooth' });
-        }));
-      }
       light();
     }
   </script>
