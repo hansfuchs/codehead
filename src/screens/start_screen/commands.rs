@@ -46,7 +46,7 @@ impl App {
         {
             items.push(Item::new(
                 "flow of this agent (a flow picks the agent)",
-                "",
+                "f",
                 StartCtx::Flow,
             ));
         }

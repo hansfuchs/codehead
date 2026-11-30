@@ -29,7 +29,7 @@ pub(crate) fn is_key(key: &KeyEvent) -> bool {
     }
 }
 
-/// 1 row: LABEL, the key that does the same outside the menu (HINT, may be empty), ACT. A row
+/// 1 row: LABEL, its key in the menu (HINT, mostly the key outside it too, may be empty), ACT. A row
 /// of a later SECTION sits under a rule; `ship/git`: the subheading `ship` (a rule alone between
 /// 2 groups of 1 subheading). STATE: the row's state right of it (in
 /// place of the hint); AGENT: an agent does it (✦); OFF: grayed, 0 run; ASKS: enter enter.

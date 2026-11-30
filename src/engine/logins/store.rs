@@ -142,9 +142,7 @@ pub(super) fn foreign(service: &str, account: &str) -> Vec<(String, String)> {
         return Vec::new();
     }
 
-    keychain::read(service, account)
-        .map(|text| secrets(&text))
-        .unwrap_or_default()
+    keychain::read(service, account).map_or_default(|text| secrets(&text))
 }
 
 /// The string values of the JSON map TEXT, keyed by their upper-case names.

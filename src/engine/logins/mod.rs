@@ -115,12 +115,8 @@ fn values(login: &Login) -> Vec<(String, String)> {
     let variable = variable(login);
 
     match &login.source {
-        Source::Mint { .. } => store::token(login.harness)
-            .map(|token| vec![(variable, token)])
-            .unwrap_or_default(),
-        Source::Borrow(owner) => store::token(owner)
-            .map(|token| vec![(variable, token)])
-            .unwrap_or_default(),
+        Source::Mint { .. } => store::token(login.harness).map_or_default(|token| vec![(variable, token)]),
+        Source::Borrow(owner) => store::token(owner).map_or_default(|token| vec![(variable, token)]),
         Source::Keyring { service, account } => store::foreign(service, account),
         Source::FileStore { value, .. } => vec![(variable, (*value).to_string())],
     }

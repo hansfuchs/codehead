@@ -53,13 +53,13 @@ fn the_context_menu_on_a_card_opens_its_flows_and_a_flow_its_steps_verify_steps(
         app.agent_list.agents[0].name.clone(),
     );
 
-    // ctrl+. → flow of this agent: the flows of the card under the cursor (f: 0 key)
+    // ctrl+. f → flow of this agent: the flows of the card under the cursor (f alone: 0 key)
     press(&mut app, KeyCode::Char('f'));
 
     assert!(app.flow_selection.flow_menu.is_none());
 
     app.key(KeyEvent::new(KeyCode::Char('.'), KeyModifiers::CONTROL));
-    press(&mut app, KeyCode::Enter);
+    press(&mut app, KeyCode::Char('f'));
 
     assert!(
         app.flow_selection
