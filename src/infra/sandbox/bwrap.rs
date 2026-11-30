@@ -3,17 +3,48 @@
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::OnceLock;
 
 use super::{Network, Policy, Rule};
 
 pub(super) fn args(policy: &Policy) -> Vec<OsString> {
     let mountinfo = std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default();
 
-    args_on(policy, &mounts(&mountinfo))
+    args_on(policy, &mounts(&mountinfo), overlays())
 }
 
-/// `args` where MOUNTS (`mounts`) are mounted already.
-fn args_on(policy: &Policy, mounts: &[Mount]) -> Vec<OsString> {
+/// Does this machine's bwrap take `--overlay-src` (0.10 on; Ubuntu 24.04 ships 0.9).
+fn overlays() -> bool {
+    static OVERLAYS: OnceLock<bool> = OnceLock::new();
+
+    *OVERLAYS.get_or_init(|| {
+        let Some(bwrap) = crate::infra::paths::which("bwrap") else {
+            return false;
+        };
+
+        Command::new(bwrap)
+            .arg("--version")
+            .output()
+            .is_ok_and(|out| takes_overlays(&String::from_utf8_lossy(&out.stdout)))
+    })
+}
+
+/// VERSION (`bubblewrap 0.9.0`) is 0.10 or newer.
+fn takes_overlays(version: &str) -> bool {
+    let numbers: Vec<u32> = version
+        .split_whitespace()
+        .last()
+        .unwrap_or_default()
+        .split('.')
+        .filter_map(|part| part.parse().ok())
+        .collect();
+
+    numbers.as_slice() >= [0, 10].as_slice()
+}
+
+/// `args` where MOUNTS (`mounts`) are mounted already. OVERLAYS: bwrap takes `--overlay-src`.
+fn args_on(policy: &Policy, mounts: &[Mount], overlays: bool) -> Vec<OsString> {
     let mut out: Vec<OsString> = [
         "--ro-bind",
         "/",
@@ -48,11 +79,12 @@ fn args_on(policy: &Policy, mounts: &[Mount]) -> Vec<OsString> {
             }
             Rule::Hide => ("--ro-bind", OsString::from("/dev/null")),
             // an overlay can not be the lower dir of another: a layer of an outer bwrap (this
-            // runs in a sandbox) takes the writes for both, any other overlay stays read only
-            Rule::Layered => match overlay_at(mounts, &path) {
-                Some(true) => ("--bind", path.clone().into_os_string()),
-                Some(false) => ("--ro-bind", path.clone().into_os_string()),
-                None => ("--overlay-src", path.clone().into_os_string()),
+            // runs in a sandbox) takes the writes for both, any other overlay stays read only.
+            // A bwrap without overlays: a plain write, as in Seatbelt
+            Rule::Layered => match (overlay_at(mounts, &path), overlays) {
+                (Some(true), _) | (None, false) => ("--bind", path.clone().into_os_string()),
+                (Some(false), _) => ("--ro-bind", path.clone().into_os_string()),
+                (None, true) => ("--overlay-src", path.clone().into_os_string()),
             },
             Rule::Write => ("--bind", path.clone().into_os_string()),
             Rule::Read | Rule::Protect => ("--ro-bind", path.clone().into_os_string()),

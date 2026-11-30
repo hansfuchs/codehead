@@ -23,9 +23,19 @@ pub(crate) fn last_turn(id: &str, dir: &Path) -> Result<String, String> {
         ));
     }
 
+    // codehead's own ident: the ref is codehead's, and a machine with 0 git ident still undoes
     let keep = git(
         dir,
-        &["commit-tree", &after, "-m", &format!("codehead undo: {agent}'s turn")],
+        &[
+            "-c",
+            "user.name=codehead",
+            "-c",
+            "user.email=codehead@localhost",
+            "commit-tree",
+            &after,
+            "-m",
+            &format!("codehead undo: {agent}'s turn"),
+        ],
         None,
         None,
     )?;

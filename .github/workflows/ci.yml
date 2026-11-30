@@ -65,6 +65,11 @@ jobs:
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --locked
+      # the harnesses run in the OS sandbox (the default): 0 bwrap, 0 agent
+      - name: bubblewrap
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: ollama + a small model
         if: matrix.profile == 'ollama-only'
         run: |

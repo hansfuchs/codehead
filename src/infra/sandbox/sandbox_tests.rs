@@ -237,28 +237,17 @@ fn bwrap_runs_in_its_own_session_and_dies_with_its_parent() {
     assert!(args.contains(&"--die-with-parent".to_string()));
 }
 
-/// A build cache's sources: a layer (the agent's writes vanish with its sandbox) in bwrap;
-/// a plain write elsewhere.
+/// A build cache's sources: a plain write in Seatbelt (the bwrap layer: `bwrap_tests`).
 #[test]
-fn layered_paths_get_a_tmpfs_overlay_in_bwrap() {
+fn layered_paths_are_a_plain_write_in_seatbelt() {
     let root = temp("layered");
     let policy = Policy {
         layered: vec![root.clone()],
         ..Policy::default()
     };
 
-    let args: Vec<String> = bwrap::args(&policy)
-        .iter()
-        .map(|arg| arg.to_string_lossy().into_owned())
-        .collect();
     let shown = root.display().to_string();
-    let at = args.iter().position(|arg| arg == "--overlay-src");
 
-    assert!(at.is_some(), "{args:?}");
-    assert_eq!(
-        args[at.unwrap() + 1..at.unwrap() + 4],
-        [shown.clone(), "--tmp-overlay".into(), shown.clone()]
-    );
     assert!(seatbelt::profile(&policy).contains(&format!("(allow file-read* file-write* (subpath \"{shown}\"))")));
 }
 

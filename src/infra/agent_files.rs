@@ -202,7 +202,7 @@ fn open_for_write(root: &Path, rel: &str, path: &Path) -> std::io::Result<std::f
     #[cfg(target_os = "linux")]
     let beneath = create_beneath(root, rel);
     #[cfg(not(target_os = "linux"))]
-    let beneath = None;
+    let beneath: Option<std::io::Result<std::fs::File>> = None;
 
     let file = match beneath {
         Some(opened) => opened?,

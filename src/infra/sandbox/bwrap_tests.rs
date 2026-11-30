@@ -48,6 +48,39 @@ fn the_last_mount_on_a_point_wins() {
     assert_eq!(at, None);
 }
 
+/// bwrap 0.10 on takes overlays; Ubuntu 24.04's 0.9 does not.
+#[test]
+fn overlays_need_a_newer_bwrap_than_ubuntu_24_ships() {
+    assert!(takes_overlays("bubblewrap 0.13.1\n"));
+    assert!(takes_overlays("bubblewrap 0.10.0"));
+    assert!(!takes_overlays("bubblewrap 0.9.0"));
+    assert!(!takes_overlays(""));
+}
+
+/// A bwrap without overlays: a layer becomes a plain write, never an option it refuses.
+#[test]
+fn a_layer_without_overlays_is_a_plain_write() {
+    let home = crate::infra::fixture::temp_dir("bwrap-plain-layer");
+    let policy = Policy {
+        layered: vec![home.clone()],
+        ..Policy::default()
+    };
+
+    let args: Vec<String> = args_on(&policy, &[], false)
+        .into_iter()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let shown = home.to_string_lossy();
+
+    assert!(!args.iter().any(|arg| arg.contains("overlay")), "{args:?}");
+    assert!(
+        args.windows(3).any(|window| window == ["--bind", &shown, &shown]),
+        "{args:?}"
+    );
+
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// In a sandbox already: an outer layer takes the writes, a host overlay stays read only, the
 /// rest gets a layer of its own.
 #[test]
@@ -65,7 +98,7 @@ fn a_layer_on_an_overlay_binds_instead_of_a_nested_overlay() {
         ..Policy::default()
     };
 
-    let args: Vec<String> = args_on(&policy, &mounted)
+    let args: Vec<String> = args_on(&policy, &mounted, true)
         .into_iter()
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect();

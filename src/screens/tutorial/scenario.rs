@@ -334,7 +334,9 @@ fn run_flow(scenario: &mut Scenario<'_>) -> Result<(), ()> {
     // quest 7's thread: chore, run by the lead's steps
     coach.reach(Task::Flow);
 
-    let Some(fid) = start_thread(coach, repo, FLOW_TASK, Vec::new(), Vec::new(), lead) else {
+    let chore = vec![(lead.clone(), "chore".to_string(), 0)];
+
+    let Some(fid) = start_thread(coach, repo, FLOW_TASK, Vec::new(), chore, lead) else {
         println!("flow thread: 0 start");
         return Err(());
     };

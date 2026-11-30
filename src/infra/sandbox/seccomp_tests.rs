@@ -67,7 +67,8 @@ print('read', len(open('/etc/hostname').read()) >= 0)";
 fn attach_hands_the_filter_to_the_child_at_its_fd() {
     let mut command = Command::new("sh");
 
-    command.args(["-c", &format!("wc -c <&{FD}")]);
+    // `/dev/fd`: dash (Ubuntu's sh) redirects only fds 0..9
+    command.args(["-c", &format!("wc -c < /dev/fd/{FD}")]);
     attach(&mut command);
 
     let out = command.output().unwrap();

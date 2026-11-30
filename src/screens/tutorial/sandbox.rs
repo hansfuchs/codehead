@@ -138,6 +138,7 @@ pub(super) fn sandbox(
     git(&home, &["commit", "-q", "-m", "home"])?;
     std::fs::write(repo.join("hello.md"), "hello\n").map_err(|error| error.to_string())?;
     std::fs::write(repo.join("README.md"), "# hello\n\nteh crew says hi.\n").map_err(|error| error.to_string())?;
+    write_chore_flow(&repo)?;
     git(&repo, &["init", "-q", "-b", "main"])?;
     git(&repo, &["add", "."])?;
     git(&repo, &["commit", "-q", "-m", "hello"])?;
@@ -155,6 +156,28 @@ pub(super) fn sandbox(
 
     Ok((thread.id, seeded, repo))
 }
+
+/// Quest 7's flow "chore" in REPO's own flows: 3 steps, 0 owner gate (the builtin default
+/// waits for the owner's approval of the approach).
+fn write_chore_flow(repo: &Path) -> Result<(), String> {
+    let dir = crate::engine::flows::repo_dir(repo, "flows");
+
+    std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
+    std::fs::write(dir.join("chore.toml"), CHORE_FLOW).map_err(|error| error.to_string())
+}
+
+const CHORE_FLOW: &str = "name = \"chore\"
+description = \"small task: do, verify, report\"
+
+[[step]]
+use = \"implement\"
+
+[[step]]
+use = \"verify\"
+
+[[step]]
+use = \"report\"
+";
 
 /// The style guide the 1st prompt attaches.
 pub(super) fn style_path(root: &Path) -> PathBuf {

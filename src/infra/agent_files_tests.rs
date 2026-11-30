@@ -146,6 +146,7 @@ fn copy_out_follows_0_links_on_either_side() {
 
 /// A parent swapped for a link after the path checks: the write by dir fd refuses it.
 #[test]
+#[cfg(target_os = "linux")]
 fn a_parent_link_planted_after_the_checks_carries_0_writes_outside() {
     let root = crate::infra::fixture::temp_dir("agent-files-late-link");
     let outside = crate::infra::fixture::temp_dir("agent-files-late-outside");
