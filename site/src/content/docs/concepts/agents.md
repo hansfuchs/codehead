@@ -68,14 +68,21 @@ as your default.
   `issue`, `run`, `api` (reads only) go from the sandbox to the thread's host, which runs them
   with your keys: only in a checkout of the thread, only to a configured remote, 0 hooks.
   Everything else of `gh` has 0 token in the sandbox.
-- **Keychain logins need a token (macOS).** The sandbox hides `~/Library/Keychains`: 1 file
-  there holds every item, the gh token too. Claude Code keeps its macOS login there, so in the
-  sandbox it says `Not logged in`. Run `claude setup-token`, then `codehead login-token claude`
-  and paste the token: codehead keeps it in your keychain and sets `CLAUDE_CODE_OAUTH_TOKEN` at
-  each sandboxed start. Cursor: `codehead login-token cursor` (`CURSOR_API_KEY`). Another
-  harness: `login_env` under `[harness.<name>]`. A variable already in codehead's environment
-  wins. Harnesses with a login file in their state (Codex, OpenCode, Claude Code on Linux) need
-  none.
+- **Keychain logins reach the sandbox another way.** The sandbox hides `~/Library/Keychains`
+  on macOS (1 file holds every item, the gh token too) and the D-Bus bus (Secret Service) on
+  Linux. A harness with its login there gets it from codehead instead:
+
+  | Harness | How | Your step |
+  | --- | --- | --- |
+  | Claude Code (macOS) | codehead runs `claude setup-token` and keeps the 1-year token in your keychain; `CLAUDE_CODE_OAUTH_TOKEN` at each sandboxed start | 1 browser sign-in at codehead's start, again after 330 days |
+  | Hermes, OpenClaw (macOS) | Claude Code's token, as `CLAUDE_CODE_OAUTH_TOKEN` | none |
+  | Cursor (macOS) | `AGENT_CLI_CREDENTIAL_STORE=file`: its login in `~/.cursor/auth.json`; codehead runs `cursor-agent login` with it | 1 browser sign-in at codehead's start |
+  | goose | codehead reads goose's keyring item and passes each secret as its variable (`ANTHROPIC_API_KEY`, …) | none (macOS may ask once to allow codehead) |
+
+  The start step runs on the terminal before the 1st screen; ctrl+c skips it for 24 h.
+  `codehead login-token <harness>` runs it any time. A variable already in codehead's
+  environment wins; `login_env` under `[harness.<name>]` renames it. Harnesses with a login
+  file in their state (Codex, OpenCode, pi, Devin, Claude Code on Linux, …) need none.
 - **Native sandboxes stay on.** Codex runs with `workspace-write` (`read-only` in plan mode).
   Claude Code's own sandbox (`sandbox.enabled`, `failIfUnavailable`) runs inside codehead's on
   Linux when `socat` is installed. macOS refuses a sandbox inside Seatbelt: there, only

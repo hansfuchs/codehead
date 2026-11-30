@@ -30,8 +30,10 @@ usage: codehead                    the thread updated last (0 threads: the start
                                   --check: 1 small call per job in this dir, exit 1 on a fail
        codehead linear-key        a Linear API key from stdin into the keychain (issue trackers)
        codehead login-token <harness> [--remove]
-                                  a harness's login token from stdin into the keychain: its sandboxed
-                                  agents get it (macOS hides the keychain login: claude setup-token)
+                                  the login of a harness whose login the sandbox hides (macOS keychain):
+                                  claude: claude setup-token, the token into the keychain; cursor: a
+                                  sign-in into its file; piped stdin: the token from it. codehead's
+                                  start does this on its own when due
        codehead --update          install the latest release (curl -fsSL https://codehead.sh/install | sh)
        codehead --kill-hosts      stop every thread host: its agents and their subagents end; the next
                                   message to a thread starts a new host (with the installed binary)
@@ -309,6 +311,9 @@ fn main() {
 
     crate::infra::update::spawn_check();
     crate::infra::sandbox::probe_soon();
+
+    // a browser sign-in on the plain terminal, before the 1st screen takes it over
+    engine::logins::ensure_at_start();
     crate::screens::application::start(args);
 }
 

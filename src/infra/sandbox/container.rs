@@ -15,7 +15,7 @@ pub(crate) const DEFAULT_IMAGE: &str = "mcr.microsoft.com/devcontainers/base:ubu
 
 /// Env vars the harness gets from codehead's environment (`-e NAME`: the value of the docker
 /// process, set by the host after this command).
-const PASSED: [&str; 27] = [
+const PASSED: [&str; 29] = [
     "CODEHEAD_THREAD",
     "CODEHEAD_AGENT",
     "CODEHEAD_HOME_REPO",
@@ -25,6 +25,9 @@ const PASSED: [&str; 27] = [
     "CLAUDE_CODE_SUBAGENT_MODEL",
     "CLAUDE_CODE_SUBAGENT_MODEL_FORCE",
     "CLAUDE_CODE_ARTIFACT",
+    // the logins the sandbox hides (`engine::logins`)
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "AGENT_CLI_CREDENTIAL_STORE",
     "CODEX_HOME",
     "ANTHROPIC_API_KEY",
     "OPENAI_API_KEY",
