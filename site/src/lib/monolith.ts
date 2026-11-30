@@ -29,11 +29,11 @@ interface Data {
 }
 
 const STATUSES = ['working', 'thinking', 'idle', 'blocked', 'done'] as const;
-/** The pattern at the start: the cross of 4 rows (regi-008). */
-const START_PATTERN = 3;
-/** The stone's turn, 0..1 over the frames: its left side in view, the face to the right. At this
- * step (17 of 20) each dot column of the side runs to the stone's foot with 0 gaps. */
-const TURN = 0.85;
+/** The pattern at the start: the ice cross. */
+const START_PATTERN = 1;
+/** The stone's turn, 0..1 over the frames: its left side in view, the face to the right. Step 13
+ * of 20, picked by the owner from all frames. */
+const TURN = 0.65;
 
 /** The dot bits of a braille glyph (a blank or space: 0), -1 for any other glyph. */
 function bits(ch: string): number {
@@ -110,6 +110,37 @@ function lit(p: Pattern, s: number, t: number, k: number): boolean {
       return center || (!hasCenter && (mid ? x === 0 : k === 0));
     }
   }
+}
+
+/** Per frame, per eye dot: the cells whose added dots touch 0 other added cell of the same eye
+ * dot (8 neighbours). The ray march leaves such stray specks off the eye (the hero, step 13 of
+ * the ice cross: 1 dot up right of the top eye); lit, they wink apart from the eye. */
+const strays = new WeakMap<Frame, Set<number>[]>();
+
+function strayCells(f: Frame, cols: number): Set<number>[] {
+  const known = strays.get(f);
+  if (known) return known;
+  const chars = [...f.c];
+  const sets = f.e.map((dot) => {
+    const added = new Set<number>();
+    for (const [cell, ch] of dot) {
+      const a = bits(chars[cell + Math.floor(cell / cols)]!);
+      const b = bits(ch);
+      if (a >= 0 && b >= 0 && b & ~a) added.add(cell);
+    }
+    const lone = new Set<number>();
+    for (const cell of added) {
+      const x = cell % cols;
+      const near = [-cols - 1, -cols, -cols + 1, -1, 1, cols - 1, cols, cols + 1].some((d) => {
+        const n = cell + d;
+        return Math.abs((n % cols) - x) <= 1 && added.has(n);
+      });
+      if (!near) lone.add(cell);
+    }
+    return lone;
+  });
+  strays.set(f, sets);
+  return sets;
 }
 
 export class AsciiMonolith extends HTMLElement {
@@ -195,9 +226,11 @@ export class AsciiMonolith extends HTMLElement {
     const over = new Map<number, string>();
     // cell index → string index: the rows are joined by \n
     const cols = this.#data!.cols;
+    const lone = strayCells(f, cols);
     on.forEach((o, k) => {
       if (!o) return;
       for (const [cell, ch] of f.e[k] ?? []) {
+        if (lone[k]?.has(cell)) continue;
         const at = cell + Math.floor(cell / cols);
         const a = bits(chars[at]!);
         const b = bits(ch);
