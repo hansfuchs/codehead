@@ -199,31 +199,23 @@ fn env_ref(value: &str) -> Option<&str> {
 /// the caller offers a `${VAR}` reference).
 pub(crate) fn store_secret(server: &str, key: &str, secret: &str) -> Result<String, String> {
     let account = format!("{server}/{key}");
-    let entry = keyring::Entry::new(SERVICE, &account).map_err(|error| format!("keychain: {error}"))?;
 
-    entry
-        .set_password(secret)
-        .map_err(|error| format!("keychain: {error}"))?;
+    crate::infra::keychain::write(SERVICE, &account, secret)?;
     Ok(format!("keychain:{account}"))
 }
 
 /// The keychain entry of reference V, if it is one, gone.
 pub(crate) fn forget_secret(value: &str) {
-    if let Some(account) = value.strip_prefix("keychain:")
-        && let Ok(entry) = keyring::Entry::new(SERVICE, account)
-    {
-        let _ = entry.delete_credential();
+    if let Some(account) = value.strip_prefix("keychain:") {
+        let _ = crate::infra::keychain::delete(SERVICE, account);
     }
 }
 
 /// The value of V: a keychain entry, an env var, else V itself.
 pub(crate) fn resolve(value: &str) -> Result<String, String> {
     if let Some(account) = value.strip_prefix("keychain:") {
-        let entry = keyring::Entry::new(SERVICE, account).map_err(|error| format!("keychain {account}: {error}"))?;
-
-        return entry
-            .get_password()
-            .map_err(|error| format!("keychain {account}: {error}"));
+        return crate::infra::keychain::read(SERVICE, account)
+            .ok_or_else(|| format!("keychain {account}: 0 such item, or the read was refused"));
     }
 
     if let Some(name) = env_ref(value) {

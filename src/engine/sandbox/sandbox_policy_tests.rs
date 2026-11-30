@@ -166,6 +166,10 @@ fn an_open_agent_writes_everywhere_but_reads_0_keys() {
         return;
     }
 
+    if crate::infra::sandbox::skip_nested("a sandbox of its own") {
+        return;
+    }
+
     let harness = crate::engine::harnesses::get("claude").unwrap();
     let fixture = fixture("open");
 
@@ -181,6 +185,10 @@ fn an_open_agent_writes_everywhere_but_reads_0_keys() {
 fn a_sandboxed_agent_of_each_harness_reads_0_keys_and_writes_only_its_worktree() {
     if let Err(why) = crate::infra::sandbox::backend() {
         crate::infra::sandbox::skip_unsandboxed(&format!("0 sandbox on this machine ({why})"));
+        return;
+    }
+
+    if crate::infra::sandbox::skip_nested("a sandbox of its own") {
         return;
     }
 

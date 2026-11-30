@@ -77,7 +77,13 @@ as your default.
   | Claude Code (macOS) | codehead runs `claude setup-token` and keeps the 1-year token in your keychain; `CLAUDE_CODE_OAUTH_TOKEN` at each sandboxed start | 1 browser sign-in at codehead's start, again after 330 days |
   | Hermes, OpenClaw (macOS) | Claude Code's token, as `CLAUDE_CODE_OAUTH_TOKEN` | none |
   | Cursor (macOS) | `AGENT_CLI_CREDENTIAL_STORE=file`: its login in `~/.cursor/auth.json`; codehead runs `cursor-agent login` with it | 1 browser sign-in at codehead's start |
-  | goose | codehead reads goose's keyring item and passes each secret as its variable (`ANTHROPIC_API_KEY`, …) | none (macOS may ask once to allow codehead) |
+  | goose | codehead reads goose's keyring item and passes each secret as its variable (`ANTHROPIC_API_KEY`, …) | none (macOS may ask once to allow `security`) |
+
+  On macOS codehead reads and writes these keychain items through `/usr/bin/security`: its
+  place on an item's access list holds across codehead builds, so macOS asks for 0 password
+  per thread. An item an older codehead build wrote asks 1 last time, at its 1st read: codehead
+  then writes it again with `security` on the list. Any program of your user can read the token the same way; agents in the
+  sandbox cannot (`~/Library/Keychains` is hidden).
 
   The start step runs on the terminal before the 1st screen; ctrl+c skips it for 24 h.
   `codehead login-token <harness>` runs it any time. A variable already in codehead's

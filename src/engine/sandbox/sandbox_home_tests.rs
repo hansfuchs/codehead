@@ -33,7 +33,13 @@ fn home_keys_and_sockets_are_hidden_but_the_checkouts_own() {
     std::fs::write(home.join(".tool/session"), "").unwrap();
     std::fs::write(home.join(".tool/notes.txt"), "").unwrap();
     std::fs::write(checkout.join("test.pem"), "").unwrap();
-    let _server = std::os::unix::net::UnixListener::bind(home.join(".tool/ipc.sock")).unwrap();
+
+    // a socket path has a length limit (`SUN_LEN`, 104 bytes on macOS): a long $TMPDIR (an
+    // agent's own in a codehead sandbox) is over it before the test's dirs
+    let Ok(_server) = std::os::unix::net::UnixListener::bind(home.join(".tool/ipc.sock")) else {
+        crate::infra::sandbox::skip_unsandboxed("a socket under this $TMPDIR is over SUN_LEN");
+        return;
+    };
 
     let mut hidden = home_secrets(&home, std::slice::from_ref(&checkout));
 

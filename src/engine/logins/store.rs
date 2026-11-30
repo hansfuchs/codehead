@@ -1,6 +1,8 @@
 //! The tokens codehead minted (keychain service `codehead`, account `login/<harness>`), and the
-//! harnesses' own keyring items it reads. 0 keychain calls in tests.
+//! harnesses' own keyring items it reads. 0 keychain calls in tests. macOS: `infra::keychain`
+//! reads through `/usr/bin/security`: 0 password prompt after a new codehead build.
 
+use crate::infra::keychain;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Keychain service of the minted tokens (`infra::trackers` keeps the Linear key there too).
@@ -10,7 +12,7 @@ const SERVICE: &str = "codehead";
 const TOKEN_FRESH: Duration = Duration::from_hours(24 * 330);
 
 /// A stored token and when it was minted (unix seconds; 0: unknown, pasted).
-#[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(super) struct Stored {
     pub token: String,
     #[serde(default)]
@@ -40,9 +42,19 @@ fn now() -> u64 {
         .map_or(0, |since| since.as_secs())
 }
 
-fn entry(harness: &str) -> Result<keyring::Entry, String> {
-    keyring::Entry::new(SERVICE, &format!("login/{harness}"))
-        .map_err(|error| format!("keychain {SERVICE}/login/{harness}: {error}"))
+/// The tokens this process read: 1 keychain read per harness and process (a spawn asks twice).
+static READ: std::sync::Mutex<Vec<(String, Stored)>> = std::sync::Mutex::new(Vec::new());
+
+fn remember(harness: &str, stored: Option<&Stored>) {
+    let Ok(mut read) = READ.lock() else {
+        return;
+    };
+
+    read.retain(|(name, _)| name != harness);
+
+    if let Some(stored) = stored {
+        read.push((harness.to_string(), stored.clone()));
+    }
 }
 
 fn stored(harness: &str) -> Option<Stored> {
@@ -50,11 +62,21 @@ fn stored(harness: &str) -> Option<Stored> {
         return None;
     }
 
-    entry(harness)
-        .ok()?
-        .get_password()
-        .ok()
-        .and_then(|text| Stored::parse(&text))
+    let known = READ.lock().ok().and_then(|read| {
+        read.iter()
+            .find(|(name, _)| name == harness)
+            .map(|(_, stored)| stored.clone())
+    });
+
+    if known.is_some() {
+        return known;
+    }
+
+    let stored = keychain::read(SERVICE, &format!("login/{harness}")).and_then(|text| Stored::parse(&text))?;
+
+    remember(harness, Some(&stored));
+
+    Some(stored)
 }
 
 /// HARNESS's minted token.
@@ -62,29 +84,55 @@ pub(super) fn token(harness: &str) -> Option<String> {
     stored(harness).map(|stored| stored.token)
 }
 
-/// HARNESS has a token minted less than `TOKEN_FRESH` ago.
+/// When HARNESS's token was minted, outside the keychain: codehead's start asks `fresh` with
+/// 0 keychain read.
+fn minted_file(harness: &str) -> std::path::PathBuf {
+    crate::engine::data_dir().join(format!("login-minted-{harness}"))
+}
+
+/// HARNESS has a token minted less than `TOKEN_FRESH` ago. 0 minted file (a token of an older
+/// codehead): the keychain says, once.
 pub(super) fn fresh(harness: &str) -> bool {
-    stored(harness).is_some_and(|stored| stored.fresh(now()))
+    let minted = std::fs::read_to_string(minted_file(harness))
+        .ok()
+        .and_then(|text| text.trim().parse::<u64>().ok());
+
+    if let Some(minted) = minted {
+        return minted > 0 && now().saturating_sub(minted) < TOKEN_FRESH.as_secs();
+    }
+
+    let Some(stored) = stored(harness) else {
+        return false;
+    };
+
+    let _ = std::fs::write(minted_file(harness), stored.minted.to_string());
+
+    stored.fresh(now())
 }
 
 /// TOKEN of HARNESS into the keychain, minted now.
 pub(super) fn save(harness: &str, token: &str) -> Result<(), String> {
-    let value = serde_json::to_string(&Stored {
+    let stored = Stored {
         token: token.trim().to_string(),
         minted: now(),
-    })
-    .map_err(|error| error.to_string())?;
+    };
+    let value = serde_json::to_string(&stored).map_err(|error| error.to_string())?;
 
-    entry(harness)?
-        .set_password(&value)
-        .map_err(|error| format!("keychain {SERVICE}/login/{harness}: {error}"))
+    keychain::write(SERVICE, &format!("login/{harness}"), &value)?;
+    remember(harness, Some(&stored));
+
+    let _ = std::fs::write(minted_file(harness), stored.minted.to_string());
+
+    Ok(())
 }
 
 /// HARNESS's minted token gone.
 pub(super) fn remove(harness: &str) -> Result<(), String> {
-    entry(harness)?
-        .delete_credential()
-        .map_err(|error| format!("keychain {SERVICE}/login/{harness}: {error}"))
+    remember(harness, None);
+
+    let _ = std::fs::remove_file(minted_file(harness));
+
+    keychain::delete(SERVICE, &format!("login/{harness}"))
 }
 
 /// A harness's own keyring item (SERVICE, ACCOUNT), a JSON map of secrets: (variable, value)
@@ -94,8 +142,7 @@ pub(super) fn foreign(service: &str, account: &str) -> Vec<(String, String)> {
         return Vec::new();
     }
 
-    keyring::Entry::new(service, account)
-        .and_then(|entry| entry.get_password())
+    keychain::read(service, account)
         .map(|text| secrets(&text))
         .unwrap_or_default()
 }

@@ -267,6 +267,10 @@ fn monitor_bar_click_opens_details_and_escape_closes_without_navigation() {
 fn d_ends_the_selected_watch_and_its_process() {
     use ratatui::crossterm::event::KeyModifiers;
 
+    if crate::infra::sandbox::skip_nested("the process list") {
+        return;
+    }
+
     // a real process whose command line holds the watch command
     let tag = format!(
         "codehead-monitor-end-{}-{}",

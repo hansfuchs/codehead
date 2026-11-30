@@ -309,6 +309,13 @@ fn settings_tab_entry_keeps_paths_unfocused() {
     let mut app = test_app();
     let config = format!("notes = {:?}\n", format!("{}/infra/", app.cfg.cwd.display()));
 
+    // the dropdown opens at the path's last name: a path wider than the field (a long $TMPDIR,
+    // an agent's own in a sandbox) has that name out of sight
+    if config.len() > 70 {
+        crate::infra::sandbox::skip_unsandboxed("a notes path under this $TMPDIR is wider than the field");
+        return;
+    }
+
     std::fs::write(&app.settings_path, &config).unwrap();
 
     app.switch_tab(Tab::Agents);
@@ -316,7 +323,7 @@ fn settings_tab_entry_keeps_paths_unfocused() {
 
     assert!(app.tab == Tab::Settings && app.tabs_focus);
 
-    let screen = dump(&mut app, 100, 36);
+    let screen = dump(&mut app, 240, 36);
 
     assert!(!screen.contains("deploy.md"), "{screen}");
 
@@ -333,12 +340,12 @@ fn settings_tab_entry_keeps_paths_unfocused() {
 
     assert!(!app.tabs_focus);
 
-    let screen = dump(&mut app, 100, 36);
+    let screen = dump(&mut app, 240, 36);
 
     assert!(!screen.contains("deploy.md"), "{screen}");
 
     key(&mut app, KeyCode::End, KeyModifiers::NONE);
-    let screen = dump(&mut app, 100, 36);
+    let screen = dump(&mut app, 240, 36);
 
     assert!(screen.contains("deploy.md"), "{screen}");
 
@@ -348,7 +355,7 @@ fn settings_tab_entry_keeps_paths_unfocused() {
 
     assert!(app.tab == Tab::Settings && app.tabs_focus);
 
-    let screen = dump(&mut app, 100, 36);
+    let screen = dump(&mut app, 240, 36);
 
     assert!(!screen.contains("deploy.md"), "{screen}");
 

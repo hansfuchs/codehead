@@ -338,7 +338,9 @@ fn outside_of_a_git_repo_the_repo_row_stays_in_the_field_order() {
 
     assert!(app.compose.field == Field::Agents);
 
-    let text = dump(&mut app, 120, 40);
+    // a short dir: the hint after it stays on the row, however long this run's $TMPDIR
+    app.cfg.cwd = "/work".into();
+    let text = dump(&mut app, 240, 40);
 
     assert!(
         text.contains("0 git repo") && text.contains("enter: pick a repo"),

@@ -7,6 +7,10 @@ use std::os::unix::fs::OpenOptionsExt;
 /// read spins on it. A pipe: no tty.
 #[test]
 fn tty_gone_on_hang_up_and_on_no_tty() {
+    if crate::infra::sandbox::skip_nested("a pty") {
+        return;
+    }
+
     let (master, slave_file) = pseudo_terminal();
     let slave = slave_file.as_raw_fd();
 

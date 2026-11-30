@@ -22,6 +22,10 @@ fn echo_once(mut conn: impl Read + Write) {
 /// Inside: a connection to a port's socket reaches the server on localhost:PORT.
 #[test]
 fn a_socket_inside_reaches_the_local_port() {
+    if crate::infra::sandbox::skip_nested("loopback sockets") {
+        return;
+    }
+
     let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = server.local_addr().unwrap().port();
     let dir = crate::infra::fixture::temp_dir("publish-inside");

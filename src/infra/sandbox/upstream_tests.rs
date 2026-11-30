@@ -36,6 +36,10 @@ fn base64_pads_short_groups() {
 /// The tunnel: `CONNECT host:port` to the upstream, its 200 → the stream; a 407 → Err.
 #[test]
 fn open_tunnels_through_the_upstream() {
+    if crate::infra::sandbox::skip_nested("loopback sockets") {
+        return;
+    }
+
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
 

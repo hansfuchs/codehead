@@ -92,6 +92,10 @@ fn status_line(stream: &TcpStream) -> String {
 
 #[test]
 fn the_proxy_tunnels_to_an_allowed_host_and_refuses_the_rest() {
+    if crate::infra::sandbox::skip_nested("loopback sockets") {
+        return;
+    }
+
     let upstream = echo_server();
     let allowed = serve_tcp(Allowlist::new(["127.0.0.1".to_string()])).unwrap();
     let strict = serve_tcp(Allowlist::new(["crates.io".to_string()])).unwrap();
@@ -113,6 +117,10 @@ fn the_proxy_tunnels_to_an_allowed_host_and_refuses_the_rest() {
 /// Every public host, but this machine's: loopback only by name (the owner's local database).
 #[test]
 fn a_public_list_refuses_this_machine_unless_named() {
+    if crate::infra::sandbox::skip_nested("loopback sockets") {
+        return;
+    }
+
     let open = serve_tcp(Allowlist::public(Vec::new())).unwrap();
     let named = serve_tcp(Allowlist::public(["127.0.0.1".to_string()])).unwrap();
 

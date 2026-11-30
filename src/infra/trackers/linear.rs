@@ -24,9 +24,8 @@ pub(crate) fn key() -> Result<String, String> {
         return Ok(key.trim().to_string());
     }
 
-    keyring::Entry::new("codehead", "linear")
-        .and_then(|entry| entry.get_password())
-        .map_err(|_| "Linear: 0 API key ($LINEAR_API_KEY or keychain codehead/linear)".to_string())
+    crate::infra::keychain::read("codehead", "linear")
+        .ok_or_else(|| "Linear: 0 API key ($LINEAR_API_KEY or keychain codehead/linear)".to_string())
 }
 
 /// The key is set: the env var or the keychain (0 keychain calls in tests).
@@ -40,9 +39,7 @@ pub(crate) fn store_key(key: &str) -> Result<(), String> {
         return Err("keychain: 0 calls in tests".into());
     }
 
-    keyring::Entry::new("codehead", "linear")
-        .and_then(|entry| entry.set_password(key.trim()))
-        .map_err(|error| format!("keychain codehead/linear: {error}"))
+    crate::infra::keychain::write("codehead", "linear", key.trim())
 }
 
 /// QUERY with VARIABLES: the response's `data`. Err: the call failed or GraphQL errors.

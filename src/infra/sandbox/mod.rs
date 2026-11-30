@@ -375,6 +375,28 @@ pub(crate) fn skip_unsandboxed(why: &str) {
     }
 }
 
+/// A test that needs WHAT skips inside a macOS sandbox (an agent's check run), which forbids
+/// it: a sandbox of its own, loopback sockets, a pty, the process list. True: skipped.
+#[cfg(test)]
+pub(crate) fn skip_nested(what: &str) -> bool {
+    static NESTED: OnceLock<bool> = OnceLock::new();
+
+    // asked of the OS, not of `MARK`: `.cargo/config.toml` empties it for every test. A
+    // sandboxed process may not start a sandbox of its own
+    let nested = *NESTED.get_or_init(|| {
+        Command::new("/usr/bin/sandbox-exec")
+            .args(["-p", "(version 1)(allow default)", "/usr/bin/true"])
+            .output()
+            .is_ok_and(|output| String::from_utf8_lossy(&output.stderr).contains("sandbox_apply:"))
+    });
+
+    if nested {
+        skip_unsandboxed(&format!("{what}: 0 inside a sandbox"));
+    }
+
+    nested
+}
+
 #[cfg(test)]
 #[path = "sandbox_tests.rs"]
 mod tests;

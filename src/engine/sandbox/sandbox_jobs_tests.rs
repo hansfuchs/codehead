@@ -88,10 +88,12 @@ fn run_in(policy: &Policy, dir: &Path, line: &str) -> Option<bool> {
     let mut command = crate::infra::sandbox::command(&backend, policy, "sh", dir, &exe);
     let output = command.arg("-c").arg(line).current_dir(dir).output().ok()?;
 
-    // bwrap there but unable to start (a sandbox around this test run): 0 proof here
-    if String::from_utf8_lossy(&output.stderr).contains("bwrap:") {
+    // the sandbox there but unable to start (a sandbox around this test run): 0 proof here
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    if stderr.contains("bwrap:") || stderr.contains("sandbox_apply:") {
         crate::infra::sandbox::skip_unsandboxed(&format!(
-            "bwrap does not start here: {}",
+            "the sandbox does not start here: {}",
             String::from_utf8_lossy(&output.stderr).trim()
         ));
         return None;

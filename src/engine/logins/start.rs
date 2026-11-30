@@ -36,18 +36,22 @@ fn due(login: &Login) -> bool {
         crate::engine::harnesses::get(login.harness).is_some_and(|harness| crate::infra::paths::on_path(harness.bin));
     let sandboxed = crate::infra::config::sandbox().tier != "off" && crate::infra::sandbox::backend().is_ok();
 
-    let lacking = match &login.source {
-        Source::Mint { .. } => !store::fresh(login.harness),
-        Source::FileStore { .. } => !signed_in(login),
-        Source::Borrow(_) | Source::Keyring { .. } => false,
-    };
-
-    lacking
-        && login.hidden_on.contains(&std::env::consts::OS)
+    let asked = login.hidden_on.contains(&std::env::consts::OS)
         && installed
         && sandboxed
         && !env_set(&variable(login))
-        && !skipped_lately(login.harness)
+        && !skipped_lately(login.harness);
+
+    // last: `fresh` reads the keychain where a token of an older codehead has 0 minted file
+    if !asked {
+        return false;
+    }
+
+    match &login.source {
+        Source::Mint { .. } => !store::fresh(login.harness),
+        Source::FileStore { .. } => !signed_in(login),
+        Source::Borrow(_) | Source::Keyring { .. } => false,
+    }
 }
 
 /// At codehead's start, on a terminal: the step of each harness that is due (`due`). A failed
