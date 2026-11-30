@@ -521,57 +521,6 @@ fn the_hooks_dir_host_git_runs_is_read_only() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The scripts Claude Code's settings run (status line, hooks): read only like the settings.
-#[test]
-fn scripts_the_claude_settings_run_are_read_only() {
-    let home = crate::infra::fixture::temp_dir("claude-scripts");
-    let settings = home.join("settings.json");
-
-    std::fs::write(home.join("status.sh"), "").unwrap();
-    std::fs::write(home.join("hook.sh"), "").unwrap();
-    std::fs::write(
-        &settings,
-        r#"{"statusLine":{"command":"~/status.sh"},"hooks":{"Stop":[{"hooks":[{"command":"bash \"$HOME/hook.sh\" --x"}]}]}}"#,
-    )
-    .unwrap();
-
-    let scripts = super::claude_scripts(&settings, &home);
-
-    assert_eq!(scripts, [home.join("hook.sh"), home.join("status.sh")]);
-
-    let _ = std::fs::remove_dir_all(&home);
-}
-
-/// The owner's sockets and key files in $HOME: hidden; the same in a checkout: kept.
-#[test]
-fn home_keys_and_sockets_are_hidden_but_the_checkouts_own() {
-    let home = crate::infra::fixture::temp_dir("home-secrets");
-    let checkout = home.join("projects/app");
-
-    std::fs::create_dir_all(home.join(".tool")).unwrap();
-    std::fs::create_dir_all(&checkout).unwrap();
-    std::fs::write(home.join("HF.pfx"), "").unwrap();
-    std::fs::write(home.join(".tool/session"), "").unwrap();
-    std::fs::write(home.join(".tool/notes.txt"), "").unwrap();
-    std::fs::write(checkout.join("test.pem"), "").unwrap();
-    let _server = std::os::unix::net::UnixListener::bind(home.join(".tool/ipc.sock")).unwrap();
-
-    let mut hidden = super::super::home::home_secrets(&home, std::slice::from_ref(&checkout));
-
-    hidden.sort();
-
-    assert_eq!(
-        hidden,
-        [
-            home.join(".tool/ipc.sock"),
-            home.join(".tool/session"),
-            home.join("HF.pfx")
-        ]
-    );
-
-    let _ = std::fs::remove_dir_all(&home);
-}
-
 /// A main checkout with the default hooks dir: `.git` itself stays written (the index, objects),
 /// its hooks dir read only.
 #[test]

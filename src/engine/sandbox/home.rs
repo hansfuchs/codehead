@@ -11,6 +11,11 @@ const SCAN_SKIPS: [&str; 3] = [".git", "node_modules", "target"];
 /// Dirs of $HOME the secret scan skips (besides `CACHES` and `SECRETS`): toolchains.
 const HOME_SKIPS: [&str; 3] = [".cache", ".rustup", "go"];
 
+/// Extensions of data files: a login-named file with one of these (or none) holds a login.
+const DATA_EXTENSIONS: [&str; 15] = [
+    "json", "yaml", "yml", "toml", "ini", "conf", "cfg", "txt", "xml", "plist", "db", "sqlite", "enc", "gpg", "asc",
+];
+
 /// How old a $HOME scan may be before a new one starts (in the background).
 const SCAN_FRESH: std::time::Duration = std::time::Duration::from_secs(60);
 
@@ -112,11 +117,20 @@ fn secret_name(path: &Path) -> bool {
         .extension()
         .map_or_default(|extension| extension.to_string_lossy().to_lowercase());
     let key_file = ["pem", "key", "pfx", "p12", "jks", "keystore", "ppk", "ovpn"].contains(&extension.as_str());
-    let ssh_key = name.starts_with("id_") && extension != "pub";
+    let ssh_key = name.starts_with("id_") && extension.is_empty();
 
     // `.env`, `.env.production`, `.env.keys`: never `.env.example`
     let env = name.starts_with(".env") && !["example", "sample", "template"].contains(&extension.as_str());
-    let login = name.contains("secret") || name.contains("oauth") || name.ends_with("token");
+
+    // a login is data (`client_secret_….json`, `credentials`, `github-token`), never source
+    // code: `oauth.ts`, `token.go` in 10 worktrees once hid 26k files, the Seatbelt profile
+    // went past ARG_MAX and every spawn failed (E2BIG)
+    let data = extension.is_empty() || DATA_EXTENSIONS.contains(&extension.as_str());
+    let login = data
+        && (name.contains("secret")
+            || name.contains("oauth")
+            || name.ends_with("token")
+            || name.starts_with("credentials"));
 
     // public: CA bundles (`certifi/cacert.pem`), media named like a secret (`Secret.mp4`)
     let public = ["cacert", "ca-bundle", "ca-certificates"]
@@ -124,7 +138,7 @@ fn secret_name(path: &Path) -> bool {
         .any(|bundle| name.starts_with(bundle))
         || ["mp4", "mkv", "mp3", "flac", "jpg", "png", "webm"].contains(&extension.as_str());
 
-    !public && (key_file || ssh_key || env || login || name.starts_with("credentials") || name == "session")
+    !public && (key_file || ssh_key || env || login || name == "session")
 }
 
 /// The scripts Claude Code's SETTINGS run (its status line, its hooks): a protected
@@ -196,3 +210,7 @@ pub(super) fn ensure_caches(home: &Path) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "sandbox_home_tests.rs"]
+mod tests;
