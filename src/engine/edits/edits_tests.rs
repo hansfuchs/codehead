@@ -186,3 +186,20 @@ fn whitespace_only_edits_make_no_note() {
 
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn changed_paths_lists_the_files_between_2_trees() {
+    let dir = repo("paths");
+    let t0 = tree(&dir).unwrap();
+
+    sh(&dir, "mkdir -p src && echo hi > 'src/a b.rs' && rm x.txt");
+    let t1 = tree(&dir).unwrap();
+
+    let changed = changed_paths(&dir, &t0, &t1);
+    let same = changed_paths(&dir, &t1, &t1);
+
+    assert_eq!(changed, ["src/a b.rs", "x.txt"]);
+    assert_eq!(same, Vec::<String>::new());
+
+    let _ = std::fs::remove_dir_all(dir);
+}

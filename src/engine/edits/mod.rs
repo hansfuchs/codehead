@@ -69,6 +69,11 @@ pub(crate) struct State {
     /// The last agent turn that changed files (`undo`): kept when the log drops it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     last_turn: Option<Change>,
+    /// Files the agents' turns changed, from the repo's top dir → the end of the last such turn
+    /// (unix ms): the landed check of a thread on main, the split of a ship. None: 0 turn ended
+    /// since codehead keeps this record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    paths: Option<BTreeMap<String, u64>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -180,10 +185,40 @@ pub(crate) fn turn_end(id: &str, dir: &Path, agent: &str, all_idle: bool) {
 
     let Some(end) = tree(dir) else { return };
     let mut state = load(id);
+    let changed = state
+        .start
+        .get(agent)
+        .map_or_default(|start| changed_paths(dir, start, &end));
+    let ended = now_ms();
 
-    state.end(end, now_ms(), agent, all_idle);
+    state
+        .paths
+        .get_or_insert_default()
+        .extend(changed.into_iter().map(|path| (path, ended)));
+    state.end(end, ended, agent, all_idle);
     trim(&mut state);
     save(id, &state);
+}
+
+/// Files the agents of thread ID changed in their turns, from the repo's top dir → the end of
+/// the last such turn (unix ms). None: 0 record (edits off, or 0 turn ended since codehead keeps
+/// it). A shared checkout: a turn's files include what others changed in its time.
+pub(crate) fn own_paths(id: &str) -> Option<BTreeMap<String, u64>> {
+    load(id).paths
+}
+
+/// Files that differ between trees FROM and TO (git in DIR), from the repo's top dir.
+fn changed_paths(dir: &Path, from: &str, to: &str) -> Vec<String> {
+    if from == to {
+        return Vec::new();
+    }
+
+    git(dir, &["diff", "--name-only", "--no-renames", "-z", from, to], None)
+        .unwrap_or_default()
+        .split('\0')
+        .filter(|path| !path.is_empty())
+        .map(String::from)
+        .collect()
 }
 
 /// The last agent turn of thread ID that changed files: (agent, tree before, tree after).

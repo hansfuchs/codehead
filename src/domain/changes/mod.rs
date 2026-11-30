@@ -240,6 +240,7 @@ mod operations;
 pub(crate) use operations::*;
 
 mod commit_hooks;
+pub(crate) use commit_hooks::commit;
 
 mod prompts;
 pub(crate) use prompts::*;

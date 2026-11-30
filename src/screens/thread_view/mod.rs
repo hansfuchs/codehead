@@ -252,7 +252,7 @@ enum Msg {
     Toast(String),
     /// The poll of the thread's tracker issue (status back, new comments).
     Issue(Box<crate::domain::issues::Poll>),
-    /// `> ship` prepared the commit (checks, staging, message) or failed.
+    /// commit thread / all prepared the commit (checks, staging, message) or failed.
     Shipped(Result<crate::domain::ship::Prepared, String>),
 }
 
@@ -374,7 +374,7 @@ struct View {
     limit_offer: Option<(String, String)>,
     /// The last poll of the chain's tracker issue: its unsent comments (the ctrl+. menu sends or dismisses them).
     issue: Option<crate::domain::issues::Poll>,
-    /// `> ship`: its row above the prompt (what runs, its output, how it ended).
+    /// commit thread / all: its row above the prompt (what runs, its output, how it ended).
     ship_row: crate::features::activity_rows::ship::ShipRow,
     started: Instant,
     keys: KeyTimes,

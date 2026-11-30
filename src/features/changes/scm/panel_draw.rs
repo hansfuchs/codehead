@@ -210,7 +210,7 @@ fn poll_draft(view: &mut View) {
         }
     }
 
-    // a `> ship` drafted the message while this view was away (or closed): it takes it now
+    // a commit thread / all drafted the message while this view was away (or closed): it takes it now
     if view.scm.msg.text().trim().is_empty()
         && let Some(message) = crate::domain::ship_status::take_message(&view.id)
     {
@@ -218,7 +218,7 @@ fn poll_draft(view: &mut View) {
     }
 }
 
-/// The commit box's title: a `> ship` on its way (its step, its seconds), a draft, the count.
+/// The commit box's title: a commit thread / all on its way (its step, its seconds), a draft, the count.
 fn commit_title(view: &View) -> String {
     if let Some(status) = crate::domain::ship_status::get(&view.id).filter(crate::domain::ship_status::Status::running)
     {

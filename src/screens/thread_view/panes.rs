@@ -256,6 +256,7 @@ impl View {
                 self.stream.dirty = true;
             }
             crate::features::changes::Act::ToggleSplit => self.toggle_split(),
+            crate::features::changes::Act::Commit(scope) => self.ship(scope),
             // the ship section's agent steps: a sub-thread (the lead), this thread waits
             crate::features::changes::Act::Sub(task) => {
                 self.stream.back = 0;

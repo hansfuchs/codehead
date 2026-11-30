@@ -79,7 +79,7 @@ impl View {
         self.scm.msg_focus = false;
     }
 
-    /// `> ship`: MESSAGE in the commit box (an owner's own text stays), the keys on it, the
+    /// commit thread / all: MESSAGE in the commit box (an owner's own text stays), the keys on it, the
     /// staged files read again.
     pub(crate) fn ship_message(&mut self, message: &str) {
         self.focus_panel(true);

@@ -88,7 +88,7 @@ fn key_command(command: &mut Command, key: KeyEvent, input: &mut TextArea) -> bo
         }
         KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown if plain => {}
         KeyCode::Tab | KeyCode::Enter if plain => super::activate(input, at, &query, command),
-        // the send key on a command that runs at once (`>ship`): it runs, 0 message
+        // the send key on a command that runs at once (`>undo`): it runs, 0 message
         KeyCode::Enter if send_key(key) && depth == 0 && runs_at_once(command, &query) => {
             super::activate(input, at, &query, command);
         }

@@ -1,6 +1,6 @@
 use super::{
     ACTIONS, Action, BRANCH, COMMANDS, COMPACT, Command, ControlFlow, HANDOFF, ISSUE, KINDS, Kind, Level, Pos, RELOAD,
-    SHIP, STARTS, TASKS, TOKENS, TextArea, UNDO, UnicodeWidthStr,
+    STARTS, TASKS, TOKENS, TextArea, UNDO, UnicodeWidthStr,
 };
 
 pub(super) fn reset(command: &mut Command) {
@@ -187,7 +187,6 @@ fn action_of(i: usize) -> Action {
         RELOAD => Action::Reload,
         TOKENS => Action::Tokens,
         COMPACT => Action::Compact,
-        SHIP => Action::Ship,
         UNDO => Action::Undo,
         ISSUE => Action::Issue,
         super::PROJECTS => Action::Projects,

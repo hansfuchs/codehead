@@ -76,7 +76,6 @@ fn prompt_command(view: &mut View) -> bool {
         Some(crate::features::prompt_input::command::Action::Flow) => prompt_flow(view),
         Some(crate::features::prompt_input::command::Action::Tokens) => view.token_report(),
         Some(crate::features::prompt_input::command::Action::Compact) => view.compact_sessions(),
-        Some(crate::features::prompt_input::command::Action::Ship) => view.ship(),
         Some(crate::features::prompt_input::command::Action::Undo) => view.undo_turn(),
         Some(
             crate::features::prompt_input::command::Action::Issue

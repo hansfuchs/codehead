@@ -22,6 +22,9 @@ pub(super) enum Modal {
 /// A step of the ship section.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Ship {
+    /// codehead commits (checks, a side-model message; 0 agent turns): the thread's files / every
+    /// change, 1 commit per thread that wrote some.
+    Commit(crate::domain::ship::Scope),
     Push,
     /// Push up to the newest picked commit (a question lists the commits first).
     PushTo,
@@ -55,9 +58,11 @@ pub(super) enum ShipGroup {
 
 impl Ship {
     /// The step's letter in the panel's `ctrl+.` menu (`p`: push), apart from the row actions'
-    /// keys there (`m`, `r`, `e`, `s`, `z`, `v`, `d`).
+    /// keys there (`m`, `r`, `e`, `s`, `z`, `v`, `d`) and the cursor keys (`j`, `k`).
     pub(super) fn key(self) -> &'static str {
         match self {
+            Ship::Commit(crate::domain::ship::Scope::Thread) => "w",
+            Ship::Commit(crate::domain::ship::Scope::All) => "W",
             Ship::Push => "p",
             Ship::PushTo => "t",
             Ship::Update => "b",
@@ -78,7 +83,7 @@ impl Ship {
     pub(super) fn group(self) -> ShipGroup {
         match self {
             Ship::Full => ShipGroup::Ship,
-            Ship::Push | Ship::PushTo | Ship::Update => ShipGroup::Git,
+            Ship::Commit(_) | Ship::Push | Ship::PushTo | Ship::Update => ShipGroup::Git,
             Ship::OpenPr | Ship::AgentPr { .. } | Ship::PrDesc | Ship::PrRebase | Ship::Merge | Ship::CiLog => {
                 ShipGroup::Pr
             }

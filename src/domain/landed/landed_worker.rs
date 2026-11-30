@@ -1,8 +1,8 @@
 use super::{
     ARCHIVE_FIRST, ARCHIVE_MS, Arc, BATCHES, Co, DAY_MS, Duration, FETCH_EVERY, HashMap, HashSet, IDLE_AT, In, Instant,
-    LANDS, Land, MainRead, Ordering, Path, PathBuf, READ_US, Receiver, RecvTimeoutError, Refs, Seen, Topic, Worker,
-    bus, cache_path, canon, dirty_count, fetch, git, idle_kind, prs_of, refs, set, set_checkouts, store, task_branch,
-    thread, unset, with_prs, worst,
+    LANDS, Land, MainRead, MainThread, Ordering, Path, PathBuf, READ_US, Receiver, RecvTimeoutError, Refs, Seen, Topic,
+    Worker, bus, cache_path, canon, dirty_count, fetch, git, idle_kind, prs_of, refs, set, set_checkouts, store,
+    task_branch, thread, unset, with_prs, worst,
 };
 
 impl Worker {
@@ -16,6 +16,7 @@ impl Worker {
             fetched: HashMap::new(),
             fetching: Arc::default(),
             archive_at: Instant::now() + ARCHIVE_FIRST,
+            committed: std::cell::RefCell::default(),
         }
     }
     /// Every thread once: open ones first (the cache is on screen meanwhile).
@@ -267,7 +268,7 @@ fn read_co(dir: &str, full: bool, worker: &mut Worker) {
         if co.branch.is_some() {
             co.dirty = dirty_count(path);
         } else if co.plain == Land::Main {
-            co.main.dirty = super::landed_main::dirty_times(&co.top);
+            co.main.dirty = super::landed_main::dirty_files(&co.top);
         }
 
         return;
@@ -338,7 +339,7 @@ fn checkout_lands(id: &str, worker: &Worker) -> Vec<(String, Land)> {
             let co = worker.cos.get(&dir)?;
 
             let land = match &co.branch {
-                None => plain_land(co, id, thread),
+                None => plain_land(co, id, thread, worker),
                 Some(_) if co.dirty > 0 => Land::Dirty(co.dirty),
                 Some(branch) => with_prs(&co.refs, branch, &prs),
             };
@@ -349,7 +350,7 @@ fn checkout_lands(id: &str, worker: &Worker) -> Vec<(String, Land)> {
 }
 
 /// The state of thread ID on checkout CO with 0 task branch: 0 code; on main, or landed there.
-fn plain_land(co: &Co, id: &str, thread: &store::Thread) -> Land {
+fn plain_land(co: &Co, id: &str, thread: &store::Thread, worker: &Worker) -> Land {
     if co.plain != Land::Main {
         return co.plain.clone();
     }
@@ -357,8 +358,38 @@ fn plain_land(co: &Co, id: &str, thread: &store::Thread) -> Land {
     let activity = crate::domain::thread_card::last_item(id)
         .unwrap_or(0)
         .max(thread.updated);
+    let own: Option<std::collections::BTreeSet<String>> =
+        crate::engine::edits::own_paths(id).map(|paths| paths.into_keys().collect());
+    let on_main = MainThread {
+        created: thread.created,
+        activity,
+        own: own.as_ref(),
+    };
 
-    co.main.land(thread.created, activity)
+    co.main
+        .land(&on_main, || committed_files(co, id, thread.created, worker))
+}
+
+/// The files of the commits on CO's HEAD since thread ID's start at CREATED: read once per HEAD.
+fn committed_files(co: &Co, id: &str, created: u64, worker: &Worker) -> HashSet<String> {
+    let mut cache = worker.committed.borrow_mut();
+
+    if let Some((oid, files)) = cache.get(id)
+        && *oid == co.main.oid
+    {
+        return files.clone();
+    }
+
+    let files = super::landed_main::committed_since(&co.top, created);
+
+    // 1 entry per thread on main: only the size needs a cap
+    if cache.len() > 4096 {
+        cache.clear();
+    }
+
+    cache.insert(id.to_string(), (co.main.oid.clone(), files.clone()));
+
+    files
 }
 
 /// Fetch each repo of the threads whose last fetch is older than `FETCH_EVERY` (1 at a time per

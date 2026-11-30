@@ -38,7 +38,7 @@ fn the_row_shows_the_check_and_opens_its_output() {
     let drawn = rows(&mut row, 1);
 
     assert!(
-        drawn[0].starts_with("◐ ship: `just check` runs · 0s · Compiling codehead"),
+        drawn[0].starts_with("◐ commit: `just check` runs · 0s · Compiling codehead"),
         "{drawn:?}"
     );
 
@@ -66,7 +66,7 @@ fn a_broken_ship_stays_until_d() {
     let drawn = rows(&mut row, 1);
 
     assert!(
-        drawn[0].starts_with("✗ ship: message draft failed: commit: off"),
+        drawn[0].starts_with("✗ commit: message draft failed: commit: off"),
         "{drawn:?}"
     );
 

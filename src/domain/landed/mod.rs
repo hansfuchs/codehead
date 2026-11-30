@@ -56,6 +56,15 @@ fn idle_kind(land: Option<&Land>, done: bool) -> bool {
     }
 }
 
+/// The uncommitted / untracked files of the checkout with top dir TOP, from TOP (0: a nested
+/// repo, a temp file).
+pub(crate) fn uncommitted(top: &Path) -> Vec<String> {
+    landed_main::dirty_files(top)
+        .into_iter()
+        .map(|(path, _)| path)
+        .collect()
+}
+
 /// Days left until the auto-archive of a stale thread (last ACTIVITY, unix ms) at NOW.
 pub(crate) fn archive_in_days(activity: u64, now: u64) -> u64 {
     (activity + ARCHIVE_MS).saturating_sub(now).div_ceil(DAY_MS)
@@ -449,6 +458,8 @@ struct Worker {
     fetching: Arc<Mutex<HashSet<PathBuf>>>,
     /// The next auto-archive check.
     archive_at: Instant,
+    /// Thread on main → HEAD's id at the read, the files of the commits since its start.
+    committed: std::cell::RefCell<HashMap<String, (String, HashSet<String>)>>,
 }
 
 /// The 1st auto-archive check after the start: notify's 1st pass has the done notes.
@@ -462,6 +473,6 @@ mod landed_repository;
 pub(crate) use landed_repository::*;
 
 mod landed_main;
-use landed_main::MainRead;
+use landed_main::{MainRead, MainThread};
 
 mod landed_worker;

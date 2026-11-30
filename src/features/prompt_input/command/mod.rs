@@ -51,8 +51,6 @@ pub(crate) enum Action {
     /// The agents' contexts compacted (the harness's own compaction, else a fresh session with a
     /// summary).
     Compact,
-    /// codehead commits: checks, a side-model message, the commit; 0 agent turns.
-    Ship,
     /// The files back as before the agents' last turn that changed them (`engine::undo`).
     Undo,
     /// The issue picker of the repo's tracker (task screen).
@@ -79,19 +77,18 @@ const FLOW: usize = 5;
 const SUB: usize = 6;
 const TOKENS: usize = 7;
 const COMPACT: usize = 8;
-const SHIP: usize = 9;
-const SPLIT: usize = 10;
-const UNDO: usize = 11;
-const ISSUE: usize = 12;
-const PROJECTS: usize = 13;
+const SPLIT: usize = 9;
+const UNDO: usize = 10;
+const ISSUE: usize = 11;
+const PROJECTS: usize = 12;
 /// Commands that run at once (the `>text` goes): only in a thread.
-const ACTIONS: [usize; 8] = [BRANCH, HANDOFF, RELOAD, FLOW, TOKENS, COMPACT, SHIP, UNDO];
+const ACTIONS: [usize; 7] = [BRANCH, HANDOFF, RELOAD, FLOW, TOKENS, COMPACT, UNDO];
 /// Commands that run at once: only on the task screen (0 thread).
 const STARTS: [usize; 2] = [ISSUE, PROJECTS];
 /// Commands whose text stays: a task follows (`>sub task`, `>split task`).
 const TASKS: [usize; 2] = [SUB, SPLIT];
 /// 1st level: name, what it does.
-const COMMANDS: [(&str, &str); 14] = [
+const COMMANDS: [(&str, &str); 13] = [
     ("mention", "path · name · url"),
     ("branch", "copy of this thread"),
     ("skills", "of the harnesses"),
@@ -101,7 +98,6 @@ const COMMANDS: [(&str, &str); 14] = [
     ("sub", "sub-thread: 0 history, same checkout, reports here"),
     ("tokens", "where this thread's tokens go"),
     ("compact", "shrink the agents' contexts, the thread stays"),
-    ("ship", "commit: checks, message from the log, 0 agent turns"),
     ("split", "read-only workers explore, the agent writes"),
     ("undo", "files back as before the agents' last turn"),
     ("issue", "task from an issue"),

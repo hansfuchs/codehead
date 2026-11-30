@@ -88,7 +88,7 @@ pub(super) const SPECS: [Spec; 46] = [
     spec(
         "commit",
         "commit drafts",
-        "commit messages of > ship and the changes view · <harness>[:<model>], api:<endpoint>:<model> (ollama, lmstudio, vllm, llamacpp or a URL), an agent, off · empty: the default agent's harness, cheapest model",
+        "commit messages of the changes view (commit thread, commit all, the commit box) · <harness>[:<model>], api:<endpoint>:<model> (ollama, lmstudio, vllm, llamacpp or a URL), an agent, off · empty: the default agent's harness, cheapest model",
         "CODEHEAD_COMMIT",
     ),
     spec(

@@ -42,6 +42,8 @@ pub(crate) mod owner_time;
 
 pub(crate) mod ship;
 
+pub(crate) mod ship_split;
+
 pub(crate) mod ship_status;
 
 pub(crate) mod workers;

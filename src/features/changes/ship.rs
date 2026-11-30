@@ -95,6 +95,24 @@ fn existing_pull_request_rows(
     }
 }
 
+/// The commit steps: codehead's checks + message; the owner commits (ctrl+⏎ in the commit box).
+fn commit_rows(row: impl Fn(Ship, String, String, bool) -> ShipRow, changes: &super::Changes, rows: &mut Vec<ShipRow>) {
+    let files = changes.files.len();
+
+    rows.push(row(
+        Ship::Commit(crate::domain::ship::Scope::Thread),
+        "commit thread".into(),
+        format!("this thread's files of {files} · checks, message"),
+        false,
+    ));
+    rows.push(row(
+        Ship::Commit(crate::domain::ship::Scope::All),
+        "commit all".into(),
+        format!("{files} files · 1 commit per thread"),
+        true,
+    ));
+}
+
 fn new_pull_request_rows(row: impl Fn(Ship, String, String, bool) -> ShipRow, rows: &mut Vec<ShipRow>) {
     rows.push(row(
         Ship::AgentPr { draft: false },
@@ -250,6 +268,7 @@ fn ship(step: Ship, view: &mut View) -> Act {
 
 fn ship_step(step: Ship, view: &mut View) -> Act {
     match step {
+        Ship::Commit(scope) => Act::Commit(scope),
         Ship::Push => view.start_op(Op::Push),
         Ship::PushTo => view.ask_push_to(),
         Ship::Update => view.start_op(Op::Update(view.changes.base.clone())),
@@ -346,6 +365,7 @@ fn ship_rows_view(view: &View) -> Vec<ShipRow> {
         true,
     )];
 
+    commit_rows(row, changes, &mut rows);
     rows.push(row(
         Ship::Push,
         "push".into(),

@@ -9,14 +9,14 @@ fn a_ship_keeps_its_end_until_a_clear() {
     output(thread, "Compiling codehead");
 
     assert!(running(thread));
-    assert!(get(thread).unwrap().summary().starts_with("ship: `just check` runs"));
+    assert!(get(thread).unwrap().summary().starts_with("commit: `just check` runs"));
 
     step(thread, Step::Draft);
     end(thread, End::Broke("commit: off".into()));
     let status = get(thread).unwrap();
 
     assert!(!running(thread));
-    assert_eq!(status.summary(), "ship: message draft failed: commit: off");
+    assert_eq!(status.summary(), "commit: message draft failed: commit: off");
     assert_eq!(status.output, vec!["Compiling codehead".to_string()]);
 }
 
@@ -46,5 +46,5 @@ fn the_drafted_message_is_taken_once() {
 
     assert_eq!(take_message(thread).as_deref(), Some("feat: x"));
     assert_eq!(take_message(thread), None);
-    assert!(get(thread).unwrap().summary().starts_with("ship: ready to commit"));
+    assert!(get(thread).unwrap().summary().starts_with("commit: ready to commit"));
 }

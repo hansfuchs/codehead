@@ -82,6 +82,8 @@ pub(crate) enum Act {
     ToggleChat,
     /// The chat right of the changes view: on / off (from 160 columns).
     ToggleSplit,
+    /// codehead commits (`domain::ship`): the thread's files / every change, 1 commit per thread.
+    Commit(crate::domain::ship::Scope),
     /// The view on the checkout at this root (its comments).
     Checkout(PathBuf),
     /// An `@agent` in a comment / reply of the owner: TEXT to agents TO at once, CONTEXT (the

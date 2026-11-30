@@ -186,7 +186,7 @@ fn the_task_screen_offers_projects_and_issue_a_thread_its_actions() {
     assert_eq!(
         super::menu(Level::Commands, "", &command),
         [
-            MENTION, BRANCH, SKILLS, HANDOFF, RELOAD, FLOW, SUB, TOKENS, COMPACT, SHIP, SPLIT, UNDO
+            MENTION, BRANCH, SKILLS, HANDOFF, RELOAD, FLOW, SUB, TOKENS, COMPACT, SPLIT, UNDO
         ]
     );
 }
@@ -544,12 +544,12 @@ fn the_send_key_on_an_action_runs_it_instead_of_sending_the_text() {
         ..Default::default()
     };
 
-    input.set_text(">ship");
+    input.set_text(">undo");
     input.move_end();
     super::open_level(&input, &mut command);
 
     assert!(command.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL), &mut input));
-    assert_eq!((command.action, input.text().as_str()), (Some(Action::Ship), ""));
+    assert_eq!((command.action, input.text().as_str()), (Some(Action::Undo), ""));
 
     // `>sub`: a task follows, the send key passes
     input.set_text(">sub");
