@@ -4,6 +4,8 @@
 //! makes the existing ones read only; a missing one it cannot (0 path to bind), and Claude Code
 //! writes `~/.claude.json` itself. The host notes them when a turn starts; at its end each one
 //! that came or changed is named: the owner reads it before the next `claude` there.
+//! Claude Code's plugins dir gets a mark of its own (`plugins_mark`): Claude Code writes its
+//! bookkeeping there at each session start.
 
 use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
@@ -15,6 +17,8 @@ use super::sandbox::{AUTOSTART, HARNESS_PROGRAMS, PROGRAMS, RUNS_LATER};
 pub(crate) type Marks = BTreeMap<String, u64>;
 
 const CLAUDE_SERVERS: &str = "~/.claude.json MCP servers or trust";
+
+const CLAUDE_PLUGINS: &str = ".claude/plugins";
 
 /// Keys of `~/.claude.json` (the user's and each project's) that start programs: MCP servers,
 /// and the trust that runs a checkout's `.mcp.json` without asking.
@@ -32,7 +36,7 @@ pub(crate) fn snapshot(dirs: &[PathBuf]) -> Marks {
     let home = crate::infra::config::home();
     let harness_programs = HARNESS_PROGRAMS
         .iter()
-        .filter(|name| !name.ends_with("versions"))
+        .filter(|name| !name.ends_with("versions") && **name != CLAUDE_PLUGINS)
         .map(|name| (home.join(name), 1));
     let mut marks: Marks = dirs
         .iter()
@@ -54,6 +58,12 @@ pub(crate) fn snapshot(dirs: &[PathBuf]) -> Marks {
 
     if let Some(servers) = claude_servers(&home.join(".claude.json")) {
         marks.insert(CLAUDE_SERVERS.into(), servers);
+    }
+
+    let plugins = home.join(CLAUDE_PLUGINS);
+
+    if let Some(mark) = plugins_mark(&plugins) {
+        marks.insert(plugins.display().to_string(), mark);
     }
 
     marks
@@ -80,14 +90,78 @@ fn stamp(path: &Path, depth: usize) -> Option<u64> {
         return Some(own);
     }
 
-    let below = std::fs::read_dir(path)
+    let below = entries(path).filter_map(|entry| stamp(&entry, depth - 1)).max();
+
+    Some(own.max(below.unwrap_or(0)))
+}
+
+fn entries(dir: &Path) -> impl Iterator<Item = PathBuf> {
+    std::fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
-        .filter_map(|entry| stamp(&entry.path(), depth - 1))
-        .max();
+        .map(|entry| entry.path())
+}
 
-    Some(own.max(below.unwrap_or(0)))
+/// A hash of what starts programs in Claude Code's plugins DIR: the installed plugins, the
+/// marketplaces, the content of each installed plugin. Claude Code's own bookkeeping there
+/// (`store`, `.in_use`, its caches, the marketplaces' refresh time), written at each session
+/// start, changes 0. None: 0 DIR.
+fn plugins_mark(dir: &Path) -> Option<u64> {
+    dir.symlink_metadata().ok()?;
+
+    let installs: Vec<(u64, PathBuf)> = dirs_below(&dir.join("cache"), 3)
+        .into_iter()
+        .chain(dirs_below(&dir.join("synced"), 2))
+        .map(|install| (install_mark(&install), install))
+        .collect();
+    let mut hasher = std::hash::DefaultHasher::new();
+
+    std::fs::read(dir.join("installed_plugins.json")).ok().hash(&mut hasher);
+    marketplaces(&dir.join("known_marketplaces.json")).hash(&mut hasher);
+    installs.hash(&mut hasher);
+
+    Some(hasher.finish())
+}
+
+/// The dirs DEPTH levels below DIR, in the order of their names.
+fn dirs_below(dir: &Path, depth: usize) -> Vec<PathBuf> {
+    if depth == 0 {
+        return vec![dir.to_path_buf()];
+    }
+
+    let mut dirs: Vec<PathBuf> = entries(dir)
+        .filter(|entry| entry.is_dir())
+        .flat_map(|entry| dirs_below(&entry, depth - 1))
+        .collect();
+
+    dirs.sort();
+    dirs
+}
+
+/// The latest change (ns) in the plugin at INSTALL: not of INSTALL itself and not of `.in_use`,
+/// where each Claude Code session leaves its mark.
+fn install_mark(install: &Path) -> u64 {
+    entries(install)
+        .filter(|entry| !entry.ends_with(".in_use"))
+        .filter_map(|entry| stamp(&entry, 2))
+        .max()
+        .unwrap_or(0)
+}
+
+/// The marketplaces of FILE without the time of their last refresh.
+fn marketplaces(file: &Path) -> Option<String> {
+    let mut known: serde_json::Value = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
+    let sources = known
+        .as_object_mut()?
+        .values_mut()
+        .filter_map(serde_json::Value::as_object_mut);
+
+    for source in sources {
+        source.remove("lastUpdated");
+    }
+
+    Some(known.to_string())
 }
 
 /// A hash of `CLAUDE_KEYS` in the Claude config FILE that are set: a new project's entry with

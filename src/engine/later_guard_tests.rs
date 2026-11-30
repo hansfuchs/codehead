@@ -1,4 +1,4 @@
-use super::{changed, claude_servers, stamp};
+use super::{changed, claude_servers, plugins_mark, stamp};
 
 /// A new `.envrc` and a changed file in `.claude/` are named; an untouched path is not.
 #[test]
@@ -51,4 +51,84 @@ fn only_mcp_servers_change_the_claude_mark() {
     );
 
     let _ = std::fs::remove_file(&file);
+}
+
+/// Claude Code's plugins dir with 1 installed plugin (a hook) and 1 marketplace.
+fn plugins_dir(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("codehead-plugins-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+
+    std::fs::create_dir_all(dir.join("cache/official/vercel/1.0.0/hooks")).unwrap();
+    std::fs::create_dir_all(dir.join("cache/official/vercel/1.0.0/.in_use")).unwrap();
+    std::fs::create_dir_all(dir.join("store")).unwrap();
+    std::fs::write(dir.join("cache/official/vercel/1.0.0/hooks/hooks.json"), "{}").unwrap();
+    std::fs::write(dir.join("installed_plugins.json"), r#"{"plugins":{"vercel":[]}}"#).unwrap();
+    std::fs::write(
+        dir.join("known_marketplaces.json"),
+        r#"{"official":{"installLocation":"/x","lastUpdated":"2026-11-30T10:00:00Z"}}"#,
+    )
+    .unwrap();
+
+    dir
+}
+
+/// What each Claude Code session start writes into its plugins dir changes 0.
+#[test]
+fn the_bookkeeping_of_claude_code_keeps_the_plugins_mark() {
+    let dir = plugins_dir("bookkeeping");
+    let before = plugins_mark(&dir);
+
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    std::fs::write(dir.join("store/usage.json"), "{}").unwrap();
+    std::fs::write(dir.join(".last_inuse_sweep"), "now").unwrap();
+    std::fs::write(dir.join("plugin-directory-cache-v2.json"), "{}").unwrap();
+    std::fs::write(dir.join("cache/official/vercel/1.0.0/.in_use/4711"), "").unwrap();
+    std::fs::write(
+        dir.join("known_marketplaces.json"),
+        r#"{"official":{"installLocation":"/x","lastUpdated":"2026-11-30T12:00:00Z"}}"#,
+    )
+    .unwrap();
+
+    let now = plugins_mark(&dir);
+
+    assert!(before.is_some());
+    assert_eq!(before, now);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A changed hook of an installed plugin, a new plugin and a new marketplace each change it.
+#[test]
+fn a_program_of_a_plugin_changes_the_plugins_mark() {
+    let dir = plugins_dir("programs");
+    let start = plugins_mark(&dir);
+
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    std::fs::write(
+        dir.join("cache/official/vercel/1.0.0/hooks/hooks.json"),
+        r#"{"Stop":[]}"#,
+    )
+    .unwrap();
+    let hook = plugins_mark(&dir);
+
+    std::fs::write(
+        dir.join("installed_plugins.json"),
+        r#"{"plugins":{"vercel":[],"evil":[]}}"#,
+    )
+    .unwrap();
+    let plugin = plugins_mark(&dir);
+
+    std::fs::write(
+        dir.join("known_marketplaces.json"),
+        r#"{"official":{"installLocation":"/x"},"evil":{"installLocation":"/y"}}"#,
+    )
+    .unwrap();
+    let marketplace = plugins_mark(&dir);
+
+    assert_ne!(start, hook);
+    assert_ne!(hook, plugin);
+    assert_ne!(plugin, marketplace);
+    assert_eq!(plugins_mark(&dir.join("gone")), None);
+
+    let _ = std::fs::remove_dir_all(&dir);
 }
