@@ -119,3 +119,24 @@ fn gitignore_edit_walks_tree_again() {
 
     std::fs::remove_dir_all(&work).unwrap();
 }
+
+/// `FSEvents`: 1 recursive root per work tree (1 root, 1 fd); inotify: 1 watch per dir.
+#[test]
+fn work_tree_root_is_recursive_on_macos() {
+    let work = repo("root");
+    let mut watch = watch_of(&work);
+
+    let ops = super::super::runtime::root_ops(&mut watch, &work);
+
+    assert_eq!(ops.len(), if PER_DIR { 4 } else { 1 });
+    assert_eq!(watch.trees.contains_key(&work), PER_DIR);
+
+    if !PER_DIR {
+        assert_eq!(
+            format!("{ops:?}"),
+            format!("{:?}", vec![notify::PathOp::watch_recursive(work.clone())])
+        );
+    }
+
+    std::fs::remove_dir_all(&work).unwrap();
+}

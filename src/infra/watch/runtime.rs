@@ -238,14 +238,15 @@ fn update_watch_roots(
     *roots_watched = want;
 }
 
-/// The watch ops of root PATH: a git work tree 1 per dir it does not ignore, a dir without git
-/// its own entries, the threads dir and a git dir all below them.
-fn root_ops(watch: &mut Watch, path: &Path) -> Vec<notify::PathOp> {
+/// The watch ops of root PATH: a git work tree 1 per dir it does not ignore (inotify; `FSEvents`:
+/// the whole tree, see `tree::PER_DIR`), a dir without git its own entries, the threads dir and
+/// a git dir all below them.
+pub(super) fn root_ops(watch: &mut Watch, path: &Path) -> Vec<notify::PathOp> {
     if watch.plain.contains(path) {
         return vec![notify::PathOp::watch_non_recursive(path.to_path_buf())];
     }
 
-    if watch.works.iter().any(|work| work == path) {
+    if tree::PER_DIR && watch.works.iter().any(|work| work == path) {
         return tree::watch_tree(watch, path, &mut check_ignore);
     }
 

@@ -7,6 +7,12 @@ use super::{Class, HashSet, Path, PathBuf, Watch};
 /// The dirs of 1 work tree that get a watch, at most: a tree with more dirs is cut (traced).
 pub(super) const MAX_TREE_DIRS: usize = 20_000;
 
+/// 1 watch per dir: inotify only. `FSEvents` watches a whole tree at the cost of 1 root, and
+/// each root of a stream holds 1+ fd (`WatchRoot`): 5 trees of 20k dirs once held 200k fds,
+/// over 4096 roots the stream does not start, at the fd limit `FSEventStreamCreate` closes fd 0
+/// (the tty). The ignore check filters the events of ignored dirs and nested repos.
+pub(super) const PER_DIR: bool = cfg!(not(target_os = "macos"));
+
 /// The ignore check of a batch: (work tree, relative paths) → the ignored ones.
 pub(super) type Check<'check> = dyn FnMut(&Path, &[PathBuf]) -> HashSet<PathBuf> + 'check;
 
