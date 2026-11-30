@@ -68,15 +68,36 @@ pub(crate) fn ensure_at_start() {
         match sign_in(login, false) {
             Ok(done) => eprintln!("codehead: {done}"),
             Err(error) => {
-                let _ = std::fs::write(marker(login.harness, "skip"), b"");
+                let _ = std::fs::write(marker(login.harness, "skip"), &error);
 
                 eprintln!(
                     "codehead: {}: {error}. Next try in 24 h, or `codehead login-token {}`.",
                     login.harness, login.harness
                 );
+                wait_for_enter();
             }
         }
     }
+}
+
+/// The 1st screen takes the terminal over: the owner reads the failure first.
+fn wait_for_enter() {
+    use std::io::BufRead as _;
+
+    eprintln!("enter: continue");
+
+    let _ = std::io::stdin().lock().read_line(&mut String::new());
+}
+
+/// Why HARNESS's last start step failed, within `SKIP_FOR`.
+pub(super) fn last_error(harness: &str) -> Option<String> {
+    if !skipped_lately(harness) {
+        return None;
+    }
+
+    std::fs::read_to_string(marker(harness, "skip"))
+        .ok()
+        .filter(|text| !text.trim().is_empty())
 }
 
 /// LOGIN's interactive step; ASKED: the owner ran `codehead login-token` (a piped token counts).

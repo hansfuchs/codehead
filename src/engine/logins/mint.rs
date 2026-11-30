@@ -38,36 +38,32 @@ pub(super) fn script_args(os: &str, file: &Path, command: &[&str]) -> Vec<String
     vec!["-q".into(), "-e".into(), "-c".into(), command.join(" "), file]
 }
 
-/// The token in the terminal output TEXT, between MARKS: the last one (a screen redraws), its
-/// wrapped lines joined. None: 0 token there.
+/// The token in the terminal output TEXT: from the last MARKS.0 (its prefix; a screen redraws)
+/// up to MARKS.1, its wrapped pieces joined. A screen that places text by cursor moves, not
+/// line breaks (Claude Code's), works too. None: 0 token there.
 pub(super) fn token_in(text: &str, marks: (&str, &str)) -> Option<String> {
     let plain = strip_escapes(text);
-    let after = &plain[plain.rfind(marks.0)? + marks.0.len()..];
+    let from = &plain[plain.rfind(marks.0)?..];
+    let end = from.find(marks.1).unwrap_or(from.len());
 
-    // the token starts after the line of the 1st mark (`(valid for 1 year):`)
-    let after = &after[after.find('\n')? + 1..];
-    let end = after.find(marks.1).unwrap_or(after.len());
-
-    let token: String = after[..end]
+    let token: String = from[..end]
         .chars()
         .filter(|character| !character.is_whitespace())
+        .take_while(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.'))
         .collect();
-    let plausible = token.len() >= 20
-        && token
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.'));
 
-    plausible.then_some(token)
+    (token.len() >= marks.0.len() + 20).then_some(token)
 }
 
-/// TEXT without terminal escapes (CSI, OSC, 2-byte ones) and carriage returns.
+/// TEXT without terminal escapes and carriage returns. A cursor move becomes a space (it
+/// separates what it moves between), a color code nothing.
 pub(super) fn strip_escapes(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
 
     while let Some(character) = chars.next() {
         match character {
-            '\u{1b}' => skip_escape(&mut chars),
+            '\u{1b}' => out.push_str(skip_escape(&mut chars)),
             '\r' => {}
             other => out.push(other),
         }
@@ -78,14 +74,19 @@ pub(super) fn strip_escapes(text: &str) -> String {
 
 type Chars<'text> = std::iter::Peekable<std::str::Chars<'text>>;
 
-fn skip_escape(chars: &mut Chars<'_>) {
+/// The escape after its ESC in CHARS, skipped: what stands for it in plain text.
+fn skip_escape(chars: &mut Chars<'_>) -> &'static str {
     match chars.next() {
-        // CSI: parameters, then 1 final byte in @..~
-        Some('[') => {
-            let _ = chars.find(|character| ('@'..='~').contains(character));
+        // CSI: parameters, then 1 final byte in @..~ (`m`: a color)
+        Some('[') => match chars.find(|character| ('@'..='~').contains(character)) {
+            Some('m') | None => "",
+            Some(_) => " ",
+        },
+        Some(']') => {
+            skip_osc(chars);
+            ""
         }
-        Some(']') => skip_osc(chars),
-        _ => {}
+        _ => "",
     }
 }
 

@@ -1,10 +1,10 @@
 use super::*;
 
-const MARKS: (&str, &str) = ("Your OAuth token (valid for", "Store this token");
+const MARKS: (&str, &str) = ("sk-ant-oat", "Store");
 
 #[test]
-fn token_between_the_marks_of_the_last_screen() {
-    let output = "\u{1b}[2J\u{1b}[1;1HYour OAuth token (valid for 1 year):\r\n\u{1b}[33mold-token-0000000000000\u{1b}[39m\r\n\
+fn token_of_the_last_screen() {
+    let output = "\u{1b}[2J\u{1b}[1;1HYour OAuth token (valid for 1 year):\r\n\u{1b}[33msk-ant-oat01-old-0000000000000\u{1b}[39m\r\n\
                   Store this token securely.\r\n\u{1b}[2J\u{1b}]0;title\u{7}✔ Long-lived authentication token created\r\n\
                   Your OAuth token (valid for 1 year):\r\n\u{1b}[33msk-ant-oat01-abcdefghij_KLMNOP-1234\u{1b}[39m\r\n\
                   Store this token securely. You won't be able to see it again.\r\n";
@@ -24,15 +24,22 @@ fn wrapped_token_lines_join() {
 }
 
 #[test]
-fn no_token_without_the_marks_or_with_junk() {
+fn cursor_addressed_screen_without_line_breaks() {
+    let output = "\u{1b}[5;2HYour\u{1b}[1COAuth token (valid for 1 year):\u{1b}[6;2H\u{1b}[33msk-ant-oat01-abcdefghij\
+                  \u{1b}[7;2HKLMNOPQRST-12\u{1b}[39m\u{1b}[9;2H\u{1b}[2mStore\u{1b}[1Cthis\u{1b}[1Ctoken";
+
+    let token = token_in(output, MARKS);
+
+    assert_eq!(token.as_deref(), Some("sk-ant-oat01-abcdefghijKLMNOPQRST-12"));
+}
+
+#[test]
+fn no_token_without_the_prefix_or_too_short() {
     let cancelled = token_in("Paste code here if prompted >\n^C", MARKS);
-    let junk = token_in(
-        "Your OAuth token (valid for 1 year):\nnot a token at all!\nStore this token",
-        MARKS,
-    );
+    let short = token_in("sk-ant-oat01-ab\nStore this token", MARKS);
 
     assert_eq!(cancelled, None);
-    assert_eq!(junk, None);
+    assert_eq!(short, None);
 }
 
 #[test]
@@ -47,8 +54,9 @@ fn script_arguments_per_os() {
 }
 
 #[test]
-fn escapes_and_carriage_returns_go() {
-    let plain = strip_escapes("\u{1b}[1;32mok\u{1b}[0m\r\n\u{1b}]8;;https://x\u{1b}\\link\u{1b}]8;;\u{1b}\\");
+fn escapes_go_cursor_moves_leave_a_space() {
+    let plain =
+        strip_escapes("\u{1b}[1;32mok\u{1b}[0m\r\n\u{1b}]8;;https://x\u{1b}\\link\u{1b}]8;;\u{1b}\\\u{1b}[3Cend");
 
-    assert_eq!(plain, "ok\nlink");
+    assert_eq!(plain, "ok\nlink end");
 }

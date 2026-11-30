@@ -18,8 +18,9 @@ pub(crate) use start::ensure_at_start;
 
 /// How the login of a harness reaches its sandbox.
 pub(crate) enum Source {
-    /// COMMAND mints a long-lived token (a browser sign-in) and prints it between MARKS: codehead
-    /// keeps it (keychain `codehead/login/<harness>`), the variable carries it.
+    /// COMMAND mints a long-lived token (a browser sign-in) and prints it: MARKS.0 its prefix,
+    /// MARKS.1 the text after it. codehead keeps it (keychain `codehead/login/<harness>`), the
+    /// variable carries it.
     Mint {
         command: &'static [&'static str],
         marks: (&'static str, &'static str),
@@ -58,7 +59,7 @@ pub(crate) const LOGINS: [Login; 5] = [
         hidden_on: &["macos"],
         source: Source::Mint {
             command: &["claude", "setup-token"],
-            marks: ("Your OAuth token (valid for", "Store this token"),
+            marks: ("sk-ant-oat", "Store"),
         },
     },
     Login {
@@ -147,8 +148,17 @@ pub(crate) fn missing(harness: &str) -> Option<String> {
 
     let login = get(harness)?;
     let found = env_set(&variable(login)) || !values(login).is_empty() && start::signed_in(login);
+    let hint = hint(login, std::env::consts::OS, found)?;
 
-    hint(login, std::env::consts::OS, found)
+    let owner = match login.source {
+        Source::Borrow(owner) => owner,
+        _ => harness,
+    };
+
+    Some(match start::last_error(owner) {
+        Some(error) => format!("{hint} Last try at codehead's start: {error}"),
+        None => hint,
+    })
 }
 
 /// The hint for LOGIN on OS, when 0 login reaches its sandbox (FOUND: one does).
@@ -161,9 +171,9 @@ pub(super) fn hint(login: &Login, os: &str, found: bool) -> Option<String> {
 
     let step = match &login.source {
         Source::Mint { .. } | Source::FileStore { .. } => {
-            format!("Run `codehead login-token {harness}` (or restart codehead)")
+            format!("Run `codehead login-token {harness}` in a terminal")
         }
-        Source::Borrow(owner) => format!("Run `codehead login-token {owner}` (or restart codehead)"),
+        Source::Borrow(owner) => format!("Run `codehead login-token {owner}` in a terminal"),
         Source::Keyring { .. } => format!("Sign in to {harness} outside codehead (codehead reads its keyring)"),
     };
 
