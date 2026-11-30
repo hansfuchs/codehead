@@ -98,6 +98,31 @@ fn bwrap_with_a_proxy_socket_has_0_network() {
     assert!(args.iter().any(|arg| arg == "--unshare-net"));
 }
 
+/// Seatbelt: the own worktree inside the hidden worktrees dir. A stat of the dirs between
+/// passes (git resolves the worktree's real path), their contents stay hidden.
+#[test]
+fn seatbelt_lets_git_stat_the_way_to_a_worktree_in_a_hidden_dir() {
+    let root = temp("seatbelt-passage");
+    let worktrees = root.join("worktrees");
+    let own = worktrees.join("team").join("own");
+
+    std::fs::create_dir_all(&own).unwrap();
+
+    let policy = Policy {
+        write: vec![own.clone()],
+        hide: vec![worktrees.clone()],
+        ..Policy::default()
+    };
+
+    let profile = seatbelt::profile(&policy);
+    let stat = |dir: &Path| format!("(allow file-read-metadata (literal \"{}\"))", dir.display());
+
+    assert!(profile.contains(&stat(&worktrees)), "{profile}");
+    assert!(profile.contains(&stat(&worktrees.join("team"))), "{profile}");
+    assert!(!profile.contains(&stat(&own)), "{profile}");
+    assert!(!profile.contains(&stat(&root)), "{profile}");
+}
+
 #[test]
 fn seatbelt_denies_writes_then_allows_the_write_paths() {
     let root = temp("seatbelt");

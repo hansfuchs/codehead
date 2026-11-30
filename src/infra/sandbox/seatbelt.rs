@@ -2,7 +2,9 @@
 //! rules (parents first: in a profile the last match wins). 0 Apple Event, 0 Launch Services
 //! open. A proxy endpoint: outbound network to the proxy's port only.
 
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
+use std::path::PathBuf;
 
 use super::{Endpoint, Network, Policy, Rule};
 
@@ -13,7 +15,9 @@ pub(super) fn profile(policy: &Policy) -> String {
          (regex #\"^/dev/tty\") (regex #\"^/dev/fd/\"))\n",
     );
 
-    for (rule, path) in policy.rules() {
+    let rules = policy.rules();
+
+    for (rule, path) in &rules {
         let quoted = quote(&path.display().to_string());
 
         let line = match rule {
@@ -24,6 +28,14 @@ pub(super) fn profile(policy: &Policy) -> String {
         };
 
         let _ = writeln!(out, "{line}");
+    }
+
+    for dir in passages(&rules) {
+        let _ = writeln!(
+            out,
+            "(allow file-read-metadata (literal {}))",
+            quote(&dir.display().to_string())
+        );
     }
 
     // other apps run outside the sandbox: 0 Apple Event (`osascript … do script`), 0 Launch
@@ -46,6 +58,33 @@ pub(super) fn profile(policy: &Policy) -> String {
     }
 
     out
+}
+
+/// The dirs between a hidden dir and a rule's path inside it (the hidden dir too): a stat of
+/// them passes, their contents stay hidden. git resolves a worktree's real path dir by dir: a
+/// worktree inside the hidden worktrees dir fails else ("Invalid path"). bwrap: a tmpfs there.
+fn passages(rules: &[(Rule, PathBuf)]) -> BTreeSet<PathBuf> {
+    let hidden: Vec<&PathBuf> = rules
+        .iter()
+        .filter(|(rule, _)| *rule == Rule::Hide)
+        .map(|(_, path)| path)
+        .collect();
+
+    rules
+        .iter()
+        .filter(|(rule, _)| *rule != Rule::Hide)
+        .flat_map(|(_, path)| {
+            let outer = hidden.iter().find(|dir| path.starts_with(dir) && path != **dir);
+
+            outer.map_or_default(|outer| {
+                path.ancestors()
+                    .skip(1)
+                    .take_while(|dir| dir.starts_with(outer))
+                    .map(PathBuf::from)
+                    .collect::<Vec<_>>()
+            })
+        })
+        .collect()
 }
 
 /// TEXT as a profile string literal.

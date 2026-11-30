@@ -471,7 +471,7 @@ ascii-monolith .monolith-keys {
   margin-bottom: 44px;
 }
 .sec-head h2 {
-  max-width: 28ch;
+  max-width: 44ch;
   margin: 8px 0 0;
   font-size: clamp(22px, 2.5vw, 30px);
   line-height: 1.2;
@@ -557,6 +557,27 @@ ascii-monolith .monolith-keys {
 .scrolly.live .pin {
   position: sticky;
   top: 72px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28ch;
+  column-gap: 4ch;
+  align-items: center;
+}
+.scrolly.live .pin > :is(.sec-head, .hints) {
+  grid-column: 1 / -1;
+}
+
+/* the parts' names beside the frame: the lit part shows its sentence */
+.scrolly.live .legend {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  margin: 0;
+}
+.scrolly.live .legend-head {
+  margin-bottom: 12px;
+}
+.scrolly.live .legend li:not(.on) > p:last-child {
+  display: none;
 }
 .scrolly.live .scroll-room {
   height: calc(var(--steps) * 45vh);
@@ -566,7 +587,7 @@ ascii-monolith .monolith-keys {
 }
 .scrolly.live .shot {
   /* the pin fits the screen: heading, frame, names and keys */
-  max-width: calc((100svh - 400px) * 16 / 9);
+  max-width: calc((100svh - 300px) * 16 / 9);
 }
 .scrolly.live .mark {
   border-color: transparent;
@@ -579,7 +600,7 @@ ascii-monolith .monolith-keys {
 .scrolly.live .mark.on {
   z-index: 1;
   border-color: var(--accent);
-  box-shadow: 0 0 0 200vmax color-mix(in oklab, var(--paper) 62%, transparent);
+  box-shadow: 0 0 0 200vmax color-mix(in oklab, var(--paper) 50%, transparent);
 }
 .scrolly.live .mark.on b {
   opacity: 1;
@@ -621,7 +642,10 @@ ascii-monolith .monolith-keys {
 /* ---------- 2 small frames, each with its own heading and text ---------- */
 .duo {
   display: grid;
-  gap: 152px 64px;
+  gap: 0 64px;
+}
+.duo article + article {
+  margin-top: 112px;
 }
 .duo > * {
   min-width: 0;
@@ -710,6 +734,9 @@ ascii-monolith .monolith-keys {
   }
   .duo {
     grid-template-columns: 1fr 1fr;
+  }
+  .duo article + article {
+    margin-top: 0;
   }
   .pair {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
@@ -966,9 +993,6 @@ ascii-monolith .monolith-keys {
   }
   .tui > section {
     margin-top: 112px;
-  }
-  .duo {
-    gap: 112px 0;
   }
   .tui > section.hero,
   .tui > section.demo {
