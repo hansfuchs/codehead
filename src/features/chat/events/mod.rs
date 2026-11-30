@@ -107,9 +107,13 @@ fn push_settled(event: &Event, agent: String, allow: bool, label: &str, thread: 
         }
 
         query
+    } else if let [(question, ..)] = qs.as_slice() {
+        question.clone()
     } else {
+        // numbered: the owner's answer lists its picks under the same numbers
         qs.iter()
-            .map(|(question, ..)| question.as_str())
+            .enumerate()
+            .map(|(i, (question, ..))| format!("{}. {question}", i + 1))
             .collect::<Vec<_>>()
             .join("\n\n")
     };

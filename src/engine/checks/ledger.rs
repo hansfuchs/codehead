@@ -158,6 +158,9 @@ pub(crate) struct Ledger {
     /// The tree whose bench regressions the lead got as a note.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub bench_told: String,
+    /// `<tree> <command>` of the last ship check that passed: a ship on that tree skips it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub ship_passed: String,
 }
 
 impl Ledger {

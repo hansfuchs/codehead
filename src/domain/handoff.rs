@@ -49,6 +49,8 @@ pub(crate) fn transcript_since(id: &str, since: u64, max: usize, outputs: usize)
             Kind::Status { state, note } => format!("- {who} status: {state} · {note}\n"),
             Kind::Error { message } => format!("- {who} error: {message}\n"),
             Kind::Answer { label, allow, .. } => {
+                let label = label.replace('\n', "\n  ");
+
                 format!("- owner answered: {label}{}\n", if *allow { "" } else { " (declined)" })
             }
             _ => continue,

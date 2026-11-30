@@ -21,8 +21,9 @@ pub(super) fn draw_settled_line(
 
     let text = match (permission, allow) {
         (false, _) => format!(
-            "asked: {} · answered: {answer}",
-            question.lines().next().unwrap_or_default()
+            "asked: {} · answered: {}",
+            question.lines().next().unwrap_or_default(),
+            answer.lines().map(str::trim).collect::<Vec<_>>().join(" ")
         ),
         (true, true) => format!("{} · allowed", question.lines().next().unwrap_or_default()),
         (true, false) => format!("{} · denied", question.lines().next().unwrap_or_default()),

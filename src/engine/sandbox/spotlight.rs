@@ -33,14 +33,24 @@ pub(super) fn key_files(home: &Path, skips: &[PathBuf]) -> Vec<PathBuf> {
         return Vec::new();
     }
 
-    kept(&String::from_utf8_lossy(&finished.stdout), skips)
+    // mdfind answers with resolved paths (`/private/var/…` for `/var/…`): the walk, the skips
+    // and the sandbox profile spell HOME as given
+    let real = home.canonicalize().unwrap_or_else(|_| home.to_path_buf());
+
+    kept(&String::from_utf8_lossy(&finished.stdout), (home, &real), skips)
 }
 
-/// The paths of LISTED (1 per line) that name a key file outside SKIPS and build output.
-fn kept(listed: &str, skips: &[PathBuf]) -> Vec<PathBuf> {
+/// The paths of LISTED (1 per line) that name a key file outside SKIPS and build output, under
+/// HOME's given spelling (REAL: its resolved one).
+fn kept(listed: &str, (home, real): (&Path, &Path), skips: &[PathBuf]) -> Vec<PathBuf> {
     listed
         .lines()
-        .map(PathBuf::from)
+        .map(|line| {
+            let path = Path::new(line);
+
+            path.strip_prefix(real)
+                .map_or_else(|_| path.to_path_buf(), |rest| home.join(rest))
+        })
         .filter(|path| secret_name(path))
         .filter(|path| !skips.iter().any(|skip| path.starts_with(skip)))
         .filter(|path| {

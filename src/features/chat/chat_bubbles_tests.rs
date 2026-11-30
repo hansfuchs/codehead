@@ -208,3 +208,52 @@ fn assert_declined_ask(mut thread: Thread) {
     );
     assert!(tail[0].starts_with("└─ ada asked to run"), "{dump}");
 }
+
+#[test]
+fn answers_to_several_questions_show_as_numbered_lists() {
+    let mut thread = Thread::default();
+
+    let question = |text: &str, header: &str, multi: bool| {
+        json!({"question": text, "header": header, "options": [{"label": "red", "description": ""}], "multiSelect": multi})
+    };
+
+    thread.push(&event_of(
+        Some("ada"),
+        Kind::Ask {
+            id: "q".into(),
+            tool: "AskUserQuestion".into(),
+            input: json!({"questions": [question("color?", "Color", false), question("sizes?", "Sizes", true)]}),
+        },
+    ));
+    thread.push(&event_of(
+        Some("ada"),
+        Kind::Answer {
+            id: "q".into(),
+            allow: true,
+            label: "1. **Color**: red\n2. **Sizes**\n   - small\n   - large".into(),
+        },
+    ));
+    let dump = text(&draw(
+        &thread,
+        Look::Bubbles,
+        50,
+        &Colors::new(),
+        &[],
+        &Fold {
+            runs: &HashSet::new(),
+            all_runs: false,
+            thoughts: Thoughts::Hidden,
+            open_thoughts: &HashSet::new(),
+            all_thoughts: false,
+        },
+        &Picker::default(),
+    ));
+    let rows: Vec<&str> = dump.lines().collect();
+
+    assert!(rows.iter().any(|row| row.starts_with("│ 1. color?")), "{dump}");
+    assert!(rows.iter().any(|row| row.starts_with("│ 2. sizes?")), "{dump}");
+    assert!(rows.iter().any(|row| row.contains("1. Color: red")), "{dump}");
+    assert!(rows.iter().any(|row| row.contains("2. Sizes") && !row.contains("small")), "{dump}");
+    assert!(rows.iter().any(|row| row.contains("- small") || row.contains("• small")), "{dump}");
+    assert!(rows.iter().any(|row| row.contains("large")), "{dump}");
+}

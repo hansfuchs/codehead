@@ -135,15 +135,10 @@ pub(crate) fn prepare(dir: &Path, id: &str) -> Result<Prepared, String> {
 }
 
 fn run_steps(dir: &Path, id: &str) -> Result<Prepared, String> {
-    if let Some(command) = check_command(dir) {
-        let (passed, output) = run_check(dir, id, &command)?;
-
-        if !passed {
-            return Ok(Prepared::Failed {
-                command: command.join(" "),
-                digest: digest(&output),
-            });
-        }
+    if let Some(command) = check_command(dir)
+        && let Some(failed) = check_once(dir, id, &command, || run_check(dir, id, &command))?
+    {
+        return Ok(failed);
     }
 
     ship_status::step(id, Step::Stage);
@@ -160,6 +155,42 @@ fn run_steps(dir: &Path, id: &str) -> Result<Prepared, String> {
         message,
         lines: staged_lines(dir),
     })
+}
+
+/// The check COMMAND in DIR through RUN, skipped when it passed on this tree before (the tree
+/// holds the justfile: a changed recipe runs again). A pass on a tree that stayed the same through
+/// the run stamps it. Some: the failures.
+fn check_once(
+    dir: &Path,
+    id: &str,
+    command: &[String],
+    run: impl FnOnce() -> Result<(bool, String), String>,
+) -> Result<Option<Prepared>, String> {
+    let key = |tree: String| format!("{tree} {}", command.join(" "));
+    let before = crate::engine::edits::tree(dir).map(key);
+
+    if before
+        .as_ref()
+        .is_some_and(|before| crate::engine::checks::load(id).is_some_and(|ledger| &ledger.ship_passed == before))
+    {
+        ship_status::output(id, "check skipped: it passed on this exact tree before");
+        return Ok(None);
+    }
+
+    let (passed, output) = run()?;
+
+    if !passed {
+        return Ok(Some(Prepared::Failed {
+            command: command.join(" "),
+            digest: digest(&output),
+        }));
+    }
+
+    if let Some(tree) = before.filter(|before| crate::engine::edits::tree(dir).map(key).as_ref() == Some(before)) {
+        crate::engine::checks::ledger_update(id, |ledger| ledger.ship_passed = tree);
+    }
+
+    Ok(None)
 }
 
 /// Lines a ship adds and removes outside tests: the size the owner reviews. A guard that adds

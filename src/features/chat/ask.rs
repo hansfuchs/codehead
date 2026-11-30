@@ -45,8 +45,8 @@ pub(crate) struct Picker {
     picks: Vec<BTreeSet<usize>>,
     /// Per question: the "Other" text.
     others: Vec<String>,
-    /// Per question: its answer, once given.
-    answers: Vec<Option<String>>,
+    /// Per question: its picked labels, once answered.
+    answers: Vec<Option<Vec<String>>>,
 }
 
 /// A row of the picker as the stream draws it.
@@ -99,7 +99,7 @@ impl Picker {
         questions(ask)
             .iter()
             .zip(&self.answers)
-            .filter_map(|((question, ..), answer)| answer.clone().map(|answer| (question.clone(), answer)))
+            .filter_map(|((question, ..), answer)| answer.as_ref().map(|picked| (question.clone(), picked.join(", "))))
             .collect()
     }
 
@@ -264,7 +264,7 @@ fn enter(ask: &Ask, i: usize, picker: &mut Picker) -> Act {
         picker.picks[picker.question] = rows.iter().copied().collect();
     }
 
-    picker.answers[picker.question] = Some(rows.into_iter().map(label).collect::<Vec<_>>().join(", "));
+    picker.answers[picker.question] = Some(rows.into_iter().map(label).collect());
 
     // the next open question (after this one first), else send
     if let Some(next) = (picker.question + 1..qs.len())
@@ -278,11 +278,44 @@ fn enter(ask: &Ask, i: usize, picker: &mut Picker) -> Act {
     let answers: serde_json::Map<String, Value> = qs
         .iter()
         .zip(&picker.answers)
-        .map(|((question, ..), answer)| (question.clone(), Value::String(answer.clone().unwrap_or_default())))
+        .map(|((question, ..), answer)| (question.clone(), Value::String(answer.as_deref().unwrap_or_default().join(", "))))
         .collect();
-    let label = picker.answers.iter().flatten().cloned().collect::<Vec<_>>().join(" · ");
+    let label = answer_label(&qs, &picker.answers);
 
     Act::Answer(json!({"op": "answer", "id": ask.id, "allow": true, "answers": answers, "label": label}))
+}
+
+/// The owner's answer as markdown: 1 pick plain, picks of 1 question a list, n questions numbered.
+fn answer_label(qs: &[Question], answers: &[Option<Vec<String>>]) -> String {
+    let bullets = |picked: &[String], indent: &str| {
+        picked
+            .iter()
+            .map(|pick| format!("{indent}- {pick}"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+
+    if let [Some(picked)] = answers {
+        return match picked.as_slice() {
+            [pick] => pick.clone(),
+            _ => bullets(picked, ""),
+        };
+    }
+
+    qs.iter()
+        .zip(answers)
+        .enumerate()
+        .map(|(i, ((question, header, ..), answer))| {
+            let name = if header.is_empty() { question } else { header };
+            let picked = answer.as_deref().unwrap_or_default();
+
+            match picked {
+                [pick] => format!("{}. **{name}**: {pick}", i + 1),
+                _ => format!("{}. **{name}**\n{}", i + 1, bullets(picked, "   ")),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// A permission / ACP choice I.

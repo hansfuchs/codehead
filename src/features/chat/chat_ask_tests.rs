@@ -226,7 +226,7 @@ fn several_questions_go_in_order_back_and_forth_then_send_all() {
     let value = answer(press(&mut picker, &ask, "2"));
 
     assert_eq!(value["answers"], json!({"One?": "x", "Two?": "m, o", "Three?": "q"}));
-    assert_eq!(value["label"], "x · m, o · q");
+    assert_eq!(value["label"], "1. **First**: x\n2. **Second**\n   - m\n   - o\n3. **Third**: q");
 }
 
 #[test]

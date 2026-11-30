@@ -105,3 +105,38 @@ fn staged_lines_leave_out_test_files() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A pass stamps the tree: a 2nd ship on it skips the check, a changed file runs it again, a
+/// failure stamps 0.
+#[test]
+fn the_check_runs_once_per_tree() {
+    let _env_lock = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = crate::infra::fixture::temp_dir("ship-once");
+    let id = format!("ship-once-{}", crate::engine::new_id());
+    let command = vec!["just".to_string(), "check".to_string()];
+    let runs = std::cell::Cell::new(0);
+
+    let pass = || {
+        runs.set(runs.get() + 1);
+        Ok((true, String::new()))
+    };
+
+    crate::infra::fixture::sh(&dir, "git init -q && printf 'a\\n' > lib.rs");
+    std::fs::create_dir_all(store::thread_dir(&id)).unwrap();
+
+    assert_eq!(check_once(&dir, &id, &command, pass), Ok(None));
+    assert_eq!(check_once(&dir, &id, &command, pass), Ok(None));
+    assert_eq!(runs.get(), 1);
+
+    std::fs::write(dir.join("lib.rs"), "b\n").unwrap();
+    let failed = check_once(&dir, &id, &command, || Ok((false, "error: x".into())));
+
+    assert!(matches!(failed, Ok(Some(Prepared::Failed { .. }))));
+    assert_eq!(check_once(&dir, &id, &command, pass), Ok(None));
+    assert_eq!(runs.get(), 2);
+
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(store::thread_dir(&id));
+}
