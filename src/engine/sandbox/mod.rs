@@ -15,13 +15,14 @@
 mod git;
 mod harness;
 mod home;
+mod home_scan;
 mod jobs;
 mod network;
 mod paths;
 mod policy;
 
 pub(crate) use harness::{claude_sandbox, codex_sandbox, codex_workspace};
-pub(crate) use home::warm;
+pub(crate) use home_scan::warm;
 pub(crate) use jobs::{for_checks, for_hooks, for_setup, for_side_job};
 pub(crate) use paths::{AUTOSTART, HARNESS_PROGRAMS, PROGRAMS, RUNS_LATER};
 pub(crate) use policy::{blocked_path, of, other_repos};

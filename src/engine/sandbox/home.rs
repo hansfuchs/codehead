@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use super::paths::{BUILT_LATER, CACHES};
 
 /// Dirs the secret scan skips by name, anywhere: build and package trees, 0 key there.
-const SCAN_SKIPS: [&str; 3] = [".git", "node_modules", "target"];
+pub(super) const SCAN_SKIPS: [&str; 3] = [".git", "node_modules", "target"];
 
 /// Dirs of $HOME the secret scan skips (besides `CACHES` and `SECRETS`): toolchains.
 const HOME_SKIPS: [&str; 3] = [".cache", ".rustup", "go"];
@@ -16,86 +16,32 @@ const DATA_EXTENSIONS: [&str; 15] = [
     "json", "yaml", "yml", "toml", "ini", "conf", "cfg", "txt", "xml", "plist", "db", "sqlite", "enc", "gpg", "asc",
 ];
 
-/// How old a $HOME scan may be before a new one starts (in the background).
-const SCAN_FRESH: std::time::Duration = std::time::Duration::from_secs(60);
-
 /// What an agent reading $HOME must not reach, at any depth (big tool trees skipped): the
 /// owner's sockets (a tool's server outside the sandbox: a file sync tool that uploads or writes
 /// files) and key files (`*.pem`, `*.pfx`, `id_*`, `*secret*`, `credentials*`, `session`, …).
 /// KEEP: what the sandbox writes (its checkouts, the harness's state): its own files stay.
 pub(crate) fn home_secrets(home: &Path, keep: &[PathBuf]) -> Vec<PathBuf> {
-    found_in(home)
+    super::home_scan::found_in(home)
         .into_iter()
         .filter(|path| !keep.iter().any(|kept| path.starts_with(kept)))
         .collect()
 }
 
-/// The owner's $HOME scanned in advance (a host's start) and then every `SCAN_FRESH` for the
-/// host's life: a spawn waits 0, and a key saved meanwhile is hidden within a minute.
-pub(crate) fn warm() {
-    let home = crate::infra::config::home();
-
-    loop {
-        rescan(&home, &SCANS);
-        std::thread::sleep(SCAN_FRESH);
-    }
-}
-
-type Scans = Vec<(PathBuf, std::time::Instant, Vec<PathBuf>)>;
-
-static SCANS: std::sync::Mutex<Scans> = std::sync::Mutex::new(Vec::new());
-
-/// The last scan of HOME, unless older than 2 × `SCAN_FRESH` (0 host refreshes it: a scan now).
-fn found_in(home: &Path) -> Vec<PathBuf> {
-    let last = SCANS.lock().ok().and_then(|scans| {
-        scans
-            .iter()
-            .find(|(scanned, at, _)| scanned == home && at.elapsed() < 2 * SCAN_FRESH)
-            .map(|(_, _, found)| found.clone())
-    });
-
-    last.unwrap_or_else(|| rescan(home, &SCANS))
-}
-
-/// A new scan of HOME, stored in SCANS.
-fn rescan(home: &Path, scans: &std::sync::Mutex<Scans>) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let skips: Vec<PathBuf> = HOME_SKIPS
+/// The dirs of HOME the secret scan never enters: toolchains, caches, dirs hidden whole.
+pub(super) fn scan_skips(home: &Path) -> Vec<PathBuf> {
+    HOME_SKIPS
         .iter()
         .chain(&CACHES)
         .chain(&crate::infra::sandbox::SECRETS)
         .map(|name| home.join(name))
-        .collect();
-
-    scan(home, &skips, &mut found);
-
-    if let Ok(mut scans) = scans.lock() {
-        scans.retain(|(scanned, ..)| scanned != home);
-        scans.push((home.to_path_buf(), std::time::Instant::now(), found.clone()));
-    }
-
-    found
+        .collect()
 }
 
-/// The owner's sockets and key-named files in DIR and below into FOUND. The entry's own type
-/// (0 stat per file): a scan of a big $HOME stays in milliseconds.
-fn scan(dir: &Path, skips: &[PathBuf], found: &mut Vec<PathBuf>) {
+/// PATH (of type KIND) is the owner's socket or a key-named file.
+pub(super) fn hidden_file(path: &Path, kind: std::fs::FileType) -> bool {
     use std::os::unix::fs::FileTypeExt;
 
-    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-        let (path, Ok(kind)) = (entry.path(), entry.file_type()) else {
-            continue;
-        };
-
-        // a hidden dir (SECRETS: Steam, the Trash, browser profiles) needs 0 scan inside
-        let skipped = || skips.contains(&path) || SCAN_SKIPS.iter().any(|skip| path.ends_with(skip));
-
-        if kind.is_dir() && !skipped() {
-            scan(&path, skips, found);
-        } else if (kind.is_socket() && own(&path)) || (kind.is_file() && secret_name(&path)) {
-            found.push(path);
-        }
-    }
+    (kind.is_socket() && own(path)) || (kind.is_file() && secret_name(path))
 }
 
 /// PATH belongs to this user (a socket of another user's tool: not the owner's to hide).
