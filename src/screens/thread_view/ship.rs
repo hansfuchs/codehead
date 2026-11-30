@@ -1,4 +1,4 @@
-//! `> ship` and `> compact` of the thread view. Ship: codehead runs the repo's check, stages the
+//! Commit thread / commit all (the changes view's menu) and `> compact` of the thread view. Commit: codehead runs the repo's check, stages the
 //! changes, drafts the message (side model) and shows it in the changes view; the owner commits.
 //! A commit of an open thread compacts its agents above `COMPACT_AT`.
 
@@ -55,15 +55,16 @@ impl View {
         ));
     }
 
-    /// `> ship`: the check, staging and the message draft off the UI thread.
-    pub(super) fn ship(&mut self) {
+    /// Commit thread / commit all (SCOPE): the check, staging and the message draft off the
+    /// UI thread.
+    pub(super) fn ship(&mut self, scope: crate::domain::ship::Scope) {
         if !self.thread.busy.is_empty() {
-            self.toast("ship: wait for the turn to end");
+            self.toast("commit: wait for the turn to end");
             return;
         }
 
         if crate::domain::ship_status::running(&self.id) {
-            self.toast("ship: on its way · its row above the prompt: click for details");
+            self.toast("commit: on its way · its row above the prompt: click for details");
             return;
         }
 
@@ -78,7 +79,7 @@ impl View {
         self.stream.dirty = true;
 
         let run = move || {
-            let _ = tx.send(Msg::Shipped(crate::domain::ship::prepare(&dir, &id)));
+            let _ = tx.send(Msg::Shipped(crate::domain::ship::prepare(&dir, &id, scope)));
         };
 
         if cfg!(test) {
@@ -88,31 +89,37 @@ impl View {
         std::thread::spawn(run);
     }
 
-    /// `> ship` came back: the message into the changes view, or the failures to the agent.
+    /// A commit thread / all came back: the message into the changes view, or the failures to the agent.
     pub(super) fn shipped(&mut self, result: Result<Prepared, String>) {
         self.ship_row.tick();
         self.stream.dirty = true;
 
         match result {
-            Ok(Prepared::Message { message, lines }) => {
+            Ok(Prepared::Message { message, lines, others }) => {
                 let message = crate::domain::ship_status::take_message(&self.id).unwrap_or(message);
 
                 self.switch_pane(Pane::Changes);
                 self.panes.changes.ship_message(&message);
-                let budget = budget_note(lines);
-
                 self.toast(format!(
-                    "ship: checks passed · all staged (+{} −{} lines, tests aside){budget} · message drafted · ctrl+⏎ commits",
-                    lines.added, lines.removed
+                    "commit: checks passed · {} (+{} −{} lines, tests aside){} · message drafted · ctrl+⏎ commits",
+                    staged_note(others),
+                    lines.added,
+                    lines.removed,
+                    budget_note(lines)
+                ));
+            }
+            Ok(Prepared::Committed { others }) => {
+                self.toast(format!(
+                    "commit: checks passed · {others} commits for other threads · 0 changes of this thread"
                 ));
             }
             Ok(Prepared::Failed { command, digest }) => {
                 let to = self.default_to().join(", ");
 
                 self.send_prompt(&crate::domain::ship::failure_message(&command, &digest));
-                self.toast(format!("ship: `{command}` failed · the failures went to {to}"));
+                self.toast(format!("commit: `{command}` failed · the failures went to {to}"));
             }
-            Err(error) => self.toast(format!("ship: {error} · files staged, 0 message")),
+            Err(error) => self.toast(format!("commit: {error} · files staged, 0 message")),
         }
     }
 
@@ -130,6 +137,15 @@ impl View {
         self.toast(format!(
             "committed · agents at {COMPACT_AT} %+ context compact · next phase: `> handoff`"
         ));
+    }
+}
+
+/// The toast's note on what is staged: OTHERS commits of other threads came first.
+fn staged_note(others: usize) -> String {
+    if others == 0 {
+        "all staged".to_string()
+    } else {
+        format!("{others} commits for other threads · this thread's files staged")
     }
 }
 
