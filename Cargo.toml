@@ -50,6 +50,8 @@ codegen-units = 16
 # hyperpolyglot 0.1.7 with `pub mod detectors` (classify a paste without a file)
 [patch.crates-io]
 hyperpolyglot = { path = "vendor/hyperpolyglot" }
+# FSEvents double free on a NULL stream (notify-rs/notify#1080): context reference counted
+notify = { path = "vendor/notify" }
 
 [lints.rust]
 unreachable_pub = "warn"
