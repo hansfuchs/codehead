@@ -111,3 +111,17 @@ fn the_first_scan_runs_at_once() {
 
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// `scanned`: false before the 1st scan of a $HOME (the host logs `scanning…`), true after.
+#[test]
+fn scanned_after_scan_now() {
+    let home = crate::infra::fixture::temp_dir("scan-now");
+
+    assert!(!scanned(&home));
+
+    scan_now(&home);
+
+    assert!(scanned(&home));
+
+    let _ = std::fs::remove_dir_all(&home);
+}

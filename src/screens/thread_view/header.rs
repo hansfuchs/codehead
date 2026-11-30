@@ -232,7 +232,9 @@ fn card_status(view: &View, name: &str, color: Color) -> Vec<Span<'static>> {
         ];
     }
 
-    let label = if view.thread.busy.contains(name) {
+    let label = if view.thread.scanning.contains(name) {
+        "scanning…"
+    } else if view.thread.busy.contains(name) {
         "working…"
     } else if view.thread.working(name) {
         "subagents…"

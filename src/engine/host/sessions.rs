@@ -136,6 +136,8 @@ impl Host {
             thread = pruned;
         }
 
+        scan_home_first(agent, self);
+
         let extra: Vec<PathBuf> = thread
             .all_checkouts()
             .into_iter()
@@ -252,6 +254,21 @@ fn undelivered(agent: &str, error: String, host: &mut Host) {
 }
 
 /// The sizes of codehead's prefix of a new session: the token report reads them.
+/// The sandbox's scan of the owner's $HOME before AGENT's spawn, when 0 scan lies in memory or
+/// on disk (the 1st spawn after an install): seconds in which the agent looked idle, so the card
+/// shows `scanning…` (`Kind::Scan`). A saved scan: 0 wait, 0 event.
+fn scan_home_first(agent: &str, host: &mut Host) {
+    let home = crate::infra::config::home();
+
+    if crate::engine::sandbox::scanned(&home) {
+        return;
+    }
+
+    host.log(Some(agent), Kind::Scan { done: false });
+    crate::engine::sandbox::scan_now(&home);
+    host.log(Some(agent), Kind::Scan { done: true });
+}
+
 fn log_prefix(agent: &str, system: &str, host: &Host) {
     host.log(
         Some(agent),

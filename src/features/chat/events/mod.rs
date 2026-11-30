@@ -46,6 +46,7 @@ impl Thread {
         };
 
         sorted(self.busy.iter().cloned().collect()).hash(&mut hasher);
+        sorted(self.scanning.iter().cloned().collect()).hash(&mut hasher);
         sorted(self.status.iter().map(|entry| format!("{entry:?}")).collect()).hash(&mut hasher);
         sorted(self.models.iter().map(|entry| format!("{entry:?}")).collect()).hash(&mut hasher);
         sorted(self.resumes.iter().map(|entry| format!("{entry:?}")).collect()).hash(&mut hasher);
@@ -365,6 +366,7 @@ fn record_event(thread: &mut Thread, event: &Event) {
         Kind::Ask { .. } => record_ask(thread, event, agent),
         Kind::Answer { .. } => record_answer(thread, event, agent),
         Kind::TurnStart => record_turn_start(thread, event, agent),
+        Kind::Scan { .. } => record_scan(thread, event, agent),
         Kind::Resume { .. } => record_resume(thread, event, &agent),
         Kind::TurnEnd { .. } => record_turn_end(thread, event, agent),
         Kind::Session { .. } => record_session(thread, event, agent),
@@ -482,7 +484,7 @@ fn update_subagent(thread: &mut Thread, id: &str, transcript: &str, task: &str) 
 mod records;
 use records::{
     record_answer, record_ask, record_compact, record_edits, record_error, record_flow, record_join, record_leave,
-    record_prompt, record_resume, record_session, record_shell, record_status, record_sub_end, record_sub_info,
-    record_sub_resume, record_sub_start, record_sub_thread, record_text, record_thought, record_tool,
+    record_prompt, record_resume, record_scan, record_session, record_shell, record_status, record_sub_end,
+    record_sub_info, record_sub_resume, record_sub_start, record_sub_thread, record_text, record_thought, record_tool,
     record_tool_result, record_turn_end, record_turn_start,
 };

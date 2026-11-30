@@ -46,6 +46,11 @@ pub(crate) enum Kind {
     },
     /// The agent started a turn.
     TurnStart,
+    /// The host scans the owner's $HOME for the agent's sandbox before its spawn (0 scan on
+    /// disk yet): the card shows `scanning…` until DONE.
+    Scan {
+        done: bool,
+    },
     /// The agent ended a turn: its cost in USD, tokens, context size, error if any.
     TurnEnd {
         cost: f64,

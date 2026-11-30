@@ -136,7 +136,7 @@ impl View {
 
         if self.thread.asks.iter().any(|ask| ask.agent == name) {
             Status::Blocked
-        } else if self.thread.busy.contains(name) || self.thread.working(name) {
+        } else if self.thread.busy.contains(name) || self.thread.scanning.contains(name) || self.thread.working(name) {
             Status::Working
         } else if self.monitors.watches.iter().any(|watch| watch.agent == name) {
             Status::Thinking

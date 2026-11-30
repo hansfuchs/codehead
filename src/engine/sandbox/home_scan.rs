@@ -43,26 +43,52 @@ pub(crate) fn warm() {
     }
 }
 
+/// HOME has a scan in memory or on disk: a spawn waits 0 for it.
+pub(crate) fn scanned(home: &Path) -> bool {
+    in_memory(home).is_some() || cache_file(home).is_file()
+}
+
+/// HOME scanned now unless a scan of it is in memory or on disk (the host's 1st spawn shows
+/// `scanning…` meanwhile).
+pub(crate) fn scan_now(home: &Path) {
+    let _ = found_in(home);
+}
+
 /// The last scan of HOME. Older than 2 × `SCAN_FRESH` (0 host refreshes it), or only on disk:
 /// used, and a new scan starts in the background. 0 scan at all: 1 scan now.
 pub(super) fn found_in(home: &Path) -> Vec<PathBuf> {
-    let last = SCANS.lock().ok().and_then(|scans| {
-        scans
-            .iter()
-            .find(|(scanned, ..)| scanned == home)
-            .map(|(_, at, found)| (at.elapsed() < 2 * SCAN_FRESH, found.clone()))
-    });
+    let last = in_memory(home);
 
     if let Some((true, found)) = last {
         return found;
     }
 
     let Some(found) = last.map(|(_, found)| found).or_else(|| load(home)) else {
-        return rescan(home);
+        return wait_or_rescan(home);
     };
 
     rescan_in_background(home);
     found
+}
+
+/// The scan of HOME in memory: (fresh, found).
+fn in_memory(home: &Path) -> Option<(bool, Vec<PathBuf>)> {
+    SCANS.lock().ok().and_then(|scans| {
+        scans
+            .iter()
+            .find(|(scanned, ..)| scanned == home)
+            .map(|(_, at, found)| (at.elapsed() < 2 * SCAN_FRESH, found.clone()))
+    })
+}
+
+/// 0 scan of HOME anywhere: the running one's result (the host's `warm` at its start), else 1
+/// scan now. 0 2nd walk of the same $HOME at once.
+fn wait_or_rescan(home: &Path) -> Vec<PathBuf> {
+    while SCANNING.load(Ordering::Acquire) {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+
+    in_memory(home).map_or_else(|| rescan(home), |(_, found)| found)
 }
 
 fn rescan_in_background(home: &Path) {

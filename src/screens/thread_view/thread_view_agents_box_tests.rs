@@ -473,3 +473,29 @@ fn f_in_the_agent_context_menu_opens_that_agents_flow_picker() {
 
     assert!(text.contains("pick a flow for @zed"), "{text}");
 }
+
+/// The host scans $HOME before a spawn: the agent's card says `scanning…`, then `working…`
+/// once its turn starts.
+#[test]
+fn scanning_shows_on_the_card_until_the_turn_starts() {
+    let mut view = view("agentsbox-scan");
+    let event = |kind| store::Event {
+        ts: 1,
+        agent: Some("ada".into()),
+        kind,
+    };
+
+    view.prompt.input.set_text("draft");
+    view.thread.push(&event(store::Kind::Scan { done: false }));
+
+    let text = screen(&mut view);
+
+    assert!(text.contains("scanning…"), "{text}");
+
+    view.thread.push(&event(store::Kind::Scan { done: true }));
+    view.thread.push(&event(store::Kind::TurnStart));
+
+    let text = screen(&mut view);
+
+    assert!(!text.contains("scanning…") && text.contains("working…"), "{text}");
+}

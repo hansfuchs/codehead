@@ -111,6 +111,8 @@ pub(crate) struct Thread {
     pub asks: Vec<Ask>,
     /// Agents in a turn now.
     pub busy: HashSet<String>,
+    /// Agents whose spawn waits on the sandbox's $HOME scan (`Kind::Scan`).
+    pub scanning: HashSet<String>,
     /// Per agent: last status (state, note).
     pub status: HashMap<String, (String, String)>,
     /// Per agent: model of the last session.
