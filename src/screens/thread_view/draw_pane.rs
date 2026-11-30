@@ -55,15 +55,19 @@ impl View {
     }
 
     /// The repo tabs: 1 row on top of the review column (right of the panel, which keeps its
-    /// full height). The changes view keeps the row free, the tabs go into it.
+    /// full height); the branch tabs of the picked repo under them (2+ branches with work
+    /// left). The changes view keeps the rows free, the tabs go into them.
     pub(super) fn draw_changes_with_repo_tabs(&mut self, frame: &mut Frame, area: Rect) {
         if self.checkout_state.checkouts.is_empty() {
             self.load_checkouts();
         }
 
-        let tabs = area.height > 6 && !self.checkout_state.checkout_labels.is_empty();
+        self.read_checkout_lands();
+        let tabs = area.height > 6 && !self.checkout_state.checkouts.is_empty();
+        let branches = tabs && area.height > 8 && self.checkout_state.branch_row();
 
-        self.panes.changes.keep_head_rows(u16::from(tabs));
+        self.checkout_state.branch_focus &= branches;
+        self.panes.changes.keep_head_rows(u16::from(tabs) + u16::from(branches));
         self.panes.changes.draw(frame, area);
 
         let row = self.panes.changes.head_rect();
@@ -72,21 +76,45 @@ impl View {
             return;
         }
 
-        self.checkout_state.checkout_tabs.i = self.checkout_state.checkout;
-        let labels = self.checkout_state.checkout_labels.clone();
+        let focused = self.checkout_state.repo_focus && !self.panes.prompt_focus;
+
+        // 1 column in: the label lines up with the summary row below it
+        let line = |y: u16| Rect {
+            x: row.x + 1,
+            y,
+            width: row.width.saturating_sub(1),
+            height: 1,
+        };
+        let labels = self.checkout_state.repo_labels();
 
         // the accent pill: the tabs have the keys; else the picked repo as a panel pill
+        self.checkout_state.checkout_tabs.i = self.checkout_state.repo();
         self.checkout_state.checkout_tabs.draw(
             frame,
-            // 1 column in: the label lines up with the summary row below it
-            Rect {
-                x: row.x + 1,
-                width: row.width.saturating_sub(1),
-                ..row
-            },
-            "repo",
+            line(row.y),
+            "repo  ",
             &labels,
-            self.checkout_state.repo_focus && !self.panes.prompt_focus,
+            focused && !self.checkout_state.branch_focus,
+        );
+
+        if row.height < 2 {
+            self.checkout_state.branch_tabs = crate::ui::tab_group::TabGroup::default();
+            return;
+        }
+
+        let shown = self.checkout_state.shown_branches();
+        let labels = self.checkout_state.branch_labels();
+
+        self.checkout_state.branch_tabs.i = shown
+            .iter()
+            .position(|&i| i == self.checkout_state.checkout)
+            .unwrap_or(0);
+        self.checkout_state.branch_tabs.draw(
+            frame,
+            line(row.y + 1),
+            "branch",
+            &labels,
+            focused && self.checkout_state.branch_focus,
         );
     }
 }

@@ -92,8 +92,18 @@ impl View {
 
         // a repo tab of the changes view
         if click && self.panes.pane == Pane::Changes && self.checkout_state.checkout_tabs.click(at) {
-            self.pick_checkout(self.checkout_state.checkout_tabs.i);
+            self.pick_repo(self.checkout_state.checkout_tabs.i);
             self.checkout_state.repo_focus = self.checkout_state.checkouts.len() > 1;
+            self.checkout_state.branch_focus = false;
+            self.panes.prompt_focus = false;
+            return true;
+        }
+
+        // a branch tab of the changes view
+        if click && self.panes.pane == Pane::Changes && self.checkout_state.branch_tabs.click(at) {
+            self.pick_branch(self.checkout_state.branch_tabs.i);
+            self.checkout_state.repo_focus = true;
+            self.checkout_state.branch_focus = true;
             self.panes.prompt_focus = false;
             return true;
         }
@@ -105,6 +115,7 @@ impl View {
         if self.layout.view_rect.contains(at) {
             self.panes.prompt_focus = self.panes.prompt_focus && !click;
             self.checkout_state.repo_focus = self.checkout_state.repo_focus && !click;
+            self.checkout_state.branch_focus = self.checkout_state.branch_focus && !click;
 
             mouse_view(self, event);
 

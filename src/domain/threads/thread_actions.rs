@@ -82,7 +82,8 @@ pub(crate) fn row_of(id: &str) -> Option<Worktree> {
 }
 /// Archive thread ID: its host stops; a linked worktree goes (the teardown script first,
 /// uncommitted files → git stash), its branch stays in `worktree_pending`: the next host start (an
-/// unarchive, an open) makes the worktree again. In place: the thread only. Ok: what happened.
+/// unarchive, an open) makes the worktree again. The linked worktrees of its other checkouts go
+/// too (`drop_extra_worktrees`). In place: the thread only. Ok: what happened.
 pub(crate) fn archive(id: &str) -> Result<String, String> {
     let thread = store::load(id).ok_or_else(|| format!("no thread {id}"))?;
 
@@ -129,6 +130,7 @@ pub(crate) fn archive(id: &str) -> Result<String, String> {
         }
 
         super::drop_bench_checkouts(&thread.id);
+        super::drop_extra_worktrees(&thread, &mut done);
 
         let (Some(dir), Some(branch)) = (&checkout, &branch) else {
             return Ok(());

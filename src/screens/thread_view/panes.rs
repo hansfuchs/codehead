@@ -43,6 +43,7 @@ impl View {
         self.panes.pane = pane;
         self.panes.prompt_focus = false;
         self.checkout_state.repo_focus = false;
+        self.checkout_state.branch_focus = false;
         self.stream.dirty = true;
 
         if pane == Pane::Files {
@@ -123,9 +124,10 @@ impl View {
             .checkout
             .min(self.checkout_state.checkouts.len().saturating_sub(1));
 
-        // 1 repo left: 0 repo tabs to step through
+        // 1 checkout left: 0 repo / branch tabs to step through
         if self.checkout_state.checkouts.len() < 2 {
             self.checkout_state.repo_focus = false;
+            self.checkout_state.branch_focus = false;
         }
 
         // the changes view on the checkout picked (the view opened on another dir: a work dir
@@ -144,16 +146,63 @@ impl View {
         }
     }
 
-    /// The repo STEP tabs right (-1: left) of the picked one, wrapping.
+    /// The repo STEP tabs right (-1: left) of the picked one, wrapping: its branch picked last,
+    /// else its 1st branch with work left.
     pub(super) fn step_checkout(&mut self, step: isize) {
         self.load_checkouts();
-        let count = self.checkout_state.checkouts.len();
+        let count = self.checkout_state.repos().len();
 
-        self.checkout_state.checkout_tabs.i = self.checkout_state.checkout;
+        self.checkout_state.checkout_tabs.i = self.checkout_state.repo();
 
         if self.checkout_state.checkout_tabs.step(step, count) {
-            self.pick_checkout(self.checkout_state.checkout_tabs.i);
+            self.pick_repo(self.checkout_state.checkout_tabs.i);
         }
+    }
+
+    /// The branch STEP tabs right (-1: left) of the picked one in the picked repo, wrapping.
+    pub(super) fn step_branch(&mut self, step: isize) {
+        self.load_checkouts();
+        let shown = self.checkout_state.shown_branches();
+
+        self.checkout_state.branch_tabs.i = shown
+            .iter()
+            .position(|&i| i == self.checkout_state.checkout)
+            .unwrap_or(0);
+
+        if self.checkout_state.branch_tabs.step(step, shown.len()) {
+            self.pick_branch(self.checkout_state.branch_tabs.i);
+        }
+    }
+
+    /// The changes view on branch tab I of the picked repo.
+    pub(super) fn pick_branch(&mut self, i: usize) {
+        if let Some(&checkout) = self.checkout_state.shown_branches().get(i) {
+            self.pick_checkout(checkout);
+        }
+    }
+
+    /// The changes view on repo tab I.
+    pub(super) fn pick_repo(&mut self, i: usize) {
+        if let Some(checkout) = self.checkout_state.checkout_of_repo(i) {
+            self.pick_checkout(checkout);
+        }
+    }
+
+    /// The landed state of each checkout (the branch tabs' counts, the branches with work left).
+    pub(super) fn read_checkout_lands(&mut self) {
+        let lands = crate::domain::landed::checkouts_of(&self.id);
+
+        self.checkout_state.checkout_lands = self
+            .checkout_state
+            .checkouts
+            .iter()
+            .map(|dir| {
+                lands
+                    .iter()
+                    .find(|(land_dir, _)| Path::new(land_dir) == dir)
+                    .map(|(_, land)| land.clone())
+            })
+            .collect();
     }
 
     /// The changes view on checkout I.
@@ -392,18 +441,17 @@ fn set_checkouts(view: &mut View, thread: store::Thread) {
         )
     };
 
-    let names: Vec<String> = all.iter().map(name).collect();
+    view.checkout_state.checkout_repos = all.iter().map(name).collect();
 
-    // 2 checkouts of 1 repo: the branch tells them apart
-    view.checkout_state.checkout_labels = all
+    view.checkout_state.checkout_branches = all
         .iter()
-        .zip(&names)
-        .map(|(checkout, name)| match &checkout.branch {
-            Some(branch) if names.iter().filter(|other| *other == name).count() > 1 => {
-                format!("{name} · {branch}")
-            }
-            _ => name.clone(),
+        .map(|checkout| {
+            checkout
+                .branch
+                .clone()
+                .unwrap_or_else(|| crate::domain::threads::current_branch(Path::new(&checkout.dir)))
         })
+        .map(|branch| if branch.is_empty() { "detached".into() } else { branch })
         .collect();
 
     // an agent moved the work to a worktree of the work dir's repo (`git worktree add`):

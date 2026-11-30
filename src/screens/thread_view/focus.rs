@@ -91,6 +91,7 @@ impl View {
         self.agents.agents_focus = None;
         self.ask.focus = false;
         self.checkout_state.repo_focus = false;
+        self.checkout_state.branch_focus = false;
         self.find.focus = false;
         self.sidebar.keys = region == Region::Threads;
         self.flowbars

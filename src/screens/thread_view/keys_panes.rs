@@ -80,14 +80,25 @@ impl View {
     }
 }
 
+/// The repo tabs: ←→ a repo, ↓ the branch tabs (shown) or the changes. The branch tabs: ←→ a
+/// branch, ↑ the repo tabs, ↓ the changes. Enter / esc: the changes.
 fn key_repo(view: &mut View, key: KeyEvent) {
     let modified = key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+    let branches = view.checkout_state.branch_focus;
 
     match key.code {
+        KeyCode::Left | KeyCode::Right | KeyCode::Char('h' | 'l') if !modified && branches => {
+            view.step_branch(checkout_step(key));
+        }
         KeyCode::Left | KeyCode::Right | KeyCode::Char('h' | 'l') if !modified => {
             view.step_checkout(checkout_step(key));
         }
-        KeyCode::Down | KeyCode::Enter | KeyCode::Esc => view.checkout_state.repo_focus = false,
+        KeyCode::Up if branches => view.checkout_state.branch_focus = false,
+        KeyCode::Down if !branches && view.checkout_state.branch_row() => view.checkout_state.branch_focus = true,
+        KeyCode::Down | KeyCode::Enter | KeyCode::Esc => {
+            view.checkout_state.repo_focus = false;
+            view.checkout_state.branch_focus = false;
+        }
         _ => {}
     }
 
@@ -109,6 +120,7 @@ fn key_focused_pane(view: &mut View, key: KeyEvent) {
         && view.panes.changes.at_top()
     {
         view.checkout_state.repo_focus = true;
+        view.checkout_state.branch_focus = view.checkout_state.branch_row();
         view.stream.dirty = true;
         return;
     }

@@ -1,4 +1,4 @@
-use super::{FETCH_MAX, Land, Path, PrSeen, Refs, Seen, State, git, store};
+use super::{FETCH_MAX, Land, Path, PrSeen, Refs, Seen, State, git, store, worst};
 
 /// The default branch of DIR's repo: `origin/HEAD`, else main / master (remote or local).
 pub(crate) fn default_branch(dir: &Path) -> Option<String> {
@@ -195,7 +195,7 @@ pub(crate) fn thread(thread: &store::Thread, prs: &[PrSeen], seen: &mut Seen) ->
             .collect()
     };
 
-    lands.into_iter().min_by_key(Land::rank).unwrap_or(Land::NoCode)
+    worst(lands)
 }
 /// `git fetch origin` in REPO: 0 prompt, `FETCH_MAX` at most.
 pub(crate) fn fetch(repo: &Path) {

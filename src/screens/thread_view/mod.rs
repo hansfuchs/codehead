@@ -495,6 +495,10 @@ mod repo_row_tests;
 mod checkout_tests;
 
 #[cfg(test)]
+#[path = "thread_view_branch_row_tests.rs"]
+mod branch_row_tests;
+
+#[cfg(test)]
 #[path = "thread_view_flow_gate_tests.rs"]
 mod flow_gate_tests;
 

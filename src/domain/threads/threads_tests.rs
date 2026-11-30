@@ -96,6 +96,54 @@ fn verify_archive_removes_the_worktree_keeps_the_branch(base: PathBuf, repo: &Pa
     let _ = std::fs::remove_dir_all(base);
 }
 
+/// Archive: the linked worktrees of its other checkouts go (uncommitted files → stash, the
+/// branch stays); a detached one, one of another open thread, a main checkout: they stay.
+#[test]
+fn archive_drops_the_worktrees_of_its_other_checkouts() {
+    let base = std::env::temp_dir().join(format!("ch-archive-extra-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+
+    std::fs::create_dir_all(&base).unwrap();
+    crate::infra::fixture::sh(
+        &base,
+        "git init -q -b main r && git init -q -b main o && cd r && git commit -q --allow-empty -m 1 && git worktree add -q -b f1 ../w1 && echo x > ../w1/new.txt && git worktree add -q --detach ../w2 && git worktree add -q -b f3 ../w3",
+    );
+    let repo = base.join("r");
+    let mut thread = store::Thread::new("archive extras", "task", &repo, vec!["ada".into()]);
+    let mut other = store::Thread::new("works in w3", "task", &base.join("w3"), vec!["ada".into()]);
+
+    for dir in ["w1", "w2", "w3", "o"] {
+        thread.checkouts.push(store::Checkout {
+            dir: base.join(dir).display().to_string(),
+            branch: None,
+        });
+    }
+
+    other.checkouts_pruned = true;
+    thread.save().unwrap();
+    other.save().unwrap();
+
+    let out = archive(&thread.id).unwrap();
+
+    assert!(out.contains("worktree w1 removed · branch f1 kept"), "{out}");
+    assert!(out.contains("worktree w2 kept: detached HEAD"), "{out}");
+    assert!(out.contains("worktree w3 kept: another open thread"), "{out}");
+    assert!(!base.join("w1").exists());
+    assert!(base.join("w2").is_dir() && base.join("w3").is_dir() && base.join("o").is_dir());
+    assert!(
+        git(&repo, &["rev-parse", "--verify", "--quiet", "refs/heads/f1"]).0,
+        "branch kept"
+    );
+    assert!(
+        git(&repo, &["stash", "list"]).1.contains("codehead: f1 before archive"),
+        "uncommitted files in the stash"
+    );
+
+    let _ = store::delete(&thread.id);
+    let _ = store::delete(&other.id);
+    let _ = std::fs::remove_dir_all(base);
+}
+
 /// The edit: title, a repo override (the repo of its dir: 0 override), linked repos kept.
 #[test]
 fn edit_sets_title_repo_and_linked_repos() {

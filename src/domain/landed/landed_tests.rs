@@ -177,6 +177,61 @@ fn thread_takes_the_worst_checkout() {
     std::fs::remove_dir_all(&base).unwrap();
 }
 
+/// Dirty checkouts: the thread's count is their sum (the changes view's branch counts); each
+/// checkout keeps its own state.
+#[test]
+fn a_thread_sums_the_dirty_files_of_its_checkouts() {
+    let (base, repo, work_tree) = setup("sum");
+    let threads = base.join("threads");
+    let other = base.join("w2");
+
+    sh(&repo, "git worktree add -q -b feat2 ../w2");
+    sh(&work_tree, "echo x > a.txt");
+    sh(&other, "echo x > b.txt && echo y > c.txt");
+
+    let mut thread = store::Thread::new("s", "x", &repo, vec!["ada".into()]);
+
+    for (dir, branch) in [(&work_tree, "feat"), (&other, "feat2")] {
+        thread.checkouts.push(store::Checkout {
+            dir: dir.display().to_string(),
+            branch: Some(branch.into()),
+        });
+    }
+
+    assert_eq!(thread_land(&thread), Land::Dirty(3));
+
+    std::fs::create_dir_all(threads.join(&thread.id)).unwrap();
+    std::fs::write(
+        threads.join(&thread.id).join("thread.json"),
+        serde_json::to_vec(&thread).unwrap(),
+    )
+    .unwrap();
+
+    let mut worker = Worker::new(threads);
+
+    worker.init();
+
+    assert_eq!(of(&thread.id), Some(Land::Dirty(3)));
+
+    let lands = checkouts_of(&thread.id);
+
+    let of_dir = |dir: &Path| {
+        lands
+            .iter()
+            .find(|(land_dir, _)| Path::new(land_dir) == dir)
+            .map(|(_, land)| land.clone())
+    };
+
+    assert_eq!(of_dir(&work_tree), Some(Land::Dirty(1)));
+    assert_eq!(of_dir(&other), Some(Land::Dirty(2)));
+
+    std::fs::remove_dir_all(&base).unwrap();
+}
+
+fn thread_land(thread: &store::Thread) -> Land {
+    super::thread(thread, &[], &mut Seen::new())
+}
+
 /// The worker reads only what a topic names: a work tree edit → dirty, a git dir change →
 /// refs (a commit, a push); an own action's expected state shows at once.
 #[test]

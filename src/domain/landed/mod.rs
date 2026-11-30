@@ -61,7 +61,8 @@ pub(crate) fn archive_in_days(activity: u64, now: u64) -> u64 {
     (activity + ARCHIVE_MS).saturating_sub(now).div_ceil(DAY_MS)
 }
 
-/// The landed state of a thread (the worst of its checkouts).
+/// The landed state of a thread (the worst of its checkouts; dirty: the sum of its dirty
+/// checkouts).
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) enum Land {
     /// N uncommitted / untracked files.
@@ -133,11 +134,58 @@ pub(crate) struct PrSeen {
 }
 
 static LANDS: Mutex<Option<HashMap<String, Land>>> = Mutex::new(None);
+/// Per thread: the state of each checkout, by its dir.
+type CheckoutLands = HashMap<String, Vec<(String, Land)>>;
+
+static CHECKOUT_LANDS: Mutex<Option<CheckoutLands>> = Mutex::new(None);
 static PRS: Mutex<Option<HashMap<String, Vec<PrSeen>>>> = Mutex::new(None);
 
 /// The landed state of thread ID (None: 0 pass read it yet).
 pub(crate) fn of(id: &str) -> Option<Land> {
     LANDS.lock().ok().and_then(|lands| lands.as_ref()?.get(id).cloned())
+}
+
+/// The state of each checkout of thread ID, by its dir (0: archived, 0 pass read it yet).
+pub(crate) fn checkouts_of(id: &str) -> Vec<(String, Land)> {
+    CHECKOUT_LANDS
+        .lock()
+        .ok()
+        .and_then(|lands| lands.as_ref()?.get(id).cloned())
+        .unwrap_or_default()
+}
+
+/// The checkout states of thread ID (empty: gone). True: they changed.
+fn set_checkouts(id: &str, lands: &[(String, Land)]) -> bool {
+    let Ok(mut all) = CHECKOUT_LANDS.lock() else {
+        return false;
+    };
+
+    let all = all.get_or_insert_with(HashMap::new);
+
+    if lands.is_empty() {
+        return all.remove(id).is_some();
+    }
+
+    all.insert(id.to_string(), lands.to_vec()).as_deref() != Some(lands)
+}
+
+/// The state of a thread from the states of its checkouts LANDS: the sum of the dirty ones (the
+/// changes view's branch counts), else the worst.
+fn worst(lands: impl IntoIterator<Item = Land>) -> Land {
+    let lands: Vec<Land> = lands.into_iter().collect();
+    let dirty: usize = lands
+        .iter()
+        .map(|land| match land {
+            Land::Dirty(count) => *count,
+            _ => 0,
+        })
+        .sum();
+
+    if dirty > 0 {
+        return Land::Dirty(dirty);
+    }
+
+    lands.into_iter().min_by_key(Land::rank).unwrap_or(Land::NoCode)
 }
 
 /// The PRs of thread ID (the PR pass). New ones: its state again; a new merge: a fetch (the

@@ -1,8 +1,8 @@
 use super::{
     ARCHIVE_FIRST, ARCHIVE_MS, Arc, BATCHES, Co, DAY_MS, Duration, FETCH_EVERY, HashMap, HashSet, IDLE_AT, In, Instant,
     LANDS, Land, MainRead, Ordering, Path, PathBuf, READ_US, Receiver, RecvTimeoutError, Refs, Seen, Topic, Worker,
-    bus, cache_path, canon, dirty_count, fetch, git, idle_kind, prs_of, refs, set, store, task_branch, thread, unset,
-    with_prs,
+    bus, cache_path, canon, dirty_count, fetch, git, idle_kind, prs_of, refs, set, set_checkouts, store, task_branch,
+    thread, unset, with_prs, worst,
 };
 
 impl Worker {
@@ -94,6 +94,8 @@ impl Worker {
                 Some(state) => any |= set(id, state),
                 None => any |= unset(id),
             }
+
+            any |= set_checkouts(id, &checkout_lands(id, self));
         }
 
         if any {
@@ -319,17 +321,31 @@ fn land(id: &str, worker: &Worker) -> Option<Land> {
         return worker.kept.get(id).cloned();
     }
 
-    let prs = prs_of(id);
-    let lands = dirs(thread)
-        .into_iter()
-        .filter_map(|dir| worker.cos.get(&dir).cloned())
-        .map(|co| match &co.branch {
-            None => plain_land(&co, id, thread),
-            Some(_) if co.dirty > 0 => Land::Dirty(co.dirty),
-            Some(branch) => with_prs(&co.refs, branch, &prs),
-        });
+    Some(worst(checkout_lands(id, worker).into_iter().map(|(_, land)| land)))
+}
 
-    Some(lands.min_by_key(Land::rank).unwrap_or(Land::NoCode))
+/// The state of each checkout of thread ID from the last reads, by its dir (archived: 0).
+fn checkout_lands(id: &str, worker: &Worker) -> Vec<(String, Land)> {
+    let Some(thread) = worker.threads.get(id) else {
+        return Vec::new();
+    };
+
+    let prs = prs_of(id);
+
+    dirs(thread)
+        .into_iter()
+        .filter_map(|dir| {
+            let co = worker.cos.get(&dir)?;
+
+            let land = match &co.branch {
+                None => plain_land(co, id, thread),
+                Some(_) if co.dirty > 0 => Land::Dirty(co.dirty),
+                Some(branch) => with_prs(&co.refs, branch, &prs),
+            };
+
+            Some((dir, land))
+        })
+        .collect()
 }
 
 /// The state of thread ID on checkout CO with 0 task branch: 0 code; on main, or landed there.

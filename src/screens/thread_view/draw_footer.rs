@@ -11,7 +11,10 @@ impl View {
                 "←→ agent · ↑↓ · enter · 1-3 · f: flow · tab: next · esc: prompt ",
             )),
             _ if self.panes.pane == Pane::Changes && !self.panes.prompt_focus && self.checkout_state.repo_focus => {
-                Line::from(theme::hints("←→ repo · ↓ / enter / esc: the changes · tab: next "))
+                Line::from(theme::hints(repo_hints(
+                    self.checkout_state.branch_focus,
+                    self.checkout_state.branch_row(),
+                )))
             }
             _ if self.panes.pane == Pane::Changes && !self.panes.prompt_focus => {
                 Line::from(theme::hints(self.panes.changes.hints()))
@@ -47,4 +50,17 @@ impl View {
             },
         );
     }
+}
+
+/// The footer keys of the repo tabs (`branch_focus`: of the branch tabs; `branch_row`: they show).
+fn repo_hints(branch_focus: bool, branch_row: bool) -> &'static str {
+    if branch_focus {
+        return "←→ branch · ↑ repo · ↓ / enter / esc: the changes · tab: next ";
+    }
+
+    if branch_row {
+        return "←→ repo · ↓ branch · enter / esc: the changes · tab: next ";
+    }
+
+    "←→ repo · ↓ / enter / esc: the changes · tab: next "
 }
