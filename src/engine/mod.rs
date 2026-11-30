@@ -26,6 +26,7 @@ pub(crate) mod harnesses;
 pub(crate) mod host;
 pub(crate) mod later_guard;
 pub(crate) mod limits;
+pub(crate) mod logins;
 pub(crate) mod mcp;
 pub(crate) mod ref_guard;
 pub(crate) mod remote;

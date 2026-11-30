@@ -68,6 +68,14 @@ as your default.
   `issue`, `run`, `api` (reads only) go from the sandbox to the thread's host, which runs them
   with your keys: only in a checkout of the thread, only to a configured remote, 0 hooks.
   Everything else of `gh` has 0 token in the sandbox.
+- **Keychain logins need a token (macOS).** The sandbox hides `~/Library/Keychains`: 1 file
+  there holds every item, the gh token too. Claude Code keeps its macOS login there, so in the
+  sandbox it says `Not logged in`. Run `claude setup-token`, then `codehead login-token claude`
+  and paste the token: codehead keeps it in your keychain and sets `CLAUDE_CODE_OAUTH_TOKEN` at
+  each sandboxed start. Cursor: `codehead login-token cursor` (`CURSOR_API_KEY`). Another
+  harness: `login_env` under `[harness.<name>]`. A variable already in codehead's environment
+  wins. Harnesses with a login file in their state (Codex, OpenCode, Claude Code on Linux) need
+  none.
 - **Native sandboxes stay on.** Codex runs with `workspace-write` (`read-only` in plan mode).
   Claude Code's own sandbox (`sandbox.enabled`, `failIfUnavailable`) runs inside codehead's on
   Linux when `socat` is installed. macOS refuses a sandbox inside Seatbelt: there, only

@@ -31,6 +31,7 @@ codehead --update
 | `setup [--dry]` | the setup wizard, full screen: harnesses, home repo, crew, a tutorial in a sandbox (scripted agents, 0 tokens; your threads, agents and settings stay untouched), next steps. `--dry`: every screen, 0 writes |
 | `side-jobs [--check]` | who runs each [side job](/docs/concepts/models/#side-jobs); `--check`: 1 small call per job in the current dir, exit 1 on a fail |
 | `linear-key` | read a Linear API key from stdin into the keychain, see [issue trackers](/docs/guides/issue-trackers/) |
+| `login-token <harness> [--remove]` | read a harness's login token from stdin into the keychain (`--remove`: delete it); sandboxed agents of that harness get it, see [Agents → Sandbox](/docs/concepts/agents/#sandbox) |
 | `-V`, `--version` | print the version |
 | `--update` | install the latest release with the install script |
 | `-h`, `--help` | full help, with every key |

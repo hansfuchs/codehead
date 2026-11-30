@@ -29,6 +29,9 @@ usage: codehead                    the thread updated last (0 threads: the start
        codehead side-jobs [--check] who runs each side job (review, classify, commit, handoff, workers);
                                   --check: 1 small call per job in this dir, exit 1 on a fail
        codehead linear-key        a Linear API key from stdin into the keychain (issue trackers)
+       codehead login-token <harness> [--remove]
+                                  a harness's login token from stdin into the keychain: its sandboxed
+                                  agents get it (macOS hides the keychain login: claude setup-token)
        codehead --update          install the latest release (curl -fsSL https://codehead.sh/install | sh)
        codehead --kill-hosts      stop every thread host: its agents and their subagents end; the next
                                   message to a thread starts a new host (with the installed binary)
@@ -327,6 +330,7 @@ fn sub() {
         Some("mcp") => engine::mcp::run(),
         Some("home") => crate::infra::home_init::run(argv.get(1).map(String::as_str)),
         Some("linear-key") => crate::infra::trackers::linear_key_main(),
+        Some("login-token") => engine::logins::main(&argv[1..]),
         Some("setup") => crate::screens::tutorial::wizard::run(argv.iter().any(|arg| arg == "--dry")),
         Some("tutorial") => crate::screens::tutorial::run(&argv[1..]),
         Some("tutor-agent") => crate::screens::tutorial::agent(&argv[1..]),

@@ -75,6 +75,16 @@ pub(crate) fn private_temp(spec: &Spec) -> Option<std::path::PathBuf> {
     (meta.is_dir() && meta.uid() == uid).then_some(dir)
 }
 
+/// HARNESS's login hidden in its sandbox (CONFINED) with 0 token: the hint in AGENT's log.
+fn report_missing_login(confined: bool, harness: &str, tx: &Sender<(String, Out)>, agent: &str) {
+    if let Some(message) = confined.then(|| crate::engine::logins::missing(harness)).flatten() {
+        let _ = tx.send((
+            agent.to_string(),
+            Out::Event(crate::engine::store::Kind::Error { message }),
+        ));
+    }
+}
+
 /// Spawn options of a harness process: its own process group (a kill reaches its children), in
 /// the thread's OS sandbox when on (`engine::sandbox`); the policy, if so.
 pub(crate) fn harness_command(
@@ -111,6 +121,11 @@ pub(crate) fn harness_command(
         && let Some(temp) = private_temp(spec)
     {
         command.env("TMPDIR", temp);
+    }
+
+    // a keychain login stays hidden in the sandbox: the stored token instead
+    if confined.is_some() {
+        crate::engine::logins::apply(&mut command, harness.name);
     }
 
     if let Some(home) = crate::infra::config::home_repo() {
@@ -417,8 +432,10 @@ pub(crate) fn spawn_acp(
     let bin = cmd.first().ok_or("empty ACP command")?;
 
     let model = own_or_harness(spec.agent.model.as_deref(), harness.name, "model");
-    let (mut command, _) = harness_command(bin, spec, harness);
+    let (mut command, confined) = harness_command(bin, spec, harness);
     let mut setup = acp_setup(spec, harness);
+
+    report_missing_login(confined.is_some(), harness.name, &tx, &spec.agent.name);
 
     // an OpenCode agent on an endpoint's model (`llamacpp/local-model`): codehead's provider
     // config, the MCP servers in it with `codemode: false` (local models miss Code Mode's calls)
@@ -464,6 +481,9 @@ pub(crate) fn spawn_claude(spec: &Spec, tx: Sender<(String, Out)>) -> Result<Ses
     report_mcp_errors("claude", &errors, &tx, &spec.agent.name);
     let harness = crate::engine::harnesses::get("claude").ok_or("0 claude harness")?;
     let (mut command, policy) = harness_command("claude", spec, harness);
+
+    report_missing_login(policy.is_some(), "claude", &tx, &spec.agent.name);
+
     let native = policy
         .as_ref()
         .and_then(crate::engine::sandbox::claude_sandbox)
