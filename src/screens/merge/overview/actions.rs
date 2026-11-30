@@ -14,7 +14,7 @@ pub(super) fn append_actions(overview: &mut OverviewRows<'_>) {
     let edge = Style::default().fg(color);
 
     overview.rows.push(Row::new(Line::styled(
-        format!("╭{}╮", "─".repeat(overview.width.saturating_sub(2))),
+        format!("┌{}┐", "─".repeat(overview.width.saturating_sub(2))),
         edge,
     )));
 
@@ -65,7 +65,7 @@ fn append_action_footer(overview: &mut OverviewRows<'_>, edge: Style, mut detail
         Span::styled(" │", edge),
     ])));
     overview.rows.push(Row::new(Line::styled(
-        format!("╰{}╯", "─".repeat(overview.width.saturating_sub(2))),
+        format!("└{}┘", "─".repeat(overview.width.saturating_sub(2))),
         edge,
     )));
 }
