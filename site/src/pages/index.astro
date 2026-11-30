@@ -315,7 +315,7 @@ const jsonld = {
         {
           steps.map(({ name, body, box, term, warn }, at) => (
             <li>
-              <div class={`stage cloud-${at + 1}`}>
+              <div class="stage" style={`--cloud:url(/stages/checks-${at + 1}.webp)`}>
                 <figure class={warn ? 'tbox warn' : 'tbox'}>
                   <pre class="term" set:html={term} />
                   <figcaption class="tbox-name">{box}</figcaption>
