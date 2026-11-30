@@ -17,14 +17,8 @@ impl TextArea {
 
     /// A path being typed: the word that ends at the cursor (0 spaces, quotes, brackets in it; the
     /// next char: none or a space / closer), if it holds a `/`. Its start + the word. Words of the
-    /// `@` and `>` dropdowns: not paths. For the path dropdown.
-    #[cfg(test)]
-    pub(crate) fn path_word(&self) -> Option<(Pos, String)> {
-        self.path_word_quoted().map(|(start, word, _)| (start, word))
-    }
-
-    /// [`path_word`], with spaces after an open `"` (`"~/My Notes/a`): the word starts after
-    /// the quote. The 3rd value: inside such a quote.
+    /// `@` and `>` dropdowns: not paths. For the path dropdown. Spaces after an open `"`
+    /// (`"~/My Notes/a`): the word starts after the quote. The 3rd value: inside such a quote.
     pub(crate) fn path_word_quoted(&self) -> Option<(Pos, String, bool)> {
         if self.range().is_some() {
             return None;

@@ -173,10 +173,11 @@ fn focus_content(app: &mut App, key: KeyEvent) {
 
     if app.compose.screen == Screen::Compose {
         app.compose.field = app.fields()[0];
-    } else if app.tab == Tab::Settings
+    } else if matches!(app.tab, Tab::Settings | Tab::Flows | Tab::Projects)
         && let Some(settings) = &mut app.settings
     {
-        settings.focus_input();
+        // the rail first: ↑↓ picks a section, → goes in
+        settings.rail = true;
     }
 
     // the merge tab: its PRs first (↑ on the 1st PR: the filter lines)

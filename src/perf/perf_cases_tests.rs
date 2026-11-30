@@ -400,6 +400,39 @@ fn changes_reads_per_edit() {
     );
 }
 
+/// The settings: 1 frame of the rail, the rows and the detail, then a search over every setting.
+#[test]
+#[ignore = "perf: just perf"]
+fn settings_frame_and_search() {
+    let directory = std::env::temp_dir().join(format!("codehead-perf-settings-{}", std::process::id()));
+
+    std::fs::create_dir_all(&directory).unwrap();
+    std::fs::write(directory.join("codehead.toml"), "notes = '~/notes'\n").unwrap();
+
+    let mut settings = crate::features::settings::Settings::new(directory.join("codehead.toml"));
+    let mut term = Terminal::new(TestBackend::new(200, 60)).unwrap();
+    let key = ratatui::crossterm::event::KeyEvent::new;
+    let none = ratatui::crossterm::event::KeyModifiers::NONE;
+    let control = ratatui::crossterm::event::KeyModifiers::CONTROL;
+
+    bench("settings frame 200x60", || {
+        term.draw(|frame| settings.draw(frame, frame.area(), true)).map(|_| ())
+    });
+
+    bench("settings search + frame", || {
+        settings.key(key(ratatui::crossterm::event::KeyCode::Char('f'), control));
+        settings.key(key(ratatui::crossterm::event::KeyCode::Char('s'), none));
+        settings.key(key(ratatui::crossterm::event::KeyCode::Char('a'), none));
+
+        let drawn = term.draw(|frame| settings.draw(frame, frame.area(), true)).map(|_| ());
+
+        settings.key(key(ratatui::crossterm::event::KeyCode::Esc, none));
+        drawn
+    });
+
+    let _ = std::fs::remove_dir_all(directory);
+}
+
 #[test]
 #[ignore = "perf: just perf"]
 fn fuzzy_rank_10k_paths() {

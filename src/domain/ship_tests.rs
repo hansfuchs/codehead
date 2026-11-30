@@ -107,7 +107,7 @@ fn staged_lines_leave_out_test_files() {
 }
 
 /// A pass stamps the tree: a 2nd ship on it skips the check, a changed file runs it again, a
-/// failure stamps 0.
+/// failure stamps 0, a tree the turn checks passed skips it.
 #[test]
 fn the_check_runs_once_per_tree() {
     let _env_lock = crate::engine::ENV_LOCK
@@ -123,20 +123,28 @@ fn the_check_runs_once_per_tree() {
         Ok((true, String::new()))
     };
 
-    crate::infra::fixture::sh(&dir, "git init -q && printf 'a\\n' > lib.rs");
-    std::fs::create_dir_all(store::thread_dir(&id)).unwrap();
+    // own content per run: a tree id names content, a stamp of an earlier run would match
+    crate::infra::fixture::sh(&dir, "git init -q");
+    std::fs::write(dir.join("lib.rs"), &id).unwrap();
 
     assert_eq!(check_once(&dir, &id, &command, pass), Ok(None));
     assert_eq!(check_once(&dir, &id, &command, pass), Ok(None));
     assert_eq!(runs.get(), 1);
 
-    std::fs::write(dir.join("lib.rs"), "b\n").unwrap();
+    std::fs::write(dir.join("lib.rs"), format!("{id} 2")).unwrap();
     let failed = check_once(&dir, &id, &command, || Ok((false, "error: x".into())));
 
     assert!(matches!(failed, Ok(Some(Prepared::Failed { .. }))));
     assert_eq!(check_once(&dir, &id, &command, pass), Ok(None));
     assert_eq!(runs.get(), 2);
 
+    std::fs::write(dir.join("lib.rs"), format!("{id} 3")).unwrap();
+    let tree = crate::engine::edits::tree(&dir).unwrap();
+
+    crate::engine::checks::record_passed(&tree, "checks.toml");
+
+    assert_eq!(check_once(&dir, &id, &command, pass), Ok(None));
+    assert_eq!(runs.get(), 2);
+
     let _ = std::fs::remove_dir_all(&dir);
-    let _ = std::fs::remove_dir_all(store::thread_dir(&id));
 }

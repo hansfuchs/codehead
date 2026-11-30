@@ -40,7 +40,7 @@ impl App {
             crate::features::flows::Out::Toast(text) => self.toast(text, false),
             // ↑ from the editor's top: the settings' sub-tab bar
             crate::features::flows::Out::Up => match &mut self.settings {
-                Some(settings) => settings.bar = true,
+                Some(settings) => settings.rail = true,
                 None => self.tabs_focus = true,
             },
         }

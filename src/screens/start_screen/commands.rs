@@ -313,17 +313,17 @@ fn commands_flows() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
 fn commands_settings() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
     (
         vec![
-            Cmd::new("menu", "add path alias (also enter on + add)", Act::AddAlias),
+            Cmd::new("menu", "add path alias", Act::AddAlias),
             Cmd::new("ctrl+r", "reload file", Act::Reload),
             Cmd::new("menu", "quit codehead", Act::Quit),
         ],
         vec![
-            ("↑↓", "field / alias box"),
-            ("enter", "alias box: edit / done"),
-            ("d d", "delete the highlighted alias"),
-            ("F1-F5 · alt+1-5", "switch tab"),
-            ("esc", "close path suggestions"),
-            ("auto", "changes apply on leaving a field"),
+            ("ctrl+f", "search every setting"),
+            ("↑↓ · → ←", "section / setting · in / back to the sections"),
+            ("enter", "edit: a text, a pick of options, a list of entries"),
+            ("a · d d", "a list: add an entry · delete it"),
+            ("ctrl+d · m", "back to the default · only changed settings"),
+            ("auto", "a change applies at once"),
         ],
     )
 }

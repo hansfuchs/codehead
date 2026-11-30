@@ -5,43 +5,53 @@ fn settings_esc_undoes_the_field_edit_and_never_applies() {
     let mut app = test_app();
     let before = std::fs::read_to_string(&app.settings_path).unwrap_or_default();
 
+    // ↓ from the main tabs: the rail; →: the rows of the open section
     key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
-    assert!(app.tab == Tab::Settings && !app.tabs_focus);
+    assert!(app.tab == Tab::Settings && !app.tabs_focus && app.settings.as_ref().unwrap().rail);
 
-    // a plain field: typed, esc → the text at entry, 0 write
-    let settings = app.settings.as_mut().unwrap();
-    let start = settings.form.fields[0].text();
+    key(&mut app, KeyCode::Right, KeyModifiers::NONE);
 
+    assert!(!app.settings.as_ref().unwrap().rail);
+
+    // a text setting: enter, typed, esc → the value at entry, 0 write
+    let start = app.settings.as_ref().unwrap().form.values[0].clone();
+
+    key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
     app.paste("/tmp/elsewhere/");
 
-    assert_ne!(app.settings.as_ref().unwrap().form.fields[0].text(), start);
+    assert!(app.settings.as_ref().unwrap().form.edit.is_some());
 
-    key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
-
-    assert_eq!(app.settings.as_ref().unwrap().form.fields[0].text(), start);
-    assert_eq!(std::fs::read_to_string(&app.settings_path).unwrap_or_default(), before);
-
-    // an alias: unlocked, typed, esc → 0 alias, locked, 0 write
-    // the menu → add path alias (its keys end the esc esc window)
-    app.overlays.last_esc = None;
-    app.run(Act::AddAlias);
-    app.paste("project:x");
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
     let settings = app.settings.as_ref().unwrap();
 
-    assert!(
-        settings.form.editing.is_none() && settings.form.fields[crate::features::settings::PLAIN].text().is_empty()
-    );
+    assert!(settings.form.edit.is_none() && settings.form.values[0] == start);
     assert_eq!(std::fs::read_to_string(&app.settings_path).unwrap_or_default(), before);
 
-    // shift+tab: the sub-tabs row; tab: back to the form, on the same field; settings stays
+    // the menu → add path alias: its name open; typed, esc → 0 alias, 0 write
+    app.overlays.last_esc = None;
+    app.run(Act::AddAlias);
+
+    assert!(app.settings.as_ref().unwrap().form.typing());
+
+    app.paste("project");
+    key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+    let settings = app.settings.as_ref().unwrap();
+
+    assert!(!settings.form.typing() && settings.form.page.is_some());
+    assert_eq!(std::fs::read_to_string(&app.settings_path).unwrap_or_default(), before);
+
+    key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+
+    assert!(app.settings.as_ref().unwrap().form.page.is_none());
+
+    // shift+tab: the rail; tab: back to the rows, on the same setting; settings stays
     let at = app.settings.as_ref().unwrap().form.focus;
 
     key(&mut app, KeyCode::BackTab, KeyModifiers::SHIFT);
 
-    assert!(app.settings.as_ref().unwrap().bar && !app.tabs_focus);
+    assert!(app.settings.as_ref().unwrap().rail && !app.tabs_focus);
 
     key(&mut app, KeyCode::BackTab, KeyModifiers::SHIFT);
 
@@ -50,7 +60,7 @@ fn settings_esc_undoes_the_field_edit_and_never_applies() {
     key(&mut app, KeyCode::Tab, KeyModifiers::NONE);
     key(&mut app, KeyCode::Tab, KeyModifiers::NONE);
 
-    assert!(!app.tabs_focus && !app.settings.as_ref().unwrap().bar);
+    assert!(!app.tabs_focus && !app.settings.as_ref().unwrap().rail);
     assert_eq!(app.settings.as_ref().unwrap().form.focus, at);
     assert_eq!(app.tab, Tab::Settings);
 }

@@ -340,11 +340,13 @@ fn settings_tab_entry_keeps_paths_unfocused() {
 
     assert!(!app.tabs_focus);
 
+    // the rail, then the rows: 0 input, 0 path dropdown
+    key(&mut app, KeyCode::Right, KeyModifiers::NONE);
     let screen = dump(&mut app, 240, 36);
 
     assert!(!screen.contains("deploy.md"), "{screen}");
 
-    key(&mut app, KeyCode::End, KeyModifiers::NONE);
+    key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
     let screen = dump(&mut app, 240, 36);
 
     assert!(screen.contains("deploy.md"), "{screen}");
@@ -371,9 +373,17 @@ fn settings_path_escape_closes_dropdown_before_tab_navigation() {
 
     app.switch_tab(Tab::Settings);
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
-    key(&mut app, KeyCode::Char('a'), KeyModifiers::CONTROL);
+    key(&mut app, KeyCode::Right, KeyModifiers::NONE);
+
+    for _ in 0..3 {
+        key(&mut app, KeyCode::Down, KeyModifiers::NONE);
+    }
+
+    // the path aliases: their page, a: a new alias, its name then its target
+    key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    key(&mut app, KeyCode::Char('a'), KeyModifiers::NONE);
     app.paste("local");
-    key(&mut app, KeyCode::Down, KeyModifiers::NONE);
+    key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
     app.paste(&format!("{}/infra/", app.cfg.cwd.display()));
     let screen = dump(&mut app, 100, 100);
 
@@ -391,7 +401,7 @@ fn settings_path_escape_closes_dropdown_before_tab_navigation() {
 
     assert!(!screen.contains("deploy.md"), "{screen}");
 
-    // tab: the next field (the alias box locked), still settings; alt+1: the task tab
+    // tab: the next region, still settings; alt+1: the task tab
     key(&mut app, KeyCode::Tab, KeyModifiers::NONE);
 
     assert!(app.compose.screen == Screen::Pick && app.tab == Tab::Settings);
@@ -421,18 +431,22 @@ fn settings_sub_tabs_reach_the_mcp_servers_and_its_add_form() {
     key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
-    // ↑ from the 1st field: the sub-tab bar; → →: mcp servers
-    key(&mut app, KeyCode::Up, KeyModifiers::NONE);
+    assert!(app.settings.as_ref().unwrap().rail && !app.tabs_focus);
 
-    assert!(app.settings.as_ref().unwrap().bar && !app.tabs_focus);
+    // the rail: ↓ past the 8 codehead sections: harnesses, then mcp servers; →: in
+    for _ in 0..8 {
+        key(&mut app, KeyCode::Down, KeyModifiers::NONE);
+    }
 
-    key(&mut app, KeyCode::Right, KeyModifiers::NONE);
     let screen = dump(&mut app, 100, 30);
 
-    assert!(screen.contains("harnesses") && screen.contains("model"), "{screen}");
+    assert!(
+        screen.contains("harnesses") && screen.contains("subagent model"),
+        "{screen}"
+    );
 
-    key(&mut app, KeyCode::Right, KeyModifiers::NONE);
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
+    key(&mut app, KeyCode::Right, KeyModifiers::NONE);
     let screen = dump(&mut app, 100, 30);
 
     assert!(
@@ -490,10 +504,19 @@ fn settings_tab_keeps_form_edits_and_task_text() {
     assert_eq!(app.tab, Tab::Settings);
 
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
-    key(&mut app, KeyCode::Char('a'), KeyModifiers::CONTROL);
-    app.paste("project:platform");
-    key(&mut app, KeyCode::Down, KeyModifiers::NONE);
+    key(&mut app, KeyCode::Right, KeyModifiers::NONE);
+
+    for _ in 0..3 {
+        key(&mut app, KeyCode::Down, KeyModifiers::NONE);
+    }
+
+    // a new alias with an invalid name: 0 write, its input stays
+    key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    key(&mut app, KeyCode::Char('a'), KeyModifiers::NONE);
+    app.paste("project platform");
+    key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
     app.paste("~/notes/platform/");
+    key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
     let screen = dump(&mut app, 80, 18);
 
     assert!(
@@ -535,7 +558,7 @@ fn l_in_the_mcp_tab_suspends_codehead_for_the_sign_in() {
     let settings = app.settings.as_mut().unwrap();
 
     settings.sub = crate::features::settings::Sub::Mcp;
-    settings.bar = false;
+    settings.rail = false;
     settings.mcp.seed_native(crate::infra::mcp_list::Native {
         harness: "claude".into(),
         name: "plugin:general:linear".into(),

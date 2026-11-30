@@ -1,4 +1,4 @@
-//! The projects tab as a sub-tab of the settings: the settings feature draws its bar, the
+//! The projects as a section of the settings: the settings feature draws its rail, the
 //! projects feature the rest. `Tab::Projects` = the settings tab with that sub-tab open.
 
 use super::{App, Frame, KeyEvent, Rect};
@@ -12,10 +12,10 @@ impl App {
             .get_or_insert_with(|| crate::features::settings::Settings::new(self.settings_path.clone()));
 
         settings.switch(Sub::Projects);
-        settings.bar = false;
+        settings.rail = false;
     }
 
-    /// A key of the projects sub-tab: the settings' bar, else the projects list.
+    /// A key of the projects section: the settings' rail, else the projects list.
     pub(super) fn projects_key(&mut self, key: KeyEvent) {
         if self.settings_bar() {
             self.settings_key(key);
@@ -27,7 +27,7 @@ impl App {
         self.projects_out(output);
     }
 
-    /// The settings' bar on top, the projects below.
+    /// The settings' rail left, the projects right of it.
     pub(super) fn draw_projects_sub(&mut self, frame: &mut Frame<'_>, area: Rect) {
         let bar = self.settings_bar();
 
@@ -35,11 +35,12 @@ impl App {
             settings.draw(frame, area, !self.tabs_focus);
         }
 
-        let body = Rect {
-            y: area.y + 2,
-            height: area.height.saturating_sub(2),
-            ..area
-        };
+        let body = crate::features::settings::Settings::content(area);
+
+        if self.settings_search() {
+            self.project_selection.projects_area = Rect::default();
+            return;
+        }
 
         self.project_selection.projects_area = body;
         self.project_selection
@@ -50,7 +51,7 @@ impl App {
     /// Help keys of the projects sub-tab.
     pub(super) fn projects_help(&self) -> &'static [(&'static str, &'static str)] {
         match &self.settings {
-            Some(settings) if settings.bar => settings.help(),
+            Some(settings) if settings.has_keys() => settings.help(),
             _ => self.project_selection.projects_tab.hints(),
         }
     }

@@ -1,4 +1,4 @@
-//! The flows editor as the settings' last sub-tab: the settings feature draws its bar, the
+//! The flows editor as a section of the settings: the settings feature draws its rail, the
 //! flows feature the rest. `Tab::Flows` = the settings tab with that sub-tab open.
 
 use super::{App, Frame, KeyEvent, Rect, Tab};
@@ -45,9 +45,28 @@ impl App {
         }
     }
 
-    /// The settings' sub-tab bar has the keys.
+    /// The search of the settings is open: it draws in place of the section.
+    pub(super) fn settings_search(&self) -> bool {
+        self.settings.as_ref().is_some_and(|settings| settings.search.is_some())
+    }
+
+    /// An esc closes something in the settings (the search, an input, a page).
+    pub(super) fn settings_hold_esc(&self) -> bool {
+        self.overlays.modal.is_none()
+            && !self.tabs_focus
+            && self.compose.screen == super::Screen::Pick
+            && matches!(self.tab, Tab::Settings | Tab::Flows | Tab::Projects)
+            && self
+                .settings
+                .as_ref()
+                .is_some_and(crate::features::settings::Settings::holds_esc)
+    }
+
+    /// The settings have the keys of every section: their rail, their search.
     pub(super) fn settings_bar(&self) -> bool {
-        self.settings.as_ref().is_some_and(|settings| settings.bar)
+        self.settings
+            .as_ref()
+            .is_some_and(crate::features::settings::Settings::has_keys)
     }
 
     /// The settings with the flows sub-tab open (made if missing), the keys in the editor.
@@ -57,10 +76,10 @@ impl App {
             .get_or_insert_with(|| crate::features::settings::Settings::new(self.settings_path.clone()));
 
         settings.switch(Sub::Flows);
-        settings.bar = false;
+        settings.rail = false;
     }
 
-    /// A key of the flows sub-tab: the settings' bar, else the editor.
+    /// A key of the flows section: the settings' rail, else the editor.
     pub(super) fn flows_key(&mut self, key: KeyEvent) {
         if self.settings_bar() {
             self.settings_key(key);
@@ -72,7 +91,7 @@ impl App {
         self.flows_out(output);
     }
 
-    /// The settings' bar on top, the flows editor below.
+    /// The settings' rail left, the flows editor right of it.
     pub(super) fn draw_flows_sub(&mut self, frame: &mut Frame<'_>, area: Rect) {
         let bar = self.settings_bar();
 
@@ -80,11 +99,13 @@ impl App {
             settings.draw(frame, area, !self.tabs_focus);
         }
 
-        let body = Rect {
-            y: area.y + 2,
-            height: area.height.saturating_sub(2),
-            ..area
-        };
+        let body = crate::features::settings::Settings::content(area);
+
+        // the search covers the section
+        if self.settings_search() {
+            self.flows_area = Rect::default();
+            return;
+        }
 
         self.flows_area = body;
         self.flows_tab.draw(frame, body, !self.tabs_focus && !bar);
@@ -93,7 +114,7 @@ impl App {
     /// Help keys of the flows sub-tab.
     pub(super) fn flows_help(&self) -> &'static [(&'static str, &'static str)] {
         match &self.settings {
-            Some(settings) if settings.bar => settings.help(),
+            Some(settings) if settings.has_keys() => settings.help(),
             _ => self.flows_tab.help(),
         }
     }

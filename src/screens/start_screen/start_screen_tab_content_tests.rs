@@ -258,23 +258,27 @@ fn the_flows_tab_draws_the_rail_with_its_arcs() {
 
     let mut app = test_app();
 
-    // settings (alt+5), ↓: its sub-tab bar, ← ← from codehead: projects, then flows
+    // settings (alt+5), ↓: its rail; ↓ to its last entry: projects; ↑ ↑: flows
     key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
-    key(&mut app, KeyCode::Up, KeyModifiers::NONE);
-    key(&mut app, KeyCode::Left, KeyModifiers::NONE);
+
+    for _ in 0..13 {
+        key(&mut app, KeyCode::Down, KeyModifiers::NONE);
+    }
 
     assert_eq!(app.tab, Tab::Projects);
 
-    key(&mut app, KeyCode::Left, KeyModifiers::NONE);
+    key(&mut app, KeyCode::Up, KeyModifiers::NONE);
+    key(&mut app, KeyCode::Up, KeyModifiers::NONE);
 
     assert_eq!(app.tab, Tab::Flows);
     assert!(
         dump(&mut app, 130, 30).contains(" flows "),
-        "the settings' bar shows the sub-tab"
+        "the settings' rail shows the section"
     );
 
-    key(&mut app, KeyCode::Down, KeyModifiers::NONE);
+    // →: the keys in the editor
+    key(&mut app, KeyCode::Right, KeyModifiers::NONE);
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
     key(&mut app, KeyCode::Up, KeyModifiers::NONE);
     key(&mut app, KeyCode::Enter, KeyModifiers::NONE);

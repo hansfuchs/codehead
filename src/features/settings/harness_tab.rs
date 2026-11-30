@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use crate::engine::harnesses::{self, Drive, Harness};
-use crate::features::settings::{Form, Spec};
+use crate::features::settings::{Form, Section, Spec, kinds};
 
 fn leak(text: String) -> &'static str {
     Box::leak(text.into_boxed_str())
@@ -16,10 +16,10 @@ fn side(key: &'static str, empty: &str) -> Spec {
         key,
         "side jobs",
         leak(format!(
-            "model of side jobs (classify, handoff document); empty: {empty}"
+            "The model of side jobs (classify, handoff document). Unset: {empty}."
         )),
-        "",
     )
+    .unset(leak(empty.to_string()))
 }
 
 /// The fields of harness H.
@@ -28,63 +28,56 @@ fn fields(harness: &Harness) -> Vec<Spec> {
 
     match harness.drive {
         Drive::Claude => vec![
-            Spec::new(
-                "models",
-                "models",
-                "models of the agent form, comma-separated",
-                "CODEHEAD_MODELS",
-            ),
-            Spec::new(key("model"), "model", "model of agents with 0 model of their own", ""),
+            Spec::new("models", "models", "The models the agent form offers.")
+                .env("CODEHEAD_MODELS")
+                .kind(kinds::MODELS),
+            Spec::new(key("model"), "model", "The model of agents with 0 model of their own."),
             Spec::new(
                 key("effort"),
                 "effort",
-                "low, medium, high, xhigh or max, for agents with 0 effort of their own",
-                "",
-            ),
+                "The effort of agents with 0 effort of their own.",
+            )
+            .kind(kinds::EFFORT),
             side(key("side"), "the cheapest (Claude: haiku)"),
             Spec::new(
                 key("subagent"),
                 "subagent model",
-                "model of every subagent, Explore and Plan too (e.g. haiku); empty: Claude Code's own pick",
-                "",
-            ),
+                "The model of every subagent, Explore and Plan too (e.g. haiku).",
+            )
+            .unset("Claude Code's own pick"),
             Spec::new(
                 key("args"),
                 "arguments",
-                "extra arguments of every `claude` session, e.g. --add-dir ~/x",
-                "",
+                "Extra arguments of every `claude` session, e.g. --add-dir ~/x.",
             ),
         ],
         Drive::Codex => vec![
-            Spec::new(key("model"), "model", "model of agents with 0 model of their own", ""),
+            Spec::new(key("model"), "model", "The model of agents with 0 model of their own."),
             Spec::new(
                 key("effort"),
                 "effort",
-                "reasoning effort of the model (low, medium, high, …), for agents with 0 effort of their own",
-                "",
+                "The reasoning effort of the model (low, medium, high, …), for agents with 0 effort of their own.",
             ),
             side(key("side"), "the harness's default"),
             Spec::new(
                 key("command"),
                 "command",
-                "an ACP command instead of the app server, for agents with 0 command of their own",
-                "",
+                "An ACP command instead of the app server, for agents with 0 command of their own.",
             ),
         ],
         Drive::Acp(_) => vec![
-            Spec::new(key("model"), "model", "model of agents with 0 model of their own", ""),
+            Spec::new(key("model"), "model", "The model of agents with 0 model of their own."),
             Spec::new(
                 key("command"),
                 "command",
-                "ACP command (args included) of agents with 0 command of their own",
-                "",
+                "The ACP command (arguments included) of agents with 0 command of their own.",
             ),
         ],
     }
 }
 
 /// The installed harnesses, in registry order.
-fn shown() -> Vec<&'static Harness> {
+pub(super) fn shown() -> Vec<&'static Harness> {
     if cfg!(test) {
         harnesses::ALL.iter().take(2).collect()
     } else {
@@ -106,15 +99,15 @@ pub(crate) fn form(path: PathBuf) -> Form {
 
         let at = which(harness.bin).unwrap_or_else(|| harness.bin.to_string());
 
-        sections.push((
-            specs.len(),
-            harness.label,
-            leak(format!("{at} · {how} · agent form values win")),
-        ));
+        sections.push(Section {
+            start: specs.len(),
+            title: harness.label,
+            about: leak(format!("{at} · {how} · agent form values win")),
+        });
         specs.extend(fields(harness));
     }
 
-    Form::with(path, specs, sections, false, 0)
+    Form::with(path, specs, sections, false)
 }
 
 fn which(binary: &str) -> Option<String> {

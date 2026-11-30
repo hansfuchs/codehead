@@ -2,7 +2,9 @@
 # The checks of CI (.github/workflows/ci.yml) on each pushed commit, in a clean worktree of that
 # commit: 0 uncommitted or untracked files in the build, as on the runner. Stable worktree path +
 # own target dir (target/pre-push): warm builds, 0 rebuilds of the main checkout's target.
-# Skip once: git push --no-verify. Install: just hooks.
+# A commit whose tree passed in codehead (`> ship`, or every checks.toml command after an agent
+# turn) skips: a tree id names its content, an equal tree checks the same. Older codehead: 0
+# `--checked` (exit 2) → the checks run. Skip once: git push --no-verify. Install: just hooks.
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
@@ -12,6 +14,11 @@ checked=" "
 while read -r _ local_sha _ _; do
     [[ $local_sha == "$zero" || $checked == *" $local_sha "* ]] && continue
     checked+="$local_sha "
+    tree=$(git -C "$root" rev-parse "$local_sha^{tree}")
+    if command -v codehead >/dev/null && source=$(codehead --checked "$tree" 2>/dev/null); then
+        echo "pre-push: ${local_sha:0:9} skipped: its tree passed \`$source\` in codehead"
+        continue
+    fi
     dir="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)/pre-push-worktree"
     git -C "$root" worktree remove --force "$dir" >/dev/null 2>&1 || rm -rf "$dir"
     git -C "$root" worktree prune

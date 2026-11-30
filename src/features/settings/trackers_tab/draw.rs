@@ -25,13 +25,9 @@ impl TrackersTab {
             .map_or_default(|name| name.to_string_lossy().to_string());
         let row_of = |y: u16| Rect { y, height: 1, ..area };
 
-        super::super::group_head(
-            frame,
-            Some(row_of(area.y)),
-            Some(row_of(area.y + 1)),
-            "TRACKER",
-            &format!("issues of {name}: .codehead/tracker.toml · status back: start, PR, merge"),
-        );
+        let about = format!("issues of {name}: .codehead/tracker.toml · status back: start, PR, merge");
+
+        frame.render_widget(Paragraph::new(Line::styled(about, theme::muted())), row_of(area.y));
 
         let last = area.bottom().saturating_sub(1);
         let rows = (area.y + 3..last).zip(self.rows().into_iter().enumerate());

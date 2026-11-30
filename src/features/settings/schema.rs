@@ -1,265 +1,256 @@
-use super::Spec;
+//! The settings of the codehead sections: 1 `Spec` per setting, in the order of the rows.
 
-pub(super) const fn spec(key: &'static str, label: &'static str, help: &'static str, env: &'static str) -> Spec {
-    Spec { key, label, help, env }
+use super::kinds::{self, Kind};
+use super::{Section, Spec};
+
+const fn spec(key: &'static str, label: &'static str, help: &'static str) -> Spec {
+    Spec::new(key, label, help)
 }
 
-/// The plain fields, then the alias boxes.
-pub(super) const SPECS: [Spec; 46] = [
-    spec(
-        "notes",
-        "notes",
-        "directory of Markdown notes, ~ expands to home",
-        "CODEHEAD_NOTES",
-    ),
-    spec(
-        "styles",
-        "styles",
-        "directory of agent output styles",
-        "CODEHEAD_STYLES",
-    ),
+/// A side job: who runs it.
+const fn job(key: &'static str, label: &'static str, help: &'static str, env: &'static str) -> Spec {
+    spec(key, label, help)
+        .env(env)
+        .kind(kinds::RUNNER)
+        .unset("the default agent's harness, its cheapest model")
+}
+
+const fn color(key: &'static str, label: &'static str, help: &'static str) -> Spec {
+    spec(key, label, help).kind(Kind::Color)
+}
+
+pub(super) const SPECS: [Spec; 47] = [
+    spec("notes", "notes", "Directory of the Markdown notes. ~ is the home directory.")
+        .env("CODEHEAD_NOTES")
+        .kind(Kind::Path),
+    spec("styles", "styles", "Directory of the agents' output styles.")
+        .env("CODEHEAD_STYLES")
+        .kind(Kind::Path),
     spec(
         "home",
         "home repo",
-        "git repo with AGENTS.md (notes, other repos): every agent reads it",
-        "CODEHEAD_HOME_REPO",
-    ),
+        "Git repo with an AGENTS.md (notes, other repos). Every agent reads it.",
+    )
+    .env("CODEHEAD_HOME_REPO")
+    .kind(Kind::Path)
+    .unset("none"),
     spec(
-        "repo",
-        "repo",
-        "repo of the new tab's where row, ~ expands to home; empty: the repo of the dir codehead starts in",
-        "CODEHEAD_REPO",
-    ),
-    spec("agent", "agent", "agent picked for a new thread", "CODEHEAD_AGENT"),
-    spec(
-        "prefix",
-        "prefix",
-        "prefix of new branches and worktrees",
-        "CODEHEAD_PREFIX",
-    ),
-    spec(
-        "ports",
-        "ports",
-        "dev servers: auto (portless when installed), portless, or block ($CODEHEAD_PORT only)",
-        "CODEHEAD_PORTS",
-    ),
-    spec(
-        "messages",
-        "messages",
-        "bubbles (boxes, yours on the right) or lines (name, bar)",
-        "CODEHEAD_MESSAGES",
-    ),
+        "aliases",
+        "path aliases",
+        "Short names for directories: name/ in a prompt becomes its target/.",
+    )
+    .kind(kinds::ALIASES),
+    spec("repo", "repo", "Repo of the where row of a new thread.")
+        .env("CODEHEAD_REPO")
+        .kind(Kind::Path)
+        .unset("the repo of the directory codehead starts in"),
+    spec("agent", "agent", "Agent picked for a new thread.")
+        .env("CODEHEAD_AGENT")
+        .kind(kinds::AGENT)
+        .unset("amon, else the first agent"),
+    spec("prefix", "branch prefix", "Prefix of new branches and worktrees.").env("CODEHEAD_PREFIX"),
+    spec("ports", "ports", "How dev servers of a thread get their port.")
+        .env("CODEHEAD_PORTS")
+        .kind(kinds::PORTS),
+    spec("messages", "messages", "How the messages of a chat look.")
+        .env("CODEHEAD_MESSAGES")
+        .kind(kinds::MESSAGES),
     spec(
         "thoughts",
         "thoughts",
-        "hidden, folded (a click opens) or open · ctrl+. → t in a thread",
-        "CODEHEAD_THOUGHTS",
-    ),
+        "How much of an agent's thoughts the chat shows. In a thread: ctrl+. then t.",
+    )
+    .env("CODEHEAD_THOUGHTS")
+    .kind(kinds::THOUGHTS),
     spec(
         "edits",
         "your edits",
-        "what an agent gets told of edits since its last turn: off, files or diff",
-        "CODEHEAD_EDITS",
-    ),
+        "What an agent hears of the edits you made since its last turn.",
+    )
+    .env("CODEHEAD_EDITS")
+    .kind(kinds::EDITS),
     spec(
         "editor",
         "editor",
-        "IDE for e (changes, files) and menu → IDE: auto, or code, codium, cursor, zed, idea, flow …, terminal ($EDITOR), or a path",
-        "CODEHEAD_EDITOR",
-    ),
+        "IDE of e (changes, files) and of menu → IDE. Other: a command or a path.",
+    )
+    .env("CODEHEAD_EDITOR")
+    .kind(kinds::EDITOR),
     spec(
         "previews",
         "previews",
-        "files view: images + pdf drawn as images: auto (Ghostty, kitty, Rio, iTerm2, WezTerm, sixel terminals), kitty, iterm2, sixel, or off",
-        "CODEHEAD_PREVIEWS",
-    ),
-    spec(
+        "Files view: how images and PDF pages get drawn.",
+    )
+    .env("CODEHEAD_PREVIEWS")
+    .kind(kinds::PREVIEWS),
+    job(
         "classify",
         "classifier",
-        "changes view tabs (critical · high · medium · low) + order · <harness>[:<model>], api:<endpoint>:<model> (ollama, lmstudio, vllm, llamacpp or a URL), an agent, off · empty: the default agent's harness, cheapest model",
+        "Sorts the changes view: its tabs (critical, high, medium, low) and their order.",
         "CODEHEAD_CLASSIFY",
     ),
-    spec(
+    job(
         "review",
         "reviewer",
-        "changes view V: reviews the diff · <harness>[:<model>], api:<endpoint>:<model> (ollama, lmstudio, vllm, llamacpp or a URL), an agent, off · empty: the default agent's harness, cheapest model",
+        "Reviews the diff: V in the changes view.",
         "CODEHEAD_REVIEW",
     ),
-    spec(
+    job(
         "commit",
         "commit drafts",
-        "commit messages of the changes view (commit thread, commit all, the commit box) · <harness>[:<model>], api:<endpoint>:<model> (ollama, lmstudio, vllm, llamacpp or a URL), an agent, off · empty: the default agent's harness, cheapest model",
+        "Writes the commit messages of the changes view: commit thread, commit all, the commit box.",
         "CODEHEAD_COMMIT",
     ),
-    spec(
+    job(
         "handoff",
         "handoff",
-        "> handoff documents, > compact summaries, reads of earlier threads · <harness>[:<model>], api:<endpoint>:<model> (ollama, lmstudio, vllm, llamacpp or a URL), an agent, off · empty: the default agent's harness, cheapest model",
+        "Writes > handoff documents and > compact summaries, reads earlier threads.",
         "CODEHEAD_HANDOFF",
     ),
-    spec(
+    job(
         "workers",
         "workers",
-        "the workers tool: read-only research with citations · a harness (api: reads 0 files), an agent, off",
+        "The workers tool: read-only research with citations. A server (api) reads 0 files.",
         "CODEHEAD_WORKERS",
     ),
     spec(
         "endpoints",
         "endpoints",
-        "OpenAI-compatible servers besides ollama, lmstudio, vllm, llamacpp: name=url, … · side jobs: api:<name>:<model> · OpenCode agents: model <name>/<model>",
-        "CODEHEAD_ENDPOINTS",
-    ),
-    spec(
-        "sandbox",
-        "sandbox",
-        "os: every harness in bubblewrap / Seatbelt · container: Docker / Podman · ssh:<host>: the thread's host on that box · provider:<name>: a box from ~/.config/codehead/providers/<name> · off",
-        "CODEHEAD_SANDBOX",
-    ),
+        "OpenAI-compatible servers of your own. A side job runs on 1; an OpenCode agent takes <name>/<model> as its model.",
+    )
+    .env("CODEHEAD_ENDPOINTS")
+    .kind(kinds::ENDPOINTS),
+    spec("sandbox", "sandbox", "Where the harnesses of a thread run.")
+        .env("CODEHEAD_SANDBOX")
+        .kind(kinds::SANDBOX),
     spec(
         "sandbox_access",
         "access",
-        "outside a thread's repos: open (read + write) · read (read only) · private (other repos hidden) · per thread: menu → sandbox access",
-        "",
-    ),
-    spec(
-        "network",
-        "network",
-        "sandboxed agents: on (every host), or allow (only the hosts below, through codehead's proxy)",
-        "CODEHEAD_NETWORK",
-    ),
+        "What a sandboxed agent reaches outside its thread's repos. Per thread: menu → sandbox access.",
+    )
+    .kind(kinds::ACCESS)
+    .unset("read"),
+    spec("network", "network", "Hosts a sandboxed agent reaches.")
+        .env("CODEHEAD_NETWORK")
+        .kind(kinds::NETWORK),
     spec(
         "network_allow",
         "allowed hosts",
-        "network allow: hosts, space separated: crates.io *.npmjs.org .github.com localhost:4000 (host:port: that port only; the harnesses' own APIs always pass, never for Claude Code's shell commands)",
-        "",
-    ),
-    spec(
-        "sandbox_write",
-        "more writes",
-        "paths sandboxed agents also write in, space separated (worktree, temp, caches: always)",
-        "",
-    ),
-    spec(
-        "sandbox_read",
-        "read only",
-        "paths sandboxed agents read but never write, space separated",
-        "",
-    ),
-    spec(
-        "sandbox_deny",
-        "more hidden",
-        "paths 0 sandboxed agent reads, space separated (~/.ssh, ~/.aws, ~/.config/gh: always)",
-        "",
-    ),
-    spec(
-        "setup_read",
-        "setup reads",
-        "paths a worktree's setup script reads in its sandbox, space separated (.env: relative to the main checkout); others: a blocked path",
-        "",
-    ),
+        "The hosts of network: allow. *.npmjs.org: every subdomain. localhost:4000: that port only. Claude Code's shell commands reach the listed hosts only.",
+    )
+    .kind(kinds::list("host", "hosts", "the harnesses' own APIs")),
     spec(
         "container_image",
         "container image",
-        "sandbox container, 0 .devcontainer/ in the repo: this image (default mcr.microsoft.com/devcontainers/base:ubuntu)",
-        "",
-    ),
+        "Image of the sandbox container for a repo with 0 .devcontainer/.",
+    )
+    .unset("mcr.microsoft.com/devcontainers/base:ubuntu"),
+    spec(
+        "sandbox_write",
+        "more writes",
+        "Paths a sandboxed agent writes in too.",
+    )
+    .kind(kinds::path_list("the worktree, temp, caches")),
+    spec(
+        "sandbox_read",
+        "read only",
+        "Paths a sandboxed agent reads but never writes.",
+    )
+    .kind(kinds::path_list("")),
+    spec("sandbox_deny", "hidden", "Paths 0 sandboxed agent reads.")
+        .kind(kinds::path_list("~/.ssh, ~/.aws, ~/.config/gh")),
+    spec(
+        "setup_read",
+        "setup reads",
+        "Paths the setup script of a worktree reads in its sandbox. .env: relative to the main checkout. Every other path: blocked.",
+    )
+    .kind(kinds::path_list("")),
     spec(
         "keys.menu",
         "menu",
-        "opens the menu: F7-F12, ctrl+<letter>, alt+<letter> (not 1 codehead binds already)",
-        "CODEHEAD_MENU_KEY",
-    ),
+        "Opens the menu. Press the key: F7 to F12, ctrl + a letter, alt + a letter (1 codehead binds to nothing else).",
+    )
+    .env("CODEHEAD_MENU_KEY")
+    .kind(Kind::Key),
     spec(
         "keys.command",
         "commands",
-        "opens the command dropdown in a prompt: 1 symbol",
-        "CODEHEAD_COMMAND_KEY",
-    ),
+        "Opens the command dropdown in a prompt: 1 symbol.",
+    )
+    .env("CODEHEAD_COMMAND_KEY"),
     spec(
         "colors.scheme",
         "scheme",
-        "preset: ember, lavender, coral or amber",
-        "CODEHEAD_SCHEME",
-    ),
-    spec(
+        "The preset. A color below overrides 1 of its colors.",
+    )
+    .env("CODEHEAD_SCHEME")
+    .kind(kinds::SCHEME),
+    color(
         "colors.accent",
         "accent",
-        "focus and selection: the cursor row, the active tab, the focused border",
-        "",
+        "Focus and selection: the cursor row, the active tab, the focused border.",
     ),
-    spec("colors.on_accent", "on_accent", "text on an accent pill", ""),
-    spec(
+    color("colors.on_accent", "on_accent", "Text on an accent pill."),
+    color(
         "colors.base",
         "base",
-        "the terminal bg the colors assume: tints mix into it (0 cell painted)",
-        "",
+        "The terminal background the colors assume: tints mix into it (0 cell painted).",
     ),
-    spec("colors.surface0", "surface0", "inputs, unfocused tabs and rows", ""),
-    spec(
+    color("colors.surface0", "surface0", "Inputs, unfocused tabs and rows."),
+    color(
         "colors.surface1",
         "surface1",
-        "the row under the mouse, the input bubble's border",
-        "",
+        "The row under the mouse, the border of the input bubble.",
     ),
-    spec("colors.surface2", "surface2", "bars, tracks", ""),
-    spec("colors.overlay0", "overlay0", "borders, dividers", ""),
-    spec("colors.subtext0", "subtext0", "hints, labels, times", ""),
-    spec("colors.text", "text", "normal text", ""),
-    spec("colors.red", "red", "errors, failed, deleted, closed, critical", ""),
-    spec(
+    color("colors.surface2", "surface2", "Bars, tracks."),
+    color("colors.overlay0", "overlay0", "Borders, dividers."),
+    color("colors.subtext0", "subtext0", "Hints, labels, times."),
+    color("colors.text", "text", "Normal text."),
+    color("colors.red", "red", "Errors, failed, deleted, closed, critical."),
+    color(
         "colors.peach",
         "peach",
-        "caution: quota 70%+, high findings, unsaved, shell mode",
-        "",
+        "Caution: quota 70%+, high findings, unsaved, shell mode.",
     ),
-    spec(
+    color(
         "colors.yellow",
         "yellow",
-        "waits on you: blocked, questions, gates, unpushed",
-        "",
+        "Waits on you: blocked, questions, gates, unpushed.",
     ),
-    spec("colors.green", "green", "done, passed, added, open PRs", ""),
-    spec("colors.teal", "teal", "renamed files", ""),
-    spec(
+    color("colors.green", "green", "Done, passed, added, open PRs."),
+    color("colors.teal", "teal", "Renamed files."),
+    color(
         "colors.sky",
         "sky",
-        "under way and references: running checks, links, code, modified files",
-        "",
+        "Under way and references: running checks, links, code, modified files.",
     ),
-    spec("colors.mauve", "mauve", "merged PRs", ""),
+    color("colors.mauve", "mauve", "Merged PRs."),
 ];
 
-#[cfg(test)]
-pub(crate) const PLAIN: usize = SPECS.len();
+const fn section(start: usize, title: &'static str, about: &'static str) -> Section {
+    Section { start, title, about }
+}
 
-/// Groups: the 1st field, the title, what the group sets.
-pub(super) const SECTIONS: [(usize, &str, &str); 7] = [
-    (
+/// The sections: 1 entry of the rail each.
+pub(super) const SECTIONS: [Section; 8] = [
+    section(
         0,
         "paths",
-        "where codehead reads notes, output styles and the home repo",
+        "Where codehead reads notes, output styles and the home repo.",
     ),
-    (3, "new threads", "defaults of the new tab and the agent form"),
-    (
-        7,
-        "thread view",
-        "how messages and thoughts look, your edits, the IDE, previews",
-    ),
-    (
-        12,
+    section(4, "new threads", "Defaults of a new thread."),
+    section(8, "thread view", "How a chat looks, your edits, the IDE, previews."),
+    section(
+        13,
         "side jobs",
-        "who runs codehead's own model calls: any harness, or an OpenAI-compatible server (llama.cpp, Ollama …)",
+        "Who runs codehead's own model calls: a harness, or an OpenAI-compatible server (llama.cpp, Ollama …).",
     ),
-    (18, "sandbox", "what agents may read, write and reach"),
-    (26, "keys", "keys of every screen"),
-    (28, "colors", "a preset; a set field below overrides 1 of its colors"),
+    section(19, "sandbox", "Where agents run, what they reach."),
+    section(
+        24,
+        "sandbox paths",
+        "What sandboxed agents read and write besides their thread's repos.",
+    ),
+    section(28, "keys", "Keys of every screen."),
+    section(30, "colors", "A preset, and its colors 1 by 1."),
 ];
-
-/// The alias group, after the plain fields.
-pub(super) const ALIASES: (&str, &str) = (
-    "path aliases",
-    "short names for directories: name/ → target/ · enter: edit / done · d: delete · enter on + add: add",
-);
-
-/// Fields and boxes: this many columns right of the group's heading.
-pub(super) const INDENT: u16 = 2;

@@ -65,7 +65,7 @@ impl App {
             Region::Tabs
         } else if self.compose.screen == Screen::Pick
             && self.tab == Tab::Settings
-            && self.settings.as_ref().is_some_and(|settings| settings.bar)
+            && self.settings.as_ref().is_some_and(|settings| settings.rail)
         {
             Region::SubTabs
         } else if self.compose.screen == Screen::Pick && self.tab == Tab::Merge && self.merge_tab.input_focus {
@@ -117,6 +117,11 @@ impl App {
         let notes = self.compose.screen == Screen::Pick && self.tab == Tab::Notes;
         let pr_open = self.compose.screen == Screen::Pick
             && ((self.tab == Tab::Merge && (self.merge_tab.holds_esc() || self.merge_tab.typing()))
+                || (matches!(self.tab, Tab::Settings | Tab::Flows | Tab::Projects)
+                    && self
+                        .settings
+                        .as_ref()
+                        .is_some_and(crate::features::settings::Settings::holds_esc))
                 || (self.tab == Tab::Flows && self.flows_tab.typing())
                 || (self.tab == Tab::Projects && self.project_selection.projects_tab.typing()));
         let threads = self.compose.screen == Screen::Pick && self.tab == Tab::Threads;
@@ -164,7 +169,7 @@ impl App {
 
 fn focus_settings_region(to: Region, settings: &mut crate::features::settings::Settings) {
     settings.commit();
-    settings.bar = to == Region::SubTabs;
+    settings.rail = to == Region::SubTabs;
 
     if to == Region::Content {
         settings.focus_input();
@@ -218,7 +223,10 @@ fn command_action(app: &mut App) {
 }
 
 fn key_escape(app: &mut App, key: KeyEvent, ctrl: bool) -> Option<()> {
-    if key.code == KeyCode::Esc && key.modifiers.is_empty() && app.overlays.modal.is_none() {
+    if key.code == KeyCode::Esc && key.modifiers.is_empty() && app.settings_hold_esc() {
+        // the settings close 1 thing per esc (an input, then its page): never a part of esc esc
+        app.overlays.last_esc = None;
+    } else if key.code == KeyCode::Esc && key.modifiers.is_empty() && app.overlays.modal.is_none() {
         if double_escape(app) {
             return Some(());
         }
