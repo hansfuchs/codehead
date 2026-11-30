@@ -213,9 +213,7 @@ fn assert_declined_ask(mut thread: Thread) {
 fn answers_to_several_questions_show_as_numbered_lists() {
     let mut thread = Thread::default();
 
-    let question = |text: &str, header: &str, multi: bool| {
-        json!({"question": text, "header": header, "options": [{"label": "red", "description": ""}], "multiSelect": multi})
-    };
+    let question = |text: &str, header: &str, multi: bool| json!({"question": text, "header": header, "options": [{"label": "red", "description": ""}], "multiSelect": multi});
 
     thread.push(&event_of(
         Some("ada"),
@@ -253,7 +251,11 @@ fn answers_to_several_questions_show_as_numbered_lists() {
     assert!(rows.iter().any(|row| row.starts_with("│ 1. color?")), "{dump}");
     assert!(rows.iter().any(|row| row.starts_with("│ 2. sizes?")), "{dump}");
     assert!(rows.iter().any(|row| row.contains("1. Color: red")), "{dump}");
-    assert!(rows.iter().any(|row| row.contains("2. Sizes") && !row.contains("small")), "{dump}");
-    assert!(rows.iter().any(|row| row.contains("- small") || row.contains("• small")), "{dump}");
-    assert!(rows.iter().any(|row| row.contains("large")), "{dump}");
+    assert!(
+        rows.iter()
+            .any(|row| row.contains("2. Sizes") && !row.contains("small")),
+        "{dump}"
+    );
+    assert!(rows.iter().any(|row| row.contains("• small")), "{dump}");
+    assert!(rows.iter().any(|row| row.contains("• large")), "{dump}");
 }

@@ -278,8 +278,14 @@ fn enter(ask: &Ask, i: usize, picker: &mut Picker) -> Act {
     let answers: serde_json::Map<String, Value> = qs
         .iter()
         .zip(&picker.answers)
-        .map(|((question, ..), answer)| (question.clone(), Value::String(answer.as_deref().unwrap_or_default().join(", "))))
+        .map(|((question, ..), answer)| {
+            (
+                question.clone(),
+                Value::String(answer.as_deref().unwrap_or_default().join(", ")),
+            )
+        })
         .collect();
+
     let label = answer_label(&qs, &picker.answers);
 
     Act::Answer(json!({"op": "answer", "id": ask.id, "allow": true, "answers": answers, "label": label}))
