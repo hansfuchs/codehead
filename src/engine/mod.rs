@@ -152,11 +152,30 @@ pub(crate) fn run_dir() -> PathBuf {
         return PathBuf::from("/tmp").join(test_dir_name());
     }
 
-    match std::env::var_os("XDG_RUNTIME_DIR").filter(|path| !path.is_empty()) {
+    owner_run_dir(
+        std::env::var_os(HOST_RUN_VAR),
+        std::env::var_os("XDG_RUNTIME_DIR"),
+        // temp dir: 0 XDG_RUNTIME_DIR; `ensure_run_dir` checks owner and mode
+        &std::env::temp_dir(),
+    )
+}
+
+/// The host's run dir in an agent's env: a sandboxed agent's TMPDIR is its own
+/// (`harness::private_temp`), its codehead (MCP server, shims) finds 0 host socket from it.
+pub(crate) const HOST_RUN_VAR: &str = "CODEHEAD_HOST_RUN";
+
+/// The run dir outside tests: `HOST_RUN` (in an agent), else RUNTIME/codehead, else
+/// TEMP/codehead-<uid>.
+fn owner_run_dir(host_run: Option<std::ffi::OsString>, runtime: Option<std::ffi::OsString>, temp: &Path) -> PathBuf {
+    if let Some(dir) = host_run.filter(|path| !path.is_empty()) {
+        return PathBuf::from(dir);
+    }
+
+    match runtime.filter(|path| !path.is_empty()) {
         Some(runtime) => PathBuf::from(runtime).join("codehead"),
         // SAFETY: getuid has 0 failure modes.
         // temp dir: 0 XDG_RUNTIME_DIR; `ensure_run_dir` checks owner and mode
-        None => std::env::temp_dir().join(format!("codehead-{}", unsafe { libc::getuid() })),
+        None => temp.join(format!("codehead-{}", unsafe { libc::getuid() })),
     }
 }
 

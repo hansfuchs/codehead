@@ -107,6 +107,7 @@ pub(crate) fn harness_command(
         // the host takes the agent ops from this token only, under this agent's name; Claude
         // Code's MCP servers get it from this env (0 token on a command line)
         .env(crate::engine::auth::TOKEN_VAR, token_of(spec))
+        .env(crate::engine::HOST_RUN_VAR, crate::engine::run_dir())
         // `git` through the shims of the host's build: 1 push per checkout at a time
         // (crate::infra::pushlock)
         .env("PATH", crate::infra::pushlock::path_with_shims(&shims_of(spec.exe)))
@@ -183,7 +184,11 @@ pub(crate) fn args(
             "type": "stdio",
             "command": spec.exe.display().to_string(),
             "args": ["mcp"],
-            "env": {"CODEHEAD_THREAD": spec.thread, "CODEHEAD_AGENT": spec.agent.name},
+            "env": {
+                "CODEHEAD_THREAD": spec.thread,
+                "CODEHEAD_AGENT": spec.agent.name,
+                (crate::engine::HOST_RUN_VAR): crate::engine::run_dir(),
+            },
         }),
     );
     all.extend(servers.into_iter().filter(|(key, _)| key != "codehead"));
@@ -363,6 +368,10 @@ pub(crate) fn spawn_codex(
         ("CODEHEAD_THREAD".to_string(), spec.thread.to_string()),
         ("CODEHEAD_AGENT".to_string(), spec.agent.name.clone()),
         (crate::engine::auth::TOKEN_VAR.to_string(), token_of(spec)),
+        (
+            crate::engine::HOST_RUN_VAR.to_string(),
+            crate::engine::run_dir().display().to_string(),
+        ),
     ];
     let setup = crate::engine::codex::Setup {
         cwd: spec.dir.display().to_string(),
@@ -411,6 +420,10 @@ fn acp_setup(spec: &Spec, harness: &crate::engine::harnesses::Harness) -> crate:
                 ("CODEHEAD_THREAD".into(), spec.thread.into()),
                 ("CODEHEAD_AGENT".into(), spec.agent.name.clone()),
                 (crate::engine::auth::TOKEN_VAR.into(), token_of(spec)),
+                (
+                    crate::engine::HOST_RUN_VAR.into(),
+                    crate::engine::run_dir().display().to_string(),
+                ),
             ],
         ),
         preamble: spec.system.to_string(),

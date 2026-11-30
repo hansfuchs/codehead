@@ -1,4 +1,4 @@
-use super::{read_record, sweep_host_temp, write_atomic, write_private};
+use super::{owner_run_dir, read_record, sweep_host_temp, write_atomic, write_private};
 
 /// A record that does not parse is set aside, never overwritten by the next save.
 #[test]
@@ -72,4 +72,18 @@ fn the_host_temp_sweep_removes_only_files_over_a_day_old() {
 
     assert!(!old.exists());
     assert!(fresh.exists());
+}
+
+/// An agent's own TMPDIR never moves the host's run dir: the host's run dir in its env wins.
+#[test]
+fn an_agent_finds_the_host_run_dir_from_its_env() {
+    let agent_temp = std::path::Path::new("/var/folders/xx/T/codehead-6b0d7de58aff6efa-REGI");
+
+    let handed = owner_run_dir(Some("/tmp/codehead-501".into()), None, agent_temp);
+    let empty = owner_run_dir(Some("".into()), Some("/run/user/501".into()), agent_temp);
+    let fallback = owner_run_dir(None, None, agent_temp);
+
+    assert_eq!(handed, std::path::PathBuf::from("/tmp/codehead-501"));
+    assert_eq!(empty, std::path::PathBuf::from("/run/user/501/codehead"));
+    assert!(fallback.starts_with(agent_temp));
 }

@@ -15,12 +15,13 @@ pub(crate) const DEFAULT_IMAGE: &str = "mcr.microsoft.com/devcontainers/base:ubu
 
 /// Env vars the harness gets from codehead's environment (`-e NAME`: the value of the docker
 /// process, set by the host after this command).
-const PASSED: [&str; 29] = [
+const PASSED: [&str; 30] = [
     "CODEHEAD_THREAD",
     "CODEHEAD_AGENT",
     "CODEHEAD_HOME_REPO",
     "CODEHEAD_PORT",
     "CODEHEAD_RUN",
+    "CODEHEAD_HOST_RUN",
     "PORTLESS_PREFIX",
     "CLAUDE_CODE_SUBAGENT_MODEL",
     "CLAUDE_CODE_SUBAGENT_MODEL_FORCE",
