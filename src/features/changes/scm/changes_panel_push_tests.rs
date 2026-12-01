@@ -197,7 +197,7 @@ fn an_agents_push_shows_as_pushing_with_its_name_and_blocks_the_panels_pushes() 
     holder.kill().unwrap();
     holder.wait().unwrap();
     std::mem::drop(lock);
-    draw(&mut view, 140, 40);
+    released(&mut view);
 
     assert!(view.push_by.is_none() && view.push_hold);
 
@@ -207,4 +207,17 @@ fn an_agents_push_shows_as_pushing_with_its_name_and_blocks_the_panels_pushes() 
     assert!(!all.contains("PUSHING") && all.contains("▾ UNPUSHED"), "{all}");
 
     crate::domain::changes::commits::fixture::drop(&dir);
+}
+
+/// Draws until the view sees the lock free, max. 2 s: a child that another test forks in the
+/// meantime holds a copy of the lock's fd until its exec, the lock a few ms longer.
+fn released(view: &mut View) {
+    let started = std::time::Instant::now();
+
+    draw(view, 140, 40);
+
+    while view.push_by.is_some() && started.elapsed() < std::time::Duration::from_secs(2) {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        draw(view, 140, 40);
+    }
 }

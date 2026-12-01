@@ -30,6 +30,17 @@ pub(super) fn profile(policy: &Policy) -> String {
         let _ = writeln!(out, "{line}");
     }
 
+    // the pinned dirs (bwrap: mount points) stay where they are: a rename or rmdir of the dir
+    // itself fails, writes inside pass. Else `mv .git/worktrees/peer x` takes the peer's
+    // protected files along to a writable name.
+    for dir in policy.pins() {
+        let _ = writeln!(
+            out,
+            "(deny file-write* (literal {}))",
+            quote(&dir.display().to_string())
+        );
+    }
+
     for dir in passages(&rules) {
         let _ = writeln!(
             out,

@@ -123,6 +123,40 @@ fn seatbelt_lets_git_stat_the_way_to_a_worktree_in_a_hidden_dir() {
     assert!(!profile.contains(&stat(&root)), "{profile}");
 }
 
+/// Seatbelt: a dir between a write path and a protected file in it stays put. `mv` of the dir
+/// would take the file along to a writable name (bwrap: a mount point, rename(2) refuses).
+#[test]
+fn seatbelt_pins_the_dirs_between_a_write_path_and_a_protected_file() {
+    let root = temp("seatbelt-pin");
+    let peer = root.join(".git").join("worktrees").join("peer");
+    let pointer = peer.join("gitdir");
+
+    std::fs::create_dir_all(&peer).unwrap();
+    std::fs::write(&pointer, "x").unwrap();
+
+    let policy = Policy {
+        write: vec![root.clone()],
+        protect: vec![pointer.clone()],
+        ..Policy::default()
+    };
+
+    let profile = seatbelt::profile(&policy);
+
+    let pin = |dir: &Path| {
+        format!(
+            "(deny file-write* (literal \"{}\"))",
+            dir.canonicalize().unwrap().display()
+        )
+    };
+
+    assert!(profile.contains(&pin(&peer)), "{profile}");
+    assert!(
+        profile.contains(&pin(&root.join(".git").join("worktrees"))),
+        "{profile}"
+    );
+    assert!(!profile.contains(&pin(&root)), "{profile}");
+}
+
 #[test]
 fn seatbelt_denies_writes_then_allows_the_write_paths() {
     let root = temp("seatbelt");

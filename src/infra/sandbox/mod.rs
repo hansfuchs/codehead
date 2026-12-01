@@ -87,7 +87,17 @@ impl Policy {
     /// The rules of the policy, parents before children (a child rule wins inside its parent):
     /// the own worktree writes inside the hidden worktrees dir, a token hides inside a cache.
     pub(crate) fn rules(&self) -> Vec<(Rule, PathBuf)> {
-        let mut rules: Vec<(Rule, PathBuf)> = [
+        let mut rules = self.own_rules();
+
+        rules.extend(pinned(&rules));
+        rules.sort_by_key(|(rule, path)| (path.components().count(), *rule));
+        rules.dedup();
+        rules
+    }
+
+    /// The policy's paths with their rules, 0 pinned dir.
+    fn own_rules(&self) -> Vec<(Rule, PathBuf)> {
+        [
             (Rule::Hide, &self.hide),
             (Rule::Write, &self.write),
             (Rule::Layered, &self.layered),
@@ -96,12 +106,12 @@ impl Policy {
         ]
         .into_iter()
         .flat_map(|(rule, paths)| paths.iter().filter_map(move |path| Some((rule, real(path)?))))
-        .collect();
+        .collect()
+    }
 
-        rules.extend(pinned(&rules));
-        rules.sort_by_key(|(rule, path)| (path.components().count(), *rule));
-        rules.dedup();
-        rules
+    /// The dirs `pinned` binds again: each one must stay where it is.
+    pub(super) fn pins(&self) -> Vec<PathBuf> {
+        pinned(&self.own_rules()).into_iter().map(|(_, dir)| dir).collect()
     }
 }
 
