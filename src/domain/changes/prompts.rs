@@ -21,7 +21,7 @@ pub(crate) fn branch_guard(branch: &str) -> String {
         "0. Check: `git rev-parse --abbrev-ref HEAD` prints `{branch}`. Any other output: stop, change nothing, report it.\n"
     )
 }
-/// The ship section's "create PR" (DRAFT: as a draft) for BRANCH: the task of its sub-thread.
+/// The ship section's "create PR" (DRAFT: as a draft) for BRANCH: the task for the agents.
 pub(crate) fn pr_task(branch: &str, base: &str, draft: bool) -> String {
     let base_name = base_branch(base);
 
@@ -43,7 +43,7 @@ pub(crate) fn pr_task(branch: &str, base: &str, draft: bool) -> String {
         d = if draft { " --draft" } else { "" }
     )
 }
-/// The ship section's "update PR description" of BRANCH's PR P: the task of its sub-thread.
+/// The ship section's "update PR description" of BRANCH's PR P: the task for the agents.
 pub(crate) fn pr_desc_task(branch: &str, pr: &Pr) -> String {
     let number = pr.number;
 
@@ -58,7 +58,7 @@ pub(crate) fn pr_desc_task(branch: &str, pr: &Pr) -> String {
     )
 }
 /// The ship section's "update PR on the newest base" of BRANCH's PR P (BASE: `origin/main`): the
-/// task of its sub-thread.
+/// task for the agents.
 pub(crate) fn pr_rebase_task(branch: &str, base: &str, pr: &Pr) -> String {
     let base_name = base_branch(base);
     let remote = base.split_once('/').map_or("origin", |(remote, _)| remote);
@@ -77,7 +77,7 @@ pub(crate) fn pr_rebase_task(branch: &str, base: &str, pr: &Pr) -> String {
         guard = branch_guard(branch)
     )
 }
-/// The ship section's "ship" of BRANCH: the task of its sub-thread; the state of the branch now
+/// The ship section's "ship" of BRANCH: the task for the agents; the state of the branch now
 /// along, so the agent skips the steps done.
 pub(crate) fn ship_task(branch: &str, changes: &Changes, pr: Option<&Pr>) -> String {
     let base_name = base_branch(&changes.base);

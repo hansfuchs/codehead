@@ -257,10 +257,13 @@ impl View {
             }
             crate::features::changes::Act::ToggleSplit => self.toggle_split(),
             crate::features::changes::Act::Commit(scope) => self.ship(scope),
-            // the ship section's agent steps: a sub-thread (the lead), this thread waits
-            crate::features::changes::Act::Sub(task) => {
+            // the ship section's agent steps: a message to the thread's agents (0 sub-thread)
+            crate::features::changes::Act::Task(task) => {
                 self.stream.back = 0;
-                self.start_sub(task);
+                let to = self.default_to().join(", ");
+
+                self.send_prompt(&task);
+                self.toast(format!("ship step sent to {to}"));
             }
             crate::features::changes::Act::Send(text) => {
                 self.stream.back = 0;

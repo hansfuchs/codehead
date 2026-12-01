@@ -33,7 +33,7 @@ fn the_panels_menu_has_the_ship_steps_a_stopped_rebase_only_its_own() {
         all.contains("resolve the conflicts") && !all.contains("open the pull request"),
         "{all}"
     );
-    assert!(matches!(ship(&mut view, "resolve the conflicts"), Act::Send(prompt) if prompt.contains("src/a.rs")));
+    assert!(matches!(ship(&mut view, "resolve the conflicts"), Act::Task(prompt) if prompt.contains("src/a.rs")));
 
     let (_, items) = view.ctx_items();
 
@@ -48,7 +48,7 @@ fn the_ship_section_hands_pr_steps_to_a_sub_thread_and_shows_the_open_pr() {
     let mut view = prepare_ship_steps();
 
     match ship(&mut view, "create PR draft") {
-        Act::Sub(task) => assert!(
+        Act::Task(task) => assert!(
             task.starts_with("Open a draft pull request (`--draft`) for the branch `task/x`")
                 && task.contains("git push -u origin task/x")
                 && task.contains("--head task/x --base main --draft")
@@ -72,7 +72,7 @@ fn the_ship_section_hands_pr_steps_to_a_sub_thread_and_shows_the_open_pr() {
         "{all}"
     );
 
-    // update PR on the newest main: uncommitted files → 0 sub-thread; a clean tree → the task
+    // update PR on the newest main: uncommitted files → 0 task; a clean tree → the task
     let up = view
         .ship_rows()
         .iter()
@@ -87,7 +87,7 @@ fn the_ship_section_hands_pr_steps_to_a_sub_thread_and_shows_the_open_pr() {
     let files = std::mem::take(&mut view.changes.files);
 
     match ship(&mut view, "update PR on the newest main") {
-        Act::Sub(task) => assert!(
+        Act::Task(task) => assert!(
             task.contains("git rebase origin/main")
                 && task.contains("--force-with-lease origin task/x")
                 && task.contains("`task/x`"),
@@ -99,14 +99,14 @@ fn the_ship_section_hands_pr_steps_to_a_sub_thread_and_shows_the_open_pr() {
     view.changes.files = files;
 
     assert!(
-        matches!(ship(&mut view, "update PR description"), Act::Sub(task) if task.contains("gh pr edit 1234") && task.contains("`headRefName` is not `task/x`"))
+        matches!(ship(&mut view, "update PR description"), Act::Task(task) if task.contains("gh pr edit 1234") && task.contains("`headRefName` is not `task/x`"))
     );
 
     // ship: row 0, the state along, never merge
     let first = view.ship_rows()[0].label.clone();
 
     assert!(
-        matches!(ship(&mut view, &first), Act::Sub(task) if task.contains("codehead#1234") && task.contains("Never merge") && task.contains("Never push to any branch but `task/x`") && !task.contains("origin HEAD"))
+        matches!(ship(&mut view, &first), Act::Task(task) if task.contains("codehead#1234") && task.contains("Never merge") && task.contains("Never push to any branch but `task/x`") && !task.contains("origin HEAD"))
     );
 }
 
@@ -159,15 +159,15 @@ fn prepare_ship_steps() -> View {
         "{draft_row}"
     );
 
-    // create PR draft: 0 commits ahead → 0 sub-thread
+    // create PR draft: 0 commits ahead → 0 task
     assert!(matches!(ship(&mut view, "create PR draft"), Act::Toast(toast) if toast.contains("commit first")));
 
-    // 2 commits ahead, 0 branch (detached / 0 git): 0 sub-thread
+    // 2 commits ahead, 0 branch (detached / 0 git): 0 task
     view.changes.ahead = 2;
 
     assert!(matches!(ship(&mut view, "create PR draft"), Act::Toast(_)));
 
-    // on a branch: the sub-thread's task names it, a draft, the commits only
+    // on a branch: the task names it, a draft, the commits only
     view.branch_override = Some("task/x".into());
 
     view

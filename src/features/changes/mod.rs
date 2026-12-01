@@ -76,8 +76,9 @@ pub(crate) enum Act {
     Toast(String),
     /// Send this text to the thread (the review comments batch).
     Send(String),
-    /// A sub-thread of the thread does this task (`>sub TASK`; the ship section's agent steps).
-    Sub(String),
+    /// The thread's agents do this task, as a message of the owner (the ship section's agent
+    /// steps): they know the thread's work, 0 sub-thread.
+    Task(String),
     /// The chat above the prompt: open / folded.
     ToggleChat,
     /// The chat right of the changes view: on / off (from 160 columns).

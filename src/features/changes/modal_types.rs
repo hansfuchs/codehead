@@ -30,15 +30,15 @@ pub(super) enum Ship {
     PushTo,
     Update,
     OpenPr,
-    /// The lead opens the pull request in a sub-thread (title + body its own): ready / draft.
+    /// The lead opens the pull request (title + body its own): ready / draft.
     AgentPr {
         draft: bool,
     },
-    /// The lead brings the open PR's title + body up to date in a sub-thread.
+    /// The lead brings the open PR's title + body up to date.
     PrDesc,
     /// The lead rebases the PR's branch on the newest base, resolves the conflicts, pushes.
     PrRebase,
-    /// The lead ships the branch in a sub-thread: commit, push, PR, review, CI until green.
+    /// The lead ships the branch: commit, push, PR, review, CI until green.
     Full,
     Merge,
     CiLog,
@@ -99,7 +99,7 @@ impl Ship {
         )
     }
 
-    /// An agent does the step (a sub-thread, a message to the agents).
+    /// An agent does the step (a message to the agents).
     pub(super) fn agent(self) -> bool {
         matches!(
             self,

@@ -89,7 +89,7 @@ fn red_ledger_asks_before_a_push_and_the_yes_logs_the_override() {
 
     let ledger = crate::engine::checks::load(&view.id).unwrap();
 
-    assert!(matches!(act, Act::Sub(task) if task.contains("**Shipped with an override** by owner: tests ✗ 1/42")));
+    assert!(matches!(act, Act::Task(task) if task.contains("**Shipped with an override** by owner: tests ✗ 1/42")));
     assert_eq!(ledger.overrides.len(), 1);
 }
 
@@ -99,7 +99,7 @@ fn green_ledger_and_read_files_ship_at_once() {
 
     let act = ship(&mut view, "ship: commit, push, PR, review, CI green");
 
-    assert!(matches!(act, Act::Sub(task) if task.contains("| tests | ✓ 41 | `cargo test` |")));
+    assert!(matches!(act, Act::Task(task) if task.contains("| tests | ✓ 41 | `cargo test` |")));
     assert!(view.modal_state.modal.is_none());
 }
 
@@ -165,7 +165,7 @@ fn a_bench_within_the_noise_ships_and_the_pr_body_gets_its_table() {
     let act = ship(&mut view, "ship: commit, push, PR, review, CI green");
 
     assert!(
-        matches!(&act, Act::Sub(task) if task.contains("### Benchmarks") && task.contains("| `parse` time |")),
+        matches!(&act, Act::Task(task) if task.contains("### Benchmarks") && task.contains("| `parse` time |")),
         "{act:?}"
     );
 }

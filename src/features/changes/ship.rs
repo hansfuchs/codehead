@@ -66,13 +66,13 @@ fn existing_pull_request_rows(
     rows.push(row(
         Ship::PrRebase,
         format!("update PR on the newest {}", base_branch(&changes.base)),
-        format!("{} behind · sub-thread", changes.behind),
+        format!("{} behind · the agents", changes.behind),
         true,
     ));
     rows.push(row(
         Ship::PrDesc,
         "update PR description".into(),
-        "sub-thread".into(),
+        "the agents".into(),
         true,
     ));
     rows.push(row(
@@ -117,13 +117,13 @@ fn new_pull_request_rows(row: impl Fn(Ship, String, String, bool) -> ShipRow, ro
     rows.push(row(
         Ship::AgentPr { draft: false },
         "create PR".into(),
-        "sub-thread".into(),
+        "the agents".into(),
         true,
     ));
     rows.push(row(
         Ship::AgentPr { draft: true },
         "create PR draft".into(),
-        "sub-thread".into(),
+        "the agents".into(),
         true,
     ));
     rows.push(row(
@@ -158,7 +158,7 @@ fn ship_full(view: &mut View) -> Act {
     };
 
     view.pull_request.pr_at = None;
-    Act::Sub(with_evidence(
+    Act::Task(with_evidence(
         ship_task(&branch, &view.changes, view.pull_request.pr.as_ref()),
         view,
     ))
@@ -183,7 +183,7 @@ fn ship_prrebase(view: &mut View) -> Act {
     };
 
     view.pull_request.pr_at = None;
-    Act::Sub(pr_rebase_task(&branch, &view.changes.base, &pr))
+    Act::Task(pr_rebase_task(&branch, &view.changes.base, &pr))
 }
 
 fn ship_prdesc(view: &mut View) -> Act {
@@ -197,7 +197,7 @@ fn ship_prdesc(view: &mut View) -> Act {
     };
 
     view.pull_request.pr_at = None;
-    Act::Sub(pr_desc_task(&branch, &pr))
+    Act::Task(pr_desc_task(&branch, &pr))
 }
 
 fn ship_agentpr(view: &mut View, draft: bool) -> Act {
@@ -214,7 +214,7 @@ fn ship_agentpr(view: &mut View, draft: bool) -> Act {
     };
 
     view.pull_request.pr_at = None;
-    Act::Sub(with_evidence(pr_task(&branch, &view.changes.base, draft), view))
+    Act::Task(with_evidence(pr_task(&branch, &view.changes.base, draft), view))
 }
 
 /// TASK + the ledger's section the PR body must carry (overrides included).
@@ -231,7 +231,7 @@ fn with_evidence(task: String, view: &View) -> String {
 fn ship_resolve(view: &mut View) -> Act {
     let conflicts = view.changes.stopped.clone().unwrap_or_default();
 
-    Act::Send(format!(
+    Act::Task(format!(
         "The rebase on {} stopped with conflicts in: {}. Resolve each conflict (keep the intent of both sides), `git add` the files, then run `git -c core.editor=true rebase --continue`. Repeat until the rebase is done; report what you decided per conflict.",
         view.changes.base,
         conflicts.join(", ")
@@ -361,7 +361,7 @@ fn ship_rows_view(view: &View) -> Vec<ShipRow> {
     let mut rows = vec![row(
         Ship::Full,
         "ship: commit, push, PR, review, CI green".into(),
-        "sub-thread".into(),
+        "the agents".into(),
         true,
     )];
 
