@@ -102,7 +102,6 @@ fn draw_menu_content(menu: &mut Menu, frame: &mut Frame<'_>, body: Rect, foot: R
                     ("←→", "filter"),
                     ("↑↓", "filter lines, PRs"),
                     ("enter", "open: its thread, else the merge tab"),
-                    ("tab", "tabs"),
                     ("esc", "close"),
                 ],
             }

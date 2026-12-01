@@ -450,7 +450,7 @@ fn draw_entries(
 ) {
     paths.offset = dropdown::fit(paths.offset, paths.cursor, count, shown);
     let off = paths.offset;
-    let note = if paths.moved { "tab / enter" } else { "tab" };
+    let note = if paths.moved { "enter" } else { "tab" };
     let inner = dropdown::frame(
         frame,
         area,

@@ -63,10 +63,7 @@ fn a_gate_never_blocks_the_owners_message() {
     // typed text: the prompt's; the hint says how to send and how to answer
     let text = screen(&mut view).join("\n");
 
-    assert!(
-        text.contains("ctrl+enter: your message (the wait stays) · tab: the choices"),
-        "{text}"
-    );
+    assert!(text.contains("ctrl+enter: your message (the wait stays)"), "{text}");
 
     assert_owner_gate(&thread, view, sends, answers);
 }

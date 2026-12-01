@@ -10,7 +10,7 @@ impl ThreadList {
 fn hints_thread_list(state: &ThreadList) -> Vec<(&'static str, &'static str)> {
     if state.form.is_some() {
         return vec![
-            ("↑↓ tab", "field"),
+            ("↑↓", "field"),
             ("←→", "repo"),
             ("space", "toggle"),
             ("ctrl+s", "save"),

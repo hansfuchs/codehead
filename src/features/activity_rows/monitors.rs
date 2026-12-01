@@ -389,7 +389,7 @@ fn render_monitors(monitors: &mut Monitors, frame: &mut Frame, area: Rect, tick:
     let hint = if monitors.armed {
         " d again: end the watch · another key: no "
     } else {
-        " ↑↓ select · d d end · pgup/pgdn scroll · esc close "
+        " ↑↓ select · d d end · esc close "
     };
 
     let inner = super::popup::draw_frame(frame, popup_area, " monitors ", hint);

@@ -95,30 +95,28 @@ const CONFIRM_MODAL_HINT: &str = "y / enter: yes · n / esc: no ";
 
 const FILTER_HINT: &str = "type to filter · enter: 1st hit · esc: clear ";
 
-const BRANCH_HINT: &str = "all changes · j k: hunk · c: comment · v: reviewed · esc: back · ctrl+.: actions ";
+const BRANCH_HINT: &str = "j k: hunk · c: comment · v: reviewed · esc: back · ctrl+.: actions ";
 
 const READ_ONLY_HINT: &str =
     "commit, read only · j k: hunk · enter: fold · ctrl+f: filter · esc: back · ctrl+.: actions ";
 
-const COMMIT_HINT: &str = "j k · space: pick · enter: show · ctrl+.: push, uncommit, ship ";
+const COMMIT_HINT: &str = "j k: move · space: pick · enter: show · ctrl+.: push, uncommit, ship ";
 
-const COMMIT_FILE_HINT: &str = "j k · enter / →: the file in the review · ←: the commit · [ ]: sections ";
+const COMMIT_FILE_HINT: &str = "j k: move · enter / →: the file in the review · ←: the commit · [ ]: sections ";
 
-const PULL_REQUEST_PANEL_HINT: &str =
-    "j k · enter on the commit: pick a commit · →: open the file · e: IDE · tab: next ";
+const PULL_REQUEST_PANEL_HINT: &str = "j k: move · enter on the commit: pick a commit · →: open the file · e: IDE ";
 
 const PULL_REQUEST_HINT: &str =
-    "j k: hunk · space: select · c: comment · v: reviewed · ←: panel · e: IDE · tab: next · ctrl+.: actions ";
+    "j k: hunk · space: select · c: comment · v: reviewed · ←: panel · e: IDE · ctrl+.: actions ";
 
 const MESSAGE_HINT: &str =
-    "commit message · ctrl+⏎: commit the staged files · ctrl+g: draft by model · ↓ pgdn: list · esc: back ";
+    "commit message · ctrl+⏎: commit the staged files · ctrl+g: draft by model · ↓: list · esc: back ";
 
-const PANEL_HINT: &str = "tab: next · ctrl+.: actions, ship ";
+const PANEL_HINT: &str = "ctrl+.: actions, ship ";
 
 const COMMENT_HINT: &str = "comment · enter: edit · c: reply · v: resolve · ctrl+⏎: send the batch · ctrl+.: actions ";
 
-const REVIEW_HINT: &str =
-    "j k: hunk · space: select · s: stage · c: comment · v: reviewed · e: IDE · tab: next · ctrl+.: actions ";
+const REVIEW_HINT: &str = "j k: hunk · space: select · s: stage · c: comment · v: reviewed · e: IDE · ctrl+.: actions ";
 
 fn peek_hints(view: &View) -> &'static str {
     if view.filter_state.filtering {

@@ -150,7 +150,7 @@ impl Picker {
             draw_avatar_cell(frame, grid, color, index, rows, self);
         }
 
-        let keys = "tab category · ←→↑↓ pick · s status · f float · e eyes · enter take · esc back";
+        let keys = "←→↑↓ pick · s status · f float · e eyes · enter take · esc back";
 
         frame.render_widget(
             Paragraph::new(Line::styled(keys, theme::muted())),

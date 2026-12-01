@@ -385,6 +385,17 @@ fn key_global_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
         };
     }
 
+    // ctrl+k: the menu on its quick tab (the commands and keys of this screen)
+    if key.code == KeyCode::Char('k') && key.modifiers == KeyModifiers::CONTROL {
+        app.overlays.last_esc = None;
+        app.open_menu();
+        app.overlays
+            .menu
+            .as_mut()
+            .map_or_default(crate::screens::quick_menu::Menu::show_quick);
+        return Some(());
+    }
+
     // the context menu (ctrl+.): its keys first; the thread list has its own (actions)
     if let Some(ctx) = app.overlays.ctx.as_mut() {
         app.overlays.last_esc = None;

@@ -7,31 +7,12 @@ impl View {
             Some((toast, at)) if at.elapsed() < Duration::from_secs(3) => {
                 Line::from(Span::styled(format!("{toast} "), theme::fg(theme::pal().info())))
             }
-            _ if self.agents.agents_focus.is_some() => Line::from(theme::hints(
-                "←→ agent · ↑↓ · enter · 1-3 · f: flow · tab: next · esc: prompt ",
-            )),
-            _ if self.panes.pane == Pane::Changes && !self.panes.prompt_focus && self.checkout_state.repo_focus => {
-                Line::from(theme::hints(repo_hints(
-                    self.checkout_state.branch_focus,
-                    self.checkout_state.branch_row(),
-                )))
-            }
-            _ if self.panes.pane == Pane::Changes && !self.panes.prompt_focus => {
-                Line::from(theme::hints(self.panes.changes.hints()))
-            }
-            _ if self.panes.pane == Pane::Merge && !self.panes.prompt_focus => {
-                Line::from(theme::hints(&self.merge_state.merge.hints()))
-            }
-            _ if self.panes.pane == Pane::Files && !self.panes.prompt_focus => Line::from(theme::hints(
-                "j k · ctrl+f filter · pgup pgdn: scroll · e: IDE · S S: share · tab: next · ctrl+.: actions ",
-            )),
-            _ if self.panes.pane != Pane::Chat => Line::from(theme::hints(
-                "tab: next · esc: back to the view · ctrl+.: actions · F1-F4: views ",
-            )),
-            _ => Line::from(theme::hints(&format!(
-                "{}: menu · ctrl+.: actions · tab: next · ctrl+f: search · F1-F4: views · esc: interrupt · esc esc: codehead ",
+            // the prompt has the keys: 3 keys, the others in the menu's quick tab
+            _ if self.prompt_keys() => Line::from(theme::hints(&format!(
+                "{}: menu · ctrl+.: actions · ctrl+f: search ",
                 crate::infra::config::menu_key().label
             ))),
+            _ => Line::from(theme::hints(&format!("{} ", self.pane_keys().trim_end()))),
         };
 
         // the mode the keys are in: a badge left, the keys right of it
@@ -50,17 +31,43 @@ impl View {
             },
         );
     }
+
+    /// The prompt takes the keys (not a side view, not the agents box).
+    pub(super) fn prompt_keys(&self) -> bool {
+        (self.panes.pane == Pane::Chat || self.panes.prompt_focus) && self.agents.agents_focus.is_none()
+    }
+
+    /// The keys of the part that takes the keys now, as a hint line: the footer of a side
+    /// view, the menu's quick tab.
+    pub(super) fn pane_keys(&self) -> String {
+        let side = !self.panes.prompt_focus;
+
+        if self.agents.agents_focus.is_some() {
+            return "←→: agent · ↑↓ · enter · 1-3 · f: flow · esc: prompt".into();
+        }
+
+        match self.panes.pane {
+            Pane::Changes if side && self.checkout_state.repo_focus => {
+                repo_hints(self.checkout_state.branch_focus, self.checkout_state.branch_row()).into()
+            }
+            Pane::Changes if side => self.panes.changes.hints().into(),
+            Pane::Merge if side => self.merge_state.merge.hints(),
+            Pane::Files if side => "j k: move · ctrl+f: filter · e: IDE · S S: share · ctrl+.: actions".into(),
+            Pane::Chat => "tab: next pane · F1-F4: views · esc: interrupt · esc esc: codehead".into(),
+            _ => "tab: next pane · esc: back to the view · F1-F4: views".into(),
+        }
+    }
 }
 
-/// The footer keys of the repo tabs (`branch_focus`: of the branch tabs; `branch_row`: they show).
+/// The keys of the repo tabs (`branch_focus`: of the branch tabs; `branch_row`: they show).
 fn repo_hints(branch_focus: bool, branch_row: bool) -> &'static str {
     if branch_focus {
-        return "←→ branch · ↑ repo · ↓ / enter / esc: the changes · tab: next ";
+        return "←→: branch · ↑: repo · ↓ / enter / esc: the changes";
     }
 
     if branch_row {
-        return "←→ repo · ↓ branch · enter / esc: the changes · tab: next ";
+        return "←→: repo · ↓: branch · enter / esc: the changes";
     }
 
-    "←→ repo · ↓ / enter / esc: the changes · tab: next "
+    "←→: repo · ↓ / enter / esc: the changes"
 }

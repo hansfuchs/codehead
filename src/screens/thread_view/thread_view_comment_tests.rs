@@ -17,7 +17,13 @@ fn a_leading_bang_runs_a_shell_command_its_output_goes_along_with_the_next_messa
             .collect::<String>()
     };
 
-    assert!(shown(&term).contains("! for shell mode"));
+    // under the prompt: 3 keys; the prompt's keys: in the menu's quick tab
+    assert!(shown(&term).contains("ctrl+.: actions · ctrl+f: search") && !shown(&term).contains("shell mode"));
+    assert!(
+        view.menu_items()
+            .iter()
+            .any(|item| item.key == "!" && item.label == "shell mode" && item.section == "keys: prompt")
+    );
 
     for character in "!echo hi; echo oops >&2; exit 3".chars() {
         view.key(KeyEvent::new(KeyCode::Char(character), KeyModifiers::NONE));

@@ -225,7 +225,6 @@ pub(super) struct OverlaysState {
     /// The context menu (ctrl+.): the actions of this screen / field.
     pub(super) ctx: Option<crate::ui::context_menu::Menu<StartCtx>>,
     pub(super) menu_cmds: Vec<Cmd>,
-    pub(super) menu_help: Vec<(&'static str, &'static str)>,
     pub(super) toast: Option<(String, Instant, bool)>,
     /// The notifications dropdown (ctrl+n).
     pub(super) notes_panel: Option<crate::features::notifications::Panel>,

@@ -61,13 +61,12 @@ fn paste_replaces_selection_and_keeps_lines() {
     assert_eq!(input.text(), "a b");
 }
 
-/// ⌥⌫ / ctrl+⌫ / ctrl+h / ctrl+w: the string left of the cursor; in a path 1 segment.
+/// ⌥⌫ / ctrl+⌫ / ctrl+w: the string left of the cursor; in a path 1 segment.
 /// ⌘⌫ (alt+⌫ off macOS): to the row's start. ⌘←→ (alt off macOS): row start / end.
 #[test]
 fn word_and_row_deletes_in_every_terminal_encoding() {
     let word_keys = [
         (KeyCode::Backspace, KeyModifiers::CONTROL),
-        (KeyCode::Char('h'), KeyModifiers::CONTROL),
         (KeyCode::Char('w'), KeyModifiers::CONTROL),
     ];
 

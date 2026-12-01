@@ -1,4 +1,5 @@
-use super::{AGENT_ITEMS, Exit, KeyCode, KeyEvent, KeyModifiers, View, open_pr};
+use super::draw_hints::prompt_hint;
+use super::{AGENT_ITEMS, Exit, KeyCode, KeyEvent, KeyModifiers, View, hint_keys, open_pr};
 
 impl View {
     pub(super) fn open_menu(&mut self) {
@@ -31,6 +32,29 @@ impl View {
         }
 
         items.extend(prompt_menu_items());
+        items.extend(self.key_items());
+
+        items
+    }
+
+    /// The keys of the part that takes the keys now: the footer shows 3 keys only, the quick
+    /// tab the others.
+    fn key_items(&self) -> Vec<crate::screens::quick_menu::Item> {
+        use crate::screens::quick_menu::Item;
+
+        let mut items = Vec::new();
+
+        if self.prompt_keys() {
+            items.extend(Item::key_rows(hint_keys(prompt_hint(self)), "keys: prompt"));
+        }
+
+        // ctrl+.: in the footer
+        items.extend(
+            Item::key_rows(&self.pane_keys(), "keys: view")
+                .into_iter()
+                .filter(|item| item.key != "ctrl+."),
+        );
+
         items
     }
 

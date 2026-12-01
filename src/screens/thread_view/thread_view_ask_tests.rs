@@ -121,7 +121,7 @@ fn the_ask_box_shows_boxes_cursor_other_and_hint() {
     assert!(text.contains("│   [x] 2. beta") && text.contains("│ ├──"), "{text}");
     assert!(text.contains("[ ] 4. Other: type an answer"), "{text}");
     assert!(
-        text.contains("space: pick · enter: answer · type: other · tab: prompt"),
+        text.contains("space: pick · enter: answer · type: other") && !text.contains("tab: prompt"),
         "{text}"
     );
 

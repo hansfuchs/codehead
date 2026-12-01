@@ -56,7 +56,7 @@ impl App {
         }
 
         if self.tabs_focus {
-            return &[("←→", "tab"), ("↓ / tab", "content"), ("esc esc", "quit")];
+            return &[("←→", "tab"), ("↓", "content"), ("esc esc", "quit")];
         }
 
         if self.compose.screen == Screen::Compose {
@@ -76,7 +76,6 @@ impl App {
                 ("ctrl+.", "flow"),
                 ("enter", "notes"),
                 ("⌘/ctrl+⏎", "start"),
-                ("tab", "tabs row"),
             ];
         }
 
@@ -125,7 +124,6 @@ impl App {
                 ("x", "drop"),
                 ("↑↓", "field"),
                 ("⌘/ctrl+⏎", "start"),
-                ("tab", "tabs row"),
             ],
             _ => &[
                 ("↑↓", "field"),
@@ -210,13 +208,9 @@ fn dropdown_footer_hints(app: &App) -> Option<&[(&str, &str)]> {
         Screen::Compose if app.repository.where_menu.is_some() || app.issues.menu.is_some() => {
             Some(&[("↑↓", "move"), ("type", "filter"), ("enter", "pick"), ("esc", "close")])
         }
-        Screen::Compose if app.project_selection.proj_menu.is_some() => Some(&[
-            ("↑↓", "move"),
-            ("type", "filter"),
-            ("enter", "pick"),
-            ("tab", "add"),
-            ("esc", "close"),
-        ]),
+        Screen::Compose if app.project_selection.proj_menu.is_some() => {
+            Some(&[("↑↓", "move"), ("type", "filter"), ("enter", "pick"), ("esc", "close")])
+        }
         Screen::Compose
             if app
                 .flow_selection
@@ -269,7 +263,6 @@ fn pick_footer_hints(app: &App) -> &[(&str, &str)] {
             ("space", "select"),
             ("enter", "confirm"),
             ("esc", "new"),
-            ("tab", "back"),
         ],
         Screen::Pick if app.tab == Tab::Threads => &[
             ("↑↓", "move"),

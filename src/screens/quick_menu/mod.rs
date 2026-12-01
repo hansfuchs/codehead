@@ -1,7 +1,7 @@
 //! The menu (ctrl+p): 1 modal for the start screen and the thread view. Tabs: threads (the
 //! switcher: filter, repo + view tabs, cards, actions; it opens here, on the previous thread),
 //! quick (commands; in a thread: per agent its flow, remove, replace), merge, search (the
-//! messages of every thread). ctrl+p again: the next tab. Focus levels: the
+//! messages of every thread). ctrl+p again: the next tab; ctrl+k: the quick tab. Focus levels: the
 //! tab bar, a tab's tab groups (threads: repos, views; merge: states), its list. ↑ at the top of a
 //! list: up 1 level; ↓: down 1 level. ←→ on the tab bar (a list without a tab group too): next /
 //! previous tab; on a tab group: its tabs. enter: run, a single esc or tab closes.
@@ -90,6 +90,8 @@ pub(crate) struct Menu {
     pub level: Level,
     items: Vec<Item>,
     qcursor: usize,
+    /// The quick list's 1st line in view.
+    qoffset: usize,
     /// The threads tab.
     pub list: ThreadList,
     /// Thread in view (None: start screen).
@@ -113,6 +115,35 @@ const NEW: usize = usize::MAX;
 const SETTINGS: usize = usize::MAX - 1;
 const SEARCH: usize = usize::MAX - 2;
 const HOME: usize = usize::MAX - 3;
+
+/// Quick id of a row that names a key of the host's screen: enter on it runs nothing.
+const KEY_ROW: usize = usize::MAX - 4;
+
+impl Item {
+    /// A key of the host's screen and what it does there.
+    pub(crate) fn key_row(key: &str, label: &str, section: &'static str) -> Item {
+        Item {
+            label: label.to_string(),
+            key: key.to_string(),
+            id: KEY_ROW,
+            section,
+        }
+    }
+
+    /// The key rows of HINTS, a hint line (`key: label · key`).
+    pub(crate) fn key_rows(hints: &str, section: &'static str) -> Vec<Item> {
+        hints
+            .split(" · ")
+            .map(str::trim)
+            .filter(|hint| !hint.is_empty())
+            .map(|hint| {
+                let (key, label) = hint.split_once(": ").unwrap_or((hint, ""));
+
+                Item::key_row(key, label, section)
+            })
+            .collect()
+    }
+}
 
 fn builtins() -> Vec<Item> {
     vec![
@@ -165,6 +196,7 @@ impl Menu {
             level: Level::Body,
             items: all,
             qcursor: 0,
+            qoffset: 0,
             list,
             thread,
             roster,
@@ -188,6 +220,12 @@ impl Menu {
                 frame: Rect::default(),
             },
         }
+    }
+
+    /// The menu on its quick tab (ctrl+k).
+    pub(crate) fn show_quick(&mut self) {
+        self.tab = Tab::Quick;
+        self.level = Level::Body;
     }
 
     /// A background read on its way (threads, messages, tokens, PRs): the host draws often.
@@ -360,12 +398,12 @@ impl Menu {
             return;
         }
 
-        let picked = self.items.get(self.qcursor).map(|item| item.id);
+        let picked = self.items.get(self.qcursor).map(|item| (item.id, item.key.clone()));
 
         self.items = builtins();
         self.items.extend(items);
         self.qcursor = picked
-            .and_then(|id| self.items.iter().position(|item| item.id == id))
+            .and_then(|(id, key)| self.items.iter().position(|item| item.id == id && item.key == key))
             .unwrap_or(0)
             .min(self.items.len() - 1);
     }
@@ -380,8 +418,8 @@ impl Menu {
                 Action::None
             }
             Some(SETTINGS) => Action::Home(Home::Settings),
+            Some(KEY_ROW) | None => Action::None,
             Some(id) => Action::Command(id),
-            None => Action::None,
         }
     }
 
@@ -437,6 +475,7 @@ mod render_tests;
 mod budget_tests;
 
 mod draw_helpers;
+mod draw_quick;
 mod key;
 mod key_helpers;
 mod mouse;

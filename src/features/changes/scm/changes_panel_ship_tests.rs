@@ -116,7 +116,7 @@ fn prepare_ship_steps() -> View {
     view.focus_panel(true);
 
     assert!(view.scm.focus);
-    assert_eq!(view.hints(), "tab: next · ctrl+.: actions, ship ");
+    assert_eq!(view.hints(), "ctrl+.: actions, ship ");
 
     // 0 PR: ship, create PR, create PR draft; right of the panel, under a "ship" subheading
     let rows = draw_ctx(&mut view, 140, 40);

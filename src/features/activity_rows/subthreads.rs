@@ -465,7 +465,7 @@ fn render_sub_threads(subthreads: &mut SubThreads, frame: &mut Frame, area: Rect
     };
 
     subthreads.popup = popup_area;
-    let hint = " ↑↓ select · enter open · d stop · pgup/pgdn scroll · esc close ";
+    let hint = " ↑↓ select · enter open · d stop · esc close ";
     let inner = super::popup::draw_frame(frame, popup_area, " sub-threads ", hint);
     let lines = subthreads.lines(inner.width.max(1) as usize);
 

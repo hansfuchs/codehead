@@ -40,6 +40,15 @@ impl View {
             return Some(false);
         }
 
+        // ctrl+k: the menu on its quick tab (the commands and keys of this screen)
+        if key.code == KeyCode::Char('k') && key.modifiers == KeyModifiers::CONTROL {
+            self.open_menu();
+            self.menu
+                .as_mut()
+                .map_or_default(crate::screens::quick_menu::Menu::show_quick);
+            return Some(false);
+        }
+
         // the context menu (ctrl+.): its keys first
         if let Some(ctx) = self.ctx.as_mut() {
             let out = ctx.key(key);

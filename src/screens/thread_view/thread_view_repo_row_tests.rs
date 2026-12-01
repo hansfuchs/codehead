@@ -134,7 +134,7 @@ fn up_from_the_diffs_top_gives_the_repo_tabs_the_arrow_keys() {
 
     assert!(view.checkout_state.repo_focus);
     assert_eq!(tab_bg(&mut view, 0), theme::pill().bg.unwrap());
-    assert!(screen(&mut view).contains("←→ repo"));
+    assert!(screen(&mut view).contains("←→: repo"));
 
     // →, l: the next repo (wrapping); ←, h: back; the tabs keep the keys
     key(&mut view, KeyCode::Right, KeyModifiers::NONE);

@@ -1,4 +1,4 @@
-use super::{Frame, Pane, Paragraph, Rect, Span, Style, View, theme};
+use super::{Color, Frame, Line, Pane, Paragraph, Rect, Span, Style, View, theme};
 
 impl View {
     pub(super) fn draw_prompt(
@@ -25,6 +25,7 @@ impl View {
 
         draw_bubble_border(frame, bubble, edge);
 
+        self.draw_recipients(frame, bubble);
         self.draw_ask_hint(frame, bubble);
 
         self.layout.input_rect = input;
@@ -54,12 +55,71 @@ impl View {
 
         comp_cmds
     }
+
+    /// Who gets the message: `→ NAME, NAME` in the bubble's top border, left.
+    fn draw_recipients(&mut self, frame: &mut Frame, bubble: Rect) {
+        if self.shell_mode() || self.agents.members.is_empty() || bubble.width < 12 {
+            return;
+        }
+
+        let names: Vec<(String, Color)> = self
+            .recipients()
+            .into_iter()
+            .map(|name| {
+                let color = self.color(&name);
+
+                (name, color)
+            })
+            .collect();
+
+        let label = recipient_label(&names, usize::from(bubble.width) - 4);
+        let label_w = label.iter().map(|span| span.content.chars().count()).sum::<usize>() as u16;
+
+        frame.render_widget(
+            Paragraph::new(Line::from(label)),
+            Rect {
+                x: bubble.x + 1,
+                y: bubble.y,
+                width: label_w.min(bubble.width - 2),
+                height: 1,
+            },
+        );
+    }
+
     pub(super) fn draw_ask_hint(&mut self, frame: &mut Frame, bubble: Rect) {
         // asks: what the keys do now, in the bubble's bottom border
         if !self.thread.asks.is_empty() && self.prompt.input.is_empty() && self.ask.focus {
             draw_ask_hint_label(frame, bubble);
         }
     }
+}
+
+/// ` → NAME, NAME ` in WIDTH columns: the names that do not fit fold into `+n`.
+fn recipient_label(names: &[(String, Color)], width: usize) -> Vec<Span<'static>> {
+    let mut label = vec![Span::styled(" → ", theme::muted())];
+    let mut used = 4;
+
+    for (i, (name, color)) in names.iter().enumerate() {
+        let left = names.len() - i;
+        let fold = format!(", +{left}");
+        let reserve = if left > 1 { fold.len() } else { 0 };
+
+        if i > 0 && used + 2 + name.chars().count() + reserve > width {
+            label.push(Span::styled(fold, theme::muted()));
+            break;
+        }
+
+        if i > 0 {
+            label.push(Span::styled(", ", theme::muted()));
+            used += 2;
+        }
+
+        label.push(Span::styled(name.clone(), Style::default().fg(*color)));
+        used += name.chars().count();
+    }
+
+    label.push(Span::raw(" "));
+    label
 }
 
 fn draw_ask_hint_label(frame: &mut Frame<'_>, bubble: Rect) {

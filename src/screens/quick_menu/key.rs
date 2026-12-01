@@ -37,6 +37,10 @@ fn dispatch_key(menu: &mut Menu, key: KeyEvent) -> Action {
             menu.level = Level::Body;
             return Action::None;
         }
+        KeyCode::Char('k') if ctrl => {
+            menu.show_quick();
+            return Action::None;
+        }
         // tab / shift+tab: the next / previous region (the tab bar, a tab group, the list),
         // as on every screen; ←→ on the tab bar: the tabs
         KeyCode::Tab | KeyCode::BackTab if !ctrl => {

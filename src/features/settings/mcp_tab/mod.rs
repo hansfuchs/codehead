@@ -506,7 +506,7 @@ fn run_mcp_tab(mcp_tab: &mut McpTab, then: Then) {
 fn help_mcp_tab(mcp_tab: &McpTab) -> &'static [(&'static str, &'static str)] {
     match &mcp_tab.modal {
         Some(Modal::Edit(_)) => &[
-            ("tab ↑↓", "field"),
+            ("↑↓", "field"),
             ("←→", "type"),
             ("space", "auto-allow"),
             ("ctrl+s", "save"),

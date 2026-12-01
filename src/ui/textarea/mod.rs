@@ -330,14 +330,13 @@ pub(crate) fn esc_drops(at: &mut Option<std::time::Instant>, dirty: bool) -> boo
 }
 
 /// Delete keys of a 1-line text kept as a String (dropdown filters): ⌫ 1 char; ⌥⌫ / ctrl+⌫ /
-/// ctrl+w / ctrl+h the string left of the end (a path: 1 segment, as [`TextArea`]); ⌘⌫ (alt+⌫ off
+/// ctrl+w the string left of the end (a path: 1 segment, as [`TextArea`]); ⌘⌫ (alt+⌫ off
 /// macOS) / ctrl+u all. True: S changed or the key was 1 of these.
 pub(crate) fn delete_key(text: &mut String, key: &KeyEvent) -> bool {
     let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
     let alt = key.modifiers.contains(KeyModifiers::ALT);
     let all = (key.code == KeyCode::Backspace && line_mod(key.modifiers)) || (ctrl && key.code == KeyCode::Char('u'));
-    let word =
-        (key.code == KeyCode::Backspace && (ctrl || alt)) || (ctrl && matches!(key.code, KeyCode::Char('w' | 'h')));
+    let word = (key.code == KeyCode::Backspace && (ctrl || alt)) || (ctrl && key.code == KeyCode::Char('w'));
 
     if all {
         text.clear();

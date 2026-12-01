@@ -123,7 +123,7 @@ use crate::ui::textarea::{Outcome, TextArea};
 use crate::ui::theme;
 
 use crate::infra::paths::tilde;
-use header_labels::{cards_w, effort_label, header_rows, hint_keys, input_width, title_case, to_width};
+use header_labels::{cards_w, effort_label, header_rows, hint_keys, input_width, title_case};
 use outside::{open_url, run_outside, suspended};
 #[cfg(test)]
 pub(crate) use runtime::open_1st_frame;

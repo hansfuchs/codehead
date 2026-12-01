@@ -56,7 +56,7 @@ impl Pick {
             area,
             dropdown::List {
                 label: "shortcuts",
-                note: "tab / enter",
+                note: "enter",
                 rows,
                 cursor: self.cursor,
                 offset: self.offset,

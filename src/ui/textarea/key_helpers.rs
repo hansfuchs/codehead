@@ -65,10 +65,9 @@ fn command_key(input: &mut TextArea, key: KeyEvent, character: char) -> Outcome 
         'z' => input.restore(true),
         'y' => input.restore(false),
         // readline keys: ctrl only (⌘ + these = 0 effect)
-        'e' | 'w' | 'u' | 'k' | 'h' if !ctrl => return Outcome::Ignored,
+        'e' | 'w' | 'u' | 'k' if !ctrl => return Outcome::Ignored,
         'e' => input.line_edge(true, false),
-        // ctrl+⌫ in terminals without the kitty protocol: ^H
-        'w' | 'h' => input.backspace(true),
+        'w' => input.backspace(true),
         // ⌘⌫ in macOS terminals (ctrl+u, readline): delete to the start of the row; ctrl+k: to its end
         'u' => input.kill_to_edge(false),
         'k' => input.kill_to_edge(true),

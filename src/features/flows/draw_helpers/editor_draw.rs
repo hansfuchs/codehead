@@ -322,7 +322,7 @@ fn draw_editor_frame(frame: &mut Frame, area: Rect, title: String, gate: bool) -
         .title_bottom(
             Line::styled(
                 format!(
-                    " gate {} · ctrl+g · tab next · ctrl+s save · esc close ",
+                    " gate {} · ctrl+g · ctrl+s save · esc close ",
                     if gate { "on" } else { "off" }
                 ),
                 theme::muted(),

@@ -59,3 +59,74 @@ fn the_menu_has_0_agents_tab_and_n_starts_a_thread() {
         Action::Home(Home::New)
     );
 }
+
+fn long_menu() -> Menu {
+    let mut items = Item::key_rows("!: shell mode · j k · ctrl+.: actions, ship ", "keys: prompt");
+
+    items.extend((0..40).map(|i| Item {
+        label: format!("command {i}"),
+        key: String::new(),
+        id: 100 + i,
+        section: "thread",
+    }));
+
+    Menu::new(items, None, Vec::new(), Vec::new())
+}
+
+/// A hint line gives 1 row per key; a key row runs nothing (enter, its letter).
+#[test]
+fn key_rows_list_the_keys_of_a_hint_line_and_run_nothing() {
+    let rows = Item::key_rows("!: shell mode · j k · ctrl+.: actions, ship ", "keys");
+    let pairs: Vec<(&str, &str)> = rows.iter().map(|row| (row.key.as_str(), row.label.as_str())).collect();
+
+    assert_eq!(pairs, [("!", "shell mode"), ("j k", ""), ("ctrl+.", "actions, ship")]);
+
+    let mut menu = Menu::new(rows, None, Vec::new(), Vec::new());
+
+    menu.show_quick();
+    menu.qcursor = menu.items.iter().position(|item| item.key == "!").unwrap();
+
+    assert_eq!(
+        menu.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+        Action::None
+    );
+    assert_eq!(
+        menu.key(KeyEvent::new(KeyCode::Char('!'), KeyModifiers::NONE)),
+        Action::None
+    );
+}
+
+/// More rows than the body holds: the list follows the cursor to the last row.
+#[test]
+fn the_quick_tab_scrolls_with_the_cursor() {
+    let mut menu = long_menu();
+
+    menu.show_quick();
+    let top = screen(&mut menu);
+
+    assert!(
+        top.contains("more") && top.contains('↓') && !top.contains("command 39"),
+        "{top}"
+    );
+
+    for _ in 0..menu.items.len() {
+        menu.key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+    }
+
+    let bottom = screen(&mut menu);
+
+    assert_eq!(menu.qcursor, menu.items.len() - 1);
+    assert!(bottom.contains("command 39") && bottom.contains('↑'), "{bottom}");
+    assert_eq!(bottom.matches(" more").count(), 1, "{bottom}");
+}
+
+/// ctrl+k: the quick tab, from each tab of the menu.
+#[test]
+fn ctrl_k_shows_the_quick_tab() {
+    let mut menu = long_menu();
+
+    menu.tab = Tab::Search;
+    menu.key(KeyEvent::new(KeyCode::Char('k'), KeyModifiers::CONTROL));
+
+    assert!(menu.tab == Tab::Quick && menu.level == Level::Body);
+}

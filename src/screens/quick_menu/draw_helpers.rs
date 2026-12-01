@@ -1,111 +1,9 @@
-use std::ops::ControlFlow;
-
-use super::{Frame, Item, Line, Menu, Modifier, Paragraph, Rect, Span, Style, theme, thread_card};
+use super::{Frame, Line, Menu, Modifier, Paragraph, Rect, Span, Style, theme, thread_card};
 
 impl Menu {
-    pub(super) fn draw_quick(&mut self, frame: &mut Frame, body: Rect) {
-        draw_quick_items(self, frame, body);
-    }
-
     pub(super) fn draw_search(&mut self, frame: &mut Frame, body: Rect) {
         draw_message_search(self, frame, body);
     }
-}
-
-fn draw_quick_items(menu: &mut Menu, frame: &mut Frame, body: Rect) {
-    let key_width = menu
-        .items
-        .iter()
-        .map(|item| item.key.chars().count())
-        .max()
-        .unwrap_or(0);
-
-    // per section: a blank row (after the 1st), its heading, its items
-    let mut y = body.y;
-    let mut last: Option<&str> = None;
-
-    for (i, item) in menu.items.iter().enumerate() {
-        if let ControlFlow::Break(()) = draw_quick_row(
-            QuickRow {
-                rows: &mut menu.layout.rows,
-                cursor: menu.qcursor,
-                body,
-                key_width,
-            },
-            frame,
-            &mut y,
-            &mut last,
-            i,
-            item,
-        ) {
-            break;
-        }
-    }
-}
-
-fn draw_quick_row(
-    look: QuickRow<'_>,
-    frame: &mut Frame<'_>,
-    y: &mut u16,
-    last: &mut Option<&str>,
-    i: usize,
-    item: &Item,
-) -> ControlFlow<()> {
-    let QuickRow {
-        rows,
-        cursor,
-        body,
-        key_width,
-    } = look;
-
-    if *last != Some(item.section) {
-        if last.is_some() {
-            *y += 1;
-        }
-
-        *last = Some(item.section);
-
-        if *y < body.bottom() {
-            frame.render_widget(
-                Paragraph::new(Span::styled(
-                    item.section.to_string(),
-                    theme::muted().add_modifier(Modifier::BOLD),
-                )),
-                Rect {
-                    y: *y,
-                    height: 1,
-                    ..body
-                },
-            );
-        }
-
-        *y += 1;
-    }
-
-    if *y >= body.bottom() {
-        return ControlFlow::Break(());
-    }
-
-    let row_y = *y;
-
-    *y += 1;
-    let y = row_y;
-    let area = Rect { y, height: 1, ..body };
-    let highlighted = i == cursor;
-    let (key_style, label_style) = Menu::row_style(highlighted);
-    let label = thread_card::fit(&item.label, (area.width as usize).saturating_sub(key_width + 4));
-    let line = Line::from(vec![
-        Span::styled(format!(" {:<key_width$}  ", item.key), key_style),
-        Span::styled(label, label_style),
-    ]);
-
-    frame.render_widget(
-        Paragraph::new(line).style(if highlighted { theme::pill() } else { Style::default() }),
-        area,
-    );
-    rows.push((area, i));
-
-    ControlFlow::Continue(())
 }
 
 fn draw_message_search(menu: &mut Menu, frame: &mut Frame, body: Rect) {
@@ -198,13 +96,6 @@ fn draw_search_count(
             ..body
         },
     );
-}
-
-struct QuickRow<'rows> {
-    rows: &'rows mut Vec<(Rect, usize)>,
-    cursor: usize,
-    body: Rect,
-    key_width: usize,
 }
 
 fn draw_search_result(

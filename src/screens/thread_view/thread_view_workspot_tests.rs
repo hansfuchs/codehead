@@ -61,12 +61,42 @@ fn main_checkout_worktree_and_detached_head() {
         }
     );
 
-    let text: String = spans(&[spot(&main, None), spot(&work_tree, None)])
+    let text: String = spans(&[spot(&main, None), spot(&work_tree, None)], 80)
         .iter()
         .map(|span| span.content.to_string())
         .collect();
 
-    assert_eq!(text, "  · in app ⎇ feat/x, app ⎇ @0123456 (worktree)");
+    assert_eq!(text, "app ⎇ feat/x, app ⎇ @0123456 (worktree)");
 
     let _ = std::fs::remove_dir_all(&root);
+}
+
+fn text_in(spots: &[Spot], width: usize) -> String {
+    spans(spots, width)
+        .iter()
+        .map(|span| span.content.to_string())
+        .collect()
+}
+
+#[test]
+fn a_narrow_row_gets_shorter_in_steps_and_never_cuts_mid_word() {
+    let spots = [
+        Spot {
+            repo: "codehead".into(),
+            branch: Some("main".into()),
+            worktree: false,
+        },
+        Spot {
+            repo: "bonfire".into(),
+            branch: Some("fix/prompt-hint-row-fit".into()),
+            worktree: true,
+        },
+    ];
+
+    let rows = [61, 50, 20, 12].map(|width| text_in(&spots, width));
+
+    assert_eq!(rows[0], "codehead ⎇ main, bonfire ⎇ fix/prompt-hint-row-fit (worktree)");
+    assert_eq!(rows[1], "codehead ⎇ main, bonfire ⎇ fix/prompt-hint-row-fit");
+    assert_eq!(rows[2], "codehead ⎇ main, +1");
+    assert_eq!(rows[3], "codehead ⎇ m…, +1");
 }

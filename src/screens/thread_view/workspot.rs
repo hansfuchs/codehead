@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use ratatui::text::Span;
+use unicode_width::UnicodeWidthStr;
 
 use crate::engine::store;
 use crate::ui::theme;
@@ -96,15 +97,40 @@ pub(crate) fn of_thread(id: &str) -> Vec<Spot> {
         .collect()
 }
 
-/// ` · in codehead ⎇ task/x (worktree), site ⎇ main`.
-pub(crate) fn spans(spots: &[Spot]) -> Vec<Span<'static>> {
+/// `codehead ⎇ task/x (worktree), site ⎇ main`, in WIDTH columns. Too wide: shorter in steps,
+/// never cut mid-word: 0 `(worktree)`, the last checkouts as `+n`, then the branch with `…`.
+pub(crate) fn spans(spots: &[Spot], width: usize) -> Vec<Span<'static>> {
     if spots.is_empty() {
         return Vec::new();
     }
 
-    let mut spans = vec![Span::styled("  · in ", theme::muted())];
+    let steps = std::iter::once((spots.len(), true)).chain((1..=spots.len()).rev().map(|shown| (shown, false)));
 
-    for (i, spot) in spots.iter().enumerate() {
+    for (shown, worktree) in steps {
+        let row = entries(spots, shown, worktree);
+
+        if columns(&row) <= width {
+            return row;
+        }
+    }
+
+    let over = columns(&entries(spots, 1, false)) - width;
+    let mut short = spots.to_vec();
+
+    short[0].branch = short[0].branch.take().map(|branch| {
+        let keep = UnicodeWidthStr::width(branch.as_str()).saturating_sub(over).max(2);
+
+        crate::ui::thread_card::fit(&branch, keep)
+    });
+
+    entries(&short, 1, false)
+}
+
+/// The 1st SHOWN of SPOTS (the others: `+n`). WORKTREE: with the `(worktree)` mark.
+fn entries(spots: &[Spot], shown: usize, worktree: bool) -> Vec<Span<'static>> {
+    let mut spans = Vec::new();
+
+    for (i, spot) in spots.iter().take(shown).enumerate() {
         if i > 0 {
             spans.push(Span::styled(", ", theme::muted()));
         }
@@ -116,12 +142,23 @@ pub(crate) fn spans(spots: &[Spot]) -> Vec<Span<'static>> {
             spans.push(Span::styled(branch.clone(), theme::fg(theme::pal().info())));
         }
 
-        if spot.worktree {
+        if spot.worktree && worktree {
             spans.push(Span::styled(" (worktree)", theme::muted()));
         }
     }
 
+    if shown < spots.len() {
+        spans.push(Span::styled(format!(", +{}", spots.len() - shown), theme::muted()));
+    }
+
     spans
+}
+
+fn columns(spans: &[Span<'_>]) -> usize {
+    spans
+        .iter()
+        .map(|span| UnicodeWidthStr::width(span.content.as_ref()))
+        .sum()
 }
 
 #[cfg(test)]

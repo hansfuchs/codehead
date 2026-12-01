@@ -176,10 +176,7 @@ impl ProjectsTab {
             ("←→", "repo"),
             ("↑↓", "project"),
             ("n", "new project (its brief: <home repo>/<repo>/projects/<slug>.md)"),
-            (
-                "n / enter / e",
-                "form: title, brief · tab field · ctrl+s save · esc close",
-            ),
+            ("n / enter / e", "form: title, brief · ctrl+s save · esc close"),
             ("x", "done / active (done: out of the pickers)"),
             ("d d", "delete the brief"),
             ("o", "open the brief in the IDE"),
@@ -325,9 +322,9 @@ fn delete_projects_tab(tab: &mut ProjectsTab) -> Out {
 fn hints_projects_tab(tab: &ProjectsTab) -> &'static [(&'static str, &'static str)] {
     if let Some(form) = &tab.form {
         if form.slug.is_none() {
-            &[("tab", "field"), ("ctrl+s", "make"), ("esc", "cancel")]
+            &[("ctrl+s", "make"), ("esc", "cancel")]
         } else {
-            &[("tab", "field"), ("ctrl+s", "save"), ("esc", "close")]
+            &[("ctrl+s", "save"), ("esc", "close")]
         }
     } else if tab.del {
         &[("d", "delete"), ("any key", "keep")]

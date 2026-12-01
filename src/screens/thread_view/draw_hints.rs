@@ -1,24 +1,23 @@
-use super::Color;
 use super::header_labels::PromptHint;
-use super::{
-    Duration, Frame, Instant, Line, Modifier, Paragraph, Rect, Span, Style, View, hint_keys, theme, tilde, to_width,
-};
+use super::{Duration, Frame, Instant, Line, Modifier, Paragraph, Rect, Span, Style, View, theme, tilde};
 
 impl View {
+    /// The row under the prompt: the state of the thread's work (shell mode: its dir). 0 keys:
+    /// the footer and the menu's quick tab hold them.
     pub(super) fn draw_hints(&mut self, frame: &mut Frame, hint: Rect) -> Rect {
-        // hint row: who gets the message, the send keys
-        let mut to = self.recipient_spans();
-
         let shell = self.shell_mode();
+        let mut state = Vec::new();
 
-        self.mode_spans(&mut to, shell);
+        if shell {
+            shell_mode_spans(self, &mut state);
+        } else {
+            chat_mode_spans(self, &mut state, usize::from(hint.width));
+        }
 
         self.layout.hint_rect = hint;
-        let lead: u16 = to.iter().map(|span| span.content.chars().count() as u16).sum();
-        let mode = prompt_hint(self);
-        let left_w = to_width(hint, mode);
+        let lead: u16 = state.iter().map(|span| span.content.chars().count() as u16).sum();
 
-        frame.render_widget(Paragraph::new(Line::from(to)), Rect { width: left_w, ..hint });
+        frame.render_widget(Paragraph::new(Line::from(state)), hint);
 
         // the dir input: right of `in`, half the row at most
         let mut cwd_rect = Rect::default();
@@ -35,38 +34,7 @@ impl View {
             input.render(frame, cwd_rect, true);
         }
 
-        let keys = hint_keys(mode);
-
-        frame.render_widget(
-            Paragraph::new(Line::from(theme::hints(keys))).right_aligned(),
-            Rect {
-                x: hint.x + hint.width / 2,
-                width: hint.width - hint.width / 2,
-                ..hint
-            },
-        );
-
         cwd_rect
-    }
-    pub(super) fn recipient_spans(&mut self) -> Vec<Span<'static>> {
-        let mut to = vec![Span::styled("  → ", theme::muted())];
-
-        for (i, name) in self.recipients().into_iter().enumerate() {
-            push_recipient(&mut to, i, &name, self.color(&name));
-        }
-
-        if self.agents.members.is_empty() {
-            to.clear();
-        }
-
-        to
-    }
-    pub(super) fn mode_spans(&mut self, to: &mut Vec<Span<'static>>, shell: bool) {
-        if shell {
-            shell_mode_spans(self, to);
-        } else {
-            chat_mode_spans(self, to);
-        }
     }
 }
 
@@ -83,12 +51,15 @@ fn shell_mode_spans(view: &mut View, to: &mut Vec<Span<'static>>) {
     }
 }
 
-fn chat_mode_spans(view: &mut View, to: &mut Vec<Span<'static>>) {
+fn chat_mode_spans(view: &mut View, to: &mut Vec<Span<'static>>, width: usize) {
+    to.push(Span::raw("  "));
+
     if view.shell_state.shell_running > 0 {
         to.push(Span::styled(
-            format!("  · ! {} running", view.shell_state.shell_running),
+            format!("! {} running", view.shell_state.shell_running),
             Style::default().fg(theme::shell()),
         ));
+        to.push(Span::styled(" · ", theme::muted()));
     }
 
     // where the thread works: repo ⎇ branch (worktree), per checkout
@@ -101,10 +72,16 @@ fn chat_mode_spans(view: &mut View, to: &mut Vec<Span<'static>>) {
         view.checkout_state.spots_at = Some(Instant::now());
     }
 
-    to.extend(crate::screens::thread_view::workspot::spans(&view.checkout_state.spots));
+    let used: usize = to.iter().map(|span| span.content.chars().count()).sum();
+
+    to.extend(crate::screens::thread_view::workspot::spans(
+        &view.checkout_state.spots,
+        width.saturating_sub(used + 1),
+    ));
 }
 
-fn prompt_hint(view: &View) -> PromptHint {
+/// What the prompt's keys do now.
+pub(super) fn prompt_hint(view: &View) -> PromptHint {
     let shell = view.shell_mode();
 
     if view.shell_state.cwd_edit.is_some() && shell {
@@ -118,12 +95,4 @@ fn prompt_hint(view: &View) -> PromptHint {
     } else {
         PromptHint::Text
     }
-}
-
-fn push_recipient(to: &mut Vec<Span<'static>>, index: usize, name: &str, color: Color) {
-    if index > 0 {
-        to.push(Span::styled(", ", theme::muted()));
-    }
-
-    to.push(Span::styled(name.to_string(), Style::default().fg(color)));
 }

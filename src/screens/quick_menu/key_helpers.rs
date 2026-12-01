@@ -35,7 +35,11 @@ impl Menu {
     fn run_letter(&mut self, letter: char) -> Action {
         let name = letter.to_string();
 
-        match self.items.iter().position(|item| item.key == name) {
+        match self
+            .items
+            .iter()
+            .position(|item| item.key == name && item.id != super::KEY_ROW)
+        {
             Some(i) => self.run_item(i),
             None => Action::None,
         }

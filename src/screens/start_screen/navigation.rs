@@ -1,4 +1,4 @@
-use super::{App, Field, KEYS_ITEM, Line, Modal, Outcome, PathBuf, Span, Tab, UnicodeWidthStr, theme, worktree_of};
+use super::{App, Field, Outcome, PathBuf, Tab, worktree_of};
 use crate::screens::quick_menu::Action;
 
 impl App {
@@ -109,7 +109,6 @@ impl App {
 
     pub(super) fn menu_action(&mut self, action: crate::screens::quick_menu::Action) {
         if let crate::screens::quick_menu::Action::Command(index) = &action
-            && *index != KEYS_ITEM
             && run_menu_command(self, *index)
         {
             return;
@@ -138,9 +137,6 @@ impl App {
                 crate::domain::search::jump_to(&card.id, ts);
                 self.outcome = Some(Outcome::Resume(Box::new(worktree_of(&card))));
             }
-            Action::Command(KEYS_ITEM) => {
-                show_menu_keys(self);
-            }
             Action::Close | Action::Back | Action::Command(_) => {}
         }
 
@@ -152,34 +148,6 @@ fn push_new_repo(repos: &mut Vec<PathBuf>, repo: PathBuf) {
     if !repos.contains(&repo) {
         repos.push(repo);
     }
-}
-
-fn show_menu_keys(app: &mut App) {
-    let key_width = app
-        .overlays
-        .menu_help
-        .iter()
-        .map(|(key, _)| key.width())
-        .max()
-        .unwrap_or(0);
-
-    let lines = app
-        .overlays
-        .menu_help
-        .iter()
-        .map(|(key, line)| {
-            Line::from(vec![
-                Span::styled(format!("{key:<key_width$}  "), theme::accent()),
-                Span::styled(*line, theme::muted()),
-            ])
-        })
-        .collect();
-
-    app.overlays.modal = Some(Modal::Info {
-        title: "keys".into(),
-        lines,
-        scroll: 0,
-    });
 }
 
 fn run_menu_command(app: &mut App, index: usize) -> bool {

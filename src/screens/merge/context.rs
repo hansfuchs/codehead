@@ -130,12 +130,12 @@ impl Merge {
 
 fn overview_hints(merge: &Merge) -> String {
     let Some(tab) = merge.tab_ref() else {
-        return "r: read again · tab: next ".into();
+        return "r: read again ".into();
     };
 
     if tab.sub == Sub::Changes {
         if tab.focus == Some(Stop::Subs) {
-            return "←→ view · ↓ ⏎: the diff · tab: next ".into();
+            return "←→ view · ↓ ⏎: the diff ".into();
         }
 
         return tab
@@ -152,5 +152,5 @@ fn overview_hints(merge: &Merge) -> String {
         return "↑↓ pick · ⏎ take · esc close ".into();
     }
 
-    "j k ↑↓ move · ←→ along · ⏎ act · o GitHub · [ ] PR · < > view · r read · tab next · ctrl+. actions ".into()
+    "j k ↑↓ move · ←→ along · ⏎ act · o GitHub · [ ] PR · < > view · r read · ctrl+. actions ".into()
 }

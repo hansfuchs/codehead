@@ -1,4 +1,4 @@
-use super::{Act, App, Cmd, Field, KEYS_ITEM, Screen, StartCtx, Tab};
+use super::{Act, App, Cmd, Field, Screen, StartCtx, Tab};
 
 impl App {
     pub(crate) fn set_prompt(&mut self, text: &str) {
@@ -90,12 +90,10 @@ impl App {
             })
             .collect();
 
-        items.push(crate::screens::quick_menu::Item {
-            label: "keys of this screen".into(),
-            key: "?".into(),
-            id: KEYS_ITEM,
-            section: "help",
-        });
+        items.extend(
+            help.iter()
+                .map(|(key, label)| crate::screens::quick_menu::Item::key_row(key, label, "keys")),
+        );
         self.overlays.menu = Some(crate::screens::quick_menu::Menu::new(
             items,
             None,
@@ -103,7 +101,6 @@ impl App {
             Vec::new(),
         ));
         self.overlays.menu_cmds = cmds;
-        self.overlays.menu_help = help;
     }
 }
 
@@ -136,7 +133,6 @@ fn commands_compose() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
         ],
         vec![
             ("↑↓", "field (↑ on the prompt's 1st row leaves it)"),
-            ("tab / shift+tab", "tabs row ↔ the task"),
             ("ctrl+.", "actions of the field: agents card → its flow"),
             ("F1-F5 · alt+1-5", "main tabs"),
             ("enter", "title: next field · notes: pick · prompt: new line"),
@@ -146,7 +142,7 @@ fn commands_compose() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
                 "where: dropdown · current branch · new branch · new worktree · recent branches · type: filter",
             ),
             ("↑↓ space", "below where: checkout · git stash boxes, 1 per row"),
-            ("@", "prompt: agent names (↑↓ tab / enter, esc)"),
+            ("@", "prompt: agent names (↑↓ enter, esc)"),
             ("ctrl+v", "prompt: clipboard image → [Image #n] (dropped path too)"),
             ("←→ space", "agents: move · pick / unpick"),
             ("shift+←→↑↓", "select text"),
@@ -181,7 +177,6 @@ fn commands_notes() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
             ("←→", "fold / unfold folder"),
             ("space", "select note / folder"),
             ("enter", "confirm selection → new (0 notes allowed)"),
-            ("pgup pgdn", "scroll preview"),
             ("esc", "clear filter · back to new"),
             ("esc esc", "back to new"),
         ],
@@ -229,7 +224,6 @@ fn commands_threads() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
                 "thread / claude session: last response in / out of the task context",
             ),
             ("F1-F5 · alt+1-5", "switch tab"),
-            ("pgup pgdn", "scroll preview"),
             ("esc", "clear filter · clear selection"),
         ],
     )
@@ -258,7 +252,6 @@ fn commands_agents() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
             ("enter", "edit agent"),
             ("ctrl+f", "filter: enter / esc back to the cards"),
             ("F1-F5 · alt+1-5", "switch tab"),
-            ("pgup pgdn", "scroll preview"),
             ("esc", "clear the filter"),
         ],
     )
@@ -278,7 +271,6 @@ fn commands_merge() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
             ("↑ on the 1st PR", "the filter lines: space, scope, state, repo, author"),
             ("[ ] · < >", "previous / next PR · previous / next view"),
             ("←→ on a row", "the merge box, the views, the checks"),
-            ("tab", "the PR's prompt (a new thread with this task); tab / esc: back"),
             ("esc", "back to the list"),
         ],
     )

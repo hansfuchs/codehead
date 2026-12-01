@@ -172,7 +172,11 @@ fn view_bar_shows_both_views_and_alt_digits_switch() {
         text.contains(" chat   changes") && text.contains("files  │ thread p"),
         "{text}"
     );
-    assert!(text.contains("F1-F4: views"), "{text}");
+    assert!(
+        text.contains("ctrl+.: actions · ctrl+f: search") && !text.contains("F1-F4"),
+        "{text}"
+    );
+    assert!(view.pane_keys().contains("F1-F4: views"));
 
     // the view bar on row 0
     assert!(text.lines().next().unwrap().contains(" chat "), "{text}");
@@ -184,7 +188,7 @@ fn view_bar_shows_both_views_and_alt_digits_switch() {
     let text = screen(&mut view);
 
     assert!(
-        text.contains("space: select") && text.contains("v: reviewed") && text.contains("tab: next"),
+        text.contains("space: select") && text.contains("v: reviewed") && !text.contains("tab: next"),
         "{text}"
     );
 
@@ -411,4 +415,17 @@ fn assert_dropdown_unchanged(
             );
         }
     }
+}
+
+/// Who gets the message: in the prompt box's top border, left. The row under the box: state only.
+#[test]
+fn the_recipient_sits_in_the_prompt_boxs_top_border() {
+    let mut view = view();
+
+    view.agents.members = vec!["ada".into(), "zed".into()];
+    view.prompt.input.set_text("@ada @zed look");
+    let text = screen(&mut view);
+
+    assert!(text.contains("┌ → ada, zed ─"), "{text}");
+    assert_eq!(text.matches('→').count(), 1, "{text}");
 }

@@ -164,7 +164,7 @@ impl ShipRow {
         let hint = if self.drafted() {
             " ⏎ changes · d dismiss · esc close "
         } else {
-            " ↑↓ pgup/pgdn scroll · end follow · d dismiss · esc close "
+            " ↑↓ scroll · end follow · d dismiss · esc close "
         };
 
         let inner = super::popup::draw_frame(frame, self.popup, " ship ", hint);

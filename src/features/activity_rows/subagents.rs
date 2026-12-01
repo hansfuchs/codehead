@@ -450,7 +450,7 @@ fn render_subagents(subagents: &mut Subagents, frame: &mut Frame, area: Rect, ti
     let hint = if subagents.armed {
         " d again: stop the subagent · another key: no "
     } else {
-        " ↑↓ select · d d stop · pgup/pgdn scroll · esc close "
+        " ↑↓ select · d d stop · esc close "
     };
 
     let inner = super::popup::draw_frame(frame, popup_area, " subagents ", hint);

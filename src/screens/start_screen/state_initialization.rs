@@ -206,7 +206,6 @@ impl OverlaysState {
             menu: None,
             ctx: None,
             menu_cmds: Vec::new(),
-            menu_help: Vec::new(),
             toast: None,
             notes_panel: None,
             last_esc: None,

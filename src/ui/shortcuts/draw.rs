@@ -36,7 +36,7 @@ impl Tab {
             self.text_rect = Rect::default();
             frame.render_widget(
                 Paragraph::new(Line::styled(
-                    "enter: a new shortcut. in a prompt: # opens the shortcuts, tab / enter puts the text in",
+                    "enter: a new shortcut. in a prompt: # opens the shortcuts, enter puts the text in",
                     theme::muted(),
                 )),
                 Rect { height: 1, ..right },

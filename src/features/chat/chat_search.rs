@@ -382,7 +382,7 @@ fn render_chat_search(bar: &mut ChatSearch, frame: &mut Frame, area: Rect) {
     let label = bar.label();
 
     let keys = if bar.focus {
-        "tab ↑: older · ⇧tab ↓: newer · esc: close"
+        "↑: older · ↓: newer · esc: close"
     } else {
         "ctrl+f: back to the search"
     };

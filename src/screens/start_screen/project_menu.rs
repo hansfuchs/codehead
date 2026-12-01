@@ -274,7 +274,7 @@ fn project_filter_labels(query: &str, all: &[crate::domain::projects::Project], 
     };
 
     let note = if query.is_empty() {
-        "type: filter · tab: add".to_string()
+        "type: filter".to_string()
     } else {
         format!("{count} of {}", all.len() + 1)
     };

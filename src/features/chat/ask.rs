@@ -426,7 +426,7 @@ fn picker_hint(picker: &Picker, ask: &Ask) -> String {
     }
 
     if !picker.focus && ask.tool == crate::engine::flows::run::WAIT_TOOL {
-        return "ctrl+enter: your message (the wait stays) · tab: the choices".into();
+        return "ctrl+enter: your message (the wait stays)".into();
     }
 
     if !picker.focus {
@@ -441,8 +441,6 @@ fn picker_hint(picker: &Picker, ask: &Ask) -> String {
     } else {
         push_question_hints(ask, &qs, &mut hints, picker);
     }
-
-    hints.push("tab: prompt");
 
     hints.join(" · ")
 }

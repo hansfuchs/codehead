@@ -33,8 +33,7 @@ const SIDE_WIDTH: u16 = 60;
 /// Columns from which the list stays left of the PR.
 pub(super) const SIDE_MIN: u16 = 130;
 
-pub(super) const PICKER_HINTS: &str =
-    "←→ day · ↑↓ week · pgup / pgdn: month · < >: year · enter: pick · t: today · ⌫: any · esc ";
+pub(super) const PICKER_HINTS: &str = "←→ day · ↑↓ week · < >: year · enter: pick · t: today · ⌫: any · esc ";
 
 /// The list as a sidebar left of the PR.
 #[derive(Default)]
@@ -213,16 +212,10 @@ impl MergeTab {
 
     pub(crate) fn hints(&self) -> String {
         match &self.detail {
-            Some(_) if self.input_focus => {
-                "ctrl+⏎: new thread with this task · tab / esc: back to the pull request ".into()
-            }
-            Some(detail) if self.request_keys() => format!("{}· shift+tab / esc: the list ", detail.hints()),
-            Some(detail) if !self.list_keys() => format!("{}· esc: the list ", detail.hints()),
+            Some(_) if self.input_focus => "ctrl+⏎: new thread with this task · esc: back to the pull request ".into(),
+            Some(detail) if self.request_keys() || !self.list_keys() => format!("{}· esc: the list ", detail.hints()),
             _ if self.list.picking() => PICKER_HINTS.into(),
-            _ if self.split() => {
-                "←→ filter · ↑↓ filter lines, PRs · enter: open, pick a date · tab: the pull request · r: read again "
-                    .into()
-            }
+            _ if self.split() => "←→ filter · ↑↓ filter lines, PRs · enter: open, pick a date · r: read again ".into(),
             _ => "←→ filter · ↑↓ filter lines, PRs · enter: open, pick a date · r: read again ".into(),
         }
     }

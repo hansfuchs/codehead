@@ -76,7 +76,6 @@ const RAIL_HELP: &[(&str, &str)] = &[
     ("esc", "list"),
 ];
 const EDITOR_HELP: &[(&str, &str)] = &[
-    ("tab", "next field"),
     ("ctrl+g", "gate"),
     ("ctrl+f", "fork shared → one-off"),
     ("#", "shortcuts"),

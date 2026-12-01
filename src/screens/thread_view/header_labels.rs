@@ -1,4 +1,4 @@
-use super::{Card, HEADER_H, MAX_HEADER_H, Rect};
+use super::{Card, HEADER_H, MAX_HEADER_H};
 
 /// Agents box of CARDS: left border + 1 space, the cards, 2 spaces + right border (the last card's
 /// 4 gap columns hold 3 of those). 0 cards: 0.
@@ -48,23 +48,15 @@ pub(super) enum PromptHint {
     Text,
 }
 
-/// The hint row's left part: its width, short of the keys on the right (0 overlap).
-pub(super) fn to_width(hint: Rect, mode: PromptHint) -> u16 {
-    let keys = hint_keys(mode);
-
-    hint.width
-        .saturating_sub((keys.chars().count() as u16 + 1).min(hint.width - hint.width / 2))
-}
+/// The prompt's keys in MODE, as a hint line: the menu's quick tab lists them.
 pub(super) fn hint_keys(mode: PromptHint) -> &'static str {
-    if mode == PromptHint::Directory {
-        "tab: complete · ⏎ cd · esc / ↑: back "
-    } else if mode == PromptHint::History {
-        "↑↓ ctrl+r: pick · ⏎ take · esc close · type to filter "
-    } else if mode == PromptHint::Shell {
-        "⏎ run · tab complete · → suggestion · ↑↓ history · ctrl+r search · ↓ dir · output: to the agents with your next message "
-    } else if mode == PromptHint::Empty {
-        "! for shell mode · ⌘/ctrl+⏎ send · ↑↓ history "
-    } else {
-        "⌘/ctrl+⏎ send · ↑↓ history "
+    match mode {
+        PromptHint::Directory => "⏎: cd · esc / ↑: back",
+        PromptHint::History => "↑↓ ctrl+r: pick · ⏎: take · esc: close · type: filter",
+        PromptHint::Shell => {
+            "⏎: run · →: suggestion · ↑↓: history · ctrl+r: search · ↓: dir · output: to the agents with your next message"
+        }
+        PromptHint::Empty => "!: shell mode · ⌘/ctrl+⏎: send · ↑↓: history",
+        PromptHint::Text => "⌘/ctrl+⏎: send · ↑↓: history",
     }
 }

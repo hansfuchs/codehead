@@ -135,7 +135,7 @@ fn the_branch_tabs_pick_a_checkout_of_the_repo() {
     press(&mut view, KeyCode::Up);
 
     assert!(view.checkout_state.repo_focus && view.checkout_state.branch_focus);
-    assert!(screen(&mut view).contains("←→ branch"));
+    assert!(screen(&mut view).contains("←→: branch"));
 
     press(&mut view, KeyCode::Left);
 

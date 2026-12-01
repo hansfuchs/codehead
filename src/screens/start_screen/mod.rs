@@ -166,9 +166,6 @@ fn filter_input(row: Rect, count: usize) -> Rect {
     }
 }
 
-/// Quick tab id of "keys of this screen".
-const KEYS_ITEM: usize = 1000;
-
 /// Threads tab row of a thread card (the menu opens it like the threads tab does).
 fn worktree_of(card: &crate::ui::thread_card::Card) -> Worktree {
     let path = card.dir.as_ref().map_or_default(|dir| dir.display().to_string());
