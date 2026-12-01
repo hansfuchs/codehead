@@ -220,10 +220,17 @@ fn command(
 ) -> Result<std::process::Command, String> {
     let exe = crate::engine::build::agent_exe();
 
-    Ok(match crate::engine::sandbox::for_side_job(dir, harness, writes)? {
-        Some((backend, policy)) => crate::infra::sandbox::command(&backend, &policy, bin, dir, &exe),
-        None => std::process::Command::new(bin),
-    })
+    let Some((backend, policy)) = crate::engine::sandbox::for_side_job(dir, harness, writes)? else {
+        return Ok(std::process::Command::new(bin));
+    };
+
+    let mut command = crate::infra::sandbox::command(&backend, &policy, bin, dir, &exe);
+
+    // the sandbox hides the keychain login (Claude Code: "Not logged in"): the stored token, as
+    // for the agents (`harness_spawn`)
+    crate::engine::logins::apply(&mut command, harness.name);
+
+    Ok(command)
 }
 
 /// The answer of RUNNER to ASK (blocking: seconds to minutes).
