@@ -6,7 +6,6 @@ font: 24
 caption: EVA asks HAL for a review: HAL blocks on 1 line, EVA fixes it, HAL approves.
 ctx: EVA=82000, HAL=24000
 poster: crew
-still: crew=crew; crew-agents=crew 0,486,734,544; crew-chat=crew 734,166,1176,576
 ---
 
 # seed 7c2e91 · Stop the 410 retry storm

@@ -1,21 +1,22 @@
 ---
 /** The remote section: a node graph on a dot grid, 0 painting. 1 node for the machine in front of
- * you, 1 edge per remote thread, 1 node per box. Facts: docs/providers/README.md. */
-const boxes: { name: string; setting: string; host: string; agent: string }[] = [
-  { name: 'mac-mini', setting: 'ssh:mac-mini', host: '9d02be', agent: 'claude -p' },
-  { name: 'workstation', setting: 'ssh:tower', host: '17e0c4', agent: 'opencode acp' },
-  { name: 'e2b box', setting: 'provider:e2b', host: 'c41a7e', agent: 'codex app-server' },
+ * you, 1 edge per remote thread, 1 node per box: its agent at work (`<crew-work crew>`). A phone
+ * shows the graph top to bottom (`.remote-more`: 0 on a phone). Facts: docs/providers/README.md. */
+const boxes: { name: string; kind: string; crew: string }[] = [
+  { name: 'mac-mini', kind: 'ssh', crew: 'mac-mini' },
+  { name: 'workstation', kind: 'ssh', crew: 'workstation' },
+  { name: 'e2b box', kind: 'cloud sandbox', crew: 'e2b' },
 ];
 ---
 
 <header class="sec-head">
   <p class="status"><i aria-hidden="true">●</i> remote</p>
   <h2 id="devices">1 codehead, agents on your other machines</h2>
-  <p class="sub">A thread’s agents run on a box you reach over SSH. You read, review and merge on the machine in front of you.</p>
+  <p class="sub remote-more">A thread’s agents run on a box you reach over SSH. You read, review and merge on the machine in front of you.</p>
 </header>
 <div class="graph">
   <div class="node graph-home">
-    <p class="node-name"><i aria-hidden="true">●</i> this machine</p>
+    <p class="node-name"><i aria-hidden="true">●</i> this machine <span>codehead</span></p>
     <pre class="term">codehead         <span class="d">the screens</span>
 codehead relay   <span class="d">1 per remote thread</span>
 <span class="a">your keys</span>        <span class="d">git push · gh</span></pre>
@@ -27,11 +28,11 @@ codehead relay   <span class="d">1 per remote thread</span>
   </svg>
   <ul class="graph-boxes">
     {
-      boxes.map(({ name, setting, host, agent }) => (
+      boxes.map(({ name, kind, crew }) => (
         <li>
           <div class="node">
-            <p class="node-name"><i aria-hidden="true">●</i> {name} <span>ssh</span></p>
-            <pre class="term">codehead host {host}{'\n'}  {agent}{'\n'}<span class="a">sandbox = "{setting}"</span></pre>
+            <p class="node-name"><i aria-hidden="true">●</i> {name} <span>{kind}</span></p>
+            <crew-work src="/crew.json" crew={crew} />
           </div>
         </li>
       ))
@@ -39,5 +40,5 @@ codehead relay   <span class="d">1 per remote thread</span>
   </ul>
 </div>
 <div class="sec-text">
-  <p class="hints"><span>a box holds 0 forge token</span><span>the provider scripts are starting points, not tested end to end</span><span><a href="https://github.com/hansfuchs/codehead/blob/main/docs/providers/README.md">what a box needs →</a></span></p>
+  <p class="hints"><span class="remote-more">a box holds 0 forge token</span><span class="remote-more">the provider scripts are starting points, not tested end to end</span><span><a href="https://github.com/hansfuchs/codehead/blob/main/docs/providers/README.md">what a box needs →</a></span></p>
 </div>

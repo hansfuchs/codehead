@@ -669,9 +669,6 @@ body {
   margin-top: 120px;
   padding: 0;
 }
-.demo > .box-title {
-  z-index: 1;
-}
 .demo-tabs {
   display: flex;
   flex-wrap: wrap;

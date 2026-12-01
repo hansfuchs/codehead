@@ -8,9 +8,8 @@ import path from 'node:path';
 interface Props {
   /** Clip ids to show (default: all), e.g. ['stream', 'team']. */
   ids?: string[];
-  title?: string;
 }
-const { ids, title = 'the real tui' } = Astro.props;
+const { ids } = Astro.props;
 
 const dir = path.resolve('../scripts/demo/recordings');
 const clips = (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
@@ -26,8 +25,7 @@ const clips = (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
 const first = clips[0];
 ---
 
-{first && <section class="box demo" aria-labelledby="demo-title">
-  <h2 class="box-title" id="demo-title">{title}</h2>
+{first && <section class="box demo" aria-label="recordings of codehead">
   <div class="demo-tabs" role="tablist">
     {
       clips.map((c, i) => (
@@ -86,6 +84,10 @@ const first = clips[0];
         if (bar) bar.style.transform = 'scaleX(0)';
       });
       const b = tabs[at];
+      // a phone scrolls the tab row sideways: the playing tab moves to its middle, the page stays put
+      const row = b.parentElement;
+      const off = b.getBoundingClientRect().left - row.getBoundingClientRect().left;
+      row.scrollTo({ left: row.scrollLeft + off - (row.clientWidth - b.offsetWidth) / 2, behavior: still ? 'auto' : 'smooth' });
       const id = b.dataset.clip;
       video.poster = `/demo/${id}.png`;
       video.src = `/demo/${id}.mp4`;

@@ -30,6 +30,8 @@ from term import Painter, Style
 W, H = 1920, 1080
 OUT = HERE.parents[1] / "site/public/demo"
 STILLS = HERE.parents[1] / "site/public/shots"
+# frontmatter `video: card`: a looping clip for a card on the page, 0 tab in the player; 0 tab row, 0 key hints (render.py --bare)
+CARDS = HERE.parents[1] / "site/public/cards"
 # the video starts here (s into the cast): codehead's 1st frame is drawn
 START = "0.4"
 CACHE = Path(os.path.expanduser("~/.cache/codehead-demo"))
@@ -46,26 +48,32 @@ def run(name: str, explore: bool = False):
     fixture.build(root, rec.script(), rec.threads(), config, rec.meta.get("gh", ""))
     # frontmatter `font: 26` (px): fewer, larger cells (default 17 px: about 190 columns)
     painter = Painter(Style(font_px=int(rec.meta.get("font", 17))))
-    cols, rows = painter.grid(W, H)
+    # frontmatter `screen: 840x1000` (px): a narrower terminal, for stills that a phone shows 1:2
+    width, height = screen(rec.meta.get("screen", ""))
+    cols, rows = painter.grid(width, height)
     shots = CACHE / "shots" / name
     cast = (shots if explore else CACHE / "casts") / f"{name}.cast"
     cast.parent.mkdir(parents=True, exist_ok=True)
     # frontmatter `cmd: sh`: start in a shell (the script types `codehead`), default: codehead
-    d = Driver(fixture.argv(root, rec.meta.get("cmd", "codehead")), fixture.env(root), "/", cols, rows, str(cast), speed=4.0 if explore else 1.0)
+    env = fixture.env(root)
+    # frontmatter `prompt: 2`: the empty thread prompt has 2 text rows (default: 1/4 of the screen)
+    if rec.meta.get("prompt"):
+        env["CODEHEAD_PROMPT_ROWS"] = str(rec.meta["prompt"])
+    d = Driver(fixture.argv(root, rec.meta.get("cmd", "codehead")), env, "/", cols, rows, str(cast), speed=4.0 if explore else 1.0)
     n = [0]
     times = {}
-    stills = still_boxes(rec.meta.get("still", ""))
+    stills = still_boxes(rec.meta.get("still", ""), width, height)
 
     def shot(label):
         times[label] = d.t()
         if not explore:
             for still, box in stills.get(label, []):
-                img = painter.frame(d.screen, W, H)
+                img = painter.frame(d.screen, width, height)
                 STILLS.mkdir(parents=True, exist_ok=True)
                 (img.crop(box) if box else img).save(STILLS / f"{still}.webp", quality=90, method=6)
             return
         n[0] += 1
-        painter.frame(d.screen, W, H).save(shots / f"{n[0]:02d}-{label}.png")
+        painter.frame(d.screen, width, height).save(shots / f"{n[0]:02d}-{label}.png")
         print(f"===== {n[0]:02d} {label}\n" + "\n".join(l.rstrip() for l in d.screen.display).rstrip() + "\n", flush=True)
 
     d.shot = shot
@@ -78,23 +86,36 @@ def run(name: str, explore: bool = False):
     if explore:
         print(f"shots: {shots}")
         return
-    OUT.mkdir(parents=True, exist_ok=True)
+    # frontmatter `video: off`: stills only, 0 clip (the site's player lists clips only)
+    if rec.meta.get("video") == "off":
+        print(f"{name}: stills {', '.join(still for found in stills.values() for still, _ in found)}", flush=True)
+        return
+    out = CARDS if rec.meta.get("video") == "card" else OUT
+    out.mkdir(parents=True, exist_ok=True)
     # frontmatter `poster: gate`: the video's poster is the frame at that `shot` key (default: 2 s before the end)
     poster = times.get(rec.meta.get("poster", ""))
-    r = subprocess.run([PY, str(HERE / "render.py"), str(cast), str(OUT / f"{name}.mp4"), f"{W}x{H}", "--start", START,
-                        "--font", str(painter.s.font_px)] + (["--poster", str(max(0.0, poster - float(START)))] if poster else []),
+    r = subprocess.run([PY, str(HERE / "render.py"), str(cast), str(out / f"{name}.mp4"), f"{width}x{height}", "--start", START,
+                        "--font", str(painter.s.font_px)] + (["--bare"] if out == CARDS else []) + (["--poster", str(max(0.0, poster - float(START)))] if poster else []),
                        capture_output=True, text=True)
     print(f"{name}: {r.stdout.strip() or r.stderr.strip()[-400:]}", flush=True)
 
 
-def still_boxes(text: str) -> dict:
+def screen(text: str) -> tuple[int, int]:
+    """Frontmatter `screen: 840x1000`: the terminal's size in px (default: W x H)."""
+    if not text.strip():
+        return W, H
+    width, _, height = text.strip().partition("x")
+    return int(width), int(height)
+
+
+def still_boxes(text: str, width: int = W, height: int = H) -> dict:
     """Frontmatter `still: review=green 0,0,1920,1080; ask=ask`: at `shot green` the frame, cropped to
     x,y,width,height (0 box: the whole frame), goes to site/public/shots/review.webp."""
     found = {}
     for part in filter(None, (p.strip() for p in text.split(";"))):
         target, _, box = part.partition(" ")
         still, _, label = target.partition("=")
-        x, y, w, h = map(int, box.split(",")) if box.strip() else (0, 0, W, H)
+        x, y, w, h = map(int, box.split(",")) if box.strip() else (0, 0, width, height)
         found.setdefault(label, []).append((still, (x, y, x + w, y + h)))
     return found
 

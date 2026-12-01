@@ -48,60 +48,36 @@ const views = [
   },
 ];
 
-/** The chat in 3 cards, built like the checks: what happens, 1 sentence, the rows the chat shows
- * (the text of the recordings scripts/demo/recordings/ask.md, handoff.md, crew.md, shortened), its
- * keys, and the frame of the recording the rows are from (public/shots/<shot>.webp). */
-const chat: { tag: string; name: string; body: string; box: string; term: string; keys: Keys; shot: string; cloud: string; alt: string; warn?: boolean }[] = [
+/** The chat in 3 cards, built like the checks: what happens, 1 sentence, a looping clip of the real
+ * TUI at phone width (scripts/demo/recordings/<clip>.md → public/cards/<clip>.mp4, 840x1000 px) and
+ * its keys. */
+const chat: { tag: string; name: string; body: string; keys: Keys; clip: string; cloud: string; alt: string }[] = [
   {
     tag: 'questions',
     name: 'agents ask before they guess',
     body: 'A question opens in the stream with its options. Pick with 1 key.',
-    box: 'DMON asks',
-    warn: true,
-    term: `<span class="d">[Key] · Rollout · 1/2</span>
-Which partition key?
-
-<span class="a">▌1. created_at, monthly</span>
- 2. created_at, weekly
- 3. delivery_id, hash ×16
-<span class="d"> 4. Other: type an answer</span>`,
     keys: [['1-9', 'pick'], ['enter', 'answer']],
-    shot: 'ask',
+    clip: 'chat-ask',
     cloud: 'merge-1',
-    alt: 'an agent asks which partition key to use, with 3 options and a free answer',
+    alt: 'DMON thinks, asks which partition key to use for webhook_attempts, the owner picks created_at monthly, DMON goes on',
   },
   {
     tag: 'usage limit',
     name: 'a limit hands the thread on',
     body: '<code>@name</code> → replace puts an agent on another harness in its place.',
-    box: 'agents',
-    term: `<span class="e">●</span> <span class="eva">EVA</span> <span class="e">You've hit your limit</span>
-<span class="d">  resets 18:00</span>
-
-<span class="d">›</span> @en
-  <span class="enoch">ENOCH</span> <span class="d">opencode · kimi-k2</span>
-  <span class="d">‹ add</span> <span class="pick">replace</span> <span class="d">›  @EVA</span>`,
     keys: [['@', 'agents'], ['← →', 'add / replace']],
-    shot: 'handoff',
+    clip: 'chat-handoff',
     cloud: 'review-1',
-    alt: 'an agent hits its usage limit; the owner types @en and picks an agent on OpenCode to replace it',
+    alt: 'EVA hits its Claude Code usage limit; the owner sends @ENOCH, on OpenCode, to replace EVA, and ENOCH writes the backfill',
   },
   {
     tag: 'crew',
     name: 'agents review each other',
     body: 'Named agents on different harnesses share a thread and message each other.',
-    box: 'EVA → HAL',
-    term: `<span class="eva">EVA</span> <span class="d">→ HAL</span>
-Fixed in 62121f2. The test
-for attempt 40 passes.
-
-<span class="hal">HAL</span>
-LGTM on 62121f2. Approved.
-<span class="s">●</span> <span class="hal">HAL</span> <span class="s">done · approved</span>`,
     keys: [['@', 'another agent'], ['esc', 'interrupt']],
-    shot: 'crew',
+    clip: 'chat-crew',
     cloud: 'checks-2',
-    alt: 'EVA reports a fix to HAL; HAL reads the commit, approves it and sets the thread to done',
+    alt: 'HAL checks the fix EVA made, sends @EVA review done, and EVA pushes the branch',
   },
 ];
 
@@ -216,16 +192,52 @@ const jsonld = {
       </figure>
     </section>
 
-    <Demo title="recorded in the terminal · scripted agents" />
+    <Demo />
 
     <section class="feature" aria-labelledby="review">
-      <Views id="review" view="changes · merge" title="From the diff to the merge, in 1 place" steps={views} />
+      <Views id="review" view="changes · merge" title="From the diff to the merge, in 1 place" steps={views}>
+        <div class="sec-text">
+          <p class="hints">
+            <span><a href="/docs/concepts/review/">how the changes view works →</a></span><span><a href="/docs/concepts/merge/">how the merge view works →</a></span>
+          </p>
+        </div>
+      </Views>
+    </section>
+
+    <section class="split" aria-labelledby="chat">
+      <header class="sec-head">
+        <div>
+          <p class="status"><i aria-hidden="true">●</i> chat</p>
+          <h2 id="chat">Agents ask, hand over and review each other</h2>
+        </div>
+      </header>
+      <ol class="steps talk">
+        {
+          chat.map(({ tag, name, body, keys, clip, cloud, alt }) => (
+            <li>
+              <div class="stage" style={`--cloud:url(/stages/${cloud}.webp)`}>
+                <figure class="shot">
+                  <video data-clip src={`/cards/${clip}.mp4`} poster={`/cards/${clip}.png`} width="840" height="1000" muted loop playsinline preload="none" aria-label={alt}></video>
+                </figure>
+              </div>
+              <div class="step-text">
+                <p class="step-tag">{tag}</p>
+                <h3>{name}</h3>
+                <p set:html={body} />
+                <p class="hints kbds">{keys.map(([key, label]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {label}</span>)}</p>
+              </div>
+            </li>
+          ))
+        }
+      </ol>
       <div class="sec-text">
-        <p class="hints">
-          <span><a href="/docs/concepts/review/">how the changes view works →</a></span><span><a href="/docs/concepts/merge/">how the merge view works →</a></span>
-        </p>
+        <p class="hints"><span><a href="/docs/concepts/messaging/">how agents message each other →</a></span><span><a href="/docs/concepts/agents/">agents →</a></span></p>
       </div>
     </section>
+
+    <section class="split" aria-labelledby="devices"><Remote /></section>
+
+    <section class="split" aria-labelledby="core"><Core /></section>
 
     <section class="split" aria-labelledby="checks">
       <header class="sec-head">
@@ -257,43 +269,6 @@ const jsonld = {
         <p class="hints"><span><a href="/docs/concepts/review/#the-evidence-ledger">how the ledger works →</a></span><span><a href="/docs/concepts/review/#ship-gate">the ship gate →</a></span></p>
       </div>
     </section>
-
-    <section class="split" aria-labelledby="chat">
-      <header class="sec-head">
-        <div>
-          <p class="status"><i aria-hidden="true">●</i> chat</p>
-          <h2 id="chat">Agents ask, hand over and review each other</h2>
-        </div>
-      </header>
-      <ol class="steps talk">
-        {
-          chat.map(({ tag, name, body, box, term, keys, shot, cloud, alt, warn }) => (
-            <li>
-              <div class="stage" style={`--cloud:url(/stages/${cloud}.webp)`}>
-                <figure class={warn ? 'tbox warn' : 'tbox'}>
-                  <pre class="term" set:html={term} />
-                  <figcaption class="tbox-name">{box}</figcaption>
-                </figure>
-              </div>
-              <div class="step-text">
-                <p class="step-tag">{tag}</p>
-                <h3>{name}</h3>
-                <p set:html={body} />
-                <p class="hints kbds">{keys.map(([key, label]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {label}</span>)}</p>
-                <p class="hints"><span><a href={`/shots/${shot}.webp`} aria-label={`${alt}: the frame of the recording`}>the recorded frame →</a></span></p>
-              </div>
-            </li>
-          ))
-        }
-      </ol>
-      <div class="sec-text">
-        <p class="hints"><span><a href="/docs/concepts/messaging/">how agents message each other →</a></span><span><a href="/docs/concepts/agents/">agents →</a></span></p>
-      </div>
-    </section>
-
-    <section class="split" aria-labelledby="devices"><Remote /></section>
-
-    <section class="split" aria-labelledby="core"><Core /></section>
 
     <section class="faq" aria-labelledby="faq">
       <header class="sec-head">
@@ -378,6 +353,16 @@ const jsonld = {
       light();
     }
   </script>
+  <script is:inline>
+    // the chat clips loop while on screen, 0 download before; reduced motion: the poster only
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const watch = new IntersectionObserver((entries) =>
+        entries.forEach(({ target, isIntersecting }) => (isIntersecting ? target.play().catch(() => {}) : target.pause())),
+      );
+      document.querySelectorAll('video[data-clip]').forEach((clip) => watch.observe(clip));
+    }
+  </script>
+
   <script is:inline>
     document.querySelectorAll('[data-copy]').forEach((b) =>
       b.addEventListener('click', async () => {

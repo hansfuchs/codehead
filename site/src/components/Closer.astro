@@ -19,10 +19,10 @@ const printed = [
 <div class="closer" style="--cloud:url(/stages/checks-1.webp)">
   <div class="closer-text">
     <p class="status"><i aria-hidden="true">●</i> install</p>
-    <h2 id="install">The agents write it.<br />You sign it.</h2>
-    <p class="closer-lead">1 binary into <code>~/.local/bin</code>. It needs git and 1 agent CLI that is logged in.</p>
+    <h2 id="install">Let agents take the work,<br /><span>not your codebase</span></h2>
+    <p class="closer-lead">Agents write the code. You make the calls. codehead keeps the diff in front of you.</p>
     <Install id="install-cmd-cta" />
-    <p class="hints"><span><a href="/docs/quick-start/">quick start →</a></span><span><a href={repo}>github →</a></span><span>0 telemetry</span><span>apache-2.0</span></p>
+    <p class="hints"><span>needs git + 1 agent CLI</span><span><a href="/docs/quick-start/">quick start →</a></span><span><a href={repo}>github →</a></span><span>0 telemetry</span><span>apache-2.0</span></p>
   </div>
   <figure class="closer-rise tbox typed">
     <pre class="term" set:html={printed.map((line, at) => `<span class="line" style="--at:${at}">${line}</span>`).join('\n')} />

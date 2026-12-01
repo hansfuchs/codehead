@@ -130,7 +130,7 @@
 crew-work {
   display: grid;
   gap: 20px;
-  min-height: 96px;
+  min-height: 48px;
 }
 .work-agent {
   display: grid;
@@ -175,8 +175,9 @@ crew-work {
   bottom: auto;
   top: -0.55em;
 }
+/* the agents: as much room above and below as left and right (3ch) */
 .floor-below {
-  padding: 0 3ch 32px;
+  padding: 0 3ch;
   border-top: 1px solid var(--accent);
   background: var(--paper);
 }
@@ -185,11 +186,14 @@ crew-work {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0 2ch;
-  margin: 0 0 28px;
+  margin: 0;
   padding: 10px 0;
   border-bottom: 1px dotted var(--line);
   color: var(--soft);
   font-size: 13px;
+}
+.floor-below crew-work {
+  padding: 3ch 0;
 }
 .floor-line span:first-child {
   color: var(--accent);
@@ -241,6 +245,17 @@ crew-work {
 .graph-home {
   border-color: var(--accent);
 }
+/* a box: its agent at work, as in the core section */
+.node crew-work {
+  min-height: 0;
+  padding: 12px 2ch 14px;
+}
+.node .work-agent {
+  gap: 2ch;
+}
+.tui .node .work-agent p {
+  font-size: 13px;
+}
 .graph-edges {
   display: none;
 }
@@ -250,6 +265,75 @@ crew-work {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+/* remote on a narrow screen: the graph top to bottom. 1 line from the home node down to the last
+ * box's middle, 1 edge per box from it: each box's line runs from the gap above it to its bottom,
+ * the last one's to its middle. Dashes as gradients: they flow like the SVG edges. */
+@media (max-width: 899px) {
+  .remote-more,
+  .graph .term {
+    display: none;
+  }
+  .graph {
+    gap: 0;
+  }
+  .graph-home .node-name {
+    border-bottom: 0;
+  }
+  .graph-boxes {
+    --gap: 16px;
+    --dash: 14px;
+
+    gap: var(--gap);
+    margin-left: 2ch;
+    padding: var(--gap) 0 0 3ch;
+  }
+  .graph-boxes li {
+    position: relative;
+  }
+  .graph-boxes li::before,
+  .graph-boxes li::after {
+    content: '';
+    position: absolute;
+    left: -3ch;
+    animation: edge-flow-down 0.8s linear infinite;
+  }
+  .graph-boxes li::before {
+    top: calc(-1 * var(--gap));
+    bottom: 0;
+    width: 1.5px;
+    background: repeating-linear-gradient(to bottom, var(--accent) 0 8px, transparent 8px var(--dash));
+  }
+  .graph-boxes li:last-child::before {
+    bottom: 50%;
+  }
+  .graph-boxes li::after {
+    top: 50%;
+    width: 3ch;
+    height: 1.5px;
+    /* solid ends: the edge meets the line and the box whatever the dashes' phase */
+    background:
+      linear-gradient(var(--accent), var(--accent)) left / 4px 100% no-repeat,
+      linear-gradient(var(--accent), var(--accent)) right / 4px 100% no-repeat,
+      repeating-linear-gradient(to right, var(--accent) 0 8px, transparent 8px var(--dash));
+    animation-name: edge-flow-right;
+  }
+}
+@keyframes edge-flow-down {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 var(--dash);
+  }
+}
+@keyframes edge-flow-right {
+  from {
+    background-position: left, right, 0 0;
+  }
+  to {
+    background-position: left, right, var(--dash) 0;
+  }
 }
 @keyframes edge-flow {
   to {
@@ -302,7 +386,9 @@ crew-work {
   .quit-app,
   .tui .quit-toast,
   .tui .quit-keys,
-  .graph-edges path {
+  .graph-edges path,
+  .graph-boxes li::before,
+  .graph-boxes li::after {
     animation: none;
   }
   .tui .quit-keys {

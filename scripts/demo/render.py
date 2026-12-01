@@ -18,7 +18,7 @@ import os
 sys.path.insert(0, os.path.dirname(__file__))
 from PIL import Image, ImageDraw
 
-from term import Painter, Screen, Stream, Style
+from term import BG, Painter, Screen, Stream, Style
 
 ARROW = [(0, 0), (0, 17), (4, 13), (7, 20), (10, 19), (7, 12), (12, 12)]
 
@@ -33,6 +33,17 @@ def pointer_img(scale: float) -> Image.Image:
     return img
 
 
+def bare(img: Image.Image, screen: Screen, painter: Painter, out_h: int) -> Image.Image:
+    """The frame without the tab row (row 0) and without the key hints in the last row."""
+    pad, ch = painter.s.pad, painter.ch
+    last = pad + (screen.lines - 1) * ch
+    if "ctrl+p:" in screen.display[-1]:
+        ImageDraw.Draw(img).rectangle([0, last, img.width, last + ch - 1], fill=BG)
+    out = Image.new("RGB", (img.width, out_h), BG)
+    out.paste(img.crop((0, pad + ch, img.width, img.height)), (0, pad))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("cast")
@@ -43,6 +54,7 @@ def main():
     ap.add_argument("--start", type=float, default=0.0, help="skip the first SECONDS")
     ap.add_argument("--hold", type=float, default=1.5, help="hold the last frame SECONDS")
     ap.add_argument("--font", type=int, default=17)
+    ap.add_argument("--bare", action="store_true", help="0 tab row, 0 key hints (a toast in the footer stays): for a card")
     a = ap.parse_args()
     W, H = map(int, a.size.split("x"))
 
@@ -57,8 +69,10 @@ def main():
     arrow = pointer_img(painter.cw / 9)
     poster_at = a.poster if a.poster >= 0 else max(0.0, end - a.start - 2.0)
 
+    cut = painter.ch if a.bare else 0
+    out_h = (H - cut) // 2 * 2
     ff = subprocess.Popen(
-        ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(a.fps), "-i", "-",
+        ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{out_h}", "-r", str(a.fps), "-i", "-",
          "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-tune", "animation", "-pix_fmt", "yuv420p",
          "-movflags", "+faststart", a.out],
         stdin=subprocess.PIPE,
@@ -90,9 +104,11 @@ def main():
         ripple = t - click_t < 0.35
         if changed or ripple or raw is None:
             img = painter.frame(screen, W, H)
+            if a.bare:
+                img = bare(img, screen, painter, out_h)
             if pointer is not None:
                 px = painter.s.pad + pointer[0] * painter.cw + painter.cw // 2
-                py = painter.s.pad + pointer[1] * painter.ch + painter.ch // 2
+                py = painter.s.pad + pointer[1] * painter.ch + painter.ch // 2 - cut
                 if ripple:
                     k = (t - click_t) / 0.35
                     r = painter.cw * (0.6 + 1.6 * k)

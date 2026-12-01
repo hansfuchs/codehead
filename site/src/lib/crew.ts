@@ -38,10 +38,10 @@ interface Agent {
   color: string;
 }
 
-/** The crew, in crew.json's order. Colors: the TUI's agent pastels (src/agents.rs PALETTE: lavender,
+/** The crew, in crew.json's order. Colors: the TUI's agent pastels (src/domain/agents/mod.rs PALETTE: lavender,
  * glacier, orchid, sage); 0 yellow, yellow is a blocked agent. */
 const AGENTS: Agent[] = [
-  { name: 'EVA', harness: 'Claude Code · opus', color: 'var(--accent)' },
+  { name: 'EVA', harness: 'Claude Code · opus', color: '#b8a6ff' },
   { name: 'HAL', harness: 'Codex · gpt-5.5', color: '#a0d0f0' },
   { name: 'DMON', harness: 'Claude Code · sonnet', color: '#e696d6' },
   { name: 'ENOCH', harness: 'OpenCode · kimi-k2', color: '#a2c494' },
@@ -300,29 +300,38 @@ class CrewStrip extends CrewBase {
   }
 }
 
-/** CSS px between 2 dots of the avatars at work. */
-const WORK_PITCH = 6;
+/** CSS px between 2 dots of the avatars at work: 1 size in the core and the remote boxes. */
+const WORK_PITCH = 3;
 
 /** Seconds 1 tool call stays on its line. */
 const CALL_TIME = 2.6;
 
-/** The agents at work (indexes into AGENTS) and the tool calls each runs in turn. */
-const WORK: { agent: number; calls: string[] }[] = [
-  { agent: 0, calls: ['▸ edit retry.rs', '▸ run the retry tests', '▸ read sender.rs', '▸ edit sender.rs'] },
-  { agent: 1, calls: ['▸ show commit 4ff478f', '▸ grep attempt', '▸ read retry.rs'] },
-  { agent: 3, calls: ['▸ read 0009_endpoint_disabled.sql', '▸ run the migration', '▸ edit schema.rs', '▸ cargo test'] },
-];
+/** The agents at work (indexes into AGENTS) and the tool calls each runs in turn, per crew:
+ * `<crew-work crew="mac-mini">` (default: core, the host's 3 agents). */
+const WORK: Record<string, { agent: number; calls: string[] }[]> = {
+  core: [
+    { agent: 0, calls: ['▸ edit retry.rs', '▸ run the retry tests', '▸ read sender.rs', '▸ edit sender.rs'] },
+    { agent: 1, calls: ['▸ show commit 4ff478f', '▸ grep attempt', '▸ read retry.rs'] },
+    { agent: 3, calls: ['▸ read 0009_endpoint_disabled.sql', '▸ run the migration', '▸ edit schema.rs', '▸ cargo test'] },
+  ],
+  'mac-mini': [{ agent: 0, calls: ['▸ edit retry.rs', '▸ run the retry tests', '▸ read sender.rs'] }],
+  workstation: [{ agent: 3, calls: ['▸ write backfill.sql', '▸ dry run on staging', '▸ read queue.rs'] }],
+  e2b: [{ agent: 1, calls: ['▸ show commit 4ff478f', '▸ grep attempt', '▸ cargo test'] }],
+};
 
-/** The background: 3 agents, each avatar in its working frames, its tool calls 1 after the other. */
+/** The background: the crew's agents, each avatar in its working frames, its tool calls 1 after the
+ * other. */
 class CrewWork extends CrewBase {
   #rows: { face: HTMLCanvasElement; call: HTMLElement }[] = [];
   #dot = 3;
+  #work = WORK.core!;
 
   protected build() {
     const d = this.d!;
     const ratio = window.devicePixelRatio || 1;
     this.#dot = Math.max(1, Math.round(WORK_PITCH * ratio * 0.5));
-    WORK.forEach(({ agent }) => {
+    this.#work = WORK[this.getAttribute('crew') ?? 'core'] ?? this.#work;
+    this.#work.forEach(({ agent }) => {
       const ag = AGENTS[agent]!;
       const row = document.createElement('div');
       row.className = 'work-agent';
@@ -347,7 +356,7 @@ class CrewWork extends CrewBase {
   protected draw(t: number) {
     const d = this.d!;
     this.#rows.forEach(({ face, call }, i) => {
-      const { agent, calls } = WORK[i]!;
+      const { agent, calls } = this.#work[i]!;
       const frames = d.avatars[agent]!.status.working;
       // each agent on its own phase: 3 avatars in step read as 1 animation
       const own = t + i * 1.3;

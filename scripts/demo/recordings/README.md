@@ -22,6 +22,8 @@ poster: gate                # the video's poster: the frame at `shot gate` (defa
 gh: 7c2e91                  # a fake `gh` (scripts/demo/fake_gh.py) with 10 pull requests; #212 belongs to this seed thread
 still: review=green 0,0,1920,1080; gate=gate   # at `shot green`: site/public/shots/review.webp, cropped to x,y,width,height (0 box: the whole frame)
 sandbox: off                # codehead's sandbox setting in the demo world: `off` lets the repo's checks run there
+screen: 840x1000             # terminal size in px (default 1920x1080): a narrow terminal, for the chat cards at phone width
+video: off                  # stills only, 0 clip and 0 tab on the site; `card`: site/public/cards/<name>.mp4, a loop for the chat cards, 0 tab
 ---
 ```
 

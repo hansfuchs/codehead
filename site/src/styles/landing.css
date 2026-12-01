@@ -274,7 +274,6 @@ crew-strip .strip-line {
   margin: 0 0 14px;
   font-size: clamp(30px, 4.2vw, 52px);
   line-height: 1.05;
-  text-transform: uppercase;
 }
 .hero .lead {
   max-width: 56ch;
@@ -384,23 +383,6 @@ ascii-monolith .monolith-keys {
   /* solid, above the hero: the stone's lower 1/3 goes behind the box */
   z-index: 1;
   background: var(--paper);
-}
-.tui .demo > .box-title {
-  position: absolute;
-  inset: auto auto -0.55em 2ch;
-  z-index: 1;
-  margin: 0;
-  padding: 0 1ch;
-  border: 0;
-  background: var(--paper);
-  color: var(--soft);
-  font-family: var(--mono);
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1;
-  letter-spacing: 0;
-  text-transform: none;
-  white-space: nowrap;
 }
 .tui .demo-tabs {
   gap: 1ch;
@@ -616,11 +598,21 @@ ascii-monolith .monolith-keys {
     padding: 16px;
   }
   .scrolly.live .views img {
-    max-height: max(110px, 100svh - 440px);
+    max-height: max(110px, 100svh - 500px);
   }
   .scrolly.live .view-text h3 {
     margin-bottom: 6px;
     font-size: 18px;
+  }
+  /* the text starts at the top of the box, its count right above the heading */
+  .view-text {
+    align-content: start;
+    padding: 20px 2ch 24px;
+  }
+  .tui .view-text .step-tag {
+    position: static;
+    justify-self: start;
+    margin: 0 0 8px;
   }
 }
 @media (min-width: 900px) {
@@ -670,21 +662,7 @@ ascii-monolith .monolith-keys {
 .step-text p:last-child {
   margin: 0;
 }
-/* ---------- the chat's cards: the checks' cards + the agents' colors (src/domain/palette.rs), keys, the frame's link ---------- */
-.talk .eva {
-  color: #b8a6ff;
-}
-.talk .hal {
-  color: #a0d0f0;
-}
-.talk .enoch {
-  color: #a2c494;
-}
-.talk .pick {
-  padding: 0 1ch;
-  background: var(--accent);
-  color: var(--paper);
-}
+/* ---------- the chat's cards: the checks' cards, a still of the TUI in place of the box, keys ---------- */
 .talk li,
 .talk .step-text {
   display: flex;
@@ -699,13 +677,31 @@ ascii-monolith .monolith-keys {
 .talk .hints.kbds {
   margin-top: 20px;
 }
-.talk .hints:last-child {
-  margin: auto 0 0;
-  padding-top: 16px;
+/* the still of the real TUI: 1 terminal at phone width, as wide as the card */
+.talk .shot {
+  margin: 0;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  line-height: 0;
+}
+.talk .shot video {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 @media (min-width: 900px) {
   .steps {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* 1 row for the stages, 1 for the texts, across the 3 cards: the texts start on 1 line */
+  .talk li {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+
+    /* a subgrid takes the parent's gap: 0 between the stage and its text */
+    row-gap: 0;
   }
 }
 
@@ -805,11 +801,15 @@ ascii-monolith .monolith-keys {
   opacity: 0.7;
   mask-image: linear-gradient(to bottom, transparent 20%, #000 80%);
 }
+/* the hero heading's size */
 .closer h2 {
   margin: 16px 0 0;
-  font-size: clamp(25px, 5.6vw, 72px);
+  font-size: clamp(30px, 4.2vw, 52px);
   line-height: 1.02;
-  text-transform: uppercase;
+}
+/* "not your codebase": 1 line, never broken */
+.closer h2 span {
+  white-space: nowrap;
 }
 .tui .closer-lead {
   max-width: 52ch;
@@ -923,8 +923,9 @@ ascii-monolith .monolith-keys {
     display: none;
   }
 }
-@media (hover: none) {
-  .keys-hint {
+/* `.keys .keys-hint`: over `.keys p`, which sets display: flex */
+@media (hover: none), (max-width: 734px) {
+  .keys .keys-hint {
     display: none;
   }
 }
@@ -956,8 +957,16 @@ ascii-monolith .monolith-keys {
     grid-template-columns: minmax(0, 1fr);
     padding: 40px 0 36px;
   }
-  .card {
+  /* phones: 0 stone, 0 install box; the install box waits at the page's end */
+  .card,
+  .hero .install-row {
     display: none;
+  }
+  .closer .install-row .term {
+    overflow-x: auto;
+    white-space: pre;
+    overflow-wrap: normal;
+    scrollbar-width: none;
   }
   .install-row .term {
     padding: 12px 1ch;
@@ -1015,12 +1024,12 @@ ascii-monolith .monolith-keys {
   .demo-screen video {
     cursor: zoom-in;
   }
-  .tui .demo > .box-title {
-    left: 1ch;
-    font-size: 12px;
-  }
   .tui .demo-foot {
     padding: 10px 1ch 20px;
+  }
+  /* the full screen player has its own pause */
+  .demo-toggle {
+    display: none;
   }
   .tui .demo-foot p::after {
     content: ' Tap the clip: full screen.';
