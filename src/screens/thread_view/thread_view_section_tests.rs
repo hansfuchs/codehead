@@ -140,3 +140,145 @@ fn a_drag_over_an_open_run_selects_and_keeps_it_open() {
     );
     assert!(!crate::infra::clip::LAST.with_borrow(String::is_empty), "drag copied");
 }
+
+/// The stream's rows as drawn on a WIDTH × HEIGHT screen, the stream's 1st row first.
+fn stream_at(view: &mut View, width: u16, height: u16) -> Vec<String> {
+    let mut term = Terminal::new(TestBackend::new(width, height)).unwrap();
+
+    term.draw(|frame| view.draw(frame)).unwrap();
+
+    let buf = term.backend().buffer().clone();
+    let area = view.layout.stream_rect;
+
+    (area.y..area.bottom())
+        .map(|y| (area.x..area.right()).map(|x| buf[(x, y)].symbol()).collect())
+        .collect()
+}
+
+/// A click on row ROW of the stream.
+fn click_stream(view: &mut View, row: u16) {
+    let area = view.layout.stream_rect;
+
+    for kind in [
+        MouseEventKind::Down(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+    ] {
+        mouse(view, kind, area.x + 10, area.y + row);
+    }
+}
+
+fn texts(view: &mut View, from: u64, count: u64) {
+    for ts in from..from + count {
+        view.thread.push(&store::Event {
+            ts,
+            agent: Some("ada".into()),
+            kind: store::Kind::Text {
+                text: format!("line {ts}"),
+            },
+        });
+    }
+}
+
+/// A thread higher than every screen: 40 messages, 1 run of 2 calls, AFTER messages.
+fn long_view(id: &str, after: u64) -> View {
+    let (tx, _rx) = crate::infra::bus::channel();
+    let mut view = View::new(id, Path::new("/tmp"), "t", tx);
+
+    view.agents.members = vec!["ada".into()];
+    view.thread.push(&store::Event {
+        ts: 1,
+        agent: Some("ada".into()),
+        kind: store::Kind::TurnStart,
+    });
+    texts(&mut view, 100, 40);
+    tool(&mut view, "1", "Read", serde_json::json!({"file_path": "w.rs"}));
+    tool(&mut view, "2", "Read", serde_json::json!({"file_path": "x.rs"}));
+    texts(&mut view, 200, after);
+
+    view
+}
+
+/// The run's head on row ROW of the stream (the stream scrolled back).
+fn put_head_on(view: &mut View, width: u16, height: u16, row: usize) {
+    stream_at(view, width, height);
+    let head = *view
+        .stream
+        .drawn
+        .hits
+        .iter()
+        .filter(|(_, hit)| matches!(hit, chat::Hit::Run(_)))
+        .map(|(at, _)| at)
+        .min()
+        .expect("a run");
+    let rows = usize::from(view.layout.stream_rect.height);
+
+    view.stream.back = view.stream.drawn.rows.len() - (head - row) - rows;
+}
+
+#[test]
+fn opening_a_section_scrolls_its_1st_row_to_the_top_on_every_screen_size() {
+    for (i, (width, height)) in [(60, 30), (100, 24), (80, 16), (140, 50)].into_iter().enumerate() {
+        let mut view = long_view(&format!("sectiontest-10{i}"), 40);
+
+        put_head_on(&mut view, width, height, 3);
+        let rows = stream_at(&mut view, width, height);
+
+        assert_eq!(row_of(&rows, "explore"), 3, "{width}×{height}: {rows:#?}");
+
+        click_stream(&mut view, 3);
+        let rows = stream_at(&mut view, width, height);
+
+        assert_eq!(row_of(&rows, "explore"), 0, "{width}×{height}: {rows:#?}");
+        assert!(rows.iter().any(|row| row.contains("Read x.rs")), "open: {rows:#?}");
+    }
+}
+
+#[test]
+fn a_section_near_the_end_opens_with_its_last_row_on_the_bottom_row() {
+    for (i, (width, height)) in [(60, 30), (100, 24), (140, 50)].into_iter().enumerate() {
+        let mut view = long_view(&format!("sectiontest-20{i}"), 1);
+        let rows = stream_at(&mut view, width, height);
+
+        click_stream(&mut view, row_of(&rows, "explore"));
+        let rows = stream_at(&mut view, width, height);
+        let last = rows.len() - 1;
+
+        // the fold line of a scrolled stream holds the bottom row
+        assert!(rows[last].contains('┄'), "{width}×{height}: {rows:#?}");
+        assert!(rows[last - 1].contains("done"), "{width}×{height}: {rows:#?}");
+        assert!(!rows.iter().any(|row| row.contains("line 200")), "{rows:#?}");
+        assert!(rows.iter().any(|row| row.contains("explore")), "{rows:#?}");
+    }
+}
+
+#[test]
+fn a_short_stream_stays_at_its_end() {
+    let mut view = run_view("sectiontest-0002");
+    let rows = stream_at(&mut view, WIDTH, HEIGHT);
+
+    click_stream(&mut view, row_of(&rows, "explore"));
+    stream_at(&mut view, WIDTH, HEIGHT);
+
+    assert_eq!(view.stream.back, 0);
+}
+
+#[test]
+fn folding_a_section_puts_it_on_the_bottom_row() {
+    for (i, (width, height)) in [(60, 30), (100, 24), (140, 50)].into_iter().enumerate() {
+        let mut view = long_view(&format!("sectiontest-30{i}"), 40);
+
+        put_head_on(&mut view, width, height, 3);
+        stream_at(&mut view, width, height);
+        click_stream(&mut view, 3);
+        stream_at(&mut view, width, height);
+
+        click_stream(&mut view, 0);
+        let rows = stream_at(&mut view, width, height);
+        let last = rows.len() - 1;
+
+        assert!(rows[last].contains('┄'), "{width}×{height}: {rows:#?}");
+        assert!(rows[last - 1].contains("2 calls"), "{width}×{height}: {rows:#?}");
+        assert!(rows[last - 2].contains("explore"), "{width}×{height}: {rows:#?}");
+        assert!(!rows.iter().any(|row| row.contains("Read x.rs")), "folded: {rows:#?}");
+    }
+}

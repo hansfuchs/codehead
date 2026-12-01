@@ -136,7 +136,7 @@ fn the_ask_box_shows_boxes_cursor_other_and_hint() {
     let text = screen(&mut view).join("\n");
 
     assert!(
-        !text.contains("› [x]") && text.contains("tab: answer the question"),
+        !text.contains("› [x]") && text.contains("shift+tab: answer the question"),
         "{text}"
     );
 }

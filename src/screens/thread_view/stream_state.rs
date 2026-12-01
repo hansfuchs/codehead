@@ -19,6 +19,9 @@ pub(super) struct StreamState {
     /// A search result to scroll to (its message time); the item it found, marked until a key.
     pub(super) jump: Option<u64>,
     pub(super) flash: Option<usize>,
+    /// A section the owner toggled or picked, its rows before: the next draw scrolls to it
+    /// (open: its 1st row to the top; folded: its last row to the bottom).
+    pub(super) to_section: Option<(chat::Hit, usize)>,
 }
 
 impl StreamState {
@@ -37,6 +40,7 @@ impl StreamState {
             look: crate::infra::config::messages(),
             jump: crate::domain::search::take_jump(id),
             flash: None,
+            to_section: None,
         }
     }
 }

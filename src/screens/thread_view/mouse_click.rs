@@ -93,15 +93,23 @@ fn toggle_hit(view: &mut View, hit: Hit) {
     match hit {
         Hit::Thought(key) => {
             toggle_fold(&mut view.stream.open_thoughts, key);
-            view.stream.dirty = true;
+            section_toggled(view, hit);
         }
         Hit::Run(key) => {
             toggle_fold(&mut view.stream.open, key);
-            view.stream.dirty = true;
+            section_toggled(view, hit);
         }
         Hit::PickUp(i) => view.pick_up(i),
         Hit::Choice(i) => mouse_choice(view, i),
     }
+}
+
+/// Section HIT changed its fold: the next draw has its new rows and scrolls to its 1st one.
+fn section_toggled(view: &mut View, hit: Hit) {
+    let rows = view.stream.drawn.section_rows(hit).map_or(0, |(_, rows)| rows);
+
+    view.stream.to_section = Some((hit, rows));
+    view.stream.dirty = true;
 }
 
 fn mouse_choice(view: &mut View, i: usize) {

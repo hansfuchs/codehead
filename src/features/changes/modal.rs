@@ -39,7 +39,9 @@ fn scroll_comment_key(key: KeyEvent, scroll: &mut usize) {
 fn confirm_key(key: KeyEvent, yes: &mut bool) -> ModalAction {
     match key.code {
         KeyCode::Esc | KeyCode::Char('n') => return ModalAction::Close,
-        KeyCode::Left | KeyCode::Right | KeyCode::Tab | KeyCode::Char('h' | 'l') => *yes = !*yes,
+        KeyCode::Left | KeyCode::Right | KeyCode::Tab | KeyCode::BackTab | KeyCode::Char('h' | 'l') => {
+            *yes = !*yes;
+        }
         KeyCode::Char('y') => return ModalAction::Confirm(true),
         KeyCode::Enter => return ModalAction::Confirm(*yes),
         _ => {}

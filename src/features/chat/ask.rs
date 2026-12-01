@@ -7,7 +7,7 @@
 //! - an ACP agent's own options: 1 pick each.
 //! - a permission request: allow / deny.
 //!
-//! Keys while the ask has the focus (the default; tab gives it to the prompt and back):
+//! Keys while the ask has the focus (the default; tab gives it to the prompt below it, shift+tab back):
 //! ↑↓ move (round), space picks (multi: toggles), enter answers, 1-9 pick a row (single: answer),
 //! ←→ previous / next question, letters type into "Other". Other keys: the view's.
 
@@ -89,7 +89,7 @@ impl Picker {
     }
 
     /// As `sync`; FOCUS: a new ask takes the focus. False (the owner types in the prompt): the
-    /// ask waits for tab, 0 typed key lands in the ask by surprise.
+    /// ask waits for shift+tab, 0 typed key lands in the ask by surprise.
     pub(crate) fn sync_with(&mut self, ask: Option<&Ask>, focus: bool) {
         sync_picker(self, ask, focus);
     }
@@ -430,7 +430,7 @@ fn picker_hint(picker: &Picker, ask: &Ask) -> String {
     }
 
     if !picker.focus {
-        return "tab: answer the question".into();
+        return "shift+tab: answer the question".into();
     }
 
     let qs = questions(ask);

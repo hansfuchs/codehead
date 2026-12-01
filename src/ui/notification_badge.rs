@@ -1,36 +1,30 @@
-use crate::domain::notifications::{Kind, Note};
+use crate::domain::notifications::Note;
 use crate::ui::theme;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::Span;
-/// Header counts of NOTES: `✓ done 2  ⏸ blocked 1  ctrl+n`; empty: 0 notes.
+/// Header count of NOTES: `2 notifications  ctrl+n`, 1 color, 0 icon; empty: 0 notes. The kinds
+/// show in the list (ctrl+n), not in the header.
 pub(crate) fn badge(notes: &[Note]) -> Vec<Span<'static>> {
     if notes.is_empty() {
         return Vec::new();
     }
 
-    let mut by: Vec<(Kind, usize)> = Vec::new();
+    let noun = if notes.len() == 1 {
+        "notification"
+    } else {
+        "notifications"
+    };
 
-    for note in notes {
-        match by.iter_mut().find(|entry| entry.0 == note.kind) {
-            Some(entry) => entry.1 += note.count(),
-            None => by.push((note.kind, note.count())),
-        }
-    }
-
-    by.sort_by_key(|entry| entry.0);
-    let mut spans = Vec::new();
-
-    for (kind, count) in by {
-        spans.push(Span::styled(
-            format!("{} {} {count}", kind.icon(), kind.label()),
-            Style::default().fg(kind.color()).add_modifier(Modifier::BOLD),
-        ));
-        spans.push(Span::raw("  "));
-    }
-
-    spans.push(Span::styled("ctrl+n ", theme::muted()));
-
-    spans
+    vec![
+        Span::styled(
+            format!("{} {noun}", notes.len()),
+            Style::default()
+                .fg(theme::pal().attention())
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::raw("  "),
+        Span::styled("ctrl+n ", theme::muted()),
+    ]
 }
 
 pub(crate) fn width(spans: &[Span]) -> u16 {

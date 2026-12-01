@@ -212,6 +212,22 @@ impl Drawn {
         self.hits.get(&row).or_else(|| self.bodies.get(&row))
     }
 
+    /// Section HIT (its head and its body): its 1st row, how many rows.
+    pub(crate) fn section_rows(&self, hit: Hit) -> Option<(usize, usize)> {
+        let mut rows: Vec<usize> = self
+            .hits
+            .iter()
+            .chain(self.bodies.iter())
+            .filter(|(_, of)| **of == hit)
+            .map(|(row, _)| *row)
+            .collect();
+
+        rows.sort_unstable();
+        rows.dedup();
+
+        Some((*rows.first()?, rows.len()))
+    }
+
     /// The rows (first, last) of the section around ROW: its rows in a row with the same hit.
     pub(crate) fn section(&self, row: usize) -> Option<(usize, usize)> {
         let hit = self.section_hit(row)?;

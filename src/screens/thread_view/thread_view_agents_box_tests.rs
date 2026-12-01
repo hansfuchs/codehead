@@ -256,8 +256,8 @@ fn reply_on_a_gate_goes_to_the_waiting_agent() {
     view.sync_flow_ask();
     view.prompt.input.set_text("also cover X");
 
-    // chore's gate: approve (1), reply (2)
-    key(&mut view, KeyCode::Tab, KeyModifiers::NONE);
+    // chore's gate: approve (1), reply (2); shift+tab: up from the prompt
+    key(&mut view, KeyCode::BackTab, KeyModifiers::SHIFT);
     key(&mut view, KeyCode::Char('2'), KeyModifiers::NONE);
     let op = view
         .ops
@@ -273,7 +273,7 @@ fn reply_on_a_gate_goes_to_the_waiting_agent() {
 
     // an @name in the reply: that agent too, the waiting agent first
     view.prompt.input.set_text("check with @ada first");
-    key(&mut view, KeyCode::Tab, KeyModifiers::NONE);
+    key(&mut view, KeyCode::BackTab, KeyModifiers::SHIFT);
     key(&mut view, KeyCode::Char('2'), KeyModifiers::NONE);
     let op = view
         .ops

@@ -98,18 +98,18 @@ fn assert_owner_gate(
     );
 
     // changes (2) with an empty prompt: 0 answer, the keys back to the prompt
-    press(&mut view, &[KeyCode::Tab, KeyCode::Char('2')]);
+    press(&mut view, &[KeyCode::BackTab, KeyCode::Char('2')]);
 
     assert_eq!(answers(&view), 0, "{:?}", view.ops.borrow());
     assert!(!view.ask.focus);
 
     // reply (3): empty → 0 send; with text → a message, the gate stays
-    press(&mut view, &[KeyCode::Tab, KeyCode::Char('3')]);
+    press(&mut view, &[KeyCode::BackTab, KeyCode::Char('3')]);
 
     assert_eq!(sends(&view), 1);
 
     view.prompt.input.set_text("also split the plan");
-    press(&mut view, &[KeyCode::Tab, KeyCode::Char('3')]);
+    press(&mut view, &[KeyCode::BackTab, KeyCode::Char('3')]);
 
     assert_eq!((sends(&view), answers(&view)), (2, 0));
     assert!(
@@ -206,7 +206,7 @@ fn assert_flow_gate_completion(thread: &store::Thread, mut view: View) {
         "{text}"
     );
 
-    press(&mut view, &[KeyCode::Tab]);
+    press(&mut view, &[KeyCode::BackTab]);
 
     assert!(view.ask.focus);
 

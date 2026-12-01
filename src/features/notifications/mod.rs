@@ -30,6 +30,8 @@ pub(crate) struct Panel {
     rows: Vec<(Rect, usize)>,
     /// The footer after enter on a system note: the command copied.
     copied: String,
+    /// ←→: only the notes of this kind show (None: all).
+    filter: Option<Kind>,
 }
 
 pub(crate) enum Pick {
@@ -49,26 +51,65 @@ impl Panel {
     }
 
     pub(crate) fn key(&mut self, key: KeyEvent) -> Pick {
-        let count = self.notes.len();
+        let shown = self.shown();
 
         match key.code {
             KeyCode::Esc => Pick::Close,
             _ if is_key(&key) => Pick::Close,
-            KeyCode::Up | KeyCode::Char('k') => {
-                self.copied.clear();
-                self.cursor = self.cursor.saturating_sub(1);
-                Pick::Stay
-            }
-            KeyCode::Down | KeyCode::Char('j') => {
-                self.copied.clear();
-                self.cursor = (self.cursor + 1).min(count.saturating_sub(1));
-                Pick::Stay
-            }
-            KeyCode::Enter => self.pick(self.cursor),
+            KeyCode::Up | KeyCode::Char('k') => self.move_to(self.cursor.saturating_sub(1)),
+            KeyCode::Down | KeyCode::Char('j') => self.move_to((self.cursor + 1).min(shown.len().saturating_sub(1))),
+            KeyCode::Left | KeyCode::Char('h') => self.step_filter(-1),
+            KeyCode::Right | KeyCode::Char('l') => self.step_filter(1),
+            KeyCode::Enter => match shown.get(self.cursor) {
+                Some(&i) => self.pick(i),
+                None => Pick::Stay,
+            },
             // x: mark seen without a jump
-            KeyCode::Char('x') if count > 0 => mark_selected_seen(self, count),
+            KeyCode::Char('x') if !shown.is_empty() => mark_selected_seen(self, &shown),
             _ => Pick::Stay,
         }
+    }
+
+    fn move_to(&mut self, cursor: usize) -> Pick {
+        self.copied.clear();
+        self.cursor = cursor;
+
+        Pick::Stay
+    }
+
+    /// The kinds of the notes, most urgent first, each once.
+    fn kinds(&self) -> Vec<Kind> {
+        let mut kinds: Vec<Kind> = self.notes.iter().map(|note| note.kind).collect();
+
+        kinds.sort();
+        kinds.dedup();
+
+        kinds
+    }
+
+    /// Indexes of the notes the filter lets through.
+    fn shown(&self) -> Vec<usize> {
+        (0..self.notes.len())
+            .filter(|&i| self.filter.is_none_or(|kind| self.notes[i].kind == kind))
+            .collect()
+    }
+
+    /// ← (STEP -1) / → (STEP 1): the previous / next filter of `all` + the kinds with a note.
+    fn step_filter(&mut self, step: isize) -> Pick {
+        let kinds = self.kinds();
+
+        if kinds.len() < 2 {
+            return Pick::Stay;
+        }
+
+        let mut filters = vec![None];
+
+        filters.extend(kinds.into_iter().map(Some));
+        let at = filters.iter().position(|filter| *filter == self.filter).unwrap_or(0) as isize;
+
+        self.filter = filters[(at + step).rem_euclid(filters.len() as isize) as usize];
+
+        self.move_to(0)
     }
 
     /// A click at AT: the note's jump.
@@ -89,7 +130,7 @@ impl Panel {
             return Pick::Jump(note.clone());
         }
 
-        self.cursor = i;
+        self.cursor = self.shown().iter().position(|&shown| shown == i).unwrap_or(0);
 
         self.copied = if crate::infra::clip::copy(&note.comment) {
             format!(" copied: {} ", note.comment)
@@ -105,23 +146,29 @@ impl Panel {
             return self.copied.clone();
         }
 
-        match self.notes.get(self.cursor) {
-            Some(note) if note.kind == Kind::System => " ↑↓ move · enter copy command · x dismiss · esc close ".into(),
-            _ => " ↑↓ move · enter jump · x seen · esc close ".into(),
+        match self.shown().get(self.cursor).map(|&i| &self.notes[i]) {
+            Some(note) if note.kind == Kind::System => {
+                " ↑↓ move · ←→ filter · enter copy command · x dismiss · esc close ".into()
+            }
+            _ => " ↑↓ move · ←→ filter · enter jump · x seen · esc close ".into(),
         }
     }
 
-    /// The panel at the top right of AREA, below its 1st row.
+    /// The panel at the top right of AREA, below its 1st row: the filter row (2 kinds or more),
+    /// the notes of the filter.
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect) {
+        let shown = self.shown();
+        let filter_rows = u16::from(self.kinds().len() > 1);
         let width = area.width.saturating_sub(4).min(76);
-        let rows = (self.notes.len().max(1) as u16 * 2).min(area.height.saturating_sub(5));
+        let rows = (shown.len().max(1) as u16 * 2).min(area.height.saturating_sub(5 + filter_rows));
         let panel = Rect {
             x: area.right().saturating_sub(width + 1),
             y: area.y + 1,
             width,
-            height: rows + 3,
+            height: rows + 3 + filter_rows,
         };
 
+        theme::dim(frame.buffer_mut(), area);
         frame.render_widget(Clear, panel);
         let block = Block::new()
             .borders(Borders::ALL)
@@ -146,23 +193,39 @@ impl Panel {
             return;
         }
 
-        let fits = (inner.height / 2).max(1) as usize;
+        if filter_rows > 0 {
+            frame.render_widget(
+                Paragraph::new(filter_line(self, usize::from(inner.width))),
+                Rect { height: 1, ..inner },
+            );
+        }
 
-        self.cursor = self.cursor.min(self.notes.len() - 1);
+        let list = Rect {
+            y: inner.y + filter_rows,
+            height: inner.height.saturating_sub(filter_rows),
+            ..inner
+        };
+
+        self.draw_notes(frame, list, &shown);
+    }
+
+    /// The notes SHOWN (indexes) in LIST, 2 rows each, scrolled to the cursor.
+    fn draw_notes(&mut self, frame: &mut Frame, list: Rect, shown: &[usize]) {
+        let fits = (list.height / 2).max(1) as usize;
+
+        self.cursor = self.cursor.min(shown.len().saturating_sub(1));
         let top = self.cursor.saturating_sub(fits - 1);
-        let tw = inner.width.saturating_sub(2) as usize;
+        let tw = list.width.saturating_sub(2) as usize;
 
-        for (slot, (i, note)) in self.notes.iter().enumerate().skip(top).take(fits).enumerate() {
-            let y = inner.y + slot as u16 * 2;
+        for (slot, (at, &i)) in shown.iter().enumerate().skip(top).take(fits).enumerate() {
             let row = Rect {
-                x: inner.x,
-                y,
-                width: inner.width,
+                x: list.x,
+                y: list.y + slot as u16 * 2,
+                width: list.width,
                 height: 2,
             };
-            let cur = i == self.cursor;
 
-            draw_note(frame, row, note, cur, tw);
+            draw_note(frame, row, &self.notes[i], at == self.cursor, tw);
             self.rows.push((row, i));
         }
     }
@@ -237,12 +300,54 @@ fn draw_note(frame: &mut Frame, row: Rect, note: &Note, cur: bool, tw: usize) {
     frame.render_widget(Paragraph::new(vec![l1, l2]), row);
 }
 
-fn mark_selected_seen(panel: &mut Panel, count: usize) -> Pick {
-    let note = panel.notes.remove(panel.cursor.min(count - 1));
+/// ` all 5 · question 2 · done 3`: the filters, the one in use in the accent. Wider than WIDTH:
+/// ` ←  question 2  → ` only.
+fn filter_line(panel: &Panel, width: usize) -> Line<'static> {
+    let count = |kind: Kind| panel.notes.iter().filter(|note| note.kind == kind).count();
+    let style = |on: bool| if on { theme::accent_bold() } else { theme::muted() };
+    let mut spans = vec![Span::styled(
+        format!(" all {}", panel.notes.len()),
+        style(panel.filter.is_none()),
+    )];
+
+    for kind in panel.kinds() {
+        spans.push(Span::styled(" · ", theme::muted()));
+        spans.push(Span::styled(
+            format!("{} {}", kind.label(), count(kind)),
+            style(panel.filter == Some(kind)),
+        ));
+    }
+
+    if usize::from(crate::ui::notification_badge::width(&spans)) <= width {
+        return Line::from(spans);
+    }
+
+    let now = match panel.filter {
+        Some(kind) => format!("{} {}", kind.label(), count(kind)),
+        None => format!("all {}", panel.notes.len()),
+    };
+
+    Line::from(vec![
+        Span::styled(" ← ", theme::muted()),
+        Span::styled(now, theme::accent_bold()),
+        Span::styled(" →", theme::muted()),
+    ])
+}
+
+/// X on the cursor's note of SHOWN (indexes, 1 at least): seen. The last note of the filter's
+/// kind: all kinds show again.
+fn mark_selected_seen(panel: &mut Panel, shown: &[usize]) -> Pick {
+    let at = panel.cursor.min(shown.len() - 1);
+    let note = panel.notes.remove(shown[at]);
 
     // this note only: the thread's other notes (a pending ask) stay
     dismiss(&note);
-    panel.cursor = panel.cursor.min(panel.notes.len().saturating_sub(1));
+
+    if panel.shown().is_empty() {
+        panel.filter = None;
+    }
+
+    panel.cursor = at.min(panel.shown().len().saturating_sub(1));
 
     if panel.notes.is_empty() {
         Pick::Close

@@ -24,7 +24,7 @@ pub(super) fn command_flow_suggest(text: impl Fn(&str) -> String, host: &mut Hos
         &text("agent"),
         "suggest",
         format!(
-            "@{} suggests flow {} · {} · agents box (tab) → flow to switch",
+            "@{} suggests flow {} · {} · agents box (shift+tab) → flow to switch",
             text("agent"),
             flow.name,
             text("reason")

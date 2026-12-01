@@ -20,6 +20,12 @@ pub(super) fn back_for(starts: &[usize], total: usize, (item, off): (usize, usiz
     total.saturating_sub(top + height)
 }
 
+/// `back` that puts ROW on the top row of a stream of TOTAL rows, HEIGHT rows high. Fewer than
+/// HEIGHT rows from ROW to the end: 0, the stream stays on its last row (0 empty rows below).
+pub(super) fn back_for_row(total: usize, row: usize, height: usize) -> usize {
+    total.saturating_sub(row + height)
+}
+
 /// A stream row's text without the message bar on its left.
 /// The text columns of a stream row (chars, end exclusive): inside its box or right of its bar,
 /// trailing spaces off. None: a border row (`┌─ … ┐`, `└─ copy ─┘`).

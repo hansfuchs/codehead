@@ -97,7 +97,7 @@ pub(crate) struct Note {
     pub title: String,
     pub dir: PathBuf,
     pub kind: Kind,
-    /// The agents it is about (count in the header); empty: the thread (PR notes).
+    /// The agents it is about; empty: the thread (PR notes).
     pub agents: Vec<String>,
     /// Unix ms of the event: the jump target, the seen check.
     pub ts: u64,
@@ -108,11 +108,6 @@ pub(crate) struct Note {
 }
 
 impl Note {
-    /// Agents it counts for (a PR note: 1).
-    pub(crate) fn count(&self) -> usize {
-        self.agents.len().max(1)
-    }
-
     pub(crate) fn card(&self) -> crate::domain::thread_card::Card {
         crate::domain::thread_card::Card {
             id: self.thread.clone(),

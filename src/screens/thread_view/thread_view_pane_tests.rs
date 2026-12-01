@@ -206,8 +206,8 @@ fn the_context_menu_opens_beside_the_thing_in_focus() {
     press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
     screen(&mut view);
 
-    // the panel: right of it, its ship steps under "ship"
-    press(&mut view, KeyCode::Tab, KeyModifiers::NONE);
+    // the panel: right of it, its ship steps under "ship" (shift+tab: left of the review)
+    press(&mut view, KeyCode::BackTab, KeyModifiers::SHIFT);
 
     assert!(view.panes.changes.panel_focus());
 
@@ -242,8 +242,8 @@ fn the_context_menu_opens_beside_the_thing_in_focus() {
 
     assert!(!screen(&mut view).contains("─ ship ─"));
 
-    // the review: above / below its cursor's row (shift+tab from the panel)
-    press(&mut view, KeyCode::BackTab, KeyModifiers::SHIFT);
+    // the review: above / below its cursor's row (tab from the panel)
+    press(&mut view, KeyCode::Tab, KeyModifiers::NONE);
 
     assert!(!view.panes.changes.panel_focus() && !view.panes.prompt_focus);
 
@@ -261,7 +261,7 @@ fn the_context_menu_opens_beside_the_thing_in_focus() {
     press(&mut view, KeyCode::Esc, KeyModifiers::NONE);
 
     // the prompt: above the prompt
-    press(&mut view, KeyCode::BackTab, KeyModifiers::SHIFT);
+    press(&mut view, KeyCode::Tab, KeyModifiers::NONE);
     press(&mut view, KeyCode::Char('.'), KeyModifiers::CONTROL);
     let text = screen(&mut view);
 
@@ -277,27 +277,27 @@ fn tab_moves_between_the_view_and_the_prompt_ctrl_p_is_the_menu() {
 
     press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
 
-    // the ring: prompt → review → panel → … → prompt; shift+tab: back
-    press(&mut view, KeyCode::BackTab, KeyModifiers::SHIFT);
+    // the ring: panel → review → prompt (left to right, then down); shift+tab: back
+    press(&mut view, KeyCode::Tab, KeyModifiers::NONE);
 
     assert!(
         view.panes.prompt_focus && view.menu.is_none(),
-        "shift+tab: the prompt, 0 menu"
+        "tab: the prompt, 0 menu"
     );
 
     press(&mut view, KeyCode::Char('h'), KeyModifiers::NONE);
-    press(&mut view, KeyCode::Tab, KeyModifiers::NONE);
+    press(&mut view, KeyCode::BackTab, KeyModifiers::SHIFT);
 
     assert!(
         !view.panes.prompt_focus && !view.panes.changes.panel_focus() && view.prompt.input.text() == "h",
-        "tab: back to the review, the text stays"
+        "shift+tab: back to the review, the text stays"
     );
 
-    press(&mut view, KeyCode::Tab, KeyModifiers::NONE);
-
-    assert!(view.panes.changes.panel_focus(), "tab: the panel");
-
     press(&mut view, KeyCode::BackTab, KeyModifiers::SHIFT);
+
+    assert!(view.panes.changes.panel_focus(), "shift+tab: the panel");
+
+    press(&mut view, KeyCode::Tab, KeyModifiers::NONE);
 
     // the chat: tab never opens the menu; ctrl+p does, from every field
     press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);

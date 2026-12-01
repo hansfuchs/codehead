@@ -80,9 +80,8 @@ fn the_repo_tabs_are_a_tab_stop() {
 
     assert_eq!(view.panes.changes.dir(), alpha.as_path());
 
-    // tab tab: the panel, the repo tabs; → the next repo; shift+tab shift+tab: the review
-    key(&mut view, KeyCode::Tab, KeyModifiers::NONE);
-    key(&mut view, KeyCode::Tab, KeyModifiers::NONE);
+    // shift+tab: the repo tabs above the review; → the next repo; tab: the review
+    key(&mut view, KeyCode::BackTab, KeyModifiers::SHIFT);
 
     assert!(view.checkout_state.repo_focus);
 
@@ -90,8 +89,7 @@ fn the_repo_tabs_are_a_tab_stop() {
 
     assert_eq!(view.panes.changes.dir(), beta.as_path());
 
-    key(&mut view, KeyCode::BackTab, KeyModifiers::SHIFT);
-    key(&mut view, KeyCode::BackTab, KeyModifiers::SHIFT);
+    key(&mut view, KeyCode::Tab, KeyModifiers::NONE);
 
     assert!(!view.checkout_state.repo_focus && !view.panes.changes.panel_focus() && !view.panes.prompt_focus);
 
@@ -171,8 +169,9 @@ fn up_from_the_diffs_top_gives_the_repo_tabs_the_arrow_keys() {
         assert_eq!(view.panes.pane, Pane::Changes);
     }
 
-    // tab: the prompt; tab again: the view, the tabs still have the keys
+    // tab tab: the review, the prompt below it
     key(&mut view, KeyCode::Up, KeyModifiers::NONE);
+    key(&mut view, KeyCode::Tab, KeyModifiers::NONE);
     key(&mut view, KeyCode::Tab, KeyModifiers::NONE);
 
     assert!(view.panes.prompt_focus);

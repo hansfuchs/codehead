@@ -53,8 +53,8 @@ impl View {
             Pane::Changes if side => self.panes.changes.hints().into(),
             Pane::Merge if side => self.merge_state.merge.hints(),
             Pane::Files if side => "j k: move · ctrl+f: filter · e: IDE · S S: share · ctrl+.: actions".into(),
-            Pane::Chat => "tab: next pane · F1-F4: views · esc: interrupt · esc esc: codehead".into(),
-            _ => "tab: next pane · esc: back to the view · F1-F4: views".into(),
+            Pane::Chat => "tab · shift+tab: panes · F1-F4: views · esc: interrupt · esc esc: codehead".into(),
+            _ => "tab · shift+tab: panes · esc: back to the view · F1-F4: views".into(),
         }
     }
 }

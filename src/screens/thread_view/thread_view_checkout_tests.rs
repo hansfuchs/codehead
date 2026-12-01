@@ -168,8 +168,8 @@ fn the_changes_panel_shows_a_commit_read_only_and_esc_brings_the_changes_back() 
     wait(&mut view, "COMMITS  4");
     wait(&mut view, "PUSHED    2");
 
-    // tab: the review → the panel
-    key(&mut view, KeyCode::Tab, KeyModifiers::NONE);
+    // shift+tab: the review → the panel left of it
+    key(&mut view, KeyCode::BackTab, KeyModifiers::SHIFT);
 
     assert!(view.panes.changes.panel_focus());
 

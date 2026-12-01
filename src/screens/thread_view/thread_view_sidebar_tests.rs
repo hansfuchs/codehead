@@ -287,6 +287,11 @@ fn a_click_on_a_check_opens_its_run_in_the_chat() {
     assert_eq!(view.panes.pane, Pane::Chat);
     assert!(view.stream.open.contains(&view.thread.checks[0].key));
     assert_eq!(view.find_to, Some(view.thread.checks[0].item));
+    assert_eq!(
+        view.stream.to_section,
+        Some((chat::Hit::Run(view.thread.checks[0].key), 0)),
+        "the scroll of an opened section"
+    );
 }
 
 /// 1 failed Bash run per command: the checks of the thread.
@@ -508,8 +513,8 @@ fn the_row_of_the_thread_in_view_is_on_the_accent() {
     assert_eq!(drawn[(4, title)].fg, theme::pal().on_accent);
 }
 
-/// shift+tab from the prompt: the thread list has the keys (↓ moves its cursor); tab: the
-/// prompt again.
+/// Tab from the prompt (the last region): round to the 1st one, the thread list (↓ moves its
+/// cursor); shift+tab: the prompt again.
 #[test]
 fn tab_walks_to_the_thread_list_and_back() {
     let mut view = view("side-tab");
@@ -519,7 +524,7 @@ fn tab_walks_to_the_thread_list_and_back() {
 
     assert_eq!(view.region(), Region::Prompt);
 
-    press(&mut view, KeyCode::BackTab);
+    press(&mut view, KeyCode::Tab);
 
     assert_eq!((view.sidebar.keys, view.region()), (true, Region::Threads));
 
@@ -527,7 +532,7 @@ fn tab_walks_to_the_thread_list_and_back() {
 
     assert_eq!(view.sidebar.list.as_ref().unwrap().cursor, 1);
 
-    press(&mut view, KeyCode::Tab);
+    press(&mut view, KeyCode::BackTab);
 
     assert_eq!((view.sidebar.keys, view.region()), (false, Region::Prompt));
 

@@ -73,7 +73,7 @@ fn menu_view(id: &str) -> View {
 
     view.key(KeyEvent::new(KeyCode::Char('2'), KeyModifiers::ALT));
     screen(&mut view);
-    view.key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+    view.key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
     view.key(KeyEvent::new(KeyCode::Char('.'), KeyModifiers::CONTROL));
 
     view

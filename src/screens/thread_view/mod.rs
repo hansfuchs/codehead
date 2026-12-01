@@ -131,7 +131,7 @@ pub(crate) use runtime::open_1st_frame;
 use runtime::to_main;
 pub(crate) use runtime::{run, run_with};
 use shell_command::{busiest_checkout, cd_target, git_push, shell};
-use stream_geometry::{back_for, content_cols, item_ts, top_anchor, word_at};
+use stream_geometry::{back_for, back_for_row, content_cols, item_ts, top_anchor, word_at};
 use subscription::subscribe;
 
 pub(crate) enum Exit {

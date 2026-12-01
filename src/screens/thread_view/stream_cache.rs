@@ -1,4 +1,4 @@
-use super::{Rect, View, back_for, chat, item_ts, top_anchor};
+use super::{Rect, View, back_for, back_for_row, chat, item_ts, top_anchor};
 impl View {
     pub(super) fn refresh_stream(&mut self, area: Rect) {
         let height = usize::from(area.height);
@@ -49,6 +49,7 @@ impl View {
 
         apply_message_jump(self, height);
         apply_search_jump(self, height);
+        apply_section_scroll(self, height);
     }
 }
 
@@ -115,4 +116,33 @@ fn apply_search_jump(view: &mut View, height: usize) {
             .saturating_add(height / 3)
             .min(total.saturating_sub(height));
     }
+}
+
+/// A section the owner toggled or picked (a check). Open: its 1st row goes to the top row of the
+/// stream (HEIGHT rows, of this draw's area: every screen and layout); the stream ends before the
+/// 1st row reaches the top: its last row goes to the bottom row. Folded: its last row goes to
+/// the bottom row.
+fn apply_section_scroll(view: &mut View, height: usize) {
+    let Some((hit, before)) = view.stream.to_section.take() else {
+        return;
+    };
+
+    let Some((first, rows)) = view.stream.drawn.section_rows(hit) else {
+        return;
+    };
+
+    let total = view.stream.drawn.rows.len();
+    let opened = rows > before;
+    let reaches_top = first + height <= total;
+
+    // scrolled back, the fold line covers the bottom row: the section ends 1 row above it
+    let to_bottom = total.saturating_sub(first + rows).saturating_sub(1);
+
+    let back = if opened && reaches_top {
+        back_for_row(total, first, height)
+    } else {
+        to_bottom
+    };
+
+    view.stream.back = back.min(total.saturating_sub(height));
 }

@@ -276,7 +276,7 @@ fn without_the_focus_the_prompt_gets_every_key() {
     }
 
     assert!(picker.rows(&color).iter().all(|row| !row.picked));
-    assert_eq!(picker.hint(&color), "tab: answer the question");
+    assert_eq!(picker.hint(&color), "shift+tab: answer the question");
 }
 
 #[test]
