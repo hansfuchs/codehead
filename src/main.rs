@@ -163,7 +163,7 @@ thread view: the thread's agents on top (sprite, model, working / idle / waits o
          delete a comment / dismiss a finding. ←: the panel; ctrl+. → show / hide the panel.
          the panel's ctrl+. (right of the panel): its row's actions, then the ship steps under
          \"ship\": ship (agent: commit, push, PR, review, CI green), push, fetch + rebase, create PR /
-         PR draft (agent, sub-thread, commits only), open the PR (gh), open PR on top: update its
+         PR draft (agent, commits only), open the PR (gh), open PR on top: update its
          description (agent), merge it, CI log → agents (a stopped rebase: the agents resolve,
          continue, abort); outward steps: enter enter.
          ↑ on the 1st row of a PR's diff: its views row.
