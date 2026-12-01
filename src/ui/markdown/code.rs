@@ -17,6 +17,41 @@ pub(crate) fn code_rows(
     wrap: bool,
     fg: Option<Color>,
 ) -> Vec<Row> {
+    let wrap = if wrap { Wrap::Mark } else { Wrap::Cut };
+
+    block_rows(text, lang, width, margin, wrap, fg)
+}
+
+/// A code block of prose (a Markdown text in a fence): its lines wrap at a word end, the next
+/// rows under the line's indent. 0 `↪ `: a mark per row of a paragraph says nothing.
+pub(super) fn prose_rows(text: &str, lang: &str, width: usize, margin: &[Span<'static>]) -> Vec<Row> {
+    block_rows(text, lang, width, margin, Wrap::Hang, None)
+}
+
+/// The languages of prose: `prose_rows` instead of `code_rows`.
+pub(super) fn is_prose(lang: &str) -> bool {
+    matches!(lang.to_ascii_lowercase().as_str(), "md" | "mdx" | "markdown")
+}
+
+/// What a line longer than the room does.
+#[derive(Clone, Copy, PartialEq)]
+enum Wrap {
+    /// Cut at the row end.
+    Cut,
+    /// Rows after `↪ `.
+    Mark,
+    /// Rows under the line's indent, split at a space.
+    Hang,
+}
+
+fn block_rows(
+    text: &str,
+    lang: &str,
+    width: usize,
+    margin: &[Span<'static>],
+    wrap: Wrap,
+    fg: Option<Color>,
+) -> Vec<Row> {
     let lang = if lang.is_empty() {
         crate::ui::code::language(text, &[])
     } else {
@@ -117,15 +152,33 @@ fn draw_code_line(out: &mut Vec<Row>, colored: Option<&CodeColors>, i: usize, li
         (None, None) => line.chars().map(|ch| (theme::pal().text, ch)).collect(),
     };
 
-    let segments: Vec<std::ops::Range<usize>> = if wrap {
-        wrap_code(&chars, room)
-    } else {
-        std::iter::once(0..cut_at(&chars, room)).collect()
+    // the rows after the 1st start with this: `↪ ` (the line goes on, 0 new line in the source),
+    // or the line's indent
+    let lead = match wrap {
+        Wrap::Hang => " ".repeat(indent(&chars, room)),
+        _ => CONT.to_string(),
+    };
+
+    let segments: Vec<std::ops::Range<usize>> = match wrap {
+        Wrap::Cut => std::iter::once(0..cut_at(&chars, room)).collect(),
+        Wrap::Mark => wrap_code(&chars, room),
+        Wrap::Hang => wrap_line(&chars, room, lead.width(), ""),
     };
 
     for (row, seg) in segments.into_iter().enumerate() {
-        draw_code_segment(out, margin, room, bg, &chars, row, seg);
+        let lead = if row == 0 { "" } else { lead.as_str() };
+
+        draw_code_segment(out, margin, room, bg, &chars, lead, seg);
     }
+}
+
+/// The columns of the spaces CHARS start with; at most 1/2 of ROOM (text needs the rest).
+fn indent(chars: &[(Color, char)], room: usize) -> usize {
+    chars
+        .iter()
+        .take_while(|(_, character)| *character == ' ')
+        .count()
+        .min(room / 2)
 }
 
 fn draw_code_segment(
@@ -134,20 +187,15 @@ fn draw_code_segment(
     room: usize,
     bg: Style,
     chars: &[(Color, char)],
-    row: usize,
+    lead: &str,
     seg: std::ops::Range<usize>,
 ) {
     let mut spans = margin.to_vec();
 
     spans.push(Span::styled(" ", bg));
-    let mut width = 0;
+    spans.push(Span::styled(lead.to_string(), bg.fg(theme::pal().subtext0)));
 
-    // a continuation row: `↪ ` (the line goes on, 0 new line in the source)
-    if row > 0 {
-        spans.push(Span::styled(CONT, bg.fg(theme::pal().subtext0)));
-        width += CONT.width();
-    }
-
+    let mut width = lead.width();
     let mut run = String::new();
     let mut run_color = None;
 
@@ -192,9 +240,18 @@ pub(super) fn cut_at(chars: &[(Color, char)], room: usize) -> usize {
         .unwrap_or(chars.len())
 }
 
+/// The chars a code line's row can end after (and a space).
+const SEPARATORS: &str = ",;:)]}/|&=>.-";
+
 /// Rows of 1 code line CHARS in ROOM columns: the 1st row full width, the next ones after `↪ `.
 /// A row ends after a space or a separator (`,` `;` `)` `/` …) in its 2nd half, else at the room.
 pub(super) fn wrap_code(chars: &[(Color, char)], room: usize) -> Vec<std::ops::Range<usize>> {
+    wrap_line(chars, room, CONT.width(), SEPARATORS)
+}
+
+/// Rows of 1 line CHARS in ROOM columns, the rows after the 1st LEAD columns in. A row ends
+/// after a space or a char of SEPARATORS in its 2nd half, else at the room.
+fn wrap_line(chars: &[(Color, char)], room: usize, lead: usize, separators: &str) -> Vec<std::ops::Range<usize>> {
     let mut out = Vec::new();
     let mut start = 0;
 
@@ -202,7 +259,7 @@ pub(super) fn wrap_code(chars: &[(Color, char)], room: usize) -> Vec<std::ops::R
         let budget = if out.is_empty() {
             room
         } else {
-            room.saturating_sub(CONT.width()).max(1)
+            room.saturating_sub(lead).max(1)
         };
 
         let fit_end = start + cut_at(&chars[start..], budget);
@@ -215,7 +272,7 @@ pub(super) fn wrap_code(chars: &[(Color, char)], room: usize) -> Vec<std::ops::R
         let half = start + (fit_end - start) / 2;
         let brk = (half + 1..=fit_end)
             .rev()
-            .find(|&at| chars[at - 1].1.is_whitespace() || ",;:)]}/|&=>.-".contains(chars[at - 1].1));
+            .find(|&at| chars[at - 1].1.is_whitespace() || separators.contains(chars[at - 1].1));
 
         // 0 chars fit (a wide char in a 1-column room): take 1 anyway
         let end = brk.unwrap_or(fit_end).max(start + 1);
@@ -228,7 +285,7 @@ pub(super) fn wrap_code(chars: &[(Color, char)], room: usize) -> Vec<std::ops::R
 #[derive(Clone, Copy)]
 struct CodeLayout<'context> {
     margin: &'context [Span<'static>],
-    wrap: bool,
+    wrap: Wrap,
     fg: Option<Color>,
     room: usize,
     bg: Style,
@@ -237,7 +294,7 @@ struct CodeLayout<'context> {
 #[derive(Clone, Copy)]
 struct CodeRow<'context> {
     margin: &'context [Span<'static>],
-    wrap: bool,
+    wrap: Wrap,
     fg: Option<Color>,
     room: usize,
     bg: Style,

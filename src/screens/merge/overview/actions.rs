@@ -174,6 +174,7 @@ fn boxed(width: usize, edge: Style, left: Vec<Span<'static>>, buttons: Vec<(Stri
         line: Line::from(spans),
         stops,
         input: 0,
+        targets: Vec::new(),
     }
 }
 

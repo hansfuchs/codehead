@@ -19,7 +19,7 @@ pub(crate) mod merge_tab;
 mod thread_tab;
 pub(crate) use thread_tab::ThreadTab;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
@@ -148,10 +148,13 @@ struct Tab {
     /// Last draw: rows of the focused stop above / below the view (↑↓ scroll to them).
     hidden: (bool, bool),
     checks_open: bool,
+    /// The folds the reader flipped: (comment id, 0: the description; the fold in its text).
+    folds: HashSet<(u64, usize)>,
 
     changes: Option<crate::features::changes::View>,
 
     input: EditState,
+
     reads: ReadState,
 }
 
@@ -229,6 +232,8 @@ struct Row {
     stops: Vec<(u16, u16, Stop)>,
     /// The inline input goes here (its rows).
     input: u16,
+    /// The folds, links and copy buttons on it (x from, x to, target).
+    targets: Vec<(u16, u16, Target)>,
 }
 
 impl Row {
@@ -239,6 +244,7 @@ impl Row {
             line,
             stops: vec![(0, width, stop)],
             input: 0,
+            targets: Vec::new(),
         }
     }
 }
@@ -473,6 +479,8 @@ mod draw_helpers;
 mod key;
 mod key_helpers;
 mod links;
+mod targets;
+use targets::Target;
 mod mouse;
 mod poll;
 mod updates;
@@ -496,6 +504,7 @@ impl Row {
             line,
             stops: Vec::new(),
             input: 0,
+            targets: Vec::new(),
         }
     }
 }
@@ -503,6 +512,7 @@ impl Row {
 struct MergeLayout {
     /// Last draw: click targets, the view's area, the doc rows' screen rows.
     hits: Vec<(Rect, Stop)>,
+    target_hits: Vec<(Rect, Target)>,
     sub_hits: Vec<(Rect, Sub)>,
     menu_hits: Vec<(Rect, usize)>,
     area: Rect,

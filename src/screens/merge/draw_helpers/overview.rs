@@ -145,6 +145,20 @@ fn draw_overview_rows(
             ));
         }
 
+        for (from, to, target) in &row.targets {
+            let x = inner.x + from;
+
+            merge.layout.target_hits.push((
+                Rect {
+                    x,
+                    y,
+                    width: to.saturating_sub(*from).min(inner.right().saturating_sub(x)),
+                    height: 1,
+                },
+                target.clone(),
+            ));
+        }
+
         y += 1;
     }
 

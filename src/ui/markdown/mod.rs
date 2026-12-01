@@ -2,7 +2,7 @@
 //! Code blocks get syntax colors (`code::highlight`), links stay clickable (their rows carry the
 //! URL ranges).
 
-use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{BlockQuoteKind, CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use unicode_width::UnicodeWidthStr;
@@ -18,6 +18,8 @@ pub(crate) struct Row {
     pub copies: Vec<(u16, u16, String)>,
     /// The row goes on from the row above: 1 a wrap at a space, 2 a cut word. 0: a line of its own.
     pub wrap: u8,
+    /// The summary of a `<details>`: its index in the text (a click on the row toggles it).
+    pub fold: Option<usize>,
 }
 
 impl Row {
@@ -160,8 +162,12 @@ pub(crate) fn file_link(text: &str) -> Option<String> {
 #[path = "markdown_tests.rs"]
 mod tests;
 
+#[cfg(test)]
+#[path = "markdown_details_tests.rs"]
+mod details_tests;
+
 mod parser;
-pub(crate) use parser::markdown;
+pub(crate) use parser::{fold_count, markdown, markdown_folded};
 mod html;
 use html::{HtmlPart, entities, html_attr, html_parts, html_words};
 mod tables;
@@ -170,6 +176,7 @@ mod code;
 pub(crate) use code::code_rows;
 #[cfg(test)]
 use code::wrap_code;
+use code::{is_prose, prose_rows};
 mod wrap;
 pub(crate) use wrap::plain;
 use wrap::wrap;

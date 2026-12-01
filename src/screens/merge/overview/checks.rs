@@ -50,6 +50,7 @@ pub(super) fn append_checks(overview: &mut OverviewRows<'_>) {
         line: Line::from(spans),
         stops: vec![(0, width, Stop::Checks)],
         input: 0,
+        targets: Vec::new(),
     });
 
     if skip > 0 {
@@ -141,5 +142,6 @@ fn append_check_row(
         line,
         stops: vec![(0, width, stop)],
         input: 0,
+        targets: Vec::new(),
     });
 }

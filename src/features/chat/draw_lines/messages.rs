@@ -181,6 +181,7 @@ pub(super) fn draw_owner_prompt(
                 .map(|(start, end, link)| (start + shift, end + shift, link))
                 .collect(),
             copies,
+            fold: row.fold,
         });
     }
 

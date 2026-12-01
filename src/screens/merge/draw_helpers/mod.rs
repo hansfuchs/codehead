@@ -17,6 +17,7 @@ impl Merge {
 fn draw_merge(merge: &mut Merge, frame: &mut Frame, area: Rect, focused: bool) {
     merge.layout.area = area;
     merge.layout.hits.clear();
+    merge.layout.target_hits.clear();
     merge.layout.sub_hits.clear();
     merge.layout.menu_hits.clear();
     merge.layout.edit_rect = Rect::default();

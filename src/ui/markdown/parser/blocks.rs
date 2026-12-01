@@ -1,9 +1,13 @@
-use super::{Block, HeadingLevel, Line, MarkdownState, Piece, Row, Span, UnicodeWidthStr, flush, gap, margin, theme};
+use super::details::joins_fold;
+use super::{
+    Block, BlockQuoteKind, HeadingLevel, Line, MarkdownState, Modifier, Piece, Row, Span, UnicodeWidthStr, flush, gap,
+    margin, theme,
+};
 
 pub(super) fn start_paragraph(state: &mut MarkdownState<'_>, at: usize) {
     if state.block.is_none() {
         gap(state, at);
-        let margin = margin(state.prefix, state.quote, state.lists.len());
+        let margin = margin(&state.prefix, state.quote, state.lists.len());
 
         let rest = if state.lists.is_empty() {
             margin.clone()
@@ -29,7 +33,7 @@ pub(super) fn start_heading(state: &mut MarkdownState<'_>, level: HeadingLevel, 
         _ => "### ",
     };
 
-    let margin = margin(state.prefix, state.quote, 0);
+    let margin = margin(&state.prefix, state.quote, 0);
 
     state.block = Some(Block {
         pieces: vec![Piece {
@@ -49,9 +53,30 @@ pub(super) fn end_heading(state: &mut MarkdownState<'_>) {
     flush(state);
 }
 
-pub(super) fn start_quote(state: &mut MarkdownState<'_>) {
+pub(super) fn start_quote(state: &mut MarkdownState<'_>, alert: Option<BlockQuoteKind>, at: usize) {
     flush(state);
+
+    let Some(alert) = alert else {
+        state.quote += 1;
+        return;
+    };
+
+    // an alert (`> [!NOTE]`): its name on the 1st row, in its color
+    let (name, color) = match alert {
+        BlockQuoteKind::Note => ("Note", theme::pal().info()),
+        BlockQuoteKind::Tip => ("Tip", theme::pal().success()),
+        BlockQuoteKind::Important => ("Important", theme::pal().accent),
+        BlockQuoteKind::Warning => ("Warning", theme::pal().caution()),
+        BlockQuoteKind::Caution => ("Caution", theme::pal().error()),
+    };
+
+    gap(state, at);
     state.quote += 1;
+
+    let mut spans = margin(&state.prefix, state.quote, state.lists.len());
+
+    spans.push(Span::styled(name, theme::fg(color).add_modifier(Modifier::BOLD)));
+    state.out.push(Row::plain(Line::from(spans)));
 }
 
 pub(super) fn end_quote(state: &mut MarkdownState<'_>) {
@@ -76,7 +101,7 @@ pub(super) fn end_list(state: &mut MarkdownState<'_>) {
 
 pub(super) fn start_item(state: &mut MarkdownState<'_>) {
     flush(state);
-    let margin = margin(state.prefix, state.quote, state.lists.len());
+    let margin = margin(&state.prefix, state.quote, state.lists.len());
 
     let mark = match state.lists.last_mut() {
         Some(Some(number)) => {
@@ -120,7 +145,7 @@ pub(super) fn task_marker(state: &mut MarkdownState<'_>, done: bool) {
 
 pub(super) fn rule(state: &mut MarkdownState<'_>) {
     flush(state);
-    let margin = margin(state.prefix, state.quote, 0);
+    let margin = margin(&state.prefix, state.quote, 0);
     let width = state
         .width
         .saturating_sub(margin.iter().map(|span| span.content.width()).sum());
@@ -132,5 +157,8 @@ pub(super) fn rule(state: &mut MarkdownState<'_>) {
 
 pub(super) fn start_html(state: &mut MarkdownState<'_>, at: usize) {
     flush(state);
-    gap(state, at);
+
+    if !joins_fold(state, at) {
+        gap(state, at);
+    }
 }

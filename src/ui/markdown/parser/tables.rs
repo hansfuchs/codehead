@@ -46,7 +46,7 @@ pub(super) fn end_table(state: &mut MarkdownState<'_>) {
             &rows,
             head,
             state.width,
-            &margin(state.prefix, state.quote, state.lists.len()),
+            &margin(&state.prefix, state.quote, state.lists.len()),
         ));
     }
 }

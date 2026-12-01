@@ -1,5 +1,6 @@
 use std::fmt::Write as FormatWrite;
 
+use super::targets::{DESCRIPTION, HIDDEN, THREAD, Target};
 use super::{
     ARM, Edit, Kind, Line, Merge, MergeBtn, Modifier, Pr, Ready, Row, Span, State, Stop, Style, Sub, Tab, TextArea,
     UnicodeWidthStr, Verdict, busy_label, check_name, chip, gh, hex, secs, theme,
@@ -62,6 +63,8 @@ fn input_rows(width: usize, input: &TextArea, single: bool) -> u16 {
 
 mod checks;
 mod conversation;
+mod place;
+mod text;
 
 /// The overview's columns at most: the comment panels' width, so every part ends on 1 edge.
 pub(super) const MAX_WIDTH: usize = conversation::TEXT_CAP + conversation::PANEL_PAD;
@@ -89,6 +92,7 @@ fn append_title(overview: &mut OverviewRows<'_>) {
             line: Line::raw(""),
             stops: Vec::new(),
             input: input_rows(overview.width, textarea, true),
+            targets: Vec::new(),
         });
         return;
     }
@@ -220,6 +224,7 @@ impl ChipRows {
             line: Line::from(std::mem::take(&mut self.spans)),
             stops: std::mem::take(&mut self.stops),
             input: 0,
+            targets: Vec::new(),
         });
         self.x = 0;
     }

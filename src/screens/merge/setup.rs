@@ -48,6 +48,7 @@ impl Merge {
 
             layout: MergeLayout {
                 hits: Vec::new(),
+                target_hits: Vec::new(),
                 sub_hits: Vec::new(),
                 menu_hits: Vec::new(),
                 area: Rect::default(),

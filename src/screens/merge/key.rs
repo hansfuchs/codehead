@@ -53,6 +53,7 @@ fn dispatch_key(merge: &mut Merge, key: KeyEvent) -> Act {
         OverviewAction::Refresh => merge.manual(),
         OverviewAction::Open(stop) => merge.open_on_github(stop),
         OverviewAction::Activate(stop) => merge.activate(stop),
+        OverviewAction::Fold(stop) => merge.toggle_folds(stop),
     }
 }
 
@@ -62,6 +63,7 @@ enum OverviewAction {
     Refresh,
     Open(Stop),
     Activate(Stop),
+    Fold(Stop),
 }
 
 fn navigate_overview(tab: &mut Tab, key: KeyEvent, ctrl: bool, stops: &[Stop]) -> OverviewAction {
@@ -104,6 +106,11 @@ fn navigate_overview(tab: &mut Tab, key: KeyEvent, ctrl: bool, stops: &[Stop]) -
         KeyCode::Enter => {
             if let Some(stop) = cur {
                 return OverviewAction::Activate(stop);
+            }
+        }
+        KeyCode::Char(' ') => {
+            if let Some(stop) = cur {
+                return OverviewAction::Fold(stop);
             }
         }
         _ => {}

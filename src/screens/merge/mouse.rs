@@ -78,11 +78,17 @@ fn click_overview(merge: &mut Merge, event: MouseEvent, at: Position) -> Act {
         return Act::None;
     };
 
+    let target = merge.target_at(at);
+
     if let Some(tab) = merge.tab() {
         // a click: the view stays put
         tab.free = true;
         tab.focus = Some(stop);
         tab.input.edit = None;
+    }
+
+    if let Some(target) = target {
+        return merge.click_target(target);
     }
 
     if event.modifiers.contains(KeyModifiers::CONTROL) || event.modifiers.contains(KeyModifiers::SUPER) {

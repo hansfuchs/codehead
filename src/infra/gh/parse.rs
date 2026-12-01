@@ -10,7 +10,34 @@ pub(super) fn comment(value: &Value, kind: Kind) -> Comment {
         url: value["url"].as_str().unwrap_or_default().to_string(),
         mine: value["viewerDidAuthor"].as_bool().unwrap_or(false),
         verdict: value["state"].as_str().unwrap_or_default().to_string(),
+        minimized: minimized(value),
+        reactions: reactions(value),
     }
+}
+
+/// Why GitHub hides the comment VALUE (0 reason given: `hidden`). Empty: in view.
+fn minimized(value: &Value) -> String {
+    if !value["isMinimized"].as_bool().unwrap_or(false) {
+        return String::new();
+    }
+
+    match value["minimizedReason"].as_str().unwrap_or_default() {
+        "" => "hidden".into(),
+        reason => reason.to_ascii_lowercase().replace('_', " "),
+    }
+}
+
+fn reactions(value: &Value) -> Vec<(String, u32)> {
+    value["reactionGroups"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|group| {
+            let count = group["reactors"]["totalCount"].as_u64().filter(|count| *count > 0)?;
+
+            Some((group["content"].as_str()?.to_string(), count as u32))
+        })
+        .collect()
 }
 
 pub(super) fn nodes(value: &Value) -> impl Iterator<Item = &Value> {
@@ -135,6 +162,11 @@ fn append_line_thread(threads: &mut Vec<Thread>, value: &Value) {
             .map(|line| line as u32),
         resolved: value["isResolved"].as_bool().unwrap_or(false),
         outdated: value["isOutdated"].as_bool().unwrap_or(false),
+        hunk: nodes(&value["hunk"])
+            .next()
+            .and_then(|first| first["diffHunk"].as_str())
+            .unwrap_or_default()
+            .replace("\r\n", "\n"),
     });
 }
 

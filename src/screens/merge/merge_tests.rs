@@ -430,8 +430,9 @@ fn a_comment_is_a_panel_of_1_width_on_the_bg_of_a_file() {
             .expect("the text is on screen")
     };
 
-    // the head, the text, a reply: every row of a panel ends in the same column (text: max. 80)
-    for text in ["rev · ? · src/x.rs:4", "why?", "↳ me (you)", "because"] {
+    // the head, the file and line, the text, a reply: every row of a panel ends in the same
+    // column (text: max. 80)
+    for text in ["rev · ?", "src/x.rs:4", "why?", "↳ me (you)", "because"] {
         let y = row_of(text);
         let cells: Vec<bool> = (0..120u16).map(|x| buf[(x, y)].bg == panel).collect();
 

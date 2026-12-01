@@ -89,7 +89,7 @@ impl Merge {
         stops.push(Stop::NewComment);
 
         for (i, thread) in pr.threads.iter().enumerate() {
-            stops.extend((0..=thread.replies.len()).map(|comment| Stop::Comment(i, comment)));
+            stops.extend((0..=tab.replies_shown(thread)).map(|comment| Stop::Comment(i, comment)));
         }
 
         stops

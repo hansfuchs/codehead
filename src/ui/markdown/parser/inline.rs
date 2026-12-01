@@ -1,6 +1,6 @@
 use super::{
-    Block, CodeBlockKind, MarkdownState, Modifier, Piece, Style, code_fg, code_rows, file_link, flush, gap, margin,
-    theme, wrap,
+    Block, CodeBlockKind, MarkdownState, Modifier, Piece, Style, code_fg, code_rows, file_link, flush, gap, is_prose,
+    margin, prose_rows, theme, wrap,
 };
 
 pub(super) fn start_code(state: &mut MarkdownState<'_>, kind: CodeBlockKind<'_>, at: usize) {
@@ -20,21 +20,27 @@ pub(super) fn start_code(state: &mut MarkdownState<'_>, kind: CodeBlockKind<'_>,
 }
 
 pub(super) fn end_code(state: &mut MarkdownState<'_>) {
-    if let Some((lang, text)) = state.code.take() {
-        state.out.extend(code_rows(
-            &text,
-            &lang,
-            state.width,
-            &margin(state.prefix, state.quote, state.lists.len()),
-            true,
-            None,
-        ));
-    }
+    let Some((lang, text)) = state.code.take() else {
+        return;
+    };
+
+    let margin = margin(&state.prefix, state.quote, state.lists.len());
+
+    let rows = if state.folds.active() && is_prose(&lang) {
+        prose_rows(&text, &lang, state.width, &margin)
+    } else if state.folds.active() && lang == "suggestion" {
+        // a reviewer's suggestion: the lines to put in, as added lines of a diff
+        code_rows(&text, &lang, state.width, &margin, true, Some(theme::pal().success()))
+    } else {
+        code_rows(&text, &lang, state.width, &margin, true, None)
+    };
+
+    state.out.extend(rows);
 }
 
 pub(super) fn start_image(state: &mut MarkdownState<'_>, dest_url: &str) {
     let block = state.block.get_or_insert_with(|| {
-        let margin = margin(state.prefix, state.quote, state.lists.len());
+        let margin = margin(&state.prefix, state.quote, state.lists.len());
 
         Block {
             pieces: Vec::new(),
@@ -82,7 +88,7 @@ pub(super) fn text_event(state: &mut MarkdownState<'_>, text: &str, style: Style
     }
 
     let block = state.block.get_or_insert_with(|| {
-        let margin = margin(state.prefix, state.quote, state.lists.len());
+        let margin = margin(&state.prefix, state.quote, state.lists.len());
 
         Block {
             pieces: Vec::new(),
@@ -129,7 +135,7 @@ pub(super) fn text_event(state: &mut MarkdownState<'_>, text: &str, style: Style
 
 pub(super) fn inline_code(state: &mut MarkdownState<'_>, code: &str) {
     let block = state.block.get_or_insert_with(|| {
-        let margin = margin(state.prefix, state.quote, state.lists.len());
+        let margin = margin(&state.prefix, state.quote, state.lists.len());
 
         Block {
             pieces: Vec::new(),

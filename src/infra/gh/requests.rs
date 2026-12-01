@@ -136,7 +136,7 @@ reviewRequests(first:20){{nodes{{requestedReviewer{{__typename ... on User{{logi
 latestOpinionatedReviews(first:20){{nodes{{author{{login}} state}}}}
 comments(last:100){{nodes{{{COMMENT}}}}}
 reviews(last:50){{nodes{{{COMMENT} state}}}}
-reviewThreads(first:100){{nodes{{isResolved isOutdated path line originalLine comments(first:50){{nodes{{{COMMENT}}}}}}}}}
+reviewThreads(first:100){{nodes{{isResolved isOutdated path line originalLine hunk:comments(first:1){{nodes{{diffHunk}}}} comments(first:50){{nodes{{{COMMENT}}}}}}}}}
 commits(last:100){{nodes{{commit{{oid abbreviatedOid messageHeadline committedDate}}}}}}
 last:commits(last:1){{nodes{{commit{{statusCheckRollup{{contexts(first:100){{nodes{{__typename
 ... on CheckRun{{name status conclusion detailsUrl startedAt completedAt isRequired(pullRequestNumber:$n) title checkSuite{{app{{name}} workflowRun{{workflow{{name}}}}}}}}

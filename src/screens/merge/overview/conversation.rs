@@ -1,6 +1,8 @@
+use super::place::{append_hunk, append_place};
+use super::text::text_rows;
 use super::{
-    Edit, Kind, Line, Modifier, OverviewRows, Row, Span, Stop, Style, Sub, UnicodeWidthStr, gh, highlight, input_rows,
-    theme,
+    DESCRIPTION, Edit, HIDDEN, Kind, Line, Modifier, OverviewRows, Row, Span, Stop, Style, Sub, THREAD, Target,
+    UnicodeWidthStr, gh, highlight, input_rows, theme,
 };
 
 /// The text of a comment and of the description: max. this many columns (a line reads in 1 look).
@@ -18,6 +20,7 @@ pub(super) fn append_view(overview: &mut OverviewRows<'_>) {
         line,
         stops: vec![(0, width, Stop::Subs)],
         input: 0,
+        targets: Vec::new(),
     });
     overview.rows.push(Row::new(Line::raw("")));
 
@@ -38,13 +41,20 @@ fn append_comments(overview: &mut OverviewRows<'_>) {
     }
 }
 
-fn comment_hint(comment: &gh::Comment) -> &'static str {
-    if comment.mine {
+/// The keys of the comment with the focus (FOLDS: its panel or its text folds).
+fn comment_hint(comment: &gh::Comment, folds: bool) -> String {
+    let enter = if comment.mine {
         "  enter: edit / delete"
     } else if comment.kind == Kind::Line {
         "  enter: reply"
     } else {
         "  enter: quote in a reply"
+    };
+
+    if folds {
+        format!("{enter} · space: fold")
+    } else {
+        enter.into()
     }
 }
 
@@ -54,6 +64,7 @@ fn append_edit_input(overview: &mut OverviewRows<'_>) {
             line: Line::raw(""),
             stops: Vec::new(),
             input: input_rows(overview.width, textarea, false),
+            targets: Vec::new(),
         });
     }
 }
@@ -64,6 +75,7 @@ fn append_description(overview: &mut OverviewRows<'_>) {
             line: Line::raw(""),
             stops: vec![(0, 0, Stop::Body)],
             input: input_rows(overview.width, textarea, false),
+            targets: Vec::new(),
         });
         return;
     }
@@ -90,24 +102,33 @@ fn append_description(overview: &mut OverviewRows<'_>) {
 
     let room = overview.width.saturating_sub(2).min(TEXT_CAP);
 
-    for rendered in crate::ui::markdown::markdown(&overview.pr.body, room, &[Span::raw("  ")]) {
-        overview.rows.push(Row::stop(rendered.line, Stop::Body));
+    for (line, targets) in text_rows(overview, DESCRIPTION, &overview.pr.body, room, &[Span::raw("  ")]) {
+        overview.rows.push(Row {
+            targets,
+            ..Row::stop(line, Stop::Body)
+        });
     }
 }
 
 /// 1 thread's panel: the bg of a file's rows in the changes view, 1 width for every row.
-struct Panel {
-    index: usize,
-    width: usize,
+pub(super) struct Panel {
+    pub(super) index: usize,
+    pub(super) width: usize,
     /// The left edge: accent on the thread with the focus (as the open PR's row in the list).
-    edge: Span<'static>,
-    on_line: String,
+    pub(super) edge: Span<'static>,
+    /// A thread on the diff: its `path:line`.
+    pub(super) on_line: Option<String>,
+    /// A thread on the diff: the diff's rows down to its line.
+    pub(super) hunk: String,
     state: &'static str,
+    /// A resolved thread: its comments show (the reader opened it).
+    resolved: Option<bool>,
+    comments: usize,
 }
 
 impl Panel {
     /// LINE on the panel's bg, filled to its width; a click on it: STOP.
-    fn row(&self, line: Line<'static>, stop: Stop) -> Row {
+    pub(super) fn row(&self, line: Line<'static>, stop: Stop) -> Row {
         let bg = theme::pal().surface0;
         let fill = self.width.saturating_sub(line.width());
 
@@ -144,6 +165,7 @@ fn append_new_comment(overview: &mut OverviewRows<'_>) {
                 line: Line::raw(""),
                 stops: Vec::new(),
                 input: input_rows(overview.width, textarea, false),
+                targets: Vec::new(),
             });
         }
         _ => overview.rows.push(Row::stop(
@@ -162,7 +184,7 @@ fn panel(overview: &OverviewRows<'_>, index: usize, thread: &gh::Thread) -> Pane
     let on_line = thread
         .path
         .as_ref()
-        .map_or_default(|path| format!(" · {path}:{}", thread.line.unwrap_or(0)));
+        .map(|path| format!("{path}:{}", thread.line.unwrap_or(0)));
 
     let state = if thread.resolved {
         " · resolved"
@@ -181,14 +203,29 @@ fn panel(overview: &OverviewRows<'_>, index: usize, thread: &gh::Thread) -> Pane
             Span::raw("  ")
         },
         on_line,
+        hunk: thread.hunk.clone(),
         state,
+        resolved: thread
+            .resolved
+            .then(|| overview.tab.is_none_or(|tab| tab.shows(thread))),
+        comments: 1 + thread.replies.len(),
     }
 }
 
 fn append_thread(overview: &mut OverviewRows<'_>, index: usize, thread: &gh::Thread) {
     let panel = panel(overview, index, thread);
 
-    for (position, comment) in std::iter::once(&thread.root).chain(&thread.replies).enumerate() {
+    let shown = if panel.resolved == Some(false) {
+        1
+    } else {
+        panel.comments
+    };
+
+    for (position, comment) in std::iter::once(&thread.root)
+        .chain(&thread.replies)
+        .take(shown)
+        .enumerate()
+    {
         if position > 0 {
             let above = Stop::Comment(index, position - 1);
 
@@ -205,6 +242,7 @@ fn append_thread(overview: &mut OverviewRows<'_>, index: usize, thread: &gh::Thr
             line: Line::raw(""),
             stops: Vec::new(),
             input: input_rows(overview.width, textarea, false),
+            targets: Vec::new(),
         });
     }
 
@@ -225,17 +263,27 @@ fn comment_heading(comment: &gh::Comment, position: usize, panel: &Panel) -> (St
         comment.author.clone()
     };
 
+    let hidden = if comment.minimized.is_empty() {
+        String::new()
+    } else {
+        format!(" · hidden: {}", comment.minimized)
+    };
+
     if position == 0 {
+        let count = match (panel.resolved, panel.comments) {
+            (Some(false), 2..) => format!(" · {} comments", panel.comments),
+            _ => String::new(),
+        };
+
         let rest = format!(
-            " · {}{verdict}{}{}",
+            " · {}{verdict}{}{count}{hidden}",
             gh::stamp(comment.created),
-            panel.on_line,
             panel.state
         );
 
         (who, rest)
     } else {
-        (format!("↳ {who}"), format!(" · {}", gh::stamp(comment.created)))
+        (format!("↳ {who}"), format!(" · {}{hidden}", gh::stamp(comment.created)))
     }
 }
 
@@ -243,7 +291,19 @@ fn append_comment(overview: &mut OverviewRows<'_>, panel: &Panel, position: usiz
     let stop = Stop::Comment(panel.index, position);
     let indent = if position == 0 { "" } else { "  " };
 
-    append_comment_head(overview, panel, position, comment);
+    let fold = comment_fold(overview, panel, position, comment);
+
+    append_comment_head(overview, panel, position, comment, fold);
+
+    if matches!(fold, Some((_, false))) {
+        return;
+    }
+
+    if position == 0 {
+        append_place(overview, panel);
+        append_hunk(overview, panel);
+    }
+
     let editing = matches!(overview.edit, Some((Edit::Change(edit_thread, edit_position, ..), _)) if *edit_thread == panel.index && *edit_position == position);
 
     if editing {
@@ -254,19 +314,91 @@ fn append_comment(overview: &mut OverviewRows<'_>, panel: &Panel, position: usiz
     let prefix = [panel.edge.clone(), Span::raw(indent)];
     let room = panel.width.saturating_sub(PANEL_PAD + indent.width());
 
-    for rendered in crate::ui::markdown::markdown(&comment.body, room, &prefix) {
-        overview.rows.push(panel.row(rendered.line, stop));
+    for (line, targets) in text_rows(overview, comment.id, &comment.body, room, &prefix) {
+        overview.rows.push(Row {
+            targets,
+            ..panel.row(line, stop)
+        });
     }
+
+    append_reactions(overview, panel, stop, comment);
 }
 
-fn append_comment_head(overview: &mut OverviewRows<'_>, panel: &Panel, position: usize, comment: &gh::Comment) {
+/// The fold COMMENT's head row opens and closes, open?: a resolved thread's panel (`THREAD`),
+/// the text of a comment GitHub hides (`HIDDEN`).
+fn comment_fold(
+    overview: &OverviewRows<'_>,
+    panel: &Panel,
+    position: usize,
+    comment: &gh::Comment,
+) -> Option<(usize, bool)> {
+    if let Some(open) = panel.resolved.filter(|_| position == 0) {
+        return Some((THREAD, open));
+    }
+
+    if comment.minimized.is_empty() {
+        return None;
+    }
+
+    Some((HIDDEN, overview.tab.is_some_and(|tab| tab.unhidden(comment.id))))
+}
+
+/// The reactions on COMMENT, 1 row below its text.
+fn append_reactions(overview: &mut OverviewRows<'_>, panel: &Panel, stop: Stop, comment: &gh::Comment) {
+    let reactions: Vec<String> = comment
+        .reactions
+        .iter()
+        .map(|(name, count)| {
+            let emoji = match name.as_str() {
+                "THUMBS_UP" => "👍",
+                "THUMBS_DOWN" => "👎",
+                "LAUGH" => "😄",
+                "HOORAY" => "🎉",
+                "CONFUSED" => "😕",
+                "HEART" => "♥",
+                "ROCKET" => "🚀",
+                "EYES" => "👀",
+                other => other,
+            };
+
+            format!("{emoji} {count}")
+        })
+        .collect();
+
+    if reactions.is_empty() {
+        return;
+    }
+
+    let indent = if matches!(stop, Stop::Comment(_, 0)) { "" } else { "  " };
+    let line = Line::from(vec![
+        panel.edge.clone(),
+        Span::styled(format!("{indent}{}", reactions.join("  ")), theme::muted()),
+    ]);
+
+    overview.rows.push(panel.row(line, stop));
+}
+
+fn append_comment_head(
+    overview: &mut OverviewRows<'_>,
+    panel: &Panel,
+    position: usize,
+    comment: &gh::Comment,
+    fold: Option<(usize, bool)>,
+) {
     let stop = Stop::Comment(panel.index, position);
     let (who, rest) = comment_heading(comment, position, panel);
+    let folds = fold.is_some() || crate::ui::markdown::fold_count(&comment.body) > 0;
 
     let hint = if overview.focus == Some(stop) {
-        comment_hint(comment)
+        comment_hint(comment, folds)
     } else {
-        ""
+        String::new()
+    };
+
+    let mark = match fold {
+        Some((_, true)) => "▼ ",
+        Some((_, false)) => "▶ ",
+        None => "",
     };
 
     let name = Style::default()
@@ -276,10 +408,13 @@ fn append_comment_head(overview: &mut OverviewRows<'_>, panel: &Panel, position:
             theme::pal().text
         })
         .add_modifier(Modifier::BOLD);
-    let room = panel.width.saturating_sub(PANEL_PAD + who.width() + hint.width());
+    let room = panel
+        .width
+        .saturating_sub(PANEL_PAD + mark.width() + who.width() + hint.width());
 
     let line = Line::from(vec![
         panel.edge.clone(),
+        Span::styled(mark, theme::muted()),
         Span::styled(who, highlight(overview.focus, stop, name)),
         Span::styled(
             crate::ui::thread_card::fit(&rest, room),
@@ -287,6 +422,11 @@ fn append_comment_head(overview: &mut OverviewRows<'_>, panel: &Panel, position:
         ),
         Span::styled(hint, theme::muted()),
     ]);
+    let head = panel.row(line, stop);
+    let targets = fold
+        .map(|(kind, _)| (0, head.line.width() as u16, Target::Fold(comment.id, kind)))
+        .into_iter()
+        .collect();
 
-    overview.rows.push(panel.row(line, stop));
+    overview.rows.push(Row { targets, ..head });
 }

@@ -169,6 +169,12 @@ pub(crate) struct Comment {
     pub mine: bool,
     /// A review: its verdict (`APPROVED`, `CHANGES_REQUESTED`, `COMMENTED`).
     pub verdict: String,
+    /// Hidden on GitHub: why (`outdated`, `resolved`, `spam`, …). Empty: in view.
+    #[serde(default)]
+    pub minimized: String,
+    /// The reactions: (GitHub's name of the emoji, how many).
+    #[serde(default)]
+    pub reactions: Vec<(String, u32)>,
 }
 
 /// A comment of the conversation with its replies (a review thread: the 1st comment and the
@@ -181,6 +187,9 @@ pub(crate) struct Thread {
     pub line: Option<u32>,
     pub resolved: bool,
     pub outdated: bool,
+    /// A thread on the diff: the diff's rows down to its line.
+    #[serde(default)]
+    pub hunk: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
@@ -443,7 +452,7 @@ pub(crate) fn stamp(ts: u64) -> String {
     )
 }
 
-const COMMENT: &str = "id databaseId author{login} body createdAt url viewerDidAuthor";
+const COMMENT: &str = "id databaseId author{login} body createdAt url viewerDidAuthor isMinimized minimizedReason reactionGroups{content reactors{totalCount}}";
 
 /// An edit of a PR.
 #[derive(Clone, Debug, PartialEq)]

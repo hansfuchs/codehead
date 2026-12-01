@@ -1,9 +1,10 @@
 use super::{
-    Block, CodeBlockKind, Event, HeadingLevel, HtmlPart, Line, Modifier, Options, Parser, Piece, Row, Span, Style, Tag,
-    TagEnd, UnicodeWidthStr, code_fg, code_rows, entities, file_link, html_attr, html_parts, html_words, table_rows,
-    theme, wrap,
+    Block, BlockQuoteKind, CodeBlockKind, Event, HeadingLevel, HtmlPart, Line, Modifier, Options, Parser, Piece, Row,
+    Span, Style, Tag, TagEnd, UnicodeWidthStr, code_fg, code_rows, entities, file_link, html_attr, html_parts,
+    html_words, is_prose, prose_rows, table_rows, theme, wrap,
 };
 mod blocks;
+mod details;
 mod html;
 mod inline;
 mod tables;
@@ -11,6 +12,7 @@ use blocks::{
     end_heading, end_item, end_list, end_quote, rule, start_heading, start_html, start_item, start_list,
     start_paragraph, start_quote, task_marker,
 };
+use details::Folds;
 use html::html_event;
 use inline::{end_code, end_image, inline_code, line_break, start_code, start_image, start_link, text_event};
 use tables::{end_table, end_table_cell, end_table_head, start_table, start_table_cell, start_table_row};
@@ -18,7 +20,8 @@ use tables::{end_table, end_table_cell, end_table_head, start_table, start_table
 struct MarkdownState<'source> {
     markdown: &'source str,
     width: usize,
-    prefix: &'source [Span<'static>],
+    /// The caller's prefix, 2 columns more per open fold around the render.
+    prefix: Vec<Span<'static>>,
     out: Vec<Row>,
     styles: Vec<Style>,
     link: Option<String>,
@@ -29,13 +32,33 @@ struct MarkdownState<'source> {
     heading: bool,
     table: Option<(Vec<Vec<Vec<Piece>>>, usize)>,
     html_open: Vec<String>,
+    folds: Folds<'source>,
 }
 
+/// MARKDOWN as rows.
 pub(crate) fn markdown(markdown: &str, width: usize, prefix: &[Span<'static>]) -> Vec<Row> {
+    render(markdown, width, prefix, None)
+}
+
+/// MARKDOWN of a PR (its description, a comment) as rows, on top of `markdown`: a `<details>` is
+/// a fold, closed as on GitHub (open: the `open` attribute), prose in a fence wraps at words.
+/// TOGGLED: the folds (by their order in the text) the reader flipped. A summary's rows carry
+/// `Row::fold`.
+pub(crate) fn markdown_folded(markdown: &str, width: usize, prefix: &[Span<'static>], toggled: &[usize]) -> Vec<Row> {
+    render(markdown, width, prefix, Some(toggled))
+}
+
+/// The `<details>` of MARKDOWN at most (a tag in a code block counts too): the fold indexes
+/// are below it.
+pub(crate) fn fold_count(markdown: &str) -> usize {
+    markdown.to_ascii_lowercase().matches("<details").count()
+}
+
+fn render(markdown: &str, width: usize, prefix: &[Span<'static>], toggled: Option<&[usize]>) -> Vec<Row> {
     let mut state = MarkdownState {
         markdown,
         width,
-        prefix,
+        prefix: prefix.to_vec(),
         out: Vec::new(),
         styles: vec![theme::text()],
         link: None,
@@ -46,8 +69,14 @@ pub(crate) fn markdown(markdown: &str, width: usize, prefix: &[Span<'static>]) -
         heading: false,
         table: None,
         html_open: Vec::new(),
+        folds: Folds::new(toggled),
     };
-    let options = Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TABLES | Options::ENABLE_TASKLISTS;
+    let mut options = Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TABLES | Options::ENABLE_TASKLISTS;
+
+    // a PR's text: GitHub's alerts (`> [!NOTE]`)
+    if toggled.is_some() {
+        options |= Options::ENABLE_GFM;
+    }
 
     for (event, range) in Parser::new_ext(markdown, options).into_offset_iter() {
         render_event(&mut state, event, range.start);
@@ -59,11 +88,22 @@ pub(crate) fn markdown(markdown: &str, width: usize, prefix: &[Span<'static>]) -
         state.out.extend(code_rows(&text, &language, width, prefix, true, None));
     }
 
+    details::trim_end(&mut state);
+
     state.out
 }
 
 fn render_event(state: &mut MarkdownState<'_>, event: Event<'_>, at: usize) {
     let style = *state.styles.last().unwrap_or(&Style::default());
+
+    if !matches!(event, Event::Html(_) | Event::InlineHtml(_)) {
+        details::default_summary(state);
+
+        // the body of a closed fold: only its HTML is read (the tag that ends it)
+        if state.folds.hidden() {
+            return;
+        }
+    }
 
     match event {
         Event::Start(tag) => start_tag(state, tag, style, at),
@@ -82,7 +122,7 @@ fn start_tag(state: &mut MarkdownState<'_>, tag: Tag<'_>, style: Style, at: usiz
     match tag {
         Tag::Paragraph => start_paragraph(state, at),
         Tag::Heading { level, .. } => start_heading(state, level, at),
-        Tag::BlockQuote(_) => start_quote(state),
+        Tag::BlockQuote(kind) => start_quote(state, kind, at),
         Tag::List(start) => start_list(state, start, at),
         Tag::Item => start_item(state),
         Tag::CodeBlock(kind) => start_code(state, kind, at),
@@ -142,8 +182,13 @@ fn gap(state: &mut MarkdownState<'_>, at: usize) {
     let blank = before[before.trim_end().len()..].matches('\n').count() >= 2;
     let width = state.prefix.iter().map(|span| span.content.width()).sum::<usize>();
 
-    if blank && state.out.last().is_some_and(|row| row.line.width() > width) {
-        state.out.push(Row::plain(Line::from(state.prefix.to_vec())));
+    // 0 gap below a summary: the fold's text starts under it
+    if blank
+        && !state.folds.text_starts(state.out.len())
+        && state.out.last().is_some_and(|row| row.line.width() > width)
+        && !details::ends_blank(state)
+    {
+        state.out.push(Row::plain(Line::from(state.prefix.clone())));
     }
 }
 

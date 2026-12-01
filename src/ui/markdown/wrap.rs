@@ -221,6 +221,7 @@ fn push_row(state: &mut WrapState<'_>) {
         links: std::mem::take(&mut state.links),
         copies: std::mem::take(&mut state.copies),
         wrap: state.kind,
+        fold: None,
     });
 }
 

@@ -1,3 +1,4 @@
+use super::details::fold_tag;
 use super::{
     Block, HtmlPart, MarkdownState, Modifier, Style, code_fg, entities, html_attr, html_parts, html_words, margin,
     theme, wrap,
@@ -5,7 +6,7 @@ use super::{
 
 pub(super) fn html_event(state: &mut MarkdownState<'_>, text: &str) {
     if state.block.is_none() {
-        let margin = margin(state.prefix, state.quote, state.lists.len());
+        let margin = margin(&state.prefix, state.quote, state.lists.len());
 
         state.block = Some(Block {
             pieces: Vec::new(),
@@ -20,6 +21,10 @@ pub(super) fn html_event(state: &mut MarkdownState<'_>, text: &str) {
 }
 
 fn html_part(state: &mut MarkdownState<'_>, part: HtmlPart<'_>) {
+    if fold_tag(state, &part) {
+        return;
+    }
+
     let style = *state.styles.last().unwrap_or(&Style::default());
 
     match part {
@@ -77,21 +82,34 @@ fn close_html_tag(state: &mut MarkdownState<'_>, name: &str) {
 }
 
 fn html_image(state: &mut MarkdownState<'_>, raw: &str) {
-    let Some(alt) = html_attr(raw, "alt").filter(|alt| !alt.trim().is_empty()) else {
-        return;
+    let alt = html_attr(raw, "alt").filter(|alt| !alt.trim().is_empty());
+    let source = html_attr(raw, "src").filter(|_| state.folds.active());
+
+    let label = match (&alt, &source) {
+        (Some(alt), _) => format!("[image: {}]", alt.trim()),
+        // a PR's screenshot without alt text (an icon: 0 text, as before)
+        (None, Some(_)) if !is_icon(raw) => "[image]".to_string(),
+        _ => return,
     };
 
+    // a PR's image: a click opens it (an image in a link: the link)
+    let link = state.link.clone().or(source);
+
     if let Some(block) = state.block.as_mut() {
-        html_words(
-            block,
-            &format!("[image: {}]", alt.trim()),
-            theme::muted(),
-            state.link.as_deref(),
-        );
+        html_words(block, &label, theme::muted(), link.as_deref());
     }
 }
 
-fn html_break(state: &mut MarkdownState<'_>, style: Style) {
+/// The `<img>` RAW is an icon: max. 32 px wide or high.
+fn is_icon(raw: &str) -> bool {
+    ["width", "height"].iter().any(|side| {
+        html_attr(raw, side)
+            .and_then(|size| size.trim().trim_end_matches("px").parse::<u32>().ok())
+            .is_some_and(|size| size <= 32)
+    })
+}
+
+pub(super) fn html_break(state: &mut MarkdownState<'_>, style: Style) {
     let Some(block) = state.block.as_mut() else {
         return;
     };
