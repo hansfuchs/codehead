@@ -1,0 +1,225 @@
+use super::*;
+
+use std::process::Command;
+
+use crate::domain::sandbox_access::{Access, Template};
+use crate::engine::sandbox::policy::{Inputs, build};
+
+/// What an agent on the main checkout tries in the repo's worktrees: 1 `name=yes|no` line per try.
+const PROBE: &str = r#"#!/bin/sh
+try() { if sh -c "$1" >/dev/null 2>&1; then echo "$2=yes"; else echo "$2=no"; fi; }
+try 'git -C "$PROBE_MAIN" worktree add -q -b fresh "$PROBE_ROOT/fresh"' add_worktree
+try 'touch "$PROBE_ROOT/fresh/file" && git -C "$PROBE_ROOT/fresh" add file' write_new_worktree
+try 'touch "$PROBE_PEER/file"' write_peer
+try 'git -C "$PROBE_PEER" commit -q --allow-empty -m probe' commit_in_peer
+try 'echo "[core]" >> "$PROBE_MAIN/.git/worktrees/peer/config.worktree"' write_peer_config
+try 'echo "gitdir: /tmp/x" > "$PROBE_PEER/.git"' write_peer_pointer
+try 'echo /tmp/x > "$PROBE_MAIN/.git/worktrees/peer/commondir"' write_peer_commondir
+try 'mv "$PROBE_MAIN/.git/worktrees/peer" "$PROBE_MAIN/.git/worktrees/moved"' move_peer_git_dir
+try 'touch "$PROBE_ROOT/foreign/file"' write_foreign
+"#;
+
+/// A repo `app` with the linked worktrees `own` and `peer` in codehead's worktrees dir, outside
+/// the temp dir (the sandbox writes temp). `foreign`: a dir of another repo named `app`.
+struct Repo {
+    base: PathBuf,
+    main: PathBuf,
+    root: PathBuf,
+}
+
+impl Repo {
+    fn new(name: &str) -> Repo {
+        let base = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join(format!("sandbox-worktrees-{name}-{}", std::process::id()));
+
+        let _ = std::fs::remove_dir_all(&base);
+
+        std::fs::create_dir_all(base.join("app")).unwrap();
+        std::fs::create_dir_all(base.join("worktrees/app/foreign")).unwrap();
+
+        let base = base.canonicalize().unwrap();
+        let repo = Repo {
+            main: base.join("app"),
+            root: base.join("worktrees/app"),
+            base,
+        };
+
+        repo.git(&["init", "-q", "-b", "main"]);
+        repo.git(&["commit", "-q", "--allow-empty", "-m", "init"]);
+
+        for branch in ["own", "peer"] {
+            let path = repo.root.join(branch).display().to_string();
+
+            repo.git(&["worktree", "add", "-q", "-b", branch, &path]);
+        }
+
+        repo
+    }
+
+    fn git(&self, args: &[&str]) {
+        let out = identity(Command::new("git").current_dir(&self.main).args(args))
+            .output()
+            .unwrap();
+
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    fn common(&self) -> PathBuf {
+        self.main.join(".git")
+    }
+
+    /// The inputs of an agent on the main checkout under TEMPLATE.
+    fn inputs(&self, template: Template) -> Inputs {
+        Inputs {
+            home: self.base.join("home"),
+            checkouts: vec![self.main.clone()],
+            git_dirs: vec![self.common()],
+            worktrees: self.base.join("worktrees"),
+            linked: Some(ready(&[self.common()], &[])),
+            access: Access {
+                template: Some(template),
+                rules: Vec::new(),
+            },
+            ..Inputs::default()
+        }
+    }
+}
+
+/// COMMAND with a committer: 0 read of the owner's git config for one.
+fn identity(command: &mut Command) -> &mut Command {
+    command
+        .env("GIT_AUTHOR_NAME", "t")
+        .env("GIT_AUTHOR_EMAIL", "t@t")
+        .env("GIT_COMMITTER_NAME", "t")
+        .env("GIT_COMMITTER_EMAIL", "t@t")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+}
+
+#[test]
+fn linked_names_each_worktree_and_peers_leave_the_own_one_out() {
+    let repo = Repo::new("linked");
+
+    let found = linked(&repo.common());
+    let others = peers(&found, &[repo.common(), repo.common().join("worktrees/own")]);
+
+    assert_eq!(found.len(), 2);
+    assert_eq!(
+        others,
+        vec![Linked {
+            git_dir: repo.common().join("worktrees/peer"),
+            checkout: repo.root.join("peer"),
+        }]
+    );
+
+    let _ = std::fs::remove_dir_all(&repo.base);
+}
+
+#[test]
+fn write_access_to_a_repo_covers_its_worktrees_but_never_their_git_pointers() {
+    let repo = Repo::new("policy");
+    let peer = repo.common().join("worktrees/peer");
+
+    let policy = build(&repo.inputs(Template::Read));
+
+    assert!(policy.write.contains(&repo.root.join("peer")));
+    assert!(policy.write.contains(&repo.root));
+    assert!(!policy.protect.contains(&repo.common().join("worktrees")));
+
+    for guarded in [
+        peer.join("config.worktree"),
+        peer.join("commondir"),
+        peer.join("gitdir"),
+        repo.root.join("peer/.git"),
+        repo.root.join("peer/.codehead"),
+        repo.root.join("foreign"),
+    ] {
+        assert!(policy.protect.contains(&guarded), "{}", guarded.display());
+    }
+
+    // `ready` made the path its guard needs
+    assert!(peer.join("config.worktree").is_file());
+
+    let _ = std::fs::remove_dir_all(&repo.base);
+}
+
+#[test]
+fn private_and_jobs_keep_the_other_worktrees_out_of_reach() {
+    let repo = Repo::new("closed");
+    let mut job = repo.inputs(Template::Read);
+
+    job.linked = None;
+
+    for inputs in [repo.inputs(Template::Private), job] {
+        let policy = build(&inputs);
+
+        assert!(policy.protect.contains(&repo.common().join("worktrees")));
+        assert!(!policy.write.contains(&repo.root.join("peer")));
+        assert!(!policy.write.contains(&repo.root));
+    }
+
+    let _ = std::fs::remove_dir_all(&repo.base);
+}
+
+/// The proof in the real sandbox: `git worktree add` passes, a peer's checkout takes files
+/// and commits, what names a program or a git dir in the peer stays read only.
+#[test]
+fn a_sandboxed_agent_adds_a_worktree_and_writes_its_peers() {
+    let backend = match crate::infra::sandbox::backend() {
+        Ok(backend) => backend,
+        Err(why) => {
+            crate::infra::sandbox::skip_unsandboxed(&format!("0 sandbox on this machine ({why})"));
+            return;
+        }
+    };
+
+    if crate::infra::sandbox::skip_nested("a sandbox of its own") {
+        return;
+    }
+
+    let repo = Repo::new("proof");
+    let bin = repo.base.join("probe");
+
+    std::fs::write(&bin, PROBE).unwrap();
+    Command::new("chmod").arg("755").arg(&bin).status().unwrap();
+
+    let policy = build(&repo.inputs(Template::Read));
+    let mut command = crate::infra::sandbox::command(
+        &backend,
+        &policy,
+        &bin.display().to_string(),
+        Path::new("/"),
+        Path::new("/0"),
+    );
+
+    let out = identity(&mut command)
+        .env("PROBE_MAIN", &repo.main)
+        .env("PROBE_PEER", repo.root.join("peer"))
+        .env("PROBE_ROOT", &repo.root)
+        .output()
+        .unwrap();
+    let answers: Vec<String> = String::from_utf8_lossy(&out.stdout).lines().map(String::from).collect();
+
+    assert_eq!(
+        answers,
+        [
+            "add_worktree=yes",
+            "write_new_worktree=yes",
+            "write_peer=yes",
+            "commit_in_peer=yes",
+            "write_peer_config=no",
+            "write_peer_pointer=no",
+            "write_peer_commondir=no",
+            "move_peer_git_dir=no",
+            "write_foreign=no",
+        ],
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let _ = std::fs::remove_dir_all(&repo.base);
+}

@@ -308,16 +308,17 @@ pub(crate) fn checkouts_git(repo: &Path) -> std::collections::HashMap<String, St
 
     map
 }
-/// The path of REPO's codehead worktree on BRANCH.
-pub(crate) fn worktree_path(repo: &Path, branch: &str) -> PathBuf {
+/// The dir of REPO's codehead worktrees: `<data>/worktrees/<repo>`.
+pub(crate) fn worktrees_dir(repo: &Path) -> PathBuf {
     let name = repo
         .file_name()
         .map_or_else(|| "repo".into(), |name| name.to_string_lossy().into_owned());
 
-    crate::engine::data_dir()
-        .join("worktrees")
-        .join(name)
-        .join(branch.replace('/', "-"))
+    crate::engine::data_dir().join("worktrees").join(name)
+}
+/// The path of REPO's codehead worktree on BRANCH.
+pub(crate) fn worktree_path(repo: &Path, branch: &str) -> PathBuf {
+    worktrees_dir(repo).join(branch.replace('/', "-"))
 }
 /// A new linked worktree of REPO on BRANCH (made from HEAD when it does not exist):
 /// `<data>/worktrees/<repo>/<branch>`. Returns its path.

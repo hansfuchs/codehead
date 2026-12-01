@@ -136,6 +136,8 @@ fn job_policy(
         state,
         others: Vec::new(),
         worktrees: crate::engine::data_dir().join("worktrees"),
+        // a job runs code the agent wrote: 0 reach into the repo's other worktrees
+        linked: None,
         codehead: codehead_files(),
         access: crate::domain::sandbox_access::effective(
             &crate::domain::sandbox_access::defaults_in(&settings, crate::domain::threads::repo_root(dir).as_deref()),

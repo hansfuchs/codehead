@@ -16,6 +16,7 @@ use super::git::git_dirs;
 use super::git::{ensure_guarded, git_guard, is_shared, submodule_guards};
 use super::home::{claude_scripts, codex_home_programs, ensure_caches};
 use super::network::{network, published};
+use super::worktrees::Linked;
 
 /// What the policy of a thread's harness is built from.
 #[derive(Clone, Debug, Default)]
@@ -31,6 +32,9 @@ pub(crate) struct Inputs {
     pub others: Vec<PathBuf>,
     /// codehead's worktrees dir: every thread's worktree.
     pub worktrees: PathBuf,
+    /// The linked worktrees of the checkouts' repos: write access to a repo covers them
+    /// (`worktrees`). None: they stay out of reach (a check, a hook, a side job).
+    pub linked: Option<Vec<Linked>>,
     /// codehead's own files (settings, agents, thread records): read only, so 0 agent changes
     /// its own access.
     pub codehead: Vec<PathBuf>,
@@ -71,6 +75,13 @@ pub(crate) fn build(inputs: &Inputs) -> Policy {
     // the git dirs' programs (config, hooks), and what names a git dir: a `.git` file or a
     // `commondir` that points elsewhere gives host-side git another config
     protect.extend(repo_guards(inputs));
+
+    if let Some(peers) = peers(inputs) {
+        let reach = repo_worktrees(inputs, &peers);
+
+        write.extend(reach.write);
+        protect.extend(reach.protect);
+    }
 
     match template {
         Template::Open => {
@@ -154,23 +165,14 @@ fn hidden(inputs: &Inputs) -> Vec<PathBuf> {
 fn repo_guards(inputs: &Inputs) -> Vec<PathBuf> {
     let mut protect = Vec::new();
 
-    // `codehead-hooks`, `codehead-branch`: a worktree's hooks dir and pinned branch
-    // (`infra::branch_pin`); `worktrees`: the other
-    // threads' git dirs in a shared one (the own one is a write path: it wins inside)
+    // the other worktrees' git dirs in a shared one, as a whole (the own one is a write path:
+    // it wins inside); in reach of the agent (`repo_worktrees`): what runs or names a git dir
+    let closed = peers(inputs).is_none();
+
     for dir in &inputs.git_dirs {
-        protect.extend(
-            [
-                "config",
-                "config.worktree",
-                "hooks",
-                "codehead-hooks",
-                "codehead-branch",
-                "commondir",
-                "gitdir",
-                "worktrees",
-            ]
-            .map(|name| dir.join(name)),
-        );
+        protect.extend(["config", "hooks"].map(|name| dir.join(name)));
+        protect.extend(super::worktrees::GUARDED.map(|name| dir.join(name)));
+        protect.extend(closed.then(|| dir.join("worktrees")));
         protect.extend(submodule_guards(dir));
     }
 
@@ -201,18 +203,47 @@ fn repo_guards(inputs: &Inputs) -> Vec<PathBuf> {
     // the rules the agent is judged by: its checks, benches, flows (`thread checks` / `bench`
     // write them through the host, never the agent itself)
     for checkout in &inputs.checkouts {
-        // a worktree's `.git` file (a dir: the main checkout's own git dir, written by git)
-        if checkout.join(".git").is_file() {
-            protect.push(checkout.join(".git"));
-        }
-
-        // the dir too: a renamed `.codehead` would leave its read-only files behind
-        protect.push(checkout.join(".codehead"));
-        protect.extend(JUDGED.map(|name| checkout.join(".codehead").join(name)));
-        protect.extend(RUNS_LATER.map(|name| checkout.join(name)));
+        protect.extend(checkout_guards(checkout));
     }
 
     protect
+}
+
+/// What in CHECKOUT names its git dir, judges the agent or runs later as the owner.
+fn checkout_guards(checkout: &Path) -> Vec<PathBuf> {
+    let mut protect = Vec::new();
+
+    // a worktree's `.git` file (a dir: the main checkout's own git dir, written by git)
+    if checkout.join(".git").is_file() {
+        protect.push(checkout.join(".git"));
+    }
+
+    // the dir too: a renamed `.codehead` would leave its read-only files behind
+    protect.push(checkout.join(".codehead"));
+    protect.extend(JUDGED.map(|name| checkout.join(".codehead").join(name)));
+    protect.extend(RUNS_LATER.map(|name| checkout.join(name)));
+
+    protect
+}
+
+/// The other worktrees of the checkouts' repos the agent reaches. None: 0 reach (a job's
+/// policy, or `private`: other worktrees stay hidden).
+fn peers(inputs: &Inputs) -> Option<Vec<Linked>> {
+    let linked = inputs.linked.as_ref()?;
+
+    (inputs.access.template() != Template::Private).then(|| super::worktrees::peers(linked, &inputs.git_dirs))
+}
+
+/// The reach into PEERS (`worktrees::reach`): codehead's worktrees dir of each of the thread's
+/// repos takes the checkout of a new worktree.
+fn repo_worktrees(inputs: &Inputs, peers: &[Linked]) -> super::worktrees::Reach {
+    let roots: Vec<PathBuf> = own_repos(inputs)
+        .iter()
+        .filter_map(|repo| repo.file_name())
+        .map(|name| inputs.worktrees.join(name))
+        .collect();
+
+    super::worktrees::reach(peers, roots, &inputs.checkouts, &checkout_guards)
 }
 
 /// The hooks dir host-side git runs for each of CHECKOUTS (COMMON: the shared git dir), and its
@@ -347,6 +378,8 @@ fn env_files(inputs: &Inputs) -> Vec<PathBuf> {
         .filter(|root| !own.contains(root))
         .collect();
 
+    // the other worktrees the agent writes: their `.env` stays the other thread's
+    roots.extend(peers(inputs).into_iter().flatten().map(|peer| peer.checkout));
     roots.dedup();
 
     let mut found = Vec::new();
@@ -425,6 +458,8 @@ pub(crate) fn of(
 
     ensure_guarded(&git_dirs, &checkouts);
 
+    let linked = super::worktrees::ready(&git_dirs, &checkouts);
+
     ensure_caches(&home);
 
     let (session, run) = session_paths();
@@ -445,6 +480,7 @@ pub(crate) fn of(
         state,
         others: other_repos(spec.thread),
         worktrees: crate::engine::data_dir().join("worktrees"),
+        linked: Some(linked),
         codehead: codehead_files(),
         access: crate::domain::sandbox_access::effective(
             &crate::domain::sandbox_access::defaults_in(&settings, repo.as_deref()),
