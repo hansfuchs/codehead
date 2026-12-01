@@ -3,8 +3,8 @@ use super::{Entry, HashMap, Item, Link, Meta, PathBuf, Value, gh, json};
 use crate::infra::gh::{Listing, absorb};
 use crate::infra::glab;
 
-/// Pages of 100 PRs read.
-pub(super) const PAGES: usize = 5;
+/// Pages of the viewer's own PRs, the latest first: 25, then 100 each (max. 225 PRs).
+pub(super) const PAGES: usize = 3;
 
 pub(super) fn dir() -> PathBuf {
     crate::engine::data_dir().join("prs")
@@ -85,6 +85,7 @@ fn join(all: &mut Listing, more: Listing) {
     all.orgs.extend(more.orgs);
     all.providers.extend(more.providers);
     all.blocked.extend(more.blocked);
+    all.failed.extend(more.failed);
 }
 
 fn entries_of(listing: Listing, links: Vec<Option<Link>>) -> (Vec<Entry>, Meta) {
@@ -93,6 +94,7 @@ fn entries_of(listing: Listing, links: Vec<Option<Link>>) -> (Vec<Entry>, Meta) 
         orgs: listing.orgs,
         both: listing.providers.len() > 1,
         blocked: listing.blocked,
+        failed: listing.failed,
     };
     let entries = listing
         .items
@@ -104,22 +106,78 @@ fn entries_of(listing: Listing, links: Vec<Option<Link>>) -> (Vec<Entry>, Meta) 
     (entries, meta)
 }
 
-/// GitHub, and GitLab when glab is logged in. Err: 0 provider answered.
-pub(super) fn load() -> Result<(Vec<Entry>, Meta), String> {
-    let reads = [Some(gh::listing(PAGES)), glab::connected().then(glab::listing)];
+/// GitHub's list: a refresh of the last one (`github.json`: only the PRs updated since), a full
+/// read when it is old. Kept for the next read. FOCUS (the search of the PRs the filters show):
+/// next to a full read (~10 searches, the slowest up to 20 s), its PRs to PART in ~1 s.
+fn github(part: gh::Part, focus: Option<(String, bool)>) -> Result<Listing, String> {
+    let path = dir().join("github.json");
+    let base: Option<Listing> = std::fs::read(&path)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok());
+    let focus = focus.filter(|_| gh::full_due(base.as_ref()));
+
+    let read = std::thread::scope(|scope| {
+        if let Some((text, involved)) = &focus {
+            scope.spawn(move || focused(text, *involved, part));
+        }
+
+        gh::listing_from(base, PAGES, part)
+    })?;
+
+    let _ = std::fs::create_dir_all(dir());
+
+    if let Ok(bytes) = serde_json::to_vec(&read) {
+        let _ = crate::engine::write_atomic(&path, &bytes);
+    }
+
+    Ok(read)
+}
+
+/// The PRs of search TEXT to PART (INVOLVED: they involve the viewer). A failed search: the full
+/// read brings them.
+fn focused(text: &str, involved: bool, part: gh::Part) {
+    let Ok(items) = gh::search_prs(text) else {
+        return;
+    };
+
+    part(
+        items
+            .into_iter()
+            .map(|mut item| {
+                item.involved = involved;
+                item
+            })
+            .collect(),
+    );
+}
+
+/// GitHub (each search's PRs to PART as it ends, FOCUS first: `github`), and GitLab when glab is
+/// logged in. Err: 0 provider answered.
+pub(super) fn load(part: gh::Part, focus: Option<(String, bool)>) -> Result<(Vec<Entry>, Meta), String> {
+    // side by side: the read takes as long as the slower provider
+    let reads = std::thread::scope(|scope| {
+        let gitlab = scope.spawn(|| glab::connected().then(glab::listing));
+        let github = github(part, focus);
+
+        [Some(github), gitlab.join().unwrap_or(None)]
+    });
+
     let mut all = Listing::default();
-    let mut failed = None;
+    let mut failed = Vec::new();
 
     for read in reads.into_iter().flatten() {
         match read {
             Ok(listing) => join(&mut all, listing),
-            Err(error) => failed = Some(error),
+            Err(error) => failed.push(error),
         }
     }
 
     if all.providers.is_empty() {
-        return Err(failed.unwrap_or_else(|| "0 provider".into()));
+        return Err(failed.into_iter().next().unwrap_or_else(|| "0 provider".into()));
     }
+
+    // a provider that failed next to 1 that answered: its PRs are missing, the head says why
+    all.failed.extend(failed);
 
     let _ = std::fs::create_dir_all(dir());
 

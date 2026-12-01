@@ -121,6 +121,7 @@ pub(crate) fn listing() -> Result<Listing, String> {
         orgs,
         providers: vec![Provider::GitLab],
         blocked: Vec::new(),
+        ..Listing::default()
     })
 }
 

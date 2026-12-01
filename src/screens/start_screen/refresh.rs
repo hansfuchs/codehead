@@ -170,8 +170,11 @@ impl App {
 
         dirty |= self.poll_issues();
 
+        // the merge tab's list read: its spinner and seconds move
+        let reading = self.compose.screen == Screen::Pick && self.tab == Tab::Merge && self.merge_tab.reading();
+
         // the menu animates (working waves) and reads in the background; the > dropdown reads too
-        dirty || self.overlays.menu.is_some() || self.compose.command.busy()
+        dirty || reading || self.overlays.menu.is_some() || self.compose.command.busy()
     }
 }
 

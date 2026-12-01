@@ -70,9 +70,16 @@ pub(crate) struct PrList {
 /// A read of the providers: the PRs and who reads them. Err: 0 provider answered.
 type Read = Result<(Vec<Entry>, Meta), String>;
 
+/// What a read sends: each search's PRs as it ends (a slow search holds back only its own), then
+/// the whole read.
+enum Message {
+    Part(Vec<Item>),
+    Done(Read),
+}
+
 #[derive(Default)]
 struct ReadState {
-    receiver: Option<Receiver<Read>>,
+    receiver: Option<Receiver<Message>>,
     at: Option<Instant>,
     cached: bool,
     /// The filter picks came from the disk: each new pick goes back there.
@@ -108,7 +115,7 @@ impl PrList {
             self.read.stored = true;
         }
 
-        if self.read.receiver.is_none() && self.read.at.is_none_or(|at| at.elapsed() > STALE) {
+        if self.read.receiver.is_none() && self.read.at.is_none_or(|at| at.elapsed() > gh::stretch(STALE)) {
             self.start();
         }
     }
@@ -122,9 +129,9 @@ impl PrList {
 
         let (tx, rx) = crate::infra::bus::channel();
 
-        std::thread::spawn(move || {
-            let _ = tx.send(load());
-        });
+        let focus = self.bar.picked.search();
+
+        std::thread::spawn(move || read_into(&tx, focus));
 
         self.read.receiver = Some(rx);
     }
@@ -221,15 +228,72 @@ fn state_mark(state: State) -> (&'static str, Color) {
 #[path = "merge_pr_list_tests.rs"]
 mod tests;
 
+#[cfg(test)]
+#[path = "merge_pr_list_read_tests.rs"]
+mod read_tests;
+
 pub(crate) use crate::domain::pull_requests::{remember, remembered};
+
+/// A read of the providers to TX: the PRs of FOCUS (the filters' search) and each search's as
+/// it ends, then the whole read.
+fn read_into(tx: &crate::infra::bus::Tx<Message>, focus: Option<(String, bool)>) {
+    let part = |items| {
+        let _ = tx.send(Message::Part(items));
+    };
+
+    let read = load(&part, focus);
+
+    let _ = tx.send(Message::Done(read));
+}
 
 fn poll_entries(list: &mut PrList) -> bool {
     let Some(rx) = &list.read.receiver else {
         return false;
     };
 
-    let Ok(result) = rx.try_recv() else { return false };
+    let messages: Vec<Message> = rx.try_iter().collect();
+    let dirty = !messages.is_empty();
 
+    for message in messages {
+        match message {
+            Message::Part(items) => apply_part(list, items),
+            Message::Done(read) => apply_read(list, read),
+        }
+    }
+
+    dirty
+}
+
+/// ITEMS of 1 search into the list shown: a known PR updated (its thread stays), a new one at
+/// the end. The whole read replaces the list after.
+fn apply_part(list: &mut PrList, items: Vec<Item>) {
+    let mut at: HashMap<(Provider, gh::PrRef), usize> = list
+        .entries
+        .iter()
+        .enumerate()
+        .map(|(i, entry)| ((entry.item.provider, entry.item.pr.clone()), i))
+        .collect();
+    let before = list.entries.clone();
+
+    for mut item in items {
+        let key = (item.provider, item.pr.clone());
+
+        let Some(&i) = at.get(&key) else {
+            at.insert(key, list.entries.len());
+            list.entries.push(Entry { item, thread: None });
+            continue;
+        };
+
+        item.involved |= list.entries[i].item.involved;
+        list.entries[i].item = item;
+    }
+
+    if list.entries != before {
+        list.version += 1;
+    }
+}
+
+fn apply_read(list: &mut PrList, result: Read) {
     list.read.receiver = None;
 
     match result {
@@ -244,8 +308,6 @@ fn poll_entries(list: &mut PrList) -> bool {
         }
         Err(error) => list.read.error = Some(error),
     }
-
-    true
 }
 
 fn handle_key(list: &mut PrList, key: KeyEvent) -> Pick {

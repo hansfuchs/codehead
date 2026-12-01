@@ -136,6 +136,19 @@ fn poll_push_lock_view(view: &mut View) -> bool {
     }
 }
 
+/// How long the branch's PR read waits after PR (each `gh pr view`: 1-2 GraphQL calls): checks
+/// running 30 s, open 2 min, 0 PR 2 min (a ship step reads at once), merged or closed 10 min.
+/// Longer while the GitHub quota runs low.
+pub(super) fn pr_every(pr: Option<&crate::domain::changes::Pr>) -> Duration {
+    let secs = match pr {
+        Some(pr) if pr.state == "MERGED" || pr.state == "CLOSED" => 600,
+        Some(pr) if pr.pending > 0 => 30,
+        _ => 120,
+    };
+
+    crate::infra::gh::stretch(Duration::from_secs(secs))
+}
+
 fn poll_ship_view(view: &mut View) -> bool {
     let mut changed = false;
 
@@ -158,7 +171,7 @@ fn poll_ship_view(view: &mut View) -> bool {
         && view
             .pull_request
             .pr_at
-            .is_none_or(|read_at| read_at.elapsed() > Duration::from_secs(30))
+            .is_none_or(|read_at| read_at.elapsed() > pr_every(view.pull_request.pr.as_ref()))
     {
         view.pull_request.pr_at = Some(Instant::now());
         let (tx, rx) = crate::infra::bus::channel();
@@ -237,3 +250,7 @@ fn poll_op_view(view: &mut View) -> bool {
 
     true
 }
+
+#[cfg(test)]
+#[path = "changes_operations_tests.rs"]
+mod tests;

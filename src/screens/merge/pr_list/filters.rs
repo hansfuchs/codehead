@@ -21,6 +21,8 @@ pub(crate) struct Meta {
     pub both: bool,
     /// Orgs the token has 0 access to (SAML SSO).
     pub blocked: Vec<String>,
+    /// The searches of the last read that failed: their errors (their PRs are missing).
+    pub failed: Vec<String>,
 }
 
 impl Meta {
@@ -250,6 +252,55 @@ impl Filters {
 
     pub(super) fn keeps(&self, item: &Item, meta: &Meta) -> bool {
         self.passes(item, meta, None)
+    }
+
+    /// The GitHub search of the PRs these filters show (true: its PRs involve the viewer): a
+    /// full read runs it first, the list shows its PRs in ~1 s. None: the filters keep too many
+    /// PRs for 1 small search (every scope, every space).
+    pub(super) fn search(&self) -> Option<(String, bool)> {
+        if self.provider == Some(Provider::GitLab) {
+            return None;
+        }
+
+        let scope = match self.scope {
+            Scope::Mine => Some("author:@me"),
+            Scope::Assigned => Some("assignee:@me"),
+            Scope::Review => Some("review-requested:@me"),
+            Scope::Involves => Some("involves:@me"),
+            Scope::All => None,
+        };
+
+        let space = match &self.space {
+            Space::Org(org) => Some(format!("org:{org}")),
+            _ => None,
+        };
+
+        if scope.is_none() && space.is_none() && self.repo.is_none() {
+            return None;
+        }
+
+        let state = match self.state {
+            StateTab::Open => Some("is:open"),
+            StateTab::Merged => Some("is:merged"),
+            StateTab::Closed => Some("is:closed is:unmerged"),
+            StateTab::All => None,
+        };
+
+        let repo = self.repo.as_ref().map(|repo| format!("repo:{repo}"));
+        let author = self.author.as_ref().map(|author| format!("author:{author}"));
+        let words: Vec<String> = [
+            scope.map(str::to_string),
+            space,
+            state.map(str::to_string),
+            repo,
+            author,
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        let involved = matches!(self.scope, Scope::Mine | Scope::Involves);
+
+        Some((format!("{} is:pr sort:updated-desc", words.join(" ")), involved))
     }
 
     /// The pick of LINE.

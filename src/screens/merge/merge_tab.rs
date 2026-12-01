@@ -124,6 +124,11 @@ impl MergeTab {
         self.input_focus || self.list.picking() || self.detail.as_ref().is_some_and(super::Merge::typing)
     }
 
+    /// A read of the PR list, or of the PR open in the tab, is on its way.
+    pub(crate) fn reading(&self) -> bool {
+        self.list.reading() || self.detail.as_ref().is_some_and(super::Merge::reading)
+    }
+
     /// True: a redraw is due.
     pub(crate) fn poll(&mut self) -> bool {
         let mut dirty = self.list.poll();

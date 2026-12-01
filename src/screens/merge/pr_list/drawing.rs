@@ -58,11 +58,8 @@ pub(super) fn draw_now(list: &mut PrList, frame: &mut Frame, area: Rect, focused
     };
 
     if shown.is_empty() {
-        let message = if list.read.receiver.is_some() {
-            "  reading…"
-        } else {
-            "  0 pull requests"
-        };
+        let message =
+            reading_label(list).map_or_else(|| "  0 pull requests".to_string(), |reading| format!("  {reading}"));
 
         frame.render_widget(Paragraph::new(Line::styled(message, theme::muted())), area);
         return;
@@ -105,15 +102,44 @@ fn draw_rows(list: &mut PrList, frame: &mut Frame, area: Rect, shown: &[usize], 
     }
 }
 
+/// A read on its way: a spinner and its seconds (GitHub's search takes its time; the owner sees
+/// it work).
+pub(super) fn reading_label(list: &PrList) -> Option<String> {
+    list.read.receiver.as_ref()?;
+
+    let seconds = list.read.at.map_or(0, |at| at.elapsed().as_secs());
+    let spin = crate::ui::spinner::spin();
+
+    Some(format!("{spin} reading… {seconds}s"))
+}
+
+/// The head's state: reading, the error of a read that failed, else the age of the last read
+/// with the searches it missed.
+fn read_state(list: &PrList) -> String {
+    if let Some(reading) = reading_label(list) {
+        return reading;
+    }
+
+    if let Some(error) = &list.read.error {
+        return format!("0 read: {error}");
+    }
+
+    let age = list
+        .read
+        .at
+        .map_or_default(|at| format!("read {}s ago", at.elapsed().as_secs()));
+
+    match list.meta.failed.as_slice() {
+        [] => age,
+        [error] => format!("{age} · 1 search failed: {error}"),
+        [error, ..] => format!("{age} · {} searches failed: {error}", list.meta.failed.len()),
+    }
+}
+
 fn draw_header(list: &PrList, frame: &mut Frame, area: Rect, count: usize) {
-    let state = if list.read.receiver.is_some() {
-        "reading…".to_string()
-    } else if let Some(error) = &list.read.error {
-        format!("0 read: {error}")
-    } else {
-        list.read
-            .at
-            .map_or_default(|at| format!("read {}s ago", at.elapsed().as_secs()))
+    let state = match crate::infra::gh::warning() {
+        Some(low) => format!("{} · {low}", read_state(list)),
+        None => read_state(list),
     };
 
     // the sidebar: 0 room for the keys (the hint row has them)

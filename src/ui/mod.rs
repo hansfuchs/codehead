@@ -20,6 +20,7 @@ pub(crate) mod padding;
 pub(crate) mod paths;
 pub(crate) mod preview;
 pub(crate) mod screen_select;
+pub(crate) mod spinner;
 pub(crate) mod sprites;
 pub(crate) mod tab_group;
 pub(crate) mod textarea;

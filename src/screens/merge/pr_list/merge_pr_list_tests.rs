@@ -5,7 +5,7 @@ use super::*;
 use crate::infra::gh::PrRef;
 use crate::ui::date_picker::Day;
 
-fn entry(repo: &str, number: u64, updated: u64, state: State) -> Entry {
+pub(super) fn entry(repo: &str, number: u64, updated: u64, state: State) -> Entry {
     Entry {
         item: Item {
             pr: PrRef::new(repo, number),
@@ -26,7 +26,7 @@ fn by(mut entry: Entry, author: &str) -> Entry {
 }
 
 /// The viewer `me` in the org `acme`: PRs of their account, the org, a repo of others.
-fn crew() -> PrList {
+pub(super) fn crew() -> PrList {
     let mut review = by(entry("acme/api", 3, 30, State::Open), "ann");
     let mut assigned = by(entry("acme/web", 4, 40, State::Open), "bob");
     let mut mentioned = by(entry("other/lib", 6, 60, State::Open), "cat");
@@ -49,7 +49,7 @@ fn crew() -> PrList {
     list
 }
 
-fn numbers(list: &PrList) -> Vec<u64> {
+pub(super) fn numbers(list: &PrList) -> Vec<u64> {
     list.shown()
         .into_iter()
         .map(|i| list.entries[i].item.pr.number)
@@ -65,7 +65,7 @@ fn labels(list: &PrList, line: Line) -> Vec<String> {
         .collect()
 }
 
-fn draw(list: &mut PrList, width: u16, height: u16) -> Vec<String> {
+pub(super) fn draw(list: &mut PrList, width: u16, height: u16) -> Vec<String> {
     let backend = ratatui::backend::TestBackend::new(width, height);
     let mut term = ratatui::Terminal::new(backend).unwrap();
 
@@ -374,7 +374,7 @@ fn the_age_of_a_pr_is_short() {
 #[test]
 #[ignore = "live GitHub access; explicit run required"]
 fn live_prlist_draws() {
-    let (entries, meta) = load().unwrap();
+    let (entries, meta) = load(&|_| {}, None).unwrap();
 
     assert_ne!(entries.len(), 0);
 

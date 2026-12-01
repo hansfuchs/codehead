@@ -2,6 +2,7 @@ use super::LogSnapshot;
 use crate::infra::bus::{Part, Topic};
 use crate::infra::gh;
 use std::ops::ControlFlow;
+use std::sync::atomic::AtomicU64;
 
 use super::{
     Cache, Duration, HashMap, HashSet, Instant, Kind, LAST, Mutex, NOTES, Note, OnceLock, Ordering, PR_EVERY,
@@ -60,7 +61,9 @@ fn poll_loop(
         publish(&threads, &cache);
 
         // the next topic, or the next PR pass
-        let wait = pr_at.map_or(Duration::ZERO, |at| PR_EVERY.saturating_sub(at.elapsed()));
+        let wait = pr_at.map_or(Duration::ZERO, |at| {
+            crate::infra::gh::stretch(PR_EVERY).saturating_sub(at.elapsed())
+        });
 
         let first = topics.recv_timeout(wait);
 
@@ -96,7 +99,7 @@ fn reload_open_threads(
 }
 
 fn poll_due_pull_requests(cache: &mut Cache, threads: &HashMap<String, store::Thread>, pr_at: &mut Option<Instant>) {
-    if pr_at.is_none_or(|at| at.elapsed() > PR_EVERY) {
+    if pr_at.is_none_or(|at| at.elapsed() > crate::infra::gh::stretch(PR_EVERY)) {
         *pr_at = Some(Instant::now());
         let list: Vec<store::Thread> = threads.values().cloned().collect();
 
@@ -208,17 +211,61 @@ struct PullRequestNotes {
     seen: Vec<crate::domain::landed::PrSeen>,
 }
 
+/// A closed PR (a reopen is rare) is read every this many passes; a merged one never again.
+const CLOSED_EVERY: u64 = 10;
+
+static PASSES: AtomicU64 = AtomicU64::new(0);
+
+/// The PRs of a pass: each read, or why not.
+type Reads = HashMap<gh::PrRef, Result<gh::Pr, String>>;
+
+/// PR of THREAD is worth a read on pass PASS: 0 merged PR (final), a closed one every
+/// `CLOSED_EVERY` pass. The state: the last pass's (`landed`).
+fn due(seen: &[crate::domain::landed::PrSeen], pr: &gh::PrRef, pass: u64) -> bool {
+    let label = pr.label();
+
+    match seen.iter().find(|one| one.label == label).map(|one| one.state) {
+        Some(gh::State::Merged) => false,
+        Some(gh::State::Closed) => pass.is_multiple_of(CLOSED_EVERY),
+        _ => true,
+    }
+}
+
+/// The remembered PRs of THREADS (PRS: per thread) a pass reads, each once.
+fn due_prs(threads: &[store::Thread], prs: &[Vec<gh::PrRef>], pass: u64) -> Vec<gh::PrRef> {
+    let mut out: Vec<gh::PrRef> = Vec::new();
+
+    for (thread, remembered) in threads.iter().zip(prs) {
+        let seen = crate::domain::landed::prs_of(&thread.id);
+
+        out.extend(
+            remembered
+                .iter()
+                .filter(|pr| due(&seen, pr, pass) && !out.contains(pr))
+                .cloned()
+                .collect::<Vec<_>>(),
+        );
+    }
+
+    out
+}
+
 pub(super) fn pr_pass(threads: &[store::Thread], cache: &mut Cache) {
     let now = crate::engine::now_ms();
     let mut live: HashSet<String> = HashSet::new();
     let before_pass = std::mem::take(&mut cache.prs);
+    let remembered: Vec<Vec<gh::PrRef>> = threads
+        .iter()
+        .map(|thread| crate::domain::pull_requests::remembered(&thread.id))
+        .collect();
+    let pass = PASSES.fetch_add(1, Ordering::Relaxed);
+    let reads = gh::watch(&due_prs(threads, &remembered, pass));
 
-    for thread in threads {
+    for (thread, prs) in threads.iter().zip(&remembered) {
         let mut snapshot = PullRequestNotes::default();
-        let prs = crate::domain::pull_requests::remembered(&thread.id);
         let old = before_pass.get(&thread.id).map_or(&[][..], Vec::as_slice);
 
-        read_pull_request_notes(cache, now, &mut live, thread, &mut snapshot, (&prs, old));
+        read_pull_request_notes(cache, now, &mut live, thread, &mut snapshot, (prs, old, &reads));
 
         crate::domain::landed::set_prs(&thread.id, &snapshot.seen);
 
@@ -229,7 +276,7 @@ pub(super) fn pr_pass(threads: &[store::Thread], cache: &mut Cache) {
 
             live.insert(key);
 
-            let text = merged_text(&prs);
+            let text = merged_text(prs);
 
             snapshot.notes.push(Note {
                 thread: thread.id.clone(),
@@ -263,10 +310,11 @@ fn read_pull_request_notes(
     live: &mut HashSet<String>,
     thread: &store::Thread,
     snapshot: &mut PullRequestNotes,
-    (prs, old): (&[crate::infra::gh::PrRef], &[Note]),
+    (prs, old, reads): (&[gh::PrRef], &[Note], &Reads),
 ) {
     for pr_ref in prs {
-        let Ok(pr) = gh::fetch(pr_ref) else {
+        // not read (skipped as merged or closed, or failed): the last pass's view stays
+        let Some(Ok(pr)) = reads.get(pr_ref) else {
             keep_unread(cache, live, snapshot, (thread, pr_ref, old));
             continue;
         };
@@ -279,7 +327,7 @@ fn read_pull_request_notes(
             head_oid: pr.head_oid.clone(),
         });
 
-        if let ControlFlow::Break(()) = skip_closed_pull_request(&pr) {
+        if let ControlFlow::Break(()) = skip_closed_pull_request(pr) {
             continue;
         }
 
@@ -299,7 +347,7 @@ fn read_pull_request_notes(
             });
         };
 
-        report_pull_request(pr_ref, &pr, add);
+        report_pull_request(pr_ref, pr, add);
     }
 }
 
@@ -406,3 +454,7 @@ fn dispatch_topic(
         _ => {}
     }
 }
+
+#[cfg(test)]
+#[path = "notifications_worker_tests.rs"]
+mod tests;

@@ -399,11 +399,22 @@ fn check_name(check: &gh::Check) -> String {
 
 /// The PRs of sources S: each checkout's branch (as head), then the log's links; 0 dupes.
 fn associate(sources: &Sources) -> Result<Vec<PrRef>, String> {
-    let mut out: Vec<PrRef> = Vec::new();
-    let mut err = None;
+    let mut heads: Vec<(String, String)> = Vec::new();
 
     for (dir, stored) in &sources.checkouts {
-        associate_repo(&mut out, &mut err, dir, stored.as_deref());
+        if let Some(head) = branch_head(dir, stored.as_deref())
+            && !heads.contains(&head)
+        {
+            heads.push(head);
+        }
+    }
+
+    // every checkout's branch in 1 call
+    let read = gh::for_branches(&heads);
+    let mut out: Vec<PrRef> = Vec::new();
+
+    for ((repo, _), numbers) in heads.iter().zip(read.as_deref().unwrap_or_default()) {
+        push_new_prs(&mut out, repo, numbers);
     }
 
     for link in links::real(&sources.links, &gh::exists) {
@@ -412,45 +423,32 @@ fn associate(sources: &Sources) -> Result<Vec<PrRef>, String> {
         }
     }
 
-    match err {
-        Some(error) if out.is_empty() => Err(error),
+    match read {
+        Err(error) if out.is_empty() => Err(error),
         _ => Ok(out),
     }
 }
 
-fn associate_repo(out: &mut Vec<PrRef>, err: &mut Option<String>, dir: &std::path::Path, stored: Option<&str>) {
-    let Some(repo) = gh::repo_of_dir(dir) else {
-        return;
-    };
-
+/// (repo, branch) of the checkout DIR (detached: STORED, its branch on record). None: 0 GitHub
+/// repo, or the default branch (its PRs are other people's).
+fn branch_head(dir: &std::path::Path, stored: Option<&str>) -> Option<(String, String)> {
+    let repo = gh::repo_of_dir(dir)?;
     let git = |args: &[&str]| crate::infra::git::line(dir, args);
-
     let branch = git(&["rev-parse", "--abbrev-ref", "HEAD"])
         .filter(|head| head != "HEAD")
-        .or_else(|| stored.map(str::to_string));
-
-    let Some(branch) = branch else {
-        return;
-    };
-
+        .or_else(|| stored.map(str::to_string))?;
     let default = git(&["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])
         .map(|origin_head| origin_head.trim_start_matches("origin/").to_string());
 
-    // the default branch: its PRs are other people's
     if default.as_deref() == Some(branch.as_str()) || matches!(branch.as_str(), "main" | "master") {
-        return;
+        return None;
     }
 
-    match gh::for_branch(&repo, &branch) {
-        Ok(numbers) => {
-            push_new_prs(out, &repo, numbers);
-        }
-        Err(error) => *err = Some(error),
-    }
+    Some((repo, branch))
 }
 
-fn push_new_prs(out: &mut Vec<PrRef>, repo: &str, numbers: Vec<u64>) {
-    for number in numbers {
+fn push_new_prs(out: &mut Vec<PrRef>, repo: &str, numbers: &[u64]) {
+    for &number in numbers {
         let pr = PrRef::new(repo, number);
 
         if !out.contains(&pr) {

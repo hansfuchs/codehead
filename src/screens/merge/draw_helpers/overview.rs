@@ -6,7 +6,7 @@ pub(super) fn draw_overview(merge: &mut Merge, frame: &mut Frame<'_>, focused: b
     let Some(pull_request) = tab.pr.clone() else {
         let msg = match &tab.error {
             Some(error) => format!("  {error}"),
-            None => "  reading the pull request…".into(),
+            None => format!("  {} reading the pull request…", crate::ui::spinner::spin()),
         };
 
         frame.render_widget(Paragraph::new(Line::styled(msg, theme::muted())), body);

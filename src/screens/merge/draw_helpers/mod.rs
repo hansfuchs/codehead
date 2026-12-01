@@ -28,7 +28,10 @@ fn draw_merge(merge: &mut Merge, frame: &mut Frame, area: Rect, focused: bool) {
 
     if merge.prs.is_empty() {
         let msg = if merge.assoc_busy || (merge.sources.is_some() && merge.assoc_at.is_none()) {
-            "  reading the pull requests of this thread…".to_string()
+            format!(
+                "  {} reading the pull requests of this thread…",
+                crate::ui::spinner::spin()
+            )
         } else {
             association_message(merge)
         };

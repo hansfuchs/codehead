@@ -36,7 +36,7 @@ pub(super) fn draw_read_state(merge: &Merge, frame: &mut Frame<'_>, area: Rect) 
     } else if merge.active.elapsed() > SLEEP {
         " asleep: a key wakes it".to_string()
     } else if reading {
-        " reading…".to_string()
+        format!(" {} reading…", crate::ui::spinner::spin())
     } else {
         read_at.map_or_default(|at| format!(" read {}s ago · r: again", at.elapsed().as_secs()))
     };

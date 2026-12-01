@@ -1,4 +1,4 @@
-use super::{COMMENT, Command, Kind, Label, Op, Pr, PrRef, Value, json, nodes, parse_detail};
+use super::{COMMENT, Command, Kind, Label, Op, Pr, PrRef, Value, json, nodes, parse_detail, quota};
 
 /// A gh call's deadline.
 const GH_MAX: std::time::Duration = std::time::Duration::from_secs(120);
@@ -14,8 +14,27 @@ pub(super) fn gh(args: &[&str], stdin: Option<&str>) -> Result<String, String> {
 }
 
 /// `gh` ARGS in DIR (None: here), STDIN piped in: its stdout. Err: why it failed. 0 call in tests
-/// or the setup tutorial (its mock PR); 0 stalled GitHub holds a worker for good.
+/// or the setup tutorial (its mock PR); 0 stalled GitHub holds a worker for good. 1 line in the
+/// gh log.
 pub(crate) fn in_dir(dir: Option<&std::path::Path>, args: &[&str], stdin: Option<&str>) -> Result<String, String> {
+    let started = std::time::Instant::now();
+    let out = call(dir, args, stdin);
+    let what: String = args.iter().take(4).copied().collect::<Vec<_>>().join(" ");
+
+    quota::log(&what, started.elapsed(), out.is_ok(), None);
+
+    out
+}
+
+fn call(dir: Option<&std::path::Path>, args: &[&str], stdin: Option<&str>) -> Result<String, String> {
+    finished(dir, args, stdin)?.text("gh", GH_MAX)
+}
+
+fn finished(
+    dir: Option<&std::path::Path>,
+    args: &[&str],
+    stdin: Option<&str>,
+) -> Result<crate::infra::process::Finished, String> {
     if test_offline() {
         return Err("gh: 0 calls in tests".into());
     }
@@ -32,15 +51,72 @@ pub(crate) fn in_dir(dir: Option<&std::path::Path>, args: &[&str], stdin: Option
         command.current_dir(dir);
     }
 
-    crate::infra::process::run(command, stdin.map(str::as_bytes), GH_MAX)
-        .map_err(|error| format!("gh: {error}"))?
-        .text("gh", GH_MAX)
+    crate::infra::process::run(command, stdin.map(str::as_bytes), GH_MAX).map_err(|error| format!("gh: {error}"))
 }
 
+/// QUERY with VARS: its `data`. The answer's quota is kept (`quota`), the call logged with its
+/// cost.
 pub(super) fn graphql(query: &str, vars: &[(&str, Value)]) -> Result<Value, String> {
+    graphql_logged(query, vars, false)
+}
+
+/// `graphql`, but an answer with errors next to its data (1 alias of many failed: 0 access, 0
+/// such PR) keeps the data: the failed aliases are null.
+pub(super) fn graphql_partial(query: &str, vars: &[(&str, Value)]) -> Result<Value, String> {
+    graphql_logged(query, vars, true)
+}
+
+/// 1 query for many reads (`graphql_partial`): row i's values as `$<prefix><i>` (PREFIXES[j]
+/// for ROWS[i][j]). A gateway error (`transient`): 1 more try.
+pub(super) fn graphql_rows(query: &str, prefixes: &[&str], rows: Vec<Vec<Value>>) -> Result<Value, String> {
+    let named: Vec<(String, Value)> = rows
+        .into_iter()
+        .enumerate()
+        .flat_map(|(i, row)| {
+            prefixes
+                .iter()
+                .zip(row)
+                .map(move |(prefix, value)| (format!("{prefix}{i}"), value))
+        })
+        .collect();
+
+    let vars: Vec<(&str, Value)> = named
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.clone()))
+        .collect();
+
+    match graphql_partial(query, &vars) {
+        Err(error) if super::list::transient(&error) => graphql_partial(query, &vars),
+        read => read,
+    }
+}
+
+fn graphql_logged(query: &str, vars: &[(&str, Value)], partial: bool) -> Result<Value, String> {
+    let started = std::time::Instant::now();
+    let read = graphql_call(&quota::with_rate_limit(query), vars, partial);
+    let cost = read.as_ref().ok().and_then(quota::note);
+
+    quota::log(&quota::query_label(query), started.elapsed(), read.is_ok(), cost);
+
+    read
+}
+
+fn graphql_call(query: &str, vars: &[(&str, Value)], partial: bool) -> Result<Value, String> {
     let body = json!({"query": query, "variables": vars.iter().map(|(key, value)| (key.to_string(), value.clone())).collect::<serde_json::Map<_, _>>()});
-    let out = gh(&["api", "graphql", "--input", "-"], Some(&body.to_string()))?;
+    let done = finished(None, &["api", "graphql", "--input", "-"], Some(&body.to_string()))?;
+
+    let out = match done.text("gh", GH_MAX) {
+        Ok(out) => out,
+        // gh exits 1 on a GraphQL error: the answer, its data too, still on stdout
+        Err(_) if partial && !done.stdout.is_empty() => String::from_utf8_lossy(&done.stdout).into_owned(),
+        Err(error) => return Err(error),
+    };
+
     let value: Value = serde_json::from_str(&out).map_err(|error| format!("gh: {error}"))?;
+
+    if partial && value["data"].is_object() {
+        return Ok(value["data"].clone());
+    }
 
     if let Some(first) = value["errors"].as_array().and_then(|errors| errors.first()) {
         return Err(first["message"].as_str().unwrap_or("GraphQL error").to_string());
@@ -84,14 +160,41 @@ pub(crate) fn fetch(pr: &PrRef) -> Result<Pr, String> {
     parse_detail(pr, &data).ok_or_else(|| format!("{}: 0 such pull request", pr.label()))
 }
 
-/// The PRs of BRANCH (as head) in REPO, every state.
-pub(crate) fn for_branch(repo: &str, branch: &str) -> Result<Vec<u64>, String> {
-    let (owner, name) = repo.split_once('/').ok_or("0 owner")?;
-    let query = "query($o:String!,$r:String!,$b:String!){repository(owner:$o,name:$r){pullRequests(headRefName:$b,first:10,orderBy:{field:CREATED_AT,direction:DESC}){nodes{number}}}}";
-    let data = graphql(query, &[("o", json!(owner)), ("r", json!(name)), ("b", json!(branch))])?;
+/// The PRs of each (REPO, BRANCH) as head, every state: 1 call for all (aliases `b<i>`). A head
+/// GitHub did not answer (0 such repo, 0 access): 0 PRs. Err: 0 answer.
+pub(crate) fn for_branches(heads: &[(String, String)]) -> Result<Vec<Vec<u64>>, String> {
+    if heads.is_empty() {
+        return Ok(Vec::new());
+    }
 
-    Ok(nodes(&data["repository"]["pullRequests"])
-        .filter_map(|node| node["number"].as_u64())
+    let params: Vec<String> = (0..heads.len())
+        .map(|i| format!("$o{i}:String!,$r{i}:String!,$b{i}:String!"))
+        .collect();
+    let reads: Vec<String> = (0..heads.len())
+        .map(|i| format!("b{i}:repository(owner:$o{i},name:$r{i}){{pullRequests(headRefName:$b{i},first:10,orderBy:{{field:CREATED_AT,direction:DESC}}){{nodes{{number}}}}}} "))
+        .collect();
+
+    let rows = heads
+        .iter()
+        .map(|(repo, branch)| {
+            let (owner, name) = repo.split_once('/').unwrap_or(("", repo));
+
+            vec![json!(owner), json!(name), json!(branch)]
+        })
+        .collect();
+
+    let data = graphql_rows(
+        &format!("query({}){{{}}}", params.join(","), reads.concat()),
+        &["o", "r", "b"],
+        rows,
+    )?;
+
+    Ok((0..heads.len())
+        .map(|i| {
+            nodes(&data[format!("b{i}").as_str()]["pullRequests"])
+                .filter_map(|node| node["number"].as_u64())
+                .collect()
+        })
         .collect())
 }
 

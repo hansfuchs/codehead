@@ -6,7 +6,13 @@ use super::{
 impl Merge {
     /// Background results in, due reads out (VISIBLE: the tab shows). True: a redraw is due.
     pub(crate) fn poll(&mut self, visible: bool) -> bool {
-        poll_merge(self, visible)
+        // a read on its way: its spinner moves
+        poll_merge(self, visible) || (visible && self.reading())
+    }
+
+    /// A read of the thread's PRs, or of the PR in view, is on its way.
+    pub(crate) fn reading(&self) -> bool {
+        self.assoc_busy || self.tab_ref().is_some_and(|tab| tab.reads.reading)
     }
 }
 
@@ -38,7 +44,9 @@ fn poll_merge(merge: &mut Merge, visible: bool) -> bool {
     if merge.thread
         && !merge.assoc_busy
         && merge.sources.is_some()
-        && merge.assoc_at.is_none_or(|read_at| read_at.elapsed() > ASSOC)
+        && merge
+            .assoc_at
+            .is_none_or(|read_at| read_at.elapsed() > gh::stretch(ASSOC))
     {
         merge.read_assoc();
     }
@@ -139,7 +147,12 @@ fn read_visible_request(merge: &mut Merge, dirty: bool) -> bool {
             every
         };
 
-        if !tab.reads.reading && tab.reads.read_at.is_none_or(|read_at| read_at.elapsed() > every) {
+        if !tab.reads.reading
+            && tab
+                .reads
+                .read_at
+                .is_none_or(|read_at| read_at.elapsed() > gh::stretch(every))
+        {
             merge.read(pr);
         }
     }

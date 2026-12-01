@@ -173,15 +173,81 @@ fn live_queries() {
         !pr.title.is_empty() && !pr.checks.is_empty() && !pr.threads.is_empty(),
         "{pr:?}"
     );
-    assert_ne!(listing(1).unwrap().items, [] as [crate::infra::gh::Item; 0]);
+    assert_ne!(listing(1, &|_| {}).unwrap().items, [] as [crate::infra::gh::Item; 0]);
     assert!(diff(&pr.pr, None).unwrap().starts_with("diff --git"));
     assert!(diff(&pr.pr, Some(&pr.commits[0].oid)).unwrap().contains("diff --git"));
     assert_ne!(labels("cli/cli").unwrap(), [] as [crate::infra::gh::Label; 0]);
 
-    let _ = for_branch("cli/cli", &pr.head).unwrap();
+    let _ = for_branches(&[("cli/cli".into(), pr.head.clone())]).unwrap();
 }
 
 #[test]
 fn quotes() {
     assert_eq!(quote("x", "a\n\nb"), "@x wrote:\n> a\n>\n> b\n\n");
+}
+
+#[test]
+fn the_list_reads_the_viewer_then_each_space() {
+    let found = searches("me", &["acme".to_string()], 2);
+    let read: Vec<(&str, usize, bool)> = found
+        .iter()
+        .map(|one| (one.text.as_str(), one.pages, one.involved))
+        .collect();
+
+    assert_eq!(
+        read,
+        [
+            ("author:@me is:pr sort:updated-desc", 2, true),
+            ("involves:@me is:pr sort:updated-desc", 1, true),
+            ("user:me is:pr is:open sort:updated-desc", 3, false),
+            ("user:me is:pr sort:updated-desc", 1, false),
+            ("user:acme is:pr is:open sort:updated-desc", 3, false),
+            ("user:acme is:pr sort:updated-desc", 1, false),
+        ]
+    );
+}
+
+#[test]
+fn a_failed_search_costs_only_its_own_prs() {
+    let item = |number: u64| Item {
+        pr: PrRef::new("a/b", number),
+        ..Item::default()
+    };
+    let found = searches("me", &[], 1);
+    let reads = vec![
+        Err("gh: HTTP 502".to_string()),
+        Ok(vec![item(1)]),
+        Ok(vec![item(1), item(2)]),
+        Err("gh: HTTP 504".to_string()),
+    ];
+
+    let (items, failed) = gather(&found, reads).unwrap();
+
+    assert_eq!(
+        items
+            .iter()
+            .map(|item| (item.pr.number, item.involved))
+            .collect::<Vec<_>>(),
+        [(1, true), (2, false)]
+    );
+    assert_eq!(failed, ["gh: HTTP 502", "gh: HTTP 504"]);
+}
+
+#[test]
+fn a_read_with_every_search_failed_is_an_error() {
+    let found: Vec<Search> = searches("me", &[], 1).into_iter().take(2).collect();
+    let reads = vec![
+        Err("gh: HTTP 502".to_string()),
+        Err("gh: 0 answer in 120 s".to_string()),
+    ];
+
+    assert_eq!(gather(&found, reads), Err("gh: HTTP 502".to_string()));
+}
+
+#[test]
+fn a_gateway_error_gets_a_2nd_try() {
+    assert!(transient("gh: HTTP 502: Bad Gateway"));
+    assert!(transient("HTTP 504"));
+    assert!(!transient("gh: HTTP 401: Bad credentials"));
+    assert!(!transient("Could not resolve to a Repository"));
 }

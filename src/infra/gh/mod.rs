@@ -505,13 +505,19 @@ mod tests;
 mod key;
 
 mod list;
+pub(crate) use list::{Listing, Part, Provider, absorb, search_prs};
 #[cfg(test)]
-use list::parse_items;
-pub(crate) use list::{Listing, Provider, absorb, listing};
+use list::{Search, gather, listing, parse_items, searches, transient};
+mod refresh;
+pub(crate) use refresh::{full_due, listing_from};
 mod parse;
 use parse::{nodes, parse_detail};
+mod quota;
+pub(crate) use quota::{stretch, warning};
 mod requests;
-pub(crate) use requests::{diff, exists, fetch, for_branch, in_dir, labels, quote, run, test_offline};
+pub(crate) use requests::{diff, exists, fetch, for_branches, in_dir, labels, quote, run, test_offline};
+mod watch;
+pub(crate) use watch::watch;
 
 pub(crate) type Pr = PullRequest;
 
