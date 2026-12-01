@@ -1,5 +1,5 @@
 ---
-caption: shared turns of the payd story, reused with `use`: 0 video of its own
+caption: shared turns of the acme story, reused with `use`: 0 video of its own
 ---
 
 # turns
@@ -124,7 +124,7 @@ Tests first. 1 test per row of the table, plus the 30 min cap at the boundary.
 
 ### write tests/webhook_retry.rs
 ```
-use payd::webhook::retry::{verdict, Backoff, Verdict};
+use acme::webhook::retry::{verdict, Backoff, Verdict};
 
 const B: Backoff = Backoff { base_ms: 1_000, factor: 4 };
 const MIN: u64 = 60_000;
@@ -208,7 +208,7 @@ pub fn verdict(status: u16, attempt: u32, waited_ms: u64, b: &Backoff) -> Verdic
 cargo test --test webhook_retry 2>&1 | tail -20
 ```
 ```
-   Compiling payd v0.14.2 (/home/dev/projects/payd)
+   Compiling acme v0.14.2 (/home/dev/projects/acme)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 6.81s
      Running tests/webhook_retry.rs (target/debug/deps/webhook_retry-3c1f9a0e7b2d4c11)
 
@@ -250,7 +250,7 @@ The cap compares the next delay alone. Attempt 6 waits 4096 s by itself, but 26 
 cargo test 2>&1 | grep -E '^test result|Running'
 ```
 ```
-     Running unittests src/main.rs (target/debug/deps/payd-5d0e2c1b9a774f30)
+     Running unittests src/main.rs (target/debug/deps/acme-5d0e2c1b9a774f30)
 test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
      Running tests/ledger_balance.rs (target/debug/deps/ledger_balance-0a6b1e93c2f84d57)
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
@@ -263,7 +263,7 @@ test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 cargo clippy --all-targets -- -D warnings 2>&1 | tail -2
 ```
 ```
-    Checking payd v0.14.2 (/home/dev/projects/payd)
+    Checking acme v0.14.2 (/home/dev/projects/acme)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.92s
 ```
 

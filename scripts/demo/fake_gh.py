@@ -3,7 +3,7 @@
 
 It answers the calls codehead's merge tab makes: the GraphQL queries of the list and of 1 pull
 request (`gh api graphql --input -`), the diff, the labels, and the edits (comment, label, review,
-merge), which it keeps in `$DEMO_STATE/gh.json`. The diff and the commits of acme/payd#212 come
+merge), which it keeps in `$DEMO_STATE/gh.json`. The diff and the commits of acme/acme#212 come
 from the demo repository's branch `fix/stop-the-410-retry-storm`. Every other call: exit 1.
 """
 
@@ -16,29 +16,29 @@ import time
 
 ME = "dev"
 ORGS = ["acme"]
-REPO = "/home/dev/projects/payd"
+REPO = "/home/dev/projects/acme"
 BRANCH = "fix/stop-the-410-retry-storm"
 NOW = int(time.time())
 STATE = os.path.join(os.environ.get("DEMO_STATE", "/tmp"), "gh.json")
 
 # number, repo, title, author, state, draft, head, review, age of the last activity (s), assignees, requested
 PRS = [
-    (212, "acme/payd", "fix(webhook): give up on 410, cap the total wait at 30 min", "dev", "OPEN", False, BRANCH, "APPROVED", 260, [], ["jonas"]),
-    (207, "acme/payd", "fix(refunds): round half-even per currency", "mira", "OPEN", False, "fix/refund-rounding", "REVIEW_REQUIRED", 2100, [], ["dev"]),
-    (209, "acme/payd", "feat(payout): weekly and monthly schedules", "dev", "OPEN", True, "feat/payout-schedules", "", 7500, [], []),
+    (212, "acme/acme", "fix(webhook): give up on 410, cap the total wait at 30 min", "dev", "OPEN", False, BRANCH, "APPROVED", 260, [], ["jonas"]),
+    (207, "acme/acme", "fix(refunds): round half-even per currency", "mira", "OPEN", False, "fix/refund-rounding", "REVIEW_REQUIRED", 2100, [], ["dev"]),
+    (209, "acme/acme", "feat(payout): weekly and monthly schedules", "dev", "OPEN", True, "feat/payout-schedules", "", 7500, [], []),
     (88, "acme/checkout-web", "feat(cart): show the refund state per line item", "jonas", "OPEN", False, "feat/refund-state", "CHANGES_REQUESTED", 11400, ["dev"], []),
     (41, "acme/ledger-export", "feat(export): 1 CSV per settlement day", "mira", "OPEN", False, "feat/csv-per-day", "APPROVED", 18600, [], []),
     (86, "acme/checkout-web", "chore(deps): vite 7.2", "renovate", "OPEN", False, "renovate/vite-7.x", "REVIEW_REQUIRED", 90000, [], []),
-    (204, "acme/payd", "chore: sqlx 0.8", "dev", "MERGED", False, "chore/sqlx-0.8", "APPROVED", 180000, [], []),
-    (198, "acme/payd", "feat(webhook): signed deliveries v2", "jonas", "MERGED", False, "feat/signed-v2", "APPROVED", 350000, [], []),
+    (204, "acme/acme", "chore: sqlx 0.8", "dev", "MERGED", False, "chore/sqlx-0.8", "APPROVED", 180000, [], []),
+    (198, "acme/acme", "feat(webhook): signed deliveries v2", "jonas", "MERGED", False, "feat/signed-v2", "APPROVED", 350000, [], []),
     (14, "dev/dotfiles", "fish: abbreviations for just", "dev", "OPEN", False, "fish-just", "", 520000, [], []),
     (39, "acme/ledger-export", "fix: the cutoff in the merchant time zone", "dev", "CLOSED", False, "fix/cutoff-tz", "", 700000, [], []),
 ]
-INVOLVED = {("acme/payd", 207), ("acme/checkout-web", 88)}
+INVOLVED = {("acme/acme", 207), ("acme/checkout-web", 88)}
 
 BODY = """## Why
 
-2026-11-03: a merchant removed its endpoint and answered 410 Gone. payd retried every delivery
+2026-11-03: a merchant removed its endpoint and answered 410 Gone. acme retried every delivery
 for 9 h: 41k requests, 22 min queue lag for all merchants.
 
 ## What
@@ -111,20 +111,20 @@ def git(*args):
 
 def comment(ident, author, body, age, **more):
     return {"id": f"C_{ident}", "databaseId": ident, "author": {"login": author}, "body": body,
-            "createdAt": iso(NOW - age) if age >= 0 else iso(-age), "url": f"https://github.com/acme/payd/pull/212#issuecomment-{ident}",
+            "createdAt": iso(NOW - age) if age >= 0 else iso(-age), "url": f"https://github.com/acme/acme/pull/212#issuecomment-{ident}",
             "viewerDidAuthor": author == ME, **more}
 
 
 def check(name, workflow, conclusion, secs, required=True, title=""):
     return {"__typename": "CheckRun", "name": name, "status": "COMPLETED", "conclusion": conclusion,
-            "detailsUrl": f"https://github.com/acme/payd/actions/runs/7712{len(name)}", "startedAt": iso(NOW - 3000),
+            "detailsUrl": f"https://github.com/acme/acme/actions/runs/7712{len(name)}", "startedAt": iso(NOW - 3000),
             "completedAt": iso(NOW - 3000 + secs), "isRequired": required, "title": title,
             "checkSuite": {"app": {"name": "GitHub Actions"}, "workflowRun": {"workflow": {"name": workflow}}}}
 
 
 def featured(state):
-    """acme/payd#212: the conversation, the checks, the commits of the demo repository's branch."""
-    key = key_of("acme/payd", 212)
+    """acme/acme#212: the conversation, the checks, the commits of the demo repository's branch."""
+    key = key_of("acme/acme", 212)
     commits = []
     for line in git("log", "--reverse", "--format=%H%x09%h%x09%s%x09%ct", f"origin/main..{BRANCH}").splitlines():
         oid, short, headline, date = line.split("\t")
@@ -143,7 +143,7 @@ def featured(state):
     labels = [name for name in ["bug", "webhooks"] + state["labels"].get(key, [])]
     merged = state["merged"].get(key)
     return {
-        "id": "PR_212", "number": 212, "title": PRS[0][2], "body": BODY, "url": "https://github.com/acme/payd/pull/212",
+        "id": "PR_212", "number": 212, "title": PRS[0][2], "body": BODY, "url": "https://github.com/acme/acme/pull/212",
         "state": "MERGED" if merged else "OPEN", "isDraft": False, "createdAt": iso(NOW - 6900), "mergedAt": iso(merged) if merged else None,
         "closedAt": iso(merged) if merged else None, "author": {"login": ME}, "baseRefName": "main", "headRefName": BRANCH,
         "headRefOid": commits[-1]["commit"]["oid"] if commits else "", "additions": added, "deletions": deleted, "changedFiles": files,
@@ -161,7 +161,7 @@ def featured(state):
             check("clippy", "ci", "SUCCESS", 71),
             check("migrations", "ci", "SUCCESS", 48, title="0009 applies on an empty schema"),
             check("deploy preview", "preview", "SKIPPED", 2, required=False),
-            {"__typename": "StatusContext", "context": "codecov/patch", "state": "SUCCESS", "targetUrl": "https://codecov.io/gh/acme/payd/pull/212",
+            {"__typename": "StatusContext", "context": "codecov/patch", "state": "SUCCESS", "targetUrl": "https://codecov.io/gh/acme/acme/pull/212",
              "description": "92.3 % of the diff hit", "isRequired": False},
         ]}}}}]},
     }
@@ -210,7 +210,7 @@ def graphql(state):
         sys.exit(0)
     if "headRefOid" not in query:
         return {"repository": {"pullRequest": {"number": row[0]}}}
-    detail = featured(state) if (repo, row[0]) == ("acme/payd", 212) else plain(row, state)
+    detail = featured(state) if (repo, row[0]) == ("acme/acme", 212) else plain(row, state)
     return {"viewer": {"login": ME}, "repository": {"viewerDefaultMergeMethod": "SQUASH", "autoMergeAllowed": True, "pullRequest": detail}}
 
 
@@ -227,7 +227,7 @@ def batched(query, variables, aliases, state):
             out[f"b{i}"] = {"pullRequests": {"nodes": nodes}}
             continue
         row = find(repo, variables.get(f"n{i}"))
-        detail = None if row is None else featured(state) if (repo, row[0]) == ("acme/payd", 212) else plain(row, state)
+        detail = None if row is None else featured(state) if (repo, row[0]) == ("acme/acme", 212) else plain(row, state)
         out[f"p{i}"] = {"pullRequest": detail} if detail else None
     return out
 
@@ -240,7 +240,7 @@ def pr(args, state):
     verb, number, repo = args[0], int(args[1]), flag(args, "-R")
     key = key_of(repo, number)
     if verb == "diff":
-        sys.stdout.write(git("diff", f"origin/main...{BRANCH}") if key == "acme/payd/212" else "")
+        sys.stdout.write(git("diff", f"origin/main...{BRANCH}") if key == "acme/acme/212" else "")
     elif verb == "comment":
         state["comments"].setdefault(key, []).append((sys.stdin.read().strip(), NOW))
     elif verb == "merge" and "--disable-auto" not in args:

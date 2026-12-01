@@ -14,7 +14,7 @@ record again.
 ## How it works
 
 1. `fixture.py` builds a demo world: a home folder with config, 5 agents, notes, the git
-   repository of `payd` (a payments service) with a remote, branches and a worktree, seeded
+   repository of `acme` (a payments service) with a remote, branches and a worktree, seeded
    threads, and fake harnesses on `PATH`.
 2. `record.py` runs codehead in a pseudo terminal inside a user + mount + pid namespace, with
    the world bind-mounted on `/home`: every path on screen reads `/home/dev/...`. It types

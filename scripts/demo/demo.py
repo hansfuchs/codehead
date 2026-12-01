@@ -42,7 +42,7 @@ def run(name: str, explore: bool = False):
     # frontmatter `sandbox: off`: the demo world is a namespace of its own, 0 nested OS sandbox starts
     # there. A recording whose checks must run turns it off (the agent picker shows `unsandboxed` then).
     config = {"sandbox": rec.meta["sandbox"]} if "sandbox" in rec.meta else None
-    # frontmatter `gh: 7c2e91`: a fake gh with the pull requests of the demo world; that thread owns acme/payd#212
+    # frontmatter `gh: 7c2e91`: a fake gh with the pull requests of the demo world; that thread owns acme/acme#212
     fixture.build(root, rec.script(), rec.threads(), config, rec.meta.get("gh", ""))
     # frontmatter `font: 26` (px): fewer, larger cells (default 17 px: about 190 columns)
     painter = Painter(Style(font_px=int(rec.meta.get("font", 17))))

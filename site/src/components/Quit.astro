@@ -1,0 +1,23 @@
+---
+/** codehead on a thread, then ctrl+c 2× (the 1st shows the toast "ctrl+c again: quit", as in
+ * codehead), then the shell that started it. 1 CSS loop of 8 s (`--loop`), 0 JS. The 2 presses
+ * stack: the 2nd lands 0.16 s after the 1st. Reduced motion: the open frame with both presses. */
+interface Props {
+  label?: string;
+}
+const { label = 'your terminal' } = Astro.props;
+---
+
+<figure class="quit tbox">
+  <div class="quit-view">
+    <pre class="term quit-shell" aria-hidden="true">~/acme <span class="d">$</span> codehead
+~/acme <span class="d">$</span> <i class="caret"></i></pre>
+    <img class="quit-app" src="/demo/core.png" width="1920" height="1080" alt="codehead, open on a thread: the thread list, 1 agent, the chat" loading="lazy" decoding="async" />
+    <p class="quit-toast" aria-hidden="true">ctrl+c again: quit</p>
+    <div class="quit-presses" aria-hidden="true">
+      <p class="quit-keys"><kbd>ctrl</kbd><kbd>c</kbd></p>
+      <p class="quit-keys again"><kbd>ctrl</kbd><kbd>c</kbd></p>
+    </div>
+  </div>
+  <figcaption class="tbox-name">{label}</figcaption>
+</figure>

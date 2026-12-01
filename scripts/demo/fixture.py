@@ -1,5 +1,5 @@
 """Demo world: a home folder with codehead's config, 5 agents, notes, a git repository of a
-payments service (`payd`), fake harnesses on PATH and seeded threads.
+payments service (`acme`), fake harnesses on PATH and seeded threads.
 
 The recording bind-mounts ROOT over /home (user + mount namespace), so every path on screen
 reads /home/dev/..., never the real home folder.
@@ -56,7 +56,7 @@ def write(path: Path, text: str, mode: int | None = None):
 # ------------------------------------------------------------------ repository
 FILES = {
     "Cargo.toml": """[package]
-name = "payd"
+name = "acme"
 version = "0.14.2"
 edition = "2024"
 
@@ -74,7 +74,7 @@ uuid = { version = "1", features = ["v7"] }
 [dev-dependencies]
 wiremock = "0.6"
 """,
-    "README.md": """# payd
+    "README.md": """# acme
 
 Payment intents, refunds and merchant webhooks for the Acme checkout.
 
@@ -144,7 +144,7 @@ pub fn verdict(status: u16, attempt: u32, b: &Backoff) -> Verdict {
     Verdict::Retry(b.base_ms * (b.factor as u64).pow(attempt))
 }
 """,
-    "src/webhook/sign.rs": "//! HMAC-SHA256 signature header: `Payd-Signature: t=..,v1=..`\n",
+    "src/webhook/sign.rs": "//! HMAC-SHA256 signature header: `Acme-Signature: t=..,v1=..`\n",
     "migrations/0006_webhook_endpoints.sql": "create table webhook_endpoints (id uuid primary key, merchant_id uuid not null, url text not null, disabled_at timestamptz);\n",
     "migrations/0007_webhook_attempts.sql": "create table webhook_attempts (id uuid primary key, delivery_id uuid not null, status int, created_at timestamptz not null default now());\n",
     "tests/webhook_retry.rs": "// retry policy tests\n",
@@ -205,7 +205,7 @@ NOTES = {
     "incidents/2026-11-03-webhook-storm.md": """# 2026-11-03: webhook retry storm
 
 - 14:02 merchant `m_7Qd2` removed its endpoint, answers 410 Gone
-- payd retried every delivery for 9 h: 41k requests, queue lag 22 min for all merchants
+- acme retried every delivery for 9 h: 41k requests, queue lag 22 min for all merchants
 - cause: `retry::verdict` retries every non-2xx status
 - follow-up: give up on 410, disable the endpoint, cap the total wait
 """,
@@ -220,7 +220,7 @@ def git(cwd: Path, *args: str, env=None):
 
 
 def build_repo(root: Path):
-    repo = root / "dev/projects/payd"
+    repo = root / "dev/projects/acme"
     if repo.exists():
         shutil.rmtree(repo)
     repo.mkdir(parents=True)
@@ -242,9 +242,9 @@ def build_repo(root: Path):
 SETUP = r"""
 set -e
 export GIT_AUTHOR_DATE="2026-11-18T09:12:00+01:00" GIT_COMMITTER_DATE="2026-11-18T09:12:00+01:00"
-cd /home/dev/projects/payd
-git init -q --bare /home/dev/.remotes/payd.git
-git remote add origin /home/dev/.remotes/payd.git
+cd /home/dev/projects/acme
+git init -q --bare /home/dev/.remotes/acme.git
+git remote add origin /home/dev/.remotes/acme.git
 git push -q -u origin main
 git branch fix/refund-rounding
 git push -q origin fix/refund-rounding
@@ -262,14 +262,14 @@ export GIT_AUTHOR_DATE="2026-11-18T09:31:00+01:00" GIT_COMMITTER_DATE="2026-11-1
 printf '%s' "$RETRY_V2" > src/webhook/retry.rs
 git commit -qam 'fix(webhook): no overflow on huge attempt counts'
 git switch -q main
-mkdir -p /home/dev/.local/share/codehead/worktrees/payd/feat
-git worktree add -q -b feat/payout-schedules /home/dev/.local/share/codehead/worktrees/payd/feat/payout-schedules main
-cd /home/dev/.local/share/codehead/worktrees/payd/feat/payout-schedules
+mkdir -p /home/dev/.local/share/codehead/worktrees/acme/feat
+git worktree add -q -b feat/payout-schedules /home/dev/.local/share/codehead/worktrees/acme/feat/payout-schedules main
+cd /home/dev/.local/share/codehead/worktrees/acme/feat/payout-schedules
 mkdir -p src/payout && printf 'pub enum Schedule { Daily, Weekly(Weekday), Monthly(u8) }\n' > src/payout/schedule.rs
 git add -A && git commit -qm 'feat(payout): weekly and monthly schedules'
 printf '// cutoff: 00:00 in the merchant time zone\n' >> src/payout/schedule.rs
 # the main checkout on the fix branch: the changes view shows its diff against origin/main
-cd /home/dev/projects/payd
+cd /home/dev/projects/acme
 git switch -q fix/stop-the-410-retry-storm
 """
 
@@ -325,7 +325,7 @@ def setup_git(root: Path):
                GIT_AUTHOR_NAME="Dev", GIT_AUTHOR_EMAIL="dev@acme.test", GIT_COMMITTER_NAME="Dev", GIT_COMMITTER_EMAIL="dev@acme.test")
     subprocess.run(["unshare", "-rm", "/bin/sh", "-c", f"mount --bind {root} /home && {SETUP}"], check=True, env=env,
                    capture_output=True)
-    out = subprocess.run(["unshare", "-rm", "/bin/sh", "-c", f"mount --bind {root} /home && cd {H}/projects/payd && git log --format=%h -2 fix/stop-the-410-retry-storm"],
+    out = subprocess.run(["unshare", "-rm", "/bin/sh", "-c", f"mount --bind {root} /home && cd {H}/projects/acme && git log --format=%h -2 fix/stop-the-410-retry-storm"],
                          capture_output=True, text=True, env=env).stdout.split()
     return {"{{overflow}}": out[0], "{{fix}}": out[1]}
 
@@ -333,7 +333,7 @@ def setup_git(root: Path):
 # ------------------------------------------------------------------ home folder
 def build(root: Path, script: dict, threads: list | None = None, config: dict | None = None, gh: str = ""):
     """A fresh demo world under ROOT (mounted on /home). SCRIPT: the fake harness turns. GH: the id of
-    the seeded thread that owns acme/payd#212; the world then has a `gh` (fake_gh.py) that is logged in."""
+    the seeded thread that owns acme/acme#212; the world then has a `gh` (fake_gh.py) that is logged in."""
     if root.exists():
         subprocess.run(["chmod", "-R", "u+w", str(root)], check=False)
         shutil.rmtree(root)
@@ -357,7 +357,7 @@ def build(root: Path, script: dict, threads: list | None = None, config: dict | 
     cfg.update(config or {})
     lines = [f"{k} = {json.dumps(v)}" for k, v in cfg.items() if not isinstance(v, dict)]
     # the default scheme: ember (burnt orange on dark brown), as codehead.sh
-    lines += ["", "[colors]", 'scheme = "ember"', "", "[aliases]", f'"payd:notes" = "{H}/notes/"']
+    lines += ["", "[colors]", 'scheme = "ember"', "", "[aliases]", f'"acme:notes" = "{H}/notes/"']
     write(home / ".config/codehead.toml", "\n".join(lines) + "\n")
 
     for name, a in AGENTS.items():
@@ -381,9 +381,9 @@ def build(root: Path, script: dict, threads: list | None = None, config: dict | 
     if gh:
         write(bin_ / "gh", (HERE / "fake_gh.py").read_text(), 0o755)
         # the merge tab's list shows a PR's thread from this file
-        write(home / ".local/share/codehead/prs/threads.json", json.dumps({gh: ["acme/payd/212"]}))
+        write(home / ".local/share/codehead/prs/threads.json", json.dumps({gh: ["acme/acme/212"]}))
         # codehead reads a checkout's GitHub repo from its remotes: `origin` stays the local one (pushes work)
-        git(home / "projects/payd", "remote", "add", "github", "git@github.com:acme/payd.git")
+        git(home / "projects/acme", "remote", "add", "github", "git@github.com:acme/acme.git")
 
     demo = home / ".demo"
     (demo / "state").mkdir(parents=True)
@@ -391,9 +391,9 @@ def build(root: Path, script: dict, threads: list | None = None, config: dict | 
 
     # a recent Claude Code session (threads tab: sessions to continue)
     sid = str(uuid.uuid4())
-    proj = home / ".claude/projects/-home-dev-projects-payd"
+    proj = home / ".claude/projects/-home-dev-projects-acme"
     tr = [
-        {"type": "user", "cwd": f"{H}/projects/payd", "gitBranch": "main", "message": {"role": "user", "content": "why does the refund test flake on CI?"}},
+        {"type": "user", "cwd": f"{H}/projects/acme", "gitBranch": "main", "message": {"role": "user", "content": "why does the refund test flake on CI?"}},
         {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "The flake comes from `Utc::now()` in `refunds.rs:88`: 2 calls 1 ms apart round to different cents windows. Fix: pass 1 clock into the refund builder."}]}},
         {"type": "ai-title", "aiTitle": "Refund test flakes on CI"},
     ]
@@ -413,7 +413,7 @@ def seed_thread(home: Path, t: dict):
     now = int(time.time() * 1000)
     created = now - int(t.get("age", 3600) * 1000)
     d = home / ".local/share/codehead/threads" / t["id"]
-    rec = {"id": t["id"], "title": t["title"], "task": t.get("task", t["title"]), "dir": f"{H}/projects/payd",
+    rec = {"id": t["id"], "title": t["title"], "task": t.get("task", t["title"]), "dir": f"{H}/projects/acme",
            "state": t.get("state", "open"), "created": created, "updated": created + int(t.get("span", 600) * 1000),
            "agents": t["agents"], "sessions": {}}
     for k in ("branch", "worktree"):
@@ -450,7 +450,7 @@ def env(root: Path) -> dict:
     }
 
 
-def argv(root: Path, cmd: str, cwd: str = f"{H}/projects/payd") -> list[str]:
+def argv(root: Path, cmd: str, cwd: str = f"{H}/projects/acme") -> list[str]:
     """Run CMD in the demo world: a user + mount + pid namespace with ROOT on /home."""
     inner = f"mount --bind {root} /home && cd {cwd} && exec {cmd}"
     # --mount-proc: a /proc of the new pid namespace. With the host's /proc, codehead's bwrap

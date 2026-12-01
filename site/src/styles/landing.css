@@ -11,10 +11,6 @@
   line-height: 1.6;
   letter-spacing: 0;
 }
-.tui {
-  /* the text size of every frame of a recording on the page: 1 zoom level for all of them */
-  --shot: clamp(11px, 1.136vw, 14px);
-}
 .content.tui {
   max-width: 1232px;
   margin: 0 auto;
@@ -498,32 +494,6 @@ ascii-monolith .monolith-keys {
   margin-top: 0;
 }
 
-/* ---------- a frame of a recording, in a box ---------- */
-.tbox.shot {
-  width: fit-content;
-  max-width: 100%;
-}
-.shot a {
-  display: block;
-
-  /* room for the label on the border: it covers 0 rows of the frame */
-  padding-bottom: 12px;
-
-  /* a frame wider than the screen keeps its text size: it scrolls sideways */
-  overflow-x: auto;
-  scrollbar-width: none;
-  line-height: 0;
-  cursor: zoom-in;
-}
-.shot img {
-  display: block;
-
-  /* --px: the frame's pixels, --font: its font size in pixels (pages/index.astro `sized`) */
-  width: calc(var(--px) * var(--shot) / var(--font));
-  max-width: none;
-  height: auto;
-}
-
 /* ---------- a box in a box: a stage with a dithered painting (public/stages, --cloud), the product's box on it ---------- */
 .stage {
   position: relative;
@@ -664,23 +634,6 @@ ascii-monolith .monolith-keys {
   }
 }
 
-/* ---------- 2 small frames, each with its own heading and text ---------- */
-.duo {
-  display: grid;
-  gap: 112px;
-}
-.duo article {
-  min-width: 0;
-}
-.duo .sec-head {
-  margin-bottom: 32px;
-}
-
-/* ---------- 1 frame in 2 crops, each at its own width ---------- */
-.crops {
-  align-items: start;
-}
-
 /* ---------- steps side by side: number + name, 1 sentence, its box; the rows line up across the steps ---------- */
 .steps {
   display: grid;
@@ -717,6 +670,39 @@ ascii-monolith .monolith-keys {
 .step-text p:last-child {
   margin: 0;
 }
+/* ---------- the chat's cards: the checks' cards + the agents' colors (src/domain/palette.rs), keys, the frame's link ---------- */
+.talk .eva {
+  color: #b8a6ff;
+}
+.talk .hal {
+  color: #a0d0f0;
+}
+.talk .enoch {
+  color: #a2c494;
+}
+.talk .pick {
+  padding: 0 1ch;
+  background: var(--accent);
+  color: var(--paper);
+}
+.talk li,
+.talk .step-text {
+  display: flex;
+  flex-direction: column;
+}
+.talk .step-text {
+  flex: 1;
+}
+.talk .step-tag {
+  align-self: flex-start;
+}
+.talk .hints.kbds {
+  margin-top: 20px;
+}
+.talk .hints:last-child {
+  margin: auto 0 0;
+  padding-top: 16px;
+}
 @media (min-width: 900px) {
   .steps {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -735,43 +721,9 @@ ascii-monolith .monolith-keys {
   .boxes.two {
     grid-template-columns: 1fr 1fr;
   }
-  .cells {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .cells li + li {
-    border-top: 0;
-    border-left: 1px solid var(--line);
-  }
-  /* the frame left at its own width, the text beside it */
-  .duo article {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0 48px;
-  }
-  .duo .shot {
-    grid-area: 1 / 1 / 3 / 2;
-    align-self: center;
-  }
-  .duo .sec-head {
-    grid-area: 1 / 2;
-    align-self: end;
-    margin-bottom: 0;
-  }
-  .duo .hints {
-    grid-area: 2 / 2;
-    align-self: start;
-    margin-top: 28px;
-  }
   .pair {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     align-items: center;
-  }
-}
-
-@media (min-width: 960px) {
-  .boxes.crops {
-    grid-template-columns: auto auto;
-    justify-content: space-between;
   }
 }
 
@@ -797,80 +749,6 @@ ascii-monolith .monolith-keys {
 .core-hero h1 {
   max-width: 22ch;
   margin-top: 8px;
-}
-
-/* ---------- cells in 1 row: a name, 1 sentence, the setting at the cell's foot ---------- */
-.cells {
-  display: grid;
-  margin: 40px 0 0;
-  padding: 0;
-  border: 1px solid var(--line);
-  list-style: none;
-  color: var(--soft);
-}
-.cells li {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding: 28px 3ch;
-}
-.cells li + li {
-  border-top: 1px solid var(--line);
-}
-.cell-name {
-  color: var(--ink);
-}
-.cell-foot {
-  margin-top: auto !important;
-  padding-top: 28px;
-  color: var(--accent);
-  font-size: 14px;
-}
-
-/* ---------- lists in a box: agents, tools ---------- */
-.tbox.list {
-  padding: 20px 2ch 24px;
-}
-.list-group + .list-group {
-  margin-top: 14px;
-}
-.list-head {
-  color: var(--ink);
-  font-weight: 700;
-}
-.tbox.list ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1ch;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--soft);
-}
-.list-group li + li::before {
-  content: '·';
-  margin-right: 1ch;
-}
-.tbox.list ul.tools {
-  display: grid;
-  gap: 6px;
-}
-.tools li {
-  display: grid;
-  grid-template-columns: 10ch 12ch minmax(0, 1fr);
-  gap: 0 1ch;
-}
-.tool-keys {
-  color: var(--soft);
-}
-.tool-name {
-  color: var(--ink);
-}
-.tbox.list .note {
-  margin-top: 14px;
-  color: var(--soft);
-  font-size: 14px;
 }
 
 /* ---------- faq: folded rows, like a tool call in the stream ---------- */
@@ -906,16 +784,96 @@ ascii-monolith .monolith-keys {
   color: var(--soft);
 }
 
-/* ---------- install: the prompt, then what the installer prints ---------- */
-.cta .prompt {
-  max-width: 62ch;
-  margin-bottom: 36px;
+/* ---------- the final call: the prompt, then what the installer prints, on a painting ---------- */
+.closer {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(56px, 9vw, 128px) var(--gutter) 0;
+  border: 1px solid var(--line);
+  text-align: center;
 }
-.cta .sec-text {
-  max-width: 62ch;
+
+/* the painting fades into the paper toward the text */
+.closer::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  height: calc(300px + clamp(48px, 7vw, 88px));
+  background: var(--cloud) center bottom / cover;
+  opacity: 0.7;
+  mask-image: linear-gradient(to bottom, transparent 20%, #000 80%);
 }
-.cta .tbox {
-  max-width: 62ch;
+.closer h2 {
+  margin: 16px 0 0;
+  font-size: clamp(25px, 5.6vw, 72px);
+  line-height: 1.02;
+  text-transform: uppercase;
+}
+.tui .closer-lead {
+  max-width: 52ch;
+  margin: 24px auto 32px;
+  color: var(--soft);
+}
+.closer .install-row {
+  margin: 0 auto;
+  background: var(--paper);
+  text-align: left;
+}
+.closer .hints {
+  justify-content: center;
+  margin-top: 16px;
+}
+.closer-rise {
+  width: min(100%, 72ch);
+  margin: clamp(48px, 7vw, 88px) auto 0;
+  border-bottom: 0;
+  background: var(--paper);
+  text-align: left;
+}
+.closer-rise .term {
+  padding: 28px 3ch 36px;
+}
+.caret {
+  display: inline-block;
+  width: 1ch;
+  height: 1.1em;
+  margin-left: 1ch;
+  background: var(--accent);
+  vertical-align: text-bottom;
+  animation: caret-blink 1.1s steps(1) infinite;
+}
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .typed .line {
+    opacity: 0;
+  }
+  .typed.play .line {
+    animation: line-show 0.01s linear forwards;
+    animation-delay: calc(var(--at) * 0.4s + 0.3s);
+  }
+}
+@keyframes line-show {
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .caret {
+    animation: none;
+  }
+}
+@media (max-width: 734px) {
+  .closer-rise .term {
+    padding: 22px 2ch 28px;
+    font-size: 12px;
+  }
 }
 
 /* ---------- the key row at the page's end ---------- */
@@ -1022,12 +980,6 @@ ascii-monolith .monolith-keys {
   .tbox-time {
     right: 1ch;
   }
-  .tools li {
-    grid-template-columns: 11ch minmax(0, 1fr);
-  }
-  .tools li + li {
-    margin-top: 8px;
-  }
 
   /* a wrapped row never starts with the dot: the dot ends the item before it */
   .hints:not(.kbds) span + span::before,
@@ -1048,10 +1000,6 @@ ascii-monolith .monolith-keys {
   }
   .step-text {
     padding: 20px 2ch 24px;
-  }
-  .tool-body {
-    grid-column: 1 / -1;
-    color: var(--soft);
   }
 
   /* the phone's crop of the frame has other coordinates: the names stay, the boxes go */

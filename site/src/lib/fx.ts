@@ -4,7 +4,7 @@
  * - `<dither-glow>`: static elliptic glow in 2×2 px Bayer cells
  * - `[data-life]`: Game of Life cells behind the element while it has `aria-busy="true"`
  * - `<ascii-monolith>`: the mascot, a monolith ray marched in braille, its eyes live (src/lib/monolith.ts)
- * - `<crew-stage>`, `<crew-strip>`: the agent avatars and a scripted thread (src/lib/crew.ts)
+ * - `<crew-stage>`, `<crew-strip>`, `<crew-work>`: the agent avatars and a scripted thread (src/lib/crew.ts)
  */
 import { initDitherSpotlights } from './dither-spotlight.ts';
 import { defineDitherGlow } from './dither-glow.ts';

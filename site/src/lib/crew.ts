@@ -7,6 +7,8 @@
  * - `<crew-stage src="/crew.json">`: 4 agent cards (avatar, name, harness, status), a `send`
  *   arrow between 2 cards, the last lines of the thread
  * - `<crew-strip src="/crew.json">`: the header cell: the avatars, small, and 1 status line
+ * - `<crew-work src="/crew.json">`: 3 agents at work, each with the tool call it runs: 0 script,
+ *   they never stop
  *
  * Reduced motion: every agent idle, 0 animation.
  */
@@ -298,7 +300,66 @@ class CrewStrip extends CrewBase {
   }
 }
 
+/** CSS px between 2 dots of the avatars at work. */
+const WORK_PITCH = 6;
+
+/** Seconds 1 tool call stays on its line. */
+const CALL_TIME = 2.6;
+
+/** The agents at work (indexes into AGENTS) and the tool calls each runs in turn. */
+const WORK: { agent: number; calls: string[] }[] = [
+  { agent: 0, calls: ['▸ edit retry.rs', '▸ run the retry tests', '▸ read sender.rs', '▸ edit sender.rs'] },
+  { agent: 1, calls: ['▸ show commit 4ff478f', '▸ grep attempt', '▸ read retry.rs'] },
+  { agent: 3, calls: ['▸ read 0009_endpoint_disabled.sql', '▸ run the migration', '▸ edit schema.rs', '▸ cargo test'] },
+];
+
+/** The background: 3 agents, each avatar in its working frames, its tool calls 1 after the other. */
+class CrewWork extends CrewBase {
+  #rows: { face: HTMLCanvasElement; call: HTMLElement }[] = [];
+  #dot = 3;
+
+  protected build() {
+    const d = this.d!;
+    const ratio = window.devicePixelRatio || 1;
+    this.#dot = Math.max(1, Math.round(WORK_PITCH * ratio * 0.5));
+    WORK.forEach(({ agent }) => {
+      const ag = AGENTS[agent]!;
+      const row = document.createElement('div');
+      row.className = 'work-agent';
+      row.style.setProperty('--agent', ag.color);
+      const face = document.createElement('canvas');
+      face.width = d.w * 2 * this.#dot * 2;
+      face.height = d.h * 4 * this.#dot * 2;
+      face.style.width = `${face.width / ratio}px`;
+      face.style.height = `${face.height / ratio}px`;
+      face.setAttribute('aria-hidden', 'true');
+      const text = document.createElement('p');
+      text.innerHTML = `<b>${ag.name}</b><span class="work-status">working…</span>`;
+      const call = document.createElement('span');
+      call.className = 'work-call truncate';
+      text.append(call);
+      row.append(face, text);
+      this.append(row);
+      this.#rows.push({ face, call });
+    });
+  }
+
+  protected draw(t: number) {
+    const d = this.d!;
+    this.#rows.forEach(({ face, call }, i) => {
+      const { agent, calls } = WORK[i]!;
+      const frames = d.avatars[agent]!.status.working;
+      // each agent on its own phase: 3 avatars in step read as 1 animation
+      const own = t + i * 1.3;
+      dots(face, frames[Math.floor(own * d.fps) % frames.length]!, this.#dot);
+      const now = calls[Math.floor(own / CALL_TIME) % calls.length]!;
+      if (call.textContent !== now) call.textContent = now;
+    });
+  }
+}
+
 export function defineCrew(): void {
+  if (!customElements.get('crew-work')) customElements.define('crew-work', CrewWork);
   if (!customElements.get('crew-stage')) customElements.define('crew-stage', CrewStage);
   if (!customElements.get('crew-strip')) customElements.define('crew-strip', CrewStrip);
 }

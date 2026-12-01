@@ -70,7 +70,7 @@ comes from the state of the checkout, see `fixture.py`).
 | `### fail` | the error the turn ends with (`You've hit your limit …`: a usage limit) |
 | `### sleep 2` | |
 
-Paths are relative to the repository `/home/dev/projects/payd`. `{{fix}}` and `{{overflow}}`
+Paths are relative to the repository `/home/dev/projects/acme`. `{{fix}}` and `{{overflow}}`
 become the hashes of the 2 commits on `fix/stop-the-410-retry-storm`.
 
 ## Keys

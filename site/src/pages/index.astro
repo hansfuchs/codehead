@@ -7,8 +7,12 @@ import Base from '../layouts/Base.astro';
 import Demo from '../components/Demo.astro';
 import Tabs from '../components/Tabs.astro';
 import Install from '../components/Install.astro';
+import Closer from '../components/Closer.astro';
+import Core from '../components/Core.astro';
+import Remote from '../components/Remote.astro';
 import Views from '../components/Views.astro';
 import '../styles/landing.css';
+import '../styles/core-remote.css';
 
 const DRAFT = false;
 const repo = 'https://github.com/hansfuchs/codehead';
@@ -20,27 +24,6 @@ const lead =
 
 /** Per hint: the keys (1 box per key, split at spaces), what they do. */
 type Keys = [string, string][];
-
-interface Feature {
-  id: string;
-  /** The TUI view the frame shows: the label on the box. */
-  view: string;
-  title: string;
-  body: string;
-  keys: Keys;
-  /** public/shots/<shot>.webp: a frame of a recording, cropped, 0 redrawn pixels. */
-  shot: string;
-  width: number;
-  height: number;
-  alt: string;
-}
-
-/** Font size of the chat recordings in frame pixels (scripts/demo/recordings/<name>.md `font`): the page shows
- * their frames at 1 text size, so a frame's width on the page is its pixels × the page's size / its font. */
-const fonts = { chat: 24 };
-
-/** The custom properties that give a frame of WIDTH pixels its size on the page (landing.css `.shot img`). */
-const sized = (width: number, font: number) => `--px:${width};--font:${font}`;
 
 /** The 2 views that take a branch from the diff to the merge, 1 whole frame each (0 chat in the 1st:
  * scripts/demo/recordings/loop.md crops it). */
@@ -65,40 +48,62 @@ const views = [
   },
 ];
 
-/** 2 small frames side by side. */
-const pair: Feature[] = [
+/** The chat in 3 cards, built like the checks: what happens, 1 sentence, the rows the chat shows
+ * (the text of the recordings scripts/demo/recordings/ask.md, handoff.md, crew.md, shortened), its
+ * keys, and the frame of the recording the rows are from (public/shots/<shot>.webp). */
+const chat: { tag: string; name: string; body: string; box: string; term: string; keys: Keys; shot: string; cloud: string; alt: string; warn?: boolean }[] = [
   {
-    id: 'ask',
-    view: 'chat · questions',
-    title: 'Agents ask before they guess',
+    tag: 'questions',
+    name: 'agents ask before they guess',
     body: 'A question opens in the stream with its options. Pick with 1 key.',
-    keys: [['1-9', 'pick'], ['enter', 'answer'], ['tab', 'prompt']],
+    box: 'DMON asks',
+    warn: true,
+    term: `<span class="d">[Key] · Rollout · 1/2</span>
+Which partition key?
+
+<span class="a">▌1. created_at, monthly</span>
+ 2. created_at, weekly
+ 3. delivery_id, hash ×16
+<span class="d"> 4. Other: type an answer</span>`,
+    keys: [['1-9', 'pick'], ['enter', 'answer']],
     shot: 'ask',
-    width: 1180,
-    height: 580,
+    cloud: 'merge-1',
     alt: 'an agent asks which partition key to use, with 3 options and a free answer',
   },
   {
-    id: 'handoff',
-    view: 'chat · usage limit',
-    title: 'A usage limit hands the thread to the next agent',
+    tag: 'usage limit',
+    name: 'a limit hands the thread on',
     body: '<code>@name</code> → replace puts an agent on another harness in its place.',
-    keys: [['@', 'agents'], ['← →', 'add / replace'], ['ctrl+enter', 'send']],
+    box: 'agents',
+    term: `<span class="e">●</span> <span class="eva">EVA</span> <span class="e">You've hit your limit</span>
+<span class="d">  resets 18:00</span>
+
+<span class="d">›</span> @en
+  <span class="enoch">ENOCH</span> <span class="d">opencode · kimi-k2</span>
+  <span class="d">‹ add</span> <span class="pick">replace</span> <span class="d">›  @EVA</span>`,
+    keys: [['@', 'agents'], ['← →', 'add / replace']],
     shot: 'handoff',
-    width: 1180,
-    height: 525,
+    cloud: 'review-1',
     alt: 'an agent hits its usage limit; the owner types @en and picks an agent on OpenCode to replace it',
   },
-];
+  {
+    tag: 'crew',
+    name: 'agents review each other',
+    body: 'Named agents on different harnesses share a thread and message each other.',
+    box: 'EVA → HAL',
+    term: `<span class="eva">EVA</span> <span class="d">→ HAL</span>
+Fixed in 62121f2. The test
+for attempt 40 passes.
 
-/** The crew frame in 2 crops: who is on the thread, what they said. */
-const crew = {
-  keys: [['@', 'another agent'], ['ctrl+q', 'agents'], ['esc', 'interrupt']] as Keys,
-  crops: [
-    { shot: 'crew-agents', name: 'agents · tokens', width: 734, height: 544, alt: 'the agents EVA on Claude Code and HAL on Codex, and the tokens box with the plan windows and the context of each' },
-    { shot: 'crew-chat', name: 'chat', width: 1176, height: 576, alt: 'EVA reports a fix to HAL; HAL reads the commit, approves it and sets the thread to done' },
-  ],
-};
+<span class="hal">HAL</span>
+LGTM on 62121f2. Approved.
+<span class="s">●</span> <span class="hal">HAL</span> <span class="s">done · approved</span>`,
+    keys: [['@', 'another agent'], ['esc', 'interrupt']],
+    shot: 'crew',
+    cloud: 'checks-2',
+    alt: 'EVA reports a fix to HAL; HAL reads the commit, approves it and sets the thread to done',
+  },
+];
 
 /** The checks in 3 steps, 1 scenario: who acts, 1 sentence, the text codehead shows (example values). */
 const steps: { name: string; body: string; box: string; term: string; warn?: boolean }[] = [
@@ -133,30 +138,6 @@ bench    <span class="e">✗</span> binary_size <span class="e">+9.3 %</span>`,
 
 <span class="w">y</span>  ship anyway, on record`,
   },
-];
-
-/** Where a thread's agents run: the `sandbox` setting, what it names, 1 sentence. The provider scripts
- * are untested starting points (docs/providers/README.md). */
-const devices: { name: string; setting: string; body: string }[] = [
-  { name: 'a machine you own', setting: 'sandbox = "ssh:mac-mini"', body: 'Each host of your SSH config: a Mac mini, a workstation, a server.' },
-  { name: 'a cloud box', setting: 'sandbox = "provider:e2b"', body: 'Your own script boots the box. codehead holds 0 provider account.' },
-  { name: 'your keys stay here', setting: 'git push · gh', body: 'Push, fetch and <code>gh</code> run on this machine. The box holds 0 forge token.' },
-];
-
-/** Harnesses on the landing page: coding agents only (the docs table holds all 13). */
-const harnesses: [string, string[]][] = [
-  ['in daily use', ['Claude Code']],
-  ['wired · codex app-server', ['Codex']],
-  ['wired · agent client protocol', ['OpenCode', 'Goose', 'Cursor', 'Pi', 'Oh My Pi', 'Devin', 'Grok Build', 'Kimi Code', 'Amp']],
-];
-
-/** The tools codehead drives: key, tool, what it does there. */
-const tools: [string, string, string][] = [
-  ['!', 'fzf', 'Shell mode in the thread. The history search runs on fzf when it is installed.'],
-  ['menu', 'yazi', 'The file browser, full screen on the thread’s worktree.'],
-  ['e', 'your editor', 'Opens the file at the line you are reviewing: Zed, VS Code, Cursor, a JetBrains IDE or <code>$EDITOR</code>.'],
-  ['ctrl+.', 'gh', 'Push, open the pull request, watch the checks, merge.'],
-  ['s a z', 'git', 'Stage selected lines or hunks, stash lines out of the worktree.'],
 ];
 
 const faq: [string, string][] = [
@@ -246,50 +227,6 @@ const jsonld = {
       </div>
     </section>
 
-    <section class="duo">
-      {
-        pair.map(({ id, view, title, body, keys, shot, width, height, alt }) => (
-          <article aria-labelledby={id}>
-            <header class="sec-head">
-              <p class="status"><i aria-hidden="true">●</i> {view}</p>
-              <h2 id={id}>{title}</h2>
-              <p class="sub" set:html={body} />
-            </header>
-            <figure class="tbox shot">
-              <a href={`/shots/${shot}.webp`} aria-label={`${alt}: full size`}>
-                <img src={`/shots/${shot}.webp`} width={width} height={height} style={sized(width, fonts.chat)} alt={alt} loading="lazy" decoding="async" />
-              </a>
-              <figcaption class="tbox-name">{view}</figcaption>
-            </figure>
-            <p class="hints kbds">{keys.map(([key, name]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {name}</span>)}</p>
-          </article>
-        ))
-      }
-    </section>
-
-    <section class="feature" aria-labelledby="crew">
-      <header class="sec-head">
-        <div>
-          <p class="status"><i aria-hidden="true">●</i> chat · crew</p>
-          <h2 id="crew">Agents review each other in 1 thread</h2>
-          <p class="sub">Named agents on different harnesses share a thread and message each other.</p>
-        </div>
-      </header>
-      <div class="boxes crops">
-        {
-          crew.crops.map(({ shot, name, width, height, alt }) => (
-            <figure class="tbox shot">
-              <a href="/shots/crew.webp" aria-label={`${alt}: the full frame`}>
-                <img src={`/shots/${shot}.webp`} width={width} height={height} style={sized(width, fonts.chat)} alt={alt} loading="lazy" decoding="async" />
-              </a>
-              <figcaption class="tbox-name">{name}</figcaption>
-            </figure>
-          ))
-        }
-      </div>
-      <p class="hints kbds">{crew.keys.map(([key, name]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {name}</span>)}</p>
-    </section>
-
     <section class="split" aria-labelledby="checks">
       <header class="sec-head">
         <div>
@@ -321,109 +258,42 @@ const jsonld = {
       </div>
     </section>
 
-    <section class="split" aria-labelledby="core">
+    <section class="split" aria-labelledby="chat">
       <header class="sec-head">
         <div>
-          <p class="status"><i aria-hidden="true">●</i> core · the thread host</p>
-          <h2 id="core">Agents keep working when you close codehead</h2>
-          <p class="sub">Each thread runs in its own detached process. A thread is 2 plain files.</p>
+          <p class="status"><i aria-hidden="true">●</i> chat</p>
+          <h2 id="chat">Agents ask, hand over and review each other</h2>
         </div>
       </header>
-      <div class="boxes two">
-        <figure class="tbox">
-<pre class="term">codehead               <span class="d">the screens</span>
-codehead host 6a1f3c   <span class="d">1 per thread, detached</span>
-  claude -p            <span class="d">EVA’s session</span>
-  codex app-server     <span class="d">HAL’s session</span>
-codehead mcp           <span class="d">send · agents · thread</span></pre>
-          <figcaption class="tbox-name">processes</figcaption>
-        </figure>
-        <figure class="tbox">
-<pre class="term"><span class="d">~/.local/share/codehead/threads/6a1f3c/</span>
-  thread.json    <span class="d">title, branch, agents, state</span>
-  events.jsonl   <span class="d">1 JSON event per line,</span>
-                 <span class="d">append only</span></pre>
-          <figcaption class="tbox-name">records</figcaption>
-        </figure>
-      </div>
-      <div class="sec-text">
-        <p class="hints"><span><a href="/core/">the core, in detail →</a></span></p>
-      </div>
-    </section>
-
-    <section class="split" aria-labelledby="devices">
-      <header class="sec-head">
-        <div>
-          <p class="status"><i aria-hidden="true">●</i> remote</p>
-          <h2 id="devices">1 codehead, agents on your other machines</h2>
-          <p class="sub">A thread’s agents run on a box you reach over SSH. You read, review and merge on the machine in front of you.</p>
-        </div>
-      </header>
-      <figure class="tbox">
-<pre class="term"><span class="a">work laptop</span>                        <span class="d">the screens, your keys, git + gh</span>
-  codehead
-  codehead host  6a1f3c            <span class="d">a thread on this machine</span>
-  codehead relay 9d02be  ─ ssh ─▶  <span class="a">mac-mini</span>   codehead host 9d02be   <span class="d">claude -p</span>
-  codehead relay c41a7e  ─ ssh ─▶  <span class="a">e2b box</span>    codehead host c41a7e   <span class="d">codex app-server</span></pre>
-        <figcaption class="tbox-name">processes · 3 threads, 3 machines</figcaption>
-      </figure>
-      <ul class="cells">
+      <ol class="steps talk">
         {
-          devices.map(({ name, setting, body }) => (
+          chat.map(({ tag, name, body, box, term, keys, shot, cloud, alt, warn }) => (
             <li>
-              <p class="cell-name">{name}</p>
-              <p set:html={body} />
-              <p class="cell-foot">{setting}</p>
+              <div class="stage" style={`--cloud:url(/stages/${cloud}.webp)`}>
+                <figure class={warn ? 'tbox warn' : 'tbox'}>
+                  <pre class="term" set:html={term} />
+                  <figcaption class="tbox-name">{box}</figcaption>
+                </figure>
+              </div>
+              <div class="step-text">
+                <p class="step-tag">{tag}</p>
+                <h3>{name}</h3>
+                <p set:html={body} />
+                <p class="hints kbds">{keys.map(([key, label]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {label}</span>)}</p>
+                <p class="hints"><span><a href={`/shots/${shot}.webp`} aria-label={`${alt}: the frame of the recording`}>the recorded frame →</a></span></p>
+              </div>
             </li>
           ))
         }
-      </ul>
+      </ol>
       <div class="sec-text">
-        <p class="hints"><span>the provider scripts are starting points, not tested end to end</span><span><a href={`${repo}/blob/main/docs/providers/README.md`}>what a box needs →</a></span></p>
+        <p class="hints"><span><a href="/docs/concepts/messaging/">how agents message each other →</a></span><span><a href="/docs/concepts/agents/">agents →</a></span></p>
       </div>
     </section>
 
-    <section class="split" aria-labelledby="works">
-      <header class="sec-head">
-        <div>
-          <p class="status"><i aria-hidden="true">●</i> agents · tools</p>
-          <h2 id="works">Your agent CLIs, your terminal tools</h2>
-          <p class="sub">codehead starts the agent CLI you already logged in to. It needs no API key of its own.</p>
-        </div>
-      </header>
-      <div class="boxes two">
-        <div class="tbox list">
-          {
-            harnesses.map(([state, names]) => (
-              <div class="list-group">
-                <p class="list-head">{state} · {names.length}</p>
-                <ul>{names.map((name) => <li>{name}</li>)}</ul>
-              </div>
-            ))
-          }
-          <p class="note">
-            Wired harnesses are not verified end to end yet (2026-11-28):{' '}
-            <a href="/docs/requirements/#a-harness">requirements</a>.
-          </p>
-          <span class="tbox-name">agents</span>
-        </div>
-        <div class="tbox list">
-          <ul class="tools">
-            {
-              tools.map(([key, name, body]) => (
-                <li>
-                  <span class="tool-keys">{key === 'menu' ? key : key.split(' ').map((one) => <kbd>{one}</kbd>)}</span>
-                  <span class="tool-name">{name}</span>
-                  <span class="tool-body" set:html={body} />
-                </li>
-              ))
-            }
-          </ul>
-          <p class="note">More keys: <a href="/docs/reference/features/">features by key</a>.</p>
-          <span class="tbox-name">tools</span>
-        </div>
-      </div>
-    </section>
+    <section class="split" aria-labelledby="devices"><Remote /></section>
+
+    <section class="split" aria-labelledby="core"><Core /></section>
 
     <section class="faq" aria-labelledby="faq">
       <header class="sec-head">
@@ -446,29 +316,7 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
     </section>
 
     <section class="cta" aria-labelledby="install">
-      <header class="sec-head">
-        <div>
-          <p class="status"><i aria-hidden="true">●</i> install</p>
-          <h2 id="install">Install codehead</h2>
-        </div>
-      </header>
-      <div class="prompt">
-        <Install id="install-cmd-cta" />
-        <p class="hints end"><span><a href="/docs/quick-start/">quick start →</a></span><span><a href={repo}>github →</a></span></p>
-      </div>
-      <figure class="tbox">
-<pre class="term setup"><span class="a">[ok]</span> sha256 matches
-<span class="a">[ok]</span> codehead 0.3.216 -> ~/.local/bin/codehead
-<span class="a">[ok]</span> bwrap: bubblewrap 0.11.0
-<span class="d">Optional tools (codehead runs without them):</span>
-<span class="d">  gh           found</span>
-<span class="d">  hyperfine    missing   the benches show -</span>
-<span class="d">$</span> codehead</pre>
-        <figcaption class="tbox-name">what the installer prints</figcaption>
-      </figure>
-      <div class="sec-text">
-        <p>1 binary into <code>~/.local/bin</code>. It needs git and 1 agent CLI that is logged in.</p>
-      </div>
+      <Closer />
     </section>
   </main>
 

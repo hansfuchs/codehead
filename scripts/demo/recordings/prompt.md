@@ -13,7 +13,7 @@ agents DMON · branch main · age 5400 · span 60
 ## DMON · use partition-scan
 
 # seed e0a4c8 · Payout schedules: weekly and monthly
-agents EVA, ENOCH · branch feat/payout-schedules · worktree /home/dev/.local/share/codehead/worktrees/payd/feat/payout-schedules · age 86400 · span 7200
+agents EVA, ENOCH · branch feat/payout-schedules · worktree /home/dev/.local/share/codehead/worktrees/acme/feat/payout-schedules · age 86400 · span 7200
 
 ## owner
 Add weekly and monthly payout schedules, cutoff in the merchant's time zone.

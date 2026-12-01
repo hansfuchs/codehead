@@ -1,0 +1,39 @@
+---
+/** The final call: a display heading, 1 sentence and the install prompt, centered. What the
+ * installer prints rises from the section's foot on a dithered painting, line by line when the
+ * section comes into view. Without JS and with reduced motion: every line shows. */
+import Install from './Install.astro';
+
+const repo = 'https://github.com/hansfuchs/codehead';
+const printed = [
+  '<span class="a">[ok]</span> sha256 matches',
+  '<span class="a">[ok]</span> codehead 0.3.216 -> ~/.local/bin/codehead',
+  '<span class="a">[ok]</span> bwrap: bubblewrap 0.11.0',
+  '<span class="d">Optional tools (codehead runs without them):</span>',
+  '<span class="d">  gh           found</span>',
+  '<span class="d">  hyperfine    missing   the benches show -</span>',
+  '<span class="d">$</span> codehead<i class="caret"></i>',
+];
+---
+
+<div class="closer" style="--cloud:url(/stages/checks-1.webp)">
+  <div class="closer-text">
+    <p class="status"><i aria-hidden="true">●</i> install</p>
+    <h2 id="install">The agents write it.<br />You sign it.</h2>
+    <p class="closer-lead">1 binary into <code>~/.local/bin</code>. It needs git and 1 agent CLI that is logged in.</p>
+    <Install id="install-cmd-cta" />
+    <p class="hints"><span><a href="/docs/quick-start/">quick start →</a></span><span><a href={repo}>github →</a></span><span>0 telemetry</span><span>apache-2.0</span></p>
+  </div>
+  <figure class="closer-rise tbox typed">
+    <pre class="term" set:html={printed.map((line, at) => `<span class="line" style="--at:${at}">${line}</span>`).join('\n')} />
+    <figcaption class="tbox-time">what the installer prints</figcaption>
+  </figure>
+</div>
+
+<script is:inline>
+  {
+    // the installer's lines start when their box comes into view
+    const seen = new IntersectionObserver((entries) => entries.forEach((entry) => entry.target.classList.toggle('play', entry.isIntersecting)), { threshold: 0.4 });
+    document.querySelectorAll('.typed').forEach((box) => seen.observe(box));
+  }
+</script>
