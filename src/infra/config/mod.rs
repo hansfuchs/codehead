@@ -384,8 +384,8 @@ mod values;
 use values::env;
 pub(crate) use values::{
     Sandbox, agent, apply, container_image, default_repo, defaults, editor, edits, endpoints, expand_aliases,
-    home_repo, messages, models, models_override, notes, palette_of, ports, prefix, previews, resolve_alias, sandbox,
-    sandbox_tier, side_job, styles, thoughts,
+    home_repo, messages, models, models_override, notes, palette_of, ports, prefix, previews, prompt_rows,
+    resolve_alias, sandbox, sandbox_tier, side_job, styles, thoughts,
 };
 
 #[cfg(test)]

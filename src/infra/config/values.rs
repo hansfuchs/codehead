@@ -367,6 +367,18 @@ pub(crate) fn side_job(key: &str) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
+/// Text rows of the empty thread prompt: $`CODEHEAD_PROMPT_ROWS` (min. 1), else None (1/4 of the
+/// screen, max. 5). For a short screen, e.g. a demo clip on the site.
+pub(crate) fn prompt_rows() -> Option<u16> {
+    static ROWS: std::sync::OnceLock<Option<u16>> = std::sync::OnceLock::new();
+
+    *ROWS.get_or_init(|| {
+        env("CODEHEAD_PROMPT_ROWS")
+            .and_then(|value| value.trim().parse::<u16>().ok())
+            .map(|rows| rows.max(1))
+    })
+}
+
 /// How the thread view draws messages: $`CODEHEAD_MESSAGES`, else `messages`, else bubbles.
 pub(crate) fn messages() -> crate::domain::chat::Look {
     env("CODEHEAD_MESSAGES")

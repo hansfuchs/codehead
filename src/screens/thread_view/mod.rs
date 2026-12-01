@@ -481,6 +481,9 @@ mod chat_search_tests;
 #[cfg(test)]
 #[path = "thread_view_agents_box_tests.rs"]
 mod agents_box_tests;
+#[cfg(test)]
+#[path = "thread_view_narrow_cards_tests.rs"]
+mod narrow_cards_tests;
 
 #[cfg(test)]
 #[path = "thread_view_git_push_tests.rs"]

@@ -61,9 +61,18 @@ impl View {
             return;
         }
 
-        let cards: Vec<Card> = self.agents.order.iter().map(|name| self.card(name)).collect();
+        let mut names = self.agents.order.clone();
+        let mut cards: Vec<Card> = names.iter().map(|name| self.card(name)).collect();
         let token_left = cost.x.saturating_sub(2);
         let fit = if cost.width > 0 { token_left + 1 } else { area.right() }.saturating_sub(area.x);
+
+        // a box too narrow for all cards: the agents at work first, the box shows who acts now
+        if cards_w(&cards) > fit {
+            let mut ranked: Vec<(Card, String)> = cards.into_iter().zip(names).collect();
+
+            ranked.sort_by_key(|(_, name)| !self.acts(name));
+            (cards, names) = ranked.into_iter().unzip();
+        }
 
         let outer = if cost.width == 0 {
             area
@@ -91,12 +100,19 @@ impl View {
         };
         let _ = cards
             .into_iter()
-            .zip(&self.agents.order)
+            .zip(&names)
             .try_for_each(|(card, name)| layout.draw(frame, self, card, name));
 
         *self.agents.slots.borrow_mut() = layout.slots;
         *self.agents.flow_slots.borrow_mut() = layout.flow_slots;
         *self.agents.cards.borrow_mut() = layout.cards;
+    }
+
+    /// NAME works or waits on the owner: its card goes first in a narrow box.
+    fn acts(&self, name: &str) -> bool {
+        use crate::domain::avatar::Status;
+
+        matches!(self.avatar_status(name), Status::Working | Status::Blocked)
     }
 
     /// Who gets a message now: the @named agents of the input, else the lead.

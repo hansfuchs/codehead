@@ -273,6 +273,8 @@ impl View {
             cwd,
         };
 
+        // NEW joins at the front of the box: in a narrow one, its card replaces OLD's
+        self.bring_front(std::slice::from_ref(&replacement.new));
         std::thread::spawn(move || replacement.run());
 
         self.toast("replacing…");

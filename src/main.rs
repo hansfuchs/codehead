@@ -119,6 +119,7 @@ updates: 1 check per day (github.com releases, in the background). a newer relea
          codehead quits. codehead --update installs it. $CODEHEAD_NO_UPDATE_CHECK=1: 0 checks.
 tools:   a missing tool (codehead tools): a system notification (ctrl+n) with the command that fixes
          it. 0 installs unasked, 0 root, 0 change to the OS trust store. $CODEHEAD_NO_TOOL_NOTES=1: 0 notes.
+layout:  $CODEHEAD_PROMPT_ROWS=2: the empty thread prompt has 2 text rows (default: 1/4 of the screen, max. 5).
 debug:   $CODEHEAD_KEYLOG=<file>: every key of the text inputs, with its time (a report on keys the
          terminal sends in a way codehead does not expect, e.g. the macOS double-space period).
 inputs:  all text fields (title, prompt, agent form, filters, thread prompt): ctrl+z / ⌘z undo,
