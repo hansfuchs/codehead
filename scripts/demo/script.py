@@ -215,7 +215,8 @@ class Recording:
         for k in self.keys:
             op, args = k[0], k[1:]
             if op == "wait":
-                d.wait(args[0], timeout=float(args[1]) if len(args) > 1 else 30)
+                rest = [arg for arg in args[1:] if arg != "gone"]
+                d.wait(args[0], timeout=float(rest[0]) if rest else 30, gone="gone" in args[1:])
             elif op == "sleep":
                 d.sleep(float(args[0]))
             elif op == "type":

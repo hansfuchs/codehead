@@ -276,11 +276,8 @@ fn commands_merge() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
             ("o / ctrl+click", "open on GitHub"),
             ("←→", "the filter line's choice (in the PRs: the state)"),
             ("↑ on the 1st PR", "the filter lines: space, scope, state, repo, author"),
-            ("[ ] · < >", "previous / next PR · overview / changes"),
-            (
-                "↑ on top · ←→",
-                "PR / views row: switch PR / overview, changes (the diff too)",
-            ),
+            ("[ ] · < >", "previous / next PR · previous / next view"),
+            ("←→ on a row", "the merge box, the views, the checks"),
             ("tab", "the PR's prompt (a new thread with this task); tab / esc: back"),
             ("esc", "back to the list"),
         ],

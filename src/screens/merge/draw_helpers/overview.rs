@@ -1,12 +1,16 @@
+use super::super::overview::MAX_WIDTH;
 use super::{Block, Borders, Edit, Frame, Line, Merge, Paragraph, Rect, Span, Stop, theme};
 
 pub(super) fn draw_overview(merge: &mut Merge, frame: &mut Frame<'_>, focused: bool, focus: Option<Stop>, body: Rect) {
-    let Some(tab) = merge.tab_ref() else { return };
+    let Some(pull_request) = merge.tab_ref().and_then(|tab| tab.pr.clone()) else {
+        // 0 data yet: the PR by its name (the title comes with the read)
+        let name = merge
+            .current()
+            .map_or_default(|pr| format!("{} #{}", pr.repo, pr.number));
 
-    let Some(pull_request) = tab.pr.clone() else {
-        let msg = match &tab.error {
-            Some(error) => format!("  {error}"),
-            None => format!("  {} reading the pull request…", crate::ui::spinner::spin()),
+        let msg = match merge.tab_ref().and_then(|tab| tab.error.as_ref()) {
+            Some(error) => format!("  {name}: {error}"),
+            None => format!("  {name}: {} reading…", crate::ui::spinner::spin()),
         };
 
         frame.render_widget(
@@ -18,7 +22,7 @@ pub(super) fn draw_overview(merge: &mut Merge, frame: &mut Frame<'_>, focused: b
 
     let inner = Rect {
         x: body.x + 1,
-        width: body.width.saturating_sub(2),
+        width: body.width.saturating_sub(2).min(MAX_WIDTH as u16),
         ..body
     };
     let rows = merge.rows(&pull_request, inner.width as usize, focused);

@@ -31,15 +31,34 @@ pub(crate) enum Out {
 /// Columns of the list as a sidebar: every scope of the scope line fits.
 const SIDE_WIDTH: u16 = 60;
 /// Columns from which the list stays left of the PR.
-const SIDE_MIN: u16 = 130;
+pub(super) const SIDE_MIN: u16 = 130;
+
+pub(super) const PICKER_HINTS: &str =
+    "←→ day · ↑↓ week · pgup / pgdn: month · < >: year · enter: pick · t: today · ⌫: any · esc ";
 
 /// The list as a sidebar left of the PR.
 #[derive(Default)]
-struct Side {
+pub(super) struct Side {
     /// As drawn (0 width: off, the list or the PR takes the tab).
-    rect: Rect,
+    pub(super) rect: Rect,
     /// The list has the keys (else the PR right of it).
-    keys: bool,
+    pub(super) keys: bool,
+}
+
+/// AREA as the sidebar and the PR right of it. 0 divider: the sidebar's solid bg ends 1 empty
+/// column left of the PR.
+pub(super) fn side_rects(area: Rect) -> (Rect, Rect) {
+    let side = Rect {
+        width: SIDE_WIDTH,
+        ..area
+    };
+    let right = Rect {
+        x: area.x + SIDE_WIDTH + 1,
+        width: area.width - SIDE_WIDTH - 1,
+        ..area
+    };
+
+    (side, right)
 }
 
 pub(crate) struct MergeTab {
@@ -152,7 +171,7 @@ impl MergeTab {
 
     fn act(act: Act) -> Out {
         match act {
-            Act::None => Out::None,
+            Act::None | Act::Step(_) => Out::None,
             Act::Toast(toast) => Out::Toast(toast),
             Act::Open(..) => Out::Toast("0 thread: 0 checkout to open".into()),
             Act::Prompt(prompt) => Out::Compose(prompt),
@@ -199,9 +218,7 @@ impl MergeTab {
             }
             Some(detail) if self.request_keys() => format!("{}· shift+tab / esc: the list ", detail.hints()),
             Some(detail) if !self.list_keys() => format!("{}· esc: the list ", detail.hints()),
-            _ if self.list.picking() => {
-                "←→ day · ↑↓ week · pgup / pgdn: month · < >: year · enter: pick · t: today · ⌫: any · esc ".into()
-            }
+            _ if self.list.picking() => PICKER_HINTS.into(),
             _ if self.split() => {
                 "←→ filter · ↑↓ filter lines, PRs · enter: open, pick a date · tab: the pull request · r: read again "
                     .into()
@@ -234,19 +251,12 @@ impl MergeTab {
             return;
         }
 
-        // 0 divider: the sidebar's solid bg ends 1 empty column left of the PR
-        self.side.rect = Rect {
-            width: SIDE_WIDTH,
-            ..area
-        };
-        let right = Rect {
-            x: area.x + SIDE_WIDTH + 1,
-            width: area.width - SIDE_WIDTH - 1,
-            ..area
-        };
+        let (side, right) = side_rects(area);
+
+        self.side.rect = side;
         let list_on = focused && self.list_keys() && !self.input_focus;
 
-        self.list.draw(frame, self.side.rect, list_on);
+        self.list.draw(frame, side, list_on);
         theme::fill(frame.buffer_mut(), self.side.rect, theme::section());
         self.draw_request(frame, right, focused && !list_on);
     }
@@ -333,6 +343,15 @@ fn dispatch_tab_key(tab: &mut MergeTab, key: KeyEvent) -> Out {
     }
 
     let act = detail.key(key);
+
+    // [ ]: the PR a row up / down the list opens, the keys stay with the PR
+    if let Act::Step(delta) = act {
+        if let Some(pr) = tab.list.step(delta) {
+            tab.open(&pr);
+        }
+
+        return Out::None;
+    }
 
     MergeTab::act(act)
 }

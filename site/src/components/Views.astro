@@ -1,0 +1,56 @@
+---
+/** 1 box, 1 view of the TUI per step: the whole frame of a recording on a stage (its own dithered
+ * painting, public/stages/<cloud>.webp), a text pane right of it, the step's count in the pane's
+ * top right corner. The steps share 1 place that stays in the middle of the screen while the page
+ * scrolls (the script in pages/index.astro adds `live` and moves `on`); with reduced motion the
+ * steps stand below each other. */
+interface Step {
+  name: string;
+  body: string;
+  /** public/shots/<shot>.webp, its size in pixels. */
+  shot: string;
+  width: number;
+  height: number;
+  alt: string;
+  cloud: string;
+}
+
+interface Props {
+  id: string;
+  view: string;
+  title: string;
+  steps: Step[];
+}
+
+const { id, view, title, steps } = Astro.props;
+---
+
+<div class="scrolly" style={`--steps:${steps.length}`}>
+  <div class="pin">
+    <header class="sec-head">
+      <p class="status"><i aria-hidden="true">●</i> {view}</p>
+      <h2 id={id}>{title}</h2>
+    </header>
+    <ol class="views">
+      {
+        steps.map(({ name, body, shot, width, height, alt, cloud }, at) => (
+          <li>
+            <figure class="stage" style={`--cloud:url(/stages/${cloud}.webp)`}>
+              <a href={`/shots/${shot}.webp`} aria-label={`${alt}: full size`}>
+                <img src={`/shots/${shot}.webp`} width={width} height={height} alt={alt} loading="lazy" decoding="async" />
+              </a>
+            </figure>
+            <div class="view-text">
+              <p class="step-tag">
+                {at + 1} / {steps.length}
+              </p>
+              <h3>{name}</h3>
+              <p>{body}</p>
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+  <div class="scroll-room" aria-hidden="true"></div>
+</div>

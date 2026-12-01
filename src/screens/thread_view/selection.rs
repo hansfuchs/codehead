@@ -76,7 +76,7 @@ impl View {
                 .toast
                 .as_ref()
                 .is_some_and(|(_, at)| at.elapsed() < Duration::from_secs(4))
-            || (self.panes.pane == Pane::Merge && self.merge_state.merge.armed())
+            || (self.panes.pane == Pane::Merge && self.merge_state.merge.detail.armed())
     }
 
     /// Fire an interrupt armed by a single Esc once `DOUBLE_ESC` ends. True: state changed.

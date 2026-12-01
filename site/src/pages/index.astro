@@ -7,7 +7,7 @@ import Base from '../layouts/Base.astro';
 import Demo from '../components/Demo.astro';
 import Tabs from '../components/Tabs.astro';
 import Install from '../components/Install.astro';
-import Zoomed from '../components/Zoomed.astro';
+import Views from '../components/Views.astro';
 import '../styles/landing.css';
 
 const DRAFT = false;
@@ -35,25 +35,35 @@ interface Feature {
   alt: string;
 }
 
-/** Font size of a recording in frame pixels (scripts/demo/recordings/<name>.md `font`): the page shows
- * every frame at 1 text size, so a frame's width on the page is its pixels × the page's size / its font. */
-const fonts = { review: 19, merge: 17, chat: 24 };
+/** Font size of the chat recordings in frame pixels (scripts/demo/recordings/<name>.md `font`): the page shows
+ * their frames at 1 text size, so a frame's width on the page is its pixels × the page's size / its font. */
+const fonts = { chat: 24 };
 
 /** The custom properties that give a frame of WIDTH pixels its size on the page (landing.css `.shot img`). */
 const sized = (width: number, font: number) => `--px:${width};--font:${font}`;
 
-/** The changes view's frame (1920 × 1080): the parts the page points at. Box: x, y, width, height in frame
- * pixels; up: page pixels the box moves up (set by eye). */
-const review = {
-  keys: [['F2', 'changes'], ['c', 'comment'], ['v', 'mark read'], ['e', 'editor']] as Keys,
-  alt: 'the changes view of a thread: the row of check results, the diff of 3 files in groups, and the chat where the agent fixes a line comment',
-  marks: [
-    { name: 'check results', body: 'Your tests and linters, run by codehead on this branch.', box: [350, 55, 792, 27] },
-    { name: 'files by risk', body: 'Grouped by what they do: schema and API first, generated last.', box: [14, 180, 326, 177] },
-    { name: 'line comment', body: 'Your comment on a line goes to the agent as a <code>file:line</code> note.', box: [350, 305, 780, 27] },
-    { name: 'the chat', body: 'Stays next to the diff from 160 columns.', box: [1155, 268, 750, 152] },
-  ],
-};
+/** The 2 views that take a branch from the diff to the merge, 1 whole frame each (0 chat in the 1st:
+ * scripts/demo/recordings/loop.md crops it). */
+const views = [
+  {
+    name: 'A diff view per thread',
+    body: 'Each thread has a diff view like a pull request. Files are grouped by risk. Comment on a line for yourself or for the agents.',
+    shot: 'review',
+    width: 1139,
+    height: 931,
+    alt: 'the changes view of a thread: the changed files in groups by risk, the diff of 3 files and a comment on a line',
+    cloud: 'review-1',
+  },
+  {
+    name: 'All your pull requests',
+    body: 'Manage all your pull requests right from inside codehead.',
+    shot: 'merge',
+    width: 1920,
+    height: 1080,
+    alt: 'the merge tab: the list of pull requests with its filters, and 1 pull request with its merge box, checks and comments',
+    cloud: 'merge-1',
+  },
+];
 
 /** 2 small frames side by side. */
 const pair: Feature[] = [
@@ -85,8 +95,8 @@ const pair: Feature[] = [
 const crew = {
   keys: [['@', 'another agent'], ['ctrl+q', 'agents'], ['esc', 'interrupt']] as Keys,
   crops: [
-    { shot: 'crew-agents', name: 'agents · tokens', width: 735, height: 545, alt: 'the agents EVA on Claude Code and HAL on Codex, and the tokens box with the plan windows and the context of each' },
-    { shot: 'crew-chat', name: 'chat', width: 1160, height: 580, alt: 'EVA reports a fix to HAL; HAL reads the commit, approves it and sets the thread to done' },
+    { shot: 'crew-agents', name: 'agents · tokens', width: 734, height: 544, alt: 'the agents EVA on Claude Code and HAL on Codex, and the tokens box with the plan windows and the context of each' },
+    { shot: 'crew-chat', name: 'chat', width: 1176, height: 576, alt: 'EVA reports a fix to HAL; HAL reads the commit, approves it and sets the thread to done' },
   ],
 };
 
@@ -124,26 +134,6 @@ bench    <span class="e">✗</span> binary_size <span class="e">+9.3 %</span>`,
 <span class="w">y</span>  ship anyway, on record`,
   },
 ];
-
-/** The merge view's frame (1920 × 1080), zoomed part by part like the changes frame; the list is a crop of the start
- * screen's merge tab. `swaps`: what a pull request needs on github.com, the keys for it in codehead. */
-const merge = {
-  keys: [['F3', 'merge'], ['[ ]', 'pull request'], ['< >', 'view'], ['enter', 'act'], ['o', 'GitHub']] as Keys,
-  alt: 'the merge view of a thread: a pull request with its state, labels, the merge box, 4 passed checks and 3 comments, next to the chat',
-  listAlt: 'the pull request list: filter lines for space, scope, state, repo, author and date, then 7 pull requests of 4 repos',
-  marks: [
-    { name: 'title, state, labels', body: 'Edit the title, set draft or ready, close, add and remove labels.', box: [14, 94, 660, 92] },
-    { name: 'merge', body: 'The box names what blocks the merge. <kbd>enter</kbd> twice merges; not ready yet: auto-merge.', box: [14, 212, 1120, 68] },
-    { name: 'checks', body: 'Each CI run with its result and time. <kbd>ctrl+enter</kbd> opens a run on GitHub.', box: [14, 296, 700, 174] },
-    { name: 'comments', body: 'Reviews and line threads with absolute dates. Reply, edit and delete in place.', box: [14, 576, 846, 290] },
-  ],
-  swaps: [
-    ['find the pull requests that wait on you', 'the merge tab: all repos, the latest activity first'],
-    ['read why CI is red', '<kbd>→</kbd> on checks'],
-    ['answer a review comment', '<kbd>enter</kbd> on the comment'],
-    ['merge, auto-merge, merge queue', '<kbd>enter</kbd> <kbd>enter</kbd> on the merge box'],
-  ] as [string, string][],
-};
 
 /** Where a thread's agents run: the `sandbox` setting, what it names, 1 sentence. The provider scripts
  * are untested starting points (docs/providers/README.md). */
@@ -248,16 +238,12 @@ const jsonld = {
     <Demo title="recorded in the terminal · scripted agents" />
 
     <section class="feature" aria-labelledby="review">
-      <Zoomed
-        id="review"
-        view="changes"
-        title="Read the diff next to the chat"
-        shot="review"
-        font={fonts.review}
-        alt={review.alt}
-        marks={review.marks}
-        keys={review.keys}
-      />
+      <Views id="review" view="changes · merge" title="From the diff to the merge, in 1 place" steps={views} />
+      <div class="sec-text">
+        <p class="hints">
+          <span><a href="/docs/concepts/review/">how the changes view works →</a></span><span><a href="/docs/concepts/merge/">how the merge view works →</a></span>
+        </p>
+      </div>
     </section>
 
     <section class="duo">
@@ -332,45 +318,6 @@ const jsonld = {
       </ol>
       <div class="sec-text">
         <p class="hints"><span><a href="/docs/concepts/review/#the-evidence-ledger">how the ledger works →</a></span><span><a href="/docs/concepts/review/#ship-gate">the ship gate →</a></span></p>
-      </div>
-    </section>
-
-    <section class="feature" aria-labelledby="merge">
-      <Zoomed
-        id="merge"
-        view="merge"
-        title="Review your pull requests without leaving codehead"
-        sub="codehead reads and writes them with the <code>gh</code> you are logged in to."
-        shot="merge"
-        font={fonts.merge}
-        alt={merge.alt}
-        marks={merge.marks}
-        keys={merge.keys}
-      />
-      <div class="boxes two swap-row">
-        <figure class="tbox shot">
-          <a href="/shots/merge-list.webp" aria-label={`${merge.listAlt}: full size`}>
-            <img src="/shots/merge-list.webp" width="612" height="496" style={sized(612, fonts.merge)} alt={merge.listAlt} loading="lazy" decoding="async" />
-          </a>
-          <figcaption class="tbox-name">merge · all pull requests</figcaption>
-        </figure>
-        <div class="tbox list">
-          <ul class="swaps">
-            <li class="swaps-head"><span>on github.com</span><span>in codehead</span></li>
-            {
-              merge.swaps.map(([web, here]) => (
-                <li>
-                  <span>{web}</span>
-                  <span set:html={here} />
-                </li>
-              ))
-            }
-          </ul>
-          <span class="tbox-name">0 browser tab</span>
-        </div>
-      </div>
-      <div class="sec-text">
-        <p class="hints"><span><a href="/docs/concepts/merge/">how the merge view works →</a></span></p>
       </div>
     </section>
 
@@ -551,7 +498,7 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
     });
   </script>
   <script is:inline>
-    // a zoomed frame stays in the middle of the screen while the page scrolls; its parts show 1 by 1
+    // the views' box stays in the middle of the screen while the page scrolls; its steps show 1 by 1
     {
       const bar = 48;
       const calm = matchMedia('(min-height: 480px) and (prefers-reduced-motion: no-preference)');
@@ -560,7 +507,7 @@ codehead mcp           <span class="d">send · agents · thread</span></pre>
       const light = () => {
         for (const frame of frames) {
           frame.classList.toggle('live', calm.matches);
-          const names = [...frame.querySelectorAll('.zooms li')];
+          const names = [...frame.querySelectorAll('.views li')];
           const free = innerHeight - bar - frame.querySelector('.pin').offsetHeight;
           const top = bar + Math.max(12, free / 2);
           const room = frame.querySelector('.scroll-room').offsetHeight || 1;

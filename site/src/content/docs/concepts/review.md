@@ -55,8 +55,9 @@ codehead runs the checks itself. It takes the result from the exit code of each 
   on the base once per base commit, in 1 base worktree per repo.
 - Scanners (no setup): gitleaks on the lines the branch adds; osv-scanner when a lockfile changes
   (only vulnerabilities the base lacks count). Missing tool: the check shows `–`.
-- The summary row: `tests ✓ 412 (+3) · lint ✓ · types – · secrets ✓ · deps –`. A file with
-  findings of a red check shows `✗n` in its head.
+- The ledger row: `tests ✓ 412 (+3) · lint ✓ · types – · secrets ✓ · deps –`. It goes to the
+  reviewer, the ship gate and the PR body. A file with findings of a red check shows `✗n` in
+  its head.
 - An agent that reports review or done while a check is red, stale, still running or not
   confirmed, or while source files changed with 0 test change, gets `not verified: …` next to
   its status in the thread, and reads the same in its tool reply.
@@ -92,7 +93,7 @@ codehead measures the branch against its base and takes the verdict from the mea
 - Base cache: the base build is kept per base commit, bench and machine (CPU, kernel,
   governor): main moves → the base builds once, for every thread.
 - Verdict: a regression only when the branch is slower by more than `threshold` % and outside
-  both stddevs. The summary row: `bench ✓ parse_large −4.1 % ±0.8`; the PR body gets a table.
+  both stddevs. The ledger: `bench ✓ parse_large −4.1 % ±0.8`; the PR body gets a table.
 - A perf-relevant change with 0 bench that covers it: the lead proposes one to you first, then
   commits it as its own first commit (the stack's bottom layer), so it measures main too.
 - Needs [hyperfine](https://github.com/sharkdp/hyperfine) (≥ 1.19 for `memory`); the install

@@ -23,10 +23,12 @@ pub(crate) struct Meta {
     pub blocked: Vec<String>,
     /// The searches of the last read that failed: their errors (their PRs are missing).
     pub failed: Vec<String>,
+    /// A thread's list (`scoped.rs`): the lines whose pick can change its rows (None: every line).
+    pub(super) lines: Option<Vec<Line>>,
 }
 
 impl Meta {
-    fn is_me(&self, login: &str) -> bool {
+    pub(super) fn is_me(&self, login: &str) -> bool {
         self.me.iter().any(|mine| mine.eq_ignore_ascii_case(login))
     }
 
@@ -36,7 +38,7 @@ impl Meta {
 }
 
 /// `owner/repo` (GitLab: `group/sub/project`): the account or top-level group.
-fn owner(repo: &str) -> &str {
+pub(super) fn owner(repo: &str) -> &str {
     repo.split('/').next().unwrap_or(repo)
 }
 
@@ -148,6 +150,10 @@ pub(super) enum Line {
 impl Line {
     /// The lines that show: the provider line only with 2 providers.
     pub(super) fn shown(meta: &Meta) -> Vec<Line> {
+        if let Some(lines) = &meta.lines {
+            return lines.clone();
+        }
+
         let all = [
             Line::Provider,
             Line::Space,

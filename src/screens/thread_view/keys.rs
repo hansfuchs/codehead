@@ -30,7 +30,7 @@ impl View {
         }
 
         self.keys.last_key = Some(Instant::now());
-        self.merge_state.merge.touch();
+        self.merge_state.merge.detail.touch();
 
         if self.menu.is_none() && self.stream.flash.take().is_some() {
             self.stream.dirty = true;

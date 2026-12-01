@@ -9,7 +9,7 @@ fn merge_is_the_3rd_view_its_keys_its_context() {
 
     assert_eq!(view.panes.pane, Pane::Merge);
 
-    view.merge_state.merge = crate::screens::merge::tests::with(crate::screens::merge::tests::pr());
+    view.merge_state.merge.detail = crate::screens::merge::tests::with(crate::screens::merge::tests::pr());
 
     // letters: the tab's keys (0 prompt text, i too); shift+tab: the prompt
     view.key(KeyEvent::new(KeyCode::Char('k'), KeyModifiers::NONE));

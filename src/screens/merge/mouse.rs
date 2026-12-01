@@ -17,7 +17,7 @@ fn dispatch_mouse(merge: &mut Merge, event: MouseEvent) -> Act {
     };
     let click = matches!(event.kind, MouseEventKind::Down(MouseButton::Left));
 
-    if click && let Some(action) = click_tabs(merge, at) {
+    if click && let Some(action) = click_views(merge, at) {
         return action;
     }
 
@@ -97,8 +97,7 @@ fn click_overview(merge: &mut Merge, event: MouseEvent, at: Position) -> Act {
         | Stop::Checks
         | Stop::Update
         | Stop::Merge
-        | Stop::NewComment
-        | Stop::Tabs => merge.activate(stop),
+        | Stop::NewComment => merge.activate(stop),
         _ => Act::None,
     }
 }
@@ -122,12 +121,7 @@ fn click_dropdown(merge: &mut Merge, at: Position) -> Act {
     Act::None
 }
 
-fn click_tabs(merge: &mut Merge, at: Position) -> Option<Act> {
-    if let Some(&(_, i)) = merge.layout.tab_hits.iter().find(|(rect, _)| rect.contains(at)) {
-        merge.cur = i;
-        return Some(Act::None);
-    }
-
+fn click_views(merge: &mut Merge, at: Position) -> Option<Act> {
     if let Some(&(_, sub)) = merge.layout.sub_hits.iter().find(|(rect, _)| rect.contains(at)) {
         return Some(merge.set_sub(sub));
     }

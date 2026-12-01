@@ -2,11 +2,11 @@
 label: the loop
 order: 1
 font: 19
-caption: 1 comment on a line, EVA changes it, codehead runs the tests: red. The ship gate holds, the red check goes back to EVA, the row turns green.
+caption: 1 comment on a line, EVA changes it, codehead runs the tests: red. The ship gate holds, the red check goes back to EVA, the red mark on the file clears.
 ctx: EVA=64000
 sandbox: off
 poster: gate
-still: review=green; review-phone=green 345,80,800,820
+still: review=green 0,0,1139,931
 ---
 
 # seed 7c2e91 · Stop the 410 retry storm
@@ -91,9 +91,8 @@ key ctrl+enter
 sleep 0.8
 key ctrl+enter
 wait 'is an enum now' 60
-# codehead runs the repo's checks on the new tree
-wait 'tests . 1/45' 60
-sleep 2.5
+# codehead runs the repo's checks on the new tree (0 row for them in the view: the gate names the red one)
+sleep 8
 shot red
 # ship: the gate holds (red tests, unread files)
 click 'UNPUSHED'
@@ -114,9 +113,9 @@ type "make it green"
 sleep 0.5
 key ctrl+enter
 wait 'Fixed the cause' 60
-wait 'tests . 46' 60
-# the branch's tests on the base: red there = they reproduce the bug
-wait 'deps . · repro' 60
+# the red check's mark on the file, until the checks pass on the new tree
+wait 'sender\.rs ✗1' 60
+wait 'sender\.rs ✗1' 60 gone
 sleep 2.5
 shot green
 key esc

@@ -253,6 +253,10 @@ review waits), time since the last activity, the PR's thread. The picks stay for
 An org with SAML SSO needs its own grant for `gh` (`gh auth refresh`): the head of the list names
 such orgs.
 
+A thread's merge view has the same list with the thread's PRs only: every space and state, the
+owner as the author (0 own PR: every author), 0 scope line, a filter line only with 2 choices or
+more. Its picks never go to the disk.
+
 A terminal 130 columns wide or more (the start screen's merge tab): the list stays left of the
 open pull request as a sidebar of 60 columns: 2 rows per PR, a mark on the open one, each scope
 as its 1st word (`assigned`, `review`, `involves`). The latest PR is open from the start, the
@@ -297,8 +301,8 @@ filters the PRs of the last read (the list reads no older PRs for it).
 ## Merge view
 
 The thread's pull requests (`alt+3`), or a pull request of the start screen's merge tab (`F3`).
-The top row: the PR tabs (more than 1 PR) and the state of the last read. Then the stops:
-title, status, labels, update, merge, checks, and the views row with 3 views: **comments**
+The top row: the state of the last read. Then the stops: title, labels, the merge box (status,
+update, merge), checks, and the views row with 3 views: **comments**
 (the default), **description**, **changes** (the PR's diff: the changes view, read only, the
 views row on its top). A comment thread is 1 panel on the background of a file box, each
 panel 84 columns wide at most (text: 80 columns), replies 2 columns in, the thread in focus
@@ -308,12 +312,12 @@ or a comment have the accent color.
 | Key | Action |
 | --- | --- |
 | `j` / `k`, `↑` `↓`, `g` `G`, `pgup` `pgdn` | the previous / next stop. A stop taller than the view (a long comment, the description): `↑` `↓` scroll it by a row, `pgup` `pgdn` by 10 rows, then on to the next stop |
-| `←` `→` | along a row (PR tabs, views, checks) |
+| `←` `→` | along a row (the merge box, views, checks) |
 | `enter` | act on the stop: edit the title / the description, the status menu (a PR of another author: approve, request changes with a text), add a label, a comment; on the views row: into the view |
 | `enter enter` | remove a label · the agents update the branch · merge (when ready: auto-merge) · auto-merge off · status → close |
 | `o` | open the stop on GitHub |
-| `[` `]` · `<` `>` | the previous / next PR · the previous / next view (typed as text in a filter or a comment) |
+| `[` `]` · `<` `>` | the previous / next PR of the list · the previous / next view (typed as text in a filter or a comment) |
 | `r` | read the PR again (the diff too) |
-| `esc` | an edit: close (edited text: `esc` again within 2 s); the start screen: back to the list |
-| `tab` / `shift+tab` | the next / previous region (the prompt; the merge tab's sidebar: the list) |
+| `esc` | an edit: close (edited text: `esc` again within 2 s); back to the list (a thread narrower than 130 columns: the list in place of the PR) |
+| `tab` / `shift+tab` | the next / previous region (the prompt; the sidebar: the list) |
 | `ctrl+.` | the actions of the stop in focus (the diff: of its row) |

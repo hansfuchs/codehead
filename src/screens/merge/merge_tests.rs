@@ -6,22 +6,21 @@ use super::*;
 fn the_keys_walk_the_stops_not_the_lines() {
     let mut merge = with(pr());
 
-    // the 1st key: the title
+    // the 1st key: from the title to the labels row, its 1st stop; → along it
     key(&mut merge, KeyCode::Down);
 
-    assert_eq!(focus(&merge), Some(Stop::Status));
-
-    key(&mut merge, KeyCode::Down);
-
-    // the labels row: its 1st stop; → along it
     assert_eq!(focus(&merge), Some(Stop::Label(0)));
 
     key(&mut merge, KeyCode::Right);
 
     assert_eq!(focus(&merge), Some(Stop::AddLabel));
 
-    // ↓ leaves the row: update + merge share 1
+    // ↓ leaves the row: the actions box, status + update + merge share its row
     key(&mut merge, KeyCode::Down);
+
+    assert_eq!(focus(&merge), Some(Stop::Status));
+
+    key(&mut merge, KeyCode::Right);
 
     assert_eq!(focus(&merge), Some(Stop::Update));
 
@@ -62,7 +61,7 @@ fn the_keys_walk_the_stops_not_the_lines() {
     // up into a row: its 1st stop
     key(&mut merge, KeyCode::Up);
 
-    assert_eq!(focus(&merge), Some(Stop::Update));
+    assert_eq!(focus(&merge), Some(Stop::Status));
 }
 
 #[test]
@@ -228,14 +227,13 @@ fn the_changes_view_reaches_the_bar_rows() {
     key(&mut merge, KeyCode::Right);
 
     assert_eq!((sub(&merge), focus(&merge)), (Sub::Changes, Some(Stop::Subs)));
-    assert!(merge.hints().contains("←→ PR / view"), "{}", merge.hints());
+    assert!(merge.hints().contains("←→ view"), "{}", merge.hints());
 
-    // ↑: the PR tabs; ↓ ↓: back in the diff
+    // ↑: 0 row over the views row, it keeps the keys; ↓: back in the diff
     key(&mut merge, KeyCode::Up);
 
-    assert_eq!(focus(&merge), Some(Stop::Tabs));
+    assert_eq!(focus(&merge), Some(Stop::Subs));
 
-    key(&mut merge, KeyCode::Down);
     key(&mut merge, KeyCode::Down);
 
     assert_eq!((sub(&merge), focus(&merge)), (Sub::Changes, None));
@@ -275,7 +273,7 @@ fn the_overview_draws() {
     let text = draw(&mut merge, 100, 60);
 
     for want in [
-        "platform#12",
+        "acme/platform · me · opened",
         "Add X #12",
         "open ▾",
         "main ← feat/x",
@@ -404,7 +402,7 @@ fn the_views_row_picks_comments_description_changes() {
     assert_eq!(merge.tab_ref().unwrap().sub, Sub::Changes);
     assert!(
         text.lines()
-            .nth(3)
+            .nth(2)
             .unwrap()
             .contains(" comments 2   description   changes "),
         "{text}"

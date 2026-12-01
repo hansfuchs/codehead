@@ -79,7 +79,7 @@ become the hashes of the 2 commits on `fix/stop-the-410-retry-storm`.
 
 | command | effect |
 | --- | --- |
-| `wait '<regex>' [timeout s]` | until the screen shows it (default 30 s) |
+| `wait '<regex>' [timeout s] [gone]` | until the screen shows it (default 30 s); `gone`: until it shows no more |
 | `sleep 1.5` | |
 | `type "text\n"` | types like a person; `\n`: enter |
 | `key ctrl+enter [n] [gap s]` | `enter tab esc up down left right space backspace f2 pgup pgdn`, `ctrl+<letter>`, `ctrl+left` … |

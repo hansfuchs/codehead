@@ -1,14 +1,10 @@
-//! The evidence ledger in the changes view: its row in the summary, the per-file markers, the
-//! ship gate before every step that publishes.
+//! The evidence ledger in the changes view: the per-file markers, the ship gate before every
+//! step that publishes.
 
 use std::time::SystemTime;
 
-use ratatui::style::Style;
-use ratatui::text::Span;
-
 use crate::engine::bench;
 use crate::engine::checks::{self, Gate, Ledger};
-use crate::ui::theme;
 
 use super::{Act, Modal, Ship, Then, View};
 
@@ -34,34 +30,6 @@ impl Evidence {
         self.stamp = stamp;
         self.ledger = checks::load(id);
         true
-    }
-
-    /// ` · tests ✓ 412 · lint ✓ …` for the summary row (empty: 0 ledger).
-    pub(super) fn spans(&self) -> Vec<Span<'static>> {
-        let Some(ledger) = &self.ledger else { return Vec::new() };
-        let row = ledger.row();
-
-        if row.is_empty() {
-            return Vec::new();
-        }
-
-        let regressed = ledger
-            .benches
-            .iter()
-            .any(|outcome| outcome.state == checks::State::Fail);
-
-        let color = if !ledger.red().is_empty() || regressed {
-            theme::pal().error()
-        } else if ledger.unconfirmed || ledger.is_running() || ledger.bench_is_running() {
-            theme::pal().caution()
-        } else {
-            theme::pal().success()
-        };
-
-        vec![
-            Span::styled(" · ", theme::muted()),
-            Span::styled(row, Style::default().fg(color)),
-        ]
     }
 
     /// The marker cell of PATH's file row: `✗3` (red findings), empty: none.

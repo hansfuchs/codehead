@@ -18,7 +18,7 @@ fn draw_merge(merge: &mut Merge, frame: &mut Frame, area: Rect, focused: bool) {
     merge.fx.apply(frame, area, merge.version);
 }
 
-fn load_cached_pull_request(merge: &mut Merge, pr: &PrRef) {
+pub(super) fn load_cached_pull_request(merge: &mut Merge, pr: &PrRef) {
     let tab = merge.tabs.entry(pr.clone()).or_default();
 
     if !tab.reads.cached {

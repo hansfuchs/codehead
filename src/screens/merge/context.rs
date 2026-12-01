@@ -134,8 +134,8 @@ fn overview_hints(merge: &Merge) -> String {
     };
 
     if tab.sub == Sub::Changes {
-        if matches!(tab.focus, Some(Stop::Tabs | Stop::Subs)) {
-            return "←→ PR / view · ↑↓ row · ↓ ⏎: the diff · tab: next ".into();
+        if tab.focus == Some(Stop::Subs) {
+            return "←→ view · ↓ ⏎: the diff · tab: next ".into();
         }
 
         return tab

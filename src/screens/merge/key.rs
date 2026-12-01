@@ -29,8 +29,8 @@ fn dispatch_key(merge: &mut Merge, key: KeyEvent) -> Act {
     // [ ] < >: PR and sub-view, never while the PR diff's filter / comment takes text
     if !merge.typing() {
         match key.code {
-            KeyCode::Char('[') => return merge.step_pr(-1),
-            KeyCode::Char(']') => return merge.step_pr(1),
+            KeyCode::Char('[') => return Act::Step(-1),
+            KeyCode::Char(']') => return Act::Step(1),
             KeyCode::Char('<') => return merge.step_sub(-1),
             KeyCode::Char('>') => return merge.step_sub(1),
             _ => {}
@@ -67,11 +67,7 @@ enum OverviewAction {
 fn navigate_overview(tab: &mut Tab, key: KeyEvent, ctrl: bool, stops: &[Stop]) -> OverviewAction {
     let free = std::mem::take(&mut tab.free);
     let (above, below) = tab.hidden;
-    let cur = tab
-        .focus
-        .filter(|stop| stops.contains(stop))
-        .or(stops.get(1).copied())
-        .or(stops.first().copied());
+    let cur = tab.focus.filter(|stop| stops.contains(stop)).or(stops.first().copied());
 
     tab.focus = cur;
     let pos = cur
@@ -135,7 +131,6 @@ fn navigate_horizontal(
     let right = key.code == KeyCode::Right;
 
     match cur {
-        Some(Stop::Tabs) => return Some(Navigation::Tabs(if right { 1 } else { -1 })),
         Some(Stop::Subs) => return Some(Navigation::Sub(if right { 1 } else { -1 })),
         Some(Stop::Checks) => tab.checks_open = right,
         Some(Stop::Check(_)) if !right => {
@@ -157,21 +152,11 @@ fn navigate_horizontal(
 
 #[derive(Clone, Copy)]
 enum Navigation {
-    Tabs(isize),
     Sub(isize),
 }
 
 fn apply_navigation(merge: &mut Merge, navigation: Navigation) -> Act {
     match navigation {
-        Navigation::Tabs(direction) => {
-            let action = merge.step_pr(direction);
-
-            if let Some(tab) = merge.tab() {
-                tab.focus = Some(Stop::Tabs);
-            }
-
-            action
-        }
         Navigation::Sub(direction) => merge.step_sub(direction),
     }
 }
@@ -218,11 +203,11 @@ fn key_changes(merge: &mut Merge, key: KeyEvent) -> Act {
         return merge.manual();
     }
 
-    // the bar rows (PR tabs, views) with the focus: their keys, as on the overview
+    // the views row with the focus: its keys, as on the overview
     if let Some(stop) = merge
         .tab_ref()
         .and_then(|tab| tab.focus)
-        .filter(|stop| matches!(stop, Stop::Tabs | Stop::Subs))
+        .filter(|stop| *stop == Stop::Subs)
     {
         return merge.bar_key(stop, key);
     }

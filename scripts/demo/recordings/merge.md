@@ -3,8 +3,9 @@ label: pull requests
 order: 6
 caption: 1 pull request beside the chat, then all of them on the start screen. A reply, then the merge.
 gh: 7c2e91
+font: 22
 poster: list
-still: merge=thread; merge-phone=thread 0,0,1150,880; merge-list=list 10,44,612,496
+still: merge=list
 ---
 
 # seed 7c2e91 · Stop the 410 retry storm
@@ -23,7 +24,7 @@ sleep 1
 key alt+3
 wait 'ready to merge'
 sleep 1.5
-key down 4 0.4
+key down 3 0.4
 key right
 sleep 1.5
 shot thread
@@ -49,6 +50,8 @@ key ctrl+enter
 sleep 2.5
 shot posted
 key up 3 0.4
+# the merge box: the status first, then the merge
+key right
 key enter
 sleep 1.2
 shot enter1

@@ -4,9 +4,9 @@ use super::{
 };
 
 /// The text of a comment and of the description: max. this many columns (a line reads in 1 look).
-const TEXT_CAP: usize = 80;
+pub(super) const TEXT_CAP: usize = 80;
 /// The columns a comment's panel has around its text: the edge left, the same room right.
-const PANEL_PAD: usize = 4;
+pub(super) const PANEL_PAD: usize = 4;
 
 /// The views row (comments, description, changes), then the rows of the view picked.
 pub(super) fn append_view(overview: &mut OverviewRows<'_>) {

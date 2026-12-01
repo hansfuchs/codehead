@@ -133,7 +133,7 @@ fn draw_merge_pane(view: &mut View, frame: &mut Frame<'_>, area: Rect, left: Opt
     view.merge_sources(false);
     view.merge_state.merge.draw(frame, area, !view.panes.prompt_focus);
 
-    if let Some(note) = view.merge_state.merge.note.take() {
+    if let Some(note) = view.merge_state.merge.detail.note.take() {
         view.toast(note);
     }
 }

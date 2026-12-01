@@ -295,7 +295,7 @@ fn a_pr_of_another_author_takes_a_review_the_own_one_does_not() {
     let mut merge = with(reviewed);
 
     draw(&mut merge, 100, 30);
-    key(&mut merge, KeyCode::Down);
+    merge.tab().unwrap().focus = Some(Stop::Status);
     key(&mut merge, KeyCode::Enter);
     let menu = draw(&mut merge, 100, 30);
 
@@ -316,7 +316,7 @@ fn a_pr_of_another_author_takes_a_review_the_own_one_does_not() {
     let mut merge = with(pr());
 
     draw(&mut merge, 100, 30);
-    key(&mut merge, KeyCode::Down);
+    merge.tab().unwrap().focus = Some(Stop::Status);
     key(&mut merge, KeyCode::Enter);
     let menu = draw(&mut merge, 100, 30);
 

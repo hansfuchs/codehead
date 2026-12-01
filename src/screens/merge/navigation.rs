@@ -4,16 +4,6 @@ use super::{
 };
 
 impl Merge {
-    pub(super) fn step_pr(&mut self, step: isize) -> Act {
-        let count = self.prs.len();
-
-        if count > 0 {
-            self.cur = (self.cur as isize + step).rem_euclid(count as isize) as usize;
-        }
-
-        Act::None
-    }
-
     pub(super) fn set_sub(&mut self, sub: Sub) -> Act {
         select_subview(self, sub)
     }
@@ -57,7 +47,7 @@ impl Merge {
 
     /// The stops of the tab in view, in order.
     pub(super) fn stops(&self) -> Vec<Stop> {
-        let bar = vec![Stop::Tabs, Stop::Subs];
+        let bar = vec![Stop::Subs];
         let Some(tab) = self.tab_ref() else { return bar };
 
         if tab.sub == Sub::Changes {
@@ -65,13 +55,15 @@ impl Merge {
         }
 
         let Some(pr) = &tab.pr else { return bar };
-        let mut stops = vec![Stop::Tabs, Stop::Title, Stop::Status];
+        let mut stops = vec![Stop::Title];
 
         stops.extend((0..pr.labels.len()).map(Stop::Label));
 
         if pr.can_edit {
             stops.push(Stop::AddLabel);
         }
+
+        stops.push(Stop::Status);
 
         if pr.needs_update() {
             stops.push(Stop::Update);
@@ -187,7 +179,6 @@ fn activate_stop(merge: &mut Merge, stop: Stop) -> Act {
     };
 
     match stop {
-        Stop::Tabs => return merge.step_pr(1),
         // enter on the views row: into the view
         Stop::Subs => {
             tab.focus = Some(if tab.sub == Sub::Description {

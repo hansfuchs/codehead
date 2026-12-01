@@ -140,7 +140,12 @@ impl Runtime {
     pub(super) fn poll(&mut self) {
         self.dirty |= self.view.prompt.hist.poll();
         self.dirty |= self.view.prompt.comp.poll();
-        self.dirty |= self.view.merge_state.merge.poll(self.view.panes.pane == Pane::Merge);
+        self.dirty |= self
+            .view
+            .merge_state
+            .merge
+            .detail
+            .poll(self.view.panes.pane == Pane::Merge);
         self.dirty |= self.view.panes.files.poll();
 
         if let Some(toast) = self.view.panes.files.take_toast() {

@@ -239,7 +239,6 @@ fn summary_view(view: &View) -> Line<'static> {
         Span::styled(format!(" −{del}"), Style::default().fg(theme::pal().error())),
     ];
 
-    spans.extend(view.evidence.spans());
     spans.extend([
         Span::styled(
             format!(" · {done}/{all} reviewed · {} · {order}", view.against()),

@@ -95,10 +95,10 @@ impl View {
         (dirs, sources): (Vec<(String, PathBuf)>, crate::screens::merge::Sources),
     ) {
         for (repo, dir) in dirs {
-            self.merge_state.merge.set_dir(&repo, dir);
+            self.merge_state.merge.detail.set_dir(&repo, dir);
         }
 
-        self.merge_state.merge.set_sources(sources);
+        self.merge_state.merge.detail.set_sources(sources);
     }
 
     /// A finished sources read: in the merge tab. True: 1 came.
@@ -234,6 +234,7 @@ impl View {
     pub(super) fn merge_act(&mut self, act: crate::screens::merge::Act) {
         match act {
             crate::screens::merge::Act::None => {}
+            crate::screens::merge::Act::Step(delta) => self.merge_state.merge.step(delta),
             crate::screens::merge::Act::Toast(toast) => self.toast(toast),
             crate::screens::merge::Act::Open(file, line) => self.open_at(&file, line),
             crate::screens::merge::Act::Prompt(text) => {

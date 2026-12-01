@@ -95,6 +95,7 @@ fn entries_of(listing: Listing, links: Vec<Option<Link>>) -> (Vec<Entry>, Meta) 
         both: listing.providers.len() > 1,
         blocked: listing.blocked,
         failed: listing.failed,
+        lines: None,
     };
     let entries = listing
         .items

@@ -149,9 +149,16 @@ fn draw_header(list: &PrList, frame: &mut Frame, area: Rect, count: usize) {
         " · r: read again · enter: open"
     };
 
+    // a thread's list has 0 read of its own, 0 state to name
+    let read = if state.is_empty() && keys.is_empty() {
+        String::new()
+    } else {
+        format!("· {state}{keys}")
+    };
+
     let mut head = vec![
         Span::styled(format!(" pull requests · {count} "), theme::bold()),
-        Span::styled(format!("· {state}{keys}"), theme::muted()),
+        Span::styled(read, theme::muted()),
     ];
 
     // an org with SAML SSO the gh token has 0 grant for: its PRs are not in the list

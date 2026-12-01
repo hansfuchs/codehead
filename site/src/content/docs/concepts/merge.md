@@ -53,8 +53,16 @@ failed checks with their links and the open review threads.
 ## The pull requests of a thread
 
 A thread shows the pull request of its branch (a GitHub remote), and each pull request whose
-link an agent or a tool wrote into the thread. More than 1: `[` and `]` change the tab. Links to
-pull requests that GitHub does not know get no tab.
+link an agent or a tool wrote into the thread. Links to pull requests that GitHub does not know
+never show.
+
+The same list as on the start screen stands left of the pull request (from 130 columns of the
+pane), with the pull requests of the thread only. `[` and `]` open the previous / next one. In a
+narrower pane you see the pull request; `esc` shows the list.
+
+The filter lines start on the thread: every space, every state, and you as the author. A line
+shows only when the thread gives it 2 choices: the line `author` shows when the thread has pull
+requests of others. A thread with 0 pull requests of your own shows every author.
 
 ## The merge view
 
@@ -63,15 +71,19 @@ The view is a column of stops. `↑` `↓` move between them, `enter` acts on th
 | Stop | `enter` |
 | --- | --- |
 | title | edit it |
-| state | the menu: convert to draft, ready for review, close, reopen. A pull request of another author: approve, request changes with a text |
 | labels | add a label; `enter` twice on a label removes it |
+| state | the menu: convert to draft, ready for review, close, reopen. A pull request of another author: approve, request changes with a text |
 | update | the agents update the branch: a merge of the base, conflicts resolved, 0 rebase, 0 force push (`enter` twice) |
 | merge | `enter` twice: merge with the method of the repo. Not ready yet: auto-merge. A repo with a merge queue: into the queue |
 | checks | `→` shows each run with its result and time; `ctrl+enter` opens a run on GitHub |
 | views | `<` `>`: comments, description, changes |
 
-The merge box names what blocks the merge: a draft, conflicts, failed checks, a requested
-change, a rule of the base branch.
+The merge box holds the state, update and merge. It names what blocks the merge: a draft,
+conflicts, failed checks, a requested change, a rule of the base branch.
+
+The title, the branches, the labels, the merge box and the comments share 1 width: 84 columns
+at most. Long titles, branch names and label rows wrap. The additions, deletions, files and
+commits have their own row under the branches.
 
 The 3 views:
 

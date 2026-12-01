@@ -65,6 +65,8 @@ pub(crate) struct PrList {
     pub(crate) narrow: bool,
     /// The PR the host shows next to the list: its rows have a mark.
     pub(crate) opened: Option<gh::PrRef>,
+    /// A thread's list: the author pick follows its PRs until the owner picks a filter.
+    auto_author: bool,
 }
 
 /// A read of the providers: the PRs and who reads them. Err: 0 provider answered.
@@ -185,6 +187,7 @@ impl PrList {
     fn refilter(&mut self) {
         self.cursor = 0;
         self.offset = 0;
+        self.auto_author = false;
 
         if self.read.stored {
             save_filters(&self.bar.picked);
@@ -466,6 +469,8 @@ use filter_bar::FilterBar;
 
 mod filters;
 pub(crate) use filters::Meta;
+
+mod scoped;
 
 mod store;
 use store::{cached, load, save_filters, saved_filters};

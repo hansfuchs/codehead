@@ -60,14 +60,14 @@ fn view_with_ledger(name: &str, tests_pass: bool) -> View {
 }
 
 #[test]
-fn summary_row_shows_the_ledger_and_the_file_head_its_marker() {
+fn summary_row_holds_0_ledger_text_and_the_file_head_its_marker() {
     let mut view = view_with_ledger("row", false);
 
     view.poll();
 
     let all = draw(&mut view, 140, 30).join("\n");
 
-    assert!(all.contains("tests ✗ 1/42"), "{all}");
+    assert!(!all.contains("tests ✗"), "{all}");
     assert!(all.contains("src/a.rs ✗1"), "{all}");
 }
 
@@ -136,17 +136,14 @@ fn with_bench(view: &View, state: State) {
 }
 
 #[test]
-fn a_bench_regression_shows_in_the_row_and_blocks_ship() {
+fn a_bench_regression_blocks_ship() {
     let mut view = view_with_ledger("bench-red", true);
 
     with_bench(&view, State::Fail);
     view.poll();
 
-    let all = draw(&mut view, 160, 30).join("\n");
-
     let act = ship(&mut view, "ship: commit, push, PR, review, CI green");
 
-    assert!(all.contains("bench ✗ parse +9.0 % ±1.0"), "{all}");
     assert!(matches!(act, Act::None));
 
     let Some(Modal::Confirm { question, .. }) = &view.modal_state.modal else {

@@ -51,8 +51,27 @@ fn poll_merge(merge: &mut Merge, visible: bool) -> bool {
         merge.read_assoc();
     }
 
+    if merge.thread {
+        read_missing(merge);
+    }
+
     // the PR in view
     read_visible_request(merge, dirty)
+}
+
+/// A PR of the thread with 0 data (0 read, 0 disk cache): the host's list has 0 row for it. 1 read
+/// per PR, the next poll takes the next PR.
+fn read_missing(merge: &mut Merge) {
+    let missing = merge.prs.iter().find(|pr| {
+        merge
+            .tabs
+            .get(*pr)
+            .is_some_and(|tab| tab.reads.cached && tab.pr.is_none() && tab.reads.read_at.is_none())
+    });
+
+    if let Some(pr) = missing.cloned() {
+        merge.read(pr);
+    }
 }
 
 fn apply_associated_requests(merge: &mut Merge, result: Result<Vec<PrRef>, String>) {

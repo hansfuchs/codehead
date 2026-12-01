@@ -526,56 +526,63 @@ ascii-monolith .monolith-keys {
 
 /* ---------- a box in a box: a stage with a dithered painting (public/stages, --cloud), the product's box on it ---------- */
 .stage {
+  position: relative;
+  isolation: isolate;
   margin: 0;
   overflow: hidden;
   border: 1px solid var(--line);
+}
+/* the painting at 80 %, on a layer of its own: the box on the stage keeps its full color */
+.stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   background: var(--raise) var(--cloud) center / cover;
+  opacity: 0.8;
 }
 
-/* ---------- 1 frame, 1 zoomed part per step (components/Zoomed.astro) ---------- */
-.zooms {
+/* ---------- 1 box per step: a view's whole frame on a stage, its text pane (components/Views.astro) ---------- */
+.views {
   display: grid;
-  gap: 72px;
+  gap: 48px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.zooms .stage {
-  /* the window runs off the stage at the right and the foot */
-  padding: clamp(24px, 4.5vw, 56px) 0 0 clamp(24px, 4.5vw, 56px);
+.views li {
+  display: grid;
+  min-width: 0;
+  border: 1px solid var(--line);
 }
-.window {
-  position: relative;
-  aspect-ratio: 3 / 2;
-  overflow: hidden;
-  border-top: 1px solid var(--line);
-  border-left: 1px solid var(--line);
-  background: var(--paper);
+.views .stage {
+  display: grid;
+  place-items: center;
+  padding: clamp(16px, 2vw, 28px);
+  border: 0;
 }
-.window img {
-  /* 1 frame pixel on the page; --x --y --w --h: the part's box in frame pixels (1920 × 1080) */
-  --unit: calc(var(--shot) / var(--font));
-
-  position: absolute;
-
-  /* the part in the window's middle; a part wider than the window starts 24 frame pixels in */
-  left: max(
-    100% - 1920 * var(--unit),
-    min(0px, max(50% - (var(--x) + var(--w) / 2) * var(--unit), (24 - var(--x)) * var(--unit)))
-  );
-  top: max(
-    100% - 1080 * var(--unit),
-    min(0px, max(50% - (var(--y) + var(--h) / 2) * var(--unit), (24 - var(--y)) * var(--unit)))
-  );
-  width: calc(1920 * var(--unit));
-  max-width: none;
+.views a {
+  display: block;
+  cursor: zoom-in;
+}
+.views img {
+  /* the whole frame, 0 crop: as large as the stage and the screen leave */
+  display: block;
+  width: auto;
+  max-width: 100%;
   height: auto;
+  max-height: min(100svh - 330px, 620px);
+  border: 1px solid var(--line);
 }
-.zoom-text {
-  margin-top: 24px;
+.view-text {
+  position: relative;
+  display: grid;
+  align-content: center;
+  padding: 56px 3ch 32px;
+  border-top: 1px solid var(--line);
   color: var(--soft);
 }
-.zoom-text h3,
+.view-text h3,
 .steps h3 {
   margin: 0 0 10px;
   color: var(--ink);
@@ -584,7 +591,7 @@ ascii-monolith .monolith-keys {
   font-weight: 400;
   line-height: 1.3;
 }
-.zoom-text p {
+.view-text p {
   max-width: 40ch;
   margin: 0;
 }
@@ -597,6 +604,13 @@ ascii-monolith .monolith-keys {
   color: var(--ink);
   font-family: var(--mono);
   font-size: 13px;
+}
+/* the count in the box's top right corner */
+.tui .view-text .step-tag {
+  position: absolute;
+  top: 16px;
+  right: 2ch;
+  margin: 0;
 }
 
 /* the steps share 1 place that stays in the screen's middle while the page scrolls, 1 step in view.
@@ -611,59 +625,42 @@ ascii-monolith .monolith-keys {
 .scrolly.live .sec-head {
   margin-bottom: 28px;
 }
-.scrolly.live .zooms li {
-  display: grid;
+.scrolly.live .views li {
+  /* 1 cell for all steps: the box keeps the height of the tallest one */
   grid-area: 1 / 1;
-  gap: 20px;
-  align-content: start;
   visibility: hidden;
   opacity: 0;
   transition: opacity 0.3s, visibility 0.3s;
 }
-.scrolly.live .zooms li.on {
+.scrolly.live .views li.on {
   visibility: visible;
   opacity: 1;
 }
-.scrolly.live .zoom-text {
-  margin-top: 0;
-}
 
-/* narrow screen: the window above the text; its height is what the screen leaves */
+/* narrow screen: the stage above the text; the frame's height is what the screen leaves */
 @media (max-width: 899px) {
   .scrolly.live .sec-head {
     margin-bottom: 16px;
   }
-  .scrolly.live .zooms .stage {
-    padding: 20px 0 0 20px;
+  .scrolly.live .views .stage {
+    padding: 16px;
   }
-  .scrolly.live .window {
-    height: clamp(110px, 100svh - 450px, 62vw);
-    aspect-ratio: auto;
+  .scrolly.live .views img {
+    max-height: max(110px, 100svh - 440px);
   }
-  .scrolly.live .zoom-text h3 {
+  .scrolly.live .view-text h3 {
     margin-bottom: 6px;
     font-size: 18px;
   }
-
-  /* the keys in 1 row that scrolls sideways: the pin keeps its height */
-  .scrolly.live .hints.kbds {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    white-space: nowrap;
-  }
-  .scrolly.live .hints.kbds span {
-    flex: none;
-  }
 }
 @media (min-width: 900px) {
-  .scrolly.live .zooms li {
-    /* the stage's column is as wide as the stage: the text stands next to it, on a low screen too.
-     * The pin fits the screen: heading, stage and keys */
-    grid-template-columns: minmax(0, calc((100svh - 260px) * 1.45)) 32ch;
-    gap: 48px;
-    justify-content: start;
-    align-items: center;
+  .views li {
+    grid-template-columns: minmax(0, 1fr) 32ch;
+  }
+  .view-text {
+    padding: 56px 3ch;
+    border-top: 0;
+    border-left: 1px solid var(--line);
   }
 }
 
@@ -745,12 +742,7 @@ ascii-monolith .monolith-keys {
     border-top: 0;
     border-left: 1px solid var(--line);
   }
-  .boxes.swap-row {
-    /* the list's crop at its own width, the table takes the rest */
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  /* the frame left at its own width, the text beside it: like the zoomed frames */
+  /* the frame left at its own width, the text beside it */
   .duo article {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -879,42 +871,6 @@ ascii-monolith .monolith-keys {
   margin-top: 14px;
   color: var(--soft);
   font-size: 14px;
-}
-
-/* ---------- merge: the list's crop, then what github.com needs a tab for and its keys here ---------- */
-.swap-row {
-  margin-top: 72px;
-}
-/* both boxes take the row's height: the rows of the list spread over it */
-.swap-row .tbox.list {
-  display: flex;
-  flex-direction: column;
-}
-.tbox.list ul.swaps {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  flex-wrap: nowrap;
-  justify-content: space-between;
-  gap: 0;
-}
-.swaps li {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  gap: 0 2ch;
-  padding: 6px 0;
-  border-bottom: 1px dotted var(--line);
-  color: var(--soft);
-}
-.swaps li:last-child {
-  border-bottom: 0;
-}
-.swaps li > :last-child,
-.swaps .swaps-head {
-  color: var(--ink);
-}
-.swaps .swaps-head > :last-child {
-  color: var(--accent);
 }
 
 /* ---------- faq: folded rows, like a tool call in the stream ---------- */

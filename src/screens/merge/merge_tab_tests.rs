@@ -93,7 +93,15 @@ fn a_wide_screen_keeps_the_list_left_of_the_open_pr() {
         rows[2]
     );
     assert!(rows[usize::from(title) + 1].contains("app #2 · me"), "{rows:#?}");
-    assert!(right_of(&rows[0]).trim_start().starts_with("app#2"), "{:?}", rows[0]);
+    assert!(
+        rows.iter().any(|row| {
+            let right = right_of(row);
+
+            // between the name and the text: the spinner's frame of now
+            right.contains("me/app #2: ") && right.contains(" reading…")
+        }),
+        "{rows:#?}"
+    );
     assert_eq!(tab.list.opened, Some(PrRef::new("me/app", 2)));
     assert!(rows[usize::from(title)].starts_with("▌"), "{rows:#?}");
     assert!(!tab.holds_esc());

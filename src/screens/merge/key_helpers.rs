@@ -2,8 +2,7 @@ use super::{Act, Edit, KeyCode, KeyEvent, KeyModifiers, Kind, Menu, Merge, Op, O
 use super::{EditState, PendingAct, Pr, resolve_pending};
 
 impl Merge {
-    /// The changes view: a key on the bar rows. ←→: PR / view; ↑↓: row; ↓ from the views row,
-    /// enter: into the diff.
+    /// The changes view: a key on the views row. ←→: view; ↓, enter: into the diff.
     pub(super) fn bar_key(&mut self, stop: Stop, key: KeyEvent) -> Act {
         dispatch_bar_key(self, stop, key)
     }
@@ -25,20 +24,12 @@ fn dispatch_bar_key(merge: &mut Merge, stop: Stop, key: KeyEvent) -> Act {
     };
 
     match (stop, key.code) {
-        (Stop::Tabs, KeyCode::Left | KeyCode::Right) => {
-            let act = merge.step_pr(if key.code == KeyCode::Right { 1 } else { -1 });
-
-            to(merge, Some(Stop::Tabs));
-            return act;
-        }
         (Stop::Subs, KeyCode::Left | KeyCode::Right) => {
             let act = merge.step_sub(if key.code == KeyCode::Right { 1 } else { -1 });
 
             to(merge, Some(Stop::Subs));
             return act;
         }
-        (Stop::Subs, KeyCode::Up | KeyCode::Char('k')) => to(merge, Some(Stop::Tabs)),
-        (Stop::Tabs, KeyCode::Down | KeyCode::Char('j')) => to(merge, Some(Stop::Subs)),
         (Stop::Subs, KeyCode::Down | KeyCode::Char('j')) | (_, KeyCode::Enter) => to(merge, None),
         _ => {}
     }

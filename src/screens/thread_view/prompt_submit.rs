@@ -387,7 +387,7 @@ fn with_view_context(view: &mut View, mut text: String) -> String {
 
     // from the merge tab: the pull request in view
     if view.panes.pane == Pane::Merge
-        && let Some(context) = view.merge_state.merge.context()
+        && let Some(context) = view.merge_state.merge.detail.context()
     {
         text = format!("{text}\n\n{context}");
     }

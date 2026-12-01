@@ -1,6 +1,6 @@
 use super::{
-    Block, Borders, Edit, Frame, Line, Menu, Merge, Paragraph, PrRef, Rect, SLEEP, Span, Stop, Sub, UnicodeWidthStr,
-    shift, theme, view_tabs,
+    Block, Borders, Edit, Frame, Line, Menu, Merge, Paragraph, Rect, SLEEP, Span, Stop, Sub, UnicodeWidthStr, shift,
+    theme, view_tabs,
 };
 
 impl Merge {
@@ -17,7 +17,6 @@ impl Merge {
 fn draw_merge(merge: &mut Merge, frame: &mut Frame, area: Rect, focused: bool) {
     merge.layout.area = area;
     merge.layout.hits.clear();
-    merge.layout.tab_hits.clear();
     merge.layout.sub_hits.clear();
     merge.layout.menu_hits.clear();
     merge.layout.edit_rect = Rect::default();
@@ -44,16 +43,14 @@ fn draw_merge(merge: &mut Merge, frame: &mut Frame, area: Rect, focused: bool) {
     }
 
     let focus = merge.tab_ref().and_then(|tab| tab.focus);
-    let tabs_focused = focused && focus == Some(Stop::Tabs);
     let subs_focused = focused && focus == Some(Stop::Subs);
 
-    // row 0: the PR tabs; row 1: the read state
-    draw_pull_request_tabs(merge, frame, area, tabs_focused);
+    // row 0: the read state
     draw_read_state(merge, frame, area);
     let sub = merge.tab_ref().map_or_default(|tab| tab.sub);
     let body = Rect {
-        y: area.y + 3,
-        height: area.height.saturating_sub(3),
+        y: area.y + 2,
+        height: area.height.saturating_sub(2),
         ..area
     };
 
@@ -102,7 +99,7 @@ fn association_message(merge: &Merge) -> String {
 }
 
 mod tabs;
-use tabs::{draw_pull_request_tabs, draw_read_state, draw_view_row, push_view_hits};
+use tabs::{draw_read_state, draw_view_row, push_view_hits};
 mod dropdown;
 use dropdown::draw_dropdown;
 mod overview;

@@ -114,7 +114,7 @@ impl View {
             Pane::Chat if !self.thread.asks.is_empty() => format!(" chat ?{} ", self.thread.asks.len()),
             Pane::Chat => " chat ".to_string(),
             Pane::Changes => " changes ".to_string(),
-            Pane::Merge => count_label("merge", self.merge_state.merge.count()),
+            Pane::Merge => count_label("merge", self.merge_state.merge.detail.count()),
             Pane::Files => count_label("files", self.panes.files.count()),
         }
     }
