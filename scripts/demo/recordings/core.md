@@ -3,6 +3,8 @@ label: the core
 sandbox: off
 order: 6
 font: 24
+poster: working
+loop: working 3
 caption: The owner quits codehead while EVA works: the thread host finishes the turn, and codehead ctl reads its state from the shell.
 ctx: EVA=64000
 cmd: env PS1='$ ' sh
@@ -32,7 +34,9 @@ sleep 0.4
 key ctrl+enter
 wait 'working' 30
 sleep 3
+# the site's core section loops the 3 s from here: cargo test runs, the screen holds still but for the spinners
 shot working
+sleep 3
 # ctrl+c twice: quit. The host is its own session: the turn goes on
 key ctrl+c 2 0.2
 sleep 1

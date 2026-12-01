@@ -98,6 +98,21 @@ def run(name: str, explore: bool = False):
                         "--font", str(painter.s.font_px)] + (["--bare"] if out == CARDS else []) + (["--poster", str(max(0.0, poster - float(START)))] if poster else []),
                        capture_output=True, text=True)
     print(f"{name}: {r.stdout.strip() or r.stderr.strip()[-400:]}", flush=True)
+    loop_clip(rec.meta.get("loop", ""), times, out / f"{name}.mp4")
+
+
+def loop_clip(text: str, times: dict, video: Path):
+    """Frontmatter `loop: working 3`: the 3 s after `shot working` as <name>-loop.mp4, for a spot
+    of the site that plays 1 state in a loop (the screen must hold still there but for a spinner)."""
+    if not text.strip():
+        return
+    label, seconds = text.split()
+    start = max(0.0, times[label] - float(START))
+    out = video.with_name(f"{video.stem}-loop.mp4")
+    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-ss", f"{start:.3f}", "-t", seconds, "-an",
+                        "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-tune", "animation", "-pix_fmt", "yuv420p",
+                        "-movflags", "+faststart", str(out)], capture_output=True, text=True)
+    print(f"{video.stem}: {r.stderr.strip()[-400:] or out}", flush=True)
 
 
 def screen(text: str) -> tuple[int, int]:

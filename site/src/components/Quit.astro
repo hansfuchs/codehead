@@ -1,7 +1,9 @@
 ---
 /** codehead on a thread, then ctrl+c 2× (the 1st shows the toast "ctrl+c again: quit", as in
- * codehead), then the shell that started it. 1 CSS loop of 8 s (`--loop`), 0 JS. The 2 presses
- * stack: the 2nd lands 0.16 s after the 1st. Reduced motion: the open frame with both presses. */
+ * codehead), then the shell that started it. 1 CSS loop of 8 s (`--loop`). The 2 presses
+ * stack: the 2nd lands 0.16 s after the 1st. codehead is a clip of 3 s with the agent at work
+ * (`loop:` in scripts/demo/recordings/core.md); the page's `video[data-clip]` watcher plays it.
+ * Reduced motion: the clip's poster with both presses. */
 interface Props {
   label?: string;
 }
@@ -12,7 +14,7 @@ const { label = 'your terminal' } = Astro.props;
   <div class="quit-view">
     <pre class="term quit-shell" aria-hidden="true">~/acme <span class="d">$</span> codehead
 ~/acme <span class="d">$</span> <i class="caret"></i></pre>
-    <img class="quit-app" src="/demo/core.png" width="1920" height="1080" alt="codehead, open on a thread: the thread list, 1 agent, the chat" loading="lazy" decoding="async" />
+    <video class="quit-app" data-clip src="/demo/core-loop.mp4" poster="/demo/core.png" width="1920" height="1080" muted loop playsinline preload="none" aria-label="codehead, open on a thread: the thread list, the chat, 1 agent at work"></video>
     <p class="quit-toast" aria-hidden="true">ctrl+c again: quit</p>
     <div class="quit-presses" aria-hidden="true">
       <p class="quit-keys"><kbd>ctrl</kbd><kbd>c</kbd></p>

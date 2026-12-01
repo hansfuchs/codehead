@@ -1,9 +1,9 @@
 ---
 label: pull requests
-order: 6
+order: 7
 caption: 1 pull request beside the chat, then all of them on the start screen. A reply, then the merge.
 gh: 7c2e91
-font: 22
+font: 24
 poster: list
 still: merge=list
 ---
