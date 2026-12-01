@@ -9,6 +9,7 @@ from the demo repository's branch `fix/stop-the-410-retry-storm`. Every other ca
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -197,6 +198,9 @@ def graphql(state):
         return search(variables["q"], state)
     if "dequeuePullRequest" in query:
         return {"dequeuePullRequest": {"clientMutationId": None}}
+    aliases = re.findall(r"\b([bp])(\d+):repository\(", query)
+    if aliases:
+        return batched(query, variables, aliases, state)
     repo = f"{variables.get('o')}/{variables.get('r')}"
     if "pullRequests(" in query:
         return {"repository": {"pullRequests": {"nodes": [{"number": row[0]} for row in PRS if row[1] == repo and row[6] == variables.get("b")]}}}
@@ -208,6 +212,24 @@ def graphql(state):
         return {"repository": {"pullRequest": {"number": row[0]}}}
     detail = featured(state) if (repo, row[0]) == ("acme/payd", 212) else plain(row, state)
     return {"viewer": {"login": ME}, "repository": {"viewerDefaultMergeMethod": "SQUASH", "autoMergeAllowed": True, "pullRequest": detail}}
+
+
+def batched(query, variables, aliases, state):
+    """1 call, many reads (codehead batches them): `b0:repository(…){pullRequests(headRefName:$b0)…}`
+    per checkout branch, `p0:repository(…){pullRequest(number:$n0)…}` per watched PR. Each alias
+    gets the answer of its 1-read form; a PR the fake does not know: null, as GitHub answers."""
+    out = {"viewer": {"login": ME}}
+    for kind, i in aliases:
+        repo = f"{variables.get(f'o{i}')}/{variables.get(f'r{i}')}"
+        if kind == "b":
+            branch = variables.get(f"b{i}")
+            nodes = [{"number": row[0]} for row in PRS if row[1] == repo and row[6] == branch]
+            out[f"b{i}"] = {"pullRequests": {"nodes": nodes}}
+            continue
+        row = find(repo, variables.get(f"n{i}"))
+        detail = None if row is None else featured(state) if (repo, row[0]) == ("acme/payd", 212) else plain(row, state)
+        out[f"p{i}"] = {"pullRequest": detail} if detail else None
+    return out
 
 
 def flag(args, name):

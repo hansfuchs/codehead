@@ -99,6 +99,38 @@ fn handle_harness_exit(agent: &str, pid: u32, err: &str, host: &mut Host) {
 /// How long the host loop waits for a harness that closed its stdout to end.
 const EXIT_GRACE: Duration = Duration::from_millis(300);
 
+/// How long a harness process may be gone with its stdout still open before the host ends the
+/// session itself: the reader's own end comes well within it.
+const ORPHAN_GRACE: Duration = Duration::from_secs(2);
+
+impl Host {
+    /// Harness processes that ended while a process they left holds their stdout (a bwrap that
+    /// fails at start leaves its inner stage): the reader sees 0 end, the turn would show
+    /// `working…` for good. The host ends such a session itself after `ORPHAN_GRACE`.
+    pub(crate) fn reap_exited(&mut self) {
+        let gone: Vec<(String, u32)> = self
+            .sessions
+            .iter_mut()
+            .filter_map(|(agent, live)| {
+                exited_for(live, ORPHAN_GRACE).then(|| (agent.clone(), live.session.child.id()))
+            })
+            .collect();
+
+        for (agent, pid) in gone {
+            handle_harness_exit(&agent, pid, "", self);
+        }
+    }
+}
+
+/// LIVE's process ended GRACE ago or longer (its 1st sighting is noted).
+fn exited_for(live: &mut super::Live, grace: Duration) -> bool {
+    if live.exited.is_none() && matches!(live.session.child.try_wait(), Ok(Some(_))) {
+        live.exited = Some(Instant::now());
+    }
+
+    live.exited.is_some_and(|at| at.elapsed() >= grace)
+}
+
 fn finish_failed_session(agent: &str, err: &str, host: &mut Host) {
     let Some(mut live) = host.sessions.remove(agent) else {
         return;

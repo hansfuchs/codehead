@@ -250,6 +250,7 @@ fn the_end_of_a_replaced_session_leaves_the_new_one() {
             interrupted: false,
             mcp: String::new(),
             access: String::new(),
+            exited: None,
         },
     );
 
@@ -276,4 +277,58 @@ fn the_end_of_a_replaced_session_leaves_the_new_one() {
     );
 
     assert!(!host.sessions.contains_key("ada"), "its own end removes it");
+}
+
+/// A harness gone while a process it left holds its stdout (a bwrap that fails at start): 0
+/// reader end comes. The host ends the busy turn itself with an error, after a grace; a process
+/// just seen gone keeps its session for the reader's own end.
+#[test]
+fn a_harness_gone_with_its_stdout_held_ends_its_turn() {
+    let thread = store::Thread::new("t", "task", Path::new("/tmp"), vec!["ada".into(), "bob".into()]);
+
+    std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
+    thread.save().unwrap();
+    let (htx, _harness_rx) = mpsc::channel();
+    let mut host = test_host(thread.id.clone(), htx);
+
+    let failed = |exited: Option<Instant>| {
+        let mut child = std::process::Command::new("sh")
+            .args(["-c", "exit 1"])
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+
+        while child.try_wait().unwrap().is_none() {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+
+        Live {
+            session: crate::engine::harness::Session::on(child),
+            busy: true,
+            interrupted: false,
+            mcp: String::new(),
+            access: String::new(),
+            exited,
+        }
+    };
+
+    host.sessions
+        .insert("ada".into(), failed(Instant::now().checked_sub(Duration::from_secs(3))));
+    host.sessions.insert("bob".into(), failed(None));
+
+    host.reap_exited();
+    let errors: Vec<String> = store::events(&thread.id)
+        .into_iter()
+        .filter_map(|event| match event.kind {
+            Kind::Error { message } => Some(format!("{}: {message}", event.agent.unwrap_or_default())),
+            _ => None,
+        })
+        .collect();
+
+    assert!(!host.sessions.contains_key("ada"), "the gone harness's session ends");
+    assert_eq!(errors, ["ada: session ended (exit Some(1))"]);
+    assert!(
+        host.sessions.get("bob").is_some_and(|live| live.exited.is_some()),
+        "a harness just seen gone waits for its reader"
+    );
 }

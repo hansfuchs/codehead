@@ -453,4 +453,7 @@ def env(root: Path) -> dict:
 def argv(root: Path, cmd: str, cwd: str = f"{H}/projects/payd") -> list[str]:
     """Run CMD in the demo world: a user + mount + pid namespace with ROOT on /home."""
     inner = f"mount --bind {root} /home && cd {cwd} && exec {cmd}"
-    return ["unshare", "-rm", "--pid", "--fork", "--kill-child", "/bin/sh", "-c", inner]
+    # --mount-proc: a /proc of the new pid namespace. With the host's /proc, codehead's bwrap
+    # (`--unshare-pid --proc`) looks up its child's namespace at the wrong pid and exits 1: every
+    # sandboxed harness dies at start
+    return ["unshare", "-rm", "--pid", "--fork", "--mount-proc", "--kill-child", "/bin/sh", "-c", inner]

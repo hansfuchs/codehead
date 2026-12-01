@@ -89,6 +89,8 @@ struct Live {
     /// The thread's sandbox access at the session's start (`access_stamp`): the owner changed
     /// it → a new process (resumed) in the new sandbox at the next message.
     access: String,
+    /// When the host saw the harness process gone (`reap_exited`): its stdout can stay open.
+    exited: Option<Instant>,
 }
 
 struct Host {

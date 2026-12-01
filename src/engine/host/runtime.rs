@@ -215,6 +215,7 @@ fn poll_host(host: &mut Host) -> bool {
         host.scan_subs();
     }
 
+    host.reap_exited();
     host.run_resumes();
     host.kid_check();
     host.kids_check();

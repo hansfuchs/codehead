@@ -167,6 +167,7 @@ impl Host {
                 interrupted: false,
                 mcp,
                 access,
+                exited: None,
             },
         );
 
