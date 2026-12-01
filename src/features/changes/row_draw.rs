@@ -1,6 +1,6 @@
 use super::{
-    Body, CLine, Cat, FileDiff, Kind, Line, Modifier, Row, Span, Status, Style, UnicodeWidthStr, View, gh_lines,
-    painted_spans, scm, sign_span, stamp, theme, threads,
+    Body, CLine, Cat, FileDiff, Kind, Line, Modifier, Row, Span, Status, Style, UnicodeWidthStr, View, finding_lines,
+    gh_lines, painted_spans, reply_head, scm, sign_span, theme, threads,
 };
 
 impl View {
@@ -104,9 +104,17 @@ fn comment_line(
     };
 
     match view.clines(comment).get(line).copied().unwrap_or(CLine::Head) {
-        CLine::Text(j) => return text(comment.text.lines().nth(j).unwrap_or_default(), 2, style),
-        CLine::RText(reply, j) => return reply_text_line(comment, text, reply, j),
-        CLine::Reply(reply) => return reply_head_line(inner, &bar, comment, reply),
+        CLine::Text(row) => {
+            let rows = view.comment_text(comment).1;
+
+            return text(rows.get(row).map_or("", String::as_str), 2, style);
+        }
+        CLine::RText(reply, row) => {
+            let rows = view.reply_text(comment, reply).1;
+
+            return text(rows.get(row).map_or("", String::as_str), 6, theme::text());
+        }
+        CLine::Reply(reply) => return reply_head_line(view, inner, &bar, comment, reply),
         CLine::Head => {}
     }
 
@@ -122,15 +130,7 @@ fn comment_head_line(
     comment: &super::Comment,
     style: Style,
 ) -> Line<'static> {
-    let pick = if view.scm.comment_picks.contains(&comment.id) {
-        "● "
-    } else {
-        ""
-    };
-
-    let sev = format!("{pick}{} ", comment.level.label());
-    let sent = if comment.sent { " · sent" } else { "" };
-    let head = format!("✎ {} {} · {}{sent}: ", comment.id, comment.at(), comment.author());
+    let (sev, head) = view.comment_head(comment);
     let more = comment.text.lines().count().saturating_sub(1);
     let mut hidden = Vec::new();
 
@@ -162,6 +162,12 @@ fn comment_head_line(
 
     let room = inner.saturating_sub(head.width() + sev.width() + tail.width() + fresh.width());
 
+    let shown = if view.comment_shut(comment) {
+        crate::ui::thread_card::fit(comment.text.lines().next().unwrap_or_default(), room)
+    } else {
+        view.comment_text(comment).0
+    };
+
     bar(vec![
         Span::styled(
             sev,
@@ -170,16 +176,14 @@ fn comment_head_line(
                 .add_modifier(Modifier::BOLD),
         ),
         Span::styled(head, style.add_modifier(Modifier::BOLD)),
-        Span::styled(
-            crate::ui::thread_card::fit(comment.text.lines().next().unwrap_or_default(), room),
-            style,
-        ),
+        Span::styled(shown, style),
         Span::styled(tail, theme::muted()),
         Span::styled(fresh, theme::accent_bold()),
     ])
 }
 
 fn reply_head_line(
+    view: &View,
     inner: usize,
     bar: &impl Fn(Vec<Span<'static>>) -> Line<'static>,
     comment: &super::Comment,
@@ -189,9 +193,7 @@ fn reply_head_line(
         return bar(Vec::new());
     };
 
-    let dot = if reply.unseen { "● " } else { "" };
-    let head = format!("  ↳ {dot}{} · {}: ", reply.author(), stamp(reply.at));
-    let room = inner.saturating_sub(head.width());
+    let head = reply_head(reply);
 
     let style = if reply.unseen {
         theme::accent_bold()
@@ -200,29 +202,12 @@ fn reply_head_line(
     };
 
     bar(vec![
-        Span::styled(head, style),
+        Span::styled(head.clone(), style),
         Span::styled(
-            crate::ui::thread_card::fit(reply.text.lines().next().unwrap_or_default(), room),
+            crate::ui::thread_card::fit(&view.reply_text(comment, index).0, inner.saturating_sub(head.width())),
             theme::text(),
         ),
     ])
-}
-
-fn reply_text_line(
-    comment: &super::Comment,
-    text: impl Fn(&str, usize, Style) -> Line<'static>,
-    index: usize,
-    line: usize,
-) -> Line<'static> {
-    text(
-        comment
-            .replies
-            .get(index)
-            .and_then(|reply| reply.text.lines().nth(line))
-            .unwrap_or_default(),
-        6,
-        theme::text(),
-    )
 }
 
 fn review_thread_line(
@@ -272,27 +257,12 @@ fn finding_line(
     };
 
     let style = Style::default().fg(color).add_modifier(Modifier::BOLD);
+    let lines = finding_lines(finding, inner);
 
-    if line_index == 0 {
-        let head = format!("⚠ {} · ", finding.severity);
-
-        bar(vec![
-            Span::styled(head.clone(), style),
-            Span::styled(
-                crate::ui::thread_card::fit(&finding.title, inner.saturating_sub(head.width())),
-                style,
-            ),
-        ])
-    } else {
-        let line = finding.body.lines().nth(line_index - 1).unwrap_or_default();
-
-        bar(vec![
-            Span::raw("  "),
-            Span::styled(
-                crate::ui::thread_card::fit(line, inner.saturating_sub(2)),
-                theme::muted(),
-            ),
-        ])
+    match lines.get(line_index) {
+        Some((true, text)) => bar(vec![Span::styled(text.clone(), style)]),
+        Some((false, text)) => bar(vec![Span::styled(text.clone(), theme::muted())]),
+        None => bar(Vec::new()),
     }
 }
 

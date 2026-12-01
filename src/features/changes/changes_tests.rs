@@ -213,3 +213,6 @@ rename to new.rs
 diff --git a/img.png b/img.png
 Binary files a/img.png and b/img.png differ
 ";
+
+#[path = "changes_wrap_tests.rs"]
+mod wrap;

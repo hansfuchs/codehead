@@ -333,12 +333,20 @@ fn confirm(frame: &mut Frame, area: Rect, modal: &mut Modal, modal_draw: &mut Mo
         return;
     };
 
-    let width = area.width.saturating_sub(4).clamp(20, 110);
+    let width = area.width.saturating_sub(4).clamp(20, 70);
 
-    // the question's 1st line, then its list (commits: 1 per line), muted
-    let lines: Vec<&str> = question.lines().collect();
+    // the question's 1st line, then its list (commits: 1 per line), muted; each wraps
+    let lines: Vec<(bool, String)> = question
+        .lines()
+        .enumerate()
+        .flat_map(|(i, line)| {
+            crate::ui::text_wrap::rows(line, usize::from(width.saturating_sub(4)))
+                .into_iter()
+                .map(move |row| (i == 0, row))
+        })
+        .collect();
+
     let line_count = lines.len().max(1) as u16;
-    let width = width.min(70);
     let x = area.x + (area.width.saturating_sub(width)) / 2;
     let height = (line_count + 4).min(area.height);
     let rect = Rect {
@@ -362,18 +370,15 @@ fn confirm(frame: &mut Frame, area: Rect, modal: &mut Modal, modal_draw: &mut Mo
         height: height.saturating_sub(2),
     };
 
-    for (i, line) in lines
+    for (i, (head, line)) in lines
         .iter()
         .enumerate()
         .take(usize::from(inner.height.saturating_sub(2)))
     {
-        let style = if i == 0 { theme::text() } else { theme::muted() };
+        let style = if *head { theme::text() } else { theme::muted() };
 
         frame.render_widget(
-            Paragraph::new(Line::styled(
-                crate::ui::thread_card::fit(line, usize::from(inner.width)),
-                style,
-            )),
+            Paragraph::new(Line::styled(line.as_str(), style)),
             Rect {
                 y: inner.y + i as u16,
                 height: 1,

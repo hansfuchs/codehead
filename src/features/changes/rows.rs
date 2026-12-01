@@ -1,4 +1,6 @@
-use super::{Body, Cat, FileDiff, HashMap, Kind, Painted, Row, Status, View, body_text, gh_lines, paint};
+use super::{
+    Body, Cat, FileDiff, HashMap, Kind, Painted, Row, Status, View, body_text, finding_lines, gh_lines, paint,
+};
 
 impl View {
     pub(super) fn build(&mut self, width: u16) {
@@ -206,7 +208,7 @@ fn collect_file_notes(i: usize, file: &FileDiff, notes: &mut Vec<(u32, Vec<Row>)
         .flat_map(|review| review.findings.iter().enumerate())
         .filter(|(_, finding)| finding.file == file.path)
     {
-        let count = 1 + finding.body.lines().take(3).count();
+        let count = finding_lines(finding, view.note_width()).len();
 
         notes.push((
             finding.line,
@@ -244,7 +246,7 @@ fn collect_file_notes(i: usize, file: &FileDiff, notes: &mut Vec<(u32, Vec<Row>)
         .flat_map(|src| src.threads.iter().enumerate())
         .filter(|(_, thread)| thread.path.as_deref() == Some(file.path.as_str()))
     {
-        let count = gh_lines(thread, usize::MAX).len();
+        let count = gh_lines(thread, view.note_width()).len();
         let line = thread.line.unwrap_or(0);
 
         notes.push((

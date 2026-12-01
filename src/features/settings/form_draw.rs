@@ -293,14 +293,7 @@ impl Form {
             theme::muted()
         };
 
-        frame.render_widget(
-            Paragraph::new(Line::styled(self.status.clone(), style)),
-            Rect {
-                y: area.bottom() - 1,
-                height: 1,
-                ..area
-            },
-        );
+        crate::ui::text_wrap::draw_foot(frame, area, &self.status, style, 3);
     }
 
     /// Keys of the help bar.

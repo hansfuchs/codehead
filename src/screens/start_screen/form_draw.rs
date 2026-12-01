@@ -418,11 +418,15 @@ fn draw_form_text(frame: &mut Frame<'_>, form: &mut Box<super::AgentForm>, rows:
         );
     }
 
+    // a long error takes the gap row above it too
     if let Some(error) = &form.error {
-        frame.render_widget(
-            Paragraph::new(Line::styled(error.clone(), Style::default().fg(theme::pal().error()))),
-            rows[19],
-        );
+        let area = Rect {
+            y: rows[18].y,
+            height: rows[19].bottom().saturating_sub(rows[18].y),
+            ..rows[19]
+        };
+
+        crate::ui::text_wrap::draw_foot(frame, area, error, Style::default().fg(theme::pal().error()), 2);
     }
 }
 

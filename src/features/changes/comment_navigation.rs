@@ -59,11 +59,11 @@ impl View {
             return lines;
         }
 
-        lines.extend((1..comment.text.lines().count()).map(CLine::Text));
+        lines.extend((0..self.comment_text(comment).1.len()).map(CLine::Text));
 
-        for (reply, entry) in comment.replies.iter().enumerate() {
+        for reply in 0..comment.replies.len() {
             lines.push(CLine::Reply(reply));
-            lines.extend((1..entry.text.lines().count()).map(|line| CLine::RText(reply, line)));
+            lines.extend((0..self.reply_text(comment, reply).1.len()).map(|row| CLine::RText(reply, row)));
         }
 
         lines

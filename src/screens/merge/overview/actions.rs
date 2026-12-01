@@ -55,15 +55,17 @@ fn append_action_footer(overview: &mut OverviewRows<'_>, edge: Style, mut detail
         detail = format!("{detail} · reviews: {}", reviewers.join(", "));
     }
 
-    let fitted = crate::ui::thread_card::fit(&format!("  {detail}"), overview.width.saturating_sub(4));
-    let pad = overview.width.saturating_sub(fitted.width() + 4);
+    for row in crate::ui::text_wrap::rows(&format!("  {detail}"), overview.width.saturating_sub(4)) {
+        let pad = overview.width.saturating_sub(row.width() + 4);
 
-    overview.rows.push(Row::new(Line::from(vec![
-        Span::styled("│ ", edge),
-        Span::styled(fitted, theme::muted()),
-        Span::raw(" ".repeat(pad)),
-        Span::styled(" │", edge),
-    ])));
+        overview.rows.push(Row::new(Line::from(vec![
+            Span::styled("│ ", edge),
+            Span::styled(row, theme::muted()),
+            Span::raw(" ".repeat(pad)),
+            Span::styled(" │", edge),
+        ])));
+    }
+
     overview.rows.push(Row::new(Line::styled(
         format!("└{}┘", "─".repeat(overview.width.saturating_sub(2))),
         edge,

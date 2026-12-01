@@ -41,18 +41,36 @@ pub(super) fn gh_lines(thread: &crate::infra::gh::Thread, width: usize) -> Vec<(
         let body: Vec<&str> = comment.body.lines().filter(|line| !line.trim().is_empty()).collect();
 
         for line in body.iter().take(6) {
-            out.push((
-                false,
-                format!(
-                    "{indent}{}",
-                    crate::ui::thread_card::fit(line, width.saturating_sub(indent.len()))
-                ),
-            ));
+            out.extend(
+                crate::ui::text_wrap::rows(line, width.saturating_sub(indent.len()))
+                    .into_iter()
+                    .map(|row| (false, format!("{indent}{row}"))),
+            );
         }
 
         if body.len() > 6 {
             out.push((false, format!("{indent}… {} more lines", body.len() - 6)));
         }
+    }
+
+    out
+}
+
+/// FINDING as rows of max. WIDTH columns: its head (true: `⚠ severity · title`), then its 1st 3
+/// body lines, indented 2.
+pub(super) fn finding_lines(finding: &super::review::Finding, width: usize) -> Vec<(bool, String)> {
+    let head = format!("⚠ {} · {}", finding.severity, finding.title);
+    let mut out: Vec<(bool, String)> = crate::ui::text_wrap::rows(&head, width)
+        .into_iter()
+        .map(|row| (true, row))
+        .collect();
+
+    for line in finding.body.lines().take(3) {
+        out.extend(
+            crate::ui::text_wrap::rows(line, width.saturating_sub(2))
+                .into_iter()
+                .map(|row| (false, format!("  {row}"))),
+        );
     }
 
     out

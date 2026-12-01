@@ -39,7 +39,7 @@ fn draw_detail_and_warnings(frame: &mut Frame<'_>, inner: Rect, detail_height: u
         y += detail_height;
     }
 
-    for (i, (node, warning)) in bar.warnings.iter().take(4).enumerate() {
+    for (i, row) in bar.warning_rows(usize::from(inner.width)).into_iter().enumerate() {
         let row_area = Rect {
             y: y + i as u16,
             height: 1,
@@ -47,10 +47,7 @@ fn draw_detail_and_warnings(frame: &mut Frame<'_>, inner: Rect, detail_height: u
         };
 
         frame.render_widget(
-            Paragraph::new(Line::styled(
-                crate::ui::thread_card::fit(&format!("! {}: {warning}", node + 1), usize::from(row_area.width)),
-                Style::default().fg(theme::pal().error()),
-            )),
+            Paragraph::new(Line::styled(row, Style::default().fg(theme::pal().error()))),
             row_area,
         );
     }
@@ -102,7 +99,7 @@ fn draw_steps_flow_bar(bar: &mut FlowBar, frame: &mut Frame, inner: Rect, focus:
         ])),
         Rect { height: 1, ..inner },
     );
-    let warnings_height = bar.warnings.len().min(4) as u16;
+    let warnings_height = bar.warning_rows(usize::from(inner.width)).len() as u16;
 
     let detail_height = if bar.detail { 8.min(inner.height / 2) } else { 0 };
 

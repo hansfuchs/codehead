@@ -81,10 +81,16 @@ fn append_title(overview: &mut OverviewRows<'_>) {
                 .add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
         );
 
-        overview.rows.push(Row::stop(
-            Line::from(Span::styled(crate::ui::thread_card::fit(&title, overview.width), style)),
-            Stop::Title,
-        ));
+        // the 1st row takes the focus stop; the rest of a long title wraps below it
+        let mut rows = crate::ui::text_wrap::rows(&title, overview.width).into_iter();
+        let first = rows.next().unwrap_or_default();
+
+        overview
+            .rows
+            .push(Row::stop(Line::from(Span::styled(first, style)), Stop::Title));
+        overview
+            .rows
+            .extend(rows.map(|row| Row::new(Line::from(Span::styled(row, style)))));
     }
 }
 

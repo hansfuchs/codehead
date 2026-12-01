@@ -287,6 +287,7 @@ pub(crate) struct View {
 mod classification;
 mod comment_editor;
 mod comment_navigation;
+mod comment_text;
 mod context_menu;
 mod draw;
 mod evidence;
@@ -482,8 +483,9 @@ use paint::{Painted, body_text, paint, painted_spans, sign_span};
 #[cfg(test)]
 use paint::{SATURATION, tints};
 mod source;
+use comment_text::reply_head;
 pub(crate) use source::PrSrc;
-use source::{gh_lines, load_commit, load_pr};
+use source::{finding_lines, gh_lines, load_commit, load_pr};
 mod modal_types;
 use modal_types::{Modal, QLine, Ship, ShipGroup, ShipRow, Target, Then};
 

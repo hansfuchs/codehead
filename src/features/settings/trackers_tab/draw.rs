@@ -43,10 +43,7 @@ impl TrackersTab {
             theme::muted()
         };
 
-        frame.render_widget(
-            Paragraph::new(Line::styled(self.note.clone(), style)),
-            row_of(area.bottom().saturating_sub(1)),
-        );
+        crate::ui::text_wrap::draw_foot(frame, area, &self.note, style, 3);
     }
 
     fn draw_row(&mut self, frame: &mut Frame, area: Rect, row: Row, selected: bool) {

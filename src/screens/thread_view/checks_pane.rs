@@ -1,6 +1,6 @@
 //! The checks box right of the prompt: the checks that failed in the thread, red until a later
 //! run of the same command passes (then green). As high as the prompt box; a click on its
-//! border or its `more` row opens it upwards (all checks, each with its full result), as the
+//! border or its `more` row opens it upwards (all checks, each with its result, wrapped), as the
 //! tokens box. A click on a check: the chat on the check's run, open.
 
 use super::{Frame, KeyCode, KeyEvent, Line, Paragraph, Position, Rect, Span, View, chat, theme};
@@ -45,9 +45,15 @@ impl ChecksPane {
 
         let order = failed_first(checks);
         let room = area.bottom().saturating_sub(top);
+        let width = area.width.saturating_sub(2);
+        let lines: Vec<Vec<Line<'static>>> = order
+            .iter()
+            .map(|&i| check_lines(&checks[i], width, self.expanded))
+            .collect();
+        let total: usize = lines.iter().map(Vec::len).sum();
 
         let height = if self.expanded {
-            (order.len() as u16 * 2 + 2).clamp(area.height, room.max(area.height))
+            (total as u16 + 2).clamp(area.height, room.max(area.height))
         } else {
             area.height
         };
@@ -64,27 +70,19 @@ impl ChecksPane {
         frame.render_widget(block, outer);
         self.rect = outer;
 
-        let per = if self.expanded { 2 } else { 1 };
-        let fits = usize::from(inner.height / per);
+        let shown = shown_count(&lines, usize::from(inner.height));
+        let mut y = inner.y;
 
-        let shown = if order.len() > fits {
-            (usize::from(inner.height) - 1) / usize::from(per)
-        } else {
-            order.len()
-        };
-
-        for (y, &i) in (inner.y..).step_by(usize::from(per)).zip(&order[..shown]) {
+        for (check_lines, &i) in lines.into_iter().zip(&order).take(shown) {
             let rows = Rect {
                 y,
-                height: per,
+                height: check_lines.len() as u16,
                 ..inner
             };
 
-            frame.render_widget(
-                Paragraph::new(check_lines(&checks[i], inner.width, self.expanded)),
-                rows,
-            );
+            frame.render_widget(Paragraph::new(check_lines), rows);
             self.rows.push((rows, i));
+            y += rows.height;
         }
 
         if shown < order.len() {
@@ -139,7 +137,28 @@ fn failed_first(checks: &[chat::Check]) -> Vec<usize> {
     order
 }
 
-/// A check: its mark + command, its result right of it (OPEN: on the next row, in full).
+/// How many checks of LINES (rows per check) fit in HEIGHT rows: all, else as many as leave 1
+/// row for the rest line.
+fn shown_count(lines: &[Vec<Line<'static>>], height: usize) -> usize {
+    let fits = |room: usize| {
+        lines
+            .iter()
+            .scan(0, |used, rows| {
+                *used += rows.len();
+                Some(*used)
+            })
+            .take_while(|used| *used <= room)
+            .count()
+    };
+
+    if fits(height) == lines.len() {
+        lines.len()
+    } else {
+        fits(height.saturating_sub(1))
+    }
+}
+
+/// A check: its mark + command, its result right of it (OPEN: on the next rows, wrapped, max. 4).
 fn check_lines(check: &chat::Check, width: u16, open: bool) -> Vec<Line<'static>> {
     let pal = theme::pal();
 
@@ -152,16 +171,15 @@ fn check_lines(check: &chat::Check, width: u16, open: bool) -> Vec<Line<'static>
     let room = usize::from(width).saturating_sub(4);
 
     if open {
-        return vec![
-            Line::from(vec![
-                Span::styled(mark, theme::fg(color)),
-                Span::styled(crate::ui::thread_card::fit(&check.command, room), theme::bold()),
-            ]),
-            Line::from(Span::styled(
-                format!("   {}", crate::ui::thread_card::fit(&check.detail, room)),
-                theme::muted(),
-            )),
-        ];
+        let head = Line::from(vec![
+            Span::styled(mark, theme::fg(color)),
+            Span::styled(crate::ui::thread_card::fit(&check.command, room), theme::bold()),
+        ]);
+        let detail = crate::ui::text_wrap::rows_max(&check.detail, room, 4)
+            .into_iter()
+            .map(|row| Line::from(Span::styled(format!("   {row}"), theme::muted())));
+
+        return std::iter::once(head).chain(detail).collect();
     }
 
     let detail = crate::ui::thread_card::fit(&check.detail, room * 2 / 3);

@@ -227,7 +227,10 @@ fn layout_review_rows(area: Rect, view: &mut View) -> (bool, Rect) {
 
 fn draw_review_rows(frame: &mut Frame<'_>, bars: bool, area: Rect, msg: Option<String>, width: u16, view: &mut View) {
     if let Some(message) = msg {
-        frame.render_widget(Paragraph::new(Line::styled(message, theme::muted())), area);
+        frame.render_widget(
+            Paragraph::new(Line::styled(message, theme::muted())).wrap(ratatui::widgets::Wrap { trim: false }),
+            area,
+        );
     } else {
         view.build(width);
         view.show_wanted();

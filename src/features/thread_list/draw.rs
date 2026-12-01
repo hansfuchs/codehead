@@ -117,17 +117,19 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
         ..area
     };
 
-    // the question / the status: the last row
+    // the question / the status: the last rows (a long one wraps)
+    let foot_line = footer_line(state);
+
+    let foot_h = foot_line.as_ref().map_or(0, |line| foot_height(line, list));
+
     let foot = Rect {
-        y: list.bottom().saturating_sub(1),
-        height: 1,
+        y: list.bottom().saturating_sub(foot_h),
+        height: foot_h,
         ..list
     };
 
-    let foot_line = footer_line(state);
-
     if foot_line.is_some() {
-        list.height = list.height.saturating_sub(2);
+        list.height = list.height.saturating_sub(foot_h + 1);
     }
 
     state.list = list;
@@ -138,7 +140,7 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
 
     if let Some(line) = foot_line {
         frame.render_widget(Clear, foot);
-        frame.render_widget(Paragraph::new(line), foot);
+        frame.render_widget(Paragraph::new(line).wrap(ratatui::widgets::Wrap { trim: false }), foot);
     }
 
     state.draw_actions(frame, list);
@@ -150,6 +152,13 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
             panel.draw(frame, area);
         }
     }
+}
+
+/// Rows of LINE wrapped in LIST's width: max. half of LIST.
+fn foot_height(line: &Line<'_>, list: Rect) -> u16 {
+    let plain: String = line.spans.iter().map(|span| span.content.as_ref()).collect();
+
+    (crate::ui::text_wrap::rows(&plain, usize::from(list.width)).len().max(1) as u16).min(list.height / 2)
 }
 
 fn status_line(state: &ThreadList) -> Option<Line<'static>> {

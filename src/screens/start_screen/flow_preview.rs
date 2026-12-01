@@ -85,23 +85,27 @@ impl FlowPreview {
             },
         );
 
-        if !self.flow.description.is_empty() && inner.height > 1 {
-            frame.render_widget(
-                Paragraph::new(Line::styled(
-                    crate::ui::thread_card::fit(&self.flow.description, usize::from(inner.width)),
-                    theme::muted(),
-                )),
-                Rect {
-                    y: inner.y + 1,
-                    height: 1,
-                    ..inner
-                },
-            );
-        }
+        let description = crate::ui::text_wrap::rows_max(&self.flow.description, usize::from(inner.width), 2);
+        let description_h = (description.len() as u16).min(inner.height.saturating_sub(1));
 
+        frame.render_widget(
+            Paragraph::new(
+                description
+                    .into_iter()
+                    .map(|row| Line::styled(row, theme::muted()))
+                    .collect::<Vec<_>>(),
+            ),
+            Rect {
+                y: inner.y + 1.min(inner.height),
+                height: description_h,
+                ..inner
+            },
+        );
+
+        let top = 2 + description_h.max(1);
         let rail = Rect {
-            y: inner.y + 3,
-            height: inner.height.saturating_sub(3),
+            y: inner.y + top.min(inner.height),
+            height: inner.height.saturating_sub(top),
             ..inner
         };
 

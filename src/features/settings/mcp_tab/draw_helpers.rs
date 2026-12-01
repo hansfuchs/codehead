@@ -14,9 +14,16 @@ pub(super) fn draw_modal(frame: &mut Frame, area: Rect, mcp_tab: &mut McpTab) {
 
     let boxed = |frame: &mut Frame, place: Rect, title: &str| modal_box(frame, area, place, title);
 
+    // the text rows of TEXT in the box: it wraps, the box grows with it
+    let text_rows = |text: &str| {
+        crate::ui::text_wrap::rows(text, usize::from(width.saturating_sub(4)))
+            .len()
+            .max(1) as u16
+    };
+
     match mcp_tab.modal.as_mut() {
         Some(Modal::Info { title, lines, login }) => {
-            let info_area = place(lines.len() as u16 + 4);
+            let info_area = place(lines.iter().map(|line| text_rows(line)).sum::<u16>() + 4);
             let inner = boxed(frame, info_area, title);
 
             let mut text: Vec<Line> = lines.iter().map(|line| info_line(line)).collect();
@@ -33,7 +40,7 @@ pub(super) fn draw_modal(frame: &mut Frame, area: Rect, mcp_tab: &mut McpTab) {
             frame.render_widget(Paragraph::new(text).wrap(Wrap { trim: false }), inner);
         }
         Some(Modal::Confirm { text, .. }) => {
-            let confirm_area = place(6);
+            let confirm_area = place(text_rows(text) + 5);
             let inner = boxed(frame, confirm_area, "confirm");
 
             frame.render_widget(

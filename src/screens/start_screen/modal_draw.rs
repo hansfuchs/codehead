@@ -297,18 +297,27 @@ fn pick_footer_hints(app: &App) -> &[(&str, &str)] {
 
 fn confirm_buttons(frame: &mut Frame<'_>, area: Rect, title: &str, question: &str, yes: bool) -> Vec<(Rect, bool)> {
     let width = (question.width() as u16 + 8).clamp(44, 90);
-    let inner = App::frame(frame, area, title, width, 7);
-    let [_, question_row, _, button_row] = Layout::vertical([
+    let rows = crate::ui::text_wrap::rows(
+        question,
+        usize::from(width.min(area.width.saturating_sub(2)).saturating_sub(4)),
+    );
+    let row_count = rows.len().max(1) as u16;
+    let inner = App::frame(frame, area, title, width, row_count + 6);
+    let [_, question_rows, _, button_row] = Layout::vertical([
         Constraint::Length(1),
-        Constraint::Length(1),
+        Constraint::Length(row_count),
         Constraint::Length(1),
         Constraint::Length(1),
     ])
     .areas(inner);
 
     frame.render_widget(
-        Paragraph::new(Line::styled(question, theme::text()).centered()),
-        question_row,
+        Paragraph::new(
+            rows.into_iter()
+                .map(|row| Line::styled(row, theme::text()).centered())
+                .collect::<Vec<_>>(),
+        ),
+        question_rows,
     );
     let labels = [(true, "  yes (y)  "), (false, "  no (n/esc)  ")];
     let total: u16 = labels.iter().map(|(_, label)| label.width() as u16).sum::<u16>() + 2;

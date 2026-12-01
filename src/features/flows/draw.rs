@@ -28,17 +28,7 @@ impl FlowsTab {
         }
 
         if let Some(error) = self.error.clone() {
-            frame.render_widget(
-                Paragraph::new(Line::styled(
-                    crate::ui::thread_card::fit(&error, usize::from(area.width)),
-                    Style::default().fg(theme::pal().error()),
-                )),
-                Rect {
-                    y: area.bottom() - 1,
-                    height: 1,
-                    ..area
-                },
-            );
+            crate::ui::text_wrap::draw_foot(frame, area, &error, Style::default().fg(theme::pal().error()), 3);
         }
 
         self.draw_ask(frame, right);

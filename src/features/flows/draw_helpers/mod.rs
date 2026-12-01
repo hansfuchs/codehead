@@ -162,7 +162,7 @@ fn draw_flow_flows_tab(state: &mut FlowsTab, frame: &mut Frame, area: Rect, acti
 
     let nodes = flows::resolve(&flow, &state.lib);
 
-    draw_flow_header(frame, area, &flow, nodes.len());
+    let area = draw_flow_header(frame, area, &flow, nodes.len());
 
     let editor_h = if state.editor.is_some() {
         (area.height / 2).max(10).min(area.height.saturating_sub(6))
@@ -172,7 +172,8 @@ fn draw_flow_flows_tab(state: &mut FlowsTab, frame: &mut Frame, area: Rect, acti
 
     let errs = flow_errors(&nodes);
 
-    let errors_h = errs.len().min(3) as u16;
+    let error_rows = error_rows(&errs, usize::from(area.width));
+    let errors_h = error_rows.len() as u16;
 
     // a wide screen: the rail left, the step under its cursor right (its prompt, done when, check)
     let (rail_w, detail) = split_rail(area, editor_h);
@@ -214,7 +215,7 @@ fn draw_flow_flows_tab(state: &mut FlowsTab, frame: &mut Frame, area: Rect, acti
         draw_target_hint(frame, area, target, &nodes);
     }
 
-    let y = draw_flow_errors(frame, area, rail.bottom(), &errs);
+    let y = draw_flow_errors(frame, area, rail.bottom(), error_rows);
 
     if editor_h > 0 {
         let editor_area = Rect {
@@ -334,7 +335,9 @@ fn draw_step_flows_tab(state: &mut FlowsTab, frame: &mut Frame, area: Rect, acti
     draw_step_details(frame, area, &step, &users, lines);
 }
 
-fn draw_flow_header(frame: &mut Frame, area: Rect, flow: &crate::engine::flows::Flow, node_count: usize) {
+/// The flow's name row and its description (max. 2 rows). Returns AREA moved down by the
+/// description's 2nd row, if any: the rows below keep their offsets.
+fn draw_flow_header(frame: &mut Frame, area: Rect, flow: &crate::engine::flows::Flow, node_count: usize) -> Rect {
     let layer = match (flow.layer, flow.edited) {
         (_, true) => "edited built-in · ctrl+d: reset".to_string(),
         (layer, _) => layer.label().to_string(),
@@ -347,18 +350,29 @@ fn draw_flow_header(frame: &mut Frame, area: Rect, flow: &crate::engine::flows::
 
     frame.render_widget(Paragraph::new(head), Rect { height: 1, ..area });
 
-    if !flow.description.is_empty() {
-        frame.render_widget(
-            Paragraph::new(Line::styled(
-                crate::ui::thread_card::fit(&flow.description, usize::from(area.width)),
-                theme::muted(),
-            )),
-            Rect {
-                y: area.y + 1,
-                height: 1,
-                ..area
-            },
-        );
+    let description = crate::ui::text_wrap::rows_max(&flow.description, usize::from(area.width), 2);
+    let extra = (description.len() as u16)
+        .saturating_sub(1)
+        .min(area.height.saturating_sub(4));
+
+    frame.render_widget(
+        Paragraph::new(
+            description
+                .into_iter()
+                .map(|row| Line::styled(row, theme::muted()))
+                .collect::<Vec<_>>(),
+        ),
+        Rect {
+            y: area.y + 1.min(area.height),
+            height: (1 + extra).min(area.height.saturating_sub(1)),
+            ..area
+        },
+    );
+
+    Rect {
+        y: area.y + extra,
+        height: area.height - extra,
+        ..area
     }
 }
 
@@ -397,13 +411,22 @@ fn draw_target_hint(frame: &mut Frame, area: Rect, target: Target, nodes: &[crat
     );
 }
 
-fn draw_flow_errors(frame: &mut Frame, area: Rect, mut y: u16, errs: &[(usize, String)]) -> u16 {
-    for (i, error) in errs.iter().take(3) {
+/// The first 3 ERRS as rows of max. WIDTH columns: max. 4 rows, a cut one ends in `…`.
+fn error_rows(errs: &[(usize, String)], width: usize) -> Vec<String> {
+    let text = errs
+        .iter()
+        .take(3)
+        .map(|(i, error)| format!("! {}: {error}", i + 1))
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    crate::ui::text_wrap::rows_max(&text, width, 4)
+}
+
+fn draw_flow_errors(frame: &mut Frame, area: Rect, mut y: u16, rows: Vec<String>) -> u16 {
+    for row in rows {
         frame.render_widget(
-            Paragraph::new(Line::styled(
-                crate::ui::thread_card::fit(&format!("! {}: {error}", i + 1), usize::from(area.width)),
-                Style::default().fg(theme::pal().error()),
-            )),
+            Paragraph::new(Line::styled(row, Style::default().fg(theme::pal().error()))),
             Rect { y, height: 1, ..area },
         );
         y += 1;

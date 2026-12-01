@@ -23,6 +23,7 @@ pub(crate) mod screen_select;
 pub(crate) mod spinner;
 pub(crate) mod sprites;
 pub(crate) mod tab_group;
+pub(crate) mod text_wrap;
 pub(crate) mod textarea;
 pub(crate) mod theme;
 pub(crate) mod thread_card;

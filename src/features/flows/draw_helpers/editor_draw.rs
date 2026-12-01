@@ -178,12 +178,9 @@ fn draw_editor_flows_tab(state: &mut FlowsTab, frame: &mut Frame, area: Rect, ac
     let inner = draw_editor_frame(frame, area, title, editor.gate);
     let mut y = inner.y;
 
-    if let Some(warning) = warning {
+    for row in warning.map_or_default(|warning| crate::ui::text_wrap::rows_max(&warning, usize::from(inner.width), 2)) {
         frame.render_widget(
-            Paragraph::new(Line::styled(
-                crate::ui::thread_card::fit(&warning, usize::from(inner.width)),
-                theme::fg(theme::pal().caution()),
-            )),
+            Paragraph::new(Line::styled(row, theme::fg(theme::pal().caution()))),
             Rect { y, height: 1, ..inner },
         );
         y += 1;

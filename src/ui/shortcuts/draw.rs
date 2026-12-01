@@ -94,14 +94,7 @@ fn draw_form(
         .render(frame, tab.text_rect, active && tab.focus == Focus::Text);
 
     if let Some(error) = err {
-        frame.render_widget(
-            Paragraph::new(Line::styled(error, Style::default().fg(theme::pal().error()))),
-            Rect {
-                y: right.bottom().saturating_sub(1),
-                height: 1,
-                ..right
-            },
-        );
+        crate::ui::text_wrap::draw_foot(frame, right, &error, Style::default().fg(theme::pal().error()), 3);
     }
 }
 

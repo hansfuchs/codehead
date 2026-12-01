@@ -125,7 +125,11 @@ pub(super) struct ActivityLayout {
 impl ActivityLayout {
     pub(super) fn new(view: &mut View, prompt: &PromptLayout) -> Self {
         let area = prompt.area;
-        let flow_rows: Vec<u16> = view.flowbars.iter().map(|flow| flow.rows(area.height / 2)).collect();
+        let flow_rows: Vec<u16> = view
+            .flowbars
+            .iter()
+            .map(|flow| flow.rows(area.width, area.height / 2))
+            .collect();
         let flow_height = flow_rows.iter().sum::<u16>().min(area.height / 2);
         let flow = Rect {
             y: prompt.title.y.saturating_sub(flow_height),

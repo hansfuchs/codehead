@@ -9,7 +9,10 @@ pub(super) fn draw_overview(merge: &mut Merge, frame: &mut Frame<'_>, focused: b
             None => format!("  {} reading the pull request…", crate::ui::spinner::spin()),
         };
 
-        frame.render_widget(Paragraph::new(Line::styled(msg, theme::muted())), body);
+        frame.render_widget(
+            Paragraph::new(Line::styled(msg, theme::muted())).wrap(ratatui::widgets::Wrap { trim: false }),
+            body,
+        );
         return;
     };
 

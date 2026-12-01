@@ -256,14 +256,27 @@ impl FlowBar {
 
     /// Rows for the flow area: 0 (closed: the agent card shows the step) or the row + the open
     /// box (0 flow: the row says so).
-    pub(crate) fn rows(&self, max: u16) -> u16 {
+    pub(crate) fn rows(&self, width: u16, max: u16) -> u16 {
         if !self.popup_state.open {
             return 0;
         }
 
-        let body = self.len().max(1) as u16 + 4 + if self.detail { 8 } else { 0 } + self.warnings.len().min(4) as u16;
+        let warnings = self.warning_rows(usize::from(width.saturating_sub(4))).len() as u16;
+        let body = self.len().max(1) as u16 + 4 + if self.detail { 8 } else { 0 } + warnings;
 
         (1 + body).min(max.max(1))
+    }
+
+    /// The warnings as rows of max. WIDTH columns: max. 4 rows, a cut one ends in `…`.
+    fn warning_rows(&self, width: usize) -> Vec<String> {
+        let text = self
+            .warnings
+            .iter()
+            .map(|(node, warning)| format!("! {}: {warning}", node + 1))
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        crate::ui::text_wrap::rows_max(&text, width, 4)
     }
 
     fn frame_text(&self) -> (String, &'static str) {

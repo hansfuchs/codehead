@@ -36,7 +36,10 @@ fn draw_merge(merge: &mut Merge, frame: &mut Frame, area: Rect, focused: bool) {
             association_message(merge)
         };
 
-        frame.render_widget(Paragraph::new(Line::styled(msg, theme::muted())), area);
+        frame.render_widget(
+            Paragraph::new(Line::styled(msg, theme::muted())).wrap(ratatui::widgets::Wrap { trim: false }),
+            area,
+        );
         return;
     }
 
