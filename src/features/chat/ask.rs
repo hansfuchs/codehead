@@ -426,7 +426,7 @@ fn picker_hint(picker: &Picker, ask: &Ask) -> String {
     }
 
     if !picker.focus && ask.tool == crate::engine::flows::run::WAIT_TOOL {
-        return "ctrl+enter: your message (the wait stays)".into();
+        return "shift+tab: answer · ctrl+enter: your message (the wait stays)".into();
     }
 
     if !picker.focus {

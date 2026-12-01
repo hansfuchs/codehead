@@ -30,6 +30,7 @@ mod editor;
 mod events;
 mod flow;
 mod focus;
+mod gate;
 mod header;
 mod header_labels;
 mod ide_state;
@@ -359,6 +360,8 @@ struct View {
     /// The flow rows + their boxes, 1 per agent of the thread (members' order; `> flow`, the
     /// agents box, a click).
     flowbars: Vec<crate::features::flows::flow_bar::FlowBar>,
+    /// A gate's outcome picked with an empty prompt: the next send answers the gate with it.
+    gate_choice: Option<gate::ArmedChoice>,
     /// ctrl+f in the chat: the search bar above the prompt.
     find: crate::features::chat::chat_search::ChatSearch,
     /// The search match to scroll to at the next draw (item index).

@@ -26,6 +26,8 @@ pub(crate) mod pull_requests;
 
 pub(crate) mod monitors;
 
+pub(crate) mod monitor_output;
+
 pub(crate) mod thread_card;
 
 pub(crate) mod avatar;

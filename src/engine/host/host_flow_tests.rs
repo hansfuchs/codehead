@@ -76,7 +76,24 @@ pub(crate) fn a_flow_goes_with_the_task_moves_on_reports_and_waits_at_gates() {
     drop(env_lock);
 }
 
+/// The owner's message at a gate: the agent reads that the wait stays; after the answer: 0 note.
+fn assert_a_message_at_a_gate_keeps_the_wait(thread: &store::Thread, host: &mut Host) {
+    let note = super::flow_owner::WAIT_NOTE;
+
+    host.cmd(&json!({"op": "prompt", "text": "why 2 phases?"})).unwrap();
+    let (to, message) = host.later.pop().unwrap();
+
+    assert_eq!(to, "ada");
+    assert!(
+        message.starts_with(note) && message.ends_with("why 2 phases?"),
+        "{message}"
+    );
+    assert!(store::load(&thread.id).unwrap().flow_of("ada").unwrap().wait.is_some());
+}
+
 fn verify_a_flow_goes_with_the_task_moves_on_reports_and_waits_at_gates(thread: &store::Thread, mut host: Host) {
+    assert_a_message_at_a_gate_keeps_the_wait(thread, &mut host);
+
     host.cmd(&json!({"op": "flow_answer", "choice": "changes", "note": "split it"}))
         .unwrap();
     let (_, revised) = host.later.pop().unwrap();
@@ -85,6 +102,11 @@ fn verify_a_flow_goes_with_the_task_moves_on_reports_and_waits_at_gates(thread: 
         revised.starts_with("[the owner] split it") && revised.contains("step 3/9: plan"),
         "{revised}"
     );
+
+    host.cmd(&json!({"op": "prompt", "text": "1 more thing"})).unwrap();
+    let (_, plain) = host.later.pop().unwrap();
+
+    assert_eq!(plain, "1 more thing", "0 wait: 0 note");
 
     // peer review: the flow's own agent asks another agent (roles are gone)
     host.cmd(&json!({"op": "flow_jump", "node": 6})).unwrap();

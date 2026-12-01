@@ -115,10 +115,15 @@ impl View {
         matches!(self.avatar_status(name), Status::Working | Status::Blocked)
     }
 
-    /// Who gets a message now: the @named agents of the input, else the lead.
+    /// Who gets a message now: the agent whose flow waits and the @named agents of the input,
+    /// else the lead.
     pub(super) fn recipients(&self) -> Vec<String> {
         let text = self.prompt.input.text();
         let named = crate::engine::host::mentions(&crate::ui::mention::strip_replaces(&text), &self.agents.members);
+
+        if let Some(agent) = self.waiting_agent() {
+            return super::gate::wait_recipients(named, agent);
+        }
 
         if named.is_empty() { self.default_to() } else { named }
     }

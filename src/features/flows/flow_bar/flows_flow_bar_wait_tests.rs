@@ -26,11 +26,8 @@ fn a_loop_at_its_max_asks_1_more_round_or_move_on() {
 
     assert_eq!(
         names,
-        [
-            "1 more round",
-            "move on",
-            "reply · the prompt's text to the agent, the wait stays"
-        ]
+        ["1 more round", "move on"],
+        "0 reply row: ctrl+enter sends a message"
     );
 
     assert!(matches!(bar.wait_answer("next"), Some(Act::Answer(choice)) if choice == "next"));

@@ -240,9 +240,9 @@ fn the_menu_has_the_agents_box_actions_per_agent() {
     );
 }
 
-/// reply on a gate of a non-lead agent: the message goes to that agent, the gate stays.
+/// A message at a gate of a non-lead agent: it goes to that agent, the gate stays.
 #[test]
-fn reply_on_a_gate_goes_to_the_waiting_agent() {
+fn a_message_at_a_gate_goes_to_the_waiting_agent() {
     crate::engine::flows::fixtures::install();
 
     let mut view = view("agentsbox-0005");
@@ -256,9 +256,8 @@ fn reply_on_a_gate_goes_to_the_waiting_agent() {
     view.sync_flow_ask();
     view.prompt.input.set_text("also cover X");
 
-    // chore's gate: approve (1), reply (2); shift+tab: up from the prompt
-    key(&mut view, KeyCode::BackTab, KeyModifiers::SHIFT);
-    key(&mut view, KeyCode::Char('2'), KeyModifiers::NONE);
+    // ctrl+enter from the prompt: the gate's picker is not asked
+    key(&mut view, KeyCode::Enter, KeyModifiers::CONTROL);
     let op = view
         .ops
         .borrow()
@@ -271,10 +270,12 @@ fn reply_on_a_gate_goes_to_the_waiting_agent() {
     assert!(!view.ops.borrow().iter().any(|recorded| recorded["op"] == "flow_answer"));
     assert!(view.agents.reply_to.is_none());
 
-    // an @name in the reply: that agent too, the waiting agent first
+    // an @name in the message: that agent too, the waiting agent first
     view.prompt.input.set_text("check with @ada first");
-    key(&mut view, KeyCode::BackTab, KeyModifiers::SHIFT);
-    key(&mut view, KeyCode::Char('2'), KeyModifiers::NONE);
+
+    assert_eq!(view.recipients(), ["zed", "ada"], "the prompt's border names both");
+
+    key(&mut view, KeyCode::Enter, KeyModifiers::CONTROL);
     let op = view
         .ops
         .borrow()

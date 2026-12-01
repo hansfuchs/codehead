@@ -92,9 +92,9 @@ impl View {
             )
         };
 
-        // a flow wait's reply: to that flow's agent (+ the @named ones)
+        // a message while a flow waits: to that flow's agent (+ the @named ones)
         if let Some(agent) = self.agents.reply_to.take() {
-            let to = reply_recipients(named, agent);
+            let to = super::gate::wait_recipients(named, agent);
 
             self.host(
                 "send",
@@ -433,13 +433,6 @@ fn submit_subtask(view: &mut View, task: String) {
     view.prompt.hist_at = None;
     view.stream.back = 0;
     view.start_sub(task);
-}
-fn reply_recipients(mut recipients: Vec<String>, agent: String) -> Vec<String> {
-    if !recipients.contains(&agent) {
-        recipients.insert(0, agent);
-    }
-
-    recipients
 }
 fn spawn_sub_host(id: String, agents: Vec<String>, task: String, context: String) {
     std::thread::spawn(move || {

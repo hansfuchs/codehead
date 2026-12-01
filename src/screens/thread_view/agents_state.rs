@@ -25,7 +25,8 @@ pub(super) struct AgentState {
     pub(super) menu_rows: Vec<(Rect, usize)>,
     /// tab: the agents box has the keys (None: the prompt or a view).
     pub(super) agents_focus: Option<AgentsFocus>,
-    /// The next sent message goes to this agent (a flow wait's reply), not the default.
+    /// The next sent message goes to this agent (its flow waits) and the @named ones, not the
+    /// default.
     pub(super) reply_to: Option<String>,
     /// The agents of the menu's agent rows, as the menu opened (ids stay valid after a join).
     pub(super) menu_agents: Vec<String>,

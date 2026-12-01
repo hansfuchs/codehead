@@ -144,6 +144,8 @@ impl View {
             return;
         }
 
+        self.drop_stale_choice();
+
         if self.thread.asks.first().map(|ask| ask.id.clone()) != first {
             self.sync_ask();
         }
@@ -180,7 +182,7 @@ fn member_flow(
     flow
 }
 
-fn answer_flow_wait(view: &mut View, answer: &serde_json::Value) -> bool {
+pub(super) fn answer_flow_wait(view: &mut View, answer: &serde_json::Value) -> bool {
     let option = answer["option"].as_str().unwrap_or_default().to_string();
     let empty = view.prompt.input.text().trim().is_empty();
     let id = answer["id"].as_str().unwrap_or_default().to_string();
@@ -193,23 +195,15 @@ fn answer_flow_wait(view: &mut View, answer: &serde_json::Value) -> bool {
         return true;
     };
 
-    // reply: the prompt's text as a message to the waiting flow's agent, the wait stays
-    if option == crate::features::flows::flow_bar::REPLY {
-        reply_to_flow(view, bar_index, empty);
-
-        view.stream.dirty = true;
-        return true;
-    }
-
-    // a gate's outcome back to a step: 0 send without the owner's words what to change
+    // a gate's outcome back to a step: 0 send without the owner's words what to change. The
+    // prompt takes them, its next send answers the gate
     if empty && option != "approve" && view.flowbars[bar_index].waits_gate() {
-        view.ask.focus = false;
-        view.toast(format!(
-            "{option}: type what to change in the prompt first, then pick it again"
-        ));
+        view.arm_choice(bar_index, &id, &option);
         view.stream.dirty = true;
         return true;
     }
+
+    view.gate_choice = None;
 
     if let Some(act) = view.flowbars[bar_index].wait_answer(&option) {
         let agent = view.flowbars[bar_index].agent.clone();
@@ -231,18 +225,6 @@ fn close_other_flows(view: &mut View, index: usize) {
         .for_each(|(_, flow)| flow.close());
 }
 
-fn reply_to_flow(view: &mut View, bar_index: usize, empty: bool) {
-    view.ask.focus = false;
-
-    if empty {
-        view.toast("reply: type the message in the prompt first (ctrl+enter sends it too)");
-    } else {
-        view.agents.reply_to = Some(view.flowbars[bar_index].agent.clone());
-        view.submit();
-        view.agents.reply_to = None;
-    }
-}
-
 fn answer_flow(view: &mut View, agent: &str, choice: &str) {
     let note = view.prompt.input.text().trim().to_string();
 
@@ -254,5 +236,9 @@ fn answer_flow(view: &mut View, agent: &str, choice: &str) {
         "flow_answer",
         json!({"op": "flow_answer", "agent": agent, "choice": choice, "note": note}),
     );
-    view.toast(format!("flow: {choice}"));
+    view.toast(if note.is_empty() {
+        format!("flow: {choice}")
+    } else {
+        format!("flow: {choice} · with your note")
+    });
 }

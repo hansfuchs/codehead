@@ -401,9 +401,6 @@ mod tests;
 /// The tool name of a flow wait shown as an ask (the question picker answers it).
 pub(crate) const WAIT_TOOL: &str = "FlowWait";
 
-/// The choice of a flow wait that sends the prompt's text as a message: the wait stays.
-pub(crate) const REPLY: &str = "__reply";
-
 fn trim_history(state: &mut FlowState) {
     if state.history.len() > 200 {
         state.history.remove(0);

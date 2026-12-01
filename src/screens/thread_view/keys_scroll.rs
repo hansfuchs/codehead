@@ -14,7 +14,7 @@ impl View {
             KeyCode::Enter
                 if ctrl || key.modifiers.contains(KeyModifiers::ALT) || key.modifiers.contains(KeyModifiers::SUPER) =>
             {
-                self.submit();
+                self.submit_at_wait();
                 return Some(false);
             }
             // ctrl+s: save only (the thread view keeps the prompt by itself), never send

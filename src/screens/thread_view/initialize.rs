@@ -47,6 +47,7 @@ impl View {
             subagents: crate::features::activity_rows::subagents::Subagents::default(),
             subthreads: crate::features::activity_rows::subthreads::SubThreads::default(),
             flowbars: Vec::new(),
+            gate_choice: None,
             find: crate::features::chat::chat_search::ChatSearch::default(),
             find_to: None,
             menu: None,

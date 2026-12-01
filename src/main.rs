@@ -169,7 +169,10 @@ thread view: the thread's agents on top (sprite, model, working / idle / waits o
          continue, abort); outward steps: enter enter.
          ↑ on the 1st row of a PR's diff: its views row.
          flow waits (gate, loop max, role with 0 agent): a question in the picker under the stream,
-         after the agents' ones; text in the prompt goes along as the note. > flow: the flow's steps.
+         after the agents' ones; shift+tab: pick, text in the prompt goes along as the note.
+         ctrl+enter: a message to the waiting agent, the wait stays (the prompt's border says so).
+         a gate's `changes` with an empty prompt: type what to change, ctrl+enter sends, esc cancels.
+         > flow: the flow's steps.
          ctrl+f: the search bar above the prompt (the chat's messages, notes, shell, tool calls);
          enter / ↑ the next older match, ↓ the next newer one, esc closes.
          tool runs (▸): click opens / closes the calls (input + output); ctrl+. → o: all.

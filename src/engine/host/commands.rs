@@ -128,7 +128,7 @@ fn command_prompt(request: &Value, host: &mut Host) -> Result<Value, String> {
         to.iter()
             .map(|agent| match steps.iter().find(|(step_agent, _)| step_agent == agent) {
                 Some((_, message)) => (agent.clone(), message.clone()),
-                None => (agent.clone(), full.clone()),
+                None => (agent.clone(), super::flow_owner::with_wait_note(&thread, agent, &full)),
             }),
     );
 

@@ -60,20 +60,23 @@ fn a_gate_never_blocks_the_owners_message() {
             .count()
     };
 
-    // typed text: the prompt's; the hint says how to send and how to answer
+    // typed text: the prompt's; the picker and the prompt's border say what ctrl+enter does
     let text = screen(&mut view).join("\n");
 
-    assert!(text.contains("ctrl+enter: your message (the wait stays)"), "{text}");
+    assert!(
+        text.contains("ctrl+enter: your message (the wait stays)")
+            && text.contains("ctrl+enter: message to @ada, the gate stays · shift+tab: answer")
+            && !text.contains("reply ·"),
+        "{text}"
+    );
 
-    assert_owner_gate(&thread, view, sends, answers);
+    assert_a_message_keeps_the_gate(&mut view, sends, answers);
+    assert_changes_waits_for_the_owners_words(&mut view, sends, answers);
+
+    let _ = store::delete(&thread.id);
 }
 
-fn assert_owner_gate(
-    thread: &store::Thread,
-    mut view: View,
-    sends: impl Fn(&View) -> usize,
-    answers: impl Fn(&View) -> usize,
-) {
+fn assert_a_message_keeps_the_gate(view: &mut View, sends: impl Fn(&View) -> usize, answers: impl Fn(&View) -> usize) {
     for character in "1 more".chars() {
         view.key(KeyEvent::new(KeyCode::Char(character), KeyModifiers::NONE));
     }
@@ -83,12 +86,13 @@ fn assert_owner_gate(
         "1 more",
         "digits and letters: the prompt's, 0 pick"
     );
-    assert_eq!(answers(&view), 0);
+    assert_eq!(answers(view), 0);
 
-    // ctrl+enter: a message, the gate stays
+    // ctrl+enter: a message to the waiting agent, the gate stays
     view.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
 
-    assert_eq!((sends(&view), answers(&view)), (1, 0));
+    assert_eq!((sends(view), answers(view)), (1, 0));
+    assert_eq!(view.ops.borrow().last().unwrap()["to"], json!(["ada"]));
     assert!(
         view.thread
             .asks
@@ -96,30 +100,47 @@ fn assert_owner_gate(
             .any(|ask| ask.tool == crate::engine::flows::run::WAIT_TOOL),
         "the gate stays"
     );
+}
 
-    // changes (2) with an empty prompt: 0 answer, the keys back to the prompt
-    press(&mut view, &[KeyCode::BackTab, KeyCode::Char('2')]);
+fn assert_changes_waits_for_the_owners_words(
+    view: &mut View,
+    sends: impl Fn(&View) -> usize,
+    answers: impl Fn(&View) -> usize,
+) {
+    // changes (2) with an empty prompt: 0 answer yet, the prompt takes the words
+    press(view, &[KeyCode::BackTab, KeyCode::Char('2')]);
+    let text = screen(view).join("\n");
 
-    assert_eq!(answers(&view), 0, "{:?}", view.ops.borrow());
+    assert_eq!(answers(view), 0, "{:?}", view.ops.borrow());
     assert!(!view.ask.focus);
-
-    // reply (3): empty → 0 send; with text → a message, the gate stays
-    press(&mut view, &[KeyCode::BackTab, KeyCode::Char('3')]);
-
-    assert_eq!(sends(&view), 1);
-
-    view.prompt.input.set_text("also split the plan");
-    press(&mut view, &[KeyCode::BackTab, KeyCode::Char('3')]);
-
-    assert_eq!((sends(&view), answers(&view)), (2, 0));
     assert!(
-        view.thread
-            .asks
-            .iter()
-            .any(|ask| ask.tool == crate::engine::flows::run::WAIT_TOOL)
+        text.contains("changes · back to plan: type what to change · ctrl+enter sends · esc cancels"),
+        "{text}"
     );
 
-    let _ = store::delete(&thread.id);
+    // esc: 0 armed outcome, ctrl+enter is a message again
+    press(view, &[KeyCode::Esc]);
+    let text = screen(view).join("\n");
+
+    assert!(text.contains("ctrl+enter: message to @ada, the gate stays"), "{text}");
+
+    view.prompt.input.set_text("also split the plan");
+    view.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
+
+    assert_eq!((sends(view), answers(view)), (2, 0));
+
+    // armed again, then the words: ctrl+enter answers the gate with them
+    press(view, &[KeyCode::BackTab, KeyCode::Char('2')]);
+    view.prompt.input.set_text("split it in 2 phases");
+    view.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
+    let op = view.ops.borrow().last().cloned().unwrap();
+
+    assert_eq!(
+        (op["op"].as_str(), op["choice"].as_str(), op["note"].as_str()),
+        (Some("flow_answer"), Some("changes"), Some("split it in 2 phases"))
+    );
+    assert_eq!((sends(view), answers(view)), (2, 1));
+    assert!(view.thread.asks.is_empty() && view.gate_choice.is_none());
 }
 
 #[test]
@@ -202,7 +223,7 @@ fn assert_flow_gate_completion(thread: &store::Thread, mut view: View) {
             && text.contains("gate after “plan approval”")
             && text.contains("approve · go on")
             && text.contains("changes · back to plan")
-            && text.contains("reply · the prompt's text"),
+            && !text.contains("reply ·"),
         "{text}"
     );
 

@@ -6,6 +6,8 @@ pub(crate) mod subagents;
 
 pub(crate) mod monitors;
 
+mod monitor_output;
+
 pub(crate) mod ship;
 
 mod popup;

@@ -341,3 +341,154 @@ fn a_watch_ends_only_processes_below_a_host() {
 
     assert_eq!(pids, [12]);
 }
+
+fn drawn_box(panel: &mut Monitors, height: u16) -> String {
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, height)).unwrap();
+
+    term.draw(|frame| panel.render(frame, Rect::new(0, 0, 100, height), 0))
+        .unwrap();
+
+    let buffer = term.backend().buffer();
+
+    (0..height)
+        .map(|y| (0..100).map(|x| buffer[(x, y)].symbol()).collect::<String>() + "\n")
+        .collect()
+}
+
+/// Ticks of the open box until its output pane read its file (a thread): 5 s at most.
+fn settle_output(panel: &mut Monitors) {
+    for _ in 0..500 {
+        let source = panel.source();
+
+        if panel.output.tick(source.as_deref()) {
+            return;
+        }
+
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+
+    panic!("0 output read in 5 s");
+}
+
+#[test]
+fn a_background_command_registers_its_output_file() {
+    let row = json!({"session":"claude","content":{"title":"Bash","raw_input":{"command":"just check","run_in_background":true},
+        "raw_output":"Command running in background with ID: b1. Output is being written to: /tmp/claude-1/-a/sid/tasks/b1.output. You will be notified."}});
+
+    assert_eq!(
+        parse(&[row], 2000)[0].output.as_deref(),
+        Some("/tmp/claude-1/-a/sid/tasks/b1.output")
+    );
+    assert_eq!(parse(&[monitor("watch1")], 2000)[0].output, None);
+}
+
+#[test]
+fn the_open_box_shows_the_live_output_and_tab_shows_the_followed_file() {
+    use ratatui::crossterm::event::KeyModifiers;
+    let dir = std::env::temp_dir().join(format!("codehead-monitor-box-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("w1.output"), "result: 3 passed\n").unwrap();
+    std::fs::write(dir.join("smoke.log"), "test a ... ok\ntest b ... running\n").unwrap();
+
+    let mut watches = parse(&[monitor("watch1")], 2000);
+
+    watches[0].output = Some(dir.join("w1.output").display().to_string());
+    watches[0].target = Some(dir.join("smoke.log").display().to_string());
+
+    let mut panel = Monitors {
+        watches,
+        open: true,
+        ..Default::default()
+    };
+
+    settle_output(&mut panel);
+
+    let rows = panel.rows(100, 30);
+    let text = drawn_box(&mut panel, rows);
+
+    assert!(text.contains("task watch1 · amon · claude · expires in"), "{text}");
+    assert!(text.contains("follows a file (tab)"), "{text}");
+    assert!(text.contains("tail -f smoke.log | grep result"), "{text}");
+    assert!(text.contains("output · 17 B · live"), "{text}");
+    assert!(text.contains("result: 3 passed"), "{text}");
+    assert!(!text.contains("test b ... running"));
+
+    // tab: what the monitor watches
+    assert!(panel.key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE)));
+
+    settle_output(&mut panel);
+
+    let rows = panel.rows(100, 30);
+    let text = drawn_box(&mut panel, rows);
+
+    assert!(text.contains("target · "), "{text}");
+    assert!(text.contains("test b ... running"), "{text}");
+    assert!(!text.contains("result: 3 passed"));
+
+    // another watch selected: its own output again
+    assert!(panel.key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE)));
+    assert!(!panel.output.target);
+
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_long_method_is_cut_and_a_watch_without_output_says_so() {
+    let mut row = monitor("watch1");
+
+    row["content"]["raw_input"]["command"] =
+        json!((1..=9).map(|i| format!("echo step {i}")).collect::<Vec<_>>().join("\n"));
+
+    let mut panel = Monitors {
+        watches: parse(&[row], 2000),
+        open: true,
+        ..Default::default()
+    };
+    let rows = panel.rows(100, 30);
+    let text = drawn_box(&mut panel, rows);
+
+    assert!(text.contains("echo step 5"), "{text}");
+    assert!(!text.contains("echo step 6"), "{text}");
+    assert!(text.contains("… +4 rows"), "{text}");
+    assert!(text.contains("output: 0 file of this watch"), "{text}");
+
+    // the keys of the output pane stay in the box
+    for code in [KeyCode::PageUp, KeyCode::PageDown, KeyCode::End, KeyCode::Tab] {
+        assert!(panel.key(KeyEvent::new(code, ratatui::crossterm::event::KeyModifiers::NONE)));
+    }
+
+    assert!(panel.open && !panel.output.target);
+}
+
+#[test]
+fn a_watch_that_ends_while_selected_stays_until_the_box_closes() {
+    let both = parse(&[monitor("watch1"), monitor("watch2")], 2000);
+    let mut panel = Monitors {
+        watches: both.clone(),
+        open: true,
+        selected: 1,
+        ..Default::default()
+    };
+
+    // watch2 (selected) ended, a read brings only watch1
+    replace_watches(&mut panel, both[..1].to_vec());
+
+    assert_eq!(panel.watches.len(), 2);
+    assert_eq!(panel.watches[panel.selected].id, "watch2");
+    assert!(task_line(&panel, &panel.watches[1]).ends_with("· ended"));
+
+    // the selection moves on: the next read drops it
+    panel.select(0);
+    replace_watches(&mut panel, both[..1].to_vec());
+
+    assert_eq!(panel.watches.len(), 1);
+    assert!(panel.finished.is_empty());
+
+    // a closed box keeps 0 ended watch
+    panel.open = false;
+    replace_watches(&mut panel, Vec::new());
+
+    assert!(panel.watches.is_empty());
+}

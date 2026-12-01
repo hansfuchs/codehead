@@ -94,13 +94,6 @@ impl Default for FlowBar {
 
 /// A loop or a check at its max: (kind, question, choices).
 fn limit_wait(wait: &Wait, node: Option<&Resolved>, step: &str) -> (&'static str, String, Vec<(String, String)>) {
-    let mut choices = choices(wait, node);
-
-    choices.push((
-        REPLY.into(),
-        "reply · the prompt's text to the agent, the wait stays".into(),
-    ));
-
     let (kind, what) = if *wait == Wait::LoopMax {
         ("loop", "ran its max rounds")
     } else {
@@ -109,8 +102,8 @@ fn limit_wait(wait: &Wait, node: Option<&Resolved>, step: &str) -> (&'static str
 
     (
         kind,
-        format!("“{step}” {what} (text in the prompt: your note)"),
-        choices,
+        format!("“{step}” {what}: 1 more round, or move on?"),
+        choices(wait, node),
     )
 }
 
@@ -153,6 +146,15 @@ impl FlowBar {
     /// The flow waits at a gate.
     pub(crate) fn waits_gate(&self) -> bool {
         self.state.as_ref().is_some_and(|run| run.wait == Some(Wait::Gate))
+    }
+
+    /// The step a gate's outcome CHOICE goes back to. None: 0 such outcome (approve, a loop's
+    /// choice).
+    pub(crate) fn outcome_target(&self, choice: &str) -> Option<String> {
+        let run = self.state.as_ref()?;
+        let (_, target) = self.nodes.get(run.node)?.edges.iter().find(|(key, _)| key == choice)?;
+
+        self.nodes.get(*target).map(|node| node.title.clone())
     }
 
     /// The flow's wait as an ask for the question picker under the stream: a gate (approve or an
@@ -368,7 +370,7 @@ fn dur(ms: u64) -> String {
 #[path = "flows_flow_bar_wait_tests.rs"]
 mod wait_tests;
 
-pub(crate) use crate::engine::flows::run::{REPLY, WAIT_TOOL};
+pub(crate) use crate::engine::flows::run::WAIT_TOOL;
 
 mod draw_helpers;
 mod key;
@@ -484,20 +486,12 @@ fn wait_ask_flow_bar(bar: &FlowBar) -> Option<crate::domain::chat::Ask> {
 
     let (kind, question, options): (&str, String, Vec<(String, String)>) = match wait {
         Wait::Gate => {
-            let mut choices: Vec<(String, String)> = choices(wait, node)
+            let choices: Vec<(String, String)> = choices(wait, node)
                 .into_iter()
                 .map(|(choice, label)| gate_choice(back, &choice, &label))
                 .collect();
 
-            choices.push((
-                REPLY.into(),
-                "reply · the prompt's text to the agent, the gate stays open".into(),
-            ));
-            (
-                "gate",
-                format!("gate after “{step}”: go on? (text in the prompt: your note)"),
-                choices,
-            )
+            ("gate", format!("gate after “{step}”: go on?"), choices)
         }
         Wait::LoopMax | Wait::CheckMax => limit_wait(wait, node, &step),
     };

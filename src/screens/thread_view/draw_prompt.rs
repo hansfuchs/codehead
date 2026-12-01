@@ -87,9 +87,15 @@ impl View {
     }
 
     pub(super) fn draw_ask_hint(&mut self, frame: &mut Frame, bubble: Rect) {
+        // a flow's wait: what ctrl+enter (the prompt) or enter (the picker) does now
+        if let Some(label) = self.wait_hint(usize::from(bubble.width.saturating_sub(7))) {
+            draw_ask_hint_label(frame, bubble, &label);
+            return;
+        }
+
         // asks: what the keys do now, in the bubble's bottom border
         if !self.thread.asks.is_empty() && self.prompt.input.is_empty() && self.ask.focus {
-            draw_ask_hint_label(frame, bubble);
+            draw_ask_hint_label(frame, bubble, " ↑↓ · 1-9: pick · enter: answer ");
         }
     }
 }
@@ -122,13 +128,12 @@ fn recipient_label(names: &[(String, Color)], width: usize) -> Vec<Span<'static>
     label
 }
 
-fn draw_ask_hint_label(frame: &mut Frame<'_>, bubble: Rect) {
-    let label = " ↑↓ · 1-9: pick · enter: answer ";
+fn draw_ask_hint_label(frame: &mut Frame<'_>, bubble: Rect, label: &str) {
     let label_w = label.chars().count() as u16;
 
     if bubble.width > label_w + 6 {
         frame.render_widget(
-            Paragraph::new(Span::styled(label, theme::accent())),
+            Paragraph::new(Span::styled(label.to_string(), theme::accent())),
             Rect {
                 x: bubble.right() - 3 - label_w,
                 y: bubble.bottom().saturating_sub(1),

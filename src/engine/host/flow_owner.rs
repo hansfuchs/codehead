@@ -90,3 +90,20 @@ pub(super) fn command_flow_answer(
 
     flow_enter(&agent, None, Some(&text("note")), host)
 }
+
+/// The owner's message TEXT for AGENT. Its flow waits for the owner: a line on top says the wait
+/// stays (a message is 0 approval: the agent must not go on to the next step).
+pub(super) fn with_wait_note(thread: &crate::engine::store::Thread, agent: &str, text: &str) -> String {
+    let waits = thread
+        .flow_of(agent)
+        .is_some_and(|state| state.wait.is_some() && !state.finished);
+
+    if waits {
+        format!("{WAIT_NOTE}\n\n{text}")
+    } else {
+        text.to_string()
+    }
+}
+
+/// On top of an owner's message to an agent whose flow waits.
+pub(crate) const WAIT_NOTE: &str = "[codehead: your flow still waits for the owner's decision. This message is not the decision: answer it, or apply it to the work the wait is about. 0 work on later steps; codehead sends the next step after the decision.]";
