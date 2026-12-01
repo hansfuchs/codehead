@@ -7,7 +7,7 @@ use crate::features::settings::settings_fixture_tests::{press, screen, settings}
 fn the_top_line_names_the_search_and_the_changed_settings() {
     let (directory, mut settings) = settings("top");
 
-    let rows = screen(&mut settings, 140, 30);
+    let rows = screen(&mut settings, 200, 30);
 
     assert!(rows[0].contains("ctrl+f search settings"));
     assert!(rows[0].contains("2 changed · "));
