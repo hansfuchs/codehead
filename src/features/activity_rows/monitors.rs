@@ -6,9 +6,12 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, Mous
 use ratatui::{
     Frame,
     layout::{Position, Rect},
-    text::Line,
+    text::{Line, Span},
     widgets::{Clear, Paragraph},
 };
+
+/// Rows of the method (the watch's command) in the box at most: the output gets the rest.
+const METHOD_ROWS: usize = 6;
 
 #[derive(Default)]
 struct MonitorReads {
@@ -26,12 +29,15 @@ pub(crate) struct Monitors {
     reader: MonitorReads,
     open: bool,
     selected: usize,
-    scroll: usize,
+    output: super::monitor_output::OutputPane,
     bar: Rect,
     popup: Rect,
     hover: bool,
     /// Watches ended here (`d`): hidden until their transcript says so too.
     ended: HashSet<String>,
+    /// Watches that ended on their own while selected in the open box: they stay (their last
+    /// output readable) until the box closes.
+    finished: HashSet<String>,
     /// A line for the view's toast (`d`: what ended, or why not).
     note: Option<String>,
     /// A 1st d: a 2nd d ends the selected watch.
@@ -62,8 +68,13 @@ impl Monitors {
         !self.watches.is_empty()
     }
 
+    /// The box is open: the view gives the monitors area more rows.
+    pub(crate) fn open(&self) -> bool {
+        self.open
+    }
+
     /// Rows for the monitors area at WIDTH: 0 (0 watches), 1 (the row), or the row + the open
-    /// box (its lines + 2 border rows, at most MAX in all).
+    /// box (its lines + its output + 2 border rows, at most MAX in all).
     pub(crate) fn rows(&self, width: u16, max: u16) -> u16 {
         if self.watches.is_empty() {
             return 0;
@@ -73,12 +84,31 @@ impl Monitors {
             return 1;
         }
 
-        (1 + 2 + self.lines(width.saturating_sub(2).max(1) as usize).len() as u16).min(max.max(1))
+        let lines = self.lines(width.saturating_sub(4).max(1) as usize).len() as u16;
+
+        (3 + lines).saturating_add(self.output.rows()).min(max.max(1))
     }
 
-    /// The open box's text, wrapped to WIDTH: 1 row per watch, then the selected one's details.
+    /// The open box's text above its output, at WIDTH: 1 row per watch, then the selected
+    /// one's task and method.
     fn lines(&self, width: usize) -> Vec<Line<'static>> {
         lines_monitors(self, width)
+    }
+
+    /// The file the output pane shows: the selected watch's output, or (tab) the file it follows.
+    fn source(&self) -> Option<String> {
+        let watch = self.watches.get(self.selected).filter(|_| self.open)?;
+
+        if self.output.target {
+            watch.target.clone()
+        } else {
+            watch.output.clone()
+        }
+    }
+
+    fn select(&mut self, i: usize) {
+        self.selected = i.min(self.watches.len().saturating_sub(1));
+        self.output.target = false;
     }
 
     pub(crate) fn mouse(&mut self, event: MouseEvent) -> bool {
@@ -123,8 +153,7 @@ fn end_selected(monitors: &mut Monitors) {
     });
     monitors.ended.insert(watch.key());
     monitors.watches.retain(|other| other.key() != watch.key());
-    monitors.selected = monitors.selected.min(monitors.watches.len().saturating_sub(1));
-    monitors.scroll = 0;
+    monitors.select(monitors.selected);
 
     if monitors.watches.is_empty() {
         monitors.open = false;
@@ -132,12 +161,35 @@ fn end_selected(monitors: &mut Monitors) {
 }
 
 fn select_clicked_monitor(event: MouseEvent, monitors: &mut Monitors) {
-    let row = usize::from(event.row.saturating_sub(monitors.popup.y + 1)) + monitors.scroll;
+    let row = usize::from(event.row.saturating_sub(monitors.popup.y + 1));
 
     if row < monitors.watches.len() {
-        monitors.selected = row;
-        monitors.scroll = 0;
+        monitors.select(row);
     }
+}
+
+/// NEXT watches in. The selection stays on its watch. The selected watch of the open box that
+/// is not in NEXT (it ended on its own) stays, marked: its last output is what the owner reads.
+fn replace_watches(monitors: &mut Monitors, mut next: Vec<Watch>) {
+    let selected = monitors.watches.get(monitors.selected).map(Watch::key);
+    let listed = |watches: &[Watch], key: &String| watches.iter().any(|watch| watch.key() == *key);
+
+    if let Some(watch) = monitors.watches.get(monitors.selected)
+        && monitors.open
+        && !monitors.ended.contains(&watch.key())
+        && !listed(&next, &watch.key())
+    {
+        monitors.finished.insert(watch.key());
+        next.push(watch.clone());
+    }
+
+    monitors.finished.retain(|key| listed(&next, key));
+    monitors.watches = next;
+
+    monitors.selected = selected
+        .and_then(|key| monitors.watches.iter().position(|watch| watch.key() == key))
+        .unwrap_or(monitors.selected)
+        .min(monitors.watches.len().saturating_sub(1));
 }
 
 fn monitor_style(i: usize, monitors: &Monitors) -> ratatui::prelude::Style {
@@ -172,32 +224,42 @@ fn tick_monitors(monitors: &mut Monitors, thread: &str, kids: &[String]) -> bool
     }
 
     let mut changed = false;
+    let mut next = monitors.watches.clone();
 
     for (_, watches) in monitors.reader.reads.poll() {
         match watches {
             Some(fresh) => {
-                monitors.watches = fresh;
+                next = fresh;
                 changed = true;
             }
             None => monitors.reader.retry = true,
         }
     }
 
-    monitors.watches.retain(|watch| !monitors.ended.contains(&watch.key()));
+    if !monitors.open {
+        monitors.finished.clear();
+    }
+
     let now = crate::engine::now_ms();
     let before = monitors.watches.len();
 
-    monitors
-        .watches
-        .retain(|watch| watch.expires.is_none_or(|end| end > now));
+    next.retain(|watch| {
+        let key = watch.key();
+
+        !monitors.ended.contains(&key)
+            && (monitors.finished.contains(&key) || watch.expires.is_none_or(|end| end > now))
+    });
+
+    replace_watches(monitors, next);
     changed |= before != monitors.watches.len();
-    monitors.selected = monitors.selected.min(monitors.watches.len().saturating_sub(1));
 
     if monitors.watches.is_empty() {
         monitors.open = false;
     }
 
-    changed
+    let source = monitors.source();
+
+    changed | monitors.output.tick(source.as_deref())
 }
 
 fn key_monitors(monitors: &mut Monitors, key: KeyEvent) -> bool {
@@ -209,16 +271,12 @@ fn key_monitors(monitors: &mut Monitors, key: KeyEvent) -> bool {
 
     match key.code {
         KeyCode::Esc => monitors.open = false,
-        KeyCode::Up => {
-            monitors.selected = monitors.selected.saturating_sub(1);
-            monitors.scroll = 0;
-        }
-        KeyCode::Down => {
-            monitors.selected = (monitors.selected + 1).min(monitors.watches.len().saturating_sub(1));
-            monitors.scroll = 0;
-        }
-        KeyCode::PageDown => monitors.scroll += 5,
-        KeyCode::PageUp => monitors.scroll = monitors.scroll.saturating_sub(5),
+        KeyCode::Up => monitors.select(monitors.selected.saturating_sub(1)),
+        KeyCode::Down => monitors.select(monitors.selected + 1),
+        KeyCode::PageDown => monitors.output.scroll(-5),
+        KeyCode::PageUp => monitors.output.scroll(5),
+        KeyCode::End => monitors.output.follow(),
+        KeyCode::Tab => toggle_target(monitors),
         // d d: end the selected watch
         KeyCode::Char('d') if key.modifiers.is_empty() && armed => end_selected(monitors),
         KeyCode::Char('d') if key.modifiers.is_empty() => monitors.armed = true,
@@ -259,38 +317,74 @@ fn lines_monitors(monitors: &Monitors, width: usize) -> Vec<Line<'static>> {
         })
         .collect();
 
-    let mut sections = vec![
-        String::new(),
-        format!("watch: {}", watch.description),
-        format!("task: {}", watch.id),
-        format!("method: {}", watch.command),
-    ];
-
-    if let Some(expires) = watch.expires {
-        sections.push(format!(
-            "expires in: {}s",
-            expires.saturating_sub(crate::engine::now_ms()) / 1000
-        ));
-    }
-
-    for section in sections {
-        let chars: Vec<_> = section.chars().map(printable_character).collect();
-
-        append_wrapped_lines(width, &mut out, &chars);
-    }
+    out.push(Line::default());
+    out.push(Line::styled(task_line(monitors, watch), theme::muted()));
+    out.extend(method_lines(&watch.command, width));
+    out.push(Line::default());
 
     out
 }
 
-fn append_wrapped_lines(width: usize, out: &mut Vec<Line<'static>>, chars: &[char]) {
-    for line in chars.split(|&character| character == '\n') {
-        for (start, end) in crate::ui::textarea::wrap(line, width) {
-            out.push(Line::styled(
-                line[start..end].iter().collect::<String>(),
-                theme::muted(),
-            ));
-        }
+/// `tab`: the output pane shows the file the selected watch follows, or its own output again.
+fn toggle_target(monitors: &mut Monitors) {
+    let followed = monitors
+        .watches
+        .get(monitors.selected)
+        .is_some_and(|watch| watch.target.is_some());
+
+    monitors.output.target = followed && !monitors.output.target;
+}
+
+fn task_line(monitors: &Monitors, watch: &Watch) -> String {
+    let state = if monitors.finished.contains(&watch.key()) {
+        " · ended".to_string()
+    } else {
+        watch.expires.map_or_default(|expires| {
+            format!(
+                " · expires in {}s",
+                expires.saturating_sub(crate::engine::now_ms()) / 1000
+            )
+        })
+    };
+
+    let followed = if watch.target.is_some() {
+        " · follows a file (tab)"
+    } else {
+        ""
+    };
+
+    format!(
+        "task {} · {} · {}{state}{followed}",
+        watch.id, watch.agent, watch.harness
+    )
+}
+
+/// COMMAND as shell code, highlighted, wrapped to WIDTH: `METHOD_ROWS` rows at most.
+fn method_lines(command: &str, width: usize) -> Vec<Line<'static>> {
+    let source: String = command.chars().map(printable_character).collect();
+    let colored = crate::ui::code::highlight(&source, "sh");
+
+    let mut rows: Vec<Line<'static>> = colored
+        .iter()
+        .flat_map(|line| line.chunks(width.max(1)))
+        .map(|chunk| {
+            Line::from(
+                chunk
+                    .iter()
+                    .map(|(color, character)| Span::styled(character.to_string(), *color))
+                    .collect::<Vec<_>>(),
+            )
+        })
+        .collect();
+
+    if rows.len() > METHOD_ROWS {
+        let more = rows.len() - (METHOD_ROWS - 1);
+
+        rows.truncate(METHOD_ROWS - 1);
+        rows.push(Line::styled(format!("… +{more} rows"), theme::muted()));
     }
+
+    rows
 }
 
 fn printable_character(character: char) -> char {
@@ -316,8 +410,8 @@ fn mouse_monitors(monitors: &mut Monitors, event: MouseEvent) -> bool {
 
     if monitors.open && monitors.popup.contains(at) {
         match event.kind {
-            MouseEventKind::ScrollDown => monitors.scroll += 1,
-            MouseEventKind::ScrollUp => monitors.scroll = monitors.scroll.saturating_sub(1),
+            MouseEventKind::ScrollDown => monitors.output.scroll(-1),
+            MouseEventKind::ScrollUp => monitors.output.scroll(1),
             MouseEventKind::Down(MouseButton::Left) => {
                 self::select_clicked_monitor(event, monitors);
             }
@@ -375,10 +469,14 @@ fn render_monitors(monitors: &mut Monitors, frame: &mut Frame, area: Rect, tick:
         anchor,
     );
 
-    if !monitors.open || area.height < 4 {
-        return;
+    if monitors.open && area.height >= 4 {
+        render_box(monitors, frame, area);
     }
+}
 
+/// The open box in AREA above the monitors row: the watches, the selected one's method, its
+/// output.
+fn render_box(monitors: &mut Monitors, frame: &mut Frame, area: Rect) {
     let popup_area = Rect {
         height: area.height - 1,
         ..area
@@ -389,11 +487,24 @@ fn render_monitors(monitors: &mut Monitors, frame: &mut Frame, area: Rect, tick:
     let hint = if monitors.armed {
         " d again: end the watch · another key: no "
     } else {
-        " ↑↓ select · d d end · esc close "
+        " ↑↓ select · pgup pgdn scroll · end follow · d d end · esc close "
     };
 
     let inner = super::popup::draw_frame(frame, popup_area, " monitors ", hint);
     let lines = monitors.lines(inner.width.max(1) as usize);
 
-    super::popup::draw_lines(frame, inner, lines, &mut monitors.scroll, theme::text());
+    // the output keeps its title + 1 row at least: a long watch list gives way
+    let details = Rect {
+        height: (lines.len() as u16).min(inner.height.saturating_sub(2)),
+        ..inner
+    };
+
+    let output = Rect {
+        y: details.bottom(),
+        height: inner.height - details.height,
+        ..inner
+    };
+
+    frame.render_widget(Paragraph::new(lines).style(theme::text()), details);
+    monitors.output.draw(frame, output);
 }

@@ -146,7 +146,15 @@ impl ActivityLayout {
             height: ship_height,
             ..area
         };
-        let monitor_height = view.monitors.rows(area.width, area.height / 3);
+
+        // the open box shows a watch's live output: 2/3 of the area, the stream keeps 1/3
+        let monitor_share = if view.monitors.open() {
+            area.height * 2 / 3
+        } else {
+            area.height / 3
+        };
+
+        let monitor_height = view.monitors.rows(area.width, monitor_share);
         let monitors = Rect {
             y: ship.y.saturating_sub(monitor_height),
             height: monitor_height,

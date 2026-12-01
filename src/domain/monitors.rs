@@ -11,6 +11,12 @@ pub(crate) struct Watch {
     pub description: String,
     pub command: String,
     pub expires: Option<u64>,
+    /// The file its harness writes its output to (None: none known, e.g. codex).
+    #[serde(default)]
+    pub output: Option<String>,
+    /// The file its command follows (`tail -f <file>`): what it watches.
+    #[serde(default)]
+    pub target: Option<String>,
     session: String,
 }
 
@@ -220,17 +226,26 @@ fn parse_watch(now: u64, watches: &mut HashMap<String, Watch>, row: &Value) {
             id,
             agent: row["agent"].as_str().unwrap_or("agent").into(),
             harness: row["harness"].as_str().unwrap_or("unknown").into(),
-            description: input["description"]
-                .as_str()
-                .unwrap_or_else(|| command.lines().next().unwrap_or("background task"))
-                .chars()
-                .map(printable_character)
-                .collect(),
+            description: description(input, &command),
             command,
             expires,
+            output: content["raw_output"]
+                .as_str()
+                .and_then(super::monitor_output::named_output),
+            target: None,
             session: session.into(),
         },
     );
+}
+
+/// What the watch of INPUT is for: its description, else the 1st line of COMMAND.
+fn description(input: &Value, command: &str) -> String {
+    input["description"]
+        .as_str()
+        .unwrap_or_else(|| command.lines().next().unwrap_or("background task"))
+        .chars()
+        .map(printable_character)
+        .collect()
 }
 
 fn printable_character(character: char) -> char {
@@ -330,12 +345,16 @@ pub(crate) fn load(id: &str) -> Option<Vec<Watch>> {
 
     let mut out = watches_of(&thread, &live(&thread.id)?);
 
+    locate(&thread, &mut out);
+
     for kid in &thread.kids {
         let Some(sub) = crate::engine::store::load(kid) else {
             continue;
         };
 
         let mut sub_watches = watches_of(&sub, &live(&sub.id)?);
+
+        locate(&sub, &mut sub_watches);
 
         for watch in &mut sub_watches {
             watch.agent = format!("{} (sub)", watch.agent);
@@ -345,6 +364,25 @@ pub(crate) fn load(id: &str) -> Option<Vec<Watch>> {
     }
 
     Some(out)
+}
+
+/// WATCHES of THREAD get their files: a Claude task's output file by its id (a Monitor's result
+/// names none), and the file the command follows, from the thread's work dir.
+fn locate(thread: &crate::engine::store::Thread, watches: &mut [Watch]) {
+    use super::monitor_output::{followed_file, resolve, task_output, temp_roots};
+    let roots = temp_roots(&thread.id);
+    let dir = thread.work_dir();
+
+    for watch in watches {
+        if watch.output.is_none()
+            && watch.harness == "claude"
+            && let Some(session) = thread.sessions.get(&watch.session)
+        {
+            watch.output = task_output(&roots, session, &watch.id).map(|path| path.display().to_string());
+        }
+
+        watch.target = followed_file(&watch.command).map(|path| resolve(&dir, &path));
+    }
 }
 
 /// Live agents of thread ID: 0 host → empty; a host with 0 answer in time → None.
