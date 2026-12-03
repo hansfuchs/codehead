@@ -341,7 +341,7 @@ pub(super) fn splice(left: impl Duplex, right: impl Duplex) {
 }
 
 /// The request head (through the blank line) and the bytes read after it. None: 0 head.
-fn read_head(stream: &mut impl Duplex) -> Option<(Vec<u8>, Vec<u8>)> {
+pub(super) fn read_head(stream: &mut impl Duplex) -> Option<(Vec<u8>, Vec<u8>)> {
     let mut buf = Vec::new();
     let mut chunk = [0_u8; 4096];
 

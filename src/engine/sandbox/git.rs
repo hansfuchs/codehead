@@ -64,7 +64,12 @@ pub(super) fn ensure_guarded(dirs: &[PathBuf], checkouts: &[PathBuf]) {
             .map(|checkout| crate::infra::branch_pin::repo_hooks(checkout, dir));
         let _ = std::fs::write(dir.join("commondir"), ".\n");
 
-        for made in [dir.join("hooks"), dir.join("refs/remotes")].into_iter().chain(hooks) {
+        let remotes = dir.join(crate::engine::lefthook_remotes::DIR);
+
+        for made in [dir.join("hooks"), dir.join("refs/remotes"), remotes]
+            .into_iter()
+            .chain(hooks)
+        {
             let _ = std::fs::create_dir_all(made);
         }
 

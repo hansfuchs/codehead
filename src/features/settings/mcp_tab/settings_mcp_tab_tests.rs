@@ -327,3 +327,69 @@ fn a_sign_in_shows_checking_until_the_refresh_tells_connected() {
     assert!(drawn.contains("plugin:general:linear: connected"), "{drawn}");
     assert!(mcp_tab.checking.is_none());
 }
+
+fn oauth_server(name: &str) -> Server {
+    Server {
+        name: name.into(),
+        kind: "http".into(),
+        url: Some("https://mcp.linear.app/mcp".into()),
+        oauth: true,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn l_on_a_codehead_oauth_server_runs_codeheads_own_sign_in() {
+    let mut mcp_tab = tab(vec![oauth_server("linear")], Vec::new());
+
+    mcp_tab.key(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::NONE));
+    let login = mcp_tab.take_login().expect("a sign-in");
+
+    assert_eq!(login.name, "linear");
+    assert_eq!(login.argv[1..], ["mcp-login".to_string(), "linear".into()]);
+}
+
+#[test]
+fn i_on_a_plugin_server_offers_a_copy_with_codeheads_sign_in() {
+    let mut plugin = native("claude", "plugin:general:linear", "plugin", "connected");
+
+    plugin.target = "https://mcp.linear.app/mcp (HTTP)".into();
+    let mut mcp_tab = tab(Vec::new(), vec![plugin]);
+
+    mcp_tab.filter.set_text("linear");
+    mcp_tab.key(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE));
+
+    assert!(
+        matches!(&mcp_tab.modal, Some(Modal::Confirm { text, .. }) if text.starts_with("copy plugin:general:linear")),
+        "a copy, never a removal from Claude Code"
+    );
+}
+
+#[test]
+fn a_plugin_or_connector_copy_is_an_oauth_server_with_a_short_name() {
+    let plugin = super::edit::copied("plugin:general:linear", "https://mcp.linear.app/mcp (HTTP)");
+    let connector = super::edit::copied("claude.ai Slack", "https://mcp.slack.com/mcp");
+
+    assert_eq!(
+        (plugin.name.as_str(), plugin.url.as_deref(), plugin.oauth),
+        ("linear", Some("https://mcp.linear.app/mcp"), true)
+    );
+    assert_eq!(connector.name, "Slack");
+    assert!(plugin.check().is_ok());
+}
+
+#[test]
+fn the_edit_form_keeps_the_oauth_kind() {
+    let mut form = EditForm::of(Some(&oauth_server("linear")));
+
+    assert_eq!(form.kind, OAUTH);
+
+    form.target.set_text("https://mcp.linear.app/mcp");
+    let server = super::server(&form).unwrap();
+
+    assert_eq!((server.kind.as_str(), server.oauth), ("http", true));
+
+    form.kind = 1;
+
+    assert!(!super::server(&form).unwrap().oauth);
+}

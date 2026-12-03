@@ -153,7 +153,11 @@ fn job_policy(
         run,
     };
 
-    (job.backend, build(&inputs))
+    let mut policy = build(&inputs);
+
+    super::docker::attach(&job.backend, "checks", &mut policy);
+
+    (job.backend, policy)
 }
 
 #[cfg(test)]

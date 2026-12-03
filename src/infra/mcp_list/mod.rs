@@ -263,6 +263,12 @@ pub(crate) fn login_command(harness: &str, name: &str) -> Option<Vec<String>> {
         "claude" => vec!["claude", "mcp", "login", name],
         "codex" => vec!["codex", "mcp", "login", name],
         "opencode" => vec!["opencode", "mcp", "auth", name],
+        // a codehead server with its own OAuth sign-in (`engine::mcp_bridge`)
+        "codehead" => {
+            let exe = std::env::current_exe().ok()?.display().to_string();
+
+            return Some(vec![exe, "mcp-login".into(), name.into()]);
+        }
         _ => return None,
     };
 
@@ -326,9 +332,16 @@ pub(crate) fn from_json(name: &str, entry: &Value) -> Server {
         _ => "stdio",
     };
 
+    let headers: std::collections::BTreeMap<String, String> = strs(&entry["headers"])
+        .into_iter()
+        .chain(strs(&entry["http_headers"]))
+        .collect();
+
     Server {
         name: name.to_string(),
         kind: kind.into(),
+        // 0 header to authenticate with: the harness ran an OAuth sign-in, codehead runs its own
+        oauth: kind == "http" && headers.is_empty(),
         command: entry["command"].as_str().map(String::from),
         args: entry["args"]
             .as_array()
@@ -338,10 +351,7 @@ pub(crate) fn from_json(name: &str, entry: &Value) -> Server {
             .collect(),
         env: strs(&entry["env"]),
         url,
-        headers: strs(&entry["headers"])
-            .into_iter()
-            .chain(strs(&entry["http_headers"]))
-            .collect(),
+        headers,
         auto_allow: true,
     }
 }

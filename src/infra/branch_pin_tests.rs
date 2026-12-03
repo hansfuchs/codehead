@@ -69,3 +69,38 @@ fn a_pinned_worktree_switches_back_detached_and_rebase_pass_repo_hooks_run() {
     sh("cd r && git switch -q main");
     let _ = std::fs::remove_dir_all(base);
 }
+
+/// The shim's check in the sandbox (0 hook of the worktree runs there): a switch off the
+/// pinned branch goes back with exit 1, a detached HEAD and the way back pass.
+#[test]
+fn held_switches_a_sandboxed_worktree_back() {
+    let base = crate::infra::fixture::temp_dir("branchpin-held")
+        .canonicalize()
+        .unwrap();
+
+    crate::infra::fixture::sh(
+        &base,
+        "git init -q -b main r && cd r && git commit -q --allow-empty -m a && git branch feat && git branch other \
+         && git worktree add -q ../w feat && echo feat > .git/worktrees/w/codehead-branch",
+    );
+
+    let work_tree = base.join("w");
+    let globals: Vec<std::ffi::OsString> = vec!["-C".into(), work_tree.clone().into()];
+
+    let held_with = |words: &[&str]| {
+        let args: Vec<std::ffi::OsString> = globals.iter().cloned().chain(words.iter().map(Into::into)).collect();
+
+        held(Path::new("git"), &args, &globals)
+    };
+
+    let branch = || crate::domain::threads::current_branch(&work_tree);
+
+    let off = held_with(&["switch", "-q", "other"]);
+
+    assert_eq!((off, branch()), (1, "feat".to_string()));
+
+    let detached = held_with(&["switch", "-q", "--detach"]);
+    let back = held_with(&["switch", "-q", "feat"]);
+
+    assert_eq!((detached, back, branch()), (0, 0, "feat".to_string()));
+}

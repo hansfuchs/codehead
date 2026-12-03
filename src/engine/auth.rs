@@ -25,7 +25,16 @@ pub(crate) enum Role {
 }
 
 /// The ops an agent sends (its MCP tools, its git and gh shims). The rest: the owner's.
-const AGENT_OPS: [&str; 7] = ["ping", "send", "status", "tool", "flow_step", "flow_suggest", "remote"];
+const AGENT_OPS: [&str; 8] = [
+    "ping",
+    "send",
+    "status",
+    "tool",
+    "flow_step",
+    "flow_suggest",
+    "remote",
+    "mcp",
+];
 
 /// The dir of the keys: hidden in every sandbox.
 pub(crate) fn keys_dir() -> PathBuf {
@@ -181,7 +190,7 @@ fn read_tokens(path: &std::path::Path) -> BTreeMap<String, String> {
 }
 
 /// 128 random bits as hex.
-fn random_hex() -> Option<String> {
+pub(crate) fn random_hex() -> Option<String> {
     let mut bytes = [0u8; 16];
 
     std::fs::File::open("/dev/urandom").ok()?.read_exact(&mut bytes).ok()?;

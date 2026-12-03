@@ -17,6 +17,11 @@
 //! env = { TOKEN = "${FILES_TOKEN}" }
 //! ```
 //!
+//! `type = "http"` with `oauth = true`: codehead holds the server's OAuth sign-in (`codehead
+//! mcp-login <name>`, `engine::mcp_bridge`). Agents reach it through `codehead mcp-bridge <name>`
+//! (stdio, every harness), whose calls the thread's host sends on with the token: 0 token in a
+//! sandbox.
+//!
 //! Values of `env` and `headers`: 0 plain text. `keychain:<account>`: the OS keychain (service
 //! `codehead-mcp`); `${VAR}`: an env var of codehead, where 0 keychain works.
 
@@ -51,6 +56,9 @@ pub(crate) struct Server {
     pub headers: BTreeMap<String, String>,
     #[serde(default = "yes")]
     pub auto_allow: bool,
+    /// codehead holds its OAuth sign-in; agents reach it through the host (`mcp_bridge`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub oauth: bool,
 }
 
 fn stdio() -> String {
@@ -152,6 +160,7 @@ impl Server {
             "http" | "sse" if self.url.as_deref().is_none_or(|url| !url.starts_with("http")) => {
                 Err(format!("{}: {} needs an http(s) URL", self.name, self.kind))
             }
+            kind if self.oauth && kind != "http" => Err(format!("{}: OAuth sign-in needs type http", self.name)),
             "stdio" | "http" | "sse" => Ok(()),
             kind => Err(format!("{}: type {kind:?}: stdio, http or sse", self.name)),
         }
@@ -259,12 +268,26 @@ type ProcessEnvironment = Vec<(String, String)>;
 type ServerErrors = Vec<(String, String)>;
 type ClaudeConfig = (serde_json::Map<String, Value>, ProcessEnvironment, ServerErrors);
 
-pub(crate) fn claude_config(servers: &[Server]) -> ClaudeConfig {
+pub(crate) fn claude_config(servers: &[Server], bridge: &Bridge) -> ClaudeConfig {
     let mut entries = serde_json::Map::new();
     let mut env = Vec::new();
     let mut errors = Vec::new();
 
     for server in servers {
+        if server.oauth {
+            let vars: serde_json::Map<String, Value> = bridge
+                .env
+                .iter()
+                .map(|(key, value)| (key.clone(), json!(value)))
+                .collect();
+
+            entries.insert(
+                server.name.clone(),
+                json!({"type": "stdio", "command": bridge.exe, "args": bridge_args(server), "env": vars}),
+            );
+            continue;
+        }
+
         let mut secret = |reference: &str| -> Result<String, String> {
             let value = resolve(reference)?;
             let var = format!("CODEHEAD_MCP_{}", env.len());
@@ -299,14 +322,40 @@ pub(crate) fn claude_config(servers: &[Server]) -> ClaudeConfig {
     (entries, env, errors)
 }
 
+/// How an agent reaches a server with codehead's OAuth sign-in: EXE (codehead) `mcp-bridge
+/// <name>` with ENV (thread, agent, host run dir, token where the harness does not pass its own
+/// env on), like codehead's own MCP server.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Bridge {
+    pub exe: String,
+    pub env: Vec<(String, String)>,
+}
+
+fn bridge_args(server: &Server) -> Vec<String> {
+    vec!["mcp-bridge".into(), server.name.clone()]
+}
+
+type AcpConfig = (Vec<Value>, Vec<(String, String)>);
+
 /// ACP: the `mcpServers` entries of SERVERS for an agent with HTTP / SSE support (`mcpCapabilities`),
 /// with resolved values (they go over the pipe, not the command line). Left out: servers the
 /// agent cannot run, servers with a secret that does not resolve; both with their error.
-pub(crate) fn acp_config(servers: &[Server], http: bool, sse: bool) -> (Vec<Value>, Vec<(String, String)>) {
+pub(crate) fn acp_config(servers: &[Server], bridge: &Bridge, http: bool, sse: bool) -> AcpConfig {
     let mut out = Vec::new();
     let mut errors = Vec::new();
 
     for server in servers {
+        if server.oauth {
+            let env: Vec<Value> = bridge
+                .env
+                .iter()
+                .map(|(key, value)| json!({"name": key, "value": value}))
+                .collect();
+
+            out.push(json!({"name": server.name, "command": bridge.exe, "args": bridge_args(server), "env": env}));
+            continue;
+        }
+
         let pairs = |values: &BTreeMap<String, String>| -> Result<Vec<Value>, String> {
             values
                 .iter()

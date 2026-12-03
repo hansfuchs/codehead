@@ -8,7 +8,18 @@ use std::fmt::Write as FormatWrite;
 pub(crate) fn probe(server: &Server) -> Status {
     let at = crate::engine::now_ms();
 
+    if server.oauth && !crate::engine::mcp_bridge::signed_in(server) {
+        return Status {
+            state: "needs-auth".into(),
+            error: format!("not signed in: l, or `codehead mcp-login {}`", server.name),
+            source: "codehead".into(),
+            at,
+            ..Default::default()
+        };
+    }
+
     let result = match server.kind.as_str() {
+        _ if server.oauth => crate::engine::mcp_bridge::probe(server),
         "stdio" => probe_stdio(server),
         "http" => probe_http(server),
         _ => Err("probe: SSE servers are probed in a session only".into()),

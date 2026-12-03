@@ -8,10 +8,16 @@ use super::{
 pub(super) fn import(
     harness: &str,
     name: &str,
-    source: &str,
+    (source, target): (&str, &str),
     servers: Vec<Server>,
 ) -> Result<(Server, String), String> {
-    let mut server = mcp_list::import(harness, name)?;
+    let copy = harness == "claude" && (source == "claudeai" || source == "plugin");
+
+    let mut server = if copy {
+        copied(name, target)
+    } else {
+        mcp_list::import(harness, name)?
+    };
 
     // a name codehead cannot use as a server name: its safe form
     if !servers::valid_name(&server.name) {
@@ -28,6 +34,15 @@ pub(super) fn import(
     all.push(server.clone());
     servers::save(&all)?;
 
+    if copy {
+        let message = format!(
+            "{}: copied, Claude Code keeps its own. l: sign codehead in",
+            server.name
+        );
+
+        return Ok((server, message));
+    }
+
     let message = match mcp_list::remove(harness, name, source) {
         Ok(()) => format!("{}: imported, gone from {}", server.name, harness_label(harness)),
         Err(error) => format!(
@@ -38,6 +53,27 @@ pub(super) fn import(
     };
 
     Ok((server, message))
+}
+
+/// A claude.ai connector or plugin server NAME at TARGET (`https://… (HTTP)`) as a codehead
+/// server with its own OAuth sign-in: `plugin:general:linear` → `linear`, `claude.ai Linear` →
+/// `Linear`.
+pub(super) fn copied(name: &str, target: &str) -> Server {
+    let short = name
+        .rsplit(':')
+        .next()
+        .unwrap_or(name)
+        .trim_start_matches("claude.ai ")
+        .trim();
+
+    Server {
+        name: short.to_string(),
+        kind: "http".into(),
+        url: target.split_whitespace().next().map(String::from),
+        auto_allow: true,
+        oauth: true,
+        ..Default::default()
+    }
 }
 
 fn server_name_character(character: char) -> char {
@@ -200,7 +236,8 @@ pub(super) fn secrets_at_start(edit_form: &EditForm) -> bool {
 
 /// The form as a server (secrets as typed: `secure` moves them into the keychain).
 pub(super) fn server(edit_form: &EditForm) -> Result<Server, String> {
-    let kind = KINDS[edit_form.kind].to_string();
+    let oauth = edit_form.kind == super::OAUTH;
+    let kind = if oauth { "http" } else { KINDS[edit_form.kind] }.to_string();
     let target = edit_form.target.text().trim().to_string();
     let mut map = BTreeMap::new();
 
@@ -220,6 +257,7 @@ pub(super) fn server(edit_form: &EditForm) -> Result<Server, String> {
         name: edit_form.name.text().trim().to_string(),
         kind,
         auto_allow: edit_form.auto_allow,
+        oauth,
         ..Default::default()
     };
 

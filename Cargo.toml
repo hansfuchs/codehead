@@ -27,6 +27,8 @@ two-face = { version = "0.5.2", default-features = false, features = [
   "syntect-onig",
 ] }
 keyring = "4.2.0"
+# PKCE S256 of the MCP OAuth sign-in (already in the tree through other crates)
+sha2 = "0.10"
 hyperpolyglot = "0.1.7"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 ratatui-image = { version = "11.1", default-features = false }

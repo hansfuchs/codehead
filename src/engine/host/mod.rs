@@ -326,6 +326,9 @@ fn serve(conn: UnixStream, tx: &Sender<Input>, id: &str) {
             Ok(request) if request["op"] == "remote" => {
                 crate::engine::remote_calls::run(id, &request, &|call, why| owner_says_yes(tx, call, why))
             }
+            // a message to an MCP server with codehead's OAuth sign-in: here, off the host loop (a
+            // tool call takes seconds to minutes)
+            Ok(request) if request["op"] == "mcp" => crate::engine::mcp_bridge::forward(&request),
             // a read of git in the thread's worktree (a remote thread's changes view): here, off
             // the host loop
             Ok(request) if request["op"] == "git" => match store::load(id) {

@@ -358,13 +358,7 @@ pub(crate) fn spawn_codex(
     let stdout = child.stdout.take().ok_or("0 stdout")?;
     let tail = stderr_tail(child.stderr.take().ok_or("0 stderr")?);
 
-    // the app server runs every MCP transport
-    let (servers, errors) =
-        crate::engine::servers::acp_config(&crate::engine::servers::for_agent(spec.agent), true, true);
-
-    report_mcp_errors(harness.name, &errors, &tx, &spec.agent.name);
-
-    let env = [
+    let env = vec![
         ("CODEHEAD_THREAD".to_string(), spec.thread.to_string()),
         ("CODEHEAD_AGENT".to_string(), spec.agent.name.clone()),
         (crate::engine::auth::TOKEN_VAR.to_string(), token_of(spec)),
@@ -373,6 +367,16 @@ pub(crate) fn spawn_codex(
             crate::engine::run_dir().display().to_string(),
         ),
     ];
+    let bridge = crate::engine::servers::Bridge {
+        exe: spec.exe.display().to_string(),
+        env: env.clone(),
+    };
+
+    // the app server runs every MCP transport
+    let (servers, errors) =
+        crate::engine::servers::acp_config(&crate::engine::servers::for_agent(spec.agent), &bridge, true, true);
+
+    report_mcp_errors(harness.name, &errors, &tx, &spec.agent.name);
     let setup = crate::engine::codex::Setup {
         cwd: spec.dir.display().to_string(),
         resume: spec.resume.map(String::from),
@@ -482,6 +486,22 @@ pub(crate) fn spawn_acp(
         driver: Box::new(conn),
     })
 }
+/// How SPEC's Claude Code starts `codehead mcp-bridge`: Claude Code passes its own env (the
+/// agent's token) on to stdio servers, so only codehead's entry vars.
+fn claude_bridge(spec: &Spec) -> crate::engine::servers::Bridge {
+    crate::engine::servers::Bridge {
+        exe: spec.exe.display().to_string(),
+        env: vec![
+            ("CODEHEAD_THREAD".into(), spec.thread.into()),
+            ("CODEHEAD_AGENT".into(), spec.agent.name.clone()),
+            (
+                crate::engine::HOST_RUN_VAR.into(),
+                crate::engine::run_dir().display().to_string(),
+            ),
+        ],
+    }
+}
+
 pub(crate) fn spawn_claude(spec: &Spec, tx: Sender<(String, Out)>) -> Result<Session, String> {
     let servers = crate::engine::servers::for_agent(spec.agent);
     let allow: Vec<String> = servers
@@ -489,7 +509,7 @@ pub(crate) fn spawn_claude(spec: &Spec, tx: Sender<(String, Out)>) -> Result<Ses
         .filter(|server| server.auto_allow)
         .map(|server| format!("mcp__{}", server.name))
         .collect();
-    let (entries, env, errors) = crate::engine::servers::claude_config(&servers);
+    let (entries, env, errors) = crate::engine::servers::claude_config(&servers, &claude_bridge(spec));
 
     report_mcp_errors("claude", &errors, &tx, &spec.agent.name);
     let harness = crate::engine::harnesses::get("claude").ok_or("0 claude harness")?;

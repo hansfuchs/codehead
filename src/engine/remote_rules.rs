@@ -130,7 +130,7 @@ const GIT_SHORT_VALUES: [(&str, &str); 4] = [("push", "o"), ("fetch", "j"), ("pu
 /// gh commands and the actions of each that run in the host: reads, and writes the owner
 /// expects of an agent (a pull request, a comment). 0 that deletes, merges, writes host files
 /// or runs CI with its secrets.
-const GH_ACTIONS: [(&str, &[&str]); 7] = [
+const GH_ACTIONS: [(&str, &[&str]); 8] = [
     (
         "pr",
         &[
@@ -143,12 +143,15 @@ const GH_ACTIONS: [(&str, &[&str]); 7] = [
     ("repo", &["view"]),
     ("release", &["view", "list"]),
     ("api", &[]),
+    // the login check agents run before a PR: masked token, 0 flag (`--show-token` refused)
+    ("auth", &["status"]),
 ];
 
 /// gh flags that read a file of the host, send to another repo or host, open a browser, or
 /// (gh api) write: refused in every command.
-const GH_REFUSED: [&str; 14] = [
+const GH_REFUSED: [&str; 15] = [
     "--body-file",
+    "--show-token",
     "--repo",
     "--web",
     "--hostname",
@@ -166,7 +169,9 @@ const GH_REFUSED: [&str; 14] = [
 
 /// gh short flags refused: per command (gh api: `-f`, `-F`, `-X`, `-H` write or set a method).
 fn gh_short_refused(command: &str) -> &'static str {
-    if matches!(command, "api" | "repo") {
+    if command == "auth" {
+        "th"
+    } else if matches!(command, "api" | "repo") {
         "fFXHRwt"
     } else {
         "FRwTe"
@@ -263,15 +268,48 @@ pub(crate) fn check_gh(args: &[String], repo: Option<&str>) -> Result<(), String
     }
 
     // after `--` too: an operand there is still gh's
-    if let Some(arg) = args.iter().skip(1).find(|arg| gh_refused(command, arg)) {
+    if let Some(arg) = gh_words(command, args).into_iter().find(|arg| gh_refused(command, arg)) {
         return Err(format!("gh {command} {arg}: not run by the host"));
     }
 
     gh_own_repo(command, args, repo)
 }
 
+/// gh flags of `pr` and `issue` whose value is the agent's own text (a title, a body).
+const GH_TEXT: [&str; 4] = ["--title", "--body", "-t", "-b"];
+
+/// ARGS of gh's COMMAND less the texts of `GH_TEXT`: a body is never a flag or a URL of gh's (a
+/// list item starts with `-`, a link holds `://`). After `--` 0 flag takes a value.
+fn gh_words<'arg>(command: &str, args: &'arg [String]) -> Vec<&'arg String> {
+    let mut texts = matches!(command, "pr" | "issue");
+    let mut text = false;
+    let mut words = Vec::new();
+
+    for arg in args.iter().skip(1) {
+        if std::mem::take(&mut text) {
+            continue;
+        }
+
+        texts &= arg != "--";
+        text = texts && GH_TEXT.contains(&arg.as_str());
+
+        if !(texts && (arg.starts_with("--title=") || arg.starts_with("--body="))) {
+            words.push(arg);
+        }
+    }
+
+    words
+}
+
 /// `gh api PATH` and `gh repo view NAME` reach this checkout's GitHub REPO (`owner/name`) only:
 /// the owner's token reads every repo it may, the agent's call never leaves its own.
+/// PATH is a user's public keys: `users/LOGIN/keys`, `users/LOGIN/ssh_signing_keys`.
+fn public_keys(path: &str) -> bool {
+    let parts: Vec<&str> = path.split('/').collect();
+
+    matches!(parts.as_slice(), ["users", login, "keys" | "ssh_signing_keys"] if !login.is_empty() && *login != "..")
+}
+
 fn gh_own_repo(command: &str, args: &[String], repo: Option<&str>) -> Result<(), String> {
     if !matches!(command, "api" | "repo") {
         return Ok(());
@@ -280,10 +318,12 @@ fn gh_own_repo(command: &str, args: &[String], repo: Option<&str>) -> Result<(),
     let own = |path: &str| {
         let path = path.trim_start_matches('/');
 
-        !path.contains("..")
-            && repo.is_some_and(|repo| {
-                path == repo || path == format!("repos/{repo}") || path.starts_with(&format!("repos/{repo}/"))
-            })
+        // `gh api /user`: the token owner's login, 0 repo; a user's public keys (a signer's check)
+        (command == "api" && (path == "user" || public_keys(path)))
+            || !path.contains("..")
+                && repo.is_some_and(|repo| {
+                    path == repo || path == format!("repos/{repo}") || path.starts_with(&format!("repos/{repo}/"))
+                })
     };
 
     // every word that names a repo or a path, wherever it stands (a flag's value too: `-q x/y`)
@@ -305,8 +345,11 @@ fn gh_own_repo(command: &str, args: &[String], repo: Option<&str>) -> Result<(),
         return refused(arg);
     }
 
+    // `gh api user`: the token owner's login (a signer, a PR author check), a GET of 0 repo
+    let user = args.get(1).is_some_and(|path| path.trim_start_matches('/') == "user");
+
     // `gh api graphql`, a path with 0 `/`: never a REST path of the own repo
-    if command == "api" && named.is_empty() {
+    if command == "api" && named.is_empty() && !user {
         return refused(args.get(1).map_or("", String::as_str));
     }
 

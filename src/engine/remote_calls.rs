@@ -86,6 +86,13 @@ pub(crate) fn check(
         .canonicalize()
         .map_err(|error| format!("cwd: {error}"))?;
 
+    // the main checkout's lefthook remotes lie in its `.git`: they go first
+    if crate::infra::shim_forward::in_lefthook_remotes(&cwd)
+        && let Some(root) = super::lefthook_remotes::root_of(&cwd, checkouts)
+    {
+        return lefthook_call(request, &args, cwd, &root, checkouts, remotes);
+    }
+
     // the call runs at the checkout's root, never in the agent's cwd: a nested repo there (its
     // own `.git`, its config naming programs) would be the repo git uses
     let Some(cwd) = checkouts
@@ -112,6 +119,37 @@ pub(crate) fn check(
         cwd,
         agent: text("agent"),
         gate,
+    })
+}
+
+/// REQUEST (ARGS) in CWD, a lefthook remotes dir (ROOT) of the thread's CHECKOUTS
+/// (`lefthook_remotes`): Err unless git clones, fetches or checks out a repo of their owners.
+fn lefthook_call(
+    request: &Value,
+    args: &[String],
+    cwd: PathBuf,
+    root: &Path,
+    checkouts: &[PathBuf],
+    remotes: &dyn Fn(&Path) -> Vec<String>,
+) -> Result<Call, String> {
+    if request["tool"] != "git" {
+        return Err(format!("{}: git only in a lefthook remotes dir", cwd.display()));
+    }
+
+    let owners: Vec<String> = checkouts
+        .iter()
+        .filter_map(|checkout| github_repo(checkout))
+        .filter_map(|repo| repo.split_once('/').map(|(owner, _)| owner.to_string()))
+        .collect();
+
+    super::lefthook_remotes::check(args, &cwd, root, &owners, remotes)?;
+
+    Ok(Call {
+        tool: "git".into(),
+        args: args.to_vec(),
+        cwd,
+        agent: request["agent"].as_str().unwrap_or_default().to_string(),
+        gate: Gate::Run,
     })
 }
 

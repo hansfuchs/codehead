@@ -1,4 +1,4 @@
-use super::{EditForm, KeyCode, KeyEvent, KeyModifiers, McpTab, Modal, Server};
+use super::{EditForm, KINDS, KeyCode, KeyEvent, KeyModifiers, McpTab, Modal, Server};
 
 impl McpTab {}
 
@@ -96,9 +96,9 @@ fn edit_server_key(key: KeyEvent, mcp_tab: &mut McpTab, mut form: Box<EditForm>)
         }
         KeyCode::Left | KeyCode::Right if form.field == 1 => {
             form.kind = if key.code == KeyCode::Right {
-                (form.kind + 1) % 3
+                (form.kind + 1) % KINDS.len()
             } else {
-                (form.kind + 2) % 3
+                (form.kind + KINDS.len() - 1) % KINDS.len()
             };
 
             form.target.placeholder = EditForm::target_hint(form.kind).into();

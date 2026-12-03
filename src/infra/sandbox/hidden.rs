@@ -174,8 +174,6 @@ pub(crate) fn session_sockets() -> Vec<PathBuf> {
 /// `Cookies` / `Local Storage` or Firefox's `cookies.sqlite` / `key4.db` / `profiles.ini` holds
 /// logins (Discord, Signal, Zen, Librewolf, an editor's accounts).
 fn app_sessions() -> Vec<PathBuf> {
-    const MARKS: [&str; 5] = ["Cookies", "Local Storage", "cookies.sqlite", "key4.db", "profiles.ini"];
-
     let home = crate::infra::config::home();
 
     let dirs = |dir: &Path| -> Vec<PathBuf> {
@@ -188,14 +186,21 @@ fn app_sessions() -> Vec<PathBuf> {
             .collect()
     };
 
-    let session = |dir: &PathBuf| MARKS.iter().any(|name| dir.join(name).exists());
-
     [home.clone(), home.join(".config"), home.join(".local/share")]
         .iter()
         .flat_map(|root| dirs(root))
         .flat_map(|app| std::iter::once(app.clone()).chain(dirs(&app)))
-        .filter(session)
+        .filter(|dir| is_session(dir))
         .collect()
+}
+
+/// DIR is a browser or app profile. The marks must have their kind: macOS's `~/Library` has a
+/// `Cookies` dir (Safari's), 0 profile; hiding it hides every app's support files (sst's
+/// pulumi in `~/Library/Application Support`).
+fn is_session(dir: &Path) -> bool {
+    const FILES: [&str; 4] = ["Cookies", "cookies.sqlite", "key4.db", "profiles.ini"];
+
+    FILES.iter().any(|name| dir.join(name).is_file()) || dir.join("Local Storage").is_dir()
 }
 
 /// The owner's sockets in DIR and DEPTH levels below (a proxy of another tool, a password
@@ -223,3 +228,7 @@ fn tmp_sockets(dir: &Path, depth: usize) -> Vec<PathBuf> {
         })
         .collect()
 }
+
+#[cfg(test)]
+#[path = "hidden_tests.rs"]
+mod tests;

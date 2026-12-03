@@ -338,6 +338,9 @@ fn sub() {
         Some("relay") => engine::remote::relay_main(&arg(1)),
         Some("remote") => engine::remote::box_main(&argv[1..]),
         Some("mcp") => engine::mcp::run(),
+        // a server with codehead's OAuth sign-in: the agent's side (stdio), the owner's sign-in
+        Some("mcp-bridge") => engine::mcp_bridge::relay_main(&arg(1)),
+        Some("mcp-login") => engine::mcp_bridge::login_main(&argv[1..]),
         Some("home") => crate::infra::home_init::run(argv.get(1).map(String::as_str)),
         Some("linear-key") => crate::infra::trackers::linear_key_main(),
         Some("login-token") => engine::logins::main(&argv[1..]),

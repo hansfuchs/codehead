@@ -103,6 +103,8 @@ fn stage(exe: &Path, build: &Build) -> std::io::Result<()> {
         std::os::unix::fs::symlink("codehead", partial.join(shim))?;
     }
 
+    crate::infra::unprivileged::copy_into(&partial);
+
     // another process staged the same build first: its dir stays
     if std::fs::rename(&partial, &build.dir).is_err() {
         let _ = std::fs::remove_dir_all(&partial);

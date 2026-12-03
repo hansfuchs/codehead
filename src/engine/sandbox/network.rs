@@ -18,12 +18,17 @@ use crate::infra::sandbox::{Allowlist, Backend, Endpoint, Network};
 /// public host, or (`network = "allow"`) the allowlist's. Naming a loopback host (a model
 /// gateway on the owner's `localhost:4000`) keeps the owner's network: the sandbox's own
 /// localhost is not the owner's. The proxy fails to start: 0 network, never the owner's.
+/// Seatbelt and `on`: the owner's network as it is.
 pub(super) fn network(backend: &Backend, thread: &str, settings: &crate::infra::config::Sandbox) -> Network {
-    // `on` too through the proxy (every public host): a sandbox shares 0 network namespace with
-    // the owner (loopback services, abstract sockets: X11, session buses)
+    // bwrap: `on` too through the proxy (every public host): a sandbox shares 0 network
+    // namespace with the owner (loopback services, abstract sockets: X11, session buses).
+    // macOS has 0 namespace: a proxy-only rule closes the sandbox's own loopback too (a test's
+    // dev server, a container's port) and every client that ignores the proxy env (JVM,
+    // browsers, databases, UDP)
     let loopback = |host: &String| ["localhost", "127.0.0.1", "::1"].contains(&host.trim());
+    let shared = matches!(backend, Backend::Seatbelt(_)) || settings.allow.iter().any(loopback);
 
-    if !settings.strict && settings.allow.iter().any(loopback) {
+    if !settings.strict && shared {
         return Network::On;
     }
 
@@ -162,7 +167,7 @@ fn key(allow: &Allowlist) -> u64 {
 }
 
 /// The endpoint of the proxy KEY of this process: START runs once per key.
-fn started(key: &str, start: impl FnOnce() -> std::io::Result<Endpoint>) -> Option<Endpoint> {
+pub(super) fn started(key: &str, start: impl FnOnce() -> std::io::Result<Endpoint>) -> Option<Endpoint> {
     static PROXIES: OnceLock<Mutex<Vec<(String, Endpoint)>>> = OnceLock::new();
     let mut proxies = PROXIES.get_or_init(Mutex::default).lock().ok()?;
 
@@ -176,3 +181,7 @@ fn started(key: &str, start: impl FnOnce() -> std::io::Result<Endpoint>) -> Opti
 
     Some(endpoint)
 }
+
+#[cfg(test)]
+#[path = "sandbox_network_tests.rs"]
+mod tests;

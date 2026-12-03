@@ -134,3 +134,24 @@ fn event_stream_replies_parse() {
     assert_eq!(reply_of(body).unwrap()["result"]["tools"].as_array().unwrap().len(), 1);
     assert_eq!(reply_of("{\"id\":1,\"result\":{}}").unwrap()["id"], 1);
 }
+
+#[test]
+fn an_http_server_without_headers_comes_in_with_codeheads_oauth() {
+    let bare = from_json("linear", &json!({"type": "http", "url": "https://mcp.linear.app/mcp"}));
+    let keyed = from_json(
+        "api",
+        &json!({"type": "http", "url": "https://x/mcp", "headers": {"Authorization": "Bearer k"}}),
+    );
+    let local = from_json("fs", &json!({"command": "npx"}));
+
+    assert!(bare.oauth);
+    assert!(!keyed.oauth);
+    assert!(!local.oauth);
+}
+
+#[test]
+fn a_codehead_server_signs_in_with_codehead_itself() {
+    let argv = login_command("codehead", "linear").unwrap();
+
+    assert_eq!(argv[1..], ["mcp-login".to_string(), "linear".into()]);
+}

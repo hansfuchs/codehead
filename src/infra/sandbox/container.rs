@@ -15,7 +15,7 @@ pub(crate) const DEFAULT_IMAGE: &str = "mcr.microsoft.com/devcontainers/base:ubu
 
 /// Env vars the harness gets from codehead's environment (`-e NAME`: the value of the docker
 /// process, set by the host after this command).
-const PASSED: [&str; 30] = [
+const PASSED: [&str; 31] = [
     "CODEHEAD_THREAD",
     "CODEHEAD_AGENT",
     "CODEHEAD_HOME_REPO",
@@ -43,6 +43,7 @@ const PASSED: [&str; 30] = [
     "HTTP_PROXY",
     "ALL_PROXY",
     "NO_PROXY",
+    "NODE_USE_ENV_PROXY",
     // curl reads only the lower-case `http_proxy`
     "https_proxy",
     "http_proxy",
@@ -112,6 +113,10 @@ pub(crate) fn args(container: &Container, policy: &Policy, bin: &str, cwd: &Path
 
     for name in PASSED {
         out.extend(["--env".into(), name.into()]);
+    }
+
+    for (key, value) in super::git_config_env(&policy.git_config, 0) {
+        out.extend(["--env".into(), format!("{key}={value}").into()]);
     }
 
     out.extend([

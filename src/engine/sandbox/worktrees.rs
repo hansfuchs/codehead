@@ -26,6 +26,22 @@ pub(super) const GUARDED: [&str; 5] = [
     "gitdir",
 ];
 
+/// Dirs of $HOME a tool keeps its own worktrees in (local CI's slots in
+/// `~/.cache/doinstruct-local-ci`): 0 person opens a harness, an editor or a shell there.
+const SCRATCH: [&str; 1] = [".cache"];
+
+/// CHECKOUT is a tool's own worktree: under HOME's `SCRATCH` dirs or in TEMP.
+pub(super) fn scratch(checkout: &Path, home: &Path, temp: &[PathBuf]) -> bool {
+    let checkout = real(checkout);
+    let home = real(home);
+
+    SCRATCH
+        .iter()
+        .map(|name| home.join(name))
+        .chain(temp.iter().map(|dir| real(dir)))
+        .any(|dir| checkout.starts_with(dir))
+}
+
 /// The linked worktrees of the shared git dir COMMON, by the file system only: each
 /// `worktrees/<name>/gitdir` names its checkout's `.git` file.
 pub(super) fn linked(common: &Path) -> Vec<Linked> {

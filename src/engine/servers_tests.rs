@@ -84,7 +84,7 @@ fn claude_config_keeps_secrets_out_of_the_argument() {
 
     bad.command = Some("x".into());
     bad.env.insert("K".into(), "${CODEHEAD_TEST_UNSET_8}".into());
-    let (entries, env, errors) = claude_config(&[linear, bad]);
+    let (entries, env, errors) = claude_config(&[linear, bad], &Bridge::default());
 
     assert_eq!(entries["lin"]["headers"]["Authorization"], "${CODEHEAD_MCP_0}");
     assert!(!Value::Object(entries.clone()).to_string().contains("tok"));
@@ -101,13 +101,13 @@ fn acp_config_skips_transports_the_agent_lacks() {
     let mut file = server("files", "stdio");
 
     file.command = Some("npx".into());
-    let (out, errors) = acp_config(&[linear.clone(), file.clone()], false, false);
+    let (out, errors) = acp_config(&[linear.clone(), file.clone()], &Bridge::default(), false, false);
 
     assert_eq!(out.len(), 1);
     assert_eq!(out[0]["name"], "files");
     assert!(errors[0].1.contains("HTTP"), "{errors:?}");
 
-    let (out, errors) = acp_config(&[linear, file], true, false);
+    let (out, errors) = acp_config(&[linear, file], &Bridge::default(), true, false);
 
     assert_eq!((out.len(), errors.len()), (2, 0));
     assert_eq!(out[0]["type"], "http");
@@ -159,4 +159,66 @@ fn init_events_give_states_and_tool_counts() {
     );
     assert_eq!((rows[1].1.state.as_str(), rows[1].1.tools), ("needs-auth", None));
     assert_eq!(rows[2].1.tools, Some(1));
+}
+
+fn oauth(name: &str) -> Server {
+    Server {
+        url: Some("https://mcp.linear.app/mcp".into()),
+        oauth: true,
+        ..server(name, "http")
+    }
+}
+
+fn bridge() -> Bridge {
+    Bridge {
+        exe: "/bin/codehead".into(),
+        env: vec![("CODEHEAD_THREAD".into(), "t1".into())],
+    }
+}
+
+#[test]
+fn an_oauth_server_reaches_claude_through_the_bridge_with_0_token() {
+    let (entries, env, errors) = claude_config(&[oauth("linear")], &bridge());
+
+    assert_eq!(
+        entries["linear"],
+        json!({"type": "stdio", "command": "/bin/codehead", "args": ["mcp-bridge", "linear"], "env": {"CODEHEAD_THREAD": "t1"}})
+    );
+    assert_eq!(env, []);
+    assert_eq!(errors, []);
+}
+
+#[test]
+fn an_oauth_server_reaches_acp_and_codex_through_the_bridge_even_without_http() {
+    let (out, errors) = acp_config(&[oauth("linear")], &bridge(), false, false);
+
+    assert_eq!(
+        out,
+        [
+            json!({"name": "linear", "command": "/bin/codehead", "args": ["mcp-bridge", "linear"], "env": [{"name": "CODEHEAD_THREAD", "value": "t1"}]})
+        ]
+    );
+    assert_eq!(errors, []);
+}
+
+#[test]
+fn oauth_needs_type_http() {
+    let mut stdio = server("x", "stdio");
+
+    stdio.command = Some("npx".into());
+    stdio.oauth = true;
+    let error = stdio.check().unwrap_err();
+
+    assert!(error.contains("OAuth"), "{error}");
+    assert!(oauth("linear").check().is_ok());
+}
+
+#[test]
+fn the_oauth_flag_round_trips_and_stays_out_when_off() {
+    let text = toml::to_string(&oauth("linear")).unwrap();
+    let plain = toml::to_string(&server("x", "http")).unwrap();
+
+    assert!(text.contains("oauth = true"), "{text}");
+    assert!(!plain.contains("oauth"), "{plain}");
+    assert!(toml::from_str::<Server>(&text).unwrap().oauth);
 }

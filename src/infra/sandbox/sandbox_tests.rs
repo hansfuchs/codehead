@@ -338,3 +338,22 @@ fn a_tools_proxy_gets_its_own_bridge_port() {
     assert_eq!(tools_port(&policy), Some(TOOLS_PORT));
     assert_eq!(tools_port(&Policy { tools: None, ..policy }), Some(BRIDGE_PORT));
 }
+
+/// The sandbox's git config comes after the ones codehead's env has: index FIRST on, the count
+/// covers both.
+#[test]
+fn git_config_pairs_follow_the_existing_ones() {
+    let pairs = vec![("core.hooksPath".to_string(), "/hooks".to_string())];
+
+    let env = git_config_env(&pairs, 2);
+
+    assert_eq!(
+        env,
+        [
+            ("GIT_CONFIG_KEY_2".to_string(), "core.hooksPath".to_string()),
+            ("GIT_CONFIG_VALUE_2".to_string(), "/hooks".to_string()),
+            ("GIT_CONFIG_COUNT".to_string(), "3".to_string()),
+        ]
+    );
+    assert_eq!(git_config_env(&[], 0), []);
+}

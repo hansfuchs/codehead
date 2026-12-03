@@ -223,3 +223,17 @@ fn a_sandboxed_agent_adds_a_worktree_and_writes_its_peers() {
 
     let _ = std::fs::remove_dir_all(&repo.base);
 }
+
+/// Local CI's slots in `~/.cache` and a worktree in temp: a tool's own. A thread's worktree,
+/// the owner's checkout: never.
+#[test]
+fn worktrees_in_cache_or_temp_are_a_tools_own() {
+    let home = Path::new("/h");
+    let temp = [PathBuf::from("/t")];
+    let own = |checkout: &str| scratch(Path::new(checkout), home, &temp);
+
+    assert!(own("/h/.cache/doinstruct-local-ci/1/worktree-1"));
+    assert!(own("/t/slot"));
+    assert!(!own("/h/projects/platform"));
+    assert!(!own("/h/.local/share/codehead/worktrees/app/x"));
+}

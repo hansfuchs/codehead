@@ -120,6 +120,9 @@ pub(crate) fn build(inputs: &Inputs) -> Policy {
         network: inputs.network.clone(),
         tools: inputs.tools.clone(),
         publish: None,
+        docker: None,
+        ssh_agent: None,
+        git_config: Vec::new(),
     };
 
     apply_rules(&inputs.access, &mut policy);
@@ -150,12 +153,9 @@ fn hidden(inputs: &Inputs) -> Vec<PathBuf> {
             .filter(|login| !inputs.state.iter().any(|state| login.starts_with(state))),
     );
 
-    hide.extend(
-        inputs
-            .run
-            .iter()
-            .flat_map(|run| [super::network::PROXIES, super::network::PORTS].map(|name| run.join(name))),
-    );
+    hide.extend(inputs.run.iter().flat_map(|run| {
+        [super::network::PROXIES, super::network::PORTS, super::docker::SOCKETS].map(|name| run.join(name))
+    }));
 
     hide
 }
@@ -188,6 +188,8 @@ fn repo_guards(inputs: &Inputs) -> Vec<PathBuf> {
             common.join("refs/remotes"),
             common.join("packed-refs"),
             common.join(super::git::ALTERNATES),
+            // the owner's lefthook runs these scripts: the host clones them
+            common.join(crate::engine::lefthook_remotes::DIR),
         ]);
 
         // the hooks dir host-side git runs: a `core.hooksPath` may name one in a written place
@@ -243,7 +245,25 @@ fn repo_worktrees(inputs: &Inputs, peers: &[Linked]) -> super::worktrees::Reach 
         .map(|name| inputs.worktrees.join(name))
         .collect();
 
-    super::worktrees::reach(peers, roots, &inputs.checkouts, &checkout_guards)
+    let guards = |checkout: &Path| peer_guards(inputs, checkout);
+
+    super::worktrees::reach(peers, roots, &inputs.checkouts, &guards)
+}
+
+/// What in the peer CHECKOUT stays read only. A tool's own worktree (`worktrees::scratch`): its
+/// `.git` file only. 0 harness runs there as the owner, and the tool's `git reset --hard` must
+/// rewrite the repo's `.cursor/skills`, `.claude/commands`.
+fn peer_guards(inputs: &Inputs, checkout: &Path) -> Vec<PathBuf> {
+    let guards = checkout_guards(checkout);
+
+    if !super::worktrees::scratch(checkout, &inputs.home, &temp_dirs()) {
+        return guards;
+    }
+
+    guards
+        .into_iter()
+        .filter(|path| path.file_name().is_some_and(|name| name == ".git"))
+        .collect()
 }
 
 /// The hooks dir host-side git runs for each of CHECKOUTS (COMMON: the shared git dir), and its
@@ -366,8 +386,8 @@ fn real(path: &Path) -> Option<PathBuf> {
     path.canonicalize().ok()
 }
 
-/// `.env*` files outside the checkouts: in the main checkouts of their repos (3 levels deep)
-/// and in $HOME.
+/// `.env*` files outside the checkouts (`env_files`): in the main checkouts of their repos, in
+/// the other worktrees the agent writes (their `.env` stays the other thread's), in $HOME.
 fn env_files(inputs: &Inputs) -> Vec<PathBuf> {
     let own: Vec<PathBuf> = inputs.checkouts.iter().filter_map(|dir| real(dir)).collect();
     let mut roots: Vec<PathBuf> = inputs
@@ -378,37 +398,10 @@ fn env_files(inputs: &Inputs) -> Vec<PathBuf> {
         .filter(|root| !own.contains(root))
         .collect();
 
-    // the other worktrees the agent writes: their `.env` stays the other thread's
     roots.extend(peers(inputs).into_iter().flatten().map(|peer| peer.checkout));
     roots.dedup();
 
-    let mut found = Vec::new();
-
-    for root in &roots {
-        scan_env_files(root, 3, &mut found);
-    }
-
-    scan_env_files(&inputs.home, 0, &mut found);
-
-    found
-}
-
-/// `.env*` files in DIR and DEPTH levels below it (0 `.git`, `node_modules`, `target`).
-fn scan_env_files(dir: &Path, depth: usize, found: &mut Vec<PathBuf>) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-
-    for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let Ok(kind) = entry.file_type() else { continue };
-
-        if kind.is_file() && name.starts_with(".env") {
-            found.push(entry.path());
-        } else if kind.is_dir() && depth > 0 && !matches!(name.as_str(), ".git" | "node_modules" | "target") {
-            scan_env_files(&entry.path(), depth - 1, found);
-        }
-    }
+    super::env_files::env_files(&roots, &inputs.home, &own)
 }
 
 /// The repos of the other threads and of the home repo's list, outside thread THREAD (the home
@@ -498,6 +491,10 @@ pub(crate) fn of(
     policy
         .write
         .extend(policy.publish.iter().map(|publish| publish.dir.clone()));
+
+    super::docker::attach(&backend, spec.thread, &mut policy);
+    super::ssh_agent::attach(&backend, &mut policy);
+    super::hooks::attach(&inputs.checkouts, &mut policy);
 
     Some((backend, policy))
 }

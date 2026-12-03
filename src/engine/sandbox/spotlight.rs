@@ -37,7 +37,12 @@ pub(super) fn key_files(home: &Path, skips: &[PathBuf]) -> Vec<PathBuf> {
     // and the sandbox profile spell HOME as given
     let real = home.canonicalize().unwrap_or_else(|_| home.to_path_buf());
 
+    // the query matches dirs too (`packages/mcp-oauth`, `lib/session`): a dir hidden whole
+    // hid its source code from the agent
     kept(&String::from_utf8_lossy(&finished.stdout), (home, &real), skips)
+        .into_iter()
+        .filter(|path| path.symlink_metadata().is_ok_and(|meta| meta.is_file()))
+        .collect()
 }
 
 /// The paths of LISTED (1 per line) that name a key file outside SKIPS and build output, under

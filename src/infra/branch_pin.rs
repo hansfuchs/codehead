@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use crate::domain::threads::git;
 
 /// Client-side hooks a worktree runs: the ones of the repo get a symlink in the pinned dir.
-const HOOKS: &[&str] = &[
+pub(crate) const HOOKS: &[&str] = &[
     "applypatch-msg",
     "pre-applypatch",
     "post-applypatch",
@@ -150,9 +150,69 @@ pub(crate) fn repo_hooks(checkout: &Path, common: &Path) -> PathBuf {
     }
 }
 
-fn is_exec(path: &Path) -> bool {
+pub(crate) fn is_exec(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     std::fs::metadata(path).is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
+}
+
+/// GIT ARGS, a checkout or switch (GLOBALS: the options before it), with `GUARD`'s check: in
+/// the sandbox the sandbox's own hooks dir (`engine::sandbox::hooks`) replaces the worktree's,
+/// so the git shim checks there. HEAD moved to a branch off the pinned one: back, exit 1. Else
+/// git's exit code.
+pub(crate) fn held(git: &Path, args: &[std::ffi::OsString], globals: &[std::ffi::OsString]) -> i32 {
+    let output = |words: &[&str]| -> Option<String> {
+        let out = std::process::Command::new(git)
+            .args(globals)
+            .args(words)
+            .stderr(std::process::Stdio::null())
+            .output()
+            .ok()?;
+        let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+
+        (out.status.success() && !text.is_empty()).then_some(text)
+    };
+
+    let head = || output(&["symbolic-ref", "--quiet", "--short", "HEAD"]);
+
+    let before = head();
+    let code = std::process::Command::new(git)
+        .args(args)
+        .status()
+        .map_or(127, |status| status.code().unwrap_or(1));
+    let allowed = std::env::var_os("CODEHEAD_ALLOW_SWITCH").is_some_and(|value| !value.is_empty());
+
+    let Some(want) = output(&["rev-parse", "--absolute-git-dir"])
+        .and_then(|dir| std::fs::read_to_string(Path::new(&dir).join("codehead-branch")).ok())
+        .map(|text| text.trim().to_string())
+        .filter(|want| !want.is_empty() && !allowed)
+    else {
+        return code;
+    };
+
+    // a detached HEAD passes, as a checkout that kept the branch
+    match head() {
+        Some(now) if now != want && before.as_deref() != Some(now.as_str()) => switch_back(git, globals, &want, &now),
+        _ => code,
+    }
+}
+
+/// The worktree of GLOBALS from NOW back on WANT: exit code 1.
+fn switch_back(git: &Path, globals: &[std::ffi::OsString], want: &str, now: &str) -> i32 {
+    eprintln!("codehead: this worktree stays on {want} (a thread's worktree): back from {now}.");
+    eprintln!("codehead: override once: CODEHEAD_ALLOW_SWITCH=1 git switch {now}");
+
+    let back = std::process::Command::new(git)
+        .args(globals)
+        .args(["switch", "--quiet", want])
+        .env("CODEHEAD_ALLOW_SWITCH", "1")
+        .status()
+        .is_ok_and(|status| status.success());
+
+    if !back {
+        eprintln!("codehead: the switch back failed: git switch {want}");
+    }
+
+    1
 }
 
 #[cfg(test)]

@@ -45,12 +45,24 @@ fn open_codehead_server(mcp_tab: &mut McpTab, item: &Item, name: &String) {
 }
 
 pub(super) fn login_current(mcp_tab: &mut McpTab) {
-    let Some(Item {
-        key: Key::Native { harness, name },
-        ..
-    }) = mcp_tab.current()
-    else {
-        self::say("l: sign in works on a harness's own server", true, mcp_tab);
+    let key = mcp_tab.current().map(|item| item.key);
+
+    if let Some(Key::Codehead(name)) = &key
+        && mcp_tab
+            .servers
+            .iter()
+            .any(|server| server.name == *name && server.oauth)
+    {
+        mcp_tab.login("codehead", name.clone());
+        return;
+    }
+
+    let Some(Key::Native { harness, name }) = key else {
+        self::say(
+            "l: sign in works on a harness's own server or a codehead oauth server",
+            true,
+            mcp_tab,
+        );
         return;
     };
 
@@ -65,24 +77,42 @@ pub(super) fn import_current(mcp_tab: &mut McpTab) {
         return;
     };
 
-    let source = mcp_tab
+    let (source, target) = mcp_tab
         .natives
         .iter()
         .find(|native| native.harness == harness && native.name == name)
-        .map_or_default(|native| native.source.clone());
+        .map_or_default(|native| (native.source.clone(), native.target.clone()));
+    let copy = harness == "claude" && (source == "claudeai" || source == "plugin");
 
-    if harness == "claude" && (source == "claudeai" || source == "plugin") {
-        self::say("connectors and plugins stay with Claude Code", true, mcp_tab);
+    if copy && !target.starts_with("http") {
+        self::say(
+            "this connector / plugin server has 0 URL: it stays with Claude Code",
+            true,
+            mcp_tab,
+        );
         return;
     }
 
-    mcp_tab.modal = Some(Modal::Confirm {
-        text: format!(
+    let text = if copy {
+        format!(
+            "copy {name} into codehead? every harness gets it (in the sandbox too) after l signs codehead in; Claude Code keeps its own"
+        )
+    } else {
+        format!(
             "import {name} from {}? codehead runs it for every harness, its secrets go into the keychain, it leaves {}'s config",
             harness_label(&harness),
             harness_label(&harness)
-        ),
-        then: Then::Import { harness, name, source },
+        )
+    };
+
+    mcp_tab.modal = Some(Modal::Confirm {
+        text,
+        then: Then::Import {
+            harness,
+            name,
+            source,
+            target,
+        },
     });
 }
 

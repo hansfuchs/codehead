@@ -235,7 +235,13 @@ pub(crate) fn shim_main() -> ! {
 
     // in the sandbox: the calls that need the owner's keys run in the host
     if crate::infra::shim_forward::forwarded("git", sub.as_deref()) {
-        crate::infra::shim_forward::forward("git", &args);
+        crate::infra::shim_forward::git_call(&git, &args, &globals);
+    }
+
+    crate::infra::shim_forward::lefthook_call(&args, &globals, sub.as_deref());
+
+    if crate::infra::shim_forward::sandboxed() && matches!(sub.as_deref(), Some("checkout" | "switch")) {
+        std::process::exit(crate::infra::branch_pin::held(&git, &args, &globals));
     }
 
     if sub.as_deref() != Some("push") {

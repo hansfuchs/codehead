@@ -67,7 +67,11 @@ struct EditForm {
     field: usize,
 }
 
-const KINDS: [&str; 3] = ["stdio", "http", "sse"];
+/// `oauth`: type http, codehead holds its OAuth sign-in (`Server::oauth`).
+const KINDS: [&str; 4] = ["stdio", "http", "sse", "oauth"];
+
+/// The index of `oauth` in `KINDS`.
+const OAUTH: usize = 3;
 
 /// The agents picker: which agents get server NAME, by harness.
 struct Pick {
@@ -96,6 +100,8 @@ enum Then {
         harness: String,
         name: String,
         source: String,
+        /// The URL or command line the harness lists.
+        target: String,
     },
 }
 
@@ -270,9 +276,7 @@ impl EditForm {
             textarea
         };
 
-        let kind = server.map_or(0, |server| {
-            KINDS.iter().position(|key| *key == server.kind).unwrap_or(0)
-        });
+        let kind = server.map_or(0, kind_index);
 
         let target = server.map_or_default(Server::target);
 
@@ -294,6 +298,15 @@ impl EditForm {
             field: 0,
         }
     }
+}
+
+/// The `KINDS` index of SERVER: `oauth` for an http server with codehead's sign-in.
+fn kind_index(server: &Server) -> usize {
+    if server.oauth {
+        return OAUTH;
+    }
+
+    KINDS.iter().position(|key| *key == server.kind).unwrap_or(0)
 }
 
 fn server_secrets(server: &Server) -> &BTreeMap<String, String> {
@@ -460,6 +473,12 @@ fn run_mcp_tab(mcp_tab: &mut McpTab, then: Then) {
 
             forget_secrets(refs);
 
+            if all.iter().any(|server| server.name == name && server.oauth) {
+                let signed = name.clone();
+
+                std::thread::spawn(move || crate::engine::mcp_bridge::sign_out(&signed));
+            }
+
             all.retain(|server| server.name != name);
 
             if let Err(error) = servers::save(&all) {
@@ -477,10 +496,15 @@ fn run_mcp_tab(mcp_tab: &mut McpTab, then: Then) {
         }
         // the harness CLI (`codex mcp list`, `claude mcp remove`), the keychain: seconds, off
         // the UI thread (tests: at once)
-        Then::Import { harness, name, source } => {
+        Then::Import {
+            harness,
+            name,
+            source,
+            target,
+        } => {
             let servers = mcp_tab.servers.clone();
             let (job_harness, job_name) = (harness.clone(), name.clone());
-            let run = move || import(&job_harness, &job_name, &source, servers);
+            let run = move || import(&job_harness, &job_name, (&source, &target), servers);
 
             if cfg!(test) {
                 let result = run();

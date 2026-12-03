@@ -195,7 +195,11 @@ pub(crate) fn mcp_servers(setup: &Setup, http: bool, sse: bool) -> (Value, Vec<(
 
     let (cmd, args, env) = &setup.mcp;
     let own = json!({"name": "codehead", "command": cmd, "args": args, "env": env.iter().map(|(key, value)| json!({"name": key, "value": value})).collect::<Vec<_>>()});
-    let (more, errors) = super::servers::acp_config(&setup.servers, http, sse);
+    let bridge = super::servers::Bridge {
+        exe: cmd.clone(),
+        env: env.clone(),
+    };
+    let (more, errors) = super::servers::acp_config(&setup.servers, &bridge, http, sse);
 
     (Value::Array(std::iter::once(own).chain(more).collect()), errors)
 }

@@ -57,6 +57,39 @@ fn gh_runs_pr_calls_and_api_reads_only() {
 }
 
 #[test]
+fn a_pr_title_and_body_are_text_never_flags() {
+    let body = "- removes the sync\n- docs: https://example.com/why";
+    let gh = |args: &[&str]| check_gh(&strings(args), Some("o/r"));
+
+    assert!(gh(&["pr", "create", "--title", "fix: -e flag", "--body", body]).is_ok());
+    assert!(gh(&["pr", "create", &format!("--body={body}")]).is_ok());
+    assert!(gh(&["issue", "comment", "3", "-b", body]).is_ok());
+
+    // the word after a text is a flag again, a text after `--` takes 0 value
+    assert!(gh(&["pr", "create", "--body", "--title", "--web"]).is_err());
+    assert!(gh(&["pr", "comment", "--", "--body", "https://github.com/o/other/pull/1"]).is_err());
+    assert!(gh(&["api", "--title", "https://example.com"]).is_err());
+}
+
+/// The login checks agents and repo scripts run (`gh auth status`, a signer's `gh api user`):
+/// through the host, the token never printed.
+#[test]
+fn gh_login_checks_run_token_stays_masked() {
+    let gh = |words: &[&str]| check_gh(&strings(words), Some("o/r"));
+
+    assert!(gh(&["auth", "status"]).is_ok());
+    assert!(gh(&["api", "user"]).is_ok());
+    assert!(gh(&["api", "/user", "--jq", ".login"]).is_ok());
+    assert!(gh(&["auth", "status", "--show-token"]).is_err());
+    assert!(gh(&["auth", "status", "-t"]).is_err());
+    assert!(gh(&["auth", "status", "-h", "evil.example"]).is_err());
+    assert!(gh(&["auth", "login"]).is_err());
+    assert!(gh(&["api", "users/dev/ssh_signing_keys", "--jq", ".[].key"]).is_ok());
+    assert!(gh(&["api", "users/dev/keys/1/x"]).is_err());
+    assert!(gh(&["api", "users/dev/emails"]).is_err());
+}
+
+#[test]
 fn gh_never_reads_host_files_deletes_or_runs_ci() {
     for words in [
         &["issue", "create", "-t", "x", "--body-file", "/home/me/.ssh/id_ed25519"][..],
@@ -207,4 +240,43 @@ fn gh_stays_in_the_checkouts_repo() {
         Some("o/r")
     );
     assert_eq!(super::super::remote_rules::github_repo("/srv/git/x.git"), None);
+}
+
+/// lefthook clones its remotes into the main checkout's `.git`: the host runs that clone for a
+/// repo of the checkout's owner, never another call there.
+#[test]
+fn a_lefthook_clone_in_the_main_checkouts_git_dir_runs() {
+    let base = std::env::temp_dir().join(format!("codehead-remote-lefthook-{}", std::process::id()));
+    let work = base.join("work");
+    let remotes_dir = work.join(".git/info/lefthook-remotes");
+
+    let _ = std::fs::remove_dir_all(&base);
+
+    std::fs::create_dir_all(&work).unwrap();
+    git(&work, &["init", "-q", "-b", "main"]);
+    git(&work, &["remote", "add", "origin", "git@github.com:acme/app.git"]);
+    std::fs::create_dir_all(&remotes_dir).unwrap();
+
+    let remotes = |_: &Path| vec!["origin".to_string()];
+    let request = |args: &[&str]| json!({"tool": "git", "args": args, "cwd": remotes_dir, "agent": "ada"});
+    let checkouts = std::slice::from_ref(&work);
+    let url = "https://github.com/acme/security";
+
+    let clone = check(
+        &request(&["clone", "--quiet", "--depth", "1", url, "security"]),
+        checkouts,
+        &remotes,
+    );
+    let foreign = check(
+        &request(&["clone", "https://github.com/evil/x", "x"]),
+        checkouts,
+        &remotes,
+    );
+    let push = check(&request(&["push"]), checkouts, &remotes);
+
+    assert_eq!(clone.map(|call| call.cwd), Ok(remotes_dir.canonicalize().unwrap()));
+    assert!(foreign.is_err());
+    assert!(push.is_err());
+
+    let _ = std::fs::remove_dir_all(&base);
 }

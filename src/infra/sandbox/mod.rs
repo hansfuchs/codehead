@@ -7,7 +7,9 @@
 
 mod bwrap;
 pub(crate) mod container;
+pub(crate) mod docker;
 mod hidden;
+pub(crate) mod ssh_agent;
 pub(crate) use hidden::{SECRETS, SESSION_ENV, session_sockets};
 mod proxy;
 mod publish;
@@ -71,10 +73,17 @@ pub(crate) struct Policy {
     pub tools: Option<PathBuf>,
     /// The thread's ports reached from outside its own network (a dev server it starts).
     pub publish: Option<Publish>,
+    /// codehead's Docker proxy (`docker`): the daemon's own socket stays hidden.
+    pub docker: Option<docker::Docker>,
+    /// codehead's SSH agent proxy (`ssh_agent`): the owner's own agent stays hidden.
+    pub ssh_agent: Option<PathBuf>,
+    /// Git config of the sandbox's git, command scope (`GIT_CONFIG_COUNT`): the sandbox's own
+    /// hooks dir per repo (`engine::sandbox::hooks`).
+    pub git_config: Vec<(String, String)>,
 }
 
 /// What a path of the policy becomes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum Rule {
     Hide,
     Write,
@@ -316,7 +325,52 @@ pub(crate) fn command(backend: &Backend, policy: &Policy, bin: &str, cwd: &Path,
         set_proxy_env(&mut command, port);
     }
 
+    if let Some(docker) = &policy.docker {
+        docker::set_env(&mut command, docker);
+    }
+
+    if let Some(socket) = &policy.ssh_agent {
+        command.env("SSH_AUTH_SOCK", socket);
+    }
+
+    set_git_config(&mut command, &policy.git_config);
+
     command
+}
+
+/// PAIRS as git config of COMMAND's git, after the ones codehead's env has already.
+fn set_git_config(command: &mut Command, pairs: &[(String, String)]) {
+    let first = std::env::var("GIT_CONFIG_COUNT")
+        .ok()
+        .and_then(|count| count.parse().ok())
+        .unwrap_or(0);
+
+    command.envs(git_config_env(pairs, first));
+}
+
+/// PAIRS as git's env (`GIT_CONFIG_KEY_<n>`, `GIT_CONFIG_VALUE_<n>`, `GIT_CONFIG_COUNT`) from
+/// index FIRST. 0 pair: 0 var. Never `GIT_CONFIG_PARAMETERS`: the harness's spawn sets that one
+/// after this.
+pub(crate) fn git_config_env(pairs: &[(String, String)], first: usize) -> Vec<(String, String)> {
+    if pairs.is_empty() {
+        return Vec::new();
+    }
+
+    let mut env: Vec<(String, String)> = pairs
+        .iter()
+        .enumerate()
+        .flat_map(|(offset, (key, value))| {
+            let index = first + offset;
+
+            [
+                (format!("GIT_CONFIG_KEY_{index}"), key.clone()),
+                (format!("GIT_CONFIG_VALUE_{index}"), value.clone()),
+            ]
+        })
+        .collect();
+
+    env.push(("GIT_CONFIG_COUNT".into(), (first + pairs.len()).to_string()));
+    env
 }
 
 /// The bridge's arguments of the tools proxy at SOCKET (`Policy::tools`).
@@ -360,7 +414,9 @@ fn set_proxy_env(command: &mut Command, port: u16) {
         command.env(key, &url);
     }
 
+    // node's own `fetch` reads the proxy env only with it
     command
+        .env("NODE_USE_ENV_PROXY", "1")
         .env("NO_PROXY", "localhost,127.0.0.1,::1")
         .env("no_proxy", "localhost,127.0.0.1,::1");
 }

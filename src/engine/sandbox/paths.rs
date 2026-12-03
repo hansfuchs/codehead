@@ -84,7 +84,7 @@ pub(super) const HARNESS_CREDENTIALS: [&str; 6] = [
 /// What the owner's next build or run executes (crates' `build.rs`, plugin jars, tool installs,
 /// pre-commit hook repos): the agent's writes stay in a layer of its sandbox
 /// (`Policy::layered`), the owner's copy stays as it was.
-pub(super) const BUILT_LATER: [&str; 20] = [
+pub(super) const BUILT_LATER: [&str; 22] = [
     ".cargo/registry/src",
     ".cargo/registry/cache",
     ".cargo/git/checkouts",
@@ -107,6 +107,9 @@ pub(super) const BUILT_LATER: [&str; 20] = [
     ".nuget",
     ".pub-cache",
     ".yarn/berry/global",
+    // sst's pulumi and providers (`os.UserConfigDir()` of macOS, Linux)
+    "Library/Application Support/sst",
+    ".config/sst",
     // Claude Code writes them, the owner's running Claude sources them before each command
     ".claude/shell-snapshots",
     ".claude/session-env",
