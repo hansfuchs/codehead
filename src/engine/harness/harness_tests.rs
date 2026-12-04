@@ -261,3 +261,28 @@ fn native_settings_past_one_argument_limit_go_in_a_file() {
     assert!(arguments.iter().all(|argument| argument.len() < 128 * 1024));
     assert_eq!(written, settings);
 }
+
+#[test]
+fn an_agent_out_of_the_thread_sandbox_gets_0_sandbox_fact() {
+    let roster = ["ada", "bob"].map(|name| crate::engine::roster::Agent {
+        name: name.into(),
+        ..Default::default()
+    });
+    let mut thread = crate::engine::store::Thread::new(
+        "t",
+        "task",
+        std::path::Path::new("/tmp"),
+        vec!["ada".into(), "bob".into()],
+    );
+
+    thread.set_outside_sandbox("ada", true);
+
+    let outside = thread_facts("ada", &thread, &roster);
+    let inside = thread_facts("bob", &thread, &roster);
+
+    assert!(!outside.contains("Sandbox (set by the owner"), "{outside}");
+
+    if crate::infra::config::sandbox().tier != "off" {
+        assert!(inside.contains("Sandbox (set by the owner"), "{inside}");
+    }
+}

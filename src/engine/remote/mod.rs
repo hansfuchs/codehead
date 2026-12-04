@@ -100,15 +100,18 @@ pub(crate) fn tier_of(thread: Option<&super::store::Thread>) -> Tier {
 
 /// Thread ID keeps the tier of the settings from its 1st host start on.
 pub(crate) fn stamp_tier(id: &str) {
-    let Some(thread) = super::store::load(id).filter(|thread| !on_box() && thread.sandbox.is_none()) else {
+    let Some(label) = super::store::load(id).as_ref().and_then(tier_label) else {
         return;
     };
-
-    let label = start_tier(&thread, &crate::infra::sandbox::tier()).label();
 
     let _ = super::store::update(id, |thread| {
         thread.sandbox.get_or_insert(label);
     });
+}
+
+/// The tier label THREAD keeps from its 1st host start on. None: it has 1, or this is a box.
+pub(crate) fn tier_label(thread: &super::store::Thread) -> Option<String> {
+    (!on_box() && thread.sandbox.is_none()).then(|| start_tier(thread, &crate::infra::sandbox::tier()).label())
 }
 
 /// The tier THREAD starts with under the settings' TIER. A thread that ran here already (its

@@ -126,6 +126,7 @@ fn owner_choices_keep_the_legacy_json_fields() {
 }
 
 /// `> branch`: the copy keeps the parent's sandbox and access, never the settings' defaults.
+/// Agents the owner let out of the parent's sandbox run in the copy's again.
 #[test]
 fn a_branch_keeps_the_parents_sandbox_access() {
     use crate::domain::sandbox_access::{Access, Template};
@@ -137,14 +138,93 @@ fn a_branch_keeps_the_parents_sandbox_access() {
         rules: Vec::new(),
     };
     thread.sandbox = Some("bwrap".into());
+    thread.set_outside_sandbox("ada", true);
     thread.save().unwrap();
 
     let branch = fork(&thread.id).unwrap();
 
     assert_eq!(branch.access, thread.access);
     assert_eq!(branch.sandbox, thread.sandbox);
+    assert!(!branch.outside_sandbox("ada"));
     assert_eq!(
         load(&branch.id).map(|loaded| loaded.access),
         Some(thread.access.clone())
     );
+}
+
+/// A move: the record points at the new repo, its worktree comes (pending, on BRANCH); the old
+/// worktree stays as an added checkout, the old worktree's port block goes.
+#[test]
+fn relocate_points_the_thread_at_a_pending_worktree_of_the_new_repo() {
+    let old = std::env::temp_dir().join(format!("codehead-relocate-{}", std::process::id()));
+
+    std::fs::create_dir_all(&old).unwrap();
+    let mut thread = Thread::new("t", "do it", Path::new("/repos/a"), vec!["ada".into()]);
+
+    thread.worktree = Some(old.display().to_string());
+    thread.branch = Some("task/old".into());
+    thread.port = Some(4100);
+    thread.base_commit = Some("abc".into());
+
+    thread.relocate("/repos/b", "task/new");
+
+    assert_eq!(
+        (
+            thread.dir.as_str(),
+            thread.repo.as_deref(),
+            thread.worktree.as_deref(),
+            thread.worktree_pending.as_deref(),
+            thread.branch.as_deref(),
+        ),
+        ("/repos/b", Some("/repos/b"), None, Some("task/new"), Some("task/new"))
+    );
+    assert_eq!((thread.port, thread.base_commit.as_deref()), (None, None));
+    assert_eq!(
+        thread.checkouts,
+        [Checkout {
+            dir: old.display().to_string(),
+            branch: Some("task/old".into()),
+        }]
+    );
+
+    std::fs::remove_dir_all(&old).unwrap();
+}
+
+/// A move from a work dir that is no worktree of the thread ($HOME, a main checkout): 0 checkout.
+#[test]
+fn relocate_from_a_main_checkout_adds_no_checkout() {
+    let mut thread = Thread::new("t", "do it", Path::new("/repos/a"), vec!["ada".into()]);
+
+    thread.relocate("/repos/b", "task/new");
+
+    assert_eq!((thread.dir.as_str(), thread.checkouts.len()), ("/repos/b", 0));
+}
+
+#[test]
+fn the_agents_out_of_the_sandbox_round_trip_and_follow_a_rename() {
+    let thread = Thread::new("t", "do it", Path::new("/tmp"), vec!["ada".into(), "bob".into()]);
+    let empty = serde_json::to_string(&thread).unwrap();
+
+    assert!(!empty.contains("unsandboxed"), "{empty}");
+
+    thread.save().unwrap();
+
+    let changed = update(&thread.id, |thread| thread.set_outside_sandbox("ada", true)).unwrap();
+    let loaded = load(&thread.id).unwrap();
+
+    assert_eq!(changed.unsandboxed, ["ada"]);
+    assert!(loaded.outside_sandbox("ada") && !loaded.outside_sandbox("bob"));
+
+    let mut renamed = loaded;
+
+    renamed.set_outside_sandbox("ada", true);
+    renamed.rename_agent("ada", "eva");
+
+    assert_eq!(renamed.unsandboxed, ["eva"]);
+
+    renamed.set_outside_sandbox("eva", false);
+
+    assert_eq!(renamed.unsandboxed, Vec::<String>::new());
+
+    let _ = delete(&thread.id);
 }

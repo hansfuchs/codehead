@@ -94,7 +94,11 @@ fn a_lost_thread_on_resume_starts_a_new_one() {
 
     assert_eq!(sent(&lines)[0]["method"], "thread/start");
 
-    drop(rx);
+    // the owner learns the conversation did not carry over (a move to another work dir, too)
+    assert!(rx.try_iter().any(|(_, out)| matches!(
+        out,
+        Out::Event(Kind::Error { message }) if message.contains("did not resume")
+    )));
 }
 
 #[test]

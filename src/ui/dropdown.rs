@@ -86,6 +86,82 @@ pub(crate) fn fit(offset: usize, cursor: usize, len: usize, shown: usize) -> usi
     }
 }
 
+/// A line of a dropdown in sections: the rule with a section's label, or a row (its index). A
+/// label line is never a row: the cursor, clicks and filters see the rows only.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Entry<'label> {
+    Section(&'label str),
+    Row(usize),
+}
+
+/// The lines of rows in sections (SECTIONS: the label of each row, the rows of a section next to
+/// each other): a label line before each section's 1st row. A section with 0 rows: 0 label.
+pub(crate) fn sectioned<'label>(sections: &[&'label str]) -> Vec<Entry<'label>> {
+    let mut lines = Vec::new();
+
+    for (row, label) in sections.iter().enumerate() {
+        if row == 0 || sections[row - 1] != *label {
+            lines.push(Entry::Section(label));
+        }
+
+        lines.push(Entry::Row(row));
+    }
+
+    lines
+}
+
+/// First line of LINES in view so that row CURSOR is 1 of the SHOWN lines, with its section's
+/// label above it when the row opens the section. OFFSET: the last value.
+pub(crate) fn fit_sectioned(offset: usize, cursor: usize, lines: &[Entry<'_>], shown: usize) -> usize {
+    let at = lines.iter().position(|line| *line == Entry::Row(cursor)).unwrap_or(0);
+    let off = fit(offset, at, lines.len(), shown);
+
+    if off == at && at > 0 && matches!(lines[at - 1], Entry::Section(_)) {
+        return at - 1;
+    }
+
+    off
+}
+
+/// The rule of section LABEL in the dropdown AREA at row Y, joined to its border: `├─ label ──┤`
+/// (the look of the context menu's sections). ACTIVE: accent joins and label, else gray (a
+/// parent dropdown).
+pub(crate) fn section_rule(frame: &mut Frame, area: Rect, y: u16, label: &str, active: bool) {
+    if area.width < 2 {
+        return;
+    }
+
+    let (join, title) = if active {
+        (theme::accent(), theme::accent_bold())
+    } else {
+        (theme::line(), theme::muted())
+    };
+
+    let buf = frame.buffer_mut();
+
+    buf[(area.x, y)].set_symbol("├").set_style(join);
+
+    for x in area.x + 1..area.right() - 1 {
+        buf[(x, y)].set_symbol("─").set_style(theme::line());
+    }
+
+    buf[(area.right() - 1, y)].set_symbol("┤").set_style(join);
+
+    if !label.is_empty() {
+        let text = format!(" {label} ");
+
+        frame.render_widget(
+            Paragraph::new(Span::styled(text.clone(), title)),
+            Rect {
+                x: area.x + 2,
+                y,
+                width: (text.width() as u16).min(area.width.saturating_sub(3)),
+                height: 1,
+            },
+        );
+    }
+}
+
 /// The side of AVOID (the prompt box) a dropdown for column X takes inside BOUNDS: above it when
 /// that side has `up_rows` rows or more room than below. (above, the room on that side, the anchor).
 pub(crate) fn beside(bounds: Rect, avoid: Rect, x: u16, up_rows: u16) -> (bool, Rect, Rect) {

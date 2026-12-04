@@ -30,6 +30,8 @@ pub(super) struct AgentState {
     pub(super) reply_to: Option<String>,
     /// The agents of the menu's agent rows, as the menu opened (ids stay valid after a join).
     pub(super) menu_agents: Vec<String>,
+    /// Members the owner let out of this thread's sandbox (`>sandbox`): their cards say so.
+    pub(super) outside: Vec<String>,
 }
 
 impl AgentState {
@@ -51,6 +53,7 @@ impl AgentState {
             agents_focus: None,
             reply_to: None,
             menu_agents: Vec::new(),
+            outside: Vec::new(),
         }
     }
 }

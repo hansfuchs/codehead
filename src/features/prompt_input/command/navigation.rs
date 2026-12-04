@@ -28,9 +28,33 @@ pub(super) fn level(depth: usize, command: &Command) -> Level {
     }
 }
 
-/// Rows of menu LEVEL that match Q (prefix first, then names that hold Q): indices into
-/// COMMANDS / KINDS. `branch`: only with a thread.
+/// Rows of menu LEVEL that match Q: indices into COMMANDS / KINDS / the `sandbox` rows. The
+/// commands in their sections' order, in a section the best match first; the other menus: prefix
+/// first, then names that hold Q. `branch`: only with a thread.
 pub(super) fn menu(level: Level, query: &str, command: &Command) -> Vec<usize> {
+    let mut rows = ranked(level, query, command);
+
+    if level == Level::Commands {
+        rows.sort_by_key(|&i| COMMANDS[i].2);
+    }
+
+    rows
+}
+
+/// The row of LEVEL's menu the cursor starts on for Q: the best match (0 text: the 1st row).
+pub(super) fn best(level: Level, query: &str, command: &Command) -> usize {
+    let Some(&first) = ranked(level, query, command).first() else {
+        return 0;
+    };
+
+    self::menu(level, query, command)
+        .iter()
+        .position(|&i| i == first)
+        .unwrap_or(0)
+}
+
+/// Rows of menu LEVEL that match Q, the best first: prefix, then names that hold Q.
+fn ranked(level: Level, query: &str, command: &Command) -> Vec<usize> {
     let names: Vec<(usize, &str)> = match level {
         Level::Commands => COMMANDS
             .iter()
@@ -38,6 +62,7 @@ pub(super) fn menu(level: Level, query: &str, command: &Command) -> Vec<usize> {
             .filter(|(i, _)| shown(*i, command))
             .map(|(i, row)| (i, row.0))
             .collect(),
+        Level::Sandbox => super::sandbox::names(command),
         _ => KINDS.iter().enumerate().map(|(i, row)| (i, row.1)).collect(),
     };
 
@@ -112,6 +137,10 @@ pub(super) fn activate(input: &mut TextArea, at: Pos, query: &str, command: &mut
             self::reset(command);
             return;
         }
+        Level::Sandbox => {
+            super::sandbox::pick(input, at, query, command);
+            return;
+        }
     }
 
     command.seen = None;
@@ -127,7 +156,7 @@ fn shown(i: usize, command: &Command) -> bool {
         return !command.can_branch && (i != ISSUE || command.issues);
     }
 
-    !(ACTIONS.contains(&i) || TASKS.contains(&i)) || command.can_branch
+    !(ACTIONS.contains(&i) || TASKS.contains(&i) || i == super::SANDBOX) || command.can_branch
 }
 
 pub(super) fn activate_command(input: &mut TextArea, at: Pos, query: &str, command: &mut Command) -> ControlFlow<()> {
@@ -158,6 +187,7 @@ pub(super) fn activate_command(input: &mut TextArea, at: Pos, query: &str, comma
             command.path.push(Level::Items(Kind::Skills));
             command.load(Kind::Skills);
         }
+        super::SANDBOX => command.path.push(Level::Sandbox),
         _ => command.path.push(Level::Kinds),
     }
 

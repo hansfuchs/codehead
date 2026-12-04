@@ -114,6 +114,24 @@ pub(super) fn record_leave(thread: &mut Thread, event: &Event, agent: String) {
 
     push_leave(thread, agent);
 }
+pub(super) fn record_moved(thread: &mut Thread, event: &Event, agent: String) {
+    let Kind::Moved { repo, branch, from } = &event.kind else {
+        return;
+    };
+
+    let name = std::path::Path::new(repo)
+        .file_name()
+        .map_or_else(|| repo.clone(), |name| name.to_string_lossy().into_owned());
+
+    thread.items.push(Item::Note {
+        agent,
+        text: format!(
+            "moved to {name} · {branch} (was {})",
+            crate::infra::paths::tilde(std::path::Path::new(from))
+        ),
+        color: theme::pal().subtext0,
+    });
+}
 pub(super) fn record_error(thread: &mut Thread, event: &Event, agent: String) {
     let Kind::Error { message } = &event.kind else {
         return;

@@ -1,6 +1,9 @@
 use super::*;
 use ratatui::crossterm::event::KeyModifiers;
 
+#[path = "prompt_input_command_sections_tests.rs"]
+mod sections;
+
 fn key(command: &mut Command, input: &mut TextArea, code: KeyCode) -> bool {
     command.key(KeyEvent::new(code, KeyModifiers::NONE), input)
 }
@@ -180,13 +183,13 @@ fn the_task_screen_offers_projects_and_issue_a_thread_its_actions() {
         [MENTION, SKILLS, ISSUE, PROJECTS]
     );
 
-    // a thread: branch and the thread actions, 0 task-screen command
+    // a thread: branch and the thread actions, 0 task-screen command; in their sections' order
     command.can_branch = true;
 
     assert_eq!(
         super::menu(Level::Commands, "", &command),
         [
-            MENTION, BRANCH, SKILLS, HANDOFF, RELOAD, FLOW, SUB, TOKENS, COMPACT, SPLIT, UNDO
+            MENTION, SKILLS, BRANCH, HANDOFF, SUB, SPLIT, FLOW, RELOAD, COMPACT, TOKENS, UNDO, SANDBOX
         ]
     );
 }
@@ -298,7 +301,8 @@ fn assert_skill_insertion(mut input: TextArea, mut command: Command) {
 
     assert_eq!((command.settle(""), command.cursor[1]), (3, 0));
 
-    let area = screen(&mut command, &mut input, 100, 30, Rect::new(0, 24, 100, 4));
+    // room above the commands' sections for the skills and their description box
+    let area = screen(&mut command, &mut input, 100, 40, Rect::new(0, 34, 100, 4));
 
     // name + description in the row, the full description of the current row in a box above
     assert!(

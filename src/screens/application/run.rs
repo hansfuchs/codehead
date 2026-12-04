@@ -132,8 +132,10 @@ fn new_thread(outcome: Outcome, application: &mut Application) -> Option<ReturnT
         clone_home_repo(url, path, application);
     }
 
-    let repo = application.app.cfg.repo.clone().unwrap_or(application.cwd.clone());
-    let plan = crate::screens::start_screen::start::plan(&repo, &application.cwd, &target);
+    // 0 repo: the thread works in $HOME, wherever codehead was opened
+    let home = crate::infra::config::home();
+    let repo = application.app.cfg.repo.clone().unwrap_or_else(|| home.clone());
+    let plan = crate::screens::start_screen::start::plan(&repo, &home, &target);
 
     if application.args.dry {
         application.session.tty.leave(&mut application.session.out);

@@ -1,10 +1,13 @@
 //! `>` in a prompt input: a command dropdown above the prompt box (never over it), filtered as the
-//! text after the `>` is typed. Levels, each a dropdown beside its parent (0 room beside: above them):
+//! text after the `>` is typed. The 1st level in sections (`context`, `thread`, `agents`, `task`),
+//! each under a rule with its label; a label is never a row, a section with 0 rows (this screen,
+//! this filter) shows 0 label. Levels, each a dropdown beside its parent (0 room beside: above them):
 //! - `mention` → kinds (files, notes, threads, artifacts, branches) → the items of the kind: oldest
 //!   on top, the latest at the bottom and current; typed text: fuzzy matches, the best at the
 //!   bottom. enter / tab inserts the item, quoted after its kind: `branch "perf/test"`.
 //! - `branch` (thread view): the thread copied into a new one, the view switches to it.
 //! - `skills` → the skills of the thread's harnesses, with their description; enter inserts `/name`.
+//! - `sandbox` (thread view) → the thread's agents + `all agents`: out of the sandbox, or back in.
 //!
 //! ↑↓ move (items: the item goes into the text at once, a live preview), enter / tab open the next level. esc (or ← / ⌫ on an empty filter): 1 level back; on
 //! the 1st level: closed until the next `>`.
@@ -57,6 +60,9 @@ pub(crate) enum Action {
     Issue,
     /// Settings → projects (task screen).
     Projects,
+    /// `sandbox` → a row: its agent (an index into `Command::agents`; None: all agents) leaves
+    /// the thread's sandbox, or goes back in.
+    Sandbox(Option<usize>),
 }
 
 /// A dropdown of the open path.
@@ -66,42 +72,48 @@ enum Level {
     /// Kinds of `mention`.
     Kinds,
     Items(Kind),
+    /// The agents of `sandbox`.
+    Sandbox,
 }
 
 const MENTION: usize = 0;
-const BRANCH: usize = 1;
-const SKILLS: usize = 2;
+const SKILLS: usize = 1;
+const BRANCH: usize = 2;
 const HANDOFF: usize = 3;
-const RELOAD: usize = 4;
-const FLOW: usize = 5;
-const SUB: usize = 6;
-const TOKENS: usize = 7;
+const SUB: usize = 4;
+const SPLIT: usize = 5;
+const FLOW: usize = 6;
+const RELOAD: usize = 7;
 const COMPACT: usize = 8;
-const SPLIT: usize = 9;
+const TOKENS: usize = 9;
 const UNDO: usize = 10;
-const ISSUE: usize = 11;
-const PROJECTS: usize = 12;
+const SANDBOX: usize = 11;
+const ISSUE: usize = 12;
+const PROJECTS: usize = 13;
 /// Commands that run at once (the `>text` goes): only in a thread.
 const ACTIONS: [usize; 7] = [BRANCH, HANDOFF, RELOAD, FLOW, TOKENS, COMPACT, UNDO];
 /// Commands that run at once: only on the task screen (0 thread).
 const STARTS: [usize; 2] = [ISSUE, PROJECTS];
 /// Commands whose text stays: a task follows (`>sub task`, `>split task`).
 const TASKS: [usize; 2] = [SUB, SPLIT];
-/// 1st level: name, what it does.
-const COMMANDS: [(&str, &str); 13] = [
-    ("mention", "path · name · url"),
-    ("branch", "copy of this thread"),
-    ("skills", "of the harnesses"),
-    ("handoff", "new thread from a summary of this one"),
-    ("reload", "new harness sessions: MCP servers, settings"),
-    ("flow", "set / change the flow of the agent a message goes to"),
-    ("sub", "sub-thread: 0 history, same checkout, reports here"),
-    ("tokens", "where this thread's tokens go"),
-    ("compact", "shrink the agents' contexts, the thread stays"),
-    ("split", "read-only workers explore, the agent writes"),
-    ("undo", "files back as before the agents' last turn"),
-    ("issue", "task from an issue"),
-    ("projects", "briefs"),
+/// Labels of the 1st level's sections, in their order.
+const SECTIONS: [&str; 4] = ["context", "thread", "agents", "task"];
+/// 1st level, in section order: name, what it does, its section (index into SECTIONS).
+const COMMANDS: [(&str, &str, usize); 14] = [
+    ("mention", "path · name · url", 0),
+    ("skills", "of the harnesses", 0),
+    ("branch", "copy of this thread", 1),
+    ("handoff", "new thread from a summary of this one", 1),
+    ("sub", "sub-thread: 0 history, same checkout, reports here", 1),
+    ("split", "read-only workers explore, the agent writes", 1),
+    ("flow", "set / change the flow of the agent a message goes to", 2),
+    ("reload", "new harness sessions: MCP servers, settings", 2),
+    ("compact", "shrink the agents' contexts, the thread stays", 2),
+    ("tokens", "where this thread's tokens go", 2),
+    ("undo", "files back as before the agents' last turn", 2),
+    ("sandbox", "exit the sandbox: per agent, this thread", 2),
+    ("issue", "task from an issue", 3),
+    ("projects", "briefs", 3),
 ];
 /// 2nd level of `mention`: kind, name, what goes into the text.
 const KINDS: [(Kind, &str, &str); 6] = [
@@ -174,6 +186,8 @@ pub(crate) struct Command {
     pub harnesses: Vec<String>,
     /// The repo has a tracker (`.codehead/tracker.toml`): `issue` shows on the task screen.
     pub issues: bool,
+    /// The thread's agents for `sandbox` (thread view): where each runs.
+    pub agents: Vec<SandboxRow>,
     /// `branch` picked: the host takes it.
     pub action: Option<Action>,
 }
@@ -490,7 +504,14 @@ fn settle_command(command: &mut Command, query: &str) -> usize {
     {
         let top = Command::from_top(level);
 
-        command.cursor[depth] = if top { 0 } else { count.saturating_sub(1) };
+        // a menu in sections: the best match current, wherever its section sits
+        let start = if matches!(level, Level::Items(_)) {
+            0
+        } else {
+            self::best(level, query, command)
+        };
+
+        command.cursor[depth] = if top { start } else { count.saturating_sub(1) };
 
         command.offset[depth] = if top {
             0
@@ -553,7 +574,10 @@ mod mention;
 use mention::mention_text;
 
 mod navigation;
-use navigation::{activate, back, depth, level, menu, reset, set_items};
+use navigation::{activate, back, best, depth, level, menu, reset, set_items};
+
+mod sandbox;
+pub(crate) use sandbox::{SandboxRow, SandboxState};
 
 struct CacheScope<'scope> {
     kind: Kind,

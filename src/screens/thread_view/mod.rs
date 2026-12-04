@@ -87,6 +87,7 @@ mod runtime_frame;
 mod runtime_messages;
 mod runtime_refresh;
 use runtime::Runtime;
+mod sandbox;
 mod selection;
 mod shell;
 mod shell_command;
@@ -523,6 +524,10 @@ mod access_tests;
 #[cfg(test)]
 #[path = "thread_view_sidebar_tests.rs"]
 mod sidebar_tests;
+
+#[cfg(test)]
+#[path = "thread_view_sandbox_tests.rs"]
+mod sandbox_tests;
 
 use crate::domain::drafts::prompt_path;
 #[cfg(test)]

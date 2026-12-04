@@ -90,6 +90,20 @@ pub(super) fn priced_usd(prices: &Prices, model: &str, usage: TurnUse) -> f64 {
     })
 }
 
+/// A resumed Claude Code session: its transcript into the project dir of SPEC's dir first (the
+/// thread moved to another work dir; `--resume` looks there). A failed copy: a note via TX.
+fn carry_transcript(spec: &Spec, tx: &Sender<(String, Out)>) {
+    let Some(session) = spec.resume else {
+        return;
+    };
+
+    if let Err(error) = crate::infra::claude::carry_session(&crate::infra::claude::projects_root(), session, spec.dir) {
+        let message = format!("transcript not copied to the new work dir: {error}");
+
+        let _ = tx.send((spec.agent.name.clone(), Out::Event(Kind::Error { message })));
+    }
+}
+
 /// codehead servers the harness did not get (ERRORS: server, why) → status rows, via TX.
 pub(super) fn report_mcp_errors(harness: &str, errors: &[(String, String)], tx: &Sender<(String, Out)>, agent: &str) {
     if errors.is_empty() {

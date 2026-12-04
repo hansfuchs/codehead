@@ -1,6 +1,6 @@
 use super::{
-    BufRead, BufReader, ClaudeStream, Command, Out, Parser, Sender, Session, Spec, Stdio, Value, json,
-    report_mcp_errors,
+    BufRead, BufReader, ClaudeStream, Command, Out, Parser, Sender, Session, Spec, Stdio, Value, carry_transcript,
+    json, report_mcp_errors,
 };
 
 /// JSON lines of READER → HANDLE until READER ends or HANDLE says stop (false). Bytes, not
@@ -331,7 +331,10 @@ pub(crate) fn spawn(spec: &Spec, tx: Sender<(String, Out)>) -> Result<Session, S
     ) {
         (Some(cmd), _) => spawn_acp(spec, harness, &cmd, tx),
         (None, crate::engine::harnesses::Drive::Codex) => spawn_codex(spec, harness, tx),
-        (None, _) => spawn_claude(spec, tx),
+        (None, _) => {
+            carry_transcript(spec, &tx);
+            spawn_claude(spec, tx)
+        }
     }
 }
 /// The agent's own value of KEY (model, effort), else the harness tab's.
@@ -389,7 +392,11 @@ pub(crate) fn spawn_codex(
             "sandbox_workspace_write": crate::engine::sandbox::codex_workspace(policy.as_ref(), spec.extra),
             "model_auto_compact_token_limit": crate::domain::cache::COMPACT_WINDOW - crate::domain::cache::SUMMARY_ROOM,
         }),
-        sandbox: crate::engine::sandbox::codex_sandbox(spec.agent, policy.is_some()),
+        sandbox: crate::engine::sandbox::codex_sandbox(
+            spec.agent,
+            crate::engine::store::load(spec.thread).as_ref(),
+            policy.is_some(),
+        ),
     };
 
     let conn = crate::engine::codex::start(stdin, stdout, tail, setup, spec.agent.name.clone(), child.id(), tx);

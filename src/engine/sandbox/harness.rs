@@ -5,12 +5,16 @@ use std::path::PathBuf;
 
 use crate::infra::sandbox::{Backend, Endpoint, Network, Policy};
 
-/// Codex's own sandbox for AGENT; CONFINED: in codehead's OS sandbox. Off only with
-/// `sandbox = "off"` (the setting or the agent's file), or inside Seatbelt (macOS refuses a
-/// sandbox inside a sandbox).
-pub(crate) fn codex_sandbox(agent: &crate::engine::roster::Agent, confined: bool) -> &'static str {
+/// Codex's own sandbox for AGENT on THREAD; CONFINED: in codehead's OS sandbox. Off only with
+/// `sandbox = "off"` (the setting or the agent's file), the owner's `>sandbox` for THREAD, or
+/// inside Seatbelt (macOS refuses a sandbox inside a sandbox).
+pub(crate) fn codex_sandbox(
+    agent: &crate::engine::roster::Agent,
+    thread: Option<&crate::engine::store::Thread>,
+    confined: bool,
+) -> &'static str {
     let nested_refused = confined && matches!(crate::infra::sandbox::backend(), Ok(Backend::Seatbelt(_)));
-    let off = crate::infra::config::sandbox().tier == "off" || agent.sandbox.as_deref() == Some("off");
+    let off = crate::infra::config::sandbox().tier == "off" || agent.sandbox_off(thread);
 
     if agent.mode == "plan" {
         "read-only"

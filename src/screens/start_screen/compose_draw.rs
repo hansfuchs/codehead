@@ -300,7 +300,7 @@ fn draw_task_repository(
         Some(repo) => (repo.name.clone(), tilde(&repo.path)),
         None => (
             "0 git repo".into(),
-            format!("works in {} · enter: pick a repo", tilde(&app.cfg.cwd)),
+            format!("works in {} · enter: pick a repo", tilde(crate::infra::config::home())),
         ),
     };
 

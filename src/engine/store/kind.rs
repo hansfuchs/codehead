@@ -171,4 +171,11 @@ pub(crate) enum Kind {
         state: String,
         text: String,
     },
+    /// The owner moved the thread to REPO (the edit form): a new worktree on BRANCH; FROM, the
+    /// work dir before, stays as it was.
+    Moved {
+        repo: String,
+        branch: String,
+        from: String,
+    },
 }

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use super::paths::{
-    AUTOSTART, BUILT_LATER, CACHES, HARNESS_CREDENTIALS, HARNESS_PROGRAMS, JUDGED, PROGRAMS, RUNS_LATER,
+    AUTOSTART, BUILT_LATER, CACHES, HARNESS_CREDENTIALS, HARNESS_PROGRAMS, JUDGED, PROGRAMS, is_home, runs_later,
 };
 use crate::domain::sandbox_access::{Access, Level, Template};
 use crate::infra::sandbox::{Backend, Network, Policy, Tier};
@@ -92,15 +92,19 @@ pub(crate) fn build(inputs: &Inputs) -> Policy {
             // of the thread's worktree too
             write.extend([home.clone(), inputs.worktrees.clone()]);
             write.extend(repos.iter().cloned());
-            protect.extend(under_home(&AUTOSTART));
-            protect.extend(others.iter().flat_map(|repo| git_guard(repo)));
-            protect.extend(repos.iter().flat_map(|repo| RUNS_LATER.map(|name| repo.join(name))));
+            protect.extend(home_guards(inputs));
+            protect.extend(own_repos(inputs).iter().flat_map(|repo| runs_later(repo, home)));
         }
         Template::Read => {}
         Template::Private => {
             hide.push(inputs.worktrees.clone());
             hide.extend(others(inputs));
         }
+    }
+
+    // a thread in $HOME writes all of it in every template: guarded as `open` guards $HOME
+    if home_thread(inputs) {
+        protect.extend(home_guards(inputs));
     }
 
     let mut read = inputs.run.clone();
@@ -140,8 +144,15 @@ fn hidden(inputs: &Inputs) -> Vec<PathBuf> {
         .map(|name| home.join(name))
         .collect();
 
-    // the sandbox's own checkouts and state only: another thread's worktree `.env` hides too
-    let keep: Vec<PathBuf> = inputs.checkouts.iter().chain(&inputs.state).cloned().collect();
+    // the sandbox's own checkouts and state only: another thread's worktree `.env` hides too;
+    // a checkout that is $HOME keeps 0 key file of it visible
+    let keep: Vec<PathBuf> = inputs
+        .checkouts
+        .iter()
+        .filter(|dir| !is_home(dir, home))
+        .chain(&inputs.state)
+        .cloned()
+        .collect();
 
     hide.extend(env_files(inputs));
     hide.extend(inputs.session.iter().cloned());
@@ -205,14 +216,14 @@ fn repo_guards(inputs: &Inputs) -> Vec<PathBuf> {
     // the rules the agent is judged by: its checks, benches, flows (`thread checks` / `bench`
     // write them through the host, never the agent itself)
     for checkout in &inputs.checkouts {
-        protect.extend(checkout_guards(checkout));
+        protect.extend(checkout_guards(checkout, &inputs.home));
     }
 
     protect
 }
 
 /// What in CHECKOUT names its git dir, judges the agent or runs later as the owner.
-fn checkout_guards(checkout: &Path) -> Vec<PathBuf> {
+fn checkout_guards(checkout: &Path, home: &Path) -> Vec<PathBuf> {
     let mut protect = Vec::new();
 
     // a worktree's `.git` file (a dir: the main checkout's own git dir, written by git)
@@ -223,7 +234,7 @@ fn checkout_guards(checkout: &Path) -> Vec<PathBuf> {
     // the dir too: a renamed `.codehead` would leave its read-only files behind
     protect.push(checkout.join(".codehead"));
     protect.extend(JUDGED.map(|name| checkout.join(".codehead").join(name)));
-    protect.extend(RUNS_LATER.map(|name| checkout.join(name)));
+    protect.extend(runs_later(checkout, home));
 
     protect
 }
@@ -254,7 +265,7 @@ fn repo_worktrees(inputs: &Inputs, peers: &[Linked]) -> super::worktrees::Reach 
 /// `.git` file only. 0 harness runs there as the owner, and the tool's `git reset --hard` must
 /// rewrite the repo's `.cursor/skills`, `.claude/commands`.
 fn peer_guards(inputs: &Inputs, checkout: &Path) -> Vec<PathBuf> {
-    let guards = checkout_guards(checkout);
+    let guards = checkout_guards(checkout, &inputs.home);
 
     if !super::worktrees::scratch(checkout, &inputs.home, &temp_dirs()) {
         return guards;
@@ -365,10 +376,12 @@ fn own_repos(inputs: &Inputs) -> Vec<PathBuf> {
 }
 
 /// The other repos: 0 checkout's own repo, 0 repo that holds a checkout (or is held by one).
+/// A checkout that is $HOME holds every repo there: it makes 0 of them its own.
 fn others(inputs: &Inputs) -> Vec<PathBuf> {
     let own: Vec<PathBuf> = inputs
         .checkouts
         .iter()
+        .filter(|dir| !is_home(dir, &inputs.home))
         .flat_map(|dir| [Some(dir.clone()), crate::domain::threads::repo_root(dir)])
         .flatten()
         .filter_map(|dir| real(dir.as_path()))
@@ -380,6 +393,23 @@ fn others(inputs: &Inputs) -> Vec<PathBuf> {
         .filter_map(|repo| real(repo))
         .filter(|repo| !own.iter().any(|dir| dir.starts_with(repo) || repo.starts_with(dir)))
         .collect()
+}
+
+/// 1 of the checkouts is $HOME: a thread without a repo.
+fn home_thread(inputs: &Inputs) -> bool {
+    inputs.checkouts.iter().any(|dir| is_home(dir, &inputs.home))
+}
+
+/// What `open` keeps read only in the $HOME it writes: the shell's startup files, the other
+/// repos' git programs and what runs later in them.
+fn home_guards(inputs: &Inputs) -> Vec<PathBuf> {
+    let others = others(inputs);
+    let mut protect: Vec<PathBuf> = AUTOSTART.iter().map(|name| inputs.home.join(name)).collect();
+
+    protect.extend(others.iter().flat_map(|repo| git_guard(repo)));
+    protect.extend(others.iter().flat_map(|repo| runs_later(repo, &inputs.home)));
+
+    protect
 }
 
 fn real(path: &Path) -> Option<PathBuf> {
@@ -399,6 +429,12 @@ fn env_files(inputs: &Inputs) -> Vec<PathBuf> {
         .collect();
 
     roots.extend(peers(inputs).into_iter().flatten().map(|peer| peer.checkout));
+
+    // a thread in $HOME: the other repos lie in its checkout, their `.env` stays theirs
+    if home_thread(inputs) {
+        roots.extend(others(inputs));
+    }
+
     roots.dedup();
 
     super::env_files::env_files(&roots, &inputs.home, &own)
@@ -434,7 +470,7 @@ pub(crate) fn of(
     let thread = crate::engine::store::load(spec.thread);
     let tier = crate::engine::remote::tier_of(thread.as_ref());
 
-    if tier == Tier::Off || spec.agent.sandbox.as_deref() == Some("off") {
+    if tier == Tier::Off || spec.agent.sandbox_off(thread.as_ref()) {
         return None;
     }
 
@@ -553,3 +589,11 @@ pub(crate) fn blocked_path(output: &str) -> Option<String> {
 #[cfg(test)]
 #[path = "sandbox_policy_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "sandbox_policy_home_tests.rs"]
+mod home_tests;
+
+#[cfg(test)]
+#[path = "sandbox_policy_thread_tests.rs"]
+mod thread_tests;

@@ -1,0 +1,135 @@
+use super::*;
+
+/// A $HOME with 1 known repo in it (`projects/app`, a `.git` dir, a `.env`), outside the temp dir.
+struct Fixture {
+    base: PathBuf,
+    home: PathBuf,
+    app: PathBuf,
+}
+
+fn home_fixture(name: &str) -> Fixture {
+    let base = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join(format!("sandbox-home-{name}-{}", std::process::id()));
+
+    let _ = std::fs::remove_dir_all(&base);
+    let home = base.join("home");
+    let app = home.join("projects/app");
+
+    std::fs::create_dir_all(app.join(".git/hooks")).unwrap();
+    std::fs::write(app.join(".env"), "TOKEN=1").unwrap();
+    std::fs::write(home.join(".zshrc"), "").unwrap();
+
+    Fixture {
+        base: base.canonicalize().unwrap(),
+        home: home.canonicalize().unwrap(),
+        app: app.canonicalize().unwrap(),
+    }
+}
+
+fn home_inputs(template: Template, home: &Path, checkouts: Vec<PathBuf>, others: Vec<PathBuf>) -> Inputs {
+    Inputs {
+        home: home.to_path_buf(),
+        checkouts,
+        others,
+        worktrees: home.join(".local/share/codehead/worktrees"),
+        codehead: vec![home.join(".config/codehead")],
+        access: Access {
+            template: Some(template),
+            rules: Vec::new(),
+        },
+        ..Inputs::default()
+    }
+}
+
+/// A thread in $HOME: the harness writes its transcripts in its state dir there (else 0 resume,
+/// 0 compaction), while its programs and the other files that run later stay read only.
+#[test]
+fn a_home_thread_writes_the_harness_state_but_not_its_programs() {
+    let home = PathBuf::from("/home/ada");
+    let mut inputs = home_inputs(Template::Read, &home, vec![home.clone()], Vec::new());
+
+    inputs.state = vec![home.join(".claude"), home.join(".codex")];
+
+    let policy = build(&inputs);
+
+    assert!(policy.write.contains(&home.join(".claude")));
+
+    for name in [".claude", ".codex", ".cursor"] {
+        assert!(!policy.protect.contains(&home.join(name)), "{name}");
+    }
+
+    for name in [
+        ".claude/settings.json",
+        ".claude/hooks",
+        ".codex/config.toml",
+        ".mcp.json",
+        ".envrc",
+        ".vscode",
+    ] {
+        assert!(policy.protect.contains(&home.join(name)), "{name}");
+    }
+}
+
+/// A checkout outside $HOME keeps its harness dirs read only: the harness runs them as project
+/// hooks, commands, MCP servers.
+#[test]
+fn a_checkout_keeps_its_harness_dirs_read_only() {
+    let home = PathBuf::from("/home/ada");
+    let policy = build(&home_inputs(Template::Read, &home, vec![home.join("app")], Vec::new()));
+
+    for name in ["app/.claude", "app/.codex", "app/.mcp.json"] {
+        assert!(policy.protect.contains(&home.join(name)), "{name}");
+    }
+}
+
+/// A thread in $HOME writes all of it in every template: the shell's startup files, the other
+/// repos' git programs and what runs later in them stay read only, their `.env` hidden.
+#[test]
+fn a_home_thread_guards_the_shell_and_the_other_repos_in_every_template() {
+    let fixture = home_fixture("guards");
+
+    for template in [Template::Read, Template::Private, Template::Open] {
+        let inputs = home_inputs(
+            template,
+            &fixture.home,
+            vec![fixture.home.clone()],
+            vec![fixture.app.clone()],
+        );
+
+        let policy = build(&inputs);
+
+        assert!(policy.write.contains(&fixture.home), "{template:?}");
+        assert!(policy.hide.contains(&fixture.app.join(".env")), "{template:?}");
+
+        for path in [
+            fixture.home.join(".zshrc"),
+            fixture.app.join(".git/config"),
+            fixture.app.join(".git/hooks"),
+            fixture.app.join(".envrc"),
+            fixture.app.join(".claude"),
+        ] {
+            assert!(policy.protect.contains(&path), "{template:?}: {}", path.display());
+        }
+    }
+
+    let _ = std::fs::remove_dir_all(&fixture.base);
+}
+
+/// `private` in $HOME: the other repos stay hidden, as in any other checkout.
+#[test]
+fn a_private_home_thread_hides_the_other_repos() {
+    let fixture = home_fixture("private");
+    let inputs = home_inputs(
+        Template::Private,
+        &fixture.home,
+        vec![fixture.home.clone()],
+        vec![fixture.app.clone()],
+    );
+
+    let policy = build(&inputs);
+
+    assert!(policy.hide.contains(&fixture.app));
+
+    let _ = std::fs::remove_dir_all(&fixture.base);
+}

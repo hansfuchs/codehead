@@ -2,14 +2,14 @@
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
-use std::os::unix::process::CommandExt;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
 use super::host::socket;
+use crate::infra::spawn::{self, Stream};
 
 /// A host serves thread ID.
 pub(crate) fn alive(id: &str) -> bool {
@@ -66,12 +66,15 @@ fn stop_all_in(dir: &Path, wait: Duration) -> Vec<(String, Option<String>)> {
 
     let until = Instant::now() + wait;
 
-    while out.iter().any(|(id, error)| error.is_none() && up(id)) && Instant::now() < until {
+    while out.iter().any(|(id, _)| up(id)) && Instant::now() < until {
         std::thread::sleep(Duration::from_millis(100));
     }
 
+    // a host can end before its `stop` reply leaves (the client reads EOF): a gone socket counts
     for (id, error) in &mut out {
-        if error.is_none() && up(id) {
+        if !up(id) {
+            *error = None;
+        } else if error.is_none() {
             *error = Some(format!("still runs after {} s", wait.as_secs()));
         }
     }
@@ -91,7 +94,7 @@ pub(crate) fn ensure_with(id: &str, exe: &Path) -> Result<(), String> {
         return Ok(());
     }
 
-    let (mut child, log) = spawn_host(id, exe)?;
+    let (pid, log) = spawn_host(id, exe)?;
     let start = Instant::now();
 
     // a remote thread's relay: ssh, a push, the box's host (a provider boots a box first)
@@ -106,13 +109,13 @@ pub(crate) fn ensure_with(id: &str, exe: &Path) -> Result<(), String> {
     while start.elapsed() < wait {
         if alive(id) {
             // reaped by nobody otherwise: a thread waits for it
-            std::thread::spawn(move || child.wait());
+            std::thread::spawn(move || spawn::wait(pid));
             return Ok(());
         }
 
         // a host (or relay) that ends at once with 0: another one of the thread started at the
         // same time and holds its lock; it binds still
-        if let Ok(Some(status)) = child.try_wait()
+        if let Ok(Some(status)) = spawn::try_wait(pid)
             && !status.success()
         {
             return Err(format!("codehead host exited ({status}). log: {}", log.display()));
@@ -137,15 +140,15 @@ pub(crate) fn start_with(id: &str, exe: &Path) -> Result<(), String> {
         return Ok(());
     }
 
-    let (mut child, _) = spawn_host(id, exe)?;
+    let (pid, _) = spawn_host(id, exe)?;
 
-    std::thread::spawn(move || child.wait());
+    std::thread::spawn(move || spawn::wait(pid));
     Ok(())
 }
 
 /// The host process of thread ID (detached, in its own session), its log file. A remote
 /// thread (`engine::remote`): its relay, the host runs on the box.
-fn spawn_host(id: &str, exe: &Path) -> Result<(std::process::Child, std::path::PathBuf), String> {
+fn spawn_host(id: &str, exe: &Path) -> Result<(u32, std::path::PathBuf), String> {
     super::remote::stamp_tier(id);
     let role = if super::remote::moved(id) { "relay" } else { "host" };
     let logs = super::logs_dir();
@@ -159,11 +162,7 @@ fn spawn_host(id: &str, exe: &Path) -> Result<(std::process::Child, std::path::P
         .map_err(|error| format!("{}: {error}", log.display()))?;
     let mut command = Command::new(exe);
 
-    command
-        .args([role, id])
-        .stdin(Stdio::null())
-        .stdout(file.try_clone().map_err(|error| error.to_string())?)
-        .stderr(file);
+    command.args([role, id]);
 
     // a test's host: the test's data and run dirs (0 env var in prod: an agent's own `cargo
     // test` would inherit them and write into the owner's data dir)
@@ -173,17 +172,11 @@ fn spawn_host(id: &str, exe: &Path) -> Result<(std::process::Child, std::path::P
             .env("CODEHEAD_RUN", super::run_dir());
     }
 
-    // SAFETY: setsid is async-signal-safe; runs in the child before exec.
-    unsafe {
-        command.pre_exec(|| {
-            libc::setsid();
-            Ok(())
-        });
-    }
+    let out = file.try_clone().map_err(|error| error.to_string())?;
+    let streams = [Stream::Null, Stream::Fd(out.into()), Stream::Fd(file.into())];
+    let pid = spawn::spawn(&command, &streams).map_err(|error| format!("codehead host: {error}"))?;
 
-    let child = command.spawn().map_err(|error| format!("codehead host: {error}"))?;
-
-    Ok((child, log))
+    Ok((pid, log))
 }
 
 /// Command COMMAND to the host of thread ID, which is up. Err: 0 host, or the host's error.

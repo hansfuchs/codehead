@@ -255,6 +255,55 @@ pub(crate) fn session_file(root: &Path, sid: &str) -> Option<PathBuf> {
         .map(|(_, path)| path)
 }
 
+/// `~/.claude/projects`: Claude Code's transcripts, 1 dir per work dir.
+pub(crate) fn projects_root() -> PathBuf {
+    PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".claude/projects")
+}
+
+/// Claude Code's dir of the sessions started in DIR, under ROOT: each char of DIR but a letter or
+/// a digit as `-`. None: a name past 200 chars (Claude Code cuts it and adds a hash).
+pub(crate) fn project_dir(root: &Path, dir: &Path) -> Option<PathBuf> {
+    let name: String = dir
+        .to_string_lossy()
+        .chars()
+        .map(|letter| if letter.is_ascii_alphanumeric() { letter } else { '-' })
+        .collect();
+
+    (name.len() <= 200).then(|| root.join(name))
+}
+
+/// Session SID's newest transcript under ROOT into the project dir of DIR: a `--resume` in DIR
+/// (the thread moved to another work dir) looks for it there. Ok(true): copied; Ok(false): 0
+/// transcript, or the newest copy is there already.
+pub(crate) fn carry_session(root: &Path, sid: &str, dir: &Path) -> Result<bool, String> {
+    let Some(newest) = session_file(root, sid) else {
+        return Ok(false);
+    };
+
+    // Claude Code names the dir after the real path (its cwd)
+    let real = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+
+    let Some(project) = project_dir(root, &real) else {
+        return Ok(false);
+    };
+
+    let target = project.join(format!("{sid}.jsonl"));
+
+    if newest == target {
+        return Ok(false);
+    }
+
+    // a copy keeps the source's mtime on some systems: the new one must be the newest
+    // (`session_file`)
+    std::fs::create_dir_all(&project)
+        .and_then(|()| std::fs::copy(&newest, &target))
+        .and_then(|_| std::fs::File::options().write(true).open(&target))
+        .and_then(|file| file.set_modified(SystemTime::now()))
+        .map_err(|error| format!("{}: {error}", target.display()))?;
+
+    Ok(true)
+}
+
 /// Transcript of a thread's lead session: ~/.claude/projects/*/<session id>.jsonl.
 fn thread_transcript(id: &str) -> Option<PathBuf> {
     let thread = crate::engine::store::load(id)?;

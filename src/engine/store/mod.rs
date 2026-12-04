@@ -119,6 +119,11 @@ pub(crate) struct Thread {
     /// The owner's sandbox access of the thread, on top of the defaults of the settings.
     #[serde(default, skip_serializing_if = "crate::domain::sandbox_access::Access::is_empty")]
     pub access: crate::domain::sandbox_access::Access,
+    /// Agents the owner let out of the sandbox for this thread (`>sandbox`): their sessions run
+    /// 0 sandbox. Only the owner sets it: 0 agent op, and inside the sandbox the thread records
+    /// are read only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unsandboxed: Vec<String>,
     /// The flow of each agent (`flows::run`): agent → its flow. Read it with `flow_map` /
     /// `flow_of`, write it with `set_flow`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -221,6 +226,11 @@ impl Thread {
             self.sessions.insert(new.to_string(), session);
         }
 
+        if self.outside_sandbox(old) {
+            self.set_outside_sandbox(old, false);
+            self.set_outside_sandbox(new, true);
+        }
+
         if flow.is_some() {
             self.set_flow(new, flow);
         }
@@ -238,9 +248,54 @@ impl Thread {
         self.flow = self.lead().and_then(|lead| self.flows.get(lead)).cloned();
     }
 
+    /// The owner let AGENT out of the sandbox for this thread (`>sandbox`).
+    pub(crate) fn outside_sandbox(&self, agent: &str) -> bool {
+        self.unsandboxed.iter().any(|name| name == agent)
+    }
+
+    /// AGENT runs out of the sandbox for this thread (OUT), or back in it.
+    pub(crate) fn set_outside_sandbox(&mut self, agent: &str, out: bool) {
+        self.unsandboxed.retain(|name| name != agent);
+
+        if out {
+            self.unsandboxed.push(agent.to_string());
+        }
+    }
+
     /// Where the agents work: the worktree, else the dir.
     pub(crate) fn work_dir(&self) -> PathBuf {
         PathBuf::from(self.worktree.as_deref().unwrap_or(&self.dir))
+    }
+
+    /// The thread moves to a new worktree of REPO (main checkout) on BRANCH: the host makes it
+    /// (`worktree_pending`), like a new thread's. Its own worktree so far stays, as an added
+    /// checkout (its archive takes it along); another work dir ($HOME, a main checkout): 0 trace.
+    pub(crate) fn relocate(&mut self, repo: &str, branch: &str) {
+        let old = self
+            .worktree
+            .clone()
+            .filter(|dir| Path::new(dir).is_dir())
+            .map(|dir| Checkout {
+                dir,
+                branch: self.branch.clone(),
+            });
+
+        self.dir = repo.to_string();
+        self.repo = Some(repo.to_string());
+        self.worktree = None;
+        self.worktree_pending = Some(branch.to_string());
+        self.branch = Some(branch.to_string());
+
+        // the old worktree's: the new one gets its own port block, setup and base
+        self.port = None;
+        self.setup = None;
+        self.setup_image = None;
+        self.base_commit = None;
+        self.pull = false;
+
+        if let Some(old) = old {
+            self.add_checkout(old);
+        }
     }
 
     /// Every checkout of the thread: the work dir first, then the added ones (0 dupes).
@@ -272,6 +327,15 @@ impl Thread {
         let text = serde_json::to_vec_pretty(self).map_err(|error| error.to_string())?;
 
         write_atomic(&path, &text).map_err(|error| format!("{}: {error}", path.display()))
+    }
+
+    /// `save` with 0 fsync: the 1st save of a new thread on the UI thread (an fsync takes 8 ms
+    /// and more); the host's next save makes it durable.
+    pub(crate) fn save_quick(&self) -> Result<(), String> {
+        let path = thread_dir(&self.id).join("thread.json");
+        let text = serde_json::to_vec_pretty(self).map_err(|error| error.to_string())?;
+
+        super::write_quick(&path, &text).map_err(|error| format!("{}: {error}", path.display()))
     }
 }
 
@@ -383,6 +447,8 @@ pub(crate) fn fork(id: &str) -> Result<Thread, String> {
         parent: Some(old.id.clone()),
         relation: Some(crate::domain::lineage::BRANCH.into()),
         chain: Some(crate::domain::lineage::chain_of(&old)),
+        // the owner let agents out for that thread only: a copy starts in the sandbox again
+        unsandboxed: Vec::new(),
         ..old.clone()
     };
 

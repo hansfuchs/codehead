@@ -15,11 +15,12 @@ impl View {
             .cloned()
             .unwrap_or_else(|| (crate::domain::sprites::default_for(name).desynced(name), String::new()));
         let tech = card_tech(self, name);
+        let badge = card_badge(self, name);
         let status = card_status(self, name, color);
         let status_width = if status.is_empty() { 0 } else { 17 };
         let mut text_width = [
             name.chars().count(),
-            tech.chars().count(),
+            tech.chars().count() + badge.as_ref().map_or(0, |badge| badge.content.chars().count()),
             effort.chars().count() + status_width,
         ]
         .into_iter()
@@ -27,14 +28,11 @@ impl View {
         .unwrap_or(0);
         let flow = card_flow(self, name, &mut text_width);
         let mut last = vec![Span::styled(format!("  {effort}"), theme::muted())];
+        let mut tech_row = vec![Span::styled(format!("  {tech}"), theme::muted())];
 
         last.extend(status);
-        let mut side = vec![
-            vec![],
-            card_name(self, name, color),
-            vec![Span::styled(format!("  {tech}"), theme::muted())],
-            last,
-        ];
+        tech_row.extend(badge);
+        let mut side = vec![vec![], card_name(self, name, color), tech_row, last];
 
         if let Some(flow) = flow {
             side.remove(0);
@@ -241,6 +239,15 @@ fn card_tech(view: &View, name: &str) -> String {
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
         .join(" · ")
+}
+
+/// ` · ⚠ unsandboxed` in yellow: the owner let NAME out of this thread's sandbox (`>sandbox`).
+fn card_badge(view: &View, name: &str) -> Option<Span<'static>> {
+    view.agents
+        .outside
+        .iter()
+        .any(|agent| agent == name)
+        .then(|| Span::styled(" · ⚠ unsandboxed", theme::fg(theme::pal().yellow)))
 }
 
 fn card_status(view: &View, name: &str, color: Color) -> Vec<Span<'static>> {

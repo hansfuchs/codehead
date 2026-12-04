@@ -43,12 +43,16 @@ fn an_agent_sends_only_agent_ops_under_its_own_name() {
     let prompt = authorize(&agent, json!({"op": "prompt", "text": "x"}));
     let subscribe = authorize(&agent, json!({"op": "subscribe"}));
 
+    // an agent never lets itself out of the sandbox (`>sandbox`: the owner's)
+    let sandbox = authorize(&agent, json!({"op": "sandbox", "agent": "ada", "out": true}));
+
     assert_eq!(send["from"], "ada");
     assert!(send.get("token").is_none(), "the token never reaches the host's log");
     assert_eq!(tool["agent"], "ada");
     assert!(answer.is_err());
     assert!(prompt.is_err());
     assert!(subscribe.is_err());
+    assert!(sandbox.is_err());
 }
 
 #[test]

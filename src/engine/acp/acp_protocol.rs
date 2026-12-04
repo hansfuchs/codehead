@@ -318,7 +318,13 @@ fn establish_session(why: Pending, err: Option<&str>, result: &Value, state: &mu
     let sid = if why == Pending::Load && err.is_none() {
         state.setup.resume.clone()
     } else if why == Pending::Load {
-        // the old session is gone: a new one
+        // the old session is gone (a move to another work dir, too): a new one
+        state.out(Out::Event(Kind::Error {
+            message: format!(
+                "the session did not resume ({}): a new one, 0 history",
+                err.unwrap_or_default()
+            ),
+        }));
         let cwd = state.setup.cwd.clone();
         let mcp = state.capabilities.mcp.clone();
 

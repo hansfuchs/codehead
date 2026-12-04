@@ -392,6 +392,7 @@ fn record_event(thread: &mut Thread, event: &Event) {
         // and row, the rerun's end gets its own row
         Kind::SubResume { .. } => record_sub_resume(thread, event, agent),
         Kind::Compact { .. } => record_compact(thread, event, agent),
+        Kind::Moved { .. } => record_moved(thread, event, agent),
         // sizes for the token report: 0 chat rows
         Kind::Prefix { .. } => {}
     }
@@ -488,7 +489,7 @@ fn update_subagent(thread: &mut Thread, id: &str, transcript: &str, task: &str) 
 mod records;
 use records::{
     record_answer, record_ask, record_compact, record_edits, record_error, record_flow, record_join, record_leave,
-    record_prompt, record_resume, record_scan, record_session, record_shell, record_status, record_sub_end,
-    record_sub_info, record_sub_resume, record_sub_start, record_sub_thread, record_text, record_thought, record_tool,
-    record_tool_result, record_turn_end, record_turn_start,
+    record_moved, record_prompt, record_resume, record_scan, record_session, record_shell, record_status,
+    record_sub_end, record_sub_info, record_sub_resume, record_sub_start, record_sub_thread, record_text,
+    record_thought, record_tool, record_tool_result, record_turn_end, record_turn_start,
 };

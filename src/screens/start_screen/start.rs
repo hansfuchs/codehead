@@ -22,8 +22,8 @@ pub(crate) struct Plan {
     pub worktree: Option<String>,
 }
 
-/// The plan of TARGET in REPO (CWD: the dir of an in-place start).
-pub(crate) fn plan(repo: &Path, cwd: &Path, target: &Target) -> Plan {
+/// The plan of TARGET in REPO (HOME: the dir of a thread without a repo).
+pub(crate) fn plan(repo: &Path, home: &Path, target: &Target) -> Plan {
     let mut plan = Plan {
         dir: repo.to_path_buf(),
         label: String::new(),
@@ -71,8 +71,8 @@ pub(crate) fn plan(repo: &Path, cwd: &Path, target: &Target) -> Plan {
                 .map_or_default(|name| name.to_string_lossy().into_owned());
         }
         Target::InPlace => {
-            plan.dir = cwd.to_path_buf();
-            plan.label = cwd
+            plan.dir = home.to_path_buf();
+            plan.label = home
                 .file_name()
                 .map_or_default(|name| name.to_string_lossy().into_owned());
         }
@@ -146,8 +146,10 @@ pub(crate) fn launch(
         set_flows(start, &mut thread);
     }
 
+    // the tier before the 1st save: the host start then writes the record 0 times more
+    thread.sandbox = engine::remote::tier_label(&thread);
     thread.kickoff = true;
-    thread.save()?;
+    thread.save_quick()?;
     engine::trace("start: thread saved");
 
     // the host sends the task to every picked agent when it starts. 0 host (a failed spawn): the
@@ -230,3 +232,7 @@ fn prepare_target(start: &Start, plan: &Plan) -> Result<(), String> {
 
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "start_screen_start_tests.rs"]
+mod tests;

@@ -55,6 +55,7 @@ impl View {
         self.changes_agents();
         self.sync_order();
         self.sync_flowbars();
+        self.sync_sandbox();
     }
 
     /// The box order after a change of the members: gone ones out, new ones in (at the front

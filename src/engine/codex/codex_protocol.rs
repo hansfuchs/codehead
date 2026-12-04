@@ -221,6 +221,9 @@ fn establish_thread(why: Pending, err: Option<&str>, result: &Value, state: &mut
         // the old thread is gone: a new one
         if why == Pending::Resume {
             state.setup.resume = None;
+            state.out(Out::Event(Kind::Error {
+                message: format!("the session did not resume ({error}): a new one, 0 history"),
+            }));
             let params = thread_params(state);
 
             return state.request("thread/start", &params, Pending::Start);

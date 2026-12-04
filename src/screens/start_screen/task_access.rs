@@ -16,7 +16,7 @@ impl App {
 
     pub(super) fn open_task_access(&mut self) {
         self.task_access.defaults = None;
-        let repo = self.cfg.repo.clone().unwrap_or_else(|| self.cfg.cwd.clone());
+        let repo = self.cfg.repo.clone().unwrap_or_else(crate::infra::config::home);
 
         self.task_access.panel = Some(crate::ui::access_panel::Panel::open(
             "new task",

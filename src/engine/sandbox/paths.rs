@@ -1,6 +1,8 @@
 //! The paths each rule of a sandbox policy covers (`policy::build`): under $HOME,
 //! in a checkout, and the harnesses' own hosts.
 
+use std::path::{Path, PathBuf};
+
 /// Stores under $HOME that builds and installs write, and that hold 0 program the owner runs
 /// later (content-addressed, checked on use): never a tool's whole dir, whose `bin` sits on
 /// PATH (`~/.local/share/pnpm/pnpm`, `~/.bun/bin`). A missing path gets 0 bind: the dirs the
@@ -193,7 +195,7 @@ pub(super) const JUDGED: [&str; 4] = ["checks.toml", "bench.toml", "flows", "ste
 /// What in a checkout runs as the owner later, outside the sandbox: the harnesses' project hooks,
 /// plugins and MCP servers there, direnv on `cd`, editor tasks. Read only, whole dirs (a
 /// renamed dir would leave its read-only files behind).
-pub(crate) const RUNS_LATER: [&str; 16] = [
+const RUNS_LATER: [&str; 16] = [
     ".claude",
     ".mcp.json",
     ".envrc",
@@ -211,6 +213,31 @@ pub(crate) const RUNS_LATER: [&str; 16] = [
     ".devin",
     ".grok",
 ];
+
+/// `RUNS_LATER` in DIR. In HOME a harness's state dir is 1 of them (`.claude`, `.codex`): a
+/// read-only one leaves the harness 0 transcript to resume or compact. `HARNESS_PROGRAMS`
+/// keeps its programs there read only.
+pub(crate) fn runs_later(dir: &Path, home: &Path) -> Vec<PathBuf> {
+    let in_home = is_home(dir, home);
+
+    RUNS_LATER
+        .iter()
+        .filter(|name| !in_home || !holds_harness_programs(name))
+        .map(|name| dir.join(name))
+        .collect()
+}
+
+/// DIR is HOME itself (a symlinked spelling too).
+pub(super) fn is_home(dir: &Path, home: &Path) -> bool {
+    dir == home || matches!((dir.canonicalize(), home.canonicalize()), (Ok(real), Ok(own)) if real == own)
+}
+
+/// NAME (under $HOME) holds 1 of `HARNESS_PROGRAMS`.
+fn holds_harness_programs(name: &str) -> bool {
+    HARNESS_PROGRAMS
+        .iter()
+        .any(|program| program.strip_prefix(name).is_some_and(|rest| rest.starts_with('/')))
+}
 
 /// The harnesses' own API hosts: `network = "allow"` lets them through always.
 pub(super) const HARNESS_HOSTS: [&str; 18] = [

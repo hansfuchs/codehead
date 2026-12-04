@@ -88,3 +88,27 @@ fn submenu_right_then_left_then_above() {
         Some((18, 12))
     );
 }
+
+#[test]
+fn a_label_opens_each_section_and_scrolls_in_with_its_1st_row() {
+    let lines = sectioned(&["context", "context", "thread", "agents"]);
+
+    assert_eq!(
+        lines,
+        [
+            Entry::Section("context"),
+            Entry::Row(0),
+            Entry::Row(1),
+            Entry::Section("thread"),
+            Entry::Row(2),
+            Entry::Section("agents"),
+            Entry::Row(3),
+        ]
+    );
+
+    // 3 lines shown: row 3 at the bottom; back up to row 2, its label comes along
+    let down = fit_sectioned(0, 3, &lines, 3);
+    let up = fit_sectioned(down, 2, &lines, 3);
+
+    assert_eq!((down, up), (4, 3));
+}

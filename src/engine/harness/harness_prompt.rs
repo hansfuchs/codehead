@@ -28,8 +28,8 @@ for names inside a sentence (a file, a function, a flag, a branch).",
     append_project_context(agent, thread, text)
 }
 
-/// The facts of THREAD that change during a session, for AGENT: the agents on it, its projects,
-/// its sandbox access.
+/// The facts of THREAD that change during a session, for AGENT: the agents on it, its work dir
+/// (a move changes it), its projects, its sandbox access.
 /// The host adds them to a message when they differ from the last ones AGENT got.
 pub(crate) fn thread_facts(agent: &str, thread: &crate::engine::store::Thread, roster: &[Agent]) -> String {
     let others: Vec<String> = thread
@@ -51,6 +51,15 @@ pub(crate) fn thread_facts(agent: &str, thread: &crate::engine::store::Thread, r
         }
     );
 
+    // a move (the edit form) changes it: the agent learns its new checkout with its next message
+    let _ = write!(text, " Work dir: {}", thread.work_dir().display());
+
+    if let Some(branch) = thread.branch.as_deref().filter(|_| thread.worktree.is_some()) {
+        let _ = write!(text, " (branch {branch})");
+    }
+
+    text.push('.');
+
     if !thread.projects.is_empty() && thread.of.is_none() {
         let _ = write!(
             text,
@@ -62,7 +71,8 @@ pub(crate) fn thread_facts(agent: &str, thread: &crate::engine::store::Thread, r
     let sandboxed = roster
         .iter()
         .find(|member| member.name == agent)
-        .is_none_or(|member| member.sandbox.as_deref() != Some("off"));
+        .is_none_or(|member| !member.sandbox_off(Some(thread)))
+        && !thread.outside_sandbox(agent);
 
     if sandboxed && crate::infra::config::sandbox().tier != "off" {
         text.push(' ');

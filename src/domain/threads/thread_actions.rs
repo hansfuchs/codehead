@@ -268,12 +268,35 @@ pub(crate) fn unarchive(id: &str) -> Result<String, String> {
     }
 }
 /// Save edit E of thread ID. A live host: agents that leave / join go through it (their
-/// sessions stop / start); else thread.json only. Ok: what changed.
+/// sessions stop / start); else thread.json only. Another repo picked: the thread moves to a
+/// new worktree of it first (`move_thread`; refused: 0 change saved). Ok: what changed.
 pub(crate) fn edit(id: &str, edit: &Edit) -> Result<String, String> {
     let thread = store::load(id).ok_or_else(|| format!("no thread {id}"))?;
-    let changes = edit_changes(&thread, edit);
+    let mut changes = edit_changes(&thread, edit);
 
-    apply_edit(&thread, edit, changes)
+    if edit.agents.is_empty() {
+        return Err("1 agent at least".into());
+    }
+
+    let moved = match super::move_target(&thread, edit) {
+        Some(repo) => {
+            let title = changes.title.clone().unwrap_or_else(|| thread.title.clone());
+            let title = title.lines().next().unwrap_or_default();
+
+            // the label names the main checkout the thread moved to (a pick of a worktree too)
+            changes.repo = Some(repo.display().to_string());
+            Some(super::move_thread(&thread, &repo, title)?)
+        }
+        None => None,
+    };
+
+    let saved = apply_edit(&thread, edit, changes)?;
+
+    Ok(match moved {
+        Some(moved) if saved == "0 changes" => moved,
+        Some(moved) => format!("{moved} · {saved}"),
+        None => saved,
+    })
 }
 
 struct AgentChanges {
@@ -377,11 +400,6 @@ fn apply_edit(thread: &store::Thread, edit: &Edit, changes: EditChanges) -> Resu
         checkouts,
         agents,
     } = changes;
-
-    if edit.agents.is_empty() {
-        return Err("1 agent at least".into());
-    }
-
     let live = client::alive(&thread.id);
 
     if live {
@@ -411,7 +429,11 @@ fn apply_edit(thread: &store::Thread, edit: &Edit, changes: EditChanges) -> Resu
         }
 
         record.repo.clone_from(&repo);
-        record.checkouts.clone_from(&checkouts);
+
+        // a checkout added since the form opened (a move's old worktree) stays
+        record
+            .checkouts
+            .retain(|checkout| checkouts.contains(checkout) || !thread.checkouts.contains(checkout));
         record.access.clone_from(&edit.access);
 
         // the order of E (lead first); a join of a live host added its agent already

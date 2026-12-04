@@ -62,6 +62,14 @@ pub(crate) struct Agent {
     pub archived: bool,
 }
 
+impl Agent {
+    /// The agent runs 0 sandbox on THREAD: its file says `sandbox = "off"`, or the owner let it
+    /// out of the sandbox for THREAD (`>sandbox`).
+    pub(crate) fn sandbox_off(&self, thread: Option<&crate::engine::store::Thread>) -> bool {
+        self.sandbox.as_deref() == Some("off") || thread.is_some_and(|thread| thread.outside_sandbox(&self.name))
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct SpriteRec {
     pub id: String,

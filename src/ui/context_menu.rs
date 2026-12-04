@@ -319,7 +319,7 @@ impl<A: Clone> Menu<A> {
         let MenuLine { area, inner, y, li } = settings;
 
         match line {
-            None => draw_separator(self, frame, lines, area, inner, y, li),
+            None => draw_separator(self, frame, lines, area, y, li),
             Some(index) => draw_item(self, frame, inner, y, index),
         }
     }
@@ -424,15 +424,7 @@ fn draw_head(frame: &mut Frame, inner: Rect, head: Option<&str>) {
         );
     }
 }
-fn draw_separator<A>(
-    menu: &Menu<A>,
-    frame: &mut Frame,
-    lines: &[Option<usize>],
-    area: Rect,
-    inner: Rect,
-    y: u16,
-    li: usize,
-) {
+fn draw_separator<A>(menu: &Menu<A>, frame: &mut Frame, lines: &[Option<usize>], area: Rect, y: u16, li: usize) {
     // ├─ ship ──┤: the rule joins the border; a new subheading (`ship` of `ship/git`)
     // on it, a group of the same subheading: the rule alone
     let head = |i: Option<usize>| {
@@ -447,29 +439,7 @@ fn draw_separator<A>(
         next
     };
 
-    let buf = frame.buffer_mut();
-
-    buf[(area.x, y)].set_symbol("├").set_style(theme::accent());
-
-    for x in inner.x..inner.right() {
-        buf[(x, y)].set_symbol("─").set_style(theme::line());
-    }
-
-    buf[(area.right() - 1, y)].set_symbol("┤").set_style(theme::accent());
-
-    if !sec.is_empty() {
-        let label = format!(" {sec} ");
-
-        frame.render_widget(
-            Paragraph::new(Span::styled(label.clone(), theme::accent_bold())),
-            Rect {
-                x: inner.x + 1,
-                y,
-                width: (label.width() as u16).min(inner.width.saturating_sub(1)),
-                height: 1,
-            },
-        );
-    }
+    crate::ui::dropdown::section_rule(frame, area, y, &sec, true);
 }
 fn draw_item<A>(menu: &mut Menu<A>, frame: &mut Frame, inner: Rect, y: u16, index: usize) {
     let it = &menu.items[index];

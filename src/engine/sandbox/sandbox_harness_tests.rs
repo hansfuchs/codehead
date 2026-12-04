@@ -8,15 +8,40 @@ fn codex_keeps_its_own_sandbox_outside_plan_mode() {
         ..Default::default()
     };
 
-    assert_eq!(codex_sandbox(&agent("plan", None), true), "read-only");
+    assert_eq!(codex_sandbox(&agent("plan", None), None, true), "read-only");
     assert_eq!(
-        codex_sandbox(&agent("autopilot", Some("off")), false),
+        codex_sandbox(&agent("autopilot", Some("off")), None, false),
         "danger-full-access"
     );
 
     if cfg!(target_os = "linux") {
-        assert_eq!(codex_sandbox(&agent("autopilot", None), true), "workspace-write");
-        assert_eq!(codex_sandbox(&agent("supervised", None), false), "workspace-write");
+        assert_eq!(codex_sandbox(&agent("autopilot", None), None, true), "workspace-write");
+        assert_eq!(
+            codex_sandbox(&agent("supervised", None), None, false),
+            "workspace-write"
+        );
+    }
+}
+
+#[test]
+fn codex_runs_without_its_sandbox_for_an_agent_the_owner_let_out_of_the_thread_sandbox() {
+    let ada = crate::engine::roster::Agent {
+        name: "ada".into(),
+        mode: "autopilot".into(),
+        ..Default::default()
+    };
+    let mut thread = crate::engine::store::Thread::new("t", "task", std::path::Path::new("/tmp"), vec!["ada".into()]);
+
+    thread.set_outside_sandbox("ada", true);
+
+    let outside = codex_sandbox(&ada, Some(&thread), false);
+
+    assert_eq!(outside, "danger-full-access");
+
+    if cfg!(target_os = "linux") {
+        thread.set_outside_sandbox("ada", false);
+
+        assert_eq!(codex_sandbox(&ada, Some(&thread), false), "workspace-write");
     }
 }
 

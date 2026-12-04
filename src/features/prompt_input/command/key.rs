@@ -92,13 +92,7 @@ fn key_command(command: &mut Command, key: KeyEvent, input: &mut TextArea) -> bo
         KeyCode::Enter if send_key(key) && depth == 0 && runs_at_once(command, &query) => {
             super::activate(input, at, &query, command);
         }
-        KeyCode::Right
-            if plain
-                && menu
-                && query.is_empty()
-                && !(depth == 0
-                    && super::menu(Level::Commands, "", command).get(command.cursor[0]) == Some(&BRANCH)) =>
-        {
+        KeyCode::Right if plain && menu && query.is_empty() && opens_on_right(command, depth) => {
             super::activate(input, at, &query, command);
         }
         KeyCode::Esc if plain => super::back(input, at, &query, command),
@@ -127,4 +121,13 @@ fn runs_at_once(command: &Command, query: &str) -> bool {
     super::menu(Level::Commands, query, command)
         .get(command.cursor[0])
         .is_some_and(|i| ACTIONS.contains(i))
+}
+
+/// → opens the current row's next level (never runs `branch`, never picks a `sandbox` row).
+fn opens_on_right(command: &Command, depth: usize) -> bool {
+    match super::level(depth, command) {
+        Level::Commands => super::menu(Level::Commands, "", command).get(command.cursor[0]) != Some(&BRANCH),
+        Level::Sandbox => false,
+        _ => true,
+    }
 }

@@ -14,6 +14,8 @@
 //! - `reload` {agent, fresh?}: end the agent's idle session (its profile changed).
 //! - `compact` `{agents?, min_share?}`: compact the idle agents' contexts (`min_share`: only
 //!   those at that context share (%) or more).
+//! - `move` {repo, branch}: move the thread to a new worktree of REPO on BRANCH (the edit
+//!   form); refused while an agent is mid-turn.
 //! - `ping`: live / busy agents, open asks.
 //! - `subscribe`: the connection stays open; the host writes 1 JSON line per push: `live`
 //!   {agent, text} (the live text so far, once), `delta` {agent, text} (a token chunk), `wake`
@@ -453,3 +455,5 @@ mod flow_owner;
 mod children;
 
 mod compact;
+
+mod thread_move;

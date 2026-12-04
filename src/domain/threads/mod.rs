@@ -423,3 +423,6 @@ pub(crate) use bench_checkouts::{drop_bench_checkouts, sweep_bench_checkouts};
 
 mod extra_worktrees;
 use extra_worktrees::drop_extra_worktrees;
+
+mod thread_move;
+pub(crate) use thread_move::{move_target, move_thread};

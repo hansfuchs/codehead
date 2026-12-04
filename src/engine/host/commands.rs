@@ -21,7 +21,10 @@ impl Host {
             // current step again with TO's 1st message
             "leave" => command_leave(request, self),
             "reload" => command_reload(request, self),
+            // the owner's `>sandbox`: 0 agent op (`auth::AGENT_OPS`), 0 MCP tool
+            "sandbox" => command_sandbox(request, self),
             "compact" => self.compact_cmd(request),
+            "move" => self.move_cmd(request),
             "status" => command_status(request, self),
             "tool" => command_tool(request, self),
             "stop" => Ok(command_stop(self)),
@@ -393,6 +396,29 @@ fn command_reload(request: &Value, host: &mut Host) -> Result<Value, String> {
             thread.sessions.remove(&agent);
         })?;
     }
+
+    Ok(json!({}))
+}
+
+/// AGENT runs out of the sandbox for this thread (OUT), or back in it: its idle session ends, the
+/// next message resumes the conversation in the new box. Mid-turn: 0 change.
+fn command_sandbox(request: &Value, host: &mut Host) -> Result<Value, String> {
+    let agent = request_text(request, "agent");
+    let out = request["out"].as_bool().unwrap_or(false);
+
+    if !host.thread()?.agents.contains(&agent) {
+        return Err(format!("{agent} is not on this thread"));
+    }
+
+    if host.sessions.get(&agent).is_some_and(|live| live.busy) {
+        return Err(format!("{agent} is mid-turn"));
+    }
+
+    if let Some(mut live) = host.sessions.remove(&agent) {
+        live.session.kill();
+    }
+
+    store::update(&host.id, |thread| thread.set_outside_sandbox(&agent, out))?;
 
     Ok(json!({}))
 }

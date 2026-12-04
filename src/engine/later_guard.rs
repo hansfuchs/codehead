@@ -1,4 +1,4 @@
-//! What runs as the owner later, outside the sandbox: `sandbox::RUNS_LATER` in the
+//! What runs as the owner later, outside the sandbox: `sandbox::runs_later` in the
 //! thread's checkouts and their main checkouts, the harnesses' programs in their state dirs,
 //! the MCP servers of `~/.claude.json`. The sandbox
 //! makes the existing ones read only; a missing one it cannot (0 path to bind), and Claude Code
@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 
-use super::sandbox::{AUTOSTART, HARNESS_PROGRAMS, PROGRAMS, RUNS_LATER};
+use super::sandbox::{AUTOSTART, HARNESS_PROGRAMS, PROGRAMS, runs_later};
 
 /// What runs later → its mark (latest change time, or a hash of its content).
 pub(crate) type Marks = BTreeMap<String, u64>;
@@ -29,7 +29,7 @@ const CLAUDE_KEYS: [&str; 4] = [
     "hasTrustDialogAccepted",
 ];
 
-/// The marks of `RUNS_LATER` in DIRS, of the harnesses' programs in their state dirs (a
+/// The marks of `runs_later` in DIRS, of the harnesses' programs in their state dirs (a
 /// symlinked `~/.claude/settings.json` gets 0 read-only bind of its own: a new file can take
 /// its place) and of the MCP servers in `~/.claude.json` now.
 pub(crate) fn snapshot(dirs: &[PathBuf]) -> Marks {
@@ -40,7 +40,7 @@ pub(crate) fn snapshot(dirs: &[PathBuf]) -> Marks {
         .map(|name| (home.join(name), 1));
     let mut marks: Marks = dirs
         .iter()
-        .flat_map(|dir| RUNS_LATER.map(|name| (dir.join(name), 3)))
+        .flat_map(|dir| runs_later(dir, &home).into_iter().map(|path| (path, 3)))
         .chain(harness_programs)
         .filter_map(|(path, depth)| Some((path.display().to_string(), stamp(&path, depth)?)))
         .collect();

@@ -211,7 +211,7 @@ impl App {
                 self.repository.repo_branch
             ),
             Ok(Target::Worktree { branch, .. }) => format!("existing worktree · branch {branch}"),
-            Ok(Target::InPlace) => format!("in place · {}", self.cfg.cwd.display()),
+            Ok(Target::InPlace) => format!("in $HOME · {}", tilde(crate::infra::config::home())),
             Ok(Target::Dir(directory)) => format!("in place · {directory} (dir of the Claude Code session)"),
             Err(_) if self.repository.wheres.get(self.repository.where_i) == Some(&Where::NewBranch) => {
                 format!("new branch {}/… (from the title)", self.cfg.prefix)
