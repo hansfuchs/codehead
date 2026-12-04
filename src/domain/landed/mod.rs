@@ -437,8 +437,8 @@ impl Co {
             bus::Git::Branch(branch) | bus::Git::Remote(branch) => {
                 base(branch) || self.branch.as_deref() == Some(branch)
             }
-            bus::Git::Worktree(name) if name.is_empty() => self.own == self.common,
-            bus::Git::Worktree(name) => {
+            bus::Git::Worktree(name) | bus::Git::Index(name) if name.is_empty() => self.own == self.common,
+            bus::Git::Worktree(name) | bus::Git::Index(name) => {
                 self.own.file_name().is_some_and(|own| own == name.as_str()) && self.own != self.common
             }
         }

@@ -32,8 +32,10 @@ pub(crate) enum Git {
     Branch(String),
     /// Remote branch NAME (`refs/remotes/<remote>/NAME`): a push, a fetch.
     Remote(String),
-    /// HEAD / index of the linked worktree NAME (`worktrees/NAME/`); "": the main checkout.
+    /// HEAD of the linked worktree NAME (`worktrees/NAME/`); "": the main checkout.
     Worktree(String),
+    /// The index of the linked worktree NAME; "": the main checkout. 0 ref moved: its files only.
+    Index(String),
     /// Anything else (packed-refs, `FETCH_HEAD`, info/exclude): every checkout of the repo.
     All,
 }

@@ -220,11 +220,24 @@ fn install(root: &std::path::Path) {
     }
 }
 
+/// The reads of 1 commit in wt0 alone (its index, its ref, its files: 1 to 4 batches, as the
+/// platform's file events split them).
+fn commit_reads(fixture: &mut LandedFixture) -> u64 {
+    let before = landed::batches();
+
+    commit(fixture, 3 + RUNS);
+    std::thread::sleep(Duration::from_millis(500));
+    wait_quiet();
+
+    landed::batches() - before
+}
+
 fn storm(fixture: &mut LandedFixture, topics: &crate::infra::bus::Topics) -> (Timing, usize, u64) {
+    let alone = commit_reads(fixture);
     let node_modules = fixture.root.join("wt1/node_modules");
     let storm = std::thread::spawn(move || install(&node_modules));
     let before = landed::batches();
-    let timing = commit(fixture, 3 + RUNS);
+    let timing = commit(fixture, 4 + RUNS);
 
     storm.join().unwrap();
     std::thread::sleep(Duration::from_millis(500));
@@ -233,11 +246,13 @@ fn storm(fixture: &mut LandedFixture, topics: &crate::infra::bus::Topics) -> (Ti
         .try_iter()
         .filter(|topic| matches!(topic, Topic::Work(path) if *path == worktree))
         .count();
-    let reads = landed::batches() - before;
+
+    // the storm's own reads: the ones over the commit's
+    let reads = (landed::batches() - before).saturating_sub(alone);
 
     eprintln!(
-        "{} install storm: wt1 topics, reads {work}, {reads} (1: the commit in wt0)",
-        if work == 0 && reads <= 2 { "ok  " } else { "SLOW" }
+        "{} install storm: wt1 topics, reads {work}, {reads} (over the {alone} of the commit)",
+        if work == 0 && reads <= 1 { "ok  " } else { "SLOW" }
     );
     eprintln!(
         "{} storm: commit → read start      max {:>7.2} ms",
@@ -256,7 +271,17 @@ pub(super) fn run() {
     let topics = crate::infra::bus::subscribe();
     let (idle_topics, idle_reads) = idle(&topics);
     let (storm, storm_work, storm_reads) = storm(&mut fixture, &topics);
+
+    // the worker and the watcher stay in the process: 0 record of this case left for the cases
+    // after it to read
+    for id in &fixture.ids {
+        let _ = store::delete(id);
+    }
+
     let _ = std::fs::remove_dir_all(&fixture.root);
+
+    std::thread::sleep(Duration::from_millis(500));
+    wait_quiet();
 
     within(timing.to_read < BUDGET && timing.to_screen < BUDGET, || {
         format!(
@@ -273,7 +298,7 @@ pub(super) fn run() {
 
     // a slow runner splits the storm's watcher batch: 1 read more, 0 topic of wt1 still
     assert_eq!(storm_work, 0, "storm: {storm_work} wt1 topics");
-    within(storm_reads <= 2, || format!("storm: {storm_reads} reads"));
+    within(storm_reads <= 1, || format!("storm: {storm_reads} reads"));
 
     within(storm.to_read < BUDGET && storm.to_screen < BUDGET, || {
         format!("storm: commit → label {:.2} ms to the read", ms(storm.to_read))

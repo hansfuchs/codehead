@@ -4,7 +4,9 @@
 
 use std::io::{Read, Write};
 use std::os::unix::process::CommandExt;
-use std::process::{Command, Stdio};
+use std::process::Command;
+
+use super::spawn::{self, Stream};
 use std::time::Duration;
 
 /// What a finished child left.
@@ -48,39 +50,48 @@ impl Finished {
 }
 
 /// COMMAND with INPUT on its stdin (None: 0 stdin), at most WAIT. Err: it did not start.
-pub(crate) fn run(mut command: Command, input: Option<&[u8]>, wait: Duration) -> Result<Finished, String> {
-    let mut child = command
-        .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .detached()
-        .spawn()
-        .map_err(|error| error.to_string())?;
+pub(crate) fn run(command: Command, input: Option<&[u8]>, wait: Duration) -> Result<Finished, String> {
+    let pipe = || std::io::pipe().map_err(|error| error.to_string());
+    let (out_reader, out_writer) = pipe()?;
+    let (err_reader, err_writer) = pipe()?;
+    let stdin = input.map(|_| pipe()).transpose()?;
+
+    let (stdin_stream, stdin_writer) = match stdin {
+        Some((reader, writer)) => (Stream::Fd(reader.into()), Some(writer)),
+        None => (Stream::Null, None),
+    };
+
+    let pid = spawn::spawn(
+        &command,
+        &[
+            stdin_stream,
+            Stream::Fd(out_writer.into()),
+            Stream::Fd(err_writer.into()),
+        ],
+    )?;
+
+    // fds a caller set on COMMAND close here: the child takes its streams from the pipes
+    drop(command);
 
     // a writer of its own: a child that writes a lot before it reads never blocks us
-    let feeder = input
-        .map(<[u8]>::to_vec)
-        .zip(child.stdin.take())
-        .map(|(bytes, mut stdin)| {
-            std::thread::spawn(move || {
-                let _ = stdin.write_all(&bytes);
-            })
-        });
+    let feeder = input.map(<[u8]>::to_vec).zip(stdin_writer).map(|(bytes, mut stdin)| {
+        std::thread::spawn(move || {
+            let _ = stdin.write_all(&bytes);
+        })
+    });
 
-    let stdout = child.stdout.take().map(drain);
-    let stderr = child.stderr.take().map(drain);
-    let status = wait_until(child, wait);
+    let stdout = drain(out_reader);
+    let stderr = drain(err_reader);
+    let status = wait_until(pid, wait);
 
     if let Some(feeder) = feeder {
         let _ = feeder.join();
     }
 
-    let joined = |reader: Option<std::thread::JoinHandle<Vec<u8>>>| reader.and_then(|reader| reader.join().ok());
-
     Ok(Finished {
         code: status.and_then(|status| status.code()),
-        stdout: joined(stdout).unwrap_or_default(),
-        stderr: joined(stderr).unwrap_or_default(),
+        stdout: stdout.join().unwrap_or_default(),
+        stderr: stderr.join().unwrap_or_default(),
         timed_out: status.is_none(),
     })
 }
@@ -89,39 +100,34 @@ pub(crate) fn run(mut command: Command, input: Option<&[u8]>, wait: Duration) ->
 /// (it reads to the end: a reader that stops early leaves the command with SIGPIPE), at most
 /// WAIT: (exit code, None when killed; timed out; what READ returned). Err: it did not start.
 pub(crate) fn run_lines<T: Send + 'static>(
-    mut command: Command,
+    command: Command,
     wait: Duration,
     read: impl FnOnce(std::io::PipeReader) -> T + Send + 'static,
 ) -> Result<(Option<i32>, bool, T), String> {
     let (reader, writer) = std::io::pipe().map_err(|error| error.to_string())?;
     let stderr = writer.try_clone().map_err(|error| error.to_string())?;
-    let child = command
-        .stdin(Stdio::null())
-        .stdout(writer)
-        .stderr(stderr)
-        .detached()
-        .spawn()
-        .map_err(|error| error.to_string())?;
 
-    // the pipe's write ends live in the child only: EOF once it and its children end
+    // the parent's copies of the write ends close after the spawn: EOF once the child and its
+    // children end
+    let pid = spawn::spawn(
+        &command,
+        &[Stream::Null, Stream::Fd(writer.into()), Stream::Fd(stderr.into())],
+    )?;
+
     drop(command);
-
     let lines = std::thread::spawn(move || read(reader));
-    let status = wait_until(child, wait);
+    let status = wait_until(pid, wait);
     let read = lines.join().map_err(|_| "the output reader failed".to_string())?;
 
     Ok((status.and_then(|status| status.code()), status.is_none(), read))
 }
 
-/// CHILD's end, at most WAIT (None: late). Then its group goes either way: what it left in the
-/// background (a dev server, `sleep &`) holds its pipes open.
-fn wait_until(mut child: std::process::Child, wait: Duration) -> Option<std::process::ExitStatus> {
-    let pid = child.id();
+fn wait_until(pid: u32, wait: Duration) -> Option<std::process::ExitStatus> {
     let (sender, receiver) = std::sync::mpsc::channel();
 
     // a waiter thread: the end is seen at once, 0 polling
     std::thread::spawn(move || {
-        let _ = sender.send(child.wait());
+        let _ = sender.send(spawn::wait(pid));
     });
 
     let status = receiver.recv_timeout(wait).ok().and_then(Result::ok);

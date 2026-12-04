@@ -109,7 +109,9 @@ impl Worker {
         let lands = LANDS.lock().ok().and_then(|lands| lands.clone()).unwrap_or_default();
 
         if let Ok(bytes) = serde_json::to_vec(&lands) {
-            let _ = crate::engine::write_atomic(&cache_path(), &bytes);
+            // a cache: the worker reads every state again at its start, 0 fsync (a full fsync on macOS
+            // holds every other write of the disk, the UI thread's too)
+            let _ = crate::engine::write_quick(&cache_path(), &bytes);
         }
     }
 }
@@ -528,6 +530,16 @@ fn collect_batch_changes(
                 reload_thread_record(full, ids, id, worker);
             }
             In::Bus(Topic::Thread(..)) => {}
+            // an index write (`git add`, an agent's `git status`): its files only, 0 ref moved
+            In::Bus(Topic::Git(common, part @ bus::Git::Index(_))) => {
+                dirty.extend(
+                    worker
+                        .cos
+                        .iter()
+                        .filter(|(_, co)| co.common == common && co.hit(&part))
+                        .map(|(dir, _)| dir.clone()),
+                );
+            }
             In::Bus(Topic::Git(common, part)) => {
                 mark_repo_checkouts_full(full, gits, common, &part, worker);
             }

@@ -52,7 +52,11 @@ fn classify_maps_paths_to_topics() {
     assert_eq!(watch.classify(Path::new("/r/.git/worktrees/wt/ORIG_HEAD")), Class::Drop);
     assert_eq!(
         watch.classify(Path::new("/r/.git/index")),
-        git(Git::Worktree(String::new()))
+        git(Git::Index(String::new()))
+    );
+    assert_eq!(
+        watch.classify(Path::new("/r/.git/worktrees/wt/index")),
+        git(Git::Index("wt".into()))
     );
     assert_eq!(watch.classify(Path::new("/r/.git/packed-refs")), git(Git::All));
     assert_eq!(watch.classify(Path::new("/r/.git/objects/ab/cdef")), Class::Drop);

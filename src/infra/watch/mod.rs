@@ -276,7 +276,11 @@ fn git_part(rel: &Path) -> Option<Git> {
     if let Some(rest) = text.strip_prefix("worktrees/") {
         let (name, file) = rest.split_once('/')?;
 
-        return matches!(file, "HEAD" | "index" | "MERGE_HEAD").then(|| Git::Worktree(name.to_string()));
+        return match file {
+            "HEAD" | "MERGE_HEAD" => Some(Git::Worktree(name.to_string())),
+            "index" => Some(Git::Index(name.to_string())),
+            _ => None,
+        };
     }
 
     if let Some(branch) = text.strip_prefix("refs/heads/") {
@@ -296,7 +300,8 @@ fn git_part(rel: &Path) -> Option<Git> {
     }
 
     match text.as_ref() {
-        "HEAD" | "index" | "MERGE_HEAD" => Some(Git::Worktree(String::new())),
+        "HEAD" | "MERGE_HEAD" => Some(Git::Worktree(String::new())),
+        "index" => Some(Git::Index(String::new())),
         // FETCH_HEAD: every fetch writes it; new remote refs come as events of their own
         "packed-refs" | "info/exclude" => Some(Git::All),
         // the dirs of refs: their files come as events of their own

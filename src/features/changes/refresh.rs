@@ -274,7 +274,7 @@ fn topic_hits_repository(
 ) -> bool {
     match &topic {
         Topic::Work(dir) => dir == top,
-        Topic::Git(repo, Git::Worktree(name)) => {
+        Topic::Git(repo, Git::Worktree(name) | Git::Index(name)) => {
             repo == common
                 && (if name.is_empty() {
                     own == common

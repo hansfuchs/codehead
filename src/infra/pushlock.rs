@@ -161,8 +161,26 @@ pub(crate) fn real_git() -> Option<PathBuf> {
 pub(crate) fn git_bin() -> PathBuf {
     static BIN: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
-    BIN.get_or_init(|| real_git().unwrap_or_else(|| PathBuf::from("git")))
+    BIN.get_or_init(|| real_git().map_or_else(|| PathBuf::from("git"), |git| direct(&git)))
         .clone()
+}
+
+/// The git binary that GIT runs: macOS's `/usr/bin/git` is an xcrun trampoline (10 ms per call
+/// more; the changes and landed reads run 10 and more per refresh). Its `--exec-path` holds the
+/// real one. GIT itself when that fails.
+fn direct(git: &Path) -> PathBuf {
+    let wait = std::time::Duration::from_secs(5);
+    let mut command = Command::new(git);
+
+    command.arg("--exec-path");
+
+    crate::infra::process::run(command, None, wait)
+        .and_then(|finished| finished.text("git", wait))
+        .ok()
+        .map(|exec| Path::new(exec.trim()).join("git"))
+        .and_then(|inner| inner.canonicalize().ok())
+        .filter(|inner| std::fs::metadata(inner).is_ok_and(|meta| meta.is_file()))
+        .unwrap_or_else(|| git.to_path_buf())
 }
 
 /// The 1st BIN on PATH that is no codehead shim (this one's or another codehead's).

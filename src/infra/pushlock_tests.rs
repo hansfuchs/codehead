@@ -68,3 +68,31 @@ fn freed(dir: &std::path::Path) -> bool {
         free
     })
 }
+
+/// A git that prints its exec path: the git in that dir runs (0 xcrun trampoline); a git
+/// without one: itself.
+#[test]
+fn the_git_binary_is_the_one_in_its_exec_path() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = crate::infra::fixture::temp_dir("direct-git");
+    let core = dir.join("core");
+
+    let script = |path: &Path, body: &str| {
+        std::fs::write(path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    };
+
+    std::fs::create_dir_all(&core).unwrap();
+    script(&dir.join("trampoline"), &format!("echo {}", core.display()));
+    script(&core.join("git"), "exit 0");
+    script(&dir.join("plain"), "exit 1");
+
+    let trampoline = direct(&dir.join("trampoline"));
+    let plain = direct(&dir.join("plain"));
+
+    assert_eq!(trampoline, core.join("git").canonicalize().unwrap());
+    assert_eq!(plain, dir.join("plain"));
+
+    let _ = std::fs::remove_dir_all(dir);
+}
