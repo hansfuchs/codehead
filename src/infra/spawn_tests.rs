@@ -17,14 +17,18 @@ fn output(command: Command) -> String {
 fn the_child_leads_a_session_without_a_terminal() {
     let mut command = Command::new("sh");
 
-    command.args(["-c", "ps -o pid=,pgid=,tty= -p $$"]);
+    // 0 `ps`: a setuid binary, refused in a sandbox
+    command.args(["-c", "if : < /dev/tty; then exit 9; fi; sleep 0.3"]);
+    let pid = spawn(&command, &[Stream::Null, Stream::Null, Stream::Null]).unwrap();
+    let raw = libc::pid_t::try_from(pid).unwrap();
 
-    let text = output(command);
-    let fields: Vec<&str> = text.split_whitespace().collect();
+    // SAFETY: getsid(2) and getpgid(2) on a child of this process; 0 memory is touched.
+    let (session, group) = unsafe { (libc::getsid(raw), libc::getpgid(raw)) };
+    let status = wait(pid).unwrap();
 
-    assert_eq!(fields.len(), 3, "{text}");
-    assert_eq!(fields[0], fields[1], "the child leads its group");
-    assert!(fields[2].starts_with('?'), "0 terminal: {text}");
+    assert_eq!(session, raw, "the child leads its session");
+    assert_eq!(group, raw, "the child leads its group");
+    assert_eq!(status.code(), Some(0), "0 terminal");
 }
 
 /// The command's env changes, its dir and its PATH (the child's, not this process's) apply.
