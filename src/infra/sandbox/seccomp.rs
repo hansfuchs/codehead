@@ -5,6 +5,7 @@
 //! `perf_event_open`, `kexec_*`, `pidfd_getfd`, `process_madvise`, and `socket(AF_VSOCK)` (the
 //! host side of a VM). A foreign architecture (32-bit calls on `x86_64`, x32) fails whole.
 
+use std::os::fd::{FromRawFd, OwnedFd};
 use std::os::unix::process::CommandExt;
 use std::process::Command;
 use std::sync::OnceLock;
@@ -141,6 +142,37 @@ pub(super) fn attach(command: &mut Command) {
             Ok(())
         });
     }
+}
+
+/// The filter for a COMMAND with `--seccomp FD` started by `posix_spawn` (0 `pre_exec` runs
+/// there): a memfd made here, FD in the child. Other commands: 0 fd.
+pub(super) fn inherited(command: &Command) -> std::io::Result<Vec<(OwnedFd, i32)>> {
+    use std::io::{Seek, Write};
+
+    let number = FD.to_string();
+    let args: Vec<&std::ffi::OsStr> = command.get_args().collect();
+    let filtered = args
+        .windows(2)
+        .any(|window| matches!(window, [flag, value] if *flag == "--seccomp" && *value == number.as_str()));
+
+    if !filtered {
+        return Ok(Vec::new());
+    }
+
+    // SAFETY: memfd_create(2) with a static name; the fd is owned at once.
+    let fd = unsafe { libc::memfd_create(c"codehead-seccomp".as_ptr(), libc::MFD_CLOEXEC) };
+
+    if fd < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+
+    // SAFETY: FD is a new open fd of this process, owned by 0 other value.
+    let mut file = std::fs::File::from(unsafe { OwnedFd::from_raw_fd(fd) });
+
+    file.write_all(program())?;
+    file.seek(std::io::SeekFrom::Start(0))?;
+
+    Ok(vec![(file.into(), FD)])
 }
 
 #[cfg(test)]

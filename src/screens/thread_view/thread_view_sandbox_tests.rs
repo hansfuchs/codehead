@@ -56,7 +56,7 @@ fn open_sandbox(view: &mut View) -> String {
 }
 
 fn toast(view: &View) -> String {
-    view.toast.as_ref().map(|(text, _)| text.clone()).unwrap_or_default()
+    view.toast.as_ref().map_or_default(|(text, _)| text.clone())
 }
 
 #[test]

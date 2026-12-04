@@ -86,7 +86,7 @@ impl Link {
 
     /// MESSAGE through the host: the server's answers. The session id it names is kept.
     fn send(&self, message: &Value) -> Result<Vec<Value>, String> {
-        let session = self.session.lock().map(|session| session.clone()).unwrap_or_default();
+        let session = self.session.lock().map_or_default(|session| session.clone());
         let command = json!({"op": "mcp", "server": self.server, "message": message, "session": session});
         let wait = Duration::from_secs(super::CALL_SECONDS + 30);
         let reply = crate::engine::client::send_within(&self.thread, &command, wait)?;

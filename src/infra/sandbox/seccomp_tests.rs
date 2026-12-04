@@ -75,3 +75,21 @@ fn attach_hands_the_filter_to_the_child_at_its_fd() {
 
     assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), program().len().to_string());
 }
+
+/// A start without `pre_exec` (`posix_spawn`): the filter of a `--seccomp FD` command reaches
+/// the child at `FD` too; another command gets 0 fd.
+#[test]
+fn a_spawned_child_gets_the_filter_at_its_fd() {
+    let mut command = Command::new("sh");
+
+    command.args(["-c", &format!("wc -c < /dev/fd/{FD}"), "--seccomp", &FD.to_string()]);
+
+    let plain = inherited(&Command::new("sh")).unwrap();
+    let done = crate::infra::process::run(command, None, std::time::Duration::from_secs(5)).unwrap();
+
+    assert!(plain.is_empty());
+    assert_eq!(
+        String::from_utf8_lossy(&done.stdout).trim(),
+        program().len().to_string()
+    );
+}

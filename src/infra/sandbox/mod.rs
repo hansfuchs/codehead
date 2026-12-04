@@ -268,6 +268,13 @@ pub(crate) fn status_of(tier: &Tier, unsandboxed: bool) -> Option<Status> {
     }
 }
 
+/// The fds a child of COMMAND (from `command`) needs beyond its streams, for a start without
+/// `pre_exec`: (fd here, its number in the child). Linux: a bwrap command's seccomp filter.
+#[cfg(target_os = "linux")]
+pub(crate) fn inherited(command: &Command) -> std::io::Result<Vec<(std::os::fd::OwnedFd, i32)>> {
+    seccomp::inherited(command)
+}
+
 /// The command that runs BIN under POLICY in BACKEND, in CWD (a container's workdir). EXE:
 /// codehead (the proxy bridge, the shims).
 pub(crate) fn command(backend: &Backend, policy: &Policy, bin: &str, cwd: &Path, exe: &Path) -> Command {

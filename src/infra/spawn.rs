@@ -21,7 +21,8 @@ pub(crate) enum Stream {
     Fd(OwnedFd),
 }
 
-/// COMMAND (its program, args, env changes, dir: 0 `env_clear`) as the leader of a new session
+/// COMMAND (its program, args, env changes, dir: 0 `env_clear`, 0 `pre_exec`: a sandbox fd comes
+/// from `sandbox::inherited`) as the leader of a new session
 /// and its process group, STREAMS on its stdin, stdout, stderr. Its pid.
 pub(crate) fn spawn(command: &Command, streams: &[Stream; 3]) -> Result<u32, String> {
     let env = environment(command);
@@ -35,6 +36,12 @@ pub(crate) fn spawn(command: &Command, streams: &[Stream; 3]) -> Result<u32, Str
         .map(|dir| c_string(dir.as_os_str()))
         .transpose()?;
     let null = c_string(OsStr::new("/dev/null"))?;
+
+    // a bwrap seccomp filter: Linux only
+    #[cfg(target_os = "linux")]
+    let inherited = super::sandbox::inherited(command).map_err(|error| error.to_string())?;
+    #[cfg(not(target_os = "linux"))]
+    let inherited: Vec<(OwnedFd, i32)> = Vec::new();
     let mut pid: libc::pid_t = 0;
 
     // SAFETY: attr and actions are initialized before use and destroyed after; every pointer
@@ -47,6 +54,10 @@ pub(crate) fn spawn(command: &Command, streams: &[Stream; 3]) -> Result<u32, Str
         libc::posix_spawn_file_actions_init(actions.as_mut_ptr());
         session_attributes(attr.as_mut_ptr());
         file_actions(actions.as_mut_ptr(), streams, dir.as_ref(), &null);
+
+        for (fd, target) in &inherited {
+            libc::posix_spawn_file_actions_adddup2(actions.as_mut_ptr(), fd.as_raw_fd(), *target);
+        }
 
         let code = libc::posix_spawn(
             &raw mut pid,
