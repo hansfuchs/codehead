@@ -14,7 +14,8 @@ pub(super) fn args(policy: &Policy) -> Vec<OsString> {
     args_on(policy, &mounts(&mountinfo), overlays())
 }
 
-/// Does this machine's bwrap take `--overlay-src` (0.10 on; Ubuntu 24.04 ships 0.9).
+/// Does this machine's bwrap take `--overlay-src` (0.10 on; Ubuntu 24.04 ships 0.9), and can its
+/// kernel mount an overlay.
 fn overlays() -> bool {
     static OVERLAYS: OnceLock<bool> = OnceLock::new();
 
@@ -23,11 +24,32 @@ fn overlays() -> bool {
             return false;
         };
 
-        Command::new(bwrap)
+        let takes = Command::new(bwrap)
             .arg("--version")
             .output()
-            .is_ok_and(|out| takes_overlays(&String::from_utf8_lossy(&out.stdout)))
+            .is_ok_and(|out| takes_overlays(&String::from_utf8_lossy(&out.stdout)));
+
+        takes && kernel_overlays()
     })
+}
+
+/// The running kernel has overlayfs built in, loaded, or as a module on disk. A kernel upgraded
+/// under a running system lost its own modules dir: every bwrap overlay then fails with ENODEV.
+fn kernel_overlays() -> bool {
+    let filesystems = std::fs::read_to_string("/proc/filesystems").unwrap_or_default();
+    let release = std::fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default();
+    let module = Path::new("/lib/modules")
+        .join(release.trim())
+        .join("kernel/fs/overlayfs");
+
+    lists_overlay(&filesystems) || module.is_dir()
+}
+
+/// FILESYSTEMS (`/proc/filesystems`) names overlay.
+fn lists_overlay(filesystems: &str) -> bool {
+    filesystems
+        .lines()
+        .any(|line| line.split_whitespace().last() == Some("overlay"))
 }
 
 /// VERSION (`bubblewrap 0.9.0`) is 0.10 or newer.

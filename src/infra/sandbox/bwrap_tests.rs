@@ -57,6 +57,13 @@ fn overlays_need_a_newer_bwrap_than_ubuntu_24_ships() {
     assert!(!takes_overlays(""));
 }
 
+#[test]
+fn overlays_need_overlay_in_the_kernel_filesystems() {
+    assert!(lists_overlay("nodev\tsysfs\nnodev\toverlay\n\tbtrfs\n"));
+    assert!(!lists_overlay("nodev\tsysfs\n\tbtrfs\n"));
+    assert!(!lists_overlay(""));
+}
+
 /// A bwrap without overlays: a layer becomes a plain write, never an option it refuses.
 #[test]
 fn a_layer_without_overlays_is_a_plain_write() {
