@@ -170,6 +170,26 @@ fn checkouts_join_once() {
     );
 }
 
+/// A thread in $HOME (0 git): a repo below it is never "its own file", the edit adds the repo.
+#[test]
+fn a_work_dir_without_git_covers_0_files() {
+    let root = std::env::temp_dir().join(format!("codehead-covers-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let repo = root.join("projects/app");
+
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    std::fs::create_dir_all(repo.join("src")).unwrap();
+
+    assert!(!covers(&root, &repo.join("src/a.rs")), "the work dir has 0 git");
+    assert!(covers(&repo, &repo.join("src/a.rs")), "the repo's own file");
+    assert!(
+        covers(&repo.join("src"), &repo.join("src/a.rs")),
+        "a work dir inside a repo"
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[test]
 fn a_worktree_inside_a_checkout_counts_as_its_own() {
     let root = std::env::temp_dir().join(format!("codehead-nested-{}", std::process::id()));

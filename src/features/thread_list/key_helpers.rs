@@ -102,6 +102,9 @@ fn list_key_thread_list(state: &mut ThreadList, key: KeyEvent) -> Out {
         }
         KeyCode::Char('a') if !ctrl => return state.run(Act::Archive),
         KeyCode::Char('u') if !ctrl => return state.run(Act::Unarchive),
+        KeyCode::Char('o') if !ctrl => return state.run(Act::MarkOpen),
+        KeyCode::Char('s') if !ctrl => return state.run(Act::MarkShipped),
+        KeyCode::Char('x') if !ctrl => return state.run(Act::Unmark),
         KeyCode::Char('e') if !ctrl => return state.run(Act::Edit),
         KeyCode::Char('d') if !ctrl => return state.run(Act::Delete),
         KeyCode::Esc if !state.filter.text().is_empty() => {

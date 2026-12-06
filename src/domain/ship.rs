@@ -212,6 +212,7 @@ fn stage_split(dir: &Path, id: &str, since: u64, scope: Scope) -> Result<(usize,
         let message = draft(dir, &group.id, since)?;
 
         crate::domain::changes::commit(dir, &message)?;
+        crate::domain::landed::own_commit(&group.id, dir);
         let title = store::load(&group.id).map_or_else(|| group.id.clone(), |thread| thread.title);
         let subject = message.lines().next().unwrap_or_default();
 

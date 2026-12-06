@@ -27,3 +27,35 @@ fn repo_and_is_tokens_narrow_the_cards() {
     assert_eq!(filter(&cards, "repo:payd is:working"), vec![0]);
     assert_eq!(filter(&cards, "repo:site fix"), vec![2]);
 }
+
+/// The owner's mark wins over the landed state and the agents' reports: shipped by hand, open by
+/// hand, never stale.
+#[test]
+fn the_owners_mark_wins_over_the_derived_status() {
+    use crate::domain::landed::Land;
+    use crate::engine::store::{Mark, MarkState};
+    let now = 100 * 24 * 3600 * 1000;
+    let mark = |state| Some(Mark { state, at: 1 });
+    let landed = Card {
+        land: Some(Land::Landed),
+        mark: mark(MarkState::Open),
+        ..card("landed", "/x/payd", false)
+    };
+    let dirty = Card {
+        land: Some(Land::Dirty(3)),
+        mark: mark(MarkState::Shipped),
+        ..card("dirty", "/x/payd", false)
+    };
+    let idle = Card {
+        land: Some(Land::Main),
+        ..card("idle", "/x/payd", false)
+    };
+    let kept = Card {
+        mark: mark(MarkState::Open),
+        ..idle.clone()
+    };
+
+    assert!(!landed.shipped() && dirty.shipped());
+    assert!(idle.stale(now) && !kept.stale(now));
+    assert_eq!(filter(&[landed, dirty, idle, kept], "is:shipped"), vec![1]);
+}

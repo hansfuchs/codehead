@@ -267,6 +267,21 @@ pub(crate) fn unarchive(id: &str) -> Result<String, String> {
         None => Ok("unarchived".into()),
     }
 }
+/// The owner's status of thread ID: STATE by hand, None: the derived one again. Ok: what changed.
+pub(crate) fn mark(id: &str, state: Option<store::MarkState>) -> Result<String, String> {
+    let at = crate::engine::now_ms();
+
+    store::update(id, |record| {
+        record.owner_choices.mark = state.map(|state| store::Mark { state, at });
+    })?;
+
+    Ok(match state {
+        Some(store::MarkState::Open) => "marked open".into(),
+        Some(store::MarkState::Shipped) => "marked shipped".into(),
+        None => "mark removed".into(),
+    })
+}
+
 /// Save edit E of thread ID. A live host: agents that leave / join go through it (their
 /// sessions stop / start); else thread.json only. Another repo picked: the thread moves to a
 /// new worktree of it first (`move_thread`; refused: 0 change saved). Ok: what changed.

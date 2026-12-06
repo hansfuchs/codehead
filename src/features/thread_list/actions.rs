@@ -1,4 +1,5 @@
 use super::{Act, Card, Form, Instant, Out, PathBuf, Pending, ThreadList};
+use crate::engine::store::{Mark, MarkState};
 
 impl ThreadList {
     /// The actions on the targets.
@@ -36,18 +37,7 @@ impl ThreadList {
         });
 
         self.job_state.job = Some(rx);
-        self.job_state.status = Some((
-            format!(
-                "{}…",
-                match act {
-                    Act::Archive => "archiving",
-                    Act::Unarchive => "unarchiving",
-                    _ => "deleting",
-                }
-            ),
-            false,
-            Instant::now(),
-        ));
+        self.job_state.status = Some((format!("{}…", act.at_work()), false, Instant::now()));
     }
     pub(super) fn edit(&mut self, id: String, edit: crate::domain::threads::Edit) {
         edit_thread_list(self, id, edit);
@@ -94,6 +84,17 @@ fn run_act_unarchive(targets: &[Card], thread_list: &mut ThreadList) -> Out {
     Out::None
 }
 
+fn run_act_mark(act: Act, targets: &[Card], thread_list: &mut ThreadList) -> Out {
+    let ids = targets
+        .iter()
+        .filter(|card| act.marks(card))
+        .map(|card| card.id.clone())
+        .collect();
+
+    start(act, ids, thread_list);
+    Out::None
+}
+
 fn run_act_edit(targets: &[Card], thread_list: &mut ThreadList) -> Out {
     thread_list.form = Form::open(&targets[0].id, &thread_list.cards, &thread_list.roster);
 
@@ -104,23 +105,98 @@ fn run_act_edit(targets: &[Card], thread_list: &mut ThreadList) -> Out {
     Out::None
 }
 
-/// ACT on IDS, off the UI thread (tests: at once).
-fn start(act: Act, ids: Vec<String>, thread_list: &mut ThreadList) {
-    thread_list.sel.clear();
+impl Act {
+    /// A mark action: it sets `mark_state` (unmark: None).
+    fn marking(self) -> bool {
+        matches!(self, Act::MarkOpen | Act::MarkShipped | Act::Unmark)
+    }
 
-    for id in &ids {
+    fn mark_state(self) -> Option<MarkState> {
+        match self {
+            Act::MarkOpen => Some(MarkState::Open),
+            Act::MarkShipped => Some(MarkState::Shipped),
+            _ => None,
+        }
+    }
+
+    /// The job's status while it runs.
+    fn at_work(self) -> &'static str {
+        match self {
+            Act::Archive => "archiving",
+            Act::Unarchive => "unarchiving",
+            Act::MarkOpen | Act::MarkShipped | Act::Unmark => "marking",
+            _ => "deleting",
+        }
+    }
+
+    /// The job's result on several threads: `3 threads <done>`.
+    fn done(self) -> &'static str {
+        match self {
+            Act::Archive => "archived",
+            Act::Unarchive => "unarchived",
+            Act::MarkOpen => "marked open",
+            Act::MarkShipped => "marked shipped",
+            Act::Unmark => "unmarked",
+            _ => "deleted",
+        }
+    }
+
+    /// CARD is a target of the mark action: not archived, and the action changes its section
+    /// or its mark.
+    fn marks(self, card: &Card) -> bool {
+        if card.archived() {
+            return false;
+        }
+
+        match self {
+            Act::MarkOpen => ThreadList::section(card) != 0,
+            Act::MarkShipped => !card.agents.busy && ThreadList::section(card) != 2,
+            Act::Unmark => card.mark.is_some(),
+            _ => false,
+        }
+    }
+
+    fn run_on(self, id: &str) -> Result<String, String> {
+        match self {
+            Act::MarkOpen | Act::MarkShipped | Act::Unmark => crate::domain::threads::mark(id, self.mark_state()),
+            Act::Archive => crate::domain::threads::archive(id),
+            Act::Unarchive => crate::domain::threads::unarchive(id),
+            Act::Delete => delete(id),
+            _ => Ok(String::new()),
+        }
+    }
+}
+
+/// The cards as the job on IDS leaves them, on screen before its end: moved (archive, unarchive,
+/// delete: over every read until the job's end), marked.
+fn show_at_once(act: Act, ids: &[String], thread_list: &mut ThreadList) {
+    let mut cards = thread_list.cards.clone();
+
+    if act.marking() {
+        let at = crate::engine::now_ms();
+
+        for card in cards.iter_mut().filter(|card| ids.contains(&card.id)) {
+            card.mark = act.mark_state().map(|state| Mark { state, at });
+        }
+    } else {
         let to = match act {
             Act::Archive => Some("archived".to_string()),
             Act::Unarchive => Some("open".to_string()),
             _ => None,
         };
 
-        thread_list.job_state.moved.insert(id.clone(), to);
+        for id in ids {
+            thread_list.job_state.moved.insert(id.clone(), to.clone());
+        }
     }
 
-    let cards = thread_list.cards.clone();
-
     thread_list.set_cards(cards);
+}
+
+/// ACT on IDS, off the UI thread (tests: at once).
+fn start(act: Act, ids: Vec<String>, thread_list: &mut ThreadList) {
+    thread_list.sel.clear();
+    show_at_once(act, &ids, thread_list);
 
     // the next list (menu closed, opened again) starts from the moved cards too
     crate::infra::background::save("cards", &thread_list.cards);
@@ -130,24 +206,13 @@ fn start(act: Act, ids: Vec<String>, thread_list: &mut ThreadList) {
         let mut errs = Vec::new();
 
         for id in &ids {
-            let result = match act {
-                Act::Archive => crate::domain::threads::archive(id),
-                Act::Unarchive => crate::domain::threads::unarchive(id),
-                Act::Delete => delete(id),
-                _ => Ok(String::new()),
-            };
-
-            match result {
+            match act.run_on(id) {
                 Ok(message) => ok.push(message),
                 Err(error) => errs.push(error),
             }
         }
 
-        let verb = match act {
-            Act::Archive => "archived",
-            Act::Unarchive => "unarchived",
-            _ => "deleted",
-        };
+        let verb = act.done();
 
         match (ok.len(), errs.first()) {
             (1, None) if ids.len() == 1 => (ok[0].clone(), false),
@@ -172,6 +237,7 @@ fn run_thread_list(state: &mut ThreadList, act: Act) -> Out {
         Act::Open => Out::Open(Box::new(targets[0].clone())),
         Act::Edit => run_act_edit(&targets, state),
         Act::Unarchive => run_act_unarchive(&targets, state),
+        Act::MarkOpen | Act::MarkShipped | Act::Unmark => run_act_mark(act, &targets, state),
         Act::Archive => {
             let ids = targets
                 .iter()
@@ -213,6 +279,12 @@ fn acts_thread_list(state: &ThreadList) -> Vec<Act> {
         acts.push(Act::Unarchive);
     }
 
+    acts.extend(
+        [Act::MarkOpen, Act::MarkShipped, Act::Unmark]
+            .into_iter()
+            .filter(|act| targets.iter().any(|card| act.marks(card))),
+    );
+
     if targets.len() == 1 {
         acts.push(Act::Edit);
     }
@@ -244,3 +316,7 @@ fn edit_thread_list(state: &mut ThreadList, id: String, edit: crate::domain::thr
     state.job_state.job = Some(rx);
     state.job_state.status = Some(("saving…".into(), false, Instant::now()));
 }
+
+#[cfg(test)]
+#[path = "thread_list_marks_tests.rs"]
+mod tests;

@@ -75,28 +75,35 @@ pub(crate) fn repo_root(path: &Path) -> Option<PathBuf> {
 fn resolve_git_directory(dir: &Path, gitdir: PathBuf) -> PathBuf {
     if gitdir.is_relative() { dir.join(gitdir) } else { gitdir }
 }
-/// Repo of a thread: the owner's pick, else its project dir's, else its worktree's.
+/// Repo of a thread: the owner's pick, else its project dir's, else its worktree's, else the
+/// 1st repo its agents edited in (a thread in a dir without git, `engine::checkouts`).
 pub(crate) fn repo_of_thread(thread: &Thread) -> Option<PathBuf> {
     picked_or_found(
         thread.repo.as_deref(),
-        [thread.dir.as_deref(), thread.worktree.as_deref()],
+        [thread.dir.as_deref(), thread.worktree.as_deref()]
+            .into_iter()
+            .flatten()
+            .chain(thread.checkouts.iter().map(String::as_str)),
     )
 }
 /// `repo_of_thread` of a thread record.
 pub(crate) fn repo_of_thread_store(thread: &store::Thread) -> Option<PathBuf> {
     picked_or_found(
         thread.repo.as_deref(),
-        [Some(thread.dir.as_str()), thread.worktree.as_deref()],
+        [Some(thread.dir.as_str()), thread.worktree.as_deref()]
+            .into_iter()
+            .flatten()
+            .chain(thread.checkouts.iter().map(|checkout| checkout.dir.as_str())),
     )
 }
 
 /// The owner's PICK, else the repo of the 1st of DIRS in one.
-fn picked_or_found(pick: Option<&str>, dirs: [Option<&str>; 2]) -> Option<PathBuf> {
+fn picked_or_found<'a>(pick: Option<&str>, dirs: impl IntoIterator<Item = &'a str>) -> Option<PathBuf> {
     if let Some(repo) = pick.filter(|repo| !repo.is_empty()) {
         return Some(PathBuf::from(repo));
     }
 
-    dirs.into_iter().flatten().find_map(|path| repo_root(Path::new(path)))
+    dirs.into_iter().find_map(|path| repo_root(Path::new(path)))
 }
 pub(crate) fn real(path: &str) -> String {
     std::fs::canonicalize(path).map_or_else(|_| path.to_string(), |resolved| resolved.to_string_lossy().into_owned())

@@ -18,30 +18,45 @@ fn files(paths: &[&str]) -> BTreeSet<String> {
     paths.iter().copied().map(String::from).collect()
 }
 
-fn on_main(own: Option<&BTreeSet<String>>) -> MainThread<'_> {
+fn on_main<'a>(own: Option<&'a BTreeSet<String>>, commits: &'a [String]) -> MainThread<'a> {
     MainThread {
         created: 100 * MINUTE,
         activity: 110 * MINUTE,
         own,
+        commits,
     }
 }
 
-/// A thread on main with 0 record of its files: landed after a commit since its start, with 0
-/// uncommitted file of its time.
+fn commit(oid: &str, at: u64, paths: &[&str]) -> Commit {
+    Commit {
+        at,
+        oid: oid.into(),
+        files: paths.iter().copied().map(String::from).collect(),
+    }
+}
+
+/// A thread whose files are unknown: the commit of another thread or of the owner never lands
+/// it; its own commit (codehead made it) does.
 #[test]
-fn a_thread_without_a_record_lands_with_a_commit_after_its_start() {
-    let none = || panic!("0 record: 0 read of the committed files");
-    let thread = on_main(None);
+fn a_thread_with_unknown_files_lands_only_with_its_own_commit() {
+    let none = || panic!("0 own commit: 0 read of the commits");
+    let own_commits = ["c1".to_string()];
+    let theirs = vec![commit("c9", 120 * MINUTE, &["a.rs"])];
+    let mine = vec![commit("c1", 115 * MINUTE, &["a.rs"]), commit("c9", 120 * MINUTE, &[])];
 
-    let before_a_commit = read(90 * MINUTE, &[]).land(&thread, none);
-    let own_file_open = read(120 * MINUTE, &[("a.rs", 105 * MINUTE)]).land(&thread, none);
-    let committed = read(120 * MINUTE, &[]).land(&thread, none);
-    let later_file_open = read(120 * MINUTE, &[("a.rs", 90 * MINUTE), ("b.rs", 130 * MINUTE)]).land(&thread, none);
+    let foreign_commit = read(120 * MINUTE, &[]).land(&on_main(None, &[]), none);
+    let own_file_open = read(120 * MINUTE, &[("a.rs", 105 * MINUTE)]).land(&on_main(None, &own_commits), none);
+    let other_head = read(120 * MINUTE, &[]).land(&on_main(None, &own_commits), || theirs.clone());
+    let committed = read(120 * MINUTE, &[]).land(&on_main(None, &own_commits), || mine.clone());
 
-    assert_eq!(before_a_commit, Land::Main, "0 commit since its start");
-    assert_eq!(own_file_open, Land::Main, "a file of its time is uncommitted");
-    assert_eq!(committed, Land::Landed);
-    assert_eq!(later_file_open, Land::Landed, "files changed before / after its time");
+    assert_eq!(
+        foreign_commit,
+        (Land::Main, 0),
+        "a commit since its start says 0 about its work"
+    );
+    assert_eq!(own_file_open, (Land::Main, 0), "a file of its time is uncommitted");
+    assert_eq!(other_head, (Land::Main, 0), "its commit is not on HEAD");
+    assert_eq!(committed, (Land::Landed, 115 * MINUTE));
 }
 
 /// A thread that changed 0 files: 0 code, though another thread committed since its start.
@@ -49,17 +64,19 @@ fn a_thread_without_a_record_lands_with_a_commit_after_its_start() {
 fn a_thread_with_0_edits_never_lands_on_a_commit_of_another_thread() {
     let own = files(&[]);
 
-    let land = read(120 * MINUTE, &[]).land(&on_main(Some(&own)), || files(&["b.rs"]).into_iter().collect());
+    let land = read(120 * MINUTE, &[]).land(&on_main(Some(&own), &[]), || {
+        vec![commit("c9", 120 * MINUTE, &["b.rs"])]
+    });
 
-    assert_eq!(land, Land::NoCode);
+    assert_eq!(land, (Land::NoCode, 0));
 }
 
-/// A thread with a record: its own files decide, never the time of a file.
+/// A thread with known files: they decide, never the time of a file. Landed at its last commit.
 #[test]
-fn a_thread_with_a_record_lands_when_its_files_are_committed() {
+fn a_thread_with_known_files_lands_when_they_are_committed() {
     let own = files(&["a.rs"]);
-    let thread = on_main(Some(&own));
-    let committed = |paths: &[&str]| files(paths).into_iter().collect::<HashSet<String>>();
+    let thread = on_main(Some(&own), &[]);
+    let committed = |paths: &[&str]| vec![commit("c1", 112 * MINUTE, paths), commit("c2", 118 * MINUTE, paths)];
 
     let own_file_open = read(120 * MINUTE, &[("a.rs", 200 * MINUTE)]).land(&thread, || committed(&["a.rs"]));
     let other_file_open = read(120 * MINUTE, &[("b.rs", 105 * MINUTE)]).land(&thread, || committed(&["a.rs"]));
@@ -68,16 +85,24 @@ fn a_thread_with_a_record_lands_when_its_files_are_committed() {
 
     assert_eq!(
         own_file_open,
-        Land::Main,
+        (Land::Main, 0),
         "its file changed again after its time: still open"
     );
-    assert_eq!(other_file_open, Land::Landed, "a file of another thread is open");
-    assert_eq!(other_commit, Land::NoCode, "its file back as it was, 0 commit of it");
-    assert_eq!(before_a_commit, Land::Main);
+    assert_eq!(
+        other_file_open,
+        (Land::Landed, 118 * MINUTE),
+        "a file of another thread is open"
+    );
+    assert_eq!(
+        other_commit,
+        (Land::NoCode, 0),
+        "its file back as it was, 0 commit of it"
+    );
+    assert_eq!(before_a_commit, (Land::Main, 0));
 }
 
 #[test]
-fn committed_since_lists_the_files_of_the_later_commits() {
+fn committed_since_lists_the_later_commits_with_their_files() {
     let dir = std::env::temp_dir().join(format!("codehead-landed-main-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
 
@@ -89,9 +114,12 @@ fn committed_since_lists_the_files_of_the_later_commits() {
          && mkdir src && echo b > 'src/new file.rs' && git add -A && GIT_COMMITTER_DATE='1000005000 +0000' git commit -qm new",
     );
 
-    let files = committed_since(&dir, 1_000_003_000_000);
+    let commits = committed_since(&dir, 1_000_003_000_000);
 
-    assert_eq!(files, HashSet::from(["src/new file.rs".to_string()]));
+    assert_eq!(commits.len(), 1, "{commits:?}");
+    assert_eq!(commits[0].at, 1_000_005_000_000);
+    assert_eq!(commits[0].oid.len(), 40);
+    assert_eq!(commits[0].files, HashSet::from(["src/new file.rs".to_string()]));
 
     let _ = std::fs::remove_dir_all(dir);
 }

@@ -55,9 +55,15 @@ pub(crate) struct Thread {
     /// The owner's repo pick (`store::Thread::repo`): wins over DIR / WORKTREE.
     #[serde(default)]
     pub repo: Option<String>,
+    /// The dirs of the checkouts its agents' edits added (`store::Thread::checkouts`).
+    #[serde(default)]
+    pub checkouts: Vec<String>,
     /// Projects (`store::Thread::projects`).
     #[serde(default)]
     pub projects: Vec<String>,
+    /// The owner's status (`store::OwnerChoices::mark`).
+    #[serde(default)]
+    pub mark: Option<store::Mark>,
 }
 
 /// From the tail of thread ID's log: an open question, the last error (a turn that ended in
@@ -292,6 +298,8 @@ fn scan_thread(
         updated: thread.updated / 1000,
         repo: thread.repo.clone(),
         projects: thread.projects.clone(),
+        mark: thread.owner_choices.mark,
+        checkouts: thread.checkouts.iter().map(|checkout| checkout.dir.clone()).collect(),
         worktree: thread.worktree.clone(),
         branch: thread.branch.clone(),
         dir: Some(thread.dir.clone()),

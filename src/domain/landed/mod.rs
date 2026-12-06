@@ -3,14 +3,17 @@
 //! open threads and shipped threads in 2 sections; shipped ones are ready to archive.
 //!
 //! 1 state per checkout, the worst wins. A checkout on the default branch (main / master): 0
-//! branch tells landed work from open work. A thread there landed when a commit came after its
-//! start and 0 file that changed in its time is uncommitted (`landed_main`); until then on main
-//! (the owner archives it, or stale after 3 idle days). A dir without git: 0 code. A branch landed when its content is
+//! branch tells landed work from open work. A thread there landed when its own files (the edits
+//! record, else its log) are in a commit since its start, or codehead committed for it
+//! (`landed_main`); a new turn of an agent after that without a done report: on main again.
+//! Until then on main (the owner archives it, or stale after 3 idle days). A dir without git: 0 code. A branch landed when its content is
 //! in `origin/<default>` or the local `<default>` (a local merge): ancestor, same patches
 //! (`git cherry`: rebase merges), or a merge that changes 0 (`git merge-tree`: squash merges).
 //! A new branch (0 commit since its creation) counts as 0 code too. 0 code: shipped only when
 //! every agent reported done; until then a plain thread (a new thread has 0 changes yet).
 //! 0 code, agents not done, idle 3 days: stale (the owner decides); idle 30 days: archived.
+//! The owner's mark (`store::Mark`: open / shipped by hand) wins over all of it on the cards:
+//! 0 stale, 0 auto-archive. The states here stay what git says (commit, push, ship read them).
 //!
 //! Event driven, 0 pass: a worker reads every thread once at the start (the disk cache is on
 //! screen meanwhile), then only what a bus topic names: a work tree edit → `git status` of that
@@ -458,8 +461,10 @@ struct Worker {
     fetching: Arc<Mutex<HashSet<PathBuf>>>,
     /// The next auto-archive check.
     archive_at: Instant,
-    /// Thread on main → HEAD's id at the read, the files of the commits since its start.
-    committed: std::cell::RefCell<HashMap<String, (String, HashSet<String>)>>,
+    /// Thread on main → HEAD's id at the read, the commits since its start.
+    committed: std::cell::RefCell<HashMap<String, (String, Vec<landed_main::Commit>)>>,
+    /// Thread on main → what its log says (its files, its last turn).
+    logs: std::cell::RefCell<landed_log::Logs>,
 }
 
 /// The 1st auto-archive check after the start: notify's 1st pass has the done notes.
@@ -475,4 +480,9 @@ pub(crate) use landed_repository::*;
 mod landed_main;
 use landed_main::{MainRead, MainThread};
 
+mod landed_commits;
+pub(crate) use landed_commits::own_commit;
+
+mod landed_log;
+mod landed_plain;
 mod landed_worker;

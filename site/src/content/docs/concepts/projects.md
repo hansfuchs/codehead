@@ -74,6 +74,21 @@ The filter takes words too:
 | `repo:acme` | in a repo whose dir name starts with `acme` |
 | `is:working` | whose state starts so: `working`, `blocked` (a question waits), `unread`, `draft`, `archived`, `shipped` |
 
+The **status** row sorts the active threads: `open`, `stale`, `shipped`. codehead reads the status
+from git and the agents' reports. Where it is wrong, set it by hand: `ctrl+.` on the thread →
+`mark open` (stays open, 0 auto-archive), `mark shipped` (until its agents work again) or
+`unmark` (the read status again). The threads tab also takes the keys `o`, `s`, `x`.
+
+A thread on the default branch is `shipped` when its work is committed:
+
+- its files are known (the edits record, else the edit tool calls in its log) and 0 of them is dirty
+  after a commit that holds them, or
+- codehead made a commit for it (changes view, ship): the commit id is in the thread's record.
+
+A thread with 0 known files never ships on a commit of another thread. An agent turn after the
+commit, with 0 `done` report since, opens the thread again. A thread whose work dir is not a repo
+takes the repo of the files its agents edit.
+
 ## Names
 
 The agents name the thread after its work with the `thread` tool (op title): after the 1st

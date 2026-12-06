@@ -6,6 +6,9 @@ impl Act {
             Act::Open => "enter",
             Act::Archive => "a",
             Act::Unarchive => "u",
+            Act::MarkOpen => "o",
+            Act::MarkShipped => "s",
+            Act::Unmark => "x",
             Act::Edit => "e",
             Act::Delete => "d",
         }

@@ -39,6 +39,9 @@ pub(crate) struct Card {
     /// ends them. 0 while an agent runs (its own processes count there).
     #[serde(default)]
     pub leftover: usize,
+    /// The owner's status, while it counts (`store::Mark::holds`): it wins over LAND.
+    #[serde(default)]
+    pub mark: Option<crate::engine::store::Mark>,
 }
 
 /// Where a card sits in its chain (`domain::lineage`).
@@ -61,9 +64,13 @@ impl Card {
 
     /// 0 work left to land: the branch landed / abandoned, or 0 code and every agent done (a new
     /// thread has 0 code too: not shipped; a step to review: not yet). Landed work stays shipped
-    /// with a step to review: 0 step waits on work that is in the base.
+    /// with a step to review: 0 step waits on work that is in the base. The owner's mark wins.
     pub(crate) fn shipped(&self) -> bool {
         use crate::domain::landed::Land;
+
+        if let Some(mark) = self.mark {
+            return mark.state == crate::engine::store::MarkState::Shipped;
+        }
 
         match &self.land {
             Some(Land::Landed | Land::Abandoned(_)) => true,
@@ -72,9 +79,11 @@ impl Card {
         }
     }
 
-    /// 0 code, agents not done, idle 3 days at NOW (unix ms): the owner decides.
+    /// 0 code, agents not done, idle 3 days at NOW (unix ms): the owner decides. A marked thread:
+    /// the owner decided.
     pub(crate) fn stale(&self, now: u64) -> bool {
-        crate::domain::landed::stale(self.land.as_ref(), self.completion.done, self.activity, now)
+        self.mark.is_none()
+            && crate::domain::landed::stale(self.land.as_ref(), self.completion.done, self.activity, now)
     }
 }
 
@@ -247,6 +256,7 @@ pub(crate) fn load() -> Vec<Card> {
 
             Card {
                 leftover: leftover_of(&thread, &processes),
+                mark: thread.mark.filter(|mark| mark.holds(last)),
                 repo: crate::domain::threads::repo_of_thread(&thread),
                 agents: crate::domain::thread_card::AgentActivity {
                     busy: thread.busy,
@@ -261,10 +271,7 @@ pub(crate) fn load() -> Vec<Card> {
                 branch: thread.branch.clone().unwrap_or_default(),
                 draft: has_draft(&thread.id),
                 land: crate::domain::landed::of(&thread.id),
-                completion: crate::domain::thread_card::Completion {
-                    done: crate::domain::notifications::reported_done(&thread.id),
-                    review: crate::domain::notifications::reported_review(&thread.id),
-                },
+                completion: completion_of(&thread.id),
 
                 worktree: thread
                     .worktree
@@ -290,6 +297,14 @@ pub(crate) fn load() -> Vec<Card> {
     cards.sort_by_key(|card| std::cmp::Reverse(card.activity));
 
     cards
+}
+
+/// What the agents of thread ID reported last (the notes of the last pass).
+fn completion_of(id: &str) -> Completion {
+    Completion {
+        done: crate::domain::notifications::reported_done(id),
+        review: crate::domain::notifications::reported_review(id),
+    }
 }
 
 /// THREAD's processes in PROCESSES (`process::per_thread`) while 0 agent of it runs.

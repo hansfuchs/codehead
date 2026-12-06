@@ -89,8 +89,17 @@ fn start_op_view(view: &mut View, op: Op) -> Act {
         crate::domain::landed::expect(&view.id, line);
     }
 
+    let id = view.id.clone();
+
     std::thread::spawn(move || {
-        let _ = tx.send(run_op(&dir, &op));
+        let result = run_op(&dir, &op);
+
+        // the thread's own commit: its work landed with it, whatever its files
+        if result.is_ok() && matches!(op, Op::Commit(_)) {
+            crate::domain::landed::own_commit(&id, &dir);
+        }
+
+        let _ = tx.send(result);
     });
 
     view.operation_state.op = Some(rx);

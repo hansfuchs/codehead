@@ -1,8 +1,9 @@
-//! A thread on the default branch: 0 branch tells its work from the base. With a record of the
-//! files its agents changed (`engine::edits::own_paths`): 0 file → 0 code; 1 of them
-//! uncommitted → on main; all committed, 1 in a commit since its start → landed; all back as
-//! they were → 0 code. 0 record (edits off, an older thread): its work is in the base when a
-//! commit came after its start and 0 file that changed in its time is uncommitted.
+//! A thread on the default branch: 0 branch tells its work from the base. Its own files (the
+//! record `engine::edits::own_paths`, else the edit tools of its log) and its own commits (the
+//! ones codehead made for it) decide: 0 file, 0 commit → 0 code; 1 file uncommitted → on main;
+//! all committed, 1 in a commit since its start (or 1 own commit) → landed; all back as they
+//! were → 0 code. Its files unknown (only shell commands wrote): landed only with an own commit,
+//! never on the commit of another thread or of the owner.
 
 use std::collections::{BTreeSet, HashSet};
 
@@ -22,13 +23,25 @@ pub(super) struct MainRead {
     pub dirty: Vec<(String, u64)>,
 }
 
+/// A commit on HEAD since a thread's start.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Commit {
+    /// Commit time, unix ms.
+    pub at: u64,
+    pub oid: String,
+    /// Its files, from the top dir.
+    pub files: HashSet<String>,
+}
+
 /// A thread on a checkout on the default branch.
 pub(super) struct MainThread<'a> {
     /// Start, last activity: unix ms.
     pub created: u64,
     pub activity: u64,
-    /// The files its agents changed (None: 0 record).
+    /// The files its agents changed (None: unknown).
     pub own: Option<&'a BTreeSet<String>>,
+    /// The commits codehead made for it (ids).
+    pub commits: &'a [String],
 }
 
 impl MainRead {
@@ -43,55 +56,93 @@ impl MainRead {
         }
     }
 
-    /// The state of THREAD on this checkout. COMMITTED: the files of the commits since its
-    /// start (read only when its answer counts).
-    pub(super) fn land(&self, thread: &MainThread, committed: impl FnOnce() -> HashSet<String>) -> Land {
+    /// The state of THREAD on this checkout, and when its work landed (the time of the last
+    /// commit with it, unix ms; 0: not landed). COMMITTED: the commits since its start (read
+    /// only when its answer counts).
+    pub(super) fn land(&self, thread: &MainThread, committed: impl FnOnce() -> Vec<Commit>) -> (Land, u64) {
         let Some(own) = thread.own else {
-            return self.land_by_time(thread.created, thread.activity);
+            return self.land_of_unknown_files(thread, committed);
         };
 
-        if own.is_empty() {
-            return Land::NoCode;
+        if own.is_empty() && thread.commits.is_empty() {
+            return (Land::NoCode, 0);
         }
 
         if self.head < thread.created || self.dirty.iter().any(|(path, _)| own.contains(path)) {
-            return Land::Main;
+            return (Land::Main, 0);
         }
 
-        if committed().iter().any(|path| own.contains(path)) {
-            Land::Landed
-        } else {
-            Land::NoCode
+        let landed = last_commit(&committed(), |commit| {
+            thread.commits.contains(&commit.oid) || commit.files.iter().any(|path| own.contains(path))
+        });
+
+        match landed {
+            0 => (Land::NoCode, 0),
+            at => (Land::Landed, at),
         }
     }
 
-    /// The state of a thread with 0 record of its files, started at CREATED, last active at
-    /// ACTIVITY (unix ms). Landed: a commit since its start, 0 uncommitted file changed in its
-    /// time. A file changed later is the work of another thread or of the owner.
-    fn land_by_time(&self, created: u64, activity: u64) -> Land {
-        let own_time = created..=activity.max(created) + SLACK_MS;
+    /// The state of a thread whose files are unknown. Landed: an own commit since its start, 0
+    /// uncommitted file changed in its time (a file changed later is the work of another thread
+    /// or of the owner). The commit of someone else says 0 about its work: on main.
+    fn land_of_unknown_files(&self, thread: &MainThread, committed: impl FnOnce() -> Vec<Commit>) -> (Land, u64) {
+        let own_time = thread.created..=thread.activity.max(thread.created) + SLACK_MS;
+        let open = self.head < thread.created || self.dirty.iter().any(|(_, changed)| own_time.contains(changed));
 
-        if self.head < created || self.dirty.iter().any(|(_, changed)| own_time.contains(changed)) {
-            Land::Main
-        } else {
-            Land::Landed
+        if open || thread.commits.is_empty() {
+            return (Land::Main, 0);
+        }
+
+        match last_commit(&committed(), |commit| thread.commits.contains(&commit.oid)) {
+            0 => (Land::Main, 0),
+            at => (Land::Landed, at),
         }
     }
 }
 
-/// The files of the commits on TOP's HEAD since SINCE (unix ms), from the top dir.
-pub(super) fn committed_since(top: &Path, since: u64) -> HashSet<String> {
+/// The time of the last of COMMITS that is OWN (0: none).
+fn last_commit(commits: &[Commit], own: impl Fn(&Commit) -> bool) -> u64 {
+    commits
+        .iter()
+        .filter(|commit| own(commit))
+        .map(|commit| commit.at)
+        .max()
+        .unwrap_or(0)
+}
+
+/// The commits on TOP's HEAD since SINCE (unix ms), each with its files.
+pub(super) fn committed_since(top: &Path, since: u64) -> Vec<Commit> {
     let after = format!("--since=@{}", since / 1000);
 
+    // \x01 opens each commit: 0 path holds it
     git(
         top,
-        &["log", &after, "--format=", "--name-only", "--no-renames", "-z", "HEAD"],
+        &[
+            "log",
+            &after,
+            "--format=%x01%ct %H",
+            "--name-only",
+            "--no-renames",
+            "-z",
+            "HEAD",
+        ],
     )
     .1
-    .split(['\0', '\n'])
-    .filter(|path| !path.is_empty())
-    .map(String::from)
+    .split('\u{1}')
+    .filter_map(commit_of)
     .collect()
+}
+
+/// 1 commit of `committed_since`'s output: `<time> <id>`, then its files.
+fn commit_of(text: &str) -> Option<Commit> {
+    let mut parts = text.split(['\0', '\n']).filter(|part| !part.is_empty());
+    let (seconds, oid) = parts.next()?.split_once(' ')?;
+
+    Some(Commit {
+        at: seconds.parse::<u64>().ok()? * 1000,
+        oid: oid.to_string(),
+        files: parts.map(String::from).collect(),
+    })
 }
 
 /// Commit time of TOP's HEAD (unix ms) and its id. 0, "": 0 commit.

@@ -183,7 +183,8 @@ fn card_tags(card: &thread_card::Card, place: Place, notes: &[Note]) -> Vec<Span
     // to review: the status line says so, 0 tag repeats it
     let hidden = |kind: Kind| match kind {
         Kind::Step => card.shipped() || card.completion.review,
-        Kind::Merged => card.shipped(),
+        // marked open: the owner said its work is not in the base
+        Kind::Merged => card.shipped() || card.mark.is_some(),
         _ => false,
     };
     let mine: Vec<&Note> = notes

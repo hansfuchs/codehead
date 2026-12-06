@@ -289,6 +289,12 @@ fn nested(path: &Path, checkout: &Path) -> bool {
         .any(crate::domain::threads::linked_worktree)
 }
 
+/// Path P is a file of checkout CHECKOUT of the thread. A dir without git ($HOME as the work dir)
+/// holds 0 file of its own: a repo below it is a checkout of its own.
+fn covers(checkout: &Path, path: &Path) -> bool {
+    path.starts_with(checkout) && crate::domain::threads::repo_root(checkout).is_some() && !nested(path, checkout)
+}
+
 /// Tool call NAME / INPUT of thread T: its edits outside T's checkouts add theirs.
 pub(crate) fn note(thread: &store::Thread, name: &str, input: &Value) {
     // a dir checked once per process: 0 more git calls
@@ -305,11 +311,7 @@ pub(crate) fn note(thread: &store::Thread, name: &str, input: &Value) {
 
     for path in edited(name, input) {
         // a worktree / repo inside a checkout (`.claude/worktrees/x`): a checkout of its own
-        if have
-            .iter()
-            .any(|checkout| path.starts_with(checkout) && !nested(&path, checkout))
-            || own(&path)
-        {
+        if have.iter().any(|checkout| covers(checkout, &path)) || own(&path) {
             continue;
         }
 
@@ -350,6 +352,32 @@ fn claim_checkout_path(dir: PathBuf, mut seen: std::sync::MutexGuard<'_, Option<
     }
 
     ControlFlow::Continue(())
+}
+
+/// Thread T in a work dir without git and 0 added checkout: the edits in its events add theirs
+/// (edits of an older version, which took a repo below the work dir as the work dir's own).
+/// Some: the thread as saved, with them.
+fn backfill(thread: &store::Thread) -> Option<store::Thread> {
+    if !thread.checkouts.is_empty() || crate::domain::threads::repo_root(&thread.work_dir()).is_some() {
+        return None;
+    }
+
+    for event in store::events(&thread.id) {
+        if let store::Kind::Tool { name, input, .. } = &event.kind {
+            note(thread, name, input);
+        }
+    }
+
+    store::load(&thread.id).filter(|saved| !saved.checkouts.is_empty())
+}
+
+/// Thread T before its agents start: the checkouts of older edits join (`backfill`), the ones
+/// without an edit go (`prune`). Some: the thread as saved, changed.
+pub(crate) fn settle(thread: &store::Thread) -> Option<store::Thread> {
+    let filled = backfill(thread);
+    let pruned = prune(filled.as_ref().unwrap_or(thread));
+
+    pruned.or(filled)
 }
 
 /// CHECKOUTS of T that 0 edit in EVENTS falls in (added by a read of an older version).

@@ -1,8 +1,9 @@
+use super::landed_plain::{on_main, plain_land};
 use super::{
     ARCHIVE_FIRST, ARCHIVE_MS, Arc, BATCHES, Co, DAY_MS, Duration, FETCH_EVERY, HashMap, HashSet, IDLE_AT, In, Instant,
-    LANDS, Land, MainRead, MainThread, Ordering, Path, PathBuf, READ_US, Receiver, RecvTimeoutError, Refs, Seen, Topic,
-    Worker, bus, cache_path, canon, dirty_count, fetch, git, idle_kind, prs_of, refs, set, set_checkouts, store,
-    task_branch, thread, unset, with_prs, worst,
+    LANDS, Land, MainRead, Ordering, Path, PathBuf, READ_US, Receiver, RecvTimeoutError, Refs, Seen, Topic, Worker,
+    bus, cache_path, canon, dirty_count, fetch, git, idle_kind, prs_of, refs, set, set_checkouts, store, task_branch,
+    thread, unset, with_prs, worst,
 };
 
 impl Worker {
@@ -17,6 +18,7 @@ impl Worker {
             fetching: Arc::default(),
             archive_at: Instant::now() + ARCHIVE_FIRST,
             committed: std::cell::RefCell::default(),
+            logs: std::cell::RefCell::default(),
         }
     }
     /// Every thread once: open ones first (the cache is on screen meanwhile).
@@ -211,18 +213,18 @@ fn reload_thread_record(full: &mut HashSet<String>, ids: &mut HashSet<String>, i
                 .collect::<Vec<_>>(),
             thread.worktree_pending.clone(),
             thread.repo.clone(),
+            // the auto-archive leaves a marked thread
+            thread.owner_choices.mark,
         )
     };
 
     if new.as_ref().map(key) != old.map(key) {
-        match new {
-            Some(thread) => {
-                full.extend(dirs(&thread));
-                worker.threads.insert(id.clone(), thread);
-            }
-            None => {
-                worker.threads.remove(&id);
-            }
+        if let Some(thread) = new {
+            full.extend(dirs(&thread));
+            worker.threads.insert(id.clone(), thread);
+        } else {
+            worker.threads.remove(&id);
+            worker.logs.borrow_mut().forget(&id);
         }
 
         ids.insert(id);
@@ -351,49 +353,6 @@ fn checkout_lands(id: &str, worker: &Worker) -> Vec<(String, Land)> {
         .collect()
 }
 
-/// The state of thread ID on checkout CO with 0 task branch: 0 code; on main, or landed there.
-fn plain_land(co: &Co, id: &str, thread: &store::Thread, worker: &Worker) -> Land {
-    if co.plain != Land::Main {
-        return co.plain.clone();
-    }
-
-    let activity = crate::domain::thread_card::last_item(id)
-        .unwrap_or(0)
-        .max(thread.updated);
-    let own: Option<std::collections::BTreeSet<String>> =
-        crate::engine::edits::own_paths(id).map(|paths| paths.into_keys().collect());
-    let on_main = MainThread {
-        created: thread.created,
-        activity,
-        own: own.as_ref(),
-    };
-
-    co.main
-        .land(&on_main, || committed_files(co, id, thread.created, worker))
-}
-
-/// The files of the commits on CO's HEAD since thread ID's start at CREATED: read once per HEAD.
-fn committed_files(co: &Co, id: &str, created: u64, worker: &Worker) -> HashSet<String> {
-    let mut cache = worker.committed.borrow_mut();
-
-    if let Some((oid, files)) = cache.get(id)
-        && *oid == co.main.oid
-    {
-        return files.clone();
-    }
-
-    let files = super::landed_main::committed_since(&co.top, created);
-
-    // 1 entry per thread on main: only the size needs a cap
-    if cache.len() > 4096 {
-        cache.clear();
-    }
-
-    cache.insert(id.to_string(), (co.main.oid.clone(), files.clone()));
-
-    files
-}
-
 /// Fetch each repo of the threads whose last fetch is older than `FETCH_EVERY` (1 at a time per
 /// repo, off this thread). New remote refs come back as `Git` topics.
 fn fetch_due(worker: &mut Worker) {
@@ -444,14 +403,15 @@ fn fetch_origin(repo: &Path) {
 }
 
 /// Archive each open thread stale for `ARCHIVE_MS`; the next check at the next deadline.
-fn auto_archive(worker: &mut Worker) {
+pub(super) fn auto_archive(worker: &mut Worker) {
     let now = crate::engine::now_ms();
     let mut next = u64::MAX;
 
     for (id, thread) in &worker.threads {
         // 0 code, agents not done / on main: archived at ACTIVITY + ARCHIVE_MS (stale since
-        // STALE_MS)
+        // STALE_MS). A thread with the owner's mark: never
         if thread.state == "archived"
+            || marked(id, thread)
             || !idle_kind(
                 land(id, worker).as_ref(),
                 crate::domain::notifications::reported_done(id),
@@ -477,6 +437,14 @@ fn auto_archive(worker: &mut Worker) {
     let wait = Duration::from_millis(next.saturating_sub(now)).min(Duration::from_millis(DAY_MS));
 
     worker.archive_at = Instant::now() + wait;
+}
+
+/// The owner's mark of thread ID counts: its status is the owner's, 0 auto-archive.
+fn marked(id: &str, thread: &store::Thread) -> bool {
+    thread
+        .owner_choices
+        .mark
+        .is_some_and(|mark| mark.holds(crate::domain::thread_card::last_item(id)))
 }
 
 fn read_batch_changes(
@@ -529,6 +497,10 @@ fn collect_batch_changes(
             In::Bus(Topic::Thread(id, bus::Part::Meta)) => {
                 reload_thread_record(full, ids, id, worker);
             }
+            // a new turn, a done report, an edit: only a thread on main reads its log
+            In::Bus(Topic::Thread(id, bus::Part::Log)) => {
+                ids.extend(log_says_more(&id, worker).then_some(id));
+            }
             In::Bus(Topic::Thread(..)) => {}
             // an index write (`git add`, an agent's `git status`): its files only, 0 ref moved
             In::Bus(Topic::Git(common, part @ bus::Git::Index(_))) => {
@@ -558,6 +530,11 @@ fn collect_batch_changes(
             In::Visible => fetch_due(worker),
         }
     }
+}
+
+/// The log of thread ID on main says more than at its last read (a thread elsewhere: 0 read).
+fn log_says_more(id: &str, worker: &Worker) -> bool {
+    on_main(id, worker) && worker.logs.borrow_mut().grow(&worker.threads_dir, id)
 }
 
 fn archived_refs_changed(thread: &store::Thread, gits: &HashSet<PathBuf>) -> bool {

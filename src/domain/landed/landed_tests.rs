@@ -306,6 +306,51 @@ fn worker_reads_what_a_topic_names() {
     std::fs::remove_dir_all(&base).unwrap();
 }
 
+/// The auto-archive takes a thread with 0 code idle for 30+ days; with the owner's mark: never.
+/// A mark in thread.json reaches the worker's record.
+#[test]
+fn the_auto_archive_leaves_a_marked_thread() {
+    let base = std::env::temp_dir().join(format!("codehead-landed-mark-{}", std::process::id()));
+    let mut worker = Worker::new(base.join("threads"));
+    let mut idle = store::Thread::new("idle", "x", &base, vec!["ada".into()]);
+    let mut kept = store::Thread::new("kept", "x", &base, vec!["ada".into()]);
+
+    kept.owner_choices.mark = Some(store::Mark {
+        state: store::MarkState::Open,
+        at: 1,
+    });
+
+    for thread in [&mut idle, &mut kept] {
+        thread.updated = 1;
+        thread.save().unwrap();
+        worker.threads.insert(thread.id.clone(), thread.clone());
+    }
+
+    super::landed_worker::auto_archive(&mut worker);
+
+    assert_eq!(store::load(&idle.id).unwrap().state, "archived");
+    assert_eq!(store::load(&kept.id).unwrap().state, "open");
+
+    let threads = base.join("threads");
+
+    idle.state = "open".into();
+    idle.owner_choices.mark = kept.owner_choices.mark;
+    std::fs::create_dir_all(threads.join(&idle.id)).unwrap();
+    std::fs::write(
+        threads.join(&idle.id).join("thread.json"),
+        serde_json::to_vec(&idle).unwrap(),
+    )
+    .unwrap();
+    worker.threads.get_mut(&idle.id).unwrap().state = "open".into();
+    worker.apply(vec![In::Bus(Topic::Thread(idle.id.clone(), bus::Part::Meta))]);
+
+    assert_eq!(worker.threads[&idle.id].owner_choices.mark, kept.owner_choices.mark);
+
+    let _ = store::delete(&idle.id);
+    let _ = store::delete(&kept.id);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// Dirty count: a subagent's worktree and a nested repo inside the checkout, temp files of
 /// atomic writes: 0; each real untracked file and edit: 1.
 #[test]

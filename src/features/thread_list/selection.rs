@@ -3,11 +3,16 @@ use super::{Card, Focus, KeyEvent, Mode, Position, Rect, ThreadList, View, threa
 
 impl ThreadList {
     /// Section of card C: 0 open (working, a question, work not in the base yet, 0 code yet, 0
-    /// landed state read yet), 1 stale (open, 0 code, idle 3 days), 2 shipped.
+    /// landed state read yet), 1 stale (open, 0 code, idle 3 days), 2 shipped. The owner's mark
+    /// wins over all but an agent at work.
     pub(super) fn section(card: &Card) -> u8 {
         let stale = || card.stale(crate::engine::now_ms());
 
-        if card.agents.busy || card.land.as_ref().is_some_and(crate::domain::landed::Land::open) {
+        if card.agents.busy {
+            0
+        } else if card.mark.is_some() {
+            u8::from(card.shipped()) * 2
+        } else if card.land.as_ref().is_some_and(crate::domain::landed::Land::open) {
             0
         } else if card.agents.blocked {
             u8::from(stale())

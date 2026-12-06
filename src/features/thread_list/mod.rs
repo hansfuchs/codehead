@@ -5,7 +5,8 @@
 //! shipped · all: a fixed row above the list, out of its scroll), a name filter.
 //!
 //! Actions on the card under the cursor (the start screen: or the selection): open, archive /
-//! unarchive, edit, delete. ctrl+.: their dropdown (both tabs); the start screen also: a u e d.
+//! unarchive, mark open / mark shipped / unmark (the owner's status where the derived one is
+//! wrong), edit, delete. ctrl+.: their dropdown (both tabs); the start screen also: a u o s x e d.
 //! Archive and delete ask first (1 row). Edit: a form (title, repo, linked repos, agents). The
 //! jobs run off the UI thread; their result shows on the list's last row.
 
@@ -76,6 +77,10 @@ pub(crate) enum Act {
     Open,
     Archive,
     Unarchive,
+    /// The owner's status by hand (`store::Mark`), where the derived one is wrong.
+    MarkOpen,
+    MarkShipped,
+    Unmark,
     Edit,
     Delete,
 }
@@ -86,6 +91,9 @@ impl Act {
             Act::Open => "open",
             Act::Archive => "archive: worktree goes, branch stays",
             Act::Unarchive => "unarchive",
+            Act::MarkOpen => "mark open: stays open, 0 auto-archive",
+            Act::MarkShipped => "mark shipped: until its agents work again",
+            Act::Unmark => "unmark: status from git and the agents again",
             Act::Edit => "edit: title, repo, projects, linked repos, agents",
             Act::Delete => "delete: thread + worktree",
         }

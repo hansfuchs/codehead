@@ -132,8 +132,8 @@ impl Host {
         let system = harness::system_prompt(&profile, &thread);
         let dir = thread.work_dir();
 
-        if let Some(pruned) = crate::engine::checkouts::prune(&thread) {
-            thread = pruned;
+        if let Some(settled) = crate::engine::checkouts::settle(&thread) {
+            thread = settled;
         }
 
         scan_home_first(agent, self);

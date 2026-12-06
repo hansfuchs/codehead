@@ -324,3 +324,31 @@ fn the_select_mark_sits_on_the_title_row_and_the_title_gives_way() {
     assert!(row(1).starts_with("  ◼ a title"), "{}", row(1));
     assert!(row(1).trim_end().ends_with('…'), "{}", row(1));
 }
+
+/// The owner's mark: the status line names it, over the git state.
+#[test]
+fn a_marked_card_shows_the_owners_status() {
+    use crate::engine::store::{Mark, MarkState};
+
+    let status = |state, land| {
+        let card = Card {
+            land: Some(land),
+            mark: Some(Mark { state, at: 1 }),
+            ..card("t", "open", 0)
+        };
+
+        card_status(&card, 0)
+            .iter()
+            .map(|span| span.content.to_string())
+            .collect::<String>()
+    };
+
+    assert_eq!(
+        status(MarkState::Open, crate::domain::landed::Land::Landed),
+        "◇ open · marked"
+    );
+    assert_eq!(
+        status(MarkState::Shipped, crate::domain::landed::Land::Dirty(2)),
+        "⇲ shipped · marked"
+    );
+}

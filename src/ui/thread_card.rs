@@ -264,6 +264,8 @@ fn card_status(card: &Card, tick: usize) -> Vec<Span<'static>> {
         ]
     } else if card.completion.review && !card.shipped() {
         vec![Span::styled("▷ step to review", theme::fg(theme::pal().info()))]
+    } else if let Some(mark) = card.mark {
+        marked_status(mark)
     } else if let Some(land) = open {
         vec![Span::styled(
             format!("◇ {}", land.badge()),
@@ -309,6 +311,19 @@ fn append_age(card: &Card, width: usize, status: &mut Vec<Span<'static>>) {
     if !tail.is_empty() && used + 3 < width {
         status.push(Span::styled(fit(&format!(" · {tail}"), width - used), theme::muted()));
     }
+}
+
+/// The owner's status: it shows as marked (the git state below it can say otherwise).
+fn marked_status(mark: crate::engine::store::Mark) -> Vec<Span<'static>> {
+    let (text, color) = match mark.state {
+        crate::engine::store::MarkState::Open => ("◇ open", theme::pal().caution()),
+        crate::engine::store::MarkState::Shipped => ("⇲ shipped", theme::pal().success()),
+    };
+
+    vec![
+        Span::styled(text, theme::fg(color)),
+        Span::styled(" · marked", theme::muted()),
+    ]
 }
 
 fn archived_status(card: &Card) -> Vec<Span<'static>> {

@@ -484,9 +484,11 @@ mod tests;
 
 mod kind;
 pub(crate) mod log_migration;
+mod mark;
 mod output_cap;
 mod store_events;
 pub(crate) use kind::Kind;
+pub(crate) use mark::{Mark, MarkState};
 pub(crate) use output_cap::{cap_output, output_bytes};
 pub(crate) use store_events::*;
 
@@ -498,4 +500,7 @@ pub(crate) struct OwnerChoices {
     /// The owner wrote the title (new form, edit form): the agents' `set_title` leaves it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub title_set: bool,
+    /// The owner's status of the thread (`threads::mark`): it wins over the derived one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mark: Option<Mark>,
 }
