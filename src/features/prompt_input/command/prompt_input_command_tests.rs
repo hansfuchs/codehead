@@ -437,7 +437,7 @@ fn dropdowns_stay_above_the_prompt_box() {
     let input = Rect::new(0, 20, 100, 5);
     let all = screen(&mut command, &mut field, 100, 30, input);
 
-    for label in ["┌ commands ", "┌ mention ", "┌ mention › files "] {
+    for label in ["┌ context ", "┌ mention ", "┌ mention › files "] {
         assert!(all.contains(label), "{label}:\n{all}");
     }
 
@@ -488,7 +488,7 @@ fn assert_narrow_dropdowns(mut field: TextArea, mut command: Command) {
         command.areas
     );
     assert!(
-        all.contains("┌ commands ") && all.contains("┌ mention ") && all.contains("x >"),
+        all.contains("┌ context ") && all.contains("┌ mention ") && all.contains("x >"),
         "{all}"
     );
 

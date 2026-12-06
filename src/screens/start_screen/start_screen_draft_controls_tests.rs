@@ -407,7 +407,7 @@ fn prompt_command_dropdown_inserts_a_file() {
     type_text(&mut app, "read >");
     let text = dump(&mut app, 120, 40);
 
-    assert!(text.contains("┌ commands ") && text.contains("mention"), "{text}");
+    assert!(text.contains("┌ context ") && text.contains("mention"), "{text}");
 
     // mention → files (of the test dir, 0 git) → the note file, by fuzzy text
     key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
@@ -439,7 +439,7 @@ fn prompt_command_dropdown_inserts_a_file() {
 
     let closed = dump(&mut app, 120, 40);
 
-    assert!(!closed.contains("┌ commands "), "{closed}");
+    assert!(!closed.contains("┌ context "), "{closed}");
 }
 
 #[test]

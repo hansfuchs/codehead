@@ -4,8 +4,8 @@ use super::{
     theme,
 };
 
-/// Most lines of the 1st level in view: every command and section label.
-const MAX_LINES: usize = COMMANDS.len() + SECTIONS.len();
+/// Most lines of the 1st level in view: every command and section label (the 1st on the border).
+const MAX_LINES: usize = COMMANDS.len() + SECTIONS.len() - 1;
 
 impl Command {
     /// The dropdowns for the `>` of TA (TA rendered this frame), inside BOUNDS and never over AVOID
@@ -74,7 +74,8 @@ struct MenuView<'query> {
     items: bool,
     menu: Vec<usize>,
     len: usize,
-    /// The 1st level: its rows in sections (label lines between them); else None: rows only.
+    /// The 1st level: its rows in sections (label lines between them, the 1st section's label on
+    /// the top border); else None: rows only.
     lines: Option<Vec<dropdown::Entry<'static>>>,
     cursor: usize,
     label: String,
@@ -124,7 +125,7 @@ fn menu_view<'query>(command: &mut Command, depth: usize, open_depth: usize, que
     let lines = (level == Level::Commands).then(|| {
         let sections: Vec<&'static str> = menu.iter().map(|&i| SECTIONS[COMMANDS[i].2]).collect();
 
-        dropdown::sectioned(&sections)
+        dropdown::sectioned(&sections).into_iter().skip(1).collect()
     });
 
     let (label, width) = menu_label_width(command, level, &menu);
@@ -189,10 +190,11 @@ fn draw_menu(command: &mut Command, frame: &mut Frame, menu_view: &MenuView<'_>,
         _ => String::new(),
     };
 
+    let title = top_section(menu_view, off).unwrap_or(label);
     let inner = dropdown::frame(
         frame,
         area,
-        label,
+        title,
         &note,
         dropdown::FrameState {
             up: off > 0,
@@ -211,6 +213,17 @@ fn draw_menu(command: &mut Command, frame: &mut Frame, menu_view: &MenuView<'_>,
     draw_item_info(command, frame, area, menu_view, layout);
 
     true
+}
+
+/// The 1st level: the section of the 1st line in view (lines above it scrolled out), its label on
+/// the top border. None: no rule above line OFF, the 1st section (the view's label).
+fn top_section<'view>(menu: &'view MenuView<'_>, off: usize) -> Option<&'view str> {
+    let lines = menu.lines.as_ref()?;
+
+    lines[..off.min(lines.len())].iter().rev().find_map(|line| match line {
+        dropdown::Entry::Section(label) => Some(*label),
+        dropdown::Entry::Row(_) => None,
+    })
 }
 
 fn draw_empty_menu(command: &Command, frame: &mut Frame, inner: Rect, len: usize, level_query: &str) {
@@ -433,7 +446,7 @@ fn mark_current_row(cur_y: &mut u16, row: Rect, highlighted: bool) {
 fn menu_label_width(command: &Command, level: Level, menu: &[usize]) -> (String, usize) {
     match level {
         Level::Commands => (
-            "commands".to_string(),
+            menu.first().map_or("", |&i| SECTIONS[COMMANDS[i].2]).to_string(),
             menu.iter()
                 .map(|&i| COMMANDS[i].0.width() + COMMANDS[i].1.width())
                 .max()

@@ -44,7 +44,9 @@ fn a_thread_view_draws_its_commands_in_labelled_sections() {
         .map(|line| line.split_whitespace().nth(1).unwrap_or_default())
         .collect();
 
-    assert_eq!(labels, ["context", "thread", "agents"], "{area}");
+    // the 1st section's label on the top border: 0 title, 0 extra line
+    assert_eq!(labels, ["thread", "agents"], "{area}");
+    assert!(area.contains("┌ context ") && !area.contains("commands"), "{area}");
     assert!(
         area.contains("│ sandbox ") && area.contains("exit the sandbox: per agent"),
         "{area}"
@@ -64,7 +66,7 @@ fn the_task_screen_draws_context_and_task_only() {
 
     let area = drawn(&mut command, &mut input);
 
-    assert!(area.contains("├─ context ") && area.contains("├─ task "), "{area}");
+    assert!(area.contains("┌ context ") && area.contains("├─ task "), "{area}");
     assert!(!area.contains("├─ thread ") && !area.contains("├─ agents "), "{area}");
     assert!(area.contains("│ issue ") && area.contains("│ projects "), "{area}");
     assert!(!area.contains("│ sandbox "), "{area}");
@@ -101,8 +103,11 @@ fn a_filter_hides_the_sections_without_a_match() {
 
     let area = drawn(&mut command, &mut input);
 
-    assert!(area.contains("├─ agents ") && area.contains("│ compact "), "{area}");
-    assert!(!area.contains("├─ context ") && !area.contains("├─ thread "), "{area}");
+    assert!(area.contains("┌ agents ") && area.contains("│ compact "), "{area}");
+    assert!(
+        !area.contains("─ context ") && !area.contains("─ thread ") && !area.contains("┌ context "),
+        "{area}"
+    );
 
     // `>r`: branch (thread) above reload (agents), the cursor on the best match
     input = typed(">r");
