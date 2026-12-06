@@ -17,8 +17,9 @@ fn output(command: Command) -> String {
 fn the_child_leads_a_session_without_a_terminal() {
     let mut command = Command::new("sh");
 
-    // 0 `ps`: a setuid binary, refused in a sandbox
-    command.args(["-c", "if : < /dev/tty; then exit 9; fi; sleep 0.3"]);
+    // 0 `ps`: a setuid binary, refused in a sandbox. `true`, not `:`: a failed redirect of a
+    // special builtin ends a POSIX sh
+    command.args(["-c", "if true < /dev/tty; then exit 9; fi; sleep 0.3"]);
     let pid = spawn(&command, &[Stream::Null, Stream::Null, Stream::Null]).unwrap();
     let raw = libc::pid_t::try_from(pid).unwrap();
 
