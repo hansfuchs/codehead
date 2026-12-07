@@ -96,3 +96,39 @@ pub(super) fn ensure_guarded(dirs: &[PathBuf], checkouts: &[PathBuf]) {
 pub(super) fn is_shared(dir: &Path) -> bool {
     std::fs::read_to_string(dir.join("commondir")).map_or(true, |common| common.trim() == ".")
 }
+
+/// The hooks dir host-side git runs for each of CHECKOUTS (COMMON: the shared git dir), and its
+/// parent when that lies in a checkout: husky's `.husky/_` runs `.husky/<hook>`. Never COMMON
+/// itself (the default `.git/hooks`): git writes its own dir, its programs are guarded one by one.
+pub(super) fn hooks_dirs(checkouts: &[PathBuf], common: &Path) -> Vec<PathBuf> {
+    let inside = |dir: &Path| {
+        checkouts
+            .iter()
+            .any(|checkout| dir.starts_with(checkout) && dir != checkout)
+    };
+
+    let hooks: Vec<PathBuf> = checkouts
+        .iter()
+        .map(|checkout| crate::infra::branch_pin::repo_hooks(checkout, common))
+        .collect();
+    let parents: Vec<PathBuf> = hooks
+        .iter()
+        .filter_map(|dir| dir.parent())
+        .filter(|parent| inside(parent) && *parent != common)
+        .map(Path::to_path_buf)
+        .collect();
+
+    // a hooks dir the checkout tracks (`.githooks`, husky's `.husky`) is the owner's setup:
+    // written, the diff shows it and the Changes view ranks it critical. An untracked 1
+    // (husky's generated `.husky/_`) stays read only: 0 diff shows a change there
+    hooks
+        .into_iter()
+        .chain(parents)
+        .filter(|dir| !(inside(dir) && tracked(dir)))
+        .collect()
+}
+
+/// DIR holds files git tracks.
+fn tracked(dir: &Path) -> bool {
+    crate::infra::git::stdout(dir, &["ls-files", "-z", "--", "."]).is_some_and(|out| !out.is_empty())
+}

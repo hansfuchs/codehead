@@ -59,32 +59,50 @@ fn a_home_thread_writes_the_harness_state_but_not_its_programs() {
         assert!(!policy.protect.contains(&home.join(name)), "{name}");
     }
 
+    for name in [".claude/settings.json", ".claude/hooks", ".codex/config.toml"] {
+        assert!(policy.protect.contains(&home.join(name)), "{name}");
+    }
+
+    // the owner's setup: prompt files, editor and direnv files
     for name in [
-        ".claude/settings.json",
-        ".claude/hooks",
-        ".codex/config.toml",
+        ".claude/skills",
+        ".claude/commands",
+        ".claude/CLAUDE.md",
         ".mcp.json",
         ".envrc",
         ".vscode",
     ] {
-        assert!(policy.protect.contains(&home.join(name)), "{name}");
+        assert!(!policy.protect.contains(&home.join(name)), "{name}");
     }
 }
 
-/// A checkout outside $HOME keeps its harness dirs read only: the harness runs them as project
-/// hooks, commands, MCP servers.
+/// A checkout writes its editor, harness and direnv files: the owner's setup, shown in the diff
+/// and named at the turn's end (`later_guard`). Its `.codehead` rules stay read only.
 #[test]
-fn a_checkout_keeps_its_harness_dirs_read_only() {
+fn a_checkout_writes_its_editor_and_harness_files() {
     let home = PathBuf::from("/home/ada");
     let policy = build(&home_inputs(Template::Read, &home, vec![home.join("app")], Vec::new()));
 
-    for name in ["app/.claude", "app/.codex", "app/.mcp.json"] {
-        assert!(policy.protect.contains(&home.join(name)), "{name}");
+    for name in [
+        "app/.claude",
+        "app/.codex",
+        "app/.mcp.json",
+        "app/.vscode",
+        "app/.envrc",
+        "app/.cursor",
+    ] {
+        assert!(
+            !policy.protect.iter().any(|path| path.starts_with(home.join(name))),
+            "{name}"
+        );
     }
+
+    assert!(policy.protect.contains(&home.join("app/.codehead")));
 }
 
-/// A thread in $HOME writes all of it in every template: the shell's startup files, the other
-/// repos' git programs and what runs later in them stay read only, their `.env` hidden.
+/// A thread in $HOME writes all of it in every template: the shell's startup files and the
+/// other repos' git programs stay read only, their `.env` hidden. Their editor and harness files
+/// are the owner's setup: written.
 #[test]
 fn a_home_thread_guards_the_shell_and_the_other_repos_in_every_template() {
     let fixture = home_fixture("guards");
@@ -106,10 +124,16 @@ fn a_home_thread_guards_the_shell_and_the_other_repos_in_every_template() {
             fixture.home.join(".zshrc"),
             fixture.app.join(".git/config"),
             fixture.app.join(".git/hooks"),
-            fixture.app.join(".envrc"),
-            fixture.app.join(".claude"),
         ] {
             assert!(policy.protect.contains(&path), "{template:?}: {}", path.display());
+        }
+
+        for path in [
+            fixture.app.join(".envrc"),
+            fixture.app.join(".claude"),
+            fixture.app.join(".vscode"),
+        ] {
+            assert!(!policy.protect.contains(&path), "{template:?}: {}", path.display());
         }
     }
 
@@ -130,6 +154,41 @@ fn a_private_home_thread_hides_the_other_repos() {
     let policy = build(&inputs);
 
     assert!(policy.hide.contains(&fixture.app));
+
+    let _ = std::fs::remove_dir_all(&fixture.base);
+}
+
+/// `open` writes the editor, IDE, terminal and window manager configs in $HOME: the owner's
+/// setup. The shells' startup files stay read only, 1 in a dotfiles checkout of the thread too
+/// is written (the diff shows it).
+#[test]
+fn open_writes_the_editor_configs_and_a_dotfiles_checkout() {
+    let fixture = home_fixture("dotfiles");
+    let dotfiles = fixture.home.join("projects/dotfiles");
+
+    std::fs::create_dir_all(dotfiles.join("fish")).unwrap();
+    std::fs::create_dir_all(fixture.home.join(".config")).unwrap();
+    std::os::unix::fs::symlink(dotfiles.join("fish"), fixture.home.join(".config/fish")).unwrap();
+
+    let policy = build(&home_inputs(
+        Template::Open,
+        &fixture.home,
+        vec![dotfiles.clone()],
+        vec![fixture.app.clone()],
+    ));
+
+    assert!(policy.protect.contains(&fixture.home.join(".zshrc")));
+    assert!(!policy.protect.contains(&fixture.home.join(".config/fish")));
+
+    for name in [
+        ".config/nvim",
+        ".config/ghostty",
+        ".config/hypr",
+        ".config/Code/User",
+        ".tmux.conf",
+    ] {
+        assert!(!policy.protect.contains(&fixture.home.join(name)), "{name}");
+    }
 
     let _ = std::fs::remove_dir_all(&fixture.base);
 }

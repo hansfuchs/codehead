@@ -1,9 +1,10 @@
 //! What runs as the owner later, outside the sandbox: `sandbox::runs_later` in the
 //! thread's checkouts and their main checkouts, the harnesses' programs in their state dirs,
-//! the MCP servers of `~/.claude.json`. The sandbox
-//! makes the existing ones read only; a missing one it cannot (0 path to bind), and Claude Code
-//! writes `~/.claude.json` itself. The host notes them when a turn starts; at its end each one
-//! that came or changed is named: the owner reads it before the next `claude` there.
+//! the MCP servers of `~/.claude.json`. The checkouts' ones are the owner's setup (editor,
+//! harness, direnv files): the agent writes them. The harnesses' programs stay read only; a
+//! missing one the sandbox cannot guard (0 path to bind), and Claude Code writes
+//! `~/.claude.json` itself. The host notes them when a turn starts; at its end each one that
+//! came or changed is named: the owner reads it before the next `claude` there.
 //! Claude Code's plugins dir gets a mark of its own (`plugins_mark`): Claude Code writes its
 //! bookkeeping there at each session start.
 

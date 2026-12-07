@@ -6,7 +6,7 @@
 //! | rule | paths | why |
 //! |------|-------|-----|
 //! | hide | secrets of $HOME (`infra::sandbox::SECRETS`, `home::home_secrets`), `.env` files, the owner's session sockets, other threads' proxies and ports | 0 read: keys, tokens, a service of the owner |
-//! | protect | `.git/config`, hooks, `refs/remotes`, `packed-refs`, `commondir`, `lefthook_remotes::DIR`, each worktree's `worktrees::GUARDED`, `.codehead/` rules, shell rc files, `paths::RUNS_LATER`, `paths::AUTOSTART` | read only, also inside a write path: it runs as the owner later, or judges the agent |
+//! | protect | `.git/config`, hooks, `refs/remotes`, `packed-refs`, `commondir`, `lefthook_remotes::DIR`, each worktree's `worktrees::GUARDED`, `.codehead/` rules, an untracked hooks dir, `paths::AUTOSTART` outside the checkouts, `paths::HARNESS_PROGRAMS` | read only, also inside a write path: it runs as the owner later with 0 diff to show it, or judges the agent. The checkouts' editor, harness and direnv files (`paths::RUNS_LATER`) stay written: `later_guard` names them |
 //! | write | the checkouts, the other worktrees of their repos (`worktrees`), temp, caches (`paths::CACHES`), the harness's state | the work itself |
 //! | layered | `paths::BUILT_LATER` | written for the sandbox's life only: sources the owner's next build runs |
 //! | network | the proxy (`network::network`); strict: the allowlist and `paths::HARNESS_HOSTS` | 0 shared network namespace with the owner |

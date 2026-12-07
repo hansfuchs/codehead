@@ -114,10 +114,16 @@ as your default.
   the X11 and ICE sockets and the docker and podman sockets: a process could start programs
   outside the sandbox through them. Shell histories, browser profiles and X11 cookies are hidden
   with the key folders.
-- **Files that name programs stay read only.** In a checkout: the `.git` file, `.claude`,
-  `.vscode`, `.codex`, `.mcp.json`, `.envrc`. Under your home: the harnesses' binaries and their
-  hook and MCP configs. They run later as you, outside the sandbox: Claude Code and Codex hooks, direnv on
-  `cd`, editor tasks.
+- **Your setup stays yours to change.** In a checkout the agent writes `.vscode`, `.claude`,
+  `.cursor`, `.codex`, `.mcp.json`, `.envrc` and a tracked hooks dir (`.githooks`, `.husky`):
+  the diff shows each change, the changes view ranks them critical, and the thread names each one
+  that came or changed at the turn's end. Under your home (`open`): editor, IDE, terminal and
+  window manager configs, the harnesses' skills, commands, agents and `CLAUDE.md`.
+- **What runs as you with 0 diff to show it stays read only.** The `.git` file, `.git/config`
+  and `.git/hooks`, an untracked hooks dir, `.codehead/` rules. Under your home: shell and login
+  startup files, `~/.gitconfig`, `~/.local/bin`, mise, direnv, pip and uv configs, the harnesses'
+  binaries and their hook, MCP and plugin configs. A startup file that links into the thread's
+  checkout (a dotfiles repo) is written: the diff shows it.
 - **Build caches get a throwaway layer (Linux).** With bubblewrap, `~/.cargo/registry/src`,
   `~/.cargo/git/checkouts`, `~/.local/share/mise/installs`, `~/.local/share/uv/tools`,
   `~/.local/share/uv/python` and `~/go/pkg/mod` are layered per agent session: the agent's writes

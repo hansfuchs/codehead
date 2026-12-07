@@ -328,9 +328,9 @@ fn open_writes_home_but_keeps_codehead_and_the_shell_read_only() {
     assert!(policy.hide.contains(&PathBuf::from("/home/ada/.ssh")));
     assert!(!policy.hide.contains(&std::env::temp_dir().canonicalize().unwrap()));
 
-    // an other repo's `.envrc` runs at the owner's next `cd` there
+    // an other repo's `.envrc`: the owner's setup, direnv asks before it runs a changed 1
     assert!(
-        policy
+        !policy
             .protect
             .contains(&std::env::temp_dir().canonicalize().unwrap().join(".envrc"))
     );
@@ -500,8 +500,8 @@ fn the_shared_git_dir_points_at_itself() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A relative `core.hooksPath` names a dir of the main checkout: read only, also where the
-/// template lets the agent write that checkout.
+/// A relative `core.hooksPath` names an untracked dir of the main checkout: read only, also
+/// where the template lets the agent write that checkout (0 diff shows a change there).
 #[test]
 fn the_hooks_dir_host_git_runs_is_read_only() {
     let dir = crate::infra::fixture::temp_dir("hookspath");
@@ -545,6 +545,29 @@ fn the_default_hooks_dir_never_locks_the_whole_git_dir() {
 
     assert!(!policy.protect.contains(&dir.join(".git")), "{:?}", policy.protect);
     assert!(policy.protect.contains(&dir.join(".git/hooks")));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A hooks dir the checkout tracks (`.githooks`): the owner's setup, written. The diff shows
+/// each change, the Changes view ranks it critical.
+#[test]
+fn a_tracked_hooks_dir_is_written() {
+    let dir = crate::infra::fixture::temp_dir("hookstracked");
+
+    crate::infra::fixture::sh(
+        &dir,
+        "git init -q && mkdir .githooks && echo true > .githooks/pre-commit && git add .githooks && git config core.hooksPath .githooks",
+    );
+    let mut inputs = inputs(Template::Read, Vec::new());
+
+    inputs.checkouts = vec![dir.clone()];
+    inputs.git_dirs = vec![dir.join(".git")];
+
+    let policy = build(&inputs);
+
+    assert!(!policy.protect.contains(&dir.join(".githooks")), "{:?}", policy.protect);
+    assert!(policy.protect.contains(&dir.join(".git/hooks")), "{:?}", policy.protect);
 
     let _ = std::fs::remove_dir_all(&dir);
 }

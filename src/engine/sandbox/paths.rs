@@ -22,38 +22,30 @@ pub(super) const CACHES: [&str; 10] = [
 
 /// Inside the harnesses' state (written by them): their programs and the configs that name
 /// programs (hooks, MCP servers, plugins). Read only: the owner's next plain `claude` or `codex`
-/// runs them outside any sandbox.
-pub(crate) const HARNESS_PROGRAMS: [&str; 45] = [
+/// runs them outside any sandbox. Prompt files (skills, commands, agents, rules, `CLAUDE.md`)
+/// are the owner's setup: an agent writes them.
+pub(crate) const HARNESS_PROGRAMS: [&str; 36] = [
     ".local/share/claude/versions",
     ".claude/settings.json",
     ".claude/settings.local.json",
     ".claude/hooks",
     ".claude/plugins",
-    ".claude/commands",
-    ".claude/agents",
-    ".claude/skills",
     ".claude/local",
     ".claude/jobs",
     ".claude/routines",
     ".claude/workflows",
-    ".claude/rules",
-    ".claude/output-styles",
     ".claude/dev-mods",
     ".claude/cowork_plugins",
     ".claude/scheduled_tasks.json",
     ".claude/launch.json",
     ".claude/daemon.json",
-    ".claude/CLAUDE.md",
     ".codex/config.toml",
     ".codex/rules",
-    ".codex/AGENTS.md",
     ".config/opencode/opencode.json",
     ".config/opencode/opencode.jsonc",
     ".config/opencode/plugin",
     ".config/opencode/plugins",
     ".config/opencode/tool",
-    ".config/opencode/agent",
-    ".config/opencode/command",
     ".config/goose/config.yaml",
     ".config/amp/settings.json",
     ".cursor/mcp.json",
@@ -134,9 +126,12 @@ pub(crate) const PROGRAMS: [&str; 12] = [
     ".hf-cli",
 ];
 
-/// Files under $HOME that run as the owner later (shells, logins, git): read only with
-/// `open` (an agent that writes `~/.bashrc` runs at the owner's next shell).
-pub(crate) const AUTOSTART: [&str; 43] = [
+/// Files under $HOME that run as the owner later with 0 step of the owner's own (shells,
+/// logins, git, PATH): read only with `open` (an agent that writes `~/.bashrc` runs at the
+/// owner's next shell). Editor, IDE, terminal and window manager configs are the owner's setup:
+/// an agent writes them. 1 that resolves into a checkout of the thread (a dotfiles repo) too:
+/// the diff shows it.
+pub(crate) const AUTOSTART: [&str; 24] = [
     ".bashrc",
     ".bash_profile",
     ".bash_login",
@@ -149,52 +144,32 @@ pub(crate) const AUTOSTART: [&str; 43] = [
     ".config/autostart",
     ".config/systemd",
     ".config/environment.d",
+    ".xprofile",
     ".gitconfig",
     ".config/git",
-    // programs the owner runs by name (`just install` links codehead here), editor and
-    // terminal startup files, desktop launchers
+    // programs the owner runs by name (`just install` links codehead here), desktop launchers
     ".local/bin",
     "bin",
-    ".config/nvim",
-    ".vimrc",
-    ".tmux.conf",
     ".local/share/applications",
-    ".ipython",
-    ".local/share/nvim",
-    ".xprofile",
-    ".config/hypr",
-    ".config/sway",
-    ".config/i3",
     // Python's user site: a `sitecustomize.py` there runs in each `python` of the owner
     ".local/lib",
     // fish's vendor functions and completions: a `git.fish` there wraps every `git`
     ".local/share/fish",
-    // terminals and prompts: their config names the shell or the commands they run
-    ".config/ghostty",
-    ".config/kitty",
-    ".config/alacritty",
-    ".config/wezterm",
-    ".wezterm.lua",
-    ".config/starship.toml",
-    // tools that run what their config names: mise tasks and hooks, direnv's direnvrc, pip
-    // and uv indexes, editors
+    // run on each `cd` with 0 prompt (mise hooks, direnv's direnvrc), or swap the package
+    // index of each install (pip, uv)
     ".config/mise",
     ".config/direnv",
     ".config/uv",
     ".config/pip",
-    ".config/zed",
-    ".config/Code/User",
-    ".config/helix",
-    ".emacs.d",
-    ".emacs",
 ];
 
 /// codehead's files in a checkout that judge the agent's work: read only for it.
 pub(super) const JUDGED: [&str; 4] = ["checks.toml", "bench.toml", "flows", "steps"];
 
 /// What in a checkout runs as the owner later, outside the sandbox: the harnesses' project hooks,
-/// plugins and MCP servers there, direnv on `cd`, editor tasks. Read only, whole dirs (a
-/// renamed dir would leave its read-only files behind).
+/// plugins and MCP servers there, direnv on `cd`, editor tasks. The owner's setup, so the agent
+/// writes them: `later_guard` names each 1 that came or changed at the turn's end, the Changes
+/// view ranks them critical (`changes::rank::RUNS_LATER`).
 const RUNS_LATER: [&str; 16] = [
     ".claude",
     ".mcp.json",
