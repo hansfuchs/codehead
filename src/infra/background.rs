@@ -75,8 +75,8 @@ impl<K: Clone + Eq + Hash + Send + 'static, V: Send + 'static> Reads<K, V> {
 }
 
 fn path(name: &str) -> std::path::PathBuf {
-    std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default())
-        .join(".cache/codehead/snapshots")
+    crate::infra::config::cache_dir()
+        .join("snapshots")
         .join(format!("{name}.json"))
 }
 
@@ -86,9 +86,6 @@ pub(crate) fn snapshot<T: serde::de::DeserializeOwned>(name: &str) -> Option<T> 
 
 /// Atomic replacement; private permissions also protect transcript text.
 pub(crate) fn save<T: serde::Serialize>(name: &str, value: &T) {
-    static LAST: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, u64>>> =
-        std::sync::OnceLock::new();
-
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
     use std::io::Write;
@@ -98,22 +95,10 @@ pub(crate) fn save<T: serde::Serialize>(name: &str, value: &T) {
     let _ = std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir);
     let Ok(bytes) = serde_json::to_vec(value) else { return };
 
-    // the same value as the last write of this process: 0 disk write (pollers save every few s)
-
-    let hash = {
-        use std::hash::{Hash, Hasher};
-        let mut hasher = std::collections::hash_map::DefaultHasher::new();
-
-        bytes.hash(&mut hasher);
-        hasher.finish()
-    };
-
-    if let Ok(mut last) = LAST.get_or_init(Default::default).lock() {
-        if last.get(name) == Some(&hash) && path.exists() {
-            return;
-        }
-
-        last.insert(name.to_string(), hash);
+    // the file holds the value already: 0 disk write (pollers save every few s). The file, not
+    // this process's last write: a file another process wrote gets this value back.
+    if std::fs::read(&path).is_ok_and(|old| old == bytes) {
+        return;
     }
 
     let seq = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -157,4 +142,44 @@ fn poll_reads<K: Clone + Eq + Hash + Send + 'static, V: Send + 'static>(reads: &
     }
 
     collected
+}
+
+/// APPLY over ITEMS on up to 8 OS threads, order kept (the card reads: 140 threads of file reads).
+pub(crate) fn par_map<T: Sync, R: Send>(items: &[T], apply: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let workers = std::thread::available_parallelism()
+        .map_or(4, std::num::NonZero::get)
+        .clamp(1, 8);
+
+    if items.len() < 2 || workers == 1 {
+        return items.iter().map(&apply).collect();
+    }
+
+    // each worker takes the next item: costly items (open threads, newest first) spread over
+    // every worker, never 1 chunk of them on 1 worker
+    let next = std::sync::atomic::AtomicUsize::new(0);
+
+    let take = || {
+        let mut done = Vec::new();
+        let mut i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+
+        while let Some(item) = items.get(i) {
+            done.push((i, apply(item)));
+            i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+
+        done
+    };
+
+    let mut results: Vec<(usize, R)> = std::thread::scope(|scope| {
+        let parts: Vec<_> = (0..workers).map(|_| scope.spawn(take)).collect();
+
+        parts
+            .into_iter()
+            .flat_map(|handle| handle.join().unwrap_or_default())
+            .collect()
+    });
+
+    results.sort_by_key(|(i, _)| *i);
+
+    results.into_iter().map(|(_, result)| result).collect()
 }

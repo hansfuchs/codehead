@@ -429,10 +429,24 @@ fn records_in(dir: &Path) -> Vec<Thread> {
         return Vec::new();
     };
 
-    entries
+    // 140 `thread.json` parses 1 by 1: 11 ms at the 1st read of a process
+    let dirs: Vec<PathBuf> = entries.flatten().map(|entry| entry.path()).collect();
+
+    crate::infra::background::par_map(&dirs, |dir| record(dir))
+        .into_iter()
         .flatten()
-        .filter_map(|entry| serde_json::from_slice(&std::fs::read(entry.path().join("thread.json")).ok()?).ok())
         .collect()
+}
+
+/// The thread record in DIR, parsed once per `thread.json` content (`memo_of_file`): the card
+/// reads list every thread each second while agents work.
+fn record(dir: &Path) -> Option<Thread> {
+    static KNOWN: std::sync::LazyLock<FileMemo<Option<Thread>>> = std::sync::LazyLock::new(Default::default);
+
+    memo_of_file(&KNOWN, dir.join("thread.json"), |path, _| {
+        serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+    })
+    .flatten()
 }
 
 /// `all` of the threads dir DIR (tests: a temp dir).

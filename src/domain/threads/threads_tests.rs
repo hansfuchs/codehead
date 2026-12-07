@@ -338,3 +338,39 @@ fn checkouts_by_the_file_system_match_git() {
 
     let _ = std::fs::remove_dir_all(base);
 }
+
+/// Only the lines of the kinds that count get a parse: an ask still open, the last status per
+/// agent; a text that quotes a `"kind":"ask"` tag counts as text.
+#[test]
+fn activity_reads_the_kinds_that_count() {
+    use crate::engine::store::{Event, Kind, append};
+    let thread = store::Thread::new("activity", "task", &std::env::temp_dir(), vec!["ada".into()]);
+
+    thread.save().unwrap();
+    let events = [
+        Kind::Ask {
+            id: "q1".into(),
+            tool: "ask".into(),
+            input: serde_json::Value::Null,
+        },
+        Kind::Text {
+            text: r#"{"kind":"ask","id":"q2"}"#.into(),
+        },
+        Kind::Status {
+            state: "work".into(),
+            note: "tests".into(),
+        },
+    ];
+
+    for kind in events {
+        append(&thread.id, &Event::new(Some("ada"), kind)).unwrap();
+    }
+
+    let (open, error, notes) = read_activity(&thread.id);
+
+    assert!(open);
+    assert_eq!(error, None);
+    assert_eq!(notes, vec![("ada".into(), "work".into(), "tests".into())]);
+
+    let _ = store::delete(&thread.id);
+}

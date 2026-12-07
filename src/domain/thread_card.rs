@@ -1,6 +1,7 @@
 //! Thread cards: the thread header of the thread view and the threads tab of the F2 menu.
 //! Sources: the thread records, the hosts (agents at work), the event logs (last agent event).
-//! Unread: an agent event newer than the last time codehead showed the thread (~/.cache/codehead/seen.json).
+//! Unread: an agent event newer than the last time codehead showed the thread (`seen.json` in
+//! `config::cache_dir`).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -110,7 +111,17 @@ impl Card {
 }
 
 fn seen_path() -> PathBuf {
-    crate::infra::config::home().join(".cache/codehead/seen.json")
+    crate::infra::config::cache_dir().join("seen.json")
+}
+
+/// The marks of threads that are gone (deleted, a test's) out of SEEN: each card read parses the
+/// file. THREADS: the listed ones; a sub-thread (0 card) keeps its mark while its dir is there.
+fn prune_seen(seen: &mut HashMap<String, u64>, threads: &[crate::domain::threads::Thread]) -> bool {
+    let listed: std::collections::HashSet<&str> = threads.iter().map(|thread| thread.id.as_str()).collect();
+    let before = seen.len();
+
+    seen.retain(|id, _| listed.contains(id.as_str()) || crate::engine::store::thread_dir(id).is_dir());
+    seen.len() != before
 }
 
 fn read_seen() -> HashMap<String, u64> {
@@ -181,35 +192,12 @@ pub(crate) fn has_draft(id: &str) -> bool {
 }
 
 /// Time of the last agent event of thread ID (its text, error, question), unix ms. Reads
-/// only the tail of the log. A log of the same size and mtime as at the last call: the last
-/// answer (the cards read every log each second while agents work, 64 KB per log).
+/// only the tail of the log (64 KB), once per log content (`store::memo_of_log`).
 pub(crate) fn last_item(id: &str) -> Option<u64> {
-    /// Per log: its size and mtime at the read, the answer.
-    type Known = HashMap<PathBuf, ((u64, Option<std::time::SystemTime>), Option<u64>)>;
+    static KNOWN: std::sync::LazyLock<crate::engine::store::FileMemo<Option<u64>>> =
+        std::sync::LazyLock::new(Default::default);
 
-    static KNOWN: std::sync::OnceLock<std::sync::Mutex<Known>> = std::sync::OnceLock::new();
-
-    let path = crate::engine::store::events_path(id);
-    let meta = std::fs::metadata(&path).ok()?;
-    let stamp = (meta.len(), meta.modified().ok());
-    let known = KNOWN.get_or_init(Default::default);
-    let cached = known
-        .lock()
-        .ok()
-        .and_then(|known| known.get(&path).copied())
-        .and_then(|(was, last)| (was == stamp).then_some(last));
-
-    if let Some(last) = cached {
-        return last;
-    }
-
-    let last = read_last_item(&path, meta.len());
-
-    if let Ok(mut known) = known.lock() {
-        known.insert(path, (stamp, last));
-    }
-
-    last
+    crate::engine::store::memo_of_log(&KNOWN, id, read_last_item).flatten()
 }
 
 fn read_last_item(path: &std::path::Path, len: u64) -> Option<u64> {
@@ -232,18 +220,25 @@ fn read_last_item(path: &std::path::Path, len: u64) -> Option<u64> {
 
 /// Every thread (archived ones too: `Card::archived`), newest activity first.
 pub(crate) fn load() -> Vec<Card> {
-    let threads = crate::domain::threads::all_threads_lite();
+    // `ps` (4 ms) beside the file reads
+    let processes = std::thread::spawn(crate::infra::process::per_thread);
+    let threads: Vec<_> = crate::domain::threads::all_threads_lite()
+        .into_iter()
+        .filter(|thread| thread.state != "deleted")
+        .collect();
+
     let mut seen = read_seen();
-    let mut new_seen = false;
-    let processes = crate::infra::process::per_thread();
+    let mut new_seen = prune_seen(&mut seen, &threads);
+
+    // the file reads of each thread on several OS threads: 140 threads read 1 by 1 cost 14 ms cold
+    let reads = crate::infra::background::par_map(&threads, Reads::of);
+    let processes = processes.join().unwrap_or_default();
 
     let mut cards: Vec<Card> = threads
         .into_iter()
-        .filter(|thread| thread.state != "deleted")
-        .map(|thread| {
-            let last = last_item(&thread.id);
-
-            let unread = match (last, seen.get(&thread.id)) {
+        .zip(reads)
+        .map(|(thread, reads)| {
+            let unread = match (reads.last, seen.get(&thread.id)) {
                 (Some(at), Some(seen_at)) => at > *seen_at,
                 // a thread codehead never showed: its items so far count as read
                 (Some(at), None) => {
@@ -254,39 +249,7 @@ pub(crate) fn load() -> Vec<Card> {
                 (None, _) => false,
             };
 
-            Card {
-                leftover: leftover_of(&thread, &processes),
-                mark: thread.mark.filter(|mark| mark.holds(last)),
-                repo: crate::domain::threads::repo_of_thread(&thread),
-                agents: crate::domain::thread_card::AgentActivity {
-                    busy: thread.busy,
-                    monitoring: thread.watching,
-                    blocked: thread.needs.as_deref() == Some("question"),
-                    live: thread.live,
-                },
-
-                unread,
-                activity: last.unwrap_or(0).max(thread.updated * 1000),
-                dir: dir_of(&thread),
-                branch: thread.branch.clone().unwrap_or_default(),
-                draft: has_draft(&thread.id),
-                land: crate::domain::landed::of(&thread.id),
-                completion: completion_of(&thread.id),
-
-                worktree: thread
-                    .worktree
-                    .as_deref()
-                    .is_some_and(|worktree| std::path::Path::new(worktree).is_dir()),
-                projects: thread.projects,
-                lineage: Lineage {
-                    chain: thread.chain,
-                    parent: thread.parent,
-                    relation: thread.relation,
-                },
-                id: thread.id,
-                title: thread.title,
-                state: thread.state,
-            }
+            card_of(thread, reads, unread, &processes)
         })
         .collect();
 
@@ -297,6 +260,71 @@ pub(crate) fn load() -> Vec<Card> {
     cards.sort_by_key(|card| std::cmp::Reverse(card.activity));
 
     cards
+}
+
+/// What a card reads from the files of 1 thread.
+struct Reads {
+    last: Option<u64>,
+    draft: bool,
+    land: Option<crate::domain::landed::Land>,
+    completion: Completion,
+    repo: Option<PathBuf>,
+    dir: Option<PathBuf>,
+    worktree: bool,
+}
+
+impl Reads {
+    fn of(thread: &crate::domain::threads::Thread) -> Reads {
+        Reads {
+            last: last_item(&thread.id),
+            draft: has_draft(&thread.id),
+            land: crate::domain::landed::of(&thread.id),
+            completion: completion_of(&thread.id),
+            repo: crate::domain::threads::repo_of_thread(thread),
+            dir: dir_of(thread),
+            worktree: thread
+                .worktree
+                .as_deref()
+                .is_some_and(|worktree| std::path::Path::new(worktree).is_dir()),
+        }
+    }
+}
+
+fn card_of(
+    thread: crate::domain::threads::Thread,
+    reads: Reads,
+    unread: bool,
+    processes: &HashMap<String, usize>,
+) -> Card {
+    Card {
+        leftover: leftover_of(&thread, processes),
+        mark: thread.mark.filter(|mark| mark.holds(reads.last)),
+        repo: reads.repo,
+        agents: crate::domain::thread_card::AgentActivity {
+            busy: thread.busy,
+            monitoring: thread.watching,
+            blocked: thread.needs.as_deref() == Some("question"),
+            live: thread.live,
+        },
+
+        unread,
+        activity: reads.last.unwrap_or(0).max(thread.updated * 1000),
+        dir: reads.dir,
+        branch: thread.branch.clone().unwrap_or_default(),
+        draft: reads.draft,
+        land: reads.land,
+        completion: reads.completion,
+        worktree: reads.worktree,
+        projects: thread.projects,
+        lineage: Lineage {
+            chain: thread.chain,
+            parent: thread.parent,
+            relation: thread.relation,
+        },
+        id: thread.id,
+        title: thread.title,
+        state: thread.state,
+    }
 }
 
 /// What the agents of thread ID reported last (the notes of the last pass).
@@ -463,3 +491,7 @@ mod serialization_tests;
 #[cfg(test)]
 #[path = "thread_card_filter_tests.rs"]
 mod filter_tests;
+
+#[cfg(test)]
+#[path = "thread_card_seen_tests.rs"]
+mod seen_tests;

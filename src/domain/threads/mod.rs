@@ -66,18 +66,39 @@ pub(crate) struct Thread {
     pub mark: Option<store::Mark>,
 }
 
+/// An open question, the last error, the last status per agent (`read_activity`).
+type Activity = (bool, Option<String>, Vec<(String, String, String)>);
+
+/// `activity` of THREAD. Not FULL (cards, mentions): an archived thread's is empty (its card
+/// shows 0 question, 0 error): 0 log read, 101 of 140 threads archived on a real machine.
+fn activity_of(thread: &store::Thread, full: bool) -> Activity {
+    if !full && thread.state == "archived" {
+        return Activity::default();
+    }
+
+    activity(&thread.id)
+}
+
+/// `read_activity` of thread ID, once per log content: the card reads parse 512 KiB per log
+/// otherwise, each read.
+fn activity(id: &str) -> Activity {
+    static KNOWN: std::sync::LazyLock<store::FileMemo<Activity>> = std::sync::LazyLock::new(Default::default);
+
+    store::memo_of_log(&KNOWN, id, |_, _| read_activity(id)).unwrap_or_default()
+}
+
 /// From the tail of thread ID's log: an open question, the last error (a turn that ended in
 /// one, after the last owner message), the last status per agent.
-fn activity(id: &str) -> (bool, Option<String>, Vec<(String, String, String)>) {
+fn read_activity(id: &str) -> Activity {
     use crate::engine::store::Kind;
     let mut open: Vec<(String, String)> = Vec::new();
     let mut error: Option<String> = None;
     let mut notes: Vec<(String, String, String)> = Vec::new();
 
     // the last 400 events: the last 512 KiB of the log hold them (0 full read of a 10 MB log)
-    let tail = crate::engine::store::events_tail(id, 512 << 10);
+    let tail = store::tail_bytes(id, 512 << 10);
 
-    for event in tail.into_iter().rev().take(400).collect::<Vec<_>>().into_iter().rev() {
+    for event in counted_events(&tail) {
         let agent = event.agent.clone().unwrap_or_default();
 
         match event.kind {
@@ -99,6 +120,27 @@ fn activity(id: &str) -> (bool, Option<String>, Vec<(String, String, String)>) {
     }
 
     (!open.is_empty(), error, notes)
+}
+
+/// The kinds `read_activity` counts: only their lines get a parse (text deltas, tool calls: most
+/// of a log).
+const COUNTED: [&str; 6] = ["ask", "answer", "turn_end", "error", "prompt", "status"];
+
+/// The events of the last 400 lines of TAIL that `read_activity` counts, oldest first.
+fn counted_events(tail: &[u8]) -> Vec<store::Event> {
+    let mut lines: Vec<&[u8]> = tail
+        .split(|&byte| byte == b'\n')
+        .filter(|line| !line.is_empty())
+        .rev()
+        .take(400)
+        .filter(|line| store::kind_of_line(line).is_some_and(|kind| COUNTED.contains(&kind)))
+        .collect();
+
+    lines.reverse();
+    lines
+        .into_iter()
+        .filter_map(|line| serde_json::from_slice(line).ok())
+        .collect()
 }
 
 fn record_turn_error(
@@ -193,31 +235,6 @@ pub(crate) fn all_threads_lite() -> Vec<Thread> {
     scan(false)
 }
 
-/// F over ITEMS on up to 8 OS threads, order kept.
-pub(crate) fn par_map<T: Sync, R: Send>(items: &[T], apply: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let workers = std::thread::available_parallelism()
-        .map_or(4, std::num::NonZero::get)
-        .clamp(1, 8);
-
-    if items.len() < 2 || workers == 1 {
-        return items.iter().map(&apply).collect();
-    }
-
-    let size = items.len().div_ceil(workers);
-
-    std::thread::scope(|scope| {
-        let parts: Vec<_> = items
-            .chunks(size)
-            .map(|chunk| scope.spawn(|| chunk.iter().map(&apply).collect::<Vec<R>>()))
-            .collect();
-
-        parts
-            .into_iter()
-            .flat_map(|handle| handle.join().unwrap_or_default())
-            .collect()
-    })
-}
-
 fn scan(full: bool) -> Vec<Thread> {
     // portless: 1 read of the live routes for every thread
     let routes = if full && crate::infra::portless::active() {
@@ -238,20 +255,21 @@ fn scan(full: bool) -> Vec<Thread> {
 
         dirs.sort();
         dirs.dedup();
-        let results = par_map(&dirs, |dir| shortstat(dir));
+        let results = crate::infra::background::par_map(&dirs, |dir| shortstat(dir));
 
         dirs.into_iter().zip(results).collect()
     } else {
         std::collections::HashMap::default()
     };
 
-    par_map(&list, |thread| scan_thread(&routes, &stats, thread))
+    crate::infra::background::par_map(&list, |thread| scan_thread(&routes, &stats, thread, full))
 }
 
 fn scan_thread(
     routes: &[(String, String)],
     stats: &std::collections::HashMap<PathBuf, Option<(usize, usize, usize)>>,
     stored: &store::Thread,
+    full: bool,
 ) -> Thread {
     let thread = stored.clone();
     let alive = crate::engine::client::alive(&thread.id);
@@ -266,7 +284,7 @@ fn scan_thread(
     let turn = !busy.is_empty() || !thread.kids.is_empty();
     let watching = !turn && alive && crate::domain::monitors::watching(&thread.id, &live);
     let busy = turn || watching;
-    let (ask, error, notes) = activity(&thread.id);
+    let (ask, error, notes) = activity_of(&thread, full);
 
     let needs = if ask {
         Some("question".to_string())

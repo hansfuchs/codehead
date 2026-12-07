@@ -45,8 +45,64 @@ pub(crate) fn append(id: &str, event: &Event) -> Result<(), String> {
     file.write_all(&line)
         .map_err(|error| format!("{}: {error}", path.display()))
 }
+
+/// A file's size, mtime and inode: a file with the same stamp holds the same bytes (a log
+/// grows; an atomic write is a new inode, also within 1 coarse mtime tick).
+pub(crate) type FileStamp = (u64, Option<std::time::SystemTime>, u64);
+
+/// Per file: its stamp at the last read, the value read from it.
+pub(crate) type FileMemo<T> = std::sync::Mutex<std::collections::HashMap<PathBuf, (FileStamp, T)>>;
+
+/// READ of the file at PATH (its path, its length), once per file content: a file of the same
+/// stamp as at the last call gives MEMO's value (the cards read every thread each second while
+/// agents work). None: 0 file.
+pub(crate) fn memo_of_file<T: Clone>(
+    memo: &FileMemo<T>,
+    path: PathBuf,
+    read: impl FnOnce(&std::path::Path, u64) -> T,
+) -> Option<T> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = std::fs::metadata(&path).ok()?;
+    let stamp = (meta.len(), meta.modified().ok(), meta.ino());
+
+    let cached = memo.lock().ok().and_then(|memo| {
+        memo.get(&path)
+            .and_then(|(was, value)| (*was == stamp).then(|| value.clone()))
+    });
+
+    if cached.is_some() {
+        return cached;
+    }
+
+    let value = read(&path, meta.len());
+
+    if let Ok(mut memo) = memo.lock() {
+        memo.insert(path, (stamp, value.clone()));
+    }
+
+    Some(value)
+}
+
+/// `memo_of_file` of thread ID's log.
+pub(crate) fn memo_of_log<T: Clone>(
+    memo: &FileMemo<T>,
+    id: &str,
+    read: impl FnOnce(&std::path::Path, u64) -> T,
+) -> Option<T> {
+    memo_of_file(memo, events_path(id), read)
+}
+
 /// The events in the last BYTES of thread ID's log (a cut 1st line left out).
 pub(crate) fn events_tail(id: &str, bytes: u64) -> Vec<Event> {
+    tail_bytes(id, bytes)
+        .split(|&byte| byte == b'\n')
+        .filter(|line| !line.is_empty())
+        .filter_map(|line| serde_json::from_slice(line).ok())
+        .collect()
+}
+
+/// The last BYTES of thread ID's log, whole lines only (a cut 1st line left out).
+pub(crate) fn tail_bytes(id: &str, bytes: u64) -> Vec<u8> {
     let Ok(mut file) = std::fs::File::open(events_path(id)) else {
         return Vec::new();
     };
@@ -64,19 +120,27 @@ pub(crate) fn events_tail(id: &str, bytes: u64) -> Vec<Event> {
         return Vec::new();
     }
 
-    let body = if from > 0 {
-        buf.iter()
-            .position(|&byte| byte == b'\n')
-            .map_or(&[][..], |i| &buf[i + 1..])
-    } else {
-        &buf[..]
-    };
+    if from == 0 {
+        return buf;
+    }
 
-    body.split(|&byte| byte == b'\n')
-        .filter(|line| !line.is_empty())
-        .filter_map(|line| serde_json::from_slice(line).ok())
-        .collect()
+    buf.iter()
+        .position(|&byte| byte == b'\n')
+        .map_or_else(Vec::new, |i| buf.split_off(i + 1))
 }
+
+/// The `kind` of a log LINE without its parse (a parse of each line of a 512 KiB tail costs
+/// ms per log): the 1st `"kind":"…"` of the line, its tag (`ts`, `agent` come before it).
+pub(crate) fn kind_of_line(line: &[u8]) -> Option<&str> {
+    const TAG: &[u8] = b"\"kind\":\"";
+
+    let at = line.windows(TAG.len()).position(|window| window == TAG)? + TAG.len();
+    let rest = &line[at..];
+    let end = rest.iter().position(|&byte| byte == b'"')?;
+
+    std::str::from_utf8(&rest[..end]).ok()
+}
+
 /// Every event of thread ID.
 pub(crate) fn events(id: &str) -> Vec<Event> {
     let mut tail = Tail::new(id);
@@ -192,3 +256,7 @@ impl Tail {
             .collect()
     }
 }
+
+#[cfg(test)]
+#[path = "store_memo_tests.rs"]
+mod memo_tests;

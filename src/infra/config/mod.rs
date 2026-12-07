@@ -116,6 +116,19 @@ pub(crate) fn home() -> PathBuf {
     PathBuf::from(std::env::var("HOME").unwrap_or_default())
 }
 
+/// ~/.cache/codehead: snapshots, seen marks. A data dir in temp (tests, a test's host): its
+/// cache beside it, never the owner's (a test's 1-card snapshot was the owner's next ctrl+p list).
+pub(crate) fn cache_dir() -> PathBuf {
+    let data = crate::engine::data_dir();
+
+    // temp dir: only a check, 0 write (a data dir there: a test's)
+    if data.starts_with(std::env::temp_dir()) {
+        return data.join("cache");
+    }
+
+    home().join(".cache/codehead")
+}
+
 pub(crate) fn path() -> PathBuf {
     std::env::var_os("CODEHEAD_CONFIG")
         .filter(|value| !value.is_empty())

@@ -38,3 +38,28 @@ fn invalidation_discards_results_from_before_a_write() {
 
     assert!(reads.pending.is_empty());
 }
+
+/// Tests never write the owner's snapshots: the next ctrl+p list of the owner read them.
+#[test]
+fn snapshots_of_tests_lie_in_the_temp_dir() {
+    let snapshot = path("cards");
+
+    assert!(snapshot.starts_with(std::env::temp_dir()), "{}", snapshot.display());
+    assert!(!snapshot.starts_with(crate::infra::config::home().join(".cache")));
+}
+
+/// A file another process wrote (a test, an older codehead) gets the value back, also when this
+/// process wrote the same value before.
+#[test]
+fn a_save_repairs_a_file_another_process_wrote() {
+    let name = format!("repair-{}", std::process::id());
+
+    save(&name, &vec![1, 2, 3]);
+    std::fs::write(path(&name), "[9]").unwrap();
+
+    save(&name, &vec![1, 2, 3]);
+
+    assert_eq!(snapshot::<Vec<i32>>(&name), Some(vec![1, 2, 3]));
+
+    let _ = std::fs::remove_file(path(&name));
+}
