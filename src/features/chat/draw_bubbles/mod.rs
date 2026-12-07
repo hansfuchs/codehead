@@ -4,9 +4,9 @@ use crate::ui::padding;
 use super::prefix::{Checkpoint, State};
 use super::{
     Call, Color, Colors, Drawn, Fold, HashMap, Hit, Item, Line, Modifier, Open, Picker, Row, Span, Style, Thoughts,
-    Thread, Wave, ask_rows, ask_title, bottom_border, call_summary, clock, color_of, edits_row, kid_rows, kid_tag,
-    markdown, memo, minute_divider, note_rows, owner_bubble, run_lines, run_secs, run_thought_rows, shell_rows,
-    sub_rows, theme, thought_count, thought_rows, tool_label, top_border,
+    Thread, Wave, ask_rows, ask_title, bottom_border, call_summary, clock, color_of, edits_row, guard_rows, kid_rows,
+    kid_tag, markdown, memo, minute_divider, note_rows, owner_bubble, run_lines, run_secs, run_thought_rows,
+    shell_rows, sub_rows, theme, thought_count, thought_rows, tool_label, top_border,
 };
 
 pub(super) fn draw_bubbles(
@@ -154,6 +154,9 @@ fn draw_bubble_item(
         }
         Item::Note { .. } => {
             render_bubble_note(&context, drawn, cur, &close, &gap, idx, item);
+        }
+        Item::Guard { .. } => {
+            render_bubble_guard(&context, drawn, cur, &close, &gap, idx, item);
         }
     }
 }
@@ -337,6 +340,6 @@ fn last_working_items(thread: &Thread) -> HashMap<&str, usize> {
 
 mod routes;
 use routes::{
-    render_bubble_edits, render_bubble_kid, render_bubble_note, render_bubble_prompt, render_bubble_settled,
-    render_bubble_shell, render_bubble_text_run_sub,
+    render_bubble_edits, render_bubble_guard, render_bubble_kid, render_bubble_note, render_bubble_prompt,
+    render_bubble_settled, render_bubble_shell, render_bubble_text_run_sub,
 };

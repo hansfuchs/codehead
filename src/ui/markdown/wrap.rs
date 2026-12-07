@@ -234,8 +234,21 @@ fn next_row(state: &mut WrapState<'_>, kind: u8) {
 
 /// Plain TEXT wrapped to WIDTH in STYLE, PREFIX before every row.
 pub(crate) fn plain(text: &str, width: usize, style: Style, prefix: &[Span<'static>]) -> Vec<Row> {
+    plain_hanging(text, width, style, prefix, prefix)
+}
+
+/// Plain TEXT wrapped to WIDTH in STYLE: FIRST before its 1st row, REST before each other row
+/// (wrapped rows and the later lines of TEXT).
+pub(crate) fn plain_hanging(
+    text: &str,
+    width: usize,
+    style: Style,
+    first: &[Span<'static>],
+    rest: &[Span<'static>],
+) -> Vec<Row> {
     text.split('\n')
-        .flat_map(|line| {
+        .enumerate()
+        .flat_map(|(index, line)| {
             wrap(
                 &[Piece {
                     text: line.replace('\t', "    "),
@@ -243,8 +256,8 @@ pub(crate) fn plain(text: &str, width: usize, style: Style, prefix: &[Span<'stat
                     ..Default::default()
                 }],
                 width,
-                prefix,
-                prefix,
+                if index == 0 { first } else { rest },
+                rest,
             )
         })
         .collect()

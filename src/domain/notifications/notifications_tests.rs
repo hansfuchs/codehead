@@ -205,6 +205,25 @@ fn errors_skip_usage_limits_and_clear_on_owner_message() {
     );
 }
 
+/// A guard note after a turn: the owner hears it, its headline as the text.
+#[test]
+fn a_guard_note_notifies_with_its_headline() {
+    let members = vec!["ada".to_string()];
+    let events = vec![event_of(
+        "ada",
+        1,
+        Ev::Guard {
+            refs: Vec::new(),
+            later: vec![".envrc".into()],
+        },
+    )];
+
+    let notes = derive(&events, &members);
+
+    assert_eq!(kinds(&notes), vec![Kind::Error]);
+    assert_eq!(notes[0].3, "ada: changed 1 thing that runs as you later");
+}
+
 #[test]
 fn reply_notes_hold_past_the_seen_mark_until_the_reply_is_seen() {
     let mut thread = store::Thread::new("replies", "x", std::path::Path::new("/tmp"), vec!["REV".into()]);

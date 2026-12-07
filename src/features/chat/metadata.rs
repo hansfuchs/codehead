@@ -3,7 +3,8 @@ use super::{
     markdown, theme, usage_limit,
 };
 
-/// The rows of AGENT's note TEXT in COLOR (`● agent text`), an error note's hints after them.
+/// The rows of AGENT's note TEXT in COLOR, an error note's hints after them. TEXT that fits 1
+/// row of WIDTH: `● agent text`. Else `● agent` alone, every row of TEXT under the agent's name.
 pub(super) fn note_rows(
     thread: &Thread,
     item: &Item,
@@ -12,19 +13,44 @@ pub(super) fn note_rows(
     roster: &[(String, String)],
     width: usize,
 ) -> Vec<Row> {
-    let pre = [
-        Span::styled("● ", Style::default().fg(color)),
-        Span::styled(format!("{agent} "), Style::default().fg(agent_color)),
-    ];
-    let mut rows = markdown::plain(text, width, Style::default().fg(color), &pre);
+    let style = Style::default().fg(color);
+    let indent = note_indent();
+    let flat = text.trim_end().replace('\t', "    ");
+    let lead = agent_lead(agent, (color, agent_color));
+
+    let mut rows = if !flat.contains('\n') && lead_width(agent) + 1 + flat.width() <= width {
+        markdown::plain(&flat, width, style, &[lead[0].clone(), lead[1].clone(), Span::raw(" ")])
+    } else {
+        let mut rows = vec![Row::plain(Line::from(lead.to_vec()))];
+
+        rows.extend(markdown::plain(&flat, width, style, &indent));
+        rows
+    };
 
     if color == theme::pal().error() {
         for hint in error_hint(agent, text, roster, resume_of(thread, item)) {
-            rows.extend(markdown::plain(&hint, width, theme::muted(), &[Span::raw("  ")]));
+            rows.extend(markdown::plain(&hint, width, theme::muted(), &indent));
         }
     }
 
     rows
+}
+
+/// `● agent` in BULLET and AGENT colors: a note's 1st row.
+pub(super) fn agent_lead(agent: &str, (bullet, agent_color): (Color, Color)) -> [Span<'static>; 2] {
+    [
+        Span::styled("● ", Style::default().fg(bullet)),
+        Span::styled(agent.to_string(), Style::default().fg(agent_color)),
+    ]
+}
+
+fn lead_width(agent: &str) -> usize {
+    2 + agent.width()
+}
+
+/// The blank before each row under `● agent`: the rows start at the agent's name.
+pub(super) fn note_indent() -> [Span<'static>; 1] {
+    [Span::raw("  ")]
 }
 
 /// The rows of an agent's ask for a harness it lacks (`needs_harness` in TEXT): what it needs,
@@ -71,7 +97,13 @@ pub(super) fn needs_harness_rows(
 
     pre.push(Span::styled("● ", attention));
     indent.push(Span::raw("  "));
-    let mut rows = markdown::plain(&format!("{agent} needs a {label} agent{what}."), width, attention, &pre);
+    let mut rows = markdown::plain_hanging(
+        &format!("{agent} needs a {label} agent{what}."),
+        width,
+        attention,
+        &pre,
+        &indent,
+    );
 
     rows.extend(markdown::plain(
         &format!("Agents on {label}: {list}"),

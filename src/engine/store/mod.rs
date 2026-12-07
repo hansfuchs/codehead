@@ -419,15 +419,26 @@ pub(crate) fn all() -> Vec<Thread> {
     all_in(&threads_dir())
 }
 
-/// `all` of the threads dir DIR (tests: a temp dir).
-pub(crate) fn all_in(dir: &Path) -> Vec<Thread> {
-    let Ok(rd) = std::fs::read_dir(dir) else {
+/// Every thread record, sub-threads too, in 0 order.
+pub(crate) fn records() -> Vec<Thread> {
+    records_in(&threads_dir())
+}
+
+fn records_in(dir: &Path) -> Vec<Thread> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
 
-    let mut threads: Vec<Thread> = rd
+    entries
         .flatten()
         .filter_map(|entry| serde_json::from_slice(&std::fs::read(entry.path().join("thread.json")).ok()?).ok())
+        .collect()
+}
+
+/// `all` of the threads dir DIR (tests: a temp dir).
+pub(crate) fn all_in(dir: &Path) -> Vec<Thread> {
+    let mut threads: Vec<Thread> = records_in(dir)
+        .into_iter()
         // sub-threads: shown in the thread they run for, 0 row of their own
         .filter(|thread: &Thread| thread.of.is_none())
         .collect();
@@ -491,7 +502,7 @@ pub(crate) mod log_migration;
 mod mark;
 mod output_cap;
 mod store_events;
-pub(crate) use kind::Kind;
+pub(crate) use kind::{Kind, MovedRef, guard_headline, later_headline, refs_headline};
 pub(crate) use mark::{Mark, MarkState};
 pub(crate) use output_cap::{cap_output, output_bytes};
 pub(crate) use store_events::*;

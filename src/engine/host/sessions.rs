@@ -36,49 +36,46 @@ impl Host {
         watch.later = Some(crate::engine::later_guard::snapshot(&watched_dirs(&thread)));
     }
 
-    /// A turn of AGENT ended, 0 other agent at work: the refs that moved (but the thread's own)
-    /// with the command that puts each back, and what runs later that came or changed, go into
-    /// the log, once.
+    /// A turn of AGENT ended, 0 other agent at work: the refs of other work that moved (each with
+    /// the command that puts it back) and what runs later that came or changed go into the log,
+    /// once, as 1 guard event.
     fn guard_watch(&self, agent: Option<&str>) {
         if self.sessions.values().any(|session| session.busy) {
             return;
         }
 
         let Ok(thread) = self.thread() else { return };
-        let notes = self.watch_notes(&thread);
+        let (refs, later) = self.watch_notes(&thread);
 
         self.watch.replace(super::Watch::default());
 
-        for message in notes {
-            self.log(agent, Kind::Error { message });
+        if !refs.is_empty() || !later.is_empty() {
+            self.log(agent, Kind::Guard { refs, later });
         }
     }
 
-    fn watch_notes(&self, thread: &store::Thread) -> Vec<String> {
+    fn watch_notes(&self, thread: &store::Thread) -> (Vec<store::MovedRef>, Vec<String>) {
         let watch = self.watch.borrow();
 
+        // the thread's checkouts now: a checkout the turn added makes its branch the thread's own
+        let mine = crate::engine::ref_guard::Mine {
+            dirs: thread
+                .all_checkouts()
+                .iter()
+                .map(|checkout| PathBuf::from(&checkout.dir))
+                .collect(),
+            threads: &store::records,
+        };
+
         let moved = watch.refs.as_ref().map_or_else(Vec::new, |before| {
-            crate::engine::ref_guard::report(&thread.work_dir(), before, &watch.own)
+            crate::engine::ref_guard::report(&thread.work_dir(), before, &watch.own, &mine)
         });
 
         let changed = watch.later.as_ref().map_or_else(Vec::new, |before| {
             crate::engine::later_guard::changed(before, &crate::engine::later_guard::snapshot(&watched_dirs(thread)))
         });
 
-        [
-            (
-                moved,
-                "refs of other work moved during this turn (yours? keep them; else put back)",
-            ),
-            (
-                changed,
-                "came or changed during this turn, runs as you later (read it before the next `claude` there)",
-            ),
-        ]
-        .into_iter()
-        .filter(|(names, _)| !names.is_empty())
-        .map(|(names, what)| format!("{what}: {}", names.join(" · ")))
-        .collect()
+        (moved, changed)
     }
 
     /// A view subscribed: the live text so far first, then each push.

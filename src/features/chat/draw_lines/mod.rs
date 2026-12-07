@@ -3,8 +3,8 @@ use super::prefix::{Checkpoint, State};
 use super::{
     Attachment, Call, Color, Colors, Drawn, Fold, HashMap, Hit, Item, Line, Picker, Row, Span, Style, Thoughts, Thread,
     UnicodeWidthStr, ask_rows, ask_title, attachments, badge, call_summary, clip_row, clock, color_of, edits_row,
-    kid_rows, kid_tag, kinds, link_markers, markdown, memo, note_rows, run_secs, run_summary, run_thought_rows,
-    shell_rows, sub_rows, theme, thought_count, thought_rows, tool_label,
+    guard_rows, kid_rows, kid_tag, kinds, link_markers, markdown, memo, note_rows, run_secs, run_summary,
+    run_thought_rows, shell_rows, sub_rows, theme, thought_count, thought_rows, tool_label,
 };
 use std::fmt::Write as FormatWrite;
 
@@ -118,6 +118,15 @@ fn draw_line_item(
         }
         Item::Note { .. } => {
             render_line_note(&mut context, &blank, &divider, item);
+        }
+        Item::Guard { agent, refs, later } => {
+            let color = color_of(context.colors, agent);
+
+            context
+                .drawn
+                .rows
+                .extend(guard_rows((agent, color), refs, later, context.width));
+            *context.last_agent = None;
         }
         Item::Edits { .. } => {
             render_line_edits(&mut context, &blank, &divider, item);

@@ -378,6 +378,7 @@ fn record_event(thread: &mut Thread, event: &Event) {
         Kind::Join => record_join(thread, event, agent),
         Kind::Leave => record_leave(thread, event, agent),
         Kind::Error { .. } => record_error(thread, event, agent),
+        Kind::Guard { .. } => record_guard(thread, event, agent),
         Kind::Shell { .. } => record_shell(thread, event, agent),
         // flow lines: 0 chat rows (the agent card shows the step, a click on it the flow box)
         Kind::Flow { .. } => record_flow(thread, event, agent),
@@ -488,8 +489,8 @@ fn update_subagent(thread: &mut Thread, id: &str, transcript: &str, task: &str) 
 
 mod records;
 use records::{
-    record_answer, record_ask, record_compact, record_edits, record_error, record_flow, record_join, record_leave,
-    record_moved, record_prompt, record_resume, record_scan, record_session, record_shell, record_status,
+    record_answer, record_ask, record_compact, record_edits, record_error, record_flow, record_guard, record_join,
+    record_leave, record_moved, record_prompt, record_resume, record_scan, record_session, record_shell, record_status,
     record_sub_end, record_sub_info, record_sub_resume, record_sub_start, record_sub_thread, record_text,
     record_thought, record_tool, record_tool_result, record_turn_end, record_turn_start,
 };

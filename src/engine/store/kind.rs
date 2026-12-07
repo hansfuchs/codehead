@@ -178,4 +178,75 @@ pub(crate) enum Kind {
         branch: String,
         from: String,
     },
+    /// A turn of the agent ended, 0 other agent at work: REFS of other work it moved
+    /// (`engine::ref_guard`), LATER: what came or changed that runs as the owner later
+    /// (`engine::later_guard`).
+    Guard {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        refs: Vec<MovedRef>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        later: Vec<String>,
+    },
+}
+
+/// A ref of other work an agent's turn moved: NAME (`refs/heads/main`), its object BEFORE the
+/// turn (empty: a replace ref that came), AFTER it (None: gone), WHOSE work it is (`default
+/// branch`, `thread "…"`, `checked out in ~/x`, `tag`, `replace ref`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct MovedRef {
+    pub name: String,
+    pub before: String,
+    pub after: Option<String>,
+    pub whose: String,
+}
+
+impl MovedRef {
+    /// The command that puts the ref back.
+    pub(crate) fn undo(&self) -> String {
+        if self.before.is_empty() {
+            format!("git update-ref -d {}", self.name)
+        } else {
+            format!("git update-ref {} {}", self.name, self.before)
+        }
+    }
+}
+
+/// What a guard event's REFS are, 1 line: `moved 1 branch of other work`.
+pub(crate) fn refs_headline(refs: &[MovedRef]) -> String {
+    let branches = refs.iter().all(|moved| moved.name.starts_with("refs/heads/"));
+
+    let noun = match (branches, refs.len()) {
+        (true, 1) => "branch",
+        (true, _) => "branches",
+        (false, 1) => "ref",
+        (false, _) => "refs",
+    };
+
+    format!("moved {} {noun} of other work", refs.len())
+}
+
+/// What a guard event's LATER is, 1 line: `changed 1 thing that runs as you later`.
+pub(crate) fn later_headline(later: &[String]) -> String {
+    let what = if later.len() == 1 {
+        "thing that runs"
+    } else {
+        "things that run"
+    };
+
+    format!("changed {} {what} as you later", later.len())
+}
+
+/// A guard event, 1 line (notifications).
+pub(crate) fn guard_headline(refs: &[MovedRef], later: &[String]) -> String {
+    let mut parts = Vec::new();
+
+    if !refs.is_empty() {
+        parts.push(refs_headline(refs));
+    }
+
+    if !later.is_empty() {
+        parts.push(later_headline(later));
+    }
+
+    parts.join(" · ")
 }

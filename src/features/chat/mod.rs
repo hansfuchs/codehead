@@ -61,6 +61,13 @@ pub(crate) enum Item {
         text: String,
         color: Color,
     },
+    /// The end of a turn of AGENT moved REFS of other work, or changed LATER, what runs as the owner
+    /// later (`Kind::Guard`).
+    Guard {
+        agent: String,
+        refs: Vec<crate::engine::store::MovedRef>,
+        later: Vec<String>,
+    },
     /// AGENT got the edits of others since its last turn: TEXT drawn as 1 row (cut with …).
     Edits {
         agent: String,
@@ -330,6 +337,9 @@ use rows::ask_rows;
 use rows::run_thought_rows;
 use rows::sub_rows;
 use rows::thought_rows;
+
+mod guard;
+use guard::guard_rows;
 
 mod metadata;
 use metadata::ask_title;

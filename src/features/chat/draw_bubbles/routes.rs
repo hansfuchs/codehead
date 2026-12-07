@@ -1,7 +1,7 @@
 use super::{
     BubbleAgentContext, BubbleAnswerContent, BubbleAnswerLayout, BubbleNoteContext, BubbleRenderContext, Drawn, Item,
     Modifier, Open, Span, Style, clock, color_of, draw_agent_bubble, draw_note_bubble, draw_settled_bubble, edits_row,
-    kid_rows, kid_tag, markdown, shell_rows, theme, top_border,
+    guard_rows, kid_rows, kid_tag, markdown, shell_rows, theme, top_border,
 };
 
 pub(super) fn render_bubble_settled(
@@ -238,4 +238,26 @@ pub(super) fn render_bubble_note(
         text,
         *color,
     );
+}
+pub(super) fn render_bubble_guard(
+    context: &BubbleRenderContext<'_>,
+    drawn: &mut Drawn,
+    cur: &mut Option<Open>,
+    close: &impl Fn(&mut Drawn, &mut Option<Open>),
+    gap: &impl Fn(&mut Drawn),
+    _idx: usize,
+    item: &Item,
+) {
+    let Item::Guard { agent, refs, later } = item else {
+        return;
+    };
+
+    close(drawn, cur);
+    gap(drawn);
+    drawn.rows.extend(guard_rows(
+        (agent, color_of(context.colors, agent)),
+        refs,
+        later,
+        context.width,
+    ));
 }

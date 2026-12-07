@@ -94,6 +94,8 @@ mod events;
 mod folds;
 #[path = "chat_memo_tests.rs"]
 mod memo;
+#[path = "chat_notes_tests.rs"]
+mod notes;
 #[path = "chat_owners_tests.rs"]
 mod owners;
 #[path = "chat_kinds_tests.rs"]

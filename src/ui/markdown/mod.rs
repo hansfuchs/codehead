@@ -178,8 +178,8 @@ pub(crate) use code::code_rows;
 use code::wrap_code;
 use code::{is_prose, prose_rows};
 mod wrap;
-pub(crate) use wrap::plain;
 use wrap::wrap;
+pub(crate) use wrap::{plain, plain_hanging};
 
 fn mention_piece(piece: &Piece, marks: &[(String, Color)]) -> Vec<Piece> {
     if piece.copy.is_some() || piece.link.is_some() || piece.style.fg == Some(code_fg()) || !piece.text.contains('@') {

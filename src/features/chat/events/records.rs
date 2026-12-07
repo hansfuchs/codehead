@@ -143,6 +143,17 @@ pub(super) fn record_error(thread: &mut Thread, event: &Event, agent: String) {
         color: theme::pal().error(),
     });
 }
+pub(super) fn record_guard(thread: &mut Thread, event: &Event, agent: String) {
+    let Kind::Guard { refs, later } = &event.kind else {
+        return;
+    };
+
+    thread.items.push(Item::Guard {
+        agent,
+        refs: refs.clone(),
+        later: later.clone(),
+    });
+}
 pub(super) fn record_shell(thread: &mut Thread, event: &Event, _agent: String) {
     let Kind::Shell {
         command,

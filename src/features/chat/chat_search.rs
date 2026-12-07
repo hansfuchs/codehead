@@ -162,6 +162,7 @@ fn item_text(thread: &chat::Thread, item: &Item) -> String {
             .collect::<Vec<_>>()
             .join("\n"),
         Item::Shell { command, output, .. } => format!("{command}\n{output}"),
+        Item::Guard { refs, later, .. } => super::guard::guard_text(refs, later),
         Item::Settled { question, answer, .. } => format!("{question}\n{answer}"),
         Item::Kid { title, text, .. } => format!("{title}\n{text}"),
         Item::Sub { sub, .. } => thread

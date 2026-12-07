@@ -55,6 +55,9 @@ impl EventNotes {
             Ev::Error { message } if !crate::domain::chat::usage_limit(message) => {
                 self.agents.entry(name).or_default().error = Some((event.ts, first_line(message)));
             }
+            Ev::Guard { refs, later } => {
+                self.agents.entry(name).or_default().error = Some((event.ts, store::guard_headline(refs, later)));
+            }
             Ev::Resume { at } => self.agents.entry(name).or_default().limit = (*at > 0).then_some((event.ts, *at)),
             Ev::Status { state, note } => {
                 self.agents.entry(name).or_default().status = Some((state.clone(), note.clone(), event.ts));
