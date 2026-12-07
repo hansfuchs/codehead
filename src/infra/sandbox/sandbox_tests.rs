@@ -357,3 +357,32 @@ fn git_config_pairs_follow_the_existing_ones() {
     );
     assert_eq!(git_config_env(&[], 0), []);
 }
+
+/// Seatbelt: the setuid `/bin/ps` by its path (a test's `spawnSync`) starts outside the
+/// sandbox; 0 other program does.
+#[test]
+fn seatbelt_starts_setuid_tools_outside_the_sandbox() {
+    let profile = seatbelt::profile(&Policy::default());
+
+    assert!(profile.contains("(allow process-exec (with no-sandbox) (literal \"/bin/ps\"))"));
+    assert!(profile.contains("(allow process-exec (with no-sandbox) (literal \"/usr/bin/top\"))"));
+    assert_eq!(profile.matches("no-sandbox").count(), 2);
+}
+
+/// macOS refuses a setuid exec in Seatbelt: `/bin/ps` by its path runs all the same.
+#[test]
+fn seatbelt_runs_system_ps_by_its_path() {
+    if !cfg!(target_os = "macos") || skip_nested("seatbelt ps") {
+        return;
+    }
+
+    let output = Command::new("/usr/bin/sandbox-exec")
+        .arg("-p")
+        .arg(seatbelt::profile(&Policy::default()))
+        .args(["/bin/ps", "-o", "pid=", "-p", "1"])
+        .output()
+        .unwrap();
+
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "1");
+}

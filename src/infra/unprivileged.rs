@@ -12,6 +12,12 @@ const TOOLS: [(&str, &str, &[&str]); 2] = [
     ("top", "/usr/bin/top", &["-l", "1", "-n", "0"]),
 ];
 
+/// The system paths of `TOOLS`: a script that calls `/bin/ps` by its path skips the copy on
+/// PATH. Seatbelt starts these outside the sandbox (`seatbelt::profile`).
+pub(crate) fn system_paths() -> impl Iterator<Item = &'static str> {
+    TOOLS.into_iter().map(|(_, system, _)| system)
+}
+
 /// The copies of `TOOLS` in DIR (a build dir, first on the agents' PATH). A tool without the
 /// setuid bit (Linux) or a copy that fails: 0 copy, the system one runs.
 pub(crate) fn copy_into(dir: &Path) {

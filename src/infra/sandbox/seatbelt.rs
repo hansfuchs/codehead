@@ -53,6 +53,14 @@ pub(super) fn profile(policy: &Policy) -> String {
     // Services open (`open x.command`)
     out.push_str("(deny appleevent-send)\n(deny lsopen)\n");
 
+    // macOS refuses a setuid exec inside Seatbelt (`operation not permitted: /bin/ps`). The
+    // copy on PATH misses a call by path (a test's `spawnSync("/bin/ps")`): the system tool
+    // runs outside the sandbox. It reads the process list, writes nothing; a setuid exec
+    // drops DYLD_* env.
+    for tool in crate::infra::unprivileged::system_paths() {
+        let _ = writeln!(out, "(allow process-exec (with no-sandbox) (literal {}))", quote(tool));
+    }
+
     // strict: the proxy's port only (another localhost service would be a way around it)
     if let Network::Proxy(endpoint) = &policy.network {
         let port = match endpoint {
