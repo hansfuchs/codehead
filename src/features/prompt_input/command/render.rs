@@ -1,16 +1,15 @@
+use super::placement::{CommandLayout, first_shown, place_menu};
 use super::{
     ACTIONS, COMMANDS, Command, Frame, INFO_ROWS, KINDS, Kind, Level, Line, MAX_W, MAX_W_SKILLS, MENTION, Modifier,
     Paragraph, Rect, SANDBOX, SECTIONS, SKILLS, Span, Style, TASKS, TextArea, UnicodeWidthStr, dropdown, head, tail,
     theme,
 };
 
-/// Most lines of the 1st level in view: every command and section label (the 1st on the border).
-const MAX_LINES: usize = COMMANDS.len() + SECTIONS.len() - 1;
-
 impl Command {
     /// The dropdowns for the `>` of TA (TA rendered this frame), inside BOUNDS and never over AVOID
     /// (the prompt box): above it (0 room there: below it). The 1st at the column of the `>`, each
-    /// next level beside its parent; 0 room beside: above the dropdowns.
+    /// next level beside its parent; 0 room beside: above the dropdowns; 0 room for every level:
+    /// the outer levels give way (`placement`).
     pub(crate) fn render(&mut self, frame: &mut Frame, input: &TextArea, bounds: Rect, avoid: Rect) {
         render_command(self, frame, input, bounds, avoid);
     }
@@ -60,63 +59,44 @@ fn render_command(command: &mut Command, frame: &mut Frame, input: &TextArea, bo
 
     let Some(screen) = input.screen_pos(at) else { return };
 
-    let mut layout = command_layout(bounds, avoid, screen.x);
+    let mut layout = CommandLayout::new(bounds, avoid, screen.x);
 
-    for level_depth in 0..=depth {
-        let menu = menu_view(command, level_depth, depth, &query);
+    let views: Vec<MenuView<'_>> = (0..=depth)
+        .map(|level_depth| menu_view(command, level_depth, depth, &query))
+        .collect();
 
-        if !draw_menu(command, frame, &menu, &mut layout) {
+    for view in &views[first_shown(command, &views, layout)..] {
+        if !draw_menu(command, frame, view, &mut layout) {
             return;
         }
     }
 }
 
-struct CommandLayout {
-    room: Rect,
-    anchor: Rect,
-    up: bool,
-    parent: Option<(Rect, u16)>,
-    stack: Option<Rect>,
-}
-
-struct MenuView<'query> {
+pub(super) struct MenuView<'query> {
     level: Level,
     active: bool,
     query: &'query str,
-    depth: usize,
+    pub(super) depth: usize,
     items: bool,
     menu: Vec<usize>,
-    len: usize,
+    pub(super) len: usize,
     /// The 1st level: its rows in sections (label lines between them, the 1st section's label on
     /// the top border); else None: rows only.
-    lines: Option<Vec<dropdown::Entry<'static>>>,
-    cursor: usize,
+    pub(super) lines: Option<Vec<dropdown::Entry<'static>>>,
+    pub(super) cursor: usize,
     label: String,
-    width: usize,
+    pub(super) width: usize,
 }
 
 impl MenuView<'_> {
     /// Lines of the dropdown: its rows + the section labels.
-    fn total(&self) -> usize {
+    pub(super) fn total(&self) -> usize {
         self.lines.as_ref().map_or(self.len, Vec::len)
     }
 
     /// Line I of the dropdown.
     fn entry(&self, i: usize) -> dropdown::Entry<'static> {
         self.lines.as_ref().map_or(dropdown::Entry::Row(i), |lines| lines[i])
-    }
-}
-
-fn command_layout(bounds: Rect, avoid: Rect, x: u16) -> CommandLayout {
-    // above: more room there, or room for a full list (12 rows)
-    let (up, room, anchor) = crate::ui::dropdown::beside(bounds, avoid, x, 12);
-
-    CommandLayout {
-        room,
-        anchor,
-        up,
-        parent: None,
-        stack: None,
     }
 }
 
@@ -158,17 +138,6 @@ fn menu_view<'query>(command: &mut Command, depth: usize, open_depth: usize, que
     }
 }
 
-fn menu_area(menu: &MenuView<'_>, layout: &CommandLayout) -> Option<Rect> {
-    let rows = menu.total().max(1);
-    let width = menu.width as u16;
-
-    match (layout.parent, layout.stack) {
-        (Some((area, y)), Some(stack)) => dropdown::place_beside(area, y, width, rows, layout.room, stack),
-        // the 1st level: every command and section label in view (room allowing)
-        _ => dropdown::place_max(layout.anchor, width, rows, MAX_LINES, layout.room, layout.up),
-    }
-}
-
 fn draw_menu(command: &mut Command, frame: &mut Frame, menu_view: &MenuView<'_>, layout: &mut CommandLayout) -> bool {
     let MenuView {
         level,
@@ -176,25 +145,21 @@ fn draw_menu(command: &mut Command, frame: &mut Frame, menu_view: &MenuView<'_>,
         query: level_query,
         depth,
         len,
-        cursor,
         label,
         ..
     } = menu_view;
-    let (level, active, depth, len, cursor) = (*level, *active, *depth, *len, *cursor);
+    let (level, active, depth, len) = (*level, *active, *depth, *len);
     let total = menu_view.total();
 
-    let Some(area) = menu_area(menu_view, layout) else {
+    let Some(placed) = place_menu(command, menu_view, layout) else {
         return false;
     };
 
+    let area = placed.area;
     let shown = (area.height as usize).saturating_sub(2);
+    let off = placed.offset;
 
-    command.offset[depth] = match &menu_view.lines {
-        Some(lines) => dropdown::fit_sectioned(command.offset[depth], cursor, lines, shown),
-        None => dropdown::fit(command.offset[depth], cursor, len, shown),
-    };
-
-    let off = command.offset[depth];
+    command.offset[depth] = off;
 
     let note = match level {
         Level::Items(_) if command.loading => "scan…".to_string(),
@@ -217,12 +182,10 @@ fn draw_menu(command: &mut Command, frame: &mut Frame, menu_view: &MenuView<'_>,
     );
 
     command.areas.push(area);
-    layout.stack = Some(layout.stack.map_or(area, |stack| stack.union(area)));
+    layout.add(&placed);
 
     draw_empty_menu(command, frame, inner, len, level_query);
-    let cur_y = draw_menu_rows(command, frame, area, (shown, off), menu_view);
-
-    layout.parent = Some((area, cur_y));
+    draw_menu_rows(command, frame, area, (shown, off), menu_view);
     draw_item_info(command, frame, area, menu_view, layout);
 
     true
@@ -260,16 +223,14 @@ fn draw_empty_menu(command: &Command, frame: &mut Frame, inner: Rect, len: usize
 }
 
 /// The lines in view of the dropdown in AREA (SHOWN from OFF): a section's rule + label, a row.
-/// Returns the y of the current row.
 fn draw_menu_rows(
     command: &mut Command,
     frame: &mut Frame,
     area: Rect,
     (shown, off): (usize, usize),
     menu: &MenuView<'_>,
-) -> u16 {
+) {
     let inner = area.inner(ratatui::layout::Margin::new(1, 1));
-    let mut cur_y = inner.y;
 
     for i in 0..shown.min(menu.total().saturating_sub(off)) {
         let y = inner.y + i as u16;
@@ -285,12 +246,9 @@ fn draw_menu_rows(
         let row = Rect { y, height: 1, ..inner };
         let highlighted = idx == menu.cursor;
 
-        mark_current_row(&mut cur_y, row, highlighted);
         draw_menu_row(command, frame, row, idx, highlighted, menu);
         command.rows.push((row, menu.depth, idx));
     }
-
-    cur_y
 }
 
 fn draw_menu_row(
@@ -448,12 +406,6 @@ fn draw_item_info(command: &mut Command, frame: &mut Frame, area: Rect, view: &M
             );
             command.areas.push(info_area);
         }
-    }
-}
-
-fn mark_current_row(cur_y: &mut u16, row: Rect, highlighted: bool) {
-    if highlighted {
-        *cur_y = row.y;
     }
 }
 

@@ -372,6 +372,7 @@ mod tests;
 
 mod key;
 mod mouse;
+mod placement;
 mod render;
 mod updates;
 

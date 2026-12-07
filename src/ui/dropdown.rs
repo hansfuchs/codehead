@@ -224,8 +224,9 @@ pub(crate) fn place_max(
 
 /// Area of a submenu of ROWS rows and width W for the row at `ROW_Y` of PARENT: right of the parent,
 /// else left of it (its 1st row lines up with `ROW_Y`, moved up when the bottom has 0 room). 0 room on
-/// both sides: above STACK (the area of the open dropdowns), else below it, cut to the room there;
-/// only with 0 room at all: over the parent.
+/// both sides: above STACK (the area of the open dropdowns), else below it, cut to the room there.
+/// None: 0 room (never over the parent: the caller drops the submenu, or the parent gives way with
+/// [`in_place_of`]).
 pub(crate) fn place_beside(
     parent: Rect,
     row_y: u16,
@@ -278,23 +279,21 @@ pub(crate) fn place_beside_max(
         });
     }
 
-    if down >= 3 {
-        return Some(Rect {
-            x,
-            y: stack.bottom(),
-            width,
-            height: height.min(down),
-        });
-    }
-
-    let y = row_y.saturating_sub(1).min(bounds.bottom() - height).max(bounds.y);
-
-    Some(Rect {
-        x: bounds.right() - width,
-        y,
+    (down >= 3).then_some(Rect {
+        x,
+        y: stack.bottom(),
         width,
-        height,
+        height: height.min(down),
     })
+}
+
+/// Area of a submenu of width W that takes the place of PARENT (0 room beside it, the parent gives
+/// way): the parent's rows, as wide as the wider of the 2, inside BOUNDS.
+pub(crate) fn in_place_of(parent: Rect, width: u16, bounds: Rect) -> Rect {
+    let width = width.max(parent.width).min(bounds.width);
+    let x = parent.x.min(bounds.right().saturating_sub(width)).max(bounds.x);
+
+    Rect { x, width, ..parent }
 }
 
 /// Frame of a dropdown in R: cleared, plain border, LABEL on top, NOTE bottom right. UP / DOWN:

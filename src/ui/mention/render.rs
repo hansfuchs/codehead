@@ -53,7 +53,7 @@ impl Mention {
                     agents,
                     cur,
                     area,
-                    bounds,
+                    room,
                     card,
                 },
                 target,
@@ -108,7 +108,7 @@ struct MentionFrame<'agents> {
     agents: &'agents [Agent],
     cur: usize,
     area: Rect,
-    bounds: Rect,
+    room: Rect,
     card: Option<Rect>,
 }
 
@@ -205,9 +205,13 @@ fn draw_replacements(mention: &mut Mention, frame: &mut Frame, context: &Mention
     let tw = (targets.iter().map(|name| name.width()).max().unwrap_or(0) + 6).max(18) as u16;
     let row_y = context.card.map_or(context.area.y + 1, |cr| cr.y);
 
-    let Some(sr) = dropdown::place_beside(context.area, row_y, tw, targets.len(), context.bounds, context.area) else {
-        return;
-    };
+    // 0 room beside the cards: the targets (with the keys) take their place
+    let sr = dropdown::place_beside(context.area, row_y, tw, targets.len(), context.room, context.area).unwrap_or_else(
+        || {
+            mention.rows.clear();
+            dropdown::in_place_of(context.area, tw, context.room)
+        },
+    );
 
     let shown = (sr.height as usize).saturating_sub(2);
     let soff = dropdown::fit(0, target, targets.len(), shown);
@@ -229,38 +233,41 @@ fn draw_replacements(mention: &mut Mention, frame: &mut Frame, context: &Mention
             height: 1,
             ..sin
         };
-        let highlighted = i == target;
 
-        let color = context
-            .agents
-            .iter()
-            .find(|agent| agent.name == *name)
-            .map_or(theme::pal().accent, |agent| {
-                crate::domain::agents::color(agent.color.as_deref())
-            });
-
-        let state = if highlighted {
-            theme::pill().add_modifier(Modifier::BOLD)
-        } else {
-            Style::default().fg(theme::pal().text)
-        };
-
-        let dot = if highlighted {
-            Style::default().fg(theme::pal().on_accent)
-        } else {
-            Style::default().fg(color)
-        };
-
-        frame.render_widget(
-            Paragraph::new(Line::from(vec![
-                Span::styled(" ● ", dot),
-                Span::styled(format!("@{name}"), state),
-            ]))
-            .style(state),
-            row,
-        );
+        draw_target(frame, context.agents, name, row, i == target);
         mention.rows.push((row, Hit::Target(name.clone())));
     }
+}
+
+/// Row ROW of the replace dropdown: the dot in the color of agent NAME, `@NAME`.
+fn draw_target(frame: &mut Frame, agents: &[Agent], name: &str, row: Rect, highlighted: bool) {
+    let color = agents
+        .iter()
+        .find(|agent| agent.name == name)
+        .map_or(theme::pal().accent, |agent| {
+            crate::domain::agents::color(agent.color.as_deref())
+        });
+
+    let state = if highlighted {
+        theme::pill().add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(theme::pal().text)
+    };
+
+    let dot = if highlighted {
+        Style::default().fg(theme::pal().on_accent)
+    } else {
+        Style::default().fg(color)
+    };
+
+    frame.render_widget(
+        Paragraph::new(Line::from(vec![
+            Span::styled(" ● ", dot),
+            Span::styled(format!("@{name}"), state),
+        ]))
+        .style(state),
+        row,
+    );
 }
 
 fn draw_mention_card(

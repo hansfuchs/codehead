@@ -63,7 +63,7 @@ impl FlowPreview {
             want.max(40)
         };
 
-        dropdown::place_beside_max(
+        let beside = dropdown::place_beside_max(
             menu.list_area,
             row_y,
             width,
@@ -71,7 +71,13 @@ impl FlowPreview {
             40,
             menu.bounds,
             menu.list_area,
-        )
+        );
+
+        // 0 room beside the flows: the steps (with the keys) take their place, the preview goes
+        beside.or_else(|| {
+            menu.steps
+                .map(|_| dropdown::in_place_of(menu.list_area, width, menu.bounds))
+        })
     }
 
     pub(super) fn draw(self, frame: &mut Frame, area: Rect, menu: &FlowMenuDraw) -> (Vec<(Rect, usize)>, usize) {

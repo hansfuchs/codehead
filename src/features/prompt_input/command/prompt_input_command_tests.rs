@@ -4,6 +4,9 @@ use ratatui::crossterm::event::KeyModifiers;
 #[path = "prompt_input_command_repos_tests.rs"]
 mod repos;
 
+#[path = "prompt_input_command_sizes_tests.rs"]
+mod sizes;
+
 #[path = "prompt_input_command_sections_tests.rs"]
 mod sections;
 

@@ -399,6 +399,11 @@ fn draw_flow_steps(app: &mut App, frame: &mut Frame<'_>, menu: &FlowMenuDraw) {
 
     let (rows, offset) = preview.draw(frame, area, menu);
 
+    // the steps in the place of the flows: 0 flow row to click
+    if area.intersects(menu.list_area) {
+        app.preview.regions.flow_rows.clear();
+    }
+
     app.preview.regions.flow_steps = rows;
 
     if let Some(flow_menu) = app.flow_selection.flow_menu.as_mut()

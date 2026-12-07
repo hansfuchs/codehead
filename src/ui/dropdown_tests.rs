@@ -90,6 +90,18 @@ fn submenu_right_then_left_then_above() {
 }
 
 #[test]
+fn submenu_without_room_never_over_the_parent() {
+    let area = Rect::new(0, 0, 40, 8);
+    let parent = Rect::new(5, 1, 30, 6);
+
+    let beside = place_beside(parent, 3, 20, 4, area, parent);
+    let instead = in_place_of(parent, 38, area);
+
+    assert_eq!(beside, None);
+    assert_eq!(instead, Rect::new(2, 1, 38, 6));
+}
+
+#[test]
 fn a_label_opens_each_section_and_scrolls_in_with_its_1st_row() {
     let lines = sectioned(&["context", "context", "thread", "agents"]);
 
@@ -111,4 +123,45 @@ fn a_label_opens_each_section_and_scrolls_in_with_its_1st_row() {
     let up = fit_sectioned(down, 2, &lines, 3);
 
     assert_eq!((down, up), (4, 3));
+}
+
+/// Where `place_beside` puts a submenu of WIDTH x ROWS for PARENT on a SCREEN: out of the screen
+/// or over the parent.
+fn beside_faults(screen: Rect, parent: Rect, width: u16, rows: usize) -> Option<String> {
+    let area = place_beside(parent, parent.y + 1, width, rows, screen, parent)?;
+
+    let outside = screen.union(area) != screen;
+    let over = area.intersects(parent);
+
+    (outside || over).then(|| format!("{screen:?} {parent:?} {width}x{rows}: {area:?}"))
+}
+
+#[test]
+fn submenu_on_any_screen_inside_it_never_over_the_parent() {
+    let screens = (10..=130u16)
+        .step_by(8)
+        .flat_map(|width| (3..=45u16).step_by(3).map(move |height| Rect::new(0, 0, width, height)));
+
+    let found: Vec<String> = screens
+        .flat_map(|screen| {
+            let parents = (0..screen.width.saturating_sub(8))
+                .step_by(9)
+                .flat_map(move |x| (0..screen.height.saturating_sub(3)).step_by(4).map(move |y| (x, y)))
+                .map(move |(x, y)| {
+                    Rect::new(
+                        x,
+                        y,
+                        8.max(screen.width / 3).min(screen.width - x),
+                        3.max((screen.height - y) / 2),
+                    )
+                });
+
+            parents.flat_map(move |parent| {
+                [(12, 3), (40, 30)].map(|(width, rows)| beside_faults(screen, parent, width, rows))
+            })
+        })
+        .flatten()
+        .collect();
+
+    assert_eq!(found, Vec::<String>::new());
 }

@@ -19,17 +19,23 @@ fn key(mention: &mut Mention, input: &mut TextArea, agents: &[Agent], code: KeyC
 }
 
 fn screen(mention: &mut Mention, input: &mut TextArea, agents: &[Agent]) -> String {
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(70, 30)).unwrap();
+    sized_screen(mention, input, agents, (70, 30))
+}
+
+/// The screen of WIDTH x HEIGHT, the prompt on its 2nd last row.
+fn sized_screen(mention: &mut Mention, input: &mut TextArea, agents: &[Agent], (width, height): (u16, u16)) -> String {
+    let prompt = Rect::new(2, height - 2, width - 4, 1);
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
 
     term.draw(|frame| {
-        input.render(frame, Rect::new(2, 28, 60, 1), true);
-        mention.render(frame, input, agents, frame.area(), Rect::new(2, 28, 60, 1));
+        input.render(frame, prompt, true);
+        mention.render(frame, input, agents, frame.area(), prompt);
     })
     .unwrap();
 
     let buf = term.backend().buffer().clone();
-    let text = (0..30)
-        .map(|y| (0..70).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
+    let text = (0..height)
+        .map(|y| (0..width).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
         .collect::<Vec<_>>()
         .join("\n");
 
@@ -172,4 +178,24 @@ fn replace_notes_strip() {
     assert_eq!(strip_replaces("@nova (replaces @amon) go on"), "@nova go on");
     assert_eq!(strip_replaces("a (replaces @x y) b"), "a (replaces @x y) b");
     assert_eq!(strip_replaces("plain"), "plain");
+}
+
+#[test]
+fn narrow_screen_replace_takes_the_place_of_the_cards() {
+    let agents = [agent("amon", "claude"), agent("nova", "codex")];
+    let mut input = TextArea::new(false, "");
+    let mut mention = Mention {
+        replaceable: vec!["amon".into()],
+        ..Default::default()
+    };
+
+    input.set_text("@no");
+    input.move_end();
+    key(&mut mention, &mut input, &agents, KeyCode::Right);
+
+    let shown = sized_screen(&mut mention, &mut input, &agents, (30, 10));
+
+    assert!(shown.contains("nova replaces") && shown.contains("@amon"), "{shown}");
+    assert!(key(&mut mention, &mut input, &agents, KeyCode::Enter));
+    assert_eq!(input.text(), "@nova (replaces @amon) ");
 }
