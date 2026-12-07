@@ -5,20 +5,26 @@
 
 use std::path::{Path, PathBuf};
 
-/// The setuid tools a copy replaces on the agents' PATH: name, system path.
-const TOOLS: [(&str, &str); 2] = [("ps", "/bin/ps"), ("top", "/usr/bin/top")];
+/// The setuid tools a copy replaces on the agents' PATH: name, system path, a quick run that
+/// shows the copy works.
+const TOOLS: [(&str, &str, &[&str]); 2] = [
+    ("ps", "/bin/ps", &["-o", "pid=", "-p", "1"]),
+    ("top", "/usr/bin/top", &["-l", "1", "-n", "0"]),
+];
 
 /// The copies of `TOOLS` in DIR (a build dir, first on the agents' PATH). A tool without the
 /// setuid bit (Linux) or a copy that fails: 0 copy, the system one runs.
 pub(crate) fn copy_into(dir: &Path) {
-    for (name, system) in TOOLS {
-        copy_one(Path::new(system), &dir.join(name));
+    for (name, system, probe) in TOOLS {
+        copy_one(Path::new(system), &dir.join(name), probe);
     }
 }
 
 /// SOURCE (setuid) → TARGET, signed again: a copied Apple binary keeps a signature macOS
-/// refuses outside its path (SIGKILL at exec), an ad-hoc one runs.
-pub(crate) fn copy_one(source: &Path, target: &Path) -> Option<PathBuf> {
+/// refuses outside its path (SIGKILL at exec), an ad-hoc one runs. Some macOS versions kill
+/// the ad-hoc copy too (an arm64e binary outside Apple's signature): TARGET with PROBE fails →
+/// 0 copy.
+pub(crate) fn copy_one(source: &Path, target: &Path, probe: &[&str]) -> Option<PathBuf> {
     use std::os::unix::fs::PermissionsExt;
 
     let mode = std::fs::metadata(source).ok()?.permissions().mode();
@@ -31,13 +37,23 @@ pub(crate) fn copy_one(source: &Path, target: &Path) -> Option<PathBuf> {
 
     let plain = std::fs::set_permissions(target, std::fs::Permissions::from_mode(0o755)).is_ok();
 
-    if plain && signed(target) {
+    if plain && signed(target) && runs(target, probe) {
         return Some(target.to_path_buf());
     }
 
     let _ = std::fs::remove_file(target);
 
     None
+}
+
+/// TARGET with PROBE ends well and prints: the OS let the copy run.
+fn runs(target: &Path, probe: &[&str]) -> bool {
+    let mut command = std::process::Command::new(target);
+
+    command.args(probe);
+
+    crate::infra::process::run(command, None, std::time::Duration::from_secs(10))
+        .is_ok_and(|finished| finished.success() && !finished.stdout.is_empty())
 }
 
 /// TARGET signed ad hoc. Elsewhere than macOS: 0 signature needed.

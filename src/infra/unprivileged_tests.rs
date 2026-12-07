@@ -10,7 +10,7 @@ fn plain_tool_not_copied() {
 
     std::fs::write(&source, "#!/bin/sh\n").expect("tool written");
 
-    let copied = copy_one(&source, &dir.join("copy"));
+    let copied = copy_one(&source, &dir.join("copy"), &[]);
 
     assert_eq!(copied, None);
     assert!(!dir.join("copy").exists());
@@ -31,7 +31,16 @@ fn ps_copy_runs_without_setuid() {
 
     let dir = temp_dir("unprivileged-ps");
 
-    let copy = copy_one(system, &dir.join("ps")).expect("ps copied");
+    let probe = ["-o", "pid=", "-p", "1"];
+
+    let Some(copy) = copy_one(system, &dir.join("ps"), &probe) else {
+        eprintln!("skipped: this macOS refuses to run the ps copy");
+
+        assert!(!dir.join("ps").exists());
+
+        return;
+    };
+
     let output = std::process::Command::new(&copy)
         .args(["-o", "pid=", "-p", &std::process::id().to_string()])
         .output()
