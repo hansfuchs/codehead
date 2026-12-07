@@ -94,7 +94,7 @@ fn key_repo(view: &mut View, key: KeyEvent) {
             view.step_checkout(checkout_step(key));
         }
         KeyCode::Up if branches => view.checkout_state.branch_focus = false,
-        KeyCode::Down if !branches && view.checkout_state.branch_row() => view.checkout_state.branch_focus = true,
+        KeyCode::Down if !branches && view.checkout_state.branch_pick() => view.checkout_state.branch_focus = true,
         KeyCode::Down | KeyCode::Enter | KeyCode::Esc => {
             view.checkout_state.repo_focus = false;
             view.checkout_state.branch_focus = false;
@@ -120,7 +120,7 @@ fn key_focused_pane(view: &mut View, key: KeyEvent) {
         && view.panes.changes.at_top()
     {
         view.checkout_state.repo_focus = true;
-        view.checkout_state.branch_focus = view.checkout_state.branch_row();
+        view.checkout_state.branch_focus = view.checkout_state.branch_pick();
         view.stream.dirty = true;
         return;
     }

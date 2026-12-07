@@ -38,14 +38,15 @@ fn the_tabs_count_branches_with_work_left_and_their_dirty_files() {
     assert_eq!(state.branch_labels(), ["feat-a 16", "feat-b"]);
     assert!(state.branch_row());
 
-    // bonfire: its main checkout, 0 branch tabs
+    // bonfire: its main checkout, 1 branch tab, 0 branch to pick
     assert_eq!(state.checkout_of_repo(1), Some(4));
 
     state.checkout = 4;
 
     assert_eq!(state.repo(), 1);
     assert_eq!(state.branch_labels(), ["main"]);
-    assert!(!state.branch_row());
+    assert!(state.branch_row());
+    assert!(!state.branch_pick());
     assert_eq!(
         state.checkout_of_repo(0),
         Some(1),
@@ -165,6 +166,44 @@ fn the_branch_tabs_pick_a_checkout_of_the_repo() {
 
     assert_eq!(view.panes.changes.dir(), root.join("alpha"));
     assert!(view.checkout_state.branch_focus);
+
+    let _ = store::delete(&view.id);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+/// 1 repo, 1 branch: the branch row shows the branch, so the owner sees which one the
+/// changes view reads; ↑ from the diff: the repo tabs (0 branch to pick).
+#[test]
+fn one_branch_shows_its_branch_row() {
+    let _g = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let root = std::env::temp_dir().join(format!("codehead-branchrow-one-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let alpha = root.join("alpha");
+
+    std::fs::create_dir_all(&alpha).unwrap();
+    sh(&alpha, "git init -q -b fix/solo && git commit -q --allow-empty -m 1");
+
+    let thread = store::Thread::new("solo", "task", &alpha, vec!["ada".into()]);
+
+    std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
+    thread.save().unwrap();
+    let (tx, _rx) = crate::infra::bus::channel();
+    let mut view = View::new(&thread.id, &alpha, "solo", tx);
+
+    view.set_pane(Pane::Changes);
+    view.panes.prompt_focus = false;
+    let text = screen(&mut view);
+    let rows: Vec<&str> = text.lines().collect();
+    let repo = rows.iter().position(|row| row.contains("repo")).unwrap();
+
+    assert!(rows[repo].contains("alpha"), "{text}");
+    assert!(
+        rows[repo + 1].contains("branch") && rows[repo + 1].contains("fix/solo"),
+        "{text}"
+    );
+    assert!(!view.checkout_state.branch_pick());
 
     let _ = store::delete(&view.id);
     let _ = std::fs::remove_dir_all(root);

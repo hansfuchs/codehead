@@ -10,7 +10,8 @@ pub(super) struct CheckoutState {
     pub(super) checkout_picked: bool,
     /// The repo tabs on top of the changes view (←→, a click): 1 per repo.
     pub(super) checkout_tabs: crate::ui::tab_group::TabGroup,
-    /// The branch tabs under the repo tabs: 1 per checkout of the picked repo with work left.
+    /// The branch tabs under the repo tabs: 1 per checkout of the picked repo with work left
+    /// (1 branch: its tab, to show the branch).
     pub(super) branch_tabs: crate::ui::tab_group::TabGroup,
     /// The repo / branch tabs have the keys (↑ from the diff's top, a click): ←→ pick.
     pub(super) repo_focus: bool,
@@ -95,8 +96,14 @@ impl CheckoutState {
             .map_or_else(Vec::new, |repo| self.shown(repo))
     }
 
-    /// The branch tabs show: the picked repo has 2+ branches with work left.
+    /// The branch tabs show: always, with 1 branch too, so the owner sees which branch the
+    /// changes view reads.
     pub(super) fn branch_row(&self) -> bool {
+        !self.shown_branches().is_empty()
+    }
+
+    /// The branch tabs take the keys: the picked repo has 2+ branches with work left.
+    pub(super) fn branch_pick(&self) -> bool {
         self.shown_branches().len() > 1
     }
 

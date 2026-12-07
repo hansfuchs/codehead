@@ -48,7 +48,7 @@ impl View {
 
         match self.panes.pane {
             Pane::Changes if side && self.checkout_state.repo_focus => {
-                repo_hints(self.checkout_state.branch_focus, self.checkout_state.branch_row()).into()
+                repo_hints(self.checkout_state.branch_focus, self.checkout_state.branch_pick()).into()
             }
             Pane::Changes if side => self.panes.changes.hints().into(),
             Pane::Merge if side => self.merge_state.merge.hints(),
@@ -59,13 +59,13 @@ impl View {
     }
 }
 
-/// The keys of the repo tabs (`branch_focus`: of the branch tabs; `branch_row`: they show).
-fn repo_hints(branch_focus: bool, branch_row: bool) -> &'static str {
+/// The keys of the repo tabs (`branch_focus`: of the branch tabs; `branch_pick`: they take keys).
+fn repo_hints(branch_focus: bool, branch_pick: bool) -> &'static str {
     if branch_focus {
         return "←→: branch · ↑: repo · ↓ / enter / esc: the changes";
     }
 
-    if branch_row {
+    if branch_pick {
         return "←→: repo · ↓: branch · enter / esc: the changes";
     }
 

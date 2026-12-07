@@ -55,8 +55,8 @@ impl View {
     }
 
     /// The repo tabs: 1 row on top of the review column (right of the panel, which keeps its
-    /// full height); the branch tabs of the picked repo under them (2+ branches with work
-    /// left). The changes view keeps the rows free, the tabs go into them.
+    /// full height); the branch tabs of the picked repo under them (1 branch too: the owner
+    /// sees which branch shows). The changes view keeps the rows free, the tabs go into them.
     pub(super) fn draw_changes_with_repo_tabs(&mut self, frame: &mut Frame, area: Rect) {
         if self.checkout_state.checkouts.is_empty() {
             self.load_checkouts();
