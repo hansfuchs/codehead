@@ -1,4 +1,3 @@
-<!-- DRAFT 2026-11-28: copy by an agent, the owner rewrites it before a push -->
 # codehead
 
 <p>
@@ -7,19 +6,25 @@
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-e3d2be"></a>
 </p>
 
-**Keep your head in the code.**
+**Keep your head in the code.** A terminal UI for coding agents, for the engineer who signs
+the merge.
 
-A terminal UI for coding agents, for Linux and macOS. codehead runs the agents in your terminal,
-runs your tests, linters and benchmarks against what they wrote, and sorts the diff so you read
-the risky part first. Agents run in an OS sandbox by default.
+<p align="center">
+  <img alt="codehead: a line comment on a migration goes to the agent, its fix turns the tests red, the ship gate holds, the agent fixes the cause, the tests pass" src="site/public/demo/readme.gif" width="960">
+</p>
 
-It starts the agent CLI you already use and its login. Claude Code is the harness codehead is
-built with every day. Codex is wired over its own `codex app-server`; OpenCode, Goose, Cursor,
-Pi, Oh My Pi, Devin, Grok Build, Kimi Code, Amp, Hermes Agent and OpenClaw over the Agent Client
-Protocol. None of these 12 is tested end to end yet.
+codehead runs the agent CLI you already use, with the login you already have. It runs your
+tests, linters and type checker after every agent turn, sorts the diff so you read the risky
+part first, and sends your line comments back to the agent. Every agent runs in an OS sandbox by default.
+
+- **1 task, 1 thread**: named agents, every message, tool call and question visible and steerable.
+- **Machines read first**: your checks run on each turn that changed files. Red, stale or unread → the ship gate asks.
+- **Read in order of risk**: schema and API first, then logic, config, UI, docs, tests. Generated files fold.
+- **Comments on the line**: `c` on a selection, `ctrl+enter` sends them; the agent resolves each one with a note.
 
 [Website](https://codehead.sh) · [Docs](https://codehead.sh/docs/) ·
-[Quick start](https://codehead.sh/docs/quick-start/)
+[Quick start](https://codehead.sh/docs/quick-start/) ·
+[Why I built it](https://hansfuchs.dev/blog/who-reads-the-diff)
 
 ## Install
 
@@ -31,6 +36,14 @@ The script puts 1 binary into `~/.local/bin` and prints which optional tools it 
 Needs git and 1 harness on `PATH`, logged in
 ([the list](https://codehead.sh/docs/requirements/)). Update with `codehead --update`.
 A release is built from each push to `main` that changes the app and passes CI.
+
+Harnesses: Claude Code (stream-json) is the one codehead is built with every day. Codex over
+`codex app-server`; OpenCode, Goose, Cursor, Pi, Oh My Pi, Devin, Grok Build, Kimi Code, Amp,
+Hermes Agent and OpenClaw over the Agent Client Protocol. These 12 are wired, not yet tested
+end to end.
+
+**What it is not**: no agent fleet, no cloud, no account. 0 telemetry, nothing to sell,
+Apache-2.0.
 
 ## How it works
 
