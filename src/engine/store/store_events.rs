@@ -155,6 +155,11 @@ pub(crate) fn head(id: &str, end: u64) -> Vec<Event> {
         .collect()
 }
 impl Tail {
+    /// The byte up to which the log was read: a log now shorter was rewritten.
+    pub(crate) fn offset(&self) -> u64 {
+        self.offset
+    }
+
     /// Events written since the last read.
     pub(crate) fn read(&mut self) -> Vec<Event> {
         let Ok(mut file) = std::fs::File::open(&self.path) else {

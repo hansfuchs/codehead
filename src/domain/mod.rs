@@ -28,6 +28,8 @@ pub(crate) mod monitors;
 
 pub(crate) mod monitor_output;
 
+pub(crate) mod monitor_scan;
+
 pub(crate) mod shell_words;
 
 pub(crate) mod thread_card;

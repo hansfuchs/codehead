@@ -28,9 +28,9 @@ impl Watch {
 }
 
 /// End the processes running COMMAND (their command line holds its 1st line) that an agent
-/// started: each one a descendant of a codehead host, with its children, SIGTERM. Never
-/// codehead itself, never a process of the owner's own (a `cargo build` in another terminal
-/// with the same text). The number ended.
+/// started: each one a descendant of a codehead host, SIGTERM to its process group or to it and
+/// its children. Never codehead itself, never a process of the owner's own (a `cargo build` in
+/// another terminal with the same text). The number ended.
 pub(crate) fn kill(command: &str) -> usize {
     let needle = command
         .lines()
@@ -43,7 +43,7 @@ pub(crate) fn kill(command: &str) -> usize {
     }
 
     let Ok(out) = Command::new("ps")
-        .args(["-axwwo", "pid=,ppid=,command="])
+        .args(["-axwwo", "pid=,ppid=,pgid=,command="])
         .stdin(Stdio::null())
         .output()
     else {
@@ -53,42 +53,68 @@ pub(crate) fn kill(command: &str) -> usize {
     let table = processes(&String::from_utf8_lossy(&out.stdout));
     let pids = agent_processes(&table, needle, std::process::id());
 
-    for &pid in &pids {
-        // children first listed, the shell ended first (else it goes on to its next command)
-        let children: Vec<i32> = table
-            .iter()
-            .filter(|process| process.parent == pid)
-            .map(|process| process.pid as i32)
-            .collect();
-
-        unsafe { libc::kill(pid as i32, libc::SIGTERM) };
-
-        for child in children {
-            unsafe { libc::kill(child, libc::SIGTERM) };
-        }
+    for target in targets(&table, &pids) {
+        match target {
+            Target::Group(group) => unsafe { libc::killpg(group as i32, libc::SIGTERM) },
+            Target::Process(pid) => unsafe { libc::kill(pid as i32, libc::SIGTERM) },
+        };
     }
 
     pids.len()
+}
+
+/// 1 signal of `kill`.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Target {
+    /// A process group: every job of a shell that leads its own (Claude Code's background shell).
+    Group(u32),
+    Process(u32),
+}
+
+/// What ends PIDS of TABLE: the group a pid leads (its grandchildren too: `bun` → `turbo` → jobs),
+/// else the pid, then its children (the shell first: else it goes on to its next command).
+pub(crate) fn targets(table: &[Process], pids: &[u32]) -> Vec<Target> {
+    let mut out = Vec::new();
+
+    for &pid in pids {
+        if table.iter().any(|process| process.pid == pid && process.group == pid) {
+            out.push(Target::Group(pid));
+            continue;
+        }
+
+        out.push(Target::Process(pid));
+        out.extend(
+            table
+                .iter()
+                .filter(|process| process.parent == pid)
+                .map(|process| Target::Process(process.pid)),
+        );
+    }
+
+    out
 }
 
 /// 1 row of `ps`.
 pub(crate) struct Process {
     pub pid: u32,
     pub parent: u32,
+    pub group: u32,
     pub command: String,
 }
 
-/// The rows of `ps -o pid=,ppid=,command=` output TEXT.
+/// The rows of `ps -o pid=,ppid=,pgid=,command=` output TEXT.
 pub(crate) fn processes(text: &str) -> Vec<Process> {
     text.lines()
         .filter_map(|line| {
             let mut words = line.split_whitespace();
             let pid = words.next()?.parse().ok()?;
             let parent = words.next()?.parse().ok()?;
+            let group = words.next()?.parse().ok()?;
 
             Some(Process {
                 pid,
                 parent,
+                group,
                 command: words.collect::<Vec<_>>().join(" "),
             })
         })
@@ -96,12 +122,15 @@ pub(crate) fn processes(text: &str) -> Vec<Process> {
 }
 
 /// The pids of TABLE that run NEEDLE below a codehead host (never ME, never `ps` naming it).
+/// A shell's `eval '…'` holds each `'` of NEEDLE as `'\''`.
 pub(crate) fn agent_processes(table: &[Process], needle: &str, me: u32) -> Vec<u32> {
+    let quoted = needle.replace('\'', r"'\''");
+
     table
         .iter()
         .filter(|process| {
             process.pid != me
-                && process.command.contains(needle)
+                && (process.command.contains(needle) || process.command.contains(&quoted))
                 && !process.command.starts_with("ps ")
                 && below_host(table, process.pid)
         })
@@ -209,9 +238,11 @@ fn parse_watch(now: u64, watches: &mut HashMap<String, Watch>, row: &Value) {
         return;
     }
 
-    let timeout = input["timeout_ms"]
-        .as_u64()
-        .or(if monitor { Some(1_800_000) } else { None });
+    // a background command's `timeout`: how long it may run (0 default: a notice ends it); a
+    // codex command: 0 end notice, 30 min at most (else its host stays up for good)
+    let timeout = millis(&input["timeout_ms"])
+        .or_else(|| background.then(|| millis(&input["timeout"])).flatten())
+        .or((monitor || codex).then_some(1_800_000));
     let expires = timeout.map(|timeout| row["at"].as_u64().unwrap_or(now).saturating_add(timeout));
 
     if expires.is_some_and(|expires| expires <= now) {
@@ -236,6 +267,11 @@ fn parse_watch(now: u64, watches: &mut HashMap<String, Watch>, row: &Value) {
             session: session.into(),
         },
     );
+}
+
+/// Milliseconds in VALUE: a number, or a number as text (`"600000"`: some calls send one).
+fn millis(value: &Value) -> Option<u64> {
+    value.as_u64().or_else(|| value.as_str()?.trim().parse().ok())
 }
 
 /// What the watch of INPUT is for: its description, else the 1st line of COMMAND.
@@ -414,26 +450,7 @@ pub(crate) fn watches_of(thread: &crate::engine::store::Thread, live: &[String])
 
 /// `watches_of`, the Claude transcripts under ROOT.
 pub(crate) fn watches_at(thread: &crate::engine::store::Thread, live: &[String], root: &std::path::Path) -> Vec<Watch> {
-    use crate::engine::store::{self, Kind};
-    let mut rows: Vec<Value> = Vec::new();
-    let mut at: HashMap<String, usize> = HashMap::new();
-
-    for event in store::events(&thread.id) {
-        let Some(agent) = event.agent.clone().filter(|name| live.contains(name)) else {
-            continue;
-        };
-
-        match event.kind {
-            Kind::Tool { id, name, input } => {
-                record_monitor_call(&mut rows, &mut at, event.ts, &agent, id, &name, &input);
-            }
-            Kind::ToolResult { id, output, .. } => {
-                record_monitor_result(&mut rows, &at, &id, output);
-            }
-            _ => {}
-        }
-    }
-
+    let rows = super::monitor_scan::rows(&thread.id, live);
     let mut watches = parse(&rows, crate::engine::now_ms());
 
     let transcript = |agent: &str| -> Option<String> {
@@ -451,30 +468,4 @@ pub(crate) fn watches_at(thread: &crate::engine::store::Thread, live: &[String],
     watches.retain(|watch| !ended.get(&watch.session).is_some_and(|ids| ids.contains(&watch.id)));
 
     watches
-}
-
-fn record_monitor_result(rows: &mut [Value], at: &HashMap<String, usize>, id: &str, output: String) {
-    if let Some(&i) = at.get(id) {
-        rows[i]["content"]["raw_output"] = Value::String(output);
-    }
-}
-
-fn record_monitor_call(
-    rows: &mut Vec<Value>,
-    at: &mut HashMap<String, usize>,
-    timestamp: u64,
-    agent: &str,
-    id: String,
-    name: &str,
-    input: &Value,
-) {
-    let watch = name.eq_ignore_ascii_case("monitor")
-        || name.ends_with("__monitor")
-        || name == "TaskStop"
-        || input["run_in_background"] == true;
-
-    if watch {
-        at.insert(id, rows.len());
-        rows.push(serde_json::json!({"session": agent, "agent": agent, "harness": "claude", "at": timestamp, "content": {"title": name, "raw_input": input}}));
-    }
 }

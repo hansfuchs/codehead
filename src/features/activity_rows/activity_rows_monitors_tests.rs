@@ -329,17 +329,58 @@ fn d_ends_the_selected_watch_and_its_process() {
 #[test]
 fn a_watch_ends_only_processes_below_a_host() {
     let table = processes(
-        "1 0 /sbin/init\n\
-         10 1 /home/u/.local/bin/codehead host abc\n\
-         11 10 bwrap --ro-bind / / -- claude\n\
-         12 11 sh -c cargo watch -x test\n\
-         20 1 zsh\n\
-         21 20 sh -c cargo watch -x test\n",
+        "1 0 1 /sbin/init\n\
+         10 1 10 /home/u/.local/bin/codehead host abc\n\
+         11 10 11 bwrap --ro-bind / / -- claude\n\
+         12 11 11 sh -c cargo watch -x test\n\
+         20 1 20 zsh\n\
+         21 20 21 sh -c cargo watch -x test\n",
     );
 
     let pids = agent_processes(&table, "cargo watch -x test", 99);
 
     assert_eq!(pids, [12]);
+}
+
+/// Claude Code's background shell leads its own group: the group ends (grandchildren too). A
+/// shell in its parent's group: it, then its children.
+#[test]
+fn a_shell_that_leads_its_group_ends_with_its_group() {
+    let table = processes(
+        "10 1 10 /bin/codehead host abc\n\
+         11 10 11 claude -p\n\
+         12 11 12 /bin/zsh -c eval 'bun run ci:local > \"$L\" 2>&1'\n\
+         13 12 12 bun run ci:local\n\
+         14 13 12 turbo run test\n\
+         20 11 11 sh -c make all\n\
+         21 20 11 make all\n",
+    );
+
+    assert_eq!(targets(&table, &[12]), [Target::Group(12)]);
+    assert_eq!(targets(&table, &[20]), [Target::Process(20), Target::Process(21)]);
+}
+
+/// The shell's `eval '…'` holds a `'` of the command as `'\''`: the watch still finds it.
+#[test]
+fn a_command_with_quotes_matches_its_eval_line() {
+    let table = processes(
+        "10 1 10 /bin/codehead host abc\n\
+         12 10 12 /bin/zsh -c eval 'grep -r '\\''a b'\\'' src' < /dev/null\n",
+    );
+
+    assert_eq!(agent_processes(&table, "grep -r 'a b' src", 99), [12]);
+}
+
+/// A background command's `timeout` ends its watch; a Monitor's `timeout_ms` as text counts.
+#[test]
+fn timeouts_count_as_numbers_or_text() {
+    let bash = json!({"session":"s","at":1000,"content":{"title":"Bash","raw_input":{"command":"run ci","run_in_background":true,"timeout":600_000},"raw_output":{"task_id":"b1"}}});
+    let mut text = monitor("m1");
+
+    text["content"]["raw_input"]["timeout_ms"] = json!("600000");
+
+    assert_eq!(parse(&[bash], 2000)[0].expires, Some(601_000));
+    assert_eq!(parse(&[text], 2000)[0].expires, Some(601_000));
 }
 
 fn drawn_box(panel: &mut Monitors, height: u16) -> String {
