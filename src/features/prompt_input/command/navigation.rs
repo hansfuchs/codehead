@@ -6,8 +6,9 @@ use super::{
 pub(super) fn reset(command: &mut Command) {
     command.at = None;
     command.path.clear();
-    command.cursor = [0; 3];
-    command.offset = [0; 3];
+    command.cursor = [0; 4];
+    command.offset = [0; 4];
+    command.repo = None;
     command.seen = None;
     command.items.clear();
     command.matched = (String::new(), Vec::new());
@@ -55,6 +56,12 @@ pub(super) fn best(level: Level, query: &str, command: &Command) -> usize {
 
 /// Rows of menu LEVEL that match Q, the best first: prefix, then names that hold Q.
 fn ranked(level: Level, query: &str, command: &Command) -> Vec<usize> {
+    let repos = if level == Level::Repos {
+        super::repos::names(command)
+    } else {
+        Vec::new()
+    };
+
     let names: Vec<(usize, &str)> = match level {
         Level::Commands => COMMANDS
             .iter()
@@ -63,6 +70,7 @@ fn ranked(level: Level, query: &str, command: &Command) -> Vec<usize> {
             .map(|(i, row)| (i, row.0))
             .collect(),
         Level::Sandbox => super::sandbox::names(command),
+        Level::Repos => repos.iter().map(|(i, name)| (*i, name.as_str())).collect(),
         _ => KINDS.iter().enumerate().map(|(i, row)| (i, row.1)).collect(),
     };
 
@@ -98,7 +106,7 @@ pub(super) fn items_width(items: &[super::Item]) -> usize {
 pub(super) fn set_items(command: &mut Command) {
     command.items_w = items_width(&command.items);
 
-    command.matched = (String::new(), (0..command.items.len()).collect());
+    command.matched = (String::new(), super::repos::visible(command, ""));
     command.seen = None;
 }
 
@@ -117,10 +125,21 @@ pub(super) fn activate(input: &mut TextArea, at: Pos, query: &str, command: &mut
                 return;
             };
 
+            let kind = KINDS[i].0;
+
             command.cursor[1] = i;
-            command.path.push(Level::Items(KINDS[i].0));
-            command.load(KINDS[i].0);
+            command.repo = None;
+
+            // threads: their repos first (`repos::skip_single`: 1 repo, its threads at once)
+            command.path.push(if kind == Kind::Threads {
+                Level::Repos
+            } else {
+                Level::Items(kind)
+            });
+
+            command.load(kind);
         }
+        Level::Repos => super::repos::open(query, command),
         Level::Items(kind) => {
             let Some(item) = command
                 .matched
@@ -131,7 +150,7 @@ pub(super) fn activate(input: &mut TextArea, at: Pos, query: &str, command: &mut
                 return;
             };
 
-            let text = super::mention_text(input, at, kind, &item.insert);
+            let text = super::item_text(input, at, kind, item);
 
             input.replace_to_cursor(at, &format!("{text} "));
             self::reset(command);

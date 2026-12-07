@@ -4,7 +4,9 @@
 //! this filter) shows 0 label. Levels, each a dropdown beside its parent (0 room beside: above them):
 //! - `mention` → kinds (files, notes, threads, artifacts, branches) → the items of the kind: oldest
 //!   on top, the latest at the bottom and current; typed text: fuzzy matches, the best at the
-//!   bottom. enter / tab inserts the item, quoted after its kind: `branch "perf/test"`.
+//!   bottom. enter / tab inserts the item, quoted after its kind: `branch "perf/test"`. `threads`:
+//!   a repo menu first (this repo, the others, `all repos`; 1 repo: 0 menu), the id after the
+//!   title: `thread "x" (id 6af1…)`.
 //! - `branch` (thread view): the thread copied into a new one, the view switches to it.
 //! - `skills` → the skills of the thread's harnesses, with their description; enter inserts `/name`.
 //! - `sandbox` (thread view) → the thread's agents + `all agents`: out of the sandbox, or back in.
@@ -71,6 +73,8 @@ enum Level {
     Commands,
     /// Kinds of `mention`.
     Kinds,
+    /// The repos of `threads` (`repos.rs`), before their threads.
+    Repos,
     Items(Kind),
     /// The agents of `sandbox`.
     Sandbox,
@@ -134,6 +138,7 @@ const INFO_ROWS: usize = 6;
 const MAX_FILES: usize = 50_000;
 
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub(crate) struct Item {
     /// Shown, and what the typed text matches.
     pub label: String,
@@ -145,6 +150,10 @@ pub(crate) struct Item {
     pub time: u64,
     /// Long text of the current row, in a box above the dropdown (skills: the description).
     pub info: String,
+    /// Threads: the main checkout of the thread's repo (empty: outside git), for the repo menu.
+    pub group: String,
+    /// Threads: the thread id, after the title in the text (`thread_read` reads any repo's thread).
+    pub id: String,
 }
 
 #[derive(Default)]
@@ -156,8 +165,12 @@ pub(crate) struct Command {
     /// Open levels below the commands (`Kinds`, `Items`).
     path: Vec<Level>,
     /// Per level: the row (menus: its index in COMMANDS / KINDS once a submenu is open), the 1st row in view.
-    cursor: [usize; 3],
-    offset: [usize; 3],
+    cursor: [usize; 4],
+    offset: [usize; 4],
+    /// The repo row picked in `Repos`: the threads it keeps. None: every item.
+    repo: Option<RepoPick>,
+    /// Main checkout of `cwd`'s repo: the 1st row of `Repos`.
+    here_repo: Option<String>,
     /// Typed text the cursor of the open level belongs to (new text: the cursor goes to its default).
     seen: Option<(usize, String)>,
     items: Vec<Item>,
@@ -379,15 +392,25 @@ fn open_level(input: &TextArea, command: &mut Command) -> Option<usize> {
     command.sync(input).map(|_| self::depth(command))
 }
 
+/// The `>` of INPUT on `mention` → `threads` → the repo menu of THREADS (read), this repo HERE.
+#[cfg(test)]
+pub(crate) fn open_test_repos(input: &TextArea, command: &mut Command, threads: Vec<Item>, here: &str) {
+    command.sync(input);
+    command.here_repo = Some(here.into());
+    command.path = vec![Level::Kinds, Level::Repos];
+    command.items = threads;
+    self::set_items(command);
+}
+
 mod sources;
-use sources::{branches, issues, threads};
+use sources::{CacheScope, branches, issues, threads};
 pub(crate) use sources::{files, notes, skills};
 
 mod artifacts;
-use artifacts::remote_artifact_title;
 pub(crate) use artifacts::scan_artifacts;
 #[cfg(test)]
 use artifacts::{page_title, transcript_titles};
+use artifacts::{request_artifact_titles, update_artifact_labels, update_cached_titles};
 
 fn apply_current_source(source: &str, items: Vec<Item>, command: &mut Command) {
     if command.source.as_deref() == Some(source) {
@@ -443,6 +466,11 @@ fn load_command(command: &mut Command, kind: Kind) {
 
     command.items = cached.clone();
     command.loading = command.items.is_empty();
+
+    if kind == Kind::Threads {
+        command.here_repo = crate::domain::threads::repo_root(&cwd).map(|repo| repo.display().to_string());
+    }
+
     command.source = Some(scope.clone());
 
     command.reads.request(scope, move || {
@@ -485,6 +513,8 @@ fn settle_command(command: &mut Command, query: &str) -> usize {
     if self::level(self::depth(command), command) == Level::Items(Kind::Artifacts) {
         request_artifact_titles(command);
     }
+
+    repos::skip_single(command);
 
     let depth = self::depth(command);
     let level = self::level(depth, command);
@@ -529,7 +559,7 @@ fn settle_command(command: &mut Command, query: &str) -> usize {
 
 fn update_matches(command: &mut Command, query: &str, level: Level) {
     if command.matched.0 != query {
-        let mut order = matches(&command.items, query);
+        let mut order = repos::visible(command, query);
 
         // top-down list: the best match on top
         if Command::from_top(level) && !query.is_empty() {
@@ -540,37 +570,9 @@ fn update_matches(command: &mut Command, query: &str, level: Level) {
     }
 }
 
-fn update_cached_titles(command: &mut Command, url: &String, title: &String) {
-    for items in command.cache.values_mut() {
-        for item in items.iter_mut().filter(|candidate| candidate.insert == *url) {
-            title.clone_into(&mut item.label);
-        }
-    }
-}
-
-fn request_artifact_titles(command: &mut Command) {
-    for item in &command.items {
-        if command.title_reads.pending() >= 4 {
-            break;
-        }
-
-        if item.label.starts_with("untitled artifact · ") && command.title_checked.insert(item.insert.clone()) {
-            let url = item.insert.clone();
-
-            command
-                .title_reads
-                .request(url.clone(), move || remote_artifact_title(&url));
-        }
-    }
-}
-
-fn update_artifact_labels(url: &str, items: &mut [Item], title: &str) {
-    for item in items.iter_mut().filter(|candidate| candidate.insert == url) {
-        title.clone_into(&mut item.label);
-    }
-}
-
 mod mention;
+use mention::item_text;
+#[cfg(test)]
 use mention::mention_text;
 
 mod navigation;
@@ -579,19 +581,5 @@ use navigation::{activate, back, best, depth, level, menu, reset, set_items};
 mod sandbox;
 pub(crate) use sandbox::{SandboxRow, SandboxState};
 
-struct CacheScope<'scope> {
-    kind: Kind,
-    cwd: &'scope Path,
-    root: &'scope Path,
-    harnesses: &'scope [String],
-}
-
-impl std::fmt::Display for CacheScope<'_> {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "{:?}:", self.kind)?;
-        std::fmt::Debug::fmt(self.cwd, formatter)?;
-        formatter.write_str(":")?;
-        std::fmt::Debug::fmt(self.root, formatter)?;
-        write!(formatter, ":{:?}", self.harnesses)
-    }
-}
+mod repos;
+use repos::RepoPick;

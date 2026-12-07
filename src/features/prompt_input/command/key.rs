@@ -41,7 +41,7 @@ fn move_cursor(key: KeyEvent, input: &mut TextArea, context: &MenuContext<'_>, c
         let typed = format!("{}{query}", crate::infra::config::command_key());
 
         let insert = match super::level(depth, command) {
-            Level::Items(kind) => super::mention_text(input, at, kind, &item.insert),
+            Level::Items(kind) => super::item_text(input, at, kind, item),
             _ => item.insert.clone(),
         };
 

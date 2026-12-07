@@ -23,6 +23,7 @@ pub(crate) fn skills(harnesses: &[String], cwd: &Path) -> Vec<Item> {
                 insert: format!("{sigil}{}", skill.name),
                 time: i as u64,
                 info: skill.description,
+                ..Default::default()
             }
         })
         .collect()
@@ -59,6 +60,7 @@ pub(crate) fn files(cwd: &Path) -> Vec<Item> {
             label: rel,
             time,
             info: String::new(),
+            ..Default::default()
         })
         .collect()
 }
@@ -125,6 +127,7 @@ pub(crate) fn notes(root: &Path) -> Vec<Item> {
                 insert: loaded.abs(rel).display().to_string(),
                 time,
                 info: String::new(),
+                ..Default::default()
             }
         })
         .collect();
@@ -156,6 +159,7 @@ pub(super) fn branches(cwd: &Path) -> Vec<Item> {
                 insert: name.to_string(),
                 time,
                 info: String::new(),
+                ..Default::default()
             }
         })
         .collect()
@@ -199,6 +203,7 @@ pub(super) fn issue_items(json: &str) -> Vec<Item> {
                 insert: format!("#{number} {title}"),
                 time,
                 info: issue["body"].as_str().unwrap_or_default().to_string(),
+                ..Default::default()
             })
         })
         .collect();
@@ -207,42 +212,80 @@ pub(super) fn issue_items(json: &str) -> Vec<Item> {
     items
 }
 
-/// Every thread: its name (1st line of the title). Oldest first.
+/// Every thread of every repo but the deleted ones. Oldest first.
 pub(super) fn threads() -> Vec<Item> {
-    let mut items: Vec<Item> = crate::domain::threads::all_threads_lite()
+    thread_items(crate::domain::threads::all_threads_lite())
+}
+
+/// THREADS as items: name (1st line of the title), its repo, its id; archived ones say so.
+/// Deleted threads and threads with 0 title left out. Oldest first.
+pub(super) fn thread_items(threads: Vec<crate::domain::threads::Thread>) -> Vec<Item> {
+    let mut items: Vec<Item> = threads
         .into_iter()
-        .filter(|thread| !thread.title.trim().is_empty())
-        .map(|thread| {
-            let name = thread.title.lines().next().unwrap_or_default().trim().to_string();
-
-            let place = thread
-                .branch
-                .clone()
-                .or_else(|| {
-                    thread
-                        .dir
-                        .as_deref()
-                        .and_then(|dir| Path::new(dir).file_name())
-                        .map(|file_name| file_name.to_string_lossy().into_owned())
-                })
-                .unwrap_or_default();
-
-            let detail = [place, age(thread.updated)]
-                .into_iter()
-                .filter(|part| !part.is_empty())
-                .collect::<Vec<_>>()
-                .join(" · ");
-
-            Item {
-                label: name.clone(),
-                detail,
-                insert: name,
-                time: thread.updated,
-                info: String::new(),
-            }
-        })
+        .filter(|thread| thread.state != "deleted" && !thread.title.trim().is_empty())
+        .map(thread_item)
         .collect();
 
     items.sort_by_key(|item| item.time);
     items
+}
+
+fn thread_item(thread: crate::domain::threads::Thread) -> Item {
+    let name = thread.title.lines().next().unwrap_or_default().trim().to_string();
+
+    let place = thread
+        .branch
+        .clone()
+        .or_else(|| {
+            thread
+                .dir
+                .as_deref()
+                .and_then(|dir| Path::new(dir).file_name())
+                .map(|file_name| file_name.to_string_lossy().into_owned())
+        })
+        .unwrap_or_default();
+
+    let archived = if thread.state == "archived" { "archived" } else { "" };
+
+    let detail = [archived.to_string(), place, age(thread.updated)]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" · ");
+
+    let group = crate::domain::threads::repo_of_thread(&thread).map_or_default(|repo| repo.display().to_string());
+
+    Item {
+        label: name.clone(),
+        detail,
+        insert: name,
+        time: thread.updated,
+        info: String::new(),
+        group,
+        id: thread.id,
+    }
+}
+
+pub(super) struct CacheScope<'scope> {
+    pub kind: super::Kind,
+    pub cwd: &'scope Path,
+    pub root: &'scope Path,
+    pub harnesses: &'scope [String],
+}
+
+impl std::fmt::Display for CacheScope<'_> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{:?}:", self.kind)?;
+        std::fmt::Debug::fmt(self.cwd, formatter)?;
+        formatter.write_str(":")?;
+        std::fmt::Debug::fmt(self.root, formatter)?;
+        write!(formatter, ":{:?}", self.harnesses)?;
+
+        // threads: a new snapshot name, older ones hold 0 repo per thread (1 repo, 0 menu)
+        if self.kind == super::Kind::Threads {
+            formatter.write_str(":repos")?;
+        }
+
+        Ok(())
+    }
 }

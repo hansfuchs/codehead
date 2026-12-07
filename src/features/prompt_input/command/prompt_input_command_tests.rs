@@ -1,6 +1,9 @@
 use super::*;
 use ratatui::crossterm::event::KeyModifiers;
 
+#[path = "prompt_input_command_repos_tests.rs"]
+mod repos;
+
 #[path = "prompt_input_command_sections_tests.rs"]
 mod sections;
 
@@ -287,6 +290,7 @@ fn assert_skill_insertion(mut input: TextArea, mut command: Command) {
         insert: format!("/{name}"),
         time: i,
         info: description.into(),
+        ..Default::default()
     };
 
     super::set_test_items(

@@ -115,7 +115,7 @@
       "type": "object",
       "properties": {
         "question": {"type": "string", "description": "What you need: a decision and why, a failed approach, a command"},
-        "id": {"type": "string", "description": "Thread id; omit for the chain"},
+        "id": {"type": "string", "description": "Thread id, any repo: from a `thread \"…\" (id …)` mention or `search`; omit for the chain"},
         "search": {"type": "string", "description": "Words to find past threads of this repo; omit question"}
       }
     }

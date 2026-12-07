@@ -1,4 +1,4 @@
-use super::{HashMap, Item, Path, SystemTime, age, secs};
+use super::{Command, HashMap, Item, Path, SystemTime, age, secs};
 use std::path::PathBuf;
 
 /// Artifact urls (`https://claude.ai/…artifact/<id>`) in TEXT, the share key (`?sk=…`) left out.
@@ -207,6 +207,7 @@ pub(crate) fn scan_artifacts(root: &Path) -> Vec<Item> {
                 insert: url,
                 time,
                 info: String::new(),
+                ..Default::default()
             }
         })
         .collect();
@@ -278,5 +279,35 @@ fn collect_transcript_titles(bytes: &[u8], titles: &mut HashMap<String, String>)
         if let Ok(value) = serde_json::from_slice(line) {
             transcript_titles(&value, titles, 0);
         }
+    }
+}
+
+pub(super) fn update_cached_titles(command: &mut Command, url: &String, title: &String) {
+    for items in command.cache.values_mut() {
+        for item in items.iter_mut().filter(|candidate| candidate.insert == *url) {
+            title.clone_into(&mut item.label);
+        }
+    }
+}
+
+pub(super) fn request_artifact_titles(command: &mut Command) {
+    for item in &command.items {
+        if command.title_reads.pending() >= 4 {
+            break;
+        }
+
+        if item.label.starts_with("untitled artifact · ") && command.title_checked.insert(item.insert.clone()) {
+            let url = item.insert.clone();
+
+            command
+                .title_reads
+                .request(url.clone(), move || remote_artifact_title(&url));
+        }
+    }
+}
+
+pub(super) fn update_artifact_labels(url: &str, items: &mut [Item], title: &str) {
+    for item in items.iter_mut().filter(|candidate| candidate.insert == url) {
+        title.clone_into(&mut item.label);
     }
 }

@@ -1,4 +1,16 @@
-use super::{Kind, Pos, TextArea};
+use super::{Item, Kind, Pos, TextArea};
+
+/// The text ITEM of KIND puts in place of `>query` at AT (`mention_text`); a thread: its id
+/// after it, `thread "x" (id 6af1…)`: `thread_read` reads a thread of any repo by its id.
+pub(super) fn item_text(input: &TextArea, at: Pos, kind: Kind, item: &Item) -> String {
+    let text = mention_text(input, at, kind, &item.insert);
+
+    if kind == Kind::Threads && !item.id.is_empty() {
+        format!("{text} (id {})", item.id)
+    } else {
+        text
+    }
+}
 
 /// The word that names a mention of KIND in the text, and its plural. Skills: none (`/name`
 /// goes in as is).

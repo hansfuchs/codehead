@@ -27,7 +27,20 @@ impl Command {
 fn item_row(idx: usize, command: &mut Command) -> (String, String, bool) {
     let item = &command.items[command.matched.1[idx]];
 
-    (item.label.clone(), item.detail.clone(), false)
+    (item.label.clone(), super::repos::item_detail(command, item), false)
+}
+
+/// Repo row I of `threads` (an index into `repos::rows`): name, detail, a submenu.
+fn repo_row(i: usize, command: &Command) -> (String, String, bool) {
+    let mut rows = super::repos::rows(command);
+
+    if i >= rows.len() {
+        return (String::new(), String::new(), true);
+    }
+
+    let row = rows.swap_remove(i);
+
+    (row.name, row.detail, true)
 }
 
 fn render_command(command: &mut Command, frame: &mut Frame, input: &TextArea, bounds: Rect, avoid: Rect) {
@@ -300,6 +313,7 @@ fn draw_menu_row(
             !(ACTIONS.contains(&menu[idx]) || TASKS.contains(&menu[idx])),
         ),
         Level::Kinds => (KINDS[menu[idx]].1.to_string(), KINDS[menu[idx]].2.to_string(), true),
+        Level::Repos => repo_row(menu[idx], command),
         Level::Items(_) => item_row(idx, command),
         Level::Sandbox => {
             let (name, state) = super::sandbox::row(menu[idx], command);
@@ -457,17 +471,23 @@ fn menu_label_width(command: &Command, level: Level, menu: &[usize]) -> (String,
             COMMANDS[MENTION].0.to_string(),
             KINDS.iter().map(|row| row.1.width() + row.2.width()).max().unwrap_or(0) + 8,
         ),
+        Level::Repos => (
+            format!("{} › threads", COMMANDS[MENTION].0),
+            super::repos::width(command).clamp(28, MAX_W),
+        ),
         Level::Items(Kind::Skills) => (
             COMMANDS[SKILLS].0.to_string(),
             (command.items_w + 4).clamp(40, MAX_W_SKILLS),
         ),
         Level::Items(kind) => (
-            format!(
-                "{} › {}",
-                COMMANDS[MENTION].0,
-                KINDS.iter().find(|row| row.0 == kind).map_or("items", |row| row.1)
-            ),
-            (command.items_w + 4).clamp(28, MAX_W),
+            super::repos::items_label(command).unwrap_or_else(|| {
+                format!(
+                    "{} › {}",
+                    COMMANDS[MENTION].0,
+                    KINDS.iter().find(|row| row.0 == kind).map_or("items", |row| row.1)
+                )
+            }),
+            (command.items_w + super::repos::detail_width(command) + 4).clamp(28, MAX_W),
         ),
         Level::Sandbox => (COMMANDS[SANDBOX].0.to_string(), super::sandbox::width(command)),
     }

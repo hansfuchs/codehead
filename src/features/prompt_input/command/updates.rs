@@ -1,4 +1,4 @@
-use super::{Command, Item, matches};
+use super::{Command, Item};
 
 impl Command {
     pub(super) fn update_items(&mut self, items: Vec<Item>) {
@@ -26,7 +26,7 @@ fn update_items_command(command: &mut Command, items: Vec<Item>) {
 
     command.items_w = super::navigation::items_width(&command.items);
 
-    let mut matched = matches(&command.items, &query);
+    let mut matched = super::repos::visible(command, &query);
 
     if Command::from_top(super::level(depth, command)) && !query.is_empty() {
         matched.reverse();

@@ -473,3 +473,36 @@ fn mcp_form(count: usize) -> crate::features::settings::mcp_tab::McpTab {
 
     tab
 }
+
+#[test]
+#[ignore = "perf: just perf"]
+fn mention_repo_menu_500_threads() {
+    use crate::features::prompt_input::command::{Command, Item, open_test_repos};
+
+    let threads: Vec<Item> = (0..500_u64)
+        .map(|i| Item {
+            label: format!("thread {i}"),
+            detail: "main · 2h".into(),
+            insert: format!("thread {i}"),
+            time: i,
+            group: format!("/r/repo-{}", i % 20),
+            id: format!("{i:016x}"),
+            ..Default::default()
+        })
+        .collect();
+
+    let mut input = crate::ui::textarea::TextArea::new(false, "");
+
+    input.set_text(">");
+    input.move_end();
+
+    let mut command = Command::default();
+    let mut term = Terminal::new(TestBackend::new(200, 60)).unwrap();
+
+    open_test_repos(&input, &mut command, threads, "/r/repo-0");
+
+    bench("mention repo menu 500 threads", || {
+        term.draw(|frame| command.render(frame, &input, frame.area(), ratatui::layout::Rect::new(0, 56, 200, 4)))
+            .unwrap();
+    });
+}
