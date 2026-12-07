@@ -1,7 +1,7 @@
-//! `>mention` → `threads` → a repo → its threads. Repo rows: this repo 1st, the other repos (the
-//! latest thread first), threads outside git, `all repos` last. 1 repo only: 0 repo menu.
+//! `>mention` → `threads` → a repo → its threads. Repo rows, like the other `mention` lists the
+//! latest at the bottom: `all repos` on top, threads outside git, the other repos (the latest
+//! thread last), this repo at the bottom and current. 1 repo only: 0 repo menu.
 
-use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -51,24 +51,25 @@ pub(super) fn rows(command: &Command) -> Vec<RepoRow> {
         .map(|(group, (count, latest))| (group, count, latest))
         .collect();
 
-    sorted.sort_by_key(|&(group, _, latest)| (Some(group) != here, group.is_empty(), Reverse(latest), group));
+    sorted.sort_by_key(|&(group, _, latest)| (Some(group) == here, !group.is_empty(), latest, group));
 
-    let mut rows: Vec<RepoRow> = sorted
+    let repos = sorted
         .iter()
-        .map(|&(group, count, latest)| row(group, count, latest, Some(group) == here))
-        .collect();
+        .map(|&(group, count, latest)| row(group, count, latest, Some(group) == here));
 
-    if rows.len() > 1 {
-        let latest = command.items.iter().map(|item| item.time).max().unwrap_or(0);
-
-        rows.push(RepoRow {
-            pick: RepoPick::All,
-            name: "all repos".into(),
-            detail: counted(command.items.len(), latest),
-        });
+    if sorted.len() < 2 {
+        return repos.collect();
     }
 
-    rows
+    let latest = command.items.iter().map(|item| item.time).max().unwrap_or(0);
+
+    let all = RepoRow {
+        pick: RepoPick::All,
+        name: "all repos".into(),
+        detail: counted(command.items.len(), latest),
+    };
+
+    std::iter::once(all).chain(repos).collect()
 }
 
 fn row(group: &str, count: usize, latest: u64, here: bool) -> RepoRow {

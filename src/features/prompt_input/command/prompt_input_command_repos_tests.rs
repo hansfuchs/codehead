@@ -46,12 +46,12 @@ fn line_of<'screen>(area: &'screen str, text: &str) -> &'screen str {
 }
 
 #[test]
-fn threads_open_a_repo_menu_this_repo_first_all_repos_last() {
+fn threads_open_a_repo_menu_all_repos_on_top_this_repo_current_at_the_bottom() {
     let (mut input, mut command) = repo_menu(threads_of_3_places());
 
     let area = drawn(&mut command, &mut input);
 
-    let order: Vec<usize> = ["codehead", "platform", "outside git", "all repos"]
+    let order: Vec<usize> = ["all repos", "outside git", "platform", "codehead"]
         .iter()
         .map(|name| {
             area.find(&format!(" {name} "))
@@ -63,14 +63,14 @@ fn threads_open_a_repo_menu_this_repo_first_all_repos_last() {
     assert!(line_of(&area, " codehead ").contains("this repo · 2"), "{area}");
     assert!(line_of(&area, " all repos ").contains(" 4 · "), "{area}");
     assert!(area.contains("mention › threads"), "{area}");
-    assert_eq!(command.cursor[2], 0);
+    assert_eq!(command.cursor[2], 3);
 }
 
 #[test]
 fn a_picked_repo_shows_only_its_threads_and_a_pick_inserts_the_id() {
     let (mut input, mut command) = repo_menu(threads_of_3_places());
 
-    assert!(key(&mut command, &mut input, KeyCode::Down));
+    assert!(key(&mut command, &mut input, KeyCode::Up));
     assert!(key(&mut command, &mut input, KeyCode::Enter));
     assert_eq!(super::open_level(&input, &mut command), Some(3));
 
@@ -87,14 +87,14 @@ fn a_picked_repo_shows_only_its_threads_and_a_pick_inserts_the_id() {
 fn back_from_the_threads_lands_on_the_picked_repo() {
     let (mut input, mut command) = repo_menu(threads_of_3_places());
 
-    assert!(key(&mut command, &mut input, KeyCode::Down));
+    assert!(key(&mut command, &mut input, KeyCode::Up));
     assert!(key(&mut command, &mut input, KeyCode::Enter));
     assert!(key(&mut command, &mut input, KeyCode::Backspace));
 
     let area = drawn(&mut command, &mut input);
 
     assert_eq!(super::open_level(&input, &mut command), Some(2));
-    assert_eq!(command.cursor[2], 1);
+    assert_eq!(command.cursor[2], 2);
     assert!(area.contains(" outside git "), "{area}");
 }
 
@@ -102,7 +102,12 @@ fn back_from_the_threads_lands_on_the_picked_repo() {
 fn typed_text_filters_the_repos_and_all_repos_names_each_repo() {
     let (mut input, mut command) = repo_menu(threads_of_3_places());
 
-    assert_eq!(super::menu(Level::Repos, "plat", &command), [1]);
+    assert_eq!(super::menu(Level::Repos, "plat", &command), [2]);
+    assert_eq!(
+        super::menu(Level::Repos, "o", &command).last(),
+        Some(&1),
+        "best match at the bottom"
+    );
 
     input.insert("all");
 

@@ -31,12 +31,17 @@ pub(super) fn level(depth: usize, command: &Command) -> Level {
 
 /// Rows of menu LEVEL that match Q: indices into COMMANDS / KINDS / the `sandbox` rows. The
 /// commands in their sections' order, in a section the best match first; the other menus: prefix
-/// first, then names that hold Q. `branch`: only with a thread.
+/// first, then names that hold Q; the repos bottom-up, the best match at the bottom. `branch`:
+/// only with a thread.
 pub(super) fn menu(level: Level, query: &str, command: &Command) -> Vec<usize> {
     let mut rows = ranked(level, query, command);
 
     if level == Level::Commands {
         rows.sort_by_key(|&i| COMMANDS[i].2);
+    }
+
+    if level == Level::Repos && !query.is_empty() {
+        rows.reverse();
     }
 
     rows

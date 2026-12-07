@@ -5,8 +5,8 @@
 //! - `mention` → kinds (files, notes, threads, artifacts, branches) → the items of the kind: oldest
 //!   on top, the latest at the bottom and current; typed text: fuzzy matches, the best at the
 //!   bottom. enter / tab inserts the item, quoted after its kind: `branch "perf/test"`. `threads`:
-//!   a repo menu first (this repo, the others, `all repos`; 1 repo: 0 menu), the id after the
-//!   title: `thread "x" (id 6af1…)`.
+//!   a repo menu first (`all repos` on top, the latest repo below, this repo at the bottom and
+//!   current; 1 repo: 0 menu), the id after the title: `thread "x" (id 6af1…)`.
 //! - `branch` (thread view): the thread copied into a new one, the view switches to it.
 //! - `skills` → the skills of the thread's harnesses, with their description; enter inserts `/name`.
 //! - `sandbox` (thread view) → the thread's agents + `all agents`: out of the sandbox, or back in.
@@ -169,7 +169,7 @@ pub(crate) struct Command {
     offset: [usize; 4],
     /// The repo row picked in `Repos`: the threads it keeps. None: every item.
     repo: Option<RepoPick>,
-    /// Main checkout of `cwd`'s repo: the 1st row of `Repos`.
+    /// Main checkout of `cwd`'s repo: the last row of `Repos`.
     here_repo: Option<String>,
     /// Typed text the cursor of the open level belongs to (new text: the cursor goes to its default).
     seen: Option<(usize, String)>,
@@ -334,7 +334,7 @@ impl Command {
 
     /// Skills read top-down (a → z, the 1st row current); the other lists: the latest at the bottom, current.
     fn from_top(level: Level) -> bool {
-        !matches!(level, Level::Items(kind) if kind != Kind::Skills)
+        !matches!(level, Level::Repos) && !matches!(level, Level::Items(kind) if kind != Kind::Skills)
     }
 
     /// Rows of the open level for Q, the cursor on its default after new text.
