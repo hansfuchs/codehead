@@ -109,6 +109,7 @@ impl Monitors {
     fn select(&mut self, i: usize) {
         self.selected = i.min(self.watches.len().saturating_sub(1));
         self.output.target = false;
+        self.output.chosen = false;
     }
 
     pub(crate) fn mouse(&mut self, event: MouseEvent) -> bool {
@@ -257,9 +258,25 @@ fn tick_monitors(monitors: &mut Monitors, thread: &str, kids: &[String]) -> bool
         monitors.open = false;
     }
 
+    tick_output(monitors) || changed
+}
+
+/// The output pane reads its file: the selected watch's output, or its target while it has 0
+/// output of its own (yet). True: the text changed.
+fn tick_output(monitors: &mut Monitors) -> bool {
+    let source = monitors.source();
+    let changed = monitors.output.tick(source.as_deref());
+
+    if !show_target(monitors) {
+        return changed;
+    }
+
+    // 0 output of its own (yet): what the watch writes or follows
+    monitors.output.target = true;
+
     let source = monitors.source();
 
-    changed | monitors.output.tick(source.as_deref())
+    monitors.output.tick(source.as_deref()) || changed
 }
 
 fn key_monitors(monitors: &mut Monitors, key: KeyEvent) -> bool {
@@ -333,6 +350,22 @@ fn toggle_target(monitors: &mut Monitors) {
         .is_some_and(|watch| watch.target.is_some());
 
     monitors.output.target = followed && !monitors.output.target;
+    monitors.output.chosen = true;
+}
+
+/// The selected watch shows its target instead of its own output: it has one, 0 output of its
+/// own (yet), and the owner did not pick a file with tab.
+fn show_target(monitors: &Monitors) -> bool {
+    let pane = &monitors.output;
+
+    if !monitors.open || pane.target || pane.chosen {
+        return false;
+    }
+
+    monitors
+        .watches
+        .get(monitors.selected)
+        .is_some_and(|watch| watch.target.is_some() && (watch.output.is_none() || pane.empty()))
 }
 
 fn task_line(monitors: &Monitors, watch: &Watch) -> String {
@@ -348,7 +381,7 @@ fn task_line(monitors: &Monitors, watch: &Watch) -> String {
     };
 
     let followed = if watch.target.is_some() {
-        " · follows a file (tab)"
+        " · target file (tab)"
     } else {
         ""
     };

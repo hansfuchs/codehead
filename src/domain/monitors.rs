@@ -14,7 +14,7 @@ pub(crate) struct Watch {
     /// The file its harness writes its output to (None: none known, e.g. codex).
     #[serde(default)]
     pub output: Option<String>,
-    /// The file its command follows (`tail -f <file>`): what it watches.
+    /// The file its command follows (`tail -f <file>`) or sends its stdout to (`> <file>`).
     #[serde(default)]
     pub target: Option<String>,
     session: String,
@@ -369,7 +369,7 @@ pub(crate) fn load(id: &str) -> Option<Vec<Watch>> {
 /// WATCHES of THREAD get their files: a Claude task's output file by its id (a Monitor's result
 /// names none), and the file the command follows, from the thread's work dir.
 fn locate(thread: &crate::engine::store::Thread, watches: &mut [Watch]) {
-    use super::monitor_output::{followed_file, resolve, task_output, temp_roots};
+    use super::monitor_output::{resolve, target_file, task_output, temp_roots};
     let roots = temp_roots(&thread.id);
     let dir = thread.work_dir();
 
@@ -381,7 +381,7 @@ fn locate(thread: &crate::engine::store::Thread, watches: &mut [Watch]) {
             watch.output = task_output(&roots, session, &watch.id).map(|path| path.display().to_string());
         }
 
-        watch.target = followed_file(&watch.command).map(|path| resolve(&dir, &path));
+        watch.target = target_file(&watch.command).map(|path| resolve(&dir, &path));
     }
 }
 

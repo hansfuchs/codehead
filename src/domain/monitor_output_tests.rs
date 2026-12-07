@@ -83,7 +83,7 @@ fn tail_reads_only_the_end_from_a_whole_line() {
 
 #[test]
 fn the_file_a_tail_follows_is_the_target() {
-    let followed = |command| followed_file(command);
+    let followed = |command| target_file(command);
 
     assert_eq!(
         followed("tail -n 0 -F /tmp/demo.log | grep --line-buffered -E 'mp4|Error'").as_deref(),
@@ -114,4 +114,39 @@ fn a_followed_path_resolves_against_the_work_dir() {
     assert_eq!(resolve(dir, "/tmp/demo.log"), "/tmp/demo.log");
     assert!(resolve(dir, "~/x.log").ends_with("/x.log"));
     assert!(!resolve(dir, "~/x.log").starts_with("/repo/work"));
+}
+
+#[test]
+fn the_file_a_command_sends_its_stdout_to_is_the_target() {
+    // a local CI run whose output goes to a log: the task output stays empty until the end
+    let command = r#"S="/private/tmp/claude-501/-Users-me-platform/a5f5b60a/scratchpad"; bun run ci:local > "$S/ci-local-run4.log" 2>&1; r=$?; echo "ci:local exit=$r"; sed 's/\x1b\[[0-9;]*m//g' "$S/ci-local-run4.log" | grep -E '^(✗|✓) [^,]*$' | cut -c1-110; sed 's/\x1b\[[0-9;]*m//g' "$S/ci-local-run4.log" | tail -5 | cut -c1-300; if [ $r -eq 0 ]; then bun run ci:local:push 2>&1 | tail -8 | cut -c1-300; echo "push exit=$?"; fi"#;
+
+    assert_eq!(
+        target_file(command).as_deref(),
+        Some("/private/tmp/claude-501/-Users-me-platform/a5f5b60a/scratchpad/ci-local-run4.log")
+    );
+
+    // the run after it: the log path itself in a variable, appends after the 1st redirect
+    let run = r#"L=/private/tmp/claude-501/-Users-me-platform/a5f5b60a/scratchpad/ci-local-run7.log; bun run ci:local > "$L" 2>&1; R=$?; echo "ci:local exit=$R" >> "$L"; if [ $R -eq 0 ]; then bun run ci:local:push >> "$L" 2>&1; echo "ci:local:push exit=$?" >> "$L"; fi; tail -40 "$L""#;
+
+    assert_eq!(
+        target_file(run).as_deref(),
+        Some("/private/tmp/claude-501/-Users-me-platform/a5f5b60a/scratchpad/ci-local-run7.log")
+    );
+    assert_eq!(target_file("just check >> check.log").as_deref(), Some("check.log"));
+    assert_eq!(
+        target_file("export LOG=out.txt && job &> ${LOG}").as_deref(),
+        Some("out.txt")
+    );
+    assert_eq!(target_file("LOG=ci.log; tail -f $LOG").as_deref(), Some("ci.log"));
+
+    // a followed file wins over a redirect
+    assert_eq!(target_file("tail -f a.log > b.log").as_deref(), Some("a.log"));
+
+    // 0 file: stderr, a descriptor, a device, a variable of the shell's, a quoted `>`
+    assert_eq!(target_file("job 2> err.log"), None);
+    assert_eq!(target_file("job 2>&1 >&2"), None);
+    assert_eq!(target_file("job > /dev/null"), None);
+    assert_eq!(target_file("job > \"$TMPDIR/x.log\""), None);
+    assert_eq!(target_file("echo 'a > b.log'"), None);
 }

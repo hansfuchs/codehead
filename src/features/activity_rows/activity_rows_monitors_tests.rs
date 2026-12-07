@@ -409,7 +409,7 @@ fn the_open_box_shows_the_live_output_and_tab_shows_the_followed_file() {
     let text = drawn_box(&mut panel, rows);
 
     assert!(text.contains("task watch1 · amon · claude · expires in"), "{text}");
-    assert!(text.contains("follows a file (tab)"), "{text}");
+    assert!(text.contains("target file (tab)"), "{text}");
     assert!(text.contains("tail -f smoke.log | grep result"), "{text}");
     assert!(text.contains("output · 17 B · live"), "{text}");
     assert!(text.contains("result: 3 passed"), "{text}");
@@ -491,4 +491,63 @@ fn a_watch_that_ends_while_selected_stays_until_the_box_closes() {
     replace_watches(&mut panel, Vec::new());
 
     assert!(panel.watches.is_empty());
+}
+
+/// Ticks the output pane (with its switch to the target) until its text changed: 5 s at most.
+fn settle_switch(panel: &mut Monitors) {
+    for _ in 0..500 {
+        if tick_output(panel) {
+            return;
+        }
+
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+
+    panic!("0 output read in 5 s");
+}
+
+#[test]
+fn a_watch_with_empty_output_shows_its_target_until_tab() {
+    use ratatui::crossterm::event::KeyModifiers;
+    let dir = std::env::temp_dir().join(format!("codehead-monitor-switch-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("b1.output"), "").unwrap();
+    std::fs::write(dir.join("ci.log"), "▶ check (manager) / test:unit:1\n").unwrap();
+
+    let mut watches = parse(&[monitor("watch1")], 2000);
+
+    watches[0].output = Some(dir.join("b1.output").display().to_string());
+    watches[0].target = Some(dir.join("ci.log").display().to_string());
+
+    let mut panel = Monitors {
+        watches,
+        open: true,
+        ..Default::default()
+    };
+
+    settle_switch(&mut panel);
+    settle_switch(&mut panel);
+
+    let rows = panel.rows(100, 30);
+    let text = drawn_box(&mut panel, rows);
+
+    assert!(panel.output.target);
+    assert!(text.contains("target · "), "{text}");
+    assert!(text.contains("test:unit:1"), "{text}");
+
+    // tab: its own output, 0 B, and it stays there
+    assert!(panel.key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE)));
+
+    settle_switch(&mut panel);
+
+    let rows = panel.rows(100, 30);
+    let text = drawn_box(&mut panel, rows);
+
+    assert!(!panel.output.target);
+    assert!(text.contains("output · 0 B · live"), "{text}");
+    assert!(!text.contains("test:unit:1"), "{text}");
+
+    std::fs::remove_dir_all(dir).unwrap();
 }

@@ -19,12 +19,16 @@ pub(super) struct OutputPane {
     path: Option<String>,
     /// None: 0 file at the path (yet).
     shown: Option<Tail>,
+    /// 1 read of the path came in: SHOWN says what the file holds.
+    loaded: bool,
     lines: Vec<Line<'static>>,
     read_at: Option<Instant>,
     /// Rows scrolled up from the end. 0: the pane follows the output.
     above: usize,
     /// The file the watch follows instead of its own output.
     pub(super) target: bool,
+    /// The owner picked the file (tab): the pane switches to the target on its own no more.
+    pub(super) chosen: bool,
 }
 
 impl OutputPane {
@@ -35,6 +39,7 @@ impl OutputPane {
             self.reads.invalidate();
             self.path = path.map(str::to_string);
             self.shown = None;
+            self.loaded = false;
             self.lines.clear();
             self.read_at = None;
             self.above = 0;
@@ -62,13 +67,24 @@ impl OutputPane {
             .map(|(_, fresh)| fresh)
             .next_back();
 
-        match fresh {
-            Some(fresh) if fresh != self.shown => {
-                self.show(fresh);
-                true
-            }
-            _ => false,
+        let Some(fresh) = fresh else {
+            return false;
+        };
+
+        self.loaded = true;
+
+        if fresh == self.shown {
+            return false;
         }
+
+        self.show(fresh);
+
+        true
+    }
+
+    /// 1 read came in, of 0 file or of an empty one: 0 output (yet).
+    pub(super) fn empty(&self) -> bool {
+        self.loaded && self.shown.as_ref().is_none_or(|end| end.size == 0)
     }
 
     fn show(&mut self, fresh: Option<Tail>) {

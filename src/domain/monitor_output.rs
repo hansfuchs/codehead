@@ -1,6 +1,8 @@
-//! Where a watch's output is: its harness's task output file, and the file its command follows.
+//! Where a watch's output is: its harness's task output, the file its command follows or writes.
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+
+use super::shell_words::{Token, tokens};
 
 /// The end of a file: TEXT (whole lines), of a file of SIZE bytes.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -98,17 +100,25 @@ pub(crate) fn temp_roots(thread: &str) -> Vec<PathBuf> {
     roots
 }
 
-/// The file COMMAND follows (`tail -f <file> | grep …`): what a Monitor watches. None: 0 `tail`
-/// that follows, or a path only the shell knows (`$LOG`).
-pub(crate) fn followed_file(command: &str) -> Option<String> {
-    let words = command.split_whitespace().skip_while(|word| *word != "tail").skip(1);
+/// The file COMMAND writes or watches: the file a `tail -f` follows (a Monitor), else the file
+/// its stdout goes to (`job > "$S/ci.log" 2>&1`). None: 0 such file, or a path only the shell
+/// knows (`$LOG` it does not set itself).
+pub(crate) fn target_file(command: &str) -> Option<String> {
+    let tokens = tokens(command);
+
+    followed_file(&tokens).or_else(|| written_file(&tokens))
+}
+
+/// The file the 1st `tail` of TOKENS follows (`tail -f <file> | grep …`).
+fn followed_file(tokens: &[Token]) -> Option<String> {
+    let tail = Token::Word("tail".into());
     let mut follows = false;
     let mut count = false;
 
-    for word in words {
-        if matches!(word, "|" | ";" | "&&" | "||") {
+    for token in tokens.iter().skip_while(|token| **token != tail).skip(1) {
+        let Token::Word(word) = token else {
             return None;
-        }
+        };
 
         // the number of `-n 5`
         if std::mem::take(&mut count) {
@@ -116,9 +126,7 @@ pub(crate) fn followed_file(command: &str) -> Option<String> {
         }
 
         let Some(flag) = word.strip_prefix('-') else {
-            let path = word.trim_matches(['"', '\'']);
-
-            return (follows && !path.is_empty() && !path.contains(['$', '`'])).then(|| path.to_string());
+            return follows.then(|| file_path(word)).flatten();
         };
 
         let long = flag.starts_with('-');
@@ -128,6 +136,28 @@ pub(crate) fn followed_file(command: &str) -> Option<String> {
     }
 
     None
+}
+
+/// The 1st file TOKENS send stdout to (`>`, `>>`, `1>`, `&>`): never a descriptor (`>&2`).
+fn written_file(tokens: &[Token]) -> Option<String> {
+    tokens.windows(2).find_map(|pair| match pair {
+        [Token::Redirect(operator), Token::Word(word)]
+            if matches!(
+                operator.as_str(),
+                ">" | ">>" | ">|" | "1>" | "1>>" | "1>|" | "&>" | "&>>"
+            ) =>
+        {
+            file_path(word)
+        }
+        _ => None,
+    })
+}
+
+/// PATH as a file to read: 0 shell text left in it (`$X`, `` ` ``), 0 device (`/dev/null`).
+fn file_path(path: &str) -> Option<String> {
+    let device = path.starts_with("/dev/");
+
+    (!path.is_empty() && !device && !path.contains(['$', '`'])).then(|| path.to_string())
 }
 
 /// PATH of a command run in DIR: absolute as it is, `~/…` in the home, else below DIR.
