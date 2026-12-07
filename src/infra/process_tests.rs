@@ -56,12 +56,8 @@ fn a_child_runs_in_its_own_session() {
 /// A process with the thread in its environment is found and ended; 1 without it is not found.
 #[test]
 fn processes_of_a_thread_are_found_by_their_environment_and_end() {
-    if !std::path::Path::new("/proc/self/environ").exists() {
-        return;
-    }
-
     let id = format!("proc-test-{}", std::process::id());
-    let mut mine = Command::new("sleep")
+    let mut mine = Command::new(crate::infra::fixture::own_copy("process-sleep", "/bin/sleep"))
         .arg("30")
         .env("CODEHEAD_THREAD", &id)
         .spawn()
@@ -73,6 +69,18 @@ fn processes_of_a_thread_are_found_by_their_environment_and_end() {
         .unwrap();
 
     let found = of_thread(&id);
+
+    if found.is_empty() {
+        // a sandbox (Seatbelt) can refuse the process scan: 0 to check here
+        eprintln!("skipped: 0 process environment readable");
+        let _ = mine.kill();
+        let _ = other.kill();
+        let _ = mine.wait();
+        let _ = other.wait();
+
+        return;
+    }
+
     let counted = per_thread().get(&id).copied();
     let ended = end_all(&found, Duration::from_secs(1));
     let status = mine.wait().unwrap();

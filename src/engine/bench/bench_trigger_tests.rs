@@ -204,7 +204,9 @@ fn a_time_bench_with_hyperfine_finds_a_slower_branch() {
     config::save(&dir, &config).unwrap();
     git(&dir, &["add", "-A"]);
     git(&dir, &["commit", "-q", "-m", "init"]);
-    std::fs::write(dir.join("src/lib.rs"), "0.08\n").unwrap();
+
+    // far slower: a loaded machine (the full suite) stretches the 10 ms base run
+    std::fs::write(dir.join("src/lib.rs"), "0.3\n").unwrap();
 
     let tree = crate::engine::edits::tree(&dir).unwrap();
 

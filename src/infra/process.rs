@@ -220,11 +220,12 @@ pub(crate) fn kill_group(pid: u32) {
 
 /// Processes of this user whose environment names thread ID (`CODEHEAD_THREAD`): what its
 /// agents and setup started, also the ones that left the harness's group (`setsid`, `nohup`).
-/// Linux: from `/proc`; elsewhere: 0.
+/// Linux and macOS (`process_environ`); elsewhere: 0.
 pub(crate) fn of_thread(id: &str) -> Vec<u32> {
-    user_pids()
+    super::process_environ::values("CODEHEAD_THREAD")
         .into_iter()
-        .filter(|pid| thread_in_environ(*pid).as_deref() == Some(id))
+        .filter(|(_, thread)| thread == id)
+        .map(|(pid, _)| pid)
         .collect()
 }
 
@@ -232,36 +233,11 @@ pub(crate) fn of_thread(id: &str) -> Vec<u32> {
 pub(crate) fn per_thread() -> std::collections::HashMap<String, usize> {
     let mut counts = std::collections::HashMap::new();
 
-    for thread in user_pids().into_iter().filter_map(thread_in_environ) {
+    for (_, thread) in super::process_environ::values("CODEHEAD_THREAD") {
         *counts.entry(thread).or_insert(0) += 1;
     }
 
     counts
-}
-
-/// The pids in `/proc` (only this user's environ files read), this process left out.
-fn user_pids() -> Vec<u32> {
-    let me = std::process::id();
-
-    let Ok(entries) = std::fs::read_dir("/proc") else {
-        return Vec::new();
-    };
-
-    entries
-        .flatten()
-        .filter_map(|entry| entry.file_name().to_str()?.parse::<u32>().ok())
-        .filter(|pid| *pid != me)
-        .collect()
-}
-
-/// The `CODEHEAD_THREAD` value in PID's environment (another user's process: None).
-fn thread_in_environ(pid: u32) -> Option<String> {
-    let environ = std::fs::read(format!("/proc/{pid}/environ")).ok()?;
-
-    environ
-        .split(|byte| *byte == 0)
-        .find_map(|pair| pair.strip_prefix(b"CODEHEAD_THREAD="))
-        .map(|value| String::from_utf8_lossy(value).into_owned())
 }
 
 /// PIDS ended: SIGTERM, up to GRACE, then SIGKILL to the ones still there. How many there were.
@@ -273,7 +249,7 @@ pub(crate) fn end_all(pids: &[u32], grace: Duration) -> usize {
         }
     };
 
-    let alive = |pid: &u32| std::path::Path::new(&format!("/proc/{pid}")).exists();
+    let alive = |pid: &u32| super::process_environ::alive(*pid);
 
     for pid in pids {
         signal(*pid, libc::SIGTERM);

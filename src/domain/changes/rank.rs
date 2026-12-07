@@ -253,9 +253,10 @@ fn line1(text: &str) -> String {
     text.lines().next().unwrap_or_default().trim().to_string()
 }
 
-/// The classifier (setting `classify`). None: `off` or 0 runner (path rules).
-pub(crate) fn runner() -> Option<Runner> {
-    side_jobs::runner(Job::Classify).ok().flatten()
+/// The classifier of thread ID (setting `classify`, `side_jobs::runner_for`). None: `off` or 0
+/// runner (path rules).
+pub(crate) fn runner(id: &str) -> Option<Runner> {
+    side_jobs::runner_for(Job::Classify, id).ok().flatten()
 }
 
 /// Groups of the structured answer DATA, only paths of FILES, each once.

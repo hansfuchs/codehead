@@ -82,3 +82,23 @@ impl Random {
         items[self.below(items.len())]
     }
 }
+
+/// A copy of PROGRAM (an absolute path: `/bin/sleep`) in a temp dir of TAG: macOS hides the
+/// environment of Apple's own binaries; an ad-hoc signature makes the copy 0 platform binary
+/// (macOS kills a copied shell with the Apple one).
+pub(crate) fn own_copy(tag: &str, program: &str) -> PathBuf {
+    let source = Path::new(program);
+    let copy = temp_dir(tag).join(source.file_name().unwrap());
+
+    std::fs::copy(source, &copy).unwrap();
+
+    if cfg!(target_os = "macos") {
+        let _ = std::process::Command::new("codesign")
+            .args(["-f", "-s", "-"])
+            .arg(&copy)
+            .stderr(std::process::Stdio::null())
+            .status();
+    }
+
+    copy
+}

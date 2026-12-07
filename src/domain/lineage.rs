@@ -110,7 +110,7 @@ pub(crate) fn read(id: &str, target: Option<&str>, question: &str) -> Result<Str
     }
 
     let prompt = format!("# Question\n\n{}\n\n{}", question.trim(), logs(&sources));
-    let answer = super::handoff::ask(&thread.work_dir(), READ_SYSTEM, &prompt)?;
+    let answer = super::handoff::ask(id, &thread.work_dir(), READ_SYSTEM, &prompt)?;
     let ids: Vec<&str> = sources.iter().map(|source| source.id.as_str()).collect();
 
     Ok(format!("{}\n\n(read: {})", answer.trim(), ids.join(", ")))

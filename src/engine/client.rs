@@ -94,6 +94,8 @@ pub(crate) fn ensure_with(id: &str, exe: &Path) -> Result<(), String> {
         return Ok(());
     }
 
+    super::remote::check_accounts(id)?;
+
     let (pid, log) = spawn_host(id, exe)?;
     let start = Instant::now();
 

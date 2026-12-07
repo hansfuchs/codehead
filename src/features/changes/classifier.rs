@@ -24,7 +24,7 @@ impl Classification {
             classifier: if cfg!(test) {
                 None
             } else {
-                crate::domain::changes::rank::runner()
+                crate::domain::changes::rank::runner(id)
             },
             lv: Vec::new(),
             counts: [(0, 0); 4],

@@ -158,6 +158,7 @@ Markdown `##` sections. Max. 400 words. Facts only.\n\n# Task\n\n{}\n\n# Thread 
         crate::domain::handoff::transcript(id)
     );
     let answer = crate::domain::handoff::ask(
+        id,
         &thread.work_dir(),
         "You compact a coding agent's context. Output only the summary.",
         &prompt,

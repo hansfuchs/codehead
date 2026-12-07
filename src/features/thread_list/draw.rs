@@ -104,7 +104,7 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
 
         frame.render_widget(
             Paragraph::new(Span::styled(
-                format!("archived · {count} · branches kept, worktrees gone"),
+                format!("archived · {count} · worktrees + branches gone, unarchive brings them back"),
                 theme::muted().add_modifier(Modifier::BOLD),
             )),
             status_row,
@@ -244,6 +244,15 @@ fn draw_tab_rows(state: &mut ThreadList, frame: &mut Frame, row: impl Fn(u16) ->
 }
 
 fn footer_line(state: &ThreadList) -> Option<Line<'static>> {
+    if let Some(pending) = state
+        .job_state
+        .pending
+        .as_ref()
+        .filter(|pending| !pending.held.is_empty())
+    {
+        return Some(held_question(state, &pending.held));
+    }
+
     if let Some(pending) = &state.job_state.pending {
         let count = pending.ids.len();
 
@@ -272,7 +281,7 @@ fn footer_line(state: &ThreadList) -> Option<Line<'static>> {
         let (ask, why) = match pending.act {
             Act::Archive => (
                 ask_archive,
-                "hosts stop, worktrees go (uncommitted files → git stash), branches stay",
+                "hosts stop, worktrees + branches go (uncommitted files → git stash), unarchive brings them back",
             ),
             _ => (
                 format!(" delete {count} thread(s) + worktree(s)? "),
@@ -288,4 +297,29 @@ fn footer_line(state: &ThreadList) -> Option<Line<'static>> {
     } else {
         status_line(state)
     }
+}
+
+/// The 2nd question of an archive: HELD threads (id, risks) hold work it deletes or leaves
+/// unmerged. Per thread: its title, its risks.
+fn held_question(state: &ThreadList, held: &[(String, Vec<String>)]) -> Line<'static> {
+    let ask = format!(" {} thread(s) hold work at risk: archive anyway? ", held.len());
+
+    let risks: Vec<String> = held
+        .iter()
+        .map(|(id, risks)| {
+            let title = state
+                .cards
+                .iter()
+                .find(|card| &card.id == id)
+                .map_or_else(|| id.clone(), |card| card.title.clone());
+
+            format!("{title}: {}", risks.join(" · "))
+        })
+        .collect();
+
+    Line::from(vec![
+        Span::styled(ask, theme::pill().add_modifier(Modifier::BOLD)),
+        Span::styled(" enter: yes · esc: no  ", theme::accent()),
+        Span::styled(risks.join(" │ "), theme::muted()),
+    ])
 }

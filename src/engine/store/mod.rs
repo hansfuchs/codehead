@@ -40,6 +40,10 @@ pub(crate) struct Thread {
     /// worktree add`, local files, port) before the 1st turn; None once done.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worktree_pending: Option<String>,
+    /// The tip of the branch an archive deleted (`threads::archive`): an unarchive makes the
+    /// branch on it again (while git still has the commit).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archived_tip: Option<String>,
     /// The commit the worktree started from: its teardown and resume scripts come from there,
     /// never from a branch an agent can move.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -65,7 +69,7 @@ pub(crate) struct Thread {
     /// The running sub-threads of this thread (ids): its agents' messages wait while any runs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub kids: Vec<String>,
-    /// `open`, `done` or `archived` (0 worktree: `threads::archive` removed it, the branch stays;
+    /// `open`, `done` or `archived` (0 worktree: `threads::archive` removed it and its branch;
     /// `worktree_pending` holds the branch for the next host start).
     #[serde(default = "open")]
     pub state: String,

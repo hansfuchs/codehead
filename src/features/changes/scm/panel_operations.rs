@@ -142,7 +142,7 @@ fn draft(view: &mut View) -> Act {
 
     std::thread::spawn(move || {
         let why = crate::domain::ship::intent(&id, crate::domain::ship::last_commit_ms(&dir));
-        let _ = tx.send(crate::features::changes::draft_message(&dir, &why));
+        let _ = tx.send(crate::features::changes::draft_message(&id, &dir, &why));
     });
 
     view.scm.drafting = Some(rx);

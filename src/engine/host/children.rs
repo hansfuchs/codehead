@@ -56,6 +56,9 @@ impl Host {
             &main,
             &json!({"op": "sub_done", "id": self.id, "title": thread.title, "agent": agent, "state": state, "text": text}),
         );
+
+        // what its agents left running (a dev server): it ends with the sub-thread
+        crate::domain::threads::drop_leftovers(&self.id);
         let _ = store::delete(&self.id);
 
         self.stopping = true;
@@ -84,6 +87,7 @@ impl Host {
 }
 
 fn delete_lost_child(id: &str, child: store::Thread) -> (std::string::String, std::string::String, &str) {
+    crate::domain::threads::drop_leftovers(id);
     let _ = store::delete(id);
 
     (

@@ -87,7 +87,13 @@ fn path_rules_guess_a_level_and_the_schema_asks_for_one() {
 fn rank_live() {
     let dir = PathBuf::from(std::env::var("CODEHEAD_RANK_DIR").unwrap());
     let changes = crate::domain::changes::load(&dir).unwrap();
-    let rank = run("rank-live-0000", &dir, &changes.files, &runner().expect("a classifier")).unwrap();
+    let rank = run(
+        "rank-live-0000",
+        &dir,
+        &changes.files,
+        &runner("").expect("a classifier"),
+    )
+    .unwrap();
 
     for group in &rank.groups {
         println!("## {} — {}", group.title, group.why);

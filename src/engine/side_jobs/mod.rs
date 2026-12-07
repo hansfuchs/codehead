@@ -110,6 +110,51 @@ pub(crate) fn runner(job: Job) -> Result<Option<Runner>, String> {
     resolve(&spec).map_err(|error| format!("{}: {}", job.key(), error.replace(NO_RUNNER_FIX, fix)))
 }
 
+/// `runner` of JOB for THREAD (an id; empty: 0 thread): unset, the thread's lead agent runs it
+/// (its harness, its account); a harness runner of the lead agent's harness with 0 account signs
+/// in to the lead agent's account. A thread's side jobs bill where its agents bill.
+pub(crate) fn runner_for(job: Job, thread: &str) -> Result<Option<Runner>, String> {
+    let lead = lead_agent(thread);
+    let setting = crate::infra::config::side_job(job.key()).unwrap_or_default();
+
+    if let (Ok(Spec::Default), Some(lead)) = (parse(&setting), &lead) {
+        return Ok(Some(agent_runner(lead)));
+    }
+
+    Ok(runner(job)?.map(|runner| runner.on_account_of(lead.as_ref())))
+}
+
+/// The 1st agent of THREAD, in the roster.
+fn lead_agent(thread: &str) -> Option<crate::engine::roster::Agent> {
+    if thread.is_empty() {
+        return None;
+    }
+
+    let name = crate::engine::store::load(thread)?.agents.into_iter().next()?;
+
+    crate::engine::roster::get(&name)
+}
+
+impl Runner {
+    /// A runner of LEAD's harness with 0 account: on LEAD's account.
+    fn on_account_of(mut self, lead: Option<&crate::engine::roster::Agent>) -> Self {
+        let Some(lead) = lead else {
+            return self;
+        };
+
+        let lead_harness = lead.harness.split('/').next().unwrap_or_default();
+
+        if let Self::Harness { harness, account, .. } = &mut self
+            && account.is_none()
+            && harness == lead_harness
+        {
+            account.clone_from(&lead.account);
+        }
+
+        self
+    }
+}
+
 /// The fix in the error of an unset job with 0 agent and 0 harness (`runner` names it per job).
 const NO_RUNNER_FIX: &str = "<fix>";
 

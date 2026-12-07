@@ -1,9 +1,9 @@
 use super::*;
 
-/// A worktree thread: archive removes its worktree (uncommitted files → stash), keeps the
-/// branch, remembers it for the next host start; unarchive opens it again.
+/// A worktree thread: archive removes its worktree (uncommitted files → stash) and its branch,
+/// remembers both for the next host start; unarchive opens it again, the branch on its tip.
 #[test]
-fn archive_removes_the_worktree_keeps_the_branch() {
+fn archive_removes_the_worktree_and_the_branch() {
     let base = std::env::temp_dir().join(format!("ch-archive-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
 
@@ -36,33 +36,24 @@ fn archive_removes_the_worktree_keeps_the_branch() {
     thread.port = Some(4100);
     thread.save().unwrap();
 
-    let out = archive(&thread.id).unwrap();
+    let out = archive(&thread.id, false).unwrap();
 
     assert!(out.contains("worktree removed") && out.contains("git stash"), "{out}");
+    assert!(out.contains("branch feat deleted"), "{out}");
     assert!(!checkout.exists());
-    assert!(
-        git(&repo, &["rev-parse", "--verify", "--quiet", "refs/heads/feat"]).0,
-        "branch kept"
-    );
+    assert!(!git(&repo, &["rev-parse", "--verify", "--quiet", "refs/heads/feat"]).0);
 
-    // git forgot the worktree: its branch takes a new one (the unarchive's)
+    // git forgot the worktree
     assert!(
         !git(&repo, &["worktree", "list"]).1.contains("/w "),
         "{}",
         git(&repo, &["worktree", "list"]).1
     );
 
-    verify_archive_removes_the_worktree_keeps_the_branch(base, &repo, &thread);
+    verify_archive_removes_the_worktree_and_the_branch(base, &repo, &thread);
 }
 
-fn verify_archive_removes_the_worktree_keeps_the_branch(base: PathBuf, repo: &PathBuf, thread: &store::Thread) {
-    let again = base.join("w2");
-
-    assert!(
-        git(repo, &["worktree", "add", "-q", &again.display().to_string(), "feat"]).0,
-        "feat: free for a new worktree"
-    );
-
+fn verify_archive_removes_the_worktree_and_the_branch(base: PathBuf, repo: &PathBuf, thread: &store::Thread) {
     let stored = store::load(&thread.id).unwrap();
 
     assert_eq!(
@@ -87,17 +78,20 @@ fn verify_archive_removes_the_worktree_keeps_the_branch(base: PathBuf, repo: &Pa
         "plain codehead: 0 archived thread"
     );
 
-    // unarchive: open again; 0 host binary in tests, the record is what counts
+    let tip = stored.archived_tip.clone().expect("tip kept");
+
+    // unarchive: open again, the branch on its tip; 0 host binary in tests, the record counts
     let _ = unarchive(&thread.id);
 
     assert_eq!(store::load(&thread.id).unwrap().state, "open");
+    assert_eq!(git(repo, &["rev-parse", "refs/heads/feat"]).1.trim(), tip);
 
     let _ = store::delete(&thread.id);
     let _ = std::fs::remove_dir_all(base);
 }
 
 /// Archive: the linked worktrees of its other checkouts go (uncommitted files → stash, the
-/// branch stays); a detached one, one of another open thread, a main checkout: they stay.
+/// branch goes); a detached one, one of another open thread, a main checkout: they stay.
 #[test]
 fn archive_drops_the_worktrees_of_its_other_checkouts() {
     let base = std::env::temp_dir().join(format!("ch-archive-extra-{}", std::process::id()));
@@ -123,17 +117,14 @@ fn archive_drops_the_worktrees_of_its_other_checkouts() {
     thread.save().unwrap();
     other.save().unwrap();
 
-    let out = archive(&thread.id).unwrap();
+    let out = archive(&thread.id, false).unwrap();
 
-    assert!(out.contains("worktree w1 removed · branch f1 kept"), "{out}");
+    assert!(out.contains("worktree w1 removed · branch f1 deleted"), "{out}");
     assert!(out.contains("worktree w2 kept: detached HEAD"), "{out}");
     assert!(out.contains("worktree w3 kept: another open thread"), "{out}");
     assert!(!base.join("w1").exists());
     assert!(base.join("w2").is_dir() && base.join("w3").is_dir() && base.join("o").is_dir());
-    assert!(
-        git(&repo, &["rev-parse", "--verify", "--quiet", "refs/heads/f1"]).0,
-        "branch kept"
-    );
+    assert!(!git(&repo, &["rev-parse", "--verify", "--quiet", "refs/heads/f1"]).0);
     assert!(
         git(&repo, &["stash", "list"]).1.contains("codehead: f1 before archive"),
         "uncommitted files in the stash"

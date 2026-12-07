@@ -87,7 +87,7 @@ fn archiving_this_thread_from_the_menu_goes_home() {
     press(&mut view, KeyCode::Char('.'), KeyModifiers::CONTROL);
     let text = screen(&mut view);
 
-    assert!(text.contains("archive: worktree goes"), "{text}");
+    assert!(text.contains("archive: worktree + branch go"), "{text}");
 
     press(&mut view, KeyCode::Char('a'), KeyModifiers::NONE);
     let text = screen(&mut view);

@@ -426,7 +426,7 @@ pub(super) fn auto_archive(worker: &mut Worker) {
         let due = activity + ARCHIVE_MS;
 
         if now > due {
-            let _ = crate::domain::threads::archive(id);
+            let _ = crate::domain::threads::archive(id, false);
         } else {
             next = next.min(due);
         }

@@ -14,6 +14,8 @@
 //!    (`git_through_host`);
 //! 6. credentials: pushes, fetches, gh calls of the box's agents come back here over a reverse
 //!    socket (`upstream`) and run with the owner's keys; the box holds 0 forge token.
+//! 7. subscription accounts (`engine::accounts`): their logins stay on this machine. A thread
+//!    with an account agent runs local only (`check_accounts`).
 
 mod code;
 mod on_box;
@@ -124,6 +126,38 @@ pub(crate) fn start_tier(thread: &super::store::Thread, tier: &Tier) -> Tier {
     }
 
     tier.clone()
+}
+
+/// Thread ID moves to another box with agents on a subscription account (their login lives on
+/// this machine only): Err before any box starts.
+pub(crate) fn check_accounts(id: &str) -> Result<(), String> {
+    let Some(thread) = super::store::load(id) else {
+        return Ok(());
+    };
+
+    if !tier_of(Some(&thread)).moves_host() {
+        return Ok(());
+    }
+
+    let on_accounts: Vec<String> = thread
+        .agents
+        .iter()
+        .filter_map(|name| {
+            let agent = super::roster::get(name)?;
+            let account = agent.account?;
+
+            Some(format!("{name} ({}@{account})", agent.harness))
+        })
+        .collect();
+
+    if on_accounts.is_empty() {
+        return Ok(());
+    }
+
+    Err(format!(
+        "account agents run local only: {}. Run the thread local, or give it agents on the harness's own login",
+        on_accounts.join(", ")
+    ))
 }
 
 /// The host of thread ID runs on another box: a relay starts in its place.

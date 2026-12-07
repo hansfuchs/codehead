@@ -163,3 +163,35 @@ fn job_keys_are_settings() {
         assert!(crate::infra::config::validate(job.key(), "api:x").is_err());
     }
 }
+
+fn plain(harness: &str, account: Option<&str>) -> Runner {
+    Runner::Harness {
+        harness: harness.into(),
+        model: None,
+        command: None,
+        account: account.map(Into::into),
+        label: harness.into(),
+    }
+}
+
+/// A runner of the lead agent's harness with 0 account signs in to the lead agent's account; 1
+/// of another harness or with an account of its own stays.
+#[test]
+fn a_thread_side_job_signs_in_to_the_lead_agent_account() {
+    let lead = crate::engine::roster::Agent {
+        name: "ada".into(),
+        harness: "claude".into(),
+        account: Some("work".into()),
+        ..Default::default()
+    };
+
+    let same = plain("claude", None).on_account_of(Some(&lead));
+    let other = plain("codex", None).on_account_of(Some(&lead));
+    let own = plain("claude", Some("home")).on_account_of(Some(&lead));
+    let alone = plain("claude", None).on_account_of(None);
+
+    assert_eq!(same, plain("claude", Some("work")));
+    assert_eq!(other, plain("codex", None));
+    assert_eq!(own, plain("claude", Some("home")));
+    assert_eq!(alone, plain("claude", None));
+}

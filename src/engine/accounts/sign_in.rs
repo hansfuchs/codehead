@@ -6,7 +6,8 @@ use std::io::IsTerminal as _;
 use super::{CODEX_FILE_STORE, PROVIDERS, codex_home, dir, key, link_shared, names, signed_in};
 use crate::engine::logins::{mint, read_token, store};
 
-const USAGE: &str = "usage: codehead account [list | add <claude|codex> <name> | remove <claude|codex> <name>]";
+const USAGE: &str =
+    "usage: codehead account [list | add <claude|codex> <name> | remove <claude|codex> <name> [--force]]";
 
 /// `codehead account …`: see `USAGE`.
 pub(crate) fn main(args: &[String]) -> ! {
@@ -15,7 +16,8 @@ pub(crate) fn main(args: &[String]) -> ! {
     let outcome = match words.as_slice() {
         [] | ["list"] => Ok(list()),
         ["add", provider, name] => add(provider, name),
-        ["remove", provider, name] => remove(provider, name),
+        ["remove", provider, name] => remove(provider, name, false),
+        ["remove", provider, name, "--force"] | ["remove", "--force", provider, name] => remove(provider, name, true),
         _ => Err(USAGE.to_string()),
     };
 
@@ -35,13 +37,7 @@ fn list() -> String {
         .iter()
         .flat_map(|provider| names(provider).into_iter().map(move |name| (*provider, name)))
         .map(|(provider, name)| {
-            let users: Vec<&str> = agents
-                .iter()
-                .filter(|agent| {
-                    agent.account.as_deref() == Some(&name) && super::provider(&agent.harness) == Some(provider)
-                })
-                .map(|agent| agent.name.as_str())
-                .collect();
+            let users = users(&agents, provider, &name);
 
             let login = match (signed_in(provider, &name), super::renewal(provider, Some(&name))) {
                 (true, None) => "signed in",
@@ -119,9 +115,29 @@ fn add_codex(name: &str) -> Result<String, String> {
     ))
 }
 
-/// Account NAME of PROVIDER gone: its login, its dir (a codex account's sessions too).
-fn remove(provider: &str, name: &str) -> Result<String, String> {
+/// The names of AGENTS on account NAME of PROVIDER.
+fn users<'a>(agents: &'a [crate::engine::roster::Agent], provider: &str, name: &str) -> Vec<&'a str> {
+    agents
+        .iter()
+        .filter(|agent| agent.account.as_deref() == Some(name) && super::provider(&agent.harness) == Some(provider))
+        .map(|agent| agent.name.as_str())
+        .collect()
+}
+
+/// Account NAME of PROVIDER gone: its login, its dir (a codex account's sessions too). Agents
+/// on it: 0 remove (their next message would fail to sign in) without FORCE.
+fn remove(provider: &str, name: &str, force: bool) -> Result<String, String> {
     valid(provider, name)?;
+
+    let agents = crate::engine::roster::active();
+    let users = users(&agents, provider, name);
+
+    if !users.is_empty() && !force {
+        return Err(format!(
+            "{provider} account {name}: agents {} use it. Move them to another account (agent form), or add --force",
+            users.join(", ")
+        ));
+    }
 
     let token_gone = provider == "claude" && store::remove(&key(provider, Some(name))).is_ok();
     let path = dir(provider, name);
@@ -134,5 +150,12 @@ fn remove(provider: &str, name: &str) -> Result<String, String> {
         std::fs::remove_dir_all(&path).map_err(|error| format!("{}: {error}", path.display()))?;
     }
 
-    Ok(format!("{provider} account {name} removed"))
+    // the token stays valid at the provider: 0 revoke API for it
+    let revoke = if provider == "claude" {
+        ". The token stays valid until it runs out: revoke it in the claude.ai account settings"
+    } else {
+        ""
+    };
+
+    Ok(format!("{provider} account {name} removed{revoke}"))
 }

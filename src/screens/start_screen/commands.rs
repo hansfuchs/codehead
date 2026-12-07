@@ -189,7 +189,7 @@ fn commands_threads() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
             Cmd::new("ctrl+f", "filter thread names (fuzzy)", Act::ThreadFilter),
             Cmd::new(
                 "a",
-                "archive: worktree goes, branch stays (the selection too)",
+                "archive: worktree + branch go (the selection too)",
                 Act::Thread(crate::features::thread_list::Act::Archive),
             ),
             Cmd::new(

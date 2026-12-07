@@ -181,7 +181,7 @@ fn run_steps(dir: &Path, id: &str, scope: Scope) -> Result<Prepared, String> {
 
 /// The message for the staged changes of DIR: the side model, from thread ID's why since SINCE.
 fn draft(dir: &Path, id: &str, since: u64) -> Result<String, String> {
-    let message = crate::domain::changes::draft_message(dir, &intent(id, since))?;
+    let message = crate::domain::changes::draft_message(id, dir, &intent(id, since))?;
 
     if message.trim().is_empty() {
         return Err("the side model answered 0 text".into());

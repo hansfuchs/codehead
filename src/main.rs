@@ -307,7 +307,11 @@ fn main() {
     if !crate::infra::shim_forward::sandboxed() {
         engine::build::sweep(&engine::build::in_use());
         engine::store::log_migration::run();
-        std::thread::spawn(domain::threads::sweep_bench_checkouts);
+
+        std::thread::spawn(|| {
+            domain::threads::sweep_bench_checkouts();
+            domain::threads::sweep_orphan_subs();
+        });
     }
 
     enable_artifacts();

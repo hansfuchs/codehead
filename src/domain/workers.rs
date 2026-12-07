@@ -201,10 +201,10 @@ pub(crate) fn run(dir: &Path, brief: &Brief, by: &Runner) -> Result<Report, Stri
     serde_json::from_value(answer.data.unwrap_or_default()).map_err(|error| format!("report: {error}"))
 }
 
-/// The `workers` tool: BRIEFS (JSON array) in parallel in DIR on the `workers` side job; the
+/// The `workers` tool of THREAD: BRIEFS (JSON array) in parallel in DIR on the `workers` side job; the
 /// checked reports. The runner must read files: an `api:` endpoint cannot.
-pub(crate) fn run_all(dir: &Path, briefs: &Value) -> Result<String, String> {
-    let by = side_jobs::runner(Job::Workers)?.ok_or("workers: off (setting workers)")?;
+pub(crate) fn run_all(thread: &str, dir: &Path, briefs: &Value) -> Result<String, String> {
+    let by = side_jobs::runner_for(Job::Workers, thread)?.ok_or("workers: off (setting workers)")?;
 
     if !by.has_tools() {
         return Err(format!(

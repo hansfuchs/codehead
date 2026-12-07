@@ -204,6 +204,7 @@ Max. 350 words. The reader asks this thread's log for more with its tool `thread
 pub(crate) fn write(id: &str) -> Result<String, String> {
     let thread = store::load(id).ok_or_else(|| format!("no thread {id}"))?;
     let text = ask(
+        id,
         &thread.work_dir(),
         "You write handoff documents between coding agents. Output only the document: 0 notes, 0 extra text.",
         &prompt(&thread, &transcript(id)),
@@ -224,10 +225,10 @@ pub(crate) fn write(id: &str) -> Result<String, String> {
     ))
 }
 
-/// The answer of the `handoff` side job (`engine::side_jobs`, 0 tools) to PROMPT with SYSTEM,
-/// run in DIR (blocking).
-pub(crate) fn ask(dir: &std::path::Path, system: &str, prompt: &str) -> Result<String, String> {
-    let runner = side_jobs::runner(Job::Handoff)?.ok_or("handoff: off (setting handoff)")?;
+/// The answer of the `handoff` side job (`engine::side_jobs`, 0 tools) of thread ID to PROMPT
+/// with SYSTEM, run in DIR (blocking).
+pub(crate) fn ask(id: &str, dir: &std::path::Path, system: &str, prompt: &str) -> Result<String, String> {
+    let runner = side_jobs::runner_for(Job::Handoff, id)?.ok_or("handoff: off (setting handoff)")?;
     let answer = side_jobs::ask(
         &runner,
         &side_jobs::Ask {

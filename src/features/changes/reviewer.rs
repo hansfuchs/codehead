@@ -17,7 +17,7 @@ impl Reviewer {
             runner: if cfg!(test) {
                 None
             } else {
-                crate::engine::side_jobs::runner(crate::engine::side_jobs::Job::Review)
+                crate::engine::side_jobs::runner_for(crate::engine::side_jobs::Job::Review, id)
                     .ok()
                     .flatten()
             },

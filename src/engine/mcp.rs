@@ -261,7 +261,7 @@ fn run_workers(thread: &str, args: &Value) -> Result<String, String> {
         .map(|loaded| loaded.work_dir())
         .ok_or("0 thread")?;
 
-    crate::domain::workers::run_all(&dir, &args["briefs"])
+    crate::domain::workers::run_all(thread, &dir, &args["briefs"])
 }
 fn add_review_comments(thread: &str, agent: &str, args: &Value) -> Result<String, String> {
     let root = super::store::load(thread).map(|loaded| loaded.work_dir());

@@ -264,30 +264,45 @@ fn link_shared(home: &Path, own: &Path) {
     for name in CODEX_SHARED {
         let source = own.join(name);
         let target = home.join(name);
-        let linked = std::fs::read_link(&target).is_ok_and(|link| link == source);
+        let link = std::fs::read_link(&target).ok();
 
-        if linked && source.exists() {
+        if link.as_ref() == Some(&source) && source.exists() {
             continue;
         }
 
-        if std::fs::symlink_metadata(&target).is_ok() {
+        // a file or dir in the link's place: aside (a link: `swap_link` replaces it)
+        if link.is_none() && std::fs::symlink_metadata(&target).is_ok() {
             move_aside(&target);
         }
 
         if source.exists() {
-            let _ = std::os::unix::fs::symlink(&source, &target);
+            swap_link(&source, &target);
+        } else if link.is_some() {
+            let _ = std::fs::remove_file(&target);
         }
     }
 }
 
-/// PATH renamed to `<name>.replaced` (an older one there: gone); a stale link: gone.
-fn move_aside(path: &Path) {
-    if std::fs::read_link(path).is_ok() {
-        let _ = std::fs::remove_file(path);
+/// TARGET a link to SOURCE in 1 rename: an agent that starts at the same time on the account
+/// never finds TARGET missing.
+fn swap_link(source: &Path, target: &Path) {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-        return;
+    let number = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let mut temp = target.as_os_str().to_owned();
+
+    temp.push(format!(".link-{}-{number}", std::process::id()));
+    let temp = PathBuf::from(temp);
+
+    let _ = std::fs::remove_file(&temp);
+
+    if std::os::unix::fs::symlink(source, &temp).is_ok() && std::fs::rename(&temp, target).is_err() {
+        let _ = std::fs::remove_file(&temp);
     }
+}
 
+/// PATH (a file or dir) renamed to `<name>.replaced` (an older one there: gone).
+fn move_aside(path: &Path) {
     let mut aside = path.as_os_str().to_owned();
 
     aside.push(".replaced");

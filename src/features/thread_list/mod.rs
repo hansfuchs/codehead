@@ -89,7 +89,7 @@ impl Act {
     fn label(self) -> &'static str {
         match self {
             Act::Open => "open",
-            Act::Archive => "archive: worktree goes, branch stays",
+            Act::Archive => "archive: worktree + branch go",
             Act::Unarchive => "unarchive",
             Act::MarkOpen => "mark open: stays open, 0 auto-archive",
             Act::MarkShipped => "mark shipped: until its agents work again",
@@ -217,10 +217,29 @@ fn repo_name(path: &Path) -> String {
     )
 }
 
-/// Archive / delete wait for a yes.
+/// Archive / delete wait for a yes. HELD: threads an archive held (`NotArchived::Held`), their
+/// risks: the 2nd question, its yes archives them anyway.
 struct Pending {
     act: Act,
     ids: Vec<String>,
+    held: Vec<(String, Vec<String>)>,
+}
+
+/// A job's end: its status text, an error, the threads it held (`Pending::held`).
+struct JobEnd {
+    text: String,
+    err: bool,
+    held: Vec<(String, Vec<String>)>,
+}
+
+impl From<(String, bool)> for JobEnd {
+    fn from((text, err): (String, bool)) -> Self {
+        Self {
+            text,
+            err,
+            held: Vec::new(),
+        }
+    }
 }
 
 /// A job's result shows this long.
@@ -452,7 +471,7 @@ struct JobState {
     /// The actions dropdown: its cursor.
     actions: Option<usize>,
     pending: Option<Pending>,
-    job: Option<Receiver<(String, bool)>>,
+    job: Option<Receiver<JobEnd>>,
     /// Cards a job acts on, as the job leaves them (Some: their new state; None: gone): shown at
     /// once, over every read until the 1st read after the job's end.
     moved: HashMap<String, Option<String>>,

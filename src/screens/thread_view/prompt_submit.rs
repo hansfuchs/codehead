@@ -194,6 +194,8 @@ impl View {
 
         let gone = move || {
             let _ = crate::engine::client::send_within(&kid_id, &json!({"op": "stop"}), Duration::from_secs(2));
+
+            crate::domain::threads::drop_leftovers(&kid_id);
             let _ = store::delete(&kid_id);
         };
 

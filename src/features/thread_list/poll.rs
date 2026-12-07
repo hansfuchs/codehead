@@ -1,4 +1,4 @@
-use super::{STATUS_FOR, ThreadList};
+use super::{Act, JobEnd, Pending, STATUS_FOR, ThreadList};
 
 /// The shortest time between 2 reads of the cards on bus topics.
 const READ_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
@@ -7,6 +7,28 @@ impl ThreadList {
     /// Reads, a job's end, the status's end. SHOWN: the list shows (reads every 2s).
     pub(crate) fn poll(&mut self, shown: bool) {
         poll_thread_list(self, shown);
+    }
+
+    /// A job ended. Threads it held (work at risk): the 2nd question, its yes archives them anyway.
+    pub(super) fn finish(&mut self, end: JobEnd) {
+        if !end.held.is_empty() {
+            // the held cards back where they were (`show_at_once` moved them)
+            let back = end
+                .held
+                .iter()
+                .map(|(id, _)| (id.clone(), crate::engine::store::load(id).map(|thread| thread.state)));
+
+            self.job_state.moved.extend(back);
+
+            self.set_cards(self.cards.clone());
+            self.job_state.pending = Some(Pending {
+                act: Act::Archive,
+                ids: end.held.iter().map(|(id, _)| id.clone()).collect(),
+                held: end.held,
+            });
+        }
+
+        self.done(end.text, end.err);
     }
 }
 
@@ -71,10 +93,10 @@ fn poll_thread_list(thread_list: &mut ThreadList, shown: bool) {
     }
 
     if let Some(rx) = &thread_list.job_state.job
-        && let Ok((text, err)) = rx.try_recv()
+        && let Ok(end) = rx.try_recv()
     {
         thread_list.job_state.job = None;
-        thread_list.done(text, err);
+        thread_list.finish(end);
     }
 
     if thread_list

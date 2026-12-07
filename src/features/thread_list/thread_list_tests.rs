@@ -249,7 +249,7 @@ fn switch_mode_archives_by_ctrl_dot_and_a_after_a_yes() {
     let text = screen(&mut list, 80, 30);
 
     assert!(
-        text.contains("actions") && text.contains("archive: worktree goes") && text.contains("delete"),
+        text.contains("actions") && text.contains("archive: worktree + branch go") && text.contains("delete"),
         "{text}"
     );
 
@@ -454,4 +454,51 @@ fn cards_at_the_list_edges_show_in_part() {
             .iter()
             .all(|(rect, _)| rect.y >= 6 && rect.bottom() <= 30)
     );
+}
+
+/// Archive of a thread whose branch holds commits not merged: the yes runs the scan, the scan
+/// holds it, a 2nd question names the work; esc keeps it, the 2nd yes archives it.
+#[test]
+fn archive_of_unmerged_commits_asks_a_2nd_time() {
+    let base = crate::infra::fixture::temp_dir("list-held");
+
+    crate::infra::fixture::sh(
+        &base,
+        "git init -q -b main r && cd r && git commit -q --allow-empty -m 1 && git worktree add -q -b feat ../w && cd ../w && echo y > f.txt && git add f.txt && git commit -q -m work",
+    );
+
+    let mut thread = crate::engine::store::Thread::new("held", "task", &base.join("r"), vec!["ada".into()]);
+
+    thread.worktree = Some(base.join("w").display().to_string());
+    thread.branch = Some("feat".into());
+    thread.save().unwrap();
+
+    let state = || crate::engine::store::load(&thread.id).unwrap().state;
+    let mut list = ThreadList::new(Mode::Switch, None, None, vec![card(&thread.id, |_| {})]);
+
+    for _ in 0..2 {
+        list.key(ctrl('.'));
+        list.key(key_event(KeyCode::Char('a')));
+        list.key(key_event(KeyCode::Enter));
+
+        let question = screen(&mut list, 160, 30);
+
+        assert!(
+            question.contains("1 thread(s) hold work at risk: archive anyway?") && question.contains("branch feat:"),
+            "{question}"
+        );
+        assert_eq!(state(), "open", "held: 0 change");
+
+        list.key(key_event(KeyCode::Esc));
+    }
+
+    list.key(ctrl('.'));
+    list.key(key_event(KeyCode::Char('a')));
+    list.key(key_event(KeyCode::Enter));
+    list.key(key_event(KeyCode::Char('y')));
+
+    assert_eq!(state(), "archived");
+    assert!(!base.join("w").exists());
+
+    let _ = crate::engine::store::delete(&thread.id);
 }

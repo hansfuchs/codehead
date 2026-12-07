@@ -434,3 +434,11 @@ use extra_worktrees::drop_extra_worktrees;
 
 mod thread_move;
 pub(crate) use thread_move::{move_target, move_thread};
+
+mod thread_archive;
+pub(crate) use thread_archive::*;
+
+mod archive_risks;
+
+mod orphan_subs;
+pub(crate) use orphan_subs::sweep_orphan_subs;

@@ -1,4 +1,5 @@
-use super::{Act, Card, Form, Instant, Out, PathBuf, Pending, ThreadList};
+use super::{Act, Card, Form, Instant, JobEnd, Out, PathBuf, Pending, ThreadList};
+use crate::domain::threads::NotArchived;
 use crate::engine::store::{Mark, MarkState};
 
 impl ThreadList {
@@ -18,15 +19,15 @@ impl ThreadList {
 
         let home = self.here.as_ref().is_some_and(|here| pending.ids.contains(here));
 
-        start(pending.act, pending.ids, self);
+        start(pending.act, pending.ids, !pending.held.is_empty(), self);
         if home { Out::Home } else { Out::None }
     }
 
-    fn spawn_job(&mut self, act: Act, work: impl FnOnce() -> (String, bool) + Send + 'static) {
+    fn spawn_job(&mut self, act: Act, work: impl FnOnce() -> JobEnd + Send + 'static) {
         if self.inline {
-            let (text, err) = work();
+            let end = work();
 
-            self.done(text, err);
+            self.finish(end);
             return;
         }
 
@@ -80,7 +81,7 @@ fn run_act_unarchive(targets: &[Card], thread_list: &mut ThreadList) -> Out {
         .map(|card| card.id.clone())
         .collect();
 
-    start(Act::Unarchive, ids, thread_list);
+    start(Act::Unarchive, ids, false, thread_list);
     Out::None
 }
 
@@ -91,7 +92,7 @@ fn run_act_mark(act: Act, targets: &[Card], thread_list: &mut ThreadList) -> Out
         .map(|card| card.id.clone())
         .collect();
 
-    start(act, ids, thread_list);
+    start(act, ids, false, thread_list);
     Out::None
 }
 
@@ -156,12 +157,12 @@ impl Act {
         }
     }
 
-    fn run_on(self, id: &str) -> Result<String, String> {
+    fn run_on(self, id: &str, anyway: bool) -> Result<String, NotArchived> {
         match self {
-            Act::MarkOpen | Act::MarkShipped | Act::Unmark => crate::domain::threads::mark(id, self.mark_state()),
-            Act::Archive => crate::domain::threads::archive(id),
-            Act::Unarchive => crate::domain::threads::unarchive(id),
-            Act::Delete => delete(id),
+            Act::Archive => crate::domain::threads::archive(id, anyway),
+            Act::MarkOpen | Act::MarkShipped | Act::Unmark => Ok(crate::domain::threads::mark(id, self.mark_state())?),
+            Act::Unarchive => Ok(crate::domain::threads::unarchive(id)?),
+            Act::Delete => Ok(delete(id)?),
             _ => Ok(String::new()),
         }
     }
@@ -193,8 +194,8 @@ fn show_at_once(act: Act, ids: &[String], thread_list: &mut ThreadList) {
     thread_list.set_cards(cards);
 }
 
-/// ACT on IDS, off the UI thread (tests: at once).
-fn start(act: Act, ids: Vec<String>, thread_list: &mut ThreadList) {
+/// ACT on IDS, off the UI thread (tests: at once). ANYWAY: an archive of work at risk, confirmed.
+fn start(act: Act, ids: Vec<String>, anyway: bool, thread_list: &mut ThreadList) {
     thread_list.sel.clear();
     show_at_once(act, &ids, thread_list);
 
@@ -204,25 +205,43 @@ fn start(act: Act, ids: Vec<String>, thread_list: &mut ThreadList) {
     let work = move || {
         let mut ok = Vec::new();
         let mut errs = Vec::new();
+        let mut held = Vec::new();
 
         for id in &ids {
-            match act.run_on(id) {
+            match act.run_on(id, anyway) {
                 Ok(message) => ok.push(message),
-                Err(error) => errs.push(error),
+                Err(NotArchived::Held(risks)) => held.push((id.clone(), risks)),
+                Err(NotArchived::Failed(error)) => errs.push(error),
             }
         }
 
-        let verb = act.done();
-
-        match (ok.len(), errs.first()) {
-            (1, None) if ids.len() == 1 => (ok[0].clone(), false),
-            (count, None) => (format!("{count} threads {verb}"), false),
-            (0, Some(error)) => (error.clone(), true),
-            (count, Some(error)) => (format!("{count} threads {verb} · {} failed: {error}", errs.len()), true),
+        JobEnd {
+            text: job_text(act, ids.len(), &ok, &errs, held.len()),
+            err: !errs.is_empty(),
+            held,
         }
     };
 
     thread_list.spawn_job(act, work);
+}
+
+/// The status of a job on COUNT threads: OK its messages, ERRS its failures, HELD threads it held.
+fn job_text(act: Act, count: usize, ok: &[String], errs: &[String], held: usize) -> String {
+    let verb = act.done();
+
+    let text = match (ok.len(), errs.first()) {
+        (1, None) if count == 1 => ok[0].clone(),
+        (0, None) => String::new(),
+        (done, None) => format!("{done} threads {verb}"),
+        (0, Some(error)) => error.clone(),
+        (done, Some(error)) => format!("{done} threads {verb} · {} failed: {error}", errs.len()),
+    };
+
+    match held {
+        0 => text,
+        _ if text.is_empty() => format!("{held} held: work at risk"),
+        _ => format!("{text} · {held} held: work at risk"),
+    }
 }
 
 fn run_thread_list(state: &mut ThreadList, act: Act) -> Out {
@@ -245,13 +264,18 @@ fn run_thread_list(state: &mut ThreadList, act: Act) -> Out {
                 .map(|card| card.id.clone())
                 .collect();
 
-            state.job_state.pending = Some(Pending { act, ids });
+            state.job_state.pending = Some(Pending {
+                act,
+                ids,
+                held: Vec::new(),
+            });
             Out::None
         }
         Act::Delete => {
             state.job_state.pending = Some(Pending {
                 act,
                 ids: targets.iter().map(|card| card.id.clone()).collect(),
+                held: Vec::new(),
             });
             Out::None
         }
@@ -310,7 +334,7 @@ fn edit_thread_list(state: &mut ThreadList, id: String, edit: crate::domain::thr
     let (tx, rx) = crate::infra::bus::channel();
 
     std::thread::spawn(move || {
-        let _ = tx.send(work());
+        let _ = tx.send(JobEnd::from(work()));
     });
 
     state.job_state.job = Some(rx);
