@@ -95,7 +95,7 @@ fn the_file_a_tail_follows_is_the_target() {
     );
     assert_eq!(
         followed("cd repo && tail -fn 5 \"logs/ci.log\"").as_deref(),
-        Some("logs/ci.log")
+        Some("repo/logs/ci.log")
     );
     assert_eq!(followed("tail --follow=name -n0 out.txt").as_deref(), Some("out.txt"));
 
@@ -149,4 +149,27 @@ fn the_file_a_command_sends_its_stdout_to_is_the_target() {
     assert_eq!(target_file("job > /dev/null"), None);
     assert_eq!(target_file("job > \"$TMPDIR/x.log\""), None);
     assert_eq!(target_file("echo 'a > b.log'"), None);
+}
+
+/// A `cd` before the command: a relative target is below the dir it went to.
+#[test]
+fn a_cd_before_the_command_moves_a_relative_target() {
+    assert_eq!(target_file("cd web && bun test > t.log").as_deref(), Some("web/t.log"));
+    assert_eq!(
+        target_file("cd web && cd app; tail -f dev.log").as_deref(),
+        Some("web/app/dev.log")
+    );
+    assert_eq!(
+        target_file("cd /srv && job > /tmp/j.log").as_deref(),
+        Some("/tmp/j.log")
+    );
+    assert_eq!(
+        target_file("cd $X && cd /srv; job > j.log").as_deref(),
+        Some("/srv/j.log")
+    );
+    assert_eq!(target_file("cd ~/app && job > j.log").as_deref(), Some("~/app/j.log"));
+    assert_eq!(target_file("job > j.log; cd web").as_deref(), Some("j.log"));
+    assert_eq!(target_file("echo cd web > j.log").as_deref(), Some("j.log"));
+    assert_eq!(target_file("cd $X && job > j.log"), None);
+    assert_eq!(target_file("cd - && job > j.log"), None);
 }

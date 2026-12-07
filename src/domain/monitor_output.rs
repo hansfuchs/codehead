@@ -101,21 +101,70 @@ pub(crate) fn temp_roots(thread: &str) -> Vec<PathBuf> {
 }
 
 /// The file COMMAND writes or watches: the file a `tail -f` follows (a Monitor), else the file
-/// its stdout goes to (`job > "$S/ci.log" 2>&1`). None: 0 such file, or a path only the shell
-/// knows (`$LOG` it does not set itself).
+/// its stdout goes to (`job > "$S/ci.log" 2>&1`), below the dir a `cd` before it went to. None:
+/// 0 such file, or a path only the shell knows (`$LOG` it does not set itself).
 pub(crate) fn target_file(command: &str) -> Option<String> {
     let tokens = tokens(command);
+    let (at, path) = followed_file(&tokens).or_else(|| written_file(&tokens))?;
 
-    followed_file(&tokens).or_else(|| written_file(&tokens))
+    match dir_before(&tokens[..at]) {
+        _ if absolute(&path) => Some(path),
+        Dir::Here => Some(path),
+        Dir::At(dir) => Some(format!("{}/{path}", dir.trim_end_matches('/'))),
+        Dir::Unknown => None,
+    }
 }
 
-/// The file the 1st `tail` of TOKENS follows (`tail -f <file> | grep …`).
-fn followed_file(tokens: &[Token]) -> Option<String> {
+/// Where the `cd`s before a command left the shell.
+enum Dir {
+    /// 0 `cd`: the command's own dir.
+    Here,
+    /// `cd web && cd app` → `web/app`.
+    At(String),
+    /// `cd -`, `cd` alone, `cd $X`: a dir only the shell knows.
+    Unknown,
+}
+
+fn dir_before(tokens: &[Token]) -> Dir {
+    let mut dir = Dir::Here;
+    let mut start = true;
+
+    for (i, token) in tokens.iter().enumerate() {
+        let command_start = std::mem::replace(&mut start, *token == Token::Separator);
+
+        if !command_start || *token != Token::Word("cd".into()) {
+            continue;
+        }
+
+        let to = match tokens.get(i + 1) {
+            Some(Token::Word(to)) if to != "-" => file_path(to),
+            _ => None,
+        };
+
+        dir = match (to, dir) {
+            (Some(to), _) if absolute(&to) => Dir::At(to),
+            (Some(to), Dir::At(from)) => Dir::At(format!("{}/{to}", from.trim_end_matches('/'))),
+            (Some(to), Dir::Here) => Dir::At(to),
+            (None, _) | (Some(_), Dir::Unknown) => Dir::Unknown,
+        };
+    }
+
+    dir
+}
+
+/// PATH starts at the root or the home: 0 dir before it counts.
+fn absolute(path: &str) -> bool {
+    path.starts_with('/') || path == "~" || path.starts_with("~/")
+}
+
+/// The file the 1st `tail` of TOKENS follows (`tail -f <file> | grep …`), with its index.
+fn followed_file(tokens: &[Token]) -> Option<(usize, String)> {
     let tail = Token::Word("tail".into());
+    let begin = tokens.iter().position(|token| *token == tail)?;
     let mut follows = false;
     let mut count = false;
 
-    for token in tokens.iter().skip_while(|token| **token != tail).skip(1) {
+    for (i, token) in tokens.iter().enumerate().skip(begin + 1) {
         let Token::Word(word) = token else {
             return None;
         };
@@ -126,7 +175,7 @@ fn followed_file(tokens: &[Token]) -> Option<String> {
         }
 
         let Some(flag) = word.strip_prefix('-') else {
-            return follows.then(|| file_path(word)).flatten();
+            return follows.then(|| file_path(word).map(|path| (i, path))).flatten();
         };
 
         let long = flag.starts_with('-');
@@ -138,16 +187,17 @@ fn followed_file(tokens: &[Token]) -> Option<String> {
     None
 }
 
-/// The 1st file TOKENS send stdout to (`>`, `>>`, `1>`, `&>`): never a descriptor (`>&2`).
-fn written_file(tokens: &[Token]) -> Option<String> {
-    tokens.windows(2).find_map(|pair| match pair {
+/// The 1st file TOKENS send stdout to (`>`, `>>`, `1>`, `&>`), with its index: never a
+/// descriptor (`>&2`).
+fn written_file(tokens: &[Token]) -> Option<(usize, String)> {
+    tokens.windows(2).enumerate().find_map(|(i, pair)| match pair {
         [Token::Redirect(operator), Token::Word(word)]
             if matches!(
                 operator.as_str(),
                 ">" | ">>" | ">|" | "1>" | "1>>" | "1>|" | "&>" | "&>>"
             ) =>
         {
-            file_path(word)
+            file_path(word).map(|path| (i, path))
         }
         _ => None,
     })
