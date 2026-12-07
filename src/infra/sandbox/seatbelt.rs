@@ -8,6 +8,10 @@ use std::path::PathBuf;
 
 use super::{Endpoint, Network, Policy, Rule};
 
+/// The setuid tools agents and their tests run (a lock script's process check, local CI's CPU
+/// sampling): by name or by path, the system binary.
+const SETUID_TOOLS: [&str; 2] = ["/bin/ps", "/usr/bin/top"];
+
 pub(super) fn profile(policy: &Policy) -> String {
     let mut out = String::from(
         "(version 1)\n(allow default)\n(deny file-write*)\n\
@@ -53,11 +57,11 @@ pub(super) fn profile(policy: &Policy) -> String {
     // Services open (`open x.command`)
     out.push_str("(deny appleevent-send)\n(deny lsopen)\n");
 
-    // macOS refuses a setuid exec inside Seatbelt (`operation not permitted: /bin/ps`). The
-    // copy on PATH misses a call by path (a test's `spawnSync("/bin/ps")`): the system tool
-    // runs outside the sandbox. It reads the process list, writes nothing; a setuid exec
-    // drops DYLD_* env.
-    for tool in crate::infra::unprivileged::system_paths() {
+    // macOS refuses a setuid exec inside Seatbelt (`operation not permitted: /bin/ps`): the
+    // system tool runs outside the sandbox. It reads the process list, writes nothing; a
+    // setuid exec drops DYLD_* env. A copy without the setuid bit runs, but reads 0 CPU time
+    // of any process (`ps -o time=`: 0:00.00)
+    for tool in SETUID_TOOLS {
         let _ = writeln!(out, "(allow process-exec (with no-sandbox) (literal {}))", quote(tool));
     }
 

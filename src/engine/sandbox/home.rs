@@ -173,7 +173,7 @@ pub(super) fn ensure_caches(home: &Path) {
             continue;
         };
 
-        if ![".cache", ".local/share"].contains(&parent) && home.join(parent).is_dir() {
+        if ![".cache", ".local/share", "Library/Caches"].contains(&parent) && home.join(parent).is_dir() {
             let _ = std::fs::create_dir_all(home.join(path));
         }
     }

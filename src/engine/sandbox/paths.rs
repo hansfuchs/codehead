@@ -78,7 +78,7 @@ pub(super) const HARNESS_CREDENTIALS: [&str; 6] = [
 /// What the owner's next build or run executes (crates' `build.rs`, plugin jars, tool installs,
 /// pre-commit hook repos): the agent's writes stay in a layer of its sandbox
 /// (`Policy::layered`), the owner's copy stays as it was.
-pub(super) const BUILT_LATER: [&str; 22] = [
+pub(super) const BUILT_LATER: [&str; 23] = [
     ".cargo/registry/src",
     ".cargo/registry/cache",
     ".cargo/git/checkouts",
@@ -90,6 +90,8 @@ pub(super) const BUILT_LATER: [&str; 22] = [
     "go/pkg/mod",
     // test browsers, uvx and dlx installs, go build objects, fish's generated completions
     ".cache",
+    // Playwright's test browsers on macOS (`~/.cache/ms-playwright` elsewhere)
+    "Library/Caches/ms-playwright",
     // mise's trusted configs, the nix profile on PATH
     ".local/state",
     ".local/share/mise",
