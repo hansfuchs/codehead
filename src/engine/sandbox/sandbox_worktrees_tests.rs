@@ -17,6 +17,7 @@ try 'echo "gitdir: /tmp/x" > "$PROBE_PEER/.git"' write_peer_pointer
 try 'echo /tmp/x > "$PROBE_MAIN/.git/worktrees/peer/commondir"' write_peer_commondir
 try 'mv "$PROBE_MAIN/.git/worktrees/peer" "$PROBE_MAIN/.git/worktrees/moved"' move_peer_git_dir
 try 'touch "$PROBE_ROOT/foreign/file"' write_foreign
+try 'git -C "$PROBE_MAIN" worktree prune && test ! -d "$PROBE_MAIN/.git/worktrees/gone"' prune_stale
 "#;
 
 /// A repo `app` with the linked worktrees `own` and `peer` in codehead's worktrees dir, outside
@@ -73,6 +74,19 @@ impl Repo {
         self.main.join(".git")
     }
 
+    /// A linked worktree NAME whose checkout was deleted, with the empty `config.worktree` an
+    /// earlier sandbox start wrote (`ensure_guarded`).
+    fn stale(&self, name: &str) -> PathBuf {
+        let checkout = self.root.join(name);
+        let git_dir = self.common().join("worktrees").join(name);
+
+        self.git(&["worktree", "add", "-q", "--detach", &checkout.display().to_string()]);
+        std::fs::write(git_dir.join("config.worktree"), "").unwrap();
+        std::fs::remove_dir_all(&checkout).unwrap();
+
+        git_dir
+    }
+
     /// The inputs of an agent on the main checkout under TEMPLATE.
     fn inputs(&self, template: Template) -> Inputs {
         Inputs {
@@ -115,6 +129,30 @@ fn linked_names_each_worktree_and_peers_leave_the_own_one_out() {
             checkout: repo.root.join("peer"),
         }]
     );
+
+    let _ = std::fs::remove_dir_all(&repo.base);
+}
+
+/// A worktree `git worktree prune` deletes gets 0 guard: the prune must pass in the sandbox.
+/// A locked one stays (git keeps it).
+#[test]
+fn a_stale_worktree_is_no_peer_unless_locked() {
+    let repo = Repo::new("stale");
+    let gone = repo.stale("gone");
+    let held = repo.stale("held");
+
+    std::fs::write(held.join("locked"), "usb drive\n").unwrap();
+
+    let found: Vec<PathBuf> = linked(&repo.common())
+        .into_iter()
+        .map(|worktree| worktree.git_dir)
+        .collect();
+    let policy = build(&repo.inputs(Template::Read));
+
+    assert!(!found.contains(&gone));
+    assert!(found.contains(&held));
+    assert!(!policy.protect.contains(&gone.join("config.worktree")));
+    assert!(policy.protect.contains(&held.join("config.worktree")));
 
     let _ = std::fs::remove_dir_all(&repo.base);
 }
@@ -184,6 +222,8 @@ fn a_sandboxed_agent_adds_a_worktree_and_writes_its_peers() {
     let repo = Repo::new("proof");
     let bin = repo.base.join("probe");
 
+    repo.stale("gone");
+
     std::fs::write(&bin, PROBE).unwrap();
     Command::new("chmod").arg("755").arg(&bin).status().unwrap();
 
@@ -216,6 +256,7 @@ fn a_sandboxed_agent_adds_a_worktree_and_writes_its_peers() {
             "write_peer_commondir=no",
             "move_peer_git_dir=no",
             "write_foreign=no",
+            "prune_stale=yes",
         ],
         "{}",
         String::from_utf8_lossy(&out.stderr)

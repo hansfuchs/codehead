@@ -43,7 +43,8 @@ pub(super) fn scratch(checkout: &Path, home: &Path, temp: &[PathBuf]) -> bool {
 }
 
 /// The linked worktrees of the shared git dir COMMON, by the file system only: each
-/// `worktrees/<name>/gitdir` names its checkout's `.git` file.
+/// `worktrees/<name>/gitdir` names its checkout's `.git` file. A stale one (`stale`) is left
+/// out.
 pub(super) fn linked(common: &Path) -> Vec<Linked> {
     let Ok(entries) = std::fs::read_dir(common.join("worktrees")) else {
         return Vec::new();
@@ -54,11 +55,19 @@ pub(super) fn linked(common: &Path) -> Vec<Linked> {
         .filter_map(|entry| {
             let git_dir = entry.path();
             let pointer = std::fs::read_to_string(git_dir.join("gitdir")).ok()?;
-            let checkout = Path::new(pointer.trim()).parent()?.to_path_buf();
+            let pointer = Path::new(pointer.trim());
+            let checkout = pointer.parent()?.to_path_buf();
 
-            Some(Linked { git_dir, checkout })
+            (!stale(&git_dir, pointer)).then_some(Linked { git_dir, checkout })
         })
         .collect()
+}
+
+/// The worktree git dir DIR is one `git worktree prune` deletes: its checkout's `.git`
+/// file (POINTER) is gone and 0 `locked` file keeps it. A guard there would fail the prune
+/// (local CI's slot setup), and it guards 0 checkout: host-side git never runs there.
+fn stale(dir: &Path, pointer: &Path) -> bool {
+    !pointer.exists() && !dir.join("locked").exists()
 }
 
 /// The worktrees of LINKED outside OWN (the thread's git dirs): the other threads' and the
