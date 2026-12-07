@@ -150,9 +150,10 @@ fn read_body(file: &std::ffi::OsStr, stdin: &mut impl std::io::Read) -> Result<S
     std::fs::read_to_string(file).map_err(|error| format!("{}: {error}", file.to_string_lossy()))
 }
 
-/// git's remote call ARGS (GLOBALS: the options before the subcommand) in the sandbox. A repo
-/// whose `.git/config` the sandbox writes (a test's temp repo) needs 0 host: returns, the real
-/// GIT runs here. Else the host runs it in the dir `-C` names. Never returns then.
+/// git's host call ARGS (a remote call, `shim_writes`; GLOBALS: the options before the
+/// subcommand) in the sandbox. A repo whose `.git/config` the sandbox writes (a test's temp
+/// repo) needs 0 host: returns, the real GIT runs here. Else the host runs it in the dir `-C`
+/// names. Never returns then.
 pub(crate) fn git_call(git: &std::path::Path, args: &[OsString], globals: &[OsString]) {
     if config_read(&args[globals.len()..]) || config_writable(git, globals) {
         return;

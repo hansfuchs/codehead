@@ -36,6 +36,7 @@ pub(crate) mod remote;
 pub(crate) mod remote_calls;
 pub(crate) mod remote_rules;
 pub(crate) mod repo_config;
+pub(crate) mod repo_writes;
 pub(crate) mod roster;
 pub(crate) mod rpc_transport;
 pub(crate) mod runs;

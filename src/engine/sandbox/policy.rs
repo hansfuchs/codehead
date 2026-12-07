@@ -16,6 +16,23 @@ use super::home::{claude_scripts, codex_home_programs, ensure_caches, state_dirs
 use super::network::{network, published};
 use super::worktrees::Linked;
 
+/// git config of the sandbox's git (`GIT_CONFIG_COUNT`): `packed-refs` and `.git/config` are
+/// read only there. 0 auto gc after a commit (it fails), 0 upstream set at a branch's start
+/// (`git switch -c x origin/x` would fail; `git branch -u` runs in the host).
+const GIT_CONFIG: [(&str, &str); 3] = [
+    ("gc.auto", "0"),
+    ("maintenance.auto", "false"),
+    ("branch.autoSetupMerge", "false"),
+];
+
+/// `GIT_CONFIG` as owned pairs.
+fn git_config() -> Vec<(String, String)> {
+    GIT_CONFIG
+        .iter()
+        .map(|(key, value)| ((*key).to_string(), (*value).to_string()))
+        .collect()
+}
+
 /// What the policy of a thread's harness is built from.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Inputs {
@@ -123,7 +140,7 @@ pub(crate) fn build(inputs: &Inputs) -> Policy {
         publish: None,
         docker: None,
         ssh_agent: None,
-        git_config: Vec::new(),
+        git_config: git_config(),
     };
 
     apply_rules(&inputs.access, &mut policy);

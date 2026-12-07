@@ -256,6 +256,11 @@ pub(crate) fn shim_main() -> ! {
         crate::infra::shim_forward::git_call(&git, &args, &globals);
     }
 
+    // a write of what the sandbox keeps read only (`packed-refs`, `.git/config`)
+    if crate::infra::shim_forward::sandboxed() && crate::infra::shim_writes::host_write(&args[globals.len()..]) {
+        crate::infra::shim_forward::git_call(&git, &args, &globals);
+    }
+
     crate::infra::shim_forward::lefthook_call(&args, &globals, sub.as_deref());
 
     if crate::infra::shim_forward::sandboxed() && matches!(sub.as_deref(), Some("checkout" | "switch")) {

@@ -2,8 +2,9 @@
 //! (`infra::shim_forward`): outside the sandbox, after checks. The cwd: a checkout of the
 //! thread. git: push / fetch / pull / ls-remote only to a configured remote, 0 options that
 //! run a program, 0 hooks (the agent writes the worktree's hook files); config / remote: reads
-//! and safe keys at once, the rest after the owner's yes (`engine::repo_config`). gh: the
-//! commands of `shim_forward::GH`, `gh api` only to read.
+//! and safe keys at once, the rest after the owner's yes (`engine::repo_config`); the writes of
+//! `shim_writes` after `engine::repo_writes`. gh: the commands of `shim_forward::GH`, `gh api`
+//! only to read.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -18,6 +19,7 @@ const CALL_MAX: std::time::Duration = std::time::Duration::from_mins(14);
 const REMOTE_CALLS: [&str; 4] = ["push", "fetch", "pull", "ls-remote"];
 
 use crate::infra::git::{AGENT_GUARDS, agent_guard_args};
+use crate::infra::shim_writes::WRITES;
 
 use super::repo_config::Gate;
 
@@ -82,15 +84,15 @@ pub(crate) fn check(
         .flatten()
         .filter_map(|arg| arg.as_str().map(String::from))
         .collect();
-    let cwd = Path::new(&text("cwd"))
+    let here = Path::new(&text("cwd"))
         .canonicalize()
         .map_err(|error| format!("cwd: {error}"))?;
 
     // the main checkout's lefthook remotes lie in its `.git`: they go first
-    if crate::infra::shim_forward::in_lefthook_remotes(&cwd)
-        && let Some(root) = super::lefthook_remotes::root_of(&cwd, checkouts)
+    if crate::infra::shim_forward::in_lefthook_remotes(&here)
+        && let Some(root) = super::lefthook_remotes::root_of(&here, checkouts)
     {
-        return lefthook_call(request, &args, cwd, &root, checkouts, remotes);
+        return lefthook_call(request, &args, here, &root, checkouts, remotes);
     }
 
     // the call runs at the checkout's root, never in the agent's cwd: a nested repo there (its
@@ -98,20 +100,14 @@ pub(crate) fn check(
     let Some(cwd) = checkouts
         .iter()
         .filter_map(|dir| dir.canonicalize().ok())
-        .filter(|dir| cwd.starts_with(dir))
+        .filter(|dir| here.starts_with(dir))
         .max_by_key(|dir| dir.components().count())
     else {
-        return Err(format!("{}: not a checkout of this thread", cwd.display()));
+        return Err(format!("{}: not a checkout of this thread", here.display()));
     };
 
     let tool = text("tool");
-
-    let gate = match (tool.as_str(), args.first().map(String::as_str)) {
-        ("git", Some("config" | "remote")) => super::repo_config::gate(&args)?,
-        ("git", _) => check_git(&args, &remotes(&cwd), &|sub| effective_remote(&cwd, sub)).map(|()| Gate::Run)?,
-        ("gh", _) => check_gh(&args, github_repo(&cwd).as_deref()).map(|()| Gate::Run)?,
-        (other, _) => return Err(format!("{other}: not run by the host")),
-    };
+    let (gate, args) = gate(&tool, args, &here, &cwd, remotes)?;
 
     Ok(Call {
         tool,
@@ -120,6 +116,27 @@ pub(crate) fn check(
         agent: text("agent"),
         gate,
     })
+}
+
+/// The gate of TOOL ARGS of an agent in HERE, run at the checkout ROOT, and the args it runs.
+fn gate(
+    tool: &str,
+    args: Vec<String>,
+    here: &Path,
+    root: &Path,
+    remotes: &dyn Fn(&Path) -> Vec<String>,
+) -> Result<(Gate, Vec<String>), String> {
+    let sub = args.first().map_or("", String::as_str);
+
+    let gate = match (tool, sub) {
+        ("git", "config" | "remote") => super::repo_config::gate(&args)?,
+        ("git", _) if WRITES.contains(&sub) => return super::repo_writes::gate(&args, here, root),
+        ("git", _) => check_git(&args, &remotes(root), &|sub| effective_remote(root, sub)).map(|()| Gate::Run)?,
+        ("gh", _) => check_gh(&args, github_repo(root).as_deref()).map(|()| Gate::Run)?,
+        (other, _) => return Err(format!("{other}: not run by the host")),
+    };
+
+    Ok((gate, args))
 }
 
 /// REQUEST (ARGS) in CWD, a lefthook remotes dir (ROOT) of the thread's CHECKOUTS
@@ -222,7 +239,24 @@ impl Call {
         format!("{} {}", self.tool, self.args.join(" "))
     }
 
+    /// The call's reply. A repo write (`repo_writes`): a config change beyond its own keys undone,
+    /// exit code 1.
     fn run(&self) -> Result<Value, String> {
+        let writes = self.tool == "git" && self.args.first().is_some_and(|sub| WRITES.contains(&sub.as_str()));
+        let snapshot = writes.then(|| super::repo_writes::Snapshot::take(&self.cwd));
+        let mut reply = self.spawn()?;
+
+        if let Some(Err(why)) = snapshot.map(|snapshot| snapshot.keep()) {
+            let stderr = reply["stderr"].as_str().unwrap_or_default();
+
+            reply["stderr"] = format!("{stderr}{why}\n").into();
+            reply["code"] = 1.into();
+        }
+
+        Ok(reply)
+    }
+
+    fn spawn(&self) -> Result<Value, String> {
         let bin = crate::infra::pushlock::real_bin(&self.tool).ok_or_else(|| format!("0 {} on PATH", self.tool))?;
         let mut command = Command::new(bin);
 

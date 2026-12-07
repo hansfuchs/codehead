@@ -140,6 +140,36 @@ fn a_call_must_run_in_a_checkout_of_the_thread() {
     assert!(tool.is_err());
 }
 
+/// A repo write (`repo_writes`) runs in the host at the checkout's root; its other forms never.
+#[test]
+fn repo_writes_run_at_the_checkout_root() {
+    let base = std::env::temp_dir().join(format!("codehead-remote-writes-{}", std::process::id()));
+    let checkout = base.join("wt");
+
+    std::fs::create_dir_all(checkout.join("src")).unwrap();
+
+    let remotes = |_: &Path| Vec::new();
+
+    let call = |args: &[&str]| {
+        check(
+            &json!({"tool": "git", "args": args, "cwd": checkout.join("src"), "agent": "ada"}),
+            std::slice::from_ref(&checkout),
+            &remotes,
+        )
+    };
+
+    let delete = call(&["tag", "-d", "v1"]);
+    let sign = call(&["tag", "-s", "v1"]);
+
+    assert_eq!(
+        delete.map(|call| (call.gate, call.cwd)),
+        Ok((Gate::Run, checkout.canonicalize().unwrap()))
+    );
+    assert!(sign.is_err());
+
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
         .env_remove(crate::infra::sandbox::MARK)
