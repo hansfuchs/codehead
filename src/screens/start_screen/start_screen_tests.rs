@@ -78,6 +78,13 @@ pub(super) fn dump(app: &mut App, width: u16, height: u16) -> String {
         app.tick();
     }
 
+    drawn(app, width, height)
+}
+
+/// APP drawn once, 0 tick between: a toast (3 s) stays on a slow CI runner too.
+pub(super) fn drawn(app: &mut App, width: u16, height: u16) -> String {
+    let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+
     terminal.draw(|frame| app.draw(frame)).unwrap();
     let buffer = terminal.backend().buffer().clone();
 

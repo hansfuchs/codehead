@@ -93,7 +93,7 @@ fn an_agent_saved_on_an_account_without_login_suspends_for_its_sign_in() {
     assert_eq!((provider.as_str(), name.as_str()), ("codex", "tst-nologin"));
 
     app.account_sign_in_ended(&provider, &name, Err("`codex login` ended with 1".into()));
-    let screen = dump(&mut app, 160, 30);
+    let screen = drawn(&mut app, 160, 30);
 
     assert!(
         screen.contains("codex account tst-nologin: `codex login` ended with 1"),
@@ -109,7 +109,7 @@ fn an_agent_saved_on_an_account_without_login_suspends_for_its_sign_in() {
     assert!(app.suspend.is_none(), "signed in: 0 sign-in");
 
     app.account_sign_in_ended(&provider, &name, Ok(true));
-    let screen = dump(&mut app, 160, 30);
+    let screen = drawn(&mut app, 160, 30);
 
     assert!(screen.contains("codex account tst-nologin signed in"), "{screen}");
 
