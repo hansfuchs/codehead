@@ -3,6 +3,7 @@
 //!
 //! ```toml
 //! harness = "claude"
+//! account = "work"     # optional: a subscription account (`codehead account`)
 //! model = "opus"
 //! effort = "high"
 //! mode = "autopilot"   # autopilot | edits | supervised | plan
@@ -24,6 +25,10 @@ pub(crate) struct Agent {
     pub name: String,
     #[serde(default = "claude")]
     pub harness: String,
+    /// The subscription account the harness signs in to (`engine::accounts`). Unset: the
+    /// harness's own login.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -68,6 +73,11 @@ impl Agent {
     pub(crate) fn sandbox_off(&self, thread: Option<&crate::engine::store::Thread>) -> bool {
         self.sandbox.as_deref() == Some("off") || thread.is_some_and(|thread| thread.outside_sandbox(&self.name))
     }
+
+    /// The usage key of its login: `claude`, `claude@work` (`engine::accounts::key`).
+    pub(crate) fn login(&self) -> String {
+        crate::engine::accounts::key(&self.harness, self.account.as_deref())
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -104,9 +114,18 @@ pub(crate) fn get(name: &str) -> Option<Agent> {
     }
 
     let text = std::fs::read_to_string(agents_dir().join(format!("{name}.toml"))).ok()?;
-    let mut agent: Agent = toml::from_str(&text).ok()?;
+
+    parse(name, &text)
+}
+
+/// Agent NAME of its file's TEXT. None: 0 agent file.
+fn parse(name: &str, text: &str) -> Option<Agent> {
+    let mut agent: Agent = toml::from_str(text).ok()?;
 
     agent.name = name.to_string();
+
+    // a hand-written `account = ""`: the harness's own login, as 0 line
+    agent.account = agent.account.filter(|account| !account.trim().is_empty());
     Some(agent)
 }
 

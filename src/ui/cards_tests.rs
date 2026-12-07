@@ -4,6 +4,7 @@ fn agent(name: &str, harness: &str) -> Agent {
     Agent {
         name: name.into(),
         harness: harness.into(),
+        account: None,
         model: None,
         color: None,
         mode: String::new(),
@@ -67,4 +68,17 @@ fn an_agent_whose_file_turns_the_sandbox_off_is_unsandboxed() {
     let status = crate::infra::sandbox::status(true);
 
     assert_eq!(status.map(|status| status.badge()), Some("⚠ unsandboxed".to_string()));
+}
+
+#[test]
+fn an_account_is_a_group_of_its_own_and_matches_its_name() {
+    let mut work = agent("vex", "claude");
+
+    work.account = Some("work".into());
+    let agents = [agent("Amon", "claude"), work];
+    let all = groups(&agents, |_| true);
+    let filtered = groups(&agents, |agent| matches(agent, "work"));
+
+    assert_eq!(all, vec![("claude".into(), vec![0]), ("claude@work".into(), vec![1])]);
+    assert_eq!(filtered, vec![("claude@work".into(), vec![1])]);
 }

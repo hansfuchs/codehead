@@ -6,7 +6,8 @@ use super::{
 pub(super) struct AgentForm {
     pub(super) edit: Option<Agent>,
     pub(super) name: TextArea,
-    /// Harness alone (`claude`), or harness/model for other harnesses (`codex/gpt-5.5`).
+    /// Harness alone (`claude`), or harness/model for other harnesses (`codex/gpt-5.5`); an
+    /// account after `@` (`claude@work`, `codex@work/gpt-5.5`).
     pub(super) harness: TextArea,
     /// Claude models: "default" first, then `config::models()` (+ the agent's own, if not listed).
     pub(super) models: Vec<String>,
@@ -56,7 +57,7 @@ impl AgentForm {
         let mut name = TextArea::new(true, "lowercase name, e.g. nova");
         let mut harness = TextArea::new(
             true,
-            "claude · claude/opus · codex/gpt-5.5 · opencode · goose · cursor · pi · amp …",
+            "claude · claude@work · codex/gpt-5.5 · codex@work · opencode · goose · cursor · pi …",
         );
         let mut voice = TextArea::new(false, "tone + persona, e.g. dry humour, calls the owner boss");
         let mut prompt = TextArea::new(false, "standing instructions: role, focus, rules (system prompt)");
@@ -154,24 +155,27 @@ impl AgentForm {
         matches!(self.field, F_VOICE | F_PROMPT)
     }
 
-    /// Harness is claude (or empty = claude): the model row applies.
+    /// Harness is claude (or empty = claude), on any account, 0 typed model: the model row applies.
     pub(super) fn is_claude(&self) -> bool {
-        let text = self.harness.text();
-        let harness = text.trim();
-
-        harness.is_empty() || harness == "claude"
+        !self.harness.text().contains('/') && self.harness_name() == "claude"
     }
 
-    /// The harness of the harness field: the part before `/` (empty: claude).
-    pub(super) fn harness_name(&self) -> String {
+    /// The login of the harness field: the part before `/`, `claude` or `claude@work` (empty:
+    /// claude).
+    pub(super) fn login(&self) -> String {
         let text = self.harness.text();
-        let harness = text.trim().split('/').next().unwrap_or_default().trim();
+        let login = text.trim().split('/').next().unwrap_or_default().trim();
 
-        if harness.is_empty() {
+        if login.is_empty() {
             "claude".into()
         } else {
-            harness.to_string()
+            login.to_string()
         }
+    }
+
+    /// The harness of the harness field: its login without the account.
+    pub(super) fn harness_name(&self) -> String {
+        crate::engine::accounts::harness_of_key(&self.login()).to_string()
     }
 
     /// The model: claude → the model row's, else the part after `/` (0: "default").
@@ -189,34 +193,43 @@ impl AgentForm {
             .unwrap_or_else(|| "default".into())
     }
 
-    /// Harness NAME from the dropdown: the field holds it (same harness: its model stays).
-    pub(super) fn set_harness(&mut self, name: &str) {
-        if name == self.harness_name() {
+    /// LOGIN from the dropdown (`codex`, `claude@work`): the field holds it. Same harness: its
+    /// model stays.
+    pub(super) fn set_harness(&mut self, login: &str) {
+        if login == self.login() {
             return;
         }
 
-        self.harness.load_text(name);
+        let same = crate::engine::accounts::harness_of_key(login) == self.harness_name();
+        let model = self.model_id();
 
-        if name == "claude" {
+        if same && !self.is_claude() && model != "default" {
+            self.harness.load_text(&format!("{login}/{model}"));
+            return;
+        }
+
+        self.harness.load_text(login);
+
+        if !same {
             self.model = 0;
         }
     }
 
-    /// Model ID of the current harness from the dropdown: claude → the model row, else `harness/id`.
+    /// Model ID of the current harness from the dropdown: claude → the model row, else `login/id`.
     pub(super) fn set_model(&mut self, id: &str) {
-        let harness = self.harness_name();
+        let login = self.login();
 
-        if harness == "claude" {
-            self.set_claude_model(id);
+        if self.harness_name() == "claude" {
+            self.set_claude_model(&login, id);
         } else if id == "default" {
-            self.harness.load_text(&harness);
+            self.harness.load_text(&login);
         } else {
-            self.harness.load_text(&format!("{harness}/{id}"));
+            self.harness.load_text(&format!("{login}/{id}"));
         }
     }
 
-    fn set_claude_model(&mut self, id: &str) {
-        self.harness.load_text("claude");
+    fn set_claude_model(&mut self, login: &str, id: &str) {
+        self.harness.load_text(login);
 
         self.model = self.models.iter().position(|model| model == id).unwrap_or_else(|| {
             self.models.push(id.to_string());
@@ -224,7 +237,7 @@ impl AgentForm {
         });
     }
 
-    /// `claude`, `claude/opus`, or the harness text as typed (other harnesses).
+    /// `claude`, `claude@work/opus`, or the harness text as typed (other harnesses).
     pub(super) fn harness_model(&self) -> String {
         let text = self.harness.text().trim().to_string();
 
@@ -233,8 +246,8 @@ impl AgentForm {
         }
 
         match self.models[self.model].as_str() {
-            "default" => "claude".into(),
-            model => format!("claude/{model}"),
+            "default" => self.login(),
+            model => format!("{}/{model}", self.login()),
         }
     }
 
@@ -288,13 +301,7 @@ impl AgentForm {
 
     /// What the base style does for this harness.
     pub(super) fn style_note(&self, global: Option<&str>) -> String {
-        let claude = self
-            .harness
-            .text()
-            .trim()
-            .split('/')
-            .next()
-            .is_none_or(|harness| harness.is_empty() || harness == "claude");
+        let claude = self.harness_name() == "claude";
         let (id, name) = &self.styles[self.style];
 
         match (id, claude, global) {
@@ -416,7 +423,7 @@ fn apply_existing_agent(
 }
 
 fn select_existing_model(harness: &mut TextArea, models: &mut Vec<String>, model: &mut usize, agent: &Agent) {
-    harness.set_text("claude");
+    harness.set_text(&agent.login());
 
     if let Some(saved) = agent
         .model

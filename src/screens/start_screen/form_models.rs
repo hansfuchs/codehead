@@ -4,40 +4,36 @@ use super::{
 };
 
 impl App {
-    /// Rows of the harness dropdown: the installed harnesses (label, bin), the form's harness
-    /// too when it is not installed. (value, row).
+    /// Rows of the harness dropdown: the installed harnesses (label, bin), each followed by its
+    /// subscription accounts, the form's login too when it is not listed. (value, row).
     pub(super) fn harness_items(form: &AgentForm) -> Vec<(String, dropdown::Row)> {
-        let cur = form.harness_name();
+        let cur = form.login();
+        let mut rows: Vec<(String, String, String)> = Vec::new();
 
-        let mut items: Vec<(String, dropdown::Row)> = form
-            .harnesses
-            .iter()
-            .map(|(name, label, bin)| {
+        for (name, label, bin) in &form.harnesses {
+            rows.push((name.clone(), label.clone(), bin.clone()));
+            rows.extend(account_rows(name, label));
+        }
+
+        if !rows.iter().any(|(value, _, _)| *value == cur) {
+            rows.push((cur.clone(), cur.clone(), unlisted_detail(form).into()));
+        }
+
+        rows.into_iter()
+            .map(|(value, text, detail)| {
+                let now = value == cur;
+
                 (
-                    name.clone(),
+                    value,
                     dropdown::Row {
-                        text: label.clone(),
-                        detail: bin.clone(),
-                        now: *name == cur,
+                        text,
+                        detail,
+                        now,
                         marks: Vec::new(),
                     },
                 )
             })
-            .collect();
-
-        if !items.iter().any(|(name, _)| *name == cur) {
-            items.push((
-                cur.clone(),
-                dropdown::Row {
-                    text: cur,
-                    detail: "not installed".into(),
-                    now: true,
-                    marks: Vec::new(),
-                },
-            ));
-        }
-
-        items
+            .collect()
     }
 
     /// Rows of the model dropdown of harness HARNESS (items, row), and a status: models being read, a
@@ -381,5 +377,43 @@ fn choose_form_row(app: &mut App, form: &mut AgentForm, j: usize) {
         let value = value.clone();
 
         app.choose_form_pick(form, &value);
+    }
+}
+
+/// The account rows of HARNESS (LABEL): (value `codex@work`, text, detail).
+fn account_rows(harness: &str, label: &str) -> Vec<(String, String, String)> {
+    let Some(provider) = crate::engine::accounts::provider(harness) else {
+        return Vec::new();
+    };
+
+    crate::engine::accounts::names(provider)
+        .into_iter()
+        .map(|account| {
+            let detail = if crate::engine::accounts::signed_in(provider, &account) {
+                "account"
+            } else {
+                "0 login: sign-in on save"
+            };
+
+            (
+                format!("{harness}@{account}"),
+                format!("{label} · {account}"),
+                detail.into(),
+            )
+        })
+        .collect()
+}
+
+/// Why FORM's login has 0 row of its own: its harness is not installed, its account is new,
+/// or its harness has 0 accounts.
+fn unlisted_detail(form: &AgentForm) -> &'static str {
+    let harness = form.harness_name();
+
+    if !form.harnesses.iter().any(|(name, _, _)| *name == harness) {
+        "not installed"
+    } else if crate::engine::accounts::provider(&harness).is_some() {
+        "new · sign-in on save"
+    } else {
+        "harness: 0 accounts"
     }
 }

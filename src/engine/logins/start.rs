@@ -153,7 +153,7 @@ fn sign_in_to_file(login: &Login, value: &str, command: &[&str]) -> Result<Strin
 }
 
 /// 1 line from piped stdin: a token.
-fn read_token() -> Result<String, String> {
+pub(crate) fn read_token() -> Result<String, String> {
     use std::io::BufRead as _;
 
     let mut line = String::new();

@@ -18,6 +18,7 @@ fn agent(name: &str) -> Agent {
     Agent {
         name: name.into(),
         harness: "claude".into(),
+        account: None,
         model: None,
         color: None,
         mode: String::new(),

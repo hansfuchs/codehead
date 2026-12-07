@@ -120,3 +120,71 @@ fn colors_are_rgb_not_terminal_slots() {
         assert!(matches!(shade, Color::Rgb(..)), "{name}: {shade:?}");
     }
 }
+
+#[test]
+fn the_harness_field_names_harness_account_and_model() {
+    let choice = |harness: Option<&str>, account: Option<&str>, model: Option<&str>| Choice {
+        harness: harness.unwrap_or("claude").into(),
+        account: account.map(Into::into),
+        model: model.map(Into::into),
+    };
+
+    assert_eq!(
+        split_harness("claude@work/opus"),
+        choice(None, Some("work"), Some("opus"))
+    );
+    assert_eq!(split_harness("codex@home"), choice(Some("codex"), Some("home"), None));
+    assert_eq!(split_harness("@work"), choice(None, Some("work"), None));
+    assert_eq!(split_harness("claude/default"), choice(None, None, None));
+    assert_eq!(split_harness("claude@default"), choice(None, Some("default"), None));
+}
+
+#[test]
+fn an_account_needs_a_harness_with_accounts_and_a_valid_name() {
+    let opencode = known(&split_harness("opencode@work")).unwrap_err();
+    let spaced = known(&split_harness("codex@my work")).unwrap_err();
+
+    assert!(opencode.contains("opencode has 0 accounts"), "{opencode}");
+    assert!(spaced.contains("account \"my work\""), "{spaced}");
+    assert_eq!(known(&split_harness("hermes@work")), Ok(()));
+    assert_eq!(known(&split_harness("codex@work/gpt-5.5")), Ok(()));
+}
+
+#[test]
+fn the_login_names_the_account_and_survives_a_round_trip() {
+    let agent = Agent {
+        name: "vex".into(),
+        harness: "claude".into(),
+        account: Some("work".into()),
+        model: Some("opus".into()),
+        color: None,
+        mode: String::new(),
+        prompt: None,
+        last_seen: None,
+        unsandboxed: false,
+    };
+
+    assert_eq!(agent.login(), "claude@work");
+    assert_eq!(agent.harness_model(), "claude@work/opus");
+    assert_eq!(split_harness(&agent.harness_model()).account.as_deref(), Some("work"));
+}
+
+#[test]
+fn a_claude_account_keeps_the_conversation_and_a_codex_one_starts_fresh() {
+    let on = |harness: &str, account: Option<&str>| Agent {
+        name: "vex".into(),
+        harness: harness.into(),
+        account: account.map(String::from),
+        model: None,
+        color: None,
+        mode: String::new(),
+        prompt: None,
+        last_seen: None,
+        unsandboxed: false,
+    };
+
+    assert!(same_login(&on("claude", None), &on("claude", Some("work"))));
+    assert!(same_login(&on("codex", Some("work")), &on("codex", Some("work"))));
+    assert!(!same_login(&on("codex", None), &on("codex", Some("work"))));
+    assert!(!same_login(&on("claude", None), &on("codex", None)));
+}

@@ -4,8 +4,9 @@
 use std::path::{Path, PathBuf};
 
 use super::git::{ensure_guarded, git_dirs};
+use super::home::state_dirs;
 use super::network::network;
-use super::policy::{Inputs, build, codehead_files, session_paths, state_dirs};
+use super::policy::{Inputs, build, codehead_files, session_paths};
 use crate::domain::sandbox_access::{Access, Template};
 use crate::infra::sandbox::{Backend, Network, Policy};
 
@@ -26,16 +27,17 @@ pub(crate) fn for_checks(dir: &Path, writes: &[PathBuf]) -> Result<Option<(Backe
     Ok(job()?.map(|job| read_only(job, dir, writes, Vec::new())))
 }
 
-/// The sandbox of a side job (a review, a commit message) of HARNESS in DIR: the checks' with 0
-/// write in DIR (WRITES only: its answer file), the harness's state written. The agent wrote
-/// DIR: a project plugin or hook there (`.opencode/plugin`, `opencode.json`) runs when the
-/// harness starts.
+/// The sandbox of a side job (a review, a commit message) of HARNESS on ACCOUNT in DIR: the
+/// checks' with 0 write in DIR (WRITES only: its answer file), the harness's state written. The
+/// agent wrote DIR: a project plugin or hook there (`.opencode/plugin`, `opencode.json`) runs
+/// when the harness starts.
 pub(crate) fn for_side_job(
     dir: &Path,
     harness: &crate::engine::harnesses::Harness,
+    account: Option<&str>,
     writes: &[PathBuf],
 ) -> Result<Option<(Backend, Policy)>, String> {
-    let state = state_dirs(&crate::infra::config::home(), harness);
+    let state = state_dirs(&crate::infra::config::home(), harness, account);
 
     Ok(job()?.map(|job| read_only(job, dir, writes, state)))
 }

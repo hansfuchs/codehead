@@ -25,7 +25,7 @@ pub(crate) fn weighted_share(share: u64, tokens: u64) -> u64 {
 /// The cache life of HARNESS (ms). Claude Code: 1 h (its requests ask for the 1 h cache);
 /// others: 5 min (the providers' default; unverified per agent).
 pub(crate) fn ttl_ms(harness: &str) -> u64 {
-    if harness.split('/').next() == Some("claude") {
+    if crate::engine::accounts::harness_of_key(harness) == "claude" {
         3_600_000
     } else {
         300_000

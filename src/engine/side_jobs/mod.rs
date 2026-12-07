@@ -49,11 +49,13 @@ const TIMEOUT: std::time::Duration = std::time::Duration::from_mins(10);
 /// Who runs a side job.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Runner {
-    /// A harness's CLI; MODEL None: the harness's default; COMMAND: an agent's own ACP command.
+    /// A harness's CLI; MODEL None: the harness's default; COMMAND: an agent's own ACP command;
+    /// ACCOUNT: the agent's subscription account (`engine::accounts`).
     Harness {
         harness: String,
         model: Option<String>,
         command: Option<String>,
+        account: Option<String>,
         label: String,
     },
     Api {
@@ -119,7 +121,7 @@ pub(crate) fn resolve(spec: &Spec) -> Result<Option<Runner>, String> {
             endpoint: endpoint.clone(),
             model: model.clone(),
         })),
-        Spec::Harness { name, model } => Ok(Some(harness_runner(name, model.clone(), None, None))),
+        Spec::Harness { name, model } => Ok(Some(harness_runner(name, model.clone(), None))),
         Spec::Agent(name) => {
             let agent = crate::engine::roster::get(name).ok_or_else(|| format!("0 agent {name}"))?;
 
@@ -144,7 +146,7 @@ fn default_runner() -> Result<Runner, String> {
 
     harnesses::installed()
         .first()
-        .map(|harness| harness_runner(harness.name, None, None, None))
+        .map(|harness| harness_runner(harness.name, None, None))
         .ok_or_else(|| format!("0 agent, 0 harness on PATH: {NO_RUNNER_FIX}"))
 }
 
@@ -156,14 +158,15 @@ fn agent_runner(agent: &crate::engine::roster::Agent) -> Runner {
         .clone()
         .filter(|model| !model.is_empty() && model != "default");
 
-    harness_runner(harness, None, agent.command.clone(), Some(&agent.name)).with_fallback_model(own)
+    harness_runner(harness, None, Some(agent)).with_fallback_model(own)
 }
 
-fn harness_runner(harness: &str, model: Option<String>, command: Option<String>, agent: Option<&str>) -> Runner {
+/// A runner on HARNESS; AGENT: its ACP command, its account, its name as the label.
+fn harness_runner(harness: &str, model: Option<String>, agent: Option<&crate::engine::roster::Agent>) -> Runner {
     let model = model.or_else(|| cheapest(harness));
 
     let label = match (agent, &model) {
-        (Some(agent), _) => agent.to_string(),
+        (Some(agent), _) => agent.name.clone(),
         (None, Some(model)) => format!("{harness}/{model}"),
         (None, None) => harness.to_string(),
     };
@@ -171,7 +174,8 @@ fn harness_runner(harness: &str, model: Option<String>, command: Option<String>,
     Runner::Harness {
         harness: harness.to_string(),
         model,
-        command,
+        command: agent.and_then(|agent| agent.command.clone()),
+        account: agent.and_then(|agent| agent.account.clone()),
         label,
     }
 }
@@ -210,25 +214,35 @@ pub(crate) fn cheapest(harness: &str) -> Option<String> {
     })
 }
 
-/// BIN of HARNESS for a side job in DIR, in the side jobs' sandbox (`for_side_job`). Err: the
-/// sandbox is on, but 0 OS sandbox here: never unsandboxed in a checkout the agent wrote.
+/// The harness of a side job, the account it signs in to (None: the harness's own login).
+#[derive(Clone, Copy)]
+pub(super) struct Login<'a> {
+    harness: &'a harnesses::Harness,
+    account: Option<&'a str>,
+}
+
+/// BIN of LOGIN's harness for a side job in DIR, in the side jobs' sandbox (`for_side_job`).
+/// Err: the sandbox is on, but 0 OS sandbox here: never unsandboxed in a checkout the agent
+/// wrote. Or: the account has 0 login (never the harness's own in its place).
 fn command(
-    harness: &harnesses::Harness,
+    login: Login,
     bin: &str,
     dir: &Path,
     writes: &[std::path::PathBuf],
 ) -> Result<std::process::Command, String> {
     let exe = crate::engine::build::agent_exe();
+    let Login { harness, account } = login;
 
-    let Some((backend, policy)) = crate::engine::sandbox::for_side_job(dir, harness, writes)? else {
-        return Ok(std::process::Command::new(bin));
+    let confined = crate::engine::sandbox::for_side_job(dir, harness, account, writes)?;
+
+    let mut command = match &confined {
+        None => std::process::Command::new(bin),
+        Some((backend, policy)) => crate::infra::sandbox::command(backend, policy, bin, dir, &exe),
     };
-
-    let mut command = crate::infra::sandbox::command(&backend, &policy, bin, dir, &exe);
 
     // the sandbox hides the keychain login (Claude Code: "Not logged in"): the stored token, as
     // for the agents (`harness_spawn`)
-    crate::engine::logins::apply(&mut command, harness.name);
+    crate::engine::accounts::apply(&mut command, harness.name, account, confined.is_some())?;
 
     Ok(command)
 }
@@ -243,22 +257,27 @@ pub(crate) fn ask(runner: &Runner, ask: &Ask) -> Result<Answer, String> {
             harness,
             model,
             command,
+            account,
             ..
         } => {
             let known = harnesses::get(harness).ok_or_else(|| format!("unknown harness {harness}"))?;
+            let login = Login {
+                harness: known,
+                account: account.as_deref(),
+            };
 
             match (&known.drive, command) {
                 (Drive::Claude, _) => {
-                    return cli::claude(known, model.as_deref(), ask).map_err(|error| format!("{label}: {error}"));
+                    return cli::claude(login, model.as_deref(), ask).map_err(|error| format!("{label}: {error}"));
                 }
                 (Drive::Codex, None) if harnesses::acp_command(known, None).is_none() => {
-                    cli::codex(known, model.as_deref(), ask)
+                    cli::codex(login, model.as_deref(), ask)
                 }
                 _ => {
                     let command = harnesses::acp_command(known, command.as_deref())
                         .ok_or_else(|| format!("{harness}: 0 ACP command"))?;
 
-                    acp::ask(known, &command, model.as_deref(), ask)
+                    acp::ask(login, &command, model.as_deref(), ask)
                 }
             }
         }

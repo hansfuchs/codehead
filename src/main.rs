@@ -34,6 +34,9 @@ usage: codehead                    the thread updated last (0 threads: the start
                                   claude: claude setup-token, the token into the keychain; cursor: a
                                   sign-in into its file; piped stdin: the token from it. codehead's
                                   start does this on its own when due
+       codehead account [list | add <claude|codex> <name> | remove <claude|codex> <name>]
+                                  subscription accounts: an agent on `claude@work/opus` runs signed in to
+                                  claude account work; add: a browser sign-in (the agent form runs it)
        codehead --update          install the latest release (curl -fsSL https://codehead.sh/install | sh)
        codehead --checked <tree>  exit 0 + the source when the checks passed on that git tree (pre-push hook)
        codehead --kill-hosts      stop every thread host: its agents and their subagents end; the next
@@ -344,6 +347,7 @@ fn sub() {
         Some("home") => crate::infra::home_init::run(argv.get(1).map(String::as_str)),
         Some("linear-key") => crate::infra::trackers::linear_key_main(),
         Some("login-token") => engine::logins::main(&argv[1..]),
+        Some("account") => engine::accounts::main(&argv[1..]),
         Some("setup") => crate::screens::tutorial::wizard::run(argv.iter().any(|arg| arg == "--dry")),
         Some("tutorial") => crate::screens::tutorial::run(&argv[1..]),
         Some("tutor-agent") => crate::screens::tutorial::agent(&argv[1..]),

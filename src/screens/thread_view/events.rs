@@ -203,7 +203,7 @@ fn hint_handoff(view: &mut View, event: &store::Event) {
 }
 
 /// An agent stopped on a usage limit, or ended a turn with its harness's plan window at 100 %:
-/// the view offers an agent on another harness to take over (alt+r), once per pair.
+/// the view offers an agent on another harness or account to take over (alt+r), once per pair.
 fn offer_fallback(view: &mut View, event: &store::Event) {
     let Some(agent) = event.agent.as_deref() else { return };
     let stopped = matches!(event.kind, store::Kind::Resume { .. });
@@ -218,9 +218,8 @@ fn offer_fallback(view: &mut View, event: &store::Event) {
     };
 
     let windows = crate::engine::limits::read();
-    let base = harness.split('/').next().unwrap_or_default();
 
-    if ended && !crate::domain::limit_fallback::full(&windows, base) {
+    if ended && !crate::domain::limit_fallback::full(&windows, &harness) {
         return;
     }
 
@@ -236,7 +235,7 @@ fn offer_fallback(view: &mut View, event: &store::Event) {
         return;
     }
 
-    let label = crate::engine::harnesses::get(base).map_or(base, |known| known.label);
+    let label = crate::engine::accounts::label(&harness);
 
     view.limit_offer = Some(pair);
     view.toast(format!(

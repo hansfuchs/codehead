@@ -149,17 +149,19 @@ pub(super) fn claude_scripts(settings: &Path, home: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Codex's programs in a `$CODEX_HOME` of its own (a writable state dir): its config (MCP
-/// servers, `notify`), its rules (approved commands), its instructions.
+/// Codex's programs in a codex home of its own (a writable state dir: `$CODEX_HOME`, each codex
+/// account's): its config (MCP servers, `notify`), hooks, rules (approved commands),
+/// instructions.
 pub(super) fn codex_home_programs() -> Vec<PathBuf> {
+    let accounts = crate::engine::accounts::names("codex");
+
     std::env::var_os("CODEX_HOME")
         .filter(|home| !home.is_empty())
         .map(PathBuf::from)
-        .map_or_else(Vec::new, |home| {
-            ["config.toml", "rules", "AGENTS.md"]
-                .map(|name| home.join(name))
-                .to_vec()
-        })
+        .into_iter()
+        .chain(accounts.iter().map(|name| crate::engine::accounts::dir("codex", name)))
+        .flat_map(|home| ["config.toml", "hooks.json", "rules", "AGENTS.md"].map(|name| home.join(name)))
+        .collect()
 }
 
 /// The cache and layer dirs of the tools HOME has (their parent dir there), made: a missing one
@@ -175,6 +177,36 @@ pub(super) fn ensure_caches(home: &Path) {
             let _ = std::fs::create_dir_all(home.join(path));
         }
     }
+}
+
+/// HARNESS's state dirs under HOME, made when missing (a file: only when there), and the dir
+/// of its codex ACCOUNT (`engine::accounts`: its `CODEX_HOME`), when there.
+pub(super) fn state_dirs(
+    home: &Path,
+    harness: &crate::engine::harnesses::Harness,
+    account: Option<&str>,
+) -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = harness.state.iter().map(|name| home.join(name)).collect();
+
+    if harness.name == "codex"
+        && let Some(own) = std::env::var_os("CODEX_HOME").filter(|value| !value.is_empty())
+    {
+        dirs.push(PathBuf::from(own));
+    }
+
+    // tests: 0 dir made in the owner's home
+    for dir in dirs.iter().filter(|dir| !cfg!(test) && dir.extension().is_none()) {
+        let _ = std::fs::create_dir_all(dir);
+    }
+
+    // a claude account keeps its login in the keychain: its dir is only a mark, 0 write
+    let account = account.filter(|name| crate::engine::roster::valid_name(name));
+
+    if let (Some("codex"), Some(name)) = (crate::engine::accounts::provider(harness.name), account) {
+        dirs.extend(Some(crate::engine::accounts::dir("codex", name)).filter(|dir| dir.is_dir()));
+    }
+
+    dirs
 }
 
 #[cfg(test)]

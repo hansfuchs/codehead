@@ -15,9 +15,15 @@ impl View {
             .iter()
             .map(|agent| (agent.name.clone(), crate::domain::agents::color(agent.color.as_deref())))
             .collect();
+
+        // the usage key (`claude@work`): limits and their fallbacks count per account
         let harness_of: Vec<(String, String)> = roster
             .iter()
-            .map(|agent| (agent.name.clone(), agent.harness.clone()))
+            .map(|agent| {
+                let key = agent.login();
+
+                (agent.name.clone(), key)
+            })
             .collect();
 
         if colors != self.agents.colors || harness_of != self.agents.harness_of {

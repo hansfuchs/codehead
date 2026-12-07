@@ -7,10 +7,12 @@ description: Named agents with a model, a mode, a style and a face.
 
 An agent is a name, a [harness](/docs/requirements/#a-harness) and a profile, kept in 1 TOML
 file: `~/.config/codehead/agents/<name>.toml`. The **agents** tab edits the same file; its
-harness field takes `harness` or `harness/model` (`claude/opus`, `codex/gpt-5.5`, `opencode`).
+harness field takes `harness[@account][/model]` (`claude/opus`, `claude@work/opus`, `codex/gpt-5.5`,
+`opencode`).
 
 ```toml
 harness = "claude"        # claude · codex · opencode · goose · cursor · pi · omp · devin · grok · kimi · amp · hermes · openclaw
+account = "work"          # optional: a subscription account, see below
 model = "opus"            # an alias or a full model id; unset: Claude Code's default
 effort = "high"           # low · medium · high · xhigh · max
 mode = "autopilot"        # autopilot · edits · supervised · plan
@@ -28,6 +30,31 @@ sandbox = "off"           # optional: this agent runs 0 sandbox (card: ⚠ unsan
 
 On an ACP harness, `model` goes to the agent as its model id (`session/set_model`), and the
 agent's style, voice and instructions go in front of its 1st message.
+
+## Subscription accounts
+
+A personal plan and a work plan side by side: each agent runs on 1 login. An agent without
+`account` runs on the harness's own login, as before. An agent with `account = "work"` runs
+signed in to the account `work`, never to the harness's own login.
+
+| Harness | Login of an account |
+| --- | --- |
+| claude, hermes, openclaw | a token of `claude setup-token`, in the keychain; sessions, settings, MCP servers, skills stay in `~/.claude` |
+| codex | its own `CODEX_HOME` (`<data>/accounts/codex/<name>`): its login, sessions and history; `config.toml`, `AGENTS.md`, hooks, rules, skills linked from `~/.codex` at each start (anything else in their place moves aside to `<name>.replaced`) |
+| others | 0 accounts |
+
+Setup: type `claude@work` (or `codex@work/gpt-5.5`) in the agent form's harness field, then
+save. A new account's browser sign-in runs right after the save, in the terminal: sign in with
+the account of that plan (another account signed in there: a private window). Next agents
+pick the account from the harness list (enter). `codehead account list | add | remove` does
+the same from a shell.
+
+Each account counts its own usage: its limits, its cost group, its fallback offer (a full
+`claude@work` offers `claude`), its window warm-up. The sandbox hides every account's login
+from the agents; a codex agent writes its own account's dir only. A token of `claude setup-token`
+lasts 1 year: from 35 days before its end, the agent's log and `codehead account list` name
+`codehead account add` (the same name again renews it; the next message runs on the new token).
+An `apiKeyHelper` or an API key in the `env` of `~/.claude/settings.json` wins over an account's token: keep logins out of it.
 
 ## Modes
 
@@ -207,8 +234,9 @@ file applies to the next session.
 
 A session keeps the profile it started with. After an edit, codehead ends the agent's idle
 sessions; the next message starts them again with the new profile and the conversation kept.
-A changed harness starts fresh. Agents mid-turn keep going on the old profile until the turn
-ends.
+A changed harness or codex account starts fresh (a claude account keeps the conversation: its
+sessions stay in `~/.claude`). Agents mid-turn keep going on the old profile until
+the turn ends.
 
 ## Default agent
 

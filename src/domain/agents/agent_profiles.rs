@@ -123,7 +123,7 @@ pub(crate) fn compose(
     );
 
     if let Some(style) = style {
-        let claude = harness.split('/').next() == Some("claude");
+        let claude = crate::engine::accounts::harness_of_key(harness) == "claude";
 
         if !claude || global != Some(style.name.as_str()) {
             let _ = write!(text, "# Output style: {}\n\n{}\n\n", style.name, style.body);

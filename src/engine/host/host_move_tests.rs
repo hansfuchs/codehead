@@ -14,6 +14,8 @@ fn sleeper(busy: bool) -> Live {
         interrupted: false,
         mcp: String::new(),
         access: String::new(),
+        login: String::new(),
+        signed: 0,
         exited: None,
     }
 }

@@ -230,7 +230,7 @@ fn draw_form_note(
     let note_text = if form.field == F_EFFORT {
         "effort: global, ~/.claude/settings.json effortLevel · every Claude agent + Claude Code".to_string()
     } else if form.field == F_HARNESS {
-        "enter: installed harnesses · or type harness/model".to_string()
+        "enter: harnesses + accounts · type a new one: codex@work, claude@home/opus".to_string()
     } else if form.field == F_MODEL {
         format!(
             "enter: the models of {}{}",

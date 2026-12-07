@@ -6,7 +6,7 @@
 use std::path::Path;
 
 /// COMMAND's token, printed between MARKS. Err: the command failed or printed 0 token.
-pub(super) fn run(command: &[&str], marks: (&str, &str)) -> Result<String, String> {
+pub(crate) fn run(command: &[&str], marks: (&str, &str)) -> Result<String, String> {
     let file = crate::engine::host_temp(&format!("login-{}", std::process::id()))?;
     let args = script_args(std::env::consts::OS, &file, command);
     let status = std::process::Command::new("script").args(&args).status();

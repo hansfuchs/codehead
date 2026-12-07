@@ -272,6 +272,7 @@ fn flow_default_set(key: &str, slug: &str) {
     let _ = crate::engine::write_atomic(&path, value.to_string().as_bytes());
 }
 
+mod account_sign_in;
 mod actions;
 mod agent_form;
 mod agent_navigation;

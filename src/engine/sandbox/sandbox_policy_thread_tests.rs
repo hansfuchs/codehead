@@ -33,7 +33,7 @@ fn an_agent_the_owner_let_out_of_the_thread_sandbox_spawns_without_it() {
     };
     let harness = crate::engine::harnesses::get("opencode").unwrap();
 
-    let (command, policy) = crate::engine::harness::harness_command(harness.bin, &spec, harness);
+    let (command, policy) = crate::engine::harness::harness_command(harness.bin, &spec, harness).unwrap();
 
     assert!(policy.is_none());
     assert_eq!(command.get_program(), harness.bin);

@@ -60,11 +60,12 @@ pub(crate) enum Outcome {
 }
 
 /// The plain terminal for: $EDITOR on a note or the compose prompt, a harness CLI sign-in to
-/// an MCP server.
+/// an MCP server, the browser sign-in of a subscription account.
 pub(crate) enum Suspend {
     Note(PathBuf),
     Prompt,
     Login(crate::features::settings::mcp_tab::Login),
+    SignIn { provider: String, name: String },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

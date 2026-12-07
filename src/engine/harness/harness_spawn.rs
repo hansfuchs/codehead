@@ -1,31 +1,8 @@
 use super::{
-    BufRead, BufReader, ClaudeStream, Command, Out, Parser, Sender, Session, Spec, Stdio, Value, carry_transcript,
-    json, report_mcp_errors,
+    ClaudeStream, Command, Out, Parser, Sender, Session, Spec, Stdio, Value, carry_transcript, json, json_lines,
+    report_mcp_errors, settle_tail, stderr_tail,
 };
 
-/// JSON lines of READER → HANDLE until READER ends or HANDLE says stop (false). Bytes, not
-/// text: a line with invalid UTF-8 is skipped, the reader goes on.
-pub(crate) fn json_lines(reader: impl std::io::Read, mut handle: impl FnMut(Value) -> bool) {
-    let mut buffered = BufReader::new(reader);
-    let mut buf = Vec::new();
-
-    loop {
-        buf.clear();
-
-        match buffered.read_until(b'\n', &mut buf) {
-            Ok(0) | Err(_) => return,
-            Ok(_) => {}
-        }
-
-        let Ok(value) = serde_json::from_slice::<Value>(&buf) else {
-            continue;
-        };
-
-        if !handle(value) {
-            return;
-        }
-    }
-}
 /// The host token of SPEC's agent (`engine::auth`); empty: the keys dir failed (its host then
 /// refuses the agent's ops).
 fn token_of(spec: &Spec) -> String {
@@ -75,23 +52,54 @@ pub(crate) fn private_temp(spec: &Spec) -> Option<std::path::PathBuf> {
     (meta.is_dir() && meta.uid() == uid).then_some(dir)
 }
 
-/// HARNESS's login hidden in its sandbox (CONFINED) with 0 token: the hint in AGENT's log.
-fn report_missing_login(confined: bool, harness: &str, tx: &Sender<(String, Out)>, agent: &str) {
-    if let Some(message) = confined.then(|| crate::engine::logins::missing(harness)).flatten() {
+/// HARNESS's login hidden in its sandbox (CONFINED) with 0 token: the hint in the log of SPEC's
+/// agent. An agent on an account: its account's token near its end, the step that renews it.
+fn report_missing_login(confined: bool, harness: &str, tx: &Sender<(String, Out)>, spec: &Spec) {
+    let account = spec.agent.account.as_deref();
+
+    let message = match account {
+        Some(_) => crate::engine::accounts::renewal(harness, account),
+        None if confined => crate::engine::logins::missing(harness),
+        None => None,
+    };
+
+    if let Some(message) = message {
         let _ = tx.send((
-            agent.to_string(),
+            spec.agent.name.clone(),
             Out::Event(crate::engine::store::Kind::Error { message }),
         ));
     }
 }
 
+/// The owner's git config on COMMAND, and Claude Code's subagent model of the harness tab.
+fn owner_env(command: &mut Command, spec: &Spec) {
+    // the agent's own git: the owner's config, not codehead's guards (`infra::git`)
+    match crate::infra::git::owner_parameters() {
+        Some(own) => command.env("GIT_CONFIG_PARAMETERS", own),
+        None => command.env_remove("GIT_CONFIG_PARAMETERS"),
+    };
+
+    command.env_remove("GIT_NO_REPLACE_OBJECTS");
+    command.env_remove("GIT_GRAFT_FILE");
+
+    // Claude Code runs Explore on the main model's tier unless forced: the cheap model reads
+    if spec.agent.harness == "claude"
+        && let Some(model) = crate::infra::config::harness_opt("claude", "subagent").filter(|model| !model.is_empty())
+    {
+        command
+            .env("CLAUDE_CODE_SUBAGENT_MODEL", model)
+            .env("CLAUDE_CODE_SUBAGENT_MODEL_FORCE", "1");
+    }
+}
+
 /// Spawn options of a harness process: its own process group (a kill reaches its children), in
-/// the thread's OS sandbox when on (`engine::sandbox`); the policy, if so.
+/// the thread's OS sandbox when on (`engine::sandbox`); the policy, if so. Err: the agent's
+/// account has 0 login (`engine::accounts`).
 pub(crate) fn harness_command(
     bin: &str,
     spec: &Spec,
     harness: &crate::engine::harnesses::Harness,
-) -> (Command, Option<crate::infra::sandbox::Policy>) {
+) -> Result<(Command, Option<crate::infra::sandbox::Policy>), String> {
     use std::os::unix::process::CommandExt;
     let confined = crate::engine::sandbox::of(spec, harness);
 
@@ -125,31 +133,18 @@ pub(crate) fn harness_command(
     }
 
     // a keychain login stays hidden in the sandbox: the stored token instead
-    if confined.is_some() {
-        crate::engine::logins::apply(&mut command, harness.name);
-    }
+    crate::engine::accounts::apply(
+        &mut command,
+        harness.name,
+        spec.agent.account.as_deref(),
+        confined.is_some(),
+    )?;
 
     if let Some(home) = crate::infra::config::home_repo() {
         command.env("CODEHEAD_HOME_REPO", home);
     }
 
-    // the agent's own git: the owner's config, not codehead's guards (`infra::git`)
-    match crate::infra::git::owner_parameters() {
-        Some(own) => command.env("GIT_CONFIG_PARAMETERS", own),
-        None => command.env_remove("GIT_CONFIG_PARAMETERS"),
-    };
-
-    command.env_remove("GIT_NO_REPLACE_OBJECTS");
-    command.env_remove("GIT_GRAFT_FILE");
-
-    // Claude Code runs Explore on the main model's tier unless forced: the cheap model reads
-    if spec.agent.harness == "claude"
-        && let Some(model) = crate::infra::config::harness_opt("claude", "subagent").filter(|model| !model.is_empty())
-    {
-        command
-            .env("CLAUDE_CODE_SUBAGENT_MODEL", model)
-            .env("CLAUDE_CODE_SUBAGENT_MODEL_FORCE", "1");
-    }
+    owner_env(&mut command, spec);
 
     if let Some(thread) = crate::engine::store::load(spec.thread) {
         if let Some(port) = thread.port {
@@ -165,7 +160,7 @@ pub(crate) fn harness_command(
         }
     }
 
-    (command, confined.map(|(_, policy)| policy))
+    Ok((command, confined.map(|(_, policy)| policy)))
 }
 /// Claude Code's arguments. SERVERS: the agent's codehead MCP servers (`servers::claude_config`),
 /// ALLOW: their tool prefixes that run without an ask.
@@ -271,55 +266,6 @@ fn append_session_arguments(spec: &Spec<'_>, allow: &[String], mut arguments: Ve
 
     arguments
 }
-pub(crate) fn stderr_tail(stderr: std::process::ChildStderr) -> std::sync::Arc<std::sync::Mutex<Vec<String>>> {
-    let tail = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
-    let lines = tail.clone();
-
-    std::thread::spawn(move || {
-        // bytes: a non-UTF-8 line must not end the reader (a full pipe blocks the harness)
-        let mut reader = BufReader::new(stderr);
-        let mut buf = Vec::new();
-
-        while matches!(reader.read_until(b'\n', &mut buf), Ok(count) if count > 0) {
-            let line = String::from_utf8_lossy(&buf).trim_end_matches(['\n', '\r']).to_string();
-
-            buf.clear();
-
-            append_stderr_line(&lines, line);
-        }
-    });
-
-    tail
-}
-
-/// TAIL once the stderr reader is done: stdout ends first, the last stderr lines (the real
-/// error, mostly) come a moment later. Waits until 0 new line for 100 ms, 500 ms at most.
-pub(crate) fn settle_tail(tail: &std::sync::Mutex<Vec<String>>) {
-    let snapshot = || tail.lock().map_or_default(|lines| (lines.len(), lines.last().cloned()));
-    let mut last = snapshot();
-
-    for _ in 0..5 {
-        std::thread::sleep(std::time::Duration::from_millis(100));
-        let now = snapshot();
-
-        if now == last {
-            return;
-        }
-
-        last = now;
-    }
-}
-
-fn append_stderr_line(lines: &std::sync::Arc<std::sync::Mutex<Vec<String>>>, line: String) {
-    if let Ok(mut lines) = lines.lock() {
-        lines.push(line);
-        let count = lines.len();
-
-        if count > 20 {
-            lines.drain(..count - 20);
-        }
-    }
-}
 /// Start the session; its events go to TX, tagged with the agent's name.
 pub(crate) fn spawn(spec: &Spec, tx: Sender<(String, Out)>) -> Result<Session, String> {
     let harness = crate::engine::harnesses::get(&spec.agent.harness)
@@ -348,7 +294,9 @@ pub(crate) fn spawn_codex(
     harness: &crate::engine::harnesses::Harness,
     tx: Sender<(String, Out)>,
 ) -> Result<Session, String> {
-    let (mut command, policy) = harness_command("codex", spec, harness);
+    let (mut command, policy) = harness_command("codex", spec, harness)?;
+
+    command.args(crate::engine::accounts::codex_args(spec.agent.account.as_deref()));
 
     let mut child = command.arg("app-server").spawn().map_err(|error| {
         format!(
@@ -456,10 +404,10 @@ pub(crate) fn spawn_acp(
     let bin = cmd.first().ok_or("empty ACP command")?;
 
     let model = own_or_harness(spec.agent.model.as_deref(), harness.name, "model");
-    let (mut command, confined) = harness_command(bin, spec, harness);
+    let (mut command, confined) = harness_command(bin, spec, harness)?;
     let mut setup = acp_setup(spec, harness);
 
-    report_missing_login(confined.is_some(), harness.name, &tx, &spec.agent.name);
+    report_missing_login(confined.is_some(), harness.name, &tx, spec);
 
     // an OpenCode agent on an endpoint's model (`llamacpp/local-model`): codehead's provider
     // config, the MCP servers in it with `codemode: false` (local models miss Code Mode's calls)
@@ -520,9 +468,9 @@ pub(crate) fn spawn_claude(spec: &Spec, tx: Sender<(String, Out)>) -> Result<Ses
 
     report_mcp_errors("claude", &errors, &tx, &spec.agent.name);
     let harness = crate::engine::harnesses::get("claude").ok_or("0 claude harness")?;
-    let (mut command, policy) = harness_command("claude", spec, harness);
+    let (mut command, policy) = harness_command("claude", spec, harness)?;
 
-    report_missing_login(policy.is_some(), "claude", &tx, &spec.agent.name);
+    report_missing_login(policy.is_some(), "claude", &tx, spec);
 
     let native = policy
         .as_ref()
@@ -575,20 +523,6 @@ pub(crate) fn spawn_claude(spec: &Spec, tx: Sender<(String, Out)>) -> Result<Ses
         child,
         driver: Box::new(ClaudeStream(stdin)),
     })
-}
-
-pub(crate) fn json_writer(mut stdin: std::process::ChildStdin) -> Sender<String> {
-    use std::io::Write as _;
-    let (sender, receiver) = std::sync::mpsc::channel::<String>();
-
-    std::thread::spawn(move || {
-        let _ = receiver.into_iter().try_for_each(|mut line| {
-            line.push('\n');
-            stdin.write_all(line.as_bytes()).and_then(|()| stdin.flush())
-        });
-    });
-
-    sender
 }
 
 #[cfg(test)]

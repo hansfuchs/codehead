@@ -8,13 +8,13 @@
 //! Interactive steps (a browser sign-in) run at codehead's start, before the 1st screen
 //! (`start`), or with `codehead login-token <harness>`.
 
-mod mint;
+pub(crate) mod mint;
 mod start;
-mod store;
+pub(crate) mod store;
 
 use std::process::Command;
 
-pub(crate) use start::ensure_at_start;
+pub(crate) use start::{ensure_at_start, read_token};
 
 /// How the login of a harness reaches its sandbox.
 pub(crate) enum Source {
@@ -101,7 +101,7 @@ pub(crate) fn get(harness: &str) -> Option<&'static Login> {
 }
 
 /// LOGIN's variable: the config's `[harness.<name>] login_env`, else the built-in one.
-fn variable(login: &Login) -> String {
+pub(crate) fn variable(login: &Login) -> String {
     crate::infra::config::harness_opt(login.harness, "login_env").unwrap_or_else(|| login.variable.to_string())
 }
 

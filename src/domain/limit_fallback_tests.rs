@@ -46,3 +46,18 @@ fn members_and_full_harnesses_are_skipped() {
         None
     );
 }
+
+#[test]
+fn a_full_account_falls_back_to_the_same_harness_on_another_account() {
+    let roster: Vec<(String, String)> = [("ada", "claude@work"), ("bea", "claude"), ("cy", "claude@home")]
+        .iter()
+        .map(|(name, key)| ((*name).to_string(), (*key).to_string()))
+        .collect();
+    let windows = [window("claude@work", 100.0), window("claude", 100.0)];
+
+    let pick = fallback(&roster, &["ada".into()], "claude@work", &windows);
+
+    assert!(full(&windows, "claude@work"));
+    assert!(!full(&windows, "claude@home"));
+    assert_eq!(pick.as_deref(), Some("cy"));
+}

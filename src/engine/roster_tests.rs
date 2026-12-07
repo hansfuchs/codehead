@@ -30,3 +30,11 @@ fn toml_keeps_unset_keys_out() {
 
     assert_eq!(back.model.as_deref(), Some("opus"));
 }
+
+#[test]
+fn an_empty_account_is_the_harness_own_login() {
+    let agent = parse("vex", "harness = \"codex\"\naccount = \"\"\n").unwrap();
+
+    assert_eq!(agent.account, None);
+    assert_eq!(agent.login(), "codex");
+}

@@ -12,7 +12,7 @@ use crate::infra::sandbox::{Backend, Network, Policy, Tier};
 
 use super::git::git_dirs;
 use super::git::{ensure_guarded, git_guard, hooks_dirs, is_shared, submodule_guards};
-use super::home::{claude_scripts, codex_home_programs, ensure_caches};
+use super::home::{claude_scripts, codex_home_programs, ensure_caches, state_dirs};
 use super::network::{network, published};
 use super::worktrees::Linked;
 
@@ -160,6 +160,9 @@ fn hidden(inputs: &Inputs) -> Vec<PathBuf> {
             .map(|name| home.join(name))
             .filter(|login| !inputs.state.iter().any(|state| login.starts_with(state))),
     );
+
+    // the subscription accounts' logins: the own account's dir (a state dir) is a write path in it
+    hide.push(crate::engine::accounts::root());
 
     hide.extend(inputs.run.iter().flat_map(|run| {
         [super::network::PROXIES, super::network::PORTS, super::docker::SOCKETS].map(|name| run.join(name))
@@ -476,7 +479,7 @@ pub(crate) fn of(
     ensure_caches(&home);
 
     let (session, run) = session_paths();
-    let state = state_dirs(&home, harness);
+    let state = state_dirs(&home, harness, spec.agent.account.as_deref());
     let network = network(&backend, spec.thread, &settings);
     let tools = super::network::tools(&backend, spec.thread, &settings);
     let repo = thread.as_ref().and_then(crate::domain::threads::repo_of_thread_store);
@@ -535,24 +538,6 @@ fn container_of(
         container::image_now(&engine, &source, snapshot).or_else(|| container::prepare(&engine, &source).ok())?;
 
     Some(container::Container { engine, image })
-}
-
-/// HARNESS's state dirs under HOME, made when missing (a file: only when there).
-pub(super) fn state_dirs(home: &Path, harness: &crate::engine::harnesses::Harness) -> Vec<PathBuf> {
-    let mut dirs: Vec<PathBuf> = harness.state.iter().map(|name| home.join(name)).collect();
-
-    if harness.name == "codex"
-        && let Some(own) = std::env::var_os("CODEX_HOME").filter(|value| !value.is_empty())
-    {
-        dirs.push(PathBuf::from(own));
-    }
-
-    // tests: 0 dir made in the owner's home
-    for dir in dirs.iter().filter(|dir| !cfg!(test) && dir.extension().is_none()) {
-        let _ = std::fs::create_dir_all(dir);
-    }
-
-    dirs
 }
 
 /// The path a tool OUTPUT says the sandbox refused (`/x: Read-only file system`, `cannot

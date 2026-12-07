@@ -12,10 +12,10 @@ impl Host {
                 self.push(&json!({"op": "delta", "agent": agent, "text": text}));
                 self.live.entry(agent).or_default().push_str(&text);
             }
-            // the plan's windows are the account's: 1 file for every host, under the harness
+            // the plan's windows are the account's: 1 file for every host, under the usage key
             Out::Limits(limits) => {
                 // an agent gone from the roster: Claude Code, the 1st harness to report windows
-                let harness = harness_of(&agent).unwrap_or_else(|| "claude".into());
+                let harness = usage_key(&agent, self).unwrap_or_else(|| "claude".into());
 
                 crate::engine::limits::record(&harness, &limits);
             }
@@ -59,10 +59,15 @@ impl Host {
     }
 }
 
-/// The harness of AGENT (`claude`, `codex`, …): its plan windows and $ sums go under it. None:
-/// the agent is gone from the roster.
-fn harness_of(agent: &str) -> Option<String> {
-    roster::get(agent).and_then(|profile| profile.harness.split('/').next().map(String::from))
+/// The usage key of AGENT (`claude`, `claude@work`, `codex`, …): its plan windows and $ sums go
+/// under it. The login its session runs: the roster's can have changed since. None: 0 session,
+/// the agent gone from the roster.
+pub(super) fn usage_key(agent: &str, host: &Host) -> Option<String> {
+    host.sessions
+        .get(agent)
+        .map(|live| live.login.clone())
+        .filter(|login| !login.is_empty())
+        .or_else(|| roster::get(agent).map(|profile| profile.login()))
 }
 
 fn kill_unresponsive_session(killed: bool, live: &mut super::Live) {
@@ -354,7 +359,7 @@ fn record_turn_end(agent: &str, host: &mut Host, pending_resume: &mut Option<Str
     }
 
     // the harness's $: the base of the $ per % of its plan windows
-    if let Some(harness) = harness_of(agent) {
+    if let Some(harness) = usage_key(agent, host) {
         crate::engine::limits::add_cost(&harness, cost);
     }
 

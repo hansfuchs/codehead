@@ -89,6 +89,8 @@ const ALIASES: [(&str, &str); 4] = [
 pub(crate) struct Agent {
     pub name: String,
     pub harness: String,
+    /// The subscription account its harness signs in to (`engine::accounts`).
+    pub account: Option<String>,
     pub model: Option<String>,
     pub color: Option<String>,
     pub mode: String,
@@ -102,11 +104,18 @@ pub(crate) struct Agent {
 }
 
 impl Agent {
-    /// `claude` or `claude/opus`.
+    /// The harness and its login: `claude`, `claude@work` (on account work).
+    pub(crate) fn login(&self) -> String {
+        crate::engine::accounts::key(&self.harness, self.account.as_deref())
+    }
+
+    /// `claude`, `claude/opus`, `claude@work/opus` (on account work).
     pub(crate) fn harness_model(&self) -> String {
+        let harness = self.login();
+
         match &self.model {
-            Some(model) if !model.is_empty() => format!("{}/{model}", self.harness),
-            _ => self.harness.clone(),
+            Some(model) if !model.is_empty() => format!("{harness}/{model}"),
+            _ => harness,
         }
     }
 }
@@ -159,6 +168,7 @@ fn from_roster(record: &roster::Agent, seen: &HashMap<String, i64>) -> Agent {
     Agent {
         name: record.name.clone(),
         harness: record.harness.clone(),
+        account: record.account.clone(),
         model: record.model.clone(),
         color: record.color.clone(),
         mode: record.mode.clone(),
@@ -306,15 +316,46 @@ pub(crate) struct Spec {
     pub mcp: Vec<String>,
 }
 
-/// `claude/opus` → (claude, Some(opus)).
-fn split_harness(harness_model: &str) -> (String, Option<String>) {
-    match harness_model.split_once('/') {
-        Some((harness, model)) => (
-            harness.to_string(),
-            Some(model.to_string()).filter(|model| !model.is_empty() && model != "default"),
-        ),
-        None if harness_model.is_empty() => ("claude".into(), None),
-        None => (harness_model.to_string(), None),
+/// What the harness field names: `claude@work/opus` → claude, account work, model opus.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Choice {
+    pub harness: String,
+    pub account: Option<String>,
+    pub model: Option<String>,
+}
+
+/// `claude@work/opus`, `claude/opus`, `claude` → its `Choice`. Empty: claude.
+pub(crate) fn split_harness(harness_model: &str) -> Choice {
+    let (with_account, model) = harness_model.split_once('/').unwrap_or((harness_model, ""));
+    let (harness, account) = with_account.split_once('@').unwrap_or((with_account, ""));
+    let some = |text: &str| Some(text.trim().to_string()).filter(|text| !text.is_empty());
+
+    Choice {
+        harness: some(harness).unwrap_or_else(|| "claude".into()),
+        account: some(account),
+        // `default`: the harness's own model; an account can be named `default`
+        model: some(model).filter(|model| model != "default"),
+    }
+}
+
+/// CHOICE's harness is one codehead drives, its account one of a harness with accounts.
+fn known(choice: &Choice) -> Result<(), String> {
+    let harness = &choice.harness;
+
+    if crate::engine::harnesses::get(harness).is_none() {
+        return Err(format!(
+            "harness {harness:?}: one of {}",
+            crate::engine::harnesses::ALL
+                .iter()
+                .map(|harness| harness.name)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+
+    match &choice.account {
+        Some(account) => crate::engine::accounts::validate(harness, account).map(|_| ()),
+        None => Ok(()),
     }
 }
 
@@ -331,33 +372,19 @@ fn set_profile(record: &mut roster::Agent, text: &str) {
     });
 }
 
-/// Harness H is one codehead drives.
-fn known(harness: &str) -> Result<(), String> {
-    match crate::engine::harnesses::get(harness) {
-        Some(_) => Ok(()),
-        None => Err(format!(
-            "harness {harness:?}: one of {}",
-            crate::engine::harnesses::ALL
-                .iter()
-                .map(|harness| harness.name)
-                .collect::<Vec<_>>()
-                .join(", ")
-        )),
-    }
-}
-
 pub(crate) fn create(spec: &Spec) -> Result<(), String> {
     if roster::get(&spec.name).is_some() {
         return Err(format!("agent {} exists", spec.name));
     }
 
-    let (harness, model) = split_harness(&spec.harness);
+    let choice = split_harness(&spec.harness);
 
-    known(&harness)?;
+    known(&choice)?;
     let mut record = roster::Agent {
         name: spec.name.clone(),
-        harness,
-        model,
+        harness: choice.harness,
+        account: choice.account,
+        model: choice.model,
         mode: spec.mode.clone(),
         color: spec.color.clone(),
         mcp: spec.mcp.clone(),
@@ -378,10 +405,10 @@ pub(crate) fn edit(old: &Agent, spec: &Spec) -> Result<(), String> {
     let mut record = roster::get(&spec.name).ok_or_else(|| format!("no agent {}", spec.name))?;
 
     if !spec.harness.is_empty() && spec.harness != old.harness_model() {
-        let (harness, model) = split_harness(&spec.harness);
+        let choice = split_harness(&spec.harness);
 
-        known(&harness)?;
-        (record.harness, record.model) = (harness, model);
+        known(&choice)?;
+        (record.harness, record.account, record.model) = (choice.harness, choice.account, choice.model);
     }
 
     record.mode.clone_from(&spec.mode);
@@ -396,9 +423,20 @@ pub(crate) fn edit(old: &Agent, spec: &Spec) -> Result<(), String> {
     roster::save(&record)
 }
 
-/// Changes a live session keeps from its start: harness, model, mode, prompt.
+/// Changes a live session keeps from its start: harness, account, model, mode, prompt.
 pub(crate) fn profile_changed(old: &Agent, new: &Agent) -> bool {
-    (&old.harness, &old.model, &old.mode, &old.prompt) != (&new.harness, &new.model, &new.mode, &new.prompt)
+    (&old.harness_model(), &old.mode, &old.prompt) != (&new.harness_model(), &new.mode, &new.prompt)
+}
+
+/// A session of OLD resumes under NEW: the same harness, the same session store. Claude
+/// accounts share `~/.claude` (its sessions with them); each codex account keeps its own.
+pub(crate) fn same_login(old: &Agent, new: &Agent) -> bool {
+    let store = |agent: &Agent| match crate::engine::accounts::provider(&agent.harness) {
+        Some("codex") => agent.account.clone(),
+        _ => None,
+    };
+
+    old.harness == new.harness && store(old) == store(new)
 }
 
 /// What `restart` did.

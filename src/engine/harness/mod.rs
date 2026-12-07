@@ -308,6 +308,9 @@ mod tests;
 mod harness_spawn;
 pub(crate) use harness_spawn::*;
 
+mod harness_pipes;
+pub(crate) use harness_pipes::*;
+
 mod harness_parser;
 
 mod harness_prompt;

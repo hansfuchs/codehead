@@ -17,6 +17,8 @@ fn live(busy: bool) -> Live {
         interrupted: false,
         mcp: String::new(),
         access: String::new(),
+        login: String::new(),
+        signed: 0,
         exited: None,
     }
 }
@@ -72,6 +74,28 @@ fn a_busy_agent_or_a_stranger_stays_as_it_is() {
     assert!(stranger.is_err());
     assert!(host.sessions.contains_key("ada"), "the turn goes on");
     assert_eq!(store::load(&thread.id).unwrap().unsandboxed, Vec::<String>::new());
+
+    if let Some(mut live) = host.sessions.remove("ada") {
+        live.session.kill();
+    }
+
+    let _ = store::delete(&thread.id);
+}
+
+/// The owner moved ada to another account mid-session: its windows and $ still go to the login
+/// its process runs.
+#[test]
+fn usage_goes_to_the_login_the_session_runs() {
+    let thread = saved_thread();
+    let (htx, _harness_rx) = mpsc::channel();
+    let mut host = test_host(thread.id.clone(), htx);
+    let mut session = live(false);
+
+    session.login = "claude@tst-started".into();
+    host.sessions.insert("ada".into(), session);
+    let key = events::usage_key("ada", &host);
+
+    assert_eq!(key.as_deref(), Some("claude@tst-started"));
 
     if let Some(mut live) = host.sessions.remove("ada") {
         live.session.kill();

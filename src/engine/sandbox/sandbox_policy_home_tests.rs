@@ -192,3 +192,33 @@ fn open_writes_the_editor_configs_and_a_dotfiles_checkout() {
 
     let _ = std::fs::remove_dir_all(&fixture.base);
 }
+
+/// The accounts' logins stay hidden: an agent writes its own account's dir only.
+#[test]
+fn an_agent_writes_its_own_account_and_never_sees_the_others() {
+    let home = PathBuf::from("/home/ada");
+    let own = crate::engine::accounts::dir("codex", "tst-sandbox-own");
+    let other = crate::engine::accounts::dir("codex", "tst-sandbox-other");
+
+    std::fs::create_dir_all(&own).unwrap();
+    std::fs::create_dir_all(&other).unwrap();
+    let mut inputs = home_inputs(Template::Read, &home, vec![home.join("app")], Vec::new());
+
+    inputs.state = vec![own.clone()];
+    let policy = build(&inputs);
+    let rules = policy.rules();
+
+    let rule_of = |path: &Path| {
+        rules
+            .iter()
+            .filter(|(_, rule_path)| path.canonicalize().is_ok_and(|real| real.starts_with(rule_path)))
+            .max_by_key(|(_, rule_path)| rule_path.components().count())
+            .map(|(rule, _)| *rule)
+    };
+
+    assert_eq!(rule_of(&own), Some(crate::infra::sandbox::Rule::Write));
+    assert_eq!(rule_of(&other), Some(crate::infra::sandbox::Rule::Hide));
+
+    std::fs::remove_dir_all(own).unwrap();
+    std::fs::remove_dir_all(other).unwrap();
+}

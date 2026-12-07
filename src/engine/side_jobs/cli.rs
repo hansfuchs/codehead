@@ -1,16 +1,14 @@
 //! Side jobs on the 2 CLIs with a 1-shot mode of their own: `claude -p`, `codex exec`.
 
-use crate::engine::harnesses::Harness;
-
-use super::{Answer, Ask, TIMEOUT};
+use super::{Answer, Ask, Login, TIMEOUT};
 
 /// Read-only tools of a Claude Code side job.
 const READ_TOOLS: &str = "Read,Grep,Glob";
 
 /// `claude -p`: 0 settings, 0 MCP, 0 session file; the schema as `--json-schema`.
-pub(super) fn claude(harness: &Harness, model: Option<&str>, ask: &Ask) -> Result<Answer, String> {
+pub(super) fn claude(login: Login, model: Option<&str>, ask: &Ask) -> Result<Answer, String> {
     let tools = if ask.tools { READ_TOOLS } else { "" };
-    let mut command = super::command(harness, "claude", ask.dir, &[])?;
+    let mut command = super::command(login, "claude", ask.dir, &[])?;
 
     command.current_dir(ask.dir).args(["-p", "--tools", tools]);
 
@@ -85,10 +83,12 @@ fn nested_sandbox() -> &'static str {
 }
 
 /// `codex exec` in a read-only sandbox; the schema as `--output-schema`; its last message.
-pub(super) fn codex(harness: &Harness, model: Option<&str>, ask: &Ask) -> Result<String, String> {
+pub(super) fn codex(login: Login, model: Option<&str>, ask: &Ask) -> Result<String, String> {
     let tmp = crate::infra::paths::Scratch::new("side").map_err(|error| format!("codex: {error}"))?;
     let last = tmp.join("last.txt");
-    let mut command = super::command(harness, "codex", ask.dir, &[tmp.to_path_buf()])?;
+    let mut command = super::command(login, "codex", ask.dir, &[tmp.to_path_buf()])?;
+
+    command.args(crate::engine::accounts::codex_args(login.account));
 
     command
         .current_dir(ask.dir)

@@ -1,6 +1,7 @@
-//! Agent cards, as every screen shows them: grouped by harness (groups and agents A→Z), a heading
-//! row per group (`claude · 3`), the cards in as many columns as fit. A card: sprite left, text
-//! right; with a border (agents tab, task picker, F2 menu) or without (the `@` dropdown).
+//! Agent cards, as every screen shows them: grouped by harness and account (groups and agents
+//! A→Z), a heading row per group (`claude · 3`, `claude@work · 2`), the cards in as many columns
+//! as fit. A card: sprite left, text right; with a border (agents tab, task picker, F2 menu) or
+//! without (the `@` dropdown).
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -24,13 +25,13 @@ pub(crate) struct Grid {
     pub height: usize,
 }
 
-/// Indexes of AGENTS by harness (groups and agents A→Z), only the agents KEEP lets through.
+/// Indexes of AGENTS by harness and account (groups and agents A→Z), only the agents KEEP lets through.
 pub(crate) fn groups(agents: &[Agent], keep: impl Fn(&Agent) -> bool) -> Vec<(String, Vec<usize>)> {
     let mut groups: std::collections::BTreeMap<String, Vec<usize>> = std::collections::BTreeMap::default();
 
     for (i, agent) in agents.iter().enumerate() {
         if keep(agent) {
-            groups.entry(agent.harness.clone()).or_default().push(i);
+            groups.entry(agent.login()).or_default().push(i);
         }
     }
 
@@ -50,7 +51,7 @@ pub(crate) fn matches(agent: &Agent, query: &str) -> bool {
     query.is_empty()
         || crate::domain::matcher::fuzzy(
             &query,
-            &format!("{} {} {}", agent.name, agent.harness, agents::model_of(agent)),
+            &format!("{} {} {}", agent.name, agent.login(), agents::model_of(agent)),
         )
         .is_some()
 }
@@ -207,14 +208,14 @@ pub(crate) fn draw_grid(
     out
 }
 
-/// `harness · model`.
+/// `harness · model`, `harness@account · model`.
 pub(crate) fn tech(agent: &Agent) -> String {
     let model = agents::model_of(agent);
 
     if model.is_empty() {
-        agent.harness.clone()
+        agent.login()
     } else {
-        format!("{} · {model}", agent.harness)
+        format!("{} · {model}", agent.login())
     }
 }
 

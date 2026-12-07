@@ -11,6 +11,9 @@ const SERVICE: &str = "codehead";
 /// A token older than this gets minted again at the next start (`claude setup-token`: 1 year).
 const TOKEN_FRESH: Duration = Duration::from_hours(24 * 330);
 
+/// How long a token of `claude setup-token` signs in.
+const TOKEN_LIFE: Duration = Duration::from_hours(24 * 365);
+
 /// A stored token and when it was minted (unix seconds; 0: unknown, pasted).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(super) struct Stored {
@@ -62,9 +65,12 @@ fn stored(harness: &str) -> Option<Stored> {
         return None;
     }
 
+    // a token minted since by another process (`codehead account add`): its minted file differs
+    let on_disk = minted_on_disk(harness);
+
     let known = READ.lock().ok().and_then(|read| {
         read.iter()
-            .find(|(name, _)| name == harness)
+            .find(|(name, stored)| name == harness && on_disk.is_none_or(|minted| minted == stored.minted))
             .map(|(_, stored)| stored.clone())
     });
 
@@ -80,7 +86,7 @@ fn stored(harness: &str) -> Option<Stored> {
 }
 
 /// HARNESS's minted token.
-pub(super) fn token(harness: &str) -> Option<String> {
+pub(crate) fn token(harness: &str) -> Option<String> {
     stored(harness).map(|stored| stored.token)
 }
 
@@ -90,14 +96,27 @@ fn minted_file(harness: &str) -> std::path::PathBuf {
     crate::engine::data_dir().join(format!("login-minted-{harness}"))
 }
 
+/// When HARNESS's token was minted, per its minted file. None: 0 file.
+pub(crate) fn minted_on_disk(harness: &str) -> Option<u64> {
+    std::fs::read_to_string(minted_file(harness))
+        .ok()
+        .and_then(|text| text.trim().parse::<u64>().ok())
+}
+
+/// HARNESS's token, per its minted file, is older than `TOKEN_LIFE`: it signs in 0 more.
+pub(crate) fn expired(harness: &str) -> bool {
+    minted_on_disk(harness).is_some_and(|minted| minted > 0 && now().saturating_sub(minted) >= TOKEN_LIFE.as_secs())
+}
+
+/// HARNESS's token, per its minted file, is older than `TOKEN_FRESH`: time to mint a new one.
+pub(crate) fn due(harness: &str) -> bool {
+    minted_on_disk(harness).is_some_and(|minted| minted > 0 && now().saturating_sub(minted) >= TOKEN_FRESH.as_secs())
+}
+
 /// HARNESS has a token minted less than `TOKEN_FRESH` ago. 0 minted file (a token of an older
 /// codehead): the keychain says, once.
 pub(super) fn fresh(harness: &str) -> bool {
-    let minted = std::fs::read_to_string(minted_file(harness))
-        .ok()
-        .and_then(|text| text.trim().parse::<u64>().ok());
-
-    if let Some(minted) = minted {
+    if let Some(minted) = minted_on_disk(harness) {
         return minted > 0 && now().saturating_sub(minted) < TOKEN_FRESH.as_secs();
     }
 
@@ -111,7 +130,7 @@ pub(super) fn fresh(harness: &str) -> bool {
 }
 
 /// TOKEN of HARNESS into the keychain, minted now.
-pub(super) fn save(harness: &str, token: &str) -> Result<(), String> {
+pub(crate) fn save(harness: &str, token: &str) -> Result<(), String> {
     let stored = Stored {
         token: token.trim().to_string(),
         minted: now(),
@@ -127,7 +146,7 @@ pub(super) fn save(harness: &str, token: &str) -> Result<(), String> {
 }
 
 /// HARNESS's minted token gone.
-pub(super) fn remove(harness: &str) -> Result<(), String> {
+pub(crate) fn remove(harness: &str) -> Result<(), String> {
     remember(harness, None);
 
     let _ = std::fs::remove_file(minted_file(harness));

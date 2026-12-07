@@ -1,8 +1,8 @@
 //! Model lists of the harnesses, for the model dropdown of the agent form.
 //! - Claude Code: the `models` setting where set; else a probe of its ACP adapter
 //!   (`claude-agent-acp`) where installed; else the aliases with their exact ids, then the ids.
-//! - Codex: `~/.codex/models_cache.json` (the codex CLI's server list: models of the picker,
-//!   by priority). The CLI refreshes it; codehead runs the same CLI (`codex app-server`).
+//! - Codex: `~/.codex/models_cache.json`, else a codex account's (the codex CLI's server list: models
+//!   of the picker, by priority). The CLI refreshes it; codehead runs the same CLI (`codex app-server`).
 //! - `OpenCode`: the models of the OpenAI-compatible endpoints that answer (`engine::endpoints`),
 //!   then `opencode models`, else an ACP probe.
 //! - Other ACP harnesses: a probe: the ACP command, `initialize`, `session/new` in a temp dir,
@@ -133,17 +133,7 @@ pub(crate) fn read(harness: &str) -> Result<Vec<Model>, String> {
 
     match (harness.name, &harness.drive) {
         ("claude", _) | (_, Drive::Claude) => Ok(claude_models()),
-        ("codex", _) => {
-            let home = crate::infra::config::home();
-            let cached = std::fs::read_to_string(home.join(".codex/models_cache.json"))
-                .map_or_default(|text| codex_cache(&text));
-
-            if cached.is_empty() {
-                Err("0 models in ~/.codex/models_cache.json: run `codex` once".into())
-            } else {
-                Ok(cached)
-            }
-        }
+        ("codex", _) => codex_models(),
         ("opencode", _) => {
             let own = match run(&["opencode".into(), "models".into()], TIMEOUT).map(|text| lines(&text)) {
                 Ok(models) if !models.is_empty() => Ok(models),
@@ -154,6 +144,24 @@ pub(crate) fn read(harness: &str) -> Result<Vec<Model>, String> {
         }
         _ => probe(),
     }
+}
+
+/// Codex's models: the list in its own home, else in a codex account's (`engine::accounts`): an
+/// owner on accounts only has 0 list in `~/.codex`.
+fn codex_models() -> Result<Vec<Model>, String> {
+    let accounts = crate::engine::accounts::names("codex");
+    let homes = std::iter::once(crate::infra::config::home().join(".codex"))
+        .chain(accounts.iter().map(|name| crate::engine::accounts::dir("codex", name)));
+
+    for home in homes {
+        let cached = std::fs::read_to_string(home.join("models_cache.json")).map_or_default(|text| codex_cache(&text));
+
+        if !cached.is_empty() {
+            return Ok(cached);
+        }
+    }
+
+    Err("0 models in ~/.codex/models_cache.json: run `codex` once".into())
 }
 
 /// OWN (`OpenCode`'s models) and the models of every endpoint that answers

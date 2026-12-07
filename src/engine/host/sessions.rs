@@ -100,28 +100,39 @@ impl Host {
     pub(crate) fn thread(&self) -> Result<store::Thread, String> {
         store::load(&self.id).ok_or_else(|| format!("thread {} gone", self.id))
     }
-    /// AGENT on the thread (joins it first), with a running session.
-    pub(crate) fn ensure(&mut self, agent: &str) -> Result<(), String> {
-        let mut thread = self.thread()?;
+    /// The thread with AGENT on it: an active agent not on it yet joins.
+    fn join(&mut self, agent: &str) -> Result<store::Thread, String> {
+        let thread = self.thread()?;
 
-        if !thread.agents.iter().any(|member| member == agent) {
-            roster::get(agent)
-                .filter(|profile| !profile.archived)
-                .ok_or_else(|| format!("no agent {agent}"))?;
-            thread = store::update(&self.id, |stored| stored.agents.push(agent.to_string()))?;
-            self.log(Some(agent), Kind::Join);
+        if thread.agents.iter().any(|member| member == agent) {
+            return Ok(thread);
         }
 
+        roster::get(agent)
+            .filter(|profile| !profile.archived)
+            .ok_or_else(|| format!("no agent {agent}"))?;
+
+        let thread = store::update(&self.id, |stored| stored.agents.push(agent.to_string()))?;
+
+        self.log(Some(agent), Kind::Join);
+
+        Ok(thread)
+    }
+
+    /// AGENT on the thread (joins it first), with a running session.
+    pub(crate) fn ensure(&mut self, agent: &str) -> Result<(), String> {
+        let mut thread = self.join(agent)?;
         let profile = roster::get(agent).ok_or_else(|| format!("no agent {agent}"))?;
         let mcp = crate::engine::servers::stamp(&profile);
         let access = access_stamp(&thread);
+        let login = profile.login();
+        let signed = crate::engine::accounts::stamp(&profile.harness, profile.account.as_deref());
 
-        // the MCP servers or the sandbox access changed: an idle session restarts (resumed: the
-        // conversation stays)
-        let ready = self
-            .sessions
-            .get(agent)
-            .is_some_and(|live| live.busy || (live.mcp == mcp && live.access == access));
+        // the MCP servers, the sandbox access, the login or its token changed: an idle session
+        // restarts (resumed: the conversation stays)
+        let ready = self.sessions.get(agent).is_some_and(|live| {
+            live.busy || (live.mcp == mcp && live.access == access && live.login == login && live.signed == signed)
+        });
 
         if ready {
             return Ok(());
@@ -167,6 +178,8 @@ impl Host {
                 interrupted: false,
                 mcp,
                 access,
+                login,
+                signed,
                 exited: None,
             },
         );

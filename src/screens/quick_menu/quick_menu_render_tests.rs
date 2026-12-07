@@ -5,6 +5,7 @@ fn agent(name: &str, harness: &str) -> Agent {
     Agent {
         name: name.into(),
         harness: harness.into(),
+        account: None,
         model: None,
         color: None,
         mode: String::new(),

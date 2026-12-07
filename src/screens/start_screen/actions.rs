@@ -374,6 +374,7 @@ fn after_agent_saved(app: &mut App, form: &AgentForm, spec: &agents::Spec) {
     let msg = format!("{} {}", spec.name, if old_name.is_some() { "saved" } else { "created" });
 
     app.toast(msg.clone(), false);
+    app.sign_in_if_new(&form.login());
 
     if let Some(old) = form.edit.clone()
         && let Some(new) = agents::roster_only().into_iter().find(|agent| agent.name == spec.name)
@@ -392,7 +393,7 @@ fn restart_changed_agent(app: &mut App, msg: String, old: agents::Agent, new: ag
 
     app.job(move || {
         let uses = agents::usage().remove(&new.name).unwrap_or_default();
-        let result = agents::restart(&new, old.harness == new.harness, &uses, &logs);
+        let result = agents::restart(&new, agents::same_login(&old, &new), &uses, &logs);
 
         let cache = if cache_break && result.resumed > 0 {
             " · model changed: each resumed session re-writes its prompt cache once"

@@ -48,7 +48,11 @@ pub(super) fn needs_harness_rows(
         format!(" for {what}")
     };
 
-    let capable = agents_on(roster, &harness, true, agent);
+    // on the harness, any account
+    let capable: Vec<&(String, String)> = roster
+        .iter()
+        .filter(|(name, on)| name != agent && crate::engine::accounts::harness_of_key(on) == harness)
+        .collect();
 
     let list = if capable.is_empty() {
         "none".to_string()
@@ -160,17 +164,9 @@ pub(crate) fn offline(msg: &str) -> bool {
     .iter()
     .any(|sign| msg.contains(sign))
 }
-/// Agents (name, harness) other than SKIP on HARNESS (Some) / not on it (None: other harnesses).
-pub(super) fn agents_on<'a>(
-    roster: &'a [(String, String)],
-    harness: &str,
-    same: bool,
-    skip: &str,
-) -> Vec<&'a (String, String)> {
-    roster
-        .iter()
-        .filter(|(name, on)| name != skip && (on == harness) == same)
-        .collect()
+/// Agents (name, usage key) other than SKIP not on usage key KEY: other harnesses and accounts.
+pub(super) fn agents_off<'a>(roster: &'a [(String, String)], key: &str, skip: &str) -> Vec<&'a (String, String)> {
+    roster.iter().filter(|(name, on)| name != skip && on != key).collect()
 }
 /// The hint rows of an error: what to do next, which agents can go on.
 pub(super) fn error_hint(agent: &str, text: &str, roster: &[(String, String)], resume: Option<u64>) -> Vec<String> {
@@ -180,10 +176,10 @@ pub(super) fn error_hint(agent: &str, text: &str, roster: &[(String, String)], r
         .map_or_default(|(_, on)| on.clone());
 
     if usage_limit(text) {
-        let alt = agents_on(roster, &harness, false, agent);
+        let alt = agents_off(roster, &harness, agent);
         let mut hints = vec![format!(
             "{agent} stopped: {} usage limit reached.",
-            crate::engine::harnesses::get(&harness).map_or(harness.as_str(), |known| known.label)
+            crate::engine::accounts::label(&harness)
         )];
 
         if let Some(at) = resume {
@@ -191,10 +187,10 @@ pub(super) fn error_hint(agent: &str, text: &str, roster: &[(String, String)], r
         }
 
         if alt.is_empty() {
-            hints.push("Agents on other harnesses: none".into());
+            hints.push("Agents on other harnesses or accounts: none".into());
         } else {
             hints.push(format!(
-                "Agents on other harnesses: {}",
+                "Agents on other harnesses or accounts: {}",
                 alt.iter()
                     .map(|(name, on)| format!("@{name} ({on})"))
                     .collect::<Vec<_>>()

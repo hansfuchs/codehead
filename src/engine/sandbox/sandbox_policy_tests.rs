@@ -237,7 +237,7 @@ fn each_harness_spawns_inside_the_sandbox() {
     for name in ["claude", "codex", "opencode"] {
         let harness = crate::engine::harnesses::get(name).unwrap();
 
-        let (command, policy) = crate::engine::harness::harness_command(harness.bin, &spec, harness);
+        let (command, policy) = crate::engine::harness::harness_command(harness.bin, &spec, harness).unwrap();
         let policy = policy.unwrap();
 
         assert_eq!(command.get_program(), program.as_os_str(), "harness {name}");
@@ -295,7 +295,7 @@ fn an_agent_with_sandbox_off_spawns_without_it() {
     };
     let harness = crate::engine::harnesses::get("opencode").unwrap();
 
-    let (command, policy) = crate::engine::harness::harness_command(harness.bin, &spec, harness);
+    let (command, policy) = crate::engine::harness::harness_command(harness.bin, &spec, harness).unwrap();
 
     assert!(policy.is_none());
     assert_eq!(command.get_program(), harness.bin);

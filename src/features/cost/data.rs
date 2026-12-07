@@ -65,8 +65,8 @@ fn account_event(
     let i = if let Some(i) = usage.iter().position(|candidate| candidate.agent == name) {
         i
     } else {
-        // the roster's harness; a removed agent: unknown
-        let harness = crate::engine::roster::get(&name).map_or_else(|| "?".into(), |entry| entry.harness);
+        // the roster's usage key (`claude@work`: 1 group per account); a removed agent: unknown
+        let harness = crate::engine::roster::get(&name).map_or_else(|| "?".into(), |entry| entry.login());
 
         usage.push(AgentUse {
             agent: name.clone(),

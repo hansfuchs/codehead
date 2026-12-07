@@ -112,7 +112,7 @@ so a branch switch by an agent shows within 3 s.
 
 ## Notes in the stream
 
-- **Errors** come with what to do next. A usage limit lists the agents on other harnesses
+- **Errors** come with what to do next. A usage limit lists the agents on other harnesses or accounts
   that can go on (`@agent` → `→` replace).
 - **needs harness**: an agent that cannot do a step on its own harness says so; codehead
   lists the agents on the harness it needs.

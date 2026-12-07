@@ -9,6 +9,7 @@
 //! - `mcp`: `codehead mcp`, the tools agents use to message each other.
 //! - `servers`: the MCP servers codehead owns and connects to every harness.
 
+pub(crate) mod accounts;
 pub(crate) mod acp;
 pub(crate) mod auth;
 pub(crate) mod bench;

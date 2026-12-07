@@ -3,8 +3,9 @@
 //! task at their own pace; the window's clock already runs.
 //!
 //! "Not running": `limits.json` has 0 report of the window, or its reset time is past. 1 try per
-//! harness per [`GAP`] (every codehead process: the mark sits in `limits.json`). The reply's
-//! limit reports go into `limits.json`: the next check sees the new window.
+//! usage key (a harness, or a harness on an account: `claude@work`) per [`GAP`] (every codehead
+//! process: the mark sits in `limits.json`). The reply's limit reports go into `limits.json`:
+//! the next check sees the new window.
 //!
 //! The watch ([`watch`]): every codehead process (the screen, each host) checks `limits.json`
 //! every [`TICK`]. A window whose reset time passed [`DELAY`] ago: 1 trigger message starts the new
@@ -26,20 +27,46 @@ const GIVE_UP: u64 = 3600;
 /// The watch reads `limits.json` this often.
 const TICK: std::time::Duration = std::time::Duration::from_secs(15);
 
-/// A harness with a short plan window: its weakest model, the command of 1 message on it.
+/// A short plan window to start: its usage key (`claude`, `claude@work`), its account.
 struct Warm {
-    harness: &'static str,
-    cmd: fn() -> Vec<String>,
+    key: String,
+    account: Option<String>,
 }
 
-/// The harnesses that report a short window to codehead. Codex reports its windows (app server
-/// `account/rateLimits/*`) only while a codex agent runs: 0 entry, 0 warm-up message.
-const ALL: [Warm; 1] = [Warm {
-    harness: "claude",
-    // 0 tools, 0 MCP servers, 0 settings (0 hooks), 0 saved session
-    cmd: || {
-        [
-            "claude",
+/// The windows that report to codehead: Claude Code's, on its own login and on each claude
+/// account an active agent runs (signed in; installed only): 0 window started on an account
+/// 0 agent uses. Codex reports its windows (app server `account/rateLimits/*`) only while a
+/// codex agent runs: 0 warm-up message.
+fn targets() -> Vec<Warm> {
+    if !super::harnesses::get("claude").is_some_and(|harness| crate::infra::paths::on_path(harness.bin)) {
+        return Vec::new();
+    }
+
+    let used: Vec<String> = super::roster::active()
+        .into_iter()
+        .filter(|agent| super::accounts::provider(&agent.harness) == Some("claude"))
+        .filter_map(|agent| agent.account)
+        .collect();
+    let accounts = super::accounts::names("claude")
+        .into_iter()
+        .filter(|name| used.contains(name) && super::accounts::signed_in("claude", name));
+
+    std::iter::once(None)
+        .chain(accounts.map(Some))
+        .map(|account| Warm {
+            key: super::accounts::key("claude", account.as_deref()),
+            account,
+        })
+        .collect()
+}
+
+/// 1 message on the weakest model of WARM's login: 0 tools, 0 MCP servers, 0 settings (0 hooks),
+/// 0 saved session. None: the account's login is gone.
+fn command(warm: &Warm) -> Option<Command> {
+    let mut command = Command::new("claude");
+
+    command
+        .args([
             "-p",
             "hi",
             "--model",
@@ -53,11 +80,12 @@ const ALL: [Warm; 1] = [Warm {
             "--strict-mcp-config",
             "--setting-sources",
             "",
-        ]
-        .map(String::from)
-        .to_vec()
-    },
-}];
+        ])
+        .current_dir(super::data_dir());
+    super::accounts::apply(&mut command, "claude", warm.account.as_deref(), false).ok()?;
+
+    Some(command)
+}
 
 /// The window of HARNESS in the limits file LIMITS runs at NOW (unix s).
 fn running(limits: &Value, harness: &str, now: u64) -> bool {
@@ -123,11 +151,18 @@ fn watch_loop() -> ! {
 }
 
 fn warm_due_windows(limits: &Value, now: u64) {
-    for warm in ALL.iter().filter(|warm| due_new(limits, warm.harness, now)) {
-        if super::harnesses::get(warm.harness).is_some_and(|harness| crate::infra::paths::on_path(harness.bin))
-            && super::limits::claim_warm(warm.harness, now, |current| due_new(current, warm.harness, now))
-        {
-            super::trace(&format!("warm: new {WINDOW} window of {}", warm.harness));
+    // the roster and the accounts read only once a window of `limits.json` is due
+    let any_due = limits
+        .as_object()
+        .is_some_and(|keys| keys.keys().any(|key| due_new(limits, key, now)));
+
+    if !any_due {
+        return;
+    }
+
+    for warm in targets().iter().filter(|warm| due_new(limits, &warm.key, now)) {
+        if super::limits::claim_warm(&warm.key, now, |current| due_new(current, &warm.key, now)) {
+            super::trace(&format!("warm: new {WINDOW} window of {}", warm.key));
             run(warm);
         }
     }
@@ -142,30 +177,26 @@ pub(crate) fn warm() {
     std::thread::spawn(|| {
         let now = super::now_ms() / 1000;
 
-        for warm in ALL.iter().filter(|warm| {
-            super::harnesses::get(warm.harness).is_some_and(|harness| crate::infra::paths::on_path(harness.bin))
-        }) {
-            claim_due_window(now, warm);
+        for warm in targets() {
+            claim_due_window(now, &warm);
         }
     });
 }
 
 fn claim_due_window(now: u64, warm: &Warm) {
-    if super::limits::claim_warm(warm.harness, now, |limits| due(limits, warm.harness, now)) {
+    if super::limits::claim_warm(&warm.key, now, |limits| due(limits, &warm.key, now)) {
         run(warm);
     }
 }
 
-/// 1 message on WARM: its limit reports into `limits.json`.
 /// A warm-up call's deadline.
 const WARM_MAX: std::time::Duration = std::time::Duration::from_mins(2);
 
+/// 1 message on WARM: its limit reports into `limits.json`.
 fn run(warm: &Warm) {
-    let cmd = (warm.cmd)();
-
-    let mut command = Command::new(&cmd[0]);
-
-    command.args(&cmd[1..]).current_dir(super::data_dir());
+    let Some(command) = command(warm) else {
+        return;
+    };
 
     // a stalled network never holds the warm thread for good
     let Ok(output) = crate::infra::process::run(command, None, WARM_MAX) else {
@@ -187,7 +218,7 @@ fn run(warm: &Warm) {
 
 fn record_warm_limits(warm: &Warm, out: super::harness::Out) {
     if let super::harness::Out::Limits(windows) = out {
-        super::limits::record(warm.harness, &windows);
+        super::limits::record(&warm.key, &windows);
     }
 }
 

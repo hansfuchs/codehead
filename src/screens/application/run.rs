@@ -366,6 +366,7 @@ fn suspend(action: Suspend, application: &mut Application) {
         }
         Suspend::Prompt => edit_prompt(application),
         Suspend::Login(login) => mcp_login(&login, application),
+        Suspend::SignIn { provider, name } => account_sign_in(&provider, &name, application),
     }
 
     let _ = application.session.tty.enter(&mut application.session.out);
@@ -432,20 +433,35 @@ fn handle_event(event: Event, at: Instant, application: &mut Application) -> boo
 /// A harness CLI sign-in in the plain terminal: claude refuses one without a terminal, and the
 /// owner may have to paste the redirect URL back. Enter after it: back to codehead.
 fn mcp_login(login: &crate::features::settings::mcp_tab::Login, application: &mut Application) {
+    let argv: Vec<&str> = login.argv.iter().map(String::as_str).collect();
+    let result = in_terminal(&format!("signing in to {}", login.name), &argv);
+
+    application.app.mcp_login_ended(&login.name, result);
+}
+
+/// The browser sign-in of account NAME of PROVIDER (`codehead account add`) in the plain
+/// terminal.
+fn account_sign_in(provider: &str, name: &str, application: &mut Application) {
+    let exe = std::env::current_exe().map_or_else(|_| "codehead".into(), |exe| exe.display().to_string());
+    let result = in_terminal(
+        &format!("signing in to {provider} account {name}"),
+        &[&exe, "account", "add", provider, name],
+    );
+
+    application.app.account_sign_in_ended(provider, name, result);
+}
+
+/// ARGV in the plain terminal under TITLE, then enter: back to codehead. Ok: it ended with 0.
+fn in_terminal(title: &str, argv: &[&str]) -> Result<bool, String> {
     use std::io::Write;
 
     let mut out = std::io::stdout();
-    let _ = writeln!(
-        out,
-        "\ncodehead: signing in to {} · {}\n",
-        login.name,
-        login.argv.join(" ")
-    );
+    let _ = writeln!(out, "\ncodehead: {title} · {}\n", argv.join(" "));
     let _ = out.flush();
 
-    let mut command = std::process::Command::new(&login.argv[0]);
+    let mut command = std::process::Command::new(argv[0]);
 
-    command.args(&login.argv[1..]);
+    command.args(&argv[1..]);
     let status =
         crate::infra::terminal::run_foreground(&mut command, std::os::fd::AsRawFd::as_raw_fd(&std::io::stdin()));
 
@@ -460,11 +476,11 @@ fn mcp_login(login: &crate::features::settings::mcp_tab::Login, application: &mu
 
     let result = status
         .map(|status| status.success())
-        .map_err(|error| format!("{}: {error}", login.argv[0]));
+        .map_err(|error| format!("{}: {error}", argv[0]));
 
     let _ = write!(out, "\nenter: back to codehead ");
     let _ = out.flush();
     let _ = std::io::stdin().read_line(&mut String::new());
 
-    application.app.mcp_login_ended(&login.name, result);
+    result
 }

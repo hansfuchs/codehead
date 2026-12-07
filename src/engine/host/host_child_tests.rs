@@ -250,6 +250,8 @@ fn the_end_of_a_replaced_session_leaves_the_new_one() {
             interrupted: false,
             mcp: String::new(),
             access: String::new(),
+            login: String::new(),
+            signed: 0,
             exited: None,
         },
     );
@@ -308,6 +310,8 @@ fn a_harness_gone_with_its_stdout_held_ends_its_turn() {
             interrupted: false,
             mcp: String::new(),
             access: String::new(),
+            login: String::new(),
+            signed: 0,
             exited,
         }
     };
