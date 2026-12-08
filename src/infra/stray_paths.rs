@@ -1,6 +1,7 @@
 //! Paths in a work tree that are never the work of a checkout: the temp files of atomic writes
 //! and editor scratch files (they live for ms to s, then vanish: a row that comes and goes), and
-//! nested repos (a subagent's worktree inside the checkout: its own changes, its own view).
+//! nested repos (a subagent's worktree inside the checkout: its own changes, its own view), and
+//! the empty mount points a sandboxed agent session leaves.
 
 use std::path::Path;
 
@@ -24,6 +25,58 @@ pub(crate) fn transient(path: &str) -> bool {
 /// plain untracked dir: its files one by one), or the dir holds a `.git` entry.
 pub(crate) fn nested_repository(top: &Path, rel: &str) -> bool {
     rel.ends_with('/') || top.join(rel).join(".git").exists()
+}
+
+/// The paths a harness's sandbox (Claude Code's bubblewrap) masks in the session's work dir: 1
+/// absent in the checkout gets an empty file as the mount point, which stays after the session.
+const SANDBOX_MOUNTS: [&str; 24] = [
+    ".bash_profile",
+    ".bashrc",
+    ".gitconfig",
+    ".gitmodules",
+    ".idea",
+    ".mcp.json",
+    ".profile",
+    ".ripgreprc",
+    ".vscode",
+    ".zprofile",
+    ".zshrc",
+    ".claude/agents",
+    ".claude/commands",
+    ".claude/hooks",
+    ".claude/launch.json",
+    ".claude/loop.md",
+    ".claude/output-styles",
+    ".claude/routines",
+    ".claude/rules",
+    ".claude/scheduled_tasks.json",
+    ".claude/settings.json",
+    ".claude/settings.local.json",
+    ".claude/skills",
+    ".claude/workflows",
+];
+
+/// REL (an untracked path git listed in DIR) is a sandbox's mount point: a masked path, 0 bytes.
+/// The same path with text in it: the owner's file, it shows.
+pub(crate) fn sandbox_mount(dir: &Path, rel: &str) -> bool {
+    SANDBOX_MOUNTS.contains(&rel)
+        && std::fs::symlink_metadata(dir.join(rel)).is_ok_and(|entry| entry.is_file() && entry.len() == 0)
+}
+
+/// The untracked sandbox mount points of DIR as pathspecs that keep them out of `git add -A`.
+pub(crate) fn sandbox_mount_excludes(dir: &Path) -> Vec<String> {
+    let args = [
+        &["ls-files", "--others", "--exclude-standard", "-z", "--"][..],
+        &SANDBOX_MOUNTS,
+    ]
+    .concat();
+
+    crate::infra::git::stdout(dir, &args)
+        .unwrap_or_default()
+        .split('\0')
+        .filter(|rel| sandbox_mount(dir, rel))
+        .map(|rel| format!(":(exclude){rel}"))
+        .collect()
 }
 
 fn vim_swap(name: &str) -> bool {

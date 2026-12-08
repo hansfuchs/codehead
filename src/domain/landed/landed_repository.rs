@@ -99,15 +99,18 @@ pub(crate) fn dirty_count(dir: &Path) -> usize {
     )
     .1;
 
-    status.lines().filter(|line| counts_as_dirty(line)).count()
+    status.lines().filter(|line| counts_as_dirty(dir, line)).count()
 }
-/// LINE of `git status --porcelain`: work of the checkout (0: a nested repo, a temp file).
-pub(crate) fn counts_as_dirty(line: &str) -> bool {
+/// LINE of `git status --porcelain` in DIR: work of the checkout (0: a nested repo, a temp file,
+/// a sandbox's empty mount point).
+pub(crate) fn counts_as_dirty(dir: &Path, line: &str) -> bool {
     let Some(path) = line.strip_prefix("?? ") else {
         return !line.is_empty();
     };
 
-    !path.ends_with('/') && !crate::infra::stray_paths::transient(path)
+    !path.ends_with('/')
+        && !crate::infra::stray_paths::transient(path)
+        && !crate::infra::stray_paths::sandbox_mount(dir, path)
 }
 /// The refs state of branch B in checkout DIR (DEF: the repo's default branch).
 pub(super) fn refs(dir: &Path, branch: &str, def: Option<&str>, seen: &mut Seen) -> Refs {

@@ -44,7 +44,7 @@ pub(crate) fn preview(worktree: &Worktree) -> Vec<Line<'static>> {
     );
     let style: Vec<&str> = style
         .lines()
-        .filter(|line| crate::domain::landed::counts_as_dirty(line))
+        .filter(|line| crate::domain::landed::counts_as_dirty(dir, line))
         .collect();
 
     let col = |bad: bool| {

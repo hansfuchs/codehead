@@ -55,3 +55,36 @@ fn nested_repository_entries() {
 
     std::fs::remove_dir_all(&top).unwrap();
 }
+
+/// An empty file at a masked path: a mount point; the same path with text, another empty file: not.
+#[test]
+fn sandbox_mount_points() {
+    let top = std::env::temp_dir().join(format!("ch-stray-mount-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&top);
+
+    std::fs::create_dir_all(top.join(".claude")).unwrap();
+    std::fs::write(top.join(".claude/skills"), "").unwrap();
+    std::fs::write(top.join(".claude/settings.json"), "{}\n").unwrap();
+    std::fs::write(top.join("empty.txt"), "").unwrap();
+
+    let verdicts = (
+        sandbox_mount(&top, ".claude/skills"),
+        sandbox_mount(&top, ".claude/settings.json"),
+        sandbox_mount(&top, "empty.txt"),
+        sandbox_mount(&top, ".bashrc"),
+    );
+
+    assert_eq!(verdicts, (true, false, false, false));
+
+    // `git add -A` leaves the untracked mount point out, the file with text goes in
+    let init = std::process::Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(&top)
+        .status()
+        .unwrap();
+
+    assert!(init.success());
+    assert_eq!(sandbox_mount_excludes(&top), [":(exclude).claude/skills"]);
+
+    std::fs::remove_dir_all(&top).unwrap();
+}

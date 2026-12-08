@@ -172,7 +172,7 @@ pub(super) fn dirty_files(top: &Path) -> Vec<(String, u64)> {
 
     status
         .split('\0')
-        .filter(|entry| counts_as_dirty(entry))
+        .filter(|entry| counts_as_dirty(top, entry))
         .filter_map(|entry| entry.get(3..))
         .map(|path| (path.to_string(), changed_at(&top.join(path))))
         .collect()

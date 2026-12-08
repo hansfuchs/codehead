@@ -133,7 +133,7 @@ pub(crate) fn load_from(dir: &Path, all: bool) -> Result<Changes, String> {
     })
 }
 /// The untracked files of DIR as new-file diffs into FILES: their paths. Nested repos (a
-/// subagent's worktree) and temp files of atomic writes stay out.
+/// subagent's worktree), temp files of atomic writes and a sandbox's empty mount points stay out.
 fn add_untracked(dir: &Path, files: &mut Vec<FileDiff>) -> HashSet<String> {
     let others = git(dir, &["ls-files", "--others", "--exclude-standard", "-z"]).unwrap_or_default();
     let mut fresh = HashSet::new();
@@ -142,6 +142,7 @@ fn add_untracked(dir: &Path, files: &mut Vec<FileDiff>) -> HashSet<String> {
         .split('\0')
         .filter(|path| !path.is_empty())
         .filter(|path| !stray_paths::transient(path) && !stray_paths::nested_repository(dir, path))
+        .filter(|path| !stray_paths::sandbox_mount(dir, path))
         .take(MAX_UNTRACKED);
 
     for path in paths {

@@ -197,7 +197,16 @@ fn stage_split(dir: &Path, id: &str, since: u64, scope: Scope) -> Result<(usize,
     let groups = crate::domain::ship_split::top_dir(dir).map(|top| (crate::domain::ship_split::groups(&top, id), top));
 
     let Some((groups, top)) = groups.filter(|(groups, _)| groups.len() > 1) else {
-        crate::domain::changes::git(dir, &["add", "-A"])?;
+        // `:/`: the whole checkout, as a bare `add -A`
+        let excludes = crate::infra::stray_paths::sandbox_mount_excludes(dir);
+        let mut args = vec!["add", "-A"];
+
+        if !excludes.is_empty() {
+            args.extend(["--", ":/"]);
+            args.extend(excludes.iter().map(String::as_str));
+        }
+
+        crate::domain::changes::git(dir, &args)?;
         return Ok((0, 1));
     };
 
