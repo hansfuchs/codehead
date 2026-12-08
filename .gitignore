@@ -14,3 +14,4 @@
 /.vscode
 /.zprofile
 /.zshrc
+__pycache__/
