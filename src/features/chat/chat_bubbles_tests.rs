@@ -259,3 +259,49 @@ fn answers_to_several_questions_show_as_numbered_lists() {
     assert!(rows.iter().any(|row| row.contains("• small")), "{dump}");
     assert!(rows.iter().any(|row| row.contains("• large")), "{dump}");
 }
+
+#[test]
+fn agent_boxes_stop_at_120_columns_owner_bubbles_stay_right() {
+    let mut thread = Thread::default();
+
+    thread.push(&event_of(
+        None,
+        Kind::Prompt {
+            from: "owner".into(),
+            to: vec!["ada".into()],
+            text: "go".into(),
+        },
+    ));
+    thread.push(&event_of(Some("ada"), Kind::TurnStart));
+    thread.push(&event_of(
+        Some("ada"),
+        Kind::Text {
+            text: "word ".repeat(80),
+        },
+    ));
+    let drawn = draw(
+        &thread,
+        Look::Bubbles,
+        200,
+        &Colors::new(),
+        &[],
+        &Fold {
+            runs: &HashSet::new(),
+            all_runs: false,
+            thoughts: Thoughts::Hidden,
+            open_thoughts: &HashSet::new(),
+            all_thoughts: false,
+        },
+        &Picker::default(),
+    );
+    let dump = text(&drawn);
+
+    let owner = dump.lines().find(|row| row.contains("│ go")).unwrap();
+    let agent: Vec<&str> = dump.lines().filter(|row| row.contains("word")).collect();
+
+    assert!(owner.trim_end().width() == 200, "{dump}");
+    assert!(
+        !agent.is_empty() && agent.iter().all(|row| row.trim_end().width() <= 120),
+        "{dump}"
+    );
+}

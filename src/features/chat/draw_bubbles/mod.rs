@@ -9,6 +9,9 @@ use super::{
     shell_rows, sub_rows, theme, thought_count, thought_rows, tool_label, top_border,
 };
 
+/// Columns of an agent's box at most: lines past it are hard to read on a wide screen.
+const AGENT_WIDTH: usize = 120;
+
 pub(super) fn draw_bubbles(
     thread: &Thread,
     width: u16,
@@ -18,7 +21,9 @@ pub(super) fn draw_bubbles(
     ask: &Picker,
     (checkpoint, start): (Checkpoint, Option<(Drawn, State, usize)>),
 ) -> Drawn {
-    let width = usize::from(width.max(12));
+    // the owner's bubbles: right-aligned in the whole stream; the agents' boxes: max. AGENT_WIDTH
+    let full = usize::from(width.max(12));
+    let width = full.min(AGENT_WIDTH);
 
     // content width inside `│ ` … ` │`
     let inner = width - 2;
@@ -30,7 +35,7 @@ pub(super) fn draw_bubbles(
     };
 
     if from == 0 {
-        memo::warm_markdown(bubble_jobs(thread, colors, width));
+        memo::warm_markdown(bubble_jobs(thread, colors, (full, width)));
     }
 
     let close = |drawn: &mut Drawn, cur: &mut Option<Open>| close_bubble(width, drawn, cur);
@@ -55,6 +60,7 @@ pub(super) fn draw_bubbles(
                 colors,
                 roster,
                 fold,
+                full,
                 width,
                 inner,
                 last_of: &last_of,
@@ -129,7 +135,7 @@ fn draw_bubble_item(
             close(drawn, cur);
             gap(drawn);
 
-            owner_bubble(drawn, context.width, text, &to_note(to), *ts);
+            owner_bubble(drawn, context.full, text, &to_note(to), *ts);
         }
         Item::Settled { .. } => {
             render_bubble_settled(&context, drawn, cur, &close, &gap, idx, item);
@@ -239,6 +245,9 @@ pub(super) struct BubbleRenderContext<'render> {
     pub(super) colors: &'render HashMap<String, Color>,
     pub(super) roster: &'render [(String, String)],
     pub(super) fold: &'render Fold<'render>,
+    /// The stream's columns (the owner's bubbles).
+    pub(super) full: usize,
+    /// An agent's box: max. `AGENT_WIDTH`.
     pub(super) width: usize,
     pub(super) inner: usize,
     pub(super) last_of: &'render HashMap<&'render str, usize>,
@@ -299,13 +308,13 @@ fn to_note(to: &[String]) -> String {
 
 /// The markdown bodies of a full draw (`memo::warm_markdown`): the owner's messages and the
 /// agents' texts, each as its bubble lays it out.
-fn bubble_jobs<'text>(thread: &'text Thread, colors: &Colors, width: usize) -> Vec<memo::Job<'text>> {
+fn bubble_jobs<'text>(thread: &'text Thread, colors: &Colors, (full, width): (usize, usize)) -> Vec<memo::Job<'text>> {
     thread
         .items
         .iter()
         .filter_map(|item| match item {
             Item::Prompt { from, to, text, ts } if from == "owner" => {
-                Some(super::bubbles::owner_job(width, text, &to_note(to), *ts))
+                Some(super::bubbles::owner_job(full, text, &to_note(to), *ts))
             }
             Item::Text { agent, text, .. } if !text.trim().is_empty() => {
                 let bar = vec![Span::styled("│ ", messages::agent_border(colors, agent))];
