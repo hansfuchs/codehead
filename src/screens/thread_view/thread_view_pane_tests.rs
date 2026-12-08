@@ -358,7 +358,7 @@ fn changes_view_selects_lines_comments_on_them_and_filters_with_i_and_esc() {
     ));
     let text = screen(&mut view);
 
-    assert!(text.contains("▾ medium") && text.contains("── ☐ src/a.rs"), "{text}");
+    assert!(text.contains("▾ medium") && text.contains("☐ src/a.rs"), "{text}");
 
     // ↓ ↓ ↓: head → hunk → ` x` → `- a`; space selects 2 lines (the cursor goes down)
     for _ in 0..3 {

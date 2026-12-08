@@ -396,9 +396,8 @@ fn head_line(i: usize, file: &FileDiff, width: usize, view: &View) -> Line<'stat
         None => Span::raw(""),
     };
 
-    // a rule over the whole width: it joins the lines left and right of the view
-    let (open, close) = ("── ", "──");
-
+    // 0 rule: the head's own bg sets the file apart, a bar marks the file of the cursor
+    let open = if border == theme::accent() { "▌ " } else { "  " };
     let mut head = vec![Span::styled(open, border), mark, stage];
     let fitted = crate::ui::thread_card::fit(&name, room);
 
@@ -419,11 +418,11 @@ fn head_line(i: usize, file: &FileDiff, width: usize, view: &View) -> Line<'stat
     head.extend(flags);
 
     let used: usize = head.iter().map(|span| span.content.width()).sum();
-    let padding = width.saturating_sub(used + right.width() + 3);
+    let padding = width.saturating_sub(used + right.width() + 1);
 
-    head.push(Span::styled(format!(" {}", "─".repeat(padding)), border));
+    head.push(Span::raw(" ".repeat(padding)));
     head.push(Span::styled(right, theme::muted()));
-    head.push(Span::styled(close, border));
+    head.push(Span::raw(" "));
 
     Line::from(head)
 }
@@ -452,7 +451,6 @@ fn line_view(view: &View, i: usize) -> Line<'static> {
 
     // 0 side borders: 1 blank column left and right of the text
     let inner = width.saturating_sub(2);
-    let border = border(row.file, view);
 
     let bar = |mut spans: Vec<Span<'static>>| -> Line<'static> {
         let used: usize = spans.iter().map(|span| span.content.width()).sum();
@@ -480,7 +478,6 @@ fn line_view(view: &View, i: usize) -> Line<'static> {
             theme::muted(),
         ),
         Body::Head => head_line(row.file, file, width, view),
-        Body::Foot => Line::styled("─".repeat(width), border),
         Body::Why => {
             let why = view.ranked(&file.path).map_or_default(|(_, _, why)| why);
 

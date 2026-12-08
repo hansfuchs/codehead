@@ -134,7 +134,7 @@ fn file_rows(rows: &mut Vec<Row>, i: usize, file: &FileDiff, side: bool, view: &
     // findings, then review comments: under the 1st diff row of their line, else at the box's end
     append_file_notes(rows, i, file, view);
 
-    rows.push(Row::new(Body::Foot, i, None));
+    rows.push(Row::new(Body::Blank, i, None));
 }
 
 fn side_rows(rows: &mut Vec<Row>, i: usize, hunk_index: usize, lines: &[super::DLine], mut offset: usize) {

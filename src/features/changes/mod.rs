@@ -130,7 +130,6 @@ enum Body {
     /// The filter's result count.
     Hits(usize),
     Head,
-    Foot,
     Why,
     Note(&'static str),
     Hunk(usize),

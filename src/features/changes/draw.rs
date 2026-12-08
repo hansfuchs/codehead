@@ -75,12 +75,7 @@ fn pinned(top: usize, view: &View) -> Vec<usize> {
         return Vec::new();
     };
 
-    if row.head
-        || matches!(
-            row.body,
-            Body::Blank | Body::Group(..) | Body::Hits(_) | Body::Conflict | Body::Foot
-        )
-    {
+    if row.head || matches!(row.body, Body::Blank | Body::Group(..) | Body::Hits(_) | Body::Conflict) {
         return Vec::new();
     }
 
@@ -135,13 +130,8 @@ fn draw_row(frame: &mut Frame, rect: Rect, i: usize, x0: u16, width: u16, view: 
         tint_code_background(rect, buf, bg);
     }
 
-    if view
-        .layout
-        .rows
-        .get(i)
-        .is_some_and(|row| matches!(row.body, Body::Head | Body::Foot))
-    {
-        join_rule(frame.buffer_mut(), rect);
+    if view.layout.rows.get(i).is_some_and(|row| row.body == Body::Head) {
+        theme::fill(frame.buffer_mut(), rect, theme::section());
     }
 
     // the cursor line: on the accent, as the cursor row of every list
@@ -155,28 +145,6 @@ fn draw_row(frame: &mut Frame, rect: Rect, i: usize, x0: u16, width: u16, view: 
                 ..rect
             },
         );
-    }
-}
-
-/// A file's rule in RECT up to what is left and right of the view: through the cursor's column,
-/// and a line there (the panel's, the chat column's) takes a joint. 0 line: the rule ends.
-fn join_rule(buf: &mut ratatui::prelude::Buffer, rect: Rect) {
-    let style = buf
-        .cell((rect.x, rect.y))
-        .map_or_else(theme::line, ratatui::buffer::Cell::style);
-
-    if let Some(cell) = buf.cell_mut((rect.right(), rect.y)) {
-        cell.set_symbol("─").set_style(style);
-    }
-
-    let joints = [(rect.x.checked_sub(1), "├"), (rect.right().checked_add(1), "┤")];
-
-    for (x, joint) in joints {
-        if let Some(cell) = x.and_then(|x| buf.cell_mut((x, rect.y)))
-            && cell.symbol() == "│"
-        {
-            cell.set_symbol(joint);
-        }
     }
 }
 
