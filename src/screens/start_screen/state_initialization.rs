@@ -152,6 +152,7 @@ impl FlowSelectionState {
             agent_flows: std::collections::BTreeMap::default(),
             flow_default: None,
             flow_menu: None,
+            flow_switch: None,
             flow_lib: crate::engine::flows::Library::default(),
         }
     }

@@ -5,6 +5,11 @@ pub(super) fn mouse_compose(app: &mut App, event: MouseEvent, at: Position, down
         return false;
     }
 
+    // the flow switch's steps: any click closes them, the click goes on
+    if down {
+        app.flow_selection.flow_switch = None;
+    }
+
     // drafts dropdown: a click on a row loads it, a click next to it closes it
     if app.drafts_mouse(event, at) || app.menus_wheel(event) || mouse_compose_menus(app, at, down) {
         return true;

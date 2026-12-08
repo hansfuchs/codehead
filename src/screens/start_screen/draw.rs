@@ -226,6 +226,7 @@ pub(super) fn draw_anchor(app: &mut App, frame: &mut Frame<'_>, area: Rect, body
     }
 
     app.draw_flow_menu(frame, area);
+    app.draw_flow_switch(frame, area);
     let anchor = app.preview.regions.repo_chip;
 
     if let Some(picker) = app.repository.repo_pick.as_mut() {

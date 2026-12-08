@@ -1,0 +1,85 @@
+use super::start_screen_tests::app_with;
+use super::*;
+use ratatui::backend::TestBackend;
+
+fn press(app: &mut App, code: KeyCode) {
+    app.key(KeyEvent::new(code, KeyModifiers::NONE));
+}
+
+fn screen(app: &mut App) -> String {
+    let mut terminal = ratatui::Terminal::new(TestBackend::new(140, 50)).unwrap();
+
+    terminal.draw(|frame| app.draw(frame)).unwrap();
+    let buffer = terminal.backend().buffer().clone();
+
+    (0..50)
+        .map(|y| {
+            (0..140)
+                .map(|x| buffer[(x, y)].symbol().to_string())
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn compose_on_agents() -> App {
+    let mut app = app_with(None);
+
+    app.flow_selection.flow_lib = crate::engine::flows::Library::load(None);
+    app.flow_selection.flow_default = None;
+    app.compose.screen = Screen::Compose;
+    app.tabs_focus = false;
+    app.compose.field = Field::Agents;
+    let _ = screen(&mut app);
+
+    assert!(app.compose.sidebar.shown(), "the sidebar shows at 140 columns");
+
+    app
+}
+
+/// → on a sidebar agent: its next flow picked at once, its steps below the card; ← back to 0 flow.
+#[test]
+fn right_and_left_switch_the_flow_of_the_highlighted_agent() {
+    let mut app = compose_on_agents();
+    let agent = app.agent_list.agents[0].name.clone();
+    let first = app.flow_selection.flow_lib.flows[0].clone();
+
+    press(&mut app, KeyCode::Right);
+    let drawn = screen(&mut app);
+
+    assert_eq!(app.flow_of(&agent).0, first.slug);
+    assert!(drawn.contains(&format!("flow: {}", first.name)), "{drawn}");
+
+    let steps = crate::engine::flows::resolve(&first, &app.flow_selection.flow_lib);
+
+    assert!(drawn.contains(&steps[0].title), "{drawn}");
+
+    press(&mut app, KeyCode::Left);
+
+    assert_eq!(app.flow_of(&agent).0, "");
+
+    press(&mut app, KeyCode::Left);
+
+    let last = app.flow_selection.flow_lib.flows.last().unwrap().slug.clone();
+
+    assert_eq!(app.flow_of(&agent).0, last, "← past 0 flow wraps to the last");
+}
+
+/// Enter / tab close the steps and keep the flow; the field stays.
+#[test]
+fn enter_and_tab_close_the_steps_and_keep_the_flow() {
+    let mut app = compose_on_agents();
+    let agent = app.agent_list.agents[0].name.clone();
+
+    for code in [KeyCode::Enter, KeyCode::Tab] {
+        press(&mut app, KeyCode::Right);
+        let picked = app.flow_of(&agent).0;
+
+        press(&mut app, code);
+
+        assert!(app.flow_selection.flow_switch.is_none());
+        assert_eq!(app.flow_of(&agent).0, picked);
+        assert!(app.compose.field == Field::Agents);
+        assert!(!screen(&mut app).contains("←→ flow"));
+    }
+}

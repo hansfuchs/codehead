@@ -272,6 +272,7 @@ mod compose_files;
 mod compose_input;
 mod drafts_menu;
 mod draw;
+mod flow_switch;
 mod form_draw;
 mod form_models;
 mod initialize;
@@ -320,6 +321,10 @@ mod preview_selection_tests;
 #[cfg(test)]
 #[path = "start_screen_flow_menu_tests.rs"]
 mod flow_menu_tests;
+
+#[cfg(test)]
+#[path = "start_screen_flow_switch_tests.rs"]
+mod flow_switch_tests;
 
 #[cfg(test)]
 #[path = "start_screen_keys_tests.rs"]

@@ -117,10 +117,13 @@ impl App {
     /// Flow I picked for the dropdown's agent, from step START: the dropdown closes. A flow for an
     /// unpicked agent picks it.
     pub(super) fn pick_flow(&mut self, i: usize, start: usize) {
-        let Some(agent) = self.flow_selection.flow_menu.take().map(|menu| menu.agent) else {
-            return;
-        };
+        if let Some(agent) = self.flow_selection.flow_menu.take().map(|menu| menu.agent) {
+            self.pick_flow_for(agent, i, start);
+        }
+    }
 
+    /// Flow I picked for AGENT, from step START. A flow for an unpicked agent picks it.
+    pub(super) fn pick_flow_for(&mut self, agent: String, i: usize, start: usize) {
         let slug = i
             .checked_sub(1)
             .and_then(|i| self.flow_selection.flow_lib.flows.get(i))

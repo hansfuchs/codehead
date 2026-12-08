@@ -167,6 +167,7 @@ impl App {
             && self.project_selection.proj_menu.is_none()
             && self.issues.menu.is_none()
             && self.flow_selection.flow_menu.is_none()
+            && self.flow_selection.flow_switch.is_none()
             && self.repository.repo_pick.is_none()
             && !notes
             && !pr_open
@@ -191,6 +192,7 @@ impl App {
         self.project_selection.proj_menu = None;
         self.issues.menu = None;
         self.flow_selection.flow_menu = None;
+        self.flow_selection.flow_switch = None;
         self.repository.repo_pick = None;
         self.note_list.filter_editing = false;
         self.thread_list.tlist.filtering = false;
@@ -332,6 +334,11 @@ fn key_tabs(app: &mut App, key: KeyEvent, ctrl: bool) {
             app.tabs_focus = false;
         }
 
+        return;
+    }
+
+    // tab on the flow switch's steps: they close, the focus stays
+    if key.code == KeyCode::Tab && app.flow_selection.flow_switch.take().is_some() {
         return;
     }
 

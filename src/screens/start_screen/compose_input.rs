@@ -41,7 +41,7 @@ impl App {
     }
 
     pub(super) fn compose_key(&mut self, key: KeyEvent) {
-        if self.sidebar_key(key) || compose_shortcut(self, key) {
+        if self.flow_switch_key(key) || self.sidebar_key(key) || compose_shortcut(self, key) {
             return;
         }
 

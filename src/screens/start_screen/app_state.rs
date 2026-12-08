@@ -164,6 +164,8 @@ pub(super) struct FlowSelectionState {
     /// The repo's last flow: the lead's until a pick.
     pub(super) flow_default: Option<String>,
     pub(super) flow_menu: Option<FlowMenu>,
+    /// The agent whose flow ←→ switched in the sidebar: its steps show below its card.
+    pub(super) flow_switch: Option<String>,
     pub(super) flow_lib: crate::engine::flows::Library,
 }
 
