@@ -53,8 +53,8 @@ impl App {
         [agent.name.clone(), tech, effort]
     }
 
-    /// Agent card: sprite left, text right, 0 lines. Picked: a solid bg in the agent color, the
-    /// order right of the name (2+ picks). Cursor: a tint of the agent color.
+    /// Agent card: sprite left, text right, 0 lines. Picked: the name row on a solid bg in the
+    /// agent color, the order right of the name (2+ picks). Cursor: a tint of the agent color.
     pub(super) fn draw_card(&self, frame: &mut Frame, area: Rect, agent: &Agent, cur: bool) {
         let color = agents::color(agent.color.as_deref());
         let order = self.compose.picks.iter().position(|pick| *pick == agent.name);

@@ -37,13 +37,18 @@ fn an_edit_is_a_file_box_with_context_and_signs() {
     let lines: Vec<&str> = text.lines().collect();
 
     assert!(
-        lines[0].starts_with("┌─ /repo/src/app.rs ─") && lines[0].ends_with("+1 −1 ─┐"),
+        lines[0].starts_with(" /repo/src/app.rs ") && lines[0].ends_with("+1 −1 "),
         "{text}"
     );
-    assert!(lines[1].starts_with("│    fn a() {"), "{text}");
-    assert!(lines[2].starts_with("│  -     1"), "{text}");
-    assert!(lines[3].starts_with("│  +     2"), "{text}");
-    assert!(lines[5].starts_with('└') && lines[5].ends_with('┘'), "{text}");
+    assert!(lines[1].starts_with("     fn a() {"), "{text}");
+    assert!(lines[2].starts_with("   -     1"), "{text}");
+    assert!(lines[3].starts_with("   +     2"), "{text}");
+    assert_eq!(lines.len(), 5, "0 border rows: {text}");
+    assert!(
+        rows.iter()
+            .all(|row| row.line.spans.iter().all(|span| span.style.bg.is_some())),
+        "a solid box: {text}"
+    );
     assert!(rows.iter().all(|row| row.line.width() == 60), "{text}");
 }
 
@@ -72,5 +77,5 @@ fn long_writes_are_cut_and_edits_are_split() {
 
     let text = dump(&change_rows(&multi, 50, &[]).unwrap());
 
-    assert!(text.contains("+2 −2") && text.contains("│ ⋯"), "{text}");
+    assert!(text.contains("+2 −2") && text.contains("  ⋯"), "{text}");
 }

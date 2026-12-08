@@ -83,9 +83,10 @@ fn an_account_is_a_group_of_its_own_and_matches_its_name() {
     assert_eq!(filtered, vec![("claude@work".into(), vec![1])]);
 }
 
-/// Picked, the cursor elsewhere: the solid bg starts at the 1st text column, 0 underline in it.
+/// Picked, the cursor elsewhere: the solid bg on the name row only, from the 1st text column,
+/// 0 underline in it.
 #[test]
-fn a_picked_card_is_solid_from_the_1st_text_column_with_0_underline() {
+fn a_picked_card_is_solid_on_the_name_row_from_the_1st_text_column_with_0_underline() {
     use ratatui::Terminal;
     use ratatui::backend::TestBackend;
 
@@ -115,5 +116,40 @@ fn a_picked_card_is_solid_from_the_1st_text_column_with_0_underline() {
     assert_eq!(buf[(text_start, 0)].symbol(), "a");
     assert!((0..text_start).all(|x| buf[(x, 0)].bg != color));
     assert!((text_start..area.width).all(|x| buf[(x, 0)].bg == color));
+    assert!((0..area.width).all(|x| buf[(x, 1)].bg != color));
     assert!((0..area.width).all(|x| !buf[(x, 0)].modifier.contains(Modifier::UNDERLINED)));
+}
+
+/// A padded card under the cursor: the tint on the name row only, 1 row below the card's top.
+#[test]
+fn a_padded_card_under_the_cursor_tints_the_name_row_only() {
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+
+    let amon = agent("amon", "claude");
+    let rows = ["amon".to_string(), "claude".to_string()];
+    let area = Rect::new(0, 0, 30, CARD_H);
+    let mut terminal = Terminal::new(TestBackend::new(30, area.height)).unwrap();
+
+    terminal
+        .draw(|frame| {
+            let look = Look {
+                cur: true,
+                lit: false,
+                pad: true,
+                state: crate::domain::avatar::Status::Idle,
+                title: None,
+            };
+
+            draw(frame, area, &amon, &rows, look);
+        })
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    let last = area.width - 1;
+    let tinted: Vec<u16> = (0..area.height)
+        .filter(|&y| buf[(last, y)].bg != buf[(0, y)].bg)
+        .collect();
+
+    assert_eq!(tinted, [1]);
 }

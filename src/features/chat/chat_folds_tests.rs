@@ -83,16 +83,20 @@ fn folds_runs_and_asks_verify_ask(mut thread: Thread) {
 }
 
 fn folds_runs_and_asks_verify_open(mut thread: Thread, drawn: &Drawn, dump: &str) {
-    // each choice: 1 segment; the cursor one: its left border on the accent
-    assert!(dump.contains("┃   2. blue") && dump.contains("┃ │ 1. red"), "{dump}");
+    // each choice: its rows, 0 border; the cursor one: on the accent
+    assert!(dump.contains("┃   2. blue") && dump.contains("┃   1. red"), "{dump}");
     assert!(
-        dump.contains("┃ ┌──") && dump.contains("┃ ├──") && dump.contains("┃ └──"),
+        !dump.contains('┌') && !dump.contains('├') && !dump.contains('┘'),
         "{dump}"
     );
-    assert!(
-        dump.contains("──┐") && dump.contains("──┤") && dump.contains("──┘"),
-        "a segment has a right border: {dump}"
-    );
+
+    let cursor = drawn
+        .rows
+        .iter()
+        .find(|row| row.line.to_string().contains("2. blue"))
+        .expect("the cursor's row");
+
+    assert_eq!(cursor.line.spans.last().unwrap().style.bg, Some(theme::pal().accent));
 
     let cursor_row = drawn.rows.iter().find(|row| row.line.to_string().contains("2. blue"));
     let accent = crate::ui::theme::pal().accent;
@@ -249,7 +253,10 @@ fn assert_code_blocks(thread: &Thread, cmd: &str, open: &HashSet<usize>) {
             "{dump}"
         );
         assert!(
-            dump.contains(" - let a = 1;") && dump.contains(" + let a = 2;") && dump.contains("+1 −1 ─┐"),
+            dump.contains(" - let a = 1;")
+                && dump.contains(" + let a = 2;")
+                && dump.contains("  +1 −1")
+                && !dump.contains("─┐"),
             "{dump}"
         );
         assert!(dump.contains(" json ") && dump.contains("no match"), "{dump}");

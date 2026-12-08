@@ -286,17 +286,8 @@ pub(super) fn ask_rows(drawn: &mut Drawn, open_ask: &Ask, width: usize, bar: &[S
         }
     }
 
-    let choices = ask.rows(open_ask);
-
-    for (i, row) in choices.iter().enumerate() {
-        drawn
-            .rows
-            .push(segment_border(if i == 0 { ("┌", "┐") } else { ("├", "┤") }, width, bar));
+    for (i, row) in ask.rows(open_ask).iter().enumerate() {
         choice_rows(drawn, width, bar, ask, multi, i, row);
-    }
-
-    if !choices.is_empty() {
-        drawn.rows.push(segment_border(("└", "┘"), width, bar));
     }
 
     drawn
@@ -365,33 +356,23 @@ fn question_tabs_row(
     ));
 }
 
-/// The border above / below a choice: the left CORNERS one, a line, the right one.
-fn segment_border(corners: (&'static str, &'static str), width: usize, bar: &[Span<'static>]) -> Row {
-    let bar_width: usize = bar.iter().map(|span| span.content.width()).sum();
-    let mut line = bar.to_vec();
-
-    line.push(Span::styled(corners.0, theme::line()));
-    line.push(Span::styled(
-        "─".repeat(width.saturating_sub(bar_width + 2)),
-        theme::line(),
-    ));
-    line.push(Span::styled(corners.1, theme::line()));
-
-    Row::plain(Line::from(line))
-}
-
-/// ROW of a choice, closed: spaces up to the right border of its segment, at WIDTH.
-fn close_choice(row: &mut Row, width: usize) {
+/// ROW of a choice, filled to WIDTH; the FOCUSED one: on the accent from the bar on, as the
+/// cursor row of a list.
+fn close_choice(row: &mut Row, width: usize, bar: usize, focused: bool) {
     let used = crate::ui::padding::width(&row.line);
 
     row.line
         .spans
-        .push(Span::raw(crate::ui::padding::spaces(width.saturating_sub(used + 1))));
-    row.line.spans.push(Span::styled("│", theme::line()));
+        .push(Span::raw(crate::ui::padding::spaces(width.saturating_sub(used))));
+
+    if focused {
+        for span in row.line.spans.iter_mut().skip(bar) {
+            span.style = theme::pill().add_modifier(Modifier::BOLD);
+        }
+    }
 }
 
-/// Choice I as 1 segment: its label, below it the description in the label's column. The
-/// focused one: its left border on the accent, as the cursor card of the threads menu.
+/// Choice I: its label, below it the description in the label's column.
 fn choice_rows(
     drawn: &mut Drawn,
     width: usize,
@@ -420,23 +401,12 @@ fn choice_rows(
         (false, _) => row.label.clone(),
     };
 
-    let style = match (empty_other, focused) {
-        (true, _) => theme::muted(),
-        (false, true) => theme::accent_bold(),
-        (false, false) => theme::text(),
-    };
-
-    let edge = if focused {
-        Span::styled(" ", theme::fg(theme::pal().on_accent).bg(theme::pal().accent))
-    } else {
-        Span::styled("│", theme::line())
-    };
-
-    let pre = [bar.to_vec(), vec![edge, Span::raw(" ")]].concat();
+    let style = if empty_other { theme::muted() } else { theme::text() };
+    let pre = [bar.to_vec(), vec![Span::raw("  ")]].concat();
     let at = drawn.rows.len();
 
-    // 2 cells at the right: a space, the segment's right border
-    let room = width.saturating_sub(2);
+    // 1 cell at the right stays empty
+    let room = width.saturating_sub(1);
     let mut rows = markdown::plain(&format!("{number}{label}"), room, style, &pre);
 
     if !row.desc.is_empty() {
@@ -446,7 +416,7 @@ fn choice_rows(
     }
 
     for (offset, row) in rows.iter_mut().enumerate() {
-        close_choice(row, width);
+        close_choice(row, width, bar.len(), focused);
         drawn.hits.insert(at + offset, Hit::Choice(i));
     }
 

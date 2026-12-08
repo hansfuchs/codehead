@@ -115,10 +115,10 @@ fn the_ask_box_shows_boxes_cursor_other_and_hint() {
     let text = screen(&mut view).join("\n");
 
     assert!(
-        text.contains("  │ [ ] 1. alpha") && text.contains("  │        1st"),
+        text.contains("    [ ] 1. alpha") && text.contains("           1st"),
         "{text}"
     );
-    assert!(text.contains("    [x] 2. beta") && text.contains("  ├──"), "{text}");
+    assert!(text.contains("    [x] 2. beta") && !text.contains("├──"), "{text}");
     assert!(text.contains("[ ] 4. Other: type an answer"), "{text}");
     assert!(
         text.contains("space: pick · enter: answer · type: other") && !text.contains("tab: prompt"),

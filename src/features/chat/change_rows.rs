@@ -56,11 +56,6 @@ pub(super) fn change_rows(call: &Call, width: usize, margin: &[Span<'static>]) -
         rows.push(framed(margin, inner, vec![Span::styled(note, theme::muted())]));
     }
 
-    let mut foot = margin.to_vec();
-
-    foot.push(Span::styled(format!("└{}┘", "─".repeat(box_width - 2)), theme::line()));
-    rows.push(Row::plain(Line::from(foot)));
-
     Some(rows)
 }
 
@@ -79,35 +74,42 @@ fn hunk_rows(file: &FileDiff, hunk: &Hunk, inner: usize, margin: &[Span<'static>
         .collect()
 }
 
-/// `│ spans │`, the spans padded to INNER columns.
-fn framed(margin: &[Span<'static>], inner: usize, mut spans: Vec<Span<'static>>) -> Row {
+/// A row of the box: the spans padded to INNER columns, 2 columns left and right of them, on
+/// the box's bg (a painted span keeps its own).
+fn framed(margin: &[Span<'static>], inner: usize, spans: Vec<Span<'static>>) -> Row {
     let used: usize = spans.iter().map(|span| span.content.width()).sum();
     let mut line = margin.to_vec();
 
-    line.push(Span::styled("│ ", theme::line()));
-    line.append(&mut spans);
-    line.push(Span::raw(" ".repeat(inner.saturating_sub(used))));
-    line.push(Span::styled(" │", theme::line()));
+    line.push(Span::raw("  "));
+    line.extend(spans);
+    line.push(Span::raw(" ".repeat(inner.saturating_sub(used) + 2)));
+
+    on_bg(line, margin.len(), theme::section())
+}
+
+/// The spans of LINE from SKIP on, on BG where they have 0 bg of their own.
+fn on_bg(mut line: Vec<Span<'static>>, skip: usize, bg: ratatui::style::Color) -> Row {
+    for span in line.iter_mut().skip(skip) {
+        span.style.bg = span.style.bg.or(Some(bg));
+    }
 
     Row::plain(Line::from(line))
 }
 
-/// `┌─ path ──── new · +3 −2 ─┐`.
+/// ` path        new · +3 −2 `, a solid band.
 fn head_row(file: &FileDiff, box_width: usize, margin: &[Span<'static>]) -> Row {
     let tag = if file.status == Status::New { "write · " } else { "" };
-    let right = format!(" {tag}+{} −{} ", file.add, file.del);
-    let room = box_width.saturating_sub(right.width() + 7);
+    let right = format!("{tag}+{} −{} ", file.add, file.del);
+    let room = box_width.saturating_sub(right.width() + 3);
     let path = tail_fit(&file.path, room);
-    let dashes = box_width.saturating_sub(3 + path.width() + 1 + right.width() + 2);
+    let gap = box_width.saturating_sub(1 + path.width() + right.width());
     let mut line = margin.to_vec();
 
-    line.push(Span::styled("┌─ ", theme::line()));
-    line.push(Span::styled(path, theme::bold()));
-    line.push(Span::styled(format!(" {}", "─".repeat(dashes)), theme::line()));
+    line.push(Span::styled(format!(" {path}"), theme::bold()));
+    line.push(Span::raw(" ".repeat(gap)));
     line.push(Span::styled(right, theme::muted()));
-    line.push(Span::styled("─┐", theme::line()));
 
-    Row::plain(Line::from(line))
+    on_bg(line, margin.len(), theme::pal().surface0)
 }
 
 /// The end of PATH in ROOM columns (`…` at the cut): the file name stays.

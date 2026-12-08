@@ -234,9 +234,9 @@ const TEXT_GAP: u16 = 2;
 
 /// Look of 1 card.
 pub(crate) struct Look<'a> {
-    /// Cursor on it: the card on a tint of the agent color, name + sprite in the agent color.
+    /// Cursor on it: the name row on a tint of the agent color, name + sprite in the agent color.
     pub cur: bool,
-    /// Picked: the card on a solid bg in the agent color (the 1 highlight of a card).
+    /// Picked: the name row on a solid bg in the agent color (the 1 highlight of a card).
     pub lit: bool,
     /// The grid's cards (task screen, agents tab): 0 lines, an empty row above and below the
     /// text, 2 columns left. False: the text fills the card (the `@` dropdown, the new-thread
@@ -285,18 +285,20 @@ pub(crate) fn draw(frame: &mut Frame, area: Rect, agent: &Agent, rows: &[String]
 
     frame.render_widget(Paragraph::new(lines), inner);
 
-    // from the 1st text column: the sprite and the 2 columns right of it stay on the screen's bg
+    // the name row from the 1st text column: the sprite, the 2 columns right of it and the
+    // other rows stay on the screen's bg
     let text_start = (inner.x + crate::ui::sprites::WIDTH as u16 + TEXT_GAP).min(area.right());
-    let text_part = Rect {
+    let name_row = Rect {
         x: text_start,
+        y: inner.y,
         width: area.right() - text_start,
-        ..area
+        height: inner.height.min(1),
     };
 
-    highlight(frame.buffer_mut(), text_part, color, (look.cur, look.lit));
+    highlight(frame.buffer_mut(), name_row, color, (look.cur, look.lit));
 }
 
-/// The card's highlight in AREA: picked, a solid bg in COLOR (with the cursor: a lighter
+/// The name row's highlight in AREA: picked, a solid bg in COLOR (with the cursor: a lighter
 /// shade); the cursor alone, a tint of COLOR.
 fn highlight(buf: &mut ratatui::buffer::Buffer, area: Rect, color: Color, (cur, picked): (bool, bool)) {
     match (cur, picked) {

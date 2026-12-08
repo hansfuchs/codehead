@@ -1,4 +1,4 @@
-use super::{Block, BorderType, Borders, Frame, Line, McpTab, Modifier, Paragraph, Rect, Span, Style, theme};
+use super::{Block, Frame, Line, McpTab, Modifier, Paragraph, Rect, Span, theme};
 
 impl McpTab {
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, active: bool) {
@@ -170,16 +170,17 @@ fn draw_action_box(
 
     {
         let shown = actions.min(6);
-        let height = shown as u16 + 2;
+        let height = shown as u16 + 1;
         let action_area = Rect {
             y: body.y,
             height: height.min(body.height),
             ..body
         };
+
+        // a solid panel under its title row, 0 border
         let block = Block::new()
-            .borders(Borders::ALL)
-            .border_type(BorderType::Plain)
-            .border_style(Style::default().fg(theme::pal().attention()))
+            .style(theme::panel())
+            .padding(ratatui::widgets::Padding::horizontal(1))
             .title(Span::styled(
                 format!(" needs action · {actions} "),
                 theme::text().fg(theme::pal().attention()).add_modifier(Modifier::BOLD),
