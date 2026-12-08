@@ -59,7 +59,7 @@ impl View {
         let (area, changes_left) = if wide {
             // 0 sidebar here: its columns of the chat view's last draw go
             self.sidebar.split(area, false);
-            split_changes_left(frame, area)
+            split_changes_left(area)
         } else {
             (self.sidebar.split(area, self.sidebar_fits(area)), None)
         };
@@ -68,14 +68,10 @@ impl View {
     }
 }
 
-/// AREA as the view (left, 3/5), a line, the chat column right of it.
-fn split_changes_left(frame: &mut Frame<'_>, area: Rect) -> (Rect, Option<Rect>) {
+/// AREA as the view (left, 3/5), 1 empty column, the chat column right of it. 0 divider: the
+/// chat column's solid bg sets it apart.
+fn split_changes_left(area: Rect) -> (Rect, Option<Rect>) {
     let left_w = area.width * 3 / 5;
-    let buf = frame.buffer_mut();
-
-    for y in area.y..area.bottom() {
-        buf[(area.x + left_w, y)].set_symbol("│").set_style(theme::line());
-    }
 
     (
         Rect {

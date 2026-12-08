@@ -133,6 +133,11 @@ impl App {
             Tab::Agents | Tab::New => self.draw_agents(frame, list),
             Tab::Settings | Tab::Merge | Tab::Flows | Tab::Projects => {}
         }
+
+        // the thread list: a solid pane left of the preview, as the merge tab's sidebar
+        if self.tab == Tab::Threads && !self.split(area).2 {
+            theme::fill(frame.buffer_mut(), list, theme::section());
+        }
     }
 
     pub(super) fn row_style(&self, highlighted: bool) -> Style {

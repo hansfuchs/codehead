@@ -1,4 +1,4 @@
-use super::{Frame, Line, Pane, Paragraph, Rect, Span, View, theme};
+use super::{Frame, Pane, Paragraph, Rect, Span, View, theme};
 
 impl View {
     pub(super) fn draw_pane(&mut self, frame: &mut Frame, area: Rect, changes_left: Option<Rect>) {
@@ -166,16 +166,12 @@ fn draw_mini_chat_rows(view: &mut View, frame: &mut Frame<'_>, area: Rect) -> Re
         format!("· {} at work ", view.thread.busy.len())
     };
 
-    let text = format!("─ {label}{busy}");
-    let fill = usize::from(title.width).saturating_sub(unicode_width::UnicodeWidthStr::width(text.as_str()));
-
+    // 0 rule: the title's solid band sets the chat apart from the view above it
     frame.render_widget(
-        Paragraph::new(Line::from(vec![
-            Span::styled(text, theme::muted()),
-            Span::styled("─".repeat(fill), theme::line()),
-        ])),
+        Paragraph::new(Span::styled(format!(" {label}{busy}"), theme::muted())),
         title,
     );
+    theme::fill(frame.buffer_mut(), title, theme::section());
     view.mini_chat_state.mini_rect = title;
     view.layout.stream_rect = chat;
 

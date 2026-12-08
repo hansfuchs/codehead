@@ -223,7 +223,7 @@ fn the_wide_merge_view_has_the_chat_right() {
     assert!(!view.sidebar.shown());
     assert!(!rows.iter().any(|row| row.contains(" threads   ")), "{rows:#?}");
 
-    assert_eq!(rows[5].chars().nth(132), Some('│'), "{}", rows[5]);
+    assert_eq!(rows[5].chars().nth(132), Some(' '), "{}", rows[5]);
     assert!(view.layout.wide_split);
     assert!(view.layout.view_rect.right() <= 132, "{:?}", view.layout.view_rect);
     assert_eq!(view.layout.stream_rect.x, 133);

@@ -20,8 +20,8 @@ fn wide_changes_view_has_the_chat_right_and_alt_backslash_toggles() {
     view.set_pane(Pane::Changes);
     let text = screen(&mut view, 220);
 
-    // the divider at 3/5 of the width: the changes left, the chat column right
-    assert!(text[2].chars().nth(132) == Some('│'), "{}", text[2]);
+    // 1 empty column at 3/5 of the width (0 divider): the changes left, the chat column right
+    assert!(text[2].chars().nth(132) == Some(' '), "{}", text[2]);
     assert!(
         view.layout.view_rect.x == 0 && view.layout.view_rect.right() <= 132 && view.layout.stream_rect.x == 133,
         "{:?} {:?}",

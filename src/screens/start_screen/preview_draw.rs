@@ -44,19 +44,25 @@ pub(super) fn draw_preview(app: &mut App, frame: &mut Frame<'_>, area: Rect) -> 
 
     app.preview.regions.list = list;
 
-    let block = if thin {
-        Block::new().borders(Borders::TOP).border_style(theme::line())
+    let (title, lines, wrap) = app.preview_content(preview, thin);
+    let panes = !thin && matches!(app.tab, Tab::Threads | Tab::Agents | Tab::New);
+    let agents = panes && app.tab != Tab::Threads;
+
+    let borders = if thin {
+        Borders::TOP
+    } else if panes {
+        Borders::NONE
     } else {
-        Block::new().borders(Borders::LEFT).border_style(theme::line())
+        Borders::LEFT
     };
 
-    let (title, lines, wrap) = app.preview_content(preview, thin);
-    let block = block.title(Span::styled(format!(" {title} "), theme::muted()));
+    let block = preview_block(borders, (!agents).then_some(title.as_str()));
     let inner = block.inner(preview);
     let inner = Rect {
         x: inner.x + 1,
+        y: inner.y + u16::from(agents),
         width: inner.width.saturating_sub(1),
-        ..inner
+        height: inner.height.saturating_sub(u16::from(agents)),
     };
 
     app.preview.regions.preview = inner;
@@ -72,7 +78,24 @@ pub(super) fn draw_preview(app: &mut App, frame: &mut Frame<'_>, area: Rect) -> 
 
     frame.render_widget(paragraph, inner);
 
+    // the agent's card: a solid pane right of the cards, as the merge tab's sidebar
+    if agents {
+        theme::fill(frame.buffer_mut(), preview, theme::section());
+    }
+
     (list, inner)
+}
+
+/// The preview's frame: 0 divider side by side in the threads and agents tabs, the gap between
+/// list and preview splits them. 0 TITLE: the agent's card has its name in it.
+fn preview_block(borders: Borders, title: Option<&str>) -> Block<'static> {
+    let block = Block::new().borders(borders).border_style(theme::line());
+
+    let Some(title) = title else {
+        return block;
+    };
+
+    block.title(Span::styled(format!(" {title} "), theme::muted()))
 }
 
 pub(super) fn preview_thread(app: &mut App) -> Option<(String, Vec<Line<'static>>, bool)> {
