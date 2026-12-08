@@ -54,7 +54,7 @@ fn the_map_reads_regular_tracked_files_only() {
          && git add a.rs b.rs .ctags.d && git commit -qm a",
     );
 
-    let map = match super::build(&dir, 4000) {
+    let map = match super::build(&dir, 4000, super::CTAGS_MAX) {
         Ok(map) => map,
         // macOS ships BSD ctags: the map needs universal-ctags
         Err(error) if error.contains("install universal-ctags") => return,

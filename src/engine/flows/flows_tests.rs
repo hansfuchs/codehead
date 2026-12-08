@@ -84,6 +84,7 @@ fn kinds_add_steps_to_the_default_pipeline() {
     assert_eq!(ids("default"), ["plan", "implement"]);
     assert_eq!(ids("thorough"), ["plan", "scrutinize-plan", "implement", "review"]);
     assert_eq!(ids("bug-fix"), ["fix"]);
+    assert_eq!(ids("audit"), ["audit"]);
 }
 
 #[test]

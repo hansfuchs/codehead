@@ -221,7 +221,21 @@ pub(crate) fn args(
     append_session_arguments(spec, allow, arguments)
 }
 
-/// SETTINGS (Claude Code's own sandbox) in a file of SPEC's thread: its `denyRead` lists every
+/// Claude Code's own settings for SPEC: its sandbox (POLICY), the hook that hands its subagents
+/// the code rules. None: 0 of both.
+fn claude_settings(spec: &Spec, policy: Option<&crate::infra::sandbox::Policy>) -> Option<Value> {
+    let mut settings = policy.and_then(crate::engine::sandbox::claude_sandbox);
+
+    let level = super::lean_code::level_for("claude");
+
+    if level != super::LeanCode::Off {
+        settings.get_or_insert_with(|| json!({}))["hooks"] = super::lean_code::subagent_hook(spec.exe, level);
+    }
+
+    settings
+}
+
+/// SETTINGS (Claude Code's own) in a file of SPEC's thread: its sandbox's `denyRead` lists every
 /// secret found in $HOME, past Linux's 128 KiB limit of 1 argument (E2BIG).
 pub(crate) fn native_settings(spec: &Spec, settings: &Value) -> Result<std::path::PathBuf, String> {
     let dir = crate::engine::store::thread_dir(spec.thread);
@@ -472,9 +486,7 @@ pub(crate) fn spawn_claude(spec: &Spec, tx: Sender<(String, Out)>) -> Result<Ses
 
     report_missing_login(policy.is_some(), "claude", &tx, spec);
 
-    let native = policy
-        .as_ref()
-        .and_then(crate::engine::sandbox::claude_sandbox)
+    let native = claude_settings(spec, policy.as_ref())
         .map(|settings| native_settings(spec, &settings))
         .transpose()?;
     let mut child = command

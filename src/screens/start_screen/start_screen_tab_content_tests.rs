@@ -277,10 +277,10 @@ fn the_flows_tab_draws_the_rail_with_its_arcs() {
         "the settings' rail shows the section"
     );
 
-    // →: the keys in the editor; ↓ past the 3 built-ins and chore: new feature, its gate and loop
+    // →: the keys in the editor; ↓ past the 4 built-ins and chore: new feature, its gate and loop
     key(&mut app, KeyCode::Right, KeyModifiers::NONE);
 
-    for _ in 0..4 {
+    for _ in 0..5 {
         key(&mut app, KeyCode::Down, KeyModifiers::NONE);
     }
 

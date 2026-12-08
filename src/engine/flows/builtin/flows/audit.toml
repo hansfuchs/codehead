@@ -1,0 +1,6 @@
+name = "audit"
+description = "1 step: a ranked audit of the repo, 0 changes"
+
+[[step]]
+id = "audit"
+use = "audit"

@@ -190,6 +190,7 @@ const BUILTIN_STEPS: &[(&str, &str)] = &[
     ("report", include_str!("builtin/steps/report.md")),
     ("checks", include_str!("builtin/steps/checks.md")),
     ("ship-gate", include_str!("builtin/steps/ship-gate.md")),
+    ("audit", include_str!("builtin/steps/audit.md")),
 ];
 
 /// The default pipeline first: every thread runs it; the kinds only add steps to it.
@@ -197,6 +198,7 @@ const BUILTIN_FLOWS: &[(&str, &str)] = &[
     ("default", include_str!("builtin/flows/default.toml")),
     ("bug-fix", include_str!("builtin/flows/bug-fix.toml")),
     ("thorough", include_str!("builtin/flows/thorough.toml")),
+    ("audit", include_str!("builtin/flows/audit.toml")),
 ];
 
 /// User layer dir: `<shared>/flows` or `<shared>/steps` (tests: the test data dir).

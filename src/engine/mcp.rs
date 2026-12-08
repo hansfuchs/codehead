@@ -88,7 +88,7 @@ pub(crate) fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Resul
                 .as_u64()
                 .map_or(crate::domain::repo_map::BUDGET, |budget| budget as usize);
 
-            crate::domain::repo_map::build(&dir, budget)
+            crate::domain::repo_map::build(&dir, budget, crate::domain::repo_map::CTAGS_MAX)
         }
         ("review", "comment") => add_review_comments(thread, agent, args),
         ("review", "list") => Ok(list_review_comments(thread, args)),

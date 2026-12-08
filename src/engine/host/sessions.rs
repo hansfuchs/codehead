@@ -203,6 +203,8 @@ impl Host {
         self.compact_if_cold(agent);
         let mut text = self.take_carry(agent, text);
 
+        append_map(agent, &mut text, self);
+
         // a new turn: edits in the worktree since the agent's last turn (not its own) and new
         // thread facts go last: the message's own text first
         append_edits(agent, &mut text, self)?;
@@ -303,6 +305,26 @@ fn append_facts(agent: &str, text: &mut String, host: &mut Host) {
     text.push_str("\n\n");
     text.push_str(&facts);
     host.told.insert(agent.to_string(), facts);
+}
+
+/// The repo map goes with AGENT's first message of a new conversation (0 session to resume,
+/// 0 facts told yet): the agent knows the code's layout before it writes new code.
+fn append_map(agent: &str, text: &mut String, host: &Host) {
+    let Ok(thread) = host.thread() else { return };
+
+    if host.told.contains_key(agent) || thread.sessions.contains_key(agent) {
+        return;
+    }
+
+    let harness = roster::get(agent).map_or_else(String::new, |profile| profile.harness);
+
+    if harness::level_for(&harness) == harness::LeanCode::Off {
+        return;
+    }
+
+    if let Some(map) = harness::first_map(&thread.work_dir()) {
+        text.push_str(&map);
+    }
 }
 
 /// Red checks since the last note (every agent), the 1 ask to confirm the checks, the bench

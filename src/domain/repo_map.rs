@@ -98,10 +98,10 @@ pub(crate) fn render(files: &BTreeMap<String, Vec<String>>, budget: usize, touch
     text
 }
 
-/// The map of DIR's tracked files, max. BUDGET chars (blocking). ctags runs in the checks'
+/// The map of DIR's tracked files, max. BUDGET chars (blocking, ctags max. LIMIT). ctags runs in the checks'
 /// sandbox (the agent wrote DIR: a symlink to a key there, a `.ctags.d` regex that prints every
 /// line), on regular files only, with 0 option file and 0 file name read as an option.
-pub(crate) fn build(dir: &Path, budget: usize) -> Result<String, String> {
+pub(crate) fn build(dir: &Path, budget: usize, limit: std::time::Duration) -> Result<String, String> {
     let staged = crate::domain::changes::git(dir, &["ls-files", "-s", "-z"])?;
     let files: Vec<&str> = staged
         .split('\0')
@@ -123,8 +123,8 @@ pub(crate) fn build(dir: &Path, budget: usize) -> Result<String, String> {
         "-",
     ]);
 
-    let tags = crate::infra::process::run(command, Some(files.as_bytes()), CTAGS_MAX)
-        .and_then(|out| out.text("ctags", CTAGS_MAX))
+    let tags = crate::infra::process::run(command, Some(files.as_bytes()), limit)
+        .and_then(|out| out.text("ctags", limit))
         .map_err(|error| format!("{error} · install universal-ctags for the repo map"))?;
 
     // the thread's own files: changed since its base (committed or not)
@@ -139,7 +139,7 @@ pub(crate) fn build(dir: &Path, budget: usize) -> Result<String, String> {
 }
 
 /// A repo map's ctags run: its deadline.
-const CTAGS_MAX: std::time::Duration = std::time::Duration::from_mins(2);
+pub(crate) const CTAGS_MAX: std::time::Duration = std::time::Duration::from_mins(2);
 
 #[cfg(test)]
 #[path = "repo_map_tests.rs"]

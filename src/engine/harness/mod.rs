@@ -317,4 +317,4 @@ mod harness_prompt;
 pub(crate) use harness_prompt::*;
 
 mod lean_code;
-pub(crate) use lean_code::LeanCode;
+pub(crate) use lean_code::{LeanCode, first_map, hook_main, level_for};

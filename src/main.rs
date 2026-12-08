@@ -345,6 +345,7 @@ fn sub() {
         Some("relay") => engine::remote::relay_main(&arg(1)),
         Some("remote") => engine::remote::box_main(&argv[1..]),
         Some("mcp") => engine::mcp::run(),
+        Some("lean-code") => engine::harness::hook_main(&arg(1)),
         // a server with codehead's OAuth sign-in: the agent's side (stdio), the owner's sign-in
         Some("mcp-bridge") => engine::mcp_bridge::relay_main(&arg(1)),
         Some("mcp-login") => engine::mcp_bridge::login_main(&argv[1..]),
