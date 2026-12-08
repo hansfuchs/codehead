@@ -1,5 +1,5 @@
 //! A thread on the default branch: 0 branch tells its work from the base. Its own files (the
-//! record `engine::edits::own_paths`, else the edit tools of its log) and its own commits (the
+//! edit tools of its log, else the record `engine::edits::own_paths`) and its own commits (the
 //! ones codehead made for it) decide: 0 file, 0 commit → 0 code; 1 file uncommitted → on main;
 //! all committed, 1 in a commit since its start (or 1 own commit) → landed; all back as they
 //! were → 0 code. Its files unknown (only shell commands wrote): landed only with an own commit,

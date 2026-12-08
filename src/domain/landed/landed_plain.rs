@@ -1,5 +1,6 @@
 //! The state of a thread on a checkout with 0 task branch (the worker's part of `landed_main`):
-//! its own files from the record or its log, its own commits, new work after the landing.
+//! its own files from its log's edit tools, else the record (shell only), its own commits, new
+//! work after the landing.
 
 use std::collections::BTreeSet;
 
@@ -31,7 +32,9 @@ pub(super) fn plain_land(co: &Co, id: &str, thread: &store::Thread, worker: &Wor
     let activity = crate::domain::thread_card::last_item(id)
         .unwrap_or(0)
         .max(thread.updated);
-    let own = recorded(co, id, thread).or_else(|| log.own(&co.top));
+
+    // the record of a shared checkout holds what other threads wrote meanwhile: the edit tools first
+    let own = log.own(&co.top).or_else(|| recorded(co, id, thread));
     let commits = super::landed_commits::own_commits(&worker.threads_dir, id);
     let on_main = MainThread {
         created: thread.created,

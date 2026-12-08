@@ -3,8 +3,8 @@
 //! open threads and shipped threads in 2 sections; shipped ones are ready to archive.
 //!
 //! 1 state per checkout, the worst wins. A checkout on the default branch (main / master): 0
-//! branch tells landed work from open work. A thread there landed when its own files (the edits
-//! record, else its log) are in a commit since its start, or codehead committed for it
+//! branch tells landed work from open work. A thread there landed when its own files (its log's edit
+//! tools, else the edits record) are in a commit since its start, or codehead committed for it
 //! (`landed_main`); a new turn of an agent after that without a done report: on main again.
 //! Until then on main (the owner archives it, or stale after 3 idle days). A dir without git: 0 code. A branch landed when its content is
 //! in `origin/<default>` or the local `<default>` (a local merge): ancestor, same patches

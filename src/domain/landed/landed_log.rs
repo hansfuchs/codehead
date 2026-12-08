@@ -1,8 +1,8 @@
 //! What a thread's log (`events.jsonl`) says about its work: the files its agents' edit tools
 //! wrote, the dirs their shell commands wrote in, each agent's last turn start and last `done`
-//! report. The landed check of a thread on main reads it where codehead has 0 record of the
-//! thread's files (`engine::edits`: the work dir only, 0 for a dir without git), and to tell new
-//! work after a commit. Read once, then only the bytes a log grew by.
+//! report. The landed check of a thread on main reads its files first: the record
+//! (`engine::edits`) of a shared checkout holds what other threads wrote meanwhile. It also tells
+//! new work after a commit. Read once, then only the bytes a log grew by.
 
 use std::collections::{BTreeSet, HashMap};
 use std::io::{Read, Seek, SeekFrom};
