@@ -9,7 +9,7 @@ export const GET: APIRoute = async ({ site }) => {
   const out = [
     '# codehead',
     '',
-    '> A terminal UI for coding agents, for Linux and macOS, for developers who do not want to hand over their thinking. codehead runs the agents in your terminal (Claude Code over `claude -p`, Codex over `codex app-server`, others over the Agent Client Protocol), runs your tests, linters and 2 scanners after each turn that changed files and your benchmarks base vs branch when a change touches their paths and before ship, sorts the diff by risk, tracks what you read, and asks before a push when something is open. Agents run in an OS sandbox by default. Apache-2.0, 0 telemetry, 0 account.',
+    '> A terminal UI for coding agents, for Linux and macOS, for developers who do not want to hand over their thinking. codehead runs the agents in your terminal (Claude Code over `claude -p`, Codex over `codex app-server`, others over the Agent Client Protocol), runs your tests, linters and 2 scanners itself after each turn that changed files (the exit code counts, not the agent’s report) and your benchmarks base vs branch when a change touches their paths and before ship, sorts the diff by risk, tracks what you read, and asks before a push when something is open. Agents run in an OS sandbox by default. Apache-2.0, 0 telemetry, 0 account.',
     '',
     `Install: curl -fsSL ${new URL('/install', site)} | sh (1 binary into ~/.local/bin)`,
     'Source: https://github.com/hansfuchs/codehead',

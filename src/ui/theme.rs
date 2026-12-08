@@ -28,7 +28,7 @@ pub(crate) fn cursor_row(buf: &mut Buffer, area: Rect) {
 }
 
 /// The 1 highlight of a row or a card R: a solid bg in COLOR (an agent's color, else the
-/// accent), its text `on_accent`. Text in COLOR: underlined + bold, else it would vanish.
+/// accent), its text `on_accent`. Text in COLOR: bold, else it would vanish.
 pub(crate) fn highlight(buf: &mut Buffer, area: Rect, color: Color) {
     let clipped = area.intersection(buf.area);
 
@@ -288,8 +288,7 @@ fn hover_cell(buf: &mut Buffer, x: u16, y: u16) {
 fn highlight_cell(buf: &mut Buffer, x: u16, y: u16, color: Color) {
     if let Some(cell) = buf.cell_mut((x, y)) {
         if cell.fg == color {
-            cell.modifier
-                .insert(ratatui::style::Modifier::UNDERLINED | ratatui::style::Modifier::BOLD);
+            cell.modifier.insert(ratatui::style::Modifier::BOLD);
         }
 
         cell.set_bg(color).set_fg(pal().on_accent);

@@ -1,13 +1,13 @@
 /**
  * The crew: codehead's agent avatars on the website, from the real renderer (examples/lab,
- * `just lab avatar-frames 10 4 "regi:47" "geob:20" "regi:48 speed=0.5" "geob:27" >
+ * `just lab avatar-frames 10 4 "regi:47" "geob:20" "regi:20" "geob:27" >
  * site/public/crew.json`): per avatar, 4 s of frames per status and 1 spawn (the goo forming
  * the sprite). 1 scripted thread plays on a 24 s loop, the same clock for every element:
  *
  * - `<crew-stage src="/crew.json">`: 4 agent cards (avatar, name, harness, status), a `send`
  *   arrow between 2 cards, the last lines of the thread
  * - `<crew-strip src="/crew.json">`: the header cell: the avatars, small, and 1 status line
- * - `<crew-work src="/crew.json">`: 3 agents at work, each with the tool call it runs: 0 script,
+ * - `<crew-work src="/crew.json">`: 3 agents at work, each with the chat's working wave: 0 script,
  *   they never stop
  *
  * Reduced motion: every agent idle, 0 animation.
@@ -184,6 +184,8 @@ class CrewBase extends HTMLElement {
     this.#raf = requestAnimationFrame(this.#loop);
     const now = performance.now();
 
+    this.frame((now / 1000) % LOOP);
+
     // the avatars run at 10 fps in codehead: 0 reason to draw more often
     if (now - this.#last < 1000 / (this.d?.fps ?? 10)) return;
     this.#last = now;
@@ -192,6 +194,8 @@ class CrewBase extends HTMLElement {
 
   protected build() {}
   protected draw(_t: number) {}
+  /** Every animation frame: for what runs on its own clock, off the avatars' 10 fps. */
+  protected frame(_t: number) {}
 }
 
 /** The stage: 4 cards, the send arrow, the thread's last lines. */
@@ -329,26 +333,24 @@ class CrewStrip extends CrewBase {
 /** CSS px between 2 dots of the avatars at work: 1 size in the core and the remote boxes. */
 const WORK_PITCH = 3;
 
-/** Seconds 1 tool call stays on its line. */
-const CALL_TIME = 2.6;
+/** The working wave of codehead's chat (src/ui/thread_card.rs WAVE), 1 frame per `WAVE_TIME` s. */
+const WAVE = ['░▒▓', '▒▓▒', '▓▒░', '▒░▒'];
+const WAVE_TIME = 0.15;
 
-/** The agents at work (indexes into AGENTS) and the tool calls each runs in turn, per crew:
- * `<crew-work crew="mac-mini">` (default: core, the host's 3 agents). */
-const WORK: Record<string, { agent: number; calls: string[] }[]> = {
-  core: [
-    { agent: 0, calls: ['▸ edit retry.rs', '▸ run the retry tests', '▸ read sender.rs', '▸ edit sender.rs'] },
-    { agent: 1, calls: ['▸ show commit 4ff478f', '▸ grep attempt', '▸ read retry.rs'] },
-    { agent: 3, calls: ['▸ read 0009_endpoint_disabled.sql', '▸ run the migration', '▸ edit schema.rs', '▸ cargo test'] },
-  ],
-  'mac-mini': [{ agent: 0, calls: ['▸ edit retry.rs', '▸ run the retry tests', '▸ read sender.rs'] }],
-  workstation: [{ agent: 3, calls: ['▸ write backfill.sql', '▸ dry run on staging', '▸ read queue.rs'] }],
-  e2b: [{ agent: 1, calls: ['▸ show commit 4ff478f', '▸ grep attempt', '▸ cargo test'] }],
+/** The agents at work (indexes into AGENTS), per crew: `<crew-work crew="mac-mini">` (default: core,
+ * the host's 3 agents). */
+const WORK: Record<string, number[]> = {
+  core: [0, 1, 3],
+  laptop: [2],
+  'mac-mini': [0],
+  workstation: [3],
+  e2b: [1],
 };
 
-/** The background: the crew's agents, each avatar in its working frames, its tool calls 1 after the
- * other. */
+/** The background: the crew's agents, each avatar in its working frames, the chat's working wave
+ * beside its name. */
 class CrewWork extends CrewBase {
-  #rows: { face: HTMLCanvasElement; call: HTMLElement }[] = [];
+  #rows: { face: HTMLCanvasElement; wave: HTMLElement }[] = [];
   #dot = 3;
   #work = WORK.core!;
 
@@ -358,7 +360,7 @@ class CrewWork extends CrewBase {
 
     this.#dot = Math.max(1, Math.round(WORK_PITCH * ratio * 0.5));
     this.#work = WORK[this.getAttribute('crew') ?? 'core'] ?? this.#work;
-    this.#work.forEach(({ agent }) => {
+    this.#work.forEach((agent) => {
       const ag = AGENTS[agent]!;
       const row = document.createElement('div');
 
@@ -373,30 +375,31 @@ class CrewWork extends CrewBase {
       face.setAttribute('aria-hidden', 'true');
       const text = document.createElement('p');
 
-      text.innerHTML = `<b>${ag.name}</b><span class="work-status">working…</span>`;
-      const call = document.createElement('span');
-
-      call.className = 'work-call truncate';
-      text.append(call);
+      text.innerHTML = `<b>${ag.name}</b><span class="work-status"><i class="work-wave" aria-hidden="true">${WAVE[0]}</i>working…</span>`;
       row.append(face, text);
       this.append(row);
-      this.#rows.push({ face, call });
+      this.#rows.push({ face, wave: text.querySelector<HTMLElement>('.work-wave')! });
     });
   }
 
   protected draw(t: number) {
     const d = this.d!;
 
-    this.#rows.forEach(({ face, call }, i) => {
-      const { agent, calls } = this.#work[i]!;
-      const frames = d.avatars[agent]!.status.working;
+    this.#rows.forEach(({ face }, i) => {
+      const frames = d.avatars[this.#work[i]!]!.status.working;
       // each agent on its own phase: 3 avatars in step read as 1 animation
       const own = t + i * 1.3;
 
       dots(face, frames[Math.floor(own * d.fps) % frames.length]!, this.#dot);
-      const now = calls[Math.floor(own / CALL_TIME) % calls.length]!;
+    });
+  }
 
-      if (call.textContent !== now) call.textContent = now;
+  /** The wave on its own 150 ms beat: on the 100 ms avatar beat its frames last 100 or 200 ms. */
+  protected frame(t: number) {
+    this.#rows.forEach(({ wave }, i) => {
+      const now = WAVE[Math.floor((t + i * 1.3) / WAVE_TIME) % WAVE.length]!;
+
+      if (wave.textContent !== now) wave.textContent = now;
     });
   }
 }

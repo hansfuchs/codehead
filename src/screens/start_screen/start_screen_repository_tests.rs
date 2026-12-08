@@ -133,10 +133,10 @@ fn repo_field_picks_a_repo_in_2_panes_and_a_missing_one_gets_cloned_first() {
     app.compose.screen = Screen::Compose;
     app.compose.title.set_text("fix it");
 
-    // ↓ from the title: the repo row, the access row, then the branch row (0 projects: 0 projects row)
+    // ↓ from the title: the repo row, then the branch row (0 projects: 0 projects row)
     app.compose.field = Field::Title;
 
-    for field in [Field::Repo, Field::Access, Field::Where] {
+    for field in [Field::Repo, Field::Where] {
         key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
         assert!(app.compose.field == field);
@@ -147,9 +147,7 @@ fn repo_field_picks_a_repo_in_2_panes_and_a_missing_one_gets_cloned_first() {
 
     assert_eq!(app.cfg.repo.as_deref(), Some(start.as_path()));
 
-    for _ in 0..2 {
-        key(&mut app, KeyCode::Up, KeyModifiers::NONE);
-    }
+    key(&mut app, KeyCode::Up, KeyModifiers::NONE);
 
     // enter: the picker on start; left: base's dirs (gone: a clone), right: start's dirs
     key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
@@ -285,7 +283,7 @@ fn repo_field_picks_a_repo_in_2_panes_and_a_missing_one_gets_cloned_first_verify
         (Some(start), 0, start.to_path_buf())
     );
 
-    // "where" a label; the repo, access and branch rows below it (0 projects: 0 project row)
+    // "works in" a label; the repo and branch rows below it (0 projects: 0 project row)
     let text = dump(&mut app, 120, 40);
 
     let at = |pat: &str| {
@@ -300,10 +298,11 @@ fn repo_field_picks_a_repo_in_2_panes_and_a_missing_one_gets_cloned_first_verify
             .unwrap()
     };
 
-    assert!(text.lines().any(|line| line.trim() == "where"), "{text}");
+    assert!(text.lines().any(|line| line.trim() == "works in"), "{text}");
+    assert!(text.lines().any(|line| line.trim() == "access"), "{text}");
     assert_eq!(
-        (at(" repo "), at(" access "), at(" branch ")),
-        (at("where") + 1, at("where") + 2, at("where") + 3),
+        (at(" repo "), at(" branch ")),
+        (at("works in") + 1, at("works in") + 2),
         "{text}"
     );
     assert!(

@@ -204,6 +204,16 @@ pub(super) fn scroll_agent_grid(app: &mut App, event: MouseEvent) -> Option<bool
 }
 
 pub(super) fn mouse_task_focus(app: &mut App, at: Position, down: bool) -> bool {
+    if down && app.preview.regions.start_button.contains(at) {
+        app.start();
+        return true;
+    }
+
+    if down && app.preview.regions.more_button.contains(at) {
+        app.more_options();
+        return true;
+    }
+
     if down {
         if app.compose.title.area().contains(at) {
             app.compose.field = Field::Title;

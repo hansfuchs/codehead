@@ -18,7 +18,8 @@ impl App {
         let shown = self.compose.sidebar.shown_devices();
         let device_rows = (shown.len().max(1) as u16).min(DEVICE_ROWS);
 
-        let [d_title, d_filter, d_rows, _, a_title, a_filter, _, cards] = Layout::vertical([
+        let [d_title, d_filter, _, d_rows, _, a_title, a_filter, _, cards] = Layout::vertical([
+            Constraint::Length(1),
             Constraint::Length(1),
             Constraint::Length(1),
             Constraint::Length(device_rows),

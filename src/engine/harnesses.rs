@@ -148,6 +148,11 @@ pub(crate) fn installed() -> Vec<&'static Harness> {
         .collect()
 }
 
+/// HARNESS has 0 state under HOME: it never ran here, so 0 login (its 1st turn would fail).
+pub(crate) fn logged_out(harness: &Harness, home: &std::path::Path) -> bool {
+    !harness.state.iter().any(|path| home.join(path).exists())
+}
+
 /// The ACP command of HARNESS for an agent: the agent's own `command`, else
 /// `$CODEHEAD_ACP_<NAME>`, else `[harness.<name>] command`, else the default. None: Claude Code,
 /// Codex without an ACP command of its own (the app server).

@@ -103,7 +103,7 @@ impl App {
             chip,
             frame,
             row,
-            "access",
+            "",
             self.compose.field == Field::Access,
             &applied.summary(),
             text,

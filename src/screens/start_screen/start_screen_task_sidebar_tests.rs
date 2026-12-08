@@ -218,3 +218,15 @@ fn the_flow_menu_of_a_sidebar_agent_opens_right_of_the_sidebar_at_its_card() {
     assert_eq!(menu.x, app.compose.sidebar.rect.right(), "{menu:?}");
     assert_eq!(menu.y, card.y, "the menu's top at its card: {menu:?} {card:?}");
 }
+
+#[test]
+fn the_devices_filter_has_a_blank_row_below() {
+    let mut app = wide_app();
+
+    let out = drawn(&mut app, 160, 48);
+    let lines: Vec<&str> = out.lines().collect();
+    let filter = lines.iter().position(|line| line.contains("› filter")).unwrap();
+
+    assert!(lines[filter + 1][..40].trim().is_empty(), "{out}");
+    assert!(lines[filter + 2].contains("this machine"), "{out}");
+}

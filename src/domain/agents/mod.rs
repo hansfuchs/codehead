@@ -396,6 +396,31 @@ pub(crate) fn create(spec: &Spec) -> Result<(), String> {
     roster::save(&record)
 }
 
+/// First launch: 0 agents on disk (archived ones count) → nova on the 1st installed harness
+/// (`harnesses::ALL` order: claude first), the agent form's defaults. 0 menu, 0 form before the
+/// 1st task.
+pub(crate) fn first_agent() -> Result<(), String> {
+    if !roster::all().is_empty() {
+        return Ok(());
+    }
+
+    let Some(harness) = crate::engine::harnesses::installed()
+        .first()
+        .map(|harness| harness.name)
+    else {
+        return Ok(());
+    };
+
+    create(&Spec {
+        name: "nova".into(),
+        harness: harness.into(),
+        color: None,
+        mode: MODES[0].into(),
+        prompt: String::new(),
+        mcp: Vec::new(),
+    })
+}
+
 /// Pass only what changed.
 pub(crate) fn edit(old: &Agent, spec: &Spec) -> Result<(), String> {
     if spec.name != old.name {

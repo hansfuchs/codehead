@@ -153,6 +153,10 @@ pub(super) fn hover_task(app: &App, at: ratatui::prelude::Position) -> Option<Re
                 app.preview.regions.proj_row,
                 app.preview.regions.where_row,
                 app.preview.regions.notes_label,
+                app.preview.regions.access_row,
+                app.preview.regions.start_button,
+                app.preview.regions.more_button,
+                app.preview.regions.files_button,
             ]
             .into_iter()
             .find(|rect| rect.contains(at))

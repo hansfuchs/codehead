@@ -170,6 +170,7 @@ fn read_event(view: &mut View, worktree: &mut bool, event: &store::Event) {
     }
 
     hint_handoff(view, event);
+    hint_review(view, event);
     offer_fallback(view, event);
 
     if matches!(event.kind, store::Kind::Join | store::Kind::Leave) {
@@ -191,15 +192,44 @@ fn hint_handoff(view: &mut View, event: &store::Event) {
     // an old line of the log (the view opened on it): 0 hint
     let recent = event.ts + HINT_AGE_MS >= crate::engine::now_ms();
 
-    if view.handoff_hinted || op != "finished" || !recent {
+    if view.hints.handoff || op != "finished" || !recent {
         return;
     }
 
-    view.handoff_hinted = true;
+    view.hints.handoff = true;
     view.toast(format!(
         "{} finished its flow · next phase: `> handoff` (fresh thread, open comments + branch state)",
         event.agent.as_deref().unwrap_or("agent")
     ));
+}
+
+/// The 1st turn end after an edit tool wrote a file: `F2: review the diff`, once per install
+/// (a marker in the data dir). New owners find the changes view.
+fn hint_review(view: &mut View, event: &store::Event) {
+    if let store::Kind::Tool { name, input, .. } = &event.kind
+        && name != "Bash"
+        && !crate::engine::checkouts::edited(name, input).is_empty()
+    {
+        view.hints.edited = true;
+    }
+
+    let recent = event.ts + HINT_AGE_MS >= crate::engine::now_ms();
+
+    if !view.hints.edited || !recent || !matches!(event.kind, store::Kind::TurnEnd { .. }) {
+        return;
+    }
+
+    let marker = crate::engine::data_dir().join("review-hinted");
+
+    view.hints.edited = false;
+
+    if marker.exists() {
+        return;
+    }
+
+    let _ = std::fs::write(&marker, "");
+
+    view.toast("F2: review the diff (the changes view)");
 }
 
 /// An agent stopped on a usage limit, or ended a turn with its harness's plan window at 100 %:

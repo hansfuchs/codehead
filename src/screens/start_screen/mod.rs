@@ -338,6 +338,7 @@ use controls::{
 pub(crate) use controls::{Config, Outcome, Suspend, Target};
 
 mod task_layout;
+mod task_start;
 
 mod flow_preview;
 

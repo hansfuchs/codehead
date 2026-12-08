@@ -23,7 +23,7 @@ fn the_access_row_opens_the_panel_and_its_save_goes_into_the_new_thread() {
 
     // from the default `read`: space is the next template, `private`
     assert_eq!(app.task_access.own.template, Some(Template::Private));
-    assert!(row.contains("access  private"), "{row}");
+    assert!(row.contains(" private "), "{row}");
     assert!(row.contains("this task's own"), "{row}");
 
     key(&mut app, KeyCode::Enter, KeyModifiers::CONTROL);

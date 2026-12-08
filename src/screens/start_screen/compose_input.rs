@@ -1,34 +1,53 @@
 use super::{Act, App, Field, Input, KeyCode, KeyEvent, KeyModifiers};
 
 impl App {
-    /// The task's fields top to bottom: drafts row, prompt, title, where + its boxes (a
-    /// git repo), agents, notes.
+    /// The task's fields top to bottom: drafts row, prompt, title, works in (repo, branch + its
+    /// boxes: a git repo), project / issue, access, agents, notes. First run: prompt, works in,
+    /// agents.
     pub(super) fn fields(&self) -> Vec<Field> {
-        let mut fields = vec![Field::Drafts];
+        let simple = self.compose.simple;
+        let mut fields = if simple { vec![] } else { vec![Field::Drafts] };
+
+        fields.push(Field::Prompt);
+
+        if !simple {
+            fields.push(Field::Title);
+        }
 
         // the repo row: always (the picker finds a repo also when codehead runs outside of one)
-        fields.extend([Field::Prompt, Field::Title, Field::Repo]);
+        fields.push(Field::Repo);
 
-        if let Some(place) = self.place_row() {
+        if !self.repository.wheres.is_empty() {
+            fields.push(Field::Where);
+        }
+
+        if !self.repository.wheres.is_empty() && !simple {
+            fields.push(Field::Opts);
+        }
+
+        if let Some(place) = self.place_row().filter(|_| !simple) {
             fields.push(place);
         }
 
-        fields.push(Field::Access);
-
-        if !self.repository.wheres.is_empty() {
-            fields.extend([Field::Where, Field::Opts]);
+        if !simple {
+            fields.push(Field::Access);
         }
 
         if self.compose.sidebar.shown() {
             fields.push(Field::Devices);
         }
 
-        fields.extend([Field::Agents, Field::Notes]);
+        fields.push(Field::Agents);
+
+        if !simple {
+            fields.push(Field::Notes);
+        }
 
         fields
     }
 
-    /// ↑↓ to the field D steps away: above the top one the tabs row, below the last 0 move.
+    /// ↑↓ to the field D steps away: above the top one the tabs row, below the last 0 move (the
+    /// first-run form: the full form, the keys on its next field).
     pub(super) fn go_field(&mut self, delta: isize) {
         let fields = self.fields();
         let at = fields.iter().position(|x| *x == self.compose.field).unwrap_or(0) as isize + delta;
@@ -37,7 +56,22 @@ impl App {
             self.tabs_focus = true;
         } else if let Some(&x) = fields.get(at as usize) {
             enter_field(self, delta, x);
+        } else if self.compose.simple {
+            self.more_options();
+            self.go_field(delta);
         }
+    }
+
+    /// The first-run form → the full form.
+    pub(super) fn more_options(&mut self) {
+        self.compose.simple = false;
+    }
+
+    /// First run (0 threads on disk): the short form.
+    pub(crate) fn first_run(&mut self) {
+        let none = std::fs::read_dir(crate::engine::store::threads_dir()).map_or(true, |mut dir| dir.next().is_none());
+
+        self.compose.simple = none && self.compose.screen == super::Screen::Compose;
     }
 
     pub(super) fn compose_key(&mut self, key: KeyEvent) {

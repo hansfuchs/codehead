@@ -43,6 +43,18 @@ impl App {
         draw_task_agents(self, frame, label, layout.l_agents, layout.r_agents);
         draw_task_notes(self, frame, label, layout.n_notes, layout.l_notes, layout.notes);
         draw_task_prompt(self, frame, label, layout.l_prompt, layout.i_prompt);
+        self.draw_task_start(frame, layout.start);
+
+        // the fields on the section bg, below their label bands (as in the thread view)
+        for rect in [
+            layout.repo_row,
+            layout.info,
+            layout.opts,
+            layout.proj_row,
+            layout.access_row,
+        ] {
+            theme::fill(frame.buffer_mut(), rect, theme::section());
+        }
     }
 
     /// Text rows of an agent card: name, harness · model, effort.
@@ -93,11 +105,13 @@ impl App {
     }
 }
 
-fn field_label(text: &str, focused: bool) -> Line<'static> {
-    Line::styled(
-        text.to_string(),
+/// A section's label: 1 band on the panel bg (the focused field's: accent), as in the thread view.
+fn field_label(text: &str, focused: bool) -> Paragraph<'static> {
+    Paragraph::new(Line::styled(
+        format!(" {text}"),
         if focused { theme::accent_bold() } else { theme::muted() },
-    )
+    ))
+    .style(theme::panel())
 }
 
 /// A button: the accent pill with the keys on it, else bold text with 0 bg (a bg would read as
@@ -108,6 +122,11 @@ fn draft_button_style(cur: bool) -> Style {
     } else {
         theme::bold()
     }
+}
+
+/// An input's bg: the section bg under the panel bands of the labels.
+fn input_bg() -> Style {
+    Style::default().bg(theme::section()).fg(theme::pal().text)
 }
 
 fn push_carry_line(lines: &mut Vec<Line<'_>>, session: &crate::infra::claude::Session) {
@@ -172,7 +191,13 @@ pub(super) fn draw_chip_row(
     value: &str,
     text: String,
 ) -> Rect {
-    let head = format!(" {name:<7}");
+    // 0 name (a section of 1 row): the chip at the label text's indent
+    let head = if name.is_empty() {
+        " ".to_string()
+    } else {
+        format!(" {name:<7}")
+    };
+
     let x = row_area.x + head.width() as u16;
     let value = format!(" {value} ");
     let area = Rect {
@@ -236,22 +261,27 @@ fn draw_task_drafts(app: &mut App, frame: &mut Frame<'_>, r_drafts: Rect) {
 fn draw_task_title(
     app: &mut App,
     frame: &mut Frame<'_>,
-    label: impl Fn(&str, bool) -> Line<'static>,
+    label: impl Fn(&str, bool) -> Paragraph<'static>,
     l_title: Rect,
     i_title: Rect,
 ) {
+    if i_title.height == 0 {
+        return;
+    }
+
     frame.render_widget(
-        Paragraph::new(label(
+        label(
             if app.compose.title.is_empty() {
                 "title · optional: the prompt's 1st line"
             } else {
                 "title"
             },
             app.compose.field == Field::Title,
-        )),
+        ),
         l_title,
     );
-    frame.render_widget(Paragraph::new("").style(theme::panel()), i_title);
+    frame.render_widget(Paragraph::new("").style(input_bg()), i_title);
+    app.compose.title.style = Some(input_bg());
     app.compose.title.render(
         frame,
         Rect {
@@ -266,27 +296,27 @@ fn draw_task_title(
 fn draw_task_repository(
     app: &mut App,
     frame: &mut Frame<'_>,
-    label: impl Fn(&str, bool) -> Line<'static>,
+    label: impl Fn(&str, bool) -> Paragraph<'static>,
     layout: &TaskLayout,
 ) {
     let TaskLayout {
-        opts_h,
-        proj_h,
         l_where,
         repo_row,
+        l_proj,
         proj_row,
+        l_access,
         access_row,
         info,
         opts,
         ..
     } = *layout;
 
-    let any = matches!(
-        app.compose.field,
-        Field::Repo | Field::Projects | Field::Issue | Field::Access | Field::Where | Field::Opts
-    );
+    let field = app.compose.field;
 
-    frame.render_widget(Paragraph::new(label("where", any)), l_where);
+    frame.render_widget(
+        label("works in", matches!(field, Field::Repo | Field::Where | Field::Opts)),
+        l_where,
+    );
     let chip = Style::default().fg(theme::pal().text).add_modifier(Modifier::BOLD);
 
     // a row: the sub-label, the chip (its area back), the text
@@ -315,22 +345,31 @@ fn draw_task_repository(
     );
     app.preview.regions.repo_row = repo_row;
 
-    draw_task_branch(app, frame, proj_h, proj_row, info, row);
-    app.draw_task_access(frame, access_row, chip);
+    draw_task_branch(app, frame, proj_row, info, row);
+
+    if let Some(place) = app.place_row().filter(|_| proj_row.height > 0) {
+        let name = if place == Field::Issue { "issue" } else { "project" };
+
+        frame.render_widget(label(name, field == place), l_proj);
+    }
+
+    if access_row.height > 0 {
+        frame.render_widget(label("access", field == Field::Access), l_access);
+        app.draw_task_access(frame, access_row, chip);
+    }
 
     // opts: ◼ checkout, ◻ stash below it, in the column of the sub-labels
-    draw_task_options(app, frame, opts_h, opts);
+    draw_task_options(app, frame, opts);
 }
 
 fn draw_task_branch(
     app: &mut App,
     frame: &mut Frame<'_>,
-    proj_h: u16,
     proj_row: Rect,
     info: Rect,
     row: impl Fn(&mut Frame<'_>, Rect, &str, bool, String, String) -> Rect,
 ) {
-    match app.place_row().filter(|_| proj_h > 0) {
+    match app.place_row().filter(|_| proj_row.height > 0) {
         Some(Field::Issue) => draw_task_issue(app, frame, proj_row, &row),
         Some(_) => draw_task_projects(app, frame, proj_row, &row),
         None => {}
@@ -372,7 +411,7 @@ fn draw_task_projects(
         format!("{count} in this repo")
     };
 
-    app.preview.regions.proj_chip = row(frame, proj_row, "project", on, value, text);
+    app.preview.regions.proj_chip = row(frame, proj_row, "", on, value, text);
     app.preview.regions.proj_row = proj_row;
 }
 
@@ -385,12 +424,12 @@ fn draw_task_issue(
     let on = app.compose.field == Field::Issue;
     let (value, text) = app.issue_chip_text();
 
-    app.preview.regions.proj_chip = row(frame, issue_row, "issue", on, value, text);
+    app.preview.regions.proj_chip = row(frame, issue_row, "", on, value, text);
     app.preview.regions.proj_row = issue_row;
 }
 
-fn draw_task_options(app: &mut App, frame: &mut Frame<'_>, opts_h: u16, opts: Rect) {
-    if opts_h > 0 {
+fn draw_task_options(app: &mut App, frame: &mut Frame<'_>, opts: Rect) {
+    if opts.height > 0 {
         draw_task_option_boxes(app, frame, opts);
     }
 }
@@ -434,7 +473,7 @@ fn draw_task_option_boxes(app: &mut App, frame: &mut Frame<'_>, opts: Rect) {
 fn draw_task_agents(
     app: &mut App,
     frame: &mut Frame<'_>,
-    label: impl Fn(&str, bool) -> Line<'static>,
+    label: impl Fn(&str, bool) -> Paragraph<'static>,
     l_agents: Rect,
     r_agents: Rect,
 ) {
@@ -452,7 +491,7 @@ fn draw_task_agents(
         count => format!("agents · {count} picked: 1st starts the thread, the others join"),
     };
 
-    frame.render_widget(Paragraph::new(label(&agents_label, focused)), l_agents);
+    frame.render_widget(label(&agents_label, focused), l_agents);
     app.preview.regions.task_agents = r_agents;
     app.draw_agent_grid(frame, r_agents, true);
 }
@@ -460,11 +499,16 @@ fn draw_task_agents(
 fn draw_task_notes(
     app: &mut App,
     frame: &mut Frame<'_>,
-    label: impl Fn(&str, bool) -> Line<'static>,
+    label: impl Fn(&str, bool) -> Paragraph<'static>,
     n_notes: usize,
     l_notes: Rect,
     notes: Rect,
 ) {
+    if l_notes.height == 0 {
+        app.preview.regions.notes_label = Rect::default();
+        return;
+    }
+
     let focused = app.compose.field == Field::Notes;
 
     let mut notes_label = if n_notes == 0 {
@@ -481,7 +525,7 @@ fn draw_task_notes(
         notes_label.push_str(" · enter: pick · x: drop all");
     }
 
-    frame.render_widget(Paragraph::new(label(&notes_label, focused)), l_notes);
+    frame.render_widget(label(&notes_label, focused), l_notes);
     app.preview.regions.notes_label = l_notes;
     let mut lines: Vec<Line> = app
         .note_list
@@ -505,15 +549,18 @@ fn draw_task_notes(
 fn draw_task_prompt(
     app: &mut App,
     frame: &mut Frame<'_>,
-    label: impl Fn(&str, bool) -> Line<'static>,
+    label: impl Fn(&str, bool) -> Paragraph<'static>,
     l_prompt: Rect,
     i_prompt: Rect,
 ) {
-    frame.render_widget(
-        Paragraph::new(label("prompt", app.compose.field == Field::Prompt)),
-        l_prompt,
-    );
-    frame.render_widget(Paragraph::new("").style(theme::panel()), i_prompt);
+    let text = if app.compose.simple {
+        "what should the agent do?"
+    } else {
+        "prompt"
+    };
+
+    frame.render_widget(label(text, app.compose.field == Field::Prompt), l_prompt);
+    frame.render_widget(Paragraph::new("").style(input_bg()), i_prompt);
     let inner = Rect {
         x: i_prompt.x + 1,
         width: i_prompt.width.saturating_sub(2),
@@ -521,6 +568,7 @@ fn draw_task_prompt(
     };
 
     app.compose.prompt.marks = app.agent_names();
+    app.compose.prompt.style = Some(input_bg());
     app.compose
         .prompt
         .render(frame, inner, app.compose.field == Field::Prompt);

@@ -151,10 +151,20 @@ crew-work {
   font-weight: 400;
 }
 .work-status {
-  color: var(--ink);
-}
-.work-call {
+  display: flex;
+  align-items: center;
   color: var(--soft);
+}
+.work-wave {
+  /* the shades from the mono font, 3 cells wide: "working…" stays put */
+  flex: none;
+  font-family: var(--mono);
+  width: 3ch;
+  margin-right: 1ch;
+  overflow: hidden;
+  color: var(--agent);
+  font-style: normal;
+  white-space: nowrap;
 }
 
 /* core B: 1 box on a painting, the terminal above, the host below; the box stands on the bottom edge */
@@ -170,10 +180,6 @@ crew-work {
 }
 .floor-box .quit {
   border: 0;
-}
-.floor-box .tbox-name {
-  bottom: auto;
-  top: -0.55em;
 }
 /* the agents: as much room above and below as left and right (3ch) */
 .floor-below {
@@ -199,151 +205,113 @@ crew-work {
   color: var(--accent);
 }
 
-/* ---------- remote B: a node graph on a dot grid ---------- */
+/* ---------- remote: the machines in glyph dither, faint fibers between (<remote-graph>) ---------- */
 .graph {
-  display: grid;
-  gap: 20px;
-  padding: clamp(16px, 3vw, 40px);
+  --model: 128px;
+
+  position: relative;
+  display: block;
+  padding: 20px 16px;
   border: 1px solid var(--line);
-  background: radial-gradient(var(--line) 1px, transparent 1.5px) 0 0 / 24px 24px;
+  background: #0f0502;
+  color: var(--ink);
 }
-.node {
-  min-width: 0;
-  border: 1px solid var(--line);
-  background: var(--paper);
+.graph-fibers {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
-.tui .node-name {
+.machine {
+  position: relative;
   display: flex;
-  gap: 1ch;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.machine-model {
+  flex: none;
+  width: var(--model);
+  height: var(--model);
+}
+.machine-info {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.tui .machine-name {
   margin: 0;
-  padding: 8px 2ch;
-  border-bottom: 1px solid var(--line-faint);
-  font-size: 14px;
+  font-family: var(--sans);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+.tui .machine-kind {
+  margin: -6px 0 0;
+  color: var(--soft);
+  font-size: 12px;
 }
 /* the dot: drawn, the font's ● is an oval */
-.node-name i {
-  flex: none;
-  align-self: center;
-  width: 8px;
-  height: 8px;
+.machine-kind i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 0.5ch;
   border-radius: 50%;
-  background: var(--success);
-  font-size: 0;
+  background: var(--accent);
+  vertical-align: 1px;
 }
-.node-name span {
-  margin-left: auto;
-  color: var(--soft);
-}
-.node .term {
-  margin: 0;
-  padding: 12px 2ch 16px;
-  overflow-x: auto;
-  border: 0;
-  background: none;
-  font-size: 14px;
-}
-.node .term .a {
-  color: var(--accent);
-}
-.node .term .d {
-  color: var(--soft);
-}
-.graph-home {
-  border-color: var(--accent);
-}
-/* a box: its agent at work, as in the core section */
-.node crew-work {
+.machine crew-work {
   min-height: 0;
-  padding: 12px 2ch 14px;
 }
-.node .work-agent {
-  gap: 2ch;
+.machine .work-agent {
+  gap: 12px;
 }
-.tui .node .work-agent p {
-  font-size: 13px;
-}
-.graph-edges {
-  display: none;
+.tui .machine .work-agent p {
+  font-size: 12px;
 }
 .graph-boxes {
   display: grid;
-  gap: 20px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-/* remote on a narrow screen: the graph top to bottom. 1 line from the home node down to the last
- * box's middle, 1 edge per box from it: each box's line runs from the gap above it to its bottom,
- * the last one's to its middle. Dashes as gradients: they flow like the SVG edges. */
+
+/* narrow: home on top, centered; the boxes below it, right of the fibers' trunk */
 @media (max-width: 899px) {
-  .remote-more,
-  .graph .term {
+  .remote-more {
     display: none;
   }
-  .graph {
-    gap: 0;
+  /* the link alone in the hints: 0 separator before it */
+  .hints .remote-more + span:not(.remote-more)::before {
+    content: none;
   }
-  .graph-home .node-name {
-    border-bottom: 0;
+  .graph-home {
+    flex-direction: column;
+    gap: 10px;
+    padding-bottom: 20px;
+    text-align: center;
   }
-  .graph-boxes {
-    --gap: 16px;
-    --dash: 14px;
-
-    gap: var(--gap);
-    margin-left: 2ch;
-    padding: var(--gap) 0 0 3ch;
+  .graph-home crew-work {
+    justify-items: center;
+    text-align: left;
   }
   .graph-boxes li {
-    position: relative;
-  }
-  .graph-boxes li::before,
-  .graph-boxes li::after {
-    content: '';
-    position: absolute;
-    left: -3ch;
-    animation: edge-flow-down 0.8s linear infinite;
-  }
-  .graph-boxes li::before {
-    top: calc(-1 * var(--gap));
-    bottom: 0;
-    width: 1.5px;
-    background: repeating-linear-gradient(to bottom, var(--accent) 0 8px, transparent 8px var(--dash));
-  }
-  .graph-boxes li:last-child::before {
-    bottom: 50%;
-  }
-  .graph-boxes li::after {
-    top: 50%;
-    width: 3ch;
-    height: 1.5px;
-    /* solid ends: the edge meets the line and the box whatever the dashes' phase */
-    background:
-      linear-gradient(var(--accent), var(--accent)) left / 4px 100% no-repeat,
-      linear-gradient(var(--accent), var(--accent)) right / 4px 100% no-repeat,
-      repeating-linear-gradient(to right, var(--accent) 0 8px, transparent 8px var(--dash));
-    animation-name: edge-flow-right;
+    min-height: 150px;
+    padding-left: 28px;
   }
 }
-@keyframes edge-flow-down {
-  from {
-    background-position: 0 0;
+@media (min-width: 600px) and (max-width: 899px) {
+  .graph {
+    --model: 144px;
+
+    /* 1 column of 520px in the middle: the trunk stays near its boxes */
+    padding: 28px max(24px, calc(50% - 260px));
   }
-  to {
-    background-position: 0 var(--dash);
-  }
-}
-@keyframes edge-flow-right {
-  from {
-    background-position: left, right, 0 0;
-  }
-  to {
-    background-position: left, right, var(--dash) 0;
-  }
-}
-@keyframes edge-flow {
-  to {
-    stroke-dashoffset: -14;
+  .graph-boxes li {
+    padding-left: 40px;
   }
 }
 
@@ -353,48 +321,48 @@ crew-work {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  /* remote B: the home node, the edges, the boxes: an edge ends at 1/6, 3/6, 5/6 of the height */
+  /* remote: home left, the fibers in the middle column, the boxes right */
   .graph {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 5fr);
-    gap: 0;
-    align-items: center;
-  }
-  .graph-edges {
-    display: block;
-    align-self: stretch;
-    width: 100%;
+    --model: clamp(120px, 12.5vw, 176px);
 
-    /* 0 own height: the row's height comes from the nodes, the edges fill it */
-    height: 0;
-    min-height: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 2fr) minmax(0, 5fr);
+    align-items: center;
+    padding: clamp(24px, 3vw, 40px);
   }
-  .graph-edges path {
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 1.5;
-    stroke-dasharray: 8 6;
-    vector-effect: non-scaling-stroke;
-    animation: edge-flow 0.8s linear infinite;
+  .machine {
+    gap: 20px;
+  }
+  .tui .machine-name {
+    font-size: 19px;
+  }
+  .graph-home {
+    flex-direction: row-reverse;
+    text-align: right;
+  }
+  .tui .graph-home .machine-name {
+    font-size: 22px;
+  }
+  /* home's agent: as in the boxes, at the info's right edge */
+  .graph-home crew-work {
+    justify-items: end;
+    text-align: left;
   }
   .graph-boxes {
+    grid-column: 3;
     grid-auto-rows: 1fr;
-    gap: 0;
+    gap: clamp(8px, 1.5vw, 20px);
   }
   .graph-boxes li {
-    display: grid;
-    align-items: center;
-    padding: 10px 0;
+    padding: 4px 0;
   }
 }
 
-/* reduced motion: codehead open with both presses, 0 flow on the edges */
+/* reduced motion: codehead open with both presses */
 @media (prefers-reduced-motion: reduce) {
   .quit-app,
   .tui .quit-toast,
-  .tui .quit-keys,
-  .graph-edges path,
-  .graph-boxes li::before,
-  .graph-boxes li::after {
+  .tui .quit-keys {
     animation: none;
   }
   .tui .quit-keys {

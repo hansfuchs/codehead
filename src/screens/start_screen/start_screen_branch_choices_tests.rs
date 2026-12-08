@@ -148,16 +148,12 @@ fn where_row_branch_new_branch_worktree_verify_state(dir: &Path, mut app: App, p
 
     assert_eq!(app.where_chip(), "current branch · feature/x");
 
-    // field order: title → repo → access → branch → opts (2 rows, also with disabled boxes) → agents;
+    // field order: title → repo → branch → opts (2 rows, also with disabled boxes) → access → agents;
     // 0 projects in the repo: 0 projects row
     app.compose.field = Field::Title;
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
     assert!(app.compose.field == Field::Repo);
-
-    key(&mut app, KeyCode::Down, KeyModifiers::NONE);
-
-    assert!(app.compose.field == Field::Access);
 
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
@@ -177,8 +173,13 @@ fn where_row_branch_new_branch_worktree_verify_out(dir: &Path, mut app: App) {
 
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
+    assert!(app.compose.field == Field::Access);
+
+    key(&mut app, KeyCode::Down, KeyModifiers::NONE);
+
     assert!(app.compose.field == Field::Agents);
 
+    key(&mut app, KeyCode::Up, KeyModifiers::NONE);
     key(&mut app, KeyCode::Up, KeyModifiers::NONE);
 
     assert!(app.compose.field == Field::Opts && app.repository.opt_i == 1);
@@ -458,9 +459,9 @@ fn notes_field_has_a_blank_row_below() {
         .rposition(|line| line.contains("notes · 0 picked"))
         .unwrap();
 
-    // notes label, blank row, footer
-    assert_eq!(notes, height as usize - 3, "{out}");
+    // notes label, blank row, the start row
     assert!(lines[notes + 1].trim().is_empty(), "{out}");
+    assert!(lines[notes + 2].contains("ctrl+enter start"), "{out}");
 }
 
 #[test]

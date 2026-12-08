@@ -53,7 +53,7 @@ impl View {
             menu: None,
             cost_box: CostBox::new(),
             toast: None,
-            handoff_hinted: false,
+            hints: super::Hints::default(),
             limit_offer: None,
             issue: None,
             ship_row: crate::features::activity_rows::ship::ShipRow::new(id),

@@ -21,3 +21,15 @@ fn registry_and_commands() {
     );
     assert_eq!(split(r#"a "b c" ''"#), ["a", "b c", ""]);
 }
+
+#[test]
+fn a_harness_without_its_state_under_home_is_logged_out() {
+    let home = crate::infra::fixture::temp_dir("logged-out");
+    let claude = get("claude").unwrap();
+
+    assert!(logged_out(claude, &home));
+
+    std::fs::create_dir_all(home.join(".claude")).unwrap();
+
+    assert!(!logged_out(claude, &home));
+}

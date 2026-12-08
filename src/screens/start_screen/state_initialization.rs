@@ -29,6 +29,7 @@ impl ComposeState {
             field: Field::Prompt,
             target: None,
             sidebar: super::task_sidebar::TaskSidebar::default(),
+            simple: false,
         }
     }
 }

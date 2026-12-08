@@ -73,6 +73,9 @@ pub(super) struct ComposeState {
     pub(super) shortcuts: crate::ui::shortcuts::Pick,
     /// A wide screen: the devices + agents left of the form.
     pub(super) sidebar: super::task_sidebar::TaskSidebar,
+    /// First run (0 threads on disk): the prompt, works in, the agents, start. ↓ past the last
+    /// field or a click on "more options": the full form.
+    pub(super) simple: bool,
 }
 
 pub(super) struct NoteListState {

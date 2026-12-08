@@ -327,6 +327,15 @@ struct KeyTimes {
     last_key: Option<Instant>,
 }
 
+/// The one-time hints of a view.
+#[derive(Default)]
+struct Hints {
+    /// The handoff hint (a flow finished) showed: once per view.
+    handoff: bool,
+    /// An edit tool of an agent wrote a file: the next turn end can nudge to the review.
+    edited: bool,
+}
+
 struct View {
     id: String,
     title: String,
@@ -373,8 +382,7 @@ struct View {
     ctx: Option<crate::ui::context_menu::Menu<Ctx>>,
     cost_box: CostBox,
     toast: Option<(String, Instant)>,
-    /// The handoff hint (a flow finished) showed: once per view.
-    handoff_hinted: bool,
+    hints: Hints,
     /// Fallback on limits: (agent on a full harness, the agent to take over); alt+r replaces.
     limit_offer: Option<(String, String)>,
     /// The last poll of the chain's tracker issue: its unsent comments (the ctrl+. menu sends or dismisses them).

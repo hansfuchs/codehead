@@ -278,6 +278,9 @@ pub(super) struct Regions {
     pub(super) repo_chip: Rect,
     pub(super) proj_row: Rect,
     pub(super) access_row: Rect,
+    /// The start row's buttons: start (ctrl+enter), more options (the first-run form).
+    pub(super) start_button: Rect,
+    pub(super) more_button: Rect,
     pub(super) repo_pick: Rect,
     /// The open flow dropdown: its area, rows (area, 0 = 0 flow / I = flow); the steps dropdown:
     /// its rows (area, step).

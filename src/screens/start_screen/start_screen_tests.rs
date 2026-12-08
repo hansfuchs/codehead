@@ -171,3 +171,6 @@ mod task_sidebar;
 
 #[path = "start_screen_form_accounts_tests.rs"]
 mod form_accounts;
+
+#[path = "start_screen_first_run_tests.rs"]
+mod first_run;

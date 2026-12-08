@@ -218,37 +218,31 @@ crew-strip .strip-line {
   content: none;
 }
 
-/* ---------- box: the label sits on the border line (agent name bottom left, time top right) ---------- */
+/* ---------- box: its label is a tab above it (name left, time right) ---------- */
 .tbox {
   position: relative;
   margin: 0;
-  border: 1px solid var(--line);
+  /* outline, not border: a border shifts the tab's 0 by its rounded width per zoom level */
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
   background: var(--paper);
-}
-.tbox.warn {
-  border-color: var(--attention);
 }
 .tbox-name,
 .tbox-time {
   position: absolute;
-  padding: 0 1ch;
+  bottom: 100%;
+  padding: 4px 1ch 3px;
   background: var(--paper);
-  font-size: 14px;
-  line-height: 1;
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.2;
   white-space: nowrap;
 }
 .tbox-name {
-  left: 2ch;
-  bottom: -0.55em;
-  color: var(--soft);
-}
-.tbox.warn .tbox-name {
-  color: var(--attention);
+  left: 0;
 }
 .tbox-time {
-  right: 2ch;
-  top: -0.55em;
-  color: var(--soft);
+  right: 0;
 }
 .tbox .term {
   margin: 0;
@@ -722,6 +716,11 @@ ascii-monolith .monolith-keys {
   list-style: none;
   color: var(--soft);
 }
+@media (min-width: 900px) {
+  .steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .steps li {
   min-width: 0;
   border: 1px solid var(--line);
@@ -746,12 +745,6 @@ ascii-monolith .monolith-keys {
 }
 .step-text p:last-child {
   margin: 0;
-}
-@media (min-width: 900px) {
-  .steps {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
 }
 
 /* ---------- boxes side by side ---------- */
@@ -1044,12 +1037,6 @@ ascii-monolith .monolith-keys {
   .tbox-time {
     font-size: 12px;
   }
-  .tbox-name {
-    left: 1ch;
-  }
-  .tbox-time {
-    right: 1ch;
-  }
 
   /* a wrapped row never starts with the dot: the dot ends the item before it */
   .hints:not(.kbds) span + span::before,
@@ -1100,4 +1087,24 @@ ascii-monolith .monolith-keys {
   .keys {
     grid-template-columns: 1fr;
   }
+}
+
+/* ---------- checks head: centered, the 2 steps below ---------- */
+.vs-head {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.sec-head h2.duo {
+  max-width: 34ch;
+  font-size: clamp(28px, 3.6vw, 46px);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.vs-head .sub {
+  max-width: 72ch;
+}
+.vs-head .sub em {
+  color: var(--accent);
+  font-style: normal;
 }

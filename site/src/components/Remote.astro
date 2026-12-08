@@ -1,11 +1,13 @@
 ---
-/** The remote section: a node graph on a dot grid, 0 painting. 1 node for the machine in front of
- * you, 1 edge per remote thread, 1 node per box: its agent at work (`<crew-work crew>`). A phone
- * shows the graph top to bottom (`.remote-more`: 0 on a phone). Facts: docs/providers/README.md. */
-const boxes: { name: string; kind: string; crew: string }[] = [
-  { name: 'mac-mini', kind: 'ssh', crew: 'mac-mini' },
-  { name: 'workstation', kind: 'ssh', crew: 'workstation' },
-  { name: 'e2b box', kind: 'cloud sandbox', crew: 'e2b' },
+/** The remote section: the machine in front of you and 3 boxes, each a glyph-dither model like the
+ * hero star (`<remote-graph>`, src/lib/machines.ts), its agent at work (`<crew-work crew>`). Faint
+ * glyph fibers join home to each box. Wide: home left, boxes right. Narrow: top to bottom
+ * (`.remote-more`: 0 on a phone). Facts: docs/providers/README.md. */
+const [home, ...boxes]: { model: string; name: string; kind: string; crew: string }[] = [
+  { model: 'laptop', name: 'this machine', kind: 'local · codehead + relay', crew: 'laptop' },
+  { model: 'macmini', name: 'mac-mini', kind: 'ssh', crew: 'mac-mini' },
+  { model: 'workstation', name: 'workstation', kind: 'ssh', crew: 'workstation' },
+  { model: 'e2b', name: 'e2b box', kind: 'cloud sandbox', crew: 'e2b' },
 ];
 ---
 
@@ -14,31 +16,33 @@ const boxes: { name: string; kind: string; crew: string }[] = [
   <h2 id="devices">1 codehead, agents on your other machines</h2>
   <p class="sub remote-more">A thread’s agents run on a box you reach over SSH. You read, review and merge on the machine in front of you.</p>
 </header>
-<div class="graph">
-  <div class="node graph-home">
-    <p class="node-name"><i aria-hidden="true">●</i> this machine <span>codehead</span></p>
-    <pre class="term">codehead         <span class="d">the screens</span>
-codehead relay   <span class="d">1 per remote thread</span>
-<span class="a">your keys</span>        <span class="d">git push · gh</span></pre>
+<remote-graph class="graph">
+  <canvas class="graph-fibers" aria-hidden="true"></canvas>
+  <div class="machine graph-home">
+    <canvas class="machine-model" data-model={home!.model} aria-hidden="true"></canvas>
+    <div class="machine-info">
+      <p class="machine-name">{home!.name}</p>
+      <p class="machine-kind"><i aria-hidden="true"></i> {home!.kind}</p>
+      <crew-work src="/crew.json" crew={home!.crew}></crew-work>
+    </div>
   </div>
-  <svg class="graph-edges" viewBox="0 0 100 300" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 150 C 50 150, 50 50, 100 50" />
-    <path d="M0 150 L 100 150" />
-    <path d="M0 150 C 50 150, 50 250, 100 250" />
-  </svg>
   <ul class="graph-boxes">
     {
-      boxes.map(({ name, kind, crew }) => (
-        <li>
-          <div class="node">
-            <p class="node-name"><i aria-hidden="true">●</i> {name} <span>{kind}</span></p>
+      boxes.map(({ model, name, kind, crew }) => (
+        <li class="machine">
+          <canvas class="machine-model" data-model={model} aria-hidden="true" />
+          <div class="machine-info">
+            <p class="machine-name">{name}</p>
+            <p class="machine-kind">
+              <i aria-hidden="true" /> {kind}
+            </p>
             <crew-work src="/crew.json" crew={crew} />
           </div>
         </li>
       ))
     }
   </ul>
-</div>
+</remote-graph>
 <div class="sec-text">
   <p class="hints"><span class="remote-more">a box holds 0 forge token</span><span class="remote-more">the provider scripts are starting points, not tested end to end</span><span><a href="https://github.com/hansfuchs/codehead/blob/main/docs/providers/README.md">what a box needs →</a></span></p>
 </div>

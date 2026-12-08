@@ -171,6 +171,8 @@ fn create_start_screen(args: &Args, cfg: Config, back: Option<ReturnTarget>) -> 
     engine::trace("app new …");
     let mut app = App::new(cfg, &args.title);
 
+    app.first_run();
+
     // -b names a branch of the start dir's repo: the setting `repo` stays off then
     if args.branch.is_none()
         && let Some(repo) = crate::infra::config::default_repo()
@@ -212,6 +214,10 @@ pub(crate) fn configuration(args: &Args) -> (PathBuf, Config) {
             ),
             1,
         );
+    }
+
+    if let Err(error) = crate::domain::agents::first_agent() {
+        eprintln!("codehead: 1st agent: {error}");
     }
 
     engine::trace("harnesses");

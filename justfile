@@ -31,6 +31,10 @@ site:
 site-build:
     cd site && bun install --frozen-lockfile && bun run build
 
+# PNG of the site's glyph-dither 3D models (site/src/lib/glyph3d.ts), all or the ones named: just site-models laptop e2b > models.png
+site-models *models:
+    node site/scripts/model-preview.ts {{models}}
+
 # Demo videos of the real TUI (scripts/demo): fake harnesses, scripted keys → site/public/demo/.
 demo *flows:
     cargo build --release --locked

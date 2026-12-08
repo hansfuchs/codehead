@@ -82,8 +82,8 @@ const chat: { icon: string; name: string; body: string; keys: Keys; clip: string
   },
 ];
 
-/** The checks in 3 steps, 1 scenario: who acts, 1 sentence, the text codehead shows (example values). */
-const steps: { name: string; body: string; box: string; term: string; warn?: boolean }[] = [
+/** The checks in 2 steps, 1 scenario: who acts, 1 sentence, the text codehead shows (example values). */
+const steps: { name: string; body: string; box: string; term: string }[] = [
   {
     name: 'you name the commands',
     body: '1 command per check, in a file that git tracks.',
@@ -103,17 +103,6 @@ lint     <span class="s">✓</span>
 format   <span class="s">✓</span>
 secrets  <span class="s">✓</span>
 bench    <span class="e">✗</span> binary_size <span class="e">+9.3 %</span>`,
-  },
-  {
-    name: 'ship asks first',
-    body: 'Push, pull request and merge wait while 1 item is open. Your override goes into the pull request.',
-    box: 'ship gate',
-    warn: true,
-    term: `<span class="w">ship gate:</span>
-  bench <span class="e">✗</span> binary_size +9.3 %
-  2 unread files
-
-<span class="w">y</span>  ship anyway, on record`,
   },
 ];
 
@@ -211,18 +200,17 @@ const jsonld = {
     </section>
 
     <section class="split" aria-labelledby="checks">
-      <header class="sec-head">
-        <div>
-          <p class="status"><i aria-hidden="true">●</i> checks</p>
-          <h2 id="checks">codehead runs your checks after each agent turn</h2>
-        </div>
+      <header class="sec-head vs-head">
+        <p class="status"><i aria-hidden="true">●</i> checks</p>
+        <h2 id="checks" class="duo">Codehead doesn't care what agents say. <em class="serif">Only the exit code counts.</em></h2>
+        <p class="sub">Other tools take the agent’s word. <em>codehead runs your tests, linters and types itself</em>, after each turn.</p>
       </header>
       <ol class="steps">
         {
-          steps.map(({ name, body, box, term, warn }, at) => (
+          steps.map(({ name, body, box, term }, at) => (
             <li>
               <div class="stage" style={`--cloud:url(/stages/checks-${at + 1}.webp)`}>
-                <figure class={warn ? 'tbox warn' : 'tbox'}>
+                <figure class="tbox">
                   <pre class="term" set:html={term} />
                   <figcaption class="tbox-name">{box}</figcaption>
                 </figure>
