@@ -57,7 +57,7 @@ fn gates_wait_and_outcomes_pick_the_edge() {
 }
 
 #[test]
-fn loops_go_back_until_max_then_wait() {
+fn loops_go_back_until_max_then_move_on() {
     crate::engine::flows::fixtures::install();
 
     let (flow, nodes) = sample_flow();
@@ -68,14 +68,11 @@ fn loops_go_back_until_max_then_wait() {
 
     state.step_done(&nodes, false, false, 2);
 
-    // round 2 = max: the owner decides
-    assert_eq!(state.step_done(&nodes, true, false, 3), Moved::Wait(Wait::LoopMax));
-    assert_eq!(state.answer(&nodes, "again", 4).unwrap(), Moved::To(2));
-
-    state.step_done(&nodes, false, false, 5);
-
-    assert_eq!(state.step_done(&nodes, false, false, 6), Moved::To(4));
-    assert_eq!(state.step_done(&nodes, false, false, 7), Moved::Finished);
+    // round 2 = max: the flow goes on by itself, 0 owner wait
+    assert_eq!(state.step_done(&nodes, true, false, 3), Moved::To(4));
+    assert_eq!(state.wait, None);
+    assert_eq!(state.history.last().unwrap().how, "loop max, moved on");
+    assert_eq!(state.step_done(&nodes, false, false, 4), Moved::Finished);
     assert!(state.finished);
     assert!(outline(&nodes, &state).contains("[loop → 3, max 2]"));
 }

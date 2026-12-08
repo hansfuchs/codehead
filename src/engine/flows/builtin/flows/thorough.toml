@@ -1,0 +1,13 @@
+name = "thorough"
+description = "default + the plan challenged + #review"
+extends = "default"
+
+[[step]]
+use = "scrutinize-plan"
+before = "implement"
+
+[[step]]
+id = "review"
+label = "review"
+text = "#review"
+check = "checks"

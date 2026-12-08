@@ -62,3 +62,28 @@ fn the_dropdown_previews_the_name_and_tab_puts_the_text_in() {
 
     let _ = std::fs::remove_file(path());
 }
+
+#[test]
+fn the_file_holds_only_changes_to_the_builtins() {
+    let _g = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut list: Vec<Shortcut> = defaults()
+        .into_iter()
+        .filter(|shortcut| shortcut.name != "perf")
+        .collect();
+
+    list.retain(|shortcut| shortcut.name != "review");
+    list.push(shortcut("review", "my review"));
+    save(&list).unwrap();
+    let file = std::fs::read_to_string(path()).unwrap();
+
+    // the edit and the hidden built-in in the file, the untouched built-ins not
+    assert!(file.contains("my review") && file.contains("perf = ''"), "{file}");
+    assert!(!file.contains("security"), "{file}");
+    assert_eq!(get("review").as_deref(), Some("my review"));
+    assert_eq!(get("perf"), None);
+    assert!(get("security").is_some());
+
+    let _ = std::fs::remove_file(path());
+}

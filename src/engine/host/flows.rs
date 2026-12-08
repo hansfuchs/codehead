@@ -125,15 +125,41 @@ pub(super) fn flow_ctx(
     String,
 > {
     let thread = host.thread()?;
-    let state = thread.flow_of(agent).ok_or_else(|| format!("@{agent} has 0 flow"))?;
+    let mut state = thread.flow_of(agent).ok_or_else(|| format!("@{agent} has 0 flow"))?;
     let lib = crate::engine::flows::Library::load(Some(&thread.work_dir()));
-    let flow = lib
-        .flow(&state.flow)
-        .cloned()
-        .ok_or_else(|| format!("flow {} not found", state.flow))?;
+
+    let flow = match lib.flow(&state.flow) {
+        Some(flow) => flow.clone(),
+        None => fallback_flow(agent, &mut state, &lib, host)?,
+    };
+
     let nodes = crate::engine::flows::resolve(&flow, &lib);
 
     Ok((thread, state, flow, nodes))
+}
+
+/// A flow that is gone (a removed built-in, a deleted file): the default, with a log line. STATE
+/// points to it, so the next save ends the fallback.
+fn fallback_flow(
+    agent: &str,
+    state: &mut crate::engine::flows::run::FlowState,
+    lib: &crate::engine::flows::Library,
+    host: &Host,
+) -> Result<crate::engine::flows::Flow, String> {
+    let flow = lib
+        .flow("default")
+        .cloned()
+        .ok_or_else(|| format!("flow {} not found", state.flow))?;
+
+    host.flow_log(
+        agent,
+        "warn",
+        format!("flow {} not found: the default runs", state.flow),
+    );
+    state.flow.clone_from(&flow.slug);
+    state.title.clone_from(&flow.name);
+
+    Ok(flow)
 }
 
 pub(super) fn flow_save(agent: &str, state: &crate::engine::flows::run::FlowState, host: &Host) -> Result<(), String> {

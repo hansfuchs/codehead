@@ -1,4 +1,4 @@
-//! Flows: the steps an agent takes for a kind of task (new feature, bug fix, refactor, ...).
+//! Flows: the steps an agent takes for a kind of task (default, bug fix, thorough, ...).
 //!
 //! - step: 1 Markdown file, front matter (`description`, `gate`, `done`, `needs`) + the
 //!   instruction text. Its file stem is its name. Flows share steps: an edit reaches each flow.
@@ -178,6 +178,7 @@ const BUILTIN_STEPS: &[(&str, &str)] = &[
     ("investigate", include_str!("builtin/steps/investigate.md")),
     ("options", include_str!("builtin/steps/options.md")),
     ("plan", include_str!("builtin/steps/plan.md")),
+    ("scrutinize-plan", include_str!("builtin/steps/scrutinize-plan.md")),
     ("owner-gate", include_str!("builtin/steps/owner-gate.md")),
     ("implement", include_str!("builtin/steps/implement.md")),
     ("verify", include_str!("builtin/steps/verify.md")),
@@ -195,8 +196,7 @@ const BUILTIN_STEPS: &[(&str, &str)] = &[
 const BUILTIN_FLOWS: &[(&str, &str)] = &[
     ("default", include_str!("builtin/flows/default.toml")),
     ("bug-fix", include_str!("builtin/flows/bug-fix.toml")),
-    ("performance", include_str!("builtin/flows/performance.toml")),
-    ("refactor", include_str!("builtin/flows/refactor.toml")),
+    ("thorough", include_str!("builtin/flows/thorough.toml")),
 ];
 
 /// User layer dir: `<shared>/flows` or `<shared>/steps` (tests: the test data dir).

@@ -1,13 +1,8 @@
 name = "bug fix"
-description = "default + reproduce first, root cause"
-extends = "default"
+description = "1 step: #repro-fix, checks"
 
 [[step]]
-use = "reproduce"
-before = "implement"
-note = "Write the test that reproduces the fault: it fails now. After the fix the checks prove it passes."
-
-[[step]]
-use = "investigate"
-before = "implement"
-note = "The root cause, not the symptom."
+id = "fix"
+label = "repro fix"
+text = "#repro-fix"
+check = "checks"

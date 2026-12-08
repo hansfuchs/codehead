@@ -268,9 +268,9 @@ fn assert_flow_gate(thread: &store::Thread, mut view: View, text: &String) {
         &mut view,
         &[
             KeyCode::Char('c'),
-            KeyCode::Char('r'),
-            KeyCode::Char('e'),
-            KeyCode::Char('f'),
+            KeyCode::Char('t'),
+            KeyCode::Char('h'),
+            KeyCode::Char('o'),
             KeyCode::Enter,
         ],
     );
@@ -294,13 +294,13 @@ fn assert_flow_gate(thread: &store::Thread, mut view: View, text: &String) {
 
     assert_eq!(
         (op["flow"].as_str(), op["start"].as_u64(), op["mode"].as_str()),
-        (Some("refactor"), Some(1), Some("now"))
+        (Some("thorough"), Some(1), Some("now"))
     );
 
     let text = screen(&mut view).join("\n");
 
     assert!(
-        text.contains("→ refactor at the next tool boundary") || text.contains("4/9 plan approval → refactor"),
+        text.contains("→ thorough at the next tool boundary") || text.contains("4/9 plan approval → thorough"),
         "{text}"
     );
 

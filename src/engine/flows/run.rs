@@ -14,7 +14,7 @@ use super::{Flow, Library, Resolved, resolve};
 pub(crate) enum Wait {
     /// A gate node: approve, or another outcome.
     Gate,
-    /// A loop reached its max: 1 more round, or move on.
+    /// An old wait of `thread.json`: a loop at its max now moves on by itself.
     LoopMax,
     /// The step's check failed `CHECK_MAX` times: 1 more round, or move on (an override).
     CheckMax,
@@ -484,9 +484,10 @@ fn repeat_node(
 ) -> Moved {
     let round = state.round(&node.id);
 
+    // the owner is never a loop's exit: at its max the flow goes on, the history says so
     if round + 1 >= maximum {
-        state.wait = Some(Wait::LoopMax);
-        return Moved::Wait(Wait::LoopMax);
+        state.leave(nodes, "loop max, moved on", now);
+        return state.next(nodes, now);
     }
 
     state.rounds.insert(node.id.clone(), round + 1);

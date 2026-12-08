@@ -9,12 +9,42 @@ pub(crate) struct Shortcut {
     pub text: String,
 }
 
-/// The shortcuts of a new install (0 file yet).
+/// The built-in shortcuts: under the user file, which wins per name.
 pub(crate) fn defaults() -> Vec<Shortcut> {
-    vec![Shortcut {
-        name: "review".into(),
-        text: "bring in another agent to review the code you wrote and have it write comments for each finding".into(),
-    }]
+    parse(include_str!("shortcuts.toml")).unwrap_or_default()
+}
+
+/// BUILTIN with FILE over it per name; an empty text hides the name.
+fn merged(builtin: Vec<Shortcut>, file: Vec<Shortcut>) -> Vec<Shortcut> {
+    let mut list: Vec<Shortcut> = builtin
+        .into_iter()
+        .filter(|shortcut| !file.iter().any(|over| over.name == shortcut.name))
+        .collect();
+
+    list.extend(file);
+    list.retain(|shortcut| !shortcut.text.is_empty());
+
+    list.sort_by(|left, right| left.name.cmp(&right.name));
+    list
+}
+
+/// What the file keeps of LIST: the entries that differ from a built-in, `name = ''` per hidden
+/// built-in. A built-in the owner left alone stays out, so a newer built-in text reaches them.
+fn stored(list: &[Shortcut]) -> Vec<Shortcut> {
+    let builtin = defaults();
+    let hidden = builtin
+        .iter()
+        .filter(|shortcut| !list.iter().any(|kept| kept.name == shortcut.name))
+        .map(|shortcut| Shortcut {
+            name: shortcut.name.clone(),
+            text: String::new(),
+        });
+
+    list.iter()
+        .filter(|shortcut| !builtin.contains(shortcut))
+        .cloned()
+        .chain(hidden)
+        .collect()
 }
 
 pub(crate) fn path() -> PathBuf {
@@ -66,10 +96,8 @@ pub(crate) fn all() -> Vec<Shortcut> {
         return cached.clone();
     }
 
-    let shortcuts = match std::fs::read_to_string(&file) {
-        Ok(text) => parse(&text).unwrap_or_default(),
-        Err(_) => defaults(),
-    };
+    let own = std::fs::read_to_string(&file).map_or_default(|text| parse(&text).unwrap_or_default());
+    let shortcuts = merged(defaults(), own);
 
     *cache = Some((at, shortcuts.clone()));
 
@@ -99,7 +127,9 @@ pub(crate) fn render(list: &[Shortcut]) -> String {
             toml::Value::String(shortcut.name.clone()).to_string()
         };
 
-        if shortcut.text.contains("'''") {
+        if shortcut.text.is_empty() {
+            let _ = write!(out, "{key} = ''\n\n");
+        } else if shortcut.text.contains("'''") {
             let _ = write!(out, "{key} = {}\n\n", toml::Value::String(shortcut.text.clone()));
         } else {
             let _ = write!(out, "{key} = '''\n{}'''\n\n", shortcut.text);
@@ -117,13 +147,13 @@ pub(crate) fn save(list: &[Shortcut]) -> Result<(), String> {
         std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
     }
 
-    let mut list = list.to_vec();
+    let mut own = stored(list);
 
-    list.sort_by(|left, right| left.name.cmp(&right.name));
-    crate::engine::write_atomic(&file, render(&list).as_bytes()).map_err(|error| error.to_string())?;
+    own.sort_by(|left, right| left.name.cmp(&right.name));
+    crate::engine::write_atomic(&file, render(&own).as_bytes()).map_err(|error| error.to_string())?;
     let at = std::fs::metadata(&file).and_then(|meta| meta.modified()).ok();
 
-    *CACHE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((at, list));
+    *CACHE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((at, merged(defaults(), own)));
 
     Ok(())
 }

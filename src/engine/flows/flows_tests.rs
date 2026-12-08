@@ -57,29 +57,17 @@ fn every_builtin_parses_and_resolves_without_errors() {
         }
     }
 
-    let default = lib.flow("default").unwrap();
-    let nodes = resolve(default, &lib);
-    let gate = nodes.iter().position(|node| node.title == "approach approval").unwrap();
+    // the owner is never asked: 0 gate, 0 loop in a built-in flow
+    for flow in lib.flows.iter().filter(|flow| flow.layer == Layer::Builtin) {
+        for node in resolve(flow, &lib) {
+            assert!(!node.gate && node.loops.is_none(), "{}: {}", flow.slug, node.id);
+        }
+    }
 
-    assert!(nodes[gate].gate);
-    assert_eq!(
-        nodes[gate].edges,
-        vec![(
-            "changes".to_string(),
-            nodes.iter().position(|node| node.id == "scrutinize").unwrap()
-        )]
-    );
-
-    let address_review = nodes.iter().find(|node| node.id == "address-review").unwrap();
-
-    assert_eq!(
-        address_review.loops.as_ref().unwrap().0,
-        nodes.iter().position(|node| node.id == "review").unwrap()
-    );
-
+    let nodes = resolve(lib.flow("default").unwrap(), &lib);
     let checks: Vec<&str> = nodes.iter().map(|node| node.check.as_str()).collect();
 
-    assert_eq!(checks, ["", "", "", "checks", "", "", "checks", ""]);
+    assert_eq!(checks, ["", "checks"]);
 }
 
 #[test]
@@ -93,15 +81,34 @@ fn kinds_add_steps_to_the_default_pipeline() {
             .collect()
     };
 
-    let default = ids("default");
-    let bug = ids("bug-fix");
-    let perf = ids("performance");
+    assert_eq!(ids("default"), ["plan", "implement"]);
+    assert_eq!(ids("thorough"), ["plan", "scrutinize-plan", "implement", "review"]);
+    assert_eq!(ids("bug-fix"), ["fix"]);
+}
 
-    assert_eq!(bug.len(), default.len() + 2);
-    assert_eq!(&bug[2..5], ["reproduce", "investigate", "implement"]);
-    assert_eq!(&perf[2..4], ["measure", "implement"]);
-    assert_eq!(perf[5], "measure-2");
-    assert_eq!(ids("refactor")[2], "baseline-checks");
+#[test]
+fn builtin_flows_name_only_builtin_shortcuts() {
+    let _g = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _ = std::fs::remove_file(crate::domain::shortcuts::path());
+    let lib = Library::load(None);
+
+    for flow in lib.flows.iter().filter(|flow| flow.layer == Layer::Builtin) {
+        for node in resolve(flow, &lib) {
+            assert_eq!(
+                unknown_shortcuts(&node.text),
+                Vec::<String>::new(),
+                "{}: {}",
+                flow.slug,
+                node.id
+            );
+        }
+    }
+
+    let review = resolve(lib.flow("thorough").unwrap(), &lib).pop().unwrap();
+
+    assert!(crate::domain::shortcuts::expand(&review.text).contains("another agent"));
 }
 
 #[test]

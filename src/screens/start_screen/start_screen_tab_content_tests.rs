@@ -277,17 +277,20 @@ fn the_flows_tab_draws_the_rail_with_its_arcs() {
         "the settings' rail shows the section"
     );
 
-    // →: the keys in the editor
+    // →: the keys in the editor; ↓ past the 3 built-ins and chore: new feature, its gate and loop
     key(&mut app, KeyCode::Right, KeyModifiers::NONE);
-    key(&mut app, KeyCode::Down, KeyModifiers::NONE);
-    key(&mut app, KeyCode::Up, KeyModifiers::NONE);
+
+    for _ in 0..4 {
+        key(&mut app, KeyCode::Down, KeyModifiers::NONE);
+    }
+
     key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
     let screen = dump(&mut app, 130, 30);
 
     println!("--- flows\n{screen}");
 
     assert!(
-        screen.contains(" flows ") && screen.contains("default") && screen.contains("approach approval"),
+        screen.contains(" flows ") && screen.contains("new feature") && screen.contains("plan approval"),
         "{screen}"
     );
     assert!(

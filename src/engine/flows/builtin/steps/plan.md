@@ -1,5 +1,5 @@
 ---
-description: implementation plan
-done: plan written: files, changes, order, tests, risks
+description: lowest-complexity plan, performance and security notes
+done: plan written: option, files, order, tests, performance, security
 ---
-Write the implementation plan: the files and modules to change, the changes in order, data or API changes, the tests that prove it works, the risks and how to roll back. Small steps, each one testable.
+Read the task and the code it touches. List the gaps, conflicts with existing features and edge cases first. Pick the option with the lowest complexity that does the whole task: the fewest new types, files and moving parts. Then the plan: the files to change, the changes in order, the tests that prove it. Performance: hot paths, allocations, I/O, the UI budget. Security: untrusted input, paths, secrets, commands. 0 question to the owner: decide, write why in 1 line.

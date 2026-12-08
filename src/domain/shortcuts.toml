@@ -1,0 +1,59 @@
+# The built-in shortcuts: 1 goal each, run to its exit rule, a limit that ends as blocked.
+# A user file (`shortcuts.toml` in the shared dir) wins per name; `name = ''` hides a built-in.
+
+address-pr-review = '''
+wait until CI and every reviewer (people and bots) settle on the PR head: poll the PR every 2 min in the background, never in a busy loop
+- a bot that skips a push counts as settled: never wait for its review
+- read the open review threads and the failed checks of the head
+- address every finding: fix it, or answer why not on the PR
+- commit and push on your own, then wait again for the new head
+- a head still pending after 30 min: report it as blocked
+- finally, report back'''
+
+green-ci = '''
+make the CI of the PR head pass
+- read the log of each failed CI job on the PR head
+- fix the root cause, not the symptom; 0 skipped or deleted tests
+- a test that fails then passes with 0 change: rerun once, name it as flaky
+- commit and push on your own, then wait for the new run
+- red after 3 rounds: report it as blocked, with the failing lines
+- finally, report back'''
+
+perf = '''
+make the change faster, proven by numbers
+- measure the metric this change touches (time, memory, size) before you change code: 5+ runs, the same method each time
+- make the change, then measure again the same way
+- a gain smaller than the spread counts as 0 gain: say so, revert what adds complexity for it
+- a regression in another metric: name it with its numbers
+- finally, report back: method, before, after, spread'''
+
+repro-fix = '''
+fix the bug at its root cause, proven by a test
+- write the test that reproduces the fault: it must fail now
+- find the root cause with file:line evidence
+- fix it at the root cause, the smallest change that does it
+- the new test passes, the other tests stay green
+- 0 reproduction after 30 min: report what you tried and the likeliest cause as blocked
+- finally, report back'''
+
+review = '''
+get the full diff of this thread reviewed by another agent and address every finding
+- bring in another agent whose harness or model differs from yours (`agents`, then `send`); 0 other agent: review the diff yourself
+- it writes 1 comment per finding, with severity
+- address every finding: fix it, or answer why not
+- ask for the next round until it reports 0 findings of medium or higher
+- 3 rounds and still findings: go on, list the open ones
+- finally, report back'''
+
+security = '''
+check the code this thread touches for security faults and fix them
+- look for unchecked input, path traversal, command and SQL injection, secrets in code or logs, file permissions, unsafe deserialization
+- fix each finding with a test that proves it, or answer why it is not exploitable
+- a finding outside this thread's code: report it, 0 fix
+- finally, report back: findings, fixes, what was not checked'''
+
+sync-docs = '''
+make the docs true again for this diff
+- find every doc, help text, README line and code comment that this diff makes untrue
+- fix each one; 0 new docs nobody asked for
+- finally, report back: files changed'''
