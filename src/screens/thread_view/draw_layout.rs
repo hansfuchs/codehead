@@ -53,7 +53,8 @@ impl PromptLayout {
             height: search_height,
         };
         let header = Rect {
-            y: (bubble_top + 1).saturating_sub(header_height + 2 * search_height),
+            // 1 empty row (the header's last) above the prompt box or the search row
+            y: bubble_top.saturating_sub(header_height + search_height),
             height: header_height,
             ..area
         };

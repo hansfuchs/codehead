@@ -53,3 +53,25 @@ fn a_thread_outside_git_opens_in_the_chat_even_when_wide() {
 
     assert_eq!(view.panes.pane, Pane::Chat);
 }
+
+#[test]
+fn wide_changes_view_keeps_an_empty_row_between_the_header_and_the_prompt_box() {
+    let (tx, _rx) = crate::infra::bus::channel();
+    let mut view = View::new("splittest-0002", Path::new("/tmp"), "t", tx);
+
+    view.agents.members = vec!["ada".into()];
+    view.sync_order();
+    view.agents.spawns.clear();
+    view.set_pane(Pane::Changes);
+    let text = screen(&mut view, 220);
+
+    let title = usize::from(view.layout.input_rect.y) - 1;
+    let chat_column = |row: usize| text[row].chars().skip(133).collect::<String>();
+
+    assert!(chat_column(title).contains("prompt"), "{text:#?}");
+    assert!(chat_column(title - 1).trim().is_empty(), "{text:#?}");
+    assert!(
+        !chat_column(title - 2).trim().is_empty(),
+        "the cards end above the empty row: {text:#?}"
+    );
+}
