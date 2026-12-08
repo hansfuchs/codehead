@@ -37,6 +37,7 @@ plain_keys! {
     "thoughts" => thoughts,
     "edits" => edits,
     "lean_code" => lean_code,
+    "density" => density,
     "rank" => rank,
     "classify" => classify,
     "review" => review,
@@ -157,6 +158,7 @@ pub(crate) fn defaults() -> File {
         thoughts: Some("hidden".into()),
         edits: Some("diff".into()),
         lean_code: Some("full".into()),
+        density: Some("fix".into()),
         editor: Some("auto".into()),
         ports: Some("auto".into()),
         previews: Some("auto".into()),
@@ -261,6 +263,14 @@ pub(crate) fn lean_code() -> crate::engine::harness::LeanCode {
     env("CODEHEAD_LEAN_CODE")
         .or_else(|| get().lean_code.clone())
         .and_then(|value| crate::engine::harness::LeanCode::parse(&value))
+        .unwrap_or_default()
+}
+
+/// Dense code of an agent: $`CODEHEAD_DENSITY`, else `density`, else fix.
+pub(crate) fn density() -> crate::engine::density::Mode {
+    env("CODEHEAD_DENSITY")
+        .or_else(|| get().density.clone())
+        .and_then(|value| crate::engine::density::Mode::parse(&value))
         .unwrap_or_default()
 }
 

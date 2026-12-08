@@ -19,7 +19,7 @@ const fn color(key: &'static str, label: &'static str, help: &'static str) -> Sp
     spec(key, label, help).kind(Kind::Color)
 }
 
-pub(super) const SPECS: [Spec; 48] = [
+pub(super) const SPECS: [Spec; 49] = [
     spec("notes", "notes", "Directory of the Markdown notes. ~ is the home directory.")
         .env("CODEHEAD_NOTES")
         .kind(Kind::Path),
@@ -59,6 +59,13 @@ pub(super) const SPECS: [Spec; 48] = [
     )
     .env("CODEHEAD_LEAN_CODE")
     .kind(kinds::LEAN_CODE),
+    spec(
+        "density",
+        "density",
+        "Blank lines between the steps of an agent's added code.",
+    )
+    .env("CODEHEAD_DENSITY")
+    .kind(kinds::DENSITY),
     spec("messages", "messages", "How the messages of a chat look.")
         .env("CODEHEAD_MESSAGES")
         .kind(kinds::MESSAGES),
@@ -246,18 +253,18 @@ pub(super) const SECTIONS: [Section; 8] = [
         "Where codehead reads notes, output styles and the home repo.",
     ),
     section(4, "new threads", "Defaults of a new thread."),
-    section(9, "thread view", "How a chat looks, your edits, the IDE, previews."),
+    section(10, "thread view", "How a chat looks, your edits, the IDE, previews."),
     section(
-        14,
+        15,
         "side jobs",
         "Who runs codehead's own model calls: a harness, or an OpenAI-compatible server (llama.cpp, Ollama …).",
     ),
-    section(20, "sandbox", "Where agents run, what they reach."),
+    section(21, "sandbox", "Where agents run, what they reach."),
     section(
-        25,
+        26,
         "sandbox paths",
         "What sandboxed agents read and write besides their thread's repos.",
     ),
-    section(29, "keys", "Keys of every screen."),
-    section(31, "colors", "A preset, and its colors 1 by 1."),
+    section(30, "keys", "Keys of every screen."),
+    section(32, "colors", "A preset, and its colors 1 by 1."),
 ];

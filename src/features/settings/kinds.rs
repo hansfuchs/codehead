@@ -171,6 +171,11 @@ pub(crate) const LEAN_CODE: Kind = Kind::Choice(&[
     ("full", "the smallest complete change"),
     ("ultra", "also pushes back on parts of the request"),
 ]);
+pub(crate) const DENSITY: Kind = Kind::Choice(&[
+    ("off", "0 check"),
+    ("note", "tells the agent at its next turn"),
+    ("fix", "inserts the blank lines after its turn"),
+]);
 pub(crate) const PORTS: Kind = Kind::Choice(&[
     ("auto", "portless when it is installed"),
     ("portless", "always portless"),

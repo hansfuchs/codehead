@@ -31,6 +31,9 @@ pub(crate) struct File {
     /// How hard the system prompt pushes for the smallest complete change: `off`, `lite`,
     /// `full` (default) or `ultra`.
     pub lean_code: Option<String>,
+    /// Blank lines between the steps of an agent's added code: `off`, `note` (tells the agent)
+    /// or `fix` (default: inserts them after its turn).
+    pub density: Option<String>,
     /// Old name of `classify`: `claude:<model>` or `off`.
     pub rank: Option<String>,
     /// Side jobs (`engine::side_jobs::Spec`): the changes view classifier (tabs + order), the
@@ -168,7 +171,7 @@ fn get() -> File {
 }
 
 /// The plain keys of a settings file (the tables: colors, aliases, harness).
-const PLAIN_KEYS: [&str; 34] = [
+const PLAIN_KEYS: [&str; 35] = [
     "notes",
     "home",
     "device",
@@ -181,6 +184,7 @@ const PLAIN_KEYS: [&str; 34] = [
     "thoughts",
     "edits",
     "lean_code",
+    "density",
     "rank",
     "classify",
     "review",
@@ -214,6 +218,7 @@ pub(crate) fn validate(key: &str, value: &str) -> Result<(), String> {
         "thoughts" if crate::domain::chat::Thoughts::parse(trimmed).is_none() => Err(format!("thoughts: hidden, folded or open, not {trimmed}")),
         "edits" if crate::engine::edits::Mode::parse(trimmed).is_none() => Err(format!("edits: off, files or diff, not {trimmed}")),
         "lean_code" if crate::engine::harness::LeanCode::parse(trimmed).is_none() => Err(format!("lean_code: off, lite, full or ultra, not {trimmed}")),
+        "density" if crate::engine::density::Mode::parse(trimmed).is_none() => Err(format!("density: off, note or fix, not {trimmed}")),
         "ports" if crate::infra::portless::Mode::parse(trimmed).is_none() => Err(format!("ports: auto, portless or block, not {trimmed}")),
         "previews" if !matches!(trimmed, "auto" | "kitty" | "iterm2" | "sixel" | "off") => Err(format!("previews: auto, kitty, iterm2, sixel or off, not {trimmed}")),
         "rank" | "classify" | "review" | "commit" | "handoff" | "workers" => crate::engine::side_jobs::parse(trimmed).map(|_| ()).map_err(|error| format!("{key}: {error}")),
@@ -401,7 +406,7 @@ pub(crate) use prices::{Price, Tokens, price_of, prices};
 mod values;
 use values::env;
 pub(crate) use values::{
-    Sandbox, agent, apply, container_image, default_repo, defaults, editor, edits, endpoints, expand_aliases,
+    Sandbox, agent, apply, container_image, default_repo, defaults, density, editor, edits, endpoints, expand_aliases,
     home_repo, lean_code, messages, models, models_override, notes, palette_of, ports, prefix, previews, prompt_rows,
     resolve_alias, sandbox, sandbox_tier, side_job, styles, thoughts,
 };

@@ -327,8 +327,8 @@ fn append_map(agent: &str, text: &mut String, host: &Host) {
     }
 }
 
-/// Red checks since the last note (every agent), the 1 ask to confirm the checks, the bench
-/// notes (the lead).
+/// Red checks since the last note (every agent), the density note of the agent's last turn, the
+/// 1 ask to confirm the checks, the bench notes (the lead).
 fn append_checks(agent: &str, text: &mut String, host: &mut Host) {
     let Ok(thread) = host.thread() else { return };
     let lead = thread.agents.first().is_some_and(|first| first == agent);
@@ -339,7 +339,9 @@ fn append_checks(agent: &str, text: &mut String, host: &mut Host) {
         .then(|| crate::engine::bench::nudge(&host.id, &thread.work_dir()))
         .flatten();
 
-    for note in [crate::engine::checks::red_note(&host.id), nudge, bench]
+    let density = crate::engine::edits::take_density(&host.id, agent);
+
+    for note in [crate::engine::checks::red_note(&host.id), density, nudge, bench]
         .into_iter()
         .flatten()
     {

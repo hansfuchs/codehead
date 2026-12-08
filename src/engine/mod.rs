@@ -18,6 +18,7 @@ pub(crate) mod checkouts;
 pub(crate) mod checks;
 pub(crate) mod client;
 pub(crate) mod codex;
+pub(crate) mod density;
 pub(crate) mod edits;
 pub(crate) mod endpoints;
 pub(crate) mod flows;
