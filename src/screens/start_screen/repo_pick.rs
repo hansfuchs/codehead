@@ -200,12 +200,8 @@ impl Picker {
                 self.enter_first_kid();
             }
             KeyCode::Left | KeyCode::BackTab => self.up(),
-            KeyCode::Backspace if typed && self.query.is_empty() => self.up(),
-            KeyCode::Backspace if typed => {
-                let query: String = self.query.chars().take(self.query.chars().count() - 1).collect();
-
-                self.set_query(query);
-            }
+            KeyCode::Backspace if self.query.is_empty() => self.up(),
+            KeyCode::Backspace | KeyCode::Char('u' | 'w') if !self.query.is_empty() => self.delete(&key),
             // ~ (0 filter): the home dir
             KeyCode::Char('~') if typed && self.query.is_empty() => self.go(&crate::infra::config::home()),
             KeyCode::Char(character) if typed => {
@@ -217,6 +213,15 @@ impl Picker {
         }
 
         Act::None
+    }
+
+    /// A delete key (a char, a word, all) on the query.
+    fn delete(&mut self, key: &KeyEvent) {
+        let mut query = self.query.clone();
+
+        if crate::ui::textarea::delete_key(&mut query, key) {
+            self.set_query(query);
+        }
     }
 
     fn enter_first_kid(&mut self) {

@@ -8,9 +8,8 @@ impl View {
         bubble: Rect,
         search: Rect,
     ) -> Option<Vec<String>> {
-        // the input bubble: its top border the header's bottom line (├ ┴ ┤)
-        // the bubble's border: the accent while the prompt takes the keys (the focused pane),
-        // the shell color in shell mode
+        // the input box as a sidebar section: its title the accent while the prompt takes the
+        // keys (the focused pane), the shell color in shell mode
         let keys = (self.panes.pane == Pane::Chat || self.panes.prompt_focus)
             && self.agents.agents_focus.is_none()
             && self.menu.is_none();
@@ -20,10 +19,12 @@ impl View {
         } else if keys {
             theme::accent()
         } else {
-            theme::fg(theme::pal().surface1)
+            theme::muted()
         };
 
-        draw_bubble_border(frame, bubble, edge);
+        let title = if self.shell_mode() { " shell" } else { " prompt" };
+
+        draw_section_title(frame, bubble, title, edge);
 
         self.draw_recipients(frame, bubble);
         self.draw_ask_hint(frame, bubble);
@@ -53,10 +54,12 @@ impl View {
                 .render_suggestion(frame, &self.prompt.input, cmds, self.layout.input_rect);
         }
 
+        theme::fill(frame.buffer_mut(), bubble, theme::section());
+
         comp_cmds
     }
 
-    /// Who gets the message: `→ NAME, NAME` in the bubble's top border, left.
+    /// Who gets the message: `→ NAME, NAME` in the box's title row, after the title.
     fn draw_recipients(&mut self, frame: &mut Frame, bubble: Rect) {
         if self.shell_mode() || self.agents.members.is_empty() || bubble.width < 12 {
             return;
@@ -72,15 +75,16 @@ impl View {
             })
             .collect();
 
-        let label = recipient_label(&names, usize::from(bubble.width) - 4);
+        let label = recipient_label(&names, usize::from(bubble.width) - 4 - TITLE_WIDTH);
         let label_w = label.iter().map(|span| span.content.chars().count()).sum::<usize>() as u16;
+        let x = bubble.x + TITLE_WIDTH as u16;
 
         frame.render_widget(
             Paragraph::new(Line::from(label)),
             Rect {
-                x: bubble.x + 1,
+                x,
                 y: bubble.y,
-                width: label_w.min(bubble.width - 2),
+                width: label_w.min(bubble.right().saturating_sub(x + 1)),
                 height: 1,
             },
         );
@@ -99,6 +103,9 @@ impl View {
         }
     }
 }
+
+/// Cells of the title (` prompt`), before the recipients.
+const TITLE_WIDTH: usize = 7;
 
 /// ` → NAME, NAME ` in WIDTH columns: the names that do not fit fold into `+n`.
 fn recipient_label(names: &[(String, Color)], width: usize) -> Vec<Span<'static>> {
@@ -144,35 +151,25 @@ fn draw_ask_hint_label(frame: &mut Frame<'_>, bubble: Rect, label: &str) {
     }
 }
 
-fn draw_bubble_border(frame: &mut Frame, bubble: Rect, edge: Style) {
+/// The box's title row: TITLE in STYLE on the section title bg (the rest of the box: the
+/// section bg, filled once all is drawn).
+fn draw_section_title(frame: &mut Frame, bubble: Rect, title: &str, style: Style) {
     let buf = frame.buffer_mut();
-    let (left, right) = (bubble.x, bubble.right().saturating_sub(1));
+    let bottom = bubble.bottom().saturating_sub(1);
 
-    for x in left..=right {
-        let top = buf[(x, bubble.y)].symbol().to_string();
-
-        let symbol = match top.as_str() {
-            _ if x == left => "┌",
-            _ if x == right => "┐",
-            _ => "─",
-        };
-
+    // the cells under the box: 0 old glyph (a header line, a border) stays
+    for x in bubble.x..bubble.right() {
         buf[(x, bubble.y)].reset();
-        buf[(x, bubble.y)].set_symbol(symbol).set_style(edge);
-        buf[(x, bubble.bottom().saturating_sub(1))].reset();
-        buf[(x, bubble.bottom().saturating_sub(1))]
-            .set_symbol(if x == left {
-                "└"
-            } else if x == right {
-                "┘"
-            } else {
-                "─"
-            })
-            .set_style(edge);
+        buf[(x, bottom)].reset();
     }
 
-    for y in bubble.y + 1..bubble.bottom().saturating_sub(1) {
-        buf[(left, y)].set_symbol("│").set_style(edge);
-        buf[(right, y)].set_symbol("│").set_style(edge);
+    for y in bubble.y..bubble.bottom() {
+        buf[(bubble.x, y)].reset();
+        buf[(bubble.right().saturating_sub(1), y)].reset();
     }
+
+    frame.render_widget(
+        Paragraph::new(Span::styled(title.to_string(), style)).style(theme::panel()),
+        Rect { height: 1, ..bubble },
+    );
 }

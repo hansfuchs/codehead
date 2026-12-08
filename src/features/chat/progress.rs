@@ -1,6 +1,5 @@
 //! How long an agent's open turn still takes: read from the agent's finished turns in the thread.
-//! The box of the open turn draws the working wave in its bottom border, the time left right of
-//! it.
+//! The box of the open turn draws the working wave in its name row, the time left right of it.
 
 use super::{Thread, theme};
 use crate::ui::thread_card::WAVE;
@@ -30,7 +29,7 @@ pub(crate) struct Turns {
     took: Vec<u64>,
 }
 
-/// Where the view draws the wave of an agent at work: the bottom border of its box.
+/// Where the view draws the wave of an agent at work: the name row of its box.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Wave {
     pub row: usize,
@@ -39,11 +38,11 @@ pub(crate) struct Wave {
     pub agent: String,
     /// Columns kept free for it: the wave alone (3), or the wave and the time left.
     pub room: u16,
-    /// The box's border: the columns the time left leaves free.
+    /// The box's style: the columns the time left leaves free.
     pub border: Style,
 }
 
-/// Columns a box of WIDTH keeps free in its bottom border.
+/// Columns a box of WIDTH keeps free in its name row.
 pub(super) fn room(width: usize) -> u16 {
     if width >= MIN_BOX {
         WAVE_COLUMNS + TIME_LEFT
@@ -107,7 +106,7 @@ fn rest<'turns>(took: impl Iterator<Item = &'turns u64>, spent: u64) -> Option<u
 }
 
 /// WAVE as drawn at TICK and NOW: the working wave, the time left (when the thread's turns
-/// give one), the border on to the gap column right of the room (wide boxes: `room` + 1 columns).
+/// give one), the box's bg on to the gap column right of the room (wide boxes: `room` + 1 columns).
 pub(crate) fn bar(thread: &Thread, wave: &Wave, tick: usize, now: u64) -> Line<'static> {
     let moving = Span::styled(WAVE[tick % WAVE.len()], Style::default().fg(wave.color));
 
@@ -118,8 +117,8 @@ pub(crate) fn bar(thread: &Thread, wave: &Wave, tick: usize, now: u64) -> Line<'
     let left = thread.time_left(&wave.agent, now).map_or_default(time_left);
     let free = usize::from(wave.room - WAVE_COLUMNS).saturating_sub(left.chars().count());
 
-    // the free columns and the border's gap after them: 1 gap right of the time, then the border
-    let rule = format!(" {}", "─".repeat(free));
+    // the free columns and the gap after them, in the box's bg
+    let rule = crate::ui::padding::spaces(free + 1);
 
     Line::from(vec![
         moving,

@@ -3,8 +3,8 @@ use super::{
     cards, dropdown, order, theme, visible,
 };
 impl Mention {
-    /// Dropdown above AVOID (the box of TA, TA rendered this frame) at the column of the `@`, inside
-    /// BOUNDS. Below the box when 0 room above. Replace mode: the 2nd dropdown beside it.
+    /// Dropdown below the `@` of TA (TA rendered this frame) inside BOUNDS; 0 room there: above or
+    /// below AVOID (the box of TA). Replace mode: the 2nd dropdown beside it.
     pub(crate) fn render(&mut self, frame: &mut Frame, input: &TextArea, agents: &[Agent], bounds: Rect, avoid: Rect) {
         self.rows.clear();
         self.sync(input);
@@ -29,8 +29,8 @@ impl Mention {
         let toggle = !self.replaceable.is_empty();
         let width = (grid.card_width + 3).max(if toggle { 22 } else { 16 });
 
-        // never over the box: the text typed so far stays in view
-        let (above, room, anchor) = dropdown::beside(bounds, avoid, cursor_pos.x, 5);
+        // 7 rows: the border, a heading, 1 card (a cut card stays blank)
+        let (above, room, anchor) = dropdown::beside(bounds, avoid, cursor_pos, CARD_ROWS + 3);
 
         // as tall as the cards need, cut to the room of the screen
         let Some(area) = dropdown::place_max(anchor, width, grid.height, usize::from(room.height), room, above) else {
@@ -150,8 +150,7 @@ fn draw_cards(
 
     mention.offset = cards::scroll(group, top, CARD_ROWS, mention.offset, view);
     let off = mention.offset;
-    let (inner, body) = agent_frame(frame, area, off, view, group.height, mention.replace.is_none());
-    let replace = mention.replace;
+    let (_, body) = agent_frame(frame, area, off, view, group.height, mention.replace.is_none());
     let mut cur_rect = None;
 
     let drawn = cards::draw_grid(frame, body, group, CARD_ROWS, off, |frame, rr, i| {
@@ -163,15 +162,7 @@ fn draw_cards(
             ..rr
         };
 
-        draw_mention_card(
-            frame,
-            card,
-            agent,
-            &card_text(mention, agent),
-            inner.x,
-            highlighted,
-            replace.is_some(),
-        );
+        draw_mention_card(frame, card, agent, &card_text(mention, agent), highlighted);
     });
 
     for (rr, i) in drawn {
@@ -270,17 +261,7 @@ fn draw_target(frame: &mut Frame, agents: &[Agent], name: &str, row: Rect, highl
     );
 }
 
-fn draw_mention_card(
-    frame: &mut Frame,
-    card: Rect,
-    agent: &Agent,
-    text: &[String; 3],
-    border_x: u16,
-    highlighted: bool,
-    replacing: bool,
-) {
-    let bg = highlighted.then_some(theme::pal().surface0);
-
+fn draw_mention_card(frame: &mut Frame, card: Rect, agent: &Agent, text: &[String; 3], highlighted: bool) {
     cards::draw(
         frame,
         card,
@@ -292,19 +273,8 @@ fn draw_mention_card(
             pad: false,
             state: crate::domain::avatar::Status::Idle,
             title: None,
-            bg,
         },
     );
-
-    let symbol = if replacing { "┃" } else { "▌" };
-
-    if highlighted {
-        let bar = Style::default().fg(theme::pal().accent).bg(theme::pal().on_accent);
-
-        for y in card.y..card.bottom() {
-            frame.buffer_mut()[(border_x, y)].set_symbol(symbol).set_style(bar);
-        }
-    }
 }
 
 fn agent_frame(

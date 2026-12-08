@@ -89,15 +89,21 @@ fn hover_section(view: &View, buf: &mut ratatui::buffer::Buffer, window: &Stream
         let y = window.shown.y + (drawn_row - top) as u16;
 
         if y < window.shown.bottom() {
-            hover_message(view, buf, window.area, y);
+            hover_message(view, buf, window.area, (y, drawn_row));
         }
     }
 }
 
-fn hover_message(view: &View, buf: &mut ratatui::buffer::Buffer, area: Rect, y: u16) {
-    // bubbles: the hover stays inside the box's borders
+fn hover_message(view: &View, buf: &mut ratatui::buffer::Buffer, area: Rect, (y, drawn_row): (u16, usize)) {
     let (x0, x1) = if view.stream.look == chat::Look::Bubbles {
-        (area.x + 2, area.right().saturating_sub(2))
+        let line = view.stream.drawn.rows.get(drawn_row).map(|row| &row.line);
+        let (left, right) = line.and_then(box_columns).unwrap_or((0, usize::from(area.width)));
+
+        // bubbles: the hover stays inside the box's 2 columns of padding
+        (
+            area.x + left as u16 + 2,
+            (area.x + right as u16).saturating_sub(2).min(area.right()),
+        )
     } else {
         (area.x, area.right())
     };
@@ -111,6 +117,20 @@ fn hover_message(view: &View, buf: &mut ratatui::buffer::Buffer, area: Rect, y: 
             height: 1,
         },
     );
+}
+
+/// The columns (left end, right end) of the box LINE is a row of: the blank pad before its bg,
+/// its width up to its bg's end. A row outside a box: none.
+fn box_columns(line: &Line) -> Option<(usize, usize)> {
+    let closed = line.spans.last().is_some_and(|span| span.style.bg.is_some());
+    let pad: usize = line
+        .spans
+        .iter()
+        .take_while(|span| span.content.trim().is_empty() && span.style.bg.is_none())
+        .map(|span| crate::ui::padding::width(&Line::from(span.clone())))
+        .sum();
+
+    closed.then(|| (pad, crate::ui::padding::width(line)))
 }
 
 fn draw_waves(view: &View, frame: &mut Frame, window: &StreamFrame) {

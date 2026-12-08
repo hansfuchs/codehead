@@ -4,6 +4,7 @@
 
 use super::{App, Field, KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind, Position, Rect, Screen};
 use crate::domain::devices::{self, Device};
+use crate::ui::sidebar_nav::Move;
 
 /// The sidebar's columns.
 pub(super) const SIDEBAR_WIDTH: u16 = 38;
@@ -131,15 +132,18 @@ impl App {
             .modifiers
             .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER);
 
+        if let Some(step) = self.sidebar_step_of(devices, &key) {
+            return self.sidebar_go(devices, step);
+        }
+
         match key.code {
-            KeyCode::Up if plain => self.sidebar_move(devices, -1),
-            KeyCode::Down if plain => self.sidebar_move(devices, 1),
             KeyCode::Char(' ') if devices => self.compose.sidebar.pick_device(self.compose.sidebar.device_cursor),
             KeyCode::Char(' ') => self.toggle_pick(),
             KeyCode::Enter if plain => self.go_field(1),
             KeyCode::Esc => return self.clear_sidebar_filter(devices),
-            KeyCode::Backspace => {
-                self.sidebar_filter(devices).pop();
+            KeyCode::Backspace | KeyCode::Char('u' | 'w')
+                if crate::ui::textarea::delete_key(self.sidebar_filter(devices), &key) =>
+            {
                 self.sidebar_follow(devices);
             }
             KeyCode::Char(typed) if plain => {
@@ -185,7 +189,7 @@ impl App {
 
         if delta != 0 && on_agents {
             self.compose.field = Field::Agents;
-            self.sidebar_step(false, delta);
+            self.sidebar_wheel(delta);
             return true;
         }
 
@@ -208,29 +212,42 @@ impl App {
     }
 
     /// ↑↓ DELTA rows in the devices (DEVICES) or the agents; past an end: the next field.
-    fn sidebar_move(&mut self, devices: bool, delta: isize) {
-        if !self.sidebar_step(devices, delta) {
-            self.go_field(delta);
+    /// The sidebar move of KEY on the shown devices (DEVICES) or agents.
+    fn sidebar_step_of(&self, devices: bool, key: &KeyEvent) -> Option<Move> {
+        let shown = self.sidebar_shown(devices);
+        let at = shown
+            .iter()
+            .position(|&i| i == self.sidebar_cursor(devices))
+            .unwrap_or(0);
+
+        crate::ui::sidebar_nav::key(key, at, shown.len(), crate::ui::sidebar_nav::Letters::Off)
+    }
+
+    /// STEP on the devices (DEVICES) or the agents. False: the key stays unhandled (← →).
+    fn sidebar_go(&mut self, devices: bool, step: Move) -> bool {
+        match step {
+            Move::Past(up) => self.go_field(if up { -1 } else { 1 }),
+            Move::Row(row) => self.sidebar_row(devices, row),
+            Move::Section(_) | Move::Fold | Move::Open => return false,
+        }
+
+        true
+    }
+
+    /// The cursor on shown row ROW of the devices (DEVICES) or the agents.
+    fn sidebar_row(&mut self, devices: bool, row: usize) {
+        if let Some(&i) = self.sidebar_shown(devices).get(row) {
+            self.set_sidebar_cursor(devices, i);
         }
     }
 
-    /// The cursor of the devices (DEVICES) or the agents DELTA shown rows on. False: past an end.
-    fn sidebar_step(&mut self, devices: bool, delta: isize) -> bool {
-        let shown = self.sidebar_shown(devices);
-        let at = shown.iter().position(|&i| i == self.sidebar_cursor(devices));
+    /// The wheel over the agents: 1 row per DELTA sign, stopped at the ends (0 field change).
+    fn sidebar_wheel(&mut self, delta: isize) {
+        let code = if delta < 0 { KeyCode::Up } else { KeyCode::Down };
 
-        let next = match at {
-            Some(at) => at as isize + delta,
-            None => 0,
-        };
-
-        let Some(&i) = usize::try_from(next).ok().and_then(|next| shown.get(next)) else {
-            return false;
-        };
-
-        self.set_sidebar_cursor(devices, i);
-
-        true
+        if let Some(Move::Row(row)) = self.sidebar_step_of(false, &KeyEvent::new(code, KeyModifiers::NONE)) {
+            self.sidebar_row(false, row);
+        }
     }
 
     /// After a filter change: the cursor on a shown row (the 1st), the cards from the top.

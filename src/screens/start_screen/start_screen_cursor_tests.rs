@@ -27,6 +27,9 @@ fn every_tab_has_max_1_cursor() {
 
             app.switch_tab(tab);
             app.tabs_focus = tabs_focus;
+
+            // a picked agent: its card on its color (the accent by default), 0 cursor
+            app.compose.picks.clear();
             let areas = cursor_areas(&mut app, 200, 50);
 
             assert!(

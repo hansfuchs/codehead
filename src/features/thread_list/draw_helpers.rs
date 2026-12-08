@@ -1,14 +1,21 @@
 use super::chains::{GUTTER, Place};
 use super::{
-    Act, Block, BorderType, Borders, Clear, Focus, Frame, Line, Mode, Modifier, Paragraph, Rect, RepoTab, Span,
-    StatusTab, Style, ThreadList, View, theme, thread_card,
+    Act, Block, BorderType, Borders, CardsAt, Clear, Focus, Frame, Line, Mode, Modifier, Paragraph, Rect, RepoTab,
+    Span, StatusTab, Style, ThreadList, View, theme, thread_card,
 };
 use crate::domain::notifications::{Kind, Note};
 use ratatui::buffer::Buffer;
 
 impl ThreadList {
     pub(super) fn draw_cards(&mut self, frame: &mut Frame, list: Rect, tick: usize) {
-        draw_cards_thread_list(self, frame, padded(list), tick);
+        let cards = if self.cards_at == super::CardsAt::Flush {
+            flush(list)
+        } else {
+            padded(list)
+        };
+
+        // the count of hidden cards: on the last tab row, right above LIST
+        draw_cards_thread_list(self, frame, cards, list.y.saturating_sub(1), tick);
     }
 
     fn draw_card(
@@ -53,6 +60,7 @@ impl ThreadList {
                 here: context.here == Some(card.id.as_str()),
                 age: true,
                 tags,
+                inset: if context.flush { 1 } else { 2 },
                 mark: (context.mode == Mode::Manage).then(|| context.selected.contains(&card.id)),
             },
             context.tick,
@@ -211,6 +219,7 @@ struct CardRow<'cards, 'here, 'selected, 'rows> {
     cursor: usize,
     here: Option<&'here str>,
     mode: Mode,
+    flush: bool,
     selected: &'selected std::collections::HashSet<String>,
     rows: &'rows mut Vec<(Rect, usize)>,
     place: Place,
@@ -229,6 +238,18 @@ impl CardRow<'_, '_, '_, '_> {
 
 /// OUTER short of 1 row at its top and its bottom: a scrolled row never touches the tabs above
 /// or what lies below.
+/// OUTER for flush cards: 0 empty row on top, 1 column more on the left (the highlight's pad
+/// left of the text).
+fn flush(outer: Rect) -> Rect {
+    let bleed = u16::from(outer.x > 0);
+
+    Rect {
+        x: outer.x - bleed,
+        width: outer.width + bleed,
+        ..outer
+    }
+}
+
 fn padded(outer: Rect) -> Rect {
     Rect {
         y: outer.y + 1,
@@ -237,7 +258,7 @@ fn padded(outer: Rect) -> Rect {
     }
 }
 
-fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect, tick: usize) {
+fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect, count_y: u16, tick: usize) {
     let places = state.rows();
     let vis: Vec<usize> = places.iter().map(|(i, _)| *i).collect();
 
@@ -282,6 +303,7 @@ fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect,
                 cursor: state.cursor,
                 here: state.here.as_deref(),
                 mode: state.mode,
+                flush: state.cards_at == super::CardsAt::Flush,
                 selected: &state.sel,
                 rows: &mut state.hit_regions.rows,
                 place: places[pos].1,
@@ -294,12 +316,24 @@ fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect,
     }
 
     state.card_reads.fx.apply(frame, list, state.card_reads.version);
-    let above = (0..vis.len()).filter(|&pos| ys[pos] < state.offset).count();
-    let below = (0..vis.len())
-        .filter(|&pos| ys[pos] + card_height(pos) > state.offset + list.height)
+    let (above, below) = hidden_counts(&ys, card_height, state.offset, list.height);
+    let count_row = Rect {
+        y: count_y,
+        height: 1,
+        ..list
+    };
+
+    draw_overflow(frame, count_row, above, below);
+}
+
+/// The cards above OFFSET and below OFFSET + HEIGHT (in part counts), of the cards at YS.
+fn hidden_counts(ys: &[u16], card_height: impl Fn(usize) -> u16, offset: u16, height: u16) -> (usize, usize) {
+    let above = ys.iter().filter(|&&y| y < offset).count();
+    let below = (0..ys.len())
+        .filter(|&pos| ys[pos] + card_height(pos) > offset + height)
         .count();
 
-    draw_overflow(frame, list, above, below);
+    (above, below)
 }
 
 fn draw_actions_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect) {
@@ -311,25 +345,46 @@ fn draw_actions_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rec
         return;
     }
 
+    let card = state
+        .hit_regions
+        .rows
+        .iter()
+        .find(|(_, pos)| *pos == state.cursor)
+        .map(|(rect, _)| rect.y);
+
+    // the chat view's sidebar is narrow: the dropdown goes right of it, beside the card
+    let beside = state.cards_at == CardsAt::Flush;
+    let screen = frame.area();
+
+    let bounds = if beside {
+        Rect::new(
+            list.right() + 1,
+            screen.y,
+            screen.right().saturating_sub(list.right() + 1),
+            screen.height,
+        )
+    } else {
+        list
+    };
+
+    let anchor = card.map_or(list.y, |y| if beside { y } else { y + 2 });
     let width = acts
         .iter()
         .map(|act| act.label().chars().count() as u16 + 10)
         .max()
         .unwrap_or(20)
-        .min(list.width);
+        .min(bounds.width);
     let height = acts.len() as u16 + 2;
-    let anchor = state
-        .hit_regions
-        .rows
-        .iter()
-        .find(|(_, pos)| *pos == state.cursor)
-        .map_or(list.y, |(rect, _)| rect.y + 2);
-    let y = anchor.min(list.bottom().saturating_sub(height)).max(list.y);
+    let y = anchor.min(bounds.bottom().saturating_sub(height)).max(bounds.y);
     let area = Rect {
-        x: list.right().saturating_sub(width + 1),
+        x: if beside {
+            bounds.x
+        } else {
+            list.right().saturating_sub(width + 1)
+        },
         y,
         width,
-        height: height.min(list.height),
+        height: height.min(bounds.height),
     };
 
     frame.render_widget(Clear, area);
@@ -344,18 +399,12 @@ fn draw_actions_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rec
     draw_actions_list(frame, cur, &acts, area, title, state);
 }
 
-fn draw_overflow(frame: &mut Frame, list: Rect, above: usize, below: usize) {
+/// `3↑ · 5↓` right-aligned in ROW.
+fn draw_overflow(frame: &mut Frame, row: Rect, above: usize, below: usize) {
     if above + below > 0 {
-        // on the last tab row: above the list's empty top row
-        let area = Rect {
-            y: list.y.saturating_sub(2),
-            height: 1,
-            ..list
-        };
-
         frame.render_widget(
             Paragraph::new(Span::styled(format!("{above}↑ · {below}↓"), theme::muted())).right_aligned(),
-            area,
+            row,
         );
     }
 }

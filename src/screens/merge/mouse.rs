@@ -7,6 +7,13 @@ impl Merge {
     pub(crate) fn mouse(&mut self, event: MouseEvent) -> Act {
         dispatch_mouse(self, event)
     }
+
+    /// A click off the view: its open dropdown closes.
+    pub(crate) fn close_menus(&mut self) {
+        if let Some(tab) = self.tab() {
+            tab.input.menu = None;
+        }
+    }
 }
 
 fn dispatch_mouse(merge: &mut Merge, event: MouseEvent) -> Act {
@@ -34,6 +41,10 @@ fn dispatch_mouse(merge: &mut Merge, event: MouseEvent) -> Act {
     }
 
     match event.kind {
+        MouseEventKind::Down(MouseButton::Right) => {
+            focus_stop(merge, at);
+            return Act::None;
+        }
         MouseEventKind::ScrollDown => {
             if let Some(tab) = merge.tab() {
                 tab.free = true;
@@ -105,6 +116,20 @@ fn click_overview(merge: &mut Merge, event: MouseEvent, at: Position) -> Act {
         | Stop::Merge
         | Stop::NewComment => merge.activate(stop),
         _ => Act::None,
+    }
+}
+
+/// A right click on a stop: only the focus there, 0 action (the host's context menu acts on it).
+fn focus_stop(merge: &mut Merge, at: Position) {
+    let Some(&(_, stop)) = merge.layout.hits.iter().find(|(rect, _)| rect.contains(at)) else {
+        return;
+    };
+
+    if let Some(tab) = merge.tab() {
+        tab.free = true;
+        tab.focus = Some(stop);
+        tab.input.menu = None;
+        tab.input.edit = None;
     }
 }
 

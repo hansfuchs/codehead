@@ -45,6 +45,10 @@ impl App {
             regions.push(Region::SubTabs);
         }
 
+        if self.compose.screen == Screen::Compose && self.compose.sidebar.shown() {
+            regions.push(Region::Sidebar);
+        }
+
         regions.push(Region::Content);
 
         let merge = self.compose.screen == Screen::Pick && self.tab == Tab::Merge;
@@ -63,6 +67,8 @@ impl App {
     pub(super) fn region(&self) -> Region {
         if self.tabs_focus {
             Region::Tabs
+        } else if self.in_sidebar() {
+            Region::Sidebar
         } else if self.compose.screen == Screen::Pick
             && self.tab == Tab::Settings
             && self.settings.as_ref().is_some_and(|settings| settings.rail)
@@ -104,11 +110,36 @@ impl App {
 
         self.tabs_focus = to == Region::Tabs;
 
-        if to == Region::Content && self.compose.screen == Screen::Compose && self.compose.field == Field::Drafts {
-            self.compose.field = self.fields()[0];
+        if self.compose.screen == Screen::Compose {
+            self.enter_compose_region(to);
         }
 
         true
+    }
+
+    /// The keys on a field of the new-thread sidebar (its devices, its agents).
+    fn in_sidebar(&self) -> bool {
+        self.compose.screen == Screen::Compose
+            && self.compose.sidebar.shown()
+            && matches!(self.compose.field, Field::Devices | Field::Agents)
+    }
+
+    /// The 1st field of region TO of the new-thread form: the sidebar's 1st, else the form's.
+    fn enter_compose_region(&mut self, to: Region) {
+        let fields = self.fields();
+        let sidebar = |field: &Field| matches!(field, Field::Devices | Field::Agents);
+
+        let first = match to {
+            Region::Sidebar => fields.iter().find(|field| sidebar(field)),
+            Region::Content if self.compose.field == Field::Drafts || self.in_sidebar() => {
+                fields.iter().find(|field| !sidebar(field) && **field != Field::Drafts)
+            }
+            _ => None,
+        };
+
+        if let Some(field) = first {
+            self.compose.field = *field;
+        }
     }
 
     /// The start screen: 1 of its main tabs (task, threads, agents, settings), 0 local controls

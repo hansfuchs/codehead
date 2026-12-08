@@ -263,6 +263,8 @@ fn read_cards() -> Receiver<Vec<Card>> {
 
 pub(crate) struct ThreadList {
     pub mode: Mode,
+    /// Where the cards' text starts.
+    pub cards_at: CardsAt,
     pub cards: Vec<Card>,
     /// The thread in view (the menu over a thread): its repo tab first, `here` on its card.
     here: Option<String>,
@@ -331,6 +333,7 @@ impl ThreadList {
 
         Self {
             mode,
+            cards_at: CardsAt::Indented,
             cards,
             here,
             home_repo,
@@ -356,19 +359,8 @@ impl ThreadList {
             roster: Vec::new(),
             list: Rect::default(),
             card_reads: new_card_reads(loading, machine),
-            job_state: JobState {
-                actions: None,
-                pending: None,
-                job: None,
-                moved: HashMap::new(),
-                settle: false,
-                status: None,
-                changed: false,
-            },
-            hit_regions: HitRegions {
-                rows: Vec::new(),
-                act_rows: Vec::new(),
-            },
+            job_state: JobState::default(),
+            hit_regions: HitRegions::default(),
         }
     }
 
@@ -467,6 +459,17 @@ struct CardReads {
     version: u64,
     fx: crate::ui::dissolve::Dissolve,
 }
+/// Where the cards' text starts.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CardsAt {
+    /// 2 columns right of the filter labels, 1 empty row above the 1st card.
+    Indented,
+    /// In the column of the filter labels, 0 empty row above the 1st card (the chat view's
+    /// sidebar): the card rows reach 1 column left of the list.
+    Flush,
+}
+
+#[derive(Default)]
 struct JobState {
     /// The actions dropdown: its cursor.
     actions: Option<usize>,
@@ -481,6 +484,7 @@ struct JobState {
     /// A job ended: the host reads its own rows again (`take_changed`).
     changed: bool,
 }
+#[derive(Default)]
 struct HitRegions {
     /// Last draw: card rows, dropdown rows, the list.
     rows: Vec<(Rect, usize)>,

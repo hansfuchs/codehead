@@ -280,8 +280,8 @@ impl Paths {
         handle_mouse(self, event, input)
     }
 
-    /// The dropdown for the path word of TA (TA rendered this frame), inside BOUNDS and never over
-    /// AVOID (the prompt box): above it, at the column of the name (0 room above: below).
+    /// The dropdown for the path word of TA (TA rendered this frame), inside BOUNDS: below the name,
+    /// 0 room there: above AVOID (the prompt box), at the column of the name (0 room above: below).
     pub(crate) fn render(&mut self, frame: &mut Frame, input: &TextArea, bounds: Rect, avoid: Rect) {
         self.rows.clear();
         self.area = Rect::default();
@@ -291,7 +291,7 @@ impl Paths {
             return;
         };
 
-        let (up, room, anchor) = dropdown::beside(bounds, avoid, cursor_pos.x, 5);
+        let (up, room, anchor) = dropdown::beside(bounds, avoid, cursor_pos, 5);
         let count = open.entries.len();
 
         let label: String = { dir_label(&open) };

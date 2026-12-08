@@ -123,6 +123,18 @@ fn panel_message_mouse(event: MouseEvent, at: Position, view: &mut View) -> Opti
     None
 }
 
+/// A right click on a row: only the cursor there, 0 open (the host's context menu acts on it).
+fn panel_cursor_mouse(event: MouseEvent, view: &mut View) {
+    view.scm.focus = true;
+    view.scm.msg_focus = false;
+
+    if let Some(&(_, i, _)) = view.scm.lines.iter().find(|(y, ..)| *y == event.row)
+        && !matches!(view.scm.rows.get(i), Some(PRow::Pushing(_) | PRow::PushingCommit(_)))
+    {
+        view.scm.at = i;
+    }
+}
+
 fn panel_mouse_kind(event: MouseEvent, at: Position, view: &mut View) -> Option<Act> {
     match event.kind {
         MouseEventKind::ScrollDown => {
@@ -134,6 +146,10 @@ fn panel_mouse_kind(event: MouseEvent, at: Position, view: &mut View) -> Option<
         }
         MouseEventKind::ScrollUp => {
             view.scm.top = view.scm.top.saturating_sub(3);
+            return Some(Act::None);
+        }
+        MouseEventKind::Down(MouseButton::Right) if view.scm.pick.is_none() => {
+            panel_cursor_mouse(event, view);
             return Some(Act::None);
         }
         MouseEventKind::Down(MouseButton::Left) => {

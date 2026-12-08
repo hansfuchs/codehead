@@ -110,7 +110,7 @@ impl View {
             .unwrap_or(0)
             .clamp(30, 90) as u16;
         let anchor = Rect {
-            x: self.layout.hint_rect.x + 2,
+            x: self.layout.hint_rect.x + 1,
             width,
             ..self.layout.hint_rect
         };

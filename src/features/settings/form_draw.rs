@@ -178,7 +178,7 @@ impl Form {
         let set = !self.values[i].is_empty();
 
         let mut spans = vec![
-            Span::styled(if focused && active { "▌" } else { " " }, theme::accent()),
+            Span::raw(" "),
             Span::styled(if set { "● " } else { "  " }, theme::accent()),
             Span::styled(
                 format!("{:<LABEL$}", self.specs[i].label),
@@ -195,6 +195,10 @@ impl Form {
 
         frame.render_widget(Paragraph::new(Line::from(spans)).style(style), row);
         self.hits.push((row, Hit::Row(i)));
+
+        if focused && active && !editing {
+            theme::cursor_row(frame.buffer_mut(), row);
+        }
 
         let left = (LABEL as u16 + 3).min(row.width);
 

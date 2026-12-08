@@ -90,7 +90,12 @@ fn mark_stream_row(source: &Line<'static>, marked: bool) -> Line<'static> {
         return line;
     }
 
-    line.spans.insert(0, Span::styled("▌", theme::accent()));
+    // in a box: the mark on the box's bg
+    let bg = line.spans.first().and_then(|span| span.style.bg);
+    let mut style = theme::accent();
+
+    style.bg = bg;
+    line.spans.insert(0, Span::styled("▌", style));
 
     if let Some(span) = line.spans.get_mut(1)
         && let Some(rest) = span.content.strip_prefix([' ', '│', '┌', '└']).map(String::from)

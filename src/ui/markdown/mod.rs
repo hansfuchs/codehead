@@ -20,6 +20,8 @@ pub(crate) struct Row {
     pub wrap: u8,
     /// The summary of a `<details>`: its index in the text (a click on the row toggles it).
     pub fold: Option<usize>,
+    /// A box's frame (its time, its name, its copy button): 0 text a selection copies.
+    pub frame: bool,
 }
 
 impl Row {

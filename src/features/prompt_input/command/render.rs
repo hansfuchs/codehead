@@ -59,7 +59,7 @@ fn render_command(command: &mut Command, frame: &mut Frame, input: &TextArea, bo
 
     let Some(screen) = input.screen_pos(at) else { return };
 
-    let mut layout = CommandLayout::new(bounds, avoid, screen.x);
+    let mut layout = CommandLayout::new(bounds, avoid, screen);
 
     let views: Vec<MenuView<'_>> = (0..=depth)
         .map(|level_depth| menu_view(command, level_depth, depth, &query))

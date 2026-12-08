@@ -278,7 +278,7 @@ fn agents_tab_groups_cards_by_harness_filters_and_moves_in_the_grid_verify_name(
 
     let screen = once(&mut app, 120, 30);
 
-    assert!(screen.contains("filter › lil") && screen.contains("1 of 5"), "{screen}");
+    assert!(screen.contains("› lil") && screen.contains("1 of 5"), "{screen}");
 
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 

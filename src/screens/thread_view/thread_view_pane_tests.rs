@@ -46,7 +46,7 @@ fn the_home_pill_goes_to_the_start_screen() {
     assert!(view.mouse_exit && matches!(view.exit, Exit::Back));
 
     // 0 count of waiting threads on the pill
-    assert!(row0.contains(" home │"), "{row0}");
+    assert!(row0.contains(" home   chat ") && !row0.contains('│'), "{row0}");
 }
 
 /// ctrl+p → threads → the card of this thread → ctrl+o → a → y: archived, the view goes to
@@ -169,7 +169,7 @@ fn view_bar_shows_both_views_and_alt_digits_switch() {
 
     // the changes label may carry a count (other tests share the thread id)
     assert!(
-        text.contains(" chat   changes") && text.contains("files  │ thread p"),
+        text.contains(" chat   changes") && text.contains("files  thread p"),
         "{text}"
     );
     assert!(
@@ -391,7 +391,7 @@ fn changes_view_selects_lines_comments_on_them_and_filters_with_i_and_esc() {
     press(&mut view, KeyCode::Char('i'), KeyModifiers::NONE);
 
     assert!(!view.panes.prompt_focus && view.prompt.input.text().is_empty());
-    assert!(screen(&mut view).contains(" f  i "));
+    assert!(screen(&mut view).contains("› i "));
 
     press(&mut view, KeyCode::Esc, KeyModifiers::NONE);
 
@@ -417,15 +417,15 @@ fn assert_dropdown_unchanged(
     }
 }
 
-/// Who gets the message: in the prompt box's top border, left. The row under the box: state only.
+/// Who gets the message: in the prompt box's title row, after the title. The row under the box: state only.
 #[test]
-fn the_recipient_sits_in_the_prompt_boxs_top_border() {
+fn the_recipient_sits_in_the_prompt_boxs_title_row() {
     let mut view = view();
 
     view.agents.members = vec!["ada".into(), "zed".into()];
     view.prompt.input.set_text("@ada @zed look");
     let text = screen(&mut view);
 
-    assert!(text.contains("┌ → ada, zed ─"), "{text}");
+    assert!(text.contains(" prompt → ada, zed "), "{text}");
     assert_eq!(text.matches('→').count(), 1, "{text}");
 }

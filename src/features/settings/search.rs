@@ -195,9 +195,8 @@ impl Settings {
         let plain = !key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
 
         match key.code {
-            KeyCode::Backspace => {
-                search.query.pop();
-            }
+            KeyCode::Backspace | KeyCode::Char('u' | 'w')
+                if crate::ui::textarea::delete_key(&mut search.query, &key) => {}
             KeyCode::Char(letter) if plain => search.query.push(letter),
             KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown => {
                 search.cursor = moved(&key, search.cursor, search.results.len());

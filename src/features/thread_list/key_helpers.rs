@@ -40,10 +40,25 @@ fn host_view_key(key: KeyEvent, thread_list: &mut ThreadList) -> Out {
     }
 }
 
-fn cursor_down(count: usize, thread_list: &mut ThreadList) {
-    if thread_list.cursor + 1 < count {
-        thread_list.cursor += 1;
+/// The sidebar keys on the cards (letters only in manage mode: switch mode types a filter).
+/// True: KEY moved the cursor.
+fn cursor_key(thread_list: &mut ThreadList, key: &KeyEvent, count: usize) -> bool {
+    use crate::ui::sidebar_nav::{Letters, Move};
+
+    let letters = if thread_list.mode == Mode::Manage {
+        Letters::On
+    } else {
+        Letters::Off
+    };
+
+    match crate::ui::sidebar_nav::key(key, thread_list.cursor, count, letters) {
+        Some(Move::Past(true)) => cursor_up_or_tabs(thread_list),
+        Some(Move::Row(i)) => thread_list.cursor = i,
+        Some(Move::Past(false)) => {}
+        _ => return false,
     }
+
+    true
 }
 
 fn open_actions(thread_list: &mut ThreadList) {
@@ -80,18 +95,11 @@ fn list_key_thread_list(state: &mut ThreadList, key: KeyEvent) -> Out {
         return host_view_key(key, state);
     }
 
-    match key.code {
-        KeyCode::Up | KeyCode::Char('k') if key.code == KeyCode::Up || state.mode == Mode::Manage => {
-            cursor_up_or_tabs(state);
-        }
-        KeyCode::Down | KeyCode::Char('j') if key.code == KeyCode::Down || state.mode == Mode::Manage => {
-            cursor_down(count, state);
-        }
-        KeyCode::PageUp | KeyCode::PageDown | KeyCode::Home | KeyCode::End => {
-            let keys = crate::ui::list_nav::Keys::All;
+    if cursor_key(state, &key, count) {
+        return Out::None;
+    }
 
-            state.cursor = crate::ui::list_nav::key(&key, state.cursor, count, 5, keys).unwrap_or(state.cursor);
-        }
+    match key.code {
         KeyCode::Enter => return state.run(Act::Open),
         _ if crate::ui::context_menu::is_key(&key) => {
             open_actions(state);

@@ -31,16 +31,16 @@ fn assert_minute_divider(thread: &Thread, base: u64, fold: Fold<'_>) {
         let rows: Vec<&str> = dump.lines().collect();
         let (m0, m1) = (clock(base), clock(base + 65_000));
 
-        // 1 box (bubbles: 1 top border), its time the 1st item's; 1 divider: the 2nd minute
+        // 1 box (bubbles: 1 name row), its time the 1st item's; 1 divider: the 2nd minute
         if look == Look::Bubbles {
-            assert_eq!(rows.iter().filter(|row| row.starts_with('┌')).count(), 1, "{dump}");
-            assert!(rows[0].contains(&m0), "{dump}");
+            assert_eq!(rows.iter().filter(|row| row.trim() == "ada").count(), 1, "{dump}");
+            assert_eq!(rows[0].trim(), m0, "{dump}");
         }
 
         let div: Vec<usize> = rows
             .iter()
             .enumerate()
-            .filter(|(_, row)| row.contains("──") && !row.starts_with('┌') && !row.starts_with('└'))
+            .filter(|(_, row)| row.contains("──"))
             .map(|(i, _)| i)
             .collect();
 
@@ -48,12 +48,10 @@ fn assert_minute_divider(thread: &Thread, base: u64, fold: Fold<'_>) {
 
         let i = div[0];
 
-        // bubbles: the divider joins both borders, as wide as the box
+        // bubbles: the divider spans the box, its time where the 1st row has it
         if look == Look::Bubbles {
             assert!(
-                rows[i].starts_with('├')
-                    && rows[i].ends_with("─┤")
-                    && rows[i].chars().count() == rows[0].chars().count(),
+                rows[i].starts_with("  ─") && rows[i].ends_with(&format!("─  {m1}")),
                 "{dump}"
             );
         }
@@ -136,10 +134,10 @@ fn assert_wave_waits_for_output(mut thread: Thread, fold: Fold<'_>, drawn: &Draw
 
     // 0 output yet: 0 empty box below the owner's message, 0 wave on the answer above it
     assert!(drawn.waves.is_empty(), "{dump}");
-    assert!(!rows[bubble..].iter().any(|row| row.starts_with("└─ ada")), "{dump}");
-    assert_eq!(rows.iter().filter(|row| row.starts_with("└─ ada")).count(), 1, "{dump}");
+    assert!(!rows[bubble..].contains(&"  ada"), "{dump}");
+    assert_eq!(rows.iter().filter(|row| **row == "  ada").count(), 1, "{dump}");
 
-    // the 1st output of the turn: the wave moves into its box (bottom border), 0 empty box
+    // the 1st output of the turn: the wave moves into its box (name row), 0 empty box
     thread.push(&event_of(Some("ada"), Kind::Text { text: "second".into() }));
     let after = draw(
         &thread,
@@ -155,15 +153,15 @@ fn assert_wave_waits_for_output(mut thread: Thread, fold: Fold<'_>, drawn: &Draw
 
     assert_eq!(after.waves.len(), 1, "{after_dump}");
     assert!(
-        rows[after.waves[0].row - 2].contains("second") && rows[after.waves[0].row].starts_with("└─ ada"),
+        rows[after.waves[0].row - 2].contains("second") && rows[after.waves[0].row] == "  ada",
         "{after_dump}"
     );
 }
 
-/// An agent's name: in the bottom border of its box (agent → agent too), cut to fit; the
-/// open ask keeps its label on top; a box's bottom border is its last item's row.
+/// An agent's name: at the end of its box with 1 blank row below it (agent → agent too), cut to
+/// fit; the open ask keeps its label on top; a box's name row is its last item's row.
 #[test]
-fn the_agent_name_sits_in_the_bottom_border_of_its_box() {
+fn the_agent_name_sits_at_the_end_of_its_box() {
     let mut thread = Thread::default();
 
     thread.push(&event_of(Some("ada"), Kind::Text { text: "one".into() }));
@@ -203,48 +201,52 @@ fn the_agent_name_sits_in_the_bottom_border_of_its_box() {
     let dump = text(&drawn);
     let rows: Vec<&str> = dump.lines().collect();
 
-    let ada = rows.iter().position(|row| row.starts_with("└─ ada ─")).expect(&dump);
+    let ada = rows.iter().position(|row| *row == "  ada").expect(&dump);
 
     assert!(
-        rows[ada - 2].starts_with("│ one") && !rows[..ada].iter().any(|row| row.contains("ada")),
+        rows[ada - 2] == "  one" && !rows[..ada].iter().any(|row| row.contains("ada")),
         "{dump}"
     );
 
-    // padding: 0 blank row below a top border, 1 above a bottom border (owner bubbles too)
-    let blank = |row: &str| row.trim().trim_matches('│').trim().is_empty();
-
-    assert_box_borders(fold, &drawn, &dump, &rows, ada, blank);
+    assert_box_padding(fold, &drawn, &dump, &rows, ada);
 }
 
-fn assert_box_borders(
-    fold: Fold<'_>,
-    drawn: &Drawn,
-    dump: &str,
-    rows: &[&str],
-    ada: usize,
-    blank: impl Fn(&str) -> bool,
-) {
+fn assert_box_padding(fold: Fold<'_>, drawn: &Drawn, dump: &str, rows: &[&str], ada: usize) {
+    let in_box = |i: usize| {
+        drawn.rows[i]
+            .line
+            .spans
+            .last()
+            .is_some_and(|span| span.style.bg.is_some())
+    };
+
+    let stamp = |row: &str| row.trim().len() == 5 && row.trim().contains(':');
+
+    // padding: 0 blank row below a box's 1st row; its name row: 1 blank row above and below
     for (i, row) in rows.iter().enumerate() {
-        if row.trim_start().starts_with('┌') {
-            assert!(!blank(rows[i + 1]), "row {}: {dump}", i + 1);
+        if stamp(row) {
+            assert!(!rows[i + 1].trim().is_empty(), "row {}: {dump}", i + 1);
         }
 
-        if row.trim_start().starts_with('└') {
-            assert!(blank(rows[i - 1]) && rows[i - 1].contains('│'), "row {}: {dump}", i - 1);
+        if *row == "  ada" || *row == "  ada → bob" {
+            assert!(in_box(i) && rows[i - 1].is_empty() && in_box(i - 1), "row {i}: {dump}");
+            assert!(rows[i + 1].is_empty() && in_box(i + 1), "row {}: {dump}", i + 1);
+            assert!(!in_box(i + 2), "row {}: {dump}", i + 2);
         }
     }
 
+    assert!(rows.contains(&"  ada → bob"), "{dump}");
+    assert!(rows.iter().any(|row| row.starts_with("  bob asks")), "{dump}");
+    assert!(rows.iter().all(|row| row.chars().count() <= 40), "{dump}");
     assert!(
-        rows.iter().any(|row| row.starts_with("└─ ada → bob ─")) && !rows.iter().any(|row| row.starts_with("┌─ ada")),
+        drawn.rows.iter().all(|row| crate::ui::padding::width(&row.line) <= 40),
         "{dump}"
     );
-    assert!(rows.iter().any(|row| row.starts_with("┌─ bob asks ")), "{dump}");
-    assert!(rows.iter().all(|row| row.chars().count() <= 40), "{dump}");
 
-    // the bottom border: its box's last item's row
+    // the name row: its box's last item's row
     assert!(drawn.starts[1] > ada, "{:?} {dump}", drawn.starts);
 
-    // a name wider than the border: cut with …, the border W wide
+    // a name wider than the box: cut with …
     let mut long_name = Thread::default();
 
     long_name.push(&event_of(
@@ -260,7 +262,7 @@ fn assert_box_borders(
         &fold,
         &Picker::default(),
     ));
-    let last = long_dump.lines().last().unwrap();
+    let last = long_dump.lines().rev().nth(1).unwrap();
 
-    assert_eq!(last, "└─ a-very-… ─┘", "{long_dump}");
+    assert_eq!(last, "  a-very-lo…", "{long_dump}");
 }

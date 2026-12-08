@@ -31,7 +31,7 @@ impl PromptLayout {
         let bottom = hint.y.saturating_sub(1);
         let input_top = bottom.saturating_sub(rows);
         let input = Rect {
-            x: area.x + 2,
+            x: area.x + 1,
             y: input_top,
             width,
             height: rows,

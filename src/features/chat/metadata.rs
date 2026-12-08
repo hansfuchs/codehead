@@ -196,16 +196,23 @@ pub(crate) fn offline(msg: &str) -> bool {
     .iter()
     .any(|sign| msg.contains(sign))
 }
-/// Agents (name, usage key) other than SKIP not on usage key KEY: other harnesses and accounts.
+/// The usage key (`claude@work`) of a roster entry ON (`claude@work/opus`).
+fn usage_key(on: &str) -> &str {
+    on.split('/').next().unwrap_or(on)
+}
+/// Agents (name, harness/model) other than SKIP not on usage key KEY: other harnesses and accounts.
 pub(super) fn agents_off<'a>(roster: &'a [(String, String)], key: &str, skip: &str) -> Vec<&'a (String, String)> {
-    roster.iter().filter(|(name, on)| name != skip && on != key).collect()
+    roster
+        .iter()
+        .filter(|(name, on)| name != skip && usage_key(on) != key)
+        .collect()
 }
 /// The hint rows of an error: what to do next, which agents can go on.
 pub(super) fn error_hint(agent: &str, text: &str, roster: &[(String, String)], resume: Option<u64>) -> Vec<String> {
     let harness = roster
         .iter()
         .find(|(name, _)| name == agent)
-        .map_or_default(|(_, on)| on.clone());
+        .map_or_default(|(_, on)| usage_key(on).to_owned());
 
     if usage_limit(text) {
         let alt = agents_off(roster, &harness, agent);
@@ -224,7 +231,7 @@ pub(super) fn error_hint(agent: &str, text: &str, roster: &[(String, String)], r
             hints.push(format!(
                 "Agents on other harnesses or accounts: {}",
                 alt.iter()
-                    .map(|(name, on)| format!("@{name} ({on})"))
+                    .map(|(name, on)| format!("@{name} ({})", usage_key(on)))
                     .collect::<Vec<_>>()
                     .join(", ")
             ));

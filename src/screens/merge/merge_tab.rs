@@ -29,7 +29,7 @@ pub(crate) enum Out {
 }
 
 /// Columns of the list as a sidebar: every scope of the scope line fits.
-const SIDE_WIDTH: u16 = 60;
+pub(super) const SIDE_WIDTH: u16 = crate::ui::sidebar::WIDTH;
 /// Columns from which the list stays left of the PR.
 pub(super) const SIDE_MIN: u16 = 130;
 
@@ -382,7 +382,7 @@ fn dispatch_tab_mouse(tab: &mut MergeTab, event: MouseEvent) -> Out {
         y: event.row,
     };
 
-    let down = matches!(event.kind, MouseEventKind::Down(MouseButton::Left));
+    let down = matches!(event.kind, MouseEventKind::Down(MouseButton::Left | MouseButton::Right));
 
     if tab.detail.is_none() || tab.side.rect.contains(at) {
         if down {

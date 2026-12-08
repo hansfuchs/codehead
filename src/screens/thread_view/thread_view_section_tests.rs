@@ -243,11 +243,21 @@ fn a_section_near_the_end_opens_with_its_last_row_on_the_bottom_row() {
         let rows = stream_at(&mut view, width, height);
         let last = rows.len() - 1;
 
+        assert!(rows.iter().any(|row| row.contains("explore")), "{rows:#?}");
+
+        // the section and the rows below it fill the stream exactly (100×24): its 1st row on the
+        // top row, the stream at its end
+        if row_of(&rows, "explore") == 0 && rows.iter().any(|row| row.contains("line 200")) {
+            assert!(!rows[last].contains('┄'), "{width}×{height}: {rows:#?}");
+            assert!(rows[last - 1].starts_with("  ada"), "{width}×{height}: {rows:#?}");
+
+            continue;
+        }
+
         // the fold line of a scrolled stream holds the bottom row
         assert!(rows[last].contains('┄'), "{width}×{height}: {rows:#?}");
         assert!(rows[last - 1].contains("done"), "{width}×{height}: {rows:#?}");
         assert!(!rows.iter().any(|row| row.contains("line 200")), "{rows:#?}");
-        assert!(rows.iter().any(|row| row.contains("explore")), "{rows:#?}");
     }
 }
 
@@ -263,22 +273,42 @@ fn a_short_stream_stays_at_its_end() {
 }
 
 #[test]
-fn folding_a_section_puts_it_on_the_bottom_row() {
+fn folding_a_section_with_its_head_on_screen_keeps_the_scroll() {
     for (i, (width, height)) in [(60, 30), (100, 24), (140, 50)].into_iter().enumerate() {
         let mut view = long_view(&format!("sectiontest-30{i}"), 40);
 
         put_head_on(&mut view, width, height, 3);
         stream_at(&mut view, width, height);
         click_stream(&mut view, 3);
-        stream_at(&mut view, width, height);
-
-        click_stream(&mut view, 0);
         let rows = stream_at(&mut view, width, height);
-        let last = rows.len() - 1;
+        let body = row_of(&rows, "Read x.rs");
 
-        assert!(rows[last].contains('┄'), "{width}×{height}: {rows:#?}");
-        assert!(rows[last - 1].contains("2 calls"), "{width}×{height}: {rows:#?}");
-        assert!(rows[last - 2].contains("explore"), "{width}×{height}: {rows:#?}");
+        click_stream(&mut view, body);
+        let rows = stream_at(&mut view, width, height);
+
+        assert_eq!(row_of(&rows, "explore"), 0, "{width}×{height}: {rows:#?}");
+        assert!(!rows.iter().any(|row| row.contains("Read x.rs")), "folded: {rows:#?}");
+    }
+}
+
+#[test]
+fn folding_a_section_with_its_head_above_the_screen_puts_its_head_on_the_top_row() {
+    for (i, (width, height)) in [(60, 30), (100, 24), (140, 50)].into_iter().enumerate() {
+        let mut view = long_view(&format!("sectiontest-40{i}"), 40);
+
+        put_head_on(&mut view, width, height, 3);
+        stream_at(&mut view, width, height);
+        click_stream(&mut view, 3);
+        stream_at(&mut view, width, height);
+        view.stream.back -= 1;
+        let rows = stream_at(&mut view, width, height);
+
+        assert!(!rows[0].contains("explore"), "the head above: {rows:#?}");
+
+        click_stream(&mut view, row_of(&rows, "Read x.rs"));
+        let rows = stream_at(&mut view, width, height);
+
+        assert_eq!(row_of(&rows, "explore"), 0, "{width}×{height}: {rows:#?}");
         assert!(!rows.iter().any(|row| row.contains("Read x.rs")), "folded: {rows:#?}");
     }
 }

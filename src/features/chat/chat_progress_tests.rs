@@ -93,15 +93,15 @@ fn a_1st_turn_reads_the_turns_of_the_other_agents() {
 }
 
 #[test]
-fn the_border_shows_the_wave_and_the_time_left() {
+fn the_name_row_shows_the_wave_and_the_time_left() {
     let mut thread = Thread::default();
 
     turn(&mut thread, 0, Some(40_000));
     turn(&mut thread, 100_000, Some(160_000));
     turn(&mut thread, 300_000, None);
 
-    assert_eq!(text(&bar(&thread, &wave(12), 0, 310_000)), "░▒▓ ~50s ────");
-    assert_eq!(text(&bar(&thread, &wave(12), 1, 399_000)), "▒▓▒ ~1m 39s ─");
+    assert_eq!(text(&bar(&thread, &wave(12), 0, 310_000)), "░▒▓ ~50s     ");
+    assert_eq!(text(&bar(&thread, &wave(12), 1, 399_000)), "▒▓▒ ~1m 39s  ");
 
     // a thin box: the wave alone
     assert_eq!(text(&bar(&thread, &wave(3), 2, 310_000)), "▓▒░");

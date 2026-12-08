@@ -1,10 +1,10 @@
 //! The checks box right of the prompt: the checks that failed in the thread, red until a later
 //! run of the same command passes (then green). As high as the prompt box; a click on its
-//! border or its `more` row opens it upwards (all checks, each with its result, wrapped), as the
+//! frame or its `more` row opens it upwards (all checks, each with its result, wrapped), as the
 //! tokens box. A click on a check: the chat on the check's run, open.
 
 use super::{Frame, KeyCode, KeyEvent, Line, Paragraph, Position, Rect, Span, View, chat, theme};
-use ratatui::widgets::{Block, Borders, Clear};
+use ratatui::widgets::Clear;
 use unicode_width::UnicodeWidthStr;
 
 /// Columns of the box, the gap to the prompt incl.
@@ -63,11 +63,15 @@ impl ChecksPane {
             height,
             ..area
         };
-        let block = frame_block(checks, self.expanded);
-        let inner = block.inner(outer);
+        let inner = Rect {
+            x: outer.x + 1,
+            y: outer.y + 1,
+            width: outer.width.saturating_sub(2),
+            height: outer.height.saturating_sub(2),
+        };
 
         frame.render_widget(Clear, outer);
-        frame.render_widget(block, outer);
+        draw_frame(frame, outer, checks, self.expanded);
         self.rect = outer;
 
         let shown = shown_count(&lines, usize::from(inner.height));
@@ -103,14 +107,14 @@ impl ChecksPane {
     }
 }
 
-/// The box: `┌ checks ── 2 ✗ · 1 ✓ ┐`, red while a check fails, else green; the fold mark on
-/// its bottom border.
-fn frame_block(checks: &[chat::Check], expanded: bool) -> Block<'static> {
+/// The box as a section: its title row ` checks … 2 ✗ 1 ✓` (red while a check fails, else
+/// green), the fold mark on its bottom row, the section bg under all.
+fn draw_frame(frame: &mut Frame, outer: Rect, checks: &[chat::Check], expanded: bool) {
     let pal = theme::pal();
     let failed = checks.iter().filter(|check| check.failed).count();
     let fixed = checks.len() - failed;
     let color = if failed > 0 { pal.error() } else { pal.success() };
-    let mut counts = vec![Span::raw(" ")];
+    let mut counts = Vec::new();
 
     if failed > 0 {
         counts.push(Span::styled(format!("{failed} ✗ "), theme::fg(pal.error())));
@@ -120,14 +124,24 @@ fn frame_block(checks: &[chat::Check], expanded: bool) -> Block<'static> {
         counts.push(Span::styled(format!("{fixed} ✓ "), theme::fg(pal.success())));
     }
 
-    Block::default()
-        .borders(Borders::ALL)
-        .border_style(theme::fg(color))
-        .title(Line::from(Span::styled(" checks ", theme::fg(color))))
-        .title(Line::from(counts).right_aligned())
-        .title_bottom(
-            Line::from(Span::styled(if expanded { " ▾ esc " } else { " ▴ " }, theme::muted())).right_aligned(),
-        )
+    let title = Rect { height: 1, ..outer };
+    let bottom = Rect {
+        y: outer.bottom().saturating_sub(1),
+        height: 1,
+        ..outer
+    };
+    let fold = if expanded { " ▾ esc " } else { " ▴ " };
+
+    frame.render_widget(
+        Paragraph::new(Span::styled(" checks", theme::fg(color))).style(theme::panel()),
+        title,
+    );
+    frame.render_widget(Paragraph::new(Line::from(counts).right_aligned()), title);
+    frame.render_widget(
+        Paragraph::new(Line::styled(fold, theme::muted()).right_aligned()),
+        bottom,
+    );
+    theme::fill(frame.buffer_mut(), outer, theme::section());
 }
 
 fn failed_first(checks: &[chat::Check]) -> Vec<usize> {
@@ -246,7 +260,7 @@ impl View {
         self.checks_pane.expanded = false;
         self.stream.open.insert(key);
         self.find_to = Some(item);
-        self.stream.to_section = Some((chat::Hit::Run(key), 0));
+        self.stream.to_section = Some((chat::Hit::Run(key), 0, None));
         self.stream.dirty = true;
 
         true

@@ -161,6 +161,8 @@ pub(super) enum Region {
     Tabs,
     /// The settings' sub-tabs row.
     SubTabs,
+    /// The new-thread sidebar (a wide screen): its devices and agents.
+    Sidebar,
     Content,
     /// The PR right of the list as a sidebar (merge tab; 0 sidebar: the PR is the content).
     Detail,

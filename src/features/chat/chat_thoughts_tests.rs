@@ -78,10 +78,7 @@ fn thoughts_fold_into_runs_and_messages_verify_none(thread: Thread) {
 
     let line = folded.lines().find(|row| row.contains("▸ ∴")).expect(&folded);
 
-    assert!(
-        line.starts_with("│ ▸ ∴ Cause found") && line.contains('…') && line.ends_with('│'),
-        "{folded}"
-    );
+    assert!(line.starts_with("  ▸ ∴ Cause found") && line.contains('…'), "{folded}");
     thoughts_fold_into_runs_and_messages_verify_open(thread, &none, fold, &folded);
 }
 

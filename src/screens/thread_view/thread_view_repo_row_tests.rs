@@ -290,11 +290,11 @@ fn the_repo_row_is_on_top_of_the_review_and_the_panel_starts_on_its_row() {
     let rows: Vec<&str> = text.lines().collect();
     let repo = rows.iter().position(|row| row.contains("repo")).unwrap();
 
-    let panel = rows.iter().position(|row| row.starts_with('┌')).unwrap();
+    let panel = rows.iter().position(|row| row.starts_with(" commit ·")).unwrap();
 
     assert_eq!(repo, panel, "the panel starts on the repo row: {text}");
     assert!(
-        rows[repo].contains("┐  repo"),
+        rows[repo].find("commit ·") < rows[repo].find("repo"),
         "the repo row is right of the panel: {text}"
     );
     assert!(rows[repo].contains("alpha") && rows[repo].contains("beta"), "{text}");

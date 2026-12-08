@@ -101,15 +101,14 @@ fn draw_filter(mcp_tab: &mut McpTab, frame: &mut Frame, area: Rect, active: bool
     let filter_area = Rect { height: 1, ..area };
 
     frame.render_widget(Paragraph::new("").style(theme::panel()), filter_area);
-    mcp_tab.filter.render(
-        frame,
-        Rect {
-            x: filter_area.x + 1,
-            width: filter_area.width.saturating_sub(2),
-            ..filter_area
-        },
-        active && mcp_tab.filtering && mcp_tab.modal.is_none(),
-    );
+    let row = Rect {
+        x: filter_area.x + 1,
+        width: filter_area.width.saturating_sub(2),
+        ..filter_area
+    };
+    let focused = active && mcp_tab.filtering && mcp_tab.modal.is_none();
+
+    crate::ui::filter_row::draw_input(frame, row, &mut mcp_tab.filter, focused, "", "");
 }
 
 fn draw_summary(mcp_tab: &McpTab, frame: &mut Frame, area: Rect) {

@@ -75,6 +75,7 @@ mod keys_search;
 mod mouse;
 mod mouse_chrome;
 mod mouse_click;
+mod mouse_context;
 mod mouse_overlays;
 mod mouse_stream;
 mod outside;
@@ -532,3 +533,7 @@ mod sandbox_tests;
 use crate::domain::drafts::prompt_path;
 #[cfg(test)]
 use crate::domain::drafts::save_prompt_draft;
+
+#[cfg(test)]
+#[path = "thread_view_context_click_tests.rs"]
+mod context_click_tests;

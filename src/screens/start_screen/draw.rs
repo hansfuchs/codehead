@@ -179,6 +179,22 @@ pub(super) fn draw_overlays(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
 }
 
 pub(super) fn context_menu_place(app: &mut App, area: Rect) -> crate::ui::context_menu::Place {
+    // an agent card in the sidebar: the menu right of the sidebar, at the card
+    let sidebar = &app.compose.sidebar;
+    let card = sidebar
+        .regions
+        .agents
+        .iter()
+        .find(|(_, i)| *i == app.compose.pick_cursor)
+        .map(|(card, _)| *card);
+
+    if app.compose.field == Field::Agents
+        && sidebar.shown()
+        && let Some(card) = card
+    {
+        return crate::ui::context_menu::Place::Beside(sidebar.rect, card.y);
+    }
+
     let field = match app.compose.field {
         Field::Agents => app.preview.regions.task_agents,
         Field::Notes => app.preview.regions.notes_label,

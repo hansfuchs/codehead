@@ -45,22 +45,18 @@ impl View {
         ]);
 
         frame.render_widget(Paragraph::new(head), Rect { height: 1, ..preview });
-        let body: Vec<Line> = lines
-            .iter()
-            .skip(self.text_preview.scroll)
-            .take(usize::from(preview.height.saturating_sub(2)))
-            .cloned()
-            .collect();
+        let shown = &lines[self.text_preview.scroll..];
+        let shown = &shown[..shown.len().min(usize::from(preview.height.saturating_sub(2)))];
+        let body: Vec<Line> = shown.iter().map(|row| row.line.clone()).collect();
+        let area = Rect {
+            x: preview.x + 1,
+            y: preview.y + 2,
+            height: preview.height.saturating_sub(2),
+            width: preview.width.saturating_sub(1),
+        };
 
-        frame.render_widget(
-            Paragraph::new(body),
-            Rect {
-                x: preview.x + 1,
-                y: preview.y + 2,
-                height: preview.height.saturating_sub(2),
-                width: preview.width.saturating_sub(1),
-            },
-        );
+        frame.render_widget(Paragraph::new(body), area);
+        self.draw_text_select(frame.buffer_mut(), area, path, shown);
         self.text_preview
             .preview_fx
             .apply(frame, preview, self.text_preview.preview_version);
@@ -281,7 +277,9 @@ fn draw_rows_and_preview(view: &mut View, frame: &mut Frame<'_>, file_rows_layou
 }
 
 fn file_layout(area: Rect) -> (u16, Rect, Rect, Rect) {
-    let lw = (area.width * 2 / 5).clamp(24, 60).min(area.width);
+    let lw = (area.width * 2 / 5)
+        .clamp(24, crate::ui::sidebar::WIDTH)
+        .min(area.width);
 
     // the filter row on top of the list, a blank row below it
     let fr = Rect {
@@ -305,17 +303,6 @@ fn file_layout(area: Rect) -> (u16, Rect, Rect, Rect) {
 }
 
 fn draw_filter_header(view: &mut View, frame: &mut Frame, fr: Rect) {
-    frame.render_widget(
-        Paragraph::new(Span::styled(
-            " › ",
-            if view.filter_input.filtering {
-                theme::accent_bold()
-            } else {
-                theme::muted()
-            },
-        )),
-        Rect { width: 3, ..fr },
-    );
     let query = view.filter_input.filter.text();
 
     let count = if query.trim().is_empty() {
@@ -324,28 +311,14 @@ fn draw_filter_header(view: &mut View, frame: &mut Frame, fr: Rect) {
         format!(" {} of {}", view.visible.len(), view.files.len())
     };
 
-    let cw = count.chars().count() as u16;
+    let row = Rect {
+        x: fr.x + 1,
+        width: fr.width.saturating_sub(1),
+        ..fr
+    };
+    let focused = view.filter_input.filtering;
 
-    view.filter_input.filter.render(
-        frame,
-        Rect {
-            x: fr.x + 3,
-            width: fr.width.saturating_sub(3 + cw),
-            ..fr
-        },
-        view.filter_input.filtering,
-    );
-
-    if cw > 0 {
-        frame.render_widget(
-            Paragraph::new(Span::styled(count, theme::muted())),
-            Rect {
-                x: fr.right().saturating_sub(cw),
-                width: cw,
-                ..fr
-            },
-        );
-    }
+    crate::ui::filter_row::draw_input(frame, row, &mut view.filter_input.filter, focused, "", &count);
 }
 
 #[derive(Clone, Copy)]

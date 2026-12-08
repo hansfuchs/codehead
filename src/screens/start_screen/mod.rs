@@ -154,18 +154,6 @@ fn find_rows(rows: &[(Rect, usize)], at: Position) -> Option<Rect> {
     rows.iter().map(|(rect, _)| *rect).find(|rect| rect.contains(at))
 }
 
-/// Filter row ROW: the input cells after the `filter › ` label, before the count (COUNT cells).
-fn filter_input(row: Rect, count: usize) -> Rect {
-    let width = row.width.saturating_sub(9 + count as u16 + 1).max(1);
-
-    Rect {
-        x: row.x + 9,
-        y: row.y,
-        width,
-        height: 1,
-    }
-}
-
 /// Threads tab row of a thread card (the menu opens it like the threads tab does).
 fn worktree_of(card: &crate::ui::thread_card::Card) -> Worktree {
     let path = card.dir.as_ref().map_or_default(|dir| dir.display().to_string());

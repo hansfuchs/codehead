@@ -91,13 +91,18 @@ fn draw_flows_tab(state: &mut FlowsTab, frame: &mut Frame, area: Rect, active: b
         draw_sub_tab(area, active, &mut x, &mut spans, sub, label, state);
     }
 
+    frame.render_widget(Paragraph::new(Line::from(spans)), Rect { height: 1, ..area });
+
     if state.filtering || !state.filter.is_empty() {
-        spans.push(Span::styled(
-            format!("  /{}{}", state.filter, if state.filtering { "▏" } else { "" }),
-            theme::accent(),
-        ));
+        let row = Rect {
+            x: x + 2,
+            width: area.right().saturating_sub(x + 2),
+            height: 1,
+            ..area
+        };
+
+        crate::ui::filter_row::draw_text(frame, row, &state.filter, state.filtering, "", "");
     }
 
-    frame.render_widget(Paragraph::new(Line::from(spans)), Rect { height: 1, ..area });
     state.draw_body(frame, area, active);
 }

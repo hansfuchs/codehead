@@ -31,7 +31,7 @@ fn keep_wanted_image(
 
 fn store_renders(
     changed: &mut bool,
-    renders: Vec<((std::path::PathBuf, u16, u64), Vec<ratatui::prelude::Line<'static>>)>,
+    renders: Vec<((std::path::PathBuf, u16, u64), Vec<crate::ui::markdown::Row>)>,
     view: &mut View,
 ) {
     if view.text_preview.cache.len() > 64 {

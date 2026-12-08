@@ -1,4 +1,4 @@
-use super::{Entry, ImageKey, Line, Path, Preview, Source, View, mtime};
+use super::{Entry, ImageKey, Path, Preview, Source, View, mtime};
 
 impl View {
     /// The encode of KEY out (the cache, the terminal's kitty store); a new request runs at once.
@@ -50,7 +50,11 @@ impl View {
     }
     /// The preview of P at WIDTH: from the cache, else None and a render off the UI thread
     /// (tests: at once).
-    pub(super) fn preview_lines(&mut self, path: &Path, width: u16) -> Option<std::rc::Rc<Vec<Line<'static>>>> {
+    pub(super) fn preview_lines(
+        &mut self,
+        path: &Path,
+        width: u16,
+    ) -> Option<std::rc::Rc<Vec<crate::ui::markdown::Row>>> {
         preview_lines_view(self, path, width)
     }
 }
@@ -68,15 +72,12 @@ fn keep_named(files: &mut Vec<Entry>, named: &std::path::PathBuf) {
     }
 }
 /// The preview rows of P at WIDTH: markdown, else highlighted code.
-pub(super) fn render_preview(path: &Path, width: u16) -> Vec<Line<'static>> {
+pub(super) fn render_preview(path: &Path, width: u16) -> Vec<crate::ui::markdown::Row> {
     let text = crate::ui::preview::read_shown(path).unwrap_or_else(|why| why);
     let columns = usize::from(width);
 
     if path.extension().is_some_and(|extension| extension == "md") {
         crate::ui::markdown::markdown(&text, columns, &[])
-            .into_iter()
-            .map(|row| row.line)
-            .collect()
     } else {
         let lang = path
             .extension()
@@ -85,7 +86,6 @@ pub(super) fn render_preview(path: &Path, width: u16) -> Vec<Line<'static>> {
         crate::ui::markdown::code_rows(&text, &lang, columns, &[], true, None)
             .into_iter()
             .skip(1)
-            .map(|row| row.line)
             .collect()
     }
 }
@@ -160,7 +160,7 @@ fn apply_view(view: &mut View, mut files: Vec<Entry>) -> bool {
 
 /// A shared handle on the cached rows: a frame takes the rows in view only, never a copy of
 /// the whole file's.
-fn preview_lines_view(view: &mut View, file: &Path, width: u16) -> Option<std::rc::Rc<Vec<Line<'static>>>> {
+fn preview_lines_view(view: &mut View, file: &Path, width: u16) -> Option<std::rc::Rc<Vec<crate::ui::markdown::Row>>> {
     let key = (file.to_path_buf(), width, mtime(file));
 
     if let Some(lines) = view.text_preview.cache.get(&key) {

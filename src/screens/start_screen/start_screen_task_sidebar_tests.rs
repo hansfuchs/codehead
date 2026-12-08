@@ -72,7 +72,7 @@ fn the_agents_filter_keeps_the_matches_and_space_picks_in_order() {
 
     let rows = drawn(&mut app, 160, 48);
 
-    assert!(rows.contains("lilith ◼ 1") && rows.contains("amon ◼ 2"), "{rows}");
+    assert!(rows.contains("lilith 1") && rows.contains("amon 2"), "{rows}");
     assert!(!rows.contains("paimon"), "{rows}");
 
     // ↓ past the last match: the next field; esc clears the filter, the form keeps the keys
@@ -149,4 +149,72 @@ fn the_sidebar_agents_animate_only_while_the_sidebar_shows() {
     let _ = drawn(&mut app, 100, 48);
 
     assert!(!app.avatars_on_screen());
+}
+
+#[test]
+fn the_menu_of_a_sidebar_agent_opens_right_of_the_sidebar_at_its_card() {
+    let mut app = wide_app();
+
+    app.compose.field = Field::Agents;
+    app.compose.pick_cursor = 1;
+    let _ = drawn(&mut app, 160, 48);
+    let (card, _) = *app
+        .compose
+        .sidebar
+        .regions
+        .agents
+        .iter()
+        .find(|(_, i)| *i == 1)
+        .unwrap();
+
+    let place = draw::context_menu_place(&mut app, Rect::new(0, 0, 160, 48));
+
+    assert!(
+        matches!(place, crate::ui::context_menu::Place::Beside(parent, y) if parent == app.compose.sidebar.rect && y == card.y),
+        "{place:?}"
+    );
+}
+
+#[test]
+fn tab_walks_the_tabs_row_the_sidebar_and_the_form() {
+    let mut app = wide_app();
+
+    app.tabs_focus = true;
+    key(&mut app, KeyCode::Tab, KeyModifiers::NONE);
+
+    assert!(!app.tabs_focus);
+    assert!(app.compose.field == Field::Devices, "tab: the sidebar's 1st field");
+
+    key(&mut app, KeyCode::Tab, KeyModifiers::NONE);
+
+    assert!(app.compose.field == Field::Prompt, "tab: the form's 1st field");
+
+    key(&mut app, KeyCode::BackTab, KeyModifiers::NONE);
+
+    assert!(app.compose.field == Field::Devices, "shift+tab: back to the sidebar");
+}
+
+#[test]
+fn the_flow_menu_of_a_sidebar_agent_opens_right_of_the_sidebar_at_its_card() {
+    let mut app = wide_app();
+
+    app.compose.field = Field::Agents;
+    app.compose.pick_cursor = 2;
+    let _ = drawn(&mut app, 160, 48);
+
+    app.open_flow_menu();
+    let _ = drawn(&mut app, 160, 48);
+    let (card, _) = *app
+        .compose
+        .sidebar
+        .regions
+        .agents
+        .iter()
+        .find(|(_, i)| *i == 2)
+        .unwrap();
+
+    let menu = app.preview.regions.flow_menu;
+
+    assert_eq!(menu.x, app.compose.sidebar.rect.right(), "{menu:?}");
+    assert_eq!(menu.y, card.y, "the menu's top at its card: {menu:?} {card:?}");
 }

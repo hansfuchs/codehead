@@ -42,6 +42,29 @@ fn placed_where_room_is() {
 }
 
 #[test]
+fn below_the_trigger_else_beside_the_box() {
+    let screen = Rect::new(0, 0, 80, 30);
+    let at = |y| Position::new(9, y);
+
+    // the box at the top: the rows below the trigger's row, the anchor on the trigger
+    let (above, room, anchor) = beside(screen, Rect::new(0, 4, 80, 10), at(6), 7);
+
+    assert_eq!(
+        (above, room, anchor),
+        (false, Rect::new(0, 7, 80, 23), Rect::new(9, 6, 1, 1))
+    );
+    assert_eq!(place(anchor, 20, 5, room, above), Some(Rect::new(9, 7, 20, 7)));
+
+    // the box at the bottom: 0 room below the trigger, above the box
+    let (above, room, anchor) = beside(screen, Rect::new(0, 24, 80, 5), at(26), 7);
+
+    assert_eq!(
+        (above, room, anchor),
+        (true, Rect::new(0, 0, 80, 24), Rect::new(9, 24, 1, 1))
+    );
+}
+
+#[test]
 fn submenu_right_then_left_then_above() {
     let area = Rect::new(0, 0, 80, 30);
     let parent = Rect::new(10, 10, 20, 6);

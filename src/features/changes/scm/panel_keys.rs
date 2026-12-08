@@ -222,20 +222,25 @@ fn fold_panel_row_key(row: Option<&PRow>, view: &mut View) {
 }
 
 fn panel_navigation_key(key: KeyEvent, last: usize, row: Option<&PRow>, view: &mut View) -> bool {
-    match key.code {
-        KeyCode::Up | KeyCode::PageUp if view.scm.at == 0 && view.pr_src.is_none() && key.modifiers.is_empty() => {
-            view.scm.msg_focus = true;
-        }
-        KeyCode::Up | KeyCode::Char('k') => view.move_to(view.scm.at.saturating_sub(1), false),
-        KeyCode::Down | KeyCode::Char('j') => view.move_to((view.scm.at + 1).min(last), true),
-        KeyCode::Home | KeyCode::Char('g') | KeyCode::PageUp => view.move_to(0, true),
-        KeyCode::End | KeyCode::Char('G') | KeyCode::PageDown => view.move_to(last, false),
-        KeyCode::Left => fold_panel_row_key(row, view),
-        KeyCode::Enter | KeyCode::Right if matches!(row, Some(PRow::Pick)) => {
-            view.scm.pick = Some(view.pick_index());
-        }
-        KeyCode::Right => focus_review_key(row, view),
-        _ => return false,
+    use crate::ui::sidebar_nav::{Letters, Move};
+
+    if key.code == KeyCode::Enter && matches!(row, Some(PRow::Pick)) {
+        view.scm.pick = Some(view.pick_index());
+        return true;
+    }
+
+    let Some(step) = crate::ui::sidebar_nav::key(&key, view.scm.at, last + 1, Letters::On) else {
+        return false;
+    };
+
+    match step {
+        Move::Past(true) if view.pr_src.is_none() => view.scm.msg_focus = true,
+        Move::Past(_) => {}
+        Move::Row(i) => view.move_to(i, i == 0 || i > view.scm.at),
+        Move::Section(down) => view.jump_section(down),
+        Move::Fold => fold_panel_row_key(row, view),
+        Move::Open if matches!(row, Some(PRow::Pick)) => view.scm.pick = Some(view.pick_index()),
+        Move::Open => focus_review_key(row, view),
     }
 
     true
@@ -258,8 +263,6 @@ fn panel_action_key(key: KeyEvent, last: usize, row: Option<PRow>, view: &mut Vi
                 return act;
             }
         }
-        KeyCode::Char('[') => view.jump_section(false),
-        KeyCode::Char(']') => view.jump_section(true),
         KeyCode::Char('v') => {
             if let Some(act) = resolve_panel_comment_key(row.as_ref(), view) {
                 return act;

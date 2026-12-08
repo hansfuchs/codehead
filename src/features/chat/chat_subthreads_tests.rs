@@ -55,7 +55,7 @@ fn assert_ends_as_messages(thread: &Thread, fold: Fold<'_>) {
             .position(|row| row.contains("ada") && row.contains(" subthread") && !row.contains("failed"))
             .unwrap_or_else(|| panic!("{look:?}\n{dump}"));
 
-        // the name: bubbles in the box's bottom border (its text above), lines on top
+        // the name: bubbles in the box's last row (its text above), lines on top
         let body = if look == Look::Bubbles {
             &rows[..head]
         } else {
@@ -81,7 +81,7 @@ fn assert_ends_as_messages(thread: &Thread, fold: Fold<'_>) {
 
         if look == Look::Bubbles {
             assert_eq!(
-                rows.iter().filter(|row| row.starts_with('┌')).count(),
+                rows.iter().filter(|row| row.trim() == clock(1_795_090_200_000)).count(),
                 3,
                 "own box per end: {dump}"
             );

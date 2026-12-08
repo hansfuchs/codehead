@@ -368,12 +368,14 @@ use draw_lines::draw_lines;
 
 mod bubbles;
 use bubbles::KID;
-use bubbles::bottom_border;
+use bubbles::box_style;
+use bubbles::fill_bg;
+use bubbles::head_row;
 use bubbles::kid_rows;
 use bubbles::kid_tag;
 use bubbles::minute_divider;
+use bubbles::name_row;
 use bubbles::owner_bubble;
-use bubbles::top_border;
 
 mod draw_bubbles;
 use draw_bubbles::draw_bubbles;

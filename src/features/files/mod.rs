@@ -145,6 +145,7 @@ impl View {
                 renders: crate::infra::background::Reads::default(),
                 preview_version: 0,
                 preview_fx: Dissolve::default(),
+                select: text_select::TextSelect::default(),
             },
             source_reads: SourceReadsState {
                 loaded: None,
@@ -197,6 +198,10 @@ impl View {
 
     /// The S S share ended: its toast.
     pub(crate) fn take_toast(&mut self) -> Option<String> {
+        if let Some(copied) = self.take_copied() {
+            return Some(copied);
+        }
+
         let toast = self.share_task.shared.as_ref()?.try_recv().ok()?;
 
         self.share_task.shared = None;
@@ -241,6 +246,10 @@ mod tests;
 #[path = "files_view_tests.rs"]
 mod view_tests;
 
+#[cfg(test)]
+#[path = "files_select_tests.rs"]
+mod select_tests;
+
 mod draw;
 mod draw_helpers;
 mod key;
@@ -257,6 +266,7 @@ pub(crate) use sources::load;
 use sources::mtime;
 
 mod selection;
+mod text_select;
 
 mod preview;
 
@@ -283,14 +293,15 @@ struct ImageCacheState {
 }
 struct TextPreviewState {
     /// Preview: rows per (path, width, mtime), scroll.
-    cache: HashMap<(PathBuf, u16, u64), std::rc::Rc<Vec<Line<'static>>>>,
+    cache: HashMap<(PathBuf, u16, u64), std::rc::Rc<Vec<crate::ui::markdown::Row>>>,
     /// File text for the filter: per (path, mtime), the first 256 KiB.
     texts: HashMap<(PathBuf, u64), String>,
     scroll: usize,
     /// Preview renders (markdown, code highlight): off the UI thread.
-    renders: crate::infra::background::Reads<(PathBuf, u16, u64), Vec<Line<'static>>>,
+    renders: crate::infra::background::Reads<(PathBuf, u16, u64), Vec<crate::ui::markdown::Row>>,
     preview_version: u64,
     preview_fx: crate::ui::dissolve::Dissolve,
+    select: text_select::TextSelect,
 }
 struct SourceReadsState {
     loaded: Option<Instant>,

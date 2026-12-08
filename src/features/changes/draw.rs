@@ -26,46 +26,23 @@ impl View {
 fn draw_bars(frame: &mut Frame, view: &mut View) {
     frame.render_widget(Paragraph::new(view.summary()), view.layout.summary_rect);
     let filtered = !view.filter_state.filter.trim().is_empty();
+    let row = Rect {
+        x: view.layout.filter_rect.x + 1,
+        width: view.layout.filter_rect.width.saturating_sub(1),
+        ..view.layout.filter_rect
+    };
 
     if view.filter_state.filtering {
-        // pill, the input, the hint at the right
-        let bar = view.layout.filter_rect;
-        let hint = "  enter: 1st hit · esc: clear";
-        let hint_width = (hint.chars().count() as u16).min(bar.width.saturating_sub(16));
+        let input = &mut view.filter_state.filter_ta;
 
-        frame.render_widget(
-            Paragraph::new(Line::from(vec![Span::styled(" f ", theme::pill()), Span::raw(" ")])),
-            bar,
-        );
-        let input = Rect {
-            x: bar.x + 4,
-            width: bar.width.saturating_sub(4 + hint_width),
-            ..bar
-        };
-
-        view.filter_state.filter_ta.render(frame, input, true);
-        frame.render_widget(
-            Paragraph::new(Span::styled(hint, theme::muted())),
-            Rect {
-                x: input.right(),
-                width: hint_width,
-                ..bar
-            },
-        );
+        crate::ui::filter_row::draw_input(frame, row, input, true, "", "enter: 1st hit · esc: clear ");
         return;
     }
 
-    let line = if filtered {
-        Line::from(vec![
-            Span::styled(" f ", theme::muted()),
-            Span::styled(format!(" {}", view.filter_state.filter), theme::accent()),
-            Span::styled("  ctrl+f: edit · esc: clear", theme::muted()),
-        ])
-    } else {
-        Line::styled(" f  filter by name or content", theme::muted())
-    };
+    let keys = if filtered { "ctrl+f: edit · esc: clear " } else { "" };
+    let hint = "f: filter by name or content";
 
-    frame.render_widget(Paragraph::new(line), view.layout.filter_rect);
+    crate::ui::filter_row::draw_text(frame, row, &view.filter_state.filter, false, hint, keys);
 }
 
 /// The rows pinned on top while row TOP shows: its box's head (+ the why under it), once

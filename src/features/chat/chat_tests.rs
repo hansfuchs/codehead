@@ -80,6 +80,24 @@ fn text(drawn: &Drawn) -> String {
         .collect()
 }
 
+/// The rows of DRAWN as drawn, 0 trim: a box's bg reaches its right end.
+fn drawn_rows(drawn: &Drawn) -> Vec<String> {
+    drawn
+        .rows
+        .iter()
+        .map(|row| row.line.spans.iter().map(|span| span.content.as_ref()).collect())
+        .collect()
+}
+
+/// Row I of DRAWN lies in a box: its last span on the box's bg.
+fn in_box(drawn: &Drawn, i: usize) -> bool {
+    drawn.rows[i]
+        .line
+        .spans
+        .last()
+        .is_some_and(|span| span.style.bg.is_some())
+}
+
 #[path = "chat_attachments_tests.rs"]
 mod attachments;
 #[path = "chat_boxes_tests.rs"]

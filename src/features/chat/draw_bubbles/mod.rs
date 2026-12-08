@@ -4,13 +4,13 @@ use crate::ui::padding;
 use super::prefix::{Checkpoint, State};
 use super::{
     Call, Color, Colors, Drawn, Fold, HashMap, Hit, Item, Line, Modifier, Open, Picker, Row, Span, Style, Thoughts,
-    Thread, Wave, ask_rows, ask_title, bottom_border, call_summary, clock, color_of, edits_row, guard_rows, kid_rows,
-    kid_tag, markdown, memo, minute_divider, note_rows, owner_bubble, run_lines, run_secs, run_thought_rows,
-    shell_rows, sub_rows, theme, thought_count, thought_rows, tool_label, top_border,
+    Thread, Wave, ask_rows, ask_title, box_style, call_summary, clock, color_of, edits_row, fill_bg, guard_rows,
+    head_row, kid_rows, kid_tag, markdown, memo, minute_divider, name_row, note_rows, owner_bubble, run_lines,
+    run_secs, run_thought_rows, shell_rows, sub_rows, theme, thought_count, thought_rows, tool_label,
 };
 
 /// Columns of an agent's box at most: lines past it are hard to read on a wide screen.
-const AGENT_WIDTH: usize = 120;
+pub(super) const AGENT_WIDTH: usize = 120;
 
 pub(super) fn draw_bubbles(
     thread: &Thread,
@@ -25,7 +25,7 @@ pub(super) fn draw_bubbles(
     let full = usize::from(width.max(12));
     let width = full.min(AGENT_WIDTH);
 
-    // content width inside `│ ` … ` │`
+    // content width right of the box's 2 columns of padding
     let inner = width - 2;
 
     // the earlier turns' rows of the last frame (`prefix`), else from the 1st item
@@ -89,18 +89,16 @@ pub(super) fn draw_bubbles(
     )
 }
 
-fn close_row(width: usize, open: &Open, row: &mut Row) {
+fn close_row(width: usize, border: Style, row: &mut Row) {
     let row_width = padding::width(&row.line);
 
-    // a full row (a minute divider): its own right end
-    if row_width >= width {
-        return;
+    if row_width < width {
+        row.line
+            .spans
+            .push(Span::styled(padding::spaces(width - row_width), border));
     }
 
-    row.line
-        .spans
-        .push(Span::raw(padding::spaces((width - 1).saturating_sub(row_width))));
-    row.line.spans.push(Span::styled("│", open.border));
+    fill_bg(row, border.bg, 0);
 }
 
 fn draw_bubble_item(
@@ -213,9 +211,10 @@ fn finish_draw_bubbles(
 
     if let Some(open_ask) = thread.asks.first() {
         gap(&mut drawn);
-        let border = theme::fg(theme::pal().attention());
-        let name = ask_title(thread, color_of(colors, &open_ask.agent), border);
-        let (top, _) = top_border(width, border, name, false, "");
+        let attention = theme::pal().attention();
+        let border = box_style(attention);
+        let name = ask_title(thread, color_of(colors, &open_ask.agent), theme::fg(attention));
+        let top = head_row(width, border, name, "");
 
         let mut cur = Some(Open {
             start: drawn.rows.len(),
@@ -227,7 +226,7 @@ fn finish_draw_bubbles(
         });
 
         drawn.rows.push(top);
-        let bar = [Span::styled("│ ", border)];
+        let bar = [Span::styled("  ", border)];
 
         ask_rows(&mut drawn, open_ask, inner, &bar, ask);
         close(&mut drawn, &mut cur);
@@ -271,17 +270,23 @@ pub(super) struct BubbleFinishLayout {
 fn close_bubble(width: usize, drawn: &mut Drawn, cur: &mut Option<Open>) {
     let Some(open) = cur.take() else { return };
 
-    // 1 blank row above the bottom border (0 below the top border)
-    drawn
-        .rows
-        .push(Row::plain(Line::from(vec![Span::styled("│ ", open.border)])));
+    // 1 blank row above the name row and 1 below it (0 below the 1st row)
+    drawn.rows.push(Row::plain(Line::raw("")));
 
-    for row in &mut drawn.rows[open.start + 1..] {
-        close_row(width, &open, row);
+    for row in &mut drawn.rows[open.start..] {
+        close_row(width, open.border, row);
+    }
+
+    if open.name.is_empty() {
+        return;
     }
 
     let room = open.wave.map_or(0, |_| super::progress::room(width));
-    let (bottom, wave_at) = bottom_border(width, open.border, open.name, usize::from(room));
+    let (mut bottom, wave_at) = name_row(width, open.border, open.name, usize::from(room));
+
+    fill_bg(&mut bottom, open.border.bg, 0);
+
+    let border = open.border;
 
     if let (Some(color), Some(agent)) = (open.wave, open.agent) {
         drawn.waves.push(Wave {
@@ -295,6 +300,11 @@ fn close_bubble(width: usize, drawn: &mut Drawn, cur: &mut Option<Open>) {
     }
 
     drawn.rows.push(bottom);
+
+    let mut below = Row::plain(Line::raw(""));
+
+    close_row(width, border, &mut below);
+    drawn.rows.push(below);
 }
 
 /// The note in an owner bubble's top border: its recipients when more than 1.
@@ -317,7 +327,7 @@ fn bubble_jobs<'text>(thread: &'text Thread, colors: &Colors, (full, width): (us
                 Some(super::bubbles::owner_job(full, text, &to_note(to), *ts))
             }
             Item::Text { agent, text, .. } if !text.trim().is_empty() => {
-                let bar = vec![Span::styled("│ ", messages::agent_border(colors, agent))];
+                let bar = vec![Span::styled("  ", messages::agent_border(colors, agent))];
 
                 Some((text.as_str(), width - 2, bar))
             }

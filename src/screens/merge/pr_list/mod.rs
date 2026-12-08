@@ -369,26 +369,31 @@ fn clear_day(list: &mut PrList) {
 }
 
 fn rows_key(list: &mut PrList, key: KeyEvent) -> Pick {
-    let shown = list.shown();
-    let bottom = shown.len().saturating_sub(1);
+    use crate::ui::sidebar_nav::Move;
 
-    match key.code {
-        KeyCode::Up | KeyCode::Char('k') if list.cursor == 0 => list.bar.enter_from_below(&list.meta),
-        KeyCode::Up | KeyCode::Char('k') => list.cursor -= 1,
-        KeyCode::Down | KeyCode::Char('j') => list.cursor = (list.cursor + 1).min(bottom),
-        KeyCode::PageUp => list.cursor = list.cursor.saturating_sub(10),
-        KeyCode::PageDown => list.cursor = (list.cursor + 10).min(bottom),
-        KeyCode::Home | KeyCode::Char('g') => list.cursor = 0,
-        KeyCode::End | KeyCode::Char('G') => list.cursor = bottom,
-        KeyCode::Enter => {
-            if let Some(entry) = shown.get(list.cursor).map(|&i| list.entries[i].clone()) {
-                return open(entry);
-            }
-        }
+    let shown = list.shown();
+    let step = crate::ui::sidebar_nav::key(&key, list.cursor, shown.len(), crate::ui::sidebar_nav::Letters::On);
+
+    match step {
+        Some(Move::Past(true)) => return enter_bar(list),
+        Some(Move::Row(i)) => list.cursor = i,
+        Some(Move::Open) => return open_at(list, &shown),
+        None if key.code == KeyCode::Enter => return open_at(list, &shown),
         _ => {}
     }
 
     Pick::None
+}
+
+fn enter_bar(list: &mut PrList) -> Pick {
+    list.bar.enter_from_below(&list.meta);
+    Pick::None
+}
+
+fn open_at(list: &PrList, shown: &[usize]) -> Pick {
+    shown
+        .get(list.cursor)
+        .map_or(Pick::None, |&i| open(list.entries[i].clone()))
 }
 
 /// The PR view reads GitHub: a GitLab merge request opens in the browser.

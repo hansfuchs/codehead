@@ -25,6 +25,16 @@ impl App {
 
         self.preview.hover = Some(at);
 
+        // a click off the thread list: its actions dropdown closes (the list sees only its own)
+        if matches!(event.kind, MouseEventKind::Down(_)) && !self.preview.regions.list.contains(at) {
+            self.thread_list.tlist.on_actions(at);
+        }
+
+        if crate::ui::context_menu::is_click(event) {
+            mouse_context(self, event, at);
+            return;
+        }
+
         // ctrl+click on a URL anywhere on screen: the browser
         if let Some(done) = mouse_overlays(self, event, at) {
             return done;
@@ -66,6 +76,31 @@ impl App {
         // a filter input in edit: its own mouse (cursor, selection + copy)
         mouse_lists(self, event, at, list, in_list, in_preview);
     }
+}
+
+/// A right click: on a thread card its actions (the cursor there), elsewhere the screen's
+/// context menu, as ctrl+.; an open one: a right click out of it opens it again there.
+fn mouse_context(app: &mut App, event: MouseEvent, at: Position) {
+    if let Some(ctx) = app.overlays.ctx.as_mut() {
+        let out = ctx.mouse(event);
+        let close = matches!(out, crate::ui::context_menu::Out::Close);
+
+        app.ctx_out(out);
+
+        if !close {
+            return;
+        }
+    }
+
+    if app.overlays.modal.is_some() || app.overlays.menu.is_some() {
+        return;
+    }
+
+    if mouse_thread_list(app, event, at, true) {
+        return;
+    }
+
+    app.open_ctx();
 }
 
 pub(super) fn mouse_navigation(app: &mut App, event: MouseEvent, at: Position, down: bool) -> bool {

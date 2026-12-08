@@ -435,14 +435,14 @@ fn threads_tab_marks_the_thread_in_view_and_sorts_by_section() {
         .map(|y| (0..90).map(|x| buffer[(x, y)].symbol().to_string()).collect::<String>() + "\n")
         .collect();
 
-    // the thread in view, the cursor on another card: its title and status rows on the accent,
-    // a dithered bar at their start
-    let accent = crate::ui::theme::pal().accent;
-    let on_accent = |y: u16| (0..90).filter(|&x| buffer[(x, y)].bg == accent).count() > 20;
-    let dithered = |y: u16| (0..90).any(|x| buffer[(x, y)].symbol() == "▒" && buffer[(x, y)].fg == accent);
+    // the cursor's card: its title and status rows on the accent; the thread in view: the
+    // accent's tint
+    let palette = crate::ui::theme::pal();
+    let tint = crate::ui::theme::tint(palette.accent, palette.surface0, 0.28);
+    let on = |y: u16, bg| (0..90).filter(|&x| buffer[(x, y)].bg == bg).count() > 20;
 
-    assert_eq!((0..34).filter(|&y| on_accent(y)).count(), 2, "{text}");
-    assert_eq!((0..34).filter(|&y| dithered(y)).count(), 2, "{text}");
+    assert_eq!((0..34).filter(|&y| on(y, palette.accent)).count(), 2, "{text}");
+    assert_eq!((0..34).filter(|&y| on(y, tint)).count(), 2, "{text}");
     assert!(
         text.contains("open 2") && text.contains("shipped 1") && text.contains("ctrl+."),
         "{text}"

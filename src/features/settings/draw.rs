@@ -73,17 +73,6 @@ impl Settings {
     /// The top line: the search (its key while closed), right of it the changed settings and
     /// the file of the open form.
     fn draw_top(&self, frame: &mut Frame, row: Rect) {
-        let left = match &self.search {
-            Some(search) => Line::from(vec![
-                Span::styled("search › ", theme::accent_bold()),
-                Span::styled(format!("{}▏", search.query), theme::text()),
-            ]),
-            None => Line::from(vec![
-                Span::styled("ctrl+f", theme::text()),
-                Span::styled(format!(" search settings{}", self.missing()), theme::muted()),
-            ]),
-        };
-
         let right = self.top_right(usize::from(row.width).saturating_sub(40));
         let taken = right.as_ref().map_or(0, |line| line.width() as u16 + GAP);
 
@@ -92,7 +81,16 @@ impl Settings {
             ..row
         };
 
-        frame.render_widget(Paragraph::new(left), room);
+        if let Some(search) = &self.search {
+            crate::ui::filter_row::draw_text(frame, room, &search.query, true, "", "");
+        } else {
+            let left = Line::from(vec![
+                Span::styled("ctrl+f", theme::text()),
+                Span::styled(format!(" search settings{}", self.missing()), theme::muted()),
+            ]);
+
+            frame.render_widget(Paragraph::new(left), room);
+        }
 
         if let Some(line) = right {
             frame.render_widget(Paragraph::new(line).alignment(Alignment::Right), row);

@@ -9,19 +9,7 @@ impl Menu {
 fn draw_message_search(menu: &mut Menu, frame: &mut Frame, body: Rect) {
     let input_row = Rect { height: 1, ..body };
 
-    frame.render_widget(
-        Paragraph::new(Span::styled("› ", theme::accent())),
-        Rect { width: 2, ..input_row },
-    );
-    menu.search_state.search.render(
-        frame,
-        Rect {
-            x: input_row.x + 2,
-            width: input_row.width.saturating_sub(2),
-            ..input_row
-        },
-        true,
-    );
+    crate::ui::filter_row::draw_input(frame, input_row, &mut menu.search_state.search, true, "", "");
     let list = Rect {
         y: body.y + 2,
         height: body.height.saturating_sub(2),

@@ -1,4 +1,6 @@
 use super::chat;
+use crate::ui::markdown::Row;
+use ratatui::text::Span;
 
 /// The top row of a stream of TOTAL rows, BACK rows scrolled back, HEIGHT rows high, as (item, row in
 /// the item). STARTS: the 1st row of each item.
@@ -26,18 +28,44 @@ pub(super) fn back_for_row(total: usize, row: usize, height: usize) -> usize {
     total.saturating_sub(row + height)
 }
 
-/// A stream row's text without the message bar on its left.
-/// The text columns of a stream row (chars, end exclusive): inside its box or right of its bar,
-/// trailing spaces off. None: a border row (`┌─ … ┐`, `└─ copy ─┘`).
-pub(super) fn content_cols(row: &str) -> Option<(usize, usize)> {
-    let chars: Vec<char> = row.chars().collect();
-    let trimmed = row.trim_start();
-
-    if trimmed.starts_with('┌') || trimmed.starts_with('└') {
+/// The text columns of a stream ROW (chars, end exclusive): inside its box (right of the box's
+/// 2 columns of padding) or right of its bar, trailing spaces off. None: a box's frame row (its
+/// time, its name, its copy button).
+pub(super) fn content_cols(row: &Row) -> Option<(usize, usize)> {
+    if row.frame {
         return None;
     }
 
+    let text: String = row.line.spans.iter().map(|span| span.content.as_ref()).collect();
+    let chars: Vec<char> = text.chars().collect();
     let bar = |character: char| "│┃▌┆".contains(character);
+    let blank = |span: &&Span| span.content.trim().is_empty();
+    let mut spans = row
+        .line
+        .spans
+        .iter()
+        .skip_while(|span| blank(span) && span.style.bg.is_none());
+
+    // a box row: its padding (blank, on the box's bg) on the left, its bg to its right end
+    let boxed = spans.next().is_some_and(|span| blank(&span) && span.style.bg.is_some())
+        && row.line.spans.last().is_some_and(|span| span.style.bg.is_some());
+
+    if boxed {
+        let pad: usize = row
+            .line
+            .spans
+            .iter()
+            .take_while(|span| blank(span) && span.style.bg.is_none())
+            .map(|span| span.content.chars().count())
+            .sum();
+        let start = (pad + 2).min(chars.len());
+        let end = chars
+            .iter()
+            .rposition(|character| !character.is_whitespace())
+            .map_or(start, |last| last + 1);
+
+        return Some((start, end.max(start)));
+    }
 
     let Some(first) = chars.iter().position(|character| !character.is_whitespace()) else {
         return Some((0, 0));

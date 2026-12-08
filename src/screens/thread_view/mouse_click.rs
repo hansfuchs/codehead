@@ -104,11 +104,13 @@ fn toggle_hit(view: &mut View, hit: Hit) {
     }
 }
 
-/// Section HIT changed its fold: the next draw has its new rows and scrolls to its 1st one.
+/// Section HIT changed its fold: the next draw has its new rows and scrolls to it.
 fn section_toggled(view: &mut View, hit: Hit) {
     let rows = view.stream.drawn.section_rows(hit).map_or(0, |(_, rows)| rows);
+    let height = usize::from(view.layout.stream_rect.height);
+    let top = view.stream.drawn.rows.len().saturating_sub(view.stream.back + height);
 
-    view.stream.to_section = Some((hit, rows));
+    view.stream.to_section = Some((hit, rows, Some(top)));
     view.stream.dirty = true;
 }
 

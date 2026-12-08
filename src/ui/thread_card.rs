@@ -65,9 +65,9 @@ pub(crate) fn draw_card(
     }
 
     let body = ratatui::layout::Rect {
-        x: area.x + 2,
+        x: area.x + look.inset,
         y: area.y + 1,
-        width: area.width.saturating_sub(3),
+        width: area.width.saturating_sub(look.inset + 1),
         height: area.height - 1,
     };
     let lines = card_lines(card, look, body.width as usize, tick);
@@ -83,15 +83,17 @@ pub(crate) fn draw_card(
         );
     }
 
-    if look.here {
-        here_fill(buf, area);
-    }
+    // the cursor's row: solid on the accent; the open thread's row: the same while the cursor
+    // is off the list, the accent's tint while the cursor is on another row
+    let rows = ratatui::layout::Rect {
+        y: area.y + 1,
+        height: area.height - 1,
+        ..area
+    };
 
-    // the row on the accent keeps its full width: there the bold title alone marks the cursor.
-    // The cursor on another row: the open row's bar dithered, the solid bar the cursor's.
     match (look.here, look.cursor) {
-        (true, Cursor::Elsewhere) => here_edge(buf, area),
-        (false, Cursor::On) => cursor_edge(buf, area),
+        (_, Cursor::On) | (true, Cursor::Off) => theme::highlight(buf, rows, theme::pal().accent),
+        (true, Cursor::Elsewhere) => theme::picked(buf, rows, None, false),
         _ => {}
     }
 }
@@ -151,17 +153,6 @@ fn mark_span(picked: bool) -> Span<'static> {
     }
 }
 
-/// The open thread's row: its rows (not the gap above) on the accent, the text on it readable.
-fn here_fill(buf: &mut ratatui::buffer::Buffer, area: ratatui::layout::Rect) {
-    let cells = (area.y + 1..area.bottom()).flat_map(|y| (area.x..area.right()).map(move |x| (x, y)));
-
-    for at in cells {
-        if let Some(cell) = buf.cell_mut(at) {
-            cell.set_bg(theme::pal().accent).set_fg(theme::pal().on_accent);
-        }
-    }
-}
-
 /// The title, and right of it `✎ unsent`: a message waits in the thread's prompt.
 fn title_line(card: &Card, width: usize, style: ratatui::style::Style) -> Line<'static> {
     let tag = "✎ unsent";
@@ -181,27 +172,6 @@ fn title_line(card: &Card, width: usize, style: ratatui::style::Style) -> Line<'
     ])
 }
 
-/// The cursor's row: its far left column on the accent (a solid bar).
-fn cursor_edge(buf: &mut ratatui::buffer::Buffer, area: ratatui::layout::Rect) {
-    for y in area.y + 1..area.bottom() {
-        if let Some(cell) = buf.cell_mut((area.x, y)) {
-            cell.set_symbol(" ").set_bg(theme::pal().accent);
-        }
-    }
-}
-
-/// The open thread's row (on the accent), the cursor on another row: its far left column
-/// dithered (`▒`: the accent on the row's ink), the cursor's solid bar as a pattern.
-fn here_edge(buf: &mut ratatui::buffer::Buffer, area: ratatui::layout::Rect) {
-    for y in area.y + 1..area.bottom() {
-        if let Some(cell) = buf.cell_mut((area.x, y)) {
-            cell.set_symbol("▒")
-                .set_fg(theme::pal().accent)
-                .set_bg(theme::pal().on_accent);
-        }
-    }
-}
-
 #[cfg(test)]
 #[path = "thread_card_tests.rs"]
 mod tests;
@@ -218,6 +188,8 @@ pub(crate) struct Look<'tags> {
     pub tags: &'tags [Span<'static>],
     /// The select mark left of the title (manage mode): picked or not. `None`: 0 mark.
     pub mark: Option<bool>,
+    /// Empty columns left of the text.
+    pub inset: u16,
 }
 
 /// Where the list's cursor is, seen from a row.

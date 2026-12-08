@@ -1,13 +1,13 @@
 use super::{
-    Attachment, Drawn, Line, Modifier, Row, Span, Style, UnicodeWidthChar, UnicodeWidthStr, attachments, clip_row,
-    clock, link_markers, markdown, memo, theme,
+    Attachment, Color, Drawn, Line, Modifier, Row, Span, Style, UnicodeWidthChar, UnicodeWidthStr, attachments,
+    clip_row, clock, link_markers, markdown, memo, theme,
 };
 use crate::ui::padding;
 
 /// The box of the owner's message BODY in a WIDTH wide stream: (box width, cols left of it).
-/// Content-sized (max. 3/4), wide enough for the STAMP (+ `to_note`) in its top border.
+/// Content-sized (max. an agent's box), wide enough for the STAMP (+ `to_note`) in its top border.
 fn owner_box(width: usize, body: &str, to_note: &str, stamp: &str) -> (usize, usize) {
-    let cap = (width * 3 / 4 + 1).min(width);
+    let cap = width.min(super::draw_bubbles::AGENT_WIDTH);
     let want = body
         .lines()
         .map(|line| line.replace('\t', "    ").width())
@@ -27,12 +27,14 @@ fn owner_box(width: usize, body: &str, to_note: &str, stamp: &str) -> (usize, us
     (bw, width - bw)
 }
 
-/// The left bar of an owner bubble LEFT cols in: the pad, then the border.
+/// The style of an owner bubble: its bg.
+fn owner_style() -> Style {
+    Style::default().bg(theme::pal().surface1)
+}
+
+/// The left bar of an owner bubble LEFT cols in: the pad, then the bubble's 2 columns of padding.
 fn owner_bar(left: usize) -> [Span<'static>; 2] {
-    [
-        Span::raw(padding::spaces(left)),
-        Span::styled("│ ", Style::default().fg(theme::pal().surface1)),
-    ]
+    [Span::raw(padding::spaces(left)), Span::styled("  ", owner_style())]
 }
 
 /// The markdown body of the owner's message TEXT as `owner_bubble` lays it out (`memo::warm_markdown`).
@@ -43,15 +45,15 @@ pub(super) fn owner_job<'text>(width: usize, text: &'text str, to_note: &str, ts
     (body, left + bw - 2, owner_bar(left).to_vec())
 }
 
-/// The owner's message TEXT as a bubble on the right of a W wide stream: content-sized (max. 3/4),
-/// the time (+ `TO_NOTE`) in its top border, attached files below it.
+/// The owner's message TEXT as a bubble on the right of a W wide stream: content-sized (max. an agent's box),
+/// the time (+ `TO_NOTE`) in its 1st row, a blank last row, attached files below it.
 pub(super) fn owner_bubble(drawn: &mut Drawn, width: usize, text: &str, to_note: &str, ts: u64) {
     let (body, files) = attachments(text);
     let body = body.trim_end();
     let stamp = clock(ts);
     let (bw, left) = owner_box(width, body, to_note, &stamp);
     let bar = owner_bar(left);
-    let border = Style::default().fg(theme::pal().surface1);
+    let border = owner_style();
     let pad = bar[0].clone();
 
     let lead = if to_note.is_empty() {
@@ -60,33 +62,19 @@ pub(super) fn owner_bubble(drawn: &mut Drawn, width: usize, text: &str, to_note:
         vec![Span::styled(to_note.to_string(), theme::muted())]
     };
 
-    let (top, _) = top_border(bw, border, lead, false, &stamp);
+    let top = head_row(bw, border, lead, &stamp);
+    let mut rows = vec![framed(Line::from([vec![pad.clone()], top.line.spans].concat()))];
 
-    drawn.rows.push(Row {
-        line: Line::from([vec![pad.clone()], top.line.spans].concat()),
-        ..Default::default()
-    });
+    // 0 blank row below the 1st row and above the last row
+    rows.extend(memo::markdown(body, left + bw - 2, &bar));
+    link_markers(&mut rows[1..], &files);
 
-    // 0 blank row below the top border, 1 above the bottom border
-    let mut rows = memo::markdown(body, left + bw - 2, &bar);
-
-    link_markers(&mut rows, &files);
-    rows.push(Row::plain(Line::from(bar.to_vec())));
-
-    finish_owner_bubble(
-        drawn,
-        width,
-        text,
-        &files,
-        OwnerBubbleLayout { bw, left, border, pad },
-        rows,
-    );
+    finish_owner_bubble(drawn, width, &files, OwnerBubbleLayout { bw, left, border, pad }, rows);
 }
 
 fn finish_owner_bubble(
     drawn: &mut Drawn,
     width: usize,
-    text: &str,
     files: &[Attachment],
     context: OwnerBubbleLayout,
     rows: Vec<Row>,
@@ -98,34 +86,15 @@ fn finish_owner_bubble(
 
         row.line
             .spans
-            .push(Span::raw(padding::spaces((left + bw - 1).saturating_sub(rw))));
-        row.line.spans.push(Span::styled("│", border));
+            .push(Span::styled(padding::spaces((left + bw).saturating_sub(rw)), border));
+        fill_bg(&mut row, border.bg, 1);
         drawn.rows.push(row);
     }
 
-    // the bottom border: a copy button on the right (the message as sent)
-    let button = " copy ";
-
-    if bw >= button.width() + 6 {
-        let fill = bw - 2 - button.width() - 2;
-        let at = (left + 1 + fill) as u16;
-
-        drawn.rows.push(Row {
-            line: Line::from(vec![
-                pad,
-                Span::styled(format!("└{}", "─".repeat(fill)), border),
-                Span::styled(button, theme::accent()),
-                Span::styled("──┘", border),
-            ]),
-            copies: vec![(at, at + button.width() as u16, text.trim_end().to_string())],
-            ..Default::default()
-        });
-    } else {
-        drawn.rows.push(Row::plain(Line::from(vec![
-            pad,
-            Span::styled(format!("└{}┘", "─".repeat(bw - 2)), border),
-        ])));
-    }
+    // the last row: blank, the box's bottom padding
+    drawn
+        .rows
+        .push(framed(Line::from(vec![pad, Span::styled(padding::spaces(bw), border)])));
 
     drawn.rows.extend(
         files
@@ -133,15 +102,17 @@ fn finish_owner_bubble(
             .map(|file| clip_row(file, file.name(), theme::muted(), width)),
     );
 }
-/// A divider in an agent's box: `├──────── 13:42 ─┤`, joined to both borders (the time where
-/// the top border has it). Full width W: the close adds 0 right border to it.
-pub(super) fn minute_divider(width: usize, border: Style, at: &str) -> Row {
-    let fill = width.saturating_sub(1 + at.width() + 2 + 2);
+/// A divider in an agent's box of width W: `──────── 13:42` in STYLE's rule color, the time where
+/// the box's 1st row has it.
+pub(super) fn minute_divider(width: usize, style: Style, at: &str) -> Row {
+    let fill = width.saturating_sub(2 + 2 + at.width() + 2);
 
-    Row::plain(Line::from(vec![
-        Span::styled(format!("├{}", "─".repeat(fill)), border),
-        Span::styled(format!(" {at} "), theme::muted()),
-        Span::styled("─┤", border),
+    framed(Line::from(vec![
+        Span::styled("  ", style),
+        Span::styled("─".repeat(fill), style),
+        Span::styled("  ", style),
+        Span::styled(at.to_string(), theme::muted()),
+        Span::styled("  ", style),
     ]))
 }
 /// The name of a sub-thread's end whose agent is unknown.
@@ -202,17 +173,66 @@ pub(super) fn kid_rows(title: &str, state: &str, text: &str, width: usize, bar: 
 
     rows
 }
-/// Top border of width W: `┌─ ` LEFT ` ─────── ` RIGHT ` ─┐`. Returns the row and the
-/// column after LEFT (where a wave goes).
-pub(super) fn top_border(width: usize, border: Style, left: Vec<Span<'static>>, wave: bool, right: &str) -> (Row, u16) {
-    edge(width, border, left, if wave { 3 } else { 0 }, right, ("┌─", "─┐"))
+/// The style of a box in COLOR: its bg (COLOR faint on the stream's bg), its rules (COLOR faint
+/// on the box's bg).
+pub(super) fn box_style(color: Color) -> Style {
+    let bg = theme::tint(color, theme::pal().base, 0.06);
+
+    Style::default().fg(theme::tint(color, bg, 0.18)).bg(bg)
 }
-/// Bottom border of width W: `└─ ` LEFT ` ───────┘` (an agent's name: in view at the end of a
-/// box taller than the view). Returns the row and the column after LEFT (where WAVE columns
-/// stay free for the agent's progress).
-pub(super) fn bottom_border(width: usize, border: Style, left: Vec<Span<'static>>, wave: usize) -> (Row, u16) {
-    edge(width, border, left, wave, "", ("└─", "─┘"))
+/// The box's bg on every span of ROW from SKIP on that has 0 bg of its own (code blocks keep
+/// theirs).
+pub(super) fn fill_bg(row: &mut Row, bg: Option<Color>, skip: usize) {
+    for span in row.line.spans.iter_mut().skip(skip) {
+        if span.style.bg.is_none() {
+            span.style.bg = bg;
+        }
+    }
 }
+/// The 1st row of a box of width W: LEFT (cut to fit), RIGHT (a time) 2 columns in from the
+/// right end.
+pub(super) fn head_row(width: usize, style: Style, left: Vec<Span<'static>>, right: &str) -> Row {
+    let rw = if right.is_empty() { 0 } else { right.width() + 1 };
+    let left = cut_spans(left, width.saturating_sub(2 + rw + 2).max(1));
+    let lw: usize = left.iter().map(|span| span.content.width()).sum();
+    let mut spans = vec![Span::styled("  ", style)];
+
+    spans.extend(left);
+    spans.push(Span::styled(
+        padding::spaces(width.saturating_sub(2 + lw + right.width() + 2)),
+        style,
+    ));
+
+    if rw > 0 {
+        spans.push(Span::styled(right.to_string(), theme::muted()));
+    }
+
+    spans.push(Span::styled("  ", style));
+
+    framed(Line::from(spans))
+}
+/// LINE as a box's frame row: 0 text a selection copies.
+fn framed(line: Line<'static>) -> Row {
+    Row {
+        line,
+        frame: true,
+        ..Default::default()
+    }
+}
+/// The last row of a box of width W: NAME (the agent's, cut to fit), WAVE free columns right of
+/// it (the agent's progress). Returns the row and the column of the wave.
+pub(super) fn name_row(width: usize, style: Style, name: Vec<Span<'static>>, wave: usize) -> (Row, u16) {
+    let room = if wave > 0 { wave + 2 } else { 0 };
+    let name = cut_spans(name, width.saturating_sub(2 + room + 2).max(1));
+    let used = 2 + name.iter().map(|span| span.content.width()).sum::<usize>();
+    let mut spans = vec![Span::styled("  ", style)];
+
+    spans.extend(name);
+    spans.push(Span::styled(padding::spaces(width.saturating_sub(used)), style));
+
+    (framed(Line::from(spans)), (used + 2) as u16)
+}
+
 /// LEFT cut to ROOM columns, its last char `…` when cut.
 pub(super) fn cut_spans(left: Vec<Span<'static>>, room: usize) -> Vec<Span<'static>> {
     if left.iter().map(|span| span.content.width()).sum::<usize>() <= room {
@@ -239,56 +259,6 @@ pub(super) fn cut_spans(left: Vec<Span<'static>>, room: usize) -> Vec<Span<'stat
     }
 
     out
-}
-/// A border of width W between the corners ENDS: LEFT (cut to fit), WAVE free columns, RIGHT.
-pub(super) fn edge(
-    width: usize,
-    border: Style,
-    left: Vec<Span<'static>>,
-    wave: usize,
-    right: &str,
-    ends: (&str, &str),
-) -> (Row, u16) {
-    let mut spans = vec![Span::styled(ends.0.to_string(), border)];
-    let rw = if right.is_empty() { 0 } else { right.width() + 2 };
-    let left = cut_spans(
-        left,
-        width
-            .saturating_sub(2 + 1 + if wave > 0 { wave + 1 } else { 0 } + 1 + rw + 2)
-            .max(1),
-    );
-    let lw: usize = left.iter().map(|span| span.content.width()).sum();
-    let mut used = 2;
-
-    if lw > 0 {
-        spans.push(Span::styled(" ", border));
-        spans.extend(left);
-        used += 1 + lw;
-    }
-
-    let wave_at = used + 1;
-
-    if wave > 0 {
-        spans.push(Span::raw(" ".repeat(wave + 1)));
-        used += wave + 1;
-    }
-
-    if lw > 0 && used < width {
-        spans.push(Span::styled(" ", border));
-        used += 1;
-    }
-
-    let fill = width.saturating_sub(used + rw + 2);
-
-    spans.push(Span::styled("─".repeat(fill), border));
-
-    if rw > 0 {
-        spans.push(Span::styled(format!(" {right} "), theme::muted()));
-    }
-
-    spans.push(Span::styled(ends.1.to_string(), border));
-
-    (Row::plain(Line::from(spans)), wave_at as u16)
 }
 
 pub(super) struct OwnerBubbleLayout {

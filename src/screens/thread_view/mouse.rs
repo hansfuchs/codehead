@@ -4,12 +4,25 @@ impl View {
         let at = Position::new(event.column, event.row);
         let click = matches!(event.kind, MouseEventKind::Down(MouseButton::Left));
 
+        if matches!(event.kind, MouseEventKind::Down(_)) && !self.layout.view_rect.contains(at) {
+            self.panes.changes.close_menus();
+            self.merge_state.merge.detail.close_menus();
+        }
+
+        if self.mouse_sidebar_actions(event, at) || self.mouse_context(event) {
+            return;
+        }
+
         if self.mouse_overlays(event) || self.mouse_cost_box(event, at, click) || self.mouse_checks(at, click) {
             return;
         }
 
         if self.mouse_activity(event) {
             return;
+        }
+
+        if click && !self.layout.input_rect.contains(at) {
+            self.close_prompt_dropdowns();
         }
 
         self.selection.hover = Some(at);
@@ -31,6 +44,19 @@ impl View {
 }
 
 impl View {
+    /// A click off the prompt's dropdowns (mentions, commands, shortcuts, paths): they close, as
+    /// with esc (the command menu: 1 esc per level, max. 8).
+    fn close_prompt_dropdowns(&mut self) {
+        let esc = super::KeyEvent::new(super::KeyCode::Esc, super::KeyModifiers::NONE);
+
+        let mut rounds = 0;
+
+        while rounds < 8 && self.prompt_dropdown() {
+            self.key_prompt_dropdown(esc);
+            rounds += 1;
+        }
+    }
+
     /// The tokens box: a click toggles compact ↔ expanded; the wheel scrolls the expanded box.
     fn mouse_cost_box(&mut self, event: MouseEvent, at: Position, click: bool) -> bool {
         if !self.cost_box.rect.contains(at) {

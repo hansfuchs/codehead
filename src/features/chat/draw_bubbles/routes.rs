@@ -1,7 +1,7 @@
 use super::{
     BubbleAgentContext, BubbleAnswerContent, BubbleAnswerLayout, BubbleNoteContext, BubbleRenderContext, Drawn, Item,
-    Modifier, Open, Span, Style, clock, color_of, draw_agent_bubble, draw_note_bubble, draw_settled_bubble, edits_row,
-    guard_rows, kid_rows, kid_tag, markdown, shell_rows, theme, top_border,
+    Modifier, Open, Span, Style, box_style, clock, color_of, draw_agent_bubble, draw_note_bubble, draw_settled_bubble,
+    edits_row, guard_rows, head_row, kid_rows, kid_tag, markdown, shell_rows, theme,
 };
 
 pub(super) fn render_bubble_settled(
@@ -63,12 +63,12 @@ pub(super) fn render_bubble_prompt(
     close(drawn, cur);
     gap(drawn);
     let color = color_of(context.colors, from);
-    let border = Style::default().fg(theme::desaturate(color, 0.4));
+    let border = box_style(color);
     let name = vec![
         Span::styled(from.clone(), Style::default().fg(color).add_modifier(Modifier::BOLD)),
         Span::styled(format!(" → {}", to.join(", ")), theme::muted()),
     ];
-    let (top, _) = top_border(context.width, border, Vec::new(), false, &clock(*ts));
+    let top = head_row(context.width, border, Vec::new(), &clock(*ts));
 
     *cur = Some(Open {
         start: drawn.rows.len(),
@@ -79,7 +79,7 @@ pub(super) fn render_bubble_prompt(
         wave: None,
     });
     drawn.rows.push(top);
-    let bar = [Span::styled("│ ", border)];
+    let bar = [Span::styled("  ", border)];
 
     drawn
         .rows
@@ -143,14 +143,14 @@ pub(super) fn render_bubble_kid(
     close(drawn, cur);
     gap(drawn);
     let color = color_of(context.colors, agent);
-    let border = Style::default().fg(theme::desaturate(color, 0.4));
+    let border = box_style(color);
     let mut name = vec![Span::styled(
         agent.clone(),
         Style::default().fg(color).add_modifier(Modifier::BOLD),
     )];
 
     name.extend(kid_tag(agent, state));
-    let (top, _) = top_border(context.width, border, Vec::new(), false, &clock(*ts));
+    let top = head_row(context.width, border, Vec::new(), &clock(*ts));
 
     *cur = Some(Open {
         start: drawn.rows.len(),
@@ -161,7 +161,7 @@ pub(super) fn render_bubble_kid(
         wave: None,
     });
     drawn.rows.push(top);
-    let bar = [Span::styled("│ ", border)];
+    let bar = [Span::styled("  ", border)];
 
     drawn.rows.extend(kid_rows(title, state, text, context.inner, &bar));
     close(drawn, cur);

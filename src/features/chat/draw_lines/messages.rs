@@ -137,41 +137,33 @@ pub(super) fn draw_owner_prompt(
     let box_w = inner + 4;
     let left = width.saturating_sub(box_w);
     let stamp = format!("{}{to_note} ", clock(ts));
-    let row_count = rows.len();
 
     for (i, row) in rows.into_iter().enumerate() {
         let pad = inner - padding::width(&row.line);
 
-        // left of the box: the time on the 1st row, a copy button on the last
+        // left of the box: the time on the 1st row
         let time = if i == 0 && stamp.width() < left {
             stamp.clone()
         } else {
             String::new()
         };
 
-        let copy = i + 1 == row_count && time.width() + 6 < left;
-        let used = time.width() + if copy { 5 } else { 0 };
         let mut spans = vec![
-            Span::raw(padding::spaces(left - used)),
+            Span::raw(padding::spaces(left - time.width())),
             Span::styled(time, theme::muted()),
         ];
-        let mut copies: Vec<(u16, u16, String)> = Vec::new();
-
-        if copy {
-            spans.push(Span::styled("copy ", theme::accent()));
-            copies.push(((left - 5) as u16, (left - 1) as u16, text.trim_end().to_string()));
-        }
 
         spans.push(Span::styled("  ", bg));
         spans.extend(row.line.spans);
         spans.push(Span::styled(padding::spaces(pad + 2), bg));
         let shift = (left + 2) as u16;
 
-        copies.extend(
-            row.copies
-                .into_iter()
-                .map(|(start, end, text)| (start + shift, end + shift, text)),
-        );
+        let copies = row
+            .copies
+            .into_iter()
+            .map(|(start, end, text)| (start + shift, end + shift, text))
+            .collect();
+
         drawn.rows.push(Row {
             wrap: row.wrap,
             line: Line::from(spans),
@@ -182,6 +174,7 @@ pub(super) fn draw_owner_prompt(
                 .collect(),
             copies,
             fold: row.fold,
+            frame: row.frame,
         });
     }
 

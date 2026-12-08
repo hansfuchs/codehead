@@ -229,23 +229,23 @@ pub(crate) fn effort(agent: &Agent, claude: &str) -> String {
     }
 }
 
+/// Empty columns between the sprite and the text rows (`side_rows` starts each row with them).
+const TEXT_GAP: u16 = 2;
+
 /// Look of 1 card.
 pub(crate) struct Look<'a> {
-    /// Cursor on it: a solid accent bar on its far left column (padded cards), name + sprite in
-    /// the agent color.
+    /// Cursor on it: the card on a tint of the agent color, name + sprite in the agent color.
     pub cur: bool,
-    /// Name + sprite in the agent color without the cursor (picked).
+    /// Picked: the card on a solid bg in the agent color (the 1 highlight of a card).
     pub lit: bool,
     /// The grid's cards (task screen, agents tab): 0 lines, an empty row above and below the
-    /// text, 2 columns left (the cursor's bar, a gap). False: the text fills the card (the `@`
-    /// dropdown, the new-thread sidebar).
+    /// text, 2 columns left. False: the text fills the card (the `@` dropdown, the new-thread
+    /// sidebar).
     pub pad: bool,
     /// The sprite's animation: working (picked in the new-thread sidebar), else idle.
     pub state: crate::domain::avatar::Status,
-    /// Right of the name: its mark (`◼ 2`, `default`).
+    /// Right of the name: its mark (the pick order `2`, `default`).
     pub title: Option<Span<'a>>,
-    /// Background of the whole card (dropdown: its bg, highlighted row: hover).
-    pub bg: Option<Color>,
 }
 
 /// Card of agent A in R: sprite left, ROWS right (the 1st: the name, bold, its mark right of
@@ -253,9 +253,6 @@ pub(crate) struct Look<'a> {
 pub(crate) fn draw(frame: &mut Frame, area: Rect, agent: &Agent, rows: &[String], look: Look) {
     let color = agents::color(agent.color.as_deref());
     let lit = look.cur || look.lit;
-    let base = look.bg.map_or(Style::default(), |bg| Style::default().bg(bg));
-
-    frame.render_widget(Paragraph::new("").style(base), area);
 
     let inner = if look.pad {
         Rect {
@@ -268,34 +265,50 @@ pub(crate) fn draw(frame: &mut Frame, area: Rect, agent: &Agent, rows: &[String]
         area
     };
 
-    let name_st = if lit {
+    // picked: 0 text in the agent color, `theme::highlight` would underline it on the solid bg
+    let name_st = if look.cur && !look.lit {
         Style::default().fg(color).add_modifier(Modifier::BOLD)
     } else {
         theme::bold()
     };
 
+    let title = look
+        .title
+        .map(|mark| if look.lit { mark.style(theme::bold()) } else { mark });
+
     let room = (inner.width as usize).saturating_sub(crate::ui::sprites::WIDTH + 2);
-    let side = side_rows(agent, rows, room, name_st, look.title);
+    let side = side_rows(agent, rows, room, name_st, title);
     let sprite = agents::sprite(agent).desynced(&agent.name);
 
     let ink = if lit { color } else { theme::pal().subtext0 };
     let lines: Vec<Line> = crate::ui::sprites::lines_as(&sprite, ink, look.state, side);
 
-    frame.render_widget(Paragraph::new(lines).style(base), inner);
+    frame.render_widget(Paragraph::new(lines), inner);
 
-    if look.cur && look.pad {
-        cursor_bar(
-            frame.buffer_mut(),
-            Rect {
-                x: area.x,
-                width: 1,
-                ..inner
-            },
-        );
+    // from the 1st text column: the sprite and the 2 columns right of it stay on the screen's bg
+    let text_start = (inner.x + crate::ui::sprites::WIDTH as u16 + TEXT_GAP).min(area.right());
+    let text_part = Rect {
+        x: text_start,
+        width: area.right() - text_start,
+        ..area
+    };
+
+    highlight(frame.buffer_mut(), text_part, color, (look.cur, look.lit));
+}
+
+/// The card's highlight in AREA: picked, a solid bg in COLOR (with the cursor: a lighter
+/// shade); the cursor alone, a tint of COLOR.
+fn highlight(buf: &mut ratatui::buffer::Buffer, area: Rect, color: Color, (cur, picked): (bool, bool)) {
+    match (cur, picked) {
+        (false, true) => theme::highlight(buf, area, color),
+        (true, true) => theme::highlight(buf, area, theme::tint(color, theme::pal().text, 0.75)),
+        (true, false) => theme::fill_over(buf, area, theme::tint(color, theme::pal().surface0, 0.3)),
+        (false, false) => {}
     }
 }
 
-/// The text right of the sprite: the name row (+ its mark, + the sandbox badge), the others muted.
+/// The text right of the sprite: the name row (+ its mark, + `⚠ unsandboxed` when off), the
+/// others muted. A sandboxed agent: 0 badge.
 fn side_rows(
     agent: &Agent,
     rows: &[String],
@@ -303,7 +316,7 @@ fn side_rows(
     name_st: Style,
     title: Option<Span<'_>>,
 ) -> Vec<Vec<Span<'static>>> {
-    let badge = crate::infra::sandbox::status(agent.unsandboxed);
+    let badge = crate::infra::sandbox::status(agent.unsandboxed).filter(|status| !status.on());
     let mark = title.map(|span| Span::styled(format!(" {}", span.content.trim()), span.style));
     let mark_w = mark.as_ref().map_or(0, |span| span.content.width());
 
@@ -333,18 +346,6 @@ fn side_rows(
             spans
         })
         .collect()
-}
-
-/// The cursor's column R: on the accent (a solid bar), as the thread cards'.
-pub(crate) fn cursor_bar(buf: &mut ratatui::buffer::Buffer, area: Rect) {
-    let clipped = area.intersection(buf.area);
-    let cells = (clipped.top()..clipped.bottom()).flat_map(|y| (clipped.left()..clipped.right()).map(move |x| (x, y)));
-
-    for at in cells {
-        if let Some(cell) = buf.cell_mut(at) {
-            cell.set_symbol(" ").set_bg(theme::pal().accent);
-        }
-    }
 }
 
 /// ROW (the name row, in its style) with the sandbox badge of STATUS at its end: `⛨ os`, or

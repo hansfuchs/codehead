@@ -222,6 +222,7 @@ fn push_row(state: &mut WrapState<'_>) {
         copies: std::mem::take(&mut state.copies),
         wrap: state.kind,
         fold: None,
+        frame: false,
     });
 }
 

@@ -393,8 +393,6 @@ fn code_bg() -> ratatui::style::Color {
 
 /// The panel shows from this many columns.
 const PANEL_MIN: u16 = 90;
-/// 2 right clicks within this time: the selection clears.
-const DOUBLE_CLICK: Duration = Duration::from_millis(400);
 
 /// The worktree line of each line of hunk H: added and context lines their own, a removed line
 /// the line it sat before.

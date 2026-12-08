@@ -301,7 +301,7 @@ fn f_filters_by_name_and_content_with_marks_esc_clears_enter_jumps() {
 
     let text = screen(&mut view, 100, 30);
 
-    assert!(text[1].contains(" f  fn t()"), "{}", text[1]);
+    assert!(text[1].contains("› fn t()"), "{}", text[1]);
     assert!(text.iter().any(|line| line.contains("1 files match")), "{text:#?}");
     assert!(
         text.iter().any(|line| line.contains("tests/a_test.rs")) && !text.iter().any(|line| line.contains("src/a.rs")),
@@ -359,7 +359,7 @@ fn f_filters_by_name_and_content_with_marks_esc_clears_enter_jumps() {
 }
 
 #[test]
-fn a_mouse_drag_selects_the_lines_it_passes() {
+fn a_click_moves_the_cursor_only_space_selects() {
     let mut view = view(parse(DIFF));
     let text = screen(&mut view, 100, 30);
     let (first, last) = (row_of(&text, "- let b = 2;"), row_of(&text, "+ let c = 4;"));
@@ -370,50 +370,28 @@ fn a_mouse_drag_selects_the_lines_it_passes() {
         modifiers: KeyModifiers::NONE,
     };
 
+    // a drag, a shift+click, a right click: 0 lines selected, only the cursor moves
     view.mouse(event(MouseEventKind::Down(MouseButton::Left), first));
-    view.mouse(event(MouseEventKind::Drag(MouseButton::Left), first + 1));
     view.mouse(event(MouseEventKind::Drag(MouseButton::Left), last));
     view.mouse(event(MouseEventKind::Up(MouseButton::Left), last));
-    let dragged = screen(&mut view, 100, 30);
-
-    assert!((first..=last).all(|y| dragged[y].starts_with('▌')), "{dragged:#?}");
-    assert!(dragged[last + 1].chars().nth(1) != Some('▌'), "{dragged:#?}");
-    assert_eq!(view.selection_state.sel["src/a.rs"].len(), 3);
-
-    // a click adds its line; a right click takes 1 out; 2 right clicks: 0 selection
-    view.mouse(event(MouseEventKind::Down(MouseButton::Left), last + 1));
-    view.mouse(event(MouseEventKind::Up(MouseButton::Left), last + 1));
-
-    assert_eq!(view.selection_state.sel["src/a.rs"].len(), 4);
-
-    view.mouse(event(MouseEventKind::Down(MouseButton::Right), first));
-    view.mouse(event(MouseEventKind::Up(MouseButton::Right), first));
-
-    assert_eq!(view.selection_state.sel["src/a.rs"].len(), 3);
-
-    view.mouse(event(MouseEventKind::Down(MouseButton::Right), last));
-
-    assert!(view.selection_state.sel.is_empty(), "a double right click clears");
-
-    // shift+click: the rows from the last click
-    view.mouse(event(MouseEventKind::Down(MouseButton::Left), first));
-    view.mouse(event(MouseEventKind::Up(MouseButton::Left), first));
     view.mouse(MouseEvent {
-        kind: MouseEventKind::Down(MouseButton::Left),
-        column: 20,
-        row: last as u16,
         modifiers: KeyModifiers::SHIFT,
+        ..event(MouseEventKind::Down(MouseButton::Left), last)
     });
+    let at_left = view.at;
 
-    assert_eq!(view.selection_state.sel["src/a.rs"].len(), 3);
-
-    // a right drag takes the rows it passes out
-    view.selection_state.right_at = None;
     view.mouse(event(MouseEventKind::Down(MouseButton::Right), first));
-    view.mouse(event(MouseEventKind::Drag(MouseButton::Right), last));
-    view.mouse(event(MouseEventKind::Up(MouseButton::Right), last));
+    let at_right = view.at;
+    let clicked = screen(&mut view, 100, 30);
 
-    assert!(view.selection_state.sel.is_empty());
+    assert!(view.selection_state.sel.is_empty(), "{clicked:#?}");
+    assert!(!clicked[first].starts_with('▌'), "{clicked:#?}");
+    assert_eq!(Some(at_left), view.row_at_y(last as u16));
+    assert_eq!(Some(at_right), view.row_at_y(first as u16));
+
+    view.key(KeyEvent::new(KeyCode::Char(' '), KeyModifiers::NONE));
+
+    assert_eq!(view.selection_state.sel["src/a.rs"].len(), 1);
 }
 
 /// v on a hunk: that hunk reviewed (✓ on its head), the file not yet; v on its last hunk: the

@@ -336,10 +336,7 @@ fn draw_card(frame: &mut Frame, entry: &Entry, columns: &Columns, rect: Rect, ba
     );
 
     let title = Line::from(vec![
-        Span::styled(
-            if opened { "▌" } else { " " },
-            if picked { base } else { theme::accent() },
-        ),
+        Span::raw(" "),
         Span::styled(format!("{mark} "), if picked { base } else { base.fg(color) }),
         Span::styled(
             padded(&item.title, width.saturating_sub(4)),
@@ -360,4 +357,9 @@ fn draw_card(frame: &mut Frame, entry: &Entry, columns: &Columns, rect: Rect, ba
     ]);
 
     frame.render_widget(Paragraph::new(vec![title, about]).style(base), rect);
+
+    // the open PR, the cursor on another: the accent's tint, as the open thread's card
+    if opened && !picked {
+        theme::picked(frame.buffer_mut(), rect, None, false);
+    }
 }

@@ -185,7 +185,7 @@ fn v_marks_reviewed_folds_and_a_changed_diff_shows_updated() {
     assert!(
         rows[head_row].trim_start_matches(['▌', ' ']).starts_with("☑")
             && !rows[head_row].contains('─')
-            && !rows[head_row + 1].starts_with(' '),
+            && rows[head_row + 1].trim_start_matches(['▌', ' ']).starts_with('☐'),
         "folded: 1 line: {rows:#?}"
     );
 

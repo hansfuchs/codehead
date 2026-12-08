@@ -173,3 +173,22 @@ fn a_pr_the_thread_view_opens_shows_in_the_list() {
     assert!(rows.contains("pull requests · 2"), "{rows}");
     assert!(rows.contains("Fix Y #13"), "{rows}");
 }
+
+#[test]
+fn the_tab_fills_the_list_and_the_prs_text_cap_and_all_columns_for_the_prs_changes() {
+    let mut tab = tab_with("me");
+
+    draw(&mut tab, 180);
+
+    // wide: the list (60) + 1 empty column + the text's cap (84) with 1 column left and right
+    assert_eq!(tab.width_cap(180), Some(147));
+
+    // 0 room for the sidebar: the PR alone
+    assert_eq!(tab.width_cap(120), Some(86));
+
+    let pr = tab.detail.current().cloned().unwrap();
+
+    tab.detail.tabs.entry(pr).or_default().sub = Sub::Changes;
+
+    assert_eq!(tab.width_cap(180), None, "a diff has 0 cap");
+}

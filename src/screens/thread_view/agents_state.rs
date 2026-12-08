@@ -5,8 +5,10 @@ pub(super) struct AgentState {
     pub(super) members: Vec<String>,
     pub(super) colors: chat::Colors,
     pub(super) names: Vec<(String, Color)>,
-    /// Agents of the roster: (name, harness), for the hints of the stream.
+    /// Agents of the roster: (name, usage key), for the limit fallbacks.
     pub(super) harness_of: Vec<(String, String)>,
+    /// Agents of the roster: (name, harness/model), for the stream's boxes and hints.
+    pub(super) models: Vec<(String, String)>,
     /// Per roster agent: sprite, effort label of its card (read on roster change, not per frame).
     pub(super) profiles: HashMap<String, (crate::domain::sprites::Sprite, String)>,
     /// Agents box order: members, the last @named first (members[0] stays the lead).
@@ -42,6 +44,7 @@ impl AgentState {
             colors: HashMap::new(),
             names: Vec::new(),
             harness_of: Vec::new(),
+            models: Vec::new(),
             profiles: HashMap::new(),
             order: Vec::new(),
             front: Vec::new(),

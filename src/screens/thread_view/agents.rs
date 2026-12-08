@@ -26,12 +26,18 @@ impl View {
             })
             .collect();
 
-        if colors != self.agents.colors || harness_of != self.agents.harness_of {
+        let models: Vec<(String, String)> = roster
+            .iter()
+            .map(|agent| (agent.name.clone(), agent.harness_model()))
+            .collect();
+
+        if colors != self.agents.colors || models != self.agents.models {
             self.stream.dirty = true;
         }
 
         self.agents.colors = colors;
         self.agents.harness_of = harness_of;
+        self.agents.models = models;
         self.agents.names = roster
             .iter()
             .map(|agent| (agent.name.clone(), crate::domain::agents::color(agent.color.as_deref())))

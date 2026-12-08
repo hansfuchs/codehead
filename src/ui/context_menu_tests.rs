@@ -111,3 +111,39 @@ fn beside_opens_right_of_the_panel_at_opens_above_its_row() {
 
     assert!(menu.area.y >= 2, "0 room above: below the row {:?}", menu.area);
 }
+
+#[test]
+fn a_menu_beside_a_panel_with_0_room_right_opens_above_or_below_its_row() {
+    let bounds = Rect::new(0, 0, 60, 40);
+    let panel = Rect::new(0, 0, 38, 40);
+
+    let near_top = place_menu(Place::Beside(panel, 5), bounds, 30, 10);
+    let near_bottom = place_menu(Place::Beside(panel, 30), bounds, 30, 10);
+    let wide = place_menu(Place::Beside(panel, 5), Rect::new(0, 0, 120, 40), 30, 10);
+
+    assert_eq!((near_top.y, near_top.x), (6, 0), "below row 5: {near_top:?}");
+    assert_eq!(near_bottom.bottom(), 30, "above row 30: {near_bottom:?}");
+    assert_eq!((wide.x, wide.y), (38, 5), "right of the panel: {wide:?}");
+}
+
+#[test]
+fn a_right_click_in_the_menu_keeps_it_out_of_it_closes() {
+    let mut menu = Menu::new("x", vec![Item::new("a", "", 0), Item::new("b", "", 1)]).expect("items");
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
+    let panel = Rect::new(0, 2, 30, 26);
+    let right_click = |column, row| MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Right),
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    };
+
+    term.draw(|frame| menu.render(frame, Place::Beside(panel, 10), frame.area()))
+        .unwrap();
+    let inside = menu.mouse(right_click(menu.area.x + 1, menu.area.y + 1));
+    let outside = menu.mouse(right_click(100, 1));
+
+    assert!(is_click(right_click(0, 0)));
+    assert_eq!(inside, Out::None);
+    assert_eq!(outside, Out::Close);
+}

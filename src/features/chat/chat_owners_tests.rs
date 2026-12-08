@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn owner_messages_have_a_copy_button_in_both_looks() {
+fn owner_messages_have_0_copy_button_in_both_looks() {
     let mut thread = Thread::default();
     let msg = "fix **the deploy**\nsecond line";
 
@@ -24,24 +24,10 @@ fn owner_messages_have_a_copy_button_in_both_looks() {
 
     for look in [Look::Bubbles, Look::Lines] {
         let drawn = draw(&thread, look, 70, &Colors::new(), &[], &fold, &Picker::default());
-        let row = drawn
-            .rows
-            .iter()
-            .find(|row| row.copies.iter().any(|copy| copy.2 == msg))
-            .unwrap_or_else(|| panic!("{look:?}: 0 copy button"));
-        let (start, end, _) = row.copies.iter().find(|copy| copy.2 == msg).unwrap().clone();
-        let cells: String = row.line.spans.iter().flat_map(|span| span.content.chars()).collect();
-        let hit: String = cells
-            .chars()
-            .skip(usize::from(start))
-            .take(usize::from(end - start))
-            .collect();
+        let dump = text(&drawn);
 
-        assert_eq!(
-            hit.trim(),
-            "copy",
-            "{look:?}: the copy range sits on the button: {cells:?}"
-        );
+        assert!(drawn.rows.iter().all(|row| row.copies.is_empty()), "{look:?}: {dump}");
+        assert!(!dump.contains("copy"), "{look:?}: {dump}");
     }
 }
 

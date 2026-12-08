@@ -166,7 +166,7 @@ fn selected_row(view: &View, r0: usize, c0: u16, r1: usize, c1: u16, out: &mut V
     let row = &view.stream.drawn.rows[row_index];
     let text: String = row.line.spans.iter().map(|span| span.content.as_ref()).collect();
 
-    let Some((start, end)) = content_cols(&text) else {
+    let Some((start, end)) = content_cols(row) else {
         return;
     };
 

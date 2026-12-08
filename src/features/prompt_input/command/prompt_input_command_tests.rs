@@ -499,14 +499,21 @@ fn assert_narrow_dropdowns(mut field: TextArea, mut command: Command) {
         "{all}"
     );
 
-    // 0 room above the prompt box: below it
+    // the prompt box at the top (more room below): right below the row of the `>`
     let input = Rect::new(0, 1, 100, 3);
 
     field.set_text(">");
     field.move_end();
     screen(&mut command, &mut field, 100, 30, input);
 
-    assert!(command.areas[0].y >= input.bottom(), "{:?}", command.areas);
+    let trigger = field.screen_pos(crate::ui::textarea::Pos { row: 0, col: 0 }).unwrap();
+
+    assert_eq!(
+        (command.areas[0].x, command.areas[0].y),
+        (trigger.x, trigger.y + 1),
+        "{:?}",
+        command.areas
+    );
 }
 
 #[test]

@@ -34,6 +34,10 @@ fn mouse_view(view: &mut View, event: MouseEvent) {
         return;
     }
 
+    if view.text_select_mouse(event) {
+        return;
+    }
+
     match event.kind {
         MouseEventKind::ScrollDown if view.preview.contains(at) => view.text_preview.scroll += 3,
         MouseEventKind::ScrollUp if view.preview.contains(at) => {

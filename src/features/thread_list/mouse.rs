@@ -4,6 +4,17 @@ impl ThreadList {
     pub(crate) fn mouse(&mut self, event: MouseEvent) -> Out {
         mouse_thread_list(self, event)
     }
+
+    /// AT on the open actions dropdown: true. Else the dropdown closes (a click off it).
+    pub(crate) fn on_actions(&mut self, at: Position) -> bool {
+        let hit = self.hit_regions.act_rows.iter().any(|(rect, _)| rect.contains(at));
+
+        if !hit {
+            self.job_state.actions = None;
+        }
+
+        hit
+    }
 }
 
 fn mouse_thread_list(state: &mut ThreadList, event: MouseEvent) -> Out {
@@ -30,6 +41,7 @@ fn mouse_thread_list(state: &mut ThreadList, event: MouseEvent) -> Out {
 
     match event.kind {
         MouseEventKind::Down(MouseButton::Left) => click_thread_list(state, at),
+        MouseEventKind::Down(MouseButton::Right) => context_click(state, at),
         MouseEventKind::ScrollDown if state.view.cards() && state.list.contains(at) => {
             state.cursor = (state.cursor + 1).min(state.visible().len().saturating_sub(1));
             Out::None
@@ -95,6 +107,22 @@ fn click_thread_list(state: &mut ThreadList, at: Position) -> Out {
     }
 
     state.cursor = row;
+
+    Out::None
+}
+
+/// A right click on a card: the cursor there, its actions open (as ctrl+.); elsewhere: 0.
+fn context_click(state: &mut ThreadList, at: Position) -> Out {
+    state.job_state.pending = None;
+
+    let Some(&(_, row)) = state.hit_regions.rows.iter().find(|(rect, _)| rect.contains(at)) else {
+        state.job_state.actions = None;
+        return Out::None;
+    };
+
+    state.focus = Focus::List;
+    state.cursor = row;
+    state.job_state.actions = (!state.acts().is_empty()).then_some(0);
 
     Out::None
 }

@@ -29,6 +29,11 @@ pub(crate) fn is_key(key: &KeyEvent) -> bool {
     }
 }
 
+/// The context menu click: the right button (the host focuses the thing under it first).
+pub(crate) fn is_click(event: MouseEvent) -> bool {
+    matches!(event.kind, MouseEventKind::Down(MouseButton::Right))
+}
+
 /// 1 row: LABEL, its key in the menu (HINT, mostly the key outside it too, may be empty), ACT. A row
 /// of a later SECTION sits under a rule; `ship/git`: the subheading `ship` (a rule alone between
 /// 2 groups of 1 subheading). STATE: the row's state right of it (in
@@ -98,7 +103,7 @@ pub(crate) fn key(character: char) -> Act {
 pub(crate) enum Place {
     /// Above the row ANCHOR (below it when there is more room there).
     At(Rect),
-    /// Right of PARENT (a side panel), its top at row Y; 0 room right: over the right edge.
+    /// Right of PARENT (a side panel), its top at row Y; 0 room right: above / below row Y.
     Beside(Rect, u16),
 }
 
@@ -251,6 +256,8 @@ impl<A: Clone> Menu<A> {
                 None if self.area.contains(at) => Out::None,
                 None => Out::Close,
             },
+            MouseEventKind::Down(MouseButton::Right) if self.area.contains(at) => Out::None,
+            MouseEventKind::Down(MouseButton::Right) => Out::Close,
             MouseEventKind::ScrollUp => {
                 self.cur = self.cur.saturating_sub(1);
                 Out::None
@@ -357,13 +364,13 @@ fn menu_area<A>(menu: &Menu<A>, place: Place, bounds: Rect, line_count: usize) -
 }
 fn place_menu(place: Place, bounds: Rect, width: u16, want: u16) -> Rect {
     match place {
-        Place::Beside(parent, y) => {
-            let x = if parent.right() + width <= bounds.right() {
-                parent.right()
-            } else {
-                bounds.right().saturating_sub(width)
-            };
+        Place::Beside(parent, y) if parent.right() + width > bounds.right() => {
+            let row = Rect { y, height: 1, ..parent };
 
+            place_menu(Place::At(row), bounds, width, want)
+        }
+        Place::Beside(parent, y) => {
+            let x = parent.right();
             let y = y.min(bounds.bottom().saturating_sub(want)).max(bounds.y);
 
             Rect {
@@ -390,6 +397,7 @@ fn place_menu(place: Place, bounds: Rect, width: u16, want: u16) -> Rect {
         }
     }
 }
+
 fn draw_frame(frame: &mut Frame, area: Rect, title: &str) -> Rect {
     frame.render_widget(Clear, area);
     frame.render_widget(

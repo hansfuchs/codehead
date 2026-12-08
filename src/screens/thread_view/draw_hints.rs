@@ -42,7 +42,7 @@ fn shell_mode_spans(view: &mut View, to: &mut Vec<Span<'static>>) {
     let shell_style = Style::default().fg(theme::shell());
 
     *to = vec![
-        Span::styled("  ! shell mode", shell_style.add_modifier(Modifier::BOLD)),
+        Span::styled(" ! shell mode", shell_style.add_modifier(Modifier::BOLD)),
         Span::styled(" · in ", theme::muted()),
     ];
 
@@ -52,7 +52,7 @@ fn shell_mode_spans(view: &mut View, to: &mut Vec<Span<'static>>) {
 }
 
 fn chat_mode_spans(view: &mut View, to: &mut Vec<Span<'static>>, width: usize) {
-    to.push(Span::raw("  "));
+    to.push(Span::raw(" "));
 
     if view.shell_state.shell_running > 0 {
         to.push(Span::styled(

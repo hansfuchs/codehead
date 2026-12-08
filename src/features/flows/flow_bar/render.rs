@@ -81,13 +81,7 @@ fn draw_switch_choices(frame: &mut Frame<'_>, focus: bool, inner: Rect, slug: &s
 fn draw_flow_picker(frame: &mut Frame<'_>, focus: bool, inner: Rect, query: &str, bar: &mut FlowBar) {
     let head = Rect { height: 1, ..inner };
 
-    frame.render_widget(
-        Paragraph::new(Line::from(vec![
-            Span::styled("flow: ", theme::muted()),
-            Span::styled(format!("{query}▏"), theme::text()),
-        ])),
-        head,
-    );
+    crate::ui::filter_row::draw_text(frame, head, query, true, "", "");
     let list = Rect {
         y: inner.y + 2,
         height: inner.height.saturating_sub(2),

@@ -8,8 +8,9 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, Mous
 use ratatui::layout::{Position, Rect};
 
 use super::draw::load_cached_pull_request;
-use super::merge_tab::{PICKER_HINTS, SIDE_MIN, Side, side_rects};
+use super::merge_tab::{PICKER_HINTS, SIDE_MIN, SIDE_WIDTH, Side, side_rects};
 use super::pr_list::{Pick, PrList};
+use super::views::Sub;
 use super::{Act, Merge};
 use crate::infra::gh::{Item, Pr, PrRef};
 use crate::ui::theme;
@@ -171,6 +172,26 @@ impl ThreadTab {
 
             self.list.reveal(&pr);
         }
+    }
+
+    /// The columns the tab fills of ROOM: the list as a sidebar (wide) + the PR's text at its
+    /// cap. The host gives the columns right of them to the chat. None: the tab fills ROOM (0
+    /// PRs, the PR's changes, the list in the PR's place).
+    pub(crate) fn width_cap(&self, room: u16) -> Option<u16> {
+        let diff = self.detail.tab_ref().is_some_and(|tab| tab.sub == Sub::Changes);
+
+        if self.detail.prs.is_empty() || diff {
+            return None;
+        }
+
+        // the text's cap, 1 empty column left and right of it
+        let text = super::overview::MAX_WIDTH as u16 + 2;
+
+        if room >= SIDE_MIN {
+            return Some(SIDE_WIDTH + 1 + text);
+        }
+
+        (!self.listing || self.detail.prs.len() < 2).then_some(text)
     }
 
     /// FOCUSED: the tab has the keys (else the prompt).

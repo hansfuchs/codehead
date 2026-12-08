@@ -82,3 +82,38 @@ fn an_account_is_a_group_of_its_own_and_matches_its_name() {
     assert_eq!(all, vec![("claude".into(), vec![0]), ("claude@work".into(), vec![1])]);
     assert_eq!(filtered, vec![("claude@work".into(), vec![1])]);
 }
+
+/// Picked, the cursor elsewhere: the solid bg starts at the 1st text column, 0 underline in it.
+#[test]
+fn a_picked_card_is_solid_from_the_1st_text_column_with_0_underline() {
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+
+    let amon = agent("amon", "claude");
+    let color = agents::color(None);
+    let rows = ["amon".to_string(), "claude".to_string()];
+    let area = Rect::new(0, 0, 30, crate::ui::sprites::HEIGHT as u16);
+    let mut terminal = Terminal::new(TestBackend::new(30, area.height)).unwrap();
+
+    terminal
+        .draw(|frame| {
+            let look = Look {
+                cur: false,
+                lit: true,
+                pad: false,
+                state: crate::domain::avatar::Status::Idle,
+                title: Some(Span::styled("2", theme::fg(color))),
+            };
+
+            draw(frame, area, &amon, &rows, look);
+        })
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    let text_start = crate::ui::sprites::WIDTH as u16 + TEXT_GAP;
+
+    assert_eq!(buf[(text_start, 0)].symbol(), "a");
+    assert!((0..text_start).all(|x| buf[(x, 0)].bg != color));
+    assert!((text_start..area.width).all(|x| buf[(x, 0)].bg == color));
+    assert!((0..area.width).all(|x| !buf[(x, 0)].modifier.contains(Modifier::UNDERLINED)));
+}

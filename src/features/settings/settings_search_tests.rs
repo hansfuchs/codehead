@@ -126,7 +126,7 @@ fn the_results_show_1_per_row_with_section_and_key() {
     let rows = screen(&mut settings, 110, 30);
     let access = &rows[usize::from(row_of(&rows, "sandbox_access"))];
 
-    assert!(rows[0].contains("search › san"));
+    assert!(rows[0].contains("› san"));
     assert!(access.contains("access") && access.contains("sandbox "));
     assert!(
         rows.iter()

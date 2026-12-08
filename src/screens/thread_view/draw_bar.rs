@@ -20,7 +20,7 @@ impl View {
 
         self.bar_panes(top, &mut x, &mut spans);
 
-        spans.push(Span::styled("│ ", theme::line()));
+        // 0 divider line: the empty column after the last view parts the views from the title
         let used: usize = spans
             .iter()
             .map(|span| unicode_width::UnicodeWidthStr::width(span.content.as_ref()))
@@ -100,8 +100,9 @@ impl View {
         };
         *x += home_w + 1;
         spans.push(Span::styled(home, theme::muted()));
-        spans.push(Span::styled("│ ", theme::line()));
-        *x += 2;
+
+        // 0 divider line: 1 empty column parts home from the views
+        spans.push(Span::raw(" "));
     }
     pub(super) fn bar_panes(&mut self, top: Rect, x: &mut u16, spans: &mut Vec<Span<'static>>) {
         for pane in Pane::ALL {

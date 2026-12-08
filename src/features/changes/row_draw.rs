@@ -396,8 +396,21 @@ fn head_line(i: usize, file: &FileDiff, width: usize, view: &View) -> Line<'stat
         None => Span::raw(""),
     };
 
-    // 0 rule: the head's own bg sets the file apart, a bar marks the file of the cursor
-    let open = if border == theme::accent() { "▌ " } else { "  " };
+    // 0 rule: the head's own bg sets the file apart, a bar marks the file of the cursor; on the
+    // cursor row 0 bar: the highlight would underline it
+    let on_cursor = !view.scm.focus
+        && view
+            .layout
+            .rows
+            .get(view.at)
+            .is_some_and(|row| row.file == i && row.body == Body::Head);
+
+    let open = if border == theme::accent() && !on_cursor {
+        "▌"
+    } else {
+        " "
+    };
+
     let mut head = vec![Span::styled(open, border), mark, stage];
     let fitted = crate::ui::thread_card::fit(&name, room);
 

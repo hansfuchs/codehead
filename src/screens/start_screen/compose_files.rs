@@ -122,8 +122,13 @@ impl App {
             return false;
         }
 
-        if let Some(view) = self.compose.attachments.as_mut() {
+        let toast = self.compose.attachments.as_mut().and_then(|view| {
             view.mouse(event);
+            view.take_toast()
+        });
+
+        if let Some(toast) = toast {
+            self.toast(toast, false);
         }
 
         true

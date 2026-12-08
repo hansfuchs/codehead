@@ -75,13 +75,31 @@ fn key_view(view: &mut View, key: KeyEvent) -> Act {
     list_key(view, key, armed, page)
 }
 
+/// The sidebar keys on the list. True: KEY was 1 of them.
+fn cursor_key(view: &mut View, key: &KeyEvent) -> bool {
+    use crate::ui::sidebar_nav::{Letters, Move};
+
+    match crate::ui::sidebar_nav::key(key, view.at, view.visible.len(), Letters::On) {
+        Some(Move::Row(i)) => {
+            view.at = i;
+            view.text_preview.scroll = 0;
+        }
+        Some(Move::Past(_)) => {}
+        _ => return false,
+    }
+
+    true
+}
+
 fn list_key(view: &mut View, key: KeyEvent, armed: Option<std::time::Instant>, page: usize) -> Act {
+    if cursor_key(view, &key) {
+        return Act::None;
+    }
+
     match key.code {
-        KeyCode::Down | KeyCode::Char('j') => view.step(1),
-        KeyCode::Up | KeyCode::Char('k') => view.step(-1),
-        KeyCode::PageDown | KeyCode::Char(' ') => view.text_preview.scroll += page,
-        KeyCode::PageUp => view.text_preview.scroll = view.text_preview.scroll.saturating_sub(page),
-        KeyCode::Char('g') | KeyCode::Home => view.text_preview.scroll = 0,
+        // space / b: the preview 1 page down / up, as in a pager
+        KeyCode::Char(' ') => view.text_preview.scroll += page,
+        KeyCode::Char('b') => view.text_preview.scroll = view.text_preview.scroll.saturating_sub(page),
         // e: the file in the IDE, as on every screen
         KeyCode::Char('e') => return view.cur().map_or(Act::None, |entry| Act::Open(entry.path.clone())),
         // ⏎: the path into the prompt (a reference for the next message); y: the path copied

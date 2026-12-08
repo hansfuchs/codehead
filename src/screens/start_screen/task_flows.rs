@@ -372,13 +372,29 @@ fn flow_menu_items(app: &mut App, fi: usize) -> Vec<dropdown::Row> {
     items
 }
 
+/// The row the flow dropdown of AGENT opens under: its card in the agents grid; a card in the
+/// sidebar: the row above the card, right of the sidebar (the dropdown's top at the card).
 fn flow_menu_anchor(app: &mut App, agent: &String) -> Rect {
-    app.preview
+    let named = |i: &usize| app.agent_list.agents.get(*i).is_some_and(|card| card.name == *agent);
+    let grid = app.preview.regions.menu_rows.iter().find(|(_, i)| named(i));
+
+    if let Some((rect, _)) = grid {
+        return *rect;
+    }
+
+    let sidebar = &app.compose.sidebar;
+
+    sidebar
         .regions
-        .menu_rows
+        .agents
         .iter()
-        .find(|(_, i)| app.agent_list.agents.get(*i).is_some_and(|card| card.name == *agent))
-        .map_or(Rect::default(), |(rect, _)| *rect)
+        .find(|(_, i)| named(i))
+        .map_or(Rect::default(), |(card, _)| Rect {
+            x: sidebar.rect.right(),
+            y: card.y.saturating_sub(1),
+            width: 1,
+            height: 1,
+        })
 }
 
 fn draw_flow_steps(app: &mut App, frame: &mut Frame<'_>, menu: &FlowMenuDraw) {

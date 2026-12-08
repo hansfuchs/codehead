@@ -24,11 +24,17 @@ pub(crate) fn hover(buf: &mut Buffer, area: Rect) {
 /// The cursor row R of a list: on the accent (the text `on_accent`), as the menu rows. Accent
 /// text in it (filter marks): underlined, else it would vanish.
 pub(crate) fn cursor_row(buf: &mut Buffer, area: Rect) {
+    highlight(buf, area, pal().accent);
+}
+
+/// The 1 highlight of a row or a card R: a solid bg in COLOR (an agent's color, else the
+/// accent), its text `on_accent`. Text in COLOR: underlined + bold, else it would vanish.
+pub(crate) fn highlight(buf: &mut Buffer, area: Rect, color: Color) {
     let clipped = area.intersection(buf.area);
 
     for y in clipped.top()..clipped.bottom() {
         for x in clipped.left()..clipped.right() {
-            cursor_row_cell(buf, x, y);
+            highlight_cell(buf, x, y, color);
         }
     }
 }
@@ -50,10 +56,6 @@ pub(crate) fn line() -> Style {
 /// Text in COLOR (a role): `fg(pal().error())`.
 pub(crate) fn fg(color: Color) -> Style {
     Style::default().fg(color)
-}
-/// A pane's border: the accent when it has the focus, else the line.
-pub(crate) fn border(focused: bool) -> Style {
-    if focused { accent() } else { line() }
 }
 pub(crate) fn accent() -> Style {
     Style::default().fg(pal().accent)
@@ -98,6 +100,17 @@ pub(crate) fn fill(buf: &mut Buffer, area: Rect, color: Color) {
     for y in clipped.top()..clipped.bottom() {
         for x in clipped.left()..clipped.right() {
             fill_cell(buf, x, y, color);
+        }
+    }
+}
+
+/// COLOR as the bg of every cell in AREA, a bg of its own or not.
+pub(crate) fn fill_over(buf: &mut Buffer, area: Rect, color: Color) {
+    let clipped = area.intersection(buf.area);
+
+    for y in clipped.top()..clipped.bottom() {
+        for x in clipped.left()..clipped.right() {
+            buf[(x, y)].set_bg(color);
         }
     }
 }
@@ -272,14 +285,14 @@ fn hover_cell(buf: &mut Buffer, x: u16, y: u16) {
     }
 }
 
-fn cursor_row_cell(buf: &mut Buffer, x: u16, y: u16) {
+fn highlight_cell(buf: &mut Buffer, x: u16, y: u16, color: Color) {
     if let Some(cell) = buf.cell_mut((x, y)) {
-        if cell.fg == pal().accent {
+        if cell.fg == color {
             cell.modifier
                 .insert(ratatui::style::Modifier::UNDERLINED | ratatui::style::Modifier::BOLD);
         }
 
-        cell.set_bg(pal().accent).set_fg(pal().on_accent);
+        cell.set_bg(color).set_fg(pal().on_accent);
     }
 }
 

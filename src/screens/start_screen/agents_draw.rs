@@ -169,7 +169,6 @@ impl App {
             pad: true,
             state: crate::domain::avatar::Status::Idle,
             title,
-            bg: None,
         };
 
         crate::ui::cards::draw(frame, area, agent, &self.agent_card_text(agent), look);

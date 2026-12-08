@@ -53,33 +53,26 @@ impl App {
         [agent.name.clone(), tech, effort]
     }
 
-    /// Agent card: sprite left, text right, 0 lines. Picked: name + sprite in the agent color,
-    /// ◼ (+ order) right of the name. Cursor: the accent bar on its far left.
+    /// Agent card: sprite left, text right, 0 lines. Picked: a solid bg in the agent color, the
+    /// order right of the name (2+ picks). Cursor: a tint of the agent color.
     pub(super) fn draw_card(&self, frame: &mut Frame, area: Rect, agent: &Agent, cur: bool) {
         let color = agents::color(agent.color.as_deref());
         let order = self.compose.picks.iter().position(|pick| *pick == agent.name);
 
-        let mark = match order {
-            Some(index) if self.compose.picks.len() > 1 => format!(" ◼ {} ", index + 1),
-            Some(_) => " ◼ ".to_string(),
-            None => " ◻ ".to_string(),
+        let title = match order {
+            Some(index) if self.compose.picks.len() > 1 => Some(Span::styled(
+                format!(" {} ", index + 1),
+                Style::default().fg(color).add_modifier(Modifier::BOLD),
+            )),
+            _ => None,
         };
 
-        let title = Span::styled(
-            mark,
-            if order.is_some() {
-                Style::default().fg(color).add_modifier(Modifier::BOLD)
-            } else {
-                theme::muted()
-            },
-        );
         let look = crate::ui::cards::Look {
             cur,
             lit: order.is_some(),
             pad: true,
             state: crate::domain::avatar::Status::Idle,
-            title: Some(title),
-            bg: None,
+            title,
         };
 
         crate::ui::cards::draw(frame, area, agent, &self.task_card_text(agent), look);

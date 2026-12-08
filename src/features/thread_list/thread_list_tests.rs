@@ -502,3 +502,33 @@ fn archive_of_unmerged_commits_asks_a_2nd_time() {
 
     let _ = crate::engine::store::delete(&thread.id);
 }
+
+/// A right click on a card: the cursor there, its actions open (as ctrl+.); 0 card: 0 actions.
+#[test]
+fn a_right_click_on_a_card_opens_its_actions() {
+    let mut list = ThreadList::new(
+        Mode::Switch,
+        None,
+        None,
+        vec![card("first", |_| {}), card("second", |_| {})],
+    );
+    let right_click = |column, row| MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Right),
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    };
+
+    screen(&mut list, 80, 30);
+    let (rect, row) = *list.hit_regions.rows.last().expect("a card");
+
+    list.mouse(right_click(rect.x + 1, rect.y));
+    let text = screen(&mut list, 80, 30);
+
+    assert_eq!(list.cursor, row);
+    assert!(list.job_state.actions.is_some() && text.contains("actions"), "{text}");
+
+    list.mouse(right_click(79, 29));
+
+    assert!(list.job_state.actions.is_none());
+}

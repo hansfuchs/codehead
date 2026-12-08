@@ -4,13 +4,14 @@
 //! the header took above the prompt go to the chat. Smaller screens: 0 sidebar, the header.
 
 use super::{
-    Exit, Frame, KeyCode, KeyEvent, Line, MouseEvent, Paragraph, Position, Rect, Span, View, header_rows, theme,
+    Exit, Frame, KeyCode, KeyEvent, Line, MouseEvent, MouseEventKind, Paragraph, Position, Rect, Region, Span, View,
+    header_rows, theme,
 };
 use crate::features::thread_list::{self, ThreadList};
 use crate::ui::thread_card::Card as ThreadCard;
 
-/// Columns of the sidebar (the divider right of it not incl.).
-const WIDTH: u16 = 52;
+/// Columns of the sidebar: as the merge and files views' sidebars.
+const WIDTH: u16 = crate::ui::sidebar::WIDTH;
 /// Rows of an agent card + the gap below it.
 const CARD_ROWS: u16 = crate::ui::sprites::HEIGHT as u16 + 1;
 /// The agents + tokens take max. this share of the sidebar's rows (the threads: the rest).
@@ -79,7 +80,10 @@ impl View {
         // 1 empty row under the box's rows
         let compact =
             (header_rows(harnesses, members) - 1).max(crate::features::cost::box_rows(harnesses, members) + 1);
-        let expanded = self.expanded_cost_rows(rect.width - 4).map(|rows| rows + 1);
+
+        // expanded: 1 empty row over the box's rows too, as the compact box has
+        let expanded = self.expanded_cost_rows(rect.width - 4).map(|rows| rows + 2);
+        let pad = u16::from(expanded.is_some());
         let cards = 2 + self.agents.order.len() as u16 * CARD_ROWS + 1;
         let share = rect.height * AGENTS_SHARE.0 / AGENTS_SHARE.1;
 
@@ -104,22 +108,22 @@ impl View {
         self.draw_threads(frame, threads);
         let cost = Rect {
             x: rect.x + 2,
-            y: agents.bottom().saturating_sub(cost_rows),
+            y: agents.bottom().saturating_sub(cost_rows) + pad,
             width: rect.width - 4,
-            height: cost_rows - 1,
+            height: cost_rows.saturating_sub(1 + pad),
         };
 
         self.draw_agent_cards(
             frame,
             Rect {
-                height: cost.y.saturating_sub(1 + agents.y),
+                height: cost.y.saturating_sub(1 + pad + agents.y),
                 ..agents
             },
         );
         draw_title(
             frame,
             Rect {
-                y: cost.y - 1,
+                y: cost.y - 1 - pad,
                 ..agents
             },
             "tokens",
@@ -155,6 +159,7 @@ impl View {
             .get_or_insert_with(|| ThreadList::new(thread_list::Mode::Switch, Some(id), None, Vec::new()));
 
         list.roster = roster;
+        list.cards_at = thread_list::CardsAt::Flush;
         list.poll(true);
         list.draw(frame, sidebar.list_rect, tick);
     }
@@ -234,6 +239,55 @@ impl View {
 
         let out = list.mouse(event);
 
+        self.mouse_exit = self.sidebar_out(out);
+
+        true
+    }
+
+    /// The thread actions dropdown, right of the sidebar: a left click on it runs the action; a
+    /// click off it closes it. True: the click was the dropdown's.
+    pub(super) fn mouse_sidebar_actions(&mut self, event: MouseEvent, at: Position) -> bool {
+        if !matches!(event.kind, MouseEventKind::Down(_)) {
+            return false;
+        }
+
+        let Some(list) = self.sidebar.list.as_mut() else {
+            return false;
+        };
+
+        if !list.on_actions(at) {
+            return false;
+        }
+
+        if crate::ui::context_menu::is_click(event) {
+            return true;
+        }
+
+        let out = list.mouse(event);
+
+        self.mouse_exit = self.sidebar_out(out);
+
+        true
+    }
+
+    /// A right click on the thread list: the list takes the keys, the card's actions open.
+    pub(super) fn context_sidebar(&mut self, event: MouseEvent, at: Position) -> bool {
+        if !self.sidebar.rect.contains(at) {
+            return false;
+        }
+
+        let Some(list) = self
+            .sidebar
+            .list
+            .as_mut()
+            .filter(|_| self.sidebar.list_rect.contains(at))
+        else {
+            return true;
+        };
+
+        let out = list.mouse(event);
+
+        self.set_region(Region::Threads);
         self.mouse_exit = self.sidebar_out(out);
 
         true

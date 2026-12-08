@@ -81,21 +81,13 @@ fn draw_title(frame: &mut Frame, area: Rect, title: &str, focused: bool) {
 
 /// The filter row: the typed text (the focused field: a cursor after it), else a muted hint.
 fn draw_filter(frame: &mut Frame, area: Rect, filter: &str, focused: bool) {
-    let icon = if focused { theme::accent() } else { theme::muted() };
+    let row = Rect {
+        x: area.x + 1,
+        width: area.width.saturating_sub(1),
+        ..area
+    };
 
-    let mut spans = vec![Span::styled(" / ", icon)];
-
-    if filter.is_empty() && !focused {
-        spans.push(Span::styled("filter", theme::muted()));
-    } else {
-        spans.push(Span::raw(filter.to_string()));
-    }
-
-    if focused {
-        spans.push(Span::styled("▏", theme::accent()));
-    }
-
-    frame.render_widget(Paragraph::new(Line::from(spans)), area);
+    crate::ui::filter_row::draw_text(frame, row, filter, focused, "filter", "");
 }
 
 /// 1 row per shown device: ◉ the one the thread runs on; the cursor row of the focused field.
@@ -149,8 +141,9 @@ fn device_line(device: &crate::domain::devices::Device, picked: bool) -> Line<'s
     Line::from(spans)
 }
 
-/// The shown agents as cards: sprite left, name (◼ + pick order), harness · model, effort,
-/// flow. The cursor (focused field): hover bg, an accent bar left. Scroll: the cursor in view.
+/// The shown agents as cards: sprite left, name (+ pick order), harness · model, effort, flow.
+/// Picked: a solid bg in the agent color; the cursor (focused field): its tint. Scroll: the
+/// cursor in view.
 fn draw_agent_cards(app: &mut App, frame: &mut Frame, area: Rect, focused: bool) {
     app.compose.sidebar.regions.agents.clear();
 
@@ -209,9 +202,8 @@ fn draw_agent_card(app: &App, frame: &mut Frame, rect: Rect, i: usize, cur: bool
 
     // the pick order matters with 2+ picks: the 1st starts the thread, the others join
     let mark = match order {
-        Some(index) if app.compose.picks.len() > 1 => Some(format!("◼ {}", index + 1)),
-        Some(_) => Some("◼".to_string()),
-        None => None,
+        Some(index) if app.compose.picks.len() > 1 => Some((index + 1).to_string()),
+        _ => None,
     };
 
     let color = agents::color(agent.color.as_deref());
@@ -226,20 +218,7 @@ fn draw_agent_card(app: &App, frame: &mut Frame, rect: Rect, i: usize, cur: bool
             crate::domain::avatar::Status::Idle
         },
         title: mark.map(|mark| Span::styled(mark, Style::default().fg(color).add_modifier(Modifier::BOLD))),
-        bg: None,
     };
 
     crate::ui::cards::draw(frame, rect, agent, &app.task_card_text(agent), look);
-
-    // as the thread cards: the cursor's solid accent bar left of the card
-    if cur {
-        crate::ui::cards::cursor_bar(
-            frame.buffer_mut(),
-            Rect {
-                x: rect.x - 1,
-                width: 1,
-                ..rect
-            },
-        );
-    }
 }

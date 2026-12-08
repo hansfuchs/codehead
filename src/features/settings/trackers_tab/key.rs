@@ -113,8 +113,8 @@ impl TrackersTab {
 fn secret_key(secret: &mut String, key: KeyEvent) {
     match key.code {
         KeyCode::Char(char) if !key.modifiers.contains(KeyModifiers::CONTROL) => secret.push(char),
-        KeyCode::Backspace => {
-            secret.pop();
+        KeyCode::Backspace | KeyCode::Char('u' | 'w') => {
+            crate::ui::textarea::delete_key(secret, &key);
         }
         _ => {}
     }

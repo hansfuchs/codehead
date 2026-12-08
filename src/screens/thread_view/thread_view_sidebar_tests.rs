@@ -98,30 +98,31 @@ fn a_wide_chat_view_has_the_sidebar_and_0_header() {
     assert!(threads < agents && agents < tokens, "{rows:#?}");
 
     // the threads as the menu's: the filter, the tabs, the cards, the count of hidden cards
-    assert!(rows[threads + 1].contains("› filter threads"), "{rows:#?}");
     assert!(
-        rows[threads + 5].contains("status") && rows[threads + 5].contains("shipped"),
+        rows[threads + 1].contains("› filter threads") && rows[threads + 2].starts_with(" repo"),
         "{rows:#?}"
     );
-    assert!(rows[threads + 5].contains("0↑ · 5↓"), "{rows:#?}");
+    assert!(
+        rows[threads + 5].contains("status") && rows[threads + 5].contains("0↑ · 4↓"),
+        "{rows:#?}"
+    );
 
-    // rows, not cards: 1 empty row between 2 threads, 0 rule, 0 side borders
-    // 1 empty row inside the list's top, then the 1st row's gap
+    // rows, not cards: 1 empty row between 2 threads, 0 rule, 0 side borders; 1 empty row below
+    // the tabs; the titles in the column of the tab labels
     assert!(
-        rows[threads + 6].chars().take(52).all(|symbol| symbol == ' ')
-            && rows[threads + 7].chars().take(52).all(|symbol| symbol == ' '),
+        rows[threads + 6].chars().take(60).all(|symbol| symbol == ' '),
         "{rows:#?}"
     );
     assert!(
-        rows[threads + 10].chars().take(52).all(|symbol| symbol == ' ') && !rows[threads + 8].contains('│'),
+        rows[threads + 9].chars().take(60).all(|symbol| symbol == ' ') && !rows[threads + 7].contains('│'),
         "{rows:#?}"
     );
     assert!(
-        rows[threads + 8].contains("title 0") && rows[threads + 11].contains("title 1"),
+        rows[threads + 7].starts_with(" title 0") && rows[threads + 10].starts_with(" title 1"),
         "{rows:#?}"
     );
     assert!(
-        rows[agents + 1].chars().take(52).all(|symbol| symbol == ' '),
+        rows[agents + 1].chars().take(60).all(|symbol| symbol == ' '),
         "1 empty row below the agents title: {rows:#?}"
     );
 
@@ -129,12 +130,12 @@ fn a_wide_chat_view_has_the_sidebar_and_0_header() {
     let (ada, zed) = (row_of(&rows, "ada"), row_of(&rows, "zed"));
 
     assert!(agents < ada && ada < zed && zed < tokens, "{rows:#?}");
-    assert_eq!(rows[5].chars().nth(52), Some(' '), "{}", rows[5]);
+    assert_eq!(rows[5].chars().nth(60), Some(' '), "{}", rows[5]);
     assert_eq!(view.agents.slots.borrow().len(), 2);
 
     // the chat right of the sidebar, down to the prompt (0 header rows)
-    assert_eq!(view.layout.stream_rect.x, 53);
-    assert_eq!(view.layout.input_rect.x, 55);
+    assert_eq!(view.layout.stream_rect.x, 61);
+    assert_eq!(view.layout.input_rect.x, 62);
     assert!(
         view.layout.stream_rect.bottom() + 3 >= view.layout.input_rect.y,
         "{:?} {:?}",
@@ -289,7 +290,7 @@ fn a_click_on_a_check_opens_its_run_in_the_chat() {
     assert_eq!(view.find_to, Some(view.thread.checks[0].item));
     assert_eq!(
         view.stream.to_section,
-        Some((chat::Hit::Run(view.thread.checks[0].key), 0)),
+        Some((chat::Hit::Run(view.thread.checks[0].key), 0, None)),
         "the scroll of an opened section"
     );
 }
@@ -337,12 +338,12 @@ fn the_checks_box_is_as_high_as_the_prompt_box_and_opens_upwards() {
 
     let rows = screen(&mut view, 120, 40);
     let bubble = view.layout.input_rect;
-    let top = row_of(&rows, "┌ checks ");
+    let top = row_of(&rows, " checks   ");
 
     // a box of 7 rows next to the prompt box of 7 rows: 4 checks, the rest as a count
     assert_eq!(
         bubble.height, 5,
-        "the prompt: min. 5 text rows, its borders around them"
+        "the prompt: min. 5 text rows, its title row above them"
     );
     assert_eq!(top + 1, usize::from(bubble.y), "{rows:#?}");
     assert!(rows[top].contains("7 ✗"), "{rows:#?}");
@@ -354,26 +355,26 @@ fn the_checks_box_is_as_high_as_the_prompt_box_and_opens_upwards() {
         rows[top + 5].contains("+ 3 ✗") && rows[top + 5].contains("more"),
         "{rows:#?}"
     );
-    assert!(rows[top + 6].contains('└') && rows[top + 6].contains('▴'), "{rows:#?}");
+    assert!(rows[top + 6].contains('▴'), "{rows:#?}");
 
     // a click on the `more` row: every check, its result below it
     let column = rows[top + 5].chars().position(|symbol| symbol == '+').unwrap() as u16;
 
     click(&mut view, column, top + 5);
     let rows = screen(&mut view, 120, 40);
-    let open_top = row_of(&rows, "┌ checks ");
+    let open_top = row_of(&rows, " checks   ");
 
     assert_eq!(open_top + 15, top + 6, "{rows:#?}");
     assert!(rows[open_top + 9].contains("✗ just tidy"), "{rows:#?}");
     assert!(
-        rows.iter().filter(|row| row.contains("│   1 error")).count() == 7,
+        rows.iter().filter(|row| row.contains("   1 error")).count() == 7,
         "{rows:#?}"
     );
 
     view.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
     let rows = screen(&mut view, 120, 40);
 
-    assert_eq!(row_of(&rows, "┌ checks "), top, "esc: the box of 7 rows again");
+    assert_eq!(row_of(&rows, " checks   "), top, "esc: the box of 7 rows again");
 }
 
 #[test]
@@ -392,8 +393,8 @@ fn every_part_of_the_screen_has_a_solid_background() {
     assert_eq!(bg(10, 20), theme::section());
     assert_eq!(bg(100, 20), theme::pal().base);
 
-    // the prompt: 0 bg of its own
-    assert_eq!(bg(input.x, input.y), theme::pal().base);
+    // the prompt: a section, its bg the section bg
+    assert_eq!(bg(input.x, input.y), theme::section());
 
     // the wide merge view: the chat column right of it on the section bg
     view.set_pane(Pane::Merge);
@@ -417,12 +418,12 @@ fn a_short_screen_gives_the_rows_of_the_prompt_and_the_chat_to_the_view() {
     for pane in [Pane::Changes, Pane::Merge, Pane::Files] {
         view.set_pane(pane);
         let rows = screen(&mut view, 120, 40);
-        let top = row_of(&rows, "┌ checks ");
+        let top = row_of(&rows, " checks   ");
 
         assert_eq!(view.layout.input_rect.height, 1, "{pane:?}: {rows:#?}");
         assert_eq!(top + 1, usize::from(view.layout.input_rect.y), "{rows:#?}");
         assert!(
-            rows[top + 1].contains("✗ cargo test") && rows[top + 2].contains('└'),
+            rows[top + 1].contains("✗ cargo test") && rows[top + 2].contains('▴'),
             "{rows:#?}"
         );
     }
@@ -477,7 +478,7 @@ fn the_tokens_box_of_the_sidebar_grows_in_its_section_on_a_click() {
     let (compact, list) = (view.cost_box.rect, view.sidebar.list_rect());
 
     assert_eq!(compact.bottom(), 84, "{compact:?}");
-    assert!(rows[84].chars().take(52).all(|cell| cell == ' '), "{}", rows[84]);
+    assert!(rows[84].chars().take(60).all(|cell| cell == ' '), "{}", rows[84]);
 
     view.cost_box.expanded = true;
 

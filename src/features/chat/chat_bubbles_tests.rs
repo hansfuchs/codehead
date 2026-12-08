@@ -58,19 +58,18 @@ fn assert_owner_bubble(mut thread: Thread) {
     let dump = text(&drawn);
     let rows: Vec<&str> = dump.lines().collect();
 
-    // the owner's bubble: right, the time in its top border, the file name below it
-    let top = rows
-        .iter()
-        .position(|row| row.trim_start().starts_with("┌") && row.contains("─┐"))
-        .unwrap();
+    // the owner's bubble: right, the time in its 1st row, the file name below it
+    let cells = drawn_rows(&drawn);
+    let stamp = clock(1_000_000);
+    let top = rows.iter().position(|row| row.trim() == stamp).unwrap();
+    let body = rows.iter().position(|row| row.ends_with("  fix it")).unwrap();
 
     assert!(
-        rows[top].starts_with(' ') && rows[top].ends_with("─┐") && rows[top].contains(&clock(1_000_000)),
+        cells[top].starts_with(' ') && cells[top].ends_with(&format!("{stamp}  ")) && cells[top].width() == 50,
         "{dump}"
     );
     assert!(
-        rows.iter()
-            .any(|row| row.ends_with("│ fix it   │") || (row.contains("│ fix it") && row.ends_with('│'))),
+        cells[body].width() == 50 && in_box(&drawn, body) && body == top + 1,
         "{dump}"
     );
     assert_agent_box(thread, &drawn, &dump, &rows);
@@ -79,37 +78,34 @@ fn assert_owner_bubble(mut thread: Thread) {
 fn assert_agent_box(mut thread: Thread, drawn: &Drawn, dump: &str, rows: &[&str]) {
     assert!(rows.iter().any(|row| row.ends_with("📎 a.png")), "{dump}");
 
-    // the agent's turn: 1 box, its time in the top border, its name in the bottom border (in
-    // view at the end of a box taller than the view), the run on 2 rows, the text inside
-    let bottom = rows.iter().position(|row| row.starts_with("└─ ada")).unwrap();
+    // the agent's turn: 1 box, its time in the 1st row, its name at its end with 1 blank row
+    // below it (in view at the end of a box taller than the view), the run on 2 rows, the text
+    let cells = drawn_rows(drawn);
+    let bottom = rows.iter().position(|row| *row == "  ada").unwrap();
 
-    assert_eq!(rows[bottom].chars().count(), 50, "{dump}");
-    assert_eq!(bottom, rows.len() - 1, "{dump}");
+    assert_eq!(cells[bottom].width(), 50, "{dump}");
+    assert_eq!(bottom, rows.len() - 2, "{dump}");
+    assert!(rows[bottom + 1].is_empty() && in_box(drawn, bottom + 1), "{dump}");
 
-    let top = rows.iter().rposition(|row| row.starts_with('┌')).unwrap();
+    let top = rows.iter().rposition(|row| row.trim() == clock(1_000_000)).unwrap();
 
     assert!(
-        !rows[top].contains("ada") && rows[top].contains(&clock(1_000_000)) && rows[top].chars().count() == 50,
+        cells[top].width() == 50 && (top..=bottom + 1).all(|i| in_box(drawn, i)),
         "{dump}"
     );
+
+    let list = rows.iter().position(|row| row.starts_with("  ▸ List files")).unwrap();
+
+    assert!(cells[list].width() == 50, "{dump}");
+    assert!(rows.iter().any(|row| row.starts_with("    1 call · 0.0s")), "{dump}");
     assert!(
-        rows.iter()
-            .any(|row| row.starts_with("│ ▸ List files") && row.ends_with('│')),
-        "{dump}"
-    );
-    assert!(rows.iter().any(|row| row.starts_with("│   1 call · 0.0s")), "{dump}");
-    assert!(
-        rows.iter().any(|row| row.starts_with("│ ※ SUMMARY"))
-            && rows.iter().any(|row| row.starts_with("│ DONE. it works.")),
-        "{dump}"
-    );
-    assert!(
-        rows.last().unwrap().starts_with("└") && rows.last().unwrap().ends_with('┘'),
+        rows.iter().any(|row| row.starts_with("  ※ SUMMARY"))
+            && rows.iter().any(|row| row.starts_with("  DONE. it works.")),
         "{dump}"
     );
     assert!(widest(drawn) <= 50);
 
-    // at work: 1 wave in its bottom border, after the name
+    // at work: 1 wave in its name row, after the name
     assert_eq!(drawn.waves.len(), 1);
     assert_eq!(drawn.waves[0].col, 7, "{dump}");
     assert_eq!(drawn.waves[0].row, bottom);
@@ -145,20 +141,16 @@ fn assert_answered_question(mut thread: Thread) {
         &Picker::default(),
     ));
     let rows: Vec<&str> = dump.lines().collect();
-    let asked = rows
-        .iter()
-        .position(|row| row.starts_with("└─ ada asked"))
-        .expect(&dump);
+    let asked = rows.iter().position(|row| *row == "  ada asked").expect(&dump);
 
     assert!(
-        rows[asked - 2].starts_with("│ color?") && rows[asked - 3].starts_with('┌'),
+        rows[asked - 2] == "  color?" && rows[asked - 3].trim() == clock(1_000_000),
         "{dump}"
     );
     assert!(
         rows[asked + 1..]
             .iter()
-            .any(|row| row.trim_end().ends_with("│ red    │")
-                || (row.contains("│ red") && row.ends_with('│') && row.starts_with(' '))),
+            .any(|row| row.starts_with(' ') && row.trim_start() == "red"),
         "{dump}"
     );
 
@@ -200,13 +192,10 @@ fn assert_declined_ask(mut thread: Thread) {
     ));
 
     // ada still at work, 0 output since: 0 empty box below the declined ask
-    let tail: Vec<&str> = dump.lines().rev().take(8).collect();
+    let tail: Vec<&str> = dump.lines().rev().skip(1).take(8).collect();
 
-    assert!(
-        tail.iter().any(|row| row.starts_with("│ denied")) && tail[0].starts_with('└'),
-        "{dump}"
-    );
-    assert!(tail[0].starts_with("└─ ada asked to run"), "{dump}");
+    assert!(tail.iter().any(|row| row.starts_with("  denied")), "{dump}");
+    assert_eq!(tail[0], "  ada asked to run", "{dump}");
 }
 
 #[test]
@@ -248,8 +237,8 @@ fn answers_to_several_questions_show_as_numbered_lists() {
     ));
     let rows: Vec<&str> = dump.lines().collect();
 
-    assert!(rows.iter().any(|row| row.starts_with("│ 1. color?")), "{dump}");
-    assert!(rows.iter().any(|row| row.starts_with("│ 2. sizes?")), "{dump}");
+    assert!(rows.iter().any(|row| row.starts_with("  1. color?")), "{dump}");
+    assert!(rows.iter().any(|row| row.starts_with("  2. sizes?")), "{dump}");
     assert!(rows.iter().any(|row| row.contains("1. Color: red")), "{dump}");
     assert!(
         rows.iter()
@@ -295,11 +284,12 @@ fn agent_boxes_stop_at_120_columns_owner_bubbles_stay_right() {
         &Picker::default(),
     );
     let dump = text(&drawn);
+    let cells = drawn_rows(&drawn);
 
-    let owner = dump.lines().find(|row| row.contains("│ go")).unwrap();
+    let owner = cells.iter().find(|row| row.trim_end().ends_with("  go")).unwrap();
     let agent: Vec<&str> = dump.lines().filter(|row| row.contains("word")).collect();
 
-    assert!(owner.trim_end().width() == 200, "{dump}");
+    assert!(owner.width() == 200, "{dump}");
     assert!(
         !agent.is_empty() && agent.iter().all(|row| row.trim_end().width() <= 120),
         "{dump}"

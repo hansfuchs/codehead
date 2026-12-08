@@ -4,7 +4,7 @@
 //! or left of its parent.
 
 use ratatui::Frame;
-use ratatui::layout::Rect;
+use ratatui::layout::{Position, Rect};
 use ratatui::style::Modifier;
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
@@ -162,22 +162,36 @@ pub(crate) fn section_rule(frame: &mut Frame, area: Rect, y: u16, label: &str, a
     }
 }
 
-/// The side of AVOID (the prompt box) a dropdown for column X takes inside BOUNDS: above it when
-/// that side has `up_rows` rows or more room than below. (above, the room on that side, the anchor).
-pub(crate) fn beside(bounds: Rect, avoid: Rect, x: u16, up_rows: u16) -> (bool, Rect, Rect) {
+/// The place of a dropdown for the trigger at AT (a cell of AVOID, the prompt box) inside BOUNDS:
+/// right below the trigger's row when ROWS rows fit there and the side above AVOID has less room
+/// (the rows of the box below the trigger go under the dropdown). Else a side of AVOID: above it
+/// when that side has ROWS rows or more room than below. (above, the room there, the anchor).
+pub(crate) fn beside(bounds: Rect, avoid: Rect, at: Position, rows: u16) -> (bool, Rect, Rect) {
+    let under_y = (at.y + 1).clamp(bounds.y, bounds.bottom());
+    let under = Rect {
+        y: under_y,
+        height: bounds.bottom() - under_y,
+        ..bounds
+    };
+
     let above = Rect {
         height: avoid.y.saturating_sub(bounds.y).min(bounds.height),
         ..bounds
     };
+
+    if under.height >= rows.max(above.height) {
+        return (false, under, Rect::new(at.x, at.y, 1, 1));
+    }
+
     let below_y = avoid.bottom().clamp(bounds.y, bounds.bottom());
     let below = Rect {
         y: below_y,
         height: bounds.bottom() - below_y,
         ..bounds
     };
-    let up = above.height >= up_rows || above.height >= below.height;
+    let up = above.height >= rows || above.height >= below.height;
     let anchor_y = if up { avoid.y } else { avoid.bottom().saturating_sub(1) };
-    let anchor = Rect::new(x, anchor_y, 1, 1);
+    let anchor = Rect::new(at.x, anchor_y, 1, 1);
 
     (up, if up { above } else { below }, anchor)
 }

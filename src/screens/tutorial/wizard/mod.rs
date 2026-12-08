@@ -114,16 +114,7 @@ fn edit(text: &mut String, key: &KeyEvent) -> bool {
     let alt = key.modifiers.contains(KeyModifiers::ALT);
 
     match key.code {
-        KeyCode::Char('u') if ctrl => text.clear(),
-        KeyCode::Backspace if alt => {
-            let end = text.trim_end().len();
-            let cut = text[..end].rfind([' ', '/']).map_or(0, |i| i + 1);
-
-            text.truncate(cut);
-        }
-        KeyCode::Backspace => {
-            text.pop();
-        }
+        KeyCode::Backspace | KeyCode::Char('u' | 'w') if crate::ui::textarea::delete_key(text, key) => {}
         KeyCode::Char(typed) if !ctrl && !alt => text.push(typed),
         _ => return false,
     }

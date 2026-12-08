@@ -1,8 +1,8 @@
 use super::super::kinds;
 use super::{
-    Call, Color, Drawn, Fold, HashMap, Hit, Item, Line, Modifier, Open, Row, Span, Style, Thoughts, Thread,
-    call_summary, clock, color_of, markdown, memo, minute_divider, owner_bubble, run_lines, run_secs, run_thought_rows,
-    sub_rows, theme, thought_count, thought_rows, tool_label, top_border,
+    Call, Color, Drawn, Fold, HashMap, Hit, Item, Line, Modifier, Open, Row, Span, Style, Thoughts, Thread, box_style,
+    call_summary, clock, color_of, head_row, markdown, memo, minute_divider, owner_bubble, run_lines, run_secs,
+    run_thought_rows, sub_rows, theme, thought_count, thought_rows, tool_label,
 };
 use std::fmt::Write as FormatWrite;
 
@@ -34,7 +34,7 @@ pub(super) fn draw_settled_bubble(
     close(drawn, cur);
     gap(drawn);
     let border = open_answer_box(drawn, cur, width, colors, agent, permission, asked);
-    let bar = [Span::styled("│ ", border)];
+    let bar = [Span::styled("  ", border)];
 
     drawn.rows.extend(markdown::plain(question, inner, theme::bold(), &bar));
 
@@ -280,9 +280,9 @@ pub(super) struct BubbleRunContext<'render> {
     pub(super) bar: &'render [Span<'static>; 1],
 }
 
-/// The border of AGENT's bubble: its color, faded.
+/// The style of AGENT's box: its bg and rules in the agent's color.
 pub(super) fn agent_border(colors: &HashMap<String, Color>, agent: &str) -> Style {
-    Style::default().fg(theme::desaturate(color_of(colors, agent), 0.4))
+    box_style(color_of(colors, agent))
 }
 
 fn prepare_agent_bubble(
@@ -294,20 +294,26 @@ fn prepare_agent_bubble(
 ) -> Style {
     let color = color_of(context.colors, agent);
     let border = agent_border(context.colors, agent);
-    let bar = [Span::styled("│ ", border)];
+    let bar = [Span::styled("  ", border)];
 
     if context.cur.as_ref().and_then(|open| open.agent.as_deref()) != Some(agent) {
         close(context.drawn, context.cur);
         gap(context.drawn);
 
         let busy = at_work_to_the_end(context, agent);
-        let name = vec![Span::styled(
+        let mut name = vec![Span::styled(
             agent.to_owned(),
             Style::default().fg(color).add_modifier(Modifier::BOLD),
         )];
 
+        // its harness and model: `claude/opus`
+        if let Some((_, harness)) = context.roster.iter().find(|(name, _)| name == agent) {
+            name.push(Span::raw("  "));
+            name.push(Span::styled(harness.clone(), theme::muted()));
+        }
+
         // the box's time: its 1st item's (a later minute: a divider with its time)
-        let (top, _) = top_border(context.width, border, Vec::new(), false, &clock(ts));
+        let top = head_row(context.width, border, Vec::new(), &clock(ts));
 
         *context.cur = Some(Open {
             start: context.drawn.rows.len(),
@@ -321,7 +327,7 @@ fn prepare_agent_bubble(
     } else if let Some(open) = context.cur.as_mut()
         && open.minute != clock(ts)
     {
-        // a new minute in the same box: blank, `── 13:42`, blank (the item's own)
+        // a new minute in the same box: blank, `──── 13:42`, blank (the item's own)
         open.minute = clock(ts);
         context.drawn.rows.push(Row::plain(Line::from(bar.to_vec())));
         context
@@ -349,7 +355,7 @@ fn at_work_to_the_end(context: &BubbleAgentContext<'_>, agent: &str) -> bool {
 }
 
 fn draw_agent_content(context: &mut BubbleAgentContext<'_>, item: &Item, agent: &String, border: Style) {
-    let bar = [Span::styled("│ ", border)];
+    let bar = [Span::styled("  ", border)];
 
     match item {
         Item::Text {
@@ -418,7 +424,7 @@ fn open_answer_box(
     asked: u64,
 ) -> Style {
     let color = color_of(colors, agent);
-    let border = Style::default().fg(theme::desaturate(color, 0.4));
+    let border = box_style(color);
     let what = if permission { " asked to run" } else { " asked" };
     let name = vec![
         Span::styled(
@@ -428,7 +434,7 @@ fn open_answer_box(
         Span::styled(what, theme::muted()),
     ];
 
-    let (top, _) = top_border(width, border, Vec::new(), false, &clock(asked));
+    let top = head_row(width, border, Vec::new(), &clock(asked));
 
     *cur = Some(Open {
         start: drawn.rows.len(),

@@ -1,4 +1,4 @@
-use super::{Block, Frame, Line, PRow, Paragraph, Rect, Span, View, theme};
+use super::{Frame, Line, PRow, Paragraph, Rect, Span, View, theme};
 
 impl View {
     /// The previous / next section label from the cursor (DOWN: next).
@@ -153,22 +153,10 @@ fn draw_panel_row(
         theme::picked(buf, rect, Some(rect.x), false);
     }
 
-    if i == view.scm.at {
-        let area = Rect {
-            x: rect.x + 1,
-            width: rect.width.saturating_sub(1),
-            ..rect
-        };
-
-        if view.scm.focus {
-            theme::cursor_row(buf, area);
-        } else {
-            theme::hover(buf, area);
-        }
-
-        if view.scm.focus {
-            buf[(rect.x, y)].set_symbol("▌").set_fg(theme::pal().accent);
-        }
+    if i == view.scm.at && view.scm.focus {
+        theme::cursor_row(buf, rect);
+    } else if i == view.scm.at {
+        theme::hover(buf, rect);
     }
 
     view.scm.lines.push((y, i, stuck));
@@ -250,25 +238,23 @@ fn draw_panel_view(view: &mut View, frame: &mut Frame, area: Rect) {
         return;
     }
 
-    // the commit message box: 1-5 text rows, a hint row under it
+    // the commit message: its label, 1-5 text rows, a hint row under them
     let inner_w = area.width.saturating_sub(2);
     let rows = (view.scm.msg.rows_for(inner_w) as u16).clamp(1, 5);
-    let boxr = Rect {
-        height: rows + 2,
-        ..area
+
+    let label = if view.scm.msg_focus {
+        theme::accent()
+    } else {
+        theme::muted()
     };
-    let edge = theme::border(view.scm.msg_focus);
-    let title = commit_title(view);
 
     frame.render_widget(
-        Block::bordered()
-            .border_style(edge)
-            .title(Span::styled(title, theme::muted())),
-        boxr,
+        Paragraph::new(Span::styled(commit_title(view), label)),
+        Rect { height: 1, ..area },
     );
     view.scm.msg_rect = Rect {
-        x: boxr.x + 1,
-        y: boxr.y + 1,
+        x: area.x + 1,
+        y: area.y + 1,
         width: inner_w,
         height: rows,
     };
@@ -276,7 +262,7 @@ fn draw_panel_view(view: &mut View, frame: &mut Frame, area: Rect) {
 
     view.scm.msg.render(frame, view.scm.msg_rect, focused);
     let hint = Rect {
-        y: boxr.bottom(),
+        y: view.scm.msg_rect.bottom(),
         height: 1,
         ..area
     };

@@ -3,7 +3,7 @@
 //! the open level takes the place of the 1st one (its label names the path).
 
 use super::render::MenuView;
-use super::{COMMANDS, Command, Rect, SECTIONS, dropdown};
+use super::{COMMANDS, Command, Position, Rect, SECTIONS, dropdown};
 
 /// Most lines of the 1st level in view: every command and section label (the 1st on the border).
 const MAX_LINES: usize = COMMANDS.len() + SECTIONS.len() - 1;
@@ -20,9 +20,9 @@ pub(super) struct CommandLayout {
 }
 
 impl CommandLayout {
-    pub(super) fn new(bounds: Rect, avoid: Rect, x: u16) -> Self {
-        // above: more room there, or room for a full list (12 rows)
-        let (up, room, anchor) = dropdown::beside(bounds, avoid, x, 12);
+    pub(super) fn new(bounds: Rect, avoid: Rect, at: Position) -> Self {
+        // below the `>`, else above the box: room for a full list (12 rows)
+        let (up, room, anchor) = dropdown::beside(bounds, avoid, at, 12);
 
         Self {
             room,

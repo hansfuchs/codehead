@@ -1,63 +1,26 @@
-use super::{Act, DOUBLE_CLICK, Instant, KeyModifiers, MouseButton, MouseEvent, MouseEventKind, View};
+use super::{Act, MouseButton, MouseEvent, MouseEventKind, View};
 
 impl View {
-    /// A click on the filter row: the filter takes the keys; on a row: the cursor there, its
-    /// lines into the selection (a drag: the rows it passes; shift+click: the rows from the last
-    /// click); the right button takes lines out (2 right clicks: the selection clears); a click
-    /// on a comment opens it.
+    /// A click on the filter row: the filter takes the keys; a click (left or right) on a row:
+    /// only the cursor there (space selects lines, enter opens a comment); the right button's
+    /// context menu is the host's.
     pub(crate) fn mouse(&mut self, event: MouseEvent) -> Act {
         mouse_view(self, event)
     }
+
+    /// A click off the view: its open dropdown (the commit picker) closes.
+    pub(crate) fn close_menus(&mut self) {
+        self.scm.pick = None;
+    }
 }
 
-fn select_mouse_row(event: MouseEvent, last: usize, button: MouseButton, view: &mut View) -> Option<Act> {
+fn click_row(event: MouseEvent, last: usize, view: &mut View) {
     view.filter_state.filtering = false;
     view.scm.focus = false;
-    let row = view
+    view.at = view
         .row_at_y(event.row)
         .unwrap_or(view.top + usize::from(event.row - view.layout.area.y))
         .min(last);
-
-    view.at = row;
-
-    if button == MouseButton::Right {
-        // 2 right clicks in a row: the whole selection clears
-        if view
-            .selection_state
-            .right_at
-            .is_some_and(|clicked| clicked.elapsed() < DOUBLE_CLICK)
-        {
-            view.selection_state.right_at = None;
-            view.selection_state.sel.clear();
-            return Some(Act::None);
-        }
-
-        view.selection_state.right_at = Some(Instant::now());
-        view.selection_state.drag = Some((row, view.selection_state.sel.clone(), false));
-        view.select_row(row, false);
-        return Some(Act::None);
-    }
-
-    if view.layout.rows.get(row).is_some_and(|row| row.comment.is_some()) {
-        view.at = row;
-        return Some(view.open_comment_row(row, true));
-    }
-
-    if event.modifiers.contains(KeyModifiers::SHIFT)
-        && let Some(anchor) = view.selection_state.anchor
-    {
-        for i in anchor.min(row)..=anchor.max(row) {
-            view.select_row(i, true);
-        }
-
-        return Some(Act::None);
-    }
-
-    view.selection_state.anchor = Some(row);
-    view.selection_state.drag = Some((row, view.selection_state.sel.clone(), true));
-    view.select_row(row, true);
-
-    None
 }
 
 fn scroll_mouse_down(last: usize, view: &mut View) {
@@ -70,36 +33,6 @@ fn scroll_mouse_down(last: usize, view: &mut View) {
     view.at = view.at.max(view.top + 1).min(last);
 }
 
-fn drag_mouse(event: MouseEvent, last: usize, view: &mut View) -> Option<Act> {
-    if let (MouseEventKind::Drag(MouseButton::Left | MouseButton::Right), Some((anchor, base, add))) =
-        (event.kind, view.selection_state.drag.clone())
-    {
-        let height = usize::from(view.layout.area.height);
-        let row = if event.row < view.layout.area.y {
-            view.top = view.top.saturating_sub(1);
-            view.top
-        } else if event.row >= view.layout.area.bottom() {
-            view.top = (view.top + 1).min(view.layout.rows.len().saturating_sub(height));
-            view.top + height.saturating_sub(1)
-        } else {
-            view.row_at_y(event.row)
-                .unwrap_or(view.top + usize::from(event.row - view.layout.area.y))
-        }
-        .min(last);
-
-        view.selection_state.sel = base;
-
-        for i in anchor.min(row)..=anchor.max(row) {
-            view.select_row(i, add);
-        }
-
-        view.at = row;
-        return Some(Act::None);
-    }
-
-    None
-}
-
 fn mouse_view(view: &mut View, event: MouseEvent) -> Act {
     if view.modal_state.modal.is_some() {
         return view.modal_mouse(event);
@@ -110,7 +43,7 @@ fn mouse_view(view: &mut View, event: MouseEvent) -> Act {
         y: event.row,
     };
 
-    if view.selection_state.drag.is_none() && (view.scm.rect.contains(at) || view.scm.picking()) {
+    if view.scm.rect.contains(at) || view.scm.picking() {
         return view.panel_mouse(event);
     }
 
@@ -138,21 +71,11 @@ fn mouse_view(view: &mut View, event: MouseEvent) -> Act {
         return Act::None;
     }
 
-    let last = view.layout.rows.len().saturating_sub(1);
-
-    // a drag past the rows' top / bottom: the row there, the view scrolls 1
-    if let Some(act) = drag_mouse(event, last, view) {
-        return act;
-    }
-
-    if matches!(event.kind, MouseEventKind::Up(_)) {
-        view.selection_state.drag = None;
-        return Act::None;
-    }
-
     if !view.layout.area.contains(at) {
         return Act::None;
     }
+
+    let last = view.layout.rows.len().saturating_sub(1);
 
     match event.kind {
         MouseEventKind::ScrollDown => scroll_mouse_down(last, view),
@@ -162,11 +85,7 @@ fn mouse_view(view: &mut View, event: MouseEvent) -> Act {
                 .at
                 .min(view.top + usize::from(view.layout.area.height).saturating_sub(2));
         }
-        MouseEventKind::Down(button @ (MouseButton::Left | MouseButton::Right)) => {
-            if let Some(act) = select_mouse_row(event, last, button, view) {
-                return act;
-            }
-        }
+        MouseEventKind::Down(MouseButton::Left | MouseButton::Right) => click_row(event, last, view),
         _ => {}
     }
 

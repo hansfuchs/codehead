@@ -24,14 +24,7 @@ impl SelectionState {
             return;
         }
 
-        let text: String = view.stream.drawn.rows[row]
-            .line
-            .spans
-            .iter()
-            .map(|span| span.content.as_ref())
-            .collect();
-
-        let Some((text_start, text_end)) = content_cols(&text) else {
+        let Some((text_start, text_end)) = content_cols(&view.stream.drawn.rows[row]) else {
             return;
         };
 

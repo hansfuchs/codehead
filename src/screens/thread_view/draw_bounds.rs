@@ -29,6 +29,18 @@ impl View {
         self.layout.short() && self.panes.pane != Pane::Chat
     }
 
+    /// The columns the wide view left of the chat fills at most. The merge view's PR text has a
+    /// cap: the chat takes the columns right of it, else they stay empty.
+    fn view_cap(&self, area: Rect) -> u16 {
+        let room = left_share(area);
+
+        if self.panes.pane != Pane::Merge {
+            return room;
+        }
+
+        self.merge_state.merge.width_cap(room).map_or(room, |cap| cap.min(room))
+    }
+
     pub(super) fn draw_bounds(&mut self, frame: &mut Frame) -> (Rect, Rect, Option<Rect>) {
         let full = frame.area();
 
@@ -59,7 +71,7 @@ impl View {
         let (area, changes_left) = if wide {
             // 0 sidebar here: its columns of the chat view's last draw go
             self.sidebar.split(area, false);
-            split_changes_left(area)
+            split_changes_left(area, self.view_cap(area))
         } else {
             (self.sidebar.split(area, self.sidebar_fits(area)), None)
         };
@@ -68,11 +80,14 @@ impl View {
     }
 }
 
-/// AREA as the view (left, 3/5), 1 empty column, the chat column right of it. 0 divider: the
-/// chat column's solid bg sets it apart.
-fn split_changes_left(area: Rect) -> (Rect, Option<Rect>) {
-    let left_w = area.width * 3 / 5;
+/// The columns of AREA the view left of the chat gets at most: 3/5.
+fn left_share(area: Rect) -> u16 {
+    area.width * 3 / 5
+}
 
+/// AREA as the view (left, `LEFT_W` columns), 1 empty column, the chat column right of it. 0
+/// divider: the chat column's solid bg sets it apart.
+fn split_changes_left(area: Rect, left_w: u16) -> (Rect, Option<Rect>) {
     (
         Rect {
             x: area.x + left_w + 1,

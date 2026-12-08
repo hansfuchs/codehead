@@ -35,7 +35,7 @@ impl View {
             &self.thread,
             (self.stream.look, area.width),
             &self.colors_now(),
-            &self.agents.harness_of,
+            &self.agents.models,
             &fold,
             &self.ask,
             previous,
@@ -120,10 +120,11 @@ fn apply_search_jump(view: &mut View, height: usize) {
 
 /// A section the owner toggled or picked (a check). Open: its 1st row goes to the top row of the
 /// stream (HEIGHT rows, of this draw's area: every screen and layout); the stream ends before the
-/// 1st row reaches the top: its last row goes to the bottom row. Folded: its last row goes to
-/// the bottom row.
+/// 1st row reaches the top: its last row goes to the bottom row. Folded by a click: the stream
+/// stays (its 1st row on screen), else its 1st row goes to the top row (it was above); folded
+/// else: its last row goes to the bottom row.
 fn apply_section_scroll(view: &mut View, height: usize) {
-    let Some((hit, before)) = view.stream.to_section.take() else {
+    let Some((hit, before, top)) = view.stream.to_section.take() else {
         return;
     };
 
@@ -138,10 +139,10 @@ fn apply_section_scroll(view: &mut View, height: usize) {
     // scrolled back, the fold line covers the bottom row: the section ends 1 row above it
     let to_bottom = total.saturating_sub(first + rows).saturating_sub(1);
 
-    let back = if opened && reaches_top {
-        back_for_row(total, first, height)
-    } else {
-        to_bottom
+    let back = match top {
+        _ if opened && reaches_top => back_for_row(total, first, height),
+        Some(top) if !opened => back_for_row(total, top.min(first), height),
+        _ => to_bottom,
     };
 
     view.stream.back = back.min(total.saturating_sub(height));

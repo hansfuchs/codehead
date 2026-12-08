@@ -1,47 +1,12 @@
 use super::{
-    Act, Clear, Focus, Frame, Line, Mode, Modifier, Paragraph, ProjTab, Rect, RepoTab, Span, StatusTab, Style,
-    ThreadList, View, theme,
+    Act, Clear, Focus, Frame, Line, Mode, Modifier, Paragraph, ProjTab, Rect, RepoTab, Span, StatusTab, ThreadList,
+    View, theme,
 };
 
 impl ThreadList {
     /// Filter, repo tabs, view tabs, the list (the host's views: `list`, the host draws them).
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, tick: usize) {
         draw_thread_list(self, frame, area, tick);
-    }
-}
-
-fn draw_mode_switch(frame: &mut Frame<'_>, filter_row: Rect, input: Rect, thread_list: &mut ThreadList) {
-    frame.render_widget(
-        Paragraph::new(Span::styled("› ", theme::accent())),
-        Rect { width: 2, ..filter_row },
-    );
-    thread_list.filter.render(frame, input, true);
-}
-
-fn draw_mode_manage(frame: &mut Frame<'_>, filter_row: Rect, count_width: u16, thread_list: &mut ThreadList) {
-    let label = Style::default().fg(if thread_list.filtering {
-        theme::pal().accent
-    } else {
-        theme::pal().subtext0
-    });
-
-    frame.render_widget(Paragraph::new(Span::styled("filter › ", label)), filter_row);
-    let input = Rect {
-        x: filter_row.x + 9,
-        width: filter_row.width.saturating_sub(9 + count_width),
-        ..filter_row
-    };
-
-    if thread_list.filtering || !thread_list.filter.text().is_empty() {
-        thread_list.filter.render(frame, input, thread_list.filtering);
-    } else {
-        frame.render_widget(
-            Paragraph::new(Span::styled(
-                "ctrl+f: fuzzy search thread names",
-                theme::fg(theme::pal().overlay0),
-            )),
-            input,
-        );
     }
 }
 
@@ -175,7 +140,6 @@ fn status_line(state: &ThreadList) -> Option<Line<'static>> {
 }
 
 fn draw_filter_header(state: &mut ThreadList, frame: &mut Frame, filter_row: Rect) {
-    // the filter
     let total = state
         .cards
         .iter()
@@ -183,34 +147,19 @@ fn draw_filter_header(state: &mut ThreadList, frame: &mut Frame, filter_row: Rec
         .count();
     let shown = state.visible().len();
 
-    let count_label = if state.view.cards() && shown != total {
+    let count = if state.view.cards() && shown != total {
         format!("{shown} of {total} ")
     } else {
         String::new()
     };
 
-    let count_width = unicode_width::UnicodeWidthStr::width(count_label.as_str()) as u16;
-    let input = Rect {
-        x: filter_row.x + 2,
-        width: filter_row.width.saturating_sub(2 + count_width),
-        ..filter_row
+    // switch: the list is the keys' (typing filters); manage: ctrl+f gives them to the filter
+    let (focused, hint) = match state.mode {
+        Mode::Switch => (true, ""),
+        Mode::Manage => (state.filtering, "ctrl+f: fuzzy search thread names"),
     };
 
-    match state.mode {
-        Mode::Switch => {
-            draw_mode_switch(frame, filter_row, input, state);
-        }
-        Mode::Manage => {
-            draw_mode_manage(frame, filter_row, count_width, state);
-        }
-    }
-
-    if count_width > 0 {
-        frame.render_widget(
-            Paragraph::new(Line::styled(count_label, theme::fg(theme::pal().subtext0)).right_aligned()),
-            filter_row,
-        );
-    }
+    crate::ui::filter_row::draw_input(frame, filter_row, &mut state.filter, focused, hint, &count);
 }
 
 fn draw_tab_rows(state: &mut ThreadList, frame: &mut Frame, row: impl Fn(u16) -> Rect) {
