@@ -13,11 +13,6 @@ pub(super) fn append_actions(overview: &mut OverviewRows<'_>) {
 
     let edge = Style::default().fg(color);
 
-    overview.rows.push(Row::new(Line::styled(
-        format!("┌{}┐", "─".repeat(overview.width.saturating_sub(2))),
-        edge,
-    )));
-
     let busy = overview
         .tab
         .and_then(|tab| tab.input.busy.as_ref())
@@ -58,18 +53,32 @@ fn append_action_footer(overview: &mut OverviewRows<'_>, edge: Style, mut detail
     for row in crate::ui::text_wrap::rows(&format!("  {detail}"), overview.width.saturating_sub(4)) {
         let pad = overview.width.saturating_sub(row.width() + 4);
 
-        overview.rows.push(Row::new(Line::from(vec![
-            Span::styled("│ ", edge),
+        overview.rows.push(Row::new(on_panel(vec![
+            Span::styled("▌ ", edge),
             Span::styled(row, theme::muted()),
-            Span::raw(" ".repeat(pad)),
-            Span::styled(" │", edge),
+            Span::raw(" ".repeat(pad + 2)),
         ])));
     }
+}
 
-    overview.rows.push(Row::new(Line::styled(
-        format!("└{}┘", "─".repeat(overview.width.saturating_sub(2))),
-        edge,
-    )));
+/// SPANS as a row of the box: the panel's bg under each span with 0 bg of its own (a button
+/// keeps its color).
+fn on_panel(spans: Vec<Span<'static>>) -> Line<'static> {
+    let bg = theme::pal().surface0;
+
+    Line::from(
+        spans
+            .into_iter()
+            .map(|span| {
+                let style = span.style;
+
+                span.style(Style {
+                    bg: style.bg.or(Some(bg)),
+                    ..style
+                })
+            })
+            .collect::<Vec<_>>(),
+    )
 }
 
 fn readiness_style(ready: Ready) -> (&'static str, Color) {
@@ -142,13 +151,14 @@ fn status_button(overview: &OverviewRows<'_>) -> (String, Stop, Style) {
     )
 }
 
-/// A row of the box: LEFT from its left edge, BUTTONS up to its right edge.
+/// A row of the box (a solid panel, its left edge in the state's color): LEFT from its left
+/// edge, BUTTONS up to its right edge.
 fn boxed(width: usize, edge: Style, left: Vec<Span<'static>>, buttons: Vec<(String, Stop, Style)>) -> Row {
     let room = width.saturating_sub(4);
     let left_width: usize = left.iter().map(Span::width).sum();
     let buttons_width = buttons_columns(&buttons);
     let pad = room.saturating_sub(left_width + buttons_width);
-    let mut spans = vec![Span::styled("│ ", edge)];
+    let mut spans = vec![Span::styled("▌ ", edge)];
     let mut stops = Vec::new();
     let mut x = 2 + left_width + pad;
 
@@ -168,10 +178,10 @@ fn boxed(width: usize, edge: Style, left: Vec<Span<'static>>, buttons: Vec<(Stri
         x += label_width;
     }
 
-    spans.push(Span::styled(" │", edge));
+    spans.push(Span::raw("  "));
 
     Row {
-        line: Line::from(spans),
+        line: on_panel(spans),
         stops,
         input: 0,
         targets: Vec::new(),

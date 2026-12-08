@@ -12,7 +12,12 @@ impl Merge {
     pub(super) fn step_sub(&mut self, delta: isize) -> Act {
         let sub = self.tab_ref().map_or_default(|tab| tab.sub);
 
-        select_subview(self, sub.step(delta))
+        select_subview(self, sub.step(delta, self.wide()))
+    }
+
+    /// The last draw had the room for 2 panes: the description, the comments right of it.
+    pub(super) fn wide(&self) -> bool {
+        self.layout.right.width > 0
     }
 
     pub(super) fn changes_view(&mut self) -> Option<&mut crate::features::changes::View> {
@@ -81,8 +86,12 @@ impl Merge {
 
         stops.push(Stop::Subs);
 
-        if tab.sub == Sub::Description {
+        // 2 panes: the description's stop, then the comments'
+        if self.wide() || tab.sub == Sub::Description {
             stops.push(Stop::Body);
+        }
+
+        if !self.wide() && tab.sub == Sub::Description {
             return stops;
         }
 
@@ -174,6 +183,8 @@ fn activate_stop(merge: &mut Merge, stop: Stop) -> Act {
         return Act::None;
     };
 
+    let wide = merge.wide();
+
     let Some(tab) = merge.tab() else {
         return Act::None;
     };
@@ -181,7 +192,7 @@ fn activate_stop(merge: &mut Merge, stop: Stop) -> Act {
     match stop {
         // enter on the views row: into the view
         Stop::Subs => {
-            tab.focus = Some(if tab.sub == Sub::Description {
+            tab.focus = Some(if wide || tab.sub == Sub::Description {
                 Stop::Body
             } else {
                 Stop::NewComment

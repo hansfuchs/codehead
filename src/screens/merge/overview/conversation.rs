@@ -13,7 +13,12 @@ pub(super) const PANEL_PAD: usize = 4;
 /// The views row (comments, description, changes), then the rows of the view picked.
 pub(super) fn append_view(overview: &mut OverviewRows<'_>) {
     let sub = overview.tab.map_or_default(|tab| tab.sub);
-    let (line, _) = super::super::view_tabs(sub, overview.pr.threads.len(), overview.focus == Some(Stop::Subs));
+    let (line, _) = super::super::view_tabs(
+        sub,
+        overview.pr.threads.len(),
+        overview.focus == Some(Stop::Subs),
+        overview.wide,
+    );
     let width = line.width() as u16;
 
     overview.rows.push(Row {
@@ -24,11 +29,27 @@ pub(super) fn append_view(overview: &mut OverviewRows<'_>) {
     });
     overview.rows.push(Row::new(Line::raw("")));
 
-    if sub == Sub::Description {
+    if overview.wide {
+        append_pane_label(overview, "description");
+        append_description(overview);
+    } else if sub == Sub::Description {
         append_description(overview);
     } else {
         append_comments(overview);
     }
+}
+
+/// The right pane of a wide view: the comments under their label.
+pub(super) fn append_comments_pane(overview: &mut OverviewRows<'_>) {
+    append_pane_label(overview, &format!("comments {}", overview.pr.threads.len()));
+    append_comments(overview);
+}
+
+fn append_pane_label(overview: &mut OverviewRows<'_>, label: &str) {
+    overview
+        .rows
+        .push(Row::new(Line::styled(format!("  {label}"), theme::bold())));
+    overview.rows.push(Row::new(Line::raw("")));
 }
 
 fn append_comments(overview: &mut OverviewRows<'_>) {

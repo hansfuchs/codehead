@@ -12,12 +12,15 @@ struct OverviewRows<'context> {
     focus: Option<Stop>,
     edit: Option<&'context (Edit, TextArea)>,
     tab: Option<&'context Tab>,
+    /// 2 panes: the description under the views row, the comments in rows of their own.
+    wide: bool,
     rows: Vec<Row>,
 }
 
 impl Merge {
-    /// The overview's rows of P in W columns.
-    pub(super) fn rows(&self, pr: &Pr, width: usize, focused: bool) -> Vec<Row> {
+    /// The overview's rows of P in W columns; a wide view: the rows of its right pane (the
+    /// comments) 2nd, else 0 rows there.
+    pub(super) fn rows(&self, pr: &Pr, width: usize, focused: bool) -> (Vec<Row>, Vec<Row>) {
         let tab = self.tab_ref();
         let focus = if focused { tab.and_then(|tab| tab.focus) } else { None };
         let edit = tab.and_then(|tab| tab.input.edit.as_ref());
@@ -27,6 +30,7 @@ impl Merge {
             focus,
             edit,
             tab,
+            wide: self.wide(),
             rows: Vec::new(),
         };
 
@@ -38,7 +42,13 @@ impl Merge {
         checks::append_checks(&mut overview);
         conversation::append_view(&mut overview);
 
-        overview.rows
+        let left = std::mem::take(&mut overview.rows);
+
+        if overview.wide {
+            conversation::append_comments_pane(&mut overview);
+        }
+
+        (left, overview.rows)
     }
 }
 

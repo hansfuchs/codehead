@@ -124,8 +124,14 @@ const PAGE: isize = 10;
 
 /// The view moves ROWS, the focused stop keeps the keys (the draw caps the scroll).
 fn scroll_by(tab: &mut Tab, rows: isize) {
+    let scroll = if tab.focus_right {
+        &mut tab.scroll_right
+    } else {
+        &mut tab.scroll
+    };
+
+    *scroll = scroll.saturating_add_signed(rows);
     tab.free = true;
-    tab.scroll = tab.scroll.saturating_add_signed(rows);
 }
 
 fn navigate_horizontal(

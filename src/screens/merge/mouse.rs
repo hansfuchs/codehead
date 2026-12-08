@@ -45,19 +45,16 @@ fn dispatch_mouse(merge: &mut Merge, event: MouseEvent) -> Act {
             focus_stop(merge, at);
             return Act::None;
         }
-        MouseEventKind::ScrollDown => {
-            if let Some(tab) = merge.tab() {
-                tab.free = true;
-                tab.scroll += 3;
-            }
-
-            return Act::None;
-        }
-        MouseEventKind::ScrollUp => {
-            if let Some(tab) = merge.tab() {
-                tab.free = true;
-                tab.scroll = tab.scroll.saturating_sub(3);
-            }
+        MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
+            wheel(
+                merge,
+                at,
+                if event.kind == MouseEventKind::ScrollDown {
+                    3
+                } else {
+                    -3
+                },
+            );
 
             return Act::None;
         }
@@ -82,6 +79,16 @@ fn dispatch_mouse(merge: &mut Merge, event: MouseEvent) -> Act {
     }
 
     click_overview(merge, event, at)
+}
+
+/// 2 panes: the wheel scrolls the one under the pointer.
+fn wheel(merge: &mut Merge, at: Position, rows: isize) {
+    let right = merge.layout.right.contains(at);
+    let Some(tab) = merge.tab() else { return };
+    let scroll = if right { &mut tab.scroll_right } else { &mut tab.scroll };
+
+    *scroll = scroll.saturating_add_signed(rows);
+    tab.free = true;
 }
 
 fn click_overview(merge: &mut Merge, event: MouseEvent, at: Position) -> Act {

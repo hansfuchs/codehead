@@ -1,5 +1,5 @@
 use super::super::overview::MAX_WIDTH;
-use super::{Block, Borders, Edit, Frame, Line, Merge, Paragraph, Rect, Span, Stop, theme};
+use super::{Edit, Frame, Line, Merge, Paragraph, Rect, Stop, theme};
 
 pub(super) fn draw_overview(merge: &mut Merge, frame: &mut Frame<'_>, focused: bool, focus: Option<Stop>, body: Rect) {
     let Some(pull_request) = merge.tab_ref().and_then(|tab| tab.pr.clone()) else {
@@ -25,10 +25,17 @@ pub(super) fn draw_overview(merge: &mut Merge, frame: &mut Frame<'_>, focused: b
         width: body.width.saturating_sub(2).min(MAX_WIDTH as u16),
         ..body
     };
-    let rows = merge.rows(&pull_request, inner.width as usize, focused);
+    let (rows, comments) = merge.rows(&pull_request, inner.width as usize, focused);
     let visible_height = inner.height as usize;
-    let scroll = scroll_overview(merge, focus, &rows, visible_height);
-    let input_at = draw_overview_rows(merge, frame, inner, &rows, scroll);
+    let scroll = scroll_overview(merge, focus, &rows, visible_height, false);
+    let mut input_at = draw_overview_rows(merge, frame, inner, &rows, scroll);
+
+    if merge.wide() {
+        let right = merge.layout.right;
+        let scroll = scroll_overview(merge, focus, &comments, visible_height, true);
+
+        input_at = draw_overview_rows(merge, frame, right, &comments, scroll).or(input_at);
+    }
 
     draw_inline_input(merge, frame, focused, input_at);
 }
@@ -46,14 +53,10 @@ pub(super) fn draw_inline_input(merge: &mut Merge, frame: &mut Frame<'_>, focuse
             Edit::Change(..) => " edit comment · ctrl+⏎: save · esc: drop ",
         };
 
-        let block = Block::new()
-            .borders(Borders::ALL)
-            .border_style(theme::accent())
-            .title(Span::styled(label, theme::accent()));
-        let inside = block.inner(area);
+        let inside = super::super::views::input_box(frame, area, label, theme::accent());
 
-        frame.render_widget(block, area);
         textarea.render(frame, inside, focused);
+        theme::fill(frame.buffer_mut(), area, theme::section());
         merge.layout.edit_rect = inside;
     }
 
@@ -61,12 +64,14 @@ pub(super) fn draw_inline_input(merge: &mut Merge, frame: &mut Frame<'_>, focuse
 }
 
 /// The scroll that keeps the focused stop in view: all its rows (a comment's panel, the
-/// description, an open editor); taller than the view: from its 1st row.
+/// description, an open editor); taller than the view: from its 1st row. RIGHT: ROWS are the
+/// right pane's, with its own scroll.
 pub(super) fn scroll_overview(
     merge: &mut Merge,
     focus: Option<Stop>,
     rows: &[super::super::Row],
     visible_height: usize,
+    right: bool,
 ) -> usize {
     let tab = merge.tab().expect("a tab");
     let held = |row: &super::super::Row| row.stops.iter().any(|(_, _, stop)| Some(*stop) == focus);
@@ -83,18 +88,31 @@ pub(super) fn scroll_overview(
         i + span
     });
 
+    let mut scroll = if right { tab.scroll_right } else { tab.scroll };
+
     if let Some(i) = first.filter(|_| !tab.free) {
-        if i < tab.scroll {
-            tab.scroll = i.saturating_sub(1);
-        } else if end > tab.scroll + visible_height {
-            tab.scroll = i.min(end.saturating_sub(visible_height));
+        if i < scroll {
+            scroll = i.saturating_sub(1);
+        } else if end > scroll + visible_height {
+            scroll = i.min(end.saturating_sub(visible_height));
         }
     }
 
-    tab.scroll = tab.scroll.min(total.saturating_sub(visible_height));
-    tab.hidden = (first.is_some_and(|i| i < tab.scroll), end > tab.scroll + visible_height);
+    scroll = scroll.min(total.saturating_sub(visible_height));
 
-    tab.scroll
+    // the pane of the focused stop says what ↑↓ scroll (the left one: drawn 1st)
+    if !right || first.is_some() {
+        tab.hidden = (first.is_some_and(|i| i < scroll), end > scroll + visible_height);
+        tab.focus_right = right;
+    }
+
+    if right {
+        tab.scroll_right = scroll;
+    } else {
+        tab.scroll = scroll;
+    }
+
+    scroll
 }
 
 fn draw_overview_rows(

@@ -53,6 +53,7 @@ impl Merge {
                 menu_hits: Vec::new(),
                 area: Rect::default(),
                 body_area: Rect::default(),
+                right: Rect::default(),
                 edit_rect: Rect::default(),
             },
         }

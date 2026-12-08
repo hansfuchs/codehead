@@ -8,8 +8,8 @@
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
-use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Paragraph};
+use ratatui::text::Line;
+use ratatui::widgets::Paragraph;
 
 use crate::infra::gh::PrRef;
 use crate::screens::merge::pr_list::{Pick, PrList};
@@ -264,7 +264,10 @@ impl MergeTab {
             return;
         };
 
-        let rows = (self.input.rows_for(area.width.saturating_sub(2)) as u16).clamp(1, 6);
+        // the prompt's box ends where the 2 panes of a wide PR end (the comments' right edge)
+        let panes = 2 * super::overview::MAX_WIDTH as u16 + super::draw_helpers::PANE_GAP;
+        let width = area.width.saturating_sub(2).min(panes);
+        let rows = (self.input.rows_for(width.saturating_sub(2)) as u16).clamp(1, 6);
         let input_height = rows + 2;
         let top = Rect {
             height: area.height.saturating_sub(input_height + 1),
@@ -273,25 +276,22 @@ impl MergeTab {
 
         detail.draw(frame, top, focused && !self.input_focus);
         let input_area = Rect {
+            x: area.x + 1,
             y: top.bottom() + 1,
+            width,
             height: input_height.min(area.height),
-            ..area
         };
 
         let edge = if self.input_focus {
             theme::accent()
         } else {
-            theme::line()
+            theme::muted()
         };
 
-        let block = Block::new()
-            .borders(Borders::ALL)
-            .border_style(edge)
-            .title(Span::styled(" prompt · i ", theme::muted()));
-        let inner = block.inner(input_area);
+        let inner = super::views::input_box(frame, input_area, " prompt · i", edge);
 
-        frame.render_widget(block, input_area);
         self.input.render(frame, inner, self.input_focus);
+        theme::fill(frame.buffer_mut(), input_area, theme::section());
         self.input_rect = inner;
     }
 

@@ -1,6 +1,5 @@
 use super::{
-    Block, Borders, Edit, Frame, Line, Menu, Merge, Paragraph, Rect, SLEEP, Span, Stop, Sub, UnicodeWidthStr, shift,
-    theme, view_tabs,
+    Edit, Frame, Line, Menu, Merge, Paragraph, Rect, SLEEP, Stop, Sub, UnicodeWidthStr, shift, theme, view_tabs,
 };
 
 impl Merge {
@@ -11,6 +10,22 @@ impl Merge {
     /// The open dropdown (status, own comment, labels) under its stop.
     pub(super) fn draw_menu(&mut self, frame: &mut Frame, focused: bool) {
         draw_dropdown(self, frame, focused);
+    }
+}
+
+/// Empty columns between the 2 panes of a wide view.
+pub(super) const PANE_GAP: u16 = 2;
+
+/// The comments' pane right of the description's; 0 wide under the room for 2 panes.
+fn right_pane(body: Rect, pane: u16) -> Rect {
+    if body.width < 2 * pane + PANE_GAP + 2 {
+        return Rect::default();
+    }
+
+    Rect {
+        x: body.x + 1 + pane + PANE_GAP,
+        width: pane,
+        ..body
     }
 }
 
@@ -55,7 +70,12 @@ fn draw_merge(merge: &mut Merge, frame: &mut Frame, area: Rect, focused: bool) {
         ..area
     };
 
+    // the room for 2 panes: the comments right of the description, each at the text's cap
+    let pane = super::overview::MAX_WIDTH as u16;
+
     merge.layout.body_area = body;
+
+    merge.layout.right = right_pane(body, pane);
 
     if sub == Sub::Changes {
         // the diff takes the room of the hero: the views row, then the changes view

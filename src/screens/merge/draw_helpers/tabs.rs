@@ -26,7 +26,7 @@ pub(super) fn draw_read_state(merge: &Merge, frame: &mut Frame<'_>, area: Rect) 
 pub(super) fn push_view_hits(merge: &mut Merge, x: u16, y: u16) {
     let Some(tab) = merge.tab_ref() else { return };
     let comments = tab.pr.as_ref().map_or(0, |pr| pr.threads.len());
-    let (_, cells) = view_tabs(tab.sub, comments, false);
+    let (_, cells) = view_tabs(tab.sub, comments, false, merge.wide());
 
     for (from, width, view) in cells {
         merge.layout.sub_hits.push((
@@ -45,7 +45,7 @@ pub(super) fn push_view_hits(merge: &mut Merge, x: u16, y: u16) {
 pub(super) fn draw_view_row(merge: &mut Merge, frame: &mut Frame<'_>, row: Rect, focused: bool) {
     let Some(tab) = merge.tab_ref() else { return };
     let comments = tab.pr.as_ref().map_or(0, |pr| pr.threads.len());
-    let (line, _) = view_tabs(tab.sub, comments, focused);
+    let (line, _) = view_tabs(tab.sub, comments, focused, merge.wide());
 
     frame.render_widget(Paragraph::new(line), row);
     push_view_hits(merge, row.x, row.y);

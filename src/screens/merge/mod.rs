@@ -29,7 +29,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, Mo
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Paragraph};
+use ratatui::widgets::Paragraph;
 use unicode_width::UnicodeWidthStr;
 
 use crate::infra::gh::{self, Kind, Op, Pr, PrRef, Ready, State, Verdict};
@@ -143,6 +143,9 @@ struct Tab {
     sub: Sub,
     focus: Option<Stop>,
     scroll: usize,
+    /// 2 panes: the scroll of the right one (the comments), and if the focused stop is in it.
+    scroll_right: usize,
+    focus_right: bool,
     /// A mouse scroll moved the view: the focused stop need not be in view (a key: it is again).
     free: bool,
     /// Last draw: rows of the focused stop above / below the view (↑↓ scroll to them).
@@ -517,6 +520,8 @@ struct MergeLayout {
     menu_hits: Vec<(Rect, usize)>,
     area: Rect,
     body_area: Rect,
+    /// A wide view: the pane of the comments, right of the description (0 width: 1 pane).
+    right: Rect,
     edit_rect: Rect,
 }
 

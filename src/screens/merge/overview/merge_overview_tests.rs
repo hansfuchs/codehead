@@ -1,8 +1,8 @@
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use unicode_width::UnicodeWidthStr;
 
-use crate::screens::merge::Act;
 use crate::screens::merge::test_support::{draw, key, pr, with};
+use crate::screens::merge::{Act, Stop, Sub};
 
 fn rows_of(text: &str) -> Vec<&str> {
     text.lines().map(str::trim_end).collect()
@@ -85,7 +85,10 @@ fn the_status_dropdown_sits_in_the_actions_box() {
     let rows = rows_of(&text);
     let (_, row) = row_with(&rows, "open ▾");
 
-    assert!(row.trim_start().starts_with('│') && row.ends_with('│'), "{text}");
+    assert!(
+        row.trim_start().starts_with('▌') && !text.contains('│'),
+        "a solid panel, 0 border: {text}"
+    );
     assert!(
         row.contains("update branch") && row.contains("merge when ready"),
         "{text}"
@@ -263,4 +266,59 @@ fn a_thread_on_the_diff_shows_the_last_rows_of_its_hunk() {
 
     assert_eq!(shown, ["two", "three", "-old", "+new"], "{text}");
     assert!(!text.contains("@@"), "{text}");
+}
+
+/// A wide view: 2 tabs; the description left, the comments right of it, each under its label
+/// and with a scroll of its own.
+#[test]
+fn a_wide_view_shows_the_description_left_of_the_comments() {
+    let mut merge = with(pr());
+
+    let text = draw(&mut merge, 180, 40);
+
+    let rows = rows_of(&text);
+    let (_, tabs) = row_with(&rows, " overview ");
+    let (_, body) = row_with(&rows, "the body");
+    let (_, comment) = row_with(&rows, "looks off");
+
+    assert!(tabs.contains(" changes ") && !tabs.contains("comments"), "{text}");
+    assert!(rows[0..3].iter().any(|row| row.contains("comments 2")), "{text}");
+    assert!(body.find("the body").unwrap() < 86, "{text}");
+    assert!(comment.find("looks off").unwrap() >= 87, "{text}");
+    assert!(merge.stops().contains(&Stop::Body) && merge.stops().contains(&Stop::NewComment));
+
+    // the wheel over the comments: their pane scrolls, the description stays
+    let wheel = |column| MouseEvent {
+        kind: MouseEventKind::ScrollDown,
+        column,
+        row: 10,
+        modifiers: KeyModifiers::NONE,
+    };
+
+    merge.mouse(wheel(120));
+
+    assert_eq!(merge.tab_ref().map(|tab| (tab.scroll, tab.scroll_right)), Some((0, 3)));
+
+    merge.mouse(wheel(20));
+
+    assert_eq!(merge.tab_ref().map(|tab| (tab.scroll, tab.scroll_right)), Some((3, 3)));
+    assert_eq!(Sub::Description.step(1, true), Sub::Changes);
+    assert_eq!(Sub::Changes.step(-1, true), Sub::Comments);
+}
+
+/// Under the 2 panes' width: the 3 views, 1 at a time.
+#[test]
+fn a_narrow_view_keeps_the_3_views() {
+    let mut merge = with(pr());
+
+    let text = draw(&mut merge, 170, 40);
+
+    let rows = rows_of(&text);
+    let (_, tabs) = row_with(&rows, " comments 2 ");
+
+    assert!(tabs.contains(" description ") && tabs.contains(" changes "), "{text}");
+    assert!(
+        !text.contains("the body") && !merge.stops().contains(&Stop::Body),
+        "{text}"
+    );
 }

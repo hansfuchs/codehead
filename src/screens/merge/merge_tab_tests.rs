@@ -204,3 +204,25 @@ fn the_date_picker_of_the_list_keeps_esc_and_the_letters() {
     assert_eq!(tab.key(KeyEvent::from(KeyCode::Esc)), Out::None);
     assert!(!tab.holds_esc() && !tab.typing());
 }
+
+/// The prompt under the PR: a title row on a solid box, 0 border; it ends where the 2 panes end.
+#[test]
+fn the_prompt_is_a_solid_box_as_wide_as_the_2_panes() {
+    let mut tab = listed();
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(300, 30)).unwrap();
+
+    term.draw(|frame| tab.draw(frame, frame.area(), true)).unwrap();
+    let buf = term.backend().buffer().clone();
+    let row = |y: u16| (0..300).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>();
+    let title = (0..30)
+        .find(|y| row(*y).contains(" prompt · i"))
+        .expect("the prompt's title");
+
+    // the sidebar, its gap, 1 column, then 2 panes of 84 columns with 2 between them
+    let (left, right) = (62, 62 + 170);
+
+    assert!((0..30).all(|y| !row(y).contains('┌') && !row(y).contains('│')));
+    assert_ne!(buf[(left, title + 1)].bg, ratatui::style::Color::Reset);
+    assert_ne!(buf[(right - 1, title + 1)].bg, ratatui::style::Color::Reset);
+    assert_eq!(buf[(right, title + 1)].bg, ratatui::style::Color::Reset);
+}
