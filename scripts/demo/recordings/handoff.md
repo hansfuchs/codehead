@@ -27,7 +27,7 @@ Review of {{fix}}: 1 blocker. retry.rs:11 `pow(attempt)` overflows from attempt 
 # keys
 
 ```keys
-wait 'ready to push'
+wait 'is ready to'
 sleep 2
 type "Yes: write the backfill for the queued 410 deliveries, dry run first."
 sleep 0.5

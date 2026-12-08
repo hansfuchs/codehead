@@ -55,7 +55,6 @@
 .tour-icon {
   flex: none;
   width: 2ch;
-  font-family: var(--mono);
   font-size: 14px;
   text-align: center;
 }

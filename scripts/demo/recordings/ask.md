@@ -21,7 +21,7 @@ agents DMON · branch main · age 900 · span 60
 # keys
 
 ```keys
-wait '1 read-only query'
+wait 'read-only query on'
 sleep 2
 type "Go on. Ask me what you need."
 sleep 0.5

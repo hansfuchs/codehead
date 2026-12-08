@@ -70,7 +70,6 @@
   display: inline-block;
   padding: 6px 8px;
   color: var(--soft);
-  font-family: var(--mono);
   font-size: 13px;
   text-decoration: none;
 }
@@ -108,7 +107,6 @@
   padding: 9px 16px;
   background: var(--accent-fill);
   color: var(--accent);
-  font-family: var(--mono);
   font-size: 13px;
   text-decoration: none;
 }
@@ -287,6 +285,7 @@ crew-strip .strip-line {
 }
 .hero .lead {
   max-width: 56ch;
+  text-wrap: balance;
   margin-bottom: 32px;
   color: var(--soft);
 }
@@ -325,7 +324,6 @@ crew-strip .strip-line {
   padding: 3px 8px 3px 3px;
   border: 1px solid var(--line);
   color: var(--ink);
-  font-family: var(--mono);
   font-size: 11px;
   letter-spacing: 0.02em;
   text-transform: uppercase;

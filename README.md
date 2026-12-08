@@ -6,15 +6,15 @@
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-e3d2be"></a>
 </p>
 
-**Keep your head in the code.** A terminal UI for coding agents, for the engineer who signs
-the merge.
+**Keep your head in the code.** A terminal UI for coding agents that leaves the
+thinking with you.
 
 <p align="center">
   <img alt="codehead: a line comment on a migration goes to the agent, its fix turns the tests red, the ship gate holds, the agent fixes the cause, the tests pass" src="site/public/demo/readme.gif" width="960">
 </p>
 
 codehead runs the agent CLI you already use, with the login you already have. It runs your
-tests, linters and type checker after every agent turn, sorts the diff so you read the risky
+tests, linters and type checker after each agent turn that changed files, sorts the diff so you read the risky
 part first, and sends your line comments back to the agent. Every agent runs in an OS sandbox by default.
 
 - **1 task, 1 thread**: named agents, every message, tool call and question visible and steerable.

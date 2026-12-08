@@ -17,9 +17,9 @@ import '../styles/core-remote.css';
 
 const DRAFT = false;
 const repo = 'https://github.com/hansfuchs/codehead';
-/** The hero's text: who codehead is for, then why. `lead` stays the plain description (meta, JSON-LD). */
+/** The hero's text: what the reader keeps, then how. `lead` stays the plain description (meta, JSON-LD). */
 const pitch =
-  'For terminal power users who work with coding agents, in whatever terminal they use. codehead helps you keep a clean codebase and understand every change your agents ship: it checks their work with your tests, linters and benchmarks, and sorts the diff so you read the risky part first.';
+  'Use coding agents without handing over your thinking. codehead checks their work with your tests, linters and benchmarks, and sorts the diff so you read the risky part first.';
 const lead =
   'codehead runs coding agents in your terminal, checks their work with your tests, linters and benchmarks, and sorts the diff so you read the risky part first.';
 
@@ -31,7 +31,7 @@ type Keys = [string, string][];
 const views = [
   {
     name: 'A diff view per thread',
-    body: 'Each thread has a diff view like a pull request. Files are grouped by risk. Comment on a line for yourself or for the agents.',
+    body: 'Each thread has a diff view like a pull request. Files are grouped by risk, critical first. Mark a file read with 1 key, comment on a line for yourself or for the agents.',
     shot: 'review',
     width: 1139,
     height: 931,
@@ -40,7 +40,7 @@ const views = [
   },
   {
     name: 'All your pull requests',
-    body: 'Manage all your pull requests right from inside codehead.',
+    body: 'All pull requests of your account in 1 list. Read the checks and comments, reply, set labels and merge from the terminal.',
     shot: 'merge',
     width: 1920,
     height: 1080,
@@ -131,6 +131,10 @@ const faq: [string, string][] = [
     'A multiplexer shows you several agents at once. codehead also runs your checks after each turn that changed files, runs your benchmarks when a change touches their paths and before ship, keeps the results per thread, sorts the diff for reading, tracks what you read, and asks before a push when something is open. It runs the agents in a sandbox and keeps each thread as plain files on disk.',
   ],
   [
+    'Does codehead make me read every line?',
+    'No. It sorts the diff by risk, counts the files you marked read and asks before a push while files are unread. You can ship anyway, and the override goes into the pull request. How deep you read stays your decision.',
+  ],
+  [
     'Is it OK to run my Claude or Codex subscription this way?',
     'codehead starts the CLI you installed and logged in to: <code>claude -p</code> for Claude Code, <code>codex app-server</code> for Codex, the Agent Client Protocol for the others. Your login stays inside that CLI, and codehead has no API key of its own and no token proxy. Whether your plan covers this kind of use is a question for your provider’s terms.',
   ],
@@ -206,29 +210,11 @@ const jsonld = {
       </Views>
     </section>
 
-    <section class="split" aria-labelledby="chat">
-      <ChatTour
-        id="chat"
-        view="chat"
-        title="Agents ask, hand over and review each other"
-        sub="Named agents on different harnesses share 1 thread. You read along and step in with 1 key."
-        links={[
-          ['/docs/concepts/messaging/', 'how agents message each other'],
-          ['/docs/concepts/agents/', 'agents'],
-        ]}
-        steps={chat}
-      />
-    </section>
-
-    <section class="split" aria-labelledby="devices"><Remote /></section>
-
-    <section class="split" aria-labelledby="core"><Core /></section>
-
     <section class="split" aria-labelledby="checks">
       <header class="sec-head">
         <div>
           <p class="status"><i aria-hidden="true">●</i> checks</p>
-          <h2 id="checks">codehead runs your checks, not the agent</h2>
+          <h2 id="checks">codehead runs your checks after each agent turn</h2>
         </div>
       </header>
       <ol class="steps">
@@ -251,9 +237,27 @@ const jsonld = {
         }
       </ol>
       <div class="sec-text">
-        <p class="hints"><span><a href="/docs/concepts/review/#the-evidence-ledger">how the ledger works →</a></span><span><a href="/docs/concepts/review/#ship-gate">the ship gate →</a></span></p>
+        <p class="hints"><span>green means your checks pass. whether the change is right stays your call</span><span><a href="/docs/concepts/review/#the-evidence-ledger">how the ledger works →</a></span><span><a href="/docs/concepts/review/#ship-gate">the ship gate →</a></span></p>
       </div>
     </section>
+
+    <section class="split" aria-labelledby="chat">
+      <ChatTour
+        id="chat"
+        view="chat"
+        title="Agents ask, hand over and review each other"
+        sub="Named agents on different harnesses share 1 thread. Their questions come to you, and every message, tool run and thought stays in the stream to read."
+        links={[
+          ['/docs/concepts/messaging/', 'how agents message each other'],
+          ['/docs/concepts/agents/', 'agents'],
+        ]}
+        steps={chat}
+      />
+    </section>
+
+    <section class="split" aria-labelledby="devices"><Remote /></section>
+
+    <section class="split" aria-labelledby="core"><Core /></section>
 
     <section class="faq" aria-labelledby="faq">
       <header class="sec-head">

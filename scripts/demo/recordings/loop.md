@@ -120,7 +120,7 @@ sleep 2.5
 shot green
 key esc
 sleep 0.5
-click 'migrations/0009_endpoint_disabled\.sql ─'
+click '☐ migrations/0009_endpoint_disabled\.sql'
 sleep 0.8
 type "v"
 sleep 2.5

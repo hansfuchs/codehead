@@ -5,8 +5,8 @@ description: A terminal UI for coding agents. What it does and how a thread work
 
 <!-- DRAFT 2026-11-28: copy by an agent, the owner rewrites it before a deploy -->
 
-codehead is a terminal UI for coding agents, for developers who have to work with agents and
-would rather not hate it. It runs the agents in your terminal, runs your tests, linters and
+codehead is a terminal UI for coding agents, for developers who work with agents and do not
+want to hand over their thinking. It runs the agents in your terminal, runs your tests, linters and
 benchmarks against what they wrote, and sorts the diff so you read the risky part first.
 
 You write the task, with notes and context, pick the agents and the branch, and codehead starts
