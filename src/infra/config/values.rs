@@ -36,6 +36,7 @@ plain_keys! {
     "messages" => messages,
     "thoughts" => thoughts,
     "edits" => edits,
+    "lean_code" => lean_code,
     "rank" => rank,
     "classify" => classify,
     "review" => review,
@@ -155,6 +156,7 @@ pub(crate) fn defaults() -> File {
         messages: Some("bubbles".into()),
         thoughts: Some("hidden".into()),
         edits: Some("diff".into()),
+        lean_code: Some("full".into()),
         editor: Some("auto".into()),
         ports: Some("auto".into()),
         previews: Some("auto".into()),
@@ -251,6 +253,14 @@ pub(crate) fn edits() -> crate::engine::edits::Mode {
     env("CODEHEAD_EDITS")
         .or_else(|| get().edits.clone())
         .and_then(|value| crate::engine::edits::Mode::parse(&value))
+        .unwrap_or_default()
+}
+
+/// The code rules of the system prompt: $`CODEHEAD_LEAN_CODE`, else `lean_code`, else full.
+pub(crate) fn lean_code() -> crate::engine::harness::LeanCode {
+    env("CODEHEAD_LEAN_CODE")
+        .or_else(|| get().lean_code.clone())
+        .and_then(|value| crate::engine::harness::LeanCode::parse(&value))
         .unwrap_or_default()
 }
 

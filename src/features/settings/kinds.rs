@@ -165,6 +165,12 @@ pub(crate) const EDITS: Kind = Kind::Choice(&[
     ("files", "the names of the files you changed"),
     ("diff", "the diff of your changes"),
 ]);
+pub(crate) const LEAN_CODE: Kind = Kind::Choice(&[
+    ("off", "0 code rules in the prompt"),
+    ("lite", "builds what was asked, names the smaller option"),
+    ("full", "the smallest complete change"),
+    ("ultra", "also pushes back on parts of the request"),
+]);
 pub(crate) const PORTS: Kind = Kind::Choice(&[
     ("auto", "portless when it is installed"),
     ("portless", "always portless"),

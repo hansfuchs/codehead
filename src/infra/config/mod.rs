@@ -28,6 +28,9 @@ pub(crate) struct File {
     /// What an agent learns of edits in its worktree since its last turn, not its own: `off`,
     /// `files` or `diff` (default).
     pub edits: Option<String>,
+    /// How hard the system prompt pushes for the smallest complete change: `off`, `lite`,
+    /// `full` (default) or `ultra`.
+    pub lean_code: Option<String>,
     /// Old name of `classify`: `claude:<model>` or `off`.
     pub rank: Option<String>,
     /// Side jobs (`engine::side_jobs::Spec`): the changes view classifier (tabs + order), the
@@ -165,7 +168,7 @@ fn get() -> File {
 }
 
 /// The plain keys of a settings file (the tables: colors, aliases, harness).
-const PLAIN_KEYS: [&str; 33] = [
+const PLAIN_KEYS: [&str; 34] = [
     "notes",
     "home",
     "device",
@@ -177,6 +180,7 @@ const PLAIN_KEYS: [&str; 33] = [
     "messages",
     "thoughts",
     "edits",
+    "lean_code",
     "rank",
     "classify",
     "review",
@@ -209,6 +213,7 @@ pub(crate) fn validate(key: &str, value: &str) -> Result<(), String> {
         "messages" if crate::domain::chat::Look::parse(trimmed).is_none() => Err(format!("messages: bubbles or lines, not {trimmed}")),
         "thoughts" if crate::domain::chat::Thoughts::parse(trimmed).is_none() => Err(format!("thoughts: hidden, folded or open, not {trimmed}")),
         "edits" if crate::engine::edits::Mode::parse(trimmed).is_none() => Err(format!("edits: off, files or diff, not {trimmed}")),
+        "lean_code" if crate::engine::harness::LeanCode::parse(trimmed).is_none() => Err(format!("lean_code: off, lite, full or ultra, not {trimmed}")),
         "ports" if crate::infra::portless::Mode::parse(trimmed).is_none() => Err(format!("ports: auto, portless or block, not {trimmed}")),
         "previews" if !matches!(trimmed, "auto" | "kitty" | "iterm2" | "sixel" | "off") => Err(format!("previews: auto, kitty, iterm2, sixel or off, not {trimmed}")),
         "rank" | "classify" | "review" | "commit" | "handoff" | "workers" => crate::engine::side_jobs::parse(trimmed).map(|_| ()).map_err(|error| format!("{key}: {error}")),
@@ -397,7 +402,7 @@ mod values;
 use values::env;
 pub(crate) use values::{
     Sandbox, agent, apply, container_image, default_repo, defaults, editor, edits, endpoints, expand_aliases,
-    home_repo, messages, models, models_override, notes, palette_of, ports, prefix, previews, prompt_rows,
+    home_repo, lean_code, messages, models, models_override, notes, palette_of, ports, prefix, previews, prompt_rows,
     resolve_alias, sandbox, sandbox_tier, side_job, styles, thoughts,
 };
 

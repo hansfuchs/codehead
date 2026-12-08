@@ -97,7 +97,7 @@ fn a_section_holds_its_settings_only() {
 
     let shown: Vec<&str> = form.visible().into_iter().map(|i| form.specs[i].key).collect();
 
-    assert_eq!(shown, ["repo", "agent", "prefix", "ports"]);
+    assert_eq!(shown, ["repo", "agent", "prefix", "ports", "lean_code"]);
     assert_eq!(form.focus, form.sections[1].start);
 
     form.changed_only = true;

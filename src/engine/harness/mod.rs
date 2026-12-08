@@ -315,3 +315,6 @@ mod harness_parser;
 
 mod harness_prompt;
 pub(crate) use harness_prompt::*;
+
+mod lean_code;
+pub(crate) use lean_code::LeanCode;
