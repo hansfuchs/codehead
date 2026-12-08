@@ -9,6 +9,7 @@ import Tabs from '../components/Tabs.astro';
 import Install from '../components/Install.astro';
 import Closer from '../components/Closer.astro';
 import Core from '../components/Core.astro';
+import ChatTour from '../components/ChatTour.astro';
 import Remote from '../components/Remote.astro';
 import Views from '../components/Views.astro';
 import '../styles/landing.css';
@@ -18,7 +19,7 @@ const DRAFT = false;
 const repo = 'https://github.com/hansfuchs/codehead';
 /** The hero's text: who codehead is for, then why. `lead` stays the plain description (meta, JSON-LD). */
 const pitch =
-  'For terminal power users who work with coding agents. codehead checks their work with your tests, linters and benchmarks, and sorts the diff so you read the risky part first.';
+  'For terminal power users who work with coding agents, in whatever terminal they use. codehead helps you keep a clean codebase and understand every change your agents ship: it checks their work with your tests, linters and benchmarks, and sorts the diff so you read the risky part first.';
 const lead =
   'codehead runs coding agents in your terminal, checks their work with your tests, linters and benchmarks, and sorts the diff so you read the risky part first.';
 
@@ -48,12 +49,12 @@ const views = [
   },
 ];
 
-/** The chat in 3 cards, built like the checks: what happens, 1 sentence, a looping clip of the real
- * TUI at phone width (scripts/demo/recordings/<clip>.md → public/cards/<clip>.mp4, 840x1000 px) and
+/** The chat in 3 steps, 1 open at a time (components/ChatTour.astro): what happens, 1 sentence, a
+ * clip of the real TUI at phone width (scripts/demo/recordings/<clip>.md → public/cards/<clip>.mp4, 840x1000 px) and
  * its keys. */
-const chat: { tag: string; name: string; body: string; keys: Keys; clip: string; cloud: string; alt: string }[] = [
+const chat: { icon: string; name: string; body: string; keys: Keys; clip: string; cloud: string; alt: string }[] = [
   {
-    tag: 'questions',
+    icon: '?',
     name: 'agents ask before they guess',
     body: 'A question opens in the stream with its options. Pick with 1 key.',
     keys: [['1-9', 'pick'], ['enter', 'answer']],
@@ -62,7 +63,7 @@ const chat: { tag: string; name: string; body: string; keys: Keys; clip: string;
     alt: 'DMON thinks, asks which partition key to use for webhook_attempts, the owner picks created_at monthly, DMON goes on',
   },
   {
-    tag: 'usage limit',
+    icon: '→',
     name: 'a limit hands the thread on',
     body: '<code>@name</code> → replace puts an agent on another harness in its place.',
     keys: [['@', 'agents'], ['← →', 'add / replace']],
@@ -71,7 +72,7 @@ const chat: { tag: string; name: string; body: string; keys: Keys; clip: string;
     alt: 'EVA hits its Claude Code usage limit; the owner sends @ENOCH, on OpenCode, to replace EVA, and ENOCH writes the backfill',
   },
   {
-    tag: 'crew',
+    icon: '@',
     name: 'agents review each other',
     body: 'Named agents on different harnesses share a thread and message each other.',
     keys: [['@', 'another agent'], ['esc', 'interrupt']],
@@ -177,18 +178,19 @@ const jsonld = {
   jsonld={jsonld}
   noindex={DRAFT}
 >
-  <Tabs current="home" title="a terminal UI for coding agents" />
+  <Tabs current="home" />
 
   <main class="content tui">
-    <section class="hero">
+    <section class="hero top">
       <div class="hero-text">
-        <h1>Keep your head<br />in the code.</h1>
+        <p class="badge"><b>v0.3</b> a terminal UI for coding agents</p>
+        <h1>Keep your <em class="serif">head</em><br />in the <em class="serif">code.</em></h1>
         <p class="lead">{pitch}</p>
         <Install id="install-cmd" />
-        <p class="hints"><span>linux · macos</span><span>sandboxed by default</span><span>0 telemetry</span><span>apache-2.0</span></p>
+        <p class="hints hero-hints"><span>linux, macos</span><span>sandboxed by default</span><span>0 telemetry</span><span>apache-2.0</span></p>
       </div>
       <figure class="card">
-        <ascii-monolith src="/monolith.json"></ascii-monolith>
+        <video class="hero-eva" src="/hero/eva.mp4" autoplay muted loop playsinline aria-hidden="true"></video>
       </figure>
     </section>
 
@@ -205,34 +207,17 @@ const jsonld = {
     </section>
 
     <section class="split" aria-labelledby="chat">
-      <header class="sec-head">
-        <div>
-          <p class="status"><i aria-hidden="true">●</i> chat</p>
-          <h2 id="chat">Agents ask, hand over and review each other</h2>
-        </div>
-      </header>
-      <ol class="steps talk">
-        {
-          chat.map(({ tag, name, body, keys, clip, cloud, alt }) => (
-            <li>
-              <div class="stage" style={`--cloud:url(/stages/${cloud}.webp)`}>
-                <figure class="shot">
-                  <video data-clip src={`/cards/${clip}.mp4`} poster={`/cards/${clip}.png`} width="840" height="1000" muted loop playsinline preload="none" aria-label={alt}></video>
-                </figure>
-              </div>
-              <div class="step-text">
-                <p class="step-tag">{tag}</p>
-                <h3>{name}</h3>
-                <p set:html={body} />
-                <p class="hints kbds">{keys.map(([key, label]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {label}</span>)}</p>
-              </div>
-            </li>
-          ))
-        }
-      </ol>
-      <div class="sec-text">
-        <p class="hints"><span><a href="/docs/concepts/messaging/">how agents message each other →</a></span><span><a href="/docs/concepts/agents/">agents →</a></span></p>
-      </div>
+      <ChatTour
+        id="chat"
+        view="chat"
+        title="Agents ask, hand over and review each other"
+        sub="Named agents on different harnesses share 1 thread. You read along and step in with 1 key."
+        links={[
+          ['/docs/concepts/messaging/', 'how agents message each other'],
+          ['/docs/concepts/agents/', 'agents'],
+        ]}
+        steps={chat}
+      />
     </section>
 
     <section class="split" aria-labelledby="devices"><Remote /></section>
@@ -351,15 +336,6 @@ const jsonld = {
       addEventListener('load', light);
       calm.addEventListener('change', light);
       light();
-    }
-  </script>
-  <script is:inline>
-    // the chat clips loop while on screen, 0 download before; reduced motion: the poster only
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const watch = new IntersectionObserver((entries) =>
-        entries.forEach(({ target, isIntersecting }) => (isIntersecting ? target.play().catch(() => {}) : target.pause())),
-      );
-      document.querySelectorAll('video[data-clip]').forEach((clip) => watch.observe(clip));
     }
   </script>
 

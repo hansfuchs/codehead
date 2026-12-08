@@ -1,18 +1,18 @@
 /* The landing page, drawn with the TUI's own parts (src/ui, src/screens/thread_view): the tab
  * bar with a dotted rule, boxes with their label on the border line, status rows, the key hint
- * row. 1 mono font, like a terminal. Every picture of codehead is a frame of a recording. */
+ * row. Switzer for all text, Server Mono only in terminals and code. Every picture of codehead is a frame of a recording. */
 
-/* ---------- the page: a terminal, 1 mono ---------- */
+/* ---------- the page: the TUI's parts, set in Switzer ---------- */
 .tabs,
 .tui,
 .keys {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 15px;
   line-height: 1.6;
   letter-spacing: 0;
 }
 .content.tui {
-  max-width: 1232px;
+  max-width: var(--frame);
   margin: 0 auto;
   padding: 0 var(--gutter) 160px;
 }
@@ -24,8 +24,13 @@
 .tui > section.hero {
   margin-top: 0;
 }
+
+/* white space between the framed boxes */
+.tui > section.hero.top {
+  margin-top: 48px;
+}
 .tui > section.demo {
-  margin-top: 0;
+  margin-top: 48px;
 }
 .tui p {
   margin: 0;
@@ -42,59 +47,53 @@
   font-size: inherit;
 }
 
-/* ---------- tab bar: ⌂ home │ chat changes merge files │ title ---------- */
+/* ---------- header: a framed bar, wordmark + links left, crew + install right ---------- */
 .tabs {
   position: sticky;
   top: 0;
   z-index: 10;
-  display: flex;
-  align-items: center;
-  gap: 2ch;
-  height: 48px;
-  padding: 0 var(--gutter);
-  border-bottom: 1px dotted var(--line);
+  padding: 12px var(--gutter) 0;
   background: var(--paper) var(--grain);
   white-space: nowrap;
 }
+.tabs-frame {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  max-width: calc(var(--frame) - 2 * var(--gutter));
+  height: 68px;
+  margin: 0 auto;
+  padding: 0 32px;
+  border: 1px solid var(--line);
+}
 .tab {
-  padding: 1px 1ch;
+  display: inline-block;
+  padding: 6px 8px;
   color: var(--soft);
+  font-family: var(--mono);
+  font-size: 13px;
   text-decoration: none;
 }
-.tab:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
+.tab:hover,
 .tab[aria-current='page'] {
-  background: var(--accent);
-  color: var(--paper);
+  color: var(--ink);
 }
 .tab.brand {
   display: flex;
+  gap: 8px;
   align-items: center;
-  gap: 1ch;
-  padding-left: 0;
   color: var(--ink);
 }
-.tab.brand:hover {
-  background: none;
-}
-.tabs .wordmark {
-  width: 78px;
-  height: 16px;
+/* EVA from the hero video (frame 4.0 s, eva-mark.png 132x144); the wordmark is 1/3 of its height */
+.tabs .eva-mark {
+  display: block;
+  width: 35.75px;
+  height: 39px;
 }
 .tab-group {
   display: flex;
-  align-self: stretch;
   align-items: center;
-  gap: 1ch;
-  padding: 0 2ch;
-  border-left: 1px solid var(--line);
-  border-right: 1px solid var(--line);
-}
-.tab-title {
-  color: var(--ink);
-  font-weight: 700;
+  gap: 4px;
 }
 .tab-crew {
   flex: 1;
@@ -102,6 +101,20 @@
   justify-content: flex-end;
   min-width: 0;
   overflow: hidden;
+}
+.tab-cta {
+  display: inline-block;
+  flex: none;
+  padding: 9px 16px;
+  background: var(--accent-fill);
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 13px;
+  text-decoration: none;
+}
+.tab-cta:hover {
+  background: var(--accent);
+  color: var(--paper);
 }
 crew-strip {
   display: flex;
@@ -117,6 +130,8 @@ crew-strip .strip-faces {
 }
 crew-strip canvas {
   display: block;
+  /* the crew's colors are made for the TUI's dark paper: darker on the light bar */
+  filter: brightness(0.6) saturate(1.4);
 }
 crew-strip canvas[hidden] {
   display: none;
@@ -130,7 +145,6 @@ crew-strip canvas[data-status='done'] {
 crew-strip .strip-line {
   min-width: 0;
   overflow: hidden;
-  font-family: var(--mono);
   font-size: 12px;
   text-overflow: ellipsis;
 }
@@ -211,6 +225,7 @@ crew-strip .strip-line {
   position: relative;
   margin: 0;
   border: 1px solid var(--line);
+  background: var(--paper);
 }
 .tbox.warn {
   border-color: var(--attention);
@@ -257,18 +272,13 @@ crew-strip .strip-line {
   color: var(--error);
 }
 
-/* ---------- hero: text left, the stone right: its top 2/3 above the clips' box ---------- */
+/* ---------- hero: a framed box, text left, the stone on dark right ---------- */
 .hero {
-  /* the stone: 34 rows of braille; 1/3 of them sink behind the clips' box below the hero */
-  --stone-cell: clamp(6.4px, 0.78vw, 9.6px);
-  --stone-rows: calc(34 * 1.2 * var(--stone-cell));
-  --hero-foot: 72px;
-
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 32px 48px;
   align-items: start;
-  padding: 72px 0 var(--hero-foot);
+  padding: 72px 0;
 }
 .hero h1 {
   margin: 0 0 14px;
@@ -280,10 +290,90 @@ crew-strip .strip-line {
   margin-bottom: 32px;
   color: var(--soft);
 }
-.card {
-  /* its top on the heading's top; its lower 1/3 behind the clips' box */
-  align-self: start;
-  margin: 0 0 calc(var(--stone-rows) / -3 - var(--hero-foot));
+.hero.top {
+  --stone-cell: clamp(6px, 0.95vw, 13px);
+
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0;
+  align-items: stretch;
+  padding: 0;
+  border: 1px solid var(--line);
+}
+.hero.top .hero-text {
+  align-self: center;
+  padding: 72px 32px;
+}
+.hero.top h1 {
+  margin: 20px 0 20px;
+  font-size: clamp(36px, 4.4vw, 60px);
+  font-weight: 450;
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+}
+.hero.top .install-row .term {
+  font-size: 14px;
+}
+.hero.top .lead {
+  max-width: 44ch;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px 3px 3px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.badge b {
+  padding: 2px 6px;
+  background: var(--accent-fill);
+  color: var(--accent);
+  font-weight: 400;
+}
+/* the facts under the install row: small, soft, 1 line */
+.hero-hints {
+  margin-top: 14px;
+  font-size: 12.5px;
+}
+.hero.top .card {
+  /* the media cell: dark, 4 px in from the frame, beside the text */
+  display: grid;
+  place-items: center;
+  grid-column: 2;
+  grid-row: 1;
+  margin: 4px 4px 4px 0;
+  overflow: hidden;
+  background: #120700;
+  color-scheme: dark;
+  --paper: #120700;
+  --ink: #ece0d2;
+  --accent: #cc5c10;
+  --attention: #e8cc60;
+}
+/* EVA, rendered by scripts/glyph_video.py on the card's own #120700: the card crops, never letterboxes */
+.hero.top .card {
+  position: relative;
+}
+.hero-eva {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@media (max-width: 899px) {
+  .hero.top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero.top .card {
+    display: none;
+  }
 }
 
 /* install: the prompt box. The command wraps, never scrolls */
@@ -292,6 +382,7 @@ crew-strip .strip-line {
   align-items: stretch;
   max-width: 62ch;
   border: 1px solid var(--line);
+  background: var(--paper);
 }
 .install-row .term {
   flex: 1;
@@ -373,27 +464,26 @@ ascii-monolith .monolith-keys {
   display: none;
 }
 
-/* ---------- the clips (components/Demo.astro): a box, its tabs like the TUI's ---------- */
+/* ---------- the clips (components/Demo.astro): a framed box, its tabs on a dark accent bar ---------- */
 .tui .demo {
   position: relative;
   margin: 0;
   padding: 0;
   border: 1px solid var(--line);
-
-  /* solid, above the hero: the stone's lower 1/3 goes behind the box */
-  z-index: 1;
-  background: var(--paper);
 }
 .tui .demo-tabs {
-  gap: 1ch;
-  padding: 8px 2ch;
-  border-bottom: 1px dotted var(--line);
+  /* the tabs fill the row: each a box, a line between them */
+  gap: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
 }
 .tui .demo-tabs button {
   position: relative;
   overflow: hidden;
-  padding: 1px 1ch;
+  padding: 12px 2ch;
   border: 0;
+  border-right: 1px solid var(--line);
   color: var(--soft);
   font-size: 15px;
   letter-spacing: 0;
@@ -404,8 +494,8 @@ ascii-monolith .monolith-keys {
   color: var(--ink);
 }
 .tui .demo-tabs button[aria-selected='true'] {
-  background: var(--accent);
-  color: var(--paper);
+  background: var(--accent-fill);
+  color: var(--accent);
 }
 .tui .demo-tabs .frame::after {
   content: none;
@@ -427,7 +517,8 @@ ascii-monolith .monolith-keys {
   align-items: baseline;
   gap: 2ch;
   padding: 10px 2ch 16px;
-  border-top: 1px dotted var(--line);
+  border-top: 0;
+  background: none;
 }
 .tui .demo-foot p {
   flex: 1;
@@ -538,7 +629,6 @@ ascii-monolith .monolith-keys {
 .steps h3 {
   margin: 0 0 10px;
   color: var(--ink);
-  font-family: var(--mono);
   font-size: 20px;
   font-weight: 400;
   line-height: 1.3;
@@ -554,7 +644,6 @@ ascii-monolith .monolith-keys {
   padding: 2px 1ch;
   background: color-mix(in oklab, var(--accent) 22%, var(--paper));
   color: var(--ink);
-  font-family: var(--mono);
   font-size: 13px;
 }
 /* the count in the box's top right corner */
@@ -649,8 +738,6 @@ ascii-monolith .monolith-keys {
 }
 .steps .tbox {
   min-width: 0;
-  background: var(--paper);
-  color: var(--ink);
 }
 .steps .term {
   padding: 18px 1.5ch 22px;
@@ -662,47 +749,11 @@ ascii-monolith .monolith-keys {
 .step-text p:last-child {
   margin: 0;
 }
-/* ---------- the chat's cards: the checks' cards, a still of the TUI in place of the box, keys ---------- */
-.talk li,
-.talk .step-text {
-  display: flex;
-  flex-direction: column;
-}
-.talk .step-text {
-  flex: 1;
-}
-.talk .step-tag {
-  align-self: flex-start;
-}
-.talk .hints.kbds {
-  margin-top: 20px;
-}
-/* the still of the real TUI: 1 terminal at phone width, as wide as the card */
-.talk .shot {
-  margin: 0;
-  border: 1px solid var(--line);
-  background: var(--paper);
-  line-height: 0;
-}
-.talk .shot video {
-  display: block;
-  width: 100%;
-  height: auto;
-}
 @media (min-width: 900px) {
   .steps {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  /* 1 row for the stages, 1 for the texts, across the 3 cards: the texts start on 1 line */
-  .talk li {
-    display: grid;
-    grid-row: span 2;
-    grid-template-rows: subgrid;
-
-    /* a subgrid takes the parent's gap: 0 between the stage and its text */
-    row-gap: 0;
-  }
 }
 
 /* ---------- boxes side by side ---------- */
@@ -808,7 +859,7 @@ ascii-monolith .monolith-keys {
   line-height: 1.02;
 }
 /* "not your codebase": 1 line, never broken */
-.closer h2 span {
+.closer h2 .serif {
   white-space: nowrap;
 }
 .tui .closer-lead {
@@ -918,11 +969,6 @@ ascii-monolith .monolith-keys {
 }
 
 /* ---------- tablets and phones ---------- */
-@media (max-width: 1068px) {
-  .tab-title {
-    display: none;
-  }
-}
 /* `.keys .keys-hint`: over `.keys p`, which sets display: flex */
 @media (hover: none), (max-width: 734px) {
   .keys .keys-hint {
@@ -938,24 +984,41 @@ ascii-monolith .monolith-keys {
   .tabs {
     gap: 1ch;
   }
+  .tabs-frame {
+    gap: 14px;
+    height: 56px;
+    padding: 0 14px;
+  }
   .tab-group {
-    gap: 0;
-    padding: 0 0.5ch;
+    gap: 10px;
   }
   .tab-crew {
+    display: none;
+  }
+  .tab-cta {
     display: none;
   }
   .tui > section {
     margin-top: 112px;
   }
-  .tui > section.hero,
-  .tui > section.demo {
+  .tui > section.hero {
     margin-top: 0;
+  }
+  .tui > section.hero.top,
+  .tui > section.demo {
+    margin-top: 24px;
   }
   .hero {
     /* 1 column, 0 stone: the heading opens the page */
     grid-template-columns: minmax(0, 1fr);
     padding: 40px 0 36px;
+  }
+  .hero.top {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0;
+  }
+  .hero.top .hero-text {
+    padding: 40px 16px 36px;
   }
   /* phones: 0 stone, 0 install box; the install box waits at the page's end */
   .card,
@@ -1015,11 +1078,12 @@ ascii-monolith .monolith-keys {
   .tui .demo-tabs {
     flex-wrap: nowrap;
     overflow-x: auto;
-    padding: 8px 1ch;
+    padding: 0;
     scrollbar-width: none;
   }
   .tui .demo-tabs button {
     flex: none;
+    padding: 10px 1.5ch;
   }
   .demo-screen video {
     cursor: zoom-in;

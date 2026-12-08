@@ -1,10 +1,10 @@
-/* codehead.sh. The TUI's look on the web: sharp corners, 1px plain lines, flat surfaces, a mono
- * (Server Mono) for headings and code, Rethink Sans for copy. Dark only. Colors: the TUI's
- * ember scheme (src/domain/palette.rs EMBER: surfaces, text ramp, accent, hues): burnt orange
- * on dark brown paper. Rules from the TUI: the accent marks focus, selection and the 1
- * action; a hue means a state (attention: waits on you, success, error, info). */
+/* codehead.sh. The TUI's look on the web: sharp corners, 1px plain lines, flat surfaces, Switzer
+ * for all text, a mono (Server Mono) only for code, terminals and ASCII art. Page: the light theme of
+ * hansfuchs.dev (light paper, dark brown ink, burnt orange accent). Screens of the TUI (the
+ * demo, terminals, code) keep its dark ember scheme (src/domain/palette.rs EMBER): `.screen`.
+ * Rules from the TUI: the accent marks focus, selection and the 1 action; a hue means a state
+ * (attention: waits on you, success, error, info). */
 @import '@fontsource/ibm-plex-mono/latin-400.css';
-@import '@fontsource-variable/rethink-sans';
 
 /* Server Mono (servermono.com, SIL OFL 1.1, public/fonts/ServerMono-LICENSE.md) */
 @font-face {
@@ -15,20 +15,90 @@
   font-display: swap;
 }
 
+/* Switzer (Indian Type Foundry, fontshare.com, ITF Free Font License,
+ * public/fonts/Switzer-LICENSE.md): variable, 100 to 900 */
+@font-face {
+  font-family: 'Switzer';
+  src: url('/fonts/Switzer-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Switzer';
+  src: url('/fonts/Switzer-VariableItalic.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Instrument Serif';
+  src: url('/fonts/InstrumentSerif-Italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
 :root {
+  color-scheme: light;
+  /* surfaces: paper < raise < hover < surface2, each 5-8 % more ink */
+  --paper: #eddbc7;
+  --raise: #e4d2be;
+  --hover: #dbc9b6;
+  --surface2: #d1beac;
+  --code-bg: #2d1a14;
+  /* text ramp + accent: hansfuchs.dev light. soft on paper 5.3:1, accent on paper 4.9:1 */
+  --ink: #3c231c;
+  --soft: #6e5249;
+  --accent: #9c4208;
+  --on-accent: var(--paper);
+  /* roles: 1 hue, 1 meaning; each 4.5:1 or more on paper */
+  --attention: #7a5e00;
+  --success: #3f6b22;
+  --error: #a52c42;
+  --info: #2a6380;
+  --tint: rgb(156 66 8 / 0.22);
+  /* page lines: ink at 20 %; accent fills (active tab, chips, buttons): accent at 22 %, text in the accent */
+  --line: rgb(60 35 28 / 0.2);
+  --line-faint: rgb(60 35 28 / 0.12);
+  --accent-fill: rgb(156 66 8 / 0.22);
+  /* the framed column of the header and the hero */
+  --frame: 1232px;
+  /* all text: Switzer; code, terminals, ASCII art: Server Mono (their columns line up) */
+  --mono: 'Server Mono', 'IBM Plex Mono', ui-monospace, monospace;
+  --sans: 'Switzer', system-ui, sans-serif;
+  --font: var(--sans);
+  --bar: 56px;
+  --side: 248px;
+  --gutter: 16px;
+  /* the hover dither: the accent, solid; [data-dither] sets its alpha */
+  --dither-color: var(--accent);
+  /* amber grain of hansfuchs.dev */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .93 0 0 0 0 .56 0 0 0 0 .1 .2 0 0 0 -.08'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* the TUI's own screens: its dark ember scheme */
+.screen,
+.code,
+.term,
+.tbox,
+.tui .demo-screen,
+.tour-clip,
+.quit-view,
+.floor-box,
+.node,
+.install-row {
   color-scheme: dark;
-  /* surfaces (TUI slots base < surface0 < surface1 < surface2), warm: hue 20 */
   --paper: #120700;
   --raise: #24130a;
   --hover: #362014;
   --surface2: #482f21;
   --code-bg: #0d0400;
-  /* text ramp + accent: the TUI's ember scheme (src/domain/palette.rs EMBER). accent on paper: 4.8:1 */
   --ink: #ece0d2;
   --soft: #b09c8a;
   --accent: #cc5c10;
   --on-accent: var(--paper);
-  /* roles (src/theme.rs): 1 hue, 1 meaning */
   --attention: #e8cc60;
   --success: #96be6e;
   --error: #ec5c70;
@@ -36,20 +106,19 @@
   --tint: var(--ink);
   --line: color-mix(in oklab, var(--ink) 26%, var(--paper));
   --line-faint: color-mix(in oklab, var(--ink) 13%, var(--paper));
-  /* headings + code: Server Mono; copy: Rethink Sans */
-  --mono: 'Server Mono', 'IBM Plex Mono', ui-monospace, monospace;
-  --sans: 'Rethink Sans Variable', 'Rethink Sans', system-ui, sans-serif;
-  --font: var(--sans);
-  --bar: 56px;
-  --side: 248px;
-  --gutter: 16px;
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .62 0 0 0 0 .5 .14 0 0 0 -.07'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --dither-color: var(--ink);
+  /* inherited text keeps the page's ink: set it again */
+  color: var(--ink);
+}
+.code,
+.term {
+  --paper: #2d1a14;
 }
 
 /* reverse-video surfaces: the dither in paper */
-[aria-current='page'],
+[aria-current='page']:not(.tab),
 .button:not(.outline),
-.demo-tabs button[aria-selected='true'] {
+.tab-cta:hover {
   --dither-color: var(--paper);
 }
 
@@ -184,8 +253,13 @@ button:focus-visible {
 /* ---------- code ---------- */
 pre,
 code,
-kbd {
+.prose .sprite {
   font-family: var(--mono);
+  font-size: 16px;
+}
+/* keys are text: Switzer, over the browser's monospace default */
+kbd {
+  font-family: var(--sans);
   font-size: 16px;
 }
 :not(pre) > code {
@@ -706,7 +780,7 @@ body {
   padding: 14px var(--gutter);
 }
 
-/* ---------- type: Server Mono for headings + code, Rethink Sans for copy ---------- */
+/* ---------- type: Switzer for all text, Server Mono for code ---------- */
 body {
   font-size: 16px;
   letter-spacing: 0;
@@ -717,7 +791,6 @@ h3,
 h4,
 .bar .brand,
 .logo {
-  font-family: var(--mono);
   letter-spacing: 0;
   text-transform: none;
 }
@@ -749,16 +822,16 @@ ascii-moai pre, ascii-monolith pre {
   font-family: 'IBM Plex Mono', ui-monospace, monospace;
 }
 
-/* the wordmark: 39x8 px, 2 or 3 screen px per px */
+/* the wordmark: Switzer 600; its ink ("d", "h" top to "e" bottom) is 0.735 em: 17.7 px → 13 px */
 .wordmark {
   display: block;
-  width: 78px;
-  height: 16px;
   color: var(--ink);
-}
-.bar .wordmark {
-  width: 117px;
-  height: 24px;
+  font-family: 'Switzer', sans-serif;
+  font-size: 17.7px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: -1px;
+  line-height: 1;
 }
 h1,
 h2,
@@ -817,6 +890,15 @@ html {
   padding: 0 8px;
   background: var(--c);
   color: var(--paper);
-  font-family: var(--mono);
   font-size: 13px;
+}
+
+/* special highlighting: 1-2 words of a heading in the serif italic, the accent */
+em.serif {
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-size: 1.12em;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--accent);
 }

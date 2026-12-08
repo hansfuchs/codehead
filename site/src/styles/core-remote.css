@@ -220,9 +220,15 @@ crew-work {
   border-bottom: 1px solid var(--line-faint);
   font-size: 14px;
 }
+/* the dot: drawn, the font's ● is an oval */
 .node-name i {
-  color: var(--success);
-  font-style: normal;
+  flex: none;
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+  font-size: 0;
 }
 .node-name span {
   margin-left: auto;

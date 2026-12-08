@@ -1,0 +1,140 @@
+---
+/** The chat section, built like trace.so's feature list: the heading;
+ * below, the steps as a list left, the sentence and links under them (the open one: its text, its keys, a bar that fills while
+ * its clip plays) and 1 stage right with the open step's clip. A clip's end opens the next step;
+ * a click opens any. With reduced motion: the posters, 0 autoplay. */
+import '../styles/chat-tour.css';
+
+interface Step {
+  /** 1 glyph in front of the name */
+  icon: string;
+  name: string;
+  /** HTML. */
+  body: string;
+  /** per hint: the keys (1 box per key, split at spaces), what they do */
+  keys: [string, string][];
+  /** public/cards/<clip>.mp4, 840x1000 px */
+  clip: string;
+  cloud: string;
+  alt: string;
+}
+
+interface Props {
+  id: string;
+  view: string;
+  title: string;
+  sub: string;
+  links: [string, string][];
+  steps: Step[];
+}
+
+const { id, view, title, sub, links, steps } = Astro.props;
+---
+
+<chat-tour class="tour">
+  <header class="sec-head">
+    <p class="status"><i aria-hidden="true">●</i> {view}</p>
+    <h2 id={id}>{title}</h2>
+  </header>
+  <div class="tour-body">
+    <div class="tour-side">
+      <ol class="tour-steps">
+        {
+          steps.map(({ icon, name, body, keys }, at) => (
+            <li class={at === 0 ? 'on' : undefined}>
+              <button type="button" class="tour-name" aria-expanded={at === 0 ? 'true' : 'false'}>
+                <span class="tour-icon" aria-hidden="true">{icon}</span>
+                <h3>{name}</h3>
+              </button>
+              <div class="tour-text">
+                <p set:html={body} />
+                <p class="hints kbds">{keys.map(([key, label]) => <span>{key.split(' ').map((one) => <kbd>{one}</kbd>)} {label}</span>)}</p>
+              </div>
+              <span class="tour-bar" aria-hidden="true" />
+            </li>
+          ))
+        }
+      </ol>
+      <div class="tour-aside">
+        <p class="sub">{sub}</p>
+        <p class="hints">{links.map(([href, label]) => <span><a href={href}>{label} →</a></span>)}</p>
+      </div>
+    </div>
+    <div class="tour-stage">
+      {
+        steps.map(({ clip, cloud, alt }, at) => (
+          <figure class={at === 0 ? 'stage on' : 'stage'} style={`--cloud:url(/stages/${cloud}.webp)`}>
+            <video class="tour-clip" src={`/cards/${clip}.mp4`} poster={`/cards/${clip}.png`} width="840" height="1000" muted playsinline preload="none" aria-label={alt} />
+          </figure>
+        ))
+      }
+    </div>
+  </div>
+</chat-tour>
+
+<script>
+  /** 1 step open: its clip plays while the section is on screen, its bar follows the clip, the
+   * clip's end opens the next step. */
+  class ChatTour extends HTMLElement {
+    private at = 0;
+    private seen = false;
+    private frame = 0;
+    private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+    connectedCallback(): void {
+      this.names().forEach((name, at) => name.addEventListener('click', () => this.open(at)));
+      this.clips().forEach((clip) => clip.addEventListener('ended', () => this.open((this.at + 1) % this.clips().length)));
+      new IntersectionObserver(([entry]) => {
+        this.seen = entry?.isIntersecting ?? false;
+        this.play();
+      }).observe(this);
+    }
+
+    private steps(): HTMLElement[] {
+      return [...this.querySelectorAll<HTMLElement>('.tour-steps li')];
+    }
+
+    private names(): HTMLButtonElement[] {
+      return [...this.querySelectorAll<HTMLButtonElement>('.tour-name')];
+    }
+
+    private clips(): HTMLVideoElement[] {
+      return [...this.querySelectorAll<HTMLVideoElement>('.tour-clip')];
+    }
+
+    private open(at: number): void {
+      this.at = at;
+      this.steps().forEach((step, i) => step.classList.toggle('on', i === at));
+      this.names().forEach((name, i) => name.setAttribute('aria-expanded', String(i === at)));
+      this.querySelectorAll('.tour-stage .stage').forEach((stage, i) => stage.classList.toggle('on', i === at));
+      this.clips().forEach((clip, i) => {
+        if (i !== at) clip.pause();
+      });
+      const clip = this.clips()[at];
+      if (clip) clip.currentTime = 0;
+      this.play();
+    }
+
+    private play(): void {
+      const clip = this.clips()[this.at];
+      cancelAnimationFrame(this.frame);
+      if (!clip || this.calm.matches || !this.seen) {
+        clip?.pause();
+        return;
+      }
+      clip.play().catch(() => {});
+      this.follow();
+    }
+
+    /** the open step's bar: the share of its clip played */
+    private follow(): void {
+      const clip = this.clips()[this.at];
+      const bar = this.steps()[this.at]?.querySelector<HTMLElement>('.tour-bar');
+      if (!clip || !bar) return;
+      bar.style.setProperty('--played', String(clip.duration ? clip.currentTime / clip.duration : 0));
+      this.frame = requestAnimationFrame(() => this.follow());
+    }
+  }
+
+  customElements.define('chat-tour', ChatTour);
+</script>

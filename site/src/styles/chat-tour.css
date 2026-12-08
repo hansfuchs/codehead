@@ -1,0 +1,157 @@
+/* ---------- the chat section (components/ChatTour.astro): the hero's tab group, upright, the steps
+ * left of 1 stage ---------- */
+/* the steps on top, the sentence and the links at the bottom of the column */
+.tour-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tour-aside {
+  margin-top: auto;
+  padding: 32px 3ch 28px;
+  color: var(--soft);
+}
+.tui .tour-aside .sub {
+  max-width: 40ch;
+  margin: 0 0 12px;
+}
+
+/* 1 frame like the hero demo's: a line around it, a line between the tabs and the stage */
+.tour-body {
+  display: grid;
+  border: 1px solid var(--line);
+}
+.tour-steps {
+  display: grid;
+  align-content: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tour-steps li {
+  position: relative;
+  border-bottom: 1px solid var(--line);
+  transition: background-color 0.2s;
+}
+.tour-steps li:hover {
+  background: var(--hover);
+}
+.tour-steps li.on {
+  background: var(--accent-fill);
+}
+.tour-name {
+  display: flex;
+  gap: 2ch;
+  align-items: baseline;
+  width: 100%;
+  padding: 20px 3ch;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tour-icon {
+  flex: none;
+  width: 2ch;
+  font-family: var(--mono);
+  font-size: 14px;
+  text-align: center;
+}
+.tui .tour-name h3 {
+  margin: 0;
+  color: inherit;
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.3;
+}
+.tour-steps li.on .tour-name {
+  padding-bottom: 8px;
+  color: var(--accent);
+}
+.tour-text {
+  display: none;
+  padding: 0 3ch 24px calc(7ch);
+  color: var(--soft);
+}
+.tour-steps li.on .tour-text {
+  display: block;
+}
+.tour-text p {
+  max-width: 40ch;
+  margin: 0;
+}
+.tour-text .hints.kbds {
+  margin-top: 16px;
+}
+
+/* the open step's clip, played: a bar along the tab's bottom edge */
+.tour-bar {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(var(--played, 0));
+  transform-origin: left;
+}
+.tour-steps li:not(.on) .tour-bar {
+  display: none;
+}
+
+/* the clips in 1 cell: the stage keeps its size from step to step */
+.tour-stage {
+  display: grid;
+  min-width: 0;
+  border-top: 1px solid var(--line);
+}
+.tour-stage .stage {
+  display: grid;
+  grid-area: 1 / 1;
+  place-items: center;
+  padding: clamp(16px, 3vw, 40px);
+  border: 0;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.3s, visibility 0.3s;
+}
+.tour-stage .stage.on {
+  visibility: visible;
+  opacity: 1;
+}
+
+/* a clip of the TUI at phone width (840x1000): 528 px wide, 1.5 x the old card's; the width alone
+ * sets the size, so the ratio holds */
+.tour-clip {
+  display: block;
+  width: min(100%, 528px);
+  height: auto;
+  aspect-ratio: 840 / 1000;
+  border: 1px solid var(--line);
+}
+
+@media (max-width: 899px) {
+  .tour-name {
+    padding: 14px 2ch;
+  }
+  .tui .tour-name h3 {
+    font-size: 17px;
+  }
+  .tour-text {
+    padding: 0 2ch 18px 6ch;
+  }
+  .tour-aside {
+    padding: 20px 2ch;
+  }
+}
+@media (min-width: 900px) {
+  .tour-body {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+  .tour-stage {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+}
