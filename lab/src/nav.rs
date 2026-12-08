@@ -29,7 +29,7 @@ pub static TREE: Node = Node {
                 Node { name: "space", kids: &RENDERS },
             ],
         },
-        Node { name: "experiments", kids: &[leaf("loaders"), leaf("monolith"), leaf("big"), leaf("tokens")] },
+        Node { name: "experiments", kids: &[leaf("loaders"), leaf("monolith"), leaf("big"), leaf("tokens"), leaf("colors")] },
     ],
 };
 

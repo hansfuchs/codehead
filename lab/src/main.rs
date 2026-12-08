@@ -8,7 +8,7 @@
 //! ```
 //!
 //! Tabs: avatars (regi › catalog, float · geo, bio, space › solid, outline) · experiments (loaders,
-//! monolith, big, tokens).
+//! monolith, big, tokens, colors).
 //! Checks: fit (zoom shares), fit check, jumps (animation seams), blocked (the warn yellow);
 //! family-sheet, regi-sheet (frames as text); export-live (the families for codehead).
 //! Keys: ↑↓ row (tab bars, filters, page) · ←→ change the row · tab next page · s status · p spawn ·
@@ -16,6 +16,7 @@
 
 mod app;
 mod big;
+mod colors;
 mod export;
 mod fx;
 mod gallery;

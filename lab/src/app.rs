@@ -13,7 +13,7 @@ use crate::avatar::geo::Family;
 use crate::gallery::{Gallery, Look, Render, STATUS_NAMES, Source};
 use crate::glyph::{BG, CORAL, Cell, INK, MODES, MUTED, Tint, mix};
 use crate::nav::Nav;
-use crate::{big, fx, mono, put, regi, spawn, tokens, write};
+use crate::{big, colors, fx, mono, put, regi, spawn, tokens, write};
 
 /// REGI's avatar (`regi:36 eyes=11`), the 1st row of the float page.
 pub const REGI_AVATAR: (usize, usize) = (36, 11);
@@ -55,6 +55,11 @@ pub enum Filter {
     Lines,
     Tail,
     Colors,
+    Theme,
+    Mix,
+    Owner,
+    AgentText,
+    Gigas,
 }
 
 type FloatHistory = HashMap<(usize, usize), (Vec<Cell>, VecDeque<(f32, u32)>)>;
@@ -98,6 +103,8 @@ pub struct App {
     /// Tokens page: the ctx tail, the colors.
     pub ttail: usize,
     pub tcolor: usize,
+    /// Colors page: theme, mix, owner bg, agent text, GIGAS's color.
+    pub colors: colors::Picks,
 }
 
 fn cycle(value: usize, n: usize, delta: i32) -> usize {
@@ -140,6 +147,7 @@ impl App {
             bline: 0,
             ttail: 0,
             tcolor: 0,
+            colors: colors::Picks::default(),
         }
     }
 
@@ -173,6 +181,7 @@ impl App {
             "experiments/monolith" => vec![Filter::Design, Filter::StoneEyes, Filter::Mode, Filter::Tint, Filter::Status],
             "experiments/big" => vec![Filter::Size, Filter::Layout, Filter::Lines, Filter::Status],
             "experiments/tokens" => vec![Filter::Tail, Filter::Colors],
+            "experiments/colors" => vec![Filter::Theme, Filter::Mix, Filter::Owner, Filter::AgentText, Filter::Gigas],
             _ => vec![],
         }
     }
@@ -208,6 +217,11 @@ impl App {
             Filter::Lines => ("lines", regi::LINES.iter().map(|l| l.name().to_string()).collect(), self.bline),
             Filter::Tail => ("ctx tail", names(&tokens::TAILS), self.ttail),
             Filter::Colors => ("colors", names(&tokens::COLORS), self.tcolor),
+            Filter::Theme => ("theme", colors::THEMES.iter().map(|t| t.name.to_string()).collect(), self.colors.theme),
+            Filter::Mix => ("agent bg", colors::MIXES.iter().map(|m| format!("{m}%")).collect(), self.colors.mix),
+            Filter::Owner => ("owner bg", names(&colors::OWNERS), self.colors.owner),
+            Filter::AgentText => ("agent text", names(&colors::TEXTS), self.colors.text),
+            Filter::Gigas => ("GIGAS", colors::PALETTE.iter().map(|c| c.0.to_string()).collect(), self.colors.gigas),
         }
     }
 
@@ -226,6 +240,11 @@ impl App {
             Filter::Lines => self.bline = cycle(self.bline, regi::LINES.len(), delta),
             Filter::Tail => self.ttail = cycle(self.ttail, tokens::TAILS.len(), delta),
             Filter::Colors => self.tcolor = cycle(self.tcolor, tokens::COLORS.len(), delta),
+            Filter::Theme => self.colors.theme = cycle(self.colors.theme, colors::THEMES.len(), delta),
+            Filter::Mix => self.colors.mix = cycle(self.colors.mix, colors::MIXES.len(), delta),
+            Filter::Owner => self.colors.owner = cycle(self.colors.owner, colors::OWNERS.len(), delta),
+            Filter::AgentText => self.colors.text = cycle(self.colors.text, colors::TEXTS.len(), delta),
+            Filter::Gigas => self.colors.gigas = cycle(self.colors.gigas, colors::PALETTE.len(), delta),
         }
     }
 
@@ -415,6 +434,7 @@ impl App {
             }
             .draw(buf, body),
             "experiments/tokens" => tokens::Tokens { t: self.t, tail: self.ttail, color: self.tcolor }.draw(buf, body),
+            "experiments/colors" => colors::Colors { picks: &self.colors }.draw(buf, body),
             _ => {}
         }
     }
