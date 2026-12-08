@@ -25,8 +25,10 @@ def read(path, text, ms=350, start=1):
 
 def grep(pattern, out, path=None, ms=300):
     inp = {"pattern": pattern, "output_mode": "content", "-n": True}
+
     if path:
         inp["path"] = f"{P}/{path}"
+
     return {"tool": "Grep", "input": inp, "output": out.strip("\n"), "ms": ms}
 
 
@@ -65,11 +67,14 @@ def q(question, header, options, multi=False):
 def events(agent: str, steps: list, model="claude-opus-5-5", cost=0.84, prompt=None, frm="owner", to=None, gap=2500):
     """Events of 1 finished turn: PROMPT (optional), then STEPS as the host logs them."""
     ev = []
+
     if prompt:
         ev.append((None if frm == "owner" else frm, "prompt", {"from": frm, "to": to or [agent], "text": prompt, "_dt": 1000}))
+
     ev.append((agent, "session", {"session": str(uuid.uuid4()), "model": model, "_dt": 400}))
     ev.append((agent, "turn_start", {"_dt": 10}))
     total = 0
+
     for s in steps:
         if "think" in s:
             ev.append((agent, "thought", {"text": s["think"], "_dt": gap}))
@@ -82,11 +87,16 @@ def events(agent: str, steps: list, model="claude-opus-5-5", cost=0.84, prompt=N
                 name, inp, out = "mcp__codehead__set_status", s["status"], "ok"
             else:
                 name, inp, out = s["tool"], s.get("input", {}), s.get("output", "")
+
             tid = "toolu_" + uuid.uuid4().hex[:22]
+
             ev.append((agent, "tool", {"id": tid, "name": name, "input": inp, "_dt": gap}))
             ms = s.get("ms", 800)
             total += ms
+
             ev.append((agent, "tool_result", {"id": tid, "ok": s.get("ok", True), "output": out, "_dt": ms}))
+
     ev.append((agent, "turn_end", {"cost": cost, "input": 1800, "output": 4200, "cache_read": 61000, "cache_write": 5200,
                                    "ctx": 64000, "window": 200000, "ms": 52000, "_dt": 500}))
+
     return ev

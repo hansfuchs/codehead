@@ -43,12 +43,14 @@ def sprite(sid: str) -> list[str]:
 def toml_str(s: str) -> str:
     if "\n" in s:
         return '"""\n' + s.rstrip("\n") + '\n"""'
+
     return json.dumps(s, ensure_ascii=False)
 
 
 def write(path: Path, text: str, mode: int | None = None):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
+
     if mode:
         path.chmod(mode)
 
@@ -221,21 +223,27 @@ def git(cwd: Path, *args: str, env=None):
 
 def build_repo(root: Path):
     repo = root / "dev/projects/acme"
+
     if repo.exists():
         shutil.rmtree(repo)
+
     repo.mkdir(parents=True)
     env = dict(os.environ, GIT_AUTHOR_NAME="Dev", GIT_AUTHOR_EMAIL="dev@acme.test", GIT_COMMITTER_NAME="Dev",
                GIT_COMMITTER_EMAIL="dev@acme.test", HOME=str(root / "dev"))
+
     git(repo, "init", "-q", "-b", "main", env=env)
     msgs = ["feat: payment intents", "feat: double-entry ledger", "feat: refunds", "feat: signed webhooks",
             "feat: webhook retries with backoff", "chore: sqlx 0.8"]
     items = list(FILES.items())
     per = len(items) // len(msgs) + 1
+
     for i, m in enumerate(msgs):
         for p, t in items[i * per : (i + 1) * per]:
             write(repo / p, t)
+
         git(repo, "add", "-A", env=env)
         git(repo, "commit", "-q", "-m", m, env=env)
+
     return repo
 
 
@@ -323,6 +331,7 @@ def setup_git(root: Path):
     """Remote, branches and a worktree, made inside the namespace: paths read /home/dev."""
     env = dict(os.environ, HOME=H, RETRY_V1=RETRY_V1, RETRY_V2=RETRY_V2, SENDER_FIX=SENDER_FIX,
                GIT_AUTHOR_NAME="Dev", GIT_AUTHOR_EMAIL="dev@acme.test", GIT_COMMITTER_NAME="Dev", GIT_COMMITTER_EMAIL="dev@acme.test")
+
     subprocess.run(["unshare", "-rm", "/bin/sh", "-c", f"mount --bind {root} /home && {SETUP}"], check=True, env=env,
                    capture_output=True)
     out = subprocess.run(["unshare", "-rm", "/bin/sh", "-c", f"mount --bind {root} /home && cd {H}/projects/acme && git log --format=%h -2 fix/stop-the-410-retry-storm"],
@@ -334,47 +343,60 @@ def setup_git(root: Path):
 def build(root: Path, script: dict, threads: list | None = None, config: dict | None = None, gh: str = ""):
     """A fresh demo world under ROOT (mounted on /home). SCRIPT: the fake harness turns. GH: the id of
     the seeded thread that owns acme/acme#212; the world then has a `gh` (fake_gh.py) that is logged in."""
+
     if root.exists():
         subprocess.run(["chmod", "-R", "u+w", str(root)], check=False)
         shutil.rmtree(root)
+
     home = root / "dev"
+
     shutil.rmtree(run_dir(root), ignore_errors=True)
     run_dir(root).mkdir(parents=True, mode=0o700)
     write(home / ".gitconfig", "[user]\n\tname = Dev\n\temail = dev@acme.test\n[init]\n\tdefaultBranch = main\n[advice]\n\tdetachedHead = false\n")
     build_repo(root)
     hashes = setup_git(root)
+
     for old, new in hashes.items():
         script = json.loads(json.dumps(script).replace(old, new))
         threads = json.loads(json.dumps(threads).replace(old, new)) if threads else threads
+
     for p, t in NOTES.items():
         write(home / "notes" / p, t)
+
     shutil.copytree(REPO / "output-styles", home / ".config/codehead/styles")
 
     cfg = {"notes": f"{H}/notes", "styles": f"{H}/.config/codehead/styles", "agent": "EVA", "prefix": "fix",
            "models": "fable,opus,sonnet,haiku", "messages": "bubbles", "thoughts": "folded",
            # 0 model calls behind the scenes: the changes view sorts by path rules
            "classify": "off", "rank": "off", "review": "off"}
+
     cfg.update(config or {})
     lines = [f"{k} = {json.dumps(v)}" for k, v in cfg.items() if not isinstance(v, dict)]
     # the default scheme: ember (burnt orange on dark brown), as codehead.sh
     lines += ["", "[colors]", 'scheme = "ember"', "", "[aliases]", f'"acme:notes" = "{H}/notes/"']
+
     write(home / ".config/codehead.toml", "\n".join(lines) + "\n")
 
     for name, a in AGENTS.items():
         rows = sprite(a["sprite"])
         body = [f"harness = {toml_str(a['harness'])}"]
+
         for k in ("model", "effort", "mode", "color", "style", "voice", "prompt"):
             if a.get(k):
                 body.append(f"{k} = {toml_str(a[k])}")
+
         body.append("sprite = { id = %s, rows = [%s] }" % (json.dumps(a["sprite"]), ", ".join(json.dumps(r, ensure_ascii=False) for r in rows)))
         write(home / f".config/codehead/agents/{name}.toml", "\n".join(body) + "\n")
 
     # fake harnesses + codehead itself
     bin_ = home / "bin"
+
     bin_.mkdir()
     shutil.copy(REPO / "target/release/codehead", bin_ / "codehead")
     fake = (HERE / "fake_agent.py").read_text()
+
     write(bin_ / "cargo", CARGO, 0o755)
+
     for b in ["claude", "codex", "codex-acp", "opencode", "amp", "amp-acp", "goose", "pi", "pi-acp"]:
         write(bin_ / b, fake, 0o755)
 
@@ -386,6 +408,7 @@ def build(root: Path, script: dict, threads: list | None = None, config: dict | 
         git(home / "projects/acme", "remote", "add", "github", "git@github.com:acme/acme.git")
 
     demo = home / ".demo"
+
     (demo / "state").mkdir(parents=True)
     write(demo / "script.json", json.dumps(script, ensure_ascii=False, indent=1))
 
@@ -397,13 +420,17 @@ def build(root: Path, script: dict, threads: list | None = None, config: dict | 
         {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "The flake comes from `Utc::now()` in `refunds.rs:88`: 2 calls 1 ms apart round to different cents windows. Fix: pass 1 clock into the refund builder."}]}},
         {"type": "ai-title", "aiTitle": "Refund test flakes on CI"},
     ]
+
     write(proj / f"{sid}.jsonl", "\n".join(json.dumps(x) for x in tr) + "\n")
 
     now = int(time.time())
+
     write(home / ".local/share/codehead/limits.json", json.dumps({"claude": {
         "five_hour": {"pct": 34.0, "resets": now + 2 * 3600 + 840}, "seven_day": {"pct": 58.0, "resets": now + 3 * 86400}}}))
+
     for t in threads or []:
         seed_thread(home, t)
+
     return home
 
 
@@ -416,20 +443,27 @@ def seed_thread(home: Path, t: dict):
     rec = {"id": t["id"], "title": t["title"], "task": t.get("task", t["title"]), "dir": f"{H}/projects/acme",
            "state": t.get("state", "open"), "created": created, "updated": created + int(t.get("span", 600) * 1000),
            "agents": t["agents"], "sessions": {}}
+
     for k in ("branch", "worktree"):
         if t.get(k):
             rec[k] = t[k]
+
     write(d / "thread.json", json.dumps(rec, indent=1))
     evs = []
     ts = created
+
     for agent, kind, body in t.get("events", []):
         ts += body.pop("_dt", 4000) if isinstance(body, dict) else 4000
         e = {"ts": ts}
+
         if agent:
             e["agent"] = agent
+
         e["kind"] = kind
+
         e.update(body)
         evs.append(json.dumps(e, ensure_ascii=False))
+
     write(d / "events.jsonl", "\n".join(evs) + ("\n" if evs else ""))
 
 

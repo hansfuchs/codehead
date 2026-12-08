@@ -31,6 +31,7 @@ export function seed(
   random: () => number = Math.random
 ): Board {
   const board = new Uint8Array(cols * rows);
+
   for (let i = 0; i < board.length; i++) board[i] = random() < SEED ? 1 : 0;
   return board;
 }
@@ -38,10 +39,12 @@ export function seed(
 /** 1 generation on a torus (edges wrap). B3/S23. */
 export function step(board: Board, cols: number, rows: number): Board {
   const next = new Uint8Array(board.length);
+
   for (let row = 0; row < rows; row++) {
     const up = ((row + rows - 1) % rows) * cols;
     const at = row * cols;
     const down = ((row + 1) % rows) * cols;
+
     for (let col = 0; col < cols; col++) {
       const left = (col + cols - 1) % cols;
       const right = (col + 1) % cols;
@@ -54,9 +57,11 @@ export function step(board: Board, cols: number, rows: number): Board {
         (board[down + left] ?? 0) +
         (board[down + col] ?? 0) +
         (board[down + right] ?? 0);
+
       next[at + col] = n === 3 || (n === 2 && board[at + col] === 1) ? 1 : 0;
     }
   }
+
   return next;
 }
 
@@ -68,19 +73,24 @@ export function jitter(
   random: () => number = Math.random
 ): Board {
   let alive = 0;
+
   for (const cell of board) alive += cell;
   if (alive < board.length * MIN_ALIVE) return seed(cols, rows, random);
   const sparks = Math.max(1, Math.round(board.length / SPARK_EVERY));
+
   for (let s = 0; s < sparks; s++) {
     const col = Math.floor(random() * cols);
     const row = Math.floor(random() * rows);
     const across = random() < 0.5;
+
     for (let d = -1; d <= 1; d++) {
       const c = across ? (col + d + cols) % cols : col;
       const r = across ? row : (row + d + rows) % rows;
+
       board[r * cols + c] = 1;
     }
   }
+
   return board;
 }
 
@@ -119,6 +129,7 @@ export function ditherLife(host: HTMLElement): () => void {
   function measure() {
     const nextCols = Math.max(1, Math.ceil(host.clientWidth / CELL));
     const nextRows = Math.max(1, Math.ceil(host.clientHeight / CELL));
+
     if (nextCols === cols && nextRows === rows) return;
     cols = nextCols;
     rows = nextRows;
@@ -134,6 +145,7 @@ export function ditherLife(host: HTMLElement): () => void {
     if (running) return;
     running = true;
     const style = getComputedStyle(host);
+
     color = style.getPropertyValue("--life-color").trim() || style.color;
     canvas.style.opacity =
       style.getPropertyValue("--life-alpha").trim() || "0.32";
@@ -154,6 +166,7 @@ export function ditherLife(host: HTMLElement): () => void {
 
   function update() {
     const busy = host.getAttribute("aria-busy") === "true";
+
     if (busy && !forcedColors.matches) start();
     else stop();
   }

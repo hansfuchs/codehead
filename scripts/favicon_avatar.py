@@ -36,6 +36,7 @@ def main():
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}">',
            f'<rect width="100%" height="100%" fill="{BG}"/>', f'<g fill="{ACCENT}">']
     out += [f'<circle cx="{x + shift_x:g}" cy="{y + shift_y:g}" r="0.42"/>' for x, y in sorted(dots)]
+
     print("\n".join(out + ["</g>", "</svg>"]))
 
 

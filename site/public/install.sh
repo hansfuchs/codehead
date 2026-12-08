@@ -111,10 +111,12 @@ setup_rtk() {
     say "  then run this installer again"
     return 0
   fi
+
   if ! (: </dev/tty) 2>/dev/null; then
     warn "0 terminal: run 'rtk init -g' (and --codex, --opencode, …) per harness later"
     return 0
   fi
+
   for h in claude codex opencode cursor-agent pi omp; do
     command -v "$h" >/dev/null 2>&1 || continue
     flags=$(rtk_flags "$h")
@@ -214,6 +216,7 @@ install_codehead() {
   case ":$PATH:" in
     *":$DEST:"*)
       found=$(command -v codehead || true)
+
       [ "$found" = "$DEST/codehead" ] || warn "$found is first on PATH: remove it to run this one"
       ;;
     *)

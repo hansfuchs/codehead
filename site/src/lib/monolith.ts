@@ -47,6 +47,7 @@ const esc = (ch: string) => (ch === '<' ? '&lt;' : ch === '&' ? '&amp;' : ch ===
 /** 0..1 from 2 integers: the chatter's random pick. */
 function hash(a: number, b: number): number {
   let x = (a * 374761393 + b * 668265263) | 0;
+
   x = Math.imul(x ^ (x >>> 13), 1274126177);
   return ((x ^ (x >>> 16)) >>> 0) / 4294967295;
 }
@@ -76,8 +77,10 @@ function blink(seed: number, k: number, slot: number, chance: number, dur: numbe
   const u = t + hash(seed + 101, k) * len;
   const j = Math.floor(u / len);
   const at = u - j * len;
+
   if (hash(seed * 7 + k, j * 3 + 2) >= chance) return false;
   const start = hash(seed * 7 + k, j * 3 + 3) * Math.max(0, len - dur);
+
   return at >= start && at < start + dur;
 }
 
@@ -119,27 +122,36 @@ const strays = new WeakMap<Frame, Set<number>[]>();
 
 function strayCells(f: Frame, cols: number): Set<number>[] {
   const known = strays.get(f);
+
   if (known) return known;
   const chars = [...f.c];
   const sets = f.e.map((dot) => {
     const added = new Set<number>();
+
     for (const [cell, ch] of dot) {
       const a = bits(chars[cell + Math.floor(cell / cols)]!);
       const b = bits(ch);
+
       if (a >= 0 && b >= 0 && b & ~a) added.add(cell);
     }
+
     const lone = new Set<number>();
+
     for (const cell of added) {
       const x = cell % cols;
       const near = [-cols - 1, -cols, -cols + 1, -1, 1, cols - 1, cols, cols + 1].some((d) => {
         const n = cell + d;
         return Math.abs((n % cols) - x) <= 1 && added.has(n);
       });
+
       if (!near) lone.add(cell);
     }
+
     return lone;
   });
+
   strays.set(f, sets);
+
   return sets;
 }
 
@@ -164,6 +176,7 @@ export class AsciiMonolith extends HTMLElement {
     this.#eyes.className = 'eyes';
     this.#eyes.setAttribute('aria-hidden', 'true');
     const stack = document.createElement('div');
+
     stack.className = 'stack';
     stack.append(this.#pre, this.#eyes);
     this.#label = document.createElement('p');
@@ -178,6 +191,7 @@ export class AsciiMonolith extends HTMLElement {
     } catch {
       return;
     }
+
     this.#pattern = Math.min(START_PATTERN, this.#data!.patterns.length - 1);
     this.#still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.#draw(0);
@@ -199,10 +213,13 @@ export class AsciiMonolith extends HTMLElement {
   #onKey = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey || !this.#data) return;
     const el = e.target as HTMLElement | null;
+
     if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
+
     if (e.key === 's') this.#status = (this.#status + 1) % STATUSES.length;
     else if (e.key === 'e') this.#pattern = (this.#pattern + 1) % this.#data.patterns.length;
     else return;
+
     this.#last = '';
     this.#draw(performance.now() / 1000);
   };
@@ -220,6 +237,7 @@ export class AsciiMonolith extends HTMLElement {
     const f = p.frames[i]!;
     const on = p.dots.map((_, k) => this.#still || lit(p, this.#status, t, k));
     const key = `${this.#pattern}:${i}:${on.join('')}:${this.#status}`;
+
     if (key === this.#last) return;
     this.#last = key;
     const chars = [...f.c];
@@ -231,49 +249,61 @@ export class AsciiMonolith extends HTMLElement {
     // cell index → string index: the rows are joined by \n
     const cols = this.#data!.cols;
     const lone = strayCells(f, cols);
+
     on.forEach((o, k) => {
       if (!o) return;
+
       for (const [cell, ch] of f.e[k] ?? []) {
         if (lone[k]?.has(cell)) continue;
         const at = cell + Math.floor(cell / cols);
         const a = bits(chars[at]!);
         const b = bits(ch);
+
         if (a < 0 || b < 0) {
           // not braille: the whole glyph is eye
           chars[at] = ch;
           tones[at] = eye;
           continue;
         }
+
         chars[at] = String.fromCodePoint(0x2800 + (a & b));
         if (b & ~a) over.set(at, String.fromCodePoint(0x2800 + (b & ~a)));
       }
     });
     let out = '';
     let run = ' ';
+
     for (let j = 0; j < chars.length; j++) {
       const ch = chars[j]!;
       const tn = tones[j] ?? ' ';
+
       if (ch === '\n') {
         if (run !== ' ') out += '</b>';
         run = ' ';
         out += '\n';
         continue;
       }
+
       if (tn !== run) {
         if (run !== ' ') out += '</b>';
         if (tn !== ' ') out += `<b class="s${tn}">`;
         run = tn;
       }
+
       out += esc(ch);
     }
+
     if (run !== ' ') out += '</b>';
     this.#pre!.innerHTML = out;
     // the overlay: the same glyphs, transparent (same widths), the eye dots in their tone
     let eyes = '';
+
     for (let j = 0; j < chars.length; j++) {
       const e = over.get(j);
+
       eyes += e ? `<b class="s${eye}">${e}</b>` : esc(chars[j]!);
     }
+
     this.#eyes!.innerHTML = eyes;
     // the keys hint: shown on hover (landing.css), the status it acts out
     this.#label!.textContent = `${STATUSES[this.#status]} · s: status · e: eyes`;

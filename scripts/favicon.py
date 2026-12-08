@@ -37,27 +37,35 @@ def main():
     rows = f["c"].split("\n")
     tones = f["t"].split("\n")
     dots = {}  # (x, y) → color
+
     for y, (row, trow) in enumerate(zip(rows, tones)):
         for x, ch in enumerate(row):
             c = ord(ch) - 0x2800
+
             if not 0 <= c < 256:
                 continue
+
             col = ink(TONE.get(trow[x] if x < len(trow) else "5", 1.0))
+
             for bit, (dx, dy) in enumerate(BITS):
                 if c >> bit & 1:
                     dots[(x * 2 + dx, y * 4 + dy)] = col
+
     # every eye dot lit: the dots each eye glyph adds take the accent
     for eye in f["e"]:
         for cell, ch in eye:
             x, y = cell % cols, cell // cols
             c = ord(ch) - 0x2800
             a = ord(rows[y][x]) - 0x2800 if x < len(rows[y]) else 0
+
             if not 0 <= c < 256 or not 0 <= a < 256:
                 continue
+
             # the socket's own dots stay stone (monolith.ts: overlay = b & ~a)
             for bit, (dx, dy) in enumerate(BITS):
                 if (c & ~a) >> bit & 1:
                     dots[(x * 2 + dx, y * 4 + dy)] = CORAL
+
     xs = [x for x, _ in dots]
     ys = [y for _, y in dots]
     x0, x1, y0 = min(xs), max(xs), min(ys)
@@ -66,12 +74,16 @@ def main():
     pad = max(2, size // 14)
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size + 2 * pad} {size + 2 * pad}">',
            f'<rect width="100%" height="100%" fill="{BG}"/>']
+
     # small stone dots (the screenshot's look), larger eye dots: the eyes read at 16 px
     for (x, y), col in sorted(dots.items(), key=lambda kv: kv[1] == CORAL):
         if y - y0 >= size or (x - x0) % step or (y - y0) % step:
             continue
+
         r = (0.62 if col == CORAL else 0.34) * step
+
         out.append(f'<circle cx="{x - x0 + pad + 0.5}" cy="{y - y0 + pad + 0.5}" r="{r:.2f}" fill="{col}"/>')
+
     out.append("</svg>")
     print("".join(out))
 

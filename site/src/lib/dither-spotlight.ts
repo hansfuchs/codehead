@@ -37,15 +37,18 @@ export function paintCells(
   lit: (col: number, row: number) => boolean
 ): void {
   const ctx = canvas.getContext("2d");
+
   if (!ctx || !cols || !rows) return;
   if (canvas.width !== cols) canvas.width = cols;
   if (canvas.height !== rows) canvas.height = rows;
   const image = ctx.createImageData(cols, rows);
+
   // Alpha byte of each pixel: opaque = lit.
   for (let row = 0, i = 3; row < rows; row++) {
     for (let col = 0; col < cols; col++, i += 4)
       if (lit(col, row)) image.data[i] = 255;
   }
+
   ctx.putImageData(image, 0, 0);
   // `source-in`: the fill keeps the alpha of the lit cells and sets their color.
   ctx.globalCompositeOperation = "source-in";
@@ -111,6 +114,7 @@ export function ditherSpotlight(host: HTMLElement): () => void {
 
   function readStyle() {
     const style = getComputedStyle(host);
+
     alpha = parseFloat(style.getPropertyValue("--dither-alpha")) || 0.16;
     radius = parseFloat(style.getPropertyValue("--dither-radius")) || 82;
     color = style.getPropertyValue("--dither-color").trim() || style.color;
@@ -133,11 +137,14 @@ export function ditherSpotlight(host: HTMLElement): () => void {
     const col1 = Math.min(Math.ceil(width / CELL), Math.ceil((cx + r) / CELL));
     const row0 = Math.max(0, Math.floor((cy - r) / CELL));
     const row1 = Math.min(Math.ceil(height / CELL), Math.ceil((cy + r) / CELL));
+
     for (let row = row0; row < row1; row++) {
       const dy = row * CELL + 1 - cy;
+
       for (let col = col0; col < col1; col++) {
         const d = Math.hypot(col * CELL + 1 - cx, dy);
         const t = Math.max(0, 1 - d / r);
+
         if (
           t * t * (3 - 2 * t) >
           ((BAYER_8[row % 8]?.[col % 8] ?? 0) + 0.5) / 64
@@ -146,6 +153,7 @@ export function ditherSpotlight(host: HTMLElement): () => void {
         }
       }
     }
+
     ctx!.globalAlpha = 1;
   }
 
@@ -153,6 +161,7 @@ export function ditherSpotlight(host: HTMLElement): () => void {
     frame = 0;
     if (!visible || document.hidden) return;
     const dt = Math.min(40, lastTime ? now - lastTime : 16);
+
     lastTime = now;
 
     if (reducedMotion.matches) {
@@ -163,14 +172,19 @@ export function ditherSpotlight(host: HTMLElement): () => void {
     } else {
       if (progress !== fadeTo) {
         const t = Math.min(1, Math.max(0, (now - fadeStart) / FADE_MS));
+
         progress = fadeFrom + (fadeTo - fadeFrom) * (1 - (1 - t) ** 3);
         if (t === 1) progress = fadeTo;
       }
+
       const k = 1 - Math.exp(-dt / FOLLOW_MS);
+
       x += (targetX - x) * k;
       y += (targetY - y) * k;
+
       if (progress > 0.001 && (hovered || focused)) {
         const s = (now - activeSince) / 1000;
+
         wobbleX = 14 * Math.sin((s * Math.PI * 2) / 4.8) * progress;
         wobbleY = 4 * Math.sin((s * Math.PI * 2) / 3.6) * progress;
       } else if (progress === 0) {
@@ -184,6 +198,7 @@ export function ditherSpotlight(host: HTMLElement): () => void {
       progress !== fadeTo ||
       (progress > 0 && (hovered || focused)) ||
       Math.abs(targetX - x) + Math.abs(targetY - y) > 0.1;
+
     if (!reducedMotion.matches && !forcedColors.matches && animating) {
       frame = requestAnimationFrame(tick);
     } else {
@@ -200,25 +215,30 @@ export function ditherSpotlight(host: HTMLElement): () => void {
     const disabled = host.matches(":disabled, [aria-disabled='true']");
     const next =
       !disabled && !forcedColors.matches && (hovered || focused) ? 1 : 0;
+
     if (next !== fadeTo) {
       if (next) readStyle();
       fadeFrom = progress;
       fadeTo = next;
       fadeStart = performance.now();
     }
+
     schedule();
   }
 
   function track(e: PointerEvent) {
     if (reducedMotion.matches) return;
     const rect = host.getBoundingClientRect();
+
     targetX = ((e.clientX - rect.left) * width) / rect.width;
     targetY = ((e.clientY - rect.top) * height) / rect.height;
+
     // Jump instead of easing in from the previous spot.
     if (progress < 0.01) {
       x = targetX;
       y = targetY;
     }
+
     schedule();
   }
 
@@ -262,11 +282,13 @@ export function ditherSpotlight(host: HTMLElement): () => void {
     "focus",
     () => {
       focused = host.matches(":focus-visible");
+
       if (focused) {
         activeSince = performance.now();
         targetX = width / 2;
         targetY = height / 2;
       }
+
       update();
     },
     { signal }

@@ -29,7 +29,9 @@ def pointer_img(scale: float) -> Image.Image:
     h = int(22 * scale + 6)
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
+
     d.polygon(pts, fill=(227, 210, 190, 255), outline=(204, 92, 16, 255), width=max(1, round(scale * 1.2)))
+
     return img
 
 
@@ -37,15 +39,20 @@ def bare(img: Image.Image, screen: Screen, painter: Painter, out_h: int) -> Imag
     """The frame without the tab row (row 0) and without the key hints in the last row."""
     pad, ch = painter.s.pad, painter.ch
     last = pad + (screen.lines - 1) * ch
+
     if "ctrl+p:" in screen.display[-1]:
         ImageDraw.Draw(img).rectangle([0, last, img.width, last + ch - 1], fill=BG)
+
     out = Image.new("RGB", (img.width, out_h), BG)
+
     out.paste(img.crop((0, pad + ch, img.width, img.height)), (0, pad))
+
     return out
 
 
 def main():
     ap = argparse.ArgumentParser()
+
     ap.add_argument("cast")
     ap.add_argument("out")
     ap.add_argument("size")
@@ -83,45 +90,62 @@ def main():
     last_key = None
     raw = None
     poster_done = False
+
     for f in range(total):
         t = a.start + f / a.fps
         changed = False
+
         while i < len(events) and events[i][0] <= t:
             ts, kind, data = events[i]
             i += 1
+
             if kind == "o":
                 stream.feed(data.encode())
                 changed = True
             elif kind == "m":
                 m = json.loads(data)
+
                 if "pointer" in m:
                     pointer = m["pointer"]
                     changed = True
+
                 if "click" in m:
                     pointer = m["click"]
                     click_t = ts
                     changed = True
+
         ripple = t - click_t < 0.35
+
         if changed or ripple or raw is None:
             img = painter.frame(screen, W, H)
+
             if a.bare:
                 img = bare(img, screen, painter, out_h)
+
             if pointer is not None:
                 px = painter.s.pad + pointer[0] * painter.cw + painter.cw // 2
                 py = painter.s.pad + pointer[1] * painter.ch + painter.ch // 2 - cut
+
                 if ripple:
                     k = (t - click_t) / 0.35
                     r = painter.cw * (0.6 + 1.6 * k)
                     d = ImageDraw.Draw(img, "RGBA")
+
                     d.ellipse([px - r, py - r, px + r, py + r], outline=(236, 143, 26, int(220 * (1 - k))), width=max(2, painter.cw // 5))
+
                 img.paste(arrow, (int(px) - 2, int(py) - 2), arrow)
+
             raw = img.tobytes()
+
             if not poster_done and t - a.start >= poster_at:
                 img.save(os.path.splitext(a.out)[0] + ".png")
                 poster_done = True
+
         ff.stdin.write(raw)
+
     if not poster_done:
         img.save(os.path.splitext(a.out)[0] + ".png")
+
     ff.stdin.close()
     ff.wait()
     print(f"{a.out}: {total / a.fps:.1f}s, {total} frames")

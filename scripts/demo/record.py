@@ -49,15 +49,18 @@ class Driver:
         self.cols, self.rows = cols, rows
         self.speed = speed
         self.out = open(cast, "w")
+
         self.out.write(json.dumps({"version": 2, "width": cols, "height": rows, "timestamp": int(time.time()),
                                    "env": {"TERM": env.get("TERM", "xterm-256color")}}) + "\n")
         self.screen = Screen(cols, rows, self._reply)
         self.stream = Stream(self.screen)
         self.t0 = time.monotonic()
         self.pid, self.fd = pty.fork()
+
         if self.pid == 0:
             os.chdir(cwd)
             os.execvpe(argv[0], argv, env)
+
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
         self.pointer = None
         self.decoder = codecs.getincrementaldecoder("utf-8")("replace")
@@ -72,16 +75,20 @@ class Driver:
     def pump(self, secs: float = 0.0):
         """Read output for SECS seconds (0: what is there now)."""
         end = time.monotonic() + secs
+
         while True:
             left = max(0.0, end - time.monotonic())
             r, _, _ = select.select([self.fd], [], [], left)
+
             if r:
                 try:
                     data = os.read(self.fd, 65536)
                 except OSError:
                     return False
+
                 if not data:
                     return False
+
                 # a read can end inside a character: the decoder keeps its 1st bytes for the next read
                 self.out.write(json.dumps([round(self.t(), 4), "o", self.decoder.decode(data)]) + "\n")
                 self.stream.feed(data)
@@ -101,19 +108,26 @@ class Driver:
 
     def find(self, pattern: str):
         """(col, row) of the 1st match of regex PATTERN on screen, else None."""
+
         for y, line in enumerate(self.screen.display):
             m = re.search(pattern, line)
+
             if m:
                 return m.start(), y
+
         return None
 
     def wait(self, pattern: str, timeout: float = 30.0, gone: bool = False):
         end = time.monotonic() + timeout
+
         while time.monotonic() < end:
             hit = self.find(pattern)
+
             if (hit is None) == gone:
                 return hit
+
             self.pump(0.05)
+
         raise TimeoutError(f"wait {'gone ' if gone else ''}{pattern!r}\n{self.text()}")
 
     # ---------- input ----------
@@ -128,14 +142,18 @@ class Driver:
 
     def type(self, text: str, cps: float = 22.0):
         """Type like a person: CPS characters per second, with jitter and pauses after words."""
+
         for ch in text:
             if ch == "\n":
                 self.send(KEYS["enter"])
             else:
                 self.send(ch)
+
             d = random.uniform(0.5, 1.5) / cps
+
             if ch in " ,.:" and random.random() < 0.25:
                 d += random.uniform(0.08, 0.3)
+
             self.sleep(d)
 
     def paste(self, text: str):
@@ -145,14 +163,17 @@ class Driver:
         """Pointer glides to cell (COL, ROW): motion events + markers."""
         start = self.pointer or (col - 12, row + 6)
         steps = max(4, int(secs * 30))
+
         for i in range(1, steps + 1):
             k = i / steps
             k = 1 - (1 - k) ** 3
             x = start[0] + (col - start[0]) * k
             y = start[1] + (row - start[1]) * k
+
             self.marker(pointer=[round(x, 2), round(y, 2)])
             self.send(f"\x1b[<35;{int(x) + 1};{int(y) + 1}M")
             self.sleep(secs / steps)
+
         self.pointer = (col, row)
 
     def click(self, col: int, row: int):
@@ -166,10 +187,12 @@ class Driver:
 
     def click_on(self, pattern: str, dx: int = 0):
         col, row = self.wait(pattern)
+
         self.click(col + dx, row)
 
     def wheel(self, up: bool, n: int = 3):
         col, row = self.pointer or (self.cols // 2, self.rows // 2)
+
         for _ in range(n):
             self.send(f"\x1b[<{64 if up else 65};{col + 1};{row + 1}M")
             self.sleep(0.05)
@@ -179,13 +202,16 @@ class Driver:
             os.kill(self.pid, signal.SIGTERM)
         except ProcessLookupError:
             pass
+
         end = time.monotonic() + 2
+
         while time.monotonic() < end:
             try:
                 if os.waitpid(self.pid, os.WNOHANG)[0]:
                     break
             except ChildProcessError:
                 break
+
             time.sleep(0.05)
         else:
             try:
@@ -193,5 +219,6 @@ class Driver:
                 os.waitpid(self.pid, 0)
             except (ProcessLookupError, ChildProcessError):
                 pass
+
         os.close(self.fd)
         self.out.close()

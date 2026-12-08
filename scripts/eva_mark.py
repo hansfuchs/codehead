@@ -62,6 +62,7 @@ def render(seconds: float) -> tuple[np.ndarray, np.ndarray]:
 def filled(cells: np.ndarray) -> np.ndarray:
     """CELLS with every hole closed: a cell stays out only if the border reaches it."""
     outside = np.zeros_like(cells)
+
     outside[0, :], outside[-1, :], outside[:, 0], outside[:, -1] = (~cells[0, :], ~cells[-1, :], ~cells[:, 0], ~cells[:, -1])
 
     while True:
@@ -91,6 +92,7 @@ def cut(seconds: float) -> None:
     top, left = ys.min() - video.CELL, xs.min() - video.CELL
     bottom, right = ys.max() + 1 + video.CELL, xs.max() + 1 + video.CELL
     rgba = np.dstack([frame, alpha.astype(np.uint8) * 255])[top:bottom, left:right]
+
     BRAND.mkdir(parents=True, exist_ok=True)
     Image.fromarray(frame).save(BRAND / "frame.png")
     nearest(Image.fromarray(frame)).save(BRAND / "frame@4x.png")
@@ -114,6 +116,7 @@ def icon(star: Image.Image, size: int) -> Image.Image:
     paper = tuple(int(channel) for channel in video.PALETTES[PALETTE][2])
     side = round(max(star.size) * (1 + 2 * ICON_MARGIN))
     canvas = Image.new("RGBA", (side, side), paper + (255,))
+
     canvas.alpha_composite(star, ((side - star.width) // 2, (side - star.height) // 2))
 
     return shrink(canvas, size, size).convert("RGB")
@@ -122,6 +125,7 @@ def icon(star: Image.Image, size: int) -> Image.Image:
 def assets() -> None:
     star = trimmed(Image.open(MARK_SOURCE).convert("RGBA"))
     width = round(star.width * MARK_HEIGHT / star.height)
+
     shrink(star, width, MARK_HEIGHT).save(PUBLIC / "eva-mark.png", optimize=True)
 
     for size, name in ((32, "favicon-32.png"), (64, "favicon.png"), (180, "apple-touch-icon.png")):

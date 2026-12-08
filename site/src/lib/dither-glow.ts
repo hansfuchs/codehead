@@ -29,6 +29,7 @@ export class DitherGlow extends HTMLElement {
     const peak = Number(this.dataset["peak"]) || 0.5;
     const rx = width / 2;
     const ry = height / 2;
+
     paintCells(
       this.#canvas,
       Math.ceil(width / CELL),

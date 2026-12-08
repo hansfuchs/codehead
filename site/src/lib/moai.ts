@@ -17,22 +17,27 @@ const esc = (ch: string) => (ch === '<' ? '&lt;' : ch === '&' ? '&amp;' : ch ===
 function html(f: { c: string; t: string }): string {
   let out = '';
   let run = ' ';
+
   for (let i = 0; i < f.c.length; i++) {
     const ch = f.c[i]!;
     const t = f.t[i] ?? ' ';
+
     if (ch === '\n') {
       if (run !== ' ') out += '</b>';
       run = ' ';
       out += '\n';
       continue;
     }
+
     if (t !== run) {
       if (run !== ' ') out += '</b>';
       if (t !== ' ') out += `<b class="s${t}">`;
       run = t;
     }
+
     out += esc(ch);
   }
+
   if (run !== ' ') out += '</b>';
   return out;
 }
@@ -51,12 +56,15 @@ export class AsciiMoai extends HTMLElement {
     this.#pre = document.createElement('pre');
     this.#pre.setAttribute('aria-hidden', 'true');
     this.append(this.#pre);
+
     try {
       const data: Frames = await (await fetch(this.getAttribute('src') || '/moai.json')).json();
+
       this.#frames = data.frames.map(html);
     } catch {
       return;
     }
+
     this.#show(0.5);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     window.addEventListener('pointermove', this.#onPointer, { passive: true });
@@ -76,6 +84,7 @@ export class AsciiMoai extends HTMLElement {
   #onPointer = (e: PointerEvent) => {
     const r = this.getBoundingClientRect();
     const dx = (e.clientX - (r.left + r.width / 2)) / window.innerWidth;
+
     this.#target = Math.min(1, Math.max(0, 0.5 + dx * 1.4));
   };
 
@@ -83,6 +92,7 @@ export class AsciiMoai extends HTMLElement {
     if (!this.#visible) return;
     this.#raf = requestAnimationFrame(this.#loop);
     const sway = 0.06 * Math.sin(performance.now() / 2500);
+
     this.#pos += (this.#target + sway - this.#pos) * 0.06;
     this.#show(this.#pos);
   };

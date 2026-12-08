@@ -76,10 +76,12 @@ def astroid(italic: float, steps: int = 8) -> np.ndarray:
 
         for step in range(steps):
             share = step / steps
+
             outline.append((1 - share) ** 2 * start + 2 * (1 - share) * share * bend + share**2 * end)
 
     shape = np.array(outline)
     shape[:, 0] += np.tan(np.radians(italic)) * shape[:, 1]
+
     return shape
 EYE_RADIUS = 0.06
 CENTER_EYE = 3
@@ -119,6 +121,7 @@ def stone(points: np.ndarray) -> np.ndarray:
     outside = np.linalg.norm(np.maximum(edge, 0.0), axis=-1)
     inside = np.minimum(np.max(edge, axis=-1), 0.0)
     grain = 0.006 * np.sin(points[..., 1] * 41.0) * np.sin(points[..., 0] * 37.0 + points[..., 2] * 23.0)
+
     return outside + inside - 0.04 + grain
 
 
@@ -137,6 +140,7 @@ def blob(points: np.ndarray, turn: float) -> np.ndarray:
 
         if merged is None:
             merged = dist
+
             continue
 
         mix = np.clip(0.5 + 0.5 * (dist - merged) / 0.5, 0.0, 1.0)
@@ -209,6 +213,7 @@ def normals(points: np.ndarray, pose: dict) -> np.ndarray:
     for axis in range(3):
         offset = np.zeros(3)
         offset[axis] = step
+
         grads.append(scene(points + offset, pose) - scene(points - offset, pose))
 
     grad = np.stack(grads, axis=-1)
@@ -250,6 +255,7 @@ def surface(normal: np.ndarray, rays: np.ndarray, points: np.ndarray, subject: s
         # stone grain: the flat front reads as a surface, not as 1 flat tone
         grain = 0.06 * np.sin(points[..., 0] * 23.0 + points[..., 1] * 7.0) * np.sin(points[..., 1] * 29.0 - points[..., 2] * 11.0)
         below = np.clip(0.5 - points[..., 1] * 0.35, 0.2, 1.0)
+
         if LIGHTING == "bright":
             # a front fill: the whole face reads, the rim and the eyes still lead
             fill = np.clip(-(normal * rays).sum(-1), 0.0, 1.0)
@@ -258,6 +264,7 @@ def surface(normal: np.ndarray, rays: np.ndarray, points: np.ndarray, subject: s
         return (0.28 + 0.6 * diffuse**1.2 + 0.3 * grain) * below + 1.0 * edge + 0.6 * facing**3 + 0.5 * shine
 
     shade = 0.12 + 0.9 * diffuse**1.5 + 1.1 * edge + 0.5 * facing**3 + 0.8 * shine
+
     return shade * np.clip(1.2 - 0.3 * (points[..., 1] + 1.6), 0.45, 1.0)
 
 
@@ -282,6 +289,7 @@ def screen(cols: int, rows: int, center_x: float) -> tuple[np.ndarray, np.ndarra
     aspect = cols / rows
     screen_x, screen_y = np.meshgrid((sub_x - center_x) * 2 * aspect, (0.5 - sub_y) * 2)
     rays = np.stack([screen_x, screen_y, np.full_like(screen_x, FOCAL)], axis=-1)
+
     return rays / np.linalg.norm(rays, axis=-1, keepdims=True), np.array([aspect])
 
 
@@ -345,6 +353,7 @@ def blinked(eye: int, seconds: float) -> bool:
         return False
 
     start = hash01(eye, index, 4) * (slot - 0.09)
+
     return start <= at < start + 0.09
 
 
@@ -375,6 +384,7 @@ def eyes(seconds: float, length: float) -> np.ndarray:
     if 6.6 <= beat < 8.4:
         gap = int((beat - 6.6) / 0.15) % len(RING)
         power = np.ones(7)
+
         power[RING[gap]] = 0.0
         power[RING[gap - 1]] = 0.35
         power[CENTER_EYE] = 0.7 + 0.3 * np.cos((beat - 6.6) * 7.0)
@@ -433,11 +443,13 @@ def draw(levels: np.ndarray, eyes: np.ndarray | None, atlas: np.ndarray, palette
     lit_color = ink * 1.15 if eye_color == "ink" else hot
     color = ink + (np.minimum(lit_color, 255.0) - ink) * heat[..., None]
     mix = (glyphs * tone)[..., None]
+
     return (paper + (color - paper) * mix).astype(np.uint8)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
+
     parser.add_argument("out")
     parser.add_argument("--subject", choices=["eva", "blob", "monolith"], default="eva")
     parser.add_argument("--palette", choices=list(PALETTES), default="ember")
@@ -451,6 +463,7 @@ def main() -> None:
     parser.add_argument("--lighting", choices=["dim", "bright"], default="dim", help="EVA's light: from behind, or with a front fill")
     parser.add_argument("--eye-color", choices=["hot", "ink"], default="hot", help="EVA's lit eyes: pale hot, or the ink")
     args = parser.parse_args()
+
     global EYES, RING
     global STAR, LIGHTING
     LIGHTING = args.lighting
@@ -460,6 +473,7 @@ def main() -> None:
         STAR = astroid(args.italic)
         # eye y points down, the outline's y up: the shear moves upper eyes right
         EYES = EYES + np.stack([-np.tan(np.radians(args.italic)) * EYES[:, 1], np.zeros(len(EYES))], axis=-1)
+
     cols, rows = args.width // CELL, args.height // CELL
     frames = int(args.seconds * args.fps)
     atlas = glyph_atlas()
@@ -474,6 +488,7 @@ def main() -> None:
         phase = frame / frames
         pose = pose_at(args.subject, phase, args.seconds)
         body, eyes = light(cols, rows, pose)
+
         encoder.stdin.write(draw(body + dust(cols, rows, phase), eyes, atlas, args.palette, args.eye_color).tobytes())
 
     encoder.stdin.close()

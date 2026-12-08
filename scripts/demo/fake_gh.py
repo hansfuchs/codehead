@@ -93,6 +93,7 @@ def item(row, state):
 def search(text, state):
     rows = PRS
     words = text.split()
+
     for word in words:
         if word == "author:@me":
             rows = [row for row in rows if row[3] == ME]
@@ -102,6 +103,7 @@ def search(text, state):
             rows = [row for row in rows if row[1].split("/")[0] == word[5:]]
         elif word == "is:open":
             rows = [row for row in rows if row[4] == "OPEN"]
+
     return {"search": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": [item(row, state) for row in rows]}}
 
 
@@ -126,14 +128,19 @@ def featured(state):
     """acme/acme#212: the conversation, the checks, the commits of the demo repository's branch."""
     key = key_of("acme/acme", 212)
     commits = []
+
     for line in git("log", "--reverse", "--format=%H%x09%h%x09%s%x09%ct", f"origin/main..{BRANCH}").splitlines():
         oid, short, headline, date = line.split("\t")
+
         commits.append({"commit": {"oid": oid, "abbreviatedOid": short, "messageHeadline": headline, "committedDate": iso(int(date))}})
+
     overflow = commits[-1]["commit"]["abbreviatedOid"] if commits else "the next commit"
     added = deleted = files = 0
+
     for line in git("diff", "--numstat", f"origin/main...{BRANCH}").splitlines():
         plus, minus, _ = line.split("\t")
         added, deleted, files = added + int(plus), deleted + int(minus), files + 1
+
     comments = [comment(3301, "jonas", "Does a merchant that enables the endpoint again get the queued deliveries, or only the new ones?", 1500)]
     comments += [comment(3400 + i, ME, body, -ts) for i, (body, ts) in enumerate(state["comments"].get(key, []))]
     line_thread = {"isResolved": True, "isOutdated": False, "path": "src/webhook/retry.rs", "line": 13, "originalLine": 13, "comments": {"nodes": [
@@ -142,6 +149,7 @@ def featured(state):
     ]}}
     labels = [name for name in ["bug", "webhooks"] + state["labels"].get(key, [])]
     merged = state["merged"].get(key)
+
     return {
         "id": "PR_212", "number": 212, "title": PRS[0][2], "body": BODY, "url": "https://github.com/acme/acme/pull/212",
         "state": "MERGED" if merged else "OPEN", "isDraft": False, "createdAt": iso(NOW - 6900), "mergedAt": iso(merged) if merged else None,
@@ -171,6 +179,7 @@ def plain(row, state):
     """A pull request of the list without a story: its head data, 1 check."""
     data = item(row, state)
     number, repo, _, author, status, draft, head, review, age, _, requested = row
+
     data.update({
         "id": f"PR_{number}", "body": "", "mergedAt": iso(NOW - age) if status == "MERGED" else None,
         "closedAt": iso(NOW - age) if status != "OPEN" else None, "baseRefName": "main", "headRefOid": "", "additions": 0, "deletions": 0,
@@ -192,25 +201,37 @@ def find(repo, number):
 def graphql(state):
     request = json.load(sys.stdin)
     query, variables = request["query"], request.get("variables", {})
+
     if "organizations" in query:
         return {"viewer": {"login": ME, "organizations": {"nodes": [{"login": org} for org in ORGS]}}}
+
     if "search(" in query:
         return search(variables["q"], state)
+
     if "dequeuePullRequest" in query:
         return {"dequeuePullRequest": {"clientMutationId": None}}
+
     aliases = re.findall(r"\b([bp])(\d+):repository\(", query)
+
     if aliases:
         return batched(query, variables, aliases, state)
+
     repo = f"{variables.get('o')}/{variables.get('r')}"
+
     if "pullRequests(" in query:
         return {"repository": {"pullRequests": {"nodes": [{"number": row[0]} for row in PRS if row[1] == repo and row[6] == variables.get("b")]}}}
+
     row = find(repo, variables.get("n"))
+
     if row is None:
         print(json.dumps({"errors": [{"message": f"Could not resolve to a PullRequest with the number of {variables.get('n')}."}]}))
         sys.exit(0)
+
     if "headRefOid" not in query:
         return {"repository": {"pullRequest": {"number": row[0]}}}
+
     detail = featured(state) if (repo, row[0]) == ("acme/acme", 212) else plain(row, state)
+
     return {"viewer": {"login": ME}, "repository": {"viewerDefaultMergeMethod": "SQUASH", "autoMergeAllowed": True, "pullRequest": detail}}
 
 
@@ -219,16 +240,21 @@ def batched(query, variables, aliases, state):
     per checkout branch, `p0:repository(…){pullRequest(number:$n0)…}` per watched PR. Each alias
     gets the answer of its 1-read form; a PR the fake does not know: null, as GitHub answers."""
     out = {"viewer": {"login": ME}}
+
     for kind, i in aliases:
         repo = f"{variables.get(f'o{i}')}/{variables.get(f'r{i}')}"
+
         if kind == "b":
             branch = variables.get(f"b{i}")
             nodes = [{"number": row[0]} for row in PRS if row[1] == repo and row[6] == branch]
             out[f"b{i}"] = {"pullRequests": {"nodes": nodes}}
+
             continue
+
         row = find(repo, variables.get(f"n{i}"))
         detail = None if row is None else featured(state) if (repo, row[0]) == ("acme/acme", 212) else plain(row, state)
         out[f"p{i}"] = {"pullRequest": detail} if detail else None
+
     return out
 
 
@@ -239,6 +265,7 @@ def flag(args, name):
 def pr(args, state):
     verb, number, repo = args[0], int(args[1]), flag(args, "-R")
     key = key_of(repo, number)
+
     if verb == "diff":
         sys.stdout.write(git("diff", f"origin/main...{BRANCH}") if key == "acme/acme/212" else "")
     elif verb == "comment":
@@ -251,6 +278,7 @@ def pr(args, state):
         state["labels"].setdefault(key, []).append(flag(args, "--add-label"))
     elif verb == "edit" and flag(args, "--remove-label"):
         state["labels"][key] = [name for name in state["labels"].get(key, []) if name != flag(args, "--remove-label")]
+
     save(state)
 
 
@@ -268,6 +296,7 @@ def api(args, state):
 def main():
     args = sys.argv[1:]
     state = load()
+
     if args[:1] == ["--version"]:
         print("gh version 2.83.0 (2026-11-04)")
     elif args[:2] == ["auth", "status"]:

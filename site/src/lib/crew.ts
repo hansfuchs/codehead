@@ -94,6 +94,7 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** The beat at loop time T, and the time since it began. */
 function beatAt(t: number): [Beat, number, number] {
   let i = 0;
+
   for (let k = 0; k < BEATS.length; k++) if (BEATS[k]!.t <= t) i = k;
   return [BEATS[i]!, t - BEATS[i]!.t, i];
 }
@@ -101,17 +102,21 @@ function beatAt(t: number): [Beat, number, number] {
 /** The 13x6 rows of avatar A at loop time T: its spawn, else its status frame in the middle. */
 function canvas(d: Data, a: Avatar, st: Status | 'spawn' | '-', since: number, t: number): string[] {
   if (st === '-') return Array.from({ length: d.sh }, () => ' '.repeat(d.sw));
+
   if (st === 'spawn') {
     const f = Math.min(a.spawn.length - 1, Math.floor(since * d.fps));
+
     if (f < a.spawn.length - 1) return a.spawn[f]!;
     st = 'idle';
   }
+
   const frames = a.status[st];
   const rows = frames[Math.floor(t * d.fps) % frames.length]!;
   const [x, y] = a.at;
   const pad = ' '.repeat(x);
   const right = ' '.repeat(d.sw - x - d.w);
   const blank = ' '.repeat(d.sw);
+
   return Array.from({ length: d.sh }, (_, r) => (r >= y && r < y + d.h ? pad + rows[r - y] + right : blank));
 }
 
@@ -124,12 +129,14 @@ const DOTS: [number, number][] = [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]
 /** Draws braille ROWS on FACE: 1 square of DOT device px per set dot, 1 DOT of space between. */
 function dots(face: HTMLCanvasElement, rows: string[], dot: number): void {
   const ctx = face.getContext('2d');
+
   if (!ctx) return;
   ctx.clearRect(0, 0, face.width, face.height);
   ctx.fillStyle = getComputedStyle(face).color;
   rows.forEach((row, r) => {
     [...row].forEach((ch, c) => {
       const bits = ch.codePointAt(0)! - 0x2800;
+
       if (bits <= 0 || bits > 255) return;
       DOTS.forEach(([dx, dy], bit) => {
         if (bits & (1 << bit)) ctx.fillRect((c * 2 + dx) * dot * 2, (r * 4 + dy) * dot * 2, dot, dot);
@@ -149,11 +156,13 @@ class CrewBase extends HTMLElement {
 
   async connectedCallback() {
     this.still = still();
+
     try {
       this.d = await load(this.getAttribute('src') || '/crew.json');
     } catch {
       return;
     }
+
     this.build();
     this.draw(this.still ? 9 : (performance.now() / 1000) % LOOP);
     if (this.still) return;
@@ -174,6 +183,7 @@ class CrewBase extends HTMLElement {
     if (!this.#visible) return;
     this.#raf = requestAnimationFrame(this.#loop);
     const now = performance.now();
+
     // the avatars run at 10 fps in codehead: 0 reason to draw more often
     if (now - this.#last < 1000 / (this.d?.fps ?? 10)) return;
     this.#last = now;
@@ -193,18 +203,23 @@ class CrewStage extends CrewBase {
   protected build() {
     const d = this.d!;
     const grid = document.createElement('div');
+
     grid.className = 'crew-cards';
     d.avatars.forEach((_, i) => {
       const ag = AGENTS[i]!;
       const el = document.createElement('div');
+
       el.className = 'crew-card';
       el.style.setProperty('--agent', ag.color);
       const pre = document.createElement('pre');
+
       pre.setAttribute('aria-hidden', 'true');
       const meta = document.createElement('div');
+
       meta.className = 'crew-meta';
       meta.innerHTML = `<span class="crew-name">${ag.name}</span><span class="crew-harness">${ag.harness}</span>`;
       const st = document.createElement('span');
+
       st.className = 'crew-status';
       meta.append(st);
       el.append(pre, meta);
@@ -220,10 +235,13 @@ class CrewStage extends CrewBase {
   protected draw(t: number) {
     const d = this.d!;
     const [beat, since, bi] = beatAt(t);
+
     this.#cards.forEach((c, i) => {
       const s = beat.s[i] ?? '-';
+
       c.pre.textContent = canvas(d, d.avatars[i]!, s, since, t).join('\n');
       const shown = s === 'spawn' && since * d.fps >= d.avatars[i]!.spawn.length - 1 ? 'idle' : s;
+
       c.el.dataset.status = shown;
       c.el.classList.toggle('sending', !!beat.send && beat.send[0] === i && since < 1.6);
       c.el.classList.toggle('receiving', !!beat.send && beat.send[1] === i && since >= 0.5 && since < 1.8);
@@ -235,6 +253,7 @@ class CrewStage extends CrewBase {
     const lines = BEATS.slice(0, bi + 1)
       .filter((b) => b.line)
       .slice(-4);
+
     this.#log!.innerHTML = lines
       .map((b, k) => {
         const [who, text] = b.line!;
@@ -242,6 +261,7 @@ class CrewStage extends CrewBase {
         const ag = AGENTS.find((a) => a.name === first);
         const color = ag ? ag.color : 'var(--ink)';
         const fresh = k === lines.length - 1 ? ' class="fresh"' : '';
+
         return `<li${fresh}><span class="who" style="color:${color}">${esc(who)}</span><span class="what">${esc(text)}</span></li>`;
       })
       .join('');
@@ -257,14 +277,17 @@ class CrewStrip extends CrewBase {
   protected build() {
     const d = this.d!;
     const faces = document.createElement('span');
+
     faces.className = 'strip-faces';
     faces.setAttribute('aria-hidden', 'true');
     // 1 braille cell = 2x4 dots. Drawn as dots on 1 even grid of whole device pixels: braille
     // glyphs come from a fallback font, whose cell and dot pitch differ per machine
     const ratio = window.devicePixelRatio || 1;
+
     this.#dot = Math.max(1, Math.round(STRIP_PITCH * ratio * 0.5));
     d.avatars.forEach((_, i) => {
       const face = document.createElement('canvas');
+
       face.width = d.w * 2 * this.#dot * 2;
       face.height = d.h * 4 * this.#dot * 2;
       face.style.width = `${face.width / ratio}px`;
@@ -281,6 +304,7 @@ class CrewStrip extends CrewBase {
   protected draw(t: number) {
     const d = this.d!;
     const [beat, since] = beatAt(t);
+
     this.#faces.forEach((face, i) => {
       const s = beat.s[i] ?? '-';
       const [x, y] = d.avatars[i]!.at;
@@ -288,6 +312,7 @@ class CrewStrip extends CrewBase {
       const rows = canvas(d, d.avatars[i]!, s, since, t)
         .slice(y, y + d.h)
         .map((r) => r.slice(x, x + d.w));
+
       face.dataset.status = s === 'spawn' ? 'idle' : s;
       face.hidden = s === '-';
       if (!face.hidden) dots(face, rows, this.#dot);
@@ -296,6 +321,7 @@ class CrewStrip extends CrewBase {
       .map((s, i) => (s === '-' ? '' : `${AGENTS[i]!.name} ${LABEL[s === 'spawn' ? 'spawn' : s]}`))
       .filter(Boolean)
       .join(' · ');
+
     if (this.#line!.textContent !== on) this.#line!.textContent = on;
   }
 }
@@ -329,22 +355,27 @@ class CrewWork extends CrewBase {
   protected build() {
     const d = this.d!;
     const ratio = window.devicePixelRatio || 1;
+
     this.#dot = Math.max(1, Math.round(WORK_PITCH * ratio * 0.5));
     this.#work = WORK[this.getAttribute('crew') ?? 'core'] ?? this.#work;
     this.#work.forEach(({ agent }) => {
       const ag = AGENTS[agent]!;
       const row = document.createElement('div');
+
       row.className = 'work-agent';
       row.style.setProperty('--agent', ag.color);
       const face = document.createElement('canvas');
+
       face.width = d.w * 2 * this.#dot * 2;
       face.height = d.h * 4 * this.#dot * 2;
       face.style.width = `${face.width / ratio}px`;
       face.style.height = `${face.height / ratio}px`;
       face.setAttribute('aria-hidden', 'true');
       const text = document.createElement('p');
+
       text.innerHTML = `<b>${ag.name}</b><span class="work-status">working…</span>`;
       const call = document.createElement('span');
+
       call.className = 'work-call truncate';
       text.append(call);
       row.append(face, text);
@@ -355,13 +386,16 @@ class CrewWork extends CrewBase {
 
   protected draw(t: number) {
     const d = this.d!;
+
     this.#rows.forEach(({ face, call }, i) => {
       const { agent, calls } = this.#work[i]!;
       const frames = d.avatars[agent]!.status.working;
       // each agent on its own phase: 3 avatars in step read as 1 animation
       const own = t + i * 1.3;
+
       dots(face, frames[Math.floor(own * d.fps) % frames.length]!, this.#dot);
       const now = calls[Math.floor(own / CALL_TIME) % calls.length]!;
+
       if (call.textContent !== now) call.textContent = now;
     });
   }

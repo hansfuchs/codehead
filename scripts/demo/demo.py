@@ -44,6 +44,7 @@ def run(name: str, explore: bool = False):
     # frontmatter `sandbox: off`: the demo world is a namespace of its own, 0 nested OS sandbox starts
     # there. A recording whose checks must run turns it off (the agent picker shows `unsandboxed` then).
     config = {"sandbox": rec.meta["sandbox"]} if "sandbox" in rec.meta else None
+
     # frontmatter `gh: 7c2e91`: a fake gh with the pull requests of the demo world; that thread owns acme/acme#212
     fixture.build(root, rec.script(), rec.threads(), config, rec.meta.get("gh", ""))
     # frontmatter `font: 26` (px): fewer, larger cells (default 17 px: about 190 columns)
@@ -53,12 +54,15 @@ def run(name: str, explore: bool = False):
     cols, rows = painter.grid(width, height)
     shots = CACHE / "shots" / name
     cast = (shots if explore else CACHE / "casts") / f"{name}.cast"
+
     cast.parent.mkdir(parents=True, exist_ok=True)
     # frontmatter `cmd: sh`: start in a shell (the script types `codehead`), default: codehead
     env = fixture.env(root)
+
     # frontmatter `prompt: 2`: the empty thread prompt has 2 text rows (default: 1/4 of the screen)
     if rec.meta.get("prompt"):
         env["CODEHEAD_PROMPT_ROWS"] = str(rec.meta["prompt"])
+
     d = Driver(fixture.argv(root, rec.meta.get("cmd", "codehead")), env, "/", cols, rows, str(cast), speed=4.0 if explore else 1.0)
     n = [0]
     times = {}
@@ -66,37 +70,48 @@ def run(name: str, explore: bool = False):
 
     def shot(label):
         times[label] = d.t()
+
         if not explore:
             for still, box in stills.get(label, []):
                 img = painter.frame(d.screen, width, height)
+
                 STILLS.mkdir(parents=True, exist_ok=True)
                 (img.crop(box) if box else img).save(STILLS / f"{still}.webp", quality=90, method=6)
+
             return
+
         n[0] += 1
+
         painter.frame(d.screen, width, height).save(shots / f"{n[0]:02d}-{label}.png")
         print(f"===== {n[0]:02d} {label}\n" + "\n".join(l.rstrip() for l in d.screen.display).rstrip() + "\n", flush=True)
 
     d.shot = shot
+
     try:
         rec.drive(d)
         d.sleep(0.5)
     finally:
         shot("end")
         d.close()
+
     if explore:
         print(f"shots: {shots}")
         return
+
     # frontmatter `video: off`: stills only, 0 clip (the site's player lists clips only)
     if rec.meta.get("video") == "off":
         print(f"{name}: stills {', '.join(still for found in stills.values() for still, _ in found)}", flush=True)
         return
+
     out = CARDS if rec.meta.get("video") == "card" else OUT
+
     out.mkdir(parents=True, exist_ok=True)
     # frontmatter `poster: gate`: the video's poster is the frame at that `shot` key (default: 2 s before the end)
     poster = times.get(rec.meta.get("poster", ""))
     r = subprocess.run([PY, str(HERE / "render.py"), str(cast), str(out / f"{name}.mp4"), f"{width}x{height}", "--start", START,
                         "--font", str(painter.s.font_px)] + (["--bare"] if out == CARDS else []) + (["--poster", str(max(0.0, poster - float(START)))] if poster else []),
                        capture_output=True, text=True)
+
     print(f"{name}: {r.stdout.strip() or r.stderr.strip()[-400:]}", flush=True)
     loop_clip(rec.meta.get("loop", ""), times, out / f"{name}.mp4")
 
@@ -104,21 +119,26 @@ def run(name: str, explore: bool = False):
 def loop_clip(text: str, times: dict, video: Path):
     """Frontmatter `loop: working 3`: the 3 s after `shot working` as <name>-loop.mp4, for a spot
     of the site that plays 1 state in a loop (the screen must hold still there but for a spinner)."""
+
     if not text.strip():
         return
+
     label, seconds = text.split()
     start = max(0.0, times[label] - float(START))
     out = video.with_name(f"{video.stem}-loop.mp4")
     r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-ss", f"{start:.3f}", "-t", seconds, "-an",
                         "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-tune", "animation", "-pix_fmt", "yuv420p",
                         "-movflags", "+faststart", str(out)], capture_output=True, text=True)
+
     print(f"{video.stem}: {r.stderr.strip()[-400:] or out}", flush=True)
 
 
 def screen(text: str) -> tuple[int, int]:
     """Frontmatter `screen: 840x1000`: the terminal's size in px (default: W x H)."""
+
     if not text.strip():
         return W, H
+
     width, _, height = text.strip().partition("x")
     return int(width), int(height)
 
@@ -127,11 +147,14 @@ def still_boxes(text: str, width: int = W, height: int = H) -> dict:
     """Frontmatter `still: review=green 0,0,1920,1080; ask=ask`: at `shot green` the frame, cropped to
     x,y,width,height (0 box: the whole frame), goes to site/public/shots/review.webp."""
     found = {}
+
     for part in filter(None, (p.strip() for p in text.split(";"))):
         target, _, box = part.partition(" ")
         still, _, label = target.partition("=")
         x, y, w, h = map(int, box.split(",")) if box.strip() else (0, 0, width, height)
+
         found.setdefault(label, []).append((still, (x, y, x + w, y + h)))
+
     return found
 
 
@@ -142,25 +165,32 @@ def job(name: str) -> str:
 
 def main():
     ap = argparse.ArgumentParser()
+
     ap.add_argument("names", nargs="*")
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--explore")
     ap.add_argument("--one")
     a = ap.parse_args()
+
     if a.list:
         for name, rec in script.parse_all().items():
             print(f"{name:10} {rec.caption()}")
+
         return
+
     if a.explore:
         return run(a.explore, explore=True)
+
     if a.one:
         try:
             return run(a.one)
         except Exception as e:  # noqa: BLE001
             print(f"{a.one}: FAILED {type(e).__name__}: {str(e)[:1500]}")
             sys.exit(1)
+
     names = a.names or list(script.parse_all())
+
     with ThreadPoolExecutor(a.jobs) as ex:
         for line in ex.map(job, names):
             print(line, flush=True)

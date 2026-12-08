@@ -19,6 +19,7 @@ side=()
 case "$profile" in
   codex-only)
     path="$root/scripts/ci/codex-only:$path"
+
     ;;
   ollama-only)
     curl -fsS --max-time 5 http://localhost:11434/api/version >/dev/null || {
@@ -27,6 +28,7 @@ case "$profile" in
     }
     for job in REVIEW CLASSIFY COMMIT HANDOFF; do side+=("CODEHEAD_$job=api:ollama:$model"); done
     side+=("CODEHEAD_WORKERS=off")
+
     ;;
   *) echo "unknown profile $profile" >&2; exit 2 ;;
 esac
