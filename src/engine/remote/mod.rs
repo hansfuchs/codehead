@@ -113,7 +113,13 @@ pub(crate) fn stamp_tier(id: &str) {
 
 /// The tier label THREAD keeps from its 1st host start on. None: it has 1, or this is a box.
 pub(crate) fn tier_label(thread: &super::store::Thread) -> Option<String> {
-    (!on_box() && thread.sandbox.is_none()).then(|| start_tier(thread, &crate::infra::sandbox::tier()).label())
+    tier_label_under(thread, &crate::infra::sandbox::tier())
+}
+
+/// `tier_label` under TIER (the owner's device pick of the new-thread form) in place of the
+/// settings' tier.
+pub(crate) fn tier_label_under(thread: &super::store::Thread, tier: &Tier) -> Option<String> {
+    (!on_box() && thread.sandbox.is_none()).then(|| start_tier(thread, tier).label())
 }
 
 /// The tier THREAD starts with under the settings' TIER. A thread that ran here already (its

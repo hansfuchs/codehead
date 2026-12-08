@@ -10,7 +10,7 @@ pub(super) fn mouse_compose(app: &mut App, event: MouseEvent, at: Position, down
         return true;
     }
 
-    if mouse_compose_fields(app, event, at, down) {
+    if app.sidebar_mouse(event, at, down) || mouse_compose_fields(app, event, at, down) {
         return true;
     }
 

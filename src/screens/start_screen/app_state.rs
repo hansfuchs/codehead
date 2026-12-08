@@ -71,6 +71,8 @@ pub(super) struct ComposeState {
     pub(super) paths: crate::ui::paths::Paths,
     /// `#` of the prompt: the shortcuts.
     pub(super) shortcuts: crate::ui::shortcuts::Pick,
+    /// A wide screen: the devices + agents left of the form.
+    pub(super) sidebar: super::task_sidebar::TaskSidebar,
 }
 
 pub(super) struct NoteListState {

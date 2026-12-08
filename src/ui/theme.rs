@@ -33,22 +33,6 @@ pub(crate) fn cursor_row(buf: &mut Buffer, area: Rect) {
     }
 }
 
-/// A focused card / box R: its far left column on the accent (a solid bar), next to its accent
-/// border. The top + bottom cells (the corners) stay.
-pub(crate) fn accent_edge(buf: &mut Buffer, area: Rect) {
-    let clipped = area.intersection(buf.area);
-
-    if clipped.width == 0 || clipped.height < 3 {
-        return;
-    }
-
-    for y in clipped.top() + 1..clipped.bottom() - 1 {
-        if let Some(cell) = buf.cell_mut((clipped.x, y)) {
-            cell.set_symbol(" ").set_bg(pal().accent).set_fg(pal().on_accent);
-        }
-    }
-}
-
 pub(crate) fn text() -> Style {
     Style::default().fg(pal().text)
 }

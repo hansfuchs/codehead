@@ -115,6 +115,9 @@ fn task_rectangles(area: Rect, heights: TaskHeights) -> [Rect; 20] {
         drafts_h,
     } = heights;
 
+    // 0 agent rows (the agents in the sidebar): 0 label, 0 blank row above it
+    let agents_label = u16::from(agents_h > 0);
+
     Layout::vertical([
         Constraint::Length(drafts_h),
         Constraint::Length(1),
@@ -129,8 +132,8 @@ fn task_rectangles(area: Rect, heights: TaskHeights) -> [Rect; 20] {
         Constraint::Length(1),
         Constraint::Length(branch_h),
         Constraint::Length(opts_h),
-        Constraint::Length(1),
-        Constraint::Length(1),
+        Constraint::Length(agents_label),
+        Constraint::Length(agents_label),
         Constraint::Length(agents_h),
         Constraint::Length(1),
         Constraint::Length(1),
@@ -159,7 +162,10 @@ fn task_location_heights(app: &App, area: Rect, title_rows: u16, note_rows: u16)
 }
 
 fn task_agent_height(app: &App, area: Rect, available: u16) -> u16 {
-    if app.agent_list.agents.is_empty() {
+    // a wide screen: the agents in the sidebar, 0 rows of the form
+    if app.compose.sidebar.shown() {
+        0
+    } else if app.agent_list.agents.is_empty() {
         1
     } else {
         let grid = app.agent_grid(area.width);

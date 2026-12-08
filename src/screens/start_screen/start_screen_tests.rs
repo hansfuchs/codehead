@@ -166,5 +166,8 @@ mod cursor;
 #[path = "start_screen_task_access_tests.rs"]
 mod task_access;
 
+#[path = "start_screen_task_sidebar_tests.rs"]
+mod task_sidebar;
+
 #[path = "start_screen_form_accounts_tests.rs"]
 mod form_accounts;

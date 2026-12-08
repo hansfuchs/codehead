@@ -142,11 +142,13 @@ impl App {
         });
     }
 
-    /// Avatars on screen (agents tab, agent form, picker, menu): they animate at 30 fps.
+    /// Avatars on screen (agents tab, agent form, picker, menu, new-thread sidebar): they animate
+    /// at 30 fps.
     pub(crate) fn avatars_on_screen(&self) -> bool {
         matches!(self.overlays.modal, Some(Modal::Agent(_)))
             || self.cur_tab() == Tab::Agents
             || self.overlays.menu.is_some()
+            || (self.compose.screen == Screen::Compose && self.compose.sidebar.shown())
     }
 
     /// Background reads in. True: something on screen may change (a redraw is due).

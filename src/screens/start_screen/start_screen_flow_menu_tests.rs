@@ -58,6 +58,9 @@ fn the_context_menu_on_a_card_opens_its_flows_and_a_flow_its_steps_verify_steps(
 
     assert!(app.flow_selection.flow_menu.is_none());
 
+    // a wide screen: f went into the sidebar's agents filter
+    press(&mut app, KeyCode::Backspace);
+
     app.key(KeyEvent::new(KeyCode::Char('.'), KeyModifiers::CONTROL));
     press(&mut app, KeyCode::Char('f'));
 

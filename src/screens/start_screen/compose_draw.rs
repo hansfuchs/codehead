@@ -7,6 +7,13 @@ use std::fmt::Write as _;
 impl App {
     pub(super) fn draw_compose(&mut self, frame: &mut Frame, area: Rect) {
         let label = |text: &str, focused: bool| field_label(text, focused);
+        let area = self.compose.sidebar.split(area);
+
+        if !self.compose.sidebar.shown() && self.compose.field == Field::Devices {
+            self.compose.field = Field::Agents;
+        }
+
+        self.draw_task_sidebar(frame);
         let wide = super::compose_files::split_task(area);
         let form = wide.map_or(area, |(task, _)| task);
 
@@ -46,8 +53,8 @@ impl App {
         [agent.name.clone(), tech, effort]
     }
 
-    /// Agent card: box, sprite left, text right. Picked: border in the agent color, ◼ (+ order).
-    /// Cursor: accent border.
+    /// Agent card: sprite left, text right, 0 lines. Picked: name + sprite in the agent color,
+    /// ◼ (+ order) right of the name. Cursor: the accent bar on its far left.
     pub(super) fn draw_card(&self, frame: &mut Frame, area: Rect, agent: &Agent, cur: bool) {
         let color = agents::color(agent.color.as_deref());
         let order = self.compose.picks.iter().position(|pick| *pick == agent.name);
@@ -69,7 +76,8 @@ impl App {
         let look = crate::ui::cards::Look {
             cur,
             lit: order.is_some(),
-            border: Some(crate::ui::cards::border(cur, order.is_some(), color)),
+            pad: true,
+            state: crate::domain::avatar::Status::Idle,
             title: Some(title),
             bg: None,
         };
@@ -437,6 +445,12 @@ fn draw_task_agents(
     l_agents: Rect,
     r_agents: Rect,
 ) {
+    // a wide screen: the agents in the sidebar
+    if app.compose.sidebar.shown() {
+        app.preview.regions.task_agents = Rect::default();
+        return;
+    }
+
     let focused = app.compose.field == Field::Agents;
 
     let agents_label = match app.compose.picks.len() {

@@ -22,7 +22,7 @@ fn task_reuses_agent_groups_with_selection_and_scroll() {
 
     // An agents-tab filter must not hide task choices.
     app.agent_list.afilter = Some("paimon".into());
-    let mut terminal = Terminal::new(TestBackend::new(200, 48)).unwrap();
+    let mut terminal = Terminal::new(TestBackend::new(118, 48)).unwrap();
 
     terminal.draw(|frame| app.draw(frame)).unwrap();
 
@@ -30,7 +30,7 @@ fn task_reuses_agent_groups_with_selection_and_scroll() {
         app.compose.pick_places.iter().map(|place| place.0).collect::<Vec<_>>(),
         [4, 2, 3, 1, 0]
     );
-    assert_eq!(app.compose.pick_places, app.agent_grid(198).places);
+    assert_eq!(app.compose.pick_places, app.agent_grid(116).places);
 
     let claude: Vec<_> = app
         .compose

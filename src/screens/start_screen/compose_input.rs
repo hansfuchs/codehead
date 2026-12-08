@@ -19,6 +19,10 @@ impl App {
             fields.extend([Field::Where, Field::Opts]);
         }
 
+        if self.compose.sidebar.shown() {
+            fields.push(Field::Devices);
+        }
+
         fields.extend([Field::Agents, Field::Notes]);
 
         fields
@@ -37,7 +41,7 @@ impl App {
     }
 
     pub(super) fn compose_key(&mut self, key: KeyEvent) {
-        if compose_shortcut(self, key) {
+        if self.sidebar_key(key) || compose_shortcut(self, key) {
             return;
         }
 
@@ -51,6 +55,7 @@ impl App {
             Field::Opts => compose_opts_key(self, key),
             Field::Notes => compose_notes_key(self, key),
             Field::Agents => compose_agents_key(self, key),
+            Field::Devices => {}
             _ => {
                 compose_key_input(self, key);
             }

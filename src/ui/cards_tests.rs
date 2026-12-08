@@ -57,8 +57,8 @@ fn the_name_row_ends_in_the_sandbox_badge_yellow_when_off() {
     );
 
     assert_eq!(on[0].content.trim(), "amon");
-    assert_eq!(on[1].content, "⛨ os");
-    assert_eq!(off[1].content, "⚠ unsandboxed");
+    assert_eq!(on[1].content, " ⛨ os");
+    assert_eq!(off[1].content, " ⚠ unsandboxed");
     assert_eq!(off[1].style.fg, Some(theme::pal().yellow));
     assert_ne!(on[1].style.fg, Some(theme::pal().yellow));
 }

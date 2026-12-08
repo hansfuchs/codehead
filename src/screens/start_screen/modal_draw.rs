@@ -69,6 +69,25 @@ impl App {
         &'hint self,
         prompt_hints: &'hint [(&'hint str, &'hint str)],
     ) -> &'hint [(&'hint str, &'hint str)] {
+        if self.compose.field == Field::Devices {
+            return &[
+                ("↑↓", "move"),
+                ("space", "run here"),
+                ("type", "filter"),
+                ("⌘/ctrl+⏎", "start"),
+            ];
+        }
+
+        if self.compose.field == Field::Agents && self.compose.sidebar.shown() {
+            return &[
+                ("↑↓", "move"),
+                ("space", "pick"),
+                ("type", "filter"),
+                ("ctrl+.", "flow"),
+                ("⌘/ctrl+⏎", "start"),
+            ];
+        }
+
         if self.compose.field == Field::Agents {
             return &[
                 ("↑↓←→", "move"),

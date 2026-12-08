@@ -309,6 +309,8 @@ mod task_context;
 mod task_drafts;
 mod task_flows;
 mod task_message;
+mod task_sidebar;
+mod task_sidebar_draw;
 mod threads_draw;
 mod where_menu;
 

@@ -120,6 +120,7 @@ fn new_thread(outcome: Outcome, application: &mut Application) -> Option<ReturnT
         title_set,
         access,
         issue,
+        device,
     } = outcome
     else {
         return None;
@@ -156,15 +157,10 @@ fn new_thread(outcome: Outcome, application: &mut Application) -> Option<ReturnT
         projects: projects.as_deref(),
         title_set,
         access: &access,
+        device: device.as_deref(),
     };
 
-    let (thread, note) = match crate::screens::start_screen::start::launch(&start, &plan, engine::client::start) {
-        Ok(launched) => launched,
-        Err(error) => {
-            application.session.tty.leave(&mut application.session.out);
-            fail(&error, 1)
-        }
-    };
+    let (thread, note) = launch_or_quit(&start, &plan, application);
 
     if let Some(pick) = issue {
         crate::domain::issues::start(&pick, &thread);
@@ -186,6 +182,21 @@ fn new_thread(outcome: Outcome, application: &mut Application) -> Option<ReturnT
 }
 
 /// A home repo not on disk yet: cloned before the start (failed: codehead ends with git's error).
+/// START along PLAN; a failed start: the terminal back, the error, exit 1.
+fn launch_or_quit(
+    start: &crate::screens::start_screen::start::Start,
+    plan: &crate::screens::start_screen::start::Plan,
+    application: &mut Application,
+) -> (crate::engine::store::Thread, Option<String>) {
+    match crate::screens::start_screen::start::launch(start, plan, engine::client::start) {
+        Ok(launched) => launched,
+        Err(error) => {
+            application.session.tty.leave(&mut application.session.out);
+            fail(&error, 1)
+        }
+    }
+}
+
 fn clone_home_repo(url: &str, path: &std::path::Path, application: &mut Application) {
     let _ = application.session.term.draw(|frame| {
         crate::screens::start_screen::draw_status(frame, &format!("cloning {url}…"), 0);

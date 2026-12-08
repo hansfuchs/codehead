@@ -55,6 +55,8 @@ pub(crate) enum Outcome {
         access: Box<crate::domain::sandbox_access::Access>,
         /// The tracker issue the task comes from: the start attaches it to the thread's chain.
         issue: Option<Box<crate::domain::issues::Pick>>,
+        /// The owner's device (None: the settings' tier).
+        device: Option<Box<crate::infra::sandbox::Tier>>,
     },
     Resume(Box<Worktree>),
 }
@@ -179,6 +181,8 @@ pub(super) enum Field {
     Issue,
     /// The access row of "where" (enter: the sandbox access panel).
     Access,
+    /// The devices of the sidebar (a wide screen): where the thread runs.
+    Devices,
     /// The branch row of "where" (enter: the where dropdown).
     Where,
     /// Checkboxes below the where row: checkout, stash.

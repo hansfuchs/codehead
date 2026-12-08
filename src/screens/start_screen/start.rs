@@ -95,6 +95,8 @@ pub(crate) struct Start<'a> {
     pub title_set: bool,
     /// The owner's sandbox access of the thread (empty: the settings' defaults).
     pub access: &'a crate::domain::sandbox_access::Access,
+    /// The owner's device (None: the settings' tier).
+    pub device: Option<&'a crate::infra::sandbox::Tier>,
 }
 
 /// Start thread S along PLAN: the branch switch (if any), thread.json, its host (HOST: starts the
@@ -147,7 +149,11 @@ pub(crate) fn launch(
     }
 
     // the tier before the 1st save: the host start then writes the record 0 times more
-    thread.sandbox = engine::remote::tier_label(&thread);
+    thread.sandbox = match start.device {
+        Some(tier) => engine::remote::tier_label_under(&thread, tier),
+        None => engine::remote::tier_label(&thread),
+    };
+
     thread.kickoff = true;
     thread.save_quick()?;
     engine::trace("start: thread saved");

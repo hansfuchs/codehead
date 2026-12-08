@@ -142,6 +142,7 @@ impl App {
             && !self.note_list.filter_editing
             && !self.agent_list.afilter_editing
             && !thread_controls
+            && !self.sidebar_holds_esc()
             && !(self.compose.screen == Screen::Pick
                 && self.tab == Tab::Agents
                 && self

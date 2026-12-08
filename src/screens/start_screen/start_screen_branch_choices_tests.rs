@@ -224,10 +224,12 @@ fn where_row_branch_new_branch_worktree_verify_out(dir: &Path, mut app: App) {
         "{out}"
     );
 
-    // 0 blank rows between the harness groups: the codex heading right below the claude card
+    // 0 lines: the card's empty bottom row parts the claude card from the codex heading
     let codex = row("codex · 1");
 
-    assert!(lines[codex - 1].contains('└'), "{out}");
+    assert_eq!(lines[codex - 1].trim(), "", "{out}");
+    assert!(lines[codex - 2].contains("0 flow"), "{out}");
+    assert!(!out.contains('└') && !out.contains('┌'), "{out}");
 
     println!("--- where row\n{out}");
     let _ = std::fs::remove_dir_all(dir);

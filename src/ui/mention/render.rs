@@ -289,7 +289,8 @@ fn draw_mention_card(
         cards::Look {
             cur: highlighted,
             lit: false,
-            border: None,
+            pad: false,
+            state: crate::domain::avatar::Status::Idle,
             title: None,
             bg,
         },

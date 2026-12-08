@@ -166,7 +166,8 @@ impl App {
         let look = crate::ui::cards::Look {
             cur,
             lit: false,
-            border: Some(crate::ui::cards::border(cur, false, theme::pal().accent)),
+            pad: true,
+            state: crate::domain::avatar::Status::Idle,
             title,
             bg: None,
         };

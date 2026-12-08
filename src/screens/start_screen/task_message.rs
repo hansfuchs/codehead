@@ -139,5 +139,12 @@ fn start_agents(app: &mut App, target: super::Target) {
         title_set,
         access: Box::new(app.task_access.own.clone()),
         issue: app.issues.pick.take().map(Box::new),
+        device: app
+            .compose
+            .sidebar
+            .device
+            .as_deref()
+            .and_then(crate::infra::sandbox::Tier::parse)
+            .map(Box::new),
     });
 }
