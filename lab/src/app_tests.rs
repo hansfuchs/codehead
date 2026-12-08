@@ -64,3 +64,15 @@ fn no_shape_leaves_the_box_while_it_moves() {
 
     assert!(cut.is_empty(), "cut off: {cut:?} (run `just lab fit`)");
 }
+
+#[test]
+fn every_app_page_has_a_scene_and_every_scene_a_page() {
+    let pages: Vec<String> = crate::nav::Nav::pages().into_iter().filter(|page| page.starts_with("app/")).collect();
+    let scenes: Vec<String> = crate::stage::SCENES.iter().map(|scene| scene.path.to_string()).collect();
+
+    assert_eq!(pages, scenes);
+
+    for scene in crate::stage::SCENES {
+        assert!(!crate::stage::events(scene.keys).is_empty() || scene.keys.is_empty(), "{}", scene.path);
+    }
+}

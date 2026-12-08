@@ -1,7 +1,7 @@
 use super::{
-    BACK, Coach, DONE, Duration, Form, HashMap, MARKER, Path, QUIT, Rect, Spec, TASK, Task, Terminal, TerminalOptions,
-    Viewport, chrome, headless, io, json, layout, new_thread, run_dir, sandbox, sandbox_root, size, size_gate, store,
-    style_path, sweep, wipe,
+    BACK, Coach, DONE, Duration, Form, HashMap, MARKER, Member, Path, QUIT, Rect, Spec, TASK, Task, Terminal,
+    TerminalOptions, Viewport, chrome, headless, io, json, layout, new_thread, run_dir, sandbox, sandbox_root, size,
+    size_gate, store, style_path, sweep, wipe,
 };
 
 type TutorialTerminal = Terminal<ratatui::prelude::CrosstermBackend<crate::ui::frames::Frames>>;
@@ -193,7 +193,7 @@ fn run_thread(session: &mut TutorialSession<'_>, id: &str, stage: StageLayout) -
     let top = &mut session.terminal.top;
     let context = &session.context;
 
-    let mut hook = |peek: &crate::screens::thread_view::Peek| {
+    let mut hook = |peek: &crate::screens::thread_view::Peek, _: &mut Vec<_>| {
         let events = tail.read();
 
         if coach.see(&events) | coach.see_view(peek) | coach.see_repo(context.repo) {
@@ -219,6 +219,53 @@ pub(crate) fn run(args: &[String]) -> ! {
         crate::infra::terminal::fail("codehead tutorial: 0 agents", 2);
     }
 
+    let code = match world(&spec.crew) {
+        Ok(world) => {
+            let code = if check {
+                headless(&world.main, &world.repo, &spec, &world.root)
+            } else {
+                show(&world.main, &world.seeded, &world.repo, &spec, &world.root)
+            };
+
+            world.close();
+            code
+        }
+        Err(error) => {
+            eprintln!("tutorial: {error}");
+            BACK
+        }
+    };
+
+    std::process::exit(code)
+}
+
+/// The sandbox of 1 process: its dirs, its 2 threads, its git repo.
+pub(crate) struct World {
+    pub(crate) root: std::path::PathBuf,
+    run: std::path::PathBuf,
+    /// The thread of the tutorial.
+    pub(crate) main: String,
+    /// The 2nd thread: a finished fix.
+    pub(crate) seeded: String,
+    pub(crate) repo: std::path::PathBuf,
+}
+
+impl World {
+    /// The hosts stopped, the dirs deleted.
+    pub(crate) fn close(&self) {
+        for thread in store::all() {
+            let _ = crate::engine::client::send_within(&thread.id, &json!({"op": "stop"}), Duration::from_secs(2));
+        }
+
+        std::thread::sleep(Duration::from_millis(300));
+        let _ = std::fs::remove_dir_all(&self.root);
+        let _ = std::fs::remove_dir_all(&self.run);
+    }
+}
+
+/// The sandbox with CREW as scripted agents, this process's env moved into it: the owner's
+/// threads, agents and settings stay untouched (the tutorial, the lab's screens).
+pub(crate) fn world(crew: &[Member]) -> Result<World, String> {
     // the owner's look before the env moves to the sandbox
     let look =
         crate::infra::config::read_layers(&crate::infra::config::path()).map_or_default(|layers| layers.merged());
@@ -230,9 +277,9 @@ pub(crate) fn run(args: &[String]) -> ! {
 
     // `/tmp` is the agents' too: the root made new, owner only (a dir or link planted at the
     // name: the tutorial stops), never a planted one followed into the owner's files
-    if let Err(error) = new_private_dir(&root).and_then(|()| std::fs::create_dir(root.join("home"))) {
-        crate::infra::terminal::fail(&format!("codehead tutorial: {}: {error}", root.display()), 1);
-    }
+    new_private_dir(&root)
+        .and_then(|()| std::fs::create_dir(root.join("home")))
+        .map_err(|error| format!("{}: {error}", root.display()))?;
 
     // 1 thread at this point: 0 other thread reads the env. HOME too: drafts, seen marks, paste
     // dirs, snapshots (~/.cache/codehead/…) stay in the sandbox, 0 trace in the owner's lists
@@ -252,31 +299,15 @@ pub(crate) fn run(args: &[String]) -> ! {
         std::env::remove_var("CODEHEAD_NOTES");
     }
 
-    let code = match sandbox(&root, &look, &spec.crew) {
-        Ok((id, seeded, repo)) => {
-            let code = if check {
-                headless(&id, &repo, &spec, &root)
-            } else {
-                show(&id, &seeded, &repo, &spec, &root)
-            };
+    let (main, seeded, repo) = sandbox(&root, &look, crew)?;
 
-            for thread in store::all() {
-                let _ = crate::engine::client::send_within(&thread.id, &json!({"op": "stop"}), Duration::from_secs(2));
-            }
-
-            std::thread::sleep(Duration::from_millis(300));
-            code
-        }
-        Err(error) => {
-            eprintln!("tutorial: {error}");
-            BACK
-        }
-    };
-
-    let _ = std::fs::remove_dir_all(&root);
-    let _ = std::fs::remove_dir_all(&run);
-
-    std::process::exit(code)
+    Ok(World {
+        root,
+        run,
+        main,
+        seeded,
+        repo,
+    })
 }
 
 /// DIR made new, mode 0700: Err when anything is there.

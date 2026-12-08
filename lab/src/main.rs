@@ -8,11 +8,20 @@
 //! ```
 //!
 //! Tabs: avatars (regi › catalog, float · geo, bio, space › solid, outline) · experiments (loaders,
-//! monolith, big, tokens, colors).
+//! monolith, big, tokens, colors) · app (screens, thread, settings, menus, dropdowns, modals).
+//! app: codehead's own screens on a mock world (stage.rs), compiled from codehead's files: 0 copies.
+//! Needs a built codehead for the hosts (`cargo build --release`, else `codehead` on PATH).
+//! ↓ / enter / click: into the screen, its keys are codehead's; esc esc: back to the tab bars.
+//! `just lab app/menus/quick`: the TUI at a page · `just lab scene app/menus/quick 150 40 3`: 1
+//! scene as text (w h seconds; `start:f2 e`, `done:f2`, `crew:ctrl+p`: an own key script).
 //! Checks: fit (zoom shares), fit check, jumps (animation seams), blocked (the warn yellow);
 //! family-sheet, regi-sheet (frames as text); export-live (the families for codehead).
 //! Keys: ↑↓ row (tab bars, filters, page) · ←→ change the row · tab next page · s status · p spawn ·
 //! e eyes · f float speed · space pause · esc tabs · q quit
+
+#![allow(dead_code, unused_imports, clippy::all)]
+// codehead's own tests compile here too (cfg(test)): their json! depth
+#![recursion_limit = "256"]
 
 mod app;
 mod big;
@@ -23,12 +32,28 @@ mod gallery;
 mod nav;
 mod pages;
 mod solid2;
+mod stage;
 mod tokens;
 #[cfg(test)]
 mod app_tests;
 // codehead's avatar module as of the lab's build (its files: lab/src/avatar)
 #[path = "avatar/mod.rs"]
 mod avatar;
+
+// codehead itself, compiled from its own files: the screens tab shows the app's screens and
+// components as they are, 0 copies. `crate::…` paths of codehead resolve here.
+#[path = "../../src/domain/mod.rs"]
+mod domain;
+#[path = "../../src/engine/mod.rs"]
+mod engine;
+#[path = "../../src/features/mod.rs"]
+mod features;
+#[path = "../../src/infra/mod.rs"]
+mod infra;
+#[path = "../../src/screens/mod.rs"]
+mod screens;
+#[path = "../../src/ui/mod.rs"]
+mod ui;
 
 use std::time::{Duration, Instant};
 
@@ -103,34 +128,170 @@ fn main() -> std::io::Result<()> {
         Some("blocked") => return Ok(print_blocked()),
         Some("export-live") => return Ok(print_export()),
         Some("regi-sheet") => return Ok(print_regi(rest)),
+        Some("scene") => return Ok(print_scene(rest)),
         _ => {}
     }
     let mut app = app::App::new();
-    let mut term = ratatui::init();
+
+    // `lab app/screens/threads`: the TUI at that page (`lab app`: its 1st page); any other word:
+    // codehead's own command (the hosts and scripted agents of the mock world start this binary)
+    if let Some(page) = args.first() {
+        let first = nav::Nav::pages().into_iter().find(|path| path == page || path.starts_with(&format!("{page}/")));
+        let Some(path) = first else { return Err(codehead(&args)) };
+
+        app.nav.open(&path);
+    }
+
+    let res = tui(&mut app);
+
+    if let Err(error) = &res {
+        eprintln!("lab: {error}");
+    }
+    Ok(())
+}
+
+/// The real codehead with ARGS in place of this process: the build of this repo, else the one
+/// on $PATH.
+fn codehead(args: &[String]) -> std::io::Error {
+    use std::os::unix::process::CommandExt;
+
+    let built = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../target/release/codehead"));
+    let bin = if built.exists() { built } else { std::path::Path::new("codehead") };
+
+    std::process::Command::new(bin).args(args).exec()
+}
+
+type LiveStage = stage::Stage<ratatui::backend::CrosstermBackend<ui::frames::Frames>>;
+type Screen = ratatui::Terminal<ratatui::backend::CrosstermBackend<ui::frames::Frames>>;
+
+/// The terminal of a scene: codehead's screen draws in AREA only.
+fn scene_terminal(area: Rect) -> Screen {
+    let options = ratatui::TerminalOptions { viewport: ratatui::Viewport::Fixed(area) };
+
+    ratatui::Terminal::with_options(ui::frames::backend(), options).expect("terminal")
+}
+
+fn tui(app: &mut app::App) -> std::io::Result<()> {
+    let mut out = std::io::stdout();
+    let mut tty = ui::terminal::Tty { enhanced: false };
+
+    infra::terminal::restore_on_panic();
+    tty.enter(&mut out)?;
+    let mut term = ratatui::Terminal::new(ui::frames::backend())?;
+    let mut stage: Option<LiveStage> = None;
+    let res = frames(app, &mut term, &mut stage);
+
+    if let Some(stage) = &stage {
+        stage.close();
+    }
+
+    tty.leave(&mut out);
+    res
+}
+
+fn frames(app: &mut app::App, term: &mut Screen, stage: &mut Option<LiveStage>) -> std::io::Result<()> {
     let mut last = Instant::now();
-    let res = loop {
+    let mut leaf = String::new();
+
+    loop {
         let now = Instant::now();
         if !app.paused {
             app.t += (now - last).as_secs_f32();
             app.frame += 1;
         }
         last = now;
-        if let Err(e) = term.draw(|frame| {
-            let area = frame.area();
-            app.draw(frame.buffer_mut(), area);
-        }) {
-            break Err(e);
+
+        // a new page: the cells of the page before are not the terminal's any more (a scene
+        // draws with its own terminal)
+        if leaf != app.nav.leaf() {
+            leaf = app.nav.leaf();
+            term.clear()?;
         }
-        if event::poll(Duration::from_millis(33))?
-            && let Event::Key(key) = event::read()?
-            && key.kind == KeyEventKind::Press
-            && app.key(key.code)
-        {
-            break Ok(());
+
+        let mut full = Rect::default();
+        term.draw(|frame| {
+            full = frame.area();
+            app.draw(frame.buffer_mut(), full);
+        })?;
+        let area = app.stage_area(full);
+
+        if app.on_stage() {
+            scene_frame(app, stage, &leaf, area);
         }
+
+        if !event::poll(Duration::from_millis(33))? {
+            continue;
+        }
+
+        while event::poll(Duration::ZERO)? {
+            let event = event::read()?;
+            let on_page = app.on_stage() && app.focus == app.stage_row();
+
+            match (event, stage.as_mut()) {
+                (event, Some(stage)) if on_page => stage.event(event),
+                (Event::Key(key), _) if key.kind == KeyEventKind::Press => {
+                    if app.key(key.code) {
+                        return Ok(());
+                    }
+                }
+                // a click into the scene: the keys go to it, the click too
+                (Event::Mouse(mouse), Some(stage)) if app.on_stage() && area.contains((mouse.column, mouse.row).into()) => {
+                    if matches!(mouse.kind, event::MouseEventKind::Down(_)) {
+                        app.focus = app.stage_row();
+                    }
+                    stage.event(Event::Mouse(mouse));
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+/// 1 frame of the scene of page LEAF in AREA; the mock world starts with the 1st scene.
+fn scene_frame(app: &mut app::App, stage: &mut Option<LiveStage>, leaf: &str, area: Rect) {
+    if stage.is_none() && app.note.is_empty() {
+        match stage::Stage::new(scene_terminal) {
+            Ok(new) => *stage = Some(new),
+            Err(error) => app.note = format!("0 mock world: {error}"),
+        }
+    }
+
+    let Some(stage) = stage else { return };
+
+    stage.show(leaf, area);
+
+    match stage.tick(app.focus == app.stage_row()) {
+        stage::Turn::Stay => {}
+        stage::Turn::Leave => app.focus = app.stage_row().saturating_sub(1),
+        stage::Turn::Home(home) => {
+            stage.go_home(home);
+            app.nav.open("app/screens/new");
+        }
+    }
+}
+
+/// 1 scene as plain text, 0 lab rows: scene <path> [w h] [seconds] (a thread scene needs a
+/// terminal: `script -qc "lab scene …" /dev/null`).
+fn print_scene(args: &[String]) {
+    let num = |i: usize, d: f32| args.get(i).and_then(|s| s.parse().ok()).unwrap_or(d);
+    let path = args.first().map(String::as_str).unwrap_or("app/screens/new");
+    let area = Rect::new(0, 0, num(1, 160.0) as u16, num(2, 44.0) as u16);
+
+    let mut stage = match stage::Stage::new(|area| ratatui::Terminal::new(ratatui::backend::TestBackend::new(area.width, area.height)).expect("terminal")) {
+        Ok(stage) => stage,
+        Err(error) => return eprintln!("0 mock world: {error}"),
     };
-    ratatui::restore();
-    res
+
+    stage.show(path, area);
+    let until = Instant::now() + Duration::from_secs_f32(num(3, 2.5));
+
+    while Instant::now() < until {
+        stage.tick(false);
+        std::thread::sleep(Duration::from_millis(30));
+    }
+
+    println!("{}", stage.dump());
+    stage.close();
 }
 
 /// A family as frames (working, 4 per entry), 1 line per entry: family-sheet <geo|bio|space>

@@ -30,6 +30,18 @@ pub static TREE: Node = Node {
             ],
         },
         Node { name: "experiments", kids: &[leaf("loaders"), leaf("monolith"), leaf("big"), leaf("tokens"), leaf("colors")] },
+        // codehead's own screens on a mock world (stage.rs: 1 scene per leaf)
+        Node {
+            name: "app",
+            kids: &[
+                Node { name: "screens", kids: &[leaf("new"), leaf("threads"), leaf("merge"), leaf("agents"), leaf("settings"), leaf("thread"), leaf("crew")] },
+                Node { name: "thread", kids: &[leaf("chat"), leaf("changes"), leaf("merge"), leaf("files"), leaf("tokens")] },
+                Node { name: "settings", kids: &[leaf("paths"), leaf("new-threads"), leaf("thread-view"), leaf("side-jobs"), leaf("sandbox"), leaf("sandbox-paths"), leaf("keys"), leaf("colors"), leaf("harnesses"), leaf("mcp"), leaf("shortcuts"), leaf("flows"), leaf("trackers"), leaf("projects")] },
+                Node { name: "menus", kids: &[leaf("quick"), leaf("task"), leaf("commands"), leaf("threads"), leaf("thread-quick"), leaf("thread-actions"), leaf("thread-commands"), leaf("diff")] },
+                Node { name: "dropdowns", kids: &[leaf("agents"), leaf("repo"), leaf("branch"), leaf("thread-agents")] },
+                Node { name: "modals", kids: &[leaf("agent"), leaf("thread"), leaf("access")] },
+            ],
+        },
     ],
 };
 

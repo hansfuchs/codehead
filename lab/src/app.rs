@@ -105,6 +105,8 @@ pub struct App {
     pub tcolor: usize,
     /// Colors page: theme, mix, owner bg, agent text, GIGAS's color.
     pub colors: colors::Picks,
+    /// App tab: why the stage is empty (the mock world failed).
+    pub note: String,
 }
 
 fn cycle(value: usize, n: usize, delta: i32) -> usize {
@@ -148,6 +150,7 @@ impl App {
             ttail: 0,
             tcolor: 0,
             colors: colors::Picks::default(),
+            note: String::new(),
         }
     }
 
@@ -314,6 +317,8 @@ impl App {
             KeyCode::Char('r') => self.fseed = self.fseed.wrapping_add(1),
             KeyCode::Up if self.focus == page && self.page_key(code) => {}
             KeyCode::Up => self.focus = self.focus.saturating_sub(1),
+            // an app page: enter goes straight into the scene
+            KeyCode::Enter if self.on_stage() => self.focus = page,
             KeyCode::Down | KeyCode::Enter if self.focus < page => self.focus += 1,
             KeyCode::Left | KeyCode::Right => {
                 let delta = if code == KeyCode::Left { -1 } else { 1 };
@@ -333,6 +338,23 @@ impl App {
         // a new page can have fewer rows
         self.focus = self.focus.min(self.page_row());
         false
+    }
+
+    /// The page is a scene of the app tab: codehead's own screen below the lab's rows.
+    pub fn on_stage(&self) -> bool {
+        self.nav.leaf().starts_with("app/")
+    }
+
+    /// The focus row of the scene.
+    pub fn stage_row(&self) -> usize {
+        self.page_row()
+    }
+
+    /// The area of the scene: below the tab bars, above the keys row.
+    pub fn stage_area(&self, area: Rect) -> Rect {
+        let top = self.page_row() as u16 + 1;
+
+        Rect { x: 0, y: top, width: area.width, height: area.height.saturating_sub(top + 1) }
     }
 
     pub fn draw(&mut self, buf: &mut Buffer, area: Rect) {
@@ -355,6 +377,14 @@ impl App {
             y += 1;
         }
         let on_page = self.focus == self.page_row();
+        if self.on_stage() {
+            // the stage draws the page (main.rs): codehead's own screen
+            write(buf, 2, y, &self.note, CORAL);
+            let keys = if on_page { "the keys are the screen's · esc esc: back to the tab bars" } else { "↓ / enter / click: into the screen · ←→ change · tab next page · q quit" };
+            write(buf, 2, area.height.saturating_sub(1), keys, MUTED);
+            write(buf, 0, area.height.saturating_sub(1), if on_page { "▸" } else { " " }, CORAL);
+            return;
+        }
         let marker = if on_page { "▸" } else { " " };
         write(buf, 0, y + 1, marker, CORAL);
         let body = Rect { x: 2, y: y + 1, width: area.width.saturating_sub(4), height: area.height.saturating_sub(y + 3) };

@@ -68,7 +68,7 @@ impl Runtime {
             .any(|(event, at)| self.event(event, at)))
     }
 
-    fn event(&mut self, event: Event, at: Instant) -> bool {
+    pub(super) fn event(&mut self, event: Event, at: Instant) -> bool {
         let tag = if crate::engine::trace_on() {
             format!(
                 "view {:?}{}: {event:?}",

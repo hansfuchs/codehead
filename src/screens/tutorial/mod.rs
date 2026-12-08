@@ -221,7 +221,7 @@ mod panel;
 
 use panel::chrome;
 
-mod view;
+pub(crate) mod view;
 
 pub(crate) use view::run;
 

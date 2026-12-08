@@ -58,6 +58,10 @@ pub(super) struct Runtime {
     _subscription: subscription::Unsub,
 }
 
+/// A hook of `run_with`, run each loop: what it sees, the events it adds (handled as the
+/// terminal's: a scripted view). True: the view ends.
+pub(crate) type Hook<'hook> = dyn FnMut(&Peek, &mut Vec<ratatui::crossterm::event::Event>) -> bool + 'hook;
+
 pub(super) enum Step {
     Next,
     Exit(Option<Exit>),
@@ -70,7 +74,7 @@ pub(crate) fn run_with<B: Backend>(
     title: &str,
     note: Option<&str>,
     _first: &str,
-    mut hook: Option<&mut dyn FnMut(&Peek) -> bool>,
+    mut hook: Option<&mut Hook>,
 ) -> Result<Option<Exit>, String> {
     let mut runtime = Runtime::new(id, cwd, title, note)?;
 
@@ -114,11 +118,7 @@ impl Runtime {
         })
     }
 
-    fn step<B: Backend>(
-        &mut self,
-        term: &mut Terminal<B>,
-        hook: &mut Option<&mut dyn FnMut(&Peek) -> bool>,
-    ) -> Result<Step, String> {
+    fn step<B: Backend>(&mut self, term: &mut Terminal<B>, hook: &mut Option<&mut Hook>) -> Result<Step, String> {
         self.notifications_changed();
         let every = self.frame_interval();
 
@@ -159,16 +159,28 @@ impl Runtime {
         Ok(Step::Next)
     }
 
-    fn hook_done(&mut self, hook: &mut Option<&mut dyn FnMut(&Peek) -> bool>) -> bool {
+    fn hook_done(&mut self, hook: &mut Option<&mut Hook>) -> bool {
         let Some(hook) = hook.as_mut() else {
             return false;
         };
 
-        hook(&Peek {
-            pane: self.view.panes.pane,
-            menu: self.view.menu.is_some(),
-            ide: std::mem::take(&mut self.view.ide.tutor_ide),
-        })
+        let mut scripted = Vec::new();
+
+        let done = hook(
+            &Peek {
+                pane: self.view.panes.pane,
+                menu: self.view.menu.is_some(),
+                ide: std::mem::take(&mut self.view.ide.tutor_ide),
+            },
+            &mut scripted,
+        );
+
+        // a scripted key never ends the view: the hook does
+        for event in scripted {
+            self.event(event, Instant::now());
+        }
+
+        done
     }
 
     fn exit(&mut self) -> Exit {

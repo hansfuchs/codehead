@@ -11,7 +11,7 @@ use ratatui::crossterm::terminal;
 use crate::infra::terminal::{catch_signals, fail, read_ready, restore_on_panic};
 use crate::screens::start_screen::{App, Config, Outcome, Suspend, Target};
 
-use crate::{Args, engine};
+use crate::engine;
 
 use crate::infra::editor::edit_env as editor;
 use crate::ui::terminal::Tty;
@@ -31,6 +31,17 @@ pub(super) fn quote(text: &str) -> String {
     } else {
         format!("'{}'", text.replace('\'', "'\\''"))
     }
+}
+
+/// The options of the command line.
+#[derive(Default)]
+pub(crate) struct Args {
+    pub(crate) agent: Option<String>,
+    pub(crate) branch: Option<String>,
+    pub(crate) copy: bool,
+    pub(crate) dry: bool,
+    pub(crate) title: String,
+    pub(crate) view: Option<String>,
 }
 
 pub(crate) fn start(args: Args) {
@@ -180,7 +191,7 @@ fn create_start_screen(args: &Args, cfg: Config, back: Option<ReturnTarget>) -> 
     app
 }
 
-fn configuration(args: &Args) -> (PathBuf, Config) {
+pub(crate) fn configuration(args: &Args) -> (PathBuf, Config) {
     if let Err(error) = crate::infra::config::load() {
         fail(&error, 2);
     }

@@ -13,6 +13,7 @@ mod ui;
 use std::path::Path;
 
 use crate::infra::terminal::fail;
+use crate::screens::application::Args;
 
 const HELP: &str = "codehead: write the task (+ notes, + Claude Code context), then work the thread with its agents.
 
@@ -208,16 +209,6 @@ menu:    ctrl+p on every screen (setting keys.menu: 1 key codehead binds to noth
          the screen (keys: the keys of the screen). threads: filter (type) + thread cards, enter opens.
          agents: the agents of the thread in view (enter, enter: remove = it leaves the thread), add,
          edit → the agents tab of the start screen.";
-
-#[derive(Default)]
-pub(crate) struct Args {
-    pub(crate) agent: Option<String>,
-    pub(crate) branch: Option<String>,
-    pub(crate) copy: bool,
-    pub(crate) dry: bool,
-    pub(crate) title: String,
-    pub(crate) view: Option<String>,
-}
 
 fn parse() -> Args {
     let mut args = Args::default();

@@ -36,7 +36,7 @@ demo *flows:
     cargo build --release --locked
     ~/.cache/codehead-demo/venv/bin/python scripts/demo/demo.py {{flows}}
 
-# ASCII lab (lab/, own crate: 0 CI, 0 git hook, 0 tidy). Tabs: avatars, experiments. Hero: just lab monolith-frames 6 64 34 21 > site/public/monolith.json; favicon: (cd lab && cargo run -q -- avatar-frames 10 1 regi:33) | python3 scripts/favicon_avatar.py > site/public/favicon.svg
+# ASCII lab (lab/, own crate: 0 CI, 0 git hook, 0 tidy). Tabs: avatars, experiments, app (codehead's screens on a mock world). Hero: just lab monolith-frames 6 64 34 21 > site/public/monolith.json; favicon: (cd lab && cargo run -q -- avatar-frames 10 1 regi:33) | python3 scripts/favicon_avatar.py > site/public/favicon.svg
 lab *args:
     @cargo run --release --quiet --manifest-path lab/Cargo.toml -- {{args}}
 
