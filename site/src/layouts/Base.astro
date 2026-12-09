@@ -41,6 +41,11 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
   <body>
     <slot />
     <script is:inline>
+      // links to other sites open in a new tab
+      document.querySelectorAll('a[href^="http"]').forEach((a) => {
+        if (a.host !== location.host) Object.assign(a, { target: '_blank', rel: 'noopener' });
+      });
+
       // copy buttons on code blocks
       document.querySelectorAll('pre.astro-code').forEach((pre) => {
         const wrap = document.createElement('div');
