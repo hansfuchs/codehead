@@ -198,7 +198,7 @@ fn view_bar_shows_both_views_and_alt_digits_switch() {
 }
 
 /// Ctrl+.: the panel's menu right of the panel with its ship steps; the review's never over
-/// the cursor's row; the prompt's above the prompt; esc closes it.
+/// the cursor's row; the prompt's above the prompt; esc closes it, tab too and moves the focus on.
 #[test]
 fn the_context_menu_opens_beside_the_thing_in_focus() {
     let mut view = view();
@@ -258,10 +258,12 @@ fn the_context_menu_opens_beside_the_thing_in_focus() {
 
     assert!(!text.is_empty() && row.height == 1);
 
-    press(&mut view, KeyCode::Esc, KeyModifiers::NONE);
+    // tab: the menu closes, the focus moves on to the prompt
+    press(&mut view, KeyCode::Tab, KeyModifiers::NONE);
+
+    assert!(view.ctx.is_none() && view.panes.prompt_focus);
 
     // the prompt: above the prompt
-    press(&mut view, KeyCode::Tab, KeyModifiers::NONE);
     press(&mut view, KeyCode::Char('.'), KeyModifiers::CONTROL);
     let text = screen(&mut view);
 

@@ -65,7 +65,7 @@ fn right_and_left_switch_the_flow_of_the_highlighted_agent() {
     assert_eq!(app.flow_of(&agent).0, last, "← past 0 flow wraps to the last");
 }
 
-/// Enter / tab close the steps and keep the flow; the field stays.
+/// Enter / tab close the steps and keep the flow; enter keeps the field, tab moves the focus on.
 #[test]
 fn enter_and_tab_close_the_steps_and_keep_the_flow() {
     let mut app = compose_on_agents();
@@ -79,7 +79,7 @@ fn enter_and_tab_close_the_steps_and_keep_the_flow() {
 
         assert!(app.flow_selection.flow_switch.is_none());
         assert_eq!(app.flow_of(&agent).0, picked);
-        assert!(app.compose.field == Field::Agents);
+        assert_eq!(app.compose.field == Field::Agents, code == KeyCode::Enter);
         assert!(!screen(&mut app).contains("←→ flow"));
     }
 }

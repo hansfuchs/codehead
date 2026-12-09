@@ -49,6 +49,11 @@ impl View {
             return Some(false);
         }
 
+        // tab on the context menu: it closes, tab moves the focus on (key_focus)
+        if matches!(key.code, KeyCode::Tab | KeyCode::BackTab) && self.ctx.take().is_some() {
+            self.stream.dirty = true;
+        }
+
         // the context menu (ctrl+.): its keys first
         if let Some(ctx) = self.ctx.as_mut() {
             let out = ctx.key(key);
@@ -73,11 +78,18 @@ impl View {
         None
     }
     pub(super) fn key_focus(&mut self, key: KeyEvent) -> Option<bool> {
-        if matches!(key.code, KeyCode::Tab | KeyCode::BackTab)
-            && !key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
-            && self.ide.ide_pick.is_none()
-            && !self.tab_is_local()
-        {
+        let tab = matches!(key.code, KeyCode::Tab | KeyCode::BackTab)
+            && !key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+
+        // tab on a dropdown (the IDE's repo picker, the commit picker, a PR's menu): it closes,
+        // the focus moves on
+        if tab {
+            self.ide.ide_pick = None;
+            self.panes.changes.close_menus();
+            self.merge_state.merge.detail.close_menus();
+        }
+
+        if tab && !self.tab_is_local() {
             return Some(cycle_focus(self, key));
         }
 

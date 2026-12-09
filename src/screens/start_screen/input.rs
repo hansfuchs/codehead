@@ -337,11 +337,6 @@ fn key_tabs(app: &mut App, key: KeyEvent, ctrl: bool) {
         return;
     }
 
-    // tab on the flow switch's steps: they close, the focus stays
-    if key.code == KeyCode::Tab && app.flow_selection.flow_switch.take().is_some() {
-        return;
-    }
-
     // tab / shift+tab: the next / previous region (the tabs row, the tab's content and its
     // parts); arrows walk the fields inside
     if matches!(key.code, KeyCode::Tab | KeyCode::BackTab)
@@ -435,6 +430,10 @@ fn key_global_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
         return Some(());
     }
 
+    if is_tab(key) {
+        close_dropdowns(app);
+    }
+
     // the context menu (ctrl+.): its keys first; the thread list has its own (actions)
     if let Some(ctx) = app.overlays.ctx.as_mut() {
         app.overlays.last_esc = None;
@@ -457,6 +456,27 @@ fn key_global_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
     }
 
     None
+}
+
+fn is_tab(key: KeyEvent) -> bool {
+    matches!(key.code, KeyCode::Tab | KeyCode::BackTab)
+}
+
+/// Tab on a dropdown: it closes, the tab moves the focus on (`key_tabs`). Not closed: the
+/// dropdowns with tab inside (the project dropdown's multi-pick, the repo picker's path
+/// segments, the prompt's @ and >) and the access panel (it holds edits).
+fn close_dropdowns(app: &mut App) {
+    if app.overlays.modal.is_some() {
+        return;
+    }
+
+    app.overlays.ctx = None;
+    app.draft_selection.drafts_menu = None;
+    app.repository.where_menu = None;
+    app.issues.menu = None;
+    app.flow_selection.flow_menu = None;
+    app.flow_selection.flow_switch = None;
+    app.merge_tab.close_menus();
 }
 
 fn key_local_overlays(app: &mut App, key: KeyEvent) -> Option<()> {

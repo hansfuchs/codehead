@@ -2,15 +2,15 @@ use super::{App, Field, Frame, KeyCode, KeyEvent, Rect, dropdown};
 
 impl App {
     /// ←→ on a sidebar agent: its next / previous flow, picked at once; its steps show below the
-    /// card. While they show: enter / tab / esc close them (0 other effect), any other key closes
-    /// them and goes on. True: the key was the switch's.
+    /// card. While they show: enter / esc close them (0 other effect), any other key (tab too)
+    /// closes them and goes on. True: the key was the switch's.
     pub(super) fn flow_switch_key(&mut self, key: KeyEvent) -> bool {
         let shown = self.flow_selection.flow_switch.take().is_some();
 
         let step = match key.code {
             KeyCode::Left => self.flow_selection.flow_lib.flows.len(),
             KeyCode::Right => 1,
-            KeyCode::Enter | KeyCode::Tab | KeyCode::Esc => return shown,
+            KeyCode::Enter | KeyCode::Esc => return shown,
             _ => return false,
         };
 

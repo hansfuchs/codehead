@@ -127,7 +127,7 @@ impl App {
 
         let cursor = menu.cursor;
 
-        if matches!(key.code, KeyCode::Enter | KeyCode::Tab)
+        if key.code == KeyCode::Enter
             && let Some(&i) = rows.get(cursor)
         {
             self.pick_issue(i);

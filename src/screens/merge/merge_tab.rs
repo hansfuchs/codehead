@@ -116,6 +116,13 @@ impl MergeTab {
         !self.list_keys() || self.list.picking()
     }
 
+    /// The open PR's dropdown closes (tab moves the focus on).
+    pub(crate) fn close_menus(&mut self) {
+        if let Some(detail) = self.detail.as_mut() {
+            detail.close_menus();
+        }
+    }
+
     pub(crate) fn is_detail(&self) -> bool {
         self.detail.is_some()
     }
