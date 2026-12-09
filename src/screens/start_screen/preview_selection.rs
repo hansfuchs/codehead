@@ -103,10 +103,6 @@ pub(super) fn hover_task(app: &App, at: ratatui::prelude::Position) -> Option<Re
         return find_rows(&app.preview.regions.where_rows, at);
     }
 
-    if app.project_selection.proj_menu.is_some() {
-        return find_rows(&app.preview.regions.proj_rows, at);
-    }
-
     if app.issues.menu.is_some() {
         return find_rows(&app.preview.regions.issue_rows, at);
     }
@@ -149,7 +145,7 @@ pub(super) fn hover_task(app: &App, at: ratatui::prelude::Position) -> Option<Re
         .or_else(|| {
             [
                 app.preview.regions.repo_row,
-                app.preview.regions.proj_row,
+                app.preview.regions.issue_row,
                 app.preview.regions.where_row,
                 app.preview.regions.notes_label,
                 app.preview.regions.access_row,

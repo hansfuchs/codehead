@@ -47,48 +47,6 @@ fn a_card_with_an_open_question_shows_blocked_also_while_its_turn_runs() {
     assert!(text.contains("? blocked") && !text.contains("working"), "{text}");
 }
 
-/// The projects of a thread: own line below the title, above the status line; 0 side borders.
-#[test]
-fn a_card_shows_its_projects_below_the_title() {
-    let base = card("t", "open", 0);
-    let card = Card {
-        projects: vec!["bug-fixes".into(), "ux".into()],
-        agents: crate::domain::thread_card::AgentActivity { live: 1, ..base.agents },
-        ..base
-    };
-    let height = card_h(&card, false);
-
-    assert_eq!(height, CARD_H + 1);
-
-    let mut buf = ratatui::buffer::Buffer::empty(ratatui::layout::Rect::new(0, 0, 40, height));
-    let area = buf.area;
-
-    draw_card(
-        &mut buf,
-        area,
-        &card,
-        Look {
-            cursor: Cursor::Off,
-            here: false,
-            age: false,
-            tags: &[],
-            mark: None,
-            inset: 2,
-        },
-        0,
-    );
-    let row = |y: u16| (0..40).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>();
-
-    assert!(row(1).contains('t') && !row(1).contains("bug-fixes"), "{}", row(1));
-    assert!(
-        row(2).contains("bug-fixes · ux") && !row(2).contains("idle"),
-        "{}",
-        row(2)
-    );
-    assert!(row(3).contains("◦ idle") && !row(3).contains("bug-fixes"), "{}", row(3));
-    assert!(!row(height - 1).contains("bug-fixes"), "{}", row(height - 1));
-}
-
 /// A monitor or background command runs, 0 turn: `monitoring…`, not `idle` or `working…`.
 #[test]
 fn a_card_with_a_running_monitor_shows_monitoring() {
@@ -279,7 +237,7 @@ fn a_landed_card_shows_shipped_and_its_tags_below_the_status() {
         ..base
     };
     let tags = [Span::raw("✗ ci failed")];
-    let height = card_h(&card, true);
+    let height = card_h(true);
     let mut buf = ratatui::buffer::Buffer::empty(ratatui::layout::Rect::new(0, 0, 40, height));
     let area = buf.area;
 

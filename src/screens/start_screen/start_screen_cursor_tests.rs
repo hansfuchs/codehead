@@ -14,14 +14,7 @@ fn cursor_areas(app: &mut App, width: u16, height: u16) -> Vec<ratatui::layout::
 fn every_tab_has_max_1_cursor() {
     crate::engine::flows::fixtures::install();
 
-    for tab in [
-        Tab::New,
-        Tab::Threads,
-        Tab::Projects,
-        Tab::Merge,
-        Tab::Agents,
-        Tab::Settings,
-    ] {
+    for tab in [Tab::New, Tab::Threads, Tab::Merge, Tab::Agents, Tab::Settings] {
         for tabs_focus in [true, false] {
             let mut app = test_app();
 

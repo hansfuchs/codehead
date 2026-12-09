@@ -24,8 +24,7 @@ fn the_rail_lists_every_section_in_1_level() {
             "mcp servers",
             "shortcuts",
             "flows",
-            "trackers",
-            "projects"
+            "trackers"
         ]
     );
 
@@ -114,7 +113,7 @@ fn the_rail_shows_group_titles_in_lower_case() {
     assert!(rows[1].starts_with("  paths"));
     assert!(rows.iter().any(|row| row.starts_with(" agents")));
     assert!(rows.iter().any(|row| row.starts_with(" repo")));
-    assert!(rows.iter().any(|row| row.starts_with("  projects")));
+    assert!(rows.iter().any(|row| row.starts_with("  trackers")));
 
     let _ = std::fs::remove_dir_all(directory);
 }

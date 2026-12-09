@@ -1,10 +1,10 @@
 use super::app_state::{
     AgentListState, ComposeState, DraftSelectionState, FlowSelectionState, ModelCatalogState, NoteListState,
-    OverlaysState, PreviewState, ProjectSelectionState, RepositoryState, ThreadListState,
+    OverlaysState, PreviewState, RepositoryState, ThreadListState,
 };
 use super::{
     Agent, Choices, Command, Config, Field, HashMap, HashSet, Mention, Notes, OutStyle, Paster, PathBuf, Previews,
-    Reads, Rect, Regions, Screen, TextArea, Where, agents, background, drafts, quick_choices, styles, where_choices,
+    Reads, Regions, Screen, TextArea, Where, agents, background, drafts, quick_choices, styles, where_choices,
 };
 
 impl ComposeState {
@@ -155,18 +155,6 @@ impl FlowSelectionState {
             flow_menu: None,
             flow_switch: None,
             flow_lib: crate::engine::flows::Library::default(),
-        }
-    }
-}
-
-impl ProjectSelectionState {
-    pub(super) fn new() -> Self {
-        ProjectSelectionState {
-            projects_tab: crate::features::projects::ProjectsTab::default(),
-            projects_area: Rect::default(),
-            proj_cache: None,
-            proj_picks: None,
-            proj_menu: None,
         }
     }
 }

@@ -1,4 +1,4 @@
-use super::{Act, Focus, Mode, MouseButton, MouseEvent, MouseEventKind, Out, Position, ProjTab, StatusTab, ThreadList};
+use super::{Act, Focus, Mode, MouseButton, MouseEvent, MouseEventKind, Out, Position, StatusTab, ThreadList};
 
 impl ThreadList {
     pub(crate) fn mouse(&mut self, event: MouseEvent) -> Out {
@@ -65,14 +65,6 @@ fn click_thread_list(state: &mut ThreadList, at: Position) -> Out {
     if state.repos.click(at) {
         state.focus = Focus::Repos;
         state.repo_pick = state.repo_tabs().get(state.repos.i).cloned();
-        state.cursor = 0;
-        state.offset = 0;
-        return Out::None;
-    }
-
-    if state.projs.click(at) {
-        state.focus = Focus::Projects;
-        state.proj_pick = state.proj_tabs().get(state.projs.i).cloned().unwrap_or(ProjTab::All);
         state.cursor = 0;
         state.offset = 0;
         return Out::None;

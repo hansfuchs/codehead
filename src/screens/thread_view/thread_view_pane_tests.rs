@@ -72,10 +72,9 @@ fn archiving_this_thread_from_the_menu_goes_home() {
             ..Default::default()
         }]);
 
-    // quick → threads (tab bar), ↓ repos, ↓ projects, ↓ views, ↓ status, ↓ the list
+    // quick → threads (tab bar), ↓ repos, ↓ views, ↓ status, ↓ the list
     for code in [
         KeyCode::Right,
-        KeyCode::Down,
         KeyCode::Down,
         KeyCode::Down,
         KeyCode::Down,

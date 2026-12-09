@@ -1,6 +1,5 @@
 use super::{
-    Act, Clear, Focus, Frame, Line, Mode, Modifier, Paragraph, ProjTab, Rect, RepoTab, Span, StatusTab, ThreadList,
-    View, theme,
+    Act, Clear, Focus, Frame, Line, Mode, Modifier, Paragraph, Rect, RepoTab, Span, StatusTab, ThreadList, View, theme,
 };
 
 impl ThreadList {
@@ -173,15 +172,6 @@ fn draw_tab_rows(state: &mut ThreadList, frame: &mut Frame, row: impl Fn(u16) ->
     state
         .repos
         .draw(frame, row(1), "repo   ", &labels, state.focus == Focus::Repos);
-    let ptabs = state.proj_tabs();
-    let pcur = state.proj_tab();
-
-    state.projs.i = ptabs.iter().position(|tab| *tab == pcur).unwrap_or(0);
-    let labels: Vec<String> = ptabs.iter().map(ProjTab::label).collect();
-
-    state
-        .projs
-        .draw(frame, row(2), "project", &labels, state.focus == Focus::Projects);
     let all = state.views_all();
 
     state.views.i = all.iter().position(|view| *view == state.view).unwrap_or(0);
@@ -189,7 +179,7 @@ fn draw_tab_rows(state: &mut ThreadList, frame: &mut Frame, row: impl Fn(u16) ->
 
     state
         .views
-        .draw(frame, row(3), "show   ", &labels, state.focus == Focus::Views);
+        .draw(frame, row(2), "show   ", &labels, state.focus == Focus::Views);
 }
 
 fn footer_line(state: &ThreadList) -> Option<Line<'static>> {

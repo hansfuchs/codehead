@@ -13,7 +13,6 @@ fn initialize_and_list() {
 
     let listed = handle("t", "a", &json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})).unwrap();
 
-    // thread `t` has 0 repo: 0 projects, 0 `projects` tool
     assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 10);
     assert!(
         handle(
@@ -107,7 +106,6 @@ fn every_tool_is_listed_and_ops_dispatch() {
 #[test]
 fn ops_that_write_records_go_to_the_host_from_a_sandbox() {
     assert!(writes_records("thread", "title"));
-    assert!(writes_records("projects", "set"));
     assert!(writes_records("review", "comment"));
     assert!(writes_records("thread_create", ""));
     assert!(!writes_records("thread", "status"));

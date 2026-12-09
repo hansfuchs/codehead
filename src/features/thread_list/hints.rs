@@ -32,11 +32,10 @@ fn hints_thread_list(state: &ThreadList) -> Vec<(&'static str, &'static str)> {
     }
 
     match (state.mode, state.focus) {
-        (_, Focus::Repos) => vec![("←→", "repo"), ("↓", "projects"), ("↑", "tabs")],
-        (_, Focus::Projects) => vec![("←→", "project"), ("↑", "repos"), ("↓", "views")],
+        (_, Focus::Repos) => vec![("←→", "repo"), ("↓", "views"), ("↑", "tabs")],
         (_, Focus::Views) => vec![
             ("←→", "view"),
-            ("↑", "projects"),
+            ("↑", "repos"),
             ("↓", if state.has_stats() { "status" } else { "list" }),
         ],
         (_, Focus::Status) => vec![("←→", "status"), ("↑", "views"), ("↓", "list")],

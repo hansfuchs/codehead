@@ -381,8 +381,8 @@ fn manage_mode_selects_asks_and_edits() {
         list.key(key_event(KeyCode::Char(letter)));
     }
 
-    // agents: bob on (rows: title, repo, projects: auto, 0 links, ada, bob)
-    for _ in 0..4 {
+    // agents: bob on (rows: title, repo, 0 links, ada, bob)
+    for _ in 0..3 {
         list.key(key_event(KeyCode::Down));
     }
 
@@ -394,10 +394,7 @@ fn manage_mode_selects_asks_and_edits() {
         (saved.title.as_str(), saved.agents.clone()),
         ("new title", vec!["ada".to_string(), "bob".to_string()])
     );
-    assert!(
-        saved.owner_choices.title_set && !saved.owner_choices.projects_set,
-        "the owner's title; projects: auto"
-    );
+    assert!(saved.owner_choices.title_set, "the owner's title");
 
     let _ = crate::engine::store::delete(&thread.id);
 }

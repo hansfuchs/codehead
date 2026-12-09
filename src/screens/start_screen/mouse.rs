@@ -113,9 +113,8 @@ pub(super) fn mouse_navigation(app: &mut App, event: MouseEvent, at: Position, d
         return true;
     }
 
-    // the flows and projects sub-tabs: their bar row is the settings'
-    let settings_bar = (app.tab == Tab::Flows && !app.flows_area.contains(at))
-        || (app.tab == Tab::Projects && !app.project_selection.projects_area.contains(at));
+    // the flows sub-tab: its bar row is the settings'
+    let settings_bar = app.tab == Tab::Flows && !app.flows_area.contains(at);
 
     if app.compose.screen == Screen::Pick && (app.tab == Tab::Settings || settings_bar) {
         app.tabs_focus = false;
@@ -158,19 +157,6 @@ pub(super) fn mouse_overlays(app: &mut App, event: MouseEvent, at: Position) -> 
 
         return {
             app.menu_action(action);
-            Some(())
-        };
-    }
-
-    if app.overlays.modal.is_none()
-        && app.compose.screen == Screen::Pick
-        && app.tab == Tab::Projects
-        && app.project_selection.projects_area.contains(at)
-    {
-        let output = app.project_selection.projects_tab.mouse(event);
-
-        return {
-            app.projects_out(output);
             Some(())
         };
     }

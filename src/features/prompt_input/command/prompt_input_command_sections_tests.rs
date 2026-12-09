@@ -68,7 +68,7 @@ fn the_task_screen_draws_context_and_task_only() {
 
     assert!(area.contains("┌ context ") && area.contains("├─ task "), "{area}");
     assert!(!area.contains("├─ thread ") && !area.contains("├─ agents "), "{area}");
-    assert!(area.contains("│ issue ") && area.contains("│ projects "), "{area}");
+    assert!(area.contains("│ issue "), "{area}");
     assert!(!area.contains("│ sandbox "), "{area}");
 }
 

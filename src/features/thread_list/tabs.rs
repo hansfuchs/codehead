@@ -1,4 +1,4 @@
-use super::{Mode, Path, PathBuf, ProjTab, RepoTab, StatusTab, ThreadList, View, repo_name};
+use super::{Mode, Path, PathBuf, RepoTab, StatusTab, ThreadList, View, repo_name};
 #[cfg(test)]
 use ratatui::layout::Rect;
 
@@ -58,29 +58,6 @@ impl ThreadList {
         self.cursor = 0;
         self.offset = 0;
     }
-    /// The project tabs: all, the projects of the cards of the repo tab and view (most threads
-    /// first, then A→Z), 0 projects (when a card has 0 and another has 1+).
-    pub(crate) fn proj_tabs(&self) -> Vec<ProjTab> {
-        proj_tabs_thread_list(self)
-    }
-    /// The project tab in use: the pick (while the repo tab has it), else all.
-    pub(crate) fn proj_tab(&self) -> ProjTab {
-        if self.proj_tabs().contains(&self.proj_pick) {
-            self.proj_pick.clone()
-        } else {
-            ProjTab::All
-        }
-    }
-    pub(crate) fn step_proj(&mut self, delta: isize) {
-        let tabs = self.proj_tabs();
-        let cur = self.proj_tab();
-
-        self.projs.i = tabs.iter().position(|tab| *tab == cur).unwrap_or(0);
-        self.projs.step(delta, tabs.len());
-        self.proj_pick = tabs.get(self.projs.i).cloned().unwrap_or(ProjTab::All);
-        self.cursor = 0;
-        self.offset = 0;
-    }
     pub(crate) fn step_view(&mut self, delta: isize) {
         let all = self.views_all();
 
@@ -121,7 +98,7 @@ impl ThreadList {
         self.cursor = 0;
         self.offset = 0;
     }
-    /// Cards per status tab (filter, repo, project tabs applied).
+    /// Cards per status tab (filter, repo tabs applied).
     pub(super) fn stat_counts(&self) -> [usize; 4] {
         let mut counts = [0; 4];
 
@@ -169,40 +146,6 @@ fn repo_tabs_thread_list(state: &ThreadList) -> Vec<RepoTab> {
     }
 
     tabs.push(RepoTab::All);
-
-    tabs
-}
-
-fn proj_tabs_thread_list(state: &ThreadList) -> Vec<ProjTab> {
-    let tab = state.repo_tab();
-    let archived = state.view == View::Archived;
-    let mut counts: Vec<(String, usize)> = Vec::new();
-    let mut none = false;
-
-    for card in state
-        .cards
-        .iter()
-        .filter(|card| card.archived() == archived && tab.keeps(card.repo.as_deref()))
-    {
-        none |= card.projects.is_empty();
-
-        for slug in &card.projects {
-            match counts.iter_mut().find(|count| &count.0 == slug) {
-                Some(count) => count.1 += 1,
-                None => counts.push((slug.clone(), 1)),
-            }
-        }
-    }
-
-    counts.sort_by(|left, right| right.1.cmp(&left.1).then_with(|| left.0.cmp(&right.0)));
-    let mut tabs = vec![ProjTab::All];
-    let any = !counts.is_empty();
-
-    tabs.extend(counts.into_iter().map(|(slug, _)| ProjTab::Project(slug)));
-
-    if none && any {
-        tabs.push(ProjTab::None);
-    }
 
     tabs
 }

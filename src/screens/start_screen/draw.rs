@@ -95,13 +95,6 @@ impl App {
             return;
         }
 
-        self.project_selection.projects_area = Rect::default();
-
-        if self.tab == Tab::Projects {
-            self.draw_projects_sub(frame, area);
-            return;
-        }
-
         self.flows_area = Rect::default();
 
         if self.tab == Tab::Flows {
@@ -131,7 +124,7 @@ impl App {
                 draw_thread_list(self, frame, list);
             }
             Tab::Agents | Tab::New => self.draw_agents(frame, list),
-            Tab::Settings | Tab::Merge | Tab::Flows | Tab::Projects => {}
+            Tab::Settings | Tab::Merge | Tab::Flows => {}
         }
 
         // the thread list: a solid pane left of the preview, as the merge tab's sidebar
@@ -217,7 +210,6 @@ pub(super) fn context_menu_place(app: &mut App, area: Rect) -> crate::ui::contex
 pub(super) fn draw_anchor(app: &mut App, frame: &mut Frame<'_>, area: Rect, body: Rect) {
     app.draw_drafts(frame, area);
     app.draw_where_menu(frame, area);
-    app.draw_proj_menu(frame, area);
     app.draw_issue_menu(frame, area);
 
     if let Some(panel) = app.task_access.panel.as_mut() {

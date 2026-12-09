@@ -1,6 +1,6 @@
 use super::app_state::{
     AgentListState, App, ComposeState, DraftSelectionState, FlowSelectionState, ModelCatalogState, NoteListState,
-    OverlaysState, PreviewState, ProjectSelectionState, RepositoryState, ThreadListState,
+    OverlaysState, PreviewState, RepositoryState, ThreadListState,
 };
 use super::{Config, PathBuf, Reads, Rect, Tab, drafts, where_choices};
 
@@ -29,7 +29,6 @@ impl App {
             thread_list: ThreadListState::new(&cfg),
             repository: RepositoryState::load(&cfg),
             flow_selection: FlowSelectionState::new(),
-            project_selection: ProjectSelectionState::new(),
             issues: super::issue_menu::IssueState::default(),
             task_access: super::app_state::TaskAccessState::default(),
             model_catalog: ModelCatalogState::new(),

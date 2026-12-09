@@ -158,13 +158,12 @@ fn edit_sets_title_repo_and_linked_repos() {
         repo: Some("/repos/other".into()),
         checkouts: vec!["/b".into()],
         agents: vec!["ada".into()],
-        projects: Some(vec!["ux".into()]),
         ..Edit::default()
     };
     let out = edit(&thread.id, &form).unwrap();
 
     assert!(
-        out.contains("title") && out.contains("repo") && out.contains("linked repos") && out.contains("projects"),
+        out.contains("title") && out.contains("repo") && out.contains("linked repos"),
         "{out}"
     );
 
@@ -175,20 +174,14 @@ fn edit_sets_title_repo_and_linked_repos() {
         ("new title", Some("/repos/other"), 1)
     );
 
-    // the owner's title and projects: the agents' tools leave them
-    assert!(stored.owner_choices.title_set && stored.owner_choices.projects_set && stored.projects == ["ux"]);
+    // the owner's title: the agents' tools leave it
+    assert!(stored.owner_choices.title_set);
     assert!(
-        crate::domain::projects::set_title(&thread.id, "menu: other name", None)
+        crate::domain::naming::set_title(&thread.id, "menu: other name", None)
             .unwrap()
             .contains("title kept")
     );
-    assert!(
-        crate::domain::projects::set_projects(&thread.id, &[])
-            .unwrap()
-            .contains("projects kept")
-    );
 
-    // projects back to auto
     verify_edit_sets_title_repo_and_linked_repos(dir, &thread, form, &stored);
 }
 
@@ -198,25 +191,6 @@ fn verify_edit_sets_title_repo_and_linked_repos(
     form: Edit,
     stored: &store::Thread,
 ) {
-    let out = edit(
-        &thread.id,
-        &Edit {
-            projects: None,
-            ..Edit {
-                title: "new title".into(),
-                repo: Some("/repos/other".into()),
-                checkouts: vec!["/b".into()],
-                agents: vec!["ada".into()],
-                projects: None,
-                ..Edit::default()
-            }
-        },
-    )
-    .unwrap();
-
-    assert!(out.contains("projects") && !out.contains("title"), "{out}");
-    assert!(!store::load(&thread.id).unwrap().owner_choices.projects_set);
-
     let lite = Thread {
         repo: stored.repo.clone(),
         dir: Some(stored.dir.clone()),

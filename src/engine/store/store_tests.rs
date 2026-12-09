@@ -108,20 +108,22 @@ fn add_ten_agents(writer: i32, id: &str) {
 fn owner_choices_keep_the_legacy_json_fields() {
     let mut thread = Thread::new("title", "task", std::path::Path::new("/tmp"), Vec::new());
 
-    thread.owner_choices.projects_set = true;
     thread.owner_choices.title_set = true;
     let mut value = serde_json::to_value(&thread).unwrap();
 
-    assert_eq!(value["projects_set"], true);
     assert_eq!(value["title_set"], true);
     assert!(value.get("owner_choices").is_none());
     assert_eq!(serde_json::from_value::<Thread>(value.clone()).unwrap(), thread);
 
-    value.as_object_mut().unwrap().remove("projects_set");
+    // a record from before the projects' removal still loads
+    value["projects"] = serde_json::json!(["bug-fixes"]);
+    value["projects_set"] = serde_json::json!(true);
+
+    assert_eq!(serde_json::from_value::<Thread>(value.clone()).unwrap(), thread);
+
     value.as_object_mut().unwrap().remove("title_set");
     let restored: Thread = serde_json::from_value(value).unwrap();
 
-    assert!(!restored.owner_choices.projects_set);
     assert!(!restored.owner_choices.title_set);
 }
 

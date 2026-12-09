@@ -5,8 +5,8 @@ pub(crate) mod handoff;
 pub(crate) mod issues;
 pub(crate) mod landed;
 pub(crate) mod lineage;
+pub(crate) mod naming;
 pub(crate) mod notes;
-pub(crate) mod projects;
 pub(crate) mod search;
 pub(crate) mod threads;
 

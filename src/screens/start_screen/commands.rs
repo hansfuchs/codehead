@@ -18,7 +18,6 @@ impl App {
             (Screen::Pick, Tab::Agents | Tab::New) => commands_agents(),
             (Screen::Pick, Tab::Merge) => commands_merge(),
             (Screen::Pick, Tab::Flows) => commands_flows(),
-            (Screen::Pick, Tab::Projects) => commands_projects(),
             (Screen::Pick, Tab::Settings) => commands_settings(),
         }
     }
@@ -32,7 +31,6 @@ impl App {
             Tab::New => "task",
             Tab::Notes => "notes",
             Tab::Threads => "threads",
-            Tab::Projects => "projects",
             Tab::Merge => "merge",
             Tab::Agents => "agents",
             Tab::Flows => "flows",
@@ -321,14 +319,4 @@ impl Cmd {
     fn new(key: &'static str, label: &'static str, act: Act) -> Self {
         Self { key, label, act }
     }
-}
-
-fn commands_projects() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
-    (
-        vec![
-            Cmd::new("r", "read the briefs again", Act::Reload),
-            Cmd::new("menu", "quit codehead", Act::Quit),
-        ],
-        crate::features::projects::ProjectsTab::help().to_vec(),
-    )
 }

@@ -83,15 +83,11 @@ fn tabs_cycle_and_esc_closes() {
 
     assert_eq!(menu.tab, Tab::Threads);
 
-    // ↓: the repo tabs (←→ there), ↓: the project tabs, ↓: the view tabs, ↓: the status
-    // tabs, ↓: the list; ↑ at its top: status, views, projects, repos, the tab bar
+    // ↓: the repo tabs (←→ there), ↓: the view tabs, ↓: the status tabs, ↓: the list; ↑ at
+    // its top: status, views, repos, the tab bar
     menu.key(key_event(KeyCode::Down));
 
     assert_eq!((menu.level, menu.list.focus), (Level::Body, thread_list::Focus::Repos));
-
-    menu.key(key_event(KeyCode::Down));
-
-    assert_eq!(menu.list.focus, thread_list::Focus::Projects);
 
     menu.key(key_event(KeyCode::Down));
 
@@ -109,7 +105,6 @@ fn tabs_cycle_and_esc_closes() {
 
     assert_eq!(menu.tab, Tab::Threads, "the list: ←→ walk the repos");
 
-    menu.key(key_event(KeyCode::Up));
     menu.key(key_event(KeyCode::Up));
     menu.key(key_event(KeyCode::Up));
     menu.key(key_event(KeyCode::Up));

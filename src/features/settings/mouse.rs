@@ -133,7 +133,7 @@ impl Settings {
             Sub::Mcp => self.mcp.mouse(event),
             Sub::Shortcuts => self.shortcuts.mouse(event),
             Sub::Trackers => self.trackers.mouse(event),
-            Sub::Flows | Sub::Projects => {}
+            Sub::Flows => {}
         }
 
         Action::None

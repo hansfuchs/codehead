@@ -40,7 +40,7 @@ use crate::ui::cards::CARD_H;
 /// Below this width the preview goes under the list (1/3 list, 2/3 preview).
 const THIN: u16 = 110;
 
-/// The main tabs in order (F1-F5, alt+1-5). Flows, projects: sub-tabs of the settings.
+/// The main tabs in order (F1-F5, alt+1-5). Flows: a sub-tab of the settings.
 const MAIN_TABS: [Tab; 5] = [Tab::New, Tab::Threads, Tab::Merge, Tab::Agents, Tab::Settings];
 
 /// Choices of REPO (CWD: the dir codehead runs in): current branch, new branch, new branch +
@@ -284,12 +284,10 @@ mod mouse;
 mod navigation;
 mod notes_draw;
 mod paste;
-mod project_menu;
 mod refresh;
 mod repository;
 mod selection;
 mod settings_flows;
-mod settings_projects;
 mod state_initialization;
 mod tabs;
 mod task_access;

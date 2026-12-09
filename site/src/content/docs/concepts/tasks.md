@@ -38,9 +38,7 @@ The **where** row (`←` `→`) picks the branch:
 
 Outside a git repository, the thread works in the current directory.
 
-The **project** row below the repo row puts the thread in [projects](/docs/concepts/projects/)
-of the repo (`←` `→`, `space`); `auto`: its agents pick. 0 title: the agents name the thread
-(and its branch) after its work.
+0 title: the agents name the thread (and its branch) after its work.
 
 ## Drafts
 

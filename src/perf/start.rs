@@ -97,7 +97,6 @@ fn start_frame(fixture: &StartFixture, kind: &str, count: usize, term: &mut Term
         message: &message,
         agents: &fixture.agents,
         flows: &[],
-        projects: None,
         title_set: false,
         access: &crate::domain::sandbox_access::Access::default(),
         device: None,

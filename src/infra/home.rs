@@ -59,27 +59,6 @@ pub(crate) fn parse(text: &str) -> Vec<Repo> {
     out
 }
 
-/// The `Notes:` dir (relative to the home repo) of the line of REPO (its path, else its NAME) in
-/// TEXT (an `AGENTS.md`). None: 0 such line, 0 `Notes:` in it.
-pub(crate) fn notes_of(text: &str, repo: &Path, name: &str) -> Option<String> {
-    let line = parse_lines(text)
-        .into_iter()
-        .find(|(entry, _)| entry.path == repo)
-        .or_else(|| parse_lines(text).into_iter().find(|(entry, _)| entry.name == name))?
-        .1;
-    let after = &line[line.find("Notes:")? + "Notes:".len()..];
-    let tick = after.split('`').nth(1)?.trim();
-
-    (!tick.is_empty() && !tick.starts_with('/') && !tick.starts_with("~/")).then(|| tick.to_string())
-}
-
-/// Each repo line of TEXT with its repo.
-fn parse_lines(text: &str) -> Vec<(Repo, &str)> {
-    text.lines()
-        .filter_map(|line| parse(line).into_iter().next().map(|repo| (repo, line)))
-        .collect()
-}
-
 /// The repos of the home repo's AGENTS.md (0 home repo: 0 repos).
 pub(crate) fn repos() -> Vec<Repo> {
     let Some(home) = crate::infra::config::home_repo() else {

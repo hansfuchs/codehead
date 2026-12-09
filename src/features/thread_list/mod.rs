@@ -1,6 +1,6 @@
 //! The thread list of both threads tabs: the menu's (ctrl+p: a quick switch, type to filter) and
 //! the start screen's (manage: preview, multi-select, letter keys). 1 look: thread cards, the repo
-//! tabs, the project tabs, the view tabs (active · archived; the start screen also: worktrees
+//! tabs, the view tabs (active · archived; the start screen also: worktrees
 //! without thread, claude sessions: their rows are the host's), the status tabs (open · stale ·
 //! shipped · all: a fixed row above the list, out of its scroll), a name filter.
 //!
@@ -69,11 +69,10 @@ pub(crate) enum Keys {
     Away,
 }
 
-/// Where the keys go: the repo tabs, the project tabs, the view tabs, the status tabs, the list.
+/// Where the keys go: the repo tabs, the view tabs, the status tabs, the list.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Focus {
     Repos,
-    Projects,
     Views,
     Status,
     List,
@@ -101,7 +100,7 @@ impl Act {
             Act::MarkOpen => "mark open: stays open, 0 auto-archive",
             Act::MarkShipped => "mark shipped: until its agents work again",
             Act::Unmark => "unmark: status from git and the agents again",
-            Act::Edit => "edit: title, repo, projects, linked repos, agents",
+            Act::Edit => "edit: title, repo, linked repos, agents",
             Act::Delete => "delete: thread + worktree",
         }
     }
@@ -143,32 +142,6 @@ impl RepoTab {
             RepoTab::Repo(path) => repo_name(path),
             RepoTab::Outside => "outside git".into(),
             RepoTab::All => "all".into(),
-        }
-    }
-}
-
-/// A project tab: every thread, the threads of a project (slug), the threads of 0 projects.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) enum ProjTab {
-    All,
-    Project(String),
-    None,
-}
-
-impl ProjTab {
-    pub(crate) fn keeps(&self, projects: &[String]) -> bool {
-        match self {
-            ProjTab::All => true,
-            ProjTab::Project(slug) => projects.contains(slug),
-            ProjTab::None => projects.is_empty(),
-        }
-    }
-
-    fn label(&self) -> String {
-        match self {
-            ProjTab::All => "all".into(),
-            ProjTab::Project(slug) => slug.clone(),
-            ProjTab::None => "0 projects".into(),
         }
     }
 }
@@ -289,8 +262,6 @@ pub(crate) struct ThreadList {
     unfolded: HashSet<String>,
     repos: TabGroup,
     repo_pick: Option<RepoTab>,
-    projs: TabGroup,
-    proj_pick: ProjTab,
     views: TabGroup,
     pub view: View,
     stats: TabGroup,
@@ -355,8 +326,6 @@ impl ThreadList {
             unfolded: HashSet::new(),
             repos: TabGroup::default(),
             repo_pick: None,
-            projs: TabGroup::default(),
-            proj_pick: ProjTab::All,
             views: TabGroup::default(),
             view: View::Active,
             stats: TabGroup::default(),

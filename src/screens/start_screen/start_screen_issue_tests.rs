@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use super::super::start_screen_tests::{dump, key, test_app, type_text};
-use super::super::{App, Field, Screen, Tab, WhereMenu};
+use super::super::{App, Field, Screen, WhereMenu};
 use super::{KeyCode, KeyModifiers};
 use crate::domain::issues::Pick;
 use crate::infra::trackers::{Issue, Kind};
@@ -53,18 +53,15 @@ fn issue(id: &str, title: &str) -> Issue {
 }
 
 #[test]
-fn a_tracker_puts_the_issue_row_in_the_place_of_the_project_row() {
+fn a_tracker_shows_the_issue_row() {
     let (mut plain, plain_repo) = app_in_repo("plain", false);
     let (mut tracked, tracked_repo) = app_in_repo("tracked", true);
 
     let plain_text = dump(&mut plain, 120, 40);
     let tracked_text = dump(&mut tracked, 120, 40);
 
-    assert!(plain.place_row().is_none() && tracked.place_row() == Some(Field::Issue));
-    assert!(
-        !plain_text.contains(" project ") && !plain_text.contains(" issue "),
-        "{plain_text}"
-    );
+    assert!(!plain.issue_row_shown() && tracked.issue_row_shown());
+    assert!(!plain_text.contains(" issue "), "{plain_text}");
     assert!(tracked_text.contains(" issue "), "{tracked_text}");
     assert!(tracked_text.contains("enter: pick an issue"), "{tracked_text}");
 
@@ -151,19 +148,6 @@ fn enter_on_the_issue_row_opens_the_picker_and_shows_why_the_read_failed() {
 
     assert!(app.issues.menu.is_some());
     assert!(text.contains("glab: 0 calls in tests"), "{text}");
-
-    let _ = std::fs::remove_dir_all(repo);
-}
-
-#[test]
-fn the_projects_command_opens_the_projects_tab() {
-    let (mut app, repo) = app_in_repo("projects", false);
-
-    app.compose.field = Field::Prompt;
-    type_text(&mut app, ">projects");
-    key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
-
-    assert_eq!(app.tab, Tab::Projects);
 
     let _ = std::fs::remove_dir_all(repo);
 }

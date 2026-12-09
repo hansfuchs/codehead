@@ -68,18 +68,6 @@ pub(super) fn mouse_compose_menus(app: &mut App, at: Position, down: bool) -> bo
         return true;
     }
 
-    // project dropdown: a click on a row picks it, a click next to it closes it
-    if app.project_selection.proj_menu.is_some() {
-        if down {
-            match app.preview.regions.proj_rows.iter().find(|(rect, _)| rect.contains(at)) {
-                Some(&(_, i)) => app.toggle_project(i, true),
-                None => app.project_selection.proj_menu = None,
-            }
-        }
-
-        return true;
-    }
-
     // where dropdown: a click on a row picks it, a click next to it closes it
     if app.repository.where_menu.is_some() {
         if down {
@@ -223,11 +211,9 @@ pub(super) fn mouse_task_focus(app: &mut App, at: Position, down: bool) -> bool 
             app.compose.field = Field::Repo;
             app.open_repo_pick();
             return true;
-        } else if app.preview.regions.proj_row.contains(at)
-            && let Some(place) = app.place_row()
-        {
-            app.compose.field = place;
-            open_place_row(app, place);
+        } else if app.preview.regions.issue_row.contains(at) && app.issue_row_shown() {
+            app.compose.field = Field::Issue;
+            app.open_issues();
             return true;
         } else if app.preview.regions.access_row.contains(at) {
             app.compose.field = Field::Access;
@@ -248,7 +234,7 @@ pub(super) fn mouse_task_focus(app: &mut App, at: Position, down: bool) -> bool 
 }
 
 impl App {
-    /// The wheel over an open dropdown of the task (flows + steps, projects, where, the repo
+    /// The wheel over an open dropdown of the task (flows + steps, issues, where, the repo
     /// picker): its ↑ / ↓ key. True: a dropdown is open (its area takes the wheel).
     pub(super) fn menus_wheel(&mut self, event: MouseEvent) -> bool {
         if !matches!(event.kind, MouseEventKind::ScrollUp | MouseEventKind::ScrollDown) {
@@ -256,7 +242,6 @@ impl App {
         }
 
         flow_menu_wheel(self, event)
-            || proj_menu_wheel(self, event)
             || issue_menu_wheel(self, event)
             || where_menu_wheel(self, event)
             || repo_pick_wheel(self, event)
@@ -293,14 +278,6 @@ fn flow_menu_wheel(app: &mut App, event: MouseEvent) -> bool {
     true
 }
 
-fn open_place_row(app: &mut App, place: Field) {
-    if place == Field::Issue {
-        app.open_issues();
-    } else {
-        app.open_projects();
-    }
-}
-
 fn issue_menu_wheel(app: &mut App, event: MouseEvent) -> bool {
     let Some((cursor, query)) = app.issues.menu.as_ref().map(|menu| (menu.cursor, menu.query.clone())) else {
         return false;
@@ -311,26 +288,6 @@ fn issue_menu_wheel(app: &mut App, event: MouseEvent) -> bool {
 
     if let Some(key) = crate::ui::list_nav::wheel_key(event, area, cursor, count) {
         app.issue_key(key);
-    }
-
-    true
-}
-
-fn proj_menu_wheel(app: &mut App, event: MouseEvent) -> bool {
-    let Some((cursor, query)) = app
-        .project_selection
-        .proj_menu
-        .as_ref()
-        .map(|menu| (menu.cursor, menu.query.clone()))
-    else {
-        return false;
-    };
-
-    let count = app.proj_rows(&query).len();
-    let area = crate::ui::list_nav::rows_area(&app.preview.regions.proj_rows);
-
-    if let Some(key) = crate::ui::list_nav::wheel_key(event, area, cursor, count) {
-        app.proj_key(key);
     }
 
     true

@@ -1,4 +1,4 @@
-use super::{KINDS, Path, PathBuf, VAGUE, resolve};
+use super::{KINDS, Path, PathBuf, VAGUE};
 use crate::domain::threads::git;
 
 /// BRANCH is a local branch of DIR's repo.
@@ -8,11 +8,6 @@ fn branch_exists(dir: &Path, branch: &str) -> bool {
         &["rev-parse", "--verify", "--quiet", &format!("refs/heads/{branch}")],
     )
     .0
-}
-
-/// NAMES joined, or `0`.
-fn listed(names: &[String]) -> String {
-    if names.is_empty() { "0".into() } else { names.join(", ") }
 }
 
 /// `git ARGS` in DIR with 0 hook: the git the host runs for an agent's branch ops (switch,
@@ -213,10 +208,6 @@ fn rename_remote_branch(
 
     Ok(done.join(" · "))
 }
-/// The repo of thread T (its main checkout).
-pub(crate) fn repo_of(thread: &crate::engine::store::Thread) -> Option<PathBuf> {
-    crate::domain::threads::repo_of_thread_store(thread)
-}
 /// `set_title`: thread ID's title TITLE, its branch BRANCH (a codehead worktree's own branch
 /// only). An owner-written title stays. Ok: what changed.
 pub(crate) fn set_title(id: &str, title: &str, branch: Option<&str>) -> Result<String, String> {
@@ -312,23 +303,4 @@ fn rename_checkout_branches(thread: &mut crate::engine::store::Thread, old: &str
     {
         checkout.branch = Some(new.to_owned());
     }
-}
-/// `set_projects`: thread ID's projects SLUGS (existing projects of its repo only). Owner-picked
-/// projects stay. Ok: what changed.
-pub(crate) fn set_projects(id: &str, slugs: &[String]) -> Result<String, String> {
-    use crate::engine::store;
-    let thread = store::load(id).ok_or_else(|| format!("no thread {id}"))?;
-    if thread.owner_choices.projects_set {
-        return Ok(format!(
-            "projects kept: the owner picked them ({})",
-            listed(&thread.projects)
-        ));
-    }
-
-    let repo = repo_of(&thread).ok_or("the thread has 0 git repo: 0 projects")?;
-    let projects = resolve(&repo, slugs)?;
-
-    store::update(id, |record| record.projects.clone_from(&projects))?;
-
-    Ok(format!("projects: {}", listed(&projects)))
 }

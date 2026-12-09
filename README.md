@@ -52,8 +52,8 @@ Apache-2.0.
   agent (Claude Code: `claude -p`, stream-json; Codex: `codex app-server`; the others: Agent Client
   Protocol) and keeps
   going when the terminal closes.
-- `codehead mcp`: the MCP server every agent gets: `send`, `agents`, `thread`, and more tool
-  groups when the thread uses them (`projects`, `review`, `flow`, `stash`, …).
+- `codehead mcp`: the MCP server every agent gets: `send`, `agents`, `thread`, `review`,
+  `flow`, `stash`, ….
 - Records: `~/.local/share/codehead/threads/<id>/{thread.json,events.jsonl}`, agents in
   `~/.config/codehead/agents/<name>.toml`.
 

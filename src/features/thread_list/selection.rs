@@ -22,7 +22,7 @@ impl ThreadList {
             u8::from(stale())
         }
     }
-    /// The cards of the view (filter, repo and project tabs applied), match / activity order.
+    /// The cards of the view (filter, repo tabs applied), match / activity order.
     pub(super) fn base(&self) -> Vec<usize> {
         base_thread_list(self)
     }
@@ -128,7 +128,6 @@ fn base_thread_list(state: &ThreadList) -> Vec<usize> {
     }
 
     let tab = state.repo_tab();
-    let proj = state.proj_tab();
     let archived = state.view == View::Archived;
     let query = state.filter.text();
 
@@ -137,11 +136,6 @@ fn base_thread_list(state: &ThreadList) -> Vec<usize> {
 
     thread_card::filter(&state.cards, &query)
         .into_iter()
-        .filter(|&i| {
-            everywhere
-                || (state.cards[i].archived() == archived
-                    && tab.keeps(state.cards[i].repo.as_deref())
-                    && proj.keeps(&state.cards[i].projects))
-        })
+        .filter(|&i| everywhere || (state.cards[i].archived() == archived && tab.keeps(state.cards[i].repo.as_deref())))
         .collect()
 }

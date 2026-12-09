@@ -30,9 +30,7 @@ pub(crate) fn owner_fields(thread: &Thread) -> Value {
     json!({
         "title": thread.title,
         "access": thread.access,
-        "projects": thread.projects,
         "title_set": thread.owner_choices.title_set,
-        "projects_set": thread.owner_choices.projects_set,
         "state": thread.state,
     })
 }
@@ -47,18 +45,11 @@ pub(crate) fn apply_owner_fields(thread: &mut Thread, fields: &Value) {
         thread.access = access;
     }
 
-    if let Ok(projects) = serde_json::from_value(fields["projects"].clone()) {
-        thread.projects = projects;
-    }
-
     if let Some(state) = fields["state"].as_str() {
         thread.state = state.to_string();
     }
 
     thread.owner_choices.title_set = fields["title_set"].as_bool().unwrap_or(thread.owner_choices.title_set);
-    thread.owner_choices.projects_set = fields["projects_set"]
-        .as_bool()
-        .unwrap_or(thread.owner_choices.projects_set);
 }
 
 /// The local record after the box's record `from_box` came: the box's host owns the sessions,
@@ -90,10 +81,6 @@ pub(crate) fn merged(local: &Thread, from_box: &Thread) -> Thread {
 
     if local.owner_choices.title_set {
         thread.title.clone_from(&local.title);
-    }
-
-    if local.owner_choices.projects_set {
-        thread.projects.clone_from(&local.projects);
     }
 
     thread

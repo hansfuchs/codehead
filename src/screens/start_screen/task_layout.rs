@@ -1,7 +1,7 @@
 use super::{App, CARD_H, Rect};
 
 /// The new-thread form top to bottom: per section a label band, its field rows, a blank row.
-/// The first-run form: 0 rows for the drafts, the title, the boxes, project, access and notes.
+/// The first-run form: 0 rows for the drafts, the title, the boxes, issue, access and notes.
 #[derive(Clone, Copy)]
 pub(super) struct TaskLayout {
     pub(super) n_notes: usize,
@@ -14,8 +14,8 @@ pub(super) struct TaskLayout {
     pub(super) repo_row: Rect,
     pub(super) info: Rect,
     pub(super) opts: Rect,
-    pub(super) l_proj: Rect,
-    pub(super) proj_row: Rect,
+    pub(super) l_issue: Rect,
+    pub(super) issue_row: Rect,
     pub(super) l_access: Rect,
     pub(super) access_row: Rect,
     pub(super) l_agents: Rect,
@@ -66,8 +66,8 @@ impl App {
         let branch_h = u16::from(!self.repository.wheres.is_empty());
         let works_h = 1 + branch_h + 2 * branch_h * full;
 
-        // the issue row (a tracker), else the projects row (1+ project)
-        let proj_h = u16::from(self.place_row().is_some()) * full;
+        // the issue row (a tracker)
+        let issue_h = u16::from(self.issue_row_shown()) * full;
 
         let agents_shown = u16::from(!self.compose.sidebar.shown());
 
@@ -80,7 +80,7 @@ impl App {
             + 2
             + section(full, title_rows)
             + section(1, works_h)
-            + section(proj_h, 1)
+            + section(issue_h, 1)
             + section(full, 1)
             + section(full, note_rows)
             + start_h;
@@ -101,7 +101,7 @@ impl App {
         let (l_prompt, i_prompt) = stack.section(1, prompt_h);
         let (l_title, i_title) = stack.section(full, title_rows);
         let (l_where, works) = stack.section(1, works_h);
-        let (l_proj, proj_row) = stack.section(proj_h, 1);
+        let (l_issue, issue_row) = stack.section(issue_h, 1);
         let (l_access, access_row) = stack.section(full, 1);
         let (l_agents, r_agents) = stack.section(agents_shown, agents_h);
         let (l_notes, notes) = stack.section(full, note_rows);
@@ -120,8 +120,8 @@ impl App {
             repo_row,
             info,
             opts,
-            l_proj,
-            proj_row,
+            l_issue,
+            issue_row,
             l_access,
             access_row,
             l_agents,

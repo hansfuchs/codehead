@@ -36,7 +36,6 @@ pub(crate) struct App {
     pub(super) thread_list: ThreadListState,
     pub(super) repository: RepositoryState,
     pub(super) flow_selection: FlowSelectionState,
-    pub(super) project_selection: ProjectSelectionState,
     /// The issue row: the tracker's issues, the picked one.
     pub(super) issues: super::issue_menu::IssueState,
     pub(super) task_access: TaskAccessState,
@@ -181,21 +180,6 @@ pub(super) struct TaskAccessState {
     pub(super) own: crate::domain::sandbox_access::Access,
     pub(super) defaults: Option<(std::time::Instant, crate::domain::sandbox_access::Access)>,
     pub(super) panel: Option<crate::ui::access_panel::Panel>,
-}
-
-pub(super) struct ProjectSelectionState {
-    pub(super) projects_tab: crate::features::projects::ProjectsTab,
-    pub(super) projects_area: Rect,
-    /// The new form's projects row: the repo's projects (repo, projects dir, its mtime: read
-    /// again when a brief is made / saved / deleted), the picks (None: auto), the open dropdown.
-    pub(super) proj_cache: Option<(
-        PathBuf,
-        PathBuf,
-        Option<std::time::SystemTime>,
-        Vec<crate::domain::projects::Project>,
-    )>,
-    pub(super) proj_picks: Option<Vec<String>>,
-    pub(super) proj_menu: Option<WhereMenu>,
 }
 
 pub(super) struct ModelCatalogState {

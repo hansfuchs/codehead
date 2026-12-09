@@ -41,7 +41,7 @@ impl Form {
         Some(build_form(&thread, auto, repos, repo_i, title, agents))
     }
     pub(super) fn n_rows(&self) -> usize {
-        3 + self.projs.len() + self.links.len() + self.agents.len()
+        3 + self.links.len() + self.agents.len()
     }
 
     /// The sandbox access row: the last.
@@ -131,14 +131,6 @@ fn save_form(form: &mut Form) -> FormOut {
             .collect(),
         agents,
         access: form.access.clone(),
-        projects: (!form.projs[0].1).then(|| {
-            form.projs
-                .iter()
-                .skip(1)
-                .filter(|project| project.1)
-                .map(|project| project.0.clone())
-                .collect()
-        }),
     };
 
     FormOut::Save(form.id.clone(), edit)
@@ -158,30 +150,9 @@ fn build_form(
     title: TextArea,
     agents: Vec<(String, bool)>,
 ) -> Form {
-    let all = crate::domain::threads::repo_of_thread_store(thread)
-        .map_or_default(|repo| crate::domain::projects::list(&repo));
-    let mut projs: Vec<(String, bool)> = vec![("auto".into(), !thread.owner_choices.projects_set)];
-
-    for project in all
-        .iter()
-        .filter(|project| !project.done || thread.projects.contains(&project.slug))
-    {
-        projs.push((project.slug.clone(), thread.projects.contains(&project.slug)));
-    }
-
-    // gone briefs: kept until dropped here
-    for slug in thread
-        .projects
-        .iter()
-        .filter(|slug| !all.iter().any(|project| &project.slug == *slug))
-    {
-        projs.push((slug.clone(), true));
-    }
-
     Form {
         id: thread.id.clone(),
         title,
-        projs,
         repos,
         auto: auto.map_or_else(|| "outside git".into(), |repo| repo_name(&repo)),
         repo_i,
@@ -214,8 +185,6 @@ pub(super) struct Form {
     pub(super) repos: Vec<Option<String>>,
     pub(super) auto: String,
     pub(super) repo_i: usize,
-    /// Row 0: auto (the agents assign), then the projects of the repo: (slug, on).
-    pub(super) projs: Vec<(String, bool)>,
     pub(super) links: Vec<(String, bool)>,
     pub(super) agents: Vec<(String, bool)>,
     /// The last row: the thread's own sandbox access, the defaults under it (the settings', its

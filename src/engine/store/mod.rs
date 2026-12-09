@@ -77,9 +77,6 @@ pub(crate) struct Thread {
     /// over the repo of DIR / WORKTREE. None: the repo of DIR / WORKTREE.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repo: Option<String>,
-    /// Projects of the thread's repo (slugs, `projects.rs`): 0..n.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub projects: Vec<String>,
     #[serde(flatten)]
     pub owner_choices: OwnerChoices,
     pub created: u64,
@@ -522,9 +519,6 @@ pub(crate) use store_events::*;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct OwnerChoices {
-    /// The owner picked PROJECTS (new form, edit form): the agents' `set_projects` leaves them.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub projects_set: bool,
     /// The owner wrote the title (new form, edit form): the agents' `set_title` leaves it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub title_set: bool,

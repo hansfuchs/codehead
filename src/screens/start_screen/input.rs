@@ -146,13 +146,12 @@ impl App {
         let notes = self.compose.screen == Screen::Pick && self.tab == Tab::Notes;
         let pr_open = self.compose.screen == Screen::Pick
             && ((self.tab == Tab::Merge && (self.merge_tab.holds_esc() || self.merge_tab.typing()))
-                || (matches!(self.tab, Tab::Settings | Tab::Flows | Tab::Projects)
+                || (matches!(self.tab, Tab::Settings | Tab::Flows)
                     && self
                         .settings
                         .as_ref()
                         .is_some_and(crate::features::settings::Settings::holds_esc))
-                || (self.tab == Tab::Flows && self.flows_tab.typing())
-                || (self.tab == Tab::Projects && self.project_selection.projects_tab.typing()));
+                || (self.tab == Tab::Flows && self.flows_tab.typing()));
         let threads = self.compose.screen == Screen::Pick && self.tab == Tab::Threads;
         let thread_controls = threads
             && (self.thread_list.tlist.modal()
@@ -162,7 +161,6 @@ impl App {
         self.overlays.modal.is_none()
             && self.draft_selection.drafts_menu.is_none()
             && self.repository.where_menu.is_none()
-            && self.project_selection.proj_menu.is_none()
             && self.issues.menu.is_none()
             && self.flow_selection.flow_menu.is_none()
             && self.flow_selection.flow_switch.is_none()
@@ -187,7 +185,6 @@ impl App {
         self.overlays.modal = None;
         self.draft_selection.drafts_menu = None;
         self.repository.where_menu = None;
-        self.project_selection.proj_menu = None;
         self.issues.menu = None;
         self.flow_selection.flow_menu = None;
         self.flow_selection.flow_switch = None;
@@ -243,14 +240,12 @@ fn key_prompt_controls(app: &mut App, key: KeyEvent) -> bool {
     false
 }
 
-/// `>issue`, `>projects` picked on the task screen.
+/// `>issue` picked on the task screen.
 fn command_action(app: &mut App) {
     use crate::features::prompt_input::command::Action;
 
-    match app.compose.command.action.take() {
-        Some(Action::Issue) => app.open_issues(),
-        Some(Action::Projects) => app.switch_tab(Tab::Projects),
-        _ => {}
+    if app.compose.command.action.take() == Some(Action::Issue) {
+        app.open_issues();
     }
 }
 
@@ -356,11 +351,6 @@ fn key_tabs(app: &mut App, key: KeyEvent, ctrl: bool) {
                 return;
             }
 
-            if app.tab == Tab::Projects && !app.tabs_focus {
-                app.projects_key(key);
-                return;
-            }
-
             if app.tab != Tab::Merge && app.preview_key(key) {
                 return;
             }
@@ -446,7 +436,7 @@ fn is_tab(key: KeyEvent) -> bool {
 }
 
 /// Tab on a dropdown: it closes, the tab moves the focus on (`key_tabs`). Not closed: the
-/// dropdowns with tab inside (the project dropdown's multi-pick, the repo picker's path
+/// dropdowns with tab inside (the repo picker's path
 /// segments, the prompt's @ and >) and the access panel (it holds edits).
 fn close_dropdowns(app: &mut App) {
     if app.overlays.modal.is_some() {
@@ -491,14 +481,6 @@ fn key_local_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
         app.overlays.last_esc = None;
         app.issue_key(key);
         return Some(());
-    }
-
-    if app.project_selection.proj_menu.is_some() && app.overlays.modal.is_none() {
-        app.overlays.last_esc = None;
-        return {
-            app.proj_key(key);
-            Some(())
-        };
     }
 
     // flow dropdown (+ its steps): its keys first (esc closes 1 level, 0 double esc)

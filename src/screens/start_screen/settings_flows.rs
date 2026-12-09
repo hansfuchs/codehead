@@ -5,26 +5,20 @@ use super::{App, Frame, KeyEvent, Rect, Tab};
 use crate::features::settings::Sub;
 
 impl App {
-    /// The tab follows the settings' sub-tab: flows open → `Tab::Flows`, projects →
-    /// `Tab::Projects`, another → settings.
+    /// The tab follows the settings' sub-tab: flows open → `Tab::Flows`, another → settings.
     pub(super) fn sync_settings_sub(&mut self) {
-        if !matches!(self.tab, Tab::Settings | Tab::Flows | Tab::Projects) {
+        if !matches!(self.tab, Tab::Settings | Tab::Flows) {
             return;
         }
 
         let sub = self.settings.as_ref().map(|settings| settings.sub);
 
         match (self.tab, sub) {
-            (Tab::Settings | Tab::Projects, Some(Sub::Flows)) => {
+            (Tab::Settings, Some(Sub::Flows)) => {
                 self.tab = Tab::Flows;
                 self.flows_tab.enter();
             }
-            (Tab::Settings | Tab::Flows, Some(Sub::Projects)) => {
-                self.tab = Tab::Projects;
-                self.enter_projects();
-            }
             (Tab::Flows, sub) if sub != Some(Sub::Flows) => self.tab = Tab::Settings,
-            (Tab::Projects, sub) if sub != Some(Sub::Projects) => self.tab = Tab::Settings,
             _ => {}
         }
     }
@@ -55,7 +49,7 @@ impl App {
         self.overlays.modal.is_none()
             && !self.tabs_focus
             && self.compose.screen == super::Screen::Pick
-            && matches!(self.tab, Tab::Settings | Tab::Flows | Tab::Projects)
+            && matches!(self.tab, Tab::Settings | Tab::Flows)
             && self
                 .settings
                 .as_ref()

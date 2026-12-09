@@ -19,9 +19,9 @@ pub(crate) const WAVE_MS: u128 = 150;
 /// Rows of a row: an empty row (the gap to the row above), title, status.
 pub(crate) const CARD_H: u16 = 3;
 
-/// Rows of card C: `CARD_H`, +1 for its projects line, +1 for its tags line (TAGGED).
-pub(crate) fn card_h(card: &Card, tagged: bool) -> u16 {
-    CARD_H + u16::from(!card.projects.is_empty()) + u16::from(tagged)
+/// Rows of a card: `CARD_H`, +1 for its tags line (TAGGED).
+pub(crate) fn card_h(tagged: bool) -> u16 {
+    CARD_H + u16::from(tagged)
 }
 
 /// S cut to W display columns (… at the cut).
@@ -50,7 +50,7 @@ pub(crate) fn fit(text: &str, width: usize) -> String {
     out
 }
 
-/// CARD as a row in AREA: an empty row on top, then title, projects, status, tags. 0 borders,
+/// CARD as a row in AREA: an empty row on top, then title, status, tags. 0 borders,
 /// 0 rules: the empty row parts 2 threads and stays empty.
 pub(crate) fn draw_card(
     buf: &mut ratatui::buffer::Buffer,
@@ -97,7 +97,7 @@ pub(crate) fn draw_card(
     }
 }
 
-/// The lines of CARD in WIDTH columns: title, projects, status, tags.
+/// The lines of CARD in WIDTH columns: title, status, tags.
 fn card_lines(card: &Card, look: Look<'_>, width: usize, tick: usize) -> Vec<Line<'static>> {
     // the unread dot: right of the title, on its row
     let title_width = width
@@ -126,14 +126,6 @@ fn card_lines(card: &Card, look: Look<'_>, width: usize, tick: usize) -> Vec<Lin
     }
 
     let mut lines = vec![title];
-
-    // the projects: own line, below the title, above the status line
-    if !card.projects.is_empty() {
-        lines.push(Line::from(Span::styled(
-            fit(&card.projects.join(" · "), width),
-            theme::muted(),
-        )));
-    }
 
     lines.push(Line::from(status));
 

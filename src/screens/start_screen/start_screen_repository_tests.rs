@@ -133,7 +133,7 @@ fn repo_field_picks_a_repo_in_2_panes_and_a_missing_one_gets_cloned_first() {
     app.compose.screen = Screen::Compose;
     app.compose.title.set_text("fix it");
 
-    // ↓ from the title: the repo row, then the branch row (0 projects: 0 projects row)
+    // ↓ from the title: the repo row, then the branch row
     app.compose.field = Field::Title;
 
     for field in [Field::Repo, Field::Where] {
@@ -283,7 +283,7 @@ fn repo_field_picks_a_repo_in_2_panes_and_a_missing_one_gets_cloned_first_verify
         (Some(start), 0, start.to_path_buf())
     );
 
-    // "works in" a label; the repo and branch rows below it (0 projects: 0 project row)
+    // "works in" a label; the repo and branch rows below it
     let text = dump(&mut app, 120, 40);
 
     let at = |pat: &str| {

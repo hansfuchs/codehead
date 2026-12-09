@@ -41,15 +41,13 @@ pub(crate) enum Outcome {
     /// CLONE: a home repo to clone first (url, path).
     /// FLOW: the slug of the flow the thread follows, the step it starts at.
     /// FLOWS: (agent, flow slug, start step) per agent with a flow.
-    /// PROJECTS: the owner's projects (None: auto, the agents pick). `TITLE_SET`: the owner wrote
-    /// the title.
+    /// `TITLE_SET`: the owner wrote the title.
     New {
         message: String,
         target: Target,
         agents: Vec<String>,
         clone: Option<(String, PathBuf)>,
         flows: Vec<(String, String, usize)>,
-        projects: Option<Vec<String>>,
         title_set: bool,
         /// The thread's own sandbox access (empty: the settings' defaults).
         access: Box<crate::domain::sandbox_access::Access>,
@@ -77,8 +75,6 @@ pub(super) enum Tab {
     /// Sub-screen of task: enter on the notes field.
     Notes,
     Threads,
-    /// The settings with their projects sub-tab open: a repo's briefs (`settings_projects.rs`).
-    Projects,
     /// The owner's pull requests (mergetab.rs).
     Merge,
     Agents,
@@ -94,7 +90,7 @@ impl Tab {
             Tab::Threads => Tab::Merge,
             Tab::Merge => Tab::Agents,
             Tab::Agents => Tab::Settings,
-            Tab::Flows | Tab::Projects | Tab::Settings => Tab::New,
+            Tab::Flows | Tab::Settings => Tab::New,
         }
     }
     pub(super) fn prev(self) -> Tab {
@@ -103,7 +99,7 @@ impl Tab {
             Tab::Threads => Tab::New,
             Tab::Merge => Tab::Threads,
             Tab::Agents => Tab::Merge,
-            Tab::Flows | Tab::Projects | Tab::Settings => Tab::Agents,
+            Tab::Flows | Tab::Settings => Tab::Agents,
         }
     }
 }
@@ -177,9 +173,7 @@ pub(super) enum Field {
     Title,
     /// The repo row of "where" (enter: the repo picker).
     Repo,
-    /// The projects row of "where" (←→ a project, space: on / off; auto: the agents pick).
-    Projects,
-    /// The issue row of "where", in place of the projects row (a repo with a tracker).
+    /// The issue row of "where" (a repo with a tracker).
     Issue,
     /// The access row of "where" (enter: the sandbox access panel).
     Access,
@@ -276,7 +270,7 @@ pub(super) struct Regions {
     /// The repo row, its chip (anchor of the repo picker), the open picker's area.
     pub(super) repo_row: Rect,
     pub(super) repo_chip: Rect,
-    pub(super) proj_row: Rect,
+    pub(super) issue_row: Rect,
     pub(super) access_row: Rect,
     /// The start row's buttons: start (ctrl+enter), more options (the first-run form).
     pub(super) start_button: Rect,
@@ -290,11 +284,8 @@ pub(super) struct Regions {
     /// The where chip (anchor of the where dropdown), the rows of the open dropdown (area, choice).
     pub(super) where_chip: Rect,
     pub(super) where_rows: Vec<(Rect, usize)>,
-    /// The project chip (anchor of the project dropdown), the rows of the open dropdown (area,
-    /// 0 = auto / I = the I-th project).
-    pub(super) proj_chip: Rect,
-    pub(super) proj_rows: Vec<(Rect, usize)>,
-    /// Rows of the open issue picker (area, issue index); its chip: `proj_chip` (same row).
+    /// The issue chip (anchor of the issue picker), the rows of the open picker (area, issue index).
+    pub(super) issue_chip: Rect,
     pub(super) issue_rows: Vec<(Rect, usize)>,
     /// Rows of the open harness / model dropdown of the agent form (area, row).
     pub(super) form_rows: Vec<(Rect, usize)>,

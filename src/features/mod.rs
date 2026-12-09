@@ -8,7 +8,6 @@ pub(crate) mod cost;
 pub(crate) mod files;
 pub(crate) mod flows;
 pub(crate) mod notifications;
-pub(crate) mod projects;
 pub(crate) mod prompt_input;
 pub(crate) mod settings;
 pub(crate) mod thread_list;

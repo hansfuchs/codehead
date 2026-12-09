@@ -58,9 +58,6 @@ pub(crate) struct Thread {
     /// The dirs of the checkouts its agents' edits added (`store::Thread::checkouts`).
     #[serde(default)]
     pub checkouts: Vec<String>,
-    /// Projects (`store::Thread::projects`).
-    #[serde(default)]
-    pub projects: Vec<String>,
     /// The owner's status (`store::OwnerChoices::mark`).
     #[serde(default)]
     pub mark: Option<store::Mark>,
@@ -315,7 +312,6 @@ fn scan_thread(
             .map_or_default(|branch| crate::infra::portless::urls_of(routes, &crate::infra::portless::prefix(branch))),
         updated: thread.updated / 1000,
         repo: thread.repo.clone(),
-        projects: thread.projects.clone(),
         mark: thread.owner_choices.mark,
         checkouts: thread.checkouts.iter().map(|checkout| checkout.dir.clone()).collect(),
         worktree: thread.worktree.clone(),
@@ -430,8 +426,6 @@ pub(crate) struct Edit {
     pub agents: Vec<String>,
     /// The owner's sandbox access of the thread.
     pub access: crate::domain::sandbox_access::Access,
-    /// The owner's projects (slugs); None: auto (the agents assign them).
-    pub projects: Option<Vec<String>>,
 }
 
 #[cfg(test)]

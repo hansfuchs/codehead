@@ -1,4 +1,4 @@
-use super::{App, Field, Outcome, PathBuf, Tab, worktree_of};
+use super::{App, Field, Outcome, Tab, worktree_of};
 use crate::screens::quick_menu::Action;
 
 impl App {
@@ -44,48 +44,6 @@ impl App {
                 None => self.tabs_focus = true,
             },
         }
-    }
-
-    /// What the projects tab asked for.
-    pub(super) fn projects_out(&mut self, output: crate::features::projects::Out) {
-        match output {
-            crate::features::projects::Out::None => {}
-            crate::features::projects::Out::Toast(text) => self.toast(text, false),
-            crate::features::projects::Out::Up => self.tabs_focus = true,
-        }
-    }
-
-    /// The projects tab opens: the start screen's repo first, then the threads' repos, the home
-    /// repo's repos on disk; thread counts per project.
-    pub(super) fn enter_projects(&mut self) {
-        let mut repos: Vec<PathBuf> = self.cfg.repo.iter().cloned().collect();
-
-        for repo in self
-            .thread_list
-            .tlist
-            .cards
-            .iter()
-            .filter_map(|card| card.repo.clone())
-            .chain(
-                self.repository
-                    .repos
-                    .iter()
-                    .map(|home_repo| home_repo.path.clone())
-                    .filter(|path| path.is_dir()),
-            )
-        {
-            push_new_repo(&mut repos, repo);
-        }
-
-        self.project_selection.projects_tab.enter(repos);
-        self.project_selection.projects_tab.threads = self
-            .thread_list
-            .tlist
-            .cards
-            .iter()
-            .filter(|card| !card.archived() && !card.projects.is_empty())
-            .filter_map(|card| Some((card.repo.clone()?, card.projects.clone())))
-            .collect();
     }
 
     /// What the merge tab asked for.
@@ -141,12 +99,6 @@ impl App {
         }
 
         self.overlays.menu = None;
-    }
-}
-
-fn push_new_repo(repos: &mut Vec<PathBuf>, repo: PathBuf) {
-    if !repos.contains(&repo) {
-        repos.push(repo);
     }
 }
 

@@ -146,7 +146,6 @@ struct AgentChanges {
 struct EditChanges {
     changed: Vec<&'static str>,
     title: Option<String>,
-    projects: bool,
     repo: Option<String>,
     checkouts: Vec<store::Checkout>,
     agents: AgentChanges,
@@ -159,15 +158,6 @@ fn edit_changes(thread: &store::Thread, edit: &Edit) -> EditChanges {
 
     if title_new {
         changed.push("title");
-    }
-
-    let projects_new = match &edit.projects {
-        Some(projects) => !thread.owner_choices.projects_set || *projects != thread.projects,
-        None => thread.owner_choices.projects_set,
-    };
-
-    if projects_new {
-        changed.push("projects");
     }
 
     let repo = edited_repo(thread, edit);
@@ -207,7 +197,6 @@ fn edit_changes(thread: &store::Thread, edit: &Edit) -> EditChanges {
     EditChanges {
         changed,
         title: title_new.then_some(title),
-        projects: projects_new,
         repo,
         checkouts: keep,
         agents: AgentChanges { gone, new },
@@ -234,7 +223,6 @@ fn apply_edit(thread: &store::Thread, edit: &Edit, changes: EditChanges) -> Resu
     let EditChanges {
         mut changed,
         title,
-        projects,
         repo,
         checkouts,
         agents,
@@ -261,12 +249,6 @@ fn apply_edit(thread: &store::Thread, edit: &Edit, changes: EditChanges) -> Resu
             record.owner_choices.title_set = true;
         }
 
-        if projects {
-            record.owner_choices.projects_set = edit.projects.is_some();
-
-            set_project_choices(edit, record);
-        }
-
         record.repo.clone_from(&repo);
 
         // a checkout added since the form opened (a move's old worktree) stays
@@ -284,10 +266,4 @@ fn apply_edit(thread: &store::Thread, edit: &Edit, changes: EditChanges) -> Resu
     } else {
         format!("saved: {}", changed.join(", "))
     })
-}
-
-fn set_project_choices(edit: &Edit, record: &mut store::Thread) {
-    if let Some(projects) = &edit.projects {
-        record.projects.clone_from(projects);
-    }
 }

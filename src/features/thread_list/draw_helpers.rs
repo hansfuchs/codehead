@@ -274,7 +274,7 @@ fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect,
         .iter()
         .map(|(i, place)| card_tags(&cards[*i], *place, &notes))
         .collect();
-    let card_height = |pos: usize| thread_card::card_h(&cards[vis[pos]], !tags[pos].is_empty());
+    let card_height = |pos: usize| thread_card::card_h(!tags[pos].is_empty());
 
     let (ys, total) = card_tops(vis.len(), card_height);
     let top = ys[state.cursor];

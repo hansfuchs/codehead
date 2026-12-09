@@ -150,7 +150,7 @@ fn where_row_branch_new_branch_worktree_verify_state(dir: &Path, mut app: App, p
     assert_eq!(app.where_chip(), "current branch · feature/x");
 
     // field order: title → repo → branch → opts (2 rows, also with disabled boxes) → access → agents;
-    // 0 projects in the repo: 0 projects row
+    // 0 tracker: 0 issue row
     app.compose.field = Field::Title;
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 

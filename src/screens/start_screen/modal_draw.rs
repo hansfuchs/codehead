@@ -115,9 +115,6 @@ impl App {
             Screen::Compose if self.compose.field == Field::Where => {
                 &[("enter", "choices"), ("↑↓", "field"), ("⌘/ctrl+⏎", "start")]
             }
-            Screen::Compose if self.compose.field == Field::Projects => {
-                &[("enter", "pick projects"), ("↑↓", "field"), ("⌘/ctrl+⏎", "start")]
-            }
             Screen::Compose if self.compose.field == Field::Issue => &[
                 ("enter", "pick issue"),
                 ("⌫", "issue off"),
@@ -227,9 +224,6 @@ fn dropdown_footer_hints(app: &App) -> Option<&[(&str, &str)]> {
         Screen::Compose if app.repository.where_menu.is_some() || app.issues.menu.is_some() => {
             Some(&[("↑↓", "move"), ("type", "filter"), ("enter", "pick"), ("esc", "close")])
         }
-        Screen::Compose if app.project_selection.proj_menu.is_some() => {
-            Some(&[("↑↓", "move"), ("type", "filter"), ("enter", "pick"), ("esc", "close")])
-        }
         Screen::Compose
             if app
                 .flow_selection
@@ -294,7 +288,6 @@ fn pick_footer_hints(app: &App) -> &[(&str, &str)] {
         ],
         Screen::Pick if app.tab == Tab::Settings => app.settings.as_ref().map_or(&[], |settings| settings.help()),
         Screen::Pick if app.tab == Tab::Flows => app.flows_help(),
-        Screen::Pick if app.tab == Tab::Projects => app.projects_help(),
         Screen::Pick if app.agent_list.afilter_editing => {
             &[("type", "filter"), ("↑↓", "move"), ("enter / esc", "back to cards")]
         }

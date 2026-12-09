@@ -163,12 +163,6 @@ pub(crate) fn call_summary(name: &str, input: &Value) -> String {
         "WebSearch" => text("query"),
         "Task" | "Agent" => text("description"),
         "TodoWrite" => Some("todos".into()),
-        _ if name.ends_with("codehead__projects") => Some(match input["projects"].as_array() {
-            Some(projects) if !projects.is_empty() => {
-                projects.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")
-            }
-            _ => "0 projects".into(),
-        }),
         _ if name.ends_with("codehead__thread") && text("op").as_deref() == Some("title") => {
             text("title").map(|title| match text("branch") {
                 Some(branch) => format!("{title} · {branch}"),

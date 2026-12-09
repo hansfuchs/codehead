@@ -423,7 +423,6 @@ fn reload_screen(app: &mut App) {
             return;
         }
         Tab::Flows => app.flows_tab.enter(),
-        Tab::Projects => app.enter_projects(),
     }
 
     app.toast("reloaded", false);

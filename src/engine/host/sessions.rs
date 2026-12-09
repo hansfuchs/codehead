@@ -289,7 +289,7 @@ fn log_prefix(agent: &str, system: &str, host: &Host) {
     );
 }
 
-/// The thread facts (title, agents, projects) go with AGENT's message when they changed since
+/// The thread facts (title, agents) go with AGENT's message when they changed since
 /// it got them last: they stay out of the system prompt (its cache).
 fn append_facts(agent: &str, text: &mut String, host: &mut Host) {
     let Ok(thread) = host.thread() else { return };

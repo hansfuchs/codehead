@@ -31,9 +31,6 @@ pub(crate) struct Card {
     /// DIR is a linked worktree codehead made (delete / archive remove it).
     #[serde(default)]
     pub worktree: bool,
-    /// Projects of the thread (slugs of its repo's projects).
-    #[serde(default)]
-    pub projects: Vec<String>,
     #[serde(flatten)]
     pub lineage: Lineage,
     /// Processes its agents left running after they ended (a dev server, a watcher): archive
@@ -314,7 +311,6 @@ fn card_of(
         land: reads.land,
         completion: reads.completion,
         worktree: reads.worktree,
-        projects: thread.projects,
         lineage: Lineage {
             chain: thread.chain,
             parent: thread.parent,
@@ -391,7 +387,6 @@ pub(crate) fn filter(cards: &[Card], query: &str) -> Vec<usize> {
 enum CardFilter {
     Kind(String),
     Area(String),
-    Project(String),
     Chain(String),
     /// `repo:NAME`: the repo's dir name starts with NAME.
     Repo(String),
@@ -409,7 +404,6 @@ impl CardFilter {
         match key {
             "kind" => Some(Self::Kind(value.to_lowercase())),
             "area" => Some(Self::Area(value.to_lowercase())),
-            "project" => Some(Self::Project(value.to_lowercase())),
             "chain" => Some(Self::Chain(value.to_lowercase())),
             "repo" => Some(Self::Repo(value.to_lowercase())),
             "is" => Some(Self::Is(value.to_lowercase())),
@@ -431,9 +425,8 @@ impl CardFilter {
 
     fn matches(&self, card: &Card) -> bool {
         match self {
-            Self::Kind(kind) => crate::domain::projects::kind_of(&card.branch) == Some(kind.as_str()),
-            Self::Area(area) => crate::domain::projects::area_of(&card.title).as_deref() == Some(area.as_str()),
-            Self::Project(project) => card.projects.iter().any(|slug| slug.starts_with(project)),
+            Self::Kind(kind) => crate::domain::naming::kind_of(&card.branch) == Some(kind.as_str()),
+            Self::Area(area) => crate::domain::naming::area_of(&card.title).as_deref() == Some(area.as_str()),
             Self::Chain(chain) => card.chain() == chain,
             Self::Repo(repo) => card
                 .repo

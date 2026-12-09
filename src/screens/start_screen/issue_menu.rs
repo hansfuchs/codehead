@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use super::{App, Field, KeyCode, KeyEvent, KeyModifiers, Reads, WhereMenu, dropdown, fuzzy};
+use super::{App, KeyCode, KeyEvent, KeyModifiers, Reads, WhereMenu, dropdown, fuzzy};
 use crate::domain::issues::Pick;
 use crate::infra::trackers::Issue;
 
@@ -27,26 +27,12 @@ pub(super) struct IssueState {
 }
 
 impl App {
-    /// The row below the repo row: the issue row (a tracker), else the project row (1+ project),
-    /// else none.
-    pub(super) fn place_row(&self) -> Option<Field> {
-        let repo = self.cfg.repo.as_ref()?;
-        if crate::infra::trackers::configured(repo) {
-            return Some(Field::Issue);
-        }
-
-        let cached = self
-            .project_selection
-            .proj_cache
+    /// The issue row below the repo row: a repo with a tracker only.
+    pub(super) fn issue_row_shown(&self) -> bool {
+        self.cfg
+            .repo
             .as_ref()
-            .filter(|cache| cache.0 == *repo);
-
-        let any = match cached {
-            Some(cache) => !cache.3.is_empty(),
-            None => crate::domain::projects::list(repo).iter().any(|project| !project.done),
-        };
-
-        any.then_some(Field::Projects)
+            .is_some_and(|repo| crate::infra::trackers::configured(repo))
     }
 
     /// Enter on the issue row, `>issue`: the picker opens, the list reads in the background.
@@ -254,7 +240,7 @@ impl App {
             .max()
             .unwrap_or(0)
             .clamp(48, 96) as u16;
-        let Some(area) = dropdown::place(self.preview.regions.proj_chip, width, rows.len(), bounds, false) else {
+        let Some(area) = dropdown::place(self.preview.regions.issue_chip, width, rows.len(), bounds, false) else {
             return;
         };
 

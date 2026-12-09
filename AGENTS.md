@@ -9,7 +9,7 @@ src/
   main.rs      CLI dispatch only
   engine/      thread host, store, harnesses, MCP server, flows. 0 UI.
   infra/       OS + external tools: config, git, gh, file watcher, clipboard, editor. 0 UI.
-  domain/      app data shared by features: agents, threads, notes, projects. 0 UI.
+  domain/      app data shared by features: agents, threads, notes, naming. 0 UI.
   ui/          shared widgets: textarea, dropdown, theme, markdown, avatar. 0 feature code.
   features/    1 folder per feature: chat, changes, files, merge, quick_menu, ...
   screens/     compose features: thread_view, start_screen, tutorial.

@@ -48,9 +48,7 @@ Rules on every screen:
 | `ctrl+.` → flow | agents field: the flow of the card under the cursor (the flows, `→` its steps: the start step); the card shows it under its effort row. A flow picks the agent. The repo's last flow: the lead's default |
 | `←` `→` | the **where** row: branch or worktree |
 | `enter` | the **repo** row: the repo picker (a repo not on disk gets cloned at the start) |
-| `←` `→` | threads tab: the previous / next repo (menu → filter by repo: the dropdown); on a chain's row: `→` unfolds its threads, `←` folds them; on the **project** row: the previous / next project |
-| `enter` | the **project** row of the new tab: a dropdown (type: filter, the brief beside it); `enter` pick, `tab` add 1 more (`auto`: the agents pick) |
-| `n` · `enter` · `x` · `d d` · `e` | projects tab: new · edit the brief · done / active · delete · open in the IDE ([Projects](/docs/concepts/projects/)) |
+| `←` `→` | threads tab: the previous / next repo (menu → filter by repo: the dropdown); on a chain's row: `→` unfolds its threads, `←` folds them |
 | `a` · `u` · `o` · `s` · `x` · `e` · `d` | threads tab: archive · unarchive · mark open · mark shipped · unmark · edit · delete (a yes / no box); `space` picks several, `enter` opens |
 | `backspace` | issue / notes picker: the issue off / the note out |
 | `ctrl+v` | paste a clipboard image |

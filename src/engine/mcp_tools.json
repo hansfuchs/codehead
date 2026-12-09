@@ -39,15 +39,6 @@
     }
   },
   {
-    "name": "projects",
-    "description": "Assign the thread to 0..n existing projects of its repo (slugs of the system prompt's Projects list). Never invent one. Owner-picked projects stay.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {"projects": {"type": "array", "items": {"type": "string"}}},
-      "required": ["projects"]
-    }
-  },
-  {
     "name": "review",
     "description": "Review comments on lines of the changes (the owner's changes view). op comment: only when the owner asks (1 per finding). op list: id, file, line, severity, author, state, text, replies. op resolve: addressed (fixed, or why not), 1-line note; state open re-opens. op reply: answer on a comment; `@name` in text sends it to that agent.",
     "inputSchema": {

@@ -38,7 +38,7 @@ fn an_agent_sends_only_agent_ops_under_its_own_name() {
         json!({"op": "send", "from": "owner", "to": "bob", "token": "x"}),
     )
     .unwrap();
-    let tool = authorize(&agent, json!({"op": "tool", "agent": "bob", "name": "projects"})).unwrap();
+    let tool = authorize(&agent, json!({"op": "tool", "agent": "bob", "name": "review"})).unwrap();
     let answer = authorize(&agent, json!({"op": "answer", "id": "gate-1", "allow": true}));
     let prompt = authorize(&agent, json!({"op": "prompt", "text": "x"}));
     let subscribe = authorize(&agent, json!({"op": "subscribe"}));

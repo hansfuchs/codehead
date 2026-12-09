@@ -30,7 +30,6 @@ impl Form {
 fn focus_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> Out {
     match thread_list.focus {
         Focus::Repos => repo_tabs_key(key, ctrl, thread_list),
-        Focus::Projects => project_tabs_key(key, ctrl, thread_list),
         Focus::Views => view_tabs_key(key, ctrl, thread_list),
         Focus::Status => status_tabs_key(key, ctrl, thread_list),
         Focus::List => thread_list.list_key(key),
@@ -56,7 +55,7 @@ fn status_tabs_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> O
 
 fn view_tabs_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> Out {
     match key.code {
-        KeyCode::Up => thread_list.focus = Focus::Projects,
+        KeyCode::Up => thread_list.focus = Focus::Repos,
         KeyCode::Down if thread_list.has_stats() => thread_list.focus = Focus::Status,
         KeyCode::Down | KeyCode::Enter => thread_list.focus = Focus::List,
         KeyCode::Left | KeyCode::Right => {
@@ -72,26 +71,10 @@ fn view_tabs_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> Out
     Out::None
 }
 
-fn project_tabs_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> Out {
-    match key.code {
-        KeyCode::Up => thread_list.focus = Focus::Repos,
-        KeyCode::Down => thread_list.focus = Focus::Views,
-        KeyCode::Enter => thread_list.focus = Focus::List,
-        KeyCode::Left | KeyCode::Right => thread_list.step_proj(if key.code == KeyCode::Right { 1 } else { -1 }),
-        KeyCode::Char(_) if thread_list.mode == Mode::Switch && !ctrl => {
-            thread_list.focus = Focus::List;
-            thread_list.type_filter(key);
-        }
-        _ => return Out::Pass,
-    }
-
-    Out::None
-}
-
 fn repo_tabs_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> Out {
     match key.code {
         KeyCode::Up => return Out::Up,
-        KeyCode::Down => thread_list.focus = Focus::Projects,
+        KeyCode::Down => thread_list.focus = Focus::Views,
         KeyCode::Enter => thread_list.focus = Focus::List,
         KeyCode::Left | KeyCode::Right => thread_list.step_repo(if key.code == KeyCode::Right { 1 } else { -1 }),
         KeyCode::Char(_) if thread_list.mode == Mode::Switch && !ctrl => {
@@ -102,27 +85,6 @@ fn repo_tabs_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> Out
     }
 
     Out::None
-}
-
-fn toggle_project(form: &mut Form) {
-    let i = form.row - 2;
-
-    form.projs[i].1 = !form.projs[i].1;
-
-    if i == 0 {
-        // auto: the agents' pick from now on; off: the current picks stay
-        clear_picks_on_auto(form);
-    } else {
-        form.projs[0].1 = false;
-    }
-}
-
-fn clear_picks_on_auto(form: &mut Form) {
-    if form.projs[0].1 {
-        for project in form.projs.iter_mut().skip(1) {
-            project.1 = false;
-        }
-    }
 }
 
 fn step_repo_pick(key: KeyEvent, form: &mut Form) {
@@ -195,7 +157,7 @@ fn key_thread_list(state: &mut ThreadList, key: KeyEvent) -> Out {
 }
 
 fn toggle_link_or_agent(form: &mut Form) {
-    let i = form.row - 2 - form.projs.len();
+    let i = form.row - 2;
 
     match form.links.get_mut(i) {
         Some(link) => link.1 = !link.1,
@@ -231,9 +193,6 @@ fn key_form(state: &mut Form, key: KeyEvent) -> FormOut {
             step_repo_pick(key, state);
         }
         KeyCode::Char(' ') | KeyCode::Enter if state.row == state.access_row() => state.open_access(),
-        KeyCode::Char(' ') | KeyCode::Enter if state.row >= 2 && state.row < 2 + state.projs.len() => {
-            toggle_project(state);
-        }
         KeyCode::Char(' ') | KeyCode::Enter if state.row >= 2 => {
             toggle_link_or_agent(state);
         }

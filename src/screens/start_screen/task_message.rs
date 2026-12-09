@@ -121,11 +121,6 @@ fn start_agents(app: &mut App, target: super::Target) {
         flow_default_set(&app.flow_key(), slug);
     }
 
-    let projects = app
-        .project_selection
-        .proj_picks
-        .clone()
-        .filter(|_| app.cfg.repo.is_some());
     let title_set = !app.compose.title.text().trim().is_empty();
 
     app.outcome = Some(Outcome::New {
@@ -134,7 +129,6 @@ fn start_agents(app: &mut App, target: super::Target) {
         agents,
         clone: app.clone_first(),
         flows,
-        projects,
         title_set,
         access: Box::new(app.task_access.own.clone()),
         issue: app.issues.pick.take().map(Box::new),

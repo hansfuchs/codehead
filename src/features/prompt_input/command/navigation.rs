@@ -243,7 +243,6 @@ fn action_of(i: usize) -> Action {
         COMPACT => Action::Compact,
         UNDO => Action::Undo,
         ISSUE => Action::Issue,
-        super::PROJECTS => Action::Projects,
         _ => Action::Flow,
     }
 }

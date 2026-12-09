@@ -125,150 +125,22 @@ fn a_card_preview_uses_the_threads_full_read() {
     assert!(!line(app.preview.regions.preview.y).contains("in place"));
 }
 
-/// The projects tab: the repo's briefs, threads per project; the threads tab: a project row
-/// below the repo row filters the cards.
-#[test]
-fn the_projects_tab_lists_briefs_and_the_threads_filter_by_project() {
-    crate::engine::flows::fixtures::install();
-
-    let _g = crate::engine::ENV_LOCK
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let mut app = test_app();
-    let repo = std::env::temp_dir()
-        .join(format!("ch-app-proj-{}", std::process::id()))
-        .join("shop");
-    let dir = crate::domain::projects::dir(&repo);
-    let _ = std::fs::remove_dir_all(&dir);
-
-    crate::domain::projects::create_in(&dir, "Website refinement").unwrap();
-    crate::domain::projects::create_in(&dir, "Bug fixes").unwrap();
-    app.cfg.repo = Some(repo.clone());
-    let card = |id: &str, ps: &[&str]| crate::ui::thread_card::Card {
-        id: id.into(),
-        title: format!("ui: {id}"),
-        state: "open".into(),
-        repo: Some(repo.clone()),
-        projects: ps.iter().map(std::string::ToString::to_string).collect(),
-        ..Default::default()
-    };
-
-    app.thread_list.tlist.set_cards(vec![
-        card("one", &["website-refinement"]),
-        card("two", &["website-refinement", "bug-fixes"]),
-        card("three", &[]),
-    ]);
-    app.switch_tab(Tab::Projects);
-
-    assert_eq!(app.tab, Tab::Projects);
-
-    let out = dump(&mut app, 110, 20);
-
-    assert!(
-        out.contains("Website refinement   2 threads") && out.contains("Bug fixes   1 thread"),
-        "{out}"
-    );
-
-    println!("--- projects\n{out}");
-    key(&mut app, KeyCode::Char('2'), KeyModifiers::ALT);
-    let out = dump(&mut app, 110, 30);
-
-    assert!(
-        out.contains("project") && out.contains("website-refinement") && out.contains("0 projects"),
-        "{out}"
-    );
-    assert_eq!(app.thread_list.tlist.visible().len(), 3);
-
-    // the project row: → the most used project
-    app.thread_list.tlist.focus = crate::features::thread_list::Focus::Projects;
-    key(&mut app, KeyCode::Right, KeyModifiers::NONE);
-
-    assert_eq!(
-        app.thread_list.tlist.proj_tab(),
-        crate::features::thread_list::ProjTab::Project("website-refinement".into())
-    );
-    assert_eq!(app.thread_list.tlist.visible().len(), 2);
-
-    println!("--- threads by project\n{}", dump(&mut app, 110, 30));
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-/// The new form's project row: a dropdown with a filter and the brief beside it; a project
-/// made after the 1st read shows at once.
-#[test]
-fn the_project_dropdown_filters_shows_the_brief_and_sees_new_projects() {
-    crate::engine::flows::fixtures::install();
-
-    let _g = crate::engine::ENV_LOCK
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let mut app = test_app();
-    let repo = std::env::temp_dir()
-        .join(format!("ch-app-projdd-{}", std::process::id()))
-        .join("shop");
-    let dir = crate::domain::projects::dir(&repo);
-    let _ = std::fs::remove_dir_all(&dir);
-
-    crate::domain::projects::create_in(&dir, "Website refinement").unwrap();
-    app.cfg.repo = Some(repo.clone());
-    app.compose.screen = Screen::Compose;
-
-    assert_eq!(app.task_projects().len(), 1);
-
-    let path = crate::domain::projects::create_in(&dir, "Bug fixes").unwrap();
-
-    crate::engine::write_atomic(
-        &path.path,
-        crate::domain::projects::merge("", "Bug fixes", "Goal: 0 crashes").as_bytes(),
-    )
-    .unwrap();
-
-    assert_eq!(app.task_projects().len(), 2, "a new brief: read again");
-
-    app.compose.field = Field::Projects;
-    key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
-
-    assert!(app.project_selection.proj_menu.is_some());
-
-    for letter in "bug".chars() {
-        key(&mut app, KeyCode::Char(letter), KeyModifiers::NONE);
-    }
-
-    let out = dump(&mut app, 130, 40);
-
-    println!("--- project dropdown\n{out}");
-
-    assert!(
-        out.contains("project › bug") && out.contains("Goal: 0 crashes"),
-        "{out}"
-    );
-    assert!(!out.contains("◻ Website refinement"), "{out}");
-
-    key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
-
-    assert!(app.project_selection.proj_menu.is_none());
-    assert_eq!(app.project_selection.proj_picks, Some(vec!["bug-fixes".to_string()]));
-
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
 #[test]
 fn the_flows_tab_draws_the_rail_with_its_arcs() {
     crate::engine::flows::fixtures::install();
 
     let mut app = test_app();
 
-    // settings (alt+5), ↓: its rail; ↓ to its last entry: projects; ↑ ↑: flows
+    // settings (alt+5), ↓: its rail; ↓ to its last entry: trackers; ↑: flows
     key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
-    for _ in 0..13 {
+    for _ in 0..12 {
         key(&mut app, KeyCode::Down, KeyModifiers::NONE);
     }
 
-    assert_eq!(app.tab, Tab::Projects);
+    assert_eq!(app.tab, Tab::Settings);
 
-    key(&mut app, KeyCode::Up, KeyModifiers::NONE);
     key(&mut app, KeyCode::Up, KeyModifiers::NONE);
 
     assert_eq!(app.tab, Tab::Flows);

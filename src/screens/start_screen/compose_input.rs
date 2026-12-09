@@ -2,7 +2,7 @@ use super::{Act, App, Field, Input, KeyCode, KeyEvent, KeyModifiers};
 
 impl App {
     /// The task's fields top to bottom: drafts row, prompt, title, works in (repo, branch + its
-    /// boxes: a git repo), project / issue, access, agents, notes. First run: prompt, works in,
+    /// boxes: a git repo), issue, access, agents, notes. First run: prompt, works in,
     /// agents.
     pub(super) fn fields(&self) -> Vec<Field> {
         let simple = self.compose.simple;
@@ -25,8 +25,8 @@ impl App {
             fields.push(Field::Opts);
         }
 
-        if let Some(place) = self.place_row().filter(|_| !simple) {
-            fields.push(place);
+        if self.issue_row_shown() && !simple {
+            fields.push(Field::Issue);
         }
 
         if !simple {
@@ -82,7 +82,6 @@ impl App {
         match self.compose.field {
             Field::Drafts => compose_drafts_key(self, key),
             Field::Repo => compose_repo_key(self, key),
-            Field::Projects => compose_projects_key(self, key),
             Field::Issue => compose_issue_key(self, key),
             Field::Access => self.task_access_key(key),
             Field::Where => compose_where_key(self, key),
@@ -176,15 +175,6 @@ fn compose_drafts_key(app: &mut App, key: KeyEvent) {
 fn compose_repo_key(app: &mut App, key: KeyEvent) {
     match key.code {
         KeyCode::Enter | KeyCode::Char(' ') => app.open_repo_pick(),
-        KeyCode::Up => app.go_field(-1),
-        KeyCode::Down => app.go_field(1),
-        _ => {}
-    }
-}
-
-fn compose_projects_key(app: &mut App, key: KeyEvent) {
-    match key.code {
-        KeyCode::Char(' ') | KeyCode::Enter => app.open_projects(),
         KeyCode::Up => app.go_field(-1),
         KeyCode::Down => app.go_field(1),
         _ => {}

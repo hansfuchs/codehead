@@ -176,18 +176,15 @@ fn backspace_on_an_empty_filter_goes_back() {
 }
 
 #[test]
-fn the_task_screen_offers_projects_and_issue_a_thread_its_actions() {
+fn the_task_screen_offers_issue_a_thread_its_actions() {
     let mut command = Command::default();
 
-    // 0 thread (task screen): 0 branch, `projects`; `issue` only with a tracker
-    assert_eq!(super::menu(Level::Commands, "", &command), [MENTION, SKILLS, PROJECTS]);
+    // 0 thread (task screen): 0 branch; `issue` only with a tracker
+    assert_eq!(super::menu(Level::Commands, "", &command), [MENTION, SKILLS]);
 
     command.issues = true;
 
-    assert_eq!(
-        super::menu(Level::Commands, "", &command),
-        [MENTION, SKILLS, ISSUE, PROJECTS]
-    );
+    assert_eq!(super::menu(Level::Commands, "", &command), [MENTION, SKILLS, ISSUE]);
 
     // a thread: branch and the thread actions, 0 task-screen command; in their sections' order
     command.can_branch = true;

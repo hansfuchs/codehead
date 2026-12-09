@@ -477,6 +477,7 @@ impl TextArea {
     }
 
     /// Cursor at the start of the text, without a selection.
+    #[cfg(test)]
     pub(crate) fn move_start(&mut self) {
         self.move_to(Pos { row: 0, col: 0 }, false);
     }

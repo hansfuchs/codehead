@@ -5,14 +5,13 @@ impl App {
     pub(super) fn cur_tab(&self) -> Tab {
         match (self.compose.screen, self.tab) {
             (Screen::Compose, _) => Tab::New,
-            (_, Tab::Flows | Tab::Projects) => Tab::Settings,
+            (_, Tab::Flows) => Tab::Settings,
             (_, tab) => tab,
         }
     }
 
     pub(super) fn switch_tab(&mut self, tab: Tab) {
         self.repository.where_menu = None;
-        self.project_selection.proj_menu = None;
         self.issues.menu = None;
         self.flow_selection.flow_menu = None;
         self.repository.repo_pick = None;
@@ -45,11 +44,6 @@ impl App {
         if tab == Tab::Flows {
             self.open_flows();
             self.flows_tab.enter();
-        }
-
-        if tab == Tab::Projects {
-            self.open_projects_sub();
-            self.enter_projects();
         }
 
         if tab == Tab::Settings {
@@ -163,7 +157,6 @@ impl App {
             Tab::Agents | Tab::New => self.agents_key(key),
             Tab::Settings => self.settings_key(key),
             Tab::Flows => self.flows_key(key),
-            Tab::Projects => self.projects_key(key),
         }
     }
 }
@@ -173,7 +166,7 @@ fn focus_content(app: &mut App, key: KeyEvent) {
 
     if app.compose.screen == Screen::Compose {
         app.compose.field = app.fields()[0];
-    } else if matches!(app.tab, Tab::Settings | Tab::Flows | Tab::Projects)
+    } else if matches!(app.tab, Tab::Settings | Tab::Flows)
         && let Some(settings) = &mut app.settings
     {
         // the rail first: ↑↓ picks a section, → goes in

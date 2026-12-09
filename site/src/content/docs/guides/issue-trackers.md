@@ -39,7 +39,7 @@ Without `[tracker.states]`: Linear uses its default workflow names; GitHub and G
 
 ## Issue → thread
 
-On the task screen, the **issue** row takes the place of the project row. `enter` on it, or
+On the task screen, the **issue** row sits below the repo row. `enter` on it, or
 `>issue` in the prompt, opens the picker: the open issues, `●` marks an issue that already has a
 thread. Type to filter.
 

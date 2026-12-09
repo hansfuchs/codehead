@@ -304,34 +304,22 @@ impl Menu {
     }
 
     /// Tab (BACK: shift+tab): the next / previous region of the tab: the bar, its groups
-    /// (threads: repos, projects, views, status), its list.
+    /// (threads: repos, views, status), its list.
     fn cycle(&mut self, back: bool) {
         #[derive(Clone, Copy, PartialEq)]
         enum Region {
             Bar,
             Repos,
-            Projects,
             Views,
             Status,
             Body,
         }
 
         let regions: &[Region] = match self.tab {
-            Tab::Threads if self.list.has_stats() => &[
-                Region::Bar,
-                Region::Repos,
-                Region::Projects,
-                Region::Views,
-                Region::Status,
-                Region::Body,
-            ],
-            Tab::Threads => &[
-                Region::Bar,
-                Region::Repos,
-                Region::Projects,
-                Region::Views,
-                Region::Body,
-            ],
+            Tab::Threads if self.list.has_stats() => {
+                &[Region::Bar, Region::Repos, Region::Views, Region::Status, Region::Body]
+            }
+            Tab::Threads => &[Region::Bar, Region::Repos, Region::Views, Region::Body],
             _ => &[Region::Bar, Region::Body],
         };
 
@@ -339,7 +327,6 @@ impl Menu {
             (Level::Bar, _) => Region::Bar,
             (Level::Body, Tab::Threads) => match self.list.focus {
                 thread_list::Focus::Repos => Region::Repos,
-                thread_list::Focus::Projects => Region::Projects,
                 thread_list::Focus::Views => Region::Views,
                 thread_list::Focus::Status => Region::Status,
                 thread_list::Focus::List => Region::Body,
@@ -357,7 +344,6 @@ impl Menu {
 
         match to {
             Region::Repos => self.list.focus = thread_list::Focus::Repos,
-            Region::Projects => self.list.focus = thread_list::Focus::Projects,
             Region::Views => self.list.focus = thread_list::Focus::Views,
             Region::Status => self.list.focus = thread_list::Focus::Status,
             Region::Body if self.tab == Tab::Threads => self.list.focus = thread_list::Focus::List,

@@ -19,13 +19,12 @@ pub(super) struct Entry {
     pub(super) group: &'static str,
 }
 
-const OTHERS: [(Sub, &str, &str); 6] = [
+const OTHERS: [(Sub, &str, &str); 5] = [
     (Sub::Harnesses, "harnesses", "agents"),
     (Sub::Mcp, "mcp servers", "agents"),
     (Sub::Shortcuts, "shortcuts", "agents"),
     (Sub::Flows, "flows", "agents"),
     (Sub::Trackers, "trackers", "repo"),
-    (Sub::Projects, "projects", "repo"),
 ];
 
 impl Settings {

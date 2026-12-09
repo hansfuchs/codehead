@@ -66,7 +66,7 @@ impl Settings {
             Sub::Mcp => self.mcp.draw(frame, body, inner),
             Sub::Shortcuts => self.shortcuts.draw(frame, body, inner),
             Sub::Trackers => self.trackers.draw(frame, body, inner),
-            Sub::Flows | Sub::Projects => {}
+            Sub::Flows => {}
         }
     }
 

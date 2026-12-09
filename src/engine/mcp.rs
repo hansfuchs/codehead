@@ -8,26 +8,11 @@ use serde_json::{Value, json};
 
 use super::{client, roster};
 
-/// The tool schemas. Every session of a repo gets the same list, always (`tools_of`): a
+/// The tool schemas. Every session gets the same list, always: a
 /// changed tool list re-writes the harness's whole prompt cache (logs: 12 of 41 sessions
 /// changed theirs, each a re-write of 100k+ tokens), all tools cost about 2k cached tokens.
 fn tools() -> Value {
     serde_json::from_str(include_str!("mcp_tools.json")).expect("valid MCP tool definitions")
-}
-
-/// The tools of THREAD's sessions: all, `projects` only when the thread's repo has 1+ project
-/// (done ones count: the list stays the same per repo, so the prompt cache does too).
-fn tools_of(thread: &str) -> Value {
-    let mut all = tools();
-    let projects = super::store::load(thread)
-        .and_then(|loaded| crate::domain::projects::repo_of(&loaded))
-        .is_some_and(|repo| !crate::domain::projects::list(&repo).is_empty());
-
-    if !projects && let Some(list) = all.as_array_mut() {
-        list.retain(|tool| tool["name"] != "projects");
-    }
-
-    all
 }
 
 /// The names of codehead's MCP tools.
@@ -63,13 +48,12 @@ pub(crate) fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Resul
         ("send", _) => send_message(thread, agent, args),
         ("agents", _) => Ok(list_thread_agents(thread, agent)),
         ("thread", "status") => set_agent_status(thread, agent, args),
-        ("thread", "title") => crate::domain::projects::set_title(
+        ("thread", "title") => crate::domain::naming::set_title(
             thread,
             args["title"].as_str().unwrap_or_default(),
             args["branch"].as_str(),
         ),
         ("thread", "checks" | "bench") => confirm_commands(thread, op, args),
-        ("projects", _) => set_thread_projects(thread, args),
         ("thread_read", _) if args["search"].as_str().is_some_and(|query| !query.trim().is_empty()) => {
             crate::domain::lineage::search(thread, args["search"].as_str().unwrap_or_default())
         }
@@ -109,7 +93,7 @@ pub(crate) fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Resul
     }
 }
 
-/// Tool NAME's op OP writes codehead's records (titles, projects, checks, comments, stashes).
+/// Tool NAME's op OP writes codehead's records (titles, checks, comments, stashes).
 /// The `thread` ops `checks` and `bench`: the lead confirms the repo's commands into
 /// `.codehead/checks.toml` / `bench.toml` of the thread's worktree.
 fn confirm_commands(thread: &str, op: &str, args: &Value) -> Result<String, String> {
@@ -128,7 +112,7 @@ pub(crate) fn writes_records(name: &str, op: &str) -> bool {
     matches!(
         (name, op),
         ("thread", "title" | "checks" | "bench")
-            | ("projects" | "stash" | "thread_create", _)
+            | ("stash" | "thread_create", _)
             | ("review", "comment" | "resolve" | "reply")
     )
 }
@@ -169,7 +153,7 @@ fn handle(thread: &str, agent: &str, req: &Value) -> Option<Value> {
             "serverInfo": {"name": "codehead", "version": crate::infra::update::VERSION},
         }),
         "ping" => json!({}),
-        "tools/list" => json!({"tools": tools_of(thread)}),
+        "tools/list" => json!({"tools": tools()}),
         "tools/call" => {
             let params = &req["params"];
 
@@ -379,17 +363,6 @@ fn suggest_flow(thread: &str, agent: &str, args: &Value) -> Result<String, Strin
         &json!({"op": "flow_suggest", "agent": agent, "flow": args["flow"], "reason": args["reason"]}),
     )?;
     Ok("suggestion shown to the owner. Go on with the current step until the owner switches.".into())
-}
-fn set_thread_projects(thread: &str, args: &Value) -> Result<String, String> {
-    let projects: Vec<String> = args["projects"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .map(str::to_string)
-        .collect();
-
-    crate::domain::projects::set_projects(thread, &projects)
 }
 fn list_thread_agents(thread: &str, agent: &str) -> std::string::String {
     let on = super::store::load(thread).map_or_default(|loaded| loaded.agents);

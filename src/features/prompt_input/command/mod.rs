@@ -60,8 +60,6 @@ pub(crate) enum Action {
     Undo,
     /// The issue picker of the repo's tracker (task screen).
     Issue,
-    /// Settings → projects (task screen).
-    Projects,
     /// `sandbox` → a row: its agent (an index into `Command::agents`; None: all agents) leaves
     /// the thread's sandbox, or goes back in.
     Sandbox(Option<usize>),
@@ -93,17 +91,16 @@ const TOKENS: usize = 9;
 const UNDO: usize = 10;
 const SANDBOX: usize = 11;
 const ISSUE: usize = 12;
-const PROJECTS: usize = 13;
 /// Commands that run at once (the `>text` goes): only in a thread.
 const ACTIONS: [usize; 7] = [BRANCH, HANDOFF, RELOAD, FLOW, TOKENS, COMPACT, UNDO];
 /// Commands that run at once: only on the task screen (0 thread).
-const STARTS: [usize; 2] = [ISSUE, PROJECTS];
+const STARTS: [usize; 1] = [ISSUE];
 /// Commands whose text stays: a task follows (`>sub task`, `>split task`).
 const TASKS: [usize; 2] = [SUB, SPLIT];
 /// Labels of the 1st level's sections, in their order.
 const SECTIONS: [&str; 4] = ["context", "thread", "agents", "task"];
 /// 1st level, in section order: name, what it does, its section (index into SECTIONS).
-const COMMANDS: [(&str, &str, usize); 14] = [
+const COMMANDS: [(&str, &str, usize); 13] = [
     ("mention", "path · name · url", 0),
     ("skills", "of the harnesses", 0),
     ("branch", "copy of this thread", 1),
@@ -117,7 +114,6 @@ const COMMANDS: [(&str, &str, usize); 14] = [
     ("undo", "files back as before the agents' last turn", 2),
     ("sandbox", "exit the sandbox: per agent, this thread", 2),
     ("issue", "task from an issue", 3),
-    ("projects", "briefs", 3),
 ];
 /// 2nd level of `mention`: kind, name, what goes into the text.
 const KINDS: [(Kind, &str, &str); 6] = [

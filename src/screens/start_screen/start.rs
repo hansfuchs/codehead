@@ -89,8 +89,6 @@ pub(crate) struct Start<'a> {
     pub agents: &'a [String],
     /// (agent, flow slug, start step) per agent with a flow.
     pub flows: &'a [(String, String, usize)],
-    /// The owner's projects (None: auto, the agents pick).
-    pub projects: Option<&'a [String]>,
     /// The owner wrote the title: the agents' `set_title` leaves it.
     pub title_set: bool,
     /// The owner's sandbox access of the thread (empty: the settings' defaults).
@@ -116,11 +114,6 @@ pub(crate) fn launch(
 
     thread.owner_choices.title_set = start.title_set;
     thread.access = start.access.clone();
-
-    if let Some(projects) = start.projects {
-        thread.projects = projects.to_vec();
-        thread.owner_choices.projects_set = true;
-    }
 
     // a thread on main in an existing checkout: the host pulls main (ff only) before the 1st turn,
     // the view opens at once; a failed pull: the agents get a note on it

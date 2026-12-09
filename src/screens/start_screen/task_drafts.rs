@@ -113,8 +113,6 @@ impl App {
         self.compose.target = None;
         self.repository.checkout = true;
         self.repository.stash = false;
-        self.project_selection.proj_picks = None;
-        self.project_selection.proj_menu = None;
         self.issues.menu = None;
         self.issues.pick = None;
         self.task_access = super::app_state::TaskAccessState::default();

@@ -7,32 +7,6 @@ impl Form {
         draw_form(self, frame, area);
     }
 
-    fn draw_project_row(
-        &self,
-        project_row_frame: ProjectRowFrame<'_, '_, '_>,
-        line: impl Fn(&mut Frame<'_>, u16, Line<'_>),
-        check: impl Fn(bool, bool, String) -> Vec<Span<'static>>,
-        i: usize,
-        slug: &str,
-        on: bool,
-    ) {
-        let ProjectRowFrame { frame, y } = project_row_frame;
-
-        let mut spans = vec![Span::raw("  ")];
-
-        spans.extend(check(on, self.row == 2 + i, slug.to_owned()));
-
-        if i == 0 && self.projs.len() == 1 {
-            spans.push(Span::styled(
-                "  0 projects in this repo: settings → projects",
-                theme::muted(),
-            ));
-        }
-
-        line(frame, *y, Line::from(spans));
-        *y += 1;
-    }
-
     fn draw_agent_rows(
         &mut self,
         frame: &mut Frame<'_>,
@@ -94,11 +68,7 @@ impl Form {
 
         let mut spans = vec![Span::raw("  ")];
 
-        spans.extend(check(
-            on,
-            self.row == 2 + self.projs.len() + self.links.len() + i,
-            name.to_owned(),
-        ));
+        spans.extend(check(on, self.row == 2 + self.links.len() + i, name.to_owned()));
 
         if Some(i) == lead {
             spans.push(Span::styled("  lead", theme::muted()));
@@ -183,14 +153,6 @@ fn draw_form(state: &mut Form, frame: &mut Frame, area: Rect) {
 
     let check = |on: bool, highlighted: bool, text: String| check_spans(on, highlighted, text);
 
-    line(
-        frame,
-        y,
-        Line::styled(
-            "projects (space: on / off; auto: the agents pick)",
-            theme::muted().add_modifier(Modifier::BOLD),
-        ),
-    );
     draw_form_rows(state, frame, y, line, check);
 }
 
@@ -201,12 +163,6 @@ fn draw_form_rows(
     line: impl Fn(&mut Frame<'_>, u16, Line<'_>),
     check: impl Fn(bool, bool, String) -> Vec<Span<'static>>,
 ) {
-    y += 1;
-
-    for (i, (slug, on)) in state.projs.iter().enumerate() {
-        state.draw_project_row(ProjectRowFrame { frame, y: &mut y }, &line, &check, i, slug, *on);
-    }
-
     line(
         frame,
         y,
@@ -225,7 +181,7 @@ fn draw_form_rows(
     for (i, (dir, on)) in state.links.iter().enumerate() {
         let mut spans = vec![Span::raw("  ")];
 
-        spans.extend(check(*on, state.row == 2 + state.projs.len() + i, dir.clone()));
+        spans.extend(check(*on, state.row == 2 + i, dir.clone()));
         line(frame, y, Line::from(spans));
         y += 1;
     }
@@ -243,16 +199,7 @@ fn draw_form_rows(
 
 fn form_bounds(state: &Form, area: Rect) -> Rect {
     let width = area.width.saturating_sub(4).min(76);
-    let body = 2
-        + 1
-        + state.projs.len()
-        + 1
-        + state.links.len().max(1)
-        + 1
-        + state.agents.len()
-        + 1
-        + 2
-        + usize::from(state.error.is_some());
+    let body = 2 + 1 + state.links.len().max(1) + 1 + state.agents.len() + 1 + 2 + usize::from(state.error.is_some());
     let height = (body as u16 + 2).min(area.height);
 
     Rect {
@@ -286,9 +233,4 @@ struct AgentRowLayout<'frame, 'buffer, 'row> {
     frame: &'frame mut Frame<'buffer>,
     y: &'row mut u16,
     lead: Option<usize>,
-}
-
-struct ProjectRowFrame<'frame, 'buffer, 'row> {
-    frame: &'frame mut Frame<'buffer>,
-    y: &'row mut u16,
 }

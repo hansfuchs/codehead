@@ -3,7 +3,7 @@ use std::fmt::Write as _;
 
 /// What the agent is told about codehead, appended to its system prompt. Only what stays fixed
 /// for the session: a changed system prompt re-writes the harness's whole prompt cache. What
-/// changes (title, agents, projects of the thread) goes into the messages (`thread_facts`).
+/// changes (title, agents of the thread) goes into the messages (`thread_facts`).
 pub(crate) fn system_prompt(agent: &Agent, thread: &crate::engine::store::Thread) -> String {
     let mut text = format!(
         "You are {name}, an agent in codehead. codehead runs named agents on threads: 1 thread = 1 task, \
@@ -30,7 +30,7 @@ for names inside a sentence (a file, a function, a flag, a branch).",
 }
 
 /// The facts of THREAD that change during a session, for AGENT: the agents on it, its work dir
-/// (a move changes it), its projects, its sandbox access.
+/// (a move changes it), its sandbox access.
 /// The host adds them to a message when they differ from the last ones AGENT got.
 pub(crate) fn thread_facts(agent: &str, thread: &crate::engine::store::Thread, roster: &[Agent]) -> String {
     let others: Vec<String> = thread
@@ -60,14 +60,6 @@ pub(crate) fn thread_facts(agent: &str, thread: &crate::engine::store::Thread, r
     }
 
     text.push('.');
-
-    if !thread.projects.is_empty() && thread.of.is_none() {
-        let _ = write!(
-            text,
-            " Its projects: {}: read their briefs.",
-            thread.projects.join(", ")
-        );
-    }
 
     let sandboxed = roster
         .iter()
@@ -105,12 +97,9 @@ fn append_project_context(agent: &Agent, thread: &crate::engine::store::Thread, 
         text.push_str(&home_block(&home));
     }
 
-    // a sub-thread runs for another thread: 0 own name, 0 own projects
+    // a sub-thread runs for another thread: 0 own name
     if thread.of.is_none() {
-        text.push_str(&crate::domain::projects::prompt(
-            thread,
-            crate::domain::projects::assignable(thread),
-        ));
+        text.push_str(&crate::domain::naming::prompt(thread));
     }
 
     // 0 dev server in the repo: 0 word on ports
