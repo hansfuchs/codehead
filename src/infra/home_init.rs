@@ -22,7 +22,7 @@ codehead keeps these files here: every device that clones this repo gets them.
 - `agents/<name>.toml`: the crew (harness, model, avatar, instructions)
 - `flows/`, `steps/`: own flows and flow steps
 - `mcp.toml`: MCP servers; secrets live in each device's keychain (`keychain:` refs), never here
-- `shortcuts.toml`: own key bindings
+- `shortcuts.toml`: own shortcuts (`#name` prompt texts)
 - `settings.toml`: settings of every device (colors, keys, models, …)
 - `devices/<device>.toml`: settings of 1 device (paths, editor, ports, path aliases)
 

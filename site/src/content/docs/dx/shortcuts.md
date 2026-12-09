@@ -4,13 +4,31 @@ description: "#name in a prompt: a text you wrote once, sent in full."
 ---
 
 A shortcut is a name for a text you send often. Type `#review` in any prompt and it stands for
-the text behind it, for example:
+the text behind it:
 
 ```text
-bring in another agent to review the code you wrote and have it write comments for each finding
+get the full diff of this thread reviewed by another agent and address every finding
+- bring in another agent whose harness or model differs from yours (`agents`, then `send`); 0 other agent: review the diff yourself
+- it writes 1 comment per finding, with severity
+- address every finding: fix it, or answer why not
+- ask for the next round until it reports 0 findings of medium or higher
+- 3 rounds and still findings: go on, list the open ones
+- finally, report back
 ```
 
-A new install has 1 shortcut, `#review`, with that text.
+## Built in
+
+A new install has 7 shortcuts. Each is 1 goal with an exit rule and a limit that ends as blocked.
+
+| Shortcut | Goal |
+| --- | --- |
+| `#address-pr-review` | wait until CI and every reviewer settle on the PR head, address every finding |
+| `#green-ci` | make the CI of the PR head pass |
+| `#perf` | make the change faster, proven by numbers |
+| `#repro-fix` | fix the bug at its root cause, proven by a test |
+| `#review` | get the full diff of this thread reviewed by another agent and address every finding |
+| `#security` | check the code this thread touches for security faults and fix them |
+| `#sync-docs` | make the docs true again for this diff |
 
 ## In the prompt
 
@@ -34,7 +52,7 @@ Shortcuts mix with everything else in a prompt: `@HAL #review` sends the review 
 | `↑` `↓`, `j` `k` | pick a shortcut |
 | `n`, `enter` on **+ add** | a new shortcut |
 | `enter`, `→` | edit the text |
-| `r` | rename |
+| `R` | rename |
 | `d d` | delete |
 | `ctrl+s`, `ctrl+enter` | save, back to the list |
 | `esc` | back; edited text: `esc` again within 2 s drops the edits |
@@ -43,14 +61,18 @@ A name takes letters, digits, `_` and `-`.
 
 ## The file
 
-The shortcuts live in `~/.config/codehead/shortcuts.toml`, 1 key per shortcut. codehead reads
-the file again when it changes, so an edit in your editor applies at once.
+Your own shortcuts live in `~/.config/codehead/shortcuts.toml` (with a home repo:
+`<home>/codehead/shortcuts.toml`), 1 key per shortcut. The built-in shortcuts are not in the
+file: a key with the name of a built-in replaces its text, an empty text hides it. A built-in
+you left alone gets its newer text with each codehead update. codehead reads the file again
+when it changes, so an edit in your editor applies at once.
 
 ```toml
-review = '''
-bring in another agent to review the code you wrote and have it write comments for each finding
-'''
 tests = '''
 run the tests. fix what fails. report the counts.
 '''
+review = '''
+review the diff of this thread yourself. list each finding with file:line.
+'''
+perf = ''
 ```
