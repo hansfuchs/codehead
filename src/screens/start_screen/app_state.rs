@@ -23,6 +23,8 @@ pub(crate) struct App {
     pub(super) job_n: u64,
     /// codehead.toml of the settings tab (tests: a temp file, never the real one).
     pub(super) settings_path: PathBuf,
+    /// $HOME of the login check (tests: a temp dir with 0 login, never the host's).
+    pub(super) home: PathBuf,
     pub outcome: Option<Outcome>,
     pub suspend: Option<Suspend>,
     /// A key or paste (not esc) in the settings tab since it opened: its path suggestions came

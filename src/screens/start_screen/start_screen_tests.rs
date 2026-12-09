@@ -44,6 +44,8 @@ pub(crate) fn app_with(drafts: Option<&std::path::Path>) -> App {
     let mut app = App::new(cfg, "");
     let _ = std::fs::remove_file(&app.settings_path);
 
+    app.home = dir;
+
     // 1 fixed agent: the machine's agents must not change the tests
     app.agent_list.agents = vec![Agent {
         name: "amon".into(),

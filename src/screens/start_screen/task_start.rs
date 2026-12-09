@@ -4,7 +4,7 @@
 use super::{App, Frame, Line, Paragraph, Rect, Span, UnicodeWidthStr, theme};
 
 /// The start hotkey as the terminal sends it: cmd on macOS, else ctrl.
-const START_KEY: &str = if cfg!(target_os = "macos") {
+pub(super) const START_KEY: &str = if cfg!(target_os = "macos") {
     "cmd+enter"
 } else {
     "ctrl+enter"
@@ -64,14 +64,12 @@ impl App {
 
     /// The 1st picked agent whose harness keeps 0 state under home: it is not signed in.
     pub(super) fn login_warning(&self) -> Option<String> {
-        let home = crate::infra::config::home();
-
         self.compose
             .picks
             .iter()
             .filter_map(|name| self.agent_list.agents.iter().find(|agent| &agent.name == name))
             .filter_map(|agent| crate::engine::harnesses::get(&agent.harness))
-            .find(|harness| crate::engine::harnesses::logged_out(harness, &home))
+            .find(|harness| crate::engine::harnesses::logged_out(harness, &self.home))
             .map(|harness| {
                 format!(
                     " ⚠ {}: 0 login on this machine · run `{}` in a shell first",

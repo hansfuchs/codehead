@@ -1,5 +1,6 @@
 use super::start_screen_tests::dump;
 use super::*;
+use crate::screens::start_screen::task_start::START_KEY;
 
 fn click(app: &mut App, area: Rect) {
     app.mouse(MouseEvent {
@@ -28,7 +29,7 @@ fn the_first_run_form_shows_the_prompt_works_in_agents_and_start_only() {
 
     assert!(out.contains("what should the agent do?"), "{out}");
     assert!(out.contains("works in"), "{out}");
-    assert!(out.contains("ctrl+enter start"), "{out}");
+    assert!(out.contains(&format!("{START_KEY} start")), "{out}");
     assert!(out.contains("↓ more options"), "{out}");
     assert!(!out.contains("title") && !out.contains("save as draft"), "{out}");
     assert!(!app.fields().contains(&Field::Title));

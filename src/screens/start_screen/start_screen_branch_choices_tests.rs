@@ -1,4 +1,5 @@
 use super::*;
+use crate::screens::start_screen::task_start::START_KEY;
 
 #[test]
 fn where_row_branch_new_branch_worktree() {
@@ -201,7 +202,9 @@ fn where_row_branch_new_branch_worktree_verify_out(dir: &Path, mut app: App) {
         },
     ];
     app.compose.picks = vec!["amon".into()];
-    let out = dump(&mut app, 110, 40);
+
+    // 1 row more: the login warning of the picked claude agent (tests: 0 login)
+    let out = dump(&mut app, 110, 41);
 
     assert!(out.contains("branch  current branch · feature/x"), "{out}");
     assert!(out.contains("◼ checkout selected branch"), "{out}");
@@ -461,7 +464,7 @@ fn notes_field_has_a_blank_row_below() {
 
     // notes label, blank row, the start row
     assert!(lines[notes + 1].trim().is_empty(), "{out}");
-    assert!(lines[notes + 2].contains("ctrl+enter start"), "{out}");
+    assert!(lines[notes + 2].contains(&format!("{START_KEY} start")), "{out}");
 }
 
 #[test]

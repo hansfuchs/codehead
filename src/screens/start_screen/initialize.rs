@@ -19,6 +19,7 @@ impl App {
             jobs: Reads::default(),
             job_n: 0,
             settings_path: settings_path(),
+            home: crate::infra::config::home(),
             outcome: None,
             suspend: None,
             settings_typed: false,
