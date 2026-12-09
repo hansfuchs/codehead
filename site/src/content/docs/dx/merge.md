@@ -90,7 +90,7 @@ The 3 views:
 - **comments** (the default): reviews and line threads, the latest first, with absolute dates
   (`2026-11-29 14:05`). `enter` on a thread replies; your own comments: edit, delete.
 - **description**: the text of the pull request, `enter` edits it.
-- **changes**: the diff of the pull request in the [changes view](/docs/concepts/review/), read
+- **changes**: the diff of the pull request in the [changes view](/docs/dx/review/), read
   only.
 
 `o` opens the stop in focus on GitHub. `ctrl+.` lists the actions of the stop.

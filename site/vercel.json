@@ -4,6 +4,13 @@
   "installCommand": "bun install --frozen-lockfile",
   "buildCommand": "bun run build",
   "outputDirectory": "dist",
+  "redirects": [
+    { "source": "/docs/concepts/flows/", "destination": "/docs/dx/flows/", "permanent": true },
+    { "source": "/docs/concepts/review/", "destination": "/docs/dx/review/", "permanent": true },
+    { "source": "/docs/concepts/merge/", "destination": "/docs/dx/merge/", "permanent": true },
+    { "source": "/docs/concepts/shortcuts/", "destination": "/docs/dx/shortcuts/", "permanent": true },
+    { "source": "/docs/concepts/notes/", "destination": "/docs/dx/notes/", "permanent": true }
+  ],
   "rewrites": [
     {
       "source": "/install",

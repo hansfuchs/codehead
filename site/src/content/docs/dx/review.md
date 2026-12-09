@@ -126,7 +126,7 @@ stays in `refs/codehead/undo/<thread>`, and the agent learns of the change at it
 `ctrl+.` in the panel opens its actions right of it; under **ship**: only the steps valid now,
 each with its state. Push, rebase on the
 base, push and open the pull request, merge when the checks pass. A failed CI run sends its log
-to the agents. The [merge view](/docs/concepts/merge/) (`F3`) then shows the pull request: checks,
+to the agents. The [merge view](/docs/dx/merge/) (`F3`) then shows the pull request: checks,
 comments, labels, merge.
 
 All keys of the changes view: [keys reference](/docs/reference/keys/#changes-view).

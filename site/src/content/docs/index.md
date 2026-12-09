@@ -25,15 +25,15 @@ diff so you read the risky part first. 1 task, its agents and everything they do
 <h2 class="label">Work with agents</h2>
 <a class="frame" data-dither href="/docs/concepts/agents/"><b>Agents</b><span>models, modes, sandbox, colors</span></a>
 <a class="frame" data-dither href="/docs/concepts/messaging/"><b>Agents together</b><span>messages, replace, handoff</span></a>
-<a class="frame" data-dither href="/docs/concepts/flows/"><b>Flows</b><span>steps, gates, loops</span></a>
+<a class="frame" data-dither href="/docs/dx/flows/"><b>Flows</b><span>steps, gates, loops</span></a>
 <a class="frame" data-dither href="/docs/concepts/thread-view/"><b>Thread view</b><span>stream, questions, steering</span></a>
 </section>
 <section>
 <h2 class="label">Review and ship</h2>
-<a class="frame" data-dither href="/docs/concepts/review/"><b>Review</b><span>risk order, comments, staging</span></a>
-<a class="frame" data-dither href="/docs/concepts/review/#the-evidence-ledger"><b>Checks</b><span>tests, lint, benches per turn</span></a>
-<a class="frame" data-dither href="/docs/concepts/review/#ship"><b>Ship</b><span>push, pull request, merge</span></a>
-<a class="frame" data-dither href="/docs/concepts/merge/"><b>Merge</b><span>pull requests, labels, checks</span></a>
+<a class="frame" data-dither href="/docs/dx/review/"><b>Review</b><span>risk order, comments, staging</span></a>
+<a class="frame" data-dither href="/docs/dx/review/#the-evidence-ledger"><b>Checks</b><span>tests, lint, benches per turn</span></a>
+<a class="frame" data-dither href="/docs/dx/code-quality/"><b>Code quality</b><span>lean code, blank lines</span></a>
+<a class="frame" data-dither href="/docs/dx/merge/"><b>Merge</b><span>pull requests, labels, checks</span></a>
 </section>
 <section>
 <h2 class="label">Reference</h2>

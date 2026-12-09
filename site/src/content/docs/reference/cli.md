@@ -12,6 +12,7 @@ codehead --tokens <thread>
 codehead ctl <thread> '<json>'
 codehead setup [--dry]
 codehead side-jobs [--check]
+codehead density [--check] [path…]
 codehead account [list | add <claude|codex> <name> | remove <claude|codex> <name>]
 codehead --version
 codehead --update
@@ -31,6 +32,7 @@ codehead --update
 | `ctl <thread> '<json>'` | 1 command to a thread's host, see [threads](/docs/concepts/threads/#scripting) |
 | `setup [--dry]` | the setup wizard, full screen: harnesses, home repo, crew, a tutorial in a sandbox (scripted agents, 0 tokens; your threads, agents and settings stay untouched), next steps. `--dry`: every screen, 0 writes |
 | `side-jobs [--check]` | who runs each [side job](/docs/concepts/models/#side-jobs); `--check`: 1 small call per job in the current dir, exit 1 on a fail |
+| `density [--check] [path…]` | the [density check](/docs/dx/code-quality/#density) on whole files: git's files below the paths (default: the current dir), every line counts. Fixes the blank lines; `--check`: lists them, exit 1 on a find |
 | `account [list \| add … \| remove …]` | the [subscription accounts](/docs/concepts/agents/#subscription-accounts): `list` (each with its login and agents); `add <claude\|codex> <name>`: a browser sign-in (claude: piped stdin: a token of `claude setup-token`); `remove`: its login and dir gone. The agent form runs `add` on its own after a save |
 | `linear-key` | read a Linear API key from stdin into the keychain, see [issue trackers](/docs/guides/issue-trackers/) |
 | `login-token <harness> [--remove]` | the sign-in of a harness whose login the sandbox hides (`claude`: `claude setup-token`, the token into the keychain; `cursor`: a sign-in into its file); piped stdin: the token from it; `--remove`: the stored token gone. codehead's start runs it on its own when due, see [Agents → Sandbox](/docs/concepts/agents/#sandbox) |

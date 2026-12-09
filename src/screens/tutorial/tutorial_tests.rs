@@ -269,7 +269,7 @@ fn the_longest_page_fits_the_smallest_window() {
 
     assert!(
         text.iter()
-            .any(|line| line.contains("more: codehead.sh/docs/concepts/flows/")),
+            .any(|line| line.contains("more: codehead.sh/docs/dx/flows/")),
         "{}",
         text.join("\n")
     );

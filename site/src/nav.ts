@@ -19,12 +19,18 @@ export const nav: { label: string; items: { slug: string; label: string }[] }[] 
       { slug: 'concepts/agents', label: 'Agents' },
       { slug: 'concepts/messaging', label: 'Agents together' },
       { slug: 'concepts/thread-view', label: 'Thread view' },
-      { slug: 'concepts/review', label: 'Review' },
-      { slug: 'concepts/merge', label: 'Merge' },
       { slug: 'concepts/models', label: 'Models' },
-      { slug: 'concepts/shortcuts', label: 'Shortcuts' },
-      { slug: 'concepts/flows', label: 'Flows' },
-      { slug: 'concepts/notes', label: 'Notes and aliases' },
+    ],
+  },
+  {
+    label: 'Developer experience',
+    items: [
+      { slug: 'dx/code-quality', label: 'Code quality' },
+      { slug: 'dx/flows', label: 'Flows' },
+      { slug: 'dx/review', label: 'Review and checks' },
+      { slug: 'dx/merge', label: 'Merge' },
+      { slug: 'dx/shortcuts', label: 'Shortcuts' },
+      { slug: 'dx/notes', label: 'Notes and aliases' },
     ],
   },
   {

@@ -15,7 +15,7 @@ actions of the thing in focus, each with its letter.
 | a path (`src/`, `~/x/`) | a dropdown of that folder's entries; names with spaces get quoted |
 | `@` | agents to add to the thread |
 | `>` | commands: `>sub <task>` starts a sub-thread, `> flow` picks a flow, `> undo` puts the files back as before the agents' last turn |
-| `#` | your [shortcuts](/docs/concepts/shortcuts/): saved prompt text |
+| `#` | your [shortcuts](/docs/dx/shortcuts/): saved prompt text |
 | `!` | shell mode: `enter` runs the command, the thread shows its output |
 | `ctrl+v` | paste a clipboard image |
 | `ctrl+p` | the menu, from every field: threads, quick commands, merge, search |
@@ -49,7 +49,7 @@ actions of the thing in focus, each with its letter.
 
 ## Merge view
 
-[Merge](/docs/concepts/merge/): the pull requests of a thread, or all of your account on the start screen.
+[Merge](/docs/dx/merge/): the pull requests of a thread, or all of your account on the start screen.
 
 | Key | What it does |
 | --- | --- |

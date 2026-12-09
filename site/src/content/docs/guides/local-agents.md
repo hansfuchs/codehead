@@ -157,7 +157,7 @@ stdout; Ollama: `journalctl -u ollama` or its `serve` output.
 ## Limits
 
 - Small local models are weaker than frontier models: more wrong turns, weaker reviews. Read the
-  diff in the [changes view](/docs/concepts/review/) like any agent's.
+  diff in the [changes view](/docs/dx/review/) like any agent's.
 - OpenCode reports 0 $ for a local model: the tokens box counts tokens only.
 - Goose and Oh My Pi keep their own provider config: set the server there, then
   `harness = "goose"` or `"omp"` and the model id as the harness lists it.

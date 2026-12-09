@@ -19,6 +19,8 @@ models = "fable,opus,sonnet,haiku"    # $CODEHEAD_MODELS
 messages = "bubbles"                  # $CODEHEAD_MESSAGES
 thoughts = "hidden"                   # $CODEHEAD_THOUGHTS
 edits = "diff"                       # $CODEHEAD_EDITS
+lean_code = "full"                   # $CODEHEAD_LEAN_CODE
+density = "fix"                      # $CODEHEAD_DENSITY
 classify = ""                         # $CODEHEAD_CLASSIFY (empty: the default agent's harness)
 review = ""                           # $CODEHEAD_REVIEW
 commit = ""                           # $CODEHEAD_COMMIT
@@ -62,6 +64,8 @@ output = 10.0
 | `messages` | `bubbles` | Thread view messages: `bubbles` (boxes, your messages on the right) or `lines` (name badge, a bar in the agent's color) |
 | `thoughts` | `hidden` | Agent thoughts in the thread view: `hidden`, `folded` (a click opens them) or `open` |
 | `edits` | `diff` | What an agent gets told, before its next turn, of edits in its worktree it did not make: `off`, `files` (files and line ranges) or `diff` (also your diff, max. 150 lines) |
+| `lean_code` | `full` | Code rules in the system prompt, new sessions only: `off`, `lite`, `full` or `ultra`. See [code quality](/docs/dx/code-quality/#lean-code) |
+| `density` | `fix` | Blank lines between the steps of an agent's added code, a guard directly under its variable: `off`, `note` (the agent gets the places) or `fix` (codehead changes the blank lines after the turn). See [code quality](/docs/dx/code-quality/#density) |
 | `classify` | the default agent's harness | Side job: changes view tabs and order. Sorts the changed files into critical / high / medium / low and groups them (1 call per set of paths, in the background; cached in `threads/<id>/rank.json`), `off`: path rules only. Values of every side job: [models](/docs/concepts/models/#side-jobs) |
 | `review` | the default agent's harness | Side job: changes view `V` reviews the branch diff (read-only tools on a harness) and returns findings (file, line, severity, title, body), kept in `threads/<id>/findings.json`; `off`: 0 reviews |
 | `commit` | the default agent's harness | Side job: commit message drafts of `> ship` and the changes view |
@@ -84,7 +88,7 @@ output = 10.0
 | `[keys] command` | `>` | the char that opens the command dropdown in a prompt: 1 symbol |
 | `[colors] scheme` | `ember` | color preset: `ember` (dark brown, burnt orange accent), `lavender` (violet grays, pastel lavender accent), `coral` (cool grays, coral accent) or `amber` (warm paper, amber accent) |
 | `[colors] <name>` | the scheme's | `#RRGGBB` for 1 slot (base16 / catppuccin model): `base`, `surface0`-`surface2`, `overlay0`, `subtext0`, `text`, `accent`, `on_accent`, `red`, `peach`, `yellow`, `green`, `teal`, `sky`, `mauve`. Old names still work: `panel` → `surface0`, `hover` → `surface1`, `muted` → `subtext0`, `line` → `overlay0`, `ok` → `green`, `danger` → `red`, `warn` → `yellow` |
-| `[aliases]` | none | short names for directories, see [aliases](/docs/concepts/notes/#path-aliases) |
+| `[aliases]` | none | short names for directories, see [aliases](/docs/dx/notes/#path-aliases) |
 | `[prices."<model>"]` | none | $ per 1M tokens of a model: `input`, `output` (required), `cached`, `cache_write` (default: `input`). Prices the turns of harnesses that report 0 $: Codex always, ACP agents unless their `usage_update` carries a USD cost. The model name as the harness reports it; `provider/model` also finds `model`. 0 entry: the turn costs 0 $. codehead ships 0 prices. Read when an agent's session starts; the settings tab leaves the table as it is |
 
 Agents have their own files: see [agents](/docs/concepts/agents/).

@@ -110,7 +110,7 @@ fn quest_flow() -> Quest {
             "home repo: 1 git repo for crew, notes, settings and repos, on every device.",
             "notes: the new tab attaches them. ask your agents to write them: 0 fixed format.",
         ],
-        doc: "concepts/flows/",
+        doc: "dx/flows/",
         advanced: true,
     }
 }

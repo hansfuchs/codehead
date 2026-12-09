@@ -30,7 +30,7 @@ Claude Code, Codex and the others stay the agents; codehead runs them. A multipl
 several at once. codehead also runs your checks after each turn
 that changed files, runs your benchmarks when a change touches their `paths` and before ship, keeps the results per thread, sorts the diff for reading, tracks what you
 read, and asks before a push when something is open. It runs the agents in a sandbox and keeps
-each thread as plain files on disk. See [review](/docs/concepts/review/).
+each thread as plain files on disk. See [review](/docs/dx/review/).
 
 ## Is it OK to run my Claude or Codex subscription this way?
 
