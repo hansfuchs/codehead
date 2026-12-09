@@ -300,7 +300,7 @@ impl View {
         true
     }
 
-    /// A key while the thread list has the keys: esc gives them back, the list's keys filter,
+    /// A key while the thread list has the keys: esc clears the picks, else gives the keys back, the list's keys filter,
     /// move, open. Other keys: the view's.
     pub(super) fn key_sidebar(&mut self, key: KeyEvent) -> Option<bool> {
         if !self.sidebar.keys || self.menu.is_some() {
@@ -309,7 +309,8 @@ impl View {
 
         let list = self.sidebar.list.as_mut()?;
 
-        if key.code == KeyCode::Esc && !list.modal() {
+        // esc: the picks off first, then the keys back
+        if key.code == KeyCode::Esc && !list.modal() && list.sel.is_empty() {
             self.sidebar.keys = false;
             return Some(false);
         }

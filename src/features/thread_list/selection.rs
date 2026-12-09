@@ -47,9 +47,9 @@ impl ThreadList {
     pub(crate) fn current(&self) -> Option<&Card> {
         self.visible().get(self.cursor).map(|&i| &self.cards[i])
     }
-    /// The targets of an action: the selection (manage), else the card under the cursor.
+    /// The targets of an action: the selection, else the card under the cursor.
     pub(super) fn targets(&self) -> Vec<Card> {
-        if self.mode == Mode::Manage && !self.sel.is_empty() {
+        if !self.sel.is_empty() {
             return self
                 .visible()
                 .into_iter()

@@ -139,3 +139,35 @@ fn a_selection_takes_the_mark_on_each_open_thread() {
         let _ = store::delete(id);
     }
 }
+
+/// The sidebar and the menu: space on an empty filter picks, ctrl+. runs an action on the picks;
+/// a query keeps its spaces.
+#[test]
+fn the_switcher_picks_several_threads_with_space() {
+    let cards = vec![
+        stored("first one", Land::Unmerged),
+        stored("second one", Land::Unmerged),
+    ];
+    let ids: Vec<String> = cards.iter().map(|card| card.id.clone()).collect();
+    let mut list = list_of(Mode::Switch, cards);
+
+    press(&mut list, KeyCode::Char(' '), KeyModifiers::NONE);
+    press(&mut list, KeyCode::Char(' '), KeyModifiers::NONE);
+    press(&mut list, KeyCode::Char('.'), KeyModifiers::CONTROL);
+    press(&mut list, KeyCode::Char('s'), KeyModifiers::NONE);
+
+    assert_eq!(mark_in_store(&ids[0]), Some(MarkState::Shipped));
+    assert_eq!(mark_in_store(&ids[1]), Some(MarkState::Shipped));
+    assert!(list.sel.is_empty(), "the action clears the picks");
+
+    for code in [KeyCode::Char('o'), KeyCode::Char(' '), KeyCode::Char('o')] {
+        press(&mut list, code, KeyModifiers::NONE);
+    }
+
+    assert_eq!(list.query(), "o o", "a query types its space");
+    assert!(list.sel.is_empty());
+
+    for id in &ids {
+        let _ = store::delete(id);
+    }
+}

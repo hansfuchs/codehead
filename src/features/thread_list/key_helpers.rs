@@ -104,10 +104,12 @@ fn list_key_thread_list(state: &mut ThreadList, key: KeyEvent) -> Out {
         _ if crate::ui::context_menu::is_key(&key) => {
             open_actions(state);
         }
-        _ if state.mode == Mode::Switch => state.type_filter(key),
-        KeyCode::Char(' ') => {
+        // switch: space on an empty filter picks (a query with a space still types it)
+        KeyCode::Char(' ') if state.mode == Mode::Manage || state.filter.text().is_empty() => {
             toggle_selected(count, state);
         }
+        KeyCode::Esc if state.filter.text().is_empty() && !state.sel.is_empty() => state.sel.clear(),
+        _ if state.mode == Mode::Switch => state.type_filter(key),
         KeyCode::Char('a') if !ctrl => return state.run(Act::Archive),
         KeyCode::Char('u') if !ctrl => return state.run(Act::Unarchive),
         KeyCode::Char('o') if !ctrl => return state.run(Act::MarkOpen),
@@ -119,7 +121,6 @@ fn list_key_thread_list(state: &mut ThreadList, key: KeyEvent) -> Out {
             state.filter.set_text("");
             state.cursor = 0;
         }
-        KeyCode::Esc if !state.sel.is_empty() => state.sel.clear(),
         _ => return Out::Pass,
     }
 

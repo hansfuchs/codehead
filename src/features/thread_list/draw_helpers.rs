@@ -61,7 +61,8 @@ impl ThreadList {
                 age: true,
                 tags,
                 inset: if context.flush { 1 } else { 2 },
-                mark: (context.mode == Mode::Manage).then(|| context.selected.contains(&card.id)),
+                mark: (context.mode == Mode::Manage || !context.selected.is_empty())
+                    .then(|| context.selected.contains(&card.id)),
             },
             context.tick,
         );

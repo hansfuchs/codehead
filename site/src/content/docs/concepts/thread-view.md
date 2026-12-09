@@ -13,8 +13,9 @@ The thread view has these parts, top to bottom:
 
 - **Threads** (the sidebar, on wide screens): a row per open thread (1 empty row between 2 threads): title, a wave while
   agents work, `●` unread; the row of the thread in view is on the accent. `shift+tab` from the prompt (or `tab`
-  around the regions, or a click) gives the list the keys: `↑` `↓` pick, `enter` or a click switches, `tab` or
-  `esc` gives the keys back to the prompt.
+  around the regions, or a click) gives the list the keys: `↑` `↓` move, `enter` or a click switches, `space`
+  (empty filter) selects several threads, `ctrl+.` runs an action on them (archive, mark shipped, …), `esc` clears
+  the selection. `tab` or `esc` gives the keys back to the prompt.
 - **Stream**: every message, tool run and question of the thread. Agent text streams in as
   the harness writes it (Claude Code's partial messages, ACP chunks). It renders
   Markdown (tables too) with syntax colors in code blocks. Links open on a click. Scrolled

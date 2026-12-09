@@ -44,6 +44,7 @@ fn hints_thread_list(state: &ThreadList) -> Vec<(&'static str, &'static str)> {
             ("type", "filter"),
             ("←→", "repo"),
             ("↑↓", "move"),
+            ("space", "select"),
             ("enter", "open"),
             ("ctrl+.", "actions"),
         ],
