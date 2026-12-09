@@ -902,3 +902,39 @@ em.serif {
   letter-spacing: -0.01em;
   color: var(--accent);
 }
+
+/* docs home: the TUI still, then the link groups */
+.prose .shot {
+  margin: 0 0 40px;
+  border: 1px solid var(--line);
+}
+.prose .shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.prose .hub {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 32px;
+  margin-bottom: 48px;
+}
+.prose .hub h2 {
+  margin: 0 0 8px;
+  color: var(--soft);
+}
+.prose .hub a {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-faint);
+  color: var(--ink);
+  text-decoration: none;
+}
+.prose .hub a span {
+  color: var(--soft);
+  font-size: 13px;
+  text-align: right;
+}
+
