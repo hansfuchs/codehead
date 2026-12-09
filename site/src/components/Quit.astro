@@ -4,10 +4,6 @@
  * stack: the 2nd lands 0.16 s after the 1st. codehead is a clip of 3 s with the agent at work
  * (`loop:` in scripts/demo/recordings/core.md); the page's `video[data-clip]` watcher plays it.
  * Reduced motion: the clip's poster with both presses. */
-interface Props {
-  label?: string;
-}
-const { label = 'your terminal' } = Astro.props;
 ---
 
 <figure class="quit tbox">
@@ -21,5 +17,4 @@ const { label = 'your terminal' } = Astro.props;
       <p class="quit-keys again"><kbd>ctrl</kbd><kbd>c</kbd></p>
     </div>
   </div>
-  <figcaption class="tbox-name">{label}</figcaption>
 </figure>

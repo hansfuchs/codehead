@@ -36,7 +36,7 @@ const views = [
     width: 1139,
     height: 931,
     alt: 'the changes view of a thread: the changed files in groups by risk, the diff of 3 files and a comment on a line',
-    cloud: 'review-1',
+    cloud: 'nebula-4',
   },
   {
     name: 'All your pull requests',
@@ -45,7 +45,7 @@ const views = [
     width: 1920,
     height: 1080,
     alt: 'the merge tab: the list of pull requests with its filters, and 1 pull request with its merge box, checks and comments',
-    cloud: 'merge-1',
+    cloud: 'nebula-7',
   },
 ];
 
@@ -59,7 +59,7 @@ const chat: { icon: string; name: string; body: string; keys: Keys; clip: string
     body: 'A question opens in the stream with its options. Pick with 1 key.',
     keys: [['1-9', 'pick'], ['enter', 'answer']],
     clip: 'chat-ask',
-    cloud: 'merge-1',
+    cloud: 'nebula-6',
     alt: 'DMON thinks, asks which partition key to use for webhook_attempts, the owner picks created_at monthly, DMON goes on',
   },
   {
@@ -68,7 +68,7 @@ const chat: { icon: string; name: string; body: string; keys: Keys; clip: string
     body: '<code>@name</code> → replace puts an agent on another harness in its place.',
     keys: [['@', 'agents'], ['← →', 'add / replace']],
     clip: 'chat-handoff',
-    cloud: 'review-1',
+    cloud: 'nebula-8',
     alt: 'EVA hits its Claude Code usage limit; the owner sends @ENOCH, on OpenCode, to replace EVA, and ENOCH writes the backfill',
   },
   {
@@ -77,17 +77,16 @@ const chat: { icon: string; name: string; body: string; keys: Keys; clip: string
     body: 'Named agents on different harnesses share a thread and message each other.',
     keys: [['@', 'another agent'], ['esc', 'interrupt']],
     clip: 'chat-crew',
-    cloud: 'checks-2',
+    cloud: 'nebula-5',
     alt: 'HAL checks the fix EVA made, sends @EVA review done, and EVA pushes the branch',
   },
 ];
 
 /** The checks in 2 steps, 1 scenario: who acts, 1 sentence, the text codehead shows (example values). */
-const steps: { name: string; body: string; box: string; term: string }[] = [
+const steps: { name: string; body: string; term: string }[] = [
   {
     name: 'you name the commands',
     body: '1 command per check, in a file that git tracks.',
-    box: '.codehead/checks.toml',
     term: `<span class="a">[checks]</span>
 test   = <span class="s">"cargo test --locked"</span>
 lint   = <span class="s">"cargo clippy -- -D warnings"</span>
@@ -97,7 +96,6 @@ format = <span class="s">"cargo fmt --check"</span>`,
   {
     name: 'codehead runs them',
     body: 'After each agent turn that changed files. The exit code counts, the agent’s report does not.',
-    box: 'ledger',
     term: `tests    <span class="s">✓</span> 412 (+3)
 lint     <span class="s">✓</span>
 format   <span class="s">✓</span>
@@ -180,7 +178,7 @@ const jsonld = {
         <h1>Keep your <em class="serif">head</em><br />in the <em class="serif">code.</em></h1>
         <p class="lead">{pitch}</p>
         <Install id="install-cmd" />
-        <p class="hints hero-hints"><span>linux, macos</span><span>sandboxed by default</span><span>0 telemetry</span><span>apache-2.0</span></p>
+        <p class="hints"><span>linux, macos</span><span>sandboxed by default</span><span>0 telemetry</span><span>apache-2.0</span></p>
       </div>
       <figure class="card">
         <video class="hero-eva" src="/hero/eva.mp4" autoplay muted loop playsinline aria-hidden="true"></video>
@@ -207,12 +205,11 @@ const jsonld = {
       </header>
       <ol class="steps">
         {
-          steps.map(({ name, body, box, term }, at) => (
+          steps.map(({ name, body, term }, at) => (
             <li>
-              <div class="stage" style={`--cloud:url(/stages/checks-${at + 1}.webp)`}>
+              <div class="stage" style={`--cloud:url(/stages/nebula-${[1, 9, 10][at]}.webp)`}>
                 <figure class="tbox">
                   <pre class="term" set:html={term} />
-                  <figcaption class="tbox-name">{box}</figcaption>
                 </figure>
               </div>
               <div class="step-text">
@@ -267,7 +264,7 @@ const jsonld = {
       <div class="sec-text"><p class="hints"><span><a href="/docs/faq/">more answers →</a></span></p></div>
     </section>
 
-    <section class="cta" aria-labelledby="install">
+    <section class="cta" id="install" aria-labelledby="install-title">
       <Closer />
     </section>
   </main>
@@ -332,8 +329,9 @@ const jsonld = {
   </script>
 
   <script is:inline>
+    // the whole install box copies, not only its button
     document.querySelectorAll('[data-copy]').forEach((b) =>
-      b.addEventListener('click', async () => {
+      (b.closest('.install-row') ?? b).addEventListener('click', async () => {
         try {
           await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);
           b.textContent = 'copied';

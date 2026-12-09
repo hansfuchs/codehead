@@ -71,7 +71,6 @@
   padding: 8px 2ch;
   border: 1px solid var(--accent);
   background: var(--paper);
-  box-shadow: 4px 4px 0 var(--accent);
   color: var(--ink);
   font-size: clamp(16px, 2vw, 24px);
 }
@@ -89,7 +88,6 @@
   }
   .quit-keys kbd {
     padding: 3px 1ch;
-    box-shadow: 2px 2px 0 var(--accent);
     font-size: 12px;
   }
 }

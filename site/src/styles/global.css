@@ -640,7 +640,7 @@ kbd {
   overflow-x: auto;
   background: var(--code-bg);
   color: var(--ink);
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.45;
   white-space: pre;
 }
@@ -811,7 +811,6 @@ h4,
   font-size: 16px;
 }
 .term {
-  font-size: 16px;
   line-height: 1.5;
 }
 :not(pre) > code {

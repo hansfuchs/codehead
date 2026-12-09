@@ -143,7 +143,8 @@ codex app-server
 
   <script is:inline>
     document.querySelectorAll('[data-copy]').forEach((button) => {
-      button.addEventListener('click', async () => {
+      // the whole install box copies, not only its button
+      (button.closest('.install-row') ?? button).addEventListener('click', async () => {
         const text = document.getElementById(button.dataset.copy)?.textContent ?? '';
 
         try {

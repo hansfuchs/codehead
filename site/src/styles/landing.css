@@ -19,7 +19,8 @@
 .tui > section {
   /* sparse: 1 section per screen, the frames hold the density */
   margin-top: clamp(152px, 22vh, 240px);
-  scroll-margin-top: 72px;
+  /* the sticky header: 12px padding + 68px frame */
+  scroll-margin-top: 80px;
 }
 .tui > section.hero {
   margin-top: 0;
@@ -218,7 +219,7 @@ crew-strip .strip-line {
   content: none;
 }
 
-/* ---------- box: its label is a tab above it (name left, time right) ---------- */
+/* ---------- box: its label (core page) is a tab above it ---------- */
 .tbox {
   position: relative;
   margin: 0;
@@ -227,8 +228,7 @@ crew-strip .strip-line {
   outline-offset: -1px;
   background: var(--paper);
 }
-.tbox-name,
-.tbox-time {
+.tbox-name {
   position: absolute;
   bottom: 100%;
   padding: 4px 1ch 3px;
@@ -241,9 +241,6 @@ crew-strip .strip-line {
 .tbox-name {
   left: 0;
 }
-.tbox-time {
-  right: 0;
-}
 .tbox .term {
   margin: 0;
   padding: 20px 2ch 24px;
@@ -251,7 +248,6 @@ crew-strip .strip-line {
   border: 0;
   background: none;
   font-family: var(--mono);
-  font-size: 14px;
   line-height: 1.6;
 }
 .term .s {
@@ -303,9 +299,6 @@ crew-strip .strip-line {
   line-height: 1.02;
   letter-spacing: -0.04em;
 }
-.hero.top .install-row .term {
-  font-size: 14px;
-}
 .hero.top .lead {
   max-width: 44ch;
   font-size: 16px;
@@ -329,8 +322,8 @@ crew-strip .strip-line {
   font-weight: 400;
 }
 /* the facts under the install row: small, soft, 1 line */
-.hero-hints {
-  margin-top: 14px;
+.install-row + .hints {
+  margin-top: 16px;
   font-size: 12.5px;
 }
 .hero.top .card {
@@ -385,7 +378,6 @@ crew-strip .strip-line {
   border: 0;
   background: none;
   font-family: var(--mono);
-  font-size: 15px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -402,6 +394,10 @@ crew-strip .strip-line {
   text-transform: none;
   cursor: pointer;
 }
+.install-row {
+  cursor: pointer;
+}
+.install-row:hover .copy-cmd,
 .copy-cmd:hover {
   background: var(--accent);
   color: var(--paper);
@@ -567,14 +563,13 @@ ascii-monolith .monolith-keys {
   overflow: hidden;
   border: 1px solid var(--line);
 }
-/* the painting at 80 %, on a layer of its own: the box on the stage keeps its full color */
+/* the painting on a layer of its own: the box on the stage keeps its full color */
 .stage::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
   background: var(--raise) var(--cloud) center / cover;
-  opacity: 0.8;
 }
 
 /* ---------- 1 box per step: a view's whole frame on a stage, its text pane (components/Views.astro) ---------- */
@@ -738,7 +733,6 @@ ascii-monolith .monolith-keys {
 }
 .steps .term {
   padding: 18px 1.5ch 22px;
-  font-size: 13px;
 }
 .step-text {
   padding: 24px 28px 28px;
@@ -822,26 +816,43 @@ ascii-monolith .monolith-keys {
   color: var(--soft);
 }
 
-/* ---------- the final call: the prompt, then what the installer prints, on a painting ---------- */
+/* ---------- the final call: the prompt, then the setup wizard, on a painting ---------- */
 .closer {
+  --top: clamp(56px, 9vw, 128px);
+  --rise: clamp(48px, 7vw, 88px);
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding: clamp(56px, 9vw, 128px) var(--gutter) 0;
+  padding: var(--top) var(--gutter) 0;
   border: 1px solid var(--line);
   text-align: center;
 }
+.closer-text {
+  position: relative;
+}
 
-/* the painting fades into the paper toward the text */
+/* the painting fills the section */
 .closer::before {
   content: '';
   position: absolute;
-  inset: auto 0 0;
+  inset: 0;
   z-index: -1;
-  height: calc(300px + clamp(48px, 7vw, 88px));
   background: var(--cloud) center bottom / cover;
-  opacity: 0.7;
-  mask-image: linear-gradient(to bottom, transparent 20%, #000 80%);
+}
+
+/* a paper circle hides the painting behind the text: its center above the section, its 64px
+ * fade ends just above the screenshot */
+.closer-text::before {
+  content: '';
+  position: absolute;
+  bottom: calc(-0.5 * var(--rise) - 48px);
+  left: 50%;
+  z-index: -1;
+  width: 4000px;
+  aspect-ratio: 1;
+  translate: -50% 0;
+  background: var(--paper) var(--grain);
+  mask-image: radial-gradient(circle closest-side, #000 calc(100% - 64px), transparent);
 }
 /* the hero heading's size */
 .closer h2 {
@@ -865,23 +876,23 @@ ascii-monolith .monolith-keys {
 }
 .closer .hints {
   justify-content: center;
-  margin-top: 16px;
 }
 .closer-rise {
   width: min(100%, 72ch);
-  margin: clamp(48px, 7vw, 88px) auto 0;
+  margin: var(--rise) auto 0;
   border-bottom: 0;
   background: var(--paper);
   text-align: left;
 }
-.closer-rise .term {
-  padding: 28px 3ch 36px;
+.closer-rise img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 .caret {
   display: inline-block;
   width: 1ch;
   height: 1.1em;
-  margin-left: 1ch;
   background: var(--accent);
   vertical-align: text-bottom;
   animation: caret-blink 1.1s steps(1) infinite;
@@ -892,29 +903,9 @@ ascii-monolith .monolith-keys {
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .typed .line {
-    opacity: 0;
-  }
-  .typed.play .line {
-    animation: line-show 0.01s linear forwards;
-    animation-delay: calc(var(--at) * 0.4s + 0.3s);
-  }
-}
-@keyframes line-show {
-  to {
-    opacity: 1;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .caret {
     animation: none;
-  }
-}
-@media (max-width: 734px) {
-  .closer-rise .term {
-    padding: 22px 2ch 28px;
-    font-size: 12px;
   }
 }
 
@@ -1033,8 +1024,7 @@ ascii-monolith .monolith-keys {
     padding: 18px 1ch 22px;
     font-size: 12px;
   }
-  .tbox-name,
-  .tbox-time {
+  .tbox-name {
     font-size: 12px;
   }
 

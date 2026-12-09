@@ -1,39 +1,21 @@
 ---
-/** The final call: a display heading, 1 sentence and the install prompt, centered. What the
- * installer prints rises from the section's foot on a dithered painting, line by line when the
- * section comes into view. Without JS and with reduced motion: every line shows. */
+/** The final call: a display heading, 1 sentence and the install prompt, centered. A dithered
+ * painting fills the section; a paper circle over it keeps the text clear and leaves the setup
+ * wizard's crew screen on the painting. */
 import Install from './Install.astro';
 
 const repo = 'https://github.com/hansfuchs/codehead';
-const printed = [
-  '<span class="a">[ok]</span> sha256 matches',
-  '<span class="a">[ok]</span> codehead 0.3.406 -> ~/.local/bin/codehead',
-  '<span class="a">[ok]</span> bwrap: bubblewrap 0.11.0',
-  '<span class="d">Optional tools (codehead runs without them):</span>',
-  '<span class="d">  gh           found</span>',
-  '<span class="d">  hyperfine    missing   the benches show -</span>',
-  '<span class="d">$</span> codehead<i class="caret"></i>',
-];
 ---
 
-<div class="closer" style="--cloud:url(/stages/checks-1.webp)">
+<div class="closer" style="--cloud:url(/stages/nebula-3.webp)">
   <div class="closer-text">
     <p class="status"><i aria-hidden="true">●</i> install</p>
-    <h2 id="install">Let agents take the typing,<br /><em class="serif">not the thinking</em></h2>
+    <h2 id="install-title">Let agents take the typing,<br /><em class="serif">not the thinking</em></h2>
     <p class="closer-lead">Agents write the code. codehead keeps the part that needs you in front of you: their questions, the risky part of the diff and the decision to ship.</p>
     <Install id="install-cmd-cta" />
     <p class="hints"><span>needs git + 1 agent CLI</span><span><a href="/docs/quick-start/">quick start →</a></span><span><a href={repo}>github →</a></span><span>0 telemetry</span><span>apache-2.0</span></p>
   </div>
-  <figure class="closer-rise tbox typed">
-    <pre class="term" set:html={printed.map((line, at) => `<span class="line" style="--at:${at}">${line}</span>`).join('\n')} />
-    <figcaption class="tbox-time">what the installer prints</figcaption>
+  <figure class="closer-rise tbox">
+    <img src="/shots/setup-crew.webp" width="962" height="638" alt="codehead setup: pick a pair, NOVA the builder and VOLT the reviewer" loading="lazy" decoding="async" />
   </figure>
 </div>
-
-<script is:inline>
-  {
-    // the installer's lines start when their box comes into view
-    const seen = new IntersectionObserver((entries) => entries.forEach((entry) => entry.target.classList.toggle('play', entry.isIntersecting)), { threshold: 0.4 });
-    document.querySelectorAll('.typed').forEach((box) => seen.observe(box));
-  }
-</script>
