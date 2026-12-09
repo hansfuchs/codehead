@@ -129,6 +129,15 @@ fn count_picked(
     None
 }
 
+/// A temp index path, 1 per call: 2 repos (worktrees, tests) can share an oid, never the file.
+fn temp_index(prefix: &str) -> Result<std::path::PathBuf, String> {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+    let sequence = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+
+    crate::engine::host_temp(&format!("{prefix}-{}-{sequence}", std::process::id()))
+}
+
 /// The git dir's INDEX copied to TMP: 0 link followed (the agent writes the git dir).
 fn copy_index(index: &Path, tmp: &Path) -> Result<(), String> {
     let (Some(git_dir), Some(name)) = (index.parent(), index.file_name().and_then(|name| name.to_str())) else {
@@ -165,7 +174,7 @@ pub(crate) fn move_head(dir: &Path, old: &str, new: &str, thread: &str, done: &m
     let lock = index.with_extension("lock");
 
     // the merge's index: codehead's own temp file, never 1 in the git dir the agent writes
-    let tmp = crate::engine::host_temp(&format!("uncommit-index-{}-{}", std::process::id(), short(new)))?;
+    let tmp = temp_index("uncommit-index")?;
 
     // host file: create_new: a planted link fails, never written through; the new index goes
     // into this fd, never by the lock's path
@@ -262,7 +271,7 @@ pub(crate) fn replay(
     }
 
     // a temp index: the merged tree, each conflicted path as CUR has it
-    let idx = crate::engine::host_temp(&format!("uncommit-{}-{}", std::process::id(), short(commit)))?;
+    let idx = temp_index("uncommit")?;
     let env = [("GIT_INDEX_FILE", idx.to_string_lossy().into_owned())];
     let result = (|| {
         run(dir, &["read-tree", &tree], &env, None).map_err(|error| error.2)?;
