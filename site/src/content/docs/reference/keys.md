@@ -17,17 +17,16 @@ Rules on every screen:
   of the thing in focus (the context menu), `ctrl+p` the menu, `e` the IDE / editor at the thing,
   `d d` delete, `r` read again, `enter` act / edit.
 - `esc` goes 1 level back. It never saves. Edited text goes only on a 2nd `esc` within 2 s.
-- Outward or destructive keys ask first: a 2nd press (`d d`, `S S`, `ctrl+d ctrl+d`, `enter enter`)
-  or a yes / no box.
-- `ctrl+f` filters a list (the only key to a filter; in the chat: the search bar), `r` reads it again, `ctrl+d` puts a thing back to its default.
+- Outward or destructive keys ask first: a 2nd press (`d d`, `S S`, `enter enter`) or a yes / no box.
+- `ctrl+f` filters a list (the only key to a filter; in the chat: the search bar), `r` reads it again, `ctrl+d` puts a thing back to its default (1 press: `ctrl+z` undoes it).
+- `ctrl+k` belongs to the text fields (delete to the end of the row), never to a screen.
 - `q` never quits.
 
 ## Everywhere
 
 | Key | Action |
 | --- | --- |
-| `ctrl+p` | menu, from every field. It opens on **threads**, the switcher: the cursor on the previous thread (`ctrl+p` `enter` goes back to it), typing filters every repo, archived threads too. `ctrl+p` again: the next tab (quick, merge, search). **quick**: commands, each with its letter (`n` new thread, `h` home, `,` settings, `f` search; in a thread: `e` IDE, `x` interrupt, `y` yazi, `a` agents box, `s` search the chat, `o` tool calls, `t` thoughts, `c` tokens, per agent: its flow, remove, replace with). `tab` / `shift+tab`: tab bar → tab groups → list; `esc`: close |
-| `ctrl+k` | the menu on its **quick** tab: the commands, then the keys of the part of the screen that has the keys now (`keys: prompt`, `keys: view`). The list follows the cursor (`↑ n more` / `↓ n more`). Under the thread view's prompt: 3 keys only (`ctrl+p`, `ctrl+.`, `ctrl+f`); the others are here |
+| `ctrl+p` | menu, from every field. It opens on **threads**, the switcher: the cursor on the previous thread (`ctrl+p` `enter` goes back to it), typing filters every repo, archived threads too. `ctrl+p` again: the next tab (quick, merge, search). The quick tab lists the commands, then the keys of the part of the screen that has the keys now (`keys: prompt`, `keys: view`). **quick**: commands, each with its letter (`n` new thread, `h` home, `,` settings, `f` search; in a thread: `e` IDE, `i` interrupt, `y` yazi, `a` agents box, `s` search the chat, `o` tool calls, `t` thoughts, `c` tokens, per agent: its flow, remove, replace with). `tab` / `shift+tab`: tab bar → tab groups → list; `esc`: close |
 | `ctrl+n` | notifications, from everywhere: questions, blocked agents, flow gates, errors, usage limits, PR conflicts / failed checks / comments, `@owner` mentions, context ≥ 90 %, threads done, `system` (a missing tool: `enter` copies the command that fixes it) (`↑↓` move, `enter` jump to the event, `x` mark seen, `esc` close). The header shows the counts; a note goes once its event was on screen for 1 s |
 | `tab` / `shift+tab` | the next / previous region: the focus key. Start screen: the tabs row ↔ the tab's content (settings: its sub-tabs too; the merge tab: the list → the open PR → its prompt). Thread view: the prompt → the view → the source control panel → the repo tabs → an open question → the agents box. The menu: its tab bar → tab groups → list. A dropdown of the prompt and shell mode keep `tab` (it completes). `↑` `↓` walk the fields |
 | `ctrl+.` | the context menu: the actions of the thing in focus (a line, a comment, a file, a commit, a PR stop, an agent, a card, the prompt), each with its letter (the letter runs the row; the actions with 0 key of their own live only here); beside / above / below the thing, never over it (the panel's: right of the panel). `↑↓` `enter`, `1`-`9`, a row's key; an outward row: `enter enter`. `shift+F10` and the menu key: the same, in any terminal (`ctrl+.` needs the kitty keyboard protocol) |
@@ -35,14 +34,12 @@ Rules on every screen:
 | `ctrl+←` `ctrl+→`, `alt+←` `alt+→` | word jumps in a text field |
 | `esc` | 1 level back: never saves, never drops edits unasked (edited text: `esc` again within 2 s) |
 | `ctrl+z` / `ctrl+shift+z`, `ctrl+y` | undo / redo in any text field (`⌘z` / `⌘⇧z`) |
-| `ctrl+c` | the selection: copy; else 2× within 1 s: quit. It never clears a field |
-| `ctrl+m` | thread view: the prompt has the keys again, from every pane, box, filter, dropdown and the menu (kitty keyboard protocol; a legacy terminal sends `ctrl+m` as `enter`) |
+| `ctrl+c` | the selection: copy; else 2× within 1 s: quit (the only quit key; menu → quit codehead too). It never clears a field |
 
 ## Start screen
 
 | Key | Action |
 | --- | --- |
-| `esc esc` | quit (the task stays as a draft); menu → quit codehead too |
 | `ctrl+s` | new tab: save the task as a draft for later, start over |
 | `d d` | drafts dropdown: delete the draft |
 | `↑` `↓` | the fields: title, repo, where, opts, agents, notes, prompt (`↑` on the prompt's 1st row) |
@@ -53,12 +50,14 @@ Rules on every screen:
 | `enter` | the **repo** row: the repo picker (a repo not on disk gets cloned at the start) |
 | `←` `→` | threads tab: the previous / next repo (menu → filter by repo: the dropdown); on a chain's row: `→` unfolds its threads, `←` folds them; on the **project** row: the previous / next project |
 | `enter` | the **project** row of the new tab: a dropdown (type: filter, the brief beside it); `enter` pick, `tab` add 1 more (`auto`: the agents pick) |
-| `n` · `enter` · `x` · `d d` · `o` | projects tab: new · edit the brief · done / active · delete · open in the IDE ([Projects](/docs/concepts/projects/)) |
+| `n` · `enter` · `x` · `d d` · `e` | projects tab: new · edit the brief · done / active · delete · open in the IDE ([Projects](/docs/concepts/projects/)) |
+| `a` · `u` · `o` · `s` · `x` · `e` · `d` | threads tab: archive · unarchive · mark open · mark shipped · unmark · edit · delete (a yes / no box); `space` picks several, `enter` opens |
+| `backspace` | issue / notes picker: the issue off / the note out |
 | `ctrl+v` | paste a clipboard image |
 | `ctrl+s` / `ctrl+r` | settings: save / reload |
 | `esc` | settings: undo the field's edit (0 apply); agent form with edits: asks first |
 | `enter` on **+ add** (menu: add path alias) / `d d` | settings: add / remove an alias |
-| `ctrl+d`, click `↺` | settings: the field back to its default |
+| `ctrl+d`, click `↺` | settings: the field back to its default (`ctrl+z` undoes it) |
 | `ctrl+f` | settings → mcp servers, notes, threads, agents, flows: filter; settings → codehead: go to a field by its name (the focus moves as you type, `enter` stays, `esc` back). From 150 columns a field's help sits right of it |
 | `n` · `R` · `d d` | settings → shortcuts: new · rename · delete; `enter` edits the text, `ctrl+s` saves |
 
@@ -76,7 +75,7 @@ Rules on every screen:
 | `↑` `↓` | a question open: its choices; else sent messages (an empty prompt too: shell commands only in shell mode) |
 | a path (`src/`, `~/x/`, `/usr/`) | a dropdown of that dir's entries; a name with a space gets a `"` in front (a file: one after it too), the dropdown goes on inside the quote |
 | `#` | a dropdown of your [shortcuts](/docs/concepts/shortcuts/), a 2nd box with the text: `↑` `↓` preview it in place, `tab` / `enter` take the text; a `#name` left in the prompt expands on send |
-| `>sub <task>` | a [sub-thread](/docs/concepts/threads/#sub-threads) does the task (0 history, same checkout); the thread waits for its result. Sub-threads row: a click opens the box, `d` stops one |
+| `>sub <task>` | a [sub-thread](/docs/concepts/threads/#sub-threads) does the task (0 history, same checkout); the thread waits for its result. Sub-threads row: a click opens the box, `d d` stops one |
 | `1`-`9`, `space` | a question: pick (several: toggle); letters: the **Other** answer |
 | a new question | takes the keys only on an empty prompt after 1 s of 0 keys; else it waits for `tab` (the next region: the question; 0 typed key answers it by surprise). `tab` with an `@` / `#` / path dropdown open: completes there |
 | `←` `→` | a question with several parts: previous / next part |
@@ -86,13 +85,14 @@ Rules on every screen:
 | `ctrl+c` | the prompt's selection: copy; else twice within 1 s: quit (the prompt keeps its text) |
 | `ctrl+.` → `o` / `t` / `c` | open / close all tool runs · all thoughts (hidden: show them) · the tokens box |
 | `ctrl+.` → send / dismiss the new comments | prompt: new comments on the thread's issue, to the lead or away, see [issue trackers](/docs/guides/issue-trackers/#new-comments) |
-| `alt+r` | after a plan-limit offer: the offered agent on another harness takes over (⇄ replace), see [plan limits](/docs/concepts/models/#plan-limits) |
+| `ctrl+.` → `r` | after a plan-limit offer: the offered agent on another harness takes over (⇄ replace), see [plan limits](/docs/concepts/models/#plan-limits) |
+| `ctrl+.` → `i` | interrupt the running turns |
 | `ctrl+.` / menu → IDE on the worktree | the IDE (setting `editor`) on the thread's worktree: the window that has it open, else a new one (several repos: a picker) |
 | `pgup` `pgdn`, `shift+↑↓`, wheel | scroll the stream |
 | `F1`-`F4`, `alt+1`-`alt+4` | chat / changes / merge / files view (the view bar on the top row) |
 | `ctrl+.` → `\` | changes view: the chat on its right on / off (from 160 columns; on by default) |
 | `ctrl+f` | the search bar above the prompt: the chat's messages, notes, shell, tool calls; `enter` / `↑` the next older match, `↓` the next newer one (both wrap), `esc` closes. Another view: its filter |
-| `tab` → the agents box, a click on an agent | the agents box (above the prompt, or the sidebar) has the keys: `←` `→` an agent, its menu right above its name (a click on a row runs it, a click on the agent again or out of the menu closes it): `flow` (that agent's flow box), `remove` (`enter` twice), `replace with` (an agent off the thread takes over, its flow too); `1`-`3` pick a row, `esc` / `ctrl+m` back to the prompt |
+| `tab` → the agents box, a click on an agent | the agents box (above the prompt, or the sidebar) has the keys: `←` `→` an agent, its menu right above its name (a click on a row runs it, a click on the agent again or out of the menu closes it): `flow` (that agent's flow box), `remove` (`d d`, or `enter` twice), `replace with` (an agent off the thread takes over, its flow too); `1`-`3` pick a row, `esc` / `tab` back to the prompt |
 | agents box → flow, `> flow` | an agent's flow box: the steps (`s` skip, `j` jump, `c` change, `e` edit, `d d` remove); 0 flow: the flows to pick. `> flow`: the agent a message goes to |
 | a flow wait | a gate (approve or an outcome), a loop at its max (1 more round, move on): a question in the picker under the stream, after the agents' questions. It never takes the keys: write in the prompt, `ctrl+enter` sends it as a message (the wait stays); `tab` then `1`-`9` / `↑↓` `enter` answers, the prompt's text goes along as your note. An outcome back to a step needs that note; `reply` sends the prompt's text, the wait stays |
 | menu → yazi, files view `ctrl+.` → yazi | yazi (full screen) on the worktree; a picked file goes into the prompt as its path |
@@ -163,14 +163,15 @@ The old HEAD stays at `refs/codehead/uncommit/<thread>` (with a reflog: older un
 | `space` | select the line on / off, the cursor goes 1 down (lines apart are fine); `esc` clears |
 | click, drag | add the lines to the selection; `shift+click`: the lines from the last click |
 | right click, right drag | take the lines out of the selection; 2 right clicks: clear it |
-| `s` | stage only the selected lines (a part of each file: `git apply --cached`) |
+| `s` | stage: the selected lines (a part of each file: `git apply --cached`); 0 selection: on a box head the file, on a diff row its hunk (box head: `●` staged, `◐` a part) |
+| `u` | unstage: on a box head the file, on a diff row its hunk |
 | `z` | stash the selected lines (out of the worktree, into the panel's stash) |
 | `v` | reviewed on / off: on a hunk, that hunk (`✓` on its head; the cursor goes to the next hunk), once every hunk is: the file (it folds); on a box head, the whole file. A hunk that changes later loses its mark, the others keep theirs |
 | `←` / `→`, `enter` | fold / open, toggle the box |
 | `ctrl+f`, click | the filter: type, `enter` jumps to the 1st hit, `esc` clears |
 | `e` | edit in the IDE (setting `editor`): at the 1st selected line, else at the line under the cursor (a removed line: where it was); the window that has the worktree open, else a new one (VS Code family, Zed, JetBrains); `flow` (flow-control.dev): a running instance with the worktree as a project gets the file (`--connect`), else a new GUI window (`--gui`); `terminal`: full screen in codehead's terminal, back on quit |
 | `ctrl+.` → `w` | side by side / unified |
-| `ctrl+.` → `r` | read git again (it also does every 4 s) |
+| `r` | read git again (it also does every 4 s) |
 | `ctrl+.` → classify again | the classifier again (setting `classify`) |
 | `c` | comment on the selected lines (else the line under the cursor): a modal shows the lines per file (`alt+↑` `↓`, the wheel: scroll them), `⌘/ctrl+⏎` adds it to the batch, `esc` closes (typed text: `esc` again within 2 s) |
 | `enter`, click on a comment | a folded comment: unfold; else edit it in the modal (0 text: deleted) |
@@ -179,7 +180,6 @@ The old HEAD stays at `refs/codehead/uncommit/<thread>` (with a reflog: older un
 | `v` on a comment | resolved (it leaves the file view) |
 | `ctrl+.` → `C` | the comment (`ctrl+.` → every comment: all): 1 row (`+n lines`) / its whole text |
 | `ctrl+enter` (`⌘enter`, `alt+enter`) | send the open comments not sent yet as 1 message to the lead (`id [severity] file:line by author`: text each); they stay open until resolved |
-| `a` / `u` | stage / unstage: on a box head the file, on a diff row its hunk (box head: `●` staged, `◐` a part) |
 | `m` | the commit message (panel): `ctrl+g` drafts it from the staged diff (setting `rank` model), `⌘/ctrl+⏎` commits (the keys go back to the review: panel `ctrl+.` → `p` `p` pushes), `esc` leaves it |
 | `tab` → the repo tabs, `↑` on the 1st row | the repo tabs (several checkouts): `←→` a checkout |
 | `ctrl+.` → `t` | the chat above the prompt: fold / open |
@@ -315,7 +315,8 @@ or a comment have the accent color.
 | `j` / `k`, `↑` `↓`, `g` `G`, `pgup` `pgdn` | the previous / next stop. A stop taller than the view (a long comment, the description): `↑` `↓` scroll it by a row, `pgup` `pgdn` by 10 rows, then on to the next stop |
 | `←` `→` | along a row (the merge box, views, checks) |
 | `enter` | act on the stop: edit the title / the description, the status menu (a PR of another author: approve, request changes with a text), add a label, a comment; on the views row: into the view |
-| `enter enter` | remove a label · the agents update the branch · merge (when ready: auto-merge) · auto-merge off · status → close |
+| `d d` | remove the label under the cursor |
+| `enter enter` | the agents update the branch · merge (when ready: auto-merge) · auto-merge off · status → close |
 | `o` | open the stop on GitHub |
 | `[` `]` · `<` `>` | the previous / next PR of the list · the previous / next view (typed as text in a filter or a comment) |
 | `r` | read the PR again (the diff too) |

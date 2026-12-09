@@ -41,10 +41,10 @@ with an issue tracker (`.codehead/tracker.toml`): the issue row takes its place.
 | Key | Action |
 | --- | --- |
 | `n` | new project: a title field, a brief field (`tab` switches); `ctrl+s` makes the file |
-| `enter` / `e` | edit title and brief here (`ctrl+s` save, `esc` close) |
+| `enter` | edit title and brief here (`ctrl+s` save, `esc` close) |
 | `x` | done / active |
 | `d d` | delete the brief |
-| `o` | open the brief in the IDE (`editor` setting) |
+| `e` | open the brief in the IDE (`editor` setting) |
 | `r` | read the briefs again |
 
 Only you make projects. An agent never does.

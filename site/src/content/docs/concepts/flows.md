@@ -108,7 +108,7 @@ The last layer wins per name. `r` in the flows editor resets an edited built-in.
 
 ## The flows editor
 
-Settings (`F6`, alt+6) → the last sub-tab, **flows**. `←→` on the list: flows / steps. Every
+Settings (`F5`, `alt+5`) → the last sub-tab, **flows**. `←→` on the list: flows / steps. Every
 edit is saved at once.
 
 - flows: `n` new, `D` duplicate, `R` rename, `d d` delete, `m` user ↔ repo, `ctrl+f` filter,

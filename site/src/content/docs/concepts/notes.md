@@ -22,4 +22,4 @@ An alias is a short name for a directory:
 
 Aliases work as paths in the prompt: `project:platform/` lists the target directory. Prompts
 keep the short alias; sent messages expand it to the full path. Edit aliases on the
-**settings** tab (`ctrl+n` adds, `ctrl+d` removes).
+**settings** tab (`enter` on **+ add** adds, `d d` removes).

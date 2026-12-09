@@ -71,7 +71,7 @@ The view is a column of stops. `↑` `↓` move between them, `enter` acts on th
 | Stop | `enter` |
 | --- | --- |
 | title | edit it |
-| labels | add a label; `enter` twice on a label removes it |
+| labels | add a label; `d d` on a label removes it |
 | state | the menu: convert to draft, ready for review, close, reopen. A pull request of another author: approve, request changes with a text |
 | update | the agents update the branch: a merge of the base, conflicts resolved, 0 rebase, 0 force push (`enter` twice) |
 | merge | `enter` twice: merge with the method of the repo. Not ready yet: auto-merge. A repo with a merge queue: into the queue |

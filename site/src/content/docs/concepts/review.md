@@ -108,7 +108,7 @@ into the ledger and the PR body (`Shipped with an override by owner: …`).
 
 ## Staging and stashing lines
 
-- `s` stages only the selected lines; `a` / `u` stage or unstage a file or a hunk.
+- `s` stages the selected lines (0 selection: the file or hunk under the cursor); `u` unstages a file or a hunk.
 - `z` stashes the selected lines out of the worktree. The agent that wrote them names the
   entry; `↺` has the agent put them back at their place.
 - `m` opens the commit message: `ctrl+g` drafts it from the staged diff.

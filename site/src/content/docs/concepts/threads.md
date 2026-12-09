@@ -204,7 +204,7 @@ A side question should not fill the thread's history. `>sub <task>` hands it to 
 
 While a sub-thread runs, the thread waits: your messages to its agents are held, the
 sub-threads row above the subagents row shows each run (a click: its agents, its time, its
-last steps; `d` stops it). At its end, the sub-thread posts its result into the thread as 1
+last steps; `d d` stops it). At its end, the sub-thread posts its result into the thread as 1
 message, deletes itself and the held messages go out. A sub-thread gets 0 row of its own in the
 threads list.
 

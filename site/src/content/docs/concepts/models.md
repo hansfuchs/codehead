@@ -93,7 +93,7 @@ the models of its ACP adapter (`claude-agent-acp`) where it is installed, else t
 
 A plan window of an agent's harness at 100 % (the agent stopped on a usage limit, or its turn
 ended at 100 %): the thread view offers an agent on another harness with room left.
-`alt+r`: that agent takes over (as `@agent` → ⇄ replace: the old one leaves, the new one gets
+`ctrl+.` → `r`: that agent takes over (as `@agent` → ⇄ replace: the old one leaves, the new one gets
 its last messages). Else codehead resumes the agent when the window resets.
 
 ## Local models for agents

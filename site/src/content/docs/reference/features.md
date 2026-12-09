@@ -41,7 +41,7 @@ actions of the thing in focus, each with its letter.
 | `ctrl+enter` | send the open comments to the lead agent |
 | `ctrl+.` → `V` | the reviewer reads the diff; findings show under their line |
 | `B` | run the benchmarks base vs branch now |
-| `s`, `a` / `u` | stage the selected lines; stage or unstage a file or hunk |
+| `s` / `u` | stage the selected lines (0 selection: the file or hunk); unstage a file or hunk |
 | `z` | stash the selected lines out of the worktree |
 | `m`, then `ctrl+g` | the commit message, drafted from the staged diff |
 | `e` | open the line in your IDE |
@@ -56,7 +56,8 @@ actions of the thing in focus, each with its letter.
 | `F3`, `alt+3` | the merge view of the thread; on the start screen: the pull request list |
 | `←` `→` on a filter line | pick the space, scope, state, repo, author |
 | `enter` | act on the stop: edit the title, the state menu, add a label, reply to a comment |
-| `enter enter` | merge (not ready yet: auto-merge), remove a label, update the branch |
+| `enter enter` | merge (not ready yet: auto-merge), update the branch |
+| `d d` | remove the label under the cursor |
 | `→` on checks | show each CI run |
 | `<` `>` | comments, description, changes |
 | `[` `]` | the previous / next pull request |
