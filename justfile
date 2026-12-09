@@ -31,6 +31,10 @@ site:
 site-build:
     cd site && bun install --frozen-lockfile && bun run build
 
+# Link preview of every page (site/scripts/og.html) → site/public/og.png. CHROME: a Chromium binary.
+site-og:
+    "${CHROME:-chromium}" --headless --no-sandbox --disable-gpu --hide-scrollbars --allow-file-access-from-files --window-size=1200,630 --virtual-time-budget=3000 --screenshot="$PWD/site/public/og.png" "file://$PWD/site/scripts/og.html"
+
 # PNG of the site's glyph-dither 3D models (site/src/lib/glyph3d.ts), all or the ones named: just site-models laptop e2b > models.png
 site-models *models:
     node site/scripts/model-preview.ts {{models}}

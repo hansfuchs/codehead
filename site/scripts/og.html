@@ -1,0 +1,105 @@
+<!doctype html>
+<!-- Source of public/og.png (1200 x 630), the link preview of every page: `just site-og`.
+     The hero's look: logo, headline, the diff view (public/shots/review.webp) as a window. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @font-face {
+        font-family: 'Switzer';
+        src: url('../public/fonts/Switzer-Variable.woff2') format('woff2');
+        font-weight: 100 900;
+      }
+      @font-face {
+        font-family: 'Instrument Serif';
+        src: url('../public/fonts/InstrumentSerif-Italic.woff2') format('woff2');
+        font-style: italic;
+      }
+      @font-face {
+        font-family: 'Server Mono';
+        src: url('../public/fonts/ServerMono-Regular.woff2') format('woff2');
+      }
+      html,
+      body {
+        width: 1200px;
+        height: 630px;
+        margin: 0;
+        overflow: hidden;
+      }
+      body {
+        position: relative;
+        background: #eddbc7
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .93 0 0 0 0 .56 0 0 0 0 .1 .2 0 0 0 -.08'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        color: #3c231c;
+        font-family: 'Switzer', sans-serif;
+      }
+      .brand {
+        position: absolute;
+        top: 72px;
+        left: 72px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font-size: 30px;
+        font-weight: 600;
+        letter-spacing: -1px;
+      }
+      .brand img {
+        width: 37px;
+        height: 40px;
+      }
+      h1 {
+        position: absolute;
+        top: 214px;
+        left: 72px;
+        margin: 0;
+        font-size: 76px;
+        font-weight: 450;
+        line-height: 1.02;
+        letter-spacing: -0.04em;
+      }
+      em {
+        font-family: 'Instrument Serif', serif;
+        font-size: 1.12em;
+        font-weight: 400;
+        letter-spacing: -0.01em;
+        color: #9c4208;
+      }
+      .url {
+        position: absolute;
+        bottom: 64px;
+        left: 72px;
+        font-family: 'Server Mono', monospace;
+        font-size: 22px;
+        color: #6e5249;
+      }
+      /* the hero's dark card, cut by the right and bottom edges like a window */
+      .card {
+        position: absolute;
+        top: 96px;
+        left: 668px;
+        width: 600px;
+        height: 600px;
+        border: 1px solid rgb(60 35 28 / 0.2);
+        padding: 4px;
+        box-sizing: border-box;
+      }
+      .card div {
+        height: 100%;
+        overflow: hidden;
+        background: #120700;
+      }
+      /* 70 %: the file list and the 1st diff lines stay readable */
+      .card img {
+        display: block;
+        width: 797px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="brand"><img src="../public/eva-mark.png" alt="" />codehead</div>
+    <h1>Keep your <em>head</em><br />in the <em>code.</em></h1>
+    <div class="url">codehead.sh</div>
+    <div class="card"><div><img src="../public/shots/review.webp" alt="" /></div></div>
+  </body>
+</html>
