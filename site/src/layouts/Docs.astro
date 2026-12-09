@@ -18,36 +18,40 @@ const next = i >= 0 && i < flat.length - 1 ? flat[i + 1] : undefined;
 <Base title={`${title} · codehead`} description={description}>
   <div class="docs">
     <header class="topbar">
-      <a class="logo" href="/" aria-label="codehead home"><Wordmark /></a>
+      <a class="logo" href="/" aria-label="codehead home"><img class="eva-mark" src="/eva-mark.png" width="36" height="39" alt="" /><Wordmark /></a>
       <button type="button" data-search-open>search</button>
       <button type="button" aria-controls="side" aria-expanded="false" data-menu>menu</button>
     </header>
     <aside class="side" id="side">
-      <a class="logo" href="/" aria-label="codehead home"><Wordmark /></a>
-      <button type="button" class="search-open frame" data-search-open>
-        <span>Search docs…</span><kbd data-search-key>ctrl+k</kbd>
-      </button>
-      <nav aria-label="docs">
-        {
-          nav.map((g) => (
-            <div>
-              <h2 class="label">{g.label}</h2>
-              <ul>
-                {g.items.map((p) => (
-                  <li>
-                    <a data-dither href={href(p.slug)} aria-current={p.slug === slug ? 'page' : undefined}>
-                      {p.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))
-        }
-      </nav>
-      <div class="foot">
-        <a href="https://github.com/hansfuchs/codehead">github</a>
-        <a href="/llms.txt">llms.txt</a>
+      <div class="side-head">
+        <a class="logo" href="/" aria-label="codehead home"><img class="eva-mark" src="/eva-mark.png" width="36" height="39" alt="" /><Wordmark /></a>
+        <button type="button" class="search-open frame" data-search-open>
+          <span>Search docs…</span><kbd data-search-key>ctrl+k</kbd>
+        </button>
+      </div>
+      <div class="side-scroll">
+        <nav aria-label="docs">
+          {
+            nav.map((g) => (
+              <div>
+                <h2 class="label">{g.label}</h2>
+                <ul>
+                  {g.items.map((p) => (
+                    <li>
+                      <a data-dither href={href(p.slug)} aria-current={p.slug === slug ? 'page' : undefined}>
+                        {p.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          }
+        </nav>
+        <div class="foot">
+          <a href="https://github.com/hansfuchs/codehead">github</a>
+          <a href="/llms.txt">llms.txt</a>
+        </div>
       </div>
     </aside>
     <main class="page">

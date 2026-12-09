@@ -84,12 +84,6 @@
   align-items: center;
   color: var(--ink);
 }
-/* EVA from the hero video (frame 4.0 s, eva-mark.png 132x144); the wordmark is 1/3 of its height */
-.tabs .eva-mark {
-  display: block;
-  width: 35.75px;
-  height: 39px;
-}
 .tab-group {
   display: flex;
   align-items: center;
