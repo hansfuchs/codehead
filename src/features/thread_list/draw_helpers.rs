@@ -287,7 +287,7 @@ fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect,
     }
 
     state.offset = state.offset.min(total.saturating_sub(list.height));
-    let focused = state.focus == Focus::List && !state.filtering;
+    let focused = state.focus == Focus::List && !state.filtering && state.keys == super::Keys::Held;
     let shows = |pos: usize| ys[pos] < state.offset + list.height && ys[pos] + card_height(pos) > state.offset;
 
     for pos in (0..vis.len()).filter(|&pos| shows(pos)) {

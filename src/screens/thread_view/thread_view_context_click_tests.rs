@@ -132,6 +132,38 @@ fn sidebar_view() -> View {
     view
 }
 
+/// The cards' titles drawn on the accent highlight.
+fn lit_titles(view: &mut View) -> Vec<String> {
+    let mut term = Terminal::new(ratatui::backend::TestBackend::new(140, 40)).unwrap();
+
+    term.draw(|frame| view.draw(frame)).unwrap();
+    let buf = term.backend().buffer();
+
+    (0..40u16)
+        .filter_map(|y| {
+            let row: String = (0..140).map(|x| buf[(x, y)].symbol()).collect();
+            let x = row.find("title ")?;
+            let title = row[x..x + 7].to_string();
+
+            (buf[(x as u16, y)].bg == crate::ui::theme::pal().accent).then_some(title)
+        })
+        .collect()
+}
+
+/// The sidebar without the keys: only the thread in view lit, 0 cursor on another card. Tab
+/// into the list: the cursor starts on the thread in view.
+#[test]
+fn the_sidebar_lights_the_thread_in_view_until_the_list_has_the_keys() {
+    let mut view = sidebar_view();
+
+    assert_eq!(lit_titles(&mut view), ["title 1"], "0 keys: the thread in view");
+
+    view.key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+
+    assert!(view.sidebar.keys, "tab: the keys to the list");
+    assert_eq!(lit_titles(&mut view), ["title 1"], "the keys: the cursor on it");
+}
+
 /// The sidebar's thread actions: right of the sidebar, beside the card; a click off them closes
 /// them.
 #[test]

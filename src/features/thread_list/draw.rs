@@ -155,7 +155,7 @@ fn draw_filter_header(state: &mut ThreadList, frame: &mut Frame, filter_row: Rec
 
     // switch: the list is the keys' (typing filters); manage: ctrl+f gives them to the filter
     let (focused, hint) = match state.mode {
-        Mode::Switch => (true, ""),
+        Mode::Switch => (state.keys == super::Keys::Held, ""),
         Mode::Manage => (state.filtering, "ctrl+f: fuzzy search thread names"),
     };
 

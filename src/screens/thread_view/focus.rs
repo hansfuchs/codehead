@@ -120,6 +120,14 @@ impl View {
         let at = regions.iter().position(|region| *region == self.region()).unwrap_or(0) as isize;
         let to = regions[(at + step).rem_euclid(regions.len() as isize) as usize];
 
+        // tab into the thread list: its cursor starts on the thread in view (a click: on the card)
+        if to == Region::Threads && !self.sidebar.keys {
+            self.sidebar
+                .list
+                .as_mut()
+                .map(crate::features::thread_list::ThreadList::cursor_to_here);
+        }
+
         self.set_region(to);
     }
 

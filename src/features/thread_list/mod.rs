@@ -62,6 +62,13 @@ impl View {
     }
 }
 
+/// The list has the host's keys, or not.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Keys {
+    Held,
+    Away,
+}
+
 /// Where the keys go: the repo tabs, the project tabs, the view tabs, the status tabs, the list.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Focus {
@@ -297,6 +304,9 @@ pub(crate) struct ThreadList {
     pub inline: bool,
     /// The switcher: the cursor goes to the previous thread, also after a card read, until a key.
     pub pick_other: bool,
+    /// Away: the host gave the keys elsewhere (sidebar): 0 cursor, the thread in view keeps its
+    /// highlight.
+    pub keys: Keys,
     form: Option<Form>,
     /// Agent names (the edit form's agents).
     pub roster: Vec<String>,
@@ -355,6 +365,7 @@ impl ThreadList {
             extra: Default::default(),
             inline: !machine,
             pick_other: false,
+            keys: Keys::Held,
             form: None,
             roster: Vec::new(),
             list: Rect::default(),

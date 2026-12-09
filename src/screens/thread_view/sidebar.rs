@@ -161,6 +161,13 @@ impl View {
         list.roster = roster;
         list.cards_at = thread_list::CardsAt::Flush;
         list.poll(true);
+
+        list.keys = if sidebar.keys {
+            thread_list::Keys::Held
+        } else {
+            thread_list::Keys::Away
+        };
+
         list.draw(frame, sidebar.list_rect, tick);
     }
 
