@@ -783,36 +783,56 @@ ascii-monolith .monolith-keys {
   margin-top: 8px;
 }
 
-/* ---------- faq: folded rows, like a tool call in the stream ---------- */
+/* ---------- faq: the heading stays put on the left while the rows scroll past on the right ---------- */
+.faq {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  column-gap: clamp(24px, 5vw, 96px);
+  align-items: start;
+}
+.faq .sec-head {
+  position: sticky;
+  /* under the sticky header */
+  top: 104px;
+}
+.faq .sec-head h2 {
+  font-size: clamp(30px, 4.2vw, 52px);
+  line-height: 1.02;
+}
+.faq .sec-head .hints {
+  margin-top: 24px;
+}
 .faq-list {
-  border-top: 1px dotted var(--line);
+  border-top: 1px solid var(--line);
 }
 .faq details {
-  border-bottom: 1px dotted var(--line);
+  border-bottom: 1px solid var(--line);
 }
 .faq summary {
   display: flex;
-  gap: 1ch;
-  padding: 12px 0;
+  justify-content: space-between;
+  gap: 2ch;
+  padding: 24px 0;
   cursor: pointer;
   list-style: none;
 }
 .faq summary::-webkit-details-marker {
   display: none;
 }
-.faq summary::before {
-  content: '▸';
+.faq summary::after {
+  content: '+';
   color: var(--accent);
 }
-.faq details[open] summary::before {
-  content: '▾';
+.faq details[open] summary::after {
+  content: '−';
 }
 .faq summary:hover {
   background: var(--raise);
 }
 .faq details p {
-  max-width: 84ch;
-  padding: 0 0 16px 2ch;
+  max-width: 72ch;
+  margin: 0;
+  padding: 0 0 24px;
   color: var(--soft);
 }
 
@@ -958,6 +978,13 @@ ascii-monolith .monolith-keys {
   }
 }
 @media (max-width: 734px) {
+  /* phone: 1 column, the heading scrolls away */
+  .faq {
+    display: block;
+  }
+  .faq .sec-head {
+    position: static;
+  }
   .tabs,
   .tui,
   .keys {

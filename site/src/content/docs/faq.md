@@ -24,9 +24,10 @@ as they do without codehead. `git` and `gh` talk to your remote when you push, o
 request or watch CI. Side jobs (classifier, reviewer, commit drafts) run on your default agent's
 harness or on a model server you configure, for example Ollama.
 
-## What does it add over tmux or an agent multiplexer?
+## What does it add over Claude Code in tmux?
 
-A multiplexer shows you several agents at once. codehead also runs your checks after each turn
+Claude Code, Codex and the others stay the agents; codehead runs them. A multiplexer shows you
+several at once. codehead also runs your checks after each turn
 that changed files, runs your benchmarks when a change touches their `paths` and before ship, keeps the results per thread, sorts the diff for reading, tracks what you
 read, and asks before a push when something is open. It runs the agents in a sandbox and keeps
 each thread as plain files on disk. See [review](/docs/concepts/review/).
@@ -63,3 +64,22 @@ have keeps working and the source stays forkable.
 Claude Code is the harness codehead is built with every day. The other harnesses in the
 [list](/docs/requirements/#a-harness) are wired (Codex over `codex app-server`, the rest over the
 Agent Client Protocol) and have not been tested end to end yet (state of 2026-11-28).
+
+## I already use an IDE. Is this for me?
+
+Yes: codehead sits next to it. From a thread, it opens the thread's worktree in your IDE, or a
+file of the diff at the line under the cursor: VS Code, Cursor, Windsurf, Zed, JetBrains or
+`$EDITOR` in the terminal. You read and decide in codehead, and you edit by hand where you always
+do.
+
+## How do threads running in parallel stay out of each other's way?
+
+A thread can get its own branch in its own git worktree, so 2 agents never write to the same
+files. Each agent runs in a sandbox that limits what it can write and reach (see
+[requirements](/docs/requirements/#sandbox)). Changes can still conflict when they merge: the
+merge view names the conflict, and the agents can resolve it on the branch.
+
+## Is it free?
+
+Yes. codehead is Apache-2.0, with no paid tier, no account and no server. You pay your agent
+provider, as you do without codehead.

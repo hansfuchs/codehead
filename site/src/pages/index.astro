@@ -106,44 +106,24 @@ bench    <span class="e">✗</span> binary_size <span class="e">+9.3 %</span>`,
 
 const faq: [string, string][] = [
   [
-    'What does the install script change on my machine?',
-    `It downloads the release build for your OS and CPU from GitHub, compares its sha256, checks the build attestation when <code>gh</code> is logged in, and puts 1 file, <code>codehead</code>, into <code>~/.local/bin</code>. Then it prints which tools it found (<code>codehead tools</code>). It installs nothing else, never runs sudo and never changes the OS trust store. <code>--with-extras</code> also installs the optional tools that need 0 root and prints each command first. <code>portless trust</code> (a local CA) runs only after your yes in <code>codehead setup</code>. The script: <a href="${repo}/blob/main/site/public/install.sh">install.sh</a>.`,
-  ],
-  [
-    'Does codehead send anything anywhere?',
-    'No telemetry, in the tool or on this site, and no analytics script. The site’s host keeps standard request logs. The tool makes at most 1 request per day to github.com to look for a newer release; <code>CODEHEAD_NO_UPDATE_CHECK=1</code> turns that off. Your agents talk to their own providers, as they do without codehead. <code>git</code> and <code>gh</code> talk to your remote when you push, open a pull request or watch CI. Side jobs such as the classifier and the reviewer run on your default agent’s harness or on a model server you configure, for example Ollama.',
-  ],
-  [
-    'What does it add over tmux or an agent multiplexer?',
-    'A multiplexer shows you several agents at once. codehead also runs your checks after each turn that changed files, runs your benchmarks when a change touches their paths and before ship, keeps the results per thread, sorts the diff for reading, tracks what you read, and asks before a push when something is open. It runs the agents in a sandbox and keeps each thread as plain files on disk.',
-  ],
-  [
-    'Does codehead make me read every line?',
-    'No. It sorts the diff by risk, counts the files you marked read and asks before a push while files are unread. You can ship anyway, and the override goes into the pull request. How deep you read stays your decision.',
-  ],
-  [
-    'Is it OK to run my Claude or Codex subscription this way?',
-    'codehead starts the CLI you installed and logged in to: <code>claude -p</code> for Claude Code, <code>codex app-server</code> for Codex, the Agent Client Protocol for the others. Your login stays inside that CLI, and codehead has no API key of its own and no token proxy. Whether your plan covers this kind of use is a question for your provider’s terms.',
-  ],
-  [
-    'Was codehead written by agents?',
-    'Yes. Coding agents wrote codehead, most of it inside codehead itself. The maintainer directs the work, wrote none of the Rust by hand and has read a few percent of it line by line. Rules that CI enforces hold the standard: 1,000+ tests on Linux and macOS, 0 lint exceptions, a 20 ms budget per screen. No Rust developer from outside has reviewed the sandbox yet; this answer will name the review when one has happened.',
-  ],
-  [
-    'What does the merge tab need, and how often does it call GitHub?',
-    'The GitHub CLI, logged in: <code>gh auth login</code>. codehead has no token of its own; each read and each action is a <code>gh</code> call with your login. The open pull request is read every 30 s (every 20 s while checks run, every 12 s for 2 min after an edit) and the reads stop after 5 min without a key. The list is read when it is older than 2 min. An org with SAML SSO needs its own grant: <code>gh auth refresh</code>. More: <a href="/docs/concepts/merge/">the merge view</a>.',
-  ],
-  [
-    'Windows? WSL?',
-    'Release builds exist for Linux and macOS, x86_64 and arm64. codehead is developed on Linux; on macOS the test suite runs in CI. There is no Windows build, and WSL has not been tested.',
-  ],
-  [
-    'Who maintains it, and what if they stop?',
-    'Hans Fuchs, alone. codehead is Apache-2.0, has no server and no account, and stores threads as <code>thread.json</code> and <code>events.jsonl</code> in a folder per thread. If the project stops, the binary you have keeps working and the source stays forkable.',
+    'What does it add over Claude Code in tmux?',
+    'Claude Code, Codex and the others stay the agents; codehead runs them. A multiplexer shows you several at once. codehead also runs your checks after each turn that changed files, runs your benchmarks when a change touches their paths and before ship, keeps the results per thread, sorts the diff for reading, tracks what you read, and asks before a push when something is open. It runs the agents in a sandbox and keeps each thread as plain files on disk.',
   ],
   [
     'Which harnesses are tested?',
     'Claude Code is the harness codehead is built with every day. Codex is wired over its own <code>codex app-server</code> and 9 more coding agents over the Agent Client Protocol; none of these 10 has been tested end to end yet (state of 2026-11-28). Hermes Agent and OpenClaw are wired over ACP too and untested; they are general assistants, so this page does not list them. The <a href="/docs/requirements/#a-harness">requirements page</a> lists all of them with the command codehead runs.',
+  ],
+  [
+    'I already use an IDE. Is this for me?',
+    'Yes: codehead sits next to it. From a thread, it opens the thread’s worktree in your IDE, or a file of the diff at the line under the cursor: VS Code, Cursor, Windsurf, Zed, JetBrains or <code>$EDITOR</code> in the terminal. You read and decide in codehead, and you edit by hand where you always do.',
+  ],
+  [
+    'How do threads running in parallel stay out of each other’s way?',
+    'A thread can get its own branch in its own git worktree, so 2 agents never write to the same files. Each agent runs in a sandbox that limits what it can write and reach. Changes can still conflict when they merge: the merge view names the conflict, and the agents can resolve it on the branch.',
+  ],
+  [
+    'Is it free?',
+    'Yes. codehead is Apache-2.0, with no paid tier, no account and no server. You pay your agent provider, as you do without codehead.',
   ],
 ];
 
@@ -248,7 +228,8 @@ const jsonld = {
       <header class="sec-head">
         <div>
           <p class="status"><i aria-hidden="true">●</i> faq</p>
-          <h2 id="faq">Questions</h2>
+          <h2 id="faq">Frequently asked<br />questions</h2>
+          <p class="hints"><span><a href="/docs/faq/">all questions in the docs →</a></span></p>
         </div>
       </header>
       <div class="faq-list">
@@ -261,7 +242,6 @@ const jsonld = {
           ))
         }
       </div>
-      <div class="sec-text"><p class="hints"><span><a href="/docs/faq/">more answers →</a></span></p></div>
     </section>
 
     <section class="cta" id="install" aria-labelledby="install-title">
