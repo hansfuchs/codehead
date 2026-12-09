@@ -888,7 +888,8 @@ html {
 .prose .swatches span {
   padding: 0 8px;
   background: var(--c);
-  color: var(--paper);
+  /* pastels in both schemes: the dark paper, never the light one */
+  color: #120700;
   font-size: 13px;
 }
 

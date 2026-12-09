@@ -31,7 +31,11 @@ const next = i >= 0 && i < flat.length - 1 ? flat[i + 1] : undefined;
               <ul>
                 {g.items.map((p) => (
                   <li>
-                    <a data-dither href={href(p.slug)} aria-current={p.slug === slug ? 'page' : undefined}>
+                    <a
+                      href={href(p.slug)}
+                      data-dither={p.slug === slug ? undefined : ''}
+                      aria-current={p.slug === slug ? 'page' : undefined}
+                    >
                       {p.label}
                     </a>
                   </li>
