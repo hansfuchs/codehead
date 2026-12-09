@@ -98,9 +98,9 @@ fn a_picked_issue_fills_the_task_and_names_the_branch() {
 
     assert_eq!(app.issue_branch().as_deref(), Some("ana/eng-4-fix-login"));
 
-    // x on the issue row: the pick goes, the branch with it
+    // ⌫ on the issue row: the pick goes, the branch with it
     app.compose.field = Field::Issue;
-    key(&mut app, KeyCode::Char('x'), KeyModifiers::NONE);
+    key(&mut app, KeyCode::Backspace, KeyModifiers::NONE);
 
     assert_eq!((app.issues.pick.is_none(), app.issue_branch()), (true, None));
 

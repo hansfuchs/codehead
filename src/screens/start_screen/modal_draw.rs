@@ -120,7 +120,7 @@ impl App {
             }
             Screen::Compose if self.compose.field == Field::Issue => &[
                 ("enter", "pick issue"),
-                ("x", "issue off"),
+                ("⌫", "issue off"),
                 ("↑↓", "field"),
                 ("⌘/ctrl+⏎", "start"),
             ],
@@ -140,7 +140,7 @@ impl App {
             Screen::Compose if self.compose.field == Field::Prompt => prompt_hints,
             Screen::Compose if self.compose.field == Field::Notes => &[
                 ("enter", "pick notes"),
-                ("x", "drop"),
+                ("⌫", "drop"),
                 ("↑↓", "field"),
                 ("⌘/ctrl+⏎", "start"),
             ],

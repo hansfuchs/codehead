@@ -331,3 +331,24 @@ fn load_reads_a_real_repo_with_untracked_files() {
 
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn s_without_a_selection_stages_the_file_under_the_cursor() {
+    let dir = crate::infra::fixture::temp_dir("stage-file");
+
+    crate::infra::fixture::sh(
+        &dir,
+        "git init -q && git config user.email t@t && git config user.name t && echo a > x.txt && git add -A && git commit -qm init && echo b > x.txt",
+    );
+    let id = format!("changes-stage-file-{}", std::process::id());
+    let mut view = real_view(&dir, &id);
+
+    view.at = view.layout.rows.iter().position(|row| row.head).unwrap();
+    press(&mut view, KeyCode::Char('s'));
+    wait_op(&mut view);
+
+    assert!(git(&dir, &["diff", "--cached"]).unwrap().contains("+b"), "x.txt staged");
+
+    let _ = std::fs::remove_dir_all(crate::engine::store::thread_dir(&id));
+    let _ = std::fs::remove_dir_all(dir);
+}

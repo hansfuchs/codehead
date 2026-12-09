@@ -74,9 +74,10 @@ fn file_context_items(view: &View, items: &mut Vec<Item<MenuAction>>) -> String 
     if lines {
         items.push(Item::new("stage the selected lines", "s", key('s')));
         items.push(Item::new("stash the selected lines", "z", key('z')));
+    } else {
+        items.push(Item::new("stage the file / hunk", "s", key('s')));
     }
 
-    items.push(Item::new("stage the file / hunk", "a", key('a')));
     items.push(Item::new("unstage the file / hunk", "u", key('u')));
     items.push(Item::new("reviewed on / off", "v", key('v')));
 
@@ -124,7 +125,7 @@ fn ctx_items_view(view: &mut View) -> (String, Vec<crate::ui::context_menu::Item
         ),
         Item::new("chat above the prompt: fold / open", "t", MenuAction::Cmd("chat")),
         Item::new("chat on the right: on / off", "\\", MenuAction::Cmd("split")),
-        Item::new("read git again", "r", MenuAction::Cmd("read")),
+        Item::new("read git again", "r", key('r')),
     ]);
 
     (title, items)
@@ -164,10 +165,7 @@ fn ctx_cmd_view(view: &mut View, command: &str) -> Act {
         "fold comments" => super::keys::fold_comments_key(view),
         "chat" => Act::ToggleChat,
         "split" => Act::ToggleSplit,
-        "read" => {
-            view.refresh(true);
-            Act::Toast("changes: reading git".into())
-        }
+        "read" => super::keys::read_git_key(view),
         "uncommit" => view.ask_uncommit(),
         "clear stash" if !view.stash_state.stash.is_empty() => {
             view.modal_state.modal = Some(Modal::Confirm {

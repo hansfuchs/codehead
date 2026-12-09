@@ -100,6 +100,14 @@ fn prompt_context(view: &View) -> (String, Vec<crate::ui::context_menu::Item<Ctx
     use crate::ui::context_menu::Item;
     let mut items = view.issue_items();
 
+    if let Some((old, new)) = view.limit_offer.as_ref() {
+        items.push(Item::new(
+            format!("⇄ @{new} takes over from @{old}"),
+            "r",
+            Ctx::Menu(super::issue::LIMIT_REPLACE),
+        ));
+    }
+
     if view.shell_mode() {
         items.push(Item::new("search the shell history", "", Ctx::Hist));
     }
@@ -109,11 +117,12 @@ fn prompt_context(view: &View) -> (String, Vec<crate::ui::context_menu::Item<Ctx
         Item::new("tool calls: open / close all", "o", Ctx::Menu(1)),
         Item::new("thoughts: open / close all", "t", Ctx::Menu(13)),
         Item::new("tokens: details", "c", Ctx::Menu(18)),
-        Item::new("interrupt the agents", "x", Ctx::Menu(12)),
+        Item::new("interrupt the agents", "i", Ctx::Menu(12)),
         Item::new("IDE on the worktree", "e", Ctx::Menu(2)),
         Item::new("yazi on the worktree (its pick: into the prompt)", "y", Ctx::Menu(14)),
         Item::new("paste a clipboard image", "v", Ctx::Menu(7)),
     ]);
+
     ("prompt".into(), items)
 }
 

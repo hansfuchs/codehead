@@ -79,7 +79,7 @@ fn key_gate(view: &mut View, key: KeyEvent, ctrl: bool) -> Option<Act> {
         return Some(Act::Toast(format!("commit {}: read only · esc: back", commit.short)));
     }
 
-    if view.all && matches!(key.code, KeyCode::Char('s' | 'z' | 'a' | 'u' | 'm' | 'S' | 'V' | 'R')) {
+    if view.all && matches!(key.code, KeyCode::Char('s' | 'z' | 'u' | 'm' | 'S' | 'V' | 'R')) {
         return Some(Act::Toast(
             "all changes: comments only · git steps on the uncommitted changes (esc)".into(),
         ));
@@ -151,8 +151,10 @@ fn comment_at_cursor_key(view: &mut View, finding: Option<usize>) -> Act {
 fn operation_key(view: &mut View, key: KeyEvent) -> Act {
     match key.code {
         KeyCode::Char('v') => view.toggle_reviewed(),
+        KeyCode::Char('s') if view.selection_state.sel.is_empty() => stage_hunk_key(view, key).unwrap_or(Act::None),
         KeyCode::Char('s' | 'z') => stage_selection_key(view, key),
-        KeyCode::Char('a' | 'u') => stage_hunk_key(view, key).unwrap_or(Act::None),
+        KeyCode::Char('u') => stage_hunk_key(view, key).unwrap_or(Act::None),
+        KeyCode::Char('r') => read_git_key(view),
         KeyCode::Char('m') => {
             view.focus_message();
             Act::None
@@ -222,7 +224,7 @@ fn new_comment_key(view: &mut View) {
 }
 
 fn stage_hunk_key(view: &mut View, key: KeyEvent) -> Option<Act> {
-    let stage = key.code == KeyCode::Char('a');
+    let stage = key.code == KeyCode::Char('s');
 
     if let (Some(file), Some(row)) = (view.file_at(), view.layout.rows.get(view.at)) {
         let (path, new) = (file.path.clone(), file.status == Status::New);
@@ -263,6 +265,11 @@ fn stage_selection_key(view: &mut View, key: KeyEvent) -> Act {
     view.start_op(Op::StageLines(
         picks.into_iter().map(|(path, _, pick)| (path, pick)).collect(),
     ))
+}
+
+pub(super) fn read_git_key(view: &mut View) -> Act {
+    view.refresh(true);
+    Act::Toast("changes: reading git".into())
 }
 
 pub(super) fn toggle_side_key(view: &mut View) -> Act {

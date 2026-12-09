@@ -19,7 +19,7 @@ impl View {
     pub(super) fn menu_items(&mut self) -> Vec<crate::screens::quick_menu::Item> {
         let mut items = vec![
             menu_item("IDE on the repo root (several repos: pick 1)", "e", 2, "thread"),
-            menu_item("interrupt the agents", "x", 12, "thread"),
+            menu_item("interrupt the agents", "i", 12, "thread"),
             menu_item("yazi on the worktree (its pick: into the prompt)", "y", 14, "thread"),
             menu_item("agents box: flow, remove, replace", "a", 17, "agents"),
             menu_item("sandbox access: what the agents read and write", "w", 19, "thread"),
@@ -185,6 +185,11 @@ fn menu_command(view: &mut View, id: usize) -> bool {
         19 => view.open_access(),
         super::issue::ISSUE_SEND => view.settle_issue_comments(true),
         super::issue::ISSUE_DISMISS => view.settle_issue_comments(false),
+        super::issue::LIMIT_REPLACE => {
+            if let Some((old, new)) = view.limit_offer.take() {
+                view.replace_agent(new, old);
+            }
+        }
         id if id >= AGENT_ITEMS => return menu_agent_row(view, id),
         _ => {}
     }

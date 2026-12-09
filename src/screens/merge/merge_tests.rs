@@ -155,7 +155,7 @@ fn merge_asks_twice_update_prompts_the_agent() {
 }
 
 #[test]
-fn a_label_goes_on_a_2nd_enter_and_brackets_type_into_the_diff_filter() {
+fn a_label_goes_on_double_d_and_brackets_type_into_the_diff_filter() {
     let mut pr = pr();
 
     pr.labels = vec![gh::Label {
@@ -168,7 +168,14 @@ fn a_label_goes_on_a_2nd_enter_and_brackets_type_into_the_diff_filter() {
     let act = key(&mut merge, KeyCode::Enter);
 
     assert!(
-        matches!(act, Act::Toast(ref toast) if toast.contains("enter again: remove the label bug")),
+        matches!(act, Act::Toast(ref toast) if toast.contains("d d: remove the label")),
+        "enter: the hint only, {act:?}"
+    );
+
+    let act = key(&mut merge, KeyCode::Char('d'));
+
+    assert!(
+        matches!(act, Act::Toast(ref toast) if toast.contains("d again: remove the label bug")),
         "{act:?}"
     );
 
@@ -176,10 +183,10 @@ fn a_label_goes_on_a_2nd_enter_and_brackets_type_into_the_diff_filter() {
     merge.tab().unwrap().focus = Some(Stop::Update);
     key(&mut merge, KeyCode::Enter);
     merge.tab().unwrap().focus = Some(Stop::Label(0));
-    let act = key(&mut merge, KeyCode::Enter);
+    let act = key(&mut merge, KeyCode::Char('d'));
 
     assert!(
-        matches!(act, Act::Toast(ref toast) if toast.contains("enter again: remove the label")),
+        matches!(act, Act::Toast(ref toast) if toast.contains("d again: remove the label")),
         "{act:?}"
     );
 

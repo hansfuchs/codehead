@@ -64,6 +64,11 @@ fn the_row_shows_running_ones_and_goes_with_the_last() {
     );
     assert_eq!(
         subthreads.key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::NONE)),
+        Some(Act::None),
+        "1st d: armed, 0 stop"
+    );
+    assert_eq!(
+        subthreads.key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::NONE)),
         Some(Act::Stop("b".into()))
     );
 

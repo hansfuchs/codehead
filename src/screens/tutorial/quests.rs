@@ -123,7 +123,7 @@ fn quest_local() -> Quest {
             "an agent on a local model: harness opencode, goose or omp, model ollama/<name>.",
             "the model runs on your machine: 0 tokens leave it, 0 plan limits.",
             "side jobs (review, classify, commit drafts, handoff) too: review = api:ollama:<model>.",
-            "a plan window at 100 %: alt+r lets an agent on another harness take over.",
+            "a plan window at 100 %: ctrl+. → r lets an agent on another harness take over.",
         ],
         doc: "concepts/models/",
         advanced: true,

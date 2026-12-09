@@ -233,7 +233,7 @@ fn hint_review(view: &mut View, event: &store::Event) {
 }
 
 /// An agent stopped on a usage limit, or ended a turn with its harness's plan window at 100 %:
-/// the view offers an agent on another harness or account to take over (alt+r), once per pair.
+/// the view offers an agent on another harness or account to take over (ctrl+. → r), once per pair.
 fn offer_fallback(view: &mut View, event: &store::Event) {
     let Some(agent) = event.agent.as_deref() else { return };
     let stopped = matches!(event.kind, store::Kind::Resume { .. });
@@ -269,7 +269,7 @@ fn offer_fallback(view: &mut View, event: &store::Event) {
 
     view.limit_offer = Some(pair);
     view.toast(format!(
-        "{agent}: {label} plan window at 100 % · alt+r: @{new} takes over (⇄ replace)"
+        "{agent}: {label} plan window at 100 % · ctrl+. → r: @{new} takes over (⇄ replace)"
     ));
 }
 

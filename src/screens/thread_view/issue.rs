@@ -7,6 +7,8 @@ use crate::domain::issues::{self, Poll};
 /// Quick menu ids of the issue comment actions.
 pub(super) const ISSUE_SEND: usize = 20;
 pub(super) const ISSUE_DISMISS: usize = 21;
+/// The plan-limit offer (ctrl+. in the prompt): the offered agent takes over.
+pub(super) const LIMIT_REPLACE: usize = 22;
 
 impl View {
     /// The issue of the thread's chain polled off the UI thread (0 issue: 0 message).

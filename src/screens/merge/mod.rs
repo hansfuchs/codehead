@@ -529,8 +529,8 @@ struct MergeLayout {
 struct EditState {
     edit: Option<(Edit, TextArea)>,
     menu: Option<Menu>,
-    /// A 1st enter on a stop that changes the PR at once (remove a label, update prompt, merge,
-    /// auto-merge off, close): a 2nd enter on it within ARM acts.
+    /// A 1st press on a stop that changes the PR at once (d: remove a label; enter: update
+    /// prompt, merge, auto-merge off, close): a 2nd press on it within ARM acts.
     armed: Option<(Stop, Instant)>,
     /// The last esc in an edit: a 2nd within 2 s drops edited text.
     esc_at: Option<Instant>,

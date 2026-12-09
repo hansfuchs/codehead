@@ -1,22 +1,6 @@
 use super::{AgentsFocus, Pane, Region, View};
 
 impl View {
-    /// ctrl+m: the keys to the prompt; every box, filter and dropdown that holds them lets go.
-    pub(super) fn focus_prompt(&mut self) {
-        self.menu = None;
-        self.notes_panel = None;
-        self.ide.ide_pick = None;
-        self.agents.agents_focus = None;
-        self.find.focus = false;
-        self.sidebar.keys = false;
-        self.flowbars
-            .iter_mut()
-            .for_each(crate::features::flows::flow_bar::FlowBar::close);
-        self.ask.focus = false;
-        self.panes.prompt_focus = self.panes.pane != Pane::Chat;
-        self.stream.dirty = true;
-    }
-
     /// The agents box has the keys, AGENT highlighted (None: the one a message goes to now).
     pub(super) fn focus_agents(&mut self, agent: Option<&str>) {
         if self.agents.order.is_empty() {

@@ -1,6 +1,6 @@
 //! The projects tab of the start screen: the projects of a repo (their briefs, `projects.rs`).
 //! A repo row (←→ on it), the list, the brief of the project under the cursor (or its form).
-//! Keys on the list: n new · enter / e edit · x done / active · d d delete · o open in the IDE.
+//! Keys on the list: n new · enter edit · x done / active · d d delete · e open in the IDE.
 //! The form (n, enter): a title field, a brief textarea, merged into the brief's Markdown file
 //! (title in the front matter); tab switch field, ctrl+s save, esc close (edits: a 2nd esc drops them).
 
@@ -176,10 +176,10 @@ impl ProjectsTab {
             ("←→", "repo"),
             ("↑↓", "project"),
             ("n", "new project (its brief: <home repo>/<repo>/projects/<slug>.md)"),
-            ("n / enter / e", "form: title, brief · ctrl+s save · esc close"),
+            ("n / enter", "form: title, brief · ctrl+s save · esc close"),
             ("x", "done / active (done: out of the pickers)"),
             ("d d", "delete the brief"),
-            ("o", "open the brief in the IDE"),
+            ("e", "open the brief in the IDE"),
         ]
     }
 
@@ -335,7 +335,7 @@ fn hints_projects_tab(tab: &ProjectsTab) -> &'static [(&'static str, &'static st
             ("enter", "edit"),
             ("x", "done"),
             ("d d", "delete"),
-            ("o", "IDE"),
+            ("e", "IDE"),
         ]
     }
 }

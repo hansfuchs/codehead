@@ -62,6 +62,8 @@ pub(crate) struct SubThreads {
     popup: Rect,
     hover: bool,
     reader: SubthreadReads,
+    /// A 1st d: a 2nd d stops the selected sub-thread.
+    armed: bool,
 }
 
 /// The 1st non-empty line of TEXT, cut to MAX chars.
@@ -295,6 +297,7 @@ fn key_sub_threads(subthreads: &mut SubThreads, key: KeyEvent) -> Option<Act> {
         .current()
         .and_then(|current| subthreads.kids.iter().position(|kid| kid.id == current.id))
         .unwrap_or(0);
+    let armed = std::mem::take(&mut subthreads.armed);
 
     match key.code {
         KeyCode::Up => {
@@ -308,9 +311,11 @@ fn key_sub_threads(subthreads: &mut SubThreads, key: KeyEvent) -> Option<Act> {
         }
         KeyCode::PageDown => subthreads.scroll += 5,
         KeyCode::PageUp => subthreads.scroll = subthreads.scroll.saturating_sub(5),
-        KeyCode::Char('d') if key.modifiers.is_empty() => {
+        // d d: stop the selected sub-thread
+        KeyCode::Char('d') if key.modifiers.is_empty() && armed => {
             return Some(subthreads.current().map_or(Act::None, |kid| Act::Stop(kid.id.clone())));
         }
+        KeyCode::Char('d') if key.modifiers.is_empty() => subthreads.armed = true,
         KeyCode::Enter => {
             return Some(subthreads.current().map_or(Act::None, |kid| Act::Open(kid.id.clone())));
         }
@@ -465,7 +470,12 @@ fn render_sub_threads(subthreads: &mut SubThreads, frame: &mut Frame, area: Rect
     };
 
     subthreads.popup = popup_area;
-    let hint = " ↑↓ select · enter open · d stop · esc close ";
+
+    let hint = [
+        " ↑↓ select · enter open · d d stop · esc close ",
+        " d again: stop the sub-thread · another key: no ",
+    ][usize::from(subthreads.armed)];
+
     let inner = super::popup::draw_frame(frame, popup_area, " sub-threads ", hint);
     let lines = subthreads.lines(inner.width.max(1) as usize);
 

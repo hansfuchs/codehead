@@ -35,7 +35,7 @@ impl View {
             return;
         }
 
-        if key.code != KeyCode::Enter {
+        if !matches!(key.code, KeyCode::Enter | KeyCode::Char('d')) {
             focus.armed = false;
         }
 
@@ -56,8 +56,9 @@ impl View {
                 self.open_flow(&agent, false);
                 return;
             }
-            KeyCode::Char(digit @ '1'..='3') => {
-                focus.cur = usize::from(digit as u8 - b'1');
+            // d (row 2) d: remove the agent, as on every list
+            KeyCode::Char(pick @ ('1'..='3' | 'd')) => {
+                focus.cur = pick.to_digit(10).map_or(1, |digit| digit as usize - 1);
                 self.agents.agents_focus = Some(focus);
                 return self.agents_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
             }
@@ -266,7 +267,7 @@ fn agent_menu_details(view: &View, agent: &str, focus: &super::AgentsFocus) -> [
     [
         flow.unwrap_or_else(|| "0 flow: pick one".into()),
         if focus.armed {
-            format!("enter again: remove @{agent}")
+            format!("d again: remove @{agent}")
         } else {
             "leaves the thread".into()
         },

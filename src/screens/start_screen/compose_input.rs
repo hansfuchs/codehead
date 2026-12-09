@@ -191,11 +191,11 @@ fn compose_projects_key(app: &mut App, key: KeyEvent) {
     }
 }
 
-/// The issue row: enter / space: the picker, x / ⌫: the picked issue off (the task text stays).
+/// The issue row: enter / space: the picker, ⌫ / del: the picked issue off (the task text stays).
 fn compose_issue_key(app: &mut App, key: KeyEvent) {
     match key.code {
         KeyCode::Char(' ') | KeyCode::Enter => app.open_issues(),
-        KeyCode::Char('x') | KeyCode::Backspace | KeyCode::Delete => app.issues.pick = None,
+        KeyCode::Backspace | KeyCode::Delete => app.issues.pick = None,
         KeyCode::Up => app.go_field(-1),
         KeyCode::Down => app.go_field(1),
         _ => {}
@@ -226,7 +226,7 @@ fn compose_notes_key(app: &mut App, key: KeyEvent) {
     match key.code {
         KeyCode::Enter | KeyCode::Char(' ') => app.open_notes(),
         KeyCode::Up => app.go_field(-1),
-        KeyCode::Char('x') | KeyCode::Backspace | KeyCode::Delete => {
+        KeyCode::Backspace | KeyCode::Delete => {
             app.note_list.selected.clear();
             app.compose.carry.clear();
         }

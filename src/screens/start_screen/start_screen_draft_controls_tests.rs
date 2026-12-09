@@ -20,25 +20,19 @@ fn cmd_or_ctrl_enter_starts() {
 }
 
 #[test]
-fn double_esc_quits() {
+fn double_esc_never_quits() {
     let mut app = test_app();
 
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
-
-    assert!(app.outcome.is_none());
-
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 
-    assert!(matches!(app.outcome, Some(Outcome::Quit)));
-
-    // another key between the 2 esc: no quit
-    let mut fresh = test_app();
-
-    key(&mut fresh, KeyCode::Esc, KeyModifiers::NONE);
-    key(&mut fresh, KeyCode::Down, KeyModifiers::NONE);
-    key(&mut fresh, KeyCode::Esc, KeyModifiers::NONE);
-
-    assert!(fresh.outcome.is_none());
+    assert!(app.outcome.is_none());
+    assert!(
+        app.overlays
+            .toast
+            .as_ref()
+            .is_some_and(|(text, _, _)| text.contains("ctrl+c twice: quit"))
+    );
 }
 
 #[test]
@@ -54,10 +48,7 @@ fn escape_never_switches_main_tabs() {
         key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 
         assert_eq!(app.cur_tab(), tab);
-        assert!(
-            matches!(app.outcome, Some(Outcome::Quit)),
-            "esc esc in {tab:?}: codehead closes"
-        );
+        assert!(app.outcome.is_none(), "esc esc in {tab:?}: codehead stays open");
     }
 }
 
@@ -95,7 +86,7 @@ fn escape_closes_local_controls_without_switching_tabs() {
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 
-    assert!(matches!(app.outcome, Some(Outcome::Quit)));
+    assert!(app.outcome.is_none());
 }
 
 #[test]

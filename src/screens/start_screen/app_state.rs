@@ -238,7 +238,7 @@ pub(super) struct OverlaysState {
     /// The notifications dropdown (ctrl+n).
     pub(super) notes_panel: Option<crate::features::notifications::Panel>,
     /// Time of the last plain esc, and whether it came on the start screen (a main tab, 0 local
-    /// controls). A 2nd esc within `DOUBLE_ESC`: start screen → quit, else → close local controls.
+    /// controls). A 2nd esc within `DOUBLE_ESC`: start screen → the quit hint, else → close local controls.
     pub(super) last_esc: Option<(Instant, bool)>,
     /// Time of the last ctrl+c that did not quit (unsent text: a 2nd within 1s quits).
     pub(super) last_ctrl_c: Option<Instant>,

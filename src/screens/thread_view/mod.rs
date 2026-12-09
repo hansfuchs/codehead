@@ -383,7 +383,7 @@ struct View {
     cost_box: CostBox,
     toast: Option<(String, Instant)>,
     hints: Hints,
-    /// Fallback on limits: (agent on a full harness, the agent to take over); alt+r replaces.
+    /// Fallback on limits: (agent on a full harness, the agent to take over); ctrl+. → r replaces.
     limit_offer: Option<(String, String)>,
     /// The last poll of the chain's tracker issue: its unsent comments (the ctrl+. menu sends or dismisses them).
     issue: Option<crate::domain::issues::Poll>,

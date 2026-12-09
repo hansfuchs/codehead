@@ -1,6 +1,4 @@
-use super::{
-    Agent, App, DOUBLE_ESC, Field, Instant, KeyCode, KeyEvent, KeyModifiers, MAIN_TABS, Outcome, Region, Screen, Tab,
-};
+use super::{Agent, App, DOUBLE_ESC, Field, Instant, KeyCode, KeyEvent, KeyModifiers, MAIN_TABS, Region, Screen, Tab};
 
 impl App {
     pub(crate) fn key(&mut self, key: KeyEvent) {
@@ -308,10 +306,6 @@ fn key_escape(app: &mut App, key: KeyEvent, ctrl: bool) -> Option<()> {
     None
 }
 
-fn quit(app: &mut App) {
-    app.outcome = Some(Outcome::Quit);
-}
-
 fn key_tabs(app: &mut App, key: KeyEvent, ctrl: bool) {
     let main_tab = match key.code {
         KeyCode::F(number @ 1..=5) => Some(usize::from(number - 1)),
@@ -417,17 +411,6 @@ fn key_global_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
             app.open_menu();
             Some(())
         };
-    }
-
-    // ctrl+k: the menu on its quick tab (the commands and keys of this screen)
-    if key.code == KeyCode::Char('k') && key.modifiers == KeyModifiers::CONTROL {
-        app.overlays.last_esc = None;
-        app.open_menu();
-        app.overlays
-            .menu
-            .as_mut()
-            .map_or_default(crate::screens::quick_menu::Menu::show_quick);
-        return Some(());
     }
 
     if is_tab(key) {
@@ -563,8 +546,9 @@ fn double_escape(app: &mut App) -> bool {
         return false;
     }
 
+    // esc never quits: esc esc in a thread brings the start screen, 2 more must not close the app
     if from_start {
-        quit(app);
+        app.toast("ctrl+c twice: quit", false);
     } else {
         app.dismiss_controls();
     }

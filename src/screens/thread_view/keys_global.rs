@@ -2,11 +2,6 @@ use super::{KeyCode, KeyEvent, KeyModifiers, View};
 
 impl View {
     pub(super) fn key_global(&mut self, key: KeyEvent) -> Option<bool> {
-        if key.code == KeyCode::Char('m') && key.modifiers == KeyModifiers::CONTROL {
-            self.focus_prompt();
-            return Some(false);
-        }
-
         if let Some(panel) = self.access_panel.as_mut() {
             let pick = panel.key(key);
 
@@ -40,15 +35,6 @@ impl View {
             return Some(false);
         }
 
-        // ctrl+k: the menu on its quick tab (the commands and keys of this screen)
-        if key.code == KeyCode::Char('k') && key.modifiers == KeyModifiers::CONTROL {
-            self.open_menu();
-            self.menu
-                .as_mut()
-                .map_or_default(crate::screens::quick_menu::Menu::show_quick);
-            return Some(false);
-        }
-
         // tab on the context menu: it closes, tab moves the focus on (key_focus)
         if matches!(key.code, KeyCode::Tab | KeyCode::BackTab) && self.ctx.take().is_some() {
             self.stream.dirty = true;
@@ -59,15 +45,6 @@ impl View {
             let out = ctx.key(key);
 
             return Some(self.ctx_out(&out));
-        }
-
-        // fallback on limits: the offered agent takes over
-        if key.code == KeyCode::Char('r')
-            && key.modifiers == KeyModifiers::ALT
-            && let Some((old, new)) = self.limit_offer.take()
-        {
-            self.replace_agent(new, old);
-            return Some(false);
         }
 
         if crate::ui::context_menu::is_key(&key) {

@@ -4,7 +4,7 @@ use std::path::Path;
 use super::super::{KeyCode, KeyEvent, KeyModifiers};
 
 #[test]
-fn a_usage_limit_offers_an_agent_on_another_harness_and_alt_r_replaces() {
+fn a_usage_limit_offers_an_agent_on_another_harness_and_its_prompt_row_replaces() {
     let (tx, _rx) = crate::infra::bus::channel();
     let mut view = View::new("limittest-0001", Path::new("/tmp"), "t", tx);
     let now = crate::engine::now_ms();
@@ -26,15 +26,16 @@ fn a_usage_limit_offers_an_agent_on_another_harness_and_alt_r_replaces() {
 
     let toast = view.toast.take().map_or_else(String::new, |(text, _)| text);
 
-    assert!(toast.contains("alt+r: @cy takes over"), "{toast}");
+    assert!(toast.contains("ctrl+. → r: @cy takes over"), "{toast}");
     assert_eq!(view.limit_offer, Some(("ada".into(), "cy".into())));
 
     offer_fallback(&mut view, &stopped);
 
     assert!(view.toast.is_none(), "once per pair");
 
-    // alt+r: cy replaces ada, the offer goes
-    view.key_global(KeyEvent::new(KeyCode::Char('r'), KeyModifiers::ALT));
+    // ctrl+. → r: cy replaces ada, the offer goes
+    view.key(KeyEvent::new(KeyCode::Char('.'), KeyModifiers::CONTROL));
+    view.key(KeyEvent::new(KeyCode::Char('r'), KeyModifiers::NONE));
 
     assert_eq!(view.limit_offer, None);
 }

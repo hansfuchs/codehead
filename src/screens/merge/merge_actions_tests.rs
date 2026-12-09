@@ -266,7 +266,7 @@ fn a_label_without_rights_has_no_remove_mark() {
     assert!(text.contains(" bug ") && !text.contains("bug ×"), "{text}");
 
     merge.tab().unwrap().focus = Some(Stop::Label(0));
-    let act = key(&mut merge, KeyCode::Enter);
+    let act = key(&mut merge, KeyCode::Char('d'));
 
     assert!(
         matches!(act, Act::Toast(ref toast) if toast.contains("0 rights")),

@@ -66,7 +66,7 @@ config:  ~/.config/codehead.toml ($CODEHEAD_CONFIG overrides). keys, each overri
            \"project:platform\" = \"~/projects/exampleorg/project/notes/platform/\"
            [prices.\"<model>\"] input = 1.25, cached = 0.125, output = 10.0   $ per 1M tokens, for
                                    harnesses that report 0 $ (codex, ACP); 0 entry: 0 $
-settings: 6th tab (F6); its last sub-tab: flows. edit fields and path aliases; ctrl+s saves, ctrl+r discards edits / reloads.
+settings: 5th tab (F5); its last sub-tab: flows. edit fields and path aliases; ctrl+s saves, ctrl+r discards edits / reloads.
           enter on + add (menu: add path alias) adds an alias; d d removes the current alias, on a
           field ctrl+d: back to its default (↺ too).
           path fields use the prompt's path suggestions: tab completes, esc closes suggestions.
@@ -117,7 +117,7 @@ keys:    1 key, 1 meaning: a letter key never acts with ctrl / alt / ⌘ held (a
 tabs:    start screen: F1-F6 (alt+1-6, ctrl+1-6) switch tabs (word jumps: ctrl / alt+←→). tab /
          shift+tab: the tabs row ↔ the tab's content (settings: its sub-tabs too). ←→ on a row of tabs:
          the next / previous tab; ↑↓: the fields.
-quit:    esc esc on the start screen; ctrl+c 2× within 1 s (a 1st ctrl+c on text: clears it, ctrl+z back);
+quit:    ctrl+c 2× within 1 s (a 1st ctrl+c on text: clears it, ctrl+z back);
          menu → quit codehead. q never quits.
 updates: 1 check per day (github.com releases, in the background). a newer release: 1 line after
          codehead quits. codehead --update installs it. $CODEHEAD_NO_UPDATE_CHECK=1: 0 checks.
@@ -141,7 +141,6 @@ thread view: the thread's agents on top (sprite, model, working / idle / waits o
          source control panel, the repo tabs, an open question, the agents box (←→ an agent, its menu
          above it: flow, remove: 2 enters, replace with: an agent off the thread takes over, flow too).
          ctrl+.: the context menu of the region (shift+F10, the menu key: any terminal).
-         ctrl+m (kitty protocol): the prompt again, from every pane, box, filter and the menu.
          below the prompt: who gets the message, where the thread works (repo ⎇ branch, (worktree);
          1 per checkout, read again every 3 s).
          a message without @name goes to the lead; @name: to that agent (an agent not on the thread

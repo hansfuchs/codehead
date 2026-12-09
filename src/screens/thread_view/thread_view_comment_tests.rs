@@ -358,7 +358,7 @@ fn a_message_from_the_changes_view_takes_the_selection_along() {
     }
 
     view.key(KeyEvent::new(KeyCode::Char(' '), KeyModifiers::NONE));
-    view.key(KeyEvent::new(KeyCode::Char('m'), KeyModifiers::CONTROL));
+    view.key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
     view.prompt.input.set_text("stage only these");
     view.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
     let sent = view.ops.borrow().last().cloned().unwrap();

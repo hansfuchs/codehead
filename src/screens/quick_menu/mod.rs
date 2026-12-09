@@ -1,7 +1,7 @@
 //! The menu (ctrl+p): 1 modal for the start screen and the thread view. Tabs: threads (the
 //! switcher: filter, repo + view tabs, cards, actions; it opens here, on the previous thread),
 //! quick (commands; in a thread: per agent its flow, remove, replace), merge, search (the
-//! messages of every thread). ctrl+p again: the next tab; ctrl+k: the quick tab. Focus levels: the
+//! messages of every thread). ctrl+p again: the next tab (quick: the keys of the screen too). Focus levels: the
 //! tab bar, a tab's tab groups (threads: repos, views; merge: states), its list. ↑ at the top of a
 //! list: up 1 level; ↓: down 1 level. ←→ on the tab bar (a list without a tab group too): next /
 //! previous tab; on a tab group: its tabs. enter: run, a single esc or tab closes.
@@ -220,12 +220,6 @@ impl Menu {
                 frame: Rect::default(),
             },
         }
-    }
-
-    /// The menu on its quick tab (ctrl+k).
-    pub(crate) fn show_quick(&mut self) {
-        self.tab = Tab::Quick;
-        self.level = Level::Body;
     }
 
     /// A background read on its way (threads, messages, tokens, PRs): the host draws often.

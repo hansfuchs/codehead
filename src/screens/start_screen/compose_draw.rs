@@ -522,7 +522,7 @@ fn draw_task_notes(
     }
 
     if focused {
-        notes_label.push_str(" · enter: pick · x: drop all");
+        notes_label.push_str(" · enter: pick · ⌫: drop all");
     }
 
     frame.render_widget(label(&notes_label, focused), l_notes);

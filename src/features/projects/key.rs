@@ -70,12 +70,12 @@ fn key_projects_tab(tab: &mut ProjectsTab, key: KeyEvent) -> Out {
             tab.form = Some(Form::new(None, "", projects::TEMPLATE));
             tab.esc_at = None;
         }
-        KeyCode::Enter | KeyCode::Char('e') if count > 0 => tab.open_editor(),
+        KeyCode::Enter if count > 0 => tab.open_editor(),
         KeyCode::Char('x') if count > 0 => return toggle_done(tab),
         KeyCode::Char('d') if count > 0 => {
             tab.del = true;
         }
-        KeyCode::Char('o') if count > 0 => return super::open_ide(tab),
+        KeyCode::Char('e') if count > 0 => return super::open_ide(tab),
         _ => {}
     }
 

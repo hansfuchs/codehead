@@ -32,6 +32,27 @@ impl Merge {
         activate_stop(self, stop)
     }
 
+    /// d (twice): the label in focus off the PR.
+    pub(super) fn remove(&mut self, stop: Stop) -> Act {
+        let Stop::Label(i) = stop else {
+            return Act::None;
+        };
+
+        let Some(pr) = self.tab_ref().and_then(|tab| tab.pr.clone()) else {
+            return Act::None;
+        };
+
+        if !pr.can_edit {
+            return Act::Toast("0 rights to change the labels".into());
+        }
+
+        let Some(pending) = self.tab().and_then(|tab| remove_label(stop, &pr, tab, i)) else {
+            return Act::None;
+        };
+
+        resolve_pending(self, pending)
+    }
+
     /// The labels of the dropdown: the repo's (0 on the PR), filtered.
     pub(super) fn label_opts(&self, filter: &str) -> Vec<gh::Label> {
         let Some(pr) = self.tab_ref().and_then(|tab| tab.pr.as_ref()) else {
@@ -202,12 +223,7 @@ fn activate_stop(merge: &mut Merge, stop: Stop) -> Act {
         Stop::Body if pr.can_edit => edit_tab(tab, Edit::Body, &pr.body, false),
         Stop::Title | Stop::Body => return Act::Toast("0 rights to edit this pull request".into()),
         Stop::Status => return open_status_menu(tab, &pr),
-        Stop::Label(_) if !pr.can_edit => return Act::Toast("0 rights to change the labels".into()),
-        Stop::Label(i) => {
-            if let Some(pending) = remove_label(stop, &pr, tab, i) {
-                return resolve_pending(merge, pending);
-            }
-        }
+        Stop::Label(_) => return Act::Toast("d d: remove the label".into()),
         Stop::AddLabel => {
             open_label_menu(tab);
             load_label_options(merge, &pr);
@@ -249,7 +265,7 @@ fn remove_label(stop: Stop, pr: &gh::PullRequest, tab: &mut Tab, i: usize) -> Op
     if let Some(label) = pr.labels.get(i) {
         if !twice(tab, stop) {
             return Some(PendingAct::Act(Act::Toast(format!(
-                "enter again: remove the label {}",
+                "d again: remove the label {}",
                 label.name
             ))));
         }

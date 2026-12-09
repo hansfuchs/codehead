@@ -327,7 +327,7 @@ fn tab_moves_between_the_view_and_the_prompt_ctrl_p_is_the_menu() {
 }
 
 #[test]
-fn changes_view_keeps_letters_from_the_prompt_until_ctrl_m() {
+fn changes_view_keeps_letters_from_the_prompt_until_tab() {
     let mut view = view();
 
     press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
@@ -335,7 +335,7 @@ fn changes_view_keeps_letters_from_the_prompt_until_ctrl_m() {
 
     assert_eq!(view.prompt.input.text(), "", "j: a view key");
 
-    press(&mut view, KeyCode::Char('m'), KeyModifiers::CONTROL);
+    press(&mut view, KeyCode::Tab, KeyModifiers::NONE);
 
     assert!(view.panes.prompt_focus);
 

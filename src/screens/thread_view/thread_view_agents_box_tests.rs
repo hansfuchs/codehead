@@ -75,8 +75,8 @@ fn tab_highlights_an_agent_and_its_menu_opens_above_it() {
     assert_eq!(view.prompt.input.text(), "draft");
     assert!(screen(&mut view).contains("@zed"));
 
-    // ctrl+m: the prompt again
-    key(&mut view, KeyCode::Char('m'), KeyModifiers::CONTROL);
+    // esc: the prompt again
+    key(&mut view, KeyCode::Esc, KeyModifiers::NONE);
 
     assert!(view.agents.agents_focus.is_none());
 
@@ -132,7 +132,7 @@ fn remove_asks_a_2nd_enter_and_replace_picks_an_agent_off_the_thread() {
     key(&mut view, KeyCode::Right, KeyModifiers::NONE);
     key(&mut view, KeyCode::Char('2'), KeyModifiers::NONE);
 
-    assert!(screen(&mut view).contains("enter again: remove @zed"));
+    assert!(screen(&mut view).contains("d again: remove @zed"));
     assert!(!view.ops.borrow().iter().any(|recorded| recorded["op"] == "leave"));
 
     key(&mut view, KeyCode::Enter, KeyModifiers::NONE);
@@ -170,6 +170,29 @@ fn remove_asks_a_2nd_enter_and_replace_picks_an_agent_off_the_thread() {
     key(&mut view, KeyCode::Esc, KeyModifiers::NONE);
 
     assert!(view.agents.agents_focus.is_none(), "esc: the prompt");
+}
+
+#[test]
+fn double_d_removes_the_agent_under_the_cursor() {
+    crate::engine::flows::fixtures::install();
+
+    let mut view = view("agentsbox-0006");
+
+    key(&mut view, KeyCode::Tab, KeyModifiers::NONE);
+    key(&mut view, KeyCode::Right, KeyModifiers::NONE);
+    key(&mut view, KeyCode::Char('d'), KeyModifiers::NONE);
+
+    assert!(screen(&mut view).contains("d again: remove @zed"));
+    assert!(!view.ops.borrow().iter().any(|recorded| recorded["op"] == "leave"));
+
+    key(&mut view, KeyCode::Char('d'), KeyModifiers::NONE);
+    let left = view
+        .ops
+        .borrow()
+        .iter()
+        .any(|recorded| recorded["op"] == "leave" && recorded["agent"] == "zed");
+
+    assert!(left);
 }
 
 /// ctrl+p: per agent of the thread 3 rows (flow, remove, replace with), the agents box's actions.
@@ -328,33 +351,22 @@ fn menu_agent_rows_keep_their_agent_after_a_join() {
 }
 
 #[test]
-fn ctrl_m_gives_the_prompt_back_from_the_search_bar_and_another_view() {
+fn tab_gives_the_prompt_back_from_another_view() {
     crate::engine::flows::fixtures::install();
 
     let mut view = view("agentsbox-0003");
-
-    key(&mut view, KeyCode::Char('f'), KeyModifiers::CONTROL);
-
-    assert!(view.find.focus);
-
-    key(&mut view, KeyCode::Char('m'), KeyModifiers::CONTROL);
-
-    assert!(
-        !view.find.focus && view.find.open,
-        "the bar stays, the prompt has the keys"
-    );
-
-    key(&mut view, KeyCode::Char('a'), KeyModifiers::NONE);
-
-    assert_eq!(view.prompt.input.text(), "a");
 
     key(&mut view, KeyCode::F(4), KeyModifiers::NONE);
 
     assert!(!view.panes.prompt_focus);
 
-    key(&mut view, KeyCode::Char('m'), KeyModifiers::CONTROL);
+    while !view.panes.prompt_focus {
+        key(&mut view, KeyCode::Tab, KeyModifiers::NONE);
+    }
 
-    assert!(view.panes.prompt_focus);
+    key(&mut view, KeyCode::Char('a'), KeyModifiers::NONE);
+
+    assert_eq!(view.prompt.input.text(), "a");
 }
 
 #[test]

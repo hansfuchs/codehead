@@ -84,7 +84,8 @@ fn key_rows_list_the_keys_of_a_hint_line_and_run_nothing() {
 
     let mut menu = Menu::new(rows, None, Vec::new(), Vec::new());
 
-    menu.show_quick();
+    menu.tab = Tab::Quick;
+    menu.level = Level::Body;
     menu.qcursor = menu.items.iter().position(|item| item.key == "!").unwrap();
 
     assert_eq!(
@@ -102,7 +103,8 @@ fn key_rows_list_the_keys_of_a_hint_line_and_run_nothing() {
 fn the_quick_tab_scrolls_with_the_cursor() {
     let mut menu = long_menu();
 
-    menu.show_quick();
+    menu.tab = Tab::Quick;
+    menu.level = Level::Body;
     let top = screen(&mut menu);
 
     assert!(
@@ -119,15 +121,4 @@ fn the_quick_tab_scrolls_with_the_cursor() {
     assert_eq!(menu.qcursor, menu.items.len() - 1);
     assert!(bottom.contains("command 39") && bottom.contains('↑'), "{bottom}");
     assert_eq!(bottom.matches(" more").count(), 1, "{bottom}");
-}
-
-/// ctrl+k: the quick tab, from each tab of the menu.
-#[test]
-fn ctrl_k_shows_the_quick_tab() {
-    let mut menu = long_menu();
-
-    menu.tab = Tab::Search;
-    menu.key(KeyEvent::new(KeyCode::Char('k'), KeyModifiers::CONTROL));
-
-    assert!(menu.tab == Tab::Quick && menu.level == Level::Body);
 }
