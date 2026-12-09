@@ -861,8 +861,8 @@ h4 {
 
 
 /* ---------- TUI rules on the web (src/theme.rs) ---------- */
-/* hover: the surface1 bg; the current page: the accent pill (accent bg, paper text) */
-.side li a:hover {
+/* hover: the surface1 bg; the current page keeps its accent pill, with the paper dither like .tab-cta */
+.side li a:not([aria-current='page']):hover {
   background: var(--hover);
 }
 .pager a:hover {
