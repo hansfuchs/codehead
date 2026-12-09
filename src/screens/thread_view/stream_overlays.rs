@@ -8,7 +8,6 @@ impl View {
         let Some(at) = self.selection.hover.filter(|point| window.shown.contains(*point)) else {
             return;
         };
-
         let Some(row_index) = self.row_at(at.y) else {
             return;
         };

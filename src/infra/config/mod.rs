@@ -234,7 +234,6 @@ pub(crate) fn validate(key: &str, value: &str) -> Result<(), String> {
         harness_key if harness_key.starts_with("harness.") => {
             let mut parts = harness_key.splitn(3, '.').skip(1);
             let (name, field) = (parts.next().unwrap_or_default(), parts.next().unwrap_or_default());
-
             if crate::engine::harnesses::get(name).is_none() {
                 return Err(format!("{harness_key}: unknown harness {name}"));
             }
@@ -251,7 +250,6 @@ pub(crate) fn validate(key: &str, value: &str) -> Result<(), String> {
         }
         color_key if color_key.starts_with("colors.") && color_key != "colors.scheme" => {
             let name = &color_key["colors.".len()..];
-
             if !crate::domain::palette::NAMES.contains(&crate::domain::palette::slot_name(name)) {
                 return Err(format!("unknown key {color_key}"));
             }
@@ -276,7 +274,6 @@ impl Bind {
         use ratatui::crossterm::event::{KeyCode, KeyModifiers};
         let trimmed = text.trim();
         let lower = trimmed.to_ascii_lowercase();
-
         if let Some(number) = lower
             .strip_prefix('f')
             .and_then(|number_text| number_text.parse::<u8>().ok())

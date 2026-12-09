@@ -17,7 +17,6 @@ pub(crate) struct Skill {
 /// `name` + `description` of a SKILL.md's front matter (a folded / multi-line value: joined).
 pub(crate) fn front_matter(text: &str) -> (Option<String>, Option<String>) {
     let mut lines = text.lines();
-
     if lines.next().map(str::trim) != Some("---") {
         return (None, None);
     }
@@ -160,7 +159,6 @@ fn scan_path(
             dir.file_name()
                 .map_or_default(|stem| stem.to_string_lossy().into_owned())
         });
-
         if skill.is_empty() {
             continue;
         }

@@ -372,7 +372,6 @@ fn owner_says_yes(tx: &Sender<Input>, call: &crate::engine::remote_calls::Call, 
 
 fn forward_command(tx: &Sender<Input>, request: Value) -> Option<Value> {
     let (reply_tx, reply_rx) = mpsc::channel();
-
     if let ControlFlow::Break(()) = send_command_input(tx, request, reply_tx) {
         return None;
     }
@@ -394,7 +393,6 @@ fn send_command_input(tx: &Sender<Input>, request: Value, reply_tx: Sender<Value
 
 fn serve_subscription(tx: &Sender<Input>, writer: &mut UnixStream) {
     let (line_tx, line_rx) = mpsc::channel::<String>();
-
     if tx.send(Input::Subscribe(line_tx)).is_err() || writeln!(writer, "{}", json!({"ok": true})).is_err() {
         return;
     }

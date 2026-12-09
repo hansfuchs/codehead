@@ -50,7 +50,6 @@ fn call(request: &Value) -> Result<(Vec<Value>, String), String> {
     if let Some(agent) = request["agent"].as_str() {
         let listed =
             crate::engine::roster::get(agent).is_some_and(|profile| profile.mcp.iter().any(|listed| listed == name));
-
         if !listed {
             return Err(format!(
                 "{name}: not a server of agent {agent} (settings › mcp servers › g)"
@@ -109,7 +108,6 @@ fn post(server: &Server, token: &str, body: &str, session: Option<&str>) -> Resu
 /// event's `data:` lines joined).
 pub(crate) fn messages_of(body: &str) -> Vec<Value> {
     let trimmed = body.trim();
-
     if trimmed.is_empty() {
         return Vec::new();
     }
@@ -152,7 +150,6 @@ pub(crate) fn probe(server: &Server) -> Result<usize, String> {
         .iter()
         .find(|message| message["id"] == 2)
         .ok_or("tools/list: 0 JSON-RPC reply")?;
-
     if let Some(error) = reply.get("error") {
         return Err(format!("tools/list: {}", error["message"].as_str().unwrap_or("error")));
     }

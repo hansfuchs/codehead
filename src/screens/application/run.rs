@@ -14,7 +14,6 @@ fn run_application(application: &mut Application) {
     loop {
         events(application);
         let outcome = application.app.outcome.take().unwrap_or(Outcome::Quit);
-
         let Some(home_tab) = next_home(outcome, application) else {
             return;
         };
@@ -285,7 +284,6 @@ fn event_step(application: &mut Application) -> bool {
     };
 
     let failed = read_events(wait, application);
-
     if failed {
         return false;
     }

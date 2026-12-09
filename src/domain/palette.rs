@@ -258,7 +258,6 @@ fn set_palette_slot(palette: &mut Palette, name: &str, hex: &str) {
 /// `#RRGGBB` (or `RRGGBB`) → the color.
 pub(crate) fn parse_hex(text: &str) -> Option<Color> {
     let hex = text.trim().trim_start_matches('#');
-
     if hex.len() != 6 || !hex.chars().all(|character| character.is_ascii_hexdigit()) {
         return None;
     }

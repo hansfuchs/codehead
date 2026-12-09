@@ -151,7 +151,6 @@ fn move_path(src: &Path, dst: &Path) -> Result<(), String> {
         .arg(dst)
         .status()
         .is_ok_and(|status| status.success());
-
     if !ok {
         return Err(format!("cp {} {}: failed", src.display(), dst.display()));
     }
@@ -167,11 +166,9 @@ fn move_path(src: &Path, dst: &Path) -> Result<(), String> {
 /// Move NAME of CONFIG into DIR; a symlink stays at the old place. Lines of what happened.
 fn move_one(config: &Path, dir: &Path, name: &str) -> Result<Vec<String>, String> {
     let (src, dst) = (config.join(name), dir.join(name));
-
     let Ok(meta) = std::fs::symlink_metadata(&src) else {
         return Ok(Vec::new());
     };
-
     if meta.file_type().is_symlink() {
         return Ok(Vec::new());
     }
@@ -276,7 +273,6 @@ fn split_settings(home: &Path, local: &Path) -> Result<Vec<String>, String> {
     }
 
     let layers = config::read_layers(local)?;
-
     if layers.shared.is_none() {
         return Err(format!("{}: home is not {}", local.display(), home.display()));
     }
@@ -319,7 +315,6 @@ mod tests;
 fn move_entry(src: &Path, dst: &Path, name: &str) -> Result<String, String> {
     let from = src.join(name);
     let to = dst.join(name);
-
     if to.exists() {
         return Ok(format!("kept: {} ({} exists)", from.display(), to.display()));
     }

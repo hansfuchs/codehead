@@ -54,7 +54,6 @@ pub(super) fn size_gate(
 ) -> Option<i32> {
     loop {
         let (width, height) = size();
-
         if width >= MIN_W && height >= MIN_H {
             return None;
         }
@@ -105,7 +104,6 @@ pub(super) fn size_gate(
         let Ok(batch) = crate::infra::terminal::read_ready(Duration::from_millis(200)) else {
             return Some(QUIT);
         };
-
         if let ControlFlow::Break(code) = batch
             .into_iter()
             .try_for_each(|(event, _)| handle_size_event(top, &event))

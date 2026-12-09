@@ -61,7 +61,6 @@ impl Thread {
         let Some(turns) = self.turns.get_mut(agent) else {
             return;
         };
-
         let Some(started) = turns.started.take() else {
             return;
         };
@@ -95,7 +94,6 @@ fn last(took: &[u64]) -> impl Iterator<Item = &u64> {
 /// The median rest of the turns of TOOK longer than SPENT; None: fewer than `MIN_LONGER`.
 fn rest<'turns>(took: impl Iterator<Item = &'turns u64>, spent: u64) -> Option<u64> {
     let mut rest: Vec<u64> = took.filter(|&&took| took > spent).map(|took| took - spent).collect();
-
     if rest.len() < MIN_LONGER {
         return None;
     }

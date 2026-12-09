@@ -17,7 +17,6 @@ impl Pick {
             .unwrap_or(0)
             + 6)
         .clamp(20, 40) as u16;
-
         let Some(area) = dropdown::place(anchor, width, count, room, above) else {
             return;
         };

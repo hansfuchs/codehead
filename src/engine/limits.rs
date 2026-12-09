@@ -139,7 +139,6 @@ pub(crate) fn read() -> Vec<Window> {
     let Ok(text) = std::fs::read(path()) else {
         return Vec::new();
     };
-
     let Ok(value) = serde_json::from_slice::<Value>(&text) else {
         return Vec::new();
     };

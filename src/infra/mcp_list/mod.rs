@@ -37,14 +37,12 @@ fn run(cmd: &str, args: &[&str], limit: Duration) -> Result<String, String> {
 
     command.args(args);
     let out = crate::infra::models::probe(command, None, limit).map_err(|error| format!("{cmd}: {error}"))?;
-
     if out.timed_out {
         return Err(format!("{cmd} {}: 0 answer in {}s", args.join(" "), limit.as_secs()));
     }
 
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
     let err = String::from_utf8_lossy(&out.stderr);
-
     if text.trim().is_empty() && !err.trim().is_empty() {
         return Err(err.trim().lines().last().unwrap_or_default().to_string());
     }
@@ -59,7 +57,6 @@ pub(crate) fn refresh() -> Found {
 
     for harness in ["claude", "codex", "opencode"] {
         let Some(hr) = harnesses::get(harness) else { continue };
-
         if !crate::infra::paths::on_path(hr.bin) {
             continue;
         }

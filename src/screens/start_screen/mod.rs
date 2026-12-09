@@ -201,7 +201,6 @@ fn trash(path: &std::path::Path) -> Result<&'static str, String> {
             .status()
             .is_ok_and(|status| status.success())
     };
-
     if ok(std::process::Command::new("gio").arg("trash").arg(path)) {
         return Ok("moved to trash");
     }

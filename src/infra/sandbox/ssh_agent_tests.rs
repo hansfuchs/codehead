@@ -144,7 +144,6 @@ fn with_agent(program: &Path, agent: &Path) -> std::process::Command {
 #[test]
 fn ssh_keygen_signs_receipts_through_the_proxy() {
     let tools = ["ssh-agent", "ssh-add", "ssh-keygen"].map(crate::infra::paths::which);
-
     let [Some(ssh_agent), Some(ssh_add), Some(keygen)] = tools else {
         return;
     };

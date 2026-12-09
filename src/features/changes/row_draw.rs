@@ -222,7 +222,6 @@ fn review_thread_line(
     };
 
     let lines = gh_lines(thread, inner);
-
     let Some((head, text)) = lines.get(line_index) else {
         return bar(Vec::new());
     };

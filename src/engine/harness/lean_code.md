@@ -21,7 +21,7 @@ Take the first option that fully works:
 - No abstraction, wrapper, type conversion, option, config, boilerplate or "for later" code nobody asked for. Keep values in the form the platform already gives you. Deletion beats addition. Keep the structure the codebase already has: its layers, interfaces and conventions.
 - The shortest working diff wins, once you know everything it must touch. A one-liner that needs decoding is not short.
 - Comment only the why the code cannot show, in one line.
-- Short is not dense: a blank line between the steps of a function (setup, each multi-line block, the result), unless the project's formatter or style says otherwise.
+- Short is not dense: a blank line between the steps of a function (setup, each multi-line block, the result), unless the project's formatter or style says otherwise. A 1-line early exit (`if (!rows) return;`) stays directly under the line that sets its variable.
 - Bug fix: before you edit, grep every caller of the function you touch, then fix the root cause once in the shared code.
 - Code you move or merge keeps its error handling and validation.
 - Between options of equal size, take the one that is correct on edge cases.

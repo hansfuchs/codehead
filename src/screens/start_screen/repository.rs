@@ -20,7 +20,6 @@ impl App {
             .get(self.repository.where_i)
             .cloned()
             .unwrap_or(Where::NewWorktree);
-
         if choice == Where::Current {
             return Ok(Target::Worktree {
                 path: self.repository.here_dir.clone(),
@@ -50,7 +49,6 @@ impl App {
     /// `<prefix>/<slug of the title>`.
     fn title_branch(&self) -> Result<String, String> {
         let name = slug(&self.task_title());
-
         if name.is_empty() {
             return Err("title needs letters or digits (branch name)".into());
         }
@@ -107,7 +105,6 @@ impl App {
         } else {
             threads::repo_root(&entry.path)
         };
-
         let Some(root) = root else {
             return self.toast(format!("{}: 0 git repo", tilde(&entry.path)), true);
         };
@@ -145,7 +142,6 @@ impl App {
     /// repo codehead started in: 0 change.
     pub(crate) fn use_default_repo(&mut self, dir: &Path) {
         let Some(root) = threads::repo_root(dir) else { return };
-
         if self.cfg.repo.as_ref() == Some(&root) {
             return;
         }

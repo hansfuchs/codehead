@@ -82,7 +82,6 @@ fn check_clone(args: &[String], owners: &[String]) -> Result<(), String> {
         .and_then(|_| super::remote_rules::github_repo(url))
         .ok_or_else(|| format!("git clone {url}: only a GitHub repo"))?;
     let owner = repo.split('/').next().unwrap_or_default();
-
     if !owners.iter().any(|known| known.eq_ignore_ascii_case(owner)) {
         return Err(format!("git clone {url}: only a repo of {}", owners.join(", ")));
     }
@@ -97,7 +96,6 @@ fn check_option(name: &str, value: &str) -> Result<(), String> {
         "--origin" | "-o" => value == "origin",
         _ => is_ref(value),
     };
-
     if valid {
         return Ok(());
     }
@@ -135,7 +133,6 @@ fn check_name(dir: &str) -> Result<(), String> {
         && dir
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte));
-
     if valid {
         return Ok(());
     }

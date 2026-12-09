@@ -198,11 +198,9 @@ pub(crate) fn source(dir: &Path, fallback: &str) -> Source {
     let Some(file) = devcontainer_file(dir) else {
         return fallback();
     };
-
     let Some(config) = std::fs::read_to_string(&file).ok().and_then(|text| parse_jsonc(&text)) else {
         return fallback();
     };
-
     if let Some(image) = config["image"].as_str().filter(|image| !image.is_empty()) {
         return Source::Image(image.to_string());
     }
@@ -210,7 +208,6 @@ pub(crate) fn source(dir: &Path, fallback: &str) -> Source {
     let base = file.parent().unwrap_or(dir);
     let build = &config["build"];
     let dockerfile = build["dockerfile"].as_str().or_else(|| config["dockerFile"].as_str());
-
     let Some(name) = dockerfile else {
         return fallback();
     };
@@ -330,7 +327,6 @@ pub(crate) fn prepare(engine: &Path, source: &Source) -> Result<String, String> 
 
     let text = std::fs::read_to_string(file).map_err(|error| format!("{}: {error}", file.display()))?;
     let tag = build_tag(&text);
-
     if has_image(engine, &tag) {
         return Ok(tag);
     }
@@ -347,7 +343,6 @@ pub(crate) fn prepare(engine: &Path, source: &Source) -> Result<String, String> 
     // a build that hangs (a stalled registry) never holds the thread's setup for good
     let out = crate::infra::process::run(command, None, BUILD_MAX)
         .map_err(|error| format!("{}: {error}", engine.display()))?;
-
     if out.timed_out {
         return Err(format!("image build: stopped after {} min", BUILD_MAX.as_secs() / 60));
     }

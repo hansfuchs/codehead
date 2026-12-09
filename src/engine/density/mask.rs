@@ -147,7 +147,6 @@ fn quote_step(bytes: &[u8], at: usize, state: &mut State) -> usize {
     let State::Quote { close, escapes, .. } = state else {
         return at + 1;
     };
-
     if *escapes && bytes[at] == b'\\' {
         return at + 2;
     }
@@ -166,7 +165,6 @@ fn quote_step(bytes: &[u8], at: usize, state: &mut State) -> usize {
 fn raw_start(bytes: &[u8], at: usize) -> Option<usize> {
     let ident_before = at > 0 && (bytes[at - 1].is_ascii_alphanumeric() || bytes[at - 1] == b'_');
     let byte_prefix = at > 0 && bytes[at - 1] == b'b' && (at < 2 || !bytes[at - 2].is_ascii_alphanumeric());
-
     if bytes[at] != b'r' || (ident_before && !byte_prefix) {
         return None;
     }

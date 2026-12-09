@@ -206,7 +206,6 @@ fn record_session(agent: &str, session: &str, model: &str, host: &mut Host) -> b
         .models
         .insert(agent.to_string(), model.to_string())
         .is_some_and(|old| old != model);
-
     if known && !switched {
         return false;
     }

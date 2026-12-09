@@ -58,7 +58,6 @@ pub(crate) fn scan_now(home: &Path) {
 /// used, and a new scan starts in the background. 0 scan at all: 1 scan now.
 pub(super) fn found_in(home: &Path) -> Vec<PathBuf> {
     let last = in_memory(home);
-
     if let Some((true, found)) = last {
         return found;
     }

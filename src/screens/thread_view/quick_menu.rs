@@ -278,7 +278,6 @@ fn menu_pull_request(view: &mut View, entry: crate::screens::merge::pr_list::Ent
 fn menu_agent_row(view: &mut View, id: usize) -> bool {
     view.menu = None;
     let (i, row) = ((id - AGENT_ITEMS) / 3, (id - AGENT_ITEMS) % 3);
-
     let Some(agent) = view
         .agents
         .menu_agents

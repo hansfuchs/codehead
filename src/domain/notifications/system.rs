@@ -25,7 +25,6 @@ pub(super) fn notes() -> Vec<Note> {
     static MACHINE: OnceLock<Machine> = OnceLock::new();
 
     let off = std::env::var_os("CODEHEAD_NO_TOOL_NOTES").is_some_and(|flag| !flag.is_empty() && flag != "0");
-
     if off || crate::infra::tutorial::active().is_some() {
         return Vec::new();
     }

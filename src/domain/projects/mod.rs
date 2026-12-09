@@ -199,13 +199,11 @@ pub(crate) const TEMPLATE: &str = "Goal: \n\n## Decisions\n\n## Open\n";
 pub(crate) fn create_in(dir: &Path, title: &str) -> Result<Project, String> {
     let title = title.trim();
     let slug = crate::domain::notes::slug(title);
-
     if slug.is_empty() {
         return Err("title: 1 letter or digit at least".into());
     }
 
     let path = dir.join(format!("{slug}.md"));
-
     if path.exists() {
         return Err(format!("{slug}: exists"));
     }
@@ -321,7 +319,6 @@ Title: `area: outcome`, imperative, e.g. `menu: live quick commands`; never vagu
 
     let Some(repo) = repo_of(thread) else { return text };
     let active: Vec<Project> = list(&repo).into_iter().filter(|project| !project.done).collect();
-
     if active.is_empty() {
         return text;
     }

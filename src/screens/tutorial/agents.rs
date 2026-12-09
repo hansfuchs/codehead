@@ -140,7 +140,6 @@ pub(crate) fn agent(args: &[String]) -> ! {
 fn serve_tutorial_agent(kv: &HashMap<String, String>, role: &str, mut agent: Agent, mut turns: u32) -> ! {
     for line in io::stdin().lock().lines() {
         let Ok(line) = line else { break };
-
         let Ok(message) = serde_json::from_str::<Value>(&line) else {
             continue;
         };

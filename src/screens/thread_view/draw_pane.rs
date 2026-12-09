@@ -71,7 +71,6 @@ impl View {
         self.panes.changes.draw(frame, area);
 
         let row = self.panes.changes.head_rect();
-
         if row.height == 0 {
             return;
         }

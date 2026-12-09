@@ -82,7 +82,6 @@ pub(super) fn walk(root: &Path, dir: &Path, depth: usize, out: &mut Vec<(u64, St
         }
 
         let name = entry.file_name().to_string_lossy().into_owned();
-
         if name.starts_with('.')
             || matches!(
                 name.as_str(),
@@ -178,7 +177,6 @@ pub(super) fn issues(cwd: &Path) -> Vec<Item> {
         "--json",
         "number,title,body,updatedAt",
     ];
-
     let Ok(out) = crate::infra::gh::in_dir(Some(cwd), &args, None) else {
         return Vec::new();
     };

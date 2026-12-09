@@ -51,7 +51,6 @@ fn pinned(top: usize, view: &View) -> Vec<usize> {
     let Some(row) = view.layout.rows.get(top) else {
         return Vec::new();
     };
-
     if row.head || matches!(row.body, Body::Blank | Body::Group(..) | Body::Hits(_) | Body::Conflict) {
         return Vec::new();
     }

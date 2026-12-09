@@ -7,7 +7,6 @@ impl View {
         };
 
         let col = at.x - self.layout.stream_rect.x;
-
         if mouse_link(self, row, col) || mouse_copy(self, row, col) || mouse_hit(self, row) {
             return;
         }

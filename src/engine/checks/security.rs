@@ -268,7 +268,6 @@ pub(crate) fn deps(dir: &Path, base: &str, lockfiles: &[String]) -> Run {
 /// from it). 0 base version: 0 vulnerabilities.
 fn base_vulnerabilities(dir: &Path, base: &str, lockfile: &str) -> BTreeSet<String> {
     let text = git(dir, &["show", &format!("{base}:{lockfile}")]);
-
     if text.is_empty() {
         return BTreeSet::new();
     }

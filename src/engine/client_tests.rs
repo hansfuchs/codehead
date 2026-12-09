@@ -14,7 +14,6 @@ fn fake_host(dir: &Path, id: &str, quits: bool) -> std::thread::JoinHandle<()> {
 fn serve_requests(quits: bool, path: &PathBuf, listener: &UnixListener) {
     for stream in listener.incoming().flatten() {
         let mut line = String::new();
-
         if let ControlFlow::Break(()) = read_request(&stream, &mut line) {
             continue;
         }

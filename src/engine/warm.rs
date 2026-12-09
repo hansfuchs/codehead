@@ -110,7 +110,6 @@ fn due_new(limits: &Value, harness: &str, now: u64) -> bool {
     };
 
     let at = resets + DELAY;
-
     if now < at {
         return false;
     }
@@ -155,7 +154,6 @@ fn warm_due_windows(limits: &Value, now: u64) {
     let any_due = limits
         .as_object()
         .is_some_and(|keys| keys.keys().any(|key| due_new(limits, key, now)));
-
     if !any_due {
         return;
     }

@@ -17,7 +17,6 @@ pub(super) fn history(shell: &mut ShellComp) -> Arc<Vec<String>> {
 pub(super) fn uses(thread_commands: &[String], shell: &mut ShellComp) -> Arc<HashMap<String, usize>> {
     let hist = history(shell);
     let key = (thread_commands.len(), shell.catalog.history.is_some());
-
     if let Some((cached_key, cached)) = &shell.uses
         && *cached_key == key
     {

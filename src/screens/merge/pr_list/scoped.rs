@@ -29,7 +29,6 @@ impl PrList {
     pub(crate) fn set_scope(&mut self, items: Vec<Item>, me: Option<String>) {
         let entries: Vec<Entry> = items.into_iter().map(|item| Entry { item, thread: None }).collect();
         let me: Vec<String> = me.into_iter().collect();
-
         if entries == self.entries && me == self.meta.me {
             return;
         }
@@ -61,7 +60,6 @@ impl PrList {
             .as_ref()
             .and_then(|opened| shown.iter().position(|&i| self.entries[i].item.pr == *opened));
         let to = from.unwrap_or(self.cursor).saturating_add_signed(delta).min(last);
-
         if from == Some(to) {
             return None;
         }

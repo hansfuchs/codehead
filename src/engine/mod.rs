@@ -203,7 +203,6 @@ pub(crate) fn ensure_run_dir() -> Result<PathBuf, String> {
 
     // SAFETY: getuid has 0 failure modes.
     let uid = unsafe { libc::getuid() };
-
     if !meta.is_dir() || meta.uid() != uid {
         return Err(format!("{}: not a dir of this user", dir.display()));
     }
@@ -272,7 +271,6 @@ fn sweep_host_temp(dir: &Path) {
 /// same path, else `codehead` on $PATH.
 pub(crate) fn exe() -> PathBuf {
     let current = std::env::current_exe().ok();
-
     if let Some(path) = &current
         && path.exists()
     {
@@ -379,7 +377,6 @@ pub(crate) fn read_record<T: serde::de::DeserializeOwned + Default>(path: &std::
     let Ok(bytes) = std::fs::read(path) else {
         return T::default();
     };
-
     if let Ok(value) = serde_json::from_slice(&bytes) {
         return value;
     }

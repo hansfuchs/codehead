@@ -72,7 +72,6 @@ fn save_new_comment(view: &mut View, spots: &[Spot], level: super::rank::Level, 
         .map(|comment| comment.id.clone())
         .collect();
     let mut acts = ids.iter().filter_map(|id| mention(id, message, "", view));
-
     let Some(Act::Mention {
         to,
         mut text,
@@ -113,7 +112,6 @@ fn save_new_comment(view: &mut View, spots: &[Spot], level: super::rank::Level, 
 
 fn save_reply(view: &mut View, message: &str, id: &str) -> Act {
     let named = !threads::mentioned(message, &agent_names(view), "").is_empty();
-
     if let Err(error) = view.write_through(|thread_id| threads::reply(thread_id, "", id, message, named)) {
         return Act::Toast(error);
     }
@@ -195,7 +193,6 @@ fn mention(id: &str, text: &str, old: &str, view: &View) -> Option<Act> {
         .into_iter()
         .filter(|name| !before.contains(name))
         .collect();
-
     if to.is_empty() {
         return None;
     }
@@ -211,7 +208,6 @@ fn mention(id: &str, text: &str, old: &str, view: &View) -> Option<Act> {
 
 fn add_comment_at_view(view: &mut View, spots: &[Spot], text: &str, level: crate::domain::changes::rank::Level) {
     let text = text.trim();
-
     if text.is_empty() {
         return;
     }

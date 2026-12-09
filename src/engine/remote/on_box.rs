@@ -239,7 +239,6 @@ pub(crate) fn read_lines(path: &Path, offset: &mut u64) -> Vec<String> {
     let Ok(mut file) = std::fs::File::open(path) else {
         return Vec::new();
     };
-
     if file.seek(SeekFrom::Start(*offset)).is_err() {
         return Vec::new();
     }

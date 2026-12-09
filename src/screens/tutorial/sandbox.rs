@@ -217,7 +217,6 @@ fn sweep_dir(base: &Path) {
 
 fn sweep_entry(entry: &std::fs::DirEntry) {
     let name = entry.file_name().to_string_lossy().into_owned();
-
     let Some(pid) = name
         .strip_prefix("codehead-tutorial-")
         .and_then(|suffix| suffix.parse::<i32>().ok())
@@ -227,7 +226,6 @@ fn sweep_entry(entry: &std::fs::DirEntry) {
 
     // signal 0: the process is there (EPERM: there, another user's)
     let alive = unsafe { libc::kill(pid, 0) } == 0 || io::Error::last_os_error().raw_os_error() == Some(libc::EPERM);
-
     if alive {
         return;
     }

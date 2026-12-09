@@ -114,7 +114,6 @@ impl Form {
 
 fn toggle_done(tab: &mut ProjectsTab) -> Out {
     let project = tab.items[tab.cursor].clone();
-
     if let Err(error) = projects::set_done(&project, !project.done) {
         return Out::Toast(error);
     }

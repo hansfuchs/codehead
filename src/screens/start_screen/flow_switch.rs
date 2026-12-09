@@ -50,7 +50,6 @@ impl App {
             .iter()
             .find(|(_, i)| self.agent_list.agents.get(*i).is_some_and(|card| card.name == agent))
             .map(|(card, _)| *card);
-
         let Some(card) = card else {
             return;
         };
@@ -74,7 +73,6 @@ impl App {
             })
             .collect();
         let width = card.width.max(36);
-
         let Some(place) = dropdown::place(card, width, rows.len(), area, false) else {
             return;
         };

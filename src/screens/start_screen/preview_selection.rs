@@ -49,7 +49,6 @@ impl App {
 
 pub(super) fn hover_list(app: &App, at: ratatui::prelude::Position) -> Option<Rect> {
     let list = app.preview.regions.list;
-
     if !list.contains(at) {
         return None;
     }

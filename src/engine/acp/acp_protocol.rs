@@ -292,7 +292,6 @@ fn start_branch(state: &mut State) -> Result<(), String> {
 /// The branched thread's log goes on top of the 1st prompt of the new session.
 pub(super) fn branch_context(state: &mut State) {
     let context = std::mem::take(&mut state.setup.context);
-
     if context.trim().is_empty() {
         return;
     }
@@ -336,7 +335,6 @@ fn establish_session(why: Pending, err: Option<&str>, result: &Value, state: &mu
 
         result["sessionId"].as_str().map(String::from)
     };
-
     let Some(sid) = sid else {
         return Err("session/new: 0 session id".into());
     };

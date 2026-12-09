@@ -93,7 +93,6 @@ fn key_action(event: &Event) -> KeyAction {
     let Event::Key(key) = event else {
         return KeyAction::Continue;
     };
-
     if key.kind == KeyEventKind::Release {
         return KeyAction::Continue;
     }

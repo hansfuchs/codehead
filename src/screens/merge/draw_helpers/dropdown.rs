@@ -4,7 +4,6 @@ pub(super) fn draw_dropdown(merge: &mut Merge, frame: &mut Frame, focused: bool)
     let Some(tab) = merge.tab_ref() else {
         return;
     };
-
     let Some(menu) = &tab.input.menu else {
         return;
     };
@@ -19,7 +18,6 @@ pub(super) fn draw_dropdown(merge: &mut Merge, frame: &mut Frame, focused: bool)
         .max()
         .unwrap_or(20)
         .clamp(28, 60) as u16;
-
     let Some(menu_area) = crate::ui::dropdown::place(
         Rect {
             y: anchor.y,

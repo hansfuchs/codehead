@@ -45,7 +45,6 @@ impl TextArea {
 
         let edge =
             |ch: char| ch.is_whitespace() || matches!(ch, '(' | ')' | '[' | ']' | '"' | '\'' | '`' | '<' | '>' | ',');
-
         if line.get(self.cur.col).is_some_and(|&ch| !edge(ch)) {
             return None;
         }
@@ -57,7 +56,6 @@ impl TextArea {
         }
 
         let word: String = line[start..self.cur.col].iter().collect();
-
         if !word.contains('/')
             || word.starts_with('@')
             || (start > 0 && line[start - 1] == crate::infra::config::command_key())
@@ -94,7 +92,6 @@ impl TextArea {
         }
 
         let at = start - 1;
-
         if at > 0 && !(line[at - 1].is_whitespace() || matches!(line[at - 1], '(' | '[' | '"' | '\'')) {
             return None;
         }
@@ -160,7 +157,6 @@ impl TextArea {
         }
 
         let (vrow, x) = self.visual_of(pos);
-
         if vrow < self.scroll || vrow >= self.scroll + self.area.height as usize {
             return None;
         }
@@ -203,7 +199,6 @@ fn locate_shortcut(input: &TextArea, at: Option<Position>) -> Option<(Pos, Strin
     } else {
         return None;
     };
-
     if hash > 0 && !(line[hash - 1].is_whitespace() || matches!(line[hash - 1], '(' | '[' | '"' | '\'')) {
         return None;
     }

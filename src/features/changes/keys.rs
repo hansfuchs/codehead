@@ -179,7 +179,6 @@ fn delete_comment_key(view: &mut View) -> Option<Act> {
     // a reply: that reply goes
     if let Some((ci, Some(reply))) = view.row_comment(view.at) {
         let id = view.comment_state.comments[ci].id.clone();
-
         if let Err(error) = view.write_through(|thread_id| threads::edit(thread_id, &id, Some(reply), "")) {
             return Some(Act::Toast(error));
         }
@@ -300,7 +299,6 @@ fn send_comments_key(view: &mut View) -> Act {
         .iter()
         .filter(|comment| comment.open() && !comment.sent)
         .collect();
-
     let Some(text) = batch(&new) else {
         return Act::Toast(format!(
             "0 new comments · {} open, sent already · c: comment on the line",

@@ -71,7 +71,6 @@ fn load_thread_messages(out: &mut Vec<Msg>, thread: &store::Thread, dir: Option<
             Kind::Text { text } => (event.agent.clone().unwrap_or_default(), text.clone()),
             _ => continue,
         };
-
         if let ControlFlow::Break(()) = skip_empty_text(&text) {
             continue;
         }
@@ -138,7 +137,6 @@ pub(crate) fn hit(message: &Msg, words: &[String]) -> bool {
 /// Indexes of MSGS that match QUERY: best first, then oldest first. Max. MAX.
 pub(crate) fn find(msgs: &[Msg], query: &str) -> Vec<usize> {
     let words: Vec<String> = query.split_whitespace().map(lower).collect();
-
     if words.is_empty() {
         return Vec::new();
     }

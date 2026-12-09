@@ -37,7 +37,6 @@ pub(crate) fn kill(command: &str) -> usize {
         .map(str::trim)
         .find(|line| line.len() >= 6)
         .unwrap_or_default();
-
     if needle.is_empty() {
         return 0;
     }
@@ -147,7 +146,6 @@ fn below_host(table: &[Process], pid: u32) -> bool {
         let Some(process) = table.iter().find(|process| process.pid == current) else {
             return false;
         };
-
         if is_host(process) {
             return true;
         }
@@ -213,7 +211,6 @@ fn parse_watch(now: u64, watches: &mut HashMap<String, Watch>, row: &Value) {
     let codex = input["type"] == "commandExecution";
     let monitor = name.eq_ignore_ascii_case("monitor") || name.to_ascii_lowercase().ends_with("__monitor");
     let background = input["command"].is_string() && input["run_in_background"] == true;
-
     if !monitor && !background && !codex {
         return;
     }
@@ -244,7 +241,6 @@ fn parse_watch(now: u64, watches: &mut HashMap<String, Watch>, row: &Value) {
         .or_else(|| background.then(|| millis(&input["timeout"])).flatten())
         .or((monitor || codex).then_some(1_800_000));
     let expires = timeout.map(|timeout| row["at"].as_u64().unwrap_or(now).saturating_add(timeout));
-
     if expires.is_some_and(|expires| expires <= now) {
         return;
     }
@@ -320,7 +316,6 @@ pub(crate) fn completed(path: &str) -> HashSet<String> {
 
     let _ = file.seek(SeekFrom::Start(entry.offset));
     let mut bytes = Vec::new();
-
     if file.read_to_end(&mut bytes).is_err() {
         return entry.ended.clone();
     }
@@ -350,7 +345,6 @@ fn read_completed_tasks(entry: &mut Transcript, end: usize) {
             Some("user") if value["origin"]["kind"] == "task-notification" => value["message"]["content"].as_str(),
             _ => None,
         };
-
         let Some(text) = text.filter(|notice| notice.contains("<task-notification>")) else {
             continue;
         };

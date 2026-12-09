@@ -41,7 +41,6 @@ impl Target {
             ),
             _ => (text, None),
         };
-
         if !crate::infra::sandbox::valid_host(host) {
             return Err(format!("not an SSH target: {text:?}"));
         }

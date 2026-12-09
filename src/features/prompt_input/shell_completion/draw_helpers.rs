@@ -29,7 +29,6 @@ fn render_suggestion_shell_comp(
         col: input.text().chars().count(),
     };
     let Some(screen) = input.screen_pos(end) else { return };
-
     if screen.x >= area.right() || !area.contains(Position { x: area.x, y: screen.y }) {
         return;
     }

@@ -186,7 +186,6 @@ fn draw_spawn_row(buffer: &mut ratatui::buffer::Buffer, geometry: &SpawnGeometry
 
     for (column, character) in row.chars().enumerate() {
         let (x, y) = (x0 + column as i32, y0 + index as i32);
-
         if x < i32::from(area.x)
             || y < i32::from(area.y)
             || x >= i32::from(area.right())
@@ -197,7 +196,6 @@ fn draw_spawn_row(buffer: &mut ratatui::buffer::Buffer, geometry: &SpawnGeometry
 
         let inside = (i32::from(slot.x)..i32::from(slot.x + slot.width)).contains(&x)
             && (i32::from(slot.y)..bottom).contains(&y);
-
         if !inside && (character == ' ' || character == '\u{2800}') {
             continue;
         }
@@ -262,7 +260,6 @@ fn draw_spawns_sprite(
         || crate::domain::sprites::default_for(name).desynced(name),
         |(sprite, _)| sprite.clone(),
     );
-
     let Some(rows) = spawn.rows(&sprite.avatar, view.avatar_status(name)) else {
         return;
     };

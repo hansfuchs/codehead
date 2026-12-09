@@ -44,7 +44,6 @@ impl View {
     pub(super) fn hint_cold_cache(&mut self, to: &[String]) {
         let Some(snap) = &self.cost_box.snap else { return };
         let cold = snap.cold(to, crate::engine::now_ms());
-
         let Some((agent, tokens, idle)) = cold.first() else {
             return;
         };

@@ -34,7 +34,6 @@ pub(crate) fn symbols(lines: &str) -> BTreeMap<String, Vec<String>> {
         let Ok(tag) = serde_json::from_str::<serde_json::Value>(line) else {
             continue;
         };
-
         let (Some(name), Some(path)) = (tag["name"].as_str(), tag["path"].as_str()) else {
             continue;
         };

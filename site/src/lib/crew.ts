@@ -105,8 +105,8 @@ function canvas(d: Data, a: Avatar, st: Status | 'spawn' | '-', since: number, t
 
   if (st === 'spawn') {
     const f = Math.min(a.spawn.length - 1, Math.floor(since * d.fps));
-
     if (f < a.spawn.length - 1) return a.spawn[f]!;
+
     st = 'idle';
   }
 
@@ -129,15 +129,15 @@ const DOTS: [number, number][] = [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]
 /** Draws braille ROWS on FACE: 1 square of DOT device px per set dot, 1 DOT of space between. */
 function dots(face: HTMLCanvasElement, rows: string[], dot: number): void {
   const ctx = face.getContext('2d');
-
   if (!ctx) return;
+
   ctx.clearRect(0, 0, face.width, face.height);
   ctx.fillStyle = getComputedStyle(face).color;
   rows.forEach((row, r) => {
     [...row].forEach((ch, c) => {
       const bits = ch.codePointAt(0)! - 0x2800;
-
       if (bits <= 0 || bits > 255) return;
+
       DOTS.forEach(([dx, dy], bit) => {
         if (bits & (1 << bit)) ctx.fillRect((c * 2 + dx) * dot * 2, (r * 4 + dy) * dot * 2, dot, dot);
       });

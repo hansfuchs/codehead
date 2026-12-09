@@ -28,7 +28,6 @@ impl FlowsTab {
             multi_h,
             cur_rect,
         } = context;
-
         if *y >= inner.bottom() {
             return ControlFlow::Break(());
         }

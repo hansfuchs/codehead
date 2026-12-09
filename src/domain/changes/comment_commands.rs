@@ -113,7 +113,6 @@ pub(crate) fn set_comment_state(
             .iter()
             .filter(|id| !all.iter().any(|comment| &comment.id == *id))
             .collect();
-
         if !unknown.is_empty() {
             return Err(format!(
                 "unknown comment ids: {} (the `comments` tool lists them)",

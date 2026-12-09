@@ -4,7 +4,6 @@ use std::ops::ControlFlow;
 impl App {
     pub(super) fn move_cursor(&mut self, delta: isize) {
         let count = self.note_list.rows.len();
-
         if count == 0 {
             return;
         }
@@ -19,7 +18,6 @@ impl App {
 
     pub(super) fn fold(&mut self, open: bool) {
         let Some(row) = self.current().cloned() else { return };
-
         if let Row::Dir { path, collapsed, .. } = &row
             && fold_dir(self, open, path, *collapsed).is_break()
         {

@@ -21,7 +21,6 @@ pub(crate) fn backup_ref(thread: &str) -> String {
 /// (cascade). HEAD must still be HEAD (else an agent committed meanwhile: 0 change).
 pub(crate) fn uncommit(dir: &Path, picks: &[String], head: &str, thread: &str) -> Result<Uncommitted, String> {
     let now = git(dir, &["rev-parse", "HEAD"])?.trim().to_string();
-
     if now != head {
         return Err("HEAD moved meanwhile: read again (r), pick again".into());
     }
@@ -39,7 +38,6 @@ pub(crate) fn uncommit(dir: &Path, picks: &[String], head: &str, thread: &str) -
             .lines()
             .map(str::to_string)
             .collect();
-
         if let Some(pushed) = picks.iter().find(|oid| !local.contains(*oid)) {
             return Err(format!("{}: pushed (0 uncommit)", short(pushed)));
         }
@@ -67,7 +65,6 @@ fn replay_uncommitted_history(
         let mut it = line.split_whitespace();
         let Some(oid) = it.next() else { continue };
         let parents: Vec<String> = it.map(str::to_string).collect();
-
         if parents.len() > 1 {
             return Err(format!("{}: a merge commit in the range (0 uncommit)", short(oid)));
         }
@@ -260,7 +257,6 @@ pub(crate) fn replay(
             ));
         }
     };
-
     if conflicted.is_empty() {
         return Ok(tree);
     }
@@ -345,7 +341,6 @@ pub(crate) fn recommit(dir: &Path, commit: &str, tree: &str, parent: &str) -> Re
         ],
     )?;
     let fields: Vec<&str> = meta.trim_end_matches('\n').split('\0').collect();
-
     if fields.len() < 6 {
         return Err(format!("{}: 0 metadata", short(commit)));
     }

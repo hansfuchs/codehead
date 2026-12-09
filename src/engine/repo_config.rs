@@ -93,13 +93,11 @@ fn config_gate(args: &[String]) -> Result<Gate, String> {
             .iter()
             .any(|flag| arg == flag || (flag.starts_with("--") && super::remote_rules::names_option(arg, flag)))
     };
-
     if let Some(arg) = args.iter().find(|arg| refused(arg)) {
         return Err(format!("git config {arg}: only the repo's config, 0 editor"));
     }
 
     let plain = |arg: &str| READS.contains(&arg) || PLAIN.contains(&arg) || arg.starts_with("--type=");
-
     if let Some(arg) = args.iter().find(|arg| arg.starts_with('-') && !plain(arg)) {
         return Ok(Gate::Ask(format!(
             "git config {arg}: an option codehead does not know, may change .git/config: runs outside the sandbox"
@@ -118,7 +116,6 @@ fn config_gate(args: &[String]) -> Result<Gate, String> {
             && !args
                 .iter()
                 .any(|arg| arg.starts_with("--unset") || arg.ends_with("-section"));
-
     if reads {
         return Ok(Gate::Run);
     }
@@ -130,7 +127,6 @@ fn config_gate(args: &[String]) -> Result<Gate, String> {
 
     let section = args.iter().any(|arg| arg.ends_with("-section"))
         || words.first().is_some_and(|word| word.ends_with("-section"));
-
     if !section && safe_key(&key) {
         return Ok(Gate::Run);
     }

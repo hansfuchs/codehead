@@ -21,7 +21,6 @@ pub(super) fn change_rows(call: &Call, width: usize, margin: &[Span<'static>]) -
     let file = file_diff(call)?;
     let margin_width: usize = margin.iter().map(|span| span.content.width()).sum();
     let box_width = width.saturating_sub(margin_width);
-
     if box_width < MIN_WIDTH {
         return None;
     }

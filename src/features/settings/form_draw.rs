@@ -218,7 +218,6 @@ impl Form {
     /// The value of setting I as its row shows it. 0 value of its own: what holds, muted.
     fn value_spans(&self, i: usize) -> Vec<Span<'static>> {
         let value = &self.values[i];
-
         if value.is_empty() {
             return vec![Span::styled(self.default_of(i), theme::muted())];
         }

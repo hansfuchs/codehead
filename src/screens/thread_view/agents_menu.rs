@@ -21,7 +21,6 @@ impl View {
         };
 
         let count = self.agents.order.len();
-
         if count == 0 {
             return;
         }
@@ -151,7 +150,6 @@ impl View {
             .iter()
             .find(|(rect, _)| rect.contains(at))
             .map(|(_, row)| *row);
-
         let (Some(row), Some(focus)) = (row, self.agents.agents_focus.as_mut()) else {
             return false;
         };
@@ -175,7 +173,6 @@ impl View {
         let Some(focus) = self.agents.agents_focus.clone() else {
             return;
         };
-
         let Some(agent) = self.agents.order.get(focus.at).cloned() else {
             return;
         };
@@ -198,7 +195,6 @@ impl View {
                 marks: Vec::new(),
             })
             .collect();
-
         let Some(row) = crate::ui::dropdown::place(anchor, 50, rows.len(), bounds, true) else {
             return;
         };
@@ -293,7 +289,6 @@ fn draw_agents_menu_rows(
             marks: Vec::new(),
         })
         .collect();
-
     let Some(row) = crate::ui::dropdown::place(anchor, 44, rows.len(), bounds, true) else {
         return;
     };

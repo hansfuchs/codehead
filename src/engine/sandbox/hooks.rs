@@ -23,7 +23,6 @@ pub(super) fn attach(checkouts: &[PathBuf], policy: &mut Policy) {
         };
 
         let repo = crate::infra::branch_pin::repo_hooks(checkout, &common);
-
         let Some(config) = seed(&common, &repo) else {
             continue;
         };

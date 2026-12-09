@@ -7,7 +7,6 @@ fn form_pick_wheel(app: &mut App, event: MouseEvent) -> bool {
     let Some(Modal::Agent(form)) = &app.overlays.modal else {
         return false;
     };
-
     let Some(cursor) = form.pick.as_ref().map(|pick| pick.cursor) else {
         return false;
     };

@@ -27,7 +27,6 @@ fn mouse_drag(view: &mut View, at: Position) {
         view.layout.stream_rect.y,
         view.layout.stream_rect.bottom().saturating_sub(1),
     );
-
     let (Some(from), Some(row)) = (view.selection.drag_from, view.row_at(y)) else {
         return;
     };

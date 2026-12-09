@@ -46,7 +46,6 @@ impl TextArea {
     /// A paste: code outside a fence goes in as a fenced block with its language tag (0 match: 0 tag).
     pub(crate) fn paste(&mut self, text: &str) {
         let text = text.replace("\r\n", "\n").replace('\r', "\n");
-
         if self.single || self.in_fence(self.cur.row) || !crate::ui::code::looks_code(&text) {
             return self.insert(&text);
         }
@@ -119,11 +118,9 @@ impl TextArea {
         }
 
         let row = self.cur.row;
-
         let Some((indent, width, _)) = list_item(&self.lines[row]) else {
             return false;
         };
-
         if self.cur.col != indent + width {
             return false;
         }
@@ -161,7 +158,6 @@ impl TextArea {
     pub(super) fn undo_auto_period(&mut self, now: Instant) {
         let recent = &self.recent;
         let count = recent.len();
-
         if count < 3
             || recent[count - 1].1 != KeyCode::Char(' ')
             || recent[count - 2].1 != KeyCode::Char('.')
@@ -175,7 +171,6 @@ impl TextArea {
             && near(count - 3)
             && count >= 4
             && recent[count - 4].1 == KeyCode::Char(' ');
-
         if !erased && recent[count - 3].1 != KeyCode::Char(' ') {
             return;
         }
@@ -187,7 +182,6 @@ impl TextArea {
             && recent[count - 2].0 - recent[count - 3].0 <= SAME_PRESS;
         let Pos { row, col } = self.cur;
         let line = &mut self.lines[row];
-
         if col < 2 || line[col - 1] != ' ' || line[col - 2] != '.' {
             return;
         }

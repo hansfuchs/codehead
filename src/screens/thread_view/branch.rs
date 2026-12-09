@@ -251,7 +251,6 @@ fn branch_toast(agents: &[(String, String)]) -> String {
         .filter(|(_, harness)| !matches!(harness.as_str(), "claude" | "codex"))
         .map(|(name, _)| name.as_str())
         .collect();
-
     if fresh.is_empty() {
         return "branch: copying the thread…".into();
     }

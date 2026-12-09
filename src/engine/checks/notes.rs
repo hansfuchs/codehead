@@ -80,7 +80,6 @@ pub(crate) fn confirm(dir: &Path, args: &Value) -> Result<String, String> {
 /// Red checks of thread ID's ledger the agents have not read yet: their digests, once per tree.
 pub(crate) fn red_note(id: &str) -> Option<String> {
     let current = ledger::load(id)?;
-
     if current.red().is_empty() || current.told == current.tree || current.tree.is_empty() {
         return None;
     }

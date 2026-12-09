@@ -230,7 +230,6 @@ fn action_delete_threads(app: &mut App) {
         .filter(|worktree| worktree.thread.is_none())
         .into_iter()
         .collect();
-
     if items.is_empty() {
         return;
     }

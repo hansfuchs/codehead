@@ -92,7 +92,6 @@ pub(crate) fn tier_of(thread: Option<&super::store::Thread>) -> Tier {
         .and_then(|thread| thread.sandbox.as_deref())
         .and_then(Tier::parse)
         .unwrap_or_else(crate::infra::sandbox::tier);
-
     if on_box() && tier.moves_host() {
         return Tier::Os;
     }
@@ -126,7 +125,6 @@ pub(crate) fn tier_label_under(thread: &super::store::Thread, tier: &Tier) -> Op
 /// harness sessions live in this machine's state) or has 0 worktree of its own stays here: `os`.
 pub(crate) fn start_tier(thread: &super::store::Thread, tier: &Tier) -> Tier {
     let own_worktree = thread.worktree.is_some() || thread.worktree_pending.is_some();
-
     if tier.moves_host() && (!thread.sessions.is_empty() || !own_worktree) {
         return Tier::Os;
     }
@@ -140,7 +138,6 @@ pub(crate) fn check_accounts(id: &str) -> Result<(), String> {
     let Some(thread) = super::store::load(id) else {
         return Ok(());
     };
-
     if !tier_of(Some(&thread)).moves_host() {
         return Ok(());
     }
@@ -155,7 +152,6 @@ pub(crate) fn check_accounts(id: &str) -> Result<(), String> {
             Some(format!("{name} ({}@{account})", agent.harness))
         })
         .collect();
-
     if on_accounts.is_empty() {
         return Ok(());
     }
@@ -186,7 +182,6 @@ fn remote_dirs() -> Vec<(PathBuf, String)> {
     let Ok(mut cache) = CACHE.lock() else {
         return Vec::new();
     };
-
     if let Some((at, dirs)) = cache.as_ref()
         && at.elapsed() < Duration::from_secs(2)
     {
@@ -261,7 +256,6 @@ pub(crate) fn host_git(work_dir: &Path, request: &serde_json::Value) -> serde_js
         .flatten()
         .filter_map(|arg| arg.as_str().map(String::from))
         .collect();
-
     if let Err(error) = check_read(&args) {
         return serde_json::json!({"ok": false, "error": error});
     }
@@ -286,7 +280,6 @@ pub(crate) fn check_read(args: &[String]) -> Result<(), String> {
     let Some(sub) = args.first() else {
         return Err("git: 0 subcommand".into());
     };
-
     if !GIT_READS.contains(&sub.as_str()) {
         return Err(format!("git {sub}: not a read"));
     }
@@ -307,7 +300,6 @@ pub(crate) fn check_read(args: &[String]) -> Result<(), String> {
 
     // `symbolic-ref NAME REF` writes NAME, `-d NAME` deletes it
     let deletes = args.iter().any(|arg| arg == "-d" || arg == "--delete");
-
     if sub == "symbolic-ref" && (deletes || args.iter().skip(1).filter(|arg| !arg.starts_with('-')).count() > 1) {
         return Err("git symbolic-ref NAME REF: writes, refused".into());
     }
@@ -354,7 +346,6 @@ pub(crate) fn forget(thread: &super::store::Thread) {
     let Some(remote) = thread.remote.clone() else {
         return;
     };
-
     let Some(Tier::Provider(name)) = Tier::parse(&remote.tier) else {
         return;
     };

@@ -453,7 +453,6 @@ fn branch_head(dir: &std::path::Path, stored: Option<&str>) -> Option<(String, S
         .or_else(|| stored.map(str::to_string))?;
     let default = git(&["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])
         .map(|origin_head| origin_head.trim_start_matches("origin/").to_string());
-
     if default.as_deref() == Some(branch.as_str()) || matches!(branch.as_str(), "main" | "master") {
         return None;
     }

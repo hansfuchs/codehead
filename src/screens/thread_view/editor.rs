@@ -114,7 +114,6 @@ impl View {
             width,
             ..self.layout.hint_rect
         };
-
         let Some(row) = crate::ui::dropdown::place(anchor, width, rows.len(), bounds, true) else {
             return;
         };

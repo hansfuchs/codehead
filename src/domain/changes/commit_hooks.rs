@@ -72,7 +72,6 @@ pub(crate) fn commit_with(dir: &Path, message: &str, wrap: impl Fn(&str) -> Comm
 
     // a hook that staged files (a formatter): the owner sees the commit is not what was read
     let after = crate::infra::git::line(dir, &["rev-parse", "HEAD^{tree}"]);
-
     if before.is_some() && before != after {
         return Ok("committed · the hooks changed the staged files: read the commit".into());
     }
@@ -91,7 +90,6 @@ fn run_hook(dir: &Path, hook: &str, args: &[&str], wrap: &impl Fn(&str) -> Comma
         .env("GIT_TERMINAL_PROMPT", "0");
 
     let finished = crate::infra::process::run(command, None, GIT_MAX).map_err(|error| format!("{hook}: {error}"))?;
-
     if finished.success() {
         return Ok(());
     }

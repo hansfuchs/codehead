@@ -152,7 +152,6 @@ fn socket_only(path: &Path) -> Option<UnixStream> {
 
     // SAFETY: open(2) on a NUL-terminated path; the fd is owned and closed below
     let fd = unsafe { libc::open(name.as_ptr(), libc::O_PATH | libc::O_NOFOLLOW | libc::O_CLOEXEC) };
-
     if fd < 0 {
         return None;
     }

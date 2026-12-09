@@ -3,7 +3,6 @@ use super::{Ctx, Pos, TextArea};
 /// The context of the cursor in TA: shell mode, 1 line, 0 selection, the cursor at a word's end.
 pub(super) fn context(input: &TextArea) -> Option<Ctx> {
     let text = input.text();
-
     if text.contains('\n') || input.selected_text().is_some() || input.cursor().0 != 0 {
         return None;
     }
@@ -14,7 +13,6 @@ pub(super) fn context(input: &TextArea) -> Option<Ctx> {
 /// [`context`] of TEXT (1 line), the cursor at COL.
 pub(super) fn context_of(text: &str, col: usize) -> Option<Ctx> {
     let chars: Vec<char> = text.chars().collect();
-
     if !text.starts_with('!') || col == 0 || chars.get(col).is_some_and(|next| !next.is_whitespace()) {
         return None;
     }
@@ -26,7 +24,6 @@ pub(super) fn context_of(text: &str, col: usize) -> Option<Ctx> {
     }
 
     let word: String = chars[start..col].iter().collect();
-
     if word.contains('/') || word.contains('"') || word.contains('\'') {
         return None;
     }

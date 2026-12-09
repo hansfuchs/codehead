@@ -136,7 +136,6 @@ pub(super) fn page_title(html: &str) -> Option<String> {
 pub(super) fn remote_artifact_title(url: &str) -> Option<String> {
     let name = format!("artifact-title-{}", crate::infra::background::scope(Path::new(url)));
     let now = secs(SystemTime::now());
-
     if let Some((at, title)) = crate::infra::background::snapshot::<(u64, Option<String>)>(&name)
         && now.saturating_sub(at) < 3600
     {
@@ -251,7 +250,6 @@ fn scan_entry(scan: &mut ArtifactScan<'_>, entry: &std::fs::DirEntry, depth: usi
     }
 
     let Ok(bytes) = std::fs::read(&path) else { return };
-
     if artifact_urls(&bytes).is_empty() {
         return;
     }

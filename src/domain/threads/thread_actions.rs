@@ -34,7 +34,6 @@ pub(crate) fn empty_trash() {
     use std::os::unix::process::CommandExt;
     let Ok(rd) = std::fs::read_dir(trash_dir()) else { return };
     let dirs: Vec<PathBuf> = rd.flatten().map(|entry| entry.path()).collect();
-
     if dirs.is_empty() {
         return;
     }

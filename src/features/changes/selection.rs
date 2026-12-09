@@ -12,7 +12,6 @@ impl View {
         let Some(row) = self.layout.rows.get(i) else {
             return false;
         };
-
         let Some(set) = self
             .changes
             .files

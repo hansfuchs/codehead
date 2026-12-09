@@ -32,7 +32,6 @@ pub(crate) fn parse(text: &str) -> Result<Vec<Endpoint>, String> {
         .map(|pair| {
             let (name, url) = pair.split_once('=').ok_or_else(|| format!("{pair}: name=url"))?;
             let (name, url) = (name.trim(), url.trim().trim_end_matches('/'));
-
             if !crate::engine::roster::valid_name(name) {
                 return Err(format!("{name}: a name of letters, digits, - or _"));
             }
@@ -99,7 +98,6 @@ pub(crate) fn models(endpoint: &Endpoint) -> Result<Vec<String>, String> {
         .stdin(Stdio::null())
         .output()
         .map_err(|error| format!("curl: {error}"))?;
-
     if !out.status.success() {
         return Err(String::from_utf8_lossy(&out.stderr)
             .lines()

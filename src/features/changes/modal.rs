@@ -107,7 +107,6 @@ fn modal_key_guard(view: &mut View, key: KeyEvent, send: bool) -> Option<Act> {
         && let Some(Modal::Comment { text, .. }) = &view.modal_state.modal
     {
         let dirty = text.edited();
-
         if !crate::ui::textarea::esc_drops(&mut view.modal_state.esc_at, dirty) {
             return Some(Act::Toast("esc again: drop the comment · ctrl+⏎: save it".into()));
         }
@@ -135,7 +134,6 @@ fn modal_key_view(view: &mut View, key: KeyEvent) -> Act {
     let send = key
         .modifiers
         .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER);
-
     if let Some(action) = modal_key_guard(view, key, send) {
         return action;
     }
@@ -173,7 +171,6 @@ fn modal_mouse_view(view: &mut View, event: MouseEvent) -> Act {
         y: event.row,
     };
     let click = matches!(event.kind, MouseEventKind::Down(MouseButton::Left));
-
     if click && let Some(&(_, yes)) = view.modal_state.modal_btns.iter().find(|(rect, _)| rect.contains(at)) {
         return modal_button(view, yes);
     }

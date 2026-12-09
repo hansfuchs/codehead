@@ -273,7 +273,6 @@ fn cut_span_text(span: &Span<'static>, room: usize, used: &mut usize) -> String 
 
     for character in span.content.chars() {
         let width = character.width().unwrap_or(0);
-
         if *used + width + 1 > room {
             break;
         }

@@ -100,7 +100,6 @@ fn fits(command: &Command, views: &[MenuView<'_>], mut layout: CommandLayout) ->
         let Some(placed) = place_menu(command, view, &layout) else {
             return false;
         };
-
         if areas.iter().any(|area| area.intersects(placed.area)) {
             return false;
         }

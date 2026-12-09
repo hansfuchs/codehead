@@ -33,7 +33,6 @@ pub(super) fn fish_complete(line: &str, dir: &Path) -> Vec<(String, String)> {
     let Ok(out) = crate::infra::process::run(command, None, FISH_TIMEOUT) else {
         return Vec::new();
     };
-
     if out.timed_out {
         return Vec::new();
     }

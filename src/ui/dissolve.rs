@@ -141,7 +141,6 @@ fn mix_cell(from: &Buffer, to: &Buffer, out: &mut Buffer, y: u16, x: u16, settin
 
     let new = &to[(x, y)];
     let old = from.cell((x, y)).unwrap_or(blank);
-
     if old == new {
         return;
     }
@@ -198,7 +197,6 @@ mod tests;
 
 fn apply_transition(dissolve: &mut Dissolve, frame: &mut Frame, area: Rect, version: u64) {
     let area = area.intersection(frame.area());
-
     if area.is_empty() {
         return;
     }

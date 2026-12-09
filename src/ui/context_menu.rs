@@ -165,7 +165,6 @@ impl<A: Clone> Menu<A> {
     /// Row I runs (an outward row: armed first).
     fn run(&mut self, i: usize) -> Out<A> {
         let Some(it) = self.items.get(i) else { return Out::None };
-
         if it.off {
             return Out::None;
         }
@@ -300,7 +299,6 @@ impl<A: Clone> Menu<A> {
         self.area = area;
         self.rows.clear();
         let inner = draw_frame(frame, area, &self.title);
-
         if inner.height <= top {
             return;
         }

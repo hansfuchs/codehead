@@ -362,7 +362,6 @@ fn dispatch_prompt_key(tab: &mut MergeTab, key: KeyEvent, ctrl: bool) -> Out {
         KeyCode::Esc => tab.input_focus = false,
         KeyCode::Enter if ctrl => {
             let text = tab.input.text();
-
             if text.trim().is_empty() {
                 return Out::Toast("0 text".into());
             }

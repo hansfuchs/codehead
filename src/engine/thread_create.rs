@@ -14,7 +14,6 @@ const WHERES: [(&str, &str); 2] = [("worktree", "NewWorktree"), ("current", "Cur
 pub(crate) fn draft(thread: &Thread, agent: &str, args: &Value, known: &[String]) -> Result<Draft, String> {
     let text = |key: &str| args[key].as_str().unwrap_or_default().trim().to_string();
     let (title, prompt) = (text("title"), text("message"));
-
     if prompt.is_empty() {
         return Err("thread_create: `message` required".into());
     }
@@ -26,13 +25,11 @@ pub(crate) fn draft(thread: &Thread, agent: &str, args: &Value, known: &[String]
         .filter_map(Value::as_str)
         .map(String::from)
         .collect();
-
     if let Some(unknown) = picks.iter().find(|pick| !known.contains(pick)) {
         return Err(format!("thread_create: unknown agent `{unknown}`"));
     }
 
     let word = args["where"].as_str().unwrap_or("worktree");
-
     let Some((_, place_choice)) = WHERES.iter().find(|(name, _)| *name == word) else {
         return Err(format!("thread_create: unknown where `{word}` (worktree, current)"));
     };

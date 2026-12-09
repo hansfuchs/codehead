@@ -161,7 +161,6 @@ impl App {
     /// sidebar's.
     pub(super) fn sidebar_mouse(&mut self, event: MouseEvent, at: Position, down: bool) -> bool {
         let sidebar = &self.compose.sidebar;
-
         if !sidebar.rect.contains(at) {
             return false;
         }

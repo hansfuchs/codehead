@@ -35,7 +35,6 @@ pub(super) fn mention_text(input: &TextArea, at: Pos, kind: Kind, value: &str) -
     };
 
     let before = input.before(at);
-
     if before.ends_with('"') {
         return format!("{value}\"");
     }

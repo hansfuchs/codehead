@@ -130,7 +130,6 @@ impl Mention {
     /// None: 0 `@`, or closed.
     fn query(&self, input: &TextArea) -> Option<(Pos, String)> {
         let (at, query) = input.mention()?;
-
         if self.closed == Some(at) {
             return None;
         }
@@ -229,7 +228,6 @@ fn handle_click(mention: &mut Mention, event: MouseEvent, input: &mut TextArea, 
         x: event.column,
         y: event.row,
     };
-
     let Some(hit) = mention
         .rows
         .iter()

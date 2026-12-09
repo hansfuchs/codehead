@@ -22,7 +22,6 @@ impl Evidence {
     /// Read ID's ledger again when its file moved. True: it changed.
     pub(super) fn refresh(&mut self, id: &str) -> bool {
         let stamp = checks::stamp(id);
-
         if stamp == self.stamp {
             return false;
         }
@@ -97,7 +96,6 @@ impl View {
         }
 
         let (gate, tree) = self.gate();
-
         if !gate.blocked() {
             return None;
         }

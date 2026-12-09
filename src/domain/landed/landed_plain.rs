@@ -65,7 +65,6 @@ fn recorded(co: &Co, id: &str, thread: &store::Thread) -> Option<BTreeSet<String
 /// The commits on CO's HEAD since thread ID's start at CREATED: read once per HEAD.
 fn commits_since(co: &Co, id: &str, created: u64, worker: &Worker) -> Vec<Commit> {
     let mut cache = worker.committed.borrow_mut();
-
     if let Some((oid, commits)) = cache.get(id)
         && *oid == co.main.oid
     {

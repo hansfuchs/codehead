@@ -289,7 +289,6 @@ impl Form {
 
     fn delete_entry(&mut self, listing: &mut Listing) {
         let mut entries = self.entries();
-
         if listing.cursor >= entries.len() {
             return;
         }
@@ -305,7 +304,6 @@ impl Form {
     fn entry_key(&mut self, key: KeyEvent, listing: &mut Listing) {
         let Some(input) = &mut listing.input else { return };
         let last = input.fields.len() - 1;
-
         if self.kind().entries().is_some_and(|entries| entries.paths)
             && input.part == last
             && self.paths.key(key, &mut input.fields[last])

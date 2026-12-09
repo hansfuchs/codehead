@@ -24,7 +24,6 @@ pub(super) fn attach(backend: &Backend, thread: &str, policy: &mut Policy) {
     let base = crate::engine::data_dir().join("docker");
     let config = base.join("config");
     let empty = base.join("empty");
-
     if crate::infra::sandbox::docker::write_config(&config).is_err() || std::fs::write(&empty, "").is_err() {
         return;
     }
@@ -55,7 +54,6 @@ pub(super) fn attach(backend: &Backend, thread: &str, policy: &mut Policy) {
     let served = super::network::started(&format!("docker:{}", socket.display()), || {
         crate::infra::sandbox::docker::serve(&socket, upstream, guard).map(|()| Endpoint::Unix(socket.clone()))
     });
-
     if served.is_none() {
         return;
     }

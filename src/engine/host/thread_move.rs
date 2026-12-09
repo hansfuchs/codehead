@@ -8,7 +8,6 @@ impl Host {
     pub(crate) fn move_cmd(&mut self, request: &Value) -> Result<Value, String> {
         let text = |key: &str| request[key].as_str().unwrap_or_default().to_string();
         let (repo, branch) = (text("repo"), text("branch"));
-
         if repo.is_empty() || branch.is_empty() {
             return Err("move: repo and branch required".into());
         }

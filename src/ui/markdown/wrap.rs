@@ -168,7 +168,6 @@ fn split_long_word(state: &mut WrapState<'_>, piece: &Piece, mut text: String) -
     while state.col + text.width() > state.limit {
         let room = state.limit.saturating_sub(state.col).max(1);
         let (cut, width) = cut_word(&text, room);
-
         if cut.is_empty() {
             break;
         }
@@ -189,7 +188,6 @@ fn cut_word(text: &str, room: usize) -> (String, usize) {
 
     for character in text.chars() {
         let columns = unicode_width::UnicodeWidthChar::width(character).unwrap_or(0);
-
         if width + columns > room {
             break;
         }

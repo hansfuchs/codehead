@@ -14,7 +14,6 @@ const DONE: &str = ".logs-v2";
 /// Migrates the logs once: 0 work when the marker is there.
 pub(crate) fn run() {
     let marker = threads_dir().join(DONE);
-
     if marker.exists() {
         return;
     }
@@ -28,11 +27,9 @@ pub(crate) fn run() {
         }
 
         let path = events_path(&thread.id);
-
         let Ok(text) = std::fs::read_to_string(&path) else {
             continue;
         };
-
         let Some(migrated) = migrate(&text, |agent| prefix_today(&thread, agent)) else {
             continue;
         };
@@ -53,7 +50,6 @@ pub(crate) fn run() {
 pub(crate) fn migrate(text: &str, prefix: impl Fn(&str) -> (u64, u64)) -> Option<String> {
     let add_prefix = !text.contains("\"kind\":\"prefix\"");
     let rename = text.contains("flow_step");
-
     if !add_prefix && !rename {
         return None;
     }
@@ -110,7 +106,6 @@ fn rename_flow(event: &mut Value) -> bool {
     let Some(name) = event.get("name").and_then(Value::as_str) else {
         return false;
     };
-
     let Some(head) = name.strip_suffix("flow_step") else {
         return false;
     };

@@ -216,7 +216,6 @@ fn ci_commands(dir: &Path, found: &mut Vec<Candidate>) {
 
     for file in files {
         let rel = file.strip_prefix(dir).unwrap_or(&file).to_string_lossy();
-
         let Some(text) = crate::infra::agent_files::read_text(dir, &rel) else {
             continue;
         };

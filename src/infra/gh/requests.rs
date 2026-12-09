@@ -113,7 +113,6 @@ fn graphql_call(query: &str, vars: &[(&str, Value)], partial: bool) -> Result<Va
     };
 
     let value: Value = serde_json::from_str(&out).map_err(|error| format!("gh: {error}"))?;
-
     if partial && value["data"].is_object() {
         return Ok(value["data"].clone());
     }

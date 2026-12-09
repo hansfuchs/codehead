@@ -161,7 +161,6 @@ impl ReviewPrompt {
     fn file(&mut self, file: &FileDiff) -> bool {
         let _ = writeln!(self.text, "## {}", file.path);
         let complete = file.hunks.iter().all(|hunk| self.hunk(hunk));
-
         if !complete {
             return false;
         }

@@ -130,7 +130,6 @@ fn authed(kind: Kind, url: &str, base: &str) -> Option<String> {
 /// takes a token (the web URL sends a token-only client to the sign-in page).
 fn gitlab_api_url(url: &str, base: &str) -> Option<String> {
     let (host, path) = url.strip_prefix("https://")?.split_once('/')?;
-
     if host_of(base) != Some(host) {
         return None;
     }

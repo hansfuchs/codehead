@@ -10,7 +10,6 @@ impl View {
         let Some(rx) = &self.reviewer.reviewing else {
             return false;
         };
-
         let Ok(read) = rx.try_recv() else { return false };
 
         self.reviewer.reviewing = None;

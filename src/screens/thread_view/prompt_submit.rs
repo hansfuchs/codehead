@@ -4,7 +4,6 @@ use std::fmt::Write;
 impl View {
     pub(super) fn submit(&mut self) {
         let mut text = crate::ui::textarea::without_empty_items(&self.prompt.input.text()).to_string();
-
         if text.trim().is_empty() {
             return;
         }
@@ -413,7 +412,6 @@ fn named_prompt_agents(view: &View, text: &str) -> Vec<String> {
 
 fn submit_shell(view: &mut View, cmd: &str) {
     let cmd = cmd.trim().to_string();
-
     if cmd.is_empty() {
         return;
     }

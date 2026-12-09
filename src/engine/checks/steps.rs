@@ -29,7 +29,6 @@ pub(crate) fn step_commands(dir: &Path, check: &str) -> Result<Vec<String>, Stri
         "format" => Some(Kind::Format),
         _ => None,
     };
-
     if kind.is_none() && check != "checks" {
         return Ok(vec![check.to_string()]);
     }
@@ -59,7 +58,6 @@ pub(crate) fn run_step(dir: &Path, commands: &[String], timeout: Duration) -> St
             Ok(output) => output,
             Err(error) => return failed(command, error),
         };
-
         if output.timed_out {
             return failed(command, format!("timeout after {} s", timeout.as_secs()));
         }

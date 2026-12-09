@@ -160,7 +160,6 @@ fn run_steps(dir: &Path, id: &str, scope: Scope) -> Result<Prepared, String> {
     ship_status::step(id, Step::Stage);
     let since = last_commit_ms(dir);
     let (others, own) = stage_split(dir, id, since, scope)?;
-
     if own == 0 && others > 0 {
         return Ok(Prepared::Committed { others });
     }
@@ -182,7 +181,6 @@ fn run_steps(dir: &Path, id: &str, scope: Scope) -> Result<Prepared, String> {
 /// The message for the staged changes of DIR: the side model, from thread ID's why since SINCE.
 fn draft(dir: &Path, id: &str, since: u64) -> Result<String, String> {
     let message = crate::domain::changes::draft_message(id, dir, &intent(id, since))?;
-
     if message.trim().is_empty() {
         return Err("the side model answered 0 text".into());
     }
@@ -209,7 +207,6 @@ fn stage_split(dir: &Path, id: &str, since: u64, scope: Scope) -> Result<(usize,
         crate::domain::changes::git(dir, &args)?;
         return Ok((0, 1));
     };
-
     let Some((own, others)) = groups.split_last() else {
         return Ok((0, 0));
     };
@@ -251,7 +248,6 @@ fn check_once(
     }
 
     let (passed, output) = run()?;
-
     if !passed {
         return Ok(Some(Prepared::Failed {
             command: command.join(" "),

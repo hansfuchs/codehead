@@ -239,14 +239,12 @@ impl View {
         let along = ro.dot(rd);
         let sphere_offset = ro.dot(ro) - bound * bound;
         let discriminant = along * along - sphere_offset;
-
         if discriminant < 0.0 {
             return Px::default();
         }
 
         let near = (-along - discriminant.sqrt()).max(0.0);
         let far = -along + discriminant.sqrt();
-
         if let Some(sample) = trace_surface(ro, rd, near, far, self) {
             return sample;
         }
@@ -313,7 +311,6 @@ fn trace_surface(ro: Vector, rd: Vector, mut depth: f32, far: f32, view: &View) 
     for _ in 0..110 {
         let point = ro + rd * depth;
         let (distance, mat) = view.shape.map(point, view.time);
-
         if let Some(sample) = finish_ray_sample(rd, depth, point, distance, mat, view) {
             return Some(sample);
         }

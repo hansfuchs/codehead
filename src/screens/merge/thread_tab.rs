@@ -179,7 +179,6 @@ impl ThreadTab {
     /// PRs, the PR's changes, the list in the PR's place).
     pub(crate) fn width_cap(&self, room: u16) -> Option<u16> {
         let diff = self.detail.tab_ref().is_some_and(|tab| tab.sub == Sub::Changes);
-
         if self.detail.prs.is_empty() || diff {
             return None;
         }

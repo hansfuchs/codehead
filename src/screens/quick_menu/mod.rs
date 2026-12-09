@@ -387,7 +387,6 @@ impl Menu {
             && self.items.iter().skip(builtins().len()).zip(&items).all(|(old, new)| {
                 (old.id, &old.label, &old.key, old.section) == (new.id, &new.label, &new.key, new.section)
             });
-
         if same {
             return;
         }

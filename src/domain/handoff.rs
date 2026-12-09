@@ -168,7 +168,6 @@ fn append_files_touched(text: &mut String, id: &str) {
 fn append_open_comments(text: &mut String, id: &str) {
     let comments = crate::domain::changes::read_comments(id);
     let open: Vec<_> = comments.iter().filter(|comment| comment.open()).collect();
-
     if open.is_empty() {
         return;
     }

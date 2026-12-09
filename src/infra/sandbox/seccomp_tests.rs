@@ -14,7 +14,6 @@ fn filtered(mut command: Command) -> std::process::Output {
                 len: (program.len() / 8) as u16,
                 filter: program.as_ptr().cast_mut().cast(),
             };
-
             if libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0
                 || libc::prctl(libc::PR_SET_SECCOMP, 2, &raw const filter) != 0
             {

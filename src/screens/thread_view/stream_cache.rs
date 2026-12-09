@@ -127,7 +127,6 @@ fn apply_section_scroll(view: &mut View, height: usize) {
     let Some((hit, before, top)) = view.stream.to_section.take() else {
         return;
     };
-
     let Some((first, rows)) = view.stream.drawn.section_rows(hit) else {
         return;
     };

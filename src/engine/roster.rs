@@ -139,7 +139,6 @@ pub(crate) fn all() -> Vec<Agent> {
         .flatten()
         .filter_map(|entry| {
             let path = entry.path();
-
             if path.extension()? != "toml" {
                 return None;
             }
@@ -181,7 +180,6 @@ pub(crate) fn rename(old: &str, new: &str) -> Result<(), String> {
     }
 
     let dir = agents_dir();
-
     if dir.join(format!("{new}.toml")).exists() {
         return Err(format!("agent {new} exists"));
     }

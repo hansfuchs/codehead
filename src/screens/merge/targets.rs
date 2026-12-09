@@ -80,7 +80,6 @@ impl Merge {
         let Some(tab) = self.tab() else {
             return Act::None;
         };
-
         let Some((id, text, panel)) = folded_text(tab, stop) else {
             return Act::None;
         };

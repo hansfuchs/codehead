@@ -51,7 +51,6 @@ pub(crate) fn request(
         .write_all(config.as_bytes())
         .map_err(|error| format!("curl: {error}"))?;
     let out = child.wait_with_output().map_err(|error| format!("curl: {error}"))?;
-
     if !out.status.success() {
         return Err(format!("{url}: {}", String::from_utf8_lossy(&out.stderr).trim()));
     }

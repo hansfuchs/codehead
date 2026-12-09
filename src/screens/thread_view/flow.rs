@@ -90,7 +90,6 @@ impl View {
             .filter(|&i| asks[i].tool == crate::engine::flows::run::WAIT_TOOL)
             .collect();
         let at_end = have.iter().enumerate().all(|(nth, &i)| i == count - have.len() + nth);
-
         if at_end && have.len() == want.len() && have.iter().zip(&want).all(|(&i, wait)| asks[i].id == wait.id) {
             return false;
         }
@@ -186,7 +185,6 @@ pub(super) fn answer_flow_wait(view: &mut View, answer: &serde_json::Value) -> b
     let option = answer["option"].as_str().unwrap_or_default().to_string();
     let empty = view.prompt.input.text().trim().is_empty();
     let id = answer["id"].as_str().unwrap_or_default().to_string();
-
     let Some(bar_index) = view
         .flowbars
         .iter()

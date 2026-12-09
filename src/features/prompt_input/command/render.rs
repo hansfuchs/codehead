@@ -32,7 +32,6 @@ fn item_row(idx: usize, command: &mut Command) -> (String, String, bool) {
 /// Repo row I of `threads` (an index into `repos::rows`): name, detail, a submenu.
 fn repo_row(i: usize, command: &Command) -> (String, String, bool) {
     let mut rows = super::repos::rows(command);
-
     if i >= rows.len() {
         return (String::new(), String::new(), true);
     }
@@ -52,7 +51,6 @@ fn render_command(command: &mut Command, frame: &mut Frame, input: &TextArea, bo
 
     let count = command.settle(&query);
     let depth = super::depth(command);
-
     if depth == 0 && count == 0 {
         return;
     }

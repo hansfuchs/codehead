@@ -3,7 +3,6 @@ use super::{Pos, TextArea, is_word};
 impl TextArea {
     pub(super) fn range(&self) -> Option<(Pos, Pos)> {
         let anchor = self.anchor?;
-
         if anchor == self.cur {
             return None;
         }

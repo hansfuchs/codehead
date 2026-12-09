@@ -16,7 +16,6 @@ pub(crate) fn git(cwd: &Path, args: &[&str]) -> (bool, String, String) {
 pub(crate) fn repo_of(path: &Path) -> Option<PathBuf> {
     let (ok, out, _) = git(path, &["rev-parse", "--path-format=absolute", "--git-common-dir"]);
     let common = PathBuf::from(out.trim());
-
     if !ok || common.file_name()? != ".git" {
         return None;
     }
@@ -29,7 +28,6 @@ pub(crate) fn linked_worktree(dir: &Path) -> bool {
     let Ok(text) = std::fs::read_to_string(dir.join(".git")) else {
         return false;
     };
-
     let Some(gitdir) = text
         .trim()
         .strip_prefix("gitdir:")
@@ -51,7 +49,6 @@ pub(crate) fn linked_worktree(dir: &Path) -> bool {
 pub(crate) fn repo_root(path: &Path) -> Option<PathBuf> {
     for dir in path.ancestors().filter(|dir| !dir.as_os_str().is_empty()) {
         let marker = dir.join(".git");
-
         if marker.is_dir() {
             return Some(dir.to_path_buf());
         }
@@ -182,7 +179,6 @@ pub(crate) fn current_branch(path: &Path) -> String {
         let Ok(text) = std::fs::read_to_string(&marker) else {
             return String::new();
         };
-
         let Some(dir) = text.trim().strip_prefix("gitdir:").map(str::trim) else {
             return String::new();
         };
@@ -209,7 +205,6 @@ pub(crate) fn toplevel(path: &Path) -> Option<PathBuf> {
 /// (30 s max, 0 prompt). None: another branch or 0 upstream (0 pull). Err: git's last line.
 pub(crate) fn update_default(dir: &Path) -> Option<Result<String, String>> {
     let branch = current_branch(dir);
-
     if branch != "main" && branch != "master" {
         return None;
     }
@@ -235,7 +230,6 @@ pub(crate) fn checkouts(repo: &Path) -> std::collections::HashMap<String, String
 pub(crate) fn common_dir(repo: &Path) -> Option<PathBuf> {
     let top = toplevel(repo)?;
     let marker = top.join(".git");
-
     if marker.is_dir() {
         return Some(marker);
     }
@@ -282,7 +276,6 @@ fn scan_checkout_directories(
 ) {
     for entry in rd.flatten() {
         let admin = entry.path();
-
         let Some(name) = branch(&admin.join("HEAD")) else {
             continue;
         };
@@ -290,7 +283,6 @@ fn scan_checkout_directories(
         let Ok(gitdir) = std::fs::read_to_string(admin.join("gitdir")) else {
             continue;
         };
-
         let Some(worktree) = Path::new(gitdir.trim()).parent() else {
             continue;
         };
@@ -331,7 +323,6 @@ pub(crate) fn worktree_path(repo: &Path, branch: &str) -> PathBuf {
 /// `<data>/worktrees/<repo>/<branch>`. Returns its path.
 pub(crate) fn add_worktree(repo: &Path, branch: &str) -> Result<PathBuf, String> {
     let path = worktree_path(repo, branch);
-
     if path.exists() {
         return Err(format!("{} exists", path.display()));
     }

@@ -132,7 +132,6 @@ fn drop_detached(main: Option<&Path>, path: &Path, name: &str) -> String {
 /// Drop the linked worktree PATH: uncommitted files → git stash first. Ok: its branch.
 fn drop_extra(path: &Path) -> Result<String, String> {
     let branch = current_branch(path);
-
     if branch.is_empty() || branch == "(detached)" {
         return Err("detached HEAD".into());
     }
@@ -140,7 +139,6 @@ fn drop_extra(path: &Path) -> Result<String, String> {
     if crate::domain::landed::dirty_count(path) > 0 {
         let msg = format!("codehead: {branch} before archive");
         let (ok, _, err) = git(path, &["stash", "push", "--include-untracked", "-m", &msg]);
-
         if !ok {
             return Err(format!("stash failed: {}", err.trim()));
         }
@@ -158,7 +156,6 @@ fn drop_extra(path: &Path) -> Result<String, String> {
 /// and the message.
 pub(super) fn delete_branch(main: &Path, branch: &str) -> Result<String, String> {
     let default = crate::domain::landed::default_branch(main);
-
     if branch == "main" || branch == "master" || default.as_deref() == Some(branch) {
         return Err("the default branch".into());
     }
@@ -170,7 +167,6 @@ pub(super) fn delete_branch(main: &Path, branch: &str) -> Result<String, String>
     .1
     .trim()
     .to_string();
-
     if tip.is_empty() {
         return Err("0 such branch".into());
     }

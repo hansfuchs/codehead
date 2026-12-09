@@ -19,7 +19,6 @@ pub(crate) struct Stats {
 impl Stats {
     pub(crate) fn of(samples: &[f64]) -> Self {
         let count = samples.len();
-
         if count == 0 {
             return Self::default();
         }
@@ -102,7 +101,6 @@ impl Outcome {
 pub(crate) fn judge(base: &[f64], branch: &[f64], threshold: f64) -> (State, Stats, Stats, f64, f64) {
     let before = Stats::of(base);
     let after = Stats::of(branch);
-
     if before.count == 0 || after.count == 0 || before.mean <= 0.0 {
         return (State::Skip, before, after, 0.0, 0.0);
     }

@@ -21,7 +21,6 @@ impl Tier {
     /// TEXT as a tier; None: 0 such tier (the settings say so).
     pub(crate) fn parse(text: &str) -> Option<Tier> {
         let text = text.trim();
-
         if let Some(host) = text.strip_prefix("ssh:") {
             return valid_host(host).then(|| Tier::Ssh(host.to_string()));
         }

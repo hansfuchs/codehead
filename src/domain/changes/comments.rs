@@ -25,7 +25,6 @@ pub(crate) fn place(comment: &Comment) -> (Option<PathBuf>, String) {
     }
 
     let path = Path::new(&comment.path);
-
     if path.is_absolute()
         && let Some(checkout) = path.parent().and_then(checkout_of)
         && let Ok(rel) = path.strip_prefix(&checkout)

@@ -233,7 +233,6 @@ impl Avatar {
         let (cat, idx) = words.next()?.split_once(':')?;
         let cat = Cat::parse(cat)?;
         let idx: usize = idx.parse().ok()?;
-
         if idx >= cat.ids() {
             return None;
         }

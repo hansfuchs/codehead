@@ -21,7 +21,6 @@ pub(super) fn headless(id: &str, repo: &Path, spec: &Spec, root: &Path) -> i32 {
             .find(|member| member.role == "reviewer")
             .map(|member| member.name.clone()),
     };
-
     if run_intro(&mut scenario).is_err() {
         return 1;
     }

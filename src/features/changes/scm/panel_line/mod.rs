@@ -36,7 +36,6 @@ fn panel_line_commit_file(
     let Some(peek) = view.peek.as_ref() else {
         return Line::raw("");
     };
-
     let Some(file) = peek.changes.files.get(fi) else {
         return Line::raw("");
     };

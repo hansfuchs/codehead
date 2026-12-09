@@ -78,7 +78,6 @@ fn set_scalar(doc: &mut toml_edit::DocumentMut, key: &str, value: Option<&str>) 
         doc.remove(key);
         return;
     };
-
     if doc.get(key).and_then(toml_edit::Item::as_str) == Some(value) {
         return;
     }
@@ -208,7 +207,6 @@ pub(crate) fn save_file(path: &std::path::Path, base: &str, file: &File) -> Resu
     let path = target.as_path();
     let text = document(base, file)?;
     let (current, _) = read_file(path)?;
-
     if current != base {
         return Err("config changed outside codehead; reload before save".into());
     }

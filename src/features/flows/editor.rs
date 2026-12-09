@@ -18,7 +18,6 @@ impl FlowsTab {
             field_text("done when").trim().to_string(),
             field_text("text").trim_end().to_string(),
         );
-
         if (step.done != done || step.text != text) && !save_shared_step_text(step, done, text, self) {
             return Some(false);
         }
@@ -43,7 +42,6 @@ impl FlowsTab {
             gate,
             ..old.clone()
         };
-
         if new != old && !self.save_step(&new) {
             return Some(false);
         }
@@ -132,7 +130,6 @@ fn open_step_editor_flows_tab(state: &mut FlowsTab, step: &Step) {
 
 fn open_node_editor_flows_tab(state: &mut FlowsTab, i: usize) {
     let Some(flow) = state.flow.clone() else { return };
-
     let Some(node) = flow.steps.get(i).cloned() else {
         return;
     };
@@ -217,7 +214,6 @@ fn store_editor_flows_tab(state: &mut FlowsTab) -> bool {
                 .and_then(|step_name| state.lib.step(step_name))
                 .is_some_and(|step| step.gate);
             let Some(flow) = state.flow.as_mut() else { return true };
-
             let Some(node) = flow.steps.get_mut(i) else {
                 return true;
             };

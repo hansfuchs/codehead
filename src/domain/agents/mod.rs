@@ -341,7 +341,6 @@ pub(crate) fn split_harness(harness_model: &str) -> Choice {
 /// CHOICE's harness is one codehead drives, its account one of a harness with accounts.
 fn known(choice: &Choice) -> Result<(), String> {
     let harness = &choice.harness;
-
     if crate::engine::harnesses::get(harness).is_none() {
         return Err(format!(
             "harness {harness:?}: one of {}",

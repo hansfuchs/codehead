@@ -23,7 +23,6 @@ impl Head {
         let mut lines = text.split("\r\n");
         let mut words = lines.next()?.split(' ');
         let (method, target, version) = (words.next()?, words.next()?, words.next()?);
-
         if words.next().is_some() || !target.starts_with('/') {
             return None;
         }
@@ -147,7 +146,6 @@ fn copy_chunks(reader: &mut impl BufRead, writer: &mut impl Write) -> std::io::R
         }
 
         let copied = std::io::copy(&mut reader.take(size + 2), writer)?;
-
         if copied != size + 2 {
             return Err(std::io::ErrorKind::UnexpectedEof.into());
         }
@@ -184,7 +182,6 @@ pub(super) fn read_body(head: &Head, reader: &mut impl Read) -> Result<Vec<u8>, 
         Ok(length) => length.unwrap_or(0),
         Err(()) => return Err("a chunked body: send its length".into()),
     };
-
     if length > BODY_MAX {
         return Err(format!("a body of {length} bytes: max. {BODY_MAX}"));
     }

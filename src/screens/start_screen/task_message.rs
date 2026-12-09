@@ -4,7 +4,6 @@ impl App {
     /// The thread's title: the title field, else the prompt's 1st line (max. 80 chars).
     pub(super) fn task_title(&self) -> String {
         let title = self.compose.title.text().trim().to_string();
-
         if !title.is_empty() {
             return title;
         }

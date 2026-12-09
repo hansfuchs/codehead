@@ -19,7 +19,6 @@ pub(crate) fn json_lines(reader: impl std::io::Read, mut handle: impl FnMut(Valu
         let Ok(value) = serde_json::from_slice::<Value>(&buf) else {
             continue;
         };
-
         if !handle(value) {
             return;
         }
@@ -56,7 +55,6 @@ pub(crate) fn settle_tail(tail: &std::sync::Mutex<Vec<String>>) {
     for _ in 0..5 {
         std::thread::sleep(std::time::Duration::from_millis(100));
         let now = snapshot();
-
         if now == last {
             return;
         }

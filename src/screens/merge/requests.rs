@@ -54,7 +54,6 @@ impl Merge {
         };
 
         let tab = self.tabs.entry(pr.clone()).or_default();
-
         if tab.input.busy.is_some() {
             return Act::Toast("gh: 1 edit at a time".into());
         }

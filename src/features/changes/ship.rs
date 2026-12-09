@@ -13,7 +13,6 @@ impl View {
     pub(crate) fn ctx_step(&mut self, i: usize) -> Act {
         let rows = self.ship_rows();
         let Some(row) = rows.get(i) else { return Act::None };
-
         if row.off {
             return Act::Toast(PUSH_RUNS.into());
         }
@@ -220,7 +219,6 @@ fn ship_agentpr(view: &mut View, draft: bool) -> Act {
 /// TASK + the ledger's section the PR body must carry (overrides included).
 fn with_evidence(task: String, view: &View) -> String {
     let section = view.evidence_section();
-
     if section.is_empty() {
         return task;
     }
@@ -249,7 +247,6 @@ fn checkout_branch(view: &View) -> Result<String, String> {
         .map_err(|error| format!("branch: {error}"))?
         .trim()
         .to_string();
-
     if branch.is_empty() || branch == "HEAD" {
         return Err("detached HEAD: check out a branch first".into());
     }
@@ -353,7 +350,6 @@ fn ship_rows_view(view: &View) -> Vec<ShipRow> {
     };
 
     let changes = &view.changes;
-
     if let Some(rows) = rebase_ship_rows(row, changes) {
         return rows;
     }

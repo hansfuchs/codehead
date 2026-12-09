@@ -122,7 +122,6 @@ pub(super) fn past_turn(agent: &str, skip: &str) -> PastTurn {
     use std::sync::{Mutex, OnceLock};
     static SEEN: OnceLock<Mutex<HashMap<String, (PastTurn, Instant)>>> = OnceLock::new();
     let seen = SEEN.get_or_init(Default::default);
-
     if let Some(&(cached, at)) = seen.lock().ok().as_ref().and_then(|past| past.get(agent))
         && ((cached.rate > 0.0 && cached.window > 0) || at.elapsed() < Duration::from_secs(60))
     {

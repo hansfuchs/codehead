@@ -42,7 +42,6 @@ pub(crate) fn base(dir: &Path, commit: &str) -> Result<PathBuf, String> {
     let root = repo_dir(dir);
     let worktree = root.join("base");
     let state = read_state(&root);
-
     if state.commit == commit && worktree.join(".git").exists() {
         return Ok(worktree);
     }
@@ -143,7 +142,6 @@ pub(crate) fn build(worktree: &Path, build: &str, timeout: Duration) -> Result<(
     }
 
     let output = crate::engine::checks::shell(worktree, build, timeout)?;
-
     if output.timed_out {
         return Err(format!("build: timeout after {} min", timeout.as_secs() / 60));
     }

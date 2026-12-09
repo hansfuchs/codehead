@@ -15,7 +15,6 @@ impl View {
         self.sync_rows();
         let last = self.scm.rows.len().saturating_sub(1);
         let row = self.scm.rows.get(self.scm.at).cloned();
-
         if panel_navigation_key(key, last, row.as_ref(), self) {
             return Act::None;
         }

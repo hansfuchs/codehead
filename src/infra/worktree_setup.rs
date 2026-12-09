@@ -61,11 +61,9 @@ fn copy_one(repo: &Path, checkout: &Path, path: &str) -> Result<bool, String> {
     // a linked parent (`link/id_ed25519`, `link` → `~/.ssh`) would copy a hidden file into the
     // next worktree: both sides inside their root, 0 link followed (`cp -P`)
     let agent_files = crate::infra::agent_files::inside;
-
     let (Some(src), Some(dst)) = (agent_files(repo, path), agent_files(checkout, path)) else {
         return Ok(false);
     };
-
     if std::fs::symlink_metadata(&src).is_err() || std::fs::symlink_metadata(&dst).is_ok() {
         return Ok(false);
     }
@@ -126,7 +124,6 @@ pub(crate) fn restore_emptied(repo: &Path, worktree: &Path) -> Vec<String> {
 /// The command of script KIND (`setup` / `teardown`) in WT: (argv, label, conductor-style).
 pub(crate) fn script(checkout: &Path, kind: &str) -> Option<(Vec<String>, String, bool)> {
     let own = checkout.join(".codehead").join(kind);
-
     if own.is_file() {
         return Some((
             vec!["sh".into(), own.display().to_string()],
@@ -169,7 +166,6 @@ pub(crate) fn recipe(repo: &Path) -> String {
     static CACHE: std::sync::Mutex<Cache> = std::sync::Mutex::new(None);
 
     let mut cache = CACHE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-
     if let Some((cached, at, text)) = cache.as_ref()
         && cached == repo
         && at.elapsed() < Duration::from_secs(5)
@@ -247,11 +243,9 @@ pub(crate) fn run(
     )) else {
         return (false, "0 log file".into());
     };
-
     let Ok(file) = new_log(&log) else {
         return (false, "0 log file".into());
     };
-
     let (Ok(err), Ok(reader)) = (file.try_clone(), file.try_clone()) else {
         return (false, "0 log file".into());
     };
@@ -330,7 +324,6 @@ pub(crate) fn run_setup(
 pub(crate) fn committed_script(root: &Path, commit: &str, kind: &str) -> Option<(Vec<String>, String, bool)> {
     let show = |path: &str| git(root, &["show", &format!("{commit}:{path}")]).filter(|text| !text.trim().is_empty());
     let own = format!(".codehead/{kind}");
-
     if let Some(text) = show(&own) {
         return Some((vec!["sh".into(), "-c".into(), text, own.clone()], own, false));
     }

@@ -100,7 +100,6 @@ pub(super) fn word_at(text: &str, col: u16) -> (u16, u16) {
     let chars: Vec<char> = text.chars().collect();
     let at = usize::from(col).min(chars.len().saturating_sub(1));
     let word = |ch: char| !ch.is_whitespace() && !"│┆▌┃".contains(ch);
-
     if chars.get(at).is_none_or(|ch| !word(*ch)) {
         return (col, col);
     }

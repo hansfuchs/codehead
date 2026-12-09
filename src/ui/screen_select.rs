@@ -48,7 +48,6 @@ impl ScreenSel {
     /// The cells of row Y (in AREA) the selection covers: x from, x to (inclusive).
     fn cols(&self, area: Rect, y: u16) -> Option<(u16, u16)> {
         let (start, end) = self.range()?;
-
         if y < start.y || y > end.y {
             return None;
         }
@@ -114,7 +113,6 @@ fn paint_selection(selection: &ScreenSel, area: Rect, buf: &mut Buffer) {
     let Some((start, end)) = selection.range() else {
         return;
     };
-
     if start == end {
         return;
     }

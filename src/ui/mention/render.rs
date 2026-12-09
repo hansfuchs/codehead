@@ -15,7 +15,6 @@ impl Mention {
 
         let groups = visible(agents, &query);
         let shown = order(&groups);
-
         if shown.is_empty() {
             return;
         }
@@ -185,7 +184,6 @@ fn draw_cards(
 
 fn draw_replacements(mention: &mut Mention, frame: &mut Frame, context: &MentionFrame, target: usize) {
     let targets = mention.targets(&context.agents[context.cur].name);
-
     if targets.is_empty() {
         return;
     }

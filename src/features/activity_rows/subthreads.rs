@@ -226,7 +226,6 @@ impl SubThreads {
 /// `>sub TASK` at the start of TEXT: the task (trimmed). None: 0 sub-thread.
 pub(crate) fn task_of(text: &str) -> Option<String> {
     let rest = text.trim_start().strip_prefix(">sub")?;
-
     if !rest.is_empty() && !rest.starts_with(char::is_whitespace) {
         return None;
     }

@@ -59,7 +59,6 @@ fn panel_file_rows(panel: &Panel, order: &[usize], rows: &mut Vec<PRow>, pr: boo
 fn panel_level_rows(panel: &Panel, rows: &mut Vec<PRow>, view: &View, open: &[usize]) {
     for level in Level::ALL {
         let files: Vec<usize> = open.iter().copied().filter(|&i| view.level_of(i) == level).collect();
-
         if files.is_empty() {
             continue;
         }
@@ -103,7 +102,6 @@ fn panel_commit_rows(panel: &Panel, mut rows: Vec<PRow>, view: &View) -> Vec<PRo
         let at: Vec<usize> = (0..history.list.len())
             .filter(|&i| history.list[i].pushed == pushed && !going(i))
             .collect();
-
         if at.is_empty() {
             continue;
         }
@@ -187,7 +185,6 @@ fn panel_comment_states(panel: &Panel, rows: &mut Vec<PRow>, view: &View, here: 
             .filter(|(i, _)| view.comment_state.comments[*i].open() != resolved)
             .map(|(i, path)| (*i, path.as_str()))
             .collect();
-
         if at.is_empty() {
             continue;
         }
@@ -214,7 +211,6 @@ fn panel_comment_files(panel: &Panel, rows: &mut Vec<PRow>, view: &View, at: &[(
             .copied()
             .filter(|(i, _)| view.comment_state.comments[*i].level == level)
             .collect();
-
         if of.is_empty() {
             continue;
         }

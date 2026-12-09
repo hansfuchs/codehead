@@ -127,7 +127,6 @@ fn pids() -> Vec<u32> {
 fn pids() -> Vec<u32> {
     // SAFETY: a null buffer: proc_listallpids returns the count only
     let count = unsafe { libc::proc_listallpids(std::ptr::null_mut(), 0) };
-
     let Ok(count) = usize::try_from(count) else {
         return Vec::new();
     };

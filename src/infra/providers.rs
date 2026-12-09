@@ -66,7 +66,6 @@ pub(crate) fn script(name: &str) -> Result<PathBuf, String> {
         .map_err(|_| format!("0 provider script {}", path.display()))?
         .permissions()
         .mode();
-
     if mode & 0o111 == 0 {
         return Err(format!("{} is not executable (chmod +x)", path.display()));
     }
@@ -151,7 +150,6 @@ pub(crate) fn target_of(output: &str) -> Result<Target, String> {
         .map(str::trim)
         .rfind(|line| !line.is_empty())
         .ok_or("the provider's spawn printed 0 SSH target")?;
-
     let Ok(value) = serde_json::from_str::<serde_json::Value>(line) else {
         return Target::parse(line);
     };

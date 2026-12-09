@@ -28,7 +28,6 @@ pub(super) fn key_files(home: &Path, skips: &[PathBuf]) -> Vec<PathBuf> {
     let Ok(finished) = crate::infra::process::run(command, None, WAIT) else {
         return Vec::new();
     };
-
     if !finished.success() {
         return Vec::new();
     }

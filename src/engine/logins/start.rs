@@ -142,7 +142,6 @@ fn sign_in_to_file(login: &Login, value: &str, command: &[&str]) -> Result<Strin
         .env(variable(login), value)
         .status()
         .map_err(|error| format!("{program}: {error}"))?;
-
     if !status.success() {
         return Err(format!("`{}` ended with {status}", command.join(" ")));
     }
@@ -159,7 +158,6 @@ pub(crate) fn read_token() -> Result<String, String> {
     let mut line = String::new();
     let _ = std::io::stdin().lock().read_line(&mut line);
     let token = line.trim().to_string();
-
     if token.is_empty() {
         return Err("0 token read".into());
     }

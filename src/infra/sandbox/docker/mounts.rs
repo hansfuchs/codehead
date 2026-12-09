@@ -63,7 +63,6 @@ impl Guard {
         let real = source
             .canonicalize()
             .map_err(|_| format!("bind {}: 0 such path on this machine", source.display()))?;
-
         if self.own.as_ref().is_some_and(|own| own == &real) {
             return Ok(Bind {
                 source: real,
@@ -76,7 +75,6 @@ impl Guard {
 
         let wanted = if writable { Access::Write } else { Access::Read };
         let effective = |path: &Path| self.access(path).min(wanted);
-
         if effective(&real) == Access::Hidden {
             return Err(format!("bind {}: hidden in the sandbox", real.display()));
         }
@@ -117,7 +115,6 @@ impl Guard {
             .iter()
             .filter(|(rule, _)| matches!(rule, Rule::Write | Rule::Layered))
             .map(|(_, path)| path);
-
         if self.roots.iter().chain(written).any(|root| real.starts_with(root)) {
             return Ok(());
         }

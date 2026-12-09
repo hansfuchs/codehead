@@ -16,7 +16,6 @@ pub(crate) fn last_turn(id: &str, dir: &Path) -> Result<String, String> {
     let (agent, before, after) =
         super::edits::last_agent_change(id).ok_or("0 agent turn changed files in this thread yet")?;
     let now = super::edits::tree(dir).ok_or("the checkout's files: 0 tree (too many untracked files?)")?;
-
     if now != after {
         return Err(format!(
             "the files changed since {agent}'s last turn: 0 undo (the changes view puts back lines)"

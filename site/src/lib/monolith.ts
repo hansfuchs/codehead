@@ -122,7 +122,6 @@ const strays = new WeakMap<Frame, Set<number>[]>();
 
 function strayCells(f: Frame, cols: number): Set<number>[] {
   const known = strays.get(f);
-
   if (known) return known;
   const chars = [...f.c];
   const sets = f.e.map((dot) => {
@@ -213,7 +212,6 @@ export class AsciiMonolith extends HTMLElement {
   #onKey = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey || !this.#data) return;
     const el = e.target as HTMLElement | null;
-
     if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
 
     if (e.key === 's') this.#status = (this.#status + 1) % STATUSES.length;
@@ -237,8 +235,8 @@ export class AsciiMonolith extends HTMLElement {
     const f = p.frames[i]!;
     const on = p.dots.map((_, k) => this.#still || lit(p, this.#status, t, k));
     const key = `${this.#pattern}:${i}:${on.join('')}:${this.#status}`;
-
     if (key === this.#last) return;
+
     this.#last = key;
     const chars = [...f.c];
     const tones = [...f.t];

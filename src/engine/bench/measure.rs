@@ -109,7 +109,6 @@ fn hyperfine(
     command.args(named.iter().map(|(_, line)| line));
 
     let output = crate::engine::checks::collect_command(command, "hyperfine", timeout)?;
-
     if output.timed_out {
         return Err(format!("hyperfine: timeout after {} min", timeout.as_secs() / 60));
     }
@@ -158,7 +157,6 @@ fn side(data: &Value, name: &str, metric: Metric) -> Result<Vec<f64>, String> {
         .filter_map(|measurement| measurement[new]["value"].as_f64());
 
     let samples: Vec<f64> = flat.chain(measured).collect();
-
     if samples.is_empty() {
         return Err(format!("hyperfine json: 0 `{new}` samples (memory: hyperfine ≥ 1.19)"));
     }
@@ -169,7 +167,6 @@ fn side(data: &Value, name: &str, metric: Metric) -> Result<Vec<f64>, String> {
 /// Metric size: the last number CMD prints in WORKTREE.
 fn size(worktree: &Path, cmd: &str, timeout: Duration) -> Result<f64, String> {
     let output = crate::engine::checks::shell(worktree, cmd, timeout)?;
-
     if !output.passed() {
         return Err(format!("`{cmd}` failed (exit {:?})", output.exit));
     }

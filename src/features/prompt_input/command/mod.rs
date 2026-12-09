@@ -271,7 +271,6 @@ fn tail(text: &str, width: usize) -> String {
 
     for character in text.chars().rev() {
         let char_width = character.width().unwrap_or(0);
-
         if used + char_width > width {
             break;
         }
@@ -296,7 +295,6 @@ fn head(text: &str, width: usize) -> String {
 
     for character in text.chars() {
         let char_width = character.width().unwrap_or(0);
-
         if used + char_width > width {
             break;
         }

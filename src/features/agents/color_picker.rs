@@ -162,7 +162,6 @@ impl ColorPick {
             grid.x + column * CELL_W,
             grid.y.saturating_add(row.saturating_mul(CELL_H)),
         );
-
         if top + CELL_H > grid.bottom() + 1 {
             return false;
         }

@@ -42,7 +42,6 @@ fn mouse_view(view: &mut View, event: MouseEvent) -> Act {
         x: event.column,
         y: event.row,
     };
-
     if view.scm.rect.contains(at) || view.scm.picking() {
         return view.panel_mouse(event);
     }

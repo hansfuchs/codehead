@@ -102,7 +102,6 @@ pub(crate) fn load(dir: &Path) -> Option<Result<Config, String>> {
 
 pub(crate) fn parse(text: &str) -> Result<Config, String> {
     let config: Config = toml::from_str(text).map_err(|error| error.to_string())?;
-
     if let Some((name, _)) = config.bench.iter().find(|(_, bench)| bench.cmd.trim().is_empty()) {
         return Err(format!("bench.{name}: 0 cmd"));
     }

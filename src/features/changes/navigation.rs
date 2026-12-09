@@ -238,7 +238,6 @@ fn open_comment_row_view(view: &mut View, i: usize, click: bool) -> Act {
     let Some((ci, reply)) = view.row_comment(i) else {
         return Act::None;
     };
-
     let Some(comment) = view.comment_state.comments.get(ci) else {
         return Act::None;
     };
@@ -358,7 +357,6 @@ fn toggle_reviewed_view(view: &mut View) -> Act {
     let Some(file) = view.file_at().cloned() else {
         return Act::None;
     };
-
     if let Some(hunk) = hunk_at(view) {
         return toggle_hunk(view, &file, hunk);
     }

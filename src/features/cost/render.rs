@@ -45,7 +45,6 @@ pub(super) fn next_cost(snapshot: &Snap, next_message: &Next) -> Option<(u64, f6
         .iter()
         .filter(|agent| next_message.to.contains(&agent.name) && agent.ctx_tokens > 0)
         .collect();
-
     if rows.is_empty() {
         return None;
     }

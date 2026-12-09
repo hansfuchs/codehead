@@ -7,7 +7,6 @@ pub(crate) fn categorize(path: &str) -> Cat {
     let dirs: Vec<&str> = lowered.split('/').collect();
     let dirs = &dirs[..dirs.len().saturating_sub(1)];
     let ext = name.rsplit_once('.').map_or("", |(_, extension)| extension);
-
     if is_generated(name, dirs, ext) {
         return Cat::Generated;
     }

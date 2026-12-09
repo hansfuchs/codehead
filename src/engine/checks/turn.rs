@@ -16,7 +16,6 @@ pub(crate) fn after_turn(id: &str, dir: &Path) {
     let Some(tree) = crate::engine::edits::tree(dir) else {
         return;
     };
-
     if ledger::load(id).is_some_and(|ledger| ledger.tree == tree && ledger.at > 0) {
         return;
     }
@@ -100,7 +99,6 @@ fn base_runs(id: &str, dir: &Path, commit: &str, config: &Config) {
     let fresh = ledger::load(id)
         .and_then(|ledger| ledger.base)
         .is_some_and(|base| base.commit == commit);
-
     if fresh {
         return;
     }
@@ -126,13 +124,11 @@ fn repro_run(id: &str, dir: &Path, commit: &str, config: &Config, changed: &[Str
     let tests: Vec<String> = changed.iter().filter(|path| gate::is_test(path)).cloned().collect();
     let ledger = ledger::load(id).unwrap_or_default();
     let green = ledger.run(Kind::Test).is_some_and(|run| run.state == State::Pass);
-
     if tests.is_empty() || !green {
         return;
     }
 
     let key = base::repro_key(dir, commit, &tests);
-
     if ledger.repro.is_some_and(|repro| repro.key == key) {
         return;
     }
@@ -203,7 +199,6 @@ fn command_run(dir: &Path, kind: Kind, command: &str, config: &Config, changed: 
 fn deps_run(dir: &Path, base: &str, changed: &[String], previous: &Ledger) -> Run {
     let lockfiles = security::changed_lockfiles(changed);
     let key = security::lockfiles_key(dir, &lockfiles);
-
     if let Some(reused) = previous
         .run(Kind::Deps)
         .filter(|run| !lockfiles.is_empty() && run.key == key)

@@ -179,7 +179,6 @@ fn poll_rank_view(view: &mut View) -> bool {
     let Some(rx) = &view.classifier.ranking else {
         return false;
     };
-
     let Ok(read) = rx.try_recv() else { return false };
 
     view.classifier.ranking = None;

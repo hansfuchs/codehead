@@ -33,7 +33,6 @@ impl View {
 
     pub(super) fn step(&mut self, delta: isize) {
         let count = self.visible.len();
-
         if count == 0 {
             return;
         }
@@ -71,7 +70,6 @@ fn body_of(i: usize, view: &mut View) -> String {
 fn text_of(i: usize, view: &mut View) -> String {
     let entry = &view.files[i];
     let key = (entry.path.clone(), entry.at);
-
     if let Some(text) = view.text_preview.texts.get(&key) {
         return text.clone();
     }

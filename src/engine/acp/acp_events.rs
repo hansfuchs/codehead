@@ -134,7 +134,6 @@ fn handle_agent_thought_chunk(update: &Value, state: &mut State) {
 /// A finished tool call: its result event.
 fn result_of(update: &Value, state: &mut State) {
     let status = update["status"].as_str().unwrap_or_default();
-
     if status != "completed" && status != "failed" {
         return;
     }

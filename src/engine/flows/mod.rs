@@ -238,7 +238,6 @@ fn files(dir: &Path, ext: &str) -> Vec<(String, String)> {
         .flatten()
         .filter_map(|entry| {
             let path = entry.path();
-
             if path.extension()?.to_str()? != ext {
                 return None;
             }
@@ -516,7 +515,6 @@ fn free(base: &str, taken: impl Fn(&str) -> bool) -> String {
 
     loop {
         let candidate = format!("{base}-{number}");
-
         if !taken(&candidate) {
             return candidate;
         }

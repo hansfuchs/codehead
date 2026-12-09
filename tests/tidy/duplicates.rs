@@ -111,7 +111,6 @@ pub(crate) fn test_switches(sources: &[Source]) -> Vec<Finding> {
                 .collect::<Vec<_>>()
         })
         .collect();
-
     if found.len() <= MAX_TEST_SWITCHES {
         return Vec::new();
     }

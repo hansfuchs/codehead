@@ -9,7 +9,6 @@ impl App {
     /// The sidebar in its columns on the section bg: the devices, the agents under them.
     pub(super) fn draw_task_sidebar(&mut self, frame: &mut Frame) {
         let area = self.compose.sidebar.rect;
-
         if area.width == 0 {
             return;
         }
@@ -174,7 +173,6 @@ fn draw_agent_cards(app: &mut App, frame: &mut Frame, area: Rect, focused: bool)
             width: area.width.saturating_sub(2),
             height: CARD_ROWS - 1,
         };
-
         if rect.bottom() > area.bottom() {
             break;
         }

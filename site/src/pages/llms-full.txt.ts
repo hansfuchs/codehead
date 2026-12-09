@@ -9,8 +9,8 @@ export const GET: APIRoute = async () => {
 
   for (const item of flat) {
     const p = pages.get(item.slug);
-
     if (!p) continue;
+
     out.push(`# ${p.data.title}`, '', `> ${p.data.description}`, '', (p.body ?? '').replace(/<!--[\s\S]*?-->\n?/g, '').trim(), '');
   }
 

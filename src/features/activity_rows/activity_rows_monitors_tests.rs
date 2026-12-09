@@ -400,7 +400,6 @@ fn drawn_box(panel: &mut Monitors, height: u16) -> String {
 fn settle_output(panel: &mut Monitors) {
     for _ in 0..500 {
         let source = panel.source();
-
         if panel.output.tick(source.as_deref()) {
             return;
         }

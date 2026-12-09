@@ -321,7 +321,6 @@ fn read_co(dir: &str, full: bool, worker: &mut Worker) {
 /// The state of thread ID from the last reads (0 git).
 fn land(id: &str, worker: &Worker) -> Option<Land> {
     let thread = worker.threads.get(id)?;
-
     if thread.state == "archived" {
         return worker.kept.get(id).cloned();
     }
@@ -377,7 +376,6 @@ fn fetch_repositories(worker: &mut Worker, repos: HashSet<PathBuf>) {
 
         worker.fetched.insert(repo.clone(), Instant::now());
         let busy = worker.fetching.clone();
-
         if !busy.lock().is_ok_and(|mut fetching| fetching.insert(repo.clone())) {
             continue;
         }

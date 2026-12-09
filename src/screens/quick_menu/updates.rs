@@ -4,7 +4,6 @@ impl Menu {
     /// The hits of the query, if it changed (or the messages came).
     pub(super) fn refresh_hits(&mut self) {
         let query = self.search_state.search.text();
-
         if query == self.search_state.hits_for {
             return;
         }

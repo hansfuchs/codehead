@@ -183,7 +183,6 @@ impl RigidityCheck<'_> {
         let pattern = self.pattern;
         let count = pattern.dots().len();
         let full = eye_dots(&dots_with(model, pattern, status, time, 1.0, |_| true));
-
         if full.is_empty() {
             return;
         }

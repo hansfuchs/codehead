@@ -41,7 +41,6 @@ impl Merge {
         let Some(pr) = self.tab_ref().and_then(|tab| tab.pr.clone()) else {
             return Act::None;
         };
-
         if !pr.can_edit {
             return Act::Toast("0 rights to change the labels".into());
         }
@@ -75,7 +74,6 @@ impl Merge {
     pub(super) fn stops(&self) -> Vec<Stop> {
         let bar = vec![Stop::Subs];
         let Some(tab) = self.tab_ref() else { return bar };
-
         if tab.sub == Sub::Changes {
             return bar;
         }
@@ -237,7 +235,6 @@ fn activate_stop(merge: &mut Merge, stop: Stop) -> Act {
         }
         Stop::Merge => {
             let button = MergeBtn::of(&pr);
-
             let Some(op) = button.op(&pr) else {
                 return Act::Toast(button.verb(&pr));
             };
@@ -357,7 +354,6 @@ fn open_comment(tab: &mut Tab, pr: &gh::PullRequest, i: usize, comment: usize) -
     let Some(thread) = pr.threads.get(i) else {
         return Act::None;
     };
-
     let Some(entry) = (if comment == 0 {
         Some(&thread.root)
     } else {

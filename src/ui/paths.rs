@@ -286,7 +286,6 @@ impl Paths {
         self.rows.clear();
         self.area = Rect::default();
         let Some(open) = self.open(input) else { return };
-
         let Some(cursor_pos) = input.screen_pos(open.at) else {
             return;
         };
@@ -301,7 +300,6 @@ impl Paths {
             .clamp(24, 72) as u16;
 
         let area = dropdown::place(anchor, width, count, room, up);
-
         let Some(area) = area else { return };
         let shown = (area.height as usize).saturating_sub(2);
 
@@ -414,7 +412,6 @@ fn handle_mouse(paths: &mut Paths, event: MouseEvent, input: &mut TextArea) -> b
         x: event.column,
         y: event.row,
     };
-
     if !paths.area.contains(at) {
         return false;
     }

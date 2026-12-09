@@ -174,7 +174,6 @@ fn assert_screen_back_path(wizard: &mut Wizard, seen: &mut Vec<usize>) {
 #[test]
 fn a_real_run_starting_on_home_quits_on_esc_and_skips_crew_on_clone() {
     let mut wizard = setup(false);
-
     if wizard.harness_state.installed.is_empty() {
         return; // 0 harness on this machine: the harness screen comes 1st
     }

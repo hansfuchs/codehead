@@ -110,8 +110,8 @@ function march(parts: Part[], o: Vec, d: Vec): { p: Vec; part: Part } | null {
   for (let step = 0; step < 56; step++) {
     const p: Vec = [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t];
     const [dist, part] = scene(parts, p);
-
     if (dist < 0.004) return { p, part };
+
     t += dist;
     if (t > 7) return null;
   }
@@ -147,7 +147,6 @@ function shade(parts: Part[], hit: { p: Vec; part: Part }, yaw: number, i: numbe
   const b = 0.15 + 0.85 * Math.max(0, nv[0] * LIGHT[0] + nv[1] * LIGHT[1] + nv[2] * LIGHT[2]);
   const noise = hash(i, j);
   const { part } = hit;
-
   if ('blobs' in part) return b > 0.6 ? [noise < 0.1 ? 4 : 3, 0.3 + 0.5 * b] : [noise < 0.7 ? 2 : 1, 0.25 + 0.5 * b];
 
   const ln = rotX(n, -part.rx);
@@ -159,7 +158,6 @@ function shade(parts: Part[], hit: { p: Vec; part: Part }, yaw: number, i: numbe
   }
 
   const own = detail(part.kind, ln, local(part, hit.p), b);
-
   if (own) return own;
   if (b > 0.66) return [noise < 0.06 ? 4 : 3, 0.35 + 0.6 * b];
   if (b > 0.28) return [3, 0.15 + 0.6 * b];
@@ -173,7 +171,6 @@ function outline(cells: Glyph[]): Glyph[] {
 
   return cells.map((cell, index) => {
     const [x, y] = [index % CELLS, Math.floor(index / CELLS)];
-
     if (!cell[0] || !(empty(x - 1, y) || empty(x + 1, y) || empty(x, y - 1) || empty(x, y + 1))) return cell;
 
     return [cell[1] > 0.6 ? 5 : 4, Math.max(cell[1], 0.65)];

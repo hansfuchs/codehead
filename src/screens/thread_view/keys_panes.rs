@@ -48,7 +48,6 @@ impl View {
         let esc_here = key.code == KeyCode::Esc
             && ((self.panes.pane == Pane::Changes && self.panes.changes.takes_esc())
                 || (self.panes.pane == Pane::Merge && self.merge_state.merge.takes_esc()));
-
         if (key.code == KeyCode::Esc && !esc_here) || (ctrl && key.code == KeyCode::Char('c')) {
             return None;
         }

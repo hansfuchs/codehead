@@ -129,8 +129,8 @@ export function ditherLife(host: HTMLElement): () => void {
   function measure() {
     const nextCols = Math.max(1, Math.ceil(host.clientWidth / CELL));
     const nextRows = Math.max(1, Math.ceil(host.clientHeight / CELL));
-
     if (nextCols === cols && nextRows === rows) return;
+
     cols = nextCols;
     rows = nextRows;
     board = seed(cols, rows);

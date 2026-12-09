@@ -140,7 +140,6 @@ fn sweep_in(root: &Path, keep: &[String]) {
             .ok()
             .and_then(|at| at.elapsed().ok())
             .is_some_and(|age| age < SWEEP_GRACE);
-
         if staging || young || keep.contains(&name) {
             continue;
         }

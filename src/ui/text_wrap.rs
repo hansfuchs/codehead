@@ -26,7 +26,6 @@ pub(crate) fn rows(text: &str, width: usize) -> Vec<String> {
 /// `rows`, max. MAX rows: a cut text ends in `…` on its last row.
 pub(crate) fn rows_max(text: &str, width: usize, max: usize) -> Vec<String> {
     let mut out = rows(text, width);
-
     if out.len() <= max {
         return out;
     }

@@ -8,7 +8,6 @@ impl App {
     /// An agent was saved on LOGIN (`codex@work`): an account with 0 login → its sign-in.
     pub(super) fn sign_in_if_new(&mut self, login: &str) {
         let choice = crate::domain::agents::split_harness(login);
-
         let (Some(account), Some(provider)) = (choice.account, accounts::provider(&choice.harness)) else {
             return;
         };

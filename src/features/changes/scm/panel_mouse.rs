@@ -174,7 +174,6 @@ fn panel_mouse_view(view: &mut View, event: MouseEvent) -> Act {
         x: event.column,
         y: event.row,
     };
-
     if let Some(act) = panel_mouse_kind(event, at, view) {
         return act;
     }

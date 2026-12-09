@@ -6,6 +6,8 @@
 //! 4. before a comment line that opens a group
 //! 5. before the tail expression of a function with more than 5 statements
 //! 6. tests: between act and assert (an `assert*!` next to a statement that is not one)
+//! 7. 0 blank lines between a `let` and the guard under it that uses its variable (an `if` or a
+//!    `let … else` whose body only exits): the fix removes them
 //!
 //! rustfmt keeps the rest: max. 1 blank line in a row, 0 blank lines after `{` and before `}`.
 
@@ -13,13 +15,15 @@ use std::path::Path;
 
 use syn::spanned::Spanned;
 use syn::visit::Visit;
-use syn::{Block, Expr, ImplItemFn, ItemFn, Stmt};
+use syn::{Block, Expr, Ident, ImplItemFn, ItemFn, Stmt};
 
 use crate::{Finding, Source};
 
 struct Gap {
     after_line: usize,
     reason: &'static str,
+    /// Removes the blank line after `after_line` instead of inserting one.
+    remove: bool,
 }
 
 pub(crate) fn check(source: &Source) -> Vec<Finding> {
@@ -29,10 +33,9 @@ pub(crate) fn check(source: &Source) -> Vec<Finding> {
         .collect()
 }
 
-/// Inserts the missing blank lines. True: the file changed.
+/// Inserts the missing blank lines, removes the ones above a guard. True: the file changed.
 pub(crate) fn fix(path: &Path, source: &Source) -> bool {
     let gaps = gaps(source);
-
     if gaps.is_empty() {
         return false;
     }
@@ -40,7 +43,11 @@ pub(crate) fn fix(path: &Path, source: &Source) -> bool {
     let mut lines: Vec<&str> = source.text.lines().collect();
 
     for gap in gaps.iter().rev() {
-        lines.insert(gap.after_line, "");
+        if gap.remove {
+            lines.remove(gap.after_line);
+        } else {
+            lines.insert(gap.after_line, "");
+        }
     }
 
     let mut text = lines.join("\n");
@@ -83,8 +90,17 @@ impl Visitor<'_> {
         let end = first.span().end().line;
         let start = second.span().start().line;
         let next = self.lines.get(end).map_or("", |line| line.trim());
+        let guard = is_guard(first, second);
 
-        if start <= end || next.is_empty() {
+        if guard && start == end + 2 && next.is_empty() {
+            self.gaps.push(Gap {
+                after_line: end,
+                reason: "blank line too many: a guard stays under the let of its variable",
+                remove: true,
+            });
+        }
+
+        if start <= end || next.is_empty() || guard {
             return;
         }
 
@@ -105,6 +121,7 @@ impl Visitor<'_> {
         self.gaps.push(Gap {
             after_line: end,
             reason,
+            remove: false,
         });
     }
 
@@ -120,6 +137,7 @@ impl Visitor<'_> {
             self.gaps.push(Gap {
                 after_line: end,
                 reason: "blank line missing before the tail expression",
+                remove: false,
             });
         }
     }
@@ -212,4 +230,45 @@ fn is_assert(stmt: &Stmt) -> bool {
 
         name.starts_with("assert") || name.starts_with("debug_assert")
     })
+}
+
+/// SECOND is a guard of FIRST: FIRST a `let`, SECOND an `if` (0 `else`) or a `let … else` whose
+/// body only exits, on a variable FIRST sets.
+fn is_guard(first: &Stmt, second: &Stmt) -> bool {
+    let Stmt::Local(local) = first else {
+        return false;
+    };
+
+    let (condition, body): (&Expr, &Block) = match second {
+        Stmt::Expr(Expr::If(branch), _) if branch.else_branch.is_none() => (&branch.cond, &branch.then_branch),
+        Stmt::Local(guard) => match &guard.init {
+            Some(init) if init.diverge.is_some() => match init.diverge.as_ref().map(|(_, diverge)| &**diverge) {
+                Some(Expr::Block(block)) => (&init.expr, &block.block),
+                _ => return false,
+            },
+            _ => return false,
+        },
+        _ => return false,
+    };
+
+    let exits = matches!(
+        body.stmts.as_slice(),
+        [Stmt::Expr(Expr::Return(_) | Expr::Continue(_) | Expr::Break(_), _)]
+    );
+    let mut names = Idents::default();
+    let mut used = Idents::default();
+
+    names.visit_pat(&local.pat);
+    used.visit_expr(condition);
+
+    exits && used.0.iter().any(|ident| names.0.contains(ident))
+}
+
+#[derive(Default)]
+struct Idents(Vec<Ident>);
+
+impl<'ast> Visit<'ast> for Idents {
+    fn visit_ident(&mut self, ident: &'ast Ident) {
+        self.0.push(ident.clone());
+    }
 }

@@ -107,7 +107,6 @@ pub(crate) fn claude_plugin() -> bool {
     let Some(home) = std::env::var_os("HOME") else {
         return false;
     };
-
     let Ok(text) = std::fs::read_to_string(std::path::Path::new(&home).join(".claude/settings.json")) else {
         return false;
     };

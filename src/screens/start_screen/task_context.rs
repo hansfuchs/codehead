@@ -43,7 +43,6 @@ impl App {
         } else {
             None
         };
-
         let Some(session) = session else {
             return self.toast("worktree without thread: 0 context", true);
         };

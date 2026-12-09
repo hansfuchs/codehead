@@ -23,7 +23,6 @@ fn dispatch_mouse(merge: &mut Merge, event: MouseEvent) -> Act {
         y: event.row,
     };
     let click = matches!(event.kind, MouseEventKind::Down(MouseButton::Left));
-
     if click && let Some(action) = click_views(merge, at) {
         return action;
     }

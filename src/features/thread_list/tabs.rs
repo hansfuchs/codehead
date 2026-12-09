@@ -27,7 +27,6 @@ impl ThreadList {
     /// The repo tab in use: the pick, else the thread in view's repo (the menu), else all.
     pub(crate) fn repo_tab(&self) -> RepoTab {
         let tabs = self.repo_tabs();
-
         if let Some(pick) = self.repo_pick.as_ref().filter(|pick| tabs.contains(pick)) {
             return pick.clone();
         }

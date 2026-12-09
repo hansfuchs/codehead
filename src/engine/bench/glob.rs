@@ -4,7 +4,6 @@
 /// PATH (repo-relative, `/`-separated) matches PATTERN.
 pub(crate) fn matches(pattern: &str, path: &str) -> bool {
     let pattern = pattern.trim().trim_start_matches("./");
-
     if pattern.is_empty() {
         return false;
     }

@@ -32,7 +32,6 @@ fn mouse_shell_comp(
         x: event.column,
         y: event.row,
     };
-
     if !shell.area.contains(point) {
         return false;
     }

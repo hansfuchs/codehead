@@ -97,7 +97,6 @@ pub(crate) fn notes_of(root: &Path, id: &str) -> Vec<PathBuf> {
 fn walk_entry(depth: usize, id: &str, out: &mut Vec<PathBuf>, entry: &std::fs::DirEntry) {
     let path = entry.path();
     let name = entry.file_name();
-
     if name.to_string_lossy().starts_with('.') {
         return;
     }

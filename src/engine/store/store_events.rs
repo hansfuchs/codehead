@@ -69,7 +69,6 @@ pub(crate) fn memo_of_file<T: Clone>(
         memo.get(&path)
             .and_then(|(was, value)| (*was == stamp).then(|| value.clone()))
     });
-
     if cached.is_some() {
         return cached;
     }
@@ -109,13 +108,11 @@ pub(crate) fn tail_bytes(id: &str, bytes: u64) -> Vec<u8> {
 
     let len = file.metadata().map_or(0, |metadata| metadata.len());
     let from = len.saturating_sub(bytes);
-
     if file.seek(SeekFrom::Start(from)).is_err() {
         return Vec::new();
     }
 
     let mut buf = Vec::new();
-
     if file.read_to_end(&mut buf).is_err() {
         return Vec::new();
     }
@@ -160,7 +157,6 @@ impl Tail {
     pub(crate) fn from_end(id: &str, bytes: u64) -> (Tail, u64) {
         let path = events_path(id);
         let len = std::fs::metadata(&path).map_or(0, |metadata| metadata.len());
-
         if len <= bytes {
             return (
                 Tail {
@@ -208,7 +204,6 @@ pub(crate) fn head(id: &str, end: u64) -> Vec<Event> {
     };
 
     let mut buf = vec![0u8; end as usize];
-
     if file.read_exact(&mut buf).is_err() {
         return Vec::new();
     }
@@ -229,13 +224,11 @@ impl Tail {
         let Ok(mut file) = std::fs::File::open(&self.path) else {
             return Vec::new();
         };
-
         if file.seek(SeekFrom::Start(self.offset)).is_err() {
             return Vec::new();
         }
 
         let mut buf = Vec::new();
-
         if file.read_to_end(&mut buf).is_err() {
             return Vec::new();
         }

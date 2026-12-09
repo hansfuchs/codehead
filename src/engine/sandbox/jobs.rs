@@ -65,7 +65,6 @@ pub(crate) fn for_hooks(dir: &Path) -> Result<Option<(Backend, Policy)>, String>
 /// there but unable to start; the policies have tests of their own). Err: on, 0 sandbox here.
 fn job() -> Result<Option<Job>, String> {
     let settings = crate::infra::config::sandbox();
-
     if settings.tier == "off" || cfg!(test) {
         return Ok(None);
     }

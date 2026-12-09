@@ -316,7 +316,6 @@ pub(crate) fn is_filter_key(key: &KeyEvent) -> bool {
 /// AT: the caller's last esc. Times: the read time of the key ([`stamp`]), not its handle time.
 pub(crate) fn esc_drops(at: &mut Option<std::time::Instant>, dirty: bool) -> bool {
     let now = KEY_AT.with(std::cell::Cell::get).unwrap_or_else(Instant::now);
-
     if !dirty
         || at
             .take()

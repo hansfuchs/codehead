@@ -79,7 +79,6 @@ fn plain_gate(sub: &str, args: &[String]) -> Result<Gate, String> {
 /// `git branch` ARGS at ROOT: 0 remote-tracking ref, 0 rename of a checked-out branch.
 fn branch_gate(args: &[String], root: &Path) -> Result<Gate, String> {
     let has = |long: &str, letters: &[char]| args.iter().any(|word| word == long || short(word, letters));
-
     if has("--remotes", &['r']) || has("--all", &['a']) {
         return Err("git branch -r: remote-tracking refs stay read only (the review base)".into());
     }
@@ -93,7 +92,6 @@ fn branch_gate(args: &[String], root: &Path) -> Result<Gate, String> {
         .map(String::as_str)
         .filter(|word| !word.starts_with('-'))
         .collect();
-
     let [old, _] = names.as_slice() else {
         return Err(
             "git branch -m NEW renames the checked-out branch: codehead finds a thread's branch by name".into(),
@@ -208,7 +206,6 @@ fn worktree_gate(args: &[String], here: &Path, live: &dyn Fn() -> Vec<PathBuf>) 
 fn live_guard(path: &Path, live: &dyn Fn() -> Vec<PathBuf>) -> Result<(), String> {
     let real = |dir: &Path| dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
     let path = real(path);
-
     if live().iter().any(|dir| real(dir) == path) {
         return Err(format!(
             "{}: the worktree of a live thread (archive the thread first)",
@@ -271,7 +268,6 @@ impl Snapshot {
             .iter()
             .filter_map(|(path, before)| undo(path, before.as_deref()))
             .collect();
-
         if undone.is_empty() {
             return Ok(());
         }
@@ -293,13 +289,11 @@ fn with_bytes(path: PathBuf) -> (PathBuf, Option<Vec<u8>>) {
 /// PATH back to BEFORE when it changed beyond a repo write's own keys: the path and those keys.
 fn undo(path: &Path, before: Option<&[u8]>) -> Option<String> {
     let after = std::fs::read(path).ok();
-
     if after.as_deref() == before {
         return None;
     }
 
     let keys = beyond(&pairs(before), &pairs(after.as_deref()));
-
     if keys.is_empty() {
         return None;
     }

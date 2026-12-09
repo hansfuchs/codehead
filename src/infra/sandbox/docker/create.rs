@@ -109,7 +109,6 @@ fn privileges(host: &Value) -> Result<(), String> {
     for capability in words("CapAdd") {
         let name = capability.to_ascii_uppercase();
         let name = name.strip_prefix("CAP_").unwrap_or(&name);
-
         if !CAPABILITIES.contains(&name) {
             return Err(format!("capability {capability}: max. {}", CAPABILITIES.join(", ")));
         }
@@ -117,7 +116,6 @@ fn privileges(host: &Value) -> Result<(), String> {
 
     for option in words("SecurityOpt") {
         let label = option.starts_with("label") && !option.contains("disable");
-
         if !option.starts_with("no-new-privileges") && !label {
             return Err(format!("security option {option}"));
         }
@@ -232,7 +230,6 @@ pub(super) fn volume(body: &Value) -> Result<(), String> {
         .get("DriverOpts")
         .and_then(Value::as_object)
         .is_some_and(|options| !options.is_empty());
-
     if !matches!(driver, "" | "local") || options {
         return Err("a volume with a driver or driver options: a bind in disguise".into());
     }

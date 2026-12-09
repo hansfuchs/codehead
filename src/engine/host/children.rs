@@ -20,7 +20,6 @@ impl Host {
         }
 
         let since = *self.kid.idle_at.get_or_insert_with(Instant::now);
-
         if since.elapsed() < KID_DONE {
             return;
         }

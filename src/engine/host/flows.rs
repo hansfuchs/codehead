@@ -26,7 +26,6 @@ impl Host {
     /// its running turn and applies.
     pub(crate) fn flow_boundary(&mut self, agent: &str) {
         let Ok(thread) = self.thread() else { return };
-
         let Some(switch) = thread.flow_of(agent).and_then(|state| state.pending) else {
             return;
         };
@@ -205,7 +204,6 @@ pub(super) fn flow_enter(
     host: &mut Host,
 ) -> Result<Value, String> {
     let (thread, mut state, flow, nodes) = flow_ctx(agent, host)?;
-
     if state.finished {
         return flow_finished(agent, caller, host);
     }
@@ -230,7 +228,6 @@ pub(super) fn flow_enter(
         || store::events_tail(&host.id, 1 << 20)
             .iter()
             .any(|event| matches!(&event.kind, Kind::Prompt { .. }));
-
     if !started {
         return Ok(moved_reply(None, None, None));
     }
@@ -251,7 +248,6 @@ pub(super) fn flow_enter(
 pub(super) fn flow_finished(agent: &str, caller: Option<&str>, host: &mut Host) -> Result<Value, String> {
     let thread = host.thread()?;
     let state = thread.flow_of(agent).unwrap_or_default();
-
     if let Some(switch) = state.queued.clone() {
         return flow_apply(agent, &switch, caller, host);
     }
@@ -272,7 +268,6 @@ fn flow_apply(
     host: &mut Host,
 ) -> Result<Value, String> {
     let thread = host.thread()?;
-
     if !thread.agents.iter().any(|member| member == agent) {
         return Err(format!("@{agent} is not on the thread"));
     }
@@ -382,7 +377,6 @@ fn advance_agent_flow(
     let agent = text("agent");
     let (_, mut state, _, nodes) =
         flow_ctx(&agent, host).map_err(|_| format!("@{agent} has 0 flow: 0 step to report"))?;
-
     if state.finished {
         return Err("the flow finished: 0 step left".into());
     }
@@ -393,7 +387,6 @@ fn advance_agent_flow(
 
     let step = nodes.get(state.node).cloned().ok_or("0 current step")?;
     let pass = request["pass_gate"].as_bool().unwrap_or(false);
-
     if pass && roster::get(&agent).is_none_or(|profile| profile.mode != "autopilot") {
         return Err("pass_gate: only an agent on autopilot passes a gate; wait for the owner".into());
     }
@@ -502,7 +495,6 @@ fn prepare_unsent_steps(
         let Ok((_, mut state, flow, nodes)) = flow_ctx(&agent, host) else {
             continue;
         };
-
         let Some(step) = nodes.get(state.node) else { continue };
         let message = crate::engine::flows::run::step_message(&flow.name, &nodes, state.node, &state, Some(text));
 

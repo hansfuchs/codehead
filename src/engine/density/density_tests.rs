@@ -1,5 +1,5 @@
 use super::*;
-use Rule::{AboveComment, AfterBlock, AfterSetup, BeforeBlock, BeforeResult};
+use Rule::{AboveComment, AboveGuard, AfterBlock, AfterSetup, BeforeBlock, BeforeResult};
 use rules::Rule;
 
 /// The findings in LINES of a file named PATH, 1-based. A line that starts with `~` is old
@@ -148,7 +148,8 @@ fn python_go_and_shell_blocks() {
     );
     assert_eq!(
         found("config.go", &go),
-        [(AfterBlock, 6), (BeforeBlock, 7), (AfterBlock, 10)]
+        // the err check of line 7 uses cfg of line 6: a guard under its variable
+        [(AfterBlock, 6), (AfterBlock, 10)]
     );
     assert_eq!(
         found("deploy.sh", &shell),
@@ -265,6 +266,89 @@ fn other_files_are_skipped() {
         )
         .is_none()
     );
+}
+
+#[test]
+fn a_one_line_guard_stays_under_the_line_that_sets_its_variable() {
+    let lines = [
+        "const select = (index: number) => {",
+        "  const rows = list.querySelectorAll('a');",
+        "  if (!rows.length) return;",
+        "  if (index < 0) return;",
+        "  at = (index + rows.length) % rows.length;",
+        "};",
+        "function other(items: Item[]) {",
+        "  const first = items[0];",
+        "  if (!items.length) return;",
+        "  use(first);",
+        "}",
+    ];
+
+    let findings = found("select.ts", &lines);
+
+    assert_eq!(findings, [(AfterSetup, 5), (AfterSetup, 9)]);
+}
+
+#[test]
+fn python_and_shell_guards_stay_under_their_variable() {
+    let python = [
+        "def load(path):",
+        "    rows = read(path)",
+        "    if not rows: return []",
+        "    rows.sort()",
+    ];
+    let shell = [
+        "deploy() {",
+        "  local target=\"$1\"",
+        "  [ -z \"$target\" ] && return 1",
+        "  echo \"$target\"",
+        "}",
+    ];
+
+    assert_eq!(found("load.py", &python), [(AfterSetup, 4)]);
+    assert_eq!(found("deploy.sh", &shell), [(AfterSetup, 4)]);
+}
+
+#[test]
+fn a_multi_line_guard_stays_under_its_variable_and_loses_its_blank_line() {
+    let lines = [
+        "function pick(list: Item[]) {",
+        "  const first = list[0];",
+        "  if (!first) {",
+        "    return;",
+        "  }",
+        "  use(first);",
+        "  const last = list.at(-1);",
+        "",
+        "  if (!last) return;",
+        "",
+        "  use(last);",
+        "  const rest = list.slice(1);",
+        "  if (rest.length) {",
+        "    return;",
+        "  } else {",
+        "    go();",
+        "  }",
+        "}",
+    ];
+
+    let findings = found("pick.ts", &lines);
+
+    assert_eq!(findings, [(AfterBlock, 6), (AboveGuard, 9), (BeforeBlock, 13)]);
+}
+
+#[test]
+fn the_fix_removes_the_blank_line_above_a_guard() {
+    let text = "fn f(list: &[u8]) {\n    let first = list.first();\n\n    if first.is_none() {\n        return;\n    }\n\n    go(first);\n}\n";
+    let findings = scan("f.ts", text, |_| true).unwrap();
+
+    let fixed = fix(text, &findings);
+
+    assert_eq!(
+        fixed,
+        "fn f(list: &[u8]) {\n    let first = list.first();\n    if first.is_none() {\n        return;\n    }\n\n    go(first);\n}\n"
+    );
+    assert_eq!(scan("f.ts", &fixed, |_| true).unwrap(), []);
 }
 
 #[test]

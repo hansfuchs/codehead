@@ -119,7 +119,6 @@ fn append_particles(particles: &mut Vec<Particle>, cell: Cell, index: usize, ani
 
     for index in 0..8 {
         let (x, y) = (index % 2, index / 2);
-
         if !dots[y][x] {
             continue;
         }
@@ -186,7 +185,6 @@ fn apply_blob_coverage(field: &BlobField, index: usize, dot: &mut u8) {
 
 fn draw_particle(particle: &Particle, frame: &SpawnFrame, field: &mut BlobField) {
     let progress = (frame.time - particle.delay) / frame.duration;
-
     if progress < 0.0 && !matches!(frame.family, Family::Condense | Family::Wave) {
         return;
     }
@@ -253,7 +251,6 @@ fn blob_row(x: f32, y: f32, radius: f32, hot: bool, cx: i32, yy: i32, field: &mu
     for xx in (cx - extent).max(0)..=(cx + extent).min(DOT_WIDTH as i32 - 1) {
         let distance = (xx as f32 - x).powi(2) + (yy as f32 - y).powi(2);
         let coverage = 1.0 - distance / (radius * radius);
-
         if coverage.is_nan() || coverage <= 0.0 {
             continue;
         }

@@ -15,7 +15,6 @@ impl View {
 
         // sent, not in the log yet: a crash before the host has it loses 0 messages
         let unsent: Vec<&str> = self.prompt.pending.iter().map(|(sent, ..)| sent.as_str()).collect();
-
         if text.trim().is_empty() && unsent.is_empty() {
             return String::new();
         }
@@ -46,7 +45,6 @@ impl View {
     /// and an emptied prompt: at once.
     pub(super) fn save_prompt_soon(&mut self) {
         let draft = self.prompt_draft();
-
         if draft == self.prompt.prompt_saved {
             return;
         }
@@ -85,7 +83,6 @@ impl View {
         let Ok(raw) = std::fs::read_to_string(prompt_path(&self.id)) else {
             return;
         };
-
         let Ok(value) = serde_json::from_str::<Value>(&raw) else {
             return;
         };

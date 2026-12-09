@@ -126,7 +126,6 @@ struct Block {
 /// `:line` / `:line:col`. None: 0 file (a word, a command, a dir).
 pub(crate) fn file_link(text: &str) -> Option<String> {
     let trimmed = text.trim();
-
     if trimmed.is_empty() || trimmed.contains(char::is_whitespace) || trimmed.contains("://") || trimmed.len() > 300 {
         return None;
     }

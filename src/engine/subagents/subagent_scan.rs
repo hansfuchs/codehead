@@ -27,7 +27,6 @@ fn scan_session(root: &Path, session: &str, agent: &str, tracker: &mut Tracker, 
     let Some(directory) = dir_of(root, session, tracker) else {
         return;
     };
-
     let Ok(entries) = std::fs::read_dir(&directory) else {
         return;
     };

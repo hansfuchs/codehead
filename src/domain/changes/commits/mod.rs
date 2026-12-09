@@ -93,7 +93,6 @@ pub(crate) fn upstream(dir: &Path) -> Option<String> {
         )
         .is_ok()
     };
-
     if let Some(tracked) = tracked_remote(dir, &branch).map(|remote| format!("{remote}/{branch}"))
         && exists(&tracked)
     {
@@ -154,7 +153,6 @@ fn parse_commit_list(up: Option<String>, out: &str, remote_only: usize, local: O
         .filter_map(|rec| {
             let rec = rec.trim_start_matches('\n');
             let fields: Vec<&str> = rec.splitn(7, '\x1f').collect();
-
             if fields.len() < 7 {
                 return None;
             }

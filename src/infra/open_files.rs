@@ -14,7 +14,6 @@ pub(crate) fn raise_limit() {
     };
 
     let target = wanted(limit.rlim_max, max_per_process());
-
     if target <= limit.rlim_cur {
         return;
     }

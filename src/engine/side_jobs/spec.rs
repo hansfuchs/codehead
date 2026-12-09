@@ -21,7 +21,6 @@ pub(crate) enum Spec {
 /// The spec of setting TEXT: Err(why) for a value 0 runner can take.
 pub(crate) fn parse(text: &str) -> Result<Spec, String> {
     let trimmed = text.trim();
-
     if trimmed.is_empty() {
         return Ok(Spec::Default);
     }
@@ -37,7 +36,6 @@ pub(crate) fn parse(text: &str) -> Result<Spec, String> {
     let (name, model) = trimmed
         .split_once(':')
         .map_or((trimmed, None), |(name, model)| (name, Some(model.trim())));
-
     if crate::engine::harnesses::get(name).is_some() {
         return match model {
             Some("") => Err(format!("{trimmed}: model after `{name}:` missing")),
@@ -75,7 +73,6 @@ fn api(rest: &str) -> Result<Spec, String> {
 
         (url, model)
     };
-
     if model.trim().is_empty() {
         return Err(usage.into());
     }

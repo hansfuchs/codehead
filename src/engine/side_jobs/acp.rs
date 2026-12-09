@@ -154,7 +154,6 @@ impl Session {
             Err(mpsc::RecvTimeoutError::Timeout) => return Err(format!("0 answer in {} s", TIMEOUT.as_secs())),
             Err(mpsc::RecvTimeoutError::Disconnected) => return Err("the agent quit".into()),
         };
-
         let Ok(value) = serde_json::from_str::<Value>(&line) else {
             return Ok(None);
         };

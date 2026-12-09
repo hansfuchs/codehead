@@ -7,7 +7,6 @@ use super::{Edit, Path, PathBuf, client, git, real, repo_of, store, worktree_pat
 /// The repo (main checkout) thread THREAD moves to with edit EDIT; None: 0 move.
 pub(crate) fn move_target(thread: &store::Thread, edit: &Edit) -> Option<PathBuf> {
     let pick = edit.repo.as_deref().filter(|pick| !pick.is_empty())?;
-
     if thread.repo.as_deref() == Some(pick) {
         return None;
     }
@@ -58,7 +57,6 @@ pub(crate) fn move_branch(repo: &Path, title: &str, id: &str) -> String {
             )
             .0
     };
-
     if !taken(&base) {
         return base;
     }

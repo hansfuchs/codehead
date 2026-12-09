@@ -115,7 +115,6 @@ pub(crate) fn sectioned<'label>(sections: &[&'label str]) -> Vec<Entry<'label>> 
 pub(crate) fn fit_sectioned(offset: usize, cursor: usize, lines: &[Entry<'_>], shown: usize) -> usize {
     let at = lines.iter().position(|line| *line == Entry::Row(cursor)).unwrap_or(0);
     let off = fit(offset, at, lines.len(), shown);
-
     if off == at && at > 0 && matches!(lines[at - 1], Entry::Section(_)) {
         return at - 1;
     }
@@ -178,7 +177,6 @@ pub(crate) fn beside(bounds: Rect, avoid: Rect, at: Position, rows: u16) -> (boo
         height: avoid.y.saturating_sub(bounds.y).min(bounds.height),
         ..bounds
     };
-
     if under.height >= rows.max(above.height) {
         return (false, under, Rect::new(at.x, at.y, 1, 1));
     }
@@ -219,7 +217,6 @@ pub(crate) fn place_max(
     let use_first = first >= want || first >= second;
     let room = if use_first { first } else { second };
     let height = want.min(room);
-
     if height < 3 {
         return None;
     }
@@ -263,7 +260,6 @@ pub(crate) fn place_beside_max(
     stack: Rect,
 ) -> Option<Rect> {
     let height = (rows.clamp(1, max) as u16 + 2).min(bounds.height);
-
     if height < 3 {
         return None;
     }

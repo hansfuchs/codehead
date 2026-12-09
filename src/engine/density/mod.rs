@@ -92,14 +92,32 @@ pub(crate) fn scan(path: &str, text: &str, added: impl Fn(usize) -> bool) -> Opt
     Some(rules::findings(&lines))
 }
 
-/// TEXT with a blank line above each line of FINDINGS (its line ending kept: `\r\n` stays).
+/// TEXT with a blank line above each line of FINDINGS, the blank lines above a guard gone (its
+/// line ending kept: `\r\n` stays).
 pub(crate) fn fix(text: &str, findings: &[Finding]) -> String {
+    let lines: Vec<&str> = text.split('\n').collect();
     let mut out = String::with_capacity(text.len() + findings.len() * 2);
-    let mut next = findings.iter().map(|finding| finding.line).peekable();
+    let mut dropped = vec![false; lines.len()];
     let blank = if text.contains("\r\n") { "\r\n" } else { "\n" };
 
-    for (i, line) in text.split('\n').enumerate() {
-        if next.next_if_eq(&i).is_some() {
+    for finding in findings
+        .iter()
+        .filter(|finding| finding.rule == rules::Rule::AboveGuard)
+    {
+        for at in (0..finding.line).rev().take_while(|&at| lines[at].trim().is_empty()) {
+            dropped[at] = true;
+        }
+    }
+
+    for (i, line) in lines.iter().enumerate() {
+        if dropped[i] {
+            continue;
+        }
+
+        if findings
+            .iter()
+            .any(|finding| finding.line == i && finding.rule != rules::Rule::AboveGuard)
+        {
             out.push_str(blank);
         }
 

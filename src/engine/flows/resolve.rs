@@ -253,7 +253,6 @@ pub(crate) fn unknown_shortcuts(text: &str) -> Vec<String> {
             .chars()
             .take_while(|character| character.is_alphanumeric() || *character == '-' || *character == '_')
             .collect();
-
         if name.is_empty() || name.chars().all(|character| character.is_ascii_digit()) || out.contains(&name) {
             continue;
         }

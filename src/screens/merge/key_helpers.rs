@@ -46,7 +46,6 @@ fn dispatch_edit_key(merge: &mut Merge, key: KeyEvent) -> Act {
     let Some(tab) = merge.tab() else {
         return Act::None;
     };
-
     let Some((edit, textarea)) = tab.input.edit.as_mut() else {
         return Act::None;
     };
@@ -56,7 +55,6 @@ fn dispatch_edit_key(merge: &mut Merge, key: KeyEvent) -> Act {
     // esc: closes; edited text only on a 2nd esc (esc never drops edits unasked)
     if key.code == KeyCode::Esc {
         let dirty = textarea.edited();
-
         if !crate::ui::textarea::esc_drops(&mut tab.input.esc_at, dirty) {
             return Act::Toast("esc again: drop the edit · ctrl+⏎: save".into());
         }
@@ -228,7 +226,6 @@ fn select_menu(
                 comment: *comment,
                 armed: *armed,
             };
-
             if let Some(pending) = select_comment_action(&mut tab.input, pr, choice) {
                 return pending;
             }

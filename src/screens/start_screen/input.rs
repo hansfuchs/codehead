@@ -541,7 +541,6 @@ fn double_escape(app: &mut App) -> bool {
     let Some((last, from_start)) = app.overlays.last_esc.take() else {
         return false;
     };
-
     if last.elapsed() >= DOUBLE_ESC {
         return false;
     }

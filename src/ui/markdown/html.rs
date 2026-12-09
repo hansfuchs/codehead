@@ -142,7 +142,6 @@ pub(super) fn html_attr(tag: &str, name: &str) -> Option<String> {
     while let Some(at) = lower[from..].find(name).map(|offset| from + offset) {
         from = at + name.len();
         let after = lower[from..].trim_start();
-
         if !lower[..at].ends_with(char::is_whitespace) || !after.starts_with('=') {
             continue;
         }

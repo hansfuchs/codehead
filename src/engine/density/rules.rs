@@ -14,6 +14,8 @@ pub(crate) enum Rule {
     AfterSetup,
     AboveComment,
     BeforeResult,
+    /// A blank line too many: a guard stays under the line that sets its variable.
+    AboveGuard,
 }
 
 impl Rule {
@@ -24,11 +26,12 @@ impl Rule {
             Rule::AfterSetup => "after the setup lines",
             Rule::AboveComment => "above the comment that opens the group",
             Rule::BeforeResult => "before the result",
+            Rule::AboveGuard => "to remove: a guard stays under the line that sets its variable",
         }
     }
 }
 
-/// A blank line missing above LINE (0-based).
+/// A blank line missing above LINE (0-based); `AboveGuard`: 1 too many.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Finding {
     pub(crate) line: usize,
@@ -98,6 +101,14 @@ static ARM: LazyLock<Regex> = LazyLock::new(|| regex(r"^(case|default|when)\b"))
 static RETURN: LazyLock<Regex> = LazyLock::new(|| regex(r"^return\b"));
 static GO_ERR: LazyLock<Regex> = LazyLock::new(|| regex(r"^if\s+(err\b|.*;\s*err\s*!=)"));
 static ERR: LazyLock<Regex> = LazyLock::new(|| regex(r"\berr\b"));
+// a 1-line early exit: `if (!rows.length) return;`, `if not rows: return`, `[ -z "$x" ] && return 1`
+static GUARD: LazyLock<Regex> =
+    LazyLock::new(|| regex(r"^if\b.*\b(return|continue|break|throw|raise|exit)\b|(&&|\|\|)\s*(return|exit)\b"));
+static IF: LazyLock<Regex> = LazyLock::new(|| regex(r"^if\b"));
+static EXIT: LazyLock<Regex> = LazyLock::new(|| regex(r"^(return|continue|break|throw|raise|exit)\b"));
+// a string, except shell's "$x": the words of the guard's own code only
+static STRING: LazyLock<Regex> = LazyLock::new(|| regex(r#""[^"$]*"|'[^']*'|`[^`$]*`"#));
+static WORD: LazyLock<Regex> = LazyLock::new(|| regex(r"[A-Za-z_$][\w$]*"));
 
 fn indent(line: &Line) -> usize {
     if line.masked {
@@ -307,17 +318,33 @@ fn judge(lines: &[Line], units: &[Unit], function: bool, out: &mut Vec<Finding>)
         return;
     }
 
+    let setup = setup(lines, units);
+
     for (index, pair) in units.windows(2).enumerate() {
         let (before, after) = (&pair[0], &pair[1]);
         let last = index + 2 == units.len();
 
-        if after.gap || before.comment || !(lines[before.end].added || lines[after.start].added) {
+        let guard = setup[index + 1] && !is_decl(lines, after);
+
+        if before.comment || !(lines[before.end].added || lines[after.start].added) {
+            continue;
+        }
+
+        if after.gap && guard {
+            out.push(Finding {
+                line: after.start,
+                rule: Rule::AboveGuard,
+            });
+        }
+
+        if after.gap {
             continue;
         }
 
         let result = last && !after.comment && is_result(head(&lines[after.head]), after, semis * 2 >= tails.len() - 1);
+        let sets_up = (setup[index], setup[index + 1]);
 
-        if let Some(rule) = rule(lines, (before, after), result, units.len(), function) {
+        if let Some(rule) = rule(lines, (before, after), sets_up, result, units.len(), function) {
             out.push(Finding {
                 line: after.start,
                 rule,
@@ -330,7 +357,71 @@ fn is_result(text: &str, unit: &Unit, semicolons: bool) -> bool {
     RETURN.is_match(text) || (unit.end == unit.head && !text.ends_with([';', '{']) && semicolons)
 }
 
-fn rule(lines: &[Line], (before, after): (&Unit, &Unit), result: bool, count: usize, function: bool) -> Option<Rule> {
+/// Per unit: it sets up, as a declaration or a guard right under the line that sets its variable.
+fn setup(lines: &[Line], units: &[Unit]) -> Vec<bool> {
+    let mut setup: Vec<bool> = Vec::with_capacity(units.len());
+
+    for (index, unit) in units.iter().enumerate() {
+        let guard = index > 0 && setup[index - 1] && guards(lines, &units[index - 1], unit);
+
+        setup.push(is_decl(lines, unit) || guard);
+    }
+
+    setup
+}
+
+/// GUARD is an early exit that stays under BEFORE: a 1-line guard too, or the declaration of a
+/// variable it uses.
+fn guards(lines: &[Line], before: &Unit, guard: &Unit) -> bool {
+    let text = head(&lines[guard.head]);
+    if guard.comment || guard.start != guard.head || !(GUARD.is_match(text) || exits(lines, guard)) {
+        return false;
+    }
+
+    let declared = head(&lines[before.head]);
+    if GUARD.is_match(declared) {
+        return true;
+    }
+
+    let target = declared.split_once('=').map_or(declared, |(target, _)| target);
+
+    let names: Vec<&str> = words(target).collect();
+    let code = STRING.replace_all(text, "\"\"");
+
+    words(&code).any(|word| names.contains(&word))
+}
+
+/// The names in TEXT. Shell reads `target` as `$target`.
+fn words(text: &str) -> impl Iterator<Item = &str> {
+    WORD.find_iter(text).map(|word| word.as_str().trim_start_matches('$'))
+}
+
+/// UNIT is an `if` whose body only exits: `if (!rows) {` / `return;` / `}`, 0 `else`.
+fn exits(lines: &[Line], unit: &Unit) -> bool {
+    let depth = indent(&lines[unit.head]);
+    let body = (unit.head + 1..=unit.end).find(|&i| !blank(&lines[i]));
+
+    let closes_only = |i: usize| {
+        let text = head(&lines[i]);
+
+        CLOSE.is_match(text) && !CONT.is_match(text.trim_start_matches('}').trim_start())
+    };
+
+    IF.is_match(head(&lines[unit.head]))
+        && body.is_some_and(|at| indent(&lines[at]) > depth && EXIT.is_match(head(&lines[at])))
+        && (unit.head + 1..=unit.end)
+            .filter(|&i| !blank(&lines[i]) && indent(&lines[i]) == depth)
+            .all(closes_only)
+}
+
+fn rule(
+    lines: &[Line],
+    (before, after): (&Unit, &Unit),
+    (before_sets_up, after_sets_up): (bool, bool),
+    result: bool,
+    count: usize,
+    function: bool,
+) -> Option<Rule> {
     let (before_head, after_head) = (head(&lines[before.head]), head(&lines[after.head]));
     let opens_with_note = after.start < after.head;
 
@@ -341,13 +432,16 @@ fn rule(lines: &[Line], (before, after): (&Unit, &Unit), result: bool, count: us
 
     if is_block(lines, before) {
         Some(Rule::AfterBlock)
+    } else if after_sets_up && !is_decl(lines, after) {
+        // a guard right under its variable
+        None
     } else if is_block(lines, after) {
         Some(if opens_with_note {
             Rule::AboveComment
         } else {
             Rule::BeforeBlock
         })
-    } else if is_decl(lines, before) && !is_decl(lines, after) && !(result && count <= 5) {
+    } else if before_sets_up && !after_sets_up && !(result && count <= 5) {
         Some(if opens_with_note {
             Rule::AboveComment
         } else {

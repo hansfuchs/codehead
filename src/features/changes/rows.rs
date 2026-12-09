@@ -10,7 +10,6 @@ impl View {
     /// The painted lines of HUNK of FILE (made once per diff of the file).
     pub(super) fn painted(&self, file: &FileDiff, hunk: usize) -> std::rc::Rc<Vec<Painted>> {
         let key = (file.hash, hunk);
-
         if let Some(painted) = self.layout.paints.borrow().get(&key) {
             return painted.clone();
         }
@@ -268,7 +267,6 @@ fn file_note(file: &FileDiff) -> &'static str {
 
 fn build_view(view: &mut View, width: u16) {
     let side = view.side_by_side(width);
-
     if view.layout.built == Some((width, side)) {
         return;
     }

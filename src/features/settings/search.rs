@@ -157,7 +157,6 @@ impl Settings {
         let Some(query) = self.search.as_ref().map(|search| search.query.clone()) else {
             return;
         };
-
         if self
             .search
             .as_ref()
@@ -210,7 +209,6 @@ impl Settings {
     /// The result under the cursor opens, the keys in it.
     fn jump(&mut self) {
         let Some(search) = self.search.take() else { return };
-
         let Some(found) = search.results.get(search.cursor) else {
             return;
         };

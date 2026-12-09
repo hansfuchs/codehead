@@ -81,7 +81,6 @@ impl CheckoutState {
                         .is_none_or(|land| land.as_ref().is_none_or(Land::open))
             })
             .collect();
-
         if shown.is_empty() {
             return of_repo.into_iter().take(1).collect();
         }

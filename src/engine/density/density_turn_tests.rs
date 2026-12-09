@@ -34,7 +34,7 @@ fn a_turn_gets_its_blank_lines_in_mode_fix_and_a_note_in_mode_note() {
     let fixed = after_turn(&dir, &start, &end, Mode::Fix).unwrap();
 
     assert!(
-        fixed.contains("2 blank lines inserted in your added code: f.ts:3, 7."),
+        fixed.contains("2 blank lines fixed in your added code: f.ts:3, 7."),
         "{fixed}"
     );
     assert_eq!(

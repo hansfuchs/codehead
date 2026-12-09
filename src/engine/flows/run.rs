@@ -151,7 +151,6 @@ impl FlowState {
             self.finished = true;
             return Moved::Finished;
         };
-
         if let Some(wait) = &self.wait {
             return Moved::Wait(wait.clone());
         }

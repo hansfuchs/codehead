@@ -48,7 +48,6 @@ enum StageChoice {
 pub(super) fn show(main: &str, seeded: &str, repo: &Path, spec: &Spec, root: &Path) -> i32 {
     let mut out = io::stdout();
     let mut tty = crate::ui::terminal::Tty { enhanced: false };
-
     if tty.enter(&mut out).is_err() {
         return BACK;
     }
@@ -112,7 +111,6 @@ fn run_session(mut session: TutorialSession<'_>) -> i32 {
         };
 
         let result = run_thread(&mut session, &id, stage);
-
         if let Some(code) = apply_exit(&mut session, id, result) {
             break code;
         }

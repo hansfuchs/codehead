@@ -66,7 +66,6 @@ impl OutputPane {
             .filter(|(file, _)| *file == path)
             .map(|(_, fresh)| fresh)
             .next_back();
-
         let Some(fresh) = fresh else {
             return false;
         };

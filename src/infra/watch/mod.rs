@@ -75,7 +75,6 @@ pub(crate) fn start_at(threads: PathBuf) {
 
     {
         let Ok(mut sender) = TX.lock() else { return };
-
         if sender.is_some() {
             return;
         }
@@ -183,7 +182,6 @@ fn roots(threads: &[store::Thread], shown: &[PathBuf]) -> (Vec<PathBuf>, Vec<Pat
 pub(crate) fn git_dirs(dir: &Path) -> Option<(PathBuf, PathBuf, PathBuf)> {
     for ancestor in dir.ancestors().filter(|candidate| !candidate.as_os_str().is_empty()) {
         let marker = ancestor.join(".git");
-
         if marker.is_dir() {
             return Some((ancestor.to_path_buf(), marker.clone(), marker));
         }
@@ -268,7 +266,6 @@ fn ancestors(rel: &Path) -> Vec<PathBuf> {
 /// (also of a linked worktree, `worktrees/<name>/`). Objects, logs, locks: None.
 fn git_part(rel: &Path) -> Option<Git> {
     let text = rel.to_string_lossy();
-
     if text.ends_with(".lock") || text.starts_with("objects/") || text.starts_with("logs/") {
         return None;
     }
@@ -343,7 +340,6 @@ mod tests;
 fn classify_path(watch: &Watch, path: &Path) -> Class {
     if let Ok(rel) = path.strip_prefix(&watch.threads) {
         let mut parts = rel.components();
-
         let Some(id) = parts.next().and_then(|part| part.as_os_str().to_str()) else {
             return Class::Drop;
         };

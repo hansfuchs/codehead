@@ -156,7 +156,6 @@ fn index_of(choices: &[(String, Choice)], current: &Choice) -> usize {
 
 fn click_choice(bar: &mut FilterBar, at: Position, entries: &[Entry], meta: &Meta) -> bool {
     let lines = Line::shown(meta);
-
     let Some(at_line) = lines.iter().position(|line| bar.hit(*line, at)) else {
         return false;
     };

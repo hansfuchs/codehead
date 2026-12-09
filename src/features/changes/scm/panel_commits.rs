@@ -135,7 +135,6 @@ fn commit_targets(view: &View) -> Vec<String> {
         .filter(|commit| !commit.pushed && view.scm.commit_picks.contains(&commit.oid))
         .map(|commit| commit.oid.clone())
         .collect();
-
     if !picked.is_empty() {
         return picked;
     }
@@ -312,7 +311,6 @@ fn ask_push_all_view(view: &mut View) -> Act {
     }
 
     let history = &view.changes.commits;
-
     if history.remote_only > 0 {
         return Act::Toast(format!(
             "↓{} on the remote: fetch + rebase first (S)",

@@ -44,7 +44,6 @@ impl TrackersTab {
     /// The typed key → the keychain. The field empties: the key never shows again.
     pub(super) fn store_key(&mut self) {
         let secret = std::mem::take(&mut self.secret);
-
         if secret.trim().is_empty() {
             return;
         }
@@ -65,7 +64,6 @@ impl TrackersTab {
 
 fn remove(repo: &Path) -> Result<String, String> {
     let path = crate::infra::trackers::config_path(repo);
-
     if !path.is_file() {
         return Ok("0 tracker".into());
     }

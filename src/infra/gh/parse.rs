@@ -147,7 +147,6 @@ fn parse_threads(value: &Value) -> Vec<Thread> {
 
 fn append_line_thread(threads: &mut Vec<Thread>, value: &Value) {
     let mut comments = nodes(&value["comments"]).map(|value| comment(value, Kind::Line));
-
     let Some(root) = comments.next() else {
         return;
     };

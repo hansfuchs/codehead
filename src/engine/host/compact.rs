@@ -53,7 +53,6 @@ impl Host {
     /// Compact AGENT's idle session: `native` or `restart`.
     fn compact_agent(&mut self, agent: &str) -> Result<&'static str, String> {
         let thread = self.thread()?;
-
         if !thread.sessions.contains_key(agent) && !self.sessions.contains_key(agent) {
             return Err("0 session".into());
         }
@@ -105,7 +104,6 @@ impl Host {
     /// `/compact` is a turn, the message waits behind it in its input.
     pub(crate) fn compact_if_cold(&mut self, agent: &str) {
         let harness = thread_harness(agent);
-
         if harness.split('/').next() != Some("claude") {
             return;
         }
@@ -115,7 +113,6 @@ impl Host {
         };
 
         let now = crate::engine::now_ms();
-
         if !cold_and_heavy(&harness, ended, ctx, now) {
             return;
         }
@@ -134,7 +131,6 @@ impl Host {
         let Ok(thread) = self.thread() else {
             return text.to_string();
         };
-
         let Some(carry) = thread.carry.get(agent).cloned() else {
             return text.to_string();
         };

@@ -97,7 +97,6 @@ impl Panel {
     /// ← (STEP -1) / → (STEP 1): the previous / next filter of `all` + the kinds with a note.
     fn step_filter(&mut self, step: isize) -> Pick {
         let kinds = self.kinds();
-
         if kinds.len() < 2 {
             return Pick::Stay;
         }
@@ -125,7 +124,6 @@ impl Panel {
         let Some(note) = self.notes.get(i) else {
             return Pick::Close;
         };
-
         if note.kind != Kind::System {
             return Pick::Jump(note.clone());
         }
@@ -246,7 +244,6 @@ impl Watch {
             self.pending = Some((ts, Instant::now()));
             return;
         };
-
         if at.elapsed() < Duration::from_secs(1) {
             return;
         }

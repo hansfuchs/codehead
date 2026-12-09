@@ -75,7 +75,6 @@ fn at_end(chars: &[char], end: usize) -> bool {
 /// rows above / below joined when the run is cut at a row end. Trailing `.,;:)'` drop.
 pub(crate) fn at(buf: &Buffer, at: Position) -> Option<String> {
     let area = buf.area;
-
     if !area.contains(at) {
         return None;
     }
@@ -92,7 +91,6 @@ pub(crate) fn at(buf: &Buffer, at: Position) -> Option<String> {
     while start_of_row && yy > area.y && !text.contains("://") {
         let up = row(buf, yy - 1);
         let Some((ps, pe)) = last_run(&up) else { break };
-
         if !at_end(&up, pe) {
             break;
         }
@@ -117,7 +115,6 @@ pub(crate) fn at(buf: &Buffer, at: Position) -> Option<String> {
         // a plain word (the next sentence) does not
         let urlish = piece.contains(['/', '?', '=', '&', '#', '%', '_', '~'])
             || text.ends_with(['/', '-', '_', '.', '=', '&', '?', '#']);
-
         if piece.contains("://") || !urlish {
             break;
         }

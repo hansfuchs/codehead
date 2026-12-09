@@ -284,7 +284,6 @@ fn agent_done(name: &str, notes: &EventNotes) -> bool {
 
 fn status_note(wanted: &str, fallback: &str, agent: &AgentNotes) -> Option<(u64, String)> {
     let (state, note, timestamp) = agent.status.as_ref()?;
-
     if state != wanted {
         return None;
     }

@@ -101,7 +101,6 @@ pub(crate) fn wait_quiet(patience: Duration) -> Result<(), String> {
 
     loop {
         let found = building();
-
         if found.is_empty() {
             return Ok(());
         }

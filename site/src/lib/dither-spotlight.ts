@@ -37,8 +37,8 @@ export function paintCells(
   lit: (col: number, row: number) => boolean
 ): void {
   const ctx = canvas.getContext("2d");
-
   if (!ctx || !cols || !rows) return;
+
   if (canvas.width !== cols) canvas.width = cols;
   if (canvas.height !== rows) canvas.height = rows;
   const image = ctx.createImageData(cols, rows);

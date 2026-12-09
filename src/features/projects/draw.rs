@@ -189,7 +189,6 @@ fn brief_text(path: &std::path::Path) -> String {
     static MEMO: std::sync::Mutex<Memo> = std::sync::Mutex::new(None);
 
     let mtime = std::fs::metadata(path).and_then(|meta| meta.modified()).ok();
-
     if let Ok(memo) = MEMO.lock()
         && let Some((at, stamp, text)) = memo.as_ref()
         && at == path

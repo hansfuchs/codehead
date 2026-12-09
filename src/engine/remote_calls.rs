@@ -177,7 +177,6 @@ pub(crate) fn check_git(args: &[String], remotes: &[String], default: &dyn Fn(&s
     let Some((sub, rest)) = args.split_first() else {
         return Err("git: 0 subcommand".into());
     };
-
     if !REMOTE_CALLS.contains(&sub.as_str()) {
         return Err(format!(
             "git {sub}: not run by the host (options before the subcommand neither)"
@@ -185,7 +184,6 @@ pub(crate) fn check_git(args: &[String], remotes: &[String], default: &dyn Fn(&s
     }
 
     let remote = super::remote_rules::git_operand(sub, rest)?.unwrap_or_else(|| default(sub));
-
     if remotes.contains(&remote) {
         return Ok(());
     }

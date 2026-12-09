@@ -180,7 +180,6 @@ pub(crate) fn has_draft(id: &str) -> bool {
     let Ok(raw) = std::fs::read_to_string(crate::engine::store::thread_dir(id).join("prompt.json")) else {
         return false;
     };
-
     let Ok(value) = serde_json::from_str::<serde_json::Value>(&raw) else {
         return false;
     };
@@ -403,7 +402,6 @@ enum CardFilter {
 impl CardFilter {
     fn parse(word: &str) -> Option<Self> {
         let (key, value) = word.split_once(':')?;
-
         if value.is_empty() {
             return None;
         }

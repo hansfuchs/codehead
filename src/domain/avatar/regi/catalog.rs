@@ -26,7 +26,6 @@ fn append_original_solids(out: &mut Vec<Regi>, phase_seed: &mut u64, mut count: 
     for index in 0..SOLIDS.len() * 3 {
         let (si, pi) = (index / 3, index % 3);
         let (solid, pattern) = (SOLIDS[si], PATTERNS[pi]);
-
         if let ControlFlow::Break(()) = skip_disk_pattern(solid, pattern) {
             continue;
         }
@@ -72,7 +71,6 @@ fn append_new_solids(mut out: Vec<Regi>, mut phase_seed: u64) -> Vec<Regi> {
         let (si, j) = (index / 2, index % 2);
         let solid = NEW_SOLIDS[si];
         let idx = si * 2 + j;
-
         if let ControlFlow::Break(()) = skip_new_variant(idx) {
             continue;
         }

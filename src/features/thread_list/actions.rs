@@ -247,7 +247,6 @@ fn job_text(act: Act, count: usize, ok: &[String], errs: &[String], held: usize)
 fn run_thread_list(state: &mut ThreadList, act: Act) -> Out {
     state.job_state.actions = None;
     let targets = state.targets();
-
     if targets.is_empty() || !state.acts().contains(&act) {
         return Out::None;
     }
@@ -284,7 +283,6 @@ fn run_thread_list(state: &mut ThreadList, act: Act) -> Out {
 
 fn acts_thread_list(state: &ThreadList) -> Vec<Act> {
     let targets = state.targets();
-
     if targets.is_empty() {
         return Vec::new();
     }

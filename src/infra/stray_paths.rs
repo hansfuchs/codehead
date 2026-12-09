@@ -83,7 +83,6 @@ fn vim_swap(name: &str) -> bool {
     let Some(stem) = name.strip_prefix('.') else {
         return false;
     };
-
     let Some((_, extension)) = stem.rsplit_once('.') else {
         return false;
     };

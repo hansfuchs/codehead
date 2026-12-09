@@ -155,7 +155,6 @@ fn codex_models() -> Result<Vec<Model>, String> {
 
     for home in homes {
         let cached = std::fs::read_to_string(home.join("models_cache.json")).map_or_default(|text| codex_cache(&text));
-
         if !cached.is_empty() {
             return Ok(cached);
         }
@@ -269,7 +268,6 @@ pub(crate) fn session_models(result: &Value) -> Vec<Model> {
             .iter()
             .find(|option| option["id"] == "model" || option["category"] == "model")
     });
-
     if let Some(option) = opt {
         return option_models(option);
     }
@@ -376,11 +374,9 @@ fn answer(rx: &mpsc::Receiver<String>, id: u64, deadline: Instant) -> Result<Val
             Err(mpsc::RecvTimeoutError::Timeout) => return Err("0 answer in time".into()),
             Err(mpsc::RecvTimeoutError::Disconnected) => return Err("the agent quit".into()),
         };
-
         let Ok(value) = serde_json::from_str::<Value>(&line) else {
             continue;
         };
-
         if value["id"].as_u64() != Some(id) || value.get("method").is_some() {
             continue;
         }

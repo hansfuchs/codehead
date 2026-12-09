@@ -116,7 +116,6 @@ pub(crate) fn signed_in(server: &Server) -> bool {
 pub(crate) fn access_token(server: &Server, stale: Option<&str>) -> Result<String, String> {
     let now = crate::engine::now_ms();
     let usable = |grant: &Grant| grant.fresh(now) && Some(grant.access_token.as_str()) != stale;
-
     if let Some(grant) = cache().lock().ok().and_then(|grants| grants.get(&server.name).cloned())
         && usable(&grant)
     {

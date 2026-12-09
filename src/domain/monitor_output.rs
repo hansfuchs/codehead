@@ -131,7 +131,6 @@ fn dir_before(tokens: &[Token]) -> Dir {
 
     for (i, token) in tokens.iter().enumerate() {
         let command_start = std::mem::replace(&mut start, *token == Token::Separator);
-
         if !command_start || *token != Token::Word("cd".into()) {
             continue;
         }

@@ -17,7 +17,6 @@ pub(crate) fn of(thread: &store::Thread) -> Result<Vec<String>, String> {
 
     for (dir, label) in dropped(thread) {
         let nested = super::extra_worktrees::nested_worktrees(&dir);
-
         if let Some(shared) = nested.iter().find(|path| others.contains(path)) {
             return Err(format!("{}: another open thread works in it", name(shared)));
         }
@@ -114,7 +113,6 @@ fn work(dir: &Path, local: &[&str]) -> Option<String> {
 /// line); detached, its files and its commits on 0 branch go.
 fn nested_worktree(path: &Path, prs: &[PrSeen]) -> Option<String> {
     let branch = current_branch(path);
-
     if !branch.is_empty() && branch != "(detached)" {
         return unmerged(path, prs);
     }
@@ -159,7 +157,6 @@ fn nested_repos(dir: &Path, nested: &[PathBuf]) -> Vec<String> {
         .filter_map(|entry| {
             let path = dir.join(entry.trim_end_matches('/'));
             let canon = std::fs::canonicalize(&path).ok()?;
-
             if !path.join(".git").exists() || nested.contains(&canon) {
                 return None;
             }

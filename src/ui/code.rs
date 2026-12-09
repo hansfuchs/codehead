@@ -94,7 +94,6 @@ fn token(language: &str) -> &str {
 pub(crate) fn language<'a>(text: &str, sources: &'a [Source]) -> &'a str {
     let normalized = |text: &str| text.lines().map(str::trim).collect::<Vec<_>>().join("\n");
     let prefix = normalized(text);
-
     if let Some(source) = sources.iter().find(|source| {
         let candidate = normalized(&source.text);
 
@@ -195,7 +194,6 @@ pub(crate) fn guess(text: &str) -> Option<&'static str> {
 
     // strong marks the classifier misses on short snippets
     let trimmed = text.trim_start();
-
     if trimmed.starts_with("<?php") {
         return Some("php");
     }
@@ -213,7 +211,6 @@ pub(crate) fn guess(text: &str) -> Option<&'static str> {
         .split(|character: char| !character.is_alphanumeric())
         .filter(|word| !word.is_empty())
         .count();
-
     if words == 0 {
         return None;
     }
@@ -224,7 +221,6 @@ pub(crate) fn guess(text: &str) -> Option<&'static str> {
 /// Pasted TEXT is source code: 2+ lines, most lines with code marks, or a known start.
 pub(crate) fn looks_code(text: &str) -> bool {
     let lines: Vec<&str> = text.lines().filter(|line| !line.trim().is_empty()).collect();
-
     if lines.len() < 2 || text.trim_start().starts_with("```") {
         return false;
     }

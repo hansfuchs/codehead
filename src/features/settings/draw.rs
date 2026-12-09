@@ -108,7 +108,6 @@ impl Settings {
             if changed > 0 { theme::accent() } else { theme::muted() },
         );
         let path = Span::styled(format!(" · {}", form.path.display()), theme::muted());
-
         if count.width() + path.width() <= room {
             return Some(Line::from(vec![count, path]));
         }
@@ -123,7 +122,6 @@ impl Settings {
         }
 
         let missing = super::harness_tab::missing();
-
         if missing.is_empty() {
             return String::new();
         }

@@ -31,7 +31,6 @@ impl App {
     /// else none.
     pub(super) fn place_row(&self) -> Option<Field> {
         let repo = self.cfg.repo.as_ref()?;
-
         if crate::infra::trackers::configured(repo) {
             return Some(Field::Issue);
         }
@@ -86,7 +85,6 @@ impl App {
     pub(super) fn issue_rows(&self, query: &str) -> Vec<usize> {
         let all = self.issue_list();
         let needle = query.trim().to_lowercase();
-
         if needle.is_empty() {
             return (0..all.len()).collect();
         }
@@ -256,7 +254,6 @@ impl App {
             .max()
             .unwrap_or(0)
             .clamp(48, 96) as u16;
-
         let Some(area) = dropdown::place(self.preview.regions.proj_chip, width, rows.len(), bounds, false) else {
             return;
         };

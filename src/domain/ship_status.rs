@@ -141,7 +141,6 @@ pub(crate) fn running(thread: &str) -> bool {
 pub(crate) fn take_message(thread: &str) -> Option<String> {
     with(|ships| {
         let status = ships.get_mut(thread)?;
-
         let Some((at, End::Drafted(message))) = &status.ended else {
             return None;
         };

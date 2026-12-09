@@ -63,7 +63,6 @@ fn group_items_commentfile(label: &PRow, view: &View) -> (Vec<String>, Vec<Strin
 
 fn parent_view(view: &View, i: usize) -> Option<usize> {
     let mine = &view.scm.rows.get(i)?;
-
     if let PRow::CommitFile(ci, _) = mine {
         return view.scm.rows.iter().position(|row| *row == PRow::Commit(*ci));
     }
@@ -137,7 +136,6 @@ fn group_items_view(view: &View, label: &PRow) -> (Vec<String>, Vec<String>, Vec
 
 fn pick_group_view(view: &mut View, label: &PRow) -> Act {
     let (files, comments, commits) = view.group_items(label);
-
     if files.is_empty() && comments.is_empty() && commits.is_empty() {
         return Act::Toast(match label {
             PRow::Push(true, _) => "pushed: read only, 0 pick".into(),

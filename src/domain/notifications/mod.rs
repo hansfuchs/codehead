@@ -208,7 +208,6 @@ pub(crate) fn version() -> u64 {
 /// The owner saw thread THREAD up to TS (unix ms): its notes up to TS go.
 pub(crate) fn mark_seen(thread: &str, ts: u64) {
     let Ok(mut marks) = seen().lock() else { return };
-
     if marks.get(thread).is_some_and(|&at| at >= ts) {
         return;
     }

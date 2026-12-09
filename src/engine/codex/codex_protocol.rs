@@ -77,7 +77,6 @@ impl State {
 
     pub(crate) fn incoming(&mut self, value: &Value) -> Result<(), String> {
         let method = value["method"].as_str();
-
         let Some(method) = method else {
             // a reply to 1 of our requests
             return receive_reply(value, self);

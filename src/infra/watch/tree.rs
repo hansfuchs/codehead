@@ -108,7 +108,6 @@ pub(super) fn watch_came(watch: &mut Watch, came: &[PathBuf], check: &mut Check<
         // → its watch again
         let no_tree = !watch.trees.contains_key(&work);
         let real_dir = std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir());
-
         if no_tree || !real_dir || path.join(".git").exists() || ignored(watch, &work, &rel, check) {
             continue;
         }

@@ -149,7 +149,6 @@ pub(crate) fn par_map<T: Sync, R: Send>(items: &[T], apply: impl Fn(&T) -> R + S
     let workers = std::thread::available_parallelism()
         .map_or(4, std::num::NonZero::get)
         .clamp(1, 8);
-
     if items.len() < 2 || workers == 1 {
         return items.iter().map(&apply).collect();
     }

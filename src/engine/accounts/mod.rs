@@ -265,7 +265,6 @@ fn link_shared(home: &Path, own: &Path) {
         let source = own.join(name);
         let target = home.join(name);
         let link = std::fs::read_link(&target).ok();
-
         if link.as_ref() == Some(&source) && source.exists() {
             continue;
         }

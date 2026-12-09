@@ -280,7 +280,6 @@ impl Filters {
             Space::Org(org) => Some(format!("org:{org}")),
             _ => None,
         };
-
         if scope.is_none() && space.is_none() && self.repo.is_none() {
             return None;
         }

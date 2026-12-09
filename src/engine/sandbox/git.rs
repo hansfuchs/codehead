@@ -19,7 +19,6 @@ pub(super) fn submodule_guards(dir: &Path) -> Vec<PathBuf> {
 /// call, outside the sandbox).
 pub(super) fn git_guard(dir: &Path) -> Vec<PathBuf> {
     let git = dir.join(".git");
-
     if !git.is_dir() {
         return Vec::new();
     }

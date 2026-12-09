@@ -106,7 +106,6 @@ pub(crate) fn word_marks(old: &[char], new: &[char]) -> (Vec<bool>, Vec<bool>) {
 
     let (old_shared, old_words) = solid_tokens(&old_tokens, old, &old_kept);
     let (new_shared, new_words) = solid_tokens(&new_tokens, new, &new_kept);
-
     if (old_shared + new_shared) * 3 < old_words + new_words {
         return none();
     }
@@ -318,7 +317,6 @@ pub(crate) fn painted_spans(painted: &Painted, kind: Kind, room: usize) -> Vec<S
 
     for (i, &(color, character)) in painted.chars.iter().enumerate() {
         let char_width = unicode_width::UnicodeWidthChar::width(character).unwrap_or(0);
-
         if width + char_width > limit {
             break;
         }

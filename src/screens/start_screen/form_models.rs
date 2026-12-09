@@ -128,7 +128,6 @@ impl App {
             .get_or_insert_with(crate::infra::models::load)
             .get(harness)
             .is_some_and(crate::infra::models::fresh);
-
         if fresh && !force {
             return;
         }

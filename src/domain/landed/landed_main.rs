@@ -63,7 +63,6 @@ impl MainRead {
         let Some(own) = thread.own else {
             return self.land_of_unknown_files(thread, committed);
         };
-
         if own.is_empty() && thread.commits.is_empty() {
             return (Land::NoCode, 0);
         }
@@ -88,7 +87,6 @@ impl MainRead {
     fn land_of_unknown_files(&self, thread: &MainThread, committed: impl FnOnce() -> Vec<Commit>) -> (Land, u64) {
         let own_time = thread.created..=thread.activity.max(thread.created) + SLACK_MS;
         let open = self.head < thread.created || self.dirty.iter().any(|(_, changed)| own_time.contains(changed));
-
         if open || thread.commits.is_empty() {
             return (Land::Main, 0);
         }

@@ -133,7 +133,6 @@ pub(crate) fn set_name(thread: &str, id: &str, name: &str) -> Result<String, Str
         .trim()
         .trim_matches('"')
         .to_string();
-
     if name.is_empty() {
         return Err("empty name".into());
     }

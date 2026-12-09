@@ -209,7 +209,6 @@ impl App {
             self.flow_selection.flow_menu = None;
             return;
         };
-
         if i == 0 {
             return self.pick_flow(0, 0);
         }
@@ -253,7 +252,6 @@ impl App {
             .unwrap_or(0)
             .clamp(30, 60) as u16;
         let anchor = flow_menu_anchor(self, &agent);
-
         let Some(area) = dropdown::place(anchor, width, count, bounds, false) else {
             return;
         };
@@ -380,7 +378,6 @@ fn flow_menu_items(app: &mut App, fi: usize) -> Vec<dropdown::Row> {
 fn flow_menu_anchor(app: &mut App, agent: &String) -> Rect {
     let named = |i: &usize| app.agent_list.agents.get(*i).is_some_and(|card| card.name == *agent);
     let grid = app.preview.regions.menu_rows.iter().find(|(_, i)| named(i));
-
     if let Some((rect, _)) = grid {
         return *rect;
     }
@@ -411,7 +408,6 @@ fn draw_flow_steps(app: &mut App, frame: &mut Frame<'_>, menu: &FlowMenuDraw) {
     };
 
     let preview = FlowPreview::new(flow, &app.flow_selection.flow_lib);
-
     let Some(area) = preview.place(menu) else {
         return;
     };

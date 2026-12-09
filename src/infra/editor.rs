@@ -280,13 +280,11 @@ pub(crate) fn spawn(editor: &Editor, args: &[OsString]) -> Result<(), String> {
 /// prompt / restricted mode for every worktree at once.
 pub(crate) fn trust_hint(checkout: &Path) -> Option<String> {
     let root = crate::engine::data_dir().join("worktrees");
-
     if !checkout.starts_with(&root) {
         return None;
     }
 
     let mark = crate::infra::config::home().join(".cache/codehead/trust-hint");
-
     if mark.exists() {
         return None;
     }

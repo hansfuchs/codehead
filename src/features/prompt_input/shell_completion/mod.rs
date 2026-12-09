@@ -323,7 +323,6 @@ fn open_shell_comp(
 
     let forced = shell.forced == Some(ctx.at);
     let runner = runner_of(&ctx.before).is_some();
-
     if ctx.word.is_empty() && !forced && !runner {
         return None;
     }
@@ -351,14 +350,12 @@ fn suggestion_shell_comp(shell: &mut ShellComp, input: &TextArea, thread_command
     let text = input.text();
     let line = text.strip_prefix('!')?.trim_start();
     let (row, col) = input.cursor();
-
     if line.is_empty() || text.contains('\n') || row != 0 || col != text.chars().count() {
         return None;
     }
 
     let hist = history(shell);
     let key = (thread_commands.len(), shell.catalog.history.is_some());
-
     if let Some((cached_key, cached_line, rest)) = &shell.sugg
         && *cached_key == key
         && cached_line == line
@@ -384,7 +381,6 @@ fn accept_shell_comp(shell: &mut ShellComp, key: KeyEvent, input: &mut TextArea,
         (key.code, key.modifiers),
         (KeyCode::Right | KeyCode::End, KeyModifiers::NONE)
     );
-
     if !(all || alt && key.code == KeyCode::Right) {
         return false;
     }

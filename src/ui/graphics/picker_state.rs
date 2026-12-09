@@ -39,7 +39,6 @@ impl Picker {
         let height = u32::from(natural.height) * u32::from(self.font_size.height);
         let fits = natural.width <= available.width && natural.height <= available.height;
         let aligned = image.width() == width || image.height() == height;
-
         if !matches!(resize, Resize::Scale(_)) && fits && aligned {
             return encode(image, natural, self);
         }

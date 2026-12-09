@@ -52,7 +52,6 @@ fn graphql(query: &str, variables: &Value) -> Result<Value, String> {
 
 pub(super) fn data_of(out: &str) -> Result<Value, String> {
     let value: Value = serde_json::from_str(out).map_err(|error| format!("Linear: {error}"))?;
-
     if let Some(first) = value["errors"].as_array().and_then(|errors| errors.first()) {
         return Err(format!("Linear: {}", text(&first["message"])));
     }

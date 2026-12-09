@@ -33,7 +33,7 @@ pub(crate) fn main(args: &[String]) -> ! {
         total += run_file(path, check);
     }
 
-    let verb = if check { "missing" } else { "inserted" };
+    let verb = if check { "to fix" } else { "fixed" };
 
     println!("density: {total} blank lines {verb}");
 
@@ -45,11 +45,9 @@ fn run_file(path: &str, check: bool) -> usize {
     let Ok(text) = std::fs::read_to_string(path) else {
         return 0;
     };
-
     let Some(findings) = scan(path, &text, |_| true) else {
         return 0;
     };
-
     if findings.is_empty() {
         return 0;
     }

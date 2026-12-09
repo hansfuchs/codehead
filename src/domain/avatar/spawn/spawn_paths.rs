@@ -58,7 +58,6 @@ pub(super) fn path(fam: Family, variant: usize, particle: &Particle, progress: f
             let (dx, dy) = (goal.0 - origin.0, goal.1 - origin.1);
             let distance = dx.hypot(dy);
             let front = tau * speed;
-
             if front < distance {
                 return None;
             }
@@ -314,7 +313,6 @@ pub(crate) fn ripples(fam: Family, variant: usize, tau: f32, put: &mut impl FnMu
 
     for ring in 0..rings {
         let radius = (tau - ring as f32 * 0.22) * speed;
-
         if !(0.5..20.0).contains(&radius) {
             continue;
         }

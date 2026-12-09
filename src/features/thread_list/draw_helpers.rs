@@ -128,7 +128,6 @@ fn draw_actions_list(
             height: 1,
             ..inner
         };
-
         if row.y >= inner.bottom() {
             break;
         }

@@ -251,7 +251,6 @@ fn config_read(command: &[OsString]) -> bool {
 
     let words: Vec<std::borrow::Cow<str>> = rest.iter().map(|arg| arg.to_string_lossy()).collect();
     let option = |names: &[&str]| words.iter().any(|word| names.contains(&word.as_ref()));
-
     if sub != "config" || option(&CONFIG_WRITES) {
         return false;
     }
@@ -281,7 +280,6 @@ fn config_writable(git: &std::path::Path, globals: &[OsString]) -> bool {
         .stdin(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .output();
-
     let Some(common) = output
         .ok()
         .filter(|output| output.status.success())

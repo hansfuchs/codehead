@@ -20,19 +20,16 @@ pub(crate) fn parse(text: &str) -> Vec<Repo> {
         let Some(rest) = line.trim_start().strip_prefix("- ") else {
             continue;
         };
-
         let Some((name, _)) = rest.split_once(':') else {
             continue;
         };
 
         let name = name.trim().trim_matches('*').trim();
-
         if name.is_empty() || name.contains(' ') || name.contains('`') {
             continue;
         }
 
         let ticks: Vec<&str> = rest.split('`').skip(1).step_by(2).collect();
-
         let Some(path) = ticks
             .iter()
             .find(|tick| tick.starts_with("~/") || tick.starts_with('/'))

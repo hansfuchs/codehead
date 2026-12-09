@@ -33,7 +33,6 @@ impl TrackersTab {
         }
 
         let at = Position::new(event.column, event.row);
-
         let Some(&(_, row)) = self.hits.iter().find(|(rect, _)| rect.contains(at)) else {
             return;
         };

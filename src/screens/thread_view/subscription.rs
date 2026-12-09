@@ -101,7 +101,6 @@ fn forward_live(message: Option<Msg>, tx: &crate::infra::bus::Tx<Msg>) -> bool {
     let Some(message) = message else {
         return true;
     };
-
     if tx.send(message).is_err() {
         return false;
     }

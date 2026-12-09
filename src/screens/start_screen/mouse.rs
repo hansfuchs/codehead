@@ -41,7 +41,6 @@ impl App {
         }
 
         let down = matches!(event.kind, MouseEventKind::Down(MouseButton::Left));
-
         if mouse_agent_form(self, event, at, down) {
             return;
         }

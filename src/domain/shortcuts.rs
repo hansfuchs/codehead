@@ -89,7 +89,6 @@ pub(crate) fn all() -> Vec<Shortcut> {
     let file = path();
     let at = std::fs::metadata(&file).and_then(|meta| meta.modified()).ok();
     let mut cache = CACHE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-
     if let Some((cached_at, cached)) = cache.as_ref()
         && *cached_at == at
     {
@@ -176,7 +175,6 @@ pub(crate) fn expand_with(list: &[Shortcut], text: &str) -> String {
     while i < chars.len() {
         let character = chars[i];
         let start = i == 0 || chars[i - 1].is_whitespace() || matches!(chars[i - 1], '(' | '[' | '"' | '\'');
-
         if let ControlFlow::Break(()) = expand_shortcut_at(list, &chars, name_char, &mut out, &mut i, character, start)
         {
             continue;
@@ -204,7 +202,6 @@ fn expand_shortcut_at(
         skip_name_chars(chars, name_char, &mut j);
 
         let word: String = chars[*i + 1..j].iter().collect();
-
         if let ControlFlow::Break(()) = push_shortcut_text(list, out, i, j, &word) {
             return ControlFlow::Break(());
         }

@@ -121,7 +121,6 @@ pub(crate) fn tree(dir: &Path) -> Option<String> {
     static NEXT_INDEX: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
     let untracked = git(dir, &["ls-files", "--others", "--exclude-standard", "-z"], None)?;
-
     if untracked.matches('\0').count() > MAX_UNTRACKED {
         return None;
     }
@@ -186,7 +185,6 @@ pub(crate) fn turn_start(id: &str, dir: &Path, agent: &str, others_busy: bool) -
 /// lines (mode fix: in its files), its edits go in the log.
 pub(crate) fn turn_end(id: &str, dir: &Path, agent: &str, all_idle: bool) {
     let density = crate::infra::config::density();
-
     if crate::infra::config::edits() == Mode::Off && density == crate::engine::density::Mode::Off {
         return;
     }
@@ -436,7 +434,6 @@ fn append_contributor_notes(
     for group in groups {
         let changes: Vec<&Change> = fresh.iter().copied().filter(|change| change.by == *group).collect();
         let files = merged(dir, &changes);
-
         if files.is_empty() {
             continue;
         }

@@ -109,7 +109,6 @@ pub(super) fn post(server: &Server, body: &str, session: Option<&str>) -> Result
         .write_all(cfg.as_bytes())
         .map_err(|error| error.to_string())?;
     let out = child.wait_with_output().map_err(|error| error.to_string())?;
-
     if !out.status.success() {
         return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
     }
@@ -120,7 +119,6 @@ pub(super) fn post(server: &Server, body: &str, session: Option<&str>) -> Result
         .or_else(|| text.split_once("\n\n"))
         .unwrap_or(("", &text));
     let status = head.lines().next().unwrap_or_default();
-
     if let Some(code) = status.split_whitespace().nth(1)
         && !code.starts_with('2')
     {
@@ -152,7 +150,6 @@ pub(super) fn reply_of(body: &str) -> Option<Value> {
 pub(super) fn probe_http(server: &Server) -> Result<usize, String> {
     let (sid, body) = post(server, INIT, None)?;
     let init = reply_of(&body).ok_or("initialize: 0 JSON-RPC reply")?;
-
     if let Some(error) = init.get("error") {
         return Err(format!("initialize: {}", error["message"].as_str().unwrap_or("error")));
     }
@@ -161,7 +158,6 @@ pub(super) fn probe_http(server: &Server) -> Result<usize, String> {
     let _ = post(server, INITIALIZED, sid.as_deref());
     let (_, body) = post(server, LIST, sid.as_deref())?;
     let result = reply_of(&body).ok_or("tools/list: 0 JSON-RPC reply")?;
-
     if let Some(error) = result.get("error") {
         return Err(format!("tools/list: {}", error["message"].as_str().unwrap_or("error")));
     }
@@ -237,7 +233,6 @@ fn wait_reply(rx: &std::sync::mpsc::Receiver<Value>, deadline: Instant, id: u64)
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
         let message = rx.recv_timeout(left).map_err(|_| "0 answer in 20s".to_string())?;
-
         if message["id"] == id {
             return message.get("error").map_or_else(
                 || Ok(message["result"].clone()),

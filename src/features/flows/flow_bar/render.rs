@@ -158,7 +158,6 @@ fn render_flow_bar(state: &mut FlowBar, frame: &mut Frame, area: Rect, focus: bo
         width: inner.width.saturating_sub(2),
         ..inner
     };
-
     if inner.height == 0 {
         return;
     }

@@ -228,7 +228,6 @@ fn open_ide(tab: &mut ProjectsTab) -> Out {
     let Some(editor) = crate::infra::editor::find() else {
         return Out::Toast("0 editor found (setting `editor`): enter edits here".into());
     };
-
     if editor.kind.in_terminal() {
         return Out::Toast("terminal editor: enter edits here".into());
     }
@@ -251,7 +250,6 @@ fn save_projects_tab(tab: &mut ProjectsTab) -> Out {
     };
 
     let title = form.title.text().trim().to_string();
-
     if title.is_empty() {
         return Out::Toast("title: 1 letter or digit at least".into());
     }
@@ -275,7 +273,6 @@ fn save_projects_tab(tab: &mut ProjectsTab) -> Out {
     };
 
     let old = std::fs::read_to_string(&path).unwrap_or_default();
-
     if let Err(error) = crate::engine::write_atomic(&path, projects::merge(&old, &title, &body).as_bytes()) {
         return Out::Toast(format!("{}: {error}", path.display()));
     }
@@ -301,7 +298,6 @@ fn delete_projects_tab(tab: &mut ProjectsTab) -> Out {
     let Some(project) = tab.items.get(tab.cursor).cloned() else {
         return Out::None;
     };
-
     if let Err(error) = std::fs::remove_file(&project.path) {
         return Out::Toast(format!("{}: {error}", project.path.display()));
     }

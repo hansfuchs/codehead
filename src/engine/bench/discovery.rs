@@ -292,7 +292,6 @@ fn cargo_bench(dir: &Path, found: &mut Vec<Candidate>) {
     let Ok(text) = std::fs::read_to_string(dir.join("Cargo.toml")) else {
         return;
     };
-
     if !(text.contains("[[bench]]") || text.contains("criterion") || dir.join("benches").is_dir()) {
         return;
     }
@@ -324,7 +323,6 @@ fn go_bench(files: &[String], dir: &Path, found: &mut Vec<Candidate>) {
         .iter()
         .filter(|path| path.ends_with("_test.go"))
         .any(|path| std::fs::read_to_string(dir.join(path)).is_ok_and(|text| text.contains("func Benchmark")));
-
     if !has_bench {
         return;
     }
@@ -347,7 +345,6 @@ fn python_bench(dir: &Path, found: &mut Vec<Candidate>) {
         "requirements.txt",
         "setup.cfg",
     ];
-
     let Some(source) = manifests
         .into_iter()
         .find(|name| std::fs::read_to_string(dir.join(name)).is_ok_and(|text| text.contains("pytest-benchmark")))

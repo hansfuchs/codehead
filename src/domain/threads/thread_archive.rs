@@ -25,7 +25,6 @@ impl From<String> for NotArchived {
 /// it (`NotArchived::Held`), 0 change. Ok: what happened.
 pub(crate) fn archive(id: &str, anyway: bool) -> Result<String, NotArchived> {
     let thread = store::load(id).ok_or_else(|| format!("no thread {id}"))?;
-
     if thread.state == "archived" {
         return Ok("archived already".into());
     }
@@ -42,7 +41,6 @@ pub(crate) fn archive(id: &str, anyway: bool) -> Result<String, NotArchived> {
         .map(|dir| archive_branch(&thread, dir))
         .transpose()?;
     let risks = super::archive_risks::of(&thread)?;
-
     if !risks.is_empty() && !anyway {
         return Err(NotArchived::Held(risks));
     }
@@ -140,14 +138,12 @@ fn drop_own(
 /// Uncommitted files of PATH → git stash (named after BRANCH).
 fn stash_dirty_worktree(done: &mut Vec<String>, branch: &str, path: &Path) -> Result<(), String> {
     let dirty_files = crate::domain::landed::dirty_count(path);
-
     if dirty_files == 0 {
         return Ok(());
     }
 
     let msg = format!("codehead: {branch} before archive");
     let (ok, _, err) = git(path, &["stash", "push", "--include-untracked", "-m", &msg]);
-
     if !ok {
         return Err(format!("stash failed: {}", err.trim()));
     }
@@ -207,7 +203,6 @@ fn archive_branch(thread: &store::Thread, dir: &str) -> Result<String, String> {
         .clone()
         .filter(|branch| !branch.is_empty())
         .unwrap_or_else(|| current_branch(Path::new(dir)));
-
     if branch.is_empty() || branch == "(detached)" {
         return Err("detached HEAD: 0 branch keeps its commits. check out a branch first".into());
     }

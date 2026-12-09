@@ -44,7 +44,6 @@ fn mouse_command(command: &mut Command, event: MouseEvent, input: &mut TextArea)
         x: event.column,
         y: event.row,
     };
-
     if !command.areas.iter().any(|rect| rect.contains(point)) {
         return false;
     }

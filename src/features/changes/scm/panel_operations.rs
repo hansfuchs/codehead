@@ -9,7 +9,6 @@ impl View {
     /// The review's cursor on comment CI (its box opens).
     pub(in crate::features::changes) fn jump_comment(&mut self, ci: usize) {
         let Some(path) = self.comment_path(ci) else { return };
-
         let Some(i) = self.changes.files.iter().position(|file| file.path == path) else {
             return;
         };
@@ -30,7 +29,6 @@ impl View {
     /// s: the staged section's rows unstage, the others stage.
     pub(super) fn panel_stage(&mut self) -> Act {
         let paths = targets(self);
-
         if paths.is_empty() {
             return Act::Toast("0 files · space: pick files".into());
         }
@@ -91,7 +89,6 @@ fn targets(view: &View) -> Vec<String> {
         .map(|file| file.path.clone())
         .filter(|path| view.scm.picked.contains(path))
         .collect();
-
     if !known.is_empty() {
         return known;
     }
@@ -108,7 +105,6 @@ fn targets(view: &View) -> Vec<String> {
 
 fn commit(view: &mut View) -> Act {
     let msg = view.scm.msg.text().trim().to_string();
-
     if msg.is_empty() {
         return Act::Toast("0 message · ctrl+g: draft one".into());
     }
@@ -176,7 +172,6 @@ fn jump_file_view(view: &mut View, i: usize) {
 
 fn panel_stash_view(view: &mut View) -> Act {
     let paths = targets(view);
-
     if paths.is_empty() {
         return Act::Toast("0 files · space: pick files".into());
     }

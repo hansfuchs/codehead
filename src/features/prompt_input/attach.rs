@@ -13,7 +13,6 @@ const IMAGE_EXT: [&str; 6] = ["png", "jpg", "jpeg", "gif", "webp", "heic"];
 /// Paste of 1 dropped file path: `'/a b.png'`, `/a\ b.png`, `file:///a.png`. None: not 1 existing file.
 pub(crate) fn dropped_file(text: &str) -> Option<PathBuf> {
     let trimmed = text.trim();
-
     if trimmed.contains('\n') {
         return None;
     }

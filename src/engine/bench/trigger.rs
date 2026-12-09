@@ -244,7 +244,6 @@ fn one(
     };
 
     let machine = crate::engine::lock(&machine::lock_path(), true).ok();
-
     if let Err(builds) = machine::wait_quiet(QUIET_PATIENCE) {
         return skipped(format!("builds ran for 30 min ({builds}): 0 quiet machine"));
     }

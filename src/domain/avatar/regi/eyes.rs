@@ -88,7 +88,6 @@ pub(crate) fn blink(seed: u64, slot: f32, chance: f32, dur: f32, time: f32) -> b
     let j = (local / len).floor() as u64;
     let at = local - j as f32 * len;
     let slot_seed = seed.wrapping_mul(31).wrapping_add(j);
-
     if hash(slot_seed * 3 + 2) >= chance {
         return false;
     }

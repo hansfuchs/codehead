@@ -59,7 +59,6 @@ impl Runtime {
 
     fn flows(&mut self) {
         let expired = self.kickoff.is_some_and(|at| at.elapsed() > Duration::from_secs(5));
-
         if !self.flows_due && !expired {
             return;
         }

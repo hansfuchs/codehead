@@ -66,7 +66,6 @@ pub(crate) fn section<'a>(raw: &'a str, mark: &str) -> Option<&'a str> {
 /// Split a profile text back into its parts. A prompt codehead did not write = system prompt only.
 pub(crate) fn parse_profile(raw: Option<&str>, default_style: Option<&str>) -> Profile {
     let raw = raw.unwrap_or_default();
-
     let Some(after) = raw.find(STYLE_MARK).map(|i| &raw[i + STYLE_MARK.len()..]) else {
         return Profile {
             style: default_style.map(String::from),
@@ -108,7 +107,6 @@ pub(crate) fn compose(
         .style
         .as_deref()
         .and_then(|id| styles.iter().find(|candidate| candidate.id == id));
-
     if style.is_none()
         && profile.sprite.is_none()
         && profile.voice.trim().is_empty()

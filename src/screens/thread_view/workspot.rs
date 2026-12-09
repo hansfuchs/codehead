@@ -24,7 +24,6 @@ pub(crate) struct Spot {
 fn git_dir(dir: &Path) -> Option<(PathBuf, PathBuf, bool)> {
     for top in dir.ancestors().filter(|ancestor| !ancestor.as_os_str().is_empty()) {
         let dot_git = top.join(".git");
-
         if dot_git.is_dir() {
             return Some((top.to_path_buf(), dot_git, false));
         }
@@ -108,7 +107,6 @@ pub(crate) fn spans(spots: &[Spot], width: usize) -> Vec<Span<'static>> {
 
     for (shown, worktree) in steps {
         let row = entries(spots, shown, worktree);
-
         if columns(&row) <= width {
             return row;
         }

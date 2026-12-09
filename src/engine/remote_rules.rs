@@ -221,7 +221,6 @@ fn long_option(sub: &str, long: &str) -> Result<bool, String> {
     let name = format!("--{}", long.split('=').next().unwrap_or_default());
     let flag = table(&GIT_FLAGS, sub).contains(&name.as_str());
     let with_argument = table(&GIT_VALUES, sub).contains(&name.as_str());
-
     if !flag && !with_argument {
         return Err(format!(
             "git {sub} --{long}: not run by the host (options in full only)"
@@ -234,13 +233,11 @@ fn long_option(sub: &str, long: &str) -> Result<bool, String> {
 /// SHORT (a group of git's short flags of SUB): Ok(true) when it is 1 flag with a value.
 fn short_option(sub: &str, short: &str) -> Result<bool, String> {
     let alone = letters(&GIT_SHORT_VALUES, sub);
-
     if short.len() == 1 && alone.contains(short) {
         return Ok(true);
     }
 
     let allowed = letters(&GIT_SHORT, sub);
-
     if short.is_empty() || !short.chars().all(|letter| allowed.contains(letter)) {
         return Err(format!("git {sub} -{short}: not run by the host"));
     }
@@ -251,14 +248,12 @@ fn short_option(sub: &str, short: &str) -> Result<bool, String> {
 /// ARGS of gh (the command first): an action of `GH_ACTIONS`, 0 refused flag.
 pub(crate) fn check_gh(args: &[String], repo: Option<&str>) -> Result<(), String> {
     let command = args.first().map_or_default(String::as_str);
-
     let Some((_, actions)) = GH_ACTIONS.iter().find(|(name, _)| *name == command) else {
         return Err(format!("gh {command}: not run by the host"));
     };
 
     if !actions.is_empty() {
         let action = args.get(1).map_or_default(String::as_str);
-
         if !actions.contains(&action) {
             return Err(format!(
                 "gh {command} {action}: not run by the host (only {})",

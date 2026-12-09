@@ -77,7 +77,6 @@ fn command_ping(host: &mut Host) -> serde_json::Value {
 
 fn command_prompt(request: &Value, host: &mut Host) -> Result<Value, String> {
     let text = request_text(request, "text");
-
     if text.trim().is_empty() {
         return Err("empty message".into());
     }
@@ -144,7 +143,6 @@ fn command_send(request: &Value, host: &mut Host) -> Result<Value, String> {
         request_text(request, "text"),
         request_list(request, "to"),
     );
-
     if to.is_empty() || text.trim().is_empty() {
         return Err("send: `to` and `message` required".into());
     }
@@ -382,7 +380,6 @@ fn command_reload(request: &Value, host: &mut Host) -> Result<Value, String> {
     // the agent's profile changed: its idle session ends, the next message starts
     // the new one (fresh: the harness changed, the conversation does not carry over)
     let agent = request_text(request, "agent");
-
     if host.sessions.get(&agent).is_some_and(|live| live.busy) {
         return Err(format!("{agent} is mid-turn"));
     }
@@ -425,7 +422,6 @@ fn command_sandbox(request: &Value, host: &mut Host) -> Result<Value, String> {
 
 fn command_status(request: &Value, host: &mut Host) -> Result<Value, String> {
     let state = request_text(request, "state");
-
     if !["working", "blocked", "review", "done"].contains(&state.as_str()) {
         return Err("status: working, blocked, review or done".into());
     }
@@ -492,7 +488,6 @@ fn command_stop(host: &mut Host) -> serde_json::Value {
 
 fn command_sub_start(request: &Value, host: &mut Host) -> Result<Value, String> {
     let id = request_text(request, "id");
-
     if id.is_empty() {
         return Err("sub_start: id required".into());
     }
@@ -526,7 +521,6 @@ fn command_sub_start(request: &Value, host: &mut Host) -> Result<Value, String> 
 fn command_sub_done(request: &Value, host: &mut Host) -> Result<Value, String> {
     let id = request_text(request, "id");
     let thread = host.thread()?;
-
     if !thread.kids.contains(&id) {
         return Ok(json!({}));
     }

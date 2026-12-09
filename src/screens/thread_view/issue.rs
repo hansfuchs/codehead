@@ -82,7 +82,6 @@ impl View {
         };
 
         let comments = std::mem::take(&mut poll.comments);
-
         if comments.is_empty() {
             return;
         }

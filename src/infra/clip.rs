@@ -115,7 +115,6 @@ pub(crate) fn paste_image(dest: &std::path::Path) -> bool {
             .stdin(Stdio::null())
             .stderr(Stdio::null())
             .output();
-
         if ok.is_ok_and(|output| String::from_utf8_lossy(&output.stdout).trim() == "ok") {
             return std::fs::read(dest).is_ok_and(|bytes| png(&bytes));
         }

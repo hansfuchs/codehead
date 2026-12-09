@@ -13,7 +13,6 @@ use crate::engine::checks::{self, State};
 /// The lead's next note about the benches of thread ID in DIR, if any (each kind once).
 pub(crate) fn nudge(id: &str, dir: &Path) -> Option<String> {
     let ledger = checks::load(id).unwrap_or_default();
-
     if let Some(note) = regression_note(id, &ledger) {
         return Some(note);
     }
@@ -40,7 +39,6 @@ pub(crate) fn nudge(id: &str, dir: &Path) -> Option<String> {
 /// 0 `bench.toml`: the candidates (0 candidates and 0 perf-relevant change: 0 note).
 fn confirm_note(dir: &Path, perf: &str) -> Option<String> {
     let candidates = discover(dir);
-
     if candidates.is_empty() && perf.is_empty() {
         return None;
     }
@@ -168,7 +166,6 @@ pub(crate) fn confirm(dir: &Path, args: &Value) -> Result<String, String> {
 fn bench_of(name: &str, value: &Value) -> Result<Bench, String> {
     let text = |key: &str| value[key].as_str().unwrap_or_default().trim().to_string();
     let cmd = text("cmd");
-
     if cmd.is_empty() {
         return Err(format!("bench {name}: 0 cmd"));
     }

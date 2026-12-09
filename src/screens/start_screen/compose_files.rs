@@ -117,7 +117,6 @@ impl App {
         // the drafts row (its files button: back to the task) and the tabs row: their own clicks;
         // a wide screen: the task left of the files pane, its own clicks too
         let pane = self.preview.regions.attachments_area;
-
         if at.y < pane.y || at.x < pane.x {
             return false;
         }
@@ -137,7 +136,6 @@ impl App {
     /// A click on the wide screen's idle files pane: the files take the keys. True: it took it.
     pub(super) fn compose_side_click(&mut self, at: Position) -> bool {
         let pane = self.preview.regions.attachments_area;
-
         if self.compose.screen != Screen::Compose || self.compose.attachments.is_some() || !pane.contains(at) {
             return false;
         }

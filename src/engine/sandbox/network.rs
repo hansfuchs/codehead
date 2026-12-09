@@ -27,7 +27,6 @@ pub(super) fn network(backend: &Backend, thread: &str, settings: &crate::infra::
     // browsers, databases, UDP)
     let loopback = |host: &String| ["localhost", "127.0.0.1", "::1"].contains(&host.trim());
     let shared = matches!(backend, Backend::Seatbelt(_)) || settings.allow.iter().any(loopback);
-
     if !settings.strict && shared {
         return Network::On;
     }
@@ -170,7 +169,6 @@ fn key(allow: &Allowlist) -> u64 {
 pub(super) fn started(key: &str, start: impl FnOnce() -> std::io::Result<Endpoint>) -> Option<Endpoint> {
     static PROXIES: OnceLock<Mutex<Vec<(String, Endpoint)>>> = OnceLock::new();
     let mut proxies = PROXIES.get_or_init(Mutex::default).lock().ok()?;
-
     if let Some((_, endpoint)) = proxies.iter().find(|(name, _)| name == key) {
         return Some(endpoint.clone());
     }

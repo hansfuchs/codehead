@@ -6,7 +6,6 @@ impl View {
     /// New events of the log. True: some came.
     pub(super) fn read(&mut self) -> bool {
         let events = self.tail.read();
-
         if events.is_empty() {
             return false;
         }
@@ -47,7 +46,6 @@ impl View {
         else {
             return;
         };
-
         if dir == self.cwd {
             return;
         }
@@ -191,7 +189,6 @@ fn hint_handoff(view: &mut View, event: &store::Event) {
 
     // an old line of the log (the view opened on it): 0 hint
     let recent = event.ts + HINT_AGE_MS >= crate::engine::now_ms();
-
     if view.hints.handoff || op != "finished" || !recent {
         return;
     }
@@ -214,7 +211,6 @@ fn hint_review(view: &mut View, event: &store::Event) {
     }
 
     let recent = event.ts + HINT_AGE_MS >= crate::engine::now_ms();
-
     if !view.hints.edited || !recent || !matches!(event.kind, store::Kind::TurnEnd { .. }) {
         return;
     }
@@ -238,7 +234,6 @@ fn offer_fallback(view: &mut View, event: &store::Event) {
     let Some(agent) = event.agent.as_deref() else { return };
     let stopped = matches!(event.kind, store::Kind::Resume { .. });
     let ended = matches!(event.kind, store::Kind::TurnEnd { .. });
-
     if !(stopped || ended) || event.ts + HINT_AGE_MS < crate::engine::now_ms() {
         return;
     }
@@ -248,7 +243,6 @@ fn offer_fallback(view: &mut View, event: &store::Event) {
     };
 
     let windows = crate::engine::limits::read();
-
     if ended && !crate::domain::limit_fallback::full(&windows, &harness) {
         return;
     }
@@ -260,7 +254,6 @@ fn offer_fallback(view: &mut View, event: &store::Event) {
     };
 
     let pair = (agent.to_string(), new.clone());
-
     if view.limit_offer.as_ref() == Some(&pair) {
         return;
     }

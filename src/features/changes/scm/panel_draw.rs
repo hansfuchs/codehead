@@ -41,7 +41,6 @@ fn stuck(top: usize, height: usize, view: &View) -> (Vec<usize>, Vec<usize>) {
             .copied()
             .filter(|&i| i >= end && i >= top + next_above.len())
             .collect();
-
         if next_above == above && next_below == below {
             break;
         }
@@ -67,7 +66,6 @@ fn panel_scroll(height: usize, view: &mut View) {
     for _ in 0..4 {
         let (above, below) = stuck(view.scm.top, height, view);
         let at = view.scm.at;
-
         if view.scm.rows.get(at).is_some_and(|row| row.label().is_some())
             && (above.contains(&at) || below.contains(&at))
         {
@@ -96,7 +94,6 @@ fn panel_scroll(height: usize, view: &mut View) {
 fn draw_rows(frame: &mut Frame, list: Rect, view: &mut View) {
     view.sync_rows();
     let height = usize::from(list.height);
-
     if height == 0 {
         return;
     }

@@ -41,7 +41,6 @@ impl App {
         }
 
         let needle = query.trim().to_lowercase();
-
         if needle.is_empty() {
             return rows;
         }
@@ -60,7 +59,6 @@ impl App {
     /// Enter / space / click on the where row: the dropdown, its cursor on the current choice.
     pub(super) fn open_where(&mut self) {
         let rows = self.where_rows("");
-
         if rows.is_empty() {
             return;
         }
@@ -243,7 +241,6 @@ impl App {
             .max()
             .unwrap_or(0)
             .clamp(40, 96) as u16;
-
         let Some(area) = dropdown::place(self.preview.regions.where_chip, width, count, bounds, true) else {
             return;
         };

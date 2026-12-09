@@ -52,7 +52,6 @@ function fit(canvas: HTMLCanvasElement, cell: number): CanvasRenderingContext2D 
 
 function drawModel(canvas: HTMLCanvasElement, name: string, time: number, phase: number): void {
   const ctx = fit(canvas, canvas.clientWidth / CELLS);
-
   if (!ctx) return;
   const cells = renderModel(name, time, phase);
 
@@ -141,8 +140,8 @@ function drawFibers(ctx: CanvasRenderingContext2D, fibers: Point[][], time: numb
 
       TAIL.forEach((glyph, back) => {
         const at = cells[pulse.back ? cells.length - 1 - head + back : head - back];
-
         if (!at) return;
+
         ctx.clearRect(at[0] * PITCH, at[1] * PITCH, PITCH, PITCH);
         drawGlyph(ctx, glyph, at[0] * PITCH, at[1] * PITCH, fade * (1 - back / TAIL.length));
       });

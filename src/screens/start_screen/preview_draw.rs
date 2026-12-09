@@ -23,7 +23,6 @@ impl App {
 
             return ("notes".into(), lines, true);
         };
-
         if row.is_dir() {
             return preview_directory(self, &row);
         }

@@ -197,7 +197,6 @@ fn the_changes_panel_shows_a_commit_read_only_and_esc_brings_the_changes_back() 
 fn wait_for_screen(view: &mut View, pat: &str) -> String {
     for _ in 0..200 {
         let text = screen(view).join("\n");
-
         if text.contains(pat) {
             return text;
         }

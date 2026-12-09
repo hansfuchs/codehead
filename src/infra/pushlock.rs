@@ -76,7 +76,6 @@ pub(crate) fn git_dir(dir: &Path, globals: &[OsString]) -> Option<PathBuf> {
 /// The holder of the lock in `GIT_DIR`. None: free (its holder ended, crashed or never was).
 pub(crate) fn held_in(git_dir: &Path) -> Option<Holder> {
     let mut file = std::fs::OpenOptions::new().read(true).open(git_dir.join(FILE)).ok()?;
-
     if try_lock(&file) {
         // free: the lock this look took ends with FILE
         return None;
@@ -95,7 +94,6 @@ pub(crate) fn acquire_in(git_dir: &Path, by: &str, pid: u32) -> Result<Guard, Ho
         .create(true)
         .truncate(false)
         .open(git_dir.join(FILE));
-
     let Ok(mut file) = opened else {
         return Ok(Guard(None));
     };
@@ -218,7 +216,6 @@ pub(crate) fn split_args(args: &[OsString]) -> (Vec<OsString>, Option<String>) {
 
     while let Some(arg) = it.next() {
         let text = arg.to_string_lossy();
-
         if !text.starts_with('-') {
             return (globals, Some(text.into_owned()));
         }

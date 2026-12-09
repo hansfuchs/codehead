@@ -48,7 +48,6 @@ fn list() -> String {
             format!("{provider}@{name}  {login}  agents: {}", users.join(", "))
         })
         .collect();
-
     if lines.is_empty() {
         return format!("0 accounts. {USAGE}");
     }
@@ -105,7 +104,6 @@ fn add_codex(name: &str) -> Result<String, String> {
         .env("CODEX_HOME", &home)
         .status()
         .map_err(|error| format!("codex: {error}"))?;
-
     if !status.success() || !signed_in("codex", name) {
         return Err(format!("`codex login` ended with {status}, 0 login stored"));
     }
@@ -131,7 +129,6 @@ fn remove(provider: &str, name: &str, force: bool) -> Result<String, String> {
 
     let agents = crate::engine::roster::active();
     let users = users(&agents, provider, name);
-
     if !users.is_empty() && !force {
         return Err(format!(
             "{provider} account {name}: agents {} use it. Move them to another account (agent form), or add --force",
@@ -141,7 +138,6 @@ fn remove(provider: &str, name: &str, force: bool) -> Result<String, String> {
 
     let token_gone = provider == "claude" && store::remove(&key(provider, Some(name))).is_ok();
     let path = dir(provider, name);
-
     if !path.exists() && !token_gone {
         return Err(format!("{provider} account {name}: 0 such account"));
     }

@@ -100,7 +100,6 @@ impl Host {
     /// The thread with AGENT on it: an active agent not on it yet joins.
     fn join(&mut self, agent: &str) -> Result<store::Thread, String> {
         let thread = self.thread()?;
-
         if thread.agents.iter().any(|member| member == agent) {
             return Ok(thread);
         }
@@ -130,7 +129,6 @@ impl Host {
         let ready = self.sessions.get(agent).is_some_and(|live| {
             live.busy || (live.mcp == mcp && live.access == access && live.login == login && live.signed == signed)
         });
-
         if ready {
             return Ok(());
         }
@@ -272,7 +270,6 @@ fn undelivered(agent: &str, error: String, host: &mut Host) {
 /// shows `scanning…` (`Kind::Scan`). A saved scan: 0 wait, 0 event.
 fn scan_home_first(agent: &str, host: &mut Host) {
     let home = crate::infra::config::home();
-
     if crate::engine::sandbox::scanned(&home) {
         return;
     }
@@ -297,7 +294,6 @@ fn log_prefix(agent: &str, system: &str, host: &Host) {
 fn append_facts(agent: &str, text: &mut String, host: &mut Host) {
     let Ok(thread) = host.thread() else { return };
     let facts = harness::thread_facts(agent, &thread, &roster::active());
-
     if host.told.get(agent) == Some(&facts) {
         return;
     }
@@ -311,13 +307,11 @@ fn append_facts(agent: &str, text: &mut String, host: &mut Host) {
 /// 0 facts told yet): the agent knows the code's layout before it writes new code.
 fn append_map(agent: &str, text: &mut String, host: &Host) {
     let Ok(thread) = host.thread() else { return };
-
     if host.told.contains_key(agent) || thread.sessions.contains_key(agent) {
         return;
     }
 
     let harness = roster::get(agent).map_or_else(String::new, |profile| profile.harness);
-
     if harness::level_for(&harness) == harness::LeanCode::Off {
         return;
     }

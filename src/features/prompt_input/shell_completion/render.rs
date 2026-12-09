@@ -37,7 +37,6 @@ fn render_shell_comp(
     let Some((ctx, entries)) = shell.open(input, dir, thread_commands) else {
         return;
     };
-
     let Some(screen) = input.screen_pos(ctx.at) else { return };
 
     let label = match runner_of(&ctx.before) {
@@ -48,7 +47,6 @@ fn render_shell_comp(
     };
 
     let width = entry_width(&entries);
-
     let Some(area) = dropdown::place(
         Rect {
             x: screen.x,

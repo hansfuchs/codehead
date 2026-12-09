@@ -13,7 +13,6 @@ impl View {
             .ctx
             .as_mut()
             .is_some_and(|menu| !matches!(menu.mouse(event), crate::ui::context_menu::Out::Close));
-
         if keep {
             return true;
         }

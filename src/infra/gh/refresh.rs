@@ -30,7 +30,6 @@ fn now_secs() -> u64 {
 /// fails: BASE with its error.
 pub(crate) fn listing_from(base: Option<Listing>, pages: usize, part: Part) -> Result<Listing, String> {
     let now = now_secs();
-
     let Some(base) = base.filter(|base| refreshable(base, now)) else {
         return full(pages, now, part);
     };
@@ -120,7 +119,6 @@ pub(super) fn merged(base: &Listing, data: &Value, searches: &[(String, bool)], 
 
     for (i, (_, involved)) in searches.iter().enumerate() {
         let found = &data[format!("s{i}").as_str()];
-
         if found["issueCount"].as_u64().unwrap_or(0) > PAGE {
             return None;
         }

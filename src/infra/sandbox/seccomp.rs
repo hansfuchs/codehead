@@ -127,7 +127,6 @@ pub(super) fn attach(command: &mut Command) {
     unsafe {
         command.pre_exec(move || {
             let fd = libc::memfd_create(c"codehead-seccomp".as_ptr(), 0);
-
             if fd < 0 || libc::write(fd, program.as_ptr().cast(), program.len()) < 0 {
                 return Err(std::io::Error::last_os_error());
             }
@@ -154,14 +153,12 @@ pub(super) fn inherited(command: &Command) -> std::io::Result<Vec<(OwnedFd, i32)
     let filtered = args
         .windows(2)
         .any(|window| matches!(window, [flag, value] if *flag == "--seccomp" && *value == number.as_str()));
-
     if !filtered {
         return Ok(Vec::new());
     }
 
     // SAFETY: memfd_create(2) with a static name; the fd is owned at once.
     let fd = unsafe { libc::memfd_create(c"codehead-seccomp".as_ptr(), libc::MFD_CLOEXEC) };
-
     if fd < 0 {
         return Err(std::io::Error::last_os_error());
     }

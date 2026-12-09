@@ -87,7 +87,6 @@ pub(super) fn push_step_text(run: &FlowState, spans: &mut Vec<Span<'_>>, total: 
 
 fn card_line_flow_bar(bar: &FlowBar) -> Option<(String, Style)> {
     let run = bar.state.as_ref()?;
-
     if run.finished {
         return Some((
             format!("✓ {} finished", bar.name),

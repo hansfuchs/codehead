@@ -34,7 +34,6 @@ fn stale(id: &str, dir: &Path) -> bool {
     let Some(thread) = store::load(id) else {
         return true;
     };
-
     if thread.state == "archived" || thread.state == "deleted" {
         return true;
     }

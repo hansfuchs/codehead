@@ -33,7 +33,6 @@ pub(crate) fn model_name(model: &str) -> String {
         Some(narrow) => (narrow.to_string(), " (1M)"),
         None => (lowered, ""),
     };
-
     if let Some((_, full)) = ALIASES.iter().find(|(alias, _)| *alias == id) {
         return format!("{full}{wide}");
     }
@@ -87,7 +86,6 @@ pub(crate) fn set_effort_in(path: &Path, level: Option<&str>) -> Result<(), Stri
 
     let mut value: serde_json::Value =
         serde_json::from_str(&text).map_err(|error| format!("{}: {error} (file left as is)", path.display()))?;
-
     let Some(obj) = value.as_object_mut() else {
         return Err(format!("{}: not a JSON object (file left as is)", path.display()));
     };
@@ -96,7 +94,6 @@ pub(crate) fn set_effort_in(path: &Path, level: Option<&str>) -> Result<(), Stri
         .get("effortLevel")
         .and_then(|level| level.as_str())
         .map(String::from);
-
     if old.as_deref() == level {
         return Ok(());
     }

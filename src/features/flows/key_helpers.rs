@@ -452,7 +452,6 @@ fn editor_key_flows_tab(state: &mut FlowsTab, key: KeyEvent) {
     // the `#` dropdown of the field
     if let Some(editor) = state.editor.as_mut() {
         let field = &mut editor.fields[editor.field].1;
-
         if state.shortcuts.key(key, field) {
             return;
         }

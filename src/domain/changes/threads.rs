@@ -10,7 +10,6 @@ use std::fmt::Write as _;
 /// owner. Ok: the comment with the reply.
 pub(crate) fn reply(thread: &str, by: &str, id: &str, text: &str, delivered: bool) -> Result<Comment, String> {
     let text = text.trim();
-
     if text.is_empty() {
         return Err("reply: text required".into());
     }

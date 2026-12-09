@@ -33,7 +33,6 @@ pub(crate) fn read(service: &str, account: &str) -> Option<String> {
         .stdin(Stdio::null())
         .output()
         .ok()?;
-
     if !output.status.success() {
         return None;
     }
@@ -110,7 +109,6 @@ pub(crate) fn write(service: &str, account: &str, secret: &str) -> Result<(), St
     let output = child
         .wait_with_output()
         .map_err(|error| format!("{SECURITY}: {error}"))?;
-
     if output.status.success() {
         return Ok(());
     }

@@ -49,7 +49,8 @@ Blank lines between blocks (checked + fixed by tidy):
 4. before a comment line that opens a group
 5. before the tail expression of a fn with more than 5 statements
 6. tests: between act and assert
-7. max. 1 blank line in a row, 0 after `{` and before `}` (rustfmt)
+7. 0 blank lines between a `let` and the guard under it that uses its variable (an `if` or `let … else` whose body only exits)
+8. max. 1 blank line in a row, 0 after `{` and before `}` (rustfmt)
 
 ```rust
 fn mouse(&mut self, event: MouseEvent) {

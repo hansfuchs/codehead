@@ -136,7 +136,6 @@ fn tty_gone(fd: std::os::fd::RawFd) -> Option<String> {
 
     // SAFETY: POLLFD is 1 live pollfd; 0 ms: no wait.
     let ready = unsafe { libc::poll(&raw mut pollfd, 1, 0) };
-
     if ready > 0 && pollfd.revents & (libc::POLLHUP | libc::POLLERR | libc::POLLNVAL) != 0 {
         return Some("terminal closed".into());
     }
@@ -158,7 +157,6 @@ pub(crate) fn read_ready(wait: Duration) -> Result<Vec<(Event, Instant)>, String
     }
 
     let fd = input_fd();
-
     if let Some(why) = tty_gone(fd) {
         return Err(why);
     }

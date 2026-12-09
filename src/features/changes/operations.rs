@@ -213,7 +213,6 @@ fn poll_op_view(view: &mut View) -> bool {
     let Some(rx) = &view.operation_state.op else {
         return false;
     };
-
     let Ok(result) = rx.try_recv() else { return false };
 
     view.operation_state.op = None;

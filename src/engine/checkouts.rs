@@ -134,7 +134,6 @@ fn unquote(word: &str) -> &str {
 /// Path WORD, absolute or under CWD (`~/` → home); 0 path: None.
 fn path_of(word: &str, cwd: Option<&Path>) -> Option<PathBuf> {
     let word = unquote(word);
-
     if word.is_empty() || word.starts_with('-') || word.starts_with('$') {
         return None;
     }
@@ -144,7 +143,6 @@ fn path_of(word: &str, cwd: Option<&Path>) -> Option<PathBuf> {
     }
 
     let path = PathBuf::from(word);
-
     if path.is_absolute() {
         return Some(path);
     }
@@ -322,7 +320,6 @@ pub(crate) fn note(thread: &store::Thread, name: &str, input: &Value) {
         };
 
         let seen = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-
         if let ControlFlow::Break(()) = claim_checkout_path(dir, seen) {
             continue;
         }
@@ -330,7 +327,6 @@ pub(crate) fn note(thread: &store::Thread, name: &str, input: &Value) {
         let Some((top, branch)) = toplevel(&path) else {
             continue;
         };
-
         if have.contains(&top) {
             continue;
         }
@@ -443,7 +439,6 @@ fn redirect_targets(words: &[&str]) -> (bool, Vec<PathBuf>) {
 
     for (i, word) in words.iter().enumerate() {
         let Some(at) = word.find('>') else { continue };
-
         if !word[..at].chars().all(|fd| fd.is_ascii_digit() || fd == '&') {
             continue;
         }
@@ -455,7 +450,6 @@ fn redirect_targets(words: &[&str]) -> (bool, Vec<PathBuf>) {
         } else {
             rest
         };
-
         if let ControlFlow::Break(()) = skip_redirect_target(target) {
             continue;
         }

@@ -144,7 +144,6 @@ fn connect(tier: &Tier, target: Target, thread: &Thread, snapshot: Option<&str>)
     )?)?;
 
     let version = init["version"].as_str().unwrap_or_default();
-
     if version != crate::infra::update::VERSION {
         return Err(format!(
             "the box runs codehead {version}, this machine {}: install the same version there",
@@ -216,7 +215,6 @@ fn watch_owner_fields(id: &str, target: &Target) {
 /// The owner's fields of thread ID to TARGET when they differ from SENT: the fields sent now.
 fn send_owner_fields(id: &str, target: &Target, sent: Option<Value>) -> Option<Value> {
     let now = store::load(id).map(|thread| records::owner_fields(&thread));
-
     if now == sent {
         return sent;
     }
@@ -432,7 +430,6 @@ fn snapshot_setup(id: &str, tier: &Tier) {
     let Some(key) = store::load(id).and_then(|thread| crate::engine::setup_snapshot::key_of(&thread.work_dir())) else {
         return;
     };
-
     if crate::engine::setup_snapshot::has(&label, &key) {
         return;
     }

@@ -51,7 +51,6 @@ pub(crate) fn git(dir: &Path, args: &[&str], envs: &[(&str, &str)]) -> Result<St
 
     // a stalled box (ssh up, its git hung) never blocks a sync for good
     let out = crate::infra::git::finished(dir, &args, &env, None, wait)?;
-
     if out.success() {
         return Ok(String::from_utf8_lossy(&out.stdout).trim().to_string());
     }
@@ -219,13 +218,11 @@ pub(crate) fn mirror(
         Some(tree) => tree.to_string(),
         None => git(local, &["rev-parse", "HEAD^{tree}"], &[]).map_err(failed)?,
     };
-
     if now != expected {
         return Err(Held::LocalEdits);
     }
 
     let target = git(local, &["rev-parse", &format!("{snap_ref}^{{tree}}")], &[]).map_err(failed)?;
-
     if target == now && git(local, &["rev-parse", "HEAD"], &[]) == git(local, &["rev-parse", &head_ref], &[]) {
         return Ok(target);
     }

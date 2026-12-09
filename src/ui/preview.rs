@@ -32,7 +32,6 @@ pub(crate) fn read_shown(path: &std::path::Path) -> Result<String, String> {
     use std::io::Read;
 
     let meta = std::fs::metadata(path).map_err(|error| error.to_string())?;
-
     if !meta.is_file() {
         return Err(format!("{}: not a regular file", path.display()));
     }
@@ -137,7 +136,6 @@ fn read_previews(
         }
 
         let out = render(&key.0, key.1);
-
         if done_tx.send((key, out)).is_err() {
             break;
         }

@@ -227,7 +227,6 @@ fn toggle(i: usize, picker: &mut Picker) {
 /// Enter / a pick on row I: answer the shown question, show the next open one, or send.
 fn enter(ask: &Ask, i: usize, picker: &mut Picker) -> Act {
     let qs = questions(ask);
-
     let Some((_, _, opts, multi)) = qs.get(picker.question) else {
         return choice(ask, i, picker);
     };
@@ -254,7 +253,6 @@ fn enter(ask: &Ask, i: usize, picker: &mut Picker) -> Act {
     } else {
         vec![i]
     };
-
     if rows.iter().any(|&row| row == opts.len() && other.is_empty()) {
         // "Other" with 0 text: 0 answer
         return Act::Changed;
@@ -371,7 +369,6 @@ fn sync_picker(picker: &mut Picker, ask: Option<&Ask>, focus: bool) {
         *picker = Picker::default();
         return;
     };
-
     if picker.id == ask.id {
         return;
     }

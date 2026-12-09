@@ -220,7 +220,6 @@ fn result_of(item: &Value) -> (bool, String) {
         "webSearch" => item["query"].as_str().unwrap_or_default().to_string(),
         _ => String::new(),
     };
-
     if status == "declined" && text.is_empty() {
         return (false, "declined".into());
     }
@@ -356,7 +355,6 @@ impl super::harness::Driver for Conn {
     // unverified against a live app server: method name from third-party docs of its source
     fn compact(&mut self, _focus: &str) -> Result<bool, String> {
         let mut state = self.0.lock().map_err(|error| error.to_string())?;
-
         let Some(thread) = state.thread.clone() else {
             return Ok(false);
         };

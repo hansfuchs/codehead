@@ -73,7 +73,6 @@ pub(super) fn link_markers(rows: &mut [Row], atts: &[Attachment]) {
         .iter()
         .filter_map(|file| Some((file.marker.as_deref()?, attach_link(file)?)))
         .collect();
-
     if links.is_empty() {
         return;
     }

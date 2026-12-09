@@ -43,7 +43,6 @@ fn draw_menu(menu: &mut Menu, frame: &mut Frame, area: Rect) {
         width: inner.width.saturating_sub(2),
         ..inner
     };
-
     if inner.height < 4 {
         return;
     }

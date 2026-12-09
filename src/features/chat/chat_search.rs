@@ -113,7 +113,6 @@ impl ChatSearch {
     /// The next older (OLDER) or newer match, wrapping.
     fn step(&mut self, older: bool) -> Option<usize> {
         let count = self.hits.len();
-
         if count == 0 {
             return None;
         }
@@ -198,7 +197,6 @@ pub(crate) fn mark(line: &Line<'static>, words: &[String]) -> Line<'static> {
 
 fn mark_word(low: &[char], on: &mut [bool], word: &str) {
     let word: Vec<char> = word.chars().collect();
-
     if word.is_empty() || word.len() > low.len() {
         return;
     }

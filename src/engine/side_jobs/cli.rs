@@ -37,7 +37,6 @@ pub(super) fn claude(login: Login, model: Option<&str>, ask: &Ask) -> Result<Ans
     // the prompt (a thread's log: maybe tokens) on stdin: 0 argv `ps` shows, 0 E2BIG
     let out = crate::infra::process::run(command, Some(ask.prompt.as_bytes()), TIMEOUT)
         .map_err(|error| format!("claude: {error}"))?;
-
     if out.timed_out {
         return Err(format!("claude: 0 answer in {} min", TIMEOUT.as_secs() / 60));
     }
@@ -115,7 +114,6 @@ pub(super) fn codex(login: Login, model: Option<&str>, ask: &Ask) -> Result<Stri
     // the sandboxed codex wrote TMP: a link there never reads a hidden file into the answer
     let text = crate::infra::agent_files::read_text(&tmp, "last.txt").unwrap_or_default();
     let status = status?;
-
     if !status.success() && text.trim().is_empty() {
         return Err(if status.timed_out {
             format!("codex: 0 answer in {} min", TIMEOUT.as_secs() / 60)

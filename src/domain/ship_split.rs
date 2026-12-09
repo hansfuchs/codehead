@@ -99,7 +99,6 @@ fn claim(top: &Path, id: &str) -> Claim {
         let Kind::Tool { name, input, .. } = &event.kind else {
             continue;
         };
-
         let Some(path) = tool_file(top, name, input) else {
             continue;
         };

@@ -33,7 +33,6 @@ pub(crate) fn result_of(transcript: &Path) -> Option<String> {
         }
 
         let blocks = value["message"]["content"].as_array().cloned().unwrap_or_default();
-
         if let Some(message) = blocks
             .iter()
             .find(|block| block["type"] == "tool_use" && block["name"] == "SubagentHandback")
@@ -48,7 +47,6 @@ pub(crate) fn result_of(transcript: &Path) -> Option<String> {
             .filter_map(|block| block["text"].as_str())
             .filter(|part| !part.trim().is_empty())
             .collect();
-
         if !text.is_empty() {
             return Some(cut(&text.join("\n\n"), 16 << 10));
         }
@@ -109,7 +107,6 @@ pub(crate) fn prompt_of(transcript: &Path) -> String {
         let Ok(value) = serde_json::from_str::<Value>(&line) else {
             continue;
         };
-
         if let Some(value) = user_prompt(&value) {
             return value;
         }

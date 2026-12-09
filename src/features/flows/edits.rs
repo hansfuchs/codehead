@@ -23,7 +23,6 @@ impl FlowsTab {
     pub(super) fn move_node(&mut self, delta: isize) {
         let Some(flow) = self.flow.as_mut() else { return };
         let to = self.node as isize + delta;
-
         if to < 0 || to as usize >= flow.steps.len() {
             return;
         }
@@ -108,7 +107,6 @@ fn delete_flows_tab(state: &mut FlowsTab) {
     match state.sub {
         Sub::Flows => {
             let Some(flow) = state.flow.clone() else { return };
-
             if flow.layer == Layer::Builtin {
                 return state.fail("a built-in flow stays: edit it (a user copy), or duplicate it");
             }
@@ -125,7 +123,6 @@ fn delete_flows_tab(state: &mut FlowsTab) {
         }
         Sub::Steps => {
             let Some(step) = state.cur_step().cloned() else { return };
-
             if step.edited {
                 return state.fail("an edited built-in: ctrl+d resets it");
             }
@@ -154,7 +151,6 @@ fn reset_flows_tab(state: &mut FlowsTab) {
             None => return,
         },
     };
-
     if !edited {
         return state.fail("0 edits to reset: only an edited built-in resets");
     }
@@ -223,7 +219,6 @@ fn apply_ask_flows_tab(state: &mut FlowsTab, what: &Ask, value: &str) -> Result<
         }
         Ask::Promote(i) => {
             let name = flows::slug(value);
-
             if state.lib.step(&name).is_some() {
                 return Err(format!("step {name} exists already"));
             }
@@ -302,7 +297,6 @@ fn create_flow(state: &mut FlowsTab, what: &Ask, value: &str) -> Result<(), Stri
 
 fn create_step(state: &mut FlowsTab, what: &Ask, value: &str) -> Result<(), String> {
     let name = flows::slug(value);
-
     if state.lib.step(&name).is_some() {
         return Err(format!("step {name} exists already"));
     }

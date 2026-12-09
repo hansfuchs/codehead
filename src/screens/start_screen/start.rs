@@ -131,7 +131,6 @@ pub(crate) fn launch(
     if let Some(branch) = &plan.worktree {
         // the host makes it (fetch, `worktree add`, local files, port, setup) before the 1st turn
         let path = threads::worktree_path(start.repo, branch);
-
         if path.exists() {
             return Err(format!("{} exists", path.display()));
         }

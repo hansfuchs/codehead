@@ -216,7 +216,6 @@ fn draw_arc(buf: &mut Buffer, context: ArcLayout, arcs: &[Arc], arc_index: usize
 
     let arc = &arcs[arc_index];
     let cx = ax + 2 + 3 * col as u16;
-
     if cx >= area.right() {
         return ControlFlow::Break(());
     }
@@ -308,7 +307,6 @@ fn draw_arc_row(
         bottom,
         i,
     } = context;
-
     let Some(y) = row_y(i) else {
         return;
     };
@@ -425,7 +423,6 @@ fn put_char(
     let RailCellStyle { focus, on, base, style } = rail_cell_style;
 
     let char_w = ch.width().unwrap_or(0) as u16;
-
     if *x + char_w > end {
         return ControlFlow::Break(());
     }

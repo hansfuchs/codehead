@@ -21,7 +21,6 @@ pub(crate) fn on_path(bin: &str) -> bool {
 /// it. The 1 `which` of codehead.
 pub(crate) fn which(bin: &str) -> Option<std::path::PathBuf> {
     let path = std::path::Path::new(bin);
-
     if path.is_absolute() {
         return path.is_file().then(|| path.to_path_buf());
     }

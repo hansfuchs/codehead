@@ -37,7 +37,6 @@ pub(crate) fn fit(text: &str, width: usize) -> String {
 
     for character in text.chars() {
         let cw = character.width().unwrap_or(0);
-
         if used + cw + 1 > width {
             break;
         }
@@ -157,7 +156,6 @@ fn mark_span(picked: bool) -> Span<'static> {
 fn title_line(card: &Card, width: usize, style: ratatui::style::Style) -> Line<'static> {
     let tag = "✎ unsent";
     let tag_width = tag.chars().count();
-
     if !card.draft || width < tag_width + 8 {
         return Line::from(Span::styled(fit(&card.name(), width), style));
     }

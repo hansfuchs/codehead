@@ -44,7 +44,6 @@ pub(crate) fn codex_workspace(policy: Option<&Policy>, extra: &[PathBuf]) -> ser
 /// socket (the git and gh shims).
 pub(crate) fn claude_sandbox(policy: &Policy) -> Option<serde_json::Value> {
     let bwrap = matches!(crate::infra::sandbox::backend(), Ok(Backend::Bwrap(_)));
-
     if !bwrap || crate::infra::paths::which("socat").is_none() {
         return None;
     }

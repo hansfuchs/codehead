@@ -92,7 +92,6 @@ fn price_field(model: &str, name: &str, value: Option<&toml::Value>) -> Result<O
         toml::Value::Integer(number) => *number as f64,
         _ => f64::NAN,
     };
-
     if !number.is_finite() || number < 0.0 {
         return Err(format!("prices.{model}.{name}: $ per 1M tokens, a number ≥ 0"));
     }

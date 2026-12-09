@@ -93,7 +93,6 @@ pub(crate) fn handle(local: &Local, request: &Value) -> Value {
 
 fn sync(local: &Local, remote: &str, call: &dyn Fn(&str, Value) -> Value) -> Value {
     let fetched = call("git", json!(["fetch", "--quiet", remote]));
-
     if fetched["code"].as_i64() != Some(0) {
         return fetched;
     }

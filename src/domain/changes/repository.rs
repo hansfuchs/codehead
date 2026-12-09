@@ -29,7 +29,6 @@ pub(crate) fn base(dir: &Path) -> (String, String) {
                 .find(|candidate| git(dir, &["rev-parse", "--verify", "--quiet", candidate]).is_ok())
                 .map(String::from)
         });
-
     let Some(def) = def else { return head() };
     let branch = git(dir, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
 

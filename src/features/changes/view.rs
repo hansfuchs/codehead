@@ -227,7 +227,6 @@ fn filter_key_view(view: &mut View, key: KeyEvent) -> Act {
             }
 
             let filter = view.filter_state.filter_ta.text();
-
             if filter == view.filter_state.filter {
                 return Act::None;
             }

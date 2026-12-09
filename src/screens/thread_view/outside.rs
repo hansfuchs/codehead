@@ -15,7 +15,6 @@ pub(super) fn run_outside<B: Backend>(term: &mut Terminal<B>, target: &Path) -> 
     let (argv, env, chooser) = crate::features::files::yazi_cmd(target);
     let argv: Vec<std::ffi::OsString> = argv.into_iter().map(Into::into).collect();
     let status = suspended(term, &argv, &env).map_err(|error| format!("yazi: {error}"))?;
-
     if !status.success() {
         return Err(format!(
             "yazi exited with {status} (config: {})",

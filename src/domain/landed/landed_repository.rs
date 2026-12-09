@@ -3,7 +3,6 @@ use super::{FETCH_MAX, Land, Path, PrSeen, Refs, Seen, State, git, store, worst}
 /// The default branch of DIR's repo: `origin/HEAD`, else main / master (remote or local).
 pub(crate) fn default_branch(dir: &Path) -> Option<String> {
     let (ok, out, _) = git(dir, &["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]);
-
     if let Some(branch) = out.trim().strip_prefix("origin/").filter(|_| ok) {
         return Some(branch.to_string());
     }
@@ -23,7 +22,6 @@ pub(crate) fn oid(dir: &Path, rev: &str) -> Option<String> {
 /// BASE changes 0 (squash merge).
 pub(crate) fn contained(dir: &Path, rev: &str, base: &str, seen: &mut Seen) -> bool {
     let key = (rev.to_string(), base.to_string());
-
     if let Some(&landed) = seen.get(&key) {
         return landed;
     }
@@ -59,7 +57,6 @@ pub(crate) fn checkout(dir: &Path, branch: Option<&str>, dirty: bool, prs: &[PrS
 
     if dirty {
         let count = dirty_count(dir);
-
         if count > 0 {
             return Land::Dirty(count);
         }
@@ -130,7 +127,6 @@ pub(super) fn refs(dir: &Path, branch: &str, def: Option<&str>, seen: &mut Seen)
         .lines()
         .count()
         == 1;
-
     if fresh
         && bases
             .iter()
@@ -160,7 +156,6 @@ pub(super) fn with_prs(refs: &Refs, branch: &str, prs: &[PrSeen]) -> Land {
     };
 
     let mine: Vec<&PrSeen> = prs.iter().filter(|pr| pr.head == branch).collect();
-
     if mine.iter().any(|pr| pr.state == State::Merged && &pr.head_oid == rev) {
         return Land::Landed;
     }
@@ -174,7 +169,6 @@ pub(super) fn with_prs(refs: &Refs, branch: &str, prs: &[PrSeen]) -> Land {
     }
 
     let closed = mine.iter().find(|pr| pr.state == State::Closed && &pr.head_oid == rev);
-
     if let Some(pr) = closed.filter(|_| !mine.iter().any(|pr| pr.state == State::Merged)) {
         return Land::Abandoned(pr.label.clone());
     }

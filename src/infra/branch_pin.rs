@@ -57,7 +57,6 @@ pub(crate) fn pin(work_tree: &Path, branch: &str) -> Result<(), String> {
 
     let gitdir = PathBuf::from(out(&["rev-parse", "--absolute-git-dir"])?);
     let common = PathBuf::from(out(&["rev-parse", "--path-format=absolute", "--git-common-dir"])?);
-
     if gitdir == common
         || git(
             work_tree,
@@ -180,7 +179,6 @@ pub(crate) fn held(git: &Path, args: &[std::ffi::OsString], globals: &[std::ffi:
         .status()
         .map_or(127, |status| status.code().unwrap_or(1));
     let allowed = std::env::var_os("CODEHEAD_ALLOW_SWITCH").is_some_and(|value| !value.is_empty());
-
     let Some(want) = output(&["rev-parse", "--absolute-git-dir"])
         .and_then(|dir| std::fs::read_to_string(Path::new(&dir).join("codehead-branch")).ok())
         .map(|text| text.trim().to_string())

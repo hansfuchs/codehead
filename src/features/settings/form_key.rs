@@ -51,7 +51,6 @@ impl Form {
 
         let input = listing.input.as_mut()?;
         let last = input.fields.len() - 1;
-
         if input.part != last {
             return None;
         }
@@ -89,7 +88,6 @@ impl Form {
     fn step(&mut self, by: isize) -> Action {
         let visible = self.visible();
         let at = visible.iter().position(|&i| i == self.focus).unwrap_or(0) as isize;
-
         if at + by < 0 && by == -1 {
             return Action::Header;
         }

@@ -130,7 +130,6 @@ pub(crate) fn rows(id: &str, live: &[String]) -> Vec<Value> {
     static CACHE: OnceLock<Mutex<HashMap<PathBuf, Scan>>> = OnceLock::new();
 
     let path = store::events_path(id);
-
     let Ok(meta) = std::fs::metadata(&path) else {
         return Vec::new();
     };

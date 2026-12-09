@@ -34,7 +34,6 @@ impl View {
     /// The comments file changed (an agent wrote comments): read it again.
     pub(super) fn sync_comments(&mut self) {
         let at = comments_stamp(&self.id);
-
         if at == self.comment_state.comments_at {
             return;
         }
@@ -226,7 +225,6 @@ fn retain_selected_files(read: &Changes, view: &mut View) {
 
 fn sync_stash_view(view: &mut View, now: bool) -> bool {
     let at = stash::stamp(&view.id);
-
     if !now && at == view.stash_state.stash_at {
         return false;
     }
@@ -358,7 +356,6 @@ fn poll_view(view: &mut View) -> bool {
     let Some(rx) = &view.loading else {
         return false;
     };
-
     let Ok(result) = rx.try_recv() else { return false };
 
     view.loading = None;

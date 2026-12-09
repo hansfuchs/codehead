@@ -72,7 +72,6 @@ impl ThreadList {
         let Some(Place::Head { count, open: false }) = self.place() else {
             return false;
         };
-
         if count < 2 {
             return false;
         }
@@ -123,7 +122,6 @@ pub(super) fn fold_rows(
 
     for i in rows {
         let chain = cards[i].chain();
-
         if !seen.insert(chain) {
             continue;
         }
@@ -207,7 +205,6 @@ pub(super) fn draw_place(buf: &mut Buffer, rect: Rect, place: Place, tagged: boo
 
 fn draw_tag(buf: &mut Buffer, x: u16, y: u16, right: u16, tag: &str) {
     let width = tag.chars().count() as u16;
-
     if x + width + 2 > right {
         return;
     }

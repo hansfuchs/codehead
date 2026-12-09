@@ -58,7 +58,6 @@ fn cached_latest() -> Option<String> {
     });
 
     let now = crate::engine::now_secs();
-
     if let Some((at, version)) = &cached
         && *at <= now
         && now - at < CACHE_SECS

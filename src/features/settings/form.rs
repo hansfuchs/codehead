@@ -219,7 +219,6 @@ impl Form {
     /// VALUE for setting I → codehead.toml. False: invalid, 0 write, the setting as it was.
     pub(crate) fn set(&mut self, i: usize, value: &str) -> bool {
         let before = std::mem::replace(&mut self.values[i], value.trim().to_string());
-
         if self.values[i] == before {
             return true;
         }

@@ -118,7 +118,6 @@ pub(crate) fn quote_holds(dir: &Path, at: &str, quote: &str) -> Option<bool> {
     // the agent names the path: a symlink to a hidden file would answer whether a quote holds
     let text = String::from_utf8(crate::infra::agent_files::read_regular(dir, path.trim())?).ok()?;
     let wanted = squash(quote.lines().find(|row| !row.trim().is_empty()).unwrap_or_default());
-
     if wanted.is_empty() {
         return Some(false);
     }
@@ -205,7 +204,6 @@ pub(crate) fn run(dir: &Path, brief: &Brief, by: &Runner) -> Result<Report, Stri
 /// checked reports. The runner must read files: an `api:` endpoint cannot.
 pub(crate) fn run_all(thread: &str, dir: &Path, briefs: &Value) -> Result<String, String> {
     let by = side_jobs::runner_for(Job::Workers, thread)?.ok_or("workers: off (setting workers)")?;
-
     if !by.has_tools() {
         return Err(format!(
             "workers: {} reads 0 files: set workers = <harness>[:<model>]",
@@ -214,7 +212,6 @@ pub(crate) fn run_all(thread: &str, dir: &Path, briefs: &Value) -> Result<String
     }
 
     let briefs: Vec<Brief> = serde_json::from_value(briefs.clone()).map_err(|error| format!("briefs: {error}"))?;
-
     if briefs.is_empty() || briefs.len() > MAX_WORKERS {
         return Err(format!("briefs: 1 to {MAX_WORKERS}"));
     }
@@ -247,7 +244,6 @@ pub(crate) fn run_all(thread: &str, dir: &Path, briefs: &Value) -> Result<String
 /// TASK of a `>split TASK` message (None: another message).
 pub(crate) fn split_task(text: &str) -> Option<String> {
     let rest = text.trim_start().strip_prefix(">split")?;
-
     if !rest.is_empty() && !rest.starts_with(char::is_whitespace) {
         return None;
     }

@@ -31,7 +31,6 @@ impl FlowsTab {
         let Some(node) = self.flow.as_ref().and_then(|flow| flow.steps.get(i)).cloned() else {
             return;
         };
-
         let Some(step) = node
             .uses
             .as_deref()

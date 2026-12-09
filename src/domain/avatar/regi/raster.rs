@@ -141,7 +141,6 @@ pub(crate) fn draw3d_cov(
         let [(start, end, fa), (_, _, fb)] = [pair[0], *pair.get(1).unwrap_or(&pair[0])];
         let (na, nb) = (norms[fa], norms[fb]);
         let crease = na.0 * nb.0 + na.1 * nb.1 + na.2 * nb.2 < 0.8;
-
         if !(vis[fa] || vis[fb]) || (vis[fa] && vis[fb] && !crease) {
             continue;
         }

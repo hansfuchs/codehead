@@ -48,7 +48,6 @@ pub(crate) fn root(thread: &Thread, lookup: impl Fn(&str) -> Option<Thread>) -> 
         let Some(parent) = lookup(&id) else {
             break;
         };
-
         if let Some(chain) = parent.chain {
             return chain;
         }
@@ -104,7 +103,6 @@ pub(crate) fn read(id: &str, target: Option<&str>, question: &str) -> Result<Str
         Some(other) => vec![store::load(other).ok_or_else(|| format!("no thread {other}"))?],
         None => members(&thread).into_iter().filter(|other| other.id != id).collect(),
     };
-
     if sources.is_empty() {
         return Err("0 other threads in this thread's chain: give `id` only when the owner names a thread".into());
     }
@@ -165,7 +163,6 @@ pub(crate) fn search_lines(msgs: &[super::search::Msg], query: &str) -> String {
 
     for i in super::search::find(msgs, query) {
         let message = &msgs[i];
-
         if lines.len() == SEARCH_MAX || !seen.insert(message.thread.as_str()) {
             continue;
         }

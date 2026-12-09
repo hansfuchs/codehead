@@ -192,7 +192,6 @@ fn worst(lands: impl IntoIterator<Item = Land>) -> Land {
             _ => 0,
         })
         .sum();
-
     if dirty > 0 {
         return Land::Dirty(dirty);
     }

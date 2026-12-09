@@ -168,7 +168,6 @@ pub(crate) fn stash_items(
 /// 0 line moved then).
 fn stash_one(dir: &Path, rev: &str, (path, pick): (&String, &patch::Pick)) -> Result<Option<String>, String> {
     let diff = file_diff(dir, Some(rev), path)?;
-
     let Some(reverse_patch) = patch::pick(&diff, pick, patch::Dir::Reverse) else {
         return Ok(None);
     };

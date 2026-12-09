@@ -110,7 +110,6 @@ fn font_size() -> FontSize {
 
     // SAFETY: TIOCGWINSZ writes 1 winsize into WS
     let ok = unsafe { libc::ioctl(libc::STDOUT_FILENO, libc::TIOCGWINSZ, &mut ws) } == 0;
-
     if ok && ws.ws_col > 0 && ws.ws_row > 0 && ws.ws_xpixel > 0 && ws.ws_ypixel > 0 {
         return FontSize::new((ws.ws_xpixel / ws.ws_col).max(1), (ws.ws_ypixel / ws.ws_row).max(1));
     }
@@ -150,7 +149,6 @@ pub(crate) fn build(path: &Path, kind: Kind, picker: &Picker, cols: u16, rows: u
     }
 
     let bytes = std::fs::metadata(path).map_err(|error| error.to_string())?.len();
-
     if bytes > MAX_BYTES {
         return Err(format!(
             "{} MB: over {} MB, 0 preview · ctrl+.: yazi",
@@ -322,7 +320,6 @@ fn raster(path: &Path, max: u32) -> Result<DynamicImage, String> {
         .extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("pdf"));
     let pdftoppm = is_pdf && crate::infra::paths::which("pdftoppm").is_some();
-
     if !pdftoppm && !cfg!(target_os = "macos") {
         return Err(if is_pdf {
             "0 pdf rasterizer: install poppler (pdftoppm) · ctrl+.: yazi".into()

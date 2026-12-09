@@ -218,7 +218,6 @@ pub(crate) fn load(dir: &Path, skip: &str) -> Vec<Draft> {
 
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         let path = entry.path();
-
         if path.extension().is_none_or(|x| x != "json") {
             continue;
         }
@@ -226,7 +225,6 @@ pub(crate) fn load(dir: &Path, skip: &str) -> Vec<Draft> {
         let Some(id) = path.file_stem().map(|stem| stem.to_string_lossy().into_owned()) else {
             continue;
         };
-
         let Some(draft) = std::fs::read_to_string(&path)
             .ok()
             .and_then(|content| Draft::parse(&id, &content))

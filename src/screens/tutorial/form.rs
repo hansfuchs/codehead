@@ -68,7 +68,6 @@ pub(super) fn new_thread(
         let Ok(batch) = crate::infra::terminal::read_ready(Duration::from_millis(50)) else {
             return Some(Form::Quit);
         };
-
         if let Some(form) = batch
             .into_iter()
             .find_map(|(event, _)| form_event(&mut app, &mut last_esc, &mut last_ctrl_c, event))
@@ -98,7 +97,6 @@ fn form_event(
                 *last = Some(std::time::Instant::now());
                 hit
             };
-
             if key.code == KeyCode::Esc && twice(last_esc) {
                 return Some(Form::Back);
             }

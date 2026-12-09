@@ -42,7 +42,6 @@ impl App {
     pub(super) fn proj_rows(&mut self, query: &str) -> Vec<usize> {
         let all = self.task_projects();
         let needle = query.trim().to_lowercase();
-
         if needle.is_empty() {
             return (0..=all.len()).collect();
         }
@@ -195,7 +194,6 @@ impl App {
             .max()
             .unwrap_or(0)
             .clamp(40, 72) as u16;
-
         let Some(area) = dropdown::place(self.preview.regions.proj_chip, width, count, bounds, false) else {
             return;
         };

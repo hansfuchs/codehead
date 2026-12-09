@@ -144,7 +144,6 @@ fn output_verdict(call: &Call) -> (Verdict, String) {
     let Some((ok, output)) = &call.output else {
         return (Verdict::Pending, "runs".into());
     };
-
     if let Some((passed, failed)) = test_counts(output) {
         return if failed > 0 {
             (Verdict::Failed, format!("{failed} of {} tests failed", passed + failed))
@@ -184,7 +183,6 @@ fn test_counts(output: &str) -> Option<(usize, usize)> {
         .filter(|line| line.trim_start().starts_with("test result:"))
         .filter_map(line_counts)
         .collect();
-
     if cargo.is_empty() {
         return counts.last().copied();
     }
@@ -222,7 +220,6 @@ fn line_counts(line: &str) -> Option<(usize, usize)> {
 /// The kind of CALLS (a run holds 1 kind), the verdict of its checks.
 pub(super) fn run_kind(calls: &[Call]) -> (RunKind, Verdict) {
     let kind = calls.first().map_or(RunKind::Other, kind_of);
-
     if kind != RunKind::Check {
         return (kind, Verdict::Pending);
     }
@@ -491,7 +488,6 @@ pub(super) fn peek_rows(thread: &Thread, calls: &[Call], width: usize, margin: &
         Some((_, output)) if peeked(thread, call) => Some(output),
         _ => None,
     });
-
     let Some(output) = failure else {
         return Vec::new();
     };

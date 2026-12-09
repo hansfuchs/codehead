@@ -139,7 +139,6 @@ pub(super) fn mouse_list_click(app: &mut App, event: MouseEvent, at: Position, l
 
 pub(super) fn click_note_row(app: &mut App, i: usize) {
     let i = app.note_list.offset + i;
-
     if i >= app.note_list.rows.len() {
         return;
     }

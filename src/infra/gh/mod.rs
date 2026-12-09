@@ -74,7 +74,6 @@ pub(crate) fn repo_of_remote(url: &str) -> Option<String> {
 /// `owner/name` of the checkout DIR (its `origin`, else its 1st GitHub remote).
 pub(crate) fn repo_of_dir(dir: &Path) -> Option<String> {
     let git = |args: &[&str]| crate::infra::git::stdout(dir, args);
-
     if let Some(repo) = git(&["remote", "get-url", "origin"]).and_then(|url| repo_of_remote(&url)) {
         return Some(repo);
     }
@@ -347,7 +346,6 @@ impl Pr {
             .iter()
             .any(|check| check.verdict == Verdict::Fail && check.required);
         let any_fail = self.checks.iter().any(|check| check.verdict == Verdict::Fail);
-
         if required_fail || (any_fail && self.merge_state == "BLOCKED") {
             return Ready::ChecksFailed;
         }
@@ -399,13 +397,11 @@ impl Pr {
 /// ISO 8601 UTC (`2026-11-19T19:00:41Z`) → unix s (0: unparsable).
 pub(crate) fn iso(text: &str) -> u64 {
     let bytes = text.as_bytes();
-
     if bytes.len() < 19 {
         return 0;
     }
 
     let field = |range: std::ops::Range<usize>| text.get(range).and_then(|part| part.parse::<i64>().ok());
-
     let (Some(y), Some(month), Some(day), Some(hour), Some(minute), Some(second)) = (
         field(0..4),
         field(5..7),

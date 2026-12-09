@@ -12,7 +12,6 @@ pub(super) fn shell(dir: &Path, command: &str) -> (String, i32) {
     let Ok((reader, writer)) = std::io::pipe() else {
         return ("pipe failed".into(), -1);
     };
-
     let Ok(stderr) = writer.try_clone() else {
         return ("pipe failed".into(), -1);
     };
@@ -56,7 +55,6 @@ fn git_push_part(part: &str) -> bool {
     let mut words = part
         .split_whitespace()
         .skip_while(|word| word.contains('=') && !word.starts_with('-'));
-
     if words.next().is_none_or(|word| word != "git" && !word.ends_with("/git")) {
         return false;
     }
@@ -113,7 +111,6 @@ pub(super) fn cd_target(command: &str) -> Option<&str> {
 /// since the thread began. A tie, 0 changes: the work dir (a git repo first). None: 1 checkout.
 pub(super) fn busiest_checkout(thread: &store::Thread) -> Option<PathBuf> {
     let all = thread.all_checkouts();
-
     if all.len() < 2 {
         return None;
     }

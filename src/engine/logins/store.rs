@@ -73,7 +73,6 @@ fn stored(harness: &str) -> Option<Stored> {
             .find(|(name, stored)| name == harness && on_disk.is_none_or(|minted| minted == stored.minted))
             .map(|(_, stored)| stored.clone())
     });
-
     if known.is_some() {
         return known;
     }

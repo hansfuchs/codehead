@@ -95,7 +95,6 @@ pub(crate) fn check_branch(branch: &str) -> Result<(), String> {
     let Some((kind, slug)) = branch.split_once('/') else {
         return Err(format!("branch: 0 kind prefix. {format}"));
     };
-
     if !KINDS.contains(&kind) {
         return Err(format!("branch: kind `{kind}` unknown. {format}"));
     }
@@ -133,7 +132,6 @@ pub(crate) fn rename_branch(dir: &Path, old: &str, new: &str) -> Result<String, 
         .trim()
         .trim_start_matches("origin/")
         .to_string();
-
     if protected(old, Some(def.as_str()).filter(|name| !name.is_empty())) {
         return Err(format!("branch {old}: the default branch, 0 rename"));
     }
@@ -154,7 +152,6 @@ pub(crate) fn rename_branch(dir: &Path, old: &str, new: &str) -> Result<String, 
     let upstream = up.0.then(|| up.1.trim().to_string()).filter(|name| !name.is_empty());
 
     let (ok, _, stderr) = git_unhooked(dir, &["branch", "-m", old, new]);
-
     if !ok {
         return Err(format!("git branch -m {old} {new}: {}", stderr.trim()));
     }
@@ -201,7 +198,6 @@ fn rename_remote_branch(
         });
     } else {
         let (ok, _, stderr) = git_unhooked(dir, &["push", "--quiet", "-u", remote, new]);
-
         if !ok {
             return Err(format!(
                 "{} · git push -u {remote} {new}: {}",
@@ -288,7 +284,6 @@ pub(crate) fn branch_off_landed(dir: &Path, new: &str) -> String {
     let Some(default) = crate::domain::landed::default_branch(dir) else {
         return kept;
     };
-
     if current.is_empty() || current == default || current == new {
         return kept;
     }
@@ -302,7 +297,6 @@ pub(crate) fn branch_off_landed(dir: &Path, new: &str) -> String {
     }
 
     let (ok, _, error) = git_unhooked(dir, &["switch", "-q", "-c", new]);
-
     if !ok {
         return format!("branch kept: {current}; git switch -c {new}: {error}");
     }
@@ -324,7 +318,6 @@ fn rename_checkout_branches(thread: &mut crate::engine::store::Thread, old: &str
 pub(crate) fn set_projects(id: &str, slugs: &[String]) -> Result<String, String> {
     use crate::engine::store;
     let thread = store::load(id).ok_or_else(|| format!("no thread {id}"))?;
-
     if thread.owner_choices.projects_set {
         return Ok(format!(
             "projects kept: the owner picked them ({})",

@@ -83,7 +83,6 @@ impl TextArea {
 
     pub(super) fn word_right(&self, pos: Pos) -> Pos {
         let line = &self.lines[pos.row];
-
         if pos.col >= line.len() {
             return self.right_of(pos);
         }
@@ -271,7 +270,6 @@ fn locate_visual(input: &TextArea, pos: Pos) -> (usize, usize) {
     let Some(line) = input.lines.get(pos.row) else {
         return (0, 0);
     };
-
     if pos.col > line.len() {
         return (0, 0);
     }
@@ -293,7 +291,6 @@ fn locate_text(input: &TextArea, vrow: usize, x: usize) -> Pos {
     let Some(seg) = input.vis.get(vrow.min(input.vis.len().saturating_sub(1))) else {
         return Pos::default();
     };
-
     let Some(line) = input.lines.get(seg.row) else {
         return Pos::default();
     };

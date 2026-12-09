@@ -72,7 +72,6 @@ impl View {
     /// The comment of row I and its reply (None: the comment's own rows).
     pub(super) fn row_comment(&self, i: usize) -> Option<(usize, Option<usize>)> {
         let row = self.layout.rows.get(i)?;
-
         let Body::Comment(ci, line) = row.body else {
             return None;
         };
@@ -120,11 +119,9 @@ fn show_wanted_view(view: &mut View) {
     let Some(id) = view.comment_state.want_comment.clone() else {
         return;
     };
-
     let Some(ci) = view.comment_state.comments.iter().position(|comment| comment.id == id) else {
         return;
     };
-
     if view
         .comment_path(ci)
         .is_none_or(|path| !view.changes.files.iter().any(|file| file.path == path))

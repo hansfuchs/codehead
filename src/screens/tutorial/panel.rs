@@ -93,7 +93,6 @@ fn append_quest_details(
 
     for task in &quest.tasks {
         let (what, keys) = coach.text(*task);
-
         if what.is_empty() {
             continue;
         }

@@ -357,7 +357,6 @@ fn toggle_target(monitors: &mut Monitors) {
 /// own (yet), and the owner did not pick a file with tab.
 fn show_target(monitors: &Monitors) -> bool {
     let pane = &monitors.output;
-
     if !monitors.open || pane.target || pane.chosen {
         return false;
     }

@@ -165,7 +165,6 @@ impl Pick {
             }
             _ => found?,
         };
-
         if self.closed == Some(at) {
             return None;
         }
@@ -173,7 +172,6 @@ impl Pick {
         self.closed = None;
         let list = all();
         let matched = matches(&list, &query);
-
         if matched.is_empty() {
             return None;
         }
@@ -249,7 +247,6 @@ pub(crate) fn render_popup(
         width: 1,
         height: 1,
     };
-
     let Some(row) = dropdown::place_max(anchor, width, rows, 12, bounds, true) else {
         return;
     };

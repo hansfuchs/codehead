@@ -35,7 +35,6 @@ impl LogRead {
             .filter_map(|path| path.strip_prefix(top).ok())
             .map(|path| path.to_string_lossy().into_owned())
             .collect();
-
         if files.is_empty() && self.shell.iter().any(|path| path.starts_with(top)) {
             return None;
         }

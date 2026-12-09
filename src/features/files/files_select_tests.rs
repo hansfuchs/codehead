@@ -15,7 +15,6 @@ fn drawn(view: &mut View) -> Vec<String> {
         let rows: Vec<String> = (0..16)
             .map(|y| (0..100).map(|x| buffer[(x, y)].symbol()).collect())
             .collect();
-
         if rows.iter().any(|row| row.contains("hello world")) || Instant::now() > end {
             return rows;
         }

@@ -246,7 +246,6 @@ pub(crate) fn wait(fd: RawFd, wait: std::time::Duration) -> bool {
 
     // SAFETY: FDS is a live array of FDS.len() pollfd.
     let ready = unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, ms) };
-
     if ready <= 0 {
         return false;
     }

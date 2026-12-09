@@ -50,7 +50,6 @@ impl View {
             Some(i) => rows.get(i).into_iter().collect(),
             None => rows.iter().filter(|row| row.state != SandboxState::Off).collect(),
         };
-
         if let [only] = targets[..]
             && only.state == SandboxState::Off
         {
@@ -66,7 +65,6 @@ impl View {
             .filter(|row| (row.state == SandboxState::Inside) == out && row.state != SandboxState::Off)
             .map(|row| row.name.clone())
             .collect();
-
         if names.is_empty() {
             return self.toast("sandbox: 0 agent to move");
         }

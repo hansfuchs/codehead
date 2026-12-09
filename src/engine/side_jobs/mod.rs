@@ -116,7 +116,6 @@ pub(crate) fn runner(job: Job) -> Result<Option<Runner>, String> {
 pub(crate) fn runner_for(job: Job, thread: &str) -> Result<Option<Runner>, String> {
     let lead = lead_agent(thread);
     let setting = crate::infra::config::side_job(job.key()).unwrap_or_default();
-
     if let (Ok(Spec::Default), Some(lead)) = (parse(&setting), &lead) {
         return Ok(Some(agent_runner(lead)));
     }
@@ -184,7 +183,6 @@ fn default_runner() -> Result<Runner, String> {
         .and_then(|name| crate::engine::roster::get(&name))
         .or_else(|| all.iter().find(|agent| agent.name == "amon").cloned())
         .or_else(|| all.first().cloned());
-
     if let Some(agent) = agent {
         return Ok(agent_runner(&agent));
     }
@@ -350,7 +348,6 @@ fn answer(text: String, structured: bool) -> Result<Answer, String> {
 /// The 1st JSON object of TEXT: plain, in a code fence, or between notes.
 pub(crate) fn json_object(text: &str) -> Option<Value> {
     let trimmed = text.trim();
-
     if let Ok(value @ Value::Object(_)) = serde_json::from_str::<Value>(trimmed) {
         return Some(value);
     }

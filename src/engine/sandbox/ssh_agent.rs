@@ -27,7 +27,6 @@ pub(super) fn attach(backend: &Backend, policy: &mut Policy) {
     let served = super::network::started(&format!("ssh-agent:{}", socket.display()), || {
         crate::infra::sandbox::ssh_agent::serve(&socket, upstream).map(|()| Endpoint::Unix(socket.clone()))
     });
-
     if served.is_none() {
         return;
     }

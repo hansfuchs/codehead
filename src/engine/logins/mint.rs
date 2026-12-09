@@ -14,7 +14,6 @@ pub(crate) fn run(command: &[&str], marks: (&str, &str)) -> Result<String, Strin
 
     let _ = std::fs::remove_file(&file);
     let status = status.map_err(|error| format!("script: {error}"))?;
-
     if !status.success() {
         return Err(format!("`{}` ended with {status}", command.join(" ")));
     }
@@ -94,7 +93,6 @@ fn skip_escape(chars: &mut Chars<'_>) -> &'static str {
 fn skip_osc(chars: &mut Chars<'_>) {
     while let Some(character) = chars.next() {
         let end = character == '\u{7}' || (character == '\u{1b}' && chars.next_if_eq(&'\\').is_some());
-
         if end {
             return;
         }

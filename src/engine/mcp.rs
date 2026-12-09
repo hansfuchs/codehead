@@ -246,7 +246,6 @@ fn set_agent_status(thread: &str, agent: &str, args: &Value) -> Result<String, S
         .flatten()
         .filter_map(Value::as_str)
         .collect();
-
     if unverified.is_empty() {
         return Ok("status set".into());
     }
@@ -331,7 +330,6 @@ fn set_review_comment_status(thread: &str, agent: &str, args: &Value) -> Result<
         .filter_map(Value::as_str)
         .map(str::to_string)
         .collect();
-
     if ids.is_empty() {
         return Err("ids: 1 comment id or more (op list lists them)".into());
     }
@@ -352,7 +350,6 @@ fn reply_to_review_comment(thread: &str, agent: &str, args: &Value) -> Result<St
     // `@name`: that agent gets the thread at once (as a message of this agent)
     let names: Vec<String> = roster::active().into_iter().map(|member| member.name).collect();
     let to = crate::domain::changes::threads::mentioned(text, &names, agent);
-
     if to.is_empty() {
         return Ok(format!("reply added to {id}"));
     }

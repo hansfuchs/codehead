@@ -57,14 +57,12 @@ impl Host {
     /// loop delivers them).
     pub(super) fn flow_check_done(&mut self, done: FlowCheck) {
         let FlowCheck { agent, node, result } = done;
-
         let Ok((_, mut state, _, nodes)) = flow_ctx(&agent, self) else {
             return;
         };
 
         // a skip, jump or switch meanwhile: the result is moot
         let current = nodes.get(state.node).cloned();
-
         let Some(step) = current.filter(|current| current.id == node && state.checking) else {
             return;
         };

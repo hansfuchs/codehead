@@ -70,7 +70,6 @@ impl View {
     /// list keeps 1 row at least).
     pub(super) fn draw_sidebar(&mut self, frame: &mut Frame) {
         let rect = self.sidebar.rect;
-
         if rect.width == 0 {
             return;
         }
@@ -261,7 +260,6 @@ impl View {
         let Some(list) = self.sidebar.list.as_mut() else {
             return false;
         };
-
         if !list.on_actions(at) {
             return false;
         }

@@ -25,7 +25,6 @@ pub(crate) fn own_commit(id: &str, dir: &Path) {
 
     let threads_dir = crate::engine::store::threads_dir();
     let mut commits = own_commits(&threads_dir, id);
-
     if commits.contains(&oid) {
         return;
     }

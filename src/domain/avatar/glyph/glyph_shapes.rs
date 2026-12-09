@@ -65,7 +65,6 @@ impl Outline {
 
     fn dot(&mut self, index: usize, fold: f32) {
         let pixel = &self.pixels[index];
-
         if !pixel.hit {
             return;
         }
@@ -144,7 +143,6 @@ fn fold_dot(index: usize, x: i32, y: i32, ox: i32, oy: i32, threshold: f32, outl
     let neighbor = (y + oy) as usize * outline.width + (x + ox) as usize;
     let pixel = &outline.pixels[index];
     let other = &outline.pixels[neighbor];
-
     if other.mat == EYE {
         return;
     }

@@ -494,7 +494,6 @@ pub(crate) fn fork(id: &str) -> Result<Thread, String> {
 /// Remove thread ID with its events.
 pub(crate) fn delete(id: &str) -> Result<(), String> {
     let dir = thread_dir(id);
-
     if !dir.join("thread.json").is_file() {
         return Err(format!("no thread {id}"));
     }

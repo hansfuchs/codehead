@@ -385,7 +385,6 @@ fn append_reactions(overview: &mut OverviewRows<'_>, panel: &Panel, stop: Stop, 
             format!("{emoji} {count}")
         })
         .collect();
-
     if reactions.is_empty() {
         return;
     }

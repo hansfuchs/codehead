@@ -196,7 +196,6 @@ fn run_for(event: &Event, agent: String, call: &Call, thread: &mut Thread) -> us
         Item::Run { calls, .. } => calls.first().is_none_or(|first| kind_of(first) == kind_of(call)),
         _ => false,
     });
-
     if let Some(i) = open.filter(|_| same) {
         return i;
     }
@@ -412,11 +411,9 @@ fn set_call_output(thread: &mut Thread, event: &Event, agent: &str, id: &String,
     let Some(i) = run_of_call(thread, agent, id) else {
         return;
     };
-
     let Some(Item::Run { calls, end, key, .. }) = thread.item_mut(i) else {
         return;
     };
-
     let Some(call) = calls.iter_mut().find(|call| &call.id == id) else {
         return;
     };

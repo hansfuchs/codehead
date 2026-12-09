@@ -72,7 +72,6 @@ pub(crate) fn spawn(command: &Command, streams: &[Stream; 3]) -> Result<u32, Str
         libc::posix_spawnattr_destroy(attr.as_mut_ptr());
         code
     };
-
     if code != 0 {
         return Err(std::io::Error::from_raw_os_error(code).to_string());
     }
@@ -103,7 +102,6 @@ fn reap(pid: u32, options: libc::c_int) -> std::io::Result<Option<ExitStatus>> {
         }
 
         let error = std::io::Error::last_os_error();
-
         if error.kind() != std::io::ErrorKind::Interrupted {
             return Err(error);
         }

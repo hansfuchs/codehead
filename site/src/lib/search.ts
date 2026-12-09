@@ -30,14 +30,12 @@ const snippet = (text: string, words: string[]) => {
 
 export function search(entries: Entry[], query: string): { entry: Entry; score: number }[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-
   if (!words.length) return [];
 
   return entries
     .map((entry) => {
       const head = `${entry.page} ${entry.heading}`.toLowerCase();
       const body = entry.text.toLowerCase();
-
       if (!words.every((word) => head.includes(word) || body.includes(word))) return { entry, score: -1 };
 
       return { entry, score: words.filter((word) => head.includes(word)).length * 10 - (entry.heading ? 0 : 1) };
@@ -63,7 +61,6 @@ export function initSearch() {
 
   const select = (index: number) => {
     const rows = list.querySelectorAll('a');
-
     if (!rows.length) return;
 
     at = (index + rows.length) % rows.length;

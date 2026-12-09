@@ -11,7 +11,6 @@ use std::path::{Component, Path, PathBuf};
 /// absolute part) and every existing parent of it below ROOT is a real dir (0 symlink).
 pub(crate) fn inside(root: &Path, rel: &str) -> Option<PathBuf> {
     let rel = Path::new(rel);
-
     if rel.as_os_str().is_empty() || !rel.components().all(|part| matches!(part, Component::Normal(_))) {
         return None;
     }
@@ -71,7 +70,6 @@ const COPY_MAX: u64 = 1024 * 1024 * 1024;
 pub(crate) fn copy_out(root: &Path, rel: &str, to: &Path) -> Result<(), String> {
     let file = open_beneath(root, rel).ok_or_else(|| format!("{rel}: no regular file in {}", root.display()))?;
     let meta = file.metadata().map_err(|error| format!("{rel}: {error}"))?;
-
     if !meta.is_file() || meta.len() > COPY_MAX {
         return Err(format!("{rel}: no regular file, or over {COPY_MAX} bytes"));
     }
@@ -135,7 +133,6 @@ fn openat2_beneath(root: &Path, rel: &str, flags: i32) -> Beneath {
 
     // SAFETY: open(2) of a NUL-terminated path; the fd is checked before use.
     let dir = unsafe { libc::open(root_c.as_ptr(), libc::O_PATH | libc::O_DIRECTORY | libc::O_CLOEXEC) };
-
     if dir < 0 {
         return Beneath::Refused;
     }
@@ -259,7 +256,6 @@ fn create_beneath(root: &Path, rel: &str) -> Option<std::io::Result<std::fs::Fil
 
     // SAFETY: openat(2) with a dir fd this fn holds and a NUL-terminated name.
     let fd = unsafe { libc::openat(dir.as_raw_fd(), name.as_ptr(), flags, 0o666 as libc::c_uint) };
-
     if fd < 0 {
         return Some(Err(std::io::Error::last_os_error()));
     }

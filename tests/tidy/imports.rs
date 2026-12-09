@@ -13,7 +13,6 @@ struct Rules {
 
 pub(crate) fn check(source: &Source) -> Vec<Finding> {
     let parts = parts(source);
-
     if parts.len() < 3 || parts[0] != "src" {
         return Vec::new();
     }

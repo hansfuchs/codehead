@@ -45,7 +45,6 @@ const MARK_REACH: usize = 3;
 pub(crate) fn check(source: &Source) -> Vec<Finding> {
     let path = source.path.to_string_lossy();
     let test = path.ends_with("_tests.rs");
-
     if test || !SCOPE.iter().any(|scope| path.starts_with(scope)) {
         return Vec::new();
     }
@@ -68,7 +67,6 @@ pub(crate) fn check(source: &Source) -> Vec<Finding> {
 pub(crate) fn temp_check(source: &Source) -> Vec<Finding> {
     let path = source.path.to_string_lossy();
     let test = path.ends_with("_tests.rs");
-
     if test || !path.starts_with("src/") || TEMP_FREE.iter().any(|free| path.starts_with(free)) {
         return Vec::new();
     }

@@ -128,7 +128,6 @@ pub(crate) fn files_label(paths: &[String]) -> String {
 /// thread (`side_jobs::runner_for`; empty: 0 thread).
 pub(crate) fn draft_message(id: &str, dir: &Path, why: &str) -> Result<String, String> {
     let diff = git(dir, &["diff", "--cached", "--no-color", "--no-ext-diff", "-U2"])?;
-
     if diff.trim().is_empty() {
         return Err("0 staged changes".into());
     }

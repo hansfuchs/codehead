@@ -373,7 +373,6 @@ pub(crate) fn raise_by_fixes(groups: &mut [Group], fixes: &std::collections::Has
     for file in groups.iter_mut().flat_map(|group| group.files.iter_mut()) {
         let count = fixes.get(&file.path).copied().unwrap_or_default();
         let level = Level::parse(&file.level).unwrap_or_default();
-
         if count < FIXES_RAISE || level <= Level::High {
             continue;
         }

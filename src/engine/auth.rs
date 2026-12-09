@@ -57,7 +57,6 @@ pub(crate) fn ensure_keys_dir() -> std::io::Result<PathBuf> {
 /// The owner's key: made once per run dir (a reboot clears it).
 pub(crate) fn owner_key() -> Option<String> {
     let path = ensure_keys_dir().ok()?.join("owner");
-
     if let Ok(key) = std::fs::read_to_string(&path)
         && !key.trim().is_empty()
     {
@@ -90,7 +89,6 @@ pub(crate) fn agent_token(thread: &str, agent: &str) -> Option<String> {
     let path = tokens_path(thread)?;
     let _lock = super::lock(&path.with_extension("lock"), true).ok()?;
     let mut tokens = read_tokens(&path);
-
     if let Some(token) = tokens.get(agent) {
         return Some(token.clone());
     }
@@ -110,7 +108,6 @@ pub(crate) fn role(thread: &str, token: Option<&str>) -> Role {
     let Some(token) = token.filter(|token| !token.is_empty()) else {
         return Role::Anyone;
     };
-
     if owner_key().is_some_and(|key| same(&key, token)) {
         return Role::Owner;
     }

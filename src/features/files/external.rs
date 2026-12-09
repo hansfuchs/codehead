@@ -9,7 +9,6 @@ pub(crate) fn share(home: &Path, files: &[PathBuf], title: &str) -> Result<Strin
         .filter_map(|path| path.strip_prefix(home).ok())
         .map(|relative| relative.display().to_string())
         .collect();
-
     if rel.is_empty() {
         return Err("0 home repo files in this thread".into());
     }
@@ -24,7 +23,6 @@ pub(crate) fn share(home: &Path, files: &[PathBuf], title: &str) -> Result<Strin
 
     args.extend(rel.iter().map(String::as_str));
     let staged = git(&args)?;
-
     if staged.trim().is_empty() {
         return Ok("home repo: 0 changes to share".into());
     }

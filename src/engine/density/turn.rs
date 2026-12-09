@@ -47,7 +47,6 @@ fn file_findings(
     // a regular file inside DIR only: 0 symlink followed out of the agent's worktree
     let text = crate::infra::agent_files::read_text(dir, path)?;
     let findings = scan(path, &text, |i| added.contains(&(i + 1)))?;
-
     if findings.is_empty() {
         return None;
     }
@@ -95,27 +94,26 @@ fn hunk_lines(hunk: &str) -> std::ops::Range<usize> {
 
 fn note(found: &[(String, Vec<Finding>)], mode: Mode) -> Option<String> {
     let count: usize = found.iter().map(|(_, findings)| findings.len()).sum();
-
     if count == 0 {
         return None;
     }
 
     let plural = if count == 1 { "" } else { "s" };
-    let rule = "Separate the steps of a function (setup, each multi-line block, the result) by 1 blank line.";
+    let rule = "Separate the steps of a function (setup, each multi-line block, the result) by 1 blank line. An early exit stays directly under the line that sets its variable.";
 
     if mode == Mode::Fix {
         let places: Vec<String> = found
             .iter()
-            .map(|(path, findings)| format!("{path}:{}", inserted_at(findings)))
+            .map(|(path, findings)| format!("{path}:{}", fixed_at(findings)))
             .collect();
 
         return Some(format!(
-            "[codehead] density: {count} blank line{plural} inserted in your added code: {}. {rule} Read a file again before you edit it.",
+            "[codehead] density: {count} blank line{plural} fixed in your added code: {}. {rule} Read a file again before you edit it.",
             places.join("; ")
         ));
     }
 
-    let mut text = format!("[codehead] density: {count} blank line{plural} missing in your added code:");
+    let mut text = format!("[codehead] density: {count} blank line{plural} to fix in your added code:");
 
     for (path, finding) in found
         .iter()
@@ -137,14 +135,20 @@ fn note(found: &[(String, Vec<Finding>)], mode: Mode) -> Option<String> {
     Some(format!("{text}\n{rule}"))
 }
 
-/// The lines of the inserted blank lines in the fixed file, 1-based: `12, 40`.
-fn inserted_at(findings: &[Finding]) -> String {
-    findings
-        .iter()
-        .enumerate()
-        .map(|(before, finding)| (finding.line + before + 1).to_string())
-        .collect::<Vec<_>>()
-        .join(", ")
+/// The lines of the fixed places in the fixed file, 1-based: `12, 40` (an inserted blank line, a
+/// guard whose blank line went).
+fn fixed_at(findings: &[Finding]) -> String {
+    let mut shift = 0_isize;
+    let mut places = Vec::new();
+
+    for finding in findings {
+        let removed = finding.rule == super::rules::Rule::AboveGuard;
+
+        shift += if removed { -1 } else { 1 };
+        places.push((finding.line as isize + shift + isize::from(removed)).to_string());
+    }
+
+    places.join(", ")
 }
 
 #[cfg(test)]

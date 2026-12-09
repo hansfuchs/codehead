@@ -43,7 +43,6 @@ fn handle(mut client: UnixStream, upstream: &Path) {
             Ok(()) => relayed(&mut agent, upstream, &message),
             Err(_) => None,
         };
-
         if write_message(&mut client, &reply.unwrap_or_else(|| vec![FAILURE])).is_err() {
             return;
         }
@@ -68,7 +67,6 @@ pub(crate) fn allowed(message: &[u8]) -> Result<(), String> {
 fn namespace(body: &[u8]) -> Option<&str> {
     let (_, rest) = string(body)?;
     let (data, flags) = string(rest)?;
-
     if flags.len() != 4 {
         return None;
     }
@@ -109,7 +107,6 @@ fn read_message(stream: &mut impl Read) -> Option<Vec<u8>> {
     stream.read_exact(&mut length).ok()?;
 
     let length = usize::try_from(u32::from_be_bytes(length)).ok()?;
-
     if length == 0 || length > MESSAGE_MAX {
         return None;
     }

@@ -361,7 +361,6 @@ fn render_hist_search(history: &mut HistSearch, frame: &mut Frame, bounds: Rect,
         width,
         height: 1,
     };
-
     let Some(area) = dropdown::place(anchor, width, history.matches.len(), bounds, true) else {
         return;
     };

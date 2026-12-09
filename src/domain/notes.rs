@@ -154,7 +154,6 @@ fn walk(root: &Path, dir: &Path, files: &mut Vec<String>, mtimes: &mut HashMap<S
 
     for entry in rd.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-
         if name.starts_with('.') {
             continue;
         }
@@ -309,7 +308,6 @@ fn rank_file<'path>(notes: &Notes, path: &'path String, terms: &[String]) -> Opt
     for term in terms {
         let name_score = crate::domain::matcher::fuzzy(term, path);
         let best = best_line(term, &lines);
-
         if name_score.is_none() && best.is_none() {
             return None;
         }

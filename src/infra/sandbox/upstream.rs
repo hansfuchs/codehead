@@ -132,7 +132,6 @@ impl Upstream {
         stream.set_read_timeout(None)?;
 
         let status = head.split_whitespace().nth(1).unwrap_or_default();
-
         if status != "200" {
             return Err(std::io::Error::other(format!("upstream proxy: {status}")));
         }

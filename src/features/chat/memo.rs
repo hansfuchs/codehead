@@ -116,7 +116,6 @@ pub(crate) fn warm_markdown(jobs: Vec<Job<'_>>) {
         .filter(|(key, _)| seen.insert(*key))
         .filter(|(key, _)| MEMO.with_borrow(|(cur, prev)| !cur.contains_key(key) && !prev.contains_key(key)))
         .collect();
-
     if missing.len() < WARM_MIN || workers < 2 {
         return;
     }

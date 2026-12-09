@@ -60,7 +60,6 @@ impl App {
 
         let draft = self.draft();
         let content = draft.content();
-
         if content == self.draft_selection.draft_saved {
             return;
         }
@@ -83,7 +82,6 @@ impl App {
     /// drafts row loads it later.
     pub(super) fn save_draft(&mut self) {
         let mut draft = self.draft();
-
         if draft.is_empty() {
             return self.toast("0 title, 0 prompt: nothing to save", true);
         }

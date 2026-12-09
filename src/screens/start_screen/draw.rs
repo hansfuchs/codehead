@@ -187,7 +187,6 @@ pub(super) fn context_menu_place(app: &mut App, area: Rect) -> crate::ui::contex
         .iter()
         .find(|(_, i)| *i == app.compose.pick_cursor)
         .map(|(card, _)| *card);
-
     if app.compose.field == Field::Agents
         && sidebar.shown()
         && let Some(card) = card

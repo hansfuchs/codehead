@@ -35,7 +35,6 @@ fn tail(path: &Path, max_bytes: u64) -> String {
 
     let len = file.metadata().map_or(0, |meta| meta.len());
     let start = len.saturating_sub(max_bytes);
-
     if file.seek(SeekFrom::Start(start)).is_err() {
         return String::new();
     }
@@ -282,13 +281,11 @@ pub(crate) fn carry_session(root: &Path, sid: &str, dir: &Path) -> Result<bool, 
 
     // Claude Code names the dir after the real path (its cwd)
     let real = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
-
     let Some(project) = project_dir(root, &real) else {
         return Ok(false);
     };
 
     let target = project.join(format!("{sid}.jsonl"));
-
     if newest == target {
         return Ok(false);
     }

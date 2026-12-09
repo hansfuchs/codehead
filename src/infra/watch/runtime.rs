@@ -212,7 +212,6 @@ fn update_watch_roots(
         .collect();
     let removed: Vec<PathBuf> = roots_watched.difference(&want).cloned().collect();
     let added: Vec<PathBuf> = want.difference(&*roots_watched).cloned().collect();
-
     if removed.is_empty() && added.is_empty() {
         return;
     }

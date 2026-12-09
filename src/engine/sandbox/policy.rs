@@ -473,7 +473,6 @@ pub(crate) fn of(
     let settings = crate::infra::config::sandbox();
     let thread = crate::engine::store::load(spec.thread);
     let tier = crate::engine::remote::tier_of(thread.as_ref());
-
     if tier == Tier::Off || spec.agent.sandbox_off(thread.as_ref()) {
         return None;
     }

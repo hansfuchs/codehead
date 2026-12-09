@@ -136,7 +136,6 @@ fn lit(dots: &[Dot]) -> Vec<bool> {
     (0..DOTS_WIDE * DOTS_HIGH)
         .map(|at| {
             let (x, y) = ((at % DOTS_WIDE) as i32, (at / DOTS_WIDE) as i32);
-
             if !solid(x, y) {
                 return false;
             }
@@ -163,7 +162,6 @@ pub(crate) fn overlay(cells: &mut [Cell], view: &View, tint: Option<Rgb>) {
 fn star_dot(cells: &mut [Cell], view: &View, star: Vector, tint: Option<Rgb>) {
     let (screen_x, screen_y) = view.project(star);
     let (x, y) = ((8.0 * screen_x + 7.0).floor(), (8.0 * (1.0 - screen_y)).floor());
-
     if !(0.0..DOTS_WIDE as f32).contains(&x) || !(0.0..DOTS_HIGH as f32).contains(&y) {
         return;
     }

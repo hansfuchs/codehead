@@ -169,7 +169,6 @@ pub(crate) fn device_of(file: &File) -> String {
 /// test inside a codehead thread must not reach the owner's home).
 pub(crate) fn read_layers(local: &std::path::Path) -> Result<Layers, String> {
     let local = Layer::read(local.to_path_buf())?;
-
     let Some(dir) = local
         .file
         .home

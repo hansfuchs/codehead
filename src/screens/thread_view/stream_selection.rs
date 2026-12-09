@@ -19,7 +19,6 @@ impl SelectionState {
         let Some(row) = view.row_at(y) else {
             return;
         };
-
         if row < r0 || row > r1 {
             return;
         }
@@ -27,7 +26,6 @@ impl SelectionState {
         let Some((text_start, text_end)) = content_cols(&view.stream.drawn.rows[row]) else {
             return;
         };
-
         if text_end <= text_start {
             return;
         }
@@ -37,7 +35,6 @@ impl SelectionState {
             if row == r0 { c0.max(text_start) } else { text_start },
             if row == r1 { c1.min(text_end) } else { text_end },
         );
-
         if last < first {
             return;
         }
