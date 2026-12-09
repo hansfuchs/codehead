@@ -125,17 +125,31 @@ fn marked_stream_rows(view: &View, start: usize, end: usize, flash: Option<(usiz
 
 fn mark_search_words(view: &View, lines: &mut [Line<'static>], start: usize) {
     let words = view.find.words();
+    let filtering = view.find.filtering();
+    if words.is_empty() && !filtering {
+        return;
+    }
 
-    if !words.is_empty() {
-        for (offset, line) in lines.iter_mut().enumerate() {
-            let item = view
-                .stream
-                .drawn
-                .starts
-                .partition_point(|&first_row| first_row <= start + offset)
-                .checked_sub(1);
+    for (offset, line) in lines.iter_mut().enumerate() {
+        let item = view
+            .stream
+            .drawn
+            .starts
+            .partition_point(|&first_row| first_row <= start + offset)
+            .checked_sub(1);
+        let hit = item.is_some_and(|i| view.find.is_hit(i));
 
-            mark_search_row(line, &words, item.is_some_and(|i| view.find.is_hit(i)));
+        mark_search_row(line, &words, hit && !words.is_empty());
+
+        // `@name` in the search: the other items dim (live rows past the items stay)
+        if filtering && !hit && item.is_some_and(|i| i < view.thread.items.len()) {
+            dim_row(line);
         }
+    }
+}
+
+fn dim_row(line: &mut Line<'static>) {
+    for span in &mut line.spans {
+        span.style = span.style.patch(theme::muted());
     }
 }

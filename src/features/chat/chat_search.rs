@@ -2,8 +2,10 @@
 //! rule of the menu's search, `search.rs`): a substring, else fuzzy inside 1 word. Searched: the
 //! owner's and the agents' messages, notes, flow lines, shell commands + output, answered asks, the tool calls
 //! of a run (their 1-line summary), subagent reports. The matches go in stream order; the bar
-//! starts on the newest one. tab / enter / ↑: the next older match, shift+tab / ↓: the next newer
-//! one (both wrap). esc: the bar closes, the stream stays where it is.
+//! starts on the newest one. enter / ↑: the next older match, ↓: the next newer one (both wrap).
+//! `@name` of an agent of the thread: only its items match (0 other word: its messages, 0 tool
+//! runs), the rest of the stream dims. tab: the next agent (after the last: all again). esc: the
+//! bar closes, the stream stays where it is.
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -48,6 +50,8 @@ pub(crate) struct ChatSearch {
     seen: (String, usize),
     /// After a reset: the item of the shown match (the next refresh shows it again).
     keep: Option<usize>,
+    /// The `@name` words of the query that name an agent (lowercased, 0 `@`).
+    agents: Vec<String>,
 }
 
 impl Default for ChatSearch {
@@ -61,6 +65,7 @@ impl Default for ChatSearch {
             msgs: Vec::new(),
             seen: (String::new(), 0),
             keep: None,
+            agents: Vec::new(),
         }
     }
 }
@@ -85,13 +90,25 @@ impl ChatSearch {
         self.cur = None;
     }
 
-    /// The query words (lowercased), 0 while closed.
+    /// The query words (lowercased) to mark, 0 `@name` of an agent; 0 while closed.
     pub(crate) fn words(&self) -> Vec<String> {
-        if self.open {
-            search::words(&self.input.text())
-        } else {
-            Vec::new()
+        if !self.open {
+            return Vec::new();
         }
+
+        search::words(&self.input.text())
+            .into_iter()
+            .filter(|word| {
+                !word
+                    .strip_prefix('@')
+                    .is_some_and(|name| self.agents.iter().any(|agent| agent == name))
+            })
+            .collect()
+    }
+
+    /// An `@name` of an agent in the query: the stream dims what does not match.
+    pub(crate) fn filtering(&self) -> bool {
+        self.open && !self.agents.is_empty()
     }
 
     /// The shown match (item index).
@@ -169,6 +186,92 @@ fn item_text(thread: &chat::Thread, item: &Item) -> String {
             .get(*sub)
             .map_or_default(|sub| format!("{}\n{}", sub.description, sub.result)),
     }
+}
+
+/// The agent whose item ITEM is ("": the owner's).
+fn agent_of(item: &Item) -> &str {
+    match item {
+        Item::Prompt { from, .. } if from != "owner" => from,
+        Item::Text { agent, .. }
+        | Item::Run { agent, .. }
+        | Item::Note { agent, .. }
+        | Item::Guard { agent, .. }
+        | Item::Edits { agent, .. }
+        | Item::Settled { agent, .. }
+        | Item::Sub { agent, .. }
+        | Item::Kid { agent, .. } => agent,
+        Item::Prompt { .. } | Item::Shell { .. } => "",
+    }
+}
+
+/// ITEM is what its agent said (0 tool run, 0 marker): the matches of a query of `@name` only.
+fn is_message(item: &Item) -> bool {
+    match item {
+        Item::Text { text, .. } => !text.trim().is_empty(),
+        Item::Prompt { .. } | Item::Note { .. } | Item::Settled { .. } | Item::Sub { .. } | Item::Kid { .. } => true,
+        Item::Run { .. } | Item::Guard { .. } | Item::Edits { .. } | Item::Shell { .. } => false,
+    }
+}
+
+fn msg_of(thread: &chat::Thread, item: &Item) -> Msg {
+    Msg::new("", "", agent_of(item), 0, &item_text(thread, item))
+}
+
+/// The agents of MSGS, each once, in the order they first spoke.
+fn known_agents(msgs: &[Msg]) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+
+    for message in msgs {
+        if !message.from.is_empty() && !names.contains(&message.from) {
+            names.push(message.from.clone());
+        }
+    }
+
+    names
+}
+
+/// WORDS (lowercased) split into the names of `@name` words of NAMES and the other words.
+fn split_agents(words: Vec<String>, names: &[String]) -> (Vec<String>, Vec<String>) {
+    words.into_iter().partition(|word| {
+        word.strip_prefix('@')
+            .is_some_and(|name| names.iter().any(|known| known.eq_ignore_ascii_case(name)))
+    })
+}
+
+/// MESSAGE (of ITEM) matches the agents AGENTS (0: any) and the words WORDS.
+fn matches(message: &Msg, item: &Item, agents: &[String], words: &[String]) -> bool {
+    if agents.is_empty() {
+        return search::hit(message, words);
+    }
+
+    let own = agents.iter().any(|agent| agent.eq_ignore_ascii_case(&message.from));
+
+    own && if words.is_empty() {
+        is_message(item)
+    } else {
+        search::hit(message, words)
+    }
+}
+
+/// TEXT with its `@name` of NAMES set to the next agent (after the last: 0 `@name`).
+fn next_agent_query(text: &str, names: &[String]) -> String {
+    let index_of = |word: &str| {
+        word.strip_prefix('@')
+            .and_then(|name| names.iter().position(|known| known.eq_ignore_ascii_case(name)))
+    };
+
+    let next = text.split_whitespace().find_map(index_of).map_or(0, |index| index + 1);
+    let mut words: Vec<String> = names.get(next).map(|name| format!("@{name}")).into_iter().collect();
+
+    words.extend(
+        text.split_whitespace()
+            .filter(|word| index_of(word).is_none())
+            .map(String::from),
+    );
+
+    let query = words.join(" ");
+
+    if query.is_empty() { query } else { query + " " }
 }
 
 /// LINE with the substring hits of WORDS (lowercased) marked (accent background).
@@ -315,7 +418,7 @@ fn refresh_chat_search(bar: &mut ChatSearch, thread: &chat::Thread) -> Option<us
         let text = item_text(thread, &thread.items[i]);
 
         if bar.msgs[i].text != text {
-            bar.msgs[i] = Msg::new("", "", "", 0, &text);
+            bar.msgs[i] = Msg::new("", "", agent_of(&thread.items[i]), 0, &text);
             grown = true;
         }
     }
@@ -334,14 +437,16 @@ fn refresh_chat_search(bar: &mut ChatSearch, thread: &chat::Thread) -> Option<us
     while bar.msgs.len() < count {
         let i = bar.msgs.len();
 
-        bar.msgs
-            .push(Msg::new("", "", "", 0, &item_text(thread, &thread.items[i])));
+        bar.msgs.push(msg_of(thread, &thread.items[i]));
     }
 
     let shown = bar.keep.take().or_else(|| bar.current());
-    let words = search::words(&query);
+    let (agents, words) = split_agents(search::words(&query), &known_agents(&bar.msgs));
 
-    bar.hits = (0..count).filter(|&i| search::hit(&bar.msgs[i], &words)).collect();
+    bar.agents = agents.into_iter().map(|word| word[1..].to_string()).collect();
+    bar.hits = (0..count)
+        .filter(|&i| matches(&bar.msgs[i], &thread.items[i], &bar.agents, &words))
+        .collect();
     bar.seen = (query, count);
 
     bar.cur = match shown {
@@ -366,6 +471,7 @@ fn key_chat_search(bar: &mut ChatSearch, key: KeyEvent, thread: &chat::Thread) -
         }
         KeyCode::Enter | KeyCode::Up if plain => return bar.step(true).map_or(Act::None, Act::Show),
         KeyCode::Down => return bar.step(false).map_or(Act::None, Act::Show),
+        KeyCode::Tab if plain => return next_agent(bar, thread),
         _ => {}
     }
 
@@ -376,12 +482,23 @@ fn key_chat_search(bar: &mut ChatSearch, key: KeyEvent, thread: &chat::Thread) -
     bar.refresh(thread).map_or(Act::None, Act::Show)
 }
 
+fn next_agent(bar: &mut ChatSearch, thread: &chat::Thread) -> Act {
+    // the texts of every item first: the agents come from them
+    bar.refresh(thread);
+
+    let query = next_agent_query(&bar.input.text(), &known_agents(&bar.msgs));
+
+    bar.input.set_text(&query);
+    bar.input.move_end();
+    bar.refresh(thread).map_or(Act::None, Act::Show)
+}
+
 fn render_chat_search(bar: &mut ChatSearch, frame: &mut Frame, area: Rect) {
     let pill = " find ";
     let label = bar.label();
 
     let keys = if bar.focus {
-        "↑: older · ↓: newer · esc: close"
+        "↑↓: older / newer · tab: agent · esc: close"
     } else {
         "ctrl+f: back to the search"
     };

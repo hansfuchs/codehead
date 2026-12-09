@@ -157,3 +157,78 @@ fn mark_splits_spans_at_the_hits() {
     assert_eq!(pieces, vec!["the ", "De", "ploy", " ok"]);
     assert!(marked.spans[1].style.bg.is_some() && marked.spans[0].style.bg.is_none());
 }
+
+fn said(thread: &mut chat::Thread, agent: &str, text: &str) {
+    thread.push(&Event {
+        ts: thread.items.len() as u64 + 1,
+        agent: Some(agent.into()),
+        kind: Kind::Text { text: text.into() },
+    });
+}
+
+#[test]
+fn at_name_keeps_the_messages_of_1_agent() {
+    let mut thread = chat::Thread::default();
+
+    said(&mut thread, "ada", "ada: plan ready");
+    said(&mut thread, "ZED", "zed: tests pass");
+    said(&mut thread, "ada", "ada: tests fixed");
+    thread.push(&Event {
+        ts: 9,
+        agent: Some("ZED".into()),
+        kind: Kind::Tool {
+            id: "1".into(),
+            name: "Read".into(),
+            input: serde_json::json!({"file_path": "src/zed.rs"}),
+        },
+    });
+
+    let mut search = ChatSearch::default();
+
+    search.open();
+    typed(&mut search, &thread, "@zed");
+
+    assert_eq!(
+        (search.hits.clone(), search.label()),
+        (vec![1], "1/1".into()),
+        "0 tool run"
+    );
+    assert!(
+        search.filtering() && search.words().is_empty(),
+        "@zed: a filter, 0 marked word"
+    );
+
+    search.input.set_text("");
+    typed(&mut search, &thread, "@ada tests");
+
+    assert_eq!(search.hits, vec![2]);
+    assert_eq!(search.words(), vec!["tests".to_string()]);
+
+    search.input.set_text("");
+    typed(&mut search, &thread, "@nobody");
+
+    assert!(!search.filtering(), "0 agent of that name: a plain word");
+}
+
+#[test]
+fn tab_cycles_the_agents_then_all_again() {
+    let mut thread = chat::Thread::default();
+
+    said(&mut thread, "ada", "one");
+    said(&mut thread, "ZED", "two");
+
+    let mut search = ChatSearch::default();
+    let tab = KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE);
+
+    search.open();
+    typed(&mut search, &thread, "two");
+
+    assert_eq!(search.key(tab, &thread), Act::None, "@ada two: 0 match");
+    assert_eq!(search.input.text(), "@ada two ");
+    assert_eq!(search.key(tab, &thread), Act::Show(1));
+    assert_eq!(search.input.text(), "@ZED two ");
+
+    search.key(tab, &thread);
+
+    assert_eq!((search.input.text().as_str(), search.filtering()), ("two ", false));
+}
