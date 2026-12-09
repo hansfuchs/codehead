@@ -29,9 +29,10 @@ impl View {
         };
 
         // the last frame's rows: its earlier turns stay, only the current one is drawn
-        let previous = std::mem::take(&mut self.stream.drawn);
+        let shown = std::mem::take(&mut self.stream.drawn);
+        let previous = self.stream.full.take().unwrap_or(shown);
 
-        self.stream.drawn = chat::draw_reusing(
+        let full = chat::draw_reusing(
             &self.thread,
             (self.stream.look, area.width),
             &self.colors_now(),
@@ -40,6 +41,15 @@ impl View {
             &self.ask,
             previous,
         );
+
+        // an agent picked: the other items hide (live items past the log stay)
+        if self.find.filtering() {
+            self.stream.drawn = full.only(|i| i >= logged || self.find.is_hit(i));
+            self.stream.full = Some(full);
+        } else {
+            self.stream.drawn = full;
+        }
+
         self.thread.items.truncate(logged);
         self.stream.dirty = false;
 

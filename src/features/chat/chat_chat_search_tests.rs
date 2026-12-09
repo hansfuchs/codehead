@@ -46,7 +46,7 @@ fn matches_cycle_from_the_newest_and_wrap() {
     assert_eq!(search.key(older, &thread), Act::Show(0));
     assert_eq!(search.key(older, &thread), Act::Show(3), "wraps");
     assert_eq!(
-        search.key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE), &thread),
+        search.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::SHIFT), &thread),
         Act::Show(0)
     );
     assert!(search.is_hit(2) && !search.is_hit(1));
@@ -166,8 +166,12 @@ fn said(thread: &mut chat::Thread, agent: &str, text: &str) {
     });
 }
 
+fn press(search: &mut ChatSearch, thread: &chat::Thread, code: KeyCode) -> Act {
+    search.key(KeyEvent::new(code, KeyModifiers::NONE), thread)
+}
+
 #[test]
-fn at_name_keeps_the_messages_of_1_agent() {
+fn the_agent_row_keeps_the_messages_of_1_agent() {
     let mut thread = chat::Thread::default();
 
     said(&mut thread, "ada", "ada: plan ready");
@@ -186,49 +190,63 @@ fn at_name_keeps_the_messages_of_1_agent() {
     let mut search = ChatSearch::default();
 
     search.open();
-    typed(&mut search, &thread, "@zed");
+    search.refresh(&thread);
+    press(&mut search, &thread, KeyCode::Down);
+    press(&mut search, &thread, KeyCode::Right);
 
+    assert_eq!(search.agent.as_deref(), Some("ada"), "all → ada (1st to speak)");
+    assert_eq!(press(&mut search, &thread, KeyCode::Right), Act::Show(1));
     assert_eq!(
         (search.hits.clone(), search.label()),
         (vec![1], "1/1".into()),
-        "0 tool run"
+        "ZED: its message, 0 tool run"
     );
-    assert!(
-        search.filtering() && search.words().is_empty(),
-        "@zed: a filter, 0 marked word"
-    );
+    assert!(search.filtering());
 
-    search.input.set_text("");
-    typed(&mut search, &thread, "@ada tests");
+    press(&mut search, &thread, KeyCode::Left);
+    press(&mut search, &thread, KeyCode::Up);
+    typed(&mut search, &thread, "tests");
 
-    assert_eq!(search.hits, vec![2]);
-    assert_eq!(search.words(), vec!["tests".to_string()]);
+    assert!(!search.on_agents, "↑: back to the query");
+    assert_eq!(search.hits, vec![2], "ada + tests");
 
-    search.input.set_text("");
-    typed(&mut search, &thread, "@nobody");
+    press(&mut search, &thread, KeyCode::Down);
+    press(&mut search, &thread, KeyCode::Left);
 
-    assert!(!search.filtering(), "0 agent of that name: a plain word");
+    assert_eq!((search.agent.clone(), search.filtering()), (None, false), "ada → all");
+    assert_eq!(search.hits, vec![1, 2]);
+
+    press(&mut search, &thread, KeyCode::Left);
+
+    assert_eq!(search.agent.as_deref(), Some("ZED"), "wraps to the last");
 }
 
 #[test]
-fn tab_cycles_the_agents_then_all_again() {
-    let mut thread = chat::Thread::default();
-
-    said(&mut thread, "ada", "one");
-    said(&mut thread, "ZED", "two");
-
+fn shift_enter_steps_to_the_newer_match() {
+    let thread = thread_of(&["fix a", "fix b"]);
     let mut search = ChatSearch::default();
-    let tab = KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE);
 
     search.open();
-    typed(&mut search, &thread, "two");
+    typed(&mut search, &thread, "fix");
+    press(&mut search, &thread, KeyCode::Enter);
 
-    assert_eq!(search.key(tab, &thread), Act::None, "@ada two: 0 match");
-    assert_eq!(search.input.text(), "@ada two ");
-    assert_eq!(search.key(tab, &thread), Act::Show(1));
-    assert_eq!(search.input.text(), "@ZED two ");
+    assert_eq!(
+        search.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::SHIFT), &thread),
+        Act::Show(1)
+    );
+}
 
-    search.key(tab, &thread);
+#[test]
+fn the_setup_script_is_no_agent_to_pick() {
+    let mut thread = chat::Thread::default();
+    let mut search = ChatSearch::default();
 
-    assert_eq!((search.input.text().as_str(), search.filtering()), ("two ", false));
+    said(&mut thread, "setup", "worktree ready");
+    said(&mut thread, "ada", "plan ready");
+    search.open();
+    press(&mut search, &thread, KeyCode::Down);
+    press(&mut search, &thread, KeyCode::Right);
+    press(&mut search, &thread, KeyCode::Right);
+
+    assert!(!search.filtering(), "all → ada → all: 0 setup between");
 }

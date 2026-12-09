@@ -1,14 +1,14 @@
-//! ctrl+f in the chat: a search bar above the prompt. Each query word must match a message (the
+//! ctrl+f in the chat: a search bar right below the chat. Each query word must match a message (the
 //! rule of the menu's search, `search.rs`): a substring, else fuzzy inside 1 word. Searched: the
 //! owner's and the agents' messages, notes, flow lines, shell commands + output, answered asks, the tool calls
 //! of a run (their 1-line summary), subagent reports. The matches go in stream order; the bar
-//! starts on the newest one. enter / ↑: the next older match, ↓: the next newer one (both wrap).
-//! `@name` of an agent of the thread: only its items match (0 other word: its messages, 0 tool
-//! runs), the rest of the stream dims. tab: the next agent (after the last: all again). esc: the
-//! bar closes, the stream stays where it is.
+//! starts on the newest one. enter / ↑: the next older match, shift+enter: the next newer one
+//! (both wrap). Below the query: the agents as tabs (the sidebar's status row). ↓: to that row, ←→: pick 1 (only its
+//! items match; 0 query word: its messages, 0 tool runs; the rest of the stream hides), ↑: back to
+//! the query. esc: the bar closes, the stream stays where it is.
 
 use ratatui::Frame;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
@@ -16,6 +16,7 @@ use ratatui::widgets::Paragraph;
 
 use crate::domain::search::{self, Msg};
 use crate::features::chat::{self, Item};
+use crate::ui::tab_group::TabGroup;
 use crate::ui::textarea::{Outcome, TextArea};
 use crate::ui::theme;
 
@@ -46,12 +47,17 @@ pub(crate) struct ChatSearch {
     cur: Option<usize>,
     /// The text of each item (the match input), built once per item.
     msgs: Vec<Msg>,
-    /// The query and the item count of the last match run.
-    seen: (String, usize),
+    /// The query, the picked agent and the item count of the last match run.
+    seen: (String, Option<String>, usize),
     /// After a reset: the item of the shown match (the next refresh shows it again).
     keep: Option<usize>,
-    /// The `@name` words of the query that name an agent (lowercased, 0 `@`).
-    agents: Vec<String>,
+    /// The agents of the stream, in the order they first spoke: the agent row.
+    names: Vec<String>,
+    /// The picked agent of the row (None: all).
+    agent: Option<String>,
+    /// The agent row takes the keys (↓ from the query, ↑ back).
+    on_agents: bool,
+    tabs: TabGroup,
 }
 
 impl Default for ChatSearch {
@@ -63,9 +69,12 @@ impl Default for ChatSearch {
             hits: Vec::new(),
             cur: None,
             msgs: Vec::new(),
-            seen: (String::new(), 0),
+            seen: (String::new(), None, 0),
             keep: None,
-            agents: Vec::new(),
+            names: Vec::new(),
+            agent: None,
+            on_agents: false,
+            tabs: TabGroup::default(),
         }
     }
 }
@@ -86,29 +95,22 @@ impl ChatSearch {
     pub(crate) fn reset(&mut self, shift: usize) {
         self.keep = self.current().map(|i| i + shift);
         self.msgs.clear();
-        self.seen.1 = usize::MAX;
+        self.seen.2 = usize::MAX;
         self.cur = None;
     }
 
-    /// The query words (lowercased) to mark, 0 `@name` of an agent; 0 while closed.
+    /// The query words (lowercased), 0 while closed.
     pub(crate) fn words(&self) -> Vec<String> {
-        if !self.open {
-            return Vec::new();
+        if self.open {
+            search::words(&self.input.text())
+        } else {
+            Vec::new()
         }
-
-        search::words(&self.input.text())
-            .into_iter()
-            .filter(|word| {
-                !word
-                    .strip_prefix('@')
-                    .is_some_and(|name| self.agents.iter().any(|agent| agent == name))
-            })
-            .collect()
     }
 
-    /// An `@name` of an agent in the query: the stream dims what does not match.
+    /// An agent picked: the stream hides what does not match.
     pub(crate) fn filtering(&self) -> bool {
-        self.open && !self.agents.is_empty()
+        self.open && self.agent.is_some()
     }
 
     /// The shown match (item index).
@@ -144,9 +146,9 @@ impl ChatSearch {
         self.current()
     }
 
-    /// `3/12`, `0 matches`, or empty (0 query).
+    /// `3/12`, `0 matches`, or empty (0 query, 0 agent).
     pub(crate) fn label(&self) -> String {
-        if self.input.text().trim().is_empty() {
+        if self.input.text().trim().is_empty() && self.agent.is_none() {
             return String::new();
         }
 
@@ -160,9 +162,19 @@ impl ChatSearch {
         key_chat_search(self, key, thread)
     }
 
-    /// The bar in R (1 row): ` find ` pill, the query, the count, the keys.
+    /// The bar in AREA (2 rows): ` find ` pill, the query, the count, the keys; below: the agent
+    /// row in COLORS.
     pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect) {
-        render_chat_search(self, frame, area);
+        render_query_row(self, frame, Rect { height: 1, ..area });
+        render_agent_row(
+            self,
+            frame,
+            Rect {
+                y: area.y + 1,
+                height: 1,
+                ..area
+            },
+        );
     }
 }
 
@@ -204,7 +216,7 @@ fn agent_of(item: &Item) -> &str {
     }
 }
 
-/// ITEM is what its agent said (0 tool run, 0 marker): the matches of a query of `@name` only.
+/// ITEM is what its agent said (0 tool run, 0 marker): the matches of a picked agent, 0 query.
 fn is_message(item: &Item) -> bool {
     match item {
         Item::Text { text, .. } => !text.trim().is_empty(),
@@ -222,7 +234,8 @@ fn known_agents(msgs: &[Msg]) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
 
     for message in msgs {
-        if !message.from.is_empty() && !names.contains(&message.from) {
+        // `setup`: the worktree's setup script, 0 agent to filter by
+        if !message.from.is_empty() && message.from != "setup" && !names.contains(&message.from) {
             names.push(message.from.clone());
         }
     }
@@ -230,48 +243,18 @@ fn known_agents(msgs: &[Msg]) -> Vec<String> {
     names
 }
 
-/// WORDS (lowercased) split into the names of `@name` words of NAMES and the other words.
-fn split_agents(words: Vec<String>, names: &[String]) -> (Vec<String>, Vec<String>) {
-    words.into_iter().partition(|word| {
-        word.strip_prefix('@')
-            .is_some_and(|name| names.iter().any(|known| known.eq_ignore_ascii_case(name)))
-    })
-}
-
-/// MESSAGE (of ITEM) matches the agents AGENTS (0: any) and the words WORDS.
-fn matches(message: &Msg, item: &Item, agents: &[String], words: &[String]) -> bool {
-    if agents.is_empty() {
+/// MESSAGE (of ITEM) matches the agent AGENT (None: any) and the words WORDS.
+fn matches(message: &Msg, item: &Item, agent: Option<&str>, words: &[String]) -> bool {
+    let Some(agent) = agent else {
         return search::hit(message, words);
-    }
-
-    let own = agents.iter().any(|agent| agent.eq_ignore_ascii_case(&message.from));
-
-    own && if words.is_empty() {
-        is_message(item)
-    } else {
-        search::hit(message, words)
-    }
-}
-
-/// TEXT with its `@name` of NAMES set to the next agent (after the last: 0 `@name`).
-fn next_agent_query(text: &str, names: &[String]) -> String {
-    let index_of = |word: &str| {
-        word.strip_prefix('@')
-            .and_then(|name| names.iter().position(|known| known.eq_ignore_ascii_case(name)))
     };
 
-    let next = text.split_whitespace().find_map(index_of).map_or(0, |index| index + 1);
-    let mut words: Vec<String> = names.get(next).map(|name| format!("@{name}")).into_iter().collect();
-
-    words.extend(
-        text.split_whitespace()
-            .filter(|word| index_of(word).is_none())
-            .map(String::from),
-    );
-
-    let query = words.join(" ");
-
-    if query.is_empty() { query } else { query + " " }
+    message.from == agent
+        && if words.is_empty() {
+            is_message(item)
+        } else {
+            search::hit(message, words)
+        }
 }
 
 /// LINE with the substring hits of WORDS (lowercased) marked (accent background).
@@ -423,14 +406,14 @@ fn refresh_chat_search(bar: &mut ChatSearch, thread: &chat::Thread) -> Option<us
         }
     }
 
-    if query == bar.seen.0 && count == bar.seen.1 && !grown {
+    if query == bar.seen.0 && bar.agent == bar.seen.1 && count == bar.seen.2 && !grown {
         return None;
     }
 
-    let new_query = query != bar.seen.0;
+    let new_query = query != bar.seen.0 || bar.agent != bar.seen.1;
 
     // a rebuilt stream (the log's head came in): the texts again
-    if bar.msgs.len() > count || bar.seen.1 > count {
+    if bar.msgs.len() > count || bar.seen.2 > count {
         bar.msgs.clear();
     }
 
@@ -441,13 +424,13 @@ fn refresh_chat_search(bar: &mut ChatSearch, thread: &chat::Thread) -> Option<us
     }
 
     let shown = bar.keep.take().or_else(|| bar.current());
-    let (agents, words) = split_agents(search::words(&query), &known_agents(&bar.msgs));
+    let words = search::words(&query);
 
-    bar.agents = agents.into_iter().map(|word| word[1..].to_string()).collect();
+    bar.names = known_agents(&bar.msgs);
     bar.hits = (0..count)
-        .filter(|&i| matches(&bar.msgs[i], &thread.items[i], &bar.agents, &words))
+        .filter(|&i| matches(&bar.msgs[i], &thread.items[i], bar.agent.as_deref(), &words))
         .collect();
-    bar.seen = (query, count);
+    bar.seen = (query, bar.agent.clone(), count);
 
     bar.cur = match shown {
         Some(item) if !new_query => bar.hits.iter().position(|&hit| hit == item),
@@ -469,11 +452,26 @@ fn key_chat_search(bar: &mut ChatSearch, key: KeyEvent, thread: &chat::Thread) -
             bar.close();
             return Act::Close;
         }
+        KeyCode::Enter if key.modifiers == KeyModifiers::SHIFT => {
+            return bar.step(false).map_or(Act::None, Act::Show);
+        }
+        KeyCode::Up if plain && bar.on_agents => {
+            bar.on_agents = false;
+            return Act::None;
+        }
         KeyCode::Enter | KeyCode::Up if plain => return bar.step(true).map_or(Act::None, Act::Show),
-        KeyCode::Down => return bar.step(false).map_or(Act::None, Act::Show),
-        KeyCode::Tab if plain => return next_agent(bar, thread),
+        KeyCode::Down if plain => {
+            bar.on_agents = true;
+            return Act::None;
+        }
+        KeyCode::Left | KeyCode::Right if plain && bar.on_agents => {
+            return pick_agent(bar, thread, key.code == KeyCode::Right);
+        }
         _ => {}
     }
+
+    // typing: back to the query
+    bar.on_agents = false;
 
     if matches!(bar.input.key(key), Outcome::Ignored) {
         return Act::Pass;
@@ -482,55 +480,73 @@ fn key_chat_search(bar: &mut ChatSearch, key: KeyEvent, thread: &chat::Thread) -
     bar.refresh(thread).map_or(Act::None, Act::Show)
 }
 
-fn next_agent(bar: &mut ChatSearch, thread: &chat::Thread) -> Act {
-    // the texts of every item first: the agents come from them
+/// The agent left (or right: NEXT) of the picked one in the agent row, `all` first; wraps.
+fn pick_agent(bar: &mut ChatSearch, thread: &chat::Thread, next: bool) -> Act {
+    // the names come with a refresh: a key before the 1st draw still sees them
     bar.refresh(thread);
+    let count = bar.names.len() + 1;
+    let at = bar
+        .agent
+        .as_ref()
+        .and_then(|agent| bar.names.iter().position(|name| name == agent))
+        .map_or(0, |i| i + 1);
 
-    let query = next_agent_query(&bar.input.text(), &known_agents(&bar.msgs));
+    let at = if next {
+        (at + 1) % count
+    } else {
+        (at + count - 1) % count
+    };
 
-    bar.input.set_text(&query);
-    bar.input.move_end();
+    bar.agent = at.checked_sub(1).and_then(|i| bar.names.get(i).cloned());
+
     bar.refresh(thread).map_or(Act::None, Act::Show)
 }
 
-fn render_chat_search(bar: &mut ChatSearch, frame: &mut Frame, area: Rect) {
-    let pill = " find ";
+/// The query as the filter row of a list (the threads sidebar's look), the match count right.
+fn render_query_row(bar: &mut ChatSearch, frame: &mut Frame, area: Rect) {
     let label = bar.label();
+    let focused = bar.focus && !bar.on_agents;
 
-    let keys = if bar.focus {
-        "↑↓: older / newer · tab: agent · esc: close"
-    } else {
-        "ctrl+f: back to the search"
-    };
-
-    frame.render_widget(
-        Paragraph::new(Span::styled(
-            pill,
-            if bar.focus { theme::pill() } else { theme::muted() },
-        )),
-        Rect {
-            width: pill.len() as u16,
-            ..area
-        },
+    crate::ui::filter_row::draw_input(
+        frame,
+        area,
+        &mut bar.input,
+        focused,
+        "ctrl+f: search the chat",
+        &format!("{label} "),
     );
-    let right = format!(" {label}  {keys} ");
-    let rw = (right.chars().count() as u16).min(area.width / 2);
-    let x = area.x + pill.len() as u16 + 1;
-    let qw = area.width.saturating_sub(pill.len() as u16 + 1 + rw);
+}
 
-    bar.input.render(frame, Rect { x, width: qw, ..area }, bar.focus);
+/// `agent`, then `all` and each agent as tabs (the sidebar's status row); the keys after them.
+fn render_agent_row(bar: &mut ChatSearch, frame: &mut Frame, area: Rect) {
+    let labels: Vec<String> = std::iter::once("all".to_string())
+        .chain(bar.names.iter().cloned())
+        .collect();
+    let focused = bar.focus && bar.on_agents;
 
-    let style = if label == "0 matches" {
-        theme::fg(theme::pal().caution())
-    } else {
-        theme::muted()
+    bar.tabs.i = bar
+        .agent
+        .as_ref()
+        .and_then(|agent| bar.names.iter().position(|name| name == agent))
+        .map_or(0, |i| i + 1);
+    bar.tabs.draw(frame, area, "agent", &labels, focused);
+
+    let keys = match (bar.focus, bar.on_agents) {
+        (false, _) => "",
+        (true, false) => "↑: older · ⇧⏎: newer · ↓: agents",
+        (true, true) => "←→: agent · ↑: query",
+    };
+
+    let Some(x) = bar.tabs.end() else {
+        return;
     };
 
     frame.render_widget(
-        Paragraph::new(Span::styled(right, style)).right_aligned(),
+        Paragraph::new(Span::styled(keys, theme::muted())),
         Rect {
-            x: area.right().saturating_sub(rw),
-            width: rw,
+            x: x + 1,
+            width: area.right().saturating_sub(x + 1),
+            height: 1,
             ..area
         },
     );

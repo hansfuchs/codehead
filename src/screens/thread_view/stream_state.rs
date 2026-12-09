@@ -2,6 +2,9 @@ use super::{HashSet, chat};
 
 pub(super) struct StreamState {
     pub(super) drawn: chat::Drawn,
+    /// An agent picked in the search bar: the draw of all items (`drawn` shows its items only),
+    /// the one the next frame reuses.
+    pub(super) full: Option<chat::Drawn>,
     pub(super) dirty: bool,
     pub(super) width: u16,
     /// Rows scrolled up from the bottom (0: live).
@@ -29,6 +32,7 @@ impl StreamState {
     pub(super) fn new(id: &str) -> Self {
         Self {
             drawn: chat::Drawn::default(),
+            full: None,
             dirty: true,
             width: 0,
             back: 0,

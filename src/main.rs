@@ -177,8 +177,8 @@ thread view: the thread's agents on top (sprite, model, working / idle / waits o
          a gate's `changes` with an empty prompt: type what to change, ctrl+enter sends, esc cancels.
          > flow: the flow's steps.
          ctrl+f: the search bar below the chat (the chat's messages, notes, shell, tool calls);
-         enter / ↑ the next older match, ↓ the next newer one, esc closes.
-         @name in it: only that agent's messages, the rest dims; tab: the next agent.
+         enter / ↑ the next older match, shift+enter the next newer one, esc closes.
+         ↓: the agent row below it, ←→ picks 1: only its messages, the rest hides; ↑: back.
          tool runs (▸): click opens / closes the calls (input + output); ctrl+. → o: all.
          thoughts (setting thoughts = hidden | folded | open): ∴ rows, a click opens 1, ctrl+. → t: all.
          ctrl+v pastes a clipboard image as [Image #n], a dropped image path too. pasted text over

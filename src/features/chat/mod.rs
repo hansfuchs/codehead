@@ -252,6 +252,58 @@ impl Drawn {
 
         Some((first, last))
     }
+
+    /// A copy with only the rows of the items KEEP takes: a hidden item keeps its index (0 rows),
+    /// so hits, folds and jumps by item stay valid. 0 `resume`: the full draw is the one to reuse.
+    pub(crate) fn only(&self, keep: impl Fn(usize) -> bool) -> Drawn {
+        let total = self.rows.len();
+        let mut new_row = vec![None; total];
+        let mut only = Drawn::default();
+
+        for item in 0..self.starts.len() {
+            let kept = self.item_rows(item, &keep);
+
+            only.starts.push(only.rows.len());
+            new_row[kept.clone()]
+                .iter_mut()
+                .zip(only.rows.len()..)
+                .for_each(|(at, row)| *at = Some(row));
+            only.rows.extend_from_slice(&self.rows[kept]);
+        }
+
+        let moved = |rows: &HashMap<usize, Hit>| {
+            rows.iter()
+                .filter_map(|(row, hit)| Some((new_row.get(*row).copied().flatten()?, *hit)))
+                .collect()
+        };
+
+        only.hits = moved(&self.hits);
+        only.bodies = moved(&self.bodies);
+
+        only.waves = self
+            .waves
+            .iter()
+            .filter_map(|wave| {
+                Some(Wave {
+                    row: new_row.get(wave.row).copied().flatten()?,
+                    ..wave.clone()
+                })
+            })
+            .collect();
+
+        only
+    }
+
+    /// The rows of ITEM, 0 if KEEP leaves it out.
+    fn item_rows(&self, item: usize, keep: &impl Fn(usize) -> bool) -> std::ops::Range<usize> {
+        let first = self.starts[item];
+
+        if !keep(item) {
+            return first..first;
+        }
+
+        first..self.starts.get(item + 1).copied().unwrap_or(self.rows.len())
+    }
 }
 
 /// Colors of the agents (name → color).

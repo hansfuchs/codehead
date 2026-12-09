@@ -33,6 +33,13 @@ fn typed(view: &mut View, text: &str) {
     }
 }
 
+/// The query row of the search bar: right above its agent row.
+fn bar_row(text: &[String]) -> Option<usize> {
+    text.iter()
+        .position(|line| line.starts_with("agent ") && line.contains(" all "))?
+        .checked_sub(1)
+}
+
 fn screen(view: &mut View) -> Vec<String> {
     let mut term = Terminal::new(TestBackend::new(100, 30)).unwrap();
 
@@ -63,10 +70,7 @@ fn ctrl_f_searches_the_chat_enter_cycles_esc_closes_the_draft_stays() {
     );
 
     let text = screen(&mut view);
-    let bar = text
-        .iter()
-        .position(|line| line.contains(" find "))
-        .unwrap_or_else(|| panic!("{text:#?}"));
+    let bar = bar_row(&text).unwrap_or_else(|| panic!("{text:#?}"));
 
     println!("--- chat search\n{}", text.join("\n"));
 
@@ -76,12 +80,6 @@ fn ctrl_f_searches_the_chat_enter_cycles_esc_closes_the_draft_stays() {
         text[bar]
     );
 
-    let status = text.iter().position(|line| line.contains("esc: live"));
-
-    assert!(
-        status.is_some_and(|status| bar < status),
-        "the bar right below the chat, above the prompt's rows: {text:#?}"
-    );
     assert!(
         text.iter().any(|line| line.contains("message 33: the needle")),
         "the newest match in view: {text:#?}"
@@ -102,9 +100,9 @@ fn ctrl_f_searches_the_chat_enter_cycles_esc_closes_the_draft_stays() {
         "the marker: {text:#?}"
     );
 
-    // ↓: newer again; wraps past the newest to the oldest
-    key(&mut view, KeyCode::Down, KeyModifiers::NONE);
-    key(&mut view, KeyCode::Down, KeyModifiers::NONE);
+    // shift+enter: newer again; wraps past the newest to the oldest
+    key(&mut view, KeyCode::Enter, KeyModifiers::SHIFT);
+    key(&mut view, KeyCode::Enter, KeyModifiers::SHIFT);
     let text = screen(&mut view);
 
     assert!(
@@ -121,7 +119,7 @@ fn ctrl_f_searches_the_chat_enter_cycles_esc_closes_the_draft_stays() {
 
     let text = screen(&mut view);
 
-    assert!(!text.iter().any(|line| line.contains(" find ")), "{text:#?}");
+    assert!(bar_row(&text).is_none(), "{text:#?}");
 
     typed(&mut view, "!");
 
@@ -175,4 +173,62 @@ fn ctrl_f_in_another_view_is_its_filter_not_the_chat_search() {
     key(&mut view, KeyCode::Char('f'), KeyModifiers::CONTROL);
 
     assert!(view.panes.files.typing() && !view.find.open);
+}
+
+#[test]
+fn the_bar_sits_right_below_the_chat_with_the_agent_row() {
+    let mut view = view("chatsearch-0004");
+
+    screen(&mut view);
+    key(&mut view, KeyCode::Char('f'), KeyModifiers::CONTROL);
+    let text = screen(&mut view);
+    let bar = bar_row(&text).unwrap_or_else(|| panic!("{text:#?}"));
+
+    assert!(
+        text[bar].starts_with("› ") && text[bar + 1].contains(" ada "),
+        "the agent row below the query: {}",
+        text[bar + 1]
+    );
+
+    let label = text.iter().position(|line| line.trim() == "prompt");
+
+    assert!(
+        label.is_some_and(|label| bar + 1 < label),
+        "the bar right below the chat, above the prompt's rows: {text:#?}"
+    );
+}
+
+#[test]
+fn a_picked_agent_hides_the_other_messages() {
+    let mut view = view("chatsearch-0005");
+
+    view.thread.push(&store::Event {
+        ts: 100,
+        agent: Some("zed".into()),
+        kind: store::Kind::Text {
+            text: "zed says hi".into(),
+        },
+    });
+    screen(&mut view);
+    key(&mut view, KeyCode::Char('f'), KeyModifiers::CONTROL);
+    key(&mut view, KeyCode::Down, KeyModifiers::NONE);
+
+    // all → ada → zed
+    key(&mut view, KeyCode::Right, KeyModifiers::NONE);
+    key(&mut view, KeyCode::Right, KeyModifiers::NONE);
+    let text = screen(&mut view);
+
+    assert!(text.iter().any(|line| line.contains("zed says hi")), "{text:#?}");
+    assert!(
+        !text.iter().any(|line| line.contains("filler text")),
+        "ada's messages hide: {text:#?}"
+    );
+
+    key(&mut view, KeyCode::Esc, KeyModifiers::NONE);
+    let text = screen(&mut view);
+
+    assert!(
+        text.iter().any(|line| line.contains("filler text")),
+        "esc: all back: {text:#?}"
+    );
 }
