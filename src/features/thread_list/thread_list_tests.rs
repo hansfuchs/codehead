@@ -218,7 +218,7 @@ fn the_status_row_stays_out_of_the_scroll() {
     let lines: Vec<&str> = text.lines().collect();
 
     assert!(
-        lines[4].contains("status") && lines[4].contains("open 30") && lines[4].contains('↓'),
+        lines[3].contains("status") && lines[3].contains("open 30") && lines[3].contains('↓'),
         "{text}"
     );
     assert!(!text.contains("t00"), "{text}");
@@ -435,9 +435,9 @@ fn cards_at_the_list_edges_show_in_part() {
     let lines: Vec<&str> = text.lines().collect();
 
     // 1 empty row inside the list's top and bottom
-    assert!(lines[5].trim().is_empty() && lines[30].trim().is_empty(), "{text}");
+    assert!(lines[4].trim().is_empty() && lines[30].trim().is_empty(), "{text}");
 
-    let list_rows = &lines[6..30];
+    let list_rows = &lines[5..30];
 
     let blank = |line: &&str| line.trim().is_empty();
 
@@ -449,7 +449,7 @@ fn cards_at_the_list_edges_show_in_part() {
         list.hit_regions
             .rows
             .iter()
-            .all(|(rect, _)| rect.y >= 6 && rect.bottom() <= 30)
+            .all(|(rect, _)| rect.y >= 5 && rect.bottom() <= 30)
     );
 }
 

@@ -103,22 +103,22 @@ fn a_wide_chat_view_has_the_sidebar_and_0_header() {
         "{rows:#?}"
     );
     assert!(
-        rows[threads + 5].contains("status") && rows[threads + 5].contains("0↑ · 4↓"),
+        rows[threads + 4].contains("status") && rows[threads + 4].contains("0↑ · 4↓"),
         "{rows:#?}"
     );
 
     // rows, not cards: 1 empty row between 2 threads, 0 rule, 0 side borders; 1 empty row below
     // the tabs; the titles in the column of the tab labels
     assert!(
-        rows[threads + 6].chars().take(60).all(|symbol| symbol == ' '),
+        rows[threads + 5].chars().take(60).all(|symbol| symbol == ' '),
         "{rows:#?}"
     );
     assert!(
-        rows[threads + 9].chars().take(60).all(|symbol| symbol == ' ') && !rows[threads + 7].contains('│'),
+        rows[threads + 8].chars().take(60).all(|symbol| symbol == ' ') && !rows[threads + 6].contains('│'),
         "{rows:#?}"
     );
     assert!(
-        rows[threads + 7].starts_with(" title 0") && rows[threads + 10].starts_with(" title 1"),
+        rows[threads + 6].starts_with(" title 0") && rows[threads + 9].starts_with(" title 1"),
         "{rows:#?}"
     );
     assert!(

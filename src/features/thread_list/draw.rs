@@ -44,7 +44,7 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
     state.hit_regions.rows.clear();
     state.hit_regions.act_rows.clear();
 
-    if area.height < 6 {
+    if area.height < 5 {
         return;
     }
 
@@ -59,7 +59,7 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
     draw_tab_rows(state, frame, row);
 
     // status tabs (active) / the archived note: a fixed row, out of the list's scroll
-    let status_row = row(4);
+    let status_row = row(3);
 
     if state.has_stats() {
         draw_status_tabs(frame, status_row, state);
@@ -76,8 +76,8 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
     }
 
     let mut list = Rect {
-        y: area.y + 5,
-        height: area.height.saturating_sub(5),
+        y: area.y + 4,
+        height: area.height.saturating_sub(4),
         ..area
     };
 
