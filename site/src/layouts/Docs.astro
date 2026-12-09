@@ -19,10 +19,14 @@ const next = i >= 0 && i < flat.length - 1 ? flat[i + 1] : undefined;
   <div class="docs">
     <header class="topbar">
       <a class="logo" href="/" aria-label="codehead home"><Wordmark /></a>
+      <button type="button" data-search-open>search</button>
       <button type="button" aria-controls="side" aria-expanded="false" data-menu>menu</button>
     </header>
     <aside class="side" id="side">
       <a class="logo" href="/" aria-label="codehead home"><Wordmark /></a>
+      <button type="button" class="search-open frame" data-search-open>
+        <span>Search docs…</span><kbd data-search-key>ctrl+k</kbd>
+      </button>
       <nav aria-label="docs">
         {
           nav.map((g) => (
@@ -79,6 +83,16 @@ const next = i >= 0 && i < flat.length - 1 ? flat[i + 1] : undefined;
       </article>
     </main>
   </div>
+  <dialog class="search" aria-label="Search docs" data-search>
+    <input type="search" placeholder="Search docs" aria-label="Search docs" autocomplete="off" spellcheck="false" />
+    <ul role="listbox" aria-label="results"></ul>
+    <p class="label">↑↓ move · enter open · esc close</p>
+  </dialog>
+  <script>
+    import { initSearch } from '../lib/search.ts';
+
+    initSearch();
+  </script>
   <script is:inline>
     const b = document.querySelector('[data-menu]');
     const side = document.getElementById('side');

@@ -938,3 +938,88 @@ em.serif {
   text-align: right;
 }
 
+/* docs search: the sidebar button, the dialog (ctrl+k / ⌘k) */
+.search-open {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  margin-top: 24px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  cursor: pointer;
+}
+/* the key as the docs write keys: a `code` chip */
+.search-open kbd {
+  padding: 0 4px;
+  border: 1px solid var(--line-faint);
+  font-family: var(--mono);
+}
+dialog.search {
+  width: min(640px, calc(100vw - 32px));
+  max-height: min(560px, calc(100vh - 96px));
+  margin: 72px auto auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--paper) var(--grain);
+  color: var(--ink);
+}
+dialog.search[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog.search::backdrop {
+  background: rgb(18 7 0 / 0.6);
+}
+dialog.search input {
+  padding: 14px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  outline: none;
+}
+dialog.search ul {
+  flex: 1;
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  list-style: none;
+}
+dialog.search li a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  text-decoration: none;
+}
+dialog.search li a[aria-selected='true'] {
+  background: var(--hover);
+}
+dialog.search li a .label {
+  color: var(--soft);
+}
+dialog.search mark {
+  background: var(--accent-fill, var(--hover));
+  color: var(--ink);
+}
+dialog.search .empty {
+  padding: 8px;
+  color: var(--soft);
+}
+dialog.search > .label {
+  margin: 0;
+  padding: 8px 16px;
+  border-top: 1px solid var(--line-faint);
+  color: var(--soft);
+}
+.topbar button[data-search-open] {
+  margin: 0 0 0 auto;
+}
