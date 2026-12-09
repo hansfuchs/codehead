@@ -11,7 +11,8 @@ lines each turn added.
 
 Every agent's system prompt carries code rules: read the code first, take the smallest change
 that does the whole task, reuse what the repo has, leave a test for new logic, name what it
-skipped. Setting `lean_code`, for new sessions:
+skipped. The rules are inspired by the [ponytail](https://github.com/dietrichgebert/ponytail)
+plugin. Setting `lean_code`, for new sessions:
 
 | Value | Rules |
 | --- | --- |
