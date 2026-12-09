@@ -286,3 +286,18 @@ fn an_agent_out_of_the_thread_sandbox_gets_0_sandbox_fact() {
         assert!(inside.contains("Sandbox (set by the owner"), "{inside}");
     }
 }
+
+#[test]
+fn paradev_terminal_vars_never_reach_a_harness() {
+    let names = [
+        "SUPERSET_TAB_ID",
+        "PARADEV_HOME_DIR",
+        "CODEHEAD_THREAD",
+        "PATH",
+        "MY_SUPERSET_X",
+    ];
+
+    let stripped: Vec<&str> = names.into_iter().filter(|name| paradev_var(name)).collect();
+
+    assert_eq!(stripped, ["SUPERSET_TAB_ID", "PARADEV_HOME_DIR"]);
+}

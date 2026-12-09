@@ -82,6 +82,14 @@ fn owner_env(command: &mut Command, spec: &Spec) {
     command.env_remove("GIT_NO_REPLACE_OBJECTS");
     command.env_remove("GIT_GRAFT_FILE");
 
+    // paradev's (ex Superset) global hooks and PATH wrappers act on these: re-route the login,
+    // resume the session in a 2nd process, block tools
+    for (name, _) in std::env::vars_os() {
+        if paradev_var(&name.to_string_lossy()) {
+            command.env_remove(name);
+        }
+    }
+
     // Claude Code runs Explore on the main model's tier unless forced: the cheap model reads
     if spec.agent.harness == "claude"
         && let Some(model) = crate::infra::config::harness_opt("claude", "subagent").filter(|model| !model.is_empty())
@@ -90,6 +98,11 @@ fn owner_env(command: &mut Command, spec: &Spec) {
             .env("CLAUDE_CODE_SUBAGENT_MODEL", model)
             .env("CLAUDE_CODE_SUBAGENT_MODEL_FORCE", "1");
     }
+}
+
+/// NAME is a var of a paradev terminal: its hooks and wrappers act only when one is set.
+pub(super) fn paradev_var(name: &str) -> bool {
+    name.starts_with("SUPERSET_") || name.starts_with("PARADEV_")
 }
 
 /// Spawn options of a harness process: its own process group (a kill reaches its children), in

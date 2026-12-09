@@ -229,15 +229,9 @@ pub(crate) fn of_thread(id: &str) -> Vec<u32> {
         .collect()
 }
 
-/// `of_thread` for every thread in 1 scan: thread ID → how many processes.
-pub(crate) fn per_thread() -> std::collections::HashMap<String, usize> {
-    let mut counts = std::collections::HashMap::new();
-
-    for (_, thread) in super::process_environ::values("CODEHEAD_THREAD") {
-        *counts.entry(thread).or_insert(0) += 1;
-    }
-
-    counts
+/// `of_thread` for every thread in 1 scan: thread ID → its processes and what they use.
+pub(crate) fn per_thread() -> std::collections::HashMap<String, super::process_usage::Usage> {
+    super::process_usage::of(&super::process_environ::values("CODEHEAD_THREAD"))
 }
 
 /// PIDS ended: SIGTERM, up to GRACE, then SIGKILL to the ones still there. How many there were.

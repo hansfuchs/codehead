@@ -22,6 +22,7 @@ pub(crate) mod open_files;
 pub(crate) mod portless;
 pub(crate) mod process;
 pub(crate) mod process_environ;
+pub(crate) mod process_usage;
 pub(crate) mod providers;
 pub(crate) mod pushlock;
 pub(crate) mod sandbox;

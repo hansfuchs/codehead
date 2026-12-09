@@ -37,6 +37,9 @@ pub(crate) struct Card {
     /// ends them. 0 while an agent runs (its own processes count there).
     #[serde(default)]
     pub leftover: usize,
+    /// What its processes use (agents, dev servers): CPU, RAM, ports.
+    #[serde(default)]
+    pub usage: crate::infra::process_usage::Usage,
     /// The owner's status, while it counts (`store::Mark::holds`): it wins over LAND.
     #[serde(default)]
     pub mark: Option<crate::engine::store::Mark>,
@@ -290,10 +293,11 @@ fn card_of(
     thread: crate::domain::threads::Thread,
     reads: Reads,
     unread: bool,
-    processes: &HashMap<String, usize>,
+    processes: &HashMap<String, crate::infra::process_usage::Usage>,
 ) -> Card {
     Card {
         leftover: leftover_of(&thread, processes),
+        usage: processes.get(&thread.id).cloned().unwrap_or_default(),
         mark: thread.mark.filter(|mark| mark.holds(reads.last)),
         repo: reads.repo,
         agents: crate::domain::thread_card::AgentActivity {
@@ -331,12 +335,15 @@ fn completion_of(id: &str) -> Completion {
 }
 
 /// THREAD's processes in PROCESSES (`process::per_thread`) while 0 agent of it runs.
-fn leftover_of(thread: &crate::domain::threads::Thread, processes: &HashMap<String, usize>) -> usize {
+fn leftover_of(
+    thread: &crate::domain::threads::Thread,
+    processes: &HashMap<String, crate::infra::process_usage::Usage>,
+) -> usize {
     if thread.live > 0 || thread.state == "archived" {
         return 0;
     }
 
-    processes.get(&thread.id).copied().unwrap_or(0)
+    processes.get(&thread.id).map_or(0, |usage| usage.processes)
 }
 
 /// The thread's worktree, else its dir (the 1st that exists).

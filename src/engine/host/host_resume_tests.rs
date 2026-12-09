@@ -1,3 +1,4 @@
+use super::resume::{CUT_NOTE, retry_allowed};
 use super::*;
 
 #[test]
@@ -21,4 +22,36 @@ fn the_resume_time_comes_from_the_reset_in_the_error() {
     assert_eq!(resume_at("usage limit reached", now, "codex"), now + 31 * 60_000);
 
     drop(env_lock);
+}
+
+#[test]
+fn a_cut_turn_resumes_once_fresh_never_after_its_own_retry() {
+    let prompt = |from: &str, text: &str| {
+        store::Event::new(
+            None,
+            Kind::Prompt {
+                from: from.into(),
+                to: vec!["ada".into()],
+                text: text.into(),
+            },
+        )
+    };
+
+    let start = || store::Event::new(Some("ada"), Kind::TurnStart);
+    let mut events = vec![prompt("owner", "fix the bug"), start()];
+    let now = crate::engine::now_ms();
+
+    let first = retry_allowed("ada", &events, now);
+    let stale = retry_allowed("ada", &events, now + 31 * 60_000);
+
+    events.extend([prompt("codehead", CUT_NOTE), start()]);
+    let second = retry_allowed("ada", &events, now);
+
+    events.extend([prompt("owner", "go on"), start()]);
+    let third = retry_allowed("ada", &events, now);
+
+    assert!(first);
+    assert!(!stale);
+    assert!(!second);
+    assert!(third);
 }

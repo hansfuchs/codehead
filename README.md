@@ -39,8 +39,8 @@ A release is built from each push to `main` that changes the app and passes CI.
 
 Harnesses: Claude Code (stream-json) is the one codehead is built with every day. Codex over
 `codex app-server`; OpenCode, Goose, Cursor, Pi, Oh My Pi, Devin, Grok Build, Kimi Code, Amp,
-Hermes Agent and OpenClaw over the Agent Client Protocol. These 12 are wired, not yet tested
-end to end.
+Hermes Agent, OpenClaw, Gemini CLI, Copilot CLI, Kiro, Droid, Mistral Vibe and Muse Code over
+the Agent Client Protocol. These 18 are wired, not yet tested end to end.
 
 **What it is not**: no agent fleet, no cloud, no account. 0 telemetry, nothing to sell,
 Apache-2.0.

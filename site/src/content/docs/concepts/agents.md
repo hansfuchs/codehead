@@ -11,7 +11,7 @@ harness field takes `harness[@account][/model]` (`claude/opus`, `claude@work/opu
 `opencode`).
 
 ```toml
-harness = "claude"        # claude · codex · opencode · goose · cursor · pi · omp · devin · grok · kimi · amp · hermes · openclaw
+harness = "claude"        # claude · codex · opencode · goose · cursor · pi · omp · devin · grok · kimi · amp · hermes · openclaw · gemini · copilot · kiro · droid · vibe · muse
 account = "work"          # optional: a subscription account, see below
 model = "opus"            # an alias or a full model id; unset: Claude Code's default
 effort = "high"           # low · medium · high · xhigh · max

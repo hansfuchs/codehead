@@ -23,7 +23,7 @@ pub(crate) struct Harness {
     pub state: &'static [&'static str],
 }
 
-pub(crate) const ALL: [Harness; 13] = [
+pub(crate) const ALL: [Harness; 19] = [
     Harness {
         name: "claude",
         label: "Claude Code",
@@ -133,6 +133,56 @@ pub(crate) const ALL: [Harness; 13] = [
         drive: Drive::Acp(&["openclaw", "acp"]),
         install: "https://docs.openclaw.ai/start/getting-started",
         state: &[".openclaw"],
+    },
+    // commands: the ACP registry (cdn.agentclientprotocol.com/registry), 0 tested live
+    Harness {
+        name: "gemini",
+        label: "Gemini CLI",
+        bin: "gemini",
+        drive: Drive::Acp(&["gemini", "--acp"]),
+        install: "npm i -g @google/gemini-cli",
+        state: &[".gemini"],
+    },
+    Harness {
+        name: "copilot",
+        label: "Copilot CLI",
+        bin: "copilot",
+        drive: Drive::Acp(&["copilot", "--acp"]),
+        install: "npm i -g @github/copilot",
+        state: &[".copilot"],
+    },
+    Harness {
+        name: "kiro",
+        label: "Kiro",
+        bin: "kiro-cli",
+        drive: Drive::Acp(&["kiro-cli", "acp"]),
+        install: "https://kiro.dev/cli",
+        state: &[".kiro", ".local/share/kiro-cli"],
+    },
+    Harness {
+        name: "droid",
+        label: "Droid",
+        bin: "droid",
+        drive: Drive::Acp(&["droid", "exec", "--output-format", "acp-daemon"]),
+        install: "curl -fsSL https://app.factory.ai/cli | sh",
+        state: &[".factory"],
+    },
+    Harness {
+        name: "vibe",
+        label: "Mistral Vibe",
+        bin: "vibe",
+        drive: Drive::Acp(&["vibe-acp"]),
+        install: "uv tool install mistral-vibe",
+        state: &[".vibe"],
+    },
+    Harness {
+        name: "muse",
+        label: "Muse Code",
+        bin: "muse",
+        // ACP behind a flag (the registry's entry sets it)
+        drive: Drive::Acp(&["env", "MUSE_EXPERIMENTAL_ACP=on", "muse", "acp"]),
+        install: "https://dev.meta.ai/docs/muse-code",
+        state: &[".config/muse"],
     },
 ];
 

@@ -26,6 +26,12 @@ in once, and keep it on your `PATH`. Claude Code runs as `claude -p` (stream-jso
 | Amp | `amp` | `amp-acp` | `npm i -g @sourcegraph/amp amp-acp` |
 | Hermes Agent | `hermes` | `hermes-acp` | [hermes-agent.nousresearch.com](https://hermes-agent.nousresearch.com) |
 | OpenClaw | `openclaw` | `openclaw acp` | [docs.openclaw.ai](https://docs.openclaw.ai/start/getting-started) |
+| Gemini CLI | `gemini` | `gemini --acp` | `npm i -g @google/gemini-cli` |
+| Copilot CLI | `copilot` | `copilot --acp` | `npm i -g @github/copilot` |
+| Kiro | `kiro` | `kiro-cli acp` | [kiro.dev/cli](https://kiro.dev/cli) |
+| Droid | `droid` | `droid exec --output-format acp-daemon` | `curl -fsSL https://app.factory.ai/cli \| sh` |
+| Mistral Vibe | `vibe` | `vibe-acp` | `uv tool install mistral-vibe` |
+| Muse Code | `muse` | `muse acp` (`MUSE_EXPERIMENTAL_ACP=on`) | [dev.meta.ai](https://dev.meta.ai/docs/muse-code) |
 
 Another command for a harness: `$CODEHEAD_ACP_<NAME>` (`CODEHEAD_ACP_PI="npx pi-acp"`), or
 `command` in the agent's file. The agent detail on the **agents** tab shows whether its harness

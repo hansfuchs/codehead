@@ -113,6 +113,7 @@ fn card_lines(card: &Card, look: Look<'_>, width: usize, tick: usize) -> Vec<Lin
     let mut status = card_status(card, tick);
 
     append_leftover(card, &mut status);
+    append_usage(card, &mut status);
 
     if look.age {
         append_age(card, width, &mut status);
@@ -259,6 +260,35 @@ fn append_leftover(card: &Card, status: &mut Vec<Span<'static>>) {
             format!(" · {} {noun} left", card.leftover),
             theme::fg(theme::pal().caution()),
         ));
+    }
+}
+
+/// `· 12% · 340 MB · :3000 :5173`: what the thread's processes use (`process_usage`).
+fn append_usage(card: &Card, status: &mut Vec<Span<'static>>) {
+    let usage = &card.usage;
+    if usage.processes == 0 || card.archived() {
+        return;
+    }
+
+    let mut parts: Vec<String> = usage.cpu.map(|cpu| format!("{cpu}%")).into_iter().collect();
+
+    if usage.rss_kib > 0 {
+        parts.push(format!("{} MB", usage.rss_kib / 1024));
+    }
+
+    if !usage.ports.is_empty() {
+        parts.push(
+            usage
+                .ports
+                .iter()
+                .map(|port| format!(":{port}"))
+                .collect::<Vec<_>>()
+                .join(" "),
+        );
+    }
+
+    for part in parts {
+        status.push(Span::styled(format!(" · {part}"), theme::muted()));
     }
 }
 

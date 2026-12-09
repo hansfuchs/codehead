@@ -5,7 +5,7 @@ description: A terminal UI for coding agents. Write the task, follow the agents,
 
 <!-- DRAFT 2026-11-28: copy by an agent, the owner rewrites it before a deploy -->
 
-codehead runs your coding agents (Claude Code, Codex, OpenCode and [10 more](/docs/requirements/#a-harness))
+codehead runs your coding agents (Claude Code, Codex, OpenCode and [16 more](/docs/requirements/#a-harness))
 in your terminal, runs your tests, linters and benchmarks against what they wrote, and sorts the
 diff so you read the risky part first. 1 task, its agents and everything they do: a **thread**.
 

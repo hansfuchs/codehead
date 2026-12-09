@@ -81,7 +81,7 @@ fn processes_of_a_thread_are_found_by_their_environment_and_end() {
         return;
     }
 
-    let counted = per_thread().get(&id).copied();
+    let counted = per_thread().get(&id).map(|usage| usage.processes);
     let ended = end_all(&found, Duration::from_secs(1));
     let status = mine.wait().unwrap();
 

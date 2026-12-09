@@ -47,14 +47,16 @@ impl Host {
         }
     }
 
-    /// Turns a crashed host left open (a `turn_start` with 0 `turn_end`): closed at start.
-    pub(crate) fn close_open_turns(&self) {
+    /// Turns a crashed host left open (a `turn_start` with 0 `turn_end`): closed at start, each
+    /// resumed once (`resume_cut`).
+    pub(crate) fn close_open_turns(&mut self) {
         let mut open: Vec<String> = Vec::new();
 
         collect_open_turns(&mut open, self);
 
         for agent in open {
             self.log(Some(&agent), session_ended());
+            self.resume_cut(&agent);
         }
     }
 }
@@ -179,6 +181,11 @@ fn finish_failed_session(agent: &str, err: &str, host: &mut Host) {
         host.log(Some(agent), Kind::Error { message });
 
         close_failed_turn(agent, host, &live);
+    }
+
+    // a crash mid-turn (the owner's stop removes the session first: 0 call here)
+    if live.busy && !live.interrupted {
+        host.resume_cut(agent);
     }
 }
 

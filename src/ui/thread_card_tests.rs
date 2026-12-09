@@ -157,7 +157,32 @@ fn a_card_names_the_processes_its_ended_agents_left() {
         leftover: 2,
         ..card("t", "open", 0)
     };
-    let mut buf = ratatui::buffer::Buffer::empty(ratatui::layout::Rect::new(0, 0, 50, CARD_H));
+
+    let text = drawn(&card, 50);
+
+    assert!(text.contains("◦ ended · 2 processes left"), "{text}");
+}
+
+/// CPU, RAM and listening ports of the thread's processes: muted, after the state.
+#[test]
+fn a_card_shows_what_its_processes_use() {
+    let card = Card {
+        usage: crate::infra::process_usage::Usage {
+            processes: 2,
+            rss_kib: 340 * 1024,
+            cpu: Some(12),
+            ports: vec![3000, 5173],
+        },
+        ..card("t", "open", 0)
+    };
+
+    let text = drawn(&card, 60);
+
+    assert!(text.contains("· 12% · 340 MB · :3000 :5173"), "{text}");
+}
+
+fn drawn(card: &Card, width: u16) -> String {
+    let mut buf = ratatui::buffer::Buffer::empty(ratatui::layout::Rect::new(0, 0, width, CARD_H));
     let area = buf.area;
     let look = Look {
         cursor: Cursor::Off,
@@ -168,13 +193,12 @@ fn a_card_names_the_processes_its_ended_agents_left() {
         inset: 2,
     };
 
-    draw_card(&mut buf, area, &card, look, 0);
-    let text: String = (0..CARD_H)
-        .flat_map(|y| (0..50).map(move |x| (x, y)))
-        .map(|cell| buf[cell].symbol().to_string())
-        .collect();
+    draw_card(&mut buf, area, card, look, 0);
 
-    assert!(text.contains("◦ ended · 2 processes left"), "{text}");
+    (0..CARD_H)
+        .flat_map(|y| (0..width).map(move |x| (x, y)))
+        .map(|cell| buf[cell].symbol().to_string())
+        .collect()
 }
 
 #[test]
