@@ -14,7 +14,7 @@ impl View {
         self.draw_prompt_status(frame, prompt.title);
         self.draw_header_cost(frame, prompt.header);
         self.draw_sidebar(frame);
-        let commands = self.draw_prompt(frame, prompt.input, prompt.bubble, prompt.search);
+        let commands = self.draw_prompt(frame, prompt.input, prompt.bubble, activity.search);
 
         self.checks_pane
             .draw(frame, prompt.checks, &self.thread.checks, activity.stream.y);

@@ -176,7 +176,7 @@ thread view: the thread's agents on top (sprite, model, working / idle / waits o
          ctrl+enter: a message to the waiting agent, the wait stays (the prompt's border says so).
          a gate's `changes` with an empty prompt: type what to change, ctrl+enter sends, esc cancels.
          > flow: the flow's steps.
-         ctrl+f: the search bar above the prompt (the chat's messages, notes, shell, tool calls);
+         ctrl+f: the search bar below the chat (the chat's messages, notes, shell, tool calls);
          enter / ↑ the next older match, ↓ the next newer one, esc closes.
          tool runs (▸): click opens / closes the calls (input + output); ctrl+. → o: all.
          thoughts (setting thoughts = hidden | folded | open): ∴ rows, a click opens 1, ctrl+. → t: all.

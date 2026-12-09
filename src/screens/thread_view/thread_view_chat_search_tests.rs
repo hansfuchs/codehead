@@ -75,6 +75,13 @@ fn ctrl_f_searches_the_chat_enter_cycles_esc_closes_the_draft_stays() {
         "{}",
         text[bar]
     );
+
+    let status = text.iter().position(|line| line.contains("esc: live"));
+
+    assert!(
+        status.is_some_and(|status| bar < status),
+        "the bar right below the chat, above the prompt's rows: {text:#?}"
+    );
     assert!(
         text.iter().any(|line| line.contains("message 33: the needle")),
         "the newest match in view: {text:#?}"

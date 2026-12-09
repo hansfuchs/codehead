@@ -9,7 +9,6 @@ pub(super) struct PromptLayout {
     /// The checks pane right of the bubble (0 width: off).
     pub(super) checks: Rect,
     pub(super) header: Rect,
-    pub(super) search: Rect,
     pub(super) title: Rect,
 }
 
@@ -45,21 +44,14 @@ impl PromptLayout {
         };
         let checks = checks_rect(bubble, side);
         let header_height = Self::header_height(view, area);
-        let search_height = u16::from(view.find.open && (view.panes.pane == Pane::Chat || view.layout.wide_split));
-        let search = Rect {
-            x: area.x + 1,
-            y: bubble_top.saturating_sub(search_height),
-            width: area.width.saturating_sub(2),
-            height: search_height,
-        };
         let header = Rect {
-            // 1 empty row (the header's last) above the prompt box or the search row
-            y: bubble_top.saturating_sub(header_height + search_height),
+            // 1 empty row (the header's last) above the prompt box
+            y: bubble_top.saturating_sub(header_height),
             height: header_height,
             ..area
         };
         let title = Rect {
-            y: if header_height > 0 { header.y } else { search.y }.saturating_sub(1),
+            y: if header_height > 0 { header.y } else { bubble_top }.saturating_sub(1),
             height: 1,
             ..area
         };
@@ -72,7 +64,6 @@ impl PromptLayout {
             bubble,
             checks,
             header,
-            search,
             title,
         }
     }
@@ -108,6 +99,18 @@ fn least_rows(view: &View, area: Rect) -> u16 {
     }
 }
 
+/// The chat search's row in AREA, right above row BOTTOM (0 rows: closed or 0 chat shown).
+fn search_rect(view: &View, area: Rect, bottom: u16) -> Rect {
+    let height = u16::from(view.find.open && (view.panes.pane == Pane::Chat || view.layout.wide_split));
+
+    Rect {
+        x: area.x + 1,
+        y: bottom.saturating_sub(height),
+        width: area.width.saturating_sub(2),
+        height,
+    }
+}
+
 /// The checks box right of BUBBLE (SIDE columns, 0: off): as high as the bubble, 1 column gap.
 fn checks_rect(bubble: Rect, side: u16) -> Rect {
     Rect {
@@ -125,6 +128,8 @@ pub(super) struct ActivityLayout {
     pub(super) subagents: Rect,
     pub(super) subthreads: Rect,
     pub(super) stream: Rect,
+    /// The chat search's row, right below the stream (0 rows: closed).
+    pub(super) search: Rect,
 }
 
 impl ActivityLayout {
@@ -173,8 +178,9 @@ impl ActivityLayout {
             height: subthread_height,
             ..area
         };
+        let search = search_rect(view, area, subthreads.y);
         let stream = Rect {
-            height: subthreads.y.saturating_sub(area.y),
+            height: search.y.saturating_sub(area.y),
             ..area
         };
 
@@ -186,6 +192,7 @@ impl ActivityLayout {
             subagents,
             subthreads,
             stream,
+            search,
         }
     }
 }
