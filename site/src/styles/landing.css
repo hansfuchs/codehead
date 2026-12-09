@@ -531,11 +531,18 @@ ascii-monolith .monolith-keys {
 .sec-head {
   margin-bottom: 44px;
 }
+/* every h2 on the page: the checks section's size */
+.sec-head h2,
+.pair h2,
+.closer h2 {
+  font-size: clamp(28px, 3.6vw, 46px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
 .sec-head h2 {
   max-width: 44ch;
   margin: 8px 0 0;
-  font-size: clamp(22px, 2.5vw, 30px);
-  line-height: 1.2;
 }
 
 /* the section's 1 sentence, under its heading */
@@ -769,8 +776,6 @@ ascii-monolith .monolith-keys {
 }
 .pair h2 {
   margin: 4px 0 12px;
-  font-size: 22px;
-  line-height: 1.25;
 }
 .pair-text > p:not(.status):not(.hints) {
   color: var(--soft);
@@ -794,10 +799,6 @@ ascii-monolith .monolith-keys {
   position: sticky;
   /* under the sticky header */
   top: 104px;
-}
-.faq .sec-head h2 {
-  font-size: clamp(30px, 4.2vw, 52px);
-  line-height: 1.02;
 }
 .faq .sec-head .hints {
   margin-top: 24px;
@@ -874,11 +875,8 @@ ascii-monolith .monolith-keys {
   background: var(--paper) var(--grain);
   mask-image: radial-gradient(circle closest-side, #000 calc(100% - 64px), transparent);
 }
-/* the hero heading's size */
 .closer h2 {
   margin: 16px 0 0;
-  font-size: clamp(30px, 4.2vw, 52px);
-  line-height: 1.02;
 }
 /* "not your codebase": 1 line, never broken */
 .closer h2 .serif {
@@ -1114,9 +1112,6 @@ ascii-monolith .monolith-keys {
 }
 .sec-head h2.duo {
   max-width: 34ch;
-  font-size: clamp(28px, 3.6vw, 46px);
-  letter-spacing: -0.02em;
-  text-wrap: balance;
 }
 .vs-head .sub {
   max-width: 72ch;
