@@ -102,10 +102,8 @@ fn cells(view: &mut View) -> Vec<Vec<String>> {
         .collect()
 }
 
-/// The sidebar's thread actions: right of the sidebar, beside the card; a click off them closes
-/// them.
-#[test]
-fn a_right_click_on_a_sidebar_thread_opens_its_actions_right_of_the_sidebar() {
+/// A view of thread 1 of 3, the 3 cards in its sidebar.
+fn sidebar_view() -> View {
     let (tx, _rx) = crate::infra::bus::channel();
     let mut view = View::new("ctxclick-0001", Path::new("/"), "thread c", tx);
 
@@ -130,17 +128,21 @@ fn a_right_click_on_a_sidebar_thread_opens_its_actions_right_of_the_sidebar() {
         None,
         cards,
     ));
+
+    view
+}
+
+/// The sidebar's thread actions: right of the sidebar, beside the card; a click off them closes
+/// them.
+#[test]
+fn a_right_click_on_a_sidebar_thread_opens_its_actions_right_of_the_sidebar() {
+    let mut view = sidebar_view();
     let before = cells(&mut view);
 
     let card = before
         .iter()
         .position(|row| row.concat().contains("title 2"))
-        .unwrap_or_else(|| {
-            panic!(
-                "0 card: {:#?}",
-                before.iter().map(|row| row.concat()).collect::<Vec<_>>()
-            )
-        });
+        .expect("the card of title 2");
 
     let edge = view.sidebar.list_rect().right();
 
@@ -171,6 +173,13 @@ fn a_right_click_on_a_sidebar_thread_opens_its_actions_right_of_the_sidebar() {
         !view.sidebar.list.as_ref().unwrap().modal(),
         "a click off them closes them"
     );
+
+    // ctrl+. while the list has the keys: its actions, never the view's menu
+    view.sidebar.keys = true;
+    view.key(KeyEvent::new(KeyCode::Char('.'), KeyModifiers::CONTROL));
+
+    assert!(view.ctx.is_none(), "0 menu of the view");
+    assert!(view.sidebar.list.as_ref().unwrap().modal(), "ctrl+. opens the actions");
 }
 
 /// An open `@` dropdown of the prompt: a click in the chat closes it, as esc.

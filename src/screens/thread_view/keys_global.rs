@@ -47,7 +47,8 @@ impl View {
             return Some(self.ctx_out(&out));
         }
 
-        if crate::ui::context_menu::is_key(&key) {
+        // the thread list has its own actions dropdown (right of the sidebar): ctrl+. goes there
+        if crate::ui::context_menu::is_key(&key) && !self.sidebar.keys {
             self.open_ctx();
             return Some(false);
         }
