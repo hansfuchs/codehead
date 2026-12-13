@@ -248,8 +248,10 @@ pub(crate) fn shim_main() -> ! {
 
     let (globals, sub) = split_args(&args);
 
-    // in the sandbox: the calls that need the owner's keys run in the host
-    if crate::infra::shim_forward::forwarded("git", sub.as_deref()) {
+    // in the sandbox: the calls that need the owner's keys run in the host, a config read here
+    if crate::infra::shim_forward::forwarded("git", sub.as_deref())
+        && !crate::infra::shim_reads::local_read(&args[globals.len()..])
+    {
         crate::infra::shim_forward::git_call(&git, &args, &globals);
     }
 

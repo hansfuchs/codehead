@@ -27,6 +27,7 @@ pub(crate) mod providers;
 pub(crate) mod pushlock;
 pub(crate) mod sandbox;
 pub(crate) mod shim_forward;
+pub(crate) mod shim_reads;
 pub(crate) mod shim_writes;
 pub(crate) mod skills;
 pub(crate) mod spawn;
