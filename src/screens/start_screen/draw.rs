@@ -1,6 +1,6 @@
 use super::{
-    App, Constraint, Field, Frame, Layout, Outcome, Paragraph, Rect, Regions, Screen, Style, Tab, draw_agent_filter,
-    draw_note_filter, draw_preview, draw_preview_selection, theme, worktree_of,
+    App, Constraint, Field, Frame, Layout, Modal, Outcome, Paragraph, Rect, Regions, Screen, Style, Tab,
+    draw_agent_filter, draw_note_filter, draw_preview, draw_preview_selection, theme, worktree_of,
 };
 
 impl App {
@@ -24,7 +24,10 @@ impl App {
 
         self.draw_header(frame, header);
 
+        let agent_screen = matches!(self.overlays.modal, Some(Modal::Agent(_)));
+
         match self.compose.screen {
+            _ if agent_screen => self.draw_agent_screen(frame, body),
             Screen::Pick => self.draw_pick(frame, body),
             Screen::Compose => self.draw_compose(frame, body),
         }
@@ -56,7 +59,7 @@ impl App {
             self.compose.shortcuts.hide();
         }
 
-        if self.compose.screen == Screen::Compose {
+        if self.compose.screen == Screen::Compose && !agent_screen {
             draw_anchor(self, frame, area, body);
         }
 

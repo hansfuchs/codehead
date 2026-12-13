@@ -55,6 +55,16 @@ impl App {
             return &[];
         }
 
+        if matches!(self.overlays.modal, Some(Modal::Agent(_))) {
+            return &[
+                ("↑↓", "field"),
+                ("←→", "choice"),
+                ("enter", "pick"),
+                ("ctrl+s", "save"),
+                ("esc", "cancel"),
+            ];
+        }
+
         if self.tabs_focus {
             return &[("←→", "tab"), ("↓", "content"), ("esc esc", "quit")];
         }
@@ -191,10 +201,8 @@ impl App {
             } => {
                 self.preview.regions.buttons = confirm_buttons(frame, area, title, question, *yes);
             }
-            Modal::Agent(_) => {
-                self.draw_agent_form(frame, area);
-                self.draw_form_pick(frame, area);
-            }
+            // the agent screen: drawn in the body, its dropdown here over every row
+            Modal::Agent(_) => self.draw_form_pick(frame, area),
             Modal::Info { title, lines, scroll } => {
                 let width = lines.iter().map(ratatui::prelude::Line::width).max().unwrap_or(20) as u16 + 6;
                 let height = lines.len() as u16 + 4;

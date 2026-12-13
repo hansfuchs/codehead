@@ -528,3 +528,36 @@ fn agent_form_arrows_leave_text_boxes() {
 
     assert_eq!(field(&app), F_BUTTONS, "empty system prompt: 1 row, ↓ leaves");
 }
+
+#[test]
+fn new_agent_is_a_screen_with_the_live_profile_sidebar() {
+    let mut app = test_app();
+
+    app.run(Act::NewAgent);
+
+    for letter in "nova".chars() {
+        key(&mut app, KeyCode::Char(letter), KeyModifiers::NONE);
+    }
+
+    let wide = dump(&mut app, 160, 44);
+    let narrow = dump(&mut app, 100, 44);
+
+    println!("--- agent screen\n{wide}");
+    let rows: Vec<&str> = wide.lines().collect();
+    let side = |row: &str| row.chars().skip(95).collect::<String>();
+
+    assert!(rows[2].contains("new agent"), "the title on the body's 1st row");
+    assert!(
+        rows.iter().any(|row| side(row).contains("nova")),
+        "the sidebar: the typed name"
+    );
+    assert!(
+        rows.iter().any(|row| side(row).contains("harness  claude")),
+        "the sidebar: the profile"
+    );
+    assert!(wide.contains("ctrl+s save"), "the footer: the form's keys");
+    assert!(
+        narrow.contains("new agent") && !narrow.contains("harness  claude"),
+        "narrow: 0 sidebar"
+    );
+}

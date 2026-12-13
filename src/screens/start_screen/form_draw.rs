@@ -1,11 +1,33 @@
+use super::screen_layout::split_side_by_side;
 use super::{
-    App, Constraint, F_BUTTONS, F_COLOR, F_EFFORT, F_HARNESS, F_MCP, F_MODE, F_MODEL, F_NAME, F_PROMPT, F_SET,
-    F_SPRITE, F_VOICE, Frame, Layout, Line, Modal, Modifier, Paragraph, Rect, Span, Style, UnicodeWidthStr, agents,
-    sprites, theme,
+    Agent, App, Constraint, F_BUTTONS, F_COLOR, F_EFFORT, F_HARNESS, F_MCP, F_MODE, F_MODEL, F_NAME, F_PROMPT, F_SET,
+    F_SPRITE, F_VOICE, Frame, Layout, Line, Modal, Modifier, Paragraph, Rect, Span, Style, THIN, UnicodeWidthStr, Wrap,
+    agents, sprites, theme,
 };
 
 impl App {
-    pub(super) fn draw_agent_form(&mut self, frame: &mut Frame, area: Rect) {
+    /// The new / edit agent screen in the body: the form left, the agent's profile right (the
+    /// agents tab's sidebar, live from the form). Narrow: the form alone.
+    pub(super) fn draw_agent_screen(&mut self, frame: &mut Frame, body: Rect) {
+        let Some(Modal::Agent(form)) = &self.overlays.modal else {
+            return;
+        };
+
+        let agent = form.agent(&self.agent_list.styles, self.agent_list.global_style.as_deref());
+
+        let form_area = if body.width < THIN {
+            body
+        } else {
+            let (form_area, side, _) = split_side_by_side(body, true);
+
+            draw_profile_sidebar(self, frame, side, &agent);
+            form_area
+        };
+
+        self.draw_agent_form(frame, form_area);
+    }
+
+    fn draw_agent_form(&mut self, frame: &mut Frame, area: Rect) {
         let global = self.agent_list.global_style.as_deref();
 
         let Some(Modal::Agent(form)) = &mut self.overlays.modal else {
@@ -13,7 +35,10 @@ impl App {
         };
 
         let title = if form.edit.is_some() { "edit agent" } else { "new agent" };
-        let inner = Self::frame(frame, area, title, 90, area.height.saturating_sub(2).min(42));
+        let [head, _, inner] =
+            Layout::vertical([Constraint::Length(1), Constraint::Length(1), Constraint::Max(40)]).areas(area);
+
+        frame.render_widget(Paragraph::new(Line::styled(title, theme::accent_bold())), head);
 
         // 0-6 single-line fields, 7 note, 8 MCP servers, 10 sprite set, 11 sprite, 13-14 voice,
         // 16-17 system prompt, 19 error, 20 buttons
@@ -68,6 +93,20 @@ impl App {
             draw_avatar_picker(frame, inner, form);
         }
     }
+}
+
+/// The agents tab's profile pane: a solid pane, the profile 1 row and 1 column in.
+fn draw_profile_sidebar(app: &mut App, frame: &mut Frame<'_>, side: Rect, agent: &Agent) {
+    let lines = app.agent_preview(agent);
+    let inner = Rect {
+        x: side.x + 1,
+        y: side.y + 1,
+        width: side.width.saturating_sub(1),
+        height: side.height.saturating_sub(1),
+    };
+
+    frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), inner);
+    theme::fill(frame.buffer_mut(), side, theme::section());
 }
 
 fn draw_avatar_picker(frame: &mut Frame<'_>, inner: Rect, form: &mut Box<super::AgentForm>) {

@@ -1,4 +1,4 @@
-//! Screens: new (compose, the start) | threads | agents; notes = sub-screen of task. Modals: F2 menu, y/n confirm, info.
+//! Screens: new (compose, the start) | threads | agents | agent form (new / edit); notes = sub-screen of task. Modals: F2 menu, y/n confirm, info.
 
 pub(crate) mod start;
 

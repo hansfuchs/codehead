@@ -299,6 +299,24 @@ impl AgentForm {
         }
     }
 
+    /// The agent as the form holds it: the profile sidebar shows it live.
+    pub(super) fn agent(&self, styles: &[OutStyle], global: Option<&str>) -> Agent {
+        let spec = self.spec(styles, global);
+        let choice = agents::split_harness(&spec.harness);
+        let saved = self.edit.clone().unwrap_or_default();
+
+        Agent {
+            name: spec.name,
+            harness: choice.harness,
+            account: choice.account,
+            model: choice.model,
+            color: spec.color,
+            mode: spec.mode,
+            prompt: Some(spec.prompt),
+            ..saved
+        }
+    }
+
     /// What the base style does for this harness.
     pub(super) fn style_note(&self, global: Option<&str>) -> String {
         let claude = self.harness_name() == "claude";
