@@ -17,6 +17,8 @@ const MESSAGE_MAX: u64 = 1024 * 1024;
 /// Commit the staged files of DIR with MESSAGE, the hooks sandboxed. Sandbox off: a plain
 /// `git commit` (its hooks as the owner set them up). On but 0 OS sandbox here: refused.
 pub(crate) fn commit(dir: &Path, message: &str) -> Result<String, String> {
+    conflict_markers(dir)?;
+
     match crate::engine::sandbox::for_hooks(dir) {
         Ok(None) => super::git_in(dir, &["commit", "-q", "-F", "-"], message).map(|_| String::new()),
         Ok(Some((backend, policy))) => {
@@ -30,6 +32,30 @@ pub(crate) fn commit(dir: &Path, message: &str) -> Result<String, String> {
             "0 OS sandbox for the repo's commit hooks ({why}): commit in a terminal, or sandbox = \"off\""
         )),
     }
+}
+
+/// Err: the staged files of DIR hold conflict markers. `git add -A` stages a file an agent's
+/// `git apply -3` left unmerged, and `git commit` refuses unmerged entries only, never markers.
+fn conflict_markers(dir: &Path) -> Result<(), String> {
+    // exit 2 on any finding (whitespace too): stdout holds them
+    let finished = crate::infra::git::finished(dir, &["diff", "--cached", "--check"], &[], None, GIT_MAX)?;
+    let stdout = String::from_utf8_lossy(&finished.stdout);
+    let mut paths: Vec<&str> = stdout
+        .lines()
+        .filter_map(|line| line.strip_suffix(": leftover conflict marker")?.rsplit_once(':'))
+        .map(|(path, _)| path)
+        .collect();
+
+    paths.dedup();
+
+    if paths.is_empty() {
+        return Ok(());
+    }
+
+    Err(format!(
+        "staged conflict markers in: {}. Resolve them, or set conflict-marker-size in .gitattributes",
+        paths.join(", ")
+    ))
 }
 
 /// The commit of MESSAGE in DIR: each hook through WRAP (`git` in the sandbox), the commit with

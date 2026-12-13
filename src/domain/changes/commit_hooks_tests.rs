@@ -113,3 +113,37 @@ fn a_message_swapped_for_a_link_is_never_committed() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A file `git apply -3` left with markers, then staged: the commit names it.
+#[test]
+fn a_staged_conflict_marker_stops_the_commit() {
+    let dir = repo("commit-markers");
+
+    crate::infra::fixture::sh(
+        &dir,
+        "git commit -qm init && printf 'a\\n<<<<<<< ours\\nb\\n=======\\nc\\n>>>>>>> theirs\\n' > a && echo d > d && git add a d",
+    );
+
+    let refused = conflict_markers(&dir);
+
+    assert_eq!(
+        refused,
+        Err("staged conflict markers in: a. Resolve them, or set conflict-marker-size in .gitattributes".into())
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A staged change with 0 markers (a trailing space too) passes.
+#[test]
+fn a_clean_staged_change_passes_the_marker_check() {
+    let dir = repo("commit-markers-clean");
+
+    crate::infra::fixture::sh(&dir, "git commit -qm init && echo 'b ' >> a && git add a");
+
+    let passed = conflict_markers(&dir);
+
+    assert_eq!(passed, Ok(()));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
