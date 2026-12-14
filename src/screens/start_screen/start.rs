@@ -95,6 +95,8 @@ pub(crate) struct Start<'a> {
     pub access: &'a crate::domain::sandbox_access::Access,
     /// The owner's device (None: the settings' tier).
     pub device: Option<&'a crate::infra::sandbox::Tier>,
+    /// The space of the thread: the repo's, resolved by the form (None: 0 space).
+    pub space: Option<&'a str>,
 }
 
 /// Start thread S along PLAN: the branch switch (if any), thread.json, its host (HOST: starts the
@@ -114,6 +116,7 @@ pub(crate) fn launch(
 
     thread.owner_choices.title_set = start.title_set;
     thread.access = start.access.clone();
+    thread.space = start.space.map(str::to_string);
 
     // a thread on main in an existing checkout: the host pulls main (ff only) before the 1st turn,
     // the view opens at once; a failed pull: the agents get a note on it

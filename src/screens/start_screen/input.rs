@@ -15,6 +15,11 @@ impl App {
             return done;
         }
 
+        // the new space form of the task (`+ new space`): every key
+        if self.space_form_key(key) {
+            return;
+        }
+
         // the task's files tab: its keys (esc: back to the task)
         if self.compose_files_key(key) {
             return;
@@ -222,11 +227,9 @@ fn key_prompt_controls(app: &mut App, key: KeyEvent) -> bool {
         harnesses.dedup();
         app.compose.command.harnesses = harnesses;
         app.compose.command.issues = app.cfg.repo.as_deref().is_some_and(crate::infra::trackers::configured);
+        let reach = app.mention_agents();
 
-        if app
-            .compose
-            .mention
-            .key(key, &mut app.compose.prompt, &app.agent_list.agents)
+        if app.compose.mention.key(key, &mut app.compose.prompt, &reach)
             || app.compose.command.key(key, &mut app.compose.prompt)
             || app.compose.shortcuts.key(key, &mut app.compose.prompt)
             || app.compose.paths.key(key, &mut app.compose.prompt)

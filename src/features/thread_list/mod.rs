@@ -69,11 +69,12 @@ pub(crate) enum Keys {
     Away,
 }
 
-/// Where the keys go: the repo tabs, the view tabs, the status tabs, the list.
+/// Where the keys go: the repo tabs, the view tabs, the space row, the status tabs, the list.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Focus {
     Repos,
     Views,
+    Space,
     Status,
     List,
 }
@@ -246,6 +247,8 @@ pub(crate) struct ThreadList {
     /// Where the cards' text starts.
     pub cards_at: CardsAt,
     pub cards: Vec<Card>,
+    /// The spaces: the row `space` (1+), the cards' marks (tests: the ones the test sets).
+    pub spaces: Vec<crate::domain::spaces::Space>,
     /// The thread in view (the menu over a thread): its repo tab first, `here` on its card.
     here: Option<String>,
     /// The repo of the start screen (its tab first; None: `all` first).
@@ -316,6 +319,11 @@ impl ThreadList {
             mode,
             cards_at: CardsAt::Indented,
             cards,
+            spaces: if machine {
+                crate::domain::spaces::all()
+            } else {
+                Vec::new()
+            },
             here,
             home_repo,
             filter,
@@ -406,6 +414,8 @@ mod tabs;
 mod chains;
 
 mod selection;
+
+mod space_row;
 
 mod actions;
 

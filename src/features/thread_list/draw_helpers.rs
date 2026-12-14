@@ -50,6 +50,7 @@ impl ThreadList {
         let screen_y = list.y + ys[pos] + first_row - offset;
 
         copy_card_rows(&mut buf, frame.buffer_mut(), first_row..end_row, screen_y, true);
+        let under = buf[(rect.x, first_row)].bg;
 
         thread_card::draw_card(
             &mut buf,
@@ -66,6 +67,15 @@ impl ThreadList {
             },
             context.tick,
         );
+
+        if let Some(color) = card
+            .space
+            .as_deref()
+            .and_then(|id| crate::ui::space_filter::color_of(context.spaces, id))
+        {
+            thread_card::space_bar(&mut buf, rect, under, color);
+        }
+
         super::chains::draw_place(&mut buf, rect, place, !tags.is_empty());
 
         copy_card_rows(&mut buf, frame.buffer_mut(), first_row..end_row, screen_y, false);
@@ -215,6 +225,7 @@ struct CardRow<'cards, 'here, 'selected, 'rows> {
     focused: bool,
     pos: usize,
     cards: &'cards [crate::ui::thread_card::Card],
+    spaces: &'cards [crate::domain::spaces::Space],
     offset: u16,
     cursor: usize,
     here: Option<&'here str>,
@@ -299,6 +310,7 @@ fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect,
                 focused,
                 pos,
                 cards: &state.cards,
+                spaces: &state.spaces,
                 offset: state.offset,
                 cursor: state.cursor,
                 here: state.here.as_deref(),

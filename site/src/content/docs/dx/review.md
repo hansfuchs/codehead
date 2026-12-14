@@ -39,7 +39,7 @@ comment has an id (`c3`), an author and a state (open, resolved).
 
 ## The reviewer
 
-`ctrl+.` → `V` sends the diff to a reviewer (setting `review`, default: the default agent's harness, see
+`ctrl+.` → `V` sends the diff to a reviewer (setting `review`, default: the 1st installed harness, see
 [models](/docs/concepts/models/)): read-only tools in the worktree, findings back as structured
 output. Each finding shows under its line
 (`⚠ severity · title`). `c` takes a finding into your comment batch, `d d` dismisses it.

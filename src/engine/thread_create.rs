@@ -54,10 +54,34 @@ pub(crate) fn draft(thread: &Thread, agent: &str, args: &Value, known: &[String]
     })
 }
 
-/// `thread_create` of AGENT on THREAD: the draft saved, the reply for the agent.
+/// Spaces exist and THREAD's repo is in 0 of SPACES: refused, a repo in 0 space reaches both
+/// sides. 0 spaces: Ok.
+pub(crate) fn in_a_space(thread: &Thread, spaces: &[crate::domain::spaces::Space]) -> Result<(), String> {
+    let repo = crate::domain::threads::repo_of_thread_store(thread).unwrap_or_else(|| thread.work_dir());
+    if spaces.is_empty() || crate::domain::spaces::of_dir(spaces, &repo).is_some() {
+        return Ok(());
+    }
+
+    let name = repo
+        .file_name()
+        .map_or_default(|name| name.to_string_lossy().into_owned());
+
+    Err(format!(
+        "thread_create refused: {name} is in 0 space: owner adds it in settings › spaces"
+    ))
+}
+
+/// `thread_create` of AGENT on THREAD: the draft saved, the reply for the agent. Its agents:
+/// those the thread's space reaches.
 pub(crate) fn create(thread: &str, agent: &str, args: &Value) -> Result<String, String> {
     let loaded = super::store::load(thread).ok_or("0 thread")?;
-    let known: Vec<String> = super::roster::active().into_iter().map(|member| member.name).collect();
+
+    in_a_space(&loaded, &crate::domain::spaces::all())?;
+
+    let known: Vec<String> = crate::engine::accounts::reachable(loaded.space.as_deref())
+        .into_iter()
+        .map(|member| member.name)
+        .collect();
     let draft = draft(&loaded, agent, args, &known)?;
 
     drafts::save(&drafts::dir(), &draft)?;

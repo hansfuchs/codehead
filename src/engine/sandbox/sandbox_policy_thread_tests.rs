@@ -30,6 +30,7 @@ fn an_agent_the_owner_let_out_of_the_thread_sandbox_spawns_without_it() {
         system: "",
         exe: Path::new("/0"),
         extra: &[],
+        space: None,
     };
     let harness = crate::engine::harnesses::get("opencode").unwrap();
 

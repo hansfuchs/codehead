@@ -59,6 +59,24 @@ Rules on every screen:
 | `ctrl+f` | settings → mcp servers, notes, threads, agents, flows: filter; settings → codehead: go to a field by its name (the focus moves as you type, `enter` stays, `esc` back). From 150 columns a field's help sits right of it |
 | `n` · `R` · `d d` | settings → shortcuts: new · rename · delete; `enter` edits the text, `ctrl+s` saves |
 
+## Spaces
+
+With 1 [space](/docs/concepts/spaces/) or more:
+
+| Key | Action |
+| --- | --- |
+| `←` `→` on the row `space` | threads, agents and merge tabs, `ctrl+p`, the thread sidebar: the space filter (all, each space; the agents tab: `any space` too). 1 pick per session, the same on every tab |
+| `↑` from the 1st card | the status row, then the row `space`, then the tabs: the same order on every tab (a row that is not there is skipped). `↓` goes back down |
+| `←` `→` on the row `space` of the new tab | a repo in 0 space: pick its space; `enter` on `+ new space`: the new space form |
+| `←` `→` on the agent form's rows `space`, `subscription` | the agent's space (each space, `any space`) and its subscription there |
+| `↑` `↓`, `enter`, `d d` | settings › spaces rail: a space, open it, delete it (refused while threads use it) |
+| `↑` `↓` | a space's page: the rows; each row's hint bar names its keys |
+| `enter` | a space's page: edit the row (an input), add a folder, `+ Claude Code` / `+ Codex`: sign in; the form: `save`, `cancel` |
+| `←` `→`, `enter` | the row color: the next color |
+| `d d` | a folder or a subscription: out of the space (the account stays signed in) |
+| `r` | a subscription: renew its sign-in |
+| `esc` | a space's page: back to the rail; the form: cancel (its sign-ins dropped, 0 file) |
+
 ## Thread view
 
 | Key | Action |
@@ -98,7 +116,7 @@ Rules on every screen:
 
 ## Changes view
 
-The classifier agent (setting `classify`; empty: the default agent, with its harness on its side model;
+The classifier (setting `classify`; empty: the 1st installed harness on its side model;
 Claude Code or Codex) sorts the files into levels: critical (security, money, important
 business logic), high, medium, low. The same call groups the files that do 1 thing, in reading
 order, with a title + why per group and a why per file. It runs in the background (`classifying…`),
@@ -240,10 +258,13 @@ Filter lines over the list, each with 1 pick:
 | Line | Choices |
 | --- | --- |
 | provider | all, GitHub, GitLab (only with both CLIs logged in) |
-| space | personal (the own account), each org with PRs (the latest activity first), other (repos of others), all |
+| owner | personal (the own account), each org with PRs (the latest activity first), other (repos of others), all |
 | scope | mine, assigned to me, review requested, involves me, all |
 | state | open (drafts too), merged, closed, all |
-| repo | all, the repos of the picked space, each with its PR count |
+| repo | all, the repos of the picked owner, each with its PR count |
+
+With codehead [spaces](/docs/concepts/spaces/), a row `space` stands above these lines: a PR
+belongs to the space that lists its GitHub owner; `↑` from the 1st line reaches it, `↓` goes back.
 | author | all, the authors of the PRs the lines above keep |
 | updated | 2 date fields, `from` and `to`: the PRs with their last activity in that window of days (both days count, local time); `any`: 0 limit on that side |
 
@@ -252,7 +273,7 @@ review waits), time since the last activity, the PR's thread. The picks stay for
 An org with SAML SSO needs its own grant for `gh` (`gh auth refresh`): the head of the list names
 such orgs.
 
-A thread's merge view has the same list with the thread's PRs only: every space and state, the
+A thread's merge view has the same list with the thread's PRs only: every owner and state, the
 owner as the author (0 own PR: every author), 0 scope line, a filter line only with 2 choices or
 more. Its picks never go to the disk.
 

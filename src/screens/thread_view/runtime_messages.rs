@@ -35,6 +35,13 @@ impl Runtime {
     }
 
     fn command_done(&mut self, command: &str, result: Result<Value, String>) {
+        // a spawn refused for 0 subscription in the thread's space: the chat asks for 1
+        if let Err(error) = &result
+            && matches!(command, "send" | "join" | "replace")
+        {
+            self.view.ask_subscription(error, &crate::domain::spaces::accounts());
+        }
+
         match (command, result) {
             ("send", Err(error)) => self.send_failed(&error),
             ("answer", Err(error)) => {

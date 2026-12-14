@@ -93,7 +93,9 @@ fn sandbox_fact(access: &crate::domain::sandbox_access::Access) -> String {
 }
 
 fn append_project_context(agent: &Agent, thread: &crate::engine::store::Thread, mut text: String) -> String {
-    if let Some(home) = crate::infra::config::home_repo() {
+    let space = crate::domain::spaces::find(thread.space.as_deref()).ok().flatten();
+
+    if let Some(home) = crate::domain::spaces::home_repo(space.as_ref()) {
         text.push_str(&home_block(&home));
     }
 

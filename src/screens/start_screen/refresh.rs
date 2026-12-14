@@ -132,13 +132,16 @@ impl App {
     }
 
     pub(super) fn refresh_agents(&mut self) {
-        self.agent_list.agent_reads.request((), || {
+        let dir = self.cfg.spaces.clone();
+
+        self.agent_list.agent_reads.request((), move || {
             let rows = agents::load();
             let effort = agents::effort_name();
             let usage = agents::usage();
+            let spaces = dir.as_deref().map(crate::domain::spaces::all_in);
 
             background::save("usage", &usage);
-            (rows, effort, usage)
+            (rows, effort, usage, spaces)
         });
     }
 
@@ -340,8 +343,14 @@ fn poll_agent_jobs(app: &mut App, dirty: &mut bool) {
         app.job_done(job);
     }
 
-    for ((), (rows, effort, usage)) in app.agent_list.agent_reads.poll() {
+    for ((), (rows, effort, usage, spaces)) in app.agent_list.agent_reads.poll() {
         *dirty = true;
+
+        if let Some(spaces) = spaces {
+            app.thread_list.tlist.spaces.clone_from(&spaces);
+            app.task_space.set_spaces(spaces);
+        }
+
         let keep = app.current_agent().map(|agent| agent.name.clone());
 
         app.agent_list.agents = rows;
@@ -359,10 +368,6 @@ fn poll_agent_jobs(app: &mut App, dirty: &mut bool) {
         let names: HashSet<String> = app.agent_list.agents.iter().map(|agent| agent.name.clone()).collect();
 
         app.compose.picks.retain(|pick| names.contains(pick));
-
-        if app.compose.picks.is_empty() && names.contains(&app.cfg.agent) {
-            app.compose.picks.push(app.cfg.agent.clone());
-        }
     }
 }
 

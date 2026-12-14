@@ -520,7 +520,7 @@ fn settings_tab_keeps_form_edits_and_task_text() {
     let screen = dump(&mut app, 80, 18);
 
     assert!(
-        screen.lines().next().unwrap().contains("settings") && screen.contains("mcp servers"),
+        screen.lines().next().unwrap().contains("settings") && screen.contains("harnesses"),
         "{screen}"
     );
     assert!(screen.contains("not applied"), "{screen}");

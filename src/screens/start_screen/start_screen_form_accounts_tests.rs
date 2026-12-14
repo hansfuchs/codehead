@@ -115,3 +115,41 @@ fn an_agent_saved_on_an_account_without_login_suspends_for_its_sign_in() {
 
     std::fs::remove_dir_all(auth.parent().unwrap()).unwrap();
 }
+
+#[test]
+fn plus_claude_code_on_a_space_page_suspends_codehead_for_the_sign_in() {
+    let spaces = crate::infra::fixture::temp_dir("app-space-sign-in").join("spaces");
+    let mut app = test_app();
+
+    std::fs::create_dir_all(&spaces).unwrap();
+    std::fs::write(spaces.join("appspace.toml"), "name = \"appspace\"\ncolor = \"sky\"\n").unwrap();
+    app.switch_tab(Tab::Settings);
+
+    let settings = app.settings.as_mut().unwrap();
+
+    settings.spaces = crate::features::settings::spaces::SpacesTab::new(spaces);
+    settings.sub = crate::features::settings::Sub::Spaces;
+    settings.rail = false;
+    app.tabs_focus = false;
+
+    // name, color, + add folder, user, owners, ssh key, git identity, + Claude Code
+    for _ in 0..7 {
+        key(&mut app, KeyCode::Down, KeyModifiers::NONE);
+    }
+
+    key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+
+    let Some(Suspend::SignIn { provider, name }) = app.suspend.take() else {
+        panic!("0 sign-in suspend");
+    };
+
+    assert_eq!((provider.as_str(), name.as_str()), ("claude", "appspace"));
+
+    app.account_sign_in_ended(&provider, &name, Err("`claude setup-token` ended with 1".into()));
+    let screen = drawn(&mut app, 160, 30);
+
+    assert!(
+        screen.contains("✕ claude@appspace · `claude setup-token` ended with 1"),
+        "{screen}"
+    );
+}

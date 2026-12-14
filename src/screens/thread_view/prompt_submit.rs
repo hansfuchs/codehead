@@ -138,6 +138,7 @@ impl View {
         // same checkout, same sandbox: the owner's access of the main thread
         thread.access.clone_from(&main.access);
         thread.of = Some(main.id.clone());
+        thread.space.clone_from(&main.space);
 
         if let Err(error) = thread.save() {
             self.toast(format!(">sub: {error}"));

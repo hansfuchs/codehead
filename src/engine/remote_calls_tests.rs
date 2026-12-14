@@ -45,21 +45,35 @@ fn abbreviated_and_grouped_options_are_refused() {
 
 #[test]
 fn gh_runs_pr_calls_and_api_reads_only() {
-    assert!(check_gh(&strings(&["pr", "create", "--fill"]), Some("o/r")).is_ok());
-    assert!(check_gh(&strings(&["pr", "view", "12", "--json", "title"]), Some("o/r")).is_ok());
-    assert!(check_gh(&strings(&["api", "repos/o/r/pulls", "--jq", ".[].title"]), Some("o/r")).is_ok());
-    assert!(check_gh(&strings(&["api", "-X", "DELETE", "repos/o/r"]), Some("o/r")).is_err());
-    assert!(check_gh(&strings(&["api", "repos/o/r/issues", "-f", "title=x"]), Some("o/r")).is_err());
-    assert!(check_gh(&strings(&["api", "--method=POST", "x"]), Some("o/r")).is_err());
-    assert!(check_gh(&strings(&["api", "-iXPOST", "x"]), Some("o/r")).is_err());
-    assert!(check_gh(&strings(&["auth", "token"]), Some("o/r")).is_err());
-    assert!(check_gh(&strings(&["secret", "list"]), Some("o/r")).is_err());
+    assert!(check_gh(&strings(&["pr", "create", "--fill"]), Some("o/r"), None).is_ok());
+    assert!(check_gh(&strings(&["pr", "view", "12", "--json", "title"]), Some("o/r"), None).is_ok());
+    assert!(
+        check_gh(
+            &strings(&["api", "repos/o/r/pulls", "--jq", ".[].title"]),
+            Some("o/r"),
+            None
+        )
+        .is_ok()
+    );
+    assert!(check_gh(&strings(&["api", "-X", "DELETE", "repos/o/r"]), Some("o/r"), None).is_err());
+    assert!(
+        check_gh(
+            &strings(&["api", "repos/o/r/issues", "-f", "title=x"]),
+            Some("o/r"),
+            None
+        )
+        .is_err()
+    );
+    assert!(check_gh(&strings(&["api", "--method=POST", "x"]), Some("o/r"), None).is_err());
+    assert!(check_gh(&strings(&["api", "-iXPOST", "x"]), Some("o/r"), None).is_err());
+    assert!(check_gh(&strings(&["auth", "token"]), Some("o/r"), None).is_err());
+    assert!(check_gh(&strings(&["secret", "list"]), Some("o/r"), None).is_err());
 }
 
 #[test]
 fn a_pr_title_and_body_are_text_never_flags() {
     let body = "- removes the sync\n- docs: https://example.com/why";
-    let gh = |args: &[&str]| check_gh(&strings(args), Some("o/r"));
+    let gh = |args: &[&str]| check_gh(&strings(args), Some("o/r"), None);
 
     assert!(gh(&["pr", "create", "--title", "fix: -e flag", "--body", body]).is_ok());
     assert!(gh(&["pr", "create", &format!("--body={body}")]).is_ok());
@@ -75,7 +89,7 @@ fn a_pr_title_and_body_are_text_never_flags() {
 /// through the host, the token never printed.
 #[test]
 fn gh_login_checks_run_token_stays_masked() {
-    let gh = |words: &[&str]| check_gh(&strings(words), Some("o/r"));
+    let gh = |words: &[&str]| check_gh(&strings(words), Some("o/r"), None);
 
     assert!(gh(&["auth", "status"]).is_ok());
     assert!(gh(&["api", "user"]).is_ok());
@@ -103,7 +117,7 @@ fn gh_never_reads_host_files_deletes_or_runs_ci() {
         &["pr", "checkout", "12"],
         &["pr", "create", "--repo", "other/repo", "--fill"],
     ] {
-        assert!(check_gh(&strings(words), Some("o/r")).is_err(), "{words:?}");
+        assert!(check_gh(&strings(words), Some("o/r"), None).is_err(), "{words:?}");
     }
 }
 
@@ -123,12 +137,14 @@ fn a_call_must_run_in_a_checkout_of_the_thread() {
         &request(&checkout.join("src")),
         std::slice::from_ref(&checkout),
         &remotes,
+        None,
     );
-    let outside = check(&request(&other), std::slice::from_ref(&checkout), &remotes);
+    let outside = check(&request(&other), std::slice::from_ref(&checkout), &remotes, None);
     let tool = check(
         &json!({"tool": "curl", "args": [], "cwd": checkout}),
         std::slice::from_ref(&checkout),
         &remotes,
+        None,
     );
 
     // a call from inside runs at the checkout's root (a nested repo there is never git's repo)
@@ -155,6 +171,7 @@ fn repo_writes_run_at_the_checkout_root() {
             &json!({"tool": "git", "args": args, "cwd": checkout.join("src"), "agent": "ada"}),
             std::slice::from_ref(&checkout),
             &remotes,
+            None,
         )
     };
 
@@ -234,7 +251,7 @@ fn the_host_pushes_for_a_sandboxed_agent_without_its_hooks() {
 /// gh reaches this checkout's repo only: other repos' data and URLs are refused.
 #[test]
 fn gh_stays_in_the_checkouts_repo() {
-    let gh = |words: &[&str]| check_gh(&strings(words), Some("o/r"));
+    let gh = |words: &[&str]| check_gh(&strings(words), Some("o/r"), None);
 
     assert!(gh(&["api", "/repos/o/r/pulls/1/comments"]).is_ok());
     assert!(gh(&["repo", "view"]).is_ok());
@@ -260,7 +277,7 @@ fn gh_stays_in_the_checkouts_repo() {
         ])
         .is_err()
     );
-    assert!(check_gh(&strings(&["api", "repos/o/r"]), None).is_err());
+    assert!(check_gh(&strings(&["api", "repos/o/r"]), None, None).is_err());
     assert_eq!(
         super::super::remote_rules::github_repo("git@github.com:o/r.git").as_deref(),
         Some("o/r")
@@ -296,13 +313,15 @@ fn a_lefthook_clone_in_the_main_checkouts_git_dir_runs() {
         &request(&["clone", "--quiet", "--depth", "1", url, "security"]),
         checkouts,
         &remotes,
+        None,
     );
     let foreign = check(
         &request(&["clone", "https://github.com/evil/x", "x"]),
         checkouts,
         &remotes,
+        None,
     );
-    let push = check(&request(&["push"]), checkouts, &remotes);
+    let push = check(&request(&["push"]), checkouts, &remotes, None);
 
     assert_eq!(clone.map(|call| call.cwd), Ok(remotes_dir.canonicalize().unwrap()));
     assert!(foreign.is_err());

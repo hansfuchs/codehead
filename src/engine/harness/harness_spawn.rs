@@ -114,6 +114,14 @@ pub(crate) fn harness_command(
     harness: &crate::engine::harnesses::Harness,
 ) -> Result<(Command, Option<crate::infra::sandbox::Policy>), String> {
     use std::os::unix::process::CommandExt;
+
+    // the space's state dir made before the sandbox binds it
+    let state = crate::engine::accounts::claude_dir(spec.space, harness.name);
+
+    if let Some(dir) = &state {
+        crate::engine::accounts::prepare_claude_dir(dir)?;
+    }
+
     let confined = crate::engine::sandbox::of(spec, harness);
 
     let mut command = match &confined {
@@ -153,8 +161,15 @@ pub(crate) fn harness_command(
         confined.is_some(),
     )?;
 
-    if let Some(home) = crate::infra::config::home_repo() {
+    if let Some(dir) = state {
+        command.env("CLAUDE_CONFIG_DIR", dir);
+    }
+
+    // a space's thread never inherits the host's home repo of another space
+    if let Some(home) = crate::domain::spaces::home_repo(spec.space) {
         command.env("CODEHEAD_HOME_REPO", home);
+    } else if spec.space.is_some() {
+        command.env_remove("CODEHEAD_HOME_REPO");
     }
 
     owner_env(&mut command, spec);

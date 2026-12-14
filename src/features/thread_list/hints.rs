@@ -32,13 +32,6 @@ fn hints_thread_list(state: &ThreadList) -> Vec<(&'static str, &'static str)> {
     }
 
     match (state.mode, state.focus) {
-        (_, Focus::Repos) => vec![("←→", "repo"), ("↓", "views"), ("↑", "tabs")],
-        (_, Focus::Views) => vec![
-            ("←→", "view"),
-            ("↑", "repos"),
-            ("↓", if state.has_stats() { "status" } else { "list" }),
-        ],
-        (_, Focus::Status) => vec![("←→", "status"), ("↑", "views"), ("↓", "list")],
         (Mode::Switch, Focus::List) => vec![
             ("type", "filter"),
             ("←→", "repo"),
@@ -55,6 +48,36 @@ fn hints_thread_list(state: &ThreadList) -> Vec<(&'static str, &'static str)> {
             ("e", "edit"),
             ("d", "delete"),
             ("ctrl+.", "actions"),
+        ],
+        (_, focus) => header_hints(state, focus),
+    }
+}
+
+/// Hints of the header rows above the list: repos, views (row `show`), space, status.
+fn header_hints(state: &ThreadList, focus: Focus) -> Vec<(&'static str, &'static str)> {
+    match focus {
+        Focus::Repos => vec![("←→", "repo"), ("↓", "show"), ("↑", "tabs")],
+        Focus::Views => vec![
+            ("←→", "view"),
+            ("↑", "repos"),
+            (
+                "↓",
+                match state.below_views() {
+                    Focus::Space => "space",
+                    Focus::Status => "status",
+                    _ => "list",
+                },
+            ),
+        ],
+        Focus::Space => vec![
+            ("←→", "space"),
+            ("↑", "show"),
+            ("↓", if state.has_stats() { "status" } else { "list" }),
+        ],
+        Focus::Status | Focus::List => vec![
+            ("←→", "status"),
+            ("↑", if state.has_spaces() { "space" } else { "show" }),
+            ("↓", "list"),
         ],
     }
 }

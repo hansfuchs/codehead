@@ -39,6 +39,8 @@ pub(crate) struct App {
     /// The issue row: the tracker's issues, the picked one.
     pub(super) issues: super::issue_menu::IssueState,
     pub(super) task_access: TaskAccessState,
+    /// The new thread's space: the repo's, or the owner's pick.
+    pub(super) task_space: super::task_space::TaskSpace,
     pub(super) model_catalog: ModelCatalogState,
     pub(super) draft_selection: DraftSelectionState,
     pub(super) overlays: OverlaysState,
@@ -104,6 +106,8 @@ pub(super) struct AgentListState {
     pub(super) afilter: Option<String>,
     pub(super) afilter_editing: bool,
     pub(super) afilter_ta: TextArea,
+    /// Agents tab: the keys on the row `space` (←→: the pick).
+    pub(super) space_focus: bool,
     /// Agents tab, last draw: every card (agent, x, virtual row) for ↑↓←→, visible cards for clicks.
     pub(super) aplace: Vec<(usize, u16, usize)>,
     pub(super) acards: Vec<(Rect, usize)>,

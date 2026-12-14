@@ -23,6 +23,7 @@ pub(crate) mod preview;
 pub(crate) mod screen_select;
 pub(crate) mod sidebar;
 pub(crate) mod sidebar_nav;
+pub(crate) mod space_filter;
 pub(crate) mod spinner;
 pub(crate) mod sprites;
 pub(crate) mod tab_group;

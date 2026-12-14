@@ -45,6 +45,7 @@ pub(crate) mod sandbox;
 pub(crate) mod servers;
 pub(crate) mod setup_snapshot;
 pub(crate) mod side_jobs;
+pub(crate) mod space_remotes;
 pub(crate) mod store;
 pub(crate) mod subagents;
 pub(crate) mod thread_create;

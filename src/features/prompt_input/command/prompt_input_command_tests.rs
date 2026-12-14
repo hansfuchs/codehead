@@ -10,6 +10,9 @@ mod sizes;
 #[path = "prompt_input_command_sections_tests.rs"]
 mod sections;
 
+#[path = "prompt_input_command_space_tests.rs"]
+mod space;
+
 fn key(command: &mut Command, input: &mut TextArea, code: KeyCode) -> bool {
     command.key(KeyEvent::new(code, KeyModifiers::NONE), input)
 }

@@ -164,7 +164,7 @@ fn answer_head(stream: &mut TcpStream) -> std::io::Result<String> {
 }
 
 /// BYTES in base64 (standard alphabet, padded).
-fn base64(bytes: &[u8]) -> String {
+pub(super) fn base64(bytes: &[u8]) -> String {
     bytes.chunks(3).flat_map(base64_group).collect()
 }
 

@@ -11,6 +11,7 @@ fn agent(name: &str, harness: &str) -> Agent {
         prompt: None,
         last_seen: None,
         unsandboxed: false,
+        space: None,
     }
 }
 

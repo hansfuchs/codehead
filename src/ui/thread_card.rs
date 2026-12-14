@@ -1,6 +1,6 @@
 pub(crate) use crate::domain::thread_card::{Card, filter, load, mark_seen, mark_seen_now};
 use crate::ui::theme;
-use ratatui::style::Modifier;
+use ratatui::style::{Color, Modifier};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Widget};
 /// "3m ago"-style age of unix ms AT.
@@ -94,6 +94,17 @@ pub(crate) fn draw_card(
         (_, Cursor::On) | (true, Cursor::Off) => theme::highlight(buf, rows, theme::pal().accent),
         (true, Cursor::Elsewhere) => theme::picked(buf, rows, None, false),
         _ => {}
+    }
+}
+
+/// The space mark of a card drawn in AREA (thread or PR): `▌` in COLOR in column 0 of its text
+/// rows, on the background under the card (outside the cursor's pill).
+pub(crate) fn space_bar(buf: &mut ratatui::buffer::Buffer, area: ratatui::layout::Rect, under: Color, color: Color) {
+    let bounds = buf.area;
+    let rows = (area.y + 1)..area.bottom();
+
+    for y in rows.filter(|&y| bounds.contains(ratatui::layout::Position::new(area.x, y))) {
+        buf[(area.x, y)].set_symbol("▌").set_fg(color).set_bg(under);
     }
 }
 

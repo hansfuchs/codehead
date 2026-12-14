@@ -100,6 +100,7 @@ fn start_frame(fixture: &StartFixture, kind: &str, count: usize, term: &mut Term
         title_set: false,
         access: &crate::domain::sandbox_access::Access::default(),
         device: None,
+        space: None,
     };
     let (thread, note) = start::launch(&input, &plan, |id| client::start_with(id, &fixture.executable)).expect("start");
 

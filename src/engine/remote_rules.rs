@@ -2,6 +2,8 @@
 //! lists. git takes any unique prefix of a long option (`--upload-pa=` is `--upload-pack=`) and
 //! gh takes grouped short flags (`-iXPOST`): a list of what is refused misses both.
 
+use crate::domain::spaces::Space;
+
 /// Long options of each git subcommand that take 0 value.
 const GIT_FLAGS: [(&str, &[&str]); 4] = [
     (
@@ -245,8 +247,9 @@ fn short_option(sub: &str, short: &str) -> Result<bool, String> {
     Ok(false)
 }
 
-/// ARGS of gh (the command first): an action of `GH_ACTIONS`, 0 refused flag.
-pub(crate) fn check_gh(args: &[String], repo: Option<&str>) -> Result<(), String> {
+/// ARGS of gh (the command first): an action of `GH_ACTIONS`, 0 refused flag. A thread of SPACE
+/// reaches the repos of its owners too (`space_remotes`).
+pub(crate) fn check_gh(args: &[String], repo: Option<&str>, space: Option<&Space>) -> Result<(), String> {
     let command = args.first().map_or_default(String::as_str);
     let Some((_, actions)) = GH_ACTIONS.iter().find(|(name, _)| *name == command) else {
         return Err(format!("gh {command}: not run by the host"));
@@ -262,12 +265,23 @@ pub(crate) fn check_gh(args: &[String], repo: Option<&str>) -> Result<(), String
         }
     }
 
+    let words = gh_words(command, args);
+
+    let repo_flags = match space {
+        Some(space) => super::space_remotes::gh_repo_flags(command, &words, space)?,
+        None => Vec::new(),
+    };
+
     // after `--` too: an operand there is still gh's
-    if let Some(arg) = gh_words(command, args).into_iter().find(|arg| gh_refused(command, arg)) {
+    if let Some((_, arg)) = words
+        .iter()
+        .enumerate()
+        .find(|(i, arg)| !repo_flags.contains(i) && gh_refused(command, arg))
+    {
         return Err(format!("gh {command} {arg}: not run by the host"));
     }
 
-    gh_own_repo(command, args, repo)
+    gh_own_repo(command, args, repo, space)
 }
 
 /// gh flags of `pr` and `issue` whose value is the agent's own text (a title, a body).
@@ -305,7 +319,7 @@ fn public_keys(path: &str) -> bool {
     matches!(parts.as_slice(), ["users", login, "keys" | "ssh_signing_keys"] if !login.is_empty() && *login != "..")
 }
 
-fn gh_own_repo(command: &str, args: &[String], repo: Option<&str>) -> Result<(), String> {
+fn gh_own_repo(command: &str, args: &[String], repo: Option<&str>, space: Option<&Space>) -> Result<(), String> {
     if !matches!(command, "api" | "repo") {
         return Ok(());
     }
@@ -319,6 +333,7 @@ fn gh_own_repo(command: &str, args: &[String], repo: Option<&str>) -> Result<(),
                 && repo.is_some_and(|repo| {
                     path == repo || path == format!("repos/{repo}") || path.starts_with(&format!("repos/{repo}/"))
                 })
+            || space.is_some_and(|space| super::space_remotes::owns_path(space, path))
     };
 
     // every word that names a repo or a path, wherever it stands (a flag's value too: `-q x/y`)
@@ -330,10 +345,16 @@ fn gh_own_repo(command: &str, args: &[String], repo: Option<&str>) -> Result<(),
         .collect();
 
     let refused = |what: &str| {
-        Err(format!(
-            "gh {command} {what}: only this checkout's repo ({})",
-            repo.unwrap_or("0 GitHub remote")
-        ))
+        Err(match space {
+            Some(space) => format!(
+                "gh {command} {what} refused: only a repo of a GitHub owner of space {}",
+                space.name
+            ),
+            None => format!(
+                "gh {command} {what}: only this checkout's repo ({})",
+                repo.unwrap_or("0 GitHub remote")
+            ),
+        })
     };
 
     if let Some(arg) = named.iter().find(|arg| !own(arg)) {

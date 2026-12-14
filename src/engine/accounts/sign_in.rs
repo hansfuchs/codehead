@@ -3,7 +3,7 @@
 
 use std::io::IsTerminal as _;
 
-use super::{CODEX_FILE_STORE, PROVIDERS, codex_home, dir, key, link_shared, names, signed_in};
+use super::{CODEX_FILE_STORE, CODEX_SHARED, PROVIDERS, codex_home, dir, key, link_shared, names, signed_in};
 use crate::engine::logins::{mint, read_token, store};
 
 const USAGE: &str =
@@ -94,7 +94,7 @@ fn add_codex(name: &str) -> Result<String, String> {
     let home = dir("codex", name);
 
     std::fs::create_dir_all(&home).map_err(|error| format!("{}: {error}", home.display()))?;
-    link_shared(&home, &codex_home());
+    link_shared(&home, &codex_home(), &CODEX_SHARED);
 
     println!("Sign in with the ChatGPT account of `{name}` in the browser.");
 

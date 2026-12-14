@@ -178,6 +178,9 @@ fn focus_content(app: &mut App, key: KeyEvent) {
         app.merge_tab.focus_list();
     }
 
+    // the agents tab: its space row first
+    app.agent_list.space_focus = app.compose.screen == Screen::Pick && app.agent_space_shown();
+
     // the threads tab: its repo tabs first (↓↓: the view tabs, the list)
     if app.compose.screen == Screen::Pick && app.tab == Tab::Threads && key.code == KeyCode::Down {
         app.thread_list.tlist.focus = crate::features::thread_list::Focus::Repos;
@@ -191,7 +194,6 @@ fn apply_config(app: &mut App, file: crate::infra::config::File) {
     }
 
     app.cfg.prefix = crate::infra::config::prefix();
-    app.cfg.agent = crate::domain::agents::default_agent(&app.agent_list.agents).unwrap_or_default();
     let notes = crate::infra::config::notes();
 
     if app.cfg.notes != notes {

@@ -173,7 +173,7 @@ impl Line {
     pub(super) fn lead(self) -> &'static str {
         match self {
             Line::Provider => "provider",
-            Line::Space => "space   ",
+            Line::Space => "owner   ",
             Line::Scope => "scope   ",
             Line::State => "state   ",
             Line::Repo => "repo    ",

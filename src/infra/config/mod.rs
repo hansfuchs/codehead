@@ -18,7 +18,6 @@ pub(crate) struct File {
     /// Repo of the new tab's where row; unset: the repo of the dir codehead starts in.
     pub repo: Option<String>,
     pub styles: Option<String>,
-    pub agent: Option<String>,
     pub prefix: Option<String>,
     pub models: Option<String>,
     /// Thread view messages: `bubbles` (default) or `lines`.
@@ -37,7 +36,7 @@ pub(crate) struct File {
     /// Old name of `classify`: `claude:<model>` or `off`.
     pub rank: Option<String>,
     /// Side jobs (`engine::side_jobs::Spec`): the changes view classifier (tabs + order), the
-    /// reviewer, commit drafts, handoff documents, the `workers` tool. Unset: the default agent's
+    /// reviewer, commit drafts, handoff documents, the `workers` tool. Unset: the 1st installed
     /// harness, its cheapest model.
     pub classify: Option<String>,
     pub review: Option<String>,
@@ -171,13 +170,12 @@ fn get() -> File {
 }
 
 /// The plain keys of a settings file (the tables: colors, aliases, harness).
-const PLAIN_KEYS: [&str; 35] = [
+const PLAIN_KEYS: [&str; 34] = [
     "notes",
     "home",
     "device",
     "repo",
     "styles",
-    "agent",
     "prefix",
     "models",
     "messages",
@@ -403,7 +401,7 @@ pub(crate) use prices::{Price, Tokens, price_of, prices};
 mod values;
 use values::env;
 pub(crate) use values::{
-    Sandbox, agent, apply, container_image, default_repo, defaults, density, editor, edits, endpoints, expand_aliases,
+    Sandbox, apply, container_image, default_repo, defaults, density, editor, edits, endpoints, expand_aliases,
     home_repo, lean_code, messages, models, models_override, notes, palette_of, ports, prefix, previews, prompt_rows,
     resolve_alias, sandbox, sandbox_tier, side_job, styles, thoughts,
 };

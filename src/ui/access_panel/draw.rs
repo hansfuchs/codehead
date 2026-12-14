@@ -16,7 +16,8 @@ impl Panel {
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect) {
         let width = area.width.saturating_sub(4).min(92);
         let message = self.error.is_some() || self.note.is_some();
-        let lines = 4 + self.fixed.len() as u16 + self.paths.len() as u16 + 1 + u16::from(message);
+        let spaces = u16::from(self.other_spaces.is_some());
+        let lines = 4 + spaces + self.fixed.len() as u16 + self.paths.len() as u16 + 1 + u16::from(message);
         let height = (lines + 2).min(area.height.saturating_sub(2));
         let panel = Rect {
             x: area.x + area.width.saturating_sub(width) / 2,
@@ -65,6 +66,12 @@ fn draw_rows(panel: &mut Panel, frame: &mut Frame, inner: Rect) {
     ]);
 
     draw_row(panel, frame, row_at(y), template_line, 0);
+
+    if let Some(line) = other_spaces_line(panel) {
+        y += 1;
+        frame.render_widget(Paragraph::new(line), row_at(y));
+    }
+
     y += 2;
 
     for dir in &panel.fixed {
@@ -184,4 +191,21 @@ fn pad(text: &str, width: usize) -> String {
     let fill = width.saturating_sub(out.width());
 
     format!("{out}{}", " ".repeat(fill))
+}
+
+/// `other spaces  hidden · work: 1 folder`: what a thread of a space keeps out of its sandbox.
+fn other_spaces_line(panel: &Panel) -> Option<Line<'static>> {
+    let (hidden, folders) = panel.other_spaces.as_ref()?;
+
+    let (state, style) = if *hidden {
+        ("hidden", Style::default().fg(theme::pal().green))
+    } else {
+        ("visible · sandbox off", Style::default().fg(theme::pal().yellow))
+    };
+
+    Some(Line::from(vec![
+        Span::styled(pad(" other spaces", NAME_W), theme::muted()),
+        Span::styled(state, style),
+        Span::styled(format!(" · {folders}"), theme::muted()),
+    ]))
 }

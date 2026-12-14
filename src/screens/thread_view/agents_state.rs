@@ -3,6 +3,8 @@ use super::{AgentsFocus, Color, HashMap, Rect, chat};
 pub(super) struct AgentState {
     pub(super) roster: Vec<crate::domain::agents::Agent>,
     pub(super) members: Vec<String>,
+    /// The thread's space: the @ list shows the agents it reaches (`reach`).
+    pub(super) space: Option<String>,
     pub(super) colors: chat::Colors,
     pub(super) names: Vec<(String, Color)>,
     /// Agents of the roster: (name, usage key), for the limit fallbacks.
@@ -34,6 +36,10 @@ pub(super) struct AgentState {
     pub(super) menu_agents: Vec<String>,
     /// Members the owner let out of this thread's sandbox (`>sandbox`): their cards say so.
     pub(super) outside: Vec<String>,
+    /// The spaces (0 in tests): the bar's chip, the walls' texts, the subscription ask.
+    pub(super) spaces: Vec<crate::domain::spaces::Space>,
+    /// The ask after a spawn refused for 0 subscription in the thread's space.
+    pub(super) space_ask: Option<chat::Ask>,
 }
 
 impl AgentState {
@@ -41,6 +47,7 @@ impl AgentState {
         Self {
             roster: Vec::new(),
             members: Vec::new(),
+            space: None,
             colors: HashMap::new(),
             names: Vec::new(),
             harness_of: Vec::new(),
@@ -57,6 +64,21 @@ impl AgentState {
             reply_to: None,
             menu_agents: Vec::new(),
             outside: Vec::new(),
+            spaces: Vec::new(),
+            space_ask: None,
         }
+    }
+
+    /// The agents the @ list shows: members, and those that work in the thread's space or in
+    /// any space.
+    pub(super) fn reach(&self) -> Vec<crate::domain::agents::Agent> {
+        self.roster
+            .iter()
+            .filter(|agent| {
+                self.members.contains(&agent.name)
+                    || crate::domain::spaces::meet(agent.space.as_deref(), self.space.as_deref())
+            })
+            .cloned()
+            .collect()
     }
 }

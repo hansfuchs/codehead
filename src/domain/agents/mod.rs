@@ -1,5 +1,5 @@
 //! Agents for the screens: list, create, edit, delete (archive), over the TOML roster
-//! (`engine::roster`). Delete hands the agent's threads to the default agent.
+//! (`engine::roster`). Delete takes the agent off its threads.
 
 use ratatui::style::Color;
 use std::collections::HashMap;
@@ -101,6 +101,10 @@ pub(crate) struct Agent {
     pub last_seen: Option<i64>,
     /// Its file says `sandbox = "off"`.
     pub unsandboxed: bool,
+    /// The space it works in (its file, else its account's space): it reaches threads of that
+    /// space and threads of 0 space. None: every thread.
+    #[serde(default)]
+    pub space: Option<String>,
 }
 
 impl Agent {
@@ -153,7 +157,7 @@ pub(crate) fn cached() -> Vec<Agent> {
     roster_only()
 }
 
-fn from_roster(record: &roster::Agent, seen: &HashMap<String, i64>) -> Agent {
+fn from_roster(record: &roster::Agent, seen: &HashMap<String, i64>, spaces: &[crate::domain::spaces::Space]) -> Agent {
     let profile = Profile {
         style: record.style.clone(),
         voice: record.voice.clone().unwrap_or_default(),
@@ -175,6 +179,7 @@ fn from_roster(record: &roster::Agent, seen: &HashMap<String, i64>) -> Agent {
         prompt: (!text.is_empty()).then_some(text),
         last_seen: seen.get(&record.name).copied(),
         unsandboxed: record.sandbox.as_deref() == Some("off"),
+        space: crate::engine::accounts::works_in(record, spaces),
     }
 }
 
@@ -196,32 +201,23 @@ fn last_seen() -> HashMap<String, i64> {
 
 pub(crate) fn load() -> Vec<Agent> {
     let seen = last_seen();
+    let spaces = crate::domain::spaces::all();
 
     roster::active()
         .iter()
-        .map(|record| from_roster(record, &seen))
+        .map(|record| from_roster(record, &seen, &spaces))
         .collect()
 }
 
 /// `load` without `last_seen` (that reads every thread.json): the roster files only. For screen
 /// opens and ticks; the agents tab reads the full rows in the background.
 pub(crate) fn roster_only() -> Vec<Agent> {
+    let spaces = crate::domain::spaces::all();
+
     roster::active()
         .iter()
-        .map(|record| from_roster(record, &HashMap::new()))
+        .map(|record| from_roster(record, &HashMap::new(), &spaces))
         .collect()
-}
-
-/// Config agent ($`CODEHEAD_AGENT`, codehead.toml), else amon, else the first active agent.
-pub(crate) fn default_agent(all: &[Agent]) -> Option<String> {
-    if let Some(configured) = crate::infra::config::agent() {
-        return Some(configured);
-    }
-
-    all.iter()
-        .find(|agent| agent.name == "amon")
-        .or(all.first())
-        .map(|agent| agent.name.clone())
 }
 
 /// Threads per agent name (open + done).
@@ -314,6 +310,8 @@ pub(crate) struct Spec {
     pub prompt: String,
     /// codehead MCP servers of the agent (settings › mcp servers).
     pub mcp: Vec<String>,
+    /// The space it works in only (None: any space).
+    pub space: Option<String>,
 }
 
 /// What the harness field names: `claude@work/opus` → claude, account work, model opus.
@@ -387,6 +385,7 @@ pub(crate) fn create(spec: &Spec) -> Result<(), String> {
         mode: spec.mode.clone(),
         color: spec.color.clone(),
         mcp: spec.mcp.clone(),
+        space: spec.space.clone(),
         ..Default::default()
     };
 
@@ -417,6 +416,7 @@ pub(crate) fn first_agent() -> Result<(), String> {
         mode: MODES[0].into(),
         prompt: String::new(),
         mcp: Vec::new(),
+        space: None,
     })
 }
 
@@ -437,6 +437,7 @@ pub(crate) fn edit(old: &Agent, spec: &Spec) -> Result<(), String> {
 
     record.mode.clone_from(&spec.mode);
     record.mcp.clone_from(&spec.mcp);
+    record.space.clone_from(&spec.space);
 
     if spec.color.is_some() {
         record.color.clone_from(&spec.color);

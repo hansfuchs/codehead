@@ -14,6 +14,7 @@ codehead setup [--dry]
 codehead side-jobs [--check]
 codehead density [--check] [path…]
 codehead account [list | add <claude|codex> <name> | remove <claude|codex> <name>]
+codehead space [list | add <id> [sky|mauve|teal|peach] | folder <id> <path>]
 codehead --version
 codehead --update
 ```
@@ -21,7 +22,7 @@ codehead --update
 | Option | Effect |
 | --- | --- |
 | (0 options) | the thread view of the thread updated last; 0 threads: the start screen. `esc esc`: the start screen |
-| `-a agent[,agent…]` | agents preselected for the new thread (default: the default agent) |
+| `-a agent[,agent…]` | agents preselected for the new thread (default: 0: the form asks for 1) |
 | `-b branch` | branch for a new worktree (default: `<prefix>/<title slug>`) |
 | `-c` | copy the picked note paths to the clipboard, start nothing |
 | `-n` | dry run: print what would start, start nothing |
@@ -34,6 +35,7 @@ codehead --update
 | `side-jobs [--check]` | who runs each [side job](/docs/concepts/models/#side-jobs); `--check`: 1 small call per job in the current dir, exit 1 on a fail |
 | `density [--check] [path…]` | the [density check](/docs/dx/code-quality/#density) on whole files: git's files below the paths (default: the current dir), every line counts. Fixes the blank lines; `--check`: lists them, exit 1 on a find |
 | `account [list \| add … \| remove …]` | the [subscription accounts](/docs/concepts/agents/#subscription-accounts): `list` (each with its login and agents); `add <claude\|codex> <name>`: a browser sign-in (claude: piped stdin: a token of `claude setup-token`); `remove`: its login and dir gone. The agent form runs `add` on its own after a save |
+| `space [list \| add … \| folder …]` | the [spaces](/docs/concepts/spaces/): `list` (0 words too): 1 line per space with its folders, GitHub owners, subscriptions; `add <id> [color]`: a new `spaces/<id>.toml` (color `sky`, `mauve`, `teal`, `peach`; default `sky`); `folder <id> <path>`: an existing folder into the space's `roots`. A missing spaces dir gets the shipped `personal` and `work` first |
 | `linear-key` | read a Linear API key from stdin into the keychain, see [issue trackers](/docs/guides/issue-trackers/) |
 | `login-token <harness> [--remove]` | the sign-in of a harness whose login the sandbox hides (`claude`: `claude setup-token`, the token into the keychain; `cursor`: a sign-in into its file); piped stdin: the token from it; `--remove`: the stored token gone. codehead's start runs it on its own when due, see [Agents → Sandbox](/docs/concepts/agents/#sandbox) |
 | `-V`, `--version` | print the version |
@@ -48,7 +50,7 @@ agents' MCP server). codehead starts them; you do not need to.
 | Variable | Effect |
 | --- | --- |
 | `CODEHEAD_CONFIG` | config file path (default `~/.config/codehead.toml`) |
-| `CODEHEAD_NOTES`, `CODEHEAD_STYLES`, `CODEHEAD_AGENT`, `CODEHEAD_PREFIX`, `CODEHEAD_MODELS`, `CODEHEAD_MESSAGES`, `CODEHEAD_THOUGHTS`, `CODEHEAD_SCHEME`, `CODEHEAD_MENU_KEY`, `CODEHEAD_COMMAND_KEY` | override the [config keys](/docs/reference/configuration/) |
+| `CODEHEAD_NOTES`, `CODEHEAD_STYLES`, `CODEHEAD_PREFIX`, `CODEHEAD_MODELS`, `CODEHEAD_MESSAGES`, `CODEHEAD_THOUGHTS`, `CODEHEAD_SCHEME`, `CODEHEAD_MENU_KEY`, `CODEHEAD_COMMAND_KEY` | override the [config keys](/docs/reference/configuration/) |
 | `CODEHEAD_HOME` | data folder (default `~/.local/share/codehead`) |
 | `CODEHEAD_RUN` | socket folder (default `$XDG_RUNTIME_DIR/codehead`) |
 | `CODEHEAD_ACP_<NAME>` | the ACP command of harness NAME (`CODEHEAD_ACP_PI="npx pi-acp"`) |

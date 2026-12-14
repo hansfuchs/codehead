@@ -9,3 +9,7 @@ pub(crate) mod merge;
 pub(crate) mod quick_menu;
 
 pub(crate) mod application;
+
+#[cfg(test)]
+#[path = "spaces_design_dump_tests.rs"]
+mod spaces_design_dump_tests;

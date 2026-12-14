@@ -31,6 +31,7 @@ fn focus_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> Out {
     match thread_list.focus {
         Focus::Repos => repo_tabs_key(key, ctrl, thread_list),
         Focus::Views => view_tabs_key(key, ctrl, thread_list),
+        Focus::Space => thread_list.space_key(key, ctrl),
         Focus::Status => status_tabs_key(key, ctrl, thread_list),
         Focus::List => thread_list.list_key(key),
     }
@@ -38,6 +39,7 @@ fn focus_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> Out {
 
 fn status_tabs_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> Out {
     match key.code {
+        KeyCode::Up if thread_list.has_spaces() => thread_list.focus = Focus::Space,
         KeyCode::Up => thread_list.focus = Focus::Views,
         KeyCode::Down | KeyCode::Enter => thread_list.focus = Focus::List,
         KeyCode::Left | KeyCode::Right => {
@@ -56,8 +58,8 @@ fn status_tabs_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> O
 fn view_tabs_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> Out {
     match key.code {
         KeyCode::Up => thread_list.focus = Focus::Repos,
-        KeyCode::Down if thread_list.has_stats() => thread_list.focus = Focus::Status,
-        KeyCode::Down | KeyCode::Enter => thread_list.focus = Focus::List,
+        KeyCode::Down => thread_list.focus = thread_list.below_views(),
+        KeyCode::Enter => thread_list.focus = Focus::List,
         KeyCode::Left | KeyCode::Right => {
             thread_list.step_view(if key.code == KeyCode::Right { 1 } else { -1 });
         }

@@ -15,6 +15,10 @@ impl Wizard {
                 "home repo",
                 "1 git repo: your crew, notes, settings. synced to every device.".into(),
             ),
+            Screen::Spaces => (
+                "spaces",
+                "work apart from personal: folders, logins, GitHub. 1 per thread.".into(),
+            ),
             Screen::Crew => (
                 "your crew",
                 "agents = named teammates. @name calls 1 into a thread.".into(),
@@ -48,6 +52,7 @@ impl Wizard {
                 vec![("↑↓", "pick"), ("enter", "next")]
             }
             Screen::Home => vec![("↑↓", "pick"), ("type", "path"), ("enter", "next")],
+            Screen::Spaces => vec![("↑↓", "pick"), ("enter", "next")],
             Screen::Crew => vec![
                 ("←→", "preset"),
                 ("↑↓", "agent"),
@@ -95,6 +100,7 @@ impl Wizard {
             })
             .collect();
 
+        out.push(self.spaces_state.plan());
         out.push(format!("agents: {} → <home>/codehead/agents/", crew.join(", ")));
         out.push("tutorial: sandbox repo <data>/tutorial, 1 ephemeral thread, deleted at the end".into());
 

@@ -63,6 +63,7 @@ impl AgentListState {
             afilter: None,
             afilter_editing: false,
             afilter_ta: TextArea::new(true, ""),
+            space_focus: false,
             aplace: Vec::new(),
             acards: Vec::new(),
             apreview: HashMap::new(),
@@ -225,16 +226,12 @@ impl ComposeState {
 
         input.set_text(title);
         let prompt = TextArea::new(false, "free text for the agents, sent below the list of notes");
-        let mut picks: Vec<String> = cfg
+        let picks: Vec<String> = cfg
             .picks
             .iter()
             .filter(|name| agents.iter().any(|agent| &agent.name == *name))
             .cloned()
             .collect();
-
-        if picks.is_empty() && agents.iter().any(|agent| agent.name == cfg.agent) {
-            picks.push(cfg.agent.clone());
-        }
 
         let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
         let paster = Paster::new(

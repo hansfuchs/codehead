@@ -108,9 +108,11 @@ impl App {
     /// The agents the sidebar's filter matches: indexes into the agents.
     pub(super) fn shown_agents(&self) -> Vec<usize> {
         let filter = &self.compose.sidebar.agent_filter;
+        let space = self.thread_space();
 
         (0..self.agent_list.agents.len())
             .filter(|&i| crate::ui::cards::matches(&self.agent_list.agents[i], filter))
+            .filter(|&i| crate::domain::spaces::meet(self.agent_list.agents[i].space.as_deref(), space.as_deref()))
             .collect()
     }
 

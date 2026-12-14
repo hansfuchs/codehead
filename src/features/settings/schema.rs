@@ -12,14 +12,14 @@ const fn job(key: &'static str, label: &'static str, help: &'static str, env: &'
     spec(key, label, help)
         .env(env)
         .kind(kinds::RUNNER)
-        .unset("the default agent's harness, its cheapest model")
+        .unset("the 1st installed harness, its cheapest model")
 }
 
 const fn color(key: &'static str, label: &'static str, help: &'static str) -> Spec {
     spec(key, label, help).kind(Kind::Color)
 }
 
-pub(super) const SPECS: [Spec; 49] = [
+pub(super) const SPECS: [Spec; 48] = [
     spec("notes", "notes", "Directory of the Markdown notes. ~ is the home directory.")
         .env("CODEHEAD_NOTES")
         .kind(Kind::Path),
@@ -44,10 +44,6 @@ pub(super) const SPECS: [Spec; 49] = [
         .env("CODEHEAD_REPO")
         .kind(Kind::Path)
         .unset("the repo of the directory codehead starts in"),
-    spec("agent", "agent", "Agent picked for a new thread.")
-        .env("CODEHEAD_AGENT")
-        .kind(kinds::AGENT)
-        .unset("amon, else the first agent"),
     spec("prefix", "branch prefix", "Prefix of new branches and worktrees.").env("CODEHEAD_PREFIX"),
     spec("ports", "ports", "How dev servers of a thread get their port.")
         .env("CODEHEAD_PORTS")
@@ -253,18 +249,18 @@ pub(super) const SECTIONS: [Section; 8] = [
         "Where codehead reads notes, output styles and the home repo.",
     ),
     section(4, "new threads", "Defaults of a new thread."),
-    section(10, "thread view", "How a chat looks, your edits, the IDE, previews."),
+    section(9, "thread view", "How a chat looks, your edits, the IDE, previews."),
     section(
-        15,
+        14,
         "side jobs",
         "Who runs codehead's own model calls: a harness, or an OpenAI-compatible server (llama.cpp, Ollama …).",
     ),
-    section(21, "sandbox", "Where agents run, what they reach."),
+    section(20, "sandbox", "Where agents run, what they reach."),
     section(
-        26,
+        25,
         "sandbox paths",
         "What sandboxed agents read and write besides their thread's repos.",
     ),
-    section(30, "keys", "Keys of every screen."),
-    section(32, "colors", "A preset, and its colors 1 by 1."),
+    section(29, "keys", "Keys of every screen."),
+    section(31, "colors", "A preset, and its colors 1 by 1."),
 ];

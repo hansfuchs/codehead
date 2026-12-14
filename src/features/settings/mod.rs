@@ -5,6 +5,7 @@
 
 pub(crate) mod harness_tab;
 pub(crate) mod mcp_tab;
+pub(crate) mod spaces;
 pub(crate) mod trackers_tab;
 
 mod draw;
@@ -90,6 +91,8 @@ pub(crate) enum Action {
 /// What the rail opens.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) enum Sub {
+    /// A space (its page) or `+ new space`.
+    Spaces,
     /// A section of the codehead form.
     Codehead,
     Harnesses,
@@ -107,6 +110,7 @@ pub(crate) struct Settings {
     pub(crate) mcp: mcp_tab::McpTab,
     pub(crate) shortcuts: crate::ui::shortcuts::Tab,
     pub(crate) trackers: trackers_tab::TrackersTab,
+    pub(crate) spaces: spaces::SpacesTab,
     pub(crate) sub: Sub,
     /// The keys go to the rail.
     pub(crate) rail: bool,
@@ -125,6 +129,7 @@ impl Settings {
             mcp: mcp_tab::McpTab::new(),
             shortcuts: crate::ui::shortcuts::Tab::new(),
             trackers: trackers_tab::TrackersTab::new(),
+            spaces: spaces::SpacesTab::shipped(),
             sub: Sub::Codehead,
             rail: false,
             rail_hits: Vec::new(),
@@ -156,6 +161,7 @@ impl Settings {
             Sub::Harnesses => {
                 self.harness.reload();
             }
+            Sub::Spaces => self.spaces.reload(),
             Sub::Mcp => self.mcp.enter(),
             Sub::Shortcuts => self.shortcuts.enter(),
             Sub::Trackers => self.trackers.enter(),
@@ -167,7 +173,7 @@ impl Settings {
         match self.sub {
             Sub::Codehead => self.form.commit(),
             Sub::Harnesses => self.harness.commit(),
-            Sub::Mcp | Sub::Shortcuts | Sub::Trackers | Sub::Flows => {}
+            Sub::Spaces | Sub::Mcp | Sub::Shortcuts | Sub::Trackers | Sub::Flows => {}
         }
     }
 
@@ -183,6 +189,7 @@ impl Settings {
         match self.sub {
             Sub::Codehead => self.form.focus_input(),
             Sub::Harnesses => self.harness.focus_input(),
+            Sub::Spaces => self.spaces.enter(),
             Sub::Mcp | Sub::Shortcuts | Sub::Trackers | Sub::Flows => {}
         }
     }
@@ -196,6 +203,7 @@ impl Settings {
         match self.sub {
             Sub::Codehead => self.form.paste(text),
             Sub::Harnesses => self.harness.paste(text),
+            Sub::Spaces => self.spaces.paste(text),
             Sub::Mcp => self.mcp.paste(text),
             Sub::Shortcuts => self.shortcuts.paste(text),
             Sub::Trackers => self.trackers.paste(text),
@@ -215,7 +223,7 @@ impl Settings {
         match self.sub {
             Sub::Codehead => self.form.row_at(at),
             Sub::Harnesses => self.harness.row_at(at),
-            Sub::Mcp | Sub::Flows => None,
+            Sub::Spaces | Sub::Mcp | Sub::Flows => None,
             Sub::Shortcuts => self.shortcuts.row_at(at),
             Sub::Trackers => self.trackers.row_at(at),
         }
@@ -226,7 +234,7 @@ impl Settings {
         match self.sub {
             Sub::Codehead => Some(&self.form),
             Sub::Harnesses => Some(&self.harness),
-            Sub::Mcp | Sub::Shortcuts | Sub::Trackers | Sub::Flows => None,
+            Sub::Spaces | Sub::Mcp | Sub::Shortcuts | Sub::Trackers | Sub::Flows => None,
         }
     }
 
@@ -242,6 +250,7 @@ impl Settings {
                 && self
                     .open_form()
                     .is_some_and(|form| form.typing() || form.page.is_some()))
+            || (!self.rail && self.sub == Sub::Spaces && self.spaces.holds_esc())
     }
 
     /// A key for the path suggestions of an open input. True: used.
@@ -271,6 +280,7 @@ impl Settings {
         let up = match self.sub {
             Sub::Codehead => self.form.key(key) == Action::Header,
             Sub::Harnesses => self.harness.key(key) == Action::Header,
+            Sub::Spaces => !self.spaces.key(key),
             Sub::Mcp => !self.mcp.key(key),
             Sub::Shortcuts => !self.shortcuts.key(key),
             Sub::Trackers => !self.trackers.key(key),
@@ -290,6 +300,10 @@ impl Settings {
             return &[("↑↓", "move"), ("enter", "go to it"), ("esc", "back")];
         }
 
+        if self.rail && self.sub == Sub::Spaces {
+            return self.spaces.help(true);
+        }
+
         if self.rail {
             return &[
                 ("↑↓", "section"),
@@ -302,6 +316,7 @@ impl Settings {
         match self.sub {
             Sub::Codehead => self.form.help(),
             Sub::Harnesses => self.harness.help(),
+            Sub::Spaces => self.spaces.help(false),
             Sub::Mcp => self.mcp.help(),
             Sub::Shortcuts => self.shortcuts.help(),
             Sub::Trackers => self.trackers.help(),

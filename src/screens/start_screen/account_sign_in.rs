@@ -22,6 +22,10 @@ impl App {
 
     /// The sign-in of account NAME of PROVIDER ended with RESULT: a toast says what came of it.
     pub(crate) fn account_sign_in_ended(&mut self, provider: &str, name: &str, result: Result<bool, String>) {
+        if let Some(settings) = self.settings.as_mut() {
+            settings.spaces.sign_in_ended(provider, name, result.clone().err());
+        }
+
         if accounts::signed_in(provider, name) {
             self.toast(format!("{provider} account {name} signed in"), false);
             return;

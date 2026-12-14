@@ -23,7 +23,6 @@ pub(super) fn document(base: &str, file: &File) -> Result<String, String> {
         ("device", &file.device),
         ("repo", &file.repo),
         ("styles", &file.styles),
-        ("agent", &file.agent),
         ("prefix", &file.prefix),
         ("models", &file.models),
         ("messages", &file.messages),

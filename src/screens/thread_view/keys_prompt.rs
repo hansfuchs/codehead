@@ -27,11 +27,9 @@ impl View {
             return Some(false);
         }
 
-        if self
-            .prompt
-            .mention
-            .key(key, &mut self.prompt.input, &self.agents.roster)
-        {
+        let reach = self.agents.reach();
+
+        if self.prompt.mention.key(key, &mut self.prompt.input, &reach) {
             take_mention_pick(self);
             return Some(false);
         }

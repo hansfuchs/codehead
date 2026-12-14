@@ -22,16 +22,16 @@ pub(super) fn profile(policy: &Policy) -> String {
     let rules = policy.rules();
 
     for (rule, path) in &rules {
-        let quoted = quote(&path.display().to_string());
+        let _ = writeln!(
+            out,
+            "{}",
+            line(*rule, &format!("subpath {}", quote(&path.display().to_string())))
+        );
+    }
 
-        let line = match rule {
-            Rule::Hide => format!("(deny file-read* file-write* (subpath {quoted}))"),
-            Rule::Write | Rule::Layered => format!("(allow file-read* file-write* (subpath {quoted}))"),
-            Rule::Read => format!("(allow file-read* (subpath {quoted}))\n(deny file-write* (subpath {quoted}))"),
-            Rule::Protect => format!("(deny file-write* (subpath {quoted}))"),
-        };
-
-        let _ = writeln!(out, "{line}");
+    // after the paths: a scratchpad of a hidden folder lies in the written temp dir
+    for (rule, pattern) in &policy.patterns {
+        let _ = writeln!(out, "{}", line(*rule, &format!("regex #\"{pattern}\"")));
     }
 
     // the pinned dirs (bwrap: mount points) stay where they are: a rename or rmdir of the dir
@@ -108,6 +108,16 @@ fn passages(rules: &[(Rule, PathBuf)]) -> BTreeSet<PathBuf> {
             })
         })
         .collect()
+}
+
+/// The profile line of RULE on the paths FILTER (`subpath "/x"`, `regex #"^/x"`) names.
+fn line(rule: Rule, filter: &str) -> String {
+    match rule {
+        Rule::Hide => format!("(deny file-read* file-write* ({filter}))"),
+        Rule::Write | Rule::Layered => format!("(allow file-read* file-write* ({filter}))"),
+        Rule::Read => format!("(allow file-read* ({filter}))\n(deny file-write* ({filter}))"),
+        Rule::Protect => format!("(deny file-write* ({filter}))"),
+    }
 }
 
 /// TEXT as a profile string literal.

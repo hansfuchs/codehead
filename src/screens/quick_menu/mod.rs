@@ -311,16 +311,24 @@ impl Menu {
             Bar,
             Repos,
             Views,
+            Space,
             Status,
             Body,
         }
 
-        let regions: &[Region] = match self.tab {
-            Tab::Threads if self.list.has_stats() => {
-                &[Region::Bar, Region::Repos, Region::Views, Region::Status, Region::Body]
-            }
-            Tab::Threads => &[Region::Bar, Region::Repos, Region::Views, Region::Body],
-            _ => &[Region::Bar, Region::Body],
+        let regions: Vec<Region> = match self.tab {
+            Tab::Threads => [
+                (Region::Bar, true),
+                (Region::Repos, true),
+                (Region::Views, true),
+                (Region::Space, self.list.has_spaces()),
+                (Region::Status, self.list.has_stats()),
+                (Region::Body, true),
+            ]
+            .into_iter()
+            .filter_map(|(region, shown)| shown.then_some(region))
+            .collect(),
+            _ => vec![Region::Bar, Region::Body],
         };
 
         let now = match (self.level, self.tab) {
@@ -328,6 +336,7 @@ impl Menu {
             (Level::Body, Tab::Threads) => match self.list.focus {
                 thread_list::Focus::Repos => Region::Repos,
                 thread_list::Focus::Views => Region::Views,
+                thread_list::Focus::Space => Region::Space,
                 thread_list::Focus::Status => Region::Status,
                 thread_list::Focus::List => Region::Body,
             },
@@ -345,6 +354,7 @@ impl Menu {
         match to {
             Region::Repos => self.list.focus = thread_list::Focus::Repos,
             Region::Views => self.list.focus = thread_list::Focus::Views,
+            Region::Space => self.list.focus = thread_list::Focus::Space,
             Region::Status => self.list.focus = thread_list::Focus::Status,
             Region::Body if self.tab == Tab::Threads => self.list.focus = thread_list::Focus::List,
             _ => {}

@@ -1,5 +1,5 @@
 //! Review order and review levels of the changes view by a side job (setting `classify`, unset:
-//! the default agent's harness, its cheapest model; `engine::side_jobs`): files in groups that
+//! the 1st installed harness, its cheapest model; `engine::side_jobs`): files in groups that
 //! do 1 thing, groups in reading order (schema / API → logic → glue → UI → docs → tests →
 //! generated), a title + why per group, a why and a level (critical · high · medium · low) per
 //! file. 1 call per set of changed paths (`<thread dir>/rank.json`), 0 tools, structured output.

@@ -9,6 +9,8 @@ description: The files codehead reads and writes, with paths.
 | --- | --- |
 | `~/.config/codehead.toml` | configuration |
 | `~/.config/codehead/agents/<name>.toml` | 1 agent |
+| `~/.config/codehead/spaces/<id>.toml` | 1 [space](/docs/concepts/spaces/) |
+| `~/.local/share/codehead/spaces/<id>/claude` | a space's Claude Code state dir (`CLAUDE_CONFIG_DIR`) |
 | `~/.local/share/codehead/threads/<id>/thread.json` | a thread: title, task, dir, agents, sessions |
 | `~/.local/share/codehead/threads/<id>/events.jsonl` | everything that happened on the thread |
 | `~/.local/share/codehead/threads/<id>/ledger.json` | the evidence ledger: checks codehead ran, exit codes, counts, overrides |

@@ -40,7 +40,8 @@ impl Host {
             .filter(|(agent, _)| roster::get(agent).is_some_and(|profile| profile.harness == "claude"))
             .map(|(agent, session)| (agent.clone(), session.clone()))
             .collect();
-        let root = crate::infra::config::home().join(".claude/projects");
+        let space = crate::domain::spaces::find(thread.space.as_deref()).ok().flatten();
+        let root = crate::engine::accounts::claude_projects(space.as_ref());
 
         for (agent, kind) in self.subagents.scan(&root, &sessions) {
             self.log(Some(&agent), kind);
@@ -69,7 +70,14 @@ pub(super) fn usage_key(agent: &str, host: &Host) -> Option<String> {
         .get(agent)
         .map(|live| live.login.clone())
         .filter(|login| !login.is_empty())
-        .or_else(|| roster::get(agent).map(|profile| profile.login()))
+        .or_else(|| {
+            let profile = roster::get(agent)?;
+            let thread = host.thread().ok()?;
+            let space = crate::domain::spaces::find(thread.space.as_deref()).ok()?;
+            let account = crate::engine::accounts::login_for(&profile, space.as_ref()).ok()?;
+
+            Some(crate::engine::accounts::key(&profile.harness, account.as_deref()))
+        })
 }
 
 fn kill_unresponsive_session(killed: bool, live: &mut super::Live) {

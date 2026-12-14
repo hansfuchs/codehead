@@ -81,10 +81,17 @@ fn keys_and_colors_tables_round_trip() {
 
 #[test]
 fn parses_keys() {
-    let file = parse("notes = \"~/n\"\nagent = \"amon\"").unwrap();
+    let file = parse("notes = \"~/n\"\nprefix = \"job\"").unwrap();
 
     assert_eq!(file.notes.as_deref(), Some("~/n"));
-    assert_eq!(file.agent.as_deref(), Some("amon"));
+    assert_eq!(file.prefix.as_deref(), Some("job"));
+}
+
+#[test]
+fn an_old_file_with_the_dropped_agent_key_still_parses() {
+    let file = parse("agent = \"amon\"\nnotes = \"~/n\"").unwrap();
+
+    assert_eq!(file.notes.as_deref(), Some("~/n"));
 }
 
 #[test]
@@ -151,19 +158,19 @@ fn scopes_route_paths_to_the_device_and_the_rest_to_shared() {
     assert_eq!(scope("harness.claude.model"), Scope::Shared);
     assert_eq!(scope("colors.accent"), Scope::Shared);
 
-    let mut file = parse("agent = 'REGI'\neditor = 'zed'\nhome = '/h'\n[harness.codex]\ncommand = 'x'\nmodel = 'm'\n[aliases]\na = '/tmp'\n").unwrap();
+    let mut file = parse("prefix = 'job'\neditor = 'zed'\nhome = '/h'\n[harness.codex]\ncommand = 'x'\nmodel = 'm'\n[aliases]\na = '/tmp'\n").unwrap();
 
     file.scheme = Some("amber".into());
     let [line, text, directory] = split(&file);
 
-    assert_eq!((line.home.as_deref(), line.agent.as_deref()), (Some("/h"), None));
+    assert_eq!((line.home.as_deref(), line.prefix.as_deref()), (Some("/h"), None));
     assert_eq!(
         (
-            text.agent.as_deref(),
+            text.prefix.as_deref(),
             text.scheme.as_deref(),
             text.get("harness.codex.model").as_deref()
         ),
-        (Some("REGI"), Some("amber"), Some("m"))
+        (Some("job"), Some("amber"), Some("m"))
     );
     assert_eq!(
         (
@@ -315,7 +322,7 @@ fn saves_preserve_comments_and_reject_external_changes() {
 
 #[test]
 fn prices_parse_per_model_and_saves_keep_them() {
-    let text = "agent = 'ada'\n[prices.\"gpt-6.1-sol\"]\ninput = 1.25\ncached = 0.125\noutput = 10\n[prices.local]\ninput = 0\noutput = 0\n";
+    let text = "prefix = 'ada'\n[prices.\"gpt-6.1-sol\"]\ninput = 1.25\ncached = 0.125\noutput = 10\n[prices.local]\ninput = 0\noutput = 0\n";
     let file = parse(text).unwrap();
     let sol = file.prices["gpt-6.1-sol"];
 
@@ -338,7 +345,7 @@ fn prices_parse_per_model_and_saves_keep_them() {
     // a settings save leaves the table as it is
     let mut edited = file.clone();
 
-    edited.agent = Some("bob".into());
+    edited.prefix = Some("bob".into());
     let saved = document(text, &edited).unwrap();
 
     assert!(saved.contains("[prices.\"gpt-6.1-sol\"]"), "{saved}");

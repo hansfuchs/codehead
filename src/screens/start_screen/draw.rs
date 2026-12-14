@@ -37,10 +37,11 @@ impl App {
         // @ dropdown: after the screen, over every row of it (modals go on top)
         if self.mention_on() {
             let avoid = self.compose.prompt.area();
+            let reach = self.mention_agents();
 
             self.compose
                 .mention
-                .render(frame, &self.compose.prompt, &self.agent_list.agents, area, avoid);
+                .render(frame, &self.compose.prompt, &reach, area, avoid);
 
             self.compose.command.render(frame, &self.compose.prompt, area, avoid);
             self.compose.shortcuts.render(frame, &self.compose.prompt, area, avoid);

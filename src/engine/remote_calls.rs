@@ -18,6 +18,7 @@ const CALL_MAX: std::time::Duration = std::time::Duration::from_mins(14);
 /// git subcommands that reach a remote.
 const REMOTE_CALLS: [&str; 4] = ["push", "fetch", "pull", "ls-remote"];
 
+use crate::domain::spaces::Space;
 use crate::infra::git::{AGENT_GUARDS, agent_guard_args};
 use crate::infra::shim_writes::WRITES;
 
@@ -57,6 +58,8 @@ pub(crate) struct Call {
     pub cwd: PathBuf,
     pub agent: String,
     pub gate: Gate,
+    /// The thread's space: its owners, gh login, ssh key, git identity (`space_remotes`).
+    pub space: Option<Space>,
 }
 
 fn checked(thread: &str, request: &Value) -> Result<Call, String> {
@@ -67,15 +70,18 @@ fn checked(thread: &str, request: &Value) -> Result<Call, String> {
         .map(|checkout| PathBuf::from(checkout.dir))
         .collect();
 
-    check(request, &checkouts, &remotes)
+    let space = crate::domain::spaces::find(stored.space.as_deref())?;
+
+    check(request, &checkouts, &remotes, space.as_ref())
 }
 
 /// REQUEST as a call: Err(why) when it leaves CHECKOUTS or does more than reach a remote.
-/// REMOTES: the configured remotes of a dir.
+/// REMOTES: the configured remotes of a dir. SPACE: the thread's (`space_remotes`).
 pub(crate) fn check(
     request: &Value,
     checkouts: &[PathBuf],
     remotes: &dyn Fn(&Path) -> Vec<String>,
+    space: Option<&Space>,
 ) -> Result<Call, String> {
     let text = |key: &str| request[key].as_str().unwrap_or_default().to_string();
     let args: Vec<String> = request["args"]
@@ -92,7 +98,7 @@ pub(crate) fn check(
     if crate::infra::shim_forward::in_lefthook_remotes(&here)
         && let Some(root) = super::lefthook_remotes::root_of(&here, checkouts)
     {
-        return lefthook_call(request, &args, here, &root, checkouts, remotes);
+        return lefthook_call(request, &args, here, &root, checkouts, remotes, space);
     }
 
     // the call runs at the checkout's root, never in the agent's cwd: a nested repo there (its
@@ -107,7 +113,7 @@ pub(crate) fn check(
     };
 
     let tool = text("tool");
-    let (gate, args) = gate(&tool, args, &here, &cwd, remotes)?;
+    let (gate, args) = gate(&tool, args, &here, &cwd, remotes, space)?;
 
     Ok(Call {
         tool,
@@ -115,6 +121,7 @@ pub(crate) fn check(
         cwd,
         agent: text("agent"),
         gate,
+        space: space.cloned(),
     })
 }
 
@@ -125,14 +132,20 @@ fn gate(
     here: &Path,
     root: &Path,
     remotes: &dyn Fn(&Path) -> Vec<String>,
+    space: Option<&Space>,
 ) -> Result<(Gate, Vec<String>), String> {
     let sub = args.first().map_or("", String::as_str);
+    let default = |sub: &str| effective_remote(root, sub);
 
     let gate = match (tool, sub) {
         ("git", "config" | "remote") => super::repo_config::gate(&args)?,
         ("git", _) if WRITES.contains(&sub) => return super::repo_writes::gate(&args, here, root),
-        ("git", _) => check_git(&args, &remotes(root), &|sub| effective_remote(root, sub)).map(|()| Gate::Run)?,
-        ("gh", _) => check_gh(&args, github_repo(root).as_deref()).map(|()| Gate::Run)?,
+        ("git", _) => {
+            check_git(&args, &remotes(root), &default)?;
+            super::space_remotes::check_git(&args, root, space, &remotes(root), &default)?;
+            Gate::Run
+        }
+        ("gh", _) => check_gh(&args, github_repo(root).as_deref(), space).map(|()| Gate::Run)?,
         (other, _) => return Err(format!("{other}: not run by the host")),
     };
 
@@ -148,6 +161,7 @@ fn lefthook_call(
     root: &Path,
     checkouts: &[PathBuf],
     remotes: &dyn Fn(&Path) -> Vec<String>,
+    space: Option<&Space>,
 ) -> Result<Call, String> {
     if request["tool"] != "git" {
         return Err(format!("{}: git only in a lefthook remotes dir", cwd.display()));
@@ -160,6 +174,7 @@ fn lefthook_call(
         .collect();
 
     super::lefthook_remotes::check(args, &cwd, root, &owners, remotes)?;
+    super::space_remotes::check_clone(args, &cwd, space)?;
 
     Ok(Call {
         tool: "git".into(),
@@ -167,6 +182,7 @@ fn lefthook_call(
         cwd,
         agent: request["agent"].as_str().unwrap_or_default().to_string(),
         gate: Gate::Run,
+        space: space.cloned(),
     })
 }
 
@@ -196,8 +212,8 @@ pub(crate) fn check_git(args: &[String], remotes: &[String], default: &dyn Fn(&s
 
 /// ARGS of gh: a command and action of `remote_rules`, 0 flag that reads a host file, sends
 /// elsewhere or (gh api) writes.
-pub(crate) fn check_gh(args: &[String], repo: Option<&str>) -> Result<(), String> {
-    super::remote_rules::check_gh(args, repo)
+pub(crate) fn check_gh(args: &[String], repo: Option<&str>, space: Option<&Space>) -> Result<(), String> {
+    super::remote_rules::check_gh(args, repo, space)
 }
 
 /// The GitHub `owner/name` of DIR's `origin`. None: 0 such remote.
@@ -276,6 +292,8 @@ impl Call {
             command.args(agent_guard_args());
         }
 
+        self.space_env(&mut command)?;
+
         // 1 push per checkout at a time, as the shim outside the sandbox does
         let lock = if self.args.first().is_some_and(|sub| sub == "push") && self.tool == "git" {
             self.push_lock()?
@@ -302,6 +320,33 @@ impl Call {
             "stdout": String::from_utf8_lossy(&out.stdout),
             "stderr": stderr,
         }))
+    }
+
+    /// The space's gh login and ssh key on COMMAND. Built here, never kept in the call: its
+    /// Debug and the ask never show the token.
+    fn space_env(&self, command: &mut Command) -> Result<(), String> {
+        let Some(space) = &self.space else {
+            return Ok(());
+        };
+
+        let user = &space.github.user;
+        let token = crate::infra::gh::token(user);
+
+        // without its token gh would run as the owner's default login
+        if self.tool == "gh" && !user.is_empty() && token.is_none() {
+            return Err(format!(
+                "gh refused: 0 token of gh login {user} of space {} (gh auth login)",
+                space.name
+            ));
+        }
+
+        let gh = crate::infra::pushlock::real_bin("gh").unwrap_or_else(|| "gh".into());
+        let (env, git) = super::space_remotes::host_env(space, token.as_deref(), &gh);
+
+        command.envs(env);
+        crate::infra::sandbox::set_git_config(command, &git);
+
+        Ok(())
     }
 
     fn push_lock(&self) -> Result<Option<crate::infra::pushlock::Guard>, String> {

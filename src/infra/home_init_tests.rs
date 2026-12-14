@@ -20,7 +20,7 @@ fn init_moves_files_links_back_and_splits_settings() {
     std::fs::write(config.join("mcp.toml"), "[linear]\nurl = \"https://x\"\n").unwrap();
     let local = config.join("codehead.toml");
     let config_text = format!(
-        "# mine\nagent = \"REGI\"\nnotes = \"{0}/notes/\"\nhome = \"{0}\"\neditor = \"zed\"\n\n[colors]\nscheme = \"amber\"\n\n[aliases]\n\"x:y\" = \"/tmp/y\"\n",
+        "# mine\nprefix = \"job\"\nnotes = \"{0}/notes/\"\nhome = \"{0}\"\neditor = \"zed\"\n\n[colors]\nscheme = \"amber\"\n\n[aliases]\n\"x:y\" = \"/tmp/y\"\n",
         home.display()
     );
 
@@ -49,7 +49,7 @@ fn init_moves_files_links_back_and_splits_settings() {
     let layers = config::read_layers(&local).unwrap();
     let (shared, device) = (layers.shared.clone().unwrap(), layers.device.clone().unwrap());
 
-    assert_eq!(shared.file.agent.as_deref(), Some("REGI"));
+    assert_eq!(shared.file.prefix.as_deref(), Some("job"));
     assert_eq!(shared.file.scheme.as_deref(), Some("amber"));
     assert_eq!(device.file.editor.as_deref(), Some("zed"));
     assert_eq!(device.file.aliases.get("x:y").map(String::as_str), Some("/tmp/y"));
@@ -59,7 +59,7 @@ fn init_moves_files_links_back_and_splits_settings() {
     let pointer = &layers.local.file;
 
     assert_eq!(
-        (pointer.agent.as_ref(), pointer.editor.as_ref(), pointer.notes.as_ref()),
+        (pointer.prefix.as_ref(), pointer.editor.as_ref(), pointer.notes.as_ref()),
         (None, None, None)
     );
     assert!(pointer.home.is_some() && pointer.device.is_some());

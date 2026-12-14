@@ -4,8 +4,10 @@ use crate::ui::theme;
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use std::path::Path;
-/// Archive AGENT. It leaves its threads; a thread left with 0 agents gets FALLBACK as lead.
-pub(crate) fn delete(agent: &Agent, fallback: &Agent, uses: &[Use], _logs: &Path) -> Vec<Line<'static>> {
+
+/// Archive AGENT. It leaves its threads; a thread left with 0 agents keeps its history (the owner
+/// joins 1 later).
+pub(crate) fn delete(agent: &Agent, uses: &[Use], _logs: &Path) -> Vec<Line<'static>> {
     let mut out = vec![Line::from(vec![
         Span::styled(agent.name.clone(), Style::default().fg(color(agent.color.as_deref()))),
         Span::styled(format!("  {} threads", uses.len()), theme::muted()),
@@ -13,7 +15,7 @@ pub(crate) fn delete(agent: &Agent, fallback: &Agent, uses: &[Use], _logs: &Path
     let danger = Style::default().fg(theme::pal().error());
 
     for usage in uses {
-        leave_thread(agent, fallback, &mut out, danger, usage);
+        leave_thread(agent, &mut out, danger, usage);
     }
 
     let archived = roster::get(&agent.name)
@@ -34,7 +36,7 @@ pub(crate) fn delete(agent: &Agent, fallback: &Agent, uses: &[Use], _logs: &Path
     out
 }
 
-fn leave_thread(agent: &Agent, fallback: &Agent, out: &mut Vec<Line<'_>>, danger: Style, usage: &Use) {
+fn leave_thread(agent: &Agent, out: &mut Vec<Line<'_>>, danger: Style, usage: &Use) {
     let short: String = usage.thread_id.chars().take(12).collect();
     let mut line = vec![
         Span::styled(format!("  {short} "), theme::muted()),
@@ -60,15 +62,9 @@ fn leave_thread(agent: &Agent, fallback: &Agent, out: &mut Vec<Line<'_>>, danger
         line.push(Span::styled(format!(" · leave failed: {error}"), danger));
     }
 
-    if store::load(&usage.thread_id).is_some_and(|thread| thread.agents.is_empty()) {
-        match store::update(&usage.thread_id, |thread| thread.agents.push(fallback.name.clone())) {
-            Ok(_) => line.push(Span::styled(
-                format!(" · {} leads now", fallback.name),
-                Style::default().fg(theme::pal().success()),
-            )),
-            Err(error) => line.push(Span::styled(format!(" · {error}"), danger)),
-        }
-    }
-
     out.push(Line::from(line));
 }
+
+#[cfg(test)]
+#[path = "agent_actions_tests.rs"]
+mod tests;

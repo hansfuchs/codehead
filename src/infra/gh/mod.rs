@@ -523,6 +523,8 @@ mod requests;
 pub(crate) use requests::{diff, exists, fetch, for_branches, in_dir, labels, quote, run, test_offline};
 mod watch;
 pub(crate) use watch::watch;
+mod token;
+pub(crate) use token::token;
 
 pub(crate) type Pr = PullRequest;
 

@@ -199,7 +199,7 @@ fn an_option_with_a_typed_end_opens_an_input() {
 #[test]
 fn a_free_setting_takes_typed_text() {
     let (directory, mut form) = form("free");
-    let agent = on(&mut form, "agent");
+    let editor = on(&mut form, "editor");
 
     form.open_page();
     form.key(press(KeyCode::End));
@@ -207,7 +207,7 @@ fn a_free_setting_takes_typed_text() {
     text(&mut form, "ruth");
     form.key(press(KeyCode::Enter));
 
-    assert_eq!(form.values[agent], "ruth");
+    assert_eq!(form.values[editor], "ruth");
 
     // a value that is 0 option: the cursor on "other"
     form.open_page();

@@ -128,7 +128,7 @@ impl View {
             return;
         }
 
-        // a side job (setting `handoff`): the default agent's harness, its cheapest model
+        // a side job (setting `handoff`): the 1st installed harness, its cheapest model
         let started = store::load(&self.id)
             .ok_or_else(|| "thread gone".to_string())
             .and_then(|old| crate::domain::handoff::start_writing(&old));

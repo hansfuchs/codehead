@@ -61,6 +61,7 @@ impl Settings {
         let inner = active && !self.rail;
 
         match self.sub {
+            Sub::Spaces => self.spaces.draw(frame, body, inner),
             Sub::Codehead => self.form.draw(frame, body, inner),
             Sub::Harnesses => self.harness.draw(frame, body, inner),
             Sub::Mcp => self.mcp.draw(frame, body, inner),

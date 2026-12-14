@@ -21,18 +21,23 @@ impl App {
         }
     }
 
-    /// Agents by harness (groups and agents A→Z). Only the agents tab filters.
+    /// Agents by harness (groups and agents A→Z). The agents tab: its filter and the space row's
+    /// pick; the new thread: the agents the thread's space reaches.
     pub(super) fn avisible(&self) -> Vec<(String, Vec<usize>)> {
-        let query = if self.compose.screen == Screen::Compose {
+        let compose = self.compose.screen == Screen::Compose;
+        let query = if compose {
             ""
         } else {
             self.agent_list.afilter.as_deref().unwrap_or("")
         }
         .trim()
         .to_lowercase();
+        let space = self.thread_space();
+        let pick = crate::ui::space_filter::pick_in(&self.task_space.spaces, true);
 
         crate::ui::cards::groups(&self.agent_list.agents, |agent| {
-            crate::ui::cards::matches(agent, &query)
+            reaches(compose, agent.space.as_deref(), space.as_deref(), pick.as_deref())
+                && crate::ui::cards::matches(agent, &query)
         })
     }
 
@@ -72,6 +77,21 @@ impl App {
             && self.compose.field == Field::Prompt
     }
 
+    /// The agents of the @ list: those the space of the new thread reaches. Also the space of
+    /// the `>` threads list.
+    pub(super) fn mention_agents(&mut self) -> Vec<crate::domain::agents::Agent> {
+        self.sync_task_space();
+        let space = self.thread_space();
+
+        self.compose.command.space.clone_from(&space);
+        self.agent_list
+            .agents
+            .iter()
+            .filter(|agent| crate::domain::spaces::meet(agent.space.as_deref(), space.as_deref()))
+            .cloned()
+            .collect()
+    }
+
     /// Agents for the @ dropdown: name + color.
     pub(super) fn agent_names(&self) -> Vec<(String, ratatui::style::Color)> {
         self.agent_list
@@ -105,4 +125,14 @@ fn set_agent_filter(app: &mut App, query: String) {
     }
 
     app.agent_list.aoffset = 0;
+}
+
+/// An agent of `agent_space` shows: on the new thread (COMPOSE) the thread's SPACE reaches it, on
+/// the agents tab it passes the space row's PICK.
+fn reaches(compose: bool, agent_space: Option<&str>, space: Option<&str>, pick: Option<&str>) -> bool {
+    if compose {
+        crate::domain::spaces::meet(agent_space, space)
+    } else {
+        crate::ui::space_filter::passes(pick, agent_space)
+    }
 }

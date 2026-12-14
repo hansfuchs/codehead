@@ -1,5 +1,5 @@
 //! Findings of a reviewer on the changes view's diff (setting `review`, a side job: unset, the
-//! default agent's harness on its cheapest model; `off`: 0 reviews): 1 call with read-only tools
+//! 1st installed harness on its cheapest model; `off`: 0 reviews): 1 call with read-only tools
 //! in the worktree where the runner has tools, structured output. Kept in
 //! `<thread dir>/findings.json`.
 

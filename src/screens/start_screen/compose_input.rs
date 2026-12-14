@@ -17,6 +17,10 @@ impl App {
         // the repo row: always (the picker finds a repo also when codehead runs outside of one)
         fields.push(Field::Repo);
 
+        if self.space_row_shown() {
+            fields.push(Field::Space);
+        }
+
         if !self.repository.wheres.is_empty() {
             fields.push(Field::Where);
         }
@@ -75,6 +79,8 @@ impl App {
     }
 
     pub(super) fn compose_key(&mut self, key: KeyEvent) {
+        self.sync_task_space();
+
         if self.flow_switch_key(key) || self.sidebar_key(key) || compose_shortcut(self, key) {
             return;
         }
@@ -82,6 +88,7 @@ impl App {
         match self.compose.field {
             Field::Drafts => compose_drafts_key(self, key),
             Field::Repo => compose_repo_key(self, key),
+            Field::Space => self.space_row_key(key),
             Field::Issue => compose_issue_key(self, key),
             Field::Access => self.task_access_key(key),
             Field::Where => compose_where_key(self, key),

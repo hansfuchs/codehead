@@ -12,6 +12,7 @@ harness field takes `harness[@account][/model]` (`claude/opus`, `claude@work/opu
 
 ```toml
 harness = "claude"        # claude · codex · opencode · goose · cursor · pi · omp · devin · grok · kimi · amp · hermes · openclaw · gemini · copilot · kiro · droid · vibe · muse
+space = "work"            # optional: works in this space only; unset: any space, see spaces
 account = "work"          # optional: a subscription account, see below
 model = "opus"            # an alias or a full model id; unset: Claude Code's default
 effort = "high"           # low · medium · high · xhigh · max
@@ -56,6 +57,12 @@ lasts 1 year: from 35 days before its end, the agent's log and `codehead account
 `codehead account add` (the same name again renews it; the next message runs on the new token).
 An `apiKeyHelper` or an API key in the `env` of `~/.claude/settings.json` wins over an account's token: keep logins out of it.
 
+With [spaces](/docs/concepts/spaces/), an account is a subscription of 1 space: the agent runs
+on the subscription of its thread's space, and `account` only picks among 2+ subscriptions of
+its harness there. settings › spaces › `+ Claude Code` / `+ Codex` signs a new one in; the
+harness list then has 0 `@account` rows. A claude account of a space keeps its sessions in the
+space's own state dir, not in `~/.claude`.
+
 ## Modes
 
 | Mode | Claude Code | ACP harnesses: the owner answers |
@@ -93,7 +100,8 @@ as your default.
 
 - **Credentials stay outside.** `git push`, `fetch`, `pull`, `ls-remote` and `gh pr`,
   `issue`, `run`, `api` (reads only) go from the sandbox to the thread's host, which runs them
-  with your keys: only in a checkout of the thread, only to a configured remote, 0 hooks.
+  with your keys: only in a checkout of the thread, only to a configured remote, 0 hooks (on a
+  thread of a [space](/docs/concepts/spaces/#github): only to its GitHub owners, with its login and key).
   Everything else of `gh` has 0 token in the sandbox.
 - **Keychain logins reach the sandbox another way.** The sandbox hides `~/Library/Keychains`
   on macOS (1 file holds every item, the gh token too) and the D-Bus bus (Secret Service) on
@@ -165,6 +173,12 @@ as your default.
   from the commit the worktree started on (without one: the main checkout's HEAD), never from
   the worktree's copy.
 
+With [spaces](/docs/concepts/spaces/), a thread's sandbox also hides the other spaces: their
+folders, their threads' worktrees, their records in codehead's data dir, their harness state
+and Claude scratchpads, in every template. The access panel's row `other spaces` says
+`hidden`. With 2+ spaces, an agent without a sandbox starts on a thread of a space only after
+your `>sandbox` for that thread; see [Spaces → Sandbox off](/docs/concepts/spaces/#sandbox-off).
+
 An agent that needs more: `sandbox_write` and `sandbox_deny` in the
 [configuration](/docs/reference/configuration/), or `sandbox = "off"` in its file (only
 that agent; its card shows `⚠ unsandboxed`). Keep such an agent for setup work.
@@ -235,11 +249,12 @@ file applies to the next session.
 A session keeps the profile it started with. After an edit, codehead ends the agent's idle
 sessions; the next message starts them again with the new profile and the conversation kept.
 A changed harness or codex account starts fresh (a claude account keeps the conversation: its
-sessions stay in `~/.claude`). Agents mid-turn keep going on the old profile until
+sessions stay in `~/.claude`, or in its space's state dir). Agents mid-turn keep going on the old profile until
 the turn ends.
 
-## Default agent
+## Picks and deletes
 
-The default agent is preselected for new threads and leads threads of deleted agents: the
-`agent` config key, else an agent named `amon`, else the first agent by name. Deleting an
-agent archives its file: old threads still show its name.
+A new thread starts with 0 agents picked: pick 1 or more on the form (`-a` picks them from the
+CLI); a start with 0 picks asks for an agent. Deleting an agent archives its file and takes it
+off its threads: old threads still show its name in their history. A thread left with 0 agents
+keeps its history until you add 1.

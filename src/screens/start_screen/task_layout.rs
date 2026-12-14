@@ -12,6 +12,8 @@ pub(super) struct TaskLayout {
     pub(super) i_title: Rect,
     pub(super) l_where: Rect,
     pub(super) repo_row: Rect,
+    /// The row `space` and its note (a repo in 0 space while spaces exist).
+    pub(super) space_row: Rect,
     pub(super) info: Rect,
     pub(super) opts: Rect,
     pub(super) l_issue: Rect,
@@ -56,15 +58,22 @@ impl Stack {
 }
 
 impl App {
+    /// Rows of "works in": the space row + a blank (`space_h`), the branch row (`branch_h`, a git
+    /// repo only), all of it with the repo row and the 2 branch boxes (`works_h`).
+    fn works_heights(&self, full: u16) -> (u16, u16, u16) {
+        let branch_h = u16::from(!self.repository.wheres.is_empty());
+        let space_h = 2 * u16::from(self.space_row_shown());
+
+        (space_h, branch_h, 1 + space_h + branch_h + 2 * branch_h * full)
+    }
+
     pub(super) fn task_layout(&self, area: Rect) -> TaskLayout {
         let full = u16::from(!self.compose.simple);
         let title_rows = (self.compose.title.rows_for(area.width.saturating_sub(2)) as u16).min(3) * full;
         let n_notes = self.note_list.selected.len();
         let note_rows = n_notes.min(5) as u16 + u16::from(n_notes > 5) + self.compose.carry.len().min(5) as u16;
 
-        // works in: repo, the branch row + its 2 boxes (a git repo only)
-        let branch_h = u16::from(!self.repository.wheres.is_empty());
-        let works_h = 1 + branch_h + 2 * branch_h * full;
+        let (space_h, branch_h, works_h) = self.works_heights(full);
 
         // the issue row (a tracker)
         let issue_h = u16::from(self.issue_row_shown()) * full;
@@ -107,7 +116,7 @@ impl App {
         let (l_notes, notes) = stack.section(full, note_rows);
         let start = stack.take(start_h);
 
-        let [repo_row, info, opts] = works_rows(works, branch_h, full);
+        let [repo_row, space_row, info, opts] = works_rows(works, space_h, branch_h, full);
 
         TaskLayout {
             n_notes,
@@ -118,6 +127,7 @@ impl App {
             i_title,
             l_where,
             repo_row,
+            space_row,
             info,
             opts,
             l_issue,
@@ -133,15 +143,21 @@ impl App {
     }
 }
 
-/// The rows of "works in": the repo, the branch (a git repo), its 2 boxes (the full form).
-fn works_rows(works: Rect, branch_h: u16, full: u16) -> [Rect; 3] {
+/// The rows of "works in": the repo, its space (`space_h` rows), the branch (a git repo), its 2
+/// boxes (the full form).
+fn works_rows(works: Rect, space_h: u16, branch_h: u16, full: u16) -> [Rect; 4] {
     let row = |i: u16, height: u16| Rect {
         y: works.y + i,
         height: height.min(works.height.saturating_sub(i)),
         ..works
     };
 
-    [row(0, 1), row(1, branch_h), row(2, 2 * branch_h * full)]
+    [
+        row(0, 1),
+        row(1, space_h),
+        row(1 + space_h, branch_h),
+        row(2 + space_h, 2 * branch_h * full),
+    ]
 }
 
 fn task_agent_height(app: &App, area: Rect, available: u16) -> u16 {

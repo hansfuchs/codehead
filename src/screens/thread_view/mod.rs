@@ -92,6 +92,9 @@ mod sandbox;
 mod selection;
 mod shell;
 mod shell_command;
+mod space_ask;
+#[cfg(test)]
+pub(crate) use space_ask::tests::{ask_card, bar_chip, sandbox_off_card, sidebar_space_row};
 mod stream;
 mod stream_cache;
 mod stream_geometry;
@@ -545,3 +548,7 @@ use crate::domain::drafts::save_prompt_draft;
 #[cfg(test)]
 #[path = "thread_view_context_click_tests.rs"]
 mod context_click_tests;
+
+#[cfg(test)]
+#[path = "thread_view_mention_space_tests.rs"]
+mod mention_space_tests;

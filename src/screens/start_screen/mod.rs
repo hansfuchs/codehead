@@ -96,21 +96,31 @@ fn choices_of(repo: &Path, cwd: &Path, branches: Vec<String>, checkouts: HashMap
 }
 
 const F_NAME: usize = 0;
-const F_HARNESS: usize = 1;
-const F_MODEL: usize = 2;
-const F_EFFORT: usize = 3;
-const F_COLOR: usize = 4;
-const F_MODE: usize = 5;
-const F_STYLE: usize = 6;
-const F_MCP: usize = 7;
-const F_SET: usize = 8;
-const F_SPRITE: usize = 9;
-const F_VOICE: usize = 10;
-const F_PROMPT: usize = 11;
-const F_BUTTONS: usize = 12;
-const FORM_FIELDS: usize = 13;
+/// The space the agent works in (1+ space): ←→ pick.
+const F_SPACE: usize = 1;
+const F_HARNESS: usize = 2;
+/// The subscription of the harness in the agent's space (2+ there): ←→ pick.
+const F_SUBSCRIPTION: usize = 3;
+const F_MODEL: usize = 4;
+const F_EFFORT: usize = 5;
+const F_COLOR: usize = 6;
+const F_MODE: usize = 7;
+const F_STYLE: usize = 8;
+const F_MCP: usize = 9;
+const F_SET: usize = 10;
+const F_SPRITE: usize = 11;
+const F_VOICE: usize = 12;
+const F_PROMPT: usize = 13;
+const F_BUTTONS: usize = 14;
+const FORM_FIELDS: usize = 15;
 
-type AgentSnapshot = (Vec<Agent>, String, HashMap<String, Vec<Use>>);
+/// The roster, the effort, the usage, the spaces (tests: None).
+type AgentSnapshot = (
+    Vec<Agent>,
+    String,
+    HashMap<String, Vec<Use>>,
+    Option<Vec<crate::domain::spaces::Space>>,
+);
 
 /// 2 esc presses within this time: quit on the task tab, close local controls elsewhere.
 const DOUBLE_ESC: Duration = Duration::from_millis(500);
@@ -262,8 +272,10 @@ fn flow_default_set(key: &str, slug: &str) {
 mod account_sign_in;
 mod actions;
 mod agent_form;
+mod agent_form_space;
 mod agent_navigation;
 mod agents_draw;
+mod agents_space;
 mod app_state;
 mod commands;
 mod compose_draw;
@@ -297,6 +309,7 @@ mod task_flows;
 mod task_message;
 mod task_sidebar;
 mod task_sidebar_draw;
+mod task_space;
 mod threads_draw;
 mod where_menu;
 
@@ -306,6 +319,13 @@ pub(crate) use app_state::App;
 #[cfg(test)]
 #[path = "start_screen_tests.rs"]
 mod start_screen_tests;
+
+#[cfg(test)]
+pub(crate) use agent_form_space::tests::agent_form_on_login;
+#[cfg(test)]
+pub(crate) use agents_space::tests::{agents_on_any_space, agents_on_space_card, threads_on_space_row};
+#[cfg(test)]
+pub(crate) use task_space::tests::new_thread_of_0_space;
 
 #[cfg(test)]
 #[path = "start_screen_navigation_keys_tests.rs"]

@@ -21,6 +21,12 @@ pub(crate) fn run(id: &str) -> ! {
     // the sandbox's $HOME scan ready before the 1st spawn
     std::thread::spawn(crate::engine::sandbox::warm);
 
+    // after `bind`: 1 host per thread moves its space's transcripts, before its 1st resume
+    crate::engine::accounts::move_transcripts_of(&thread);
+
+    // a grant of the owner's into another space's folder ends before the 1st spawn
+    let thread = crate::engine::sandbox::drop_walled_grants(thread);
+
     // a plan window ends: its next one starts 1 min after (agents work without the screen too)
     crate::engine::warm::watch();
     let (tx, rx) = mpsc::channel::<Input>();

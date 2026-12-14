@@ -12,7 +12,11 @@ impl App {
 
         for (name, label, bin) in &form.harnesses {
             rows.push((name.clone(), label.clone(), bin.clone()));
-            rows.extend(account_rows(name, label));
+
+            // with spaces the subscription follows the space: its own row, 0 `@account` rows
+            let accounts = form.spaces.is_empty().then(|| account_rows(name, label));
+
+            rows.extend(accounts.into_iter().flatten());
         }
 
         if !rows.iter().any(|(value, _, _)| *value == cur) {

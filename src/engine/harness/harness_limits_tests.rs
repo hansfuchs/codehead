@@ -76,6 +76,7 @@ fn each_harness_command_from_the_real_home_stays_under_the_kernel_limits() {
             system: "",
             exe,
             extra: &[],
+            space: None,
         };
         let mut command = crate::infra::sandbox::command(&backend, &policy, harness, &repo, exe);
 

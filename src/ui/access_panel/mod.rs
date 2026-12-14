@@ -46,6 +46,9 @@ pub(crate) struct Panel {
     error: Option<String>,
     /// What the last key did (`r`: the repo default saved).
     note: Option<String>,
+    /// A thread of a space: the other spaces, hidden from its sandbox (true) or not, and their
+    /// folders (`work: 1 folder`).
+    other_spaces: Option<(bool, String)>,
     /// Click targets of the last draw: (row, cursor index).
     rows: Vec<(Rect, usize)>,
 }
@@ -88,11 +91,30 @@ impl Panel {
             adding: None,
             error: None,
             note: None,
+            other_spaces: None,
             rows: Vec::new(),
         };
 
         panel.paths = path_rows(&panel, repos);
         panel
+    }
+
+    /// The row `other spaces` of a thread of SPACE among SPACES: HIDDEN, the thread's sandbox is
+    /// on. 0 space, 0 other space: 0 row.
+    pub(crate) fn with_spaces(
+        mut self,
+        space: Option<&str>,
+        spaces: &[crate::domain::spaces::Space],
+        hidden: bool,
+    ) -> Panel {
+        let others: Vec<String> = spaces
+            .iter()
+            .filter(|other| space.is_some_and(|own| own != other.id))
+            .map(folders)
+            .collect();
+
+        self.other_spaces = (!others.is_empty()).then(|| (hidden, others.join(" · ")));
+        self
     }
 
     /// The access that applies: the defaults, the thread's own on top.
@@ -151,6 +173,13 @@ fn name_of(path: &Path) -> String {
         || path.display().to_string(),
         |name| name.to_string_lossy().into_owned(),
     )
+}
+
+/// The folders of another space: `personal: 1 folder`.
+fn folders(other: &crate::domain::spaces::Space) -> String {
+    let plural = if other.roots.len() == 1 { "" } else { "s" };
+
+    format!("{}: {} folder{plural}", other.name, other.roots.len())
 }
 
 #[cfg(test)]

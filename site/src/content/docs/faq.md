@@ -21,7 +21,7 @@ No telemetry, in the tool or on the site, and no analytics script. The site's ho
 standard request logs. The tool makes at most 1 request per day to github.com to look for a newer
 release; `CODEHEAD_NO_UPDATE_CHECK=1` turns that off. Your agents talk to their own providers,
 as they do without codehead. `git` and `gh` talk to your remote when you push, open a pull
-request or watch CI. Side jobs (classifier, reviewer, commit drafts) run on your default agent's
+request or watch CI. Side jobs (classifier, reviewer, commit drafts) run on your 1st installed
 harness or on a model server you configure, for example Ollama.
 
 ## What does it add over Claude Code in tmux?
@@ -38,6 +38,9 @@ codehead starts the CLI you installed and logged in to: `claude -p` for Claude C
 `codex app-server` for Codex, the Agent Client Protocol for the others. Your login stays inside that CLI. codehead has no API key of
 its own and no token proxy. Whether your plan covers this kind of use is a question for your
 provider's terms.
+
+A work plan and a personal plan side by side: each goes into its
+[space](/docs/concepts/spaces/), and a thread runs on the subscription of its space only.
 
 ## Was codehead written by agents?
 

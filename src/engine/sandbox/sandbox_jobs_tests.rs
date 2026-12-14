@@ -4,6 +4,8 @@ fn job() -> Job {
     Job {
         backend: Backend::Bwrap("/usr/bin/bwrap".into()),
         network: Network::On,
+        walls: Walls::default(),
+        git_config: Vec::new(),
     }
 }
 
@@ -138,4 +140,34 @@ fn a_sandboxed_commit_hook_writes_the_index_but_never_head_or_refs() {
     }
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A job of a thread of a space: another space's folder hidden, the space's git identity set.
+#[test]
+fn a_job_of_a_space_keeps_its_walls_and_identity() {
+    let dir = repo("jobs-walls");
+    let other = crate::infra::fixture::temp_dir("jobs-walls-other");
+    let walled = Job {
+        walls: Walls {
+            hide: vec![other.clone()],
+            ..Walls::default()
+        },
+        git_config: vec![("user.email".to_string(), "ada@acme.dev".to_string())],
+        ..job()
+    };
+
+    let (_, policy) = read_only(walled, &dir, std::slice::from_ref(&dir), Vec::new());
+    let (_, open) = read_only(job(), &dir, std::slice::from_ref(&dir), Vec::new());
+
+    assert!(policy.hide.contains(&other));
+    assert!(policy.write.contains(&dir));
+    assert!(
+        policy
+            .git_config
+            .contains(&("user.email".to_string(), "ada@acme.dev".to_string()))
+    );
+    assert!(!open.hide.contains(&other));
+
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&other);
 }

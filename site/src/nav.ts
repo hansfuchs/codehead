@@ -16,6 +16,7 @@ export const nav: { label: string; items: { slug: string; label: string }[] }[] 
       { slug: 'concepts/tasks', label: 'Tasks' },
       { slug: 'concepts/threads', label: 'Threads' },
       { slug: 'concepts/agents', label: 'Agents' },
+      { slug: 'concepts/spaces', label: 'Spaces' },
       { slug: 'concepts/messaging', label: 'Agents together' },
       { slug: 'concepts/thread-view', label: 'Thread view' },
       { slug: 'concepts/models', label: 'Models' },

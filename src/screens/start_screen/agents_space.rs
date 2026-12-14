@@ -1,0 +1,72 @@
+//! The row `space` of the agents tab, under its filter: all · each space · any space (the
+//! agents of 0 space). ←→ step the session's pick (`ui::space_filter`), shared with the
+//! threads and merge tabs; only shown with 1+ space.
+
+use ratatui::Frame;
+use ratatui::layout::Rect;
+
+use super::{App, KeyCode, KeyEvent, Tab};
+use crate::ui::space_filter;
+
+impl App {
+    /// The agents tab shows the row: 1+ space.
+    pub(super) fn agent_space_shown(&self) -> bool {
+        self.tab == Tab::Agents && !self.task_space.spaces.is_empty()
+    }
+
+    /// The row's choices, counted over the agents the filter keeps.
+    fn agent_space_choices(&self) -> Vec<space_filter::Choice> {
+        let query = self.agent_list.afilter.as_deref().unwrap_or("").trim().to_lowercase();
+        let items: Vec<Option<&str>> = self
+            .agent_list
+            .agents
+            .iter()
+            .filter(|agent| crate::ui::cards::matches(agent, &query))
+            .map(|agent| agent.space.as_deref())
+            .collect();
+
+        space_filter::choices(&self.task_space.spaces, &items, true)
+    }
+
+    /// ↑ from the 1st card: the row, else the tabs.
+    pub(super) fn agents_up_from_top(&mut self) {
+        if self.agent_space_shown() {
+            self.agent_list.space_focus = true;
+        } else {
+            self.tabs_focus = true;
+        }
+    }
+
+    /// The keys on the row: ←→ the pick (the cursor on the 1st agent it keeps), ↑ the tabs,
+    /// ↓ / enter the cards.
+    pub(super) fn agent_space_key(&mut self, key: KeyEvent) {
+        match key.code {
+            KeyCode::Up | KeyCode::Char('k') => {
+                self.agent_list.space_focus = false;
+                self.tabs_focus = true;
+            }
+            KeyCode::Down | KeyCode::Char('j') | KeyCode::Enter => self.agent_list.space_focus = false,
+            KeyCode::Left | KeyCode::Right | KeyCode::Char('h' | 'l') => {
+                space_filter::step(&self.agent_space_choices(), space_filter::direction(key.code));
+                self.agent_list.aoffset = 0;
+                self.agent_list.acursor = self.first_visible_agent().unwrap_or(self.agent_list.acursor);
+            }
+            _ => {}
+        }
+    }
+
+    /// The 1st agent card the filters keep.
+    fn first_visible_agent(&self) -> Option<usize> {
+        self.avisible().iter().flat_map(|(_, group)| group).next().copied()
+    }
+
+    pub(super) fn draw_agent_space_row(&self, frame: &mut Frame, row: Rect) {
+        let choices = self.agent_space_choices();
+
+        space_filter::draw(frame.buffer_mut(), row, &choices, self.agent_list.space_focus);
+    }
+}
+
+#[cfg(test)]
+#[path = "start_screen_agents_space_tests.rs"]
+pub(crate) mod tests;

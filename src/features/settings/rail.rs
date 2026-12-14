@@ -3,18 +3,20 @@
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
-use ratatui::text::Line;
+use ratatui::style::Color;
+use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
 use super::{Action, Settings, Sub};
-use crate::ui::theme;
+use crate::ui::{space_filter, theme};
 
-/// An entry of the rail: what it opens (SECTION: of the codehead form).
-#[derive(Clone, Copy)]
+/// An entry of the rail: what it opens (SECTION: of the codehead form, the space).
 pub(super) struct Entry {
     pub(super) sub: Sub,
     pub(super) section: usize,
-    pub(super) label: &'static str,
+    pub(super) label: String,
+    /// The color of its `▪` (a space's).
+    pub(super) color: Option<Color>,
     /// The title of its group.
     pub(super) group: &'static str,
 }
@@ -30,48 +32,73 @@ const OTHERS: [(Sub, &str, &str); 5] = [
 impl Settings {
     /// The entries, top to bottom.
     pub(super) fn entries(&self) -> Vec<Entry> {
+        let spaces = self
+            .spaces
+            .entries()
+            .into_iter()
+            .enumerate()
+            .map(|(section, (label, color))| Entry {
+                sub: Sub::Spaces,
+                section,
+                label,
+                color,
+                group: "spaces",
+            });
+
         let sections = self.form.sections.iter().enumerate().map(|(section, found)| Entry {
             sub: Sub::Codehead,
             section,
-            label: found.title,
+            label: found.title.to_string(),
+            color: None,
             group: "codehead",
         });
 
         let others = OTHERS.iter().map(|&(sub, label, group)| Entry {
             sub,
             section: 0,
-            label,
+            label: label.to_string(),
+            color: None,
             group,
         });
 
-        sections.chain(others).collect()
+        spaces.chain(sections).chain(others).collect()
     }
 
     /// The open entry.
     pub(super) fn entry(&self) -> usize {
+        let section = match self.sub {
+            Sub::Codehead => self.form.section,
+            Sub::Spaces => self.spaces.open,
+            _ => 0,
+        };
+
         self.entries()
             .iter()
-            .position(|entry| {
-                entry.sub == self.sub && (entry.sub != Sub::Codehead || entry.section == self.form.section)
-            })
+            .position(|entry| entry.sub == self.sub && entry.section == section)
             .unwrap_or(0)
     }
 
     /// Entry AT opens.
     pub(super) fn go(&mut self, at: usize) {
-        let Some(entry) = self.entries().get(at).copied() else {
+        let Some(entry) = self.entries().into_iter().nth(at) else {
             return;
         };
 
         self.switch(entry.sub);
 
-        if entry.sub == Sub::Codehead {
-            self.form.open_section(entry.section);
+        match entry.sub {
+            Sub::Codehead => self.form.open_section(entry.section),
+            Sub::Spaces => self.spaces.open(entry.section),
+            _ => {}
         }
     }
 
     pub(super) fn rail_key(&mut self, key: KeyEvent) -> Action {
         let at = self.entry();
+
+        if self.sub == Sub::Spaces && self.spaces.rail_key(key) {
+            return Action::None;
+        }
 
         match key.code {
             KeyCode::Up | KeyCode::Char('k') if at == 0 => return Action::Header,
@@ -86,7 +113,6 @@ impl Settings {
 
         Action::None
     }
-
     /// The rail in AREA, as the sidebar of a thread: the section bg, lowercase titles on the
     /// panel bg.
     pub(super) fn draw_rail(&mut self, frame: &mut Frame, area: Rect, active: bool) {
@@ -126,15 +152,27 @@ impl Settings {
                 let first = at == 0 || entries[at - 1].group != entry.group;
                 let title = first.then(|| (Line::styled(format!(" {}", entry.group), theme::muted()), None));
 
+                let pill = at == open && keys;
+
                 let style = match (at == open, keys) {
                     (true, true) => theme::pill(),
                     (true, false) => theme::pill_dim(),
+                    // `+ new space`: an action, in accent like every `+`
+                    _ if entry.sub == Sub::Spaces && entry.color.is_none() => theme::accent(),
                     _ => theme::text(),
                 };
 
-                title
-                    .into_iter()
-                    .chain([(Line::styled(format!("  {}", entry.label), style), Some(at))])
+                let line = match entry.color {
+                    Some(color) => Line::from(vec![
+                        Span::raw("  "),
+                        Span::styled("▪ ", space_filter::mark_style(style, color, pill)),
+                        Span::raw(entry.label.clone()),
+                    ])
+                    .style(style),
+                    None => Line::styled(format!("  {}", entry.label), style),
+                };
+
+                title.into_iter().chain([(line, Some(at))])
             })
             .collect()
     }

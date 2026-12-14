@@ -222,3 +222,31 @@ fn the_oauth_flag_round_trips_and_stays_out_when_off() {
     assert!(!plain.contains("oauth"), "{plain}");
     assert!(toml::from_str::<Server>(&text).unwrap().oauth);
 }
+
+#[test]
+fn in_space_keeps_the_servers_a_thread_of_its_space_reaches() {
+    let spaces = [
+        crate::domain::spaces::Space {
+            id: "work".into(),
+            mcp: vec!["jira".into()],
+            ..Default::default()
+        },
+        crate::domain::spaces::Space {
+            id: "personal".into(),
+            mcp: vec!["notion".into()],
+            ..Default::default()
+        },
+    ];
+    let listed: Vec<String> = ["jira", "notion", "files"]
+        .iter()
+        .map(|name| (*name).to_string())
+        .collect();
+
+    let work = in_space(&listed, &spaces, Some("work"));
+    let personal = in_space(&listed, &spaces, Some("personal"));
+    let unspaced = in_space(&listed, &spaces, None);
+
+    assert_eq!(work, ["jira", "files"]);
+    assert_eq!(personal, ["notion", "files"]);
+    assert_eq!(unspaced, listed, "a thread of 0 space keeps every server");
+}

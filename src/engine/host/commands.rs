@@ -85,7 +85,10 @@ fn command_prompt(request: &Value, host: &mut Host) -> Result<Value, String> {
     let mut to = request_list(request, "to");
 
     if to.is_empty() {
-        let names: Vec<String> = roster::active().into_iter().map(|profile| profile.name).collect();
+        let names: Vec<String> = crate::engine::accounts::reachable(thread.space.as_deref())
+            .into_iter()
+            .map(|profile| profile.name)
+            .collect();
 
         to = mentions(&text, &names);
     }
@@ -151,10 +154,16 @@ fn command_send(request: &Value, host: &mut Host) -> Result<Value, String> {
         return Err("send: 0 messages to yourself".into());
     }
 
+    let space = host.thread()?.space;
+    let spaces = space.as_ref().map(|_| crate::domain::spaces::all()).unwrap_or_default();
+
     for agent in &to {
-        roster::get(agent)
+        let profile = roster::get(agent)
             .filter(|profile| !profile.archived)
             .ok_or_else(|| format!("no agent {agent}"))?;
+
+        crate::engine::accounts::reach(&profile, space.as_deref(), &spaces)
+            .map_err(|error| format!("send: {error}"))?;
     }
 
     host.log(

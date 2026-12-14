@@ -94,7 +94,7 @@ pub(super) fn sandbox(
     look: &crate::infra::config::File,
     crew: &[Member],
 ) -> Result<(String, String, PathBuf), String> {
-    configure_tutorial(look, crew)?;
+    configure_tutorial(look)?;
     install_crew(crew)?;
 
     let by = |role: &str| {
@@ -240,7 +240,7 @@ fn sweep_entry(entry: &std::fs::DirEntry) {
     let _ = std::fs::remove_dir_all(entry.path());
 }
 
-fn configure_tutorial(look: &crate::infra::config::File, crew: &[Member]) -> Result<(), String> {
+fn configure_tutorial(look: &crate::infra::config::File) -> Result<(), String> {
     let cfg = crate::infra::config::File {
         scheme: look.scheme.clone(),
         colors: look.colors.clone(),
@@ -248,7 +248,6 @@ fn configure_tutorial(look: &crate::infra::config::File, crew: &[Member]) -> Res
         thoughts: look.thoughts.clone(),
         menu_key: look.menu_key.clone(),
         command_key: look.command_key.clone(),
-        agent: crew.first().map(|member| member.name.clone()),
         // the review buttons of the changes view: 0 model calls
         review: Some("off".into()),
         rank: Some("off".into()),

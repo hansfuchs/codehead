@@ -6,7 +6,7 @@ use std::io::{BufRead, Write};
 
 use serde_json::{Value, json};
 
-use super::{client, roster};
+use super::client;
 
 /// The tool schemas. Every session gets the same list, always: a
 /// changed tool list re-writes the harness's whole prompt cache (logs: 12 of 41 sessions
@@ -332,7 +332,11 @@ fn reply_to_review_comment(thread: &str, agent: &str, args: &Value) -> Result<St
     let comment = crate::domain::changes::threads::reply(thread, agent, id, text, false)?;
 
     // `@name`: that agent gets the thread at once (as a message of this agent)
-    let names: Vec<String> = roster::active().into_iter().map(|member| member.name).collect();
+    let space = super::store::load(thread).and_then(|loaded| loaded.space);
+    let names: Vec<String> = crate::engine::accounts::reachable(space.as_deref())
+        .into_iter()
+        .map(|member| member.name)
+        .collect();
     let to = crate::domain::changes::threads::mentioned(text, &names, agent);
     if to.is_empty() {
         return Ok(format!("reply added to {id}"));
@@ -365,8 +369,8 @@ fn suggest_flow(thread: &str, agent: &str, args: &Value) -> Result<String, Strin
     Ok("suggestion shown to the owner. Go on with the current step until the owner switches.".into())
 }
 fn list_thread_agents(thread: &str, agent: &str) -> std::string::String {
-    let on = super::store::load(thread).map_or_default(|loaded| loaded.agents);
-    let rows: Vec<Value> = roster::active()
+    let (on, space) = super::store::load(thread).map_or_default(|loaded| (loaded.agents, loaded.space));
+    let rows: Vec<Value> = crate::engine::accounts::reachable(space.as_deref())
                 .iter()
                 .map(|member| json!({"name": member.name, "harness": super::harness::harness_label(member), "mode": member.mode, "on_thread": on.contains(&member.name), "you": member.name == agent}))
                 .collect();

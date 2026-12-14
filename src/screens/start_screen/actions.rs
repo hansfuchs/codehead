@@ -80,7 +80,7 @@ impl App {
                 self.toast(format!("deleting {} threads…", items.len()), false);
                 self.job(move || Job::Threads(crate::ui::worktree_preview::remove(&repo, &items, &logs)));
             }
-            ConfirmAction::Agent(agent) => delete_agent_to_fallback(self, agent),
+            ConfirmAction::Agent(agent) => delete_agent(self, *agent),
         }
     }
 
@@ -250,22 +250,19 @@ fn action_delete_threads(app: &mut App) {
 fn action_new_agent(app: &mut App) {
     let default_style = app.default_style();
 
-    app.overlays.modal = Some(Modal::Agent(Box::new(AgentForm::new(
-        None,
-        &app.agent_list.styles,
-        default_style.as_deref(),
-    ))));
+    app.overlays.modal = Some(Modal::Agent(Box::new(
+        AgentForm::new(None, &app.agent_list.styles, default_style.as_deref()).with_spaces(&app.task_space.spaces),
+    )));
 }
 
 fn action_edit_agent(app: &mut App) {
     if let Some(agent) = app.current_agent().cloned() {
         let default_style = app.default_style();
 
-        app.overlays.modal = Some(Modal::Agent(Box::new(AgentForm::new(
-            Some(agent),
-            &app.agent_list.styles,
-            default_style.as_deref(),
-        ))));
+        app.overlays.modal = Some(Modal::Agent(Box::new(
+            AgentForm::new(Some(agent), &app.agent_list.styles, default_style.as_deref())
+                .with_spaces(&app.task_space.spaces),
+        )));
     }
 }
 
@@ -274,40 +271,19 @@ fn action_delete_agent(app: &mut App) {
         return;
     };
 
-    if agent.name == app.cfg.agent {
-        app.toast(
-            format!(
-                "{} is the default agent: threads of deleted agents go there",
-                agent.name
-            ),
-            true,
-        );
-        return;
-    }
-
-    if !app.agent_list.agents.iter().any(|x| x.name == app.cfg.agent) {
-        app.toast(
-            format!("default agent {} not found: 0 agents to take over", app.cfg.agent),
-            true,
-        );
-        return;
-    }
-
     let uses = app.uses(&agent);
     let live = uses.iter().filter(|entry| !entry.live.is_empty()).count();
     let question = format!(
-        "delete {}? {} threads move to {} ({live} live: {} takes over now)",
+        "delete {}? it leaves {} threads ({live} live); their history stays",
         agent.name,
-        uses.len(),
-        app.cfg.agent,
-        app.cfg.agent
+        uses.len()
     );
 
     app.overlays.modal = Some(Modal::Confirm {
         title: "delete agent".into(),
         question,
         yes: false,
-        action: ConfirmAction::Agent(agent),
+        action: ConfirmAction::Agent(Box::new(agent)),
     });
 }
 
@@ -343,16 +319,12 @@ fn run_paths(app: &mut App) {
     }
 }
 
-fn delete_agent_to_fallback(app: &mut App, agent: agents::Agent) {
-    let Some(fallback) = app.agent_list.agents.iter().find(|x| x.name == app.cfg.agent).cloned() else {
-        return;
-    };
-
+fn delete_agent(app: &mut App, agent: agents::Agent) {
     let uses = app.uses(&agent);
     let logs = app.cfg.logs.clone();
 
     app.toast(format!("deleting {}…", agent.name), false);
-    app.job(move || Job::AgentDeleted(crate::ui::agent_actions::delete(&agent, &fallback, &uses, &logs)));
+    app.job(move || Job::AgentDeleted(crate::ui::agent_actions::delete(&agent, &uses, &logs)));
 }
 
 fn after_agent_saved(app: &mut App, form: &AgentForm, spec: &agents::Spec) {

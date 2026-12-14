@@ -31,6 +31,7 @@ impl App {
             flow_selection: FlowSelectionState::new(),
             issues: super::issue_menu::IssueState::default(),
             task_access: super::app_state::TaskAccessState::default(),
+            task_space: super::task_space::TaskSpace::load(cfg.spaces.as_deref()),
             model_catalog: ModelCatalogState::new(),
             draft_selection: DraftSelectionState::new(),
             overlays: OverlaysState::new(),

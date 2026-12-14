@@ -195,3 +195,37 @@ fn a_thread_side_job_signs_in_to_the_lead_agent_account() {
     assert_eq!(own, plain("claude", Some("home")));
     assert_eq!(alone, plain("claude", None));
 }
+
+#[test]
+fn space_refusal_refuses_an_endpoint_or_agent_of_another_space() {
+    let spaces = [
+        crate::domain::spaces::Space {
+            id: "work".into(),
+            mcp: vec!["vllm-work".into()],
+            ..Default::default()
+        },
+        crate::domain::spaces::Space {
+            id: "personal".into(),
+            ..Default::default()
+        },
+    ];
+    let personal_agent = crate::engine::roster::Agent {
+        name: "pip".into(),
+        harness: "claude".into(),
+        space: Some("personal".into()),
+        ..Default::default()
+    };
+
+    let endpoint = space_refusal("api:vllm-work:qwen", "personal", &spaces, None);
+    let own_endpoint = space_refusal("api:vllm-work:qwen", "work", &spaces, None);
+    let url = space_refusal("api:http://host:8000/v1:qwen", "personal", &spaces, None);
+    let agent = space_refusal("pip", "work", &spaces, Some(&personal_agent));
+
+    assert_eq!(
+        endpoint,
+        Err("endpoint vllm-work works for another space only: settings › spaces".into())
+    );
+    assert_eq!(own_endpoint, Ok(()));
+    assert_eq!(url, Ok(()));
+    assert!(agent.is_err_and(|error| error.contains("works in space personal only")));
+}

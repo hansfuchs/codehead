@@ -23,12 +23,20 @@ impl App {
         }
     }
 
-    /// A sign-in the mcp sub-tab asked for: the plain terminal runs it (`Suspend::Login`).
+    /// A sign-in the mcp sub-tab or a space asked for: the plain terminal runs it
+    /// (`Suspend::Login`, `Suspend::SignIn`).
     pub(super) fn take_mcp_login(&mut self) {
-        let login = self.settings.as_mut().and_then(|settings| settings.mcp.take_login());
+        let Some(settings) = self.settings.as_mut() else {
+            return;
+        };
 
-        if let Some(login) = login {
+        if let Some(login) = settings.mcp.take_login() {
             self.suspend = Some(super::Suspend::Login(login));
+        } else if let Some(sign_in) = settings.spaces.take_sign_in() {
+            self.suspend = Some(super::Suspend::SignIn {
+                provider: sign_in.provider,
+                name: sign_in.name,
+            });
         }
     }
 

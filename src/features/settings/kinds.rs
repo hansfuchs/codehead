@@ -208,10 +208,6 @@ pub(crate) const SANDBOX: Kind = Kind::Pick {
     options: sandboxes,
     free: false,
 };
-pub(crate) const AGENT: Kind = Kind::Pick {
-    options: agents,
-    free: true,
-};
 pub(crate) const EDITOR: Kind = Kind::Pick {
     options: editors,
     free: true,

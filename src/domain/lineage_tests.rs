@@ -174,3 +174,36 @@ fn a_search_lists_each_matching_thread_once_best_first() {
     assert!(!reply.contains("t3"));
     assert!(super::search_lines(&msgs, "zebra").starts_with("0 threads"));
 }
+
+fn saved_in(space: Option<&str>, title: &str, parent: Option<&str>) -> Thread {
+    let mut thread = Thread::new(title, "task", Path::new("/tmp"), Vec::new());
+
+    thread.space = space.map(String::from);
+    thread.parent = parent.map(String::from);
+    thread.save().unwrap();
+    thread
+}
+
+#[test]
+fn read_refuses_a_thread_of_another_space_and_names_the_rule_only() {
+    let personal = saved_in(Some("personal"), "secret: personal plans", None);
+    let work = saved_in(Some("work"), "work task", None);
+
+    let refused = read(&work.id, Some(&personal.id), "what happened?").unwrap_err();
+
+    assert!(refused.contains("a thread reads its own space only"), "{refused}");
+    assert!(!refused.contains("secret") && !refused.contains("/tmp"), "{refused}");
+}
+
+#[test]
+fn read_leaves_chain_members_of_another_space_out() {
+    let personal = saved_in(Some("personal"), "personal root", None);
+    let work = saved_in(Some("work"), "work child", Some(&personal.id));
+
+    let refused = read(&work.id, None, "what happened?").unwrap_err();
+
+    assert!(
+        refused.starts_with("0 other threads in this thread's chain"),
+        "{refused}"
+    );
+}

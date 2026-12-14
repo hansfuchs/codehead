@@ -11,6 +11,7 @@ impl View {
     pub(super) fn sync_sandbox(&mut self) {
         let thread = store::load(&self.id);
         let off = crate::engine::remote::tier_of(thread.as_ref()) == crate::infra::sandbox::Tier::Off;
+        let walled = thread.as_ref().is_some_and(|thread| thread.space.is_some()) && self.agents.spaces.len() >= 2;
 
         let rows: Vec<SandboxRow> = self
             .agents
@@ -24,11 +25,7 @@ impl View {
                     .any(|agent| agent.name == *name && agent.unsandboxed);
                 let outside = thread.as_ref().is_some_and(|thread| thread.outside_sandbox(name));
 
-                let state = match (off || profile_off, outside) {
-                    (true, _) => SandboxState::Off,
-                    (false, true) => SandboxState::Outside,
-                    (false, false) => SandboxState::Inside,
-                };
+                let state = behind_wall(state_of(off || profile_off, outside), outside, walled);
 
                 SandboxRow {
                     name: name.clone(),
@@ -59,10 +56,10 @@ impl View {
             ));
         }
 
-        let out = targets.iter().any(|row| row.state == SandboxState::Inside);
+        let out = targets.iter().any(|row| moves_out(row.state));
         let names: Vec<String> = targets
             .iter()
-            .filter(|row| (row.state == SandboxState::Inside) == out && row.state != SandboxState::Off)
+            .filter(|row| moves_out(row.state) == out && row.state != SandboxState::Off)
             .map(|row| row.name.clone())
             .collect();
         if names.is_empty() {
@@ -160,4 +157,28 @@ fn moved_toast(names: &[String], out: bool) -> String {
     };
 
     format!("{} {verb} {place} in this thread", names.join(", "))
+}
+
+/// Where an agent runs: OFF (0 sandbox: the setting, its profile), OUTSIDE (let out here).
+fn state_of(off: bool, outside: bool) -> SandboxState {
+    match (off, outside) {
+        (true, _) => SandboxState::Off,
+        (false, true) => SandboxState::Outside,
+        (false, false) => SandboxState::Inside,
+    }
+}
+
+/// STATE in a WALLED thread (a thread of a space, 2+ spaces: wall 7): 0 sandbox runs once the
+/// owner let it out here (OUTSIDE), else it waits on the owner.
+fn behind_wall(state: SandboxState, outside: bool, walled: bool) -> SandboxState {
+    match (state, outside) {
+        (SandboxState::Off, true) if walled => SandboxState::Outside,
+        (SandboxState::Off, false) if walled => SandboxState::Unconfirmed,
+        _ => state,
+    }
+}
+
+/// An agent in STATE leaves on `>sandbox` (else it goes back in).
+fn moves_out(state: SandboxState) -> bool {
+    matches!(state, SandboxState::Inside | SandboxState::Unconfirmed)
 }

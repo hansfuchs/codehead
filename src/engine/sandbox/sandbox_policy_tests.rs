@@ -232,6 +232,7 @@ fn each_harness_spawns_inside_the_sandbox() {
         system: "",
         exe: Path::new("/0"),
         extra: &[],
+        space: None,
     };
 
     for name in ["claude", "codex", "opencode"] {
@@ -292,6 +293,7 @@ fn an_agent_with_sandbox_off_spawns_without_it() {
         system: "",
         exe: Path::new("/0"),
         extra: &[],
+        space: None,
     };
     let harness = crate::engine::harnesses::get("opencode").unwrap();
 

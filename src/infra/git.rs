@@ -36,6 +36,31 @@ pub(crate) fn stdout(dir: &Path, args: &[&str]) -> Option<String> {
     run(dir, args, None, None).ok()
 }
 
+/// The `origin` URL of the checkout that holds DIR, read from its git config: 0 git call (a new
+/// thread's 1st frame waits on it). None: 0 checkout or 0 origin. shortcut: `url.insteadOf` and
+/// `include` are not followed; `git remote get-url` follows them.
+pub(crate) fn origin_url(dir: &Path) -> Option<String> {
+    let (_, common, _) = crate::infra::watch::git_dirs(dir)?;
+    let config = std::fs::read_to_string(common.join("config")).ok()?;
+    let mut in_origin = false;
+
+    for line in config.lines().map(str::trim) {
+        if line.starts_with('[') {
+            in_origin = line.replace(' ', "") == "[remote\"origin\"]";
+            continue;
+        }
+
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        if in_origin && key.trim().eq_ignore_ascii_case("url") {
+            return Some(value.trim().trim_matches('"').to_string());
+        }
+    }
+
+    None
+}
+
 /// A local git call's deadline (a hung hook or credential helper never holds codehead).
 pub(crate) const GIT_MAX: std::time::Duration = std::time::Duration::from_mins(10);
 

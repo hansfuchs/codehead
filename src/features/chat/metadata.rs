@@ -126,13 +126,14 @@ pub(super) fn ask_title(thread: &Thread, agent_color: Color, edge: Style) -> Vec
         count => format!(" · {} more waiting", count - 1),
     };
 
-    let what = if open_ask.tool == crate::engine::flows::run::WAIT_TOOL {
-        "waits on you"
-    } else if open_ask.questions().is_empty() {
-        "asks to run"
-    } else {
-        "asks"
-    };
+    let what =
+        if open_ask.tool == crate::engine::flows::run::WAIT_TOOL || open_ask.tool == crate::domain::chat::SPACE_TOOL {
+            "waits on you"
+        } else if open_ask.questions().is_empty() {
+            "asks to run"
+        } else {
+            "asks"
+        };
 
     vec![
         Span::styled(

@@ -13,7 +13,6 @@ notes  = "~/notes"                    # $CODEHEAD_NOTES
 styles = "~/styles"                   # $CODEHEAD_STYLES
 home   = "~/home"                     # $CODEHEAD_HOME_REPO
 repo   = "~/projects/app"             # $CODEHEAD_REPO
-agent  = "amon"                       # $CODEHEAD_AGENT
 prefix = "task"                       # $CODEHEAD_PREFIX
 models = "fable,opus,sonnet,haiku"    # $CODEHEAD_MODELS
 messages = "bubbles"                  # $CODEHEAD_MESSAGES
@@ -21,7 +20,7 @@ thoughts = "hidden"                   # $CODEHEAD_THOUGHTS
 edits = "diff"                       # $CODEHEAD_EDITS
 lean_code = "full"                   # $CODEHEAD_LEAN_CODE
 density = "fix"                      # $CODEHEAD_DENSITY
-classify = ""                         # $CODEHEAD_CLASSIFY (empty: the default agent's harness)
+classify = ""                         # $CODEHEAD_CLASSIFY (empty: the 1st installed harness)
 review = ""                           # $CODEHEAD_REVIEW
 commit = ""                           # $CODEHEAD_COMMIT
 handoff = ""                          # $CODEHEAD_HANDOFF
@@ -58,7 +57,6 @@ output = 10.0
 | `home` | unset | Home repo: a git repo with `AGENTS.md` (notes, other repos). Every agent gets its path in the system prompt and `$CODEHEAD_HOME_REPO`, so each harness reads the same rules |
 | `repo` | unset | The repo the new tab's where rows start on, as if picked in the repo picker (a new branch + worktree first). Unset, or a dir in the repo codehead starts in: that repo, its current branch first. `-b` ignores it |
 | `styles` | `output-styles/` of the app dir | output styles folder |
-| `agent` | `amon`, else the first agent | default agent |
 | `prefix` | `task` | branch prefix for new branches |
 | `models` | `fable,opus,sonnet,haiku` | Claude models in the agent form |
 | `messages` | `bubbles` | Thread view messages: `bubbles` (boxes, your messages on the right) or `lines` (name badge, a bar in the agent's color) |
@@ -66,11 +64,11 @@ output = 10.0
 | `edits` | `diff` | What an agent gets told, before its next turn, of edits in its worktree it did not make: `off`, `files` (files and line ranges) or `diff` (also your diff, max. 150 lines) |
 | `lean_code` | `full` | Code rules in the system prompt, new sessions only: `off`, `lite`, `full` or `ultra`. See [code quality](/docs/dx/code-quality/#lean-code) |
 | `density` | `fix` | Blank lines between the steps of an agent's added code, a guard directly under its variable: `off`, `note` (the agent gets the places) or `fix` (codehead changes the blank lines after the turn). See [code quality](/docs/dx/code-quality/#density) |
-| `classify` | the default agent's harness | Side job: changes view tabs and order. Sorts the changed files into critical / high / medium / low and groups them (1 call per set of paths, in the background; cached in `threads/<id>/rank.json`), `off`: path rules only. Values of every side job: [models](/docs/concepts/models/#side-jobs) |
-| `review` | the default agent's harness | Side job: changes view `V` reviews the branch diff (read-only tools on a harness) and returns findings (file, line, severity, title, body), kept in `threads/<id>/findings.json`; `off`: 0 reviews |
-| `commit` | the default agent's harness | Side job: commit message drafts of `> ship` and the changes view |
-| `handoff` | the default agent's harness | Side job: `> handoff` documents, `> compact` summaries, reads of earlier threads |
-| `workers` | the default agent's harness | Side job: the `workers` MCP tool (needs a harness: it reads files) |
+| `classify` | the 1st installed harness | Side job: changes view tabs and order. Sorts the changed files into critical / high / medium / low and groups them (1 call per set of paths, in the background; cached in `threads/<id>/rank.json`), `off`: path rules only. Values of every side job: [models](/docs/concepts/models/#side-jobs) |
+| `review` | the 1st installed harness | Side job: changes view `V` reviews the branch diff (read-only tools on a harness) and returns findings (file, line, severity, title, body), kept in `threads/<id>/findings.json`; `off`: 0 reviews |
+| `commit` | the 1st installed harness | Side job: commit message drafts of `> ship` and the changes view |
+| `handoff` | the 1st installed harness | Side job: `> handoff` documents, `> compact` summaries, reads of earlier threads |
+| `workers` | the 1st installed harness | Side job: the `workers` MCP tool (needs a harness: it reads files) |
 | `endpoints` | the presets `llamacpp`, `ollama`, `lmstudio`, `vllm` | more OpenAI-compatible servers: `name=url, …`; side jobs `api:<name>:<model>`, OpenCode agents `<name>/<model>`. See [endpoints](/docs/concepts/models/#endpoints-openai-compatible-servers) |
 | `harness.<name>.side` | Claude: `haiku`; others: a cheap model of the harness's list, else its default | the model of side jobs on that harness |
 | `harness.<name>.login_env` | Claude, Hermes, OpenClaw: `CLAUDE_CODE_OAUTH_TOKEN`; Cursor: `AGENT_CLI_CREDENTIAL_STORE` | the variable that carries a hidden login into the sandbox, see [Agents → Sandbox](/docs/concepts/agents/#sandbox) |
@@ -91,4 +89,11 @@ output = 10.0
 | `[aliases]` | none | short names for directories, see [aliases](/docs/dx/notes/#path-aliases) |
 | `[prices."<model>"]` | none | $ per 1M tokens of a model: `input`, `output` (required), `cached`, `cache_write` (default: `input`). Prices the turns of harnesses that report 0 $: Codex always, ACP agents unless their `usage_update` carries a USD cost. The model name as the harness reports it; `provider/model` also finds `model`. 0 entry: the turn costs 0 $. codehead ships 0 prices. Read when an agent's session starts; the settings tab leaves the table as it is |
 
-Agents have their own files: see [agents](/docs/concepts/agents/).
+Agents have their own files: see [agents](/docs/concepts/agents/). An agent's `space` key
+(`space = "work"`: works in that space only; unset: any space) ties it to a
+[space](/docs/concepts/spaces/).
+
+Spaces have their own files too: `~/.config/codehead/spaces/<id>.toml`, 1 per space, edited by
+settings › spaces and `codehead space`. See [the space file](/docs/concepts/spaces/#the-space-file).
+A missing `spaces` dir gets the shipped `personal` and `work`; an empty one means 0 spaces.
+With a space, its `home` replaces the setting `home` for its threads.

@@ -43,6 +43,9 @@ pub(crate) struct Card {
     /// The owner's status, while it counts (`store::Mark::holds`): it wins over LAND.
     #[serde(default)]
     pub mark: Option<crate::engine::store::Mark>,
+    /// The thread's space (None: 0 space): the bar in column 0, the space filter row.
+    #[serde(default)]
+    pub space: Option<String>,
 }
 
 /// Where a card sits in its chain (`domain::lineage`).
@@ -299,6 +302,7 @@ fn card_of(
         leftover: leftover_of(&thread, processes),
         usage: processes.get(&thread.id).cloned().unwrap_or_default(),
         mark: thread.mark.filter(|mark| mark.holds(reads.last)),
+        space: thread.space,
         repo: reads.repo,
         agents: crate::domain::thread_card::AgentActivity {
             busy: thread.busy,

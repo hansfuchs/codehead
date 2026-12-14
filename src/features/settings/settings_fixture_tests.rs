@@ -31,7 +31,9 @@ pub(super) fn form(name: &str) -> (PathBuf, Form) {
 
 pub(super) fn settings(name: &str) -> (PathBuf, Settings) {
     let directory = directory(name);
-    let settings = Settings::new(directory.join("codehead.toml"));
+    let mut settings = Settings::new(directory.join("codehead.toml"));
+
+    settings.spaces = super::spaces::SpacesTab::new(directory.join("spaces"));
 
     (directory, settings)
 }

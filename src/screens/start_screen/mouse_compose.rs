@@ -129,12 +129,8 @@ pub(super) fn mouse_compose_fields(app: &mut App, event: MouseEvent, at: Positio
     }
 
     if app.mention_on() {
-        if down
-            && app
-                .compose
-                .mention
-                .mouse(event, &mut app.compose.prompt, &app.agent_list.agents)
-        {
+        let reach = app.mention_agents();
+        if down && app.compose.mention.mouse(event, &mut app.compose.prompt, &reach) {
             return true;
         }
 

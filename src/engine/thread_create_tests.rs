@@ -84,3 +84,24 @@ fn draft_keeps_the_parents_sandbox_access_through_its_file() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn in_a_space_refuses_a_repo_in_0_space_while_spaces_exist() {
+    let spaces = [crate::domain::spaces::Space {
+        id: "work".into(),
+        roots: vec!["/home/ada/work".into()],
+        ..Default::default()
+    }];
+    let mut in_work = parent();
+
+    in_work.repo = Some("/home/ada/work/api".into());
+
+    let refused = in_a_space(&parent(), &spaces);
+
+    assert_eq!(
+        refused,
+        Err("thread_create refused: codehead is in 0 space: owner adds it in settings › spaces".into())
+    );
+    assert_eq!(in_a_space(&in_work, &spaces), Ok(()));
+    assert_eq!(in_a_space(&parent(), &[]), Ok(()), "0 spaces: as before");
+}

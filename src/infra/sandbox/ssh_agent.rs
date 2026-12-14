@@ -13,6 +13,7 @@ use super::proxy::serve as serve_each;
 
 const FAILURE: u8 = 5;
 const REQUEST_IDENTITIES: u8 = 11;
+const IDENTITIES_ANSWER: u8 = 12;
 const SIGN_REQUEST: u8 = 13;
 
 /// Max. bytes of 1 message: a sign request holds a key and a hash, never more.
@@ -25,28 +26,89 @@ const SSHSIG: &[u8] = b"SSHSIG";
 const REFUSED_NAMESPACES: [&str; 2] = ["git", "file"];
 
 /// The proxy at SOCKET (an old socket file goes first) to the agent at UPSTREAM, in its own
-/// thread.
-pub(crate) fn serve(socket: &Path, upstream: PathBuf) -> std::io::Result<()> {
+/// thread. KEYS: the only keys it lists and signs with (base64 blobs, a space's); None: each.
+pub(crate) fn serve(socket: &Path, upstream: PathBuf, keys: Option<Vec<String>>) -> std::io::Result<()> {
     let _ = std::fs::remove_file(socket);
     let listener = UnixListener::bind(socket)?;
 
-    serve_each(listener, move |conn| handle(conn, &upstream));
+    serve_each(listener, move |conn| handle(conn, &upstream, keys.as_deref()));
     Ok(())
 }
 
 /// 1 client connection: each message checked, a refused one answered with a failure.
-fn handle(mut client: UnixStream, upstream: &Path) {
+fn handle(mut client: UnixStream, upstream: &Path, keys: Option<&[String]>) {
     let mut agent: Option<UnixStream> = None;
 
     while let Some(message) = read_message(&mut client) {
-        let reply = match allowed(&message) {
-            Ok(()) => relayed(&mut agent, upstream, &message),
+        let checked = allowed(&message).and_then(|()| keys.map_or(Ok(()), |keys| own_key(&message, keys)));
+
+        let reply = match checked {
+            Ok(()) => relayed(&mut agent, upstream, &message).map(|reply| filtered(&message, reply, keys)),
             Err(_) => None,
         };
         if write_message(&mut client, &reply.unwrap_or_else(|| vec![FAILURE])).is_err() {
             return;
         }
     }
+}
+
+/// REPLY to MESSAGE, a key list cut to KEYS.
+fn filtered(message: &[u8], reply: Vec<u8>, keys: Option<&[String]>) -> Vec<u8> {
+    match keys {
+        Some(keys) if message == [REQUEST_IDENTITIES] => only_keys(&reply, keys),
+        _ => reply,
+    }
+}
+
+/// A sign request with a key of KEYS (base64 blobs). Err: a key of another space or the owner's.
+pub(crate) fn own_key(message: &[u8], keys: &[String]) -> Result<(), String> {
+    let Some((&SIGN_REQUEST, body)) = message.split_first() else {
+        return Ok(());
+    };
+
+    match string(body) {
+        Some((blob, _)) if keys.contains(&super::upstream::base64(blob)) => Ok(()),
+        _ => Err("0 signature but with the space's own key".to_string()),
+    }
+}
+
+/// The agent's key list REPLY with only the keys of KEYS (base64 blobs). A reply other than a
+/// key list: a failure.
+pub(crate) fn only_keys(reply: &[u8], keys: &[String]) -> Vec<u8> {
+    let Some((&IDENTITIES_ANSWER, body)) = reply.split_first() else {
+        return vec![FAILURE];
+    };
+    let Some((count, mut rest)) = body.split_first_chunk::<4>() else {
+        return vec![FAILURE];
+    };
+
+    let mut kept = Vec::new();
+    let mut kept_count = 0_u32;
+
+    for _ in 0..u32::from_be_bytes(*count) {
+        let Some((entry, after)) = identity(rest) else {
+            return vec![FAILURE];
+        };
+
+        let (blob, _) = string(entry).unwrap_or_default();
+
+        if keys.contains(&super::upstream::base64(blob)) {
+            kept.extend_from_slice(entry);
+            kept_count += 1;
+        }
+
+        rest = after;
+    }
+
+    [vec![IDENTITIES_ANSWER], kept_count.to_be_bytes().to_vec(), kept].concat()
+}
+
+/// 1 key of a key list at the start of BYTES (blob, comment): its bytes and the bytes after it.
+fn identity(bytes: &[u8]) -> Option<(&[u8], &[u8])> {
+    let (_, rest) = string(bytes)?;
+    let (_, after) = string(rest)?;
+
+    Some(bytes.split_at(bytes.len() - after.len()))
 }
 
 /// MESSAGE goes to the agent: a key list, a file signature outside the refused namespaces.

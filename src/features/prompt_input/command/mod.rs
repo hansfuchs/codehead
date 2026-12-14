@@ -193,6 +193,8 @@ pub(crate) struct Command {
     pub can_branch: bool,
     /// Harnesses of the thread's agents (task screen: of the picked agents), for `skills`.
     pub harnesses: Vec<String>,
+    /// The thread's space (task screen: of the repo): `threads` lists it and 0-space ones.
+    pub space: Option<String>,
     /// The repo has a tracker (`.codehead/tracker.toml`): `issue` shows on the task screen.
     pub issues: bool,
     /// The thread's agents for `sandbox` (thread view): where each runs.
@@ -445,12 +447,14 @@ fn sync_command(command: &mut Command, input: &TextArea) -> Option<(Pos, String)
 fn load_command(command: &mut Command, kind: Kind) {
     let cwd = command.cwd.clone();
     let harnesses = command.harnesses.clone();
+    let space = command.space.clone();
     let root = crate::infra::config::notes();
     let scope = CacheScope {
         kind,
         cwd: &cwd,
         root: &root,
         harnesses: &harnesses,
+        space: space.as_deref(),
     }
     .to_string();
     let name = format!("mention-{}", crate::infra::background::scope(Path::new(&scope)));
@@ -472,7 +476,7 @@ fn load_command(command: &mut Command, kind: Kind) {
         let items = match kind {
             Kind::Files => files(&cwd),
             Kind::Notes => notes(&root),
-            Kind::Threads => threads(),
+            Kind::Threads => threads(space.as_deref()),
             Kind::Branches => branches(&cwd),
             Kind::Issues => issues(&cwd),
             Kind::Skills => skills(&harnesses, &cwd),

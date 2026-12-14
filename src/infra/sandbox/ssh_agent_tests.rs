@@ -104,7 +104,7 @@ fn proxy_answers_refused_messages_itself() {
     let socket = dir.join("proxy.sock");
     let log = agent(&upstream);
 
-    serve(&socket, upstream).expect("proxy");
+    serve(&socket, upstream, None).expect("proxy");
 
     let mut conn = UnixStream::connect(&socket).expect("proxy");
 
@@ -179,7 +179,7 @@ fn ssh_keygen_signs_receipts_through_the_proxy() {
 
     let added = with_agent(&ssh_add, &upstream).arg(&key).output().expect("ssh-add");
 
-    serve(&socket, upstream).expect("proxy");
+    serve(&socket, upstream, None).expect("proxy");
 
     let sign = |namespace: &str| {
         with_agent(&keygen, &socket)
@@ -202,4 +202,47 @@ fn ssh_keygen_signs_receipts_through_the_proxy() {
     assert!(added.status.success(), "{added:?}");
     assert!(receipt);
     assert!(!commit);
+}
+
+/// An agent's key list of BLOBS, each with a comment.
+fn identities(blobs: &[&[u8]]) -> Vec<u8> {
+    let count = u32::try_from(blobs.len()).expect("count");
+    let entries = blobs
+        .iter()
+        .flat_map(|blob| [ssh_string(blob), ssh_string(b"comment")].concat());
+
+    [vec![IDENTITIES_ANSWER], count.to_be_bytes().to_vec(), entries.collect()].concat()
+}
+
+/// A space's proxy lists its own key only, 0 key: an empty list.
+#[test]
+fn a_space_lists_only_its_own_key() {
+    let own = super::super::upstream::base64(b"ssh-ed25519 key");
+    let reply = identities(&[b"ssh-ed25519 other", b"ssh-ed25519 key"]);
+
+    let listed = only_keys(&reply, std::slice::from_ref(&own));
+    let none = only_keys(&reply, &[]);
+    let broken = only_keys(&reply[..reply.len() - 2], std::slice::from_ref(&own));
+
+    assert_eq!(listed, identities(&[b"ssh-ed25519 key"]));
+    assert_eq!(none, identities(&[]));
+    assert_eq!(broken, vec![FAILURE]);
+}
+
+/// A space's proxy signs with its own key only.
+#[test]
+fn a_space_signs_with_its_own_key_only() {
+    let request = sign_request(&file_signature("doinstruct-local-ci"));
+    let own = super::super::upstream::base64(b"ssh-ed25519 key");
+    let other = super::super::upstream::base64(b"ssh-ed25519 other");
+
+    let signed = own_key(&request, std::slice::from_ref(&own));
+    let refused = own_key(&request, &[other]);
+    let keyless = own_key(&request, &[]);
+    let listing = own_key(&[REQUEST_IDENTITIES], &[]);
+
+    assert_eq!(signed, Ok(()));
+    assert!(refused.is_err());
+    assert!(keyless.is_err());
+    assert_eq!(listing, Ok(()));
 }

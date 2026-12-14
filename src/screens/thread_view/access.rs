@@ -3,7 +3,9 @@ use super::View;
 impl View {
     /// The thread's sandbox access panel (the quick menu's `w`).
     pub(super) fn open_access(&mut self) {
-        let own = crate::engine::store::load(&self.id).map_or_default(|thread| thread.access);
+        let thread = crate::engine::store::load(&self.id);
+        let hidden = crate::engine::remote::tier_of(thread.as_ref()) != crate::infra::sandbox::Tier::Off;
+        let own = thread.map_or_default(|thread| thread.access);
         let title = self.title.lines().next().unwrap_or_default().to_string();
         let mut fixed = self.checkout_state.checkouts.clone();
 
@@ -11,12 +13,13 @@ impl View {
             fixed.push(self.cwd.clone());
         }
 
-        self.access_panel = Some(crate::ui::access_panel::Panel::open(
-            &title,
-            Some(&self.id),
-            &own,
-            &fixed,
-        ));
+        self.access_panel = Some(
+            crate::ui::access_panel::Panel::open(&title, Some(&self.id), &own, &fixed).with_spaces(
+                self.agents.space.as_deref(),
+                &self.agents.spaces,
+                hidden,
+            ),
+        );
         self.stream.dirty = true;
     }
 

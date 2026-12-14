@@ -8,6 +8,7 @@ pub(crate) mod lineage;
 pub(crate) mod naming;
 pub(crate) mod notes;
 pub(crate) mod search;
+pub(crate) mod spaces;
 pub(crate) mod threads;
 
 pub(crate) mod changes;

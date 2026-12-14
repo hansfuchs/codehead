@@ -1,0 +1,150 @@
+use super::super::start_screen_tests::{buffer, card, drawn, key, test_app};
+use super::super::{App, Tab};
+use crate::domain::agents::Agent;
+use crate::domain::spaces::Space;
+use crate::infra::background::Reads;
+use crate::ui::space_filter;
+use ratatui::crossterm::event::{KeyCode, KeyModifiers};
+
+fn space(id: &str, color: &str) -> Space {
+    Space {
+        id: id.into(),
+        name: id.into(),
+        color: color.into(),
+        ..Space::default()
+    }
+}
+
+fn agent(name: &str, space: Option<&str>) -> Agent {
+    Agent {
+        name: name.into(),
+        harness: "claude".into(),
+        space: space.map(str::to_string),
+        ..Default::default()
+    }
+}
+
+/// The agents tab: amon (0 space), wally (work); spaces work + personal; the keys on amon.
+fn agents_tab() -> App {
+    let mut app = test_app();
+
+    app.task_space.spaces = vec![space("work", "sky"), space("personal", "mauve")];
+    app.agent_list.agents = vec![agent("amon", None), agent("wally", Some("work"))];
+    app.switch_tab(Tab::Agents);
+    app.agent_list.agent_reads = Reads::default();
+    app.tabs_focus = false;
+    space_filter::set_pick(None);
+
+    app
+}
+
+fn press(app: &mut App, code: KeyCode) {
+    key(app, code, KeyModifiers::NONE);
+}
+
+#[test]
+fn the_agents_tab_shows_the_space_row_and_up_from_the_1st_card_reaches_it() {
+    let mut app = agents_tab();
+
+    let rows = drawn(&mut app, 140, 40);
+
+    assert!(
+        rows.contains("space      all 2   ▪ work 1   ▪ personal 0   any space 1"),
+        "{rows}"
+    );
+    assert!(
+        rows.lines().any(|row| row.contains("wally            ▪")),
+        "an agent of 1 space: its mark at the row's end: {rows}"
+    );
+
+    press(&mut app, KeyCode::Up);
+
+    assert!(app.agent_list.space_focus && !app.tabs_focus);
+
+    press(&mut app, KeyCode::Up);
+
+    assert!(!app.agent_list.space_focus && app.tabs_focus);
+}
+
+#[test]
+fn right_on_the_space_row_keeps_the_agents_of_the_pick() {
+    let mut app = agents_tab();
+
+    drawn(&mut app, 140, 40);
+    press(&mut app, KeyCode::Up);
+    press(&mut app, KeyCode::Right);
+    let work = drawn(&mut app, 140, 40);
+
+    press(&mut app, KeyCode::Left);
+    press(&mut app, KeyCode::Left);
+    let any = drawn(&mut app, 140, 40);
+
+    assert_eq!(space_filter::pick().as_deref(), Some(space_filter::ANY));
+    assert!(work.contains("wally") && !work.contains("amon"), "{work}");
+    assert!(any.contains("amon") && !any.contains("wally"), "{any}");
+}
+
+#[test]
+fn zero_spaces_draw_no_space_row_on_the_agents_tab() {
+    let mut app = agents_tab();
+
+    app.task_space.spaces.clear();
+    let rows = drawn(&mut app, 140, 40);
+
+    press(&mut app, KeyCode::Up);
+
+    assert!(!rows.contains("any space"), "{rows}");
+    assert!(app.tabs_focus);
+}
+
+#[test]
+fn the_threads_tab_on_its_space_row_shows_the_rows_keys_in_the_footer() {
+    let mut app = test_app();
+
+    app.switch_tab(Tab::Threads);
+    app.thread_list.tlist.spaces = vec![space("work", "sky"), space("personal", "mauve")];
+    app.thread_list.tlist.focus = crate::features::thread_list::Focus::Space;
+    app.tabs_focus = false;
+    let rows = drawn(&mut app, 140, 40);
+    let footer = rows.lines().last().unwrap_or_default();
+
+    assert!(footer.contains("←→ space") && footer.contains("↑ show"), "{footer}");
+    assert!(!footer.contains("ctrl+f"), "{footer}");
+}
+
+/// The dump's threads tab: cards of work, personal, 0 space; the keys on the space row.
+pub(crate) fn threads_on_space_row(width: u16, height: u16) -> ratatui::buffer::Buffer {
+    let mut app = test_app();
+
+    app.switch_tab(Tab::Threads);
+    app.thread_list.tlist.spaces = vec![space("work", "sky"), space("personal", "mauve")];
+    app.thread_list.tlist.set_cards(vec![
+        card("t1", |card| card.space = Some("work".into())),
+        card("t2", |card| card.space = Some("personal".into())),
+        card("t3", |_| ()),
+    ]);
+    app.thread_list.tlist.focus = crate::features::thread_list::Focus::Space;
+    app.tabs_focus = false;
+    space_filter::set_pick(None);
+
+    buffer(&mut app, width, height)
+}
+
+/// The dump's agents tab: the keys on the space row, `any space` picked.
+pub(crate) fn agents_on_any_space(width: u16, height: u16) -> ratatui::buffer::Buffer {
+    let mut app = agents_tab();
+
+    press(&mut app, KeyCode::Up);
+    press(&mut app, KeyCode::Left);
+
+    buffer(&mut app, width, height)
+}
+
+/// The dump's agents tab: the cursor on wally's card, an agent of work with its `▪`.
+pub(crate) fn agents_on_space_card(width: u16, height: u16) -> ratatui::buffer::Buffer {
+    let mut app = agents_tab();
+
+    app.agent_list.acursor = 1;
+
+    buffer(&mut app, width, height)
+}

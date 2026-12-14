@@ -32,12 +32,15 @@ Filter lines over the list, each with 1 pick:
 | Line | Choices |
 | --- | --- |
 | provider | all, GitHub, GitLab (only with both CLIs logged in) |
-| space | personal, each org with pull requests, other (repos of others), all |
+| owner | personal, each org with pull requests, other (repos of others), all |
 | scope | mine, assigned to me, review requested, involves me, all |
 | state | open (drafts too), merged, closed, all |
-| repo | all, the repos of the picked space, each with its count |
+| repo | all, the repos of the picked owner, each with its count |
 | author | all, the authors of the pull requests the lines above keep |
 | updated | `from` and `to`: the days of the last activity; `any`: 0 limit on that side |
+
+With codehead [spaces](/docs/concepts/spaces/), a row `space` stands above these lines: a pull
+request belongs to the space that lists its GitHub owner (`←` `→` pick, 1 pick for every tab).
 
 The picks stay for the next start. A row shows the state, repo, number, title, author, the
 review (`✓` approved, `±` changes requested, `◷` a review waits), the time since the last
@@ -60,7 +63,7 @@ The same list as on the start screen stands left of the pull request (from 130 c
 pane), with the pull requests of the thread only. `[` and `]` open the previous / next one. In a
 narrower pane you see the pull request; `esc` shows the list.
 
-The filter lines start on the thread: every space, every state, and you as the author. A line
+The filter lines start on the thread: every owner, every state, and you as the author. A line
 shows only when the thread gives it 2 choices: the line `author` shows when the thread has pull
 requests of others. A thread with 0 pull requests of your own shows every author.
 

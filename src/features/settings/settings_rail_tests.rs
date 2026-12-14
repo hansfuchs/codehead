@@ -7,11 +7,13 @@ use crate::features::settings::settings_fixture_tests::{click, press, row_of, sc
 fn the_rail_lists_every_section_in_1_level() {
     let (directory, settings) = settings("rail-entries");
 
-    let labels: Vec<&str> = settings.entries().iter().map(|entry| entry.label).collect();
+    let entries = settings.entries();
+    let labels: Vec<&str> = entries.iter().map(|entry| entry.label.as_str()).collect();
 
     assert_eq!(
         labels,
         [
+            "+ new space",
             "paths",
             "new threads",
             "thread view",
@@ -37,8 +39,13 @@ fn up_and_down_open_a_section_at_once() {
 
     settings.rail = true;
 
+    settings.key(press(KeyCode::Up));
+
+    assert_eq!(settings.sub, Sub::Spaces, "the spaces come 1st");
+
     let top = settings.key(press(KeyCode::Up));
 
+    settings.key(press(KeyCode::Down));
     settings.key(press(KeyCode::Down));
     settings.key(press(KeyCode::Char('j')));
 
@@ -48,7 +55,7 @@ fn up_and_down_open_a_section_at_once() {
 
     settings.key(press(KeyCode::Char('k')));
 
-    assert_eq!(settings.entry(), 1);
+    assert_eq!(settings.entry(), 2);
 
     for _ in 0..7 {
         settings.key(press(KeyCode::Down));
@@ -73,7 +80,7 @@ fn right_hands_the_keys_to_the_rows() {
 
     settings.key(press(KeyCode::Down));
 
-    assert_eq!(settings.form.specs[settings.form.focus].key, "agent");
+    assert_eq!(settings.form.specs[settings.form.focus].key, "prefix");
 
     // ← from the rows: the rail again
     settings.key(press(KeyCode::Left));
@@ -109,8 +116,10 @@ fn the_rail_shows_group_titles_in_lower_case() {
 
     let rows = screen(&mut settings, 100, 30);
 
-    assert!(rows[0].starts_with(" codehead"));
-    assert!(rows[1].starts_with("  paths"));
+    assert!(rows[0].starts_with(" spaces"));
+    assert!(rows[1].starts_with("  + new space"));
+    assert!(rows[2].starts_with(" codehead"));
+    assert!(rows[3].starts_with("  paths"));
     assert!(rows.iter().any(|row| row.starts_with(" agents")));
     assert!(rows.iter().any(|row| row.starts_with(" repo")));
     assert!(rows.iter().any(|row| row.starts_with("  trackers")));

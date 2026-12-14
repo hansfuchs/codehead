@@ -242,12 +242,28 @@ fn card_tech(view: &View, name: &str) -> String {
 }
 
 /// ` · ⚠ unsandboxed` in yellow: the owner let NAME out of this thread's sandbox (`>sandbox`).
+/// A thread of a space with 2+ spaces (wall 7): `⚠ sandbox off · other spaces visible`, also
+/// before the owner confirms it.
 fn card_badge(view: &View, name: &str) -> Option<Span<'static>> {
-    view.agents
-        .outside
+    use crate::features::prompt_input::command::SandboxState;
+
+    let state = view
+        .prompt
+        .command
+        .agents
         .iter()
-        .any(|agent| agent == name)
-        .then(|| Span::styled(" · ⚠ unsandboxed", theme::fg(theme::pal().yellow)))
+        .find(|row| row.name == name)
+        .map(|row| row.state);
+    let walled = view.agents.space.is_some() && view.agents.spaces.len() >= 2;
+    let out = view.agents.outside.iter().any(|agent| agent == name);
+
+    let text = match state {
+        Some(SandboxState::Outside | SandboxState::Unconfirmed) if walled => " · ⚠ sandbox off · other spaces visible",
+        _ if out => " · ⚠ unsandboxed",
+        _ => return None,
+    };
+
+    Some(Span::styled(text, theme::fg(theme::pal().yellow)))
 }
 
 fn card_status(view: &View, name: &str, color: Color) -> Vec<Span<'static>> {

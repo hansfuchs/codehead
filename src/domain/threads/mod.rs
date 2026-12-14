@@ -61,6 +61,9 @@ pub(crate) struct Thread {
     /// The owner's status (`store::OwnerChoices::mark`).
     #[serde(default)]
     pub mark: Option<store::Mark>,
+    /// `store::Thread::space`: another space's thread stays out of the `>` picker.
+    #[serde(default)]
+    pub space: Option<String>,
 }
 
 /// An open question, the last error, the last status per agent (`read_activity`).
@@ -313,6 +316,7 @@ fn scan_thread(
         updated: thread.updated / 1000,
         repo: thread.repo.clone(),
         mark: thread.owner_choices.mark,
+        space: thread.space.clone(),
         checkouts: thread.checkouts.iter().map(|checkout| checkout.dir.clone()).collect(),
         worktree: thread.worktree.clone(),
         branch: thread.branch.clone(),

@@ -62,7 +62,16 @@ impl View {
             .collect();
 
         self.agents.roster = roster;
-        self.agents.members = store::load(&self.id).map_or_default(|thread| thread.agents);
+        let thread = store::load(&self.id);
+
+        // once per view: a test sets its own; a new space or subscription comes with the next view
+        if self.agents.spaces.is_empty() && thread.as_ref().is_some_and(|thread| thread.space.is_some()) {
+            self.agents.spaces = crate::domain::spaces::all();
+        }
+
+        self.agents.space = thread.as_ref().and_then(|thread| thread.space.clone());
+        self.prompt.command.space.clone_from(&self.agents.space);
+        self.agents.members = thread.map_or_default(|thread| thread.agents);
         self.prompt.mention.replaceable = self.agents.members.clone();
         self.changes_agents();
         self.sync_order();

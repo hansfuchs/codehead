@@ -221,7 +221,7 @@ pub(crate) fn configuration(args: &Args) -> (PathBuf, Config) {
     }
 
     engine::trace("harnesses");
-    let (picks, agent) = requested_agents(args);
+    let picks = requested_agents(args);
 
     if args.branch.is_some() && repo.is_none() {
         fail("-b needs a git repo. cd into one first", 2);
@@ -233,19 +233,19 @@ pub(crate) fn configuration(args: &Args) -> (PathBuf, Config) {
         notes,
         repo,
         cwd: cwd.clone(),
-        agent,
         picks,
         branch: args.branch.clone(),
         prefix: crate::infra::config::prefix(),
         copy_mode: args.copy,
         logs: engine::logs_dir(),
         drafts: crate::domain::drafts::dir(),
+        spaces: Some(crate::domain::spaces::dir()),
     };
 
     (cwd, cfg)
 }
 
-fn requested_agents(args: &Args) -> (Vec<String>, String) {
+fn requested_agents(args: &Args) -> Vec<String> {
     let mut all = crate::domain::agents::cached();
     let picks: Vec<String> = args
         .agent
@@ -258,8 +258,6 @@ fn requested_agents(args: &Args) -> (Vec<String>, String) {
     if picks.iter().any(|pick| !all.iter().any(|agent| &agent.name == pick)) {
         all = crate::domain::agents::roster_only();
     }
-
-    let agent = crate::domain::agents::default_agent(&all).unwrap_or_default();
 
     if let Some(bad) = picks.iter().find(|pick| !all.iter().any(|agent| &agent.name == *pick)) {
         fail(
@@ -274,7 +272,7 @@ fn requested_agents(args: &Args) -> (Vec<String>, String) {
         );
     }
 
-    (picks, agent)
+    picks
 }
 
 struct Application {

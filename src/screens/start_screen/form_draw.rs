@@ -1,8 +1,8 @@
 use super::screen_layout::split_side_by_side;
 use super::{
     Agent, App, Constraint, F_BUTTONS, F_COLOR, F_EFFORT, F_HARNESS, F_MCP, F_MODE, F_MODEL, F_NAME, F_PROMPT, F_SET,
-    F_SPRITE, F_VOICE, Frame, Layout, Line, Modal, Modifier, Paragraph, Rect, Span, Style, THIN, UnicodeWidthStr, Wrap,
-    agents, sprites, theme,
+    F_SPACE, F_SPRITE, F_STYLE, F_SUBSCRIPTION, F_VOICE, Frame, Layout, Line, Modal, Modifier, Paragraph, Rect, Span,
+    Style, THIN, UnicodeWidthStr, Wrap, agents, sprites, theme,
 };
 
 impl App {
@@ -40,32 +40,9 @@ impl App {
 
         frame.render_widget(Paragraph::new(Line::styled(title, theme::accent_bold())), head);
 
-        // 0-6 single-line fields, 7 note, 8 MCP servers, 10 sprite set, 11 sprite, 13-14 voice,
-        // 16-17 system prompt, 19 error, 20 buttons
-        let rows = Layout::vertical([
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Length(sprites::HEIGHT as u16),
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Length(5),
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Min(3),
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Length(1),
-        ])
-        .split(inner);
+        // 0-8 single-line fields (space, subscription: 0 rows when hidden), 9 note, 10 MCP
+        // servers, 12 sprite set, 13 sprite, 15-16 voice, 18-19 system prompt, 21 error, 22 buttons
+        let rows = Layout::vertical(form_rows(form)).split(inner);
 
         let lab = |text: &str, on: bool| form_label(text, on);
 
@@ -145,10 +122,16 @@ fn draw_form_field_list(
     rows: &std::rc::Rc<[Rect]>,
     lab: impl Fn(&str, bool) -> Span<'static>,
 ) {
-    for (i, name) in ["name", "harness", "model", "effort", "color", "mode", "style"]
-        .iter()
-        .enumerate()
-    {
+    let names = [
+        "name", "space", "harness", "login", "model", "effort", "color", "mode", "style",
+    ];
+
+    for (i, name) in names.iter().enumerate() {
+        if !form.shows(i) {
+            form.areas[i] = Rect::default();
+            continue;
+        }
+
         draw_form_field_list_row(frame, form, rows, &lab, i, name);
     }
 }
@@ -165,9 +148,11 @@ fn draw_form_field_list_row(
     let row = rows[i];
 
     frame.render_widget(Paragraph::new(Line::from(lab(name, on))), row);
+
+    let indent = 10;
     let vr = Rect {
-        x: row.x + 10,
-        width: row.width.saturating_sub(10),
+        x: row.x + indent,
+        width: row.width.saturating_sub(indent),
         ..row
     };
 
@@ -211,6 +196,8 @@ fn draw_form_field_list_row(
                 vr,
             );
         }
+        F_SPACE => frame.render_widget(Paragraph::new(form.space_line(on)), vr),
+        F_SUBSCRIPTION => frame.render_widget(Paragraph::new(form.subscription_line(on)), vr),
         _ => {
             draw_form_choices(frame, form, i, on, vr);
         }
@@ -247,15 +234,19 @@ fn draw_form_choices(frame: &mut Frame<'_>, form: &mut Box<super::AgentForm>, i:
 }
 
 fn push_choice(on: bool, cur: usize, spans: &mut Vec<Span<'_>>, j: usize, label: &str, style: Style) {
-    let style = if j == cur {
-        let style = style.add_modifier(Modifier::BOLD);
+    spans.push(Span::styled(format!(" {label} "), choice_style(j == cur, on, style)));
+}
 
-        if on { style.bg(theme::pal().surface0) } else { style }
-    } else {
-        theme::muted()
-    };
+/// A choice of a `‹ ›` row in STYLE: the CHOSEN one bold (ON: the row has the focus, on the panel
+/// bg), the others muted.
+pub(super) fn choice_style(chosen: bool, on: bool, style: Style) -> Style {
+    if !chosen {
+        return theme::muted();
+    }
 
-    spans.push(Span::styled(format!(" {label} "), style));
+    let style = style.add_modifier(Modifier::BOLD);
+
+    if on { style.bg(theme::pal().surface0) } else { style }
 }
 
 fn draw_form_note(
@@ -264,7 +255,7 @@ fn draw_form_note(
     form: &mut Box<super::AgentForm>,
     rows: &std::rc::Rc<[Rect]>,
 ) {
-    let note = rows[7];
+    let note = rows[9];
 
     let note_text = if form.field == F_EFFORT {
         "effort: global, ~/.claude/settings.json effortLevel · every Claude agent + Claude Code".to_string()
@@ -297,7 +288,7 @@ fn draw_form_servers(
     lab: impl Fn(&str, bool) -> Span<'static>,
 ) {
     let on = form.field == F_MCP;
-    let mr = rows[8];
+    let mr = rows[10];
 
     form.areas[F_MCP] = mr;
     let mut spans = vec![
@@ -339,7 +330,7 @@ fn draw_form_categories(
     lab: impl Fn(&str, bool) -> Span<'static>,
 ) -> crate::domain::avatar::Cat {
     let on = form.field == F_SET;
-    let tr = rows[10];
+    let tr = rows[12];
 
     form.areas[F_SET] = tr;
     let cat = form.sprite.avatar.cat;
@@ -381,7 +372,7 @@ fn draw_form_avatar(
     cat: crate::domain::avatar::Cat,
 ) {
     let on = form.field == F_SPRITE;
-    let sr = rows[11];
+    let sr = rows[13];
 
     form.areas[F_SPRITE] = sr;
     frame.render_widget(Paragraph::new(Line::from(lab("avatar", on))), sr);
@@ -425,8 +416,8 @@ fn draw_form_avatar(
 
 fn draw_form_text(frame: &mut Frame<'_>, form: &mut Box<super::AgentForm>, rows: &std::rc::Rc<[Rect]>) {
     for (field, label_row, box_row, head) in [
-        (F_VOICE, rows[13], rows[14], "voice · own tone on top of the style"),
-        (F_PROMPT, rows[16], rows[17], "system prompt · standing instructions"),
+        (F_VOICE, rows[15], rows[16], "voice · own tone on top of the style"),
+        (F_PROMPT, rows[18], rows[19], "system prompt · standing instructions"),
     ] {
         let on = form.field == field;
 
@@ -460,9 +451,9 @@ fn draw_form_text(frame: &mut Frame<'_>, form: &mut Box<super::AgentForm>, rows:
     // a long error takes the gap row above it too
     if let Some(error) = &form.error {
         let area = Rect {
-            y: rows[18].y,
-            height: rows[19].bottom().saturating_sub(rows[18].y),
-            ..rows[19]
+            y: rows[20].y,
+            height: rows[21].bottom().saturating_sub(rows[20].y),
+            ..rows[21]
         };
 
         crate::ui::text_wrap::draw_foot(frame, area, error, Style::default().fg(theme::pal().error()), 2);
@@ -470,7 +461,7 @@ fn draw_form_text(frame: &mut Frame<'_>, form: &mut Box<super::AgentForm>, rows:
 }
 
 fn draw_form_buttons(frame: &mut Frame<'_>, form: &mut Box<super::AgentForm>, rows: &[Rect]) -> Vec<(Rect, bool)> {
-    let row = rows[20];
+    let row = rows[22];
     let labels = [
         (
             true,
@@ -490,9 +481,9 @@ fn draw_form_buttons(frame: &mut Frame<'_>, form: &mut Box<super::AgentForm>, ro
         let focused = form.field == F_BUTTONS && save == form.save;
 
         let style = if focused {
-            theme::pill().add_modifier(Modifier::BOLD)
+            theme::tab(true, true)
         } else {
-            Style::default().bg(theme::pal().surface0).fg(theme::pal().text)
+            theme::panel()
         };
 
         let area = Rect {
@@ -508,4 +499,30 @@ fn draw_form_buttons(frame: &mut Frame<'_>, form: &mut Box<super::AgentForm>, ro
     }
 
     buttons
+}
+
+/// The rows of the form (`draw_agent_form`): the space and subscription rows only when they show.
+fn form_rows(form: &super::AgentForm) -> Vec<Constraint> {
+    let mut rows: Vec<Constraint> = (0..=F_STYLE)
+        .map(|field| Constraint::Length(u16::from(form.shows(field))))
+        .collect();
+
+    rows.extend([
+        Constraint::Length(1),
+        Constraint::Length(1),
+        Constraint::Length(1),
+        Constraint::Length(1),
+        Constraint::Length(sprites::HEIGHT as u16),
+        Constraint::Length(1),
+        Constraint::Length(1),
+        Constraint::Length(5),
+        Constraint::Length(1),
+        Constraint::Length(1),
+        Constraint::Min(3),
+        Constraint::Length(1),
+        Constraint::Length(1),
+        Constraint::Length(1),
+    ]);
+
+    rows
 }

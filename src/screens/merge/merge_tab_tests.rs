@@ -86,7 +86,7 @@ fn a_wide_screen_keeps_the_list_left_of_the_open_pr() {
     let title = row_of(&rows, "change 2");
 
     assert!(rows[0].starts_with(" pull requests · 2 "), "{:?}", rows[0]);
-    assert!(rows[1].starts_with(" space       personal "), "{:?}", rows[1]);
+    assert!(rows[1].starts_with(" owner       personal "), "{:?}", rows[1]);
     assert!(
         rows[2].starts_with(" scope       mine   assigned   review   involves   all "),
         "{:?}",

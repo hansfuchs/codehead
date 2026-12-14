@@ -38,11 +38,14 @@ usage: codehead                    the thread updated last (0 threads: the start
        codehead account [list | add <claude|codex> <name> | remove <claude|codex> <name>]
                                   subscription accounts: an agent on `claude@work/opus` runs signed in to
                                   claude account work; add: a browser sign-in (the agent form runs it)
+       codehead space [list | add <id> [sky|mauve|teal|peach] | folder <id> <path>]
+                                  spaces (personal, work): a new thread takes the space of its repo's
+                                  folder, else of its origin's GitHub owner, else your pick
        codehead --update          install the latest release (curl -fsSL https://codehead.sh/install | sh)
        codehead --checked <tree>  exit 0 + the source when the checks passed on that git tree (pre-push hook)
        codehead --kill-hosts      stop every thread host: its agents and their subagents end; the next
                                   message to a thread starts a new host (with the installed binary)
-  -a  agents preselected for the new thread (default: the default agent)
+  -a  agents preselected for the new thread (default: 0: the form asks for 1)
   -b  branch for the new worktree (default: <prefix>/<title slug>, prefix \"task\")
   -c  copy the picked note paths to the clipboard, start nothing
   -n  dry run: print what would start, start nothing
@@ -52,7 +55,6 @@ config:  ~/.config/codehead.toml ($CODEHEAD_CONFIG overrides). keys, each overri
            notes  = \"~/notes\"   notes root ($CODEHEAD_NOTES; default: notes/ of the codehead app dir)
            styles = \"~/styles\"  output styles ($CODEHEAD_STYLES; default: output-styles/ of the app dir)
            repo   = \"~/app\"     repo of the new tab's where rows ($CODEHEAD_REPO; default: the start dir's)
-           agent  = \"amon\"      default agent ($CODEHEAD_AGENT)
            prefix = \"task\"      branch prefix ($CODEHEAD_PREFIX)
            home   = \"~/home\"    home repo ($CODEHEAD_HOME_REPO). with home/codehead/ (codehead home init): settings
                                    there too, shared: codehead/settings.toml, this device: codehead/devices/<device>.toml
@@ -72,8 +74,8 @@ settings: 5th tab (F5); its last sub-tab: flows. edit fields and path aliases; c
           path fields use the prompt's path suggestions: tab completes, esc closes suggestions.
           esc on a field: its edit undone (0 apply). ↑↓: next / previous field; tab: the sub-tabs, the tabs.
           environment variables override file values. edits stay until saved or reloaded.
-default agent: config agent, else amon, else the first agent.
-         preselected for new threads, takes over threads of deleted agents.
+agents:  a new thread starts with 0 picked (-a picks some). a deleted agent leaves its threads;
+         a thread left with 0 agents keeps its history until you add 1.
 project: git repo of the current directory. the task's where rows: repo (enter: a 2-pane picker,
          left the parent's dirs, right the current dir's, ←→ out / in, type: filter, enter: pick;
          home repos without a clone: cloned first), then branch (enter: dropdown): the current
@@ -345,6 +347,7 @@ fn sub() {
         Some("linear-key") => crate::infra::trackers::linear_key_main(),
         Some("login-token") => engine::logins::main(&argv[1..]),
         Some("account") => engine::accounts::main(&argv[1..]),
+        Some("space") => domain::spaces::main(&argv[1..]),
         Some("setup") => crate::screens::tutorial::wizard::run(argv.iter().any(|arg| arg == "--dry")),
         Some("tutorial") => crate::screens::tutorial::run(&argv[1..]),
         Some("tutor-agent") => crate::screens::tutorial::agent(&argv[1..]),

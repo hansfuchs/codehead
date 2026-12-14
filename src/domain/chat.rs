@@ -29,6 +29,10 @@ impl Sub {
     }
 }
 
+/// The tool of the view's own ask after a spawn refused for 0 subscription in the thread's
+/// space: its options add 1, or sign 1 in.
+pub(crate) const SPACE_TOOL: &str = "SpaceSubscription";
+
 /// An open question or permission request.
 #[derive(Clone, Debug)]
 pub(crate) struct Ask {
@@ -86,8 +90,8 @@ impl Ask {
             return "leave plan mode and start on the plan".into();
         }
 
-        // a flow's wait: its question
-        if self.tool == crate::engine::flows::run::WAIT_TOOL {
+        // a flow's wait, the space's subscription ask: its question
+        if self.tool == crate::engine::flows::run::WAIT_TOOL || self.tool == SPACE_TOOL {
             return self.input["question"].as_str().unwrap_or_default().to_string();
         }
 

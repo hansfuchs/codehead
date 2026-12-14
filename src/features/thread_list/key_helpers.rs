@@ -1,4 +1,4 @@
-use super::{Act, Focus, KeyCode, KeyEvent, KeyModifiers, Mode, Out, ThreadList};
+use super::{Act, KeyCode, KeyEvent, KeyModifiers, Mode, Out, ThreadList};
 
 impl ThreadList {
     pub(super) fn list_key(&mut self, key: KeyEvent) -> Out {
@@ -8,11 +8,7 @@ impl ThreadList {
 
 fn cursor_up_or_tabs(thread_list: &mut ThreadList) {
     if thread_list.cursor == 0 {
-        thread_list.focus = if thread_list.has_stats() {
-            Focus::Status
-        } else {
-            Focus::Views
-        };
+        thread_list.focus = thread_list.above_list();
     } else {
         thread_list.cursor -= 1;
     }

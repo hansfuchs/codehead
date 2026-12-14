@@ -30,7 +30,6 @@ plain_keys! {
     "device" => device,
     "repo" => repo,
     "styles" => styles,
-    "agent" => agent,
     "prefix" => prefix,
     "models" => models,
     "messages" => messages,
@@ -207,11 +206,6 @@ pub(crate) fn styles() -> PathBuf {
         .unwrap_or_else(|| app_dir().join("output-styles"))
 }
 
-/// $`CODEHEAD_AGENT`, else `agent`.
-pub(crate) fn agent() -> Option<String> {
-    env("CODEHEAD_AGENT").or_else(|| get().agent.clone().filter(|text| !text.is_empty()))
-}
-
 /// $`CODEHEAD_PREFIX`, else `prefix`, else "task".
 pub(crate) fn prefix() -> String {
     env("CODEHEAD_PREFIX")
@@ -371,7 +365,7 @@ pub(crate) fn endpoints() -> Option<String> {
 
 /// The setting of side job KEY (`review`, `classify`, `commit`, `handoff`, `workers`):
 /// $`CODEHEAD_<KEY>`, else the files. `classify` unset: the old `rank` key. None: unset (the
-/// default agent's harness runs the job).
+/// 1st installed harness runs the job).
 pub(crate) fn side_job(key: &str) -> Option<String> {
     let value = env(&format!("CODEHEAD_{}", key.to_uppercase())).or_else(|| get().get(key));
 

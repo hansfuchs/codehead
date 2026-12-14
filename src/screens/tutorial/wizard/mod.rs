@@ -1,12 +1,12 @@
 //! The setup wizard: full screen, 1 decision per screen, the concepts shown, not explained.
 //!
 //! 0 harnesses (only when 0 is ready, the dry run always) · 1 tools (only when 1 is missing, the
-//! dry run always) · 2 home · 3 crew · 4 try it (the tutorial) · 5 next steps.
+//! dry run always) · 2 home · 3 spaces · 4 crew · 5 try it (the tutorial) · 6 next steps.
 //!
 //! `codehead setup --dry`: every screen, 0 writes; on exit the list of what a real run does. The
 //! tutorial plays a scripted thread (the real one runs on ephemeral sub-threads, not built yet).
 //! A run without `--dry`: the same screens, then the same list (the writes come with the home
-//! sync and sub-threads).
+//! sync and sub-threads); only the spaces screen writes, on its enter.
 //!
 //! keys: enter next · esc back, always (1st screen: quit) · ctrl+c quit · each screen's own in
 //! its footer. 0 modes: text (path, name, prompt) takes typing and paste at once, so esc never
@@ -40,15 +40,17 @@ enum Screen {
     Harness,
     Tools,
     Home,
+    Spaces,
     Crew,
     Try,
     Next,
 }
 
-const SCREENS: [Screen; 6] = [
+const SCREENS: [Screen; 7] = [
     Screen::Harness,
     Screen::Tools,
     Screen::Home,
+    Screen::Spaces,
     Screen::Crew,
     Screen::Try,
     Screen::Next,
@@ -140,6 +142,7 @@ pub(crate) struct Wizard {
     home_state: HomeState,
     // crew screen
     crew_state: CrewState,
+    spaces_state: spaces::SpacesState,
     tools_state: tools::ToolsState,
 }
 
@@ -177,6 +180,7 @@ impl Wizard {
                 crew: Vec::new(),
                 focus: 0,
             },
+            spaces_state: spaces::SpacesState::detect(),
             tools_state: tools::ToolsState::detect(probe),
         };
 
@@ -364,7 +368,7 @@ fn clean_name(text: &str) -> String {
 
 #[cfg(test)]
 #[path = "tutorial_wizard_tests.rs"]
-mod tests;
+pub(crate) mod tests;
 
 #[cfg(test)]
 #[path = "tutorial_wizard_look_tests.rs"]
@@ -372,6 +376,7 @@ mod look;
 
 mod draw;
 mod session;
+mod spaces;
 pub(crate) use session::run;
 mod draw_helpers;
 mod key;

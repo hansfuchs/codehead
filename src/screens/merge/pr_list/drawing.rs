@@ -19,7 +19,7 @@ const AUTHOR_MAX: usize = 16;
 /// Rows over the PR rows: the head (the sidebar: the orgs with 0 access on a row of their own),
 /// the filter lines, 1 blank.
 pub(super) fn head_rows(list: &PrList) -> u16 {
-    FilterBar::height(&list.meta) + 2 + notice_rows(list)
+    FilterBar::height(&list.meta) + 2 + notice_rows(list) + space_rows(list)
 }
 
 /// The sidebar's head has 0 room for the orgs with 0 access: 1 row below it.
@@ -41,14 +41,24 @@ pub(super) fn draw_now(list: &mut PrList, frame: &mut Frame, area: Rect, focused
 
     // the head, the lines and the PR rows start in 1 column: 1 column in
     let top = 1 + notice_rows(list);
+    let spaced = space_rows(list);
     let lines = Rect {
         x: area.x + 1,
-        y: area.y + top,
+        y: area.y + top + spaced,
         width: area.width.saturating_sub(2),
-        height: area.height.saturating_sub(top),
+        height: area.height.saturating_sub(top + spaced),
     };
     let brief = list.narrow;
 
+    list.draw_space_row(
+        frame,
+        Rect {
+            y: area.y + top,
+            height: spaced,
+            ..lines
+        },
+        focused,
+    );
     list.bar.draw(frame, lines, (&list.entries, &list.meta), brief, focused);
     let head = head_rows(list);
     let area = Rect {
@@ -90,6 +100,8 @@ fn draw_rows(list: &mut PrList, frame: &mut Frame, area: Rect, shown: &[usize], 
             _ => Style::default(),
         };
 
+        let under = frame.buffer_mut()[(rect.x, rect.y)].bg;
+
         if list.narrow {
             let opened = list.opened.as_ref() == Some(&entry.item.pr);
 
@@ -98,6 +110,7 @@ fn draw_rows(list: &mut PrList, frame: &mut Frame, area: Rect, shown: &[usize], 
             draw_request(frame, entry, &columns, rect, base);
         }
 
+        space_bar(list, frame, &entry.item, rect, under);
         list.rows.push((rect, at));
     }
 }
@@ -361,5 +374,27 @@ fn draw_card(frame: &mut Frame, entry: &Entry, columns: &Columns, rect: Rect, ba
     // the open PR, the cursor on another: the accent's tint, as the open thread's card
     if opened && !picked {
         theme::picked(frame.buffer_mut(), rect, None, false);
+    }
+}
+
+/// The row `space` over the filter lines: 1 with 1+ space.
+fn space_rows(list: &PrList) -> u16 {
+    u16::from(list.has_spaces())
+}
+
+/// The PR of a space: `▌` in its color in column 0 of RECT, on UNDER (the bg outside the pill).
+fn space_bar(list: &PrList, frame: &mut Frame, item: &crate::infra::gh::Item, rect: Rect, under: Color) {
+    let Some(color) = list
+        .space_of(item)
+        .and_then(|id| crate::ui::space_filter::color_of(&list.space_row.spaces, id))
+    else {
+        return;
+    };
+
+    let buf = frame.buffer_mut();
+    let bounds = buf.area;
+
+    for y in (rect.y..rect.bottom()).filter(|&y| bounds.contains(ratatui::layout::Position::new(rect.x, y))) {
+        buf[(rect.x, y)].set_symbol("▌").set_fg(color).set_bg(under);
     }
 }

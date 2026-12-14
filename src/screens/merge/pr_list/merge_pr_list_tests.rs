@@ -257,7 +257,7 @@ fn the_filter_lines_and_the_rows_draw_and_take_clicks() {
 
     assert!(rows[0].starts_with(" pull requests · 4 "), "{}", rows[0]);
     assert!(
-        rows[1].starts_with(" space       personal   acme   other   all"),
+        rows[1].starts_with(" owner       personal   acme   other   all"),
         "{}",
         rows[1]
     );
@@ -341,7 +341,7 @@ fn the_sidebar_names_the_orgs_with_0_access_on_a_row_of_their_own() {
     // the head, the notice, the filter lines 1 column in, 1 blank, 2 rows per PR
     assert!(rows[0].starts_with(" pull requests · 1 "), "{:?}", rows[0]);
     assert_eq!(rows[1].trim_end(), " 0 access (SSO): acme-corp · gh auth refresh");
-    assert!(rows[2].starts_with(" space       personal "), "{:?}", rows[2]);
+    assert!(rows[2].starts_with(" owner       personal "), "{:?}", rows[2]);
     assert!(rows[7].starts_with(" updated     from  any   to  any"), "{:?}", rows[7]);
     assert!(rows[9].starts_with(" ● pr 1"), "{rows:#?}");
     assert!(rows[10].starts_with("   dots #1 · me"), "{rows:#?}");
@@ -355,7 +355,7 @@ fn the_sidebar_names_the_orgs_with_0_access_on_a_row_of_their_own() {
         "{:?}",
         rows[0]
     );
-    assert!(rows[1].starts_with(" space       personal "), "{:?}", rows[1]);
+    assert!(rows[1].starts_with(" owner       personal "), "{:?}", rows[1]);
 }
 
 #[test]

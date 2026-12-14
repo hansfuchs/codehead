@@ -9,6 +9,13 @@ impl View {
                 self.stream.dirty = true;
                 true
             }
+            // the space's subscription ask: 1 added or signed in here, 0 host ask
+            crate::features::chat::ask::Act::Answer(answer)
+                if answer["id"].as_str().is_some_and(|id| id.starts_with("space:")) =>
+            {
+                self.answer_space_ask(&answer);
+                true
+            }
             // the flow's wait: its step (flow_answer with the prompt's note, flow_role), 0 host ask
             crate::features::chat::ask::Act::Answer(answer)
                 if answer["id"].as_str().is_some_and(|id| id.starts_with("flow:")) =>
@@ -43,7 +50,7 @@ impl View {
     }
 
     pub(super) fn mention_open(&self) -> bool {
-        self.prompt.mention.is_open(&self.prompt.input, &self.agents.roster)
+        self.prompt.mention.is_open(&self.prompt.input, &self.agents.reach())
     }
 
     /// A dropdown of the prompt shows: @, commands, # shortcuts, paths.
@@ -76,25 +83,25 @@ impl View {
         self.ask.sync_with(self.thread.asks.first(), focus);
     }
 
-    /// The flows' waits (gate, loop max), 1 per agent, as the last open asks: the agents' asks
+    /// The flows' waits (gate, loop max), 1 per agent, and the space's subscription ask, as the
+    /// last open asks: the agents' asks
     /// first, the question picker answers them. True: the asks changed.
     pub(super) fn place_flow_ask(&mut self) -> bool {
         let want: Vec<chat::Ask> = self
             .flowbars
             .iter()
             .filter_map(crate::features::flows::flow_bar::FlowBar::wait_ask)
+            .chain(self.agents.space_ask.clone())
             .collect();
         let asks = &mut self.thread.asks;
         let count = asks.len();
-        let have: Vec<usize> = (0..count)
-            .filter(|&i| asks[i].tool == crate::engine::flows::run::WAIT_TOOL)
-            .collect();
+        let have: Vec<usize> = (0..count).filter(|&i| view_own(&asks[i])).collect();
         let at_end = have.iter().enumerate().all(|(nth, &i)| i == count - have.len() + nth);
         if at_end && have.len() == want.len() && have.iter().zip(&want).all(|(&i, wait)| asks[i].id == wait.id) {
             return false;
         }
 
-        asks.retain(|ask| ask.tool != crate::engine::flows::run::WAIT_TOOL);
+        asks.retain(|ask| !view_own(ask));
         asks.extend(want);
 
         true
@@ -239,4 +246,9 @@ fn answer_flow(view: &mut View, agent: &str, choice: &str) {
     } else {
         format!("flow: {choice} · with your note")
     });
+}
+
+/// ASK is the view's own: a flow's wait or the space's subscription ask (0 host ask).
+fn view_own(ask: &chat::Ask) -> bool {
+    ask.tool == crate::engine::flows::run::WAIT_TOOL || ask.tool == crate::domain::chat::SPACE_TOOL
 }

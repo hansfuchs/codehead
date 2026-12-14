@@ -104,9 +104,14 @@ impl Host {
             return Ok(thread);
         }
 
-        roster::get(agent)
+        let profile = roster::get(agent)
             .filter(|profile| !profile.archived)
             .ok_or_else(|| format!("no agent {agent}"))?;
+
+        // join, ⇄ replace, a flow step, `send`: each comes here before its 1st turn
+        if thread.space.is_some() {
+            crate::engine::accounts::reach(&profile, thread.space.as_deref(), &crate::domain::spaces::all())?;
+        }
 
         let thread = store::update(&self.id, |stored| stored.agents.push(agent.to_string()))?;
 
@@ -118,7 +123,7 @@ impl Host {
     /// AGENT on the thread (joins it first), with a running session.
     pub(crate) fn ensure(&mut self, agent: &str) -> Result<(), String> {
         let mut thread = self.join(agent)?;
-        let profile = roster::get(agent).ok_or_else(|| format!("no agent {agent}"))?;
+        let (profile, space) = profile_in_space(agent, &thread)?;
         let mcp = crate::engine::servers::stamp(&profile);
         let access = access_stamp(&thread);
         let login = profile.login();
@@ -160,6 +165,7 @@ impl Host {
             system: &system,
             exe: &self.exe,
             extra: &extra,
+            space: space.as_ref(),
         };
         let session = harness::spawn(&spec, self.harness_tx.clone())?;
 
@@ -431,4 +437,31 @@ fn checkout_dirs(thread: &store::Thread) -> Vec<PathBuf> {
         .into_iter()
         .map(|checkout| PathBuf::from(checkout.dir))
         .collect()
+}
+
+/// AGENT's profile with the login it uses in the thread's space, and that space: a thread's
+/// space never borrows a login of another.
+fn profile_in_space(
+    agent: &str,
+    thread: &store::Thread,
+) -> Result<(roster::Agent, Option<crate::domain::spaces::Space>), String> {
+    let mut profile = roster::get(agent).ok_or_else(|| format!("no agent {agent}"))?;
+    let space = crate::domain::spaces::find(thread.space.as_deref())?;
+
+    if space.is_some() {
+        let spaces = crate::domain::spaces::load(&crate::domain::spaces::dir())?.len();
+        let off = crate::engine::remote::tier_of(Some(thread)) == crate::infra::sandbox::Tier::Off;
+
+        crate::engine::sandbox::refusal(&profile, thread, off, spaces)?;
+    }
+
+    profile.account = crate::engine::accounts::login_for(&profile, space.as_ref())?;
+
+    if space.is_some() {
+        let spaces = crate::domain::spaces::all();
+
+        profile.mcp = crate::engine::servers::in_space(&profile.mcp, &spaces, thread.space.as_deref());
+    }
+
+    Ok((profile, space))
 }

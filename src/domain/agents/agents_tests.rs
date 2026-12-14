@@ -162,6 +162,7 @@ fn the_login_names_the_account_and_survives_a_round_trip() {
         prompt: None,
         last_seen: None,
         unsandboxed: false,
+        space: None,
     };
 
     assert_eq!(agent.login(), "claude@work");
@@ -181,6 +182,7 @@ fn a_claude_account_keeps_the_conversation_and_a_codex_one_starts_fresh() {
         prompt: None,
         last_seen: None,
         unsandboxed: false,
+        space: None,
     };
 
     assert!(same_login(&on("claude", None), &on("claude", Some("work"))));

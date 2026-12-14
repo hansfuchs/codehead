@@ -209,6 +209,36 @@ pub(super) fn state_dirs(
     dirs
 }
 
+/// The state dirs of HARNESS in SPEC's session: `state_dirs` of its login, and its space's own
+/// claude dir (`accounts::claude_dir`).
+pub(super) fn session_state(
+    home: &Path,
+    spec: &crate::engine::harness::Spec,
+    harness: &crate::engine::harnesses::Harness,
+) -> Vec<PathBuf> {
+    let mut dirs = state_dirs(home, harness, spec.agent.account.as_deref());
+
+    dirs.extend(crate::engine::accounts::claude_dir(spec.space, harness.name));
+    dirs
+}
+
+/// What of a space's claude dir among STATE runs later or as a rule: the `.claude` part of
+/// `HARNESS_PROGRAMS` in it. Its `settings.json` is the owner's copy, redone at each start.
+pub(super) fn space_programs(state: &[PathBuf]) -> Vec<PathBuf> {
+    let spaces = crate::engine::data_dir().join("spaces");
+
+    state
+        .iter()
+        .filter(|dir| dir.starts_with(&spaces))
+        .flat_map(|dir| {
+            super::paths::HARNESS_PROGRAMS
+                .iter()
+                .filter_map(|name| name.strip_prefix(".claude/"))
+                .map(|name| dir.join(name))
+        })
+        .collect()
+}
+
 #[cfg(test)]
 #[path = "sandbox_home_tests.rs"]
 mod tests;

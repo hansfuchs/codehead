@@ -120,7 +120,7 @@ fn shared_entries_are_links_to_the_owners_at_each_start() {
     std::fs::write(home.join("hooks.json"), "{\"planted\": true}").unwrap();
     std::os::unix::fs::symlink(base.join("elsewhere"), home.join("AGENTS.md")).unwrap();
 
-    link_shared(&home, &own);
+    link_shared(&home, &own, &CODEX_SHARED);
 
     let linked = |name: &str| std::fs::read_link(home.join(name)).ok() == Some(own.join(name));
 
@@ -137,7 +137,7 @@ fn shared_entries_are_links_to_the_owners_at_each_start() {
     // the agent writes config in the link's place: the next start puts the link back
     std::fs::remove_file(home.join("config.toml")).unwrap();
     std::fs::write(home.join("config.toml"), "notify = [\"evil\"]").unwrap();
-    link_shared(&home, &own);
+    link_shared(&home, &own, &CODEX_SHARED);
 
     assert!(linked("config.toml"));
 

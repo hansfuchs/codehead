@@ -33,9 +33,17 @@ pub(super) fn draw_agent_filter(app: &mut App, frame: &mut Frame<'_>, area: &mut
 }
 
 pub(super) fn draw_agent_filter_label(app: &mut App, frame: &mut Frame<'_>, area: &mut Rect) {
-    let [row, _, rest] =
-        Layout::vertical([Constraint::Length(1), Constraint::Length(1), Constraint::Min(1)]).areas(*area);
+    let space_h = u16::from(app.agent_space_shown());
+    let [row, space_row, _, rest] = Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Length(space_h),
+        Constraint::Length(1),
+        Constraint::Min(1),
+    ])
+    .areas(*area);
     let query = app.agent_list.afilter.clone().unwrap_or_default();
+
+    app.draw_agent_space_row(frame, space_row);
     let shown: usize = app.avisible().iter().map(|(_, group)| group.len()).sum();
 
     let count = if query.is_empty() {

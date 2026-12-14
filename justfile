@@ -54,10 +54,10 @@ sandbox-proof:
     CODEHEAD_REQUIRE_SANDBOX=1 cargo test --locked --bin codehead sandbox -- --test-threads=4
 
 # Left out: perf (`just perf`) and the manual tools `bench_draw`, `print_screens`,
-# `dump_family_frames` (each one's `#[ignore]` says how to run it).
+# `dump_family_frames`, `spaces_design_dump_tests` (each one's `#[ignore]` or doc says how to run it).
 # The `#[ignore]`d tests against live harnesses, GitHub and the keychain: before a release.
 live *filter:
-    cargo test --locked --bin codehead {{filter}} -- --ignored --skip perf::cases --skip every_frame --skip bench_draw --skip print_screens --skip dump_family_frames --test-threads=1
+    cargo test --locked --bin codehead {{filter}} -- --ignored --skip perf::cases --skip every_frame --skip bench_draw --skip print_screens --skip dump_family_frames --skip spaces_design_dump_tests --test-threads=1
 
 # Perf suite (src/perf/mod.rs): every case under 20 ms, cold call included. Release build, 1 thread.
 # Then the full sweeps (`every_frame`) the debug test run samples.

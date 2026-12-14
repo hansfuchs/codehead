@@ -13,6 +13,7 @@ fn cmd_or_ctrl_enter_starts() {
         assert!(app.outcome.is_none(), "ctrl+s must not start");
 
         app.compose.title.set_text("Fix deploy");
+        app.compose.picks = vec!["amon".into()];
         key(&mut app, KeyCode::Enter, message);
 
         assert!(matches!(app.outcome, Some(Outcome::New { .. })));

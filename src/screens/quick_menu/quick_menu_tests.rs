@@ -25,6 +25,7 @@ fn agent(name: &str) -> Agent {
         prompt: None,
         last_seen: None,
         unsandboxed: false,
+        space: None,
     }
 }
 

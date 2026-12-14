@@ -82,14 +82,24 @@ impl App {
             return;
         }
 
+        if let Err(error) = self.space_ready() {
+            self.compose.field = Field::Space;
+            self.toast(error, true);
+            return;
+        }
+
         match self.target() {
             Ok(_) if self.compose.picks.is_empty() => {
                 self.compose.field = Field::Agents;
-                self.toast("pick 1+ agents (space)", true);
+                self.toast("pick an agent (space)", true);
             }
-            Ok(target) => {
-                start_agents(self, target);
-            }
+            Ok(target) => match self.space_adopt() {
+                Ok(()) => start_agents(self, target),
+                Err(error) => {
+                    self.compose.field = Field::Space;
+                    self.toast(error, true);
+                }
+            },
             Err(error) => {
                 self.compose.field = Field::Title;
                 self.toast(error, true);
@@ -104,6 +114,7 @@ fn start_agents(app: &mut App, target: super::Target) {
         .agents
         .iter()
         .filter(|agent| app.compose.picks.contains(&agent.name))
+        .filter(|agent| crate::domain::spaces::meet(agent.space.as_deref(), app.thread_space().as_deref()))
         .map(|agent| agent.name.clone())
         .collect();
 
@@ -139,5 +150,6 @@ fn start_agents(app: &mut App, target: super::Target) {
             .as_deref()
             .and_then(crate::infra::sandbox::Tier::parse)
             .map(Box::new),
+        space: app.thread_space(),
     });
 }

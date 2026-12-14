@@ -237,11 +237,7 @@ fn commands_agents() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
             ),
             Cmd::new("n", "new agent", Act::NewAgent),
             Cmd::new("e", "edit agent (also enter)", Act::EditAgent),
-            Cmd::new(
-                "d",
-                "delete agent: its threads move to the default agent",
-                Act::DeleteAgent,
-            ),
+            Cmd::new("d", "delete agent: it leaves its threads", Act::DeleteAgent),
             Cmd::new("r", "reload", Act::Reload),
             Cmd::new("menu", "quit codehead", Act::Quit),
         ],

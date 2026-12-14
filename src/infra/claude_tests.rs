@@ -75,7 +75,7 @@ fn carry_session_copies_the_newest_transcript_to_the_new_work_dir() {
 
     assert!(!project.to_string_lossy().contains(' '), "{}", project.display());
 
-    let copied = carry_session(&root, "s1", &work);
+    let copied = carry_session(&root, &[], "s1", &work);
 
     assert_eq!(copied, Ok(true));
     assert_eq!(
@@ -86,8 +86,8 @@ fn carry_session_copies_the_newest_transcript_to_the_new_work_dir() {
 
     // the old transcript stays; a 2nd spawn there: 0 copy, 0 transcript: 0 copy
     assert!(old.join("s1.jsonl").is_file());
-    assert_eq!(carry_session(&root, "s1", &work), Ok(false));
-    assert_eq!(carry_session(&root, "gone", &work), Ok(false));
+    assert_eq!(carry_session(&root, &[], "s1", &work), Ok(false));
+    assert_eq!(carry_session(&root, &[], "gone", &work), Ok(false));
 
     std::fs::remove_dir_all(&base).unwrap();
 }

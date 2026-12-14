@@ -7,6 +7,7 @@ use super::git::{ensure_guarded, git_dirs};
 use super::home::state_dirs;
 use super::network::network;
 use super::policy::{Inputs, build, codehead_files, session_paths};
+use super::walls::Walls;
 use crate::domain::sandbox_access::{Access, Template};
 use crate::infra::sandbox::{Backend, Network, Policy};
 
@@ -14,6 +15,10 @@ use crate::infra::sandbox::{Backend, Network, Policy};
 pub(super) struct Job {
     pub backend: Backend,
     pub network: Network,
+    /// The walls of its thread's space (`walls::of_job`).
+    pub walls: Walls,
+    /// Its git's config: the space's git identity (`space_remotes::sandbox_config`).
+    pub git_config: Vec<(String, String)>,
 }
 
 /// The sandbox of the checks codehead runs in DIR (the ledger, the benches): writes in WRITES
@@ -24,7 +29,7 @@ pub(super) struct Job {
 /// owner's next git call. Ok(None): off. Err: on, but 0 OS sandbox here (the agent wrote the
 /// checks: they never run unsandboxed).
 pub(crate) fn for_checks(dir: &Path, writes: &[PathBuf]) -> Result<Option<(Backend, Policy)>, String> {
-    Ok(job()?.map(|job| read_only(job, dir, writes, Vec::new())))
+    Ok(job(dir)?.map(|job| read_only(job, dir, writes, Vec::new())))
 }
 
 /// The sandbox of a side job (a review, a commit message) of HARNESS on ACCOUNT in DIR: the
@@ -39,7 +44,7 @@ pub(crate) fn for_side_job(
 ) -> Result<Option<(Backend, Policy)>, String> {
     let state = state_dirs(&crate::infra::config::home(), harness, account);
 
-    Ok(job()?.map(|job| read_only(job, dir, writes, state)))
+    Ok(job(dir)?.map(|job| read_only(job, dir, writes, state)))
 }
 
 /// The sandbox of a worktree's setup script in CHECKOUT: as the commit hooks' (the checkout and
@@ -49,7 +54,7 @@ pub(crate) fn for_side_job(
 pub(crate) fn for_setup(checkout: &Path, root: &Path) -> Result<Option<(Backend, Policy)>, String> {
     let readable = crate::infra::config::sandbox().setup_read;
 
-    Ok(job()?.map(|job| setup(job, checkout, root, &readable)))
+    Ok(job(checkout)?.map(|job| setup(job, checkout, root, &readable)))
 }
 
 /// The sandbox of the repo's commit hooks in DIR (a changes-view commit): the checkout and its
@@ -58,12 +63,23 @@ pub(crate) fn for_setup(checkout: &Path, root: &Path) -> Result<Option<(Backend,
 /// what a hook runs (`package.json` scripts, `.husky`): it never runs as the owner.
 /// Ok(None): off.
 pub(crate) fn for_hooks(dir: &Path) -> Result<Option<(Backend, Policy)>, String> {
-    Ok(job()?.map(|job| hooks(job, dir)))
+    Ok(job(dir)?.map(|job| hooks(job, dir)))
+}
+
+/// `-c user.email=…` of the space of DIR's thread (`walls::job_thread`): the owner's commit there
+/// (a changes-view commit) as the space's identity. 0 space: none.
+pub(crate) fn commit_identity(dir: &Path) -> Vec<String> {
+    let thread = super::walls::job_thread(dir);
+
+    crate::engine::space_remotes::thread_config(thread.as_ref())
+        .into_iter()
+        .flat_map(|(key, value)| ["-c".to_string(), format!("{key}={value}")])
+        .collect()
 }
 
 /// The OS sandbox for a job. Ok(None): the sandbox is off (tests: always, where bwrap may be
 /// there but unable to start; the policies have tests of their own). Err: on, 0 sandbox here.
-fn job() -> Result<Option<Job>, String> {
+fn job(dir: &Path) -> Result<Option<Job>, String> {
     let settings = crate::infra::config::sandbox();
     if settings.tier == "off" || cfg!(test) {
         return Ok(None);
@@ -71,8 +87,14 @@ fn job() -> Result<Option<Job>, String> {
 
     let backend = crate::infra::sandbox::backend()?;
     let network = network(&backend, "checks", &settings);
+    let thread = super::walls::job_thread(dir);
 
-    Ok(Some(Job { backend, network }))
+    Ok(Some(Job {
+        backend,
+        network,
+        walls: super::walls::of_job(dir, thread.as_ref()),
+        git_config: crate::engine::space_remotes::thread_config(thread.as_ref()),
+    }))
 }
 
 /// The checks' policy (`for_checks`): every git dir of WRITES read only.
@@ -155,6 +177,9 @@ fn job_policy(
     };
 
     let mut policy = build(&inputs);
+
+    super::walls::apply(&job.walls, &super::walls::keep(&inputs), &mut policy);
+    policy.git_config.extend(job.git_config);
 
     super::docker::attach(&job.backend, "checks", &mut policy);
 

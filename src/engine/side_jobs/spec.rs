@@ -4,7 +4,7 @@
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Spec {
     Off,
-    /// Unset: the default agent's harness, its cheapest model.
+    /// Unset: the 1st installed harness, its cheapest model.
     Default,
     Harness {
         name: String,
@@ -80,5 +80,32 @@ fn api(rest: &str) -> Result<Spec, String> {
     Ok(Spec::Api {
         endpoint,
         model: model.trim().to_string(),
+    })
+}
+
+/// SETTING on a thread of SPACE: Err when it names an endpoint another space lists in `mcp`, or
+/// an agent of another space (wall 6, `accounts::reach`). A URL endpoint names 0 tool: Ok.
+pub(crate) fn space_refusal(
+    setting: &str,
+    space: &str,
+    spaces: &[crate::domain::spaces::Space],
+    agent: Option<&crate::engine::roster::Agent>,
+) -> Result<(), String> {
+    let endpoint = setting
+        .trim()
+        .strip_prefix("api:")
+        .filter(|rest| !rest.contains("://"))
+        .and_then(|rest| rest.split_once(':'))
+        .map(|(name, _)| name);
+    if let Some(name) = endpoint
+        && !crate::domain::spaces::tool_reaches(spaces, name, Some(space))
+    {
+        return Err(format!(
+            "endpoint {name} works for another space only: settings › spaces"
+        ));
+    }
+
+    agent.map_or(Ok(()), |agent| {
+        crate::engine::accounts::reach(agent, Some(space), spaces)
     })
 }

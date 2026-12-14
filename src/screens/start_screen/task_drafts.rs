@@ -127,7 +127,7 @@ impl App {
             0
         };
 
-        let mut picks: Vec<String> = self
+        self.compose.picks = self
             .cfg
             .picks
             .iter()
@@ -135,11 +135,6 @@ impl App {
             .cloned()
             .collect();
 
-        if picks.is_empty() && self.agent_list.agents.iter().any(|agent| agent.name == self.cfg.agent) {
-            picks.push(self.cfg.agent.clone());
-        }
-
-        self.compose.picks = picks;
         let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
 
         self.compose.paster = Paster::new(

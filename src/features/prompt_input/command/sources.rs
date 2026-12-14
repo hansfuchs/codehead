@@ -211,8 +211,12 @@ pub(super) fn issue_items(json: &str) -> Vec<Item> {
 }
 
 /// Every thread of every repo but the deleted ones. Oldest first.
-pub(super) fn threads() -> Vec<Item> {
-    thread_items(crate::domain::threads::all_threads_lite())
+/// The threads of SPACE and of 0 space (None: all).
+pub(super) fn threads(space: Option<&str>) -> Vec<Item> {
+    let mut all = crate::domain::threads::all_threads_lite();
+
+    all.retain(|thread| crate::domain::spaces::meet(thread.space.as_deref(), space));
+    thread_items(all)
 }
 
 /// THREADS as items: name (1st line of the title), its repo, its id; archived ones say so.
@@ -269,6 +273,7 @@ pub(super) struct CacheScope<'scope> {
     pub cwd: &'scope Path,
     pub root: &'scope Path,
     pub harnesses: &'scope [String],
+    pub space: Option<&'scope str>,
 }
 
 impl std::fmt::Display for CacheScope<'_> {
@@ -282,6 +287,7 @@ impl std::fmt::Display for CacheScope<'_> {
         // threads: a new snapshot name, older ones hold 0 repo per thread (1 repo, 0 menu)
         if self.kind == super::Kind::Threads {
             formatter.write_str(":repos")?;
+            write!(formatter, ":{}", self.space.unwrap_or_default())?;
         }
 
         Ok(())

@@ -172,13 +172,13 @@ fn tutorial_form(spec: &Spec, repo: &Path, root: &Path) -> crate::screens::start
         notes,
         repo: Some(repo.to_path_buf()),
         cwd: repo.to_path_buf(),
-        agent: spec.crew[0].name.clone(),
-        picks: Vec::new(),
+        picks: vec![spec.crew[0].name.clone()],
         branch: None,
         prefix: "task".into(),
         copy_mode: false,
         logs: crate::engine::logs_dir(),
         drafts: crate::domain::drafts::dir(),
+        spaces: None,
     };
     let mut app = crate::screens::start_screen::App::new(cfg, "");
 

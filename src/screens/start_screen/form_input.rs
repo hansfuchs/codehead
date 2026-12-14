@@ -1,6 +1,6 @@
 use super::{
-    AgentForm, F_BUTTONS, F_COLOR, F_EFFORT, F_HARNESS, F_MCP, F_MODE, F_MODEL, F_SET, F_SPRITE, F_STYLE, FORM_FIELDS,
-    Input, KeyCode, KeyEvent, KeyModifiers, agents,
+    AgentForm, F_BUTTONS, F_COLOR, F_EFFORT, F_HARNESS, F_MCP, F_MODE, F_MODEL, F_SET, F_SPACE, F_SPRITE, F_STYLE,
+    F_SUBSCRIPTION, FORM_FIELDS, Input, KeyCode, KeyEvent, KeyModifiers, agents,
 };
 
 pub(super) enum FormAction {
@@ -59,6 +59,11 @@ impl AgentForm {
         };
 
         self.field = cycle(self.field, direction, FORM_FIELDS);
+
+        while !self.shows(self.field) {
+            self.field = cycle(self.field, direction, FORM_FIELDS);
+        }
+
         true
     }
 
@@ -73,6 +78,12 @@ impl AgentForm {
                 self.move_server_cursor(key);
             }
             KeyCode::Char(' ') if self.field == F_MCP => self.toggle_server(),
+            KeyCode::Left | KeyCode::Right if self.field == F_SPACE => {
+                self.step_space(crate::ui::space_filter::direction(key.code));
+            }
+            KeyCode::Left | KeyCode::Right if self.field == F_SUBSCRIPTION => {
+                self.step_subscription(crate::ui::space_filter::direction(key.code));
+            }
             KeyCode::Left | KeyCode::Right
                 if matches!(self.field, F_MODEL | F_EFFORT | F_COLOR | F_MODE | F_STYLE | F_BUTTONS) =>
             {

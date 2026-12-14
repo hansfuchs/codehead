@@ -39,6 +39,9 @@ pub(super) struct AgentForm {
     /// codehead's MCP servers (settings › mcp servers): name, on for this agent; the cursor.
     pub(super) mcp: Vec<(String, bool)>,
     pub(super) mcp_cur: usize,
+    /// The start screen's spaces (`agent_form_space.rs`), the space the agent works in (None: any).
+    pub(super) spaces: Vec<crate::domain::spaces::Space>,
+    pub(super) space: Option<String>,
 }
 
 /// The open dropdown of the agent form: harness list, or the model list of HARNESS; cursor,
@@ -121,7 +124,7 @@ impl AgentForm {
     /// The form's values in 1 string: Esc asks before it drops a form that differs from `orig`.
     pub(super) fn fingerprint(&self) -> String {
         format!(
-            "{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{:?}",
+            "{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{:?}\x1f{:?}",
             self.name.text(),
             self.harness.text(),
             self.model,
@@ -132,7 +135,8 @@ impl AgentForm {
             self.mode,
             self.style,
             self.sprite.id,
-            self.mcp
+            self.mcp,
+            self.space
         )
     }
 
@@ -296,6 +300,7 @@ impl AgentForm {
                 .filter(|(_, on)| *on)
                 .map(|(server, _)| server.clone())
                 .collect(),
+            space: self.space.clone(),
         }
     }
 
@@ -313,6 +318,7 @@ impl AgentForm {
             color: spec.color,
             mode: spec.mode,
             prompt: Some(spec.prompt),
+            space: spec.space,
             ..saved
         }
     }
@@ -367,6 +373,7 @@ fn initial_form(values: FormValues) -> AgentForm {
         style,
         sprite,
     } = values;
+    let space = edit.as_ref().and_then(|agent| agent.space.clone());
 
     AgentForm {
         edit,
@@ -402,6 +409,8 @@ fn initial_form(values: FormValues) -> AgentForm {
         pick: None,
         mcp: Vec::new(),
         mcp_cur: 0,
+        spaces: Vec::new(),
+        space,
     }
 }
 

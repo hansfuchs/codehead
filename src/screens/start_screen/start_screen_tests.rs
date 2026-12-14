@@ -19,7 +19,6 @@ pub(crate) fn app_with(drafts: Option<&std::path::Path>) -> App {
         notes: dir.clone(),
         repo: None,
         cwd: dir.clone(),
-        agent: "amon".into(),
         picks: vec![],
         branch: None,
         prefix: "task".into(),
@@ -35,6 +34,7 @@ pub(crate) fn app_with(drafts: Option<&std::path::Path>) -> App {
             },
             std::path::Path::to_path_buf,
         ),
+        spaces: None,
     };
 
     if drafts.is_none() {
@@ -84,6 +84,14 @@ pub(super) fn dump(app: &mut App, width: u16, height: u16) -> String {
 }
 
 /// APP drawn once, 0 tick between: a toast (3 s) stays on a slow CI runner too.
+/// APP drawn on a WIDTH x HEIGHT screen: its cells, with their colors.
+pub(super) fn buffer(app: &mut App, width: u16, height: u16) -> ratatui::buffer::Buffer {
+    let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+
+    terminal.draw(|frame| app.draw(frame)).unwrap();
+    terminal.backend().buffer().clone()
+}
+
 pub(super) fn drawn(app: &mut App, width: u16, height: u16) -> String {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
 
@@ -176,3 +184,6 @@ mod form_accounts;
 
 #[path = "start_screen_first_run_tests.rs"]
 mod first_run;
+
+#[path = "start_screen_picks_tests.rs"]
+mod picks;

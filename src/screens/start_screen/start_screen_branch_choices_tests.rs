@@ -28,13 +28,13 @@ fn where_row_branch_new_branch_worktree_verify_cfg(dir: &Path, run: impl Fn(&[&s
         notes: dir.join("notes"),
         repo: Some(dir.to_path_buf()),
         cwd: dir.to_path_buf(),
-        agent: "amon".into(),
         picks: vec![],
         branch: None,
         prefix: "task".into(),
         copy_mode: false,
         logs: dir.join("logs"),
         drafts: dir.join("drafts"),
+        spaces: None,
     };
     let mut app = App::new(cfg, "Fix deploy");
 

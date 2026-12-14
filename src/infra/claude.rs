@@ -262,20 +262,26 @@ pub(crate) fn projects_root() -> PathBuf {
 /// Claude Code's dir of the sessions started in DIR, under ROOT: each char of DIR but a letter or
 /// a digit as `-`. None: a name past 200 chars (Claude Code cuts it and adds a hash).
 pub(crate) fn project_dir(root: &Path, dir: &Path) -> Option<PathBuf> {
-    let name: String = dir
-        .to_string_lossy()
-        .chars()
-        .map(|letter| if letter.is_ascii_alphanumeric() { letter } else { '-' })
-        .collect();
+    let name = project_name(dir);
 
     (name.len() <= 200).then(|| root.join(name))
 }
 
-/// Session SID's newest transcript under ROOT into the project dir of DIR: a `--resume` in DIR
-/// (the thread moved to another work dir) looks for it there. Ok(true): copied; Ok(false): 0
-/// transcript, or the newest copy is there already.
-pub(crate) fn carry_session(root: &Path, sid: &str, dir: &Path) -> Result<bool, String> {
-    let Some(newest) = session_file(root, sid) else {
+/// The name of DIR's project dir: each char but a letter or a digit as `-`.
+pub(crate) fn project_name(dir: &Path) -> String {
+    dir.to_string_lossy()
+        .chars()
+        .map(|letter| if letter.is_ascii_alphanumeric() { letter } else { '-' })
+        .collect()
+}
+
+/// Session SID's newest transcript under ROOT (0 there: under the 1st of OTHERS that has it, the
+/// state dir of another space or the default one) into the project dir of DIR under ROOT: a
+/// `--resume` in DIR (the thread moved to another work dir or state dir) looks for it there.
+/// Ok(true): copied; Ok(false): 0 transcript, or the newest copy is there already.
+pub(crate) fn carry_session(root: &Path, others: &[PathBuf], sid: &str, dir: &Path) -> Result<bool, String> {
+    let found = session_file(root, sid).or_else(|| others.iter().find_map(|other| session_file(other, sid)));
+    let Some(newest) = found else {
         return Ok(false);
     };
 
@@ -301,14 +307,16 @@ pub(crate) fn carry_session(root: &Path, sid: &str, dir: &Path) -> Result<bool, 
     Ok(true)
 }
 
-/// Transcript of a thread's lead session: ~/.claude/projects/*/<session id>.jsonl.
+/// Transcript of a thread's lead session: `<projects>/*/<session id>.jsonl` of its space's state
+/// dir (`accounts::claude_projects`).
 fn thread_transcript(id: &str) -> Option<PathBuf> {
     let thread = crate::engine::store::load(id)?;
     let session = thread
         .lead()
         .and_then(|lead| thread.sessions.get(lead))
         .or_else(|| thread.sessions.values().next())?;
-    let root = PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".claude/projects");
+    let space = crate::domain::spaces::find(thread.space.as_deref()).ok().flatten();
+    let root = crate::engine::accounts::claude_projects(space.as_ref());
 
     session_file(&root, session)
 }

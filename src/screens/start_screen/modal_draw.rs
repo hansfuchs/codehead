@@ -20,6 +20,16 @@ impl App {
             spans.extend(theme::hints(&self.merge_tab.hints()));
         }
 
+        if self.threads_header_keys() {
+            spans.extend(
+                self.thread_list
+                    .tlist
+                    .hints()
+                    .into_iter()
+                    .flat_map(|(key, line)| hint(key, line)),
+            );
+        }
+
         let prompt_hints = [
             ("@", "agents"),
             (cmd.as_str(), "commands"),
@@ -47,11 +57,25 @@ impl App {
         frame.render_widget(Paragraph::new(Line::from(right).right_aligned()), area);
     }
 
+    /// The keys on a header row of the threads tab (space, status, views): its own hints, as
+    /// ctrl+p's threads tab shows them.
+    fn threads_header_keys(&self) -> bool {
+        !self.tabs_focus
+            && self.compose.screen == Screen::Pick
+            && self.tab == Tab::Threads
+            && !self.thread_list.tlist.filtering
+            && self.thread_list.tlist.focus != crate::features::thread_list::Focus::List
+    }
+
     fn footer_hints<'hint>(
         &'hint self,
         prompt_hints: &'hint [(&'hint str, &'hint str)],
     ) -> &'hint [(&'hint str, &'hint str)] {
         if !self.tabs_focus && self.compose.screen == Screen::Pick && self.tab == Tab::Merge {
+            return &[];
+        }
+
+        if self.threads_header_keys() {
             return &[];
         }
 

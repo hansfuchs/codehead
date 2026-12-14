@@ -125,19 +125,17 @@ impl Settings {
 
         ranked.extend(of_form(&self.harness, &query, true));
 
-        let sections = self.form.sections.len();
-
         ranked.extend(
             self.entries()
                 .into_iter()
                 .enumerate()
-                .skip(sections)
+                .filter(|(_, entry)| entry.sub != Sub::Codehead)
                 .filter_map(|(at, entry)| {
-                    let points = matcher::fuzzy(&query, entry.label).filter(|_| !query.is_empty())?;
+                    let points = matcher::fuzzy(&query, &entry.label).filter(|_| !query.is_empty())?;
 
                     let found = Found {
                         target: Target::Entry(at),
-                        label: entry.label.to_string(),
+                        label: entry.label,
                         place: "section".into(),
                         key: "",
                         help: "",

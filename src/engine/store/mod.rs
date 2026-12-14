@@ -66,6 +66,10 @@ pub(crate) struct Thread {
     /// to it and goes when its agents are done. Thread lists leave it out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub of: Option<String>,
+    /// The space of the thread (`domain::spaces` id): fixed at its start, taken on by its
+    /// sub-threads and forks. None: 0 spaces, or 0 space matched its repo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub space: Option<String>,
     /// The running sub-threads of this thread (ids): its agents' messages wait while any runs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub kids: Vec<String>,

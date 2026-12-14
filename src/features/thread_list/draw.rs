@@ -57,27 +57,17 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
     draw_filter_header(state, frame, row(0));
 
     draw_tab_rows(state, frame, row);
+    let spaced = u16::from(state.has_spaces());
 
-    // status tabs (active) / the archived note: a fixed row, out of the list's scroll
-    let status_row = row(3);
-
-    if state.has_stats() {
-        draw_status_tabs(frame, status_row, state);
-    } else if state.view == View::Archived {
-        let count = state.visible().len();
-
-        frame.render_widget(
-            Paragraph::new(Span::styled(
-                format!("archived · {count} · worktrees + branches gone, unarchive brings them back"),
-                theme::muted().add_modifier(Modifier::BOLD),
-            )),
-            status_row,
-        );
+    if spaced == 1 {
+        state.draw_space_row(frame, row(3));
     }
 
+    draw_status_row(state, frame, row(3 + spaced));
+
     let mut list = Rect {
-        y: area.y + 4,
-        height: area.height.saturating_sub(4),
+        y: area.y + 4 + spaced,
+        height: area.height.saturating_sub(4 + spaced),
         ..area
     };
 
@@ -119,6 +109,28 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
 }
 
 /// Rows of LINE wrapped in LIST's width: max. half of LIST.
+/// Status tabs (active) / the archived note: a fixed row, out of the list's scroll.
+fn draw_status_row(state: &mut ThreadList, frame: &mut Frame, status_row: Rect) {
+    if state.has_stats() {
+        draw_status_tabs(frame, status_row, state);
+        return;
+    }
+
+    if state.view != View::Archived {
+        return;
+    }
+
+    let count = state.visible().len();
+
+    frame.render_widget(
+        Paragraph::new(Span::styled(
+            format!("archived · {count} · worktrees + branches gone, unarchive brings them back"),
+            theme::muted().add_modifier(Modifier::BOLD),
+        )),
+        status_row,
+    );
+}
+
 fn foot_height(line: &Line<'_>, list: Rect) -> u16 {
     let plain: String = line.spans.iter().map(|span| span.content.as_ref()).collect();
 

@@ -4,6 +4,7 @@
 //! ```toml
 //! harness = "claude"
 //! account = "work"     # optional: a subscription account (`codehead account`)
+//! space = "work"       # optional: works in this space only
 //! model = "opus"
 //! effort = "high"
 //! mode = "autopilot"   # autopilot | edits | supervised | plan
@@ -29,6 +30,11 @@ pub(crate) struct Agent {
     /// harness's own login.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub account: Option<String>,
+    /// The space it works in only (`domain::spaces` id). Unset: any space, on the subscription
+    /// of the thread's space; an agent on an account: the space that holds it
+    /// (`accounts::login_for`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub space: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -126,6 +132,7 @@ fn parse(name: &str, text: &str) -> Option<Agent> {
 
     // a hand-written `account = ""`: the harness's own login, as 0 line
     agent.account = agent.account.filter(|account| !account.trim().is_empty());
+    agent.space = agent.space.filter(|space| !space.trim().is_empty());
     Some(agent)
 }
 

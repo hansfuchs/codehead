@@ -248,6 +248,15 @@ pub(crate) fn for_agent(agent: &Agent) -> Vec<Server> {
         .collect()
 }
 
+/// The servers of NAMES a thread of SPACE reaches: one another space lists stays off (wall 6).
+pub(crate) fn in_space(names: &[String], spaces: &[crate::domain::spaces::Space], space: Option<&str>) -> Vec<String> {
+    names
+        .iter()
+        .filter(|name| crate::domain::spaces::tool_reaches(spaces, name, space))
+        .cloned()
+        .collect()
+}
+
 /// A short stamp of what agent A's servers are: a session with another stamp runs an old set.
 pub(crate) fn stamp(agent: &Agent) -> String {
     use std::hash::{Hash, Hasher};

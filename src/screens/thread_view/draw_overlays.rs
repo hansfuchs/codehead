@@ -59,7 +59,7 @@ impl View {
         self.prompt.mention.render(
             frame,
             &self.prompt.input,
-            &self.agents.roster,
+            &self.agents.reach(),
             area,
             self.layout.input_rect,
         );

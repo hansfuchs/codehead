@@ -4,7 +4,7 @@ description: Side jobs on any harness or an OpenAI-compatible server. Local mode
 ---
 
 codehead has 0 favorite model. Agents run on the harness you give them; codehead's own model
-calls (side jobs) run on the harness of your default agent, or on any OpenAI-compatible server.
+calls (side jobs) run on the 1st installed harness, or on any OpenAI-compatible server.
 0 harness is required for side jobs: Ollama alone is enough.
 
 ## Side jobs
@@ -21,7 +21,7 @@ Each setting takes 1 of these values:
 
 | Value | Runs on |
 | --- | --- |
-| empty (default) | the default agent's harness (`agent`, else `amon`, else the 1st agent; 0 agent: the 1st installed harness), its cheapest model |
+| empty (default) | the 1st installed harness, its cheapest model (a job of a thread: its lead agent's harness and account; a thread of a [space](/docs/concepts/spaces/): its subscriptions only) |
 | `<harness>` | that harness, its cheapest model: `codex`, `opencode` |
 | `<harness>:<model>` | that harness and model: `claude:haiku`, `codex:gpt-5-mini`, `opencode:ollama/qwen3-coder:30b` |
 | `api:<endpoint>:<model>` | an OpenAI-compatible server, 0 harness: `api:ollama:qwen3-coder:30b` |

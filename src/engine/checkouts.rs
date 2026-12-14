@@ -327,7 +327,7 @@ pub(crate) fn note(thread: &store::Thread, name: &str, input: &Value) {
         let Some((top, branch)) = toplevel(&path) else {
             continue;
         };
-        if have.contains(&top) {
+        if have.contains(&top) || !in_thread_space(thread, &top) {
             continue;
         }
 
@@ -340,6 +340,18 @@ pub(crate) fn note(thread: &store::Thread, name: &str, input: &Value) {
             current.add_checkout(checkout);
         });
     }
+}
+
+/// A thread of a space links repos of that space only: one of another space or of 0 space
+/// stays out (its edits are the sandbox's concern, not a link). 0 space: any repo.
+fn in_thread_space(thread: &store::Thread, repo: &Path) -> bool {
+    let Some(space) = thread.space.as_deref() else {
+        return true;
+    };
+
+    let spaces = crate::domain::spaces::all();
+
+    crate::domain::spaces::of_dir(&spaces, repo).is_some_and(|found| found.id == space)
 }
 
 fn claim_checkout_path(dir: PathBuf, mut seen: std::sync::MutexGuard<'_, Option<HashSet<PathBuf>>>) -> ControlFlow<()> {

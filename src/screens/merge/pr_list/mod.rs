@@ -67,6 +67,8 @@ pub(crate) struct PrList {
     pub(crate) opened: Option<gh::PrRef>,
     /// A thread's list: the author pick follows its PRs until the owner picks a filter.
     auto_author: bool,
+    /// The row `space` over the filter lines.
+    space_row: space_row::SpaceRow,
 }
 
 /// A read of the providers: the PRs and who reads them. Err: 0 provider answered.
@@ -115,6 +117,7 @@ impl PrList {
             (self.entries, self.meta) = cached();
             self.bar.picked = saved_filters();
             self.read.stored = true;
+            self.space_row.spaces = crate::domain::spaces::all();
         }
 
         if self.read.receiver.is_none() && self.read.at.is_none_or(|at| at.elapsed() > gh::stretch(STALE)) {
@@ -151,7 +154,9 @@ impl PrList {
     /// The PRs the filters keep, the latest activity first (indexes into the entries).
     fn shown(&self) -> Vec<usize> {
         let mut shown: Vec<usize> = (0..self.entries.len())
-            .filter(|&i| self.bar.picked.keeps(&self.entries[i].item, &self.meta))
+            .filter(|&i| {
+                self.bar.picked.keeps(&self.entries[i].item, &self.meta) && self.in_space(&self.entries[i].item)
+            })
             .collect();
 
         shown.sort_by_key(|&i| std::cmp::Reverse(self.entries[i].item.updated));
@@ -169,6 +174,10 @@ impl PrList {
 
     /// The 1st filter line has the keys (↑ leaves the list).
     pub(crate) fn at_top(&self) -> bool {
+        if self.has_spaces() {
+            return self.space_row.focus;
+        }
+
         self.bar.line == Some(0)
     }
 
@@ -181,6 +190,7 @@ impl PrList {
     /// list first, ↑ from its 1st row reaches the filter lines).
     pub(crate) fn focus_rows(&mut self) {
         self.bar.line = None;
+        self.space_row.focus = false;
     }
 
     /// The filters changed: the list from its top, the picks kept for the next start.
@@ -324,6 +334,11 @@ fn handle_key(list: &mut PrList, key: KeyEvent) -> Pick {
         return Pick::None;
     }
 
+    if list.space_row.focus {
+        list.space_key(key);
+        return Pick::None;
+    }
+
     match key.code {
         KeyCode::Left | KeyCode::Right => {
             let delta = if key.code == KeyCode::Right { 1 } else { -1 };
@@ -352,6 +367,9 @@ fn read_again(list: &mut PrList) -> Pick {
 
 fn filter_line_key(list: &mut PrList, key: KeyEvent) {
     match key.code {
+        KeyCode::Up | KeyCode::Char('k') if list.bar.line == Some(0) => {
+            list.up_from_filters();
+        }
         KeyCode::Up | KeyCode::Char('k') => list.bar.up(),
         KeyCode::Down | KeyCode::Char('j') => list.bar.down(&list.meta),
         KeyCode::Enter if list.bar.on_window(&list.meta) => list.bar.window.open(&list.bar.picked),
@@ -476,6 +494,10 @@ mod filters;
 pub(crate) use filters::Meta;
 
 mod scoped;
+
+mod space_row;
+#[cfg(test)]
+pub(crate) use space_row::tests::pr_list_on_space_row;
 
 mod store;
 use store::{cached, load, save_filters, saved_filters};

@@ -128,6 +128,7 @@ impl Settings {
         }
 
         match self.sub {
+            Sub::Spaces => self.spaces.mouse(event),
             Sub::Codehead => self.form.mouse(event),
             Sub::Harnesses => self.harness.mouse(event),
             Sub::Mcp => self.mcp.mouse(event),

@@ -142,12 +142,14 @@ pub(crate) fn check_accounts(id: &str) -> Result<(), String> {
         return Ok(());
     }
 
+    let space = crate::domain::spaces::find(thread.space.as_deref()).ok().flatten();
+
     let on_accounts: Vec<String> = thread
         .agents
         .iter()
         .filter_map(|name| {
             let agent = super::roster::get(name)?;
-            let account = agent.account?;
+            let account = super::accounts::login_for(&agent, space.as_ref()).ok().flatten()?;
 
             Some(format!("{name} ({}@{account})", agent.harness))
         })

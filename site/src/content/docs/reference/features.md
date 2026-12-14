@@ -54,7 +54,7 @@ actions of the thing in focus, each with its letter.
 | Key | What it does |
 | --- | --- |
 | `F3`, `alt+3` | the merge view of the thread; on the start screen: the pull request list |
-| `←` `→` on a filter line | pick the space, scope, state, repo, author |
+| `←` `→` on a filter line | pick the space, owner, scope, state, repo, author |
 | `enter` | act on the stop: edit the title, the state menu, add a label, reply to a comment |
 | `enter enter` | merge (not ready yet: auto-merge), update the branch |
 | `d d` | remove the label under the cursor |

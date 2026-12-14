@@ -245,6 +245,7 @@ fn native_settings_past_one_argument_limit_go_in_a_file() {
         system: "",
         exe: std::path::Path::new("/bin/codehead"),
         extra: &[],
+        space: None,
     };
     let hidden: Vec<String> = (0..2000)
         .map(|index| format!("/home/owner/some/deep/dir/secret-{index}.pem"))

@@ -41,7 +41,7 @@ impl View {
             || self
                 .prompt
                 .mention
-                .mouse(event, &mut self.prompt.input, &self.agents.roster)
+                .mouse(event, &mut self.prompt.input, &self.agents.reach())
             || self.prompt.command.mouse(event, &mut self.prompt.input)
             || self.prompt.shortcuts.mouse(event, &mut self.prompt.input)
             || self.prompt.paths.mouse(event, &mut self.prompt.input)

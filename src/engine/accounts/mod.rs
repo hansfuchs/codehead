@@ -9,12 +9,20 @@
 //! - codex: the dir is the account's `CODEX_HOME`: its own login and sessions, the owner's
 //!   config, rules, skills linked from `~/.codex`.
 
+mod identity;
 mod sign_in;
+mod space_login;
+mod space_state;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+pub(crate) use identity::{Identity, drop_account, identity};
 pub(crate) use sign_in::main;
+pub(crate) use space_login::{in_space, login_for, reach, reachable, works_in};
+pub(crate) use space_state::{
+    all_claude_projects, claude_dir, claude_projects, move_transcripts_of, prepare_claude_dir,
+};
 
 pub(crate) const PROVIDERS: [&str; 2] = ["claude", "codex"];
 
@@ -184,8 +192,18 @@ pub(crate) fn apply(command: &mut Command, harness: &str, account: Option<&str>,
 
     if provider == "codex" {
         let home = dir(provider, name);
+        let spaces = crate::domain::spaces::all();
+        let account = key(provider, Some(name));
+        let held = spaces.iter().find(|space| space.subscriptions.contains(&account));
 
-        link_shared(&home, &codex_home());
+        // an account of a space: its own config.toml, 0 MCP server of another space in it
+        if let Some(space) = held {
+            link_shared(&home, &codex_home(), &CODEX_SHARED[1..]);
+            space_state::write_codex_config(&home, &codex_home(), &spaces, &space.id);
+        } else {
+            link_shared(&home, &codex_home(), &CODEX_SHARED);
+        }
+
         command.env("CODEX_HOME", home);
         return Ok(());
     }
@@ -256,12 +274,12 @@ fn codex_home() -> PathBuf {
         .map_or_else(|| crate::infra::config::home().join(".codex"), PathBuf::from)
 }
 
-/// The shared entries of OWN in the account home HOME: each a link to OWN's, at each start.
+/// The shared entries NAMES of OWN in the account home HOME: each a link to OWN's, at each start.
 /// An agent writes its account home (its login, sessions): a config, hook or rule it put in a
 /// link's place would run at the account's next start, maybe outside the sandbox. So anything
 /// else there moves aside (`<name>.replaced`), and an entry OWN has 0 of goes the same way.
-fn link_shared(home: &Path, own: &Path) {
-    for name in CODEX_SHARED {
+fn link_shared(home: &Path, own: &Path, names: &[&str]) {
+    for name in names {
         let source = own.join(name);
         let target = home.join(name);
         let link = std::fs::read_link(&target).ok();

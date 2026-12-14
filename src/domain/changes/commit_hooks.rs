@@ -20,7 +20,7 @@ pub(crate) fn commit(dir: &Path, message: &str) -> Result<String, String> {
     conflict_markers(dir)?;
 
     match crate::engine::sandbox::for_hooks(dir) {
-        Ok(None) => super::git_in(dir, &["commit", "-q", "-F", "-"], message).map(|_| String::new()),
+        Ok(None) => owner_commit(dir, &["commit", "-q", "-F", "-"], message.as_bytes()).map(|_| String::new()),
         Ok(Some((backend, policy))) => {
             let exe = crate::engine::build::agent_exe();
 
@@ -91,7 +91,7 @@ pub(crate) fn commit_with(dir: &Path, message: &str, wrap: impl Fn(&str) -> Comm
     let edited = crate::infra::agent_files::read_capped(Path::new(&git_dir), "COMMIT_EDITMSG", MESSAGE_MAX)
         .ok_or("COMMIT_EDITMSG is no regular file after the hooks: commit refused")?;
 
-    crate::infra::git::run(dir, &["-c", &hooks_off, "commit", "-q", "-F", "-"], None, Some(&edited))?;
+    owner_commit(dir, &["-c", &hooks_off, "commit", "-q", "-F", "-"], &edited)?;
 
     // after the commit: its result counts for 0 (git's own post-commit too)
     let _ = run_hook(dir, AFTER, &[], &wrap);
@@ -103,6 +103,16 @@ pub(crate) fn commit_with(dir: &Path, message: &str, wrap: impl Fn(&str) -> Comm
     }
 
     Ok(String::new())
+}
+
+/// The owner's git ARGS in DIR, MESSAGE on stdin, as the space of DIR's thread (its
+/// `user.email`; 0 space: the owner's own).
+fn owner_commit(dir: &Path, args: &[&str], message: &[u8]) -> Result<String, String> {
+    let identity = crate::engine::sandbox::commit_identity(dir);
+    let mut all: Vec<&str> = identity.iter().map(String::as_str).collect();
+
+    all.extend(args);
+    crate::infra::git::run(dir, &all, None, Some(message))
 }
 
 /// `git hook run --ignore-missing HOOK -- ARGS` in DIR through WRAP. Err: it failed (its output).

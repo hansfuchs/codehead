@@ -20,9 +20,12 @@ impl View {
 
         self.bar_panes(top, &mut x, &mut spans);
 
+        let chip = self.bar_space();
+
         // 0 divider line: the empty column after the last view parts the views from the title
         let used: usize = spans
             .iter()
+            .chain(&chip)
             .map(|span| unicode_width::UnicodeWidthStr::width(span.content.as_ref()))
             .sum();
 
@@ -45,7 +48,9 @@ impl View {
         let room = usize::from(top.width.saturating_sub(2)).saturating_sub(used + link_w + badge_w + 1);
         let title = crate::ui::thread_card::fit(&self.title, room);
 
-        spans.push(Span::styled(format!("{title} "), theme::bold()));
+        spans.push(Span::styled(title.clone(), theme::bold()));
+        spans.extend(chip);
+        spans.push(Span::raw(" "));
         self.bar_chain(top, room.saturating_sub(title.chars().count() + 1), &mut spans);
         frame.render_widget(Paragraph::new(Line::from(spans)), top);
 
@@ -103,6 +108,23 @@ impl View {
 
         // 0 divider line: 1 empty column parts home from the views
         spans.push(Span::raw(" "));
+    }
+    /// The chip after the title: `  ▪ work`, the `▪` in the space's color, the name muted.
+    fn bar_space(&self) -> Vec<Span<'static>> {
+        let Some(space) = self.agents.space.as_deref() else {
+            return Vec::new();
+        };
+        let Some(found) = self.agents.spaces.iter().find(|known| known.id == space) else {
+            return Vec::new();
+        };
+
+        let color = crate::ui::space_filter::color(&found.color);
+
+        vec![
+            Span::raw("  "),
+            Span::styled("▪ ", theme::fg(color)),
+            Span::styled(found.name.clone(), theme::muted()),
+        ]
     }
     pub(super) fn bar_panes(&mut self, top: Rect, x: &mut u16, spans: &mut Vec<Span<'static>>) {
         for pane in Pane::ALL {

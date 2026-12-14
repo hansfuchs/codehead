@@ -22,8 +22,16 @@ impl ThreadList {
             u8::from(stale())
         }
     }
-    /// The cards of the view (filter, repo tabs applied), match / activity order.
+    /// The cards of the view (filter, repo tabs, space pick applied), match / activity order.
     pub(super) fn base(&self) -> Vec<usize> {
+        let pick = self.space_pick();
+        let mut base = base_thread_list(self);
+
+        base.retain(|&i| crate::ui::space_filter::passes(pick.as_deref(), self.cards[i].space.as_deref()));
+        base
+    }
+    /// `base` before the space pick: the counts of the row `space`.
+    pub(super) fn base_of_all_spaces(&self) -> Vec<usize> {
         base_thread_list(self)
     }
     /// The cards of the view, status tab applied (active: by section, then match / activity).

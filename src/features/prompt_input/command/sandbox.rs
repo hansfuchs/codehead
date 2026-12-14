@@ -14,6 +14,9 @@ pub(crate) enum SandboxState {
     Outside,
     /// 0 sandbox anyway: its profile (`sandbox = "off"`) or the setting.
     Off,
+    /// 0 sandbox on a thread of a space, 2+ spaces: it sees the other spaces, it starts once
+    /// the owner confirms it here (wall 7).
+    Unconfirmed,
 }
 
 /// An agent of the thread in `sandbox`: its name, where it runs.
@@ -40,7 +43,7 @@ pub(super) fn row(i: usize, command: &Command) -> (String, String) {
         let outside = command
             .agents
             .iter()
-            .filter(|row| row.state != SandboxState::Inside)
+            .filter(|row| !matches!(row.state, SandboxState::Inside | SandboxState::Unconfirmed))
             .count();
 
         return (
@@ -53,6 +56,7 @@ pub(super) fn row(i: usize, command: &Command) -> (String, String) {
         SandboxState::Inside => "sandboxed",
         SandboxState::Outside => "outside",
         SandboxState::Off => "0 sandbox: profile / setting",
+        SandboxState::Unconfirmed => "0 sandbox · other spaces visible: enter confirms",
     };
 
     (agent.name.clone(), detail.to_string())

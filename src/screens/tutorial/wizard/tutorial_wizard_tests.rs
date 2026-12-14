@@ -77,6 +77,8 @@ fn dry_run_walks_every_screen_and_the_tutorial() {
 
     assert_eq!(wizard.home_state.paths[1], "git@github.com:me/home.git");
 
+    // home, then spaces (its own tests): enter on each
+    wizard.key(key(KeyCode::Enter));
     wizard.key(key(KeyCode::Enter));
 
     assert_eq!(
@@ -150,8 +152,8 @@ fn esc_goes_back_1_screen_from_every_screen_and_state() {
         assert_screen_back_path(&mut wizard, &mut seen);
     }
 
-    // 0 → 1 → 2 → 3 → 4 → 5 → (go 4 again) → back the same way
-    assert_eq!(seen, vec![4, 5, 4, 3, 2, 1, 0], "{seen:?}");
+    // 0 → 1 → 2 → 3 → 4 → 5 → 6 → (go 5 again) → back the same way
+    assert_eq!(seen, vec![5, 6, 5, 4, 3, 2, 1, 0], "{seen:?}");
     assert!(wizard.quit, "esc on the 1st screen quits");
 }
 
@@ -180,21 +182,105 @@ fn a_real_run_starting_on_home_quits_on_esc_and_skips_crew_on_clone() {
 
     assert_eq!(SCREENS[wizard.screen], Screen::Tools, "a tool is missing");
 
+    wizard.spaces_state = spaces::SpacesState::in_dir(spaces_dir("wizard-clone"), Vec::new());
     wizard.go(at(Screen::Home));
     wizard.history.clear();
     wizard.home_state.home = 1;
     wizard.paste("https://github.com/me/home.git");
+    wizard.key(key(KeyCode::Enter));
     wizard.key(key(KeyCode::Enter));
 
     assert_eq!(SCREENS[wizard.screen], Screen::Try, "clone: the crew comes from home");
 
     esc(&mut wizard);
 
-    assert_eq!(SCREENS[wizard.screen], Screen::Home, "back over the skipped screen");
+    assert_eq!(SCREENS[wizard.screen], Screen::Spaces, "back over the skipped screen");
 
+    esc(&mut wizard);
     esc(&mut wizard);
 
     assert!(wizard.quit);
+}
+
+/// A spaces dir of its own under the test's temp dir: 0 write to the owner's config.
+fn spaces_dir(name: &str) -> std::path::PathBuf {
+    crate::infra::fixture::temp_dir(name).join("spaces")
+}
+
+#[test]
+fn the_spaces_screen_writes_the_shipped_spaces_with_their_accounts() {
+    let dir = spaces_dir("wizard-spaces");
+    let mut wizard = setup(false);
+
+    wizard.spaces_state = spaces::SpacesState::in_dir(dir.clone(), vec!["codex@work".into(), "claude@other".into()]);
+    wizard.go(at(Screen::Spaces));
+
+    assert!(
+        text(&wizard).contains("› 2 spaces: personal · work"),
+        "{}",
+        text(&wizard)
+    );
+    assert!(
+        text(&wizard).contains("    found: 0 logins · sign in at settings › spaces"),
+        "{}",
+        text(&wizard)
+    );
+    assert!(
+        wizard
+            .plan()
+            .iter()
+            .any(|line| line.starts_with("spaces: personal · work"))
+    );
+
+    wizard.key(key(KeyCode::Enter));
+
+    let work = std::fs::read_to_string(dir.join("work.toml")).unwrap();
+
+    assert_eq!(SCREENS[wizard.screen], Screen::Crew);
+    assert!(
+        work.contains("\"codex@work\"") && !work.contains("claude@other"),
+        "{work}"
+    );
+    assert!(dir.join("personal.toml").exists());
+}
+
+#[test]
+fn skip_on_the_spaces_screen_removes_only_the_untouched_shipped_files() {
+    let dir = spaces_dir("wizard-spaces-skip");
+
+    crate::domain::spaces::seed(&dir, &[]).unwrap();
+    std::fs::write(
+        dir.join("personal.toml"),
+        "name = \"personal\"\ncolor = \"mauve\"\nhome = \"~/notes\"\n",
+    )
+    .unwrap();
+
+    let mut wizard = setup(false);
+
+    wizard.spaces_state = spaces::SpacesState::in_dir(dir.clone(), Vec::new());
+    wizard.go(at(Screen::Spaces));
+    wizard.key(key(KeyCode::Down));
+
+    assert!(text(&wizard).contains("› skip: 0 spaces, every agent reaches every repo"));
+
+    wizard.key(key(KeyCode::Enter));
+
+    assert_eq!(SCREENS[wizard.screen], Screen::Crew);
+    assert!(!dir.join("work.toml").exists(), "shipped, untouched: gone");
+    assert!(dir.join("personal.toml").exists(), "edited: stays");
+}
+
+#[test]
+fn the_dry_run_spaces_screen_writes_0_file() {
+    let dir = spaces_dir("wizard-spaces-dry");
+    let mut wizard = setup(true);
+
+    wizard.spaces_state = spaces::SpacesState::in_dir(dir.clone(), Vec::new());
+    wizard.go(at(Screen::Spaces));
+    wizard.key(key(KeyCode::Enter));
+
+    assert_eq!(SCREENS[wizard.screen], Screen::Crew);
+    assert!(!dir.exists());
 }
 
 #[test]
@@ -312,4 +398,46 @@ fn the_tools_screen_installs_only_what_the_owner_picked_and_trusts_only_after_a_
             .plan()
             .contains(&"portless trust: no (0 change to the OS trust store)".to_string())
     );
+}
+
+/// The dump's spaces screen: a claude login (`a@example.com`) found for work.
+pub(crate) fn spaces_step(width: u16, height: u16) -> ratatui::buffer::Buffer {
+    let home = crate::engine::data_dir().join("spaces").join("work").join("claude");
+    let mut wizard = setup(true);
+
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::write(
+        home.join(".claude.json"),
+        r#"{"oauthAccount":{"emailAddress":"a@example.com","organizationType":"claude_max"}}"#,
+    )
+    .unwrap();
+    wizard.spaces_state = spaces::SpacesState::in_dir(spaces_dir("wizard-dump"), vec!["claude@work".into()]);
+    wizard.go(at(Screen::Spaces));
+
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
+
+    terminal.draw(|frame| wizard.draw(frame)).unwrap();
+
+    terminal.backend().buffer().clone()
+}
+
+#[test]
+fn the_spaces_screen_shows_found_logins_under_the_blank_row_not_in_the_choice() {
+    let buffer = spaces_step(100, 30);
+
+    let rows: Vec<String> = (0..buffer.area.height)
+        .map(|y| {
+            (0..buffer.area.width)
+                .map(|x| buffer[(x, y)].symbol())
+                .collect::<String>()
+                .trim()
+                .to_string()
+        })
+        .collect();
+
+    let skip = rows.iter().position(|row| row.starts_with("skip:")).unwrap();
+
+    assert!(rows.contains(&"› 2 spaces: personal · work".to_string()), "{rows:#?}");
+    assert_eq!(rows[skip + 1], "", "{rows:#?}");
+    assert_eq!(rows[skip + 2], "found: claude a@example.com → work", "{rows:#?}");
 }

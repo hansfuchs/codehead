@@ -120,9 +120,15 @@ pub(crate) trait Tracker: Send + Sync {
     }
 }
 
-/// The tracker of REPO: its `.codehead/tracker.toml`. None: 0 tracker configured.
+/// The tracker of REPO: its `.codehead/tracker.toml`. None: 0 tracker configured, or a tracker
+/// kind another space lists in `mcp` (wall 6: it reaches that space's repos only).
 pub(crate) fn open(repo: &Path) -> Option<Box<dyn Tracker>> {
     let config = Config::load(repo)?;
+    let spaces = crate::domain::spaces::all();
+    let space = crate::domain::spaces::of_dir(&spaces, repo).map(|space| space.id.as_str());
+    if !crate::domain::spaces::tool_reaches(&spaces, &config.kind.label().to_lowercase(), space) {
+        return None;
+    }
 
     Some(of_config(repo, config))
 }

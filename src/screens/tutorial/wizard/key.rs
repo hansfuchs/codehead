@@ -22,6 +22,7 @@ fn dispatch_key(wizard: &mut Wizard, key: KeyEvent) {
         (Screen::Harness, _) => key_harness(wizard, key),
         (Screen::Tools, _) => super::tools::key_tools(wizard, key),
         (Screen::Home, _) => key_home(wizard, key),
+        (Screen::Spaces, _) => super::spaces::key_spaces(wizard, key),
         (Screen::Crew, _) => key_crew(wizard, key),
 
         // the tutorial ended without its last step (or failed to start): again, or skip it
@@ -55,10 +56,7 @@ fn accept_home_choice(wizard: &mut Wizard) {
         return;
     }
 
-    // clone: its crew comes from home (the dry run shows the crew screen anyway)
-    let skip_crew = choice == HomeChoice::Clone && !wizard.dry;
-
-    wizard.go(at(if skip_crew { Screen::Try } else { Screen::Crew }));
+    wizard.go(at(Screen::Spaces));
 }
 
 fn key_harness(wizard: &mut Wizard, key: KeyEvent) {

@@ -163,6 +163,35 @@ pub(crate) fn git_ssh_command(target: Option<&Target>) -> String {
     parts.join(" ")
 }
 
+/// The host ssh reaches for ALIAS (a `Host` of `~/.ssh/config`), as `ssh -G` resolves it. None: an
+/// option, ssh failed.
+pub(crate) fn hostname(alias: &str) -> Option<String> {
+    if alias.is_empty() || alias.starts_with('-') {
+        return None;
+    }
+
+    let output = Command::new("ssh")
+        .args(["-G", alias])
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+
+    output
+        .status
+        .success()
+        .then(|| config_hostname(&String::from_utf8_lossy(&output.stdout)))
+        .flatten()
+}
+
+/// The `hostname` line of `ssh -G` output TEXT.
+pub(crate) fn config_hostname(text: &str) -> Option<String> {
+    text.lines()
+        .find_map(|line| line.strip_prefix("hostname "))
+        .map(|host| host.trim().to_lowercase())
+        .filter(|host| !host.is_empty())
+}
+
 #[cfg(test)]
 #[path = "ssh_tests.rs"]
 mod tests;

@@ -97,7 +97,10 @@ fn carry_transcript(spec: &Spec, tx: &Sender<(String, Out)>) {
         return;
     };
 
-    if let Err(error) = crate::infra::claude::carry_session(&crate::infra::claude::projects_root(), session, spec.dir) {
+    let root = crate::engine::accounts::claude_projects(spec.space);
+    let others = crate::engine::accounts::all_claude_projects();
+
+    if let Err(error) = crate::infra::claude::carry_session(&root, &others, session, spec.dir) {
         let message = format!("transcript not copied to the new work dir: {error}");
 
         let _ = tx.send((spec.agent.name.clone(), Out::Event(Kind::Error { message })));
@@ -144,6 +147,9 @@ pub(crate) struct Spec<'a> {
     pub exe: &'a Path,
     /// More dirs the agent may work in (the thread's other checkouts).
     pub extra: &'a [PathBuf],
+    /// The thread's space: its subscription (in `agent.account`), its claude state dir, its home
+    /// repo. None: 0 space.
+    pub space: Option<&'a crate::domain::spaces::Space>,
 }
 
 pub(crate) struct Session {

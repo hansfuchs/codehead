@@ -91,18 +91,25 @@ pub(crate) fn members(thread: &Thread) -> Vec<Thread> {
 }
 
 /// `thread_read`: the side model answers QUESTION from the logs of TARGET (None: every other
-/// thread of ID's chain). Blocking.
+/// thread of ID's chain). Blocking. A thread of another space: refused (`spaces::meet`).
 pub(crate) fn read(id: &str, target: Option<&str>, question: &str) -> Result<String, String> {
     let thread = store::load(id).ok_or_else(|| format!("no thread {id}"))?;
+    let meets = |other: &Thread| crate::domain::spaces::meet(thread.space.as_deref(), other.space.as_deref());
 
     if question.trim().is_empty() {
         return Err("question: what you need from the earlier threads".into());
     }
 
-    let sources = match target.filter(|other| !other.is_empty()) {
-        Some(other) => vec![store::load(other).ok_or_else(|| format!("no thread {other}"))?],
-        None => members(&thread).into_iter().filter(|other| other.id != id).collect(),
-    };
+    let sources =
+        match target.filter(|other| !other.is_empty()) {
+            Some(other) => vec![store::load(other).filter(meets).ok_or_else(|| {
+                format!("no thread {other} in this thread's space: a thread reads its own space only")
+            })?],
+            None => members(&thread)
+                .into_iter()
+                .filter(|other| other.id != id && meets(other))
+                .collect(),
+        };
     if sources.is_empty() {
         return Err("0 other threads in this thread's chain: give `id` only when the owner names a thread".into());
     }
@@ -144,13 +151,18 @@ pub(crate) fn logs(sources: &[Thread]) -> String {
 const SEARCH_MAX: usize = 10;
 
 /// The other threads of thread ID's repo whose messages match QUERY: 1 line per thread (id,
-/// title, its best message), best first. 0 model call.
+/// title, its best message), best first. 0 model call. Threads of another space: left out.
 pub(crate) fn search(id: &str, query: &str) -> Result<String, String> {
     let thread = store::load(id).ok_or_else(|| format!("no thread {id}"))?;
     let repo = super::threads::repo_of_thread_store(&thread);
+
     let others: Vec<Thread> = store::all()
         .into_iter()
-        .filter(|other| other.id != id && super::threads::repo_of_thread_store(other) == repo)
+        .filter(|other| {
+            other.id != id
+                && crate::domain::spaces::meet(thread.space.as_deref(), other.space.as_deref())
+                && super::threads::repo_of_thread_store(other) == repo
+        })
         .collect();
 
     Ok(search_lines(&super::search::load_of(&others), query))

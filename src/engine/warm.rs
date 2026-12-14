@@ -42,11 +42,22 @@ fn targets() -> Vec<Warm> {
         return Vec::new();
     }
 
-    let used: Vec<String> = super::roster::active()
+    let agents: Vec<super::roster::Agent> = super::roster::active()
         .into_iter()
         .filter(|agent| super::accounts::provider(&agent.harness) == Some("claude"))
-        .filter_map(|agent| agent.account)
         .collect();
+    let mut used: Vec<String> = agents.iter().filter_map(|agent| agent.account.clone()).collect();
+
+    // a space's claude subscription: the login its threads' claude agents run on (`login_for`)
+    if !agents.is_empty() {
+        used.extend(
+            crate::domain::spaces::all()
+                .into_iter()
+                .flat_map(|space| space.subscriptions)
+                .filter_map(|key| key.strip_prefix("claude@").map(str::to_string)),
+        );
+    }
+
     let accounts = super::accounts::names("claude")
         .into_iter()
         .filter(|name| used.contains(name) && super::accounts::signed_in("claude", name));

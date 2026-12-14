@@ -65,3 +65,24 @@ fn looks_at_the_tree_skip_submodules() {
         ["status", "--ignore-submodules=dirty"]
     );
 }
+
+/// The origin URL comes from the config of a checkout and of a linked worktree, 0 git call.
+#[test]
+fn origin_url_reads_the_config() {
+    let dir = crate::infra::fixture::temp_dir("git-origin");
+
+    sh(
+        &dir,
+        "git init -q main && cd main && git remote add upstream git@github.com:other/x.git \
+         && git remote add origin git@github.com:Hans/repo.git \
+         && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m 1 && git worktree add -q ../wt",
+    );
+
+    let main = super::origin_url(&dir.join("main"));
+    let linked = super::origin_url(&dir.join("wt"));
+    let none = super::origin_url(&std::env::temp_dir().join("0-such-dir"));
+
+    assert_eq!(main.as_deref(), Some("git@github.com:Hans/repo.git"));
+    assert_eq!(linked.as_deref(), Some("git@github.com:Hans/repo.git"));
+    assert_eq!(none, None);
+}

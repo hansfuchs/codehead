@@ -80,6 +80,9 @@ pub(crate) struct Policy {
     /// Git config of the sandbox's git, command scope (`GIT_CONFIG_COUNT`): the sandbox's own
     /// hooks dir per repo (`engine::sandbox::hooks`).
     pub git_config: Vec<(String, String)>,
+    /// Rules on paths by regex, after the path rules, in order (Seatbelt only; bwrap binds
+    /// paths, 0 regex): Claude's scratchpads of another space's folders (`engine::sandbox::walls`).
+    pub patterns: Vec<(Rule, String)>,
 }
 
 /// What a path of the policy becomes.
@@ -346,7 +349,7 @@ pub(crate) fn command(backend: &Backend, policy: &Policy, bin: &str, cwd: &Path,
 }
 
 /// PAIRS as git config of COMMAND's git, after the ones codehead's env has already.
-fn set_git_config(command: &mut Command, pairs: &[(String, String)]) {
+pub(crate) fn set_git_config(command: &mut Command, pairs: &[(String, String)]) {
     let first = std::env::var("GIT_CONFIG_COUNT")
         .ok()
         .and_then(|count| count.parse().ok())

@@ -7,6 +7,13 @@ use std::fmt::Write as _;
 impl App {
     pub(super) fn draw_compose(&mut self, frame: &mut Frame, area: Rect) {
         let label = |text: &str, focused: bool| field_label(text, focused);
+
+        self.sync_task_space();
+
+        if self.draw_space_form(frame, area) {
+            return;
+        }
+
         let area = self.compose.sidebar.split(area);
 
         if !self.compose.sidebar.shown() && self.compose.field == Field::Devices {
@@ -48,6 +55,7 @@ impl App {
         // the fields on the section bg, below their label bands (as in the thread view)
         for rect in [
             layout.repo_row,
+            layout.space_row,
             layout.info,
             layout.opts,
             layout.issue_row,
@@ -314,7 +322,10 @@ fn draw_task_repository(
     let field = app.compose.field;
 
     frame.render_widget(
-        label("works in", matches!(field, Field::Repo | Field::Where | Field::Opts)),
+        label(
+            "works in",
+            matches!(field, Field::Repo | Field::Space | Field::Where | Field::Opts),
+        ),
         l_where,
     );
     let chip = Style::default().fg(theme::pal().text).add_modifier(Modifier::BOLD);
@@ -341,9 +352,11 @@ fn draw_task_repository(
         "repo",
         app.compose.field == Field::Repo,
         repo_name,
-        repo_text,
+        repo_text.clone(),
     );
     app.preview.regions.repo_row = repo_row;
+    draw_space_chip(app, frame, repo_row, &repo_text);
+    app.draw_space_row(frame, layout.space_row);
 
     draw_task_branch(app, frame, issue_row, info, row);
 
@@ -541,4 +554,25 @@ fn draw_task_prompt(
     app.compose
         .prompt
         .render(frame, inner, app.compose.field == Field::Prompt);
+}
+
+/// The repo's space at the end of the repo row (TEXT: the row's text after the chip); a long
+/// text: the chip over its end.
+fn draw_space_chip(app: &App, frame: &mut Frame<'_>, repo_row: Rect, text: &str) {
+    let chip = Line::from(app.space_chip());
+    let width = chip.width() as u16;
+    let x =
+        (app.preview.regions.repo_chip.right() + 3 + text.width() as u16).min(repo_row.right().saturating_sub(width));
+    if width == 0 || x < repo_row.x {
+        return;
+    }
+
+    let area = Rect {
+        x,
+        width,
+        height: 1,
+        ..repo_row
+    };
+
+    frame.render_widget(Paragraph::new(chip), area);
 }

@@ -1,5 +1,5 @@
 //! Side jobs: codehead's own model calls (review, classify, commit drafts, handoff documents,
-//! workers). Each job has its setting (`Spec`); unset, the default agent's harness runs it on its
+//! workers). Each job has its setting (`Spec`); unset, the 1st installed harness runs it on its
 //! cheapest model. Runners: Claude Code (`claude -p`), Codex (`codex exec`), every other harness
 //! over a 1-shot ACP session, and OpenAI-compatible servers over HTTP (Ollama, LM Studio, vLLM,
 //! llama.cpp): 0 harness needed.
@@ -15,7 +15,7 @@ use std::path::Path;
 use serde_json::Value;
 
 pub(crate) use check::run;
-pub(crate) use spec::{Spec, parse};
+pub(crate) use spec::{Spec, parse, space_refusal};
 
 use crate::engine::harnesses::{self, Drive};
 
@@ -112,29 +112,84 @@ pub(crate) fn runner(job: Job) -> Result<Option<Runner>, String> {
 
 /// `runner` of JOB for THREAD (an id; empty: 0 thread): unset, the thread's lead agent runs it
 /// (its harness, its account); a harness runner of the lead agent's harness with 0 account signs
-/// in to the lead agent's account. A thread's side jobs bill where its agents bill.
+/// in to the lead agent's account. A thread's side jobs bill where its agents bill: in a space,
+/// on its subscriptions only (unset and 0 lead: the 1st installed harness with 1 there).
 pub(crate) fn runner_for(job: Job, thread: &str) -> Result<Option<Runner>, String> {
-    let lead = lead_agent(thread);
+    let thread = (!thread.is_empty())
+        .then(|| crate::engine::store::load(thread))
+        .flatten();
+    let space = crate::domain::spaces::find(thread.as_ref().and_then(|thread| thread.space.as_deref()))
+        .map_err(|error| format!("{}: {error}", job.key()))?;
+    let lead = lead_agent(thread.as_ref(), space.as_ref()).map_err(|error| format!("{}: {error}", job.key()))?;
     let setting = crate::infra::config::side_job(job.key()).unwrap_or_default();
-    if let (Ok(Spec::Default), Some(lead)) = (parse(&setting), &lead) {
+    let unset = matches!(parse(&setting), Ok(Spec::Default));
+    if let (true, Some(lead)) = (unset, &lead) {
         return Ok(Some(agent_runner(lead)));
     }
 
-    Ok(runner(job)?.map(|runner| runner.on_account_of(lead.as_ref())))
+    let Some(space) = space else {
+        return Ok(runner(job)?.map(|runner| runner.on_account_of(lead.as_ref())));
+    };
+
+    let named = match parse(&setting) {
+        Ok(Spec::Agent(name)) => crate::engine::roster::get(&name),
+        _ => None,
+    };
+
+    space_refusal(&setting, &space.id, &crate::domain::spaces::all(), named.as_ref())
+        .map_err(|error| format!("{}: {error}", job.key()))?;
+
+    let runner = if unset {
+        Some(space_runner(&space).map_err(|error| format!("{}: {error}", job.key()))?)
+    } else {
+        runner(job)?
+    };
+
+    runner
+        .map(|runner| runner.on_account_of(lead.as_ref()).in_space(&space))
+        .transpose()
+        .map_err(|error| format!("{}: {error}", job.key()))
 }
 
-/// The 1st agent of THREAD, in the roster.
-fn lead_agent(thread: &str) -> Option<crate::engine::roster::Agent> {
-    if thread.is_empty() {
-        return None;
-    }
+/// The 1st agent of THREAD, in the roster, on its login in SPACE (`accounts::login_for`).
+fn lead_agent(
+    thread: Option<&crate::engine::store::Thread>,
+    space: Option<&crate::domain::spaces::Space>,
+) -> Result<Option<crate::engine::roster::Agent>, String> {
+    let Some(mut lead) = thread
+        .and_then(|thread| thread.agents.first())
+        .and_then(|name| crate::engine::roster::get(name))
+    else {
+        return Ok(None);
+    };
 
-    let name = crate::engine::store::load(thread)?.agents.into_iter().next()?;
+    lead.account = crate::engine::accounts::login_for(&lead, space)?;
 
-    crate::engine::roster::get(&name)
+    Ok(Some(lead))
+}
+
+/// The 1st installed harness with a subscription in SPACE. Its error: 0 such harness, the job
+/// skipped (never on the default login).
+fn space_runner(space: &crate::domain::spaces::Space) -> Result<Runner, String> {
+    let name = &space.name;
+
+    harnesses::installed()
+        .iter()
+        .filter(|harness| crate::engine::accounts::provider(harness.name).is_some())
+        .find_map(|harness| harness_runner(harness.name, None, None).in_space(space).ok())
+        .ok_or_else(|| format!("0 installed harness with a subscription in space {name}: settings › spaces › {name}"))
 }
 
 impl Runner {
+    /// A harness runner on its login in SPACE (`accounts::in_space`).
+    fn in_space(mut self, space: &crate::domain::spaces::Space) -> Result<Self, String> {
+        if let Self::Harness { harness, account, .. } = &mut self {
+            *account = crate::engine::accounts::in_space(harness, account.as_deref(), space)?;
+        }
+
+        Ok(self)
+    }
+
     /// A runner of LEAD's harness with 0 account: on LEAD's account.
     fn on_account_of(mut self, lead: Option<&crate::engine::roster::Agent>) -> Self {
         let Some(lead) = lead else {
@@ -154,7 +209,7 @@ impl Runner {
     }
 }
 
-/// The fix in the error of an unset job with 0 agent and 0 harness (`runner` names it per job).
+/// The fix in the error of an unset job with 0 harness (`runner` names it per job).
 const NO_RUNNER_FIX: &str = "<fix>";
 
 /// The runner of SPEC. Ok(None): `off`.
@@ -175,22 +230,12 @@ pub(crate) fn resolve(spec: &Spec) -> Result<Option<Runner>, String> {
     }
 }
 
-/// The default agent's runner (`agent`, else amon, else the 1st agent), else the 1st installed
-/// harness.
+/// The 1st installed harness on its cheapest model.
 fn default_runner() -> Result<Runner, String> {
-    let all = crate::engine::roster::active();
-    let agent = crate::infra::config::agent()
-        .and_then(|name| crate::engine::roster::get(&name))
-        .or_else(|| all.iter().find(|agent| agent.name == "amon").cloned())
-        .or_else(|| all.first().cloned());
-    if let Some(agent) = agent {
-        return Ok(agent_runner(&agent));
-    }
-
     harnesses::installed()
         .first()
         .map(|harness| harness_runner(harness.name, None, None))
-        .ok_or_else(|| format!("0 agent, 0 harness on PATH: {NO_RUNNER_FIX}"))
+        .ok_or_else(|| format!("0 harness on PATH: {NO_RUNNER_FIX}"))
 }
 
 /// AGENT's harness on its cheapest model (not the agent's own), with the agent's ACP command.

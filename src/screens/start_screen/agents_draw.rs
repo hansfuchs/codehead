@@ -25,13 +25,7 @@ impl App {
         let mut out = sprites::lines(&sprite, agents::color(agent.color.as_deref()), side);
 
         draw_agent_profile(self, agent, kv, &mut out);
-
-        if agent.name == self.cfg.agent {
-            out.push(Line::styled(
-                "default agent: takes over threads of deleted agents",
-                theme::accent(),
-            ));
-        }
+        out.extend(super::agent_form_space::space_profile(&self.task_space.spaces, agent));
 
         let profile = agents::parse_profile(agent.prompt.as_deref(), None);
 
@@ -160,18 +154,33 @@ impl App {
         [name, tech, effort, threads]
     }
 
-    /// Agents tab card: like a task card, 0 pick mark; the default agent named in the border.
+    /// Agents tab card: like a task card, 0 pick mark; an agent of 1 space: `▪` in its color at
+    /// the right end of the name row, where a thread card has its unread dot.
     pub(super) fn draw_agent_card(&self, frame: &mut Frame, area: Rect, agent: &Agent, cur: bool) {
-        let title = (agent.name == self.cfg.agent).then(|| Span::styled(" default ", theme::fg(theme::pal().info())));
+        let space = agent
+            .space
+            .as_deref()
+            .and_then(|id| crate::ui::space_filter::color_of(&self.task_space.spaces, id));
         let look = crate::ui::cards::Look {
             cur,
             lit: false,
             pad: true,
             state: crate::domain::avatar::Status::Idle,
-            title,
+            title: None,
         };
 
         crate::ui::cards::draw(frame, area, agent, &self.agent_card_text(agent), look);
+
+        let at = ratatui::layout::Position::new(area.right().saturating_sub(2), area.y + 1);
+
+        // shortcut: a name as wide as the card loses its last letter under the `▪`, upgrade when
+        // agent names reach the card's width
+        if let Some(color) = space
+            && area.width > 2
+            && frame.area().contains(at)
+        {
+            frame.buffer_mut()[at].set_symbol("▪").set_fg(color);
+        }
     }
 }
 

@@ -119,6 +119,7 @@ fn new_thread(outcome: Outcome, application: &mut Application) -> Option<ReturnT
         access,
         issue,
         device,
+        space,
     } = outcome
     else {
         return None;
@@ -155,6 +156,7 @@ fn new_thread(outcome: Outcome, application: &mut Application) -> Option<ReturnT
         title_set,
         access: &access,
         device: device.as_deref(),
+        space: space.as_deref(),
     };
 
     let (thread, note) = launch_or_quit(&start, &plan, application);

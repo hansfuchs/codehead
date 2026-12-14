@@ -47,7 +47,7 @@ fn a_kind_with_options_or_entries_opens_a_page() {
     assert!(inline.iter().all(|kind| !kind.pages()));
     assert!(ALIASES.alias() && ALIASES.pairs());
     assert!(ENDPOINTS.pairs() && !ENDPOINTS.alias());
-    assert!(AGENT.free() && !SANDBOX.free());
+    assert!(EDITOR.free() && !SANDBOX.free());
 }
 
 #[test]

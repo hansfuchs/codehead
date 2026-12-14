@@ -149,13 +149,18 @@ impl App {
             return;
         }
 
+        if self.agent_list.space_focus && self.agent_space_shown() {
+            self.agent_space_key(key);
+            return;
+        }
+
         let step = |app: &mut Self, i: Option<usize>| {
             select_agent(app, i);
         };
 
         match key.code {
             KeyCode::Up | KeyCode::Char('k') => match self.agent_step(0, -1) {
-                None => self.tabs_focus = true,
+                None => self.agents_up_from_top(),
                 i => step(self, i),
             },
             KeyCode::Down | KeyCode::Char('j') => step(self, self.agent_step(0, 1)),

@@ -12,7 +12,7 @@ use crate::infra::sandbox::{Backend, Network, Policy, Tier};
 
 use super::git::git_dirs;
 use super::git::{ensure_guarded, git_guard, hooks_dirs, is_shared, submodule_guards};
-use super::home::{claude_scripts, codex_home_programs, ensure_caches, state_dirs};
+use super::home::{claude_scripts, codex_home_programs, ensure_caches, session_state, space_programs};
 use super::network::{network, published};
 use super::worktrees::Linked;
 
@@ -83,6 +83,7 @@ pub(crate) fn build(inputs: &Inputs) -> Policy {
 
     protect.extend(under_home(&HARNESS_PROGRAMS));
     protect.extend(codex_home_programs());
+    protect.extend(space_programs(&inputs.state));
     protect.extend(claude_scripts(&home.join(".claude/settings.json"), home));
 
     protect.extend(inputs.codehead.iter().cloned());
@@ -137,10 +138,8 @@ pub(crate) fn build(inputs: &Inputs) -> Policy {
         layered: under_home(&BUILT_LATER),
         network: inputs.network.clone(),
         tools: inputs.tools.clone(),
-        publish: None,
-        docker: None,
-        ssh_agent: None,
         git_config: git_config(),
+        ..Policy::default()
     };
 
     apply_rules(&inputs.access, &mut policy);
@@ -180,6 +179,9 @@ fn hidden(inputs: &Inputs) -> Vec<PathBuf> {
 
     // the subscription accounts' logins: the own account's dir (a state dir) is a write path in it
     hide.push(crate::engine::accounts::root());
+
+    // the spaces' claude dirs: transcripts and memory of other spaces (the own one: a write path)
+    hide.push(crate::engine::data_dir().join("spaces"));
 
     hide.extend(inputs.run.iter().flat_map(|run| {
         [super::network::PROXIES, super::network::PORTS, super::docker::SOCKETS].map(|name| run.join(name))
@@ -360,7 +362,7 @@ fn temp_dirs() -> Vec<PathBuf> {
 }
 
 /// The main checkouts of the thread's checkouts (a linked worktree: its repo's).
-fn own_repos(inputs: &Inputs) -> Vec<PathBuf> {
+pub(super) fn own_repos(inputs: &Inputs) -> Vec<PathBuf> {
     inputs
         .checkouts
         .iter()
@@ -495,7 +497,7 @@ pub(crate) fn of(
     ensure_caches(&home);
 
     let (session, run) = session_paths();
-    let state = state_dirs(&home, harness, spec.agent.account.as_deref());
+    let state = session_state(&home, spec, harness);
     let network = network(&backend, spec.thread, &settings);
     let tools = super::network::tools(&backend, spec.thread, &settings);
     let repo = thread.as_ref().and_then(crate::domain::threads::repo_of_thread_store);
@@ -504,7 +506,7 @@ pub(crate) fn of(
     let block = thread
         .as_ref()
         .and_then(|thread| Some((thread.of.clone().unwrap_or_else(|| thread.id.clone()), thread.port?)));
-    let own = thread.map_or_default(|thread| thread.access);
+    let own = thread.as_ref().map_or_default(|thread| thread.access.clone());
     let inputs = Inputs {
         home,
         checkouts,
@@ -526,13 +528,14 @@ pub(crate) fn of(
 
     let mut policy = build(&inputs);
 
+    super::walls::attach(thread.as_ref(), &inputs, &mut policy);
     policy.publish = block.and_then(|(family, first)| published(&backend, &family, first, &policy.network));
     policy
         .write
         .extend(policy.publish.iter().map(|publish| publish.dir.clone()));
 
     super::docker::attach(&backend, spec.thread, &mut policy);
-    super::ssh_agent::attach(&backend, &mut policy);
+    super::ssh_agent::attach(&backend, thread.as_ref(), &mut policy);
     super::hooks::attach(&inputs.checkouts, &mut policy);
 
     Some((backend, policy))

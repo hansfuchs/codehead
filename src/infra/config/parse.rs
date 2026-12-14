@@ -18,6 +18,8 @@ fn parse_entry(file: &mut File, key: &str, value: &toml::Value) -> Result<(), St
         "harness" => parse_harness(file, value),
         "aliases" => parse_aliases(file, value),
         "prices" => super::prices::parse_prices(file, value),
+        // old key: 0 default agent any more, old files keep loading
+        "agent" => Ok(()),
         _ => parse_scalar(file, key, value),
     }
 }
@@ -124,9 +126,9 @@ fn parse_scalar(file: &mut File, key: &str, value: &toml::Value) -> Result<(), S
     }
 
     match key {
-        "notes" | "home" | "device" | "repo" | "styles" | "agent" | "prefix" | "models" | "thoughts" | "messages"
-        | "edits" | "editor" | "previews" | "ports" | "rank" | "classify" | "review" | "commit" | "handoff"
-        | "workers" | "endpoints" | "sandbox" | "network" | "network_allow" | "sandbox_access" | "sandbox_write"
+        "notes" | "home" | "device" | "repo" | "styles" | "prefix" | "models" | "thoughts" | "messages" | "edits"
+        | "editor" | "previews" | "ports" | "rank" | "classify" | "review" | "commit" | "handoff" | "workers"
+        | "endpoints" | "sandbox" | "network" | "network_allow" | "sandbox_access" | "sandbox_write"
         | "sandbox_read" | "sandbox_deny" | "setup_read" | "container_image" => {
             file.set(key, Some(value));
         }

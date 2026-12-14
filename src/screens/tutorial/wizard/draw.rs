@@ -59,6 +59,7 @@ fn draw_screen_content(
         Screen::Harness => wizard.draw_harness(&mut lines),
         Screen::Tools => super::tools::draw_tools(wizard, &mut lines),
         Screen::Home => wizard.draw_home(&mut lines),
+        Screen::Spaces => super::spaces::draw_spaces(wizard, &mut lines),
         Screen::Crew => wizard.draw_crew(&mut lines),
         Screen::Try => wizard.draw_try(&mut lines, width),
         Screen::Next => wizard.draw_next(&mut lines),

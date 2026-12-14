@@ -4,8 +4,6 @@ pub(crate) struct Config {
     pub notes: PathBuf,
     pub repo: Option<PathBuf>,
     pub cwd: PathBuf,
-    /// Default agent: takes over threads of deleted agents, preselected for new threads.
-    pub agent: String,
     /// Agents preselected for a new thread (-a, comma-separated).
     pub picks: Vec<String>,
     pub branch: Option<String>,
@@ -14,6 +12,8 @@ pub(crate) struct Config {
     pub logs: PathBuf,
     /// Dir of the task drafts.
     pub drafts: PathBuf,
+    /// The spaces dir. None: 0 spaces (the tests, the tutorial).
+    pub spaces: Option<PathBuf>,
 }
 
 /// Where the new thread works.
@@ -55,6 +55,8 @@ pub(crate) enum Outcome {
         issue: Option<Box<crate::domain::issues::Pick>>,
         /// The owner's device (None: the settings' tier).
         device: Option<Box<crate::infra::sandbox::Tier>>,
+        /// The space of the thread (None: 0 space).
+        space: Option<String>,
     },
     Resume(Box<Worktree>),
 }
@@ -173,6 +175,8 @@ pub(super) enum Field {
     Title,
     /// The repo row of "where" (enter: the repo picker).
     Repo,
+    /// The space row below the repo (a repo in 0 space while spaces exist): ←→ pick.
+    Space,
     /// The issue row of "where" (a repo with a tracker).
     Issue,
     /// The access row of "where" (enter: the sandbox access panel).
@@ -233,7 +237,7 @@ pub(super) struct Cmd {
 pub(super) enum ConfirmAction {
     Note(String),
     Threads(Vec<Worktree>),
-    Agent(Agent),
+    Agent(Box<Agent>),
     /// Esc on an agent form with edits: yes drops them, no: back to the form.
     DiscardAgent(Box<AgentForm>),
     /// The menu command "reset" of the task: where row, notes, context back to the start.
