@@ -19,10 +19,12 @@ fn default_includes_are_the_ignored_env_files() {
 
     sh(
         &repo_dir,
-        "echo S=1 > .env && echo L=1 > .env.local && echo t > .envrc.tracked && git add -f .envrc.tracked && git commit -qm t",
+        "echo S=1 > .env && echo L=1 > .env.local && echo t > .envrc.tracked && git add -f .envrc.tracked && git commit -qm t \
+         && mkdir -p apps/web/node_modules/x && echo W=1 > apps/web/.env && echo D=1 > apps/web/node_modules/x/.env \
+         && echo node_modules >> .gitignore",
     );
 
-    assert_eq!(includes(&repo_dir), [".env", ".env.local"]);
+    assert_eq!(includes(&repo_dir), [".env", ".env.local", "apps/web/.env"]);
 
     std::fs::write(repo_dir.join(".worktreeinclude"), "# local\n.env\ncerts/\n\n").unwrap();
 

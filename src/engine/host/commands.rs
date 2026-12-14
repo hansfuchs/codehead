@@ -155,7 +155,7 @@ fn command_send(request: &Value, host: &mut Host) -> Result<Value, String> {
     }
 
     let space = host.thread()?.space;
-    let spaces = space.as_ref().map(|_| crate::domain::spaces::all()).unwrap_or_default();
+    let spaces = space.as_ref().map_or_default(|_| crate::domain::spaces::all());
 
     for agent in &to {
         let profile = roster::get(agent)

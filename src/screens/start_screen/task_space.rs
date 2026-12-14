@@ -44,7 +44,7 @@ pub(super) struct TaskSpace {
 impl TaskSpace {
     /// The spaces of DIR; 0 dir: 0 spaces (the tests set theirs, the tutorial has none).
     pub(super) fn load(dir: Option<&Path>) -> Self {
-        let spaces = dir.map(spaces::all_in).unwrap_or_default();
+        let spaces = dir.map_or_default(spaces::all_in);
 
         Self {
             dir: dir.map_or_else(spaces::dir, Path::to_path_buf),

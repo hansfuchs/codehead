@@ -4,7 +4,7 @@
 //!
 //! - `.worktreeinclude` (repo root, 1 path per line, `#` comments): files / dirs copied from the
 //!   main checkout (APFS clone on macOS, reflink where the file system has it). 0 file: every
-//!   gitignored `.env*` file of the root.
+//!   gitignored `.env*` file outside an ignored dir, in the root and below.
 //! - setup: `.codehead/setup`, else `.agents/setup` (Amp), else `conductor.json` `scripts.setup`.
 //! - teardown: `.codehead/teardown`, else `conductor.json` `scripts.archive`: as committed in the
 //!   main checkout (the agent writes the worktree; a teardown runs outside the sandbox).
@@ -28,7 +28,7 @@ const OUTPUT_MAX: usize = 4096;
 /// Max. bytes of a script's log read back (its tail goes into `OUTPUT_MAX`).
 const LOG_READ_MAX: u64 = 4 * 1024 * 1024;
 
-/// Paths `.worktreeinclude` of REPO lists; 0 file: the gitignored `.env*` files of the root.
+/// Paths `.worktreeinclude` of REPO lists; 0 file: the gitignored `.env*` files outside an ignored dir.
 pub(crate) fn includes(repo: &Path) -> Vec<String> {
     if let Some(status) = crate::infra::agent_files::read_text(repo, ".worktreeinclude") {
         return status
@@ -39,16 +39,12 @@ pub(crate) fn includes(repo: &Path) -> Vec<String> {
             .collect();
     }
 
-    let Ok(rd) = std::fs::read_dir(repo) else {
-        return Vec::new();
-    };
-
-    let mut names: Vec<String> = rd
-        .flatten()
-        .filter(|entry| entry.path().is_file())
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .filter(|name| name.starts_with(".env"))
-        .filter(|name| crate::infra::git::run(repo, &["check-ignore", "-q", name], None, None).is_ok())
+    // `--directory` keeps an ignored dir (node_modules, target) as 1 line: 0 `.env` from inside one
+    let ignored = git(repo, &["ls-files", "-oi", "--exclude-standard", "--directory"]).unwrap_or_default();
+    let mut names: Vec<String> = ignored
+        .lines()
+        .filter(|path| path.rsplit('/').next().is_some_and(|name| name.starts_with(".env")))
+        .map(str::to_string)
         .collect();
 
     names.sort();

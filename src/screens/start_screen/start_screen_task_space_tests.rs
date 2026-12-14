@@ -9,9 +9,7 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 fn app_with_spaces(tag: &str, work_root: Option<&str>) -> (App, std::path::PathBuf) {
     let repo = temp_dir(&format!("task-space-{tag}"));
     let dir = temp_dir(&format!("task-space-{tag}-spaces"));
-    let roots = work_root
-        .map(|root| format!("roots = [\"{root}\"]\n"))
-        .unwrap_or_default();
+    let roots = work_root.map_or_default(|root| format!("roots = [\"{root}\"]\n"));
 
     sh(
         &repo,

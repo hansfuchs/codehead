@@ -243,8 +243,7 @@ pub(crate) fn thread_config(thread: Option<&crate::engine::store::Thread>) -> Ve
     crate::domain::spaces::find(thread.and_then(|thread| thread.space.as_deref()))
         .ok()
         .flatten()
-        .map(|space| sandbox_config(&space))
-        .unwrap_or_default()
+        .map_or_default(|space| sandbox_config(&space))
 }
 
 #[cfg(test)]
