@@ -50,6 +50,10 @@ impl App {
             return;
         }
 
+        if self.threads_sidebar_mouse(event, at) {
+            return;
+        }
+
         // the threads tab's list (filter, repo + view tabs, cards, actions, form): its own clicks;
         // this screen's rows (worktrees, claude views): a click picks, a 2nd opens
         if mouse_navigation(self, event, at, down) {

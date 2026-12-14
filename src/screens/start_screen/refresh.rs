@@ -242,7 +242,7 @@ fn poll_controls(app: &mut App, dirty: &mut bool) {
 }
 
 fn poll_thread_list(app: &mut App, dirty: &mut bool) -> bool {
-    let shown = app.compose.screen == Screen::Pick && app.tab == Tab::Threads;
+    let shown = (app.compose.screen == Screen::Pick && app.tab == Tab::Threads) || app.thread_list.sidebar.shown();
     let busy = app.thread_list.tlist.waiting();
 
     app.thread_list.tlist.poll(shown);

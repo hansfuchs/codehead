@@ -137,6 +137,8 @@ pub(super) struct ThreadListState {
     /// Data version of the threads tab: up with each read that brings new rows (they dissolve in).
     pub(super) threads_version: u64,
     pub(super) threads_fx: crate::ui::dissolve::Dissolve,
+    /// The thread list left of every tab (ctrl+p), the threads tab's list.
+    pub(super) sidebar: super::threads_sidebar::ThreadsSidebar,
 }
 
 pub(super) struct RepositoryState {

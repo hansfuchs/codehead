@@ -386,7 +386,7 @@ fn start_threads_tab_shows_cards_in_sections_and_archives_after_a_yes() {
     ]);
     app.switch_tab(Tab::Threads);
     app.tabs_focus = false;
-    let text = dump(&mut app, 130, 40);
+    let text = dump(&mut app, 240, 40);
 
     for line in [
         "status ",

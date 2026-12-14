@@ -35,7 +35,7 @@ fn threads_tab_repo_tabs_and_the_claude_view() {
     let row = text.lines().find(|line| line.contains("repo ")).expect("repo tabs");
 
     assert!(
-        row.contains(" beta ") && row.contains(" alpha ") && row.contains(" all "),
+        row.contains(" beta ") && row.contains(" alpha ") && row.contains(" all"),
         "{row}"
     );
 

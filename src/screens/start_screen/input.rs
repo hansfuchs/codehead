@@ -15,6 +15,11 @@ impl App {
             return done;
         }
 
+        // the threads sidebar with the keys (ctrl+p, a click): its list's
+        if self.threads_sidebar_key(key) {
+            return;
+        }
+
         // the new space form of the task (`+ new space`): every key
         if self.space_form_key(key) {
             return;

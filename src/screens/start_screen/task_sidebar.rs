@@ -30,8 +30,6 @@ pub(super) struct TaskSidebar {
     /// The field the last tab / → out of the sidebar left: the next ← / shift+tab's. None: the
     /// agents, the cursor on the 1st picked agent, else the 1st.
     pub(super) exit: Option<Field>,
-    /// The field with the keys before ctrl+p showed the sidebar: ctrl+p again gives them back.
-    pub(super) before: Option<Field>,
 }
 
 /// Where the last draw put the sidebar's rows (the mouse).
@@ -91,7 +89,7 @@ impl TaskSidebar {
 
     /// AREA short of the sidebar and the gap right of it (wide enough; else AREA, 0 sidebar).
     pub(super) fn split(&mut self, area: Rect) -> Rect {
-        if area.width < FITS || crate::ui::sidebar::hidden() {
+        if area.width < FITS {
             self.rect = Rect::default();
             return area;
         }
@@ -257,33 +255,6 @@ impl App {
 
         if let Some(&i) = picked.or(shown.first()) {
             self.compose.pick_cursor = i;
-        }
-    }
-
-    /// ctrl+p: the sidebar on / off. On (the new-thread form): the sidebar takes the keys; off:
-    /// the keys go back to the field that had them before (else the form's 1st field).
-    pub(super) fn toggle_sidebar(&mut self) {
-        crate::ui::sidebar::toggle();
-        let before = self.compose.sidebar.before.take();
-
-        if self.compose.screen != Screen::Compose {
-            return;
-        }
-
-        if !crate::ui::sidebar::hidden() {
-            self.compose.sidebar.before = Some(self.compose.field);
-            self.enter_sidebar();
-            return;
-        }
-
-        if !in_sidebar(self.compose.field) {
-            return;
-        }
-
-        self.leave_sidebar();
-
-        if let Some(field) = before.filter(|field| !in_sidebar(*field)) {
-            self.compose.field = field;
         }
     }
 

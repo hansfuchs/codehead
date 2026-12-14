@@ -311,6 +311,7 @@ mod task_sidebar;
 mod task_sidebar_draw;
 mod task_space;
 mod threads_draw;
+mod threads_sidebar;
 mod where_menu;
 
 use agent_form::{AgentForm, FormPick};

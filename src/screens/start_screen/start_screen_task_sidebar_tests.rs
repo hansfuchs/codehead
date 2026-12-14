@@ -296,31 +296,3 @@ fn the_devices_filter_has_a_blank_row_below() {
     assert!(lines[filter + 1][..40].trim().is_empty(), "{out}");
     assert!(lines[filter + 2].contains("this machine"), "{out}");
 }
-
-/// ctrl+p: the sidebar off (the form takes its columns, the focus stays), ctrl+p: on, the
-/// sidebar takes the keys; ctrl+p: off, the keys back on the title; its text stays.
-#[test]
-fn ctrl_p_hides_and_shows_the_sidebar_and_moves_the_focus() {
-    let mut app = wide_app();
-
-    app.compose.field = Field::Title;
-    typed(&mut app, "fix");
-    key(&mut app, KeyCode::Char('p'), KeyModifiers::CONTROL);
-    let hidden = drawn(&mut app, 160, 48);
-
-    assert!(!app.compose.sidebar.shown(), "{hidden}");
-    assert!(!hidden.contains(" ◉ this machine"), "{hidden}");
-    assert!(hidden.contains("fix"), "{hidden}");
-    assert!(app.compose.field == Field::Title, "hidden: the focus stays");
-
-    key(&mut app, KeyCode::Char('p'), KeyModifiers::CONTROL);
-    let shown = drawn(&mut app, 160, 48);
-
-    assert!(app.compose.sidebar.shown(), "{shown}");
-    assert!(shown.contains("fix"), "{shown}");
-    assert!(app.compose.field == Field::Agents, "shown: the sidebar has the keys");
-
-    key(&mut app, KeyCode::Char('p'), KeyModifiers::CONTROL);
-
-    assert!(app.compose.field == Field::Title, "hidden: the keys back on the title");
-}

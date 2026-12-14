@@ -26,6 +26,8 @@ impl App {
 
         let agent_screen = matches!(self.overlays.modal, Some(Modal::Agent(_)));
 
+        let body = self.draw_threads_sidebar(frame, body);
+
         match self.compose.screen {
             _ if agent_screen => self.draw_agent_screen(frame, body),
             Screen::Pick => self.draw_pick(frame, body),
@@ -100,6 +102,11 @@ impl App {
         }
 
         self.flows_area = Rect::default();
+
+        if self.tab == Tab::Threads && self.thread_list.sidebar.shown() {
+            self.draw_thread_chat(frame, area);
+            return;
+        }
 
         if self.tab == Tab::Flows {
             self.draw_flows_sub(frame, area);

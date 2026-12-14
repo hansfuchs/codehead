@@ -87,7 +87,21 @@ impl App {
     /// Keys of the threads tab: the thread list's (cards, its tabs, its filter, its actions),
     /// this screen's rows in the views worktrees / claude.
     pub(super) fn threads_key(&mut self, key: KeyEvent) {
-        use crate::features::thread_list::{Focus, Out};
+        use crate::features::thread_list::Out;
+
+        match self.threads_list_key(key) {
+            Out::None | Out::Home => {}
+            Out::Up => self.tabs_focus = true,
+            Out::Open(card) => self.open_card(&card),
+            Out::Pass => {
+                threads_other_key(self, key);
+            }
+        }
+    }
+
+    /// A key of the thread list (the threads tab, the sidebar): its rows, tabs, filter.
+    pub(super) fn threads_list_key(&mut self, key: KeyEvent) -> crate::features::thread_list::Out {
+        use crate::features::thread_list::Focus;
         let rows = !self.thread_list.tlist.view.cards()
             && self.thread_list.tlist.focus == Focus::List
             && !self.thread_list.tlist.modal();
@@ -113,14 +127,7 @@ impl App {
             threads_view_changed(self, &before);
         }
 
-        match out {
-            Out::None | Out::Home => {}
-            Out::Up => self.tabs_focus = true,
-            Out::Open(card) => self.open_card(&card),
-            Out::Pass => {
-                threads_other_key(self, key);
-            }
-        }
+        out
     }
 
     /// Keys on the rows of the views worktrees / claude (↑ on the top row: the view tabs; ←→,
