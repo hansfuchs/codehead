@@ -156,12 +156,27 @@ fn compose_shortcut(app: &mut App, key: KeyEvent) -> bool {
         KeyCode::Down if app.compose.field == Field::Prompt && plain && app.compose.prompt.on_last_row() => {
             app.go_field(1);
         }
+        KeyCode::Left if key.modifiers.is_empty() && app.compose.sidebar.shown() && at_left_edge(app) => {
+            app.enter_sidebar();
+        }
         KeyCode::Enter | KeyCode::Down if app.compose.field == Field::Title => app.go_field(1),
         KeyCode::Up if app.compose.field == Field::Title => app.go_field(-1),
         _ => return false,
     }
 
     true
+}
+
+/// ← here leaves the form for the sidebar: a text field at its start, the drafts row on its 1st
+/// button, a form field with 0 own ←.
+fn at_left_edge(app: &App) -> bool {
+    match app.compose.field {
+        Field::Prompt => app.compose.prompt.cursor() == (0, 0),
+        Field::Title => app.compose.title.cursor() == (0, 0),
+        Field::Drafts => app.draft_btn() == usize::from(app.draft_selection.drafts.is_empty()),
+        Field::Devices | Field::Agents => false,
+        _ => true,
+    }
 }
 
 fn compose_drafts_key(app: &mut App, key: KeyEvent) {

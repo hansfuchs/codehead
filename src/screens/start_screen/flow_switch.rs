@@ -1,9 +1,10 @@
-use super::{App, Field, Frame, KeyCode, KeyEvent, Rect, dropdown};
+use super::{App, Field, Frame, KeyCode, KeyEvent, KeyModifiers, Rect, dropdown};
 
 impl App {
-    /// ←→ on a sidebar agent: its next / previous flow, picked at once; its steps show below the
-    /// card. While they show: enter / esc close them (0 other effect), any other key (tab too)
-    /// closes them and goes on. True: the key was the switch's.
+    /// shift+←→ on a sidebar agent (←→: in and out of the sidebar): its next / previous flow,
+    /// picked at once; its steps show below the card. While they show: enter / esc close them
+    /// (0 other effect), any other key (tab too) closes them and goes on. True: the key was the
+    /// switch's.
     pub(super) fn flow_switch_key(&mut self, key: KeyEvent) -> bool {
         let shown = self.flow_selection.flow_switch.take().is_some();
 
@@ -14,7 +15,8 @@ impl App {
             _ => return false,
         };
 
-        if self.compose.field != Field::Agents || !self.compose.sidebar.shown() || !key.modifiers.is_empty() {
+        if self.compose.field != Field::Agents || !self.compose.sidebar.shown() || key.modifiers != KeyModifiers::SHIFT
+        {
             return false;
         }
 
@@ -80,7 +82,7 @@ impl App {
         let label = format!("flow: {name}");
         let list = dropdown::List {
             label: &label,
-            note: "←→ flow",
+            note: "shift+←→ flow",
             rows: &rows,
             cursor: 0,
             offset: 0,

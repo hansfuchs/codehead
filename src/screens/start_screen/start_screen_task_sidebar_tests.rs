@@ -191,7 +191,73 @@ fn tab_walks_the_tabs_row_the_sidebar_and_the_form() {
 
     key(&mut app, KeyCode::BackTab, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Devices, "shift+tab: back to the sidebar");
+    assert!(
+        app.compose.field == Field::Devices,
+        "shift+tab: back where tab left the sidebar"
+    );
+}
+
+#[test]
+fn left_from_the_form_enters_the_sidebar_on_the_picked_agent_and_right_leaves_it() {
+    let mut app = wide_app();
+
+    app.compose.picks = vec!["amon".into()];
+    app.compose.field = Field::Prompt;
+    key(&mut app, KeyCode::Left, KeyModifiers::NONE);
+
+    assert!(app.compose.field == Field::Agents);
+    assert_eq!(app.compose.pick_cursor, 2, "the picked agent: amon");
+
+    key(&mut app, KeyCode::Right, KeyModifiers::NONE);
+
+    assert!(app.compose.field == Field::Prompt);
+
+    app.compose.field = Field::Repo;
+    key(&mut app, KeyCode::BackTab, KeyModifiers::NONE);
+
+    assert!(app.compose.field == Field::Agents);
+    assert_eq!(app.compose.pick_cursor, 2);
+}
+
+#[test]
+fn left_and_shift_tab_return_where_tab_or_right_left_the_sidebar() {
+    let mut app = wide_app();
+
+    app.compose.field = Field::Agents;
+    app.compose.pick_cursor = 0;
+    key(&mut app, KeyCode::Up, KeyModifiers::NONE);
+    key(&mut app, KeyCode::Right, KeyModifiers::NONE);
+
+    assert!(app.compose.field == Field::Prompt);
+
+    app.compose.field = Field::Repo;
+    key(&mut app, KeyCode::Left, KeyModifiers::NONE);
+
+    assert!(app.compose.field == Field::Devices);
+
+    app.compose.field = Field::Agents;
+    key(&mut app, KeyCode::Tab, KeyModifiers::NONE);
+    key(&mut app, KeyCode::BackTab, KeyModifiers::NONE);
+
+    assert!(app.compose.field == Field::Agents);
+    assert_eq!(app.compose.pick_cursor, 0, "the agents cursor stays");
+}
+
+#[test]
+fn left_inside_the_task_text_moves_the_text_cursor() {
+    let mut app = wide_app();
+
+    app.compose.field = Field::Prompt;
+    typed(&mut app, "ab");
+    key(&mut app, KeyCode::Left, KeyModifiers::NONE);
+
+    assert!(app.compose.field == Field::Prompt);
+    assert_eq!(app.compose.prompt.cursor(), (0, 1));
+
+    key(&mut app, KeyCode::Left, KeyModifiers::NONE);
+    key(&mut app, KeyCode::Left, KeyModifiers::NONE);
+
+    assert!(app.compose.field == Field::Agents);
 }
 
 #[test]

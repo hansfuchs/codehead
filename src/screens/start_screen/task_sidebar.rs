@@ -27,6 +27,9 @@ pub(super) struct TaskSidebar {
     /// 0 width: hidden.
     pub(super) rect: Rect,
     pub(super) regions: SidebarRegions,
+    /// The field the last tab / → out of the sidebar left: the next ← / shift+tab's. None: the
+    /// agents, the cursor on the 1st picked agent, else the 1st.
+    pub(super) exit: Option<Field>,
 }
 
 /// Where the last draw put the sidebar's rows (the mouse).
@@ -229,10 +232,44 @@ impl App {
         match step {
             Move::Past(up) => self.go_field(if up { -1 } else { 1 }),
             Move::Row(row) => self.sidebar_row(devices, row),
-            Move::Section(_) | Move::Fold | Move::Open => return false,
+            Move::Open => self.leave_sidebar(),
+            Move::Section(_) | Move::Fold => return false,
         }
 
         true
+    }
+
+    /// ← / shift+tab into the sidebar: the field of the last tab / → out, else the agents with
+    /// the cursor on the 1st picked agent, else the 1st agent.
+    pub(super) fn enter_sidebar(&mut self) {
+        if let Some(field) = self.compose.sidebar.exit {
+            self.compose.field = field;
+            return;
+        }
+
+        self.compose.field = Field::Agents;
+        let shown = self.shown_agents();
+        let picked = shown
+            .iter()
+            .find(|&&i| self.compose.picks.contains(&self.agent_list.agents[i].name));
+
+        if let Some(&i) = picked.or(shown.first()) {
+            self.compose.pick_cursor = i;
+        }
+    }
+
+    /// Tab / → out of the sidebar: its field kept for the next ← / shift+tab, the keys on the
+    /// form's 1st field.
+    pub(super) fn leave_sidebar(&mut self) {
+        self.compose.sidebar.exit = Some(self.compose.field);
+
+        if let Some(field) = self
+            .fields()
+            .into_iter()
+            .find(|field| !matches!(field, Field::Devices | Field::Agents | Field::Drafts))
+        {
+            self.compose.field = field;
+        }
     }
 
     /// The cursor on shown row ROW of the devices (DEVICES) or the agents.

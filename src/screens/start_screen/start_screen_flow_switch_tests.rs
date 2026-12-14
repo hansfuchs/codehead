@@ -3,7 +3,13 @@ use super::*;
 use ratatui::backend::TestBackend;
 
 fn press(app: &mut App, code: KeyCode) {
-    app.key(KeyEvent::new(code, KeyModifiers::NONE));
+    let modifiers = if matches!(code, KeyCode::Left | KeyCode::Right) {
+        KeyModifiers::SHIFT
+    } else {
+        KeyModifiers::NONE
+    };
+
+    app.key(KeyEvent::new(code, modifiers));
 }
 
 fn screen(app: &mut App) -> String {
@@ -37,9 +43,9 @@ fn compose_on_agents() -> App {
     app
 }
 
-/// → on a sidebar agent: its next flow picked at once, its steps below the card; ← back to 0 flow.
+/// shift+→ on a sidebar agent: its next flow picked at once, its steps below the card; ← back to 0 flow.
 #[test]
-fn right_and_left_switch_the_flow_of_the_highlighted_agent() {
+fn shift_right_and_left_switch_the_flow_of_the_highlighted_agent() {
     let mut app = compose_on_agents();
     let agent = app.agent_list.agents[0].name.clone();
     let first = app.flow_selection.flow_lib.flows[0].clone();

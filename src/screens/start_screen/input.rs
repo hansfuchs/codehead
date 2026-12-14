@@ -114,7 +114,7 @@ impl App {
         self.tabs_focus = to == Region::Tabs;
 
         if self.compose.screen == Screen::Compose {
-            self.enter_compose_region(to);
+            self.enter_compose_region(to, back);
         }
 
         true
@@ -128,7 +128,18 @@ impl App {
     }
 
     /// The 1st field of region TO of the new-thread form: the sidebar's 1st, else the form's.
-    fn enter_compose_region(&mut self, to: Region) {
+    /// Shift+tab into the sidebar / tab out of it: `enter_sidebar` / `leave_sidebar`.
+    fn enter_compose_region(&mut self, to: Region, back: bool) {
+        if to == Region::Sidebar && back {
+            self.enter_sidebar();
+            return;
+        }
+
+        if to == Region::Content && !back && self.in_sidebar() {
+            self.leave_sidebar();
+            return;
+        }
+
         let fields = self.fields();
         let sidebar = |field: &Field| matches!(field, Field::Devices | Field::Agents);
 
