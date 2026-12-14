@@ -31,10 +31,14 @@ fn parse_keys(file: &mut File, value: &toml::Value) -> Result<(), String> {
             .ok_or_else(|| format!("keys.{name}: must be a string"))?
             .to_string();
 
+        // menu: the old name of the sidebar key (it opened the menu)
+        let name = if name == "menu" { "sidebar" } else { name.as_str() };
+
         validate(&format!("keys.{name}"), &value)?;
 
-        match name.as_str() {
-            "menu" => file.menu_key = Some(value),
+        match name {
+            "sidebar" => file.sidebar_key = Some(value),
+            "quick" => file.quick_key = Some(value),
             "command" => file.command_key = Some(value),
             _ => return Err(format!("unknown key keys.{name}")),
         }

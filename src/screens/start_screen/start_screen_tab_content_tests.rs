@@ -207,8 +207,8 @@ fn screens() {
     println!("--- notes picker\n{}", dump(&mut app, 130, 16));
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
     key(&mut app, KeyCode::Char(' '), KeyModifiers::NONE);
-    key(&mut app, KeyCode::Char('p'), KeyModifiers::CONTROL);
-    println!("--- menu\n{}", dump(&mut app, 100, 22));
+    key(&mut app, KeyCode::Char('i'), KeyModifiers::CONTROL);
+    println!("--- quick\n{}", dump(&mut app, 100, 22));
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
     key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
     app.compose.field = Field::Prompt;

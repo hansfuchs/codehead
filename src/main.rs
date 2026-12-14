@@ -62,7 +62,7 @@ config:  ~/.config/codehead.toml ($CODEHEAD_CONFIG overrides). keys, each overri
            models = \"fable,opus,sonnet,haiku\"  Claude models ($CODEHEAD_MODELS; unset: Claude Code's ACP adapter, else these)
            messages = \"bubbles\"  thread view messages: bubbles or lines ($CODEHEAD_MESSAGES)
            thoughts = \"hidden\"  thread view thoughts: hidden, folded or open ($CODEHEAD_THOUGHTS)
-           [keys]   menu = \"ctrl+p\" ($CODEHEAD_MENU_KEY), command = \">\" ($CODEHEAD_COMMAND_KEY)
+           [keys]   sidebar = \"ctrl+p\" ($CODEHEAD_SIDEBAR_KEY), quick = \"ctrl+i\" ($CODEHEAD_QUICK_KEY), command = \">\" ($CODEHEAD_COMMAND_KEY)
            [colors] scheme = \"ember\" | \"lavender\" | \"coral\" | \"amber\" ($CODEHEAD_SCHEME); accent, text, … = \"#RRGGBB\"
            [aliases]
            \"project:platform\" = \"~/projects/exampleorg/project/notes/platform/\"
@@ -115,7 +115,7 @@ keys:    1 key, 1 meaning: a letter key never acts with ctrl / alt / ⌘ held (a
          outward or destructive keys ask first: a 2nd press (d d, S S, ctrl+d ctrl+d, enter enter).
          the same keys on every screen: tab / shift+tab: the next / previous region (focus); arrows:
          inside it. ctrl+. (shift+F10 in any terminal): the context menu, the actions of the thing in
-         focus, beside it. ctrl+p: the menu. e: the IDE / editor at the thing. d d: delete. r: read again.
+         focus, beside it. ctrl+p: the sidebar. ctrl+i: quick. e: the IDE / editor at the thing. d d: delete. r: read again.
 tabs:    start screen: F1-F6 (alt+1-6, ctrl+1-6) switch tabs (word jumps: ctrl / alt+←→). tab /
          shift+tab: the tabs row ↔ the tab's content (settings: its sub-tabs too). ←→ on a row of tabs:
          the next / previous tab; ↑↓: the fields.
@@ -205,12 +205,11 @@ engine:  codehead runs the agents itself. 1 host process per thread (codehead ho
          events.jsonl; $CODEHEAD_HOME). agents: ~/.config/codehead/agents/<name>.toml.
          sockets: $XDG_RUNTIME_DIR/codehead. logs: ~/.local/share/codehead/logs.
          codehead ctl <thread> '<json>': 1 command to a thread's host (scripts).
-menu:    ctrl+p on every screen (setting keys.menu: 1 key codehead binds to nothing else), esc / ctrl+p
-         closes. ←→: tabs (outside threads / merge); tab / shift+tab, ↓ / ↑ at the top of a list: in / out of a
-         tab's sub-tabs (threads: repos, merge: states) and its list. quick: new, settings + the commands of
-         the screen (keys: the keys of the screen). threads: filter (type) + thread cards, enter opens.
-         agents: the agents of the thread in view (enter, enter: remove = it leaves the thread), add,
-         edit → the agents tab of the start screen.";
+sidebar: ctrl+p on every screen (setting keys.sidebar): the sidebar (threads, agents) on / off, for
+         the session. a hidden sidebar gives its columns to the view.
+quick:   ctrl+i on every screen (setting keys.quick; without the kitty keyboard protocol ctrl+i is
+         tab): new, home, settings + the commands of the screen + its keys. ↑↓ move, enter or a
+         row's letter runs, esc / tab / ctrl+i closes.";
 
 fn parse() -> Args {
     let mut args = Args::default();

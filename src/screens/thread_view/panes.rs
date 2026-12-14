@@ -225,12 +225,6 @@ impl View {
         self.stream.dirty = true;
     }
 
-    /// Show PR in the merge tab.
-    pub(crate) fn show_pr(&mut self, pr: &crate::infra::gh::PrRef) {
-        self.set_pane(Pane::Merge);
-        self.merge_state.merge.show(pr);
-    }
-
     pub(super) fn merge_act(&mut self, act: crate::screens::merge::Act) {
         match act {
             crate::screens::merge::Act::None => {}

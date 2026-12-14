@@ -38,7 +38,7 @@ pub(super) enum PromptHint {
     Text,
 }
 
-/// The prompt's keys in MODE, as a hint line: the menu's quick tab lists them.
+/// The prompt's keys in MODE, as a hint line: the quick modal lists them.
 pub(super) fn hint_keys(mode: PromptHint) -> &'static str {
     match mode {
         PromptHint::Directory => "⏎: cd · esc / ↑: back",

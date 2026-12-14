@@ -7,10 +7,11 @@ impl View {
             Some((toast, at)) if at.elapsed() < Duration::from_secs(3) => {
                 Line::from(Span::styled(format!("{toast} "), theme::fg(theme::pal().info())))
             }
-            // the prompt has the keys: 3 keys, the others in the menu's quick tab
+            // the prompt has the keys: 4 keys, the others in the quick modal
             _ if self.prompt_keys() => Line::from(theme::hints(&format!(
-                "{}: menu · ctrl+.: actions · ctrl+f: search ",
-                crate::infra::config::menu_key().label
+                "{}: sidebar · {}: quick · ctrl+.: actions · ctrl+f: search ",
+                crate::infra::config::sidebar_key().label,
+                crate::infra::config::quick_key().label
             ))),
             _ => Line::from(theme::hints(&format!("{} ", self.pane_keys().trim_end()))),
         };
@@ -38,7 +39,7 @@ impl View {
     }
 
     /// The keys of the part that takes the keys now, as a hint line: the footer of a side
-    /// view, the menu's quick tab.
+    /// view, the quick modal.
     pub(super) fn pane_keys(&self) -> String {
         let side = !self.panes.prompt_focus;
 

@@ -1,6 +1,4 @@
 use super::{Mode, Path, PathBuf, RepoTab, StatusTab, ThreadList, View, repo_name};
-#[cfg(test)]
-use ratatui::layout::Rect;
 
 impl ThreadList {
     pub(super) fn views_all(&self) -> Vec<View> {
@@ -38,11 +36,6 @@ impl ThreadList {
         }
 
         RepoTab::All
-    }
-    /// Repo tab I's area in the last draw.
-    #[cfg(test)]
-    pub(crate) fn repo_rect(&self, i: usize) -> Option<Rect> {
-        self.repos.rect_of(i)
     }
     /// A row of REPO passes the repo tab (the host's rows too).
     pub(crate) fn keeps(&self, repo: Option<&Path>) -> bool {

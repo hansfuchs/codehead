@@ -1,5 +1,5 @@
 //! ctrl+f in the chat: a search bar right below the chat. Each query word must match a message (the
-//! rule of the menu's search, `search.rs`): a substring, else fuzzy inside 1 word. Searched: the
+//! rule of `search.rs`): a substring, else fuzzy inside 1 word. Searched: the
 //! owner's and the agents' messages, notes, flow lines, shell commands + output, answered asks, the tool calls
 //! of a run (their 1-line summary), subagent reports. The matches go in stream order; the bar
 //! starts on the newest one. enter / ↑: the next older match, shift+enter: the next newer one

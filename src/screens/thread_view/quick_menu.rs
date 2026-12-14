@@ -1,17 +1,11 @@
 use super::draw_hints::prompt_hint;
-use super::{AGENT_ITEMS, Exit, KeyCode, KeyEvent, KeyModifiers, View, hint_keys, open_pr};
+use super::{AGENT_ITEMS, Exit, KeyCode, KeyEvent, KeyModifiers, View, hint_keys};
 
 impl View {
     pub(super) fn open_menu(&mut self) {
         let items = self.menu_items();
 
-        // cards: read in the background by the menu (0 wait on open)
-        self.menu = Some(crate::screens::quick_menu::Menu::new(
-            items,
-            Some(self.id.clone()),
-            self.agents.roster.clone(),
-            Vec::new(),
-        ));
+        self.menu = Some(crate::screens::quick_menu::Menu::new(items));
     }
 
     /// The quick commands of the menu (per agent: its flow, remove, replace). Also sets
@@ -72,9 +66,7 @@ impl View {
                 self.exit = Exit::Home(home);
                 return true;
             }
-            Action::Pr(entry) => return menu_pull_request(self, entry),
-            Action::Open(thread) => return menu_thread(self, thread),
-            Action::Jump(thread, time) => return menu_jump(self, thread, time),
+            Action::Jump(thread, time) => return menu_jump(self, *thread, time),
             Action::Command(id) => return menu_command(self, id),
         }
 
@@ -216,22 +208,6 @@ fn menu_insert(view: &mut View, id: usize) {
     view.prompt.input.insert(&format!("{gap}{prefix}"));
 }
 
-fn menu_thread(view: &mut View, thread: crate::ui::thread_card::Card) -> bool {
-    view.menu = None;
-
-    if thread.id == view.id {
-        return false;
-    }
-
-    view.exit = Exit::Open {
-        id: thread.id.clone(),
-        dir: thread.dir.clone().unwrap_or_else(|| view.cwd.clone()),
-        title: thread.title,
-        note: String::new(),
-    };
-    true
-}
-
 fn menu_jump(view: &mut View, thread: crate::ui::thread_card::Card, time: u64) -> bool {
     view.menu = None;
 
@@ -249,30 +225,6 @@ fn menu_jump(view: &mut View, thread: crate::ui::thread_card::Card, time: u64) -
         note: String::new(),
     };
     true
-}
-
-fn menu_pull_request(view: &mut View, entry: crate::screens::merge::pr_list::Entry) -> bool {
-    view.menu = None;
-
-    match entry.thread {
-        Some(thread) if thread.id == view.id => view.show_pr(&entry.item.pr),
-        Some(thread) => {
-            open_pr(&thread.id, &entry.item.pr);
-            view.exit = Exit::Open {
-                id: thread.id.clone(),
-                dir: thread.dir.clone(),
-                title: thread.title.clone(),
-                note: String::new(),
-            };
-            return true;
-        }
-        None => {
-            view.exit = Exit::Home(crate::screens::quick_menu::Home::Merge(Some(entry.item.pr.clone())));
-            return true;
-        }
-    }
-
-    false
 }
 
 fn menu_agent_row(view: &mut View, id: usize) -> bool {
@@ -304,7 +256,7 @@ fn note_jump(view: &mut View, note: &crate::domain::notifications::Note) -> bool
         crate::domain::changes::threads::jump_to(&note.thread, &note.comment);
     }
 
-    view.menu_action(crate::screens::quick_menu::Action::Jump(note.card(), note.ts))
+    view.menu_action(crate::screens::quick_menu::Action::Jump(Box::new(note.card()), note.ts))
 }
 fn set_agent_menu_focus(view: &mut View, row: usize) {
     if let Some(focus) = view.agents.agents_focus.as_mut() {

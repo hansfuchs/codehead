@@ -1,6 +1,7 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use super::*;
+use crate::infra::gh::PrRef;
 use crate::screens::merge::tests::{pr, with};
 
 /// A thread with PR 12 (`pr()`) and PR 13 of AUTHOR.
@@ -159,19 +160,6 @@ fn the_brackets_step_the_rows_of_the_list() {
     tab.step(1);
 
     assert_eq!(tab.detail.current(), Some(&PrRef::new("acme/platform", 12)));
-}
-
-#[test]
-fn a_pr_the_thread_view_opens_shows_in_the_list() {
-    let mut tab = tab_with("ann");
-
-    draw(&mut tab, 140);
-    tab.show(&PrRef::new("acme/platform", 13));
-
-    let rows = draw(&mut tab, 140).join("\n");
-
-    assert!(rows.contains("pull requests · 2"), "{rows}");
-    assert!(rows.contains("Fix Y #13"), "{rows}");
 }
 
 #[test]

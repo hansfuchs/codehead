@@ -47,17 +47,18 @@ fn the_tokens_box_opens_in_2_keys() {
 }
 
 #[test]
-fn the_previous_thread_takes_2_keys() {
+fn the_quick_modal_takes_1_key_and_esc_closes_it() {
     crate::engine::flows::fixtures::install();
 
-    let mut view = view(&format!("budget-menu-{}", std::process::id()));
+    let mut view = view(&format!("budget-quick-{}", std::process::id()));
 
-    press(&mut view, &[KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL)]);
+    view.prompt.input.set_text("draft");
+    press(&mut view, &[KeyEvent::new(KeyCode::Char('i'), KeyModifiers::CONTROL)]);
 
-    assert!(
-        view.menu
-            .as_ref()
-            .is_some_and(|menu| menu.tab == crate::screens::quick_menu::Tab::Threads),
-        "ctrl+p: the switcher, enter opens the previous thread"
-    );
+    assert!(view.menu.is_some(), "ctrl+i: the quick modal");
+
+    press(&mut view, &[KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)]);
+
+    assert!(view.menu.is_none());
+    assert_eq!(view.prompt.input.text(), "draft");
 }

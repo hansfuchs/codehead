@@ -25,7 +25,7 @@ fn keys_and_colors_tables_round_trip() {
 
     assert_eq!(
         (
-            file.menu_key.as_deref(),
+            file.sidebar_key.as_deref(),
             file.command_key.as_deref(),
             file.scheme.as_deref()
         ),
@@ -56,6 +56,8 @@ fn keys_and_colors_tables_round_trip() {
         "[keys]\nmenu = \"x\"",
         "[keys]\nmenu = \"ctrl+n\"",
         "[keys]\nmenu = \"F2\"",
+        "[keys]\nquick = \"ctrl+n\"",
+        "[keys]\nsidebar = \"x\"",
         "[keys]\ncommand = \"#\"",
         "[keys]\ncommand = \"ab\"",
         "[colors]\nscheme = \"pink\"",

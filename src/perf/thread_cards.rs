@@ -1,9 +1,7 @@
-//! The ctrl+p thread list: the card read (background) and the menu's open with its cards. Sized
+//! The sidebar's thread list: the card read (background). Sized
 //! like the owner's machine: 140 threads, 101 archived, logs of 600 KB.
 
-use std::path::{Path, PathBuf};
-
-use ratatui::{Terminal, backend::TestBackend};
+use std::path::PathBuf;
 
 use super::{bench, fixture};
 use crate::engine::store;
@@ -70,29 +68,5 @@ pub(super) fn read() {
 
         assert!(cards.len() >= fixture.ids.len());
         cards
-    });
-}
-
-/// ctrl+p: the menu with the cards of its snapshot + its 1st frame.
-pub(super) fn menu_open() {
-    let cards: Vec<_> = (0..THREADS)
-        .map(|i| crate::ui::thread_card::Card {
-            id: format!("{i:016x}"),
-            title: format!("perf card {i}: a thread title of usual length"),
-            state: if i < OPEN { "open" } else { "archived" }.into(),
-            branch: format!("feat/perf-{i}"),
-            repo: Some(Path::new("/r/repo").join(format!("{}", i % 5))),
-            activity: 1_795_090_200_000 - i as u64 * 60_000,
-            ..Default::default()
-        })
-        .collect();
-
-    let mut term = Terminal::new(TestBackend::new(200, 60)).unwrap();
-
-    bench(&format!("ctrl+p open {THREADS} cards"), || {
-        let mut menu =
-            crate::screens::quick_menu::Menu::new(Vec::new(), Some(cards[0].id.clone()), Vec::new(), cards.clone());
-
-        term.draw(|frame| menu.render(frame, frame.area())).unwrap();
     });
 }

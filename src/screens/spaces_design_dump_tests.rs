@@ -8,8 +8,6 @@ use ratatui::buffer::Buffer;
 use ratatui::style::{Color, Modifier, Style};
 
 use crate::domain::spaces::Space;
-use crate::domain::thread_card::Card;
-use crate::screens::quick_menu::Menu;
 
 const WIDTH: u16 = 100;
 const HEIGHT: u16 = 30;
@@ -161,16 +159,6 @@ fn space(id: &str, color: &str) -> Space {
     }
 }
 
-fn card(id: &str, title: &str, space: Option<&str>) -> Card {
-    Card {
-        id: id.into(),
-        title: title.into(),
-        state: "open".into(),
-        space: space.map(String::from),
-        ..Card::default()
-    }
-}
-
 #[test]
 #[ignore = "a dump for the design review: run by hand"]
 fn dump_01_settings_page_work() {
@@ -205,30 +193,6 @@ fn dump_04_threads_tab() {
         "threads tab: filter rows, keys on space",
         &crate::screens::start_screen::threads_on_space_row(WIDTH, HEIGHT),
     );
-}
-
-#[test]
-#[ignore = "a dump for the design review: run by hand"]
-fn dump_05_quick_menu() {
-    let mut menu = Menu::new(
-        Vec::new(),
-        Some("t1".into()),
-        Vec::new(),
-        vec![
-            card("t1", "fix the deploy", Some("work")),
-            card("t2", "dotfiles", Some("personal")),
-            card("t3", "scratch", None),
-        ],
-    );
-
-    menu.list.spaces = vec![space("work", "sky"), space("personal", "mauve")];
-    menu.list.focus = crate::features::thread_list::Focus::Space;
-    crate::ui::space_filter::set_pick(None);
-
-    let mut terminal = Terminal::new(TestBackend::new(WIDTH, HEIGHT)).unwrap();
-
-    terminal.draw(|frame| menu.render(frame, frame.area())).unwrap();
-    print("ctrl+p: threads, keys on space", terminal.backend().buffer());
 }
 
 #[test]

@@ -3,7 +3,7 @@ use super::{Duration, Frame, Instant, Line, Modifier, Paragraph, Rect, Span, Sty
 
 impl View {
     /// The row under the prompt: the state of the thread's work (shell mode: its dir). 0 keys:
-    /// the footer and the menu's quick tab hold them.
+    /// the footer and the quick modal hold them.
     pub(super) fn draw_hints(&mut self, frame: &mut Frame, hint: Rect) -> Rect {
         let shell = self.shell_mode();
         let mut state = Vec::new();

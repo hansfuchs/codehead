@@ -74,8 +74,10 @@ pub(crate) struct File {
     /// Paths a worktree's setup script reads in its sandbox (`.env` of the main checkout),
     /// space separated; relative: to the main checkout. Default: none.
     pub setup_read: Option<String>,
-    /// `[keys] menu`: the menu key (ctrl+p, on every screen).
-    pub menu_key: Option<String>,
+    /// `[keys] sidebar`: the sidebar toggle (ctrl+p, on every screen).
+    pub sidebar_key: Option<String>,
+    /// `[keys] quick`: the quick modal (ctrl+i, on every screen).
+    pub quick_key: Option<String>,
     /// `[keys] command`: the char that opens the command dropdown (`>`).
     pub command_key: Option<String>,
     /// `[colors] scheme`: a preset (coral, amber).
@@ -122,7 +124,7 @@ pub(crate) fn home() -> PathBuf {
 }
 
 /// ~/.cache/codehead: snapshots, seen marks. A data dir in temp (tests, a test's host): its
-/// cache beside it, never the owner's (a test's 1-card snapshot was the owner's next ctrl+p list).
+/// cache beside it, never the owner's (a test's 1-card snapshot was the owner's next sidebar list).
 pub(crate) fn cache_dir() -> PathBuf {
     let data = crate::engine::data_dir();
 
@@ -170,7 +172,7 @@ fn get() -> File {
 }
 
 /// The plain keys of a settings file (the tables: colors, aliases, harness).
-const PLAIN_KEYS: [&str; 34] = [
+const PLAIN_KEYS: [&str; 35] = [
     "notes",
     "home",
     "device",
@@ -202,12 +204,13 @@ const PLAIN_KEYS: [&str; 34] = [
     "sandbox_deny",
     "setup_read",
     "container_image",
-    "keys.menu",
+    "keys.sidebar",
+    "keys.quick",
     "keys.command",
     "colors.scheme",
 ];
 
-/// Value V of setting KEY (a settings field: `messages`, `keys.menu`, `colors.accent` …): Err(why).
+/// Value V of setting KEY (a settings field: `messages`, `keys.sidebar`, `colors.accent` …): Err(why).
 pub(crate) fn validate(key: &str, value: &str) -> Result<(), String> {
     let trimmed = value.trim();
 
@@ -224,7 +227,7 @@ pub(crate) fn validate(key: &str, value: &str) -> Result<(), String> {
         "sandbox" if crate::infra::sandbox::Tier::parse(trimmed).is_none() => Err(format!("sandbox: os, container, ssh:<host>, provider:<name> or off, not {trimmed}")),
         "network" if !matches!(trimmed, "on" | "allow") => Err(format!("network: on or allow, not {trimmed}")),
         "sandbox_access" if crate::domain::sandbox_access::Template::parse(trimmed).is_none() => Err(format!("sandbox_access: open, read or private, not {trimmed}")),
-        "keys.menu" => menu_bind(trimmed).map(|_| ()).ok_or_else(|| format!("keys.menu: F7-F12, ctrl+<letter> or alt+<letter> codehead binds to nothing else (free: ctrl+l, ctrl+p …), not {trimmed}")),
+        "keys.sidebar" | "keys.quick" => key_bind(trimmed).map(|_| ()).ok_or_else(|| format!("{key}: F7-F12, ctrl+<letter> or alt+<letter> codehead binds to nothing else (free: ctrl+l …), not {trimmed}")),
         "keys.command" => command_char(trimmed).map(|_| ()).ok_or_else(|| format!("keys.command: 1 symbol (not a letter, digit, space, @ ! # / ~), not {trimmed}")),
         "colors.scheme" if crate::domain::palette::Palette::preset(trimmed).is_none() => {
             Err(format!("colors.scheme: {}, not {trimmed}", crate::domain::palette::PRESETS.iter().map(|preset| preset.0).collect::<Vec<_>>().join(" or ")))
@@ -330,15 +333,15 @@ fn command_char(text: &str) -> Option<char> {
     (character.next().is_none() && !ch.is_alphanumeric() && !ch.is_whitespace() && !"@!#/~".contains(ch)).then_some(ch)
 }
 
-/// Keys codehead binds itself: a menu key on 1 of them never fires or hides a built-in.
-const TAKEN: [&str; 29] = [
-    "ctrl+a", "ctrl+b", "ctrl+c", "ctrl+d", "ctrl+e", "ctrl+f", "ctrl+g", "ctrl+i", "ctrl+k", "ctrl+m", "ctrl+n",
-    "ctrl+o", "ctrl+q", "ctrl+r", "ctrl+s", "ctrl+t", "ctrl+u", "ctrl+v", "ctrl+w", "ctrl+x", "ctrl+y", "ctrl+z",
-    "ctrl+.", "F1", "F2", "F3", "F4", "F5", "F6",
+/// Keys codehead binds itself: a sidebar / quick key on 1 of them never fires or hides a built-in.
+const TAKEN: [&str; 28] = [
+    "ctrl+a", "ctrl+b", "ctrl+c", "ctrl+d", "ctrl+e", "ctrl+f", "ctrl+g", "ctrl+k", "ctrl+m", "ctrl+n", "ctrl+o",
+    "ctrl+q", "ctrl+r", "ctrl+s", "ctrl+t", "ctrl+u", "ctrl+v", "ctrl+w", "ctrl+x", "ctrl+y", "ctrl+z", "ctrl+.", "F1",
+    "F2", "F3", "F4", "F5", "F6",
 ];
 
-/// The menu key of S: a valid key codehead binds to nothing else (alt+b/d/f: word keys too).
-fn menu_bind(text: &str) -> Option<Bind> {
+/// A sidebar / quick key of S: a valid key codehead binds to nothing else (alt+b/d/f: word keys too).
+fn key_bind(text: &str) -> Option<Bind> {
     Bind::parse(text).filter(|candidate| {
         !TAKEN.contains(&candidate.label.as_str()) && !matches!(candidate.label.as_str(), "alt+b" | "alt+d" | "alt+f")
     })
@@ -361,18 +364,28 @@ pub(crate) fn validate_alias(name: &str, target: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// The menu key: $`CODEHEAD_MENU_KEY`, else `[keys] menu`, else ctrl+p.
-pub(crate) fn menu_key() -> Bind {
+/// The sidebar toggle: $`CODEHEAD_SIDEBAR_KEY`, else `[keys] sidebar`, else ctrl+p.
+pub(crate) fn sidebar_key() -> Bind {
+    bind_of("CODEHEAD_SIDEBAR_KEY", |file| file.sidebar_key, "ctrl+p")
+}
+
+/// The quick modal: $`CODEHEAD_QUICK_KEY`, else `[keys] quick`, else ctrl+i.
+pub(crate) fn quick_key() -> Bind {
+    bind_of("CODEHEAD_QUICK_KEY", |file| file.quick_key, "ctrl+i")
+}
+
+/// The key of $VAR, else of the config's FIELD, else DEFAULT.
+fn bind_of(var: &str, field: fn(File) -> Option<String>, default: &str) -> Bind {
     // tests: the defaults, never the machine's config
     let set = if cfg!(test) {
         None
     } else {
-        env("CODEHEAD_MENU_KEY").or_else(|| load().ok()?.menu_key)
+        env(var).or_else(|| field(load().ok()?))
     };
 
     // a key codehead binds itself (F1-F6: the tabs, ctrl+n: notifications …): the default
-    set.and_then(|key| menu_bind(&key))
-        .unwrap_or_else(|| Bind::parse("ctrl+p").expect("ctrl+p parses"))
+    set.and_then(|key| key_bind(&key))
+        .unwrap_or_else(|| Bind::parse(default).expect("default key parses"))
 }
 
 /// The command trigger: $`CODEHEAD_COMMAND_KEY`, else `[keys] command`, else `>`.

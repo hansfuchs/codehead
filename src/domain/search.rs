@@ -44,11 +44,6 @@ fn lower(text: &str) -> String {
         .collect()
 }
 
-/// The messages of every thread, oldest first.
-pub(crate) fn load() -> Vec<Msg> {
-    load_of(&store::all())
-}
-
 /// The messages of THREADS, oldest first.
 pub(crate) fn load_of(threads: &[store::Thread]) -> Vec<Msg> {
     let mut out = Vec::new();

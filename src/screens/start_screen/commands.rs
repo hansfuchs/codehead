@@ -92,12 +92,7 @@ impl App {
             help.iter()
                 .map(|(key, label)| crate::screens::quick_menu::Item::key_row(key, label, "keys")),
         );
-        self.overlays.menu = Some(crate::screens::quick_menu::Menu::new(
-            items,
-            None,
-            self.agent_list.agents.clone(),
-            Vec::new(),
-        ));
+        self.overlays.menu = Some(crate::screens::quick_menu::Menu::new(items));
         self.overlays.menu_cmds = cmds;
     }
 }

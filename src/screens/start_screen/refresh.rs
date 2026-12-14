@@ -246,9 +246,8 @@ fn poll_thread_list(app: &mut App, dirty: &mut bool) -> bool {
     let busy = app.thread_list.tlist.waiting();
 
     app.thread_list.tlist.poll(shown);
-    let menu_job = app.overlays.menu.as_mut().is_some_and(|menu| menu.list.take_changed());
 
-    if app.thread_list.tlist.take_changed() || menu_job {
+    if app.thread_list.tlist.take_changed() {
         app.load_threads();
         app.thread_list.tlist.reload();
     }

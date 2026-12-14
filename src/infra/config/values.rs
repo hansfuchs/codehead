@@ -56,7 +56,8 @@ plain_keys! {
     "sandbox_deny" => sandbox_deny,
     "setup_read" => setup_read,
     "container_image" => container_image,
-    "keys.menu" => menu_key,
+    "keys.sidebar" => sidebar_key,
+    "keys.quick" => quick_key,
     "keys.command" => command_key,
     "colors.scheme" => scheme,
 }
@@ -163,7 +164,8 @@ pub(crate) fn defaults() -> File {
         previews: Some("auto".into()),
         sandbox: Some("os".into()),
         network: Some("on".into()),
-        menu_key: Some("ctrl+p".into()),
+        sidebar_key: Some("ctrl+p".into()),
+        quick_key: Some("ctrl+i".into()),
         command_key: Some(">".into()),
         scheme: Some(crate::domain::palette::PRESETS[0].0.into()),
         ..File::default()

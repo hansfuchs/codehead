@@ -1,4 +1,4 @@
-//! Thread cards: the thread header of the thread view and the threads tab of the F2 menu.
+//! Thread cards: the thread header of the thread view and the thread lists.
 //! Sources: the thread records, the hosts (agents at work), the event logs (last agent event).
 //! Unread: an agent event newer than the last time codehead showed the thread (`seen.json` in
 //! `config::cache_dir`).

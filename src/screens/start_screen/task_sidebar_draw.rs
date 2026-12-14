@@ -151,7 +151,10 @@ fn draw_agent_cards(app: &mut App, frame: &mut Frame, area: Rect, focused: bool)
 
     if shown.is_empty() {
         let note = if app.agent_list.agents.is_empty() {
-            format!("   0 agents. {} → n: new agent", crate::infra::config::menu_key().label)
+            format!(
+                "   0 agents. {} → n: new agent",
+                crate::infra::config::quick_key().label
+            )
         } else {
             "   0 agents match".to_string()
         };

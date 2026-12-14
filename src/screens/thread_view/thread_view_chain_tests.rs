@@ -59,7 +59,7 @@ fn the_bar_shows_the_chain_and_brackets_walk_it() {
 }
 
 #[test]
-fn a_click_on_the_chain_opens_it_in_the_menu() {
+fn a_click_on_the_chain_opens_it_in_the_sidebar() {
     let _env = crate::engine::ENV_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -78,8 +78,8 @@ fn a_click_on_the_chain_opens_it_in_the_menu() {
         modifiers: KeyModifiers::NONE,
     });
 
-    let menu = view.menu.as_ref().unwrap();
+    let list = view.sidebar.list.as_ref().unwrap();
 
-    assert_eq!(menu.tab, crate::screens::quick_menu::Tab::Threads);
-    assert_eq!(menu.list.query(), format!("chain:{}", root.id));
+    assert!(view.sidebar.keys);
+    assert_eq!(list.query(), format!("chain:{}", root.id));
 }

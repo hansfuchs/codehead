@@ -398,7 +398,7 @@ fn key_global_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
         return Some(());
     }
 
-    // F2 menu: over everything, its keys first (1 esc closes it)
+    // quick modal: over everything, its keys first (1 esc closes it)
     if let Some(menu) = app.overlays.menu.as_mut() {
         app.overlays.last_esc = None;
         let action = menu.key(key);
@@ -409,7 +409,12 @@ fn key_global_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
         };
     }
 
-    if crate::infra::config::menu_key().matches(&key) {
+    if crate::infra::config::sidebar_key().matches(&key) {
+        app.toggle_sidebar();
+        return Some(());
+    }
+
+    if crate::infra::config::quick_key().matches(&key) {
         app.overlays.last_esc = None;
         return {
             app.open_menu();

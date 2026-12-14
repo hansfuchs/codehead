@@ -249,7 +249,7 @@ fn draw_agent_profile(
 
 fn draw_agent_grid_empty(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
     let msg = if app.agent_list.agents.is_empty() {
-        &format!("0 agents. {} → n: new agent", crate::infra::config::menu_key().label)
+        &format!("0 agents. {} → n: new agent", crate::infra::config::quick_key().label)
     } else {
         "0 agents match the filter"
     };

@@ -91,7 +91,7 @@ fn quest_threads() -> Quest {
         tasks: vec![Task::Menu, Task::Switch],
         about: &[
             "1 thread per task, as many as you like, all at work at once.",
-            "ctrl+p: the menu. every thread and every action, fuzzy search.",
+            "ctrl+p: the sidebar on / off. its threads: a click opens one. ctrl+i: the quick commands.",
             "a thread that needs you shows it in the list.",
         ],
         doc: "concepts/threads/",
@@ -135,7 +135,7 @@ fn quest_finish() -> Quest {
         title: "finish",
         tasks: vec![Task::Leave],
         about: &[
-            "keys to keep: tab focus · ctrl+. actions · ctrl+p menu · F1-F4 views · @ agents · # shortcuts · esc esc back.",
+            "keys to keep: tab focus · ctrl+. actions · ctrl+p sidebar · ctrl+i quick · F1-F4 views · @ agents · # shortcuts · esc esc back.",
         ],
         doc: "reference/keys/",
         advanced: true,

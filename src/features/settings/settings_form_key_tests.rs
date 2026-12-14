@@ -79,7 +79,7 @@ fn an_invalid_text_keeps_its_input() {
 #[test]
 fn a_key_setting_takes_the_pressed_key() {
     let (directory, mut form) = form("chord");
-    let menu = on(&mut form, "keys.menu");
+    let menu = on(&mut form, "keys.sidebar");
 
     form.key(press(KeyCode::Enter));
     form.key(press(KeyCode::F(8)));

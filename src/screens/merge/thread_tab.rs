@@ -12,7 +12,7 @@ use super::merge_tab::{PICKER_HINTS, SIDE_MIN, SIDE_WIDTH, Side, side_rects};
 use super::pr_list::{Pick, PrList};
 use super::views::Sub;
 use super::{Act, Merge};
-use crate::infra::gh::{Item, Pr, PrRef};
+use crate::infra::gh::{Item, Pr};
 use crate::ui::theme;
 
 pub(crate) struct ThreadTab {
@@ -66,14 +66,6 @@ impl ThreadTab {
 
     pub(crate) fn typing(&self) -> bool {
         self.list.picking() || self.detail.typing()
-    }
-
-    /// Show PR (the PR has the keys).
-    pub(crate) fn show(&mut self, pr: &PrRef) {
-        self.detail.show(pr);
-        self.side.keys = false;
-        self.listing = false;
-        self.reveal = true;
     }
 
     /// `[ ]`: the PR DELTA rows on in the list.

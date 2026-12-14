@@ -16,16 +16,11 @@ impl App {
             Home::New => Tab::New,
             Home::Settings => Tab::Settings,
             Home::Threads => Tab::Threads,
-            Home::Merge(_) => Tab::Merge,
             Home::Flows(_) => Tab::Flows,
         });
 
         if *home != Home::Settings {
             self.tabs_focus = false;
-        }
-
-        if let Home::Merge(Some(pr)) = home {
-            self.merge_tab.open(pr);
         }
 
         if let Home::Flows(Some(slug)) = home {
@@ -76,21 +71,6 @@ impl App {
             Action::None => return,
             // home: the start screen is home
             Action::Home(home) => self.go_home(&home),
-            Action::Open(card) => self.outcome = Some(Outcome::Resume(Box::new(worktree_of(&card)))),
-            Action::Pr(pull_request) => match pull_request.thread {
-                Some(thread) => {
-                    crate::screens::thread_view::open_pr(&thread.id, &pull_request.item.pr);
-                    let card = crate::ui::thread_card::Card {
-                        id: thread.id.clone(),
-                        title: thread.title.clone(),
-                        dir: Some(thread.dir.clone()),
-                        ..Default::default()
-                    };
-
-                    self.outcome = Some(Outcome::Resume(Box::new(worktree_of(&card))));
-                }
-                None => self.go_home(&(crate::screens::quick_menu::Home::Merge(Some(pull_request.item.pr.clone())))),
-            },
             Action::Jump(card, ts) => {
                 crate::domain::search::jump_to(&card.id, ts);
                 self.outcome = Some(Outcome::Resume(Box::new(worktree_of(&card))));

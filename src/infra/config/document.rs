@@ -51,10 +51,14 @@ pub(super) fn document(base: &str, file: &File) -> Result<String, String> {
         set_scalar(&mut doc, key, value.as_deref());
     }
 
-    let keys: BTreeMap<String, String> = [("menu", &file.menu_key), ("command", &file.command_key)]
-        .into_iter()
-        .filter_map(|(key, value)| value.clone().map(|value| (key.to_string(), value)))
-        .collect();
+    let keys: BTreeMap<String, String> = [
+        ("sidebar", &file.sidebar_key),
+        ("quick", &file.quick_key),
+        ("command", &file.command_key),
+    ]
+    .into_iter()
+    .filter_map(|(key, value)| value.clone().map(|value| (key.to_string(), value)))
+    .collect();
     let mut colors = file.colors.clone();
 
     if let Some(scheme) = &file.scheme {

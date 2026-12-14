@@ -1,21 +1,6 @@
 use super::*;
 use ratatui::crossterm::event::KeyModifiers;
 
-fn agent(name: &str, harness: &str) -> Agent {
-    Agent {
-        name: name.into(),
-        harness: harness.into(),
-        account: None,
-        model: None,
-        color: None,
-        mode: String::new(),
-        prompt: None,
-        last_seen: None,
-        unsandboxed: false,
-        space: None,
-    }
-}
-
 fn screen(menu: &mut Menu) -> String {
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(90, 34)).unwrap();
 
@@ -33,27 +18,14 @@ fn screen(menu: &mut Menu) -> String {
     text
 }
 
-/// 0 agents tab (the thread view's agents box, tab, has their actions), 0 tokens tab (the
-/// tokens box, ctrl+o, has them); n starts a thread.
+/// The modal: its title, the codehead rows, the keys; n starts a thread.
 #[test]
-fn the_menu_has_0_agents_tab_and_n_starts_a_thread() {
-    let roster = vec![agent("amon", "claude"), agent("nova", "codex")];
-    let mut menu = Menu::new(
-        Vec::new(),
-        Some("t1".into()),
-        roster,
-        vec![Card {
-            id: "t1".into(),
-            ..Default::default()
-        }],
-    );
-
-    menu.tab = Tab::Quick;
+fn the_modal_lists_the_quick_rows_and_n_starts_a_thread() {
+    let mut menu = Menu::new(Vec::new());
     let text = screen(&mut menu);
-    let bar = text.lines().find(|line| line.contains("search")).unwrap_or_default();
 
     assert!(
-        bar.contains("quick") && !bar.contains("agents") && !bar.contains("tokens"),
+        text.contains(" quick ") && text.contains("new thread") && text.contains("esc close"),
         "{text}"
     );
     assert_eq!(
@@ -72,7 +44,7 @@ fn long_menu() -> Menu {
         section: "thread",
     }));
 
-    Menu::new(items, None, Vec::new(), Vec::new())
+    Menu::new(items)
 }
 
 /// A hint line gives 1 row per key; a key row runs nothing (enter, its letter).
@@ -83,10 +55,8 @@ fn key_rows_list_the_keys_of_a_hint_line_and_run_nothing() {
 
     assert_eq!(pairs, [("!", "shell mode"), ("j k", ""), ("ctrl+.", "actions, ship")]);
 
-    let mut menu = Menu::new(rows, None, Vec::new(), Vec::new());
+    let mut menu = Menu::new(rows);
 
-    menu.tab = Tab::Quick;
-    menu.level = Level::Body;
     menu.qcursor = menu.items.iter().position(|item| item.key == "!").unwrap();
 
     assert_eq!(
@@ -101,11 +71,9 @@ fn key_rows_list_the_keys_of_a_hint_line_and_run_nothing() {
 
 /// More rows than the body holds: the list follows the cursor to the last row.
 #[test]
-fn the_quick_tab_scrolls_with_the_cursor() {
+fn the_quick_list_scrolls_with_the_cursor() {
     let mut menu = long_menu();
 
-    menu.tab = Tab::Quick;
-    menu.level = Level::Body;
     let top = screen(&mut menu);
 
     assert!(

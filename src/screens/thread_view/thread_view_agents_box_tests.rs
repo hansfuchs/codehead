@@ -210,10 +210,6 @@ fn the_menu_has_the_agents_box_actions_per_agent() {
 
     view.open_menu();
 
-    if let Some(menu) = view.menu.as_mut() {
-        menu.tab = crate::screens::quick_menu::Tab::Quick;
-    }
-
     let mut term = Terminal::new(TestBackend::new(110, 50)).unwrap();
 
     term.draw(|frame| view.draw(frame)).unwrap();
@@ -467,4 +463,40 @@ fn a_replacement_joins_at_the_front() {
     view.sync_order();
 
     assert_eq!(view.agents.order, ["nova", "zed"]);
+}
+
+/// ctrl+p: the sidebar off (the view takes its columns, the focus stays), ctrl+p: on, its threads
+/// take the keys; ctrl+p: off, the keys back where they were; the prompt's text stays.
+#[test]
+fn ctrl_p_hides_and_shows_the_sidebar_and_moves_the_focus() {
+    crate::engine::flows::fixtures::install();
+
+    let mut view = view("agentsbox-0005");
+
+    view.prompt.input.set_text("draft");
+    key(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
+    let shown = screen(&mut view);
+
+    view.set_region(Region::View);
+
+    assert!(view.sidebar.shown(), "{shown}");
+
+    key(&mut view, KeyCode::Char('p'), KeyModifiers::CONTROL);
+    let hidden = screen(&mut view);
+
+    assert!(!view.sidebar.shown() && crate::ui::sidebar::hidden(), "{hidden}");
+    assert_eq!(view.region(), Region::View, "hidden: the focus stays");
+    assert_ne!(shown, hidden);
+
+    key(&mut view, KeyCode::Char('p'), KeyModifiers::CONTROL);
+    screen(&mut view);
+
+    assert!(view.sidebar.shown());
+    assert_eq!(view.region(), Region::Threads, "shown: the threads have the keys");
+
+    key(&mut view, KeyCode::Char('p'), KeyModifiers::CONTROL);
+    screen(&mut view);
+
+    assert_eq!(view.region(), Region::View, "hidden: the keys back on the view");
+    assert_eq!(view.prompt.input.text(), "draft");
 }

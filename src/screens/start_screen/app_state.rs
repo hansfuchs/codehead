@@ -217,7 +217,7 @@ pub(super) struct DraftSelectionState {
 
 pub(super) struct OverlaysState {
     pub(super) modal: Option<Modal>,
-    /// F2 menu (over every screen and modal), and the commands of its quick tab.
+    /// The quick modal (over every screen and modal), and its commands.
     pub(super) menu: Option<crate::screens::quick_menu::Menu>,
     /// The context menu (ctrl+.): the actions of this screen / field.
     pub(super) ctx: Option<crate::ui::context_menu::Menu<StartCtx>>,

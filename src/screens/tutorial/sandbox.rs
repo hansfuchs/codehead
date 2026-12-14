@@ -246,7 +246,8 @@ fn configure_tutorial(look: &crate::infra::config::File) -> Result<(), String> {
         colors: look.colors.clone(),
         messages: look.messages.clone(),
         thoughts: look.thoughts.clone(),
-        menu_key: look.menu_key.clone(),
+        sidebar_key: look.sidebar_key.clone(),
+        quick_key: look.quick_key.clone(),
         command_key: look.command_key.clone(),
         // the review buttons of the changes view: 0 model calls
         review: Some("off".into()),

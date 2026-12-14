@@ -49,10 +49,10 @@ fn the_home_pill_goes_to_the_start_screen() {
     assert!(row0.contains(" home   chat ") && !row0.contains('│'), "{row0}");
 }
 
-/// ctrl+p → threads → the card of this thread → ctrl+o → a → y: archived, the view goes to
-/// the start screen's threads tab; the prompt's draft stays.
+/// The sidebar's threads → the card of this thread → ctrl+. → a → y: archived, the view goes
+/// to the start screen's threads tab; the prompt's draft stays.
 #[test]
-fn archiving_this_thread_from_the_menu_goes_home() {
+fn archiving_this_thread_from_the_sidebar_goes_home() {
     let thread = crate::engine::store::Thread::new("archive from view", "task", Path::new("/tmp"), vec!["ada".into()]);
 
     thread.save().unwrap();
@@ -60,38 +60,26 @@ fn archiving_this_thread_from_the_menu_goes_home() {
     let mut view = View::new(&thread.id, Path::new("/tmp"), "archive from view", tx);
 
     view.prompt.input.set_text("half a message");
-    view.open_menu();
-    view.menu
-        .as_mut()
-        .unwrap()
-        .list
-        .set_cards(vec![crate::ui::thread_card::Card {
-            id: thread.id.clone(),
-            title: "archive from view".into(),
-            state: "open".into(),
-            ..Default::default()
-        }]);
+    let card = crate::ui::thread_card::Card {
+        id: thread.id.clone(),
+        title: "archive from view".into(),
+        state: "open".into(),
+        ..Default::default()
+    };
+    let mut list = crate::features::thread_list::ThreadList::new(
+        crate::features::thread_list::Mode::Switch,
+        Some(thread.id.clone()),
+        None,
+        vec![card],
+    );
 
-    // quick → threads (tab bar), ↓ repos, ↓ views, ↓ status, ↓ the list
-    for code in [
-        KeyCode::Right,
-        KeyCode::Down,
-        KeyCode::Down,
-        KeyCode::Down,
-        KeyCode::Down,
-    ] {
-        press(&mut view, code, KeyModifiers::NONE);
-    }
-
+    // the list has the keys, its cursor on the card (0 draw: the sidebar needs agents to fit)
+    list.focus = crate::features::thread_list::Focus::List;
+    view.sidebar.list = Some(list);
+    view.sidebar.keys = true;
     press(&mut view, KeyCode::Char('.'), KeyModifiers::CONTROL);
-    let text = screen(&mut view);
-
-    assert!(text.contains("archive: worktree + branch go"), "{text}");
-
     press(&mut view, KeyCode::Char('a'), KeyModifiers::NONE);
-    let text = screen(&mut view);
 
-    assert!(text.contains("archive 1 thread(s)?"), "{text}");
     assert!(
         press(&mut view, KeyCode::Char('y'), KeyModifiers::NONE),
         "the view ends"
@@ -218,7 +206,7 @@ fn the_context_menu_opens_beside_the_thing_in_focus() {
 }
 
 #[test]
-fn tab_moves_between_the_view_and_the_prompt_ctrl_p_is_the_menu() {
+fn tab_moves_between_the_view_and_the_prompt_ctrl_i_is_quick() {
     let mut view = view();
 
     press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
@@ -245,27 +233,23 @@ fn tab_moves_between_the_view_and_the_prompt_ctrl_p_is_the_menu() {
 
     press(&mut view, KeyCode::Tab, KeyModifiers::NONE);
 
-    // the chat: tab never opens the menu; ctrl+p does, from every field
+    // the chat: tab never opens the quick modal; ctrl+i does, from every field
     press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
     press(&mut view, KeyCode::Tab, KeyModifiers::NONE);
 
     assert!(view.menu.is_none());
 
-    press(&mut view, KeyCode::Char('p'), KeyModifiers::CONTROL);
+    press(&mut view, KeyCode::Char('i'), KeyModifiers::CONTROL);
 
     assert!(view.menu.is_some());
 
-    press(&mut view, KeyCode::Char('p'), KeyModifiers::CONTROL);
+    press(&mut view, KeyCode::Char('i'), KeyModifiers::CONTROL);
 
-    assert!(view.menu.is_some(), "ctrl+p again: the next tab, still open");
+    assert!(view.menu.is_none(), "ctrl+i again: closed");
 
-    press(&mut view, KeyCode::Esc, KeyModifiers::NONE);
-
-    assert!(view.menu.is_none(), "esc: closed");
-
-    // the changes view with the keys: ctrl+p opens the menu there too
+    // the changes view with the keys: ctrl+i opens the quick modal there too
     press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
-    press(&mut view, KeyCode::Char('p'), KeyModifiers::CONTROL);
+    press(&mut view, KeyCode::Char('i'), KeyModifiers::CONTROL);
 
     assert!(view.menu.is_some());
 }

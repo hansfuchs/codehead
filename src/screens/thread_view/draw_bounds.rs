@@ -18,7 +18,10 @@ impl View {
 
     /// A screen with room for the sidebar (threads, agents, tokens) left of every tab.
     fn sidebar_fits(&self, area: Rect) -> bool {
-        area.width >= SIDEBAR_MIN && area.height >= SIDEBAR_MIN_ROWS && !self.agents.members.is_empty()
+        !crate::ui::sidebar::hidden()
+            && area.width >= SIDEBAR_MIN
+            && area.height >= SIDEBAR_MIN_ROWS
+            && !self.agents.members.is_empty()
     }
 
     /// A short screen in the changes, merge or files view: the view gets the rows of the prompt.

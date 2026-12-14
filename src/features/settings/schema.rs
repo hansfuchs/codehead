@@ -19,7 +19,7 @@ const fn color(key: &'static str, label: &'static str, help: &'static str) -> Sp
     spec(key, label, help).kind(Kind::Color)
 }
 
-pub(super) const SPECS: [Spec; 48] = [
+pub(super) const SPECS: [Spec; 49] = [
     spec("notes", "notes", "Directory of the Markdown notes. ~ is the home directory.")
         .env("CODEHEAD_NOTES")
         .kind(Kind::Path),
@@ -176,11 +176,18 @@ pub(super) const SPECS: [Spec; 48] = [
     )
     .kind(kinds::path_list("")),
     spec(
-        "keys.menu",
-        "menu",
-        "Opens the menu. Press the key: F7 to F12, ctrl + a letter, alt + a letter (1 codehead binds to nothing else).",
+        "keys.sidebar",
+        "sidebar",
+        "Shows and hides the sidebar. Press the key: F7 to F12, ctrl + a letter, alt + a letter (1 codehead binds to nothing else).",
     )
-    .env("CODEHEAD_MENU_KEY")
+    .env("CODEHEAD_SIDEBAR_KEY")
+    .kind(Kind::Key),
+    spec(
+        "keys.quick",
+        "quick",
+        "Opens the quick commands. Press the key: F7 to F12, ctrl + a letter, alt + a letter (1 codehead binds to nothing else).",
+    )
+    .env("CODEHEAD_QUICK_KEY")
     .kind(Kind::Key),
     spec(
         "keys.command",

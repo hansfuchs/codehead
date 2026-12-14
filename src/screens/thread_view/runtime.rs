@@ -1,5 +1,5 @@
 use super::subscription;
-use super::{Backend, Duration, Exit, Instant, Msg, Path, Peek, Receiver, Terminal, View, store, subscribe, take_pr};
+use super::{Backend, Duration, Exit, Instant, Msg, Path, Peek, Receiver, Terminal, View, store, subscribe};
 
 pub(crate) fn run<B: Backend>(
     term: &mut Terminal<B>,
@@ -209,10 +209,6 @@ impl Runtime {
 }
 
 fn prepare_view(view: &mut View, id: &str, note: Option<&str>) {
-    if let Some(pr) = take_pr(id) {
-        view.show_pr(&pr);
-    }
-
     if crate::domain::handoff::writing(id) == crate::domain::handoff::Writing::Busy {
         view.start_handoff_wait();
     } else if let Some(draft) = crate::domain::handoff::take_draft(id) {

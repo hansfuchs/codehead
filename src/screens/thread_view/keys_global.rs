@@ -29,8 +29,14 @@ impl View {
             return Some(self.menu_action(action));
         }
 
-        // the menu key (ctrl+p): the menu from every field, box and dropdown
-        if crate::infra::config::menu_key().matches(&key) {
+        // ctrl+p: the sidebar on / off, from every field, box and dropdown
+        if crate::infra::config::sidebar_key().matches(&key) {
+            self.toggle_sidebar();
+            return Some(false);
+        }
+
+        // ctrl+i: the quick modal
+        if crate::infra::config::quick_key().matches(&key) {
             self.open_menu();
             return Some(false);
         }

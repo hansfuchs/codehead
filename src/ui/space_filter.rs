@@ -1,5 +1,5 @@
 //! The space filter row: ` space      all 7   ▪ work 4   ▪ personal 3`. 1 pick per session, shared
-//! by the threads, agents and merge tabs, ctrl+p and the thread sidebar. ←→ (the owner's widget
+//! by the threads, agents and merge tabs and the thread sidebar. ←→ (the owner's widget
 //! routes them) step the pick; only shown with 1+ space.
 
 use std::cell::RefCell;

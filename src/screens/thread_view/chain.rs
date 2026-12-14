@@ -1,5 +1,5 @@
 //! The thread's chain (`domain::lineage`) in the view bar, right of the title: `↑ 2 earlier ·
-//! ⑂ 1 branch` (a click: the menu's threads tab on the chain, unfolded); the chat's 1st row:
+//! ⑂ 1 branch` (a click: the sidebar's threads on the chain, unfolded); the chat's 1st row:
 //! `continues <title>`. `[` `]` in the chat with an empty prompt: the chain's previous / next thread (the changes
 //! and merge views keep theirs).
 
@@ -16,7 +16,7 @@ pub(super) struct ChainState {
     members: Vec<Thread>,
     /// This thread's index in MEMBERS.
     at: usize,
-    /// The label in the last draw (a click: the chain in the menu).
+    /// The label in the last draw (a click: the chain in the sidebar).
     pub(super) rect: Option<Rect>,
 }
 
@@ -139,19 +139,26 @@ impl View {
         Some(true)
     }
 
-    /// A click on the chain label: the menu's threads tab with the chain only, unfolded.
+    /// A click on the chain label: the sidebar's thread list with the chain only, unfolded (a
+    /// hidden sidebar shows again).
     pub(super) fn open_chain(&mut self) {
+        use crate::features::thread_list::{Mode, ThreadList};
+
         let Some(root) = self.chain.root() else {
             return;
         };
 
-        self.open_menu();
-
-        if let Some(menu) = self.menu.as_mut() {
-            menu.tab = crate::screens::quick_menu::Tab::Threads;
-            menu.list.show_chain(&root);
+        if crate::ui::sidebar::hidden() {
+            crate::ui::sidebar::toggle();
         }
 
+        let id = self.id.clone();
+
+        self.sidebar
+            .list
+            .get_or_insert_with(|| ThreadList::new(Mode::Switch, Some(id), None, Vec::new()))
+            .show_chain(&root);
+        self.sidebar.keys = true;
         self.stream.dirty = true;
     }
 }

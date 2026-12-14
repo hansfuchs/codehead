@@ -507,12 +507,10 @@ fn mention_repo_menu_500_threads() {
     });
 }
 
-/// The owner's case: ctrl+p's thread list. The background card read (140 threads, 101
-/// archived, 600 KB logs; its end shows the cards) and the open with the snapshot's cards + 1
-/// frame: each < 20 ms.
+/// The background card read of the sidebar's thread list (140 threads, 101 archived, 600 KB
+/// logs; its end shows the cards): < 20 ms.
 #[test]
 #[ignore = "perf: just perf"]
-fn ctrl_p_thread_cards() {
+fn sidebar_thread_cards() {
     super::thread_cards::read();
-    super::thread_cards::menu_open();
 }

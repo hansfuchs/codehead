@@ -154,24 +154,6 @@ pub(crate) enum Exit {
     },
 }
 
-/// A PR for the merge tab of the next view of a thread: (thread, PR).
-static OPEN_PR: std::sync::Mutex<Option<(String, crate::infra::gh::PrRef)>> = std::sync::Mutex::new(None);
-
-/// The next view of thread ID opens on its merge tab, PR in front.
-pub(crate) fn open_pr(id: &str, pr: &crate::infra::gh::PrRef) {
-    *OPEN_PR.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((id.to_string(), pr.clone()));
-}
-
-fn take_pr(id: &str) -> Option<crate::infra::gh::PrRef> {
-    let mut open = OPEN_PR.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-
-    if open.as_ref().is_some_and(|(thread, _)| thread == id) {
-        open.take().map(|(_, pr)| pr)
-    } else {
-        None
-    }
-}
-
 /// Views of a thread: the view bar on row 0 (F1-F4, ctrl+1-4, alt+1-4).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Pane {

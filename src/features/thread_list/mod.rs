@@ -1,4 +1,4 @@
-//! The thread list of both threads tabs: the menu's (ctrl+p: a quick switch, type to filter) and
+//! The thread list of the thread sidebar (a quick switch, type to filter) and
 //! the start screen's (manage: preview, multi-select, letter keys). 1 look: thread cards, the repo
 //! tabs, the view tabs (active · archived; the start screen also: worktrees
 //! without thread, claude sessions: their rows are the host's), the status tabs (open · stale ·
@@ -276,8 +276,6 @@ pub(crate) struct ThreadList {
     pub extra: [(usize, Vec<Option<PathBuf>>); 2],
     /// Jobs run on their own thread (tests: at once, the perf case: on their thread).
     pub inline: bool,
-    /// The switcher: the cursor goes to the previous thread, also after a card read, until a key.
-    pub pick_other: bool,
     /// Away: the host gave the keys elsewhere (sidebar): 0 cursor, the thread in view keeps its
     /// highlight.
     pub keys: Keys,
@@ -341,7 +339,6 @@ impl ThreadList {
             focus: Focus::List,
             extra: Default::default(),
             inline: !machine,
-            pick_other: false,
             keys: Keys::Held,
             form: None,
             roster: Vec::new(),
@@ -503,8 +500,6 @@ fn set_cards_thread_list(state: &mut ThreadList, mut cards: Vec<Card>) {
     {
         state.cursor = row;
     }
-
-    state.prefer_other();
 }
 
 fn new_card_reads(loading: Option<Receiver<Vec<Card>>>, machine: bool) -> CardReads {

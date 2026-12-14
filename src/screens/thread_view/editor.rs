@@ -30,7 +30,7 @@ impl View {
             .collect()
     }
 
-    /// ctrl+i / ⌘i: the IDE on the repo root; several repos: the picker above the repos line.
+    /// The quick modal's IDE row: the IDE on the repo root; several repos: the picker above the repos line.
     pub(super) fn ide_key(&mut self) {
         let dirs = self.ide_dirs();
 

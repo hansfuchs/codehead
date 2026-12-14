@@ -52,13 +52,13 @@ impl App {
             push_toast(&mut right, msg, *err);
         }
 
-        right.push(Span::styled(crate::infra::config::menu_key().label, theme::accent()));
-        right.push(Span::styled(" menu ", theme::muted()));
+        right.push(Span::styled(crate::infra::config::quick_key().label, theme::accent()));
+        right.push(Span::styled(" quick ", theme::muted()));
         frame.render_widget(Paragraph::new(Line::from(right).right_aligned()), area);
     }
 
     /// The keys on a header row of the threads tab (space, status, views): its own hints, as
-    /// ctrl+p's threads tab shows them.
+    /// the sidebar shows them.
     fn threads_header_keys(&self) -> bool {
         !self.tabs_focus
             && self.compose.screen == Screen::Pick

@@ -86,23 +86,6 @@ impl ThreadList {
             self.offset = 0;
         }
     }
-    /// The switcher's cursor on the 1st thread that is not the one in view (the previous
-    /// thread: `ctrl+p` `enter` goes back to it), until a key moves it.
-    pub(crate) fn prefer_other(&mut self) {
-        if !self.pick_other {
-            return;
-        }
-
-        let here = self.here.as_deref();
-
-        if let Some(row) = self
-            .visible()
-            .iter()
-            .position(|&i| Some(self.cards[i].id.as_str()) != here)
-        {
-            self.cursor = row;
-        }
-    }
     /// The cursor on the card of the thread in view (if the card shows).
     pub(crate) fn cursor_to_here(&mut self) {
         let here = self.here.as_deref();

@@ -7,13 +7,7 @@ impl Runtime {
     pub(super) fn frame_interval(&self) -> Duration {
         if crate::ui::dissolve::active() {
             crate::ui::dissolve::FRAME
-        } else if self.view.spawning()
-            || self
-                .view
-                .menu
-                .as_ref()
-                .is_some_and(crate::screens::quick_menu::Menu::waiting)
-        {
+        } else if self.view.spawning() {
             Duration::from_millis(33)
         } else if self.view.animating() {
             Duration::from_millis(150)

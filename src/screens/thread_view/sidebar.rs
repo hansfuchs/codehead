@@ -1,4 +1,4 @@
-//! The thread view's sidebar on every tab (wide + tall screens): the threads on top (the menu's thread list: a
+//! The thread view's sidebar on every tab (wide + tall screens, ctrl+p: on / off): the threads on top (a thread list: a
 //! click on it gives it the keys, a click on a card opens the thread), below
 //! them the agents of this thread as cards in a column, the tokens box at the bottom. Smaller screens: 0 sidebar,
 //! 0 agents, 0 tokens box.
@@ -21,12 +21,14 @@ const LIST_ROWS: u16 = 10;
 pub(super) struct Sidebar {
     /// The sidebar as drawn (0 width: off).
     rect: Rect,
-    /// The threads as the menu's threads tab: filter, tabs, cards (made on the 1st draw).
+    /// The threads: filter, tabs, cards (made on the 1st draw).
     pub(super) list: Option<ThreadList>,
     /// The list as drawn.
     list_rect: Rect,
     /// The list has the keys (a click on it; esc or a click out of it: the prompt again).
     pub(super) keys: bool,
+    /// The region with the keys before ctrl+p showed the sidebar: ctrl+p again gives them back.
+    before: Option<Region>,
 }
 
 impl Sidebar {
@@ -66,6 +68,29 @@ impl Sidebar {
 }
 
 impl View {
+    /// ctrl+p: the sidebar on / off on every tab (the next draw lays the view out again). On: its
+    /// threads take the keys, the cursor on this thread; off: the keys go back where they were
+    /// before (else the prompt).
+    pub(super) fn toggle_sidebar(&mut self) {
+        crate::ui::sidebar::toggle();
+        let before = self.sidebar.before.take();
+
+        if !crate::ui::sidebar::hidden() {
+            self.sidebar.before = Some(self.region());
+            self.sidebar
+                .list
+                .as_mut()
+                .map(crate::features::thread_list::ThreadList::cursor_to_here);
+            self.set_region(Region::Threads);
+        } else if matches!(self.region(), Region::Threads | Region::Agents) {
+            let back = before.filter(|region| !matches!(region, Region::Threads | Region::Agents));
+
+            self.set_region(back.unwrap_or(Region::Prompt));
+        }
+
+        self.stream.dirty = true;
+    }
+
     /// The sidebar in its columns. The expanded tokens box takes rows of the thread list (the
     /// list keeps 1 row at least).
     pub(super) fn draw_sidebar(&mut self, frame: &mut Frame) {

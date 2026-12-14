@@ -8,7 +8,7 @@
 //! attached, the attachment in the files view) · 2 work with the crew (@mention + #shortcut,
 //! watch the review) · 3 check and commit (changes view, a line in the IDE (mocked), stage
 //! hello.md only, commit). Then the owner may stop (esc esc: done). Advanced: 4 side questions
-//! (`>sub`) · 5 ship it (the lead posts a mock PR, merge view, merge) · 6 many threads (ctrl+p,
+//! (`>sub`) · 5 ship it (the lead posts a mock PR, merge view, merge) · 6 many threads (the sidebar,
 //! the seeded thread) · 7 new thread with a flow (home repo, notes, the flow bar) · 8 local
 //! models (an agent on `OpenCode` + Ollama, side jobs on `api:`) · 9 finish.
 //! The quest panel shows the current quest only: its concept (what, when), tasks, docs link.
@@ -118,13 +118,13 @@ pub(crate) enum Task {
     MergeView,
     /// The mock PR merged.
     Merged,
-    /// The menu open (ctrl+p).
+    /// The quick modal open (ctrl+i).
     Menu,
     /// The seeded thread open.
     Switch,
-    /// The menu open again.
+    /// The quick modal open again.
     Menu2,
-    /// The new-thread form open (n in the menu).
+    /// The new-thread form open (n in the quick modal).
     New,
     /// A flow picked in the form.
     Flow,
