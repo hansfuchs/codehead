@@ -20,6 +20,8 @@ fn agent(name: &str, space: Option<&str>) -> Agent {
         name: name.into(),
         harness: "claude".into(),
         space: space.map(str::to_string),
+        // the badge shows on every host: the host's sandbox probe never changes the rows
+        unsandboxed: true,
         ..Default::default()
     }
 }
@@ -53,7 +55,7 @@ fn the_agents_tab_shows_the_space_row_and_up_from_the_1st_card_reaches_it() {
         "{rows}"
     );
     assert!(
-        rows.lines().any(|row| row.contains("wally            ▪")),
+        rows.lines().any(|row| row.contains("wal… ⚠ unsandboxe▪")),
         "an agent of 1 space: its mark at the row's end: {rows}"
     );
 
