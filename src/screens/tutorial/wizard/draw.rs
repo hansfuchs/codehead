@@ -65,6 +65,7 @@ fn draw_screen_content(
         Screen::Next => wizard.draw_next(&mut lines),
     }
 
+    mark_focus_lines(frame, col, &lines);
     frame.render_widget(Paragraph::new(lines), col);
 
     // footer: the keys (esc 1st: never cut), the note on its own row above
@@ -96,6 +97,34 @@ fn draw_screen_content(
                 theme::fg(theme::pal().caution()),
             )),
             row,
+        );
+    }
+}
+
+/// SPANS as the cursor line of a list: `draw_screen_content` puts the focus row's bg under the
+/// whole row.
+pub(super) fn focus_line(spans: Vec<Span<'static>>) -> Line<'static> {
+    Line::from(spans).style(ratatui::style::Style::default().bg(theme::pal().surface1))
+}
+
+/// The rows of COL that LINES draws as cursor lines (`focus_line`): the focus row's bg over the
+/// whole row.
+fn mark_focus_lines(frame: &mut Frame, col: Rect, lines: &[Line<'static>]) {
+    for (i, line) in lines.iter().enumerate() {
+        let Ok(offset) = u16::try_from(i) else {
+            return;
+        };
+        if line.style.bg != Some(theme::pal().surface1) || offset >= col.height {
+            continue;
+        }
+
+        theme::focus_row(
+            frame.buffer_mut(),
+            Rect {
+                y: col.y + offset,
+                height: 1,
+                ..col
+            },
         );
     }
 }

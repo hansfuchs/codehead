@@ -1,4 +1,5 @@
 const CW: usize = 22;
+use super::draw::focus_line;
 use super::{HOME_CHOICES, HomeChoice, Line, Modifier, PRESETS, Span, Status, Style, Wizard, avatar, harnesses, theme};
 
 impl Wizard {
@@ -80,12 +81,9 @@ fn draw_harness_option(wizard: &Wizard, lines: &mut Vec<Line<'static>>, i: usize
         )
     };
 
-    lines.push(Line::from(vec![
-        Span::styled(if cur { "›" } else { " " }, theme::accent()),
-        mark,
-        label,
-        what,
-    ]));
+    let spans = vec![Span::raw(" "), mark, label, what];
+
+    lines.push(if cur { focus_line(spans) } else { Line::from(spans) });
 }
 
 fn draw_home_options(wizard: &Wizard, lines: &mut Vec<Line<'static>>) {
@@ -134,14 +132,16 @@ fn draw_home_option(
 ) {
     let cur = i == wizard.home_state.home;
 
-    lines.push(Line::from(vec![
-        Span::styled(if cur { "  › " } else { "    " }, theme::accent()),
+    let spans = vec![
+        Span::raw("    "),
         Span::styled(
             format!("{name:<10}"),
             if cur { theme::accent_bold() } else { theme::text() },
         ),
         Span::styled(what.to_string(), theme::muted()),
-    ]));
+    ];
+
+    lines.push(if cur { focus_line(spans) } else { Line::from(spans) });
 
     if cur && choice != HomeChoice::Skip {
         let hint = match choice {
@@ -203,22 +203,20 @@ fn draw_crew_options(wizard: &Wizard, lines: &mut Vec<Line<'static>>) {
             .fg(crate::domain::agents::color(Some(member.color)))
             .add_modifier(Modifier::BOLD);
 
-        let name = if focused {
-            format!("{}▏", member.name)
+        // the focused name: the pill (the cursor), the caret at its end
+        let (name, name_style) = if focused {
+            (format!(" {}▏", member.name), theme::pill().add_modifier(Modifier::BOLD))
         } else {
-            member.name.clone()
+            (format!(" {}", member.name), style.remove_modifier(Modifier::BOLD))
         };
 
-        let mark = if focused { "› " } else { "  " };
+        let pad = CW.saturating_sub(3 + name.chars().count());
 
-        names.extend(cell(
-            format!("  {mark}{name}"),
-            if focused {
-                style
-            } else {
-                style.remove_modifier(Modifier::BOLD)
-            },
-        ));
+        names.extend([
+            Span::raw("   "),
+            Span::styled(name, name_style),
+            Span::raw(" ".repeat(pad)),
+        ]);
         roles.extend(cell(format!("    {}", member.role.name()), theme::text()));
         let model = crate::infra::config::harness_opt(member.harness, "model").unwrap_or_else(|| "default".into());
 

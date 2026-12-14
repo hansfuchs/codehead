@@ -76,6 +76,30 @@ impl Editor {
             .flatten()
     }
 
+    /// The index in `free` of the subscription of 0 space at STOP.
+    pub(super) fn free_at(&self, stop: Stop) -> Option<usize> {
+        let held = self.space.subscriptions.len();
+
+        (stop.row == Row::Subscriptions && stop.item >= held && stop.item < held + self.free.len())
+            .then(|| stop.item - held)
+    }
+
+    /// Enter on a subscription of 0 space: it joins this space, the focus stays on its row.
+    fn take_free(&mut self, at: usize) -> Step {
+        let key = self.free.remove(at);
+
+        self.space.subscriptions.push(key.clone());
+        self.refresh();
+        self.focus = self
+            .stops()
+            .iter()
+            .position(|stop| self.subscription(*stop).as_deref() == Some(key.as_str()))
+            .unwrap_or(self.focus);
+        self.done(format!("{key} into {}", self.space.name));
+
+        Step::Changed
+    }
+
     fn recolor(&mut self, forward: bool) -> Step {
         self.cycle_color(forward);
         Step::Changed
@@ -89,7 +113,7 @@ impl Editor {
 
         let gone = match stop.row {
             Row::Folders => self.space.roots.remove(stop.item),
-            _ => self.space.subscriptions.remove(stop.item),
+            _ => self.drop_subscription(stop.item),
         };
 
         self.refresh();
@@ -97,9 +121,23 @@ impl Editor {
         Step::Changed
     }
 
-    /// enter on STOP: an input opens, the color turns, a button acts.
+    /// Subscription AT out of the space, back among the ones of 0 space.
+    fn drop_subscription(&mut self, at: usize) -> String {
+        let gone = self.space.subscriptions.remove(at);
+
+        self.free.push(gone.clone());
+        self.free.sort();
+        gone
+    }
+
+    /// enter on STOP: an input opens, the color turns, a subscription of 0 space joins, a button
+    /// acts.
     fn activate(&mut self, stop: Stop) -> Step {
-        let adds = self.space.subscriptions.len();
+        let adds = self.space.subscriptions.len() + self.free.len();
+
+        if let Some(at) = self.free_at(stop) {
+            return self.take_free(at);
+        }
 
         match stop.row {
             Row::Color => self.recolor(true),

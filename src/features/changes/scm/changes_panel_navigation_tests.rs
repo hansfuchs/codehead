@@ -265,3 +265,94 @@ fn the_panel_menu_runs_the_push_on_p() {
         "{out:?}"
     );
 }
+
+/// The view drawn on TERMINAL: the panel's cursor row bg at Y.
+fn drawn_bg(view: &mut View, terminal: &mut ratatui::Terminal<ratatui::backend::TestBackend>, y: u16) -> Color {
+    terminal.draw(|frame| view.draw(frame, frame.area())).unwrap();
+
+    terminal.backend().buffer()[(view.scm.rect.x + 4, y)].bg
+}
+
+fn wheel(view: &mut View, kind: MouseEventKind) {
+    view.mouse(MouseEvent {
+        kind,
+        column: view.scm.rect.x + 4,
+        row: view.scm.rect.y + 2,
+        modifiers: KeyModifiers::NONE,
+    });
+}
+
+#[test]
+fn a_clicked_file_keeps_its_row_highlight_while_the_review_has_the_keys() {
+    let mut view = test_view();
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
+
+    drawn_bg(&mut view, &mut terminal, 0);
+    let (y, _) = view
+        .scm
+        .lines
+        .iter()
+        .find_map(|&(y, i, _)| matches!(view.scm.rows.get(i), Some(PRow::File(_, false))).then_some((y, i)))
+        .unwrap();
+
+    view.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: view.scm.rect.x + 4,
+        row: y,
+        modifiers: KeyModifiers::NONE,
+    });
+    let clicked = drawn_bg(&mut view, &mut terminal, y);
+    let below = drawn_bg(&mut view, &mut terminal, y + 1);
+
+    assert!(!view.scm.focus);
+    assert_eq!(clicked, theme::pal().surface2);
+    assert_ne!(below, theme::pal().surface2);
+}
+
+/// The wheel scrolls the list to its end and back, the cursor on its row all the way; a key
+/// brings the cursor row back into view.
+#[test]
+fn the_wheel_scrolls_the_panel_and_leaves_the_cursor_on_its_row() {
+    let mut view = test_view();
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 14)).unwrap();
+
+    drawn_bg(&mut view, &mut terminal, 0);
+    view.scm.at = 1;
+    drawn_bg(&mut view, &mut terminal, 0);
+    let count = view.scm.rows.len();
+    let mut tops = Vec::new();
+
+    for _ in 0..8 {
+        wheel(&mut view, MouseEventKind::ScrollDown);
+        drawn_bg(&mut view, &mut terminal, 0);
+        tops.push(view.scm.top);
+    }
+
+    let bottom = view.scm.top;
+    let last_shown = view.scm.lines.iter().map(|&(_, i, _)| i).max().unwrap();
+
+    for _ in 0..8 {
+        wheel(&mut view, MouseEventKind::ScrollUp);
+        drawn_bg(&mut view, &mut terminal, 0);
+    }
+
+    let top = view.scm.top;
+
+    for _ in 0..8 {
+        wheel(&mut view, MouseEventKind::ScrollDown);
+    }
+
+    drawn_bg(&mut view, &mut terminal, 0);
+    view.focus_panel(true);
+    view.key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+    drawn_bg(&mut view, &mut terminal, 0);
+
+    assert!(bottom > 0 && tops.windows(2).all(|pair| pair[0] <= pair[1]), "{tops:?}");
+    assert_eq!(last_shown, count - 1, "the wheel reaches the last row");
+    assert_eq!(top, 0);
+    assert_eq!(view.scm.at, 2, "the cursor stayed on its row, then 1 down");
+    assert!(
+        view.scm.lines.iter().any(|&(_, i, _)| i == 2),
+        "the key scrolled back to the cursor"
+    );
+}

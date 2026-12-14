@@ -137,11 +137,11 @@ fn panel_cursor_mouse(event: MouseEvent, view: &mut View) {
 
 fn panel_mouse_kind(event: MouseEvent, at: Position, view: &mut View) -> Option<Act> {
     match event.kind {
+        // the wheel scrolls the list only: the cursor stays on its row (the draw stops at the end)
         MouseEventKind::ScrollDown => {
             let count = view.scm.rows.len();
 
             view.scm.top = (view.scm.top + 3).min(count.saturating_sub(1));
-            view.scm.at = view.scm.at.max(view.scm.top);
             return Some(Act::None);
         }
         MouseEventKind::ScrollUp => {

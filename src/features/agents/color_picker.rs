@@ -213,7 +213,6 @@ impl ColorPick {
 /// The color row of the form: a swatch, the name (INDEX: color index), the keys.
 pub(crate) fn row(index: usize, on: bool) -> Line<'static> {
     let color = agents::color(Some(agents::COLORS[index]));
-    let state = theme::bold().bg(if on { theme::pal().surface0 } else { Color::Reset });
     let hint = Style::default().fg(if on {
         theme::pal().subtext0
     } else {
@@ -221,11 +220,9 @@ pub(crate) fn row(index: usize, on: bool) -> Line<'static> {
     });
 
     Line::from(vec![
-        Span::styled(if on { "‹" } else { " " }, theme::accent()),
-        Span::raw(" "),
+        Span::raw("  "),
         Span::styled("    ", Style::default().bg(color)),
-        Span::styled(format!(" {} ", agents::COLORS[index]), state.fg(color)),
-        Span::styled(if on { "›" } else { " " }, theme::accent()),
-        Span::styled(format!("  {} colors: enter · ←→ cycle", agents::COLORS.len()), hint),
+        Span::styled(format!(" {} ", agents::COLORS[index]), theme::bold().fg(color)),
+        Span::styled(format!("   {} colors: enter · ←→ cycle", agents::COLORS.len()), hint),
     ])
 }

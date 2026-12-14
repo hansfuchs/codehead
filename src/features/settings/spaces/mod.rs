@@ -123,6 +123,7 @@ impl SpacesTab {
         let mut page = Editor::new(space, &PAGE_ROWS, subs);
 
         page.agents = counts;
+        page.free = lines::free_subscriptions(&self.dir, &self.spaces);
 
         page
     }

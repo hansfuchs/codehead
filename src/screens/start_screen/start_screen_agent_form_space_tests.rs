@@ -53,7 +53,7 @@ fn the_space_row_follows_the_name_and_right_picks_the_space_with_an_underline() 
 
     let rows = drawn(&mut app, 160, 48);
 
-    assert!(rows.contains("space     ‹ ▪ work  ▪ personal  any space ›"), "{rows}");
+    assert!(rows.contains("space       ▪ work  ▪ personal  any space"), "{rows}");
     assert!(!rows.contains("login   "), "any space: 0 login row: {rows}");
 
     press(&mut app, KeyCode::Right);
@@ -146,4 +146,30 @@ pub(crate) fn agent_form_on_login(width: u16, height: u16) -> ratatui::buffer::B
     press(&mut app, KeyCode::Down);
 
     buffer(&mut app, width, height)
+}
+
+/// The focused row: 1 bg over the whole row, the chosen value the pill, 0 `‹ ›`.
+#[test]
+fn the_focused_form_row_is_highlighted_with_its_choice_on_the_pill() {
+    let mut app = new_agent_form();
+
+    press(&mut app, KeyCode::Down);
+    let screen = buffer(&mut app, 160, 48);
+    let rows: Vec<String> = (0..screen.area.height)
+        .map(|y| (0..screen.area.width).map(|x| screen[(x, y)].symbol()).collect())
+        .collect();
+    let y = rows.iter().position(|row| row.contains("space ")).unwrap_or_default();
+    let label = rows[y].find("space").unwrap_or_default();
+    let any = rows[y].chars().position(|letter| letter == 'y').unwrap_or_default();
+
+    let cell = |x: usize| {
+        &screen[(
+            u16::try_from(x).unwrap_or_default(),
+            u16::try_from(y).unwrap_or_default(),
+        )]
+    };
+
+    assert!(!rows.iter().any(|row| row.contains('‹')), "0 chevron");
+    assert_eq!(cell(label).bg, theme::pal().surface1, "the row bg: {}", rows[y]);
+    assert_eq!(cell(any).bg, theme::pal().accent, "any space: the pill: {}", rows[y]);
 }

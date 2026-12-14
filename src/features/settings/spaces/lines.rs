@@ -1,6 +1,8 @@
 //! What the rows show beyond the file: each subscription's login, plan, state and usage, the
 //! agents of a space, its color.
 
+use std::path::Path;
+
 use crate::domain::spaces::Space;
 use crate::engine::accounts;
 use crate::engine::roster::Agent;
@@ -64,6 +66,29 @@ fn state(key: &str) -> &'static str {
         Some("claude") if crate::engine::logins::store::due(key) => "renew soon",
         Some(_) => "signed in",
     }
+}
+
+/// The subscriptions of this machine that 0 of SPACES holds: the default logins (`claude`,
+/// `codex`) with their files, then the accounts. Only for the machine's spaces dir: spaces in
+/// DIR elsewhere (a test's) get 0.
+pub(crate) fn free_subscriptions(dir: &Path, spaces: &[Space]) -> Vec<String> {
+    if dir != crate::domain::spaces::dir() {
+        return Vec::new();
+    }
+
+    let home = crate::infra::config::home();
+    let defaults = [
+        ("claude", home.join(".claude").is_dir()),
+        ("codex", home.join(".codex").join("auth.json").is_file()),
+    ];
+
+    defaults
+        .into_iter()
+        .filter(|(_, there)| *there)
+        .map(|(key, _)| key.to_string())
+        .chain(crate::domain::spaces::accounts())
+        .filter(|key| !spaces.iter().any(|space| space.subscriptions.contains(key)))
+        .collect()
 }
 
 /// The agents of space ID: the names that work there only, the count that works in any space.

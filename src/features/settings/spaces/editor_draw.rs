@@ -1,4 +1,4 @@
-//! A space's rows on the screen: the label left, the focus a `›` in accent, the last row what
+//! A space's rows on the screen: the label left, the focused row on the focus bg, the last row what
 //! came of the last change.
 
 use std::fmt::Write as _;
@@ -16,7 +16,7 @@ use crate::ui::{space_filter, theme};
 
 /// The label column: the longest label, `subscriptions`.
 const LABEL: u16 = 13;
-/// The values start here: the label, then the focus mark.
+/// The values start here: the label, then 2 blanks.
 pub(super) const VALUE: u16 = LABEL + 2;
 
 /// 1 line of the rows: its row (the label on its 1st line), its value, its stop (None: a header),
@@ -71,13 +71,15 @@ impl Editor {
             width: row.width.saturating_sub(VALUE),
             ..row
         };
-        let head = Line::from(vec![
-            Span::styled(
-                format!("{label:<width$}", width = usize::from(LABEL)),
-                if in_row { theme::accent() } else { theme::muted() },
-            ),
-            Span::styled(if focused { "› " } else { "  " }, theme::accent()),
-        ]);
+        let head = Line::from(Span::styled(
+            format!("{label:<width$}", width = usize::from(VALUE)),
+            if in_row { theme::accent_bold() } else { theme::muted() },
+        ));
+
+        // the focused line: 1 bg over the whole row (a line of 2 buttons: the focused one's pill)
+        if focused && line.split.is_none() {
+            theme::focus_row(frame.buffer_mut(), row);
+        }
 
         frame.render_widget(Paragraph::new(head), row);
 
@@ -192,15 +194,26 @@ impl Editor {
                 .map(|(item, sub)| line(sub_spans(sub, &widths), Some(base + item), None)),
         );
 
-        let adds = base + self.space.subscriptions.len();
-        let codex = active && self.focus == adds + 1;
+        let held = base + self.space.subscriptions.len();
+
+        lines.extend(self.free.iter().enumerate().map(|(item, key)| {
+            let value = vec![
+                Span::styled(format!("+ {key}"), theme::accent()),
+                Span::styled("  in 0 space · enter: add", theme::muted()),
+            ];
+
+            line(value, Some(held + item), None)
+        }));
+
+        let adds = held + self.free.len();
+        let style = |stop: usize| add_button(active && self.focus == stop);
         let value = vec![
-            Span::styled("+ Claude Code ", theme::accent()),
-            Span::styled(if codex { "› " } else { "  " }, theme::accent()),
-            Span::styled("+ Codex", theme::accent()),
+            Span::styled(" + Claude Code ", style(adds)),
+            Span::raw("  "),
+            Span::styled(" + Codex ", style(adds + 1)),
         ];
 
-        lines.push(line(value, Some(adds), Some((14, adds + 1))));
+        lines.push(line(value, Some(adds), Some((16, adds + 1))));
 
         lines
     }
@@ -280,6 +293,11 @@ fn button(focused: bool) -> Style {
     } else {
         theme::panel()
     }
+}
+
+/// A `+ sign in` button: accent text, the pill when FOCUSED.
+fn add_button(focused: bool) -> Style {
+    if focused { theme::pill() } else { theme::accent() }
 }
 
 /// TEXT, or a muted `none` with WHY (if any) when it is empty.

@@ -5,6 +5,9 @@ use super::editor::{Editor, Row};
 type Keys = &'static [(&'static str, &'static str)];
 
 const TYPING: Keys = &[("enter", "apply"), ("esc", "undo edit")];
+/// A subscription of 0 space.
+const FREE_PAGE: Keys = &[("↑↓", "row"), ("enter", "add to space"), ("esc", "rail")];
+const FREE_FORM: Keys = &[("↑↓", "row"), ("enter", "add to space"), ("esc", "cancel")];
 
 impl Editor {
     /// The keys of the focused row. FORM: esc cancels the form (on a page: back to the rail).
@@ -16,12 +19,21 @@ impl Editor {
         let stop = self.stop();
         let item = self.item_of_list(stop);
 
+        if self.free_at(stop).is_some() {
+            return free_keys(form);
+        }
+
         if form {
             form_keys(stop.row, item)
         } else {
             page_keys(stop.row, item)
         }
     }
+}
+
+/// A subscription of 0 space: enter adds it. FORM: esc cancels the form.
+fn free_keys(form: bool) -> Keys {
+    if form { FREE_FORM } else { FREE_PAGE }
 }
 
 fn page_keys(row: Row, item: bool) -> Keys {

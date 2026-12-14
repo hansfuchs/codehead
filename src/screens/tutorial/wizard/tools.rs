@@ -235,15 +235,21 @@ fn row_lines(row: &ToolRow, cur: bool) -> Vec<Line<'static>> {
 }
 
 fn option_line(cur: bool, mark: &'static str, name: &str, what: &str) -> Line<'static> {
-    Line::from(vec![
-        Span::styled(if cur { "› " } else { "  " }, theme::accent()),
+    let spans = vec![
+        Span::raw("  "),
         Span::styled(mark, if cur { theme::text() } else { theme::muted() }),
         Span::styled(
             format!("{name:<15}"),
             if cur { theme::accent_bold() } else { theme::text() },
         ),
         Span::styled(what.to_string(), theme::muted()),
-    ])
+    ];
+
+    if cur {
+        super::draw::focus_line(spans)
+    } else {
+        Line::from(spans)
+    }
 }
 
 fn detail_line(text: &str) -> Line<'static> {

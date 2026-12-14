@@ -147,6 +147,10 @@ fn draw_form_field_list_row(
     let on = form.field == i;
     let row = rows[i];
 
+    if on {
+        theme::focus_row(frame.buffer_mut(), row);
+    }
+
     frame.render_widget(Paragraph::new(Line::from(lab(name, on))), row);
 
     let indent = 10;
@@ -159,23 +163,7 @@ fn draw_form_field_list_row(
     form.areas[i] = row;
 
     match i {
-        F_MODEL if !form.is_claude() => {
-            let message = form.model_id();
-
-            let state = if on {
-                theme::bold().bg(theme::pal().surface0)
-            } else {
-                theme::bold()
-            };
-
-            let line = Line::from(vec![
-                Span::styled(if on { "▾" } else { " " }, theme::accent()),
-                Span::styled(format!(" {message} "), state),
-                Span::styled(format!("  {} models: enter", form.harness_name()), theme::muted()),
-            ]);
-
-            frame.render_widget(Paragraph::new(line), vr);
-        }
+        F_MODEL if !form.is_claude() => frame.render_widget(Paragraph::new(model_id_line(form, on)), vr),
         F_NAME | F_HARNESS => {
             frame.render_widget(Paragraph::new("").style(theme::panel()), vr);
             let input = if i == 0 { &mut form.name } else { &mut form.harness };
@@ -223,13 +211,12 @@ fn draw_form_choices(frame: &mut Frame<'_>, form: &mut Box<super::AgentForm>, i:
     };
 
     let cur = [form.model, form.effort, form.color, form.mode, form.style][i - F_MODEL];
-    let mut spans = vec![Span::styled(if on { "‹" } else { " " }, theme::accent())];
+    let mut spans = vec![Span::raw(" ")];
 
     for (j, (label, state)) in labels.into_iter().enumerate() {
         push_choice(on, cur, &mut spans, j, &label, state);
     }
 
-    spans.push(Span::styled(if on { "›" } else { "" }, theme::accent()));
     frame.render_widget(Paragraph::new(Line::from(spans)), vr);
 }
 
@@ -237,16 +224,18 @@ fn push_choice(on: bool, cur: usize, spans: &mut Vec<Span<'_>>, j: usize, label:
     spans.push(Span::styled(format!(" {label} "), choice_style(j == cur, on, style)));
 }
 
-/// A choice of a `‹ ›` row in STYLE: the CHOSEN one bold (ON: the row has the focus, on the panel
-/// bg), the others muted.
+/// A choice of a choice row in STYLE: the CHOSEN one bold (ON: the row has the focus: the pill,
+/// the row's 1 cursor), the others muted.
 pub(super) fn choice_style(chosen: bool, on: bool, style: Style) -> Style {
     if !chosen {
         return theme::muted();
     }
 
-    let style = style.add_modifier(Modifier::BOLD);
+    if on {
+        return theme::pill().add_modifier(Modifier::BOLD);
+    }
 
-    if on { style.bg(theme::pal().surface0) } else { style }
+    style.add_modifier(Modifier::BOLD)
 }
 
 fn draw_form_note(
@@ -291,10 +280,12 @@ fn draw_form_servers(
     let mr = rows[10];
 
     form.areas[F_MCP] = mr;
-    let mut spans = vec![
-        lab("mcp", on),
-        Span::styled(if on { "‹" } else { " " }, theme::accent()),
-    ];
+
+    if on {
+        theme::focus_row(frame.buffer_mut(), mr);
+    }
+
+    let mut spans = vec![lab("mcp", on), Span::raw(" ")];
 
     if form.mcp.is_empty() {
         spans.push(Span::styled(
@@ -305,7 +296,7 @@ fn draw_form_servers(
 
     for (j, (name, sel)) in form.mcp.iter().enumerate() {
         let style = match (on && j == form.mcp_cur, *sel) {
-            (true, _) => theme::bold().bg(theme::pal().surface0),
+            (true, _) => theme::pill().add_modifier(Modifier::BOLD),
             (false, true) => theme::bold(),
             _ => theme::muted(),
         };
@@ -316,10 +307,10 @@ fn draw_form_servers(
         ));
     }
 
-    spans.push(Span::styled(
-        if on { "›  space: on / off" } else { "" },
-        theme::accent(),
-    ));
+    if on && !form.mcp.is_empty() {
+        spans.push(Span::styled("  space: on / off", theme::muted()));
+    }
+
     frame.render_widget(Paragraph::new(Line::from(spans)), mr);
 }
 
@@ -333,6 +324,11 @@ fn draw_form_categories(
     let tr = rows[12];
 
     form.areas[F_SET] = tr;
+
+    if on {
+        theme::focus_row(frame.buffer_mut(), tr);
+    }
+
     let cat = form.sprite.avatar.cat;
     let mut spans = vec![lab("avatars", on), Span::raw(" ")];
 
@@ -351,17 +347,10 @@ fn push_category(
     spans: &mut Vec<Span<'_>>,
     category: crate::domain::avatar::Cat,
 ) {
-    let style = if category == cat {
-        if on {
-            theme::bold().bg(theme::pal().surface0)
-        } else {
-            theme::bold()
-        }
-    } else {
-        theme::muted()
-    };
-
-    spans.push(Span::styled(format!(" {} ", category.name()), style));
+    spans.push(Span::styled(
+        format!(" {} ", category.name()),
+        choice_style(category == cat, on, theme::bold()),
+    ));
 }
 
 fn draw_form_avatar(
@@ -420,6 +409,10 @@ fn draw_form_text(frame: &mut Frame<'_>, form: &mut Box<super::AgentForm>, rows:
         (F_PROMPT, rows[18], rows[19], "system prompt · standing instructions"),
     ] {
         let on = form.field == field;
+
+        if on {
+            theme::focus_row(frame.buffer_mut(), label_row);
+        }
 
         frame.render_widget(
             Paragraph::new(Line::styled(
@@ -525,4 +518,20 @@ fn form_rows(form: &super::AgentForm) -> Vec<Constraint> {
     ]);
 
     rows
+}
+
+/// The model row of a harness with 0 model list of its own: `▾` and the model id (ON: the pill),
+/// then how to pick 1.
+fn model_id_line(form: &super::AgentForm, on: bool) -> Line<'static> {
+    let state = if on {
+        theme::pill().add_modifier(Modifier::BOLD)
+    } else {
+        theme::bold()
+    };
+
+    Line::from(vec![
+        Span::styled("▾", theme::accent()),
+        Span::styled(format!(" {} ", form.model_id()), state),
+        Span::styled(format!("  {} models: enter", form.harness_name()), theme::muted()),
+    ])
 }

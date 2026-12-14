@@ -120,6 +120,9 @@ pub(super) struct Panel {
     rows: Vec<PRow>,
     pub(crate) at: usize,
     top: usize,
+    /// The cursor the last draw scrolled into view: the wheel scrolls away from it, only a cursor
+    /// move scrolls back to it.
+    followed: Option<usize>,
     folded: HashSet<Fold>,
     /// Picked files (space, shift+click): s / p take them.
     pub picked: BTreeSet<String>,
@@ -176,6 +179,7 @@ impl Panel {
             rows: Vec::new(),
             at: 0,
             top: 0,
+            followed: None,
             folded: HashSet::new(),
             picked: BTreeSet::new(),
             commit_picks: BTreeSet::new(),

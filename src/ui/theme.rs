@@ -12,11 +12,28 @@ use std::os::fd::AsRawFd;
 
 /// Hover: solid pal().surface1 bg on the cells of R (accent cells, like the selection pill, kept).
 pub(crate) fn hover(buf: &mut Buffer, area: Rect) {
+    solid(buf, area, pal().surface1);
+}
+
+/// The focused row R of a form: the hover's bg on the whole row, its label in accent; the 1
+/// cursor in it is the pill of its chosen value (a choice row) or the input's cursor.
+pub(crate) fn focus_row(buf: &mut Buffer, area: Rect) {
+    hover(buf, area);
+}
+
+/// The cursor row R of a list whose keys are in a pane next to it (a click opened its file
+/// there): solid pal().surface2, a step above the hover, accent cells kept.
+pub(crate) fn cursor_row_idle(buf: &mut Buffer, area: Rect) {
+    solid(buf, area, pal().surface2);
+}
+
+/// COLOR as the bg of the cells of R, accent cells kept.
+fn solid(buf: &mut Buffer, area: Rect, color: Color) {
     let clipped = area.intersection(buf.area);
 
     for y in clipped.top()..clipped.bottom() {
         for x in clipped.left()..clipped.right() {
-            hover_cell(buf, x, y);
+            solid_cell(buf, x, y, color);
         }
     }
 }
@@ -277,11 +294,11 @@ mod tests;
 
 pub(crate) use crate::domain::palette::*;
 
-fn hover_cell(buf: &mut Buffer, x: u16, y: u16) {
+fn solid_cell(buf: &mut Buffer, x: u16, y: u16, color: Color) {
     if let Some(cell) = buf.cell_mut((x, y))
         && cell.bg != pal().accent
     {
-        cell.set_bg(pal().surface1);
+        cell.set_bg(color);
     }
 }
 

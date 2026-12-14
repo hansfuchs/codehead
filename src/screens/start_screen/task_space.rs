@@ -164,7 +164,8 @@ impl App {
         self.task_space.adopt(&repo)
     }
 
-    /// ←→ pick a space, enter on `+ new space` opens its form.
+    /// ←→ pick a space, space picks the space under the cursor, enter picks it and goes on;
+    /// enter or space on `+ new space` opens its form.
     pub(super) fn space_row_key(&mut self, key: KeyEvent) {
         let last = self.task_space.spaces.len();
 
@@ -173,10 +174,20 @@ impl App {
             KeyCode::Right | KeyCode::Char('l') => self.task_space.cursor = (self.task_space.cursor + 1).min(last),
             KeyCode::Up | KeyCode::Char('k') => return self.go_field(-1),
             KeyCode::Enter | KeyCode::Char(' ') if self.task_space.cursor == last => return self.open_space_form(),
-            KeyCode::Down | KeyCode::Char('j') | KeyCode::Enter => return self.go_field(1),
+            KeyCode::Char(' ') => {}
+            KeyCode::Enter => {
+                self.pick_space_at_cursor();
+                return self.go_field(1);
+            }
+            KeyCode::Down | KeyCode::Char('j') => return self.go_field(1),
             _ => return,
         }
 
+        self.pick_space_at_cursor();
+    }
+
+    /// The space under the row's cursor is the pick (`+ new space`: 0 pick).
+    fn pick_space_at_cursor(&mut self) {
         let cursor = self.task_space.cursor;
 
         self.task_space.picked = self.task_space.spaces.get(cursor).map(|space| space.id.clone());
@@ -259,14 +270,16 @@ impl App {
         )];
 
         for (i, listed) in space.spaces.iter().enumerate() {
+            let cursor = on && space.cursor == i;
             let picked = space.picked.as_deref() == Some(listed.id.as_str());
             let color = Some(space_filter::color(&listed.color));
 
+            // the cursor: the pill, a space not picked yet too
             spans.extend(space_filter::choice_spans(
                 &listed.name,
                 color,
-                picked,
-                on && space.cursor == i,
+                picked || cursor,
+                cursor,
             ));
             spans.push(Span::raw(" "));
         }

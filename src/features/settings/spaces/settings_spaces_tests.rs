@@ -148,7 +148,8 @@ fn a_space_page_draws_its_rows_and_mutes_the_empty_ones() {
         rows.starts_with("▪ work\n\nname"),
         "the head, a blank, the rows:\n{rows}"
     );
-    assert!(rows.contains("› work"), "the name row has the focus:\n{rows}");
+    assert!(rows.contains("name           work"), "0 focus mark:\n{rows}");
+    assert!(!rows.contains('›'), "0 chevron:\n{rows}");
     assert!(!rows.contains("wall"));
 }
 
@@ -438,9 +439,18 @@ fn enter_on_new_space_gives_the_form_the_keys_its_name_row_marked_and_a_preview_
         .cloned()
         .unwrap_or_default();
 
-    assert!(
-        name.contains("name         › ops"),
-        "the focus mark on the name row: {name}"
+    let at = rows.iter().position(|row| row.contains("name")).unwrap_or_default();
+    let column = rows[at].find("name").unwrap_or_default();
+
+    assert!(name.contains("name           ops"), "0 focus mark: {name}");
+    assert_eq!(
+        buffer[(
+            u16::try_from(column).unwrap_or_default(),
+            u16::try_from(at).unwrap_or_default()
+        )]
+            .bg,
+        crate::ui::theme::pal().surface1,
+        "the name row on the focus bg"
     );
     assert!(name.contains("preview"), "the preview fits 100 columns: {name}");
 }

@@ -168,12 +168,13 @@ fn compose_shortcut(app: &mut App, key: KeyEvent) -> bool {
 }
 
 /// ← here leaves the form for the sidebar: a text field at its start, the drafts row on its 1st
-/// button, a form field with 0 own ←.
+/// button, the space row on its 1st space, a form field with 0 own ←.
 fn at_left_edge(app: &App) -> bool {
     match app.compose.field {
         Field::Prompt => app.compose.prompt.cursor() == (0, 0),
         Field::Title => app.compose.title.cursor() == (0, 0),
         Field::Drafts => app.draft_btn() == usize::from(app.draft_selection.drafts.is_empty()),
+        Field::Space => app.task_space.cursor == 0,
         Field::Devices | Field::Agents => false,
         _ => true,
     }

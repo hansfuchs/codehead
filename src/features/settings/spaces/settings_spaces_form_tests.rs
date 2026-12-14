@@ -89,3 +89,33 @@ fn a_form_for_a_folder_has_it_checked() {
 
     assert_eq!(form.editor.space.roots, [root]);
 }
+
+/// A subscription of 0 space: its own row, enter adds it, the save writes it.
+#[test]
+fn enter_on_a_subscription_of_0_space_adds_it_to_the_new_space() {
+    let (spaces, mut tab) = form_named("form-free", "spare");
+
+    if let Some(form) = tab.form.as_mut() {
+        form.editor.free = vec!["claude@spare".into()];
+    }
+
+    // name, color, + add folder, user, owners, ssh key, git identity: the free subscription
+    presses(&mut tab, KeyCode::Down, 7);
+    let help = tab.help(false).to_vec();
+    let listed = drawn(&mut tab, 110, 30).join("\n");
+
+    tab.key(press(KeyCode::Enter));
+    let added = drawn(&mut tab, 110, 30).join("\n");
+
+    // claude@spare, + Claude Code, + Codex, home, sandbox: save
+    presses(&mut tab, KeyCode::Down, 5);
+    tab.key(press(KeyCode::Enter));
+    let text = std::fs::read_to_string(spaces.join("spare.toml")).unwrap();
+
+    assert!(help.contains(&("enter", "add to space")), "{help:?}");
+    assert!(listed.contains("+ claude@spare  in 0 space"), "{listed}");
+    assert!(!listed.contains('›'), "0 chevron: {listed}");
+    assert!(!added.contains("+ claude@spare"), "{added}");
+    assert!(added.contains("claude@spare"), "the table and the preview: {added}");
+    assert!(text.contains("subscriptions = [\"claude@spare\"]"), "{text}");
+}

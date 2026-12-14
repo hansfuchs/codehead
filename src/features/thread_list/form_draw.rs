@@ -145,7 +145,7 @@ fn draw_form(state: &mut Form, frame: &mut Frame, area: Rect) {
         y,
         Line::from(vec![
             label(state.row == 1, "repo"),
-            Span::styled(format!("‹ {repo} ›"), style),
+            Span::styled(format!(" {repo} "), style),
             Span::styled("  ←→", theme::muted()),
         ]),
     );

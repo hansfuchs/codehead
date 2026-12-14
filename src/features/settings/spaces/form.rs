@@ -10,7 +10,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Wrap};
 
 use super::editor::{Editor, FORM_ROWS, Step};
-use super::lines::color;
+use super::lines::{color, free_subscriptions};
 use super::sign_in::{SignIn, account_name};
 use crate::domain::spaces::{COLORS, Space, file, load, valid_id};
 use crate::engine::accounts;
@@ -60,6 +60,8 @@ impl SpaceForm {
         };
 
         let mut editor = Editor::new(space, &FORM_ROWS, Vec::new());
+
+        editor.free = free_subscriptions(dir, &others);
 
         if let Some(folder) = folder {
             editor.add_folder(&folder.display().to_string());

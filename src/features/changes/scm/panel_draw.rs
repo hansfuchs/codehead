@@ -56,13 +56,25 @@ fn stuck(top: usize, height: usize, view: &View) -> (Vec<usize>, Vec<usize>) {
     (above, below)
 }
 
-/// The cursor row in view (labels: always in view, stuck or not).
+/// The cursor row in view (labels: always in view, stuck or not) once per cursor move: the wheel
+/// scrolls the list away from the cursor.
 fn panel_scroll(height: usize, view: &mut View) {
     let count = view.scm.rows.len();
 
     view.scm.at = view.scm.at.min(count.saturating_sub(1));
     view.scm.top = view.scm.top.min(count.saturating_sub(1));
 
+    if view.scm.followed != Some(view.scm.at) {
+        follow_cursor(height, view);
+        view.scm.followed = Some(view.scm.at);
+    }
+
+    // 0 empty room below the last row
+    view.scm.top = view.scm.top.min(count.saturating_sub(height));
+}
+
+/// The list scrolled so the cursor row shows.
+fn follow_cursor(height: usize, view: &mut View) {
     for _ in 0..4 {
         let (above, below) = stuck(view.scm.top, height, view);
         let at = view.scm.at;
@@ -85,9 +97,6 @@ fn panel_scroll(height: usize, view: &mut View) {
             break;
         }
     }
-
-    // 0 empty room below the last row
-    view.scm.top = view.scm.top.min(count.saturating_sub(height));
 }
 
 /// The panel's list in LIST.
@@ -153,7 +162,7 @@ fn draw_panel_row(
     if i == view.scm.at && view.scm.focus {
         theme::cursor_row(buf, rect);
     } else if i == view.scm.at {
-        theme::hover(buf, rect);
+        theme::cursor_row_idle(buf, rect);
     }
 
     view.scm.lines.push((y, i, stuck));

@@ -180,6 +180,37 @@ fn new_space_cancel_returns_with_0_change() {
     assert!(app.compose.field == Field::Space);
 }
 
+/// The wide form (sidebar shown): ← on work picks personal, the sidebar takes the keys only from
+/// the 1st space; space picks the space under the cursor.
+#[test]
+fn left_on_the_space_row_picks_the_space_before_then_enters_the_sidebar() {
+    let (mut app, _) = app_with_spaces("left", None);
+
+    dump(&mut app, 160, 50);
+    app.compose.field = Field::Space;
+    key(&mut app, KeyCode::Right, KeyModifiers::NONE);
+    let work = app.task_space.picked.clone();
+
+    key(&mut app, KeyCode::Left, KeyModifiers::NONE);
+    let personal = app.task_space.picked.clone();
+    let stayed = app.compose.field == Field::Space;
+
+    app.task_space.picked = None;
+    key(&mut app, KeyCode::Char(' '), KeyModifiers::NONE);
+    let spaced = app.task_space.picked.clone();
+    let row = dump(&mut app, 160, 50);
+
+    key(&mut app, KeyCode::Left, KeyModifiers::NONE);
+
+    assert!(app.compose.sidebar.shown());
+    assert_eq!(work.as_deref(), Some("work"));
+    assert_eq!(personal.as_deref(), Some("personal"));
+    assert!(stayed);
+    assert_eq!(spaced.as_deref(), Some("personal"));
+    assert!(row.contains("▪ personal"), "{row}");
+    assert!(app.compose.field == Field::Agents);
+}
+
 #[test]
 fn agent_picks_hide_the_agents_the_space_cannot_reach() {
     let (mut app, _) = app_with_spaces("reach", None);

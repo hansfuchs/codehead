@@ -102,10 +102,10 @@ impl AgentForm {
         }
     }
 
-    /// The space row: work · personal · any space as the form's other `‹ ›` rows, each `▪` in its
-    /// space's color.
+    /// The space row: work · personal · any space as the form's other choice rows, each `▪` in its
+    /// space's color (on the pill: the pill's text color).
     pub(super) fn space_line(&self, on: bool) -> Line<'static> {
-        let mut spans = vec![Span::styled(if on { "‹" } else { " " }, theme::accent())];
+        let mut spans = vec![Span::raw(" ")];
         let choices = self
             .spaces
             .iter()
@@ -113,16 +113,16 @@ impl AgentForm {
             .chain(std::iter::once((None, "any space".to_string(), None)));
 
         for (id, label, color) in choices {
-            let style = choice_style(id == self.space, on, theme::text());
+            let chosen = id == self.space;
+            let style = choice_style(chosen, on, theme::text());
 
-            let mark = color.map(|color| space_filter::mark_style(style, space_filter::color(color), false));
+            let mark = color.map(|color| space_filter::mark_style(style, space_filter::color(color), chosen && on));
 
             spans.push(Span::styled(" ", style));
             spans.extend(mark.map(|mark| Span::styled("▪ ", mark)));
             spans.push(Span::styled(format!("{label} "), style));
         }
 
-        spans.push(Span::styled(if on { "›" } else { "" }, theme::accent()));
         Line::from(spans)
     }
 
@@ -134,7 +134,7 @@ impl AgentForm {
         let provider = crate::engine::accounts::provider(&self.harness_name()).unwrap_or_default();
         let labels = std::iter::once("first of space".to_string())
             .chain(accounts.iter().map(|account| format!("{provider}@{account}")));
-        let mut spans = vec![Span::styled(if on { "‹" } else { " " }, theme::accent())];
+        let mut spans = vec![Span::raw(" ")];
 
         for (i, label) in labels.enumerate() {
             spans.push(Span::styled(
@@ -142,8 +142,6 @@ impl AgentForm {
                 choice_style(i == chosen, on, theme::text()),
             ));
         }
-
-        spans.push(Span::styled(if on { "›" } else { "" }, theme::accent()));
 
         Line::from(spans)
     }

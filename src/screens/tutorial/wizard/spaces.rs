@@ -132,10 +132,16 @@ pub(super) fn draw_spaces(wizard: &Wizard, lines: &mut Vec<Line<'static>>) {
     for (i, text) in state.choices().into_iter().enumerate() {
         let picked = i == state.choice;
 
-        lines.push(Line::from(vec![
-            Span::styled(if picked { "  › " } else { "    " }, theme::accent()),
+        let spans = vec![
+            Span::raw("    "),
             Span::styled(text, if picked { theme::accent_bold() } else { theme::text() }),
-        ]));
+        ];
+
+        lines.push(if picked {
+            super::draw::focus_line(spans)
+        } else {
+            Line::from(spans)
+        });
     }
 
     // under the blank row: right under the choices `found:` reads as a 3rd choice

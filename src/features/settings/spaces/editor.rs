@@ -98,6 +98,8 @@ pub(super) struct Editor {
     pub(super) note: Note,
     /// The subscriptions as the page shows them: login, plan, state, usage.
     pub(super) subs: Vec<SubLine>,
+    /// The subscriptions of this machine in 0 space: enter adds 1 to this space.
+    pub(super) free: Vec<String>,
     /// The agents row: names that work in this space only, the count that works in any.
     pub(super) agents: (Vec<String>, usize),
     /// The sandbox row's value.
@@ -118,6 +120,7 @@ impl Editor {
 
         Self {
             subs,
+            free: Vec::new(),
             space,
             rows,
             focus: 0,
@@ -142,7 +145,7 @@ impl Editor {
     pub(super) fn items(&self, row: Row) -> usize {
         match row {
             Row::Folders => self.space.roots.len() + 1,
-            Row::Subscriptions => self.space.subscriptions.len() + 2,
+            Row::Subscriptions => self.space.subscriptions.len() + self.free.len() + 2,
             _ => 1,
         }
     }

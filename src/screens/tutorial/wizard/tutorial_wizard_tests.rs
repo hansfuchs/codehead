@@ -215,11 +215,7 @@ fn the_spaces_screen_writes_the_shipped_spaces_with_their_accounts() {
     wizard.spaces_state = spaces::SpacesState::in_dir(dir.clone(), vec!["codex@work".into(), "claude@other".into()]);
     wizard.go(at(Screen::Spaces));
 
-    assert!(
-        text(&wizard).contains("› 2 spaces: personal · work"),
-        "{}",
-        text(&wizard)
-    );
+    assert!(text(&wizard).contains("2 spaces: personal · work"), "{}", text(&wizard));
     assert!(
         text(&wizard).contains("    found: 0 logins · sign in at settings › spaces"),
         "{}",
@@ -261,7 +257,7 @@ fn skip_on_the_spaces_screen_removes_only_the_untouched_shipped_files() {
     wizard.go(at(Screen::Spaces));
     wizard.key(key(KeyCode::Down));
 
-    assert!(text(&wizard).contains("› skip: 0 spaces, every agent reaches every repo"));
+    assert!(text(&wizard).contains("    skip: 0 spaces, every agent reaches every repo"));
 
     wizard.key(key(KeyCode::Enter));
 
@@ -437,7 +433,19 @@ fn the_spaces_screen_shows_found_logins_under_the_blank_row_not_in_the_choice() 
 
     let skip = rows.iter().position(|row| row.starts_with("skip:")).unwrap();
 
-    assert!(rows.contains(&"› 2 spaces: personal · work".to_string()), "{rows:#?}");
+    let picked = rows
+        .iter()
+        .position(|row| row.starts_with("2 spaces"))
+        .unwrap_or_default();
+    let bg = |row: usize| buffer[(buffer.area.width / 2, u16::try_from(row).unwrap_or_default())].bg;
+
+    assert!(rows.contains(&"2 spaces: personal · work".to_string()), "{rows:#?}");
+    assert_eq!(
+        bg(picked),
+        crate::ui::theme::pal().surface1,
+        "the picked choice: 1 row bg, 0 chevron"
+    );
+    assert_ne!(bg(skip), crate::ui::theme::pal().surface1);
     assert_eq!(rows[skip + 1], "", "{rows:#?}");
     assert_eq!(rows[skip + 2], "found: claude a@example.com → work", "{rows:#?}");
 }
