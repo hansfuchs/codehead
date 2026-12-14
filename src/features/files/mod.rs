@@ -212,6 +212,11 @@ impl View {
         self.files.len()
     }
 
+    /// Where the last draw put the list (its filter row above not incl.).
+    pub(crate) fn list_area(&self) -> Rect {
+        self.list
+    }
+
     /// E's name in the list: an attachment's marker + file name (its paste dir says 0), else
     /// its path as shown.
     fn label(&self, entry: &Entry) -> String {

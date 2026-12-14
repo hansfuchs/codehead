@@ -50,6 +50,10 @@ impl App {
             return;
         }
 
+        if down {
+            self.compose_files_release(at);
+        }
+
         if self.threads_sidebar_mouse(event, at) {
             return;
         }
@@ -64,7 +68,7 @@ impl App {
             return;
         }
 
-        if down && self.compose_side_click(at) {
+        if self.compose_side_mouse(event, at) {
             return;
         }
 

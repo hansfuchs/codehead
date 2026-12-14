@@ -1,18 +1,24 @@
 use super::{Duration, Frame, Line, Paragraph, Rect, Row, Sec, Source, Span, Style, SystemTime, View, theme};
 use std::path::Path;
 
+/// Columns a preview right of the list needs; fewer: the preview below the list.
+const MIN_PREVIEW_WIDTH: u16 = 40;
+/// Rows the list and the preview below it need; fewer: the list only (a sliver of preview).
+const MIN_STACKED_HEIGHT: u16 = 20;
+
 impl View {
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect) {
         draw_view(self, frame, area);
 
         // the list column on the section bg, as the chat view's sidebar
         if !self.files.is_empty() {
-            let (list_width, ..) = file_layout(area, frame.area().width);
+            let (list_width, _, list, _) = file_layout(area, frame.area().width);
 
             theme::fill(
                 frame.buffer_mut(),
                 Rect {
                     width: list_width,
+                    height: list.bottom() - area.y,
                     ..area
                 },
                 theme::section(),
@@ -279,6 +285,24 @@ fn draw_rows_and_preview(view: &mut View, frame: &mut Frame<'_>, file_rows_layou
 fn file_layout(area: Rect, screen: u16) -> (u16, Rect, Rect, Rect) {
     // the width of the threads sidebar left of the view
     let lw = crate::ui::sidebar::width(screen).min(area.width);
+
+    // too narrow for a preview right of the list (a side pane): the preview below the list
+    if area.width < lw + 1 + MIN_PREVIEW_WIDTH && area.height >= MIN_STACKED_HEIGHT {
+        let half = area.height / 2;
+        let fr = Rect { height: 1, ..area };
+        let list = Rect {
+            y: area.y + 2,
+            height: half - 2,
+            ..area
+        };
+        let preview = Rect {
+            y: area.y + half + 1,
+            height: area.height - half - 1,
+            ..area
+        };
+
+        return (area.width, fr, list, preview);
+    }
 
     // the filter row on top of the list, a blank row below it
     let fr = Rect {

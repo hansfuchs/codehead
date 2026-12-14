@@ -60,7 +60,18 @@ impl App {
         view.poll();
         view.draw(frame, area);
 
-        if !focused {
+        // idle: the list dims (0 keys on it), a clicked file's preview stays readable
+        let list = view.list_area();
+
+        if !focused && view.count() > 0 {
+            let rows = Rect {
+                y: area.y,
+                height: list.bottom().saturating_sub(area.y),
+                ..list
+            };
+
+            crate::ui::theme::dim(frame.buffer_mut(), rows);
+        } else if !focused {
             crate::ui::theme::dim(frame.buffer_mut(), area);
         }
     }
@@ -108,6 +119,17 @@ impl App {
         true
     }
 
+    /// A click outside the open files tab (the prompt, a sidebar, a tab): the files give the keys
+    /// back, the clicked element takes them. The files button: its own toggle.
+    pub(super) fn compose_files_release(&mut self, at: Position) {
+        let regions = &self.preview.regions;
+        if !self.compose_files_open() || regions.attachments_area.contains(at) || regions.files_button.contains(at) {
+            return;
+        }
+
+        self.compose.side_files = self.compose.attachments.take();
+    }
+
     /// A mouse event over the open files tab. True: it took it.
     pub(super) fn compose_files_mouse(&mut self, event: MouseEvent, at: Position) -> bool {
         if !self.compose_files_open() || self.overlays.modal.is_some() {
@@ -133,14 +155,25 @@ impl App {
         true
     }
 
-    /// A click on the wide screen's idle files pane: the files take the keys. True: it took it.
-    pub(super) fn compose_side_click(&mut self, at: Position) -> bool {
+    /// The mouse over the wide screen's idle files pane: a click on a file previews it, the
+    /// wheel scrolls; the keys stay on the task. A click on the filter: the files take the keys
+    /// (typing). True: it took the event.
+    pub(super) fn compose_side_mouse(&mut self, event: MouseEvent, at: Position) -> bool {
         let pane = self.preview.regions.attachments_area;
         if self.compose.screen != Screen::Compose || self.compose.attachments.is_some() || !pane.contains(at) {
             return false;
         }
 
-        self.open_compose_files();
+        let Some(view) = self.compose.side_files.as_mut() else {
+            return false;
+        };
+
+        view.mouse(event);
+
+        if view.typing() {
+            self.open_compose_files();
+        }
+
         true
     }
 }
