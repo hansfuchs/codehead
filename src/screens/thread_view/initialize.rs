@@ -1,6 +1,6 @@
 use super::{
-    AgentState, CheckoutState, CostBox, Exit, IdeState, Instant, LayoutState, MergeState, MiniChatState, Msg,
-    PaneState, Path, PromptState, SelectionState, ShellState, StreamState, UrlState, View, chat, store,
+    AgentState, CheckoutState, CostBox, Exit, IdeState, Instant, LayoutState, MergeState, Msg, PaneState, Path,
+    PromptState, SelectionState, ShellState, StreamState, UrlState, View, chat, store,
 };
 impl View {
     pub(super) fn new(id: &str, cwd: &Path, title: &str, tx: crate::infra::bus::Tx<Msg>) -> Self {
@@ -73,7 +73,6 @@ impl View {
             ide: IdeState::new(),
             merge_state: MergeState::new(id),
             urls_state: UrlState::new(),
-            mini_chat_state: MiniChatState::new(),
             checks_pane: super::checks_pane::ChecksPane::default(),
             sidebar: super::sidebar::Sidebar::default(),
         }

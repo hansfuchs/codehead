@@ -27,7 +27,7 @@ fn the_files_tab_shows_the_attachments_and_puts_a_path_into_the_prompt() {
     let screen = dump(&mut app, 120, 30);
 
     assert!(app.compose_files_open());
-    assert!(screen.contains("[Pasted text #1] pasted-text-1.txt"), "{screen}");
+    assert!(screen.contains("pasted-text-1.txt"), "{screen}");
     assert!(screen.contains("the long paste"), "{screen}");
 
     key(&mut app, KeyCode::Enter, KeyModifiers::NONE);

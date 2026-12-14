@@ -1,4 +1,4 @@
-use super::{INPUT_ROWS, MIN_HEADER_SCREEN, MIN_INPUT_ROWS, Pane, Rect, View, header_rows, input_width};
+use super::{INPUT_ROWS, MIN_INPUT_ROWS, Pane, Rect, View, input_width};
 
 pub(super) struct PromptLayout {
     pub(super) area: Rect,
@@ -8,7 +8,6 @@ pub(super) struct PromptLayout {
     pub(super) bubble: Rect,
     /// The checks pane right of the bubble (0 width: off).
     pub(super) checks: Rect,
-    pub(super) header: Rect,
     pub(super) title: Rect,
 }
 
@@ -43,15 +42,8 @@ impl PromptLayout {
             ..area
         };
         let checks = checks_rect(bubble, side);
-        let header_height = Self::header_height(view, area);
-        let header = Rect {
-            // 1 empty row (the header's last) above the prompt box
-            y: bubble_top.saturating_sub(header_height),
-            height: header_height,
-            ..area
-        };
         let title = Rect {
-            y: if header_height > 0 { header.y } else { bubble_top }.saturating_sub(1),
+            y: bubble_top.saturating_sub(1),
             height: 1,
             ..area
         };
@@ -63,24 +55,7 @@ impl PromptLayout {
             input,
             bubble,
             checks,
-            header,
             title,
-        }
-    }
-
-    fn header_height(view: &View, area: Rect) -> u16 {
-        if area.height >= MIN_HEADER_SCREEN
-            && !view.sidebar.shown()
-            && !view.agents.members.is_empty()
-            && (view.panes.pane == Pane::Chat || view.layout.wide_split)
-        {
-            let compact = header_rows(view.member_harnesses(), view.agents.members.len()) + 1;
-
-            // the expanded tokens box: the header grows for it, the stream gives the rows
-            view.expanded_header_rows(area)
-                .map_or(compact, |rows| rows.max(compact))
-        } else {
-            0
         }
     }
 }

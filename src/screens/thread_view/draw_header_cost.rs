@@ -1,7 +1,4 @@
-use super::{
-    Card, Duration, EXPANDED_WIDTH, Frame, Instant, Line, MAX_COST_BOX, MIN_COST_BOX, MIN_COST_WIDTH, Msg, Pane,
-    Paragraph, Rect, SQUEEZED_COST_BOX, Span, View, cards_w, theme,
-};
+use super::{Duration, Frame, Instant, Line, Msg, Pane, Paragraph, Rect, Span, View, theme};
 
 impl View {
     pub(super) fn draw_prompt_status(&mut self, frame: &mut Frame, title: Rect) {
@@ -30,64 +27,6 @@ impl View {
             },
         );
     }
-    pub(super) fn draw_header_cost(&mut self, frame: &mut Frame, header: Rect) {
-        // header: agents box + tokens box (the cost pane inside)
-        let show_cost = header.height > 0 && header.width >= MIN_COST_WIDTH;
-
-        let cost = if show_cost {
-            let width = self.cost_box_width(header.width);
-
-            Rect {
-                x: header.right() - width + 2,
-                y: header.y + 1,
-                width: width.saturating_sub(4),
-                height: header.height.saturating_sub(2),
-            }
-        } else {
-            Rect { width: 0, ..header }
-        };
-
-        self.draw_header(frame, header, cost);
-
-        if show_cost {
-            draw_cost(self, frame, cost);
-        } else {
-            // 0 box: 0 click target (the chat takes the clicks)
-            self.cost_box.rect = Rect::default();
-        }
-    }
-
-    /// Columns of the header's tokens box (borders incl.) in a header of HEADER columns: what the
-    /// cards leave; expanded: room for the agents table, the 1st card stays.
-    fn cost_box_width(&self, header: u16) -> u16 {
-        let cards: Vec<Card> = self.agents.order.iter().map(|name| self.card(name)).collect();
-        let (all, first) = (cards_w(&cards), cards_w(&cards[..cards.len().min(1)]));
-        let room = (header + 1).saturating_sub(all);
-        let beside_first = (header + 1).saturating_sub(first);
-
-        let wanted = if self.cost_box.expanded {
-            EXPANDED_WIDTH
-        } else {
-            MIN_COST_BOX
-        };
-
-        let min = wanted.min(beside_first).max(SQUEEZED_COST_BOX);
-
-        room.clamp(min, MAX_COST_BOX.max(min)).min(header)
-    }
-
-    /// Rows of the header with the expanded tokens box (borders incl.) in AREA, max. half of
-    /// its rows. Compact, or 0 box in the header: none.
-    pub(super) fn expanded_header_rows(&self, area: Rect) -> Option<u16> {
-        if area.width < MIN_COST_WIDTH {
-            return None;
-        }
-
-        let inner = self.cost_box_width(area.width).saturating_sub(4);
-
-        Some((self.expanded_cost_rows(inner)? + 2).min(area.height / 2))
-    }
-
     /// Rows the expanded tokens box wants at WIDTH columns. Compact: none.
     pub(super) fn expanded_cost_rows(&self, width: u16) -> Option<u16> {
         if !self.cost_box.expanded {

@@ -1,6 +1,6 @@
-//! Thread view (hell's layout): the stream on top (every message, tool run and open question of
-//! the thread, from its event log), the title row, the header (agents box + tokens box in 1
-//! frame), the input bubble (its top border the header's bottom line), the hint row, the footer.
+//! Thread view (hell's layout): the sidebar left on every tab (threads, agents, tokens), right
+//! of it the view bar, the stream (every message, tool run and open question of the thread, from
+//! its event log), the title row, the input bubble, the hint row, the footer.
 //! Messages go to the thread's host (`engine::client`); the host starts on the first one.
 
 pub(crate) mod workspot;
@@ -38,7 +38,6 @@ mod initialize;
 mod issue;
 mod layout_state;
 mod merge_state;
-mod mini_chat_state;
 mod panes_state;
 mod prompt_state;
 mod selection_state;
@@ -53,7 +52,6 @@ use cost_box_state::CostBox;
 use ide_state::IdeState;
 use layout_state::LayoutState;
 use merge_state::MergeState;
-use mini_chat_state::MiniChatState;
 use panes_state::PaneState;
 use prompt_state::PromptState;
 use selection_state::SelectionState;
@@ -129,7 +127,7 @@ use crate::ui::textarea::{Outcome, TextArea};
 use crate::ui::theme;
 
 use crate::infra::paths::tilde;
-use header_labels::{cards_w, effort_label, header_rows, hint_keys, input_width, title_case};
+use header_labels::{effort_label, header_rows, hint_keys, input_width, title_case};
 use outside::{open_url, run_outside, suspended};
 #[cfg(test)]
 pub(crate) use runtime::open_1st_frame;
@@ -193,8 +191,8 @@ impl Pane {
 /// changes left at full height, the agents, the stream and the prompt right. Narrower (a window
 /// that shrinks when the editor opens next to it): the chat alone.
 const SPLIT_MIN: u16 = 160;
-/// The chat view from this many columns and rows: the sidebar (threads, agents, tokens) left of
-/// the chat, 0 header above the prompt. Smaller: the header, the chat at full width.
+/// From this many columns and rows: the sidebar (threads, agents, tokens) left of every tab.
+/// Smaller: 0 sidebar, 0 agents, the view at full width.
 const SIDEBAR_MIN: u16 = 130;
 const SIDEBAR_MIN_ROWS: u16 = 30;
 /// 2 Esc presses within this time: back to the start screen. A single Esc interrupts once this time ends without a 2nd one.
@@ -207,19 +205,9 @@ const MIN_INPUT_ROWS: u16 = 5;
 /// changes, merge and files views get the rows. The empty prompt: 1 text row (with the checks
 /// box next to it: 3 rows), the chat under the changes: folded.
 const SHORT_ROWS: u16 = 60;
-/// Below this width: 0 tokens box (the agents box takes the header row).
-const MIN_COST_WIDTH: u16 = 70;
-/// Narrowest / widest tokens box (borders incl.); squeezed: a thin screen with 1 card.
-const MIN_COST_BOX: u16 = 48;
-const MAX_COST_BOX: u16 = 66;
-const SQUEEZED_COST_BOX: u16 = 30;
-/// The expanded tokens box (borders incl.) at least: room for the agents table.
-const EXPANDED_WIDTH: u16 = 66;
 /// Header: the sprite rows + its top border at least, max. this many rows.
 const HEADER_H: u16 = crate::ui::sprites::HEIGHT as u16 + 1;
 const MAX_HEADER_H: u16 = 12;
-/// Below this height: 0 header.
-const MIN_HEADER_SCREEN: u16 = 24;
 /// Handoff to a replacing agent: the replaced agent's last messages, max. this many chars.
 const HANDOFF_CHARS: usize = 12_000;
 const WAVE: [&str; 4] = ["░▒▓", "▒▓▒", "▓▒░", "▒░▒"];
@@ -262,7 +250,7 @@ enum Msg {
     Shipped(Result<crate::domain::ship::Prepared, String>),
 }
 
-/// tab: the agents box above the prompt has the keys. AT: the highlighted agent (index in
+/// tab: the agents of the sidebar have the keys. AT: the highlighted agent (index in
 /// the box order), CUR: its menu row (flow, remove, replace with), ARMED: remove asks a 2nd enter,
 /// REPLACE: the agents to replace it with (cursor, 1st row in view).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -285,7 +273,7 @@ enum Region {
     Repos,
     /// The picker of an open question.
     Ask,
-    /// The agents box above the prompt.
+    /// The agents of the sidebar.
     Agents,
     /// The thread list of the sidebar.
     Threads,
@@ -411,17 +399,15 @@ struct View {
     ide: IdeState,
     merge_state: MergeState,
     urls_state: UrlState,
-    mini_chat_state: MiniChatState,
     checks_pane: checks_pane::ChecksPane,
     sidebar: sidebar::Sidebar,
 }
 
-/// Header card: sprite, color, the lines right of the sprite, width.
+/// Sidebar card of an agent: sprite, color, the lines right of the sprite.
 struct Card {
     sprite: crate::domain::sprites::Sprite,
     color: Color,
     side: Vec<Vec<Span<'static>>>,
-    width: u16,
 }
 
 /// What a hook of `run_with` sees each loop: the open pane, the menu open, an IDE open asked
@@ -497,9 +483,6 @@ mod chat_search_tests;
 #[cfg(test)]
 #[path = "thread_view_agents_box_tests.rs"]
 mod agents_box_tests;
-#[cfg(test)]
-#[path = "thread_view_narrow_cards_tests.rs"]
-mod narrow_cards_tests;
 
 #[cfg(test)]
 #[path = "thread_view_git_push_tests.rs"]
@@ -533,6 +516,9 @@ mod key_budget_tests;
 #[path = "thread_view_access_tests.rs"]
 mod access_tests;
 
+#[cfg(test)]
+#[path = "thread_view_sidebar_tabs_tests.rs"]
+mod sidebar_tabs_tests;
 #[cfg(test)]
 #[path = "thread_view_sidebar_tests.rs"]
 mod sidebar_tests;

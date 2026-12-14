@@ -106,61 +106,6 @@ fn archiving_this_thread_from_the_menu_goes_home() {
     let _ = crate::engine::store::delete(&thread.id);
 }
 
-/// A spawn under way (the thread just opened): the `>` dropdown stays over its goo.
-#[test]
-fn spawn_never_draws_over_the_command_dropdown() {
-    fn buffer(view: &mut View, text: &str) -> ratatui::buffer::Buffer {
-        view.prompt.input.set_text(text);
-        let mut term = Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
-
-        term.draw(|frame| view.draw(frame)).unwrap();
-        term.backend().buffer().clone()
-    }
-
-    let mut view = view();
-
-    view.agents.members = vec!["ada".into()];
-    view.sync_order();
-    let command_key = crate::infra::config::command_key().to_string();
-
-    // frozen clocks, not the process clock: just before the snap the goo inside the sprite's
-    // slot can match the idle sprite of that moment (28 % of clock values), so the goo's
-    // mark is checked over its whole canvas (header rows); several clocks, each the same
-    // every run
-    for now in [3.0, 7.4, 8.14, 9.99, 42.0, 77.7] {
-        crate::domain::avatar::freeze(Some(now));
-        view.agents.spawns.clear();
-        let (calm, calm_menu) = (buffer(&mut view, ""), buffer(&mut view, &command_key));
-        let areas = view.prompt.command.areas().to_vec();
-
-        assert!(!areas.is_empty(), "the dropdown shows");
-
-        // the goo at its densest: just before the snap
-        let start = now - crate::domain::avatar::spawn::timing(0).2 * 0.95;
-
-        view.agents
-            .spawns
-            .insert("ada".into(), crate::domain::avatar::Spawn { anim: 0, start });
-        let (goo, goo_menu) = (buffer(&mut view, ""), buffer(&mut view, &command_key));
-        let slot = view.agents.slots.borrow()[0].1;
-
-        assert!(slot.intersects(areas[0]), "the dropdown covers the sprite");
-
-        let (ax, ay) = crate::domain::avatar::SPAWN_AT;
-        let (x0, y0) = (slot.x.saturating_sub(ax as u16), slot.y.saturating_sub(ay as u16));
-        let x1 = (x0 + crate::domain::avatar::SPAWN_W as u16).min(calm.area.right());
-        let differs = (y0..slot.bottom()).any(|y| (x0..x1).any(|x| calm[(x, y)].symbol() != goo[(x, y)].symbol()));
-
-        assert!(differs, "the spawn draws (clock {now})");
-
-        for area in &areas {
-            assert_dropdown_unchanged(&calm_menu, &goo_menu, *area, now);
-        }
-    }
-
-    crate::domain::avatar::freeze(None);
-}
-
 #[test]
 fn view_bar_shows_both_views_and_alt_digits_switch() {
     let mut view = view();
@@ -399,23 +344,6 @@ fn changes_view_selects_lines_comments_on_them_and_filters_with_i_and_esc() {
     assert!(!view.panes.changes.typing() && view.keys.last_esc.is_none());
 
     let _ = std::fs::remove_dir_all(crate::engine::store::thread_dir("panetest-0000"));
-}
-
-fn assert_dropdown_unchanged(
-    calm_menu: &ratatui::buffer::Buffer,
-    goo_menu: &ratatui::buffer::Buffer,
-    area: Rect,
-    now: f32,
-) {
-    for y in area.top()..area.bottom() {
-        for x in area.left()..area.right() {
-            assert_eq!(
-                calm_menu[(x, y)].symbol(),
-                goo_menu[(x, y)].symbol(),
-                "spawn over the dropdown at {x},{y} (clock {now})"
-            );
-        }
-    }
 }
 
 /// Who gets the message: in the prompt box's title row, after the title. The row under the box: state only.

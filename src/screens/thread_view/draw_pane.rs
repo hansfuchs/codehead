@@ -1,4 +1,4 @@
-use super::{Frame, Pane, Paragraph, Rect, Span, View, theme};
+use super::{Frame, Pane, Rect, View};
 
 impl View {
     pub(super) fn draw_pane(&mut self, frame: &mut Frame, area: Rect, changes_left: Option<Rect>) {
@@ -19,10 +19,10 @@ impl View {
             self.draw_stream(frame, area);
             left
         } else {
+            // narrow: the prompt under the changes, 0 chat rows
+            self.layout.stream_rect = Rect::default();
             area
         };
-
-        let area = self.draw_mini_chat(frame, area);
 
         self.layout.view_rect = area;
         self.draw_changes_with_repo_tabs(frame, area);
@@ -41,16 +41,6 @@ impl View {
 
             self.send_prompt(&log);
             self.toast(format!("CI log sent to {to}"));
-        }
-    }
-    pub(super) fn draw_mini_chat(&mut self, frame: &mut Frame, area: Rect) -> Rect {
-        // narrow (0 split): the chat above the prompt, under the changes (its title row folds it)
-        self.mini_chat_state.mini_rect = Rect::default();
-
-        if self.layout.stream_rect == area && area.height >= 16 {
-            draw_mini_chat_rows(self, frame, area)
-        } else {
-            area
         }
     }
 
@@ -134,53 +124,6 @@ fn draw_merge_pane(view: &mut View, frame: &mut Frame<'_>, area: Rect, left: Opt
 
     if let Some(note) = view.merge_state.merge.detail.note.take() {
         view.toast(note);
-    }
-}
-
-fn draw_mini_chat_rows(view: &mut View, frame: &mut Frame<'_>, area: Rect) -> Rect {
-    let open = view.mini_chat_state.open(view.layout.short());
-
-    let rows = if open { (area.height / 3).clamp(4, 14) } else { 0 };
-
-    let title = Rect {
-        y: area.bottom() - rows - 1,
-        height: 1,
-        ..area
-    };
-    let chat = Rect {
-        y: title.bottom(),
-        height: rows,
-        ..area
-    };
-
-    let label = if open {
-        "▾ chat · t: fold "
-    } else {
-        "▸ chat · t: open "
-    };
-
-    let busy = if view.thread.busy.is_empty() {
-        String::new()
-    } else {
-        format!("· {} at work ", view.thread.busy.len())
-    };
-
-    // 0 rule: the title's solid band sets the chat apart from the view above it
-    frame.render_widget(
-        Paragraph::new(Span::styled(format!(" {label}{busy}"), theme::muted())),
-        title,
-    );
-    theme::fill(frame.buffer_mut(), title, theme::section());
-    view.mini_chat_state.mini_rect = title;
-    view.layout.stream_rect = chat;
-
-    if rows > 0 {
-        view.draw_stream(frame, chat);
-    }
-
-    Rect {
-        height: title.y - area.y,
-        ..area
     }
 }
 

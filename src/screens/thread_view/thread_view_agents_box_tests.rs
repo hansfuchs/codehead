@@ -25,14 +25,20 @@ fn key(view: &mut View, code: KeyCode, modifiers: KeyModifiers) {
     view.key(KeyEvent::new(code, modifiers));
 }
 
+/// Shift+tab from the prompt: the agents of the sidebar (drawn 1st: the sidebar is on screen).
+fn to_agents(view: &mut View) {
+    screen(view);
+    key(view, KeyCode::BackTab, KeyModifiers::NONE);
+}
+
 fn screen(view: &mut View) -> String {
-    let mut term = Terminal::new(TestBackend::new(110, 34)).unwrap();
+    let mut term = Terminal::new(TestBackend::new(140, 40)).unwrap();
 
     term.draw(|frame| view.draw(frame)).unwrap();
     let buf = term.backend().buffer().clone();
 
-    (0..34)
-        .map(|y| (0..110).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
+    (0..40)
+        .map(|y| (0..140).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -44,7 +50,7 @@ fn tab_highlights_an_agent_and_its_menu_opens_above_it() {
     let mut view = view("agentsbox-0000");
 
     view.prompt.input.set_text("draft");
-    key(&mut view, KeyCode::Tab, KeyModifiers::NONE);
+    to_agents(&mut view);
 
     assert_eq!(
         view.agents.agents_focus.as_ref().map(|focus| focus.at),
@@ -91,7 +97,7 @@ fn flow_opens_that_agents_flow_picker_and_sets_it_for_that_agent() {
 
     let mut view = view("agentsbox-0001");
 
-    key(&mut view, KeyCode::Tab, KeyModifiers::NONE);
+    to_agents(&mut view);
     key(&mut view, KeyCode::Right, KeyModifiers::NONE);
     key(&mut view, KeyCode::Enter, KeyModifiers::NONE);
 
@@ -128,7 +134,7 @@ fn remove_asks_a_2nd_enter_and_replace_picks_an_agent_off_the_thread() {
 
     let mut view = view("agentsbox-0002");
 
-    key(&mut view, KeyCode::Tab, KeyModifiers::NONE);
+    to_agents(&mut view);
     key(&mut view, KeyCode::Right, KeyModifiers::NONE);
     key(&mut view, KeyCode::Char('2'), KeyModifiers::NONE);
 
@@ -148,7 +154,7 @@ fn remove_asks_a_2nd_enter_and_replace_picks_an_agent_off_the_thread() {
     assert!(view.agents.agents_focus.is_none());
 
     // replace with: the agents 0 on the thread (nova)
-    key(&mut view, KeyCode::Tab, KeyModifiers::NONE);
+    to_agents(&mut view);
     key(&mut view, KeyCode::Char('3'), KeyModifiers::NONE);
     let text = screen(&mut view);
 
@@ -178,7 +184,7 @@ fn double_d_removes_the_agent_under_the_cursor() {
 
     let mut view = view("agentsbox-0006");
 
-    key(&mut view, KeyCode::Tab, KeyModifiers::NONE);
+    to_agents(&mut view);
     key(&mut view, KeyCode::Right, KeyModifiers::NONE);
     key(&mut view, KeyCode::Char('d'), KeyModifiers::NONE);
 
@@ -392,44 +398,6 @@ fn a_click_on_the_row_of_a_closed_flow_box_keeps_it_closed() {
 }
 
 #[test]
-fn a_click_expands_the_tokens_box_in_the_header_and_esc_closes_it() {
-    crate::engine::flows::fixtures::install();
-
-    let mut view = view("agentsbox-0006");
-
-    view.cost_box.snap = Some(crate::features::cost::Snap::default());
-    screen(&mut view);
-    let box_rect = view.cost_box.rect;
-
-    // ctrl+o: 0 key of its own (ctrl+. → c, a click)
-    key(&mut view, KeyCode::Char('o'), KeyModifiers::CONTROL);
-
-    assert!(!view.cost_box.expanded);
-
-    view.mouse(MouseEvent {
-        kind: MouseEventKind::Down(MouseButton::Left),
-        column: box_rect.x + 1,
-        row: box_rect.y,
-        modifiers: KeyModifiers::NONE,
-    });
-    let expanded = screen(&mut view);
-
-    // 0 box over the chat: the header grows with its tokens box, the stream gives the rows
-    assert!(view.cost_box.expanded, "{expanded}");
-    assert!(!expanded.contains("click: close"), "{expanded}");
-    assert!(view.cost_box.rect.height > box_rect.height, "{expanded}");
-    assert_eq!(view.cost_box.rect.bottom(), box_rect.bottom(), "{expanded}");
-    assert!(view.layout.stream_rect.bottom() < view.cost_box.rect.y, "{expanded}");
-
-    key(&mut view, KeyCode::Esc, KeyModifiers::NONE);
-
-    assert!(
-        !view.cost_box.expanded && view.keys.last_esc.is_none(),
-        "esc: closed, 0 back armed"
-    );
-}
-
-#[test]
 fn ctrl_e_is_the_prompt_line_end_0_tool_runs() {
     crate::engine::flows::fixtures::install();
 
@@ -441,29 +409,6 @@ fn ctrl_e_is_the_prompt_line_end_0_tool_runs() {
     assert!(!view.stream.all_runs);
 }
 
-#[test]
-fn a_click_on_an_agent_of_the_header_opens_its_menu_above_its_name() {
-    let mut view = view("agentsbox-0011");
-    let rows: Vec<String> = screen(&mut view).lines().map(String::from).collect();
-    let name = rows.iter().position(|row| row.contains("zed")).unwrap();
-    let column = rows[name]
-        .find("zed")
-        .map(|at| rows[name][..at].chars().count())
-        .unwrap();
-
-    view.mouse(MouseEvent {
-        kind: MouseEventKind::Down(MouseButton::Left),
-        column: column as u16,
-        row: name as u16,
-        modifiers: KeyModifiers::NONE,
-    });
-    let rows: Vec<String> = screen(&mut view).lines().map(String::from).collect();
-
-    assert_eq!(view.agents.agents_focus.as_ref().map(|focus| focus.at), Some(1));
-    assert_eq!(rows[name - 1].chars().nth(column), Some('└'), "{rows:#?}");
-    assert!(rows[name - 5].contains("@zed"), "{rows:#?}");
-}
-
 /// ctrl+. on an agent: its flow row has the key f, f opens that agent's flow picker.
 #[test]
 fn f_in_the_agent_context_menu_opens_that_agents_flow_picker() {
@@ -471,7 +416,7 @@ fn f_in_the_agent_context_menu_opens_that_agents_flow_picker() {
 
     let mut view = view("agentsbox-0009");
 
-    key(&mut view, KeyCode::Tab, KeyModifiers::NONE);
+    to_agents(&mut view);
     key(&mut view, KeyCode::Right, KeyModifiers::NONE);
     key(&mut view, KeyCode::Char('.'), KeyModifiers::CONTROL);
     let menu = screen(&mut view);
@@ -511,4 +456,15 @@ fn scanning_shows_on_the_card_until_the_turn_starts() {
     let text = screen(&mut view);
 
     assert!(!text.contains("scanning…") && text.contains("working…"), "{text}");
+}
+
+#[test]
+fn a_replacement_joins_at_the_front() {
+    let mut view = view("agentsbox-replace");
+
+    view.bring_front(&["nova".to_string()]);
+    view.agents.members = vec!["zed".into(), "nova".into()];
+    view.sync_order();
+
+    assert_eq!(view.agents.order, ["nova", "zed"]);
 }

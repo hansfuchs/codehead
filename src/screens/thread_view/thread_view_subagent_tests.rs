@@ -3,14 +3,14 @@ use ratatui::backend::TestBackend;
 use std::fmt::Write;
 
 fn screen(view: &mut View) -> Vec<String> {
-    let mut term = Terminal::new(TestBackend::new(100, 40)).unwrap();
+    let mut term = Terminal::new(TestBackend::new(150, 40)).unwrap();
 
     term.draw(|frame| view.draw(frame)).unwrap();
     let buf = term.backend().buffer().clone();
 
     (0..40)
         .map(|y| {
-            (0..100)
+            (0..150)
                 .map(|x| buf[(x, y)].symbol().to_string())
                 .collect::<String>()
                 .trim_end()
@@ -135,7 +135,9 @@ fn running_subagents_show_grouped_by_master_and_stop_with_d() {
         "the agent card: {text:#?}"
     );
 
-    click(&mut view, 2, row as u16);
+    let chat = view.layout.stream_rect.x;
+
+    click(&mut view, chat + 2, row as u16);
     let text = screen(&mut view);
 
     let at = |needle: &str| {
@@ -243,7 +245,9 @@ fn a_report_is_a_message_of_the_master_folded_and_a_lost_one_can_be_picked_up() 
 
     assert!(!text.iter().any(|row| row.contains("subagents (")), "0 running: 0 row");
 
-    click(&mut view, 6, more as u16);
+    let chat = view.layout.stream_rect.x;
+
+    click(&mut view, chat + 6, more as u16);
     let text = screen(&mut view);
 
     assert!(at(&text, "line 9").is_some(), "opened: {text:#?}");
@@ -283,7 +287,9 @@ fn assert_subagent_recovery(mut view: View, at: impl Fn(&[String], &str) -> Opti
 
     let pick = at(&text, "pick up: ada goes on").unwrap();
 
-    click(&mut view, 6, pick as u16);
+    let chat = view.layout.stream_rect.x;
+
+    click(&mut view, chat + 6, pick as u16);
     let last = view.ops.borrow().last().cloned().unwrap();
     let text = last["text"].as_str().unwrap_or_default();
 

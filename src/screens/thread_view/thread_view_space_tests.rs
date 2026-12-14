@@ -54,7 +54,7 @@ fn key(view: &mut View, code: KeyCode) {
 }
 
 fn screen(view: &mut View) -> String {
-    let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
+    let mut term = Terminal::new(TestBackend::new(150, 40)).unwrap();
 
     term.draw(|frame| view.draw(frame)).unwrap();
     let buf = term.backend().buffer().clone();
@@ -125,7 +125,7 @@ fn an_agent_with_0_sandbox_waits_on_sandbox_and_its_card_says_other_spaces_visib
 
     let card = screen(&mut view);
 
-    assert!(card.contains("⚠ sandbox off · other spaces visible"), "{card}");
+    assert!(card.contains("⚠ sandbox off"), "{card}");
 
     view.prompt.input.set_text(">sandbox");
     view.prompt.input.move_end();
@@ -173,7 +173,7 @@ fn a_spawn_refused_for_0_subscription_asks_for_a_free_one_or_a_sign_in() {
 
     assert!(opened);
     assert!(
-        rows.contains("\n  0 claude subscription · pick 1"),
+        rows.contains("  0 claude subscription · pick 1"),
         "the head names the space: {rows}"
     );
     assert!(

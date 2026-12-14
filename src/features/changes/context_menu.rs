@@ -123,7 +123,6 @@ fn ctx_items_view(view: &mut View) -> (String, Vec<crate::ui::context_menu::Item
             "",
             MenuAction::Cmd("fold comments"),
         ),
-        Item::new("chat above the prompt: fold / open", "t", MenuAction::Cmd("chat")),
         Item::new("chat on the right: on / off", "\\", MenuAction::Cmd("split")),
         Item::new("read git again", "r", key('r')),
     ]);
@@ -163,7 +162,6 @@ fn ctx_cmd_view(view: &mut View, command: &str) -> Act {
         "side" => super::keys::toggle_side_key(view),
         "fold comment" => super::keys::fold_comment_key(view),
         "fold comments" => super::keys::fold_comments_key(view),
-        "chat" => Act::ToggleChat,
         "split" => Act::ToggleSplit,
         "read" => super::keys::read_git_key(view),
         "uncommit" => view.ask_uncommit(),

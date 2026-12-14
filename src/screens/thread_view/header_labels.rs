@@ -1,14 +1,4 @@
-use super::{Card, HEADER_H, MAX_HEADER_H};
-
-/// Agents box of CARDS: left border + 1 space, the cards, 2 spaces + right border (the last card's
-/// 4 gap columns hold 3 of those). 0 cards: 0.
-pub(super) fn cards_w(cards: &[Card]) -> u16 {
-    if cards.is_empty() {
-        0
-    } else {
-        cards.iter().map(|card| card.width).sum::<u16>() + 1
-    }
-}
+use super::{HEADER_H, MAX_HEADER_H};
 
 /// Header rows (inside its frame + its top border) for COUNT agents on HARNESSES harnesses.
 pub(super) fn header_rows(harnesses: usize, count: usize) -> u16 {

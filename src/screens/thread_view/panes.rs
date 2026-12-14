@@ -252,10 +252,6 @@ impl View {
             crate::features::changes::Act::None => {}
             crate::features::changes::Act::Toast(toast) => self.toast(toast),
             crate::features::changes::Act::Open(file, line) => self.open_at(&file, line),
-            crate::features::changes::Act::ToggleChat => {
-                self.mini_chat_state.toggle(self.layout.short());
-                self.stream.dirty = true;
-            }
             crate::features::changes::Act::ToggleSplit => self.toggle_split(),
             crate::features::changes::Act::Commit(scope) => self.ship(scope),
             // the ship section's agent steps: a message to the thread's agents (0 sub-thread)

@@ -79,8 +79,6 @@ pub(crate) enum Act {
     /// The thread's agents do this task, as a message of the owner (the ship section's agent
     /// steps): they know the thread's work, 0 sub-thread.
     Task(String),
-    /// The chat above the prompt: open / folded.
-    ToggleChat,
     /// The chat right of the changes view: on / off (from 160 columns).
     ToggleSplit,
     /// codehead commits (`domain::ship`): the thread's files / every change, 1 commit per thread.
@@ -249,7 +247,7 @@ pub(crate) struct View {
     pub error: Option<String>,
     /// After a re-read: the file the cursor was on, its row in the file's rows.
     pending_cursor: Option<(String, usize)>,
-    /// The source control panel (tab: the keys to it; context menu: show / hide).
+    /// The source control panel (tab: the keys to it).
     scm: scm::Panel,
     /// `d d`: the 1st `d` armed the delete of this row (panel: true, row index); the key before
     /// this one's arm (any other key between: 0 delete).
@@ -322,10 +320,7 @@ fn read_only_key(key: KeyEvent) -> bool {
         | KeyCode::Esc => true,
         KeyCode::Enter => plain,
         // 0 o / e: the worktree's file may differ from the commit's (other lines, deleted)
-        KeyCode::Char(character) => matches!(
-            character,
-            'j' | 'k' | 'n' | 'N' | 'g' | 'G' | 'w' | 'f' | '/' | 't' | 'r'
-        ),
+        KeyCode::Char(character) => matches!(character, 'j' | 'k' | 'n' | 'N' | 'g' | 'G' | 'w' | 'f' | '/' | 'r'),
         _ => false,
     }
 }
@@ -390,9 +385,6 @@ fn reply_area() -> Box<crate::ui::textarea::TextArea> {
 fn code_bg() -> ratatui::style::Color {
     theme::pal().surface0
 }
-
-/// The panel shows from this many columns.
-const PANEL_MIN: u16 = 90;
 
 /// The worktree line of each line of hunk H: added and context lines their own, a removed line
 /// the line it sat before.

@@ -1,4 +1,4 @@
-//! The source control panel left of the review (ctrl+b): the commit message on top, then
+//! The source control panel left of the review (always shown): the commit message on top, then
 //! sections as VS Code has them: staged, changes (by level), comments (by severity, then file), stash,
 //! commits (unpushed, pushed; enter: the commit in the review's place, read only). Section
 //! and level labels stick to the top / bottom edge while their rows are out of view; a click

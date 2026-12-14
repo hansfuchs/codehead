@@ -1,11 +1,10 @@
 use super::Color;
-use std::ops::ControlFlow;
 
-use super::{Card, Frame, Modifier, Paragraph, Rect, Span, Style, View, WAVE, cards_w, chat, theme, title_case};
+use super::{Card, Modifier, Span, Style, View, WAVE, chat, theme, title_case};
 
 impl View {
-    /// Header card of agent NAME (hell's): sprite, color, the lines right of the sprite (name,
-    /// `Claude · Opus 5.5`, effort + status), width incl. 4 columns gap to the next card.
+    /// Sidebar card of agent NAME (hell's): sprite, color, the lines right of the sprite (name,
+    /// `Claude · Opus 5.5`, effort + status).
     pub(super) fn card(&self, name: &str) -> Card {
         let color = self.color(name);
         let (sprite, effort) = self
@@ -18,7 +17,7 @@ impl View {
         let badge = card_badge(self, name);
         let status = card_status(self, name, color);
         let status_width = if status.is_empty() { 0 } else { 17 };
-        let mut text_width = [
+        let text_width = [
             name.chars().count(),
             tech.chars().count() + badge.as_ref().map_or(0, |badge| badge.content.chars().count()),
             effort.chars().count() + status_width,
@@ -26,7 +25,7 @@ impl View {
         .into_iter()
         .max()
         .unwrap_or(0);
-        let flow = card_flow(self, name, &mut text_width);
+        let flow = card_flow(self, name, text_width);
         let mut last = vec![Span::styled(format!("  {effort}"), theme::muted())];
         let mut tech_row = vec![Span::styled(format!("  {tech}"), theme::muted())];
 
@@ -41,76 +40,7 @@ impl View {
 
         let side = decode_card(self, name, color, side);
 
-        Card {
-            sprite,
-            color,
-            side,
-            width: (crate::ui::sprites::WIDTH + 2 + text_width + 4) as u16,
-        }
-    }
-
-    /// Header (hell's): 1 frame over the agents box (the cards) and the tokens box (COST:
-    /// the pane's area, 0 width: 0 tokens box), straight lines between them.
-    pub(super) fn draw_header(&self, frame: &mut Frame, area: Rect, cost: Rect) {
-        if area.height == 0 {
-            self.agents.slots.borrow_mut().clear();
-            self.agents.flow_slots.borrow_mut().clear();
-            self.agents.cards.borrow_mut().clear();
-            return;
-        }
-
-        let mut names = self.agents.order.clone();
-        let mut cards: Vec<Card> = names.iter().map(|name| self.card(name)).collect();
-        let token_left = cost.x.saturating_sub(2);
-        let fit = if cost.width > 0 { token_left + 1 } else { area.right() }.saturating_sub(area.x);
-
-        // a box too narrow for all cards: the agents at work first, the box shows who acts now
-        if cards_w(&cards) > fit {
-            let mut ranked: Vec<(Card, String)> = cards.into_iter().zip(names).collect();
-
-            ranked.sort_by_key(|(_, name)| !self.acts(name));
-            (cards, names) = ranked.into_iter().unzip();
-        }
-
-        let outer = if cost.width == 0 {
-            area
-        } else {
-            Rect {
-                width: cards_w(&cards).min(fit),
-                ..area
-            }
-        };
-
-        let card_height = crate::ui::sprites::HEIGHT as u16;
-        let y = (area.y + 1).max(area.bottom().saturating_sub(1 + card_height));
-        let rows = Rect {
-            y,
-            height: area.bottom().saturating_sub(1).saturating_sub(y),
-            ..area
-        };
-        let mut layout = HeaderLayout {
-            outer,
-            rows,
-            x: area.x + 2,
-            slots: Vec::new(),
-            flow_slots: Vec::new(),
-            cards: Vec::new(),
-        };
-        let _ = cards
-            .into_iter()
-            .zip(&names)
-            .try_for_each(|(card, name)| layout.draw(frame, self, card, name));
-
-        *self.agents.slots.borrow_mut() = layout.slots;
-        *self.agents.flow_slots.borrow_mut() = layout.flow_slots;
-        *self.agents.cards.borrow_mut() = layout.cards;
-    }
-
-    /// NAME works or waits on the owner: its card goes first in a narrow box.
-    fn acts(&self, name: &str) -> bool {
-        use crate::domain::avatar::Status;
-
-        matches!(self.avatar_status(name), Status::Working | Status::Blocked)
+        Card { sprite, color, side }
     }
 
     /// Who gets a message now: the agent whose flow waits and the @named agents of the input,
@@ -146,74 +76,6 @@ impl View {
     }
 }
 
-struct HeaderLayout {
-    outer: Rect,
-    rows: Rect,
-    x: u16,
-    slots: Vec<(String, Rect)>,
-    flow_slots: Vec<(String, Rect)>,
-    cards: Vec<(String, Rect)>,
-}
-impl HeaderLayout {
-    fn draw(&mut self, frame: &mut Frame, view: &View, card: Card, name: &str) -> ControlFlow<()> {
-        if self.x + card.width - 1 > self.outer.right() {
-            return ControlFlow::Break(());
-        }
-
-        let status = view.avatar_status(name);
-        let rect = Rect {
-            x: self.x,
-            width: card.width - 4,
-            ..self.rows
-        };
-
-        frame.render_widget(
-            Paragraph::new(crate::ui::sprites::lines_as(
-                &card.sprite,
-                card.color,
-                status,
-                card.side,
-            )),
-            rect,
-        );
-        self.cards.push((name.to_string(), rect));
-        self.slots.push((
-            name.to_string(),
-            Rect {
-                x: self.x,
-                y: self.rows.y,
-                width: crate::ui::sprites::WIDTH as u16,
-                height: crate::ui::sprites::HEIGHT as u16,
-            },
-        ));
-
-        if view
-            .flowbars
-            .iter()
-            .any(|flow| flow.agent == name && flow.state.is_some())
-        {
-            self.flow_slot(name, card.width);
-        }
-
-        self.x += card.width;
-
-        ControlFlow::Continue(())
-    }
-    fn flow_slot(&mut self, name: &str, width: u16) {
-        let sprite_width = crate::ui::sprites::WIDTH as u16;
-
-        self.flow_slots.push((
-            name.to_string(),
-            Rect {
-                x: self.x + sprite_width,
-                y: self.rows.y + 3,
-                width: (width - 4).saturating_sub(sprite_width),
-                height: 1,
-            }
-            .intersection(self.rows),
-        ));
-    }
-}
 fn decode_card_line(line: Vec<Span<'static>>, reveal: f32, noise: Style, dim: Style) -> Vec<Span<'static>> {
     if reveal <= 0.0 {
         Vec::new()
@@ -314,15 +176,14 @@ fn card_name(view: &View, name: &str, color: Color) -> Vec<Span<'static>> {
     }
 }
 
-fn card_flow(view: &View, name: &str, width: &mut usize) -> Option<Vec<Span<'static>>> {
+fn card_flow(view: &View, name: &str, width: usize) -> Option<Vec<Span<'static>>> {
     let (text, style) = view
         .flowbars
         .iter()
         .find(|flow| flow.agent == name)
         .and_then(crate::features::flows::flow_bar::FlowBar::card_line)?;
-    let text = crate::ui::thread_card::fit(&text, (*width).max(34));
+    let text = crate::ui::thread_card::fit(&text, width.max(34));
 
-    *width = (*width).max(text.chars().count());
     Some(vec![Span::styled(format!("  {text}"), style)])
 }
 

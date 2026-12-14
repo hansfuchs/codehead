@@ -100,13 +100,13 @@ fn the_chat_of_the_split_selects_and_copies() {
     view.set_pane(Pane::Changes);
 
     let draw = |view: &mut View| {
-        let mut term = Terminal::new(TestBackend::new(200, 40)).unwrap();
+        let mut term = Terminal::new(TestBackend::new(240, 40)).unwrap();
 
         term.draw(|frame| view.draw(frame)).unwrap();
         let buf = term.backend().buffer().clone();
 
         (0..40)
-            .map(|y| (0..200).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
+            .map(|y| (0..240).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
             .collect::<Vec<String>>()
     };
 

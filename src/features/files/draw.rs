@@ -7,7 +7,7 @@ impl View {
 
         // the list column on the section bg, as the chat view's sidebar
         if !self.files.is_empty() {
-            let (list_width, ..) = file_layout(area);
+            let (list_width, ..) = file_layout(area, frame.area().width);
 
             theme::fill(
                 frame.buffer_mut(),
@@ -195,7 +195,7 @@ fn draw_view(view: &mut View, frame: &mut Frame, area: Rect) {
         return;
     }
 
-    let (lw, fr, list, preview) = file_layout(area);
+    let (lw, fr, list, preview) = file_layout(area, frame.area().width);
 
     draw_filter_header(view, frame, fr);
 
@@ -276,10 +276,9 @@ fn draw_rows_and_preview(view: &mut View, frame: &mut Frame<'_>, file_rows_layou
     view.draw_text_preview(frame, preview, &path);
 }
 
-fn file_layout(area: Rect) -> (u16, Rect, Rect, Rect) {
-    let lw = (area.width * 2 / 5)
-        .clamp(24, crate::ui::sidebar::WIDTH)
-        .min(area.width);
+fn file_layout(area: Rect, screen: u16) -> (u16, Rect, Rect, Rect) {
+    // the width of the threads sidebar left of the view
+    let lw = crate::ui::sidebar::width(screen).min(area.width);
 
     // the filter row on top of the list, a blank row below it
     let fr = Rect {

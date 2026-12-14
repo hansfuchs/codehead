@@ -12,7 +12,6 @@ impl View {
         self.draw_activity(frame, &activity);
         self.draw_bar(frame, top);
         self.draw_prompt_status(frame, prompt.title);
-        self.draw_header_cost(frame, prompt.header);
         self.draw_sidebar(frame);
         let commands = self.draw_prompt(frame, prompt.input, prompt.bubble, activity.search);
 

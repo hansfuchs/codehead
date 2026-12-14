@@ -338,12 +338,6 @@ impl Command {
         settle_command(self, query)
     }
 
-    /// Dropdown areas of the last draw.
-    #[cfg(test)]
-    pub(crate) fn areas(&self) -> &[Rect] {
-        &self.areas
-    }
-
     /// The dropdown shows (as `key` sees it: a deeper level, or 1+ command matching the text).
     pub(crate) fn is_open(&mut self, input: &TextArea) -> bool {
         let Some((_, query)) = self.sync(input) else {

@@ -57,13 +57,6 @@ impl View {
         self.scm.msg_focus = false;
     }
 
-    /// The side panel shown / hidden (the context menu); hidden: the keys go to the review.
-    pub(crate) fn toggle_panel(&mut self) {
-        self.scm.shown = !self.scm.shown;
-        self.scm.focus &= self.scm.shown;
-        self.scm.msg_focus &= self.scm.shown;
-    }
-
     /// The panel shows (tab walks to it).
     pub(crate) fn panel_shown(&self) -> bool {
         self.scm.shown

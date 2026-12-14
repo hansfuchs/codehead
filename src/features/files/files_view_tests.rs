@@ -12,7 +12,7 @@ fn screen(view: &mut View) -> (Vec<String>, ratatui::buffer::Buffer) {
     (
         (0..16)
             .map(|y| {
-                (0..40)
+                (0..crate::ui::sidebar::width(100))
                     .map(|x| buffer[(x, y)].symbol().to_string())
                     .collect::<String>()
                     .trim_end()

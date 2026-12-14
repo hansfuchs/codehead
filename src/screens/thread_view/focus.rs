@@ -33,26 +33,22 @@ impl View {
 
     /// The regions tab walks, as they lie on screen, left to right, then top to bottom: the
     /// sidebar (the threads, the agents below them), the view (changes: its panel, the repo tabs,
-    /// the review; merge; files), then the chat column down to the prompt (the agents box, an
-    /// open question, the prompt). Shift+tab: the same way back.
+    /// the review; merge; files), then the chat column down to the prompt (an open question, the
+    /// prompt). Shift+tab: the same way back.
     pub(super) fn regions(&self) -> Vec<Region> {
         let mut regions = Vec::new();
-        let agents = !self.agents.order.is_empty() && (self.panes.pane == Pane::Chat || self.layout.wide_split);
+        let agents = !self.agents.order.is_empty() && self.sidebar.shown();
 
         if self.sidebar.has_list() {
             regions.push(Region::Threads);
         }
 
-        if agents && self.sidebar.shown() {
+        if agents {
             regions.push(Region::Agents);
         }
 
         if self.panes.pane != Pane::Chat {
             push_view_regions(self, &mut regions);
-        }
-
-        if agents && !self.sidebar.shown() {
-            regions.push(Region::Agents);
         }
 
         if !self.thread.asks.is_empty() {

@@ -122,13 +122,6 @@ impl View {
             return ControlFlow::Break(());
         }
 
-        // the chat's title row in the changes view: folds / opens it
-        if click && self.mini_chat_state.mini_rect.contains(at) {
-            self.mini_chat_state.toggle(self.layout.short());
-            self.stream.dirty = true;
-            return ControlFlow::Break(());
-        }
-
         // the chat of the split: as the chat view below (scroll, links, selection + copy)
         if click && self.layout.input_rect.contains(at) {
             self.panes.prompt_focus = true;

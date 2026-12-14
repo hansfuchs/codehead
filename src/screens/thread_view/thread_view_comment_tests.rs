@@ -369,17 +369,10 @@ fn a_message_from_the_changes_view_takes_the_selection_along() {
         "{text}"
     );
 
-    // the chat above the prompt shows (narrow: 0 split)
-    let buf = {
-        term.draw(|frame| view.draw(frame)).unwrap();
-        term.backend().buffer().clone()
-    };
+    // narrow (0 split): the prompt under the changes, 0 chat rows
+    term.draw(|frame| view.draw(frame)).unwrap();
 
-    let rows: Vec<String> = (0..30)
-        .map(|y| (0..100).map(|x| buf[(x, y)].symbol().to_string()).collect())
-        .collect();
-
-    assert!(rows.iter().any(|line| line.contains("▾ chat · t: fold")), "{rows:#?}");
+    assert!(view.layout.stream_rect.is_empty());
 
     let _ = std::fs::remove_dir_all(crate::engine::store::thread_dir("contexttest-0000"));
 }

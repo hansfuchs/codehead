@@ -1,7 +1,7 @@
 use super::*;
 use ratatui::backend::TestBackend;
 
-fn view(id: &str) -> View {
+pub(super) fn view(id: &str) -> View {
     let (tx, _rx) = crate::infra::bus::channel();
     let mut view = View::new(id, Path::new("/"), "t", tx);
 
@@ -39,7 +39,7 @@ fn view(id: &str) -> View {
     view
 }
 
-fn screen(view: &mut View, width: u16, height: u16) -> Vec<String> {
+pub(super) fn screen(view: &mut View, width: u16, height: u16) -> Vec<String> {
     let mut term = Terminal::new(TestBackend::new(width, height)).unwrap();
 
     term.draw(|frame| view.draw(frame)).unwrap();
@@ -103,18 +103,18 @@ fn a_wide_chat_view_has_the_sidebar_and_0_header() {
         "{rows:#?}"
     );
     assert!(
-        rows[threads + 4].contains("status") && rows[threads + 4].contains("0↑ · 4↓"),
+        rows[threads + 4].contains("status") && rows[threads + 4].contains("0↑ · 3↓"),
         "{rows:#?}"
     );
 
     // rows, not cards: 1 empty row between 2 threads, 0 rule, 0 side borders; 1 empty row below
     // the tabs; the titles in the column of the tab labels
     assert!(
-        rows[threads + 5].chars().take(60).all(|symbol| symbol == ' '),
+        rows[threads + 5].chars().take(48).all(|symbol| symbol == ' '),
         "{rows:#?}"
     );
     assert!(
-        rows[threads + 8].chars().take(60).all(|symbol| symbol == ' ') && !rows[threads + 6].contains('│'),
+        rows[threads + 8].chars().take(48).all(|symbol| symbol == ' ') && !rows[threads + 6].contains('│'),
         "{rows:#?}"
     );
     assert!(
@@ -122,7 +122,7 @@ fn a_wide_chat_view_has_the_sidebar_and_0_header() {
         "{rows:#?}"
     );
     assert!(
-        rows[agents + 1].chars().take(60).all(|symbol| symbol == ' '),
+        rows[agents + 1].chars().take(48).all(|symbol| symbol == ' '),
         "1 empty row below the agents title: {rows:#?}"
     );
 
@@ -130,12 +130,19 @@ fn a_wide_chat_view_has_the_sidebar_and_0_header() {
     let (ada, zed) = (row_of(&rows, "ada"), row_of(&rows, "zed"));
 
     assert!(agents < ada && ada < zed && zed < tokens, "{rows:#?}");
-    assert_eq!(rows[5].chars().nth(60), Some(' '), "{}", rows[5]);
+    assert_eq!(rows[5].chars().nth(48), Some(' '), "{}", rows[5]);
     assert_eq!(view.agents.slots.borrow().len(), 2);
 
     // the chat right of the sidebar, down to the prompt (0 header rows)
-    assert_eq!(view.layout.stream_rect.x, 61);
-    assert_eq!(view.layout.input_rect.x, 62);
+    assert_eq!(view.layout.stream_rect.x, 49);
+    assert_eq!(view.layout.input_rect.x, 50);
+
+    // the view bar right of the sidebar, on row 0 next to the threads title
+    assert!(
+        rows[0].starts_with(" threads") && rows[0].find("home").is_some_and(|at| at > 48),
+        "{}",
+        rows[0]
+    );
     assert!(
         view.layout.stream_rect.bottom() + 3 >= view.layout.input_rect.y,
         "{:?} {:?}",
@@ -145,7 +152,7 @@ fn a_wide_chat_view_has_the_sidebar_and_0_header() {
 }
 
 #[test]
-fn a_small_screen_has_the_header_and_0_sidebar() {
+fn a_small_screen_has_0_sidebar_and_0_agent_cards() {
     for (width, height) in [(120, 40), (140, 28)] {
         let mut view = view("sidebartest-0000");
         let rows = screen(&mut view, width, height);
@@ -153,11 +160,10 @@ fn a_small_screen_has_the_header_and_0_sidebar() {
         assert!(!rows.iter().any(|row| row.contains(" threads   ")), "{rows:#?}");
         assert_eq!(view.layout.stream_rect.x, 0);
 
-        // the cards side by side above the prompt
-        let ada = row_of(&rows, "ada");
-
-        assert!(rows[ada].contains("zed"), "{rows:#?}");
-        assert!(view.layout.stream_rect.bottom() + 5 < view.layout.input_rect.y);
+        // 0 agents box above the prompt: the agents live in the sidebar only
+        assert!(!rows.iter().any(|row| row.contains("Opus")), "{rows:#?}");
+        assert!(view.agents.slots.borrow().is_empty());
+        assert!(view.layout.stream_rect.bottom() + 3 >= view.layout.input_rect.y);
     }
 }
 
@@ -210,29 +216,6 @@ fn the_sidebar_threads_take_the_keys_after_a_click_until_esc() {
 
     assert!(!view.sidebar.keys);
     assert_eq!(view.prompt.input.text(), "xy");
-}
-
-#[test]
-fn the_wide_merge_view_has_the_chat_right() {
-    let mut view = view("sidebartest-0000");
-
-    // the chat view first: its sidebar must go with the view
-    screen(&mut view, 220, 40);
-    view.set_pane(Pane::Merge);
-    let rows = screen(&mut view, 220, 40);
-
-    assert!(!view.sidebar.shown());
-    assert!(!rows.iter().any(|row| row.contains(" threads   ")), "{rows:#?}");
-
-    assert_eq!(rows[5].chars().nth(132), Some(' '), "{}", rows[5]);
-    assert!(view.layout.wide_split);
-    assert!(view.layout.view_rect.right() <= 132, "{:?}", view.layout.view_rect);
-    assert_eq!(view.layout.stream_rect.x, 133);
-
-    screen(&mut view, 150, 40);
-
-    assert!(!view.layout.wide_split);
-    assert_eq!(view.layout.view_rect.x, 0);
 }
 
 #[test]
@@ -389,25 +372,26 @@ fn every_part_of_the_screen_has_a_solid_background() {
     let bg = |x: u16, y: u16| buf[(x, y)].bg;
 
     // the bar and the sidebar: the section bg; the chat right of them: the base
-    assert_eq!(bg(0, 0), theme::section());
+    assert_eq!(bg(60, 0), theme::section());
     assert_eq!(bg(10, 20), theme::section());
     assert_eq!(bg(100, 20), theme::pal().base);
 
     // the prompt: a section, its bg the section bg
     assert_eq!(bg(input.x, input.y), theme::section());
 
-    // the wide merge view: the chat column right of it on the section bg
+    // the wide merge view: the sidebar left, the chat column right of it on the section bg
     view.set_pane(Pane::Merge);
     terminal.draw(|frame| view.draw(frame)).unwrap();
 
     let buf = terminal.backend().buffer();
 
-    assert_eq!(buf[(40, 20)].bg, theme::pal().base);
-    assert_eq!(buf[(180, 20)].bg, theme::section());
+    assert_eq!(buf[(10, 20)].bg, theme::section());
+    assert_eq!(buf[(100, 20)].bg, theme::pal().base);
+    assert_eq!(buf[(200, 20)].bg, theme::section());
 }
 
 /// A short screen (under `SHORT_ROWS` rows) in the changes, merge and files views: the empty
-/// prompt and the checks box take 3 rows, the chat under the changes is folded. More rows or
+/// prompt and the checks box take 3 rows, 0 chat under the changes. More rows or
 /// the chat view: as before.
 #[test]
 fn a_short_screen_gives_the_rows_of_the_prompt_and_the_chat_to_the_view() {
@@ -431,7 +415,7 @@ fn a_short_screen_gives_the_rows_of_the_prompt_and_the_chat_to_the_view() {
     view.set_pane(Pane::Changes);
     let rows = screen(&mut view, 120, 40);
 
-    assert!(rows.iter().any(|row| row.contains("▸ chat · t: open")), "{rows:#?}");
+    assert!(view.layout.stream_rect.is_empty(), "0 chat rows: {rows:#?}");
 
     // text in the prompt: its rows
     view.prompt.input.set_text("1\n2\n3");
@@ -441,11 +425,11 @@ fn a_short_screen_gives_the_rows_of_the_prompt_and_the_chat_to_the_view() {
 
     view.prompt.input.set_text("");
 
-    // the screen gets rows: the prompt of 5 rows, the chat open
+    // the screen gets rows: the prompt of 5 rows, still 0 chat
     let rows = screen(&mut view, 120, 70);
 
     assert_eq!(view.layout.input_rect.height, 5, "{rows:#?}");
-    assert!(rows.iter().any(|row| row.contains("▾ chat · t: fold")), "{rows:#?}");
+    assert!(view.layout.stream_rect.is_empty(), "{rows:#?}");
 
     // short again, the chat view: its prompt stays
     view.set_pane(Pane::Chat);
@@ -478,7 +462,7 @@ fn the_tokens_box_of_the_sidebar_grows_in_its_section_on_a_click() {
     let (compact, list) = (view.cost_box.rect, view.sidebar.list_rect());
 
     assert_eq!(compact.bottom(), 84, "{compact:?}");
-    assert!(rows[84].chars().take(60).all(|cell| cell == ' '), "{}", rows[84]);
+    assert!(rows[84].chars().take(48).all(|cell| cell == ' '), "{}", rows[84]);
 
     view.cost_box.expanded = true;
 
@@ -507,7 +491,7 @@ fn the_row_of_the_thread_in_view_is_on_the_accent() {
     let title = row_of(&rows, "title 0") as u16;
     let drawn = buffer(&mut view, 140, 40);
     let accent = theme::pal().accent;
-    let on_accent = |y: u16| (1..51).all(|x| drawn[(x, y)].bg == accent);
+    let on_accent = |y: u16| (1..47).all(|x| drawn[(x, y)].bg == accent);
 
     assert!(on_accent(title) && on_accent(title + 1), "{rows:#?}");
     assert!(!on_accent(title - 1) && !on_accent(title + 2), "{rows:#?}");

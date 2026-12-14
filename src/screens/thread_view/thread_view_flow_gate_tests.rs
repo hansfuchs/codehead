@@ -8,7 +8,7 @@ fn press(view: &mut View, codes: &[KeyCode]) {
 }
 
 fn screen(view: &mut View) -> Vec<String> {
-    let mut term = Terminal::new(TestBackend::new(90, 40)).unwrap();
+    let mut term = Terminal::new(TestBackend::new(150, 40)).unwrap();
 
     term.draw(|frame| view.draw(frame)).unwrap();
     let buf = term.backend().buffer().clone();

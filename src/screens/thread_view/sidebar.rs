@@ -1,7 +1,7 @@
-//! The chat view's sidebar (wide + tall screens): the threads on top (the menu's thread list: a
+//! The thread view's sidebar on every tab (wide + tall screens): the threads on top (the menu's thread list: a
 //! click on it gives it the keys, a click on a card opens the thread), below
-//! them the agents of this thread as cards in a column, the tokens box at the bottom. The rows
-//! the header took above the prompt go to the chat. Smaller screens: 0 sidebar, the header.
+//! them the agents of this thread as cards in a column, the tokens box at the bottom. Smaller screens: 0 sidebar,
+//! 0 agents, 0 tokens box.
 
 use super::{
     Exit, Frame, KeyCode, KeyEvent, Line, MouseEvent, MouseEventKind, Paragraph, Position, Rect, Region, Span, View,
@@ -10,8 +10,6 @@ use super::{
 use crate::features::thread_list::{self, ThreadList};
 use crate::ui::thread_card::Card as ThreadCard;
 
-/// Columns of the sidebar: as the merge and files views' sidebars.
-const WIDTH: u16 = crate::ui::sidebar::WIDTH;
 /// Rows of an agent card + the gap below it.
 const CARD_ROWS: u16 = crate::ui::sprites::HEIGHT as u16 + 1;
 /// The agents + tokens take max. this share of the sidebar's rows (the threads: the rest).
@@ -54,12 +52,14 @@ impl Sidebar {
             return area;
         }
 
-        // 0 divider: the sidebar's solid bg ends 1 empty column left of the chat
-        self.rect = Rect { width: WIDTH, ..area };
+        // 0 divider: the sidebar's solid bg ends 1 empty column left of the content
+        let width = crate::ui::sidebar::width(area.width);
+
+        self.rect = Rect { width, ..area };
 
         Rect {
-            x: area.x + WIDTH + 1,
-            width: area.width - WIDTH - 1,
+            x: area.x + width + 1,
+            width: area.width - width - 1,
             ..area
         }
     }
@@ -70,7 +70,12 @@ impl View {
     /// list keeps 1 row at least).
     pub(super) fn draw_sidebar(&mut self, frame: &mut Frame) {
         let rect = self.sidebar.rect;
+
+        // 0 sidebar: 0 agent cards to click
         if rect.width == 0 {
+            self.agents.slots.borrow_mut().clear();
+            self.agents.flow_slots.borrow_mut().clear();
+            self.agents.cards.borrow_mut().clear();
             return;
         }
 
@@ -171,7 +176,7 @@ impl View {
     }
 
     /// The agents of the thread, 1 card per `CARD_ROWS` (as many as AREA holds): their sprite
-    /// slots and flow lines as the header's.
+    /// slots and flow lines.
     fn draw_agent_cards(&mut self, frame: &mut Frame, area: Rect) {
         draw_title(frame, area, "agents", false);
 

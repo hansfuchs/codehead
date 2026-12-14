@@ -48,16 +48,10 @@ fn the_panel_lists_sections_levels_and_letters() {
     let all = draw(&mut view, 120, 30).join("\n");
 
     assert!(all.contains("▸ CHANGES") && !all.contains("▾ medium"), "{all}");
-
-    // the context menu hides it
-    view.toggle_panel();
-    let all = draw(&mut view, 120, 30).join("\n");
-
-    assert!(!all.contains("STAGED") && !view.scm.focus, "{all}");
 }
 
 #[test]
-fn the_panel_shows_hides_takes_the_keys_and_letters_with_a_modifier_do_nothing() {
+fn the_panel_takes_the_keys_and_letters_with_a_modifier_do_nothing() {
     let mut view = test_view();
 
     draw(&mut view, 120, 30);
@@ -78,7 +72,7 @@ fn the_panel_shows_hides_takes_the_keys_and_letters_with_a_modifier_do_nothing()
     );
     assert!(view.operation_state.op.is_none());
 
-    // ctrl+b: 0 effect (the context menu shows / hides the panel; tab gives it the keys)
+    // ctrl+b: 0 effect (tab gives the panel the keys)
     view.key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::CONTROL));
 
     assert!(view.scm.shown && !view.scm.focus);
@@ -86,14 +80,15 @@ fn the_panel_shows_hides_takes_the_keys_and_letters_with_a_modifier_do_nothing()
     view.focus_panel(true);
 
     assert!(view.scm.shown && view.scm.focus);
+}
 
-    view.toggle_panel();
+#[test]
+fn the_panel_shows_on_a_narrow_screen() {
+    let mut view = test_view();
 
-    assert!(!view.scm.shown && !view.scm.focus);
+    let all = draw(&mut view, 70, 30).join("\n");
 
-    view.toggle_panel();
-
-    assert!(view.scm.shown && !view.scm.focus);
+    assert!(all.contains("STAGED"), "{all}");
 }
 
 #[test]

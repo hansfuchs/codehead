@@ -155,40 +155,24 @@ fn pane_context(view: &mut View) -> (String, Vec<crate::ui::context_menu::Item<C
         .collect();
 
     if view.panes.pane == Pane::Changes {
-        items.extend(changes_context(view));
+        items.extend(changes_context());
     }
 
     (title, items)
 }
 
-fn changes_context(view: &View) -> [crate::ui::context_menu::Item<Ctx>; 2] {
-    use crate::ui::context_menu::Item;
-
-    let label = if view.panes.changes.panel_shown() {
-        "source control panel: hide"
-    } else {
-        "source control panel: show"
-    };
-
-    [
-        Item::new(
-            label,
-            "",
-            Ctx::Key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::CONTROL)),
-        ),
-        Item::new("IDE on the worktree", "", Ctx::Menu(2)),
-    ]
+fn changes_context() -> [crate::ui::context_menu::Item<Ctx>; 1] {
+    [crate::ui::context_menu::Item::new(
+        "IDE on the worktree",
+        "",
+        Ctx::Menu(2),
+    )]
 }
 
 fn run_ctx_action(view: &mut View, action: Ctx) -> bool {
     view.ctx = None;
 
     match action {
-        Ctx::Key(key) if key.code == KeyCode::Char('b') && key.modifiers == KeyModifiers::CONTROL => {
-            toggle_context_panel(view);
-
-            false
-        }
         Ctx::Key(key) => view.key(key),
         Ctx::Step(i) => {
             let act = view.panes.changes.ctx_step(i);
@@ -207,14 +191,6 @@ fn run_ctx_action(view: &mut View, action: Ctx) -> bool {
                 .open(cmds, text.strip_prefix('!').unwrap_or_default().trim_start());
             false
         }
-    }
-}
-
-fn toggle_context_panel(view: &mut View) {
-    view.panes.changes.toggle_panel();
-
-    if !view.panes.changes.panel_shown() && view.region() == Region::Panel {
-        view.set_region(Region::View);
     }
 }
 

@@ -1,4 +1,4 @@
-use super::{Body, Frame, Line, PANEL_MIN, Paragraph, Rect, Span, View, code_bg, theme};
+use super::{Body, Frame, Line, Paragraph, Rect, Span, View, code_bg, theme};
 
 impl View {
     /// The view in AREA: a read's new diffs dissolve in.
@@ -266,8 +266,8 @@ fn draw_now_view(view: &mut View, frame: &mut Frame, area: Rect) {
 
     poll_before_draw(view);
 
-    // the panel left (ctrl+b; room permitting), a line, the review right
-    let panel = view.scm.shown && area.width >= PANEL_MIN;
+    // the panel left (every checkout view: 0 for a commit / branch), the review right
+    let panel = view.scm.shown;
 
     let (panel_rect, area) = if panel {
         let panel_width = (area.width / 4).clamp(30, 46);

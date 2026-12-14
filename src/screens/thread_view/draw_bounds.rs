@@ -16,12 +16,9 @@ impl View {
         }
     }
 
-    /// The chat view on a screen with room for the sidebar (threads, agents, tokens) left of it.
+    /// A screen with room for the sidebar (threads, agents, tokens) left of every tab.
     fn sidebar_fits(&self, area: Rect) -> bool {
-        self.panes.pane == Pane::Chat
-            && area.width >= SIDEBAR_MIN
-            && area.height >= SIDEBAR_MIN_ROWS
-            && !self.agents.members.is_empty()
+        area.width >= SIDEBAR_MIN && area.height >= SIDEBAR_MIN_ROWS && !self.agents.members.is_empty()
     }
 
     /// A short screen in the changes, merge or files view: the view gets the rows of the prompt.
@@ -47,33 +44,36 @@ impl View {
         frame.render_widget(Paragraph::new("").style(theme::text()), full);
         self.layout.screen_rows = full.height;
 
+        // the sidebar at full height on every tab; the view bar + the content right of it
+        let fits = self.sidebar_fits(full);
+        let right = self.sidebar.split(full, fits);
+
         // row 0: the view bar (views of the thread, the title)
         let top = Rect {
-            height: full.height.min(1),
-            ..full
+            height: right.height.min(1),
+            ..right
         };
 
         // 0 empty row below the view bar: the content starts right under its solid band
         let area = Rect {
-            y: full.y + top.height,
-            height: full.height - top.height,
-            ..full
+            y: right.y + top.height,
+            height: right.height - top.height,
+            ..right
         };
 
         self.follow_width(area);
 
         // wide changes / merge / files view: the view left at full height; the chat column right
-        // of it (the header, the stream, the prompt) is laid out below as the whole area
+        // of it (the stream, the prompt) is laid out below as the whole area. SPLIT_MIN right of
+        // the sidebar: the split only where the sidebar, the view and the chat all fit
         let wide = self.panes.pane != Pane::Chat && self.layout.split && area.width >= SPLIT_MIN;
 
         self.layout.wide_split = wide;
 
         let (area, changes_left) = if wide {
-            // 0 sidebar here: its columns of the chat view's last draw go
-            self.sidebar.split(area, false);
             split_changes_left(area, self.view_cap(area))
         } else {
-            (self.sidebar.split(area, self.sidebar_fits(area)), None)
+            (area, None)
         };
 
         (top, area, changes_left)
