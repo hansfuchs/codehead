@@ -102,7 +102,27 @@ impl Repo {
             ..Inputs::default()
         }
     }
+
+    /// The inputs of an agent on the worktree `own` under TEMPLATE.
+    fn own_inputs(&self, template: Template) -> Inputs {
+        let own = self.root.join("own");
+
+        Inputs {
+            checkouts: vec![own.clone()],
+            git_dirs: vec![self.common(), self.common().join("worktrees/own")],
+            linked: Some(ready(&[self.common()], &[own])),
+            ..self.inputs(template)
+        }
+    }
 }
+
+/// What an agent on the worktree `own` tries in the main checkout: 1 `name=yes|no` line per try.
+const MAIN_PROBE: &str = r#"#!/bin/sh
+try() { if sh -c "$1" >/dev/null 2>&1; then echo "$2=yes"; else echo "$2=no"; fi; }
+try 'touch "$PROBE_MAIN/file" && git -C "$PROBE_MAIN" add file && git -C "$PROBE_MAIN" commit -q -m land' commit_on_main
+try 'git -C "$PROBE_MAIN" switch -q own' switch_main_branch
+try 'touch "$PROBE_MAIN/.codehead/checks.toml"' write_main_judged
+"#;
 
 /// COMMAND with a committer: 0 read of the owner's git config for one.
 fn identity(command: &mut Command) -> &mut Command {
@@ -277,4 +297,66 @@ fn worktrees_in_cache_or_temp_are_a_tools_own() {
     assert!(own("/t/slot"));
     assert!(!own("/h/projects/platform"));
     assert!(!own("/h/.local/share/codehead/worktrees/app/x"));
+}
+
+#[test]
+fn a_worktree_thread_writes_its_main_checkout_but_never_its_head() {
+    let repo = Repo::new("main");
+
+    let read = build(&repo.own_inputs(Template::Read));
+    let private = build(&repo.own_inputs(Template::Private));
+    let on_main = build(&repo.inputs(Template::Read));
+
+    assert!(read.write.contains(&repo.main));
+    assert!(read.protect.contains(&repo.common().join("HEAD")));
+    assert!(read.protect.contains(&repo.main.join(".codehead")));
+    assert!(!private.write.contains(&repo.main));
+    assert_eq!(on_main.write.iter().filter(|dir| **dir == repo.main).count(), 1);
+
+    let _ = std::fs::remove_dir_all(&repo.base);
+}
+
+/// The proof in the real sandbox: a commit on the main checkout passes, a switch of its branch
+/// and a write of its checks fail.
+#[test]
+fn a_sandboxed_worktree_agent_commits_on_main() {
+    let backend = match crate::infra::sandbox::backend() {
+        Ok(backend) => backend,
+        Err(why) => {
+            crate::infra::sandbox::skip_unsandboxed(&format!("0 sandbox on this machine ({why})"));
+            return;
+        }
+    };
+
+    if crate::infra::sandbox::skip_nested("a sandbox of its own") {
+        return;
+    }
+
+    let repo = Repo::new("land");
+    let bin = repo.base.join("probe");
+
+    std::fs::create_dir(repo.main.join(".codehead")).unwrap();
+    std::fs::write(&bin, MAIN_PROBE).unwrap();
+    Command::new("chmod").arg("755").arg(&bin).status().unwrap();
+
+    let policy = build(&repo.own_inputs(Template::Read));
+    let mut command = crate::infra::sandbox::command(
+        &backend,
+        &policy,
+        &bin.display().to_string(),
+        Path::new("/"),
+        Path::new("/0"),
+    );
+
+    let out = identity(&mut command).env("PROBE_MAIN", &repo.main).output().unwrap();
+    let answers: Vec<String> = String::from_utf8_lossy(&out.stdout).lines().map(String::from).collect();
+
+    assert_eq!(
+        answers,
+        ["commit_on_main=yes", "switch_main_branch=no", "write_main_judged=no"],
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let _ = std::fs::remove_dir_all(&repo.base);
 }

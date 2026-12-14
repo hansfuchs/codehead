@@ -267,7 +267,7 @@ fn peers(inputs: &Inputs) -> Option<Vec<Linked>> {
 }
 
 /// The reach into PEERS (`worktrees::reach`): codehead's worktrees dir of each of the thread's
-/// repos takes the checkout of a new worktree.
+/// repos takes the checkout of a new worktree, the main checkout of a worktree's repo its commits.
 fn repo_worktrees(inputs: &Inputs, peers: &[Linked]) -> super::worktrees::Reach {
     let roots: Vec<PathBuf> = own_repos(inputs)
         .iter()
@@ -276,8 +276,21 @@ fn repo_worktrees(inputs: &Inputs, peers: &[Linked]) -> super::worktrees::Reach 
         .collect();
 
     let guards = |checkout: &Path| peer_guards(inputs, checkout);
+    let mut reach = super::worktrees::reach(peers, roots, &inputs.checkouts, &guards);
 
-    super::worktrees::reach(peers, roots, &inputs.checkouts, &guards)
+    // a linked worktree's main checkout takes the agent's commits (`repo_guards` keeps HEAD)
+    let mains = inputs
+        .checkouts
+        .iter()
+        .filter(|dir| dir.join(".git").is_file())
+        .filter_map(|dir| crate::domain::threads::repo_root(dir));
+
+    for repo in mains {
+        reach.protect.extend(checkout_guards(&repo));
+        reach.write.push(repo);
+    }
+
+    reach
 }
 
 /// What in the peer CHECKOUT stays read only. A tool's own worktree (`worktrees::scratch`): its
