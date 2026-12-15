@@ -63,8 +63,6 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
         state.draw_space_row(frame, row(3));
     }
 
-    draw_status_row(state, frame, row(3 + spaced));
-
     let mut list = Rect {
         y: area.y + 4 + spaced,
         height: area.height.saturating_sub(4 + spaced),
@@ -88,9 +86,14 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
 
     state.list = list;
 
-    if state.view.cards() {
-        state.draw_cards(frame, list, tick);
-    }
+    let count_width = if state.view.cards() {
+        state.draw_cards(frame, list, tick)
+    } else {
+        0
+    };
+
+    // after the cards: the count of hidden cards sits at the row's right end, the tabs left of it
+    draw_status_row(state, frame, row(3 + spaced), count_width);
 
     if let Some(line) = foot_line {
         frame.render_widget(Clear, foot);
@@ -109,8 +112,15 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
 }
 
 /// Rows of LINE wrapped in LIST's width: max. half of LIST.
-/// Status tabs (active) / the archived note: a fixed row, out of the list's scroll.
-fn draw_status_row(state: &mut ThreadList, frame: &mut Frame, status_row: Rect) {
+/// Status tabs (active) / the archived note: a fixed row, out of the list's scroll, left of the
+/// count of hidden cards (that many columns at the row's right end).
+fn draw_status_row(state: &mut ThreadList, frame: &mut Frame, row: Rect, count_width: u16) {
+    let reserved = if count_width > 0 { count_width + 1 } else { 0 };
+    let status_row = Rect {
+        width: row.width.saturating_sub(reserved),
+        ..row
+    };
+
     if state.has_stats() {
         draw_status_tabs(frame, status_row, state);
         return;

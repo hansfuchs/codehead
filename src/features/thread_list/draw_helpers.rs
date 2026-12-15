@@ -7,7 +7,8 @@ use crate::domain::notifications::{Kind, Note};
 use ratatui::buffer::Buffer;
 
 impl ThreadList {
-    pub(super) fn draw_cards(&mut self, frame: &mut Frame, list: Rect, tick: usize) {
+    /// The cards in LIST; returns the width of the count of hidden cards (0: none).
+    pub(super) fn draw_cards(&mut self, frame: &mut Frame, list: Rect, tick: usize) -> u16 {
         let cards = if self.cards_at == super::CardsAt::Flush {
             flush(list)
         } else {
@@ -15,7 +16,7 @@ impl ThreadList {
         };
 
         // the count of hidden cards: on the last tab row, right above LIST
-        draw_cards_thread_list(self, frame, cards, list.y.saturating_sub(1), tick);
+        draw_cards_thread_list(self, frame, cards, list.y.saturating_sub(1), tick)
     }
 
     fn draw_card(
@@ -269,13 +270,13 @@ fn padded(outer: Rect) -> Rect {
     }
 }
 
-fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect, count_y: u16, tick: usize) {
+fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect, count_y: u16, tick: usize) -> u16 {
     let places = state.rows();
     let vis: Vec<usize> = places.iter().map(|(i, _)| *i).collect();
 
     if vis.is_empty() {
         draw_cards_msg(frame, list, state);
-        return;
+        return 0;
     }
 
     state.cursor = state.cursor.min(vis.len() - 1);
@@ -335,7 +336,7 @@ fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect,
         ..list
     };
 
-    draw_overflow(frame, count_row, above, below);
+    draw_overflow(frame, count_row, above, below)
 }
 
 /// The cards above OFFSET and below OFFSET + HEIGHT (in part counts), of the cards at YS.
@@ -412,13 +413,18 @@ fn draw_actions_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rec
 }
 
 /// `3↑ · 5↓` right-aligned in ROW.
-fn draw_overflow(frame: &mut Frame, row: Rect, above: usize, below: usize) {
-    if above + below > 0 {
-        frame.render_widget(
-            Paragraph::new(Span::styled(format!("{above}↑ · {below}↓"), theme::muted())).right_aligned(),
-            row,
-        );
+/// The count of hidden cards, right on ROW; returns its width (0: 0 hidden).
+fn draw_overflow(frame: &mut Frame, row: Rect, above: usize, below: usize) -> u16 {
+    if above + below == 0 {
+        return 0;
     }
+
+    let text = format!("{above}↑ · {below}↓");
+    let width = text.chars().count() as u16;
+
+    frame.render_widget(Paragraph::new(Span::styled(text, theme::muted())).right_aligned(), row);
+
+    width
 }
 
 #[cfg(test)]

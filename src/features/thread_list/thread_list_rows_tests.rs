@@ -84,3 +84,21 @@ fn a_step_to_review_shows_once_on_its_card() {
         tags(&[note(Kind::Ask)])
     );
 }
+
+/// More threads than rows, the last status tab picked: the count of hidden threads right of the
+/// tabs, never over them (`all 20` stays whole).
+#[test]
+fn the_hidden_count_leaves_the_status_tabs_whole() {
+    let cards = (0..20).map(|i| card(&format!("t{i}"))).collect();
+    let mut list = ThreadList::new(Mode::Switch, None, None, cards);
+
+    list.stat_pick = Some(crate::features::thread_list::StatusTab::All);
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(54, 20)).unwrap();
+
+    terminal.draw(|frame| list.draw(frame, frame.area(), 0)).unwrap();
+    let buffer = terminal.backend().buffer();
+    let row = |y: u16| (0..54).map(|x| buffer[(x, y)].symbol().to_string()).collect::<String>();
+    let status = (0..20).map(row).find(|text| text.contains("status")).unwrap();
+
+    assert!(status.contains("all 20") && status.contains("0↑ · "), "{status:?}");
+}
