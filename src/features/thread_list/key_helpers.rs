@@ -79,10 +79,6 @@ fn list_key_thread_list(state: &mut ThreadList, key: KeyEvent) -> Out {
         KeyCode::Left | KeyCode::Right if !ctrl => {
             return step_repo_key(key, state);
         }
-        KeyCode::Char('f') if ctrl && state.mode == Mode::Manage => {
-            state.filtering = true;
-            return Out::None;
-        }
         _ => {}
     }
 

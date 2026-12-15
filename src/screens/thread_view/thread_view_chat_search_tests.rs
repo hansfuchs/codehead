@@ -232,3 +232,25 @@ fn a_picked_agent_hides_the_other_messages() {
         "esc: all back: {text:#?}"
     );
 }
+
+#[test]
+fn ctrl_f_with_the_sidebar_keys_toggles_its_filter_not_the_chat_search() {
+    let mut view = view("chatsearch-0007");
+
+    view.sidebar.list = Some(crate::features::thread_list::ThreadList::new(
+        crate::features::thread_list::Mode::Switch,
+        Some("chatsearch-0007".into()),
+        None,
+        Vec::new(),
+    ));
+    view.sidebar.keys = true;
+    key(&mut view, KeyCode::Char('f'), KeyModifiers::CONTROL);
+
+    let filtering = |view: &View| view.sidebar.list.as_ref().is_some_and(|list| list.filtering);
+
+    assert!(filtering(&view) && !view.find.open);
+
+    key(&mut view, KeyCode::Char('f'), KeyModifiers::CONTROL);
+
+    assert!(!filtering(&view) && !view.find.open && view.sidebar.keys);
+}

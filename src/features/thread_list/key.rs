@@ -144,6 +144,13 @@ fn key_thread_list(state: &mut ThreadList, key: KeyEvent) -> Out {
         return Out::None;
     }
 
+    // ctrl+f: the filter takes the keys, again: gives them back (any mode, any focus)
+    if crate::ui::textarea::is_filter_key(&key) {
+        state.filtering = !state.filtering;
+        state.focus = Focus::List;
+        return Out::None;
+    }
+
     if state.filtering {
         match key.code {
             KeyCode::Esc | KeyCode::Enter => state.filtering = false,
