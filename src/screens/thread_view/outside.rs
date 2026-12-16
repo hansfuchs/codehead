@@ -46,6 +46,7 @@ pub(super) fn suspended<B: Backend>(
         event::PopKeyboardEnhancementFlags,
         event::DisableMouseCapture,
         event::DisableBracketedPaste,
+        event::DisableFocusChange,
         terminal::LeaveAlternateScreen,
         cursor::Show
     );
@@ -60,6 +61,7 @@ pub(super) fn suspended<B: Backend>(
         terminal::EnterAlternateScreen,
         event::EnableMouseCapture,
         event::EnableBracketedPaste,
+        event::EnableFocusChange,
         event::PushKeyboardEnhancementFlags(event::KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES)
     );
     let _ = term.clear();

@@ -70,7 +70,7 @@ impl App {
         }
     }
 
-    /// Repo of threads tab item I (worktrees ++ sessions).
+    /// Repo of threads sidebar item I (worktrees ++ sessions).
     pub(super) fn trepo_of(&self, i: usize) -> Option<&Path> {
         let worktrees = self.thread_list.worktrees.as_deref().unwrap_or(&[]);
 
@@ -84,22 +84,9 @@ impl App {
         }
     }
 
-    /// Keys of the threads tab: the thread list's (cards, its tabs, its filter, its actions),
+    /// Keys of the threads sidebar: the thread list's (cards, its tabs, its filter, its actions),
     /// this screen's rows in the views worktrees / claude.
-    pub(super) fn threads_key(&mut self, key: KeyEvent) {
-        use crate::features::thread_list::Out;
-
-        match self.threads_list_key(key) {
-            Out::None | Out::Home => {}
-            Out::Up => self.tabs_focus = true,
-            Out::Open(card) => self.open_card(&card),
-            Out::Pass => {
-                threads_other_key(self, key);
-            }
-        }
-    }
-
-    /// A key of the thread list (the threads tab, the sidebar): its rows, tabs, filter.
+    /// A key of the thread list (the sidebar): its rows, tabs, filter.
     pub(super) fn threads_list_key(&mut self, key: KeyEvent) -> crate::features::thread_list::Out {
         use crate::features::thread_list::Focus;
         let rows = !self.thread_list.tlist.view.cards()
@@ -259,7 +246,7 @@ fn fold_dir(app: &mut App, open: bool, path: &String, collapsed: bool) -> Contro
     ControlFlow::Continue(())
 }
 
-fn threads_other_key(app: &mut App, key: KeyEvent) {
+pub(super) fn threads_other_key(app: &mut App, key: KeyEvent) {
     if let KeyCode::Char('c') = key.code {
         app.toggle_context();
     } else {

@@ -31,7 +31,8 @@ sandbox = "os"                       # $CODEHEAD_SANDBOX
 network = "on"                       # $CODEHEAD_NETWORK
 
 [keys]
-menu    = "ctrl+p"                      # $CODEHEAD_MENU_KEY
+sidebar = "alt+t"                     # $CODEHEAD_SIDEBAR_KEY
+quick   = "alt+m"                     # $CODEHEAD_QUICK_KEY
 command = ">"                         # $CODEHEAD_COMMAND_KEY
 
 [colors]
@@ -82,7 +83,8 @@ output = 10.0
 | `sandbox_access` | `read` | What sandboxed agents get outside their thread's checkouts: `read` (read everywhere, write only the checkouts, temp, caches and the harness's state), `private` (other repos and other threads' worktrees hidden too) or `open` (read + write everywhere). Secrets stay hidden in all 3. A repo's or a thread's own access (the access panel) goes on top |
 | `sandbox_write` | none | More paths sandboxed agents write in, space separated (this device) |
 | `sandbox_deny` | none | More paths 0 sandboxed agent reads, space separated (this device) |
-| `[keys] menu` | `ctrl+p` | the menu key: `F1`-`F12`, `ctrl+<letter>`, `alt+<letter>` |
+| `[keys] sidebar` | `alt+t` | the threads take the keys, again: back. `F7`-`F12`, `ctrl+<letter>`, `alt+<letter>`; it works in the code tab's editor too, so pick a key the editor does not need. A key codehead binds to something else is refused, also from the environment |
+| `[keys] quick` | `alt+m` | the quick commands, the same rules |
 | `[keys] command` | `>` | the char that opens the command dropdown in a prompt: 1 symbol |
 | `[colors] scheme` | `ember` | color preset: `ember` (dark brown, burnt orange accent), `lavender` (violet grays, pastel lavender accent), `coral` (cool grays, coral accent) or `amber` (warm paper, amber accent) |
 | `[colors] <name>` | the scheme's | `#RRGGBB` for 1 slot (base16 / catppuccin model): `base`, `surface0`-`surface2`, `overlay0`, `subtext0`, `text`, `accent`, `on_accent`, `red`, `peach`, `yellow`, `green`, `teal`, `sky`, `mauve`. Old names still work: `panel` → `surface0`, `hover` → `surface1`, `muted` → `subtext0`, `line` → `overlay0`, `ok` → `green`, `danger` → `red`, `warn` → `yellow` |

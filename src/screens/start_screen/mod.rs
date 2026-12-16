@@ -1,4 +1,4 @@
-//! Screens: new (compose, the start) | threads | agents | agent form (new / edit); notes = sub-screen of task. Modals: quick (ctrl+i), y/n confirm, info.
+//! Screens: code (the editor, the start) | new (compose) | merge | settings (agents, flows) | agent form (new / edit); notes = sub-screen of task. Modals: quick (alt+m), y/n confirm, info.
 
 pub(crate) mod start;
 
@@ -40,8 +40,8 @@ use crate::ui::cards::CARD_H;
 /// Below this width the preview goes under the list (1/3 list, 2/3 preview).
 const THIN: u16 = 110;
 
-/// The main tabs in order (F1-F5, alt+1-5). Flows: a sub-tab of the settings.
-const MAIN_TABS: [Tab; 5] = [Tab::New, Tab::Threads, Tab::Merge, Tab::Agents, Tab::Settings];
+/// The main tabs in order (F1-F4, alt+1-4). Agents, flows: sub-tabs of the settings.
+const MAIN_TABS: [Tab; 4] = [Tab::Code, Tab::New, Tab::Merge, Tab::Settings];
 
 /// Choices of REPO (CWD: the dir codehead runs in): current branch, new branch, new branch +
 /// worktree, default branch (main, else master), the other branches (newest commit first).
@@ -164,7 +164,7 @@ fn find_rows(rows: &[(Rect, usize)], at: Position) -> Option<Rect> {
     rows.iter().map(|(rect, _)| *rect).find(|rect| rect.contains(at))
 }
 
-/// Threads tab row of a thread card (the menu opens it like the threads tab does).
+/// Threads sidebar row of a thread card (the menu opens it like the threads sidebar does).
 fn worktree_of(card: &crate::ui::thread_card::Card) -> Worktree {
     let path = card.dir.as_ref().map_or_default(|dir| dir.display().to_string());
     let thread = crate::domain::threads::Thread {
@@ -277,6 +277,7 @@ mod agent_navigation;
 mod agents_draw;
 mod agents_space;
 mod app_state;
+mod code_tab;
 mod commands;
 mod compose_draw;
 mod compose_files;
@@ -380,7 +381,7 @@ use filter_draw::{draw_agent_filter, draw_note_filter};
 
 mod mouse_lists;
 
-use mouse_lists::{mouse_lists, mouse_thread_list};
+use mouse_lists::mouse_lists;
 
 mod mouse_compose;
 

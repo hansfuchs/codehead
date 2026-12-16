@@ -5,7 +5,7 @@ impl App {
     pub(super) fn cur_tab(&self) -> Tab {
         match (self.compose.screen, self.tab) {
             (Screen::Compose, _) => Tab::New,
-            (_, Tab::Flows) => Tab::Settings,
+            (_, Tab::Flows | Tab::Agents) => Tab::Settings,
             (_, tab) => tab,
         }
     }
@@ -15,6 +15,9 @@ impl App {
         self.issues.menu = None;
         self.flow_selection.flow_menu = None;
         self.repository.repo_pick = None;
+
+        // a tab picked: its content has the keys, not the threads sidebar
+        self.thread_list.sidebar.keys = false;
 
         // leaving the settings: their last edit applies
         if tab != Tab::Settings && self.compose.screen == Screen::Pick && self.tab == Tab::Settings {
@@ -29,12 +32,9 @@ impl App {
 
         self.compose.screen = Screen::Pick;
 
-        if tab == Tab::Threads {
-            self.refresh_threads();
-        }
-
         if tab == Tab::Agents {
             self.refresh_agents();
+            self.open_settings_sub(crate::features::settings::Sub::Agents);
         }
 
         if tab == Tab::Merge {
@@ -42,7 +42,7 @@ impl App {
         }
 
         if tab == Tab::Flows {
-            self.open_flows();
+            self.open_settings_sub(crate::features::settings::Sub::Flows);
             self.flows_tab.enter();
         }
 
@@ -123,7 +123,7 @@ impl App {
             KeyCode::Right | KeyCode::Char('l') => self.switch_tab(self.cur_tab().next()),
             KeyCode::Left | KeyCode::Char('h') => self.switch_tab(self.cur_tab().prev()),
             KeyCode::Down | KeyCode::Enter | KeyCode::Char('j') => {
-                focus_content(self, key);
+                focus_content(self);
             }
             // esc: the top level already (esc esc quits); q: 0 quit (menu → quit codehead)
             KeyCode::Up | KeyCode::Esc => {}
@@ -146,7 +146,7 @@ impl App {
     pub(super) fn pick_content_key(&mut self, key: KeyEvent) {
         match self.tab {
             Tab::Notes => self.notes_key(key),
-            Tab::Threads => self.threads_key(key),
+            Tab::Code => self.code_key(key),
             // ↑ on the 1st filter line: the tab row
             Tab::Merge if key.code == KeyCode::Up && self.merge_tab.list_at_top() => self.tabs_focus = true,
             Tab::Merge => {
@@ -154,19 +154,20 @@ impl App {
 
                 self.merge_out(output);
             }
-            Tab::Agents | Tab::New => self.agents_key(key),
+            Tab::Agents => self.agents_sub_key(key),
+            Tab::New => self.agents_key(key),
             Tab::Settings => self.settings_key(key),
             Tab::Flows => self.flows_key(key),
         }
     }
 }
 
-fn focus_content(app: &mut App, key: KeyEvent) {
+fn focus_content(app: &mut App) {
     app.tabs_focus = false;
 
     if app.compose.screen == Screen::Compose {
         app.compose.field = app.fields()[0];
-    } else if matches!(app.tab, Tab::Settings | Tab::Flows)
+    } else if matches!(app.tab, Tab::Settings | Tab::Flows | Tab::Agents)
         && let Some(settings) = &mut app.settings
     {
         // the rail first: ↑↓ picks a section, → goes in
@@ -180,11 +181,6 @@ fn focus_content(app: &mut App, key: KeyEvent) {
 
     // the agents tab: its space row first
     app.agent_list.space_focus = app.compose.screen == Screen::Pick && app.agent_space_shown();
-
-    // the threads tab: its repo tabs first (↓↓: the view tabs, the list)
-    if app.compose.screen == Screen::Pick && app.tab == Tab::Threads && key.code == KeyCode::Down {
-        app.thread_list.tlist.focus = crate::features::thread_list::Focus::Repos;
-    }
 }
 
 fn apply_config(app: &mut App, file: crate::infra::config::File) {

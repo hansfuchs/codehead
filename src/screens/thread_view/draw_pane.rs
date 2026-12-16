@@ -6,6 +6,8 @@ impl View {
             draw_files_pane(self, frame, area, changes_left);
         } else if self.panes.pane == Pane::Merge {
             draw_merge_pane(self, frame, area, changes_left);
+        } else if self.panes.pane == Pane::Code {
+            self.draw_code_pane(frame, area, changes_left);
         } else if self.panes.pane == Pane::Chat {
             self.draw_stream(frame, area);
         } else {

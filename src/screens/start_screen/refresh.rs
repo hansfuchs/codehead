@@ -47,7 +47,6 @@ impl App {
     pub(super) fn load_threads(&mut self) {
         self.thread_list.thread_reads.invalidate();
         self.thread_list.session_reads.invalidate();
-        self.thread_list.detail_reads.invalidate();
         self.refresh_threads();
     }
 
@@ -149,7 +148,7 @@ impl App {
     /// at 30 fps.
     pub(crate) fn avatars_on_screen(&self) -> bool {
         matches!(self.overlays.modal, Some(Modal::Agent(_)))
-            || self.cur_tab() == Tab::Agents
+            || (self.compose.screen == Screen::Pick && self.tab == Tab::Agents)
             || self.overlays.menu.is_some()
             || (self.compose.screen == Screen::Compose && self.compose.sidebar.shown())
     }
@@ -174,6 +173,7 @@ impl App {
         poll_models(self, &mut dirty);
 
         dirty |= self.poll_issues();
+        dirty |= self.poll_code();
 
         // the merge tab's list read: its spinner and seconds move
         let reading = self.compose.screen == Screen::Pick && self.tab == Tab::Merge && self.merge_tab.reading();
@@ -242,7 +242,7 @@ fn poll_controls(app: &mut App, dirty: &mut bool) {
 }
 
 fn poll_thread_list(app: &mut App, dirty: &mut bool) -> bool {
-    let shown = (app.compose.screen == Screen::Pick && app.tab == Tab::Threads) || app.thread_list.sidebar.shown();
+    let shown = app.thread_list.sidebar.shown();
     let busy = app.thread_list.tlist.waiting();
 
     app.thread_list.tlist.poll(shown);
@@ -371,10 +371,9 @@ fn poll_agent_jobs(app: &mut App, dirty: &mut bool) {
 }
 
 fn poll_previews(app: &mut App, dirty: &mut bool) {
-    let (details, extras) = (app.thread_list.detail_reads.poll(), app.thread_list.extra_reads.poll());
+    let extras = app.thread_list.extra_reads.poll();
 
-    *dirty |= !details.is_empty() || !extras.is_empty();
-    app.thread_list.tpreview.extend(details);
+    *dirty |= !extras.is_empty();
     app.agent_list.apreview.extend(extras);
 
     for ((), notes) in app.note_list.note_reads.poll() {
@@ -387,8 +386,7 @@ fn poll_previews(app: &mut App, dirty: &mut bool) {
     }
 
     match app.cur_tab() {
-        Tab::Threads => app.refresh_threads(),
-        Tab::Agents => app.refresh_agents(),
+        Tab::Settings if app.tab == Tab::Agents => app.refresh_agents(),
         Tab::Notes => {
             let root = app.cfg.notes.clone();
 

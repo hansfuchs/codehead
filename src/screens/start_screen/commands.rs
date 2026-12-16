@@ -12,9 +12,11 @@ impl App {
 
     pub(super) fn commands(&self) -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
         match (self.compose.screen, self.tab) {
+            // the sidebar's list with the keys: its letters, its menu
+            _ if self.sidebar_keys() => commands_threads(),
             (Screen::Compose, _) => commands_compose(),
             (Screen::Pick, Tab::Notes) => commands_notes(),
-            (Screen::Pick, Tab::Threads) => commands_threads(),
+            (Screen::Pick, Tab::Code) => commands_code(self.editor_keys()),
             (Screen::Pick, Tab::Agents | Tab::New) => commands_agents(),
             (Screen::Pick, Tab::Merge) => commands_merge(),
             (Screen::Pick, Tab::Flows) => commands_flows(),
@@ -28,9 +30,10 @@ impl App {
         let mut items = Vec::new();
 
         let title = match self.cur_tab() {
+            _ if self.sidebar_keys() => "threads",
+            Tab::Code => "code",
             Tab::New => "task",
             Tab::Notes => "notes",
-            Tab::Threads => "threads",
             Tab::Merge => "merge",
             Tab::Agents => "agents",
             Tab::Flows => "flows",
@@ -76,7 +79,13 @@ impl App {
     }
 
     pub(super) fn open_menu(&mut self) {
-        let (cmds, help) = self.commands();
+        let (mut cmds, help) = self.commands();
+
+        cmds.extend([
+            Cmd::new("u", "notifications (outside the editor: ctrl+n)", Act::Notifications),
+            Cmd::new("b", crate::ui::sidebar::toggle_label(), Act::Sidebar),
+        ]);
+
         let mut items: Vec<crate::screens::quick_menu::Item> = cmds
             .iter()
             .enumerate()
@@ -92,6 +101,11 @@ impl App {
             help.iter()
                 .map(|(key, label)| crate::screens::quick_menu::Item::key_row(key, label, "keys")),
         );
+        items.push(crate::screens::quick_menu::Item::key_row(
+            &crate::infra::config::sidebar_key().label,
+            "the threads sidebar, again: back",
+            "keys",
+        ));
         self.overlays.menu = Some(crate::screens::quick_menu::Menu::new(items));
         self.overlays.menu_cmds = cmds;
     }
@@ -127,7 +141,7 @@ fn commands_compose() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
         vec![
             ("↑↓", "field (↑ on the prompt's 1st row leaves it)"),
             ("ctrl+.", "actions of the field: agents card → its flow"),
-            ("F1-F5 · alt+1-5", "main tabs"),
+            ("F1-F4 · alt+1-4", "main tabs"),
             ("enter", "title: next field · notes: pick · prompt: new line"),
             ("x on notes", "drop notes + Claude Code context"),
             (
@@ -216,8 +230,36 @@ fn commands_threads() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
                 "c",
                 "thread / claude session: last response in / out of the task context",
             ),
-            ("F1-F5 · alt+1-5", "switch tab"),
-            ("esc", "clear filter · clear selection"),
+            ("F1-F4 · alt+1-4", "switch tab"),
+            ("esc · tab", "clear filter · clear selection · keys back to the tab"),
+        ],
+    )
+}
+
+fn commands_code(in_editor: bool) -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
+    if in_editor {
+        return (
+            vec![
+                Cmd::new("alt+1", "tabs row: the keys out of the editor", Act::TabsRow),
+                Cmd::new("menu", "quit codehead", Act::Quit),
+            ],
+            vec![
+                ("all others", "the editor's"),
+                ("F1", "codehead's, not the editor's help"),
+                ("alt+2-4", "switch tab"),
+            ],
+        );
+    }
+
+    (
+        vec![
+            Cmd::new("alt+1", "editor: the keys in it", Act::Editor),
+            Cmd::new("menu", "quit codehead", Act::Quit),
+        ],
+        vec![
+            ("every key", "the editor's (settings › code_editor: flow, nvim, hx)"),
+            ("alt+2-4", "switch tab"),
+            ("enter", "0 editor runs: start it"),
         ],
     )
 }
@@ -240,7 +282,7 @@ fn commands_agents() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
             ("↑↓←→", "move in the card grid · ↑ on top row: tabs"),
             ("enter", "edit agent"),
             ("ctrl+f", "filter: enter / esc back to the cards"),
-            ("F1-F5 · alt+1-5", "switch tab"),
+            ("F1-F4 · alt+1-4", "switch tab"),
             ("esc", "clear the filter"),
         ],
     )

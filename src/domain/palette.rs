@@ -290,6 +290,8 @@ pub(crate) fn set_palette(palette: Palette) {
 
 /// The terminal's 16 palette colors (OSC 4 replies), read once at start. Unanswered: xterm's.
 pub(crate) static PALETTE: std::sync::OnceLock<[(u8, u8, u8); 16]> = std::sync::OnceLock::new();
+/// The terminal's default fg and bg (OSC 10, 11); None: it did not say.
+pub(crate) static DEFAULT_COLORS: std::sync::OnceLock<[Option<(u8, u8, u8)>; 2]> = std::sync::OnceLock::new();
 
 pub(crate) const XTERM: [(u8, u8, u8); 16] = [
     (0, 0, 0),

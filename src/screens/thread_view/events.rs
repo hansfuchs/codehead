@@ -62,6 +62,7 @@ impl View {
             self.shell_state.shell_cwd = dir.clone();
         }
 
+        self.panes.code.dir = super::workspot::top(&dir);
         self.cwd = dir;
         self.checkout_state.checkouts.clear();
         self.load_checkouts();

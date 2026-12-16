@@ -1,19 +1,19 @@
 use super::*;
 
-fn ctrl_p(app: &mut App) {
-    key(app, KeyCode::Char('p'), KeyModifiers::CONTROL);
+fn alt_t(app: &mut App) {
+    key(app, KeyCode::Char('t'), KeyModifiers::ALT);
 }
 
-/// The new-thread form: ctrl+p shows the threads left of its own sidebar, the field keeps its
-/// text; the list has the keys, esc gives them back; ctrl+p hides it, the form's sidebar stays.
+/// The new-thread form, the sidebar hidden: alt+t shows the threads left of its own sidebar while
+/// they have the keys; esc and alt+t go back to the field, the form's sidebar stays.
 #[test]
-fn ctrl_p_on_the_new_thread_form_toggles_the_threads_not_the_agents() {
+fn alt_t_on_the_new_thread_form_goes_to_the_threads_and_back() {
     let mut app = test_app();
 
     app.thread_list.tlist.set_cards(vec![card("one", |_| {})]);
     app.compose.screen = Screen::Compose;
     app.compose.field = Field::Title;
-    ctrl_p(&mut app);
+    alt_t(&mut app);
     let shown = drawn(&mut app, 240, 48);
 
     assert!(app.thread_list.sidebar.shown(), "{shown}");
@@ -29,7 +29,13 @@ fn ctrl_p_on_the_new_thread_form_toggles_the_threads_not_the_agents() {
 
     assert!(!app.thread_list.sidebar.keys, "esc: the keys back on the form");
 
-    ctrl_p(&mut app);
+    alt_t(&mut app);
+    let focused = drawn(&mut app, 240, 48);
+
+    assert!(app.thread_list.sidebar.shown(), "{focused}");
+    assert!(app.thread_list.sidebar.keys);
+
+    alt_t(&mut app);
     let hidden = drawn(&mut app, 240, 48);
 
     assert!(!app.thread_list.sidebar.shown(), "{hidden}");
@@ -37,76 +43,57 @@ fn ctrl_p_on_the_new_thread_form_toggles_the_threads_not_the_agents() {
     assert!(app.compose.field == Field::Title);
 }
 
-/// The threads tab shows the sidebar over a hidden one; leaving it hides the sidebar again.
-/// Shown before: it stays on the next tab.
+/// Out of a thread as in one: the threads sidebar from row 0, the main tabs right of it.
 #[test]
-fn the_threads_tab_shows_the_sidebar_and_leaving_it_keeps_the_choice() {
+fn the_sidebar_takes_the_full_height_and_the_header_sits_right_of_it() {
     let mut app = test_app();
 
     app.thread_list.tlist.set_cards(vec![card("one", |_| {})]);
-    app.switch_tab(Tab::Threads);
-    let threads = drawn(&mut app, 200, 40);
+    app.focus_threads_sidebar();
+    let text = drawn(&mut app, 200, 40);
+    let top = text.lines().next().unwrap_or_default();
 
-    assert!(
-        app.thread_list.sidebar.shown(),
-        "hidden before, shown on the threads tab: {threads}"
-    );
-
-    ctrl_p(&mut app);
-
-    assert!(crate::ui::sidebar::hidden(), "ctrl+p on the threads tab: 0 change");
-
-    app.switch_tab(Tab::Agents);
-    let agents = drawn(&mut app, 200, 40);
-
-    assert!(!app.thread_list.sidebar.shown(), "hidden again: {agents}");
-
-    ctrl_p(&mut app);
-    app.switch_tab(Tab::Threads);
-    let _ = drawn(&mut app, 200, 40);
-
-    app.switch_tab(Tab::Merge);
-    let merge = drawn(&mut app, 200, 40);
-
-    assert!(app.thread_list.sidebar.shown(), "shown before: it stays: {merge}");
-    assert!(merge.contains("thread one"), "{merge}");
+    assert!(top.trim_start().starts_with("threads"), "{text}");
+    assert!(top.contains("code") && top.contains("settings"), "{text}");
+    assert!(text.contains("thread one"), "{text}");
+    assert!(app.thread_list.sidebar.keys && !app.tabs_focus);
 }
 
-/// The threads tab right of the sidebar: the chat of the card under the cursor (its last turn).
+/// 0 hint is cut mid-word, and the list's footer names the place esc goes back to.
 #[test]
-fn the_threads_tab_shows_the_chat_of_the_card_under_the_cursor() {
-    use crate::engine::store::{self, Event, Kind};
-
+fn the_footer_ends_at_a_whole_hint_and_names_the_way_back() {
     let mut app = test_app();
-    let thread = store::Thread::new("chat", "task", &std::env::temp_dir(), vec!["ada".into()]);
 
-    thread.save().unwrap();
-    let prompt = Kind::Prompt {
-        from: "owner".into(),
-        to: vec!["ada".into()],
-        text: "paint the fence green".into(),
-    };
+    app.thread_list.tlist.set_cards(vec![card("one", |_| {})]);
+    app.compose.screen = Screen::Compose;
+    let narrow = drawn(&mut app, 80, 40);
+    let footer = narrow.trim_end().lines().last().unwrap_or_default();
 
-    store::append(&thread.id, &Event::new(None, prompt)).unwrap();
-    app.thread_list.tlist.set_cards(vec![card(&thread.id, |_| {})]);
-    app.switch_tab(Tab::Threads);
-    app.tabs_focus = false;
-    let _ = drawn(&mut app, 200, 40);
+    assert!(footer.contains("ctrl+v image") && !footer.contains("field"), "{footer}");
+    assert!(footer.contains("  alt+t threads  alt+m quick"), "{footer}");
 
-    // the chat comes off the UI thread
-    for _ in 0..200 {
-        let read = app.thread_list.detail_reads.poll();
+    drawn(&mut app, 200, 40);
+    alt_t(&mut app);
+    let list = drawn(&mut app, 200, 40);
 
-        app.thread_list.tpreview.extend(read);
+    assert!(list.contains("esc / alt+t: new thread"), "{list}");
+}
 
-        if app.thread_list.tpreview.keys().any(|key| key.starts_with("chat:")) {
-            break;
-        }
+/// The window shrinks while the threads have the keys: back to the form's field, and why.
+#[test]
+fn a_shrunk_window_gives_the_threads_keys_back() {
+    let mut app = test_app();
 
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
+    app.thread_list.tlist.set_cards(vec![card("one", |_| {})]);
+    app.compose.screen = Screen::Compose;
+    app.compose.field = Field::Title;
+    drawn(&mut app, 200, 40);
+    alt_t(&mut app);
 
-    let text = drawn(&mut app, 200, 40);
+    assert!(app.sidebar_keys());
 
-    assert!(text.contains("paint the fence green"), "{text}");
+    let shrunk = drawn(&mut app, 80, 40);
+
+    assert!(!app.sidebar_keys() && app.compose.field == Field::Title, "{shrunk}");
+    assert!(shrunk.contains("the threads need 109 columns"), "{shrunk}");
 }

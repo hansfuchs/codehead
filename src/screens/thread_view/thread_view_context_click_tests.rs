@@ -51,7 +51,7 @@ fn a_right_click_on_the_prompt_opens_its_context_menu() {
 fn a_right_click_on_the_changes_view_focuses_it_and_retargets_an_open_menu() {
     let mut view = view();
 
-    view.key(KeyEvent::new(KeyCode::Char('2'), KeyModifiers::ALT));
+    view.key(KeyEvent::new(KeyCode::Char('3'), KeyModifiers::ALT));
     view.panes.prompt_focus = true;
     screen(&mut view);
     let input = view.layout.input_rect;

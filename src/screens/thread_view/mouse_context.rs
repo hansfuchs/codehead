@@ -1,4 +1,4 @@
-use super::{MouseEvent, Pane, Position, Region, View};
+use super::{MouseEvent, Position, Region, View};
 
 impl View {
     /// A right click: the thing under it takes the focus (0 action of its own), then its context
@@ -60,7 +60,7 @@ fn context_target(view: &mut View, event: MouseEvent, at: Position) -> bool {
         return view.agents.agents_focus.is_some();
     }
 
-    if view.panes.pane != Pane::Chat && view.layout.view_rect.contains(at) {
+    if view.side_view() && view.layout.view_rect.contains(at) {
         view.set_region(Region::View);
         return view.mouse_act(event, at, true).is_break();
     }

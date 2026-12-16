@@ -47,7 +47,7 @@ fn quest_changes() -> Quest {
         title: "check and commit",
         tasks: vec![Task::Changes, Task::Ide, Task::Stage, Task::Commit],
         about: &[
-            "4 views per thread: chat F1 · changes F2 · merge F3 · files F4.",
+            "4 views per thread: code F1 · changes F2 · merge F3 · files F4.",
             "changes: the diff of the checkout. comment, stage, commit, push.",
             "e: the line under the cursor in your IDE.",
             "threads in 1 checkout share it: commit only your task's files.",
@@ -91,7 +91,7 @@ fn quest_threads() -> Quest {
         tasks: vec![Task::Menu, Task::Switch],
         about: &[
             "1 thread per task, as many as you like, all at work at once.",
-            "ctrl+p: the sidebar on / off. its threads: a click opens one. ctrl+i: the quick commands.",
+            "alt+t: the threads and back. enter or a click opens one. alt+m: the quick commands.",
             "a thread that needs you shows it in the list.",
         ],
         doc: "concepts/threads/",
@@ -135,7 +135,7 @@ fn quest_finish() -> Quest {
         title: "finish",
         tasks: vec![Task::Leave],
         about: &[
-            "keys to keep: tab focus · ctrl+. actions · ctrl+p sidebar · ctrl+i quick · F1-F4 views · @ agents · # shortcuts · esc esc back.",
+            "keys to keep: tab focus · ctrl+. actions · alt+t threads · alt+m quick · alt+1 editor · F1-F5 views · @ agents · # shortcuts · esc esc back.",
         ],
         doc: "reference/keys/",
         advanced: true,

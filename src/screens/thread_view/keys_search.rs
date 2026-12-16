@@ -1,10 +1,10 @@
-use super::{KeyEvent, Pane, View};
+use super::{KeyEvent, View};
 
 impl View {
     pub(super) fn key_search(&mut self, key: KeyEvent) -> Option<bool> {
         let filter = crate::ui::textarea::is_filter_key(&key);
 
-        if filter && (self.panes.pane == Pane::Chat || (self.layout.wide_split && self.panes.prompt_focus)) {
+        if filter && (!self.side_view() || (self.layout.wide_split && self.panes.prompt_focus)) {
             open_chat_search(self);
             return Some(false);
         }

@@ -16,7 +16,7 @@ impl App {
             return;
         }
 
-        if self.overlays.modal.is_some() {
+        if self.overlays.modal.is_some() || self.code_paste(text) {
             return;
         }
 

@@ -19,7 +19,7 @@ const fn color(key: &'static str, label: &'static str, help: &'static str) -> Sp
     spec(key, label, help).kind(Kind::Color)
 }
 
-pub(super) const SPECS: [Spec; 49] = [
+pub(super) const SPECS: [Spec; 50] = [
     spec("notes", "notes", "Directory of the Markdown notes. ~ is the home directory.")
         .env("CODEHEAD_NOTES")
         .kind(Kind::Path),
@@ -81,11 +81,18 @@ pub(super) const SPECS: [Spec; 49] = [
     .kind(kinds::EDITS),
     spec(
         "editor",
-        "editor",
+        "IDE",
         "IDE of e (changes, files) and of menu → IDE. Other: a command or a path.",
     )
     .env("CODEHEAD_EDITOR")
     .kind(kinds::EDITOR),
+    spec(
+        "code_editor",
+        "code tab editor",
+        "Editor left of the chat in the code tab: alt+1 starts it, alt+1 swaps the keys. Other: a command line.",
+    )
+    .env("CODEHEAD_CODE_EDITOR")
+    .kind(kinds::CODE_EDITOR),
     spec(
         "previews",
         "previews",
@@ -178,14 +185,14 @@ pub(super) const SPECS: [Spec; 49] = [
     spec(
         "keys.sidebar",
         "sidebar",
-        "Shows and hides the sidebar. Press the key: F7 to F12, ctrl + a letter, alt + a letter (1 codehead binds to nothing else).",
+        "Gives the keys to the threads, again: back where they were; works in the code tab's editor too. Press the key: F7 to F12, ctrl + a letter, alt + a letter (1 codehead binds to nothing else).",
     )
     .env("CODEHEAD_SIDEBAR_KEY")
     .kind(Kind::Key),
     spec(
         "keys.quick",
         "quick",
-        "Opens the quick commands. Press the key: F7 to F12, ctrl + a letter, alt + a letter (1 codehead binds to nothing else).",
+        "Opens the quick commands; works in the code tab's editor too. Press the key: F7 to F12, ctrl + a letter, alt + a letter (1 codehead binds to nothing else).",
     )
     .env("CODEHEAD_QUICK_KEY")
     .kind(Kind::Key),

@@ -74,7 +74,7 @@ fn coach_follows_a_pair_through_every_quest() {
 
     // quest 3: the changes view, the IDE (mocked), then git's state (stage, commit)
     assert!(
-        !coach.see_view(&peek(Pane::Chat, true)),
+        !coach.see_view(&peek(Pane::Code, true)),
         "the menu before the changes view: 0 step"
     );
     assert!(coach.see_view(&peek(Pane::Changes, false)));
@@ -128,10 +128,10 @@ fn assert_remaining_pair_quests(mut coach: Coach) {
     assert_eq!(coach.current(), Some(Task::Merged));
     assert!(coach.reach(Task::Merged));
 
-    // quest 6: ctrl+p, the switch; quest 7: the menu, n, a flow, the start, the flow's end
-    assert!(coach.see_view(&peek(Pane::Chat, true)));
+    // quest 6: alt+m, the switch; quest 7: the menu, n, a flow, the start, the flow's end
+    assert!(coach.see_view(&peek(Pane::Code, true)));
     assert!(coach.reach(Task::Switch));
-    assert!(coach.see_view(&peek(Pane::Chat, true)));
+    assert!(coach.see_view(&peek(Pane::Code, true)));
     assert!(coach.reach(Task::New));
     assert!(coach.tick(Task::Flow));
     assert!(coach.reach(Task::Start));

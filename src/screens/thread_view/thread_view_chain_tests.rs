@@ -20,12 +20,16 @@ fn saved(title: &str, parent: Option<&Thread>, relation: &str, created: u64) -> 
 }
 
 fn row0(view: &mut View) -> String {
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
+    row0_at(view, 120)
+}
+
+fn row0_at(view: &mut View, width: u16) -> String {
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, 40)).unwrap();
 
     terminal.draw(|frame| view.draw(frame)).unwrap();
     let buffer = terminal.backend().buffer().clone();
 
-    (0..120).map(|x| buffer[(x, 0)].symbol().to_string()).collect()
+    (0..width).map(|x| buffer[(x, 0)].symbol().to_string()).collect()
 }
 
 #[test]
@@ -68,7 +72,8 @@ fn a_click_on_the_chain_opens_it_in_the_sidebar() {
     let (tx, _rx) = crate::infra::bus::channel();
     let mut view = View::new(&next.id, Path::new("/tmp"), &next.title, tx);
 
-    row0(&mut view);
+    view.agents.members = vec!["zed".into()];
+    row0_at(&mut view, 200);
     let rect = view.chain.rect.unwrap();
 
     view.mouse(MouseEvent {
@@ -82,4 +87,21 @@ fn a_click_on_the_chain_opens_it_in_the_sidebar() {
 
     assert!(view.sidebar.keys);
     assert_eq!(list.query(), format!("chain:{}", root.id));
+}
+
+/// 0 room for the sidebar: the click says so, the keys stay in the prompt.
+#[test]
+fn a_click_on_the_chain_without_room_moves_nothing() {
+    let _env = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let root = saved("narrow: fix", None, "", 1);
+    let next = saved("narrow: fix (cont.)", Some(&root), HANDOFF, 2);
+    let (tx, _rx) = crate::infra::bus::channel();
+    let mut view = View::new(&next.id, Path::new("/tmp"), &next.title, tx);
+
+    row0(&mut view);
+    view.open_chain();
+
+    assert!(!view.sidebar.keys && view.toast.is_some());
 }

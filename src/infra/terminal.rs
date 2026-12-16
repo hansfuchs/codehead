@@ -1,9 +1,18 @@
 use std::io::{self, Write};
 use std::time::{Duration, Instant};
 
-use ratatui::crossterm::event::{self, DisableBracketedPaste, DisableMouseCapture, Event, PopKeyboardEnhancementFlags};
+use ratatui::crossterm::event::{
+    self, DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, Event, PopKeyboardEnhancementFlags,
+};
 use ratatui::crossterm::terminal::{self, LeaveAlternateScreen};
 use ratatui::crossterm::{cursor, execute};
+
+/// The cursor's shape from now on: DECSCUSR SHAPE (0: the terminal's own).
+pub(crate) fn cursor_shape(shape: u8) {
+    let mut out = io::stdout();
+
+    let _ = write!(out, "\x1b[{shape} q").and_then(|()| out.flush());
+}
 
 pub(crate) fn fail(msg: &str, code: i32) -> ! {
     // not eprintln: on a closed terminal it panics, exit 101 instead of CODE
@@ -22,6 +31,7 @@ pub(crate) fn restore_on_panic() {
             PopKeyboardEnhancementFlags,
             DisableMouseCapture,
             DisableBracketedPaste,
+            DisableFocusChange,
             cursor::Show,
             LeaveAlternateScreen
         );

@@ -396,25 +396,6 @@ pub(crate) fn update(id: &str, change: impl FnOnce(&mut Thread)) -> Result<Threa
     .map_err(|error| format!("{}: {error}", lock.display()))?
 }
 
-/// The thread updated last, by its thread.json's time (1 parse, not 1 per thread).
-pub(crate) fn latest() -> Option<Thread> {
-    let rd = std::fs::read_dir(threads_dir()).ok()?;
-    let mut by_time: Vec<(std::time::SystemTime, PathBuf)> = rd
-        .flatten()
-        .map(|entry| entry.path().join("thread.json"))
-        .filter_map(|path| Some((std::fs::metadata(&path).ok()?.modified().ok()?, path)))
-        .collect();
-
-    by_time.sort_by_key(|(modified, _)| std::cmp::Reverse(*modified));
-
-    // the newest that is no sub-thread (a running sub-thread writes its thread.json often), not
-    // archived (an archive writes its thread.json last)
-    by_time
-        .iter()
-        .filter_map(|(_, path)| serde_json::from_slice::<Thread>(&std::fs::read(path).ok()?).ok())
-        .find(|thread| thread.of.is_none() && thread.state != "archived")
-}
-
 /// Every thread, newest activity first.
 pub(crate) fn all() -> Vec<Thread> {
     all_in(&threads_dir())

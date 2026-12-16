@@ -10,13 +10,6 @@ fn press(app: &mut App, code: KeyCode) {
 fn a_tab_hotkey_works_with_the_tabs_row_in_focus() {
     let mut app = app_with(None);
 
-    app.switch_tab(Tab::Threads);
-    app.tabs_focus = true;
-    app.key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::CONTROL));
-
-    assert!(app.thread_list.tlist.filtering && !app.tabs_focus);
-
-    press(&mut app, KeyCode::Esc);
     app.switch_tab(Tab::Agents);
     app.tabs_focus = true;
     app.key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::CONTROL));

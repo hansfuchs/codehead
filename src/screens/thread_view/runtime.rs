@@ -27,6 +27,32 @@ pub(crate) fn open_1st_frame<B: Backend>(term: &mut Terminal<B>, id: &str, cwd: 
         .map_err(|error| error.to_string())
 }
 
+/// Perf suite: a view on CWD with EDITOR in its code tab, the keys in it. Each call: 1 typed
+/// key to the editor, then 1 frame of WIDTH x HEIGHT.
+#[cfg(test)]
+pub(crate) fn code_key_frame(
+    cwd: &Path,
+    editor: crate::features::code::Editor,
+    (width, height): (u16, u16),
+) -> impl FnMut(char) {
+    let (tx, rx) = crate::infra::bus::channel();
+    let mut view = View::new("perf-code-tab", cwd, "", tx);
+    let mut term = Terminal::new(ratatui::backend::TestBackend::new(width, height)).expect("a test terminal");
+
+    view.start_editor(editor);
+
+    move |typed| {
+        // the view's channel stays open: its sends must not fail
+        let _open = &rx;
+
+        view.key(super::KeyEvent::new(
+            super::KeyCode::Char(typed),
+            super::KeyModifiers::NONE,
+        ));
+        term.draw(|frame| view.draw(frame)).expect("a test frame");
+    }
+}
+
 /// EXIT of a sub-thread's view (MAIN: the thread it runs for): back (esc esc) goes to MAIN, not
 /// to the start screen.
 pub(super) fn to_main(exit: Exit, main: Option<&str>) -> Exit {
@@ -187,6 +213,10 @@ impl Runtime {
         // a draft held back while typing (`save_prompt_soon`): on disk before the view goes
         self.view.save_prompt();
         crate::ui::thread_card::mark_seen_now(&self.id);
+
+        // the editor stays up for the next visit, and hears it lost the keys (autosave on blur)
+        crate::features::code::with(&self.view.panes.code.dir, |session| session.focus(false));
+        self.view.send_cursor_shape();
         to_main(std::mem::replace(&mut self.view.exit, Exit::Back), self.main.as_deref())
     }
 

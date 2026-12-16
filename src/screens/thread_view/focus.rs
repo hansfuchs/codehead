@@ -8,6 +8,8 @@ impl View {
             return;
         }
 
+        self.remember_region();
+
         let want = agent.map(String::from).or_else(|| self.default_to().into_iter().next());
         let at = want
             .and_then(|name| self.agents.order.iter().position(|agent| *agent == name))
@@ -24,7 +26,7 @@ impl View {
             .for_each(crate::features::flows::flow_bar::FlowBar::close);
 
         // the box shows in the chat (and next to a wide changes view)
-        if self.panes.pane != Pane::Chat && !self.layout.wide_split {
+        if self.side_view() && !self.layout.wide_split {
             self.set_pane(Pane::Chat);
         }
 
@@ -47,7 +49,7 @@ impl View {
             regions.push(Region::Agents);
         }
 
-        if self.panes.pane != Pane::Chat {
+        if self.side_view() {
             push_view_regions(self, &mut regions);
         }
 
@@ -60,6 +62,16 @@ impl View {
         regions
     }
 
+    /// The tab's content has the keys (the chat: its prompt), not the sidebar, not the prompt
+    /// right of a view.
+    pub(super) fn tab_keys(&self) -> bool {
+        match self.region() {
+            Region::Threads | Region::Agents => false,
+            Region::Prompt | Region::Ask => !self.side_view(),
+            Region::View | Region::Panel | Region::Repos => true,
+        }
+    }
+
     /// The region with the keys.
     pub(super) fn region(&self) -> Region {
         if self.sidebar.keys && self.sidebar.has_list() {
@@ -68,7 +80,7 @@ impl View {
             Region::Agents
         } else if self.ask.focus && !self.thread.asks.is_empty() {
             Region::Ask
-        } else if self.panes.pane != Pane::Chat && !self.panes.prompt_focus {
+        } else if self.side_view() && !self.panes.prompt_focus {
             view_region(self)
         } else {
             Region::Prompt
@@ -77,6 +89,12 @@ impl View {
 
     /// The keys to REGION; every box, bar and dropdown that holds them lets go.
     pub(super) fn set_region(&mut self, region: Region) {
+        if matches!(region, Region::Threads | Region::Agents) {
+            self.remember_region();
+        } else {
+            self.sidebar.before = None;
+        }
+
         self.agents.agents_focus = None;
         self.ask.focus = false;
         self.checkout_state.repo_focus = false;
@@ -86,7 +104,7 @@ impl View {
         self.flowbars
             .iter_mut()
             .for_each(crate::features::flows::flow_bar::FlowBar::close);
-        let side = self.panes.pane != Pane::Chat;
+        let side = self.side_view();
 
         match region {
             Region::Prompt | Region::Threads => self.panes.prompt_focus = side,
@@ -108,6 +126,37 @@ impl View {
         }
 
         self.stream.dirty = true;
+    }
+
+    /// The keys are about to go to the sidebar: where `leave_sidebar` brings them back to.
+    fn remember_region(&mut self) {
+        let region = self.region();
+
+        if self.sidebar.before.is_none() && !matches!(region, Region::Threads | Region::Agents) {
+            self.sidebar.before = Some(region);
+        }
+    }
+
+    /// The keys out of the sidebar, back where they came from (else the prompt).
+    pub(super) fn leave_sidebar(&mut self) {
+        let back = self.sidebar.before.take().unwrap_or(Region::Prompt);
+
+        self.set_region(back);
+    }
+
+    /// The owner picked PANE (its key, its tab): the keys go there. The code tab: its editor.
+    pub(super) fn go_to(&mut self, pane: Pane) {
+        self.sidebar.keys = false;
+        self.agents.agents_focus = None;
+        self.ide.ide_pick = None;
+
+        if pane == Pane::Code {
+            self.open_code();
+            return;
+        }
+
+        self.set_pane(pane);
+        self.panes.prompt_focus = false;
     }
 
     /// Tab (STEP 1) / shift+tab (STEP -1): the next / previous region.
@@ -142,7 +191,7 @@ impl View {
                 Pane::Changes => self.panes.changes.typing(),
                 Pane::Merge => self.merge_state.merge.typing(),
                 Pane::Files => self.panes.files.typing(),
-                Pane::Chat => false,
+                Pane::Code | Pane::Chat => false,
             },
             _ => false,
         }
@@ -159,7 +208,10 @@ fn push_view_regions(view: &View, regions: &mut Vec<Region>) {
         regions.push(Region::Repos);
     }
 
-    regions.push(Region::View);
+    // the editor takes tab itself: tab never walks into it, alt+1 does
+    if view.panes.pane != Pane::Code {
+        regions.push(Region::View);
+    }
 }
 
 fn view_region(view: &View) -> Region {

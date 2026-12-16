@@ -1,4 +1,4 @@
-use super::{Exit, KeyModifiers, MouseEvent, Pane, Position, View, open_url};
+use super::{KeyModifiers, MouseEvent, Pane, Position, View, open_url};
 use std::ops::ControlFlow;
 impl View {
     pub(super) fn mouse_agents(&mut self, event: MouseEvent, at: Position, click: bool) -> bool {
@@ -73,12 +73,6 @@ impl View {
     }
 
     pub(super) fn mouse_navigation(&mut self, at: Position, click: bool) -> bool {
-        if click && self.layout.home_rect.contains(at) {
-            self.exit = Exit::Back;
-            self.mouse_exit = true;
-            return true;
-        }
-
         if click && self.chain.rect.is_some_and(|rect| rect.contains(at)) {
             self.open_chain();
             return true;
@@ -86,7 +80,7 @@ impl View {
 
         // the view bar
         if click && let Some(&(_, pane)) = self.layout.bar_rects.iter().find(|(rect, _)| rect.contains(at)) {
-            self.set_pane(pane);
+            self.go_to(pane);
             return true;
         }
 
@@ -134,6 +128,8 @@ impl View {
 fn mouse_view(view: &mut View, event: MouseEvent) {
     if view.panes.pane == Pane::Files {
         view.panes.files.mouse(event);
+    } else if view.panes.pane == Pane::Code {
+        view.mouse_editor(event);
     } else if view.panes.pane == Pane::Merge {
         let act = view.merge_state.merge.mouse(event);
 

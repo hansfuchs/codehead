@@ -9,6 +9,15 @@ fn osc4_replies() {
 }
 
 #[test]
+fn the_default_fg_and_bg_replies_follow_the_16_colors() {
+    let replies = "\x1b]10;rgb:ffff/ffff/ffff\x1b\\\x1b]11;rgb:1010/1010/1010\x07";
+
+    let colors = parse_osc4(replies);
+
+    assert_eq!(colors, vec![(16, (255, 255, 255)), (17, (16, 16, 16))]);
+}
+
+#[test]
 fn hint_keys_stand_out() {
     let spans = hints("tab: menu · ctrl+f filter · enter");
     let keys: Vec<&str> = spans
@@ -143,4 +152,22 @@ fn the_default_is_ember_burnt_orange_on_dark_brown() {
     let ratio = (lum(EMBER.accent) + 0.05) / (lum(EMBER.base) + 0.05);
 
     assert!(ratio >= 4.5, "{ratio}");
+}
+
+#[test]
+fn a_hint_line_ends_at_a_whole_hint() {
+    let line = "alt+1: editor · alt+t: threads · esc: back";
+
+    assert_eq!(fit_hints(line, 80), line);
+    assert_eq!(fit_hints(line, 41), "alt+1: editor · alt+t: threads");
+    assert_eq!(fit_hints(line, 13), "alt+1: editor");
+    assert_eq!(fit_hints(line, 5), "");
+}
+
+#[test]
+fn a_toast_is_cut_by_columns_not_by_characters() {
+    assert_eq!(fit_toast("saved · a.rs", 6), "saved");
+    assert_eq!(fit_toast("threads", 5), "thre…");
+    assert_eq!(fit_toast("日本語", 5), "日本…");
+    assert_eq!(fit_toast("日本語", 4), "日…");
 }

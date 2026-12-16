@@ -47,6 +47,9 @@ pub(crate) struct File {
     pub endpoints: Option<String>,
     /// The IDE: `auto` (default), a command name (code, cursor, zed, idea …) or a path.
     pub editor: Option<String>,
+    /// The editor of the code tab (`features::code`): `auto` (default: flow, then nvim, then hx),
+    /// `off`, `flow`, `nvim`, `hx` or a command line.
+    pub code_editor: Option<String>,
     /// Dev server ports: `auto` (default: portless when on PATH), `portless`, `block`.
     pub ports: Option<String>,
     /// Files view image + pdf previews: `auto` (default: the protocol from the terminal's env),
@@ -74,9 +77,9 @@ pub(crate) struct File {
     /// Paths a worktree's setup script reads in its sandbox (`.env` of the main checkout),
     /// space separated; relative: to the main checkout. Default: none.
     pub setup_read: Option<String>,
-    /// `[keys] sidebar`: the sidebar toggle (ctrl+p, on every screen).
+    /// `[keys] sidebar`: the sidebar's threads, there and back (alt+t, on every screen).
     pub sidebar_key: Option<String>,
-    /// `[keys] quick`: the quick modal (ctrl+i, on every screen).
+    /// `[keys] quick`: the quick modal (alt+m, on every screen).
     pub quick_key: Option<String>,
     /// `[keys] command`: the char that opens the command dropdown (`>`).
     pub command_key: Option<String>,
@@ -172,7 +175,7 @@ fn get() -> File {
 }
 
 /// The plain keys of a settings file (the tables: colors, aliases, harness).
-const PLAIN_KEYS: [&str; 35] = [
+const PLAIN_KEYS: [&str; 36] = [
     "notes",
     "home",
     "device",
@@ -193,6 +196,7 @@ const PLAIN_KEYS: [&str; 35] = [
     "workers",
     "endpoints",
     "editor",
+    "code_editor",
     "ports",
     "previews",
     "sandbox",
@@ -364,28 +368,124 @@ pub(crate) fn validate_alias(name: &str, target: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// The sidebar toggle: $`CODEHEAD_SIDEBAR_KEY`, else `[keys] sidebar`, else ctrl+p.
-pub(crate) fn sidebar_key() -> Bind {
-    bind_of("CODEHEAD_SIDEBAR_KEY", |file| file.sidebar_key, "ctrl+p")
+/// A key codehead keeps from every field and from the code tab's editor.
+struct HostKey {
+    var: &'static str,
+    field: fn(&File) -> &Option<String>,
+    default: &'static str,
+    /// The default of older versions: an alias, except in the editor (Flow's own chords).
+    older: &'static str,
 }
 
-/// The quick modal: $`CODEHEAD_QUICK_KEY`, else `[keys] quick`, else ctrl+i.
-pub(crate) fn quick_key() -> Bind {
-    bind_of("CODEHEAD_QUICK_KEY", |file| file.quick_key, "ctrl+i")
+/// The sidebar's key, the quick modal's.
+const HOST_KEYS: [HostKey; 2] = [
+    HostKey {
+        var: "CODEHEAD_SIDEBAR_KEY",
+        field: |file| &file.sidebar_key,
+        default: "alt+t",
+        older: "ctrl+p",
+    },
+    HostKey {
+        var: "CODEHEAD_QUICK_KEY",
+        field: |file| &file.quick_key,
+        default: "alt+m",
+        older: "ctrl+i",
+    },
+];
+const SIDEBAR: usize = 0;
+const QUICK: usize = 1;
+
+/// The 2 keys as the owner set them. Tests: None, never the machine's config.
+fn set_keys() -> [Option<Bind>; 2] {
+    if cfg!(test) {
+        return [None, None];
+    }
+
+    if CFG.get().is_none() {
+        let _ = load();
+    }
+
+    // read in place: a clone of the whole file per key press and frame else
+    let file = CFG.get().and_then(|lock| lock.read().ok());
+
+    HOST_KEYS.map(|key| {
+        env(key.var)
+            .or_else(|| (key.field)(file.as_ref()?).clone())
+            .and_then(|text| key_bind(&text))
+    })
 }
 
-/// The key of $VAR, else of the config's FIELD, else DEFAULT.
-fn bind_of(var: &str, field: fn(File) -> Option<String>, default: &str) -> Bind {
-    // tests: the defaults, never the machine's config
-    let set = if cfg!(test) {
-        None
-    } else {
-        env(var).or_else(|| field(load().ok()?))
+/// The keys of SET, a default for each one not set: never the key of the other (on its default:
+/// the 2 defaults swap; both set to 1 key: the sidebar's, the quick modal gets a default).
+fn host_keys([sidebar, quick]: [Option<Bind>; 2]) -> [Bind; 2] {
+    let taken = |key: Option<&Bind>, label: &str| key.is_some_and(|bind| bind.label == label);
+    let quick = quick.filter(|bind| !taken(sidebar.as_ref(), &bind.label));
+
+    let free = |own: usize, other: Option<&Bind>| {
+        let swap = taken(other, HOST_KEYS[own].default);
+        let key = &HOST_KEYS[if swap { 1 - own } else { own }];
+
+        Bind::parse(key.default).expect("default key parses")
     };
 
-    // a key codehead binds itself (F1-F6: the tabs, ctrl+n: notifications …): the default
-    set.and_then(|key| key_bind(&key))
-        .unwrap_or_else(|| Bind::parse(default).expect("default key parses"))
+    [
+        sidebar.clone().unwrap_or_else(|| free(SIDEBAR, quick.as_ref())),
+        quick.unwrap_or_else(|| free(QUICK, sidebar.as_ref())),
+    ]
+}
+
+/// KEY is key OWN of SET, or its older one while the owner set none.
+fn pressed(set: [Option<Bind>; 2], own: usize, key: &ratatui::crossterm::event::KeyEvent) -> bool {
+    let alias = set[own].is_none();
+    let binds = host_keys(set);
+
+    binds[own].matches(key)
+        || (alias
+            && Bind::parse(HOST_KEYS[own].older).is_some_and(|older| older.matches(key))
+            && !binds[1 - own].matches(key))
+}
+
+/// The sidebar's key: $`CODEHEAD_SIDEBAR_KEY`, else `[keys] sidebar`, else alt+t.
+pub(crate) fn sidebar_key() -> Bind {
+    let [sidebar, _] = host_keys(set_keys());
+
+    sidebar
+}
+
+/// The quick modal's key: $`CODEHEAD_QUICK_KEY`, else `[keys] quick`, else alt+m.
+pub(crate) fn quick_key() -> Bind {
+    let [_, quick] = host_keys(set_keys());
+
+    quick
+}
+
+/// The labels of the sidebar's key and the quick modal's.
+pub(crate) fn host_key_labels() -> [String; 2] {
+    host_keys(set_keys()).map(|bind| bind.label)
+}
+
+/// KEY is the sidebar's outside an editor: ctrl+p too while `sidebar` is not set.
+pub(crate) fn is_sidebar_key(key: &ratatui::crossterm::event::KeyEvent) -> bool {
+    pressed(set_keys(), SIDEBAR, key)
+}
+
+/// KEY is the quick modal's outside an editor: ctrl+i too while `quick` is not set.
+pub(crate) fn is_quick_key(key: &ratatui::crossterm::event::KeyEvent) -> bool {
+    pressed(set_keys(), QUICK, key)
+}
+
+/// Why a key of the environment does not count (a settings file with one does not load).
+pub(crate) fn refused_key() -> Option<String> {
+    ["keys.sidebar", "keys.quick"]
+        .iter()
+        .zip(&HOST_KEYS)
+        .find_map(|(name, key)| {
+            let value = env(key.var)?;
+
+            validate(name, &value)
+                .err()
+                .map(|error| format!("${}: {error}", key.var))
+        })
 }
 
 /// The command trigger: $`CODEHEAD_COMMAND_KEY`, else `[keys] command`, else `>`.
@@ -414,9 +514,9 @@ pub(crate) use prices::{Price, Tokens, price_of, prices};
 mod values;
 use values::env;
 pub(crate) use values::{
-    Sandbox, apply, container_image, default_repo, defaults, density, editor, edits, endpoints, expand_aliases,
-    home_repo, lean_code, messages, models, models_override, notes, palette_of, ports, prefix, previews, prompt_rows,
-    resolve_alias, sandbox, sandbox_tier, side_job, styles, thoughts,
+    Sandbox, apply, code_editor, container_image, default_repo, defaults, density, editor, edits, endpoints,
+    expand_aliases, home_repo, lean_code, messages, models, models_override, notes, palette_of, ports, prefix,
+    previews, prompt_rows, resolve_alias, sandbox, sandbox_tier, side_job, styles, thoughts,
 };
 
 #[cfg(test)]

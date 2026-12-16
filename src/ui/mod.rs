@@ -35,8 +35,6 @@ pub(crate) mod urls;
 
 pub(crate) mod keys;
 
-pub(crate) mod session_preview;
-
 pub(crate) mod worktree_preview;
 
 pub(crate) mod agent_actions;

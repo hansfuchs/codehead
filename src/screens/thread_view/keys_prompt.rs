@@ -1,4 +1,4 @@
-use super::{KeyCode, KeyEvent, KeyModifiers, Pane, View};
+use super::{KeyCode, KeyEvent, KeyModifiers, View};
 
 impl View {
     pub(super) fn key_ask(&mut self, key: KeyEvent) -> Option<bool> {
@@ -7,7 +7,7 @@ impl View {
         let complete = tab && !self.ask.focus && !self.thread.asks.is_empty() && self.prompt_dropdown();
         let ask = self.thread.asks.first().cloned()?;
 
-        if (tab && self.panes.pane != Pane::Chat && self.panes.prompt_focus) || complete {
+        if (tab && self.side_view() && self.panes.prompt_focus) || complete {
             return None;
         }
 

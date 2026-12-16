@@ -377,3 +377,47 @@ fn sandbox_takes_os_or_off_network_on_or_allow() {
     assert!(parse("network = \"off\"\n").is_err());
     assert_eq!(defaults().sandbox.as_deref(), Some("os"));
 }
+
+#[test]
+fn the_host_keys_have_their_older_key_outside_an_editor() {
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+    let alt = |letter| KeyEvent::new(KeyCode::Char(letter), KeyModifiers::ALT);
+    let ctrl = |letter| KeyEvent::new(KeyCode::Char(letter), KeyModifiers::CONTROL);
+
+    assert_eq!(
+        (sidebar_key().label, quick_key().label),
+        ("alt+t".into(), "alt+m".into())
+    );
+    assert!(is_sidebar_key(&alt('t')) && is_sidebar_key(&ctrl('p')));
+    assert!(is_quick_key(&alt('m')) && is_quick_key(&ctrl('i')));
+    assert!(!is_sidebar_key(&alt('m')) && !is_quick_key(&ctrl('p')));
+    assert!(!sidebar_key().matches(&ctrl('p')), "the editor's");
+}
+
+/// A key on the other's default swaps the 2, never back to ctrl+p (the editor's); an older key
+/// counts only while its setting is unset.
+#[test]
+fn host_keys_never_collide_and_a_set_key_drops_the_older_one() {
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+    let labels = |sidebar: &str, quick: &str| {
+        let [sidebar, quick] = host_keys([Bind::parse(sidebar), Bind::parse(quick)]);
+
+        (sidebar.label, quick.label)
+    };
+
+    let pair = |sidebar: &str, quick: &str| (sidebar.to_string(), quick.to_string());
+
+    assert_eq!(labels("", ""), pair("alt+t", "alt+m"));
+    assert_eq!(labels("", "alt+t"), pair("alt+m", "alt+t"));
+    assert_eq!(labels("alt+m", ""), pair("alt+m", "alt+t"));
+    assert_eq!(labels("F7", "F7"), pair("F7", "alt+m"));
+    assert_eq!(labels("alt+m", "alt+m"), pair("alt+m", "alt+t"));
+
+    let ctrl_p = KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL);
+
+    assert!(pressed([None, None], SIDEBAR, &ctrl_p));
+    assert!(!pressed([Bind::parse("alt+t"), None], SIDEBAR, &ctrl_p));
+    assert!(!pressed([None, Bind::parse("ctrl+p")], SIDEBAR, &ctrl_p));
+}

@@ -8,10 +8,6 @@ impl App {
             return preview;
         }
 
-        if let Some(preview) = preview_thread(self) {
-            return preview;
-        }
-
         let Some(row) = self.current().cloned() else {
             let lines = vec![
                 Line::styled(format!("0 notes in {}", self.cfg.notes.display()), theme::muted()),
@@ -44,8 +40,8 @@ pub(super) fn draw_preview(app: &mut App, frame: &mut Frame<'_>, area: Rect) -> 
     app.preview.regions.list = list;
 
     let (title, lines, wrap) = app.preview_content(preview, thin);
-    let panes = !thin && matches!(app.tab, Tab::Threads | Tab::Agents | Tab::New);
-    let agents = panes && app.tab != Tab::Threads;
+    let panes = !thin && matches!(app.tab, Tab::Agents | Tab::New);
+    let agents = panes;
 
     let borders = if thin {
         Borders::TOP
@@ -97,45 +93,6 @@ fn preview_block(borders: Borders, title: Option<&str>) -> Block<'static> {
     block.title(Span::styled(format!(" {title} "), theme::muted()))
 }
 
-pub(super) fn preview_thread(app: &mut App) -> Option<(String, Vec<Line<'static>>, bool)> {
-    if app.tab != Tab::Threads {
-        return None;
-    }
-
-    if let Some(session) = app.current_session() {
-        return Some((
-            format!("claude · {}", session.place()),
-            crate::ui::session_preview::preview(session),
-            true,
-        ));
-    }
-
-    let Some(worktree) = app.current_wt() else {
-        let msg = empty_threads(app);
-
-        return Some(("threads".into(), vec![Line::styled(msg, theme::muted())], true));
-    };
-
-    let key = worktree.key();
-    let read = worktree.clone();
-
-    // 0 dir (a card not read yet): the header only, 0 git in the start dir
-    if !worktree.path.is_empty() {
-        app.thread_list
-            .detail_reads
-            .request(key.clone(), move || crate::ui::worktree_preview::preview(&read));
-    }
-
-    let lines = app
-        .thread_list
-        .tpreview
-        .get(&key)
-        .cloned()
-        .unwrap_or_else(|| crate::ui::worktree_preview::preview_header(&worktree));
-
-    Some((worktree.label(), lines, true))
-}
-
 pub(super) fn preview_agent(app: &mut App) -> Option<(String, Vec<Line<'static>>, bool)> {
     if matches!(app.tab, Tab::Agents | Tab::New) {
         let Some(agent) = app.current_agent().cloned() else {
@@ -177,14 +134,4 @@ pub(super) fn preview_directory(app: &mut App, row: &crate::domain::notes::Row) 
     }
 
     (row.path().to_string(), lines, true)
-}
-
-pub(super) fn empty_threads(app: &App) -> &'static str {
-    if app.thread_list.tlist.view.cards() {
-        "0 threads"
-    } else if app.cfg.repo.is_some() {
-        "0 worktrees"
-    } else {
-        "not in a git repo: 0 worktrees"
-    }
 }

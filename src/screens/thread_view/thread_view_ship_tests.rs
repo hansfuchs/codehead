@@ -71,7 +71,7 @@ fn menu_view(id: &str) -> View {
     .save()
     .unwrap();
 
-    view.key(KeyEvent::new(KeyCode::Char('2'), KeyModifiers::ALT));
+    view.key(KeyEvent::new(KeyCode::Char('3'), KeyModifiers::ALT));
     screen(&mut view);
     view.key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
     view.key(KeyEvent::new(KeyCode::Char('.'), KeyModifiers::CONTROL));

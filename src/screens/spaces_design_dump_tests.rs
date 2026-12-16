@@ -190,7 +190,7 @@ fn dump_03_agent_form() {
 #[ignore = "a dump for the design review: run by hand"]
 fn dump_04_threads_tab() {
     print(
-        "threads tab: filter rows, keys on space",
+        "threads sidebar: filter rows, keys on space",
         &crate::screens::start_screen::threads_on_space_row(WIDTH, HEIGHT),
     );
 }

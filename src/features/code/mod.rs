@@ -1,0 +1,211 @@
+//! The code tab's editor: a terminal editor (Flow, Neovim, Helix, the owner's command) hosted in
+//! a pseudo terminal, 1 per checkout. The sessions live for the process, not the view: switching
+//! threads and back keeps the editor, its undo, its open files.
+
+mod editors;
+mod grid_draw;
+mod key_bytes;
+mod mouse_bytes;
+mod remote;
+mod session;
+
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+pub(crate) use editors::{Editor, Open, configured, no_remote, resumes};
+pub(crate) use remote::open as remote_open;
+pub(crate) use session::Session;
+
+use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+
+/// The tab (1-TABS) KEY picks: alt+1-TABS, F1-TABS. Codehead keeps them while an editor has the
+/// keys: alt+1 / F1 hands the keys back, the others switch tabs.
+pub(crate) fn tab_key(key: &KeyEvent, tabs: usize) -> Option<usize> {
+    let number = match key.code {
+        KeyCode::F(number) if key.modifiers.is_empty() => usize::from(number),
+        KeyCode::Char(digit) if key.modifiers == KeyModifiers::ALT => digit.to_digit(10)? as usize,
+        _ => return None,
+    };
+
+    (1..=tabs).contains(&number).then_some(number)
+}
+
+/// A key codehead keeps while an editor has the keys: alt+1-TABS, F1, the sidebar's, the quick
+/// modal's. Every other key is the editor's, F2-F5 too.
+pub(crate) fn host_key(key: &KeyEvent, tabs: usize) -> bool {
+    let chord = match key.code {
+        KeyCode::F(_) => true,
+        KeyCode::Char(_) => !key.modifiers.difference(KeyModifiers::SHIFT).is_empty(),
+        _ => false,
+    };
+    if !chord {
+        return false;
+    }
+
+    tab_key(key, tabs).is_some_and(|tab| tab == 1 || key.modifiers == KeyModifiers::ALT)
+        || crate::infra::config::sidebar_key().matches(key)
+        || crate::infra::config::quick_key().matches(key)
+}
+
+// thread-local: the UI runs on 1 thread; parallel tests keep their own flag
+thread_local! {
+    static WINDOW_FOCUS: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+}
+
+/// The terminal's window lost or got the focus (a key: it has it, also without focus reports):
+/// the editor hears it at the next draw (Neovim's autoread, an autosave).
+pub(crate) fn window_event(event: &Event) {
+    match event {
+        Event::FocusLost => WINDOW_FOCUS.set(false),
+        Event::FocusGained | Event::Key(_) => WINDOW_FOCUS.set(true),
+        _ => {}
+    }
+}
+
+/// Most editors alive at once: a new one ends the longest unused untouched one.
+static MAX_SESSIONS: AtomicUsize = AtomicUsize::new(3);
+
+/// Most editors alive at once (`MAX_SESSIONS`).
+pub(crate) fn max_sessions() -> usize {
+    MAX_SESSIONS.load(Ordering::Relaxed)
+}
+
+/// Tests share the process's sessions: 0 eviction, else a test's editor ends in the middle of
+/// another test.
+#[cfg(test)]
+pub(crate) fn keep_all() {
+    MAX_SESSIONS.store(usize::MAX, Ordering::Relaxed);
+}
+
+/// The live sessions, the most recently used last.
+static SESSIONS: Mutex<Vec<Session>> = Mutex::new(Vec::new());
+/// Checkouts whose editor restarts off the UI thread (the old one must end 1st).
+static STARTING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// Why a restart or a file's open off the UI thread failed: the view's next toast.
+static FAILED: Mutex<Option<String>> = Mutex::new(None);
+
+fn failed() -> std::sync::MutexGuard<'static, Option<String>> {
+    FAILED.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Why the last restart or open failed (once).
+pub(crate) fn take_failure() -> Option<String> {
+    failed().take()
+}
+
+fn sessions() -> std::sync::MutexGuard<'static, Vec<Session>> {
+    SESSIONS.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn starting() -> std::sync::MutexGuard<'static, Vec<PathBuf>> {
+    STARTING.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// An editor runs (or starts) on checkout DIR.
+pub(crate) fn live(dir: &Path) -> bool {
+    sessions().iter().any(|session| session.dir == dir) || starting().iter().any(|starting| starting == dir)
+}
+
+/// RUN on DIR's session (now the most recently used); None: 0 session.
+pub(crate) fn with<R>(dir: &Path, run: impl FnOnce(&mut Session) -> R) -> Option<R> {
+    let mut all = sessions();
+    let at = all.iter().position(|session| session.dir == dir)?;
+    let session = all.remove(at);
+
+    all.push(session);
+    all.last_mut().map(run)
+}
+
+/// EDITOR on DIR in a COLUMNS x LINES terminal; Err: why it did not start.
+pub(crate) fn start(dir: &Path, editor: Editor, columns: u16, lines: u16) -> Result<(), String> {
+    let session = Session::start(dir, editor, columns, lines)?;
+    let mut all = sessions();
+
+    all.push(session);
+
+    if all.len() > max_sessions()
+        && let Some(at) = all.iter().position(|session| !session.touched && session.dir != dir)
+    {
+        all.remove(at).stop(false);
+    }
+
+    Ok(())
+}
+
+/// DIR's untouched editor ends, EDITOR starts in its place once it did (off the UI thread: 2
+/// editors on 1 project fight over its session file).
+pub(crate) fn restart(dir: &Path, editor: Editor, columns: u16, lines: u16) {
+    let old = {
+        let mut all = sessions();
+
+        all.iter()
+            .position(|session| session.dir == dir)
+            .map(|at| all.remove(at))
+    };
+
+    starting().push(dir.to_path_buf());
+    let dir = dir.to_path_buf();
+
+    std::thread::spawn(move || {
+        if let Some(old) = old {
+            old.stop(true);
+        }
+
+        let started = start(&dir, editor, columns, lines);
+
+        starting().retain(|starting| *starting != dir);
+
+        if let Err(error) = started {
+            *failed() = Some(error);
+        }
+
+        crate::infra::bus::changed();
+    });
+}
+
+/// The sessions whose program ended or whose checkout was removed (an archived worktree), gone
+/// from the list: (their checkout, their editor's name).
+pub(crate) fn reap() -> Vec<(PathBuf, String)> {
+    let mut all = sessions();
+    let (ended, alive): (Vec<Session>, Vec<Session>) = std::mem::take(&mut *all)
+        .into_iter()
+        .partition(|session| session.exited() || !session.dir.exists());
+
+    *all = alive;
+
+    ended
+        .into_iter()
+        .map(|session| {
+            let gone = (session.dir.clone(), session.editor.name.clone());
+
+            session.stop(false);
+            gone
+        })
+        .collect()
+}
+
+/// The toast for a setting that names 0 editor that runs here.
+pub(crate) fn no_editor() -> String {
+    let setting = crate::infra::config::code_editor();
+    if setting == "off" {
+        return "code tab editor: off · settings: code_editor".to_string();
+    }
+
+    format!("code tab: 0 editor ({setting}) · settings: code_editor: flow, nvim, hx, a command")
+}
+
+/// How many editors run.
+pub(crate) fn count() -> usize {
+    sessions().len()
+}
+
+/// The 1st ctrl+c's toast: it warns while an editor with the owner's work in it runs.
+pub(crate) fn quit_toast() -> &'static str {
+    if sessions().iter().any(|session| session.touched) {
+        "ctrl+c again: quit · the code tab's editor closes too (save first)"
+    } else {
+        "ctrl+c again: quit"
+    }
+}

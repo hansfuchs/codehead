@@ -66,6 +66,12 @@ fn esc_tab_and_the_quick_key_close() {
     assert_eq!(menu.key(key_event(KeyCode::Esc)), Action::Close);
     assert_eq!(menu.key(key_event(KeyCode::Tab)), Action::Close);
     assert_eq!(
+        menu.key(KeyEvent::new(KeyCode::Char('m'), KeyModifiers::ALT)),
+        Action::Close
+    );
+
+    // the older key
+    assert_eq!(
         menu.key(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::CONTROL)),
         Action::Close
     );

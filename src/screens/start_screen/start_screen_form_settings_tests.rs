@@ -270,7 +270,7 @@ fn thread_filter_keys() {
             ..Default::default()
         },
     ];
-    app.switch_tab(Tab::Threads);
+    app.focus_threads_sidebar();
     app.thread_list
         .tlist
         .set_view(crate::features::thread_list::View::Claude);
@@ -318,8 +318,8 @@ fn settings_tab_entry_keeps_paths_unfocused() {
 
     std::fs::write(&app.settings_path, &config).unwrap();
 
-    app.switch_tab(Tab::Agents);
-    key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
+    app.switch_tab(Tab::Merge);
+    key(&mut app, KeyCode::Char('4'), KeyModifiers::ALT);
 
     assert!(app.tab == Tab::Settings && app.tabs_focus);
 
@@ -327,12 +327,12 @@ fn settings_tab_entry_keeps_paths_unfocused() {
 
     assert!(!screen.contains("deploy.md"), "{screen}");
 
-    key(&mut app, KeyCode::Char('1'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Char('2'), KeyModifiers::ALT);
 
     assert!(app.compose.screen == Screen::Compose);
     assert_eq!(std::fs::read_to_string(&app.settings_path).unwrap(), config);
 
-    key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Char('4'), KeyModifiers::ALT);
 
     assert!(app.tab == Tab::Settings && app.tabs_focus);
 
@@ -352,8 +352,8 @@ fn settings_tab_entry_keeps_paths_unfocused() {
     assert!(screen.contains("deploy.md"), "{screen}");
 
     // Re-entry must remove focus even after the path field was active.
-    app.switch_tab(Tab::Agents);
-    key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
+    app.switch_tab(Tab::Merge);
+    key(&mut app, KeyCode::Char('4'), KeyModifiers::ALT);
 
     assert!(app.tab == Tab::Settings && app.tabs_focus);
 
@@ -361,7 +361,7 @@ fn settings_tab_entry_keeps_paths_unfocused() {
 
     assert!(!screen.contains("deploy.md"), "{screen}");
 
-    key(&mut app, KeyCode::Char('4'), KeyModifiers::ALT);
+    app.switch_tab(Tab::Agents);
 
     assert_eq!(app.tab, Tab::Agents);
     assert_eq!(std::fs::read_to_string(&app.settings_path).unwrap(), config);
@@ -401,12 +401,12 @@ fn settings_path_escape_closes_dropdown_before_tab_navigation() {
 
     assert!(!screen.contains("deploy.md"), "{screen}");
 
-    // tab: the next region, still settings; alt+1: the task tab
+    // tab: the next region, still settings; alt+2: the task tab
     key(&mut app, KeyCode::Tab, KeyModifiers::NONE);
 
     assert!(app.compose.screen == Screen::Pick && app.tab == Tab::Settings);
 
-    key(&mut app, KeyCode::Char('1'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Char('2'), KeyModifiers::ALT);
 
     assert!(app.compose.screen == Screen::Compose);
 }
@@ -428,13 +428,13 @@ fn settings_sub_tabs_reach_the_mcp_servers_and_its_add_form() {
     crate::engine::servers::save(&[server]).unwrap();
     let mut app = test_app();
 
-    key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Char('4'), KeyModifiers::ALT);
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
     assert!(app.settings.as_ref().unwrap().rail && !app.tabs_focus);
 
-    // the rail: ↓ past the 8 codehead sections: harnesses, then mcp servers; →: in
-    for _ in 0..8 {
+    // the rail: ↓ past the 8 codehead sections and agents: harnesses, then mcp servers; →: in
+    for _ in 0..9 {
         key(&mut app, KeyCode::Down, KeyModifiers::NONE);
     }
 
@@ -499,7 +499,7 @@ fn settings_tab_keeps_form_edits_and_task_text() {
 
     app.compose.title.set_text("task title");
     app.compose.prompt.set_text("task prompt");
-    key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Char('4'), KeyModifiers::ALT);
 
     assert_eq!(app.tab, Tab::Settings);
 
@@ -520,25 +520,25 @@ fn settings_tab_keeps_form_edits_and_task_text() {
     let screen = dump(&mut app, 80, 18);
 
     assert!(
-        screen.lines().next().unwrap().contains("settings") && screen.contains("harnesses"),
+        screen.lines().next().unwrap().contains("settings") && screen.contains("sandbox"),
         "{screen}"
     );
     assert!(screen.contains("not applied"), "{screen}");
     assert!(screen.contains("~/notes/platform/"), "{screen}");
 
-    // alt+1 / alt+4: away and back, the form edits and the task text stay
-    key(&mut app, KeyCode::Char('1'), KeyModifiers::ALT);
+    // alt+2 / alt+4: away and back, the form edits and the task text stay
+    key(&mut app, KeyCode::Char('2'), KeyModifiers::ALT);
 
     assert!(app.compose.screen == Screen::Compose);
     assert_eq!(app.compose.title.text(), "task title");
     assert_eq!(app.compose.prompt.text(), "task prompt");
 
-    key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Char('4'), KeyModifiers::ALT);
     let screen = dump(&mut app, 100, 24);
 
     assert!(screen.contains("~/notes/platform/"), "{screen}");
 
-    key(&mut app, KeyCode::Char('4'), KeyModifiers::ALT);
+    app.switch_tab(Tab::Agents);
 
     assert_eq!(app.tab, Tab::Agents);
 }

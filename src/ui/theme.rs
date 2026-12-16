@@ -177,6 +177,43 @@ pub(crate) fn dim(buf: &mut Buffer, area: Rect) {
         }
     }
 }
+/// The hint line without the hints at its end that do not fit in `width`.
+pub(crate) fn fit_hints(mut hint_line: &str, width: u16) -> &str {
+    while unicode_width::UnicodeWidthStr::width(hint_line) > usize::from(width) {
+        let Some((kept, _)) = hint_line.rsplit_once(" · ") else {
+            return "";
+        };
+
+        hint_line = kept;
+    }
+
+    hint_line
+}
+
+/// A toast in `room` columns: whole parts of it, else its start.
+pub(crate) fn fit_toast(toast: &str, room: u16) -> String {
+    let parts = fit_hints(toast, room);
+    if !parts.is_empty() {
+        return parts.to_string();
+    }
+
+    let mut used = 1;
+
+    toast
+        .chars()
+        .take_while(|glyph| {
+            used += unicode_width::UnicodeWidthChar::width(*glyph).unwrap_or(0);
+            used <= usize::from(room)
+        })
+        .chain(['…'])
+        .collect()
+}
+
+/// The way out of the mode the keys are in, the first hint of a line: it stays next to a toast.
+pub(crate) fn way_out(hint_line: &str) -> &str {
+    hint_line.split(" · ").next().unwrap_or_default()
+}
+
 /// A key hint line (`key: label · key label · …`) as spans: each key in text, its label and the
 /// ` · ` between in muted. A key: the text before `: `, else the 1st word.
 pub(crate) fn hints(hint_line: &str) -> Vec<ratatui::text::Span<'static>> {
@@ -267,10 +304,12 @@ fn da1_seen(bytes: &[u8]) -> bool {
         .any(|(i, window)| window == b"\x1b[?" && bytes[i..].contains(&b'c'))
 }
 
-/// `ESC ] 4 ; N ; rgb:RRRR/GGGG/BBBB` replies → (N, rgb), 1-4 hex digits per channel.
+/// `ESC ] 4 ; N ; rgb:RRRR/GGGG/BBBB` replies → (N, rgb), 1-4 hex digits per channel; the
+/// default fg (`ESC ] 10`) → 16, the default bg (`ESC ] 11`) → 17.
 fn parse_osc4(text: &str) -> Vec<(usize, (u8, u8, u8))> {
-    let re = regex::Regex::new(r"\x1b\]4;(\d+);rgb:([0-9a-fA-F]{1,4})/([0-9a-fA-F]{1,4})/([0-9a-fA-F]{1,4})")
-        .expect("valid regex");
+    let re =
+        regex::Regex::new(r"\x1b\](?:4;(\d+)|(1[01]));rgb:([0-9a-fA-F]{1,4})/([0-9a-fA-F]{1,4})/([0-9a-fA-F]{1,4})")
+            .expect("valid regex");
 
     let ch = |hex: &str| -> u8 {
         let value = u32::from_str_radix(hex, 16).unwrap_or(0);
@@ -281,9 +320,12 @@ fn parse_osc4(text: &str) -> Vec<(usize, (u8, u8, u8))> {
 
     re.captures_iter(text)
         .filter_map(|captures| {
-            let i: usize = captures[1].parse().ok()?;
+            let i: usize = match captures.get(1) {
+                Some(number) => number.as_str().parse().ok()?,
+                None => 6 + captures[2].parse::<usize>().ok()?,
+            };
 
-            (i < 16).then(|| (i, (ch(&captures[2]), ch(&captures[3]), ch(&captures[4]))))
+            (i < 18).then(|| (i, (ch(&captures[3]), ch(&captures[4]), ch(&captures[5]))))
         })
         .collect()
 }
@@ -360,9 +402,16 @@ fn read_palette(tty: &mut std::fs::File, colors: &mut [(u8, u8, u8); 16]) {
         }
     }
 
+    let mut defaults = [None; 2];
+
     for (i, rgb) in parse_osc4(&String::from_utf8_lossy(&got)) {
-        colors[i] = rgb;
+        match colors.get_mut(i) {
+            Some(color) => *color = rgb,
+            None => defaults[i - 16] = Some(rgb),
+        }
     }
+
+    let _ = crate::domain::palette::DEFAULT_COLORS.set(defaults);
 }
 
 fn palette_query() -> String {
@@ -371,6 +420,9 @@ fn palette_query() -> String {
     for i in 0..16 {
         let _ = write!(query, "\x1b]4;{i};?\x1b\\");
     }
+
+    // the default fg and bg: what a hosted editor asks to pick its dark or light colors
+    query.push_str("\x1b]10;?\x1b\\\x1b]11;?\x1b\\");
 
     query.push_str("\x1b[c");
     query

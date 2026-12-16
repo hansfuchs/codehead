@@ -39,7 +39,7 @@ impl View {
                 Pane::Changes => self.panes.changes.ctx_place(),
                 Pane::Files => self.panes.files.ctx_place(),
                 Pane::Merge => self.merge_state.merge.detail.ctx_place(self.layout.view_rect),
-                Pane::Chat => Place::At(self.layout.input_rect),
+                Pane::Code | Pane::Chat => Place::At(self.layout.input_rect),
             },
             Region::Repos => Place::At(Rect {
                 height: 1,
@@ -146,7 +146,7 @@ fn pane_context(view: &mut View) -> (String, Vec<crate::ui::context_menu::Item<C
         Pane::Changes => view.panes.changes.ctx_items(),
         Pane::Files => view.panes.files.ctx_items(),
         Pane::Merge => view.merge_state.merge.detail.ctx_items(),
-        Pane::Chat => (String::new(), Vec::new()),
+        Pane::Code | Pane::Chat => (String::new(), Vec::new()),
     };
 
     let mut items: Vec<_> = items
@@ -211,7 +211,7 @@ fn run_ctx_command(view: &mut View, command: &'static str) -> bool {
 
             view.merge_act(act);
         }
-        Pane::Chat => {}
+        Pane::Code | Pane::Chat => {}
     }
 
     false

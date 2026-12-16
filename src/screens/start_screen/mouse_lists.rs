@@ -1,4 +1,4 @@
-use super::{Act, App, CARD_H, MouseButton, MouseEvent, MouseEventKind, Position, Row, Screen, Tab};
+use super::{Act, App, CARD_H, MouseButton, MouseEvent, MouseEventKind, Position, Row, Tab};
 
 pub(super) fn mouse_lists(
     app: &mut App,
@@ -169,19 +169,6 @@ pub(super) fn click_agent_card(app: &mut App, at: Position, i: usize) {
             app.preview.pscroll = 0;
         }
     }
-}
-
-pub(super) fn mouse_thread_list(app: &mut App, event: MouseEvent, at: Position, down: bool) -> bool {
-    if app.compose.screen == Screen::Pick
-        && app.tab == Tab::Threads
-        && app.preview.regions.list.contains(at)
-        && !app.preview.psel.is_dragging()
-    {
-        mouse_thread_list_view(app, event, at, down);
-        return true;
-    }
-
-    false
 }
 
 pub(super) fn mouse_thread_list_view(app: &mut App, event: MouseEvent, at: Position, down: bool) {

@@ -1,5 +1,5 @@
 use super::{
-    Agent, AgentSnapshot, Choices, Cmd, Command, Config, Draft, Field, FlowMenu, HashMap, HashSet, Instant, Job, Line,
+    Agent, AgentSnapshot, Choices, Cmd, Command, Config, Draft, Field, FlowMenu, HashMap, HashSet, Instant, Job,
     Mention, Modal, Notes, OutStyle, Outcome, Paster, PathBuf, Position, Previews, Reads, Rect, Regions, Row, Screen,
     Session, StartCtx, Suspend, Tab, Target, TextArea, Use, Where, WhereMenu, Worktree, background,
 };
@@ -10,8 +10,11 @@ pub(crate) struct App {
     pub(super) merge_tab: crate::screens::merge::merge_tab::MergeTab,
     /// The flows tab.
     pub(super) flows_tab: crate::features::flows::FlowsTab,
-    pub(super) flows_area: Rect,
+    /// The flows / agents section right of the settings' rail (0: neither open).
+    pub(super) sub_area: Rect,
     pub(super) merge_area: Rect,
+    /// The code tab: the checkout's editor.
+    pub(super) code_tab: super::code_tab::CodeTab,
     /// The new-thread view was open at the last tick (its windows warmed up: `engine::warm`).
     pub(super) warmed: bool,
     pub(super) tab: Tab,
@@ -120,24 +123,22 @@ pub(super) struct AgentListState {
 }
 
 pub(super) struct ThreadListState {
-    /// Threads tab rows: every thread (preview data), worktrees without a thread.
+    /// Threads sidebar rows: every thread (preview data), worktrees without a thread.
     pub(super) worktrees: Option<Vec<Worktree>>,
-    /// Threads tab: the thread list (cards, repo + view tabs, filter, actions); its views
+    /// The threads sidebar: the thread list (cards, repo + view tabs, filter, actions); its views
     /// `worktrees` / `claude` show this screen's rows (cursor, 1st row in view).
     pub(super) tlist: crate::features::thread_list::ThreadList,
     pub(super) tcursor: usize,
     pub(super) toffset: usize,
-    pub(super) tpreview: HashMap<String, Vec<Line<'static>>>,
     pub(super) thread_reads: Reads<(), Vec<Worktree>>,
     pub(super) session_reads: Reads<(), Vec<Session>>,
-    pub(super) detail_reads: Reads<String, Vec<Line<'static>>>,
     pub(super) extra_reads: Reads<String, Vec<String>>,
-    /// Claude Code sessions: the 3rd section of the threads tab, below the worktrees.
+    /// Claude Code sessions: the 3rd section of the threads sidebar, below the worktrees.
     pub(super) sessions: Vec<Session>,
-    /// Data version of the threads tab: up with each read that brings new rows (they dissolve in).
+    /// Data version of the threads sidebar: up with each read that brings new rows (they dissolve in).
     pub(super) threads_version: u64,
     pub(super) threads_fx: crate::ui::dissolve::Dissolve,
-    /// The thread list left of every tab (ctrl+p), the threads tab's list.
+    /// The thread list left of every tab (alt+t), the threads sidebar's list.
     pub(super) sidebar: super::threads_sidebar::ThreadsSidebar,
 }
 

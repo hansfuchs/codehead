@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
-use ratatui::crossterm::event::{EnableBracketedPaste, EnableMouseCapture, Event, KeyEventKind};
+use ratatui::crossterm::event::{EnableBracketedPaste, EnableFocusChange, EnableMouseCapture, Event, KeyEventKind};
 use ratatui::crossterm::execute;
 use ratatui::crossterm::terminal;
 
@@ -121,22 +121,24 @@ fn start_terminal() -> Session {
     Session { term, tty, out }
 }
 
-fn open_initial(args: &Args, cwd: &Path, session: &mut Session) -> Option<ReturnTarget> {
-    let plain = args.view.is_none()
+/// `codehead` with 0 flags: it starts on the code tab (the editor, 0 LLM).
+fn plain(args: &Args) -> bool {
+    args.view.is_none()
         && args.title.is_empty()
         && args.agent.is_none()
         && args.branch.is_none()
         && !args.copy
-        && !args.dry;
-    let latest = plain.then(engine::store::latest).flatten().map(|thread| thread.id);
+        && !args.dry
+}
 
+fn open_initial(args: &Args, cwd: &Path, session: &mut Session) -> Option<ReturnTarget> {
     // the thread view first: the start screen (App) is built when it ends
     crate::domain::notifications::start();
     crate::infra::watch::start();
     crate::domain::landed::start();
     let mut back: Option<ReturnTarget> = None;
 
-    if let Some(id) = args.view.as_ref().or(latest.as_ref()) {
+    if let Some(id) = args.view.as_ref() {
         // 1 thread.json (an id prefix: the newest match), 0 scan of every thread's host and log
         let found = engine::store::load(id).or_else(|| {
             engine::store::all()
@@ -156,10 +158,8 @@ fn open_initial(args: &Args, cwd: &Path, session: &mut Session) -> Option<Return
             .find(|path| path.is_dir())
             .unwrap_or_else(|| cwd.to_path_buf());
 
-        // --view opens a done thread again; the auto-open leaves its state as it is
-        if args.view.is_some() {
-            wake(&thread.id);
-        }
+        // --view opens a done thread again
+        wake(&thread.id);
 
         back = Some(open_view(session, &thread.id, &dir, &thread.title, cwd, None));
     }
@@ -182,6 +182,10 @@ fn create_start_screen(args: &Args, cfg: Config, back: Option<ReturnTarget>) -> 
 
     engine::trace("app new");
 
+    if plain(args) {
+        app.open_code_tab();
+    }
+
     if let Some(target) = back {
         app.return_from_thread();
 
@@ -195,6 +199,10 @@ fn create_start_screen(args: &Args, cfg: Config, back: Option<ReturnTarget>) -> 
 
 pub(crate) fn configuration(args: &Args) -> (PathBuf, Config) {
     if let Err(error) = crate::infra::config::load() {
+        fail(&error, 2);
+    }
+
+    if let Some(error) = crate::infra::config::refused_key() {
         fail(&error, 2);
     }
 

@@ -15,7 +15,6 @@ impl App {
         self.switch_tab(match home {
             Home::New => Tab::New,
             Home::Settings => Tab::Settings,
-            Home::Threads => Tab::Threads,
             Home::Flows(_) => Tab::Flows,
         });
 

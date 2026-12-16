@@ -37,16 +37,3 @@ fn args_per_editor_kind() {
     );
     assert!(!Kind::Flow.in_terminal() && Kind::Terminal.in_terminal());
 }
-
-#[test]
-fn a_flow_instance_with_the_worktree_gets_the_file() {
-    let list = r#"[{"name":"a","pid":1,"version":"v","socket":"/s/flow-1.sock","projects":["/other"]},{"name":"b","pid":2,"version":"v","socket":"/s/flow-2.sock","projects":["/w","/x"]}]"#;
-
-    assert_eq!(flow_pick(list, Path::new("/w")).as_deref(), Some("/s/flow-2.sock"));
-
-    let lines = "{\"name\":\"b\",\"socket\":\"/s/flow-2.sock\",\"projects\":[\"/w\"]}\n";
-
-    assert_eq!(flow_pick(lines, Path::new("/w")).as_deref(), Some("/s/flow-2.sock"));
-    assert_eq!(flow_pick(list, Path::new("/nope")), None);
-    assert_eq!(flow_pick("", Path::new("/w")), None);
-}

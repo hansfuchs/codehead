@@ -4,7 +4,7 @@ use super::*;
 fn thread_return_keeps_cached_state_and_queues_background_refresh() {
     let mut app = test_app();
 
-    app.tab = Tab::Threads;
+    app.tab = Tab::Merge;
     app.compose.prompt.set_text("retained draft");
     app.overlays.last_esc = Some((Instant::now(), false));
     let files = app.note_list.notes.files.clone();
@@ -17,7 +17,7 @@ fn thread_return_keeps_cached_state_and_queues_background_refresh() {
 
     app.return_from_thread();
 
-    assert_eq!(app.tab, Tab::Threads);
+    assert_eq!(app.tab, Tab::Merge);
     assert_eq!(app.compose.prompt.text(), "retained draft");
     assert_eq!(app.note_list.notes.files, files);
     assert_eq!(

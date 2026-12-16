@@ -159,6 +159,44 @@ fn frame_paint_200x60() {
     });
 }
 
+/// A key in the code tab's editor until its frame: the key's bytes to the PTY, then the whole
+/// view drawn, the editor's full 100x60 grid in it, the chat right of it.
+#[test]
+#[ignore = "perf: just perf"]
+fn code_tab_key_to_frame_200x60() {
+    let mut step = code_tab("seq 100000 100600 | paste -sd ' '; stty -echo; cat >/dev/null");
+
+    // the editor up and its screen full before the clock runs
+    step('a');
+    std::thread::sleep(std::time::Duration::from_millis(500));
+
+    bench("code tab: key → frame 200x60", || step('x'));
+}
+
+/// A frame while the editor floods its PTY (5 MB, a build log in a terminal): the parser and
+/// the draw share the grid's lock.
+#[test]
+#[ignore = "perf: just perf"]
+fn code_tab_frame_in_a_flood_200x60() {
+    let mut step = code_tab("stty -echo; yes 0123456789abcdef | head -c 5000000; cat >/dev/null");
+
+    step('a');
+
+    bench("code tab: frame in a 5 MB flood 200x60", || step('x'));
+}
+
+/// A view in a 200x60 terminal with SCRIPT as the code tab's editor; each step: 1 key, 1 frame.
+fn code_tab(script: &str) -> impl FnMut(char) {
+    let editor = crate::features::code::Editor {
+        name: "fill".into(),
+        argv: ["sh", "-c", script].map(String::from).to_vec(),
+        open: crate::features::code::Open::Manual,
+        socket: None,
+    };
+
+    crate::screens::thread_view::code_key_frame(std::path::Path::new(env!("CARGO_MANIFEST_DIR")), editor, (200, 60))
+}
+
 /// 8 agents' avatars in 1 frame (a thread with a full crew): the solid render casts 4 rays per
 /// dot, the outline 1; the heaviest shapes of each family.
 #[test]
@@ -359,7 +397,7 @@ fn mcp_edit_form_open_and_save() {
     );
 }
 
-/// Archive from the ctrl+p menu: the yes (enter) + 1 frame, the card gone from the list in
+/// Archive from the thread list: the yes (enter) + 1 frame, the card gone from the list in
 /// that step. The thread: a worktree with 5k ignored files (a `node_modules`); the job (host
 /// stop, stash, worktree out) runs on its own thread, its time prints for reference.
 #[test]

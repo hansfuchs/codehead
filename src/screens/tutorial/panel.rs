@@ -250,9 +250,9 @@ fn draw_footer(frame: &mut ratatui::Frame, finished: bool, geometry: ChromeLayou
     let keys = [
         ("esc esc", leave),
         ("ctrl+enter", "send"),
-        ("ctrl+p", "sidebar"),
-        ("ctrl+i", "quick"),
-        ("F1-F4", "views"),
+        ("alt+t", "threads"),
+        ("alt+m", "quick"),
+        ("F1-F5", "views"),
         ("ctrl+c ctrl+c", "quit"),
     ];
     let mut spans = Vec::new();

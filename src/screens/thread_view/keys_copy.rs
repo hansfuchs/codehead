@@ -40,7 +40,7 @@ fn copy_or_quit(view: &mut View) -> bool {
     }
 
     view.keys.last_ctrl_c = Some(Instant::now());
-    view.toast("ctrl+c again: quit");
+    view.toast(crate::features::code::quit_toast());
 
     false
 }

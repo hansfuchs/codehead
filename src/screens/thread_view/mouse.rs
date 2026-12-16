@@ -1,8 +1,12 @@
-use super::{MouseButton, MouseEvent, MouseEventKind, Pane, Position, View};
+use super::{MouseButton, MouseEvent, MouseEventKind, Position, View};
 impl View {
     pub(super) fn mouse(&mut self, event: MouseEvent) {
         let at = Position::new(event.column, event.row);
         let click = matches!(event.kind, MouseEventKind::Down(MouseButton::Left));
+
+        if self.mouse_editor_drag(event) {
+            return;
+        }
 
         if matches!(event.kind, MouseEventKind::Down(_)) && !self.layout.view_rect.contains(at) {
             self.panes.changes.close_menus();
@@ -35,7 +39,7 @@ impl View {
             return;
         }
 
-        if self.panes.pane != Pane::Chat && self.mouse_act(event, at, click).is_break() {
+        if self.side_view() && self.mouse_act(event, at, click).is_break() {
             return;
         }
 

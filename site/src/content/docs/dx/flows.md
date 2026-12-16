@@ -133,7 +133,7 @@ edit is saved at once.
   line, or `tab` to the agents box → an agent → `flow`, opens the agent's flow box (`> flow`: of the agent a
   message goes to): its row (the flow, the step, the agent, a wait, warnings), the steps with
   their arcs, `enter` a step's text, `s` skip, `j` jump, `c` change the flow, `u` undo a
-  queued change, `e` edit it, `d d` remove it. The menu (`ctrl+p`) has the same per agent.
+  queued change, `e` edit it, `d d` remove it. The quick commands (`alt+m`) has the same per agent.
 - the stream: 0 flow lines. The agent card shows the step.
 - a wait: the card says `⏸`, the flow box's row `⏸ … answer below`. The wait is a question in
   the picker under the stream, after the agents' questions. It never takes the keys: write in

@@ -4,6 +4,7 @@ pub(crate) mod activity_rows;
 pub(crate) mod agents;
 pub(crate) mod changes;
 pub(crate) mod chat;
+pub(crate) mod code;
 pub(crate) mod cost;
 pub(crate) mod files;
 pub(crate) mod flows;

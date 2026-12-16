@@ -1,5 +1,6 @@
 use super::{
-    EnableBracketedPaste, EnableMouseCapture, Path, ReturnTarget, Session, Write, engine, execute, fail, terminal,
+    EnableBracketedPaste, EnableFocusChange, EnableMouseCapture, Path, ReturnTarget, Session, Write, engine, execute,
+    fail, terminal,
 };
 
 /// Append 1 line to the view log (why the thread view did not open).
@@ -40,7 +41,12 @@ pub(super) fn open_view(
     let first = id.clone();
     let mut note = note;
     let _ = terminal::enable_raw_mode();
-    let _ = execute!(&mut session.out, EnableMouseCapture, EnableBracketedPaste);
+    let _ = execute!(
+        &mut session.out,
+        EnableMouseCapture,
+        EnableBracketedPaste,
+        EnableFocusChange
+    );
 
     loop {
         let _ = std::env::set_current_dir(&cwd);

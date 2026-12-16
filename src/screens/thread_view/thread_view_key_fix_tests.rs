@@ -179,7 +179,7 @@ fn views_switch_on_f_keys_and_alt_digits() {
     let mut view = view("keyfix-pane-0000");
 
     typed(&mut view, "draft");
-    key(&mut view, KeyCode::F(2), KeyModifiers::NONE);
+    key(&mut view, KeyCode::F(3), KeyModifiers::NONE);
 
     assert_eq!(
         view.panes.pane,
@@ -189,15 +189,15 @@ fn views_switch_on_f_keys_and_alt_digits() {
 
     key(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
 
-    assert_eq!(view.panes.pane, Pane::Chat, "alt+1: chat");
+    assert_eq!(view.panes.pane, Pane::Code, "alt+1: chat");
 
-    key(&mut view, KeyCode::Char('4'), KeyModifiers::ALT);
+    key(&mut view, KeyCode::Char('5'), KeyModifiers::ALT);
 
     assert_eq!(view.panes.pane, Pane::Files);
 
     key(&mut view, KeyCode::F(1), KeyModifiers::NONE);
 
-    assert_eq!(view.panes.pane, Pane::Chat);
+    assert_eq!(view.panes.pane, Pane::Code);
     assert_eq!(
         view.prompt.input.text(),
         "draft",
@@ -207,7 +207,7 @@ fn views_switch_on_f_keys_and_alt_digits() {
     // a plain digit: text, 0 view switch
     key(&mut view, KeyCode::Char('2'), KeyModifiers::NONE);
 
-    assert_eq!(view.panes.pane, Pane::Chat);
+    assert_eq!(view.panes.pane, Pane::Code);
 }
 
 #[test]

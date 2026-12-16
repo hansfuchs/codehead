@@ -75,7 +75,7 @@ impl App {
         });
     }
 
-    /// Choice I (of WHERES) from the dropdown. A target from the threads tab gives way to it.
+    /// Choice I (of WHERES) from the dropdown. A target from the threads sidebar gives way to it.
     pub(super) fn pick_where(&mut self, i: usize) {
         self.repository.where_menu = None;
         self.repository.repo_pick = None;

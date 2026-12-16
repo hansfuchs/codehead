@@ -16,10 +16,6 @@ impl App {
 
         let cmd = crate::infra::config::command_key().to_string();
 
-        if !self.tabs_focus && self.compose.screen == Screen::Pick && self.tab == Tab::Merge {
-            spans.extend(theme::hints(&self.merge_tab.hints()));
-        }
-
         if self.threads_header_keys() {
             spans.extend(
                 self.thread_list
@@ -41,28 +37,84 @@ impl App {
         ];
         let hints = self.footer_hints(&prompt_hints);
 
-        for (key, line) in hints {
-            spans.extend(hint(key, line));
+        let focus = self.focus_footer();
+
+        // the badge and the way out stay under a toast
+        let held = focus.as_ref().map_or(0, |(badge, line)| {
+            Line::from(theme::mode_badge(badge, false)).width() + Line::from(theme::way_out(line)).width() + 4
+        });
+
+        let right = self.footer_right(focus.is_none(), area.width.saturating_sub(held as u16));
+
+        // the right side first: the keys left of it end where it starts, at a whole hint
+        let [left_area, right_area] =
+            Layout::horizontal([Constraint::Min(0), Constraint::Length(right.width() as u16)]).areas(area);
+
+        let room = usize::from(left_area.width).saturating_sub(Line::from(spans.clone()).width());
+
+        spans.extend(fitting_hints(hints, room));
+
+        if let Some((badge, _)) = &focus {
+            spans.extend(theme::mode_badge(badge, false));
         }
 
-        frame.render_widget(Paragraph::new(Line::from(spans)), area);
+        let merge = !self.tabs_focus && self.compose.screen == Screen::Pick && self.tab == Tab::Merge;
+        let line = focus
+            .map(|(_, hints)| hints)
+            .or_else(|| merge.then(|| self.merge_tab.hints()))
+            .unwrap_or_default();
+        let used = Line::from(spans.clone()).width() as u16 + 1;
+
+        spans.extend(theme::hints(theme::fit_hints(
+            &line,
+            left_area.width.saturating_sub(used),
+        )));
+        frame.render_widget(Paragraph::new(Line::from(spans)), left_area);
+        frame.render_widget(Paragraph::new(right), right_area);
+    }
+
+    /// The toast, else with KEYS the 2 keys that work everywhere.
+    fn footer_right(&self, keys: bool, room: u16) -> Line<'static> {
         let mut right = Vec::new();
 
         if let Some((msg, _, err)) = &self.overlays.toast {
-            push_toast(&mut right, msg, *err);
+            push_toast(&mut right, &theme::fit_toast(msg, room.saturating_sub(3)), *err);
+        } else if keys {
+            let [sidebar, quick] = crate::infra::config::host_key_labels();
+
+            right.extend(hint(&sidebar, "threads"));
+            right.extend(hint(&quick, "quick"));
         }
 
-        right.push(Span::styled(crate::infra::config::quick_key().label, theme::accent()));
-        right.push(Span::styled(" quick ", theme::muted()));
-        frame.render_widget(Paragraph::new(Line::from(right).right_aligned()), area);
+        Line::from(right)
     }
 
-    /// The keys on a header row of the threads tab (space, status, views): its own hints, as
-    /// the sidebar shows them.
+    /// The editor or the sidebar's list has the keys: which, the way out first.
+    fn focus_footer(&self) -> Option<(&'static str, String)> {
+        let [sidebar, quick] = crate::infra::config::host_key_labels();
+
+        if self.editor_keys() {
+            let hints = format!("alt+1 / F1: tabs row · {sidebar}: threads · {quick}: quick · alt+2-4: tabs");
+
+            return Some(("editor", hints));
+        }
+
+        let list = self.sidebar_keys() && !self.thread_list.tlist.filtering && !self.threads_header_keys();
+
+        let back = self.sidebar_back();
+
+        list.then(|| {
+            let hints = format!(
+                "esc / {sidebar}: {back} · enter: open · ↑↓: move · space: select · a: archive · e: edit · ctrl+f: filter · ctrl+.: actions"
+            );
+
+            ("threads", hints)
+        })
+    }
+
+    /// The keys on a header row of the sidebar's list (space, status, views): its own hints.
     fn threads_header_keys(&self) -> bool {
-        !self.tabs_focus
-            && self.compose.screen == Screen::Pick
-            && self.tab == Tab::Threads
+        self.sidebar_keys()
             && !self.thread_list.tlist.filtering
             && self.thread_list.tlist.focus != crate::features::thread_list::Focus::List
     }
@@ -75,7 +127,7 @@ impl App {
             return &[];
         }
 
-        if self.threads_header_keys() {
+        if self.threads_header_keys() || self.focus_footer().is_some() {
             return &[];
         }
 
@@ -87,6 +139,10 @@ impl App {
                 ("ctrl+s", "save"),
                 ("esc", "cancel"),
             ];
+        }
+
+        if self.tabs_focus && self.tab == Tab::Code && self.compose.screen == Screen::Pick {
+            return &[("alt+1 / F1", "editor"), ("←→", "tab"), ("esc esc", "quit")];
         }
 
         if self.tabs_focus {
@@ -166,7 +222,7 @@ impl App {
                 ("↓", "prompt"),
                 ("⌘/ctrl+⏎", "start"),
                 ("ctrl+s", "save draft"),
-                ("F1-F5", "tabs"),
+                ("F1-F4", "tabs"),
             ],
             Screen::Compose if self.compose.field == Field::Prompt => prompt_hints,
             Screen::Compose if self.compose.field == Field::Notes => &[
@@ -180,7 +236,7 @@ impl App {
                 ("⌘/ctrl+⏎", "start"),
                 ("ctrl+s", "save draft"),
                 ("ctrl+.", "actions"),
-                ("F1-F5", "tabs"),
+                ("F1-F4", "tabs"),
                 ("esc esc", "quit"),
             ],
         }
@@ -240,7 +296,27 @@ impl App {
     }
 }
 
-fn push_toast(right: &mut Vec<Span<'_>>, msg: &String, err: bool) {
+/// The first HINTS that fit in ROOM columns, each one whole.
+fn fitting_hints(hints: &[(&str, &str)], room: usize) -> Vec<Span<'static>> {
+    let mut spans = Vec::new();
+    let mut used = 0;
+
+    for (key, line) in hints {
+        let next = hint(key, line);
+
+        used += Line::from(next.clone()).width();
+
+        if used > room {
+            break;
+        }
+
+        spans.extend(next);
+    }
+
+    spans
+}
+
+fn push_toast(right: &mut Vec<Span<'_>>, msg: &str, err: bool) {
     right.push(Span::styled(
         format!("{msg}   "),
         Style::default().fg(if err {
@@ -309,15 +385,10 @@ fn pick_footer_hints(app: &App) -> &[(&str, &str)] {
             ("enter", "confirm"),
             ("esc", "new"),
         ],
-        Screen::Pick if app.tab == Tab::Threads => &[
-            ("↑↓", "move"),
-            ("space", "select"),
-            ("a", "archive"),
-            ("e", "edit"),
-            ("ctrl+.", "actions"),
-            ("enter", "open"),
-            ("ctrl+f", "filter"),
-        ],
+        Screen::Pick if app.tab == Tab::Code && crate::features::code::live(&app.code_tab.dir) => {
+            &[("alt+1 / F1", "editor"), ("F2-F4", "tabs")]
+        }
+        Screen::Pick if app.tab == Tab::Code => &[("enter", "start the editor"), ("F1-F4", "tabs")],
         Screen::Pick if app.tab == Tab::Settings => app.settings.as_ref().map_or(&[], |settings| settings.help()),
         Screen::Pick if app.tab == Tab::Flows => app.flows_help(),
         Screen::Pick if app.agent_list.afilter_editing => {
@@ -327,7 +398,7 @@ fn pick_footer_hints(app: &App) -> &[(&str, &str)] {
             ("↑↓←→", "move"),
             ("ctrl+f", "filter"),
             ("enter", "edit"),
-            ("F1-F5", "tabs"),
+            ("F1-F4", "tabs"),
         ],
     }
 }

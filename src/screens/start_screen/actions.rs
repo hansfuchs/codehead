@@ -42,6 +42,16 @@ impl App {
             Act::SaveDraft => self.save_draft(),
             // asked first: the reset drops picked notes and context
             Act::Reset => action_reset(self),
+            Act::Sidebar => {
+                crate::ui::sidebar::toggle();
+                self.refresh_threads();
+            }
+            Act::TabsRow => self.tabs_focus = true,
+            Act::Editor => self.open_code_tab(),
+            Act::Notifications => {
+                self.overlays.menu = None;
+                self.overlays.notes_panel = Some(crate::features::notifications::Panel::open(None));
+            }
             Act::Quit => self.outcome = Some(Outcome::Quit),
         }
     }
@@ -137,9 +147,7 @@ fn action_agent_filter(app: &mut App) {
 }
 
 fn action_thread(app: &mut App, act: crate::features::thread_list::Act) {
-    app.switch_tab(Tab::Threads);
-    app.tabs_focus = false;
-    app.thread_list.tlist.focus = crate::features::thread_list::Focus::List;
+    app.focus_threads_sidebar();
 
     if let crate::features::thread_list::Out::Open(card) = app.thread_list.tlist.run(act) {
         app.open_card(&card);
@@ -147,9 +155,7 @@ fn action_thread(app: &mut App, act: crate::features::thread_list::Act) {
 }
 
 fn action_thread_filter(app: &mut App) {
-    app.switch_tab(Tab::Threads);
-    app.tabs_focus = false;
-    app.thread_list.tlist.focus = crate::features::thread_list::Focus::List;
+    app.focus_threads_sidebar();
     app.thread_list.tlist.filter.move_end();
     app.thread_list.tlist.filtering = true;
 }
@@ -219,8 +225,7 @@ fn action_collapse_all(app: &mut App) {
 }
 
 fn action_delete_threads_rows(app: &mut App) {
-    app.switch_tab(Tab::Threads);
-    app.tabs_focus = false;
+    app.focus_threads_sidebar();
     app.thread_list.tlist.run(crate::features::thread_list::Act::Delete);
 }
 
@@ -382,7 +387,8 @@ fn reload_settings(app: &mut App) {
 
 fn reload_screen(app: &mut App) {
     match app.tab {
-        Tab::Threads => app.load_threads(),
+        _ if app.sidebar_keys() => app.load_threads(),
+        Tab::Code => {}
         Tab::Merge => {
             let key = app.merge_tab.key(KeyEvent::from(KeyCode::Char('r')));
 

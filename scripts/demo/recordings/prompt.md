@@ -106,8 +106,8 @@ sleep 0.6
 key enter
 sleep 2.5
 shot shell
-# the menu's quick tab, y: yazi on the worktree, q back
-key ctrl+p 2 0.8
+# the quick modal, y: yazi on the worktree, q back
+key alt+m
 sleep 1
 shot menu
 type "y"

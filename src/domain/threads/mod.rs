@@ -1,4 +1,4 @@
-//! Threads tab rows: every thread (in a worktree or in place), then worktrees of the repo without a thread.
+//! Threads sidebar rows: every thread (in a worktree or in place), then worktrees of the repo without a thread.
 //! Delete = thread + (linked worktree only) worktree + safe branch.
 
 use std::path::{Path, PathBuf};
@@ -225,7 +225,7 @@ impl Worktree {
     }
 }
 
-/// Every thread, newest first, with git stats and live URLs (threads tab).
+/// Every thread, newest first, with git stats and live URLs (threads sidebar).
 pub(crate) fn all_threads() -> Vec<Thread> {
     scan(true)
 }

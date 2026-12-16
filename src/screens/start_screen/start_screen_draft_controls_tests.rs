@@ -38,7 +38,7 @@ fn double_esc_never_quits() {
 
 #[test]
 fn escape_never_switches_main_tabs() {
-    for tab in [Tab::New, Tab::Threads, Tab::Agents, Tab::Settings] {
+    for tab in MAIN_TABS {
         let mut app = test_app();
 
         app.switch_tab(tab);
@@ -67,16 +67,16 @@ fn escape_closes_local_controls_without_switching_tabs() {
 
     assert!(app.outcome.is_none() && app.tab == Tab::Agents);
 
-    app.switch_tab(Tab::Threads);
+    app.focus_threads_sidebar();
     key(&mut app, KeyCode::Char('f'), KeyModifiers::CONTROL);
     app.paste("thread filter");
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 
-    assert!(!app.thread_list.tlist.filtering && app.tab == Tab::Threads);
+    assert!(!app.thread_list.tlist.filtering && app.tab == Tab::Agents);
 
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 
-    assert!(app.outcome.is_none() && app.tab == Tab::Threads);
+    assert!(app.outcome.is_none() && app.tab == Tab::Agents);
 
     app.open_notes();
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);

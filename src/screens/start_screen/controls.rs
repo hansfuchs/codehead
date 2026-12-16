@@ -72,13 +72,15 @@ pub(crate) enum Suspend {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Tab {
+    /// The editor of the start dir's checkout over the whole body, 0 LLM (`code_tab.rs`).
+    Code,
     /// The compose screen (`Screen::Compose`).
     New,
     /// Sub-screen of task: enter on the notes field.
     Notes,
-    Threads,
     /// The owner's pull requests (mergetab.rs).
     Merge,
+    /// The settings with their agents sub-tab open (`settings_flows.rs`).
     Agents,
     /// The settings with their flows sub-tab open (`settings_flows.rs`).
     Flows,
@@ -88,20 +90,18 @@ pub(super) enum Tab {
 impl Tab {
     pub(super) fn next(self) -> Tab {
         match self {
-            Tab::New | Tab::Notes => Tab::Threads,
-            Tab::Threads => Tab::Merge,
-            Tab::Merge => Tab::Agents,
-            Tab::Agents => Tab::Settings,
-            Tab::Flows | Tab::Settings => Tab::New,
+            Tab::Code => Tab::New,
+            Tab::New | Tab::Notes => Tab::Merge,
+            Tab::Merge => Tab::Settings,
+            Tab::Agents | Tab::Flows | Tab::Settings => Tab::Code,
         }
     }
     pub(super) fn prev(self) -> Tab {
         match self {
-            Tab::New | Tab::Notes => Tab::Settings,
-            Tab::Threads => Tab::New,
-            Tab::Merge => Tab::Threads,
-            Tab::Agents => Tab::Merge,
-            Tab::Flows | Tab::Settings => Tab::Agents,
+            Tab::Code => Tab::Settings,
+            Tab::New | Tab::Notes => Tab::Code,
+            Tab::Merge => Tab::New,
+            Tab::Agents | Tab::Flows | Tab::Settings => Tab::Merge,
         }
     }
 }
@@ -216,6 +216,13 @@ pub(super) enum Act {
     OpenNotes,
     SaveDraft,
     Reset,
+    /// The threads sidebar hidden / shown.
+    Sidebar,
+    /// The keys out of the code tab's editor.
+    TabsRow,
+    /// The keys into it.
+    Editor,
+    Notifications,
     Quit,
 }
 

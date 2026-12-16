@@ -322,7 +322,7 @@ fn a_view_switch_takes_the_keys_from_the_search_bar() {
 
     key(&mut view, KeyCode::Char('f'), KeyModifiers::CONTROL);
     key(&mut view, KeyCode::Char('x'), KeyModifiers::NONE);
-    key(&mut view, KeyCode::F(4), KeyModifiers::NONE);
+    key(&mut view, KeyCode::F(5), KeyModifiers::NONE);
 
     assert!(view.panes.pane == Pane::Files && !view.find.focus);
 
@@ -358,7 +358,7 @@ fn tab_gives_the_prompt_back_from_another_view() {
 
     let mut view = view("agentsbox-0003");
 
-    key(&mut view, KeyCode::F(4), KeyModifiers::NONE);
+    key(&mut view, KeyCode::F(5), KeyModifiers::NONE);
 
     assert!(!view.panes.prompt_focus);
 
@@ -465,38 +465,71 @@ fn a_replacement_joins_at_the_front() {
     assert_eq!(view.agents.order, ["nova", "zed"]);
 }
 
-/// ctrl+p: the sidebar off (the view takes its columns, the focus stays), ctrl+p: on, its threads
-/// take the keys; ctrl+p: off, the keys back where they were; the prompt's text stays.
+/// alt+t: the threads take the keys, alt+t / esc: back where they were; hidden, the sidebar shows
+/// while its threads have the keys; the prompt's text stays.
 #[test]
-fn ctrl_p_hides_and_shows_the_sidebar_and_moves_the_focus() {
+fn the_sidebar_key_goes_there_and_back() {
     crate::engine::flows::fixtures::install();
 
     let mut view = view("agentsbox-0005");
 
     view.prompt.input.set_text("draft");
-    key(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
-    let shown = screen(&mut view);
+    key(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
+    screen(&mut view);
 
-    view.set_region(Region::View);
+    assert_eq!(view.region(), Region::View, "alt+3: the keys in the view");
 
-    assert!(view.sidebar.shown(), "{shown}");
+    for back in [
+        (KeyCode::Char('t'), KeyModifiers::ALT),
+        (KeyCode::Esc, KeyModifiers::NONE),
+    ] {
+        key(&mut view, KeyCode::Char('t'), KeyModifiers::ALT);
+        screen(&mut view);
 
-    key(&mut view, KeyCode::Char('p'), KeyModifiers::CONTROL);
-    let hidden = screen(&mut view);
+        assert!(view.sidebar.shown());
+        assert_eq!(view.region(), Region::Threads);
 
-    assert!(!view.sidebar.shown() && crate::ui::sidebar::hidden(), "{hidden}");
-    assert_eq!(view.region(), Region::View, "hidden: the focus stays");
-    assert_ne!(shown, hidden);
+        key(&mut view, back.0, back.1);
+        screen(&mut view);
+
+        assert!(view.sidebar.shown(), "back: 0 hide");
+        assert_eq!(view.region(), Region::View);
+    }
+
+    // quick → b: hidden; the older key peeks at it
+    key(&mut view, KeyCode::Char('m'), KeyModifiers::ALT);
+    key(&mut view, KeyCode::Char('b'), KeyModifiers::NONE);
+    screen(&mut view);
+
+    assert!(!view.sidebar.shown());
 
     key(&mut view, KeyCode::Char('p'), KeyModifiers::CONTROL);
     screen(&mut view);
 
     assert!(view.sidebar.shown());
-    assert_eq!(view.region(), Region::Threads, "shown: the threads have the keys");
+    assert_eq!(view.region(), Region::Threads);
 
-    key(&mut view, KeyCode::Char('p'), KeyModifiers::CONTROL);
+    key(&mut view, KeyCode::Esc, KeyModifiers::NONE);
     screen(&mut view);
 
-    assert_eq!(view.region(), Region::View, "hidden: the keys back on the view");
+    assert!(!view.sidebar.shown(), "the peek ends with its keys");
+    assert_eq!(view.region(), Region::View);
     assert_eq!(view.prompt.input.text(), "draft");
+
+    crate::ui::sidebar::toggle();
+}
+
+/// alt+3 from the agents box and on the shown tab with the keys in the prompt: the view has them.
+#[test]
+fn a_tabs_key_gives_its_view_the_keys_from_every_region() {
+    let mut view = view("agentsbox-0006");
+
+    key(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
+
+    for region in [Region::Prompt, Region::Agents, Region::Threads] {
+        view.set_region(region);
+        key(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
+
+        assert_eq!(view.region(), Region::View);
+    }
 }

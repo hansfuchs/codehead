@@ -17,7 +17,7 @@ use crate::screens::application::Args;
 
 const HELP: &str = "codehead: write the task (+ notes, + Claude Code context), then work the thread with its agents.
 
-usage: codehead                    the thread updated last (0 threads: the start screen)
+usage: codehead                    the code tab: the editor (setting code_editor) on the start dir, 0 LLM
        codehead [-a agent[,agent…]] [-b branch] [-c] [-n] [title...]
        codehead --view <thread>   thread view of a thread (id or id prefix)
        codehead --cost <thread>   cost box of a thread, full screen
@@ -62,13 +62,13 @@ config:  ~/.config/codehead.toml ($CODEHEAD_CONFIG overrides). keys, each overri
            models = \"fable,opus,sonnet,haiku\"  Claude models ($CODEHEAD_MODELS; unset: Claude Code's ACP adapter, else these)
            messages = \"bubbles\"  thread view messages: bubbles or lines ($CODEHEAD_MESSAGES)
            thoughts = \"hidden\"  thread view thoughts: hidden, folded or open ($CODEHEAD_THOUGHTS)
-           [keys]   sidebar = \"ctrl+p\" ($CODEHEAD_SIDEBAR_KEY), quick = \"ctrl+i\" ($CODEHEAD_QUICK_KEY), command = \">\" ($CODEHEAD_COMMAND_KEY)
+           [keys]   sidebar = \"alt+t\" ($CODEHEAD_SIDEBAR_KEY), quick = \"alt+m\" ($CODEHEAD_QUICK_KEY), command = \">\" ($CODEHEAD_COMMAND_KEY)
            [colors] scheme = \"ember\" | \"lavender\" | \"coral\" | \"amber\" ($CODEHEAD_SCHEME); accent, text, … = \"#RRGGBB\"
            [aliases]
            \"project:platform\" = \"~/projects/exampleorg/project/notes/platform/\"
            [prices.\"<model>\"] input = 1.25, cached = 0.125, output = 10.0   $ per 1M tokens, for
                                    harnesses that report 0 $ (codex, ACP); 0 entry: 0 $
-settings: 5th tab (F5); its last sub-tab: flows. edit fields and path aliases; ctrl+s saves, ctrl+r discards edits / reloads.
+settings: 4th tab (F4); its sub-tabs agents (the agent cards) and flows too. edit fields and path aliases; ctrl+s saves, ctrl+r discards edits / reloads.
           enter on + add (menu: add path alias) adds an alias; d d removes the current alias, on a
           field ctrl+d: back to its default (↺ too).
           path fields use the prompt's path suggestions: tab completes, esc closes suggestions.
@@ -115,10 +115,12 @@ keys:    1 key, 1 meaning: a letter key never acts with ctrl / alt / ⌘ held (a
          outward or destructive keys ask first: a 2nd press (d d, S S, ctrl+d ctrl+d, enter enter).
          the same keys on every screen: tab / shift+tab: the next / previous region (focus); arrows:
          inside it. ctrl+. (shift+F10 in any terminal): the context menu, the actions of the thing in
-         focus, beside it. ctrl+p: the sidebar. ctrl+i: quick. e: the IDE / editor at the thing. d d: delete. r: read again.
-tabs:    start screen: F1-F6 (alt+1-6, ctrl+1-6) switch tabs (word jumps: ctrl / alt+←→). tab /
-         shift+tab: the tabs row ↔ the tab's content (settings: its sub-tabs too). ←→ on a row of tabs:
-         the next / previous tab; ↑↓: the fields.
+         focus, beside it. alt+t: the threads and back. alt+m: quick. e: the IDE / editor at the thing. d d: delete. r: read again.
+tabs:    start screen: F1-F4 (alt+1-4): code, new, merge, settings (word jumps: ctrl / alt+←→);
+         alt+t: the threads sidebar left of them and back, as in a thread. the code tab: see
+         \"editor\" below; alt+1 there: the keys to the tabs row and back. tab / shift+tab: the
+         tabs row ↔ the tab's content (settings: its sub-tabs too). ←→ on a row of tabs: the next /
+         previous tab; ↑↓: the fields.
 quit:    ctrl+c 2× within 1 s (a 1st ctrl+c on text: clears it, ctrl+z back);
          menu → quit codehead. q never quits.
 updates: 1 check per day (github.com releases, in the background). a newer release: 1 line after
@@ -161,7 +163,7 @@ thread view: the thread's agents on top (sprite, model, working / idle / waits o
          @: agent names. ←→ on a name: + add, or ⇄ replace an agent of the thread: on send, the old
          agent leaves and the new one gets the message with the old one's last messages.
          menu → IDE on the worktree (every pane): the IDE on the repo root, several repos: a picker (setting editor: auto, code, cursor, zed, idea …).
-         views (row 0): F1-F4 (ctrl+1-4, alt+1-4): chat, changes, merge, files. tab: the next region,
+         views (row 0): F1-F5 (alt+1-5): code, chat, changes, merge, files, the keys go with it. tab: the next region,
          esc: back to the view. yazi: files view ctrl+., menu. changes: 1 box per file in review
          order (schema, logic, config, UI, docs, tests, generated), j k box (j: down), n N hunk,
          v reviewed (a comment: resolved), enter fold (a comment: edit), e IDE at the line, w side by
@@ -205,11 +207,17 @@ engine:  codehead runs the agents itself. 1 host process per thread (codehead ho
          events.jsonl; $CODEHEAD_HOME). agents: ~/.config/codehead/agents/<name>.toml.
          sockets: $XDG_RUNTIME_DIR/codehead. logs: ~/.local/share/codehead/logs.
          codehead ctl <thread> '<json>': 1 command to a thread's host (scripts).
-sidebar: ctrl+p on every screen (setting keys.sidebar): the sidebar (threads, agents) on / off, for
-         the session. a hidden sidebar gives its columns to the view.
-quick:   ctrl+i on every screen (setting keys.quick; without the kitty keyboard protocol ctrl+i is
-         tab): new, home, settings + the commands of the screen + its keys. ↑↓ move, enter or a
-         row's letter runs, esc / tab / ctrl+i closes.";
+editor:  alt+1 (F1) on every tab: the code tab, the keys in its editor; alt+1 there: the keys to the
+         prompt (start screen: the tabs row). the editor gets every key but alt+1-5, F1, alt+t and
+         alt+m: F2-F5, ctrl+p, esc and tab are the editor's. esc and tab never walk into it.
+         a terminal that keeps alt+digit for itself (its tabs): F1.
+sidebar: alt+t on every screen (setting keys.sidebar): the keys to the threads, alt+t or esc there:
+         back where they were (editor, prompt, view). quick → b hides the sidebar for the session
+         (its columns go to the view); alt+t still shows it while its threads have the keys.
+quick:   alt+m on every screen (setting keys.quick): new, home, settings, notifications + the
+         commands of the screen + its keys. ↑↓ move, enter or a row's letter runs, esc / tab /
+         alt+m closes. ctrl+p and ctrl+i, the older keys, still work outside the editor while the
+         setting is not set. macOS without option as alt: set both keys, e.g. F7 and F8.";
 
 fn parse() -> Args {
     let mut args = Args::default();

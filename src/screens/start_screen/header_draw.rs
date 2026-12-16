@@ -30,10 +30,9 @@ impl App {
 
 pub(super) fn draw_header_active(app: &mut App, area: Rect, spans: &mut Vec<Span<'_>>, x: &mut u16) {
     for (tab, label) in [
+        (Tab::Code, "code"),
         (Tab::New, "new"),
-        (Tab::Threads, "threads"),
         (Tab::Merge, "merge"),
-        (Tab::Agents, "agents"),
         (Tab::Settings, "settings"),
     ] {
         let active = app.cur_tab() == tab;

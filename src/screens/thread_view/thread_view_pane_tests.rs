@@ -22,35 +22,19 @@ fn screen(view: &mut View) -> String {
         .join("\n")
 }
 
-/// Row 0: `home` left of the views; a click on it: the start screen (the view ends).
+/// Row 0: the views first, 0 `home` (esc esc: the start screen).
 #[test]
-fn the_home_pill_goes_to_the_start_screen() {
+fn the_bar_starts_with_the_views() {
     let mut view = view();
     let text = screen(&mut view);
     let row0 = text.lines().next().unwrap_or_default();
 
-    assert!(
-        row0.contains("home") && row0.find("home") < row0.find(" chat "),
-        "{row0}"
-    );
-
-    let home = view.layout.home_rect;
-
-    view.mouse(MouseEvent {
-        kind: MouseEventKind::Down(MouseButton::Left),
-        column: home.x + 1,
-        row: home.y,
-        modifiers: KeyModifiers::NONE,
-    });
-
-    assert!(view.mouse_exit && matches!(view.exit, Exit::Back));
-
-    // 0 count of waiting threads on the pill
-    assert!(row0.contains(" home   chat ") && !row0.contains('│'), "{row0}");
+    assert!(row0.trim_start().starts_with("code "), "{row0}");
+    assert!(!row0.contains("home"), "{row0}");
 }
 
 /// The sidebar's threads → the card of this thread → ctrl+. → a → y: archived, the view goes
-/// to the start screen's threads tab; the prompt's draft stays.
+/// to the start screen's threads sidebar; the prompt's draft stays.
 #[test]
 fn archiving_this_thread_from_the_sidebar_goes_home() {
     let thread = crate::engine::store::Thread::new("archive from view", "task", Path::new("/tmp"), vec!["ada".into()]);
@@ -84,10 +68,7 @@ fn archiving_this_thread_from_the_sidebar_goes_home() {
         press(&mut view, KeyCode::Char('y'), KeyModifiers::NONE),
         "the view ends"
     );
-    assert!(matches!(
-        view.exit,
-        Exit::Home(crate::screens::quick_menu::Home::Threads)
-    ));
+    assert!(matches!(view.exit, Exit::Back));
     assert_eq!(crate::engine::store::load(&thread.id).unwrap().state, "archived");
     assert_eq!(view.prompt.input.text(), "half a message");
 
@@ -101,19 +82,19 @@ fn view_bar_shows_both_views_and_alt_digits_switch() {
 
     // the changes label may carry a count (other tests share the thread id)
     assert!(
-        text.contains(" chat   changes") && text.contains("files  thread p"),
+        text.contains(" code   chat   changes") && text.contains("files  thread p"),
         "{text}"
     );
     assert!(
-        text.contains("ctrl+.: actions · ctrl+f: search") && !text.contains("F1-F4"),
+        text.contains("ctrl+.: actions · ctrl+f: search") && !text.contains("F1-F5"),
         "{text}"
     );
-    assert!(view.pane_keys().contains("F1-F4: views"));
+    assert!(view.pane_keys().contains("F1-F5: views"));
 
     // the view bar on row 0
-    assert!(text.lines().next().unwrap().contains(" chat "), "{text}");
+    assert!(text.lines().next().unwrap().contains(" code "), "{text}");
 
-    press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
+    press(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
 
     assert_eq!(view.panes.pane, Pane::Changes);
 
@@ -126,7 +107,7 @@ fn view_bar_shows_both_views_and_alt_digits_switch() {
 
     press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
 
-    assert_eq!(view.panes.pane, Pane::Chat);
+    assert_eq!(view.panes.pane, Pane::Code);
 }
 
 /// Ctrl+.: the panel's menu right of the panel with its ship steps; the review's never over
@@ -135,7 +116,7 @@ fn view_bar_shows_both_views_and_alt_digits_switch() {
 fn the_context_menu_opens_beside_the_thing_in_focus() {
     let mut view = view();
 
-    press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
+    press(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
     screen(&mut view);
 
     // the panel: right of it, its ship steps under "ship" (shift+tab: left of the review)
@@ -209,7 +190,7 @@ fn the_context_menu_opens_beside_the_thing_in_focus() {
 fn tab_moves_between_the_view_and_the_prompt_ctrl_i_is_quick() {
     let mut view = view();
 
-    press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
+    press(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
 
     // the ring: panel → review → prompt (left to right, then down); shift+tab: back
     press(&mut view, KeyCode::Tab, KeyModifiers::NONE);
@@ -233,23 +214,23 @@ fn tab_moves_between_the_view_and_the_prompt_ctrl_i_is_quick() {
 
     press(&mut view, KeyCode::Tab, KeyModifiers::NONE);
 
-    // the chat: tab never opens the quick modal; ctrl+i does, from every field
+    // the chat: tab never opens the quick modal; alt+m does, from every field
     press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
     press(&mut view, KeyCode::Tab, KeyModifiers::NONE);
 
     assert!(view.menu.is_none());
 
-    press(&mut view, KeyCode::Char('i'), KeyModifiers::CONTROL);
+    press(&mut view, KeyCode::Char('m'), KeyModifiers::ALT);
 
     assert!(view.menu.is_some());
 
-    press(&mut view, KeyCode::Char('i'), KeyModifiers::CONTROL);
+    press(&mut view, KeyCode::Char('m'), KeyModifiers::ALT);
 
-    assert!(view.menu.is_none(), "ctrl+i again: closed");
+    assert!(view.menu.is_none(), "alt+m again: closed");
 
-    // the changes view with the keys: ctrl+i opens the quick modal there too
-    press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
-    press(&mut view, KeyCode::Char('i'), KeyModifiers::CONTROL);
+    // the changes view with the keys: alt+m opens the quick modal there too
+    press(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
+    press(&mut view, KeyCode::Char('m'), KeyModifiers::ALT);
 
     assert!(view.menu.is_some());
 }
@@ -258,7 +239,7 @@ fn tab_moves_between_the_view_and_the_prompt_ctrl_i_is_quick() {
 fn changes_view_keeps_letters_from_the_prompt_until_tab() {
     let mut view = view();
 
-    press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
+    press(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
     press(&mut view, KeyCode::Char('j'), KeyModifiers::NONE);
 
     assert_eq!(view.prompt.input.text(), "", "j: a view key");
@@ -282,7 +263,7 @@ fn changes_view_keeps_letters_from_the_prompt_until_tab() {
 fn changes_view_selects_lines_comments_on_them_and_filters_with_i_and_esc() {
     let mut view = view();
 
-    press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
+    press(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
     view.panes.changes.set_files(crate::features::changes::parse(
         "diff --git a/src/a.rs b/src/a.rs\n--- a/src/a.rs\n+++ b/src/a.rs\n@@ -1,3 +1,3 @@\n x\n-a\n+b\n y\n",
     ));

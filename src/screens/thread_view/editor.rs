@@ -83,7 +83,7 @@ impl View {
         }
 
         #[cfg(not(test))]
-        self.open_editor_in(dir, |key| crate::infra::editor::args_dir(key, dir), None, tilde(dir));
+        self.open_editor_in(dir, |key| crate::infra::editor::args_dir(key, dir), None, &tilde(dir));
     }
 
     /// The IDE's repo picker above the repos line (the row below the prompt), at its left.
@@ -141,7 +141,7 @@ impl View {
         &mut self,
         args: impl Fn(crate::infra::editor::Kind) -> Vec<std::ffi::OsString>,
         target: Option<(&str, u32)>,
-        what: String,
+        what: &str,
     ) {
         let worktree = self.cwd.clone();
 
@@ -154,12 +154,20 @@ impl View {
         worktree: &Path,
         build_command: impl Fn(crate::infra::editor::Kind) -> Vec<std::ffi::OsString>,
         target: Option<(&str, u32)>,
-        what: String,
+        what: &str,
     ) {
         // the setup tutorial: 0 IDE opens, the toast shows what would open
         if crate::infra::tutorial::active().is_some() {
             self.ide.tutor_ide = true;
             self.toast(format!("IDE: {what} · tutorial: your IDE opens here"));
+            return;
+        }
+
+        // the code tab's checkout: the file opens in its editor, at its line
+        let path = target.map(|(file, line)| (worktree.join(file), line));
+        if super::workspot::top(worktree) == self.panes.code.dir
+            && self.open_in_code_tab(path.as_ref().map(|(file, line)| (file.as_path(), *line)))
+        {
             return;
         }
 
@@ -177,12 +185,7 @@ impl View {
             return;
         }
 
-        let (argv, reused) = match crate::infra::editor::reuse_args(&editor, worktree, target) {
-            Some(args) => (args, true),
-            None => (build_command(editor.kind), false),
-        };
-
-        let what = if reused { format!("{what} (open window)") } else { what };
+        let argv = build_command(editor.kind);
 
         match crate::infra::editor::spawn(&editor, &argv) {
             Ok(()) => {

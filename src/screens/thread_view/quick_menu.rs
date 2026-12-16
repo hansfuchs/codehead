@@ -11,12 +11,21 @@ impl View {
     /// The quick commands of the menu (per agent: its flow, remove, replace). Also sets
     /// `menu_agents`, the agents the per-agent ids point to.
     pub(super) fn menu_items(&mut self) -> Vec<crate::screens::quick_menu::Item> {
+        let swap = if self.editor_keys() {
+            "prompt: the keys out of the editor"
+        } else {
+            "editor: the code tab, the keys in it"
+        };
+
         let mut items = vec![
+            menu_item("notifications (outside the editor: ctrl+n)", "u", 24, "codehead"),
+            menu_item(crate::ui::sidebar::toggle_label(), "b", 25, "codehead"),
             menu_item("IDE on the repo root (several repos: pick 1)", "e", 2, "thread"),
+            menu_item(swap, "alt+1", 23, "thread"),
             menu_item("interrupt the agents", "i", 12, "thread"),
             menu_item("yazi on the worktree (its pick: into the prompt)", "y", 14, "thread"),
-            menu_item("agents box: flow, remove, replace", "a", 17, "agents"),
             menu_item("sandbox access: what the agents read and write", "w", 19, "thread"),
+            menu_item("agents box: flow, remove, replace", "a", 17, "agents"),
         ];
 
         self.agents.menu_agents.clone_from(&self.agents.order);
@@ -40,6 +49,13 @@ impl View {
 
         if self.prompt_keys() {
             items.extend(Item::key_rows(hint_keys(prompt_hint(self)), "keys: prompt"));
+        }
+
+        if self.editor_keys() {
+            items.extend(Item::key_rows(
+                "all others: the editor's · F1: codehead's, not the editor's help",
+                "keys: view",
+            ));
         }
 
         // ctrl+.: in the footer
@@ -175,6 +191,13 @@ fn menu_command(view: &mut View, id: usize) -> bool {
         16 => return view.key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::CONTROL)),
         17 => view.focus_agents(None),
         19 => view.open_access(),
+        23 if view.editor_keys() => view.set_region(super::Region::Prompt),
+        23 => view.open_code(),
+        24 => view.open_notes_panel(),
+        25 => {
+            crate::ui::sidebar::toggle();
+            view.stream.dirty = true;
+        }
         super::issue::ISSUE_SEND => view.settle_issue_comments(true),
         super::issue::ISSUE_DISMISS => view.settle_issue_comments(false),
         super::issue::LIMIT_REPLACE => {

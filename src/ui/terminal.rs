@@ -1,6 +1,6 @@
 use ratatui::crossterm::event::{
-    DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture, KeyboardEnhancementFlags,
-    PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
+    DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste, EnableFocusChange,
+    EnableMouseCapture, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
 };
 use ratatui::crossterm::terminal::{self, EnterAlternateScreen, LeaveAlternateScreen};
 use ratatui::crossterm::{cursor, execute};
@@ -16,7 +16,13 @@ impl Tty {
 
         // the terminal's palette (agent border colors), before crossterm reads the tty
         crate::ui::theme::query_palette();
-        execute!(out, EnterAlternateScreen, EnableMouseCapture, EnableBracketedPaste)?;
+        execute!(
+            out,
+            EnterAlternateScreen,
+            EnableMouseCapture,
+            EnableBracketedPaste,
+            EnableFocusChange
+        )?;
 
         // always on, also when the support query got 0 answer in time: without it shift+enter
         // comes as `ESC[27;2;13~`, which crossterm drops. Terminals without it ignore the request.
@@ -37,7 +43,13 @@ impl Tty {
             self.enhanced = false;
         }
 
-        let _ = execute!(out, DisableMouseCapture, DisableBracketedPaste, cursor::Show);
+        let _ = execute!(
+            out,
+            DisableMouseCapture,
+            DisableBracketedPaste,
+            DisableFocusChange,
+            cursor::Show
+        );
         let _ = terminal::disable_raw_mode();
     }
 

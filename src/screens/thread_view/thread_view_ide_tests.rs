@@ -65,7 +65,7 @@ fn assert_ide_picker(root: &PathBuf, alpha: &PathBuf, beta: &PathBuf, mut view: 
     });
     thread.checkouts_pruned = true;
     thread.save().unwrap();
-    view.set_pane(Pane::Chat);
+    view.set_pane(Pane::Code);
     view.menu_action(crate::screens::quick_menu::Action::Command(2));
 
     assert_eq!(view.ide.ide_pick, Some((0, 0)));

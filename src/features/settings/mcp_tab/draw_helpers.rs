@@ -116,7 +116,7 @@ fn draw_agent_selection(
 
     if count == 0 {
         frame.render_widget(
-            Paragraph::new(Line::styled("0 agents · make one in the agents tab", theme::muted())),
+            Paragraph::new(Line::styled("0 agents · make one in settings › agents", theme::muted())),
             Rect { height: 1, ..inner },
         );
     }

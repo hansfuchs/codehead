@@ -212,6 +212,10 @@ pub(crate) const EDITOR: Kind = Kind::Pick {
     options: editors,
     free: true,
 };
+pub(crate) const CODE_EDITOR: Kind = Kind::Pick {
+    options: code_editors,
+    free: true,
+};
 pub(crate) const RUNNER: Kind = Kind::Pick {
     options: runners,
     free: true,
@@ -292,6 +296,19 @@ fn editors() -> Vec<Opt> {
     );
     options.push(Opt::new("terminal", "$EDITOR in the terminal"));
     options
+}
+
+fn code_editors() -> Vec<Opt> {
+    [
+        ("auto", "flow, else nvim, else hx"),
+        ("flow", "Flow Control"),
+        ("nvim", "Neovim"),
+        ("hx", "Helix (untested)"),
+        ("off", "the code tab is the chat"),
+    ]
+    .iter()
+    .map(|(name, about)| Opt::new(name, about))
+    .collect()
 }
 
 /// Who runs a side job: off, a harness (+ its model), a server (+ its model), an agent.

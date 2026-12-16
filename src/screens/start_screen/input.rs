@@ -10,12 +10,17 @@ impl App {
     pub(super) fn key_inner(&mut self, key: KeyEvent) {
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
 
+        // the code tab's editor: every key but alt+1-4, as in a thread's code tab
+        if self.editor_key(key) {
+            return;
+        }
+
         // notifications (ctrl+n): over everything, the menu too
         if let Some(done) = key_overlays(self, key) {
             return done;
         }
 
-        // the threads sidebar with the keys (ctrl+p, a click): its list's
+        // the threads sidebar with the keys (alt+t, a click): its list's
         if self.threads_sidebar_key(key) {
             return;
         }
@@ -161,7 +166,7 @@ impl App {
         }
     }
 
-    /// The start screen: 1 of its main tabs (task, threads, agents, settings), 0 local controls
+    /// The start screen: 1 of its main tabs (code, new, merge, settings), 0 local controls
     /// for an Esc to close (modal, filter input, thread filter, the notes list of the task).
     pub(super) fn at_start(&self) -> bool {
         let notes = self.compose.screen == Screen::Pick && self.tab == Tab::Notes;
@@ -173,8 +178,7 @@ impl App {
                         .as_ref()
                         .is_some_and(crate::features::settings::Settings::holds_esc))
                 || (self.tab == Tab::Flows && self.flows_tab.typing()));
-        let threads = self.compose.screen == Screen::Pick && self.tab == Tab::Threads;
-        let thread_controls = threads
+        let thread_controls = self.sidebar_keys()
             && (self.thread_list.tlist.modal()
                 || !self.thread_list.tlist.query().is_empty()
                 || !self.thread_list.tlist.sel.is_empty());
@@ -322,9 +326,9 @@ fn key_escape(app: &mut App, key: KeyEvent, ctrl: bool) -> Option<()> {
 
 fn key_tabs(app: &mut App, key: KeyEvent, ctrl: bool) {
     let main_tab = match key.code {
-        KeyCode::F(number @ 1..=5) => Some(usize::from(number - 1)),
-        // alt+1-5, as the views of a thread
-        KeyCode::Char(number @ '1'..='5') if key.modifiers.contains(KeyModifiers::ALT) && !ctrl => {
+        KeyCode::F(number @ 1..=4) => Some(usize::from(number - 1)),
+        // alt+1-4, as the views of a thread
+        KeyCode::Char(number @ '1'..='4') if key.modifiers.contains(KeyModifiers::ALT) && !ctrl => {
             Some(usize::from(number as u8 - b'1'))
         }
         _ => None,
@@ -336,6 +340,9 @@ fn key_tabs(app: &mut App, key: KeyEvent, ctrl: bool) {
         let to = MAIN_TABS[i];
 
         app.switch_tab(to);
+
+        // its key also starts an editor the owner quit, as in a thread
+        app.code_tab.auto |= to == Tab::Code;
 
         // the keys: in the tab's content; settings: on its tabs row (0 path dropdown at entry)
         if to != Tab::Settings {
@@ -370,6 +377,11 @@ fn key_tabs(app: &mut App, key: KeyEvent, ctrl: bool) {
                 return;
             }
 
+            if app.tab == Tab::Agents && !app.tabs_focus {
+                app.agents_sub_key(key);
+                return;
+            }
+
             if app.tab != Tab::Merge && app.preview_key(key) {
                 return;
             }
@@ -398,8 +410,13 @@ fn key_global_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
     }
 
     if crate::features::notifications::is_key(&key) {
+        app.run(super::Act::Notifications);
+        return Some(());
+    }
+
+    if crate::infra::config::is_sidebar_key(&key) {
         app.overlays.menu = None;
-        app.overlays.notes_panel = Some(crate::features::notifications::Panel::open(None));
+        app.toggle_sidebar();
         return Some(());
     }
 
@@ -414,12 +431,7 @@ fn key_global_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
         };
     }
 
-    if crate::infra::config::sidebar_key().matches(&key) {
-        app.toggle_sidebar();
-        return Some(());
-    }
-
-    if crate::infra::config::quick_key().matches(&key) {
+    if crate::infra::config::is_quick_key(&key) {
         app.overlays.last_esc = None;
         return {
             app.open_menu();
@@ -442,9 +454,7 @@ fn key_global_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
         };
     }
 
-    let threads = app.compose.screen == Screen::Pick && app.tab == Tab::Threads && !app.tabs_focus;
-
-    if crate::ui::context_menu::is_key(&key) && !threads && app.overlays.modal.is_none() {
+    if crate::ui::context_menu::is_key(&key) && !app.sidebar_keys() && app.overlays.modal.is_none() {
         app.overlays.last_esc = None;
         return {
             app.open_ctx();
@@ -521,21 +531,6 @@ fn key_local_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
         app.overlays.last_esc = None;
         return {
             app.repo_pick_key(key);
-            Some(())
-        };
-    }
-
-    // the thread list's form / question / dropdown / filter: its keys first (esc closes it, 0
-    // double esc)
-    if app.compose.screen == Screen::Pick
-        && app.tab == Tab::Threads
-        && app.overlays.modal.is_none()
-        && app.thread_list.tlist.modal()
-    {
-        // its esc: a 2nd esc soon after closes the other controls, 0 quit
-        app.overlays.last_esc = (key.code == KeyCode::Esc).then(|| (Instant::now(), false));
-        return {
-            app.threads_key(key);
             Some(())
         };
     }

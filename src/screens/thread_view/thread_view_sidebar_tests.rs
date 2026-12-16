@@ -139,7 +139,7 @@ fn a_wide_chat_view_has_the_sidebar_and_0_header() {
 
     // the view bar right of the sidebar, on row 0 next to the threads title
     assert!(
-        rows[0].starts_with(" threads") && rows[0].find("home").is_some_and(|at| at > 48),
+        rows[0].starts_with(" threads") && rows[0].find("code").is_some_and(|at| at > 48),
         "{}",
         rows[0]
     );

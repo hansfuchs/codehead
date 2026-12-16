@@ -113,9 +113,12 @@ impl Coach {
             (Task::AskPr, _) => (format!("ask for a pull request: @{lead} open a PR"), "ctrl+enter"),
             (Task::MergeView, _) => ("see the PR in the merge view".into(), "F3"),
             (Task::Merged, _) => ("merge it: the merge stop, enter enter".into(), "j k · enter enter"),
-            (Task::Menu, _) => ("open the quick modal".into(), "ctrl+i"),
-            (Task::Switch, _) => (format!("open the thread \"{SEEDED}\" in the sidebar"), "esc · click"),
-            (Task::Menu2, _) => ("open the quick modal again".into(), "ctrl+i"),
+            (Task::Menu, _) => ("open the quick modal".into(), "alt+m"),
+            (Task::Switch, _) => (
+                format!("open the thread \"{SEEDED}\" in the sidebar"),
+                "alt+t · enter · click",
+            ),
+            (Task::Menu2, _) => ("open the quick modal again".into(), "alt+m"),
             (Task::New, _) => ("start a new thread".into(), "n"),
             (Task::Flow, _) => ("pick the flow \"chore\" on an agent card".into(), "f on a card · enter"),
             (Task::Start, _) => ("start the thread".into(), "ctrl+enter"),
@@ -144,7 +147,7 @@ impl Coach {
             crate::screens::thread_view::Pane::Files => moved |= self.tick(Task::Attach),
             crate::screens::thread_view::Pane::Changes => moved |= self.tick(Task::Changes),
             crate::screens::thread_view::Pane::Merge => moved |= self.tick(Task::MergeView),
-            crate::screens::thread_view::Pane::Chat => {}
+            crate::screens::thread_view::Pane::Code | crate::screens::thread_view::Pane::Chat => {}
         }
 
         if peek.ide {

@@ -9,7 +9,8 @@ impl View {
                 return Some(false);
             }
             KeyCode::Esc
-                if self.panes.pane != Pane::Chat
+                if self.side_view()
+                    && self.panes.pane != Pane::Code
                     && self.panes.prompt_focus
                     && !(self.layout.wide_split
                         && (!self.thread.busy.is_empty() || self.prompt.queued.is_some() || self.stream.back > 0)) =>

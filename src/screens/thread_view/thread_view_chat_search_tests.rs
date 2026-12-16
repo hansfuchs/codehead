@@ -166,7 +166,7 @@ fn a_query_with_0_matches_says_so_and_keeps_the_stream() {
 fn ctrl_f_in_another_view_is_its_filter_not_the_chat_search() {
     let mut view = view("chatsearch-0002");
 
-    key(&mut view, KeyCode::F(4), KeyModifiers::NONE);
+    key(&mut view, KeyCode::F(5), KeyModifiers::NONE);
 
     assert_eq!(view.panes.pane, Pane::Files);
 

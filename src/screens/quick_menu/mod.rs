@@ -1,6 +1,6 @@
-//! The quick modal (ctrl+i): 1 modal for the start screen and the thread view. Its rows: the
+//! The quick modal (alt+m): 1 modal for the start screen and the thread view. Its rows: the
 //! codehead commands, the host's commands (in a thread: per agent its flow, remove, replace),
-//! the keys of the screen. ↑↓ move, enter or a row's letter runs, esc, tab or ctrl+i closes.
+//! the keys of the screen. ↑↓ move, enter or a row's letter runs, esc, tab or alt+m closes.
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
@@ -17,8 +17,6 @@ use crate::ui::thread_card::{self, Card};
 pub(crate) enum Home {
     New,
     Settings,
-    /// The threads tab (the thread in view got archived / deleted).
-    Threads,
     /// The flows tab, a flow open on its rail.
     Flows(Option<String>),
 }

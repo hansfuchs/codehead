@@ -10,6 +10,10 @@ impl View {
 
         if self.agents.agents_focus.is_some() {
             Some(("agents", false))
+        } else if self.sidebar.keys {
+            Some(("threads", false))
+        } else if self.editor_keys() {
+            Some(("editor", false))
         } else if self.find.open && self.find.focus {
             Some(("search", false))
         } else if self.panes.pane == Pane::Changes
@@ -19,7 +23,7 @@ impl View {
             Some((mode, false))
         } else if self.panes.pane == Pane::Files && view_keys && self.panes.files.typing() {
             Some(("filter", false))
-        } else if self.shell_mode() && (self.panes.pane == Pane::Chat || self.panes.prompt_focus) {
+        } else if self.shell_mode() && (!self.side_view() || self.panes.prompt_focus) {
             Some(("shell", true))
         } else {
             None

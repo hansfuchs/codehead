@@ -16,8 +16,6 @@ impl View {
         // column 0: the bar's text lines up with the sidebar's titles
         let mut x = top.x;
 
-        self.bar_home(top, &mut x, &mut spans);
-
         self.bar_panes(top, &mut x, &mut spans);
 
         let chip = self.bar_space();
@@ -92,23 +90,6 @@ impl View {
         });
         spans.push(Span::styled(label, theme::muted()));
     }
-    pub(super) fn bar_home(&mut self, top: Rect, x: &mut u16, spans: &mut Vec<Span<'static>>) {
-        // home (the start screen): 0 count of waiting threads here, the sidebar's cards show them
-        let home = " home ";
-        let home_w = home.len() as u16;
-
-        self.layout.home_rect = Rect {
-            x: *x,
-            y: top.y,
-            width: home_w,
-            height: 1,
-        };
-        *x += home_w + 1;
-        spans.push(Span::styled(home, theme::muted()));
-
-        // 0 divider line: 1 empty column parts home from the views
-        spans.push(Span::raw(" "));
-    }
     /// The chip after the title: `  ▪ work`, the `▪` in the space's color, the name muted.
     fn bar_space(&self) -> Vec<Span<'static>> {
         let Some(space) = self.agents.space.as_deref() else {
@@ -134,6 +115,7 @@ impl View {
 
     pub(super) fn pane_label(&mut self, pane: Pane) -> String {
         match pane {
+            Pane::Code => " code ".to_string(),
             Pane::Chat if !self.thread.asks.is_empty() => format!(" chat ?{} ", self.thread.asks.len()),
             Pane::Chat => " chat ".to_string(),
             Pane::Changes => " changes ".to_string(),
@@ -211,8 +193,8 @@ fn count_label(label: &str, count: usize) -> String {
 fn bar_panes_label(view: &mut View, top: Rect, x: &mut u16, spans: &mut Vec<Span<'static>>, pane: Pane) {
     let label = view.pane_label(pane);
 
-    // the view bar never has the keys (F1-F4 switch): the view in it is the current tab
-    let style = theme::tab(pane == view.panes.pane, false);
+    let here = pane == view.panes.pane;
+    let style = theme::tab(here, here && view.tab_keys());
 
     let width = unicode_width::UnicodeWidthStr::width(label.as_str()) as u16;
 

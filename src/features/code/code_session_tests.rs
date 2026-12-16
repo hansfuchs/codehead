@@ -1,0 +1,161 @@
+use std::time::{Duration, Instant};
+
+use ratatui::crossterm::event::{Event, KeyCode, KeyModifiers, MouseButton, MouseEventKind};
+
+use super::*;
+
+fn shell(script: &str) -> Editor {
+    Editor {
+        name: "sh".into(),
+        argv: vec!["sh".into(), "-c".into(), script.into()],
+        open: crate::features::code::Open::Restart,
+        socket: None,
+    }
+}
+
+/// The session's screen row 0 once it holds WANT (10 s at most: a loaded test machine).
+fn wait_for(session: &Session, want: &str) -> String {
+    let started = Instant::now();
+
+    loop {
+        let area = Rect::new(0, 0, 20, 4);
+        let mut buf = Buffer::empty(area);
+
+        session.draw(&mut buf, area);
+        let row: String = (0..20).map(|x| buf[(x, 0)].symbol()).collect();
+        if row.contains(want) || started.elapsed() > Duration::from_secs(10) {
+            return row;
+        }
+
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[test]
+fn a_key_reaches_the_program_and_its_output_the_grid() {
+    let mut session = Session::start(
+        Path::new("/"),
+        shell("stty -echo; printf ready; read line; printf \" got:$line\"; sleep 0.2"),
+        20,
+        4,
+    )
+    .expect("a pty");
+
+    wait_for(&session, "ready");
+
+    for typed in "hi".chars() {
+        session.key(KeyEvent::new(KeyCode::Char(typed), KeyModifiers::NONE));
+    }
+
+    session.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+    let row = wait_for(&session, "got:hi");
+
+    assert!(row.contains("ready got:hi"), "{row:?}");
+    assert!(session.touched);
+}
+
+#[test]
+fn the_end_of_the_program_is_seen() {
+    let session = Session::start(Path::new("/"), shell("exit 0"), 20, 4).expect("a pty");
+    let started = Instant::now();
+
+    while !session.exited() && started.elapsed() < Duration::from_secs(5) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+
+    assert!(session.exited());
+
+    session.stop(true);
+}
+
+#[test]
+fn hover_leaves_it_untouched_a_press_drags_past_the_edge() {
+    let mut session = Session::start(Path::new("/"), shell("sleep 2"), 20, 4).expect("a pty");
+    let area = Rect::new(10, 0, 20, 4);
+    let at = |kind, column| MouseEvent {
+        kind,
+        column,
+        row: 1,
+        modifiers: KeyModifiers::NONE,
+    };
+
+    session.mouse(at(MouseEventKind::Moved, 12), area);
+    session.mouse(at(MouseEventKind::ScrollDown, 12), area);
+
+    assert!(!session.touched);
+
+    session.mouse(at(MouseEventKind::Down(MouseButton::Left), 12), area);
+    session.mouse(at(MouseEventKind::Drag(MouseButton::Left), 2), area);
+
+    assert!(session.touched && session.held);
+
+    session.mouse(at(MouseEventKind::Up(MouseButton::Left), 2), area);
+
+    assert!(!session.held);
+
+    session.stop(false);
+}
+
+#[test]
+fn the_cursor_shape_is_the_programs_once_it_asks() {
+    let session = Session::start(
+        Path::new("/"),
+        shell("printf 'ready'; sleep 1; printf '\\033[6 q beam'; sleep 2"),
+        20,
+        4,
+    )
+    .expect("a pty");
+
+    wait_for(&session, "ready");
+
+    assert_eq!(session.cursor_shape(), 0);
+
+    wait_for(&session, "beam");
+
+    assert_eq!(session.cursor_shape(), 6);
+
+    session.stop(false);
+}
+
+#[test]
+fn a_hidden_var_is_unset_not_empty() {
+    let session = Session::start(
+        Path::new("/"),
+        shell("printf \"${TERM_PROGRAM-unset}\"; sleep 1"),
+        20,
+        4,
+    )
+    .expect("a pty");
+
+    let row = wait_for(&session, "unset");
+
+    assert!(row.starts_with("unset"), "{row:?}");
+}
+
+/// The editor hears the window's focus: out on a blur, in again at the next key (a terminal
+/// without focus reports).
+#[test]
+fn the_focus_of_the_window_reaches_the_program() {
+    use crate::features::code::window_event;
+
+    let mut session = Session::start(
+        Path::new("/"),
+        shell("stty raw -echo; printf '\\033[?1004hready'; dd bs=1 count=9 2>/dev/null | tr '\\033' '^'; sleep 2"),
+        20,
+        4,
+    )
+    .expect("a pty");
+
+    wait_for(&session, "ready");
+    session.focus(true);
+    window_event(&Event::FocusLost);
+    session.focus(true);
+    window_event(&Event::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)));
+    session.focus(true);
+
+    let heard = wait_for(&session, "^[I^[O^[I");
+
+    assert!(heard.contains("^[I^[O^[I"), "{heard}");
+
+    session.stop(true);
+}

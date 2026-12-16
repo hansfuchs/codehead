@@ -424,6 +424,8 @@ fn handle_event(event: Event, at: Instant, application: &mut Application) -> boo
 
     let _w = engine::watch(move || tag);
 
+    crate::features::code::window_event(&event);
+
     match event {
         Event::Key(key) if key.kind != KeyEventKind::Release => application.app.key(key),
         Event::Mouse(mouse) => application.app.mouse(mouse),
@@ -479,6 +481,7 @@ fn in_terminal(title: &str, argv: &[&str]) -> Result<bool, String> {
         out,
         ratatui::crossterm::event::PopKeyboardEnhancementFlags,
         ratatui::crossterm::event::DisableBracketedPaste,
+        ratatui::crossterm::event::DisableFocusChange,
         ratatui::crossterm::event::DisableMouseCapture,
         ratatui::crossterm::cursor::Show
     );

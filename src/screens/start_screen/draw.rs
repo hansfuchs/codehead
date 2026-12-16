@@ -9,13 +9,16 @@ impl App {
         let area = frame.area();
 
         frame.render_widget(Paragraph::new("").style(theme::text()), area);
+
+        // the threads sidebar from the top, the header right of it (as in a thread)
+        let right = self.draw_threads_sidebar(frame, area);
         let [header, _, body, footer] = Layout::vertical([
             Constraint::Length(1),
             Constraint::Length(1),
             Constraint::Min(1),
             Constraint::Length(1),
         ])
-        .areas(area);
+        .areas(right);
         let body = Rect {
             x: body.x + 1,
             width: body.width.saturating_sub(2),
@@ -25,8 +28,6 @@ impl App {
         self.draw_header(frame, header);
 
         let agent_screen = matches!(self.overlays.modal, Some(Modal::Agent(_)));
-
-        let body = self.draw_threads_sidebar(frame, body);
 
         match self.compose.screen {
             _ if agent_screen => self.draw_agent_screen(frame, body),
@@ -101,10 +102,11 @@ impl App {
             return;
         }
 
-        self.flows_area = Rect::default();
+        self.sub_area = Rect::default();
+        self.code_tab.area = Rect::default();
 
-        if self.tab == Tab::Threads && self.thread_list.sidebar.shown() {
-            self.draw_thread_chat(frame, area);
+        if self.tab == Tab::Code {
+            self.draw_code_tab(frame, area);
             return;
         }
 
@@ -118,7 +120,10 @@ impl App {
             return;
         }
 
-        let mut area = area;
+        let agents = (self.tab == Tab::Agents).then(|| self.draw_agents_sub(frame, area));
+        let Some(mut area) = agents.unwrap_or(Some(area)) else {
+            return;
+        };
 
         draw_note_filter(self, frame, &mut area);
 
@@ -131,16 +136,8 @@ impl App {
 
         match self.tab {
             Tab::Notes => self.draw_notes(frame, list),
-            Tab::Threads => {
-                draw_thread_list(self, frame, list);
-            }
             Tab::Agents | Tab::New => self.draw_agents(frame, list),
-            Tab::Settings | Tab::Merge | Tab::Flows => {}
-        }
-
-        // the thread list: a solid pane left of the preview, as the merge tab's sidebar
-        if self.tab == Tab::Threads && !self.split(area).2 {
-            theme::fill(frame.buffer_mut(), list, theme::section());
+            Tab::Settings | Tab::Merge | Tab::Flows | Tab::Code => {}
         }
     }
 

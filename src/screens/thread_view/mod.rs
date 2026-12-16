@@ -12,6 +12,8 @@ mod branch;
 mod chain;
 mod checkout_state;
 mod checks_pane;
+mod code_tab;
+mod code_target;
 mod context_menu;
 mod cost_box_state;
 mod draw;
@@ -130,9 +132,9 @@ use crate::infra::paths::tilde;
 use header_labels::{effort_label, header_rows, hint_keys, input_width, title_case};
 use outside::{open_url, run_outside, suspended};
 #[cfg(test)]
-pub(crate) use runtime::open_1st_frame;
-#[cfg(test)]
 use runtime::to_main;
+#[cfg(test)]
+pub(crate) use runtime::{code_key_frame, open_1st_frame};
 pub(crate) use runtime::{run, run_with};
 use shell_command::{busiest_checkout, cd_target, git_push, shell};
 use stream_geometry::{back_for, back_for_row, content_cols, item_ts, top_anchor, word_at};
@@ -154,10 +156,14 @@ pub(crate) enum Exit {
     },
 }
 
-/// Views of a thread: the view bar on row 0 (F1-F4, ctrl+1-4, alt+1-4).
+/// Views of a thread: the view bar on row 0 (F1-F5, alt+1-5; only these while the code tab's
+/// editor has the keys).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Pane {
+    /// The code tab's editor left of the chat (narrow: the editor over the prompt).
     #[default]
+    Code,
+    /// The chat alone.
     Chat,
     Changes,
     /// The pull requests of the thread (merge.rs).
@@ -166,7 +172,7 @@ pub(crate) enum Pane {
 }
 
 impl Pane {
-    const ALL: [Pane; 4] = [Pane::Chat, Pane::Changes, Pane::Merge, Pane::Files];
+    const ALL: [Pane; 5] = [Pane::Code, Pane::Chat, Pane::Changes, Pane::Merge, Pane::Files];
 }
 
 /// From this many columns, a thread opens in the changes view with the chat right of it: the
@@ -247,7 +253,7 @@ struct AgentsFocus {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Region {
     Prompt,
-    /// The changes, merge or files view.
+    /// The changes, merge or files view; the code tab's editor.
     View,
     /// The source control panel of the changes view.
     Panel,
@@ -450,6 +456,9 @@ const SHELL_TIMEOUT: Duration = Duration::from_secs(120);
 const SHELL_CTX_CHARS: usize = 8_000;
 const SHELL_LOG_BYTES: usize = 16_000;
 
+#[cfg(test)]
+#[path = "thread_view_code_tab_tests.rs"]
+mod code_tab_tests;
 #[cfg(test)]
 #[path = "thread_view_ide_tests.rs"]
 mod ide_tests;

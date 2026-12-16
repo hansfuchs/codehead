@@ -1,20 +1,27 @@
 use super::{KeyCode, KeyEvent, KeyModifiers, Pane, View};
 
 impl View {
+    /// alt+1-5 / F1-F5: the tab, from every region (a dialog or filter of the threads keeps them).
     pub(super) fn key_pane_switch(&mut self, key: KeyEvent) -> Option<bool> {
-        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-        let alt = key.modifiers.contains(KeyModifiers::ALT);
+        let number = crate::features::code::tab_key(&key, Pane::ALL.len())?;
 
-        let pane = match key.code {
-            KeyCode::F(number @ 1..=4) if key.modifiers.is_empty() => Some(usize::from(number) - 1),
-            KeyCode::Char(digit @ '1'..='4') if alt && !ctrl => Some(usize::from(digit as u8 - b'1')),
-            _ => None,
-        };
-
-        if let Some(pane) = pane.and_then(|index| Pane::ALL.get(index)) {
-            self.set_pane(*pane);
-            return Some(false);
+        if self.sidebar.keys
+            && self
+                .sidebar
+                .list
+                .as_ref()
+                .is_some_and(crate::features::thread_list::ThreadList::modal)
+        {
+            return None;
         }
+
+        self.go_to(Pane::ALL[number - 1]);
+
+        Some(false)
+    }
+
+    pub(super) fn key_files_typing(&mut self, key: KeyEvent) -> Option<bool> {
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
 
         if self.panes.pane == Pane::Files
             && !self.panes.prompt_focus
@@ -31,7 +38,8 @@ impl View {
     }
 
     pub(super) fn key_pane_focus(&mut self, key: KeyEvent) -> Option<bool> {
-        if self.panes.pane == Pane::Chat || self.panes.prompt_focus {
+        // the code tab: its editor takes its keys first (key_editor)
+        if matches!(self.panes.pane, Pane::Code | Pane::Chat) || self.panes.prompt_focus {
             return None;
         }
 

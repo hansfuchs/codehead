@@ -73,10 +73,6 @@ fn verify_archive_removes_the_worktree_and_the_branch(base: PathBuf, repo: &Path
             .and_then(|path| std::fs::canonicalize(path).ok()),
         std::fs::canonicalize(repo).ok()
     );
-    assert!(
-        store::latest().is_none_or(|latest| latest.id != thread.id),
-        "plain codehead: 0 archived thread"
-    );
 
     let tip = stored.archived_tip.clone().expect("tip kept");
 

@@ -1,5 +1,5 @@
 use super::chains::Place;
-use super::{Card, Focus, KeyEvent, Mode, Position, Rect, ThreadList, View, thread_card};
+use super::{Card, Focus, KeyEvent, Mode, ThreadList, View, thread_card};
 
 impl ThreadList {
     /// Section of card C: 0 open (working, a question, work not in the base yet, 0 code yet, 0
@@ -101,15 +101,6 @@ impl ThreadList {
     /// The host's top row: ↑ goes to the view tabs.
     pub(crate) fn focus_views(&mut self) {
         self.focus = Focus::Views;
-    }
-    /// A card / tab under AT (hover).
-    pub(crate) fn row_at(&self, at: Position) -> Option<Rect> {
-        self.hit_regions
-            .act_rows
-            .iter()
-            .map(|(rect, _)| *rect)
-            .chain(self.hit_regions.rows.iter().map(|(rect, _)| *rect))
-            .find(|rect| rect.contains(at))
     }
 }
 

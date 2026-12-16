@@ -40,8 +40,15 @@ impl View {
             self.find.focus = false;
         }
 
+        // the editor hears it lost the keys (Flow, Neovim: autosave on focus out)
+        if self.panes.pane == Pane::Code {
+            crate::features::code::with(&self.panes.code.dir, |session| session.focus(false));
+        }
+
         self.panes.pane = pane;
-        self.panes.prompt_focus = false;
+
+        // the code tab: the keys stay with the prompt until alt+1 hands them to the editor
+        self.panes.prompt_focus = pane == Pane::Code;
         self.checkout_state.repo_focus = false;
         self.checkout_state.branch_focus = false;
         self.stream.dirty = true;
@@ -334,7 +341,7 @@ impl View {
         self.open_editor(
             |key| crate::infra::editor::args_at(key, &cwd, file, line),
             Some((file, line)),
-            format!("{file}:{line}"),
+            &format!("{file}:{line}"),
         );
     }
 

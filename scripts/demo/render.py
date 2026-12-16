@@ -40,7 +40,7 @@ def bare(img: Image.Image, screen: Screen, painter: Painter, out_h: int) -> Imag
     pad, ch = painter.s.pad, painter.ch
     last = pad + (screen.lines - 1) * ch
 
-    if "ctrl+p:" in screen.display[-1]:
+    if "alt+t:" in screen.display[-1]:
         ImageDraw.Draw(img).rectangle([0, last, img.width, last + ch - 1], fill=BG)
 
     out = Image.new("RGB", (img.width, out_h), BG)

@@ -148,9 +148,11 @@ impl View {
             return;
         };
 
-        if crate::ui::sidebar::hidden() {
-            crate::ui::sidebar::toggle();
+        if self.toast_blocked() {
+            return;
         }
+
+        crate::ui::sidebar::peek();
 
         let id = self.id.clone();
 
@@ -158,8 +160,7 @@ impl View {
             .list
             .get_or_insert_with(|| ThreadList::new(Mode::Switch, Some(id), None, Vec::new()))
             .show_chain(&root);
-        self.sidebar.keys = true;
-        self.stream.dirty = true;
+        self.set_region(super::Region::Threads);
     }
 }
 

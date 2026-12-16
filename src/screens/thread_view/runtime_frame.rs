@@ -41,6 +41,7 @@ impl Runtime {
 
         term.draw(|frame| self.view.draw(frame))
             .map_err(|error| error.to_string())?;
+        self.view.send_cursor_shape();
         self.drawn = Instant::now();
         self.dirty = false;
         crate::engine::first_frame();
@@ -86,6 +87,8 @@ impl Runtime {
     }
 
     fn route_event(&mut self, event: Event) -> bool {
+        crate::features::code::window_event(&event);
+
         match event {
             Event::Key(key) if key.kind != KeyEventKind::Release => self.view.key(key),
             Event::Mouse(event) => {

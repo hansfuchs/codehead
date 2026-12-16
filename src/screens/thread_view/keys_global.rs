@@ -1,7 +1,14 @@
 use super::{KeyCode, KeyEvent, KeyModifiers, View};
 
 impl View {
+    pub(super) fn open_notes_panel(&mut self) {
+        self.menu = None;
+        self.notes_panel = Some(crate::features::notifications::Panel::open(Some(&self.id)));
+        self.stream.dirty = true;
+    }
+
     pub(super) fn key_global(&mut self, key: KeyEvent) -> Option<bool> {
+        // an overlay added here: also in `overlay_open` (code_tab.rs), else the editor gets its keys
         if let Some(panel) = self.access_panel.as_mut() {
             let pick = panel.key(key);
 
@@ -17,9 +24,14 @@ impl View {
         }
 
         if crate::features::notifications::is_key(&key) {
+            self.open_notes_panel();
+            return Some(false);
+        }
+
+        // alt+t: the threads and back, from every field, box and dropdown, the quick modal too
+        if crate::infra::config::is_sidebar_key(&key) {
             self.menu = None;
-            self.notes_panel = Some(crate::features::notifications::Panel::open(Some(&self.id)));
-            self.stream.dirty = true;
+            self.toggle_sidebar();
             return Some(false);
         }
 
@@ -29,14 +41,8 @@ impl View {
             return Some(self.menu_action(action));
         }
 
-        // ctrl+p: the sidebar on / off, from every field, box and dropdown
-        if crate::infra::config::sidebar_key().matches(&key) {
-            self.toggle_sidebar();
-            return Some(false);
-        }
-
-        // ctrl+i: the quick modal
-        if crate::infra::config::quick_key().matches(&key) {
+        // alt+m: the quick modal
+        if crate::infra::config::is_quick_key(&key) {
             self.open_menu();
             return Some(false);
         }

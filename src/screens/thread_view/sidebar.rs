@@ -1,11 +1,11 @@
-//! The thread view's sidebar on every tab (wide + tall screens, ctrl+p: on / off): the threads on top (a thread list: a
+//! The thread view's sidebar on every tab (wide + tall screens; alt+t: its keys and back): the threads on top (a thread list: a
 //! click on it gives it the keys, a click on a card opens the thread), below
 //! them the agents of this thread as cards in a column, the tokens box at the bottom. Smaller screens: 0 sidebar,
 //! 0 agents, 0 tokens box.
 
 use super::{
-    Exit, Frame, KeyCode, KeyEvent, Line, MouseEvent, MouseEventKind, Paragraph, Position, Rect, Region, Span, View,
-    header_rows, theme,
+    Exit, Frame, KeyCode, KeyEvent, MouseEvent, MouseEventKind, Paragraph, Position, Rect, Region, View, header_rows,
+    theme,
 };
 use crate::features::thread_list::{self, ThreadList};
 use crate::ui::thread_card::Card as ThreadCard;
@@ -27,8 +27,10 @@ pub(super) struct Sidebar {
     list_rect: Rect,
     /// The list has the keys (a click on it; esc or a click out of it: the prompt again).
     pub(super) keys: bool,
-    /// The region with the keys before ctrl+p showed the sidebar: ctrl+p again gives them back.
-    before: Option<Region>,
+    /// The region that had the keys before the sidebar: its key and esc give them back.
+    pub(super) before: Option<Region>,
+    /// Why the last draw had 0 room for the threads.
+    pub(super) blocked: Option<String>,
 }
 
 impl Sidebar {
@@ -50,7 +52,6 @@ impl Sidebar {
         if !fits {
             self.rect = Rect::default();
             self.list_rect = Rect::default();
-            self.keys = false;
             return area;
         }
 
@@ -68,27 +69,36 @@ impl Sidebar {
 }
 
 impl View {
-    /// ctrl+p: the sidebar on / off on every tab (the next draw lays the view out again). On: its
-    /// threads take the keys, the cursor on this thread; off: the keys go back where they were
-    /// before (else the prompt).
+    /// alt+t: there and back. The threads take the keys, the cursor on this thread (a hidden
+    /// sidebar shows while it has them); in the sidebar: the keys go back where they were.
     pub(super) fn toggle_sidebar(&mut self) {
-        crate::ui::sidebar::toggle();
-        let before = self.sidebar.before.take();
-
-        if !crate::ui::sidebar::hidden() {
-            self.sidebar.before = Some(self.region());
-            self.sidebar
-                .list
-                .as_mut()
-                .map(crate::features::thread_list::ThreadList::cursor_to_here);
-            self.set_region(Region::Threads);
-        } else if matches!(self.region(), Region::Threads | Region::Agents) {
-            let back = before.filter(|region| !matches!(region, Region::Threads | Region::Agents));
-
-            self.set_region(back.unwrap_or(Region::Prompt));
+        if self.sidebar.keys || self.agents.agents_focus.is_some() {
+            self.leave_sidebar();
+            return;
         }
 
-        self.stream.dirty = true;
+        if self.toast_blocked() {
+            return;
+        }
+
+        crate::ui::sidebar::peek();
+
+        if let Some(list) = self.sidebar.list.as_mut() {
+            list.cursor_to_here();
+        }
+
+        self.set_region(Region::Threads);
+    }
+
+    /// Why the window has 0 room for the sidebar, as a toast; false: it has room.
+    pub(super) fn toast_blocked(&mut self) -> bool {
+        let Some(why) = self.sidebar.blocked.clone() else {
+            return false;
+        };
+
+        self.toast(why);
+
+        true
     }
 
     /// The sidebar in its columns. The expanded tokens box takes rows of the thread list (the
@@ -149,7 +159,7 @@ impl View {
                 ..agents
             },
         );
-        draw_title(
+        crate::ui::sidebar::title(
             frame,
             Rect {
                 y: cost.y - 1 - pad,
@@ -170,7 +180,7 @@ impl View {
         let id = self.id.clone();
         let sidebar = &mut self.sidebar;
 
-        draw_title(frame, area, "threads", sidebar.keys);
+        crate::ui::sidebar::title(frame, area, "threads", sidebar.keys);
         sidebar.list_rect = Rect {
             x: area.x + 1,
             y: area.y + 1,
@@ -179,7 +189,7 @@ impl View {
         };
 
         if sidebar.list_rect.height < LIST_ROWS {
-            sidebar.list_rect = Rect::default();
+            self.block_threads();
             return;
         }
 
@@ -200,10 +210,23 @@ impl View {
         list.draw(frame, sidebar.list_rect, tick);
     }
 
+    /// 0 rows for the threads: their key says why, the keys they had go back.
+    fn block_threads(&mut self) {
+        let why = "the agents fill the sidebar · more window rows: the threads too";
+
+        self.sidebar.list_rect = Rect::default();
+        self.sidebar.blocked = Some(why.into());
+
+        if self.sidebar.keys {
+            self.leave_sidebar();
+            self.toast(why);
+        }
+    }
+
     /// The agents of the thread, 1 card per `CARD_ROWS` (as many as AREA holds): their sprite
     /// slots and flow lines.
     fn draw_agent_cards(&mut self, frame: &mut Frame, area: Rect) {
-        draw_title(frame, area, "agents", false);
+        crate::ui::sidebar::title(frame, area, "agents", false);
 
         // 1 empty row below the title
         let sprite = Rect {
@@ -261,8 +284,10 @@ impl View {
     pub(super) fn mouse_sidebar(&mut self, event: MouseEvent, at: Position, click: bool) -> bool {
         let on_list = self.sidebar.list_rect.contains(at);
 
-        if click {
-            self.sidebar.keys = on_list;
+        if click && on_list {
+            self.set_region(Region::Threads);
+        } else if click {
+            self.sidebar.keys = false;
         }
 
         if !self.sidebar.rect.contains(at) {
@@ -339,7 +364,7 @@ impl View {
 
         // esc: the picks off first, then the keys back
         if key.code == KeyCode::Esc && !list.modal() && list.sel.is_empty() {
-            self.sidebar.keys = false;
+            self.leave_sidebar();
             return Some(false);
         }
 
@@ -361,7 +386,7 @@ impl View {
         match out {
             thread_list::Out::Open(card) => self.open_sidebar_thread(*card),
             thread_list::Out::Home => {
-                self.exit = Exit::Home(crate::screens::quick_menu::Home::Threads);
+                self.exit = Exit::Back;
                 true
             }
             thread_list::Out::None | thread_list::Out::Pass | thread_list::Out::Up => false,
@@ -393,8 +418,6 @@ fn flow_line(slot: Rect, area: Rect) -> Rect {
     }
 }
 
-/// ` title` on the 1st row of AREA, a solid band (0 rule). KEYS: the block below has the keys
-/// (accent).
 /// Tab: 1 region on, shift+tab: 1 back.
 fn tab_step(code: KeyCode) -> Option<isize> {
     match code {
@@ -402,13 +425,4 @@ fn tab_step(code: KeyCode) -> Option<isize> {
         KeyCode::BackTab => Some(-1),
         _ => None,
     }
-}
-
-fn draw_title(frame: &mut Frame, area: Rect, title: &str, keys: bool) {
-    let style = if keys { theme::accent_bold() } else { theme::muted() };
-
-    frame.render_widget(
-        Paragraph::new(Line::from(Span::styled(format!(" {title}"), style))).style(theme::panel()),
-        Rect { height: 1, ..area },
-    );
 }

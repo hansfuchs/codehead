@@ -299,13 +299,13 @@ fn hover_paints_clickable_items() {
         modifiers: KeyModifiers::NONE,
     };
 
-    // tab "threads" in the header
+    // tab "merge" in the header
     let tab = app
         .preview
         .regions
         .tabs
         .iter()
-        .find(|(_, tab)| *tab == Tab::Threads)
+        .find(|(_, tab)| *tab == Tab::Merge)
         .unwrap()
         .0;
 
@@ -378,7 +378,7 @@ fn undo_redo_in_all_fields() {
 
     app.overlays.modal = None;
     app.thread_list.worktrees = Some(Vec::new());
-    app.switch_tab(Tab::Threads);
+    app.focus_threads_sidebar();
     key(&mut app, KeyCode::Char('f'), KeyModifiers::CONTROL);
     undo_redo(&mut app, |app| app.thread_list.tlist.query());
     app.switch_tab(Tab::Notes);

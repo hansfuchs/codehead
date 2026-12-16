@@ -36,6 +36,7 @@ pub(super) fn document(base: &str, file: &File) -> Result<String, String> {
         ("workers", &file.workers),
         ("endpoints", &file.endpoints),
         ("editor", &file.editor),
+        ("code_editor", &file.code_editor),
         ("ports", &file.ports),
         ("previews", &file.previews),
         ("sandbox", &file.sandbox),

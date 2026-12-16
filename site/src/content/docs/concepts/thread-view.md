@@ -7,7 +7,7 @@ From 160 columns (and in a git checkout), a thread opens side by side: the chang
 full height, the agents, the stream and the prompt right. The prompt has the keys; `esc` with 0
 agents at work gives them to the changes, `tab` walks the regions (prompt, changes, panel, …). Narrower, the thread shows the
 chat alone: a window that shrinks when your editor opens next to it falls back to the chat by
-itself, and widens back. Once you pick a view (`F1`-`F4`, `alt+1`-`alt+4`), it stays.
+itself, and widens back. Once you pick a view (`F1`-`F5`, `alt+1`-`alt+5`), it stays.
 
 The thread view has these parts, top to bottom:
 
@@ -106,9 +106,10 @@ so a branch switch by an agent shows within 3 s.
 
 - `esc`: interrupt the running turns after 0.5 s (scrolled up: back to live first).
 - `esc esc`: back to the start screen. The thread keeps running.
-- `ctrl+p` (every screen): the menu, on the thread switcher (`ctrl+p` `enter`: the previous thread). `n` in its **quick** tab (`ctrl+p` `ctrl+p`): a new thread. Its **agents** tab shows the agents of the
-  thread as cards by harness, adds and removes them; **threads**
-  switches to another thread.
+- `alt+t` (every screen): the threads sidebar takes the keys, `enter` opens a thread, `alt+t` or
+  `esc` goes back where you were.
+- `alt+m` (every screen): the quick commands, `n` in them: a new thread.
+- `alt+1`: the editor of the code tab, `alt+1` again: the prompt. See [keys](/docs/reference/keys/#code-tab).
 - `>` **branch**: a copy of the thread, see [threads](/docs/concepts/threads/#branching).
 
 ## Notes in the stream

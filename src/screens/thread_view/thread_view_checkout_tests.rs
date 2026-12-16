@@ -161,7 +161,7 @@ fn the_changes_panel_shows_a_commit_read_only_and_esc_brings_the_changes_back() 
 
     // a draft in the prompt, then the changes view, the panel with the keys
     typed_text(&mut view, "draft");
-    key(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
+    key(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
 
     // (a new read dissolves in over a few frames: each label waited for)
     wait(&mut view, "UNPUSHED");

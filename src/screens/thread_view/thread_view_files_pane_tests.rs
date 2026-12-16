@@ -5,7 +5,7 @@ fn merge_is_the_3rd_view_its_keys_its_context() {
     let (tx, _rx) = crate::infra::bus::channel();
     let mut view = View::new("mergetest-0000", Path::new("/tmp"), "t", tx);
 
-    view.key(KeyEvent::new(KeyCode::Char('3'), KeyModifiers::ALT));
+    view.key(KeyEvent::new(KeyCode::Char('4'), KeyModifiers::ALT));
 
     assert_eq!(view.panes.pane, Pane::Merge);
 
@@ -42,7 +42,7 @@ fn the_files_filter_takes_every_letter_and_esc() {
     let (tx, _rx) = crate::infra::bus::channel();
     let mut view = View::new("filesfilter-0000", Path::new("/tmp"), "t", tx);
 
-    view.key(KeyEvent::new(KeyCode::Char('4'), KeyModifiers::ALT));
+    view.key(KeyEvent::new(KeyCode::Char('5'), KeyModifiers::ALT));
 
     assert_eq!(view.panes.pane, Pane::Files);
 
@@ -68,7 +68,7 @@ fn files_is_the_4th_view_with_its_keys() {
     let (tx, _rx) = crate::infra::bus::channel();
     let mut view = View::new("filestest-0000", Path::new("/tmp"), "t", tx);
 
-    view.key(KeyEvent::new(KeyCode::Char('4'), KeyModifiers::ALT));
+    view.key(KeyEvent::new(KeyCode::Char('5'), KeyModifiers::ALT));
 
     assert_eq!(view.panes.pane, Pane::Files);
 
@@ -90,7 +90,7 @@ fn files_is_the_4th_view_with_its_keys() {
     // alt+1 from files: back to chat
     view.key(KeyEvent::new(KeyCode::Char('1'), KeyModifiers::ALT));
 
-    assert_eq!(view.panes.pane, Pane::Chat);
+    assert_eq!(view.panes.pane, Pane::Code);
 }
 
 /// ⏎ on a file of the files tab: its path into the prompt, relative to the worktree.

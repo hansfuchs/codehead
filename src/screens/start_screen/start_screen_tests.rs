@@ -46,7 +46,7 @@ pub(crate) fn app_with(drafts: Option<&std::path::Path>) -> App {
 
     app.home = dir;
 
-    // the threads sidebar off (ctrl+p): the tabs' layouts as drawn without it
+    // the threads sidebar off (quick → b): the tabs' layouts as drawn without it
     if !crate::ui::sidebar::hidden() {
         crate::ui::sidebar::toggle();
     }
@@ -186,6 +186,9 @@ mod task_sidebar;
 
 #[path = "start_screen_threads_sidebar_tests.rs"]
 mod threads_sidebar;
+
+#[path = "start_screen_code_tab_tests.rs"]
+mod code_tab;
 
 #[path = "start_screen_form_accounts_tests.rs"]
 mod form_accounts;

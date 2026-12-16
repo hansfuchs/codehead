@@ -1,24 +1,32 @@
-//! The flows editor as a section of the settings: the settings feature draws its rail, the
-//! flows feature the rest. `Tab::Flows` = the settings tab with that sub-tab open.
+//! The flows editor and the agents as sections of the settings: the settings feature draws its
+//! rail, the flows feature / the agent cards the rest. `Tab::Flows`, `Tab::Agents` = the settings
+//! tab with that sub-tab open.
 
 use super::{App, Frame, KeyEvent, Rect, Tab};
 use crate::features::settings::Sub;
 
 impl App {
-    /// The tab follows the settings' sub-tab: flows open → `Tab::Flows`, another → settings.
+    /// The tab follows the settings' sub-tab: flows open → `Tab::Flows`, agents → `Tab::Agents`,
+    /// another → settings.
     pub(super) fn sync_settings_sub(&mut self) {
-        if !matches!(self.tab, Tab::Settings | Tab::Flows) {
+        if !matches!(self.tab, Tab::Settings | Tab::Flows | Tab::Agents) {
             return;
         }
 
-        let sub = self.settings.as_ref().map(|settings| settings.sub);
+        let to = match self.settings.as_ref().map(|settings| settings.sub) {
+            Some(Sub::Flows) => Tab::Flows,
+            Some(Sub::Agents) => Tab::Agents,
+            _ => Tab::Settings,
+        };
+        if to == self.tab {
+            return;
+        }
 
-        match (self.tab, sub) {
-            (Tab::Settings, Some(Sub::Flows)) => {
-                self.tab = Tab::Flows;
-                self.flows_tab.enter();
-            }
-            (Tab::Flows, sub) if sub != Some(Sub::Flows) => self.tab = Tab::Settings,
+        self.tab = to;
+
+        match to {
+            Tab::Flows => self.flows_tab.enter(),
+            Tab::Agents => self.refresh_agents(),
             _ => {}
         }
     }
@@ -57,7 +65,7 @@ impl App {
         self.overlays.modal.is_none()
             && !self.tabs_focus
             && self.compose.screen == super::Screen::Pick
-            && matches!(self.tab, Tab::Settings | Tab::Flows)
+            && matches!(self.tab, Tab::Settings | Tab::Flows | Tab::Agents)
             && self
                 .settings
                 .as_ref()
@@ -71,14 +79,39 @@ impl App {
             .is_some_and(crate::features::settings::Settings::has_keys)
     }
 
-    /// The settings with the flows sub-tab open (made if missing), the keys in the editor.
-    pub(super) fn open_flows(&mut self) {
+    /// The settings with SUB open (made if missing), the keys in its content.
+    pub(super) fn open_settings_sub(&mut self, sub: Sub) {
         let settings = self
             .settings
             .get_or_insert_with(|| crate::features::settings::Settings::new(self.settings_path.clone()));
 
-        settings.switch(Sub::Flows);
+        settings.switch(sub);
         settings.rail = false;
+    }
+
+    /// A key of the agents section: the settings' rail, else the agent cards.
+    pub(super) fn agents_sub_key(&mut self, key: KeyEvent) {
+        if self.settings_bar() {
+            self.settings_key(key);
+        } else {
+            self.agents_key(key);
+        }
+    }
+
+    /// The settings' rail left, the agent cards (and their preview) right of it.
+    pub(super) fn draw_agents_sub(&mut self, frame: &mut Frame<'_>, area: Rect) -> Option<Rect> {
+        if let Some(settings) = &mut self.settings {
+            settings.draw(frame, area, !self.tabs_focus);
+        }
+
+        // the search covers the section
+        self.sub_area = if self.settings_search() {
+            Rect::default()
+        } else {
+            crate::features::settings::Settings::content(area)
+        };
+
+        (self.sub_area.width > 0).then_some(self.sub_area)
     }
 
     /// A key of the flows section: the settings' rail, else the editor.
@@ -105,11 +138,11 @@ impl App {
 
         // the search covers the section
         if self.settings_search() {
-            self.flows_area = Rect::default();
+            self.sub_area = Rect::default();
             return;
         }
 
-        self.flows_area = body;
+        self.sub_area = body;
         self.flows_tab.draw(frame, body, !self.tabs_focus && !bar);
     }
 

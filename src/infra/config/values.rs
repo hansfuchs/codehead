@@ -45,6 +45,7 @@ plain_keys! {
     "workers" => workers,
     "endpoints" => endpoints,
     "editor" => editor,
+    "code_editor" => code_editor,
     "ports" => ports,
     "previews" => previews,
     "sandbox" => sandbox,
@@ -160,12 +161,13 @@ pub(crate) fn defaults() -> File {
         lean_code: Some("full".into()),
         density: Some("fix".into()),
         editor: Some("auto".into()),
+        code_editor: Some("auto".into()),
         ports: Some("auto".into()),
         previews: Some("auto".into()),
         sandbox: Some("os".into()),
         network: Some("on".into()),
-        sidebar_key: Some("ctrl+p".into()),
-        quick_key: Some("ctrl+i".into()),
+        sidebar_key: Some("alt+t".into()),
+        quick_key: Some("alt+m".into()),
         command_key: Some(">".into()),
         scheme: Some(crate::domain::palette::PRESETS[0].0.into()),
         ..File::default()
@@ -358,6 +360,15 @@ pub(crate) fn ports() -> crate::infra::portless::Mode {
 /// The `editor` setting (None: unset; `auto` applies).
 pub(crate) fn editor() -> Option<String> {
     get().editor.clone().filter(|value| !value.is_empty())
+}
+
+/// The code tab's editor: $`CODEHEAD_CODE_EDITOR`, else `code_editor`, else `auto`.
+pub(crate) fn code_editor() -> String {
+    env("CODEHEAD_CODE_EDITOR")
+        .or_else(|| get().code_editor.clone())
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "auto".into())
 }
 
 /// OpenAI-compatible servers besides the presets: $`CODEHEAD_ENDPOINTS`, else `endpoints`.

@@ -39,8 +39,7 @@ impl View {
         }
 
         match key.code {
-            // esc: back to the prompt
-            KeyCode::Esc => return,
+            KeyCode::Esc => return self.leave_sidebar(),
             KeyCode::Left | KeyCode::Char('h') => {
                 focus.at = (focus.at + count - 1) % count;
                 focus.cur = 0;

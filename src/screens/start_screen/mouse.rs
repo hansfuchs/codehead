@@ -1,6 +1,6 @@
 use super::{
     App, KeyModifiers, Modal, MouseButton, MouseEvent, MouseEventKind, Position, Screen, Tab, mouse_agent_form,
-    mouse_compose, mouse_lists, mouse_thread_list,
+    mouse_compose, mouse_lists,
 };
 
 impl App {
@@ -31,7 +31,7 @@ impl App {
         }
 
         if crate::ui::context_menu::is_click(event) {
-            mouse_context(self, event, at);
+            mouse_context(self, event);
             return;
         }
 
@@ -58,7 +58,11 @@ impl App {
             return;
         }
 
-        // the threads tab's list (filter, repo + view tabs, cards, actions, form): its own clicks;
+        if self.code_mouse(event) {
+            return;
+        }
+
+        // the threads sidebar's list (filter, repo + view tabs, cards, actions, form): its own clicks;
         // this screen's rows (worktrees, claude views): a click picks, a 2nd opens
         if mouse_navigation(self, event, at, down) {
             return;
@@ -87,7 +91,7 @@ impl App {
 
 /// A right click: on a thread card its actions (the cursor there), elsewhere the screen's
 /// context menu, as ctrl+.; an open one: a right click out of it opens it again there.
-fn mouse_context(app: &mut App, event: MouseEvent, at: Position) {
+fn mouse_context(app: &mut App, event: MouseEvent) {
     if let Some(ctx) = app.overlays.ctx.as_mut() {
         let out = ctx.mouse(event);
         let close = matches!(out, crate::ui::context_menu::Out::Close);
@@ -103,26 +107,18 @@ fn mouse_context(app: &mut App, event: MouseEvent, at: Position) {
         return;
     }
 
-    if mouse_thread_list(app, event, at, true) {
-        return;
-    }
-
     app.open_ctx();
 }
 
 pub(super) fn mouse_navigation(app: &mut App, event: MouseEvent, at: Position, down: bool) -> bool {
-    if mouse_thread_list(app, event, at, down) {
-        return true;
-    }
-
     if down && let Some(&(_, tab)) = app.preview.regions.tabs.iter().find(|(rect, _)| rect.contains(at)) {
         app.switch_tab(tab);
         app.tabs_focus = false;
         return true;
     }
 
-    // the flows sub-tab: its bar row is the settings'
-    let settings_bar = app.tab == Tab::Flows && !app.flows_area.contains(at);
+    // the flows / agents sub-tab: the rail left of it is the settings'
+    let settings_bar = matches!(app.tab, Tab::Flows | Tab::Agents) && !app.sub_area.contains(at);
 
     if app.compose.screen == Screen::Pick && (app.tab == Tab::Settings || settings_bar) {
         app.tabs_focus = false;
@@ -172,7 +168,7 @@ pub(super) fn mouse_overlays(app: &mut App, event: MouseEvent, at: Position) -> 
     if app.overlays.modal.is_none()
         && app.compose.screen == Screen::Pick
         && app.tab == Tab::Flows
-        && app.flows_area.contains(at)
+        && app.sub_area.contains(at)
     {
         let output = app.flows_tab.mouse(event);
 

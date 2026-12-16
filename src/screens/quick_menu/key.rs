@@ -7,7 +7,7 @@ impl Menu {
 
         match key.code {
             KeyCode::Esc | KeyCode::Tab | KeyCode::BackTab => return Action::Close,
-            _ if crate::infra::config::quick_key().matches(&key) => return Action::Close,
+            _ if crate::infra::config::is_quick_key(&key) => return Action::Close,
             KeyCode::Up | KeyCode::Char('k') => self.qcursor = self.qcursor.saturating_sub(1),
             KeyCode::Down | KeyCode::Char('j') => self.qcursor = (self.qcursor + 1).min(count - 1),
             KeyCode::PageUp | KeyCode::PageDown | KeyCode::Home | KeyCode::End => {
@@ -16,9 +16,11 @@ impl Menu {
                 self.qcursor = crate::ui::list_nav::key(&key, self.qcursor, count, 5, keys).unwrap_or(self.qcursor);
             }
             KeyCode::Enter => return self.run_item(self.qcursor),
+            // the code tab's swap: its row, as outside the menu
+            _ if crate::features::code::tab_key(&key, 1).is_some() => return self.run_key("alt+1"),
             // a row's letter (its key column): that row
             KeyCode::Char(letter) if key.modifiers.difference(KeyModifiers::SHIFT).is_empty() => {
-                return self.run_letter(letter);
+                return self.run_key(&letter.to_string());
             }
             _ => {}
         }
@@ -26,10 +28,8 @@ impl Menu {
         Action::None
     }
 
-    /// The quick row whose key is LETTER runs (0 such row: 0 action).
-    fn run_letter(&mut self, letter: char) -> Action {
-        let name = letter.to_string();
-
+    /// The quick row whose key is NAME runs (0 such row: 0 action).
+    fn run_key(&mut self, name: &str) -> Action {
         match self
             .items
             .iter()

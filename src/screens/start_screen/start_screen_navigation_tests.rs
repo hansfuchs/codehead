@@ -6,7 +6,7 @@ fn settings_esc_undoes_the_field_edit_and_never_applies() {
     let before = std::fs::read_to_string(&app.settings_path).unwrap_or_default();
 
     // ↓ from the main tabs: the rail; →: the rows of the open section
-    key(&mut app, KeyCode::Char('5'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Char('4'), KeyModifiers::ALT);
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
     assert!(app.tab == Tab::Settings && !app.tabs_focus && app.settings.as_ref().unwrap().rail);
@@ -70,34 +70,29 @@ fn alt_digits_switch_tabs_and_tab_walks_the_regions() {
     let mut app = test_app();
     let alt = |app: &mut App, number: char| key(app, KeyCode::Char(number), KeyModifiers::ALT);
 
-    alt(&mut app, '2');
+    alt(&mut app, '1');
 
-    assert!(app.compose.screen == Screen::Pick && app.tab == Tab::Threads && !app.tabs_focus);
+    assert!(app.compose.screen == Screen::Pick && app.tab == Tab::Code && !app.tabs_focus);
 
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 
-    assert!(app.compose.screen == Screen::Pick && app.tab == Tab::Threads);
+    assert!(app.compose.screen == Screen::Pick && app.tab == Tab::Code);
 
-    // tab on a list: the tabs row (0 tab switch), tab again: the list
+    // tab on the content: the tabs row (0 tab switch), tab again: the content
     key(&mut app, KeyCode::Tab, KeyModifiers::NONE);
 
-    assert!(app.tab == Tab::Threads && app.tabs_focus);
+    assert!(app.tab == Tab::Code && app.tabs_focus);
 
     key(&mut app, KeyCode::Tab, KeyModifiers::NONE);
 
-    assert!(app.tab == Tab::Threads && !app.tabs_focus);
+    assert!(app.tab == Tab::Code && !app.tabs_focus);
 
-    alt(&mut app, '1');
+    alt(&mut app, '2');
 
     assert!(app.compose.screen == Screen::Compose && app.compose.field == Field::Prompt);
 
-    // alt+2..5: threads, merge, agents, settings
-    for (tab, number) in [
-        (Tab::Threads, '2'),
-        (Tab::Merge, '3'),
-        (Tab::Agents, '4'),
-        (Tab::Settings, '5'),
-    ] {
+    // alt+3, 4: merge, settings
+    for (tab, number) in [(Tab::Merge, '3'), (Tab::Settings, '4')] {
         alt(&mut app, number);
 
         assert!(app.compose.screen == Screen::Pick && app.tab == tab);
@@ -111,7 +106,7 @@ fn alt_digits_switch_tabs_and_tab_walks_the_regions_verify_word(mut app: App, al
 
     assert_eq!(app.tab, Tab::Settings);
 
-    alt(&mut app, '1');
+    alt(&mut app, '2');
 
     assert!(app.compose.screen == Screen::Compose);
 
@@ -180,9 +175,9 @@ fn alt_digits_switch_tabs_and_tab_walks_the_regions_verify_word(mut app: App, al
         app.compose.prompt.text()
     );
 
-    alt(&mut app, '2');
+    alt(&mut app, '3');
 
-    assert!(app.tab == Tab::Threads && app.compose.screen == Screen::Pick);
+    assert!(app.tab == Tab::Merge && app.compose.screen == Screen::Pick);
 }
 
 #[test]
@@ -366,10 +361,10 @@ fn carry_goes_into_message() {
     assert!(message.ends_with("DONE. 3 files"));
 }
 
-/// The start screen's threads tab: the menu's cards in sections, the view tabs; a asks
+/// The start screen's threads sidebar: the menu's cards in sections, the view tabs; a asks
 /// first, esc says no (0 quit, 0 tab change), y archives.
 #[test]
-fn start_threads_tab_shows_cards_in_sections_and_archives_after_a_yes() {
+fn threads_sidebar_shows_cards_in_sections_and_archives_after_a_yes() {
     let mut app = test_app();
     let thread = crate::engine::store::Thread::new("archive me", "task", &std::env::temp_dir(), vec!["ada".into()]);
 
@@ -384,7 +379,7 @@ fn start_threads_tab_shows_cards_in_sections_and_archives_after_a_yes() {
             card.title = "archive me".into();
         }),
     ]);
-    app.switch_tab(Tab::Threads);
+    app.focus_threads_sidebar();
     app.tabs_focus = false;
     let text = dump(&mut app, 240, 40);
 
@@ -421,7 +416,7 @@ fn start_threads_tab_shows_cards_in_sections_and_archives_after_a_yes() {
 
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 
-    assert!(app.outcome.is_none() && app.tab == Tab::Threads);
+    assert!(app.outcome.is_none() && app.thread_list.sidebar.keys);
     assert_eq!(crate::engine::store::load(&thread.id).unwrap().state, "open");
 
     key(&mut app, KeyCode::Char('a'), KeyModifiers::NONE);
@@ -434,7 +429,7 @@ fn start_threads_tab_shows_cards_in_sections_and_archives_after_a_yes() {
 
 /// e on a card: the edit form; ctrl+s saves the title; the palette's command runs it too.
 #[test]
-fn start_threads_tab_edits_a_thread() {
+fn threads_sidebar_edits_a_thread() {
     let mut app = test_app();
     let thread = crate::engine::store::Thread::new("before", "task", &std::env::temp_dir(), vec!["ada".into()]);
 
@@ -443,7 +438,7 @@ fn start_threads_tab_edits_a_thread() {
     app.thread_list
         .tlist
         .set_cards(vec![card(&thread.id, |card| card.title = "before".into())]);
-    app.switch_tab(Tab::Threads);
+    app.focus_threads_sidebar();
     app.tabs_focus = false;
     app.run(Act::Thread(crate::features::thread_list::Act::Edit));
     let text = dump(&mut app, 120, 40);

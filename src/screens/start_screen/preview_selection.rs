@@ -62,24 +62,6 @@ pub(super) fn hover_list(app: &App, at: ratatui::prelude::Position) -> Option<Re
             .map(|(rect, _)| *rect);
     }
 
-    if app.tab == Tab::Threads {
-        if let Some(row) = app.thread_list.tlist.row_at(at) {
-            return Some(row);
-        }
-
-        let rows = app.thread_list.tlist.list;
-        let i = at.y.checked_sub(rows.y)? as usize;
-
-        return (!app.thread_list.tlist.view.cards()
-            && rows.contains(at)
-            && app.thread_list.toffset + i < app.n_threads())
-        .then_some(Rect {
-            y: at.y,
-            height: 1,
-            ..rows
-        });
-    }
-
     let i = (at.y - list.y) as usize;
 
     let item = match app.tab {

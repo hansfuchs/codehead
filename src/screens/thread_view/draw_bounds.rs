@@ -2,6 +2,19 @@ use super::{Frame, Pane, Paragraph, Rect, SIDEBAR_MIN, SIDEBAR_MIN_ROWS, SPLIT_M
 
 impl View {
     pub(super) fn prepare_draw(&mut self) {
+        self.auto_code();
+
+        // an editor that ended, or never started, has 0 use for the keys
+        self.panes.prompt_focus |= self.panes.pane == Pane::Code && !self.code_shown();
+
+        let sidebar_keys = self.sidebar.keys || self.agents.agents_focus.is_some();
+
+        crate::ui::sidebar::settle(sidebar_keys);
+
+        if !sidebar_keys {
+            self.sidebar.before = None;
+        }
+
         // a reply note's jump: the changes view on its comment, the thread unfolded
         if let Some(id) = crate::domain::changes::threads::take_jump(&self.id) {
             self.set_pane(Pane::Changes);
@@ -16,17 +29,18 @@ impl View {
         }
     }
 
-    /// A screen with room for the sidebar (threads, agents, tokens) left of every tab.
-    fn sidebar_fits(&self, area: Rect) -> bool {
-        !crate::ui::sidebar::hidden()
-            && area.width >= SIDEBAR_MIN
-            && area.height >= SIDEBAR_MIN_ROWS
-            && !self.agents.members.is_empty()
+    /// Why the screen AREA has 0 room for the sidebar (threads, agents, tokens) left of every tab.
+    fn sidebar_blocked(&self, area: Rect) -> Option<String> {
+        if self.agents.members.is_empty() {
+            return Some("the threads need 1 agent here · @name in the prompt brings one in".into());
+        }
+
+        crate::ui::sidebar::no_room(area, SIDEBAR_MIN, SIDEBAR_MIN_ROWS)
     }
 
     /// A short screen in the changes, merge or files view: the view gets the rows of the prompt.
     pub(super) fn compact(&self) -> bool {
-        self.layout.short() && self.panes.pane != Pane::Chat
+        self.layout.short() && self.side_view()
     }
 
     /// The columns the wide view left of the chat fills at most. The merge view's PR text has a
@@ -48,8 +62,16 @@ impl View {
         self.layout.screen_rows = full.height;
 
         // the sidebar at full height on every tab; the view bar + the content right of it
-        let fits = self.sidebar_fits(full);
+        self.sidebar.blocked = self.sidebar_blocked(full);
+
+        let fits = self.sidebar.blocked.is_none() && !crate::ui::sidebar::hidden();
         let right = self.sidebar.split(full, fits);
+
+        // the window shrank under the threads: their keys go back
+        if !fits && self.sidebar.keys {
+            self.leave_sidebar();
+            self.toast_blocked();
+        }
 
         // row 0: the view bar (views of the thread, the title)
         let top = Rect {
@@ -69,7 +91,7 @@ impl View {
         // wide changes / merge / files view: the view left at full height; the chat column right
         // of it (the stream, the prompt) is laid out below as the whole area. SPLIT_MIN right of
         // the sidebar: the split only where the sidebar, the view and the chat all fit
-        let wide = self.panes.pane != Pane::Chat && self.layout.split && area.width >= SPLIT_MIN;
+        let wide = self.side_view() && self.layout.split && area.width >= SPLIT_MIN;
 
         self.layout.wide_split = wide;
 

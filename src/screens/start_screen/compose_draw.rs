@@ -500,7 +500,11 @@ fn draw_task_notes(
     };
 
     if !app.compose.carry.is_empty() {
-        let _ = write!(notes_label, " · {} context (threads tab: c)", app.compose.carry.len());
+        let _ = write!(
+            notes_label,
+            " · {} context (threads sidebar: c)",
+            app.compose.carry.len()
+        );
     }
 
     if focused {

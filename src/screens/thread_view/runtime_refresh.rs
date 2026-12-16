@@ -17,6 +17,7 @@ impl Runtime {
 
         self.activity();
         self.flows();
+        self.dirty |= self.view.poll_code();
 
         if roster_due {
             self.view.set_roster(crate::domain::agents::roster_only());

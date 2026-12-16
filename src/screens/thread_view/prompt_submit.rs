@@ -283,6 +283,10 @@ impl View {
     }
 
     pub(super) fn paste(&mut self, text: &str) {
+        if self.paste_editor(text) {
+            return;
+        }
+
         match self.prompt.paster.paste(text) {
             Pasted::Text(pasted) => self.prompt.input.paste(&pasted),
             Pasted::File { path, marker } => {

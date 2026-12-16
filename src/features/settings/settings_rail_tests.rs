@@ -22,6 +22,7 @@ fn the_rail_lists_every_section_in_1_level() {
             "sandbox paths",
             "keys",
             "colors",
+            "agents",
             "harnesses",
             "mcp servers",
             "shortcuts",
@@ -57,7 +58,7 @@ fn up_and_down_open_a_section_at_once() {
 
     assert_eq!(settings.entry(), 2);
 
-    for _ in 0..7 {
+    for _ in 0..8 {
         settings.key(press(KeyCode::Down));
     }
 

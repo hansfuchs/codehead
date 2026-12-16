@@ -244,7 +244,7 @@ pub(super) fn error_hint(agent: &str, text: &str, roster: &[(String, String)], r
 
     if text.contains("plan mode") || text.contains("ExitPlanMode") {
         return vec![format!(
-            "Fix: agents tab → {agent} → mode → autopilot, then send the message again."
+            "Fix: settings › agents → {agent} → mode → autopilot, then send the message again."
         )];
     }
 

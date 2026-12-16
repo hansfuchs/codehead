@@ -118,7 +118,7 @@ pub(crate) enum Task {
     MergeView,
     /// The mock PR merged.
     Merged,
-    /// The quick modal open (ctrl+i).
+    /// The quick modal open (alt+m).
     Menu,
     /// The seeded thread open.
     Switch,

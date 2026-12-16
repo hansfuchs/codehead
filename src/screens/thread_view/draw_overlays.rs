@@ -1,4 +1,4 @@
-use super::{Clear, Frame, Pane, Rect, Region, View, ctx_of};
+use super::{Clear, Frame, Rect, Region, View, ctx_of};
 
 impl View {
     pub(super) fn draw_overlays(
@@ -87,7 +87,7 @@ impl View {
         }
 
         let open = self.prompt.shortcuts.is_open(&self.prompt.input);
-        let keys = self.panes.pane == Pane::Chat || self.panes.prompt_focus;
+        let keys = !self.side_view() || self.panes.prompt_focus;
 
         crate::ui::shortcuts::render_popup(frame, &self.prompt.input, self.selection.hover, keys, area, open);
 

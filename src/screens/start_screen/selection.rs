@@ -22,7 +22,7 @@ impl App {
         self.thread_list.worktrees.as_ref().map_or(0, Vec::len)
     }
 
-    /// Rows of the threads tab's own views (worktrees without thread, Claude Code sessions) after
+    /// Rows of the threads sidebar's own views (worktrees without thread, Claude Code sessions) after
     /// the repo tab and the filter: indices into worktrees ++ sessions, best match first. The
     /// card views: 0 (the thread list has them).
     pub(super) fn tvisible(&self) -> Vec<usize> {
@@ -124,7 +124,7 @@ impl App {
         }
 
         self.overlays.last_ctrl_c = Some(Instant::now());
-        self.toast("ctrl+c again: quit", false);
+        self.toast(crate::features::code::quit_toast(), false);
     }
 
     pub(super) fn toast(&mut self, msg: impl Into<String>, err: bool) {
