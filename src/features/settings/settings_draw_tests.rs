@@ -10,7 +10,7 @@ fn the_top_line_names_the_search_and_the_changed_settings() {
     let rows = screen(&mut settings, 200, 30);
 
     assert!(rows[0].contains("ctrl+f search settings"));
-    assert!(rows[0].contains("2 changed · "));
+    assert!(rows[0].contains("2 not default · "));
     assert!(rows[0].ends_with("codehead.toml"));
 
     let _ = std::fs::remove_dir_all(directory);
@@ -24,7 +24,7 @@ fn a_long_left_text_never_runs_into_the_count() {
 
     let rows = screen(&mut settings, 90, 30);
 
-    assert!(rows[0].ends_with("  0 changed"));
+    assert!(rows[0].ends_with("  0 not default"));
 
     let _ = std::fs::remove_dir_all(directory);
 }

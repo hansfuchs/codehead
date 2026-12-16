@@ -173,6 +173,11 @@ pub(crate) enum Pane {
 
 impl Pane {
     const ALL: [Pane; 5] = [Pane::Code, Pane::Chat, Pane::Changes, Pane::Merge, Pane::Files];
+
+    /// Its F-key, for a hint: `F3`.
+    pub(crate) fn f_key(self) -> &'static str {
+        ["F1", "F2", "F3", "F4", "F5"][self as usize]
+    }
 }
 
 /// From this many columns, a thread opens in the changes view with the chat right of it: the
@@ -187,7 +192,8 @@ const SIDEBAR_MIN_ROWS: u16 = 30;
 const DOUBLE_ESC: Duration = Duration::from_millis(500);
 /// Most rows the prompt grows to; longer text scrolls.
 const INPUT_ROWS: u16 = 8;
-/// The prompt's text rows at least (its borders not incl.) on a screen with room: 1/4 of its rows.
+/// The prompt's text rows at least (its borders not incl.) on a screen with room: 1/4 of its rows
+/// over 16.
 const MIN_INPUT_ROWS: u16 = 5;
 /// A screen with fewer rows is short (1/2 the height of a 4k monitor: about 48 rows): the
 /// changes, merge and files views get the rows. The empty prompt: 1 text row (with the checks

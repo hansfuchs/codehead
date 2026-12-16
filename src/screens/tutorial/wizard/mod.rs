@@ -451,7 +451,7 @@ fn select_setup_screen(wizard: &mut Wizard, to: usize) {
     wizard.entered = Instant::now();
     wizard.harness_state.note.clear();
 
-    if SCREENS[wizard.screen] == Screen::Crew {
+    if SCREENS[wizard.screen] == Screen::Crew && crate::domain::motion::on() {
         for i in 0..wizard.crew_state.crew.len() {
             wizard.crew_state.crew[i].spawn = Spawn {
                 anim: wizard.crew_state.crew[i].spawn.anim,

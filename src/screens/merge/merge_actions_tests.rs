@@ -79,7 +79,8 @@ fn merge_when_ready_shows_its_state_at_each_step() {
     let text = draw(&mut merge, 100, 40);
 
     assert!(
-        text.contains("⏎ again: merge when ready · squash") && text.contains("enter again: merge when ready (squash)"),
+        text.contains("enter again: merge when ready · squash")
+            && text.contains("enter again: merge when ready (squash)"),
         "{text}"
     );
 
@@ -214,13 +215,14 @@ fn labels_and_buttons_are_dim_without_the_focus_full_with_it() {
     );
 
     assert!(
-        bug != hex("d73a4a") && merge_button != theme::pal().success() && status != theme::pal().success(),
+        bug != hex("d73a4a") && merge_button != theme::pal().subtext0 && status != theme::pal().success(),
         "{bug:?} {merge_button:?} {status:?}"
     );
 
     for (stop, text, full) in [
         (Stop::Label(0), " bug × ", hex("d73a4a")),
-        (Stop::Merge, " merge when ready", theme::pal().success()),
+        // blocked: dim, never the green of a merge that runs now
+        (Stop::Merge, " merge when ready", theme::pal().subtext0),
         (Stop::Status, " ● open", theme::pal().success()),
     ] {
         merge.tab().unwrap().focus = Some(stop);
@@ -306,7 +308,7 @@ fn a_pr_of_another_author_takes_a_review_the_own_one_does_not() {
     key(&mut merge, KeyCode::Enter);
     let edit = draw(&mut merge, 100, 30);
 
-    assert!(edit.contains("request changes · ctrl+⏎: post"), "{edit}");
+    assert!(edit.contains("request changes · ctrl+enter: post"), "{edit}");
     assert!(matches!(
         merge.tab_ref().unwrap().input.edit,
         Some((Edit::RequestChanges, _))

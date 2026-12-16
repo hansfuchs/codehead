@@ -1,4 +1,6 @@
 use super::*;
+use ratatui::crossterm::event::KeyModifiers;
+
 #[test]
 fn panel_moves_and_jumps() {
     let note = |thread: &str| Note {

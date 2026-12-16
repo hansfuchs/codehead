@@ -86,6 +86,13 @@ impl ThreadList {
             self.offset = 0;
         }
     }
+    /// The keys leave the list: a filter with 0 matches goes, else the next look shows 0 threads.
+    pub(crate) fn drop_empty_filter(&mut self) {
+        if !self.filter.text().trim().is_empty() && self.count() == 0 {
+            self.filter.set_text("");
+            self.filtering = false;
+        }
+    }
     /// The cursor on the card of the thread in view (if the card shows).
     pub(crate) fn cursor_to_here(&mut self) {
         let here = self.here.as_deref();

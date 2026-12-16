@@ -142,13 +142,20 @@ pub(crate) struct Use {
 /// Agent color NAME (old names too) as RGB.
 pub(crate) fn color(name: Option<&str>) -> Color {
     match name.and_then(color_index) {
-        Some(index) => {
-            let (red, green, blue) = PALETTE[index].1;
-
-            Color::Rgb(red, green, blue)
-        }
+        Some(index) => pastel(index, theme::pal().light()),
         // yellow (gone: the blocked color), unknown: the accent
         None => theme::pal().accent,
+    }
+}
+
+/// Agent color INDEX: made for a dark bg, on a light one (LIGHT) 1/2 as bright.
+fn pastel(index: usize, light: bool) -> Color {
+    let (red, green, blue) = PALETTE[index].1;
+
+    if light {
+        Color::Rgb(red / 2, green / 2, blue / 2)
+    } else {
+        Color::Rgb(red, green, blue)
     }
 }
 

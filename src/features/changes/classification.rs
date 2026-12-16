@@ -49,7 +49,7 @@ impl View {
     /// What the diff is against: `uncommitted`, `all changes against origin/main · esc: back`.
     pub(super) fn against(&self) -> String {
         if self.all {
-            format!("all changes against {} · esc: back", self.changes.base)
+            format!("all changes against {}", self.changes.base)
         } else {
             "uncommitted".into()
         }
@@ -218,7 +218,7 @@ fn summary_view(view: &View) -> Line<'static> {
             Span::styled(format!("{all} files · "), theme::muted()),
             Span::styled(format!("+{add}"), Style::default().fg(theme::pal().success())),
             Span::styled(format!(" −{del}"), Style::default().fg(theme::pal().error())),
-            Span::styled(format!(" · {state} · read only · esc: back"), theme::muted()),
+            Span::styled(format!(" · {state} · read only"), theme::muted()),
         ]);
     }
 
@@ -233,17 +233,16 @@ fn summary_view(view: &View) -> Line<'static> {
     };
 
     let mut spans = vec![
-        Span::styled(format!(" {all} files · "), theme::muted()),
+        Span::styled(format!(" {}", view.against()), theme::text()),
+        Span::styled(format!(" · {all} files · "), theme::muted()),
         Span::styled(format!("+{add}"), Style::default().fg(theme::pal().success())),
         Span::styled(format!(" −{del}"), Style::default().fg(theme::pal().error())),
     ];
 
     spans.extend([
-        Span::styled(
-            format!(" · {done}/{all} reviewed · {} · {order}", view.against()),
-            theme::muted(),
-        ),
+        Span::styled(format!(" · {done}/{all} reviewed"), theme::muted()),
         Span::styled(git_state(view), theme::accent()),
+        Span::styled(format!(" · {order}"), theme::muted()),
     ]);
 
     Line::from(spans)

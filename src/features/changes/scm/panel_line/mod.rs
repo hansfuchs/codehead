@@ -88,7 +88,15 @@ fn panel_line_commit(
 
     let age = crate::ui::thread_card::ago(commit.time.max(0) as u64 * 1000).replace(" ago", "");
     let right = vec![Span::styled(format!("{age} "), theme::muted())];
-    let room = width.saturating_sub(5 + commit.short.len() + 1 + age.width() + 2);
+
+    // a narrow panel keeps the subject: the sha is in the review's title
+    let sha = if width < 48 {
+        String::new()
+    } else {
+        format!("{} ", commit.short)
+    };
+
+    let room = width.saturating_sub(7 + sha.len() + age.width() + 2);
     let subject = crate::ui::thread_card::fit(&commit.subject, room);
 
     let sub_st = if commit.pushed { theme::muted() } else { theme::text() };
@@ -96,7 +104,7 @@ fn panel_line_commit(
     let left = vec![
         Span::raw("     "),
         Span::styled(format!("{dot} "), dot_st),
-        Span::styled(format!("{} ", commit.short), theme::muted()),
+        Span::styled(sha, theme::muted()),
         Span::styled(subject, sub_st),
     ];
 
@@ -163,7 +171,7 @@ fn panel_line_pushing(
     let style = theme::accent_bold();
 
     let tick = view.pushing_at.map_or(0, |started| {
-        (started.elapsed().as_millis() / crate::ui::thread_card::WAVE_MS) as usize
+        crate::domain::motion::frame(started.elapsed().as_millis(), crate::ui::thread_card::WAVE_MS)
     });
 
     let wave = crate::ui::thread_card::WAVE[tick % crate::ui::thread_card::WAVE.len()];

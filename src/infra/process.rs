@@ -24,29 +24,37 @@ impl Finished {
         self.code == Some(0)
     }
 
-    /// Its stdout when it passed, else why NAME failed: 0 end within WAIT, or its last error line
-    /// (stderr, else stdout: a hook prints there).
+    /// Its stdout when it passed, else why NAME failed: 0 end within WAIT, or its error line
+    /// (`why`; stderr, else stdout: a hook prints there).
     pub(crate) fn text(&self, name: &str, wait: Duration) -> Result<String, String> {
         if self.success() {
             return Ok(String::from_utf8_lossy(&self.stdout).into_owned());
         }
 
         if self.timed_out {
-            return Err(format!("{name}: 0 answer in {} s", wait.as_secs()));
+            return Err(format!("{name}: 0 answer in {} s · try again", wait.as_secs()));
         }
 
-        let last = |bytes: &[u8]| {
-            String::from_utf8_lossy(bytes)
-                .lines()
-                .map(str::trim)
-                .rfind(|line| !line.is_empty())
-                .map(str::to_string)
-        };
-
-        Err(last(&self.stderr)
-            .or_else(|| last(&self.stdout))
+        Err(why(&String::from_utf8_lossy(&self.stderr))
+            .or_else(|| why(&String::from_utf8_lossy(&self.stdout)))
             .unwrap_or_else(|| format!("{name} failed")))
     }
+}
+
+/// The line of OUTPUT that says what went wrong: the missing GitHub login by its fix, else git's
+/// own error line (its hints come after it), else the last line.
+fn why(output: &str) -> Option<String> {
+    if output.contains("gh auth login") {
+        return Some("0 GitHub login: run gh auth login".into());
+    }
+
+    let lines: Vec<&str> = output.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
+
+    lines
+        .iter()
+        .rfind(|line| line.starts_with("fatal:") || line.starts_with("error:"))
+        .or_else(|| lines.iter().rfind(|line| !line.starts_with("hint:")))
+        .map(ToString::to_string)
 }
 
 /// COMMAND with INPUT on its stdin (None: 0 stdin), at most WAIT. Err: it did not start.

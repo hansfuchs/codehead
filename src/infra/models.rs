@@ -371,7 +371,7 @@ fn answer(rx: &mpsc::Receiver<String>, id: u64, deadline: Instant) -> Result<Val
     loop {
         let line = match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
             Ok(line) => line,
-            Err(mpsc::RecvTimeoutError::Timeout) => return Err("0 answer in time".into()),
+            Err(mpsc::RecvTimeoutError::Timeout) => return Err("0 answer in time · try again".into()),
             Err(mpsc::RecvTimeoutError::Disconnected) => return Err("the agent quit".into()),
         };
         let Ok(value) = serde_json::from_str::<Value>(&line) else {

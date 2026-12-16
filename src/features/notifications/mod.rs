@@ -9,7 +9,7 @@
 use std::time::{Duration, Instant};
 
 use ratatui::Frame;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -20,8 +20,11 @@ use crate::ui::theme;
 pub(crate) use crate::domain::notifications::*;
 
 pub(crate) fn is_key(key: &KeyEvent) -> bool {
-    key.code == KeyCode::Char('n') && key.modifiers == KeyModifiers::CONTROL
+    crate::infra::config::notifications_key().matches(key)
 }
+
+/// The toast instead of an empty panel.
+pub(crate) const NONE_UNSEEN: &str = "0 notifications";
 
 #[derive(Default)]
 pub(crate) struct Panel {
@@ -43,11 +46,14 @@ pub(crate) enum Pick {
 }
 
 impl Panel {
-    pub(crate) fn open(except: Option<&str>) -> Panel {
-        Panel {
-            notes: unseen(except),
+    /// None: 0 unseen notes, the host says so (`NONE_UNSEEN`).
+    pub(crate) fn open(except: Option<&str>) -> Option<Panel> {
+        let notes = unseen(except);
+
+        (!notes.is_empty()).then(|| Panel {
+            notes,
             ..Default::default()
-        }
+        })
     }
 
     pub(crate) fn key(&mut self, key: KeyEvent) -> Pick {

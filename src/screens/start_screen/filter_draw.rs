@@ -57,7 +57,7 @@ pub(super) fn draw_agent_filter_label(app: &mut App, frame: &mut Frame<'_>, area
     if app.agent_list.afilter_editing {
         crate::ui::filter_row::draw_input(frame, row, &mut app.agent_list.afilter_ta, true, "", &count);
     } else {
-        let hint = "f: fuzzy search name, harness, model";
+        let hint = "ctrl+f: filter by name, harness or model";
 
         crate::ui::filter_row::draw_text(frame, row, &query, false, hint, &count);
     }

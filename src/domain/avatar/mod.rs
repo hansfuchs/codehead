@@ -387,6 +387,11 @@ fn rows(cells: &[glyph::Cell]) -> [String; HEIGHT] {
     })
 }
 
+/// The time an avatar's pose shows: `now()`, held at 0 with motion off.
+pub(crate) fn pose_time() -> f32 {
+    if crate::domain::motion::on() { now() } else { 0.0 }
+}
+
 /// Seconds since the first call: the clock of every avatar.
 pub(crate) fn now() -> f32 {
     static T0: OnceLock<Instant> = OnceLock::new();

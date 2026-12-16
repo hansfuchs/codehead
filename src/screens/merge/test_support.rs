@@ -3,6 +3,7 @@ use super::*;
 pub(crate) fn pr() -> Pr {
     Pr {
         pr: PrRef::new("acme/platform", 12),
+        id: "PR_12".into(),
         title: "Add X".into(),
         body: "the body".into(),
         url: "https://github.com/acme/platform/pull/12".into(),

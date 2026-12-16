@@ -18,7 +18,15 @@ impl View {
         };
 
         let mut items = vec![
-            menu_item("notifications (outside the editor: ctrl+n)", "u", 24, "codehead"),
+            menu_item(
+                format!(
+                    "notifications (outside the editor: {})",
+                    crate::infra::config::notifications_key().label
+                ),
+                "u",
+                24,
+                "codehead",
+            ),
             menu_item(crate::ui::sidebar::toggle_label(), "b", 25, "codehead"),
             menu_item("IDE on the repo root (several repos: pick 1)", "e", 2, "thread"),
             menu_item(swap, "alt+1", 23, "thread"),
@@ -48,7 +56,7 @@ impl View {
         let mut items = Vec::new();
 
         if self.prompt_keys() {
-            items.extend(Item::key_rows(hint_keys(prompt_hint(self)), "keys: prompt"));
+            items.extend(Item::key_rows(&hint_keys(prompt_hint(self)), "keys: prompt"));
         }
 
         if self.editor_keys() {

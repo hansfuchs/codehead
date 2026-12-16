@@ -472,6 +472,43 @@ fn threads_sidebar_edits_a_thread() {
 
 #[test]
 fn tab_walks_the_list_the_pr_and_its_prompt_on_a_wide_merge_tab() {
+    let mut app = wide_merge_tab();
+
+    assert_eq!(app.region(), Region::Content);
+
+    let mut walk = |code: KeyCode| {
+        key(&mut app, code, KeyModifiers::NONE);
+
+        (app.region(), app.merge_tab.holds_esc())
+    };
+
+    // tab: the PR (esc is its own: back to the list), its prompt, the tabs row, the list
+    assert_eq!(walk(KeyCode::Tab), (Region::Detail, true));
+    assert_eq!(walk(KeyCode::Tab).0, Region::Input);
+    assert_eq!(walk(KeyCode::Tab).0, Region::Tabs);
+    assert_eq!(walk(KeyCode::Tab), (Region::Content, false));
+
+    // shift+tab: the same way back
+    assert_eq!(walk(KeyCode::BackTab).0, Region::Tabs);
+    assert_eq!(walk(KeyCode::BackTab).0, Region::Input);
+    assert_eq!(walk(KeyCode::BackTab), (Region::Detail, true));
+    assert_eq!(walk(KeyCode::BackTab), (Region::Content, false));
+}
+
+#[test]
+fn the_menu_key_on_an_open_pr_lists_the_prs_own_actions() {
+    let mut app = wide_merge_tab();
+
+    key(&mut app, KeyCode::Tab, KeyModifiers::NONE);
+    key(&mut app, KeyCode::Char('.'), KeyModifiers::CONTROL);
+
+    let shown = drawn(&mut app, 160, 30);
+
+    assert!(shown.contains("open on GitHub"), "{shown}");
+}
+
+/// The merge tab at 160 columns: the list is a sidebar with the keys, its PR is open right of it.
+fn wide_merge_tab() -> App {
     use crate::screens::merge::pr_list::{Entry, PrList};
 
     let mut app = test_app();
@@ -493,23 +530,5 @@ fn tab_walks_the_list_the_pr_and_its_prompt_on_a_wide_merge_tab() {
     term.draw(|frame| app.merge_tab.draw(frame, frame.area(), true))
         .unwrap();
 
-    assert_eq!(app.region(), Region::Content);
-
-    let mut walk = |code: KeyCode| {
-        key(&mut app, code, KeyModifiers::NONE);
-
-        (app.region(), app.merge_tab.holds_esc())
-    };
-
-    // tab: the PR (esc is its own: back to the list), its prompt, the tabs row, the list
-    assert_eq!(walk(KeyCode::Tab), (Region::Detail, true));
-    assert_eq!(walk(KeyCode::Tab).0, Region::Input);
-    assert_eq!(walk(KeyCode::Tab).0, Region::Tabs);
-    assert_eq!(walk(KeyCode::Tab), (Region::Content, false));
-
-    // shift+tab: the same way back
-    assert_eq!(walk(KeyCode::BackTab).0, Region::Tabs);
-    assert_eq!(walk(KeyCode::BackTab).0, Region::Input);
-    assert_eq!(walk(KeyCode::BackTab), (Region::Detail, true));
-    assert_eq!(walk(KeyCode::BackTab), (Region::Content, false));
+    app
 }

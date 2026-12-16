@@ -1,8 +1,7 @@
 use super::placement::{CommandLayout, first_shown, place_menu};
 use super::{
     ACTIONS, COMMANDS, Command, Frame, INFO_ROWS, KINDS, Kind, Level, Line, MAX_W, MAX_W_SKILLS, MENTION, Modifier,
-    Paragraph, Rect, SANDBOX, SECTIONS, SKILLS, Span, Style, TASKS, TextArea, UnicodeWidthStr, dropdown, head, tail,
-    theme,
+    Paragraph, Rect, SANDBOX, SECTIONS, SKILLS, Span, Style, TASKS, TextArea, UnicodeWidthStr, dropdown, head, theme,
 };
 
 impl Command {
@@ -324,7 +323,7 @@ fn row_spans(
     let room_w = (width as usize).saturating_sub(2 + mark.width());
 
     // the label first (a path keeps its end); the detail gets the rest, cut at its end
-    let text = tail(text, room_w);
+    let text = crate::ui::text_wrap::tail(text, room_w);
     let left = room_w - text.width();
 
     let detail = if detail.is_empty() || left < 6 {

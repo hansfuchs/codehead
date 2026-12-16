@@ -275,7 +275,7 @@ fn draw_panel_view(view: &mut View, frame: &mut Frame, area: Rect) {
 
     frame.render_widget(
         Paragraph::new(Line::styled(
-            crate::ui::thread_card::fit(" ctrl+⏎ commit · ctrl+g draft", area.width as usize),
+            crate::ui::thread_card::fit(" ctrl+enter commit · ctrl+g draft", area.width as usize),
             theme::muted(),
         )),
         hint,

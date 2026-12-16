@@ -1,4 +1,6 @@
 use super::{Duration, Frame, Line, Pane, Paragraph, Rect, Region, Span, View, theme};
+use crate::ui::keys::SEND_KEY;
+use std::fmt::Write as _;
 
 impl View {
     pub(super) fn draw_footer(&mut self, frame: &mut Frame, foot: Rect) {
@@ -9,7 +11,7 @@ impl View {
         let badge_w = (badge.iter().map(|span| span.content.chars().count()).sum::<usize>() as u16).min(foot.width);
         let room = (foot.width - badge_w).saturating_sub(1);
 
-        // the prompt has the keys: 4 keys, the others in the quick modal
+        // the prompt has the keys: its main keys, the others in the quick modal
         let keys = if self.prompt_keys() {
             self.prompt_footer()
         } else {
@@ -38,11 +40,23 @@ impl View {
     fn prompt_footer(&self) -> String {
         let [sidebar, quick] = crate::infra::config::host_key_labels();
 
-        if self.panes.pane == Pane::Code {
-            return format!("alt+1 / F1: editor · {sidebar}: threads · {quick}: quick · ctrl+.: actions");
+        let mut keys = format!("{SEND_KEY}: send · ");
+
+        if let Some(escape) = self.escape_hint() {
+            let _ = write!(keys, "{escape} · ");
         }
 
-        format!("{sidebar}: threads · {quick}: quick · ctrl+.: actions · ctrl+f: search")
+        if self.panes.pane == Pane::Code {
+            keys.push_str("alt+1 / F1: editor · ");
+        }
+
+        let _ = write!(keys, "{sidebar}: threads · {quick}: quick · ctrl+.: actions");
+
+        if self.panes.pane != Pane::Code {
+            keys.push_str(" · ctrl+f: search chat");
+        }
+
+        keys
     }
 
     /// The prompt takes the keys (not a side view, not the sidebar).

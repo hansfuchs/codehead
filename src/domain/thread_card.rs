@@ -150,6 +150,11 @@ fn write_seen(seen: &HashMap<String, u64>) {
     }
 }
 
+/// An agent event in thread ID since codehead last showed it.
+pub(crate) fn unread(id: &str) -> bool {
+    matches!((last_item(id), read_seen().get(id)), (Some(at), Some(seen)) if at > *seen)
+}
+
 /// Thread ID shown now: its agent items so far are read.
 pub(crate) fn mark_seen(id: &str) {
     mark_seen_at(id, false);

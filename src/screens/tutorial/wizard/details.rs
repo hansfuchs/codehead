@@ -46,7 +46,14 @@ impl Wizard {
                 ("space", "toggle"),
                 ("c", "copy"),
                 ("r", "check again"),
-                ("enter", "install / next"),
+                (
+                    "enter",
+                    if self.tools_state.picked().is_empty() {
+                        "next"
+                    } else {
+                        "install the ticked"
+                    },
+                ),
             ],
             Screen::Home if HOME_CHOICES[self.home_state.home].0 == HomeChoice::Skip => {
                 vec![("↑↓", "pick"), ("enter", "next")]
@@ -138,7 +145,7 @@ fn avatar_canvas(member: &Member, status: Status) -> [String; avatar::SPAWN_H] {
         return rows;
     }
 
-    let live = member.avatar.rows(status, avatar::now());
+    let live = member.avatar.rows(status, avatar::pose_time());
 
     std::array::from_fn(|row| {
         let blank = " ".repeat(avatar::SPAWN_W);

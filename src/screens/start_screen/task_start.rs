@@ -3,12 +3,7 @@
 
 use super::{App, Frame, Line, Paragraph, Rect, Span, UnicodeWidthStr, theme};
 
-/// The start hotkey as the terminal sends it: cmd on macOS, else ctrl.
-pub(super) const START_KEY: &str = if cfg!(target_os = "macos") {
-    "cmd+enter"
-} else {
-    "ctrl+enter"
-};
+use crate::ui::keys::SEND_KEY;
 
 impl App {
     pub(super) fn draw_task_start(&mut self, frame: &mut Frame<'_>, area: Rect) {
@@ -16,12 +11,12 @@ impl App {
             height: area.height.min(1),
             ..area
         };
-        let start = format!(" {START_KEY} start ");
+        let start = format!(" {SEND_KEY} start ");
         let more = "↓ more options";
         let start_w = start.width() as u16;
 
         let mut spans = vec![
-            Span::styled(format!(" {START_KEY}"), theme::accent_bold()),
+            Span::styled(format!(" {SEND_KEY}"), theme::accent_bold()),
             Span::styled(" start ", theme::bold()),
         ];
 

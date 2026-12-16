@@ -226,3 +226,40 @@ fn the_settings_rail_holds_the_agents() {
 
     assert!(app.tab == Tab::Agents && app.cur_tab() == Tab::Settings);
 }
+
+/// A plain start opens the code tab only with an editor and a thread; the last tab is the end.
+#[test]
+fn a_first_run_or_a_machine_without_an_editor_never_starts_on_code() {
+    let mut app = test_app();
+
+    app.compose.simple = false;
+    app.code_tab.resolve = |_, _| Some(line_editor());
+
+    assert!(app.starts_on_code());
+
+    app.compose.simple = true;
+
+    assert!(!app.starts_on_code());
+
+    app.compose.simple = false;
+    app.code_tab.resolve = |_, _| None;
+
+    assert!(!app.starts_on_code());
+    assert!(Tab::Settings.next() == Tab::Settings, "0 wrap into the editor");
+}
+
+/// 0 notifications: their key says so, 0 empty panel.
+#[test]
+fn the_notifications_key_with_0_notes_is_a_toast() {
+    let mut app = test_app();
+
+    key(&mut app, KeyCode::Char('n'), KeyModifiers::CONTROL);
+
+    assert!(app.overlays.notes_panel.is_none());
+    assert!(
+        app.overlays
+            .toast
+            .as_ref()
+            .is_some_and(|(toast, _, _)| toast == crate::features::notifications::NONE_UNSEEN)
+    );
+}

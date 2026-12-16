@@ -100,7 +100,7 @@ fn head_row(file: &FileDiff, box_width: usize, margin: &[Span<'static>]) -> Row 
     let tag = if file.status == Status::New { "write · " } else { "" };
     let right = format!("{tag}+{} −{} ", file.add, file.del);
     let room = box_width.saturating_sub(right.width() + 3);
-    let path = tail_fit(&file.path, room);
+    let path = crate::ui::text_wrap::tail(&file.path, room);
     let gap = box_width.saturating_sub(1 + path.width() + right.width());
     let mut line = margin.to_vec();
 
@@ -109,18 +109,6 @@ fn head_row(file: &FileDiff, box_width: usize, margin: &[Span<'static>]) -> Row 
     line.push(Span::styled(right, theme::muted()));
 
     on_bg(line, margin.len(), theme::pal().surface0)
-}
-
-/// The end of PATH in ROOM columns (`…` at the cut): the file name stays.
-fn tail_fit(path: &str, room: usize) -> String {
-    if path.width() <= room {
-        return path.to_string();
-    }
-
-    let keep = room.saturating_sub(1);
-    let skip = path.chars().count().saturating_sub(keep);
-
-    format!("…{}", path.chars().skip(skip).collect::<String>())
 }
 
 /// The change of CALL: 1 hunk per edit, a written file as added lines.

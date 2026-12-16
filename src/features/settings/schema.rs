@@ -19,7 +19,7 @@ const fn color(key: &'static str, label: &'static str, help: &'static str) -> Sp
     spec(key, label, help).kind(Kind::Color)
 }
 
-pub(super) const SPECS: [Spec; 50] = [
+pub(super) const SPECS: [Spec; 52] = [
     spec("notes", "notes", "Directory of the Markdown notes. ~ is the home directory.")
         .env("CODEHEAD_NOTES")
         .kind(Kind::Path),
@@ -40,7 +40,7 @@ pub(super) const SPECS: [Spec; 50] = [
         "Short names for directories: name/ in a prompt becomes its target/.",
     )
     .kind(kinds::ALIASES),
-    spec("repo", "repo", "Repo of the where row of a new thread.")
+    spec("repo", "repo", "The repo a new thread starts in.")
         .env("CODEHEAD_REPO")
         .kind(Kind::Path)
         .unset("the repo of the directory codehead starts in"),
@@ -100,6 +100,9 @@ pub(super) const SPECS: [Spec; 50] = [
     )
     .env("CODEHEAD_PREVIEWS")
     .kind(kinds::PREVIEWS),
+    spec("motion", "motion", "Animations: avatars, waves, spinners, morphs.")
+        .env("CODEHEAD_MOTION")
+        .kind(kinds::MOTION),
     job(
         "classify",
         "classifier",
@@ -203,6 +206,12 @@ pub(super) const SPECS: [Spec; 50] = [
     )
     .env("CODEHEAD_COMMAND_KEY"),
     spec(
+        "keys.notifications",
+        "notifications",
+        "Opens the notifications list, outside the code tab's editor. Press the key: F7 to F12, ctrl + a letter, alt + a letter (1 codehead binds to nothing else).",
+    )
+    .kind(Kind::Key),
+    spec(
         "colors.scheme",
         "scheme",
         "The preset. A color below overrides 1 of its colors.",
@@ -263,18 +272,22 @@ pub(super) const SECTIONS: [Section; 8] = [
         "Where codehead reads notes, output styles and the home repo.",
     ),
     section(4, "new threads", "Defaults of a new thread."),
-    section(9, "thread view", "How a chat looks, your edits, the IDE, previews."),
     section(
-        14,
+        9,
+        "thread view",
+        "How a chat looks, your edits, the IDE, previews, motion.",
+    ),
+    section(
+        16,
         "side jobs",
         "Who runs codehead's own model calls: a harness, or an OpenAI-compatible server (llama.cpp, Ollama …).",
     ),
-    section(20, "sandbox", "Where agents run, what they reach."),
+    section(22, "sandbox", "Where agents run, what they reach."),
     section(
-        25,
+        27,
         "sandbox paths",
         "What sandboxed agents read and write besides their thread's repos.",
     ),
-    section(29, "keys", "Keys of every screen."),
-    section(31, "colors", "A preset, and its colors 1 by 1."),
+    section(31, "keys", "Keys of every screen."),
+    section(35, "colors", "A preset, and its colors 1 by 1."),
 ];

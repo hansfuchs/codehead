@@ -26,8 +26,8 @@ fn draw_wizard(wizard: &Wizard, frame: &mut Frame) {
     lines.push(Line::from(""));
     let (title, concept) = wizard.title();
 
-    // tests read the screen: 0 decode
-    let reveal = if cfg!(test) {
+    // tests read the screen, motion off: 0 decode
+    let reveal = if cfg!(test) || !crate::domain::motion::on() {
         1.0
     } else {
         (wizard.entered.elapsed().as_secs_f32() / 0.45).min(1.0)

@@ -116,13 +116,50 @@ pub(crate) const AMBER: Palette = Palette {
     mauve: Color::Rgb(186, 130, 196),
 };
 
+/// Ink on warm paper, ember's burnt orange: the light one.
+pub(crate) const PAPER: Palette = Palette {
+    base: Color::Rgb(250, 244, 234),
+    surface0: Color::Rgb(240, 231, 217),
+    surface1: Color::Rgb(228, 216, 198),
+    surface2: Color::Rgb(213, 198, 177),
+    overlay0: Color::Rgb(160, 141, 120),
+    subtext0: Color::Rgb(101, 83, 66),
+    text: Color::Rgb(43, 29, 18),
+    accent: Color::Rgb(166, 66, 4),
+    on_accent: Color::Rgb(255, 250, 242),
+    red: Color::Rgb(176, 32, 54),
+    peach: Color::Rgb(154, 78, 10),
+    yellow: Color::Rgb(122, 92, 0),
+    green: Color::Rgb(62, 108, 28),
+    teal: Color::Rgb(20, 108, 92),
+    sky: Color::Rgb(24, 98, 136),
+    mauve: Color::Rgb(126, 60, 138),
+};
+
 /// Presets: name, palette. The 1st one: the default.
-pub(crate) const PRESETS: [(&str, Palette); 4] = [
+pub(crate) const PRESETS: [(&str, Palette); 5] = [
     ("ember", EMBER),
     ("lavender", LAVENDER),
     ("coral", CORAL),
     ("amber", AMBER),
+    ("paper", PAPER),
 ];
+
+/// The preset while the owner set none: the light one in a terminal that said its bg is light.
+pub(crate) fn default_preset() -> &'static str {
+    let background = DEFAULT_COLORS.get().and_then(|colors| colors[1]);
+
+    if background.is_some_and(is_light) {
+        "paper"
+    } else {
+        PRESETS[0].0
+    }
+}
+
+/// Dark text reads better on it than light text.
+fn is_light((red, green, blue): (u8, u8, u8)) -> bool {
+    (u32::from(red) * 299 + u32::from(green) * 587 + u32::from(blue) * 114) / 1000 > 140
+}
 
 /// The color names a `[colors]` override can set.
 pub(crate) const NAMES: [&str; 16] = [
@@ -164,6 +201,10 @@ pub(crate) fn slot_name(name: &str) -> &str {
 }
 
 impl Palette {
+    pub(crate) fn light(&self) -> bool {
+        is_light(rgb(self.base))
+    }
+
     pub(crate) fn preset(name: &str) -> Option<Palette> {
         PRESETS
             .iter()

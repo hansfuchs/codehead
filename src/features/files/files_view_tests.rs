@@ -286,11 +286,7 @@ fn an_image_previews_as_an_image_encoded_off_the_ui_thread_once() {
     encoded(&mut view);
     let (rows, buffer) = full(&mut view);
 
-    assert!(
-        rows.iter()
-            .any(|row| row.contains("2000×1000 px") && row.contains("⏎: path to prompt")),
-        "{rows:#?}"
-    );
+    assert!(rows.iter().any(|row| row.contains("2000×1000 px")), "{rows:#?}");
     assert!(
         buffer
             .content()
@@ -343,7 +339,7 @@ fn an_image_without_a_graphics_terminal_keeps_the_text_preview() {
     // the head of the text preview (`N lines`), 0 encode
     assert!(
         text.iter()
-            .any(|row| row.contains("shot.png") && row.contains("lines ·")),
+            .any(|row| row.contains("shot.png") && row.contains("537 lines")),
         "{text:#?}"
     );
     assert!(

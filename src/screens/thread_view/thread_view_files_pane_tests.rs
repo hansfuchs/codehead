@@ -93,7 +93,7 @@ fn files_is_the_4th_view_with_its_keys() {
     assert_eq!(view.panes.pane, Pane::Code);
 }
 
-/// ⏎ on a file of the files tab: its path into the prompt, relative to the worktree.
+/// enter on a file of the files tab: its path into the prompt, relative to the worktree.
 #[test]
 fn a_file_path_goes_into_the_prompt() {
     let (tx, _rx) = crate::infra::bus::channel();

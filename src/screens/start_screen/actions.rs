@@ -50,9 +50,17 @@ impl App {
             Act::Editor => self.open_code_tab(),
             Act::Notifications => {
                 self.overlays.menu = None;
-                self.overlays.notes_panel = Some(crate::features::notifications::Panel::open(None));
+                self.open_notifications();
             }
             Act::Quit => self.outcome = Some(Outcome::Quit),
+        }
+    }
+
+    fn open_notifications(&mut self) {
+        self.overlays.notes_panel = crate::features::notifications::Panel::open(None);
+
+        if self.overlays.notes_panel.is_none() {
+            self.toast(crate::features::notifications::NONE_UNSEEN, false);
         }
     }
 

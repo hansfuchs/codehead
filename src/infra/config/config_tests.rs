@@ -13,6 +13,17 @@ fn previews_takes_auto_a_protocol_or_off() {
     );
     assert_eq!(parse("previews = \"off\"\n").unwrap().previews.as_deref(), Some("off"));
     assert!(parse("previews = \"yes\"\n").is_err());
+
+    assert_eq!(parse("motion = \"off\"\n").unwrap().motion.as_deref(), Some("off"));
+    assert!(parse("motion = \"slow\"\n").is_err());
+
+    for (key, valid) in [("ctrl+n", true), ("F8", true), ("ctrl+a", false)] {
+        assert_eq!(
+            parse(&format!("[keys]\nnotifications = \"{key}\"\n")).is_ok(),
+            valid,
+            "{key}"
+        );
+    }
 }
 
 #[test]
@@ -420,4 +431,16 @@ fn host_keys_never_collide_and_a_set_key_drops_the_older_one() {
     assert!(pressed([None, None], SIDEBAR, &ctrl_p));
     assert!(!pressed([Bind::parse("alt+t"), None], SIDEBAR, &ctrl_p));
     assert!(!pressed([None, Bind::parse("ctrl+p")], SIDEBAR, &ctrl_p));
+}
+
+/// A downloaded build: the checkout it was built in is not on this machine.
+#[test]
+fn a_build_without_its_checkout_keeps_notes_in_the_data_dir() {
+    let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+
+    assert_eq!(super::values::app_dir_of(here), here);
+    assert_eq!(
+        super::values::app_dir_of(std::path::Path::new("/home/runner/work/codehead/codehead")),
+        crate::engine::data_dir()
+    );
 }

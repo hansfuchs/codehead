@@ -20,3 +20,10 @@ pub(crate) fn key_name(key: &KeyEvent) -> String {
 
     text
 }
+
+/// The send / start key as the terminal sends it: cmd on macOS, else ctrl.
+pub(crate) const SEND_KEY: &str = if cfg!(target_os = "macos") {
+    "cmd+enter"
+} else {
+    "ctrl+enter"
+};

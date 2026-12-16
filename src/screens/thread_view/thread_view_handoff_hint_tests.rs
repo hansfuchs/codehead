@@ -99,7 +99,7 @@ fn the_1st_turn_end_after_an_edit_nudges_to_the_review_once_per_install() {
 
     let toast = view.toast.take().map_or_else(String::new, |(text, _)| text);
 
-    assert!(toast.starts_with("F2: review the diff"), "{toast}");
+    assert!(toast.starts_with("F3: review the diff"), "{toast}");
 
     hint_review(&mut view, &at(edit));
     hint_review(&mut view, &at(turn_end));

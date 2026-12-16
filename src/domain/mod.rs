@@ -21,6 +21,8 @@ pub(crate) mod palette;
 
 pub(crate) mod matcher;
 
+pub(crate) mod motion;
+
 pub(crate) mod notifications;
 
 pub(crate) mod pull_requests;

@@ -2,9 +2,18 @@ use super::{
     App, Block, BorderType, Borders, Clear, Constraint, Field, Frame, Layout, Line, Modal, Modifier, Paragraph, Rect,
     Screen, Span, Style, Tab, UnicodeWidthStr, hint, theme,
 };
+use crate::ui::keys::SEND_KEY;
+
+/// Most columns of the footer.
+const FOOTER_MAX: u16 = 160;
 
 impl App {
     pub(super) fn draw_footer(&mut self, frame: &mut Frame, area: Rect) {
+        // a very wide window: the hints on the right stay near the content
+        let area = Rect {
+            width: area.width.min(FOOTER_MAX),
+            ..area
+        };
         let mut spans = vec![Span::raw(" ")];
 
         // a filter takes the letters: its mode badge first
@@ -27,12 +36,12 @@ impl App {
         }
 
         let prompt_hints = [
+            (SEND_KEY, "start"),
             ("@", "agents"),
             (cmd.as_str(), "commands"),
             ("dir/", "paths"),
             ("ctrl+v", "image"),
             ("↑↓", "field"),
-            ("⌘/ctrl+⏎", "start"),
             ("esc esc", "quit"),
         ];
         let hints = self.footer_hints(&prompt_hints);
@@ -161,30 +170,30 @@ impl App {
     ) -> &'hint [(&'hint str, &'hint str)] {
         if self.compose.field == Field::Devices {
             return &[
+                (SEND_KEY, "start"),
                 ("↑↓", "move"),
                 ("space", "run here"),
                 ("type", "filter"),
-                ("⌘/ctrl+⏎", "start"),
             ];
         }
 
         if self.compose.field == Field::Agents && self.compose.sidebar.shown() {
             return &[
+                (SEND_KEY, "start"),
                 ("↑↓", "move"),
                 ("space", "pick"),
                 ("type", "filter"),
                 ("ctrl+.", "flow"),
-                ("⌘/ctrl+⏎", "start"),
             ];
         }
 
         if self.compose.field == Field::Agents {
             return &[
+                (SEND_KEY, "start"),
                 ("↑↓←→", "move"),
                 ("space", "pick"),
                 ("ctrl+.", "flow"),
                 ("enter", "notes"),
-                ("⌘/ctrl+⏎", "start"),
             ];
         }
 
@@ -200,40 +209,38 @@ impl App {
     ) -> &'hint [(&'hint str, &'hint str)] {
         match self.compose.screen {
             Screen::Compose if self.compose.field == Field::Repo => {
-                &[("enter", "pick repo"), ("↑↓", "field"), ("⌘/ctrl+⏎", "start")]
+                &[(SEND_KEY, "start"), ("enter", "pick repo"), ("↑↓", "field")]
             }
             Screen::Compose if self.compose.field == Field::Where => {
-                &[("enter", "choices"), ("↑↓", "field"), ("⌘/ctrl+⏎", "start")]
+                &[(SEND_KEY, "start"), ("enter", "choices"), ("↑↓", "field")]
             }
             Screen::Compose if self.compose.field == Field::Issue => &[
+                (SEND_KEY, "start"),
                 ("enter", "pick issue"),
                 ("⌫", "issue off"),
                 ("↑↓", "field"),
-                ("⌘/ctrl+⏎", "start"),
             ],
-            Screen::Compose if self.compose.field == Field::Opts => &[
-                ("space", "check / uncheck"),
-                ("↑↓", "box · field"),
-                ("⌘/ctrl+⏎", "start"),
-            ],
+            Screen::Compose if self.compose.field == Field::Opts => {
+                &[(SEND_KEY, "start"), ("space", "check / uncheck"), ("↑↓", "box · field")]
+            }
             Screen::Compose if self.compose.field == Field::Drafts => &[
+                (SEND_KEY, "start"),
                 ("←→", "button"),
                 ("enter", "press"),
                 ("↓", "prompt"),
-                ("⌘/ctrl+⏎", "start"),
                 ("ctrl+s", "save draft"),
                 ("F1-F4", "tabs"),
             ],
             Screen::Compose if self.compose.field == Field::Prompt => prompt_hints,
             Screen::Compose if self.compose.field == Field::Notes => &[
+                (SEND_KEY, "start"),
                 ("enter", "pick notes"),
                 ("⌫", "drop"),
                 ("↑↓", "field"),
-                ("⌘/ctrl+⏎", "start"),
             ],
             _ => &[
+                (SEND_KEY, "start"),
                 ("↑↓", "field"),
-                ("⌘/ctrl+⏎", "start"),
                 ("ctrl+s", "save draft"),
                 ("ctrl+.", "actions"),
                 ("F1-F4", "tabs"),

@@ -158,7 +158,7 @@ impl View {
     }
 
     pub(super) fn tick(&self) -> usize {
-        (self.started.elapsed().as_millis() / 150) as usize
+        crate::domain::motion::frame(self.started.elapsed().as_millis(), crate::ui::thread_card::WAVE_MS)
     }
 }
 

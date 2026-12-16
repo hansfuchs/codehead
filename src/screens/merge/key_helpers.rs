@@ -56,7 +56,7 @@ fn dispatch_edit_key(merge: &mut Merge, key: KeyEvent) -> Act {
     if key.code == KeyCode::Esc {
         let dirty = textarea.edited();
         if !crate::ui::textarea::esc_drops(&mut tab.input.esc_at, dirty) {
-            return Act::Toast("esc again: drop the edit · ctrl+⏎: save".into());
+            return Act::Toast("esc again: drop the edit · ctrl+enter: save".into());
         }
 
         tab.input.edit = None;

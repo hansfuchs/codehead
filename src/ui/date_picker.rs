@@ -244,7 +244,7 @@ impl DatePicker {
             down: false,
             active: true,
         };
-        let inner = dropdown::frame(frame, area, label, "⏎ pick · esc", state);
+        let inner = dropdown::frame(frame, area, label, "enter pick · esc", state);
 
         self.area = area;
 

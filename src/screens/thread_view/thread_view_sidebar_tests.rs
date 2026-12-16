@@ -99,26 +99,26 @@ fn a_wide_chat_view_has_the_sidebar_and_0_header() {
 
     // the threads as the menu's: the filter, the tabs, the cards, the count of hidden cards
     assert!(
-        rows[threads + 1].contains("› filter threads") && rows[threads + 2].starts_with(" repo"),
+        rows[threads + 1].contains("› filter threads") && rows[threads + 2].starts_with(" show"),
         "{rows:#?}"
     );
     assert!(
-        rows[threads + 4].contains("status") && rows[threads + 4].contains("0↑ · 3↓"),
+        rows[threads + 3].contains("status") && rows[threads + 3].contains("0↑ · 3↓"),
         "{rows:#?}"
     );
 
     // rows, not cards: 1 empty row between 2 threads, 0 rule, 0 side borders; 1 empty row below
     // the tabs; the titles in the column of the tab labels
     assert!(
-        rows[threads + 5].chars().take(48).all(|symbol| symbol == ' '),
+        rows[threads + 4].chars().take(48).all(|symbol| symbol == ' '),
         "{rows:#?}"
     );
     assert!(
-        rows[threads + 8].chars().take(48).all(|symbol| symbol == ' ') && !rows[threads + 6].contains('│'),
+        rows[threads + 7].chars().take(48).all(|symbol| symbol == ' ') && !rows[threads + 5].contains('│'),
         "{rows:#?}"
     );
     assert!(
-        rows[threads + 6].starts_with(" title 0") && rows[threads + 9].starts_with(" title 1"),
+        rows[threads + 5].starts_with(" title 0") && rows[threads + 8].starts_with(" title 1"),
         "{rows:#?}"
     );
     assert!(

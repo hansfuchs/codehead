@@ -142,6 +142,7 @@ fn end_turn(event: &Event, agent: String, error: Option<&str>, thread: &mut Thre
         }
     }
 
+    cut_open_calls(thread, &agent);
     thread.open_run.remove(&agent);
     thread.busy.remove(&agent);
     thread.turn_ends(&agent, event.ts, error.is_none());
@@ -395,6 +396,23 @@ fn record_event(thread: &mut Thread, event: &Event) {
         Kind::Moved { .. } => record_moved(thread, event, agent),
         // sizes for the token report: 0 chat rows
         Kind::Prefix { .. } => {}
+    }
+}
+
+/// The calls of AGENT's ended turn still without an output: cut off.
+fn cut_open_calls(thread: &mut Thread, agent: &str) {
+    let from = thread.items.len().saturating_sub(RESULT_REACH);
+
+    for i in from..thread.items.len() {
+        let open = matches!(&thread.items[i], Item::Run { agent: owner, calls, .. }
+            if owner == agent && calls.iter().any(|call| call.output.is_none()));
+
+        if open && let Some(Item::Run { calls, .. }) = thread.item_mut(i) {
+            calls
+                .iter_mut()
+                .filter(|call| call.output.is_none())
+                .for_each(super::kinds::cut_off);
+        }
     }
 }
 

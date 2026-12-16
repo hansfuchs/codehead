@@ -41,7 +41,7 @@ fn a_drafted_message_opens_the_changes_view() {
     assert!(
         view.toast
             .take()
-            .is_some_and(|(text, _)| text.contains("+12 −3 lines") && text.contains("ctrl+⏎ commits"))
+            .is_some_and(|(text, _)| text.contains("+12 −3 lines") && text.contains("ctrl+enter commits"))
     );
 }
 

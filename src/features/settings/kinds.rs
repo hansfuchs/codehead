@@ -188,6 +188,10 @@ pub(crate) const PREVIEWS: Kind = Kind::Choice(&[
     ("sixel", "sixel"),
     ("off", "0 images"),
 ]);
+pub(crate) const MOTION: Kind = Kind::Choice(&[
+    ("on", ""),
+    ("off", "0 animations: avatars, waves and spinners hold still"),
+]);
 pub(crate) const NETWORK: Kind = Kind::Choice(&[
     ("on", "every host"),
     ("allow", "only the allowed hosts, through codehead's proxy"),
@@ -202,6 +206,7 @@ pub(crate) const SCHEME: Kind = Kind::Choice(&[
     ("lavender", "violet"),
     ("coral", "red"),
     ("amber", "yellow"),
+    ("paper", "light: ink on warm paper"),
 ]);
 pub(crate) const EFFORT: Kind = Kind::Choice(&[("low", ""), ("medium", ""), ("high", ""), ("xhigh", ""), ("max", "")]);
 pub(crate) const SANDBOX: Kind = Kind::Pick {

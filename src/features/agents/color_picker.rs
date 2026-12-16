@@ -32,9 +32,7 @@ const CELL_H: u16 = 4;
 const SPRITE_H: u16 = sprites::HEIGHT as u16;
 
 fn rgb(index: usize) -> Color {
-    let (red, green, blue) = PALETTE[index].1;
-
-    Color::Rgb(red, green, blue)
+    agents::color(Some(PALETTE[index].0))
 }
 
 impl ColorPick {
@@ -211,18 +209,16 @@ impl ColorPick {
 }
 
 /// The color row of the form: a swatch, the name (INDEX: color index), the keys.
-pub(crate) fn row(index: usize, on: bool) -> Line<'static> {
+pub(crate) fn row(index: usize) -> Line<'static> {
     let color = agents::color(Some(agents::COLORS[index]));
-    let hint = Style::default().fg(if on {
-        theme::pal().subtext0
-    } else {
-        theme::pal().overlay0
-    });
 
     Line::from(vec![
         Span::raw("  "),
         Span::styled("    ", Style::default().bg(color)),
         Span::styled(format!(" {} ", agents::COLORS[index]), theme::bold().fg(color)),
-        Span::styled(format!("   {} colors: enter · ←→ cycle", agents::COLORS.len()), hint),
+        Span::styled(
+            format!("   {} colors: enter · ←→ cycle", agents::COLORS.len()),
+            theme::muted(),
+        ),
     ])
 }

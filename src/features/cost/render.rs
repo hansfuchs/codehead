@@ -131,6 +131,7 @@ pub(crate) fn draw_in(frame: &mut Frame, area: Rect, snapshot: &Snap, show: Show
             *current = settled(fresh);
         }
         None => *morph = Some(settled(fresh)),
+        Some(_) if !crate::domain::motion::on() => *morph = Some(settled(fresh)),
         Some(current) if current.to != fresh => {
             current.from = current.shown();
             current.to = fresh;

@@ -22,6 +22,10 @@ impl ThreadList {
     pub(crate) fn repo_tabs(&self) -> Vec<RepoTab> {
         repo_tabs_thread_list(self)
     }
+    /// The row `repo` shows: 2+ picks besides `all`.
+    pub(crate) fn has_repos(&self) -> bool {
+        self.repo_tabs().len() > 2
+    }
     /// The repo tab in use: the pick, else the thread in view's repo (the menu), else all.
     pub(crate) fn repo_tab(&self) -> RepoTab {
         let tabs = self.repo_tabs();

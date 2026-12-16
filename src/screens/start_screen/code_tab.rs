@@ -41,6 +41,12 @@ impl App {
         self.tabs_focus = false;
     }
 
+    /// A plain start shows the code tab: an editor is there, and a thread (a first run starts on
+    /// the new-thread form).
+    pub(crate) fn starts_on_code(&self) -> bool {
+        !self.compose.simple && (self.code_tab.resolve)(&self.code_tab.dir, None).is_some()
+    }
+
     /// The code tab's editor has the keys: its tab, 0 overlay, 0 tabs row, 0 sidebar keys.
     pub(super) fn editor_keys(&self) -> bool {
         self.compose.screen == super::Screen::Pick

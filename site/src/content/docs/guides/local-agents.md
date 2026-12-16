@@ -60,7 +60,7 @@ endpoints = "gpu=http://gpu.lan:8000/v1, llamacpp=http://127.0.0.1:9931/v1"
 The model of a local agent is `<endpoint>/<model>`: the server's name, then the model id it
 serves.
 
-On the **agents** tab (`F5` on the start screen): a new agent, harness `opencode`, then the model
+In the settings (`F4` on the start screen), sub-tab **agents**: a new agent, harness `opencode`, then the model
 dropdown. It lists the models of every server that answers (`llamacpp/local-model`), next to
 OpenCode's own. Or type the harness field as `opencode/llamacpp/local-model`.
 

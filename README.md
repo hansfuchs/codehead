@@ -32,9 +32,12 @@ part first, and sends your line comments back to the agent. Every agent runs in 
 curl -fsSL https://codehead.sh/install | sh
 ```
 
+Then `codehead setup`: the wizard checks the tools, the logins and the first agent.
+
 The script puts 1 binary into `~/.local/bin` and prints which optional tools it found.
 Needs git and 1 harness on `PATH`, logged in
 ([the list](https://codehead.sh/docs/requirements/)). Update with `codehead --update`.
+Fish completions: copy `completions/codehead.fish` into `~/.config/fish/completions/`.
 A release is built from each push to `main` that changes the app and passes CI.
 
 Harnesses: Claude Code (stream-json) is the one codehead is built with every day. Codex over
@@ -62,7 +65,8 @@ See [threads](https://codehead.sh/docs/concepts/threads/) for the details.
 ## Development
 
 ```sh
-just check     # clippy (warnings fail) + tests, like CI
+just check     # rustfmt, clippy (warnings fail), tests, tidy, like CI
+just hooks     # git hooks: the same checks before each push
 just install   # release build, linked into ~/.local/bin
 just site      # website dev server (site/, Astro)
 just lab       # ASCII lab: avatars, experiments (lab/, own crate, 0 CI)

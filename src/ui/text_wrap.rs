@@ -57,6 +57,30 @@ pub(crate) fn draw_foot(frame: &mut Frame, area: Rect, text: &str, style: Style,
     );
 }
 
+/// The last WIDTH columns of TEXT (`…` in front when cut): a path keeps its file name.
+pub(crate) fn tail(text: &str, width: usize) -> String {
+    if text.width() <= width {
+        return text.to_string();
+    }
+
+    let mut out: Vec<char> = Vec::new();
+    let mut used = 1;
+
+    for character in text.chars().rev() {
+        let char_width = character.width().unwrap_or(0);
+        if used + char_width > width {
+            break;
+        }
+
+        used += char_width;
+        out.push(character);
+    }
+
+    out.push('…');
+
+    out.iter().rev().collect()
+}
+
 fn line_rows(line: &str, width: usize, out: &mut Vec<String>) {
     let indent_len = line.len() - line.trim_start().len();
 

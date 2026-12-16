@@ -100,9 +100,10 @@ fn the_name_row_shows_the_wave_and_the_time_left() {
     turn(&mut thread, 100_000, Some(160_000));
     turn(&mut thread, 300_000, None);
 
-    assert_eq!(text(&bar(&thread, &wave(12), 0, 310_000)), "░▒▓ ~50s     ");
-    assert_eq!(text(&bar(&thread, &wave(12), 1, 399_000)), "▒▓▒ ~1m 39s  ");
+    assert_eq!(text(&bar(&thread, &wave(25), 0, 310_000)), "░▒▓ working ~50s left     ");
+    assert_eq!(text(&bar(&thread, &wave(25), 1, 399_000)), "▒▓▒ working ~1m 39s left  ");
 
-    // a thin box: the wave alone
+    // a thinner box: 0 time, then the wave alone
+    assert_eq!(text(&bar(&thread, &wave(11), 2, 310_000)), "▓▒░ working ");
     assert_eq!(text(&bar(&thread, &wave(3), 2, 310_000)), "▓▒░");
 }

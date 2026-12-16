@@ -47,7 +47,7 @@ fn quest_changes() -> Quest {
         title: "check and commit",
         tasks: vec![Task::Changes, Task::Ide, Task::Stage, Task::Commit],
         about: &[
-            "4 views per thread: code F1 · changes F2 · merge F3 · files F4.",
+            "5 views per thread: code F1 · chat F2 · changes F3 · merge F4 · files F5.",
             "changes: the diff of the checkout. comment, stage, commit, push.",
             "e: the line under the cursor in your IDE.",
             "threads in 1 checkout share it: commit only your task's files.",
@@ -76,7 +76,7 @@ fn quest_merge() -> Quest {
         title: "ship it",
         tasks: vec![Task::AskPr, Task::MergeView, Task::Merged],
         about: &[
-            "merge F3: the thread's pull requests (its branch, links in its log).",
+            "merge F4: the thread's pull requests (its branch, links in its log).",
             "checks, reviews, comments, labels and the merge: 0 browser.",
             "here: a mock PR, 0 GitHub calls.",
         ],

@@ -124,7 +124,7 @@ impl Form {
         let view = usize::from(area.height);
 
         if !items.iter().any(|item| matches!(item, Item::Row(_))) {
-            let text = "0 changed settings · m: every setting";
+            let text = "0 settings off their default · m: every setting";
 
             frame.render_widget(Paragraph::new(Line::styled(text, theme::muted())), area);
             return;
@@ -188,7 +188,7 @@ impl Form {
         let editing = focused && self.edit.is_some();
 
         if !editing {
-            spans.extend(self.value_spans(i));
+            spans.extend(self.value_spans(i, usize::from(row.width).saturating_sub(LABEL + 3)));
         }
 
         let style = if focused { theme::panel() } else { theme::text() };
@@ -215,11 +215,19 @@ impl Form {
         }
     }
 
-    /// The value of setting I as its row shows it. 0 value of its own: what holds, muted.
-    fn value_spans(&self, i: usize) -> Vec<Span<'static>> {
+    /// The value of setting I as its row shows it in ROOM columns. 0 value of its own: what holds, muted.
+    fn value_spans(&self, i: usize, room: usize) -> Vec<Span<'static>> {
         let value = &self.values[i];
+
         if value.is_empty() {
-            return vec![Span::styled(self.default_of(i), theme::muted())];
+            let default = self.default_of(i);
+
+            // a path: its end shows, the part that tells 2 of them apart
+            let path = default
+                .starts_with('/')
+                .then(|| crate::ui::text_wrap::tail(&default, room));
+
+            return vec![Span::styled(path.unwrap_or(default), theme::muted())];
         }
 
         match self.specs[i].kind {
@@ -240,6 +248,7 @@ impl Form {
 
                 counted(entries, &names)
             }
+            Kind::Path => vec![Span::styled(crate::ui::text_wrap::tail(value, room), theme::text())],
             _ => vec![Span::styled(value.clone(), theme::text())],
         }
     }
@@ -310,7 +319,7 @@ impl Form {
                 ("enter", "edit"),
                 ("space", "next option"),
                 ("ctrl+d", "default"),
-                ("m", "only changed"),
+                ("m", "not default only"),
                 ("ctrl+f", "search"),
                 ("←", "sections"),
             ],

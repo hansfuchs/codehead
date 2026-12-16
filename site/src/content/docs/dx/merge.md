@@ -10,7 +10,7 @@ answer reviews, set labels and merge there. codehead has 2 places for it:
 
 | Where | Key | What it shows |
 | --- | --- | --- |
-| a thread | `F3`, `alt+3` | the pull requests of the thread, next to the chat |
+| a thread | `F4`, `alt+4` | the pull requests of the thread, next to the chat |
 | the start screen | `F3`, `alt+3` | all pull requests of your account, 1 of them open |
 
 ## What it needs

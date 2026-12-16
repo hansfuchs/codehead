@@ -35,10 +35,12 @@ impl App {
 
         sidebar.blocked = crate::ui::sidebar::no_room(area, needs, 0);
 
-        // the agent form: a screen of its own, 0 sidebar
+        // the agent form: a screen of its own, 0 sidebar. Settings: their rows need the width, the
+        // list shows only while it has the keys
         let agent_form = matches!(self.overlays.modal, Some(super::Modal::Agent(_)));
+        let settings = self.tab == super::Tab::Settings && !sidebar.keys;
 
-        sidebar.blocked.is_none() && !agent_form && !crate::ui::sidebar::hidden()
+        sidebar.blocked.is_none() && !agent_form && !settings && !crate::ui::sidebar::hidden()
     }
 
     /// The sidebar in its columns of AREA, from the top: AREA right of it (0 sidebar: AREA).
@@ -134,6 +136,7 @@ impl App {
     fn leave_threads(&mut self) {
         if std::mem::take(&mut self.thread_list.sidebar.keys) {
             self.tabs_focus = self.thread_list.sidebar.from_tabs;
+            self.thread_list.tlist.drop_empty_filter();
         }
     }
 

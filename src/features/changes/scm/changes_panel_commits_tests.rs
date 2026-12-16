@@ -373,6 +373,14 @@ fn a_clean_branch_shows_all_changes_by_itself() {
 
     assert!(view.peek.as_ref().is_some_and(|peek| peek.all), "clean: all changes");
 
+    // esc: 0 uncommitted changes under it, so it stays (0 empty review), and 0 hint says back
+    view.scm.focus = false;
+    let act = view.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+
+    assert!(matches!(act, Act::Toast(text) if text.starts_with("0 uncommitted")));
+    assert!(view.peek.as_ref().is_some_and(|peek| peek.all));
+    assert!(!view.hints().contains("esc"), "{}", view.hints());
+
     let files = crate::features::changes::parse(DIFF);
 
     view.loading = Some(read(files));

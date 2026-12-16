@@ -147,7 +147,11 @@ fn draw_actions_list(
         let style = if highlighted { theme::pill() } else { Style::default() };
         let line = Line::from(vec![
             Span::styled(
-                format!(" {:<6}", act.key()),
+                if thread_list.mode == Mode::Manage {
+                    format!(" {:<6}", act.key())
+                } else {
+                    " ".into()
+                },
                 if highlighted {
                     style.add_modifier(Modifier::BOLD)
                 } else {
@@ -179,7 +183,12 @@ fn draw_cards_msg(frame: &mut Frame<'_>, list: Rect, thread_list: &mut ThreadLis
 
     frame.render_widget(
         Paragraph::new(Span::styled(msg, theme::muted())),
-        Rect { height: 1, ..list },
+        Rect {
+            x: list.x + 1,
+            width: list.width.saturating_sub(1),
+            height: 1,
+            ..list
+        },
     );
 }
 

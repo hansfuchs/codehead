@@ -2,7 +2,7 @@ use super::super::start_screen_tests::{dump, key, test_app};
 use super::*;
 use ratatui::crossterm::event::KeyModifiers;
 
-/// The drafts row's files button: the task's attachments with a preview; ⏎ on one: its path into
+/// The drafts row's files button: the task's attachments with a preview; enter on one: its path into
 /// the prompt, back to the task. Esc: back too.
 #[test]
 fn the_files_tab_shows_the_attachments_and_puts_a_path_into_the_prompt() {

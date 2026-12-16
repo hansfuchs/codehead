@@ -38,7 +38,10 @@ pub(super) fn claude(login: Login, model: Option<&str>, ask: &Ask) -> Result<Ans
     let out = crate::infra::process::run(command, Some(ask.prompt.as_bytes()), TIMEOUT)
         .map_err(|error| format!("claude: {error}"))?;
     if out.timed_out {
-        return Err(format!("claude: 0 answer in {} min", TIMEOUT.as_secs() / 60));
+        return Err(format!(
+            "claude: 0 answer in {} min · try again",
+            TIMEOUT.as_secs() / 60
+        ));
     }
 
     claude_answer(&String::from_utf8_lossy(&out.stdout), ask.schema.is_some())
@@ -116,7 +119,7 @@ pub(super) fn codex(login: Login, model: Option<&str>, ask: &Ask) -> Result<Stri
     let status = status?;
     if !status.success() && text.trim().is_empty() {
         return Err(if status.timed_out {
-            format!("codex: 0 answer in {} min", TIMEOUT.as_secs() / 60)
+            format!("codex: 0 answer in {} min · try again", TIMEOUT.as_secs() / 60)
         } else {
             format!("codex exited with {:?}", status.code)
         });

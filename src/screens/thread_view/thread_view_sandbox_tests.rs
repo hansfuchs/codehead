@@ -47,7 +47,7 @@ fn screen(view: &mut View) -> String {
         .join("\n")
 }
 
-/// `>sandbox` ⏎ in the prompt: its level open (1 row per agent + all), as drawn.
+/// `>sandbox` enter in the prompt: its level open (1 row per agent + all), as drawn.
 fn open_sandbox(view: &mut View) -> String {
     view.prompt.input.set_text(">sandbox");
     view.prompt.input.move_end();

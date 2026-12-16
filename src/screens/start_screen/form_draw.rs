@@ -180,7 +180,7 @@ fn draw_form_field_list_row(
         }
         F_COLOR => {
             frame.render_widget(
-                Paragraph::new(crate::features::agents::color_picker::row(form.color, on)),
+                Paragraph::new(crate::features::agents::color_picker::row(form.color)),
                 vr,
             );
         }
@@ -383,14 +383,7 @@ fn draw_form_avatar(
             theme::muted(),
         )],
         vec![],
-        vec![Span::styled(
-            "   enter: pick · r random",
-            if on || form.field == F_SET {
-                theme::muted()
-            } else {
-                Style::default().fg(theme::pal().overlay0)
-            },
-        )],
+        vec![Span::styled("   enter: pick · r random", theme::muted())],
     ];
 
     frame.render_widget(

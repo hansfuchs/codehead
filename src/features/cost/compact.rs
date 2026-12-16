@@ -100,7 +100,7 @@ impl Grid {
         let count = group.limits.len();
 
         if count == 0 {
-            spans.push(Span::styled("0 plan windows", theme::line()));
+            spans.push(Span::styled("0 plan windows", theme::muted()));
             return Line::from(spans);
         }
 

@@ -252,7 +252,7 @@ pub(super) fn draw_pick_settings(app: &mut App, frame: &mut Frame<'_>, area: Rec
 }
 
 pub(super) fn draw_thread_list(app: &mut App, frame: &mut Frame<'_>, list: Rect) {
-    let tick = (u128::from(crate::engine::now_ms()) / crate::ui::thread_card::WAVE_MS) as usize;
+    let tick = crate::domain::motion::frame(crate::engine::now_ms().into(), crate::ui::thread_card::WAVE_MS);
 
     app.thread_list.tlist.draw(frame, list, tick);
 

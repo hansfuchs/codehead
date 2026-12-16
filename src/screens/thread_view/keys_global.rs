@@ -3,7 +3,12 @@ use super::{KeyCode, KeyEvent, KeyModifiers, View};
 impl View {
     pub(super) fn open_notes_panel(&mut self) {
         self.menu = None;
-        self.notes_panel = Some(crate::features::notifications::Panel::open(Some(&self.id)));
+        self.notes_panel = crate::features::notifications::Panel::open(Some(&self.id));
+
+        if self.notes_panel.is_none() {
+            self.toast(crate::features::notifications::NONE_UNSEEN);
+        }
+
         self.stream.dirty = true;
     }
 

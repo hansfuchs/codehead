@@ -57,15 +57,16 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
     draw_filter_header(state, frame, row(0));
 
     draw_tab_rows(state, frame, row);
-    let spaced = u16::from(state.has_spaces());
+    let mut status = if state.has_repos() { 3 } else { 2 };
 
-    if spaced == 1 {
-        state.draw_space_row(frame, row(3));
+    if state.has_spaces() {
+        state.draw_space_row(frame, row(status));
+        status += 1;
     }
 
     let mut list = Rect {
-        y: area.y + 4 + spaced,
-        height: area.height.saturating_sub(4 + spaced),
+        y: area.y + status + 1,
+        height: area.height.saturating_sub(status + 1),
         ..area
     };
 
@@ -93,7 +94,7 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
     };
 
     // after the cards: the count of hidden cards sits at the row's right end, the tabs left of it
-    draw_status_row(state, frame, row(3 + spaced), count_width);
+    draw_status_row(state, frame, row(status), count_width);
 
     if let Some(line) = foot_line {
         frame.render_widget(Clear, foot);
@@ -177,7 +178,7 @@ fn draw_filter_header(state: &mut ThreadList, frame: &mut Frame, filter_row: Rec
     // switch: the list is the keys' (typing filters); manage: ctrl+f gives them to the filter
     let (focused, hint) = match state.mode {
         Mode::Switch => (state.keys == super::Keys::Held, ""),
-        Mode::Manage => (state.filtering, "ctrl+f: fuzzy search thread names"),
+        Mode::Manage => (state.filtering, "ctrl+f: filter by name"),
     };
 
     crate::ui::filter_row::draw_input(frame, filter_row, &mut state.filter, focused, hint, &count);
@@ -191,9 +192,16 @@ fn draw_tab_rows(state: &mut ThreadList, frame: &mut Frame, row: impl Fn(u16) ->
     state.repos.i = tabs.iter().position(|tab| *tab == cur).unwrap_or(0);
     let labels: Vec<String> = tabs.iter().map(RepoTab::label).collect();
 
+    // 1 repo: 0 rows (the draw clears its click areas)
+    let repos = u16::from(state.has_repos());
+    let repo_row = Rect {
+        height: repos,
+        ..row(1)
+    };
+
     state
         .repos
-        .draw(frame, row(1), "repo   ", &labels, state.focus == Focus::Repos);
+        .draw(frame, repo_row, "repo   ", &labels, state.focus == Focus::Repos);
     let all = state.views_all();
 
     state.views.i = all.iter().position(|view| *view == state.view).unwrap_or(0);
@@ -201,7 +209,7 @@ fn draw_tab_rows(state: &mut ThreadList, frame: &mut Frame, row: impl Fn(u16) ->
 
     state
         .views
-        .draw(frame, row(2), "show   ", &labels, state.focus == Focus::Views);
+        .draw(frame, row(1 + repos), "show   ", &labels, state.focus == Focus::Views);
 }
 
 fn footer_line(state: &ThreadList) -> Option<Line<'static>> {

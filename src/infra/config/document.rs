@@ -39,6 +39,7 @@ pub(super) fn document(base: &str, file: &File) -> Result<String, String> {
         ("code_editor", &file.code_editor),
         ("ports", &file.ports),
         ("previews", &file.previews),
+        ("motion", &file.motion),
         ("sandbox", &file.sandbox),
         ("network", &file.network),
         ("network_allow", &file.network_allow),
@@ -56,6 +57,7 @@ pub(super) fn document(base: &str, file: &File) -> Result<String, String> {
         ("sidebar", &file.sidebar_key),
         ("quick", &file.quick_key),
         ("command", &file.command_key),
+        ("notifications", &file.notifications_key),
     ]
     .into_iter()
     .filter_map(|(key, value)| value.clone().map(|value| (key.to_string(), value)))

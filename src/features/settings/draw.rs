@@ -71,8 +71,8 @@ impl Settings {
         }
     }
 
-    /// The top line: the search (its key while closed), right of it the changed settings and
-    /// the file of the open form.
+    /// The top line: the search (its key while closed), right of it the settings off
+    /// their default and the file of the open form.
     fn draw_top(&self, frame: &mut Frame, row: Rect) {
         let right = self.top_right(usize::from(row.width).saturating_sub(40));
         let taken = right.as_ref().map_or(0, |line| line.width() as u16 + GAP);
@@ -105,7 +105,7 @@ impl Settings {
         let changed = form.changed();
 
         let count = Span::styled(
-            format!("{changed} changed"),
+            format!("{changed} not default"),
             if changed > 0 { theme::accent() } else { theme::muted() },
         );
         let path = Span::styled(format!(" · {}", form.path.display()), theme::muted());

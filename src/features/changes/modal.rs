@@ -108,7 +108,7 @@ fn modal_key_guard(view: &mut View, key: KeyEvent, send: bool) -> Option<Act> {
     {
         let dirty = text.edited();
         if !crate::ui::textarea::esc_drops(&mut view.modal_state.esc_at, dirty) {
-            return Some(Act::Toast("esc again: drop the comment · ctrl+⏎: save it".into()));
+            return Some(Act::Toast("esc again: drop the comment · ctrl+enter: save it".into()));
         }
 
         view.modal_state.modal = None;

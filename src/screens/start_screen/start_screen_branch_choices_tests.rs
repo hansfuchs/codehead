@@ -1,5 +1,5 @@
 use super::*;
-use crate::screens::start_screen::task_start::START_KEY;
+use crate::ui::keys::SEND_KEY;
 
 #[test]
 fn where_row_branch_new_branch_worktree() {
@@ -454,7 +454,7 @@ fn where_dropdown_orders_filters_picks_and_closes_verify_clicks(dir: &std::path:
 #[test]
 fn notes_field_has_a_blank_row_below() {
     let mut app = test_app();
-    let height = 30;
+    let height = 34;
     let out = dump(&mut app, 100, height);
     let lines: Vec<&str> = out.lines().collect();
     let notes = lines
@@ -464,7 +464,7 @@ fn notes_field_has_a_blank_row_below() {
 
     // notes label, blank row, the start row
     assert!(lines[notes + 1].trim().is_empty(), "{out}");
-    assert!(lines[notes + 2].contains(&format!("{START_KEY} start")), "{out}");
+    assert!(lines[notes + 2].contains(&format!("{SEND_KEY} start")), "{out}");
 }
 
 #[test]

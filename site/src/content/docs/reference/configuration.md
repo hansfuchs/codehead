@@ -27,6 +27,8 @@ handoff = ""                          # $CODEHEAD_HANDOFF
 workers = ""                          # $CODEHEAD_WORKERS
 endpoints = ""                        # $CODEHEAD_ENDPOINTS: name=url, … (OpenAI-compatible servers)
 editor = "auto"                      # $CODEHEAD_EDITOR
+code_editor = "auto"                 # $CODEHEAD_CODE_EDITOR
+motion = "on"                        # $CODEHEAD_MOTION
 sandbox = "os"                       # $CODEHEAD_SANDBOX
 network = "on"                       # $CODEHEAD_NETWORK
 
@@ -34,6 +36,7 @@ network = "on"                       # $CODEHEAD_NETWORK
 sidebar = "alt+t"                     # $CODEHEAD_SIDEBAR_KEY
 quick   = "alt+m"                     # $CODEHEAD_QUICK_KEY
 command = ">"                         # $CODEHEAD_COMMAND_KEY
+notifications = "ctrl+n"              # config file only
 
 [colors]
 scheme = "ember"                      # $CODEHEAD_SCHEME
@@ -54,10 +57,10 @@ output = 10.0
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `notes` | `notes/` of the app dir | notes root |
+| `notes` | `~/.local/share/codehead/notes` (a build from a checkout: its `notes/`) | notes root |
 | `home` | unset | Home repo: a git repo with `AGENTS.md` (notes, other repos). Every agent gets its path in the system prompt and `$CODEHEAD_HOME_REPO`, so each harness reads the same rules |
 | `repo` | unset | The repo the new tab's where rows start on, as if picked in the repo picker (a new branch + worktree first). Unset, or a dir in the repo codehead starts in: that repo, its current branch first. `-b` ignores it |
-| `styles` | `output-styles/` of the app dir | output styles folder |
+| `styles` | `~/.local/share/codehead/output-styles` (a build from a checkout: its `output-styles/`) | output styles folder |
 | `prefix` | `task` | branch prefix for new branches |
 | `models` | `fable,opus,sonnet,haiku` | Claude models in the agent form |
 | `messages` | `bubbles` | Thread view messages: `bubbles` (boxes, your messages on the right) or `lines` (name badge, a bar in the agent's color) |
@@ -77,16 +80,22 @@ output = 10.0
 | `ports` | `auto` | Dev servers: `auto` (portless when it is on PATH), `portless`, or `block` (only the `$CODEHEAD_PORT` block). With portless, agents run `portless run <command>` and each worktree gets `https://<branch tail>.<app>.localhost`. A dev server of a sandboxed agent must listen on the thread's ports (`$PORT`, `$CODEHEAD_PORT` to +9): codehead forwards those from your `127.0.0.1` into the sandbox |
 | `previews` | `auto` | Files view: images and a pdf's page 1 drawn as images. `auto`: the protocol from the terminal's `TERM` / `TERM_PROGRAM` (Ghostty, kitty: kitty; Rio, iTerm2, WezTerm: iterm2; foot, mlterm, contour: sixel; 0 in tmux, zellij, screen). `kitty`, `iterm2`, `sixel`: that protocol. `off`: text previews only. pdf: `pdftoppm` (poppler), else `sips` (macOS). Applies at once |
 | `editor` | `auto` | The IDE of `e` (changes, files view) and menu → IDE on the worktree: `auto` (VS Code, VSCodium, Cursor, Zed, JetBrains: the 1st found), a command (`code`, `cursor`, `zed`, `idea` …), a path, or `terminal` ($VISUAL / $EDITOR full screen in codehead's terminal, at the line). Trust codehead's worktrees dir once in the IDE: every worktree under it is trusted |
+| `code_editor` | `auto` | The editor of the code tab: `auto` (Flow, Neovim, Helix: the 1st found), `flow`, `nvim`, `hx`, a command line, or `off`. With an editor and 1+ threads, `codehead` opens on the code tab; else on the new-thread form |
+| `motion` | `on` | Animations (avatars, waves, spinners, morphs): `on` or `off` (every figure stands still). Applies at once |
 | `sandbox` | `os` | The agents' sandbox: `os` (every harness process in bubblewrap on Linux, Seatbelt on macOS; see [Agents → Sandbox](/docs/concepts/agents/#sandbox)) or `off` (0 sandbox; every agent card shows `⚠ unsandboxed`). Applies to the next session |
 | `network` | `on` | Sandboxed agents' network, always through codehead's proxy: `on` (every public host; localhost and private addresses only when `network_allow` names them) or `allow` (only the hosts of `network_allow` and the harnesses' own APIs). Linux: the sandbox has 0 other network |
 | `network_allow` | none | Hosts of `network = "allow"`, and the local hosts `network = "on"` may reach, space or comma separated: `crates.io` (that host), `*.npmjs.org` (its sub hosts), `.github.com` (both) |
 | `sandbox_access` | `read` | What sandboxed agents get outside their thread's checkouts: `read` (read everywhere, write only the checkouts, temp, caches and the harness's state), `private` (other repos and other threads' worktrees hidden too) or `open` (read + write everywhere). Secrets stay hidden in all 3. A repo's or a thread's own access (the access panel) goes on top |
 | `sandbox_write` | none | More paths sandboxed agents write in, space separated (this device) |
+| `sandbox_read` | none | Paths a sandboxed agent reads but never writes, space separated (this device) |
+| `setup_read` | none | Paths the setup script of a worktree reads in its sandbox. `.env`: relative to the main checkout. Every other path: blocked |
+| `container_image` | `mcr.microsoft.com/devcontainers/base:ubuntu` | Image of the sandbox container for a repo with 0 `.devcontainer/` |
 | `sandbox_deny` | none | More paths 0 sandboxed agent reads, space separated (this device) |
 | `[keys] sidebar` | `alt+t` | the threads take the keys, again: back. `F7`-`F12`, `ctrl+<letter>`, `alt+<letter>`; it works in the code tab's editor too, so pick a key the editor does not need. A key codehead binds to something else is refused, also from the environment |
 | `[keys] quick` | `alt+m` | the quick commands, the same rules |
 | `[keys] command` | `>` | the char that opens the command dropdown in a prompt: 1 symbol |
-| `[colors] scheme` | `ember` | color preset: `ember` (dark brown, burnt orange accent), `lavender` (violet grays, pastel lavender accent), `coral` (cool grays, coral accent) or `amber` (warm paper, amber accent) |
+| `[keys] notifications` | `ctrl+n` | the notifications list (outside the code tab's editor), the same rules as `sidebar` |
+| `[colors] scheme` | `ember`; a terminal with a light background: `paper` | color preset: `ember` (dark brown, burnt orange accent), `lavender` (violet grays, pastel lavender accent), `coral` (cool grays, coral accent), `amber` (warm paper, amber accent) or `paper` (light background) |
 | `[colors] <name>` | the scheme's | `#RRGGBB` for 1 slot (base16 / catppuccin model): `base`, `surface0`-`surface2`, `overlay0`, `subtext0`, `text`, `accent`, `on_accent`, `red`, `peach`, `yellow`, `green`, `teal`, `sky`, `mauve`. Old names still work: `panel` → `surface0`, `hover` → `surface1`, `muted` → `subtext0`, `line` → `overlay0`, `ok` → `green`, `danger` → `red`, `warn` → `yellow` |
 | `[aliases]` | none | short names for directories, see [aliases](/docs/dx/notes/#path-aliases) |
 | `[prices."<model>"]` | none | $ per 1M tokens of a model: `input`, `output` (required), `cached`, `cache_write` (default: `input`). Prices the turns of harnesses that report 0 $: Codex always, ACP agents unless their `usage_update` carries a USD cost. The model name as the harness reports it; `provider/model` also finds `model`. 0 entry: the turn costs 0 $. codehead ships 0 prices. Read when an agent's session starts; the settings tab leaves the table as it is |

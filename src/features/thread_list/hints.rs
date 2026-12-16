@@ -23,23 +23,32 @@ fn hints_thread_list(state: &ThreadList) -> Vec<(&'static str, &'static str)> {
     }
 
     if state.job_state.actions.is_some() {
-        return vec![
-            ("↑↓", "move"),
-            ("enter", "run"),
-            ("letter", "its action"),
-            ("esc", "close"),
-        ];
+        let mut hints = vec![("↑↓", "move"), ("enter", "run"), ("esc", "close")];
+
+        // the sidebar's list: letters filter there, its menu teaches none
+        if state.mode == Mode::Manage {
+            hints.insert(2, ("letter", "its action"));
+        }
+
+        return hints;
     }
 
     match (state.mode, state.focus) {
-        (Mode::Switch, Focus::List) => vec![
-            ("type", "filter"),
-            ("←→", "repo"),
-            ("↑↓", "move"),
-            ("space", "select"),
-            ("enter", "open"),
-            ("ctrl+.", "actions"),
-        ],
+        (Mode::Switch, Focus::List) => {
+            let mut hints = vec![
+                ("type", "filter"),
+                ("↑↓", "move"),
+                ("space", "select"),
+                ("enter", "open"),
+                ("ctrl+.", "actions"),
+            ];
+
+            if state.has_repos() {
+                hints.insert(1, ("←→", "repo"));
+            }
+
+            hints
+        }
         (Mode::Manage, Focus::List) => vec![
             ("space", "select"),
             ("a", "archive"),
@@ -59,7 +68,7 @@ fn header_hints(state: &ThreadList, focus: Focus) -> Vec<(&'static str, &'static
         Focus::Repos => vec![("←→", "repo"), ("↓", "show"), ("↑", "tabs")],
         Focus::Views => vec![
             ("←→", "view"),
-            ("↑", "repos"),
+            ("↑", if state.has_repos() { "repos" } else { "tabs" }),
             (
                 "↓",
                 match state.below_views() {

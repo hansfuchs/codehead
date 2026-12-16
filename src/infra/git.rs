@@ -121,9 +121,11 @@ pub(crate) fn agent_guard_args() -> Vec<String> {
 
 /// git config every git of codehead's processes gets (`guard_process`): 0 fsmonitor program,
 /// 0 look into submodules or nested repos (their config is the agent's), 0 `ext::` transport.
-const PROCESS_GUARDS: [(&str, &str); 4] = [
+const PROCESS_GUARDS: [(&str, &str); 5] = [
     ("core.fsmonitor", "false"),
     ("diff.ignoreSubmodules", "dirty"),
+    // `GIT_GRAFT_FILE` below: git prints advice on it, in red in a hosted editor
+    ("advice.graftFileDeprecated", "false"),
     ("submodule.recurse", "false"),
     ("protocol.ext.allow", "never"),
 ];

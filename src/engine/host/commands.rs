@@ -97,7 +97,7 @@ fn command_prompt(request: &Value, host: &mut Host) -> Result<Value, String> {
         to = thread
             .lead()
             .map(|lead| vec![lead.to_string()])
-            .ok_or("thread has 0 agents")?;
+            .ok_or("the thread has 0 agents · @name in the prompt brings one in")?;
     }
 
     host.log(

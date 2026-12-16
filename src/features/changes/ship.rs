@@ -94,7 +94,7 @@ fn existing_pull_request_rows(
     }
 }
 
-/// The commit steps: codehead's checks + message; the owner commits (ctrl+⏎ in the commit box).
+/// The commit steps: codehead's checks + message; the owner commits (ctrl+enter in the commit box).
 fn commit_rows(row: impl Fn(Ship, String, String, bool) -> ShipRow, changes: &super::Changes, rows: &mut Vec<ShipRow>) {
     let files = changes.files.len();
 

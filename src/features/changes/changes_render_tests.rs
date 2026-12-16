@@ -12,7 +12,7 @@ fn boxes_unified_and_side_by_side_by_width() {
         .unwrap();
 
     assert!(
-        rows[head_row].trim_end().ends_with("logic · +2 −1") && summary(&view).contains("4 files"),
+        rows[head_row].trim_end().ends_with("+2 −1") && summary(&view).contains("4 files"),
         "{rows:#?}"
     );
     assert!(rows.iter().any(|line| line.contains("⋯ fn run() {")), "{rows:#?}");

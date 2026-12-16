@@ -1,5 +1,5 @@
 //! The new task's files tab: its attachments (pasted images, long pastes, dropped files) with
-//! their previews, the files tab of a thread before the thread exists. ⏎: the path into the
+//! their previews, the files tab of a thread before the thread exists. enter: the path into the
 //! prompt; esc: back to the task.
 
 use super::{App, Field, Frame, KeyCode, KeyEvent, MouseEvent, Position, Rect, Screen};

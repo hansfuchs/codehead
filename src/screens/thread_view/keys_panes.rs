@@ -1,4 +1,4 @@
-use super::{KeyCode, KeyEvent, KeyModifiers, Pane, View};
+use super::{KeyCode, KeyEvent, KeyModifiers, Pane, SPLIT_MIN, View};
 
 impl View {
     /// alt+1-5 / F1-F5: the tab, from every region (a dialog or filter of the threads keeps them).
@@ -79,11 +79,18 @@ impl View {
     pub(super) fn toggle_split(&mut self) {
         self.layout.split = !self.layout.split;
         self.stream.dirty = true;
-        self.toast(if self.layout.split {
-            "changes: the chat on the right (≥ 160 columns)"
+
+        let columns = self.layout.columns;
+
+        if self.layout.split && columns < SPLIT_MIN {
+            self.toast(format!(
+                "the chat on the right needs {SPLIT_MIN} columns, here: {columns}"
+            ));
+        } else if self.layout.split {
+            self.toast("changes: the chat on the right");
         } else {
-            "changes: full width"
-        });
+            self.toast("changes: full width");
+        }
     }
 }
 

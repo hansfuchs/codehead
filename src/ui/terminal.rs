@@ -16,6 +16,8 @@ impl Tty {
 
         // the terminal's palette (agent border colors), before crossterm reads the tty
         crate::ui::theme::query_palette();
+
+        crate::infra::config::repaint();
         execute!(
             out,
             EnterAlternateScreen,

@@ -102,7 +102,7 @@ fn list_key(view: &mut View, key: KeyEvent, armed: Option<std::time::Instant>, p
         KeyCode::Char('b') => view.text_preview.scroll = view.text_preview.scroll.saturating_sub(page),
         // e: the file in the IDE, as on every screen
         KeyCode::Char('e') => return view.cur().map_or(Act::None, |entry| Act::Open(entry.path.clone())),
-        // ⏎: the path into the prompt (a reference for the next message); y: the path copied
+        // enter: the path into the prompt (a reference for the next message); y: the path copied
         KeyCode::Enter => return view.cur().map_or(Act::None, |entry| Act::Prompt(entry.path.clone())),
         KeyCode::Char('y') => return view.cur().map_or(Act::None, |entry| view.copy_path(entry)),
         KeyCode::Char('r') => view.refresh(true),
@@ -114,7 +114,7 @@ fn list_key(view: &mut View, key: KeyEvent, armed: Option<std::time::Instant>, p
 
             if armed.is_none() {
                 view.share_task.share_armed = Some(std::time::Instant::now());
-                return Act::Toast("S again: share (commit + push the thread's home repo files)".into());
+                return Act::Toast("S again: commit + push the thread's home repo files".into());
             }
 
             let paths: Vec<PathBuf> = view.files.iter().map(|entry| entry.path.clone()).collect();

@@ -124,6 +124,12 @@ impl Runtime {
         let mut view = View::new(id, cwd, title, tx);
 
         crate::engine::trace("view new");
+
+        // before `prepare_view` marks the thread read
+        if crate::ui::thread_card::unread(id) || crate::domain::threads::needs_chat(&thread) {
+            view.panes.pane = super::Pane::Chat;
+        }
+
         prepare_view(&mut view, id, note);
 
         Ok(Self {

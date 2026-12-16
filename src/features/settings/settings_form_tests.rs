@@ -110,3 +110,31 @@ fn a_section_holds_its_settings_only() {
 
     let _ = std::fs::remove_dir_all(directory);
 }
+
+/// Each section opens on its own first setting: a new setting moves the starts below it.
+#[test]
+fn a_section_starts_at_its_first_setting() {
+    let firsts: Vec<(&str, &str)> = crate::features::settings::schema::SECTIONS
+        .iter()
+        .map(|section| {
+            (
+                section.title,
+                crate::features::settings::schema::SPECS[section.start].key,
+            )
+        })
+        .collect();
+
+    assert_eq!(
+        firsts,
+        [
+            ("paths", "notes"),
+            ("new threads", "repo"),
+            ("thread view", "messages"),
+            ("side jobs", "classify"),
+            ("sandbox", "sandbox"),
+            ("sandbox paths", "sandbox_write"),
+            ("keys", "keys.sidebar"),
+            ("colors", "colors.scheme"),
+        ]
+    );
+}

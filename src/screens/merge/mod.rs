@@ -353,7 +353,7 @@ impl MergeBtn {
         }
     }
 
-    /// The button's text, its color.
+    /// The button's text, its color: green only when it merges now (blocked: dim, still usable).
     fn label(&self, pr: &Pr) -> (String, Color) {
         let pal = theme::pal();
 
@@ -366,8 +366,8 @@ impl MergeBtn {
         match self {
             MergeBtn::Now if pr.queue => (" add to merge queue ".into(), pal.success()),
             MergeBtn::Now => (format!(" merge {method}"), pal.success()),
-            MergeBtn::WhenReady if pr.queue => (" queue when ready ".into(), pal.success()),
-            MergeBtn::WhenReady => (format!(" merge when ready {method}"), pal.success()),
+            MergeBtn::WhenReady if pr.queue => (" queue when ready ".into(), pal.subtext0),
+            MergeBtn::WhenReady => (format!(" merge when ready {method}"), pal.subtext0),
             MergeBtn::CancelAuto => (" cancel auto-merge ".into(), pal.attention()),
             MergeBtn::Dequeue => (" leave merge queue ".into(), pal.attention()),
             MergeBtn::Off(_) if pr.state == State::Draft => (" merge when ready ".into(), pal.overlay0),

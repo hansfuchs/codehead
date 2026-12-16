@@ -533,7 +533,7 @@ fn render_agent_row(bar: &mut ChatSearch, frame: &mut Frame, area: Rect) {
 
     let keys = match (bar.focus, bar.on_agents) {
         (false, _) => "",
-        (true, false) => "↑: older · ⇧⏎: newer · ↓: agents",
+        (true, false) => "↑: older · shift+enter: newer · ↓: agents",
         (true, true) => "←→: agent · ↑: query",
     };
 

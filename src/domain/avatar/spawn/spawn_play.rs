@@ -31,8 +31,12 @@ impl Spawn {
         // the next free one (all taken: any)
         find_unused_animation(taken, count, &mut anim);
 
-        // tests read the screens: a spawn over them would hide the cards
-        let start = if cfg!(test) { now() - 1000.0 } else { now() };
+        // tests read the screens: a spawn over them would hide the cards. Motion off: over too
+        let start = if cfg!(test) || !crate::domain::motion::on() {
+            now() - 1000.0
+        } else {
+            now()
+        };
 
         Spawn { anim, start }
     }

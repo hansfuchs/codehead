@@ -170,6 +170,12 @@ fn append_branches(overview: &mut OverviewRows<'_>) {
             .extend(stacked_branches(base, head, overview.width, branch));
     }
 
+    // 0 id: GitHub was not read, its counts are 0 facts
+    if overview.pr.id.is_empty() {
+        overview.rows.push(Row::new(Line::styled("not read", theme::muted())));
+        return;
+    }
+
     // the size, on its own row
     overview.rows.push(Row::new(Line::from(vec![
         Span::styled(

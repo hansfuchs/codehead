@@ -218,7 +218,7 @@ fn the_status_row_stays_out_of_the_scroll() {
     let lines: Vec<&str> = text.lines().collect();
 
     assert!(
-        lines[3].contains("status") && lines[3].contains("open 30") && lines[3].contains('↓'),
+        lines[2].contains("status") && lines[2].contains("open 30") && lines[2].contains('↓'),
         "{text}"
     );
     assert!(!text.contains("t00"), "{text}");
@@ -435,9 +435,9 @@ fn cards_at_the_list_edges_show_in_part() {
     let lines: Vec<&str> = text.lines().collect();
 
     // 1 empty row inside the list's top and bottom
-    assert!(lines[4].trim().is_empty() && lines[30].trim().is_empty(), "{text}");
+    assert!(lines[3].trim().is_empty() && lines[30].trim().is_empty(), "{text}");
 
-    let list_rows = &lines[5..30];
+    let list_rows = &lines[4..30];
 
     let blank = |line: &&str| line.trim().is_empty();
 
@@ -449,7 +449,7 @@ fn cards_at_the_list_edges_show_in_part() {
         list.hit_regions
             .rows
             .iter()
-            .all(|(rect, _)| rect.y >= 5 && rect.bottom() <= 30)
+            .all(|(rect, _)| rect.y >= 4 && rect.bottom() <= 30)
     );
 }
 
@@ -528,4 +528,43 @@ fn a_right_click_on_a_card_opens_its_actions() {
     list.mouse(right_click(79, 29));
 
     assert!(list.job_state.actions.is_none());
+}
+
+/// 1 repo: 0 repo row, ↑ from the row `show` leaves the list; 2 repos: the row is back.
+#[test]
+fn the_repo_row_shows_from_the_2nd_repo() {
+    let mut list = ThreadList::new(
+        Mode::Manage,
+        None,
+        None,
+        vec![card("one", |card| card.repo = Some("/r/one".into()))],
+    );
+
+    list.focus = Focus::Views;
+
+    assert!(!screen(&mut list, 80, 20).contains("repo "));
+    assert!(matches!(list.key(key_event(KeyCode::Up)), Out::Up));
+
+    list.cards.push(card("two", |card| card.repo = Some("/r/two".into())));
+
+    assert!(screen(&mut list, 80, 20).contains("repo "));
+
+    list.key(key_event(KeyCode::Up));
+
+    assert_eq!(list.focus, Focus::Repos);
+}
+
+#[test]
+fn only_a_filter_with_0_matches_goes_when_the_keys_leave() {
+    let mut list = ThreadList::new(Mode::Switch, None, None, vec![card("one", |_| {})]);
+
+    list.filter.set_text("on");
+    list.drop_empty_filter();
+
+    assert_eq!(list.filter.text(), "on");
+
+    list.filter.set_text("nothing like it");
+    list.drop_empty_filter();
+
+    assert_eq!(list.filter.text(), "");
 }

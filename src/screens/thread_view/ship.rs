@@ -100,7 +100,7 @@ impl View {
                 self.switch_pane(Pane::Changes);
                 self.panes.changes.ship_message(&message);
                 self.toast(format!(
-                    "commit: checks passed · {} (+{} −{} lines, tests aside){} · message drafted · ctrl+⏎ commits",
+                    "commit: checks passed · {} (+{} −{} lines, tests aside){} · message drafted · ctrl+enter commits",
                     staged_note(others),
                     lines.added,
                     lines.removed,

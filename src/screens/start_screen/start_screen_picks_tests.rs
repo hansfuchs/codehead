@@ -1,10 +1,30 @@
 use super::*;
 
+fn agent(name: &str) -> crate::domain::agents::Agent {
+    crate::domain::agents::Agent {
+        name: name.into(),
+        harness: "claude".into(),
+        ..Default::default()
+    }
+}
+
+/// 1 agent on the machine: nothing to choose, a new form has it picked.
+#[test]
+fn the_only_agent_is_picked() {
+    let mut app = test_app();
+
+    app.agent_list.agents = vec![agent("amon")];
+    app.clear_task();
+
+    assert_eq!(app.compose.picks, ["amon"]);
+}
+
 /// 0 default agent: a new thread's form picks 0 agents, and its start asks for 1.
 #[test]
 fn a_new_thread_picks_0_agents_and_its_start_asks_for_an_agent() {
     let mut app = test_app();
 
+    app.agent_list.agents = vec![agent("amon"), agent("nova")];
     app.clear_task();
     app.compose.screen = Screen::Compose;
     app.compose.field = Field::Prompt;

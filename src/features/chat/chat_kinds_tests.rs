@@ -95,6 +95,43 @@ fn a_verdict_reads_the_counts_of_the_output() {
     assert_eq!(verdict(&bash("cargo test")), (Verdict::Pending, "runs".into()));
 }
 
+/// A turn that ends before its check does (esc, a crash): the row says so, 0 `runs` for good.
+#[test]
+fn a_check_cut_off_by_the_turns_end_reads_interrupted() {
+    let mut thread = Thread::default();
+
+    thread.push(&event_of(Some("ada"), Kind::TurnStart));
+    thread.push(&event_of(
+        Some("ada"),
+        Kind::Tool {
+            id: "1".into(),
+            name: "Bash".into(),
+            input: json!({"command": "cargo test"}),
+        },
+    ));
+
+    assert!(dump(&thread, Look::Lines).contains("cargo test: runs"));
+
+    thread.push(&event_of(
+        Some("ada"),
+        Kind::TurnEnd {
+            cost: 0.0,
+            input: 0,
+            output: 0,
+            cache_read: 0,
+            cache_write: 0,
+            ctx: 0,
+            window: 0,
+            ms: 0,
+            error: None,
+        },
+    ));
+
+    let dump = dump(&thread, Look::Lines);
+
+    assert!(dump.contains("cargo test: interrupted"), "{dump}");
+}
+
 #[test]
 fn a_run_splits_where_the_kind_of_work_changes() {
     let mut thread = Thread::default();

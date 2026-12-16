@@ -1,5 +1,5 @@
 //! codehead's palette: the base16 / catppuccin slot model (surfaces, overlay, text ramp, 1
-//! accent, 7 hues) as a preset (ember, lavender, coral, amber) + overrides, with roles over the
+//! accent, 7 hues) as a preset (ember, lavender, coral, amber, paper) + overrides, with roles over the
 //! hues, pills, panels, 0 cursor glyph. Every cell has a solid bg: `base` (`backdrop`, the last
 //! step of a frame), `section` for the parts next to the main one (a sidebar, a bar).
 

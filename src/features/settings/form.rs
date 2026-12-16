@@ -162,7 +162,11 @@ impl Form {
         let spec = &self.specs[i];
 
         if let Some(name) = spec.key.strip_prefix("colors.").filter(|color| *color != "scheme") {
-            let scheme = self.saved.scheme.clone().unwrap_or_else(|| theme::PRESETS[0].0.into());
+            let scheme = self
+                .saved
+                .scheme
+                .clone()
+                .unwrap_or_else(|| theme::default_preset().into());
             let palette = theme::Palette::preset(&scheme).unwrap_or(theme::PRESETS[0].1);
 
             return palette

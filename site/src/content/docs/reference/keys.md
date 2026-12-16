@@ -5,7 +5,7 @@ description: The keys of each screen.
 
 <!-- DRAFT 2026-11-28: copy by an agent, the owner rewrites it before a deploy -->
 
-`codehead --help` prints the full list. ⌘ keys need a terminal with the kitty keyboard protocol.
+`codehead help all` prints the full list, `codehead help <command>` 1 command. ⌘ keys need a terminal with the kitty keyboard protocol.
 `alt+t`, `alt+m` and `>` are the defaults of the settings `[keys] sidebar`, `quick` and `command`
 (a key codehead binds to something else is refused). `ctrl+p` and `ctrl+i`, the older keys, still
 work outside the editor while the setting is not set. A key set to the other's default swaps the
@@ -31,7 +31,7 @@ Rules on every screen:
 | `alt+t` | the threads sidebar takes the keys, the cursor on this thread; `alt+t` or `esc` there: the keys go back where they were (the editor, the prompt, the view). `↑↓` a thread, `enter` opens it, `ctrl+f` filters. A window with 0 room for the sidebar says so and moves nothing |
 | `alt+m` | the quick commands: each with its letter (`n` new thread, `h` home, `,` settings, `u` notifications, `b` hide / show the sidebar; in a thread: `e` IDE, `i` interrupt, `y` yazi, `a` agents box), then the keys of the part of the screen that has the keys now. `↑↓` `enter` or a letter runs, `esc` / `alt+m` closes |
 | `alt+1` / `F1` | the code tab, the keys in its editor. In the editor: the keys to the prompt (start screen: the tabs row) |
-| `ctrl+n` | notifications, from everywhere: questions, blocked agents, flow gates, errors, usage limits, PR conflicts / failed checks / comments, `@owner` mentions, context ≥ 90 %, threads done, `system` (a missing tool: `enter` copies the command that fixes it) (`↑↓` move, `enter` jump to the event, `x` mark seen, `esc` close). The header shows the counts; a note goes once its event was on screen for 1 s |
+| `ctrl+n` (setting `[keys] notifications`) | notifications, from everywhere: questions, blocked agents, flow gates, errors, usage limits, PR conflicts / failed checks / comments, `@owner` mentions, context ≥ 90 %, threads done, `system` (a missing tool: `enter` copies the command that fixes it) (`↑↓` move, `enter` jump to the event, `x` mark seen, `esc` close). The header shows the counts; a note goes once its event was on screen for 1 s |
 | `tab` / `shift+tab` | the next / previous region: the focus key. Start screen: the tabs row ↔ the tab's content (settings: its sub-tabs too; the merge tab: the list → the open PR → its prompt). Thread view: the prompt → the view → the source control panel → the repo tabs → an open question → the agents box. The menu: its tab bar → tab groups → list. A dropdown of the prompt and shell mode keep `tab` (it completes). `↑` `↓` walk the fields |
 | `ctrl+.` | the context menu: the actions of the thing in focus (a line, a comment, a file, a commit, a PR stop, an agent, a card, the prompt), each with its letter (the letter runs the row; the actions with 0 key of their own live only here); beside / above / below the thing, never over it (the panel's: right of the panel). `↑↓` `enter`, `1`-`9`, a row's key; an outward row: `enter enter`. `shift+F10` and the menu key: the same, in any terminal (`ctrl+.` needs the kitty keyboard protocol) |
 | `F1`-`F4`, `alt+1`-`alt+4` | start screen: the tabs code, new, merge, settings (macOS: Option as Meta) |
@@ -183,7 +183,7 @@ The commits section at the bottom of the panel: "all changes" (a branch: its cha
 step), then the branch's commits, unpushed first (`●`, not on
 the branch of the same name: `@{u}` when it has that name, else `origin/<branch>`), then pushed (`○`), newest first, the 50 newest at
 most. `enter` / click on a commit: its files in the review (`◆`), read only: moving, folding, the
-filter, `w`; 0 IDE (the worktree file may differ), comment, reviewed mark or git step; `esc` brings the changes back.
+filter, `w`; 0 IDE (the worktree file may differ), comment, reviewed mark or git step; `esc` brings the uncommitted changes back (a clean checkout: all changes stay open).
 The shown commit lists its files under it in the panel (`A` `M` `D` `R`; the review's file in
 accent): `enter` / click / `→` on one puts the review on its box (`enter`: the keys go there); the
 files hide again when the commit is no longer shown (`esc` in the review, another commit, `←` on
@@ -213,14 +213,14 @@ The old HEAD stays at `refs/codehead/uncommit/<thread>` (with a reflog: older un
 | `ctrl+.` → `w` | side by side / unified |
 | `r` | read git again (it also does every 4 s) |
 | `ctrl+.` → classify again | the classifier again (setting `classify`) |
-| `c` | comment on the selected lines (else the line under the cursor): a modal shows the lines per file (`alt+↑` `↓`, the wheel: scroll them), `⌘/ctrl+⏎` adds it to the batch, `esc` closes (typed text: `esc` again within 2 s) |
+| `c` | comment on the selected lines (else the line under the cursor): a modal shows the lines per file (`alt+↑` `↓`, the wheel: scroll them), `ctrl+enter` adds it to the batch, `esc` closes (typed text: `esc` again within 2 s) |
 | `enter`, click on a comment | a folded comment: unfold; else edit it in the modal (0 text: deleted) |
 | `d d` | delete the comment / reply (or dismiss the finding) under the cursor |
 | `space` on a comment | pick it: the next prompt takes it along (once) |
 | `v` on a comment | resolved (it leaves the file view) |
 | `ctrl+.` → `C` | the comment (`ctrl+.` → every comment: all): 1 row (`+n lines`) / its whole text |
 | `ctrl+enter` (`⌘enter`, `alt+enter`) | send the open comments not sent yet as 1 message to the lead (`id [severity] file:line by author`: text each); they stay open until resolved |
-| `m` | the commit message (panel): `ctrl+g` drafts it from the staged diff (setting `rank` model), `⌘/ctrl+⏎` commits (the keys go back to the review: panel `ctrl+.` → `p` `p` pushes), `esc` leaves it |
+| `m` | the commit message (panel): `ctrl+g` drafts it from the staged diff (setting `rank` model), `ctrl+enter` commits (the keys go back to the review: panel `ctrl+.` → `p` `p` pushes), `esc` leaves it |
 | `tab` → the repo tabs, `↑` on the 1st row | the repo tabs (several checkouts): `←→` a checkout |
 | `ctrl+.` → `t` | the chat above the prompt: fold / open |
 | panel `ctrl+.` → **ship** | the ship steps valid now, each with its state and its letter (`p` push, `t` push up to the picked commit, `b` fetch + rebase, `o` / `O` the agents open the PR / a draft, `g` push + `gh pr create`, `u` update the PR, `i` its description, `M` merge, `l` the CI log, `f` the whole ship; outward: the letter twice), right of the panel; `↑↓` `j` `k`, `enter` runs, an outward step asks first (`enter enter`), `esc` closes. Steps: push (`git push -u origin HEAD`, `n ahead`) · push up to the newest picked commit (its older unpushed commits go along; a question lists them first) · fetch + rebase on the base (`origin/<default>`, `n behind`) · push + open the pull request (`gh pr create --fill`) · merge the PR when its checks pass (`gh pr merge --squash --auto`, `✓ ✗ ●`) · CI failed: the latest failed run's log (last 150 lines) to the agents of your last message. A rebase stopped on conflicts: only its steps: the agents resolve · continue · abort |
@@ -344,7 +344,7 @@ filters the PRs of the last read (the list reads no older PRs for it).
 
 ## Merge view
 
-The thread's pull requests (`alt+3`), or a pull request of the start screen's merge tab (`F3`).
+The thread's pull requests (`alt+4`), or a pull request of the start screen's merge tab (`F3`).
 The top row: the state of the last read. Then the stops: title, labels, the merge box (status,
 update, merge), checks, and the views row with 3 views: **comments**
 (the default), **description**, **changes** (the PR's diff: the changes view, read only, the

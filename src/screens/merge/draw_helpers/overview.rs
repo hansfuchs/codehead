@@ -46,11 +46,11 @@ pub(super) fn draw_inline_input(merge: &mut Merge, frame: &mut Frame<'_>, focuse
     {
         let label = match edit {
             Edit::Title => " title · enter: save · esc: drop ",
-            Edit::Body => " description · ctrl+⏎: save · esc: drop ",
-            Edit::Comment => " new comment · ctrl+⏎: post · esc: drop ",
-            Edit::RequestChanges => " request changes · ctrl+⏎: post · esc: drop ",
-            Edit::Reply(..) => " reply · ctrl+⏎: post · esc: drop ",
-            Edit::Change(..) => " edit comment · ctrl+⏎: save · esc: drop ",
+            Edit::Body => " description · ctrl+enter: save · esc: drop ",
+            Edit::Comment => " new comment · ctrl+enter: post · esc: drop ",
+            Edit::RequestChanges => " request changes · ctrl+enter: post · esc: drop ",
+            Edit::Reply(..) => " reply · ctrl+enter: post · esc: drop ",
+            Edit::Change(..) => " edit comment · ctrl+enter: save · esc: drop ",
         };
 
         let inside = super::super::views::input_box(frame, area, label, theme::accent());

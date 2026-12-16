@@ -66,8 +66,7 @@ fn key_gate(view: &mut View, key: KeyEvent, ctrl: bool) -> Option<Act> {
 
     if let Some(peek) = view.peek.as_mut() {
         if key.code == KeyCode::Esc && !peek.takes_esc() {
-            view.peek = None;
-            return Some(Act::None);
+            return Some(leave_peek(view));
         }
 
         return Some(peek.key(key));
@@ -86,6 +85,22 @@ fn key_gate(view: &mut View, key: KeyEvent, ctrl: bool) -> Option<Act> {
     }
 
     None
+}
+
+/// Back to the uncommitted changes; a clean checkout has none to show: all changes stay open.
+fn leave_peek(view: &mut View) -> Act {
+    if !view.only_commits() {
+        view.peek = None;
+        return Act::None;
+    }
+
+    if view.peek.as_ref().is_some_and(|peek| peek.all) {
+        return Act::Toast("0 uncommitted changes to go back to".into());
+    }
+
+    view.open_all(false);
+
+    Act::None
 }
 
 fn movement_key(view: &mut View, key: KeyEvent, ctrl: bool) -> Option<Act> {
@@ -293,12 +308,7 @@ fn open_row_key(view: &mut View) -> Option<Act> {
 
 fn send_comments_key(view: &mut View) -> Act {
     // the open comments not sent yet; they stay (open) until an agent resolves them
-    let new: Vec<&Comment> = view
-        .comment_state
-        .comments
-        .iter()
-        .filter(|comment| comment.open() && !comment.sent)
-        .collect();
+    let new: Vec<&Comment> = view.unsent().collect();
     let Some(text) = batch(&new) else {
         return Act::Toast(format!(
             "0 new comments · {} open, sent already · c: comment on the line",

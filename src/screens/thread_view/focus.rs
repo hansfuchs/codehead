@@ -141,6 +141,10 @@ impl View {
     pub(super) fn leave_sidebar(&mut self) {
         let back = self.sidebar.before.take().unwrap_or(Region::Prompt);
 
+        if let Some(list) = self.sidebar.list.as_mut() {
+            list.drop_empty_filter();
+        }
+
         self.set_region(back);
     }
 

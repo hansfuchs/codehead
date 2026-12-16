@@ -219,18 +219,27 @@ impl PreviewState {
     }
 }
 
+/// The agents a new form starts with: the REQUESTED ones, else the only agent there is.
+pub(super) fn first_picks(requested: &[String], agents: &[Agent]) -> Vec<String> {
+    let picks: Vec<String> = requested
+        .iter()
+        .filter(|name| agents.iter().any(|agent| &agent.name == *name))
+        .cloned()
+        .collect();
+
+    match agents {
+        [only] if picks.is_empty() => vec![only.name.clone()],
+        _ => picks,
+    }
+}
+
 impl ComposeState {
     pub(super) fn load(cfg: &Config, title: &str, agents: &[Agent]) -> Self {
         let mut input = TextArea::new(true, "what the thread is about (also names the worktree)");
 
         input.set_text(title);
         let prompt = TextArea::new(false, "free text for the agents, sent below the list of notes");
-        let picks: Vec<String> = cfg
-            .picks
-            .iter()
-            .filter(|name| agents.iter().any(|agent| &agent.name == *name))
-            .cloned()
-            .collect();
+        let picks = first_picks(&cfg.picks, agents);
 
         let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
         let paster = Paster::new(

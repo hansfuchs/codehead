@@ -31,7 +31,7 @@ actions of the thing in focus, each with its letter.
 | `ctrl+.` → `o` / `t` / `c` | open or close all tool runs, all thoughts, the tokens box |
 | `ctrl+f` | search the chat: messages, notes, shell, tool calls |
 | `ctrl+n` | notifications: questions, blocked agents, failed checks, usage limits |
-| `F1`-`F4` | chat, changes, merge, files view |
+| `F1`-`F5` | code, chat, changes, merge, files view |
 
 ## Changes view
 
@@ -54,7 +54,7 @@ actions of the thing in focus, each with its letter.
 
 | Key | What it does |
 | --- | --- |
-| `F3`, `alt+3` | the merge view of the thread; on the start screen: the pull request list |
+| `F4`, `alt+4` | the merge view of the thread; on the start screen (`F3`, `alt+3`): the pull request list |
 | `←` `→` on a filter line | pick the space, owner, scope, state, repo, author |
 | `enter` | act on the stop: edit the title, the state menu, add a label, reply to a comment |
 | `enter enter` | merge (not ready yet: auto-merge), update the branch |

@@ -64,7 +64,11 @@ fn devices_title(focused: bool) -> String {
 }
 
 fn agents_title(picks: usize, focused: bool) -> String {
-    let keys = if focused { " · space: pick" } else { "" };
+    let keys = if focused {
+        " · space: pick · ctrl+.: new agent"
+    } else {
+        ""
+    };
 
     format!("agents · {picks} picked{keys}")
 }

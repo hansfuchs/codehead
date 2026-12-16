@@ -60,3 +60,21 @@ fn options_name_what_each_does() {
     assert!(sandbox.iter().any(|option| option.value == "ssh:" && option.more));
     assert_eq!(Kind::Text.options(), Vec::<Opt>::new());
 }
+
+/// A new key without its row in the docs fails here.
+#[test]
+fn the_docs_name_every_setting() {
+    let docs = include_str!("../../../site/src/content/docs/reference/configuration.md");
+
+    for spec in &crate::features::settings::schema::SPECS {
+        let row = match spec.key.split_once('.') {
+            // the slots of the palette share 1 row
+            Some(("colors", slot)) if slot != "scheme" => format!("`{slot}`"),
+            Some((table, key)) => format!("| `[{table}] {key}` |"),
+            None if spec.key == "aliases" => "| `[aliases]` |".to_string(),
+            None => format!("| `{}` |", spec.key),
+        };
+
+        assert!(docs.contains(&row), "configuration.md: 0 row {row}");
+    }
+}

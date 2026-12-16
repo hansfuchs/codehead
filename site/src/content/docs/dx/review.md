@@ -5,7 +5,7 @@ description: The changes view, the comments, the reviewer, the checks codehead r
 
 <!-- DRAFT 2026-11-28: copy by an agent, the owner rewrites it before a deploy -->
 
-The changes view (`F2`, `alt+2`) shows the diff sorted by risk, comments on the exact line and
+The changes view (`F3`, `alt+3`) shows the diff sorted by risk, comments on the exact line and
 the files you marked read. From 160 columns it
 sits left of the chat, so you read while the agents work.
 
@@ -126,7 +126,7 @@ stays in `refs/codehead/undo/<thread>`, and the agent learns of the change at it
 `ctrl+.` in the panel opens its actions right of it; under **ship**: only the steps valid now,
 each with its state. Push, rebase on the
 base, push and open the pull request, merge when the checks pass. A failed CI run sends its log
-to the agents. The [merge view](/docs/dx/merge/) (`F3`) then shows the pull request: checks,
+to the agents. The [merge view](/docs/dx/merge/) (`F4`) then shows the pull request: checks,
 comments, labels, merge.
 
 All keys of the changes view: [keys reference](/docs/reference/keys/#changes-view).

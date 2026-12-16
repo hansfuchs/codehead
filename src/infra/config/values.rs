@@ -1,4 +1,4 @@
-use super::{BTreeMap, CFG, File, PathBuf, RwLock, expand, get, layout};
+use super::{BTreeMap, CFG, File, Path, PathBuf, RwLock, expand, get, layout};
 
 /// The plain settings: each key with its field of `File`, listed once. `get` and `set` take
 /// them from here; harness and color keys are maps.
@@ -48,6 +48,7 @@ plain_keys! {
     "code_editor" => code_editor,
     "ports" => ports,
     "previews" => previews,
+    "motion" => motion,
     "sandbox" => sandbox,
     "network" => network,
     "network_allow" => network_allow,
@@ -60,6 +61,7 @@ plain_keys! {
     "keys.sidebar" => sidebar_key,
     "keys.quick" => quick_key,
     "keys.command" => command_key,
+    "keys.notifications" => notifications_key,
     "colors.scheme" => scheme,
 }
 
@@ -90,13 +92,26 @@ pub(crate) fn palette_of(file: &File) -> crate::domain::palette::Palette {
     let scheme = env("CODEHEAD_SCHEME").or_else(|| file.scheme.clone());
 
     crate::domain::palette::Palette::build(
-        scheme.as_deref(),
+        Some(scheme.as_deref().unwrap_or(crate::domain::palette::default_preset())),
         file.colors.iter().map(|(key, value)| (key.as_str(), value.as_str())),
     )
 }
 
+/// Use the palette and the motion of F ($`CODEHEAD_MOTION` first) from now on.
+pub(super) fn look_of(file: &File) {
+    let motion = env("CODEHEAD_MOTION").or_else(|| file.motion.clone());
+
+    crate::domain::palette::set_palette(palette_of(file));
+    crate::domain::motion::set(motion.is_none_or(|value| value.trim() != "off"));
+}
+
+/// The palette again, now that the terminal's background is known (`palette::default_preset`).
+pub(crate) fn repaint() {
+    crate::domain::palette::set_palette(palette_of(&get()));
+}
+
 pub(crate) fn apply(file: File) {
-    crate::domain::palette::set_palette(palette_of(&file));
+    look_of(&file);
     *CFG.get_or_init(|| RwLock::new(File::default()))
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = file;
@@ -146,8 +161,18 @@ pub(super) fn env(key: &str) -> Option<String> {
     std::env::var(key).ok().filter(|text| !text.is_empty())
 }
 
+/// The checkout codehead was built in; a downloaded build (its checkout was on another machine):
+/// the data dir.
 pub(super) fn app_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    app_dir_of(Path::new(env!("CARGO_MANIFEST_DIR")))
+}
+
+pub(super) fn app_dir_of(checkout: &Path) -> PathBuf {
+    if checkout.is_dir() {
+        checkout.to_path_buf()
+    } else {
+        crate::engine::data_dir()
+    }
 }
 
 pub(crate) fn defaults() -> File {
@@ -164,12 +189,14 @@ pub(crate) fn defaults() -> File {
         code_editor: Some("auto".into()),
         ports: Some("auto".into()),
         previews: Some("auto".into()),
+        motion: Some("on".into()),
         sandbox: Some("os".into()),
         network: Some("on".into()),
         sidebar_key: Some("alt+t".into()),
         quick_key: Some("alt+m".into()),
         command_key: Some(">".into()),
-        scheme: Some(crate::domain::palette::PRESETS[0].0.into()),
+        notifications_key: Some(super::NOTIFICATIONS_KEY.into()),
+        scheme: Some(crate::domain::palette::default_preset().into()),
         ..File::default()
     }
 }
@@ -395,7 +422,7 @@ pub(crate) fn side_job(key: &str) -> Option<String> {
 }
 
 /// Text rows of the empty thread prompt: $`CODEHEAD_PROMPT_ROWS` (min. 1), else None (1/4 of the
-/// screen, max. 5). For a short screen, e.g. a demo clip on the site.
+/// screen's rows over 16, max. 5). For a short screen, e.g. a demo clip on the site.
 pub(crate) fn prompt_rows() -> Option<u16> {
     static ROWS: std::sync::OnceLock<Option<u16>> = std::sync::OnceLock::new();
 

@@ -258,30 +258,6 @@ pub(crate) fn matches(items: &[Item], query: &str) -> Vec<usize> {
     scored.into_iter().map(|(_, i)| i).collect()
 }
 
-/// The last W columns of S (`…` in front when cut): a path keeps its file name.
-fn tail(text: &str, width: usize) -> String {
-    if text.width() <= width {
-        return text.to_string();
-    }
-
-    let mut out: Vec<char> = Vec::new();
-    let mut used = 1;
-
-    for character in text.chars().rev() {
-        let char_width = character.width().unwrap_or(0);
-        if used + char_width > width {
-            break;
-        }
-
-        used += char_width;
-        out.push(character);
-    }
-
-    out.push('…');
-
-    out.iter().rev().collect()
-}
-
 /// The first W columns of S (`…` at the end when cut).
 fn head(text: &str, width: usize) -> String {
     if text.width() <= width {

@@ -41,13 +41,7 @@ impl View {
         self.text_preview.scroll = self.text_preview.scroll.min(lines.len().saturating_sub(1));
         let head = Line::from(vec![
             Span::styled(format!(" {} ", self.shown(path)), theme::bold()),
-            Span::styled(
-                format!(
-                    "{} lines · ⏎: path to prompt · y: copy path · e: IDE · ctrl+.: more · ctrl+f: filter",
-                    lines.len()
-                ),
-                theme::muted(),
-            ),
+            Span::styled(format!("{} lines", lines.len()), theme::muted()),
         ]);
 
         frame.render_widget(Paragraph::new(head), Rect { height: 1, ..preview });
@@ -91,7 +85,13 @@ fn draw_file_row(frame: &mut Frame<'_>, lw: u16, now: u64, hit: Style, area: Rec
         Source::Tree => Span::styled("  ", theme::muted()),
     };
 
-    let age = crate::domain::notes::ago(SystemTime::UNIX_EPOCH + Duration::from_secs(entry.at.min(now)));
+    // 0: a repo file, its time never read
+    let age = if entry.at == 0 {
+        String::new()
+    } else {
+        crate::domain::notes::ago(SystemTime::UNIX_EPOCH + Duration::from_secs(entry.at.min(now)))
+    };
+
     let name = view.label(entry);
     let room = usize::from(lw).saturating_sub(age.chars().count() + 5);
     let sel = position == view.at;

@@ -21,7 +21,7 @@ codehead --update
 
 | Option | Effect |
 | --- | --- |
-| (0 options) | the thread view of the thread updated last; 0 threads: the start screen. `esc esc`: the start screen |
+| (0 options) | the start screen on its code tab; 0 threads yet, or 0 editor (setting `code_editor`): on the new-thread form. In a thread, `esc esc`: the start screen |
 | `-a agent[,agent…]` | agents preselected for the new thread (default: 0: the form asks for 1) |
 | `-b branch` | branch for a new worktree (default: `<prefix>/<title slug>`) |
 | `-c` | copy the picked note paths to the clipboard, start nothing |
@@ -40,7 +40,7 @@ codehead --update
 | `login-token <harness> [--remove]` | the sign-in of a harness whose login the sandbox hides (`claude`: `claude setup-token`, the token into the keychain; `cursor`: a sign-in into its file); piped stdin: the token from it; `--remove`: the stored token gone. codehead's start runs it on its own when due, see [Agents → Sandbox](/docs/concepts/agents/#sandbox) |
 | `-V`, `--version` | print the version |
 | `--update` | install the latest release with the install script |
-| `-h`, `--help` | full help, with every key |
+| `help`, `-h`, `--help` | the commands; `help <command>` or `<command> --help`: 1 command; `help all`: everything, with every key |
 
 `codehead host <thread>` and `codehead mcp` are codehead's own processes (the thread host, the
 agents' MCP server). codehead starts them; you do not need to.
@@ -50,7 +50,7 @@ agents' MCP server). codehead starts them; you do not need to.
 | Variable | Effect |
 | --- | --- |
 | `CODEHEAD_CONFIG` | config file path (default `~/.config/codehead.toml`) |
-| `CODEHEAD_NOTES`, `CODEHEAD_STYLES`, `CODEHEAD_PREFIX`, `CODEHEAD_MODELS`, `CODEHEAD_MESSAGES`, `CODEHEAD_THOUGHTS`, `CODEHEAD_SCHEME`, `CODEHEAD_MENU_KEY`, `CODEHEAD_COMMAND_KEY` | override the [config keys](/docs/reference/configuration/) |
+| `CODEHEAD_NOTES`, `CODEHEAD_STYLES`, `CODEHEAD_PREFIX`, `CODEHEAD_MODELS`, `CODEHEAD_MESSAGES`, `CODEHEAD_THOUGHTS`, `CODEHEAD_SCHEME`, `CODEHEAD_MOTION`, `CODEHEAD_SIDEBAR_KEY`, `CODEHEAD_QUICK_KEY`, `CODEHEAD_COMMAND_KEY`, … | override the [config keys](/docs/reference/configuration/): each with its variable there. Old name of the sidebar key, still read: `CODEHEAD_MENU_KEY` |
 | `CODEHEAD_HOME` | data folder (default `~/.local/share/codehead`) |
 | `CODEHEAD_RUN` | socket folder (default `$XDG_RUNTIME_DIR/codehead`) |
 | `CODEHEAD_ACP_<NAME>` | the ACP command of harness NAME (`CODEHEAD_ACP_PI="npx pi-acp"`) |

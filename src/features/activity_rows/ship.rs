@@ -162,7 +162,7 @@ impl ShipRow {
         };
 
         let hint = if self.drafted() {
-            " ⏎ changes · d dismiss · esc close "
+            " enter changes · d dismiss · esc close "
         } else {
             " ↑↓ scroll · end follow · d dismiss · esc close "
         };

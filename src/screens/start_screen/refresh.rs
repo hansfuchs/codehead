@@ -147,10 +147,11 @@ impl App {
     /// Avatars on screen (agents tab, agent form, picker, menu, new-thread sidebar): they animate
     /// at 30 fps.
     pub(crate) fn avatars_on_screen(&self) -> bool {
-        matches!(self.overlays.modal, Some(Modal::Agent(_)))
-            || (self.compose.screen == Screen::Pick && self.tab == Tab::Agents)
-            || self.overlays.menu.is_some()
-            || (self.compose.screen == Screen::Compose && self.compose.sidebar.shown())
+        crate::domain::motion::on()
+            && (matches!(self.overlays.modal, Some(Modal::Agent(_)))
+                || (self.compose.screen == Screen::Pick && self.tab == Tab::Agents)
+                || self.overlays.menu.is_some()
+                || (self.compose.screen == Screen::Compose && self.compose.sidebar.shown()))
     }
 
     /// Background reads in. True: something on screen may change (a redraw is due).
@@ -352,6 +353,8 @@ fn poll_agent_jobs(app: &mut App, dirty: &mut bool) {
 
         let keep = app.current_agent().map(|agent| agent.name.clone());
 
+        let first = app.agent_list.agents.is_empty();
+
         app.agent_list.agents = rows;
         app.agent_list.effort = effort;
         app.agent_list.usage = Some(usage);
@@ -367,6 +370,10 @@ fn poll_agent_jobs(app: &mut App, dirty: &mut bool) {
         let names: HashSet<String> = app.agent_list.agents.iter().map(|agent| agent.name.clone()).collect();
 
         app.compose.picks.retain(|pick| names.contains(pick));
+
+        if first && app.compose.picks.is_empty() {
+            app.compose.picks = super::state_initialization::first_picks(&[], &app.agent_list.agents);
+        }
     }
 }
 

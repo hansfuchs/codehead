@@ -1,7 +1,7 @@
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use super::{end_all, of_thread, per_thread, run};
+use super::{Finished, end_all, of_thread, per_thread, run};
 
 #[test]
 fn input_goes_on_stdin_output_comes_back() {
@@ -14,6 +14,28 @@ fn input_goes_on_stdin_output_comes_back() {
     assert!(done.success());
     assert_eq!(done.stdout, b"hello");
     assert_eq!(done.stderr, b"err\n");
+}
+
+/// A failed command's text is the line that says why, not the advice after it.
+#[test]
+fn an_error_is_its_cause_not_the_advice_after_it() {
+    let text = |stderr: &str| {
+        let failed = Finished {
+            code: Some(1),
+            stderr: stderr.into(),
+            ..Finished::default()
+        };
+
+        failed.text("git", Duration::ZERO).unwrap_err()
+    };
+
+    let login = "To get started with GitHub CLI, please run:  gh auth login\nAlternatively, populate the GH_TOKEN";
+    let rejected =
+        "! [rejected] main\nerror: failed to push some refs to 'origin'\nhint: pull first\nhint: see the note";
+
+    assert_eq!(text(login), "0 GitHub login: run gh auth login");
+    assert_eq!(text(rejected), "error: failed to push some refs to 'origin'");
+    assert_eq!(text("first\nthe hook says no\n\n"), "the hook says no");
 }
 
 /// A child past its deadline ends with its group; a child that leaves a background process

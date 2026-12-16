@@ -190,3 +190,12 @@ fn a_claude_account_keeps_the_conversation_and_a_codex_one_starts_fresh() {
     assert!(!same_login(&on("codex", None), &on("codex", Some("work"))));
     assert!(!same_login(&on("claude", None), &on("codex", None)));
 }
+
+#[test]
+fn agent_colors_are_dark_on_a_light_scheme() {
+    for (index, name) in COLORS.iter().enumerate() {
+        let (red, green, blue) = crate::domain::palette::rgb(pastel(index, true));
+
+        assert!(red.max(green).max(blue) < 128, "{name}");
+    }
+}

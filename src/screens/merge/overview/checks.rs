@@ -78,7 +78,7 @@ fn append_check_groups(overview: &mut OverviewRows<'_>, open: bool) {
 
         if !shown.is_empty() {
             overview.rows.push(Row::new(Line::styled(
-                "    ctrl+⏎ / ctrl+click: open the check on GitHub",
+                "    ctrl+enter / ctrl+click: open the check on GitHub",
                 theme::muted(),
             )));
         }

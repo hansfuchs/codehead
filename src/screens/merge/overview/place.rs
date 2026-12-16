@@ -1,7 +1,7 @@
 //! Where a thread on the diff sits: its file and line, the diff's rows above it.
 
 use super::conversation::{PANEL_PAD, Panel};
-use super::{Line, OverviewRows, Span, Stop, UnicodeWidthStr, theme};
+use super::{Line, OverviewRows, Span, Stop, theme};
 
 /// The rows of the diff a thread shows above its 1st comment (GitHub: 4).
 const HUNK_ROWS: usize = 4;
@@ -16,7 +16,7 @@ pub(super) fn append_place(overview: &mut OverviewRows<'_>, panel: &Panel) {
     let room = panel.width.saturating_sub(PANEL_PAD);
     let line = Line::from(vec![
         panel.edge.clone(),
-        Span::styled(tail(place, room), theme::muted()),
+        Span::styled(crate::ui::text_wrap::tail(place, room), theme::muted()),
     ]);
 
     overview.rows.push(panel.row(line, Stop::Comment(panel.index, 0)));
@@ -39,26 +39,4 @@ pub(super) fn append_hunk(overview: &mut OverviewRows<'_>, panel: &Panel) {
 
         overview.rows.push(panel.row(line, Stop::Comment(panel.index, 0)));
     }
-}
-
-/// TEXT in ROOM columns: its end, `…` for the start that is cut.
-fn tail(text: &str, room: usize) -> String {
-    if text.width() <= room {
-        return text.to_string();
-    }
-
-    let mut kept: Vec<char> = Vec::new();
-    let mut width = 1;
-
-    for character in text.chars().rev() {
-        width += unicode_width::UnicodeWidthChar::width(character).unwrap_or(0);
-
-        if width > room {
-            break;
-        }
-
-        kept.push(character);
-    }
-
-    format!("…{}", kept.into_iter().rev().collect::<String>())
 }

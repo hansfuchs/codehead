@@ -74,6 +74,19 @@ impl View {
         hints_view(self)
     }
 
+    /// A clean checkout with commits: only those have changes to show.
+    pub(super) fn only_commits(&self) -> bool {
+        self.changes.files.is_empty() && !self.changes.commits.list.is_empty()
+    }
+
+    /// The open comments no agent got yet.
+    pub(super) fn unsent(&self) -> impl Iterator<Item = &super::Comment> {
+        self.comment_state
+            .comments
+            .iter()
+            .filter(|comment| comment.open() && !comment.sent)
+    }
+
     /// The filter's text (the input along).
     pub(super) fn set_filter(&mut self, filter: &str) {
         self.filter_state.filter = filter.to_string();
@@ -89,13 +102,15 @@ impl View {
     }
 }
 
-const COMMENT_MODAL_HINT: &str = "ctrl+⏎: save · @agent: it gets the comment at once · esc: close (edited: esc esc) · alt+↑↓ / wheel: scroll · 0 text: delete ";
+const COMMENT_MODAL_HINT: &str = "ctrl+enter: save · @agent: it gets the comment at once · esc: close (edited: esc esc) · alt+↑↓ / wheel: scroll · 0 text: delete ";
 
 const CONFIRM_MODAL_HINT: &str = "y / enter: yes · n / esc: no ";
 
 const FILTER_HINT: &str = "type to filter · enter: 1st hit · esc: clear ";
 
 const BRANCH_HINT: &str = "j k: hunk · c: comment · v: reviewed · esc: back · ctrl+.: actions ";
+
+const BRANCH_ONLY_HINT: &str = "j k: hunk · c: comment · v: reviewed · ctrl+.: actions ";
 
 const READ_ONLY_HINT: &str =
     "commit, read only · j k: hunk · enter: fold · ctrl+f: filter · esc: back · ctrl+.: actions ";
@@ -110,21 +125,25 @@ const PULL_REQUEST_HINT: &str =
     "j k: hunk · space: select · c: comment · v: reviewed · ←: panel · e: IDE · ctrl+.: actions ";
 
 const MESSAGE_HINT: &str =
-    "commit message · ctrl+⏎: commit the staged files · ctrl+g: draft by model · ↓: list · esc: back ";
+    "commit message · ctrl+enter: commit the staged files · ctrl+g: draft by model · ↓: list · esc: back ";
 
 const PANEL_HINT: &str = "ctrl+.: actions, ship ";
 
-const COMMENT_HINT: &str = "comment · enter: edit · c: reply · v: resolve · ctrl+⏎: send the batch · ctrl+.: actions ";
+const COMMENT_HINT: &str =
+    "comment · enter: edit · c: reply · v: resolve · ctrl+enter: send the batch · ctrl+.: actions ";
+
+const SEND_HINT: &str =
+    "ctrl+enter: send the comments · j k: hunk · s: stage · c: comment · v: reviewed · ctrl+.: actions ";
 
 const REVIEW_HINT: &str = "j k: hunk · space: select · s: stage · c: comment · v: reviewed · e: IDE · ctrl+.: actions ";
 
-fn peek_hints(view: &View) -> &'static str {
+fn peek_hints(view: &View, stays: bool) -> &'static str {
     if view.filter_state.filtering {
         return FILTER_HINT;
     }
 
     if view.all {
-        return BRANCH_HINT;
+        return if stays { BRANCH_ONLY_HINT } else { BRANCH_HINT };
     }
 
     READ_ONLY_HINT
@@ -159,6 +178,10 @@ fn ordinary_hints(view: &View) -> &'static str {
         return COMMENT_HINT;
     }
 
+    if view.unsent().next().is_some() {
+        return SEND_HINT;
+    }
+
     REVIEW_HINT
 }
 
@@ -182,7 +205,7 @@ fn hints_view(view: &View) -> &'static str {
     }
 
     if let Some(peek) = view.peek.as_ref().filter(|_| !view.scm.focus) {
-        return peek_hints(peek);
+        return peek_hints(peek, view.only_commits());
     }
 
     if view.scm.focus && !view.scm.msg_focus && view.scm.on_commit() {

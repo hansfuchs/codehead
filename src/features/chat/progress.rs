@@ -8,10 +8,15 @@ use ratatui::text::{Line, Span};
 
 /// Columns of the working wave.
 const WAVE_COLUMNS: u16 = 3;
-/// Columns of the time left right of the wave: ` ~59m 59s`.
-const TIME_LEFT: u16 = 9;
-/// Boxes thinner than this: the wave alone.
+/// The word right of the wave: motion alone does not say what it stands for.
+const WORD: &str = " working";
+const WORD_COLUMNS: u16 = WORD.len() as u16;
+/// Columns of the time left right of the word: ` ~59m 59s left`.
+const TIME_LEFT: u16 = 14;
+/// Boxes thinner than this: the wave and the word.
 const MIN_BOX: usize = 64;
+/// Boxes thinner than this: the wave alone.
+const MIN_WORD_BOX: usize = 40;
 /// The finished turns the estimate reads (the last ones).
 const TURNS: usize = 25;
 /// Finished turns longer than the open one that an estimate needs: 1 turn is a guess.
@@ -36,7 +41,7 @@ pub(crate) struct Wave {
     pub col: u16,
     pub color: Color,
     pub agent: String,
-    /// Columns kept free for it: the wave alone (3), or the wave and the time left.
+    /// Columns kept free for it: the wave alone (3), with the word, with the time left too.
     pub room: u16,
     /// The box's style: the columns the time left leaves free.
     pub border: Style,
@@ -44,10 +49,10 @@ pub(crate) struct Wave {
 
 /// Columns a box of WIDTH keeps free in its name row.
 pub(super) fn room(width: usize) -> u16 {
-    if width >= MIN_BOX {
-        WAVE_COLUMNS + TIME_LEFT
-    } else {
-        WAVE_COLUMNS
+    match width {
+        ..MIN_WORD_BOX => WAVE_COLUMNS,
+        MIN_WORD_BOX..MIN_BOX => WAVE_COLUMNS + WORD_COLUMNS,
+        MIN_BOX.. => WAVE_COLUMNS + WORD_COLUMNS + TIME_LEFT,
     }
 }
 
@@ -103,36 +108,40 @@ fn rest<'turns>(took: impl Iterator<Item = &'turns u64>, spent: u64) -> Option<u
     Some(rest[rest.len() / 2])
 }
 
-/// WAVE as drawn at TICK and NOW: the working wave, the time left (when the thread's turns
-/// give one), the box's bg on to the gap column right of the room (wide boxes: `room` + 1 columns).
+/// WAVE as drawn at TICK and NOW: the working wave, `working`, the time left (when the thread's
+/// turns give one), the box's bg on to the gap column right of the room (wide boxes: `room` + 1 columns).
 pub(crate) fn bar(thread: &Thread, wave: &Wave, tick: usize, now: u64) -> Line<'static> {
     let moving = Span::styled(WAVE[tick % WAVE.len()], Style::default().fg(wave.color));
 
-    if wave.room < WAVE_COLUMNS + TIME_LEFT {
+    if wave.room < WAVE_COLUMNS + WORD_COLUMNS {
         return Line::from(moving);
     }
 
-    let left = thread.time_left(&wave.agent, now).map_or_default(time_left);
-    let free = usize::from(wave.room - WAVE_COLUMNS).saturating_sub(left.chars().count());
+    let left = thread
+        .time_left(&wave.agent, now)
+        .filter(|_| wave.room >= WAVE_COLUMNS + WORD_COLUMNS + TIME_LEFT)
+        .map_or_default(time_left);
+    let free = usize::from(wave.room - WAVE_COLUMNS - WORD_COLUMNS).saturating_sub(left.chars().count());
 
     // the free columns and the gap after them, in the box's bg
     let rule = crate::ui::padding::spaces(free + 1);
 
     Line::from(vec![
         moving,
+        Span::styled(WORD, theme::muted()),
         Span::styled(left, theme::muted()),
         Span::styled(rule, wave.border),
     ])
 }
 
-/// ` ~45s`, ` ~3m 05s`, ` ~1h 12m`.
+/// ` ~45s left`, ` ~3m 05s left`, ` ~1h 12m left`.
 fn time_left(ms: u64) -> String {
     let seconds = ms.div_ceil(1000);
 
     match seconds {
-        0..60 => format!(" ~{seconds}s"),
-        60..3600 => format!(" ~{}m {:02}s", seconds / 60, seconds % 60),
-        _ => format!(" ~{}h {:02}m", seconds / 3600, seconds % 3600 / 60),
+        0..60 => format!(" ~{seconds}s left"),
+        60..3600 => format!(" ~{}m {:02}s left", seconds / 60, seconds % 60),
+        _ => format!(" ~{}h {:02}m left", seconds / 3600, seconds % 3600 / 60),
     }
 }
 

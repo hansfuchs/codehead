@@ -81,8 +81,12 @@ impl TaskSpace {
         self.cursor = self.index_of(self.picked.as_deref()).unwrap_or(0);
     }
 
-    /// The space the origin owner suggests: the 1 whose GitHub user is that owner.
+    /// The only space, else the 1 whose GitHub user is the origin owner.
     fn suggested(&self) -> Option<String> {
+        if let [only] = self.spaces.as_slice() {
+            return Some(only.id.clone());
+        }
+
         let (_, owner) = self.owner.as_ref()?;
 
         self.spaces

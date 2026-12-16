@@ -182,7 +182,7 @@ fn create_start_screen(args: &Args, cfg: Config, back: Option<ReturnTarget>) -> 
 
     engine::trace("app new");
 
-    if plain(args) {
+    if plain(args) && app.starts_on_code() {
         app.open_code_tab();
     }
 

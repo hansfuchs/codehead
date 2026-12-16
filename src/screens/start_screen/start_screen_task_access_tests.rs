@@ -66,3 +66,30 @@ fn a_click_on_the_access_row_opens_the_panel() {
     assert!(app.compose.field == Field::Access);
     assert!(app.task_access.panel.is_some());
 }
+
+/// 80×24 is the default terminal: each field shows while it has the keys, the start row always.
+#[test]
+fn a_low_form_scrolls_to_the_field_with_the_keys() {
+    let mut app = test_app();
+
+    app.compose.screen = Screen::Compose;
+    app.compose.prompt.set_text("Fix the deploy script");
+
+    for (field, shows) in [
+        (Field::Prompt, "Fix the deploy script"),
+        (Field::Title, " title"),
+        (Field::Repo, " works in"),
+        (Field::Access, " access"),
+        (Field::Agents, " agents · "),
+        (Field::Notes, " notes · 0 picked · enter"),
+    ] {
+        app.compose.field = field;
+        let drawn = dump(&mut app, 80, 24);
+
+        assert!(drawn.contains(shows), "{drawn}");
+        assert!(drawn.contains(crate::ui::keys::SEND_KEY), "{drawn}");
+        assert_eq!(drawn.contains("↓ more: tab"), !drawn.contains(" notes · "), "{drawn}");
+    }
+
+    assert!(!dump(&mut app, 120, 50).contains("↓ more: tab"));
+}

@@ -249,6 +249,8 @@ fn configure_tutorial(look: &crate::infra::config::File) -> Result<(), String> {
         sidebar_key: look.sidebar_key.clone(),
         quick_key: look.quick_key.clone(),
         command_key: look.command_key.clone(),
+        notifications_key: look.notifications_key.clone(),
+        motion: look.motion.clone(),
         // the review buttons of the changes view: 0 model calls
         review: Some("off".into()),
         rank: Some("off".into()),

@@ -69,7 +69,10 @@ fn the_footer_ends_at_a_whole_hint_and_names_the_way_back() {
     let narrow = drawn(&mut app, 80, 40);
     let footer = narrow.trim_end().lines().last().unwrap_or_default();
 
-    assert!(footer.contains("ctrl+v image") && !footer.contains("field"), "{footer}");
+    assert!(
+        footer.contains(crate::ui::keys::SEND_KEY) && !footer.contains("ctrl+v"),
+        "{footer}"
+    );
     assert!(footer.contains("  alt+t threads  alt+m quick"), "{footer}");
 
     drawn(&mut app, 200, 40);
@@ -96,4 +99,25 @@ fn a_shrunk_window_gives_the_threads_keys_back() {
 
     assert!(!app.sidebar_keys() && app.compose.field == Field::Title, "{shrunk}");
     assert!(shrunk.contains("the threads need 109 columns"), "{shrunk}");
+}
+
+/// The settings get the whole width; alt+t still shows the threads while they have the keys.
+#[test]
+fn the_settings_hide_the_threads_until_their_key() {
+    let mut app = test_app();
+
+    app.tab = Tab::Settings;
+    drawn(&mut app, 170, 40);
+
+    assert!(!app.thread_list.sidebar.shown());
+
+    alt_t(&mut app);
+    drawn(&mut app, 170, 40);
+
+    assert!(app.thread_list.sidebar.shown());
+
+    key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+    drawn(&mut app, 170, 40);
+
+    assert!(!app.thread_list.sidebar.shown());
 }

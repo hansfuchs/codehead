@@ -5,8 +5,8 @@ description: Context from your notes folder, and short names for long paths.
 
 ## Notes
 
-Notes are the `.md` files under the notes root (`notes` key, default: `notes/` of the codehead
-app directory). On the new tab, `tab` to the notes field and `enter`: a folder tree with fuzzy
+Notes are the `.md` files under the notes root (`notes` key, default:
+`~/.local/share/codehead/notes`). On the new tab, `tab` to the notes field and `enter`: a folder tree with fuzzy
 search over names and content. Picked notes go into the task as paths.
 
 `codehead -c` copies the picked note paths to the clipboard and starts nothing.

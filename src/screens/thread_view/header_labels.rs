@@ -1,4 +1,5 @@
 use super::{HEADER_H, MAX_HEADER_H};
+use crate::ui::keys::SEND_KEY;
 
 /// Header rows (inside its frame + its top border) for COUNT agents on HARNESSES harnesses.
 pub(super) fn header_rows(harnesses: usize, count: usize) -> u16 {
@@ -39,14 +40,16 @@ pub(super) enum PromptHint {
 }
 
 /// The prompt's keys in MODE, as a hint line: the quick modal lists them.
-pub(super) fn hint_keys(mode: PromptHint) -> &'static str {
-    match mode {
-        PromptHint::Directory => "⏎: cd · esc / ↑: back",
-        PromptHint::History => "↑↓ ctrl+r: pick · ⏎: take · esc: close · type: filter",
+pub(super) fn hint_keys(mode: PromptHint) -> String {
+    let keys = match mode {
+        PromptHint::Directory => "enter: cd · esc / ↑: back",
+        PromptHint::History => "↑↓ ctrl+r: pick · enter: take · esc: close · type: filter",
         PromptHint::Shell => {
-            "⏎: run · →: suggestion · ↑↓: history · ctrl+r: search · ↓: dir · output: to the agents with your next message"
+            "enter: run · →: suggestion · ↑↓: history · ctrl+r: search · ↓: dir · output: to the agents with your next message"
         }
-        PromptHint::Empty => "!: shell mode · ⌘/ctrl+⏎: send · ↑↓: history",
-        PromptHint::Text => "⌘/ctrl+⏎: send · ↑↓: history",
-    }
+        PromptHint::Empty => return format!("{SEND_KEY}: send · !: shell mode · ↑↓: history"),
+        PromptHint::Text => return format!("{SEND_KEY}: send · ↑↓: history"),
+    };
+
+    keys.into()
 }

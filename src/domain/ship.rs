@@ -59,7 +59,8 @@ pub(crate) fn check_command(dir: &Path) -> Option<Vec<String>> {
 }
 
 /// The failures of a check's OUTPUT: error / failure lines with their next line, then the
-/// output's tail. Max. `DIGEST_MAX` chars.
+/// output's tail. Max. `DIGEST_MAX` chars. A passed test (`… ok`) never counts, whatever its name
+/// says: it would push the failed one out.
 pub(crate) fn digest(output: &str) -> String {
     let lines: Vec<&str> = output.lines().collect();
     let mut kept: Vec<usize> = Vec::new();
@@ -67,10 +68,12 @@ pub(crate) fn digest(output: &str) -> String {
     for (i, line) in lines.iter().enumerate() {
         let lower = line.to_lowercase();
 
-        if ["error", "failed", "panicked", "fail:", "warning:"]
+        let passed = lower.ends_with("... ok");
+        let failure = ["error", "failed", "panicked", "fail:", "warning:"]
             .iter()
-            .any(|word| lower.contains(word))
-        {
+            .any(|word| lower.contains(word));
+
+        if failure && !passed {
             kept.extend([i, i + 1]);
         }
     }

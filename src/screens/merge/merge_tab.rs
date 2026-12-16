@@ -73,7 +73,7 @@ impl Default for MergeTab {
     fn default() -> Self {
         let mut input = TextArea::new(
             false,
-            "tell an agent what to do with this pull request: ctrl+⏎ opens a new thread",
+            "tell an agent what to do with this pull request: ctrl+enter opens a new thread",
         );
 
         input.style = Some(theme::text());
@@ -135,6 +135,28 @@ impl MergeTab {
     /// The sidebar shows and the PR right of it has the keys.
     pub(crate) fn request_keys(&self) -> bool {
         self.split() && !self.side.keys
+    }
+
+    /// The open PR's menu (ctrl+.), while the PR has the keys.
+    pub(crate) fn ctx_items(
+        &mut self,
+    ) -> Option<(String, Vec<crate::ui::context_menu::Item<crate::ui::context_menu::Act>>)> {
+        if self.list_keys() || self.input_focus {
+            return None;
+        }
+
+        self.detail.as_mut().map(Merge::ctx_items)
+    }
+
+    /// A row of that menu.
+    pub(crate) fn ctx_run(&mut self, act: crate::ui::context_menu::Act) -> Out {
+        use crate::ui::context_menu::Act as ContextAct;
+
+        match (act, self.detail.as_mut()) {
+            (ContextAct::Key(key), _) => self.key(key),
+            (ContextAct::Cmd(command), Some(detail)) => Self::act(detail.ctx_cmd(command)),
+            _ => Out::None,
+        }
     }
 
     /// Tab: the keys to the sidebar's LIST, or to the PR right of it.
@@ -219,7 +241,9 @@ impl MergeTab {
 
     pub(crate) fn hints(&self) -> String {
         match &self.detail {
-            Some(_) if self.input_focus => "ctrl+⏎: new thread with this task · esc: back to the pull request ".into(),
+            Some(_) if self.input_focus => {
+                "ctrl+enter: new thread with this task · esc: back to the pull request ".into()
+            }
             Some(detail) if self.request_keys() || !self.list_keys() => format!("{}· esc: the list ", detail.hints()),
             _ if self.list.picking() => PICKER_HINTS.into(),
             _ if self.split() => "←→ filter · ↑↓ filter lines, PRs · enter: open, pick a date · r: read again ".into(),

@@ -1,4 +1,4 @@
-use super::{Instant, Value, View, store};
+use super::{Instant, Pane, Value, View, store};
 #[cfg(not(test))]
 use super::{Msg, client};
 
@@ -201,7 +201,7 @@ fn hint_handoff(view: &mut View, event: &store::Event) {
     ));
 }
 
-/// The 1st turn end after an edit tool wrote a file: `F2: review the diff`, once per install
+/// The 1st turn end after an edit tool wrote a file: `F3: review the diff`, once per install
 /// (a marker in the data dir). New owners find the changes view.
 fn hint_review(view: &mut View, event: &store::Event) {
     if let store::Kind::Tool { name, input, .. } = &event.kind
@@ -226,7 +226,7 @@ fn hint_review(view: &mut View, event: &store::Event) {
 
     let _ = std::fs::write(&marker, "");
 
-    view.toast("F2: review the diff (the changes view)");
+    view.toast(format!("{}: review the diff (the changes view)", Pane::Changes.f_key()));
 }
 
 /// An agent stopped on a usage limit, or ended a turn with its harness's plan window at 100 %:

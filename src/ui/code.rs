@@ -59,9 +59,10 @@ fn syntaxes() -> &'static SyntaxSet {
     SET.get_or_init(two_face::syntax::extra_newlines)
 }
 
-/// The syntax colors that fit the scheme: warm ones on a warm base (ember, amber), else cool ones.
+/// The syntax colors that fit the scheme: dark ones on a light base (paper), warm ones on a warm
+/// base (ember, amber), else cool ones.
 fn theme() -> &'static Theme {
-    static THEMES: OnceLock<[Theme; 2]> = OnceLock::new();
+    static THEMES: OnceLock<[Theme; 3]> = OnceLock::new();
 
     let themes = THEMES.get_or_init(|| {
         let extra = two_face::theme::extra();
@@ -69,8 +70,13 @@ fn theme() -> &'static Theme {
         [
             extra.get(two_face::theme::EmbeddedThemeName::Base16OceanDark).clone(),
             extra.get(two_face::theme::EmbeddedThemeName::GruvboxDark).clone(),
+            extra.get(two_face::theme::EmbeddedThemeName::GruvboxLight).clone(),
         ]
     });
+
+    if crate::ui::theme::pal().light() {
+        return &themes[2];
+    }
 
     let (red, _, blue) = crate::ui::theme::rgb(crate::ui::theme::pal().base);
 

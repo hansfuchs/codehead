@@ -14,6 +14,13 @@ pub(crate) fn cursor_shape(shape: u8) {
     let _ = write!(out, "\x1b[{shape} q").and_then(|()| out.flush());
 }
 
+/// A terminal to draw on and to read keys from (crossterm reads /dev/tty while stdin is a pipe).
+pub(crate) fn present() -> bool {
+    use std::io::IsTerminal;
+
+    io::stdout().is_terminal() && (io::stdin().is_terminal() || std::fs::File::open("/dev/tty").is_ok())
+}
+
 pub(crate) fn fail(msg: &str, code: i32) -> ! {
     // not eprintln: on a closed terminal it panics, exit 101 instead of CODE
     let _ = writeln!(io::stderr(), "codehead: {msg}");

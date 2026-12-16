@@ -171,3 +171,27 @@ fn a_toast_is_cut_by_columns_not_by_characters() {
     assert_eq!(fit_toast("日本語", 5), "日本…");
     assert_eq!(fit_toast("日本語", 4), "日…");
 }
+
+/// WCAG contrast of FG on BG.
+fn contrast(text: Color, background: Color) -> f32 {
+    let (first, second) = (
+        lavender_accent_contrast_lin(text),
+        lavender_accent_contrast_lin(background),
+    );
+
+    (first.max(second) + 0.05) / (first.min(second) + 0.05)
+}
+
+#[test]
+fn paper_is_light_and_its_text_colors_read_on_it() {
+    assert!(PAPER.light());
+    assert!([EMBER, LAVENDER, CORAL, AMBER].iter().all(|palette| !palette.light()));
+
+    for name in NAMES.iter().skip(5).filter(|name| **name != "on_accent") {
+        let color = PAPER.get(name).expect("a slot");
+
+        assert!(contrast(color, PAPER.base) >= 4.5, "{name} on base");
+    }
+
+    assert!(contrast(PAPER.on_accent, PAPER.accent) >= 4.5);
+}

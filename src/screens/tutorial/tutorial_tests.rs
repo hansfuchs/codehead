@@ -229,7 +229,7 @@ fn panel_shows_the_current_quest_page_only() {
         text.iter()
             .any(|line| line.starts_with("  › back to the chat. call NOVA in"))
     );
-    assert!(text.iter().any(|line| line.contains(" F1 · @ · # · ctrl+enter ")));
+    assert!(text.iter().any(|line| line.contains(" F2 · @ · # · ctrl+enter ")));
     assert!(
         text.iter()
             .any(|line| line.contains("codehead.sh/docs/concepts/messaging/"))
@@ -359,4 +359,23 @@ fn layout_puts_the_panel_right_and_keeps_the_view_under_the_split() {
     let (view, side) = layout(90, 30);
 
     assert!(side.is_none() && view.width == 84);
+}
+
+/// The tab order moves: the quests must name the F-keys of today.
+#[test]
+fn the_quests_name_each_view_with_its_f_key() {
+    let about: String = make_quests(Vec::new())
+        .iter()
+        .flat_map(|quest| quest.about.iter().copied())
+        .collect();
+
+    for (view, pane) in [
+        ("code", Pane::Code),
+        ("chat", Pane::Chat),
+        ("changes", Pane::Changes),
+        ("merge", Pane::Merge),
+        ("files", Pane::Files),
+    ] {
+        assert!(about.contains(&format!("{view} {}", pane.f_key())), "{view}");
+    }
 }

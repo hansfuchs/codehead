@@ -27,6 +27,14 @@ impl App {
     /// Ctrl+.: the commands of this screen; the agents field: the card's flow first.
     pub(super) fn open_ctx(&mut self) {
         use crate::ui::context_menu::Item;
+
+        if let Some((title, items)) = self.request_menu() {
+            let items = items.into_iter().map(|item| item.map(StartCtx::Request)).collect();
+
+            self.overlays.ctx = crate::ui::context_menu::Menu::new(title, items);
+            return;
+        }
+
         let mut items = Vec::new();
 
         let title = match self.cur_tab() {
@@ -52,6 +60,10 @@ impl App {
             ));
         }
 
+        if self.compose.screen == Screen::Compose && !self.tabs_focus && self.compose.field == Field::Agents {
+            items.push(Item::new("new agent", "n", StartCtx::Run(Act::NewAgent)));
+        }
+
         let (cmds, _) = self.commands();
 
         items.extend(cmds.into_iter().filter(|cmd| cmd.act != Act::Quit).map(ctx_item));
@@ -59,6 +71,16 @@ impl App {
         if let Some(menu) = crate::ui::context_menu::Menu::new(title, items) {
             self.overlays.ctx = Some(menu);
         }
+    }
+
+    /// The open PR has the keys: its menu, as in a thread.
+    fn request_menu(&mut self) -> Option<(String, Vec<crate::ui::context_menu::Item<crate::ui::context_menu::Act>>)> {
+        let on_merge = self.compose.screen == Screen::Pick && self.tab == Tab::Merge;
+        if !on_merge || self.tabs_focus || self.sidebar_keys() {
+            return None;
+        }
+
+        self.merge_tab.ctx_items()
     }
 
     pub(super) fn ctx_out(&mut self, out: crate::ui::context_menu::Out<StartCtx>) {
@@ -73,16 +95,23 @@ impl App {
                 match action {
                     StartCtx::Flow => self.open_flow_menu(),
                     StartCtx::Run(act) => self.run(act),
+                    StartCtx::Request(act) => self.run_request(act),
                 }
             }
         }
+    }
+
+    fn run_request(&mut self, act: crate::ui::context_menu::Act) {
+        let out = self.merge_tab.ctx_run(act);
+
+        self.merge_out(out);
     }
 
     pub(super) fn open_menu(&mut self) {
         let (mut cmds, help) = self.commands();
 
         cmds.extend([
-            Cmd::new("u", "notifications (outside the editor: ctrl+n)", Act::Notifications),
+            Cmd::new("u", "notifications", Act::Notifications),
             Cmd::new("b", crate::ui::sidebar::toggle_label(), Act::Sidebar),
         ]);
 

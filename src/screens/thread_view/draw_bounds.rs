@@ -86,6 +86,7 @@ impl View {
             ..right
         };
 
+        self.layout.columns = area.width;
         self.follow_width(area);
 
         // wide changes / merge / files view: the view left at full height; the chat column right

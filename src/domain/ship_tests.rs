@@ -42,6 +42,27 @@ fn the_digest_keeps_failures_and_the_tail() {
     assert!(!digest.contains("Compiling crate5\n"));
 }
 
+/// Passed tests named after failures leave the room to the failed one.
+#[test]
+fn the_digest_names_the_failed_test_not_the_passed_ones() {
+    let mut output = String::new();
+
+    for i in 0..200 {
+        let _ = writeln!(output, "test checks::a_failed_hook_stops_the_commit_{i} ... ok");
+    }
+
+    output.push_str("test code::the_key_arrives ... FAILED\n");
+
+    for i in 0..40 {
+        let _ = writeln!(output, "noise {i}");
+    }
+
+    let digest = digest(&output);
+
+    assert!(digest.contains("the_key_arrives ... FAILED"));
+    assert!(!digest.contains("a_failed_hook"));
+}
+
 /// The why: the owner's messages and the agents' `change:` lines since the last commit.
 #[test]
 fn the_intent_holds_owner_requests_and_change_lines() {

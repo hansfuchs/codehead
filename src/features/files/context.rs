@@ -79,7 +79,7 @@ fn ctx_items_view(view: &mut View) -> (String, Vec<crate::ui::context_menu::Item
         items.push(Item::new("open in the IDE", "e", key('e')));
         items.push(Item::new(
             "the path into the prompt",
-            "⏎",
+            "enter",
             ContextAction::Cmd("prompt path"),
         ));
         items.push(Item::new("copy the path", "y", ContextAction::Cmd("copy path")));

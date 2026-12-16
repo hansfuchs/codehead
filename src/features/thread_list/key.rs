@@ -28,6 +28,11 @@ impl Form {
 }
 
 fn focus_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> Out {
+    // its row went (the last thread of the 2nd repo)
+    if thread_list.focus == Focus::Repos && !thread_list.has_repos() {
+        thread_list.focus = Focus::Views;
+    }
+
     match thread_list.focus {
         Focus::Repos => repo_tabs_key(key, ctrl, thread_list),
         Focus::Views => view_tabs_key(key, ctrl, thread_list),
@@ -57,7 +62,8 @@ fn status_tabs_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> O
 
 fn view_tabs_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> Out {
     match key.code {
-        KeyCode::Up => thread_list.focus = Focus::Repos,
+        KeyCode::Up if thread_list.has_repos() => thread_list.focus = Focus::Repos,
+        KeyCode::Up => return Out::Up,
         KeyCode::Down => thread_list.focus = thread_list.below_views(),
         KeyCode::Enter => thread_list.focus = Focus::List,
         KeyCode::Left | KeyCode::Right => {

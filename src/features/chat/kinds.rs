@@ -91,6 +91,17 @@ fn fact(call: &Call) -> &Fact {
     })
 }
 
+/// The turn of CALL is over and its output never came: a check says so, 0 `runs` for good.
+pub(super) fn cut_off(call: &mut Call) {
+    fact(call);
+
+    if let Some(fact) = call.facts.0.get_mut()
+        && fact.command.is_some()
+    {
+        fact.detail = "interrupted".into();
+    }
+}
+
 pub(crate) fn kind_of(call: &Call) -> RunKind {
     fact(call).kind
 }
@@ -242,7 +253,7 @@ pub(super) fn tag(calls: &[Call]) -> (&'static str, Style) {
     let pal = theme::pal();
 
     match run_kind(calls) {
-        (RunKind::Explore, _) => ("explore ", Style::default().fg(pal.overlay0)),
+        (RunKind::Explore, _) => ("explore ", theme::muted()),
         (RunKind::Change, _) => ("change ", Style::default().fg(pal.info())),
         (RunKind::Check, Verdict::Failed) => ("check ✗ ", Style::default().fg(pal.error())),
         (RunKind::Check, Verdict::Passed) => ("check ✓ ", Style::default().fg(pal.success())),

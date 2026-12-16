@@ -127,13 +127,7 @@ impl App {
             0
         };
 
-        self.compose.picks = self
-            .cfg
-            .picks
-            .iter()
-            .filter(|pick| self.agent_list.agents.iter().any(|agent| &agent.name == *pick))
-            .cloned()
-            .collect();
+        self.compose.picks = super::state_initialization::first_picks(&self.cfg.picks, &self.agent_list.agents);
 
         let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
 

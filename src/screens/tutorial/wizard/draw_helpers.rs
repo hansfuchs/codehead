@@ -39,7 +39,7 @@ impl Wizard {
 
         for (key, what, hint) in [
             ("n ", "start 1st real thread", format!("{lead} takes it")),
-            ("F3", "your home", "notes + plans land here".to_string()),
+            ("F4", "your settings", "agents, flows, keys".to_string()),
             ("? ", "hints again", "1 line per concept".to_string()),
         ] {
             lines.push(Line::from(vec![

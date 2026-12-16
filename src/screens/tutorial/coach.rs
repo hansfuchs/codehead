@@ -1,4 +1,5 @@
 use super::{Coach, Event, Kind, LOCAL, MARKER, Member, Path, REPO_EVERY, SEEDED, Task, make_quests, mock_merged};
+use crate::screens::thread_view::Pane;
 
 impl Coach {
     pub(crate) fn new(crew: &[Member]) -> Coach {
@@ -87,15 +88,15 @@ impl Coach {
             ),
             (Task::Mention, Some(reviewer)) => (
                 format!("back to the chat. call {reviewer} in with a shortcut: @{reviewer} #review"),
-                "F1 · @ · # · ctrl+enter",
+                "F2 · @ · # · ctrl+enter",
             ),
             (Task::Mention, None) => (
                 format!("back to the chat. ask for more with a shortcut: @{lead} #polish"),
-                "F1 · # · ctrl+enter",
+                "F2 · # · ctrl+enter",
             ),
             (Task::Watch, Some(reviewer)) => (format!("watch {reviewer} and {builder} work it out"), "wait"),
             (Task::Watch, None) => (String::new(), ""),
-            (Task::Changes, _) => ("see what changed: the changes view".into(), "F2"),
+            (Task::Changes, _) => ("see what changed: the changes view".into(), Pane::Changes.f_key()),
             (Task::Ide, _) => (
                 "open a line of hello.md in your IDE (here: a toast only)".into(),
                 "j k · e",
@@ -107,11 +108,11 @@ impl Coach {
             (Task::Commit, _) => ("write a commit message, commit".into(), "m · type · ctrl+enter"),
             (Task::Sub, _) => (
                 format!("a side check before the PR: >sub @{side} does README.md need a change?"),
-                "F1 · >sub · ctrl+enter",
+                "F2 · >sub · ctrl+enter",
             ),
             (Task::SubDone, _) => ("wait for the sub-thread's result in the chat".into(), "wait"),
             (Task::AskPr, _) => (format!("ask for a pull request: @{lead} open a PR"), "ctrl+enter"),
-            (Task::MergeView, _) => ("see the PR in the merge view".into(), "F3"),
+            (Task::MergeView, _) => ("see the PR in the merge view".into(), Pane::Merge.f_key()),
             (Task::Merged, _) => ("merge it: the merge stop, enter enter".into(), "j k · enter enter"),
             (Task::Menu, _) => ("open the quick modal".into(), "alt+m"),
             (Task::Switch, _) => (

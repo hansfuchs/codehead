@@ -144,7 +144,7 @@ impl Picker {
 
         let visible = self.top * self.per_row..self.count().min((self.top + rows) * self.per_row);
         let avatars: Vec<_> = visible.clone().map(|index| self.avatar(index)).collect();
-        let drawn = rows_of(&avatars, status, crate::domain::avatar::now());
+        let drawn = rows_of(&avatars, status, crate::domain::avatar::pose_time());
 
         for (index, rows) in visible.zip(drawn) {
             draw_avatar_cell(frame, grid, color, index, rows, self);
@@ -254,11 +254,7 @@ fn draw_avatar_cell(
     );
     let label = Line::styled(
         format!("{:03}", index + 1),
-        if selected {
-            theme::accent_bold()
-        } else {
-            Style::default().fg(theme::pal().overlay0)
-        },
+        if selected { theme::accent_bold() } else { theme::muted() },
     );
 
     frame.render_widget(

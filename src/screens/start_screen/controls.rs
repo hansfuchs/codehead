@@ -88,18 +88,17 @@ pub(super) enum Tab {
 }
 
 impl Tab {
+    // 0 wrap: → on the last tab must not land in the editor
     pub(super) fn next(self) -> Tab {
         match self {
             Tab::Code => Tab::New,
             Tab::New | Tab::Notes => Tab::Merge,
-            Tab::Merge => Tab::Settings,
-            Tab::Agents | Tab::Flows | Tab::Settings => Tab::Code,
+            Tab::Merge | Tab::Agents | Tab::Flows | Tab::Settings => Tab::Settings,
         }
     }
     pub(super) fn prev(self) -> Tab {
         match self {
-            Tab::Code => Tab::Settings,
-            Tab::New | Tab::Notes => Tab::Code,
+            Tab::Code | Tab::New | Tab::Notes => Tab::Code,
             Tab::Merge => Tab::New,
             Tab::Agents | Tab::Flows | Tab::Settings => Tab::Merge,
         }
@@ -232,6 +231,8 @@ pub(super) enum Act {
 pub(super) enum StartCtx {
     Run(Act),
     Flow,
+    /// The open PR's own menu.
+    Request(crate::ui::context_menu::Act),
 }
 
 #[derive(Clone, Copy)]

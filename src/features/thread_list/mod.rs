@@ -307,7 +307,7 @@ impl ThreadList {
             if mode == Mode::Switch {
                 "filter threads"
             } else {
-                "ctrl+f: fuzzy search thread names"
+                "ctrl+f: filter by name"
             },
         );
 

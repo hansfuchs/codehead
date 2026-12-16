@@ -208,6 +208,7 @@ fn apply_transition(dissolve: &mut Dissolve, frame: &mut Frame, area: Rect, vers
             && let Some(prev) = dissolve.shown.take()
             && prev.area == fresh.area
             && prev != fresh
+            && crate::domain::motion::on()
         {
             // new data in the middle of a morph: the morph goes on, it never starts again
             let started = match dissolve.morph.take() {

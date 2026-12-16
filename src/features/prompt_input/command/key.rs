@@ -109,7 +109,7 @@ fn key_command(command: &mut Command, key: KeyEvent, input: &mut TextArea) -> bo
     true
 }
 
-/// ⌘⏎ / ctrl+⏎: the prompt's send key.
+/// cmd+enter / ctrl+enter: the prompt's send key.
 fn send_key(key: KeyEvent) -> bool {
     use ratatui::crossterm::event::KeyModifiers;
 

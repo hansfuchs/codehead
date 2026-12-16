@@ -40,7 +40,7 @@ fn draw_bars(frame: &mut Frame, view: &mut View) {
     }
 
     let keys = if filtered { "ctrl+f: edit · esc: clear " } else { "" };
-    let hint = "f: filter by name or content";
+    let hint = "ctrl+f: filter by name or content";
 
     crate::ui::filter_row::draw_text(frame, row, &view.filter_state.filter, false, hint, keys);
 }

@@ -4,7 +4,7 @@
 //! (device, shared, codehead.toml), then the built-in default.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::sync::RwLock;
 
@@ -55,6 +55,8 @@ pub(crate) struct File {
     /// Files view image + pdf previews: `auto` (default: the protocol from the terminal's env),
     /// `kitty`, `iterm2`, `sixel`, or `off`.
     pub previews: Option<String>,
+    /// Animations: `on` (default) or `off` (`domain::motion`).
+    pub motion: Option<String>,
     /// The agents' sandbox (`infra::sandbox::Tier`): `os` (default: bubblewrap / Seatbelt
     /// around every harness), `container`, `ssh:<host>`, `provider:<name>` or `off`.
     pub sandbox: Option<String>,
@@ -83,7 +85,9 @@ pub(crate) struct File {
     pub quick_key: Option<String>,
     /// `[keys] command`: the char that opens the command dropdown (`>`).
     pub command_key: Option<String>,
-    /// `[colors] scheme`: a preset (coral, amber).
+    /// `[keys] notifications`: the notifications list (ctrl+n, outside the code tab's editor).
+    pub notifications_key: Option<String>,
+    /// `[colors] scheme`: a preset (`palette::PRESETS`).
     pub scheme: Option<String>,
     /// `[colors]` overrides: color name (`theme::NAMES`, or an old name of `theme::ALIASES`) → `#RRGGBB`.
     pub colors: BTreeMap<String, String>,
@@ -163,7 +167,7 @@ pub(crate) fn load() -> Result<File, String> {
 
     let file = read_layers(&path())?.merged();
 
-    crate::domain::palette::set_palette(palette_of(&file));
+    values::look_of(&file);
     CFG.get_or_init(|| RwLock::new(file))
         .read()
         .map(|file| file.clone())
@@ -175,7 +179,7 @@ fn get() -> File {
 }
 
 /// The plain keys of a settings file (the tables: colors, aliases, harness).
-const PLAIN_KEYS: [&str; 36] = [
+const PLAIN_KEYS: [&str; 38] = [
     "notes",
     "home",
     "device",
@@ -199,6 +203,7 @@ const PLAIN_KEYS: [&str; 36] = [
     "code_editor",
     "ports",
     "previews",
+    "motion",
     "sandbox",
     "network",
     "network_allow",
@@ -211,6 +216,7 @@ const PLAIN_KEYS: [&str; 36] = [
     "keys.sidebar",
     "keys.quick",
     "keys.command",
+    "keys.notifications",
     "colors.scheme",
 ];
 
@@ -226,12 +232,14 @@ pub(crate) fn validate(key: &str, value: &str) -> Result<(), String> {
         "density" if crate::engine::density::Mode::parse(trimmed).is_none() => Err(format!("density: off, note or fix, not {trimmed}")),
         "ports" if crate::infra::portless::Mode::parse(trimmed).is_none() => Err(format!("ports: auto, portless or block, not {trimmed}")),
         "previews" if !matches!(trimmed, "auto" | "kitty" | "iterm2" | "sixel" | "off") => Err(format!("previews: auto, kitty, iterm2, sixel or off, not {trimmed}")),
+        "motion" if !matches!(trimmed, "on" | "off") => Err(format!("motion: on or off, not {trimmed}")),
         "rank" | "classify" | "review" | "commit" | "handoff" | "workers" => crate::engine::side_jobs::parse(trimmed).map(|_| ()).map_err(|error| format!("{key}: {error}")),
         "endpoints" => crate::engine::endpoints::parse(trimmed).map(|_| ()).map_err(|error| format!("endpoints: {error}")),
         "sandbox" if crate::infra::sandbox::Tier::parse(trimmed).is_none() => Err(format!("sandbox: os, container, ssh:<host>, provider:<name> or off, not {trimmed}")),
         "network" if !matches!(trimmed, "on" | "allow") => Err(format!("network: on or allow, not {trimmed}")),
         "sandbox_access" if crate::domain::sandbox_access::Template::parse(trimmed).is_none() => Err(format!("sandbox_access: open, read or private, not {trimmed}")),
-        "keys.sidebar" | "keys.quick" => key_bind(trimmed).map(|_| ()).ok_or_else(|| format!("{key}: F7-F12, ctrl+<letter> or alt+<letter> codehead binds to nothing else (free: ctrl+l …), not {trimmed}")),
+        "keys.notifications" if trimmed == NOTIFICATIONS_KEY => Ok(()),
+        "keys.sidebar" | "keys.quick" | "keys.notifications" => key_bind(trimmed).map(|_| ()).ok_or_else(|| format!("{key}: F7-F12, ctrl+<letter> or alt+<letter> codehead binds to nothing else (free: ctrl+l …), not {trimmed}")),
         "keys.command" => command_char(trimmed).map(|_| ()).ok_or_else(|| format!("keys.command: 1 symbol (not a letter, digit, space, @ ! # / ~), not {trimmed}")),
         "colors.scheme" if crate::domain::palette::Palette::preset(trimmed).is_none() => {
             Err(format!("colors.scheme: {}, not {trimmed}", crate::domain::palette::PRESETS.iter().map(|preset| preset.0).collect::<Vec<_>>().join(" or ")))
@@ -370,23 +378,31 @@ pub(crate) fn validate_alias(name: &str, target: &str) -> Result<(), String> {
 
 /// A key codehead keeps from every field and from the code tab's editor.
 struct HostKey {
-    var: &'static str,
+    /// Its variable, then the name it had in older versions (the sidebar's key opened the menu).
+    vars: &'static [&'static str],
     field: fn(&File) -> &Option<String>,
     default: &'static str,
     /// The default of older versions: an alias, except in the editor (Flow's own chords).
     older: &'static str,
 }
 
+impl HostKey {
+    /// The variable that is set, its value.
+    fn env_override(&self) -> Option<(&'static str, String)> {
+        self.vars.iter().find_map(|var| Some((*var, env(var)?)))
+    }
+}
+
 /// The sidebar's key, the quick modal's.
 const HOST_KEYS: [HostKey; 2] = [
     HostKey {
-        var: "CODEHEAD_SIDEBAR_KEY",
+        vars: &["CODEHEAD_SIDEBAR_KEY", "CODEHEAD_MENU_KEY"],
         field: |file| &file.sidebar_key,
         default: "alt+t",
         older: "ctrl+p",
     },
     HostKey {
-        var: "CODEHEAD_QUICK_KEY",
+        vars: &["CODEHEAD_QUICK_KEY"],
         field: |file| &file.quick_key,
         default: "alt+m",
         older: "ctrl+i",
@@ -395,22 +411,30 @@ const HOST_KEYS: [HostKey; 2] = [
 const SIDEBAR: usize = 0;
 const QUICK: usize = 1;
 
-/// The 2 keys as the owner set them. Tests: None, never the machine's config.
-fn set_keys() -> [Option<Bind>; 2] {
+/// The settings, read in place: a clone of the whole file per key press and frame else. Tests:
+/// None, never the machine's config.
+fn owner_file() -> Option<std::sync::RwLockReadGuard<'static, File>> {
     if cfg!(test) {
-        return [None, None];
+        return None;
     }
 
     if CFG.get().is_none() {
         let _ = load();
     }
 
-    // read in place: a clone of the whole file per key press and frame else
-    let file = CFG.get().and_then(|lock| lock.read().ok());
+    CFG.get()?.read().ok()
+}
+
+/// The 2 keys as the owner set them.
+fn set_keys() -> [Option<Bind>; 2] {
+    let Some(file) = owner_file() else {
+        return [None, None];
+    };
 
     HOST_KEYS.map(|key| {
-        env(key.var)
-            .or_else(|| (key.field)(file.as_ref()?).clone())
+        key.env_override()
+            .map(|(_, text)| text)
+            .or_else(|| (key.field)(&file).clone())
             .and_then(|text| key_bind(&text))
     })
 }
@@ -474,17 +498,26 @@ pub(crate) fn is_quick_key(key: &ratatui::crossterm::event::KeyEvent) -> bool {
     pressed(set_keys(), QUICK, key)
 }
 
+const NOTIFICATIONS_KEY: &str = "ctrl+n";
+
+/// The key of the notifications list: `[keys] notifications`, else ctrl+n (also when the sidebar
+/// or the quick modal has that key).
+pub(crate) fn notifications_key() -> Bind {
+    owner_file()
+        .and_then(|file| file.notifications_key.as_deref().and_then(key_bind))
+        .filter(|bind| !host_key_labels().contains(&bind.label))
+        .unwrap_or_else(|| Bind::parse(NOTIFICATIONS_KEY).expect("default key parses"))
+}
+
 /// Why a key of the environment does not count (a settings file with one does not load).
 pub(crate) fn refused_key() -> Option<String> {
     ["keys.sidebar", "keys.quick"]
         .iter()
         .zip(&HOST_KEYS)
         .find_map(|(name, key)| {
-            let value = env(key.var)?;
+            let (var, value) = key.env_override()?;
 
-            validate(name, &value)
-                .err()
-                .map(|error| format!("${}: {error}", key.var))
+            validate(name, &value).err().map(|error| format!("${var}: {error}"))
         })
 }
 
@@ -515,8 +548,8 @@ mod values;
 use values::env;
 pub(crate) use values::{
     Sandbox, apply, code_editor, container_image, default_repo, defaults, density, editor, edits, endpoints,
-    expand_aliases, home_repo, lean_code, messages, models, models_override, notes, palette_of, ports, prefix,
-    previews, prompt_rows, resolve_alias, sandbox, sandbox_tier, side_job, styles, thoughts,
+    expand_aliases, home_repo, lean_code, messages, models, models_override, notes, ports, prefix, previews,
+    prompt_rows, repaint, resolve_alias, sandbox, sandbox_tier, side_job, styles, thoughts,
 };
 
 #[cfg(test)]
@@ -524,4 +557,4 @@ use document::document;
 #[cfg(test)]
 use layers::{Scope, host_device, overlay, scope, slug, split};
 #[cfg(test)]
-use values::{alias_path, expand_with};
+use values::{alias_path, expand_with, palette_of};

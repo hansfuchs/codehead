@@ -110,7 +110,7 @@ pub(crate) struct View {
 
 impl View {
     pub(crate) fn new(id: &str, dir: &Path) -> View {
-        let mut filter = crate::ui::textarea::TextArea::new(true, "f: fuzzy search names and content");
+        let mut filter = crate::ui::textarea::TextArea::new(true, "ctrl+f: filter by name or content");
 
         filter.style = Some(theme::text());
 

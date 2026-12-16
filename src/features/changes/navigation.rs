@@ -248,7 +248,7 @@ fn open_comment_row_view(view: &mut View, i: usize, click: bool) -> Act {
         return Act::None;
     }
 
-    Act::Toast("c: reply · e: edit · v: resolve · ctrl+⏎: send the batch · ctrl+.: more".into())
+    Act::Toast("c: reply · e: edit · v: resolve · ctrl+enter: send the batch · ctrl+.: more".into())
 }
 
 fn rebuild_on_file_view(view: &mut View) {

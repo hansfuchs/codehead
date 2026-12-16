@@ -134,7 +134,7 @@ fn read_state(list: &PrList) -> String {
     }
 
     if let Some(error) = &list.read.error {
-        return format!("0 read: {error}");
+        return format!("0 read: {error} · r: read again");
     }
 
     let age = list

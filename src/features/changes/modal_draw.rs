@@ -302,9 +302,9 @@ fn comment_buttons(frame: &mut Frame<'_>, target: &mut Target, inner: Rect, moda
             Span::styled(cancel, theme::muted()),
             Span::styled(
                 if matches!(target, Target::Reply(_)) {
-                    "  ctrl+⏎ save · esc cancel"
+                    "  ctrl+enter save · esc cancel"
                 } else {
-                    "  ctrl+⏎ save · esc cancel · 0 text: delete"
+                    "  ctrl+enter save · esc cancel · 0 text: delete"
                 },
                 theme::muted(),
             ),

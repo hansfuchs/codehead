@@ -28,7 +28,7 @@ fn head_details(file: &FileDiff) -> (String, usize, String) {
         format!("+{} −{}", file.add, file.del)
     };
 
-    let right = format!(" {}{tag} · {right} ", file.cat.label());
+    let right = format!("{tag} {right} ");
 
     (name, skip, right)
 }

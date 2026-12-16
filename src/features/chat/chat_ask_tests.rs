@@ -35,7 +35,7 @@ fn key(code: KeyCode) -> KeyEvent {
     KeyEvent::new(code, KeyModifiers::NONE)
 }
 
-/// Keys of a space-separated list: ↑ ↓ ← → ⏎ ␣ ⌫ ⇥, else each char.
+/// Keys of a space-separated list: ↑ ↓ ← → enter ␣ ⌫ ⇥, else each char.
 fn press(picker: &mut Picker, ask: &Ask, keys: &str) -> Act {
     let mut last = Act::Pass;
 
@@ -45,7 +45,7 @@ fn press(picker: &mut Picker, ask: &Ask, keys: &str) -> Act {
             "↓" => vec![KeyCode::Down],
             "←" => vec![KeyCode::Left],
             "→" => vec![KeyCode::Right],
-            "⏎" => vec![KeyCode::Enter],
+            "enter" => vec![KeyCode::Enter],
             "␣" => vec![KeyCode::Char(' ')],
             "⌫" => vec![KeyCode::Backspace],
             "⇥" => vec![KeyCode::Tab],
@@ -86,7 +86,7 @@ fn single_question_arrows_go_round_and_enter_answers_the_cursor_row() {
 
     assert_eq!(picker.at, 2);
 
-    let value = answer(press(&mut picker, &color, "⏎"));
+    let value = answer(press(&mut picker, &color, "enter"));
 
     assert_eq!(value["answers"]["Color?"], "blue");
     assert_eq!(
@@ -125,20 +125,20 @@ fn multi_question_space_toggles_and_enter_sends_the_picks_in_option_order() {
     let picks: Vec<bool> = rows.iter().map(|row| row.picked).collect();
 
     assert_eq!(picks, vec![true, false, true, false, false]);
-    assert_eq!(answer(press(&mut picker, &ask, "⏎"))["answers"]["Which?"], "a, c");
+    assert_eq!(answer(press(&mut picker, &ask, "enter"))["answers"]["Which?"], "a, c");
 
     // digits toggle too, enter with 0 picks: the cursor row
     let mut by_digits = picker_for(&ask);
 
     press(&mut by_digits, &ask, "2 4 2");
 
-    assert_eq!(answer(press(&mut by_digits, &ask, "⏎"))["answers"]["Which?"], "d");
+    assert_eq!(answer(press(&mut by_digits, &ask, "enter"))["answers"]["Which?"], "d");
 
     let mut cursor_only = picker_for(&ask);
 
     press(&mut cursor_only, &ask, "↓ ↓");
 
-    assert_eq!(answer(press(&mut cursor_only, &ask, "⏎"))["answers"]["Which?"], "c");
+    assert_eq!(answer(press(&mut cursor_only, &ask, "enter"))["answers"]["Which?"], "c");
 }
 
 #[test]
@@ -153,14 +153,17 @@ fn letters_type_into_other_and_enter_sends_the_text() {
     press(&mut picker, &ask, "x ⌫ a u d e ␣ 5");
 
     assert_eq!(picker.rows(&ask)[2].label, "Claude 5");
-    assert_eq!(answer(press(&mut picker, &ask, "⏎"))["answers"]["Name?"], "Claude 5");
+    assert_eq!(
+        answer(press(&mut picker, &ask, "enter"))["answers"]["Name?"],
+        "Claude 5"
+    );
 
     // Other with 0 text: 0 answer; space on it: 0 text
     let mut empty_other = picker_for(&ask);
 
     press(&mut empty_other, &ask, "↑");
 
-    assert_eq!(press(&mut empty_other, &ask, "⏎"), Act::Changed);
+    assert_eq!(press(&mut empty_other, &ask, "enter"), Act::Changed);
     assert_eq!(press(&mut empty_other, &ask, "␣"), Act::Changed);
     assert_eq!(empty_other.rows(&ask)[2].label, "");
 }
@@ -173,7 +176,7 @@ fn multi_other_text_is_picked_and_comes_last() {
     press(&mut picker, &ask, "␣ zed");
 
     assert!(picker.rows(&ask)[2].picked);
-    assert_eq!(answer(press(&mut picker, &ask, "⏎"))["answers"]["Which?"], "a, zed");
+    assert_eq!(answer(press(&mut picker, &ask, "enter"))["answers"]["Which?"], "a, zed");
 
     // backspace to 0 text: Other unpicked
     let mut erased = picker_for(&ask);
@@ -184,7 +187,7 @@ fn multi_other_text_is_picked_and_comes_last() {
 
     press(&mut erased, &ask, "↑ ↑ ␣");
 
-    assert_eq!(answer(press(&mut erased, &ask, "⏎"))["answers"]["Which?"], "a");
+    assert_eq!(answer(press(&mut erased, &ask, "enter"))["answers"]["Which?"], "a");
 }
 
 #[test]
@@ -203,10 +206,10 @@ fn several_questions_go_in_order_back_and_forth_then_send_all() {
     press(&mut picker, &ask, "→");
 
     assert_eq!(picker.question, 0);
-    assert_eq!(press(&mut picker, &ask, "↓ ⏎"), Act::Changed);
+    assert_eq!(press(&mut picker, &ask, "↓ enter"), Act::Changed);
     assert_eq!((picker.question, picker.at), (1, 0));
 
-    press(&mut picker, &ask, "␣ ↓ ↓ ␣ ⏎");
+    press(&mut picker, &ask, "␣ ↓ ↓ ␣ enter");
 
     assert_eq!(picker.question, 2);
 
@@ -219,7 +222,7 @@ fn several_questions_go_in_order_back_and_forth_then_send_all() {
         vec![("One?".into(), "y".into()), ("Two?".into(), "m, o".into())]
     );
 
-    press(&mut picker, &ask, "↑ ⏎");
+    press(&mut picker, &ask, "↑ enter");
 
     assert_eq!(picker.question, 2);
 
@@ -243,16 +246,16 @@ fn going_back_to_an_answered_question_and_enter_sends_when_all_are_answered() {
     );
     let mut picker = picker_for(&ask);
 
-    press(&mut picker, &ask, "⏎");
+    press(&mut picker, &ask, "enter");
     press(&mut picker, &ask, "←");
 
     assert_eq!(picker.question, 0);
 
     // the 2nd still open: enter goes there
-    assert_eq!(press(&mut picker, &ask, "↓ ⏎"), Act::Changed);
+    assert_eq!(press(&mut picker, &ask, "↓ enter"), Act::Changed);
     assert_eq!(picker.question, 1);
 
-    let value = answer(press(&mut picker, &ask, "⏎"));
+    let value = answer(press(&mut picker, &ask, "enter"));
 
     assert_eq!(value["answers"], json!({"One?": "y", "Two?": "m"}));
 }
@@ -322,7 +325,7 @@ fn permission_requests_answer_allow_or_deny() {
 
     assert_eq!(picker.rows(&ask).len(), 2);
 
-    let value = answer(press(&mut picker, &ask, "⏎"));
+    let value = answer(press(&mut picker, &ask, "enter"));
 
     assert_eq!(
         (value["allow"].as_bool(), value["label"].as_str()),
@@ -331,7 +334,7 @@ fn permission_requests_answer_allow_or_deny() {
 
     let mut denied = picker_for(&ask);
 
-    assert_eq!(answer(press(&mut denied, &ask, "↓ ⏎"))["allow"], false);
+    assert_eq!(answer(press(&mut denied, &ask, "↓ enter"))["allow"], false);
 
     let mut by_digit = picker_for(&ask);
 
@@ -367,7 +370,7 @@ fn acp_options_answer_with_their_option_id() {
         vec!["Allow once", "Allow always", "Reject"]
     );
 
-    let value = answer(press(&mut picker, &options, "↑ ⏎"));
+    let value = answer(press(&mut picker, &options, "↑ enter"));
 
     assert_eq!(
         (value["option"].as_str(), value["allow"].as_bool()),
@@ -413,7 +416,7 @@ fn a_sent_answer_takes_0_keys() {
     let color = questions("q1", &[question_spec("Color?", "", false, &["red"])]);
     let mut picker = picker_for(&color);
 
-    assert!(matches!(press(&mut picker, &color, "⏎"), Act::Answer(_)));
+    assert!(matches!(press(&mut picker, &color, "enter"), Act::Answer(_)));
 
     picker.sent = true;
 

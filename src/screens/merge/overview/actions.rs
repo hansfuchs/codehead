@@ -103,7 +103,7 @@ fn action_buttons(overview: &OverviewRows<'_>, btn: &MergeBtn, busy: Option<&str
 
     if overview.pr.needs_update() {
         let label = if is_armed(overview, Stop::Update) {
-            " ⏎ again: update "
+            " enter again: update "
         } else if overview.pr.conflicts() {
             " resolve conflicts "
         } else {
@@ -125,7 +125,7 @@ fn action_buttons(overview: &OverviewRows<'_>, btn: &MergeBtn, busy: Option<&str
 
         let (label, style) = match busy {
             Some(busy) => (busy.to_string(), chip(theme::pal().progress(), true)),
-            None if is_armed(overview, Stop::Merge) => (format!(" ⏎ again:{label}"), chip(color, true)),
+            None if is_armed(overview, Stop::Merge) => (format!(" enter again:{label}"), chip(color, true)),
             None => (label, chip(color, overview.focus == Some(Stop::Merge))),
         };
 

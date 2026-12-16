@@ -52,6 +52,18 @@ impl App {
         draw_task_prompt(self, frame, label, layout.l_prompt, layout.i_prompt);
         self.draw_task_start(frame, layout.start);
 
+        if layout.below > 0 {
+            let more = Line::styled("↓ more: tab ", theme::muted()).right_aligned();
+
+            frame.render_widget(
+                more,
+                Rect {
+                    height: 1,
+                    ..layout.start
+                },
+            );
+        }
+
         // the fields on the section bg, below their label bands (as in the thread view)
         for rect in [
             layout.repo_row,
@@ -161,7 +173,6 @@ fn draw_files_button(app: &mut App, frame: &mut Frame<'_>, r_drafts: Rect, x: u1
     let area = Rect {
         x: x.min(r_drafts.right()),
         width: (text.width() as u16).min(r_drafts.right().saturating_sub(x)),
-        height: 1,
         ..r_drafts
     };
     let open = app.compose.attachments.is_some();
@@ -183,7 +194,6 @@ fn draw_task_drafts_hint(frame: &mut Frame<'_>, r_drafts: Rect, btn: usize, save
     let hint_area = Rect {
         x: hx,
         width: r_drafts.right().saturating_sub(hx),
-        height: 1,
         ..r_drafts
     };
 
@@ -212,7 +222,7 @@ pub(super) fn draw_chip_row(
         x: x.min(row_area.right().saturating_sub(1)),
         y: row_area.y,
         width: value.width() as u16,
-        height: 1,
+        height: row_area.height,
     };
     let spans = vec![
         Span::styled(head, if on { theme::accent_bold() } else { theme::muted() }),
@@ -240,7 +250,6 @@ fn draw_task_drafts(app: &mut App, frame: &mut Frame<'_>, r_drafts: Rect) {
         let view_area = Rect {
             x,
             width: (text.width() as u16).min(r_drafts.width),
-            height: 1,
             ..r_drafts
         };
 
@@ -253,7 +262,6 @@ fn draw_task_drafts(app: &mut App, frame: &mut Frame<'_>, r_drafts: Rect) {
     let save_area = Rect {
         x,
         width: (text.width() as u16).min(r_drafts.right().saturating_sub(x)),
-        height: 1,
         ..r_drafts
     };
 
@@ -467,11 +475,15 @@ fn draw_task_agents(
 
     let focused = app.compose.field == Field::Agents;
 
-    let agents_label = match app.compose.picks.len() {
+    let mut agents_label = match app.compose.picks.len() {
         0 => "agents · 0 picked".to_string(),
         1 => "agents · 1 picked".to_string(),
         count => format!("agents · {count} picked: 1st starts the thread, the others join"),
     };
+
+    if focused {
+        agents_label.push_str(" · ctrl+.: new agent");
+    }
 
     frame.render_widget(label(&agents_label, focused), l_agents);
     app.preview.regions.task_agents = r_agents;
@@ -571,12 +583,7 @@ fn draw_space_chip(app: &App, frame: &mut Frame<'_>, repo_row: Rect, text: &str)
         return;
     }
 
-    let area = Rect {
-        x,
-        width,
-        height: 1,
-        ..repo_row
-    };
+    let area = Rect { x, width, ..repo_row };
 
     frame.render_widget(Paragraph::new(chip), area);
 }

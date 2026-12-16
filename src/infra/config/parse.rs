@@ -40,6 +40,7 @@ fn parse_keys(file: &mut File, value: &toml::Value) -> Result<(), String> {
             "sidebar" => file.sidebar_key = Some(value),
             "quick" => file.quick_key = Some(value),
             "command" => file.command_key = Some(value),
+            "notifications" => file.notifications_key = Some(value),
             _ => return Err(format!("unknown key keys.{name}")),
         }
     }
@@ -115,6 +116,7 @@ fn parse_scalar(file: &mut File, key: &str, value: &toml::Value) -> Result<(), S
             | "messages"
             | "edits"
             | "previews"
+            | "motion"
             | "ports"
             | "rank"
             | "classify"
@@ -131,9 +133,9 @@ fn parse_scalar(file: &mut File, key: &str, value: &toml::Value) -> Result<(), S
 
     match key {
         "notes" | "home" | "device" | "repo" | "styles" | "prefix" | "models" | "thoughts" | "messages" | "edits"
-        | "editor" | "code_editor" | "previews" | "ports" | "rank" | "classify" | "review" | "commit" | "handoff"
-        | "workers" | "endpoints" | "sandbox" | "network" | "network_allow" | "sandbox_access" | "sandbox_write"
-        | "sandbox_read" | "sandbox_deny" | "setup_read" | "container_image" => {
+        | "editor" | "code_editor" | "previews" | "motion" | "ports" | "rank" | "classify" | "review" | "commit"
+        | "handoff" | "workers" | "endpoints" | "sandbox" | "network" | "network_allow" | "sandbox_access"
+        | "sandbox_write" | "sandbox_read" | "sandbox_deny" | "setup_read" | "container_image" => {
             file.set(key, Some(value));
         }
         _ => return Err(format!("unknown key {key}")),

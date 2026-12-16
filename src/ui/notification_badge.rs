@@ -23,7 +23,10 @@ pub(crate) fn badge(notes: &[Note]) -> Vec<Span<'static>> {
                 .add_modifier(Modifier::BOLD),
         ),
         Span::raw("  "),
-        Span::styled("ctrl+n ", theme::muted()),
+        Span::styled(
+            format!("{} ", crate::infra::config::notifications_key().label),
+            theme::muted(),
+        ),
     ]
 }
 

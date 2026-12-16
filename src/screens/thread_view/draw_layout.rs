@@ -60,7 +60,7 @@ impl PromptLayout {
     }
 }
 
-/// Text rows of the empty prompt in AREA: 1/4 of the rows, max. `MIN_INPUT_ROWS`; 1 on a short
+/// Text rows of the empty prompt in AREA: 1/4 of the rows over 16, max. `MIN_INPUT_ROWS`; 1 on a short
 /// screen in the changes, merge and files views; $`CODEHEAD_PROMPT_ROWS` over both.
 fn least_rows(view: &View, area: Rect) -> u16 {
     if let Some(rows) = crate::infra::config::prompt_rows() {
@@ -70,7 +70,7 @@ fn least_rows(view: &View, area: Rect) -> u16 {
     if view.compact() {
         1
     } else {
-        MIN_INPUT_ROWS.min(area.height / 4).max(1)
+        MIN_INPUT_ROWS.min(area.height.saturating_sub(16) / 4).max(1)
     }
 }
 

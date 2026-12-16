@@ -18,7 +18,7 @@ pub(crate) fn lines_as(
     side: Vec<Vec<Span<'static>>>,
 ) -> Vec<Line<'static>> {
     let mut side = side.into_iter();
-    let (rows, tones) = sprite.avatar.toned(state, crate::domain::avatar::now());
+    let (rows, tones) = sprite.avatar.toned(state, crate::domain::avatar::pose_time());
     let base = crate::ui::theme::pal().base;
 
     rows.into_iter()

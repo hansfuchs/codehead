@@ -238,7 +238,7 @@ fn a_read_with_every_search_failed_is_an_error() {
     let found: Vec<Search> = searches("me", &[], 1).into_iter().take(2).collect();
     let reads = vec![
         Err("gh: HTTP 502".to_string()),
-        Err("gh: 0 answer in 120 s".to_string()),
+        Err("gh: 0 answer in 120 s · try again".to_string()),
     ];
 
     assert_eq!(gather(&found, reads), Err("gh: HTTP 502".to_string()));
