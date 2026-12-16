@@ -109,7 +109,8 @@ impl View {
             }
             Ok(Prepared::Committed { others }) => {
                 self.toast(format!(
-                    "commit: checks passed · {others} commits for other threads · 0 changes of this thread"
+                    "commit: checks passed · {} for other threads · 0 changes of this thread",
+                    crate::domain::naming::counted(others, "commit")
                 ));
             }
             Ok(Prepared::Failed { command, digest }) => {
@@ -144,7 +145,10 @@ fn staged_note(others: usize) -> String {
     if others == 0 {
         "all staged".to_string()
     } else {
-        format!("{others} commits for other threads · this thread's files staged")
+        format!(
+            "{} for other threads · this thread's files staged",
+            crate::domain::naming::counted(others, "commit")
+        )
     }
 }
 

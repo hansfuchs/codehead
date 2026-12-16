@@ -364,7 +364,7 @@ fn flow_menu_items(app: &mut App, fi: usize) -> Vec<dropdown::Row> {
 
         items.push(dropdown::Row {
             text: format!("◆ {}", flow.name),
-            detail: format!("{count} steps ›"),
+            detail: format!("{} ›", crate::domain::naming::counted(count, "step")),
             now: fi == i + 1,
             marks: Vec::new(),
         });

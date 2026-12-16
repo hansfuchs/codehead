@@ -33,7 +33,8 @@ impl View {
     }
 
     pub(super) fn mouse_activity(&mut self, event: MouseEvent) -> bool {
-        self.flow_mouse(event)
+        mouse_history(self, event)
+            || self.flow_mouse(event)
             || self.subthreads.mouse(event)
             || self.subagents.mouse(event)
             || self.ship_row.mouse(event)
@@ -46,7 +47,17 @@ impl View {
             || self.prompt.shortcuts.mouse(event, &mut self.prompt.input)
             || self.prompt.paths.mouse(event, &mut self.prompt.input)
             || mouse_completions(self, event)
+            || self.mouse_cwd(event)
+            || self.mouse_search(event)
     }
+}
+
+fn mouse_history(view: &mut View, event: MouseEvent) -> bool {
+    let taken = view.prompt.hist.mouse(event);
+
+    super::keys_prompt::take_history_pick(view);
+
+    taken
 }
 
 fn mouse_completions(view: &mut View, event: MouseEvent) -> bool {

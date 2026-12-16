@@ -8,8 +8,8 @@
 //! the query. esc: the bar closes, the stream stays where it is.
 
 use ratatui::Frame;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::layout::Rect;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::layout::{Position, Rect};
 use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
@@ -58,6 +58,8 @@ pub(crate) struct ChatSearch {
     /// The agent row takes the keys (↓ from the query, ↑ back).
     on_agents: bool,
     tabs: TabGroup,
+    /// The bar in the last draw.
+    area: Rect,
 }
 
 impl Default for ChatSearch {
@@ -75,6 +77,7 @@ impl Default for ChatSearch {
             agent: None,
             on_agents: false,
             tabs: TabGroup::default(),
+            area: Rect::default(),
         }
     }
 }
@@ -162,9 +165,42 @@ impl ChatSearch {
         key_chat_search(self, key, thread)
     }
 
-    /// The bar in AREA (2 rows): ` find ` pill, the query, the count, the keys; below: the agent
+    /// A click on the bar takes the keys: on the query its cursor, on an agent the pick of it.
+    pub(crate) fn mouse(&mut self, event: MouseEvent, thread: &chat::Thread) -> Act {
+        let at = Position::new(event.column, event.row);
+        if !self.open || !self.area.contains(at) {
+            return Act::Pass;
+        }
+
+        let click = matches!(event.kind, MouseEventKind::Down(MouseButton::Left));
+
+        if click {
+            self.focus = true;
+            self.on_agents = self.tabs.click(at);
+        }
+
+        if !self.input.mouse(event) && !click {
+            return Act::Pass;
+        }
+
+        if !self.on_agents {
+            return Act::None;
+        }
+
+        self.agent = self.tabs.i.checked_sub(1).and_then(|i| self.names.get(i).cloned());
+
+        self.refresh(thread).map_or(Act::None, Act::Show)
+    }
+
+    /// The bar in AREA (2 rows; 0 rows: not drawn): ` find ` pill, the query, the count, the keys; below: the agent
     /// row in COLORS.
     pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect) {
+        self.area = area;
+
+        if area.height == 0 {
+            return;
+        }
+
         render_query_row(self, frame, Rect { height: 1, ..area });
         render_agent_row(
             self,

@@ -46,12 +46,14 @@ pub(super) fn panel_line_comment_file(
     right_fill: impl Fn(&[Span<'static>], &[Span<'static>]) -> Line<'static>,
     path: &str,
     count: usize,
+    resolved: bool,
 ) -> Line<'static> {
     let (name, dir) = split_path(path);
-    let room = width.saturating_sub(8);
+    let indent = if resolved { "     " } else { "       " };
+    let room = width.saturating_sub(indent.len() + 5);
     let name = crate::ui::thread_card::fit(name, room);
     let dir_room = room.saturating_sub(name.width() + 1);
-    let mut left = vec![Span::raw("   "), Span::styled(name, theme::text())];
+    let mut left = vec![Span::raw(indent), Span::styled(name, theme::text())];
 
     if dir_room > 3 && !dir.is_empty() {
         left.push(Span::styled(
@@ -72,7 +74,7 @@ pub(super) fn panel_line_comment_level(
     let style = Style::default().fg(level_color(level)).add_modifier(Modifier::BOLD);
 
     right_fill(
-        &[Span::styled(format!("   {} {}", indicator, level.label()), style)],
+        &[Span::styled(format!("     {indicator} {}", level.label()), style)],
         &[Span::styled(format!("{count} "), theme::muted())],
     )
 }
@@ -87,10 +89,10 @@ pub(super) fn panel_line_comment(
         return Line::raw("");
     };
 
-    let (mark, style) = if comment.open() {
-        ("✎", theme::fg(theme::pal().progress()))
+    let (indent, mark, style) = if comment.open() {
+        ("         ", "✎", theme::fg(theme::pal().progress()))
     } else {
-        ("✓", theme::muted())
+        ("       ", "✓", theme::muted())
     };
 
     let who = if comment.open() || comment.resolved_by.is_empty() {
@@ -114,7 +116,7 @@ pub(super) fn panel_line_comment(
         Span::styled(replies.clone(), theme::muted()),
         Span::styled(format!("{who} "), theme::muted()),
     ];
-    let head = format!("     {mark} {}: ", comment.at());
+    let head = format!("{indent}{mark} {}: ", comment.at());
     let text = comment.text.lines().next().unwrap_or_default();
     let room = width.saturating_sub(head.width() + who.width() + replies.width() + fresh.width() + 2);
 

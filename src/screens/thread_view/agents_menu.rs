@@ -203,7 +203,7 @@ impl View {
             row,
             crate::ui::dropdown::List {
                 label: &format!("@{agent}"),
-                note: "←→ agent · ↑↓ · enter · esc",
+                note: "←→: agent · ↑↓: move · enter: run · esc",
                 rows: &rows,
                 cursor: focus.cur,
                 offset: 0,
@@ -297,7 +297,7 @@ fn draw_agents_menu_rows(
         row,
         crate::ui::dropdown::List {
             label: &format!("replace @{agent} with"),
-            note: "↑↓ · enter · esc: back",
+            note: "↑↓: move · enter: pick · esc: back",
             rows: &rows,
             cursor: cur,
             offset: off,

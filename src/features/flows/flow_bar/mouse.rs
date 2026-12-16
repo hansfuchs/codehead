@@ -1,43 +1,48 @@
-use super::{FlowBar, MouseButton, MouseEvent, MouseEventKind, Position};
+use super::{Act, FlowBar, KeyCode, KeyEvent, Mode, MouseButton, MouseEvent, MouseEventKind, Position};
 
 impl FlowBar {
-    pub(crate) fn mouse(&mut self, event: MouseEvent) -> bool {
+    /// None: the event is not the bar's.
+    pub(crate) fn mouse(&mut self, event: MouseEvent) -> Option<Act> {
         mouse_flow_bar(self, event)
     }
 }
 
-fn select_clicked_row(at: Position, bar: &mut FlowBar) {
-    if let Some(&(_, i)) = bar.popup_state.rows.iter().find(|(area, _)| area.contains(at)) {
-        bar.popup_state.cur = i;
+/// A click on a row: its enter. A step of the running flow: the 1st click picks it.
+fn click_row(at: Position, bar: &mut FlowBar) -> Act {
+    let Some(&(_, i)) = bar.popup_state.rows.iter().find(|(area, _)| area.contains(at)) else {
+        return Act::None;
+    };
+
+    let again = std::mem::replace(&mut bar.popup_state.cur, i) == i;
+    if !again && matches!(bar.popup_state.mode, Mode::Steps) {
+        return Act::None;
     }
+
+    bar.key(KeyEvent::from(KeyCode::Enter)).unwrap_or(Act::None)
 }
 
-fn popup_mouse(event: MouseEvent, at: Position, bar: &mut FlowBar) -> bool {
+fn popup_mouse(event: MouseEvent, at: Position, bar: &mut FlowBar) -> Act {
     match event.kind {
         MouseEventKind::ScrollDown => {
             bar.popup_state.cur = (bar.popup_state.cur + 1).min(bar.len().saturating_sub(1));
         }
         MouseEventKind::ScrollUp => bar.popup_state.cur = bar.popup_state.cur.saturating_sub(1),
-        MouseEventKind::Down(MouseButton::Left) => {
-            select_clicked_row(at, bar);
-        }
+        MouseEventKind::Down(MouseButton::Left) => return click_row(at, bar),
         _ => {}
     }
 
-    true
+    Act::None
 }
 
-fn toggle_popup(bar: &mut FlowBar) -> bool {
+fn toggle_popup(bar: &mut FlowBar) {
     if bar.popup_state.open {
         bar.popup_state.open = false;
     } else {
         bar.open();
     }
-
-    true
 }
 
-fn mouse_flow_bar(state: &mut FlowBar, event: MouseEvent) -> bool {
+fn mouse_flow_bar(state: &mut FlowBar, event: MouseEvent) -> Option<Act> {
     let at = Position {
         x: event.column,
         y: event.row,
@@ -46,12 +51,13 @@ fn mouse_flow_bar(state: &mut FlowBar, event: MouseEvent) -> bool {
     state.popup_state.hover = state.popup_state.bar.contains(at);
 
     if matches!(event.kind, MouseEventKind::Down(MouseButton::Left)) && state.popup_state.bar.contains(at) {
-        return toggle_popup(state);
+        toggle_popup(state);
+        return Some(Act::None);
     }
 
     if state.popup_state.open && state.popup_state.popup.contains(at) {
-        return popup_mouse(event, at, state);
+        return Some(popup_mouse(event, at, state));
     }
 
-    false
+    None
 }

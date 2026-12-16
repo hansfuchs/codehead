@@ -1,6 +1,6 @@
 use super::{
     App, Block, BorderType, Borders, Clear, Constraint, Field, Frame, Layout, Line, Modal, Modifier, Paragraph, Rect,
-    Screen, Span, Style, Tab, UnicodeWidthStr, hint, theme,
+    Screen, Span, Style, Tab, UnicodeWidthStr, hint_line, theme,
 };
 use crate::ui::keys::SEND_KEY;
 
@@ -24,16 +24,6 @@ impl App {
         }
 
         let cmd = crate::infra::config::command_key().to_string();
-
-        if self.threads_header_keys() {
-            spans.extend(
-                self.thread_list
-                    .tlist
-                    .hints()
-                    .into_iter()
-                    .flat_map(|(key, line)| hint(key, line)),
-            );
-        }
 
         let prompt_hints = [
             (SEND_KEY, "start"),
@@ -59,20 +49,22 @@ impl App {
         let [left_area, right_area] =
             Layout::horizontal([Constraint::Min(0), Constraint::Length(right.width() as u16)]).areas(area);
 
-        let room = usize::from(left_area.width).saturating_sub(Line::from(spans.clone()).width());
-
-        spans.extend(fitting_hints(hints, room));
-
         if let Some((badge, _)) = &focus {
             spans.extend(theme::mode_badge(badge, false));
         }
 
         let merge = !self.tabs_focus && self.compose.screen == Screen::Pick && self.tab == Tab::Merge;
+
         let line = focus
             .map(|(_, hints)| hints)
             .or_else(|| merge.then(|| self.merge_tab.hints()))
-            .unwrap_or_default();
-        let used = Line::from(spans.clone()).width() as u16 + 1;
+            .or_else(|| {
+                self.threads_header_keys()
+                    .then(|| hint_line(&self.thread_list.tlist.hints()))
+            })
+            .unwrap_or_else(|| hint_line(hints));
+
+        let used = Line::from(spans.clone()).width() as u16 + 2;
 
         spans.extend(theme::hints(theme::fit_hints(
             &line,
@@ -91,8 +83,7 @@ impl App {
         } else if keys {
             let [sidebar, quick] = crate::infra::config::host_key_labels();
 
-            right.extend(hint(&sidebar, "threads"));
-            right.extend(hint(&quick, "quick"));
+            right.extend(theme::hints(&format!("{sidebar}: threads · {quick}: quick ")));
         }
 
         Line::from(right)
@@ -114,7 +105,7 @@ impl App {
 
         list.then(|| {
             let hints = format!(
-                "esc / {sidebar}: {back} · enter: open · ↑↓: move · space: select · a: archive · e: edit · ctrl+f: filter · ctrl+.: actions"
+                "esc: {back} · {sidebar}: hide · enter: open · ctrl+.: actions · ctrl+f: filter · ↑↓: move · space: select · a: archive · e: edit"
             );
 
             ("threads", hints)
@@ -297,30 +288,10 @@ impl App {
                 let [body, foot] = Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(inner);
 
                 frame.render_widget(Paragraph::new(lines.clone()).scroll((*scroll, 0)), body);
-                frame.render_widget(Paragraph::new(Line::from(hint("enter", "close"))), foot);
+                frame.render_widget(Paragraph::new(Line::from(theme::hints("enter: close"))), foot);
             }
         }
     }
-}
-
-/// The first HINTS that fit in ROOM columns, each one whole.
-fn fitting_hints(hints: &[(&str, &str)], room: usize) -> Vec<Span<'static>> {
-    let mut spans = Vec::new();
-    let mut used = 0;
-
-    for (key, line) in hints {
-        let next = hint(key, line);
-
-        used += Line::from(next.clone()).width();
-
-        if used > room {
-            break;
-        }
-
-        spans.extend(next);
-    }
-
-    spans
 }
 
 fn push_toast(right: &mut Vec<Span<'_>>, msg: &str, err: bool) {
@@ -364,7 +335,7 @@ fn dropdown_footer_hints(app: &App) -> Option<&[(&str, &str)]> {
             ("esc", "close"),
         ]),
         Screen::Compose if app.draft_selection.drafts_menu.is_some() => {
-            Some(&[("↑↓", "move"), ("enter", "load"), ("d", "delete"), ("esc", "back")])
+            Some(&[("↑↓", "move"), ("enter", "load"), ("d d", "delete"), ("esc", "back")])
         }
         _ => None,
     }

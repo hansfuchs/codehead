@@ -361,6 +361,9 @@ fn badged_row(row: &str, room: usize, status: &crate::infra::sandbox::Status, ro
         theme::fg(theme::pal().yellow)
     };
 
+    // the name first: a long one leaves the badge its mark alone
+    let whole = row.width() + 1 + badge.width() <= room;
+    let badge: String = if whole { badge } else { badge.chars().take(1).collect() };
     let text_room = room.saturating_sub(badge.width() + 1);
 
     vec![

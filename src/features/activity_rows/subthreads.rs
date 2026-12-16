@@ -471,7 +471,7 @@ fn render_sub_threads(subthreads: &mut SubThreads, frame: &mut Frame, area: Rect
     subthreads.popup = popup_area;
 
     let hint = [
-        " ↑↓ select · enter open · d d stop · esc close ",
+        " ↑↓: select · enter: open · d d: stop · esc: close ",
         " d again: stop the sub-thread · another key: no ",
     ][usize::from(subthreads.armed)];
 

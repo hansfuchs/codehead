@@ -157,9 +157,18 @@ fn output_verdict(call: &Call) -> (Verdict, String) {
     };
     if let Some((passed, failed)) = test_counts(output) {
         return if failed > 0 {
-            (Verdict::Failed, format!("{failed} of {} tests failed", passed + failed))
+            (
+                Verdict::Failed,
+                format!(
+                    "{failed} of {} failed",
+                    crate::domain::naming::counted(passed + failed, "test")
+                ),
+            )
         } else if *ok {
-            (Verdict::Passed, format!("{passed} tests passed"))
+            (
+                Verdict::Passed,
+                format!("{} passed", crate::domain::naming::counted(passed, "test")),
+            )
         } else {
             (Verdict::Failed, "failed".into())
         };
@@ -519,7 +528,11 @@ pub(super) fn peek_rows(thread: &Thread, calls: &[Call], width: usize, margin: &
         .collect();
 
     rows.push(row(
-        format!("└ {} of {all} lines · click: all", lines.len()),
+        format!(
+            "└ {} of {} · click: all",
+            lines.len(),
+            crate::domain::naming::counted(all, "line")
+        ),
         theme::muted(),
     ));
 

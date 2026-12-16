@@ -5,9 +5,15 @@ impl ThreadList {
         mouse_thread_list(self, event)
     }
 
-    /// AT on the open actions dropdown: true. Else the dropdown closes (a click off it).
-    pub(crate) fn on_actions(&mut self, at: Position) -> bool {
-        let hit = self.hit_regions.act_rows.iter().any(|(rect, _)| rect.contains(at));
+    /// A click at AT is the edit form's (it covers the screen) or the open actions dropdown's:
+    /// true. Else the dropdown closes (a click off it).
+    pub(crate) fn takes_click(&mut self, at: Position) -> bool {
+        if self.editing() {
+            return true;
+        }
+
+        let hit =
+            self.job_state.actions.is_some() && self.hit_regions.act_rows.iter().any(|(rect, _)| rect.contains(at));
 
         if !hit {
             self.job_state.actions = None;
@@ -34,8 +40,14 @@ fn mouse_thread_list(state: &mut ThreadList, event: MouseEvent) -> Out {
         return Out::None;
     }
 
-    if state.mode == Mode::Switch && state.filter.mouse(event) {
+    if state.filter.mouse(event) {
         state.filter.copied = None;
+
+        if matches!(event.kind, MouseEventKind::Down(_)) {
+            state.filtering = state.mode == Mode::Manage;
+            state.focus = Focus::List;
+        }
+
         return Out::None;
     }
 
@@ -61,6 +73,7 @@ fn click_thread_list(state: &mut ThreadList, at: Position) -> Out {
 
     state.job_state.actions = None;
     state.job_state.pending = None;
+    state.filtering = false;
 
     if state.repos.click(at) {
         state.focus = Focus::Repos;
@@ -75,6 +88,13 @@ fn click_thread_list(state: &mut ThreadList, at: Position) -> Out {
         let all = state.views_all();
 
         state.set_view(all[state.views.i.min(all.len() - 1)]);
+        return Out::None;
+    }
+
+    if state.has_spaces() && state.hit_regions.spaces.click(at) {
+        state.focus = Focus::Space;
+        state.cursor = 0;
+        state.offset = 0;
         return Out::None;
     }
 

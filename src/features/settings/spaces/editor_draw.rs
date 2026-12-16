@@ -66,11 +66,16 @@ impl Editor {
         let focused = active && line.stop == Some(self.focus);
         let in_row = active && self.stop().row == line.row;
         let label = if line.label { label(line.row) } else { "" };
-        let value = Rect {
+        let mut value = Rect {
             x: row.x + VALUE,
             width: row.width.saturating_sub(VALUE),
             ..row
         };
+
+        if line.split.is_some() {
+            value = theme::outdent(value);
+        }
+
         let head = Line::from(Span::styled(
             format!("{label:<width$}", width = usize::from(VALUE)),
             if in_row { theme::accent_bold() } else { theme::muted() },
@@ -78,7 +83,7 @@ impl Editor {
 
         // the focused line: 1 bg over the whole row (a line of 2 buttons: the focused one's pill)
         if focused && line.split.is_none() {
-            theme::focus_row(frame.buffer_mut(), row);
+            theme::focus_row(frame.buffer_mut(), theme::outdent(row));
         }
 
         frame.render_widget(Paragraph::new(head), row);
@@ -95,7 +100,7 @@ impl Editor {
         match line.split {
             Some((column, second)) => {
                 let left = Rect {
-                    width: VALUE + column,
+                    width: value.x + column - row.x,
                     ..row
                 };
                 let right = Rect {

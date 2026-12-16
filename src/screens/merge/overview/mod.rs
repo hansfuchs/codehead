@@ -188,7 +188,11 @@ fn append_branches(overview: &mut OverviewRows<'_>) {
             Style::default().fg(theme::pal().error()),
         ),
         Span::styled(
-            format!(" · {} files · {} commits", overview.pr.files, overview.pr.commits.len()),
+            format!(
+                " · {} · {}",
+                crate::domain::naming::counted(overview.pr.files as usize, "file"),
+                crate::domain::naming::counted(overview.pr.commits.len(), "commit")
+            ),
             theme::muted(),
         ),
     ])));

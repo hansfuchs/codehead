@@ -1,4 +1,4 @@
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 use super::super::tests::{crew, draw, numbers};
 use crate::domain::spaces::{Github, Space};
@@ -143,4 +143,34 @@ pub(crate) fn pr_list_on_space_row(width: u16, height: u16) -> ratatui::buffer::
     term.draw(|frame| list.draw(frame, frame.area(), true)).unwrap();
 
     term.backend().buffer().clone()
+}
+
+#[test]
+fn a_click_on_a_space_picks_it_and_a_click_on_a_pr_takes_the_keys_back() {
+    let mut list = spaced();
+
+    let click = |list: &mut super::PrList, column: u16, row: u16| {
+        list.mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        })
+    };
+
+    let rows = draw(&mut list, 100, 24);
+    let x = rows[1].split("work").next().unwrap().chars().count() as u16;
+
+    click(&mut list, x, 1);
+
+    assert_eq!(numbers(&list), vec![5, 4, 3, 2]);
+    assert!(list.space_row.focus);
+
+    draw(&mut list, 100, 24);
+    let (area, _) = list.rows[1];
+
+    click(&mut list, area.x, area.y);
+
+    assert!(!list.space_row.focus);
+    assert_eq!(list.cursor, 1);
 }

@@ -7,6 +7,7 @@ use std::collections::HashMap;
 
 use super::{Path, PathBuf, current_branch, git, repo_of, store};
 use crate::domain::landed::{self, Land, PrSeen};
+use crate::domain::naming::counted;
 
 /// What an archive of THREAD would delete or leave unmerged: 1 line per finding, empty: 0 risk.
 /// Err: the archive must not run (a worktree inside it is another open thread's).
@@ -75,7 +76,7 @@ fn checkout(dir: &Path, nested: &[PathBuf], prs: &[PrSeen]) -> Vec<String> {
 /// The branch of DIR, its commits not in the base: 0 remote, no PR, an open PR.
 fn unmerged(dir: &Path, prs: &[PrSeen]) -> Option<String> {
     let what = match landed::checkout(dir, None, false, prs, &mut HashMap::new()) {
-        Land::Unpushed(count) => format!("{count} commits on 0 remote, not merged"),
+        Land::Unpushed(count) => format!("{} on 0 remote, not merged", counted(count, "commit")),
         Land::Unmerged => "commits pushed, not merged".into(),
         Land::PrOpen(pr) => format!("{pr} open, not merged"),
         _ => return None,
@@ -103,9 +104,13 @@ fn work(dir: &Path, local: &[&str]) -> Option<String> {
 
     match (dirty, commits) {
         (0, 0) => None,
-        (dirty, 0) => Some(format!("{dirty} uncommitted files")),
-        (0, commits) => Some(format!("{commits} commits on 0 remote")),
-        (dirty, commits) => Some(format!("{dirty} uncommitted files · {commits} commits on 0 remote")),
+        (dirty, 0) => Some(counted(dirty, "uncommitted file")),
+        (0, commits) => Some(format!("{} on 0 remote", counted(commits, "commit"))),
+        (dirty, commits) => Some(format!(
+            "{} · {} on 0 remote",
+            counted(dirty, "uncommitted file"),
+            counted(commits, "commit")
+        )),
     }
 }
 
@@ -210,8 +215,12 @@ fn ignored_files(dir: &Path) -> Option<String> {
 
     match (files.len(), more) {
         (0, _) => None,
-        (count, 0) => Some(format!("{count} ignored files: {}", shown.join(", "))),
-        (count, more) => Some(format!("{count} ignored files: {} +{more}", shown.join(", "))),
+        (count, 0) => Some(format!("{}: {}", counted(count, "ignored file"), shown.join(", "))),
+        (count, more) => Some(format!(
+            "{}: {} +{more}",
+            counted(count, "ignored file"),
+            shown.join(", ")
+        )),
     }
 }
 

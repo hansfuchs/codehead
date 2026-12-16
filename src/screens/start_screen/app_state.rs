@@ -111,6 +111,7 @@ pub(super) struct AgentListState {
     pub(super) afilter_ta: TextArea,
     /// Agents tab: the keys on the row `space` (←→: the pick).
     pub(super) space_focus: bool,
+    pub(super) space_pills: crate::ui::space_filter::Pills,
     /// Agents tab, last draw: every card (agent, x, virtual row) for ↑↓←→, visible cards for clicks.
     pub(super) aplace: Vec<(usize, u16, usize)>,
     pub(super) acards: Vec<(Rect, usize)>,

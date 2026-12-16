@@ -117,7 +117,7 @@ impl Coach {
             (Task::Menu, _) => ("open the quick modal".into(), "alt+m"),
             (Task::Switch, _) => (
                 format!("open the thread \"{SEEDED}\" in the sidebar"),
-                "alt+t · enter · click",
+                "click · alt+t twice, enter",
             ),
             (Task::Menu2, _) => ("open the quick modal again".into(), "alt+m"),
             (Task::New, _) => ("start a new thread".into(), "n"),

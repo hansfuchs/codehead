@@ -98,8 +98,9 @@ fn set_loop_until(value: &str, from: usize, to: usize, tab: &mut FlowsTab) {
 
 fn note_step_deleted(step: &Step, count: usize, tab: &mut FlowsTab) {
     tab.note = Some(format!(
-        "step {} deleted · {count} flows keep its text as a one-off",
-        step.name
+        "step {} deleted · its text stays as a one-off in {}",
+        step.name,
+        crate::domain::naming::counted(count, "flow")
     ));
 }
 

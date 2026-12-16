@@ -110,9 +110,9 @@ keys:    1 key, 1 meaning: a letter key never acts with ctrl / alt / ⌘ held (a
          outward or destructive keys ask first: a 2nd press (d d, S S, ctrl+d ctrl+d, enter enter).
          the same keys on every screen: tab / shift+tab: the next / previous region (focus); arrows:
          inside it. ctrl+. (shift+F10 in any terminal): the context menu, the actions of the thing in
-         focus, beside it. alt+t: the threads and back. alt+m: quick. e: the IDE / editor at the thing. d d: delete. r: read again.
+         focus, beside it. alt+t: hides, shows the threads. alt+m: quick. e: the IDE / editor at the thing. d d: delete. r: read again.
 tabs:    start screen: F1-F4 (alt+1-4): code, new, merge, settings (word jumps: ctrl / alt+←→);
-         alt+t: the threads sidebar left of them and back, as in a thread. the code tab: see
+         alt+t: hides, shows the threads sidebar left of them, as in a thread. the code tab: see
          \"editor\" below; alt+1 there: the keys to the tabs row and back. tab / shift+tab: the
          tabs row ↔ the tab's content (settings: its sub-tabs too). ←→ on a row of tabs: the next /
          previous tab; ↑↓: the fields.
@@ -203,15 +203,17 @@ engine:  codehead runs the agents itself. 1 host process per thread (codehead ho
          sockets: $XDG_RUNTIME_DIR/codehead. logs: ~/.local/share/codehead/logs.
          codehead ctl <thread> '<json>': 1 command to a thread's host (scripts).
 editor:  alt+1 (F1) on every tab: the code tab, the keys in its editor; alt+1 there: the keys to the
-         prompt (start screen: the tabs row). the editor gets every key but alt+1-5, F1, alt+t and
-         alt+m: F2-F5, ctrl+p, esc and tab are the editor's. esc and tab never walk into it.
+         prompt (start screen: the tabs row). the editor gets every key but alt+1-5, F1, alt+m and
+         the sidebar's (alt+t, ctrl+p): F2-F5, esc and tab are the editor's. esc and tab never walk
+         into it. ctrl+p for the editor too: set keys.sidebar (\"alt+t\" will do).
          a terminal that keeps alt+digit for itself (its tabs): F1.
-sidebar: alt+t on every screen (setting keys.sidebar): the keys to the threads, alt+t or esc there:
-         back where they were (editor, prompt, view). quick → b hides the sidebar for the session
-         (its columns go to the view); alt+t still shows it while its threads have the keys.
+sidebar: alt+t on every screen (setting keys.sidebar; ctrl+p, the older key, too while it is not
+         set): hides the threads sidebar for the session (its columns go to the view), again: shows
+         it, the keys in its threads. esc there: the keys back where they were (editor, prompt,
+         view), the sidebar stays. quick → b: the same key.
 quick:   alt+m on every screen (setting keys.quick): new, home, settings, notifications + the
          commands of the screen + its keys. ↑↓ move, enter or a row's letter runs, esc / tab /
-         alt+m closes. ctrl+p and ctrl+i, the older keys, still work outside the editor while the
+         alt+m closes. ctrl+i, the older key, still works outside the editor while the
          setting is not set. macOS without option as alt: set both keys, e.g. F7 and F8.";
 
 /// The lines of `USAGE` on COMMAND; None: it has 0 lines there.

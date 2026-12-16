@@ -8,6 +8,12 @@ impl View {
         cwd_rect: Rect,
         comp_cmds: Option<&[String]>,
     ) {
+        let shown = self.sidebar.has_list();
+
+        if let Some(list) = self.sidebar.list.as_mut().filter(|_| shown) {
+            list.draw_over(frame, frame.area());
+        }
+
         // dropdowns over everything, then the menu
         if self.menu.is_none() {
             // the agent's menu: at its card, in the sidebar too (the screen, not the chat column)

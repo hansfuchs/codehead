@@ -130,13 +130,16 @@ fn restart_note(result: &agents::Restart) -> String {
     let mut parts = Vec::new();
 
     if result.resumed > 0 {
-        parts.push(format!("{} sessions restarted (conversation kept)", result.resumed));
+        parts.push(format!(
+            "{} restarted (conversation kept)",
+            crate::domain::naming::counted(result.resumed, "session")
+        ));
     }
 
     if result.stopped > 0 {
         parts.push(format!(
-            "{} sessions stopped (new harness: next message starts fresh)",
-            result.stopped
+            "{} stopped (new harness: next message starts fresh)",
+            crate::domain::naming::counted(result.stopped, "session")
         ));
     }
 
@@ -196,11 +199,11 @@ fn worktree_of(card: &crate::ui::thread_card::Card) -> Worktree {
     }
 }
 
-fn hint(key: &str, label: &str) -> Vec<Span<'static>> {
-    vec![
-        Span::styled(key.to_string(), theme::text()),
-        Span::styled(format!(" {label}  "), theme::muted()),
-    ]
+/// HINTS as a key hint line: `key: label · key: label`.
+fn hint_line(hints: &[(&str, &str)]) -> String {
+    let items: Vec<String> = hints.iter().map(|(key, label)| format!("{key}: {label}")).collect();
+
+    items.join(" · ")
 }
 
 fn trash(path: &std::path::Path) -> Result<&'static str, String> {

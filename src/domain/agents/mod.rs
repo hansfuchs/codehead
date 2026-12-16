@@ -258,12 +258,16 @@ pub(crate) fn usage() -> HashMap<String, Vec<Use>> {
     map
 }
 
-/// Facts about agent NAME beyond its form: its file, threads, spend.
+/// Facts about agent NAME beyond its form: its file, harness, spend.
 pub(crate) fn show_extra(name: &str) -> Vec<String> {
-    let mut out = vec![format!(
-        "file: {}",
-        roster::agents_dir().join(format!("{name}.toml")).display()
-    )];
+    let mut out = Vec::new();
+
+    // a new agent: 0 name, so 0 file yet
+    if !name.is_empty() {
+        let file = roster::agents_dir().join(format!("{name}.toml"));
+
+        out.push(format!("file: {}", file.display()));
+    }
 
     if let Some(record) = roster::get(name)
         && let Some(harness) = crate::engine::harnesses::get(&record.harness)
@@ -281,13 +285,12 @@ pub(crate) fn show_extra(name: &str) -> Vec<String> {
         out.push(format!("runs: {cmd}"));
     }
 
-    let (mut threads, mut usd) = (0usize, 0.0f64);
+    let mut usd = 0.0f64;
 
     for thread in store::all()
         .iter()
         .filter(|thread| thread.agents.iter().any(|agent| agent == name))
     {
-        threads += 1;
         usd += store::events(&thread.id)
             .iter()
             .filter(|event| event.agent.as_deref() == Some(name))
@@ -295,7 +298,6 @@ pub(crate) fn show_extra(name: &str) -> Vec<String> {
             .sum::<f64>();
     }
 
-    out.push(format!("threads: {threads}"));
     out.push(format!("spend: ${usd:.2}"));
 
     out

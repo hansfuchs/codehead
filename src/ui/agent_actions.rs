@@ -10,7 +10,10 @@ use std::path::Path;
 pub(crate) fn delete(agent: &Agent, uses: &[Use], _logs: &Path) -> Vec<Line<'static>> {
     let mut out = vec![Line::from(vec![
         Span::styled(agent.name.clone(), Style::default().fg(color(agent.color.as_deref()))),
-        Span::styled(format!("  {} threads", uses.len()), theme::muted()),
+        Span::styled(
+            format!("  {}", crate::domain::naming::counted(uses.len(), "thread")),
+            theme::muted(),
+        ),
     ])];
     let danger = Style::default().fg(theme::pal().error());
 

@@ -57,7 +57,7 @@ pub(super) fn draw_modal(frame: &mut Frame, area: Rect, mcp_tab: &mut McpTab) {
             mcp_tab.modal_hits = draw_agent_selection(frame, place, boxed, pick);
         }
         Some(Modal::Edit(form)) => {
-            draw_server_form(frame, place, boxed, form);
+            mcp_tab.modal_hits = draw_server_form(frame, place, boxed, form);
         }
         None => {}
     }
@@ -93,12 +93,7 @@ fn draw_agent_selection(
 
         draw_harness_heading(frame, selection, inner, &mut y, &mut last, agent);
 
-        let row = Rect {
-            y,
-            height: 1,
-            x: inner.x + 2,
-            width: inner.width.saturating_sub(2),
-        };
+        let row = Rect { y, height: 1, ..inner };
         let highlighted = i == selection.cursor;
         let style = if highlighted { theme::pill() } else { theme::text() };
 
@@ -123,7 +118,7 @@ fn draw_agent_selection(
 
     frame.render_widget(
         Paragraph::new(Line::styled(
-            "space: agent · h: harness · enter: save · esc: cancel",
+            theme::fit_hints("space: agent · h: harness · enter: save · esc: cancel", inner.width),
             theme::muted(),
         )),
         Rect {
@@ -174,13 +169,14 @@ fn draw_harness_heading<'agent>(
     }
 }
 
+/// The click targets: the types by their `KINDS` index, then the auto-allow box.
 fn draw_server_form(
     frame: &mut Frame<'_>,
     place: impl Fn(u16) -> Rect,
     boxed: impl Fn(&mut Frame<'_>, Rect, &str) -> Rect,
     edit_form: &mut Box<super::EditForm>,
-) {
-    let form_area = place(16);
+) -> Vec<(Rect, usize)> {
+    let form_area = place(18);
 
     let title = if edit_form.old.is_some() {
         "edit MCP server"
@@ -197,31 +193,55 @@ fn draw_server_form(
         (if edit_form.kind == 0 { "env" } else { "headers" }, 5),
         ("auto-allow", 1),
     ];
-    let y = inner.y;
 
-    draw_server_fields(frame, edit_form, inner, label_width, rows, y);
+    let (hits, y) = draw_server_fields(frame, edit_form, inner, label_width, rows);
 
     let hint = "secrets: 1 KEY=value per line → the OS keychain on save; KEY=${VAR}: an env var of codehead";
 
     frame.render_widget(
         Paragraph::new(Line::styled(hint, theme::muted())).wrap(Wrap { trim: false }),
         Rect {
-            y: inner.bottom().saturating_sub(2),
-            height: 2,
+            y,
+            height: inner.bottom().saturating_sub(y),
             ..inner
         },
     );
+
+    let keys = match edit_form.field {
+        1 => "↑↓: field · ←→: type · ctrl+s: save · esc: cancel",
+        4 => "↑↓: field · space: auto-allow · ctrl+s: save · esc: cancel",
+        _ => "↑↓: field · ctrl+s: save · esc: cancel",
+    };
+
+    frame.render_widget(
+        Paragraph::new(theme::frame_hints(keys, form_area.width)),
+        Rect {
+            x: form_area.x + 1,
+            y: form_area.bottom().saturating_sub(1),
+            width: form_area.width.saturating_sub(2),
+            height: 1,
+        },
+    );
+
+    hits
 }
 
+/// (the click targets, the row below the fields)
 fn draw_server_fields(
     frame: &mut Frame<'_>,
     edit_form: &mut Box<super::EditForm>,
     inner: Rect,
     label_width: u16,
     rows: [(&str, u16); 5],
-    mut y: u16,
-) {
+) -> (Vec<(Rect, usize)>, u16) {
+    let mut hits = Vec::new();
+    let mut y = inner.y;
+
     for (i, (label, height)) in rows.iter().enumerate() {
+        if y >= inner.bottom() {
+            break;
+        }
+
         let focused = edit_form.field == i;
         let label_area = Rect {
             y,
@@ -242,7 +262,8 @@ fn draw_server_fields(
             y,
             width: inner.width.saturating_sub(label_width),
             height: *height,
-        };
+        }
+        .intersection(inner);
 
         match i {
             0 => {
@@ -250,7 +271,7 @@ fn draw_server_fields(
                 edit_form.name.render(frame, input_area, focused);
             }
             1 => {
-                draw_server_kind(frame, edit_form, focused, input_area);
+                hits.extend(draw_server_kind(frame, edit_form, focused, theme::outdent(input_area)));
             }
             2 => {
                 frame.render_widget(Paragraph::new("").style(theme::panel()), input_area);
@@ -260,21 +281,43 @@ fn draw_server_fields(
                 frame.render_widget(Paragraph::new("").style(theme::panel()), input_area);
                 edit_form.secrets.render(frame, input_area, focused);
             }
-            _ => draw_auto_allow(frame, input_area, focused, edit_form.auto_allow),
+            _ => {
+                draw_auto_allow(frame, theme::outdent(input_area), focused, edit_form.auto_allow);
+                hits.push((theme::outdent(input_area), KINDS.len()));
+            }
         }
 
         y += height + 1;
     }
+
+    (hits, y)
 }
 
-fn draw_server_kind(frame: &mut Frame<'_>, edit_form: &mut Box<super::EditForm>, focused: bool, input_area: Rect) {
+fn draw_server_kind(
+    frame: &mut Frame<'_>,
+    edit_form: &super::EditForm,
+    focused: bool,
+    input_area: Rect,
+) -> Vec<(Rect, usize)> {
     let spans: Vec<Span> = KINDS
         .iter()
         .enumerate()
         .map(|(index, kind)| Span::styled(format!(" {kind} "), kind_style(index == edit_form.kind, focused)))
         .collect();
 
+    let mut x = input_area.x;
+    let mut hits = Vec::new();
+
+    for (index, span) in spans.iter().enumerate() {
+        let width = span.width() as u16;
+
+        hits.push((Rect { x, width, ..input_area }.intersection(input_area), index));
+        x += width;
+    }
+
     frame.render_widget(Paragraph::new(Line::from(spans)), input_area);
+
+    hits
 }
 
 fn modal_box(frame: &mut Frame, area: Rect, modal_area: Rect, title: &str) -> Rect {

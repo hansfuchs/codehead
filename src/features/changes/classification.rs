@@ -91,7 +91,12 @@ fn git_state(view: &View) -> String {
         .as_ref()
         .filter(|review| !review.findings.is_empty())
     {
-        let _ = write!(text, " · {} findings ({})", review.findings.len(), review.model);
+        let _ = write!(
+            text,
+            " · {} ({})",
+            crate::domain::naming::counted(review.findings.len(), "finding"),
+            review.model
+        );
     }
 
     text
@@ -215,7 +220,10 @@ fn summary_view(view: &View) -> Line<'static> {
                 format!("{} · ", crate::ui::thread_card::fit(&commit.subject, 60)),
                 theme::text(),
             ),
-            Span::styled(format!("{all} files · "), theme::muted()),
+            Span::styled(
+                format!("{} · ", crate::domain::naming::counted(all, "file")),
+                theme::muted(),
+            ),
             Span::styled(format!("+{add}"), Style::default().fg(theme::pal().success())),
             Span::styled(format!(" −{del}"), Style::default().fg(theme::pal().error())),
             Span::styled(format!(" · {state} · read only"), theme::muted()),
@@ -234,7 +242,10 @@ fn summary_view(view: &View) -> Line<'static> {
 
     let mut spans = vec![
         Span::styled(format!(" {}", view.against()), theme::text()),
-        Span::styled(format!(" · {all} files · "), theme::muted()),
+        Span::styled(
+            format!(" · {} · ", crate::domain::naming::counted(all, "file")),
+            theme::muted(),
+        ),
         Span::styled(format!("+{add}"), Style::default().fg(theme::pal().success())),
         Span::styled(format!(" −{del}"), Style::default().fg(theme::pal().error())),
     ];

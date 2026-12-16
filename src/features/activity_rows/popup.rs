@@ -14,7 +14,7 @@ pub(super) fn draw_frame(frame: &mut Frame, area: Rect, title: &str, hint: &str)
         .border_type(BorderType::Plain)
         .border_style(theme::accent())
         .title(Span::styled(title, theme::accent_bold()))
-        .title_bottom(Line::styled(hint, theme::muted()).right_aligned());
+        .title_bottom(theme::frame_hints(hint, area.width).right_aligned());
     let inner = block.inner(area);
 
     frame.render_widget(block, area);

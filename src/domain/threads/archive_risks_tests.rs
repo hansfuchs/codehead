@@ -73,7 +73,7 @@ fn submodule_work_holds_the_archive() {
     let lines = of(&thread).unwrap();
 
     assert!(
-        lines.contains(&"submodule s: 1 uncommitted files · 1 commits on 0 remote".to_string()),
+        lines.contains(&"submodule s: 1 uncommitted file · 1 commit on 0 remote".to_string()),
         "{lines:?}"
     );
 
@@ -96,8 +96,8 @@ fn nested_repo_and_ignored_files_hold_the_archive() {
     assert_eq!(
         lines,
         vec![
-            "nested repo n: 1 commits on 0 remote".to_string(),
-            "1 ignored files: .env.local".to_string()
+            "nested repo n: 1 commit on 0 remote".to_string(),
+            "1 ignored file: .env.local".to_string()
         ]
     );
 

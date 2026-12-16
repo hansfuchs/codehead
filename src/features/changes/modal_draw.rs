@@ -99,7 +99,7 @@ fn comment_severity(
 
     spans.push(Span::styled(
         if *on_level {
-            " ←→ · ↓ text"
+            " ←→: severity · ↓: text"
         } else {
             " ↑ on the 1st row: severity"
         },
@@ -302,9 +302,9 @@ fn comment_buttons(frame: &mut Frame<'_>, target: &mut Target, inner: Rect, moda
             Span::styled(cancel, theme::muted()),
             Span::styled(
                 if matches!(target, Target::Reply(_)) {
-                    "  ctrl+enter save · esc cancel"
+                    "  ctrl+enter: save · esc: cancel"
                 } else {
-                    "  ctrl+enter save · esc cancel · 0 text: delete"
+                    "  ctrl+enter: save · esc: cancel · 0 text: delete"
                 },
                 theme::muted(),
             ),
@@ -408,7 +408,7 @@ fn confirm_buttons(frame: &mut Frame<'_>, yes: &mut bool, inner: Rect, modal_dra
             Span::styled(" yes ", yes_style),
             Span::raw("  "),
             Span::styled(" no ", no_style),
-            Span::styled("   y / n · ←→ · enter", theme::muted()),
+            Span::styled("   y / n · ←→: choice · enter: ok", theme::muted()),
         ])),
         row,
     );

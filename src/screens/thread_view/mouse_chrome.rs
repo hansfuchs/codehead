@@ -78,6 +78,11 @@ impl View {
             return true;
         }
 
+        if click && self.layout.badge_rect.contains(at) {
+            self.open_notes_panel();
+            return true;
+        }
+
         // the view bar
         if click && let Some(&(_, pane)) = self.layout.bar_rects.iter().find(|(rect, _)| rect.contains(at)) {
             self.go_to(pane);

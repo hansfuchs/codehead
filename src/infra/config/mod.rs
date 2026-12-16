@@ -79,7 +79,7 @@ pub(crate) struct File {
     /// Paths a worktree's setup script reads in its sandbox (`.env` of the main checkout),
     /// space separated; relative: to the main checkout. Default: none.
     pub setup_read: Option<String>,
-    /// `[keys] sidebar`: the sidebar's threads, there and back (alt+t, on every screen).
+    /// `[keys] sidebar`: hides, shows the threads sidebar (alt+t, on every screen).
     pub sidebar_key: Option<String>,
     /// `[keys] quick`: the quick modal (alt+m, on every screen).
     pub quick_key: Option<String>,
@@ -382,7 +382,7 @@ struct HostKey {
     vars: &'static [&'static str],
     field: fn(&File) -> &Option<String>,
     default: &'static str,
-    /// The default of older versions: an alias, except in the editor (Flow's own chords).
+    /// The default of older versions: an alias; in the editor only the sidebar's.
     older: &'static str,
 }
 
@@ -488,7 +488,7 @@ pub(crate) fn host_key_labels() -> [String; 2] {
     host_keys(set_keys()).map(|bind| bind.label)
 }
 
-/// KEY is the sidebar's outside an editor: ctrl+p too while `sidebar` is not set.
+/// KEY is the sidebar's: ctrl+p too while `sidebar` is not set.
 pub(crate) fn is_sidebar_key(key: &ratatui::crossterm::event::KeyEvent) -> bool {
     pressed(set_keys(), SIDEBAR, key)
 }

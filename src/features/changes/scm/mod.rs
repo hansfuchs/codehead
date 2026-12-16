@@ -63,13 +63,14 @@ pub(super) enum PRow {
     CLevel(Level, usize),
     /// File (index), in the staged section.
     File(usize, bool),
-    /// A file of the comments: path, count.
-    CommentFile(String, usize),
+    /// A file of the comments: path, count, resolved ones.
+    CommentFile(String, usize, bool),
     Comment(usize),
     /// Open comments in another checkout: its root, their count (enter: the view goes there).
     Elsewhere(PathBuf, usize),
     Stash(usize),
-    Empty(&'static str),
+    /// 0 rows here: the columns before the hint, the hint.
+    Empty(usize, &'static str),
     /// PR mode: the commit picker.
     Pick,
     /// The commits' group (pushed: true): its count.

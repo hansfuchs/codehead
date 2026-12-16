@@ -6,10 +6,11 @@ use std::cell::RefCell;
 
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
-use ratatui::layout::Rect;
+use ratatui::layout::{Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Widget;
+use unicode_width::UnicodeWidthStr;
 
 use crate::domain::spaces::Space;
 use crate::ui::theme;
@@ -130,23 +131,97 @@ pub(crate) fn step(choices: &[Choice], delta: isize) {
 const LEAD: &str = "space  ";
 /// The blank and the `‹` column a tab group puts between its lead and its 1st pill.
 const GAP: &str = "   ";
+/// [`GAP`] with pills out of view at the left.
+const GAP_MORE: &str = " ‹ ";
+
+/// The pills of the last draw, for clicks.
+#[derive(Default)]
+pub(crate) struct Pills(Vec<(Rect, Option<String>)>);
+
+impl Pills {
+    /// A click at AT on a pill: it is the session's pick. True: a pill was hit.
+    pub(crate) fn click(&self, at: Position) -> bool {
+        let Some((_, id)) = self.0.iter().find(|(rect, _)| rect.contains(at)) else {
+            return false;
+        };
+
+        set_pick(id.clone());
+
+        true
+    }
+}
 
 /// The row on AREA's 1st line: the pick as a tab pill (FOCUSED: accent), a space's `▪` in its color.
-pub(crate) fn draw(buf: &mut Buffer, area: Rect, choices: &[Choice], focused: bool) {
+pub(crate) fn draw(buf: &mut Buffer, area: Rect, choices: &[Choice], focused: bool) -> Pills {
     if area.height == 0 || choices.is_empty() {
-        return;
+        return Pills::default();
     }
+
+    let row = Rect { height: 1, ..area };
 
     let current = pick();
     let at = choices.iter().position(|choice| choice.id == current).unwrap_or(0);
-    let mut spans = vec![Span::styled(LEAD, theme::muted()), Span::raw(GAP)];
+    let mut x = row.x + (LEAD.len() + GAP.len()) as u16;
+    let shown = window(choices, at, row.right().saturating_sub(x));
+    let before = if shown.start > 0 { GAP_MORE } else { GAP };
+    let mut spans = vec![Span::styled(LEAD, theme::muted()), Span::styled(before, theme::muted())];
+    let mut pills = Vec::new();
 
-    for (i, choice) in choices.iter().enumerate() {
+    for (i, choice) in choices.iter().enumerate().take(shown.end).skip(shown.start) {
+        let width = pill_width(choice);
+
+        pills.push((Rect { x, width, ..row }.intersection(row), choice.id.clone()));
+        x += width + 1;
         spans.extend(choice_spans(&choice.label, choice.color, i == at, focused));
         spans.push(Span::raw(" "));
     }
 
-    Line::from(spans).render(Rect { height: 1, ..area }, buf);
+    // a click on `‹` `›`: the next pill out of view on that side
+    if shown.start > 0 {
+        let more = Rect {
+            x: row.x + LEAD.len() as u16,
+            width: GAP.len() as u16,
+            ..row
+        };
+
+        pills.push((more, choices[shown.start - 1].id.clone()));
+    }
+
+    if shown.end < choices.len() {
+        spans.push(Span::styled("›", theme::muted()));
+        pills.push((
+            Rect { x, width: 1, ..row }.intersection(row),
+            choices[shown.end].id.clone(),
+        ));
+    }
+
+    Line::from(spans).render(row, buf);
+
+    Pills(pills)
+}
+
+fn pill_width(choice: &Choice) -> u16 {
+    let mark = if choice.color.is_some() { 2 } else { 0 };
+
+    (choice.label.width() + mark + 2) as u16
+}
+
+/// The choices in view in ROOM columns: the picked one (AT) always, 2 columns stay for the `›`.
+fn window(choices: &[Choice], at: usize, room: u16) -> std::ops::Range<usize> {
+    let fits = |start: usize, end: usize| {
+        let taken: u16 = choices[start..end].iter().map(|choice| pill_width(choice) + 1).sum();
+        let more = if end < choices.len() { 2 } else { 0 };
+
+        taken + more <= room + 1
+    };
+
+    let start = (0..at).find(|&start| fits(start, at + 1)).unwrap_or(at);
+    let end = (at + 1..=choices.len())
+        .rev()
+        .find(|&end| fits(start, end))
+        .unwrap_or(at + 1);
+
+    start..end
 }
 
 /// 1 choice ` ▪ label ` as a tab (PICKED, FOCUSED: the pill): the `▪` (COLOR: a space's) in the

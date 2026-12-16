@@ -53,6 +53,8 @@ impl View {
     fn close_prompt_dropdowns(&mut self) {
         let esc = super::KeyEvent::new(super::KeyCode::Esc, super::KeyModifiers::NONE);
 
+        self.prompt.hist.close();
+
         let mut rounds = 0;
 
         while rounds < 8 && self.prompt_dropdown() {

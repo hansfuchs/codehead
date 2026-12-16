@@ -257,7 +257,7 @@ fn monitor_bar_click_opens_details_and_escape_closes_without_navigation() {
 
     assert!(text.contains("smoke job progress"));
     assert!(text.contains("tail -f smoke.log"));
-    assert!(text.contains("d d end"));
+    assert!(text.contains("d d: end"));
     assert!(panel.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)));
     assert!(!panel.open);
     assert_eq!(panel.rows(100, 20), 1);

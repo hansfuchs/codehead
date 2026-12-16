@@ -5,7 +5,6 @@ struct BarRight {
     link_w: usize,
     badge: Vec<Span<'static>>,
     badge_w: usize,
-    used: usize,
 }
 impl View {
     pub(super) fn draw_bar(&mut self, frame: &mut Frame, top: Rect) {
@@ -27,7 +26,9 @@ impl View {
             .map(|span| unicode_width::UnicodeWidthStr::width(span.content.as_ref()))
             .sum();
 
-        let link = self.bar_link();
+        let link = self.bar_link().filter(|(label, _)| {
+            usize::from(top.width) > unicode_width::UnicodeWidthStr::width(label.as_str()) + used + 4
+        });
 
         let link_w = link
             .as_ref()
@@ -61,7 +62,6 @@ impl View {
                 link_w,
                 badge,
                 badge_w,
-                used,
             },
         );
 
@@ -159,27 +159,15 @@ impl View {
     }
 }
 
-fn draw_bar_badge(
-    frame: &mut Frame<'_>,
-    top: Rect,
-    link_w: usize,
-    badge: Vec<Span<'static>>,
-    badge_w: usize,
-    used: usize,
-) {
-    let shown_link_w = if top.width as usize > link_w + used + 4 {
-        link_w
-    } else {
-        0
-    };
-
+fn draw_bar_badge(frame: &mut Frame<'_>, top: Rect, link_w: usize, badge: Vec<Span<'static>>, badge_w: usize) -> Rect {
     let area = Rect {
-        x: top.right().saturating_sub((shown_link_w + badge_w + 1) as u16),
+        x: top.right().saturating_sub((link_w + badge_w + 1) as u16),
         width: badge_w as u16,
         ..top
     };
 
     frame.render_widget(Paragraph::new(Line::from(badge)), area);
+    area
 }
 
 fn count_label(label: &str, count: usize) -> String {
@@ -218,12 +206,9 @@ fn draw_bar_right(view: &mut View, frame: &mut Frame, top: Rect, right: BarRight
         link_w,
         badge,
         badge_w,
-        used,
     } = right;
 
-    if let Some((text, url)) = link
-        && top.width as usize > link_w + used + 4
-    {
+    if let Some((text, url)) = link {
         let area = Rect {
             x: top.right() - link_w as u16,
             width: link_w as u16,
@@ -240,7 +225,5 @@ fn draw_bar_right(view: &mut View, frame: &mut Frame, top: Rect, right: BarRight
         view.urls_state.url_rect = Some((area, url));
     }
 
-    if badge_w > 0 {
-        draw_bar_badge(frame, top, link_w, badge, badge_w, used);
-    }
+    view.layout.badge_rect = draw_bar_badge(frame, top, link_w, badge, badge_w);
 }

@@ -41,7 +41,7 @@ impl View {
         self.text_preview.scroll = self.text_preview.scroll.min(lines.len().saturating_sub(1));
         let head = Line::from(vec![
             Span::styled(format!(" {} ", self.shown(path)), theme::bold()),
-            Span::styled(format!("{} lines", lines.len()), theme::muted()),
+            Span::styled(crate::domain::naming::counted(lines.len(), "line"), theme::muted()),
         ]);
 
         frame.render_widget(Paragraph::new(head), Rect { height: 1, ..preview });
@@ -192,9 +192,9 @@ fn draw_view(view: &mut View, frame: &mut Frame, area: Rect) {
 
     if view.files.is_empty() {
         let empty = if view.attached.is_some() {
-            "  0 attachments yet: ctrl+v in the prompt pastes an image, a dropped file attaches it · esc: back"
+            " 0 attachments yet: ctrl+v in the prompt pastes an image, a dropped file attaches it · esc: back"
         } else {
-            "  0 files yet: the files the agents write, and the home repo's notes of this thread · menu: yazi"
+            " 0 files yet: the files the agents write, and the home repo's notes of this thread · menu: yazi"
         };
 
         frame.render_widget(Paragraph::new(Line::styled(empty, theme::muted())), area);
@@ -212,7 +212,7 @@ fn draw_view(view: &mut View, frame: &mut Frame, area: Rect) {
 
     if view.visible.is_empty() {
         frame.render_widget(
-            Paragraph::new(Span::styled("  0 matches", theme::muted())),
+            Paragraph::new(Span::styled(" 0 matches", theme::muted())),
             Rect { height: 1, ..list },
         );
         return;

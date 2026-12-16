@@ -51,7 +51,7 @@ impl View {
     }
 }
 
-fn take_history_pick(view: &mut View) {
+pub(super) fn take_history_pick(view: &mut View) {
     if let Some(text) = view.prompt.hist.picked.take() {
         view.prompt.input.set_text(&text);
     }

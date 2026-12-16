@@ -94,3 +94,19 @@ fn checkout_click_changes_selected_option() {
 
     let _ = std::fs::remove_dir_all(&app.cfg.drafts);
 }
+
+#[test]
+fn a_click_on_the_notifications_opens_them() {
+    let mut app = app_with(None);
+    let _ = dump(&mut app, 120, 42);
+
+    app.preview.regions.badge = Rect::new(100, 0, 8, 1);
+    click(&mut app, Rect::new(101, 0, 1, 1));
+
+    assert!(
+        app.overlays.notes_panel.is_some() || app.overlays.toast.is_some(),
+        "the panel, or the toast with 0 unseen"
+    );
+
+    let _ = std::fs::remove_dir_all(&app.cfg.drafts);
+}

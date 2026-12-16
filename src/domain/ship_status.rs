@@ -73,7 +73,10 @@ impl Status {
             None => format!("commit: {} · {seconds}s", self.step.label()),
             Some((_, End::Drafted(_))) => format!("commit: ready to commit · {seconds}s"),
             Some((_, End::Committed(others))) => {
-                format!("commit: {others} commits for other threads · 0 changes of this thread · {seconds}s")
+                format!(
+                    "commit: {} for other threads · 0 changes of this thread · {seconds}s",
+                    crate::domain::naming::counted(*others, "commit")
+                )
             }
             Some((_, End::CheckFailed)) => format!("commit: {} failed · failures sent to the agent", self.check),
             Some((_, End::Broke(error))) => format!("commit: {} failed: {error}", self.step.label()),

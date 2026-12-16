@@ -162,9 +162,9 @@ impl ShipRow {
         };
 
         let hint = if self.drafted() {
-            " enter changes · d dismiss · esc close "
+            " enter: changes · d: dismiss · esc: close "
         } else {
-            " ↑↓ scroll · end follow · d dismiss · esc close "
+            " ↑↓: scroll · end: follow · d: dismiss · esc: close "
         };
 
         let inner = super::popup::draw_frame(frame, self.popup, " ship ", hint);

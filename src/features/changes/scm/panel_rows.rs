@@ -86,7 +86,7 @@ fn panel_commit_rows(panel: &Panel, mut rows: Vec<PRow>, view: &View) -> Vec<PRo
     }
 
     if history.list.is_empty() {
-        rows.push(PRow::Empty("0 commits on the branch"));
+        rows.push(PRow::Empty(3, "0 commits on the branch"));
     }
 
     // a running push: its commits on their own, above UNPUSHED
@@ -117,7 +117,7 @@ fn panel_commit_rows(panel: &Panel, mut rows: Vec<PRow>, view: &View) -> Vec<PRo
     }
 
     if history.more {
-        rows.push(PRow::Empty("older commits: not listed"));
+        rows.push(PRow::Empty(3, "older commits: not listed"));
     }
 
     rows
@@ -148,11 +148,13 @@ fn panel_commit_files(
 
 fn append_commit_empty(rows: &mut Vec<PRow>, view: &View) {
     if view.changes.files.is_empty() {
-        rows.push(PRow::Empty(if view.loaded.is_none() && view.error.is_none() {
+        let hint = if view.loaded.is_none() && view.error.is_none() {
             "reading the commit…"
         } else {
             "0 files"
-        }));
+        };
+
+        rows.push(PRow::Empty(7, hint));
     }
 }
 
@@ -167,7 +169,7 @@ fn panel_comment_rows(panel: &Panel, rows: &mut Vec<PRow>, view: &View) {
 
     if !panel.folded.contains(&Fold::Sec(Sec::Comments)) {
         if here.is_empty() && away.is_empty() {
-            rows.push(PRow::Empty("c on lines: a comment"));
+            rows.push(PRow::Empty(3, "c on lines: a comment"));
         }
 
         // OPEN (per severity, as the changes' levels: its files, their comments), RESOLVED
@@ -196,7 +198,7 @@ fn panel_comment_states(panel: &Panel, rows: &mut Vec<PRow>, view: &View, here: 
         }
 
         if resolved {
-            append_comment_files(rows, &at);
+            append_comment_files(rows, &at, resolved);
             continue;
         }
 
@@ -218,12 +220,12 @@ fn panel_comment_files(panel: &Panel, rows: &mut Vec<PRow>, view: &View, at: &[(
         rows.push(PRow::CLevel(level, of.len()));
 
         if !panel.folded.contains(&Fold::CLevel(level)) {
-            append_comment_files(rows, &of);
+            append_comment_files(rows, &of, false);
         }
     }
 }
 
-fn append_comment_files(rows: &mut Vec<PRow>, at: &[(usize, &str)]) {
+fn append_comment_files(rows: &mut Vec<PRow>, at: &[(usize, &str)], resolved: bool) {
     let mut paths: Vec<&str> = Vec::new();
 
     for &(_, path) in at {
@@ -239,7 +241,7 @@ fn append_comment_files(rows: &mut Vec<PRow>, at: &[(usize, &str)]) {
             .map(|(i, _)| *i)
             .collect();
 
-        rows.push(PRow::CommentFile(path.to_string(), of.len()));
+        rows.push(PRow::CommentFile(path.to_string(), of.len(), resolved));
         rows.extend(of.into_iter().map(PRow::Comment));
     }
 }
@@ -303,7 +305,7 @@ fn panel_rows_view(view: &View) -> Vec<PRow> {
 
     if !panel.folded.contains(&Fold::Sec(Sec::Stash)) {
         if view.stash_state.stash.is_empty() {
-            rows.push(PRow::Empty("z on lines / files: stash them"));
+            rows.push(PRow::Empty(3, "z on lines / files: stash them"));
         }
 
         rows.extend((0..view.stash_state.stash.len()).map(PRow::Stash));

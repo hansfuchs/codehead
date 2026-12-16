@@ -33,7 +33,7 @@ impl View {
             return Some(false);
         }
 
-        // alt+t: the threads and back, from every field, box and dropdown, the quick modal too
+        // alt+t: hides or shows the sidebar, from every field, box and dropdown, the quick modal too
         if crate::infra::config::is_sidebar_key(&key) {
             self.menu = None;
             self.toggle_sidebar();

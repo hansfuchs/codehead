@@ -29,11 +29,11 @@ impl Panel {
         frame.render_widget(Clear, panel);
 
         let hints = if self.adding.is_some() {
-            " enter add · esc cancel "
+            " enter: add · esc: cancel "
         } else if self.repo.is_some() {
-            " ↑↓ move · space level · d default · r repo default · enter save · esc cancel "
+            " ↑↓: move · space: level · d: default · r: repo default · enter: save · esc: cancel "
         } else {
-            " ↑↓ move · space level · d default · enter save · esc cancel "
+            " ↑↓: move · space: level · d: default · enter: save · esc: cancel "
         };
 
         let block = Block::new()
@@ -44,7 +44,7 @@ impl Panel {
                 format!(" sandbox access · {} ", self.title),
                 theme::accent_bold(),
             ))
-            .title_bottom(Span::styled(hints, theme::muted()))
+            .title_bottom(theme::frame_hints(hints, panel.width))
             .style(theme::text());
         let inner = block.inner(panel);
 

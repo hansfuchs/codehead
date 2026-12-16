@@ -302,7 +302,7 @@ fn f_filters_by_name_and_content_with_marks_esc_clears_enter_jumps() {
     let text = screen(&mut view, 100, 30);
 
     assert!(text[1].contains("› fn t()"), "{}", text[1]);
-    assert!(text.iter().any(|line| line.contains("1 files match")), "{text:#?}");
+    assert!(text.iter().any(|line| line.contains("1 file found")), "{text:#?}");
     assert!(
         text.iter().any(|line| line.contains("tests/a_test.rs")) && !text.iter().any(|line| line.contains("src/a.rs")),
         "content hit across tabs: {text:#?}"
@@ -435,5 +435,32 @@ fn v_on_a_hunk_reviews_the_hunk_the_last_one_the_file() {
     assert!(
         view.is_reviewed(&view.changes.files[0].clone()),
         "every hunk: the file reviewed"
+    );
+}
+
+#[test]
+fn a_cut_path_keeps_its_file_name_and_its_filter_marks() {
+    let diff = DIFF.replace("src/a.rs", "src/a/very/long/folder/path/that/never/fits/alpha.rs");
+    let mut view = view(parse(&diff));
+
+    screen(&mut view, 50, 30);
+    view.key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::CONTROL));
+
+    for character in "alpha".chars() {
+        press(&mut view, KeyCode::Char(character));
+    }
+
+    let rows = screen(&mut view, 50, 30);
+    let head = row_of(&rows, "/alpha.rs");
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(50, 30)).unwrap();
+
+    terminal.draw(|frame| view.draw(frame, frame.area())).unwrap();
+    let start = rows[head].split("alpha").next().unwrap().chars().count() as u16;
+    let cell = &terminal.backend().buffer()[(start, head as u16)];
+
+    assert!(rows[head].contains('…'), "{rows:#?}");
+    assert!(
+        cell.fg == theme::pal().accent || cell.modifier.contains(ratatui::style::Modifier::UNDERLINED),
+        "{rows:#?}"
     );
 }

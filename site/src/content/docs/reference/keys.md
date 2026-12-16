@@ -8,7 +8,7 @@ description: The keys of each screen.
 `codehead help all` prints the full list, `codehead help <command>` 1 command. ⌘ keys need a terminal with the kitty keyboard protocol.
 `alt+t`, `alt+m` and `>` are the defaults of the settings `[keys] sidebar`, `quick` and `command`
 (a key codehead binds to something else is refused). `ctrl+p` and `ctrl+i`, the older keys, still
-work outside the editor while the setting is not set. A key set to the other's default swaps the
+work while the setting is not set (`ctrl+i` outside the editor). A key set to the other's default swaps the
 2; both set to 1 key: the sidebar gets it, the quick commands keep a default (every footer names the real keys). `tab` walks the regions of every screen (the focus);
 the arrows walk inside a region (fields, rows, a row of tabs).
 
@@ -16,7 +16,7 @@ Rules on every screen:
 
 - 1 key, 1 meaning. A letter key never acts with `ctrl` / `alt` / `⌘` held (`alt+P` never pushes).
 - The same keys everywhere: `tab` / `shift+tab` the next / previous region, `ctrl+.` the actions
-  of the thing in focus (the context menu), `alt+t` the threads and back, `alt+m` the quick commands, `e` the IDE / editor at the thing,
+  of the thing in focus (the context menu), `alt+t` hides, shows the threads, `alt+m` the quick commands, `e` the IDE / editor at the thing,
   `d d` delete, `r` read again, `enter` act / edit.
 - `esc` goes 1 level back. It never saves. Edited text goes only on a 2nd `esc` within 2 s.
 - Outward or destructive keys ask first: a 2nd press (`d d`, `S S`, `enter enter`) or a yes / no box.
@@ -28,10 +28,10 @@ Rules on every screen:
 
 | Key | Action |
 | --- | --- |
-| `alt+t` | the threads sidebar takes the keys, the cursor on this thread; `alt+t` or `esc` there: the keys go back where they were (the editor, the prompt, the view). `↑↓` a thread, `enter` opens it, `ctrl+f` filters. A window with 0 room for the sidebar says so and moves nothing |
+| `alt+t` | hides the threads sidebar for the session; again: shows it with the keys, the cursor on this thread. `esc` there: the keys go back where they were (the editor, the prompt, the view), the sidebar stays. `↑↓` a thread, `enter` opens it, `ctrl+f` filters. A start screen narrower than 109 columns shows the threads in place of its content, until `esc`. A thread with 0 room for the sidebar says so and moves nothing |
 | `alt+m` | the quick commands: each with its letter (`n` new thread, `h` home, `,` settings, `u` notifications, `b` hide / show the sidebar; in a thread: `e` IDE, `i` interrupt, `y` yazi, `a` agents box), then the keys of the part of the screen that has the keys now. `↑↓` `enter` or a letter runs, `esc` / `alt+m` closes |
 | `alt+1` / `F1` | the code tab, the keys in its editor. In the editor: the keys to the prompt (start screen: the tabs row) |
-| `ctrl+n` (setting `[keys] notifications`) | notifications, from everywhere: questions, blocked agents, flow gates, errors, usage limits, PR conflicts / failed checks / comments, `@owner` mentions, context ≥ 90 %, threads done, `system` (a missing tool: `enter` copies the command that fixes it) (`↑↓` move, `enter` jump to the event, `x` mark seen, `esc` close). The header shows the counts; a note goes once its event was on screen for 1 s |
+| `ctrl+n` (setting `[keys] notifications`) | notifications, from everywhere (or a click on the counts in the header): questions, blocked agents, flow gates, errors, usage limits, PR conflicts / failed checks / comments, `@owner` mentions, context ≥ 90 %, threads done, `system` (a missing tool: `enter` copies the command that fixes it) (`↑↓` move, `enter` jump to the event, `x` mark seen, `esc` close). The header shows the counts; a note goes once its event was on screen for 1 s |
 | `tab` / `shift+tab` | the next / previous region: the focus key. Start screen: the tabs row ↔ the tab's content (settings: its sub-tabs too; the merge tab: the list → the open PR → its prompt). Thread view: the prompt → the view → the source control panel → the repo tabs → an open question → the agents box. The menu: its tab bar → tab groups → list. A dropdown of the prompt and shell mode keep `tab` (it completes). `↑` `↓` walk the fields |
 | `ctrl+.` | the context menu: the actions of the thing in focus (a line, a comment, a file, a commit, a PR stop, an agent, a card, the prompt), each with its letter (the letter runs the row; the actions with 0 key of their own live only here); beside / above / below the thing, never over it (the panel's: right of the panel). `↑↓` `enter`, `1`-`9`, a row's key; an outward row: `enter enter`. `shift+F10` and the menu key: the same, in any terminal (`ctrl+.` needs the kitty keyboard protocol) |
 | `F1`-`F4`, `alt+1`-`alt+4` | start screen: the tabs code, new, merge, settings (macOS: Option as Meta) |
@@ -43,13 +43,13 @@ Rules on every screen:
 ## Code tab
 
 The editor (setting `code_editor`: Flow, Neovim, Helix, a command) gets every key, `esc`, `tab`,
-`ctrl+p` and `F2`-`F5` too. codehead keeps only:
+and `F2`-`F5` too. codehead keeps only:
 
 | Key | Action |
 | --- | --- |
 | `alt+1` / `F1` | the keys to the prompt (start screen: the tabs row), again: back to the editor. Flow opens its help on `F1`: here only from its command palette |
 | `alt+2`-`alt+5` | another tab (start screen: `alt+2`-`alt+4`) |
-| `alt+t` | the threads, again: back to the editor |
+| `alt+t`, `ctrl+p` | hides the threads sidebar, again: shows it with the keys (`esc`: back to the editor). `ctrl+p` goes to the editor once `[keys] sidebar` is set, also to `"alt+t"` |
 | `alt+m` | the quick commands |
 
 `esc` and `tab` never walk into the editor. The bottom row names who has the keys (`EDITOR`,
@@ -111,7 +111,7 @@ With 1 [space](/docs/concepts/spaces/) or more:
 | shell dir | the thread's checkout with the most line changes (uncommitted + commits since the thread began); your pick stays per thread. `cd DIR` alone (0 `&&` `;` `\|`) sets it, 0 command run |
 | `↑` `↓` (shell mode) | the thread's shell commands, newest first, like a terminal; `↓` below the newest: back to your draft |
 | `↓` (shell mode, on your draft) | edit the shell dir (`in …` below the prompt): a dropdown of its dirs as you type, `tab` completes, `enter` sets it, `esc` / `↑` back to the prompt |
-| `ctrl+.` → search the shell history (shell mode) | search the thread's commands and your shell history (fzf, else a built-in fuzzy filter): the best match at the bottom, right above the prompt; `↑` / `ctrl+r` worse matches, `↓` better ones, `enter` / `tab` take it, `esc` closes |
+| `ctrl+.` → search the shell history (shell mode) | search the thread's commands and your shell history (fzf, else a built-in fuzzy filter): the best match at the bottom, right above the prompt; `↑` / `ctrl+r` worse matches, `↓` better ones, `enter` / `tab` / a click take it, `esc` closes |
 | `↑` `↓` | a question open: its choices; else sent messages (an empty prompt too: shell commands only in shell mode) |
 | a path (`src/`, `~/x/`, `/usr/`) | a dropdown of that dir's entries; a name with a space gets a `"` in front (a file: one after it too), the dropdown goes on inside the quote |
 | `#` | a dropdown of your [shortcuts](/docs/dx/shortcuts/), a 2nd box with the text: `↑` `↓` preview it in place, `tab` / `enter` take the text; a `#name` left in the prompt expands on send |
@@ -131,7 +131,7 @@ With 1 [space](/docs/concepts/spaces/) or more:
 | `pgup` `pgdn`, `shift+↑↓`, wheel | scroll the stream |
 | `F1`-`F5`, `alt+1`-`alt+5` | code / chat / changes / merge / files (the view bar on the top row), the keys go with it. The editor keeps `F2`-`F5`: use `alt+2`-`alt+5` there |
 | `ctrl+.` → `\` | changes view: the chat on its right on / off (from 160 columns; on by default) |
-| `ctrl+f` | the search bar above the prompt: the chat's messages, notes, shell, tool calls; `enter` / `↑` the next older match, `↓` the next newer one (both wrap), `esc` closes. Another view: its filter |
+| `ctrl+f` | the search bar above the prompt: the chat's messages, notes, shell, tool calls; `enter` / `↑` the next older match, `shift+enter` the next newer one (both wrap), `↓` the agents (`←→` or a click: only its messages), `esc` closes. Another view: its filter |
 | `tab` → the agents box, a click on an agent | the agents box (above the prompt, or the sidebar) has the keys: `←` `→` an agent, its menu right above its name (a click on a row runs it, a click on the agent again or out of the menu closes it): `flow` (that agent's flow box), `remove` (`d d`, or `enter` twice), `replace with` (an agent off the thread takes over, its flow too); `1`-`3` pick a row, `esc` / `tab` back to the prompt |
 | agents box → flow, `> flow` | an agent's flow box: the steps (`s` skip, `j` jump, `c` change, `e` edit, `d d` remove); 0 flow: the flows to pick. `> flow`: the agent a message goes to |
 | a flow wait | a gate (approve or an outcome), a loop at its max (1 more round, move on): a question in the picker under the stream, after the agents' questions. It never takes the keys: write in the prompt, `ctrl+enter` sends it as a message (the wait stays); `tab` then `1`-`9` / `↑↓` `enter` answers, the prompt's text goes along as your note. An outcome back to a step needs that note; `reply` sends the prompt's text, the wait stays |

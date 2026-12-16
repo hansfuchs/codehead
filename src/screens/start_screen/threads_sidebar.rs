@@ -1,5 +1,5 @@
 //! The threads sidebar of the start screen: the thread list left of every tab and of its header,
-//! as in a thread (alt+t: its keys and back).
+//! as in a thread (alt+t hides and shows it).
 
 use super::{App, Frame, KeyCode, KeyEvent, MouseEvent, MouseEventKind, Position, Rect, theme};
 use crate::features::thread_list::{CardsAt, Keys, Out};
@@ -11,18 +11,23 @@ const CONTENT_MIN: u16 = 60;
 pub(super) struct ThreadsSidebar {
     /// The sidebar as drawn (0 width: off).
     pub(super) rect: Rect,
-    /// The list has the keys (alt+t, a click on it; alt+t, esc, tab or a click out of it: the
-    /// tab's content again).
+    /// The list has the keys (alt+t shows it with them, a click on it; esc, tab or a click out of
+    /// it: the tab's content again).
     pub(super) keys: bool,
-    /// The tabs row had the keys before the list: alt+t and esc give them back to it.
+    /// The tabs row had the keys before the list: esc and a hide give them back to it.
     from_tabs: bool,
-    /// Why the last draw had 0 room for the list.
-    blocked: Option<String>,
+    /// 0 room for the list and the content: the list takes the window while it has the keys.
+    narrow: bool,
 }
 
 impl ThreadsSidebar {
     pub(super) fn shown(&self) -> bool {
         self.rect.width > 0
+    }
+
+    /// The list is on screen in the content's place.
+    pub(super) fn covers(&self) -> bool {
+        self.narrow && self.shown()
     }
 }
 
@@ -33,28 +38,30 @@ impl App {
 
         crate::ui::sidebar::settle(sidebar.keys);
 
-        sidebar.blocked = crate::ui::sidebar::no_room(area, needs, 0);
+        sidebar.narrow = area.width < needs;
 
-        // the agent form: a screen of its own, 0 sidebar. Settings: their rows need the width, the
-        // list shows only while it has the keys
+        // the agent form: a screen of its own, 0 sidebar
         let agent_form = matches!(self.overlays.modal, Some(super::Modal::Agent(_)));
-        let settings = self.tab == super::Tab::Settings && !sidebar.keys;
+        let room = sidebar.keys || !self.sidebar_needs_keys();
 
-        sidebar.blocked.is_none() && !agent_form && !settings && !crate::ui::sidebar::hidden()
+        room && !agent_form && !crate::ui::sidebar::hidden()
     }
 
-    /// The sidebar in its columns of AREA, from the top: AREA right of it (0 sidebar: AREA).
+    /// The list shows only while it has the keys: the settings' rows need the width, a narrow
+    /// window has 0 room for both.
+    fn sidebar_needs_keys(&self) -> bool {
+        self.tab == super::Tab::Settings || self.thread_list.sidebar.narrow
+    }
+
+    /// The sidebar in its columns of AREA, from the top: AREA right of it (0 sidebar, or it covers
+    /// the content: AREA).
     pub(super) fn draw_threads_sidebar(&mut self, frame: &mut Frame, area: Rect) -> Rect {
         let shown = self.threads_sidebar_on(area);
 
-        // the window shrank under the threads: their keys go back
-        if !shown && self.thread_list.sidebar.keys {
-            self.leave_threads();
-            self.toast_blocked();
-        }
-
         if !shown {
+            self.leave_threads();
             self.thread_list.sidebar.rect = Rect::default();
+            self.thread_list.tlist.put_away();
             return area;
         }
 
@@ -62,7 +69,16 @@ impl App {
 
         // 0 divider: the sidebar's solid bg ends 1 empty column left of the content
         let width = crate::ui::sidebar::width(area.width);
-        let rect = Rect { width, ..area };
+
+        let rect = if sidebar.narrow {
+            Rect {
+                height: area.height.saturating_sub(1),
+                ..area
+            }
+        } else {
+            Rect { width, ..area }
+        };
+
         let keys = sidebar.keys;
 
         sidebar.rect = rect;
@@ -76,12 +92,16 @@ impl App {
         let inner = Rect {
             x: rect.x + 1,
             y: rect.y + 1,
-            width: rect.width - 2,
+            width: rect.width.saturating_sub(2),
             height: rect.height.saturating_sub(1),
         };
 
         super::draw::draw_thread_list(self, frame, inner);
         theme::fill(frame.buffer_mut(), rect, theme::section());
+
+        if self.thread_list.sidebar.covers() {
+            return area;
+        }
 
         Rect {
             x: area.x + width + 1,
@@ -101,27 +121,33 @@ impl App {
         self.thread_list.tlist.focus = crate::features::thread_list::Focus::List;
     }
 
-    /// alt+t: there and back. The list takes the keys (a hidden sidebar shows while it has them);
-    /// in the list: the keys go back where they were.
+    /// alt+t: on screen, the sidebar goes for the session (its keys back where they were); else it
+    /// shows with the keys. Where it shows only with the keys, the key hides it there alone.
     pub(super) fn toggle_sidebar(&mut self) {
-        if self.thread_list.sidebar.keys {
+        // a dialog keeps the keys
+        if self.overlays.modal.is_some() || self.thread_list.tlist.editing() {
+            return;
+        }
+
+        let on_screen = self.thread_list.sidebar.shown() || self.sidebar_keys();
+
+        if on_screen {
             self.leave_threads();
-        } else if self.overlays.modal.is_some() {
-            // a dialog keeps the keys
-        } else if !self.toast_blocked() {
+            self.thread_list.sidebar.rect = Rect::default();
+            self.thread_list.tlist.put_away();
+        } else {
             self.focus_threads_sidebar();
         }
-    }
 
-    /// Why the window has 0 room for the threads, as a toast; false: it has room.
-    fn toast_blocked(&mut self) -> bool {
-        let Some(why) = self.thread_list.sidebar.blocked.clone() else {
-            return false;
-        };
+        if self.sidebar_needs_keys() {
+            return;
+        }
 
-        self.toast(why, true);
-
-        true
+        if on_screen {
+            crate::ui::sidebar::hide();
+        } else {
+            crate::ui::sidebar::show();
+        }
     }
 
     fn enter_threads(&mut self) {
@@ -140,7 +166,7 @@ impl App {
         }
     }
 
-    /// Where alt+t and esc bring the keys back to.
+    /// Where esc brings the keys back to.
     pub(super) fn sidebar_back(&self) -> &'static str {
         if self.thread_list.sidebar.from_tabs {
             return "tabs row";
@@ -159,7 +185,6 @@ impl App {
 
     /// The sidebar's list has the keys.
     pub(super) fn sidebar_keys(&self) -> bool {
-        // a draw with 0 room for the sidebar takes its keys: 0 wait for 1st frame's rect
         self.thread_list.sidebar.keys && !crate::ui::sidebar::hidden()
     }
 
@@ -179,7 +204,8 @@ impl App {
         }
 
         if free && matches!(key.code, KeyCode::Tab | KeyCode::BackTab) {
-            self.thread_list.sidebar.keys = false;
+            self.leave_threads();
+            self.tabs_focus = false;
             return true;
         }
 
@@ -215,6 +241,7 @@ impl App {
             self.enter_threads();
         } else if down {
             self.thread_list.sidebar.keys = false;
+            self.thread_list.tlist.filtering = false;
         }
 
         if !rect.contains(at) {

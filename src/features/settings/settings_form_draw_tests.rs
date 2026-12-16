@@ -48,9 +48,9 @@ fn a_set_value_has_a_mark_and_a_default_has_none() {
     let home = &rows[usize::from(row_of(&rows, "home repo  "))];
     let aliases = &rows[usize::from(row_of(&rows, "path aliases"))];
 
-    assert!(notes.starts_with(" ● notes") && notes.ends_with("~/notes"));
+    assert!(notes.starts_with(" notes") && notes.ends_with("● ~/notes"));
     assert!(!home.contains('●') && home.ends_with("none"));
-    assert!(aliases.contains("● path aliases") && aliases.ends_with("1 alias · docs"));
+    assert!(aliases.ends_with("● 1 alias · docs"));
     assert!(rows[0].contains("Where codehead reads notes"));
 
     let _ = std::fs::remove_dir_all(directory);
@@ -99,9 +99,9 @@ fn the_changed_settings_show_under_their_section() {
 
     let rows = form_screen(&mut form, 100, 30);
 
-    assert!(rows.iter().any(|row| row.contains("● notes")));
-    assert!(rows.iter().any(|row| row.contains("● path aliases")));
-    assert!(!rows.iter().any(|row| row.contains("  styles  ")));
+    assert!(rows.iter().any(|row| row.starts_with(" notes ")));
+    assert!(rows.iter().any(|row| row.starts_with(" path aliases ")));
+    assert!(!rows.iter().any(|row| row.starts_with(" styles ")));
 
     let _ = std::fs::remove_dir_all(directory);
 }

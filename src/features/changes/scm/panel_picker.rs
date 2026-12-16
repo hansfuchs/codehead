@@ -89,7 +89,7 @@ fn draw_pick_view(view: &mut View, frame: &mut Frame, area: Rect) {
         rect,
         crate::ui::dropdown::List {
             label: "commits",
-            note: "enter: show · esc",
+            note: "enter: show · esc: close",
             rows: &rows,
             cursor: cur,
             offset: 0,

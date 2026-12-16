@@ -24,7 +24,10 @@ impl View {
 
 /// The summary row and the filter row (they stay while the rows scroll).
 fn draw_bars(frame: &mut Frame, view: &mut View) {
-    frame.render_widget(Paragraph::new(view.summary()), view.layout.summary_rect);
+    let summary_rect = view.layout.summary_rect;
+    let summary = crate::ui::text_wrap::cut_spans(view.summary().spans, usize::from(summary_rect.width));
+
+    frame.render_widget(Paragraph::new(Line::from(summary)), summary_rect);
     let filtered = !view.filter_state.filter.trim().is_empty();
     let row = Rect {
         x: view.layout.filter_rect.x + 1,
@@ -32,17 +35,17 @@ fn draw_bars(frame: &mut Frame, view: &mut View) {
         ..view.layout.filter_rect
     };
 
-    if view.filter_state.filtering {
-        let input = &mut view.filter_state.filter_ta;
+    let filtering = view.filter_state.filtering;
 
-        crate::ui::filter_row::draw_input(frame, row, input, true, "", "enter: 1st hit · esc: clear ");
-        return;
-    }
+    let (hint, keys) = match (filtering, filtered) {
+        (true, _) => ("", "enter: 1st hit · esc: clear "),
+        (false, true) => ("", "ctrl+f: edit · esc: clear "),
+        (false, false) => ("ctrl+f: filter by name or content", ""),
+    };
 
-    let keys = if filtered { "ctrl+f: edit · esc: clear " } else { "" };
-    let hint = "ctrl+f: filter by name or content";
+    let input = (&mut view.filter_state.filter_ta, view.filter_state.filter.as_str());
 
-    crate::ui::filter_row::draw_text(frame, row, &view.filter_state.filter, false, hint, keys);
+    crate::ui::filter_row::draw_query(frame, row, input, filtering, hint, keys);
 }
 
 /// The rows pinned on top while row TOP shows: its box's head (+ the why under it), once
@@ -319,12 +322,12 @@ fn draw_now_view(view: &mut View, frame: &mut Frame, area: Rect) {
     let (bars, area) = layout_review_rows(area, view);
 
     let msg = if let Some(error) = &view.error {
-        Some(format!("  changes: {error}"))
+        Some(format!(" changes: {error}"))
     } else if view.changes.files.is_empty() {
         Some(if view.loaded.is_none() {
-            "  reading changes…".to_string()
+            " reading changes…".to_string()
         } else {
-            format!("  0 changes · {}", view.against())
+            format!(" 0 changes · {}", view.against())
         })
     } else {
         None

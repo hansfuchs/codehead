@@ -59,7 +59,7 @@ pub(super) fn view_tabs(sub: Sub, comments: usize, focused: bool, wide: bool) ->
         x += width + 1;
     }
 
-    spans.push(Span::styled(" < >: view", theme::muted()));
+    spans.push(Span::styled("< >: view", theme::muted()));
 
     (Line::from(spans), cells)
 }

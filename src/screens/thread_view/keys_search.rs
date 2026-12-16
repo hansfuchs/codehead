@@ -1,4 +1,5 @@
-use super::{KeyEvent, View};
+use super::{KeyEvent, MouseEvent, MouseEventKind, View};
+use crate::features::chat::chat_search::Act;
 
 impl View {
     pub(super) fn key_search(&mut self, key: KeyEvent) -> Option<bool> {
@@ -17,17 +18,32 @@ impl View {
             return None;
         }
 
-        match self.find.key(key, &self.thread) {
-            crate::features::chat::chat_search::Act::Pass => None,
-            crate::features::chat::chat_search::Act::None | crate::features::chat::chat_search::Act::Close => {
-                self.stream.dirty = true;
-                Some(false)
-            }
-            crate::features::chat::chat_search::Act::Show(index) => {
-                self.find_show(index);
-                Some(false)
-            }
+        let act = self.find.key(key, &self.thread);
+
+        self.find_act(&act).then_some(false)
+    }
+
+    /// A click on the search bar. True: taken.
+    pub(super) fn mouse_search(&mut self, event: MouseEvent) -> bool {
+        let act = self.find.mouse(event, &self.thread);
+
+        if act != Act::Pass && matches!(event.kind, MouseEventKind::Down(_)) {
+            self.set_region(super::Region::Prompt);
+            self.find.focus = true;
         }
+
+        self.find_act(&act)
+    }
+
+    /// What the search bar asks for. False: nothing, the event is the view's.
+    fn find_act(&mut self, act: &Act) -> bool {
+        match act {
+            Act::Pass => return false,
+            Act::None | Act::Close => self.stream.dirty = true,
+            Act::Show(index) => self.find_show(*index),
+        }
+
+        true
     }
 }
 

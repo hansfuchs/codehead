@@ -504,6 +504,11 @@ impl TextArea {
         (self.cur.row, self.cur.col)
     }
 
+    /// AREA takes the clicks while a hint is drawn in the empty input's place.
+    pub(crate) fn place(&mut self, area: Rect) {
+        self.area = area;
+    }
+
     pub(crate) fn hide(&mut self) {
         self.area = Rect::default();
     }

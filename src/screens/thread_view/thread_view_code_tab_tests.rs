@@ -345,40 +345,47 @@ fn the_auto_start_opens_the_first_changed_file_at_its_line() {
     press(&mut view, KeyCode::Enter, KeyModifiers::NONE);
 }
 
+/// The sidebar's keys (alt+t, ctrl+p) in the editor: 1 press hides the sidebar, the next shows it
+/// with the keys in its threads; the editor gets neither.
 #[test]
-fn the_sidebar_key_goes_to_the_threads_and_back_to_the_editor() {
-    let mut view = view("there-and-back");
+fn the_sidebar_key_hides_and_shows_it_from_the_editor() {
+    let mut view = view("hide-and-show");
 
     view.prompt.input.set_text("draft");
     view.agents.members = vec!["zed".into()];
     view.start_editor(echo_editor());
     wait_for(&mut view, 200, "ready");
-    press(&mut view, KeyCode::Char('t'), KeyModifiers::ALT);
-    let there = screen(&mut view, 200);
 
-    assert_eq!(view.region(), Region::Threads);
-    assert!(
-        there.contains(" THREADS ") && there.contains("esc / alt+t: editor"),
-        "{there}"
-    );
+    for (letter, modifiers) in [('t', KeyModifiers::ALT), ('p', KeyModifiers::CONTROL)] {
+        assert!(view.sidebar.shown() && view.editor_keys());
 
-    press(&mut view, KeyCode::Char('t'), KeyModifiers::ALT);
+        press(&mut view, KeyCode::Char(letter), modifiers);
+        let hidden = screen(&mut view, 200);
 
-    assert!(view.editor_keys());
+        assert!(!view.sidebar.shown() && !hidden.contains("tokens"), "{hidden}");
+        assert!(view.editor_keys(), "the keys stay in the editor");
 
-    press(&mut view, KeyCode::Char('t'), KeyModifiers::ALT);
-    press(&mut view, KeyCode::Esc, KeyModifiers::NONE);
-    let back = screen(&mut view, 200);
+        press(&mut view, KeyCode::Char(letter), modifiers);
+        let shown = screen(&mut view, 200);
 
-    assert!(view.editor_keys() && back.contains(" EDITOR "), "{back}");
-    assert!(!touched(&view));
+        assert_eq!(view.region(), Region::Threads);
+        assert!(
+            shown.contains(" THREADS ") && shown.contains("esc: editor · alt+t: hide"),
+            "{shown}"
+        );
+
+        press(&mut view, KeyCode::Esc, KeyModifiers::NONE);
+        screen(&mut view, 200);
+    }
+
+    assert!(view.sidebar.shown() && view.editor_keys() && !touched(&view));
     assert_eq!(view.prompt.input.text(), "draft");
 
     press(&mut view, KeyCode::Enter, KeyModifiers::NONE);
 }
 
 #[test]
-fn the_editor_keeps_f3_and_ctrl_p_alt_3_and_alt_m_are_codeheads() {
+fn the_editor_keeps_f3_alt_3_and_alt_m_are_codeheads() {
     let mut view = view("escape");
 
     view.start_editor(echo_editor());
@@ -398,7 +405,6 @@ fn the_editor_keeps_f3_and_ctrl_p_alt_3_and_alt_m_are_codeheads() {
     assert!(view.editor_keys());
 
     press(&mut view, KeyCode::F(3), KeyModifiers::NONE);
-    press(&mut view, KeyCode::Char('p'), KeyModifiers::CONTROL);
 
     assert!(view.editor_keys() && touched(&view));
 
@@ -466,9 +472,7 @@ fn a_shrunk_window_gives_the_threads_keys_back_to_the_editor() {
     view.agents.members = vec!["zed".into()];
     view.start_editor(echo_editor());
     wait_for(&mut view, 200, "ready");
-    press(&mut view, KeyCode::Char('t'), KeyModifiers::ALT);
-
-    assert_eq!(view.region(), Region::Threads);
+    view.set_region(Region::Threads);
 
     let shrunk = screen(&mut view, 100);
 

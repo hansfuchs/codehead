@@ -114,7 +114,7 @@ fn assert_changes_waits_for_the_owners_words(
     assert_eq!(answers(view), 0, "{:?}", view.ops.borrow());
     assert!(!view.ask.focus);
     assert!(
-        text.contains("changes · back to plan: type what to change · ctrl+enter sends · esc cancels"),
+        text.contains("changes · back to plan: type what to change · ctrl+enter: send · esc: cancel"),
         "{text}"
     );
 

@@ -4,6 +4,7 @@
 
 use super::{App, Frame, KeyEvent, Rect, Tab};
 use crate::features::settings::Sub;
+use crate::ui::theme;
 
 impl App {
     /// The tab follows the settings' sub-tab: flows open → `Tab::Flows`, agents → `Tab::Agents`,
@@ -108,7 +109,7 @@ impl App {
         self.sub_area = if self.settings_search() {
             Rect::default()
         } else {
-            crate::features::settings::Settings::content(area)
+            theme::outdent(crate::features::settings::Settings::content(area))
         };
 
         (self.sub_area.width > 0).then_some(self.sub_area)
@@ -134,7 +135,7 @@ impl App {
             settings.draw(frame, area, !self.tabs_focus);
         }
 
-        let body = crate::features::settings::Settings::content(area);
+        let body = theme::outdent(crate::features::settings::Settings::content(area));
 
         // the search covers the section
         if self.settings_search() {

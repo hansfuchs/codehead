@@ -254,3 +254,40 @@ fn ctrl_f_with_the_sidebar_keys_toggles_its_filter_not_the_chat_search() {
 
     assert!(!filtering(&view) && !view.find.open && view.sidebar.keys);
 }
+
+fn click(view: &mut View, column: u16, row: u16) {
+    view.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    });
+}
+
+#[test]
+fn a_click_on_the_find_bar_takes_the_keys_back_from_the_prompt() {
+    let mut view = view("find-click");
+
+    view.prompt.input.set_text("a draft");
+    key(&mut view, KeyCode::Char('f'), KeyModifiers::CONTROL);
+    typed(&mut view, "needle");
+
+    let text = screen(&mut view);
+    let bar = bar_row(&text).unwrap();
+    let start = text[bar].split("needle").next().unwrap().chars().count() as u16;
+    let prompt = view.prompt.input.area();
+
+    click(&mut view, prompt.x, prompt.y);
+
+    assert!(!view.find.focus, "a click on the prompt takes the keys");
+
+    click(&mut view, start, bar as u16);
+    typed(&mut view, "x");
+
+    assert!(view.find.focus);
+    assert_eq!(view.prompt.input.text(), "a draft");
+
+    let row = screen(&mut view).swap_remove(bar);
+
+    assert!(row.contains("xneedle"), "{row}");
+}

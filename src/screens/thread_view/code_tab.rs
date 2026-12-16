@@ -51,7 +51,7 @@ impl View {
     }
 
     /// A panel, menu or dropdown over the view: its keys come first.
-    fn overlay_open(&self) -> bool {
+    pub(super) fn overlay_open(&self) -> bool {
         self.access_panel.is_some()
             || self.notes_panel.is_some()
             || self.menu.is_some()

@@ -1,4 +1,4 @@
-use ratatui::crossterm::event::KeyCode;
+use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 
 use super::tests::{codex_account, dir, drawn, press, presses, typed};
 use super::*;
@@ -118,4 +118,59 @@ fn enter_on_a_subscription_of_0_space_adds_it_to_the_new_space() {
     assert!(!added.contains("+ claude@spare"), "{added}");
     assert!(added.contains("claude@spare"), "the table and the preview: {added}");
     assert!(text.contains("subscriptions = [\"claude@spare\"]"), "{text}");
+}
+
+#[test]
+fn a_click_applies_the_open_input_and_a_click_on_a_color_picks_it() {
+    let dir = std::env::temp_dir().join(format!("codehead-space-click-{}", std::process::id()));
+    let mut form = SpaceForm::new(&dir);
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
+
+    terminal.draw(|frame| form.draw(frame, frame.area(), true)).unwrap();
+    let click = |column: u16, row: u16| MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    };
+    let (name, color) = (form.editor.hits[0].0, form.editor.hits[1].0);
+
+    form.mouse(click(name.x, name.y));
+    form.paste("work");
+    form.mouse(click(
+        color.x + crate::features::settings::spaces::editor_draw::VALUE + 7,
+        color.y,
+    ));
+
+    assert_eq!(form.editor.space.name, "work", "the click keeps the typed name");
+    assert_eq!(form.editor.space.color, crate::domain::spaces::COLORS[1]);
+}
+
+#[test]
+fn a_click_on_a_sign_in_saves_the_open_name_first() {
+    let spaces = dir("click-sign-in", &[("work", "name = \"work\"\ncolor = \"sky\"\n")]);
+    let mut tab = SpacesTab::new(spaces.clone());
+
+    let click = |tab: &mut SpacesTab, index: usize| {
+        let _ = drawn(tab, 120, 30);
+        let hit = tab.page.as_ref().unwrap().hits[index].0;
+
+        tab.mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: hit.x,
+            row: hit.y,
+            modifiers: KeyModifiers::NONE,
+        });
+    };
+
+    click(&mut tab, 0);
+    typed(&mut tab, "Z");
+
+    // name, color, + add folder, user, owners, ssh key, git identity, + Claude Code
+    click(&mut tab, 7);
+
+    let saved = std::fs::read_to_string(spaces.join("work.toml")).unwrap_or_default();
+
+    assert!(saved.contains('Z'), "{saved}");
+    assert_eq!(tab.take_sign_in().unwrap().provider, "claude");
 }

@@ -31,6 +31,9 @@ pub(crate) struct Panel {
     pub notes: Vec<Note>,
     cursor: usize,
     rows: Vec<(Rect, usize)>,
+    /// The panel and its filters on the last draw, for clicks.
+    area: Rect,
+    filters: Vec<(Rect, Option<Kind>)>,
     /// The footer after enter on a system note: the command copied.
     copied: String,
     /// ←→: only the notes of this kind show (None: all).
@@ -100,28 +103,47 @@ impl Panel {
             .collect()
     }
 
-    /// ← (STEP -1) / → (STEP 1): the previous / next filter of `all` + the kinds with a note.
+    /// ← (STEP -1) / → (STEP 1): the previous / next filter.
     fn step_filter(&mut self, step: isize) -> Pick {
-        let kinds = self.kinds();
-        if kinds.len() < 2 {
+        if self.kinds().len() < 2 {
             return Pick::Stay;
         }
 
-        let mut filters = vec![None];
-
-        filters.extend(kinds.into_iter().map(Some));
-        let at = filters.iter().position(|filter| *filter == self.filter).unwrap_or(0) as isize;
-
-        self.filter = filters[(at + step).rem_euclid(filters.len() as isize) as usize];
+        self.filter = self.filter_at(step);
 
         self.move_to(0)
     }
 
-    /// A click at AT: the note's jump.
+    /// The filter STEP away from the one in use, of `all` + the kinds with a note.
+    fn filter_at(&self, step: isize) -> Option<Kind> {
+        let filters: Vec<Option<Kind>> = std::iter::once(None)
+            .chain(self.kinds().into_iter().map(Some))
+            .collect();
+        let at = filters.iter().position(|filter| *filter == self.filter).unwrap_or(0) as isize;
+
+        filters[(at + step).rem_euclid(filters.len() as isize) as usize]
+    }
+
+    /// A click at AT: the note's jump, the filter; beside the panel: it closes.
     pub(crate) fn click(&mut self, at: ratatui::layout::Position) -> Pick {
-        match self.rows.iter().find(|(rect, _)| rect.contains(at)) {
-            Some(&(_, i)) => self.pick(i),
-            None => Pick::Close,
+        if let Some(&(_, i)) = self.rows.iter().find(|(rect, _)| rect.contains(at)) {
+            return self.pick(i);
+        }
+
+        if let Some(&(_, filter)) = self
+            .filters
+            .iter()
+            .find(|(rect, filter)| *filter != self.filter && rect.contains(at))
+        {
+            self.filter = filter;
+
+            return self.move_to(0);
+        }
+
+        if self.area.contains(at) {
+            Pick::Stay
+        } else {
+            Pick::Close
         }
     }
 
@@ -150,12 +172,18 @@ impl Panel {
             return self.copied.clone();
         }
 
-        match self.shown().get(self.cursor).map(|&i| &self.notes[i]) {
-            Some(note) if note.kind == Kind::System => {
-                " ↑↓ move · ←→ filter · enter copy command · x dismiss · esc close ".into()
-            }
-            _ => " ↑↓ move · ←→ filter · enter jump · x seen · esc close ".into(),
-        }
+        let filter = if self.kinds().len() > 1 {
+            "←→: filter · "
+        } else {
+            ""
+        };
+
+        let keys = match self.shown().get(self.cursor).map(|&i| &self.notes[i]) {
+            Some(note) if note.kind == Kind::System => "enter: copy command · x: dismiss",
+            _ => "enter: jump · x: seen",
+        };
+
+        format!("↑↓: move · {filter}{keys} · esc: close")
     }
 
     /// The panel at the top right of AREA, below its 1st row: the filter row (2 kinds or more),
@@ -182,12 +210,14 @@ impl Panel {
                 format!(" notifications {} ", self.notes.len()),
                 theme::accent_bold(),
             ))
-            .title_bottom(Span::styled(self.footer(), theme::muted()))
+            .title_bottom(theme::frame_hints(&self.footer(), panel.width))
             .style(theme::text());
         let inner = block.inner(panel);
 
         frame.render_widget(block, panel);
         self.rows.clear();
+        self.filters.clear();
+        self.area = panel;
 
         if self.notes.is_empty() {
             frame.render_widget(
@@ -198,10 +228,7 @@ impl Panel {
         }
 
         if filter_rows > 0 {
-            frame.render_widget(
-                Paragraph::new(filter_line(self, usize::from(inner.width))),
-                Rect { height: 1, ..inner },
-            );
+            self.draw_filters(frame, Rect { height: 1, ..inner });
         }
 
         let list = Rect {
@@ -211,6 +238,23 @@ impl Panel {
         };
 
         self.draw_notes(frame, list, &shown);
+    }
+
+    /// The filters on ROW, the area of each for a click.
+    fn draw_filters(&mut self, frame: &mut Frame, row: Rect) {
+        let parts = filter_parts(self, usize::from(row.width));
+        let mut x = row.x;
+        let mut spans = Vec::new();
+
+        for (span, filter) in parts {
+            let width = span.width() as u16;
+
+            self.filters.push((Rect { x, width, ..row }.intersection(row), filter));
+            x += width;
+            spans.push(span);
+        }
+
+        frame.render_widget(Paragraph::new(Line::from(spans)), row);
     }
 
     /// The notes SHOWN (indexes) in LIST, 2 rows each, scrolled to the cursor.
@@ -304,25 +348,22 @@ fn draw_note(frame: &mut Frame, row: Rect, note: &Note, cur: bool, tw: usize) {
 }
 
 /// ` all 5 · question 2 · done 3`: the filters, the one in use in the accent. Wider than WIDTH:
-/// ` ←  question 2  → ` only.
-fn filter_line(panel: &Panel, width: usize) -> Line<'static> {
+/// ` ← question 2 →` only. Each part with the filter a click on it picks (a ` · `: the one in use).
+fn filter_parts(panel: &Panel, width: usize) -> Vec<(Span<'static>, Option<Kind>)> {
     let count = |kind: Kind| panel.notes.iter().filter(|note| note.kind == kind).count();
     let style = |on: bool| if on { theme::accent_bold() } else { theme::muted() };
-    let mut spans = vec![Span::styled(
-        format!(" all {}", panel.notes.len()),
-        style(panel.filter.is_none()),
-    )];
+    let all = Span::styled(format!(" all {}", panel.notes.len()), style(panel.filter.is_none()));
+    let mut parts = vec![(all, None)];
 
     for kind in panel.kinds() {
-        spans.push(Span::styled(" · ", theme::muted()));
-        spans.push(Span::styled(
-            format!("{} {}", kind.label(), count(kind)),
-            style(panel.filter == Some(kind)),
-        ));
+        let label = format!("{} {}", kind.label(), count(kind));
+
+        parts.push((Span::styled(" · ", theme::muted()), panel.filter));
+        parts.push((Span::styled(label, style(panel.filter == Some(kind))), Some(kind)));
     }
 
-    if usize::from(crate::ui::notification_badge::width(&spans)) <= width {
-        return Line::from(spans);
+    if parts.iter().map(|(span, _)| span.width()).sum::<usize>() <= width {
+        return parts;
     }
 
     let now = match panel.filter {
@@ -330,11 +371,11 @@ fn filter_line(panel: &Panel, width: usize) -> Line<'static> {
         None => format!("all {}", panel.notes.len()),
     };
 
-    Line::from(vec![
-        Span::styled(" ← ", theme::muted()),
-        Span::styled(now, theme::accent_bold()),
-        Span::styled(" →", theme::muted()),
-    ])
+    vec![
+        (Span::styled(" ← ", theme::muted()), panel.filter_at(-1)),
+        (Span::styled(now, theme::accent_bold()), panel.filter),
+        (Span::styled(" →", theme::muted()), panel.filter_at(1)),
+    ]
 }
 
 /// X on the cursor's note of SHOWN (indexes, 1 at least): seen. The last note of the filter's

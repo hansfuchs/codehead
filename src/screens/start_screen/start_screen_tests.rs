@@ -47,9 +47,7 @@ pub(crate) fn app_with(drafts: Option<&std::path::Path>) -> App {
     app.home = dir;
 
     // the threads sidebar off (quick → b): the tabs' layouts as drawn without it
-    if !crate::ui::sidebar::hidden() {
-        crate::ui::sidebar::toggle();
-    }
+    crate::ui::sidebar::hide();
 
     // 1 fixed agent: the machine's agents must not change the tests
     app.agent_list.agents = vec![Agent {

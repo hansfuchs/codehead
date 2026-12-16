@@ -4,6 +4,8 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, Mous
 use ratatui::layout::Position;
 
 use super::editor::{Editor, Row, Step, Stop};
+use super::editor_draw::VALUE;
+use crate::domain::spaces::COLORS;
 use crate::ui::textarea::TextArea;
 
 impl Editor {
@@ -38,14 +40,15 @@ impl Editor {
         Step::Stay
     }
 
-    /// A click: the stop under it focused and entered (a click into the open input: its cursor).
+    /// A click: the stop under it focused and entered (a click into the open input: its cursor; a
+    /// click on another stop applies what the open input holds).
     pub(super) fn mouse(&mut self, event: MouseEvent) -> Step {
         if !matches!(event.kind, MouseEventKind::Down(MouseButton::Left)) {
             return Step::Stay;
         }
 
         let at = Position::new(event.column, event.row);
-        let Some(&(_, stop)) = self.hits.iter().find(|(rect, _)| rect.contains(at)) else {
+        let Some(&(rect, stop)) = self.hits.iter().find(|(rect, _)| rect.contains(at)) else {
             return Step::Stay;
         };
 
@@ -54,10 +57,40 @@ impl Editor {
             return Step::Stay;
         }
 
-        self.input = None;
+        let (applied, stop) = self.leave_input(stop);
+
         self.focus = stop;
 
-        self.activate(self.stop())
+        let clicked = match self.stop().row {
+            Row::Color => self.pick_color(at.x.checked_sub(rect.x + VALUE)),
+            _ => self.activate(self.stop()),
+        };
+
+        if clicked == Step::Stay { applied } else { clicked }
+    }
+
+    /// The open input applied before a click on STOP. (what it did, STOP after it: a new folder
+    /// moves the stops below it.)
+    fn leave_input(&mut self, stop: usize) -> (Step, usize) {
+        let Some(input) = self.input.take() else {
+            return (Step::Stay, stop);
+        };
+
+        let (from, count) = (self.focus, self.stops().len());
+        let applied = self.typed(&input.text());
+        let added = self.stops().len().saturating_sub(count);
+
+        (applied, if stop > from { stop + added } else { stop })
+    }
+
+    /// A click on the color row, COLUMN columns into its value: the color there.
+    fn pick_color(&mut self, column: Option<u16>) -> Step {
+        let Some(color) = column.and_then(color_at) else {
+            return Step::Stay;
+        };
+
+        self.space.color = color.to_string();
+        Step::Changed
     }
 
     /// STOP is a folder or a subscription: `d d` deletes it.
@@ -207,4 +240,14 @@ impl Editor {
             input.insert(&text.replace(['\n', '\r'], ""));
         }
     }
+}
+
+/// The color COLUMN columns into the choices ` ▪ sky  ▪ mauve `, drawn without the 1st blank.
+fn color_at(column: u16) -> Option<&'static str> {
+    let mut end = 0;
+
+    COLORS.into_iter().find(|name| {
+        end += name.len() as u16 + 4;
+        column + 1 < end
+    })
 }

@@ -67,9 +67,10 @@ fn the_code_tab_starts_its_editor_and_hands_it_the_keys() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// alt+t goes to the threads and back to where the keys were; F3 and ctrl+p are the editor's.
+/// alt+t shows the threads with the keys and hides them again, the keys back where they were; F3
+/// is the editor's.
 #[test]
-fn the_sidebar_key_goes_there_and_back_f3_stays_in_the_editor() {
+fn the_sidebar_key_shows_and_hides_it_f3_stays_in_the_editor() {
     let mut app = test_app();
     let dir = std::env::temp_dir().join(format!("codehead-start-escape-{}", std::process::id()));
 
@@ -112,28 +113,63 @@ fn the_sidebar_key_goes_there_and_back_f3_stays_in_the_editor() {
     assert!(app.editor_keys());
 
     key(&mut app, KeyCode::F(3), KeyModifiers::NONE);
-    key(&mut app, KeyCode::Char('p'), KeyModifiers::CONTROL);
 
     assert!(app.editor_keys() && app.tab == Tab::Code);
+
+    // the threads on screen, the keys in the editor: the older key hides them in 1 press
+    drawn(&mut app, 120, 30);
+
+    assert!(app.thread_list.sidebar.shown());
+
+    key(&mut app, KeyCode::Char('p'), KeyModifiers::CONTROL);
+    drawn(&mut app, 120, 30);
+
+    assert!(app.editor_keys() && !app.thread_list.sidebar.shown());
 
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// A window with 0 room for the sidebar: its key says so, the keys stay.
+/// The editor ran, then the new-thread form: its inputs and buttons take the clicks, not the
+/// hidden editor; also before the form's 1st draw.
 #[test]
-fn the_sidebar_key_without_room_moves_nothing() {
+fn a_hidden_editor_takes_0_clicks_of_the_form() {
     let mut app = test_app();
+    let dir = std::env::temp_dir().join(format!("codehead-start-hidden-{}", std::process::id()));
 
-    drawn(&mut app, 70, 30);
-    key(&mut app, KeyCode::Char('t'), KeyModifiers::ALT);
+    std::fs::create_dir_all(&dir).unwrap();
+    app.code_tab.dir = dir.clone();
+    crate::features::code::keep_all();
+    app.code_tab.resolve = |_, _| Some(line_editor());
+    app.open_code_tab();
+    wait_for(&mut app, "code-ready");
+    app.switch_tab(Tab::New);
 
-    assert!(!app.thread_list.sidebar.keys);
-    assert!(
-        app.overlays
-            .toast
-            .as_ref()
-            .is_some_and(|(toast, _, _)| toast.contains("this window: 70"))
-    );
+    assert!(!app.code_mouse(left_press(60, 10)), "before the form's draw");
+
+    app.compose.prompt.set_text("retain this task");
+    drawn(&mut app, 120, 42);
+    let prompt = app.compose.prompt.area();
+
+    app.mouse(left_press(prompt.x + 6, prompt.y));
+
+    assert_eq!(app.compose.prompt.cursor(), (0, 6));
+
+    let files = app.preview.regions.files_button;
+
+    app.mouse(left_press(files.x, files.y));
+
+    assert!(app.compose.attachments.is_some());
+
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+fn left_press(column: u16, row: u16) -> MouseEvent {
+    MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    }
 }
 
 /// A toast in a narrow window: the badge and the way out of the editor stay in the footer.
@@ -150,7 +186,7 @@ fn a_toast_leaves_the_way_out_of_the_editor() {
 
     for width in [60, 80] {
         drawn(&mut app, width, 30);
-        key(&mut app, KeyCode::Char('t'), KeyModifiers::ALT);
+        app.toast("the threads are read again, 1 of them failed", true);
         let text = drawn(&mut app, width, 30);
         let footer = text.trim_end().lines().last().unwrap_or_default();
 

@@ -15,6 +15,17 @@ pub(crate) fn hover(buf: &mut Buffer, area: Rect) {
     solid(buf, area, pal().surface1);
 }
 
+/// AREA from 1 column further left: the bg of a row (a pill, a chip) whose text starts at AREA's x.
+pub(crate) fn outdent(area: Rect) -> Rect {
+    let x = area.x.saturating_sub(1);
+
+    Rect {
+        x,
+        width: area.right() - x,
+        ..area
+    }
+}
+
 /// The focused row R of a form: the hover's bg on the whole row, its label in accent; the 1
 /// cursor in it is the pill of its chosen value (a choice row) or the input's cursor.
 pub(crate) fn focus_row(buf: &mut Buffer, area: Rect) {
@@ -188,6 +199,16 @@ pub(crate) fn fit_hints(mut hint_line: &str, width: u16) -> &str {
     }
 
     hint_line
+}
+
+/// Key hints in the border of a frame WIDTH columns wide: the hints that fit, 1 blank around them.
+pub(crate) fn frame_hints(hint_line: &str, width: u16) -> ratatui::text::Line<'static> {
+    let kept = fit_hints(hint_line.trim(), width.saturating_sub(4));
+    if kept.is_empty() {
+        return ratatui::text::Line::default();
+    }
+
+    ratatui::text::Line::styled(format!(" {kept} "), muted())
 }
 
 /// A toast in `room` columns: whole parts of it, else its start.

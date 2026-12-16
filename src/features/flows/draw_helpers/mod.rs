@@ -15,7 +15,7 @@ impl FlowsTab {
 
         if indices.is_empty() {
             frame.render_widget(
-                Paragraph::new(Line::styled(" 0 match · n: new", theme::muted())),
+                Paragraph::new(Line::styled(" 0 matches · n: new", theme::muted())),
                 Rect { height: 1, ..list },
             );
         }
@@ -343,10 +343,13 @@ fn draw_flow_header(frame: &mut Frame, area: Rect, flow: &crate::engine::flows::
         (layer, _) => layer.label().to_string(),
     };
 
-    let head = Line::from(vec![
-        Span::styled(flow.name.clone(), theme::bold()),
-        Span::styled(format!(" · {node_count} steps · {layer}"), theme::muted()),
-    ]);
+    let room = usize::from(area.width);
+    let name = Span::styled(crate::ui::thread_card::fit(&flow.name, room), theme::bold());
+    let about = crate::ui::thread_card::fit(
+        &format!(" · {} · {layer}", crate::domain::naming::counted(node_count, "step")),
+        room.saturating_sub(name.width()),
+    );
+    let head = Line::from(vec![name, Span::styled(about, theme::muted())]);
 
     frame.render_widget(Paragraph::new(head), Rect { height: 1, ..area });
 

@@ -44,7 +44,7 @@ fn draw_merge(merge: &mut Merge, frame: &mut Frame, area: Rect, focused: bool) {
     if merge.prs.is_empty() {
         let msg = if merge.assoc_busy || (merge.sources.is_some() && merge.assoc_at.is_none()) {
             format!(
-                "  {} reading the pull requests of this thread…",
+                " {} reading the pull requests of this thread…",
                 crate::ui::spinner::spin()
             )
         } else {
@@ -79,12 +79,7 @@ fn draw_merge(merge: &mut Merge, frame: &mut Frame, area: Rect, focused: bool) {
 
     if sub == Sub::Changes {
         // the diff takes the room of the hero: the views row, then the changes view
-        let row = Rect {
-            x: body.x + 1,
-            width: body.width.saturating_sub(2),
-            height: 1,
-            ..body
-        };
+        let row = Rect { height: 1, ..body };
         let diff = Rect {
             y: body.y + 1,
             height: body.height.saturating_sub(1),
@@ -113,9 +108,9 @@ fn draw_changes(merge: &mut Merge, frame: &mut Frame<'_>, body: Rect) {
 
 fn association_message(merge: &Merge) -> String {
     if let Some(error) = &merge.assoc_error {
-        format!("  pull requests: {error}")
+        format!(" pull requests: {error}")
     } else {
-        "  0 pull requests: 0 PR of the thread's branches, 0 PR link in the thread. r: read again".to_string()
+        " 0 pull requests: 0 PR of the thread's branches, 0 PR link in the thread. r: read again".to_string()
     }
 }
 

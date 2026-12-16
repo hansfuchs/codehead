@@ -53,7 +53,7 @@ impl View {
         let _ = write!(keys, "{sidebar}: threads · {quick}: quick · ctrl+.: actions");
 
         if self.panes.pane != Pane::Code {
-            keys.push_str(" · ctrl+f: search chat");
+            keys.push_str(" · ctrl+f: search the chat");
         }
 
         keys
@@ -64,7 +64,7 @@ impl View {
         (!self.side_view() || self.panes.prompt_focus) && !self.sidebar.keys && self.agents.agents_focus.is_none()
     }
 
-    /// Where the sidebar's key and esc bring the keys back to.
+    /// Where esc brings the keys back to.
     fn sidebar_back(&self) -> &'static str {
         match self.sidebar.before {
             Some(Region::View) if self.panes.pane == Pane::Code => "editor",
@@ -82,11 +82,13 @@ impl View {
         let back = self.sidebar_back();
 
         if self.agents.agents_focus.is_some() {
-            return format!("esc / {sidebar}: {back} · ←→: agent · ↑↓ · enter · 1-3 · f: flow");
+            return format!("esc: {back} · {sidebar}: hide · ←→: agent · ↑↓: move · enter / 1-3: run · f: flow");
         }
 
         if self.sidebar.keys {
-            return format!("esc / {sidebar}: {back} · ↑↓: thread · enter: open · ctrl+f: filter · ctrl+.: actions");
+            return format!(
+                "esc: {back} · {sidebar}: hide · enter: open · ↑↓: move · ctrl+f: filter · ctrl+.: actions"
+            );
         }
 
         match self.panes.pane {
@@ -99,9 +101,9 @@ impl View {
             Pane::Code if side && self.code_shown() => {
                 format!("alt+1 / F1: prompt · {sidebar}: threads · {quick}: quick · alt+2-5: tabs")
             }
-            Pane::Code => "alt+1 / F1: editor · tab · shift+tab: panes · esc: interrupt · esc esc: codehead".into(),
-            Pane::Chat => "tab · shift+tab: panes · F1-F5: views · esc: interrupt · esc esc: codehead".into(),
-            _ => "tab · shift+tab: panes · esc: back to the view · F1-F5: views".into(),
+            Pane::Code => "alt+1 / F1: editor · tab / shift+tab: panes · esc: interrupt · esc esc: codehead".into(),
+            Pane::Chat => "tab / shift+tab: panes · F1-F5: views · esc: interrupt · esc esc: codehead".into(),
+            _ => "tab / shift+tab: panes · esc: back to the view · F1-F5: views".into(),
         }
     }
 }

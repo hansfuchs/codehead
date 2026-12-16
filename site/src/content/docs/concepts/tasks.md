@@ -12,7 +12,7 @@ walk the fields; `F1`-`F4` (`alt+1`-`alt+4`) switch tabs.
 ## Prompt
 
 - `@` lists agent names. `>` lists commands: files, notes, threads, artifacts and skills.
-- A path (`src/`, `./a/b`, `~/x/`) lists that directory as you type. `tab` inserts the row.
+- A path (`src/`, `./a/b`, `~/x/`) lists that directory as you type (relative: from the picked repo). `tab` inserts the row.
 - `ctrl+v` pastes a clipboard image as `[Image #n]`. Text over 1024 characters becomes
   `[Pasted text #n +L lines]`. Both go into the message as attachments.
 - Pasted code (any length) goes in as a fenced code block, tagged with its language

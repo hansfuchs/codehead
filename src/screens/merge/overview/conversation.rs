@@ -48,7 +48,7 @@ pub(super) fn append_comments_pane(overview: &mut OverviewRows<'_>) {
 fn append_pane_label(overview: &mut OverviewRows<'_>, label: &str) {
     overview
         .rows
-        .push(Row::new(Line::styled(format!("  {label}"), theme::bold())));
+        .push(Row::new(Line::styled(label.to_string(), theme::bold())));
     overview.rows.push(Row::new(Line::raw("")));
 }
 
@@ -104,7 +104,7 @@ fn append_description(overview: &mut OverviewRows<'_>) {
     if overview.pr.can_edit {
         overview.rows.push(Row::stop(
             Line::styled(
-                "  edit the description",
+                "edit the description",
                 highlight(overview.focus, Stop::Body, theme::muted()),
             ),
             Stop::Body,
@@ -117,13 +117,13 @@ fn append_description(overview: &mut OverviewRows<'_>) {
     if overview.pr.body.trim().is_empty() {
         overview
             .rows
-            .push(Row::stop(Line::styled("  0 description", theme::muted()), Stop::Body));
+            .push(Row::stop(Line::styled("0 description", theme::muted()), Stop::Body));
         return;
     }
 
-    let room = overview.width.saturating_sub(2).min(TEXT_CAP);
+    let room = overview.width.min(TEXT_CAP);
 
-    for (line, targets) in text_rows(overview, DESCRIPTION, &overview.pr.body, room, &[Span::raw("  ")]) {
+    for (line, targets) in text_rows(overview, DESCRIPTION, &overview.pr.body, room, &[]) {
         overview.rows.push(Row {
             targets,
             ..Row::stop(line, Stop::Body)
@@ -177,7 +177,7 @@ fn append_new_comment(overview: &mut OverviewRows<'_>) {
         Some((Edit::Comment | Edit::RequestChanges, textarea)) => {
             overview.rows.push(Row::stop(
                 Line::styled(
-                    "  + write a comment",
+                    "+ write a comment",
                     highlight(overview.focus, Stop::NewComment, theme::accent()),
                 ),
                 Stop::NewComment,
@@ -191,7 +191,7 @@ fn append_new_comment(overview: &mut OverviewRows<'_>) {
         }
         _ => overview.rows.push(Row::stop(
             Line::styled(
-                "  + write a comment",
+                "+ write a comment",
                 highlight(overview.focus, Stop::NewComment, theme::muted()),
             ),
             Stop::NewComment,

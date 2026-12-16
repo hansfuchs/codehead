@@ -67,6 +67,7 @@ fn mouse_view(view: &mut View, event: MouseEvent) -> Act {
         view.filter_state.filtering = true;
         view.scm.focus = false;
         view.filter_state.filter_ta.move_end();
+        view.filter_state.filter_ta.mouse(event);
         return Act::None;
     }
 

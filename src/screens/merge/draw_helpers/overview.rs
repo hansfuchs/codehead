@@ -9,8 +9,8 @@ pub(super) fn draw_overview(merge: &mut Merge, frame: &mut Frame<'_>, focused: b
             .map_or_default(|pr| format!("{} #{}", pr.repo, pr.number));
 
         let msg = match merge.tab_ref().and_then(|tab| tab.error.as_ref()) {
-            Some(error) => format!("  {name}: {error}"),
-            None => format!("  {name}: {} reading…", crate::ui::spinner::spin()),
+            Some(error) => format!(" {name}: {error}"),
+            None => format!(" {name}: {} reading…", crate::ui::spinner::spin()),
         };
 
         frame.render_widget(
@@ -143,11 +143,14 @@ fn draw_overview_rows(
             continue;
         }
 
+        // the view tabs: their labels in the column of the text, the blank of the chip left of it
+        let subs = row.stops.iter().any(|(_, _, stop)| *stop == Stop::Subs);
+        let inner = if subs { theme::outdent(inner) } else { inner };
         let rect = Rect { y, height: 1, ..inner };
 
         frame.render_widget(Paragraph::new(row.line.clone()), rect);
 
-        if row.stops.iter().any(|(_, _, stop)| *stop == Stop::Subs) {
+        if subs {
             super::push_view_hits(merge, inner.x, y);
         }
 

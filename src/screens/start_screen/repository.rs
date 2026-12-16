@@ -122,6 +122,8 @@ impl App {
 
         self.cfg.repo = Some(root.clone());
         self.cfg.cwd.clone_from(&cwd);
+        self.compose.paths = crate::ui::paths::Paths::new(&cwd);
+        self.compose.command.cwd.clone_from(&cwd);
 
         apply_repository_choices(self, &entry, &root, start, &cwd);
 

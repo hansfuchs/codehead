@@ -163,6 +163,7 @@ impl FlowsTab {
                 rows: Vec::new(),
                 rail_rows: Vec::new(),
                 sub_rects: Vec::new(),
+                filter: Rect::default(),
                 field_rects: Vec::new(),
             },
         };
@@ -278,7 +279,10 @@ pub(crate) fn head_line(flow: &flows::Flow, nodes: &[flows::Resolved]) -> Line<'
 
     Line::from(vec![
         Span::styled(flow.name.clone(), theme::bold()),
-        Span::styled(format!(" · {} steps · {layer}", nodes.len()), theme::muted()),
+        Span::styled(
+            format!(" · {} · {layer}", crate::domain::naming::counted(nodes.len(), "step")),
+            theme::muted(),
+        ),
     ])
 }
 
@@ -316,6 +320,7 @@ struct HitRegionsState {
     rows: Vec<(Rect, usize)>,
     rail_rows: Vec<(Rect, usize)>,
     sub_rects: Vec<(Rect, Sub)>,
+    filter: Rect,
     field_rects: Vec<(Rect, usize)>,
 }
 

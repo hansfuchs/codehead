@@ -68,7 +68,10 @@ fn remove_worktree(
 
     if worktree.branch == "(detached)" && up > 0 {
         out.push(Line::styled(
-            format!("  skip: detached HEAD with {up} unpushed commits. commits would be lost."),
+            format!(
+                "  skip: detached HEAD with {}, a delete loses them",
+                crate::domain::naming::counted(up, "unpushed commit")
+            ),
             danger,
         ));
         return;
@@ -155,7 +158,13 @@ fn delete_in_place(worktree: &Worktree, out: &mut Vec<Line<'static>>) {
 
 fn remove_branch(repo: &Path, branch: &str, up: usize, out: &mut Vec<Line<'static>>, warn: Style, danger: Style) {
     if up > 0 {
-        out.push(Line::styled(format!("  branch kept: {up} unpushed commits"), warn));
+        out.push(Line::styled(
+            format!(
+                "  branch kept: {}",
+                crate::domain::naming::counted(up, "unpushed commit")
+            ),
+            warn,
+        ));
     } else {
         let (ok, _, err) = git(repo, &["branch", "-D", branch]);
 

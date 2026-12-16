@@ -33,7 +33,7 @@ pub(super) const SIDE_WIDTH: u16 = crate::ui::sidebar::WIDTH;
 /// Columns from which the list stays left of the PR.
 pub(super) const SIDE_MIN: u16 = 130;
 
-pub(super) const PICKER_HINTS: &str = "←→ day · ↑↓ week · < >: year · enter: pick · t: today · ⌫: any · esc ";
+pub(super) const PICKER_HINTS: &str = "←→: day · ↑↓: week · < >: year · enter: pick · t: today · ⌫: any · esc: close ";
 
 /// The list as a sidebar left of the PR.
 #[derive(Default)]
@@ -246,8 +246,7 @@ impl MergeTab {
             }
             Some(detail) if self.request_keys() || !self.list_keys() => format!("{}· esc: the list ", detail.hints()),
             _ if self.list.picking() => PICKER_HINTS.into(),
-            _ if self.split() => "←→ filter · ↑↓ filter lines, PRs · enter: open, pick a date · r: read again ".into(),
-            _ => "←→ filter · ↑↓ filter lines, PRs · enter: open, pick a date · r: read again ".into(),
+            _ => "←→: filter · ↑↓: filter lines, PRs · enter: open, pick a date · r: read again ".into(),
         }
     }
 
@@ -288,7 +287,7 @@ impl MergeTab {
     /// The open PR over its prompt (0 PR open: what opens one).
     fn draw_request(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
         let Some(detail) = self.detail.as_mut() else {
-            let hint = Line::styled("  0 pull request open · enter / a click on one: open", theme::muted());
+            let hint = Line::styled(" 0 pull requests open · enter / a click on one: open", theme::muted());
 
             self.input_rect = Rect::default();
             frame.render_widget(Paragraph::new(hint), area);

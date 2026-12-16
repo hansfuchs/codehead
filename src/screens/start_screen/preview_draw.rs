@@ -121,7 +121,10 @@ pub(super) fn preview_directory(app: &mut App, row: &crate::domain::notes::Row) 
     let mut lines = vec![
         Line::from(vec![
             Span::styled(row.path().to_string(), theme::bold()),
-            Span::styled(format!("  {} notes", files.len()), theme::muted()),
+            Span::styled(
+                format!("  {}", crate::domain::naming::counted(files.len(), "note")),
+                theme::muted(),
+            ),
         ]),
         Line::raw(""),
     ];

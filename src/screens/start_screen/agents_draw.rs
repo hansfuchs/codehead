@@ -58,12 +58,18 @@ impl App {
                 .iter(),
         );
 
-        crate::ui::cards::tight_grid(
+        let mut grid = crate::ui::cards::tight_grid(
             &self.avisible(),
             crate::ui::cards::card_width(text_w, true),
             CARD_H,
             width,
-        )
+        );
+
+        for (_, heading) in &mut grid.heads {
+            heading.insert(0, ' ');
+        }
+
+        grid
     }
 
     /// 1 card grid per harness (A→Z), as many columns as fit.
@@ -146,9 +152,9 @@ impl App {
         let live = uses.iter().filter(|thread_use| !thread_use.live.is_empty()).count();
 
         let threads = if live > 0 {
-            format!("{} threads · {live} live", uses.len())
+            format!("{} · {live} live", crate::domain::naming::counted(uses.len(), "thread"))
         } else {
-            format!("{} threads", uses.len())
+            crate::domain::naming::counted(uses.len(), "thread")
         };
 
         [name, tech, effort, threads]
@@ -171,10 +177,9 @@ impl App {
 
         crate::ui::cards::draw(frame, area, agent, &self.agent_card_text(agent), look);
 
-        let at = ratatui::layout::Position::new(area.right().saturating_sub(2), area.y + 1);
+        let at = ratatui::layout::Position::new(area.right().saturating_sub(1), area.y + 1);
 
-        // shortcut: a name as wide as the card loses its last letter under the `▪`, upgrade when
-        // agent names reach the card's width
+        // the card's padding column: 0 text lies under the `▪`
         if let Some(color) = space
             && area.width > 2
             && frame.area().contains(at)
@@ -249,9 +254,9 @@ fn draw_agent_profile(
 
 fn draw_agent_grid_empty(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
     let msg = if app.agent_list.agents.is_empty() {
-        &format!("0 agents. {} → n: new agent", crate::infra::config::quick_key().label)
+        &format!(" 0 agents. {} → n: new agent", crate::infra::config::quick_key().label)
     } else {
-        "0 agents match the filter"
+        " 0 agents match the filter"
     };
 
     frame.render_widget(Paragraph::new(Line::styled(msg, theme::muted())), area);

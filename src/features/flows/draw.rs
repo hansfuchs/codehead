@@ -77,9 +77,11 @@ fn draw_flows_tab(state: &mut FlowsTab, frame: &mut Frame, area: Rect, active: b
     state.hit_regions.rows.clear();
     state.hit_regions.rail_rows.clear();
     state.hit_regions.sub_rects.clear();
+    state.hit_regions.filter = Rect::default();
     state.hit_regions.field_rects.clear();
 
     if area.height < 6 || area.width < 40 {
+        frame.render_widget(Line::styled("needs 40 columns, 6 rows", theme::muted()), area);
         return;
     }
 
@@ -93,16 +95,15 @@ fn draw_flows_tab(state: &mut FlowsTab, frame: &mut Frame, area: Rect, active: b
 
     frame.render_widget(Paragraph::new(Line::from(spans)), Rect { height: 1, ..area });
 
-    if state.filtering || !state.filter.is_empty() {
-        let row = Rect {
-            x: x + 2,
-            width: area.right().saturating_sub(x + 2),
-            height: 1,
-            ..area
-        };
+    let row = Rect {
+        x: x + 2,
+        width: area.right().saturating_sub(x + 2),
+        height: 1,
+        ..area
+    };
 
-        crate::ui::filter_row::draw_text(frame, row, &state.filter, state.filtering, "", "");
-    }
+    state.hit_regions.filter = row;
+    crate::ui::filter_row::draw_text(frame, row, &state.filter, state.filtering, "ctrl+f: filter by name", "");
 
     state.draw_body(frame, area, active);
 }

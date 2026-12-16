@@ -1,6 +1,6 @@
 use super::{
-    KeyCode, KeyEvent, Msg, Pane, Path, PathBuf, SHELL_CTX_CHARS, TextArea, View, busiest_checkout, cd_target, chat,
-    git_push, shell, store, theme, tilde,
+    KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind, Msg, Pane, Path, PathBuf, Position, SHELL_CTX_CHARS,
+    TextArea, View, busiest_checkout, cd_target, chat, git_push, shell, store, theme, tilde,
 };
 
 impl View {
@@ -147,6 +147,28 @@ impl View {
         self.shell_state.cwd_paths.dirs_only = true;
         self.shell_state.cwd_edit = Some(input);
         self.stream.dirty = true;
+    }
+
+    /// The dir of shell mode: a click edits it, in the open input it sets the cursor.
+    pub(super) fn mouse_cwd(&mut self, event: MouseEvent) -> bool {
+        if !self.shell_mode() {
+            return false;
+        }
+
+        if let Some(input) = self.shell_state.cwd_edit.as_mut() {
+            return self.shell_state.cwd_paths.mouse(event, input) || input.mouse(event);
+        }
+
+        let at = Position::new(event.column, event.row);
+        let click = matches!(event.kind, MouseEventKind::Down(MouseButton::Left));
+        let edit = click && self.layout.hint_rect.contains(at);
+
+        if edit {
+            self.set_region(super::Region::Prompt);
+            self.edit_cwd();
+        }
+
+        edit
     }
 
     /// KEY for the dir input (open). Enter: the dir (0 such dir: the input stays), esc / ↑:

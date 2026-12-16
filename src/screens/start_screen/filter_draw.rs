@@ -17,13 +17,20 @@ pub(super) fn draw_note_filter_label(app: &mut App, frame: &mut Frame<'_>, area:
 
     frame.render_widget(Paragraph::new("").style(theme::panel()), row);
 
-    if app.note_list.filter_editing {
-        crate::ui::filter_row::draw_input(frame, row, &mut app.note_list.filter_ta, true, "", &count);
-    } else {
-        crate::ui::filter_row::draw_text(frame, row, query, false, "", &count);
-    }
+    let input = (&mut app.note_list.filter_ta, query.as_str());
+
+    crate::ui::filter_row::draw_query(frame, inset(row), input, app.note_list.filter_editing, "", &count);
 
     *area = rest;
+}
+
+/// ROW from the column of the list's text on, its bg 1 column further left.
+pub(super) fn inset(row: Rect) -> Rect {
+    Rect {
+        x: row.x + 1,
+        width: row.width.saturating_sub(1),
+        ..row
+    }
 }
 
 pub(super) fn draw_agent_filter(app: &mut App, frame: &mut Frame<'_>, area: &mut Rect) {
@@ -43,7 +50,7 @@ pub(super) fn draw_agent_filter_label(app: &mut App, frame: &mut Frame<'_>, area
     .areas(*area);
     let query = app.agent_list.afilter.clone().unwrap_or_default();
 
-    app.draw_agent_space_row(frame, space_row);
+    app.draw_agent_space_row(frame, inset(space_row));
     let shown: usize = app.avisible().iter().map(|(_, group)| group.len()).sum();
 
     let count = if query.is_empty() {
@@ -54,13 +61,17 @@ pub(super) fn draw_agent_filter_label(app: &mut App, frame: &mut Frame<'_>, area
 
     frame.render_widget(Paragraph::new("").style(theme::panel()), row);
 
-    if app.agent_list.afilter_editing {
-        crate::ui::filter_row::draw_input(frame, row, &mut app.agent_list.afilter_ta, true, "", &count);
-    } else {
-        let hint = "ctrl+f: filter by name, harness or model";
+    let editing = app.agent_list.afilter_editing;
 
-        crate::ui::filter_row::draw_text(frame, row, &query, false, hint, &count);
-    }
+    let hint = if editing {
+        ""
+    } else {
+        "ctrl+f: filter by name, harness or model"
+    };
+
+    let input = (&mut app.agent_list.afilter_ta, query.as_str());
+
+    crate::ui::filter_row::draw_query(frame, inset(row), input, editing, hint, &count);
 
     *area = rest;
 }

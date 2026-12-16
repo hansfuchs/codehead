@@ -257,7 +257,7 @@ fn switch_mode_archives_by_ctrl_dot_and_a_after_a_yes() {
     let question = screen(&mut list, 80, 30);
 
     assert!(
-        question.contains("archive 1 thread(s)?") && question.contains("enter: yes"),
+        question.contains("archive 1 thread?") && question.contains("enter: yes"),
         "{question}"
     );
     assert_eq!(
@@ -325,7 +325,7 @@ fn archive_of_an_open_thread_names_the_work() {
     let question = screen(&mut list, 120, 30);
 
     assert!(
-        question.contains("archive 2 thread(s), 1 open (work not landed)?"),
+        question.contains("archive 2 threads, 1 open (work not landed)?"),
         "{question}"
     );
 }
@@ -354,7 +354,7 @@ fn manage_mode_selects_asks_and_edits() {
     list.key(key_event(KeyCode::Char('a')));
     let text = screen(&mut list, 100, 30);
 
-    assert!(text.contains("archive 2 thread(s)?"), "{text}");
+    assert!(text.contains("archive 2 threads?"), "{text}");
 
     list.key(key_event(KeyCode::Esc));
 
@@ -481,7 +481,7 @@ fn archive_of_unmerged_commits_asks_a_2nd_time() {
         let question = screen(&mut list, 160, 30);
 
         assert!(
-            question.contains("1 thread(s) hold work at risk: archive anyway?") && question.contains("branch feat:"),
+            question.contains("work at risk in 1 thread: archive anyway?") && question.contains("branch feat:"),
             "{question}"
         );
         assert_eq!(state(), "open", "held: 0 change");

@@ -76,6 +76,7 @@ fn agents_title(picks: usize, focused: bool) -> String {
 /// The section's title band (the focused field's: accent).
 fn draw_title(frame: &mut Frame, area: Rect, title: &str, focused: bool) {
     let style = if focused { theme::accent_bold() } else { theme::muted() };
+    let title = theme::fit_hints(title, area.width.saturating_sub(1));
 
     frame.render_widget(
         Paragraph::new(Span::styled(format!(" {title}"), style)).style(theme::panel()),
@@ -91,7 +92,7 @@ fn draw_filter(frame: &mut Frame, area: Rect, filter: &str, focused: bool) {
         ..area
     };
 
-    crate::ui::filter_row::draw_text(frame, row, filter, focused, "filter", "");
+    crate::ui::filter_row::draw_text(frame, row, filter, focused, "type to filter", "");
 }
 
 /// 1 row per shown device: ◉ the one the thread runs on; the cursor row of the focused field.

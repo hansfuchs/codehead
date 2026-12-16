@@ -163,7 +163,11 @@ impl SpacesTab {
         self.rail_note = if threads.is_empty() {
             self.delete(&space)
         } else {
-            let head = format!("✕ {} has {}", space.name, threads_count(threads.len()));
+            let head = format!(
+                "✕ {} has {}",
+                space.name,
+                crate::domain::naming::counted(threads.len(), "thread")
+            );
 
             std::iter::once(head).chain(threads).collect()
         };
@@ -240,6 +244,11 @@ impl SpacesTab {
 
     /// STEP of the page. false: back to the rail.
     fn page_step(&mut self, step: Step) -> bool {
+        // a click on a sign-in applied the open input: written before the screen suspends
+        if matches!(step, Step::SignIn(_) | Step::Renew(_)) && self.unsaved() {
+            self.write();
+        }
+
         match step {
             Step::Up | Step::Back => return false,
             Step::Changed => self.write(),
@@ -249,6 +258,14 @@ impl SpacesTab {
         }
 
         true
+    }
+
+    /// The page's space differs from its file.
+    fn unsaved(&self) -> bool {
+        self.page
+            .as_ref()
+            .zip(self.spaces.get(self.open))
+            .is_some_and(|(page, saved)| page.space != *saved)
     }
 
     /// The page's space into its file; refused: the space as it was, the error in the last row.
@@ -368,15 +385,6 @@ impl SpacesTab {
             (false, None, None) => &[("enter", "new space"), ("esc", "rail")],
         }
     }
-}
-
-/// COUNT threads as words: `1 thread`, `4 threads`.
-fn threads_count(count: usize) -> String {
-    if count == 1 {
-        return "1 thread".into();
-    }
-
-    format!("{count} threads")
 }
 
 #[cfg(test)]

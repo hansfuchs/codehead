@@ -41,9 +41,7 @@ impl View {
             !menu_open && !ask_keys && prompt_keys && !self.find.focus,
         );
 
-        if search.height > 0 {
-            self.find.render(frame, search);
-        }
+        self.find.render(frame, search);
 
         let comp_cmds = if self.comp_on() { Some(self.shell_cmds()) } else { None };
 
@@ -98,7 +96,7 @@ impl View {
 
         // asks: what the keys do now, in the bubble's bottom border
         if !self.thread.asks.is_empty() && self.prompt.input.is_empty() && self.ask.focus {
-            draw_ask_hint_label(frame, bubble, " ↑↓ · 1-9: pick · enter: answer ");
+            draw_ask_hint_label(frame, bubble, " ↑↓: move · 1-9: pick · enter: answer ");
         }
     }
 }
@@ -126,8 +124,10 @@ fn recipient_label(names: &[(String, Color)], width: usize) -> Vec<Span<'static>
             used += 2;
         }
 
-        label.push(Span::styled(name.clone(), Style::default().fg(*color)));
+        let name = crate::ui::thread_card::fit(name, width.saturating_sub(used + reserve));
+
         used += name.chars().count();
+        label.push(Span::styled(name, Style::default().fg(*color)));
     }
 
     label.push(Span::raw(" "));

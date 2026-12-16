@@ -286,7 +286,7 @@ fn load_label_options(merge: &mut Merge, pr: &gh::PullRequest) {
 }
 
 fn open_label_menu(tab: &mut Tab) {
-    let mut filter = TextArea::new(true, "filter labels");
+    let mut filter = TextArea::new(true, "type to filter");
 
     filter.style = Some(theme::text());
     tab.input.menu = Some(Menu::Labels {

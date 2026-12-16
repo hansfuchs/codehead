@@ -32,7 +32,7 @@ pub(crate) fn share(home: &Path, files: &[PathBuf], title: &str) -> Result<Strin
 
     commit.extend(rel.iter().map(String::as_str));
     git(&commit)?;
-    let committed = staged.lines().count();
+    let committed = crate::domain::naming::counted(staged.lines().count(), "file");
 
     if git(&["rev-parse", "--abbrev-ref", "@{u}"]).is_ok() {
         // off the UI thread, 0 prompt on the terminal, reaped
@@ -40,9 +40,9 @@ pub(crate) fn share(home: &Path, files: &[PathBuf], title: &str) -> Result<Strin
 
         std::thread::spawn(move || crate::infra::git::run(&home, &["push", "-q"], None, None));
 
-        Ok(format!("home repo: {committed} files committed, pushing"))
+        Ok(format!("home repo: {committed} committed, pushing"))
     } else {
-        Ok(format!("home repo: {committed} files committed (0 upstream: 0 push)"))
+        Ok(format!("home repo: {committed} committed (0 upstream: 0 push)"))
     }
 }
 /// yazi's config dir owned by codehead: a theme from the palette (0 change to ~/.config/yazi).

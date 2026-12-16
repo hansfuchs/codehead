@@ -105,7 +105,7 @@ impl AgentForm {
     /// The space row: work · personal · any space as the form's other choice rows, each `▪` in its
     /// space's color (on the pill: the pill's text color).
     pub(super) fn space_line(&self, on: bool) -> Line<'static> {
-        let mut spans = vec![Span::raw(" ")];
+        let mut spans = Vec::new();
         let choices = self
             .spaces
             .iter()
@@ -134,7 +134,7 @@ impl AgentForm {
         let provider = crate::engine::accounts::provider(&self.harness_name()).unwrap_or_default();
         let labels = std::iter::once("first of space".to_string())
             .chain(accounts.iter().map(|account| format!("{provider}@{account}")));
-        let mut spans = vec![Span::raw(" ")];
+        let mut spans = Vec::new();
 
         for (i, label) in labels.enumerate() {
             spans.push(Span::styled(

@@ -147,7 +147,7 @@ pub(crate) struct McpTab {
 impl McpTab {
     pub(crate) fn new() -> Self {
         let (sender, receiver) = crate::infra::bus::channel();
-        let mut filter = TextArea::new(true, "filter servers ( / )");
+        let mut filter = TextArea::new(true, "ctrl+f: filter by name");
 
         filter.style = Some(theme::text());
         let mut tab = Self {
@@ -265,6 +265,11 @@ impl EditForm {
         } else {
             "https://mcp.example.com/mcp"
         }
+    }
+
+    fn set_kind(&mut self, kind: usize) {
+        self.kind = kind;
+        self.target.placeholder = Self::target_hint(kind).into();
     }
 
     fn of(server: Option<&Server>) -> EditForm {

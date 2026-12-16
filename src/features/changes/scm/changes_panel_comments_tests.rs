@@ -112,13 +112,14 @@ fn comments_resolve_on_0_uncommitted_changes_and_list_per_checkout() {
     let rows = view.panel_rows();
 
     assert!(
-        rows.contains(&PRow::CommentFile("x.txt".into(), 1)) && rows.contains(&PRow::Elsewhere(work_tree.clone(), 1)),
+        rows.contains(&PRow::CommentFile("x.txt".into(), 1, false))
+            && rows.contains(&PRow::Elsewhere(work_tree.clone(), 1)),
         "{rows:?}"
     );
     assert!(
         !rows
             .iter()
-            .any(|row| matches!(row, PRow::CommentFile(path, _) if path.contains("wt"))),
+            .any(|row| matches!(row, PRow::CommentFile(path, ..) if path.contains("wt"))),
         "{rows:?}"
     );
 

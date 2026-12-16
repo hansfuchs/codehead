@@ -1,4 +1,5 @@
 use super::{Act, Card, Form, Instant, JobEnd, Out, PathBuf, Pending, ThreadList};
+use crate::domain::naming::counted;
 use crate::domain::threads::NotArchived;
 use crate::engine::store::{Mark, MarkState};
 
@@ -232,9 +233,9 @@ fn job_text(act: Act, count: usize, ok: &[String], errs: &[String], held: usize)
     let text = match (ok.len(), errs.first()) {
         (1, None) if count == 1 => ok[0].clone(),
         (0, None) => String::new(),
-        (done, None) => format!("{done} threads {verb}"),
+        (done, None) => format!("{} {verb}", counted(done, "thread")),
         (0, Some(error)) => error.clone(),
-        (done, Some(error)) => format!("{done} threads {verb} · {} failed: {error}", errs.len()),
+        (done, Some(error)) => format!("{} {verb} · {} failed: {error}", counted(done, "thread"), errs.len()),
     };
 
     match held {

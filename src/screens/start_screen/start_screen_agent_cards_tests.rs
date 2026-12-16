@@ -555,7 +555,7 @@ fn new_agent_is_a_screen_with_the_live_profile_sidebar() {
         rows.iter().any(|row| side(row).contains("harness  claude")),
         "the sidebar: the profile"
     );
-    assert!(wide.contains("ctrl+s save"), "the footer: the form's keys");
+    assert!(wide.contains("ctrl+s: save"), "the footer: the form's keys");
     assert!(
         narrow.contains("new agent") && !narrow.contains("harness  claude"),
         "narrow: 0 sidebar"

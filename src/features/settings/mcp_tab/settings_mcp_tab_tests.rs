@@ -393,3 +393,32 @@ fn the_edit_form_keeps_the_oauth_kind() {
 
     assert!(!super::server(&form).unwrap().oauth);
 }
+
+#[test]
+fn the_edit_form_takes_clicks_on_its_types_and_its_auto_allow_box() {
+    let mut mcp_tab = tab(Vec::new(), Vec::new());
+
+    mcp_tab.modal = Some(Modal::Edit(Box::new(EditForm::of(None))));
+    let drawn = screen(&mut mcp_tab);
+
+    assert!(drawn.contains("☑ its tools run without an ask"), "{drawn}");
+    assert!(drawn.contains("secrets: 1 KEY=value per line"), "{drawn}");
+    assert!(drawn.contains("ctrl+s: save"), "{drawn}");
+
+    for target in [2, KINDS.len()] {
+        let (rect, _) = mcp_tab.modal_hits[target];
+
+        mcp_tab.mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: rect.x + 1,
+            row: rect.y,
+            modifiers: KeyModifiers::NONE,
+        });
+    }
+
+    let Some(Modal::Edit(form)) = &mcp_tab.modal else {
+        panic!("the form stays open");
+    };
+
+    assert_eq!((KINDS[form.kind], form.auto_allow), ("sse", false));
+}

@@ -107,7 +107,10 @@ fn commit_rows(row: impl Fn(Ship, String, String, bool) -> ShipRow, changes: &su
     rows.push(row(
         Ship::Commit(crate::domain::ship::Scope::All),
         "commit all".into(),
-        format!("{files} files · 1 commit per thread"),
+        format!(
+            "{} · 1 commit per thread",
+            crate::domain::naming::counted(files, "file")
+        ),
         true,
     ));
 }

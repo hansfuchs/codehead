@@ -17,7 +17,7 @@ fn wheel(kind: MouseEventKind) -> MouseEvent {
 fn a_click_focuses_a_row_and_the_next_opens_it() {
     let (directory, mut form) = form("mouse-row");
     let rows = form_screen(&mut form, 100, 30);
-    let styles = row_of(&rows, "  styles  ");
+    let styles = row_of(&rows, " styles  ");
 
     form.mouse(click(10, styles));
 

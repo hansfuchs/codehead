@@ -74,10 +74,7 @@ impl App {
             return;
         };
 
-        let shown_list = shown_drafts(self);
-        let count = shown_list.len();
-
-        let rows: Vec<(usize, String, String)> = shown_list
+        let rows: Vec<(usize, String, String)> = shown_drafts(self)
             .iter()
             .map(|&i| {
                 let draft = &self.draft_selection.drafts[i];
@@ -85,6 +82,8 @@ impl App {
                 (i, draft.name(), draft_detail(draft))
             })
             .collect();
+
+        let count = rows.len();
 
         let width = rows
             .iter()
@@ -117,9 +116,11 @@ impl App {
         );
         let labels = repo_labels(self);
 
+        let repos = super::filter_draw::inset(Rect { height: 1, ..inner });
+
         self.draft_selection
             .drafts_repo
-            .draw(frame, Rect { height: 1, ..inner }, "repo", &labels, true);
+            .draw(frame, repos, "repo", &labels, true);
         let list = Rect {
             y: inner.y + 1,
             height: inner.height.saturating_sub(1),

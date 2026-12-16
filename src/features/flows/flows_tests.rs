@@ -122,3 +122,29 @@ fn editing_a_shared_step_from_a_flow_changes_it_for_every_flow() {
 
     let _ = std::fs::remove_dir_all(flows::user_dir("flows").parent().unwrap());
 }
+
+#[test]
+fn a_click_on_the_filter_row_types_in_it_and_one_below_ends_it() {
+    crate::engine::flows::fixtures::install();
+
+    let mut tab = FlowsTab::new(None);
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
+
+    terminal.draw(|frame| tab.draw(frame, frame.area(), true)).unwrap();
+
+    let click = |at: Rect| MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: at.x + 1,
+        row: at.y,
+        modifiers: KeyModifiers::NONE,
+    };
+
+    tab.mouse(click(tab.hit_regions.filter));
+    typed(&mut tab, "pl");
+
+    assert!(tab.filtering && tab.filter == "pl");
+
+    tab.mouse(click(tab.hit_regions.list_rect));
+
+    assert!(!tab.filtering && tab.filter == "pl");
+}

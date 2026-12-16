@@ -271,11 +271,11 @@ impl Settings {
             .max((search.cursor + 1).saturating_sub(view));
 
         for (y, row) in (search.offset..search.results.len()).take(view).enumerate() {
-            let rect = Rect {
+            let rect = theme::outdent(Rect {
                 y: area.y + y as u16,
                 height: 1,
                 ..area
-            };
+            });
 
             frame.render_widget(
                 Paragraph::new(result_line(&search.results[row], row == search.cursor)),

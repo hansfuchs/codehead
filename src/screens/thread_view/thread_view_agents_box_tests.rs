@@ -465,10 +465,10 @@ fn a_replacement_joins_at_the_front() {
     assert_eq!(view.agents.order, ["nova", "zed"]);
 }
 
-/// alt+t: the threads take the keys, alt+t / esc: back where they were; hidden, the sidebar shows
-/// while its threads have the keys; the prompt's text stays.
+/// alt+t (the older ctrl+p too): the sidebar goes, the keys stay where they are; again: it shows
+/// with the keys in its threads. esc there: the keys back, the sidebar stays. quick → b: the same.
 #[test]
-fn the_sidebar_key_goes_there_and_back() {
+fn the_sidebar_key_hides_and_shows_the_sidebar() {
     crate::engine::flows::fixtures::install();
 
     let mut view = view("agentsbox-0005");
@@ -477,31 +477,15 @@ fn the_sidebar_key_goes_there_and_back() {
     key(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
     screen(&mut view);
 
-    assert_eq!(view.region(), Region::View, "alt+3: the keys in the view");
+    assert!(view.sidebar.shown());
+    assert!(!view.cost_box.rect.is_empty());
 
-    for back in [
-        (KeyCode::Char('t'), KeyModifiers::ALT),
-        (KeyCode::Esc, KeyModifiers::NONE),
-    ] {
-        key(&mut view, KeyCode::Char('t'), KeyModifiers::ALT);
-        screen(&mut view);
-
-        assert!(view.sidebar.shown());
-        assert_eq!(view.region(), Region::Threads);
-
-        key(&mut view, back.0, back.1);
-        screen(&mut view);
-
-        assert!(view.sidebar.shown(), "back: 0 hide");
-        assert_eq!(view.region(), Region::View);
-    }
-
-    // quick → b: hidden; the older key peeks at it
-    key(&mut view, KeyCode::Char('m'), KeyModifiers::ALT);
-    key(&mut view, KeyCode::Char('b'), KeyModifiers::NONE);
+    key(&mut view, KeyCode::Char('t'), KeyModifiers::ALT);
     screen(&mut view);
 
     assert!(!view.sidebar.shown());
+    assert!(view.cost_box.rect.is_empty(), "0 hidden box takes a click");
+    assert_eq!(view.region(), Region::View);
 
     key(&mut view, KeyCode::Char('p'), KeyModifiers::CONTROL);
     screen(&mut view);
@@ -512,11 +496,24 @@ fn the_sidebar_key_goes_there_and_back() {
     key(&mut view, KeyCode::Esc, KeyModifiers::NONE);
     screen(&mut view);
 
-    assert!(!view.sidebar.shown(), "the peek ends with its keys");
+    assert!(view.sidebar.shown(), "esc: 0 hide");
+    assert_eq!(view.region(), Region::View);
+
+    key(&mut view, KeyCode::Char('m'), KeyModifiers::ALT);
+    key(&mut view, KeyCode::Char('b'), KeyModifiers::NONE);
+    screen(&mut view);
+
+    assert!(!view.sidebar.shown());
+
+    key(&mut view, KeyCode::Char('t'), KeyModifiers::ALT);
+    key(&mut view, KeyCode::Char('t'), KeyModifiers::ALT);
+    screen(&mut view);
+
+    assert!(!view.sidebar.shown(), "shown, then hidden before a draw");
     assert_eq!(view.region(), Region::View);
     assert_eq!(view.prompt.input.text(), "draft");
 
-    crate::ui::sidebar::toggle();
+    crate::ui::sidebar::show();
 }
 
 /// alt+3 from the agents box and on the shown tab with the keys in the prompt: the view has them.

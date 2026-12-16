@@ -16,15 +16,21 @@ impl App {
         // notifications: kind + agent count (ctrl+n lists them)
         let right = Line::from(crate::features::notifications::badge(
             &crate::domain::notifications::unseen(None),
-        ))
-        .right_aligned();
-        let right_area = Rect {
+        ));
+        let room = Rect {
             x: x.min(area.right()),
             width: area.right().saturating_sub(x),
             ..area
         };
+        let width = room.width.min(right.width() as u16);
+        let badge = Rect {
+            x: room.right() - width,
+            width,
+            ..room
+        };
 
-        frame.render_widget(Paragraph::new(right), right_area);
+        frame.render_widget(Paragraph::new(right), badge);
+        self.preview.regions.badge = badge;
     }
 }
 

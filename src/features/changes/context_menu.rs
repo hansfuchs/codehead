@@ -168,8 +168,8 @@ fn ctx_cmd_view(view: &mut View, command: &str) -> Act {
         "clear stash" if !view.stash_state.stash.is_empty() => {
             view.modal_state.modal = Some(Modal::Confirm {
                 question: format!(
-                    "clear the stash? {} entries, their lines gone for good",
-                    view.stash_state.stash.len()
+                    "clear the stash? {} gone for good",
+                    crate::domain::naming::counted(view.stash_state.stash.len(), "stashed change")
                 ),
                 yes: false,
                 then: Then::ClearStash,

@@ -2,7 +2,7 @@ use crate::domain::spaces::Space;
 use crate::features::thread_list::{Focus, Mode, ThreadList};
 use crate::ui::thread_card::Card;
 use crate::ui::{space_filter, theme};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 fn card(id: &str, space: Option<&str>) -> Card {
     Card {
@@ -156,4 +156,21 @@ fn zero_spaces_draw_no_space_row() {
 
     assert!(drawn.iter().all(|row| !row.contains("space ")), "{drawn:#?}");
     assert!(drawn[2].contains("status"), "{drawn:#?}");
+}
+
+#[test]
+fn a_click_on_a_space_picks_it() {
+    let mut list = spaced_list();
+    let drawn = rows(&draw(&mut list));
+    let x = drawn[2].split("work").next().unwrap().chars().count() as u16;
+
+    list.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: x,
+        row: 2,
+        modifiers: KeyModifiers::NONE,
+    });
+
+    assert_eq!(space_filter::pick().as_deref(), Some("work"));
+    assert_eq!(list.focus, Focus::Space);
 }

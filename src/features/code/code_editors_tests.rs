@@ -83,7 +83,7 @@ fn a_flow_with_a_debug_socket_takes_files_while_it_runs() {
 }
 
 #[test]
-fn codehead_keeps_5_chords_of_the_editor() {
+fn codehead_keeps_its_own_chords_of_the_editor() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
     let host = |code, modifiers| crate::features::code::host_key(&KeyEvent::new(code, modifiers), 5);
@@ -93,12 +93,15 @@ fn codehead_keeps_5_chords_of_the_editor() {
     }
 
     assert!(host(KeyCode::F(1), KeyModifiers::NONE));
+    assert!(
+        host(KeyCode::Char('p'), KeyModifiers::CONTROL),
+        "the sidebar's older key"
+    );
     assert!(!host(KeyCode::Char('6'), KeyModifiers::ALT));
     assert!(!host(KeyCode::Char('t'), KeyModifiers::NONE));
 
     for (code, modifiers) in [
         (KeyCode::F(3), KeyModifiers::NONE),
-        (KeyCode::Char('p'), KeyModifiers::CONTROL),
         (KeyCode::Char('i'), KeyModifiers::CONTROL),
         (KeyCode::Esc, KeyModifiers::NONE),
         (KeyCode::Tab, KeyModifiers::NONE),

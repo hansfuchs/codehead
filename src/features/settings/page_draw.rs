@@ -48,7 +48,7 @@ impl Form {
         };
 
         let title = Line::from(vec![
-            Span::styled(format!(" {label}"), theme::accent_bold()),
+            Span::styled(label, theme::accent_bold()),
             Span::styled(format!(" · {about}"), theme::muted()),
         ]);
 
@@ -85,11 +85,11 @@ impl Form {
         };
 
         for (y, row) in window(options.cursor, rows, usize::from(area.height)).enumerate() {
-            let rect = Rect {
+            let rect = theme::outdent(Rect {
                 y: area.y + y as u16,
                 height: 1,
                 ..area
-            };
+            });
 
             self.hits.push((rect, Hit::Pick(row)));
             draw_option(frame, rect, row, options, &look);
@@ -110,11 +110,11 @@ impl Form {
         let after = area.y + rows.len() as u16 + 1;
 
         for (y, row) in rows.enumerate() {
-            let rect = Rect {
+            let rect = theme::outdent(Rect {
                 y: area.y + y as u16,
                 height: 1,
                 ..area
-            };
+            });
 
             self.hits.push((rect, Hit::Pick(row)));
             draw_entry(frame, rect, row, listing, &shown);
@@ -124,7 +124,7 @@ impl Form {
 
         if !always.is_empty() && after < area.bottom() {
             frame.render_widget(
-                Paragraph::new(Line::styled(format!("   always: {always}"), theme::muted())),
+                Paragraph::new(Line::styled(format!("always: {always}"), theme::muted())),
                 Rect {
                     y: after,
                     height: 1,
@@ -190,9 +190,9 @@ fn draw_entry(frame: &mut Frame, rect: Rect, row: usize, listing: &mut Listing, 
     }
 
     let text = match shown.entries.get(row) {
-        Some((name, target)) if shown.pairs => format!("   {name:<18} → {target}"),
-        Some((name, _)) => format!("   {name}"),
-        None => format!("   + add {}", shown.one),
+        Some((name, target)) if shown.pairs => format!(" {name:<18} → {target}"),
+        Some((name, _)) => format!(" {name}"),
+        None => format!(" + add {}", shown.one),
     };
 
     let armed = if cursor && listing.armed {
@@ -231,14 +231,14 @@ fn draw_entry_input(frame: &mut Frame, row: Rect, input: &mut Input, active: boo
 
     if input.fields.len() < 2 || row.width < NAME + 12 {
         if let Some(field) = input.fields.get_mut(part) {
-            draw_input(frame, row, 3, field, active);
+            draw_input(frame, row, 1, field, active);
         }
 
         return;
     }
 
     let name = Rect {
-        x: row.x + 3,
+        x: row.x + 1,
         width: NAME,
         ..row
     };

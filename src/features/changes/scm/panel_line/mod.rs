@@ -134,7 +134,11 @@ fn panel_line_all(
         &left,
         &[Span::styled(
             crate::ui::thread_card::fit(
-                &format!("{commits} commits + uncommitted · vs {} ", view.changes.base),
+                &format!(
+                    "{} + uncommitted · vs {} ",
+                    crate::domain::naming::counted(commits, "commit"),
+                    view.changes.base
+                ),
                 width.saturating_sub(16),
             ),
             theme::muted(),
@@ -431,15 +435,15 @@ fn panel_line_view(view: &mut View, row: &PRow, width: usize, rect: Rect) -> Lin
         PRow::Level(level, count) => panel_line_level(view, fold(Fold::Level(*level)), right_fill, *level, *count),
         PRow::CLevel(level, count) => panel_line_comment_level(fold(Fold::CLevel(*level)), right_fill, *level, *count),
         PRow::File(i, staged) => panel_line_file(view, width, right_fill, *i, *staged),
-        PRow::CommentFile(path, count) => panel_line_comment_file(width, right_fill, path, *count),
+        PRow::CommentFile(path, count, resolved) => panel_line_comment_file(width, right_fill, path, *count, *resolved),
         PRow::CState(resolved, count) => {
             panel_line_comment_state(fold(Fold::CState(*resolved)), right_fill, *resolved, *count)
         }
         // open: ✎ line, text, author right; resolved: ✓, muted, who resolved it
         PRow::Comment(ci) => panel_line_comment(view, width, right_fill, *ci),
         PRow::Stash(si) => panel_line_stash(view, width, rect, right_fill, *si),
-        PRow::Empty(hint) => Line::styled(
-            crate::ui::thread_card::fit(&format!("     {hint}"), width),
+        PRow::Empty(indent, hint) => Line::styled(
+            crate::ui::thread_card::fit(&format!("{:indent$}{hint}", ""), width),
             theme::muted().add_modifier(Modifier::ITALIC),
         ),
         PRow::Elsewhere(root, count) => panel_line_elsewhere(width, right_fill, root, *count),

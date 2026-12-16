@@ -3,7 +3,7 @@
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
-use ratatui::text::Line;
+use ratatui::text::{Line, Span};
 use ratatui::widgets::{Clear, Paragraph};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
@@ -142,3 +142,51 @@ fn hard_break(word: &str, width: usize, out: &mut Vec<String>) -> String {
 #[cfg(test)]
 #[path = "text_wrap_tests.rs"]
 mod tests;
+
+/// LEFT cut to ROOM columns, its last char `…` when cut.
+pub(crate) fn cut_spans(left: Vec<Span<'static>>, room: usize) -> Vec<Span<'static>> {
+    if left.iter().map(|span| span.content.width()).sum::<usize>() <= room {
+        return left;
+    }
+
+    if room == 0 {
+        return Vec::new();
+    }
+
+    let mut out = Vec::new();
+    let mut used = 0;
+
+    for span in left {
+        let sw = span.content.width();
+
+        if used + sw < room {
+            used += sw;
+            out.push(span);
+            continue;
+        }
+
+        let mut text = cut_span_text(&span, room, &mut used);
+
+        text.push('…');
+        out.push(Span::styled(text, span.style));
+        break;
+    }
+
+    out
+}
+
+fn cut_span_text(span: &Span<'static>, room: usize, used: &mut usize) -> String {
+    let mut text = String::new();
+
+    for character in span.content.chars() {
+        let width = character.width().unwrap_or(0);
+        if *used + width + 1 > room {
+            break;
+        }
+
+        *used += width;
+        text.push(character);
+    }
+
+    text
+}

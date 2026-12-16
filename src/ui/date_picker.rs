@@ -244,7 +244,7 @@ impl DatePicker {
             down: false,
             active: true,
         };
-        let inner = dropdown::frame(frame, area, label, "enter pick · esc", state);
+        let inner = dropdown::frame(frame, area, label, "enter: pick · esc: close", state);
 
         self.area = area;
 
@@ -330,8 +330,8 @@ impl DatePicker {
 
     /// `t today · ⌫ any`: both take a click.
     fn foot_line(&mut self, row: Rect) -> Line<'static> {
-        let today = " t today ";
-        let any = " ⌫ any ";
+        let today = " t: today ";
+        let any = " ⌫: any ";
 
         self.hits.push((
             Rect {

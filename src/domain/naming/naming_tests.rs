@@ -109,3 +109,11 @@ fn a_title_branches_off_a_landed_branch_of_an_existing_checkout() {
 
     let _ = std::fs::remove_dir_all(&base);
 }
+
+#[test]
+fn counted_names_1_thing_without_an_s() {
+    assert_eq!(
+        [0, 1, 2].map(|count| super::counted(count, "file")),
+        ["0 files", "1 file", "2 files"]
+    );
+}

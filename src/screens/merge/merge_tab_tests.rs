@@ -121,7 +121,7 @@ fn a_wide_screen_keeps_the_list_left_of_the_open_pr() {
     assert_eq!(tab.key(KeyEvent::from(KeyCode::Esc)), Out::None);
     assert!(tab.is_detail());
     assert!(!tab.holds_esc());
-    assert!(tab.hints().starts_with("←→ filter"));
+    assert!(tab.hints().starts_with("←→: filter"));
 }
 
 #[test]
@@ -225,4 +225,13 @@ fn the_prompt_is_a_solid_box_as_wide_as_the_2_panes() {
     assert_ne!(buf[(left, title + 1)].bg, ratatui::style::Color::Reset);
     assert_ne!(buf[(right - 1, title + 1)].bg, ratatui::style::Color::Reset);
     assert_eq!(buf[(right, title + 1)].bg, ratatui::style::Color::Reset);
+}
+
+#[test]
+fn a_list_under_100_columns_keeps_the_titles_on_2_rows() {
+    let mut tab = listed();
+    let rows = draw(&mut tab, 70);
+    let title = row_of(&rows, "change 2");
+
+    assert!(rows[usize::from(title) + 1].contains("app #2 · me"), "{rows:#?}");
 }

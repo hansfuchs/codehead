@@ -296,7 +296,7 @@ impl Picker {
             frame,
             area,
             &label,
-            "↑↓ · ←→ dirs · type: filter · ~ home · enter: pick",
+            "↑↓: move · ←→: dirs · type: filter · ~: home · enter: pick",
             dropdown::FrameState {
                 up: false,
                 down: false,

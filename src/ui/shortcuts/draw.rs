@@ -13,7 +13,7 @@ impl Tab {
 
         self.list_rect = list;
         frame.render_widget(
-            Paragraph::new(Line::styled("#name → text", theme::muted())),
+            Paragraph::new(Line::styled(" #name → text", theme::muted())),
             Rect { height: 1, ..list },
         );
         let count = self.list.len() + 1;

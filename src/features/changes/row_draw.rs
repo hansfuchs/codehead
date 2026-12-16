@@ -135,7 +135,7 @@ fn comment_head_line(
     let mut hidden = Vec::new();
 
     if view.comment_shut(comment) && more > 0 {
-        hidden.push(format!("+{more} lines"));
+        hidden.push(format!("+{}", crate::domain::naming::counted(more, "line")));
     }
 
     if view.comment_shut(comment) && !comment.replies.is_empty() {
@@ -411,12 +411,14 @@ fn head_line(i: usize, file: &FileDiff, width: usize, view: &View) -> Line<'stat
     };
 
     let mut head = vec![Span::styled(open, border), mark, stage];
-    let fitted = crate::ui::thread_card::fit(&name, room);
+    let fitted = crate::ui::text_wrap::tail(&name, room);
+    let cut = name.chars().count() - fitted.chars().count();
 
     let marks: Vec<usize> = view.filter_state.hits.get(&i).map_or_default(|hits| {
         hits.iter()
-            .map(|hit| hit + skip)
-            .filter(|&hit| hit < fitted.chars().count())
+            .filter_map(|hit| (hit + skip).checked_sub(cut))
+            // a cut name starts with `…`: never a hit
+            .filter(|&at| cut == 0 || at > 0)
             .collect()
     });
 
@@ -486,7 +488,10 @@ fn line_view(view: &View, i: usize) -> Line<'static> {
         Body::Blank => Line::raw(""),
         Body::Group(group, cat) => group_line(view, width, group, cat),
         Body::Hits(count) => Line::styled(
-            format!(" {count} files match · by name and content, every level · enter: the 1st · esc: clear"),
+            format!(
+                " {} found · by name and content, every level · enter: the 1st · esc: clear",
+                crate::domain::naming::counted(count, "file")
+            ),
             theme::muted(),
         ),
         Body::Head => head_line(row.file, file, width, view),

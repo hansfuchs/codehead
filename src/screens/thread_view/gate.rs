@@ -123,10 +123,10 @@ fn armed_texts(armed: &ArmedChoice) -> Vec<String> {
 
     vec![
         format!(
-            " {choice} · back to {}: type what to change · ctrl+enter sends · esc cancels ",
+            " {choice} · back to {}: type what to change · ctrl+enter: send · esc: cancel ",
             armed.target
         ),
-        format!(" {choice}: type what to change · ctrl+enter sends · esc cancels "),
+        format!(" {choice}: type what to change · ctrl+enter: send · esc: cancel "),
         format!(" {choice}: ctrl+enter sends · esc "),
     ]
 }

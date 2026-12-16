@@ -4,6 +4,11 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
+/// COUNT of NOUN: `1 file`, `0 files`, `3 files`.
+pub(crate) fn counted(count: usize, noun: &str) -> String {
+    format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
+}
+
 /// Kinds of work: the branch prefix of an agent-named branch.
 pub(crate) const KINDS: &[&str] = &[
     "feat", "fix", "refactor", "perf", "docs", "test", "chore", "style", "ci", "build",

@@ -141,7 +141,7 @@ impl ThreadTab {
         }
 
         if self.list_keys() {
-            return "←→ filter · ↑↓ filter lines, PRs · enter: open, pick a date · r: read again ".into();
+            return "←→: filter · ↑↓: filter lines, PRs · enter: open, pick a date · r: read again ".into();
         }
 
         if self.detail.prs.is_empty() || !self.list_in_reach() {

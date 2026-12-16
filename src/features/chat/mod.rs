@@ -17,7 +17,7 @@ use crate::engine::store::{Event, Kind};
 use crate::features::chat::ask::Picker;
 use crate::ui::markdown::{self, Row};
 use crate::ui::theme;
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+use unicode_width::UnicodeWidthStr;
 
 #[derive(Clone, Debug)]
 pub(crate) struct Call {

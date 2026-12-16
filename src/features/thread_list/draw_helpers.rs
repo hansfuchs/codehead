@@ -90,9 +90,17 @@ impl ThreadList {
         ));
     }
 
-    /// The actions dropdown: right of the list, below the cursor's card.
-    pub(super) fn draw_actions(&mut self, frame: &mut Frame, list: Rect) {
-        draw_actions_thread_list(self, frame, list);
+    /// What lies over the list: the actions dropdown at the cursor's card, the edit form in AREA.
+    pub(crate) fn draw_over(&mut self, frame: &mut Frame, area: Rect) {
+        draw_actions_thread_list(self, frame, self.list);
+
+        let Some(form) = self.form.as_mut() else { return };
+
+        form.draw(frame, area);
+
+        if let Some(panel) = form.access_panel.as_mut() {
+            panel.draw(frame, area);
+        }
     }
 }
 

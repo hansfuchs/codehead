@@ -178,7 +178,7 @@ fn r_saves_the_thread_access_as_the_repo_default_and_the_row_says_so() {
     assert_eq!(saved.rule(Path::new("/code/site")), Some(Level::Read));
     assert!(panel.own.is_empty());
     assert!(drawn.contains("read    repo default"), "{drawn}");
-    assert!(drawn.contains("r repo default"), "{drawn}");
+    assert!(drawn.contains("r: repo default"), "{drawn}");
 }
 
 #[test]

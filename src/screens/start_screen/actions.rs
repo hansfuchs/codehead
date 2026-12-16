@@ -2,6 +2,7 @@ use super::{
     Act, AgentForm, App, ConfirmAction, HashSet, Job, KeyCode, KeyEvent, KeyModifiers, Modal, Outcome, Suspend, Tab,
     Worktree, agents, restart_note, trash,
 };
+use crate::domain::naming::counted;
 use std::fmt::Write as _;
 
 impl App {
@@ -42,10 +43,7 @@ impl App {
             Act::SaveDraft => self.save_draft(),
             // asked first: the reset drops picked notes and context
             Act::Reset => action_reset(self),
-            Act::Sidebar => {
-                crate::ui::sidebar::toggle();
-                self.refresh_threads();
-            }
+            Act::Sidebar => self.toggle_sidebar(),
             Act::TabsRow => self.tabs_focus = true,
             Act::Editor => self.open_code_tab(),
             Act::Notifications => {
@@ -56,7 +54,7 @@ impl App {
         }
     }
 
-    fn open_notifications(&mut self) {
+    pub(super) fn open_notifications(&mut self) {
         self.overlays.notes_panel = crate::features::notifications::Panel::open(None);
 
         if self.overlays.notes_panel.is_none() {
@@ -95,7 +93,7 @@ impl App {
                 let repo = self.cfg.repo.clone().unwrap_or_else(|| self.cfg.cwd.clone());
                 let logs = self.cfg.logs.clone();
 
-                self.toast(format!("deleting {} threads…", items.len()), false);
+                self.toast(format!("deleting {}…", counted(items.len(), "thread")), false);
                 self.job(move || Job::Threads(crate::ui::worktree_preview::remove(&repo, &items, &logs)));
             }
             ConfirmAction::Agent(agent) => delete_agent(self, *agent),
@@ -196,8 +194,8 @@ fn action_delete_note(app: &mut App) {
 
     let question = if row.is_dir() {
         format!(
-            "delete folder {path} with {} notes?",
-            app.note_list.notes.inside(&path).len()
+            "delete folder {path} with {}?",
+            counted(app.note_list.notes.inside(&path).len(), "note")
         )
     } else {
         format!("delete {path}?")
@@ -248,8 +246,8 @@ fn action_delete_threads(app: &mut App) {
     }
 
     let question = format!(
-        "delete {} thread(s) + worktree(s)? uncommitted files → git stash",
-        items.len()
+        "delete {}, worktrees too? uncommitted files → git stash",
+        counted(items.len(), "thread")
     );
 
     app.overlays.modal = Some(Modal::Confirm {
@@ -287,9 +285,9 @@ fn action_delete_agent(app: &mut App) {
     let uses = app.uses(&agent);
     let live = uses.iter().filter(|entry| !entry.live.is_empty()).count();
     let question = format!(
-        "delete {}? it leaves {} threads ({live} live); their history stays",
+        "delete {}? it leaves {} ({live} live); their history stays",
         agent.name,
-        uses.len()
+        counted(uses.len(), "thread")
     );
 
     app.overlays.modal = Some(Modal::Confirm {
@@ -326,7 +324,7 @@ fn run_paths(app: &mut App) {
     if paths.is_empty() {
         app.toast("0 notes to copy", true);
     } else if crate::infra::clip::copy(&text) {
-        app.toast(format!("copied {} path(s)", paths.len()), false);
+        app.toast(format!("copied {}", counted(paths.len(), "path")), false);
     } else {
         app.toast("0 clipboard tools found (wl-copy, xclip, xsel)", true);
     }

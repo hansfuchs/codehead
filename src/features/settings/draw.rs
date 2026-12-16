@@ -8,6 +8,7 @@ use ratatui::widgets::Paragraph;
 
 use super::{Settings, Sub};
 use crate::ui::theme;
+use unicode_width::UnicodeWidthStr;
 
 const RAIL: u16 = 20;
 const NARROW_RAIL: u16 = 16;
@@ -74,7 +75,11 @@ impl Settings {
     /// The top line: the search (its key while closed), right of it the settings off
     /// their default and the file of the open form.
     fn draw_top(&self, frame: &mut Frame, row: Rect) {
-        let right = self.top_right(usize::from(row.width).saturating_sub(40));
+        let hint = format!("ctrl+f: search settings{}", self.missing());
+
+        // the list of missing harnesses gives way to the count
+        let kept = hint.width().min(40) + usize::from(GAP);
+        let right = self.top_right(usize::from(row.width).saturating_sub(kept));
         let taken = right.as_ref().map_or(0, |line| line.width() as u16 + GAP);
 
         let room = Rect {
@@ -87,7 +92,10 @@ impl Settings {
         } else {
             let left = Line::from(vec![
                 Span::styled("ctrl+f", theme::text()),
-                Span::styled(format!(" search settings{}", self.missing()), theme::muted()),
+                Span::styled(
+                    crate::ui::thread_card::fit(&hint["ctrl+f".len()..], usize::from(room.width).saturating_sub(6)),
+                    theme::muted(),
+                ),
             ]);
 
             frame.render_widget(Paragraph::new(left), room);

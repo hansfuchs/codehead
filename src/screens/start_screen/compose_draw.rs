@@ -161,7 +161,10 @@ fn push_carry_line(lines: &mut Vec<Line<'_>>, session: &crate::infra::claude::Se
         ),
         Span::raw(session.title.clone()),
         Span::styled(
-            format!(" · last response, {} lines", session.last.lines().count()),
+            format!(
+                " · last response, {}",
+                crate::domain::naming::counted(session.last.lines().count(), "line")
+            ),
             theme::muted(),
         ),
     ]));
@@ -197,7 +200,9 @@ fn draw_task_drafts_hint(frame: &mut Frame<'_>, r_drafts: Rect, btn: usize, save
         ..r_drafts
     };
 
-    frame.render_widget(Paragraph::new(Line::styled(hint, theme::muted())), hint_area);
+    if hint.width() <= usize::from(hint_area.width) {
+        frame.render_widget(Paragraph::new(Line::styled(hint, theme::muted())), hint_area);
+    }
 }
 
 pub(super) fn draw_chip_row(
@@ -209,9 +214,9 @@ pub(super) fn draw_chip_row(
     value: &str,
     text: String,
 ) -> Rect {
-    // 0 name (a section of 1 row): the chip at the label text's indent
+    // 0 name (a section of 1 row): the chip's text in the column of the labels
     let head = if name.is_empty() {
-        " ".to_string()
+        String::new()
     } else {
         format!(" {name:<7}")
     };
@@ -221,7 +226,7 @@ pub(super) fn draw_chip_row(
     let area = Rect {
         x: x.min(row_area.right().saturating_sub(1)),
         y: row_area.y,
-        width: value.width() as u16,
+        width: (value.width() as u16).min(row_area.right().saturating_sub(x)),
         height: row_area.height,
     };
     let spans = vec![
@@ -231,6 +236,8 @@ pub(super) fn draw_chip_row(
         Span::raw("  "),
         Span::styled(text, theme::muted()),
     ];
+
+    let spans = crate::ui::text_wrap::cut_spans(spans, usize::from(row_area.width));
 
     frame.render_widget(Paragraph::new(Line::from(spans)), row_area);
 

@@ -285,7 +285,7 @@ impl FlowBar {
         match &self.popup_state.mode {
             Mode::Steps if self.state.as_ref().is_some_and(|run| run.wait.is_some()) => (
                 format!("flow · {} · @{}", self.name, self.agent),
-                "the wait: answer below the stream · ↑↓ · enter text · s skip · j jump · c change · e edit · esc",
+                "the wait: answer below the stream · ↑↓: move · enter: text · s: skip · j: jump · c: change · e: edit · esc: close",
             ),
             Mode::Steps
                 if self
@@ -295,19 +295,22 @@ impl FlowBar {
             {
                 (
                     format!("flow · {} · @{}", self.name, self.agent),
-                    "↑↓ · enter text · u undo switch · s skip · j jump · c change · e edit · esc",
+                    "↑↓: move · enter: text · u: undo switch · s: skip · j: jump · c: change · e: edit · esc: close",
                 )
             }
             Mode::Steps => (
                 format!("flow · {} · @{}", self.name, self.agent),
-                "↑↓ · enter text · s skip · j jump here · c change · e edit · d d remove · esc",
+                "↑↓: move · enter: text · s: skip · j: jump here · c: change · e: edit · d d: remove · esc: close",
             ),
             Mode::Pick(_) => (
                 format!("pick a flow for @{}", self.agent),
-                "type: filter · ↑↓ · enter · esc",
+                "type: filter · ↑↓: move · enter: pick · esc: close",
             ),
-            Mode::How(_) => (format!("change the flow of @{}", self.agent), "↑↓ · enter · esc: back"),
-            Mode::Start(_) => ("start step".into(), "↑↓ · enter: switch · esc: back"),
+            Mode::How(_) => (
+                format!("change the flow of @{}", self.agent),
+                "↑↓: move · enter: pick · esc: back",
+            ),
+            Mode::Start(_) => ("start step".into(), "↑↓: move · enter: switch · esc: back"),
         }
     }
 

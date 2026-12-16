@@ -323,3 +323,15 @@ fn the_recipient_sits_in_the_prompt_boxs_title_row() {
     assert!(text.contains(" prompt → ada, zed "), "{text}");
     assert_eq!(text.matches('→').count(), 1, "{text}");
 }
+
+/// The live URL shows only with room for it; without it the title keeps its columns.
+#[test]
+fn a_link_without_room_takes_0_columns_of_the_title() {
+    let mut view = view();
+
+    view.urls_state.urls = vec![format!("https://{}.localhost", "x".repeat(90))];
+    let text = screen(&mut view);
+    let row0 = text.lines().next().unwrap_or_default();
+
+    assert!(row0.contains("thread p") && !row0.contains('↗'), "{row0}");
+}

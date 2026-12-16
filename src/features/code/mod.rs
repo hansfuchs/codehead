@@ -31,8 +31,8 @@ pub(crate) fn tab_key(key: &KeyEvent, tabs: usize) -> Option<usize> {
     (1..=tabs).contains(&number).then_some(number)
 }
 
-/// A key codehead keeps while an editor has the keys: alt+1-TABS, F1, the sidebar's, the quick
-/// modal's. Every other key is the editor's, F2-F5 too.
+/// A key codehead keeps while an editor has the keys: alt+1-TABS, F1, the sidebar's (ctrl+p too
+/// while the owner set none), the quick modal's. Every other key is the editor's, F2-F5 too.
 pub(crate) fn host_key(key: &KeyEvent, tabs: usize) -> bool {
     let chord = match key.code {
         KeyCode::F(_) => true,
@@ -44,7 +44,7 @@ pub(crate) fn host_key(key: &KeyEvent, tabs: usize) -> bool {
     }
 
     tab_key(key, tabs).is_some_and(|tab| tab == 1 || key.modifiers == KeyModifiers::ALT)
-        || crate::infra::config::sidebar_key().matches(key)
+        || crate::infra::config::is_sidebar_key(key)
         || crate::infra::config::quick_key().matches(key)
 }
 

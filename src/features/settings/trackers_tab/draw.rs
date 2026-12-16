@@ -33,8 +33,10 @@ impl TrackersTab {
         let rows = (area.y + 3..last).zip(self.rows().into_iter().enumerate());
 
         for (y, (i, row)) in rows {
-            self.draw_row(frame, row_of(y), row, active && i == self.cursor);
-            self.hits.push((row_of(y), i));
+            let area = theme::outdent(row_of(y));
+
+            self.draw_row(frame, area, row, active && i == self.cursor);
+            self.hits.push((area, i));
         }
 
         let style = if self.error {

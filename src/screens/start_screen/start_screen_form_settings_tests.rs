@@ -124,7 +124,7 @@ fn agent_form_harness_and_model_dropdowns_verify_saved(mut app: App) {
 
     let out = dump(&mut app, 120, 44);
 
-    assert!(out.contains(" gpt-6.1-terra   codex models: enter"), "{out}");
+    assert!(out.contains(" gpt-6.1-terra ▾  enter: the models of codex"), "{out}");
 
     // enter on the model field: the list again, the cursor on the current model; esc closes
     key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
@@ -455,7 +455,7 @@ fn settings_sub_tabs_reach_the_mcp_servers_and_its_add_form() {
             && screen.contains("0 agents · auto-allow"),
         "{screen}"
     );
-    assert!(screen.contains("a add"), "help bar: {screen}");
+    assert!(screen.contains("a: add"), "help bar: {screen}");
 
     // a: the add form; a typed name; esc: asks, esc again: gone, 0 write
     key(&mut app, KeyCode::Char('a'), KeyModifiers::NONE);

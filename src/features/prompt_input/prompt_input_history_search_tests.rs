@@ -63,3 +63,31 @@ fn fzf_ranks_when_present() {
     assert_eq!(matches, vec!["cargo build --release"]);
     assert_eq!(fzf_filter(&all, "zzzz").unwrap(), Vec::<String>::new());
 }
+
+#[test]
+fn a_click_takes_the_match_under_it() {
+    let mut search = HistSearch {
+        fzf: false,
+        ..Default::default()
+    };
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 20)).unwrap();
+
+    search.open(vec!["cargo test --zq".into(), "cargo build --zq".into()], "zq");
+    search.poll();
+
+    let wanted = search.matches[1].clone();
+
+    terminal
+        .draw(|frame| search.render(frame, frame.area(), Rect::new(0, 18, 80, 1)))
+        .unwrap();
+    let (rect, _) = *search.rows.iter().find(|(_, index)| *index == 1).unwrap();
+
+    assert!(search.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: rect.x,
+        row: rect.y,
+        modifiers: KeyModifiers::NONE,
+    }));
+    assert_eq!(search.picked, Some(format!("! {wanted}")));
+    assert!(!search.is_open());
+}

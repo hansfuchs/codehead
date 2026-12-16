@@ -513,3 +513,35 @@ fn a_click_on_a_date_field_opens_the_picker_and_a_click_on_a_day_picks_it() {
     assert!(!list.picking());
     assert_eq!(list.bar.picked.from, None);
 }
+
+#[test]
+fn a_head_without_a_read_has_0_empty_parts() {
+    let mut list = crew();
+
+    list.read.at = None;
+    let wide = draw(&mut list, 120, 24);
+
+    list.narrow = true;
+    let narrow = draw(&mut list, 60, 24);
+
+    assert!(
+        !wide[0].contains("·  ·") && wide[0].contains("· r: read again"),
+        "{wide:#?}"
+    );
+    assert_eq!(narrow[0].trim_end(), " pull requests · 1", "{narrow:#?}");
+}
+
+#[test]
+fn a_click_selects_and_a_2nd_opens_also_in_a_narrow_list() {
+    let mut list = crew();
+
+    list.bar.picked.scope = Scope::All;
+    list.bar.picked.space = Space::Org("acme".into());
+    draw(&mut list, 60, 24);
+    let row = list.rows[1].0;
+
+    assert!(matches!(click(&mut list, row), Pick::None));
+    assert_eq!(list.cursor, 1);
+
+    assert!(!matches!(click(&mut list, row), Pick::None));
+}

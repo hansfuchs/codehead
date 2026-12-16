@@ -32,6 +32,10 @@ pub(crate) fn fit(text: &str, width: usize) -> String {
         return text.to_string();
     }
 
+    if width == 0 {
+        return String::new();
+    }
+
     let mut out = String::new();
     let mut used = 0;
 

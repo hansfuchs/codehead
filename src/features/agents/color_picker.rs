@@ -104,7 +104,7 @@ impl ColorPick {
             .take_while(|&index| self.render_cell(frame, grid, index))
             .count();
 
-        let keys = "←→↑↓ pick · enter / click take · esc back";
+        let keys = "←→↑↓: pick · enter / click: take · esc: back";
         let foot = Rect {
             y: inner.bottom() - 1,
             height: 1,
@@ -213,11 +213,11 @@ pub(crate) fn row(index: usize) -> Line<'static> {
     let color = agents::color(Some(agents::COLORS[index]));
 
     Line::from(vec![
-        Span::raw("  "),
+        Span::raw(" "),
         Span::styled("    ", Style::default().bg(color)),
         Span::styled(format!(" {} ", agents::COLORS[index]), theme::bold().fg(color)),
         Span::styled(
-            format!("   {} colors: enter · ←→ cycle", agents::COLORS.len()),
+            format!("   enter: {} colors · ←→: cycle", agents::COLORS.len()),
             theme::muted(),
         ),
     ])

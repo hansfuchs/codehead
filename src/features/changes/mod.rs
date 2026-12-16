@@ -365,7 +365,7 @@ enum CLine {
 
 /// The comment modal's text input with TEXT.
 fn comment_area(text: &str) -> Box<crate::ui::textarea::TextArea> {
-    let mut area = crate::ui::textarea::TextArea::new(false, "the comment · ctrl+enter save");
+    let mut area = crate::ui::textarea::TextArea::new(false, "the comment · ctrl+enter: save");
 
     area.style = Some(theme::panel());
     area.set_text(text);
@@ -377,7 +377,7 @@ fn comment_area(text: &str) -> Box<crate::ui::textarea::TextArea> {
 fn reply_area() -> Box<crate::ui::textarea::TextArea> {
     let mut area = comment_area("");
 
-    area.placeholder = "the reply · @agent: it gets the thread at once · ctrl+enter save".into();
+    area.placeholder = "the reply · @agent: it gets the thread at once · ctrl+enter: save".into();
     area
 }
 

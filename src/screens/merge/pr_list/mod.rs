@@ -61,8 +61,10 @@ pub(crate) struct PrList {
     /// Data version: up with each read that brings new PRs (the list dissolves in).
     version: u64,
     fx: crate::ui::dissolve::Dissolve,
-    /// The list as a sidebar left of the open PR (the host sets it): 2 rows per PR, 1 click opens.
+    /// The list as a sidebar left of the open PR (the host sets it): 1 click opens.
     pub(crate) narrow: bool,
+    /// Rows per PR (last draw): 2 in the sidebar and under `ROW_MIN` columns, else 1.
+    row_height: u16,
     /// The PR the host shows next to the list: its rows have a mark.
     pub(crate) opened: Option<gh::PrRef>,
     /// A thread's list: the author pick follows its PRs until the owner picks a filter.
@@ -458,6 +460,11 @@ fn handle_mouse(list: &mut PrList, event: MouseEvent) -> Pick {
 }
 
 fn click_list(list: &mut PrList, at: Position) -> Pick {
+    if list.space_click(at) {
+        return Pick::None;
+    }
+
+    list.space_row.focus = false;
     let before = list.bar.picked.clone();
 
     if list.bar.click(at, &list.entries, &list.meta) {

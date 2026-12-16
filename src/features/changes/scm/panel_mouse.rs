@@ -10,8 +10,8 @@ impl View {
 fn confirm_clear_stash(view: &mut View) {
     view.modal_state.modal = Some(Modal::Confirm {
         question: format!(
-            "clear the stash? {} entries, their lines gone for good",
-            view.stash_state.stash.len()
+            "clear the stash? {} gone for good",
+            crate::domain::naming::counted(view.stash_state.stash.len(), "stashed change")
         ),
         yes: false,
         then: Then::ClearStash,

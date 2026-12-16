@@ -45,6 +45,14 @@ fn mouse_flows_tab(state: &mut FlowsTab, event: MouseEvent) -> Out {
         return Out::None;
     }
 
+    state.filtering = state.hit_regions.filter.contains(at) && state.store_editor();
+
+    if state.filtering {
+        state.editor = None;
+        state.focus = Focus::List;
+        return Out::None;
+    }
+
     if let Some(&(_, sub)) = state.hit_regions.sub_rects.iter().find(|(area, _)| area.contains(at)) {
         if sub != state.sub && state.store_editor() {
             state.switch_sub(sub);

@@ -177,13 +177,14 @@ impl Form {
         let focused = i == self.focus;
         let set = !self.values[i].is_empty();
 
+        let row = theme::outdent(row);
+
         let mut spans = vec![
-            Span::raw(" "),
-            Span::styled(if set { "● " } else { "  " }, theme::accent()),
             Span::styled(
-                format!("{:<LABEL$}", self.specs[i].label),
+                format!(" {:<LABEL$}", self.specs[i].label),
                 if focused { theme::bold() } else { theme::text() },
             ),
+            Span::styled(if set { "● " } else { "  " }, theme::accent()),
         ];
         let editing = focused && self.edit.is_some();
 
@@ -222,12 +223,7 @@ impl Form {
         if value.is_empty() {
             let default = self.default_of(i);
 
-            // a path: its end shows, the part that tells 2 of them apart
-            let path = default
-                .starts_with('/')
-                .then(|| crate::ui::text_wrap::tail(&default, room));
-
-            return vec![Span::styled(path.unwrap_or(default), theme::muted())];
+            return vec![Span::styled(fit_default(&default, room), theme::muted())];
         }
 
         match self.specs[i].kind {
@@ -239,17 +235,17 @@ impl Form {
                     Span::styled(value.clone(), theme::text()),
                 ]
             }
-            Kind::List(entries) => counted(entries, &kinds::split(value, entries)),
+            Kind::List(entries) => counted(entries, &kinds::split(value, entries), room),
             Kind::Pairs { entries, alias } => {
                 let names: Vec<String> = kinds::split_pairs(value, alias)
                     .into_iter()
                     .map(|pair| pair.0)
                     .collect();
 
-                counted(entries, &names)
+                counted(entries, &names, room)
             }
             Kind::Path => vec![Span::styled(crate::ui::text_wrap::tail(value, room), theme::text())],
-            _ => vec![Span::styled(value.clone(), theme::text())],
+            _ => vec![Span::styled(crate::ui::thread_card::fit(value, room), theme::text())],
         }
     }
 
@@ -327,14 +323,23 @@ impl Form {
     }
 }
 
-/// A list value on its row: how many entries, then the entries.
-fn counted(entries: kinds::Entries, texts: &[String]) -> Vec<Span<'static>> {
+/// DEFAULT in ROOM columns. A path: its end shows, the part that tells 2 of them apart.
+fn fit_default(default: &str, room: usize) -> String {
+    if default.starts_with('/') {
+        crate::ui::text_wrap::tail(default, room)
+    } else {
+        crate::ui::thread_card::fit(default, room)
+    }
+}
+
+/// A list value on its row of ROOM columns: how many entries, then the entries.
+fn counted(entries: kinds::Entries, texts: &[String], room: usize) -> Vec<Span<'static>> {
     let name = if texts.len() == 1 { entries.one } else { entries.many };
 
-    vec![
-        Span::styled(format!("{} {name}", texts.len()), theme::text()),
-        Span::styled(format!(" · {}", texts.join(", ")), theme::muted()),
-    ]
+    let count = Span::styled(format!("{} {name}", texts.len()), theme::text());
+    let listed = crate::ui::thread_card::fit(&format!(" · {}", texts.join(", ")), room.saturating_sub(count.width()));
+
+    vec![count, Span::styled(listed, theme::muted())]
 }
 
 /// An option of a setting below its help: the held 1 marked.
@@ -346,7 +351,7 @@ fn choice_line(choice: &(&'static str, &'static str), held: bool) -> Line<'stati
     };
 
     Line::from(vec![
-        Span::styled(if held { "  ● " } else { "    " }, theme::accent()),
+        Span::styled(if held { "● " } else { "  " }, theme::accent()),
         Span::styled(format!("{:<10}", choice.0), name),
         Span::styled(format!(" {}", choice.1), theme::muted()),
     ])

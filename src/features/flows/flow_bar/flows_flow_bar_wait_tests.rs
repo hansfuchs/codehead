@@ -49,7 +49,7 @@ fn two_d_presses_remove_the_flow_x_does_not() {
     bar.popup_state.open = true;
     bar.popup_state.mode = Mode::Steps;
 
-    assert!(bar.frame_text().1.contains("d d remove"));
+    assert!(bar.frame_text().1.contains("d d: remove"));
 
     // x: 0 effect
     assert!(matches!(press(&mut bar, 'x'), Some(Act::None)));
@@ -64,4 +64,31 @@ fn two_d_presses_remove_the_flow_x_does_not() {
     assert!(bar.state.is_some());
     assert!(matches!(press(&mut bar, 'd'), Some(Act::Host("flow_clear", _))));
     assert!(bar.state.is_none() && !bar.popup_state.open);
+}
+
+#[test]
+fn a_click_on_a_row_of_the_pop_up_is_its_enter() {
+    crate::engine::flows::fixtures::install();
+
+    let mut bar = FlowBar::new("ada");
+    let row = Rect::new(0, 4, 20, 1);
+
+    let click = MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: 2,
+        row: 4,
+        modifiers: KeyModifiers::NONE,
+    };
+
+    bar.open();
+    bar.popup_state.popup = Rect::new(0, 1, 40, 10);
+    bar.popup_state.rows = vec![(row, 1)];
+
+    assert!(matches!(bar.mouse(click), Some(Act::None)));
+    assert!(matches!(&bar.popup_state.mode, Mode::Start(slug) if *slug == bar.lib.flows[1].slug));
+
+    bar.popup_state.rows = vec![(row, 0)];
+
+    assert!(matches!(bar.mouse(click), Some(Act::Host("flow_set", _))));
+    assert!(!bar.popup_state.open);
 }

@@ -112,7 +112,11 @@ impl App {
 
         cmds.extend([
             Cmd::new("u", "notifications", Act::Notifications),
-            Cmd::new("b", crate::ui::sidebar::toggle_label(), Act::Sidebar),
+            Cmd::new(
+                "b",
+                crate::ui::sidebar::toggle_label(self.thread_list.sidebar.shown()),
+                Act::Sidebar,
+            ),
         ]);
 
         let mut items: Vec<crate::screens::quick_menu::Item> = cmds
@@ -132,7 +136,7 @@ impl App {
         );
         items.push(crate::screens::quick_menu::Item::key_row(
             &crate::infra::config::sidebar_key().label,
-            "the threads sidebar, again: back",
+            "the threads sidebar: show, hide",
             "keys",
         ));
         self.overlays.menu = Some(crate::screens::quick_menu::Menu::new(items));
@@ -198,7 +202,7 @@ fn commands_compose() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
 fn commands_notes() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
     (
         vec![
-            Cmd::new("ctrl+f", "filter by name + content", Act::Filter),
+            Cmd::new("ctrl+f", "filter by name or content", Act::Filter),
             Cmd::new("d", "delete the note / folder under the cursor", Act::DeleteNote),
             Cmd::new("e", "edit the note in $EDITOR", Act::EditNote),
             Cmd::new("y", "copy the picked note paths", Act::CopyPaths),

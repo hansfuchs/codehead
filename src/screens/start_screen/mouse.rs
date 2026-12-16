@@ -25,12 +25,17 @@ impl App {
 
         self.preview.hover = Some(at);
 
-        // a click off the thread list: its actions dropdown closes (the list sees only its own)
-        if matches!(event.kind, MouseEventKind::Down(_)) && !self.preview.regions.list.contains(at) {
-            self.thread_list.tlist.on_actions(at);
+        // the thread list's actions dropdown, right of the sidebar: a click on it runs its row,
+        // a click off it closes it; under an overlay it takes 0 clicks
+        let right = crate::ui::context_menu::is_click(event);
+        let left = matches!(event.kind, MouseEventKind::Down(_)) && !right;
+
+        if left && !self.covered() && self.thread_list.tlist.takes_click(at) {
+            mouse_lists::mouse_thread_list_view(self, event, at, true);
+            return;
         }
 
-        if crate::ui::context_menu::is_click(event) {
+        if right {
             mouse_context(self, event);
             return;
         }
@@ -89,6 +94,15 @@ impl App {
     }
 }
 
+impl App {
+    /// An overlay is open over the tab.
+    fn covered(&self) -> bool {
+        let overlays = &self.overlays;
+
+        overlays.modal.is_some() || overlays.menu.is_some() || overlays.ctx.is_some() || overlays.notes_panel.is_some()
+    }
+}
+
 /// A right click: on a thread card its actions (the cursor there), elsewhere the screen's
 /// context menu, as ctrl+.; an open one: a right click out of it opens it again there.
 fn mouse_context(app: &mut App, event: MouseEvent) {
@@ -111,6 +125,11 @@ fn mouse_context(app: &mut App, event: MouseEvent) {
 }
 
 pub(super) fn mouse_navigation(app: &mut App, event: MouseEvent, at: Position, down: bool) -> bool {
+    if down && app.preview.regions.badge.contains(at) {
+        app.open_notifications();
+        return true;
+    }
+
     if down && let Some(&(_, tab)) = app.preview.regions.tabs.iter().find(|(rect, _)| rect.contains(at)) {
         app.switch_tab(tab);
         app.tabs_focus = false;

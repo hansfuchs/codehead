@@ -53,7 +53,7 @@ fn the_space_row_follows_the_name_and_right_picks_the_space_with_an_underline() 
 
     let rows = drawn(&mut app, 160, 48);
 
-    assert!(rows.contains("space       ▪ work  ▪ personal  any space"), "{rows}");
+    assert!(rows.contains("space      ▪ work  ▪ personal  any space"), "{rows}");
     assert!(!rows.contains("login   "), "any space: 0 login row: {rows}");
 
     press(&mut app, KeyCode::Right);
@@ -62,7 +62,7 @@ fn the_space_row_follows_the_name_and_right_picks_the_space_with_an_underline() 
 
     assert_eq!(spec.space.as_deref(), Some("work"));
     assert!(
-        rows.contains("login       first of space  claude@work  claude@ops"),
+        rows.contains("login      first of space  claude@work  claude@ops"),
         "{rows}"
     );
     assert!(

@@ -211,7 +211,7 @@ fn draw_form_choices(frame: &mut Frame<'_>, form: &mut Box<super::AgentForm>, i:
     };
 
     let cur = [form.model, form.effort, form.color, form.mode, form.style][i - F_MODEL];
-    let mut spans = vec![Span::raw(" ")];
+    let mut spans = Vec::new();
 
     for (j, (label, state)) in labels.into_iter().enumerate() {
         push_choice(on, cur, &mut spans, j, &label, state);
@@ -285,7 +285,7 @@ fn draw_form_servers(
         theme::focus_row(frame.buffer_mut(), mr);
     }
 
-    let mut spans = vec![lab("mcp", on), Span::raw(" ")];
+    let mut spans = vec![lab("mcp", on)];
 
     if form.mcp.is_empty() {
         spans.push(Span::styled(
@@ -330,7 +330,7 @@ fn draw_form_categories(
     }
 
     let cat = form.sprite.avatar.cat;
-    let mut spans = vec![lab("avatars", on), Span::raw(" ")];
+    let mut spans = vec![lab("avatars", on)];
 
     for category in crate::domain::avatar::CATS {
         push_category(on, cat, &mut spans, category);
@@ -513,7 +513,7 @@ fn form_rows(form: &super::AgentForm) -> Vec<Constraint> {
     rows
 }
 
-/// The model row of a harness with 0 model list of its own: `▾` and the model id (ON: the pill),
+/// The model row of a harness with 0 model list of its own: the model id (ON: the pill) and `▾`,
 /// then how to pick 1.
 fn model_id_line(form: &super::AgentForm, on: bool) -> Line<'static> {
     let state = if on {
@@ -523,8 +523,11 @@ fn model_id_line(form: &super::AgentForm, on: bool) -> Line<'static> {
     };
 
     Line::from(vec![
-        Span::styled("▾", theme::accent()),
         Span::styled(format!(" {} ", form.model_id()), state),
-        Span::styled(format!("  {} models: enter", form.harness_name()), theme::muted()),
+        Span::styled("▾", theme::accent()),
+        Span::styled(
+            format!("  enter: the models of {}", form.harness_name()),
+            theme::muted(),
+        ),
     ])
 }

@@ -1,4 +1,4 @@
-use super::{Act, App, CARD_H, MouseButton, MouseEvent, MouseEventKind, Position, Row, Tab};
+use super::{Act, App, CARD_H, MouseButton, MouseEvent, MouseEventKind, Position, Row, Screen, Tab};
 
 pub(super) fn mouse_lists(
     app: &mut App,
@@ -8,6 +8,8 @@ pub(super) fn mouse_lists(
     in_list: bool,
     in_preview: bool,
 ) {
+    focus_filter(app, event, at);
+
     let mut copied = None;
     let mut took = false;
 
@@ -26,7 +28,8 @@ pub(super) fn mouse_lists(
         app.toast(format!("copied {chars} chars"), false);
     }
 
-    if took {
+    let down = matches!(event.kind, MouseEventKind::Down(MouseButton::Left));
+    if took || (down && app.agent_space_click(at)) {
         return;
     }
 
@@ -43,6 +46,23 @@ pub(super) fn mouse_lists(
     }
 
     mouse_list_rows(app, event, at, list, in_list, in_preview);
+}
+
+/// A click on the filter row of the notes or the agents: the filter takes the keys.
+fn focus_filter(app: &mut App, event: MouseEvent, at: Position) {
+    let down = matches!(event.kind, MouseEventKind::Down(MouseButton::Left));
+    if !down || app.compose.screen != Screen::Pick {
+        return;
+    }
+
+    let notes = app.tab == Tab::Notes && app.note_list.filter.is_some() && !app.note_list.filter_editing;
+    let agents = app.tab == Tab::Agents && !app.agent_list.afilter_editing;
+
+    if notes && app.note_list.filter_ta.area().contains(at) {
+        app.run(Act::Filter);
+    } else if agents && app.agent_list.afilter_ta.area().contains(at) {
+        app.run(Act::AgentFilter);
+    }
 }
 
 pub(super) fn mouse_preview_selection(app: &mut App, event: MouseEvent) {
@@ -128,6 +148,9 @@ pub(super) fn mouse_list_wheel(app: &mut App, event: MouseEvent, list: ratatui::
 
 pub(super) fn mouse_list_click(app: &mut App, event: MouseEvent, at: Position, list: ratatui::prelude::Rect) {
     app.tabs_focus = false;
+    app.note_list.filter_editing = false;
+    app.agent_list.afilter_editing = false;
+    app.agent_list.space_focus = false;
     let i = (event.row - list.y) as usize;
 
     if app.tab == Tab::Notes {

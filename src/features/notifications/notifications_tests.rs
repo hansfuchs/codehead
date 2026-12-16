@@ -43,7 +43,7 @@ fn enter_on_a_system_note_copies_its_command_and_stays() {
         ..Default::default()
     };
 
-    assert!(panel.footer().contains("enter copy command"));
+    assert!(panel.footer().contains("enter: copy command"));
 
     let pick = panel.key(KeyEvent::from(KeyCode::Enter));
 
@@ -118,7 +118,7 @@ fn left_and_right_filter_the_list_by_the_kinds_with_a_note() {
     let screen = drawn(&mut panel, 80);
 
     assert!(screen.contains("all 3 · question 1 · done 2"), "{screen}");
-    assert!(screen.contains("←→ filter"), "{screen}");
+    assert!(screen.contains("←→: filter"), "{screen}");
 
     // →: the most urgent kind first; its note only
     panel.key(KeyEvent::from(KeyCode::Right));
@@ -191,4 +191,24 @@ fn the_open_panel_dims_the_rest_of_the_screen_like_the_quick_menu() {
     assert_eq!(buffer[(0, 12)].symbol(), "t");
     assert_eq!(buffer[(0, 12)].style(), expected[(0, 12)].style());
     assert_ne!(buffer[(0, 12)].style().fg, theme::text().fg);
+}
+
+#[test]
+fn a_click_on_a_filter_picks_it_only_a_click_beside_the_panel_closes_it() {
+    let mut panel = Panel {
+        notes: vec![note_of(Kind::Done, "done-1"), note_of(Kind::Ask, "ask-1")],
+        ..Default::default()
+    };
+
+    drawn(&mut panel, 80);
+    let (done, filter) = panel.filters[2];
+
+    assert!(matches!(panel.click(done.as_position()), Pick::Stay));
+    assert!(filter.is_some() && panel.filter == filter);
+
+    assert!(
+        matches!(panel.click(panel.area.as_position()), Pick::Stay),
+        "the border"
+    );
+    assert!(matches!(panel.click(ratatui::layout::Position::new(0, 0)), Pick::Close));
 }

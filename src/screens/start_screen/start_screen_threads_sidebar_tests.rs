@@ -4,10 +4,10 @@ fn alt_t(app: &mut App) {
     key(app, KeyCode::Char('t'), KeyModifiers::ALT);
 }
 
-/// The new-thread form, the sidebar hidden: alt+t shows the threads left of its own sidebar while
-/// they have the keys; esc and alt+t go back to the field, the form's sidebar stays.
+/// The new-thread form, the sidebar hidden: alt+t shows the threads left of its own sidebar with
+/// the keys; esc: back to the field, the threads stay; alt+t: they go, the form's sidebar stays.
 #[test]
-fn alt_t_on_the_new_thread_form_goes_to_the_threads_and_back() {
+fn alt_t_on_the_new_thread_form_shows_and_hides_the_threads() {
     let mut app = test_app();
 
     app.thread_list.tlist.set_cards(vec![card("one", |_| {})]);
@@ -29,11 +29,9 @@ fn alt_t_on_the_new_thread_form_goes_to_the_threads_and_back() {
 
     assert!(!app.thread_list.sidebar.keys, "esc: the keys back on the form");
 
-    alt_t(&mut app);
-    let focused = drawn(&mut app, 240, 48);
+    let stays = drawn(&mut app, 240, 48);
 
-    assert!(app.thread_list.sidebar.shown(), "{focused}");
-    assert!(app.thread_list.sidebar.keys);
+    assert!(app.thread_list.sidebar.shown(), "{stays}");
 
     alt_t(&mut app);
     let hidden = drawn(&mut app, 240, 48);
@@ -73,18 +71,18 @@ fn the_footer_ends_at_a_whole_hint_and_names_the_way_back() {
         footer.contains(crate::ui::keys::SEND_KEY) && !footer.contains("ctrl+v"),
         "{footer}"
     );
-    assert!(footer.contains("  alt+t threads  alt+m quick"), "{footer}");
+    assert!(footer.contains("  alt+t: threads · alt+m: quick"), "{footer}");
 
     drawn(&mut app, 200, 40);
     alt_t(&mut app);
     let list = drawn(&mut app, 200, 40);
 
-    assert!(list.contains("esc / alt+t: new thread"), "{list}");
+    assert!(list.contains("esc: new thread · alt+t: hide"), "{list}");
 }
 
-/// The window shrinks while the threads have the keys: back to the form's field, and why.
+/// A window with 0 room for both: the threads take it whole while they have the keys.
 #[test]
-fn a_shrunk_window_gives_the_threads_keys_back() {
+fn a_narrow_window_shows_the_threads_in_the_contents_place_until_esc() {
     let mut app = test_app();
 
     app.thread_list.tlist.set_cards(vec![card("one", |_| {})]);
@@ -97,8 +95,23 @@ fn a_shrunk_window_gives_the_threads_keys_back() {
 
     let shrunk = drawn(&mut app, 80, 40);
 
-    assert!(!app.sidebar_keys() && app.compose.field == Field::Title, "{shrunk}");
-    assert!(shrunk.contains("the threads need 109 columns"), "{shrunk}");
+    assert!(shrunk.contains("one") && !shrunk.contains("new thread  "), "{shrunk}");
+    assert!(shrunk.contains("alt+t: hide"), "{shrunk}");
+
+    key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+    let form = drawn(&mut app, 80, 40);
+
+    assert!(!app.sidebar_keys() && app.compose.field == Field::Title, "{form}");
+
+    alt_t(&mut app);
+    drawn(&mut app, 80, 40);
+
+    assert!(app.sidebar_keys() && app.thread_list.sidebar.covers());
+
+    alt_t(&mut app);
+    drawn(&mut app, 80, 40);
+
+    assert!(!app.sidebar_keys() && !crate::ui::sidebar::hidden());
 }
 
 /// The settings get the whole width; alt+t still shows the threads while they have the keys.
@@ -120,4 +133,89 @@ fn the_settings_hide_the_threads_until_their_key() {
     drawn(&mut app, 170, 40);
 
     assert!(!app.thread_list.sidebar.shown());
+}
+
+fn press(app: &mut App, column: u16, row: u16) {
+    app.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    });
+}
+
+/// A click in the threads filter: its keys and its cursor; a click on a card gives them back.
+#[test]
+fn a_click_in_the_threads_filter_sets_its_cursor() {
+    let mut app = test_app();
+
+    app.thread_list.tlist.set_cards(vec![card("one", |_| {})]);
+    app.focus_threads_sidebar();
+    drawn(&mut app, 200, 40);
+    let empty = app.thread_list.tlist.filter.area();
+
+    press(&mut app, empty.x + 4, empty.y);
+    type_text(&mut app, "thrd");
+    drawn(&mut app, 200, 40);
+
+    assert_eq!(app.thread_list.tlist.filter.text(), "thrd");
+
+    let area = app.thread_list.tlist.filter.area();
+
+    press(&mut app, area.x + 3, area.y);
+
+    assert!(app.thread_list.tlist.filtering);
+    assert_eq!(app.thread_list.tlist.filter.cursor(), (0, 3));
+
+    let list = app.thread_list.tlist.list;
+
+    press(&mut app, list.x + 2, list.y + 2);
+
+    assert!(!app.thread_list.tlist.filtering);
+}
+
+/// The actions dropdown sits right of the sidebar: a click on its row runs it.
+#[test]
+fn a_click_on_the_actions_dropdown_runs_its_row() {
+    let mut app = test_app();
+
+    app.thread_list.tlist.set_cards(vec![card("one", |_| {})]);
+    app.focus_threads_sidebar();
+    drawn(&mut app, 200, 40);
+    key(&mut app, KeyCode::Char('.'), KeyModifiers::CONTROL);
+    let text = drawn(&mut app, 200, 40);
+    let sidebar = app.thread_list.sidebar.rect.right();
+    let column_of = |line: &str| line.find(" delete").map(|at| line[..at].chars().count() as u16 + 1);
+    let (row, column) = text
+        .lines()
+        .enumerate()
+        .take(30)
+        .find_map(|(row, line)| Some((row, column_of(line)?)))
+        .expect("the delete row");
+
+    assert!(column > sidebar, "{text}");
+
+    press(&mut app, column, row as u16);
+    let asked = drawn(&mut app, 200, 40);
+
+    assert!(
+        app.thread_list.tlist.modal() && !asked.contains("┌ actions "),
+        "{asked}"
+    );
+}
+
+/// The notes' and the agents' filter row: a click gives it the keys.
+#[test]
+fn a_click_on_the_agents_filter_gives_it_the_keys() {
+    let mut app = test_app();
+
+    app.switch_tab(Tab::Agents);
+    drawn(&mut app, 200, 40);
+    let area = app.agent_list.afilter_ta.area();
+
+    press(&mut app, area.x + 2, area.y);
+    type_text(&mut app, "am");
+
+    assert!(app.agent_list.afilter_editing);
+    assert_eq!(app.agent_list.afilter.as_deref(), Some("am"));
 }

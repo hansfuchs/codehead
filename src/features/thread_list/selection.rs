@@ -86,6 +86,17 @@ impl ThreadList {
             self.offset = 0;
         }
     }
+
+    /// The list is off the screen: its dropdown, its question and its filter give their keys back,
+    /// 0 rows take a click. The typed filter stays.
+    pub(crate) fn put_away(&mut self) {
+        self.job_state.actions = None;
+        self.job_state.pending = None;
+        self.filtering = false;
+        self.hit_regions.rows.clear();
+        self.hit_regions.act_rows.clear();
+    }
+
     /// The keys leave the list: a filter with 0 matches goes, else the next look shows 0 threads.
     pub(crate) fn drop_empty_filter(&mut self) {
         if !self.filter.text().trim().is_empty() && self.count() == 0 {

@@ -4,6 +4,7 @@ use super::{
     Ask, Block, BorderType, Borders, Clear, Edit, EditorLayout, FlowsTab, Focus, Frame, Library, Line, Modifier,
     Paragraph, PickRow, Rect, Span, Style, list_names, theme,
 };
+use crate::domain::naming::counted;
 
 impl FlowsTab {
     pub(crate) fn draw_editor(&mut self, frame: &mut Frame, area: Rect, active: bool) {
@@ -79,21 +80,27 @@ impl FlowsTab {
 
         (
             format!(" step {name} "),
-            (!users.is_empty()).then(|| format!("! an edit changes {} flows: {}", users.len(), list_names(&users))),
+            (!users.is_empty()).then(|| {
+                format!(
+                    "! an edit changes {}: {}",
+                    counted(users.len(), "flow"),
+                    list_names(&users)
+                )
+            }),
         )
     }
     pub(crate) fn shared_node_editor_title(lib: &Library, i: usize, step_name: &String) -> (String, Option<String>) {
         let users: Vec<String> = lib.users_of(step_name).iter().map(|flow| flow.name.clone()).collect();
 
         (
-            format!(" {} · shared step {step_name} · used in {} flows ", i + 1, users.len()),
+            format!(
+                " {} · shared step {step_name} · used in {} ",
+                i + 1,
+                counted(users.len(), "flow")
+            ),
             Some(format!(
                 "! done when + text: an edit changes {}: {} · ctrl+f: fork as a one-off",
-                if users.len() == 1 {
-                    "1 flow".to_string()
-                } else {
-                    format!("{} flows", users.len())
-                },
+                counted(users.len(), "flow"),
                 list_names(&users)
             )),
         )
@@ -110,7 +117,13 @@ pub(crate) fn step_pick_text(name: &String, tab: &mut FlowsTab) -> (String, Stri
 
     (
         format!("✓ {name}"),
-        step.map_or_default(|step| format!("{} · {} flows", step.description, tab.lib.users_of(name).len())),
+        step.map_or_default(|step| {
+            format!(
+                "{} · {}",
+                step.description,
+                counted(tab.lib.users_of(name).len(), "flow")
+            )
+        }),
     )
 }
 pub(crate) fn draw_picker_line(
@@ -250,7 +263,7 @@ fn draw_ask_flows_tab(state: &mut FlowsTab, frame: &mut Frame, right: Rect) {
         .border_type(BorderType::Plain)
         .border_style(theme::accent())
         .title(Span::styled(format!(" {label} "), theme::accent_bold()))
-        .title_bottom(Line::styled(" enter ok · esc cancel ", theme::muted()).right_aligned());
+        .title_bottom(theme::frame_hints("enter: ok · esc: cancel", area.width).right_aligned());
     let inner = block.inner(area);
 
     frame.render_widget(block, area);
@@ -286,7 +299,9 @@ fn draw_picker_flows_tab(state: &mut FlowsTab, frame: &mut Frame, right: Rect, b
         .border_type(BorderType::Plain)
         .border_style(theme::accent())
         .title(Span::styled(" add step ", theme::accent_bold()))
-        .title_bottom(Line::styled(" type · ↑↓ · enter add · esc ", theme::muted()).right_aligned());
+        .title_bottom(
+            theme::frame_hints("type: filter · ↑↓: move · enter: add · esc: close", area.width).right_aligned(),
+        );
     let inner = block.inner(area);
 
     frame.render_widget(block, area);
@@ -319,12 +334,12 @@ fn draw_editor_frame(frame: &mut Frame, area: Rect, title: String, gate: bool) -
         .border_style(theme::accent())
         .title(Span::styled(title, theme::accent_bold()))
         .title_bottom(
-            Line::styled(
-                format!(
-                    " gate {} · ctrl+g · ctrl+s save · esc close ",
+            theme::frame_hints(
+                &format!(
+                    "ctrl+g: gate ({}) · ctrl+s: save · esc: close",
                     if gate { "on" } else { "off" }
                 ),
-                theme::muted(),
+                area.width,
             )
             .right_aligned(),
         );

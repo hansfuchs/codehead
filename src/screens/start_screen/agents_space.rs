@@ -3,7 +3,7 @@
 //! threads and merge tabs; only shown with 1+ space.
 
 use ratatui::Frame;
-use ratatui::layout::Rect;
+use ratatui::layout::{Position, Rect};
 
 use super::{App, KeyCode, KeyEvent, Tab};
 use crate::ui::space_filter;
@@ -48,11 +48,30 @@ impl App {
             KeyCode::Down | KeyCode::Char('j') | KeyCode::Enter => self.agent_list.space_focus = false,
             KeyCode::Left | KeyCode::Right | KeyCode::Char('h' | 'l') => {
                 space_filter::step(&self.agent_space_choices(), space_filter::direction(key.code));
-                self.agent_list.aoffset = 0;
-                self.agent_list.acursor = self.first_visible_agent().unwrap_or(self.agent_list.acursor);
+                self.agents_to_top();
             }
             _ => {}
         }
+    }
+
+    /// A click at AT on a space: the pick, the row has the keys. True: a space was hit.
+    pub(super) fn agent_space_click(&mut self, at: Position) -> bool {
+        if !self.agent_space_shown() || !self.agent_list.space_pills.click(at) {
+            return false;
+        }
+
+        self.tabs_focus = false;
+        self.agent_list.afilter_editing = false;
+        self.agent_list.space_focus = true;
+        self.agents_to_top();
+
+        true
+    }
+
+    /// A new pick: the cursor on the 1st agent it keeps.
+    fn agents_to_top(&mut self) {
+        self.agent_list.aoffset = 0;
+        self.agent_list.acursor = self.first_visible_agent().unwrap_or(self.agent_list.acursor);
     }
 
     /// The 1st agent card the filters keep.
@@ -60,10 +79,11 @@ impl App {
         self.avisible().iter().flat_map(|(_, group)| group).next().copied()
     }
 
-    pub(super) fn draw_agent_space_row(&self, frame: &mut Frame, row: Rect) {
+    pub(super) fn draw_agent_space_row(&mut self, frame: &mut Frame, row: Rect) {
         let choices = self.agent_space_choices();
 
-        space_filter::draw(frame.buffer_mut(), row, &choices, self.agent_list.space_focus);
+        self.agent_list.space_pills =
+            space_filter::draw(frame.buffer_mut(), row, &choices, self.agent_list.space_focus);
     }
 }
 

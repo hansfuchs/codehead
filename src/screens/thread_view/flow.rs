@@ -118,9 +118,13 @@ impl View {
 
     /// A mouse event on the flow rows: a click that opens a box closes the others. True: used.
     pub(super) fn flow_mouse(&mut self, event: MouseEvent) -> bool {
-        let Some(i) = self.flowbars.iter_mut().position(|bar| bar.mouse(event)) else {
+        let mut bars = self.flowbars.iter_mut().enumerate();
+        let Some((i, agent, act)) = bars.find_map(|(i, bar)| bar.mouse(event).map(|act| (i, bar.agent.clone(), act)))
+        else {
             return false;
         };
+
+        self.flow_act(&agent, act);
 
         if self.flowbars[i].is_open() {
             close_other_flows(self, i);

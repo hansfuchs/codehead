@@ -18,7 +18,7 @@ actions of the thing in focus, each with its letter.
 | `#` | your [shortcuts](/docs/dx/shortcuts/): saved prompt text |
 | `!` | shell mode: `enter` runs the command, the thread shows its output |
 | `ctrl+v` | paste a clipboard image |
-| `alt+t` | the threads sidebar takes the keys, again: back where they were |
+| `alt+t` | hides the threads sidebar, again: shows it with the keys |
 | `alt+m` | the quick commands, from every field |
 | `ctrl+enter` | send |
 

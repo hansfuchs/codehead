@@ -97,7 +97,7 @@ fn the_popup_shows_the_month_from_monday_under_its_field() {
     assert!(rows[5].contains("26 27 28 29 30 31  1"), "{}", rows[5]);
     assert!(rows[10].contains("30  1  2  3  4  5  6"), "{}", rows[10]);
     assert!(
-        rows[11].contains("t today") && rows[11].contains("⌫ any"),
+        rows[11].contains("t: today") && rows[11].contains("⌫: any"),
         "{}",
         rows[11]
     );

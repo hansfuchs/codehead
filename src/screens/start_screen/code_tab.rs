@@ -107,8 +107,7 @@ impl App {
         });
 
         let Some(cursor) = cursor else {
-            let setting = crate::infra::config::code_editor();
-            let line = format!(" 0 editor runs · enter: start {setting} · settings › code_editor");
+            let line = " 0 editor runs · enter: start it · settings: code_editor";
 
             frame.render_widget(Paragraph::new(line).style(theme::muted()), area);
             self.send_code_cursor(0);
@@ -153,6 +152,11 @@ impl App {
     /// A mouse event on the editor, or of a drag that began in it: the editor's, the keys to
     /// it. True: it took EVENT.
     pub(super) fn code_mouse(&mut self, event: MouseEvent) -> bool {
+        // another tab or the new-thread form over it: a hidden editor takes 0 clicks
+        if self.compose.screen != super::Screen::Pick || self.tab != Tab::Code {
+            return false;
+        }
+
         let area = self.code_tab.area;
         let at = ratatui::layout::Position::new(event.column, event.row);
         let press = matches!(event.kind, MouseEventKind::Down(_));

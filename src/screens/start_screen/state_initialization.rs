@@ -64,6 +64,7 @@ impl AgentListState {
             afilter_editing: false,
             afilter_ta: TextArea::new(true, ""),
             space_focus: false,
+            space_pills: crate::ui::space_filter::Pills::default(),
             aplace: Vec::new(),
             acards: Vec::new(),
             apreview: HashMap::new(),

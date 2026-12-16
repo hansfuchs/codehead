@@ -142,7 +142,7 @@ fn preview_frame(frame: &mut Frame, area: Rect, active: bool) -> Rect {
     frame.render_widget(Clear, area);
 
     let note = if active {
-        " ↑↓ start · enter: pick · ← back "
+        " ↑↓: start · enter: pick · ←: back "
     } else {
         " → start step · enter: from step 1 "
     };
@@ -151,7 +151,7 @@ fn preview_frame(frame: &mut Frame, area: Rect, active: bool) -> Rect {
         .borders(Borders::ALL)
         .border_style(if active { theme::accent() } else { theme::line() })
         .title(Span::styled(" preview ", theme::muted()))
-        .title_bottom(Span::styled(note, theme::muted()));
+        .title_bottom(theme::frame_hints(note, area.width));
     let inner = block.inner(area);
 
     frame.render_widget(block, area);

@@ -1,6 +1,6 @@
 use super::{Block, BorderType, Borders, Clear, Frame, Line, Menu, Paragraph, Rect, Span, theme};
 
-const HINTS: [(&str, &str); 3] = [("↑↓", "move"), ("enter", "run"), ("esc", "close")];
+const HINTS: &str = "↑↓: move · enter: run · esc: close";
 
 impl Menu {
     /// The modal in AREA (the whole screen), as a command palette: centered on the screen's
@@ -53,13 +53,9 @@ impl Menu {
         self.layout.rows.clear();
         self.draw_quick(frame, body);
 
-        let mut spans = Vec::new();
-
-        for (key, label) in HINTS {
-            spans.push(Span::styled(format!("{key} "), theme::accent()));
-            spans.push(Span::styled(format!("{label}   "), theme::muted()));
-        }
-
-        frame.render_widget(Paragraph::new(Line::from(spans)), foot);
+        frame.render_widget(
+            Paragraph::new(Line::from(theme::hints(theme::fit_hints(HINTS, foot.width)))),
+            foot,
+        );
     }
 }

@@ -291,7 +291,7 @@ fn the_devices_filter_has_a_blank_row_below() {
 
     let out = drawn(&mut app, 160, 48);
     let lines: Vec<&str> = out.lines().collect();
-    let filter = lines.iter().position(|line| line.contains("› filter")).unwrap();
+    let filter = lines.iter().position(|line| line.contains("› type to filter")).unwrap();
 
     assert!(lines[filter + 1][..40].trim().is_empty(), "{out}");
     assert!(lines[filter + 2].contains("this machine"), "{out}");

@@ -135,7 +135,7 @@ fn overview_hints(merge: &Merge) -> String {
 
     if tab.sub == Sub::Changes {
         if tab.focus == Some(Stop::Subs) {
-            return "←→ view · ↓ enter: the diff ".into();
+            return "←→: view · ↓ / enter: the diff ".into();
         }
 
         return tab
@@ -145,12 +145,12 @@ fn overview_hints(merge: &Merge) -> String {
     }
 
     if tab.input.edit.is_some() {
-        return "ctrl+enter save · esc: close (edited: esc esc) ".into();
+        return "ctrl+enter: save · esc: close (edited: esc esc) ".into();
     }
 
     if tab.input.menu.is_some() {
-        return "↑↓ pick · enter take · esc close ".into();
+        return "↑↓: pick · enter: take · esc: close ".into();
     }
 
-    "↑↓ ←→ move · enter act · [ ] PR · ctrl+. actions ".into()
+    "↑↓ ←→: move · enter: act · [ ]: PR · ctrl+.: actions ".into()
 }

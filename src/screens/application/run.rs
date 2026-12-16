@@ -101,7 +101,7 @@ fn copy_paths(paths: &[PathBuf], application: &mut Application) {
     }
 
     if crate::infra::clip::copy_wait(&text) {
-        println!("copied {} path(s)", paths.len());
+        println!("copied {}", crate::domain::naming::counted(paths.len(), "path"));
     } else {
         print!("{text}");
         eprintln!("0 clipboard tools found (wl-copy, xclip, xsel). paths printed");

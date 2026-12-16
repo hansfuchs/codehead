@@ -46,8 +46,26 @@ pub(crate) fn draw_input(frame: &mut Frame, row: Rect, input: &mut TextArea, foc
     if focused || !input.is_empty() || hint.is_empty() {
         input.render(frame, query, focused);
     } else {
+        input.place(query);
         frame.render_widget(Paragraph::new(Span::styled(hint.to_string(), theme::muted())), query);
     }
+}
+
+/// ROW as the filter QUERY, edited in INPUT while FOCUSED. Else INPUT follows QUERY: a click sets
+/// the cursor where it lands.
+pub(crate) fn draw_query(
+    frame: &mut Frame,
+    row: Rect,
+    (input, query): (&mut TextArea, &str),
+    focused: bool,
+    hint: &str,
+    count: &str,
+) {
+    if !focused && input.text() != query {
+        input.set_text(query);
+    }
+
+    draw_input(frame, row, input, focused, hint, count);
 }
 
 /// ROW as the filter of TEXT (the cursor at its end while FOCUSED): unfocused + empty, HINT.

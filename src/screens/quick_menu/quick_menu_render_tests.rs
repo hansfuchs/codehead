@@ -25,7 +25,7 @@ fn the_modal_lists_the_quick_rows_and_n_starts_a_thread() {
     let text = screen(&mut menu);
 
     assert!(
-        text.contains(" quick ") && text.contains("new thread") && text.contains("esc close"),
+        text.contains(" quick ") && text.contains("new thread") && text.contains("esc: close"),
         "{text}"
     );
     assert_eq!(

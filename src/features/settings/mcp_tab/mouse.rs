@@ -1,4 +1,4 @@
-use super::{McpTab, Modal, MouseButton, MouseEvent, MouseEventKind, Position};
+use super::{KINDS, McpTab, Modal, MouseButton, MouseEvent, MouseEventKind, Position};
 
 impl McpTab {
     pub(crate) fn mouse(&mut self, event: MouseEvent) {
@@ -53,7 +53,20 @@ fn mouse_mcp_tab(mcp_tab: &mut McpTab, event: MouseEvent) {
     // the edit form: a click on a text field focuses it; the field takes its mouse
     // (cursor, selection + copy)
     if let Some(Modal::Edit(form)) = &mut mcp_tab.modal {
-        edit_form_mouse(form, event, at);
+        let click = matches!(event.kind, MouseEventKind::Down(MouseButton::Left));
+        let hit = mcp_tab.modal_hits.iter().find(|(rect, _)| click && rect.contains(at));
+
+        match hit {
+            Some(&(_, kind)) if kind < KINDS.len() => {
+                form.field = 1;
+                form.set_kind(kind);
+            }
+            Some(_) => {
+                form.field = 4;
+                form.auto_allow = !form.auto_allow;
+            }
+            None => edit_form_mouse(form, event, at),
+        }
 
         return;
     }

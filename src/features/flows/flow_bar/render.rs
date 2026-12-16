@@ -62,7 +62,10 @@ fn draw_switch_choices(frame: &mut Frame<'_>, focus: bool, inner: Rect, slug: &s
             "switch now".to_string(),
             "the running turn stops at its next tool boundary; then the start step".to_string(),
         ),
-        ("after current flow".to_string(), format!("{left} steps of {cur} left")),
+        (
+            "after current flow".to_string(),
+            format!("{} of {cur} left", crate::domain::naming::counted(left, "step")),
+        ),
         ("cancel".to_string(), String::new()),
     ];
 
@@ -97,7 +100,11 @@ fn draw_flow_picker(frame: &mut Frame<'_>, focus: bool, inner: Rect, query: &str
 
             (
                 format!("{}{}", flow.name, if cur { " (current)" } else { "" }),
-                format!("{} steps · {}", flow.steps.len(), flow.description),
+                format!(
+                    "{} · {}",
+                    crate::domain::naming::counted(flow.steps.len(), "step"),
+                    flow.description
+                ),
             )
         })
         .collect();
@@ -149,7 +156,7 @@ fn render_flow_bar(state: &mut FlowBar, frame: &mut Frame, area: Rect, focus: bo
         .border_type(BorderType::Plain)
         .border_style(theme::accent())
         .title(Span::styled(format!(" {title} "), theme::accent_bold()))
-        .title_bottom(Line::styled(format!(" {keys} "), theme::muted()).right_aligned());
+        .title_bottom(theme::frame_hints(keys, popup.width).right_aligned());
     let inner = block.inner(popup);
 
     frame.render_widget(block, popup);

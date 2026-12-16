@@ -91,7 +91,7 @@ output = 10.0
 | `setup_read` | none | Paths the setup script of a worktree reads in its sandbox. `.env`: relative to the main checkout. Every other path: blocked |
 | `container_image` | `mcr.microsoft.com/devcontainers/base:ubuntu` | Image of the sandbox container for a repo with 0 `.devcontainer/` |
 | `sandbox_deny` | none | More paths 0 sandboxed agent reads, space separated (this device) |
-| `[keys] sidebar` | `alt+t` | the threads take the keys, again: back. `F7`-`F12`, `ctrl+<letter>`, `alt+<letter>`; it works in the code tab's editor too, so pick a key the editor does not need. A key codehead binds to something else is refused, also from the environment |
+| `[keys] sidebar` | `alt+t` | hides the threads sidebar, again: shows it with the keys. `F7`-`F12`, `ctrl+<letter>`, `alt+<letter>`; it works in the code tab's editor too, so pick a key the editor does not need. A key codehead binds to something else is refused, also from the environment |
 | `[keys] quick` | `alt+m` | the quick commands, the same rules |
 | `[keys] command` | `>` | the char that opens the command dropdown in a prompt: 1 symbol |
 | `[keys] notifications` | `ctrl+n` | the notifications list (outside the code tab's editor), the same rules as `sidebar` |

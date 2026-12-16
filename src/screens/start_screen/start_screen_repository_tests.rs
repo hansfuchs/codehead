@@ -101,6 +101,45 @@ fn the_repo_setting_starts_the_where_rows_on_its_repo() {
 }
 
 #[test]
+fn a_relative_path_in_the_prompt_lists_the_picked_repo() {
+    let base = std::env::temp_dir().join(format!("ch-repo-paths-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+
+    let repo = base.join("collection");
+
+    std::fs::create_dir_all(repo.join("apps/den")).unwrap();
+
+    assert!(git_init(&repo));
+
+    let mut app = test_app();
+
+    app.use_default_repo(&repo);
+    app.compose.field = Field::Prompt;
+
+    type_text(&mut app, "fix apps/");
+
+    let text = drawn(&mut app, 140, 40);
+
+    assert!(text.contains(" den/"), "{text}");
+    assert_eq!(app.compose.command.cwd, repo);
+
+    key(&mut app, KeyCode::Tab, KeyModifiers::NONE);
+
+    assert_eq!(app.compose.prompt.text(), "fix apps/den/");
+
+    let _ = std::fs::remove_dir_all(base);
+}
+
+fn git_init(repo: &Path) -> bool {
+    std::process::Command::new("git")
+        .args(["init", "-q", "-b", "main"])
+        .current_dir(repo)
+        .status()
+        .unwrap()
+        .success()
+}
+
+#[test]
 fn repo_field_picks_a_repo_in_2_panes_and_a_missing_one_gets_cloned_first() {
     let base = std::env::temp_dir().join(format!("ch-repos-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);

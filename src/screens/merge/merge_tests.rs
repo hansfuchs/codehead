@@ -234,7 +234,7 @@ fn the_changes_view_reaches_the_bar_rows() {
     key(&mut merge, KeyCode::Right);
 
     assert_eq!((sub(&merge), focus(&merge)), (Sub::Changes, Some(Stop::Subs)));
-    assert!(merge.hints().contains("←→ view"), "{}", merge.hints());
+    assert!(merge.hints().contains("←→: view"), "{}", merge.hints());
 
     // ↑: 0 row over the views row, it keeps the keys; ↓: back in the diff
     key(&mut merge, KeyCode::Up);

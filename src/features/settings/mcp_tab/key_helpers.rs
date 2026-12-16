@@ -95,13 +95,9 @@ fn edit_server_key(key: KeyEvent, mcp_tab: &mut McpTab, mut form: Box<EditForm>)
             Some(Modal::Edit(form))
         }
         KeyCode::Left | KeyCode::Right if form.field == 1 => {
-            form.kind = if key.code == KeyCode::Right {
-                (form.kind + 1) % KINDS.len()
-            } else {
-                (form.kind + KINDS.len() - 1) % KINDS.len()
-            };
+            let step = if key.code == KeyCode::Right { 1 } else { KINDS.len() - 1 };
 
-            form.target.placeholder = EditForm::target_hint(form.kind).into();
+            form.set_kind((form.kind + step) % KINDS.len());
             Some(Modal::Edit(form))
         }
         KeyCode::Char(' ') if form.field == 4 => {

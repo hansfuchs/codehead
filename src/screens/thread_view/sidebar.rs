@@ -1,4 +1,4 @@
-//! The thread view's sidebar on every tab (wide + tall screens; alt+t: its keys and back): the threads on top (a thread list: a
+//! The thread view's sidebar on every tab (wide + tall screens; alt+t hides and shows it): the threads on top (a thread list: a
 //! click on it gives it the keys, a click on a card opens the thread), below
 //! them the agents of this thread as cards in a column, the tokens box at the bottom. Smaller screens: 0 sidebar,
 //! 0 agents, 0 tokens box.
@@ -27,7 +27,7 @@ pub(super) struct Sidebar {
     list_rect: Rect,
     /// The list has the keys (a click on it; esc or a click out of it: the prompt again).
     pub(super) keys: bool,
-    /// The region that had the keys before the sidebar: its key and esc give them back.
+    /// The region that had the keys before the sidebar: a hide and esc give them back.
     pub(super) before: Option<Region>,
     /// Why the last draw had 0 room for the threads.
     pub(super) blocked: Option<String>,
@@ -69,11 +69,25 @@ impl Sidebar {
 }
 
 impl View {
-    /// alt+t: there and back. The threads take the keys, the cursor on this thread (a hidden
-    /// sidebar shows while it has them); in the sidebar: the keys go back where they were.
+    /// alt+t: on screen, the sidebar goes for the session (its keys back where they were); else it
+    /// shows, the keys in its threads, the cursor on this one.
     pub(super) fn toggle_sidebar(&mut self) {
-        if self.sidebar.keys || self.agents.agents_focus.is_some() {
+        // the edit form of a thread keeps the keys
+        if self.sidebar.list.as_ref().is_some_and(ThreadList::editing) {
+            return;
+        }
+
+        self.stream.dirty = true;
+
+        let keys = self.sidebar.keys || self.agents.agents_focus.is_some();
+
+        if keys {
             self.leave_sidebar();
+        }
+
+        if keys || self.sidebar.shown() {
+            self.put_sidebar_away();
+            crate::ui::sidebar::hide();
             return;
         }
 
@@ -81,13 +95,24 @@ impl View {
             return;
         }
 
-        crate::ui::sidebar::peek();
+        crate::ui::sidebar::show();
 
         if let Some(list) = self.sidebar.list.as_mut() {
             list.cursor_to_here();
         }
 
         self.set_region(Region::Threads);
+    }
+
+    /// 0 sidebar on screen: 0 agent cards, tokens box and thread rows to click.
+    fn put_sidebar_away(&mut self) {
+        self.sidebar.rect = Rect::default();
+        self.sidebar.list_rect = Rect::default();
+        self.cost_box.rect = Rect::default();
+        self.sidebar.list.iter_mut().for_each(ThreadList::put_away);
+        self.agents.slots.borrow_mut().clear();
+        self.agents.flow_slots.borrow_mut().clear();
+        self.agents.cards.borrow_mut().clear();
     }
 
     /// Why the window has 0 room for the sidebar, as a toast; false: it has room.
@@ -106,11 +131,8 @@ impl View {
     pub(super) fn draw_sidebar(&mut self, frame: &mut Frame) {
         let rect = self.sidebar.rect;
 
-        // 0 sidebar: 0 agent cards to click
         if rect.width == 0 {
-            self.agents.slots.borrow_mut().clear();
-            self.agents.flow_slots.borrow_mut().clear();
-            self.agents.cards.borrow_mut().clear();
+            self.put_sidebar_away();
             return;
         }
 
@@ -308,14 +330,14 @@ impl View {
     /// The thread actions dropdown, right of the sidebar: a left click on it runs the action; a
     /// click off it closes it. True: the click was the dropdown's.
     pub(super) fn mouse_sidebar_actions(&mut self, event: MouseEvent, at: Position) -> bool {
-        if !matches!(event.kind, MouseEventKind::Down(_)) {
+        if !matches!(event.kind, MouseEventKind::Down(_)) || self.overlay_open() {
             return false;
         }
 
         let Some(list) = self.sidebar.list.as_mut() else {
             return false;
         };
-        if !list.on_actions(at) {
+        if !list.takes_click(at) {
             return false;
         }
 

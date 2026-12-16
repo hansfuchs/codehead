@@ -76,7 +76,7 @@ fn prepare_comment_batch() -> View {
     let at = folded.iter().position(|line| line.contains("✎ c1")).unwrap();
 
     assert!(
-        folded[at].contains("(+1 lines)") && !folded[at + 1].contains("keep 2"),
+        folded[at].contains("(+1 line)") && !folded[at + 1].contains("keep 2"),
         "{folded:#?}"
     );
 

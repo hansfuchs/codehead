@@ -165,6 +165,15 @@ fn a_hint_line_ends_at_a_whole_hint() {
 }
 
 #[test]
+fn the_hints_in_a_frame_never_overflow_it() {
+    let text = |width| frame_hints("enter: pick · esc: close", width).to_string();
+
+    assert_eq!(text(28), " enter: pick · esc: close ");
+    assert_eq!(text(24), " enter: pick ");
+    assert_eq!(text(10), "");
+}
+
+#[test]
 fn a_toast_is_cut_by_columns_not_by_characters() {
     assert_eq!(fit_toast("saved · a.rs", 6), "saved");
     assert_eq!(fit_toast("threads", 5), "thre…");

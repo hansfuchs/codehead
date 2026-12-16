@@ -29,21 +29,17 @@ fn draw_server_row(
     mcp_tab: &mut McpTab,
 ) {
     let item = &items[index];
-    let indented = Rect {
-        x: row.x + 2,
-        width: row.width.saturating_sub(2),
-        ..row
-    };
+    let row = theme::outdent(row);
 
     super::row(
         frame,
-        indented,
+        row,
         item,
         &item.detail,
         index == mcp_tab.cursor && active && !mcp_tab.filtering,
         label_width,
     );
-    mcp_tab.hits.push((indented, index));
+    mcp_tab.hits.push((row, index));
 }
 
 fn scroll_to_selected_row(at: usize, mcp_tab: &mut McpTab) {
@@ -97,15 +93,9 @@ fn draw_mcp_tab(mcp_tab: &mut McpTab, frame: &mut Frame, area: Rect, active: boo
 }
 
 fn draw_filter(mcp_tab: &mut McpTab, frame: &mut Frame, area: Rect, active: bool) {
-    // the filter row
-    let filter_area = Rect { height: 1, ..area };
+    let row = Rect { height: 1, ..area };
 
-    frame.render_widget(Paragraph::new("").style(theme::panel()), filter_area);
-    let row = Rect {
-        x: filter_area.x + 1,
-        width: filter_area.width.saturating_sub(2),
-        ..filter_area
-    };
+    frame.render_widget(Paragraph::new("").style(theme::panel()), theme::outdent(row));
     let focused = active && mcp_tab.filtering && mcp_tab.modal.is_none();
 
     crate::ui::filter_row::draw_input(frame, row, &mut mcp_tab.filter, focused, "", "");
@@ -131,8 +121,8 @@ fn draw_summary(mcp_tab: &McpTab, frame: &mut Frame, area: Rect) {
 
     head.push(Span::styled(
         format!(
-            "{} codehead · {} harness servers",
-            mcp_tab.servers.len(),
+            "{} of codehead · {} of the harnesses",
+            crate::domain::naming::counted(mcp_tab.servers.len(), "server"),
             mcp_tab.natives.len()
         ),
         theme::muted(),
@@ -171,11 +161,10 @@ fn draw_action_box(
     {
         let shown = actions.min(6);
         let height = shown as u16 + 1;
-        let action_area = Rect {
-            y: body.y,
+        let action_area = theme::outdent(Rect {
             height: height.min(body.height),
             ..body
-        };
+        });
 
         // a solid panel under its title row, 0 border
         let block = Block::new()
@@ -196,11 +185,11 @@ fn draw_action_box(
         };
 
         for (j, item) in items.iter().enumerate().take(actions).skip(offset).take(shown) {
-            let row = Rect {
+            let row = theme::outdent(Rect {
                 y: inner.y + (j - offset) as u16,
                 height: 1,
                 ..inner
-            };
+            });
 
             super::row(
                 frame,

@@ -122,9 +122,9 @@ fn draw_form(state: &mut Form, frame: &mut Frame, area: Rect) {
         state.title.render(
             frame,
             Rect {
-                x: inner.x + 8,
+                x: inner.x + 9,
                 y,
-                width: inner.width.saturating_sub(8),
+                width: inner.width.saturating_sub(9),
                 height: 1,
             },
             state.row == 0,

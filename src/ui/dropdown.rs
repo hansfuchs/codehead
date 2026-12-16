@@ -325,7 +325,7 @@ pub(crate) fn frame(frame: &mut Frame, area: Rect, label: &str, note: &str, stat
         .style(Style::default().bg(theme::pal().on_accent).fg(theme::pal().text));
 
     if !note.is_empty() {
-        block = block.title_bottom(Line::styled(format!(" {note} "), theme::muted()).right_aligned());
+        block = block.title_bottom(theme::frame_hints(note, area.width).right_aligned());
     }
 
     let inner = block.inner(area);

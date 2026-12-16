@@ -66,7 +66,7 @@ impl ThreadList {
     pub(super) fn draw_space_row(&mut self, frame: &mut Frame, row: Rect) {
         let choices = self.space_choices();
 
-        space_filter::draw(frame.buffer_mut(), row, &choices, self.focus == Focus::Space);
+        self.hit_regions.spaces = space_filter::draw(frame.buffer_mut(), row, &choices, self.focus == Focus::Space);
     }
 }
 

@@ -1,6 +1,6 @@
 use super::{
-    Attachment, Color, Drawn, Line, Modifier, Row, Span, Style, UnicodeWidthChar, UnicodeWidthStr, attachments,
-    clip_row, clock, link_markers, markdown, memo, theme,
+    Attachment, Color, Drawn, Line, Modifier, Row, Span, Style, UnicodeWidthStr, attachments, clip_row, clock,
+    link_markers, markdown, memo, theme,
 };
 use crate::ui::padding;
 
@@ -193,7 +193,7 @@ pub(super) fn fill_bg(row: &mut Row, bg: Option<Color>, skip: usize) {
 /// right end.
 pub(super) fn head_row(width: usize, style: Style, left: Vec<Span<'static>>, right: &str) -> Row {
     let rw = if right.is_empty() { 0 } else { right.width() + 1 };
-    let left = cut_spans(left, width.saturating_sub(2 + rw + 2).max(1));
+    let left = crate::ui::text_wrap::cut_spans(left, width.saturating_sub(2 + rw + 2).max(1));
     let lw: usize = left.iter().map(|span| span.content.width()).sum();
     let mut spans = vec![Span::styled("  ", style)];
 
@@ -223,7 +223,7 @@ fn framed(line: Line<'static>) -> Row {
 /// it (the agent's progress). Returns the row and the column of the wave.
 pub(super) fn name_row(width: usize, style: Style, name: Vec<Span<'static>>, wave: usize) -> (Row, u16) {
     let room = if wave > 0 { wave + 2 } else { 0 };
-    let name = cut_spans(name, width.saturating_sub(2 + room + 2).max(1));
+    let name = crate::ui::text_wrap::cut_spans(name, width.saturating_sub(2 + room + 2).max(1));
     let used = 2 + name.iter().map(|span| span.content.width()).sum::<usize>();
     let mut spans = vec![Span::styled("  ", style)];
 
@@ -233,53 +233,9 @@ pub(super) fn name_row(width: usize, style: Style, name: Vec<Span<'static>>, wav
     (framed(Line::from(spans)), (used + 2) as u16)
 }
 
-/// LEFT cut to ROOM columns, its last char `…` when cut.
-pub(super) fn cut_spans(left: Vec<Span<'static>>, room: usize) -> Vec<Span<'static>> {
-    if left.iter().map(|span| span.content.width()).sum::<usize>() <= room {
-        return left;
-    }
-
-    let mut out = Vec::new();
-    let mut used = 0;
-
-    for span in left {
-        let sw = span.content.width();
-
-        if used + sw < room {
-            used += sw;
-            out.push(span);
-            continue;
-        }
-
-        let mut text = cut_span_text(&span, room, &mut used);
-
-        text.push('…');
-        out.push(Span::styled(text, span.style));
-        break;
-    }
-
-    out
-}
-
 pub(super) struct OwnerBubbleLayout {
     pub(super) bw: usize,
     pub(super) left: usize,
     pub(super) border: Style,
     pub(super) pad: Span<'static>,
-}
-
-fn cut_span_text(span: &Span<'static>, room: usize, used: &mut usize) -> String {
-    let mut text = String::new();
-
-    for character in span.content.chars() {
-        let width = character.width().unwrap_or(0);
-        if *used + width + 1 > room {
-            break;
-        }
-
-        *used += width;
-        text.push(character);
-    }
-
-    text
 }

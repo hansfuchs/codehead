@@ -6,6 +6,7 @@ use super::{
 impl App {
     pub(crate) fn draw(&mut self, frame: &mut Frame) {
         self.preview.regions = Regions::default();
+        self.agent_list.space_pills = crate::ui::space_filter::Pills::default();
         let area = frame.area();
 
         frame.render_widget(Paragraph::new("").style(theme::text()), area);
@@ -24,6 +25,32 @@ impl App {
             width: body.width.saturating_sub(2),
             ..body
         };
+
+        if self.thread_list.sidebar.covers() {
+            self.draw_footer(frame, footer);
+        } else {
+            self.draw_content(frame, [header, body, footer]);
+        }
+
+        if self.thread_list.sidebar.shown() {
+            self.thread_list.tlist.draw_over(frame, area);
+        }
+
+        self.draw_modal(frame, area);
+
+        // the context menu: above / below the field in focus (the task), right of the list (a
+        // list tab), never over the cursor's row
+        draw_overlays(self, frame, area);
+
+        self.preview.last_frame.clone_from(frame.buffer_mut());
+
+        if let Some(rect) = self.hover_rect() {
+            theme::hover(frame.buffer_mut(), rect);
+        }
+    }
+
+    fn draw_content(&mut self, frame: &mut Frame, [header, body, footer]: [Rect; 3]) {
+        let area = frame.area();
 
         self.draw_header(frame, header);
 
@@ -65,18 +92,6 @@ impl App {
 
         if self.compose.screen == Screen::Compose && !agent_screen {
             draw_anchor(self, frame, area, body);
-        }
-
-        self.draw_modal(frame, area);
-
-        // the context menu: above / below the field in focus (the task), right of the list (a
-        // list tab), never over the cursor's row
-        draw_overlays(self, frame, area);
-
-        self.preview.last_frame.clone_from(frame.buffer_mut());
-
-        if let Some(rect) = self.hover_rect() {
-            theme::hover(frame.buffer_mut(), rect);
         }
     }
 

@@ -176,7 +176,7 @@ fn the_changes_panel_shows_a_commit_read_only_and_esc_brings_the_changes_back() 
     // G: the last row (the oldest pushed commit); enter: its files, read only
     key(&mut view, KeyCode::Char('G'), KeyModifiers::NONE);
     key(&mut view, KeyCode::Enter, KeyModifiers::NONE);
-    let all = wait(&mut view, "c1 subject · 1 files");
+    let all = wait(&mut view, "c1 subject · 1 file");
 
     assert!(all.contains("c1.txt") && all.contains("◆"), "{all}");
 

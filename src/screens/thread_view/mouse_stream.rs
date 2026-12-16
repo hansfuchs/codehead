@@ -64,9 +64,9 @@ fn mouse_prompt(view: &mut View, event: MouseEvent, at: Position) {
         return;
     }
 
-    if matches!(event.kind, MouseEventKind::Down(_)) && view.ask.focus {
-        view.ask.focus = false;
-        view.stream.dirty = true;
+    if matches!(event.kind, MouseEventKind::Down(_)) {
+        view.set_region(super::Region::Prompt);
+        view.shell_state.cwd_edit = None;
     }
 
     view.prompt.input.mouse(event);

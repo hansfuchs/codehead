@@ -432,3 +432,42 @@ fn an_agent_named_in_a_comment_gets_it_at_once_with_its_thread() {
 
     let _ = std::fs::remove_dir_all(crate::engine::store::thread_dir(id));
 }
+
+#[test]
+fn a_click_edits_the_shell_dir_and_sets_its_cursor() {
+    let (tx, _rx) = crate::infra::bus::channel();
+    let mut view = View::new("shelltest-0003", Path::new("/tmp"), "t", tx);
+    let mut terminal = Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
+
+    let click = |view: &mut View, area: Rect| {
+        view.mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: area.x,
+            row: area.y,
+            modifiers: KeyModifiers::NONE,
+        });
+    };
+
+    view.prompt.input.set_text("! ls");
+    terminal.draw(|frame| view.draw(frame)).unwrap();
+    let row = view.layout.hint_rect;
+
+    click(&mut view, row);
+    terminal.draw(|frame| view.draw(frame)).unwrap();
+    let input = view.shell_state.cwd_edit.as_ref().unwrap().area();
+
+    click(&mut view, input);
+    view.key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
+
+    assert_eq!(view.shell_state.cwd_edit.as_ref().unwrap().text(), "x/tmp/");
+
+    let prompt = view.prompt.input.area();
+
+    click(&mut view, prompt);
+
+    assert!(
+        view.shell_state.cwd_edit.is_none(),
+        "a click on the prompt closes the dir"
+    );
+    assert_eq!(view.prompt.input.text(), "! ls");
+}

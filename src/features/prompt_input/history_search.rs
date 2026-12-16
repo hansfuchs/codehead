@@ -14,8 +14,8 @@ use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 
 use ratatui::Frame;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::layout::Rect;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::layout::{Position, Rect};
 
 use crate::ui::dropdown;
 
@@ -31,6 +31,8 @@ pub(crate) struct HistSearch {
     matches: Vec<String>,
     cursor: usize,
     offset: usize,
+    /// The drawn rows: (area, index in MATCHES).
+    rows: Vec<(Rect, usize)>,
     /// Run counter: a result of an older run is dropped.
     run: u64,
     tx: crate::infra::bus::Tx<(u64, String, Vec<String>)>,
@@ -51,6 +53,7 @@ impl Default for HistSearch {
             matches: Vec::new(),
             cursor: 0,
             offset: 0,
+            rows: Vec::new(),
             run: 0,
             tx,
             rx,
@@ -115,6 +118,26 @@ impl HistSearch {
     /// True: the key is taken (the input does not get it).
     pub(crate) fn key(&mut self, key: KeyEvent) -> bool {
         key_hist_search(self, key)
+    }
+
+    /// A click on a match takes it, the wheel moves the cursor. True: taken.
+    pub(crate) fn mouse(&mut self, event: MouseEvent) -> bool {
+        let at = Position::new(event.column, event.row);
+        let Some(&(_, row)) = self.rows.iter().find(|(rect, _)| self.open && rect.contains(at)) else {
+            return false;
+        };
+
+        let key = match event.kind {
+            MouseEventKind::Down(MouseButton::Left) => {
+                self.cursor = row;
+                KeyCode::Enter
+            }
+            MouseEventKind::ScrollUp => KeyCode::Up,
+            MouseEventKind::ScrollDown => KeyCode::Down,
+            _ => return true,
+        };
+
+        self.key(key.into())
     }
 
     /// The input changed to TEXT: a new search (out of shell mode: closed).
@@ -350,6 +373,8 @@ fn key_hist_search(history: &mut HistSearch, key: KeyEvent) -> bool {
 }
 
 fn render_hist_search(history: &mut HistSearch, frame: &mut Frame, bounds: Rect, input: Rect) {
+    history.rows.clear();
+
     if !history.open {
         return;
     }
@@ -378,7 +403,7 @@ fn render_hist_search(history: &mut HistSearch, frame: &mut Frame, bounds: Rect,
     // a new list: scrolled to its bottom (fit keeps the cursor in view)
     let offset = if history.cursor == 0 { count } else { history.offset };
 
-    let (off, _) = dropdown::list(
+    let (off, drawn) = dropdown::list(
         frame,
         area,
         dropdown::List {
@@ -392,6 +417,10 @@ fn render_hist_search(history: &mut HistSearch, frame: &mut Frame, bounds: Rect,
     );
 
     history.offset = off;
+    history.rows = drawn
+        .into_iter()
+        .filter_map(|(rect, row)| Some((rect, count.checked_sub(row + 1)?)))
+        .collect();
 }
 
 fn history_rows(history: &mut HistSearch) -> Vec<dropdown::Row> {

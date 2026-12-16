@@ -305,7 +305,7 @@ impl ThreadList {
         let mut filter = TextArea::new(
             true,
             if mode == Mode::Switch {
-                "filter threads"
+                "type to filter"
             } else {
                 "ctrl+f: filter by name"
             },
@@ -365,6 +365,11 @@ impl ThreadList {
     /// A job ended since the last call: the host reads its rows again.
     pub(crate) fn take_changed(&mut self) -> bool {
         std::mem::take(&mut self.job_state.changed)
+    }
+
+    /// A thread's edit form is open.
+    pub(crate) fn editing(&self) -> bool {
+        self.form.is_some()
     }
 
     /// The list takes esc / enter itself (a form, a question, the dropdown, the filter in edit).
@@ -476,6 +481,7 @@ struct HitRegions {
     /// Last draw: card rows, dropdown rows, the list.
     rows: Vec<(Rect, usize)>,
     act_rows: Vec<(Rect, Act)>,
+    spaces: crate::ui::space_filter::Pills,
 }
 
 fn set_cards_thread_list(state: &mut ThreadList, mut cards: Vec<Card>) {

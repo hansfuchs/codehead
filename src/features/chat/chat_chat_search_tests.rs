@@ -250,3 +250,32 @@ fn the_setup_script_is_no_agent_to_pick() {
 
     assert!(!search.filtering(), "all → ada → all: 0 setup between");
 }
+
+#[test]
+fn a_click_sets_the_query_cursor_and_picks_an_agent() {
+    let thread = thread_of(&["deploy the app"]);
+    let mut search = ChatSearch::default();
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 2)).unwrap();
+    let click = |column: u16, row: u16| MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    };
+
+    search.open();
+    typed(&mut search, &thread, "deploy");
+    terminal.draw(|frame| search.render(frame, frame.area())).unwrap();
+
+    let agent = search.tabs.rect_of(1).unwrap();
+
+    search.mouse(click(agent.x, agent.y), &thread);
+
+    assert_eq!(search.agent.as_deref(), Some("ada"));
+
+    search.focus = false;
+    search.mouse(click(2, 0), &thread);
+    typed(&mut search, &thread, "x");
+
+    assert_eq!(search.input.text(), "xdeploy");
+}

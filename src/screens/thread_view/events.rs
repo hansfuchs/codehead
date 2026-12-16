@@ -57,6 +57,7 @@ impl View {
 
         self.panes.files = crate::features::files::View::new(&self.id, &dir);
         self.prompt.paths = crate::ui::paths::Paths::new(&dir);
+        self.prompt.command.cwd.clone_from(&dir);
 
         if self.shell_state.shell_cwd == self.cwd {
             self.shell_state.shell_cwd = dir.clone();

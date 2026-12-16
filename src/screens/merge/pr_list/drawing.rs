@@ -12,6 +12,8 @@ use super::filters::repo_label;
 use super::{Entry, PrList, state_mark, theme};
 use crate::ui::thread_card::fit;
 
+/// Columns from which a PR fits on 1 row of the list, its title readable.
+const ROW_MIN: u16 = 100;
 /// The widest repo column.
 const REPO_MAX: usize = 24;
 const AUTHOR_MAX: usize = 16;
@@ -24,7 +26,7 @@ pub(super) fn head_rows(list: &PrList) -> u16 {
 
 /// The sidebar's head has 0 room for the orgs with 0 access: 1 row below it.
 fn notice_rows(list: &PrList) -> u16 {
-    u16::from(list.narrow && !list.meta.blocked.is_empty())
+    u16::from(list.row_height > 1 && !list.meta.blocked.is_empty())
 }
 
 pub(super) fn draw_now(list: &mut PrList, frame: &mut Frame, area: Rect, focused: bool) {
@@ -33,6 +35,8 @@ pub(super) fn draw_now(list: &mut PrList, frame: &mut Frame, area: Rect, focused
     if area.height < 2 {
         return;
     }
+
+    list.row_height = if list.narrow || area.width < ROW_MIN { 2 } else { 1 };
 
     let shown = list.shown();
 
@@ -48,7 +52,7 @@ pub(super) fn draw_now(list: &mut PrList, frame: &mut Frame, area: Rect, focused
         width: area.width.saturating_sub(2),
         height: area.height.saturating_sub(top + spaced),
     };
-    let brief = list.narrow;
+    let brief = list.row_height > 1;
 
     list.draw_space_row(
         frame,
@@ -69,7 +73,7 @@ pub(super) fn draw_now(list: &mut PrList, frame: &mut Frame, area: Rect, focused
 
     if shown.is_empty() {
         let message =
-            reading_label(list).map_or_else(|| "  0 pull requests".to_string(), |reading| format!("  {reading}"));
+            reading_label(list).map_or_else(|| " 0 pull requests".to_string(), |reading| format!(" {reading}"));
 
         frame.render_widget(Paragraph::new(Line::styled(message, theme::muted())), area);
         return;
@@ -79,7 +83,7 @@ pub(super) fn draw_now(list: &mut PrList, frame: &mut Frame, area: Rect, focused
 }
 
 fn draw_rows(list: &mut PrList, frame: &mut Frame, area: Rect, shown: &[usize], focused: bool) {
-    let per = if list.narrow { 2 } else { 1 };
+    let per = usize::from(list.row_height);
     let fit_rows = usize::from(area.height) / per;
 
     scroll_to_cursor(list, shown.len(), fit_rows);
@@ -102,7 +106,7 @@ fn draw_rows(list: &mut PrList, frame: &mut Frame, area: Rect, shown: &[usize], 
 
         let under = frame.buffer_mut()[(rect.x, rect.y)].bg;
 
-        if list.narrow {
+        if list.row_height > 1 {
             let opened = list.opened.as_ref() == Some(&entry.item.pr);
 
             draw_card(frame, entry, &columns, rect, base, opened);
@@ -156,23 +160,23 @@ fn draw_header(list: &PrList, frame: &mut Frame, area: Rect, count: usize) {
     };
 
     // the sidebar: 0 room for the keys (the hint row has them)
-    let keys = if list.narrow {
+    let keys = if list.row_height > 1 {
         ""
     } else {
-        " · r: read again · enter: open"
+        "r: read again · enter: open"
     };
 
     // a thread's list has 0 read of its own, 0 state to name
-    let read = if state.is_empty() && keys.is_empty() {
-        String::new()
-    } else {
-        format!("· {state}{keys}")
+    let read = match (state.as_str(), keys) {
+        ("", "") => String::new(),
+        (state, "") => format!(" · {state}"),
+        ("", keys) => format!(" · {keys}"),
+        (state, keys) => format!(" · {state} · {keys}"),
     };
 
-    let mut head = vec![
-        Span::styled(format!(" pull requests · {count} "), theme::bold()),
-        Span::styled(read, theme::muted()),
-    ];
+    let title = Span::styled(format!(" pull requests · {count}"), theme::bold());
+    let room = usize::from(area.width).saturating_sub(title.width());
+    let mut head = vec![title, Span::styled(fit(&read, room), theme::muted())];
 
     // an org with SAML SSO the gh token has 0 grant for: its PRs are not in the list
     let notice = Span::styled(

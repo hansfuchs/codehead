@@ -1,6 +1,7 @@
 use super::{
     Act, Clear, Focus, Frame, Line, Mode, Modifier, Paragraph, Rect, RepoTab, Span, StatusTab, ThreadList, View, theme,
 };
+use crate::domain::naming::counted;
 
 impl ThreadList {
     /// Filter, repo tabs, view tabs, the list (the host's views: `list`, the host draws them).
@@ -101,14 +102,10 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
         frame.render_widget(Paragraph::new(line).wrap(ratatui::widgets::Wrap { trim: false }), foot);
     }
 
-    state.draw_actions(frame, list);
-
-    if let Some(form) = state.form.as_mut() {
-        form.draw(frame, area);
-
-        if let Some(panel) = form.access_panel.as_mut() {
-            panel.draw(frame, area);
-        }
+    // a sidebar's dropdown and form cover the screen right of it: its host draws them after that
+    // screen
+    if state.cards_at != super::CardsAt::Flush {
+        state.draw_over(frame, area);
     }
 }
 
@@ -131,11 +128,14 @@ fn draw_status_row(state: &mut ThreadList, frame: &mut Frame, row: Rect, count_w
         return;
     }
 
-    let count = state.visible().len();
+    let note = format!(
+        "archived · {} · unarchive brings worktree + branch back",
+        state.visible().len()
+    );
 
     frame.render_widget(
         Paragraph::new(Span::styled(
-            format!("archived · {count} · worktrees + branches gone, unarchive brings them back"),
+            crate::ui::thread_card::fit(&note, usize::from(status_row.width)),
             theme::muted().add_modifier(Modifier::BOLD),
         )),
         status_row,
@@ -242,9 +242,13 @@ fn footer_line(state: &ThreadList) -> Option<Line<'static>> {
             .collect();
 
         let ask_archive = match open.as_slice() {
-            [] => format!(" archive {count} thread(s)? "),
+            [] => format!(" archive {}? ", counted(count, "thread")),
             [one] if count == 1 => format!(" {one}: archive anyway? "),
-            _ => format!(" archive {count} thread(s), {} open (work not landed)? ", open.len()),
+            _ => format!(
+                " archive {}, {} open (work not landed)? ",
+                counted(count, "thread"),
+                open.len()
+            ),
         };
 
         let (ask, why) = match pending.act {
@@ -253,7 +257,7 @@ fn footer_line(state: &ThreadList) -> Option<Line<'static>> {
                 "hosts stop, worktrees + branches go (uncommitted files → git stash), unarchive brings them back",
             ),
             _ => (
-                format!(" delete {count} thread(s) + worktree(s)? "),
+                format!(" delete {}, worktrees too? ", counted(count, "thread")),
                 "uncommitted files → git stash, pushed branches go",
             ),
         };
@@ -271,7 +275,7 @@ fn footer_line(state: &ThreadList) -> Option<Line<'static>> {
 /// The 2nd question of an archive: HELD threads (id, risks) hold work it deletes or leaves
 /// unmerged. Per thread: its title, its risks.
 fn held_question(state: &ThreadList, held: &[(String, Vec<String>)]) -> Line<'static> {
-    let ask = format!(" {} thread(s) hold work at risk: archive anyway? ", held.len());
+    let ask = format!(" work at risk in {}: archive anyway? ", counted(held.len(), "thread"));
 
     let risks: Vec<String> = held
         .iter()

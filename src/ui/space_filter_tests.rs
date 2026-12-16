@@ -1,5 +1,5 @@
 use ratatui::buffer::Buffer;
-use ratatui::layout::Rect;
+use ratatui::layout::{Position, Rect};
 
 use super::{ANY, choices, draw, passes, pick, set_pick, step};
 use crate::domain::spaces::Space;
@@ -37,6 +37,33 @@ fn the_row_counts_each_space_and_steps_wrapping() {
     step(&row, 1);
 
     assert_eq!(pick().as_deref(), Some("work"));
+}
+
+#[test]
+fn a_narrow_row_keeps_the_picked_pill_in_view_and_every_drawn_pill_takes_a_click() {
+    let spaces = [space("work", "sky"), space("personal", "mauve"), space("ops", "teal")];
+    let row = choices(&spaces, &[], false);
+    let area = Rect::new(0, 0, 36, 1);
+    let mut buf = Buffer::empty(area);
+    let text = |buf: &Buffer| -> String { buf.content.iter().map(ratatui::buffer::Cell::symbol).collect() };
+
+    set_pick(None);
+    draw(&mut buf, area, &row, true);
+
+    assert_eq!(text(&buf).trim_end(), "space      all 0   ▪ work 0  ›");
+
+    set_pick(Some("ops".into()));
+    let mut buf = Buffer::empty(area);
+    let pills = draw(&mut buf, area, &row, true);
+
+    assert_eq!(text(&buf).trim_end(), "space   ‹  ▪ personal 0   ▪ ops 0");
+
+    assert!(pills.click(Position::new(12, 0)));
+    assert!(!pills.click(Position::new(35, 0)));
+    assert!(pills.click(Position::new(8, 0)), "‹");
+    assert_eq!(pick().as_deref(), Some("work"));
+
+    set_pick(None);
 }
 
 #[test]

@@ -34,7 +34,7 @@ enum State {
     Peek,
 }
 
-// the quick menu hides the sidebar (every screen), for the whole session.
+// the sidebar's key and the quick menu hide and show it (every screen), for the whole session.
 // thread-local: the UI runs on 1 thread; parallel tests keep their own state
 thread_local! {
     static STATE: Cell<State> = const { Cell::new(State::Shown) };
@@ -44,13 +44,14 @@ pub(crate) fn hidden() -> bool {
     STATE.get() == State::Hidden
 }
 
-/// Hide the sidebar, or show it for good.
-pub(crate) fn toggle() {
-    STATE.set(if STATE.get() == State::Shown {
-        State::Hidden
-    } else {
-        State::Shown
-    });
+/// Off every screen until `show` (or a `peek`).
+pub(crate) fn hide() {
+    STATE.set(State::Hidden);
+}
+
+/// Back on every screen for good.
+pub(crate) fn show() {
+    STATE.set(State::Shown);
 }
 
 /// A hidden sidebar on screen until its list loses the keys (`settle`).
@@ -67,10 +68,10 @@ pub(crate) fn settle(keys: bool) {
     }
 }
 
-/// The quick menu's row for `toggle`.
-pub(crate) fn toggle_label() -> &'static str {
-    if STATE.get() == State::Shown {
-        "threads sidebar: hide (its key still shows it)"
+/// The quick menu's row for the sidebar, ON SCREEN or not.
+pub(crate) fn toggle_label(on_screen: bool) -> &'static str {
+    if on_screen {
+        "threads sidebar: hide"
     } else {
         "threads sidebar: show"
     }

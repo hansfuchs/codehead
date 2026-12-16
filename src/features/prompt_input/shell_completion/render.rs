@@ -65,7 +65,7 @@ fn render_shell_comp(
     let rows = entry_rows(&ctx, &entries);
 
     let note = if shell.active {
-        "↑↓ · enter take · esc"
+        "↑↓: move · enter: take · esc: close"
     } else if entries.len() == 1 {
         "tab take"
     } else {

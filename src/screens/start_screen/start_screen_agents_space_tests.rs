@@ -4,7 +4,7 @@ use crate::domain::agents::Agent;
 use crate::domain::spaces::Space;
 use crate::infra::background::Reads;
 use crate::ui::space_filter;
-use ratatui::crossterm::event::{KeyCode, KeyModifiers};
+use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 fn space(id: &str, color: &str) -> Space {
     Space {
@@ -44,6 +44,15 @@ fn press(app: &mut App, code: KeyCode) {
     key(app, code, KeyModifiers::NONE);
 }
 
+fn click(app: &mut App, column: u16, row: u16) {
+    app.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    });
+}
+
 #[test]
 fn the_agents_tab_shows_the_space_row_and_up_from_the_1st_card_reaches_it() {
     let mut app = agents_tab();
@@ -55,7 +64,7 @@ fn the_agents_tab_shows_the_space_row_and_up_from_the_1st_card_reaches_it() {
         "{rows}"
     );
     assert!(
-        rows.lines().any(|row| row.contains("wal… ⚠ unsandboxe▪")),
+        rows.lines().any(|row| row.contains("wally ⚠           ▪")),
         "an agent of 1 space: its mark at the row's end: {rows}"
     );
 
@@ -110,7 +119,7 @@ fn the_threads_sidebar_on_its_space_row_shows_the_rows_keys_in_the_footer() {
     let rows = drawn(&mut app, 140, 40);
     let footer = rows.lines().last().unwrap_or_default();
 
-    assert!(footer.contains("←→ space") && footer.contains("↑ show"), "{footer}");
+    assert!(footer.contains("←→: space") && footer.contains("↑: show"), "{footer}");
     assert!(!footer.contains("ctrl+f"), "{footer}");
 }
 
@@ -149,4 +158,28 @@ pub(crate) fn agents_on_space_card(width: u16, height: u16) -> ratatui::buffer::
     app.agent_list.acursor = 1;
 
     buffer(&mut app, width, height)
+}
+
+#[test]
+fn a_click_on_a_space_keeps_its_agents_and_a_click_on_a_card_takes_the_keys_back() {
+    let mut app = agents_tab();
+    let rows = drawn(&mut app, 140, 40);
+    let (y, row) = rows
+        .lines()
+        .enumerate()
+        .find(|(_, row)| row.contains("▪ work 1"))
+        .unwrap();
+    let x = row.split("work").next().unwrap().chars().count() as u16;
+
+    click(&mut app, x, y as u16);
+    let work = drawn(&mut app, 140, 40);
+
+    assert!(work.contains("wally") && !work.contains("amon"), "{work}");
+    assert!(app.agent_list.space_focus);
+
+    let (card, _) = app.agent_list.acards[0];
+
+    click(&mut app, card.x + 2, card.y + 1);
+
+    assert!(!app.agent_list.space_focus);
 }

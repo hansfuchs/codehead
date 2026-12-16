@@ -16,7 +16,10 @@ impl View {
 
         match read {
             Ok(review) => {
-                self.operation_state.note = Some(format!("review: {} findings", review.findings.len()));
+                self.operation_state.note = Some(format!(
+                    "review: {}",
+                    crate::domain::naming::counted(review.findings.len(), "finding")
+                ));
                 self.reviewer.review = Some(review);
             }
             Err(error) => self.reviewer.review_error = Some(error),

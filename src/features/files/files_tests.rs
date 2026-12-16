@@ -90,7 +90,7 @@ fn share_commits_only_the_threads_home_files() {
     )
     .unwrap();
 
-    assert_eq!(summary, "home repo: 1 files committed (0 upstream: 0 push)");
+    assert_eq!(summary, "home repo: 1 file committed (0 upstream: 0 push)");
 
     let log = std::process::Command::new("git")
         .arg("-C")

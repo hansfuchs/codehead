@@ -412,7 +412,7 @@ fn threads_sidebar_shows_cards_in_sections_and_archives_after_a_yes() {
     key(&mut app, KeyCode::Char('a'), KeyModifiers::NONE);
     let asked = dump(&mut app, 120, 40);
 
-    assert!(asked.contains("archive 1 thread(s)?"), "{asked}");
+    assert!(asked.contains("archive 1 thread?"), "{asked}");
 
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 

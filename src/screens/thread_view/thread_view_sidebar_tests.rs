@@ -99,7 +99,7 @@ fn a_wide_chat_view_has_the_sidebar_and_0_header() {
 
     // the threads as the menu's: the filter, the tabs, the cards, the count of hidden cards
     assert!(
-        rows[threads + 1].contains("› filter threads") && rows[threads + 2].starts_with(" show"),
+        rows[threads + 1].contains("› type to filter") && rows[threads + 2].starts_with(" show"),
         "{rows:#?}"
     );
     assert!(

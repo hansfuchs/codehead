@@ -4,7 +4,7 @@
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
-use ratatui::layout::Rect;
+use ratatui::layout::{Position, Rect};
 
 use super::PrList;
 use crate::domain::spaces;
@@ -18,6 +18,8 @@ pub(super) struct SpaceRow {
     pub(super) spaces: Vec<spaces::Space>,
     /// The row has the keys.
     pub(super) focus: bool,
+    /// Last draw.
+    pills: space_filter::Pills,
 }
 
 impl PrList {
@@ -78,10 +80,24 @@ impl PrList {
         }
     }
 
-    pub(super) fn draw_space_row(&self, frame: &mut Frame, row: Rect, focused: bool) {
+    /// A click at AT on a space: the pick, the row has the keys. True: a space was hit.
+    pub(super) fn space_click(&mut self, at: Position) -> bool {
+        if !self.has_spaces() || !self.space_row.pills.click(at) {
+            return false;
+        }
+
+        self.space_row.focus = true;
+        self.bar.line = None;
+        self.cursor = 0;
+        self.offset = 0;
+
+        true
+    }
+
+    pub(super) fn draw_space_row(&mut self, frame: &mut Frame, row: Rect, focused: bool) {
         let choices = self.space_choices();
 
-        space_filter::draw(frame.buffer_mut(), row, &choices, focused && self.space_row.focus);
+        self.space_row.pills = space_filter::draw(frame.buffer_mut(), row, &choices, focused && self.space_row.focus);
     }
 }
 
