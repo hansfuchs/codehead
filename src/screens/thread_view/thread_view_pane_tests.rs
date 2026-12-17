@@ -1,9 +1,14 @@
 use super::*;
 
 fn view() -> View {
+    view_of("panetest-0000")
+}
+
+/// A test that saves something uses its own ID: the others run in parallel on `view`'s.
+fn view_of(id: &str) -> View {
     let (tx, _rx) = crate::infra::bus::channel();
 
-    View::new("panetest-0000", Path::new("/tmp"), "thread p", tx)
+    View::new(id, Path::new("/tmp"), "thread p", tx)
 }
 
 fn press(view: &mut View, code: KeyCode, modifiers: KeyModifiers) -> bool {
@@ -80,7 +85,6 @@ fn view_bar_shows_both_views_and_alt_digits_switch() {
     let mut view = view();
     let text = screen(&mut view);
 
-    // the changes label may carry a count (other tests share the thread id)
     assert!(
         text.contains(" code   chat   changes") && text.contains("files  thread p"),
         "{text}"
@@ -261,7 +265,8 @@ fn changes_view_keeps_letters_from_the_prompt_until_tab() {
 
 #[test]
 fn changes_view_selects_lines_comments_on_them_and_filters_with_i_and_esc() {
-    let mut view = view();
+    let id = "panetest-comment";
+    let mut view = view_of(id);
 
     press(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
     view.panes.changes.set_files(crate::features::changes::parse(
@@ -308,7 +313,7 @@ fn changes_view_selects_lines_comments_on_them_and_filters_with_i_and_esc() {
 
     assert!(!view.panes.changes.typing() && view.keys.last_esc.is_none());
 
-    let _ = std::fs::remove_dir_all(crate::engine::store::thread_dir("panetest-0000"));
+    let _ = std::fs::remove_dir_all(crate::engine::store::thread_dir(id));
 }
 
 /// Who gets the message: in the prompt box's title row, after the title. The row under the box: state only.
