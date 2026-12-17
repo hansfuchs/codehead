@@ -262,7 +262,7 @@ fn stage_selection_key(view: &mut View, key: KeyEvent) -> Act {
 
     if picks.is_empty() {
         let what = if view.selection_state.sel.is_empty() {
-            "0 lines selected · space / click: select"
+            "0 lines selected · space: select"
         } else {
             "0 changed lines selected (context only)"
         };

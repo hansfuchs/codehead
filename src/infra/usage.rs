@@ -63,12 +63,12 @@ const MANUAL: &str = "config:  ~/.config/codehead.toml ($CODEHEAD_CONFIG overrid
            \"project:platform\" = \"~/projects/exampleorg/project/notes/platform/\"
            [prices.\"<model>\"] input = 1.25, cached = 0.125, output = 10.0   $ per 1M tokens, for
                                    harnesses that report 0 $ (codex, ACP); 0 entry: 0 $
-settings: 4th tab (F4); its sub-tabs agents (the agent cards) and flows too. edit fields and path aliases; ctrl+s saves, ctrl+r discards edits / reloads.
-          enter on + add (menu: add path alias) adds an alias; d d removes the current alias, on a
-          field ctrl+d: back to its default (↺ too).
+settings: 4th tab (F4); its sub-tabs agents (the agent cards) and flows too. enter edits a row, enter again saves it at once, esc: 0 change.
+          space: the next option. ctrl+d: back to its default. ctrl+r: the file read again. ctrl+f: a search.
+          path aliases (menu: add path alias): a adds one, enter edits it, d d removes it.
           path fields use the prompt's path suggestions: tab completes, esc closes suggestions.
-          esc on a field: its edit undone (0 apply). ↑↓: next / previous field; tab: the sub-tabs, the tabs.
-          environment variables override file values. edits stay until saved or reloaded.
+          ↑↓: the rows, ←: the sections; tab: the sub-tabs, the tabs.
+          environment variables override file values.
 agents:  a new thread starts with 0 picked (-a picks some). a deleted agent leaves its threads;
          a thread left with 0 agents keeps its history until you add 1.
 project: git repo of the current directory. the task's where rows: repo (enter: a 2-pane picker,
@@ -116,7 +116,7 @@ tabs:    start screen: F1-F4 (alt+1-4): code, new, merge, settings (word jumps: 
          \"editor\" below; alt+1 there: the keys to the tabs row and back. tab / shift+tab: the
          tabs row ↔ the tab's content (settings: its sub-tabs too). ←→ on a row of tabs: the next /
          previous tab; ↑↓: the fields.
-quit:    ctrl+c 2× within 1 s (a 1st ctrl+c on text: clears it, ctrl+z back);
+quit:    ctrl+c 2× within 1 s (selected text: copied; the prompt keeps its text);
          menu → quit codehead. q never quits.
 updates: 1 check per day (github.com releases, in the background). a newer release: 1 line after
          codehead quits. codehead --update installs it. $CODEHEAD_NO_UPDATE_CHECK=1: 0 checks.
@@ -149,7 +149,7 @@ thread view: the thread's agents on top (sprite, model, working / idle / waits o
          letters: Other, tab: the next region (question → agents → prompt). a new question takes the keys only on an empty prompt
          after 1 s of 0 keys; else it waits for tab (0 typed key answers it by surprise).
          click a link: open it; ctrl+click: any URL on screen. ctrl+c: copies the prompt's selection,
-         else clears the prompt (ctrl+z: back), 2× on an empty one closes codehead.
+         else 2× within 1 s closes codehead.
          #: shortcuts (settings → shortcuts): #name stands for its text; tab / enter puts the text in,
          a #name left in the prompt: its text on send. ↑↓ in any dropdown: the row into the text at once.
          >: commands, as in the task prompt (files: of the thread's worktree), and
@@ -160,10 +160,10 @@ thread view: the thread's agents on top (sprite, model, working / idle / waits o
          menu → IDE on the worktree (every pane): the IDE on the repo root, several repos: a picker (setting editor: auto, code, cursor, zed, idea …).
          views (row 0): F1-F5 (alt+1-5): code, chat, changes, merge, files, the keys go with it. tab: the next region,
          esc: back to the view. yazi: files view ctrl+., menu. changes: 1 box per file in review
-         order (schema, logic, config, UI, docs, tests, generated), j k box (j: down), n N hunk,
-         v reviewed (a comment: resolved), enter fold (a comment: edit), e IDE at the line, w side by
+         order (schema, logic, config, UI, docs, tests, generated), j k hunk, ctrl+↑↓ file,
+         v reviewed (a comment: resolved), enter fold (a comment: edit), e IDE at the line, ctrl+. → w side by
          side / unified, r read git again, ctrl+f filter, c comment (a finding: into the batch), d d
-         delete a comment / dismiss a finding. ←: the panel; ctrl+. → show / hide the panel.
+         delete a comment / dismiss a finding. ←: the panel.
          the panel's ctrl+. (right of the panel): its row's actions, then the ship steps under
          \"ship\": ship (agent: commit, push, PR, review, CI green), push, fetch + rebase, create PR /
          PR draft (agent, commits only), open the PR (gh), open PR on top: update its

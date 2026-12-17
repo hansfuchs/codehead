@@ -16,7 +16,7 @@ impl View {
     }
 
     pub(super) fn draw_changes_pane(&mut self, frame: &mut Frame, area: Rect, changes_left: Option<Rect>) {
-        // wide: the stream in the chat column, the changes left (alt+\ toggles)
+        // wide: the stream in the chat column, the changes left (ctrl+. → \ toggles)
         let area = if let Some(left) = changes_left {
             self.draw_stream(frame, area);
             left

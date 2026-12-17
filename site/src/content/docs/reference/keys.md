@@ -18,7 +18,7 @@ Rules on every screen:
   `d d` delete, `r` read again, `enter` act / edit.
 - `esc` goes 1 level back. It never saves. Edited text goes only on a 2nd `esc` within 2 s.
 - Outward or destructive keys ask first: a 2nd press (`d d`, `S S`, `enter enter`) or a yes / no box.
-- `ctrl+f` filters a list (the only key to a filter; in the chat: the search bar), `r` reads it again, `ctrl+d` puts a thing back to its default (1 press: `ctrl+z` undoes it).
+- `ctrl+f` filters a list (the only key to a filter; in the chat: the search bar), `r` reads it again, `ctrl+d` puts a thing back to its default.
 - `ctrl+k` belongs to the text fields (delete to the end of the row), never to a screen.
 - `q` never quits.
 
@@ -64,7 +64,7 @@ and `F2`-`F5` too. codehead keeps only:
 | --- | --- |
 | `ctrl+s` | new tab: save the task as a draft for later, start over |
 | `d d` | drafts dropdown: delete the draft |
-| `↑` `↓` | the fields: prompt, title, repo, space, issue, access, branch, options, agents, notes (`↑` on the prompt's 1st row) |
+| `↑` `↓` | the fields: drafts, prompt, title, repo, space, branch, options, issue, access, devices, agents, notes (`↑` on the prompt's 1st row) |
 | menu → reset | new tab: reset the branch row, notes and context (asks first) |
 | `@` / `>` | agents (cards by harness) / commands dropdown in the prompt |
 | `ctrl+.` → flow | agents field: the flow of the card under the cursor (the flows, `→` its steps: the start step); the card shows it under its effort row. A flow picks the agent. The repo's last flow: the lead's default |
@@ -74,11 +74,12 @@ and `F2`-`F5` too. codehead keeps only:
 | `a` · `u` · `o` · `s` · `x` · `e` · `d` | threads tab: archive · unarchive · mark open · mark shipped · unmark · edit · delete (a yes / no box); `space` picks several, `enter` opens |
 | `backspace` | issue / notes picker: the issue off / the note out |
 | `ctrl+v` | paste a clipboard image |
-| `ctrl+s` / `ctrl+r` | settings: save / reload |
-| `esc` | settings: undo the field's edit (0 apply); agent form with edits: asks first |
-| `enter` on **+ add** (menu: add path alias) / `d d` | settings: add / remove an alias |
-| `ctrl+d`, click `↺` | settings: the field back to its default (`ctrl+z` undoes it) |
-| `ctrl+f` | settings → mcp servers, notes, threads, agents, flows: filter; settings → codehead: go to a field by its name (the focus moves as you type, `enter` stays, `esc` back). From 150 columns a field's help sits right of it |
+| `enter` / `space` | settings: edit the row (`enter` again saves it to the file, `esc` drops the edit) / its next option, saved at once |
+| `m` / `ctrl+r` | settings: only the rows that are not on their default / read the file again |
+| `esc` | agent form with edits: asks first |
+| `a` / `enter` / `d d` | settings, an open list (path aliases: menu → add path alias too): add / edit / remove an entry |
+| `ctrl+d` | settings: the row back to its default, saved at once (a list: `d d` per entry) |
+| `ctrl+f` | settings → mcp servers, notes, threads, agents, flows: filter; the other settings: a search over all of them (`↑` `↓` a result, `enter` goes to it, `esc` back) |
 | `n` · `R` · `d d` | settings → shortcuts: new · rename · delete; `enter` edits the text, `ctrl+s` saves |
 
 ## Spaces
@@ -153,12 +154,11 @@ box folds; if its diff changes later, it shows `updated`. The summary row and th
 by file name and diff content, best hit first) stay on top; a box's head (and its why) stays
 under them until the box scrolls past.
 
-The source control panel on the left (`tab` / `←` from the review gives it the keys; `ctrl+.` →
-show / hide; from 90 columns): the commit message on top,
+The source control panel on the left (`tab` / `←` from the review gives it the keys): the commit message on top,
 then staged, changes (the uncommitted files, by level, `U` `A` `M` `D` `R` per file), comments
 (open by severity, resolved), the stash and the commits.
-Labels out of view stick to the top / bottom edge; a click on one scrolls to it. Narrow (0 chat on
-the left): the chat sits above the prompt (`t` or a click on its title row folds it). A message
+Labels out of view stick to the top / bottom edge; a click on one scrolls to it. Under 160 columns:
+the prompt below the review, 0 chat (`alt+2` shows it). A message
 from the changes view takes the selected lines and the picked comments (`space` on a comment) along,
 once: "stage only these", "work on c3". 0 comment goes along unpicked; an agent reads all of them
 with the MCP tool `review` (op list) when you ask it to.
@@ -183,7 +183,7 @@ the branch of the same name: `@{u}` when it has that name, else `origin/<branch>
 most. `enter` / click on a commit: its files in the review (`◆`), read only: moving, folding, the
 filter, `w`; 0 IDE (the worktree file may differ), comment, reviewed mark or git step; `esc` brings the uncommitted changes back (a clean checkout: all changes stay open).
 The shown commit lists its files under it in the panel (`A` `M` `D` `R`; the review's file in
-accent): `enter` / click / `→` on one puts the review on its box (`enter`: the keys go there); the
+accent): `enter` / click / `→` on one puts the review on its box, the keys go there; the
 files hide again when the commit is no longer shown (`esc` in the review, another commit, `←` on
 the commit). `ctrl+.` → uncommit
 uncommits the picked unpushed commits (else the commit under the cursor): they leave the history,
@@ -199,20 +199,20 @@ The old HEAD stays at `refs/codehead/uncommit/<thread>` (with a reflog: older un
 | `ctrl+↓` / `ctrl+↑` | 1 file down / up (the box head; its border lights up) |
 | `↑` `↓`, `pgup` `pgdn`, `g` `G` | move the cursor (`↑` `↓`: 1 line) |
 | `space` | select the line on / off, the cursor goes 1 down (lines apart are fine); `esc` clears |
-| click, drag | add the lines to the selection; `shift+click`: the lines from the last click |
-| right click, right drag | take the lines out of the selection; 2 right clicks: clear it |
+| click | the cursor there (a right click: its context menu too); the wheel scrolls 3 rows |
 | `s` | stage: the selected lines (a part of each file: `git apply --cached`); 0 selection: on a box head the file, on a diff row its hunk (box head: `●` staged, `◐` a part) |
 | `u` | unstage: on a box head the file, on a diff row its hunk |
 | `z` | stash the selected lines (out of the worktree, into the panel's stash) |
 | `v` | reviewed on / off: on a hunk, that hunk (`✓` on its head; the cursor goes to the next hunk), once every hunk is: the file (it folds); on a box head, the whole file. A hunk that changes later loses its mark, the others keep theirs |
-| `←` / `→`, `enter` | fold / open, toggle the box |
+| `enter` | on a file: fold / open its box |
+| `←` | the keys to the panel |
 | `ctrl+f`, click | the filter: type, `enter` jumps to the 1st hit, `esc` clears |
 | `e` | edit in the IDE (setting `editor`): at the 1st selected line, else at the line under the cursor (a removed line: where it was); the window that has the worktree open, else a new one (VS Code family, Zed, JetBrains); `flow` (flow-control.dev): a new GUI window (`--gui`); `terminal`: full screen in codehead's terminal, back on quit |
 | `ctrl+.` → `w` | side by side / unified |
-| `r` | read git again (it also does every 4 s) |
+| `r` | read git again (it also does when the checkout changes) |
 | `ctrl+.` → classify again | the classifier again (setting `classify`) |
 | `c` | comment on the selected lines (else the line under the cursor): a modal shows the lines per file (`alt+↑` `↓`, the wheel: scroll them), `ctrl+enter` adds it to the batch, `esc` closes (typed text: `esc` again within 2 s) |
-| `enter`, click on a comment | a folded comment: unfold; else edit it in the modal (0 text: deleted) |
+| `enter` on a comment | a folded comment: unfold; else edit it in the modal (0 text: deleted) |
 | `d d` | delete the comment / reply (or dismiss the finding) under the cursor |
 | `space` on a comment | pick it: the next prompt takes it along (once) |
 | `v` on a comment | resolved (it leaves the file view) |
@@ -220,7 +220,6 @@ The old HEAD stays at `refs/codehead/uncommit/<thread>` (with a reflog: older un
 | `ctrl+enter` (`⌘enter`, `alt+enter`) | send the open comments not sent yet as 1 message to the lead (`id [severity] file:line by author`: text each); they stay open until resolved |
 | `m` | the commit message (panel): `ctrl+g` drafts it from the staged diff (setting `rank` model), `ctrl+enter` commits (the keys go back to the review: panel `ctrl+.` → `p` `p` pushes), `esc` leaves it |
 | `tab` → the repo tabs, `↑` on the 1st row | the repo tabs (several checkouts): `←→` a checkout |
-| `ctrl+.` → `t` | the chat above the prompt: fold / open |
 | panel `ctrl+.` → **ship** | the ship steps valid now, each with its state and its letter (`p` push, `t` push up to the picked commit, `b` fetch + rebase, `o` / `O` the agents open the PR / a draft, `g` push + `gh pr create`, `u` update the PR, `i` its description, `M` merge, `l` the CI log, `f` the whole ship; outward: the letter twice), right of the panel; `↑↓` `j` `k`, `enter` runs, an outward step asks first (`enter enter`), `esc` closes. Steps: push (`git push -u origin HEAD`, `n ahead`) · push up to the newest picked commit (its older unpushed commits go along; a question lists them first) · fetch + rebase on the base (`origin/<default>`, `n behind`) · push + open the pull request (`gh pr create --fill`) · merge the PR when its checks pass (`gh pr merge --squash --auto`, `✓ ✗ ●`) · CI failed: the latest failed run's log (last 150 lines) to the agents of your last message. A rebase stopped on conflicts: only its steps: the agents resolve · continue · abort |
 | `ctrl+.` → `V` | the reviewer (setting `review`) reads the diff: findings show under their line (`⚠ severity · title`) |
 | `B`, `ctrl+.` → `B` | the benches base vs branch now, in the background: the ones the change makes due, else every bench of `.codehead/bench.toml` |
@@ -232,19 +231,22 @@ In the panel:
 
 | Key | Action |
 | --- | --- |
-| `j` / `k`, `↑` `↓` | move the cursor |
-| `←` / `→` | on a label: fold / open; `←` on a row: to its label; `→` on a file / comment: jump to it; on a commit: show it, the keys stay; `←` on the shown commit: hide it; on a commit's file: show it, `←`: to its commit |
+| `j` / `k`, `↑` `↓` | move the cursor (`↑` on the 1st row: the commit message) |
+| `g` `G`, `home` `end`, `pgup` `pgdn` | the 1st / last row |
+| `←` | on a label: fold; on a row: to its label; on the shown commit: hide it; on a commit's file: to its commit |
+| `→` | the keys to the review, at the row: a file, a comment, a commit, a commit's file |
 | `[` / `]` | the previous / next section |
 | `space`, `shift+click` | pick files, unpushed commits, comments (comments: for the next prompt) |
 | `v` | on a comment: resolved / open again |
 | `ctrl+.` | right of the panel: the actions of the row under the cursor (uncommit, clear the stash, …), then under **ship** the ship steps |
 | `s` | stage the picked files (staged section: unstage) |
 | `z` | stash the picked files (whole) |
-| `enter` | on a comment: edit it; on a file: jump to it, the keys to the review; on a commit: its files in the review (read only, `esc`: back) |
+| `enter` | on a label: fold / open; on a comment: jump to it, its whole thread open; on a file: jump to it; on a commit: its files in the review (read only, `esc`: back). The keys go to the review |
 | `d d` | delete the comment / remove the stash entry |
 | `enter` (stash entry) | restore the stash entry (its agent) |
 | `e` | the file / the comment's line in the IDE |
 | `m` | the commit message |
+| `esc` | clear the picks |
 
 ## Files view
 
@@ -261,7 +263,9 @@ click on an attachment's marker or `📎` row in the chat opens this view on it.
 | --- | --- |
 | `j` / `k`, `↑` `↓` | pick a file |
 | `ctrl+f` | filter (fuzzy, names and content) |
-| `space`, `pgup` `pgdn`, wheel, `g` | scroll the preview (`g`: its top) |
+| `g` `G`, `home` `end`, `pgup` `pgdn` | the 1st / last file |
+| `space` / `b` | the preview 1 page down / up (the wheel over it: 3 rows; over the list: the next / previous file) |
+| `enter` / `y` | the file's path into the prompt / copy it |
 | `e` | edit the file in the IDE (its 1st changed line) |
 | `ctrl+.` | yazi on the file (0 files: on the worktree; full screen; codehead's own yazi config, themed from the palette), copy the file's path |
 | `r` | read the list again |
@@ -284,11 +288,11 @@ Filter lines over the list, each with 1 pick:
 | scope | mine, assigned to me, review requested, involves me, all |
 | state | open (drafts too), merged, closed, all |
 | repo | all, the repos of the picked owner, each with its PR count |
+| author | all, the authors of the PRs the lines above keep |
+| updated | 2 date fields, `from` and `to`: the PRs with their last activity in that window of days (both days count, local time); `any`: 0 limit on that side |
 
 With codehead [spaces](/docs/concepts/spaces/), a row `space` stands above these lines: a PR
 belongs to the space that lists its GitHub owner; `↑` from the 1st line reaches it, `↓` goes back.
-| author | all, the authors of the PRs the lines above keep |
-| updated | 2 date fields, `from` and `to`: the PRs with their last activity in that window of days (both days count, local time); `any`: 0 limit on that side |
 
 A row: state, repo, number, title, author, review (`✓` approved, `±` changes requested, `◷` a
 review waits), time since the last activity, the PR's thread. The picks stay for the next start.

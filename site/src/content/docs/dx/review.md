@@ -29,7 +29,7 @@ Side by side from 170 columns, unified below (`w` switches).
 
 ## Comments on the line
 
-Select lines (`space`, click, drag) and press `c`: a comment on those lines, as on GitHub. Each
+Select lines (`space`) and press `c`: a comment on those lines, as on GitHub. Each
 comment has an id (`c3`), an author and a state (open, resolved).
 
 - `ctrl+enter` sends the open comments as 1 message to the lead: `id [severity] file:line by author: text`.
