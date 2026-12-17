@@ -137,7 +137,7 @@ edit is saved at once.
 - a wait: the card says `⏸`, the flow box's row `⏸ … answer below`. The wait is a question in
   the picker under the stream, after the agents' questions. It never takes the keys: write in
   the prompt,
-  `ctrl+enter` sends a message (the wait stays); `tab` then `1`-`9` / `↑↓` `enter` answers, the
+  `ctrl+enter` sends a message (the wait stays); `shift+tab` then `1`-`9` / `↑↓` `enter` answers, the
   prompt's text goes to the agent as your note.
   - a gate: approve, or an outcome (`changes · back to plan`; it needs your note).
   - a loop at its max: 1 more round, or move on.

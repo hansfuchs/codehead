@@ -27,10 +27,10 @@ Rules on every screen:
 | Key | Action |
 | --- | --- |
 | `alt+t` | hides the threads sidebar for the session; again: shows it with the keys, the cursor on this thread. `esc` there: the keys go back where they were (the editor, the prompt, the view), the sidebar stays. `↑↓` a thread, `enter` opens it, `ctrl+f` filters. A start screen narrower than 109 columns shows the threads in place of its content, until `esc`. A thread with 0 room for the sidebar says so and moves nothing |
-| `alt+m` | the quick commands: each with its letter (`n` new thread, `h` home, `,` settings, `u` notifications, `b` hide / show the sidebar; in a thread: `e` IDE, `i` interrupt, `y` yazi, `a` agents box), then the keys of the part of the screen that has the keys now. `↑↓` `enter` or a letter runs, `esc` / `alt+m` closes |
+| `alt+m` | the quick commands: each with its letter (`n` new thread, `h` home, `,` settings, `u` notifications, `b` hide / show the sidebar; in a thread: `e` IDE, `i` interrupt, `y` yazi, `w` sandbox access, `a` agents box), then the keys of the part of the screen that has the keys now. `↑↓` `enter` or a letter runs, `esc` / `alt+m` closes |
 | `alt+1` / `F1` | the code tab, the keys in its editor. In the editor: the keys to the prompt (start screen: the tabs row) |
-| `ctrl+n` (setting `[keys] notifications`) | notifications, from everywhere (or a click on the counts in the header): questions, blocked agents, flow gates, errors, usage limits, PR conflicts / failed checks / comments, `@owner` mentions, context ≥ 90 %, threads done, `system` (a missing tool: `enter` copies the command that fixes it) (`↑↓` move, `enter` jump to the event, `x` mark seen, `esc` close). The header shows the counts; a note goes once its event was on screen for 1 s |
-| `tab` / `shift+tab` | the next / previous region: the focus key. Start screen: the tabs row ↔ the tab's content (settings: its sub-tabs too; the merge tab: the list → the open PR → its prompt). Thread view: the prompt → the view → the source control panel → the repo tabs → an open question → the agents box. The menu: its tab bar → tab groups → list. A dropdown of the prompt and shell mode keep `tab` (it completes). `↑` `↓` walk the fields |
+| `ctrl+n` (setting `[keys] notifications`) | notifications, from everywhere but the editor (there: `alt+m` → `u`; or a click on the counts in the header): questions, blocked agents, flow gates, errors, usage limits, PR conflicts / failed checks / comments, `@owner` mentions, context ≥ 90 %, threads done, `system` (a missing tool: `enter` copies the command that fixes it) (`↑↓` move, `enter` jump to the event, `x` mark seen, `esc` close). The header shows the counts; a note goes once its event was on screen for 1 s |
+| `tab` / `shift+tab` | the next / previous region: the focus key. Start screen: the tabs row ↔ the tab's content (settings: its sub-tabs too; the merge tab: the list → the open PR → its prompt). Thread view, as they lie on screen: the threads in the sidebar → the agents box → the view (changes: the source control panel → the repo tabs → the review) → an open question → the prompt → the threads again. The menu: its tab bar → tab groups → list. A dropdown of the prompt and shell mode keep `tab` (it completes). `↑` `↓` walk the fields |
 | `ctrl+.` | the context menu: the actions of the thing in focus (a line, a comment, a file, a commit, a PR stop, an agent, a card, the prompt), each with its letter (the letter runs the row; the actions with 0 key of their own live only here); beside / above / below the thing, never over it (the panel's: right of the panel). `↑↓` `enter`, `1`-`9`, a row's key; an outward row: `enter enter`. `shift+F10` and the menu key: the same, in any terminal (`ctrl+.` needs the kitty keyboard protocol) |
 | `F1`-`F4`, `alt+1`-`alt+4` | start screen: the tabs code, new, merge, settings (macOS: Option as Meta) |
 | `ctrl+←` `ctrl+→`, `alt+←` `alt+→` | word jumps in a text field |
@@ -95,7 +95,7 @@ With 1 [space](/docs/concepts/spaces/) or more:
 | `↑` `↓`, `enter`, `d d` | settings › spaces rail: a space, open it, delete it (refused while threads use it) |
 | `↑` `↓` | a space's page: the rows; each row's hint bar names its keys |
 | `enter` | a space's page: edit the row (an input), add a folder, `+ Claude Code` / `+ Codex`: sign in; the form: `save`, `cancel` |
-| `←` `→`, `enter` | the row color: the next color |
+| `←` `→`, `enter` | the row color: the previous / next color (`enter`: the next) |
 | `d d` | a folder or a subscription: out of the space (the account stays signed in) |
 | `r` | a subscription: renew its sign-in |
 | `esc` | a space's page: back to the rail; the form: cancel (its sign-ins dropped, 0 file) |
@@ -116,7 +116,7 @@ With 1 [space](/docs/concepts/spaces/) or more:
 | `#` | a dropdown of your [shortcuts](/docs/dx/shortcuts/), a 2nd box with the text: `↑` `↓` preview it in place, `tab` / `enter` take the text; a `#name` left in the prompt expands on send |
 | `>sub <task>` | a [sub-thread](/docs/concepts/threads/#sub-threads) does the task (0 history, same checkout); the thread waits for its result. Sub-threads row: a click opens the box, `d d` stops one |
 | `1`-`9`, `space` | a question: pick (several: toggle); letters: the **Other** answer |
-| a new question | takes the keys only on an empty prompt after 1 s of 0 keys; else it waits for `tab` (the next region: the question; 0 typed key answers it by surprise). `tab` with an `@` / `#` / path dropdown open: completes there |
+| a new question | takes the keys only on an empty prompt after 1 s of 0 keys; else it waits for `shift+tab` (the region above the prompt; 0 typed key answers it by surprise). `tab` with an `@` / `#` / path dropdown open: completes there |
 | `←` `→` | a question with several parts: previous / next part |
 | `esc` | back to live, else interrupt the running turns (after 0.5 s: a 2nd `esc` in time means back) |
 | `esc esc` | back to the start screen |
@@ -133,7 +133,7 @@ With 1 [space](/docs/concepts/spaces/) or more:
 | `ctrl+f` | the search bar above the prompt: the chat's messages, notes, shell, tool calls; `enter` / `↑` the next older match, `shift+enter` the next newer one (both wrap), `↓` the agents (`←→` or a click: only its messages), `esc` closes. Another view: its filter |
 | `tab` → the agents box, a click on an agent | the agents box (above the prompt, or the sidebar) has the keys: `←` `→` an agent, its menu right above its name (a click on a row runs it, a click on the agent again or out of the menu closes it): `flow` (that agent's flow box), `remove` (`d d`, or `enter` twice), `replace with` (an agent off the thread takes over, its flow too); `1`-`3` pick a row, `esc` / `tab` back to the prompt |
 | agents box → flow, `> flow` | an agent's flow box: the steps (`s` skip, `j` jump, `c` change, `e` edit, `d d` remove); 0 flow: the flows to pick. `> flow`: the agent a message goes to |
-| a flow wait | a gate (approve or an outcome), a loop at its max (1 more round, move on): a question in the picker under the stream, after the agents' questions. It never takes the keys: write in the prompt, `ctrl+enter` sends it as a message (the wait stays); `tab` then `1`-`9` / `↑↓` `enter` answers, the prompt's text goes along as your note. An outcome back to a step needs that note; `reply` sends the prompt's text, the wait stays |
+| a flow wait | a gate (approve or an outcome), a loop at its max (1 more round, move on): a question in the picker under the stream, after the agents' questions. It never takes the keys: write in the prompt, `ctrl+enter` sends it as a message (the wait stays); `shift+tab` then `1`-`9` / `↑↓` `enter` answers, the prompt's text goes along as your note. An outcome back to a step needs that note; `reply` sends the prompt's text, the wait stays |
 | menu → yazi, files view `ctrl+.` → yazi | yazi (full screen) on the worktree; a picked file goes into the prompt as its path |
 | `d d` | subagents / monitors box: stop the subagent / end the watch; another key closes the box and acts as usual |
 
@@ -154,7 +154,7 @@ box folds; if its diff changes later, it shows `updated`. The summary row and th
 by file name and diff content, best hit first) stay on top; a box's head (and its why) stays
 under them until the box scrolls past.
 
-The source control panel on the left (`tab` / `←` from the review gives it the keys): the commit message on top,
+The source control panel on the left (`←` from the review, or `shift+tab`, gives it the keys): the commit message on top,
 then staged, changes (the uncommitted files, by level, `U` `A` `M` `D` `R` per file), comments
 (open by severity, resolved), the stash and the commits.
 Labels out of view stick to the top / bottom edge; a click on one scrolls to it. Under 160 columns:
@@ -181,7 +181,7 @@ The commits section at the bottom of the panel: "all changes" (a branch: its cha
 step), then the branch's commits, unpushed first (`●`, not on
 the branch of the same name: `@{u}` when it has that name, else `origin/<branch>`), then pushed (`○`), newest first, the 50 newest at
 most. `enter` / click on a commit: its files in the review (`◆`), read only: moving, folding, the
-filter, `w`; 0 IDE (the worktree file may differ), comment, reviewed mark or git step; `esc` brings the uncommitted changes back (a clean checkout: all changes stay open).
+`ctrl+.` → `w`; 0 IDE (the worktree file may differ), comment, reviewed mark or git step; `esc` brings the uncommitted changes back (a clean checkout: all changes stay open).
 The shown commit lists its files under it in the panel (`A` `M` `D` `R`; the review's file in
 accent): `enter` / click / `→` on one puts the review on its box, the keys go there; the
 files hide again when the commit is no longer shown (`esc` in the review, another commit, `←` on
@@ -224,7 +224,7 @@ The old HEAD stays at `refs/codehead/uncommit/<thread>` (with a reflog: older un
 | `ctrl+.` → `V` | the reviewer (setting `review`) reads the diff: findings show under their line (`⚠ severity · title`) |
 | `B`, `ctrl+.` → `B` | the benches base vs branch now, in the background: the ones the change makes due, else every bench of `.codehead/bench.toml` |
 | `c` | on a finding: into the comment batch (`ctrl+enter` sends it) |
-| `tab` / `shift+tab` | the next / previous region (the panel, the repo tabs, …, the prompt) |
+| `tab` / `shift+tab` | the next / previous region (the panel, the repo tabs, the review, an open question, the prompt) |
 | `ctrl+.` | the actions of the row under the cursor (above / below it) |
 
 In the panel:
@@ -241,7 +241,7 @@ In the panel:
 | `ctrl+.` | right of the panel: the actions of the row under the cursor (uncommit, clear the stash, …), then under **ship** the ship steps |
 | `s` | stage the picked files (staged section: unstage) |
 | `z` | stash the picked files (whole) |
-| `enter` | on a label: fold / open; on a comment: jump to it, its whole thread open; on a file: jump to it; on a commit: its files in the review (read only, `esc`: back). The keys go to the review |
+| `enter` | on a label: fold / open. The keys go to the review: on a comment: jump to it, its whole thread open; on a file: jump to it; on a commit: its files in the review (read only, `esc`: back) |
 | `d d` | delete the comment / remove the stash entry |
 | `enter` (stash entry) | restore the stash entry (its agent) |
 | `e` | the file / the comment's line in the IDE |

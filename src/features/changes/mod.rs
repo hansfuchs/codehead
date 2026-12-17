@@ -320,7 +320,7 @@ fn read_only_key(key: KeyEvent) -> bool {
         | KeyCode::Esc => true,
         KeyCode::Enter => plain,
         // 0 o / e: the worktree's file may differ from the commit's (other lines, deleted)
-        KeyCode::Char(character) => matches!(character, 'j' | 'k' | 'n' | 'N' | 'g' | 'G' | 'w' | 'f' | '/' | 'r'),
+        KeyCode::Char(character) => matches!(character, 'j' | 'k' | 'g' | 'G' | 'r'),
         _ => false,
     }
 }

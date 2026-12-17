@@ -130,15 +130,16 @@ inputs:  all text fields (title, prompt, agent form, filters, thread prompt): ct
          Markdown lists (`- `, `* `, `1. `, 2 spaces per layer): enter starts the next item at the same
          layer; enter / backspace on an empty item: 1 layer out (1st layer: the marker goes), space: 1 layer in.
 start:   the new tab: the prompt first (its 1st line: the thread title, unless the title field has one),
-         then title, repo, where, opts, agents (ctrl+. on a card: its flow), notes. type, ctrl+enter. notes: ↓ to the notes field, enter.
+         then title, repo, space, branch, options, issue, access, devices, agents (ctrl+. on a card: its flow), notes. type, ctrl+enter. notes: ↓ to the notes field, enter.
 threads: worktrees, then recent Claude Code sessions. enter on a session:
          new thread in its dir, its last response as context.
 thread view: the thread's agents on top (sprite, model, working / idle / waits on you; ★ the lead),
          the stream (every message, tool run and open question, from the thread's event log), the
          prompt below, the cost box beside it (screens ≥ 100 columns).
-         tab / shift+tab: the next / previous region: the prompt, the view (changes, merge, files), the
-         source control panel, the repo tabs, an open question, the agents box (←→ an agent, its menu
-         above it: flow, remove: 2 enters, replace with: an agent off the thread takes over, flow too).
+         tab / shift+tab: the next / previous region: the threads, the agents box (←→ an agent, its menu
+         above it: flow, remove: 2 enters, replace with: an agent off the thread takes over, flow too),
+         the view (changes: the source control panel, the repo tabs, the review; merge; files), an open
+         question, the prompt.
          ctrl+.: the context menu of the region (shift+F10, the menu key: any terminal).
          below the prompt: who gets the message, where the thread works (repo ⎇ branch, (worktree);
          1 per checkout, read again every 3 s).
@@ -146,8 +147,8 @@ thread view: the thread's agents on top (sprite, model, working / idle / waits o
          joins it). agents message each other with the `send` tool of codehead's MCP server.
          wheel, pgup / pgdn, shift+↑↓: scroll · esc: back to live, else interrupt (after 0.5 s) · esc esc: back.
          send: ctrl+enter (⌘enter, alt+enter); ctrl+s never sends. a question: ↑↓ space enter 1-9,
-         letters: Other, tab: the next region (question → agents → prompt). a new question takes the keys only on an empty prompt
-         after 1 s of 0 keys; else it waits for tab (0 typed key answers it by surprise).
+         letters: Other, tab: the prompt (shift+tab: back to the question). a new question takes the keys only on an empty prompt
+         after 1 s of 0 keys; else it waits for shift+tab (0 typed key answers it by surprise).
          click a link: open it; ctrl+click: any URL on screen. ctrl+c: copies the prompt's selection,
          else 2× within 1 s closes codehead.
          #: shortcuts (settings → shortcuts): #name stands for its text; tab / enter puts the text in,

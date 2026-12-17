@@ -5,7 +5,7 @@ description: The agents, the stream, your prompt and the cost, in 1 terminal.
 
 From 160 columns (and in a git checkout), a thread opens side by side: the changes view left at
 full height, the agents, the stream and the prompt right. The prompt has the keys; `esc` with 0
-agents at work gives them to the changes, `tab` walks the regions (prompt, changes, panel, …). Narrower, the thread shows the
+agents at work gives them to the changes, `tab` walks the regions (threads, agents, changes, prompt). Narrower, the thread shows the
 chat alone: a window that shrinks when your editor opens next to it falls back to the chat by
 itself, and widens back. Once you pick a view (`F1`-`F5`, `alt+1`-`alt+5`), it stays.
 With a terminal editor installed, a thread opens on the **code** tab; `alt+2` shows the chat.
@@ -17,10 +17,10 @@ With a terminal editor installed, a thread opens on the **code** tab; `alt+2` sh
 The thread view has these parts:
 
 - **Threads** (the sidebar, on wide screens): a row per open thread (1 empty row between 2 threads): title, a wave while
-  agents work, `●` unread; the row of the thread in view is on the accent. `shift+tab` from the prompt (or `tab`
-  around the regions, or a click) gives the list the keys: `↑` `↓` move, `enter` or a click switches, `space`
-  (empty filter) selects several threads, `ctrl+.` runs an action on them (archive, mark shipped, …), `esc` clears
-  the selection. `tab` or `esc` gives the keys back to the prompt.
+  agents work, `●` unread; the row of the thread in view is on the accent. `tab` from the prompt
+  (or a click) gives the list the keys: `↑` `↓` move, `enter` or a click switches, `space` (empty filter)
+  selects several threads, `ctrl+.` runs an action on them (archive, mark shipped, …), `esc` clears
+  the selection, then gives the keys back.
 - **Stream**: every message, tool run and question of the thread. Agent text streams in as
   the harness writes it (Claude Code's partial messages, ACP chunks). It renders
   Markdown (tables too) with syntax colors in code blocks. Links open on a click. Scrolled

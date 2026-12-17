@@ -19,7 +19,7 @@ money, important business logic), **high**, **medium**, **low**. It groups the f
 thing, with a title and a why per group. Inside a level, the review order: schema / API, logic,
 config, UI, docs, tests, generated (folded to 1 line). Without the classifier: path rules.
 
-Side by side from 170 columns, unified below (`w` switches).
+Side by side from 170 columns, unified below (`ctrl+.` → `w` switches).
 
 ## Read marks
 
@@ -37,7 +37,7 @@ comment has an id (`c3`), an author and a state (open, resolved).
 - Agents resolve the comments they addressed, with a note (MCP tool `review`, op resolve). A
   reviewer re-opens a comment whose fix does not hold.
 - `v` resolves the comment under the cursor; `d d` deletes it.
-- The panel (`tab` from the review) lists the comments, open by severity, then resolved.
+- The panel (`←` from the review) lists the comments, open by severity, then resolved.
 
 ## The reviewer
 
