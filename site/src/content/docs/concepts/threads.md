@@ -132,7 +132,7 @@ fix/x · copies .env, .env.local · runs .codehead/setup · 10 ports`.
 
 Scripts get `CODEHEAD_ROOT` (main checkout), `CODEHEAD_WORKTREE`, `CODEHEAD_THREAD`,
 `CODEHEAD_BRANCH`, `CODEHEAD_PORT`. A script written for Conductor runs as it is: it also gets
-`CONDUCTOR_ROOT_PATH`, `CONDUCTOR_WORKSPACE_PATH`, `CONDUCTOR_WORKSPACE_NAME` (the branch) and
+`CONDUCTOR_ROOT_PATH`, `CONDUCTOR_WORKSPACE_PATH`, `CONDUCTOR_WORKSPACE_NAME` (the folder's name) and
 `CONDUCTOR_PORT`. See [coming from Conductor](/docs/guides/from-conductor/).
 
 ```sh
@@ -175,8 +175,8 @@ Sub-threads stay out.
 - Filter: `chain:<id>` (any id of the chain).
 - Agents: `thread_read` reads the chain's logs by default.
 
-When an agent's context passes 40 % of its window, the thread view suggests a handoff once (a
-toast): a fresh thread with a short document costs less per turn than a long history.
+When an agent's flow ends, the thread view suggests a handoff once (a toast): the next phase starts
+fresh, with a short document in place of the history.
 
 ## Token report
 

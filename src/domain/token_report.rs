@@ -273,7 +273,7 @@ pub(crate) fn of_thread(id: &str) -> Result<String, String> {
         .iter()
         .map(|name| (name.clone(), prefix_today(&thread, name)))
         .collect();
-    let events = crate::engine::store::events(id);
+    let events = crate::engine::store::events(&thread.id);
     let mut text = render(&report(&thread, &events));
 
     text.push('\n');

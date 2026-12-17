@@ -149,3 +149,16 @@ fn the_largest_tool_outputs_come_first_with_their_tool() {
     assert_eq!(text, "largest tool outputs (tokens): Read 10.0k · Bash 1.0k\n");
     assert_eq!(largest_outputs(&[], 2), "");
 }
+
+#[test]
+fn a_short_id_reports_the_same_rows_as_the_full_one() {
+    let thread = Thread::new("t", "do it", std::path::Path::new("/tmp"), vec!["ada".into()]);
+
+    thread.save().unwrap();
+    crate::engine::store::append(&thread.id, &event(Some("ada"), turn_end(500))).unwrap();
+
+    let full = of_thread(&thread.id).unwrap();
+
+    assert!(full.contains("ada"));
+    assert_eq!(of_thread(&thread.id[..thread.id.len() - 1]).unwrap(), full);
+}

@@ -6,7 +6,6 @@ interface Props {
   description: string;
   /** schema.org data of the page, as JSON-LD. */
   jsonld?: object;
-  /** A page that search engines must not list (draft copy). */
 }
 const { title, description, jsonld } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);

@@ -357,6 +357,10 @@ pub(crate) fn load_in(dir: &Path, id: &str) -> Option<Thread> {
 
 /// Thread ID (full id, or a unique prefix).
 pub(crate) fn load(id: &str) -> Option<Thread> {
+    if id.is_empty() {
+        return None;
+    }
+
     let exact = thread_dir(id).join("thread.json");
 
     let path = if exact.is_file() {

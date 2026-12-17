@@ -97,12 +97,11 @@ fn scripts_in_order_and_their_env() {
     assert!(!ok, "exit 3: failed");
     assert_eq!(
         out.trim(),
-        format!("port=40010 root=/r name=b path={}", repo_dir.display())
-    );
-    assert!(
-        env(Path::new("/r"), Path::new("/w/lisbon"), "t1", "", None)
-            .contains(&("CONDUCTOR_WORKSPACE_NAME".into(), "lisbon".into())),
-        "0 branch: the folder's name"
+        format!(
+            "port=40010 root=/r name={} path={}",
+            repo_dir.file_name().unwrap().display(),
+            repo_dir.display()
+        )
     );
 
     let _ = std::fs::remove_dir_all(repo_dir);

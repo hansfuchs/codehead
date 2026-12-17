@@ -74,7 +74,7 @@ folder, and a 2nd thread can run next to it.
 </figure>
 
 - You see an editor instead? A terminal editor is installed, so the thread opens on its code
-  tab. `F2` shows the chat.
+  tab. `alt+2` shows the chat.
 - Send more at any time with `ctrl+enter`. An agent with a question waits for your answer below
   the chat.
 - `esc esc` goes back to the start screen and the thread keeps running. Open it again from the

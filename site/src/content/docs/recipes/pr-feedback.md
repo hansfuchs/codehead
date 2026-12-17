@@ -11,11 +11,13 @@ description: Open review comments and red checks, worked off by an agent, merged
 
 1. On the start screen, open the merge tab (`F3`). Set the line `scope` to **mine** and open the pull
    request with `enter`.
-2. Press `i` and write in the prompt under it. `ctrl+enter` starts a thread: the agent gets the URL, the
-   state, the failed checks with their links and the open review threads.
-3. Let it work. It fixes a comment or answers it, commits, pushes and waits for the new checks.
-4. Back in the merge view, read its answers and reply yourself where a decision is yours.
-5. `enter` twice on **merge** once the box says *ready to merge*.
+2. `tab` moves to the prompt under it. Write the task, then `ctrl+enter`: the new tab opens with your
+   text, the URL, the state, the failed checks with their links and the open review threads.
+3. On the **branch** row, pick the pull request's branch. Pick an agent, then `ctrl+enter` starts the
+   thread.
+4. Let it work. It fixes a comment or answers it, commits, pushes and waits for the new checks.
+5. Back in the merge view, read its answers and reply yourself where a decision is yours.
+6. `enter` twice on **merge** once the box says *ready to merge*.
 
 ## The prompt
 

@@ -54,8 +54,9 @@ From 130 columns the list is a sidebar of 60 columns, left of the open pull requ
 `enter` on a row) gives the keys to the pull request, `shift+tab` or `esc` gives them back to
 the list. In a narrower terminal you see the list or the pull request.
 
-The prompt under the pull request starts a new thread: the agent gets the URL, the state, the
-failed checks with their links and the open review threads.
+The prompt under the pull request writes a new thread's task: `ctrl+enter` opens the new tab with
+your text, the URL, the state, the failed checks with their links and the open review threads.
+Pick the branch and the agents there, then send.
 
 ## The pull requests of a thread
 

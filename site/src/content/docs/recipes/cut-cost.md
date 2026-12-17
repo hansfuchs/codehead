@@ -3,8 +3,11 @@ title: Cut the cost of a long thread
 description: See where the tokens go, then continue with a short document in place of the history.
 ---
 
-> **Use when** an agent's context is above 40 % and the work is not done. Every model call sends
-> the history again.
+> **Use when** a phase of a long thread is done and the next one needs little of its history. Every
+> model call sends the history again.
+
+In the middle of a task, stay: the prompt cache makes a long history cheap, and `>compact` shortens
+it.
 
 **You need:** 1 running thread.
 
@@ -44,8 +47,8 @@ A side question in its own sub-thread:
 Compare the 2 reports: the rows **tool output** and **model text** of the new thread start near 0.
 
 ```sh
-codehead --cost <old thread>
-codehead --cost <new thread>
+codehead --tokens <old thread>
+codehead --tokens <new thread>
 ```
 
 ## Variations

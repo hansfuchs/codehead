@@ -6,7 +6,7 @@ description: A benchmark in the repository decides if the change is faster.
 > **Use when** the goal is speed, memory or size.
 
 **You need:** 1 agent and [hyperfine](https://github.com/sharkdp/hyperfine) (`codehead tools
-install`).
+install`), 1.19 or newer for `memory`.
 
 ## Steps
 

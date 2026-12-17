@@ -16,7 +16,7 @@ check on your screen at the end.
 | [Fan out a refactor into small pull requests](/docs/recipes/fan-out/) | a change is too big for 1 review | 1 agent, `gh` |
 | [Audit a repo you inherited](/docs/recipes/audit/) | you take over code you did not write | 1 agent |
 | [Prove a speedup with numbers](/docs/recipes/prove-a-speedup/) | the goal is speed, memory or size | 1 agent, hyperfine |
-| [Cut the cost of a long thread](/docs/recipes/cut-cost/) | a context is above 40 % | 1 running thread |
+| [Cut the cost of a long thread](/docs/recipes/cut-cost/) | a phase of a long thread is done | 1 running thread |
 | [Keep working when a plan limit hits](/docs/recipes/plan-limit/) | a subscription hits its limit | 2 agents |
 | [Share flows and checks with your team](/docs/recipes/share-with-team/) | several people run agents on 1 repository | a flow |
 | [Script a thread from the shell](/docs/recipes/script-a-thread/) | a script knows that an agent has work | 1 existing thread |

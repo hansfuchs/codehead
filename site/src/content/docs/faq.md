@@ -19,7 +19,8 @@ macOS the test suite runs in CI. There is no Windows build, and WSL has not been
 
 Claude Code is the harness codehead is built with every day. The other harnesses in the
 [list](/docs/requirements/#a-harness) are wired (Codex over `codex app-server`, the rest over the
-Agent Client Protocol) and have not been tested end to end yet (state of 2026-11-28).
+Agent Client Protocol) and have not been tested end to end yet. What each one
+supports: [the table](/docs/concepts/agents/#what-each-harness-supports).
 
 ### Do I need a git repository?
 

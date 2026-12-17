@@ -77,6 +77,7 @@ fn events_round_trip_and_tail_reads_only_new_lines() {
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].kind, Kind::TurnStart);
     assert_eq!(load(&thread.id[..14]).unwrap().agents, vec!["ada".to_string()]);
+    assert!(load("").is_none(), "an empty id is never the only thread");
 
     // 8 writers at once (host, views, CLI): the lock keeps each update
     let writers: Vec<_> = (0..8)

@@ -43,7 +43,7 @@ agent's style, voice and instructions go in front of its 1st message.
 | Cost in $ | yes | with your `[prices]` | if it reports it, else with your `[prices]` |
 | Several accounts | yes | yes | Hermes, OpenClaw |
 
-State of 2026-11-28. The commands and install lines per harness:
+The commands and install lines per harness:
 [requirements](/docs/requirements/#a-harness). `[prices]`:
 [configuration](/docs/reference/configuration/).
 

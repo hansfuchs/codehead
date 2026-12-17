@@ -173,7 +173,8 @@ fn sub() {
             // codehead ctl <thread> '<json command>': 1 command to the thread's host
             let command: serde_json::Value =
                 serde_json::from_str(&arg(2)).unwrap_or_else(|error| fail(&format!("ctl: {error}"), 2));
-            let thread = engine::store::load(&arg(1)).unwrap_or_else(|| fail(&format!("ctl: no thread {}", arg(1)), 1));
+            let thread = engine::store::load(&arg(1))
+                .unwrap_or_else(|| fail(&format!("ctl: 0 threads, or more than 1, start with \"{}\"", arg(1)), 1));
 
             match engine::client::call(&thread.id, &command) {
                 Ok(reply) => println!("{reply}"),

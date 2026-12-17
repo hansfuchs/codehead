@@ -8,7 +8,7 @@ full height, the agents, the stream and the prompt right. The prompt has the key
 agents at work gives them to the changes, `tab` walks the regions (prompt, changes, panel, …). Narrower, the thread shows the
 chat alone: a window that shrinks when your editor opens next to it falls back to the chat by
 itself, and widens back. Once you pick a view (`F1`-`F5`, `alt+1`-`alt+5`), it stays.
-With a terminal editor installed, a thread opens on the **code** tab; `F2` shows the chat.
+With a terminal editor installed, a thread opens on the **code** tab; `alt+2` shows the chat.
 
 <figure class="shot">
 <a href="/shots/docs-ask.webp"><img src="/shots/docs-ask.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="A thread where the agent DMON asks which partition key to use, with 4 options to pick from below the chat"></a>

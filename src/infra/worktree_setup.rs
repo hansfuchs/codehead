@@ -193,12 +193,8 @@ fn recipe_now(repo: &Path) -> String {
 
 /// The env of a script for thread ID: main checkout ROOT, worktree WT, BRANCH, PORT.
 pub(crate) fn env(root: &Path, checkout: &Path, id: &str, branch: &str, port: Option<u16>) -> Vec<(String, String)> {
-    // Conductor's workspace name; a detached checkout has 0 branch
-    let workspace = if branch.is_empty() {
-        checkout.file_name().unwrap_or_default().to_string_lossy().into_owned()
-    } else {
-        branch.to_string()
-    };
+    // Conductor's workspace name: scripts name databases and folders with it, a branch has a `/`
+    let workspace = checkout.file_name().unwrap_or_default().to_string_lossy().into_owned();
 
     let mut env = vec![
         ("CODEHEAD_ROOT".to_string(), root.display().to_string()),

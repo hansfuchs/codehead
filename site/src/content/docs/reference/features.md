@@ -3,8 +3,8 @@ title: Features by key
 description: What the keys do, by area. A short tour; the key reference has every key.
 ---
 
-Checked against the [key reference](/docs/reference/keys/) on 2026-11-28. `ctrl+.` opens the
-actions of the thing in focus, each with its letter.
+Every key: [key reference](/docs/reference/keys/). `ctrl+.` opens the actions of the thing in
+focus, each with its letter.
 
 ## Prompt
 
