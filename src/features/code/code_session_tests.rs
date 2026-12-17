@@ -13,16 +13,21 @@ fn shell(script: &str) -> Editor {
     }
 }
 
+fn first_row(session: &Session) -> String {
+    let area = Rect::new(0, 0, 20, 4);
+    let mut buf = Buffer::empty(area);
+
+    session.draw(&mut buf, area);
+
+    (0..20).map(|x| buf[(x, 0)].symbol()).collect()
+}
+
 /// The session's screen row 0 once it holds WANT (10 s at most: a loaded test machine).
 fn wait_for(session: &Session, want: &str) -> String {
     let started = Instant::now();
 
     loop {
-        let area = Rect::new(0, 0, 20, 4);
-        let mut buf = Buffer::empty(area);
-
-        session.draw(&mut buf, area);
-        let row: String = (0..20).map(|x| buf[(x, 0)].symbol()).collect();
+        let row = first_row(session);
         if row.contains(want) || started.elapsed() > Duration::from_secs(10) {
             return row;
         }
@@ -52,6 +57,28 @@ fn a_key_reaches_the_program_and_its_output_the_grid() {
 
     assert!(row.contains("ready got:hi"), "{row:?}");
     assert!(session.touched);
+}
+
+/// ctrl+z in Helix: it stops itself, with 0 shell around it to bring it back.
+#[test]
+fn a_program_that_stops_itself_goes_on() {
+    let session = Session::start(
+        Path::new("/"),
+        shell("printf ready; kill -STOP $$; printf ' back'; sleep 1"),
+        20,
+        4,
+    )
+    .expect("a pty");
+
+    wait_for(&session, "ready");
+    let started = Instant::now();
+
+    while !first_row(&session).contains("back") && started.elapsed() < Duration::from_secs(10) {
+        session.unstop();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+
+    assert!(first_row(&session).contains("ready back"));
 }
 
 #[test]

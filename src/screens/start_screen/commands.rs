@@ -290,7 +290,7 @@ fn commands_code(in_editor: bool) -> (Vec<Cmd>, Vec<(&'static str, &'static str)
             Cmd::new("menu", "quit codehead", Act::Quit),
         ],
         vec![
-            ("every key", "the editor's (settings › code_editor: flow, nvim, hx)"),
+            ("every key", "the editor's (settings › code_editor: hx, nvim)"),
             ("alt+2-4", "switch tab"),
             ("enter", "0 editor runs: start it"),
         ],

@@ -172,7 +172,7 @@ pub(super) const JUDGED: [&str; 4] = ["checks.toml", "bench.toml", "flows", "ste
 /// plugins and MCP servers there, direnv on `cd`, editor tasks. The owner's setup, so the agent
 /// writes them: `later_guard` names each 1 that came or changed at the turn's end, the Changes
 /// view ranks them critical (`changes::rank::RUNS_LATER`).
-const RUNS_LATER: [&str; 16] = [
+const RUNS_LATER: [&str; 17] = [
     ".claude",
     ".mcp.json",
     ".envrc",
@@ -189,6 +189,7 @@ const RUNS_LATER: [&str; 16] = [
     ".omp",
     ".devin",
     ".grok",
+    ".helix",
 ];
 
 /// `RUNS_LATER` in DIR. In HOME a harness's state dir is 1 of them (`.claude`, `.codex`): a

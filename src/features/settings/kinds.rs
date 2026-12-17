@@ -305,10 +305,9 @@ fn editors() -> Vec<Opt> {
 
 fn code_editors() -> Vec<Opt> {
     [
-        ("auto", "flow, else nvim, else hx"),
-        ("flow", "Flow Control"),
+        ("auto", "hx, else nvim"),
+        ("hx", "Helix"),
         ("nvim", "Neovim"),
-        ("hx", "Helix (untested)"),
         ("off", "the code tab is the chat"),
     ]
     .iter()

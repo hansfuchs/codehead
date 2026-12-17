@@ -47,8 +47,8 @@ pub(crate) struct File {
     pub endpoints: Option<String>,
     /// The IDE: `auto` (default), a command name (code, cursor, zed, idea …) or a path.
     pub editor: Option<String>,
-    /// The editor of the code tab (`features::code`): `auto` (default: flow, then nvim, then hx),
-    /// `off`, `flow`, `nvim`, `hx` or a command line.
+    /// The editor of the code tab (`features::code`): `auto` (default: hx, then nvim),
+    /// `off`, `hx`, `nvim` or a command line.
     pub code_editor: Option<String>,
     /// Dev server ports: `auto` (default: portless when on PATH), `portless`, `block`.
     pub ports: Option<String>,

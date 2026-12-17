@@ -93,6 +93,7 @@ fn the_1st_turn_end_after_an_edit_nudges_to_the_review_once_per_install() {
     hint_review(&mut view, &at(turn_end.clone()));
 
     assert!(view.toast.is_none());
+    assert_eq!(view.panes.code.edits_ended, 0);
 
     hint_review(&mut view, &at(edit.clone()));
     hint_review(&mut view, &at(turn_end.clone()));
@@ -100,6 +101,7 @@ fn the_1st_turn_end_after_an_edit_nudges_to_the_review_once_per_install() {
     let toast = view.toast.take().map_or_else(String::new, |(text, _)| text);
 
     assert!(toast.starts_with("F3: review the diff"), "{toast}");
+    assert_eq!(view.panes.code.edits_ended, now, "the code tab's reload note");
 
     hint_review(&mut view, &at(edit));
     hint_review(&mut view, &at(turn_end));

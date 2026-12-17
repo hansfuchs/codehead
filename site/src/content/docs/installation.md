@@ -14,7 +14,7 @@ The script picks the release build for your system from
 build provenance, when `gh` is logged in) and puts `codehead` into `~/.local/bin`. That binary is
 the only file it writes. No sudo. `CODEHEAD_INSTALL_DIR` sets another directory.
 
-Then it prints which optional tools it found (gh, gitleaks, osv-scanner, hyperfine, yazi,
+Then it prints which optional tools it found (gh, gitleaks, osv-scanner, hyperfine, helix, yazi,
 portless, rtk) and, for each missing one, what codehead does without it and where to get it.
 On Linux it also checks that `bwrap` can start.
 
@@ -30,7 +30,7 @@ The optional tools too:
 curl -fsSL https://codehead.sh/install | sh -s -- --with-extras
 ```
 
-`--with-extras` runs `codehead tools install`: portless (`npm -g`), yazi, gitleaks, osv-scanner
+`--with-extras` runs `codehead tools install`: portless (`npm -g`), helix, yazi, gitleaks, osv-scanner
 and hyperfine (brew, else `go install` or cargo), each command printed before it runs. It asks
 before each `rtk init`. These tools come unpinned: the newest version from brew, `npm -g`,
 `go install …@latest` or cargo at the time you run it.

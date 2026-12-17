@@ -116,6 +116,7 @@ fn files_that_run_later_are_critical() {
         ".github/workflows/ci.yml",
         "build.rs",
         "crates/x/build.rs",
+        ".helix/languages.toml",
     ] {
         assert!(super::runs_later(path), "{path}");
     }

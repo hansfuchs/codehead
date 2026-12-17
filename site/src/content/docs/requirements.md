@@ -68,7 +68,7 @@ waits for your yes.
 
 `codehead tools` prints which of these it found, and 1 install line per missing one. The
 install script installs none by default; `codehead setup` asks, and
-`codehead tools install` (the script's `--with-extras`) installs portless, yazi, gitleaks,
+`codehead tools install` (the script's `--with-extras`) installs portless, helix, yazi, gitleaks,
 osv-scanner and hyperfine: the ones that need 0 root ([installation](/docs/installation/#tools)).
 A missing tool shows as a `system` notification (`ctrl+n`).
 
@@ -79,6 +79,7 @@ A missing tool shows as a `system` notification (`ctrl+n`).
 - **portless** (Node 24+): dev server URLs per worktree. `npm install -g portless`. `portless trust`
   (its local CA in the OS trust store; may ask for your password) is your call: `codehead setup`
   asks, `codehead tools trust` runs it later. Without it, browsers warn on `https://*.localhost`.
+- **helix**: the editor of the code tab (Neovim works too). Missing: the tab stays empty.
 - **yazi**: the file browser (menu → yazi, files view `ctrl+.`).
 - **gitleaks**, **osv-scanner**: the ledger's secrets and deps checks. Missing: the check is skipped.
 - **hyperfine** (≥ 1.19): the benches, base vs branch. Missing: the bench is skipped.

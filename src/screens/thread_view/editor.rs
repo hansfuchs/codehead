@@ -83,7 +83,7 @@ impl View {
         }
 
         #[cfg(not(test))]
-        self.open_editor_in(dir, |key| crate::infra::editor::args_dir(key, dir), None, &tilde(dir));
+        self.open_editor_in(dir, |_| vec![dir.into()], None, &tilde(dir));
     }
 
     /// The IDE's repo picker above the repos line (the row below the prompt), at its left.

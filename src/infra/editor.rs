@@ -14,9 +14,6 @@ pub(crate) enum Kind {
     Zed,
     /// `IntelliJ` family: `--line N file`.
     JetBrains,
-    /// Flow Control (flow-control.dev): its own window (`--gui --project wt file:line`); a
-    /// running instance with the worktree as a project gets the file (`--connect`).
-    Flow,
     /// Anything else: `file:line`.
     Other,
     /// `terminal`: $VISUAL / $EDITOR full screen in codehead's terminal: `+line file`.
@@ -40,7 +37,6 @@ pub(crate) fn kind_of(bin: &Path) -> Kind {
             Kind::VsCode
         }
         "zed" | "zeditor" | "zed-preview" => Kind::Zed,
-        "flow" => Kind::Flow,
         "idea" | "webstorm" | "pycharm" | "goland" | "rustrover" | "clion" | "phpstorm" | "rider" | "rubymine"
         | "datagrip" => Kind::JetBrains,
         _ => Kind::Other,
@@ -149,12 +145,6 @@ pub(crate) fn args_at(kind: Kind, checkout: &Path, file: &str, line: u32) -> Vec
         Kind::Terminal => vec![format!("+{line}").into(), full.into()],
         // the worktree too: Zed takes the window that has it open, else a new one
         Kind::Zed => vec![checkout.into(), format!("{}:{line}", full.display()).into()],
-        Kind::Flow => vec![
-            "--gui".into(),
-            "--project".into(),
-            checkout.into(),
-            format!("{}:{line}", full.display()).into(),
-        ],
         Kind::Other => vec![format!("{}:{line}", full.display()).into()],
     }
 }
@@ -163,14 +153,6 @@ impl Kind {
     /// The editor runs full screen in codehead's terminal (codehead suspends meanwhile).
     pub(crate) fn in_terminal(self) -> bool {
         matches!(self, Kind::Terminal)
-    }
-}
-
-/// Arguments that open the worktree WT: the window that has it open, else a new one.
-pub(crate) fn args_dir(kind: Kind, worktree: &Path) -> Vec<OsString> {
-    match kind {
-        Kind::Flow => vec!["--gui".into(), "--project".into(), worktree.into()],
-        _ => vec![worktree.into()],
     }
 }
 

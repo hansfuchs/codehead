@@ -152,10 +152,14 @@ pub(crate) struct Session {
     sender: EventLoopSender,
     listener: Listener,
     reader: Option<JoinHandle<()>>,
+    /// The editor's process (`env` becomes it), the leader of its group.
+    pid: u32,
     /// A key, a click or a paste went in: the owner's state lives in it (never restarted).
     pub touched: bool,
     /// A button went down in the editor and is not up yet: its drag follows the mouse out.
     pub held: bool,
+    /// Files agents changed up to then (unix ms) are in it, or the owner was told to reload.
+    pub synced: u64,
     /// The focus the program heard last (focus in / out reports).
     focused: bool,
 }
@@ -192,6 +196,7 @@ impl Session {
             env,
         };
         let pty = tty::new(&options, window_size(columns, lines), 0).map_err(|error| format!("{program}: {error}"))?;
+        let pid = pty.child().id();
         let listener = Listener {
             sender: Arc::default(),
             size: Arc::new(FairMutex::new((columns, lines))),
@@ -228,8 +233,10 @@ impl Session {
             sender,
             listener,
             reader: Some(reader),
+            pid,
             touched: false,
             held: false,
+            synced: crate::engine::now_ms(),
             focused: false,
         })
     }
@@ -237,6 +244,18 @@ impl Session {
     /// The program ended (or its PTY broke).
     pub(crate) fn exited(&self) -> bool {
         self.listener.exited.load(Ordering::Relaxed)
+    }
+
+    /// An editor that stopped itself (ctrl+z: suspend) goes on: 0 shell here to bring it back.
+    pub(super) fn unstop(&self) {
+        crate::infra::spawn::continue_stopped(self.pid);
+    }
+
+    pub(super) fn keyboard(&self) -> super::typed::Keyboard {
+        super::typed::Keyboard {
+            term: self.term.clone(),
+            sender: self.sender.clone(),
+        }
     }
 
     fn mode(&self) -> TermMode {

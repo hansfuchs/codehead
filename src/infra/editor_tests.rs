@@ -22,7 +22,6 @@ fn args_per_editor_kind() {
         strings(args_at(Kind::JetBrains, worktree, "src/a.rs", 12)),
         ["--line", "12", "/w/src/a.rs"]
     );
-    assert_eq!(strings(args_dir(Kind::VsCode, worktree)), ["/w"]);
     assert_eq!(
         strings(args_at(Kind::Terminal, worktree, "src/a.rs", 12)),
         ["+12", "/w/src/a.rs"]
@@ -30,10 +29,5 @@ fn args_per_editor_kind() {
     assert_eq!(kind_of(Path::new("/usr/local/bin/cursor")), Kind::VsCode);
     assert_eq!(kind_of(Path::new("rustrover")), Kind::JetBrains);
     assert_eq!(kind_of(Path::new("hx")), Kind::Other);
-    assert_eq!(kind_of(Path::new("/usr/local/bin/flow")), Kind::Flow);
-    assert_eq!(
-        strings(args_at(Kind::Flow, worktree, "src/a.rs", 12)),
-        ["--gui", "--project", "/w", "/w/src/a.rs:12"]
-    );
-    assert!(!Kind::Flow.in_terminal() && Kind::Terminal.in_terminal());
+    assert!(!Kind::Other.in_terminal() && Kind::Terminal.in_terminal());
 }

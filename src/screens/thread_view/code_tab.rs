@@ -1,5 +1,7 @@
 use super::{Frame, KeyEvent, MouseEvent, MouseEventKind, Pane, Path, PathBuf, Rect, Region, View};
 use crate::features::code;
+use ratatui::layout::Margin;
+use ratatui::widgets::{Paragraph, Wrap};
 
 /// The editor for checkout DIR at a target (file, line): the setting's; tests: a fake.
 pub(super) type Resolve = fn(&Path, Option<(&Path, u32)>) -> Option<code::Editor>;
@@ -10,6 +12,10 @@ pub(super) struct CodeTab {
     pub(super) dir: PathBuf,
     /// Starts at the next draw: only there is its size known.
     pending: Option<code::Editor>,
+    /// Its editor waits for the owner's yes to the repo's config: the tab shows the question.
+    pub(super) blocked: Option<Box<code::Blocked>>,
+    /// When the last turn with edits ended (unix ms).
+    pub(super) edits_ended: u64,
     /// The tab starts its editor once it shows: off after that try, so an editor the owner quit
     /// stays quit (alt+1 starts it again).
     auto: bool,
@@ -26,6 +32,8 @@ impl CodeTab {
         Self {
             dir: super::workspot::top(cwd),
             pending: None,
+            blocked: None,
+            edits_ended: 0,
             auto: true,
             resolve: code::configured,
             shape: None,
@@ -80,8 +88,21 @@ impl View {
         Some(false)
     }
 
-    /// The code tab, the keys in its editor (started when none runs).
+    /// The code tab, the keys in its editor (started when none runs). While the tab shows the
+    /// question about the repo's config, this is the yes.
     pub(super) fn open_code(&mut self) {
+        if self.panes.pane == Pane::Code
+            && !self.code_shown()
+            && let Some(blocked) = self.panes.code.blocked.take()
+        {
+            match blocked.allow() {
+                Ok(()) => self.start_editor(blocked.editor),
+                Err(error) => self.toast(format!("code tab: {error}")),
+            }
+
+            return;
+        }
+
         self.set_pane(Pane::Code);
         self.auto_code();
 
@@ -94,7 +115,7 @@ impl View {
         }
     }
 
-    /// The code tab's editor at TARGET (file, line; None: where it left off), started at the next
+    /// The code tab's editor at TARGET (file, line; None: on the checkout), started at the next
     /// draw, the keys in it.
     pub(super) fn start_code(&mut self, target: Option<(&Path, u32)>) {
         let Some(editor) = (self.panes.code.resolve)(&self.panes.code.dir, target) else {
@@ -105,8 +126,8 @@ impl View {
         self.start_editor(editor);
     }
 
-    /// The code tab shows 0 editor: it starts on the thread's worktree (once the host made it), where
-    /// the owner left it (Flow's session) or at the thread's first change; the keys stay put.
+    /// The code tab shows 0 editor: it starts on the thread's worktree (once the host made it), at
+    /// the thread's first change; the keys stay put.
     pub(super) fn auto_code(&mut self) {
         if self.panes.pane != Pane::Code || !self.panes.code.auto || self.code_shown() {
             return;
@@ -132,23 +153,17 @@ impl View {
         self.panes.prompt_focus |= self.panes.code.pending.is_some();
     }
 
-    /// The editor the code tab starts with: back where the owner left it, else at the first file
-    /// changed since BASE.
+    /// The editor the code tab starts with, at the first file changed since BASE.
     fn first_editor(&self, base: &str) -> Option<code::Editor> {
         let (dir, resolve) = (&self.panes.code.dir, self.panes.code.resolve);
-        let editor = resolve(dir, None)?;
-        if code::resumes(&editor, dir) {
-            return Some(editor);
+
+        match super::code_target::first_change(dir, base) {
+            Some((file, line)) => resolve(dir, Some((&dir.join(file), line))),
+            None => resolve(dir, None),
         }
-
-        let Some((file, line)) = super::code_target::first_change(dir, base) else {
-            return Some(editor);
-        };
-
-        resolve(dir, Some((&dir.join(file), line)))
     }
 
-    /// TARGET of the checkout (file, line; None: where the editor left off) in the code tab, the
+    /// TARGET of the checkout (file, line; None: the editor as it is) in the code tab, the
     /// keys in its editor (started if none runs). False: 0 editor set or installed (the IDE's).
     pub(super) fn open_in_code_tab(&mut self, target: Option<(&Path, u32)>) -> bool {
         match target {
@@ -195,9 +210,11 @@ impl View {
 
         self.layout.view_rect = area;
         let dir = self.panes.code.dir.clone();
+
         if let Some(editor) = self.panes.code.pending.take()
             && !self.start_pending(&dir, editor, area)
         {
+            self.draw_no_editor(frame, area);
             return;
         }
 
@@ -224,26 +241,38 @@ impl View {
     }
 
     fn draw_no_editor(&self, frame: &mut Frame, area: Rect) {
-        let text = if self.panes.code.auto {
+        let text = if let Some(blocked) = &self.panes.code.blocked {
+            blocked.line("alt+1")
+        } else if self.panes.code.auto {
             "the thread's worktree is being made · its editor starts there".to_string()
         } else {
             "0 editor runs · alt+1 / F1: start it · settings: code_editor".to_string()
         };
 
-        let width = usize::from(area.width.saturating_sub(2));
+        let lines = Paragraph::new(text)
+            .style(crate::ui::theme::muted())
+            .wrap(Wrap { trim: true });
 
-        frame
-            .buffer_mut()
-            .set_stringn(area.x + 1, area.y, text, width, crate::ui::theme::muted());
+        frame.render_widget(lines, area.inner(Margin::new(1, 0)));
     }
 
-    /// EDITOR started on DIR in AREA; false: it failed (a toast says why).
+    /// EDITOR started on DIR in AREA; false: it failed (a toast says why), or waits for the
+    /// owner's yes.
     fn start_pending(&mut self, dir: &Path, editor: code::Editor, area: Rect) -> bool {
         let name = editor.name.clone();
 
-        if let Err(error) = code::start(dir, editor, area.width, area.height) {
-            self.toast(format!("code tab: {error}"));
-            return false;
+        self.panes.code.blocked = None;
+
+        match code::start(dir, editor, area.width, area.height) {
+            Ok(()) => {}
+            Err(code::Refused::Config(blocked)) => {
+                self.panes.code.blocked = Some(blocked);
+                return false;
+            }
+            Err(code::Refused::Failed(error)) => {
+                self.toast(format!("code tab: {error}"));
+                return false;
+            }
         }
 
         let running = code::count();
@@ -317,16 +346,37 @@ impl View {
             self.toast(format!("code tab: {error}"));
         }
 
-        !ended.is_empty() || failure.is_some()
+        let hinted = self.hint_reload();
+
+        !ended.is_empty() || failure.is_some() || hinted
+    }
+
+    /// The keys are in a Helix that shows files as they were before an agent's last turn with
+    /// edits (it never reloads on its own): said once per such turn. True: a toast.
+    fn hint_reload(&mut self) -> bool {
+        let ended = self.panes.code.edits_ended;
+        if ended == 0 || !self.editor_keys() {
+            return false;
+        }
+
+        let stale = code::with(&self.panes.code.dir, |session| {
+            let stale = session.editor.open == code::Open::Typed && ended > session.synced;
+
+            session.synced = session.synced.max(ended);
+            stale
+        });
+
+        if stale == Some(true) {
+            self.toast("agents changed files · :reload-all shows them, drops unsaved edits");
+        }
+
+        stale == Some(true)
     }
 
     /// FILE at LINE of the checkout into the code tab's editor; false: 0 editor runs there (the
     /// IDE opens it).
     pub(super) fn open_in_editor(&mut self, file: &Path, line: u32) -> bool {
         let dir = self.panes.code.dir.clone();
-        let Some((editor, touched)) = code::with(&dir, |session| (session.editor.clone(), session.touched)) else {
-            return false;
-        };
 
         let path = if file.is_absolute() {
             file.to_path_buf()
@@ -335,8 +385,15 @@ impl View {
         };
 
         let shown = format!("{}:{line}", path.strip_prefix(&dir).unwrap_or(&path).display());
+        let Some((editor, touched, opens)) = code::with(&dir, |session| {
+            let opens = code::remote_open(session, &path, line, &shown);
 
-        if code::remote_open(&editor, &path, line, &shown) {
+            (session.editor.clone(), session.touched, opens)
+        }) else {
+            return false;
+        };
+
+        if opens {
         } else if editor.open == code::Open::Restart && !touched {
             self.restart_code(&path, line);
         } else {

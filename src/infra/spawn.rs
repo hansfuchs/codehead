@@ -89,6 +89,24 @@ pub(crate) fn try_wait(pid: u32) -> std::io::Result<Option<ExitStatus>> {
     reap(pid, libc::WNOHANG)
 }
 
+/// Child PID, the leader of its process group, goes on if a signal stopped it. Its end stays for
+/// the one who waits for it.
+pub(crate) fn continue_stopped(pid: u32) {
+    let Ok(group) = libc::pid_t::try_from(pid) else { return };
+    let mut info = std::mem::MaybeUninit::<libc::siginfo_t>::zeroed();
+
+    // SAFETY: waitid(2) with WNOWAIT changes 0 state; INFO outlives the call and is valid zeroed
+    // (a child that did not stop leaves it so); a reaped child is an error: 0 foreign group.
+    unsafe {
+        let options = libc::WSTOPPED | libc::WNOHANG | libc::WNOWAIT;
+        let seen = libc::waitid(libc::P_PID, pid, info.as_mut_ptr(), options) == 0;
+
+        if seen && info.assume_init().si_signo != 0 {
+            libc::killpg(group, libc::SIGCONT);
+        }
+    }
+}
+
 fn reap(pid: u32, options: libc::c_int) -> std::io::Result<Option<ExitStatus>> {
     let pid = libc::pid_t::try_from(pid).map_err(std::io::Error::other)?;
     let mut status = 0;

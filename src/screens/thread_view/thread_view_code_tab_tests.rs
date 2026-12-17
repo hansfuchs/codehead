@@ -3,7 +3,7 @@ use std::time::Instant;
 use super::*;
 
 /// A view on its own dir (the editors are 1 per dir, process wide), in a WIDTH x 30 terminal.
-fn view(name: &str) -> View {
+pub(super) fn view(name: &str) -> View {
     let (tx, _rx) = crate::infra::bus::channel();
     let dir = crate::infra::fixture::temp_dir(&format!("code-tab-{name}"));
 
@@ -11,7 +11,7 @@ fn view(name: &str) -> View {
 }
 
 /// A program that says `ready`, reads 1 line, shows it, and ends.
-fn echo_editor() -> crate::features::code::Editor {
+pub(super) fn echo_editor() -> crate::features::code::Editor {
     crate::features::code::Editor {
         name: "echo".into(),
         argv: vec![
@@ -24,11 +24,11 @@ fn echo_editor() -> crate::features::code::Editor {
     }
 }
 
-fn press(view: &mut View, code: KeyCode, modifiers: KeyModifiers) {
+pub(super) fn press(view: &mut View, code: KeyCode, modifiers: KeyModifiers) {
     view.key(KeyEvent::new(code, modifiers));
 }
 
-fn screen(view: &mut View, width: u16) -> String {
+pub(super) fn screen(view: &mut View, width: u16) -> String {
     let mut term = Terminal::new(ratatui::backend::TestBackend::new(width, 30)).unwrap();
 
     term.draw(|frame| view.draw(frame)).unwrap();
@@ -41,7 +41,7 @@ fn screen(view: &mut View, width: u16) -> String {
 }
 
 /// The screen once it holds WANT (10 s at most: a loaded test machine).
-fn wait_for(view: &mut View, width: u16, want: &str) -> String {
+pub(super) fn wait_for(view: &mut View, width: u16, want: &str) -> String {
     let started = Instant::now();
 
     loop {

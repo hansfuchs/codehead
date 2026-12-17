@@ -71,7 +71,7 @@ impl Level {
 /// Files that run as the owner later, outside any sandbox: harness hooks and MCP servers,
 /// direnv, CI, git hooks, build scripts. Critical whatever a ranking says (an agent that writes
 /// one gets code run by the owner's next session, `cd`, CI or build).
-const RUNS_LATER: [&str; 9] = [
+const RUNS_LATER: [&str; 10] = [
     ".claude/",
     ".mcp.json",
     ".envrc",
@@ -81,6 +81,7 @@ const RUNS_LATER: [&str; 9] = [
     ".vscode/tasks.json",
     "build.rs",
     ".codehead/",
+    ".helix/",
 ];
 
 /// PATH runs as the owner later (`RUNS_LATER`).

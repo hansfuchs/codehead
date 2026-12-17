@@ -37,9 +37,38 @@ changed, and reads them again. An edit you make during a turn counts as the agen
 
 ## A terminal editor
 
-With Flow, Neovim or Helix installed, tab 1 (`F1`) of a thread is that editor on the thread's
-worktree. `code_editor = "off"` turns it off. See the
+Tab 1 (`F1`) of a thread is [Helix](https://helix-editor.com) on the thread's worktree, at its first
+change. 0 Helix: Neovim. `code_editor` in the settings picks one, or turns the tab `off`. See the
 [keys of the code tab](/docs/reference/keys/#code-tab).
+
+```sh
+codehead tools install helix
+```
+
+**Files agents change.** Helix does not reload a file on its own. After a turn with edits codehead
+says so: `:reload-all` shows the new text and drops your unsaved edits. `e` on a file in the changes
+view always opens it as it is on disk, unless it has unsaved edits. Edits an agent makes through
+shell commands give no note.
+
+**A repo's own config.** `.helix/config.toml` and `.helix/languages.toml` in a repo can run commands
+as you, and an agent can write them. So the tab names them and waits for your yes, once per repo and
+content: a change asks again. It does not look into the scripts they call.
+
+codehead writes no Helix config. These lines in yours fit the tab well:
+
+```toml
+# ~/.config/helix/config.toml
+theme = "base16_terminal"       # the colors of your terminal
+
+[editor.auto-save]
+focus-lost = true               # alt+1 to the chat saves: agents see your edits
+
+[keys.normal]
+F5 = ":reload-all"
+```
+
+`ctrl+p` is codehead's (the threads sidebar). `[keys] sidebar = "alt+t"` in codehead's config gives
+it to Helix.
 
 ## See also
 

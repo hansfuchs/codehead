@@ -1,29 +1,13 @@
 use super::*;
 
 #[test]
-fn flow_session_path_swaps_slashes() {
-    let file = flow_session(Path::new("/state"), Path::new("/home/me/repo"));
-
-    assert_eq!(file, Path::new("/state/flow/sessions/__home__me__repo"));
-}
-
-#[test]
-fn only_flow_resumes() {
-    let hx = known("hx", Path::new("/repo"), None);
-
-    assert!(!resumes(&hx, Path::new("/repo")));
-}
-
-#[test]
-fn flow_restores_its_session_unless_a_file_asks() {
-    let dir = Path::new("/repo");
-
-    let plain = flow(dir, None, None);
-    let at = flow(dir, Some("/repo/src/main.rs:12".into()), None);
-
-    assert_eq!(plain.argv, ["flow", "--project", "/repo", "--restore-session"]);
-    assert_eq!(at.argv, ["flow", "--project", "/repo", "/repo/src/main.rs:12"]);
-    assert_eq!(at.open, Open::Restart);
+fn auto_takes_helix_under_either_name_then_neovim() {
+    assert_eq!(program("auto", |_| true), Some("hx"));
+    assert_eq!(program("auto", |bin| bin != "hx"), Some("helix"));
+    assert_eq!(program("auto", |bin| bin == "nvim"), Some("nvim"));
+    assert_eq!(program("hx", |bin| bin == "helix"), Some("helix"));
+    assert_eq!(program("hx", |bin| bin == "nvim"), None);
+    assert_eq!(program("nvim", |bin| bin == "hx"), None);
 }
 
 #[test]
@@ -42,10 +26,15 @@ fn neovim_listens_on_a_socket_and_opens_through_it() {
 }
 
 #[test]
-fn helix_opens_its_picker_without_a_file() {
-    let editor = known("hx", Path::new("/repo"), None);
+fn helix_opens_on_the_file_else_its_picker() {
+    let dir = Path::new("/repo");
 
-    assert_eq!(editor.argv, ["hx", "."]);
+    let picker = known("helix", dir, None);
+    let file = known("hx", dir, Some((Path::new("/repo/a.rs"), 3)));
+
+    assert_eq!(picker.argv, ["helix", "."]);
+    assert_eq!(file.argv, ["hx", "/repo/a.rs:3"]);
+    assert_eq!((file.name.as_str(), file.open), ("Helix", Open::Typed));
 }
 
 #[test]
@@ -62,24 +51,6 @@ fn a_command_line_runs_as_given() {
 
     assert_eq!(editor.argv, ["sh", "-c", "true"]);
     assert_eq!(editor.name, "sh");
-}
-
-#[test]
-fn a_flow_with_a_debug_socket_takes_files_while_it_runs() {
-    let editor = flow(Path::new("/repo"), None, Some("/run/f.sock".into()));
-
-    assert_eq!(
-        editor.argv,
-        [
-            "flow",
-            "--project",
-            "/repo",
-            "--debug-socket",
-            "/run/f.sock",
-            "--restore-session"
-        ]
-    );
-    assert_eq!(editor.open, Open::Console);
 }
 
 #[test]
@@ -119,8 +90,7 @@ fn a_path_too_long_for_a_socket_falls_back_to_a_restart() {
     assert!(std::os::unix::net::SocketAddr::from_pathname(&longest).is_ok());
     assert!(!fits_a_socket(Path::new(&format!("{longest}a"))));
 
-    let editor = flow(Path::new("/repo"), None, None);
+    let editor = known("nvim", Path::new("/repo"), None);
 
-    assert_eq!(editor.open, Open::Restart);
     assert!(no_remote(&editor).contains("long path"));
 }

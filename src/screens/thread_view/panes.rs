@@ -40,7 +40,7 @@ impl View {
             self.find.focus = false;
         }
 
-        // the editor hears it lost the keys (Flow, Neovim: autosave on focus out)
+        // the editor hears it lost the keys (Helix, Neovim: autosave on focus out)
         if self.panes.pane == Pane::Code {
             crate::features::code::with(&self.panes.code.dir, |session| session.focus(false));
         }

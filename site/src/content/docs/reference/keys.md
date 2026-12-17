@@ -40,12 +40,12 @@ Rules on every screen:
 
 ## Code tab
 
-The editor (setting `code_editor`: Flow, Neovim, Helix, a command) gets every key, `esc`, `tab`,
+The editor (setting `code_editor`: Helix, Neovim, a command) gets every key, `esc`, `tab`,
 and `F2`-`F5` too. codehead keeps only:
 
 | Key | Action |
 | --- | --- |
-| `alt+1` / `F1` | the keys to the prompt (start screen: the tabs row), again: back to the editor. Flow opens its help on `F1`: here only from its command palette |
+| `alt+1` / `F1` | the keys to the prompt (start screen: the tabs row), again: back to the editor |
 | `alt+2`-`alt+5` | another tab (start screen: `alt+2`-`alt+4`) |
 | `alt+t`, `ctrl+p` | hides the threads sidebar, again: shows it with the keys (`esc`: back to the editor). `ctrl+p` goes to the editor once `[keys] sidebar` is set, also to `"alt+t"` |
 | `alt+m` | the quick commands |
@@ -55,8 +55,11 @@ and `F2`-`F5` too. codehead keeps only:
 
 - A terminal that keeps `alt+digit` for its own tabs: use `F1`, and the quick commands for the rest.
 - macOS without Option as Meta: set both keys, e.g. `sidebar = "F7"` and `quick = "F8"`.
-- `e` on a file opens it at its line in a running Flow or Neovim. Helix takes a file only while
-  you typed nothing in it yet (codehead restarts it there); else a note names the file and line.
+- `e` on a file opens it at its line in the running Helix or Neovim. Helix: codehead types `:open`
+  into its prompt, so `:` must be Helix's own key; a file with unsaved edits stays as it is.
+- `ctrl+z` in Helix does nothing: codehead brings it back at once.
+- A repo with its own `.helix/` config: the tab asks before Helix starts, `alt+1` (start screen:
+  `enter`) allows it. See [Helix in the code tab](/docs/guides/ide/#a-terminal-editor).
 
 ## Start screen
 
@@ -206,7 +209,7 @@ The old HEAD stays at `refs/codehead/uncommit/<thread>` (with a reflog: older un
 | `enter` | on a file: fold / open its box |
 | `←` | the keys to the panel |
 | `ctrl+f`, click | the filter: type, `enter` jumps to the 1st hit, `esc` clears |
-| `e` | edit in the IDE (setting `editor`): at the 1st selected line, else at the line under the cursor (a removed line: where it was); the window that has the worktree open, else a new one (VS Code family, Zed, JetBrains); `flow` (flow-control.dev): a new GUI window (`--gui`); `terminal`: full screen in codehead's terminal, back on quit |
+| `e` | edit in the IDE (setting `editor`): at the 1st selected line, else at the line under the cursor (a removed line: where it was); the window that has the worktree open, else a new one (VS Code family, Zed, JetBrains); `terminal`: full screen in codehead's terminal, back on quit |
 | `ctrl+.` → `w` | side by side / unified |
 | `r` | read git again (it also does when the checkout changes) |
 | `ctrl+.` → classify again | the classifier again (setting `classify`) |

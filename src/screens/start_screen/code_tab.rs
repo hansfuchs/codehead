@@ -3,6 +3,8 @@
 
 use super::{App, Frame, KeyCode, KeyEvent, MAIN_TABS, MouseEvent, MouseEventKind, Paragraph, Rect, Tab, theme};
 use crate::features::code;
+use ratatui::layout::Margin;
+use ratatui::widgets::Wrap;
 use std::path::{Path, PathBuf};
 
 /// The editor for checkout DIR at a target (file, line): the setting's; tests: a fake.
@@ -14,6 +16,8 @@ pub(super) struct CodeTab {
     /// The tab starts its editor once it shows: off after that try, so an editor the owner quit
     /// stays quit (enter starts it again).
     pub(super) auto: bool,
+    /// Its editor waits for the owner's yes to the repo's config: the tab shows the question.
+    blocked: Option<Box<code::Blocked>>,
     /// The editor as drawn (0: none this frame).
     pub(super) area: Rect,
     /// The setting's editor (tests: 0 editor, 0 real program spawned).
@@ -27,6 +31,7 @@ impl CodeTab {
         Self {
             dir: crate::screens::thread_view::workspot::top(cwd),
             auto: true,
+            blocked: None,
             area: Rect::default(),
             resolve: code::configured,
             sent: 0,
@@ -82,10 +87,17 @@ impl App {
         true
     }
 
-    /// A key of the tab while 0 editor runs: enter starts it.
+    /// A key of the tab while 0 editor runs: enter starts it. While the tab shows the question
+    /// about the repo's config, that is the yes.
     pub(super) fn code_key(&mut self, key: KeyEvent) {
-        if key.code == KeyCode::Enter {
-            self.code_tab.auto = true;
+        if key.code != KeyCode::Enter {
+            return;
+        }
+
+        self.code_tab.auto = true;
+
+        if let Some(Err(error)) = self.code_tab.blocked.take().map(|blocked| blocked.allow()) {
+            self.toast(format!("code tab: {error}"), true);
         }
     }
 
@@ -107,9 +119,13 @@ impl App {
         });
 
         let Some(cursor) = cursor else {
-            let line = " 0 editor runs · enter: start it · settings: code_editor";
+            let text = self.code_tab.blocked.as_ref().map_or_else(
+                || "0 editor runs · enter: start it · settings: code_editor".to_string(),
+                |blocked| blocked.line("enter"),
+            );
+            let lines = Paragraph::new(text).style(theme::muted()).wrap(Wrap { trim: true });
 
-            frame.render_widget(Paragraph::new(line).style(theme::muted()), area);
+            frame.render_widget(lines, area.inner(Margin::new(1, 0)));
             self.send_code_cursor(0);
             return;
         };
@@ -132,8 +148,12 @@ impl App {
 
         let Some(editor) = editor else { return };
 
-        if let Err(error) = code::start(&self.code_tab.dir, editor, area.width, area.height) {
-            self.toast(format!("code tab: {error}"), true);
+        self.code_tab.blocked = None;
+
+        match code::start(&self.code_tab.dir, editor, area.width, area.height) {
+            Ok(()) => {}
+            Err(code::Refused::Config(blocked)) => self.code_tab.blocked = Some(blocked),
+            Err(code::Refused::Failed(error)) => self.toast(format!("code tab: {error}"), true),
         }
     }
 

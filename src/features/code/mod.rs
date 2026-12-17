@@ -1,4 +1,4 @@
-//! The code tab's editor: a terminal editor (Flow, Neovim, Helix, the owner's command) hosted in
+//! The code tab's editor: a terminal editor (Helix, Neovim, the owner's command) hosted in
 //! a pseudo terminal, 1 per checkout. The sessions live for the process, not the view: switching
 //! threads and back keeps the editor, its undo, its open files.
 
@@ -7,14 +7,17 @@ mod grid_draw;
 mod key_bytes;
 mod mouse_bytes;
 mod remote;
+mod repo_config;
 mod session;
+mod typed;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-pub(crate) use editors::{Editor, Open, configured, no_remote, resumes};
+pub(crate) use editors::{Editor, Open, configured, no_remote};
 pub(crate) use remote::open as remote_open;
+pub(crate) use repo_config::Blocked;
 pub(crate) use session::Session;
 
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
@@ -118,9 +121,18 @@ pub(crate) fn with<R>(dir: &Path, run: impl FnOnce(&mut Session) -> R) -> Option
     all.last_mut().map(run)
 }
 
-/// EDITOR on DIR in a COLUMNS x LINES terminal; Err: why it did not start.
-pub(crate) fn start(dir: &Path, editor: Editor, columns: u16, lines: u16) -> Result<(), String> {
-    let session = Session::start(dir, editor, columns, lines)?;
+/// Why an editor did not start.
+pub(crate) enum Refused {
+    /// The repo's own config waits for the owner's yes.
+    Config(Box<Blocked>),
+    Failed(String),
+}
+
+/// EDITOR on DIR in a COLUMNS x LINES terminal. The 1 way an editor starts: the check of the
+/// repo's config is here.
+pub(crate) fn start(dir: &Path, editor: Editor, columns: u16, lines: u16) -> Result<(), Refused> {
+    let editor = repo_config::check(dir, editor).map_err(Refused::Config)?;
+    let session = Session::start(dir, editor, columns, lines).map_err(Refused::Failed)?;
     let mut all = sessions();
 
     all.push(session);
@@ -157,8 +169,11 @@ pub(crate) fn restart(dir: &Path, editor: Editor, columns: u16, lines: u16) {
 
         starting().retain(|starting| *starting != dir);
 
-        if let Err(error) = started {
-            *failed() = Some(error);
+        if let Err(refused) = started {
+            *failed() = Some(match refused {
+                Refused::Config(blocked) => blocked.line("alt+1"),
+                Refused::Failed(error) => error,
+            });
         }
 
         crate::infra::bus::changed();
@@ -166,7 +181,7 @@ pub(crate) fn restart(dir: &Path, editor: Editor, columns: u16, lines: u16) {
 }
 
 /// The sessions whose program ended or whose checkout was removed (an archived worktree), gone
-/// from the list: (their checkout, their editor's name).
+/// from the list: (their checkout, their editor's name). A stopped one (ctrl+z) goes on.
 pub(crate) fn reap() -> Vec<(PathBuf, String)> {
     let mut all = sessions();
     let (ended, alive): (Vec<Session>, Vec<Session>) = std::mem::take(&mut *all)
@@ -174,6 +189,7 @@ pub(crate) fn reap() -> Vec<(PathBuf, String)> {
         .partition(|session| session.exited() || !session.dir.exists());
 
     *all = alive;
+    all.iter().for_each(Session::unstop);
 
     ended
         .into_iter()
@@ -193,7 +209,7 @@ pub(crate) fn no_editor() -> String {
         return "code tab editor: off · settings: code_editor".to_string();
     }
 
-    format!("code tab: 0 editor ({setting}) · settings: code_editor: flow, nvim, hx, a command")
+    format!("code tab: 0 editor ({setting}) · settings: code_editor: hx, nvim, a command · install: codehead tools")
 }
 
 /// How many editors run.

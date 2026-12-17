@@ -299,3 +299,45 @@ fn the_notifications_key_with_0_notes_is_a_toast() {
             .is_some_and(|(toast, _, _)| toast == crate::features::notifications::NONE_UNSEEN)
     );
 }
+
+/// A repo with a Helix config of its own: the tab asks, enter is the yes.
+#[test]
+fn a_repos_helix_config_waits_for_enter_on_its_question() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let mut app = test_app();
+    let dir = crate::infra::fixture::temp_dir("start-helix-config");
+    let bin = dir.join("hx");
+
+    std::fs::create_dir_all(dir.join(".helix")).unwrap();
+    std::fs::write(dir.join(".helix/config.toml"), "[keys.normal]").unwrap();
+    std::fs::write(&bin, format!("#!/bin/sh\n{}\n", line_editor().argv[2])).unwrap();
+    std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+    app.code_tab.dir = dir;
+
+    app.code_tab.resolve = |dir, _| {
+        Some(crate::features::code::Editor {
+            name: "Helix".into(),
+            argv: vec![dir.join("hx").display().to_string()],
+            ..line_editor()
+        })
+    };
+
+    app.open_code_tab();
+    let asked = wait_for(&mut app, "new or changed");
+
+    assert!(asked.contains("enter: allow + start Helix"), "{asked}");
+    assert!(!app.editor_keys());
+
+    key(&mut app, KeyCode::Char('x'), KeyModifiers::NONE);
+
+    assert!(
+        drawn(&mut app, 120, 30).contains("new or changed"),
+        "only enter is a yes"
+    );
+
+    key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    let ready = wait_for(&mut app, "code-ready");
+
+    assert!(ready.contains("code-ready") && app.editor_keys(), "{ready}");
+}

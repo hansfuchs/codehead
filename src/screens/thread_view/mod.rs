@@ -466,6 +466,9 @@ const SHELL_LOG_BYTES: usize = 16_000;
 #[path = "thread_view_code_tab_tests.rs"]
 mod code_tab_tests;
 #[cfg(test)]
+#[path = "thread_view_helix_tests.rs"]
+mod helix_tests;
+#[cfg(test)]
 #[path = "thread_view_ide_tests.rs"]
 mod ide_tests;
 

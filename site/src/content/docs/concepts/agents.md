@@ -165,7 +165,7 @@ as your default.
   outside the sandbox through them. Shell histories, browser profiles and X11 cookies are hidden
   with the key folders.
 - **Your setup stays yours to change.** In a checkout the agent writes `.vscode`, `.claude`,
-  `.cursor`, `.codex`, `.mcp.json`, `.envrc` and a tracked hooks dir (`.githooks`, `.husky`):
+  `.cursor`, `.codex`, `.helix`, `.mcp.json`, `.envrc` and a tracked hooks dir (`.githooks`, `.husky`):
   the diff shows each change, the changes view ranks them critical, and the thread names each one
   that came or changed at the turn's end. Under your home (`open`): editor, IDE, terminal and
   window manager configs, the harnesses' skills, commands, agents and `CLAUDE.md`.

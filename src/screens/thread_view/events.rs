@@ -64,6 +64,7 @@ impl View {
         }
 
         self.panes.code.dir = super::workspot::top(&dir);
+        self.panes.code.blocked = None;
         self.cwd = dir;
         self.checkout_state.checkouts.clear();
         self.load_checkouts();
@@ -203,7 +204,8 @@ fn hint_handoff(view: &mut View, event: &store::Event) {
 }
 
 /// The 1st turn end after an edit tool wrote a file: `F3: review the diff`, once per install
-/// (a marker in the data dir). New owners find the changes view.
+/// (a marker in the data dir). New owners find the changes view. The code tab hears of each
+/// such turn (`hint_reload`).
 fn hint_review(view: &mut View, event: &store::Event) {
     if let store::Kind::Tool { name, input, .. } = &event.kind
         && name != "Bash"
@@ -212,16 +214,16 @@ fn hint_review(view: &mut View, event: &store::Event) {
         view.hints.edited = true;
     }
 
-    let recent = event.ts + HINT_AGE_MS >= crate::engine::now_ms();
-    if !view.hints.edited || !recent || !matches!(event.kind, store::Kind::TurnEnd { .. }) {
+    if !view.hints.edited || !matches!(event.kind, store::Kind::TurnEnd { .. }) {
         return;
     }
 
-    let marker = crate::engine::data_dir().join("review-hinted");
-
     view.hints.edited = false;
+    view.panes.code.edits_ended = event.ts;
 
-    if marker.exists() {
+    let marker = crate::engine::data_dir().join("review-hinted");
+    let recent = event.ts + HINT_AGE_MS >= crate::engine::now_ms();
+    if !recent || marker.exists() {
         return;
     }
 

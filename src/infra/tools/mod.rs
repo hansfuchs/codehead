@@ -57,7 +57,7 @@ const fn go(command: &'static [&'static str]) -> Recipe {
     }
 }
 
-pub(crate) const ALL: [Tool; 11] = [
+pub(crate) const ALL: [Tool; 12] = [
     Tool {
         name: "git",
         bins: &["git"],
@@ -121,6 +121,16 @@ pub(crate) const ALL: [Tool; 11] = [
         }],
         package: "",
         docs: "https://github.com/vercel-labs/portless",
+    },
+    Tool {
+        name: "helix",
+        bins: &["hx", "helix"],
+        need: Need::Optional,
+        linux_only: false,
+        without: "the code tab runs Neovim, else 0 editor",
+        recipes: &[brew(&["brew", "install", "helix"])],
+        package: "helix",
+        docs: "https://docs.helix-editor.com/install.html",
     },
     Tool {
         name: "yazi",

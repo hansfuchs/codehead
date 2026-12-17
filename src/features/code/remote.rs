@@ -1,35 +1,37 @@
-//! A file into a running editor: through Neovim's own client, through Flow's debug socket.
+//! A file into a running editor: through Neovim's own client, or typed into Helix.
 
-use std::io::{Read, Write};
-use std::os::unix::net::UnixStream;
+use std::io::Read;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use super::editors::{self, Editor};
+use super::editors::{self, Open};
+use super::session::Session;
 
 /// How long an editor may take to open a file.
-const WAIT: Duration = Duration::from_secs(3);
-/// Flow's prompt: 1 as a client connects, 1 after its command ran.
-const FLOW_PROMPT: &str = "flow> ";
+pub(super) const WAIT: Duration = Duration::from_secs(3);
 
-/// FILE at LINE into the running EDITOR behind its socket, off the UI thread (one in a prompt
-/// does not answer); a failure is the view's next toast, with the place (SHOWN) to open by hand.
-/// False: EDITOR takes 0 file.
-pub(crate) fn open(editor: &Editor, file: &Path, line: u32, shown: &str) -> bool {
-    let (Some(socket), name) = (editor.socket.clone(), editor.name.clone()) else {
-        return false;
+/// FILE at LINE into SESSION's running editor, off the UI thread (one in a prompt does not
+/// answer); a failure is the view's next toast, with the place (SHOWN) to open by hand.
+/// False: the editor takes 0 file.
+pub(crate) fn open(session: &Session, file: &Path, line: u32, shown: &str) -> bool {
+    let (name, file, shown) = (session.editor.name.clone(), file.to_path_buf(), shown.to_string());
+
+    let job: Box<dyn FnOnce() -> Result<(), String> + Send> = match (session.editor.open, &session.editor.socket) {
+        (Open::Typed, _) => {
+            let keyboard = session.keyboard();
+
+            Box::new(move || keyboard.open(&file, line))
+        }
+        (Open::Remote, Some(socket)) => {
+            let argv = editors::remote_open(socket, &file, line);
+
+            Box::new(move || run_remote(&argv))
+        }
+        _ => return false,
     };
 
-    let (file, open, shown) = (file.to_path_buf(), editor.open, shown.to_string());
-
     std::thread::spawn(move || {
-        let done = if open == super::Open::Console {
-            run_flow(&socket, &editors::navigate(&file, line))
-        } else {
-            run_remote(&editors::remote_open(&socket, &file, line))
-        };
-
-        if let Err(error) = done {
+        if let Err(error) = job() {
             *super::failed() = Some(format!("{name}: {error} · open {shown} in it"));
             crate::infra::bus::changed();
         }
@@ -40,48 +42,6 @@ pub(crate) fn open(editor: &Editor, file: &Path, line: u32, shown: &str) -> bool
 
 fn no_answer() -> String {
     "0 answer in 3 s (a prompt open in it?)".into()
-}
-
-/// COMMAND to the Flow behind SOCKET; Err: why it was not taken.
-fn run_flow(socket: &Path, command: &str) -> Result<(), String> {
-    let started = Instant::now();
-
-    // a Flow that just started listens a moment later
-    let mut stream = loop {
-        match UnixStream::connect(socket) {
-            Ok(stream) => break stream,
-            Err(error) if started.elapsed() > WAIT => return Err(error.to_string()),
-            Err(_) => std::thread::sleep(Duration::from_millis(20)),
-        }
-    };
-
-    stream
-        .set_read_timeout(Some(WAIT))
-        .and_then(|()| stream.write_all(command.as_bytes()))
-        .map_err(|error| error.to_string())?;
-
-    let (mut answer, mut chunk) = (Vec::new(), [0; 512]);
-
-    loop {
-        let read = stream.read(&mut chunk).map_err(|_| no_answer())?;
-        if read == 0 {
-            return Err("it closed".into());
-        }
-
-        answer.extend_from_slice(&chunk[..read]);
-
-        let text = String::from_utf8_lossy(&answer);
-        if text.matches(FLOW_PROMPT).count() < 2 {
-            continue;
-        }
-
-        let said = text.replace(FLOW_PROMPT, "");
-
-        return said
-            .trim()
-            .strip_prefix("error")
-            .map_or(Ok(()), |error| Err(error.trim_start_matches([':', ' ']).to_string()));
-    }
 }
 
 /// Neovim's client with ARGV; Err: what it printed.
