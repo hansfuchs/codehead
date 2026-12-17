@@ -24,6 +24,49 @@ fn a_new_or_changed_file_that_runs_later_is_named() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The sandbox's mount points in `.claude` (an empty file, an empty dir) come and go: 0 name. A
+/// removed file is named, the last one of the dir too.
+#[test]
+fn mount_points_of_a_sandbox_are_not_named() {
+    let dir = std::env::temp_dir().join(format!("codehead-later-mounts-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let claude = dir.join(".claude");
+
+    let marks = || -> super::Marks {
+        stamp(&claude, 3)
+            .map(|mark| (claude.display().to_string(), mark))
+            .into_iter()
+            .collect()
+    };
+
+    std::fs::create_dir_all(&claude).unwrap();
+    let empty = marks();
+
+    std::fs::write(claude.join("settings.json"), "").unwrap();
+    std::fs::create_dir(claude.join("skills")).unwrap();
+    let mounted = marks();
+
+    std::fs::write(claude.join("settings.local.json"), "{}").unwrap();
+    let owned = marks();
+
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    std::fs::remove_file(claude.join("settings.json")).unwrap();
+    std::fs::remove_dir(claude.join("skills")).unwrap();
+    let unmounted = marks();
+
+    std::fs::remove_file(claude.join("settings.local.json")).unwrap();
+    let removed = marks();
+
+    let named = [claude.display().to_string()];
+
+    assert_eq!(changed(&empty, &mounted), Vec::<String>::new());
+    assert_eq!(changed(&mounted, &owned), named);
+    assert_eq!(changed(&owned, &unmounted), Vec::<String>::new());
+    assert_eq!(changed(&unmounted, &removed), named);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A project's new MCP server changes the hash; other keys of the file do not.
 #[test]
 fn only_mcp_servers_change_the_claude_mark() {

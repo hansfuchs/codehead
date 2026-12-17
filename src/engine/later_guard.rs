@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use super::sandbox::{AUTOSTART, HARNESS_PROGRAMS, PROGRAMS, runs_later};
 
-/// What runs later → its mark (latest change time, or a hash of its content).
+/// What runs later → its mark (a hash of its files or of its content).
 pub(crate) type Marks = BTreeMap<String, u64>;
 
 const CLAUDE_SERVERS: &str = "~/.claude.json MCP servers or trust";
@@ -70,30 +70,58 @@ pub(crate) fn snapshot(dirs: &[PathBuf]) -> Marks {
     marks
 }
 
-/// What NOW has new or changed since BEFORE.
+/// What NOW has new or changed since BEFORE, and each dir that lost its last file.
 pub(crate) fn changed(before: &Marks, now: &Marks) -> Vec<String> {
+    let emptied = before
+        .keys()
+        .filter(|name| !now.contains_key(*name) && Path::new(name).is_dir());
+
     now.iter()
         .filter(|(name, mark)| before.get(*name) != Some(mark))
-        .map(|(name, _)| name.clone())
+        .map(|(name, _)| name)
+        .chain(emptied)
+        .cloned()
         .collect()
 }
 
-/// The latest change (ns) of PATH and of what lies DEPTH levels below it. None: 0 PATH.
+/// A hash of the files at PATH down to DEPTH levels below it: path, size, change time. None: 0
+/// file with content. Claude Code's sandbox puts empty mount points into `.claude` for each
+/// command and takes them away again: empty files, empty dirs and a dir's own time change 0.
 fn stamp(path: &Path, depth: usize) -> Option<u64> {
     let meta = std::fs::symlink_metadata(path).ok()?;
-    let own = meta
-        .modified()
-        .ok()
-        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0, |since| since.as_nanos() as u64);
-
-    if !meta.is_dir() || depth == 0 {
-        return Some(own);
+    if meta.is_dir() && depth > 0 {
+        return stamp_all(entries(path), depth - 1);
     }
 
-    let below = entries(path).filter_map(|entry| stamp(&entry, depth - 1)).max();
+    let empty = if meta.is_dir() {
+        entries(path).next().is_none()
+    } else {
+        meta.len() == 0
+    };
+    if empty {
+        return None;
+    }
 
-    Some(own.max(below.unwrap_or(0)))
+    let mut hasher = std::hash::DefaultHasher::new();
+
+    (meta.len(), meta.modified().ok()).hash(&mut hasher);
+
+    Some(hasher.finish())
+}
+
+/// The `stamp`s of PATHS as 1. None: 0 file with content in them.
+fn stamp_all(paths: impl Iterator<Item = PathBuf>, depth: usize) -> Option<u64> {
+    let mut stamps: Vec<(u64, PathBuf)> = paths.filter_map(|path| Some((stamp(&path, depth)?, path))).collect();
+    if stamps.is_empty() {
+        return None;
+    }
+
+    let mut hasher = std::hash::DefaultHasher::new();
+
+    stamps.sort();
+    stamps.hash(&mut hasher);
+
+    Some(hasher.finish())
 }
 
 fn entries(dir: &Path) -> impl Iterator<Item = PathBuf> {
@@ -111,7 +139,7 @@ fn entries(dir: &Path) -> impl Iterator<Item = PathBuf> {
 fn plugins_mark(dir: &Path) -> Option<u64> {
     dir.symlink_metadata().ok()?;
 
-    let installs: Vec<(u64, PathBuf)> = dirs_below(&dir.join("cache"), 3)
+    let installs: Vec<(Option<u64>, PathBuf)> = dirs_below(&dir.join("cache"), 3)
         .into_iter()
         .chain(dirs_below(&dir.join("synced"), 2))
         .map(|install| (install_mark(&install), install))
@@ -140,14 +168,10 @@ fn dirs_below(dir: &Path, depth: usize) -> Vec<PathBuf> {
     dirs
 }
 
-/// The latest change (ns) in the plugin at INSTALL: not of INSTALL itself and not of `.in_use`,
+/// The files of the plugin at INSTALL as 1 mark: not of INSTALL itself and not of `.in_use`,
 /// where each Claude Code session leaves its mark.
-fn install_mark(install: &Path) -> u64 {
-    entries(install)
-        .filter(|entry| !entry.ends_with(".in_use"))
-        .filter_map(|entry| stamp(&entry, 2))
-        .max()
-        .unwrap_or(0)
+fn install_mark(install: &Path) -> Option<u64> {
+    stamp_all(entries(install).filter(|entry| !entry.ends_with(".in_use")), 2)
 }
 
 /// The marketplaces of FILE without the time of their last refresh.
