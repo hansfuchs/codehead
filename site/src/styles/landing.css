@@ -965,6 +965,11 @@ ascii-monolith .monolith-keys {
     display: none;
   }
 }
+@media (max-width: 359px) {
+  .tab.brand .wordmark {
+    display: none;
+  }
+}
 @media (max-width: 734px) {
   /* phone: 1 column, the heading scrolls away */
   .faq {
@@ -982,12 +987,16 @@ ascii-monolith .monolith-keys {
     gap: 1ch;
   }
   .tabs-frame {
-    gap: 14px;
+    gap: 8px;
     height: 56px;
-    padding: 0 14px;
+    padding: 0 6px;
   }
   .tab-group {
     gap: 10px;
+  }
+  /* the logo links home too: the room goes to the other links */
+  .tab-group .tab[href='/'] {
+    display: none;
   }
   .tab-crew {
     display: none;
