@@ -281,3 +281,24 @@ fn reply_notes_hold_past_the_seen_mark_until_the_reply_is_seen() {
     NOTES.lock().unwrap().clear();
     let _ = std::fs::remove_dir_all(store::thread_dir(&thread.id));
 }
+
+/// 2 codehead processes mark threads seen: the file and the copy of the 2nd hold both marks.
+#[test]
+fn the_seen_marks_of_2_processes_join() {
+    let path = std::env::temp_dir().join(format!("codehead-seen-{}.json", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let mut first = HashMap::from([("a".to_string(), 5), ("b".to_string(), 1)]);
+    let mut second = HashMap::from([("b".to_string(), 7), ("old".to_string(), 0)]);
+
+    join_file(&path, &mut first, |_, _| true);
+    join_file(&path, &mut second, |_, at| at > 0);
+
+    let both = HashMap::from([("a".to_string(), 5), ("b".to_string(), 7)]);
+    let stored: HashMap<String, u64> = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+
+    assert_eq!(second, both);
+    assert_eq!(stored, both);
+
+    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_file(path.with_extension("lock"));
+}

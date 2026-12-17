@@ -197,6 +197,37 @@ fn save_map(name: &str, map: &HashMap<String, u64>) {
     }
 }
 
+/// MARKS into the file NAME, joined with the marks there that KEEP lets through.
+fn save_marks(name: &str, marks: &mut HashMap<String, u64>, keep: impl Fn(&str, u64) -> bool) {
+    if STORED {
+        join_file(&dir().join(name), marks, keep);
+    }
+}
+
+/// Each codehead process holds its own copy of the marks: a write of 1 copy alone drops what the
+/// others marked, and their notes come back. So the later time of each key wins, in the file at
+/// PATH and in MARKS.
+fn join_file(path: &std::path::Path, marks: &mut HashMap<String, u64>, keep: impl Fn(&str, u64) -> bool) {
+    let _ = crate::engine::locked(&path.with_extension("lock"), || {
+        let stored: HashMap<String, u64> = std::fs::read(path)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+
+        for (key, at) in stored {
+            let mark = marks.entry(key).or_insert(at);
+
+            *mark = at.max(*mark);
+        }
+
+        marks.retain(|key, at| keep(key, *at));
+
+        if let Ok(bytes) = serde_json::to_vec(marks) {
+            let _ = crate::engine::write_atomic(path, &bytes);
+        }
+    });
+}
+
 fn seen() -> &'static Mutex<HashMap<String, u64>> {
     SEEN.get_or_init(|| Mutex::new(load_map("seen.json")))
 }
@@ -213,7 +244,7 @@ pub(crate) fn mark_seen(thread: &str, ts: u64) {
     }
 
     marks.insert(thread.to_string(), ts);
-    save_map("seen.json", &marks);
+    save_marks("seen.json", &mut marks, |_, _| true);
     VERSION.fetch_add(1, Ordering::Relaxed);
 }
 
@@ -241,10 +272,13 @@ pub(crate) fn dismiss(note: &Note) {
     let Ok(mut keys) = dismissed().lock() else { return };
     let now = crate::engine::now_ms();
 
-    // a system note holds while its tool is missing: its dismissal never ages out
-    keys.retain(|key, &mut at| key.starts_with(SYSTEM_KEYS) || now.saturating_sub(at) < DISMISSED_KEEP_MS);
     keys.insert(note_key(note), note.ts.max(now));
-    save_map("dismissed.json", &keys);
+
+    // a system note holds while its tool is missing: its dismissal never ages out
+    save_marks("dismissed.json", &mut keys, |key, at| {
+        key.starts_with(SYSTEM_KEYS) || now.saturating_sub(at) < DISMISSED_KEEP_MS
+    });
+
     VERSION.fetch_add(1, Ordering::Relaxed);
 }
 
