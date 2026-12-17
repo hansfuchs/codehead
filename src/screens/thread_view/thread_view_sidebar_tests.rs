@@ -240,10 +240,9 @@ fn a_failed_check_is_right_of_the_prompt_until_a_pass_turns_it_green() {
     assert!(view.layout.input_rect.width < full);
 
     // a thin screen: the prompt at full width, 0 pane
-    let thin = screen(&mut view, 90, 40);
-    let beside = &thin[usize::from(view.layout.input_rect.y)];
+    screen(&mut view, 90, 40);
 
-    assert!(!beside.contains("✗ cargo test"), "{thin:#?}");
+    assert_eq!(view.layout.input_rect.width, 86, "90 columns less 2 on each side");
 
     check(&mut view, "2", "test result: ok. 12 passed; 0 failed; 0 ignored", false);
     let rows = screen(&mut view, 120, 40);

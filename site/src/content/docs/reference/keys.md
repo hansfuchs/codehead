@@ -320,7 +320,7 @@ back to the list.
 | `←` `→` | the previous / next choice of the filter line (in the PRs: of the state line) |
 | `enter` | open the PR (a GitLab merge request: in the browser); on a filter line: back to the PRs; on a date field of the line `updated`: the date picker |
 | `backspace` | on a date field: 0 day (`any`) |
-| `g` `G`, `pgup` `pgdn` | the 1st / last PR, 10 PRs up / down |
+| `g` `G`, `home` `end`, `pgup` `pgdn` | the 1st / last PR |
 | `r` | read the list again |
 | click | a choice: pick it; a date field: its date picker; a PR: move there; the current PR: open it |
 
@@ -353,9 +353,12 @@ or a comment have the accent color.
 
 | Key | Action |
 | --- | --- |
-| `j` / `k`, `↑` `↓`, `g` `G`, `pgup` `pgdn` | the previous / next stop. A stop taller than the view (a long comment, the description): `↑` `↓` scroll it by a row, `pgup` `pgdn` by 10 rows, then on to the next stop |
+| `j` / `k`, `↑` `↓` | the next / previous stop. A stop taller than the view (a long comment, the description): they scroll it by a row first |
+| `pgup` `pgdn` | 6 stops up / down. A stop taller than the view: 10 rows first |
+| `g` `G`, `home` `end` | the 1st / last stop |
 | `←` `→` | along a row (the merge box, views, checks) |
 | `enter` | act on the stop: edit the title / the description, the status menu (a PR of another author: approve, request changes with a text), add a label, a comment; on the views row: into the view |
+| `space` | a resolved comment thread: open / close; a text with folds: all of them |
 | `d d` | remove the label under the cursor |
 | `enter enter` | the agents update the branch · merge (when ready: auto-merge) · auto-merge off · status → close |
 | `o` | open the stop on GitHub |
