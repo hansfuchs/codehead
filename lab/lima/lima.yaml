@@ -1,0 +1,21 @@
+# 1 VM for all threads. memory is a ceiling: the balloon (bench.py) sets what the guest may use.
+minimumLimaVersion: 2.3.1
+base: template:_images/debian-13
+plain: true # 0 mounts, 0 guest agent, 0 automatic port forwards
+disk: 40GiB
+user:
+  name: dev
+  home: /home/dev
+ssh:
+  loadDotSSHPubKeys: false
+  forwardAgent: false
+propagateProxyEnv: false
+provision:
+- mode: system
+  script: |
+    #!/bin/bash
+    set -eux
+    export DEBIAN_FRONTEND=noninteractive
+    command -v bwrap && command -v git && command -v cc && exit 0
+    apt-get update
+    apt-get install -y git bubblewrap build-essential python3
