@@ -1,13 +1,11 @@
 //! What the rows show beyond the file: each subscription's login, plan, state and usage, the
-//! agents of a space, its color.
+//! agents of a space.
 
 use std::path::Path;
 
 use crate::domain::spaces::Space;
 use crate::engine::accounts;
 use crate::engine::roster::Agent;
-
-pub(crate) use crate::ui::space_filter::color;
 
 /// 1 subscription of a space as its row shows it. Empty: `-`.
 #[derive(Clone, Debug, Default, PartialEq)]

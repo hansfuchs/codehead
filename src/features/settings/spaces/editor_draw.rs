@@ -10,14 +10,13 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
 use super::editor::{Editor, Row};
-use super::lines::{SubLine, color, fit};
-use crate::domain::spaces::COLORS;
-use crate::ui::{space_filter, theme};
+use super::lines::{SubLine, fit};
+use crate::ui::theme;
 
 /// The label column: the longest label, `subscriptions`.
 const LABEL: u16 = 13;
 /// The values start here: the label, then 2 blanks.
-pub(super) const VALUE: u16 = LABEL + 2;
+const VALUE: u16 = LABEL + 2;
 
 /// 1 line of the rows: its row (the label on its 1st line), its value, its stop (None: a header),
 /// a 2nd stop from a column of the value on (2 buttons on 1 line).
@@ -138,7 +137,7 @@ impl Editor {
             _ => vec![Shown {
                 row,
                 label: true,
-                value: self.value(row, width, active),
+                value: self.value(row, width),
                 stop: Some(base),
                 split: None,
             }],
@@ -240,12 +239,11 @@ impl Editor {
     }
 
     /// The value of a 1-line ROW: muted with why when empty.
-    fn value(&self, row: Row, width: usize, active: bool) -> Vec<Span<'static>> {
+    fn value(&self, row: Row, width: usize) -> Vec<Span<'static>> {
         let space = &self.space;
 
         match row {
             Row::Name => vec![Span::styled(space.name.clone(), theme::text())],
-            Row::Color => color_choices(&space.color, active && self.stop().row == Row::Color),
             Row::User => or_none(&space.github.user, "default GitHub login"),
             Row::Owners => or_none(&space.github.owners.join(", "), "folders only"),
             Row::SshKey => or_none(&space.github.ssh_key, "owner check only"),
@@ -277,7 +275,6 @@ impl Editor {
 fn label(row: Row) -> &'static str {
     match row {
         Row::Name => "name",
-        Row::Color => "color",
         Row::Folders => "folders",
         Row::User => "github user",
         Row::Owners => "github owners",
@@ -316,16 +313,6 @@ fn or_none(text: &str, why: &str) -> Vec<Span<'static>> {
     }
 
     vec![Span::styled(text.to_string(), theme::text())]
-}
-
-/// Every color as a tab ` ▪ sky `, CHOSEN picked (ON: the row has the focus). 0 pad before the
-/// 1st: its `▪` starts in the value column like every other value.
-pub(super) fn color_choices(chosen: &str, on: bool) -> Vec<Span<'static>> {
-    COLORS
-        .iter()
-        .flat_map(|name| space_filter::choice_spans(name, Some(color(name)), *name == chosen, on))
-        .skip(1)
-        .collect()
 }
 
 /// The row of SUB in WIDTHS: its state cell in the color of the state, an empty `-` muted, the

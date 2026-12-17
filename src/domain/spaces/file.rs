@@ -24,7 +24,6 @@ pub(crate) fn save(dir: &Path, before: &Space, after: &Space) -> Result<(), Stri
 
     let texts = [
         (&["name"][..], &before.name, &after.name),
-        (&["color"], &before.color, &after.color),
         (&["github", "user"], &before.github.user, &after.github.user),
         (&["github", "ssh_key"], &before.github.ssh_key, &after.github.ssh_key),
         (&["git", "email"], &before.git.email, &after.git.email),
@@ -152,12 +151,12 @@ pub(crate) fn remove(dir: &Path, id: &str) -> Result<(), String> {
     std::fs::remove_file(&path).map_err(|error| format!("{}: {error}", path.display()))
 }
 
-/// The file of space ID is a shipped one as `seed` wrote it: 0 key but name (its id), color (its
-/// seed's) and subscriptions.
+/// The file of space ID is a shipped one as `seed` wrote it: 0 key but name (its id),
+/// subscriptions and the color that older versions wrote.
 pub(crate) fn untouched_seed(dir: &Path, id: &str) -> bool {
-    let Some((_, color, _)) = SEEDS.iter().find(|(seed, _, _)| *seed == id) else {
+    if !SEEDS.iter().any(|(seed, _)| *seed == id) {
         return false;
-    };
+    }
 
     let Ok(text) = std::fs::read_to_string(path_of(dir, id)) else {
         return false;
@@ -170,9 +169,8 @@ pub(crate) fn untouched_seed(dir: &Path, id: &str) -> bool {
         .keys()
         .all(|key| ["name", "color", "subscriptions"].contains(&key.as_str()));
     let named = table.get("name").and_then(toml::Value::as_str) == Some(id);
-    let colored = table.get("color").and_then(toml::Value::as_str) == Some(*color);
 
-    known && named && colored
+    known && named
 }
 
 /// Writes TEXT to PATH; when the spaces then fail their check, puts BEFORE back (0 bytes: removes).

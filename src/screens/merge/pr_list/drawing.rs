@@ -104,8 +104,6 @@ fn draw_rows(list: &mut PrList, frame: &mut Frame, area: Rect, shown: &[usize], 
             _ => Style::default(),
         };
 
-        let under = frame.buffer_mut()[(rect.x, rect.y)].bg;
-
         if list.row_height > 1 {
             let opened = list.opened.as_ref() == Some(&entry.item.pr);
 
@@ -114,7 +112,6 @@ fn draw_rows(list: &mut PrList, frame: &mut Frame, area: Rect, shown: &[usize], 
             draw_request(frame, entry, &columns, rect, base);
         }
 
-        space_bar(list, frame, &entry.item, rect, under);
         list.rows.push((rect, at));
     }
 }
@@ -384,21 +381,4 @@ fn draw_card(frame: &mut Frame, entry: &Entry, columns: &Columns, rect: Rect, ba
 /// The row `space` over the filter lines: 1 with 1+ space.
 fn space_rows(list: &PrList) -> u16 {
     u16::from(list.has_spaces())
-}
-
-/// The PR of a space: `▌` in its color in column 0 of RECT, on UNDER (the bg outside the pill).
-fn space_bar(list: &PrList, frame: &mut Frame, item: &crate::infra::gh::Item, rect: Rect, under: Color) {
-    let Some(color) = list
-        .space_of(item)
-        .and_then(|id| crate::ui::space_filter::color_of(&list.space_row.spaces, id))
-    else {
-        return;
-    };
-
-    let buf = frame.buffer_mut();
-    let bounds = buf.area;
-
-    for y in (rect.y..rect.bottom()).filter(|&y| bounds.contains(ratatui::layout::Position::new(rect.x, y))) {
-        buf[(rect.x, y)].set_symbol("▌").set_fg(color).set_bg(under);
-    }
 }

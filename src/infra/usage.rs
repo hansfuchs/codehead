@@ -27,7 +27,7 @@ usage: codehead                    the code tab: the editor (setting code_editor
        codehead account [list | add <claude|codex> <name> | remove <claude|codex> <name>]
                                   subscription accounts: an agent on `claude@work/opus` runs signed in to
                                   claude account work; add: a browser sign-in (the agent form runs it)
-       codehead space [list | add <id> [sky|mauve|teal|peach] | folder <id> <path>]
+       codehead space [list | add <id> | folder <id> <path>]
                                   spaces (personal, work): a new thread takes the space of its repo's
                                   folder, else of its origin's GitHub owner, else your pick
        codehead --update          install the latest release (curl -fsSL https://codehead.sh/install | sh)

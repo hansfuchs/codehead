@@ -90,7 +90,7 @@ impl View {
         });
         spans.push(Span::styled(label, theme::muted()));
     }
-    /// The chip after the title: `  ▪ work`, the `▪` in the space's color, the name muted.
+    /// The chip after the title: `  work`, muted.
     fn bar_space(&self) -> Vec<Span<'static>> {
         let Some(space) = self.agents.space.as_deref() else {
             return Vec::new();
@@ -99,13 +99,7 @@ impl View {
             return Vec::new();
         };
 
-        let color = crate::ui::space_filter::color(&found.color);
-
-        vec![
-            Span::raw("  "),
-            Span::styled("▪ ", theme::fg(color)),
-            Span::styled(found.name.clone(), theme::muted()),
-        ]
+        vec![Span::styled(format!("  {}", found.name), theme::muted())]
     }
     pub(super) fn bar_panes(&mut self, top: Rect, x: &mut u16, spans: &mut Vec<Span<'static>>) {
         for pane in Pane::ALL {

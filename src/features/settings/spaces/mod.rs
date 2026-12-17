@@ -15,7 +15,6 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseEvent};
-use ratatui::style::Color;
 
 use editor::{Editor, Note, PAGE_ROWS, Step};
 pub(crate) use form::{Exit, SpaceForm};
@@ -91,12 +90,12 @@ impl SpacesTab {
         self.open(self.open.min(self.spaces.len()));
     }
 
-    /// The rail's entries: each space (its name, its color), then `+ new space`.
-    pub(crate) fn entries(&self) -> Vec<(String, Option<Color>)> {
+    /// The rail's entries: each space (its name), then `+ new space` (true).
+    pub(crate) fn entries(&self) -> Vec<(String, bool)> {
         self.spaces
             .iter()
-            .map(|space| (space.name.clone(), Some(lines::color(&space.color))))
-            .chain([("+ new space".to_string(), None)])
+            .map(|space| (space.name.clone(), false))
+            .chain([("+ new space".to_string(), true)])
             .collect()
     }
 

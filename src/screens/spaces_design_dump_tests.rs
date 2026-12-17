@@ -1,5 +1,5 @@
 //! The screens of spaces drawn at 100x30 for a design review: the rows, then the cells of the
-//! rows with a space mark, a pill or a state, with their colors. 0 assert: run them by hand,
+//! rows with a pill or a state, with their colors. 0 assert: run them by hand,
 //! `cargo test --bin codehead dump_ -- --ignored --nocapture --test-threads=1`.
 
 use ratatui::Terminal;
@@ -29,7 +29,7 @@ const STATES: [&str; 12] = [
 ];
 
 /// BUFFER under its head NAME: the rows, then `colors:` with the styled cells of each row
-/// that holds a space mark, a pill or a state.
+/// that holds a pill or a state.
 fn print(name: &str, buffer: &Buffer) {
     println!("== {name} ==");
 
@@ -46,7 +46,7 @@ fn print(name: &str, buffer: &Buffer) {
         let pill = spans
             .iter()
             .any(|(column, _, _)| is_pill(buffer, *column, u16::try_from(y).unwrap_or_default()));
-        let marked = row.contains('▪') || STATES.iter().any(|state| row.contains(state));
+        let marked = STATES.iter().any(|state| row.contains(state));
         if !(pill || marked) || spans.is_empty() {
             continue;
         }
@@ -150,11 +150,10 @@ fn color_name(color: Color) -> String {
     }
 }
 
-fn space(id: &str, color: &str) -> Space {
+fn space(id: &str) -> Space {
     Space {
         id: id.into(),
         name: id.into(),
-        color: color.into(),
         ..Space::default()
     }
 }
@@ -270,8 +269,8 @@ fn dump_13_agents_space_card() {
 #[test]
 #[ignore = "a dump for the design review: run by hand"]
 fn dump_14_access_panel() {
-    let mut work = space("work", "sky");
-    let mut personal = space("personal", "mauve");
+    let mut work = space("work");
+    let mut personal = space("personal");
 
     work.roots = vec!["/code/acme".into()];
     personal.roots = vec!["/code/dotfiles".into(), "/code/notes".into()];

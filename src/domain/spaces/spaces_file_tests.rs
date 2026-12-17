@@ -19,7 +19,10 @@ fn save_writes_only_the_changed_keys_and_keeps_comments() {
     let written = std::fs::read_to_string(dir.join("work.toml")).unwrap();
 
     assert!(written.starts_with("# my work\nname = \"Work\"\n"), "{written}");
-    assert!(written.contains("extra = 1"), "{written}");
+    assert!(
+        written.contains("color = \"sky\"\nextra = 1"),
+        "keys it does not know stay: {written}"
+    );
     assert!(written.contains("owners = [\"acme\"]"), "{written}");
     assert_eq!(load(&dir).unwrap()[0], after);
 }
@@ -50,7 +53,6 @@ fn save_of_a_new_space_writes_its_file() {
     let after = Space {
         id: "lab".into(),
         name: "lab".into(),
-        color: "teal".into(),
         roots: vec!["/tmp/lab".into()],
         ..Space::default()
     };
@@ -80,6 +82,11 @@ fn untouched_seed_knows_a_shipped_file_from_an_edited_one() {
 
     assert!(untouched_seed(&dir, "work"));
     assert!(untouched_seed(&dir, "personal"));
+
+    // as older versions shipped it
+    std::fs::write(dir.join("work.toml"), "name = \"work\"\ncolor = \"sky\"\n").unwrap();
+
+    assert!(untouched_seed(&dir, "work"));
 
     std::fs::write(
         dir.join("work.toml"),

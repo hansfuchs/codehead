@@ -122,7 +122,7 @@ fn plus_claude_code_on_a_space_page_suspends_codehead_for_the_sign_in() {
     let mut app = test_app();
 
     std::fs::create_dir_all(&spaces).unwrap();
-    std::fs::write(spaces.join("appspace.toml"), "name = \"appspace\"\ncolor = \"sky\"\n").unwrap();
+    std::fs::write(spaces.join("appspace.toml"), "name = \"appspace\"\n").unwrap();
     app.switch_tab(Tab::Settings);
 
     let settings = app.settings.as_mut().unwrap();
@@ -132,8 +132,8 @@ fn plus_claude_code_on_a_space_page_suspends_codehead_for_the_sign_in() {
     settings.rail = false;
     app.tabs_focus = false;
 
-    // name, color, + add folder, user, owners, ssh key, git identity, + Claude Code
-    for _ in 0..7 {
+    // name, + add folder, user, owners, ssh key, git identity, + Claude Code
+    for _ in 0..6 {
         key(&mut app, KeyCode::Down, KeyModifiers::NONE);
     }
 

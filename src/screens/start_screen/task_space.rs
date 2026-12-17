@@ -239,7 +239,7 @@ impl App {
         true
     }
 
-    /// The repo row's end: `▪ work` (the `▪` in the space's color), `0 space` (yellow) while
+    /// The repo row's end: `work`, `0 space` (yellow) while
     /// spaces exist.
     pub(super) fn space_chip(&self) -> Vec<Span<'static>> {
         let space = &self.task_space;
@@ -251,16 +251,10 @@ impl App {
             return vec![Span::styled("  0 space", theme::fg(theme::pal().yellow))];
         };
 
-        let color = space_filter::color_of(&space.spaces, id).unwrap_or(theme::pal().accent);
-
-        vec![
-            Span::raw("  "),
-            Span::styled("▪ ", theme::fg(color)),
-            Span::styled(space.name_of(id), theme::muted()),
-        ]
+        vec![Span::styled(format!("  {}", space.name_of(id)), theme::muted())]
     }
 
-    /// The row `space` and its note: `▪ personal  ▪ work  + new space`, `adds dotfiles to personal`.
+    /// The row `space` and its note: `personal  work  + new space`, `adds dotfiles to personal`.
     pub(super) fn draw_space_row(&self, frame: &mut Frame, area: Rect) {
         if area.height == 0 {
             return;
@@ -276,15 +270,9 @@ impl App {
         for (i, listed) in space.spaces.iter().enumerate() {
             let cursor = on && space.cursor == i;
             let picked = space.picked.as_deref() == Some(listed.id.as_str());
-            let color = Some(space_filter::color(&listed.color));
 
             // the cursor: the pill, a space not picked yet too
-            spans.extend(space_filter::choice_spans(
-                &listed.name,
-                color,
-                picked || cursor,
-                cursor,
-            ));
+            spans.push(space_filter::choice_span(&listed.name, picked || cursor, cursor));
             spans.push(Span::raw(" "));
         }
 

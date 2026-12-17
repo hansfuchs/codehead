@@ -6,11 +6,10 @@ use crate::infra::background::Reads;
 use crate::ui::space_filter;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
-fn space(id: &str, color: &str) -> Space {
+fn space(id: &str) -> Space {
     Space {
         id: id.into(),
         name: id.into(),
-        color: color.into(),
         ..Space::default()
     }
 }
@@ -30,7 +29,7 @@ fn agent(name: &str, space: Option<&str>) -> Agent {
 fn agents_tab() -> App {
     let mut app = test_app();
 
-    app.task_space.spaces = vec![space("work", "sky"), space("personal", "mauve")];
+    app.task_space.spaces = vec![space("work"), space("personal")];
     app.agent_list.agents = vec![agent("amon", None), agent("wally", Some("work"))];
     app.switch_tab(Tab::Agents);
     app.agent_list.agent_reads = Reads::default();
@@ -60,12 +59,8 @@ fn the_agents_tab_shows_the_space_row_and_up_from_the_1st_card_reaches_it() {
     let rows = drawn(&mut app, 140, 40);
 
     assert!(
-        rows.contains("space      all 2   ▪ work 1   ▪ personal 0   any space 1"),
+        rows.contains("space      all 2   work 1   personal 0   any space 1"),
         "{rows}"
-    );
-    assert!(
-        rows.lines().any(|row| row.contains("wally ⚠           ▪")),
-        "an agent of 1 space: its mark at the row's end: {rows}"
     );
 
     press(&mut app, KeyCode::Up);
@@ -113,7 +108,7 @@ fn the_threads_sidebar_on_its_space_row_shows_the_rows_keys_in_the_footer() {
     let mut app = test_app();
 
     app.focus_threads_sidebar();
-    app.thread_list.tlist.spaces = vec![space("work", "sky"), space("personal", "mauve")];
+    app.thread_list.tlist.spaces = vec![space("work"), space("personal")];
     app.thread_list.tlist.focus = crate::features::thread_list::Focus::Space;
     app.tabs_focus = false;
     let rows = drawn(&mut app, 140, 40);
@@ -128,7 +123,7 @@ pub(crate) fn threads_on_space_row(width: u16, height: u16) -> ratatui::buffer::
     let mut app = test_app();
 
     app.focus_threads_sidebar();
-    app.thread_list.tlist.spaces = vec![space("work", "sky"), space("personal", "mauve")];
+    app.thread_list.tlist.spaces = vec![space("work"), space("personal")];
     app.thread_list.tlist.set_cards(vec![
         card("t1", |card| card.space = Some("work".into())),
         card("t2", |card| card.space = Some("personal".into())),
@@ -151,7 +146,7 @@ pub(crate) fn agents_on_any_space(width: u16, height: u16) -> ratatui::buffer::B
     buffer(&mut app, width, height)
 }
 
-/// The dump's agents tab: the cursor on wally's card, an agent of work with its `▪`.
+/// The dump's agents tab: the cursor on wally's card, an agent of work.
 pub(crate) fn agents_on_space_card(width: u16, height: u16) -> ratatui::buffer::Buffer {
     let mut app = agents_tab();
 
@@ -167,7 +162,7 @@ fn a_click_on_a_space_keeps_its_agents_and_a_click_on_a_card_takes_the_keys_back
     let (y, row) = rows
         .lines()
         .enumerate()
-        .find(|(_, row)| row.contains("▪ work 1"))
+        .find(|(_, row)| row.contains("work 1"))
         .unwrap();
     let x = row.split("work").next().unwrap().chars().count() as u16;
 

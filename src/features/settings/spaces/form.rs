@@ -10,9 +10,9 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Wrap};
 
 use super::editor::{Editor, FORM_ROWS, Step};
-use super::lines::{color, free_subscriptions};
+use super::lines::free_subscriptions;
 use super::sign_in::{SignIn, account_name};
-use crate::domain::spaces::{COLORS, Space, file, load, valid_id};
+use crate::domain::spaces::{Space, file, load, valid_id};
 use crate::engine::accounts;
 use crate::ui::theme;
 
@@ -50,16 +50,7 @@ impl SpaceForm {
     /// the form's `Exit`.
     pub(crate) fn new_with_folder(dir: &Path, folder: Option<&Path>) -> Self {
         let others = load(dir).unwrap_or_default();
-        let color = COLORS
-            .iter()
-            .find(|color| !others.iter().any(|space| space.color == **color))
-            .unwrap_or(&COLORS[0]);
-        let space = Space {
-            color: (*color).to_string(),
-            ..Space::default()
-        };
-
-        let mut editor = Editor::new(space, &FORM_ROWS, Vec::new());
+        let mut editor = Editor::new(Space::default(), &FORM_ROWS, Vec::new());
 
         editor.free = free_subscriptions(dir, &others);
 
@@ -261,10 +252,7 @@ impl SpaceForm {
         let lines = vec![
             Line::styled("preview", theme::muted()),
             Line::from(""),
-            Line::from(vec![
-                Span::styled("▪ ", theme::fg(color(&space.color))),
-                Span::styled(name.to_string(), theme::accent_bold()),
-            ]),
+            Line::styled(name.to_string(), theme::accent_bold()),
             Line::from(vec![
                 Span::styled(format!("{:<9}", "folders"), theme::muted()),
                 Span::styled(space.roots.len().to_string(), theme::text()),

@@ -1,14 +1,13 @@
 use super::super::*;
 use ratatui::backend::TestBackend;
 
-/// The spaces of the tests: work (sky, 1 folder), personal (mauve, 1 folder, holds claude@home).
+/// The spaces of the tests: work (1 folder), personal (1 folder, holds claude@home).
 fn spaces() -> Vec<crate::domain::spaces::Space> {
-    [("work", "sky", ""), ("personal", "mauve", "claude@home")]
+    [("work", ""), ("personal", "claude@home")]
         .into_iter()
-        .map(|(id, color, held)| crate::domain::spaces::Space {
+        .map(|(id, held)| crate::domain::spaces::Space {
             id: id.into(),
             name: id.into(),
-            color: color.into(),
             roots: vec![format!("~/projects/{id}")],
             subscriptions: [held]
                 .into_iter()
@@ -74,7 +73,7 @@ fn toast(view: &View) -> String {
 }
 
 #[test]
-fn a_thread_of_a_space_has_its_chip_in_the_bar_in_the_space_color() {
+fn a_thread_of_a_space_has_its_chip_in_the_bar() {
     let mut view = view("space-chip", Some("work"), false);
 
     let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
@@ -82,14 +81,9 @@ fn a_thread_of_a_space_has_its_chip_in_the_bar_in_the_space_color() {
     term.draw(|frame| view.draw(frame)).unwrap();
     let buf = term.backend().buffer().clone();
     let bar: String = (0..120).map(|x| buf[(x, 0)].symbol().to_string()).collect();
-    let mark = (0..120).find(|&x| buf[(x, 0)].symbol() == "▪");
 
-    assert!(bar.contains("space-chip  ▪ work"), "after the title: {bar}");
+    assert!(bar.contains("space-chip  work"), "after the title: {bar}");
     assert!(!bar.contains("personal"), "{bar}");
-    assert_eq!(
-        mark.map(|x| buf[(x, 0)].fg),
-        Some(crate::ui::space_filter::color("sky"))
-    );
 
     let _ = store::delete(&view.id);
 }
@@ -100,7 +94,7 @@ fn a_thread_of_0_space_has_0_chip() {
 
     let rows = screen(&mut view);
 
-    assert!(!rows.lines().next().unwrap_or_default().contains('▪'), "{rows}");
+    assert!(!rows.lines().next().unwrap_or_default().contains("work"), "{rows}");
 
     let _ = store::delete(&view.id);
 }

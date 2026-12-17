@@ -2,13 +2,12 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, Mo
 
 use super::super::tests::{crew, draw, numbers};
 use crate::domain::spaces::{Github, Space};
-use crate::ui::{space_filter, theme};
+use crate::ui::space_filter;
 
-fn space(id: &str, color: &str, owner: &str) -> Space {
+fn space(id: &str, owner: &str) -> Space {
     Space {
         id: id.into(),
         name: id.into(),
-        color: color.into(),
         github: Github {
             owners: vec![owner.into()],
             ..Github::default()
@@ -31,7 +30,7 @@ fn spaced() -> super::PrList {
 
     list.bar.picked.space = super::super::filters::Space::All;
     list.bar.picked.scope = super::super::filters::Scope::All;
-    list.space_row.spaces = vec![space("work", "sky", "acme"), space("personal", "mauve", "me")];
+    list.space_row.spaces = vec![space("work", "acme"), space("personal", "me")];
     space_filter::set_pick(None);
 
     list
@@ -55,7 +54,7 @@ fn the_space_row_sits_over_the_filter_lines_and_up_from_the_1st_line_reaches_it(
     let rows = draw(&mut list, 100, 24);
 
     assert!(
-        rows[1].starts_with(" space      all 6   ▪ work 4   ▪ personal 1"),
+        rows[1].starts_with(" space      all 6   work 4   personal 1"),
         "{rows:#?}"
     );
     assert!(rows[2].starts_with(" owner       personal "), "{rows:#?}");
@@ -85,29 +84,6 @@ fn right_on_the_space_row_keeps_the_prs_of_the_pick_for_the_session() {
     press(&mut list, KeyCode::Right);
 
     assert_eq!(numbers(&list), vec![1]);
-}
-
-#[test]
-fn a_pr_in_a_space_has_its_color_bar_in_column_0_outside_the_pill() {
-    let mut list = spaced();
-
-    list.focus_rows();
-    let backend = ratatui::backend::TestBackend::new(100, 24);
-    let mut term = ratatui::Terminal::new(backend).unwrap();
-
-    term.draw(|frame| list.draw(frame, frame.area(), true)).unwrap();
-    let buf = term.backend().buffer();
-    let rows: Vec<String> = (0..24)
-        .map(|y| (0..100).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
-        .collect();
-    let top = rows.iter().position(|row| row.contains("pr 6")).unwrap() as u16;
-    let work = rows.iter().position(|row| row.contains("pr 5")).unwrap() as u16;
-
-    // pr 6 (other/lib, 0 space): the pill's blank; pr 5 (acme): the bar in sky, off the pill
-    assert_eq!(buf[(0, top)].symbol(), " ");
-    assert_eq!(buf[(0, work)].symbol(), "▌");
-    assert_eq!(buf[(0, work)].fg, space_filter::color("sky"));
-    assert_ne!(buf[(0, work)].bg, theme::pill().bg.unwrap_or_default());
 }
 
 #[test]

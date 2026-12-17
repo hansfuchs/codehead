@@ -160,13 +160,8 @@ impl App {
         [name, tech, effort, threads]
     }
 
-    /// Agents tab card: like a task card, 0 pick mark; an agent of 1 space: `▪` in its color at
-    /// the right end of the name row, where a thread card has its unread dot.
+    /// Agents tab card: like a task card, 0 pick mark.
     pub(super) fn draw_agent_card(&self, frame: &mut Frame, area: Rect, agent: &Agent, cur: bool) {
-        let space = agent
-            .space
-            .as_deref()
-            .and_then(|id| crate::ui::space_filter::color_of(&self.task_space.spaces, id));
         let look = crate::ui::cards::Look {
             cur,
             lit: false,
@@ -176,16 +171,6 @@ impl App {
         };
 
         crate::ui::cards::draw(frame, area, agent, &self.agent_card_text(agent), look);
-
-        let at = ratatui::layout::Position::new(area.right().saturating_sub(1), area.y + 1);
-
-        // the card's padding column: 0 text lies under the `▪`
-        if let Some(color) = space
-            && area.width > 2
-            && frame.area().contains(at)
-        {
-            frame.buffer_mut()[at].set_symbol("▪").set_fg(color);
-        }
     }
 }
 

@@ -78,14 +78,11 @@ fn file_of(dir: &Path, id: &str) -> String {
 }
 
 #[test]
-fn the_rail_lists_each_space_in_its_color_then_new_space() {
+fn the_rail_lists_each_space_then_new_space() {
     let (directory, mut settings) = settings("spaces-rail");
     let spaces = dir(
         "rail",
-        &[
-            ("work", "name = \"work\"\ncolor = \"sky\"\n"),
-            ("personal", "name = \"personal\"\ncolor = \"mauve\"\n"),
-        ],
+        &[("work", "name = \"work\"\n"), ("personal", "name = \"personal\"\n")],
     );
 
     settings.spaces = SpacesTab::new(spaces);
@@ -95,7 +92,7 @@ fn the_rail_lists_each_space_in_its_color_then_new_space() {
     let rows = screen(&mut settings, 100, 30);
 
     assert!(rows[0].starts_with(" spaces"), "{rows:?}");
-    assert!(rows[1].starts_with("  ▪ personal") && rows[2].starts_with("  ▪ work"));
+    assert!(rows[1].starts_with("  personal") && rows[2].starts_with("  work"));
     assert!(rows[3].starts_with("  + new space") && rows[4].starts_with(" codehead"));
     assert_eq!(
         settings.help(),
@@ -117,13 +114,12 @@ fn without_spaces_the_page_says_why_and_how_to_make_one() {
 
 #[test]
 fn a_space_page_draws_its_rows_and_mutes_the_empty_ones() {
-    let mut tab = SpacesTab::new(dir("page", &[("work", "name = \"work\"\ncolor = \"sky\"\n")]));
+    let mut tab = SpacesTab::new(dir("page", &[("work", "name = \"work\"\n")]));
 
     let rows = drawn(&mut tab, 100, 30).join("\n");
 
     for text in [
         "name",
-        "color",
         "+ add folder",
         "github user",
         "github owners",
@@ -137,17 +133,13 @@ fn a_space_page_draws_its_rows_and_mutes_the_empty_ones() {
         "none · folders only",
         "none · git config",
         "none · servers of 0 space only",
-        "▪ sky  ▪ mauve  ▪ teal  ▪ peach",
         "mcp servers",
         "sandbox",
     ] {
         assert!(rows.contains(text), "{text} not in\n{rows}");
     }
 
-    assert!(
-        rows.starts_with("▪ work\n\nname"),
-        "the head, a blank, the rows:\n{rows}"
-    );
+    assert!(rows.starts_with("work\n\nname"), "the head, a blank, the rows:\n{rows}");
     assert!(rows.contains("name           work"), "0 focus mark:\n{rows}");
     assert!(!rows.contains('›'), "0 chevron:\n{rows}");
     assert!(!rows.contains("wall"));
@@ -155,7 +147,7 @@ fn a_space_page_draws_its_rows_and_mutes_the_empty_ones() {
 
 #[test]
 fn a_rename_keeps_the_id_and_writes_the_name_only() {
-    let spaces = dir("rename", &[("work", "# mine\nname = \"work\"\ncolor = \"sky\"\n")]);
+    let spaces = dir("rename", &[("work", "# mine\nname = \"work\"\n")]);
     let mut tab = SpacesTab::new(spaces.clone());
 
     tab.key(press(KeyCode::Enter));
@@ -168,10 +160,7 @@ fn a_rename_keeps_the_id_and_writes_the_name_only() {
 
     let rows = drawn(&mut tab, 100, 30).join("\n");
 
-    assert_eq!(
-        file_of(&spaces, "work"),
-        "# mine\nname = \"Day Job\"\ncolor = \"sky\"\n"
-    );
+    assert_eq!(file_of(&spaces, "work"), "# mine\nname = \"Day Job\"\n");
     assert_eq!(
         (tab.spaces[0].id.as_str(), tab.spaces[0].name.as_str()),
         ("work", "Day Job")
@@ -181,11 +170,11 @@ fn a_rename_keeps_the_id_and_writes_the_name_only() {
 
 #[test]
 fn enter_on_add_folder_takes_a_path_and_writes_it() {
-    let spaces = dir("folder", &[("work", "name = \"work\"\ncolor = \"sky\"\n")]);
+    let spaces = dir("folder", &[("work", "name = \"work\"\n")]);
     let folder = crate::infra::fixture::temp_dir("spaces-folder-repo");
     let mut tab = SpacesTab::new(spaces.clone());
 
-    presses(&mut tab, KeyCode::Down, 2);
+    presses(&mut tab, KeyCode::Down, 1);
 
     assert_eq!(
         tab.help(false),
@@ -213,11 +202,8 @@ fn a_failed_check_puts_the_file_back_and_says_why() {
     let spaces = dir(
         "check",
         &[
-            (
-                "work",
-                "name = \"work\"\ncolor = \"sky\"\nsubscriptions = [\"codex@shared\"]\n",
-            ),
-            ("side", "name = \"side\"\ncolor = \"teal\"\n"),
+            ("work", "name = \"work\"\nsubscriptions = [\"codex@shared\"]\n"),
+            ("side", "name = \"side\"\n"),
         ],
     );
     let mut tab = SpacesTab::new(spaces.clone());
@@ -243,10 +229,7 @@ fn a_failed_check_puts_the_file_back_and_says_why() {
 fn delete_on_the_rail_refuses_a_space_with_threads_and_lists_them() {
     let spaces = dir(
         "delete",
-        &[
-            ("busy", "name = \"busy\"\ncolor = \"sky\"\n"),
-            ("idle", "name = \"idle\"\ncolor = \"teal\"\n"),
-        ],
+        &[("busy", "name = \"busy\"\n"), ("idle", "name = \"idle\"\n")],
     );
     let mut thread = crate::engine::store::Thread::new("fix the login", "task", &spaces, Vec::new());
 
@@ -283,11 +266,11 @@ fn delete_on_the_rail_refuses_a_space_with_threads_and_lists_them() {
 
 #[test]
 fn plus_claude_code_suspends_for_a_sign_in_named_for_the_space() {
-    let spaces = dir("claude", &[("signon", "name = \"signon\"\ncolor = \"sky\"\n")]);
+    let spaces = dir("claude", &[("signon", "name = \"signon\"\n")]);
     let mut tab = SpacesTab::new(spaces.clone());
 
-    // name, color, + add folder, user, owners, ssh key, git identity, + Claude Code
-    presses(&mut tab, KeyCode::Down, 7);
+    // name, + add folder, user, owners, ssh key, git identity, + Claude Code
+    presses(&mut tab, KeyCode::Down, 6);
 
     assert_eq!(tab.help(false), &[("↑↓", "row"), ("enter", "sign in"), ("esc", "rail")]);
 
@@ -315,17 +298,14 @@ fn a_new_subscription_takes_the_next_free_name() {
     let spaces = dir(
         "collision",
         &[
-            ("taken", "name = \"taken\"\ncolor = \"sky\"\n"),
-            (
-                "other",
-                "name = \"other\"\ncolor = \"teal\"\nsubscriptions = [\"claude@taken\"]\n",
-            ),
+            ("taken", "name = \"taken\"\n"),
+            ("other", "name = \"other\"\nsubscriptions = [\"claude@taken\"]\n"),
         ],
     );
     let mut tab = SpacesTab::new(spaces);
 
     tab.open(1);
-    presses(&mut tab, KeyCode::Down, 7);
+    presses(&mut tab, KeyCode::Down, 6);
     tab.key(press(KeyCode::Enter));
 
     assert_eq!(tab.take_sign_in().unwrap().name, "taken-2");
@@ -333,10 +313,10 @@ fn a_new_subscription_takes_the_next_free_name() {
 
 #[test]
 fn a_codex_sign_in_adds_its_key_with_its_login() {
-    let spaces = dir("codex", &[("codexok", "name = \"codexok\"\ncolor = \"sky\"\n")]);
+    let spaces = dir("codex", &[("codexok", "name = \"codexok\"\n")]);
     let mut tab = SpacesTab::new(spaces.clone());
 
-    presses(&mut tab, KeyCode::Down, 8);
+    presses(&mut tab, KeyCode::Down, 7);
     tab.key(press(KeyCode::Enter));
 
     let sign_in = tab.take_sign_in().unwrap();
@@ -360,11 +340,8 @@ fn a_login_another_space_holds_is_dropped_with_a_note() {
     let spaces = dir(
         "duplicate",
         &[
-            ("dupnew", "name = \"dupnew\"\ncolor = \"sky\"\n"),
-            (
-                "dupold",
-                "name = \"dupold\"\ncolor = \"teal\"\nsubscriptions = [\"codex@dupold\"]\n",
-            ),
+            ("dupnew", "name = \"dupnew\"\n"),
+            ("dupold", "name = \"dupold\"\nsubscriptions = [\"codex@dupold\"]\n"),
         ],
     );
 
@@ -372,7 +349,7 @@ fn a_login_another_space_holds_is_dropped_with_a_note() {
 
     let mut tab = SpacesTab::new(spaces.clone());
 
-    presses(&mut tab, KeyCode::Down, 8);
+    presses(&mut tab, KeyCode::Down, 7);
     tab.key(press(KeyCode::Enter));
     tab.take_sign_in().unwrap();
 
@@ -411,7 +388,7 @@ fn a_subscription_row_colors_its_state_only() {
         "states",
         &[(
             "states",
-            "name = \"states\"\ncolor = \"sky\"\nsubscriptions = [\"codex@stateok\", \"codex@stategone\"]\n",
+            "name = \"states\"\nsubscriptions = [\"codex@stateok\", \"codex@stategone\"]\n",
         )],
     );
 
@@ -484,7 +461,7 @@ pub(crate) fn work_page(width: u16, height: u16) -> ratatui::buffer::Buffer {
         "dump-page",
         &[(
             "work",
-            "name = \"work\"\ncolor = \"sky\"\nroots = [\"~/projects/acme\"]\nsubscriptions = [\"claude@work\", \"claude@old\"]\n[github]\nowners = [\"acme\"]\n",
+            "name = \"work\"\nroots = [\"~/projects/acme\"]\nsubscriptions = [\"claude@work\", \"claude@old\"]\n[github]\nowners = [\"acme\"]\n",
         )],
     ));
     settings.rail = true;
@@ -499,7 +476,7 @@ pub(crate) fn work_page(width: u16, height: u16) -> ratatui::buffer::Buffer {
 pub(crate) fn new_space_form(width: u16, height: u16) -> ratatui::buffer::Buffer {
     let (_, mut settings) = settings("spaces-dump-form");
 
-    settings.spaces = SpacesTab::new(dir("dump-form", &[("work", "name = \"work\"\ncolor = \"sky\"\n")]));
+    settings.spaces = SpacesTab::new(dir("dump-form", &[("work", "name = \"work\"\n")]));
     settings.rail = true;
     settings.go(0);
     settings.spaces.open(1);
@@ -518,7 +495,7 @@ pub(crate) fn new_space_form(width: u16, height: u16) -> ratatui::buffer::Buffer
 /// The dump's rail after `d d` on work, which holds 1 thread: the refusal in its last rows.
 pub(crate) fn delete_refused(width: u16, height: u16) -> ratatui::buffer::Buffer {
     let (_, mut settings) = settings("spaces-dump-delete");
-    let spaces = dir("dump-delete", &[("work", "name = \"work\"\ncolor = \"sky\"\n")]);
+    let spaces = dir("dump-delete", &[("work", "name = \"work\"\n")]);
     let mut thread = crate::engine::store::Thread::new("fix the deploy", "task", &spaces, Vec::new());
 
     thread.space = Some("work".into());

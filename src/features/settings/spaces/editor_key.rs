@@ -4,8 +4,6 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, Mous
 use ratatui::layout::Position;
 
 use super::editor::{Editor, Row, Step, Stop};
-use super::editor_draw::VALUE;
-use crate::domain::spaces::COLORS;
 use crate::ui::textarea::TextArea;
 
 impl Editor {
@@ -22,8 +20,6 @@ impl Editor {
             KeyCode::Up | KeyCode::Char('k') | KeyCode::BackTab if self.focus == 0 => return Step::Up,
             KeyCode::Up | KeyCode::Char('k') | KeyCode::BackTab => self.focus -= 1,
             KeyCode::Down | KeyCode::Char('j') | KeyCode::Tab => self.focus = (self.focus + 1).min(last),
-            KeyCode::Left | KeyCode::Char('h') if stop.row == Row::Color => return self.recolor(false),
-            KeyCode::Right | KeyCode::Char('l') if stop.row == Row::Color => return self.recolor(true),
             KeyCode::Char('d') if armed => return self.delete(stop),
             KeyCode::Char('d') if self.item_of_list(stop) => {
                 self.armed = true;
@@ -48,7 +44,7 @@ impl Editor {
         }
 
         let at = Position::new(event.column, event.row);
-        let Some(&(rect, stop)) = self.hits.iter().find(|(rect, _)| rect.contains(at)) else {
+        let Some(&(_, stop)) = self.hits.iter().find(|(rect, _)| rect.contains(at)) else {
             return Step::Stay;
         };
 
@@ -61,10 +57,7 @@ impl Editor {
 
         self.focus = stop;
 
-        let clicked = match self.stop().row {
-            Row::Color => self.pick_color(at.x.checked_sub(rect.x + VALUE)),
-            _ => self.activate(self.stop()),
-        };
+        let clicked = self.activate(self.stop());
 
         if clicked == Step::Stay { applied } else { clicked }
     }
@@ -81,16 +74,6 @@ impl Editor {
         let added = self.stops().len().saturating_sub(count);
 
         (applied, if stop > from { stop + added } else { stop })
-    }
-
-    /// A click on the color row, COLUMN columns into its value: the color there.
-    fn pick_color(&mut self, column: Option<u16>) -> Step {
-        let Some(color) = column.and_then(color_at) else {
-            return Step::Stay;
-        };
-
-        self.space.color = color.to_string();
-        Step::Changed
     }
 
     /// STOP is a folder or a subscription: `d d` deletes it.
@@ -133,11 +116,6 @@ impl Editor {
         Step::Changed
     }
 
-    fn recolor(&mut self, forward: bool) -> Step {
-        self.cycle_color(forward);
-        Step::Changed
-    }
-
     /// `d d`: the folder or subscription at STOP out of the space (an account stays signed in).
     fn delete(&mut self, stop: Stop) -> Step {
         if !self.item_of_list(stop) {
@@ -163,8 +141,7 @@ impl Editor {
         gone
     }
 
-    /// enter on STOP: an input opens, the color turns, a subscription of 0 space joins, a button
-    /// acts.
+    /// enter on STOP: an input opens, a subscription of 0 space joins, a button acts.
     fn activate(&mut self, stop: Stop) -> Step {
         let adds = self.space.subscriptions.len() + self.free.len();
 
@@ -173,7 +150,6 @@ impl Editor {
         }
 
         match stop.row {
-            Row::Color => self.recolor(true),
             Row::Subscriptions if stop.item == adds => Step::SignIn("claude"),
             Row::Subscriptions if stop.item > adds => Step::SignIn("codex"),
             Row::Folders if stop.item < self.space.roots.len() => Step::Stay,
@@ -240,14 +216,4 @@ impl Editor {
             input.insert(&text.replace(['\n', '\r'], ""));
         }
     }
-}
-
-/// The color COLUMN columns into the choices ` ▪ sky  ▪ mauve `, drawn without the 1st blank.
-fn color_at(column: u16) -> Option<&'static str> {
-    let mut end = 0;
-
-    COLORS.into_iter().find(|name| {
-        end += name.len() as u16 + 4;
-        column + 1 < end
-    })
 }

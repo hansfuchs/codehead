@@ -245,11 +245,7 @@ fn skip_on_the_spaces_screen_removes_only_the_untouched_shipped_files() {
     let dir = spaces_dir("wizard-spaces-skip");
 
     crate::domain::spaces::seed(&dir, &[]).unwrap();
-    std::fs::write(
-        dir.join("personal.toml"),
-        "name = \"personal\"\ncolor = \"mauve\"\nhome = \"~/notes\"\n",
-    )
-    .unwrap();
+    std::fs::write(dir.join("personal.toml"), "name = \"personal\"\nhome = \"~/notes\"\n").unwrap();
 
     let mut wizard = setup(false);
 

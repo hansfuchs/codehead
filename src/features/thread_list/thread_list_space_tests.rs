@@ -1,7 +1,7 @@
 use crate::domain::spaces::Space;
 use crate::features::thread_list::{Focus, Mode, ThreadList};
+use crate::ui::space_filter;
 use crate::ui::thread_card::Card;
-use crate::ui::{space_filter, theme};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 fn card(id: &str, space: Option<&str>) -> Card {
@@ -14,11 +14,10 @@ fn card(id: &str, space: Option<&str>) -> Card {
     }
 }
 
-fn space(id: &str, color: &str) -> Space {
+fn space(id: &str) -> Space {
     Space {
         id: id.into(),
         name: id.into(),
-        color: color.into(),
         ..Space::default()
     }
 }
@@ -32,7 +31,7 @@ fn spaced_list() -> ThreadList {
     ];
     let mut list = ThreadList::new(Mode::Switch, None, None, cards);
 
-    list.spaces = vec![space("work", "sky"), space("personal", "mauve")];
+    list.spaces = vec![space("work"), space("personal")];
     list.focus = Focus::List;
     space_filter::set_pick(None);
 
@@ -64,7 +63,7 @@ fn the_space_row_sits_above_the_status_tabs_and_up_walks_the_rows() {
     let drawn = rows(&draw(&mut list));
 
     assert!(
-        drawn[2].contains("space      all 3   ▪ work 2   ▪ personal 0"),
+        drawn[2].contains("space      all 3   work 2   personal 0"),
         "{drawn:#?}"
     );
     assert!(drawn[3].contains("status"), "{drawn:#?}");
@@ -121,30 +120,6 @@ fn spaced_list_keeping_pick() -> ThreadList {
 
     space_filter::set_pick(pick);
     list
-}
-
-#[test]
-fn a_card_in_a_space_has_its_color_bar_in_column_0_outside_the_pill() {
-    let mut list = spaced_list();
-
-    let buffer = draw(&mut list);
-    let drawn = rows(&buffer);
-    let alpha = drawn.iter().position(|row| row.contains("alpha title")).unwrap();
-    let beta = drawn.iter().position(|row| row.contains("beta title")).unwrap();
-
-    assert_eq!(buffer[(0, alpha as u16)].symbol(), "▌", "{drawn:#?}");
-    assert_eq!(buffer[(0, alpha as u16)].fg, theme::pal().sky);
-    assert_ne!(
-        buffer[(0, alpha as u16)].bg,
-        theme::pal().accent,
-        "the bar is outside the cursor's pill"
-    );
-    assert_eq!(
-        buffer[(0, alpha as u16)].bg,
-        buffer[(0, alpha as u16 - 1)].bg,
-        "the bar keeps the bg under the card"
-    );
-    assert_ne!(buffer[(0, beta as u16)].symbol(), "▌", "0 space: 0 bar");
 }
 
 #[test]

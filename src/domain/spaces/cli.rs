@@ -3,9 +3,9 @@
 use std::path::Path;
 
 use super::file::write_checked;
-use super::{COLORS, dir, load, valid_id};
+use super::{dir, load, valid_id};
 
-const USAGE: &str = "usage: codehead space [list | add <id> [sky|mauve|teal|peach] | folder <id> <path>]";
+const USAGE: &str = "usage: codehead space [list | add <id> | folder <id> <path>]";
 
 /// `codehead space …`: see `USAGE`.
 pub(crate) fn main(args: &[String]) -> ! {
@@ -16,8 +16,7 @@ pub(crate) fn main(args: &[String]) -> ! {
 
     let outcome = match words.as_slice() {
         [] | ["list"] => list(&dir()),
-        ["add", id] => add(&dir(), id, COLORS[0]),
-        ["add", id, color] => add(&dir(), id, color),
+        ["add", id] => add(&dir(), id),
         ["folder", id, path] => folder(&dir(), id, Path::new(path)),
         _ => Err(USAGE.to_string()),
     };
@@ -30,7 +29,7 @@ pub(crate) fn main(args: &[String]) -> ! {
     std::process::exit(0)
 }
 
-/// 1 line per space: id, name, color, folders, GitHub owners, subscriptions.
+/// 1 line per space: id, name, folders, GitHub owners, subscriptions.
 pub(super) fn list(dir: &Path) -> Result<String, String> {
     let spaces = load(dir)?;
     if spaces.is_empty() {
@@ -41,10 +40,9 @@ pub(super) fn list(dir: &Path) -> Result<String, String> {
         .iter()
         .map(|space| {
             format!(
-                "{}  {}  {}  folders: {}  github: {}  subscriptions: {}",
+                "{}  {}  folders: {}  github: {}  subscriptions: {}",
                 space.id,
                 space.name,
-                space.color,
                 space.roots.join(", "),
                 space.github.owners.join(", "),
                 space.subscriptions.join(", "),
@@ -55,14 +53,10 @@ pub(super) fn list(dir: &Path) -> Result<String, String> {
     Ok(lines.join("\n"))
 }
 
-/// Writes `<id>.toml` with its name and color.
-pub(super) fn add(dir: &Path, id: &str, color: &str) -> Result<String, String> {
+/// Writes `<id>.toml` with its name.
+pub(super) fn add(dir: &Path, id: &str) -> Result<String, String> {
     if !valid_id(id) {
         return Err(format!("space {id}: id: only a-z, 0-9 and -"));
-    }
-
-    if !COLORS.contains(&color) {
-        return Err(format!("color {color}: 1 of {}", COLORS.join(", ")));
     }
 
     let path = dir.join(format!("{id}.toml"));
@@ -71,7 +65,7 @@ pub(super) fn add(dir: &Path, id: &str, color: &str) -> Result<String, String> {
     }
 
     std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
-    write_checked(dir, &path, "", &format!("name = \"{id}\"\ncolor = \"{color}\"\n"))?;
+    write_checked(dir, &path, "", &format!("name = \"{id}\"\n"))?;
 
     Ok(format!("space {id} added: {}", crate::infra::paths::tilde(&path)))
 }

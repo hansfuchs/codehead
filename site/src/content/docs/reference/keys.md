@@ -95,7 +95,6 @@ With 1 [space](/docs/concepts/spaces/) or more:
 | `↑` `↓`, `enter`, `d d` | settings › spaces rail: a space, open it, delete it (refused while threads use it) |
 | `↑` `↓` | a space's page: the rows; each row's hint bar names its keys |
 | `enter` | a space's page: edit the row (an input), add a folder, `+ Claude Code` / `+ Codex`: sign in; the form: `save`, `cancel` |
-| `←` `→`, `enter` | the row color: the previous / next color (`enter`: the next) |
 | `d d` | a folder or a subscription: out of the space (the account stays signed in) |
 | `r` | a subscription: renew its sign-in |
 | `esc` | a space's page: back to the rail; the form: cancel (its sign-ins dropped, 0 file) |

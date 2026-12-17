@@ -102,25 +102,20 @@ impl AgentForm {
         }
     }
 
-    /// The space row: work · personal · any space as the form's other choice rows, each `▪` in its
-    /// space's color (on the pill: the pill's text color).
+    /// The space row: work · personal · any space as the form's other choice rows.
     pub(super) fn space_line(&self, on: bool) -> Line<'static> {
         let mut spans = Vec::new();
         let choices = self
             .spaces
             .iter()
-            .map(|space| (Some(space.id.clone()), space.name.clone(), Some(&space.color)))
-            .chain(std::iter::once((None, "any space".to_string(), None)));
+            .map(|space| (Some(space.id.clone()), space.name.clone()))
+            .chain(std::iter::once((None, "any space".to_string())));
 
-        for (id, label, color) in choices {
-            let chosen = id == self.space;
-            let style = choice_style(chosen, on, theme::text());
-
-            let mark = color.map(|color| space_filter::mark_style(style, space_filter::color(color), chosen && on));
-
-            spans.push(Span::styled(" ", style));
-            spans.extend(mark.map(|mark| Span::styled("▪ ", mark)));
-            spans.push(Span::styled(format!("{label} "), style));
+        for (id, label) in choices {
+            spans.push(Span::styled(
+                format!(" {label} "),
+                choice_style(id == self.space, on, theme::text()),
+            ));
         }
 
         Line::from(spans)

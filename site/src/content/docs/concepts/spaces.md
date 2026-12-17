@@ -8,7 +8,7 @@ tools. Each thread runs in 1 space. An agent on a thread of `work` reads 0 folde
 `personal`, pushes to 0 repo outside the work owners and runs on a work subscription; the other
 way round the same.
 
-codehead ships 2 spaces, `personal` (mauve) and `work` (sky): the first start writes their
+codehead ships 2 spaces, `personal` and `work`: the first start writes their
 files when the spaces dir is missing. Accounts you had before go in by name: `*@work` into
 `work`, `*@personal` and `*@private` into `personal`; other accounts and the default logins stay
 in 0 space until you add them. The setup wizard asks the same (`2 spaces: …` or
@@ -28,7 +28,7 @@ the same one.
 2. **Origin owner.** Else the GitHub owner of its `origin` remote, when a space lists it in
    `github.owners`.
 3. **Your pick.** Else the new tab's repo row says `in no space` and a row `space` shows:
-   `▪ personal  ▪ work  + new space`, `←` `→` pick. It is preselected only when the origin
+   `personal  work  + new space`, `←` `→` pick. It is preselected only when the origin
    owner is a space's `github.user`. The thread waits for a pick (`pick a space (←→)`). At the
    start the picked space takes the repo: its folder into `roots`, its origin owner into
    `github.owners` when 0 space lists it yet. So you answer once per repo. `+ new space` opens
@@ -43,7 +43,7 @@ An agent file's `space` key, the **space** row of the agent form:
 
 | `space` | Form | Runs |
 | --- | --- | --- |
-| `"work"` | `work only` | on threads of `work` only, on a subscription of `work`. Its card shows `▪` in the space's color |
+| `"work"` | `work only` | on threads of `work` only, on a subscription of `work` |
 | unset | `any space` | on any thread, on the subscription of the thread's space |
 
 An agent of 1 space never joins, replaces (`⇄`), takes a flow step or gets a `send` on a thread
@@ -152,13 +152,12 @@ then says `⚠ sandbox off · other spaces visible`. The space page's row **sand
 ## In the TUI
 
 - **Filter row `space`** on the threads, agents and merge tabs and in the threads
-  sidebar: `space   all 7  ▪ work 4  ▪ personal 3`. `←` `→` pick; 1 pick per session, the same
+  sidebar: `space   all 7  work 4  personal 3`. `←` `→` pick; 1 pick per session, the same
   on every tab. Settings → agents adds `any space` (agents of 0 space). A pull request belongs to the
   space that lists its GitHub owner. Switching is a filter, never a mode: both spaces run side by
   side.
-- **Marks.** A thread or pull request card: `▌` in the space's color in its 1st column. The thread
-  view's header: `▪ work` before the title.
-- **settings › spaces.** Rows: name, color, folders, github user, github owners, ssh key, git
+- **The thread view's header** names the space after the title: `work`.
+- **settings › spaces.** Rows: name, folders, github user, github owners, ssh key, git
   identity, subscriptions, agents (the names of `work`, then `+3 of any space`), home repo, mcp
   servers, sandbox. Each edit saves the file. The new space form has the same rows and a
   preview (`hides from`, `runs on`); cancel drops the accounts its sign-ins made and writes 0
@@ -174,7 +173,6 @@ every sandbox.
 ```toml
 # ~/.config/codehead/spaces/work.toml
 name = "work"
-color = "sky"                                  # sky · mauve · teal · peach
 roots = ["~/projects/acme"]                    # folders: a repo under 1 is in the space
 github = { user = "me-acme", owners = ["acme", "github.acme.com/platform"], ssh_key = "~/.ssh/id_acme" }
 git = { email = "me@example.com" }             # user.email of its commits
@@ -186,7 +184,6 @@ mcp = ["acme-tools"]                           # codehead MCP servers, trackers,
 | Key | Meaning |
 | --- | --- |
 | `name` | the name the TUI shows; unset: the id |
-| `color` | `sky`, `mauve`, `teal` or `peach` (red, yellow and green are states); unset: `sky` |
 | `roots` | folders; `~` expands |
 | `github.user` | the gh login of its gh and HTTPS calls; unset: your default login |
 | `github.owners` | `owner` on github.com, `host/owner` elsewhere |
@@ -202,7 +199,7 @@ A folder, a GitHub owner or a subscription in 2 spaces is an error: the spaces d
 ## CLI
 
 ```text
-codehead space [list | add <id> [sky|mauve|teal|peach] | folder <id> <path>]
+codehead space [list | add <id> | folder <id> <path>]
 ```
 
 `list` (also with 0 words): 1 line per space with its folders, owners and subscriptions. `add`:

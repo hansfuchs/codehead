@@ -8,14 +8,8 @@ use std::path::{Path, PathBuf};
 
 pub(crate) use cli::main;
 
-/// The colors a space can take: 1 per space, its threads' mark.
-pub(crate) const COLORS: [&str; 4] = ["sky", "mauve", "teal", "peach"];
-
-/// The spaces codehead ships with (`seed`): id, color, the account names that go into it.
-const SEEDS: [(&str, &str, &[&str]); 2] = [
-    ("personal", "mauve", &["personal", "private"]),
-    ("work", "sky", &["work"]),
-];
+/// The spaces codehead ships with (`seed`): id, the account names that go into it.
+const SEEDS: [(&str, &[&str]); 2] = [("personal", &["personal", "private"]), ("work", &["work"])];
 
 /// 1 space, as its file holds it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Deserialize)]
@@ -25,7 +19,6 @@ pub(crate) struct Space {
     #[serde(skip)]
     pub(crate) id: String,
     pub(crate) name: String,
-    pub(crate) color: String,
     /// Folders (`~/projects/work`): a repo under 1 of them is in the space.
     pub(crate) roots: Vec<String>,
     pub(crate) github: Github,
@@ -91,18 +84,18 @@ pub(crate) fn accounts() -> Vec<String> {
         .collect()
 }
 
-/// The shipped spaces, `personal` (mauve) and `work` (sky): id, color, the ACCOUNTS of its names.
-pub(crate) fn shipped(accounts: &[String]) -> Vec<(&'static str, &'static str, Vec<String>)> {
+/// The shipped spaces, `personal` and `work`: id, the ACCOUNTS of its names.
+pub(crate) fn shipped(accounts: &[String]) -> Vec<(&'static str, Vec<String>)> {
     SEEDS
         .iter()
-        .map(|(id, color, names)| {
+        .map(|(id, names)| {
             let subscriptions = accounts
                 .iter()
                 .filter(|key| key.split_once('@').is_some_and(|(_, name)| names.contains(&name)))
                 .cloned()
                 .collect();
 
-            (*id, *color, subscriptions)
+            (*id, subscriptions)
         })
         .collect()
 }
@@ -116,8 +109,8 @@ pub(crate) fn seed(dir: &Path, accounts: &[String]) -> Result<(), String> {
 
     std::fs::create_dir_all(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
 
-    for (id, color, subscriptions) in shipped(accounts) {
-        let text = format!("name = \"{id}\"\ncolor = \"{color}\"\nsubscriptions = {subscriptions:?}\n");
+    for (id, subscriptions) in shipped(accounts) {
+        let text = format!("name = \"{id}\"\nsubscriptions = {subscriptions:?}\n");
         let path = dir.join(format!("{id}.toml"));
 
         std::fs::write(&path, text).map_err(|error| format!("{}: {error}", path.display()))?;
@@ -192,14 +185,6 @@ fn parse(path: &Path) -> Result<Space, String> {
 
     let text = std::fs::read_to_string(path).map_err(|error| format!("{label}: {error}"))?;
     let mut space: Space = toml::from_str(&text).map_err(|error| format!("{label}: {error}"))?;
-
-    if space.color.is_empty() {
-        space.color = COLORS[0].to_string();
-    }
-
-    if !COLORS.contains(&space.color.as_str()) {
-        return Err(format!("{label}: color {:?}: 1 of {}", space.color, COLORS.join(", ")));
-    }
 
     if space.name.trim().is_empty() {
         space.name.clone_from(&id);

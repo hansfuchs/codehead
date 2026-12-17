@@ -1,4 +1,4 @@
-//! The space filter row: ` space      all 7   ▪ work 4   ▪ personal 3`. 1 pick per session, shared
+//! The space filter row: ` space      all 7   work 4   personal 3`. 1 pick per session, shared
 //! by the threads, agents and merge tabs and the thread sidebar. ←→ (the owner's widget
 //! routes them) step the pick; only shown with 1+ space.
 
@@ -7,7 +7,6 @@ use std::cell::RefCell;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Position, Rect};
-use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Widget;
 use unicode_width::UnicodeWidthStr;
@@ -48,33 +47,11 @@ pub(crate) fn passes(pick: Option<&str>, space: Option<&str>) -> bool {
     }
 }
 
-/// The mark color of a space of color NAME (`sky`, `mauve`, `teal`, `peach`).
-pub(crate) fn color(name: &str) -> Color {
-    let palette = theme::pal();
-
-    match name {
-        "sky" => palette.sky,
-        "mauve" => palette.mauve,
-        "teal" => palette.teal,
-        "peach" => palette.peach,
-        _ => palette.accent,
-    }
-}
-
-/// The mark color of space ID among SPACES.
-pub(crate) fn color_of(spaces: &[Space], id: &str) -> Option<Color> {
-    spaces
-        .iter()
-        .find(|space| space.id == id)
-        .map(|space| color(&space.color))
-}
-
 /// 1 choice of the row.
 pub(crate) struct Choice {
     /// None: all; `ANY`: any space; else the space id.
     pub(crate) id: Option<String>,
     pub(crate) label: String,
-    pub(crate) color: Option<Color>,
 }
 
 /// The row's choices with their counts of the items' SPACES: all, each space, `any space` (ANY).
@@ -83,14 +60,12 @@ pub(crate) fn choices(spaces: &[Space], items: &[Option<&str>], any: bool) -> Ve
     let mut choices = vec![Choice {
         id: None,
         label: format!("all {}", items.len()),
-        color: None,
     }];
 
     for space in spaces {
         choices.push(Choice {
             id: Some(space.id.clone()),
             label: format!("{} {}", space.name, count(Some(&space.id))),
-            color: Some(color(&space.color)),
         });
     }
 
@@ -98,7 +73,6 @@ pub(crate) fn choices(spaces: &[Space], items: &[Option<&str>], any: bool) -> Ve
         choices.push(Choice {
             id: Some(ANY.into()),
             label: format!("any space {}", count(Some(ANY))),
-            color: None,
         });
     }
 
@@ -151,7 +125,7 @@ impl Pills {
     }
 }
 
-/// The row on AREA's 1st line: the pick as a tab pill (FOCUSED: accent), a space's `▪` in its color.
+/// The row on AREA's 1st line: the pick as a tab pill (FOCUSED: accent).
 pub(crate) fn draw(buf: &mut Buffer, area: Rect, choices: &[Choice], focused: bool) -> Pills {
     if area.height == 0 || choices.is_empty() {
         return Pills::default();
@@ -172,7 +146,7 @@ pub(crate) fn draw(buf: &mut Buffer, area: Rect, choices: &[Choice], focused: bo
 
         pills.push((Rect { x, width, ..row }.intersection(row), choice.id.clone()));
         x += width + 1;
-        spans.extend(choice_spans(&choice.label, choice.color, i == at, focused));
+        spans.push(choice_span(&choice.label, i == at, focused));
         spans.push(Span::raw(" "));
     }
 
@@ -201,9 +175,7 @@ pub(crate) fn draw(buf: &mut Buffer, area: Rect, choices: &[Choice], focused: bo
 }
 
 fn pill_width(choice: &Choice) -> u16 {
-    let mark = if choice.color.is_some() { 2 } else { 0 };
-
-    (choice.label.width() + mark + 2) as u16
+    (choice.label.width() + 2) as u16
 }
 
 /// The choices in view in ROOM columns: the picked one (AT) always, 2 columns stay for the `›`.
@@ -224,30 +196,9 @@ fn window(choices: &[Choice], at: usize, room: u16) -> std::ops::Range<usize> {
     start..end
 }
 
-/// 1 choice ` ▪ label ` as a tab (PICKED, FOCUSED: the pill): the `▪` (COLOR: a space's) in the
-/// space's color, the pill's own text color on the pill.
-pub(crate) fn choice_spans(label: &str, color: Option<Color>, picked: bool, focused: bool) -> Vec<Span<'static>> {
-    let style = theme::tab(picked, focused);
-    let mut spans = vec![Span::styled(" ", style)];
-
-    if let Some(color) = color {
-        spans.push(Span::styled("▪ ", mark_style(style, color, picked && focused)));
-    }
-
-    spans.push(Span::styled(format!("{label} "), style));
-
-    spans
-}
-
-/// The `▪` of a space of COLOR in a span of STYLE: on a PILL the pill's text color (a space color
-/// on the accent bg reads as noise), else the space's color, plain: a chosen name's bold and
-/// underline stay on the name.
-pub(crate) fn mark_style(style: Style, color: Color, pill: bool) -> Style {
-    if pill {
-        style
-    } else {
-        style.fg(color).remove_modifier(Modifier::BOLD | Modifier::UNDERLINED)
-    }
+/// 1 choice ` label ` as a tab (PICKED, FOCUSED: the pill).
+pub(crate) fn choice_span(label: &str, picked: bool, focused: bool) -> Span<'static> {
+    Span::styled(format!(" {label} "), theme::tab(picked, focused))
 }
 
 #[cfg(test)]

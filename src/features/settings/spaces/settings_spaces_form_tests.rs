@@ -5,7 +5,7 @@ use super::*;
 
 /// The form of `+ new space` in a dir with 1 space, open, named NAME.
 fn form_named(test: &str, name: &str) -> (PathBuf, SpacesTab) {
-    let spaces = dir(test, &[("work", "name = \"work\"\ncolor = \"sky\"\n")]);
+    let spaces = dir(test, &[("work", "name = \"work\"\n")]);
     let mut tab = SpacesTab::new(spaces.clone());
 
     tab.open(1);
@@ -23,7 +23,7 @@ fn the_form_previews_the_space_and_save_writes_its_file() {
 
     let rows = drawn(&mut tab, 110, 30).join("\n");
 
-    assert!(rows.contains("new space") && rows.contains("▪ Side Gig"), "{rows}");
+    assert!(rows.contains("new space") && rows.contains("Side Gig"), "{rows}");
     assert!(rows.contains("hides from") && rows.contains("work") && rows.contains("0 subscription · agents ask"));
     assert!(rows.contains("folders  0"), "{rows}");
     assert!(rows.contains(" save    cancel"), "{rows}");
@@ -32,8 +32,8 @@ fn the_form_previews_the_space_and_save_writes_its_file() {
         "enter: save shows only on save"
     );
 
-    // name, color, + add folder, user, owners, ssh key, git identity, 2 sign-ins, home, sandbox
-    presses(&mut tab, KeyCode::Down, 11);
+    // name, + add folder, user, owners, ssh key, git identity, 2 sign-ins, home, sandbox
+    presses(&mut tab, KeyCode::Down, 10);
 
     assert_eq!(tab.help(false), &[("↑↓", "row"), ("enter", "save"), ("esc", "cancel")]);
 
@@ -41,10 +41,7 @@ fn the_form_previews_the_space_and_save_writes_its_file() {
 
     let text = std::fs::read_to_string(spaces.join("side-gig.toml")).unwrap();
 
-    assert!(
-        text.contains("name = \"Side Gig\"") && text.contains("color = \"mauve\""),
-        "{text}"
-    );
+    assert!(text.contains("name = \"Side Gig\""), "{text}");
     assert!(tab.form.is_none());
     assert_eq!(tab.spaces[tab.open].id, "side-gig", "its page opens");
 }
@@ -53,7 +50,7 @@ fn the_form_previews_the_space_and_save_writes_its_file() {
 fn cancel_writes_0_file_and_drops_the_forms_sign_ins() {
     let (spaces, mut tab) = form_named("form-cancel", "formgone");
 
-    presses(&mut tab, KeyCode::Down, 8);
+    presses(&mut tab, KeyCode::Down, 7);
     tab.key(press(KeyCode::Enter));
 
     let sign_in = tab.take_sign_in().unwrap();
@@ -99,8 +96,8 @@ fn enter_on_a_subscription_of_0_space_adds_it_to_the_new_space() {
         form.editor.free = vec!["claude@spare".into()];
     }
 
-    // name, color, + add folder, user, owners, ssh key, git identity: the free subscription
-    presses(&mut tab, KeyCode::Down, 7);
+    // name, + add folder, user, owners, ssh key, git identity: the free subscription
+    presses(&mut tab, KeyCode::Down, 6);
     let help = tab.help(false).to_vec();
     let listed = drawn(&mut tab, 110, 30).join("\n");
 
@@ -121,7 +118,7 @@ fn enter_on_a_subscription_of_0_space_adds_it_to_the_new_space() {
 }
 
 #[test]
-fn a_click_applies_the_open_input_and_a_click_on_a_color_picks_it() {
+fn a_click_on_another_row_applies_the_open_input() {
     let dir = std::env::temp_dir().join(format!("codehead-space-click-{}", std::process::id()));
     let mut form = SpaceForm::new(&dir);
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
@@ -133,22 +130,18 @@ fn a_click_applies_the_open_input_and_a_click_on_a_color_picks_it() {
         row,
         modifiers: KeyModifiers::NONE,
     };
-    let (name, color) = (form.editor.hits[0].0, form.editor.hits[1].0);
+    let (name, folders) = (form.editor.hits[0].0, form.editor.hits[1].0);
 
     form.mouse(click(name.x, name.y));
     form.paste("work");
-    form.mouse(click(
-        color.x + crate::features::settings::spaces::editor_draw::VALUE + 7,
-        color.y,
-    ));
+    form.mouse(click(folders.x, folders.y));
 
     assert_eq!(form.editor.space.name, "work", "the click keeps the typed name");
-    assert_eq!(form.editor.space.color, crate::domain::spaces::COLORS[1]);
 }
 
 #[test]
 fn a_click_on_a_sign_in_saves_the_open_name_first() {
-    let spaces = dir("click-sign-in", &[("work", "name = \"work\"\ncolor = \"sky\"\n")]);
+    let spaces = dir("click-sign-in", &[("work", "name = \"work\"\n")]);
     let mut tab = SpacesTab::new(spaces.clone());
 
     let click = |tab: &mut SpacesTab, index: usize| {
@@ -166,8 +159,8 @@ fn a_click_on_a_sign_in_saves_the_open_name_first() {
     click(&mut tab, 0);
     typed(&mut tab, "Z");
 
-    // name, color, + add folder, user, owners, ssh key, git identity, + Claude Code
-    click(&mut tab, 7);
+    // name, + add folder, user, owners, ssh key, git identity, + Claude Code
+    click(&mut tab, 6);
 
     let saved = std::fs::read_to_string(spaces.join("work.toml")).unwrap_or_default();
 

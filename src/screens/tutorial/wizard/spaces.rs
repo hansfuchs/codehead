@@ -31,7 +31,7 @@ impl SpacesState {
     pub(super) fn in_dir(dir: PathBuf, accounts: Vec<String>) -> Self {
         let logins: Vec<(&str, Option<(String, String)>)> = spaces::shipped(&accounts)
             .into_iter()
-            .map(|(id, _, keys)| (id, login(id, &keys)))
+            .map(|(id, keys)| (id, login(id, &keys)))
             .collect();
         let shipped: Vec<&str> = logins.iter().map(|(id, _)| *id).collect();
 
@@ -85,7 +85,7 @@ impl SpacesState {
 
         let untouched = spaces::shipped(&[])
             .into_iter()
-            .map(|(id, _, _)| id)
+            .map(|(id, _)| id)
             .filter(|id| file::untouched_seed(&self.dir, id));
 
         for id in untouched {

@@ -6,11 +6,10 @@ use crate::domain::spaces::Space;
 use crate::ui::{space_filter, theme};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
-fn space(id: &str, color: &str, subscriptions: &[&str]) -> Space {
+fn space(id: &str, subscriptions: &[&str]) -> Space {
     Space {
         id: id.into(),
         name: id.into(),
-        color: color.into(),
         subscriptions: subscriptions.iter().map(|key| (*key).to_string()).collect(),
         ..Space::default()
     }
@@ -21,8 +20,8 @@ fn new_agent_form() -> App {
     let mut app = test_app();
 
     app.task_space.spaces = vec![
-        space("work", "sky", &["claude@work", "claude@ops"]),
-        space("personal", "mauve", &["claude@me"]),
+        space("work", &["claude@work", "claude@ops"]),
+        space("personal", &["claude@me"]),
     ];
     space_filter::set_pick(None);
     app.run(Act::NewAgent);
@@ -53,7 +52,7 @@ fn the_space_row_follows_the_name_and_right_picks_the_space_with_an_underline() 
 
     let rows = drawn(&mut app, 160, 48);
 
-    assert!(rows.contains("space      ▪ work  ▪ personal  any space"), "{rows}");
+    assert!(rows.contains("space      work  personal  any space"), "{rows}");
     assert!(!rows.contains("login   "), "any space: 0 login row: {rows}");
 
     press(&mut app, KeyCode::Right);
@@ -118,7 +117,7 @@ fn zero_spaces_draw_no_space_row_and_down_from_the_name_reaches_the_harness() {
 
 #[test]
 fn the_profile_runs_on_each_space_and_a_space_with_0_subscription_reads_yellow() {
-    let spaces = [space("work", "sky", &["codex@work"]), space("personal", "mauve", &[])];
+    let spaces = [space("work", &["codex@work"]), space("personal", &[])];
     let agent = Agent {
         name: "rex".into(),
         harness: "codex".into(),

@@ -38,7 +38,6 @@ fn free_keys(form: bool) -> Keys {
 
 fn page_keys(row: Row, item: bool) -> Keys {
     match row {
-        Row::Color => &[("↑↓", "row"), ("←→", "color"), ("esc", "rail")],
         Row::Folders if item => &[("↑↓", "row"), ("d d", "delete"), ("esc", "rail")],
         Row::Folders => &[("↑↓", "row"), ("enter", "add folder"), ("esc", "rail")],
         Row::Subscriptions if item => &[
@@ -55,7 +54,6 @@ fn page_keys(row: Row, item: bool) -> Keys {
 
 fn form_keys(row: Row, item: bool) -> Keys {
     match row {
-        Row::Color => &[("↑↓", "row"), ("←→", "color"), ("esc", "cancel")],
         Row::Folders if item => &[("↑↓", "row"), ("d d", "delete"), ("esc", "cancel")],
         Row::Folders => &[("↑↓", "row"), ("enter", "add folder"), ("esc", "cancel")],
         Row::Subscriptions if item => &[

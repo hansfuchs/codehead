@@ -14,7 +14,7 @@ fn load_reads_each_file_with_its_stem_as_id() {
     write(
         &dir,
         "work",
-        "name = \"Work\"\ncolor = \"teal\"\nroots = [\"/w\"]\n[github]\nowners = [\"acme\"]\n",
+        "name = \"Work\"\nroots = [\"/w\"]\n[github]\nowners = [\"acme\"]\n",
     );
     write(&dir, "private", "subscriptions = [\"claude@me\"]\nhome = \"~/x\"\n");
 
@@ -23,9 +23,9 @@ fn load_reads_each_file_with_its_stem_as_id() {
     let ids: Vec<&str> = spaces.iter().map(|space| space.id.as_str()).collect();
 
     assert_eq!(ids, ["private", "work"]);
-    assert_eq!((spaces[1].name.as_str(), spaces[1].color.as_str()), ("Work", "teal"));
+    assert_eq!(spaces[1].name, "Work");
     assert_eq!(spaces[1].github.owners, ["acme"]);
-    assert_eq!((spaces[0].name.as_str(), spaces[0].color.as_str()), ("private", "sky"));
+    assert_eq!(spaces[0].name, "private");
 }
 
 #[test]
@@ -36,12 +36,8 @@ fn load_without_dir_gives_0_spaces() {
 }
 
 #[test]
-fn load_refuses_bad_color_bad_id_and_shared_keys() {
+fn load_refuses_bad_id_and_shared_keys() {
     let dir = temp_dir("spaces-bad");
-
-    write(&dir, "work", "color = \"red\"\n");
-
-    assert!(load(&dir).unwrap_err().contains("color \"red\""));
 
     write(&dir, "work", "subscriptions = [\"claude@work\"]\n");
     write(&dir, "private", "subscriptions = [\"claude@work\"]\n");
@@ -134,11 +130,11 @@ fn cli_add_and_folder_write_and_check() {
 
     std::fs::create_dir_all(&folder).unwrap();
 
-    cli::add(&dir, "work", "teal").unwrap();
+    cli::add(&dir, "work").unwrap();
     cli::folder(&dir, "work", &folder).unwrap();
     let again = cli::folder(&dir, "work", &folder).unwrap();
 
-    cli::add(&dir, "private", "sky").unwrap();
+    cli::add(&dir, "private").unwrap();
     let clash = cli::folder(&dir, "private", &folder).unwrap_err();
 
     assert!(again.ends_with("already there"));
@@ -148,8 +144,8 @@ fn cli_add_and_folder_write_and_check() {
             .unwrap()
             .contains("roots")
     );
-    assert_eq!(cli::add(&dir, "work", "sky").unwrap_err(), "space work: already there");
-    assert!(cli::list(&dir).unwrap().contains("work  work  teal  folders: "));
+    assert_eq!(cli::add(&dir, "work").unwrap_err(), "space work: already there");
+    assert!(cli::list(&dir).unwrap().contains("work  work  folders: "));
 }
 
 #[test]
@@ -160,12 +156,9 @@ fn seed_writes_the_shipped_spaces_into_an_absent_dir() {
 
     let spaces = load(&dir).unwrap();
 
-    let shipped: Vec<(&str, &str)> = spaces
-        .iter()
-        .map(|space| (space.id.as_str(), space.color.as_str()))
-        .collect();
+    let shipped: Vec<&str> = spaces.iter().map(|space| space.id.as_str()).collect();
 
-    assert_eq!(shipped, [("personal", "mauve"), ("work", "sky")]);
+    assert_eq!(shipped, ["personal", "work"]);
 }
 
 #[test]

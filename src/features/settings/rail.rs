@@ -3,20 +3,19 @@
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
-use ratatui::style::Color;
-use ratatui::text::{Line, Span};
+use ratatui::text::Line;
 use ratatui::widgets::Paragraph;
 
 use super::{Action, Settings, Sub};
-use crate::ui::{space_filter, theme};
+use crate::ui::theme;
 
 /// An entry of the rail: what it opens (SECTION: of the codehead form, the space).
 pub(super) struct Entry {
     pub(super) sub: Sub,
     pub(super) section: usize,
     pub(super) label: String,
-    /// The color of its `▪` (a space's).
-    pub(super) color: Option<Color>,
+    /// `+ new space`: an action, in accent like every `+`.
+    pub(super) adds: bool,
     /// The title of its group.
     pub(super) group: &'static str,
 }
@@ -38,11 +37,11 @@ impl Settings {
             .entries()
             .into_iter()
             .enumerate()
-            .map(|(section, (label, color))| Entry {
+            .map(|(section, (label, adds))| Entry {
                 sub: Sub::Spaces,
                 section,
                 label,
-                color,
+                adds,
                 group: "spaces",
             });
 
@@ -50,7 +49,7 @@ impl Settings {
             sub: Sub::Codehead,
             section,
             label: found.title.to_string(),
-            color: None,
+            adds: false,
             group: "codehead",
         });
 
@@ -58,7 +57,7 @@ impl Settings {
             sub,
             section: 0,
             label: label.to_string(),
-            color: None,
+            adds: false,
             group,
         });
 
@@ -153,25 +152,14 @@ impl Settings {
                 let first = at == 0 || entries[at - 1].group != entry.group;
                 let title = first.then(|| (Line::styled(format!(" {}", entry.group), theme::muted()), None));
 
-                let pill = at == open && keys;
-
                 let style = match (at == open, keys) {
                     (true, true) => theme::pill(),
                     (true, false) => theme::pill_dim(),
-                    // `+ new space`: an action, in accent like every `+`
-                    _ if entry.sub == Sub::Spaces && entry.color.is_none() => theme::accent(),
+                    _ if entry.adds => theme::accent(),
                     _ => theme::text(),
                 };
 
-                let line = match entry.color {
-                    Some(color) => Line::from(vec![
-                        Span::raw("  "),
-                        Span::styled("▪ ", space_filter::mark_style(style, color, pill)),
-                        Span::raw(entry.label.clone()),
-                    ])
-                    .style(style),
-                    None => Line::styled(format!("  {}", entry.label), style),
-                };
+                let line = Line::styled(format!("  {}", entry.label), style);
 
                 title.into_iter().chain([(line, Some(at))])
             })

@@ -3,11 +3,10 @@
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
-use ratatui::text::{Line, Span};
+use ratatui::text::Line;
 use ratatui::widgets::Paragraph;
 
 use super::SpacesTab;
-use super::lines::color;
 use crate::ui::theme;
 
 const INTRO: [&str; 4] = [
@@ -22,10 +21,7 @@ impl SpacesTab {
         if let Some(form) = self.form.as_mut() {
             form.draw(frame, area, active);
         } else if let Some(page) = self.page.as_mut() {
-            let head = Line::from(vec![
-                Span::styled("▪ ", theme::fg(color(&page.space.color))),
-                Span::styled(page.space.name.clone(), theme::accent_bold()),
-            ]);
+            let head = Line::styled(page.space.name.clone(), theme::accent_bold());
             let rows = Rect {
                 y: area.y + 2,
                 height: area.height.saturating_sub(2),

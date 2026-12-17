@@ -4,13 +4,12 @@
 use ratatui::layout::Rect;
 
 use super::lines::{SubLine, sub_lines};
-use crate::domain::spaces::{COLORS, Space};
+use crate::domain::spaces::Space;
 use crate::ui::textarea::TextArea;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Row {
     Name,
-    Color,
     Folders,
     User,
     Owners,
@@ -26,9 +25,8 @@ pub(super) enum Row {
 }
 
 /// The rows of a space's page.
-pub(super) const PAGE_ROWS: [Row; 12] = [
+pub(super) const PAGE_ROWS: [Row; 11] = [
     Row::Name,
-    Row::Color,
     Row::Folders,
     Row::User,
     Row::Owners,
@@ -42,9 +40,8 @@ pub(super) const PAGE_ROWS: [Row; 12] = [
 ];
 
 /// The rows of the new space form.
-pub(super) const FORM_ROWS: [Row; 12] = [
+pub(super) const FORM_ROWS: [Row; 11] = [
     Row::Name,
-    Row::Color,
     Row::Folders,
     Row::User,
     Row::Owners,
@@ -252,13 +249,5 @@ impl Editor {
         self.space.roots.push(root);
 
         true
-    }
-
-    /// The color after (FORWARD) or before the space's.
-    pub(super) fn cycle_color(&mut self, forward: bool) {
-        let at = COLORS.iter().position(|color| *color == self.space.color).unwrap_or(0);
-        let step = if forward { 1 } else { COLORS.len() - 1 };
-
-        self.space.color = COLORS[(at + step) % COLORS.len()].to_string();
     }
 }

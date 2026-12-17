@@ -17,12 +17,12 @@ fn app_with_spaces(tag: &str, work_root: Option<&str>) -> (App, std::path::PathB
     );
     std::fs::write(
         dir.join("personal.toml"),
-        "name = \"personal\"\ncolor = \"mauve\"\n[github]\nuser = \"hans\"\n",
+        "name = \"personal\"\n[github]\nuser = \"hans\"\n",
     )
     .unwrap();
     std::fs::write(
         dir.join("work.toml"),
-        format!("name = \"work\"\ncolor = \"sky\"\n{roots}[github]\nowners = [\"acme\"]\n"),
+        format!("name = \"work\"\n{roots}[github]\nowners = [\"acme\"]\n"),
     )
     .unwrap();
 
@@ -63,7 +63,7 @@ fn a_repo_in_a_space_shows_its_chip_and_0_space_row() {
     });
     let text = dump(&mut app, 140, 50);
 
-    assert!(text.contains("▪ work"), "{text}");
+    assert!(text.contains("work"), "{text}");
     assert!(!app.fields().contains(&Field::Space));
     assert_eq!(app.thread_space().as_deref(), Some("work"));
 }
@@ -76,7 +76,7 @@ fn a_repo_in_no_space_shows_the_row_preselected_by_its_owner() {
     let text = dump(&mut app, 140, 50);
 
     assert!(text.contains("  0 space"), "{text}");
-    assert!(text.contains("▪ personal"), "{text}");
+    assert!(text.contains("personal"), "{text}");
     assert!(text.contains("+ new space"), "{text}");
     assert!(
         text.contains(&format!(
@@ -154,7 +154,7 @@ fn new_space_round_trip_returns_with_the_space_picked() {
     assert!(form.contains("new space"), "{form}");
     assert!(app.task_space.form.is_none());
     assert_eq!(app.task_space.picked.as_deref(), Some("dots"));
-    assert!(back.contains("▪ dots"), "{back}");
+    assert!(back.contains("dots"), "{back}");
     assert_eq!(
         dots.roots,
         vec![crate::infra::paths::tilde(repo.canonicalize().unwrap())]
@@ -205,7 +205,7 @@ fn left_on_the_space_row_picks_the_space_before_then_enters_the_sidebar() {
     assert_eq!(personal.as_deref(), Some("personal"));
     assert!(stayed);
     assert_eq!(spaced.as_deref(), Some("personal"));
-    assert!(row.contains("▪ personal"), "{row}");
+    assert!(row.contains("personal"), "{row}");
     assert!(app.compose.field == Field::Agents);
 }
 
