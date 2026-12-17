@@ -80,7 +80,7 @@ fn scripts_in_order_and_their_env() {
     std::fs::create_dir_all(repo_dir.join(".codehead")).unwrap();
     std::fs::write(
         repo_dir.join(".codehead/setup"),
-        "echo port=$CODEHEAD_PORT root=$CODEHEAD_ROOT\nexit 3\n",
+        "echo port=$CODEHEAD_PORT root=$CODEHEAD_ROOT name=$CONDUCTOR_WORKSPACE_NAME path=$CONDUCTOR_WORKSPACE_PATH\nexit 3\n",
     )
     .unwrap();
     let (argv, label, _) = script(&repo_dir, "setup").unwrap();
@@ -95,7 +95,15 @@ fn scripts_in_order_and_their_env() {
     );
 
     assert!(!ok, "exit 3: failed");
-    assert_eq!(out.trim(), "port=40010 root=/r");
+    assert_eq!(
+        out.trim(),
+        format!("port=40010 root=/r name=b path={}", repo_dir.display())
+    );
+    assert!(
+        env(Path::new("/r"), Path::new("/w/lisbon"), "t1", "", None)
+            .contains(&("CONDUCTOR_WORKSPACE_NAME".into(), "lisbon".into())),
+        "0 branch: the folder's name"
+    );
 
     let _ = std::fs::remove_dir_all(repo_dir);
 }

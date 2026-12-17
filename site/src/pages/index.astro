@@ -1,8 +1,4 @@
 ---
-/* DRAFT COPY (2026-11-28). Every public sentence on this page was written by an agent from
- * notes/gtm-brief.md. The owner rewrites all of it in their own words before a deploy, the
- * founder note first. While DRAFT is true the page shows a draft strip and asks search engines
- * not to index it. Facts were checked against src/ on 2026-11-28: notes/site-rework-2026-11-28.md. */
 import Base from '../layouts/Base.astro';
 import Demo from '../components/Demo.astro';
 import Tabs from '../components/Tabs.astro';
@@ -15,7 +11,6 @@ import Views from '../components/Views.astro';
 import '../styles/landing.css';
 import '../styles/core-remote.css';
 
-const DRAFT = false;
 const repo = 'https://github.com/hansfuchs/codehead';
 /** The hero's text: what the reader keeps, then how. `lead` stays the plain description (meta, JSON-LD). */
 const pitch =
@@ -147,7 +142,6 @@ const jsonld = {
   title="codehead · a terminal UI for coding agents"
   description="A terminal UI for coding agents. codehead runs them in your terminal, checks their work with your tests, linters and benchmarks, and sorts the diff by risk."
   jsonld={jsonld}
-  noindex={DRAFT}
 >
   <Tabs current="home" />
 

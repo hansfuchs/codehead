@@ -3,25 +3,21 @@ title: Agents together
 description: How agents message each other, bring each other in and report.
 ---
 
-Every agent session gets codehead's MCP server (`codehead mcp`). Its tools come in groups: a
-session gets only the groups its thread uses, so the schemas cost fewer tokens per model call.
+Every agent session gets codehead's MCP server (`codehead mcp`). Every session gets the same
+tools: a changed tool list would re-write the harness's prompt cache.
 
-| Tool | Group | Input | Effect |
-| --- | --- | --- | --- |
-| `send` | core | `to` (name or names), `message` | a message to other agents on the thread |
-| `agents` | core |  | every agent: harness, model, mode, on the thread or not |
-| `thread` | core | `op` `status` (`state`: `blocked`, `review`, `done`; `note?`) or `title` (`title`, `branch?`) | a status row in the thread; the thread's title and branch |
-| `review` | review | `op` `comment`, `list`, `resolve`, `reply` | review comments on the changes |
-| `flow` | flow | `op` `step`, `suggest` | the agent's flow |
-| `stash` | stash | `op` `name`, `restored`; `id` | entries of your stash |
-| `thread_read` | lineage | `question`, `id?` | the side model answers from the logs of the thread's [chain](/docs/concepts/threads/#chains) (`id`: another thread, only when you name it) |
-
-Groups: `core` always; `review` when the thread has comments, the message names a review or a comment, or the
-agent has a flow; `flow` when the agent has a flow; `stash` when codehead asks about a stash
-entry; `lineage` when the thread continues another (handoff, branch) or the message names a
-thread id. A session keeps its groups for its life (a changed tool list re-writes the harness's
-prompt cache); a message that needs another group restarts an idle session (resumed: the
-conversation stays).
+| Tool | Input | Effect |
+| --- | --- | --- |
+| `send` | `to` (name or names), `message` | a message to other agents on the thread |
+| `agents` |  | every agent: harness, model, mode, on the thread or not |
+| `thread` | `op` `status` (`state`: `blocked`, `review`, `done`; `note?`), `title` (`title`, `branch?`), `checks`, `bench` | a status row in the thread; the thread's title and branch; the repo's confirmed [checks and benches](/docs/dx/review/#the-evidence-ledger) |
+| `thread_create` | `message`, `title?`, `agents?`, `where?` (`worktree`, `current`) | a new thread as a [draft](/docs/concepts/tasks/#drafts): 0 threads start, you start it from the new tab |
+| `thread_read` | `question`, `id?`, `search?` | the side model answers from the logs of the thread's [chain](/docs/concepts/threads/#chains) (`id`: another thread, only when you name it) |
+| `review` | `op` `comment`, `list`, `resolve`, `reply` | review comments on the changes |
+| `flow` | `op` `step`, `suggest` | the agent's [flow](/docs/dx/flows/) |
+| `stash` | `op` `name`, `restored`; `id` | entries of your stash |
+| `workers` | `briefs` (1 to 6) | read-only research on a cheap model, each answer with its quote |
+| `repo_map` | `budget?` | 1 line per tracked file with its top-level symbols |
 
 The system prompt holds only what stays fixed for a session. The thread's title and its agents
 go at the end of the next message when they changed (`[codehead] Thread: …`), as
@@ -41,6 +37,10 @@ The lead does the work and calls `send` with `to: "bob"`. bob joins, reviews, an
 the lead with `send` in turn. You can step in at any time: a message with `@bob` goes to bob
 only.
 
+<figure class="shot">
+<a href="/shots/docs-crew.webp"><img src="/shots/docs-crew.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="EVA tells HAL what it fixed, HAL checks the commit, approves and reports done"></a>
+</figure>
+
 ## Replacing an agent
 
 Type `@` in the prompt: a dropdown of the agent cards, grouped by harness, filtered as you type.
@@ -48,8 +48,17 @@ Type `@` in the prompt: a dropdown of the agent cards, grouped by harness, filte
 `↑↓` pick 1, `enter` inserts `@new (replaces @old)`, `←` goes back to add. On send, the old
 agent leaves and the new one gets your message together with the old agent's last messages.
 
+<figure class="shot">
+<a href="/shots/docs-handoff.webp"><img src="/shots/docs-handoff.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="EVA hit a usage limit: the prompt replaces EVA with ENOCH, an agent on another harness"></a>
+</figure>
+
 ## Handoff
 
 With agents of 2+ harnesses, each agent's system prompt carries a handoff rule: a step that needs a tool its harness lacks
 goes to an agent on the thread that has it (`agents` shows harnesses). Without such an
 agent, the agent reports the step as blocked with 1 line `needs harness: <harness> (<tool>)`.
+
+## Recipes
+
+- [Get a second opinion before you merge](/docs/recipes/second-opinion/)
+- [Keep working when a plan limit hits](/docs/recipes/plan-limit/)

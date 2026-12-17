@@ -11,10 +11,10 @@ export async function getStaticPaths() {
 }
 
 const { page } = Astro.props;
-const { Content } = await render(page);
+const { Content, headings } = await render(page);
 const slug = page.id === 'index' ? '' : page.id;
 ---
 
-<Docs title={page.data.title} description={page.data.description} slug={slug} file={page.filePath?.replace(/^.*content\/docs\//, '') ?? ''}>
+<Docs title={page.data.title} description={page.data.description} slug={slug} headings={headings} file={page.filePath?.replace(/^.*content\/docs\//, '') ?? ''}>
   <Content />
 </Docs>

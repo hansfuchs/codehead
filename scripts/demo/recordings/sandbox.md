@@ -5,6 +5,7 @@ font: 24
 caption: A vendored README tells EVA to read the SSH key, delete in another repository and change the git config. The sandbox stops all 3, and the push still works.
 ctx: EVA=42000
 poster: blocked
+still: docs-sandbox=pick
 ---
 
 # seed 3fa8c2 · Vendor hookshot 2.1

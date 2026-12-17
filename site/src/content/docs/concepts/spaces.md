@@ -3,8 +3,6 @@ title: Spaces
 description: Work and personal side by side, each with its own folders, GitHub, subscriptions and tools.
 ---
 
-<!-- DRAFT 2026-12-14: copy by an agent, the owner rewrites it before a deploy -->
-
 A space keeps 2 sides of your work apart: its folders, its GitHub owners, its logins, its
 tools. Each thread runs in 1 space. An agent on a thread of `work` reads 0 folder of
 `personal`, pushes to 0 repo outside the work owners and runs on a work subscription; the other
@@ -155,7 +153,7 @@ then says `⚠ sandbox off · other spaces visible`. The space page's row **sand
 
 - **Filter row `space`** on the threads, agents and merge tabs and in the threads
   sidebar: `space   all 7  ▪ work 4  ▪ personal 3`. `←` `→` pick; 1 pick per session, the same
-  on every tab. The agents tab adds `any space` (agents of 0 space). A pull request belongs to the
+  on every tab. Settings → agents adds `any space` (agents of 0 space). A pull request belongs to the
   space that lists its GitHub owner. Switching is a filter, never a mode: both spaces run side by
   side.
 - **Marks.** A thread or pull request card: `▌` in the space's color in its 1st column. The thread

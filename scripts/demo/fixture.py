@@ -175,6 +175,14 @@ grep -q 'the reason is an enum' tests/webhook_retry.rs 2>/dev/null && tests=46
 case "$1" in
 test)
     sleep 2.4
+    if [ -f tests/webhook_backoff.rs ]; then # the quick start's bug: 1 new test, red without the fix
+        if grep -q 'saturating_pow' src/webhook/retry.rs; then
+            echo "test result: ok. 41 passed; 0 failed; 0 ignored; finished in 2.28s"
+            exit 0
+        fi
+        echo "test result: FAILED. 40 passed; 1 failed; 0 ignored; finished in 1.92s"
+        exit 101
+    fi
     if [ "$tests" -gt 40 ] && ! grep -q 'Disable' src/webhook/retry.rs; then
         echo "error[E0599]: no variant named \`Disable\` found for enum \`Verdict\`"
         echo "test result: FAILED. 40 passed; $((tests - 40)) failed; 0 ignored; finished in 1.92s"
@@ -367,6 +375,8 @@ def build(root: Path, script: dict, threads: list | None = None, config: dict | 
 
     cfg = {"notes": f"{H}/notes", "styles": f"{H}/.config/codehead/styles", "agent": "EVA", "prefix": "fix",
            "models": "fable,opus,sonnet,haiku", "messages": "bubbles", "thoughts": "folded",
+           # 0 editor: a thread opens on its chat (wide: beside the changes), not on the code tab
+           "code_editor": "off",
            # 0 model calls behind the scenes: the changes view sorts by path rules
            "classify": "off", "rank": "off", "review": "off"}
 

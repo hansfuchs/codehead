@@ -3,11 +3,13 @@ title: Review
 description: The changes view, the comments, the reviewer, the checks codehead runs, the ship steps.
 ---
 
-<!-- DRAFT 2026-11-28: copy by an agent, the owner rewrites it before a deploy -->
-
 The changes view (`F3`, `alt+3`) shows the diff sorted by risk, comments on the exact line and
 the files you marked read. From 160 columns it
 sits left of the chat, so you read while the agents work.
+
+<figure class="shot">
+<a href="/shots/docs-review.webp"><img src="/shots/docs-review.webp" width="1139" height="931" loading="lazy" decoding="async" alt="The changes view: files by risk on the left, the diff with a comment on 2 lines on the right"></a>
+</figure>
 
 ## Sorted by risk
 
@@ -85,7 +87,7 @@ codehead measures the branch against its base and takes the verdict from the mea
   ```
 
 - Due: a changed file matches `paths`; the classifier marks a group perf-relevant (benches with
-  0 `paths`); the performance flow (every bench); `B`; before ship. Automatic runs only once
+  0 `paths`); a flow named `performance` (every bench); `B`; before ship. Automatic runs only once
   every agent of the thread is idle.
 - How: 2 bench checkouts apart from the agents' worktrees (the base, the branch's snapshot), both
   built; hyperfine in rounds that swap the order, so drift hits both sides. 1 measurement per
@@ -105,6 +107,10 @@ Push, PR, merge and ship ask first when anything is open: a red or stale check, 
 checks, a bench regression or a due bench with 0 result (it starts then), unread files, source
 changed with 0 test change. `y` ships anyway; the override goes
 into the ledger and the PR body (`Shipped with an override by owner: …`).
+
+<figure class="shot">
+<a href="/shots/docs-gate.webp"><img src="/shots/docs-gate.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="The ship gate over the changes view: what is still open, and the question Ship anyway?"></a>
+</figure>
 
 ## Staging and stashing lines
 
@@ -130,3 +136,9 @@ to the agents. The [merge view](/docs/dx/merge/) (`F4`) then shows the pull requ
 comments, labels, merge.
 
 All keys of the changes view: [keys reference](/docs/reference/keys/#changes-view).
+
+## Recipes
+
+- [Get a second opinion before you merge](/docs/recipes/second-opinion/)
+- [Prove a speedup with numbers](/docs/recipes/prove-a-speedup/)
+- [Share flows and checks with your team](/docs/recipes/share-with-team/)

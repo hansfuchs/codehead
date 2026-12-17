@@ -3,8 +3,6 @@ title: Installation
 description: Install, update and remove codehead.
 ---
 
-<!-- DRAFT 2026-11-28: copy by an agent, the owner rewrites it before a deploy -->
-
 ## Install script
 
 ```sh

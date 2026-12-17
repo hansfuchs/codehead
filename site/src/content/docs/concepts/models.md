@@ -126,3 +126,8 @@ Unset side jobs run on `local`'s harness (OpenCode) with its cheapest model; wit
 
 Small local models write weaker reviews than frontier models. The reviewer's findings are a
 reading aid: every line still gets read.
+
+## Recipes
+
+- [Cut the cost of a long thread](/docs/recipes/cut-cost/)
+- [Keep working when a plan limit hits](/docs/recipes/plan-limit/)

@@ -68,3 +68,7 @@ all off with `status = false`.
 When a thread opens, codehead reads its issue's comments. New ones show as 1 muted row in the
 chat. `ctrl+.` in the prompt opens the menu: **send the new comments to the lead**, or
 **dismiss the new comments**. codehead never sends them on its own.
+
+## Recipes
+
+- [Take an issue to a merged pull request](/docs/recipes/issue-to-merge/)

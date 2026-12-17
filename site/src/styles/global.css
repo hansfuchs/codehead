@@ -281,6 +281,16 @@ kbd {
   color: var(--ink);
   line-height: 1.55;
 }
+/* prompts, commands: read whole before a copy; the right side stays free for the button */
+.code pre:is([data-language='text'], [data-language='sh']) {
+  padding-right: 76px;
+  white-space: pre-wrap;
+}
+/* bold is uppercase; a file name or a key keeps its case */
+.prose strong code {
+  letter-spacing: 0;
+  text-transform: none;
+}
 .code .copy {
   position: absolute;
   top: 0;
@@ -398,6 +408,42 @@ kbd {
 }
 .page article {
   max-width: 680px;
+}
+
+/* the page's sections, right of the text: only where they fit next to it */
+.toc {
+  display: none;
+}
+@media (min-width: 1320px) {
+  .toc {
+    display: block;
+    position: fixed;
+    top: 72px;
+    bottom: 24px;
+    left: calc(64px + var(--side) + 64px + 680px + 48px);
+    width: 200px;
+    overflow-y: auto;
+    font-size: 13px;
+  }
+}
+.toc h2 {
+  margin: 0 0 8px;
+  color: var(--soft);
+  font-weight: 400;
+}
+.toc ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.toc a {
+  display: block;
+  padding: 3px 0;
+  color: var(--soft);
+  text-decoration: none;
+}
+.toc a:hover {
+  color: var(--ink);
 }
 
 .topbar {
@@ -582,16 +628,20 @@ kbd {
   display: block;
   color: var(--soft);
 }
-.edit {
-  display: inline-block;
-  margin-top: 24px;
+.prose .edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 24px 0 0;
+}
+.prose .edit a {
   color: var(--soft);
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.14em;
   text-decoration: none;
 }
-.edit:hover {
+.prose .edit a:hover {
   color: var(--ink);
 }
 
@@ -919,7 +969,7 @@ em.serif {
   color: var(--accent);
 }
 
-/* docs home: the TUI still, then the link groups */
+/* a still of the TUI; `crop`: a part of the screen, never wider than it is */
 .prose .shot {
   margin: 0 0 40px;
   border: 1px solid var(--line);
@@ -928,6 +978,14 @@ em.serif {
   display: block;
   width: 100%;
   height: auto;
+}
+.prose .shot.crop {
+  width: fit-content;
+  max-width: 100%;
+}
+.prose .shot.crop img {
+  width: auto;
+  max-width: 100%;
 }
 .prose .hub {
   display: grid;

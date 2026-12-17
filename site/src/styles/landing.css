@@ -158,10 +158,6 @@ crew-strip .strip-line {
   font-size: 0;
   vertical-align: middle;
 }
-.draft {
-  padding: 10px 0 0;
-  color: var(--attention);
-}
 
 /* ---------- key hint row: key in ink, name soft, · between ---------- */
 .hints {

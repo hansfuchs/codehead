@@ -9,7 +9,7 @@
 //! - teardown: `.codehead/teardown`, else `conductor.json` `scripts.archive`: as committed in the
 //!   main checkout (the agent writes the worktree; a teardown runs outside the sandbox).
 //! - env of both: `CODEHEAD_ROOT`, `CODEHEAD_WORKTREE`, `CODEHEAD_THREAD`, `CODEHEAD_BRANCH`,
-//!   `CODEHEAD_PORT` (+ `CONDUCTOR_ROOT_PATH`, `CONDUCTOR_PORT` for conductor.json scripts).
+//!   `CODEHEAD_PORT` (+ `CONDUCTOR_ROOT_PATH`, `_WORKSPACE_PATH`, `_WORKSPACE_NAME`, `_PORT`).
 
 use crate::infra::git::stdout as git;
 use std::fmt::Write as FormatWrite;
@@ -193,12 +193,21 @@ fn recipe_now(repo: &Path) -> String {
 
 /// The env of a script for thread ID: main checkout ROOT, worktree WT, BRANCH, PORT.
 pub(crate) fn env(root: &Path, checkout: &Path, id: &str, branch: &str, port: Option<u16>) -> Vec<(String, String)> {
+    // Conductor's workspace name; a detached checkout has 0 branch
+    let workspace = if branch.is_empty() {
+        checkout.file_name().unwrap_or_default().to_string_lossy().into_owned()
+    } else {
+        branch.to_string()
+    };
+
     let mut env = vec![
         ("CODEHEAD_ROOT".to_string(), root.display().to_string()),
         ("CODEHEAD_WORKTREE".to_string(), checkout.display().to_string()),
         ("CODEHEAD_THREAD".to_string(), id.to_string()),
         ("CODEHEAD_BRANCH".to_string(), branch.to_string()),
         ("CONDUCTOR_ROOT_PATH".to_string(), root.display().to_string()),
+        ("CONDUCTOR_WORKSPACE_PATH".to_string(), checkout.display().to_string()),
+        ("CONDUCTOR_WORKSPACE_NAME".to_string(), workspace),
     ];
 
     if let Some(port) = port {

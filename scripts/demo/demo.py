@@ -63,7 +63,9 @@ def run(name: str, explore: bool = False):
     if rec.meta.get("prompt"):
         env["CODEHEAD_PROMPT_ROWS"] = str(rec.meta["prompt"])
 
-    d = Driver(fixture.argv(root, rec.meta.get("cmd", "codehead")), env, "/", cols, rows, str(cast), speed=4.0 if explore else 1.0)
+    # a recording with seed threads starts in the view of its 1st one
+    start = next((f"codehead --view {seed['id']}" for seed in rec.threads()), "codehead")
+    d = Driver(fixture.argv(root, rec.meta.get("cmd", start)), env, "/", cols, rows, str(cast), speed=4.0 if explore else 1.0)
     n = [0]
     times = {}
     stills = still_boxes(rec.meta.get("still", ""), width, height)

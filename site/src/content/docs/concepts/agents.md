@@ -3,10 +3,8 @@ title: Agents
 description: Named agents with a model, a mode, a style and a face.
 ---
 
-<!-- DRAFT 2026-11-28: copy by an agent, the owner rewrites it before a deploy -->
-
 An agent is a name, a [harness](/docs/requirements/#a-harness) and a profile, kept in 1 TOML
-file: `~/.config/codehead/agents/<name>.toml`. The **agents** tab edits the same file; its
+file: `~/.config/codehead/agents/<name>.toml`. Settings (`F4`) → **agents** edits the same file; its
 harness field takes `harness[@account][/model]` (`claude/opus`, `claude@work/opus`, `codex/gpt-5.5`,
 `opencode`).
 
@@ -31,6 +29,23 @@ sandbox = "off"           # optional: this agent runs 0 sandbox (card: ⚠ unsan
 
 On an ACP harness, `model` goes to the agent as its model id (`session/set_model`), and the
 agent's style, voice and instructions go in front of its 1st message.
+
+## What each harness supports
+
+| | Claude Code | Codex | The other 17 (ACP) |
+| --- | --- | --- | --- |
+| Tested | every day | wired, not tested end to end | wired, not tested end to end |
+| codehead runs | `claude -p` | `codex app-server` | the harness's ACP mode |
+| Continues a session after a restart | yes | yes | if it offers `loadSession` |
+| Branches a conversation | yes | yes | if it offers `fork`; else a new session with the log |
+| Asks you (questions, permissions) | yes | yes | permissions |
+| Tokens | yes | yes | if it reports them |
+| Cost in $ | yes | with your `[prices]` | if it reports it, else with your `[prices]` |
+| Several accounts | yes | yes | Hermes, OpenClaw |
+
+State of 2026-11-28. The commands and install lines per harness:
+[requirements](/docs/requirements/#a-harness). `[prices]`:
+[configuration](/docs/reference/configuration/).
 
 ## Subscription accounts
 
@@ -185,7 +200,7 @@ that agent; its card shows `⚠ unsandboxed`). Keep such an agent for setup work
 
 ## Avatars
 
-Each agent gets an animated 7×4 braille avatar, shown in the thread view, on the agents tab
+Each agent gets an animated 7×4 braille avatar, shown in the thread view, in settings → agents
 and in the menu. It acts out the agent's status: it talks and blinks with its eyes while it
 works, looks around while it monitors, flashes when it waits on you.
 

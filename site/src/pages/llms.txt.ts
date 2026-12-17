@@ -1,9 +1,8 @@
-// DRAFT 2026-11-28: copy by an agent, the owner rewrites it before a deploy
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
-import { nav, href } from '../nav';
+import { nav, hrefMd } from '../nav';
 
-/** llms.txt: what codehead is, then every docs page with its 1-line description. */
+/** llms.txt: what codehead is, then every docs page (as Markdown) with its 1-line description. */
 export const GET: APIRoute = async ({ site }) => {
   const pages = new Map((await getCollection('docs')).map((p) => [p.id === 'index' ? '' : p.id, p]));
   const out = [
@@ -24,7 +23,7 @@ export const GET: APIRoute = async ({ site }) => {
     for (const item of g.items) {
       const p = pages.get(item.slug);
 
-      out.push(`- [${item.label}](${new URL(href(item.slug), site)}): ${p?.data.description ?? ''}`);
+      out.push(`- [${item.label}](${new URL(hrefMd(item.slug), site)}): ${p?.data.description ?? ''}`);
     }
 
     out.push('');

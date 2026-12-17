@@ -3,8 +3,6 @@ title: Keys
 description: The keys of each screen.
 ---
 
-<!-- DRAFT 2026-11-28: copy by an agent, the owner rewrites it before a deploy -->
-
 `codehead help all` prints the full list, `codehead help <command>` 1 command. ⌘ keys need a terminal with the kitty keyboard protocol.
 `alt+t`, `alt+m` and `>` are the defaults of the settings `[keys] sidebar`, `quick` and `command`
 (a key codehead binds to something else is refused). `ctrl+p` and `ctrl+i`, the older keys, still
@@ -66,11 +64,11 @@ and `F2`-`F5` too. codehead keeps only:
 | --- | --- |
 | `ctrl+s` | new tab: save the task as a draft for later, start over |
 | `d d` | drafts dropdown: delete the draft |
-| `↑` `↓` | the fields: title, repo, where, opts, agents, notes, prompt (`↑` on the prompt's 1st row) |
-| menu → reset | new tab: reset the where row, notes and context (asks first) |
+| `↑` `↓` | the fields: prompt, title, repo, space, issue, access, branch, options, agents, notes (`↑` on the prompt's 1st row) |
+| menu → reset | new tab: reset the branch row, notes and context (asks first) |
 | `@` / `>` | agents (cards by harness) / commands dropdown in the prompt |
 | `ctrl+.` → flow | agents field: the flow of the card under the cursor (the flows, `→` its steps: the start step); the card shows it under its effort row. A flow picks the agent. The repo's last flow: the lead's default |
-| `←` `→` | the **where** row: branch or worktree |
+| `←` `→` | the **branch** row: the next / previous place (`enter`: the list) |
 | `enter` | the **repo** row: the repo picker (a repo not on disk gets cloned at the start) |
 | `←` `→` | threads tab: the previous / next repo (menu → filter by repo: the dropdown); on a chain's row: `→` unfolds its threads, `←` folds them |
 | `a` · `u` · `o` · `s` · `x` · `e` · `d` | threads tab: archive · unarchive · mark open · mark shipped · unmark · edit · delete (a yes / no box); `space` picks several, `enter` opens |

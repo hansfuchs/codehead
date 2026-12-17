@@ -6,7 +6,7 @@ caption: 1 comment on a line, EVA changes it, codehead runs the tests: red. The 
 ctx: EVA=64000
 sandbox: off
 poster: gate
-still: review=green 0,0,1139,931
+still: review=green 0,0,1139,931; docs-review=green 0,0,1139,931; docs-gate=gate
 ---
 
 # seed 7c2e91 · Stop the 410 retry storm
@@ -66,7 +66,10 @@ Fixed the cause: the sender binds `DisableReason::Gone`, 1 new test for the roun
 ```keys
 wait 'Want it\?'
 sleep 1.2
-# wide: the changes left, the chat right. esc (0 agents at work) gives the keys to the changes
+# 0 threads sidebar: wide enough for the changes left, the chat right
+key alt+t
+sleep 0.6
+# esc (0 agents at work) gives the keys to the changes
 key esc
 sleep 0.6
 # the branch's commits: the panel's "all changes" row (the default view: uncommitted only)

@@ -1,6 +1,7 @@
 ---
+import type { MarkdownHeading } from 'astro';
 import Base from './Base.astro';
-import { nav, flat, href } from '../nav';
+import { nav, flat, href, hrefMd } from '../nav';
 import Wordmark from '../components/Wordmark.astro';
 
 interface Props {
@@ -8,8 +9,10 @@ interface Props {
   description: string;
   slug: string;
   file: string;
+  headings: MarkdownHeading[];
 }
-const { title, description, slug, file } = Astro.props;
+const { title, description, slug, file, headings } = Astro.props;
+const sections = headings.filter((h) => h.depth === 2);
 const i = flat.findIndex((p) => p.slug === slug);
 const prev = i > 0 ? flat[i - 1] : undefined;
 const next = i >= 0 && i < flat.length - 1 ? flat[i + 1] : undefined;
@@ -79,8 +82,25 @@ const next = i >= 0 && i < flat.length - 1 ? flat[i + 1] : undefined;
             )
           }
         </nav>
-        <a class="edit" href={`https://github.com/hansfuchs/codehead/edit/main/site/src/content/docs/${file}`}>edit this page</a>
+        <p class="edit">
+          <a href={`https://github.com/hansfuchs/codehead/edit/main/site/src/content/docs/${file}`}>edit this page</a>
+          <a href={hrefMd(slug)}>view as Markdown</a>
+        </p>
       </article>
+      {
+        sections.length >= 3 && (
+          <nav class="toc" aria-labelledby="toc">
+            <h2 class="label" id="toc">On this page</h2>
+            <ul>
+              {sections.map((h) => (
+                <li>
+                  <a href={`#${h.slug}`}>{h.text}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )
+      }
     </main>
   </div>
   <dialog class="search" aria-label="Search docs" data-search>

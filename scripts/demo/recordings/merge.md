@@ -1,11 +1,12 @@
 ---
 label: pull requests
 order: 7
-caption: 1 pull request beside the chat, then all of them on the start screen. A reply, then the merge.
+caption: All open pull requests on the start screen. 1 opens: a reply, then the merge.
 gh: 7c2e91
+cmd: codehead
 font: 24
 poster: list
-still: merge=list
+still: merge=list; docs-merge=list
 ---
 
 # seed 7c2e91 · Stop the 410 retry storm
@@ -22,15 +23,6 @@ agents EVA, HAL · branch fix/stop-the-410-retry-storm · age 7200 · span 3000 
 wait 'Stop the 410'
 sleep 1
 key alt+3
-wait 'ready to merge'
-sleep 1.5
-key down 3 0.4
-key right
-sleep 1.5
-shot thread
-click ' home '
-sleep 1
-key alt+3
 wait 'pull requests'
 sleep 1.5
 click 'acme   all' 7
@@ -38,7 +30,9 @@ sleep 1
 click 'involves   all' 11
 sleep 1.5
 click 'fix\(webhook\)'
-sleep 1.5
+sleep 0.5
+key enter
+sleep 2
 shot list
 key down 6 0.3
 key enter

@@ -3,8 +3,6 @@ title: Requirements
 description: What codehead needs on your machine.
 ---
 
-<!-- DRAFT 2026-11-28: copy by an agent, the owner rewrites it before a deploy -->
-
 ## A harness
 
 codehead's agents run on a **harness**: a coding agent's own CLI. Install at least 1, log it
@@ -34,8 +32,8 @@ in once, and keep it on your `PATH`. Claude Code runs as `claude -p` (stream-jso
 | Muse Code | `muse` | `muse acp` (`MUSE_EXPERIMENTAL_ACP=on`) | [dev.meta.ai](https://dev.meta.ai/docs/muse-code) |
 
 Another command for a harness: `$CODEHEAD_ACP_<NAME>` (`CODEHEAD_ACP_PI="npx pi-acp"`), or
-`command` in the agent's file. The agent detail on the **agents** tab shows whether its harness
-is installed and the command codehead runs.
+`command` in the agent's file. Settings (`F4`) → **harnesses** shows which ones are installed and
+the command codehead runs.
 
 ## System
 
@@ -58,6 +56,13 @@ Every agent's harness runs in an OS sandbox (setting `sandbox = "os"`, the defau
 0 sandbox on the machine: the agents run, and every agent card shows `⚠ unsandboxed` in
 yellow. See [Agents → Sandbox](/docs/concepts/agents/#sandbox). With 0 sandbox, a thread of a
 [space](/docs/concepts/spaces/) cannot hide the other spaces.
+
+What an agent sees of it: a blocked path shows once in the thread, and a change to git's config
+waits for your yes.
+
+<figure class="shot">
+<a href="/shots/docs-sandbox.webp"><img src="/shots/docs-sandbox.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="The sandbox blocked a write outside the worktree, and EVA asks to run a git config command: allow or deny"></a>
+</figure>
 
 ## Optional
 

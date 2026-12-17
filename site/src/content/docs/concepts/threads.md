@@ -48,7 +48,7 @@ joins it.
 ## Scripting
 
 `codehead ctl <thread> '<json>'` sends 1 command to a thread's host (started if down) and
-prints its reply:
+prints its reply. The start of the thread's id is enough when no other id starts the same:
 
 ```sh
 codehead ctl 6a1f3c '{"op":"prompt","text":"run the tests again"}'
@@ -67,7 +67,9 @@ codehead ctl 6a1f3c '{"op":"stop"}'
 | `reload` | `agent`, `fresh?` | end an agent's idle session (its profile changed) |
 | `ping` |  | live and busy agents, open questions |
 | `stop` |  | end every session, exit |
-| `subscribe` |  | keep the connection open: `live` / `delta` (text as it streams), `wake` (new events in the log) |
+
+`ctl` prints 1 reply and ends. To follow a thread, read its log:
+`tail -f ~/.local/share/codehead/threads/<id>/events.jsonl`.
 
 ## Branching
 
@@ -106,29 +108,32 @@ note. State: `threads/<id>/edits.json`.
 ## Worktrees
 
 A thread on a new branch + worktree works like the main checkout, with 0 manual steps. The new
-tab's **where** row says what the worktree gets before you start it: `new worktree · branch
+tab's **branch** row says what the worktree gets before you start it: `new worktree · branch
 fix/x · copies .env, .env.local · runs .codehead/setup · 10 ports`.
 
 - **Base**: a new branch starts from `origin/<default>` (fetched first), else from HEAD.
 - **Local files**: the paths in `.worktreeinclude` (repo root, 1 per line, `#` comments) are
   copied from the main checkout: an APFS clone on macOS, a reflink where the file system has
-  one. 0 file: every gitignored `.env*` file of the root. A path the worktree has stays.
+  one. 0 file: every gitignored `.env*` file, in subfolders too. Paths, not patterns.
+  A path the worktree has stays.
 - **Dev server URLs** ([portless](https://github.com/vercel-labs/portless), installed with
   codehead when Node 24+ is there; setting `ports`): agents start dev servers with
   `portless run <command>`, and each worktree gets its own `https://<branch tail>.<app>.localhost`
   (`$PORTLESS_PREFIX` in the agents' and the setup script's env). The thread view's top row
-  shows the live URL on the right (a click opens it); the threads tab shows it in the details.
+  shows the live URL on the right (a click opens it); the threads list shows it in the details.
 - **Ports**: each worktree thread gets 10 ports, `$CODEHEAD_PORT` (40000, 40010, …) to `+9`, in
   the agents' env and system prompt: for databases and other non-HTTP services (with
   `ports = "block"`: for dev servers too).
 - **Setup**: `.codehead/setup`, else `.agents/setup`, else `conductor.json` `scripts.setup`
-  runs in the new worktree before the 1st turn (20 min max). The thread shows it as a `setup`
+  runs in the new worktree with `sh`, before the 1st turn (20 min max). The thread shows it as a `setup`
   tool run; messages wait for it. A failed setup: the agents get its output and a note.
 - **Teardown**: `.codehead/teardown`, else `conductor.json` `scripts.archive`, runs before
   codehead removes the worktree.
 
 Scripts get `CODEHEAD_ROOT` (main checkout), `CODEHEAD_WORKTREE`, `CODEHEAD_THREAD`,
-`CODEHEAD_BRANCH`, `CODEHEAD_PORT` (and `CONDUCTOR_ROOT_PATH`, `CONDUCTOR_PORT`).
+`CODEHEAD_BRANCH`, `CODEHEAD_PORT`. A script written for Conductor runs as it is: it also gets
+`CONDUCTOR_ROOT_PATH`, `CONDUCTOR_WORKSPACE_PATH`, `CONDUCTOR_WORKSPACE_NAME` (the branch) and
+`CONDUCTOR_PORT`. See [coming from Conductor](/docs/guides/from-conductor/).
 
 ```sh
 #!/bin/sh
@@ -213,3 +218,9 @@ threads list.
 `>mention` → **issues** in a prompt lists the repo's open GitHub issues (`gh issue list`), the
 newest update last, each issue's text in a box above the list; the pick goes in as
 `issue "#12 title"`, and the agents read the rest with `gh issue view 12`.
+
+## Recipes
+
+- [Race 2 agents on 1 task](/docs/recipes/race/)
+- [Cut the cost of a long thread](/docs/recipes/cut-cost/)
+- [Script a thread from the shell](/docs/recipes/script-a-thread/)

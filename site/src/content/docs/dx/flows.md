@@ -3,22 +3,21 @@ title: Flows
 description: The steps an agent of a thread takes for a kind of task, with gates and loops.
 ---
 
-<!-- DRAFT 2026-11-28: copy by an agent, the owner rewrites it before a deploy -->
-
 A **flow** is the order of steps an agent of a thread takes, 1 step at a time. Each step says
 what to do and when it is done. A **gate** holds the flow until you approve. A **loop** goes
 back until its condition holds. A **check** is a command codehead runs after the step: codehead
 takes done from its exit code.
 
-Every new thread runs the **default pipeline**, 0 picking:
+codehead ships 4 flows. `◆` marks a step whose check codehead runs itself:
 
-```
-scrutinize → approach approval (gate) → implement → checks → peer review → address → checks → ship gate
-```
+| Flow | Steps | For |
+| --- | --- | --- |
+| `default` | plan → implement ◆ | most tasks: the smallest plan, then the change |
+| `bug fix` | `#repro-fix` ◆ | a bug: a failing test first, then the root cause |
+| `thorough` | plan → scrutinize plan → implement ◆ → `#review` ◆ | a change you would not merge on 1 agent's word |
+| `audit` | audit | a ranked list of findings in the repo, 0 changes |
 
-**Kinds** only add steps to it: `bug fix` (reproduce + investigate before implement),
-`performance` (baseline before, measure after the checks), `refactor` (green checks before the
-change). Custom flows stay possible as repo files.
+Pick 1 on the agent's card of the new tab ([on a thread](#on-a-thread)), or write your own.
 
 ## Steps
 
@@ -79,15 +78,15 @@ Per step: `use` (a shared step) or `text` (a one-off), `id`, `label`, `note` (te
 flow after the step's text), `done`, `check`, `gate`, `loop`. A loop at its `max` waits for
 you: 1 more round, or move on.
 
-A kind extends a flow; its steps go `before` / `after` a step of it (an id, else a step name),
+A flow can extend another; its steps go `before` / `after` a step of it (an id, else a step name),
 else at the end:
 
 ```toml
-name = "bug fix"
+name = "careful"
 extends = "default"
 
 [[step]]
-use = "reproduce"
+use = "scrutinize-plan"
 before = "implement"
 ```
 
@@ -108,7 +107,7 @@ The last layer wins per name. `r` in the flows editor resets an edited built-in.
 
 ## The flows editor
 
-Settings (`F4`, `alt+4`) → the last sub-tab, **flows**. `←→` on the list: flows / steps. Every
+Settings (`F4`, `alt+4`) → **flows**. `←→` on the list: flows / steps. Every
 edit is saved at once.
 
 - flows: `n` new, `D` duplicate, `R` rename, `d d` delete, `m` user ↔ repo, `ctrl+f` filter,
@@ -129,7 +128,7 @@ edit is saved at once.
   (`→` a flow's steps: start at a later step, `0` none). A flow picks the agent. The last flow of
   a repo is the lead's default for the next task. Each agent's step 1 goes to it with the task.
 - the thread view: the agent card of an agent with a flow shows its step below the effort
-  (`◆ 4/8 implement`; a wait: `⏸`, warnings: `!2`, a queued switch: `→ bug fix`). A click on that
+  (`◆ 2/2 implement`; a wait: `⏸`, warnings: `!2`, a queued switch: `→ bug fix`). A click on that
   line, or `tab` to the agents box → an agent → `flow`, opens the agent's flow box (`> flow`: of the agent a
   message goes to): its row (the flow, the step, the agent, a wait, warnings), the steps with
   their arcs, `enter` (a click on the picked row) a step's text, `s` skip, `j` jump, `c` change the flow, `u` undo a
@@ -151,3 +150,9 @@ edit is saved at once.
 An agent reports a step of its flow done with `flow` op step (codehead MCP); codehead hands it its
 next step, or holds the flow at a gate. An agent on autopilot can pass a gate itself
 (`pass_gate`); the thread marks it. An agent can propose another flow with `flow` op suggest.
+
+## Recipes
+
+- [Fix a bug with a test that proves it](/docs/recipes/fix-a-bug/)
+- [Audit a repo you inherited](/docs/recipes/audit/)
+- [Share flows and checks with your team](/docs/recipes/share-with-team/)

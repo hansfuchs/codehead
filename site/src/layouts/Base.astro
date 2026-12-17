@@ -7,9 +7,8 @@ interface Props {
   /** schema.org data of the page, as JSON-LD. */
   jsonld?: object;
   /** A page that search engines must not list (draft copy). */
-  noindex?: boolean;
 }
-const { title, description, jsonld, noindex = false } = Astro.props;
+const { title, description, jsonld } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
 
@@ -34,7 +33,6 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    {noindex && <meta name="robots" content="noindex" />}
     <link rel="sitemap" href="/sitemap.xml" />
     {jsonld && <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonld)} />}
   </head>

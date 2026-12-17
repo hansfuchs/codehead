@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
+import { markdown } from '../lib/markdown';
 import { flat } from '../nav';
 
 /** Every docs page as Markdown, in sidebar order. */
@@ -11,7 +12,7 @@ export const GET: APIRoute = async () => {
     const p = pages.get(item.slug);
     if (!p) continue;
 
-    out.push(`# ${p.data.title}`, '', `> ${p.data.description}`, '', (p.body ?? '').replace(/<!--[\s\S]*?-->\n?/g, '').trim(), '');
+    out.push(markdown(p));
   }
 
   return new Response(out.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });

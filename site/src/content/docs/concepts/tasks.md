@@ -6,8 +6,8 @@ description: The new tab, where a thread starts.
 A task is what you write on the **new** tab before a thread starts: a prompt, a title, notes,
 agents and a place to work. Starting it makes a thread and sends the task to every picked
 agent as its first message. The prompt comes first; the title is optional: 0 title, the
-prompt's 1st line names the thread (and its branch). Type, then `ctrl+enter`. `tab` / `shift+tab`
-walk the fields; `F1`-`F4` (`alt+1`-`alt+4`) switch tabs.
+prompt's 1st line names the thread (and its branch). Type, then `ctrl+enter`. `↑` `↓`
+move between the fields; `F1`-`F4` (`alt+1`-`alt+4`) switch tabs.
 
 ## Prompt
 
@@ -22,13 +22,14 @@ walk the fields; `F1`-`F4` (`alt+1`-`alt+4`) switch tabs.
 
 ## Context
 
-The **threads** tab lists recent Claude Code sessions. `enter` on one starts a task in its
-directory with its last response as context. Threads work the same way: their lead's last
+The threads sidebar (`alt+t` on the start screen) has a **claude** view: your recent Claude Code
+sessions. `enter` on one opens the new tab in its directory, with its last response as context;
+`c` adds only the context. `> threads` in the prompt does the same with a thread: its lead's last
 response goes in.
 
 ## Where the work runs
 
-The **where** row (`←` `→`) picks the branch:
+The **branch** row picks the place: `enter` lists them, `←` `→` step through them.
 
 - the current branch (default): the thread works in place,
 - `main` or another branch (newest commit first),
@@ -49,3 +50,8 @@ An unsent task is saved after every key to `~/.cache/codehead/drafts`. The new t
 An idea for later (a usage limit hit, a thread you do not want yet): **save as draft** (right of
 **view drafts**) or `ctrl+s` saves the task as a kept draft and empties the form. Kept drafts show
 **★ saved** in the list and never expire.
+
+## Recipes
+
+- [Take an issue to a merged pull request](/docs/recipes/issue-to-merge/)
+- [Fan out a refactor into small pull requests](/docs/recipes/fan-out/)

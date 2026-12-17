@@ -3,10 +3,14 @@ title: Merge
 description: The pull request list and the merge view. Checks, comments, labels and the merge, from the terminal.
 ---
 
-<!-- DRAFT 2026-11-30: copy by an agent, the owner rewrites it before a deploy -->
-
 The merge view shows a pull request: its state, checks, comments, description and diff. You
-answer reviews, set labels and merge there. codehead has 2 places for it:
+answer reviews, set labels and merge there.
+
+<figure class="shot">
+<a href="/shots/docs-merge.webp"><img src="/shots/docs-merge.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="A pull request on the merge tab: ready to merge, its checks and its comments, the threads sidebar on the left"></a>
+</figure>
+
+codehead has 2 places for it:
 
 | Where | Key | What it shows |
 | --- | --- | --- |
@@ -112,3 +116,8 @@ The reads stop when the view is hidden, and after 5 min without a key. `r` reads
 
 All keys: [the pull request list](/docs/reference/keys/#pull-request-list),
 [the merge view](/docs/reference/keys/#merge-view).
+
+## Recipes
+
+- [Clear PR feedback from the terminal](/docs/recipes/pr-feedback/)
+- [Fan out a refactor into small pull requests](/docs/recipes/fan-out/)

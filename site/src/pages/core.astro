@@ -1,22 +1,18 @@
 ---
-/* DRAFT COPY (2026-11-28), written by an agent: the owner rewrites it before a deploy. Every
- * fact on this page is from src/content/docs/concepts/threads.md and reference/cli.md. */
+/* Every fact on this page is from src/content/docs/concepts/threads.md and reference/cli.md. */
 import Base from '../layouts/Base.astro';
 import Tabs from '../components/Tabs.astro';
 import Install from '../components/Install.astro';
 import '../styles/landing.css';
 
-const DRAFT = false;
 const lead =
   'Each thread runs in its own detached process, the thread host. It runs the agents, writes every event to 1 log, and takes commands on a Unix socket. The screens are 1 client of it.';
 ---
 
-<Base title="codehead core: the thread host" description={lead} noindex={DRAFT}>
+<Base title="codehead core: the thread host" description={lead}>
   <Tabs current="core" />
 
   <main class="content tui">
-    {DRAFT && <p class="draft">● draft copy · written by an agent · not for deploy</p>}
-
     <section class="hero core-hero">
       <div class="hero-text">
         <p class="status"><i aria-hidden="true">●</i> core · codehead host</p>
@@ -96,7 +92,6 @@ codehead mcp           <span class="d">the agents’ tools</span>
 <span class="a">interrupt</span>   <span class="d">stop the running turns</span>
 <span class="a">join leave</span>  <span class="d">add, remove an agent</span>
 <span class="a">ping</span>        <span class="d">live and busy agents, open questions</span>
-<span class="a">subscribe</span>   <span class="d">text as it streams, new events</span>
 <span class="a">stop</span>        <span class="d">end every session, exit</span></pre>
         <figcaption class="tbox-name">codehead ctl</figcaption>
       </figure>

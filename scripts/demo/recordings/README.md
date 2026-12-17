@@ -17,7 +17,7 @@ order: 1                    # tab order
 caption: EVA fixes the bug  # text below the video
 ctx: EVA=64000, HAL=24000  # context tokens per agent at the start (default 30000)
 font: 26                    # px per cell row (default 17: about 190 columns; 26: about 120)
-cmd: env PS1='$ ' sh        # start in a shell, the keys type `codehead` (default: codehead itself)
+cmd: env PS1='$ ' sh        # start in a shell, the keys type `codehead` (default: codehead in the view of the 1st seed thread, without one on the start screen)
 poster: gate                # the video's poster: the frame at `shot gate` (default: 2 s before the end)
 gh: 7c2e91                  # a fake `gh` (scripts/demo/fake_gh.py) with 10 pull requests; #212 belongs to this seed thread
 loop: working 3             # the 3 s after `shot working` as site/public/demo/<name>-loop.mp4: 1 state in a loop, 0 tab

@@ -5,6 +5,7 @@ caption: EVA hits the Claude usage limit, and @ENOCH → replace puts ENOCH on O
 ctx: EVA=96000, ENOCH=30000
 font: 24
 poster: handoff
+still: docs-handoff=handoff
 ---
 
 # seed 7c2e91 · Stop the 410 retry storm

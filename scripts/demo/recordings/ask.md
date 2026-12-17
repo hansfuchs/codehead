@@ -6,6 +6,7 @@ font: 24
 caption: DMON asks the owner 2 questions in the stream: 1 pick, then several.
 ctx: DMON=31000
 poster: ask
+still: docs-ask=ask
 ---
 
 # seed d41b07 · Partition webhook_attempts

@@ -8,8 +8,13 @@ full height, the agents, the stream and the prompt right. The prompt has the key
 agents at work gives them to the changes, `tab` walks the regions (prompt, changes, panel, …). Narrower, the thread shows the
 chat alone: a window that shrinks when your editor opens next to it falls back to the chat by
 itself, and widens back. Once you pick a view (`F1`-`F5`, `alt+1`-`alt+5`), it stays.
+With a terminal editor installed, a thread opens on the **code** tab; `F2` shows the chat.
 
-The thread view has these parts, top to bottom:
+<figure class="shot">
+<a href="/shots/docs-ask.webp"><img src="/shots/docs-ask.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="A thread where the agent DMON asks which partition key to use, with 4 options to pick from below the chat"></a>
+</figure>
+
+The thread view has these parts:
 
 - **Threads** (the sidebar, on wide screens): a row per open thread (1 empty row between 2 threads): title, a wave while
   agents work, `●` unread; the row of the thread in view is on the accent. `shift+tab` from the prompt (or `tab`
@@ -21,12 +26,12 @@ The thread view has these parts, top to bottom:
   Markdown (tables too) with syntax colors in code blocks. Links open on a click. Scrolled
   up, its last row is a `┄` fold line.
 - **Title row**: the thread title, the scroll position (`↑12 · esc: live`).
-- **Header**: a card per agent (avatar, name, harness and model, effort, and
-  **working…**, **monitoring…** or **waits on you**) and, on screens 70 columns and wider,
+- **Agents**: above the prompt, or below the threads in the sidebar on wide screens. A card per
+  agent (avatar, name, harness and model, effort, and **working…**, **monitoring…** or **waits on you**) and, on screens 70 columns and wider,
   the tokens box: tokens, cost and context per agent, the last hour as a sparkline, and your
   plan's usage windows. A click on it (or `ctrl+.` → `c`) gives it more rows in its place for the
   details (the stream or the thread list gives the rows); a click or `esc` folds it again.
-- **Prompt**: a bubble below the header. `enter` adds a line, `ctrl+enter` sends
+- **Prompt**: the bubble at the bottom. `enter` adds a line, `ctrl+enter` sends
   (`⌘enter`, `alt+enter` too; `ctrl+s` never sends). `↑` on the 1st row of an empty prompt walks your
   sent messages. The row below names who gets the message (`→ ada`: the lead, or the
   `@named` agents).

@@ -76,3 +76,8 @@ review the diff of this thread yourself. list each finding with file:line.
 '''
 perf = ''
 ```
+
+## Recipes
+
+- [Fix a bug with a test that proves it](/docs/recipes/fix-a-bug/)
+- [Clear PR feedback from the terminal](/docs/recipes/pr-feedback/)
