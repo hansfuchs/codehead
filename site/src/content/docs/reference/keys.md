@@ -68,7 +68,7 @@ and `F2`-`F5` too. codehead keeps only:
 | menu → reset | new tab: reset the branch row, notes and context (asks first) |
 | `@` / `>` | agents (cards by harness) / commands dropdown in the prompt |
 | `ctrl+.` → flow | agents field: the flow of the card under the cursor (the flows, `→` its steps: the start step); the card shows it under its effort row. A flow picks the agent. The repo's last flow: the lead's default |
-| `←` `→` | the **branch** row: the next / previous place (`enter`: the list) |
+| `enter`, `space` | the **branch** row: the list of places |
 | `enter` | the **repo** row: the repo picker (a repo not on disk gets cloned at the start) |
 | `←` `→` | threads tab: the previous / next repo (menu → filter by repo: the dropdown); on a chain's row: `→` unfolds its threads, `←` folds them |
 | `a` · `u` · `o` · `s` · `x` · `e` · `d` | threads tab: archive · unarchive · mark open · mark shipped · unmark · edit · delete (a yes / no box); `space` picks several, `enter` opens |

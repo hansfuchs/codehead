@@ -89,7 +89,7 @@ A missing tool shows as a `system` notification (`ctrl+n`).
 - **curl**: side jobs on an OpenAI-compatible server (`api:` settings, see [models](/docs/concepts/models/)).
   Side jobs (classifier, reviewer, commit drafts, `> handoff`, workers) need 0 extra CLI: they
   run on the 1st installed harness, or on Ollama, LM Studio, vLLM or llama.cpp.
-- **gh**, logged in: pull requests and CI in the changes view (`O`, `F`, `M`); the install
-  script checks each release's build provenance with it too.
+- **gh**, logged in: pull requests and CI in the changes view (panel `ctrl+.` →
+  **ship**); the install script checks each release's build provenance with it too.
 - **glab**, logged in: the GitLab merge requests in the pull request list of the merge tab (the
   PR view itself reads GitHub; a merge request opens in the browser).

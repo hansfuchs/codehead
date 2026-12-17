@@ -73,7 +73,7 @@ impl Default for MergeTab {
     fn default() -> Self {
         let mut input = TextArea::new(
             false,
-            "tell an agent what to do with this pull request: ctrl+enter opens a new thread",
+            "tell an agent what to do with this pull request: ctrl+enter opens the new tab",
         );
 
         input.style = Some(theme::text());
@@ -318,7 +318,7 @@ impl MergeTab {
             theme::muted()
         };
 
-        let inner = super::views::input_box(frame, input_area, " prompt · i", edge);
+        let inner = super::views::input_box(frame, input_area, " prompt · tab", edge);
 
         self.input.render(frame, inner, self.input_focus);
         theme::fill(frame.buffer_mut(), input_area, theme::section());

@@ -298,3 +298,14 @@ fn a_later_run_takes_the_place_of_the_checks_it_covers() {
         [("cargo test".to_string(), true), ("pnpm build".to_string(), true)]
     );
 }
+
+#[test]
+fn a_run_head_keeps_the_case_of_a_file_name() {
+    let mut edit = bash("ls");
+
+    edit.name = "Edit".into();
+    edit.input = json!({"file_path": "src/retry.rs", "old_string": "a", "new_string": "b"});
+
+    assert_eq!(run_lines(&[edit], 0.0).0, "retry.rs +1 −1");
+    assert_eq!(run_lines(&[bash("ls")], 0.0).0, "Run ls");
+}

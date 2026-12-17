@@ -181,9 +181,9 @@ pub(super) fn call_label(call: &Call) -> String {
     label.lines().next().unwrap_or_default().chars().take(80).collect()
 }
 /// The bubble's run rows: `Read x.rs, y.rs`, `8 calls · 20.7s`; a run of no kind:
-/// `Load skills_list, run ls and 5 more`.
+/// `Load skills_list, run ls and 5 more`. A run of a kind keeps its case: it starts with a file name.
 pub(super) fn run_lines(calls: &[Call], secs: f64) -> (String, String) {
-    let joined = result_label(calls).unwrap_or_else(|| {
+    let head = result_label(calls).unwrap_or_else(|| {
         let labels: Vec<String> = calls.iter().take(3).map(call_label).collect();
         let mut joined = labels.join(", ");
 
@@ -191,13 +191,13 @@ pub(super) fn run_lines(calls: &[Call], secs: f64) -> (String, String) {
             write!(joined, " and {} more", calls.len() - 3).unwrap();
         }
 
-        joined
+        let mut chars = joined.chars();
+
+        chars
+            .next()
+            .map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
     });
 
-    let mut chars = joined.chars();
-    let head = chars
-        .next()
-        .map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect());
     let count = calls.len();
 
     (

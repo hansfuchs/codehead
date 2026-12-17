@@ -79,6 +79,20 @@ fn events_round_trip_and_tail_reads_only_new_lines() {
     assert_eq!(load(&thread.id[..14]).unwrap().agents, vec!["ada".to_string()]);
     assert!(load("").is_none(), "an empty id is never the only thread");
 
+    for id in ["zz-twin-1", "zz-twin-2"] {
+        let mut twin = thread.clone();
+
+        twin.id = id.into();
+        twin.save().unwrap();
+    }
+
+    assert!(load("zz-twin-").is_none(), "a prefix of 2 threads names none");
+    assert!(load("zz-twin-1").is_some());
+
+    for id in ["zz-twin-1", "zz-twin-2"] {
+        let _ = std::fs::remove_dir_all(thread_dir(id));
+    }
+
     // 8 writers at once (host, views, CLI): the lock keeps each update
     let writers: Vec<_> = (0..8)
         .map(|writer| {

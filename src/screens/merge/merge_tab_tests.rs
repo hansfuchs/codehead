@@ -215,7 +215,7 @@ fn the_prompt_is_a_solid_box_as_wide_as_the_2_panes() {
     let buf = term.backend().buffer().clone();
     let row = |y: u16| (0..300).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>();
     let title = (0..30)
-        .find(|y| row(*y).contains(" prompt · i"))
+        .find(|y| row(*y).contains(" prompt · tab"))
         .expect("the prompt's title");
 
     // the sidebar, its gap, 1 column, then 2 panes of 84 columns with 2 between them

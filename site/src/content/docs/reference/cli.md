@@ -27,7 +27,7 @@ codehead --update
 | `-c` | copy the picked note paths to the clipboard, start nothing |
 | `-n` | dry run: print what would start, start nothing |
 | `title...` | prefills the title |
-| `--view <thread>` | the thread view of a thread (id or a unique prefix) |
+| `--view <thread>` | the thread view of a thread (its id, or a prefix: the newest match) |
 | `--cost <thread>` | the cost box of a thread, full screen |
 | `--tokens <thread>` | the token report of a thread, see [threads](/docs/concepts/threads/#token-report) |
 | `ctl <thread> '<json>'` | 1 command to a thread's host, see [threads](/docs/concepts/threads/#scripting) |
