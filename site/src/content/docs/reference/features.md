@@ -38,7 +38,7 @@ focus, each with its letter.
 | `v` | mark a hunk or a file read; it folds |
 | `c` | comment on the selected lines |
 | `ctrl+enter` | send the open comments to the lead agent |
-| `ctrl+.` → `V` | the reviewer reads the diff; findings show under their line |
+| `ctrl+.` → `V` | the reviewer reads the uncommitted diff; findings show under their line |
 | `B` | run the benchmarks base vs branch now |
 | `s` / `u` | stage the selected lines (0 selection: the file or hunk); unstage a file or hunk |
 | `z` | stash the selected lines out of the worktree |

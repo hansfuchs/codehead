@@ -44,8 +44,8 @@ The 2nd line is yours: name the part you worry about.
 
 - **Every time**: pick the flow `thorough` on the agent's card. It also has the plan challenged before
   any code.
-- **1 read-only pass, 0 rounds**: `ctrl+.` → `V` in the changes view. A side job reviews the diff and puts
-  its findings under the lines.
+- **1 read-only pass, 0 rounds**: `ctrl+.` → `V` in the changes view. A side job reviews the uncommitted
+  diff and puts its findings under the lines.
 - **Out of the thread's history**: `>sub #review` runs it in a sub-thread; only the result comes back.
 
 ## See also
