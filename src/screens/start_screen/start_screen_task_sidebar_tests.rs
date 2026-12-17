@@ -72,7 +72,7 @@ fn the_agents_filter_keeps_the_matches_and_space_picks_in_order() {
 
     let rows = drawn(&mut app, 160, 48);
 
-    assert!(rows.contains("lilith 1") && rows.contains("amon 2"), "{rows}");
+    assert!(rows.contains("lilith  1") && rows.contains("amon  2"), "{rows}");
     assert!(!rows.contains("paimon"), "{rows}");
 
     // ↓ past the last match: the next field; esc clears the filter, the form keeps the keys

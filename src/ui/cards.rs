@@ -5,7 +5,7 @@
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use unicode_width::UnicodeWidthStr;
@@ -229,14 +229,11 @@ pub(crate) fn effort(agent: &Agent, claude: &str) -> String {
     }
 }
 
-/// Empty columns between the sprite and the text rows (`side_rows` starts each row with them).
-const TEXT_GAP: u16 = 2;
-
 /// Look of 1 card.
 pub(crate) struct Look<'a> {
-    /// Cursor on it: the name row on a tint of the agent color, name + sprite in the agent color.
+    /// Cursor on it: the name on the accent pill, as every cursor; the sprite in the agent color.
     pub cur: bool,
-    /// Picked: the name row on a solid bg in the agent color (the 1 highlight of a card).
+    /// Picked: the whole card on a tint of the agent color, name + sprite in the agent color.
     pub lit: bool,
     /// The grid's cards (task screen, agents tab): 0 lines, an empty row above and below the
     /// text, 2 columns left. False: the text fills the card (the `@` dropdown, the new-thread
@@ -265,62 +262,40 @@ pub(crate) fn draw(frame: &mut Frame, area: Rect, agent: &Agent, rows: &[String]
         area
     };
 
-    // picked: 0 text in the agent color, `theme::highlight` would underline it on the solid bg
-    let name_st = if look.cur && !look.lit {
-        Style::default().fg(color).add_modifier(Modifier::BOLD)
-    } else {
-        theme::bold()
+    let name_st = match (look.cur, look.lit) {
+        (true, _) => theme::pill().add_modifier(Modifier::BOLD),
+        (false, true) => theme::fg(color).add_modifier(Modifier::BOLD),
+        (false, false) => theme::bold(),
     };
 
-    let title = look
-        .title
-        .map(|mark| if look.lit { mark.style(theme::bold()) } else { mark });
-
+    let row_st = if look.lit { theme::text() } else { theme::muted() };
     let room = (inner.width as usize).saturating_sub(crate::ui::sprites::WIDTH + 2);
-    let side = side_rows(agent, rows, room, name_st, title);
+    let side = side_rows(agent, rows, room, (name_st, row_st), look.title);
     let sprite = agents::sprite(agent).desynced(&agent.name);
 
     let ink = if lit { color } else { theme::pal().subtext0 };
     let lines: Vec<Line> = crate::ui::sprites::lines_as(&sprite, ink, look.state, side);
 
-    frame.render_widget(Paragraph::new(lines), inner);
-
-    // the name row from the 1st text column: the sprite, the 2 columns right of it and the
-    // other rows stay on the screen's bg
-    let text_start = (inner.x + crate::ui::sprites::WIDTH as u16 + TEXT_GAP).min(area.right());
-    let name_row = Rect {
-        x: text_start,
-        y: inner.y,
-        width: area.right() - text_start,
-        height: inner.height.min(1),
-    };
-
-    highlight(frame.buffer_mut(), name_row, color, (look.cur, look.lit));
-}
-
-/// The name row's highlight in AREA: picked, a solid bg in COLOR (with the cursor: a lighter
-/// shade); the cursor alone, a tint of COLOR.
-fn highlight(buf: &mut ratatui::buffer::Buffer, area: Rect, color: Color, (cur, picked): (bool, bool)) {
-    match (cur, picked) {
-        (false, true) => theme::highlight(buf, area, color),
-        (true, true) => theme::highlight(buf, area, theme::tint(color, theme::pal().text, 0.75)),
-        (true, false) => theme::fill_over(buf, area, theme::tint(color, theme::pal().surface0, 0.3)),
-        (false, false) => {}
+    // below the text: the cursor's pill keeps its own bg
+    if look.lit {
+        theme::fill_over(frame.buffer_mut(), area, theme::tint(color, theme::pal().base, 0.24));
     }
+
+    frame.render_widget(Paragraph::new(lines), inner);
 }
 
 /// The text right of the sprite: the name row (+ its mark, + `⚠ unsandboxed` when off), the
-/// others muted. A sandboxed agent: 0 badge.
+/// others in `row_st`. A sandboxed agent: 0 badge.
 fn side_rows(
     agent: &Agent,
     rows: &[String],
     room: usize,
-    name_st: Style,
+    (name_st, row_st): (Style, Style),
     title: Option<Span<'_>>,
 ) -> Vec<Vec<Span<'static>>> {
     let badge = crate::infra::sandbox::status(agent.unsandboxed).filter(|status| !status.on());
     let mark = title.map(|span| Span::styled(format!(" {}", span.content.trim()), span.style));
-    let mark_w = mark.as_ref().map_or(0, |span| span.content.width());
+    let mark_w = mark.as_ref().map_or(0, |span| span.content.width() + 1);
 
     rows.iter()
         .enumerate()
@@ -328,26 +303,30 @@ fn side_rows(
             if i > 0 {
                 return vec![Span::styled(
                     format!("  {}", crate::ui::thread_card::fit(row, room)),
-                    theme::muted(),
+                    row_st,
                 )];
             }
 
-            let mut spans = match badge.as_ref() {
-                Some(status) => badged_row(row, room.saturating_sub(mark_w), status, name_st),
-                None => vec![Span::styled(
-                    format!("  {}", crate::ui::thread_card::fit(row, room.saturating_sub(mark_w))),
-                    name_st,
-                )],
-            };
+            let mut spans = vec![Span::raw(" ")];
+
+            match badge.as_ref() {
+                Some(status) => spans.extend(badged_row(row, room.saturating_sub(mark_w), status, name_st)),
+                None => spans.push(name_span(row, room.saturating_sub(mark_w), name_st)),
+            }
 
             // the mark right of the name, before the badge
             if let Some(mark) = mark.clone() {
-                spans.insert(1, mark);
+                spans.insert(2, mark);
             }
 
             spans
         })
         .collect()
+}
+
+/// NAME in ROOM columns, 1 space on each side: the cursor's pill has a margin.
+fn name_span(name: &str, room: usize, style: Style) -> Span<'static> {
+    Span::styled(format!(" {} ", crate::ui::thread_card::fit(name, room)), style)
 }
 
 /// ROW (the name row, in its style) with the sandbox badge of STATUS at its end: `⛨ os`, or
@@ -362,12 +341,12 @@ fn badged_row(row: &str, room: usize, status: &crate::infra::sandbox::Status, ro
     };
 
     // the name first: a long one leaves the badge its mark alone
-    let whole = row.width() + 1 + badge.width() <= room;
+    let whole = row.width() + 2 + badge.width() <= room;
     let badge: String = if whole { badge } else { badge.chars().take(1).collect() };
-    let text_room = room.saturating_sub(badge.width() + 1);
+    let text_room = room.saturating_sub(badge.width() + 2);
 
     vec![
-        Span::styled(format!("  {}", crate::ui::thread_card::fit(row, text_room)), row_style),
+        name_span(row, text_room, row_style),
         Span::styled(format!(" {badge}"), style),
     ]
 }

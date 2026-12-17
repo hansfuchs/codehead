@@ -1,3 +1,5 @@
+use ratatui::style::Color;
+
 use super::*;
 
 fn agent(name: &str, harness: &str) -> Agent {
@@ -84,73 +86,72 @@ fn an_account_is_a_group_of_its_own_and_matches_its_name() {
     assert_eq!(filtered, vec![("claude@work".into(), vec![1])]);
 }
 
-/// Picked, the cursor elsewhere: the solid bg on the name row only, from the 1st text column,
-/// 0 underline in it.
-#[test]
-fn a_picked_card_is_solid_on_the_name_row_from_the_1st_text_column_with_0_underline() {
-    use ratatui::Terminal;
-    use ratatui::backend::TestBackend;
-
-    let amon = agent("amon", "claude");
-    let color = agents::color(None);
-    let rows = ["amon".to_string(), "claude".to_string()];
-    let area = Rect::new(0, 0, 30, crate::ui::sprites::HEIGHT as u16);
-    let mut terminal = Terminal::new(TestBackend::new(30, area.height)).unwrap();
-
-    terminal
-        .draw(|frame| {
-            let look = Look {
-                cur: false,
-                lit: true,
-                pad: false,
-                state: crate::domain::avatar::Status::Idle,
-                title: Some(Span::styled("2", theme::fg(color))),
-            };
-
-            draw(frame, area, &amon, &rows, look);
-        })
-        .unwrap();
-
-    let buf = terminal.backend().buffer();
-    let text_start = crate::ui::sprites::WIDTH as u16 + TEXT_GAP;
-
-    assert_eq!(buf[(text_start, 0)].symbol(), "a");
-    assert!((0..text_start).all(|x| buf[(x, 0)].bg != color));
-    assert!((text_start..area.width).all(|x| buf[(x, 0)].bg == color));
-    assert!((0..area.width).all(|x| buf[(x, 1)].bg != color));
-    assert!((0..area.width).all(|x| !buf[(x, 0)].modifier.contains(Modifier::UNDERLINED)));
-}
-
-/// A padded card under the cursor: the tint on the name row only, 1 row below the card's top.
-#[test]
-fn a_padded_card_under_the_cursor_tints_the_name_row_only() {
+/// The buffer of a padded card, 30 columns wide, with the pick mark `2` when PICKED.
+fn drawn(cur: bool, picked: bool) -> ratatui::buffer::Buffer {
     use ratatui::Terminal;
     use ratatui::backend::TestBackend;
 
     let amon = agent("amon", "claude");
     let rows = ["amon".to_string(), "claude".to_string()];
     let area = Rect::new(0, 0, 30, CARD_H);
-    let mut terminal = Terminal::new(TestBackend::new(30, area.height)).unwrap();
+    let mut terminal = Terminal::new(TestBackend::new(area.width, area.height)).unwrap();
 
     terminal
         .draw(|frame| {
             let look = Look {
-                cur: true,
-                lit: false,
+                cur,
+                lit: picked,
                 pad: true,
                 state: crate::domain::avatar::Status::Idle,
-                title: None,
+                title: picked.then(|| Span::raw("2")),
             };
 
             draw(frame, area, &amon, &rows, look);
         })
         .unwrap();
 
-    let buf = terminal.backend().buffer();
-    let last = area.width - 1;
-    let tinted: Vec<u16> = (0..area.height)
-        .filter(|&y| buf[(last, y)].bg != buf[(0, y)].bg)
-        .collect();
+    terminal.backend().buffer().clone()
+}
 
-    assert_eq!(tinted, [1]);
+/// The cells of BUF on BG.
+fn cells_on(buf: &ratatui::buffer::Buffer, bg: Color) -> Vec<(u16, u16)> {
+    buf.area
+        .positions()
+        .filter(|&at| buf[at].bg == bg)
+        .map(|at| (at.x, at.y))
+        .collect()
+}
+
+/// ` amon ` on the name row of a padded card.
+fn name_cells() -> Vec<(u16, u16)> {
+    let start = 2 + crate::ui::sprites::WIDTH as u16 + 1;
+
+    (start..start + 6).map(|x| (x, 1)).collect()
+}
+
+#[test]
+fn a_picked_card_is_filled_and_has_0_cursor_pill() {
+    let buf = drawn(false, true);
+    let fill = theme::tint(agents::color(None), theme::pal().base, 0.24);
+
+    assert_eq!(cells_on(&buf, fill).len(), buf.area.area() as usize);
+}
+
+#[test]
+fn the_cursor_is_an_accent_pill_on_the_name_with_0_fill() {
+    let buf = drawn(true, false);
+
+    assert_eq!(cells_on(&buf, theme::pal().accent), name_cells());
+    assert_eq!(cells_on(&buf, Color::Reset).len(), buf.area.area() as usize - 6);
+}
+
+#[test]
+fn a_picked_card_under_the_cursor_shows_both_and_its_order() {
+    let buf = drawn(true, true);
+    let fill = theme::tint(agents::color(None), theme::pal().base, 0.24);
+    let mark = name_cells()[5].0 + 2;
+
+    assert_eq!(cells_on(&buf, theme::pal().accent), name_cells());
+    assert_eq!(cells_on(&buf, fill).len(), buf.area.area() as usize - 6);
+    assert_eq!(buf[(mark, 1)].symbol(), "2");
 }
