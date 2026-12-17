@@ -130,6 +130,15 @@ fn ctx_items_view(view: &mut View) -> (String, Vec<crate::ui::context_menu::Item
         Item::new("read git again", "r", key('r')),
     ]);
 
+    // the reviewer and the classifier read the uncommitted changes only
+    let uncommitted = !view.all && view.commit_src.is_none();
+
+    items.retain(|item| match item.act {
+        MenuAction::Key(key) => super::keys::refusal(view, key).is_none(),
+        MenuAction::Cmd("review" | "classify") => uncommitted,
+        _ => true,
+    });
+
     (title, items)
 }
 

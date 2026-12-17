@@ -48,6 +48,10 @@ fn start_review_view(view: &mut View) -> Act {
         return Act::Toast("review: on its way".into());
     }
 
+    if view.changes.files.is_empty() {
+        return Act::Toast("review: 0 uncommitted changes".into());
+    }
+
     let (tx, rx) = crate::infra::bus::channel();
     let (id, dir, files) = (view.id.clone(), view.dir.clone(), view.changes.files.clone());
 

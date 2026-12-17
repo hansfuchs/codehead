@@ -257,6 +257,15 @@ fn changes_show_uncommitted_files_all_changes_shows_the_branch_with_comments() {
     assert!(matches!(press(&mut view, KeyCode::Char('s')), Act::Toast(toast) if toast.contains("all changes")));
     assert!(view.hints().contains("c: comment"));
 
+    let (_, items) = view.ctx_items();
+    let hints: Vec<&str> = items.iter().map(|item| item.hint.as_str()).collect();
+
+    assert_eq!(
+        hints,
+        ["e", "c", "v", "ctrl+enter", "B", "w", "", "\\", "r"],
+        "0 git steps, 0 reviewer"
+    );
+
     press(&mut view, KeyCode::Char('c'));
 
     assert!(

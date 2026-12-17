@@ -402,13 +402,31 @@ fn the_context_menu_of_a_shown_commit_acts_on_the_commit() {
     wait_read(view.peek.as_mut().expect("the commit is shown"));
     draw(&mut view, 140, 40);
 
-    let (title, _) = view.ctx_items();
+    let (title, items) = view.ctx_items();
+    let hints: Vec<&str> = items.iter().map(|item| item.hint.as_str()).collect();
 
     view.ctx_cmd("side");
 
     assert_eq!(title, "c3.txt");
+    assert_eq!(hints, ["B", "w", "", "\\", "r"], "0 rows that only answer read only");
     assert_eq!(view.side, None, "the hidden changes stay as they are");
     assert!(view.peek.as_ref().is_some_and(|peek| peek.side.is_some()));
 
     crate::domain::changes::commits::fixture::drop(&dir);
+}
+
+#[test]
+fn the_reviewer_of_a_clean_checkout_does_not_run() {
+    let mut view = test_view();
+
+    view.changes.files.clear();
+    view.reviewer.runner = Some(crate::engine::side_jobs::Runner::Api {
+        endpoint: String::new(),
+        model: String::new(),
+    });
+
+    let act = view.ctx_cmd("review");
+
+    assert!(matches!(act, Act::Toast(text) if text == "review: 0 uncommitted changes"));
+    assert!(view.reviewer.reviewing.is_none());
 }

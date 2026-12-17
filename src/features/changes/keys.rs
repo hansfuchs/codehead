@@ -72,16 +72,19 @@ fn key_gate(view: &mut View, key: KeyEvent, ctrl: bool) -> Option<Act> {
         return Some(peek.key(key));
     }
 
+    refusal(view, key).map(Act::Toast)
+}
+
+/// Why KEY does nothing in a shown commit or in all changes. The context menu leaves its row out.
+pub(super) fn refusal(view: &View, key: KeyEvent) -> Option<String> {
     if let Some(commit) = &view.commit_src
         && !read_only_key(key)
     {
-        return Some(Act::Toast(format!("commit {}: read only · esc: back", commit.short)));
+        return Some(format!("commit {}: read only · esc: back", commit.short));
     }
 
     if view.all && matches!(key.code, KeyCode::Char('s' | 'z' | 'u' | 'm' | 'S' | 'V' | 'R')) {
-        return Some(Act::Toast(
-            "all changes: comments only · git steps on the uncommitted changes (esc)".into(),
-        ));
+        return Some("all changes: comments only · git steps on the uncommitted changes (esc)".into());
     }
 
     None
