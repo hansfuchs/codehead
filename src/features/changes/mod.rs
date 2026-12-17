@@ -302,7 +302,7 @@ mod selection;
 mod ship;
 mod view;
 
-/// A key of a commit view (read only): it moves, folds, filters, reads again.
+/// A key of a commit view (read only): it moves, folds, reads again.
 fn read_only_key(key: KeyEvent) -> bool {
     let plain = !key
         .modifiers

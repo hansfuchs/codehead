@@ -4,7 +4,10 @@ use crate::ui::context_menu::{Act as MenuAction, Item, key};
 impl View {
     /// The context menu (ctrl+.): the actions of the row under the cursor (review or panel).
     pub(crate) fn ctx_items(&mut self) -> (String, Vec<crate::ui::context_menu::Item<crate::ui::context_menu::Act>>) {
-        ctx_items_view(self)
+        match self.peek.as_mut().filter(|_| !self.scm.focus) {
+            Some(peek) => ctx_items_view(peek),
+            None => ctx_items_view(self),
+        }
     }
 
     /// The pill on top of the context menu: the open PR (the panel's ship section).
@@ -24,7 +27,7 @@ impl View {
     /// Where the context menu opens: right of the panel at its cursor row (as the ship menu
     /// did), else above / below the review's cursor row.
     pub(crate) fn ctx_place(&self) -> crate::ui::context_menu::Place {
-        ctx_place_view(self)
+        ctx_place_view(self.peek.as_deref().filter(|_| !self.scm.focus).unwrap_or(self))
     }
 
     /// A context menu command with 0 key of its own.
@@ -155,6 +158,13 @@ fn ctx_place_view(view: &View) -> crate::ui::context_menu::Place {
 }
 
 fn ctx_cmd_view(view: &mut View, command: &str) -> Act {
+    // how the review looks: the shown commit's (or all changes') own view
+    if matches!(command, "side" | "fold comment" | "fold comments")
+        && let Some(peek) = view.peek.as_mut()
+    {
+        return ctx_cmd_view(peek, command);
+    }
+
     match command {
         "classify" => view.classify_again(),
         "review" => view.start_review(),

@@ -388,3 +388,27 @@ fn a_clean_branch_shows_all_changes_by_itself() {
 
     assert!(view.peek.is_none(), "uncommitted changes: the review again");
 }
+
+#[test]
+fn the_context_menu_of_a_shown_commit_acts_on_the_commit() {
+    use crate::features::changes::commits::fixture::*;
+    let dir = repo("peek-menu");
+
+    sh(&dir, "echo draft > x.txt");
+    let mut view = commit_view(&dir, "commits-peek-menu-1");
+
+    on_commit(&mut view, "c3 subject");
+    press(&mut view, KeyCode::Enter);
+    wait_read(view.peek.as_mut().expect("the commit is shown"));
+    draw(&mut view, 140, 40);
+
+    let (title, _) = view.ctx_items();
+
+    view.ctx_cmd("side");
+
+    assert_eq!(title, "c3.txt");
+    assert_eq!(view.side, None, "the hidden changes stay as they are");
+    assert!(view.peek.as_ref().is_some_and(|peek| peek.side.is_some()));
+
+    crate::domain::changes::commits::fixture::drop(&dir);
+}
