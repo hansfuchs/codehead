@@ -154,7 +154,7 @@ box folds; if its diff changes later, it shows `updated`. The summary row and th
 by file name and diff content, best hit first) stay on top; a box's head (and its why) stays
 under them until the box scrolls past.
 
-The source control panel on the left (`←` from the review, or `shift+tab`, gives it the keys): the commit message on top,
+The source control panel on the left (`←` from the review gives it the keys): the commit message on top,
 then staged, changes (the uncommitted files, by level, `U` `A` `M` `D` `R` per file), comments
 (open by severity, resolved), the stash and the commits.
 Labels out of view stick to the top / bottom edge; a click on one scrolls to it. Under 160 columns:
@@ -181,7 +181,7 @@ The commits section at the bottom of the panel: "all changes" (a branch: its cha
 step), then the branch's commits, unpushed first (`●`, not on
 the branch of the same name: `@{u}` when it has that name, else `origin/<branch>`), then pushed (`○`), newest first, the 50 newest at
 most. `enter` / click on a commit: its files in the review (`◆`), read only: moving, folding, the
-`ctrl+.` → `w`; 0 IDE (the worktree file may differ), comment, reviewed mark or git step; `esc` brings the uncommitted changes back (a clean checkout: all changes stay open).
+filter, `r`, `ctrl+.` → `w`; 0 IDE (the worktree file may differ), comment, reviewed mark or git step; `esc` brings the uncommitted changes back (a clean checkout: all changes stay open).
 The shown commit lists its files under it in the panel (`A` `M` `D` `R`; the review's file in
 accent): `enter` / click / `→` on one puts the review on its box, the keys go there; the
 files hide again when the commit is no longer shown (`esc` in the review, another commit, `←` on

@@ -16,7 +16,7 @@ and `gh` logged in for the pull request.
    row, then `ctrl+enter`. The issue moves to *In Progress*.
 3. Read the diff in the changes view (`F3`) while the agent works. codehead runs your checks after each
    turn that changed files.
-4. `tab` to the panel, `ctrl+.` → **ship** → push and open the pull request. The issue moves to
+4. `←` to the panel, `ctrl+.` → **ship** → push and open the pull request. The issue moves to
    *In Review*.
 5. In the merge view (`F4`), answer the reviews and watch the checks. Then `enter` twice on
    **merge**. The issue moves to *Done*.
