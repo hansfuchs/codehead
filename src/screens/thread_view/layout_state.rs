@@ -6,9 +6,6 @@ pub(super) struct LayoutState {
     pub(super) badge_rect: Rect,
     /// The changes view with the chat right of it (wide terminals; ctrl+. → \ toggles); the view's area.
     pub(super) split: bool,
-    /// The view follows the width (changes + chat when wide, chat when narrow) until the owner
-    /// picks a view.
-    pub(super) auto_pane: bool,
     /// The last draw had the changes + chat side by side.
     pub(super) wide_split: bool,
     /// Rows of the screen at the last draw.
@@ -27,7 +24,6 @@ impl LayoutState {
             bar_rects: Vec::new(),
             badge_rect: Rect::default(),
             split: true,
-            auto_pane: true,
             wide_split: false,
             screen_rows: u16::MAX,
             columns: u16::MAX,

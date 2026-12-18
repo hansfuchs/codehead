@@ -97,7 +97,7 @@ impl View {
             Ok(Prepared::Message { message, lines, others }) => {
                 let message = crate::domain::ship_status::take_message(&self.id).unwrap_or(message);
 
-                self.switch_pane(Pane::Changes);
+                self.set_pane(Pane::Changes);
                 self.panes.changes.ship_message(&message);
                 self.toast(format!(
                     "commit: checks passed · {} (+{} −{} lines, tests aside){} · message drafted · ctrl+enter commits",

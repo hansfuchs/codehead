@@ -3,12 +3,10 @@ title: Thread view
 description: The agents, the stream, your prompt and the cost, in 1 terminal.
 ---
 
-From 160 columns (and in a git checkout), a thread opens side by side: the changes view left at
-full height, the agents, the stream and the prompt right. The prompt has the keys; `esc` with 0
-agents at work gives them to the changes, `tab` walks the regions (threads, agents, changes, prompt). Narrower, the thread shows the
-chat alone: a window that shrinks when your editor opens next to it falls back to the chat by
-itself, and widens back. Once you pick a view (`F1`-`F5`, `alt+1`-`alt+5`), it stays.
-With a terminal editor installed, a thread opens on the **code** tab; `alt+2` shows the chat.
+A thread opens on the **chat** tab, the keys in the prompt. `F1`-`F5` (`alt+1`-`alt+5`) pick a
+view: code, chat, changes, merge, files. From 160 columns next to the threads sidebar each of them has the
+chat and the prompt on its right; narrower, the prompt below it. `tab` walks the regions (threads, agents,
+the view, the prompt).
 
 <figure class="shot">
 <a href="/shots/docs-ask.webp"><img src="/shots/docs-ask.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="A thread where the agent DMON asks which partition key to use, with 4 options to pick from below the chat"></a>

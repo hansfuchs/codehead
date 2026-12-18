@@ -87,7 +87,6 @@ impl View {
         };
 
         self.layout.columns = area.width;
-        self.follow_width(area);
 
         // wide changes / merge / files view: the view left at full height; the chat column right
         // of it (the stream, the prompt) is laid out below as the whole area. SPLIT_MIN right of

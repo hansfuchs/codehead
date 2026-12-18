@@ -521,3 +521,27 @@ fn the_quick_modal_over_the_editor_offers_the_prompt() {
 
     assert!(!touched(&view));
 }
+
+/// An editor that runs already (the thread opens again) never takes the keys.
+#[test]
+fn a_thread_opens_on_the_chat_also_wide_with_a_live_editor() {
+    let mut first = view("opens");
+
+    first.start_editor(echo_editor());
+    wait_for(&mut first, 200, "ready");
+
+    let mut again = view("opens");
+
+    again.checkout_state.checkouts = vec![again.panes.code.dir.clone()];
+    screen(&mut again, 200);
+    press(&mut again, KeyCode::Char('x'), KeyModifiers::NONE);
+
+    assert_eq!(again.panes.pane, Pane::Chat);
+    assert_eq!(again.prompt.input.text(), "x");
+
+    press(&mut again, KeyCode::Char('1'), KeyModifiers::ALT);
+
+    assert!(again.editor_keys());
+
+    press(&mut again, KeyCode::Enter, KeyModifiers::NONE);
+}

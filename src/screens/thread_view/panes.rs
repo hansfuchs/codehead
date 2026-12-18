@@ -1,36 +1,8 @@
-use super::{Duration, Instant, Pane, Path, PathBuf, Rect, SPLIT_MIN, View, json, store};
+use super::{Duration, Instant, Pane, Path, PathBuf, View, json, store};
 
 impl View {
-    /// Switch to view PANE of the thread (the owner's pick: the view stops following the width).
-    pub(super) fn set_pane(&mut self, pane: Pane) {
-        self.layout.auto_pane = false;
-        self.switch_pane(pane);
-    }
-
-    /// The view follows the width of AREA: wide (and a git checkout): changes + chat, the
-    /// prompt has the keys; narrow: the chat.
-    pub(super) fn follow_width(&mut self, area: Rect) {
-        if !self.layout.auto_pane || !self.layout.split {
-            return;
-        }
-
-        if self.checkout_state.checkouts.is_empty() {
-            self.load_checkouts();
-        }
-
-        let wide = area.width >= SPLIT_MIN && !self.checkout_state.checkouts.is_empty();
-        let want = if wide { Pane::Changes } else { Pane::Chat };
-
-        if self.panes.pane != want && matches!(self.panes.pane, Pane::Chat | Pane::Changes) {
-            self.switch_pane(want);
-
-            // typing goes to the prompt; alt (or esc) gives the keys to the changes
-            self.panes.prompt_focus = wide;
-        }
-    }
-
     /// Switch to view PANE. The changes view: git read at once, keys to the view.
-    pub(super) fn switch_pane(&mut self, pane: Pane) {
+    pub(super) fn set_pane(&mut self, pane: Pane) {
         if self.panes.pane == pane {
             return;
         }

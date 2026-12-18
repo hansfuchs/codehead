@@ -265,13 +265,6 @@ fn scan(full: bool) -> Vec<Thread> {
     crate::infra::background::par_map(&list, |thread| scan_thread(&routes, &stats, thread, full))
 }
 
-/// STORED's conversation is what its owner opens it for: a turn runs or a question waits.
-pub(crate) fn needs_chat(stored: &store::Thread) -> bool {
-    let thread = scan_thread(&[], &std::collections::HashMap::new(), stored, false);
-
-    (thread.busy && !thread.watching) || thread.needs.as_deref() == Some("question")
-}
-
 fn scan_thread(
     routes: &[(String, String)],
     stats: &std::collections::HashMap<PathBuf, Option<(usize, usize, usize)>>,

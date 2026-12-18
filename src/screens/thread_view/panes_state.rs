@@ -14,23 +14,15 @@ pub(super) struct PaneState {
 
 impl PaneState {
     pub(super) fn new(id: &str, cwd: &Path) -> Self {
-        let code = super::code_tab::CodeTab::new(cwd);
-
-        // 0 editor set or installed: the chat, not an empty code tab
-        let pane = if (code.resolve)(&code.dir, None).is_some() {
-            Pane::Code
-        } else {
-            Pane::Chat
-        };
-
         Self {
-            pane,
+            // never the code tab: its editor would take codehead's keys
+            pane: Pane::Chat,
             changes: crate::features::changes::View::new(id, cwd),
             files: crate::features::files::View::new(id, cwd),
             yazi: None,
             outside: None,
             prompt_focus: false,
-            code,
+            code: super::code_tab::CodeTab::new(cwd),
         }
     }
 }

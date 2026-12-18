@@ -73,7 +73,7 @@ fn open_subthread(view: &mut View, kid: &str) -> bool {
 
 fn ship_act(view: &mut View, act: crate::features::activity_rows::ship::Act) {
     if act == crate::features::activity_rows::ship::Act::Changes {
-        view.switch_pane(super::Pane::Changes);
+        view.set_pane(super::Pane::Changes);
     }
 }
 

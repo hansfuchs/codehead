@@ -1,4 +1,4 @@
-pub(crate) use crate::domain::thread_card::{Card, filter, load, mark_seen, mark_seen_now, unread};
+pub(crate) use crate::domain::thread_card::{Card, filter, load, mark_seen, mark_seen_now};
 use crate::ui::theme;
 use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
