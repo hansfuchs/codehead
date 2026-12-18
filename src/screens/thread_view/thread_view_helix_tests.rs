@@ -75,12 +75,18 @@ fn helix_hears_once_of_files_an_agent_changed() {
     // a turn from before the editor's start: it read the files since
     view.panes.code.edits_ended = now - 60_000;
 
-    assert!(!view.poll_code());
+    // the toast, not the result: that is true too when another test's editor ended
+    view.poll_code();
+
+    assert!(view.toast.is_none());
 
     view.panes.code.edits_ended = now + 60_000;
     let hinted = view.poll_code();
     let toast = view.toast.take().map_or_else(String::new, |(text, _)| text);
 
     assert!(hinted && toast.contains(":reload-all"), "{toast}");
-    assert!(!view.poll_code(), "once per turn");
+
+    view.poll_code();
+
+    assert!(view.toast.is_none(), "once per turn");
 }

@@ -4,6 +4,8 @@ use super::*;
 
 /// A view on its own dir (the editors are 1 per dir, process wide), in a WIDTH x 30 terminal.
 pub(super) fn view(name: &str) -> View {
+    crate::features::code::keep_all();
+
     let (tx, _rx) = crate::infra::bus::channel();
     let dir = crate::infra::fixture::temp_dir(&format!("code-tab-{name}"));
 
@@ -198,7 +200,6 @@ fn a_file_with_0_editor_goes_to_the_ide() {
 fn the_code_tab_starts_its_editor_and_the_prompt_keeps_the_keys() {
     let mut view = view("auto");
 
-    crate::features::code::keep_all();
     view.panes.code.resolve = |_, _| Some(echo_editor());
     view.set_pane(Pane::Code);
     let text = wait_for(&mut view, 200, "ready");
@@ -217,7 +218,6 @@ fn the_code_tab_starts_its_editor_and_the_prompt_keeps_the_keys() {
 fn an_editor_the_owner_quit_stays_quit() {
     let mut view = view("quit");
 
-    crate::features::code::keep_all();
     view.panes.code.resolve = |_, _| Some(echo_editor());
     view.set_pane(Pane::Code);
     wait_for(&mut view, 200, "ready");
@@ -239,8 +239,6 @@ fn an_editor_the_owner_quit_stays_quit() {
 #[test]
 fn open_in_ide_jumps_to_the_code_tab_at_the_line() {
     let mut view = view("jump");
-
-    crate::features::code::keep_all();
 
     view.panes.code.resolve = |_, target| {
         let at = target.map_or_else(String::new, |(file, line)| format!("{}:{line}", file.display()));
@@ -325,7 +323,6 @@ fn the_auto_start_opens_the_first_changed_file_at_its_line() {
         &dir,
         "git init -q && printf 'a\\nb\\n' > lib.rs && git add . && git commit -qm init && printf 'a\\nb\\nc\\n' > lib.rs",
     );
-    crate::features::code::keep_all();
 
     view.panes.code.resolve = |_, target| {
         let at = target.map_or_else(String::new, |(file, line)| format!("{}:{line}", file.display()));
