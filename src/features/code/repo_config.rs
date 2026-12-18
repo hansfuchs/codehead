@@ -33,11 +33,10 @@ impl Blocked {
     pub(crate) fn allow(&self) -> Result<(), String> {
         let path = allowed_path();
 
-        std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&path)
-            .and_then(|mut file| writeln!(file, "{}", self.digest))
+        std::fs::create_dir_all(crate::engine::data_dir())
+            .and_then(|()| std::fs::OpenOptions::new().create(true).append(true).open(&path))
+            // 1 write: 2 yeses at once never share a line
+            .and_then(|mut file| file.write_all(format!("{}\n", self.digest).as_bytes()))
             .map_err(|error| format!("{}: {error}", path.display()))
     }
 }
