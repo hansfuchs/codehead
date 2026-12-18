@@ -1,0 +1,133 @@
+use std::time::{Duration, Instant};
+
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
+
+use super::*;
+use crate::domain::palette::PRESETS;
+use crate::features::code::editors::editor_for;
+use crate::features::code::session::Session;
+
+fn preset(name: &str) -> Palette {
+    Palette::preset(name).expect("a preset")
+}
+
+#[test]
+fn every_scheme_gives_a_theme_helix_takes() {
+    for (name, _) in PRESETS {
+        let theme: toml::Table = toml::from_str(&theme_text(&preset(name))).expect(name);
+
+        let comment = hex(crate::ui::diff_paint::scope_color(&preset(name), "comment"));
+
+        assert_eq!(theme["comment"].as_str(), Some(comment.as_str()), "{name}");
+
+        // without one of these Helix drops the whole theme
+        for scope in ["ui.text", "ui.selection", "ui.cursor"] {
+            assert!(theme.contains_key(scope), "{name}: {scope}");
+        }
+    }
+}
+
+#[test]
+fn code_has_the_colors_of_the_changes_view() {
+    let code = crate::ui::code::highlight("// why\nlet text = \"a\";\n", "rs");
+    let theme: toml::Table = toml::from_str(&theme_text(&pal())).expect("a theme");
+    let painted = |color| hex(crate::ui::theme::desaturate(color, crate::ui::diff_paint::SATURATION));
+
+    for (scope, (color, character)) in [
+        ("comment", code[0][3]),
+        ("keyword", code[1][0]),
+        ("variable", code[1][4]),
+        ("operator", code[1][9]),
+        ("string", code[1][12]),
+    ] {
+        assert_eq!(
+            theme[scope].as_str(),
+            Some(painted(color).as_str()),
+            "{scope}: {character}"
+        );
+    }
+}
+
+#[test]
+fn the_owners_settings_stay_and_their_theme_wins() {
+    let owner = Path::new("/owner/config.toml");
+    let theme = Path::new("/data/codehead");
+    let merged = config_text("[editor]\nmouse = false\n", owner, theme).expect("a config");
+    let merged: toml::Table = toml::from_str(&merged).expect("valid TOML");
+
+    assert_eq!(merged["theme"].as_str(), Some("/data/codehead"));
+    assert_eq!(merged["editor"]["mouse"].as_bool(), Some(false));
+    assert!(config_text("", owner, theme).is_some());
+    assert_eq!(config_text("theme = \"nord\"\n", owner, theme), None);
+    assert_eq!(config_text("[editor\n", owner, theme), None);
+}
+
+#[test]
+fn only_helix_is_dressed() {
+    let shell = editor_for("sh -c true", Path::new("/"), None).expect("sh on PATH");
+
+    let (same, worn) = dress(shell.clone(), PathBuf::from("/owner/config.toml"));
+
+    assert_eq!((same, worn), (shell, None));
+}
+
+/// SESSION's row 0 has GROUND as bg within 10 s.
+fn turns(session: &Session, ground: Color) -> bool {
+    let area = Rect::new(0, 0, 40, 6);
+    let started = Instant::now();
+
+    while started.elapsed() < Duration::from_secs(10) {
+        let mut buf = Buffer::empty(area);
+
+        session.draw(&mut buf, area);
+
+        if buf[(30, 0)].bg == ground {
+            return true;
+        }
+
+        std::thread::sleep(Duration::from_millis(20));
+    }
+
+    false
+}
+
+#[test]
+fn a_running_helix_wears_the_palette_and_follows_it() {
+    let dir = crate::infra::fixture::temp_dir("helix-theme");
+    let file = dir.join("a.rs");
+
+    std::fs::write(&file, "fn main() {}\n").unwrap();
+
+    // 0 Helix on this machine: 0 test of it
+    let Some(editor) = editor_for("hx", &dir, Some((&file, 1))) else {
+        return;
+    };
+
+    // the test's own empty config, never the developer's
+    let owner = dir.join("owner.toml");
+    let (mut editor, worn) = dress(editor, owner.clone());
+    let old = Worn {
+        palette: preset("lavender"),
+        owner,
+    };
+    let ground = old.palette.surface0;
+    let env = ["env".to_string(), format!("XDG_CACHE_HOME={}", dir.display())];
+
+    editor.argv.splice(0..0, env);
+
+    assert!(worn.is_some_and(|worn| worn.palette == pal()) && old.write());
+
+    let mut session = Session::start(&dir, editor, 40, 6).expect("a pty");
+
+    session.worn = Some(old);
+    let wore_old = turns(&session, ground);
+
+    session.recolor();
+    let wears_new = turns(&session, pal().surface0);
+
+    session.stop(true);
+
+    assert!(wore_old, "the theme at the start");
+    assert!(wears_new, "the theme after a change of the scheme");
+}

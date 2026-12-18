@@ -8,6 +8,8 @@ use two_face::re_exports::syntect::{
     easy::HighlightLines, highlighting::Theme, parsing::SyntaxSet, util::LinesWithEndings,
 };
 
+use crate::ui::theme::{Palette, pal};
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Source {
     pub language: String,
@@ -61,7 +63,7 @@ fn syntaxes() -> &'static SyntaxSet {
 
 /// The syntax colors that fit the scheme: dark ones on a light base (paper), warm ones on a warm
 /// base (ember, amber), else cool ones.
-fn theme() -> &'static Theme {
+fn theme(palette: &Palette) -> &'static Theme {
     static THEMES: OnceLock<[Theme; 3]> = OnceLock::new();
 
     let themes = THEMES.get_or_init(|| {
@@ -74,13 +76,26 @@ fn theme() -> &'static Theme {
         ]
     });
 
-    if crate::ui::theme::pal().light() {
+    if palette.light() {
         return &themes[2];
     }
 
-    let (red, _, blue) = crate::ui::theme::rgb(crate::ui::theme::pal().base);
+    let (red, _, blue) = crate::ui::theme::rgb(palette.base);
 
     &themes[usize::from(red > blue)]
+}
+
+/// The color `highlight` gives text in SCOPE (a `TextMate` scope: `keyword.control`) in PALETTE.
+pub(crate) fn scope_color(palette: &Palette, scope: &str) -> Color {
+    use two_face::re_exports::syntect::{highlighting::Highlighter, parsing::ScopeStack};
+
+    // a scope of 8+ parts does not parse: the theme's plain text
+    let stack: ScopeStack = scope.parse().unwrap_or_default();
+    let fg = Highlighter::new(theme(palette))
+        .style_for_stack(stack.as_slice())
+        .foreground;
+
+    Color::Rgb(fg.r, fg.g, fg.b)
 }
 
 fn token(language: &str) -> &str {
@@ -316,7 +331,7 @@ fn highlight_all(text: &str, language: &str) -> Vec<Vec<(Color, char)>> {
     let syntax = syntaxes
         .find_syntax_by_token(token(&language))
         .unwrap_or_else(|| syntaxes.find_syntax_plain_text());
-    let mut highlighter = HighlightLines::new(syntax, theme());
+    let mut highlighter = HighlightLines::new(syntax, theme(&pal()));
     let mut all = Vec::new();
 
     for line in LinesWithEndings::from(text) {

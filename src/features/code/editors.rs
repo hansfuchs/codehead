@@ -1,5 +1,6 @@
 //! The editors the code tab hosts: how each starts on a checkout (and a file), how a file gets
-//! into a running one. 0 config file of theirs is written: each starts with the owner's own.
+//! into a running one. 0 config file of theirs is written: each starts with the owner's own, Helix in
+//! codehead's colors (`helix_theme`).
 
 use std::path::{Path, PathBuf};
 

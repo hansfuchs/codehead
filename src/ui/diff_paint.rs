@@ -258,6 +258,11 @@ fn apply_word_marks(hunk: &Hunk, out: &mut [Painted]) {
     }
 }
 
+/// The color of SCOPE (a `TextMate` one) in a diff's code in PALETTE.
+pub(crate) fn scope_color(palette: &theme::Palette, scope: &str) -> ratatui::style::Color {
+    theme::desaturate(crate::ui::code::scope_color(palette, scope), SATURATION)
+}
+
 /// Syntax colors: the theme's saturation times this.
 pub(crate) const SATURATION: f32 = 1.45;
 

@@ -154,6 +154,8 @@ pub(crate) struct Session {
     reader: Option<JoinHandle<()>>,
     /// The editor's process (`env` becomes it), the leader of its group.
     pid: u32,
+    /// The theme codehead gave it; None: its own colors.
+    pub(super) worn: Option<super::helix_theme::Worn>,
     /// A key, a click or a paste went in: the owner's state lives in it (never restarted).
     pub touched: bool,
     /// A button went down in the editor and is not up yet: its drag follows the mouse out.
@@ -234,6 +236,7 @@ impl Session {
             listener,
             reader: Some(reader),
             pid,
+            worn: None,
             touched: false,
             held: false,
             synced: crate::engine::now_ms(),
@@ -249,6 +252,24 @@ impl Session {
     /// An editor that stopped itself (ctrl+z: suspend) goes on: 0 shell here to bring it back.
     pub(super) fn unstop(&self) {
         crate::infra::spawn::continue_stopped(self.pid);
+    }
+
+    /// Helix in the palette in use: codehead's scheme changed while it ran. Only once it has the
+    /// alternate screen: before that the signal would end it.
+    pub(super) fn recolor(&mut self) {
+        let palette = crate::domain::palette::pal();
+        let same = self.worn.as_ref().is_none_or(|worn| worn.palette == palette);
+        if same || !self.mode().contains(TermMode::ALT_SCREEN) {
+            return;
+        }
+
+        let Some(worn) = &mut self.worn else { return };
+
+        worn.palette = palette;
+
+        if worn.write() {
+            crate::infra::spawn::reload(self.pid);
+        }
     }
 
     pub(super) fn keyboard(&self) -> super::typed::Keyboard {

@@ -4,6 +4,7 @@
 
 mod editors;
 mod grid_draw;
+mod helix_theme;
 mod key_bytes;
 mod mouse_bytes;
 mod remote;
@@ -111,13 +112,15 @@ pub(crate) fn live(dir: &Path) -> bool {
     sessions().iter().any(|session| session.dir == dir) || starting().iter().any(|starting| starting == dir)
 }
 
-/// RUN on DIR's session (now the most recently used); None: 0 session.
+/// RUN on DIR's session (now the most recently used, in the palette in use); None: 0 session.
 pub(crate) fn with<R>(dir: &Path, run: impl FnOnce(&mut Session) -> R) -> Option<R> {
     let mut all = sessions();
     let at = all.iter().position(|session| session.dir == dir)?;
-    let session = all.remove(at);
+    let mut session = all.remove(at);
 
+    session.recolor();
     all.push(session);
+
     all.last_mut().map(run)
 }
 
@@ -132,7 +135,10 @@ pub(crate) enum Refused {
 /// repo's config is here.
 pub(crate) fn start(dir: &Path, editor: Editor, columns: u16, lines: u16) -> Result<(), Refused> {
     let editor = repo_config::check(dir, editor).map_err(Refused::Config)?;
-    let session = Session::start(dir, editor, columns, lines).map_err(Refused::Failed)?;
+    let (editor, worn) = helix_theme::dress(editor, helix_theme::owner_path());
+    let mut session = Session::start(dir, editor, columns, lines).map_err(Refused::Failed)?;
+
+    session.worn = worn;
     let mut all = sessions();
 
     all.push(session);

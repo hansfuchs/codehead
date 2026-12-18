@@ -107,6 +107,22 @@ pub(crate) fn continue_stopped(pid: u32) {
     }
 }
 
+/// Child PID (not yet reaped) reads its config again: `SIGUSR1`, as Helix takes it.
+pub(crate) fn reload(pid: u32) {
+    let Ok(pid) = libc::pid_t::try_from(pid) else { return };
+
+    // SAFETY: waitid(2) with WNOWAIT changes 0 state; it fails for a pid that is 0 child of this
+    // process (any more), so kill(2) hits 0 foreign process.
+    unsafe {
+        let mut info = std::mem::MaybeUninit::<libc::siginfo_t>::zeroed();
+        let options = libc::WEXITED | libc::WNOHANG | libc::WNOWAIT;
+
+        if libc::waitid(libc::P_PID, pid as libc::id_t, info.as_mut_ptr(), options) == 0 {
+            libc::kill(pid, libc::SIGUSR1);
+        }
+    }
+}
+
 fn reap(pid: u32, options: libc::c_int) -> std::io::Result<Option<ExitStatus>> {
     let pid = libc::pid_t::try_from(pid).map_err(std::io::Error::other)?;
     let mut status = 0;

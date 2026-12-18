@@ -54,11 +54,21 @@ shell commands give no note.
 as you, and an agent can write them. So the tab names them and waits for your yes, once per repo and
 content: a change asks again. It does not look into the scripts they call.
 
-codehead writes no Helix config. These lines in yours fit the tab well:
+**Colors.** Helix wears codehead's [color scheme](/docs/reference/configuration/): the syntax colors of
+the changes view, the scheme's accent, bars and menus. A new scheme in the settings recolors a
+running Helix; it reads its config again, so what you changed with `:set` is reset. Your own colors
+instead: a `theme` line in `~/.config/helix/config.toml`. An earlier version of this guide told you to
+add `theme = "base16_terminal"`: remove it to get codehead's colors. A theme in a repo's
+`.helix/config.toml` wins too.
+
+codehead never writes to your Helix config. It starts Helix on a copy of it with the theme added, so
+an edit of yours counts from the next start of Helix, and `:config-open` shows the copy. These lines
+in yours fit the tab well:
 
 ```toml
 # ~/.config/helix/config.toml
-theme = "base16_terminal"       # the colors of your terminal
+[editor]
+color-modes = true              # the mode as a pill in the bar
 
 [editor.auto-save]
 focus-lost = true               # alt+1 to the chat saves: agents see your edits
