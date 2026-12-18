@@ -5,8 +5,8 @@ use crate::infra::terminal::fail;
 /// `codehead help`.
 const USAGE: &str = "codehead: write the task (+ notes, + Claude Code context), then work the thread with its agents.
 
-usage: codehead                    the code tab: the editor (setting code_editor) on the start dir, 0 LLM;
-                                  0 editor or 0 threads yet: the new-thread form
+usage: codehead                    the thread you opened last (esc esc: the start screen); 0 such thread: the
+                                  code tab; 0 editor (setting code_editor) or 0 threads yet: the new-thread form
        codehead [-a agent[,agent…]] [-b branch] [-c] [-n] [title...]
        codehead --view <thread>   thread view of a thread (id or id prefix)
        codehead --cost <thread>   cost box of a thread, full screen

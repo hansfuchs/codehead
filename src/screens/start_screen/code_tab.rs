@@ -46,7 +46,7 @@ impl App {
         self.tabs_focus = false;
     }
 
-    /// A plain start shows the code tab: an editor is there, and a thread (a first run starts on
+    /// A start with 0 thread to open shows the code tab: an editor is there, 1+ threads (a first run:
     /// the new-thread form).
     pub(crate) fn starts_on_code(&self) -> bool {
         !self.compose.simple && (self.code_tab.resolve)(&self.code_tab.dir, None).is_some()

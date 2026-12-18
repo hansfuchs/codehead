@@ -51,7 +51,7 @@ pub(crate) fn start(args: Args) {
 
     let mut session = start_terminal();
 
-    // plain `codehead` (0 options, 0 title): the thread updated last; esc esc: the start screen
+    // plain `codehead` (0 options, 0 title): the thread opened last; esc esc: the start screen
     let back = open_initial(&args, &cwd, &mut session);
 
     // a thread view ended: until the start screen's next frame
@@ -121,7 +121,7 @@ fn start_terminal() -> Session {
     Session { term, tty, out }
 }
 
-/// `codehead` with 0 flags: it starts on the code tab (the editor, 0 LLM).
+/// `codehead` with 0 flags: it opens the thread opened last; 0 such thread: the code tab.
 fn plain(args: &Args) -> bool {
     args.view.is_none()
         && args.title.is_empty()
@@ -137,8 +137,12 @@ fn open_initial(args: &Args, cwd: &Path, session: &mut Session) -> Option<Return
     crate::infra::watch::start();
     crate::domain::landed::start();
     let mut back: Option<ReturnTarget> = None;
+    let last = plain(args)
+        .then(crate::domain::thread_card::last_opened)
+        .flatten()
+        .map(|thread| thread.id);
 
-    if let Some(id) = args.view.as_ref() {
+    if let Some(id) = args.view.as_ref().or(last.as_ref()) {
         // 1 thread.json (an id prefix: the newest match), 0 scan of every thread's host and log
         let found = engine::store::load(id).or_else(|| {
             engine::store::all()
@@ -158,8 +162,10 @@ fn open_initial(args: &Args, cwd: &Path, session: &mut Session) -> Option<Return
             .find(|path| path.is_dir())
             .unwrap_or_else(|| cwd.to_path_buf());
 
-        // --view opens a done thread again
-        wake(&thread.id);
+        // --view opens a done thread again; the auto-open leaves its state as it is
+        if args.view.is_some() {
+            wake(&thread.id);
+        }
 
         back = Some(open_view(session, &thread.id, &dir, &thread.title, cwd, None));
     }
@@ -182,7 +188,7 @@ fn create_start_screen(args: &Args, cfg: Config, back: Option<ReturnTarget>) -> 
 
     engine::trace("app new");
 
-    if plain(args) && app.starts_on_code() {
+    if back.is_none() && plain(args) && app.starts_on_code() {
         app.open_code_tab();
     }
 

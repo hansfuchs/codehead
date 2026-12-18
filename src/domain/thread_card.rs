@@ -177,6 +177,25 @@ fn mark_seen_at(id: &str, force: bool) {
     write_seen(&seen);
 }
 
+/// The thread the owner had open last (a plain `codehead` opens it).
+pub(crate) fn last_opened() -> Option<crate::engine::store::Thread> {
+    newest_seen(read_seen())
+}
+
+/// The thread of SEEN's newest mark: 0 sub-thread, not archived, not deleted.
+/// shortcut: `load` also marks a thread never shown (its last item's time), so one that ran unopened
+/// after the owner's last view can win; its own last-opened file if that happens.
+fn newest_seen(seen: HashMap<String, u64>) -> Option<crate::engine::store::Thread> {
+    let mut marks: Vec<(String, u64)> = seen.into_iter().collect();
+
+    marks.sort_by_key(|(_, at)| std::cmp::Reverse(*at));
+
+    marks
+        .iter()
+        .filter_map(|(id, _)| crate::engine::store::load(id))
+        .find(|thread| thread.of.is_none() && thread.state != "archived" && thread.state != "deleted")
+}
+
 /// Thread ID has an unsent message: its prompt draft (`prompt.json`, written by the thread view
 /// after each key, gone once empty) has text, or a send the host has not taken yet.
 pub(crate) fn has_draft(id: &str) -> bool {

@@ -21,7 +21,7 @@ codehead --update
 
 | Option | Effect |
 | --- | --- |
-| (0 options) | the start screen on its code tab; 0 threads yet, or 0 editor (setting `code_editor`): on the new-thread form. In a thread, `esc esc`: the start screen |
+| (0 options) | the thread you opened last, from any dir (archived threads and sub-threads: never); `esc esc`: the start screen. 0 such thread: the start screen on its code tab; 0 threads yet, or 0 editor (setting `code_editor`): on the new-thread form |
 | `-a agent[,agent…]` | agents preselected for the new thread (default: 0: the form asks for 1) |
 | `-b branch` | branch for a new worktree (default: `<prefix>/<title slug>`) |
 | `-c` | copy the picked note paths to the clipboard, start nothing |
