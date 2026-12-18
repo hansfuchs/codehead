@@ -366,10 +366,13 @@ fn keep_unread(
         .into_iter()
         .find(|pr| pr.label == label);
 
+    // `label: `: every note of the PR itself; not `#61`'s, not the `merged` one (`pr_pass` adds it)
+    let prefix = format!("{label}: ");
+
     live.extend(cache.first.keys().filter(|first| first.contains(&key)).cloned());
     snapshot
         .notes
-        .extend(old.iter().filter(|note| note.text.starts_with(&label)).cloned());
+        .extend(old.iter().filter(|note| note.text.starts_with(&prefix)).cloned());
     snapshot
         .states
         .push(seen.as_ref().map_or(gh::State::Open, |pr| pr.state));
