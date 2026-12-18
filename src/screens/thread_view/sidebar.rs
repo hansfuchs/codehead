@@ -1,7 +1,7 @@
 //! The thread view's sidebar on every tab (wide + tall screens; alt+t hides and shows it): the threads on top (a thread list: a
 //! click on it gives it the keys, a click on a card opens the thread), below
 //! them the agents of this thread as cards in a column, the tokens box at the bottom. Smaller screens: 0 sidebar,
-//! 0 agents, 0 tokens box.
+//! 0 agents, 0 tokens box; alt+t opens the threads as a box (`threads_overlay`).
 
 use super::{
     Exit, Frame, KeyCode, KeyEvent, MouseEvent, MouseEventKind, Paragraph, Position, Rect, Region, View, header_rows,
@@ -47,6 +47,12 @@ impl Sidebar {
         self.list_rect
     }
 
+    /// The thread list of thread ID, made on its 1st use.
+    pub(super) fn list_of(&mut self, id: &str) -> &mut ThreadList {
+        self.list
+            .get_or_insert_with(|| ThreadList::new(thread_list::Mode::Switch, Some(id.to_string()), None, Vec::new()))
+    }
+
     /// AREA short of the sidebar's columns and the gap right of them (FITS; else AREA, 0 sidebar).
     pub(super) fn split(&mut self, area: Rect, fits: bool) -> Rect {
         if !fits {
@@ -69,7 +75,7 @@ impl Sidebar {
 }
 
 impl View {
-    /// alt+t: on screen, the sidebar goes for the session (its keys back where they were); else it
+    /// alt+t: a window with 0 room for the sidebar gets the list as a box. On screen, the sidebar goes for the session (its keys back where they were); else it
     /// shows, the keys in its threads, the cursor on this one.
     pub(super) fn toggle_sidebar(&mut self) {
         // the edit form of a thread keeps the keys
@@ -91,7 +97,8 @@ impl View {
             return;
         }
 
-        if self.toast_blocked() {
+        if self.sidebar.blocked.is_some() {
+            self.open_threads_overlay();
             return;
         }
 
@@ -199,7 +206,6 @@ impl View {
     fn draw_threads(&mut self, frame: &mut Frame, area: Rect) {
         let tick = self.tick();
         let roster: Vec<String> = self.agents.roster.iter().map(|agent| agent.name.clone()).collect();
-        let id = self.id.clone();
         let sidebar = &mut self.sidebar;
 
         crate::ui::sidebar::title(frame, area, "threads", sidebar.keys);
@@ -215,21 +221,21 @@ impl View {
             return;
         }
 
-        let list = sidebar
-            .list
-            .get_or_insert_with(|| ThreadList::new(thread_list::Mode::Switch, Some(id), None, Vec::new()));
+        let keys = sidebar.keys;
+        let rect = sidebar.list_rect;
+        let list = sidebar.list_of(&self.id);
 
         list.roster = roster;
         list.cards_at = thread_list::CardsAt::Flush;
         list.poll(true);
 
-        list.keys = if sidebar.keys {
+        list.keys = if keys {
             thread_list::Keys::Held
         } else {
             thread_list::Keys::Away
         };
 
-        list.draw(frame, sidebar.list_rect, tick);
+        list.draw(frame, rect, tick);
     }
 
     /// 0 rows for the threads: their key says why, the keys they had go back.
@@ -375,7 +381,7 @@ impl View {
         true
     }
 
-    /// A key while the thread list has the keys: esc clears the picks, else gives the keys back, the list's keys filter,
+    /// A key while the thread list has the keys: esc clears the filter, then the picks, else gives the keys back, the list's keys filter,
     /// move, open. Other keys: the view's.
     pub(super) fn key_sidebar(&mut self, key: KeyEvent) -> Option<bool> {
         if !self.sidebar.keys || self.menu.is_some() {
@@ -384,8 +390,8 @@ impl View {
 
         let list = self.sidebar.list.as_mut()?;
 
-        // esc: the picks off first, then the keys back
-        if key.code == KeyCode::Esc && !list.modal() && list.sel.is_empty() {
+        // esc: the filter and the picks off first, then the keys back
+        if key.code == KeyCode::Esc && !list.holds_esc() {
             self.leave_sidebar();
             return Some(false);
         }
@@ -404,18 +410,18 @@ impl View {
 
     /// What the thread list's OUT means for the view. True: the view ends (another thread, the
     /// start screen).
-    fn sidebar_out(&mut self, out: thread_list::Out) -> bool {
+    pub(super) fn sidebar_out(&mut self, out: thread_list::Out) -> bool {
         match out {
             thread_list::Out::Open(card) => self.open_sidebar_thread(*card),
             thread_list::Out::Home => {
                 self.exit = Exit::Back;
                 true
             }
-            thread_list::Out::None | thread_list::Out::Pass | thread_list::Out::Up => false,
+            thread_list::Out::None | thread_list::Out::Context | thread_list::Out::Pass | thread_list::Out::Up => false,
         }
     }
 
-    fn open_sidebar_thread(&mut self, card: ThreadCard) -> bool {
+    pub(super) fn open_sidebar_thread(&mut self, card: ThreadCard) -> bool {
         if card.id == self.id {
             return false;
         }

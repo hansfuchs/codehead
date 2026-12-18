@@ -19,7 +19,7 @@ const fn color(key: &'static str, label: &'static str, help: &'static str) -> Sp
     spec(key, label, help).kind(Kind::Color)
 }
 
-pub(super) const SPECS: [Spec; 52] = [
+pub(super) const SPECS: [Spec; 53] = [
     spec("notes", "notes", "Directory of the Markdown notes. ~ is the home directory.")
         .env("CODEHEAD_NOTES")
         .kind(Kind::Path),
@@ -212,6 +212,12 @@ pub(super) const SPECS: [Spec; 52] = [
     )
     .kind(Kind::Key),
     spec(
+        "keys.next",
+        "next thread",
+        "Opens the next thread that waits for you: blocked, a step to review, unread. 0 wait: the thread before. Outside the code tab's editor. Press the key: F7 to F12, ctrl + a letter, alt + a letter (1 codehead binds to nothing else).",
+    )
+    .kind(Kind::Key),
+    spec(
         "colors.scheme",
         "scheme",
         "The preset. A color below overrides 1 of its colors.",
@@ -289,5 +295,5 @@ pub(super) const SECTIONS: [Section; 8] = [
         "What sandboxed agents read and write besides their thread's repos.",
     ),
     section(31, "keys", "Keys of every screen."),
-    section(35, "colors", "A preset, and its colors 1 by 1."),
+    section(36, "colors", "A preset, and its colors 1 by 1."),
 ];

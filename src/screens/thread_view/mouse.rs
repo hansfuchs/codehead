@@ -13,6 +13,11 @@ impl View {
             self.merge_state.merge.detail.close_menus();
         }
 
+        let panel = self.notes_panel.is_some() || self.access_panel.is_some();
+        if !panel && self.mouse_threads_overlay(event) {
+            return;
+        }
+
         if self.mouse_sidebar_actions(event, at) || self.mouse_context(event) {
             return;
         }

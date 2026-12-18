@@ -147,6 +147,24 @@ pub(crate) fn reported_review(id: &str) -> bool {
     has_note(id, Kind::Step)
 }
 
+/// Thread ID stands still until the owner acts: an agent reported blocked, a flow gate.
+pub(crate) fn reported_waiting(id: &str) -> bool {
+    has_note(id, Kind::Blocked) || has_note(id, Kind::Gate)
+}
+
+/// What thread ID waits for, in the words of its most urgent note (`NAME: question`).
+pub(crate) fn waits_for(id: &str) -> Option<String> {
+    let waits = |kind: Kind| matches!(kind, Kind::Ask | Kind::Blocked | Kind::Gate | Kind::Step);
+
+    NOTES
+        .lock()
+        .ok()?
+        .iter()
+        .filter(|note| note.thread == id && waits(note.kind))
+        .min_by_key(|note| note.kind)
+        .map(|note| note.text.clone())
+}
+
 fn has_note(id: &str, kind: Kind) -> bool {
     NOTES
         .lock()

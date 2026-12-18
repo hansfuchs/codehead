@@ -93,7 +93,7 @@ fn sections_and_the_archived_view() {
 
     // status tab open first: the open cards only
     assert_eq!(list.stat_tab(), StatusTab::Open);
-    assert_eq!(ids(&list), ["idle", "asks", "busy", "plan", "onmain", "new", "loose"]);
+    assert_eq!(ids(&list), ["asks", "plan", "busy", "idle", "onmain", "new", "loose"]);
 
     // 0 code: shipped only when the agents reported done; idle 3 days: stale (code: never);
     // a step to review on 0 code: open; on main (0 commit since its start): stale after 3 days
@@ -106,7 +106,7 @@ fn check_the_all_tab(mut list: ThreadList, ids: impl Fn(&ThreadList) -> Vec<Stri
     assert_eq!(
         ids(&list),
         [
-            "idle", "asks", "busy", "plan", "onmain", "new", "loose", "mainidle", "dusty", "waits", "shipped", "talk"
+            "asks", "waits", "plan", "busy", "idle", "onmain", "new", "loose", "mainidle", "dusty", "shipped", "talk"
         ]
     );
 
@@ -124,17 +124,15 @@ fn check_the_all_tab(mut list: ThreadList, ids: impl Fn(&ThreadList) -> Vec<Stri
         assert!(text.contains(expected), "{expected}: {text}");
     }
 
-    // 0 section labels in the list (the status row holds them)
-    for absent in [
-        "open ·",
-        "stale ·",
-        "shipped: archive?",
-        "needs you ·",
-        "recent ·",
-        "working ·",
-        "threads ·",
+    // a heading above each group's 1st card
+    for heading in [
+        "needs you · 3   alt+n: next",
+        "working · 1",
+        "rest · 4",
+        "stale · 2",
+        "shipped · 2",
     ] {
-        assert!(!text.contains(absent), "{absent}: {text}");
+        assert!(text.contains(heading), "{heading}: {text}");
     }
 
     assert_eq!(text.matches("nothing to ship").count(), 1, "{text}");
@@ -156,7 +154,7 @@ fn check_the_stale_tab_and_archived_view(mut list: ThreadList, ids: impl Fn(&Thr
     list.key(key_event(KeyCode::Left));
 
     assert_eq!(list.stat_tab(), StatusTab::Stale);
-    assert_eq!(ids(&list), ["mainidle", "dusty", "waits"]);
+    assert_eq!(ids(&list), ["waits", "mainidle", "dusty"]);
 
     let stale = screen(&mut list, 100, 40);
 
@@ -312,6 +310,7 @@ fn archive_of_an_open_thread_names_the_work() {
     let mut list = ThreadList::new(Mode::Manage, None, None, cards);
 
     list.stat_pick = Some(StatusTab::All);
+    list.key(ctrl('.'));
     list.key(key_event(KeyCode::Char('a')));
     let text = screen(&mut list, 120, 30);
 
@@ -321,6 +320,7 @@ fn archive_of_an_open_thread_names_the_work() {
 
     list.key(key_event(KeyCode::Char(' ')));
     list.key(key_event(KeyCode::Char(' ')));
+    list.key(ctrl('.'));
     list.key(key_event(KeyCode::Char('a')));
     let question = screen(&mut list, 120, 30);
 
@@ -351,6 +351,7 @@ fn manage_mode_selects_asks_and_edits() {
 
     assert_eq!(list.sel.len(), 2);
 
+    list.key(ctrl('.'));
     list.key(key_event(KeyCode::Char('a')));
     let text = screen(&mut list, 100, 30);
 
@@ -365,6 +366,7 @@ fn manage_mode_selects_asks_and_edits() {
     assert!(list.sel.is_empty(), "esc: 0 picks");
 
     list.cursor = 0;
+    list.key(ctrl('.'));
     list.key(key_event(KeyCode::Char('e')));
     let form = screen(&mut list, 100, 30);
 

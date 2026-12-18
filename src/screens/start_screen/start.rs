@@ -6,6 +6,7 @@ use std::process::{Command, Stdio};
 
 use crate::domain::threads;
 use crate::engine::{self, store::Thread};
+use crate::infra::git_stash;
 use crate::screens::start_screen::Target;
 
 /// The git work of a start, before the thread exists.
@@ -97,6 +98,8 @@ pub(crate) struct Start<'a> {
     pub device: Option<&'a crate::infra::sandbox::Tier>,
     /// The space of the thread: the repo's, resolved by the form (None: 0 space).
     pub space: Option<&'a str>,
+    /// The agents the owner lets out of the sandbox.
+    pub outside: &'a [String],
 }
 
 /// Start thread S along PLAN: the branch switch (if any), thread.json, its host (HOST: starts the
@@ -149,6 +152,10 @@ pub(crate) fn launch(
         None => engine::remote::tier_label(&thread),
     };
 
+    for agent in start.outside {
+        thread.set_outside_sandbox(agent, true);
+    }
+
     thread.kickoff = true;
     thread.save_quick()?;
     engine::trace("start: thread saved");
@@ -188,50 +195,50 @@ fn set_flows(start: &Start<'_>, thread: &mut Thread) {
     }
 }
 
-/// Branch name of a checkout target (stash message).
-pub(crate) fn target_label(target: &Target) -> String {
-    match target {
-        Target::Checkout { branch, .. } => branch.clone(),
-        _ => String::new(),
-    }
+/// The stash names of local changes a start moved out of the way on branch FROM: the form offers
+/// them again there.
+pub(super) fn stash_prefix(from: &str) -> String {
+    format!("codehead: {from} before switch to ")
 }
 
+/// The branch switch of PLAN, if any. Err: the checkout is as before, its local changes too.
 fn prepare_target(start: &Start, plan: &Plan) -> Result<(), String> {
-    let repo = start.repo.display().to_string();
+    let Some(argv) = &plan.prep else {
+        return Ok(());
+    };
+    let Err(error) = switch(argv) else {
+        return Ok(());
+    };
 
-    if let Some(argv) = &plan.prep {
-        let run = |argv: &[String]| match Command::new(&argv[0]).args(&argv[1..]).stdin(Stdio::null()).output() {
-            Ok(output) if output.status.success() => Ok(()),
-            Ok(output) => Err(format!(
-                "{}: {}",
-                argv.join(" "),
-                String::from_utf8_lossy(&output.stderr).trim()
-            )),
-            Err(error) => Err(format!("{}: {error}", argv.join(" "))),
-        };
-        let mut res = run(argv);
-
-        if res.is_err() && plan.stash {
-            let stash: Vec<String> = [
-                "git",
-                "-C",
-                &repo,
-                "stash",
-                "push",
-                "--include-untracked",
-                "-m",
-                &format!("codehead: before switch to {}", target_label(start.target)),
-            ]
-            .map(String::from)
-            .to_vec();
-
-            res = run(&stash).and_then(|()| run(argv));
-        }
-
-        res?;
+    if !plan.stash {
+        return Err(error);
     }
 
-    Ok(())
+    let name = format!("{}{}", stash_prefix(&threads::current_branch(start.repo)), plan.label);
+
+    let stash = match git_stash::push(start.repo, &name) {
+        Ok(Some(stash)) => stash,
+        Ok(None) => return Err(error),
+        Err(why) => return Err(format!("{error}\nthe git stash \"{name}\" failed: {why}")),
+    };
+
+    switch(argv).map_err(|error| match git_stash::pop(start.repo, &stash) {
+        Ok(_) => error,
+        Err(kept) => format!("{error}\nyour local changes are in the git stash \"{name}\": {kept}"),
+    })
+}
+
+fn switch(argv: &[String]) -> Result<(), String> {
+    let output = Command::new(&argv[0])
+        .args(&argv[1..])
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|error| format!("{}: {error}", argv.join(" ")))?;
+    if output.status.success() {
+        return Ok(());
+    }
+
+    Err(String::from_utf8_lossy(&output.stderr).trim().to_string())
 }
 
 #[cfg(test)]

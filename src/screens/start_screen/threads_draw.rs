@@ -17,9 +17,9 @@ impl App {
         }
 
         let hint = if self.thread_list.tlist.view == crate::features::thread_list::View::Claude {
-            "enter: new thread, last response as context · c: context"
+            "enter: new thread, last response as context · ctrl+.: actions"
         } else {
-            "enter: new task there · d: delete worktree"
+            "enter: new task there · ctrl+.: actions"
         };
 
         frame.render_widget(

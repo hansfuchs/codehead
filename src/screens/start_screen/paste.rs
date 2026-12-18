@@ -30,6 +30,11 @@ impl App {
             return;
         }
 
+        if self.sidebar_keys() {
+            paste_inner_threads(self, text);
+            return;
+        }
+
         match self.compose.screen {
             Screen::Compose if self.compose.field == Field::Title => self.compose.title.insert(text),
             // like the thread view: a paste on any other field goes to the prompt
@@ -38,20 +43,24 @@ impl App {
 
                 self.paste_prompt(pasted);
             }
-            Screen::Pick if self.thread_list.tlist.filtering => {
-                self.thread_list.tlist.filter.insert(text);
-                self.thread_list.tlist.cursor = 0;
-            }
-            Screen::Pick if self.agent_list.afilter_editing => {
+            Screen::Pick if self.tab == Tab::Agents => {
+                // like a typed letter: the cards get the keys
+                self.agent_list.space_focus = false;
                 self.agent_list.afilter_ta.insert(text);
                 self.sync_afilter();
             }
-            Screen::Pick if self.note_list.filter_editing => {
+            Screen::Pick if self.tab == Tab::Notes => {
                 self.note_list.filter_ta.insert(text);
                 self.sync_filter();
             }
             Screen::Pick => {}
         }
+    }
+}
+
+fn paste_inner_threads(app: &mut App, text: &str) {
+    if app.thread_list.tlist.paste(text) {
+        app.thread_list.tcursor = 0;
     }
 }
 

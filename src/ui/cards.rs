@@ -44,16 +44,15 @@ pub(crate) fn groups(agents: &[Agent], keep: impl Fn(&Agent) -> bool) -> Vec<(St
         .collect()
 }
 
-/// Q matches agent A: fuzzy over name, harness, model. Empty Q: every agent.
+/// Each word of QUERY matches (fuzzy) the name, the harness or the model of AGENT.
 pub(crate) fn matches(agent: &Agent, query: &str) -> bool {
-    let query = query.trim().to_lowercase();
+    let parts = [agent.name.clone(), agent.login(), agents::model_of(agent)];
 
-    query.is_empty()
-        || crate::domain::matcher::fuzzy(
-            &query,
-            &format!("{} {} {}", agent.name, agent.login(), agents::model_of(agent)),
-        )
-        .is_some()
+    query.to_lowercase().split_whitespace().all(|word| {
+        parts
+            .iter()
+            .any(|part| crate::domain::matcher::fuzzy(word, part).is_some())
+    })
 }
 
 /// Card width for text rows of `TEXT_W` columns: sprite, gaps, BORDER (2 columns + 1 space each side).
@@ -141,25 +140,6 @@ fn starts(layout: &Grid) -> Vec<usize> {
     rows.sort_unstable();
     rows.dedup();
     rows
-}
-
-/// Rows of a VIEW that `draw_grid` fills from OFFSET: the bottom of the last whole heading or card.
-pub(crate) fn used(layout: &Grid, card_h: u16, offset: usize, view: usize) -> usize {
-    let fits = |vy: usize, height: usize| vy >= offset && vy + height <= offset + view;
-
-    // a heading counts with its 1st card row only: 0 dangling headings at the bottom
-    let heads = layout
-        .heads
-        .iter()
-        .filter(|&&(y, _)| fits(y, 1 + card_h as usize))
-        .map(|&(y, _)| y + 1);
-    let cards = layout
-        .places
-        .iter()
-        .filter(|&&(_, _, y)| fits(y, card_h as usize))
-        .map(|&(_, _, y)| y + card_h as usize);
-
-    heads.chain(cards).max().map_or(0, |bottom| bottom - offset)
 }
 
 /// Grid G in AREA from virtual row OFFSET: the headings (bold), each card in full view through

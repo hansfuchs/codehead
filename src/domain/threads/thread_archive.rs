@@ -1,6 +1,6 @@
 //! Archive and unarchive of a thread.
 
-use super::{Path, PathBuf, client, current_branch, drop_worktree, git, repo_of, repo_root, store};
+use super::{Path, PathBuf, client, current_branch, git, repo_of, repo_root, store};
 
 /// Why an archive did not run.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -109,14 +109,19 @@ fn drop_own(
         done.push(format!("{label}: {}", if ok { "ran" } else { "failed" }));
     }
 
-    super::extra_worktrees::drop_nested_worktrees(path, done);
-    stash_dirty_worktree(done, branch, path)?;
-
+    super::extra_worktrees::drop_nested_worktrees(&thread.id, path, done);
     let main = repo_of(path)
         .or_else(|| repo.map(Path::to_path_buf))
         .ok_or_else(|| format!("{dir}: 0 git repo"))?;
 
-    drop_worktree(&main, path)?;
+    let stashed = super::thread_stashes::drop_stashed(&thread.id, &main, path, branch, true)?;
+
+    if stashed > 0 {
+        done.push(format!(
+            "{} → git stash (unarchive puts them back)",
+            crate::domain::naming::counted(stashed, "uncommitted file")
+        ));
+    }
 
     match super::extra_worktrees::delete_branch(&main, branch) {
         Ok(tip) => {
@@ -133,24 +138,6 @@ fn drop_own(
             Ok(None)
         }
     }
-}
-
-/// Uncommitted files of PATH → git stash (named after BRANCH).
-fn stash_dirty_worktree(done: &mut Vec<String>, branch: &str, path: &Path) -> Result<(), String> {
-    let dirty_files = crate::domain::landed::dirty_count(path);
-    if dirty_files == 0 {
-        return Ok(());
-    }
-
-    let msg = format!("codehead: {branch} before archive");
-    let (ok, _, err) = git(path, &["stash", "push", "--include-untracked", "-m", &msg]);
-    if !ok {
-        return Err(format!("stash failed: {}", err.trim()));
-    }
-
-    done.push(format!("{dirty_files} uncommitted files → git stash \"{msg}\""));
-
-    Ok(())
 }
 
 fn save_archived_thread(
@@ -227,17 +214,34 @@ pub(crate) fn unarchive(id: &str) -> Result<String, String> {
     })?;
 
     let restored = restore_branch(&thread);
+    let pending = thread.worktree_pending.is_some();
 
-    match &thread.worktree_pending {
-        Some(branch) => {
-            client::ensure(&thread.id)?;
+    // the host puts the thread's own files back, 0 one the files of its extra worktrees
+    let (own, stay): (Vec<store::Stash>, Vec<store::Stash>) =
+        thread.stashes.iter().cloned().partition(|stash| stash.own && pending);
+    let stay_lines = super::restore_stashes(&stay, None).stay_lines;
+    let mut said = vec![format!("unarchived{restored}")];
 
-            Ok(format!(
-                "unarchived{restored} · worktree on {branch}: the host makes it"
-            ))
-        }
-        None => Ok("unarchived".into()),
+    if let Some(branch) = &thread.worktree_pending {
+        client::ensure(&thread.id).map_err(|error| {
+            std::iter::once(error)
+                .chain(stay_lines.iter().cloned())
+                .collect::<Vec<_>>()
+                .join(" · ")
+        })?;
+
+        let files = if own.is_empty() {
+            ""
+        } else {
+            ", then its uncommitted files go back"
+        };
+
+        said.push(format!("worktree on {branch}: the host makes it{files}"));
     }
+
+    said.extend(stay_lines);
+
+    Ok(said.join(" · "))
 }
 
 /// The branch the archive of THREAD deleted: back on its tip (`archived_tip`), while git has the

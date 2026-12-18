@@ -24,6 +24,8 @@ fn the_only_agent_is_picked() {
 fn a_new_thread_picks_0_agents_and_its_start_asks_for_an_agent() {
     let mut app = test_app();
 
+    // its own folder: 0 last start of another test
+    app.cfg.cwd = "/picks/0-starts".into();
     app.agent_list.agents = vec![agent("amon"), agent("nova")];
     app.clear_task();
     app.compose.screen = Screen::Compose;
@@ -35,7 +37,7 @@ fn a_new_thread_picks_0_agents_and_its_start_asks_for_an_agent() {
     key(&mut app, KeyCode::Enter, KeyModifiers::CONTROL);
     let screen = drawn(&mut app, 120, 40);
 
-    assert!(screen.contains("pick an agent"), "{screen}");
+    assert!(screen.contains("0 picked · the 1st pick leads"), "{screen}");
     assert!(app.outcome.is_none(), "0 picks: 0 thread starts");
-    assert!(app.compose.field == Field::Agents);
+    assert_eq!(app.compose.field, Field::Agents);
 }

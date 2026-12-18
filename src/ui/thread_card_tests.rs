@@ -330,7 +330,7 @@ fn a_marked_card_shows_the_owners_status() {
             ..card("t", "open", 0)
         };
 
-        card_status(&card, 0)
+        card_status(&card, 0, 60)
             .iter()
             .map(|span| span.content.to_string())
             .collect::<String>()

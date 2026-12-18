@@ -1,4 +1,4 @@
-use super::{Focus, Mode, ThreadList};
+use super::{CardsAt, Focus, ThreadList};
 
 impl ThreadList {
     /// Foot hints of the list.
@@ -23,18 +23,16 @@ fn hints_thread_list(state: &ThreadList) -> Vec<(&'static str, &'static str)> {
     }
 
     if state.job_state.actions.is_some() {
-        let mut hints = vec![("↑↓", "move"), ("enter", "run"), ("esc", "close")];
-
-        // the sidebar's list: letters filter there, its menu teaches none
-        if state.mode == Mode::Manage {
-            hints.insert(2, ("letter", "its action"));
-        }
-
-        return hints;
+        return vec![
+            ("↑↓", "move"),
+            ("enter", "run"),
+            ("letter", "its action"),
+            ("esc", "close"),
+        ];
     }
 
-    match (state.mode, state.focus) {
-        (Mode::Switch, Focus::List) => {
+    match state.focus {
+        Focus::List => {
             let mut hints = vec![
                 ("type", "filter"),
                 ("↑↓", "move"),
@@ -43,22 +41,13 @@ fn hints_thread_list(state: &ThreadList) -> Vec<(&'static str, &'static str)> {
                 ("ctrl+.", "actions"),
             ];
 
-            if state.has_repos() {
+            if state.has_repos() && state.cards_at != CardsAt::Lines {
                 hints.insert(1, ("←→", "repo"));
             }
 
             hints
         }
-        (Mode::Manage, Focus::List) => vec![
-            ("space", "select"),
-            ("a", "archive"),
-            ("u", "unarchive"),
-            ("o / s", "mark open / shipped"),
-            ("e", "edit"),
-            ("d", "delete"),
-            ("ctrl+.", "actions"),
-        ],
-        (_, focus) => header_hints(state, focus),
+        focus => header_hints(state, focus),
     }
 }
 

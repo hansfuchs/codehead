@@ -16,13 +16,6 @@ impl App {
         };
         let mut spans = vec![Span::raw(" ")];
 
-        // a filter takes the letters: its mode badge first
-        if self.compose.screen == Screen::Pick
-            && (self.note_list.filter_editing || self.thread_list.tlist.filtering || self.agent_list.afilter_editing)
-        {
-            spans.extend(theme::mode_badge("filter", false));
-        }
-
         let cmd = crate::infra::config::command_key().to_string();
 
         let prompt_hints = [
@@ -62,7 +55,7 @@ impl App {
                 self.threads_header_keys()
                     .then(|| hint_line(&self.thread_list.tlist.hints()))
             })
-            .unwrap_or_else(|| hint_line(hints));
+            .unwrap_or_else(|| self.start_hint(&hint_line(hints)));
 
         let used = Line::from(spans.clone()).width() as u16 + 2;
 
@@ -72,6 +65,20 @@ impl App {
         )));
         frame.render_widget(Paragraph::new(Line::from(spans)), left_area);
         frame.render_widget(Paragraph::new(right), right_area);
+    }
+
+    /// LINE says what `ctrl+enter` does now.
+    fn start_hint(&self, line: &str) -> String {
+        let start = format!("{SEND_KEY}: start");
+        if !line.contains(&start) {
+            return line.to_string();
+        }
+
+        line.replacen(
+            &start,
+            &format!("{SEND_KEY}: {}", self.start_word(&self.start_lines())),
+            1,
+        )
     }
 
     /// The toast, else with KEYS the 2 keys that work everywhere.
@@ -99,13 +106,13 @@ impl App {
             return Some(("editor", hints));
         }
 
-        let list = self.sidebar_keys() && !self.thread_list.tlist.filtering && !self.threads_header_keys();
+        let list = self.sidebar_keys() && !self.threads_header_keys();
 
         let back = self.sidebar_back();
 
         list.then(|| {
             let hints = format!(
-                "esc: {back} · {sidebar}: hide · enter: open · ctrl+.: actions · ctrl+f: filter · ↑↓: move · space: select · a: archive · e: edit"
+                "esc: {back} · {sidebar}: hide · enter: open · ctrl+.: actions · type: filter · ↑↓: move · space: select"
             );
 
             ("threads", hints)
@@ -114,9 +121,7 @@ impl App {
 
     /// The keys on a header row of the sidebar's list (space, status, views): its own hints.
     fn threads_header_keys(&self) -> bool {
-        self.sidebar_keys()
-            && !self.thread_list.tlist.filtering
-            && self.thread_list.tlist.focus != crate::features::thread_list::Focus::List
+        self.sidebar_keys() && self.thread_list.tlist.focus != crate::features::thread_list::Focus::List
     }
 
     fn footer_hints<'hint>(
@@ -223,6 +228,15 @@ impl App {
                 ("F1-F4", "tabs"),
             ],
             Screen::Compose if self.compose.field == Field::Prompt => prompt_hints,
+            Screen::Compose if self.compose.field == Field::Start && self.on_space_pills() => {
+                &[(SEND_KEY, "start"), ("←→", "space"), ("space", "pick"), ("↑↓", "line")]
+            }
+            Screen::Compose if self.compose.field == Field::Start => &[
+                (SEND_KEY, "start"),
+                ("←→", "choose"),
+                ("enter", "do it"),
+                ("↑↓", "line"),
+            ],
             Screen::Compose if self.compose.field == Field::Notes => &[
                 (SEND_KEY, "start"),
                 ("enter", "pick notes"),
@@ -322,8 +336,7 @@ fn dropdown_footer_hints(app: &App) -> Option<&[(&str, &str)]> {
         Screen::Compose if app.flow_selection.flow_menu.is_some() => Some(&[
             ("↑↓", "flow"),
             ("enter →", "its steps"),
-            ("a-z", "jump"),
-            ("0", "0 flow"),
+            ("type", "filter"),
             ("esc", "close"),
         ]),
         Screen::Compose if app.repository.repo_pick.is_some() => Some(&[
@@ -343,14 +356,15 @@ fn dropdown_footer_hints(app: &App) -> Option<&[(&str, &str)]> {
 
 fn pick_footer_hints(app: &App) -> &[(&str, &str)] {
     match app.compose.screen {
-        Screen::Pick if app.thread_list.tlist.filtering => {
-            &[("type", "filter"), ("↑↓", "move"), ("enter / esc", "back to list")]
-        }
-        Screen::Pick if app.note_list.filter_editing => {
-            &[("type", "filter"), ("↑↓", "move"), ("enter", "done"), ("esc", "clear")]
-        }
+        Screen::Pick if app.tab == Tab::Notes && app.note_list.filter.is_some() && !app.cfg.copy_mode => &[
+            ("type", "filter"),
+            ("↑↓", "move"),
+            ("enter", "select"),
+            ("esc", "clear"),
+        ],
         Screen::Pick if app.tab == Tab::Notes && app.cfg.copy_mode => &[
             ("↑↓", "move"),
+            ("type", "filter"),
             ("←→", "fold"),
             ("space", "select"),
             ("enter", "copy"),
@@ -358,6 +372,7 @@ fn pick_footer_hints(app: &App) -> &[(&str, &str)] {
         ],
         Screen::Pick if app.tab == Tab::Notes => &[
             ("↑↓", "move"),
+            ("type", "filter"),
             ("←→", "fold"),
             ("space", "select"),
             ("enter", "confirm"),
@@ -369,13 +384,11 @@ fn pick_footer_hints(app: &App) -> &[(&str, &str)] {
         Screen::Pick if app.tab == Tab::Code => &[("enter", "start the editor"), ("F1-F4", "tabs")],
         Screen::Pick if app.tab == Tab::Settings => app.settings.as_ref().map_or(&[], |settings| settings.help()),
         Screen::Pick if app.tab == Tab::Flows => app.flows_help(),
-        Screen::Pick if app.agent_list.afilter_editing => {
-            &[("type", "filter"), ("↑↓", "move"), ("enter / esc", "back to cards")]
-        }
         _ => &[
             ("↑↓←→", "move"),
-            ("ctrl+f", "filter"),
+            ("type", "filter"),
             ("enter", "edit"),
+            ("ctrl+.", "actions"),
             ("F1-F4", "tabs"),
         ],
     }

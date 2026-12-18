@@ -1,5 +1,5 @@
 use super::chains::Place;
-use super::{Card, Focus, KeyEvent, Mode, ThreadList, View, thread_card};
+use super::{Card, Focus, KeyEvent, ThreadList, View, thread_card};
 
 impl ThreadList {
     /// Section of card C: 0 open (working, a question, work not in the base yet, 0 code yet, 0
@@ -34,7 +34,8 @@ impl ThreadList {
     pub(super) fn base_of_all_spaces(&self) -> Vec<usize> {
         base_thread_list(self)
     }
-    /// The cards of the view, status tab applied (active: by section, then match / activity).
+    /// The cards of the view, status tab applied (active: by group, with words in the filter by
+    /// section; then match / activity).
     pub(crate) fn visible(&self) -> Vec<usize> {
         self.rows().into_iter().map(|(i, _)| i).collect()
     }
@@ -47,10 +48,21 @@ impl ThreadList {
             let tab = self.stat_tab();
 
             rows.retain(|&i| tab.keeps(Self::section(&self.cards[i])));
-            rows.sort_by_key(|&i| Self::section(&self.cards[i]));
+            self.order(&mut rows);
         }
 
         super::chains::fold_rows(&self.cards, rows, &base, &self.unfolded)
+    }
+    fn order(&self, rows: &mut [usize]) {
+        if self.grouped() {
+            rows.sort_by_key(|&i| super::groups::rank(&self.cards[i]));
+        } else {
+            rows.sort_by_key(|&i| Self::section(&self.cards[i]));
+        }
+    }
+    /// The groups order the list: 0 text in the filter (else the best match comes first).
+    pub(super) fn grouped(&self) -> bool {
+        self.has_stats() && self.filter.text().trim().is_empty()
     }
     pub(crate) fn current(&self) -> Option<&Card> {
         self.visible().get(self.cursor).map(|&i| &self.cards[i])
@@ -87,12 +99,11 @@ impl ThreadList {
         }
     }
 
-    /// The list is off the screen: its dropdown, its question and its filter give their keys back,
+    /// The list is off the screen: its dropdown and its question give their keys back,
     /// 0 rows take a click. The typed filter stays.
     pub(crate) fn put_away(&mut self) {
         self.job_state.actions = None;
         self.job_state.pending = None;
-        self.filtering = false;
         self.hit_regions.rows.clear();
         self.hit_regions.act_rows.clear();
     }
@@ -101,7 +112,6 @@ impl ThreadList {
     pub(crate) fn drop_empty_filter(&mut self) {
         if !self.filter.text().trim().is_empty() && self.count() == 0 {
             self.filter.set_text("");
-            self.filtering = false;
         }
     }
     /// The cursor on the card of the thread in view (if the card shows).
@@ -131,8 +141,8 @@ fn base_thread_list(state: &ThreadList) -> Vec<usize> {
     let archived = state.view == View::Archived;
     let query = state.filter.text();
 
-    // the menu's switcher: a typed name finds the thread in every repo, archived ones too
-    let everywhere = state.mode == Mode::Switch && !query.trim().is_empty();
+    // a typed name finds the thread in every repo, archived ones too
+    let everywhere = !query.trim().is_empty();
 
     thread_card::filter(&state.cards, &query)
         .into_iter()

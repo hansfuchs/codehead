@@ -14,6 +14,8 @@ impl View {
             list.draw_over(frame, frame.area());
         }
 
+        self.draw_threads_overlay(frame);
+
         // dropdowns over everything, then the menu
         if self.menu.is_none() {
             // the agent's menu: at its card, in the sidebar too (the screen, not the chat column)

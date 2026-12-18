@@ -49,9 +49,9 @@ impl TaskSidebar {
         self.rect.width > 0
     }
 
-    /// A filter holds text: esc clears it, 0 esc esc.
+    /// A filter on the screen holds text: esc clears it, 0 esc esc.
     pub(super) fn typed(&self) -> bool {
-        self.shown() && !(self.device_filter.is_empty() && self.agent_filter.is_empty())
+        !self.agent_filter.is_empty() || (self.shown() && !self.device_filter.is_empty())
     }
 
     pub(super) fn load_devices(&mut self) {
@@ -88,8 +88,10 @@ impl TaskSidebar {
     }
 
     /// AREA short of the sidebar and the gap right of it (wide enough; else AREA, 0 sidebar).
-    pub(super) fn split(&mut self, area: Rect) -> Rect {
-        if area.width < FITS {
+    /// THREADS: the columns the hidden threads sidebar would take; with them too little room: 0
+    /// sidebar, so alt+t never moves the devices and the agents.
+    pub(super) fn split(&mut self, area: Rect, threads: u16) -> Rect {
+        if area.width.saturating_sub(threads) < FITS {
             self.rect = Rect::default();
             return area;
         }
@@ -124,18 +126,22 @@ impl App {
         self.compose.screen == Screen::Compose && self.compose.sidebar.typed()
     }
 
-    /// The keys of the sidebar's fields: ↑↓ the rows (past the ends: the next field), space a
-    /// pick, text the field's filter, esc clears it. True: the key was the sidebar's.
+    /// The keys of the devices and the agents: ↑↓ the rows (past the ends: the next field), space
+    /// a pick, text the field's filter, esc clears it. The form's agents move in 2 dimensions.
+    /// True: the key was theirs.
     pub(super) fn sidebar_key(&mut self, key: KeyEvent) -> bool {
         let devices = match self.compose.field {
             Field::Devices => true,
-            Field::Agents if self.compose.sidebar.shown() => false,
+            Field::Agents => false,
             _ => return false,
         };
 
         let plain = !key
             .modifiers
             .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER);
+        if !devices && !self.compose.sidebar.shown() && plain && self.agent_grid_key(key) {
+            return true;
+        }
 
         if let Some(step) = self.sidebar_step_of(devices, &key) {
             return self.sidebar_go(devices, step);

@@ -52,13 +52,7 @@ pub(super) fn new_thread(
         }
 
         if let Some(outcome) = app.outcome.take() {
-            return Some(match outcome {
-                crate::screens::start_screen::Outcome::New {
-                    message, agents, flows, ..
-                } => start_thread(coach, repo, &message, agents, flows, &spec.crew[0].name)
-                    .map_or(Form::Back, Form::Started),
-                _ => Form::Back,
-            });
+            return Some(form_outcome(outcome, spec, coach, repo));
         }
 
         // an editor on a note / the prompt: not in the tutorial
@@ -77,6 +71,15 @@ pub(super) fn new_thread(
 
         app.tick();
     }
+}
+
+/// The form ends with OUTCOME: its thread starts, or the step before shows again.
+fn form_outcome(outcome: crate::screens::start_screen::Outcome, spec: &Spec, coach: &mut Coach, repo: &Path) -> Form {
+    let crate::screens::start_screen::Outcome::New(new) = outcome else {
+        return Form::Back;
+    };
+
+    start_thread(coach, repo, &new.message, new.agents, new.flows, &spec.crew[0].name).map_or(Form::Back, Form::Started)
 }
 
 fn form_event(

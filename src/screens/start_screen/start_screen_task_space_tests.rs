@@ -17,12 +17,12 @@ fn app_with_spaces(tag: &str, work_root: Option<&str>) -> (App, std::path::PathB
     );
     std::fs::write(
         dir.join("personal.toml"),
-        "name = \"personal\"\n[github]\nuser = \"hans\"\n",
+        "name = \"personal\"\nsubscriptions = [\"claude@personal\"]\n[github]\nuser = \"hans\"\n",
     )
     .unwrap();
     std::fs::write(
         dir.join("work.toml"),
-        format!("name = \"work\"\n{roots}[github]\nowners = [\"acme\"]\n"),
+        format!("name = \"work\"\nsubscriptions = [\"claude@work\"]\n{roots}[github]\nowners = [\"acme\"]\n"),
     )
     .unwrap();
 
@@ -113,8 +113,8 @@ fn the_start_waits_for_a_pick_and_the_pick_writes_roots_and_owner() {
     let work = space_of(&app, "work");
 
     assert!(waited);
-    assert!(field == Field::Space);
-    assert!(matches!(app.outcome, Some(Outcome::New { ref space, .. }) if space.as_deref() == Some("work")));
+    assert_eq!(field, Field::Space);
+    assert!(matches!(app.outcome, Some(Outcome::New(ref new)) if new.space.as_deref() == Some("work")));
     assert_eq!(
         work.roots,
         vec![crate::infra::paths::tilde(repo.canonicalize().unwrap())]
@@ -153,7 +153,12 @@ fn new_space_round_trip_returns_with_the_space_picked() {
 
     assert!(form.contains("new space"), "{form}");
     assert!(app.task_space.form.is_none());
-    assert_eq!(app.task_space.picked.as_deref(), Some("dots"));
+    assert_eq!(
+        app.thread_space().as_deref(),
+        Some("dots"),
+        "the new space took the folder"
+    );
+    assert!(app.fields().contains(&app.compose.field));
     assert!(back.contains("dots"), "{back}");
     assert_eq!(
         dots.roots,
@@ -175,7 +180,7 @@ fn new_space_cancel_returns_with_0_change() {
     assert!(app.task_space.form.is_none());
     assert_eq!(spaces::load(&app.task_space.dir).unwrap().len(), 2);
     assert_eq!(space_of(&app, "work").roots, Vec::<String>::new());
-    assert!(app.compose.field == Field::Space);
+    assert_eq!(app.compose.field, Field::Space);
 }
 
 /// The wide form (sidebar shown): ← on work picks personal, the sidebar takes the keys only from
@@ -184,7 +189,7 @@ fn new_space_cancel_returns_with_0_change() {
 fn left_on_the_space_row_picks_the_space_before_then_enters_the_sidebar() {
     let (mut app, _) = app_with_spaces("left", None);
 
-    dump(&mut app, 160, 50);
+    dump(&mut app, 180, 50);
     app.compose.field = Field::Space;
     key(&mut app, KeyCode::Right, KeyModifiers::NONE);
     let work = app.task_space.picked.clone();
@@ -196,7 +201,7 @@ fn left_on_the_space_row_picks_the_space_before_then_enters_the_sidebar() {
     app.task_space.picked = None;
     key(&mut app, KeyCode::Char(' '), KeyModifiers::NONE);
     let spaced = app.task_space.picked.clone();
-    let row = dump(&mut app, 160, 50);
+    let row = dump(&mut app, 180, 50);
 
     key(&mut app, KeyCode::Left, KeyModifiers::NONE);
 
@@ -206,7 +211,7 @@ fn left_on_the_space_row_picks_the_space_before_then_enters_the_sidebar() {
     assert!(stayed);
     assert_eq!(spaced.as_deref(), Some("personal"));
     assert!(row.contains("personal"), "{row}");
-    assert!(app.compose.field == Field::Agents);
+    assert_eq!(app.compose.field, Field::Agents);
 }
 
 #[test]

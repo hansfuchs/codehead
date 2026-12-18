@@ -322,3 +322,128 @@ fn assert_shell_success(base: &Path, script: &str) {
         "{script}"
     );
 }
+
+/// An unarchived thread: what its archive stashed is back in the new worktree, with the local
+/// files a stash would refuse (`.env`).
+#[test]
+pub(crate) fn a_pending_worktree_gets_its_stashed_files_back_before_the_local_ones() {
+    let env_lock = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let base = crate::infra::fixture::temp_dir("host-stash");
+    let (repo, branch, mut thread) = kickoff_thread(&base);
+
+    crate::infra::fixture::sh(
+        &repo,
+        &format!(
+            "git config user.name t && git config user.email t@t \
+             && echo 1 > a && echo .env > .worktreeinclude && git add . && git commit -qm 2 \
+             && git branch {branch} && echo S=1 > .env && mv .env ../env \
+             && echo mine > a && echo new > n"
+        ),
+    );
+    let commit = crate::infra::git_stash::push(&repo, "codehead: before archive")
+        .unwrap()
+        .unwrap();
+
+    std::fs::rename(base.join("env"), repo.join(".env")).unwrap();
+    thread.stashes = vec![store::Stash {
+        repo: repo.display().to_string(),
+        branch,
+        commit,
+        own: true,
+    }];
+    thread.save().unwrap();
+
+    let (htx, _harness_rx) = mpsc::channel();
+    let mut host = test_host(thread.id.clone(), htx);
+    let (tx, rx) = mpsc::channel();
+
+    host.start_worktree(&thread, tx.clone());
+
+    let Ok(Input::Worktree(created)) = rx.recv_timeout(Duration::from_secs(20)) else {
+        panic!("0 worktree end")
+    };
+
+    host.worktree_done(created, tx);
+
+    let after = store::load(&thread.id).unwrap();
+    let checkout = PathBuf::from(after.worktree.clone().expect("worktree in thread.json"));
+
+    assert_eq!(
+        crate::infra::fixture::sh(&checkout, "cat a n .env && git stash list"),
+        "mine\nnew\nS=1\n"
+    );
+    assert_eq!(after.stashes, []);
+
+    let told = store::events(&thread.id).into_iter().any(
+        |event| matches!(&event.kind, Kind::ToolResult { output, .. } if output.contains("2 uncommitted files back")),
+    );
+
+    assert!(told);
+
+    let _ = std::fs::remove_dir_all(checkout);
+    let _ = std::fs::remove_dir_all(store::thread_dir(&thread.id));
+    let _ = std::fs::remove_dir_all(base);
+
+    drop(env_lock);
+}
+
+/// A stash that does not fit the branch any more: the chat says so, the record keeps it.
+#[test]
+pub(crate) fn a_stash_that_stays_is_an_error_in_the_chat_and_kept_in_the_record() {
+    let env_lock = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let base = crate::infra::fixture::temp_dir("host-stash-stays");
+    let (repo, branch, mut thread) = kickoff_thread(&base);
+
+    crate::infra::fixture::sh(
+        &repo,
+        "git config user.name t && git config user.email t@t \
+         && echo 1 > a && git add . && git commit -qm 2 && echo mine > a",
+    );
+
+    let commit = crate::infra::git_stash::push(&repo, "codehead: before archive")
+        .unwrap()
+        .unwrap();
+
+    crate::infra::fixture::sh(
+        &repo,
+        &format!("echo other > a && git commit -qam 3 && git branch {branch}"),
+    );
+    thread.stashes = vec![store::Stash {
+        repo: repo.display().to_string(),
+        branch,
+        commit,
+        own: true,
+    }];
+    thread.save().unwrap();
+
+    let (htx, _harness_rx) = mpsc::channel();
+    let mut host = test_host(thread.id.clone(), htx);
+    let (tx, rx) = mpsc::channel();
+
+    host.start_worktree(&thread, tx.clone());
+
+    let Ok(Input::Worktree(created)) = rx.recv_timeout(Duration::from_secs(20)) else {
+        panic!("0 worktree end")
+    };
+
+    host.worktree_done(created, tx);
+
+    let after = store::load(&thread.id).unwrap();
+
+    assert_eq!(after.stashes, thread.stashes);
+    assert!(
+        store::events(&thread.id)
+            .into_iter()
+            .any(|event| matches!(&event.kind, Kind::Error { message } if message.contains("stash apply")))
+    );
+
+    let _ = std::fs::remove_dir_all(after.worktree.unwrap());
+    let _ = std::fs::remove_dir_all(store::thread_dir(&thread.id));
+    let _ = std::fs::remove_dir_all(base);
+
+    drop(env_lock);
+}

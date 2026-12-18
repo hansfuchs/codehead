@@ -36,8 +36,17 @@ impl View {
         // alt+t: hides or shows the sidebar, from every field, box and dropdown, the quick modal too
         if crate::infra::config::is_sidebar_key(&key) {
             self.menu = None;
-            self.toggle_sidebar();
+            self.show_or_hide_threads();
             return Some(false);
+        }
+
+        if crate::infra::config::next_key().matches(&key) {
+            self.menu = None;
+            return Some(self.open_next_thread());
+        }
+
+        if let Some(ends) = self.key_threads_overlay(key) {
+            return Some(ends);
         }
 
         if let Some(menu) = self.menu.as_mut() {
@@ -72,6 +81,12 @@ impl View {
 
         None
     }
+    fn show_or_hide_threads(&mut self) {
+        if !self.close_threads_overlay() {
+            self.toggle_sidebar();
+        }
+    }
+
     pub(super) fn key_focus(&mut self, key: KeyEvent) -> Option<bool> {
         let tab = matches!(key.code, KeyCode::Tab | KeyCode::BackTab)
             && !key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);

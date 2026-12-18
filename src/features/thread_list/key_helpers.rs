@@ -1,4 +1,4 @@
-use super::{Act, KeyCode, KeyEvent, KeyModifiers, Mode, Out, ThreadList};
+use super::{Act, CardsAt, KeyCode, KeyEvent, KeyModifiers, Out, ThreadList};
 
 impl ThreadList {
     pub(super) fn list_key(&mut self, key: KeyEvent) -> Out {
@@ -7,10 +7,10 @@ impl ThreadList {
 }
 
 fn cursor_up_or_tabs(thread_list: &mut ThreadList) {
-    if thread_list.cursor == 0 {
-        thread_list.focus = thread_list.above_list();
-    } else {
+    if thread_list.cursor > 0 {
         thread_list.cursor -= 1;
+    } else if thread_list.cards_at != CardsAt::Lines {
+        thread_list.focus = thread_list.above_list();
     }
 }
 
@@ -32,22 +32,19 @@ fn host_view_key(key: KeyEvent, thread_list: &mut ThreadList) -> Out {
             thread_list.filter.set_text("");
             Out::None
         }
+        KeyCode::Char(_) | KeyCode::Backspace if !key.modifiers.contains(KeyModifiers::CONTROL) => {
+            thread_list.type_filter(key);
+            Out::None
+        }
         _ => Out::Pass,
     }
 }
 
-/// The sidebar keys on the cards (letters only in manage mode: switch mode types a filter).
-/// True: KEY moved the cursor.
+/// The sidebar keys on the cards (0 letters: they filter). True: KEY moved the cursor.
 fn cursor_key(thread_list: &mut ThreadList, key: &KeyEvent, count: usize) -> bool {
     use crate::ui::sidebar_nav::{Letters, Move};
 
-    let letters = if thread_list.mode == Mode::Manage {
-        Letters::On
-    } else {
-        Letters::Off
-    };
-
-    match crate::ui::sidebar_nav::key(key, thread_list.cursor, count, letters) {
+    match crate::ui::sidebar_nav::key(key, thread_list.cursor, count, Letters::Off) {
         Some(Move::Past(true)) => cursor_up_or_tabs(thread_list),
         Some(Move::Row(i)) => thread_list.cursor = i,
         Some(Move::Past(false)) => {}
@@ -76,7 +73,7 @@ fn list_key_thread_list(state: &mut ThreadList, key: KeyEvent) -> Out {
     match key.code {
         KeyCode::Right if !ctrl && cards && state.unfold() => return Out::None,
         KeyCode::Left if !ctrl && cards && state.fold() => return Out::None,
-        KeyCode::Left | KeyCode::Right if !ctrl => {
+        KeyCode::Left | KeyCode::Right if !ctrl && state.cards_at != CardsAt::Lines => {
             return step_repo_key(key, state);
         }
         _ => {}
@@ -96,24 +93,15 @@ fn list_key_thread_list(state: &mut ThreadList, key: KeyEvent) -> Out {
         _ if crate::ui::context_menu::is_key(&key) => {
             open_actions(state);
         }
-        // switch: space on an empty filter picks (a query with a space still types it)
-        KeyCode::Char(' ') if state.mode == Mode::Manage || state.filter.text().is_empty() => {
-            toggle_selected(count, state);
-        }
-        KeyCode::Esc if state.filter.text().is_empty() && !state.sel.is_empty() => state.sel.clear(),
-        _ if state.mode == Mode::Switch => state.type_filter(key),
-        KeyCode::Char('a') if !ctrl => return state.run(Act::Archive),
-        KeyCode::Char('u') if !ctrl => return state.run(Act::Unarchive),
-        KeyCode::Char('o') if !ctrl => return state.run(Act::MarkOpen),
-        KeyCode::Char('s') if !ctrl => return state.run(Act::MarkShipped),
-        KeyCode::Char('x') if !ctrl => return state.run(Act::Unmark),
-        KeyCode::Char('e') if !ctrl => return state.run(Act::Edit),
-        KeyCode::Char('d') if !ctrl => return state.run(Act::Delete),
+        // space on an empty filter picks (a query with a space still types it)
+        KeyCode::Char(' ') if state.filter.text().is_empty() => toggle_selected(count, state),
         KeyCode::Esc if !state.filter.text().is_empty() => {
             state.filter.set_text("");
             state.cursor = 0;
         }
-        _ => return Out::Pass,
+        KeyCode::Esc if !state.sel.is_empty() => state.sel.clear(),
+        KeyCode::Esc => return Out::Pass,
+        _ => state.type_filter(key),
     }
 
     Out::None

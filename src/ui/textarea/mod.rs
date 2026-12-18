@@ -303,7 +303,7 @@ pub(crate) fn line_mod(modifiers: KeyModifiers) -> bool {
     modifiers.contains(KeyModifiers::SUPER) || (!cfg!(target_os = "macos") && modifiers.contains(KeyModifiers::ALT))
 }
 
-/// ctrl+f (⌘f with the kitty protocol): the only key that focuses a filter, in every list; in the
+/// ctrl+f (⌘f with the kitty protocol): focuses a list's filter, from the prompt too; in the
 /// chat: the search bar.
 pub(crate) fn is_filter_key(key: &KeyEvent) -> bool {
     key.code == KeyCode::Char('f')

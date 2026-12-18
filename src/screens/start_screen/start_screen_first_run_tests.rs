@@ -11,7 +11,7 @@ fn click(app: &mut App, area: Rect) {
     });
 }
 
-/// The first-run form: prompt, repo, the agents, the start row.
+/// The short form: prompt, the agents, the start section.
 fn simple_app() -> App {
     let mut app = test_app();
 
@@ -22,13 +22,13 @@ fn simple_app() -> App {
 }
 
 #[test]
-fn the_first_run_form_shows_the_prompt_works_in_agents_and_start_only() {
+fn the_short_form_shows_the_prompt_the_agents_and_the_start_only() {
     let mut app = simple_app();
 
     let out = dump(&mut app, 100, 40);
 
-    assert!(out.contains("what should the agent do?"), "{out}");
-    assert!(out.contains("works in"), "{out}");
+    assert!(out.contains("what should the agents do?"), "{out}");
+    assert!(out.contains("where") && !out.contains("works in"), "{out}");
     assert!(out.contains(&format!("{SEND_KEY} start")), "{out}");
     assert!(out.contains("↓ more options"), "{out}");
     assert!(!out.contains("title") && !out.contains("save as draft"), "{out}");
@@ -40,7 +40,12 @@ fn down_past_the_last_field_shows_the_full_form() {
     let mut app = simple_app();
 
     app.compose.field = *app.fields().last().unwrap();
-    key(&mut app, KeyCode::Down, KeyModifiers::NONE);
+    let lines = app.start_lines().len();
+
+    for _ in 0..lines {
+        key(&mut app, KeyCode::Down, KeyModifiers::NONE);
+    }
+
     let out = dump(&mut app, 100, 40);
 
     assert!(!app.compose.simple);
@@ -71,7 +76,7 @@ fn a_click_on_start_starts_like_ctrl_enter() {
     click(&mut app, start);
 
     // 0 prompt: the start asks for the task first
-    assert!(app.compose.field == Field::Prompt);
+    assert_eq!(app.compose.field, Field::Prompt);
     assert!(app.outcome.is_none());
 }
 

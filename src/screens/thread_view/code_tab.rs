@@ -63,6 +63,7 @@ impl View {
         self.access_panel.is_some()
             || self.notes_panel.is_some()
             || self.menu.is_some()
+            || self.threads_overlay.is_open()
             || self.ctx.is_some()
             || self.ide.ide_pick.is_some()
     }

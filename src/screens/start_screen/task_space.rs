@@ -14,21 +14,14 @@ use crate::domain::spaces::{self, Space, file};
 use crate::features::settings::spaces::{Exit, SpaceForm};
 use crate::ui::{space_filter, theme};
 
-/// The repo whose values `TaskSpace` holds.
-enum Resolved {
-    /// 0 repo read yet, or new spaces.
-    Stale,
-    /// The values are of this repo (None: 0 repo).
-    Repo(Option<PathBuf>),
-}
-
 pub(super) struct TaskSpace {
     /// The spaces dir (tests: a temp dir).
     pub(super) dir: PathBuf,
     /// The spaces, loaded with the roster (tests: the ones the test sets).
     pub(super) spaces: Vec<Space>,
-    /// The repo of the values below.
-    resolved: Resolved,
+    /// The repo of the values below, and whether they are to be read again (0 read yet, new spaces).
+    repo: Option<PathBuf>,
+    stale: bool,
     /// The repo's space: by its folder or its origin owner.
     pub(super) found: Option<String>,
     /// The repo's origin (host, owner).
@@ -49,7 +42,8 @@ impl TaskSpace {
         Self {
             dir: dir.map_or_else(spaces::dir, Path::to_path_buf),
             spaces,
-            resolved: Resolved::Stale,
+            repo: None,
+            stale: true,
             found: None,
             owner: None,
             picked: None,
@@ -61,23 +55,46 @@ impl TaskSpace {
     /// New spaces (the roster's reload, a saved form): the repo's space read again.
     pub(super) fn set_spaces(&mut self, spaces: Vec<Space>) {
         self.spaces = spaces;
-        self.resolved = Resolved::Stale;
+        self.stale = true;
     }
 
-    /// The values of REPO, read once per repo: its git config, 0 git call.
+    /// The form starts over: 0 pick of the owner.
+    pub(super) fn reset(&mut self) {
+        self.picked = None;
+        self.stale = true;
+    }
+
+    /// The owner's pick SPACE, while the repo is in 0 space and SPACE exists.
+    pub(super) fn pick(&mut self, space: &str) {
+        let Some(at) = self.index_of(Some(space)).filter(|_| self.found.is_none()) else {
+            return;
+        };
+
+        self.picked = Some(space.to_string());
+        self.cursor = at;
+    }
+
+    /// The values of REPO, read once per repo: its git config, 0 git call. New spaces keep the pick.
     pub(super) fn resolve(&mut self, repo: Option<&Path>) {
-        if matches!(&self.resolved, Resolved::Repo(of) if of.as_deref() == repo) {
+        let same = self.repo.as_deref() == repo;
+        if same && !self.stale {
             return;
         }
 
-        self.resolved = Resolved::Repo(repo.map(Path::to_path_buf));
+        let kept = self
+            .picked
+            .take()
+            .filter(|id| same && self.index_of(Some(id)).is_some());
+
+        self.repo = repo.map(Path::to_path_buf);
+        self.stale = false;
         self.found = repo
             .and_then(|repo| spaces::of_dir(&self.spaces, repo))
             .map(|space| space.id.clone());
         self.owner = repo
             .and_then(crate::infra::git::origin_url)
             .and_then(|url| spaces::remote_owner(&url));
-        self.picked = self.suggested().filter(|_| self.found.is_none());
+        self.picked = kept.or_else(|| self.suggested()).filter(|_| self.found.is_none());
         self.cursor = self.index_of(self.picked.as_deref()).unwrap_or(0);
     }
 
@@ -122,7 +139,7 @@ impl TaskSpace {
         Ok(())
     }
 
-    fn name_of(&self, id: &str) -> String {
+    pub(super) fn name_of(&self, id: &str) -> String {
         self.spaces
             .iter()
             .find(|space| space.id == id)
@@ -144,17 +161,6 @@ impl App {
             .row_shown(self.repository.repo.is_some() && self.cfg.repo.is_some())
     }
 
-    /// The start waits: Err while the row `space` has 0 pick.
-    pub(super) fn space_ready(&mut self) -> Result<(), String> {
-        self.sync_task_space();
-
-        if self.space_row_shown() && self.task_space.picked.is_none() {
-            return Err("✕ pick a space · ←→".into());
-        }
-
-        Ok(())
-    }
-
     /// The start: the picked space takes the repo (its folder, its unlisted origin owner).
     pub(super) fn space_adopt(&mut self) -> Result<(), String> {
         if !self.space_row_shown() {
@@ -168,26 +174,44 @@ impl App {
         self.task_space.adopt(&repo)
     }
 
-    /// ←→ pick a space, space picks the space under the cursor, enter picks it and goes on;
-    /// enter or space on `+ new space` opens its form.
+    /// The row `space`: its picks, enter on a space goes on, ↑↓ leave the row.
     pub(super) fn space_row_key(&mut self, key: KeyEvent) {
-        let last = self.task_space.spaces.len();
+        match key.code {
+            KeyCode::Up => self.go_field(-1),
+            KeyCode::Down => self.go_field(1),
+            KeyCode::Enter if self.task_space.cursor < self.task_space.spaces.len() => {
+                self.space_pick_key(key);
+                self.go_field(1);
+            }
+            _ => self.space_pick_key(key),
+        }
+    }
+
+    /// ←→ pick a space, space and enter the one under the cursor; on `+ new space`: its form.
+    pub(super) fn space_pick_key(&mut self, key: KeyEvent) {
+        let cursor = self.task_space.cursor;
 
         match key.code {
-            KeyCode::Left | KeyCode::Char('h') => self.task_space.cursor = self.task_space.cursor.saturating_sub(1),
-            KeyCode::Right | KeyCode::Char('l') => self.task_space.cursor = (self.task_space.cursor + 1).min(last),
-            KeyCode::Up | KeyCode::Char('k') => return self.go_field(-1),
-            KeyCode::Enter | KeyCode::Char(' ') if self.task_space.cursor == last => return self.open_space_form(),
-            KeyCode::Char(' ') => {}
-            KeyCode::Enter => {
-                self.pick_space_at_cursor();
-                return self.go_field(1);
+            KeyCode::Left => self.task_space.cursor = cursor.saturating_sub(1),
+            KeyCode::Right => {
+                self.task_space.cursor = (cursor + 1).min(self.task_space.spaces.len());
             }
-            KeyCode::Down | KeyCode::Char('j') => return self.go_field(1),
+            KeyCode::Enter | KeyCode::Char(' ') => return self.click_space(cursor),
             _ => return,
         }
 
         self.pick_space_at_cursor();
+    }
+
+    /// Space I of the row is the pick; past the last: `+ new space` opens its form.
+    pub(super) fn click_space(&mut self, i: usize) {
+        self.task_space.cursor = i;
+
+        if i == self.task_space.spaces.len() {
+            self.open_space_form();
+        } else {
+            self.pick_space_at_cursor();
+        }
     }
 
     /// The space under the row's cursor is the pick (`+ new space`: 0 pick).
@@ -215,18 +239,29 @@ impl App {
                 self.task_space
                     .set_spaces(spaces::load(&self.task_space.dir).unwrap_or_default());
                 self.sync_task_space();
-                self.task_space.picked = Some(id.clone());
-                self.task_space.cursor = self.task_space.index_of(Some(&id)).unwrap_or(0);
-                self.compose.field = Field::Space;
+                self.task_space.pick(&id);
+                self.back_to_space();
             }
             Some(Exit::Cancelled) => {
                 self.task_space.form = None;
-                self.compose.field = Field::Space;
+                self.back_to_space();
             }
             None => {}
         }
 
         true
+    }
+
+    /// The keys on the spaces again: the row `space` (its repo is in a space now: the repo row),
+    /// or its line in the short form.
+    fn back_to_space(&mut self) {
+        if self.compose.simple {
+            self.focus_start_line(super::start_lines::Step::Space);
+        } else if self.space_row_shown() {
+            self.compose.field = Field::Space;
+        } else {
+            self.compose.field = Field::Repo;
+        }
     }
 
     /// The new space form on AREA. False: 0 form open.

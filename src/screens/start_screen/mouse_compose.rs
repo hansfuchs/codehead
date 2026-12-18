@@ -198,6 +198,10 @@ pub(super) fn mouse_task_focus(app: &mut App, at: Position, down: bool) -> bool 
         return true;
     }
 
+    if down && app.start_click(at) {
+        return true;
+    }
+
     if down {
         if app.compose.title.area().contains(at) {
             app.compose.field = Field::Title;

@@ -10,13 +10,14 @@ pub(super) fn mouse_lists(
 ) {
     focus_filter(app, event, at);
 
+    let pick = app.compose.screen == Screen::Pick;
+    let (notes, agents) = (pick && app.tab == Tab::Notes, pick && app.tab == Tab::Agents);
     let mut copied = None;
     let mut took = false;
 
     for (on, input) in [
-        (app.note_list.filter_editing, &mut app.note_list.filter_ta),
-        (app.thread_list.tlist.filtering, &mut app.thread_list.tlist.filter),
-        (app.agent_list.afilter_editing, &mut app.agent_list.afilter_ta),
+        (notes, &mut app.note_list.filter_ta),
+        (agents, &mut app.agent_list.afilter_ta),
     ] {
         if on && input.mouse(event) {
             took = true;
@@ -55,8 +56,8 @@ fn focus_filter(app: &mut App, event: MouseEvent, at: Position) {
         return;
     }
 
-    let notes = app.tab == Tab::Notes && app.note_list.filter.is_some() && !app.note_list.filter_editing;
-    let agents = app.tab == Tab::Agents && !app.agent_list.afilter_editing;
+    let notes = app.tab == Tab::Notes;
+    let agents = app.tab == Tab::Agents;
 
     if notes && app.note_list.filter_ta.area().contains(at) {
         app.run(Act::Filter);
@@ -148,8 +149,6 @@ pub(super) fn mouse_list_wheel(app: &mut App, event: MouseEvent, list: ratatui::
 
 pub(super) fn mouse_list_click(app: &mut App, event: MouseEvent, at: Position, list: ratatui::prelude::Rect) {
     app.tabs_focus = false;
-    app.note_list.filter_editing = false;
-    app.agent_list.afilter_editing = false;
     app.agent_list.space_focus = false;
     let i = (event.row - list.y) as usize;
 
@@ -202,8 +201,8 @@ pub(super) fn mouse_thread_list_view(app: &mut App, event: MouseEvent, at: Posit
     }
 
     match app.thread_list.tlist.mouse(event) {
-        Out::Open(card) => {
-            app.open_card(&card);
+        out @ (Out::Open(_) | Out::Context) => {
+            app.threads_out(&out);
             return;
         }
         Out::Pass if !app.thread_list.tlist.view.cards() && app.thread_list.tlist.list.contains(at) => {

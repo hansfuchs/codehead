@@ -13,14 +13,14 @@ fn press(app: &mut App, code: KeyCode) {
 }
 
 fn screen(app: &mut App) -> String {
-    let mut terminal = ratatui::Terminal::new(TestBackend::new(140, 50)).unwrap();
+    let mut terminal = ratatui::Terminal::new(TestBackend::new(180, 50)).unwrap();
 
     terminal.draw(|frame| app.draw(frame)).unwrap();
     let buffer = terminal.backend().buffer().clone();
 
     (0..50)
         .map(|y| {
-            (0..140)
+            (0..180)
                 .map(|x| buffer[(x, y)].symbol().to_string())
                 .collect::<String>()
         })
@@ -38,7 +38,7 @@ fn compose_on_agents() -> App {
     app.compose.field = Field::Agents;
     let _ = screen(&mut app);
 
-    assert!(app.compose.sidebar.shown(), "the sidebar shows at 140 columns");
+    assert!(app.compose.sidebar.shown(), "the sidebar shows at 180 columns");
 
     app
 }

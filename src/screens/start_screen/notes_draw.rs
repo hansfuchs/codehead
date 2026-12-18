@@ -5,13 +5,14 @@ use super::{App, Frame, Line, Paragraph, Rect, Row, Span, Style, theme};
 
 impl App {
     pub(super) fn draw_notes(&mut self, frame: &mut Frame, area: Rect) {
-        self.note_list
-            .draw(frame, area, self.tabs_focus, self.thread_list.tlist.filtering);
+        let keys = !self.tabs_focus && !self.sidebar_keys();
+
+        self.note_list.draw(frame, area, keys);
     }
 }
 
 impl NoteListState {
-    fn draw(&mut self, frame: &mut Frame, area: Rect, tabs_focus: bool, thread_filtering: bool) {
+    fn draw(&mut self, frame: &mut Frame, area: Rect, keys: bool) {
         let height = usize::from(area.height);
 
         if self.rows.is_empty() {
@@ -30,8 +31,8 @@ impl NoteListState {
 
         for (index, row) in self.rows.iter().enumerate().skip(self.offset).take(height) {
             let highlighted = index == self.cursor;
-            let pill = highlighted && !(tabs_focus || self.filter_editing);
-            let style = row_style(highlighted, tabs_focus || self.filter_editing || thread_filtering);
+            let pill = highlighted && keys;
+            let style = row_style(highlighted, !keys);
             let spans = note_spans(self, row, &selected, pill);
             let area = Rect {
                 y: area.y + (index - self.offset) as u16,

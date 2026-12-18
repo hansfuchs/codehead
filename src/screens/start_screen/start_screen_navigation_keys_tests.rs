@@ -14,10 +14,9 @@ fn a_tab_hotkey_works_with_the_tabs_row_in_focus() {
     app.tabs_focus = true;
     app.key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::CONTROL));
 
-    assert!(app.agent_list.afilter_editing && !app.tabs_focus);
+    assert!(app.agent_cards_keys());
 
     // the tabs row keys stay: ←→ tabs, ↑ 0 effect, q quits
-    app.agent_list.afilter_editing = false;
     app.tabs_focus = true;
     press(&mut app, KeyCode::Up);
 

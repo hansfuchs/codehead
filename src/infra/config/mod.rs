@@ -87,6 +87,8 @@ pub(crate) struct File {
     pub command_key: Option<String>,
     /// `[keys] notifications`: the notifications list (ctrl+n, outside the code tab's editor).
     pub notifications_key: Option<String>,
+    /// `[keys] next`: the next thread that waits for the owner (alt+n, outside the code tab's editor).
+    pub next_key: Option<String>,
     /// `[colors] scheme`: a preset (`palette::PRESETS`).
     pub scheme: Option<String>,
     /// `[colors]` overrides: color name (`theme::NAMES`, or an old name of `theme::ALIASES`) → `#RRGGBB`.
@@ -179,7 +181,7 @@ fn get() -> File {
 }
 
 /// The plain keys of a settings file (the tables: colors, aliases, harness).
-const PLAIN_KEYS: [&str; 38] = [
+const PLAIN_KEYS: [&str; 39] = [
     "notes",
     "home",
     "device",
@@ -217,6 +219,7 @@ const PLAIN_KEYS: [&str; 38] = [
     "keys.quick",
     "keys.command",
     "keys.notifications",
+    "keys.next",
     "colors.scheme",
 ];
 
@@ -239,7 +242,7 @@ pub(crate) fn validate(key: &str, value: &str) -> Result<(), String> {
         "network" if !matches!(trimmed, "on" | "allow") => Err(format!("network: on or allow, not {trimmed}")),
         "sandbox_access" if crate::domain::sandbox_access::Template::parse(trimmed).is_none() => Err(format!("sandbox_access: open, read or private, not {trimmed}")),
         "keys.notifications" if trimmed == NOTIFICATIONS_KEY => Ok(()),
-        "keys.sidebar" | "keys.quick" | "keys.notifications" => key_bind(trimmed).map(|_| ()).ok_or_else(|| format!("{key}: F7-F12, ctrl+<letter> or alt+<letter> codehead binds to nothing else (free: ctrl+l …), not {trimmed}")),
+        "keys.sidebar" | "keys.quick" | "keys.notifications" | "keys.next" => key_bind(trimmed).map(|_| ()).ok_or_else(|| format!("{key}: F7-F12, ctrl+<letter> or alt+<letter> codehead binds to nothing else (free: ctrl+l …), not {trimmed}")),
         "keys.command" => command_char(trimmed).map(|_| ()).ok_or_else(|| format!("keys.command: 1 symbol (not a letter, digit, space, @ ! # / ~), not {trimmed}")),
         "colors.scheme" if crate::domain::palette::Palette::preset(trimmed).is_none() => {
             Err(format!("colors.scheme: {}, not {trimmed}", crate::domain::palette::PRESETS.iter().map(|preset| preset.0).collect::<Vec<_>>().join(" or ")))
@@ -507,6 +510,31 @@ pub(crate) fn notifications_key() -> Bind {
         .and_then(|file| file.notifications_key.as_deref().and_then(key_bind))
         .filter(|bind| !host_key_labels().contains(&bind.label))
         .unwrap_or_else(|| Bind::parse(NOTIFICATIONS_KEY).expect("default key parses"))
+}
+
+/// The default, then what takes its place: 1 more than the keys that can be on them (the
+/// sidebar's, the quick modal's, the notifications').
+const NEXT_KEYS: [&str; 4] = ["alt+n", "F8", "F9", "F12"];
+
+/// The key to the next thread that waits for the owner: `[keys] next`, else alt+n; one that
+/// another key of codehead is on yields.
+pub(crate) fn next_key() -> Bind {
+    let set = owner_file().and_then(|file| file.next_key.as_deref().and_then(key_bind));
+    let notifications = notifications_key();
+
+    free_next_key(set, |bind| {
+        let key = ratatui::crossterm::event::KeyEvent::new(bind.code, bind.mods);
+
+        is_sidebar_key(&key) || is_quick_key(&key) || notifications.matches(&key)
+    })
+}
+
+/// SET, else the 1st of `NEXT_KEYS`, that is not TAKEN.
+fn free_next_key(set: Option<Bind>, taken: impl Fn(&Bind) -> bool) -> Bind {
+    set.into_iter()
+        .chain(NEXT_KEYS.iter().filter_map(|text| Bind::parse(text)))
+        .find(|bind| !taken(bind))
+        .expect("1 default more than the keys that take them")
 }
 
 /// Why a key of the environment does not count (a settings file with one does not load).

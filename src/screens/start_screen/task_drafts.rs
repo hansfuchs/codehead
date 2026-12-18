@@ -15,10 +15,20 @@ impl App {
             id: self.draft_selection.draft_id.clone(),
             saved: 0,
             place,
+            repo: self.cfg.repo.as_ref().map_or_default(|repo| repo.display().to_string()),
             title: self.compose.title.text(),
             prompt: self.compose.prompt.text(),
             notes: self.note_list.selected.clone(),
             picks: self.compose.picks.clone(),
+            flows: self
+                .flow_selection
+                .agent_flows
+                .iter()
+                .map(|(agent, (slug, step))| (agent.clone(), slug.clone(), *step))
+                .collect(),
+            device: self.compose.sidebar.device.clone(),
+            space: self.task_space.picked.clone(),
+            issue: self.issues.pick.clone(),
             place_choice: self
                 .repository
                 .wheres
@@ -116,6 +126,11 @@ impl App {
         self.issues.menu = None;
         self.issues.pick = None;
         self.task_access = super::app_state::TaskAccessState::default();
+        self.task_space.reset();
+        self.flow_selection.agent_flows.clear();
+        self.flow_selection.flow_switch = None;
+        self.compose.sidebar.device = None;
+        self.compose.sidebar.agent_filter.clear();
 
         self.repository.where_i = if self.cfg.branch.is_some() {
             self.repository
@@ -127,7 +142,9 @@ impl App {
             0
         };
 
-        self.compose.picks = super::state_initialization::first_picks(&self.cfg.picks, &self.agent_list.agents);
+        self.compose.start = super::start_keys::StartSection::default();
+        self.compose.simple = self.compose.short;
+        self.pick_last_agents();
 
         let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
 
@@ -188,6 +205,8 @@ impl App {
             return;
         };
 
+        let same_repo = self.draft_repo(&draft.repo);
+
         self.draft_selection.draft_id.clone_from(&draft.id);
         self.draft_selection.draft_kept = draft.kept;
         self.draft_selection.draft_author.clone_from(&draft.author);
@@ -199,26 +218,20 @@ impl App {
             .filter(|note| self.note_list.notes.files.contains(note))
             .cloned()
             .collect();
-        let picks: Vec<String> = draft
-            .picks
+        self.compose.start = super::start_keys::StartSection::default();
+
+        if !draft.picks.is_empty() {
+            self.set_picks(draft.picks.clone(), |app, name| app.agent_named(name).is_some());
+        }
+
+        self.flow_selection.agent_flows = draft
+            .flows
             .iter()
-            .filter(|pick| self.agent_list.agents.iter().any(|agent| &agent.name == *pick))
-            .cloned()
+            .map(|(agent, slug, step)| (agent.clone(), (slug.clone(), *step)))
             .collect();
-
-        if !picks.is_empty() {
-            self.compose.picks = picks;
-        }
-
-        if let Some(index) = self
-            .repository
-            .wheres
-            .iter()
-            .position(|choice| format!("{choice:?}") == draft.place_choice)
-        {
-            self.repository.where_i = index;
-        }
-
+        self.compose.sidebar.device.clone_from(&draft.device);
+        self.issues.pick = draft.issue.clone().filter(|_| same_repo);
+        self.draft_place(&draft, same_repo);
         self.repository.checkout = draft.checkout;
         self.repository.stash = draft.stash;
         self.task_access.own = draft.access.clone();
@@ -245,6 +258,56 @@ impl App {
         self.compose.field = Field::Prompt;
         self.draft_selection.draft_saved = self.draft().content();
         self.draft_selection.drafts = drafts::load(&self.cfg.drafts, &self.draft_selection.draft_id);
-        self.toast(format!("draft loaded: {}", draft.name()), false);
+
+        let gone = if same_repo {
+            String::new()
+        } else {
+            format!(" · its repo {} is gone: pick one", draft.place)
+        };
+
+        self.toast(format!("draft loaded: {}{gone}", draft.name()), !same_repo);
+    }
+
+    /// The form on REPO, the draft's. False: it is gone (the repo on screen stays).
+    fn draft_repo(&mut self, repo: &str) -> bool {
+        if !repo.is_empty() {
+            self.use_default_repo(std::path::Path::new(repo));
+        }
+
+        repo.is_empty() || self.cfg.repo.as_deref() == Some(std::path::Path::new(repo))
+    }
+
+    /// DRAFT's branch and space: the ones of its own repo only (SAME).
+    fn draft_place(&mut self, draft: &Draft, same: bool) {
+        self.task_space.reset();
+        self.sync_task_space();
+
+        if !same {
+            return;
+        }
+
+        if let Some(space) = &draft.space {
+            self.task_space.pick(space);
+        }
+
+        let wheres = &mut self.repository.wheres;
+        let at = wheres
+            .iter()
+            .position(|choice| format!("{choice:?}") == draft.place_choice);
+
+        // the branches of a repo just opened are still read (`where_reads`): the pick waits there
+        let branch = draft
+            .place_choice
+            .strip_prefix("Branch(\"")
+            .and_then(|rest| rest.strip_suffix("\")"))
+            .filter(|_| at.is_none() && self.repository.where_reads.pending() > 0);
+
+        if let Some(branch) = branch {
+            wheres.push(Where::Branch(branch.to_string()));
+        }
+
+        if let Some(at) = at.or(branch.map(|_| wheres.len() - 1)) {
+            self.repository.where_i = at;
+        }
     }
 }

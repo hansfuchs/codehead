@@ -33,6 +33,12 @@ impl View {
                 25,
                 "codehead",
             ),
+            menu_item(
+                "next thread that waits for you",
+                &crate::infra::config::next_key().label,
+                26,
+                "codehead",
+            ),
             menu_item("IDE on the repo root (several repos: pick 1)", "e", 2, "thread"),
             menu_item(swap, "alt+1", 23, "thread"),
             menu_item("interrupt the agents", "i", 12, "thread"),
@@ -208,6 +214,7 @@ fn menu_command(view: &mut View, id: usize) -> bool {
         23 => view.open_code(),
         24 => view.open_notes_panel(),
         25 => view.toggle_sidebar(),
+        26 => return view.open_next_thread(),
         super::issue::ISSUE_SEND => view.settle_issue_comments(true),
         super::issue::ISSUE_DISMISS => view.settle_issue_comments(false),
         super::issue::LIMIT_REPLACE => {

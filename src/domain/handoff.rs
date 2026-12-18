@@ -274,6 +274,7 @@ fn create(old: &Thread, task: &str) -> Result<Thread, String> {
         chain: Some(crate::domain::lineage::chain_of(old)),
         // the owner let agents out for that thread only: a handoff starts in the sandbox again
         unsandboxed: Vec::new(),
+        stashes: Vec::new(),
         ..old.clone()
     };
 

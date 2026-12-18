@@ -47,6 +47,7 @@ mod shell_state;
 mod ship;
 mod sidebar;
 mod stream_state;
+mod threads_overlay;
 mod urls_state;
 use agents_state::AgentState;
 use checkout_state::CheckoutState;
@@ -395,6 +396,7 @@ struct View {
     urls_state: UrlState,
     checks_pane: checks_pane::ChecksPane,
     sidebar: sidebar::Sidebar,
+    threads_overlay: threads_overlay::ThreadsOverlay,
 }
 
 /// Sidebar card of an agent: sprite, color, the lines right of the sprite.
@@ -526,6 +528,9 @@ mod sidebar_tests;
 #[cfg(test)]
 #[path = "thread_view_sandbox_tests.rs"]
 mod sandbox_tests;
+#[cfg(test)]
+#[path = "thread_view_threads_overlay_tests.rs"]
+mod threads_overlay_tests;
 
 use crate::domain::drafts::prompt_path;
 #[cfg(test)]

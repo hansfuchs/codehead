@@ -44,7 +44,6 @@ fn mouse_thread_list(state: &mut ThreadList, event: MouseEvent) -> Out {
         state.filter.copied = None;
 
         if matches!(event.kind, MouseEventKind::Down(_)) {
-            state.filtering = state.mode == Mode::Manage;
             state.focus = Focus::List;
         }
 
@@ -73,7 +72,6 @@ fn click_thread_list(state: &mut ThreadList, at: Position) -> Out {
 
     state.job_state.actions = None;
     state.job_state.pending = None;
-    state.filtering = false;
 
     if state.repos.click(at) {
         state.focus = Focus::Repos;

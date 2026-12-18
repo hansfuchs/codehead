@@ -22,7 +22,7 @@ fn alt_t_on_the_new_thread_form_shows_and_hides_the_threads() {
         "the form's sidebar right of the threads: {shown}"
     );
     assert!(shown.contains("thread one"), "{shown}");
-    assert!(app.compose.field == Field::Title, "the form's field stays");
+    assert_eq!(app.compose.field, Field::Title, "the form's field stays");
     assert!(app.thread_list.sidebar.keys);
 
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
@@ -38,7 +38,7 @@ fn alt_t_on_the_new_thread_form_shows_and_hides_the_threads() {
 
     assert!(!app.thread_list.sidebar.shown(), "{hidden}");
     assert!(app.compose.sidebar.shown(), "{hidden}");
-    assert!(app.compose.field == Field::Title);
+    assert_eq!(app.compose.field, Field::Title);
 }
 
 /// Out of a thread as in one: the threads sidebar from row 0, the main tabs right of it.
@@ -144,7 +144,7 @@ fn press(app: &mut App, column: u16, row: u16) {
     });
 }
 
-/// A click in the threads filter: its keys and its cursor; a click on a card gives them back.
+/// A click in the threads filter: its cursor.
 #[test]
 fn a_click_in_the_threads_filter_sets_its_cursor() {
     let mut app = test_app();
@@ -164,14 +164,25 @@ fn a_click_in_the_threads_filter_sets_its_cursor() {
 
     press(&mut app, area.x + 3, area.y);
 
-    assert!(app.thread_list.tlist.filtering);
     assert_eq!(app.thread_list.tlist.filter.cursor(), (0, 3));
+}
 
-    let list = app.thread_list.tlist.list;
+/// A paste filters the list, but not behind the actions dropdown.
+#[test]
+fn a_paste_behind_the_actions_dropdown_leaves_the_filter() {
+    let mut app = test_app();
 
-    press(&mut app, list.x + 2, list.y + 2);
+    app.thread_list.tlist.set_cards(vec![card("one", |_| {})]);
+    app.focus_threads_sidebar();
+    key(&mut app, KeyCode::Char('.'), KeyModifiers::CONTROL);
+    app.paste("on");
 
-    assert!(!app.thread_list.tlist.filtering);
+    assert_eq!(app.thread_list.tlist.filter.text(), "");
+
+    key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+    app.paste("on");
+
+    assert_eq!(app.thread_list.tlist.filter.text(), "on");
 }
 
 /// The actions dropdown sits right of the sidebar: a click on its row runs it.
@@ -216,6 +227,29 @@ fn a_click_on_the_agents_filter_gives_it_the_keys() {
     press(&mut app, area.x + 2, area.y);
     type_text(&mut app, "am");
 
-    assert!(app.agent_list.afilter_editing);
     assert_eq!(app.agent_list.afilter.as_deref(), Some("am"));
+}
+
+/// alt+n with a half-typed task: the thread that asks opens, the text stays as a draft.
+#[test]
+fn alt_n_on_the_new_thread_form_opens_the_thread_that_waits() {
+    let mut app = test_app();
+
+    app.thread_list.tlist.set_cards(vec![
+        card("one", |_| {}),
+        card("two", |card| card.agents.blocked = true),
+    ]);
+    app.compose.screen = Screen::Compose;
+    app.compose.field = Field::Prompt;
+    type_text(&mut app, "half a task");
+    key(&mut app, KeyCode::Char('n'), KeyModifiers::ALT);
+
+    assert!(
+        matches!(&app.outcome, Some(Outcome::Resume(worktree)) if worktree.thread.as_ref().is_some_and(|thread| thread.id == "two")),
+        "the thread that asks"
+    );
+
+    let drafts = crate::domain::drafts::load(&app.cfg.drafts, "");
+
+    assert!(drafts.iter().any(|draft| draft.prompt == "half a task"), "{drafts:?}");
 }

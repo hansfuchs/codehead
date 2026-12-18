@@ -435,31 +435,32 @@ fn esc_and_tab_in_the_prompt_never_enter_the_editor() {
     assert!(!touched(&view));
 }
 
+/// 100 columns hold 0 sidebar: the threads come over the editor, which gets its keys back.
 #[test]
-fn the_sidebar_key_without_room_says_why_and_moves_nothing() {
+fn the_sidebar_key_without_room_puts_the_threads_over_the_editor() {
     let mut view = view("narrow");
 
     view.agents.members = vec!["zed".into()];
     view.start_editor(echo_editor());
     wait_for(&mut view, 100, "ready");
-    press(&mut view, KeyCode::Char('t'), KeyModifiers::ALT);
 
-    assert!(view.editor_keys());
-    assert!(
-        view.toast
-            .as_ref()
-            .is_some_and(|(toast, _)| toast.contains("this window: 100"))
-    );
+    for close in [
+        (KeyCode::Char('t'), KeyModifiers::ALT),
+        (KeyCode::Esc, KeyModifiers::NONE),
+    ] {
+        press(&mut view, KeyCode::Char('t'), KeyModifiers::ALT);
 
-    let text = screen(&mut view, 100);
-    let footer = text.lines().last().unwrap_or_default();
+        let text = screen(&mut view, 100);
 
-    assert!(
-        [" EDITOR ", "alt+1 / F1: prompt", "the threads need 130 columns"]
-            .iter()
-            .all(|part| footer.contains(part)),
-        "{footer}"
-    );
+        assert!(view.threads_overlay.is_open());
+        assert!(text.contains("esc: close") && text.contains("type to filter"), "{text}");
+
+        press(&mut view, close.0, close.1);
+
+        assert!(!view.threads_overlay.is_open() && view.editor_keys(), "{close:?}");
+    }
+
+    assert!(!touched(&view), "0 key of the box went into the editor");
 
     press(&mut view, KeyCode::Enter, KeyModifiers::NONE);
 }
@@ -495,7 +496,7 @@ fn the_quick_modal_over_the_editor_offers_the_prompt() {
     wait_for(&mut view, 200, "ready");
     press(&mut view, KeyCode::Char('m'), KeyModifiers::ALT);
 
-    for _ in 0..6 {
+    for _ in 0..7 {
         press(&mut view, KeyCode::Down, KeyModifiers::NONE);
     }
 

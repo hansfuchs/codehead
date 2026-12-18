@@ -29,7 +29,7 @@ fn the_access_row_opens_the_panel_and_its_save_goes_into_the_new_thread() {
     key(&mut app, KeyCode::Enter, KeyModifiers::CONTROL);
 
     match app.outcome.take() {
-        Some(Outcome::New { access, .. }) => assert_eq!(access.template, Some(Template::Private)),
+        Some(Outcome::New(new)) => assert_eq!(new.access.template, Some(Template::Private)),
         _ => panic!("0 new thread"),
     }
 }
@@ -63,7 +63,7 @@ fn a_click_on_the_access_row_opens_the_panel() {
         modifiers: KeyModifiers::NONE,
     });
 
-    assert!(app.compose.field == Field::Access);
+    assert_eq!(app.compose.field, Field::Access);
     assert!(app.task_access.panel.is_some());
 }
 

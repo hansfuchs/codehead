@@ -17,7 +17,7 @@ pub(crate) struct Config {
 }
 
 /// Where the new thread works.
-#[derive(Clone, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) enum Target {
     /// New worktree on this branch.
     Branch(String),
@@ -37,28 +37,32 @@ pub(crate) enum Target {
 pub(crate) enum Outcome {
     Quit,
     Copy(Vec<PathBuf>),
-    /// AGENTS: first starts the thread, the others join it.
-    /// CLONE: a home repo to clone first (url, path).
-    /// FLOW: the slug of the flow the thread follows, the step it starts at.
-    /// FLOWS: (agent, flow slug, start step) per agent with a flow.
-    /// `TITLE_SET`: the owner wrote the title.
-    New {
-        message: String,
-        target: Target,
-        agents: Vec<String>,
-        clone: Option<(String, PathBuf)>,
-        flows: Vec<(String, String, usize)>,
-        title_set: bool,
-        /// The thread's own sandbox access (empty: the settings' defaults).
-        access: Box<crate::domain::sandbox_access::Access>,
-        /// The tracker issue the task comes from: the start attaches it to the thread's chain.
-        issue: Option<Box<crate::domain::issues::Pick>>,
-        /// The owner's device (None: the settings' tier).
-        device: Option<Box<crate::infra::sandbox::Tier>>,
-        /// The space of the thread (None: 0 space).
-        space: Option<String>,
-    },
+    New(Box<NewThread>),
     Resume(Box<Worktree>),
+}
+
+/// The thread the form starts.
+pub(crate) struct NewThread {
+    pub(crate) message: String,
+    pub(crate) target: Target,
+    /// The first starts the thread, the others join it.
+    pub(crate) agents: Vec<String>,
+    /// A home repo to clone first (url, path).
+    pub(crate) clone: Option<(String, PathBuf)>,
+    /// (agent, flow slug, start step) per agent with a flow.
+    pub(crate) flows: Vec<(String, String, usize)>,
+    /// The owner wrote the title.
+    pub(crate) title_set: bool,
+    /// The thread's own sandbox access (empty: the settings' defaults).
+    pub(crate) access: crate::domain::sandbox_access::Access,
+    /// The tracker issue the task comes from: the start attaches it to the thread's chain.
+    pub(crate) issue: Option<crate::domain::issues::Pick>,
+    /// The owner's device (None: the settings' tier).
+    pub(crate) device: Option<crate::infra::sandbox::Tier>,
+    /// The space of the thread (None: 0 space).
+    pub(crate) space: Option<String>,
+    /// The agents the owner lets out of the sandbox on this thread.
+    pub(crate) outside: Vec<String>,
 }
 
 /// The plain terminal for: $EDITOR on a note or the compose prompt, a harness CLI sign-in to
@@ -131,11 +135,13 @@ pub(super) struct WhereMenu {
 
 /// The open flow dropdown of AGENT's card: the flows (0: 0 flow, I: the I-th flow), the 2nd
 /// dropdown of the flow under the cursor: its steps (the step the agent starts at).
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct FlowMenu {
     pub(super) agent: String,
+    /// A flow (0: 0 flow), not a row: the rows are the flows the query matches.
     pub(super) cursor: usize,
     pub(super) offset: usize,
+    pub(super) query: String,
     /// The steps dropdown: cursor, 1st row in view.
     pub(super) sub: Option<(usize, usize)>,
 }
@@ -167,7 +173,7 @@ pub(super) enum Region {
     Input,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Field {
     /// The drafts row above the prompt: "view drafts (n)" (only with 1+ drafts), "save as draft".
     Drafts,
@@ -189,6 +195,8 @@ pub(super) enum Field {
     Agents,
     Notes,
     Prompt,
+    /// The lines of the section `start` (`start_lines.rs`).
+    Start,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -198,6 +206,8 @@ pub(super) enum Act {
     /// An action of the thread list (archive, unarchive, edit).
     Thread(crate::features::thread_list::Act),
     AgentFilter,
+    /// The last response of the thread / session under the cursor in / out of the task context.
+    Context,
     DeleteNote,
     EditNote,
     CopyPaths,
@@ -286,7 +296,7 @@ pub(super) struct Regions {
     pub(super) repo_chip: Rect,
     pub(super) issue_row: Rect,
     pub(super) access_row: Rect,
-    /// The start row's buttons: start (ctrl+enter), more options (the first-run form).
+    /// The start row's buttons: start (ctrl+enter), more options (the short form).
     pub(super) start_button: Rect,
     pub(super) more_button: Rect,
     pub(super) repo_pick: Rect,
@@ -315,6 +325,26 @@ pub(super) struct Regions {
     pub(super) drafts_menu: Rect,
 }
 
+impl Regions {
+    /// The short form draws 0 of the rows "works in", issue and access: 0 click there.
+    pub(super) fn clear_places(&mut self) {
+        for area in [
+            &mut self.where_row,
+            &mut self.where_chip,
+            &mut self.repo_row,
+            &mut self.repo_chip,
+            &mut self.issue_row,
+            &mut self.issue_chip,
+            &mut self.access_row,
+            &mut self.notes_label,
+        ] {
+            *area = Rect::default();
+        }
+
+        self.opts.clear();
+    }
+}
+
 /// The result of a 1-off action that ran off the UI thread.
 pub(super) enum Job {
     /// Threads deleted: the report.
@@ -323,4 +353,6 @@ pub(super) enum Job {
     AgentDeleted(Vec<Line<'static>>),
     /// An agent saved: its live sessions restarted (the toast's text).
     Restarted(String),
+    /// The stashed changes of an earlier start back in the checkout: their files.
+    PutBack(Result<Vec<String>, String>),
 }

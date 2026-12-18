@@ -26,7 +26,7 @@ scripts from Conductor's settings you copy once. Chats stay in Conductor. Both c
 | `CONDUCTOR_PORT` to `+9` | the same 10 ports, also as `CODEHEAD_PORT` |
 | diff view, comments | the [changes view](/docs/dx/review/) (`F3`) |
 | checks of a pull request | the [merge view](/docs/dx/merge/) (`F4`); your local checks in the ledger |
-| archive a workspace | `a` on the thread's row |
+| archive a workspace | `ctrl+.` → `a` on the thread's row |
 | Linear, GitHub issues | [issue trackers](/docs/guides/issue-trackers/), with `>issue` |
 
 ## 1. Start in the same repository
@@ -96,7 +96,7 @@ too.
 | Run the app | the Run button | ask the agent; its URL shows on the top row |
 | Review | the diff, file by file | the risky files first, `v` marks what you read |
 | Ship | create the pull request | `ctrl+.` in the panel → **ship** |
-| Clean up | archive the workspace | `a`; `u` brings branch and worktree back |
+| Clean up | archive the workspace | `ctrl+.` → `a`; `ctrl+.` → `u` brings branch and worktree back |
 
 ## New here
 

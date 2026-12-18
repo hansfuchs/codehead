@@ -56,6 +56,8 @@ impl View {
             keys.push_str(" · ctrl+f: search the chat");
         }
 
+        let _ = write!(keys, " · {}: next thread", crate::infra::config::next_key().label);
+
         keys
     }
 

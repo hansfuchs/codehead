@@ -196,3 +196,6 @@ mod first_run;
 
 #[path = "start_screen_picks_tests.rs"]
 mod picks;
+
+#[path = "start_screen_list_keys_tests.rs"]
+mod list_keys;

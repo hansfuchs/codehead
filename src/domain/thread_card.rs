@@ -6,6 +6,8 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+use crate::domain::thread_need::Need;
+
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Card {
     pub id: String,
@@ -46,6 +48,9 @@ pub(crate) struct Card {
     /// The thread's space (None: 0 space): the bar in column 0, the space filter row.
     #[serde(default)]
     pub space: Option<String>,
+    /// What it waits for (`Card::need`): the question, the step's note, who answered.
+    #[serde(default)]
+    pub reason: Option<String>,
 }
 
 /// Where a card sits in its chain (`domain::lineage`).
@@ -67,7 +72,7 @@ impl Card {
     }
 
     /// 0 work left to land: the branch landed / abandoned, or 0 code and every agent done (a new
-    /// thread has 0 code too: not shipped; a step to review: not yet). Landed work stays shipped
+    /// thread has 0 code too: not shipped; a step to review, a flow gate: not yet). Landed work stays shipped
     /// with a step to review: 0 step waits on work that is in the base. The owner's mark wins.
     pub(crate) fn shipped(&self) -> bool {
         use crate::domain::landed::Land;
@@ -78,7 +83,7 @@ impl Card {
 
         match &self.land {
             Some(Land::Landed | Land::Abandoned(_)) => true,
-            Some(Land::NoCode) => self.completion.done && !self.completion.review,
+            Some(Land::NoCode) => self.completion.done && !self.completion.review && !self.completion.waits,
             _ => false,
         }
     }
@@ -201,13 +206,20 @@ pub(crate) fn has_draft(id: &str) -> bool {
 /// Time of the last agent event of thread ID (its text, error, question), unix ms. Reads
 /// only the tail of the log (64 KB), once per log content (`store::memo_of_log`).
 pub(crate) fn last_item(id: &str) -> Option<u64> {
-    static KNOWN: std::sync::LazyLock<crate::engine::store::FileMemo<Option<u64>>> =
-        std::sync::LazyLock::new(Default::default);
-
-    crate::engine::store::memo_of_log(&KNOWN, id, read_last_item).flatten()
+    last_words(id).map(|(at, _)| at)
 }
 
-fn read_last_item(path: &std::path::Path, len: u64) -> Option<u64> {
+/// The time of an agent event, its agent.
+type Words = (u64, Option<String>);
+
+fn last_words(id: &str) -> Option<Words> {
+    static KNOWN: std::sync::LazyLock<crate::engine::store::FileMemo<Option<Words>>> =
+        std::sync::LazyLock::new(Default::default);
+
+    crate::engine::store::memo_of_log(&KNOWN, id, read_last_words).flatten()
+}
+
+fn read_last_words(path: &std::path::Path, len: u64) -> Option<Words> {
     use std::io::{Read, Seek, SeekFrom};
     let mut file = std::fs::File::open(path).ok()?;
 
@@ -221,7 +233,8 @@ fn read_last_item(path: &std::path::Path, len: u64) -> Option<u64> {
         .filter_map(|line| serde_json::from_str::<crate::engine::store::Event>(line).ok())
         .find_map(|event| {
             use crate::engine::store::Kind;
-            matches!(event.kind, Kind::Text { .. } | Kind::Error { .. } | Kind::Ask { .. }).then_some(event.ts)
+            matches!(event.kind, Kind::Text { .. } | Kind::Error { .. } | Kind::Ask { .. })
+                .then_some((event.ts, event.agent))
         })
 }
 
@@ -245,7 +258,7 @@ pub(crate) fn load() -> Vec<Card> {
         .into_iter()
         .zip(reads)
         .map(|(thread, reads)| {
-            let unread = match (reads.last, seen.get(&thread.id)) {
+            let unread = match (reads.last(), seen.get(&thread.id)) {
                 (Some(at), Some(seen_at)) => at > *seen_at,
                 // a thread codehead never showed: its items so far count as read
                 (Some(at), None) => {
@@ -271,7 +284,7 @@ pub(crate) fn load() -> Vec<Card> {
 
 /// What a card reads from the files of 1 thread.
 struct Reads {
-    last: Option<u64>,
+    words: Option<Words>,
     draft: bool,
     land: Option<crate::domain::landed::Land>,
     completion: Completion,
@@ -281,9 +294,13 @@ struct Reads {
 }
 
 impl Reads {
+    fn last(&self) -> Option<u64> {
+        self.words.as_ref().map(|(at, _)| *at)
+    }
+
     fn of(thread: &crate::domain::threads::Thread) -> Reads {
         Reads {
-            last: last_item(&thread.id),
+            words: last_words(&thread.id),
             draft: has_draft(&thread.id),
             land: crate::domain::landed::of(&thread.id),
             completion: completion_of(&thread.id),
@@ -303,10 +320,12 @@ fn card_of(
     unread: bool,
     processes: &HashMap<String, crate::infra::process_usage::Usage>,
 ) -> Card {
-    Card {
+    let last = reads.last();
+
+    let mut card = Card {
         leftover: leftover_of(&thread, processes),
         usage: processes.get(&thread.id).cloned().unwrap_or_default(),
-        mark: thread.mark.filter(|mark| mark.holds(reads.last)),
+        mark: thread.mark.filter(|mark| mark.holds(last)),
         space: thread.space,
         repo: reads.repo,
         agents: crate::domain::thread_card::AgentActivity {
@@ -317,7 +336,7 @@ fn card_of(
         },
 
         unread,
-        activity: reads.last.unwrap_or(0).max(thread.updated * 1000),
+        activity: last.unwrap_or(0).max(thread.updated * 1000),
         dir: reads.dir,
         branch: thread.branch.clone().unwrap_or_default(),
         draft: reads.draft,
@@ -332,7 +351,12 @@ fn card_of(
         id: thread.id,
         title: thread.title,
         state: thread.state,
-    }
+        reason: None,
+    };
+
+    card.reason = crate::domain::thread_need::reason(&card, reads.words.and_then(|(_, agent)| agent));
+
+    card
 }
 
 /// What the agents of thread ID reported last (the notes of the last pass).
@@ -340,6 +364,7 @@ fn completion_of(id: &str) -> Completion {
     Completion {
         done: crate::domain::notifications::reported_done(id),
         review: crate::domain::notifications::reported_review(id),
+        waits: crate::domain::notifications::reported_waiting(id),
     }
 }
 
@@ -406,7 +431,8 @@ enum CardFilter {
     Chain(String),
     /// `repo:NAME`: the repo's dir name starts with NAME.
     Repo(String),
-    /// `is:STATE`: working, blocked (a question waits), unread, draft, archived, shipped.
+    /// `is:STATE`: working, blocked (a question waits), review (a step to review), done, unread,
+    /// draft, archived, shipped.
     Is(String),
 }
 
@@ -458,7 +484,9 @@ impl CardFilter {
 fn is_state(card: &Card, state: &str) -> bool {
     let states = [
         ("working", card.agents.busy),
-        ("blocked", card.agents.blocked),
+        ("blocked", card.need() == Some(Need::Blocked)),
+        ("review", card.need() == Some(Need::Review)),
+        ("done", card.completion.done),
         ("unread", card.unread),
         ("draft", card.draft),
         ("archived", card.archived()),
@@ -489,6 +517,9 @@ pub(crate) struct Completion {
     /// An agent finished a step, the next one waits on the owner (`set_status` review).
     #[serde(default)]
     pub review: bool,
+    /// An agent reported blocked, or a flow gate stands: 0 goes on without the owner.
+    #[serde(default)]
+    pub waits: bool,
 }
 
 #[cfg(test)]

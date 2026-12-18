@@ -12,6 +12,7 @@ pub(crate) mod editor;
 pub(crate) mod fixture;
 pub(crate) mod gh;
 pub(crate) mod git;
+pub(crate) mod git_stash;
 pub(crate) mod glab;
 pub(crate) mod home;
 pub(crate) mod home_init;

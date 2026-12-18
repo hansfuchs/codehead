@@ -12,8 +12,8 @@ impl App {
 
     pub(super) fn commands(&self) -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
         match (self.compose.screen, self.tab) {
-            // the sidebar's list with the keys: its letters, its menu
-            _ if self.sidebar_keys() => commands_threads(),
+            // the sidebar's list with the keys: its actions
+            _ if self.sidebar_keys() => commands_threads(self.thread_list.tlist.view.cards()),
             (Screen::Compose, _) => commands_compose(),
             (Screen::Pick, Tab::Notes) => commands_notes(),
             (Screen::Pick, Tab::Code) => commands_code(self.editor_keys()),
@@ -139,6 +139,11 @@ impl App {
             "the threads sidebar: show, hide",
             "keys",
         ));
+        items.push(crate::screens::quick_menu::Item::key_row(
+            &crate::infra::config::next_key().label,
+            "the next thread that waits for you",
+            "keys",
+        ));
         self.overlays.menu = Some(crate::screens::quick_menu::Menu::new(items));
         self.overlays.menu_cmds = cmds;
     }
@@ -156,6 +161,7 @@ fn commands_compose() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
     (
         vec![
             Cmd::new("ctrl+enter", "start the thread (also cmd+enter, alt+enter)", Act::Start),
+            Cmd::new("ctrl+f", "filter the threads", Act::ThreadFilter),
             // no hotkey: ⌘→ arrives as ctrl+e in macOS terminals (it opened the editor)
             Cmd::new("menu", "edit the prompt in $EDITOR", Act::EditPrompt),
             Cmd::new("enter on notes", "pick notes", Act::OpenNotes),
@@ -202,7 +208,6 @@ fn commands_compose() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
 fn commands_notes() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
     (
         vec![
-            Cmd::new("ctrl+f", "filter by name or content", Act::Filter),
             Cmd::new("d", "delete the note / folder under the cursor", Act::DeleteNote),
             Cmd::new("e", "edit the note in $EDITOR", Act::EditNote),
             Cmd::new("y", "copy the picked note paths", Act::CopyPaths),
@@ -215,54 +220,60 @@ fn commands_notes() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
         vec![
             ("↑↓", "move"),
             ("←→", "fold / unfold folder"),
-            ("space", "select note / folder"),
+            ("a-z", "filter by name or content"),
+            ("space", "select note / folder (filtered: enter)"),
             ("enter", "confirm selection → new (0 notes allowed)"),
+            ("ctrl+.", "actions of the note"),
             ("esc", "clear filter · back to new"),
             ("esc esc", "back to new"),
         ],
     )
 }
 
-fn commands_threads() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
+/// CARDS: the threads; else the rows of the views worktrees / claude (0 archive, 0 edit).
+fn commands_threads(cards: bool) -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
+    let mut commands = vec![
+        Cmd::new(
+            "a",
+            "archive: worktree + branch go (the selection too)",
+            Act::Thread(crate::features::thread_list::Act::Archive),
+        ),
+        Cmd::new(
+            "u",
+            "unarchive: the host makes the worktree again",
+            Act::Thread(crate::features::thread_list::Act::Unarchive),
+        ),
+        Cmd::new(
+            "e",
+            "edit: title, repo, linked repos, agents",
+            Act::Thread(crate::features::thread_list::Act::Edit),
+        ),
+        Cmd::new(
+            "d",
+            "delete thread + worktree (+ branch, if pushed)",
+            Act::DeleteThreads,
+        ),
+        Cmd::new("c", "context: its last response in / out of the task", Act::Context),
+        Cmd::new("r", "reload", Act::Reload),
+        Cmd::new("menu", "quit codehead", Act::Quit),
+    ];
+
+    if !cards {
+        commands.retain(|command| !matches!(command.act, Act::Thread(_)));
+    }
+
     (
+        commands,
         vec![
-            Cmd::new("ctrl+f", "filter thread names (fuzzy)", Act::ThreadFilter),
-            Cmd::new(
-                "a",
-                "archive: worktree + branch go (the selection too)",
-                Act::Thread(crate::features::thread_list::Act::Archive),
-            ),
-            Cmd::new(
-                "u",
-                "unarchive: the host makes the worktree again",
-                Act::Thread(crate::features::thread_list::Act::Unarchive),
-            ),
-            Cmd::new(
-                "e",
-                "edit: title, repo, linked repos, agents",
-                Act::Thread(crate::features::thread_list::Act::Edit),
-            ),
-            Cmd::new(
-                "d",
-                "delete thread + worktree (+ branch, if pushed)",
-                Act::DeleteThreads,
-            ),
-            Cmd::new("r", "reload", Act::Reload),
-            Cmd::new("menu", "quit codehead", Act::Quit),
-        ],
-        vec![
+            ("a-z", "filter by name (fuzzy)"),
             ("↑↓", "move · ↑ on the top card: view tabs, repo tabs, tabs"),
             ("←→", "previous / next repo (on the view tabs: the view)"),
-            ("space", "select thread"),
+            ("space", "select thread (0 filter)"),
             (
                 "enter",
                 "open thread (worktree: new task there; claude: new thread, last response as context)",
             ),
             ("ctrl+.", "actions of the thread / the selection"),
-            (
-                "c",
-                "thread / claude session: last response in / out of the task context",
-            ),
             ("F1-F4 · alt+1-4", "switch tab"),
             ("esc · tab", "clear filter · clear selection · keys back to the tab"),
         ],
@@ -300,11 +311,6 @@ fn commands_code(in_editor: bool) -> (Vec<Cmd>, Vec<(&'static str, &'static str)
 fn commands_agents() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
     (
         vec![
-            Cmd::new(
-                "ctrl+f",
-                "filter agents (fuzzy: name, harness, model)",
-                Act::AgentFilter,
-            ),
             Cmd::new("n", "new agent", Act::NewAgent),
             Cmd::new("e", "edit agent (also enter)", Act::EditAgent),
             Cmd::new("d", "delete agent: it leaves its threads", Act::DeleteAgent),
@@ -314,7 +320,8 @@ fn commands_agents() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
         vec![
             ("↑↓←→", "move in the card grid · ↑ on top row: tabs"),
             ("enter", "edit agent"),
-            ("ctrl+f", "filter: enter / esc back to the cards"),
+            ("a-z", "filter (fuzzy: name, harness, model)"),
+            ("ctrl+.", "actions of the agent"),
             ("F1-F4 · alt+1-4", "switch tab"),
             ("esc", "clear the filter"),
         ],

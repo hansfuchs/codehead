@@ -23,11 +23,9 @@ impl App {
 
         match key.code {
             KeyCode::Esc => self.draft_selection.drafts_menu = None,
-            KeyCode::Left | KeyCode::Char('h') => step_repo(self, -1),
-            KeyCode::Right | KeyCode::Char('l') => step_repo(self, 1),
+            KeyCode::Left => step_repo(self, -1),
+            KeyCode::Right => step_repo(self, 1),
             _ if count == 0 => {}
-            KeyCode::Char('k') => set_drafts_cursor(self, (cur + count - 1) % count),
-            KeyCode::Char('j') => set_drafts_cursor(self, (cur + 1) % count),
             _ if let Some(next) = crate::ui::list_nav::key(
                 &key,
                 cur,

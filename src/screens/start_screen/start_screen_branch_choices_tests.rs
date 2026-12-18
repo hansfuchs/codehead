@@ -1,5 +1,4 @@
 use super::*;
-use crate::ui::keys::SEND_KEY;
 
 #[test]
 fn where_row_branch_new_branch_worktree() {
@@ -124,7 +123,7 @@ fn where_row_branch_new_branch_worktree_verify_state(dir: &Path, mut app: App, p
     key(&mut app, KeyCode::Char(' '), KeyModifiers::NONE);
     key(&mut app, KeyCode::Up, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Where);
+    assert_eq!(app.compose.field, Field::Where);
 
     // the cursor starts on main (the current choice): 3 rows down to current branch
     key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
@@ -154,11 +153,11 @@ fn where_row_branch_new_branch_worktree_verify_state(dir: &Path, mut app: App, p
     app.compose.field = Field::Title;
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Repo);
+    assert_eq!(app.compose.field, Field::Repo);
 
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Where);
+    assert_eq!(app.compose.field, Field::Where);
 
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
@@ -166,7 +165,7 @@ fn where_row_branch_new_branch_worktree_verify_state(dir: &Path, mut app: App, p
 }
 
 fn where_row_branch_new_branch_worktree_verify_out(dir: &Path, mut app: App) {
-    assert!(app.compose.field == Field::Opts);
+    assert_eq!(app.compose.field, Field::Opts);
 
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
@@ -174,11 +173,11 @@ fn where_row_branch_new_branch_worktree_verify_out(dir: &Path, mut app: App) {
 
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Access);
+    assert_eq!(app.compose.field, Field::Access);
 
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Agents);
+    assert_eq!(app.compose.field, Field::Agents);
 
     key(&mut app, KeyCode::Up, KeyModifiers::NONE);
     key(&mut app, KeyCode::Up, KeyModifiers::NONE);
@@ -204,7 +203,7 @@ fn where_row_branch_new_branch_worktree_verify_out(dir: &Path, mut app: App) {
     app.compose.picks = vec!["amon".into()];
 
     // 1 row more: the login warning of the picked claude agent (tests: 0 login)
-    let out = dump(&mut app, 110, 41);
+    let out = dump(&mut app, 110, 46);
 
     assert!(out.contains("branch  current branch · feature/x"), "{out}");
     assert!(out.contains("◼ checkout selected branch"), "{out}");
@@ -462,16 +461,16 @@ fn notes_field_has_a_blank_row_below() {
         .rposition(|line| line.contains("notes · 0 picked"))
         .unwrap();
 
-    // notes label, blank row, the start row
+    // notes label, blank row, the start section
     assert!(lines[notes + 1].trim().is_empty(), "{out}");
-    assert!(lines[notes + 2].contains(&format!("{SEND_KEY} start")), "{out}");
+    assert!(lines[notes + 2].trim_start().starts_with("start"), "{out}");
 }
 
 #[test]
 fn prompt_list_items_indent_with_space_and_outdent_with_backspace() {
     let mut app = test_app();
 
-    assert!(app.compose.field == Field::Prompt);
+    assert_eq!(app.compose.field, Field::Prompt);
 
     // typed: `- ` then space → nested, text goes after the marker
     type_text(&mut app, "- a");
@@ -540,7 +539,7 @@ fn enter_keeps_zero_notes() {
         key(&mut app, KeyCode::Down, KeyModifiers::NONE);
     }
 
-    assert!(app.compose.field == Field::Notes);
+    assert_eq!(app.compose.field, Field::Notes);
 
     key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
 

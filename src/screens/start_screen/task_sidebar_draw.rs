@@ -36,12 +36,7 @@ impl App {
         draw_title(frame, d_title, &devices_title(on_devices), on_devices);
         draw_filter(frame, d_filter, &self.compose.sidebar.device_filter, on_devices);
         draw_devices(self, frame, d_rows, &shown, on_devices);
-        draw_title(
-            frame,
-            a_title,
-            &agents_title(self.compose.picks.len(), on_agents),
-            on_agents,
-        );
+        draw_title(frame, a_title, &self.agents_title(on_agents), on_agents);
         draw_filter(frame, a_filter, &self.compose.sidebar.agent_filter, on_agents);
         draw_agent_cards(self, frame, cards, on_agents);
 
@@ -61,16 +56,6 @@ fn devices_title(focused: bool) -> String {
     } else {
         "devices".into()
     }
-}
-
-fn agents_title(picks: usize, focused: bool) -> String {
-    let keys = if focused {
-        " · space: pick · ctrl+.: new agent"
-    } else {
-        ""
-    };
-
-    format!("agents · {picks} picked{keys}")
 }
 
 /// The section's title band (the focused field's: accent).

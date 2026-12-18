@@ -2,6 +2,7 @@
 //! owner's changes for this task on top). Enter / click: the access panel.
 
 use super::{App, Field, Frame, KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind, Position, Rect, Style};
+use crate::domain::sandbox_access::Access;
 
 impl App {
     /// A key on the access row: enter / space the panel, ↑↓ the next field.
@@ -69,8 +70,8 @@ impl App {
         }
     }
 
-    /// The access row in ROW: the template and the count of paths, the template's help.
-    pub(super) fn draw_task_access(&mut self, frame: &mut Frame<'_>, row: Rect, chip: Style) {
+    /// The settings' defaults for the repo, read again after 2 s.
+    pub(super) fn read_access_defaults(&mut self) {
         let fresh = self
             .task_access
             .defaults
@@ -83,13 +84,22 @@ impl App {
 
             self.task_access.defaults = Some((std::time::Instant::now(), defaults));
         }
+    }
 
+    /// The access of the new thread: the defaults, the owner's changes for this task on top.
+    pub(super) fn applied_access(&self) -> Access {
         let defaults = self
             .task_access
             .defaults
             .as_ref()
             .map_or_default(|(_, defaults)| defaults.clone());
-        let applied = crate::domain::sandbox_access::effective(&defaults, &self.task_access.own);
+
+        crate::domain::sandbox_access::effective(&defaults, &self.task_access.own)
+    }
+
+    /// The access row in ROW: the template and the count of paths, the template's help.
+    pub(super) fn draw_task_access(&mut self, frame: &mut Frame<'_>, row: Rect, chip: Style) {
+        let applied = self.applied_access();
 
         let changed = if self.task_access.own.is_empty() {
             "the settings' default"

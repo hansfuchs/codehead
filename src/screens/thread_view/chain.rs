@@ -142,8 +142,6 @@ impl View {
     /// A click on the chain label: the sidebar's thread list with the chain only, unfolded (a
     /// hidden sidebar shows again).
     pub(super) fn open_chain(&mut self) {
-        use crate::features::thread_list::{Mode, ThreadList};
-
         let Some(root) = self.chain.root() else {
             return;
         };
@@ -154,12 +152,7 @@ impl View {
 
         crate::ui::sidebar::peek();
 
-        let id = self.id.clone();
-
-        self.sidebar
-            .list
-            .get_or_insert_with(|| ThreadList::new(Mode::Switch, Some(id), None, Vec::new()))
-            .show_chain(&root);
+        self.sidebar.list_of(&self.id).show_chain(&root);
         self.set_region(super::Region::Threads);
     }
 }

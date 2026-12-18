@@ -86,16 +86,17 @@ impl Host {
         self.setup_running = true;
         self.log(Some("setup"), Kind::Tool { id: "worktree".into(), name: "Bash".into(), input: json!({"command": format!("git worktree add {branch}"), "description": "the thread's worktree: the 1st turn waits for it"}) });
         let repo = PathBuf::from(&thread.dir);
+        let stashes = thread.stashes.clone();
 
         std::thread::spawn(move || {
-            let result = prepare_worktree(&repo, &branch);
+            let result = prepare_worktree(&repo, &branch, &stashes);
 
             let _ = tx.send(Input::Worktree(result));
         });
     }
     /// The worktree is there (or failed): in thread.json, then its setup script, else the waiting
     /// messages go out (a failed worktree: with a note, the agents are in the main checkout).
-    pub(crate) fn worktree_done(&mut self, created: Result<(PathBuf, u16), String>, tx: Sender<Input>) {
+    pub(crate) fn worktree_done(&mut self, created: Result<MadeWorktree, String>, tx: Sender<Input>) {
         let branch = self
             .thread()
             .ok()
@@ -103,29 +104,40 @@ impl Host {
             .unwrap_or_default();
 
         match created {
-            Ok((path, port)) => {
-                finish_worktree_setup(tx, &branch, &path, port, self);
+            Ok(made) => {
+                finish_worktree_setup(tx, &branch, &made, self);
             }
-            Err(error) => {
-                self.log(
-                    Some("setup"),
-                    Kind::ToolResult {
-                        id: "worktree".into(),
-                        ok: false,
-                        output: error.clone(),
-                    },
-                );
-                let dir = self.thread().map_or_default(|thread| thread.dir);
-                let _ = store::update(&self.id, |stored| stored.worktree_pending = None);
-
-                self.setup_running = false;
-                let note = format!(
-                    "[codehead: the worktree for branch `{branch}` failed ({error}): you are in the main checkout {dir}. Ask the owner before you edit files.]"
-                );
-
-                self.release_queue(Some(&note));
-            }
+            Err(error) => self.worktree_failed(&branch, &error),
         }
+    }
+
+    /// 0 worktree: the agents work in the main checkout. The stashed files stay in git (the owner
+    /// may have changes there) and in the record; the output says how to apply them.
+    fn worktree_failed(&mut self, branch: &str, error: &str) {
+        let thread = self.thread().unwrap_or_default();
+        let mut output = vec![error.to_string()];
+
+        output.extend(crate::domain::threads::restore_stashes(&thread.stashes, None).stay_lines);
+        self.log(
+            Some("setup"),
+            Kind::ToolResult {
+                id: "worktree".into(),
+                ok: false,
+                output: output.join("\n"),
+            },
+        );
+
+        let _ = store::update(&self.id, |stored| {
+            stored.worktree_pending = None;
+        });
+
+        self.setup_running = false;
+        let dir = thread.dir;
+        let note = format!(
+            "[codehead: the worktree for branch `{branch}` failed ({error}): you are in the main checkout {dir}. Ask the owner before you edit files.]"
+        );
+
+        self.release_queue(Some(&note));
     }
 
     /// The agents of the waiting messages: their sessions start now (a harness boots for seconds),
@@ -188,15 +200,29 @@ fn set_pending_setup(setup: bool, thread: &mut store::Thread) {
     }
 }
 
-fn finish_worktree_setup(tx: Sender<Input>, branch: &String, worktree: &Path, port: u16, host: &mut Host) {
+fn finish_worktree_setup(tx: Sender<Input>, branch: &String, made: &MadeWorktree, host: &mut Host) {
+    let worktree = made.path.as_path();
+    let mut output = vec![format!("{} on {branch}", worktree.display())];
+
+    output.extend(made.restored.back.iter().cloned());
     host.log(
         Some("setup"),
         Kind::ToolResult {
             id: "worktree".into(),
             ok: true,
-            output: format!("{} on {branch}", worktree.display()),
+            output: output.join("\n"),
         },
     );
+
+    if !made.restored.stay.is_empty() {
+        // an error shows in the chat, a tool's output only once the owner opens it
+        host.log(
+            None,
+            Kind::Error {
+                message: made.restored.stay_lines.join("\n"),
+            },
+        );
+    }
 
     // the container tier: its image is made (or built) before the 1st turn, script or not
     let setup = crate::infra::worktree_setup::script(worktree, "setup").is_some()
@@ -209,8 +235,9 @@ fn finish_worktree_setup(tx: Sender<Input>, branch: &String, worktree: &Path, po
         thread.base_commit = base_commit;
         thread.worktree = Some(path);
         thread.branch = Some(branch.clone());
-        thread.port = Some(port);
+        thread.port = Some(made.port);
         thread.worktree_pending = None;
+        thread.stashes.clone_from(&made.restored.stay);
 
         set_pending_setup(setup, thread);
     });
@@ -234,11 +261,28 @@ fn finish_worktree_setup(tx: Sender<Input>, branch: &String, worktree: &Path, po
     }
 }
 
-fn prepare_worktree(repo: &Path, branch: &str) -> Result<(PathBuf, u16), String> {
-    crate::domain::threads::add_worktree(repo, branch).map(|path| {
-        // the worktree stays on the branch; local files (.env …), a port block
-        pin_branch(&path, branch);
-        crate::infra::worktree_setup::copy_includes(repo, &path);
-        (path, crate::infra::worktree_setup::free_port(&store::all()))
+/// A worktree the host made for its thread.
+pub(crate) struct MadeWorktree {
+    path: PathBuf,
+    port: u16,
+    /// What an unarchive put back, and what stays in git.
+    restored: crate::domain::threads::Restored,
+}
+
+fn prepare_worktree(repo: &Path, branch: &str, stashes: &[store::Stash]) -> Result<MadeWorktree, String> {
+    let path = crate::domain::threads::add_worktree(repo, branch)?;
+
+    // the worktree stays on the branch
+    pin_branch(&path, branch);
+
+    // before the local files (.env …): a stash goes back only into a clean checkout
+    let restored = crate::domain::threads::restore_stashes(stashes, Some(&path));
+
+    crate::infra::worktree_setup::copy_includes(repo, &path);
+
+    Ok(MadeWorktree {
+        path,
+        port: crate::infra::worktree_setup::free_port(&store::all()),
+        restored,
     })
 }

@@ -113,6 +113,7 @@ so a branch switch by an agent shows within 3 s.
 - `esc esc`: back to the start screen. The thread keeps running.
 - `alt+t` (every screen): hides the threads sidebar, again: shows it with the keys. `enter` opens
   a thread, `esc` goes back where you were.
+- `alt+n` (every screen but the editor): the next thread that waits for you.
 - `alt+m` (every screen): the quick commands, `n` in them: a new thread.
 - `alt+1`: the editor of the code tab, `alt+1` again: the prompt. See [keys](/docs/reference/keys/#code-tab).
 - `>` **branch**: a copy of the thread, see [threads](/docs/concepts/threads/#branching).

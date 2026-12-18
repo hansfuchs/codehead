@@ -1,5 +1,5 @@
 use super::{
-    Act, Clear, Focus, Frame, Line, Mode, Modifier, Paragraph, Rect, RepoTab, Span, StatusTab, ThreadList, View, theme,
+    Act, Clear, Focus, Frame, Line, Modifier, Paragraph, Rect, RepoTab, Span, StatusTab, ThreadList, View, theme,
 };
 use crate::domain::naming::counted;
 
@@ -57,13 +57,8 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
 
     draw_filter_header(state, frame, row(0));
 
-    draw_tab_rows(state, frame, row);
-    let mut status = if state.has_repos() { 3 } else { 2 };
-
-    if state.has_spaces() {
-        state.draw_space_row(frame, row(status));
-        status += 1;
-    }
+    let lines = state.cards_at == super::CardsAt::Lines;
+    let status = if lines { 0 } else { draw_tabs(state, frame, row) };
 
     let mut list = Rect {
         y: area.y + status + 1,
@@ -88,14 +83,19 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
 
     state.list = list;
 
-    let count_width = if state.view.cards() {
-        state.draw_cards(frame, list, tick)
+    if lines {
+        state.draw_lines(frame, list, tick);
     } else {
-        0
-    };
+        let count_width = if state.view.cards() {
+            state.draw_cards(frame, list, tick)
+        } else {
+            0
+        };
 
-    // after the cards: the count of hidden cards sits at the row's right end, the tabs left of it
-    draw_status_row(state, frame, row(status), count_width);
+        // after the cards: the count of hidden cards sits at the row's right end, the tabs left
+        // of it
+        draw_status_row(state, frame, row(status), count_width);
+    }
 
     if let Some(line) = foot_line {
         frame.render_widget(Clear, foot);
@@ -175,13 +175,24 @@ fn draw_filter_header(state: &mut ThreadList, frame: &mut Frame, filter_row: Rec
         String::new()
     };
 
-    // switch: the list is the keys' (typing filters); manage: ctrl+f gives them to the filter
-    let (focused, hint) = match state.mode {
-        Mode::Switch => (state.keys == super::Keys::Held, ""),
-        Mode::Manage => (state.filtering, "ctrl+f: filter by name"),
-    };
+    let focused = state.keys == super::Keys::Held;
 
-    crate::ui::filter_row::draw_input(frame, filter_row, &mut state.filter, focused, hint, &count);
+    crate::ui::filter_row::draw_input(frame, filter_row, &mut state.filter, focused, "", &count);
+}
+
+/// The tab rows and the space row below the filter; returns the row of the status tabs.
+fn draw_tabs(state: &mut ThreadList, frame: &mut Frame, row: impl Fn(u16) -> Rect) -> u16 {
+    draw_tab_rows(state, frame, &row);
+
+    let status = if state.has_repos() { 3 } else { 2 };
+
+    if !state.has_spaces() {
+        return status;
+    }
+
+    state.draw_space_row(frame, row(status));
+
+    status + 1
 }
 
 fn draw_tab_rows(state: &mut ThreadList, frame: &mut Frame, row: impl Fn(u16) -> Rect) {

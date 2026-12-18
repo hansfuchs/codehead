@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use crate::infra::trackers::{self, Comment, Issue, Kind};
 
 /// An issue picked for a new thread, with all the task needs.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Pick {
     pub repo: PathBuf,
     pub kind: Kind,

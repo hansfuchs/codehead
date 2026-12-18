@@ -75,6 +75,7 @@ impl View {
             urls_state: UrlState::new(),
             checks_pane: super::checks_pane::ChecksPane::default(),
             sidebar: super::sidebar::Sidebar::default(),
+            threads_overlay: super::threads_overlay::ThreadsOverlay::default(),
         }
     }
 }

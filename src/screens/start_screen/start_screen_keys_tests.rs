@@ -78,6 +78,9 @@ fn a_click_on_no_brings_the_agent_form_back() {
 fn a_capital_letter_is_not_its_small_command() {
     let shift_d = KeyEvent::new(KeyCode::Char('D'), KeyModifiers::SHIFT);
 
-    assert_eq!(key_name(&shift_d), "D");
-    assert_eq!(key_name(&KeyEvent::new(KeyCode::Char('d'), KeyModifiers::NONE)), "d");
+    assert_eq!(crate::ui::keys::key_name(&shift_d), "D");
+    assert_eq!(
+        crate::ui::keys::key_name(&KeyEvent::new(KeyCode::Char('d'), KeyModifiers::NONE)),
+        "d"
+    );
 }

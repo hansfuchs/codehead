@@ -1,7 +1,7 @@
 //! The row `space` of the thread list (threads sidebar, the thread sidebar): above the
 //! status tabs, only with 1+ space. ←→ step the session's pick (`ui::space_filter`).
 
-use super::{Focus, Frame, KeyCode, KeyEvent, Mode, Out, Rect, ThreadList};
+use super::{Focus, Frame, KeyCode, KeyEvent, Out, Rect, ThreadList};
 use crate::ui::space_filter;
 
 impl ThreadList {
@@ -53,7 +53,7 @@ impl ThreadList {
                 self.cursor = 0;
                 self.offset = 0;
             }
-            KeyCode::Char(_) if self.mode == Mode::Switch && !ctrl => {
+            KeyCode::Char(_) if !ctrl => {
                 self.focus = Focus::List;
                 self.type_filter(key);
             }

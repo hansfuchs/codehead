@@ -9,7 +9,7 @@ use ratatui::crossterm::execute;
 use ratatui::crossterm::terminal;
 
 use crate::infra::terminal::{catch_signals, fail, read_ready, restore_on_panic};
-use crate::screens::start_screen::{App, Config, Outcome, Suspend, Target};
+use crate::screens::start_screen::{App, Config, NewThread, Outcome, Suspend, Target};
 
 use crate::engine;
 
@@ -171,7 +171,7 @@ fn create_start_screen(args: &Args, cfg: Config, back: Option<ReturnTarget>) -> 
     engine::trace("app new …");
     let mut app = App::new(cfg, &args.title);
 
-    app.first_run();
+    app.short_forms();
 
     // -b names a branch of the start dir's repo: the setting `repo` stays off then
     if args.branch.is_none()

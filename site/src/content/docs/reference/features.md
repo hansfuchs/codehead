@@ -17,6 +17,7 @@ focus, each with its letter.
 | `!` | shell mode: `enter` runs the command, the thread shows its output |
 | `ctrl+v` | paste a clipboard image |
 | `alt+t` | hides the threads sidebar, again: shows it with the keys |
+| `alt+n` | the next thread that waits for you |
 | `alt+m` | the quick commands, from every field |
 | `ctrl+enter` | send |
 

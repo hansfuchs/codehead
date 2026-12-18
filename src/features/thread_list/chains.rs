@@ -33,6 +33,16 @@ pub(crate) enum Came {
     Branch,
 }
 
+impl Place {
+    /// Columns left of a 1-row card.
+    pub(super) fn indent(self) -> u16 {
+        match self {
+            Place::Head { .. } => 0,
+            Place::Member { .. } => GUTTER,
+        }
+    }
+}
+
 impl Came {
     fn of(card: &Card) -> Came {
         match card.lineage.relation.as_deref() {

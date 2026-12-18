@@ -14,6 +14,11 @@ impl App {
         self.tab == Tab::Agents && !self.task_space.spaces.is_empty()
     }
 
+    /// The agents tab: the cards and their filter have the keys.
+    pub(super) fn agent_cards_keys(&self) -> bool {
+        !self.tabs_focus && !self.agent_list.space_focus && !self.settings_bar() && !self.sidebar_keys()
+    }
+
     /// The row's choices, counted over the agents the filter keeps.
     fn agent_space_choices(&self) -> Vec<space_filter::Choice> {
         let query = self.agent_list.afilter.as_deref().unwrap_or("").trim().to_lowercase();
@@ -38,19 +43,23 @@ impl App {
     }
 
     /// The keys on the row: ←→ the pick (the cursor on the 1st agent it keeps), ↑ the tabs,
-    /// ↓ / enter the cards.
+    /// ↓ / enter the cards. A letter: the filter's.
     pub(super) fn agent_space_key(&mut self, key: KeyEvent) {
         match key.code {
-            KeyCode::Up | KeyCode::Char('k') => {
+            KeyCode::Up => {
                 self.agent_list.space_focus = false;
                 self.tabs_focus = true;
             }
-            KeyCode::Down | KeyCode::Char('j') | KeyCode::Enter => self.agent_list.space_focus = false,
-            KeyCode::Left | KeyCode::Right | KeyCode::Char('h' | 'l') => {
+            KeyCode::Down | KeyCode::Enter => self.agent_list.space_focus = false,
+            KeyCode::Left | KeyCode::Right => {
                 space_filter::step(&self.agent_space_choices(), space_filter::direction(key.code));
                 self.agents_to_top();
             }
-            _ => {}
+            KeyCode::Esc => {}
+            _ => {
+                self.agent_list.space_focus = false;
+                self.agents_key(key);
+            }
         }
     }
 
@@ -61,7 +70,6 @@ impl App {
         }
 
         self.tabs_focus = false;
-        self.agent_list.afilter_editing = false;
         self.agent_list.space_focus = true;
         self.agents_to_top();
 

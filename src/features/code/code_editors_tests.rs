@@ -70,6 +70,7 @@ fn codehead_keeps_its_own_chords_of_the_editor() {
     );
     assert!(!host(KeyCode::Char('6'), KeyModifiers::ALT));
     assert!(!host(KeyCode::Char('t'), KeyModifiers::NONE));
+    assert!(!host(KeyCode::Char('n'), KeyModifiers::ALT), "the editor's own");
 
     for (code, modifiers) in [
         (KeyCode::F(3), KeyModifiers::NONE),

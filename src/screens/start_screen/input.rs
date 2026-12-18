@@ -178,10 +178,7 @@ impl App {
                         .as_ref()
                         .is_some_and(crate::features::settings::Settings::holds_esc))
                 || (self.tab == Tab::Flows && self.flows_tab.typing()));
-        let thread_controls = self.sidebar_keys()
-            && (self.thread_list.tlist.modal()
-                || !self.thread_list.tlist.query().is_empty()
-                || !self.thread_list.tlist.sel.is_empty());
+        let thread_controls = self.sidebar_keys() && self.thread_list.tlist.holds_esc();
 
         self.overlays.modal.is_none()
             && self.draft_selection.drafts_menu.is_none()
@@ -192,8 +189,6 @@ impl App {
             && self.repository.repo_pick.is_none()
             && !notes
             && !pr_open
-            && !self.note_list.filter_editing
-            && !self.agent_list.afilter_editing
             && !thread_controls
             && !self.sidebar_holds_esc()
             && !(self.compose.screen == Screen::Pick
@@ -214,9 +209,6 @@ impl App {
         self.flow_selection.flow_menu = None;
         self.flow_selection.flow_switch = None;
         self.repository.repo_pick = None;
-        self.note_list.filter_editing = false;
-        self.thread_list.tlist.filtering = false;
-        self.agent_list.afilter_editing = false;
         self.tabs_focus = false;
     }
 }
@@ -420,6 +412,12 @@ fn key_global_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
         return Some(());
     }
 
+    if crate::infra::config::next_key().matches(&key) {
+        app.overlays.menu = None;
+        app.open_next_thread();
+        return Some(());
+    }
+
     // quick modal: over everything, its keys first (1 esc closes it)
     if let Some(menu) = app.overlays.menu.as_mut() {
         app.overlays.last_esc = None;
@@ -443,7 +441,7 @@ fn key_global_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
         close_dropdowns(app);
     }
 
-    // the context menu (ctrl+.): its keys first; the thread list has its own (actions)
+    // the context menu (ctrl+.): its keys first; the thread list has its own
     if let Some(ctx) = app.overlays.ctx.as_mut() {
         app.overlays.last_esc = None;
         let out = ctx.key(key);

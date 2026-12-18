@@ -66,7 +66,7 @@ impl App {
             &self.compose.target,
             self.repository.wheres.get(self.repository.where_i),
         ) {
-            (Some(Target::Worktree { branch, .. }), _) => format!("worktree {branch}"),
+            (Some(Target::Worktree { branch, .. } | Target::Branch(branch)), _) => format!("worktree {branch}"),
             (Some(Target::Dir(_)), _) => "session dir".into(),
             (Some(_), _) | (None, None) => "here".into(),
             (None, Some(Where::Current)) if self.repository.here_branch.is_empty() => {
@@ -109,6 +109,8 @@ impl App {
             return self.toast(format!("{}: 0 git repo", tilde(&entry.path)), true);
         };
 
+        let auto = self.auto_picked();
+
         self.repository.repo_pick = None;
         self.compose.target = None;
         let start = self.repository.start_cwd.starts_with(&entry.path)
@@ -138,6 +140,10 @@ impl App {
         });
         self.flow_selection.flow_default = None;
         self.load_task_flows();
+
+        if auto {
+            self.pick_last_agents();
+        }
     }
 
     /// The setting `repo` (DIR): the where row starts on DIR's repo, as if picked. DIR in the
@@ -171,6 +177,26 @@ impl App {
             crate::screens::start_screen::repo_pick::Act::Close => self.repository.repo_pick = None,
             crate::screens::start_screen::repo_pick::Act::Pick(entry) => self.set_repo(entry),
         }
+    }
+
+    /// The branches and checkouts read again (max. 1 read per 5 s): another thread or a shell may
+    /// have changed them.
+    pub(super) fn request_wheres(&mut self) {
+        let cloned = self.repository.repo.as_ref().is_none_or(|repo| repo.url.is_none());
+        let Some(repo) = self.cfg.repo.clone().filter(|_| cloned) else {
+            return;
+        };
+
+        // the repo is gone: the last rows stay
+        if !repo.join(".git").exists() {
+            return;
+        }
+
+        let cwd = self.cfg.cwd.clone();
+
+        self.repository
+            .where_reads
+            .request(repo.clone(), move || where_choices(&repo, &cwd));
     }
 
     /// The where row's repo, when it needs a clone first: (url, path).

@@ -37,6 +37,7 @@ sidebar = "alt+t"                     # $CODEHEAD_SIDEBAR_KEY
 quick   = "alt+m"                     # $CODEHEAD_QUICK_KEY
 command = ">"                         # $CODEHEAD_COMMAND_KEY
 notifications = "ctrl+n"              # config file only
+next = "alt+n"                        # config file only
 
 [colors]
 scheme = "ember"                      # $CODEHEAD_SCHEME
@@ -95,6 +96,7 @@ output = 10.0
 | `[keys] quick` | `alt+m` | the quick commands, the same rules |
 | `[keys] command` | `>` | the char that opens the command dropdown in a prompt: 1 symbol |
 | `[keys] notifications` | `ctrl+n` | the notifications list (outside the code tab's editor), the same rules as `sidebar` |
+| `[keys] next` | `alt+n` | opens the next thread that waits for you (blocked, a step to review, unread); 0 wait: the thread before (outside the code tab's editor). The same rules as `sidebar`; a key that `sidebar`, `quick` or `notifications` has: the 1st free one of `alt+n`, `F8`, `F9`, `F12` |
 | `[colors] scheme` | `ember`; a terminal with a light background: `paper` | color preset: `ember` (dark brown, burnt orange accent), `lavender` (violet grays, pastel lavender accent), `coral` (cool grays, coral accent), `amber` (warm paper, amber accent) or `paper` (light background) |
 | `[colors] <name>` | the scheme's | `#RRGGBB` for 1 slot (base16 / catppuccin model): `base`, `surface0`-`surface2`, `overlay0`, `subtext0`, `text`, `accent`, `on_accent`, `red`, `peach`, `yellow`, `green`, `teal`, `sky`, `mauve`. Old names still work: `panel` → `surface0`, `hover` → `surface1`, `muted` → `subtext0`, `line` → `overlay0`, `ok` → `green`, `danger` → `red`, `warn` → `yellow` |
 | `[aliases]` | none | short names for directories, see [aliases](/docs/dx/notes/#path-aliases) |

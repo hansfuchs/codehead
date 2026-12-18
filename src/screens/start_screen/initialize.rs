@@ -2,7 +2,7 @@ use super::app_state::{
     AgentListState, App, ComposeState, DraftSelectionState, FlowSelectionState, ModelCatalogState, NoteListState,
     OverlaysState, PreviewState, RepositoryState, ThreadListState,
 };
-use super::{Config, PathBuf, Reads, Rect, Tab, drafts, where_choices};
+use super::{Config, PathBuf, Reads, Rect, Tab, drafts};
 
 impl App {
     pub(crate) fn new(cfg: Config, title: &str) -> App {
@@ -73,6 +73,7 @@ fn settings_path() -> PathBuf {
 fn finish_setup(app: &mut App, synced: &[String]) {
     app.rebuild();
     app.draft_selection.draft_saved = app.draft().content();
+    app.pick_last_agents();
     app.draft_selection.drafts = drafts::load(&app.cfg.drafts, &app.draft_selection.draft_id);
 
     if !synced.is_empty() {
@@ -91,11 +92,5 @@ fn finish_setup(app: &mut App, synced: &[String]) {
 
     app.reload_notes();
 
-    if let Some(repo) = app.cfg.repo.clone() {
-        let cwd = app.cfg.cwd.clone();
-
-        app.repository
-            .where_reads
-            .request(repo.clone(), move || where_choices(&repo, &cwd));
-    }
+    app.request_wheres();
 }

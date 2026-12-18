@@ -10,6 +10,7 @@ impl App {
         match act {
             Act::AddAlias => action_add_alias(self),
             Act::AgentFilter => action_agent_filter(self),
+            Act::Context => self.toggle_context(),
             Act::Thread(act) => action_thread(self, act),
             Act::ThreadFilter => action_thread_filter(self),
             Act::Filter => action_filter(self),
@@ -137,52 +138,26 @@ fn action_add_alias(app: &mut App) {
 fn action_agent_filter(app: &mut App) {
     app.switch_tab(Tab::Agents);
     app.tabs_focus = false;
-
-    if app.agent_list.afilter.is_none() {
-        app.agent_list.afilter = Some(String::new());
-    }
-
-    if app.agent_list.afilter_ta.text() != app.agent_list.afilter.as_deref().unwrap_or("") {
-        app.agent_list
-            .afilter_ta
-            .set_text(app.agent_list.afilter.as_deref().unwrap_or(""));
-    }
-
+    app.agent_list.space_focus = false;
     app.agent_list.afilter_ta.move_end();
-    app.agent_list.afilter_editing = true;
 }
 
 fn action_thread(app: &mut App, act: crate::features::thread_list::Act) {
     app.focus_threads_sidebar();
 
-    if let crate::features::thread_list::Out::Open(card) = app.thread_list.tlist.run(act) {
-        app.open_card(&card);
-    }
+    let out = app.thread_list.tlist.run(act);
+
+    app.threads_out(&out);
 }
 
 fn action_thread_filter(app: &mut App) {
     app.focus_threads_sidebar();
     app.thread_list.tlist.filter.move_end();
-    app.thread_list.tlist.filtering = true;
 }
 
 fn action_filter(app: &mut App) {
     app.open_notes();
-
-    if app.note_list.filter.is_none() {
-        app.note_list.filter = Some(String::new());
-        app.note_list.cursor = 0;
-        app.rebuild();
-    }
-
-    if app.note_list.filter_ta.text() != app.note_list.filter.as_deref().unwrap_or("") {
-        app.note_list
-            .filter_ta
-            .set_text(app.note_list.filter.as_deref().unwrap_or(""));
-    }
-
     app.note_list.filter_ta.move_end();
-    app.note_list.filter_editing = true;
 }
 
 fn action_delete_note(app: &mut App) {

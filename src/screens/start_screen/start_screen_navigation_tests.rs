@@ -128,7 +128,7 @@ fn alt_digits_switch_tabs_and_tab_walks_the_regions_verify_word(mut app: App, al
     // ↑↓ walk the fields: ↓ on the last stays, ↑ on the prompt's 1st row: the tabs
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Notes);
+    assert_eq!(app.compose.field, Field::Notes);
 
     for file in [
         Field::Agents,
@@ -140,7 +140,7 @@ fn alt_digits_switch_tabs_and_tab_walks_the_regions_verify_word(mut app: App, al
     ] {
         key(&mut app, KeyCode::Up, KeyModifiers::NONE);
 
-        assert!(app.compose.field == file);
+        assert_eq!(app.compose.field, file);
     }
 
     key(&mut app, KeyCode::Up, KeyModifiers::NONE);
@@ -217,7 +217,7 @@ fn title_is_optional_the_prompt_line_1_names_the_thread() {
     key(&mut app, KeyCode::Enter, KeyModifiers::CONTROL);
 
     match &app.outcome {
-        Some(Outcome::New { message, .. }) => assert_eq!(message.lines().next(), Some("Fix the deploy script")),
+        Some(Outcome::New(new)) => assert_eq!(new.message.lines().next(), Some("Fix the deploy script")),
         _ => panic!("0 start"),
     }
 
@@ -409,6 +409,7 @@ fn threads_sidebar_shows_cards_in_sections_and_archives_after_a_yes() {
         Some(thread.id.clone())
     );
 
+    key(&mut app, KeyCode::Char('.'), KeyModifiers::CONTROL);
     key(&mut app, KeyCode::Char('a'), KeyModifiers::NONE);
     let asked = dump(&mut app, 120, 40);
 
@@ -419,6 +420,7 @@ fn threads_sidebar_shows_cards_in_sections_and_archives_after_a_yes() {
     assert!(app.outcome.is_none() && app.thread_list.sidebar.keys);
     assert_eq!(crate::engine::store::load(&thread.id).unwrap().state, "open");
 
+    key(&mut app, KeyCode::Char('.'), KeyModifiers::CONTROL);
     key(&mut app, KeyCode::Char('a'), KeyModifiers::NONE);
     key(&mut app, KeyCode::Char('y'), KeyModifiers::NONE);
 
@@ -453,6 +455,7 @@ fn threads_sidebar_edits_a_thread() {
 
     assert!(app.outcome.is_none() && !app.thread_list.tlist.modal());
 
+    key(&mut app, KeyCode::Char('.'), KeyModifiers::CONTROL);
     key(&mut app, KeyCode::Char('e'), KeyModifiers::NONE);
 
     for _ in 0.."before".len() {

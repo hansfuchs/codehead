@@ -37,7 +37,10 @@ impl ThreadList {
             height: card_height(pos),
             ..list
         };
-        let mut rect = full;
+        let mut rect = Rect {
+            height: thread_card::card_h(!tags.is_empty()),
+            ..full
+        };
 
         if matches!(place, Place::Member { .. }) {
             rect.x += GUTTER;
@@ -70,6 +73,7 @@ impl ThreadList {
 
         super::chains::draw_place(&mut buf, rect, place, !tags.is_empty());
 
+        draw_heading(&mut buf, rect, context);
         copy_card_rows(&mut buf, frame.buffer_mut(), first_row..end_row, screen_y, false);
         context.rows.push((
             Rect {
@@ -79,6 +83,18 @@ impl ThreadList {
             },
             pos,
         ));
+    }
+
+    /// The least scroll that shows ROWS (the cursor's card) in a list of HEIGHT, 0 gap at the end
+    /// of the TOTAL rows.
+    fn keep_in_view(&mut self, rows: std::ops::Range<u16>, total: u16, height: u16) {
+        if rows.start < self.offset {
+            self.offset = rows.start;
+        } else if rows.end > self.offset + height {
+            self.offset = rows.end.saturating_sub(height);
+        }
+
+        self.offset = self.offset.min(total.saturating_sub(height));
     }
 
     /// What lies over the list: the actions dropdown at the cursor's card, the edit form in AREA.
@@ -93,6 +109,19 @@ impl ThreadList {
             panel.draw(frame, area);
         }
     }
+}
+
+/// The heading of the group that starts with this card, on the card's empty top row.
+fn draw_heading(buf: &mut Buffer, rect: Rect, context: &CardRow<'_, '_, '_, '_>) {
+    let Some(heading) = context.heading else { return };
+    let inset = if context.flush { 1 } else { 2 };
+
+    buf.set_line(
+        rect.x + inset,
+        0,
+        &Line::from(heading.spans()),
+        rect.width.saturating_sub(inset),
+    );
 }
 
 /// Rows ROWS of the off-screen CARD and the SCREEN rows from `SCREEN_Y` on: `INTO_CARD` the
@@ -146,11 +175,7 @@ fn draw_actions_list(
         let style = if highlighted { theme::pill() } else { Style::default() };
         let line = Line::from(vec![
             Span::styled(
-                if thread_list.mode == Mode::Manage {
-                    format!(" {:<6}", act.key())
-                } else {
-                    " ".into()
-                },
+                format!(" {:<6}", act.key()),
                 if highlighted {
                     style.add_modifier(Modifier::BOLD)
                 } else {
@@ -165,7 +190,7 @@ fn draw_actions_list(
     }
 }
 
-fn draw_cards_msg(frame: &mut Frame<'_>, list: Rect, thread_list: &mut ThreadList) {
+pub(super) fn draw_cards_msg(frame: &mut Frame<'_>, list: Rect, thread_list: &mut ThreadList) {
     let msg = if thread_list.card_reads.loading.is_some() && thread_list.cards.is_empty() {
         "reading threads…".to_string()
     } else if !thread_list.filter.text().trim().is_empty() {
@@ -242,6 +267,7 @@ struct CardRow<'cards, 'here, 'selected, 'rows> {
     selected: &'selected std::collections::HashSet<String>,
     rows: &'rows mut Vec<(Rect, usize)>,
     place: Place,
+    heading: Option<super::groups::Heading>,
 }
 
 impl CardRow<'_, '_, '_, '_> {
@@ -293,20 +319,22 @@ fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect,
         .iter()
         .map(|(i, place)| card_tags(&cards[*i], *place, &notes))
         .collect();
-    let card_height = |pos: usize| thread_card::card_h(!tags[pos].is_empty());
+
+    let headings = state.headings(&places);
+
+    // a group's last card: 1 empty row more, the heading of the next group stands free
+    let card_height = |pos: usize| {
+        let ends = headings.get(pos + 1).is_some_and(Option::is_some);
+
+        thread_card::card_h(!tags[pos].is_empty()) + u16::from(ends)
+    };
 
     let (ys, total) = card_tops(vis.len(), card_height);
     let top = ys[state.cursor];
     let bottom = top + card_height(state.cursor);
 
-    if top < state.offset {
-        state.offset = top;
-    } else if bottom > state.offset + list.height {
-        state.offset = bottom.saturating_sub(list.height);
-    }
-
-    state.offset = state.offset.min(total.saturating_sub(list.height));
-    let focused = state.focus == Focus::List && !state.filtering && state.keys == super::Keys::Held;
+    state.keep_in_view(top..bottom, total, list.height);
+    let focused = state.focus == Focus::List && state.keys == super::Keys::Held;
     let shows = |pos: usize| ys[pos] < state.offset + list.height && ys[pos] + card_height(pos) > state.offset;
 
     for pos in (0..vis.len()).filter(|&pos| shows(pos)) {
@@ -326,6 +354,7 @@ fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect,
                 selected: &state.sel,
                 rows: &mut state.hit_regions.rows,
                 place: places[pos].1,
+                heading: headings[pos],
             },
             &vis,
             card_height,

@@ -275,16 +275,6 @@ fn thread_filter_keys() {
         .tlist
         .set_view(crate::features::thread_list::View::Claude);
 
-    // f and /: 0 filter; ctrl+f: the only key to it
-    key(&mut app, KeyCode::Char('f'), KeyModifiers::NONE);
-    key(&mut app, KeyCode::Char('/'), KeyModifiers::NONE);
-
-    assert!(!app.thread_list.tlist.filtering);
-
-    key(&mut app, KeyCode::Char('f'), KeyModifiers::CONTROL);
-
-    assert!(app.thread_list.tlist.filtering);
-
     for character in "amp".chars() {
         key(&mut app, KeyCode::Char(character), KeyModifiers::NONE);
     }
@@ -292,14 +282,10 @@ fn thread_filter_keys() {
     assert_eq!(app.n_threads(), 1);
     assert_eq!(app.current_session().unwrap().title, "Ampcode ideas");
 
-    key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
-
-    assert!(!app.thread_list.tlist.filtering && app.thread_list.tlist.query() == "amp");
-
-    key(&mut app, KeyCode::Char('f'), KeyModifiers::CONTROL);
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 
-    assert!(!app.thread_list.tlist.filtering);
+    assert_eq!(app.n_threads(), 2, "esc clears the filter first");
+    assert!(app.thread_list.sidebar.keys);
 
     println!("--- thread filter\n{}", dump(&mut app, 110, 10));
 }

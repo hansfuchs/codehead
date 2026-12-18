@@ -1,21 +1,36 @@
 use super::*;
 
-#[test]
-fn save_load_remove() {
-    let dir = std::env::temp_dir().join(format!("codehead-drafts-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    let worktree = Draft {
+fn with_every_choice() -> Draft {
+    Draft {
         id: "a".into(),
         title: "fix the build".into(),
         prompt: "- step 1\n  - nested".into(),
         notes: vec!["x/y.md".into()],
         picks: vec!["amon".into()],
+        repo: "/code/acme".into(),
+        flows: vec![("amon".into(), "default".into(), 2)],
+        device: Some("off".into()),
+        space: Some("work".into()),
+        issue: Some(crate::domain::issues::Pick {
+            repo: "/code/acme".into(),
+            kind: crate::infra::trackers::Kind::Github,
+            issue: crate::infra::trackers::Issue::default(),
+            comments: Vec::new(),
+            task: "#12".into(),
+        }),
         place_choice: "NewWorktree".into(),
         checkout: true,
         files: vec![("[Image #1]".into(), "/tmp/i.png".into())],
         carry: vec![(Some("ab12".into()), "/t.jsonl".into(), "old thread".into())],
         ..Default::default()
-    };
+    }
+}
+
+#[test]
+fn save_load_remove() {
+    let dir = std::env::temp_dir().join(format!("codehead-drafts-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let worktree = with_every_choice();
 
     save(&dir, &worktree).unwrap();
     save(

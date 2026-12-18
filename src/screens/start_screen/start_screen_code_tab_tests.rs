@@ -268,16 +268,16 @@ fn the_settings_rail_holds_the_agents() {
 fn a_first_run_or_a_machine_without_an_editor_never_starts_on_code() {
     let mut app = test_app();
 
-    app.compose.simple = false;
+    app.compose.first_run = false;
     app.code_tab.resolve = |_, _| Some(line_editor());
 
     assert!(app.starts_on_code());
 
-    app.compose.simple = true;
+    app.compose.first_run = true;
 
     assert!(!app.starts_on_code());
 
-    app.compose.simple = false;
+    app.compose.first_run = false;
     app.code_tab.resolve = |_, _| None;
 
     assert!(!app.starts_on_code());

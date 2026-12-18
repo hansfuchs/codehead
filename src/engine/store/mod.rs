@@ -44,6 +44,10 @@ pub(crate) struct Thread {
     /// branch on it again (while git still has the commit).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub archived_tip: Option<String>,
+    /// The uncommitted files an archive stashed (`threads::archive`): the host puts them back
+    /// when it makes the worktree again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stashes: Vec<Stash>,
     /// The commit the worktree started from: its teardown and resume scripts come from there,
     /// never from a branch an agent can move.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -145,6 +149,17 @@ pub(crate) struct Checkout {
     pub dir: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
+}
+
+/// Uncommitted files an archive stashed: the stash's commit (its number moves), the branch and
+/// main checkout it came from. OWN: of the thread's own worktree (false: of an extra one).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Stash {
+    pub repo: String,
+    pub branch: String,
+    pub commit: String,
+    #[serde(default)]
+    pub own: bool,
 }
 
 fn open() -> String {
@@ -464,6 +479,7 @@ pub(crate) fn fork(id: &str) -> Result<Thread, String> {
         chain: Some(crate::domain::lineage::chain_of(&old)),
         // the owner let agents out for that thread only: a copy starts in the sandbox again
         unsandboxed: Vec::new(),
+        stashes: Vec::new(),
         ..old.clone()
     };
 

@@ -42,12 +42,21 @@ pub(crate) struct Draft {
     pub saved: u64,
     /// Repo (else dir) name the task was written in.
     pub place: String,
+    /// That repo's path; "": the repo on screen.
+    pub repo: String,
     pub title: String,
     pub prompt: String,
     /// Picked notes (relative to the notes root).
     pub notes: Vec<String>,
     /// Picked agents.
     pub picks: Vec<String>,
+    /// The flow per agent: name, flow slug ("": 0 flow), start step.
+    pub flows: Vec<(String, String, usize)>,
+    /// The owner's device (None: the settings' tier), the owner's space pick for `repo`.
+    pub device: Option<String>,
+    pub space: Option<String>,
+    /// The picked tracker issue.
+    pub issue: Option<crate::domain::issues::Pick>,
     /// The where row's choice (its debug text), checkout / stash boxes.
     pub place_choice: String,
     pub checkout: bool,
@@ -118,10 +127,15 @@ impl Draft {
     pub(crate) fn content(&self) -> String {
         json!({
             "place": self.place,
+            "repo": self.repo,
             "title": self.title,
             "prompt": self.prompt,
             "notes": self.notes,
             "picks": self.picks,
+            "flows": self.flows,
+            "device": self.device,
+            "space": self.space,
+            "issue": self.issue,
             "where": self.place_choice,
             "checkout": self.checkout,
             "stash": self.stash,
@@ -151,10 +165,15 @@ impl Draft {
             id: id.to_string(),
             saved: value["saved"].as_u64().unwrap_or(0),
             place: field("place"),
+            repo: field("repo"),
             title: field("title"),
             prompt: field("prompt"),
             notes: strings(&value["notes"]),
             picks: strings(&value["picks"]),
+            flows: serde_json::from_value(value["flows"].clone()).unwrap_or_default(),
+            device: value["device"].as_str().map(String::from),
+            space: value["space"].as_str().map(String::from),
+            issue: serde_json::from_value(value["issue"].clone()).unwrap_or_default(),
             place_choice: field("where"),
             checkout: value["checkout"].as_bool().unwrap_or(true),
             stash: value["stash"].as_bool().unwrap_or(false),

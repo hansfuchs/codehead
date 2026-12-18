@@ -47,15 +47,17 @@ Find a small bug in this repo and fix it. Add a test that fails without the fix.
 <a href="/shots/qs-task.webp"><img src="/shots/qs-task.webp" width="1280" height="800" loading="lazy" decoding="async" alt="The new tab: the task in the prompt, below it the repo, the space and the branch, then a card per agent with EVA picked"></a>
 </figure>
 
-`↓` leaves the prompt for the fields below it:
+Below the prompt: your agents, and what the start still needs. `ctrl+enter` goes to the next
+open line (`○`), and starts the thread once there is none.
 
-- **space**: asked once per repository. `←` `→` pick `personal`, `work` or a new one. A
-  [space](/docs/concepts/spaces/) keeps work and private repositories apart.
-- **agents**: `space` on a card picks the agent. With 1 agent, it is picked already.
+- **agents**: `space` on a card picks the agent, letters filter the cards. The next thread in this
+  repository has the same agents picked.
+- **space**: asked once per repository. `←` `→` pick `personal`, `work` or a new one, `space`
+  takes it. A [space](/docs/concepts/spaces/) keeps work and private repositories apart.
 
 ## 5. Pick where it runs
 
-`enter` on the **branch** row lists the places: the current branch (default), another branch, a
+**↓ more options** (or `↓` past the last line) shows every field. `enter` on the **branch** row lists the places: the current branch (default), another branch, a
 new branch, or a new branch with its own worktree.
 
 <figure class="shot crop">

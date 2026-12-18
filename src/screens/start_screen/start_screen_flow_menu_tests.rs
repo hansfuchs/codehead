@@ -182,10 +182,36 @@ fn the_context_menu_on_a_card_opens_its_flows_and_a_flow_its_steps_verify_cards(
         ((2, 0), true)
     );
 
-    // 0: 0 flow at once
+    typed_letters_filter_the_open_flow_menu(app, agent, first);
+}
+
+/// Typed: the matches only, enter takes the best; esc clears the filter, then closes.
+fn typed_letters_filter_the_open_flow_menu(mut app: App, agent: &str, first: &str) {
     app.key(KeyEvent::new(KeyCode::Char('.'), KeyModifiers::CONTROL));
     press(&mut app, KeyCode::Enter);
+
+    for letter in "0 fl".chars() {
+        press(&mut app, KeyCode::Char(letter));
+    }
+
+    let filtered = screen(&mut app);
+
+    assert!(
+        filtered.contains(&format!("flow of {agent} › 0 fl")) && !filtered.contains(&format!("◆ {first}  ")),
+        "{filtered}"
+    );
+
+    press(&mut app, KeyCode::Esc);
+
+    assert!(
+        app.flow_selection
+            .flow_menu
+            .as_ref()
+            .is_some_and(|menu| menu.query.is_empty() && menu.cursor == 2)
+    );
+
     press(&mut app, KeyCode::Char('0'));
+    press(&mut app, KeyCode::Enter);
 
     assert_eq!(app.flow_at(agent), (0, 0));
 }
@@ -208,15 +234,12 @@ fn the_repos_last_flow_is_the_leads_default_only() {
         app.agent_list.agents[1].name.clone(),
         app.agent_list.agents[0].name.clone(),
     ];
-    let (lead, other) = (
-        app.agent_list.agents[0].name.clone(),
-        app.agent_list.agents[1].name.clone(),
-    );
+    let (lead, other) = (app.compose.picks[0].clone(), app.compose.picks[1].clone());
 
     assert_eq!(
         app.task_lead().as_deref(),
         Some(lead.as_str()),
-        "the 1st pick in the cards' order"
+        "the 1st pick, in any order of the cards"
     );
     assert_eq!(app.flow_of(&lead).0, slug);
     assert_eq!(app.flow_of(&other).0, "");

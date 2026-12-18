@@ -179,7 +179,7 @@ fn screens() {
     app.switch_tab(Tab::Agents);
     app.tabs_focus = false;
     println!("--- agents\n{}", dump(&mut app, 120, 14));
-    key(&mut app, KeyCode::Char('n'), KeyModifiers::NONE);
+    app.run(Act::NewAgent);
     println!("--- new agent\n{}", dump(&mut app, 120, 42));
 
     for _ in 0..F_SPRITE {

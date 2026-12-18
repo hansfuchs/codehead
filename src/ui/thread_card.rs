@@ -1,4 +1,5 @@
 pub(crate) use crate::domain::thread_card::{Card, filter, load, mark_seen, mark_seen_now, unread};
+use crate::domain::thread_need::Need;
 use crate::ui::theme;
 use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
@@ -86,19 +87,63 @@ pub(crate) fn draw_card(
         );
     }
 
-    // the cursor's row: solid on the accent; the open thread's row: the same while the cursor
-    // is off the list, the accent's tint while the cursor is on another row
     let rows = ratatui::layout::Rect {
         y: area.y + 1,
         height: area.height - 1,
         ..area
     };
 
+    mark_cursor(buf, rows, look);
+}
+
+/// The cursor's ROWS: solid on the accent; the open thread's: the same while the cursor is off
+/// the list, the accent's tint while the cursor is on another row.
+fn mark_cursor(buf: &mut ratatui::buffer::Buffer, rows: ratatui::layout::Rect, look: Look<'_>) {
     match (look.here, look.cursor) {
         (_, Cursor::On) | (true, Cursor::Off) => theme::highlight(buf, rows, theme::pal().accent),
         (true, Cursor::Elsewhere) => theme::picked(buf, rows, None, false),
         _ => {}
     }
+}
+
+/// CARD in the 1 row AREA: title, status, the age right.
+pub(crate) fn draw_row(
+    buf: &mut ratatui::buffer::Buffer,
+    area: ratatui::layout::Rect,
+    card: &Card,
+    look: Look<'_>,
+    tick: usize,
+) {
+    let age = if look.age { ago(card.activity) } else { String::new() };
+    let age_width = age.chars().count() as u16;
+    let left = area.x + look.inset;
+    let room = area.width.saturating_sub(look.inset + age_width + 1);
+
+    let title_width = room * 2 / 5;
+    let status_x = left + title_width + 2;
+    let status_width = room.saturating_sub(title_width + 2);
+    let mark = look.mark.map(mark_span);
+    let name_width = usize::from(title_width).saturating_sub(mark.as_ref().map_or(0, Span::width));
+
+    let style = if card.unread || look.cursor == Cursor::On {
+        theme::bold()
+    } else {
+        theme::text()
+    };
+
+    let name = Span::styled(fit(&card.name(), name_width), style);
+    let title: Vec<Span> = mark.into_iter().chain([name]).collect();
+
+    buf.set_line(left, area.y, &Line::from(title), title_width);
+    buf.set_line(
+        status_x,
+        area.y,
+        &Line::from(card_status(card, tick, usize::from(status_width))),
+        status_width,
+    );
+    buf.set_string(area.right().saturating_sub(age_width), area.y, age, theme::muted());
+
+    mark_cursor(buf, area, look);
 }
 
 /// The lines of CARD in WIDTH columns: title, status, tags.
@@ -114,7 +159,8 @@ fn card_lines(card: &Card, look: Look<'_>, width: usize, tick: usize) -> Vec<Lin
         theme::text()
     };
 
-    let mut status = card_status(card, tick);
+    // the age keeps its columns right of a long reason
+    let mut status = card_status(card, tick, width.saturating_sub(10));
 
     append_leftover(card, &mut status);
     append_usage(card, &mut status);
@@ -198,9 +244,8 @@ pub(crate) enum Cursor {
     On,
 }
 
-fn card_status(card: &Card, tick: usize) -> Vec<Span<'static>> {
-    let open = card.land.as_ref().filter(|land| land.open());
-
+/// The state of CARD; what it waits for takes max. ROOM columns.
+fn card_status(card: &Card, tick: usize, room: usize) -> Vec<Span<'static>> {
     if card.archived() {
         archived_status(card)
     } else if let Some(ship) =
@@ -213,8 +258,8 @@ fn card_status(card: &Card, tick: usize) -> Vec<Span<'static>> {
             ),
             Span::styled(ship.summary(), theme::muted()),
         ]
-    } else if card.agents.blocked {
-        vec![Span::styled("? blocked", theme::fg(theme::pal().attention()))]
+    } else if card.need() == Some(Need::Blocked) {
+        waiting_status("? blocked", theme::pal().attention(), card, room)
     } else if card.agents.busy {
         let word = if card.agents.monitoring {
             "monitoring…"
@@ -229,9 +274,46 @@ fn card_status(card: &Card, tick: usize) -> Vec<Span<'static>> {
             ),
             Span::styled(word, theme::muted()),
         ]
-    } else if card.completion.review && !card.shipped() {
-        vec![Span::styled("▷ step to review", theme::fg(theme::pal().info()))]
-    } else if let Some(mark) = card.mark {
+    } else {
+        resting_status(card, room)
+    }
+}
+
+/// CARD with 0 agent at work: what waits for the owner, then where its work is.
+fn resting_status(card: &Card, room: usize) -> Vec<Span<'static>> {
+    match card.need() {
+        Some(Need::Review) => waiting_status("▷ step to review", theme::pal().info(), card, room),
+        Some(Need::Unread) => {
+            let who = card.reason.as_deref().unwrap_or("an agent");
+            let mut spans = vec![Span::styled(
+                format!("{who} answered · "),
+                theme::fg(theme::pal().info()),
+            )];
+
+            spans.extend(land_status(card));
+            spans
+        }
+        _ => land_status(card),
+    }
+}
+
+/// `LABEL · what it waits for`, the reason cut to ROOM.
+fn waiting_status(label: &'static str, color: ratatui::style::Color, card: &Card, room: usize) -> Vec<Span<'static>> {
+    let mut spans = vec![Span::styled(label, theme::fg(color))];
+    let left = room.saturating_sub(spans[0].width());
+
+    if let Some(reason) = card.reason.as_deref().filter(|_| left > 8) {
+        spans.push(Span::styled(fit(&format!(" · {reason}"), left), theme::muted()));
+    }
+
+    spans
+}
+
+/// Where the work of CARD is: the owner's mark, the git state, stale, idle.
+fn land_status(card: &Card) -> Vec<Span<'static>> {
+    let open = card.land.as_ref().filter(|land| land.open());
+
+    if let Some(mark) = card.mark {
         marked_status(mark)
     } else if let Some(land) = open {
         vec![Span::styled(

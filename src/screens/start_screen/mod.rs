@@ -250,28 +250,6 @@ pub(crate) fn draw_status(frame: &mut Frame, text: &str, tick: usize) {
     theme::backdrop(frame.buffer_mut());
 }
 
-/// The flow a new task of repo KEY starts with: the last one picked there.
-fn flow_defaults_path() -> PathBuf {
-    crate::engine::data_dir().join("flow-defaults.json")
-}
-
-fn flow_default_get(key: &str) -> Option<String> {
-    let value: serde_json::Value = serde_json::from_slice(&std::fs::read(flow_defaults_path()).ok()?).ok()?;
-
-    value[key].as_str().map(String::from)
-}
-
-fn flow_default_set(key: &str, slug: &str) {
-    let path = flow_defaults_path();
-    let mut value: serde_json::Value = std::fs::read(&path)
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_else(|| serde_json::json!({}));
-
-    value[key] = serde_json::Value::String(slug.to_string());
-    let _ = crate::engine::write_atomic(&path, value.to_string().as_bytes());
-}
-
 mod account_sign_in;
 mod actions;
 mod agent_form;
@@ -301,12 +279,17 @@ mod navigation;
 mod notes_draw;
 mod paste;
 mod refresh;
+mod repo_defaults;
 mod repository;
 mod selection;
 mod settings_flows;
+mod start_checks;
+mod start_keys;
+mod start_lines;
 mod state_initialization;
 mod tabs;
 mod task_access;
+mod task_agents;
 mod task_context;
 mod task_drafts;
 mod task_flows;
@@ -324,6 +307,14 @@ pub(crate) use app_state::App;
 #[cfg(test)]
 #[path = "start_screen_tests.rs"]
 mod start_screen_tests;
+
+#[cfg(test)]
+#[path = "start_screen_start_section_tests.rs"]
+mod start_section_tests;
+
+#[cfg(test)]
+#[path = "start_screen_draft_choices_tests.rs"]
+mod draft_choices_tests;
 
 #[cfg(test)]
 pub(crate) use agent_form_space::tests::agent_form_on_login;
@@ -357,7 +348,7 @@ use controls::{
     Act, Choices, Cmd, ConfirmAction, Field, FlowMenu, Job, Modal, Region, Regions, Screen, StartCtx, Tab, Where,
     WhereMenu,
 };
-pub(crate) use controls::{Config, Outcome, Suspend, Target};
+pub(crate) use controls::{Config, NewThread, Outcome, Suspend, Target};
 
 mod task_layout;
 mod task_start;
@@ -399,4 +390,3 @@ mod start_screen_mouse_tests;
 
 pub(crate) use crate::domain::matcher::fuzzy;
 pub(crate) use crate::infra::paths::tilde;
-pub(crate) use crate::ui::keys::key_name;

@@ -1,6 +1,4 @@
-use super::{
-    App, Duration, HashMap, HashSet, Job, Modal, Notes, PathBuf, Screen, Tab, agents, background, claude, threads,
-};
+use super::{App, Duration, HashMap, Job, Modal, Notes, PathBuf, Screen, Tab, agents, background, claude, threads};
 
 impl App {
     pub(super) fn rebuild(&mut self) {
@@ -127,6 +125,7 @@ impl App {
                 self.load_agents();
                 self.toast(message, false);
             }
+            Job::PutBack(result) => self.files_put_back(result),
         }
     }
 
@@ -205,6 +204,12 @@ fn poll_controls(app: &mut App, dirty: &mut bool) {
             .unwrap_or(0);
         *dirty = true;
     }
+
+    if app.compose.screen == Screen::Compose {
+        app.request_wheres();
+    }
+
+    *dirty |= app.poll_start_checks();
 
     // the new-thread view opens: the plan windows start now, the task can take its time
     if app.compose.screen == Screen::Pick && app.tab == Tab::Merge {
@@ -367,13 +372,7 @@ fn poll_agent_jobs(app: &mut App, dirty: &mut bool) {
                     .min(app.agent_list.agents.len().saturating_sub(1))
             });
 
-        let names: HashSet<String> = app.agent_list.agents.iter().map(|agent| agent.name.clone()).collect();
-
-        app.compose.picks.retain(|pick| names.contains(pick));
-
-        if first && app.compose.picks.is_empty() {
-            app.compose.picks = super::state_initialization::first_picks(&[], &app.agent_list.agents);
-        }
+        app.keep_picks(first);
     }
 }
 

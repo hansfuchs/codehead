@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn task_reuses_agent_groups_with_selection_and_scroll() {
+fn task_shows_every_agent_as_cards_or_names() {
     let mut app = test_app();
     let ag = |name: &str, harness: &str| Agent {
         name: name.into(),
@@ -22,7 +22,7 @@ fn task_reuses_agent_groups_with_selection_and_scroll() {
 
     // An agents-tab filter must not hide task choices.
     app.agent_list.afilter = Some("paimon".into());
-    let mut terminal = Terminal::new(TestBackend::new(118, 48)).unwrap();
+    let mut terminal = Terminal::new(TestBackend::new(118, 64)).unwrap();
 
     terminal.draw(|frame| app.draw(frame)).unwrap();
 
@@ -30,7 +30,7 @@ fn task_reuses_agent_groups_with_selection_and_scroll() {
         app.compose.pick_places.iter().map(|place| place.0).collect::<Vec<_>>(),
         [4, 2, 3, 1, 0]
     );
-    assert_eq!(app.compose.pick_places, app.agent_grid(116).places);
+    assert_eq!(app.compose.pick_places, app.grid_of(&app.avisible(), 116).places);
 
     let claude: Vec<_> = app
         .compose
@@ -56,24 +56,17 @@ fn task_reuses_agent_groups_with_selection_and_scroll() {
 
     assert_eq!(app.agent_list.agents[app.compose.pick_cursor].name, "paimon");
 
-    task_reuses_agent_groups_with_selection_and_scroll_verify_narrow(app, terminal);
+    task_shows_every_agent_as_names(app, terminal);
 }
 
-fn task_reuses_agent_groups_with_selection_and_scroll_verify_narrow(mut app: App, mut terminal: Terminal<TestBackend>) {
+fn task_shows_every_agent_as_names(mut app: App, mut terminal: Terminal<TestBackend>) {
     key(&mut app, KeyCode::Char(' '), KeyModifiers::NONE);
 
     assert_eq!(app.compose.picks, ["zagan", "lilith", "paimon"]);
 
     terminal.draw(|frame| app.draw(frame)).unwrap();
 
-    assert!(app.compose.pick_offset > 0);
-    assert!(
-        app.preview
-            .regions
-            .menu_rows
-            .iter()
-            .any(|(_, i)| *i == app.compose.pick_cursor)
-    );
+    assert_eq!(app.preview.regions.menu_rows.len(), 5, "every card shows");
 
     // Mouse selection uses the displayed card's agent, not its sorted slot.
     let (row, _) = *app.preview.regions.menu_rows.iter().find(|(_, i)| *i == 2).unwrap();
@@ -90,27 +83,26 @@ fn task_reuses_agent_groups_with_selection_and_scroll_verify_narrow(mut app: App
     app.compose.pick_cursor = 0;
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Notes);
+    assert_eq!(app.compose.field, Field::Notes);
 
     key(&mut app, KeyCode::Up, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Agents);
+    assert_eq!(app.compose.field, Field::Agents);
 
-    // A narrow terminal creates vertical card rows and retains the cursor.
+    // 0 room for all cards: every agent as a name with its pick order, the cursor kept
     let mut narrow = Terminal::new(TestBackend::new(50, 30)).unwrap();
 
     narrow.draw(|frame| app.draw(frame)).unwrap();
 
-    assert!(app.compose.pick_places.iter().all(|place| place.1 == 0));
-    assert!(
-        app.preview
-            .regions
-            .menu_rows
-            .iter()
-            .any(|(_, i)| *i == app.compose.pick_cursor)
-    );
+    let (first, _) = app.preview.regions.menu_rows[0];
+    let names: String = (0..50)
+        .map(|x| narrow.backend().buffer()[(x, first.y)].symbol())
+        .collect();
 
-    key(&mut app, KeyCode::Up, KeyModifiers::NONE);
+    assert_eq!(names.trim(), "zagan 1   amon 4   bael   lilith 2   paimon 3");
+    assert_eq!(app.agent_list.agents[app.compose.pick_cursor].name, "paimon");
+
+    key(&mut app, KeyCode::Left, KeyModifiers::NONE);
 
     assert_eq!(app.agent_list.agents[app.compose.pick_cursor].name, "lilith");
 
@@ -119,9 +111,10 @@ fn task_reuses_agent_groups_with_selection_and_scroll_verify_narrow(mut app: App
 
     assert!(
         matches!(app.compose.field, Field::Opts | Field::Access),
-        "↑ on the top row of cards: the field above"
+        "↑ on the top row: the field above"
     );
 
+    app.compose.field = Field::Agents;
     app.agent_list.agents.clear();
     narrow.draw(|frame| app.draw(frame)).unwrap();
 
@@ -264,15 +257,10 @@ fn agents_tab_groups_cards_by_harness_filters_and_moves_in_the_grid_verify_name(
 
     assert!(claude.iter().all(|&x| x == 0), "{claude:?}");
 
-    // the filter: f, type, enter; esc clears it
-    key(&mut app, KeyCode::Char('f'), KeyModifiers::CONTROL);
+    // the filter: text, also pasted; esc clears it
+    key(&mut app, KeyCode::Char('l'), KeyModifiers::NONE);
+    app.paste("il");
 
-    assert!(app.agent_list.afilter_editing);
-
-    app.paste("lil");
-    key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
-
-    assert!(!app.agent_list.afilter_editing);
     assert_eq!(app.avisible().iter().map(|(_, group)| group.len()).sum::<usize>(), 1);
     assert_eq!(name(&app), "lilith");
 

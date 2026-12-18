@@ -4,20 +4,42 @@ use super::{
 };
 use std::fmt::Write as _;
 
+/// On the last row of the fields on screen: the rest of the form is below.
+fn draw_more(frame: &mut Frame, start: Rect) {
+    let more = Line::styled("↓ more: tab ", theme::muted()).right_aligned();
+    let last = Rect {
+        y: start.bottom() - 1,
+        height: 1,
+        ..start
+    };
+
+    frame.render_widget(more, last);
+}
+
 impl App {
     pub(super) fn draw_compose(&mut self, frame: &mut Frame, area: Rect) {
         let label = |text: &str, focused: bool| field_label(text, focused);
 
         self.sync_task_space();
+        self.read_access_defaults();
+        self.open_filled_form();
 
         if self.draw_space_form(frame, area) {
             return;
         }
 
-        let area = self.compose.sidebar.split(area);
+        let area = self
+            .compose
+            .sidebar
+            .split(area, self.threads_columns(frame.area().width));
 
         if !self.compose.sidebar.shown() && self.compose.field == Field::Devices {
             self.compose.field = Field::Agents;
+        }
+
+        // without the sidebar the filter has 0 row of its own: it goes with the keys
+        if !self.compose.sidebar.shown() && (self.tabs_focus || self.compose.field != Field::Agents) {
+            self.compose.sidebar.agent_filter.clear();
         }
 
         self.draw_task_sidebar(frame);
@@ -47,21 +69,13 @@ impl App {
 
         draw_task_repository(self, frame, label, &layout);
 
-        draw_task_agents(self, frame, label, layout.l_agents, layout.r_agents);
+        self.draw_task_agents(frame, layout.l_agents, layout.r_agents);
         draw_task_notes(self, frame, label, layout.n_notes, layout.l_notes, layout.notes);
         draw_task_prompt(self, frame, label, layout.l_prompt, layout.i_prompt);
         self.draw_task_start(frame, layout.start);
 
         if layout.below > 0 {
-            let more = Line::styled("↓ more: tab ", theme::muted()).right_aligned();
-
-            frame.render_widget(
-                more,
-                Rect {
-                    height: 1,
-                    ..layout.start
-                },
-            );
+            draw_more(frame, layout.start);
         }
 
         // the fields on the section bg, below their label bands (as in the thread view)
@@ -126,7 +140,7 @@ impl App {
 }
 
 /// A section's label: 1 band on the panel bg (the focused field's: accent), as in the thread view.
-fn field_label(text: &str, focused: bool) -> Paragraph<'static> {
+pub(super) fn field_label(text: &str, focused: bool) -> Paragraph<'static> {
     Paragraph::new(Line::styled(
         format!(" {text}"),
         if focused { theme::accent_bold() } else { theme::muted() },
@@ -336,6 +350,10 @@ fn draw_task_repository(
 
     let field = app.compose.field;
 
+    if app.compose.simple {
+        return app.preview.regions.clear_places();
+    }
+
     frame.render_widget(
         label(
             "works in",
@@ -350,16 +368,7 @@ fn draw_task_repository(
         draw_chip_row(chip, frame, row_area, name, on, &value, text)
     };
 
-    let (repo_name, repo_text) = match &app.repository.repo {
-        Some(repo) if app.clone_first().is_some() => {
-            (repo.name.clone(), format!("{} · 0 clone yet", tilde(&repo.path)))
-        }
-        Some(repo) => (repo.name.clone(), tilde(&repo.path)),
-        None => (
-            "0 git repo".into(),
-            format!("works in {} · enter: pick a repo", tilde(crate::infra::config::home())),
-        ),
-    };
+    let (repo_name, repo_text) = repo_name_and_text(app);
 
     app.preview.regions.repo_chip = row(
         frame,
@@ -386,6 +395,19 @@ fn draw_task_repository(
 
     // opts: ◼ checkout, ◻ stash below it, in the column of the sub-labels
     draw_task_options(app, frame, opts);
+}
+
+fn repo_name_and_text(app: &App) -> (String, String) {
+    match &app.repository.repo {
+        Some(repo) if app.clone_first().is_some() => {
+            (repo.name.clone(), format!("{} · 0 clone yet", tilde(&repo.path)))
+        }
+        Some(repo) => (repo.name.clone(), tilde(&repo.path)),
+        None => (
+            "0 git repo".into(),
+            format!("works in {} · enter: pick a repo", tilde(crate::infra::config::home())),
+        ),
+    }
 }
 
 fn draw_task_branch(
@@ -467,36 +489,6 @@ fn draw_task_option_boxes(app: &mut App, frame: &mut Frame<'_>, opts: Rect) {
     }
 }
 
-fn draw_task_agents(
-    app: &mut App,
-    frame: &mut Frame<'_>,
-    label: impl Fn(&str, bool) -> Paragraph<'static>,
-    l_agents: Rect,
-    r_agents: Rect,
-) {
-    // a wide screen: the agents in the sidebar
-    if app.compose.sidebar.shown() {
-        app.preview.regions.task_agents = Rect::default();
-        return;
-    }
-
-    let focused = app.compose.field == Field::Agents;
-
-    let mut agents_label = match app.compose.picks.len() {
-        0 => "agents · 0 picked".to_string(),
-        1 => "agents · 1 picked".to_string(),
-        count => format!("agents · {count} picked: 1st starts the thread, the others join"),
-    };
-
-    if focused {
-        agents_label.push_str(" · ctrl+.: new agent");
-    }
-
-    frame.render_widget(label(&agents_label, focused), l_agents);
-    app.preview.regions.task_agents = r_agents;
-    app.draw_agent_grid(frame, r_agents, true);
-}
-
 fn draw_task_notes(
     app: &mut App,
     frame: &mut Frame<'_>,
@@ -521,7 +513,7 @@ fn draw_task_notes(
     if !app.compose.carry.is_empty() {
         let _ = write!(
             notes_label,
-            " · {} context (threads sidebar: c)",
+            " · {} context (threads: ctrl+. c)",
             app.compose.carry.len()
         );
     }
@@ -559,7 +551,7 @@ fn draw_task_prompt(
     i_prompt: Rect,
 ) {
     let text = if app.compose.simple {
-        "what should the agent do?"
+        "what should the agents do?"
     } else {
         "prompt"
     };

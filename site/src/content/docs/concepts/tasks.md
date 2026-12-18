@@ -9,6 +9,21 @@ agent as its first message. The prompt comes first; the title is optional: 0 tit
 prompt's 1st line names the thread (and its branch). Type, then `ctrl+enter`. `↑` `↓`
 move between the fields; `F1`-`F4` (`alt+1`-`alt+4`) switch tabs.
 
+The form is short at first: the prompt, the agents and the section **start**. The agents of the
+last start in this repo are picked already. **↓ more options** shows the rest: title, repo, space,
+branch, options, issue, access, devices, notes.
+
+## Before the start
+
+Everything that stops a start is a line of the section **start**, with its ways out. `ctrl+enter`
+goes to the next open line; with 0 open lines it starts the thread.
+
+- `○` waits for you: the space, the agents, a missing login, a branch git refuses to switch to.
+- A sandbox that is off while you have 2 or more spaces: `enter` on the line allows it, for these
+  agents and this thread only. Nothing remembers it.
+- `✓` is done, `!` is good to know: another thread works in the same checkout, a stash to put back.
+- `✕`: a start that failed. The form is back with your prompt, your agents and the reason.
+
 ## Prompt
 
 - `@` lists agent names. `>` lists commands: files, notes, threads, artifacts and skills.
@@ -24,7 +39,7 @@ move between the fields; `F1`-`F4` (`alt+1`-`alt+4`) switch tabs.
 
 The threads sidebar (`alt+t` on the start screen) has a **claude** view: your recent Claude Code
 sessions. `enter` on one opens the new tab in its directory, with its last response as context;
-`c` adds only the context. On a thread's row, `c` adds that thread's last response. To name a
+`ctrl+.` → `c` adds only the context. On a thread's row, `ctrl+.` → `c` adds that thread's last response. To name a
 thread in the prompt: `>mention` → **threads**. The agents read it by its id.
 
 ## Where the work runs

@@ -79,9 +79,15 @@ pub(super) struct ComposeState {
     pub(super) shortcuts: crate::ui::shortcuts::Pick,
     /// A wide screen: the devices + agents left of the form.
     pub(super) sidebar: super::task_sidebar::TaskSidebar,
-    /// First run (0 threads on disk): the prompt, works in, the agents, start. ↓ past the last
-    /// field or a click on "more options": the full form.
+    /// The short form: the prompt, the agents, start. ↓ past the last field or a click on "more
+    /// options": the full form.
     pub(super) simple: bool,
+    /// Each new task starts with the short form (off in the tests of the full form).
+    pub(super) short: bool,
+    /// 0 threads on disk: codehead opens on the form.
+    pub(super) first_run: bool,
+    /// The section `start`: its cursor, its checks, the last failed start.
+    pub(super) start: super::start_keys::StartSection,
 }
 
 pub(super) struct NoteListState {
@@ -91,8 +97,8 @@ pub(super) struct NoteListState {
     pub(super) rows: Vec<Row>,
     pub(super) cursor: usize,
     pub(super) offset: usize,
+    /// The notes that match it; None: the folder tree.
     pub(super) filter: Option<String>,
-    pub(super) filter_editing: bool,
     /// Input of the notes filter (undo / redo, cursor); FILTER holds its text.
     pub(super) filter_ta: TextArea,
     pub(super) note_reads: Reads<(), Notes>,
@@ -105,9 +111,8 @@ pub(super) struct AgentListState {
     pub(super) acursor: usize,
     /// Agents tab: first virtual row of the card grid in view.
     pub(super) aoffset: usize,
-    /// Agents tab filter (fuzzy: name, harness, model). Some = row shows text.
+    /// Agents tab filter (fuzzy: name, harness, model).
     pub(super) afilter: Option<String>,
-    pub(super) afilter_editing: bool,
     pub(super) afilter_ta: TextArea,
     /// Agents tab: the keys on the row `space` (←→: the pick).
     pub(super) space_focus: bool,

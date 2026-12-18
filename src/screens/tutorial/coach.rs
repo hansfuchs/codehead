@@ -121,7 +121,10 @@ impl Coach {
             ),
             (Task::Menu2, _) => ("open the quick modal again".into(), "alt+m"),
             (Task::New, _) => ("start a new thread".into(), "n"),
-            (Task::Flow, _) => ("pick the flow \"chore\" on an agent card".into(), "f on a card · enter"),
+            (Task::Flow, _) => (
+                "pick the flow \"chore\" on an agent card".into(),
+                "a card: ctrl+. f · enter",
+            ),
             (Task::Start, _) => ("start the thread".into(), "ctrl+enter"),
             (Task::FlowRun, _) => ("watch the flow bar: 3 steps".into(), "wait"),
             (Task::Local, _) => (

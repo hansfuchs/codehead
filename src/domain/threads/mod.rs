@@ -458,6 +458,9 @@ use extra_worktrees::drop_extra_worktrees;
 mod thread_move;
 pub(crate) use thread_move::{move_target, move_thread};
 
+mod thread_stashes;
+pub(crate) use thread_stashes::{Restored, restore as restore_stashes};
+
 mod thread_archive;
 pub(crate) use thread_archive::*;
 

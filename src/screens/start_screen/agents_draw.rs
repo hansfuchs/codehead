@@ -47,8 +47,8 @@ impl App {
         out
     }
 
-    /// Shared by the agents tab and task selection.
-    pub(super) fn agent_grid(&self, width: u16) -> crate::ui::cards::Grid {
+    /// The cards of GROUPS in WIDTH, as wide as the widest agent needs: the agents tab, the form.
+    pub(super) fn grid_of(&self, groups: &[(String, Vec<usize>)], width: u16) -> crate::ui::cards::Grid {
         let text_w = crate::ui::cards::text_width(
             self.agent_list
                 .agents
@@ -58,12 +58,7 @@ impl App {
                 .iter(),
         );
 
-        let mut grid = crate::ui::cards::tight_grid(
-            &self.avisible(),
-            crate::ui::cards::card_width(text_w, true),
-            CARD_H,
-            width,
-        );
+        let mut grid = crate::ui::cards::tight_grid(groups, crate::ui::cards::card_width(text_w, true), CARD_H, width);
 
         for (_, heading) in &mut grid.heads {
             heading.insert(0, ' ');
@@ -78,7 +73,7 @@ impl App {
     }
 
     pub(super) fn draw_agent_grid(&mut self, frame: &mut Frame, area: Rect, task: bool) {
-        let grid = self.agent_grid(area.width);
+        let grid = self.grid_of(&self.avisible(), area.width);
 
         let mut cursor = if task {
             self.compose.pick_cursor
@@ -118,7 +113,7 @@ impl App {
             && if task {
                 self.compose.field == Field::Agents
             } else {
-                !self.agent_list.afilter_editing
+                self.agent_cards_keys()
             };
 
         let cards = crate::ui::cards::draw_grid(frame, area, &grid, CARD_H, offset, |frame, rect, i| {

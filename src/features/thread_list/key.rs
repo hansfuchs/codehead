@@ -1,4 +1,4 @@
-use super::{Act, Focus, Form, FormOut, KeyCode, KeyEvent, KeyModifiers, Mode, Out, ThreadList};
+use super::{Act, Focus, Form, FormOut, KeyCode, KeyEvent, KeyModifiers, Out, ThreadList};
 
 impl Act {
     pub(super) fn key(self) -> &'static str {
@@ -10,6 +10,7 @@ impl Act {
             Act::MarkShipped => "s",
             Act::Unmark => "x",
             Act::Edit => "e",
+            Act::Context => "c",
             Act::Delete => "d",
         }
     }
@@ -50,7 +51,7 @@ fn status_tabs_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> O
         KeyCode::Left | KeyCode::Right => {
             thread_list.step_stat(if key.code == KeyCode::Right { 1 } else { -1 });
         }
-        KeyCode::Char(_) if thread_list.mode == Mode::Switch && !ctrl => {
+        KeyCode::Char(_) if !ctrl => {
             thread_list.focus = Focus::List;
             thread_list.type_filter(key);
         }
@@ -69,7 +70,7 @@ fn view_tabs_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> Out
         KeyCode::Left | KeyCode::Right => {
             thread_list.step_view(if key.code == KeyCode::Right { 1 } else { -1 });
         }
-        KeyCode::Char(_) if thread_list.mode == Mode::Switch && !ctrl => {
+        KeyCode::Char(_) if !ctrl => {
             thread_list.focus = Focus::List;
             thread_list.type_filter(key);
         }
@@ -85,7 +86,7 @@ fn repo_tabs_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> Out
         KeyCode::Down => thread_list.focus = Focus::Views,
         KeyCode::Enter => thread_list.focus = Focus::List,
         KeyCode::Left | KeyCode::Right => thread_list.step_repo(if key.code == KeyCode::Right { 1 } else { -1 }),
-        KeyCode::Char(_) if thread_list.mode == Mode::Switch && !ctrl => {
+        KeyCode::Char(_) if !ctrl => {
             thread_list.focus = Focus::List;
             thread_list.type_filter(key);
         }
@@ -150,21 +151,10 @@ fn key_thread_list(state: &mut ThreadList, key: KeyEvent) -> Out {
         return Out::None;
     }
 
-    // ctrl+f: the filter takes the keys, again: gives them back (any mode, any focus)
+    // from any focus; letters reach the filter without it too
     if crate::ui::textarea::is_filter_key(&key) {
-        state.filtering = !state.filtering;
         state.focus = Focus::List;
-        return Out::None;
-    }
-
-    if state.filtering {
-        match key.code {
-            KeyCode::Esc | KeyCode::Enter => state.filtering = false,
-            KeyCode::Up => state.cursor = state.cursor.saturating_sub(1),
-            KeyCode::Down => state.cursor = (state.cursor + 1).min(state.count().saturating_sub(1)),
-            _ => state.type_filter(key),
-        }
-
+        state.filter.move_end();
         return Out::None;
     }
 

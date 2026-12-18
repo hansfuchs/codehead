@@ -1,12 +1,12 @@
-//! The thread list of the thread sidebar (a quick switch, type to filter) and
-//! the start screen's (manage: preview, multi-select, letter keys). 1 look: thread cards, the repo
+//! The thread list of the thread sidebar (a quick switch) and the start
+//! screen's (manage: preview, 1 more click to open). Letters filter in both. 1 look: thread cards, the repo
 //! tabs, the view tabs (active · archived; the start screen also: worktrees
 //! without thread, claude sessions: their rows are the host's), the status tabs (open · stale ·
 //! shipped · all: a fixed row above the list, out of its scroll), a name filter.
 //!
 //! Actions on the card under the cursor (the start screen: or the selection): open, archive /
 //! unarchive, mark open / mark shipped / unmark (the owner's status where the derived one is
-//! wrong), edit, delete. ctrl+.: their dropdown (both tabs); the start screen also: a u o s x e d.
+//! wrong), edit, delete. ctrl+.: their dropdown, where a letter runs its action.
 //! Archive and delete ask first (1 row). Edit: a form (title, repo, linked repos, agents). The
 //! jobs run off the UI thread; their result shows on the list's last row.
 
@@ -89,6 +89,8 @@ pub(crate) enum Act {
     MarkShipped,
     Unmark,
     Edit,
+    /// Manage: its last response in / out of the new task's context: the host's.
+    Context,
     Delete,
 }
 
@@ -101,6 +103,7 @@ impl Act {
             Act::MarkOpen => "mark open: stays open, 0 auto-archive",
             Act::MarkShipped => "mark shipped: until its agents work again",
             Act::Unmark => "unmark: status from git and the agents again",
+            Act::Context => "context: its last response in / out",
             Act::Edit => "edit: title, repo, linked repos, agents",
             Act::Delete => "delete: thread + worktree",
         }
@@ -117,6 +120,8 @@ pub(crate) enum Out {
     /// ↑ above the repo tabs: the host's tab bar.
     Up,
     Open(Box<Card>),
+    /// `Act::Context` on the card under the cursor.
+    Context,
     /// The thread in view got archived / deleted: the host goes to the start screen.
     Home,
 }
@@ -254,12 +259,10 @@ pub(crate) struct ThreadList {
     /// The repo of the start screen (its tab first; None: `all` first).
     home_repo: Option<PathBuf>,
     pub filter: TextArea,
-    /// Manage: the filter takes the keys (ctrl+f; enter / esc: back to the list).
-    pub filtering: bool,
     pub cursor: usize,
     /// 1st virtual row in view.
     offset: u16,
-    /// Manage: the picked threads (space).
+    /// The picked threads (space).
     pub sel: HashSet<String>,
     /// Chains (root ids) shown with all their threads (→).
     unfolded: HashSet<String>,
@@ -302,14 +305,7 @@ impl ThreadList {
             cards
         };
 
-        let mut filter = TextArea::new(
-            true,
-            if mode == Mode::Switch {
-                "type to filter"
-            } else {
-                "ctrl+f: filter by name"
-            },
-        );
+        let mut filter = TextArea::new(true, "type to filter");
 
         filter.style = Some(theme::text());
 
@@ -325,7 +321,6 @@ impl ThreadList {
             here,
             home_repo,
             filter,
-            filtering: false,
             cursor: 0,
             offset: 0,
             sel: HashSet::new(),
@@ -372,9 +367,31 @@ impl ThreadList {
         self.form.is_some()
     }
 
-    /// The list takes esc / enter itself (a form, a question, the dropdown, the filter in edit).
+    /// The list takes esc / enter itself (a form, a question, the dropdown).
     pub(crate) fn modal(&self) -> bool {
-        self.form.is_some() || self.job_state.pending.is_some() || self.job_state.actions.is_some() || self.filtering
+        self.form.is_some() || self.job_state.pending.is_some() || self.job_state.actions.is_some()
+    }
+
+    /// TEXT into the open form's title, else the filter (true). A question, the dropdown: 0 text.
+    pub(crate) fn paste(&mut self, text: &str) -> bool {
+        if let Some(form) = self.form.as_mut().filter(|form| form.row == 0) {
+            form.title.insert(text);
+            return false;
+        }
+
+        if self.modal() {
+            return false;
+        }
+
+        self.filter.insert(text);
+        self.cursor = 0;
+
+        true
+    }
+
+    /// esc has work here (a typed filter, picks): the keys stay.
+    pub(crate) fn holds_esc(&self) -> bool {
+        self.modal() || !self.sel.is_empty() || !self.filter.text().is_empty()
     }
 
     fn done(&mut self, text: String, err: bool) {
@@ -416,6 +433,12 @@ mod tabs;
 mod chains;
 
 mod selection;
+
+mod groups;
+
+mod lines;
+mod waiting;
+pub(crate) use waiting::{NONE_WAITS, visited};
 
 mod space_row;
 
@@ -459,6 +482,8 @@ pub(crate) enum CardsAt {
     /// In the column of the filter labels, 0 empty row above the 1st card (the chat view's
     /// sidebar): the card rows reach 1 column left of the list.
     Flush,
+    /// 1 row per card, 0 tab rows (the box over a small window).
+    Lines,
 }
 
 #[derive(Default)]
@@ -485,6 +510,11 @@ struct HitRegions {
 }
 
 fn set_cards_thread_list(state: &mut ThreadList, mut cards: Vec<Card>) {
+    // the thread on screen is read as it comes, its seen mark follows later
+    if let Some(card) = cards.iter_mut().find(|card| Some(&card.id) == state.here.as_ref()) {
+        card.unread = false;
+    }
+
     if !state.job_state.moved.is_empty() {
         apply_moved(&mut cards, state);
     }

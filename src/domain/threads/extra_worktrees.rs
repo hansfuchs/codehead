@@ -72,11 +72,11 @@ pub(super) fn drop_extra_worktrees(thread: &store::Thread, done: &mut Vec<String
             continue;
         }
 
-        drop_nested_worktrees(&extra.path, done);
+        drop_nested_worktrees(&thread.id, &extra.path, done);
 
         let main = repo_of(&extra.path);
 
-        match drop_extra(&extra.path) {
+        match drop_extra(&thread.id, &extra.path) {
             Ok(branch) => done.push(drop_message(main.as_deref(), name, &branch)),
             Err(why) => done.push(format!("worktree {name} kept: {why}")),
         }
@@ -98,17 +98,17 @@ pub(super) fn nested_worktrees(dir: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Drop the worktrees inside DIR (`nested_worktrees`): uncommitted files → git stash, the branch
-/// goes (`delete_branch`). A detached one: out all the same (the archive asked first:
+/// Drop the worktrees inside DIR (`nested_worktrees`) of thread ID: uncommitted files → git
+/// stash, the branch goes (`delete_branch`). A detached one: out all the same (the archive asked first:
 /// `archive_risks`).
-pub(super) fn drop_nested_worktrees(dir: &Path, done: &mut Vec<String>) {
+pub(super) fn drop_nested_worktrees(id: &str, dir: &Path, done: &mut Vec<String>) {
     for path in nested_worktrees(dir) {
         let name = path
             .file_name()
             .map_or_default(|name| name.to_string_lossy().into_owned());
         let main = repo_of(&path);
 
-        let line = match drop_extra(&path) {
+        let line = match drop_extra(id, &path) {
             Ok(branch) => drop_message(main.as_deref(), &name, &branch),
             Err(_) => drop_detached(main.as_deref(), &path, &name),
         };
@@ -129,24 +129,17 @@ fn drop_detached(main: Option<&Path>, path: &Path, name: &str) -> String {
     }
 }
 
-/// Drop the linked worktree PATH: uncommitted files → git stash first. Ok: its branch.
-fn drop_extra(path: &Path) -> Result<String, String> {
+/// Drop the linked worktree PATH: uncommitted files → git stash first (in the record of thread
+/// ID). Ok: its branch.
+fn drop_extra(id: &str, path: &Path) -> Result<String, String> {
     let branch = current_branch(path);
     if branch.is_empty() || branch == "(detached)" {
         return Err("detached HEAD".into());
     }
 
-    if crate::domain::landed::dirty_count(path) > 0 {
-        let msg = format!("codehead: {branch} before archive");
-        let (ok, _, err) = git(path, &["stash", "push", "--include-untracked", "-m", &msg]);
-        if !ok {
-            return Err(format!("stash failed: {}", err.trim()));
-        }
-    }
-
     let main = repo_of(path).ok_or_else(|| "0 git repo".to_string())?;
 
-    drop_worktree(&main, path)?;
+    super::thread_stashes::drop_stashed(id, &main, path, &branch, false)?;
 
     Ok(branch)
 }

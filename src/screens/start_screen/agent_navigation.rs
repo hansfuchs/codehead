@@ -1,18 +1,18 @@
 use super::{App, Field, Pasted, Screen, agents, tilde};
 
 impl App {
-    /// Notes filter input → FILTER (list rebuilt, cursor to the top).
+    /// Notes filter input → FILTER (list rebuilt, cursor to the top; 0 text: the folder tree).
     pub(super) fn sync_filter(&mut self) {
         let query = self.note_list.filter_ta.text();
 
-        if self.note_list.filter.as_deref() != Some(query.as_str()) {
-            self.note_list.filter = Some(query);
+        if self.note_list.filter.as_deref().unwrap_or_default() != query {
+            self.note_list.filter = (!query.is_empty()).then_some(query);
             self.note_list.cursor = 0;
             self.rebuild();
         }
     }
 
-    /// Threads filter input → TFILTER (cursor to the top).
+    /// Agents filter input → AFILTER (cursor to the top).
     pub(super) fn sync_afilter(&mut self) {
         let query = self.agent_list.afilter_ta.text();
 
@@ -21,23 +21,25 @@ impl App {
         }
     }
 
-    /// Agents by harness (groups and agents A→Z). The agents tab: its filter and the space row's
-    /// pick; the new thread: the agents the thread's space reaches.
+    /// Agents by harness (groups and agents A→Z) that match the filter. The agents tab: also the
+    /// space row's pick; the new thread: the agents the thread's space reaches.
     pub(super) fn avisible(&self) -> Vec<(String, Vec<usize>)> {
-        let compose = self.compose.screen == Screen::Compose;
-        let query = if compose {
-            ""
+        self.agents_matching(if self.compose.screen == Screen::Compose {
+            &self.compose.sidebar.agent_filter
         } else {
             self.agent_list.afilter.as_deref().unwrap_or("")
-        }
-        .trim()
-        .to_lowercase();
+        })
+    }
+
+    /// [`App::avisible`] with QUERY as the filter.
+    pub(super) fn agents_matching(&self, query: &str) -> Vec<(String, Vec<usize>)> {
+        let compose = self.compose.screen == Screen::Compose;
         let space = self.thread_space();
         let pick = crate::ui::space_filter::pick_in(&self.task_space.spaces, true);
 
         crate::ui::cards::groups(&self.agent_list.agents, |agent| {
             reaches(compose, agent.space.as_deref(), space.as_deref(), pick.as_deref())
-                && crate::ui::cards::matches(agent, &query)
+                && crate::ui::cards::matches(agent, query)
         })
     }
 

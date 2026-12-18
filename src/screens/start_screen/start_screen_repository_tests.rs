@@ -178,7 +178,7 @@ fn repo_field_picks_a_repo_in_2_panes_and_a_missing_one_gets_cloned_first() {
     for field in [Field::Repo, Field::Where] {
         key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
-        assert!(app.compose.field == field);
+        assert_eq!(app.compose.field, field);
     }
 
     // r on the branch row: 0 repo switch (the hotkey is gone)
@@ -366,15 +366,15 @@ fn outside_of_a_git_repo_the_repo_row_stays_in_the_field_order() {
     app.compose.field = Field::Title;
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Repo);
+    assert_eq!(app.compose.field, Field::Repo);
 
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Access);
+    assert_eq!(app.compose.field, Field::Access);
 
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Agents);
+    assert_eq!(app.compose.field, Field::Agents);
 
     // a short dir: the hint after it stays on the row, however long this run's $TMPDIR
     app.cfg.cwd = "/work".into();

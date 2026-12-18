@@ -28,6 +28,21 @@ fn repo_and_is_tokens_narrow_the_cards() {
     assert_eq!(filter(&cards, "repo:site fix"), vec![2]);
 }
 
+/// `is:review` and `is:done`: the agents' last report.
+#[test]
+fn is_review_and_is_done_narrow_the_cards() {
+    let mut review = card("review", "/x/payd", false);
+    let mut done = card("done", "/x/payd", false);
+
+    review.completion.review = true;
+    done.completion.done = true;
+
+    let cards = [card("idle", "/x/payd", false), review, done];
+
+    assert_eq!(filter(&cards, "is:review"), vec![1]);
+    assert_eq!(filter(&cards, "is:done"), vec![2]);
+}
+
 /// The owner's mark wins over the landed state and the agents' reports: shipped by hand, open by
 /// hand, never stale.
 #[test]

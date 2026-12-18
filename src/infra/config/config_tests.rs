@@ -406,6 +406,29 @@ fn the_host_keys_have_their_older_key_outside_an_editor() {
     assert!(!sidebar_key().matches(&ctrl('p')), "the editor's");
 }
 
+#[test]
+fn the_next_thread_key_is_alt_n() {
+    assert_eq!(next_key().label, "alt+n");
+    assert_eq!(
+        parse("[keys]\nnext = \"F8\"\n").unwrap().next_key.as_deref(),
+        Some("F8")
+    );
+}
+
+/// The next thread's key yields to the sidebar's, the quick modal's and the notifications' key.
+#[test]
+fn the_next_thread_key_never_takes_another_one() {
+    let label = |set: &str, taken: [&str; 3]| {
+        free_next_key(Bind::parse(set), |bind| taken.contains(&bind.label.as_str())).label
+    };
+
+    assert_eq!(label("", ["alt+t", "alt+m", "ctrl+n"]), "alt+n");
+    assert_eq!(label("F7", ["alt+t", "alt+m", "ctrl+n"]), "F7");
+    assert_eq!(label("F7", ["F7", "alt+m", "ctrl+n"]), "alt+n");
+    assert_eq!(label("", ["alt+t", "alt+n", "ctrl+n"]), "F8");
+    assert_eq!(label("alt+n", ["alt+n", "F8", "F9"]), "F12");
+}
+
 /// A key on the other's default swaps the 2, never back to ctrl+p (the editor's); an older key
 /// counts only while its setting is unset.
 #[test]

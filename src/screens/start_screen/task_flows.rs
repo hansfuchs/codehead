@@ -1,5 +1,8 @@
 use super::flow_preview::{FlowMenuDraw, FlowPreview};
-use super::{App, FlowMenu, Frame, KeyCode, KeyEvent, Position, Rect, UnicodeWidthStr, dropdown, flow_default_get};
+use super::{
+    App, FlowMenu, Frame, KeyCode, KeyEvent, KeyModifiers, Position, Rect, UnicodeWidthStr, dropdown, fuzzy,
+    repo_defaults::flow_default_get, where_menu::delete_from_query,
+};
 
 impl App {
     /// The repo (else the dir) the flow default belongs to.
@@ -36,13 +39,25 @@ impl App {
         self.flow_selection.flow_menu = None;
     }
 
-    /// The new thread's lead: the 1st picked agent in the cards' order.
-    pub(super) fn task_lead(&self) -> Option<String> {
-        self.agent_list
-            .agents
+    /// The new thread's agents in the order of the picks (the 1st leads), the ones its space reaches.
+    pub(super) fn task_agents(&self) -> Vec<&crate::domain::agents::Agent> {
+        let space = self.thread_space();
+
+        self.compose
+            .picks
             .iter()
-            .find(|agent| self.compose.picks.contains(&agent.name))
-            .map(|agent| agent.name.clone())
+            .filter_map(|pick| self.agent_list.agents.iter().find(|agent| agent.name == *pick))
+            .filter(|agent| crate::domain::spaces::meet(agent.space.as_deref(), space.as_deref()))
+            .collect()
+    }
+
+    pub(super) fn drop_picks_out_of_reach(&mut self) {
+        self.compose.picks = self.task_agents().iter().map(|agent| agent.name.clone()).collect();
+    }
+
+    /// The new thread's lead: the 1st pick.
+    pub(super) fn task_lead(&self) -> Option<String> {
+        self.task_agents().first().map(|agent| agent.name.clone())
     }
 
     /// AGENT's flow for the new thread: (slug, start step); "" = 0 flow. The lead with 0 pick: the
@@ -110,6 +125,7 @@ impl App {
             agent,
             cursor,
             offset: 0,
+            query: String::new(),
             sub: None,
         });
     }
@@ -142,45 +158,73 @@ impl App {
         self.flow_selection.agent_flows.insert(agent, (slug, start));
     }
 
+    /// The flow dropdown's rows: 0 (0 flow), then the flows; with QUERY its matches, the best first.
+    fn flow_rows(&self, query: &str) -> Vec<usize> {
+        let flows = &self.flow_selection.flow_lib.flows;
+        let names = std::iter::once("0 flow").chain(flows.iter().map(|flow| flow.name.as_str()));
+        let mut rows: Vec<(i64, usize)> = names
+            .enumerate()
+            .filter_map(|(i, name)| fuzzy(query, name).map(|score| (score, i)))
+            .collect();
+
+        rows.sort_by_key(|&(score, _)| std::cmp::Reverse(score));
+
+        rows.into_iter().map(|(_, i)| i).collect()
+    }
+
     /// Keys of the open flow dropdown: ↑↓ move, enter / → the flow's steps (0 flow: picked),
-    /// a letter: the next flow with it, esc / ← close. In the steps: ↑↓, enter picks, esc / ← back.
+    /// text filters, esc clears the filter, then closes (← closes). In the steps: ↑↓, enter
+    /// picks, esc / ← back.
     pub(super) fn flow_menu_key(&mut self, key: KeyEvent) {
         let Some(menu) = self.flow_selection.flow_menu.as_ref() else {
             return;
         };
 
-        let (cur, sub) = (menu.cursor, menu.sub);
-        let agent = menu.agent.clone();
-        let (fi, fs) = self.flow_at(&agent);
-        let count = self.flow_selection.flow_lib.flows.len() + 1;
+        let cur = menu.cursor;
 
-        if flow_step_key(self, key, cur, sub) {
+        if let Some((step, _)) = menu.sub {
+            flow_step_key_steps(self, key, cur, step);
             return;
         }
 
-        let set = |app: &mut App, cursor: usize| {
-            set_flow_cursor(app, cursor);
-        };
+        let query = menu.query.clone();
+        let rows = self.flow_rows(&query);
+        let row = rows.iter().position(|&i| i == cur);
+        let keys = crate::ui::list_nav::Keys::All;
 
-        if let Some(next) =
-            crate::ui::list_nav::key(&key, cur, count, dropdown::MAX_ROWS, crate::ui::list_nav::Keys::All)
-        {
-            set(self, next);
+        if let Some(next) = crate::ui::list_nav::key(&key, row.unwrap_or(0), rows.len(), dropdown::MAX_ROWS, keys) {
+            set_flow_cursor(self, rows[next]);
             return;
         }
+
+        let typed = (key.modifiers - KeyModifiers::SHIFT).is_empty();
+        let mut edited = None;
 
         match key.code {
-            KeyCode::Esc | KeyCode::Left | KeyCode::Char('h') => self.flow_selection.flow_menu = None,
-            KeyCode::Char('k') => set(self, (cur + count - 1) % count),
-            KeyCode::Char('j') => set(self, (cur + 1) % count),
-            KeyCode::Enter | KeyCode::Right | KeyCode::Char(' ' | 'l') => {
-                flow_menu_enter(self, cur, fi, fs);
-            }
-            KeyCode::Char('0') => self.pick_flow(0, 0),
-            KeyCode::Char(letter) if letter.is_alphanumeric() => {
-                flow_menu_jump(self, cur, set, letter);
-            }
+            KeyCode::Esc if !query.is_empty() => edited = Some(String::new()),
+            KeyCode::Esc | KeyCode::Left => self.flow_selection.flow_menu = None,
+            KeyCode::Enter | KeyCode::Right if row.is_some() => flow_menu_enter(self, cur),
+            KeyCode::Char(' ') if query.is_empty() => flow_menu_enter(self, cur),
+            KeyCode::Backspace | KeyCode::Char('u' | 'w' | 'h') if delete_from_query(key, &query, &mut edited) => {}
+            KeyCode::Char(character) if typed => edited = Some(format!("{query}{character}")),
             _ => {}
+        }
+
+        if let Some(query) = edited {
+            self.filter_flow_menu(query);
+        }
+    }
+
+    /// A new filter: the cursor on the best match; 0 filter: on the agent's flow.
+    fn filter_flow_menu(&mut self, query: String) {
+        let best = self.flow_rows(&query).first().copied();
+        let agent = self.flow_selection.flow_menu.as_ref().map(|menu| menu.agent.clone());
+        let current = agent.map_or(0, |agent| self.flow_at(&agent).0);
+
+        if let Some(menu) = self.flow_selection.flow_menu.as_mut() {
+            menu.cursor = best.filter(|_| !query.is_empty()).unwrap_or(current);
+            menu.offset = 0;
+            menu.query = query;
         }
     }
 
@@ -213,72 +257,79 @@ impl App {
             return self.pick_flow(0, 0);
         }
 
-        let agent = self
-            .flow_selection
-            .flow_menu
-            .as_ref()
-            .map_or_default(|menu| menu.agent.clone());
-        let (fi, fs) = self.flow_at(&agent);
-        let start = if i == fi { fs } else { 0 };
+        set_flow_cursor(self, i);
+        flow_menu_enter(self, i);
+    }
 
-        self.flow_selection.flow_menu = Some(FlowMenu {
-            agent,
-            cursor: i,
-            offset: self.flow_selection.flow_menu.as_ref().map_or(0, |menu| menu.offset),
-            sub: Some((start, 0)),
-        });
+    /// The dropdown's rows of FLOWS (0: 0 flow), the agent's flow FI marked.
+    fn flow_menu_items(&self, flows: &[usize], fi: usize) -> Vec<dropdown::Row> {
+        flows
+            .iter()
+            .map(|&i| {
+                let (text, detail) = match i.checked_sub(1).map(|at| &self.flow_selection.flow_lib.flows[at]) {
+                    Some(flow) => (
+                        format!("◆ {}", flow.name),
+                        format!("{} ›", crate::domain::naming::counted(self.flow_steps(i).len(), "step")),
+                    ),
+                    None => ("0 flow".into(), "free-form".into()),
+                };
+
+                dropdown::Row {
+                    text,
+                    detail,
+                    now: fi == i,
+                    marks: Vec::new(),
+                }
+            })
+            .collect()
     }
 
     /// The open flow dropdown at its agent's card, the steps dropdown of the flow under the cursor
     /// beside it.
     pub(super) fn draw_flow_menu(&mut self, frame: &mut Frame, bounds: Rect) {
-        let Some((agent, cur, off, sub)) = self
-            .flow_selection
-            .flow_menu
-            .as_ref()
-            .map(|menu| (menu.agent.clone(), menu.cursor, menu.offset, menu.sub))
+        let Some(FlowMenu {
+            agent,
+            cursor: cur,
+            offset: off,
+            query,
+            sub,
+        }) = self.flow_selection.flow_menu.clone()
         else {
             return;
         };
 
         let (fi, fs) = self.flow_at(&agent);
-        let items = flow_menu_items(self, fi);
+        let flows = self.flow_rows(&query);
+        let items = self.flow_menu_items(&flows, fi);
 
         let count = items.len();
-        let width = items
-            .iter()
-            .map(|row| row.text.width() + row.detail.width() + 8)
-            .max()
-            .unwrap_or(0)
-            .clamp(30, 60) as u16;
+        let width = flow_menu_width(&items);
         let anchor = flow_menu_anchor(self, &agent);
         let Some(area) = dropdown::place(anchor, width, count, bounds, false) else {
             return;
         };
 
-        let note = if sub.is_some() {
-            "← back".to_string()
-        } else {
-            "→ start step".to_string()
-        };
+        let all = self.flow_selection.flow_lib.flows.len() + 1;
+        let (label, note) = flow_menu_label(&agent, &query, &format!("{count} of {all}"));
+        let note = if sub.is_some() { "← back" } else { &note };
 
         // the parent: gray while the steps have the keys
         let (off, drawn) = dropdown::list_in(
             frame,
             area,
             dropdown::List {
-                label: &format!("flow of {agent}"),
-                note: &note,
+                label: &label,
+                note,
                 rows: &items,
-                cursor: cur,
+                cursor: flows.iter().position(|&i| i == cur).unwrap_or(0),
                 offset: off,
-                empty: "0 flows",
+                empty: "0 matches",
             },
             sub.is_none(),
         );
 
         self.preview.regions.flow_menu = area;
-        self.preview.regions.flow_rows.clone_from(&drawn);
+        self.preview.regions.flow_rows = drawn.iter().map(|&(rect, row)| (rect, flows[row])).collect();
 
         if let Some(menu) = self.flow_selection.flow_menu.as_mut() {
             menu.offset = off;
@@ -287,6 +338,10 @@ impl App {
         // the flow under the cursor: its rail beside the list at once (the flows tab's look);
         // enter / →: the rail takes the keys (the start step)
         self.preview.regions.flow_steps.clear();
+
+        if flows.is_empty() {
+            return;
+        }
 
         draw_flow_steps(
             self,
@@ -304,23 +359,28 @@ impl App {
     }
 }
 
+/// The menu's label and, on its right, the note.
+fn flow_menu_label(agent: &str, query: &str, matches: &str) -> (String, String) {
+    if query.is_empty() {
+        (format!("flow of {agent}"), "type: filter · → start step".to_string())
+    } else {
+        (format!("flow of {agent} › {query}"), matches.to_string())
+    }
+}
+
+fn flow_menu_width(items: &[dropdown::Row]) -> u16 {
+    items
+        .iter()
+        .map(|row| row.text.width() + row.detail.width() + 8)
+        .max()
+        .unwrap_or(0)
+        .clamp(30, 60) as u16
+}
+
 fn set_flow_cursor(app: &mut App, cursor: usize) {
     if let Some(menu) = app.flow_selection.flow_menu.as_mut() {
         menu.cursor = cursor;
     }
-}
-
-fn open_flow_steps(cur: usize, fi: usize, fs: usize, menu: &mut FlowMenu) {
-    menu.sub = Some((if cur == fi { fs } else { 0 }, 0));
-}
-
-fn flow_step_key(app: &mut App, key: KeyEvent, cur: usize, sub: Option<(usize, usize)>) -> bool {
-    if let Some((step, _)) = sub {
-        flow_step_key_steps(app, key, cur, step);
-        return true;
-    }
-
-    false
 }
 
 fn flow_step_key_steps(app: &mut App, key: KeyEvent, cur: usize, step: usize) {
@@ -339,38 +399,14 @@ fn flow_step_key_steps(app: &mut App, key: KeyEvent, cur: usize, step: usize) {
     }
 
     match key.code {
-        KeyCode::Esc | KeyCode::Left | KeyCode::Char('h') => {
+        KeyCode::Esc | KeyCode::Left => {
             if let Some(menu) = app.flow_selection.flow_menu.as_mut() {
                 menu.sub = None;
             }
         }
-        KeyCode::Char('k') => set(app, (step + steps - 1) % steps),
-        KeyCode::Char('j') => set(app, (step + 1) % steps),
         KeyCode::Enter | KeyCode::Char(' ') => app.pick_flow(cur, step),
         _ => {}
     }
-}
-
-fn flow_menu_items(app: &mut App, fi: usize) -> Vec<dropdown::Row> {
-    let mut items = vec![dropdown::Row {
-        text: "0 flow".into(),
-        detail: "free-form".into(),
-        now: fi == 0,
-        marks: Vec::new(),
-    }];
-
-    for (i, flow) in app.flow_selection.flow_lib.flows.iter().enumerate() {
-        let count = crate::engine::flows::resolve(flow, &app.flow_selection.flow_lib).len();
-
-        items.push(dropdown::Row {
-            text: format!("◆ {}", flow.name),
-            detail: format!("{} ›", crate::domain::naming::counted(count, "step")),
-            now: fi == i + 1,
-            marks: Vec::new(),
-        });
-    }
-
-    items
 }
 
 /// The row the flow dropdown of AGENT opens under: its card in the agents grid; a card in the
@@ -428,29 +464,17 @@ fn draw_flow_steps(app: &mut App, frame: &mut Frame<'_>, menu: &FlowMenuDraw) {
     }
 }
 
-fn flow_menu_enter(app: &mut App, cur: usize, fi: usize, fs: usize) {
+/// Flow CUR: 0 flow is picked, a flow opens its steps (on the picked start when it is the agent's).
+fn flow_menu_enter(app: &mut App, cur: usize) {
     if cur == 0 {
         app.pick_flow(0, 0);
-    } else if let Some(menu) = app.flow_selection.flow_menu.as_mut() {
-        // the steps: on the picked start when it is this flow
-        open_flow_steps(cur, fi, fs, menu);
+        return;
     }
-}
 
-fn flow_menu_jump(app: &mut App, cur: usize, set: impl Fn(&mut App, usize), letter: char) {
-    let lower = letter.to_ascii_lowercase();
+    let agent = app.flow_selection.flow_menu.as_ref().map(|menu| menu.agent.clone());
+    let (flow, step) = agent.map_or((0, 0), |agent| app.flow_at(&agent));
 
-    let hits: Vec<usize> = (0..app.flow_selection.flow_lib.flows.len())
-        .filter(|&i| {
-            app.flow_selection.flow_lib.flows[i]
-                .name
-                .to_lowercase()
-                .starts_with(lower)
-        })
-        .map(|i| i + 1)
-        .collect();
-
-    if let Some(&next) = hits.iter().find(|&&i| i > cur).or(hits.first()) {
-        set(app, next);
+    if let Some(menu) = app.flow_selection.flow_menu.as_mut() {
+        menu.sub = Some((if cur == flow { step } else { 0 }, 0));
     }
 }

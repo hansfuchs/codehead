@@ -62,6 +62,7 @@ plain_keys! {
     "keys.quick" => quick_key,
     "keys.command" => command_key,
     "keys.notifications" => notifications_key,
+    "keys.next" => next_key,
     "colors.scheme" => scheme,
 }
 
@@ -196,6 +197,7 @@ pub(crate) fn defaults() -> File {
         quick_key: Some("alt+m".into()),
         command_key: Some(">".into()),
         notifications_key: Some(super::NOTIFICATIONS_KEY.into()),
+        next_key: Some(super::NEXT_KEYS[0].into()),
         scheme: Some(crate::domain::palette::default_preset().into()),
         ..File::default()
     }

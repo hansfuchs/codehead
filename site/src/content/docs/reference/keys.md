@@ -18,7 +18,8 @@ Rules on every screen:
   `d d` delete, `r` read again, `enter` act / edit.
 - `esc` goes 1 level back. It never saves. Edited text goes only on a 2nd `esc` within 2 s.
 - Outward or destructive keys ask first: a 2nd press (`d d`, `S S`, `enter enter`) or a yes / no box.
-- `ctrl+f` filters a list (the only key to a filter; in the chat: the search bar), `r` reads it again, `ctrl+d` puts a thing back to its default.
+- In a list (threads, agents, notes, flows) a letter filters, the arrows move, `ctrl+.` has the actions of the row; `esc` clears the filter, then leaves.
+- `ctrl+f` goes to the filter of a list (on the new tab: of the threads, from the prompt too; in the chat: the search bar), `r` reads the thing in focus again, `ctrl+d` puts a thing back to its default.
 - `ctrl+k` belongs to the text fields (delete to the end of the row), never to a screen.
 - `q` never quits.
 
@@ -26,7 +27,8 @@ Rules on every screen:
 
 | Key | Action |
 | --- | --- |
-| `alt+t` | hides the threads sidebar for the session; again: shows it with the keys, the cursor on this thread. `esc` there: the keys go back where they were (the editor, the prompt, the view), the sidebar stays. `↑↓` a thread, `enter` opens it, `ctrl+f` filters. A start screen narrower than 109 columns shows the threads in place of its content, until `esc`. A thread with 0 room for the sidebar says so and moves nothing |
+| `alt+t` | hides the threads sidebar for the session; again: shows it with the keys, the cursor on this thread. `esc` there: the keys go back where they were (the editor, the prompt, the view), the sidebar stays. `↑↓` a thread, `enter` opens it, letters filter, `ctrl+.` has its actions. A start screen narrower than 109 columns shows the threads in place of its content, until `esc`. A thread with 0 room for the sidebar says so and moves nothing |
+| `alt+n` (setting `[keys] next`) | the next thread that waits for you: blocked, a step to review, unread; 0 wait: the thread before. The editor keeps the key |
 | `alt+m` | the quick commands: each with its letter (`n` new thread, `h` home, `,` settings, `u` notifications, `b` hide / show the sidebar; in a thread: `e` IDE, `i` interrupt, `y` yazi, `w` sandbox access, `a` agents box), then the keys of the part of the screen that has the keys now. `↑↓` `enter` or a letter runs, `esc` / `alt+m` closes |
 | `alt+1` / `F1` | the code tab, the keys in its editor. In the editor: the keys to the prompt (start screen: the tabs row) |
 | `ctrl+n` (setting `[keys] notifications`) | notifications, from everywhere but the editor (there: `alt+m` → `u`; or a click on the counts in the header): questions, blocked agents, flow gates, errors, usage limits, PR conflicts / failed checks / comments, `@owner` mentions, context ≥ 90 %, threads done, `system` (a missing tool: `enter` copies the command that fixes it) (`↑↓` move, `enter` jump to the event, `x` mark seen, `esc` close). The header shows the counts; a note goes once its event was on screen for 1 s |
@@ -67,6 +69,7 @@ and `F2`-`F5` too. codehead keeps only:
 | --- | --- |
 | `ctrl+s` | new tab: save the task as a draft for later, start over |
 | `d d` | drafts dropdown: delete the draft |
+| `ctrl+enter` | new tab: starts the thread; something open above the start: goes to its line |
 | `↑` `↓` | the fields: drafts, prompt, title, repo, space, branch, options, issue, access, devices, agents, notes (`↑` on the prompt's 1st row) |
 | menu → reset | new tab: reset the branch row, notes and context (asks first) |
 | `@` / `>` | agents (cards by harness) / commands dropdown in the prompt |
@@ -74,7 +77,7 @@ and `F2`-`F5` too. codehead keeps only:
 | `enter`, `space` | the **branch** row: the list of places |
 | `enter` | the **repo** row: the repo picker (a repo not on disk gets cloned at the start) |
 | `←` `→` | threads tab: the previous / next repo (menu → filter by repo: the dropdown); on a chain's row: `→` unfolds its threads, `←` folds them |
-| `a` · `u` · `o` · `s` · `x` · `e` · `d` | threads tab: archive · unarchive · mark open · mark shipped · unmark · edit · delete (a yes / no box); `space` picks several, `enter` opens |
+| `ctrl+.` → `a` · `u` · `o` · `s` · `x` · `e` · `d` · `c` | a thread's row: archive · unarchive · mark open · mark shipped · unmark · edit · delete (a yes / no box) · its last response as context; `space` picks several, `enter` opens |
 | `backspace` | issue / notes picker: the issue off / the note out |
 | `ctrl+v` | paste a clipboard image |
 | `enter` / `space` | settings: edit the row (`enter` again saves it to the file, `esc` drops the edit) / its next option, saved at once |
@@ -82,7 +85,7 @@ and `F2`-`F5` too. codehead keeps only:
 | `esc` | agent form with edits: asks first |
 | `a` / `enter` / `d d` | settings, an open list (path aliases: menu → add path alias too): add / edit / remove an entry |
 | `ctrl+d` | settings: the row back to its default, saved at once (a list: `d d` per entry) |
-| `ctrl+f` | settings → mcp servers, notes, threads, agents, flows: filter; the other settings: a search over all of them (`↑` `↓` a result, `enter` goes to it, `esc` back) |
+| `ctrl+f` | the new tab: the threads' filter, from every field; settings → mcp servers, flows: filter; the other settings: a search over all of them (`↑` `↓` a result, `enter` goes to it, `esc` back) |
 | `n` · `R` · `d d` | settings → shortcuts: new · rename · delete; `enter` edits the text, `ctrl+s` saves |
 
 ## Spaces

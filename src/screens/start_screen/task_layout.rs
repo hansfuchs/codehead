@@ -1,7 +1,7 @@
-use super::{App, CARD_H, Field, Rect};
+use super::{App, Field, Rect};
 
 /// The new-thread form top to bottom: per section a label band, its field rows, a blank row.
-/// The first-run form: 0 rows for the drafts, the title, the boxes, issue, access and notes.
+/// The short form: the prompt, the agents and the start only (the drafts row while 1+ drafts wait).
 #[derive(Clone, Copy)]
 pub(super) struct TaskLayout {
     pub(super) n_notes: usize,
@@ -69,16 +69,17 @@ impl Stack {
 impl App {
     /// Rows of "works in": the space row + a blank (`space_h`), the branch row (`branch_h`, a git
     /// repo only), all of it with the repo row and the 2 branch boxes (`works_h`).
-    fn works_heights(&self, full: u16) -> (u16, u16, u16) {
+    fn works_heights(&self) -> (u16, u16, u16) {
         let branch_h = u16::from(!self.repository.wheres.is_empty());
         let space_h = 2 * u16::from(self.space_row_shown());
 
-        (space_h, branch_h, 1 + space_h + branch_h + 2 * branch_h * full)
+        (space_h, branch_h, 1 + space_h + 3 * branch_h)
     }
 
     /// The form in AREA. Too low for all of it: the start row stays at the bottom, the rows above
     /// it scroll by whole sections until the section with the keys shows.
     pub(super) fn task_layout(&self, area: Rect) -> TaskLayout {
+        let start_h = self.start_rows(area.height);
         let whole = self.task_rows(
             area,
             Rect {
@@ -86,10 +87,10 @@ impl App {
                 ..area
             },
             0,
+            start_h,
         );
-        let start_h = whole.start.height;
         if whole.start.bottom() <= area.bottom() || area.height <= start_h {
-            return self.task_rows(area, area, 0);
+            return self.task_rows(area, area, 0, start_h);
         }
 
         let view = Rect {
@@ -113,7 +114,7 @@ impl App {
                 ..area
             },
             below: (whole.start.y - 1).saturating_sub(view.bottom() + skip),
-            ..self.task_rows(area, view, skip)
+            ..self.task_rows(area, view, skip, start_h)
         }
     }
 
@@ -124,32 +125,33 @@ impl App {
         picked.min(5) as u16 + u16::from(picked > 5) + self.compose.carry.len().min(5) as u16
     }
 
-    /// The rows for a form of AREA's height, the first SKIP ones left out, cut at VIEW.
-    fn task_rows(&self, area: Rect, view: Rect, skip: u16) -> TaskLayout {
+    /// The rows for a form of AREA's height with `START_H` rows of the section `start`, the first
+    /// SKIP ones left out, cut at VIEW.
+    fn task_rows(&self, area: Rect, view: Rect, skip: u16, start_h: u16) -> TaskLayout {
         let full = u16::from(!self.compose.simple);
         let title_rows = (self.compose.title.rows_for(area.width.saturating_sub(2)) as u16).min(3) * full;
         let note_rows = self.note_rows();
-        let (space_h, branch_h, works_h) = self.works_heights(full);
+        let (space_h, branch_h, works_h) = self.works_heights();
 
         // the issue row (a tracker)
         let issue_h = u16::from(self.issue_row_shown()) * full;
         let agents_shown = u16::from(!self.compose.sidebar.shown());
 
-        // the start row + the login warning (a picked agent signed out)
-        let start_h = 1 + u16::from(self.login_warning().is_some());
+        let drafts = u16::from(self.drafts_row_shown());
 
         // the drafts row and a blank row below it; a section: label + rows + blank
         let section = |shown: u16, rows: u16| shown * (rows + 2);
-        let fixed = 2 * full
+        let fixed = 2 * drafts
             + 2
             + section(full, title_rows)
-            + section(1, works_h)
+            + section(full, works_h)
             + section(issue_h, 1)
             + section(full, 1)
             + section(full, note_rows)
             + start_h;
 
-        let agents_h = task_agent_height(self, area, area.height.saturating_sub(fixed + 4));
+        // 4 rows for the prompt, 2 for the agents' label and blank
+        let agents_h = self.task_agent_height(area.width, area.height.saturating_sub(fixed + 6));
         let free = area.height.saturating_sub(fixed + section(agents_shown, agents_h));
 
         let mut stack = Stack {
@@ -157,16 +159,16 @@ impl App {
             y: view.y,
             skip,
         };
-        let r_drafts = stack.take(full);
+        let r_drafts = stack.take(drafts);
 
-        stack.take(full);
+        stack.take(drafts);
         let (l_prompt, i_prompt) = stack.section(1, prompt_height(free));
         let (l_title, i_title) = stack.section(full, title_rows);
-        let l_where = stack.take(1);
+        let l_where = stack.take(full);
         let [repo_row, space_row, info, opts] =
-            [1, space_h, branch_h, 2 * branch_h * full].map(|rows| stack.take(rows));
+            [1, space_h, branch_h, 2 * branch_h].map(|rows| stack.take(rows * full));
 
-        stack.take(1);
+        stack.take(full);
         let (l_issue, issue_row) = stack.section(issue_h, 1);
         let (l_access, access_row) = stack.section(full, 1);
         let (l_agents, r_agents) = stack.section(agents_shown, agents_h);
@@ -224,39 +226,10 @@ impl TaskLayout {
             Field::Access => (self.l_access, self.access_row),
             Field::Agents => (self.l_agents, self.r_agents),
             Field::Notes => (self.l_notes, self.notes),
+            Field::Start => (self.start, self.start),
         };
 
         (label.y, rows.bottom())
-    }
-}
-
-fn task_agent_height(app: &App, area: Rect, available: u16) -> u16 {
-    // a wide screen: the agents in the sidebar, 0 rows of the form
-    if app.compose.sidebar.shown() {
-        0
-    } else if app.agent_list.agents.is_empty() {
-        1
-    } else {
-        let grid = app.agent_grid(area.width);
-        let view = grid
-            .height
-            .min(2 * (CARD_H as usize + 1))
-            .min(available.max(CARD_H + 1) as usize);
-
-        // only the rows the cards fill: the rest goes to the prompt
-        match grid
-            .places
-            .iter()
-            .find(|&&(i, _, _)| i == app.compose.pick_cursor)
-            .or(grid.places.first())
-        {
-            Some(&(_, _, top)) => {
-                let off = crate::ui::cards::scroll(&grid, top, CARD_H, app.compose.pick_offset, view);
-
-                crate::ui::cards::used(&grid, CARD_H, off, view).max(1) as u16
-            }
-            None => view as u16,
-        }
     }
 }
 

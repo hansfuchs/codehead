@@ -53,22 +53,13 @@ pub(super) fn document(base: &str, file: &File) -> Result<String, String> {
         set_scalar(&mut doc, key, value.as_deref());
     }
 
-    let keys: BTreeMap<String, String> = [
-        ("sidebar", &file.sidebar_key),
-        ("quick", &file.quick_key),
-        ("command", &file.command_key),
-        ("notifications", &file.notifications_key),
-    ]
-    .into_iter()
-    .filter_map(|(key, value)| value.clone().map(|value| (key.to_string(), value)))
-    .collect();
     let mut colors = file.colors.clone();
 
     if let Some(scheme) = &file.scheme {
         colors.insert("scheme".into(), scheme.clone());
     }
 
-    sync_table(&mut doc, "keys", &keys, false)?;
+    sync_table(&mut doc, "keys", &keys(file), false)?;
     sync_table(&mut doc, "colors", &colors, false)?;
     sync_harness(&mut doc, &file.harness)?;
     sync_table(&mut doc, "aliases", &file.aliases, true)?;
@@ -77,6 +68,20 @@ pub(super) fn document(base: &str, file: &File) -> Result<String, String> {
     parse(&out)?;
 
     Ok(out)
+}
+
+/// The table `keys`: only what the file sets.
+fn keys(file: &File) -> BTreeMap<String, String> {
+    [
+        ("sidebar", &file.sidebar_key),
+        ("quick", &file.quick_key),
+        ("command", &file.command_key),
+        ("notifications", &file.notifications_key),
+        ("next", &file.next_key),
+    ]
+    .into_iter()
+    .filter_map(|(key, value)| value.clone().map(|value| (key.to_string(), value)))
+    .collect()
 }
 
 fn set_scalar(doc: &mut toml_edit::DocumentMut, key: &str, value: Option<&str>) {

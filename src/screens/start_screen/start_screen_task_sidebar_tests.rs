@@ -23,7 +23,7 @@ fn wide_app() -> App {
 
     // the devices of a machine with the OS sandbox, 0 provider: the owner's settings stay out
     app.compose.sidebar.devices = Some(crate::domain::devices::list(&crate::infra::sandbox::Tier::Os, &[]));
-    let _ = drawn(&mut app, 160, 48);
+    let _ = drawn(&mut app, 180, 48);
 
     app
 }
@@ -38,7 +38,7 @@ fn typed(app: &mut App, text: &str) {
 fn a_wide_form_lists_devices_and_agents_left_and_drops_its_agents_grid() {
     let mut app = wide_app();
 
-    let rows = drawn(&mut app, 160, 48);
+    let rows = drawn(&mut app, 180, 48);
 
     assert!(app.compose.sidebar.shown());
     assert!(rows.lines().nth(2).unwrap().starts_with("  devices"), "{rows}");
@@ -70,7 +70,7 @@ fn the_agents_filter_keeps_the_matches_and_space_picks_in_order() {
 
     assert_eq!(app.compose.picks, ["lilith", "amon"]);
 
-    let rows = drawn(&mut app, 160, 48);
+    let rows = drawn(&mut app, 180, 48);
 
     assert!(rows.contains("lilith  1") && rows.contains("amon  2"), "{rows}");
     assert!(!rows.contains("paimon"), "{rows}");
@@ -78,7 +78,7 @@ fn the_agents_filter_keeps_the_matches_and_space_picks_in_order() {
     // ↓ past the last match: the next field; esc clears the filter, the form keeps the keys
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Notes);
+    assert_eq!(app.compose.field, Field::Notes);
 
     app.compose.field = Field::Agents;
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
@@ -96,21 +96,21 @@ fn a_picked_device_goes_into_the_new_thread() {
     app.compose.field = Field::Agents;
     key(&mut app, KeyCode::Up, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Devices);
+    assert_eq!(app.compose.field, Field::Devices);
 
     typed(&mut app, "dock");
     key(&mut app, KeyCode::Char(' '), KeyModifiers::NONE);
 
     assert_eq!(app.compose.sidebar.device.as_deref(), Some("container"));
 
-    let rows = drawn(&mut app, 160, 48);
+    let rows = drawn(&mut app, 180, 48);
 
     assert!(rows.contains(" ◉ container"), "{rows}");
 
     key(&mut app, KeyCode::Enter, KeyModifiers::CONTROL);
 
     match app.outcome {
-        Some(Outcome::New { device, .. }) => assert_eq!(device.map(|tier| tier.label()).as_deref(), Some("container")),
+        Some(Outcome::New(new)) => assert_eq!(new.device.map(|tier| tier.label()).as_deref(), Some("container")),
         _ => panic!("0 new thread"),
     }
 }
@@ -134,7 +134,7 @@ fn a_click_picks_a_device_and_toggles_an_agent() {
     assert_eq!(app.compose.sidebar.device_cursor, device);
     assert!(app.compose.sidebar.device.is_some());
     assert_eq!(app.compose.picks, [app.agent_list.agents[i].name.clone()]);
-    assert!(app.compose.field == Field::Agents);
+    assert_eq!(app.compose.field, Field::Agents);
 }
 
 #[test]
@@ -157,7 +157,7 @@ fn the_menu_of_a_sidebar_agent_opens_right_of_the_sidebar_at_its_card() {
 
     app.compose.field = Field::Agents;
     app.compose.pick_cursor = 1;
-    let _ = drawn(&mut app, 160, 48);
+    let _ = drawn(&mut app, 180, 48);
     let (card, _) = *app
         .compose
         .sidebar
@@ -167,7 +167,7 @@ fn the_menu_of_a_sidebar_agent_opens_right_of_the_sidebar_at_its_card() {
         .find(|(_, i)| *i == 1)
         .unwrap();
 
-    let place = draw::context_menu_place(&mut app, Rect::new(0, 0, 160, 48));
+    let place = draw::context_menu_place(&mut app, Rect::new(0, 0, 180, 48));
 
     assert!(
         matches!(place, crate::ui::context_menu::Place::Beside(parent, y) if parent == app.compose.sidebar.rect && y == card.y),
@@ -183,11 +183,11 @@ fn tab_walks_the_tabs_row_the_sidebar_and_the_form() {
     key(&mut app, KeyCode::Tab, KeyModifiers::NONE);
 
     assert!(!app.tabs_focus);
-    assert!(app.compose.field == Field::Devices, "tab: the sidebar's 1st field");
+    assert_eq!(app.compose.field, Field::Devices, "tab: the sidebar's 1st field");
 
     key(&mut app, KeyCode::Tab, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Prompt, "tab: the form's 1st field");
+    assert_eq!(app.compose.field, Field::Prompt, "tab: the form's 1st field");
 
     key(&mut app, KeyCode::BackTab, KeyModifiers::NONE);
 
@@ -205,17 +205,17 @@ fn left_from_the_form_enters_the_sidebar_on_the_picked_agent_and_right_leaves_it
     app.compose.field = Field::Prompt;
     key(&mut app, KeyCode::Left, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Agents);
+    assert_eq!(app.compose.field, Field::Agents);
     assert_eq!(app.compose.pick_cursor, 2, "the picked agent: amon");
 
     key(&mut app, KeyCode::Right, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Prompt);
+    assert_eq!(app.compose.field, Field::Prompt);
 
     app.compose.field = Field::Repo;
     key(&mut app, KeyCode::BackTab, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Agents);
+    assert_eq!(app.compose.field, Field::Agents);
     assert_eq!(app.compose.pick_cursor, 2);
 }
 
@@ -228,18 +228,18 @@ fn left_and_shift_tab_return_where_tab_or_right_left_the_sidebar() {
     key(&mut app, KeyCode::Up, KeyModifiers::NONE);
     key(&mut app, KeyCode::Right, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Prompt);
+    assert_eq!(app.compose.field, Field::Prompt);
 
     app.compose.field = Field::Repo;
     key(&mut app, KeyCode::Left, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Devices);
+    assert_eq!(app.compose.field, Field::Devices);
 
     app.compose.field = Field::Agents;
     key(&mut app, KeyCode::Tab, KeyModifiers::NONE);
     key(&mut app, KeyCode::BackTab, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Agents);
+    assert_eq!(app.compose.field, Field::Agents);
     assert_eq!(app.compose.pick_cursor, 0, "the agents cursor stays");
 }
 
@@ -251,13 +251,13 @@ fn left_inside_the_task_text_moves_the_text_cursor() {
     typed(&mut app, "ab");
     key(&mut app, KeyCode::Left, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Prompt);
+    assert_eq!(app.compose.field, Field::Prompt);
     assert_eq!(app.compose.prompt.cursor(), (0, 1));
 
     key(&mut app, KeyCode::Left, KeyModifiers::NONE);
     key(&mut app, KeyCode::Left, KeyModifiers::NONE);
 
-    assert!(app.compose.field == Field::Agents);
+    assert_eq!(app.compose.field, Field::Agents);
 }
 
 #[test]
@@ -266,10 +266,10 @@ fn the_flow_menu_of_a_sidebar_agent_opens_right_of_the_sidebar_at_its_card() {
 
     app.compose.field = Field::Agents;
     app.compose.pick_cursor = 2;
-    let _ = drawn(&mut app, 160, 48);
+    let _ = drawn(&mut app, 180, 48);
 
     app.open_flow_menu();
-    let _ = drawn(&mut app, 160, 48);
+    let _ = drawn(&mut app, 180, 48);
     let (card, _) = *app
         .compose
         .sidebar
@@ -289,7 +289,7 @@ fn the_flow_menu_of_a_sidebar_agent_opens_right_of_the_sidebar_at_its_card() {
 fn the_devices_filter_has_a_blank_row_below() {
     let mut app = wide_app();
 
-    let out = drawn(&mut app, 160, 48);
+    let out = drawn(&mut app, 180, 48);
     let lines: Vec<&str> = out.lines().collect();
     let filter = lines.iter().position(|line| line.contains("› type to filter")).unwrap();
 

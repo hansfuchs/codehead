@@ -41,6 +41,7 @@ fn parse_keys(file: &mut File, value: &toml::Value) -> Result<(), String> {
             "quick" => file.quick_key = Some(value),
             "command" => file.command_key = Some(value),
             "notifications" => file.notifications_key = Some(value),
+            "next" => file.next_key = Some(value),
             _ => return Err(format!("unknown key keys.{name}")),
         }
     }

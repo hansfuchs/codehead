@@ -30,6 +30,12 @@ fn press(list: &mut ThreadList, code: KeyCode, modifiers: KeyModifiers) {
     list.key(KeyEvent::new(code, modifiers));
 }
 
+/// LETTER's action out of the actions menu.
+fn act(list: &mut ThreadList, letter: char) {
+    press(list, KeyCode::Char('.'), KeyModifiers::CONTROL);
+    press(list, KeyCode::Char(letter), KeyModifiers::NONE);
+}
+
 fn text(list: &mut ThreadList) -> String {
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(90, 24)).unwrap();
 
@@ -53,14 +59,23 @@ fn a_falsely_shipped_thread_goes_open_and_back() {
     assert_eq!(ThreadList::section(&list.cards[0]), 2);
     assert_eq!(
         list.acts(),
-        [Act::Open, Act::Archive, Act::MarkOpen, Act::Edit, Act::Delete]
+        [
+            Act::Open,
+            Act::Archive,
+            Act::MarkOpen,
+            Act::Edit,
+            Act::Context,
+            Act::Delete
+        ]
     );
 
-    press(&mut list, KeyCode::Char('s'), KeyModifiers::NONE);
+    act(&mut list, 's');
 
     assert_eq!(mark_in_store(&id), None, "shipped already: 0 mark");
 
-    press(&mut list, KeyCode::Char('o'), KeyModifiers::NONE);
+    press(&mut list, KeyCode::Esc, KeyModifiers::NONE);
+
+    act(&mut list, 'o');
     let marked = text(&mut list);
 
     assert_eq!(mark_in_store(&id), Some(MarkState::Open));
@@ -72,7 +87,7 @@ fn a_falsely_shipped_thread_goes_open_and_back() {
     assert!(marked.contains("open 1") && marked.contains("shipped 0"), "{marked}");
     assert!(list.acts().contains(&Act::Unmark) && list.acts().contains(&Act::MarkShipped));
 
-    press(&mut list, KeyCode::Char('x'), KeyModifiers::NONE);
+    act(&mut list, 'x');
 
     assert_eq!(mark_in_store(&id), None);
     assert_eq!(ThreadList::section(&list.cards[0]), 2);
@@ -127,7 +142,7 @@ fn a_selection_takes_the_mark_on_each_open_thread() {
     let mut list = list_of(Mode::Manage, cards);
 
     list.sel = ids.iter().cloned().collect();
-    press(&mut list, KeyCode::Char('s'), KeyModifiers::NONE);
+    act(&mut list, 's');
     let marked = text(&mut list);
 
     assert_eq!(mark_in_store(&ids[0]), Some(MarkState::Shipped));
@@ -153,8 +168,7 @@ fn the_switcher_picks_several_threads_with_space() {
 
     press(&mut list, KeyCode::Char(' '), KeyModifiers::NONE);
     press(&mut list, KeyCode::Char(' '), KeyModifiers::NONE);
-    press(&mut list, KeyCode::Char('.'), KeyModifiers::CONTROL);
-    press(&mut list, KeyCode::Char('s'), KeyModifiers::NONE);
+    act(&mut list, 's');
 
     assert_eq!(mark_in_store(&ids[0]), Some(MarkState::Shipped));
     assert_eq!(mark_in_store(&ids[1]), Some(MarkState::Shipped));

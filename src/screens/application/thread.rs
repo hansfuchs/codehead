@@ -51,6 +51,8 @@ pub(super) fn open_view(
     loop {
         let _ = std::env::set_current_dir(&cwd);
 
+        crate::features::thread_list::visited(&id);
+
         match crate::screens::thread_view::run(&mut session.term, &id, &cwd, &title, note.as_deref(), &first) {
             Ok(crate::screens::thread_view::Exit::Quit) => {
                 session.tty.leave(&mut session.out);

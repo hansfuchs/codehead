@@ -1,4 +1,4 @@
-use super::{Act, Card, Form, Instant, JobEnd, Out, PathBuf, Pending, ThreadList};
+use super::{Act, Card, Form, Instant, JobEnd, Mode, Out, PathBuf, Pending, ThreadList};
 use crate::domain::naming::counted;
 use crate::domain::threads::NotArchived;
 use crate::engine::store::{Mark, MarkState};
@@ -254,6 +254,7 @@ fn run_thread_list(state: &mut ThreadList, act: Act) -> Out {
 
     match act {
         Act::Open => Out::Open(Box::new(targets[0].clone())),
+        Act::Context => Out::Context,
         Act::Edit => run_act_edit(&targets, state),
         Act::Unarchive => run_act_unarchive(&targets, state),
         Act::MarkOpen | Act::MarkShipped | Act::Unmark => run_act_mark(act, &targets, state),
@@ -310,6 +311,10 @@ fn acts_thread_list(state: &ThreadList) -> Vec<Act> {
 
     if targets.len() == 1 {
         acts.push(Act::Edit);
+    }
+
+    if state.mode == Mode::Manage && state.sel.is_empty() {
+        acts.push(Act::Context);
     }
 
     acts.push(Act::Delete);

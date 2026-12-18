@@ -64,7 +64,7 @@ enum Input {
     /// The pull of main before the 1st turn ended: ok, its last line.
     Pull(bool, String),
     /// The new thread's worktree: (its path, its port) or the error.
-    Worktree(Result<(PathBuf, u16), String>),
+    Worktree(Result<setup::MadeWorktree, String>),
     /// A sandboxed agent's call that runs only after the owner's yes.
     Gate(Gate),
     /// A flow step's check ended (`flow_checks`).

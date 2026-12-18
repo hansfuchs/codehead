@@ -95,7 +95,7 @@ the worktree gets, and the setup shows as the 1st tool run.
 | Answer an agent | in its terminal | below the chat |
 | Review | the diff | the risky files first, `v` marks what you read |
 | Ship | the pull request dialog | `ctrl+.` in the panel → **ship** |
-| Clean up | delete the workspace | `a` archives; `u` brings it back |
+| Clean up | delete the workspace | `ctrl+.` → `a` archives; `ctrl+.` → `u` brings it back |
 
 ## New here
 

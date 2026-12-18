@@ -16,7 +16,7 @@ fn cmd_or_ctrl_enter_starts() {
         app.compose.picks = vec!["amon".into()];
         key(&mut app, KeyCode::Enter, message);
 
-        assert!(matches!(app.outcome, Some(Outcome::New { .. })));
+        assert!(matches!(app.outcome, Some(Outcome::New(_))));
     }
 }
 
@@ -72,7 +72,7 @@ fn escape_closes_local_controls_without_switching_tabs() {
     app.paste("thread filter");
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 
-    assert!(!app.thread_list.tlist.filtering && app.tab == Tab::Agents);
+    assert!(!app.thread_list.tlist.holds_esc() && app.tab == Tab::Agents);
 
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 
@@ -296,11 +296,11 @@ fn drafts_backup_list_load_delete() {
     let mut restarted = app_with(Some(&dir));
 
     assert!(dump(&mut restarted, 120, 40).contains("view drafts (1)"));
-    assert!(restarted.compose.field == Field::Prompt);
+    assert_eq!(restarted.compose.field, Field::Prompt);
 
     key(&mut restarted, KeyCode::Up, KeyModifiers::NONE);
 
-    assert!(restarted.compose.field == Field::Drafts);
+    assert_eq!(restarted.compose.field, Field::Drafts);
 
     // enter: the dropdown; esc: back to the task (0 quit)
     key(&mut restarted, KeyCode::Enter, KeyModifiers::NONE);

@@ -234,7 +234,7 @@ fn a_picked_agent_hides_the_other_messages() {
 }
 
 #[test]
-fn ctrl_f_with_the_sidebar_keys_toggles_its_filter_not_the_chat_search() {
+fn ctrl_f_with_the_sidebar_keys_is_its_filters_not_the_chat_search() {
     let mut view = view("chatsearch-0007");
 
     view.sidebar.list = Some(crate::features::thread_list::ThreadList::new(
@@ -246,13 +246,16 @@ fn ctrl_f_with_the_sidebar_keys_toggles_its_filter_not_the_chat_search() {
     view.sidebar.keys = true;
     key(&mut view, KeyCode::Char('f'), KeyModifiers::CONTROL);
 
-    let filtering = |view: &View| view.sidebar.list.as_ref().is_some_and(|list| list.filtering);
+    typed(&mut view, "one");
 
-    assert!(filtering(&view) && !view.find.open);
-
-    key(&mut view, KeyCode::Char('f'), KeyModifiers::CONTROL);
-
-    assert!(!filtering(&view) && !view.find.open && view.sidebar.keys);
+    assert!(!view.find.open && view.sidebar.keys);
+    assert_eq!(
+        view.sidebar
+            .list
+            .as_ref()
+            .map(crate::features::thread_list::ThreadList::query),
+        Some("one".into())
+    );
 }
 
 fn click(view: &mut View, column: u16, row: u16) {

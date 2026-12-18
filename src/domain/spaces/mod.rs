@@ -84,6 +84,16 @@ pub(crate) fn accounts() -> Vec<String> {
         .collect()
 }
 
+/// The ACCOUNTS of PROVIDER that 0 space of SPACES holds.
+pub(crate) fn free_accounts(provider: &str, spaces: &[Space], accounts: &[String]) -> Vec<String> {
+    accounts
+        .iter()
+        .filter(|key| crate::engine::accounts::harness_of_key(key) == provider)
+        .filter(|key| !spaces.iter().any(|space| space.subscriptions.contains(key)))
+        .cloned()
+        .collect()
+}
+
 /// The shipped spaces, `personal` and `work`: id, the ACCOUNTS of its names.
 pub(crate) fn shipped(accounts: &[String]) -> Vec<(&'static str, Vec<String>)> {
     SEEDS

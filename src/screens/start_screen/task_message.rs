@@ -1,4 +1,5 @@
-use super::{App, Field, Outcome, claude, flow_default_set};
+use super::repo_defaults::{flow_default_set, set_last_agents};
+use super::{App, Outcome, claude};
 
 impl App {
     /// The thread's title: the title field, else the prompt's 1st line (max. 80 chars).
@@ -74,82 +75,50 @@ impl App {
         parts.join("\n\n")
     }
 
-    pub(super) fn start(&mut self) {
-        // the title: optional (the prompt's 1st line); a prompt or a title: required
-        if self.task_title().is_empty() {
-            self.compose.field = Field::Prompt;
-            self.toast("type the task first", true);
-            return;
+    /// The start: the picks and their flows are the repo's next defaults.
+    pub(super) fn start_agents(&mut self, target: super::Target) {
+        let agents: Vec<String> = self.task_agents().iter().map(|agent| agent.name.clone()).collect();
+
+        // each agent's flow (its start step); the lead's: the repo's next default
+        let flows: Vec<(String, String, usize)> = agents
+            .iter()
+            .map(|agent| (agent.clone(), self.flow_of(agent)))
+            .filter(|(_, (slug, _))| !slug.is_empty())
+            .map(|(agent, (slug, step))| (agent, slug, step))
+            .collect();
+
+        if let Some(lead) = agents.first()
+            && let Some((_, slug, _)) = flows.iter().find(|(agent, _, _)| agent == lead)
+        {
+            flow_default_set(&self.flow_key(), slug);
         }
 
-        if let Err(error) = self.space_ready() {
-            self.compose.field = Field::Space;
-            self.toast(error, true);
-            return;
-        }
+        set_last_agents(&self.flow_key(), &agents);
 
-        match self.target() {
-            Ok(_) if self.compose.picks.is_empty() => {
-                self.compose.field = Field::Agents;
-                self.toast("pick an agent (space)", true);
-            }
-            Ok(target) => match self.space_adopt() {
-                Ok(()) => start_agents(self, target),
-                Err(error) => {
-                    self.compose.field = Field::Space;
-                    self.toast(error, true);
-                }
-            },
-            Err(error) => {
-                self.compose.field = Field::Title;
-                self.toast(error, true);
-            }
-        }
+        let outside = self
+            .unsandboxed_agents()
+            .into_iter()
+            .filter(|agent| self.allowed(agent))
+            .collect();
+        let title_set = !self.compose.title.text().trim().is_empty();
+
+        self.outcome = Some(Outcome::New(Box::new(super::NewThread {
+            message: self.message(),
+            target,
+            agents,
+            clone: self.clone_first(),
+            flows,
+            title_set,
+            access: self.task_access.own.clone(),
+            issue: self.issues.pick.clone(),
+            device: self
+                .compose
+                .sidebar
+                .device
+                .as_deref()
+                .and_then(crate::infra::sandbox::Tier::parse),
+            space: self.thread_space(),
+            outside,
+        })));
     }
-}
-
-fn start_agents(app: &mut App, target: super::Target) {
-    let agents: Vec<String> = app
-        .agent_list
-        .agents
-        .iter()
-        .filter(|agent| app.compose.picks.contains(&agent.name))
-        .filter(|agent| crate::domain::spaces::meet(agent.space.as_deref(), app.thread_space().as_deref()))
-        .map(|agent| agent.name.clone())
-        .collect();
-
-    // each agent's flow (its start step); the lead's: the repo's next default
-    let flows: Vec<(String, String, usize)> = agents
-        .iter()
-        .map(|agent| (agent.clone(), app.flow_of(agent)))
-        .filter(|(_, (slug, _))| !slug.is_empty())
-        .map(|(agent, (slug, step))| (agent, slug, step))
-        .collect();
-
-    if let Some(lead) = agents.first()
-        && let Some((_, slug, _)) = flows.iter().find(|(agent, _, _)| agent == lead)
-    {
-        flow_default_set(&app.flow_key(), slug);
-    }
-
-    let title_set = !app.compose.title.text().trim().is_empty();
-
-    app.outcome = Some(Outcome::New {
-        message: app.message(),
-        target,
-        agents,
-        clone: app.clone_first(),
-        flows,
-        title_set,
-        access: Box::new(app.task_access.own.clone()),
-        issue: app.issues.pick.take().map(Box::new),
-        device: app
-            .compose
-            .sidebar
-            .device
-            .as_deref()
-            .and_then(crate::infra::sandbox::Tier::parse)
-            .map(Box::new),
-        space: app.thread_space(),
-    });
 }

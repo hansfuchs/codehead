@@ -110,6 +110,15 @@ impl App {
         }
     }
 
+    /// The columns the hidden threads sidebar takes of a window WINDOW wide once it shows.
+    pub(super) fn threads_columns(&self, window: u16) -> u16 {
+        if self.thread_list.sidebar.shown() {
+            0
+        } else {
+            crate::ui::sidebar::width(window) + 1
+        }
+    }
+
     /// The thread list's keys (its actions, a filter): the sidebar on, its list with them.
     pub(super) fn focus_threads_sidebar(&mut self) {
         if crate::ui::sidebar::hidden() {
@@ -147,6 +156,19 @@ impl App {
             crate::ui::sidebar::hide();
         } else {
             crate::ui::sidebar::show();
+        }
+    }
+
+    /// The next-thread key.
+    pub(super) fn open_next_thread(&mut self) {
+        // a dialog keeps the keys
+        if self.overlays.modal.is_some() || self.thread_list.tlist.editing() {
+            return;
+        }
+
+        match self.thread_list.tlist.next_that_waits() {
+            Some(card) => self.open_card(&card),
+            None => self.toast(crate::features::thread_list::NONE_WAITS, false),
         }
     }
 
@@ -188,8 +210,8 @@ impl App {
         self.thread_list.sidebar.keys && !crate::ui::sidebar::hidden()
     }
 
-    /// A key while the sidebar's list has the keys: esc, tab give the keys back; a letter the
-    /// list leaves: its command (`commands_threads`). True: the key was the sidebar's.
+    /// A key while the sidebar's list has the keys: esc, tab give the keys back; ctrl+. on a row
+    /// of the views worktrees / claude: its actions. True: the key was the sidebar's.
     pub(super) fn threads_sidebar_key(&mut self, key: KeyEvent) -> bool {
         if !self.sidebar_keys() {
             return false;
@@ -209,22 +231,30 @@ impl App {
             return true;
         }
 
-        if free && key.code == KeyCode::Esc && list.sel.is_empty() {
+        if key.code == KeyCode::Esc && !list.holds_esc() {
             self.leave_threads();
             return true;
         }
 
         match self.threads_list_key(key) {
-            Out::Open(card) => self.open_card(&card),
+            Out::Pass if crate::ui::context_menu::is_key(&key) => self.open_ctx(),
+            out => self.threads_out(&out),
+        }
+
+        true
+    }
+
+    /// What the thread list asks of this screen.
+    pub(super) fn threads_out(&mut self, out: &Out) {
+        match out {
+            Out::Open(card) => self.open_card(card),
+            Out::Context => self.toggle_context(),
             Out::Up => {
                 self.thread_list.sidebar.keys = false;
                 self.tabs_focus = true;
             }
-            Out::Pass => super::list_input::threads_other_key(self, key),
-            Out::None | Out::Home => {}
+            Out::Pass | Out::None | Out::Home => {}
         }
-
-        true
     }
 
     /// The sidebar's mouse: a click on it gives it the keys, a click out of it the tab's content.
@@ -241,7 +271,6 @@ impl App {
             self.enter_threads();
         } else if down {
             self.thread_list.sidebar.keys = false;
-            self.thread_list.tlist.filtering = false;
         }
 
         if !rect.contains(at) {

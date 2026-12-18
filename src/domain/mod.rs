@@ -37,6 +37,8 @@ pub(crate) mod shell_words;
 
 pub(crate) mod thread_card;
 
+pub(crate) mod thread_need;
+
 pub(crate) mod avatar;
 
 pub(crate) mod sprites;

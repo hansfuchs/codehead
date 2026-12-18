@@ -56,7 +56,7 @@ const MANUAL: &str = "config:  ~/.config/codehead.toml ($CODEHEAD_CONFIG overrid
            messages = \"bubbles\"  thread view messages: bubbles or lines ($CODEHEAD_MESSAGES)
            thoughts = \"hidden\"  thread view thoughts: hidden, folded or open ($CODEHEAD_THOUGHTS)
            [keys]   sidebar = \"alt+t\" ($CODEHEAD_SIDEBAR_KEY), quick = \"alt+m\" ($CODEHEAD_QUICK_KEY), command = \">\" ($CODEHEAD_COMMAND_KEY),
-                    notifications = \"ctrl+n\"
+                    notifications = \"ctrl+n\", next = \"alt+n\"
            motion = \"on\"     animations: on or off ($CODEHEAD_MOTION)
            [colors] scheme = \"ember\" | \"lavender\" | \"coral\" | \"amber\" | \"paper\" ($CODEHEAD_SCHEME); accent, text, … = \"#RRGGBB\"
            [aliases]
@@ -110,7 +110,8 @@ keys:    1 key, 1 meaning: a letter key never acts with ctrl / alt / ⌘ held (a
          outward or destructive keys ask first: a 2nd press (d d, S S, ctrl+d ctrl+d, enter enter).
          the same keys on every screen: tab / shift+tab: the next / previous region (focus); arrows:
          inside it. ctrl+. (shift+F10 in any terminal): the context menu, the actions of the thing in
-         focus, beside it. alt+t: hides, shows the threads. alt+m: quick. e: the IDE / editor at the thing. d d: delete. r: read again.
+         focus, beside it. alt+t: hides, shows the threads. alt+n: the next thread that waits for you. alt+m: quick.
+         lists (threads, agents, notes, flows): a letter filters, ctrl+. has the row's actions, esc clears. e: the IDE / editor at the thing. d d: delete. r: read again.
 tabs:    start screen: F1-F4 (alt+1-4): code, new, merge, settings (word jumps: ctrl / alt+←→);
          alt+t: hides, shows the threads sidebar left of them, as in a thread. the code tab: see
          \"editor\" below; alt+1 there: the keys to the tabs row and back. tab / shift+tab: the
@@ -129,8 +130,11 @@ inputs:  all text fields (title, prompt, agent form, filters, thread prompt): ct
          ctrl+shift+z / ⌘⇧z redo (ctrl+y too). ⌘ keys need a terminal with the kitty keyboard protocol.
          Markdown lists (`- `, `* `, `1. `, 2 spaces per layer): enter starts the next item at the same
          layer; enter / backspace on an empty item: 1 layer out (1st layer: the marker goes), space: 1 layer in.
-start:   the new tab: the prompt first (its 1st line: the thread title, unless the title field has one),
-         then title, repo, space, branch, options, issue, access, devices, agents (ctrl+. on a card: its flow), notes. type, ctrl+enter. notes: ↓ to the notes field, enter.
+start:   the new tab: the prompt (its 1st line: the thread title, unless the title field has one), below it
+         the agents (the last ones used in the repo are picked; ctrl+. on a card: its flow) and the section
+         start: what is open (○), done (✓), good to know. type, ctrl+enter: the thread starts; a line still
+         open: ctrl+enter goes to it. a sandbox that is off: enter on its line allows it for this thread.
+         ↓ more options: title, repo, space, branch, options, issue, access, devices, notes.
 threads: worktrees, then recent Claude Code sessions. enter on a session:
          new thread in its dir, its last response as context.
 thread view: the thread's agents on top (sprite, model, working / idle / waits on you; ★ the lead),

@@ -57,7 +57,6 @@ impl App {
 
         self.tab = tab;
         self.sync_settings_sub();
-        self.note_list.filter_editing = false;
         self.preview.pscroll = 0;
     }
 
@@ -98,12 +97,6 @@ impl App {
     }
 
     pub(super) fn preview_key(&mut self, key: KeyEvent) -> bool {
-        if (self.note_list.filter_editing || self.thread_list.tlist.filtering || self.agent_list.afilter_editing)
-            && !matches!(key.code, KeyCode::PageUp | KeyCode::PageDown)
-        {
-            return false;
-        }
-
         let shift = key.modifiers.contains(KeyModifiers::SHIFT);
         let half = (self.preview.regions.preview.height / 2).max(1);
 
@@ -120,14 +113,14 @@ impl App {
 
     pub(super) fn tabs_key(&mut self, key: KeyEvent) {
         match key.code {
-            KeyCode::Right | KeyCode::Char('l') => self.switch_tab(self.cur_tab().next()),
-            KeyCode::Left | KeyCode::Char('h') => self.switch_tab(self.cur_tab().prev()),
-            KeyCode::Down | KeyCode::Enter | KeyCode::Char('j') => {
+            KeyCode::Right => self.switch_tab(self.cur_tab().next()),
+            KeyCode::Left => self.switch_tab(self.cur_tab().prev()),
+            KeyCode::Down | KeyCode::Enter => {
                 focus_content(self);
             }
             // esc: the top level already (esc esc quits); q: 0 quit (menu → quit codehead)
             KeyCode::Up | KeyCode::Esc => {}
-            // any other key: the tab's own (its hotkeys, e.g. ctrl+f: filter), focus to the content.
+            // any other key: the tab's own (a letter: its filter), focus to the content.
             // Settings: 0 (a letter there would edit a field)
             _ if self.compose.screen == Screen::Compose => {
                 self.tabs_focus = false;

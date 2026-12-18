@@ -30,6 +30,9 @@ impl ComposeState {
             target: None,
             sidebar: super::task_sidebar::TaskSidebar::default(),
             simple: false,
+            short: false,
+            first_run: false,
+            start: super::start_keys::StartSection::default(),
         }
     }
 }
@@ -44,8 +47,7 @@ impl NoteListState {
             cursor: 0,
             offset: 0,
             filter: None,
-            filter_editing: false,
-            filter_ta: TextArea::new(true, ""),
+            filter_ta: TextArea::new(true, "type to filter: name or content"),
             note_reads: Reads::default(),
         }
     }
@@ -61,8 +63,7 @@ impl AgentListState {
             acursor: 0,
             aoffset: 0,
             afilter: None,
-            afilter_editing: false,
-            afilter_ta: TextArea::new(true, ""),
+            afilter_ta: TextArea::new(true, "type to filter: name, harness or model"),
             space_focus: false,
             space_pills: crate::ui::space_filter::Pills::default(),
             aplace: Vec::new(),

@@ -34,13 +34,16 @@ pub(crate) fn draft(thread: &Thread, agent: &str, args: &Value, known: &[String]
         return Err(format!("thread_create: unknown where `{word}` (worktree, current)"));
     };
 
-    let place = crate::domain::threads::repo_of_thread_store(thread)
+    let repo = crate::domain::threads::repo_of_thread_store(thread);
+    let place = repo
+        .as_ref()
         .and_then(|repo| repo.file_name().map(|name| name.to_string_lossy().into_owned()))
         .unwrap_or_default();
 
     Ok(Draft {
         id: drafts::new_id(),
         place,
+        repo: repo.map_or_default(|repo| repo.display().to_string()),
         title,
         prompt,
         picks,

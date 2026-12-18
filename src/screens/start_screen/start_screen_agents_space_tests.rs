@@ -52,6 +52,18 @@ fn click(app: &mut App, column: u16, row: u16) {
     });
 }
 
+/// A paste on the space row filters and gives the cards the keys, as a typed letter does.
+#[test]
+fn a_paste_on_the_space_row_goes_to_the_filter_with_the_keys() {
+    let mut app = agents_tab();
+
+    app.agent_list.space_focus = true;
+    app.paste("wal");
+
+    assert_eq!(app.agent_list.afilter.as_deref(), Some("wal"));
+    assert!(app.agent_cards_keys());
+}
+
 #[test]
 fn the_agents_tab_shows_the_space_row_and_up_from_the_1st_card_reaches_it() {
     let mut app = agents_tab();

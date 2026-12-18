@@ -87,11 +87,9 @@ fn subscription_ask(provider: &str, space: &str, spaces: &[Space], accounts: &[S
         .iter()
         .find(|known| known.id == space)
         .map_or(space, |known| known.name.as_str());
-    let held = |key: &String| spaces.iter().any(|known| known.subscriptions.contains(key));
 
-    let mut options: Vec<serde_json::Value> = accounts
+    let mut options: Vec<serde_json::Value> = crate::domain::spaces::free_accounts(provider, spaces, accounts)
         .iter()
-        .filter(|key| crate::engine::accounts::harness_of_key(key) == provider && !held(key))
         .map(|key| json!({"id": key, "name": format!("add {}", crate::engine::accounts::label(key)), "kind": "space"}))
         .collect();
 
