@@ -378,7 +378,7 @@ fn undo_redo_in_all_fields() {
 
     app.overlays.modal = None;
     app.thread_list.worktrees = Some(Vec::new());
-    app.focus_threads_sidebar();
+    app.open_threads_popup();
     key(&mut app, KeyCode::Char('f'), KeyModifiers::CONTROL);
     undo_redo(&mut app, |app| app.thread_list.tlist.query());
     app.switch_tab(Tab::Notes);

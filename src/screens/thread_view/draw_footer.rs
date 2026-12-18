@@ -59,14 +59,14 @@ impl View {
         keys
     }
 
-    /// The prompt takes the keys (not a side view, not the sidebar).
+    /// The prompt takes the keys (not a side view, not the agents box).
     pub(super) fn prompt_keys(&self) -> bool {
-        (!self.side_view() || self.panes.prompt_focus) && !self.sidebar.keys && self.agents.agents_focus.is_none()
+        (!self.side_view() || self.panes.prompt_focus) && self.agents.agents_focus.is_none()
     }
 
     /// Where esc brings the keys back to.
-    fn sidebar_back(&self) -> &'static str {
-        match self.sidebar.before {
+    fn agents_back(&self) -> &'static str {
+        match self.agents.before {
             Some(Region::View) if self.panes.pane == Pane::Code => "editor",
             Some(Region::View | Region::Panel | Region::Repos) => "view",
             Some(Region::Ask) => "question",
@@ -79,16 +79,11 @@ impl View {
     pub(super) fn pane_keys(&self) -> String {
         let side = !self.panes.prompt_focus;
         let [sidebar, quick] = crate::infra::config::host_key_labels();
-        let back = self.sidebar_back();
 
         if self.agents.agents_focus.is_some() {
-            return format!("esc: {back} · {sidebar}: hide · ←→: agent · ↑↓: move · enter / 1-3: run · f: flow");
-        }
+            let back = self.agents_back();
 
-        if self.sidebar.keys {
-            return format!(
-                "esc: {back} · {sidebar}: hide · enter: open · ↑↓: move · ctrl+f: filter · ctrl+.: actions"
-            );
+            return format!("esc: {back} · ←→: agent · ↑↓: move · enter / 1-3: run · f: flow");
         }
 
         match self.panes.pane {

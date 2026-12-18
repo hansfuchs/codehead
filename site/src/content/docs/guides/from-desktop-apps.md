@@ -91,7 +91,7 @@ the worktree gets, and the setup shows as the 1st tool run.
 | | Desktop app | codehead |
 | --- | --- | --- |
 | Start | new workspace, pick the CLI, prompt | **new** tab, prompt, `ctrl+enter` |
-| Switch | a click in the sidebar | the threads sidebar (`alt+t`), or a click |
+| Switch | a click in the sidebar | the threads popup (`alt+t`) |
 | Answer an agent | in its terminal | below the chat |
 | Review | the diff | the risky files first, `v` marks what you read |
 | Ship | the pull request dialog | `ctrl+.` in the panel → **ship** |

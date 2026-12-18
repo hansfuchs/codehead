@@ -22,8 +22,8 @@ impl App {
         self.thread_list.worktrees.as_ref().map_or(0, Vec::len)
     }
 
-    /// Rows of the threads sidebar's own views (worktrees without thread, Claude Code sessions) after
-    /// the repo tab and the filter: indices into worktrees ++ sessions, best match first. The
+    /// Rows of the threads popup's own views (worktrees without thread, Claude Code sessions) after the
+    /// repo tab and the filter: indices into worktrees ++ sessions, best match first. The
     /// card views: 0 (the thread list has them).
     pub(super) fn tvisible(&self) -> Vec<usize> {
         use crate::features::thread_list::View;

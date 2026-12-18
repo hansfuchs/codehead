@@ -26,11 +26,6 @@ impl App {
             Paragraph::new(Line::styled(format!(" {hint}"), theme::muted())),
             Rect { height: 1, ..area },
         );
-        let area = Rect {
-            y: area.y + 1,
-            height: area.height.saturating_sub(1),
-            ..area
-        };
         let rows = height.saturating_sub(1);
 
         self.thread_list.tcursor = self.thread_list.tcursor.min(vis.len() - 1);
@@ -43,21 +38,27 @@ impl App {
 
         self.thread_list.toffset = self.thread_list.toffset.min(vis.len().saturating_sub(rows));
         let nw = items.len();
-        let dim = self.tabs_focus
-            || self.thread_list.tlist.focus != crate::features::thread_list::Focus::List
-            || self.thread_list.tlist.modal();
+        let dim =
+            self.thread_list.tlist.focus != crate::features::thread_list::Focus::List || self.thread_list.tlist.modal();
 
         for (row, &i) in vis.iter().enumerate().skip(self.thread_list.toffset).take(rows) {
-            let rect = Rect {
-                y: area.y + (row - self.thread_list.toffset) as u16,
-                height: 1,
-                ..area
-            };
+            let rect = self.thread_row_rect(row);
             let highlighted = row == self.thread_list.tcursor;
-            let style = self.row_style(highlighted && !dim);
+            let style = super::notes_draw::row_style(highlighted && !dim, false);
             let spans = thread_row_spans(self, i, nw, items, highlighted, dim);
 
             frame.render_widget(Paragraph::new(Line::from(spans)).style(style), rect);
+        }
+    }
+
+    /// The screen row of item ROW of `draw_threads`: the hint's row is above the 1st.
+    pub(super) fn thread_row_rect(&self, row: usize) -> Rect {
+        let list = self.thread_list.tlist.list;
+
+        Rect {
+            y: list.y + 1 + row.saturating_sub(self.thread_list.toffset) as u16,
+            height: 1,
+            ..list
         }
     }
 }

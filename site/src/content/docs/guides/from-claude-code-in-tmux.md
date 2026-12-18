@@ -30,7 +30,7 @@ tmux can stay: codehead runs in a pane too.
 | `git diff`, then remarks in the prompt | the changes view (`F3`): comments on lines, sent at once |
 | `gh pr create`, `gh pr checks` | the ship menu and the merge view (`F4`) |
 | a text you paste often | a [shortcut](/docs/dx/shortcuts/): `#review` |
-| switching windows | the threads sidebar (`alt+t`), a notification when an agent needs you |
+| switching windows | the threads popup (`alt+t`), a notification when an agent needs you |
 
 ## 1. Install it next to tmux
 
@@ -58,7 +58,7 @@ model empty to use Claude Code's default.
   codehead
   ```
 
-- **A recent Claude Code session**: the view `claude` of the threads sidebar lists them. It gives its
+- **A recent Claude Code session**: the view `claude` of the start screen's threads popup (`alt+t`) lists them. It gives its
   last response to a new thread as context.
 
 > Do not let a pane and a thread work in the same folder at the same time. 2 agents then write to the
@@ -80,7 +80,7 @@ The answer goes into `.codehead/checks.toml`. Commit it.
 | | tmux | codehead |
 | --- | --- | --- |
 | Start | new window, worktree, `claude`, paste | **new** tab, task, `ctrl+enter` |
-| While it works | look into each pane | `●` in the sidebar marks what is new |
+| While it works | look into each pane | `●` in the threads (`alt+t`) marks what is new |
 | Agent has a question | you find it when you look | a notification, the question below the chat |
 | Review | `git diff` from top to bottom | the risky files first, `v` marks what you read |
 | Fix something | describe the place in words | `c` on the line |

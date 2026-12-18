@@ -270,7 +270,7 @@ fn thread_filter_keys() {
             ..Default::default()
         },
     ];
-    app.focus_threads_sidebar();
+    app.open_threads_popup();
     app.thread_list
         .tlist
         .set_view(crate::features::thread_list::View::Claude);
@@ -300,6 +300,11 @@ fn thread_filter_keys() {
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 
     assert!(!app.thread_list.tlist.filtering);
+
+    key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+
+    assert_eq!(app.n_threads(), 2, "esc clears the filter first");
+    assert!(app.threads_popup_open());
 
     println!("--- thread filter\n{}", dump(&mut app, 110, 10));
 }

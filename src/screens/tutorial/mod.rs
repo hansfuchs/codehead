@@ -8,8 +8,8 @@
 //! attached, the attachment in the files view) · 2 work with the crew (@mention + #shortcut,
 //! watch the review) · 3 check and commit (changes view, a line in the IDE (mocked), stage
 //! hello.md only, commit). Then the owner may stop (esc esc: done). Advanced: 4 side questions
-//! (`>sub`) · 5 ship it (the lead posts a mock PR, merge view, merge) · 6 many threads (the sidebar,
-//! the seeded thread) · 7 new thread with a flow (home repo, notes, the flow bar) · 8 local
+//! (`>sub`) · 5 ship it (the lead posts a mock PR, merge view, merge) · 6 many threads (the threads
+//! popup, the seeded thread) · 7 new thread with a flow (home repo, notes, the flow bar) · 8 local
 //! models (an agent on `OpenCode` + Ollama, side jobs on `api:`) · 9 finish.
 //! The quest panel shows the current quest only: its concept (what, when), tasks, docs link.
 //!

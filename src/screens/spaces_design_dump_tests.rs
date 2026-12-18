@@ -189,7 +189,7 @@ fn dump_03_agent_form() {
 #[ignore = "a dump for the design review: run by hand"]
 fn dump_04_threads_tab() {
     print(
-        "threads sidebar: filter rows, keys on space",
+        "threads popup: filter rows, keys on space",
         &crate::screens::start_screen::threads_on_space_row(WIDTH, HEIGHT),
     );
 }
@@ -294,10 +294,10 @@ fn dump_14_access_panel() {
 
 #[test]
 #[ignore = "a dump for the design review: run by hand"]
-fn dump_15_chat_sidebar() {
+fn dump_15_threads_popup() {
     print(
-        "thread view of work at 140x40: the chat sidebar with its space row",
-        &crate::screens::thread_view::sidebar_space_row(140, 40),
+        "thread view of work at 140x40: the threads popup with its space row",
+        &crate::screens::thread_view::threads_space_row(140, 40),
     );
 }
 

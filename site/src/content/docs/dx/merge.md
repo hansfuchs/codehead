@@ -7,7 +7,7 @@ The merge view shows a pull request: its state, checks, comments, description an
 answer reviews, set labels and merge there.
 
 <figure class="shot">
-<a href="/shots/docs-merge.webp"><img src="/shots/docs-merge.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="A pull request on the merge tab: ready to merge, its checks and its comments, the threads sidebar on the left"></a>
+<a href="/shots/docs-merge.webp"><img src="/shots/docs-merge.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="A pull request on the merge tab: ready to merge, its checks and its comments, the list of pull requests on the left"></a>
 </figure>
 
 codehead has 2 places for it:

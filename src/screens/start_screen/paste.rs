@@ -20,6 +20,11 @@ impl App {
             return;
         }
 
+        if self.threads_popup_open() {
+            self.thread_list.tlist.paste(text);
+            return;
+        }
+
         if self.compose.screen == Screen::Pick && self.tab == Tab::Settings {
             paste_inner_settings(self, text);
             return;
@@ -37,10 +42,6 @@ impl App {
                 let pasted = self.compose.paster.paste(text);
 
                 self.paste_prompt(pasted);
-            }
-            Screen::Pick if self.thread_list.tlist.filtering => {
-                self.thread_list.tlist.filter.insert(text);
-                self.thread_list.tlist.cursor = 0;
             }
             Screen::Pick if self.agent_list.afilter_editing => {
                 self.agent_list.afilter_ta.insert(text);

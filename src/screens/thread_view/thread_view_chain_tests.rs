@@ -63,7 +63,7 @@ fn the_bar_shows_the_chain_and_brackets_walk_it() {
 }
 
 #[test]
-fn a_click_on_the_chain_opens_it_in_the_sidebar() {
+fn a_click_on_the_chain_opens_it_in_the_threads_popup() {
     let _env = crate::engine::ENV_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -83,25 +83,7 @@ fn a_click_on_the_chain_opens_it_in_the_sidebar() {
         modifiers: KeyModifiers::NONE,
     });
 
-    let list = view.sidebar.list.as_ref().unwrap();
+    let list = view.threads_overlay.open_list().unwrap();
 
-    assert!(view.sidebar.keys);
     assert_eq!(list.query(), format!("chain:{}", root.id));
-}
-
-/// 0 room for the sidebar: the click says so, the keys stay in the prompt.
-#[test]
-fn a_click_on_the_chain_without_room_moves_nothing() {
-    let _env = crate::engine::ENV_LOCK
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let root = saved("narrow: fix", None, "", 1);
-    let next = saved("narrow: fix (cont.)", Some(&root), HANDOFF, 2);
-    let (tx, _rx) = crate::infra::bus::channel();
-    let mut view = View::new(&next.id, Path::new("/tmp"), &next.title, tx);
-
-    row0(&mut view);
-    view.open_chain();
-
-    assert!(!view.sidebar.keys && view.toast.is_some());
 }

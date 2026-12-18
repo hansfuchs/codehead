@@ -16,7 +16,7 @@ focus, each with its letter.
 | `#` | your [shortcuts](/docs/dx/shortcuts/): saved prompt text |
 | `!` | shell mode: `enter` runs the command, the thread shows its output |
 | `ctrl+v` | paste a clipboard image |
-| `alt+t` | hides the threads sidebar, again: shows it with the keys |
+| `alt+t` | the threads popup: switch to another thread |
 | `alt+m` | the quick commands, from every field |
 | `ctrl+enter` | send |
 

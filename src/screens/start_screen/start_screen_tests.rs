@@ -46,9 +46,6 @@ pub(crate) fn app_with(drafts: Option<&std::path::Path>) -> App {
 
     app.home = dir;
 
-    // the threads sidebar off (quick → b): the tabs' layouts as drawn without it
-    crate::ui::sidebar::hide();
-
     // 1 fixed agent: the machine's agents must not change the tests
     app.agent_list.agents = vec![Agent {
         name: "amon".into(),
@@ -182,8 +179,8 @@ mod task_access;
 #[path = "start_screen_task_sidebar_tests.rs"]
 mod task_sidebar;
 
-#[path = "start_screen_threads_sidebar_tests.rs"]
-mod threads_sidebar;
+#[path = "start_screen_threads_popup_tests.rs"]
+mod threads_popup;
 
 #[path = "start_screen_code_tab_tests.rs"]
 mod code_tab;

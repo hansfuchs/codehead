@@ -12,7 +12,7 @@ impl View {
         self.draw_activity(frame, &activity);
         self.draw_bar(frame, top);
         self.draw_prompt_status(frame, prompt.title);
-        self.draw_sidebar(frame);
+        self.draw_header_cost(frame, prompt.header);
         let commands = self.draw_prompt(frame, prompt.input, prompt.bubble, activity.search);
 
         self.checks_pane
@@ -29,7 +29,7 @@ impl View {
 }
 
 /// The wide changes / merge / files view: the chat column right of it (AREA) on the section
-/// bg, as the sidebar.
+/// bg.
 fn fill_chat_column(frame: &mut Frame, area: Rect, wide: bool) {
     if !wide {
         return;

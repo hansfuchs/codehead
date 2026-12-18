@@ -179,9 +179,9 @@ pub(super) fn came_tag(place: Place) -> Option<&'static str> {
     }
 }
 
-/// The chain marks of the card in RECT: a head's `N threads` right on its status row (the row
-/// above its tags line, if TAGGED), a member's gutter.
-pub(super) fn draw_place(buf: &mut Buffer, rect: Rect, place: Place, tagged: bool) {
+/// The chain marks of the card in RECT: a head's `N threads` right on its status row, a
+/// member's gutter.
+pub(super) fn draw_place(buf: &mut Buffer, rect: Rect, place: Place) {
     match place {
         Place::Head { count, open } if count > 1 => {
             let tag = format!(" {count} threads {} ", if open { "←" } else { "→" });
@@ -191,7 +191,7 @@ pub(super) fn draw_place(buf: &mut Buffer, rect: Rect, place: Place, tagged: boo
             draw_tag(
                 buf,
                 rect.right().saturating_sub(width + 2),
-                rect.bottom().saturating_sub(1 + u16::from(tagged)),
+                rect.bottom().saturating_sub(1),
                 rect.right(),
                 &tag,
             );

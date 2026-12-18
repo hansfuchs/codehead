@@ -20,7 +20,7 @@ also work together: codehead runs in a herdr pane.
 
 | herdr | codehead |
 | --- | --- |
-| workspace | a repository; its threads sit together in the sidebar |
+| workspace | a repository; its threads sit together in the threads list |
 | pane with an agent | a [thread](/docs/concepts/threads/) with 1 agent or more |
 | state `blocked` | the agent waits on you: yellow, with a notification |
 | state `done` | `●` unread on the thread's row |

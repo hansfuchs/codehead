@@ -52,12 +52,12 @@ impl App {
         !self.compose.simple && (self.code_tab.resolve)(&self.code_tab.dir, None).is_some()
     }
 
-    /// The code tab's editor has the keys: its tab, 0 overlay, 0 tabs row, 0 sidebar keys.
+    /// The code tab's editor has the keys: its tab, 0 overlay, 0 tabs row, 0 threads popup.
     pub(super) fn editor_keys(&self) -> bool {
         self.compose.screen == super::Screen::Pick
             && self.tab == Tab::Code
             && !self.tabs_focus
-            && !self.sidebar_keys()
+            && !self.threads_popup_open()
             && self.overlays.modal.is_none()
             && self.overlays.menu.is_none()
             && self.overlays.ctx.is_none()
@@ -191,7 +191,6 @@ impl App {
 
         if press {
             self.tabs_focus = false;
-            self.thread_list.sidebar.keys = false;
         }
 
         code::with(&self.code_tab.dir, |session| session.mouse(event, area));

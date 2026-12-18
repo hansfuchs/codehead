@@ -104,10 +104,10 @@ fn zero_spaces_draw_no_space_row_on_the_agents_tab() {
 }
 
 #[test]
-fn the_threads_sidebar_on_its_space_row_shows_the_rows_keys_in_the_footer() {
+fn the_threads_popup_on_its_space_row_shows_the_rows_keys_in_the_footer() {
     let mut app = test_app();
 
-    app.focus_threads_sidebar();
+    app.open_threads_popup();
     app.thread_list.tlist.spaces = vec![space("work"), space("personal")];
     app.thread_list.tlist.focus = crate::features::thread_list::Focus::Space;
     app.tabs_focus = false;
@@ -118,11 +118,11 @@ fn the_threads_sidebar_on_its_space_row_shows_the_rows_keys_in_the_footer() {
     assert!(!footer.contains("ctrl+f"), "{footer}");
 }
 
-/// The dump's threads sidebar: cards of work, personal, 0 space; the keys on the space row.
+/// The dump's threads popup: cards of work, personal, 0 space; the keys on the space row.
 pub(crate) fn threads_on_space_row(width: u16, height: u16) -> ratatui::buffer::Buffer {
     let mut app = test_app();
 
-    app.focus_threads_sidebar();
+    app.open_threads_popup();
     app.thread_list.tlist.spaces = vec![space("work"), space("personal")];
     app.thread_list.tlist.set_cards(vec![
         card("t1", |card| card.space = Some("work".into())),

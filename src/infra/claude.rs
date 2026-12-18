@@ -1,4 +1,4 @@
-//! Claude Code sessions (~/.claude/projects/*/*.jsonl) for the threads sidebar.
+//! Claude Code sessions (~/.claude/projects/*/*.jsonl) for the threads popup.
 //! A pick starts a new thread in the session's dir, with the session's last response as context.
 
 use std::collections::HashSet;
@@ -23,7 +23,7 @@ pub(crate) struct Session {
     pub when: String,
     /// Thread id: the context comes from a codehead thread, not a free Claude Code session.
     pub thread: Option<String>,
-    /// Main checkout of the git repo of CWD (repo filter of the threads sidebar).
+    /// Main checkout of the git repo of CWD (repo filter of the threads popup).
     #[serde(default)]
     pub repo: Option<PathBuf>,
 }

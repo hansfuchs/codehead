@@ -2,6 +2,7 @@ use super::{App, Field, Outcome, Screen, Session, Tab, Target, claude};
 
 impl App {
     pub(super) fn open_compose(&mut self) {
+        self.close_threads_popup();
         self.compose.screen = Screen::Compose;
         self.tabs_focus = false;
         self.compose.field = Field::Prompt;

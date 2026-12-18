@@ -12,8 +12,8 @@ impl App {
 
     pub(super) fn commands(&self) -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
         match (self.compose.screen, self.tab) {
-            // the sidebar's list with the keys: its letters, its menu
-            _ if self.sidebar_keys() => commands_threads(),
+            // the threads popup: its list's letters, its menu
+            _ if self.threads_popup_open() => commands_threads(),
             (Screen::Compose, _) => commands_compose(),
             (Screen::Pick, Tab::Notes) => commands_notes(),
             (Screen::Pick, Tab::Code) => commands_code(self.editor_keys()),
@@ -38,7 +38,7 @@ impl App {
         let mut items = Vec::new();
 
         let title = match self.cur_tab() {
-            _ if self.sidebar_keys() => "threads",
+            _ if self.threads_popup_open() => "threads",
             Tab::Code => "code",
             Tab::New => "task",
             Tab::Notes => "notes",
@@ -76,7 +76,7 @@ impl App {
     /// The open PR has the keys: its menu, as in a thread.
     fn request_menu(&mut self) -> Option<(String, Vec<crate::ui::context_menu::Item<crate::ui::context_menu::Act>>)> {
         let on_merge = self.compose.screen == Screen::Pick && self.tab == Tab::Merge;
-        if !on_merge || self.tabs_focus || self.sidebar_keys() {
+        if !on_merge || self.tabs_focus || self.threads_popup_open() {
             return None;
         }
 
@@ -112,11 +112,7 @@ impl App {
 
         cmds.extend([
             Cmd::new("u", "notifications", Act::Notifications),
-            Cmd::new(
-                "b",
-                crate::ui::sidebar::toggle_label(self.thread_list.sidebar.shown()),
-                Act::Sidebar,
-            ),
+            Cmd::new("b", "threads: open another one", Act::Threads),
         ]);
 
         let mut items: Vec<crate::screens::quick_menu::Item> = cmds
@@ -136,7 +132,7 @@ impl App {
         );
         items.push(crate::screens::quick_menu::Item::key_row(
             &crate::infra::config::sidebar_key().label,
-            "the threads sidebar: show, hide",
+            "the threads popup",
             "keys",
         ));
         self.overlays.menu = Some(crate::screens::quick_menu::Menu::new(items));
@@ -251,7 +247,7 @@ fn commands_threads() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
             Cmd::new("menu", "quit codehead", Act::Quit),
         ],
         vec![
-            ("↑↓", "move · ↑ on the top card: view tabs, repo tabs, tabs"),
+            ("↑↓", "move · ↑ on the top card: view tabs, repo tabs"),
             ("←→", "previous / next repo (on the view tabs: the view)"),
             ("space", "select thread"),
             (

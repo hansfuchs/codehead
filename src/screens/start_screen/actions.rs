@@ -43,7 +43,7 @@ impl App {
             Act::SaveDraft => self.save_draft(),
             // asked first: the reset drops picked notes and context
             Act::Reset => action_reset(self),
-            Act::Sidebar => self.toggle_sidebar(),
+            Act::Threads => self.toggle_threads_popup(),
             Act::TabsRow => self.tabs_focus = true,
             Act::Editor => self.open_code_tab(),
             Act::Notifications => {
@@ -153,7 +153,7 @@ fn action_agent_filter(app: &mut App) {
 }
 
 fn action_thread(app: &mut App, act: crate::features::thread_list::Act) {
-    app.focus_threads_sidebar();
+    app.open_threads_popup();
 
     if let crate::features::thread_list::Out::Open(card) = app.thread_list.tlist.run(act) {
         app.open_card(&card);
@@ -161,7 +161,7 @@ fn action_thread(app: &mut App, act: crate::features::thread_list::Act) {
 }
 
 fn action_thread_filter(app: &mut App) {
-    app.focus_threads_sidebar();
+    app.open_threads_popup();
     app.thread_list.tlist.filter.move_end();
     app.thread_list.tlist.filtering = true;
 }
@@ -231,7 +231,7 @@ fn action_collapse_all(app: &mut App) {
 }
 
 fn action_delete_threads_rows(app: &mut App) {
-    app.focus_threads_sidebar();
+    app.open_threads_popup();
     app.thread_list.tlist.run(crate::features::thread_list::Act::Delete);
 }
 
@@ -393,7 +393,7 @@ fn reload_settings(app: &mut App) {
 
 fn reload_screen(app: &mut App) {
     match app.tab {
-        _ if app.sidebar_keys() => app.load_threads(),
+        _ if app.threads_popup_open() => app.load_threads(),
         Tab::Code => {}
         Tab::Merge => {
             let key = app.merge_tab.key(KeyEvent::from(KeyCode::Char('r')));

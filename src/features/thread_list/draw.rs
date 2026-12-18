@@ -102,14 +102,9 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
         frame.render_widget(Paragraph::new(line).wrap(ratatui::widgets::Wrap { trim: false }), foot);
     }
 
-    // a sidebar's dropdown and form cover the screen right of it: its host draws them after that
-    // screen
-    if state.cards_at != super::CardsAt::Flush {
-        state.draw_over(frame, area);
-    }
+    state.draw_over(frame, area);
 }
 
-/// Rows of LINE wrapped in LIST's width: max. half of LIST.
 /// Status tabs (active) / the archived note: a fixed row, out of the list's scroll, left of the
 /// count of hidden cards (that many columns at the row's right end).
 fn draw_status_row(state: &mut ThreadList, frame: &mut Frame, row: Rect, count_width: u16) {
@@ -142,6 +137,7 @@ fn draw_status_row(state: &mut ThreadList, frame: &mut Frame, row: Rect, count_w
     );
 }
 
+/// Rows of LINE wrapped in LIST's width: max. half of LIST.
 fn foot_height(line: &Line<'_>, list: Rect) -> u16 {
     let plain: String = line.spans.iter().map(|span| span.content.as_ref()).collect();
 
@@ -175,9 +171,9 @@ fn draw_filter_header(state: &mut ThreadList, frame: &mut Frame, filter_row: Rec
         String::new()
     };
 
-    // switch: the list is the keys' (typing filters); manage: ctrl+f gives them to the filter
+    // switch: the filter is the keys' (typing filters); manage: ctrl+f gives them to the filter
     let (focused, hint) = match state.mode {
-        Mode::Switch => (state.keys == super::Keys::Held, ""),
+        Mode::Switch => (true, ""),
         Mode::Manage => (state.filtering, "ctrl+f: filter by name"),
     };
 

@@ -152,7 +152,7 @@ then says `⚠ sandbox off · other spaces visible`. The space page's row **sand
 ## In the TUI
 
 - **Filter row `space`** on the threads, agents and merge tabs and in the threads
-  sidebar: `space   all 7  work 4  personal 3`. `←` `→` pick; 1 pick per session, the same
+  list (`alt+t`): `space   all 7  work 4  personal 3`. `←` `→` pick; 1 pick per session, the same
   on every tab. Settings → agents adds `any space` (agents of 0 space). A pull request belongs to the
   space that lists its GitHub owner. Switching is a filter, never a mode: both spaces run side by
   side.

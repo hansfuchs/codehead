@@ -6,7 +6,7 @@ use super::{App, Frame, Line, Paragraph, Rect, Row, Span, Style, theme};
 impl App {
     pub(super) fn draw_notes(&mut self, frame: &mut Frame, area: Rect) {
         self.note_list
-            .draw(frame, area, self.tabs_focus, self.thread_list.tlist.filtering);
+            .draw(frame, area, self.tabs_focus, self.threads_popup_open());
     }
 }
 

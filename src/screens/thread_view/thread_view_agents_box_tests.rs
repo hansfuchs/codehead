@@ -25,7 +25,7 @@ fn key(view: &mut View, code: KeyCode, modifiers: KeyModifiers) {
     view.key(KeyEvent::new(code, modifiers));
 }
 
-/// Shift+tab from the prompt: the agents of the sidebar (drawn 1st: the sidebar is on screen).
+/// Shift+tab from the prompt: the agents box (drawn 1st: tab walks what is on screen).
 fn to_agents(view: &mut View) {
     screen(view);
     key(view, KeyCode::BackTab, KeyModifiers::NONE);
@@ -465,57 +465,6 @@ fn a_replacement_joins_at_the_front() {
     assert_eq!(view.agents.order, ["nova", "zed"]);
 }
 
-/// alt+t (the older ctrl+p too): the sidebar goes, the keys stay where they are; again: it shows
-/// with the keys in its threads. esc there: the keys back, the sidebar stays. quick → b: the same.
-#[test]
-fn the_sidebar_key_hides_and_shows_the_sidebar() {
-    crate::engine::flows::fixtures::install();
-
-    let mut view = view("agentsbox-0005");
-
-    view.prompt.input.set_text("draft");
-    key(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
-    screen(&mut view);
-
-    assert!(view.sidebar.shown());
-    assert!(!view.cost_box.rect.is_empty());
-
-    key(&mut view, KeyCode::Char('t'), KeyModifiers::ALT);
-    screen(&mut view);
-
-    assert!(!view.sidebar.shown());
-    assert!(view.cost_box.rect.is_empty(), "0 hidden box takes a click");
-    assert_eq!(view.region(), Region::View);
-
-    key(&mut view, KeyCode::Char('p'), KeyModifiers::CONTROL);
-    screen(&mut view);
-
-    assert!(view.sidebar.shown());
-    assert_eq!(view.region(), Region::Threads);
-
-    key(&mut view, KeyCode::Esc, KeyModifiers::NONE);
-    screen(&mut view);
-
-    assert!(view.sidebar.shown(), "esc: 0 hide");
-    assert_eq!(view.region(), Region::View);
-
-    key(&mut view, KeyCode::Char('m'), KeyModifiers::ALT);
-    key(&mut view, KeyCode::Char('b'), KeyModifiers::NONE);
-    screen(&mut view);
-
-    assert!(!view.sidebar.shown());
-
-    key(&mut view, KeyCode::Char('t'), KeyModifiers::ALT);
-    key(&mut view, KeyCode::Char('t'), KeyModifiers::ALT);
-    screen(&mut view);
-
-    assert!(!view.sidebar.shown(), "shown, then hidden before a draw");
-    assert_eq!(view.region(), Region::View);
-    assert_eq!(view.prompt.input.text(), "draft");
-
-    crate::ui::sidebar::show();
-}
-
 /// alt+3 from the agents box and on the shown tab with the keys in the prompt: the view has them.
 #[test]
 fn a_tabs_key_gives_its_view_the_keys_from_every_region() {
@@ -523,7 +472,7 @@ fn a_tabs_key_gives_its_view_the_keys_from_every_region() {
 
     key(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
 
-    for region in [Region::Prompt, Region::Agents, Region::Threads] {
+    for region in [Region::Prompt, Region::Agents] {
         view.set_region(region);
         key(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
 

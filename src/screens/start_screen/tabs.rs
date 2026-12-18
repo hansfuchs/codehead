@@ -16,8 +16,8 @@ impl App {
         self.flow_selection.flow_menu = None;
         self.repository.repo_pick = None;
 
-        // a tab picked: its content has the keys, not the threads sidebar
-        self.thread_list.sidebar.keys = false;
+        // a tab picked: its content in view, not the threads popup over it
+        self.close_threads_popup();
 
         // leaving the settings: their last edit applies
         if tab != Tab::Settings && self.compose.screen == Screen::Pick && self.tab == Tab::Settings {

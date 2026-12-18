@@ -67,7 +67,7 @@ fn escape_closes_local_controls_without_switching_tabs() {
 
     assert!(app.outcome.is_none() && app.tab == Tab::Agents);
 
-    app.focus_threads_sidebar();
+    app.open_threads_popup();
     key(&mut app, KeyCode::Char('f'), KeyModifiers::CONTROL);
     app.paste("thread filter");
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
@@ -76,6 +76,11 @@ fn escape_closes_local_controls_without_switching_tabs() {
 
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 
+    assert!(app.threads_popup_open() && app.thread_list.tlist.query().is_empty());
+
+    key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+
+    assert!(!app.threads_popup_open());
     assert!(app.outcome.is_none() && app.tab == Tab::Agents);
 
     app.open_notes();

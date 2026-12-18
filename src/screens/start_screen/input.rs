@@ -20,11 +20,6 @@ impl App {
             return done;
         }
 
-        // the threads sidebar with the keys (alt+t, a click): its list's
-        if self.threads_sidebar_key(key) {
-            return;
-        }
-
         // the new space form of the task (`+ new space`): every key
         if self.space_form_key(key) {
             return;
@@ -178,10 +173,7 @@ impl App {
                         .as_ref()
                         .is_some_and(crate::features::settings::Settings::holds_esc))
                 || (self.tab == Tab::Flows && self.flows_tab.typing()));
-        let thread_controls = self.sidebar_keys()
-            && (self.thread_list.tlist.modal()
-                || !self.thread_list.tlist.query().is_empty()
-                || !self.thread_list.tlist.sel.is_empty());
+        let thread_controls = self.threads_popup_open();
 
         self.overlays.modal.is_none()
             && self.draft_selection.drafts_menu.is_none()
@@ -396,7 +388,9 @@ fn key_tabs(app: &mut App, key: KeyEvent, ctrl: bool) {
 }
 
 fn key_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
-    key_global_overlays(app, key).or_else(|| key_local_overlays(app, key))
+    key_global_overlays(app, key)
+        .or_else(|| app.threads_popup_key(key).then_some(()))
+        .or_else(|| key_local_overlays(app, key))
 }
 
 fn key_global_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
@@ -416,7 +410,7 @@ fn key_global_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
 
     if crate::infra::config::is_sidebar_key(&key) {
         app.overlays.menu = None;
-        app.toggle_sidebar();
+        app.toggle_threads_popup();
         return Some(());
     }
 
@@ -431,7 +425,9 @@ fn key_global_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
         };
     }
 
-    if crate::infra::config::is_quick_key(&key) {
+    // the edit form of a thread keeps the keys
+    if crate::infra::config::is_quick_key(&key) && !app.thread_list.tlist.editing() {
+        app.close_threads_popup();
         app.overlays.last_esc = None;
         return {
             app.open_menu();
@@ -454,7 +450,7 @@ fn key_global_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
         };
     }
 
-    if crate::ui::context_menu::is_key(&key) && !app.sidebar_keys() && app.overlays.modal.is_none() {
+    if crate::ui::context_menu::is_key(&key) && !app.threads_popup_open() && app.overlays.modal.is_none() {
         app.overlays.last_esc = None;
         return {
             app.open_ctx();

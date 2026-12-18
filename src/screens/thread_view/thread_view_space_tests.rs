@@ -241,9 +241,9 @@ pub(crate) fn sandbox_off_card(width: u16, height: u16) -> ratatui::buffer::Buff
     buffer(view("dump-wall", Some("work"), true), width, height)
 }
 
-/// The dump's chat sidebar of a thread of work: its thread list with the space row.
-pub(crate) fn sidebar_space_row(width: u16, height: u16) -> ratatui::buffer::Buffer {
-    let mut view = view("dump-sidebar", Some("work"), false);
+/// The dump's threads popup in a thread of work: its list with the space row.
+pub(crate) fn threads_space_row(width: u16, height: u16) -> ratatui::buffer::Buffer {
+    let mut view = view("dump-threads", Some("work"), false);
     let cards = [
         ("work", "fix the deploy"),
         ("personal", "plan the trip"),
@@ -263,15 +263,16 @@ pub(crate) fn sidebar_space_row(width: u16, height: u16) -> ratatui::buffer::Buf
         ..Default::default()
     })
     .collect();
-    let mut list = crate::features::thread_list::ThreadList::new(
+    let list = crate::features::thread_list::ThreadList::new(
         crate::features::thread_list::Mode::Switch,
         Some(view.id.clone()),
         None,
         cards,
     );
 
-    list.spaces = spaces();
-    view.sidebar.list = Some(list);
+    view.threads_overlay.list = Some(list);
+    view.open_threads_overlay();
+    view.threads_overlay.open_list().unwrap().spaces = spaces();
     crate::ui::space_filter::set_pick(None);
 
     buffer(view, width, height)

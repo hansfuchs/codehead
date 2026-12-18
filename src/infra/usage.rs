@@ -110,9 +110,9 @@ keys:    1 key, 1 meaning: a letter key never acts with ctrl / alt / ⌘ held (a
          outward or destructive keys ask first: a 2nd press (d d, S S, ctrl+d ctrl+d, enter enter).
          the same keys on every screen: tab / shift+tab: the next / previous region (focus); arrows:
          inside it. ctrl+. (shift+F10 in any terminal): the context menu, the actions of the thing in
-         focus, beside it. alt+t: hides, shows the threads. alt+m: quick. e: the IDE / editor at the thing. d d: delete. r: read again.
+         focus, beside it. alt+t: opens, closes the threads. alt+m: quick. e: the IDE / editor at the thing. d d: delete. r: read again.
 tabs:    start screen: F1-F4 (alt+1-4): code, new, merge, settings (word jumps: ctrl / alt+←→);
-         alt+t: hides, shows the threads sidebar left of them, as in a thread. the code tab: see
+         alt+t: opens, closes the threads popup over them, as in a thread. the code tab: see
          \"editor\" below; alt+1 there: the keys to the tabs row and back. tab / shift+tab: the
          tabs row ↔ the tab's content (settings: its sub-tabs too). ←→ on a row of tabs: the next /
          previous tab; ↑↓: the fields.
@@ -208,10 +208,9 @@ editor:  alt+1 (F1) on every tab: the code tab, the keys in its editor; alt+1 th
          the sidebar's (alt+t, ctrl+p): F2-F5, esc and tab are the editor's. esc and tab never walk
          into it. ctrl+p for the editor too: set keys.sidebar (\"alt+t\" will do).
          a terminal that keeps alt+digit for itself (its tabs): F1.
-sidebar: alt+t on every screen (setting keys.sidebar; ctrl+p, the older key, too while it is not
-         set): hides the threads sidebar for the session (its columns go to the view), again: shows
-         it, the keys in its threads. esc there: the keys back where they were (editor, prompt,
-         view), the sidebar stays. quick → b: the same key.
+threads: alt+t on every screen (setting keys.sidebar; ctrl+p, the older key, too while it is not
+         set): opens the threads popup over the view. esc, alt+t or a click beside it closes it.
+         quick → b: the same key.
 quick:   alt+m on every screen (setting keys.quick): new, home, settings, notifications + the
          commands of the screen + its keys. ↑↓ move, enter or a row's letter runs, esc / tab /
          alt+m closes. ctrl+i, the older key, still works outside the editor while the

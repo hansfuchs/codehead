@@ -76,7 +76,7 @@ folder, and a 2nd thread can run next to it.
 - Send more at any time with `ctrl+enter`. An agent with a question waits for your answer below
   the chat.
 - `esc esc` goes back to the start screen and the thread keeps running. Open it again from the
-  threads sidebar (`alt+t`).
+  threads (`alt+t`).
 
 ## 7. Review the work
 

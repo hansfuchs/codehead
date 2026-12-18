@@ -16,13 +16,8 @@ pub(crate) fn ago(at: u64) -> String {
 pub(crate) const WAVE: [&str; 4] = ["░▒▓", "▒▓▒", "▓▒░", "▒░▒"];
 pub(crate) const WAVE_MS: u128 = 150;
 
-/// Rows of a row: an empty row (the gap to the row above), title, status.
-pub(crate) const CARD_H: u16 = 3;
-
-/// Rows of a card: `CARD_H`, +1 for its tags line (TAGGED).
-pub(crate) fn card_h(tagged: bool) -> u16 {
-    CARD_H + u16::from(tagged)
-}
+/// Rows of a card: an empty row (the gap to the card above), title, branch, status.
+pub(crate) const CARD_H: u16 = 4;
 
 /// S cut to W display columns (… at the cut).
 pub(crate) fn fit(text: &str, width: usize) -> String {
@@ -54,8 +49,8 @@ pub(crate) fn fit(text: &str, width: usize) -> String {
     out
 }
 
-/// CARD as a row in AREA: an empty row on top, then title, status, tags. 0 borders,
-/// 0 rules: the empty row parts 2 threads and stays empty.
+/// CARD as a row in AREA: an empty row on top, then title and age, branch, status and tags.
+/// 0 borders, 0 rules: the empty row parts 2 threads and stays empty.
 pub(crate) fn draw_card(
     buf: &mut ratatui::buffer::Buffer,
     area: ratatui::layout::Rect,
@@ -68,19 +63,24 @@ pub(crate) fn draw_card(
     }
 
     let body = ratatui::layout::Rect {
-        x: area.x + look.inset,
+        x: area.x + 1,
         y: area.y + 1,
-        width: area.width.saturating_sub(look.inset + 1),
+        width: area.width.saturating_sub(2),
         height: area.height - 1,
     };
     let lines = card_lines(card, look, body.width as usize, tick);
 
     Paragraph::new(lines).style(theme::text()).render(body, buf);
 
+    let age = ago(card.activity);
+    let age_x = body.right().saturating_sub(age.chars().count() as u16);
+
+    buf.set_string(age_x, body.y, &age, theme::muted());
+
     if card.unread {
         buf.set_string(
-            area.right().saturating_sub(2),
-            area.y + 1,
+            age_x.saturating_sub(if age.is_empty() { 1 } else { 2 }),
+            body.y,
             "●",
             theme::fg(theme::pal().info()).add_modifier(Modifier::BOLD),
         );
@@ -101,10 +101,13 @@ pub(crate) fn draw_card(
     }
 }
 
-/// The lines of CARD in WIDTH columns: title, status, tags.
+/// The lines of CARD in WIDTH columns: title, branch, status and tags.
 fn card_lines(card: &Card, look: Look<'_>, width: usize, tick: usize) -> Vec<Line<'static>> {
-    // the unread dot: right of the title, on its row
+    let age = ago(card.activity).chars().count();
+
+    // right of the title, on its row: the unread dot, the age
     let title_width = width
+        .saturating_sub(if age > 0 { age + 1 } else { 0 })
         .saturating_sub(if card.unread { 2 } else { 0 })
         .saturating_sub(if look.mark.is_some() { 2 } else { 0 });
 
@@ -114,15 +117,6 @@ fn card_lines(card: &Card, look: Look<'_>, width: usize, tick: usize) -> Vec<Lin
         theme::text()
     };
 
-    let mut status = card_status(card, tick);
-
-    append_leftover(card, &mut status);
-    append_usage(card, &mut status);
-
-    if look.age {
-        append_age(card, width, &mut status);
-    }
-
     let mut title = title_line(card, title_width, title_st);
 
     // the select mark: on the title row, the title gives up its 2 columns
@@ -130,15 +124,40 @@ fn card_lines(card: &Card, look: Look<'_>, width: usize, tick: usize) -> Vec<Lin
         title.spans.insert(0, mark_span(picked));
     }
 
-    let mut lines = vec![title];
+    let place = Span::styled(fit(&work_place(card), width), theme::muted());
 
-    lines.push(Line::from(status));
+    vec![
+        title,
+        Line::from(place),
+        Line::from(tagged_status(card, look.tags, tick)),
+    ]
+}
 
-    if !look.tags.is_empty() {
-        lines.push(Line::from(look.tags.to_vec()));
+/// The branch CARD works on, else the folder it works in.
+fn work_place(card: &Card) -> String {
+    if !card.branch.is_empty() {
+        return card.branch.clone();
     }
 
-    lines
+    card.dir
+        .as_deref()
+        .and_then(std::path::Path::file_name)
+        .map_or_default(|name| name.to_string_lossy().into_owned())
+}
+
+/// `STATE · TAGS · usage`.
+fn tagged_status(card: &Card, tags: &[Span<'static>], tick: usize) -> Vec<Span<'static>> {
+    let mut status = card_status(card, tick);
+
+    if !tags.is_empty() {
+        status.push(Span::styled(" · ", theme::muted()));
+        status.extend_from_slice(tags);
+    }
+
+    append_leftover(card, &mut status);
+    append_usage(card, &mut status);
+
+    status
 }
 
 fn mark_span(picked: bool) -> Span<'static> {
@@ -178,13 +197,10 @@ use crate::domain::thread_card::has_draft;
 pub(crate) struct Look<'tags> {
     pub cursor: Cursor,
     pub here: bool,
-    pub age: bool,
-    /// Its tags (a note, its place in a chain): own line below the status line. Empty: 0 line.
+    /// Its tags (a note, its place in a chain): on the status row.
     pub tags: &'tags [Span<'static>],
     /// The select mark left of the title (manage mode): picked or not. `None`: 0 mark.
     pub mark: Option<bool>,
-    /// Empty columns left of the text.
-    pub inset: u16,
 }
 
 /// Where the list's cursor is, seen from a row.
@@ -293,19 +309,6 @@ fn append_usage(card: &Card, status: &mut Vec<Span<'static>>) {
 
     for part in parts {
         status.push(Span::styled(format!(" · {part}"), theme::muted()));
-    }
-}
-
-fn append_age(card: &Card, width: usize, status: &mut Vec<Span<'static>>) {
-    let used: usize = status.iter().map(ratatui::prelude::Span::width).sum();
-    let tail = [ago(card.activity), card.branch.clone()]
-        .into_iter()
-        .filter(|text| !text.is_empty())
-        .collect::<Vec<_>>()
-        .join(" · ");
-
-    if !tail.is_empty() && used + 3 < width {
-        status.push(Span::styled(fit(&format!(" · {tail}"), width - used), theme::muted()));
     }
 }
 

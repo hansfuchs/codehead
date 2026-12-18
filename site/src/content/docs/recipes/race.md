@@ -22,7 +22,7 @@ description: The same task in 2 worktrees. You keep the better result.
    codehead -a HAL -b race/hal "rate limit the public API"
    ```
 
-3. Wait for both. `alt+t` shows the 2 threads side by side in the sidebar.
+3. Wait for both. `alt+t` shows the 2 threads in the list.
 4. Compare in this order: the ledger rows, the size of the diff, then the code (`F3` in each).
 5. Ship the winner.
 6. Delete the other thread: `d` on its row, then `enter`. Its worktree goes, uncommitted files go into a git

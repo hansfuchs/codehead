@@ -1,4 +1,4 @@
-use super::{INPUT_ROWS, MIN_INPUT_ROWS, Rect, View, input_width};
+use super::{INPUT_ROWS, MIN_HEADER_SCREEN, MIN_INPUT_ROWS, Pane, Rect, View, header_rows, input_width};
 
 pub(super) struct PromptLayout {
     pub(super) area: Rect,
@@ -8,6 +8,8 @@ pub(super) struct PromptLayout {
     pub(super) bubble: Rect,
     /// The checks pane right of the bubble (0 width: off).
     pub(super) checks: Rect,
+    /// The agent cards + the tokens box (0 rows: off).
+    pub(super) header: Rect,
     pub(super) title: Rect,
 }
 
@@ -42,8 +44,15 @@ impl PromptLayout {
             ..area
         };
         let checks = checks_rect(bubble, side);
+        let header_height = header_height(view, area);
+        let header = Rect {
+            // 1 empty row (the header's last) above the prompt box
+            y: bubble_top.saturating_sub(header_height),
+            height: header_height,
+            ..area
+        };
         let title = Rect {
-            y: bubble_top.saturating_sub(1),
+            y: header.y.saturating_sub(1),
             height: 1,
             ..area
         };
@@ -55,9 +64,23 @@ impl PromptLayout {
             input,
             bubble,
             checks,
+            header,
             title,
         }
     }
+}
+
+/// Rows of the agent cards + the tokens box above the prompt: the chat tab only. 0: off.
+fn header_height(view: &View, area: Rect) -> u16 {
+    if area.height < MIN_HEADER_SCREEN || view.agents.members.is_empty() || view.panes.pane != Pane::Chat {
+        return 0;
+    }
+
+    let compact = header_rows(view.member_harnesses(), view.agents.members.len()) + 1;
+
+    // the expanded tokens box: the header grows for it, the stream gives the rows
+    view.expanded_header_rows(area)
+        .map_or(compact, |rows| rows.max(compact))
 }
 
 /// Text rows of the empty prompt in AREA: 1/4 of the rows over 16, max. `MIN_INPUT_ROWS`; 1 on a short

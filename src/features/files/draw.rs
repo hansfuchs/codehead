@@ -10,7 +10,7 @@ impl View {
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect) {
         draw_view(self, frame, area);
 
-        // the list column on the section bg, as the chat view's sidebar
+        // the list column on the section bg, as the sidebars
         if !self.files.is_empty() {
             let (list_width, _, list, _) = file_layout(area, frame.area().width);
 
@@ -283,7 +283,7 @@ fn draw_rows_and_preview(view: &mut View, frame: &mut Frame<'_>, file_rows_layou
 }
 
 fn file_layout(area: Rect, screen: u16) -> (u16, Rect, Rect, Rect) {
-    // the width of the threads sidebar left of the view
+    // the width of the merge tab's PR list
     let lw = crate::ui::sidebar::width(screen).min(area.width);
 
     // too narrow for a preview right of the list (a side pane): the preview below the list

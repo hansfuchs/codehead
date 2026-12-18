@@ -283,6 +283,11 @@ impl View {
     }
 
     pub(super) fn paste(&mut self, text: &str) {
+        if let Some(list) = self.threads_overlay.open_list() {
+            list.paste(text);
+            return;
+        }
+
         if self.paste_editor(text) {
             return;
         }

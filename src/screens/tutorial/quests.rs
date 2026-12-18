@@ -91,7 +91,7 @@ fn quest_threads() -> Quest {
         tasks: vec![Task::Menu, Task::Switch],
         about: &[
             "1 thread per task, as many as you like, all at work at once.",
-            "alt+t: hides, shows the threads. enter or a click opens one. alt+m: the quick commands.",
+            "alt+t: opens, closes the threads. enter or a click opens one. alt+m: the quick commands.",
             "a thread that needs you shows it in the list.",
         ],
         doc: "concepts/threads/",

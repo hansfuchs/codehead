@@ -20,13 +20,12 @@ impl View {
             ..Default::default()
         });
         self.find.focus = false;
-        self.sidebar.keys = false;
         self.flowbars
             .iter_mut()
             .for_each(crate::features::flows::flow_bar::FlowBar::close);
 
-        // the box shows in the chat (and next to a wide changes view)
-        if self.side_view() && !self.layout.wide_split {
+        // the box shows in the chat tab only
+        if self.side_view() {
             self.set_pane(Pane::Chat);
         }
 
@@ -34,23 +33,16 @@ impl View {
     }
 
     /// The regions tab walks, as they lie on screen, left to right, then top to bottom: the
-    /// sidebar (the threads, the agents below them), the view (changes: its panel, the repo tabs,
-    /// the review; merge; files), then the chat column down to the prompt (an open question, the
-    /// prompt). Shift+tab: the same way back.
+    /// view (changes: its panel, the repo tabs, the review; merge; files), then the chat column
+    /// down to the prompt (the chat tab's agents box, an open question, the prompt). Shift+tab:
+    /// the same way back.
     pub(super) fn regions(&self) -> Vec<Region> {
         let mut regions = Vec::new();
-        let agents = !self.agents.order.is_empty() && self.sidebar.shown();
-
-        if self.sidebar.has_list() {
-            regions.push(Region::Threads);
-        }
-
-        if agents {
-            regions.push(Region::Agents);
-        }
 
         if self.side_view() {
             push_view_regions(self, &mut regions);
+        } else if !self.agents.slots.borrow().is_empty() {
+            regions.push(Region::Agents);
         }
 
         if !self.thread.asks.is_empty() {
@@ -62,11 +54,11 @@ impl View {
         regions
     }
 
-    /// The tab's content has the keys (the chat: its prompt), not the sidebar, not the prompt
+    /// The tab's content has the keys (the chat: its prompt), not the agents box, not the prompt
     /// right of a view.
     pub(super) fn tab_keys(&self) -> bool {
         match self.region() {
-            Region::Threads | Region::Agents => false,
+            Region::Agents => false,
             Region::Prompt | Region::Ask => !self.side_view(),
             Region::View | Region::Panel | Region::Repos => true,
         }
@@ -74,9 +66,7 @@ impl View {
 
     /// The region with the keys.
     pub(super) fn region(&self) -> Region {
-        if self.sidebar.keys && self.sidebar.has_list() {
-            Region::Threads
-        } else if self.agents.agents_focus.is_some() {
+        if self.agents.agents_focus.is_some() {
             Region::Agents
         } else if self.ask.focus && !self.thread.asks.is_empty() {
             Region::Ask
@@ -89,10 +79,10 @@ impl View {
 
     /// The keys to REGION; every box, bar and dropdown that holds them lets go.
     pub(super) fn set_region(&mut self, region: Region) {
-        if matches!(region, Region::Threads | Region::Agents) {
+        if region == Region::Agents {
             self.remember_region();
         } else {
-            self.sidebar.before = None;
+            self.agents.before = None;
         }
 
         self.agents.agents_focus = None;
@@ -100,14 +90,13 @@ impl View {
         self.checkout_state.repo_focus = false;
         self.checkout_state.branch_focus = false;
         self.find.focus = false;
-        self.sidebar.keys = region == Region::Threads;
         self.flowbars
             .iter_mut()
             .for_each(crate::features::flows::flow_bar::FlowBar::close);
         let side = self.side_view();
 
         match region {
-            Region::Prompt | Region::Threads => self.panes.prompt_focus = side,
+            Region::Prompt => self.panes.prompt_focus = side,
             Region::View | Region::Panel => {
                 focus_view_region(self, region);
             }
@@ -128,29 +117,24 @@ impl View {
         self.stream.dirty = true;
     }
 
-    /// The keys are about to go to the sidebar: where `leave_sidebar` brings them back to.
+    /// The keys are about to go to the agents box: where `leave_agents` brings them back to.
     fn remember_region(&mut self) {
         let region = self.region();
 
-        if self.sidebar.before.is_none() && !matches!(region, Region::Threads | Region::Agents) {
-            self.sidebar.before = Some(region);
+        if self.agents.before.is_none() && region != Region::Agents {
+            self.agents.before = Some(region);
         }
     }
 
-    /// The keys out of the sidebar, back where they came from (else the prompt).
-    pub(super) fn leave_sidebar(&mut self) {
-        let back = self.sidebar.before.take().unwrap_or(Region::Prompt);
-
-        if let Some(list) = self.sidebar.list.as_mut() {
-            list.drop_empty_filter();
-        }
+    /// The keys out of the agents box, back where they came from (else the prompt).
+    pub(super) fn leave_agents(&mut self) {
+        let back = self.agents.before.take().unwrap_or(Region::Prompt);
 
         self.set_region(back);
     }
 
     /// The owner picked PANE (its key, its tab): the keys go there. The code tab: its editor.
     pub(super) fn go_to(&mut self, pane: Pane) {
-        self.sidebar.keys = false;
         self.agents.agents_focus = None;
         self.ide.ide_pick = None;
 
@@ -168,14 +152,6 @@ impl View {
         let regions = self.regions();
         let at = regions.iter().position(|region| *region == self.region()).unwrap_or(0) as isize;
         let to = regions[(at + step).rem_euclid(regions.len() as isize) as usize];
-
-        // tab into the thread list: its cursor starts on the thread in view (a click: on the card)
-        if to == Region::Threads && !self.sidebar.keys {
-            self.sidebar
-                .list
-                .as_mut()
-                .map(crate::features::thread_list::ThreadList::cursor_to_here);
-        }
 
         self.set_region(to);
     }

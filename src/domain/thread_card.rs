@@ -21,7 +21,7 @@ pub(crate) struct Card {
     /// Worktree (else project dir) of the thread: the thread view works there.
     pub dir: Option<PathBuf>,
     pub branch: String,
-    /// Main checkout of the thread's git repo (repo filter of the threads sidebar).
+    /// Main checkout of the thread's git repo (repo filter of the threads popup).
     pub repo: Option<PathBuf>,
     /// The prompt holds an unsent message (the thread view's draft on disk).
     pub draft: bool,

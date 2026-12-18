@@ -22,7 +22,7 @@ move between the fields; `F1`-`F4` (`alt+1`-`alt+4`) switch tabs.
 
 ## Context
 
-The threads sidebar (`alt+t` on the start screen) has a **claude** view: your recent Claude Code
+The threads popup (`alt+t` on the start screen) has a **claude** view: your recent Claude Code
 sessions. `enter` on one opens the new tab in its directory, with its last response as context;
 `c` adds only the context. On a thread's row, `c` adds that thread's last response. To name a
 thread in the prompt: `>mention` → **threads**. The agents read it by its id.

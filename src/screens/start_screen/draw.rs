@@ -1,6 +1,6 @@
 use super::{
-    App, Constraint, Field, Frame, Layout, Modal, Outcome, Paragraph, Rect, Regions, Screen, Style, Tab,
-    draw_agent_filter, draw_note_filter, draw_preview, draw_preview_selection, theme, worktree_of,
+    App, Constraint, Field, Frame, Layout, Modal, Outcome, Paragraph, Rect, Regions, Screen, Tab, draw_agent_filter,
+    draw_note_filter, draw_preview, draw_preview_selection, theme, worktree_of,
 };
 
 impl App {
@@ -11,34 +11,25 @@ impl App {
 
         frame.render_widget(Paragraph::new("").style(theme::text()), area);
 
-        // the threads sidebar from the top, the header right of it (as in a thread)
-        let right = self.draw_threads_sidebar(frame, area);
         let [header, _, body, footer] = Layout::vertical([
             Constraint::Length(1),
             Constraint::Length(1),
             Constraint::Min(1),
             Constraint::Length(1),
         ])
-        .areas(right);
+        .areas(area);
         let body = Rect {
             x: body.x + 1,
             width: body.width.saturating_sub(2),
             ..body
         };
 
-        if self.thread_list.sidebar.covers() {
-            self.draw_footer(frame, footer);
-        } else {
-            self.draw_content(frame, [header, body, footer]);
-        }
-
-        if self.thread_list.sidebar.shown() {
-            self.thread_list.tlist.draw_over(frame, area);
-        }
-
+        self.draw_content(frame, [header, body, footer]);
+        self.draw_threads_popup(frame);
         self.draw_modal(frame, area);
 
-        // the context menu: above / below the field in focus (the task), right of the list (a
+        // the context menu: at the threads popup's cursor, above / below the field in focus (the
+        // task), right of the list (a
         // list tab), never over the cursor's row
         draw_overlays(self, frame, area);
 
@@ -155,21 +146,12 @@ impl App {
             Tab::Settings | Tab::Merge | Tab::Flows | Tab::Code => {}
         }
     }
-
-    pub(super) fn row_style(&self, highlighted: bool) -> Style {
-        match (
-            highlighted,
-            self.tabs_focus || self.note_list.filter_editing || self.thread_list.tlist.filtering,
-        ) {
-            (true, false) => theme::pill(),
-            (true, true) => theme::panel(),
-            _ => Style::default(),
-        }
-    }
 }
 
 pub(super) fn draw_overlays(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
-    let place = if app.compose.screen == Screen::Compose {
+    let place = if app.threads_popup_open() {
+        crate::ui::context_menu::Place::At(app.thread_row_rect(app.thread_list.tcursor))
+    } else if app.compose.screen == Screen::Compose {
         context_menu_place(app, area)
     } else if app.preview.regions.list.width > 0 {
         crate::ui::context_menu::Place::Beside(app.preview.regions.list, app.preview.regions.list.y)
@@ -263,21 +245,5 @@ pub(super) fn draw_pick_settings(app: &mut App, frame: &mut Frame<'_>, area: Rec
     if let Some(settings) = &mut app.settings {
         settings.set_repo(app.cfg.repo.as_deref());
         settings.draw(frame, area, !app.tabs_focus);
-    }
-}
-
-pub(super) fn draw_thread_list(app: &mut App, frame: &mut Frame<'_>, list: Rect) {
-    let tick = crate::domain::motion::frame(crate::engine::now_ms().into(), crate::ui::thread_card::WAVE_MS);
-
-    app.thread_list.tlist.draw(frame, list, tick);
-
-    // worktrees / claude: this screen's rows in the list's place
-    if !app.thread_list.tlist.view.cards() {
-        let rows = app.thread_list.tlist.list;
-
-        app.draw_threads(frame, rows);
-        app.thread_list
-            .threads_fx
-            .apply(frame, rows, app.thread_list.threads_version);
     }
 }

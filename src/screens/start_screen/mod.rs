@@ -167,7 +167,7 @@ fn find_rows(rows: &[(Rect, usize)], at: Position) -> Option<Rect> {
     rows.iter().map(|(rect, _)| *rect).find(|rect| rect.contains(at))
 }
 
-/// Threads sidebar row of a thread card (the menu opens it like the threads sidebar does).
+/// The row of a thread card (the menu opens it as the threads popup does).
 fn worktree_of(card: &crate::ui::thread_card::Card) -> Worktree {
     let path = card.dir.as_ref().map_or_default(|dir| dir.display().to_string());
     let thread = crate::domain::threads::Thread {
@@ -315,7 +315,7 @@ mod task_sidebar;
 mod task_sidebar_draw;
 mod task_space;
 mod threads_draw;
-mod threads_sidebar;
+mod threads_popup;
 mod where_menu;
 
 use agent_form::{AgentForm, FormPick};

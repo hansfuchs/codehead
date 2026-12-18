@@ -32,22 +32,22 @@ fn threads_are_rows_with_an_empty_row_between() {
     let one = (0..20).find(|&y| row(y).contains("one title")).unwrap();
 
     assert!(
-        row(one + 3).contains("two title"),
+        row(one + 4).contains("two title"),
         "{:#?}",
         (0..20).map(row).collect::<Vec<_>>()
     );
-    assert!(row(one - 1).trim().is_empty() && row(one + 2).trim().is_empty());
+    assert!(row(one - 1).trim().is_empty() && row(one + 3).trim().is_empty());
     assert!(!(0..20).any(|y| ["│", "┌", "──"].iter().any(|line| row(y).contains(line))));
 
     let bar = |y: u16| buffer[(0, y)].bg == theme::pal().accent;
 
-    assert!(bar(one) && bar(one + 1) && !bar(one + 3), "cursor on the 1st row");
+    assert!(bar(one) && bar(one + 1) && !bar(one + 4), "cursor on the 1st row");
 
     list.key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
     let buffer = draw(&mut list);
     let bar = |y: u16| buffer[(0, y)].bg == theme::pal().accent;
 
-    assert!(!bar(one) && bar(one + 3) && bar(one + 4), "cursor on the last row");
+    assert!(!bar(one) && bar(one + 4) && bar(one + 5), "cursor on the last row");
 }
 
 /// A step to review: the status line says so, the step note adds 0 tag. Another note still tags.

@@ -1,5 +1,5 @@
 //! The space filter row: ` space      all 7   work 4   personal 3`. 1 pick per session, shared
-//! by the threads, agents and merge tabs and the thread sidebar. ←→ (the owner's widget
+//! by the threads, agents and merge tabs and the threads popup. ←→ (the owner's widget
 //! routes them) step the pick; only shown with 1+ space.
 
 use std::cell::RefCell;
@@ -33,7 +33,7 @@ pub(crate) fn set_pick(choice: Option<String>) {
 }
 
 /// The pick as a row of SPACES sees it (ANY: the row has `any space`): a pick it lacks (a
-/// deleted space, `any space` on the threads sidebar), or 0 spaces: all.
+/// deleted space, `any space` on the threads popup), or 0 spaces: all.
 pub(crate) fn pick_in(spaces: &[Space], any: bool) -> Option<String> {
     pick().filter(|id| (any && id == ANY) || spaces.iter().any(|space| &space.id == id))
 }

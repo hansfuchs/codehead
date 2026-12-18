@@ -2,7 +2,7 @@ use super::*;
 
 /// Repo tabs over cards and this screen's rows; the claude view: the sessions of the repo.
 #[test]
-fn threads_sidebar_repo_tabs_and_the_claude_view() {
+fn threads_popup_repo_tabs_and_the_claude_view() {
     crate::engine::flows::fixtures::install();
 
     let mut app = test_app();
@@ -29,7 +29,7 @@ fn threads_sidebar_repo_tabs_and_the_claude_view() {
         card("two", |card| card.repo = Some("/x/beta".into())),
         card("three", |card| card.repo = Some("/x/beta".into())),
     ]);
-    app.focus_threads_sidebar();
+    app.open_threads_popup();
     let text = dump(&mut app, 120, 40);
     let row = text.lines().find(|line| line.contains("repo ")).expect("repo tabs");
 

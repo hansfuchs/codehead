@@ -1,4 +1,4 @@
-//! The sidebar's thread list: the card read (background). Sized
+//! The thread list: the card read (background). Sized
 //! like the owner's machine: 140 threads, 101 archived, logs of 600 KB.
 
 use std::path::PathBuf;

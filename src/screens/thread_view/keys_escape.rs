@@ -4,7 +4,8 @@ impl View {
     pub(super) fn key_escape(&mut self, key: KeyEvent) -> Option<bool> {
         match key.code {
             KeyCode::Esc if self.disarm_choice() => return Some(false),
-            KeyCode::Esc if self.cost_box.expanded => {
+            // on another tab 0 box is on screen: esc does what it does there
+            KeyCode::Esc if self.cost_box.expanded && self.cost_box.rect.width > 0 => {
                 self.cost_box.toggle();
                 return Some(false);
             }

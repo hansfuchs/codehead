@@ -45,7 +45,6 @@ impl View {
                 height: 1,
                 ..self.layout.view_rect
             }),
-            Region::Threads => Place::At(self.sidebar.list_rect()),
             Region::Agents => {
                 let at = self.agents.agents_focus.as_ref().map_or(0, |focus| focus.at);
 
@@ -91,7 +90,7 @@ fn context_items(view: &mut View) -> Option<(String, Vec<crate::ui::context_menu
         Region::Prompt => Some(prompt_context(view)),
         Region::Agents => agent_context(view),
         Region::Repos => Some(repo_context()),
-        Region::Ask | Region::Threads => Some((String::new(), Vec::new())),
+        Region::Ask => Some((String::new(), Vec::new())),
         Region::View | Region::Panel => Some(pane_context(view)),
     }
 }

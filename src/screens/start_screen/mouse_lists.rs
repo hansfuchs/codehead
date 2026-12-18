@@ -194,12 +194,8 @@ pub(super) fn click_agent_card(app: &mut App, at: Position, i: usize) {
     }
 }
 
-pub(super) fn mouse_thread_list_view(app: &mut App, event: MouseEvent, at: Position, down: bool) {
+pub(super) fn mouse_thread_list_view(app: &mut App, event: MouseEvent, at: Position) {
     use crate::features::thread_list::Out;
-
-    if down {
-        app.tabs_focus = false;
-    }
 
     match app.thread_list.tlist.mouse(event) {
         Out::Open(card) => {
@@ -220,7 +216,7 @@ pub(super) fn mouse_thread_rows(app: &mut App, event: MouseEvent) {
 
     match event.kind {
         MouseEventKind::Down(MouseButton::Left) => {
-            click_thread_row(app, event, count);
+            click_thread_row(app, event);
         }
         MouseEventKind::ScrollDown => {
             app.thread_list.tcursor = (app.thread_list.tcursor + 1).min(count.saturating_sub(1));
@@ -232,16 +228,25 @@ pub(super) fn mouse_thread_rows(app: &mut App, event: MouseEvent) {
     }
 }
 
-pub(super) fn click_thread_row(app: &mut App, event: MouseEvent, count: usize) {
-    let i = app.thread_list.toffset + (event.row - app.thread_list.tlist.list.y) as usize;
+/// The item of the views worktrees / claude under EVENT.
+pub(super) fn thread_row_at(app: &App, event: MouseEvent) -> Option<usize> {
+    // the hint's row is above the 1st item
+    let row = event.row.checked_sub(app.thread_list.tlist.list.y + 1)?;
+    let i = app.thread_list.toffset + usize::from(row);
 
-    if i < count {
-        app.thread_list.tlist.focus = crate::features::thread_list::Focus::List;
+    (i < app.n_threads()).then_some(i)
+}
 
-        if i == app.thread_list.tcursor {
-            app.open_thread();
-        } else {
-            app.thread_list.tcursor = i;
-        }
+fn click_thread_row(app: &mut App, event: MouseEvent) {
+    let Some(i) = thread_row_at(app, event) else {
+        return;
+    };
+
+    app.thread_list.tlist.focus = crate::features::thread_list::Focus::List;
+
+    if i == app.thread_list.tcursor {
+        app.open_thread();
+    } else {
+        app.thread_list.tcursor = i;
     }
 }

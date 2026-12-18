@@ -215,8 +215,8 @@ pub(super) enum Act {
     OpenNotes,
     SaveDraft,
     Reset,
-    /// The threads sidebar hidden / shown.
-    Sidebar,
+    /// The threads popup opened / closed.
+    Threads,
     /// The keys out of the code tab's editor.
     TabsRow,
     /// The keys into it.

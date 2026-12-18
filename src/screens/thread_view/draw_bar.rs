@@ -12,7 +12,7 @@ impl View {
 
         self.layout.bar_rects.clear();
 
-        // column 0: the bar's text lines up with the sidebar's titles
+        // column 0: the bar's text lines up with the prompt's title
         let mut x = top.x;
 
         self.bar_panes(top, &mut x, &mut spans);

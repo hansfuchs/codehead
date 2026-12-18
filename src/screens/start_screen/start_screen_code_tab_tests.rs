@@ -67,10 +67,10 @@ fn the_code_tab_starts_its_editor_and_hands_it_the_keys() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// alt+t shows the threads with the keys and hides them again, the keys back where they were; F3
-/// is the editor's.
+/// alt+t opens the threads over the editor and closes them again, the keys back where they were;
+/// F3 is the editor's.
 #[test]
-fn the_sidebar_key_shows_and_hides_it_f3_stays_in_the_editor() {
+fn the_threads_key_opens_and_closes_them_f3_stays_in_the_editor() {
     let mut app = test_app();
     let dir = std::env::temp_dir().join(format!("codehead-start-escape-{}", std::process::id()));
 
@@ -89,18 +89,17 @@ fn the_sidebar_key_shows_and_hides_it_f3_stays_in_the_editor() {
     key(&mut app, KeyCode::Char('t'), KeyModifiers::ALT);
     let there = drawn(&mut app, 120, 30);
 
-    assert!(app.sidebar_keys() && there.contains(" THREADS "), "{there}");
+    assert!(app.threads_popup_open() && there.contains("┌ threads"), "{there}");
 
     key(&mut app, KeyCode::Char('t'), KeyModifiers::ALT);
-    drawn(&mut app, 120, 30);
 
-    assert!(app.editor_keys() && !app.thread_list.sidebar.shown());
+    assert!(app.editor_keys() && !app.threads_popup_open());
 
     // from the tabs row: back to the tabs row
     key(&mut app, KeyCode::F(1), KeyModifiers::NONE);
     key(&mut app, KeyCode::Char('t'), KeyModifiers::ALT);
 
-    assert!(app.sidebar_keys() && !app.tabs_focus);
+    assert!(app.threads_popup_open());
 
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 
@@ -116,15 +115,10 @@ fn the_sidebar_key_shows_and_hides_it_f3_stays_in_the_editor() {
 
     assert!(app.editor_keys() && app.tab == Tab::Code);
 
-    // the threads on screen, the keys in the editor: the older key hides them in 1 press
-    drawn(&mut app, 120, 30);
-
-    assert!(app.thread_list.sidebar.shown());
-
+    // the older key
     key(&mut app, KeyCode::Char('p'), KeyModifiers::CONTROL);
-    drawn(&mut app, 120, 30);
 
-    assert!(app.editor_keys() && !app.thread_list.sidebar.shown());
+    assert!(app.threads_popup_open() && !app.editor_keys());
 
     let _ = std::fs::remove_dir_all(dir);
 }

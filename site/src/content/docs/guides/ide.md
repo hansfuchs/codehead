@@ -77,7 +77,7 @@ focus-lost = true               # alt+1 to the chat saves: agents see your edits
 F5 = ":reload-all"
 ```
 
-`ctrl+p` is codehead's (the threads sidebar). `[keys] sidebar = "alt+t"` in codehead's config gives
+`ctrl+p` is codehead's (the threads). `[keys] sidebar = "alt+t"` in codehead's config gives
 it to Helix.
 
 ## See also

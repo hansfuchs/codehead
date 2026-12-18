@@ -39,7 +39,7 @@ impl View {
         }
 
         match key.code {
-            KeyCode::Esc => return self.leave_sidebar(),
+            KeyCode::Esc => return self.leave_agents(),
             KeyCode::Left | KeyCode::Char('h') => {
                 focus.at = (focus.at + count - 1) % count;
                 focus.cur = 0;
@@ -96,8 +96,7 @@ impl View {
         }
     }
 
-    /// Where the menu of AGENT opens: its name on its card (the menu right above it, in the
-    /// sidebar too). 0 card drawn (a narrow or short screen): the prompt.
+    /// Where the menu of AGENT opens: its name on its card (the menu right above it). 0 card drawn (a narrow or short screen): the prompt.
     pub(super) fn agent_anchor(&self, agent: &str) -> Rect {
         let slot = self
             .agents
@@ -165,7 +164,7 @@ impl View {
     }
 
     /// The agents box's menu above the highlighted agent's name (or its replace picker). BOUNDS:
-    /// the screen (the card can be in the sidebar).
+    /// the screen.
     pub(super) fn draw_agents_menu(&mut self, frame: &mut Frame, bounds: Rect) {
         self.agents.menu_rows.clear();
 

@@ -38,10 +38,10 @@ fn the_bar_starts_with_the_views() {
     assert!(!row0.contains("home"), "{row0}");
 }
 
-/// The sidebar's threads → the card of this thread → ctrl+. → a → y: archived, the view goes
-/// to the start screen's threads sidebar; the prompt's draft stays.
+/// The threads popup → the card of this thread → ctrl+. → a → y: archived, the view goes
+/// to the start screen's threads popup; the prompt's draft stays.
 #[test]
-fn archiving_this_thread_from_the_sidebar_goes_home() {
+fn archiving_this_thread_from_the_popup_goes_home() {
     let thread = crate::engine::store::Thread::new("archive from view", "task", Path::new("/tmp"), vec!["ada".into()]);
 
     thread.save().unwrap();
@@ -55,17 +55,15 @@ fn archiving_this_thread_from_the_sidebar_goes_home() {
         state: "open".into(),
         ..Default::default()
     };
-    let mut list = crate::features::thread_list::ThreadList::new(
+    let list = crate::features::thread_list::ThreadList::new(
         crate::features::thread_list::Mode::Switch,
         Some(thread.id.clone()),
         None,
         vec![card],
     );
 
-    // the list has the keys, its cursor on the card (0 draw: the sidebar needs agents to fit)
-    list.focus = crate::features::thread_list::Focus::List;
-    view.sidebar.list = Some(list);
-    view.sidebar.keys = true;
+    view.threads_overlay.list = Some(list);
+    press(&mut view, KeyCode::Char('t'), KeyModifiers::ALT);
     press(&mut view, KeyCode::Char('.'), KeyModifiers::CONTROL);
     press(&mut view, KeyCode::Char('a'), KeyModifiers::NONE);
 

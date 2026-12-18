@@ -92,7 +92,7 @@ too.
 | | Conductor | codehead |
 | --- | --- | --- |
 | Start | new workspace, prompt | **new** tab, prompt, `ctrl+enter` |
-| Switch | the sidebar | the threads sidebar (`alt+t`) |
+| Switch | the sidebar | the threads popup (`alt+t`) |
 | Run the app | the Run button | ask the agent; its URL shows on the top row |
 | Review | the diff, file by file | the risky files first, `v` marks what you read |
 | Ship | create the pull request | `ctrl+.` in the panel → **ship** |

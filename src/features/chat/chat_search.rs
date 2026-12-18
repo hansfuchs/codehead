@@ -538,7 +538,7 @@ fn pick_agent(bar: &mut ChatSearch, thread: &chat::Thread, next: bool) -> Act {
     bar.refresh(thread).map_or(Act::None, Act::Show)
 }
 
-/// The query as the filter row of a list (the threads sidebar's look), the match count right.
+/// The query as the filter row of a list (the thread list's look), the match count right.
 fn render_query_row(bar: &mut ChatSearch, frame: &mut Frame, area: Rect) {
     let label = bar.label();
     let focused = bar.focus && !bar.on_agents;

@@ -98,7 +98,7 @@ impl ThreadListState {
             session_reads: Reads::default(),
             extra_reads: Reads::default(),
             sessions: background::snapshot("sessions").unwrap_or_default(),
-            sidebar: super::threads_sidebar::ThreadsSidebar::default(),
+            popup: super::threads_popup::ThreadsPopup::default(),
         }
     }
 }

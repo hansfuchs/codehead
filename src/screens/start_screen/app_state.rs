@@ -124,9 +124,9 @@ pub(super) struct AgentListState {
 }
 
 pub(super) struct ThreadListState {
-    /// Threads sidebar rows: every thread (preview data), worktrees without a thread.
+    /// Rows of the threads popup: every thread (preview data), worktrees without a thread.
     pub(super) worktrees: Option<Vec<Worktree>>,
-    /// The threads sidebar: the thread list (cards, repo + view tabs, filter, actions); its views
+    /// The thread list of the threads popup (cards, repo + view tabs, filter, actions); its views
     /// `worktrees` / `claude` show this screen's rows (cursor, 1st row in view).
     pub(super) tlist: crate::features::thread_list::ThreadList,
     pub(super) tcursor: usize,
@@ -134,13 +134,13 @@ pub(super) struct ThreadListState {
     pub(super) thread_reads: Reads<(), Vec<Worktree>>,
     pub(super) session_reads: Reads<(), Vec<Session>>,
     pub(super) extra_reads: Reads<String, Vec<String>>,
-    /// Claude Code sessions: the 3rd section of the threads sidebar, below the worktrees.
+    /// Claude Code sessions: the 3rd section of the threads popup, below the worktrees.
     pub(super) sessions: Vec<Session>,
-    /// Data version of the threads sidebar: up with each read that brings new rows (they dissolve in).
+    /// Data version of the threads popup: up with each read that brings new rows (they dissolve in).
     pub(super) threads_version: u64,
     pub(super) threads_fx: crate::ui::dissolve::Dissolve,
-    /// The thread list left of every tab (alt+t), the threads sidebar's list.
-    pub(super) sidebar: super::threads_sidebar::ThreadsSidebar,
+    /// The box over every tab (alt+t) that holds `tlist`.
+    pub(super) popup: super::threads_popup::ThreadsPopup,
 }
 
 pub(super) struct RepositoryState {

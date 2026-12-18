@@ -361,10 +361,10 @@ fn carry_goes_into_message() {
     assert!(message.ends_with("DONE. 3 files"));
 }
 
-/// The start screen's threads sidebar: the menu's cards in sections, the view tabs; a asks
+/// The start screen's threads popup: the menu's cards in sections, the view tabs; a asks
 /// first, esc says no (0 quit, 0 tab change), y archives.
 #[test]
-fn threads_sidebar_shows_cards_in_sections_and_archives_after_a_yes() {
+fn the_threads_popup_shows_cards_in_sections_and_archives_after_a_yes() {
     let mut app = test_app();
     let thread = crate::engine::store::Thread::new("archive me", "task", &std::env::temp_dir(), vec!["ada".into()]);
 
@@ -379,7 +379,7 @@ fn threads_sidebar_shows_cards_in_sections_and_archives_after_a_yes() {
             card.title = "archive me".into();
         }),
     ]);
-    app.focus_threads_sidebar();
+    app.open_threads_popup();
     app.tabs_focus = false;
     let text = dump(&mut app, 240, 40);
 
@@ -416,7 +416,7 @@ fn threads_sidebar_shows_cards_in_sections_and_archives_after_a_yes() {
 
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 
-    assert!(app.outcome.is_none() && app.thread_list.sidebar.keys);
+    assert!(app.outcome.is_none() && app.threads_popup_open());
     assert_eq!(crate::engine::store::load(&thread.id).unwrap().state, "open");
 
     key(&mut app, KeyCode::Char('a'), KeyModifiers::NONE);
@@ -429,7 +429,7 @@ fn threads_sidebar_shows_cards_in_sections_and_archives_after_a_yes() {
 
 /// e on a card: the edit form; ctrl+s saves the title; the palette's command runs it too.
 #[test]
-fn threads_sidebar_edits_a_thread() {
+fn the_threads_popup_edits_a_thread() {
     let mut app = test_app();
     let thread = crate::engine::store::Thread::new("before", "task", &std::env::temp_dir(), vec!["ada".into()]);
 
@@ -438,7 +438,7 @@ fn threads_sidebar_edits_a_thread() {
     app.thread_list
         .tlist
         .set_cards(vec![card(&thread.id, |card| card.title = "before".into())]);
-    app.focus_threads_sidebar();
+    app.open_threads_popup();
     app.tabs_focus = false;
     app.run(Act::Thread(crate::features::thread_list::Act::Edit));
     let text = dump(&mut app, 120, 40);

@@ -104,18 +104,6 @@ impl ThreadList {
             self.filtering = false;
         }
     }
-    /// The cursor on the card of the thread in view (if the card shows).
-    pub(crate) fn cursor_to_here(&mut self) {
-        let here = self.here.as_deref();
-
-        if let Some(row) = self
-            .visible()
-            .iter()
-            .position(|&i| Some(self.cards[i].id.as_str()) == here)
-        {
-            self.cursor = row;
-        }
-    }
     /// The host's top row: ↑ goes to the view tabs.
     pub(crate) fn focus_views(&mut self) {
         self.focus = Focus::Views;

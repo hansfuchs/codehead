@@ -10,7 +10,7 @@ pub(super) struct LayoutState {
     pub(super) wide_split: bool,
     /// Rows of the screen at the last draw.
     pub(super) screen_rows: u16,
-    /// Columns right of the sidebar at the last draw.
+    /// Columns of the screen at the last draw.
     pub(super) columns: u16,
     pub(super) view_rect: Rect,
     pub(super) input_rect: Rect,

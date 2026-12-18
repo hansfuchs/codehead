@@ -33,11 +33,15 @@ impl View {
             return Some(false);
         }
 
-        // alt+t: hides or shows the sidebar, from every field, box and dropdown, the quick modal too
+        // alt+t: opens or closes the threads popup, from every field, box and dropdown, the quick modal too
         if crate::infra::config::is_sidebar_key(&key) {
             self.menu = None;
-            self.toggle_sidebar();
+            self.toggle_threads_overlay();
             return Some(false);
+        }
+
+        if let Some(ends) = self.key_threads_overlay(key) {
+            return Some(ends);
         }
 
         if let Some(menu) = self.menu.as_mut() {
@@ -64,14 +68,14 @@ impl View {
             return Some(self.ctx_out(&out));
         }
 
-        // the thread list has its own actions dropdown (right of the sidebar): ctrl+. goes there
-        if crate::ui::context_menu::is_key(&key) && !self.sidebar.keys {
+        if crate::ui::context_menu::is_key(&key) {
             self.open_ctx();
             return Some(false);
         }
 
         None
     }
+
     pub(super) fn key_focus(&mut self, key: KeyEvent) -> Option<bool> {
         let tab = matches!(key.code, KeyCode::Tab | KeyCode::BackTab)
             && !key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);

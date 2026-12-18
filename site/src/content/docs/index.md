@@ -62,7 +62,7 @@ merges. You like a terminal. If you run 1 agent now and then, its own CLI is eno
 
 | Part | What it does |
 | --- | --- |
-| `codehead` | the screens: code, new thread, merge, settings, thread view; the threads sidebar on each |
+| `codehead` | the screens: code, new thread, merge, settings, thread view; the threads on `alt+t` |
 | thread host | `codehead host <id>`: 1 detached process per thread, runs its agents |
 | agent session | 1 per agent: `claude -p` (stream-json), `codex app-server` for Codex, else the harness's ACP mode |
 | codehead MCP server | [10 tools](/docs/concepts/messaging/) for every agent: messages, status, review comments, flow steps, drafts |

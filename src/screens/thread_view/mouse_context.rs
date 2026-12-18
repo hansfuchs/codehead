@@ -31,10 +31,6 @@ impl View {
 
         self.stream.dirty = true;
 
-        if self.context_sidebar(event, at) {
-            return true;
-        }
-
         if context_target(self, event, at) {
             self.open_ctx();
         }

@@ -29,6 +29,8 @@ pub(super) struct AgentState {
     pub(super) menu_rows: Vec<(Rect, usize)>,
     /// tab: the agents box has the keys (None: the prompt or a view).
     pub(super) agents_focus: Option<AgentsFocus>,
+    /// The region that had the keys before the agents box: esc gives them back.
+    pub(super) before: Option<super::Region>,
     /// The next sent message goes to this agent (its flow waits) and the @named ones, not the
     /// default.
     pub(super) reply_to: Option<String>,
@@ -61,6 +63,7 @@ impl AgentState {
             cards: std::cell::RefCell::new(Vec::new()),
             menu_rows: Vec::new(),
             agents_focus: None,
+            before: None,
             reply_to: None,
             menu_agents: Vec::new(),
             outside: Vec::new(),

@@ -1,5 +1,5 @@
-//! The thread list of the thread sidebar (a quick switch, type to filter) and
-//! the start screen's (manage: preview, multi-select, letter keys). 1 look: thread cards, the repo
+//! The thread list of the threads popup: over a thread (a quick switch, type to filter), over the
+//! start screen (manage: multi-select, letter keys). 1 look: thread cards, the repo
 //! tabs, the view tabs (active · archived; the start screen also: worktrees
 //! without thread, claude sessions: their rows are the host's), the status tabs (open · stale ·
 //! shipped · all: a fixed row above the list, out of its scroll), a name filter.
@@ -62,13 +62,6 @@ impl View {
     }
 }
 
-/// The list has the host's keys, or not.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Keys {
-    Held,
-    Away,
-}
-
 /// Where the keys go: the repo tabs, the view tabs, the space row, the status tabs, the list.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Focus {
@@ -114,8 +107,6 @@ pub(crate) enum Out {
     None,
     /// Not a key of the list: the host's.
     Pass,
-    /// ↑ above the repo tabs: the host's tab bar.
-    Up,
     Open(Box<Card>),
     /// The thread in view got archived / deleted: the host goes to the start screen.
     Home,
@@ -244,8 +235,6 @@ fn read_cards() -> Receiver<Vec<Card>> {
 
 pub(crate) struct ThreadList {
     pub mode: Mode,
-    /// Where the cards' text starts.
-    pub cards_at: CardsAt,
     pub cards: Vec<Card>,
     /// The spaces: the row `space` (1+), the cards' marks (tests: the ones the test sets).
     pub spaces: Vec<crate::domain::spaces::Space>,
@@ -276,9 +265,6 @@ pub(crate) struct ThreadList {
     pub extra: [(usize, Vec<Option<PathBuf>>); 2],
     /// Jobs run on their own thread (tests: at once, the perf case: on their thread).
     pub inline: bool,
-    /// Away: the host gave the keys elsewhere (sidebar): 0 cursor, the thread in view keeps its
-    /// highlight.
-    pub keys: Keys,
     form: Option<Form>,
     /// Agent names (the edit form's agents).
     pub roster: Vec<String>,
@@ -315,7 +301,6 @@ impl ThreadList {
 
         Self {
             mode,
-            cards_at: CardsAt::Indented,
             cards,
             spaces: if machine {
                 crate::domain::spaces::all()
@@ -339,7 +324,6 @@ impl ThreadList {
             focus: Focus::List,
             extra: Default::default(),
             inline: !machine,
-            keys: Keys::Held,
             form: None,
             roster: Vec::new(),
             list: Rect::default(),
@@ -410,6 +394,7 @@ mod key;
 mod key_helpers;
 mod mouse;
 mod poll;
+mod popup;
 
 mod tabs;
 
@@ -450,15 +435,6 @@ struct CardReads {
     /// Data version of the cards (a new read dissolves in).
     version: u64,
     fx: crate::ui::dissolve::Dissolve,
-}
-/// Where the cards' text starts.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum CardsAt {
-    /// 2 columns right of the filter labels, 1 empty row above the 1st card.
-    Indented,
-    /// In the column of the filter labels, 0 empty row above the 1st card (the chat view's
-    /// sidebar): the card rows reach 1 column left of the list.
-    Flush,
 }
 
 #[derive(Default)]

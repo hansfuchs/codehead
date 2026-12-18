@@ -1,6 +1,6 @@
 //! The start screen's merge tab: the owner's pull requests (prlist.rs); enter opens 1 as the
 //! thread view's merge tab shows it (merge.rs), a prompt input below it. A wide screen: the list
-//! stays left of the PR as a sidebar (as the chat view's threads), enter / a click opens the
+//! stays left of the PR as a sidebar (as the start screen's threads), enter / a click opens the
 //! next PR, esc gives the keys back to the list; the latest PR is open from the start. 0 thread here: the
 //! prompt (and update / resolve) opens the new-thread view, the task written for the owner to
 //! send.

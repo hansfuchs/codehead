@@ -79,7 +79,7 @@ pub(crate) struct File {
     /// Paths a worktree's setup script reads in its sandbox (`.env` of the main checkout),
     /// space separated; relative: to the main checkout. Default: none.
     pub setup_read: Option<String>,
-    /// `[keys] sidebar`: hides, shows the threads sidebar (alt+t, on every screen).
+    /// `[keys] sidebar`: the threads (alt+t): the popup over every screen.
     pub sidebar_key: Option<String>,
     /// `[keys] quick`: the quick modal (alt+m, on every screen).
     pub quick_key: Option<String>,

@@ -1,7 +1,7 @@
 use super::chains::{GUTTER, Place};
 use super::{
-    Act, Block, BorderType, Borders, CardsAt, Clear, Focus, Frame, Line, Mode, Modifier, Paragraph, Rect, RepoTab,
-    Span, StatusTab, Style, ThreadList, View, theme, thread_card,
+    Act, Block, BorderType, Borders, Clear, Focus, Frame, Line, Mode, Modifier, Paragraph, Rect, RepoTab, Span,
+    StatusTab, Style, ThreadList, View, theme, thread_card,
 };
 use crate::domain::notifications::{Kind, Note};
 use ratatui::buffer::Buffer;
@@ -9,14 +9,8 @@ use ratatui::buffer::Buffer;
 impl ThreadList {
     /// The cards in LIST; returns the width of the count of hidden cards (0: none).
     pub(super) fn draw_cards(&mut self, frame: &mut Frame, list: Rect, tick: usize) -> u16 {
-        let cards = if self.cards_at == super::CardsAt::Flush {
-            flush(list)
-        } else {
-            padded(list)
-        };
-
         // the count of hidden cards: on the last tab row, right above LIST
-        draw_cards_thread_list(self, frame, cards, list.y.saturating_sub(1), tick)
+        draw_cards_thread_list(self, frame, flush(list), list.y.saturating_sub(1), tick)
     }
 
     fn draw_card(
@@ -59,16 +53,14 @@ impl ThreadList {
             thread_card::Look {
                 cursor: context.cursor_from(pos),
                 here: context.here == Some(card.id.as_str()),
-                age: true,
                 tags,
-                inset: if context.flush { 1 } else { 2 },
                 mark: (context.mode == Mode::Manage || !context.selected.is_empty())
                     .then(|| context.selected.contains(&card.id)),
             },
             context.tick,
         );
 
-        super::chains::draw_place(&mut buf, rect, place, !tags.is_empty());
+        super::chains::draw_place(&mut buf, rect, place);
 
         copy_card_rows(&mut buf, frame.buffer_mut(), first_row..end_row, screen_y, false);
         context.rows.push((
@@ -82,7 +74,7 @@ impl ThreadList {
     }
 
     /// What lies over the list: the actions dropdown at the cursor's card, the edit form in AREA.
-    pub(crate) fn draw_over(&mut self, frame: &mut Frame, area: Rect) {
+    pub(super) fn draw_over(&mut self, frame: &mut Frame, area: Rect) {
         draw_actions_thread_list(self, frame, self.list);
 
         let Some(form) = self.form.as_mut() else { return };
@@ -204,7 +196,7 @@ fn card_tops(count: usize, card_height: impl Fn(usize) -> u16) -> (Vec<u16>, u16
     (ys, y)
 }
 
-/// The tags of CARD (own line below its status line): its top note, how it came into its chain.
+/// The tags of CARD (on its status line): its top note, how it came into its chain.
 fn card_tags(card: &thread_card::Card, place: Place, notes: &[Note]) -> Vec<Span<'static>> {
     // a shipped thread: its status line says so, 0 step waits on work that is in the base. A step
     // to review: the status line says so, 0 tag repeats it
@@ -229,6 +221,15 @@ fn card_tags(card: &thread_card::Card, place: Place, notes: &[Note]) -> Vec<Span
     tags
 }
 
+/// The tags of each of ROWS.
+fn tags_of(state: &ThreadList, rows: &[(usize, Place)]) -> Vec<Vec<Span<'static>>> {
+    let notes = crate::domain::notifications::unseen(state.here.as_deref());
+
+    rows.iter()
+        .map(|(i, place)| card_tags(&state.cards[*i], *place, &notes))
+        .collect()
+}
+
 struct CardRow<'cards, 'here, 'selected, 'rows> {
     tick: usize,
     focused: bool,
@@ -238,7 +239,6 @@ struct CardRow<'cards, 'here, 'selected, 'rows> {
     cursor: usize,
     here: Option<&'here str>,
     mode: Mode,
-    flush: bool,
     selected: &'selected std::collections::HashSet<String>,
     rows: &'rows mut Vec<(Rect, usize)>,
     place: Place,
@@ -255,9 +255,7 @@ impl CardRow<'_, '_, '_, '_> {
     }
 }
 
-/// OUTER short of 1 row at its top and its bottom: a scrolled row never touches the tabs above
-/// or what lies below.
-/// OUTER for flush cards: 0 empty row on top, 1 column more on the left (the highlight's pad
+/// OUTER for the cards: 1 column more on the left (the highlight's pad
 /// left of the text).
 fn flush(outer: Rect) -> Rect {
     let bleed = u16::from(outer.x > 0);
@@ -265,14 +263,6 @@ fn flush(outer: Rect) -> Rect {
     Rect {
         x: outer.x - bleed,
         width: outer.width + bleed,
-        ..outer
-    }
-}
-
-fn padded(outer: Rect) -> Rect {
-    Rect {
-        y: outer.y + 1,
-        height: outer.height.saturating_sub(2),
         ..outer
     }
 }
@@ -287,13 +277,8 @@ fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect,
     }
 
     state.cursor = state.cursor.min(vis.len() - 1);
-    let cards = &state.cards;
-    let notes = crate::domain::notifications::unseen(state.here.as_deref());
-    let tags: Vec<Vec<Span<'static>>> = places
-        .iter()
-        .map(|(i, place)| card_tags(&cards[*i], *place, &notes))
-        .collect();
-    let card_height = |pos: usize| thread_card::card_h(!tags[pos].is_empty());
+    let tags = tags_of(state, &places);
+    let card_height = |_: usize| thread_card::CARD_H;
 
     let (ys, total) = card_tops(vis.len(), card_height);
     let top = ys[state.cursor];
@@ -306,7 +291,7 @@ fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect,
     }
 
     state.offset = state.offset.min(total.saturating_sub(list.height));
-    let focused = state.focus == Focus::List && !state.filtering && state.keys == super::Keys::Held;
+    let focused = state.focus == Focus::List && !state.filtering;
     let shows = |pos: usize| ys[pos] < state.offset + list.height && ys[pos] + card_height(pos) > state.offset;
 
     for pos in (0..vis.len()).filter(|&pos| shows(pos)) {
@@ -322,7 +307,6 @@ fn draw_cards_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rect,
                 cursor: state.cursor,
                 here: state.here.as_deref(),
                 mode: state.mode,
-                flush: state.cards_at == super::CardsAt::Flush,
                 selected: &state.sel,
                 rows: &mut state.hit_regions.rows,
                 place: places[pos].1,
@@ -371,39 +355,20 @@ fn draw_actions_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rec
         .find(|(_, pos)| *pos == state.cursor)
         .map(|(rect, _)| rect.y);
 
-    // the chat view's sidebar is narrow: the dropdown goes right of it, beside the card
-    let beside = state.cards_at == CardsAt::Flush;
-    let screen = frame.area();
-
-    let bounds = if beside {
-        Rect::new(
-            list.right() + 1,
-            screen.y,
-            screen.right().saturating_sub(list.right() + 1),
-            screen.height,
-        )
-    } else {
-        list
-    };
-
-    let anchor = card.map_or(list.y, |y| if beside { y } else { y + 2 });
+    let anchor = card.map_or(list.y, |y| y + 2);
     let width = acts
         .iter()
         .map(|act| act.label().chars().count() as u16 + 10)
         .max()
         .unwrap_or(20)
-        .min(bounds.width);
+        .min(list.width);
     let height = acts.len() as u16 + 2;
-    let y = anchor.min(bounds.bottom().saturating_sub(height)).max(bounds.y);
+    let y = anchor.min(list.bottom().saturating_sub(height)).max(list.y);
     let area = Rect {
-        x: if beside {
-            bounds.x
-        } else {
-            list.right().saturating_sub(width + 1)
-        },
+        x: list.right().saturating_sub(width + 1),
         y,
         width,
-        height: height.min(bounds.height),
+        height: height.min(list.height),
     };
 
     frame.render_widget(Clear, area);
@@ -418,8 +383,7 @@ fn draw_actions_thread_list(state: &mut ThreadList, frame: &mut Frame, list: Rec
     draw_actions_list(frame, cur, &acts, area, title, state);
 }
 
-/// `3↑ · 5↓` right-aligned in ROW.
-/// The count of hidden cards, right on ROW; returns its width (0: 0 hidden).
+/// The count of hidden cards (`3↑ · 5↓`), right on ROW; returns its width (0: 0 hidden).
 fn draw_overflow(frame: &mut Frame, row: Rect, above: usize, below: usize) -> u16 {
     if above + below == 0 {
         return 0;

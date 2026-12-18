@@ -1,19 +1,9 @@
 use super::{KeyCode, KeyEvent, KeyModifiers, Pane, SPLIT_MIN, View};
 
 impl View {
-    /// alt+1-5 / F1-F5: the tab, from every region (a dialog or filter of the threads keeps them).
+    /// alt+1-5 / F1-F5: the tab, from every region.
     pub(super) fn key_pane_switch(&mut self, key: KeyEvent) -> Option<bool> {
         let number = crate::features::code::tab_key(&key, Pane::ALL.len())?;
-
-        if self.sidebar.keys
-            && self
-                .sidebar
-                .list
-                .as_ref()
-                .is_some_and(crate::features::thread_list::ThreadList::modal)
-        {
-            return None;
-        }
 
         self.go_to(Pane::ALL[number - 1]);
 

@@ -63,7 +63,7 @@ fn status_tabs_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> O
 fn view_tabs_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> Out {
     match key.code {
         KeyCode::Up if thread_list.has_repos() => thread_list.focus = Focus::Repos,
-        KeyCode::Up => return Out::Up,
+        KeyCode::Up => {}
         KeyCode::Down => thread_list.focus = thread_list.below_views(),
         KeyCode::Enter => thread_list.focus = Focus::List,
         KeyCode::Left | KeyCode::Right => {
@@ -81,7 +81,7 @@ fn view_tabs_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> Out
 
 fn repo_tabs_key(key: KeyEvent, ctrl: bool, thread_list: &mut ThreadList) -> Out {
     match key.code {
-        KeyCode::Up => return Out::Up,
+        KeyCode::Up => {}
         KeyCode::Down => thread_list.focus = Focus::Views,
         KeyCode::Enter => thread_list.focus = Focus::List,
         KeyCode::Left | KeyCode::Right => thread_list.step_repo(if key.code == KeyCode::Right { 1 } else { -1 }),

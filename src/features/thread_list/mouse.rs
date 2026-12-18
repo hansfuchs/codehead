@@ -4,23 +4,6 @@ impl ThreadList {
     pub(crate) fn mouse(&mut self, event: MouseEvent) -> Out {
         mouse_thread_list(self, event)
     }
-
-    /// A click at AT is the edit form's (it covers the screen) or the open actions dropdown's:
-    /// true. Else the dropdown closes (a click off it).
-    pub(crate) fn takes_click(&mut self, at: Position) -> bool {
-        if self.editing() {
-            return true;
-        }
-
-        let hit =
-            self.job_state.actions.is_some() && self.hit_regions.act_rows.iter().any(|(rect, _)| rect.contains(at));
-
-        if !hit {
-            self.job_state.actions = None;
-        }
-
-        hit
-    }
 }
 
 fn mouse_thread_list(state: &mut ThreadList, event: MouseEvent) -> Out {

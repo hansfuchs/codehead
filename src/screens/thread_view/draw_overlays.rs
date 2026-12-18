@@ -8,15 +8,9 @@ impl View {
         cwd_rect: Rect,
         comp_cmds: Option<&[String]>,
     ) {
-        let shown = self.sidebar.has_list();
-
-        if let Some(list) = self.sidebar.list.as_mut().filter(|_| shown) {
-            list.draw_over(frame, frame.area());
-        }
-
         // dropdowns over everything, then the menu
         if self.menu.is_none() {
-            // the agent's menu: at its card, in the sidebar too (the screen, not the chat column)
+            // the agent's menu: at its card
             self.draw_agents_menu(frame, frame.area());
             self.draw_prompt_dropdowns(frame, area, cwd_rect, comp_cmds);
         }
@@ -27,10 +21,11 @@ impl View {
 
         let place = self.ctx_place();
 
-        // above its trigger, where that is: the trigger can be in the sidebar
         if let Some(ctx) = self.ctx.as_mut() {
             ctx.render(frame, place, frame.area());
         }
+
+        self.draw_threads_overlay(frame);
 
         if self.menu.is_some() {
             // live: an agent came or left, a flow moved on

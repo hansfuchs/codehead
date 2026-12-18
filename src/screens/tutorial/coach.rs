@@ -116,8 +116,8 @@ impl Coach {
             (Task::Merged, _) => ("merge it: the merge stop, enter enter".into(), "j k · enter enter"),
             (Task::Menu, _) => ("open the quick modal".into(), "alt+m"),
             (Task::Switch, _) => (
-                format!("open the thread \"{SEEDED}\" in the sidebar"),
-                "click · alt+t twice, enter",
+                format!("open the thread \"{SEEDED}\" from the threads popup"),
+                "alt+t · ↑↓ · enter",
             ),
             (Task::Menu2, _) => ("open the quick modal again".into(), "alt+m"),
             (Task::New, _) => ("start a new thread".into(), "n"),

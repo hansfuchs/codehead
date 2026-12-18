@@ -32,10 +32,8 @@ fn a_card_with_an_open_question_shows_blocked_also_while_its_turn_runs() {
         Look {
             cursor: Cursor::Off,
             here: false,
-            age: false,
             tags: &[],
             mark: None,
-            inset: 2,
         },
         0,
     );
@@ -70,10 +68,8 @@ fn a_card_with_a_running_monitor_shows_monitoring() {
         Look {
             cursor: Cursor::Off,
             here: false,
-            age: false,
             tags: &[],
             mark: None,
-            inset: 2,
         },
         0,
     );
@@ -123,10 +119,8 @@ fn a_card_with_an_unsent_prompt_shows_it() {
         Look {
             cursor: Cursor::Off,
             here: false,
-            age: false,
             tags: &[],
             mark: None,
-            inset: 2,
         },
         0,
     );
@@ -187,10 +181,8 @@ fn drawn(card: &Card, width: u16) -> String {
     let look = Look {
         cursor: Cursor::Off,
         here: false,
-        age: false,
         tags: &[],
         mark: None,
-        inset: 2,
     };
 
     draw_card(&mut buf, area, card, look, 0);
@@ -208,10 +200,8 @@ fn the_cursor_on_the_row_in_view_keeps_the_row_at_its_full_width() {
     let look = Look {
         cursor: Cursor::On,
         here: true,
-        age: false,
         tags: &[],
         mark: None,
-        inset: 2,
     };
 
     draw_card(&mut buf, area, &card("t", "open", 0), look, 0);
@@ -230,10 +220,8 @@ fn the_row_in_view_is_tinted_while_the_cursor_is_elsewhere() {
     let look = Look {
         cursor: Cursor::Elsewhere,
         here: true,
-        age: false,
         tags: &[],
         mark: None,
-        inset: 2,
     };
 
     draw_card(&mut buf, area, &card("t", "open", 0), look, 0);
@@ -261,8 +249,7 @@ fn a_landed_card_shows_shipped_and_its_tags_below_the_status() {
         ..base
     };
     let tags = [Span::raw("✗ ci failed")];
-    let height = card_h(true);
-    let mut buf = ratatui::buffer::Buffer::empty(ratatui::layout::Rect::new(0, 0, 40, height));
+    let mut buf = ratatui::buffer::Buffer::empty(ratatui::layout::Rect::new(0, 0, 40, CARD_H));
     let area = buf.area;
 
     draw_card(
@@ -272,21 +259,18 @@ fn a_landed_card_shows_shipped_and_its_tags_below_the_status() {
         Look {
             cursor: Cursor::Off,
             here: false,
-            age: false,
             tags: &tags,
             mark: None,
-            inset: 2,
         },
         0,
     );
     let row = |y: u16| (0..40).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>();
 
-    assert_eq!(height, CARD_H + 1);
     assert!(row(0).trim().is_empty(), "{}", row(0));
     assert!(
-        row(2).contains("⇲ shipped") && !row(2).contains("step to review"),
+        row(3).contains("⇲ shipped") && !row(3).contains("step to review"),
         "{}",
-        row(2)
+        row(3)
     );
     assert!(row(3).contains("✗ ci failed"), "{}", row(3));
 }
@@ -304,17 +288,15 @@ fn the_select_mark_sits_on_the_title_row_and_the_title_gives_way() {
         Look {
             cursor: Cursor::Off,
             here: false,
-            age: false,
             tags: &[],
             mark: Some(true),
-            inset: 2,
         },
         0,
     );
     let row = |y: u16| (0..24).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>();
 
     assert!(row(0).trim().is_empty(), "{}", row(0));
-    assert!(row(1).starts_with("  ◼ a title"), "{}", row(1));
+    assert!(row(1).starts_with(" ◼ a title"), "{}", row(1));
     assert!(row(1).trim_end().ends_with('…'), "{}", row(1));
 }
 

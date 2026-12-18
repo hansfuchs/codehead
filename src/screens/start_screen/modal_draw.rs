@@ -17,8 +17,8 @@ impl App {
         let mut spans = vec![Span::raw(" ")];
 
         // a filter takes the letters: its mode badge first
-        if self.compose.screen == Screen::Pick
-            && (self.note_list.filter_editing || self.thread_list.tlist.filtering || self.agent_list.afilter_editing)
+        if self.thread_list.tlist.filtering
+            || self.compose.screen == Screen::Pick && (self.note_list.filter_editing || self.agent_list.afilter_editing)
         {
             spans.extend(theme::mode_badge("filter", false));
         }
@@ -57,11 +57,11 @@ impl App {
 
         let line = focus
             .map(|(_, hints)| hints)
-            .or_else(|| merge.then(|| self.merge_tab.hints()))
             .or_else(|| {
-                self.threads_header_keys()
+                self.threads_popup_open()
                     .then(|| hint_line(&self.thread_list.tlist.hints()))
             })
+            .or_else(|| merge.then(|| self.merge_tab.hints()))
             .unwrap_or_else(|| hint_line(hints));
 
         let used = Line::from(spans.clone()).width() as u16 + 2;
@@ -89,34 +89,15 @@ impl App {
         Line::from(right)
     }
 
-    /// The editor or the sidebar's list has the keys: which, the way out first.
+    /// The editor has the keys: the way out first.
     fn focus_footer(&self) -> Option<(&'static str, String)> {
         let [sidebar, quick] = crate::infra::config::host_key_labels();
 
-        if self.editor_keys() {
+        self.editor_keys().then(|| {
             let hints = format!("alt+1 / F1: tabs row · {sidebar}: threads · {quick}: quick · alt+2-4: tabs");
 
-            return Some(("editor", hints));
-        }
-
-        let list = self.sidebar_keys() && !self.thread_list.tlist.filtering && !self.threads_header_keys();
-
-        let back = self.sidebar_back();
-
-        list.then(|| {
-            let hints = format!(
-                "esc: {back} · {sidebar}: hide · enter: open · ctrl+.: actions · ctrl+f: filter · ↑↓: move · space: select · a: archive · e: edit"
-            );
-
-            ("threads", hints)
+            ("editor", hints)
         })
-    }
-
-    /// The keys on a header row of the sidebar's list (space, status, views): its own hints.
-    fn threads_header_keys(&self) -> bool {
-        self.sidebar_keys()
-            && !self.thread_list.tlist.filtering
-            && self.thread_list.tlist.focus != crate::features::thread_list::Focus::List
     }
 
     fn footer_hints<'hint>(
@@ -127,7 +108,7 @@ impl App {
             return &[];
         }
 
-        if self.threads_header_keys() || self.focus_footer().is_some() {
+        if self.threads_popup_open() || self.focus_footer().is_some() {
             return &[];
         }
 
@@ -343,9 +324,6 @@ fn dropdown_footer_hints(app: &App) -> Option<&[(&str, &str)]> {
 
 fn pick_footer_hints(app: &App) -> &[(&str, &str)] {
     match app.compose.screen {
-        Screen::Pick if app.thread_list.tlist.filtering => {
-            &[("type", "filter"), ("↑↓", "move"), ("enter / esc", "back to list")]
-        }
         Screen::Pick if app.note_list.filter_editing => {
             &[("type", "filter"), ("↑↓", "move"), ("enter", "done"), ("esc", "clear")]
         }

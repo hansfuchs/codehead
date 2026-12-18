@@ -1,4 +1,4 @@
-//! The row `space` of the thread list (threads sidebar, the thread sidebar): above the
+//! The row `space` of the thread list (the threads popup): above the
 //! status tabs, only with 1+ space. ←→ step the session's pick (`ui::space_filter`).
 
 use super::{Focus, Frame, KeyCode, KeyEvent, Mode, Out, Rect, ThreadList};

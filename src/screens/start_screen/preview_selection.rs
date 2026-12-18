@@ -21,6 +21,7 @@ impl App {
             Some(Modal::Agent(form)) if form.pick.is_some() => return find_rows(&self.preview.regions.form_rows, at),
             Some(Modal::Confirm { .. } | Modal::Agent(_)) => return buttons,
             Some(_) => return None,
+            None if self.threads_popup_open() => return None,
             None => {}
         }
 

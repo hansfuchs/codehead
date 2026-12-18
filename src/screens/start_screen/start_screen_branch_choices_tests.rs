@@ -137,7 +137,7 @@ fn where_row_branch_new_branch_worktree_verify_state(dir: &Path, mut app: App, p
 
     assert_eq!(app.where_chip(), "current branch · feature/x");
 
-    // a worktree from the threads sidebar wins until a pick in the dropdown
+    // a worktree from the threads popup wins until a pick in the dropdown
     app.compose.target = Some(Target::Worktree {
         path: "/w".into(),
         branch: "b".into(),

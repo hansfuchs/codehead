@@ -27,12 +27,7 @@ impl View {
                 24,
                 "codehead",
             ),
-            menu_item(
-                crate::ui::sidebar::toggle_label(self.sidebar.shown()),
-                "b",
-                25,
-                "codehead",
-            ),
+            menu_item("threads: open another one", "b", 25, "codehead"),
             menu_item("IDE on the repo root (several repos: pick 1)", "e", 2, "thread"),
             menu_item(swap, "alt+1", 23, "thread"),
             menu_item("interrupt the agents", "i", 12, "thread"),
@@ -192,7 +187,7 @@ fn menu_command(view: &mut View, id: usize) -> bool {
             view.stream.dirty = true;
         }
         13 => view.toggle_thoughts(),
-        18 => view.cost_box.toggle(),
+        18 => view.toggle_cost_box(),
         2 => {
             view.ide_key();
             view.stream.dirty = true;
@@ -207,7 +202,7 @@ fn menu_command(view: &mut View, id: usize) -> bool {
         23 if view.editor_keys() => view.set_region(super::Region::Prompt),
         23 => view.open_code(),
         24 => view.open_notes_panel(),
-        25 => view.toggle_sidebar(),
+        25 => view.open_threads_overlay(),
         super::issue::ISSUE_SEND => view.settle_issue_comments(true),
         super::issue::ISSUE_DISMISS => view.settle_issue_comments(false),
         super::issue::LIMIT_REPLACE => {

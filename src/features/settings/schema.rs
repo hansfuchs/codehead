@@ -188,7 +188,7 @@ pub(super) const SPECS: [Spec; 52] = [
     spec(
         "keys.sidebar",
         "sidebar",
-        "Gives the keys to the threads, again: back where they were; works in the code tab's editor too. Press the key: F7 to F12, ctrl + a letter, alt + a letter (1 codehead binds to nothing else).",
+        "Opens the threads popup, again: closes it; works in the code tab's editor too. Press the key: F7 to F12, ctrl + a letter, alt + a letter (1 codehead binds to nothing else).",
     )
     .env("CODEHEAD_SIDEBAR_KEY")
     .kind(Kind::Key),

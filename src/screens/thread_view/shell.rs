@@ -10,8 +10,6 @@ impl View {
 
         if self.agents.agents_focus.is_some() {
             Some(("agents", false))
-        } else if self.sidebar.keys {
-            Some(("threads", false))
         } else if self.editor_keys() {
             Some(("editor", false))
         } else if self.find.open && self.find.focus {

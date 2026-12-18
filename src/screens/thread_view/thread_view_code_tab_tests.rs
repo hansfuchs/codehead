@@ -342,45 +342,6 @@ fn the_auto_start_opens_the_first_changed_file_at_its_line() {
     press(&mut view, KeyCode::Enter, KeyModifiers::NONE);
 }
 
-/// The sidebar's keys (alt+t, ctrl+p) in the editor: 1 press hides the sidebar, the next shows it
-/// with the keys in its threads; the editor gets neither.
-#[test]
-fn the_sidebar_key_hides_and_shows_it_from_the_editor() {
-    let mut view = view("hide-and-show");
-
-    view.prompt.input.set_text("draft");
-    view.agents.members = vec!["zed".into()];
-    view.start_editor(echo_editor());
-    wait_for(&mut view, 200, "ready");
-
-    for (letter, modifiers) in [('t', KeyModifiers::ALT), ('p', KeyModifiers::CONTROL)] {
-        assert!(view.sidebar.shown() && view.editor_keys());
-
-        press(&mut view, KeyCode::Char(letter), modifiers);
-        let hidden = screen(&mut view, 200);
-
-        assert!(!view.sidebar.shown() && !hidden.contains("tokens"), "{hidden}");
-        assert!(view.editor_keys(), "the keys stay in the editor");
-
-        press(&mut view, KeyCode::Char(letter), modifiers);
-        let shown = screen(&mut view, 200);
-
-        assert_eq!(view.region(), Region::Threads);
-        assert!(
-            shown.contains(" THREADS ") && shown.contains("esc: editor · alt+t: hide"),
-            "{shown}"
-        );
-
-        press(&mut view, KeyCode::Esc, KeyModifiers::NONE);
-        screen(&mut view, 200);
-    }
-
-    assert!(view.sidebar.shown() && view.editor_keys() && !touched(&view));
-    assert_eq!(view.prompt.input.text(), "draft");
-
-    press(&mut view, KeyCode::Enter, KeyModifiers::NONE);
-}
-
 #[test]
 fn the_editor_keeps_f3_alt_3_and_alt_m_are_codeheads() {
     let mut view = view("escape");
@@ -432,53 +393,33 @@ fn esc_and_tab_in_the_prompt_never_enter_the_editor() {
     assert!(!touched(&view));
 }
 
+/// The threads come over the editor, which gets its keys back.
 #[test]
-fn the_sidebar_key_without_room_says_why_and_moves_nothing() {
+fn the_threads_key_puts_the_threads_over_the_editor() {
     let mut view = view("narrow");
 
     view.agents.members = vec!["zed".into()];
     view.start_editor(echo_editor());
     wait_for(&mut view, 100, "ready");
-    press(&mut view, KeyCode::Char('t'), KeyModifiers::ALT);
 
-    assert!(view.editor_keys());
-    assert!(
-        view.toast
-            .as_ref()
-            .is_some_and(|(toast, _)| toast.contains("this window: 100"))
-    );
+    for close in [
+        (KeyCode::Char('t'), KeyModifiers::ALT),
+        (KeyCode::Char('p'), KeyModifiers::CONTROL),
+        (KeyCode::Esc, KeyModifiers::NONE),
+    ] {
+        press(&mut view, KeyCode::Char('t'), KeyModifiers::ALT);
 
-    let text = screen(&mut view, 100);
-    let footer = text.lines().last().unwrap_or_default();
+        let text = screen(&mut view, 100);
 
-    assert!(
-        [" EDITOR ", "alt+1 / F1: prompt", "the threads need 130 columns"]
-            .iter()
-            .all(|part| footer.contains(part)),
-        "{footer}"
-    );
+        assert!(view.threads_overlay.is_open());
+        assert!(text.contains("esc: close") && text.contains("type to filter"), "{text}");
 
-    press(&mut view, KeyCode::Enter, KeyModifiers::NONE);
-}
+        press(&mut view, close.0, close.1);
 
-/// The window shrinks while the threads have the keys: back to the editor, never the prompt.
-#[test]
-fn a_shrunk_window_gives_the_threads_keys_back_to_the_editor() {
-    let mut view = view("shrink");
+        assert!(!view.threads_overlay.is_open() && view.editor_keys(), "{close:?}");
+    }
 
-    view.agents.members = vec!["zed".into()];
-    view.start_editor(echo_editor());
-    wait_for(&mut view, 200, "ready");
-    view.set_region(Region::Threads);
-
-    let shrunk = screen(&mut view, 100);
-
-    assert!(view.editor_keys() && !touched(&view), "{shrunk}");
-    assert!(
-        view.toast
-            .as_ref()
-            .is_some_and(|(toast, _)| toast.contains("this window: 100"))
-    );
+    assert!(!touched(&view), "0 key of the box went into the editor");
 
     press(&mut view, KeyCode::Enter, KeyModifiers::NONE);
 }

@@ -243,7 +243,7 @@ fn poll_controls(app: &mut App, dirty: &mut bool) {
 }
 
 fn poll_thread_list(app: &mut App, dirty: &mut bool) -> bool {
-    let shown = app.thread_list.sidebar.shown();
+    let shown = app.threads_popup_open();
     let busy = app.thread_list.tlist.waiting();
 
     app.thread_list.tlist.poll(shown);

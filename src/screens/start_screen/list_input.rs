@@ -70,7 +70,7 @@ impl App {
         }
     }
 
-    /// Repo of threads sidebar item I (worktrees ++ sessions).
+    /// Repo of threads popup item I (worktrees ++ sessions).
     pub(super) fn trepo_of(&self, i: usize) -> Option<&Path> {
         let worktrees = self.thread_list.worktrees.as_deref().unwrap_or(&[]);
 
@@ -84,9 +84,8 @@ impl App {
         }
     }
 
-    /// Keys of the threads sidebar: the thread list's (cards, its tabs, its filter, its actions),
+    /// Keys of the threads popup: the thread list's (cards, its tabs, its filter, its actions),
     /// this screen's rows in the views worktrees / claude.
-    /// A key of the thread list (the sidebar): its rows, tabs, filter.
     pub(super) fn threads_list_key(&mut self, key: KeyEvent) -> crate::features::thread_list::Out {
         use crate::features::thread_list::Focus;
         let rows = !self.thread_list.tlist.view.cards()

@@ -434,10 +434,10 @@ fn cards_at_the_list_edges_show_in_part() {
     let text = screen(&mut list, 80, 31);
     let lines: Vec<&str> = text.lines().collect();
 
-    // 1 empty row inside the list's top and bottom
-    assert!(lines[3].trim().is_empty() && lines[30].trim().is_empty(), "{text}");
+    // 1 empty row above the list, the cards down to its last row
+    assert!(lines[3].trim().is_empty() && !lines[30].trim().is_empty(), "{text}");
 
-    let list_rows = &lines[4..30];
+    let list_rows = &lines[4..];
 
     let blank = |line: &&str| line.trim().is_empty();
 
@@ -449,7 +449,7 @@ fn cards_at_the_list_edges_show_in_part() {
         list.hit_regions
             .rows
             .iter()
-            .all(|(rect, _)| rect.y >= 4 && rect.bottom() <= 30)
+            .all(|(rect, _)| rect.y >= list.list.y && rect.bottom() <= list.list.bottom())
     );
 }
 
@@ -530,7 +530,7 @@ fn a_right_click_on_a_card_opens_its_actions() {
     assert!(list.job_state.actions.is_none());
 }
 
-/// 1 repo: 0 repo row, ↑ from the row `show` leaves the list; 2 repos: the row is back.
+/// 1 repo: 0 repo row, ↑ stays on the row `show`; 2 repos: the row is back.
 #[test]
 fn the_repo_row_shows_from_the_2nd_repo() {
     let mut list = ThreadList::new(
@@ -543,7 +543,10 @@ fn the_repo_row_shows_from_the_2nd_repo() {
     list.focus = Focus::Views;
 
     assert!(!screen(&mut list, 80, 20).contains("repo "));
-    assert!(matches!(list.key(key_event(KeyCode::Up)), Out::Up));
+
+    list.key(key_event(KeyCode::Up));
+
+    assert_eq!(list.focus, Focus::Views);
 
     list.cards.push(card("two", |card| card.repo = Some("/r/two".into())));
 

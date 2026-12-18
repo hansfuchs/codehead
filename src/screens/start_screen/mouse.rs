@@ -25,18 +25,10 @@ impl App {
 
         self.preview.hover = Some(at);
 
-        // the thread list's actions dropdown, right of the sidebar: a click on it runs its row,
-        // a click off it closes it; under an overlay it takes 0 clicks
         let right = crate::ui::context_menu::is_click(event);
-        let left = matches!(event.kind, MouseEventKind::Down(_)) && !right;
-
-        if left && !self.covered() && self.thread_list.tlist.takes_click(at) {
-            mouse_lists::mouse_thread_list_view(self, event, at, true);
-            return;
-        }
 
         if right {
-            mouse_context(self, event);
+            mouse_context(self, event, at);
             return;
         }
 
@@ -59,16 +51,10 @@ impl App {
             self.compose_files_release(at);
         }
 
-        if self.threads_sidebar_mouse(event, at) {
-            return;
-        }
-
         if self.code_mouse(event) {
             return;
         }
 
-        // the threads sidebar's list (filter, repo + view tabs, cards, actions, form): its own clicks;
-        // this screen's rows (worktrees, claude views): a click picks, a 2nd opens
         if mouse_navigation(self, event, at, down) {
             return;
         }
@@ -94,18 +80,9 @@ impl App {
     }
 }
 
-impl App {
-    /// An overlay is open over the tab.
-    fn covered(&self) -> bool {
-        let overlays = &self.overlays;
-
-        overlays.modal.is_some() || overlays.menu.is_some() || overlays.ctx.is_some() || overlays.notes_panel.is_some()
-    }
-}
-
 /// A right click: on a thread card its actions (the cursor there), elsewhere the screen's
 /// context menu, as ctrl+.; an open one: a right click out of it opens it again there.
-fn mouse_context(app: &mut App, event: MouseEvent) {
+fn mouse_context(app: &mut App, event: MouseEvent, at: Position) {
     if let Some(ctx) = app.overlays.ctx.as_mut() {
         let out = ctx.mouse(event);
         let close = matches!(out, crate::ui::context_menu::Out::Close);
@@ -119,6 +96,17 @@ fn mouse_context(app: &mut App, event: MouseEvent) {
 
     if app.overlays.modal.is_some() || app.overlays.menu.is_some() {
         return;
+    }
+
+    // the popup's host rows (worktrees, claude) have this screen's menu
+    let list = &app.thread_list.tlist;
+    let host_row = !list.view.cards() && !list.modal() && list.list.contains(at);
+    if !host_row && app.threads_popup_mouse(event, at) {
+        return;
+    }
+
+    if host_row && let Some(i) = mouse_lists::thread_row_at(app, event) {
+        app.thread_list.tcursor = i;
     }
 
     app.open_ctx();
@@ -182,6 +170,10 @@ pub(super) fn mouse_overlays(app: &mut App, event: MouseEvent, at: Position) -> 
             app.menu_action(action);
             Some(())
         };
+    }
+
+    if app.threads_popup_mouse(event, at) {
+        return Some(());
     }
 
     if app.overlays.modal.is_none()
