@@ -33,7 +33,7 @@ STILLS = HERE.parents[1] / "site/public/shots"
 # frontmatter `video: card`: a looping clip for a card on the page, 0 tab in the player; 0 tab row, 0 key hints (render.py --bare)
 CARDS = HERE.parents[1] / "site/public/cards"
 # the video starts here (s into the cast): codehead's 1st frame is drawn
-START = "0.4"
+START = 0.4
 CACHE = Path(os.path.expanduser("~/.cache/codehead-demo"))
 PY = str(CACHE / "venv/bin/python")
 
@@ -44,6 +44,10 @@ def run(name: str, explore: bool = False):
     # frontmatter `sandbox: off`: the demo world is a namespace of its own, 0 nested OS sandbox starts
     # there. A recording whose checks must run turns it off (the agent picker shows `unsandboxed` then).
     config = {"sandbox": rec.meta["sandbox"]} if "sandbox" in rec.meta else None
+
+    # frontmatter `editor: hx`: the code tab runs it (default: off)
+    if "editor" in rec.meta:
+        config = {**(config or {}), "code_editor": rec.meta["editor"]}
 
     # frontmatter `gh: 7c2e91`: a fake gh with the pull requests of the demo world; that thread owns acme/acme#212
     fixture.build(root, rec.script(), rec.threads(), config, rec.meta.get("gh", ""))
@@ -110,15 +114,17 @@ def run(name: str, explore: bool = False):
     out.mkdir(parents=True, exist_ok=True)
     # frontmatter `poster: gate`: the video's poster is the frame at that `shot` key (default: 2 s before the end)
     poster = times.get(rec.meta.get("poster", ""))
-    r = subprocess.run([PY, str(HERE / "render.py"), str(cast), str(out / f"{name}.mp4"), f"{width}x{height}", "--start", START,
-                        "--font", str(painter.s.font_px)] + (["--bare"] if out == CARDS else []) + (["--poster", str(max(0.0, poster - float(START)))] if poster else []),
+    # frontmatter `start: changes`: the video starts at that `shot` key, the keys before it are setup
+    begin = times[rec.meta["start"]] if "start" in rec.meta else START
+    r = subprocess.run([PY, str(HERE / "render.py"), str(cast), str(out / f"{name}.mp4"), f"{width}x{height}", "--start", str(begin),
+                        "--font", str(painter.s.font_px)] + (["--bare"] if out == CARDS else []) + (["--poster", str(max(0.0, poster - begin))] if poster else []),
                        capture_output=True, text=True)
 
     print(f"{name}: {r.stdout.strip() or r.stderr.strip()[-400:]}", flush=True)
-    loop_clip(rec.meta.get("loop", ""), times, out / f"{name}.mp4")
+    loop_clip(rec.meta.get("loop", ""), times, begin, out / f"{name}.mp4")
 
 
-def loop_clip(text: str, times: dict, video: Path):
+def loop_clip(text: str, times: dict, begin: float, video: Path):
     """Frontmatter `loop: working 3`: the 3 s after `shot working` as <name>-loop.mp4, for a spot
     of the site that plays 1 state in a loop (the screen must hold still there but for a spinner)."""
 
@@ -126,7 +132,7 @@ def loop_clip(text: str, times: dict, video: Path):
         return
 
     label, seconds = text.split()
-    start = max(0.0, times[label] - float(START))
+    start = max(0.0, times[label] - begin)
     out = video.with_name(f"{video.stem}-loop.mp4")
     r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-ss", f"{start:.3f}", "-t", seconds, "-an",
                         "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-tune", "animation", "-pix_fmt", "yuv420p",

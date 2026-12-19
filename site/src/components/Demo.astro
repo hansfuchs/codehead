@@ -17,8 +17,9 @@ const clips = (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
   .map((f) => {
     const fm = fs.readFileSync(path.join(dir, f), 'utf8').match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
     const meta = Object.fromEntries(fm.split('\n').map((l) => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]));
-    return { id: f.slice(0, -3), label: meta.label || f.slice(0, -3), text: meta.caption || '', order: Number(meta.order) || 99 };
+    return { id: f.slice(0, -3), label: meta.label ?? '', text: meta.caption || '', order: Number(meta.order) || 99 };
   })
+  .filter((c) => c.label) // 0 label: a section of its own plays it
   .filter((c) => !ids || ids.includes(c.id))
   .filter((c) => fs.existsSync(path.resolve('public/demo', `${c.id}.mp4`)))
   .sort((x, y) => x.order - y.order);

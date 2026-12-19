@@ -21,6 +21,7 @@ part first, and sends your line comments back to the agent. Every agent runs in 
 - **Machines read first**: your checks run on each turn that changed files. Red, stale or unread → the ship gate asks.
 - **Read in order of risk**: schema and API first, then logic, config, UI, docs, tests. Generated files fold.
 - **Comments on the line**: `c` on a selection, `ctrl+enter` sends them; the agent resolves each one with a note.
+- **Edit the line yourself**: `e` on a line of the diff opens it in Helix or Neovim, inside the thread. The agent hears what you changed before its next turn.
 
 [Website](https://codehead.sh) · [Docs](https://codehead.sh/docs/) ·
 [Quick start](https://codehead.sh/docs/quick-start/) ·

@@ -88,6 +88,7 @@ folder, and a 2nd thread can run next to it.
 
 - `v` marks a file as read.
 - `c` on a line writes a comment, `ctrl+enter` sends your comments to the agent.
+- `e` on a line opens it in Helix or Neovim ([the code tab](/docs/dx/code-tab/)), else in your IDE.
 - `ctrl+.` in the panel → **ship** commits, pushes or opens the pull request.
 
 codehead also runs your tests and linters itself, once the agent has named their commands. See

@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Demo from '../components/Demo.astro';
+import CodeTab from '../components/CodeTab.astro';
 import Tabs from '../components/Tabs.astro';
 import Install from '../components/Install.astro';
 import Closer from '../components/Closer.astro';
@@ -26,7 +27,7 @@ type Keys = [string, string][];
 const views = [
   {
     name: 'A diff view per thread',
-    body: 'Each thread has a diff view like a pull request. Files are grouped by risk, critical first. Mark a file read with 1 key, comment on a line for yourself or for the agents.',
+    body: 'Each thread has a diff view like a pull request. Files are grouped by risk, critical first. Mark a file read with 1 key, comment on a line, or press e to edit it yourself.',
     shot: 'review',
     width: 1139,
     height: 956,
@@ -110,7 +111,7 @@ const faq: [string, string][] = [
   ],
   [
     'I already use an IDE. Is this for me?',
-    'Yes: codehead sits next to it. From a thread, it opens the thread’s worktree in your IDE, or a file of the diff at the line under the cursor: VS Code, Cursor, Windsurf, Zed, JetBrains or <code>$EDITOR</code> in the terminal. For an edit without leaving the terminal, the code tab runs Helix or Neovim inside codehead. You read and decide in codehead, and you edit by hand where you always do.',
+    'Yes. <code>e</code> on a line of the diff opens it in the code tab, in Helix or Neovim. If you prefer VS Code, Cursor, Windsurf, Zed or JetBrains, turn the code tab off and <code>e</code> opens the line there. Either way, the agent hears what you changed before its next turn.',
   ],
   [
     'How do threads running in parallel stay out of each other’s way?',
@@ -160,6 +161,8 @@ const jsonld = {
     </section>
 
     <Demo />
+
+    <section class="split" aria-labelledby="code"><CodeTab /></section>
 
     <section class="feature" aria-labelledby="review">
       <Views id="review" view="changes · merge" title="From the diff to the merge, in 1 place" steps={views}>

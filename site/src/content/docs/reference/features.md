@@ -43,7 +43,7 @@ focus, each with its letter.
 | `s` / `u` | stage the selected lines (0 selection: the file or hunk); unstage a file or hunk |
 | `z` | stash the selected lines out of the worktree |
 | `m`, then `ctrl+g` | the commit message, drafted from the staged diff |
-| `e` | open the line in your IDE |
+| `e` | open the line in the [code tab](/docs/dx/code-tab/) (0 Helix or Neovim: in your IDE) |
 | `ctrl+.` → **ship** | push, rebase, open the pull request, merge |
 
 ## Merge view

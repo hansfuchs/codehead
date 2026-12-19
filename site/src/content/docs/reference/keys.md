@@ -14,7 +14,7 @@ Rules on every screen:
 
 - 1 key, 1 meaning. A letter key never acts with `ctrl` / `alt` / `⌘` held (`alt+P` never pushes).
 - The same keys everywhere: `tab` / `shift+tab` the next / previous region, `ctrl+.` the actions
-  of the thing in focus (the context menu), `alt+t` the threads, `alt+m` the quick commands, `e` the IDE / editor at the thing,
+  of the thing in focus (the context menu), `alt+t` the threads, `alt+m` the quick commands, `e` the code tab (or your IDE) at the thing,
   `d d` delete, `r` read again, `enter` act / edit.
 - `esc` goes 1 level back. It never saves. Edited text goes only on a 2nd `esc` within 2 s.
 - Outward or destructive keys ask first: a 2nd press (`d d`, `S S`, `enter enter`) or a yes / no box.
@@ -59,7 +59,7 @@ and `F2`-`F5` too. codehead keeps only:
   into its prompt, so `:` must be Helix's own key; a file with unsaved edits stays as it is.
 - `ctrl+z` in Helix does nothing: codehead brings it back at once.
 - A repo with its own `.helix/` config: the tab asks before Helix starts, `alt+1` (start screen:
-  `enter`) allows it. See [Helix in the code tab](/docs/guides/ide/#a-terminal-editor).
+  `enter`) allows it. See [a repo's own config](/docs/dx/code-tab/#a-repos-own-config).
 
 ## Start screen
 
@@ -128,7 +128,7 @@ With 1 [space](/docs/concepts/spaces/) or more:
 | `ctrl+.` → send / dismiss the new comments | prompt: new comments on the thread's issue, to the lead or away, see [issue trackers](/docs/guides/issue-trackers/#new-comments) |
 | `ctrl+.` → `r` | after a plan-limit offer: the offered agent on another harness takes over (⇄ replace), see [plan limits](/docs/concepts/models/#plan-limits) |
 | `ctrl+.` → `i` | interrupt the running turns |
-| `ctrl+.` / menu → IDE on the worktree | the IDE (setting `editor`) on the thread's worktree: the window that has it open, else a new one (several repos: a picker) |
+| `ctrl+.` / menu → IDE on the worktree | the code tab; 0 editor for it: the IDE (setting `editor`) on the thread's worktree, the window that has it open, else a new one (several repos: a picker) |
 | `pgup` `pgdn`, `shift+↑↓`, wheel | scroll the stream |
 | `F1`-`F5`, `alt+1`-`alt+5` | code / chat / changes / merge / files (the view bar on the top row), the keys go with it. The editor keeps `F2`-`F5`: use `alt+2`-`alt+5` there |
 | `ctrl+.` → `\` | changes view: the chat on its right on / off (from 160 columns; on by default) |
@@ -209,7 +209,7 @@ The old HEAD stays at `refs/codehead/uncommit/<thread>` (with a reflog: older un
 | `enter` | on a file: fold / open its box |
 | `←` | the keys to the panel |
 | `ctrl+f`, click | the search: type, `enter` jumps to the 1st hit, `esc` clears the text, then leaves |
-| `e` | edit in the IDE (setting `editor`): at the 1st selected line, else at the line under the cursor (a removed line: where it was); the window that has the worktree open, else a new one (VS Code family, Zed, JetBrains); `terminal`: full screen in codehead's terminal, back on quit |
+| `e` | edit in the code tab: at the 1st selected line, else at the line under the cursor (a removed line: where it was). 0 editor for the tab, or another checkout: the IDE (setting `editor`), the window that has the worktree open, else a new one (VS Code family, Zed, JetBrains); `terminal`: full screen in codehead's terminal, back on quit |
 | `ctrl+.` → `w` | side by side / unified |
 | `r` | read git again (it also does when the checkout changes) |
 | `ctrl+.` → classify again | the classifier again (setting `classify`) |
@@ -246,7 +246,7 @@ In the panel:
 | `enter` | on a label: fold / open. The keys go to the review: on a comment: jump to it, its whole thread open; on a file: jump to it; on a commit: its files in the review (read only, `esc`: back) |
 | `d d` | delete the comment / remove the stash entry |
 | `enter` (stash entry) | restore the stash entry (its agent) |
-| `e` | the file / the comment's line in the IDE |
+| `e` | the file / the comment's line in the code tab (or your IDE) |
 | `m` | the commit message |
 | `esc` | clear the picks |
 
@@ -268,7 +268,7 @@ click on an attachment's marker or `📎` row in the chat opens this view on it.
 | `g` `G`, `home` `end`, `pgup` `pgdn` | the 1st / last file |
 | `space` / `b` | the preview 1 page down / up (the wheel over it: 3 rows; over the list: the next / previous file) |
 | `enter` / `y` | the file's path into the prompt / copy it |
-| `e` | edit the file in the IDE (its 1st changed line) |
+| `e` | edit the file in the code tab or your IDE (its 1st changed line) |
 | `ctrl+.` | yazi on the file (0 files: on the worktree; full screen; codehead's own yazi config, themed from the palette), copy the file's path |
 | `r` | read the list again |
 | `S S` | share: commit the thread's home repo files (only those paths, message `notes: <title>`), push when the branch has an upstream |

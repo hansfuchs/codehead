@@ -19,6 +19,8 @@ The thread view has these parts:
   the repo. A typed filter searches every repo. `↑` `↓` move, `enter` or a click switches, letters filter, `space` (empty filter)
   selects several threads, `ctrl+.` runs an action on them (archive, mark shipped, …), `esc` clears
   the selection, then closes the popup.
+- **Code** (`alt+1`): Helix or Neovim on the thread's worktree, at its first change. The editor gets
+  every key except codehead's own few. See [the code tab](/docs/dx/code-tab/).
 - **Stream**: every message, tool run and question of the thread. Agent text streams in as
   the harness writes it (Claude Code's partial messages, ACP chunks). It renders
   Markdown (tables too) with syntax colors in code blocks. Links open on a click. Scrolled

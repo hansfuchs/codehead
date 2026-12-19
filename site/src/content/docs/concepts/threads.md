@@ -81,8 +81,8 @@ agent without it starts a new session with the thread's log on top. Files are sh
 
 ## Your edits
 
-You edit the agents' files in your IDE between their turns. Before the next turn of an agent,
-the host tells it what changed in the worktree since its last turn and was not its own work:
+You edit the agents' files between their turns, in the [code tab](/docs/dx/code-tab/) or in your
+[IDE](/docs/guides/ide/). Before the next turn of an agent, the host tells it what changed in the worktree since its last turn and was not its own work:
 
 ```
 [codehead: changes in this worktree since your last turn, not made by you. Read a file again before you edit it.]

@@ -74,6 +74,7 @@ that end in a diff you have to read.
 | While it works | the state per pane | the state per agent, the chat, the checks |
 | Answer | in the CLI's own screen | below the chat, the same way for each harness |
 | Review | another tool | the changes view (`F3`), risky files first |
+| Edit by hand | an editor in another pane | `e` on a line: the [code tab](/docs/dx/code-tab/) |
 | Second agent | another pane; you carry the text over | `@HAL` on the same thread |
 | Ship | another tool | `ctrl+.` in the panel → **ship** |
 

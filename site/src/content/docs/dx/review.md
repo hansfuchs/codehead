@@ -39,6 +39,11 @@ comment has an id (`c3`), an author and a state (open, resolved).
 - `v` resolves the comment under the cursor; `d d` deletes it.
 - The panel (`←` from the review) lists the comments, open by severity, then resolved.
 
+## Edit a line yourself
+
+`e` opens the file at the line under the cursor in the [code tab](/docs/dx/code-tab/), or in
+[your IDE](/docs/guides/ide/). Before its next turn, the agent hears what you changed.
+
 ## The reviewer
 
 `ctrl+.` → `V` sends the uncommitted diff to a reviewer (setting `review`, default: the 1st installed harness, see

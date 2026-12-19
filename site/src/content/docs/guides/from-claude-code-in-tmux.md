@@ -28,6 +28,7 @@ tmux can stay: codehead runs in a pane too.
 | `git worktree add` | the **branch** row on the **new** tab: **+ new branch + worktree** |
 | a pane with the tests | `.codehead/checks.toml`: runs after each turn that changed files |
 | `git diff`, then remarks in the prompt | the changes view (`F3`): comments on lines, sent at once |
+| a pane with your editor | the [code tab](/docs/dx/code-tab/) (`F1`): Helix or Neovim on the thread's worktree |
 | `gh pr create`, `gh pr checks` | the ship menu and the merge view (`F4`) |
 | a text you paste often | a [shortcut](/docs/dx/shortcuts/): `#review` |
 | switching windows | the threads popup (`alt+t`), a notification when an agent needs you |

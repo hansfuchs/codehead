@@ -29,10 +29,10 @@ also works in a folder without git.
 
 ### I already use an IDE. Is this for me?
 
-Yes: codehead sits next to it. From a thread, it opens the thread's worktree in your IDE, or a
-file of the diff at the line under the cursor: VS Code, Cursor, Windsurf, Zed, JetBrains or
-`$EDITOR` in the terminal. You read and decide in codehead, and you edit by hand where you always
-do. See [use it with your IDE](/docs/guides/ide/).
+Yes. `e` on a line of the diff opens it in the [code tab](/docs/dx/code-tab/), in Helix or Neovim.
+If you prefer VS Code, Cursor, Windsurf, Zed or JetBrains, turn the code tab off and `e` opens the
+line there: [use it with your IDE](/docs/guides/ide/). Either way, the agent hears what you changed
+before its next turn.
 
 ## Privacy and your machine
 

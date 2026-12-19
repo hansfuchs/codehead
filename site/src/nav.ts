@@ -27,6 +27,7 @@ export const nav: { label: string; items: { slug: string; label: string }[] }[] 
     label: 'Developer experience',
     items: [
       { slug: 'dx/code-quality', label: 'Code quality' },
+      { slug: 'dx/code-tab', label: 'Code tab' },
       { slug: 'dx/flows', label: 'Flows' },
       { slug: 'dx/review', label: 'Review and checks' },
       { slug: 'dx/merge', label: 'Merge' },

@@ -55,7 +55,8 @@ merges. You like a terminal. If you run 1 agent now and then, its own CLI is eno
    [each other](/docs/concepts/messaging/) and follow the steps of a [flow](/docs/dx/flows/).
 3. After each turn that changed files, codehead runs your
    **[checks](/docs/dx/review/#the-evidence-ledger)** and keeps the results.
-4. You **[review](/docs/dx/review/)** the diff, the risky files first. Your comments go to the agents.
+4. You **[review](/docs/dx/review/)** the diff, the risky files first. Comment on a line, or
+   press `e` and edit it in the **[code tab](/docs/dx/code-tab/)**. The agents get both.
 5. You ship: commit, push, pull request, **[merge](/docs/dx/merge/)**.
 
 ## How it fits together

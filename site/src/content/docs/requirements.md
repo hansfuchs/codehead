@@ -75,11 +75,11 @@ A missing tool shows as a `system` notification (`ctrl+n`).
 - **Clipboard** (Linux): `wl-clipboard` on Wayland, `xclip` or `xsel` on X11.
 - **Editor**: `$VISUAL` or `$EDITOR` (default `nvim`, else `vi`), to edit notes.
 - **IDE**: VS Code, VSCodium, Cursor, Zed or a JetBrains IDE (setting `editor`), for `e` (changes,
-  files view) and menu → IDE on the worktree.
+  files view) and menu → IDE when the code tab has no editor.
 - **portless** (Node 24+): dev server URLs per worktree. `npm install -g portless`. `portless trust`
   (its local CA in the OS trust store; may ask for your password) is your call: `codehead setup`
   asks, `codehead tools trust` runs it later. Without it, browsers warn on `https://*.localhost`.
-- **helix**: the editor of the code tab (Neovim works too). Missing: the tab stays empty.
+- **helix**: the editor of the code tab (Neovim works too). Missing: the tab stays empty, `e` opens your IDE.
 - **yazi**: the file browser (menu → yazi, files view `ctrl+.`).
 - **gitleaks**, **osv-scanner**: the ledger's secrets and deps checks. Missing: the check is skipped.
 - **hyperfine** (≥ 1.19): the benches, base vs branch. Missing: the bench is skipped.
