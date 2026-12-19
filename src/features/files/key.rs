@@ -11,7 +11,7 @@ impl View {
 }
 
 fn clear_filter(view: &mut View) {
-    view.filter_input.filtering = false;
+    view.filter_input.filtering &= !view.filter_input.filter.is_empty();
     view.filter_input.filter.set_text("");
     view.rebuild();
 }
@@ -33,7 +33,7 @@ fn close_filter(view: &mut View) {
 }
 
 fn key_view(view: &mut View, key: KeyEvent) -> Act {
-    // the filter input: typing filters; ↑↓ move; enter keeps the matches; esc clears
+    // the filter input: typing filters; ↑↓ move; enter keeps the matches; esc clears, then leaves
     if view.filter_input.filtering {
         match key.code {
             KeyCode::Esc => {

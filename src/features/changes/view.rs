@@ -38,7 +38,7 @@ impl View {
     /// are selected.
     pub(crate) fn mode(&self) -> Option<&'static str> {
         if self.filter_state.filtering {
-            Some("filter")
+            Some("search")
         } else if !self.selection_state.sel.is_empty() {
             Some("select")
         } else {
@@ -106,14 +106,14 @@ const COMMENT_MODAL_HINT: &str = "ctrl+enter: save · @agent: it gets the commen
 
 const CONFIRM_MODAL_HINT: &str = "y / enter: yes · n / esc: no ";
 
-const FILTER_HINT: &str = "type to filter · enter: 1st hit · esc: clear ";
+const FILTER_HINT: &str = "type to search · enter: 1st hit · esc: clear ";
 
 const BRANCH_HINT: &str = "j k: hunk · c: comment · v: reviewed · esc: back · ctrl+.: actions ";
 
 const BRANCH_ONLY_HINT: &str = "j k: hunk · c: comment · v: reviewed · ctrl+.: actions ";
 
 const READ_ONLY_HINT: &str =
-    "commit, read only · j k: hunk · enter: fold · ctrl+f: filter · esc: back · ctrl+.: actions ";
+    "commit, read only · j k: hunk · enter: fold · ctrl+f: search · esc: back · ctrl+.: actions ";
 
 const COMMIT_HINT: &str = "j k: move · space: pick · enter: show · ctrl+.: push, uncommit, ship ";
 
@@ -226,7 +226,7 @@ fn hints_view(view: &View) -> &'static str {
 fn filter_key_view(view: &mut View, key: KeyEvent) -> Act {
     match key.code {
         KeyCode::Esc => {
-            view.filter_state.filtering = false;
+            view.filter_state.filtering = !view.filter_state.filter.is_empty();
             view.set_filter("");
         }
         KeyCode::Enter => {

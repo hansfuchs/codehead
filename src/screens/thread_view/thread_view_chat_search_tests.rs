@@ -36,8 +36,8 @@ fn typed(view: &mut View, text: &str) {
 /// The query row of the search bar: right above its agent row.
 fn bar_row(text: &[String]) -> Option<usize> {
     text.iter()
-        .position(|line| line.starts_with("agent ") && line.contains(" all "))?
-        .checked_sub(1)
+        .position(|line| line.contains("search → chat"))
+        .map(|title| title + 1)
 }
 
 fn screen(view: &mut View) -> Vec<String> {
@@ -75,7 +75,7 @@ fn ctrl_f_searches_the_chat_enter_cycles_esc_closes_the_draft_stays() {
     println!("--- chat search\n{}", text.join("\n"));
 
     assert!(
-        text[bar].contains("needle") && text[bar].contains("4/4"),
+        text[bar].contains("needle") && text[bar - 1].contains("4 of 4"),
         "{}",
         text[bar]
     );
@@ -93,7 +93,7 @@ fn ctrl_f_searches_the_chat_enter_cycles_esc_closes_the_draft_stays() {
         text.iter().any(|line| line.contains("message 23: the needle")),
         "{text:#?}"
     );
-    assert!(text.iter().any(|line| line.contains("3/4")), "{text:#?}");
+    assert!(text.iter().any(|line| line.contains("3 of 4")), "{text:#?}");
     assert!(
         text.iter()
             .any(|line| line.starts_with('▌') && line.contains("message 23")),
@@ -106,7 +106,8 @@ fn ctrl_f_searches_the_chat_enter_cycles_esc_closes_the_draft_stays() {
     let text = screen(&mut view);
 
     assert!(
-        text.iter().any(|line| line.contains("1/4")) && text.iter().any(|line| line.contains("message 3: the needle")),
+        text.iter().any(|line| line.contains("1 of 4"))
+            && text.iter().any(|line| line.contains("message 3: the needle")),
         "{text:#?}"
     );
 
@@ -176,7 +177,7 @@ fn ctrl_f_in_another_view_is_its_filter_not_the_chat_search() {
 }
 
 #[test]
-fn the_bar_sits_right_below_the_chat_with_the_agent_row() {
+fn the_bar_sits_right_below_the_chat_its_keys_in_the_footer() {
     let mut view = view("chatsearch-0004");
 
     screen(&mut view);
@@ -185,15 +186,14 @@ fn the_bar_sits_right_below_the_chat_with_the_agent_row() {
     let bar = bar_row(&text).unwrap_or_else(|| panic!("{text:#?}"));
 
     assert!(
-        text[bar].starts_with("› ") && text[bar + 1].contains(" ada "),
-        "the agent row below the query: {}",
-        text[bar + 1]
+        text[bar].starts_with(" › ") && text.last().unwrap().contains("shift+enter: newer"),
+        "{text:#?}"
     );
 
     let label = text.iter().position(|line| line.trim() == "prompt");
 
     assert!(
-        label.is_some_and(|label| bar + 1 < label),
+        label.is_some_and(|label| bar < label),
         "the bar right below the chat, above the prompt's rows: {text:#?}"
     );
 }

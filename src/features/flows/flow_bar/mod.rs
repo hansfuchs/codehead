@@ -304,7 +304,7 @@ impl FlowBar {
             ),
             Mode::Pick(_) => (
                 format!("pick a flow for @{}", self.agent),
-                "type: filter · ↑↓: move · enter: pick · esc: close",
+                "type: search · ↑↓: move · enter: pick · esc: close",
             ),
             Mode::How(_) => (
                 format!("change the flow of @{}", self.agent),

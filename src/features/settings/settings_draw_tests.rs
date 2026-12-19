@@ -9,9 +9,9 @@ fn the_top_line_names_the_search_and_the_changed_settings() {
 
     let rows = screen(&mut settings, 200, 30);
 
-    assert!(rows[0].contains("ctrl+f: search settings"));
+    assert!(rows[0].contains("search → settings") && rows[1].contains("› ctrl+f: search"));
     assert!(rows[0].contains("2 not default · "));
-    assert!(rows[0].ends_with("codehead.toml"));
+    assert!(rows[0].trim_end().ends_with("codehead.toml"));
 
     let _ = std::fs::remove_dir_all(directory);
 }
@@ -24,7 +24,7 @@ fn a_long_left_text_never_runs_into_the_count() {
 
     let rows = screen(&mut settings, 90, 30);
 
-    assert!(rows[0].ends_with("  0 not default"));
+    assert!(rows[0].trim_end().ends_with("  0 not default"));
 
     let _ = std::fs::remove_dir_all(directory);
 }
@@ -37,8 +37,8 @@ fn the_rows_start_right_of_the_rail() {
 
     let rows = screen(&mut settings, 100, 30);
 
-    assert_eq!(Settings::content(wide), Rect::new(22, 2, 78, 28));
-    assert_eq!(Settings::content(narrow).x, 18);
+    assert_eq!(settings.content(wide), Rect::new(22, 2, 78, 28));
+    assert_eq!(settings.content(narrow).x, 18);
     assert!(
         rows.iter()
             .any(|row| row.contains(" notes ") && row.ends_with("● ~/notes"))

@@ -50,7 +50,7 @@ fn alt_t_puts_the_list_over_the_thread_and_takes_it_off_again() {
             .unwrap_or_else(|| panic!("0 {needle}: {shown:#?}"))
     };
 
-    assert!(at("threads") < at("type to filter") && at("type to filter") < at("title 0"));
+    assert!(at("threads") < at("type to search") && at("type to search") < at("title 0"));
     assert!(shown[at("esc: close")].contains("enter: open · ↑: filters"));
 
     press(&mut view, KeyCode::Char('t'), KeyModifiers::ALT);
@@ -132,7 +132,7 @@ fn the_box_opens_on_every_tab_of_a_wide_window() {
         let shown = screen(&mut view, 200, 50).join("\n");
 
         assert!(
-            shown.contains("type to filter") && shown.contains("title 2"),
+            shown.contains("type to search") && shown.contains("title 2"),
             "{pane:?}: {shown}"
         );
 

@@ -1,4 +1,5 @@
 use super::{Block, Frame, Line, McpTab, Modifier, Paragraph, Rect, Span, theme};
+use crate::ui::filter_row;
 
 impl McpTab {
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, active: bool) {
@@ -62,8 +63,9 @@ fn draw_mcp_tab(mcp_tab: &mut McpTab, frame: &mut Frame, area: Rect, active: boo
         return;
     }
 
-    draw_filter(mcp_tab, frame, area, active);
     let (items, actions) = mcp_tab.items();
+
+    draw_filter(mcp_tab, frame, area, active, items.len() - actions);
 
     if mcp_tab.cursor >= items.len() {
         mcp_tab.cursor = items.len().saturating_sub(1);
@@ -89,16 +91,25 @@ fn draw_mcp_tab(mcp_tab: &mut McpTab, frame: &mut Frame, area: Rect, active: boo
     }
 
     draw_group_list(mcp_tab, frame, list, active, &items, label_width, &groups);
+    filter_row::mark(frame.buffer_mut(), list, &mcp_tab.filter.text());
     draw_footer(mcp_tab, frame, area);
 }
 
-fn draw_filter(mcp_tab: &mut McpTab, frame: &mut Frame, area: Rect, active: bool) {
-    let row = Rect { height: 1, ..area };
+fn draw_filter(mcp_tab: &mut McpTab, frame: &mut Frame, area: Rect, active: bool, shown: usize) {
+    let bounds = theme::outdent(Rect {
+        height: filter_row::HEIGHT,
+        ..area
+    });
+    let total = mcp_tab.servers.len() + mcp_tab.natives.len();
+    let look = filter_row::Look {
+        place: "MCP servers",
+        focused: active && mcp_tab.filtering && mcp_tab.modal.is_none(),
+        matches: "name or group",
+        count: &filter_row::count(&mcp_tab.filter.text(), shown, total),
+        ..Default::default()
+    };
 
-    frame.render_widget(Paragraph::new("").style(theme::panel()), theme::outdent(row));
-    let focused = active && mcp_tab.filtering && mcp_tab.modal.is_none();
-
-    crate::ui::filter_row::draw_input(frame, row, &mut mcp_tab.filter, focused, "", "");
+    filter_row::draw_input(frame, bounds, &mut mcp_tab.filter, &look);
 }
 
 fn draw_summary(mcp_tab: &McpTab, frame: &mut Frame, area: Rect) {
@@ -138,7 +149,7 @@ fn draw_summary(mcp_tab: &McpTab, frame: &mut Frame, area: Rect) {
     frame.render_widget(
         Paragraph::new(Line::from(head)),
         Rect {
-            y: area.y + 1,
+            y: area.y + filter_row::HEIGHT,
             height: 1,
             ..area
         },
@@ -231,7 +242,7 @@ fn draw_empty(mcp_tab: &McpTab, frame: &mut Frame, list: Rect) {
     let empty = if mcp_tab.filter.text().trim().is_empty() {
         "0 servers · a: add one · r: refresh the harness lists"
     } else {
-        "0 servers match the filter"
+        "0 servers match"
     };
 
     frame.render_widget(

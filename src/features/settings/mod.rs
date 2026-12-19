@@ -25,7 +25,7 @@ mod settings_fixture_tests;
 
 use std::path::PathBuf;
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event::KeyEvent;
 use ratatui::layout::{Position, Rect};
 
 pub(crate) use form::Form;
@@ -269,7 +269,7 @@ impl Settings {
         // the other tabs: ctrl+f is their own filter
         let forms = self.rail || self.open_form().is_some();
 
-        if forms && key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('f') {
+        if forms && crate::ui::textarea::is_filter_key(&key) {
             self.commit();
             self.search = Some(search::Search::default());
             return Action::None;

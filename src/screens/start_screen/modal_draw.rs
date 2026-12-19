@@ -20,7 +20,7 @@ impl App {
         if self.thread_list.tlist.filtering
             || self.compose.screen == Screen::Pick && (self.note_list.filter_editing || self.agent_list.afilter_editing)
         {
-            spans.extend(theme::mode_badge("filter", false));
+            spans.extend(theme::mode_badge("search", false));
         }
 
         let cmd = crate::infra::config::command_key().to_string();
@@ -325,7 +325,7 @@ fn dropdown_footer_hints(app: &App) -> Option<&[(&str, &str)]> {
 fn pick_footer_hints(app: &App) -> &[(&str, &str)] {
     match app.compose.screen {
         Screen::Pick if app.note_list.filter_editing => {
-            &[("type", "filter"), ("↑↓", "move"), ("enter", "done"), ("esc", "clear")]
+            &[("type", "search"), ("↑↓", "move"), ("enter", "done"), ("esc", "clear")]
         }
         Screen::Pick if app.tab == Tab::Notes && app.cfg.copy_mode => &[
             ("↑↓", "move"),
@@ -348,11 +348,11 @@ fn pick_footer_hints(app: &App) -> &[(&str, &str)] {
         Screen::Pick if app.tab == Tab::Settings => app.settings.as_ref().map_or(&[], |settings| settings.help()),
         Screen::Pick if app.tab == Tab::Flows => app.flows_help(),
         Screen::Pick if app.agent_list.afilter_editing => {
-            &[("type", "filter"), ("↑↓", "move"), ("enter / esc", "back to cards")]
+            &[("type", "search"), ("↑↓", "move"), ("enter", "done"), ("esc", "clear")]
         }
         _ => &[
             ("↑↓←→", "move"),
-            ("ctrl+f", "filter"),
+            ("ctrl+f", "search"),
             ("enter", "edit"),
             ("F1-F4", "tabs"),
         ],

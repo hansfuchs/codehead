@@ -7,7 +7,7 @@
 //! - steps: the step library: usage count, n new, enter edit, R rename (flows follow), D
 //!   duplicate, d d delete (each flow keeps the text as a one-off), ctrl+d ctrl+d resets an edited built-in, r reads the files again.
 //!
-//! ←→ on a list: the other sub-tab. ctrl+f filters the list.
+//! ←→ on a list: the other sub-tab. ctrl+f searches the list.
 
 pub(crate) mod flow_rail;
 

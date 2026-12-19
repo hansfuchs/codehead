@@ -1,4 +1,5 @@
 use super::{FlowsTab, Focus, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Sub, UnicodeWidthStr, theme};
+use crate::ui::filter_row;
 
 impl FlowsTab {
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, active: bool) {
@@ -7,8 +8,8 @@ impl FlowsTab {
 
     fn draw_body(&mut self, frame: &mut Frame<'_>, area: Rect, active: bool) {
         let body = Rect {
-            y: area.y + 2,
-            height: area.height - 2,
+            y: area.y + 3,
+            height: area.height - 3,
             ..area
         };
         let list_w = (body.width / 3).clamp(24, 40);
@@ -80,12 +81,11 @@ fn draw_flows_tab(state: &mut FlowsTab, frame: &mut Frame, area: Rect, active: b
     state.hit_regions.filter = Rect::default();
     state.hit_regions.field_rects.clear();
 
-    if area.height < 6 || area.width < 40 {
-        frame.render_widget(Line::styled("needs 40 columns, 6 rows", theme::muted()), area);
+    if area.height < 7 || area.width < 40 {
+        frame.render_widget(Line::styled("needs 40 columns, 7 rows", theme::muted()), area);
         return;
     }
 
-    // sub-tabs + filter
     let mut x = area.x;
     let mut spans = Vec::new();
 
@@ -95,15 +95,26 @@ fn draw_flows_tab(state: &mut FlowsTab, frame: &mut Frame, area: Rect, active: b
 
     frame.render_widget(Paragraph::new(Line::from(spans)), Rect { height: 1, ..area });
 
-    let row = Rect {
-        x: x + 2,
-        width: area.right().saturating_sub(x + 2),
-        height: 1,
+    state.hit_regions.filter = Rect {
+        y: area.y + 1,
+        height: filter_row::HEIGHT,
         ..area
     };
 
-    state.hit_regions.filter = row;
-    crate::ui::filter_row::draw_text(frame, row, &state.filter, state.filtering, "ctrl+f: filter by name", "");
+    let (place, total) = match state.sub {
+        Sub::Flows => ("flows", state.lib.flows.len()),
+        Sub::Steps => ("steps", state.lib.steps.len()),
+    };
+
+    let look = filter_row::Look {
+        place,
+        focused: state.filtering,
+        matches: "name",
+        count: &filter_row::count(&state.filter, state.list().len(), total),
+        ..Default::default()
+    };
+
+    filter_row::draw_text(frame, state.hit_regions.filter, &state.filter, &look);
 
     state.draw_body(frame, area, active);
 }

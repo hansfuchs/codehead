@@ -49,7 +49,11 @@ impl FlowsTab {
         self.open_node_editor(i);
     }
     pub(crate) fn paste(&mut self, text: &str) {
-        if let Some((_, answer)) = self.ask.as_mut() {
+        if self.filtering {
+            self.filter.push_str(&text.replace(['\n', '\r'], " "));
+            self.at = 0;
+            self.load_flow();
+        } else if let Some((_, answer)) = self.ask.as_mut() {
             answer.insert(text);
         } else if let Some((query, _)) = self.picker.as_mut() {
             query.insert(text);

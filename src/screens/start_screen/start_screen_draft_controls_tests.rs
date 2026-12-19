@@ -72,11 +72,11 @@ fn escape_closes_local_controls_without_switching_tabs() {
     app.paste("thread filter");
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 
-    assert!(!app.thread_list.tlist.filtering && app.tab == Tab::Agents);
+    assert!(app.thread_list.tlist.filtering && app.thread_list.tlist.query().is_empty());
 
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 
-    assert!(app.threads_popup_open() && app.thread_list.tlist.query().is_empty());
+    assert!(app.threads_popup_open() && !app.thread_list.tlist.filtering && app.tab == Tab::Agents);
 
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 

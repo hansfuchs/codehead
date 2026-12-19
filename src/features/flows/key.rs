@@ -6,8 +6,8 @@ impl FlowsTab {
     }
 
     fn clear_filter(&mut self) {
+        self.filtering = !self.filter.is_empty();
         self.filter.clear();
-        self.filtering = false;
     }
 }
 
@@ -45,7 +45,9 @@ fn key_flows_tab(state: &mut FlowsTab, key: KeyEvent) -> Out {
             KeyCode::Enter | KeyCode::Down => state.filtering = false,
             KeyCode::Backspace | KeyCode::Char('u' | 'w' | 'h')
                 if crate::ui::textarea::delete_key(&mut state.filter, &key) => {}
-            KeyCode::Char(character) if !ctrl => state.filter.push(character),
+            KeyCode::Char(character) if !ctrl && !key.modifiers.contains(KeyModifiers::SUPER) => {
+                state.filter.push(character);
+            }
             _ => {}
         }
 

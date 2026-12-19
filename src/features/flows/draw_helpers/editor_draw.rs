@@ -300,7 +300,7 @@ fn draw_picker_flows_tab(state: &mut FlowsTab, frame: &mut Frame, right: Rect, b
         .border_style(theme::accent())
         .title(Span::styled(" add step ", theme::accent_bold()))
         .title_bottom(
-            theme::frame_hints("type: filter · ↑↓: move · enter: add · esc: close", area.width).right_aligned(),
+            theme::frame_hints("type: search · ↑↓: move · enter: add · esc: close", area.width).right_aligned(),
         );
     let inner = block.inner(area);
 

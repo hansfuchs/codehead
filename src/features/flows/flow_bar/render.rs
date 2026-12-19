@@ -2,6 +2,7 @@ use super::{
     Block, BorderType, Borders, Clear, FlowBar, Frame, Line, Mode, Paragraph, Rect, Span, flow_rail, flows, rail_row,
     theme,
 };
+use crate::ui::filter_row;
 
 impl FlowBar {
     pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, focus: bool) {
@@ -82,9 +83,23 @@ fn draw_switch_choices(frame: &mut Frame<'_>, focus: bool, inner: Rect, slug: &s
 }
 
 fn draw_flow_picker(frame: &mut Frame<'_>, focus: bool, inner: Rect, query: &str, bar: &mut FlowBar) {
-    let head = Rect { height: 1, ..inner };
+    let look = filter_row::Look {
+        place: "flows",
+        focused: true,
+        matches: "name",
+        count: &filter_row::count(query, bar.picks(query).len(), bar.lib.flows.len()),
+        ..Default::default()
+    };
 
-    crate::ui::filter_row::draw_text(frame, head, query, true, "", "");
+    filter_row::draw_text(
+        frame,
+        Rect {
+            height: filter_row::HEIGHT.min(inner.height),
+            ..inner
+        },
+        query,
+        &look,
+    );
     let list = Rect {
         y: inner.y + 2,
         height: inner.height.saturating_sub(2),
@@ -110,6 +125,7 @@ fn draw_flow_picker(frame: &mut Frame<'_>, focus: bool, inner: Rect, query: &str
         .collect();
 
     bar.list(frame, list, &rows, focus);
+    filter_row::mark(frame.buffer_mut(), list, query);
 }
 
 fn render_flow_bar(state: &mut FlowBar, frame: &mut Frame, area: Rect, focus: bool) {

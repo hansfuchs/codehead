@@ -218,7 +218,7 @@ fn the_status_row_stays_out_of_the_scroll() {
     let lines: Vec<&str> = text.lines().collect();
 
     assert!(
-        lines[2].contains("status") && lines[2].contains("open 30") && lines[2].contains('↓'),
+        lines[3].contains("status") && lines[3].contains("open 30") && lines[3].contains('↓'),
         "{text}"
     );
     assert!(!text.contains("t00"), "{text}");
@@ -431,13 +431,13 @@ fn cards_at_the_list_edges_show_in_part() {
         list.key(key_event(KeyCode::Down));
     }
 
-    let text = screen(&mut list, 80, 31);
+    let text = screen(&mut list, 80, 32);
     let lines: Vec<&str> = text.lines().collect();
 
     // 1 empty row above the list, the cards down to its last row
-    assert!(lines[3].trim().is_empty() && !lines[30].trim().is_empty(), "{text}");
+    assert!(lines[4].trim().is_empty() && !lines[31].trim().is_empty(), "{text}");
 
-    let list_rows = &lines[4..];
+    let list_rows = &lines[5..];
 
     let blank = |line: &&str| line.trim().is_empty();
 

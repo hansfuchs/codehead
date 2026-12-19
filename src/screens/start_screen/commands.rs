@@ -198,7 +198,7 @@ fn commands_compose() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
 fn commands_notes() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
     (
         vec![
-            Cmd::new("ctrl+f", "filter by name or content", Act::Filter),
+            Cmd::new("ctrl+f", "search by name or content", Act::Filter),
             Cmd::new("d", "delete the note / folder under the cursor", Act::DeleteNote),
             Cmd::new("e", "edit the note in $EDITOR", Act::EditNote),
             Cmd::new("y", "copy the picked note paths", Act::CopyPaths),
@@ -222,7 +222,7 @@ fn commands_notes() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
 fn commands_threads() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
     (
         vec![
-            Cmd::new("ctrl+f", "filter thread names (fuzzy)", Act::ThreadFilter),
+            Cmd::new("ctrl+f", "search thread names (fuzzy)", Act::ThreadFilter),
             Cmd::new(
                 "a",
                 "archive: worktree + branch go (the selection too)",
@@ -298,7 +298,7 @@ fn commands_agents() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
         vec![
             Cmd::new(
                 "ctrl+f",
-                "filter agents (fuzzy: name, harness, model)",
+                "search agents (fuzzy: name, harness, model)",
                 Act::AgentFilter,
             ),
             Cmd::new("n", "new agent", Act::NewAgent),
@@ -310,7 +310,7 @@ fn commands_agents() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
         vec![
             ("↑↓←→", "move in the card grid · ↑ on top row: tabs"),
             ("enter", "edit agent"),
-            ("ctrl+f", "filter: enter / esc back to the cards"),
+            ("ctrl+f", "search: enter back to the cards, esc clears first"),
             ("F1-F4 · alt+1-4", "switch tab"),
             ("esc", "clear the filter"),
         ],

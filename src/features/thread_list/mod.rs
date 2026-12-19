@@ -288,16 +288,7 @@ impl ThreadList {
             cards
         };
 
-        let mut filter = TextArea::new(
-            true,
-            if mode == Mode::Switch {
-                "type to filter"
-            } else {
-                "ctrl+f: filter by name"
-            },
-        );
-
-        filter.style = Some(theme::text());
+        let filter = TextArea::new(true, "");
 
         Self {
             mode,

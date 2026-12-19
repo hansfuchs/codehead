@@ -1,4 +1,5 @@
 use super::{Duration, Frame, Line, Paragraph, Rect, Row, Sec, Source, Span, Style, SystemTime, View, theme};
+use crate::ui::filter_row;
 use std::path::Path;
 
 /// Columns a preview right of the list needs; fewer: the preview below the list.
@@ -289,7 +290,10 @@ fn file_layout(area: Rect, screen: u16) -> (u16, Rect, Rect, Rect) {
     // too narrow for a preview right of the list (a side pane): the preview below the list
     if area.width < lw + 1 + MIN_PREVIEW_WIDTH && area.height >= MIN_STACKED_HEIGHT {
         let half = area.height / 2;
-        let fr = Rect { height: 1, ..area };
+        let fr = Rect {
+            height: filter_row::HEIGHT,
+            ..area
+        };
         let list = Rect {
             y: area.y + 2,
             height: half - 2,
@@ -304,10 +308,9 @@ fn file_layout(area: Rect, screen: u16) -> (u16, Rect, Rect, Rect) {
         return (area.width, fr, list, preview);
     }
 
-    // the filter row on top of the list, a blank row below it
     let fr = Rect {
         width: lw,
-        height: 1,
+        height: filter_row::HEIGHT,
         ..area
     };
     let list = Rect {
@@ -328,20 +331,15 @@ fn file_layout(area: Rect, screen: u16) -> (u16, Rect, Rect, Rect) {
 fn draw_filter_header(view: &mut View, frame: &mut Frame, fr: Rect) {
     let query = view.filter_input.filter.text();
 
-    let count = if query.trim().is_empty() {
-        String::new()
-    } else {
-        format!(" {} of {}", view.visible.len(), view.files.len())
+    let look = filter_row::Look {
+        place: "files",
+        focused: view.filter_input.filtering,
+        matches: "name or content",
+        count: &filter_row::count(&query, view.visible.len(), view.files.len()),
+        ..Default::default()
     };
 
-    let row = Rect {
-        x: fr.x + 1,
-        width: fr.width.saturating_sub(1),
-        ..fr
-    };
-    let focused = view.filter_input.filtering;
-
-    crate::ui::filter_row::draw_input(frame, row, &mut view.filter_input.filter, focused, "", &count);
+    filter_row::draw_input(frame, fr, &mut view.filter_input.filter, &look);
 }
 
 #[derive(Clone, Copy)]

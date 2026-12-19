@@ -299,11 +299,12 @@ fn thread_filter_keys() {
     key(&mut app, KeyCode::Char('f'), KeyModifiers::CONTROL);
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 
-    assert!(!app.thread_list.tlist.filtering);
+    assert_eq!(app.n_threads(), 2, "esc clears the query first");
+    assert!(app.thread_list.tlist.filtering);
 
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 
-    assert_eq!(app.n_threads(), 2, "esc clears the filter first");
+    assert!(!app.thread_list.tlist.filtering);
     assert!(app.threads_popup_open());
 
     println!("--- thread filter\n{}", dump(&mut app, 110, 10));
@@ -493,7 +494,7 @@ fn settings_sub_tabs_reach_the_mcp_servers_and_its_add_form() {
     app.paste("zzqq");
     let screen = dump(&mut app, 100, 30);
 
-    assert!(screen.contains("0 servers match the filter"), "{screen}");
+    assert!(screen.contains("0 servers match"), "{screen}");
 
     crate::engine::servers::save(&[]).unwrap();
 }

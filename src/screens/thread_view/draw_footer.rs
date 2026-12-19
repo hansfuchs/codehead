@@ -12,7 +12,9 @@ impl View {
         let room = (foot.width - badge_w).saturating_sub(1);
 
         // the prompt has the keys: its main keys, the others in the quick modal
-        let keys = if self.prompt_keys() {
+        let keys = if let Some(keys) = self.find.keys() {
+            keys.into()
+        } else if self.prompt_keys() {
             self.prompt_footer()
         } else {
             self.pane_keys()
@@ -92,7 +94,7 @@ impl View {
             }
             Pane::Changes if side => self.panes.changes.hints().into(),
             Pane::Merge if side => self.merge_state.merge.hints(),
-            Pane::Files if side => "j k: move · ctrl+f: filter · e: IDE · S S: share · ctrl+.: actions".into(),
+            Pane::Files if side => "j k: move · ctrl+f: search · e: IDE · S S: share · ctrl+.: actions".into(),
             Pane::Code if side && self.code_shown() => {
                 format!("alt+1 / F1: prompt · {sidebar}: threads · {quick}: quick · alt+2-5: tabs")
             }

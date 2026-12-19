@@ -159,6 +159,7 @@ fn key_thread_list(state: &mut ThreadList, key: KeyEvent) -> Out {
 
     if state.filtering {
         match key.code {
+            KeyCode::Esc if !state.filter.is_empty() => _ = state.clear_on_esc(),
             KeyCode::Esc | KeyCode::Enter => state.filtering = false,
             KeyCode::Up => state.cursor = state.cursor.saturating_sub(1),
             KeyCode::Down => state.cursor = (state.cursor + 1).min(state.count().saturating_sub(1)),

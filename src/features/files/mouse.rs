@@ -1,4 +1,5 @@
 use super::{MouseEvent, MouseEventKind, Row, View};
+use crate::ui::filter_row;
 
 impl View {
     pub(crate) fn mouse(&mut self, event: MouseEvent) {
@@ -48,7 +49,10 @@ fn mouse_view(view: &mut View, event: MouseEvent) {
         MouseEventKind::Down(_) if view.list.contains(at) => {
             click_file_row(event, view);
         }
-        MouseEventKind::Down(_) if at.y + 2 == view.list.y && at.x < view.list.right() => {
+        MouseEventKind::Down(_)
+            if (view.list.y.saturating_sub(filter_row::HEIGHT)..view.list.y).contains(&at.y)
+                && at.x < view.list.right() =>
+        {
             view.filter_input.filtering = true;
         }
         _ => {}

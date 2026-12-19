@@ -3,22 +3,22 @@
 //! owner's and the agents' messages, notes, flow lines, shell commands + output, answered asks, the tool calls
 //! of a run (their 1-line summary), subagent reports. The matches go in stream order; the bar
 //! starts on the newest one. enter / ↑: the next older match, shift+enter: the next newer one
-//! (both wrap). Below the query: the agents as tabs (the sidebar's status row). ↓: to that row, ←→: pick 1 (only its
+//! (both wrap). Below the query, with 2 or more agents: the agents as tabs (the sidebar's status row). ↓: to that row, ←→: pick 1 (only its
 //! items match; 0 query word: its messages, 0 tool runs; the rest of the stream hides), ↑: back to
 //! the query. esc: the bar closes, the stream stays where it is.
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use ratatui::layout::{Position, Rect};
+use ratatui::layout::{Constraint, Layout, Position, Rect};
 use ratatui::style::Modifier;
-use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
+use ratatui::text::Line;
 
 use crate::domain::search::{self, Msg};
 use crate::features::chat::{self, Item};
 use crate::ui::tab_group::TabGroup;
 use crate::ui::textarea::{Outcome, TextArea};
 use crate::ui::theme;
+use crate::ui::{filter_row, fuzzy};
 
 /// The last items whose texts a refresh builds again (they grow in place).
 const TAIL: usize = 4;
@@ -67,7 +67,7 @@ impl Default for ChatSearch {
         ChatSearch {
             open: false,
             focus: false,
-            input: TextArea::new(true, "search the chat"),
+            input: TextArea::new(true, ""),
             hits: Vec::new(),
             cur: None,
             msgs: Vec::new(),
@@ -149,14 +149,37 @@ impl ChatSearch {
         self.current()
     }
 
-    /// `3/12`, `0 matches`, or empty (0 query, 0 agent).
+    /// The agent row shows: 1 agent is nothing to pick.
+    fn picks_agents(&self) -> bool {
+        self.names.len() > 1
+    }
+
+    /// The bar's rows: 0 while closed.
+    pub(crate) fn rows(&self) -> u16 {
+        if self.open {
+            filter_row::HEIGHT + u16::from(self.picks_agents())
+        } else {
+            0
+        }
+    }
+
+    /// The bar's keys for the footer while it has them.
+    pub(crate) fn keys(&self) -> Option<&'static str> {
+        (self.open && self.focus).then(|| match (self.on_agents, self.picks_agents()) {
+            (true, _) => "←→: agent · ↑: query · esc: close",
+            (false, true) => "↑: older · shift+enter: newer · ↓: agents · esc: close",
+            (false, false) => "↑: older · shift+enter: newer · esc: close",
+        })
+    }
+
+    /// `3 of 12`, `0 matches`, or empty (0 query, 0 agent).
     pub(crate) fn label(&self) -> String {
         if self.input.text().trim().is_empty() && self.agent.is_none() {
             return String::new();
         }
 
         match self.cur {
-            Some(cur) if !self.hits.is_empty() => format!("{}/{}", cur + 1, self.hits.len()),
+            Some(cur) if !self.hits.is_empty() => format!("{} of {}", cur + 1, self.hits.len()),
             _ => "0 matches".into(),
         }
     }
@@ -192,8 +215,7 @@ impl ChatSearch {
         self.refresh(thread).map_or(Act::None, Act::Show)
     }
 
-    /// The bar in AREA (2 rows; 0 rows: not drawn): ` find ` pill, the query, the count, the keys; below: the agent
-    /// row in COLORS.
+    /// The bar in AREA ([`Self::rows`]; 0 rows: not drawn): the search box, below it the agent row.
     pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect) {
         self.area = area;
 
@@ -201,16 +223,16 @@ impl ChatSearch {
             return;
         }
 
-        render_query_row(self, frame, Rect { height: 1, ..area });
-        render_agent_row(
-            self,
-            frame,
-            Rect {
-                y: area.y + 1,
-                height: 1,
-                ..area
-            },
-        );
+        let [search, agents] =
+            Layout::vertical([Constraint::Length(filter_row::HEIGHT), Constraint::Min(0)]).areas(area);
+
+        render_query(self, frame, search);
+
+        if agents.is_empty() {
+            self.tabs = TabGroup::default();
+        } else {
+            render_agent_row(self, frame, agents);
+        }
     }
 }
 
@@ -293,11 +315,13 @@ fn matches(message: &Msg, item: &Item, agent: Option<&str>, words: &[String]) ->
         }
 }
 
-/// LINE with the substring hits of WORDS (lowercased) marked (accent background).
-pub(crate) fn mark(line: &Line<'static>, words: &[String]) -> Line<'static> {
-    let text: String = line.spans.iter().map(|span| span.content.as_ref()).collect();
-    let low: Vec<char> = text
-        .chars()
+/// LINE with the substring hits of WORDS (lowercased) marked: pills in the CURRENT match, else
+/// underlined accent.
+pub(crate) fn mark(line: &Line<'static>, words: &[String], current: bool) -> Line<'static> {
+    let low: Vec<char> = line
+        .spans
+        .iter()
+        .flat_map(|span| span.content.chars())
         .map(|character| character.to_lowercase().next().unwrap_or(character))
         .collect();
     let mut on = vec![false; low.len()];
@@ -306,15 +330,24 @@ pub(crate) fn mark(line: &Line<'static>, words: &[String]) -> Line<'static> {
         mark_word(&low, &mut on, word);
     }
 
-    if !on.contains(&true) {
-        return line.clone();
+    let hit = if current {
+        theme::pill().add_modifier(Modifier::BOLD)
+    } else {
+        theme::accent().add_modifier(Modifier::UNDERLINED)
+    };
+
+    let mut spans = Vec::new();
+    let mut start = 0;
+
+    for span in &line.spans {
+        let count = span.content.chars().count();
+        let marks: Vec<usize> = (0..count).filter(|&i| on[start + i]).collect();
+
+        spans.extend(fuzzy::spans(&span.content, &marks, span.style, span.style.patch(hit)));
+        start += count;
     }
 
-    let highlighted = theme::pill().add_modifier(Modifier::BOLD);
-    let out: Vec<Span<'static>> = Vec::new();
-    let at = 0;
-
-    finish_mark(line, &on, highlighted, out, at)
+    Line { spans, ..line.clone() }
 }
 
 fn mark_word(low: &[char], on: &mut [bool], word: &str) {
@@ -328,91 +361,6 @@ fn mark_word(low: &[char], on: &mut [bool], word: &str) {
             on[i..i + word.len()].iter_mut().for_each(|marked| *marked = true);
         }
     }
-}
-
-fn finish_mark(
-    line: &Line<'static>,
-    on: &[bool],
-    highlighted: ratatui::prelude::Style,
-    mut out: Vec<Span<'static>>,
-    mut at: usize,
-) -> Line<'static> {
-    for span in &line.spans {
-        mark_span(on, highlighted, &mut out, &mut at, span);
-    }
-
-    Line {
-        spans: out,
-        ..line.clone()
-    }
-}
-
-fn mark_span(
-    on: &[bool],
-    highlighted: ratatui::prelude::Style,
-    out: &mut Vec<Span<'static>>,
-    at: &mut usize,
-    span: &Span<'_>,
-) {
-    let chars: Vec<char> = span.content.chars().collect();
-    let mut buf = String::new();
-    let mut cur: Option<bool> = None;
-
-    for (j, character) in chars.iter().enumerate() {
-        push_char(
-            SearchRunState {
-                on,
-                highlighted,
-                out,
-                at,
-                buf: &mut buf,
-                cur: &mut cur,
-            },
-            span,
-            j,
-            *character,
-        );
-    }
-
-    if !buf.is_empty() {
-        out.push(Span::styled(
-            buf,
-            if cur == Some(true) {
-                span.style.patch(highlighted)
-            } else {
-                span.style
-            },
-        ));
-    }
-
-    *at += chars.len();
-}
-
-fn push_char(context: SearchRunState<'_>, span: &Span<'_>, j: usize, character: char) {
-    let SearchRunState {
-        on,
-        highlighted,
-        out,
-        at,
-        buf,
-        cur,
-    } = context;
-
-    let marked = on.get(*at + j).copied().unwrap_or(false);
-
-    if cur.is_some_and(|was| was != marked) {
-        out.push(Span::styled(
-            std::mem::take(buf),
-            if *cur == Some(true) {
-                span.style.patch(highlighted)
-            } else {
-                span.style
-            },
-        ));
-    }
-
-    *cur = Some(marked);
-    buf.push(character);
 }
 
 #[cfg(test)]
@@ -497,7 +445,9 @@ fn key_chat_search(bar: &mut ChatSearch, key: KeyEvent, thread: &chat::Thread) -
         }
         KeyCode::Enter | KeyCode::Up if plain => return bar.step(true).map_or(Act::None, Act::Show),
         KeyCode::Down if plain => {
-            bar.on_agents = true;
+            // the names come with a refresh: a key before the 1st draw still sees them
+            bar.refresh(thread);
+            bar.on_agents = bar.picks_agents();
             return Act::None;
         }
         KeyCode::Left | KeyCode::Right if plain && bar.on_agents => {
@@ -538,61 +488,36 @@ fn pick_agent(bar: &mut ChatSearch, thread: &chat::Thread, next: bool) -> Act {
     bar.refresh(thread).map_or(Act::None, Act::Show)
 }
 
-/// The query as the filter row of a list (the thread list's look), the match count right.
-fn render_query_row(bar: &mut ChatSearch, frame: &mut Frame, area: Rect) {
-    let label = bar.label();
-    let focused = bar.focus && !bar.on_agents;
+/// The query as the search box of a list, the match count in its title.
+fn render_query(bar: &mut ChatSearch, frame: &mut Frame, area: Rect) {
+    let look = filter_row::Look {
+        place: "chat",
+        focused: bar.focus && !bar.on_agents,
+        matches: "messages, commands, tool calls",
+        count: &bar.label(),
+        ..Default::default()
+    };
 
-    crate::ui::filter_row::draw_input(
-        frame,
-        area,
-        &mut bar.input,
-        focused,
-        "ctrl+f: search the chat",
-        &format!("{label} "),
-    );
+    filter_row::draw_input(frame, area, &mut bar.input, &look);
 }
 
-/// `agent`, then `all` and each agent as tabs (the sidebar's status row); the keys after them.
+/// `agent`, then `all` and each agent as tabs (the sidebar's status row), on the box's bg.
 fn render_agent_row(bar: &mut ChatSearch, frame: &mut Frame, area: Rect) {
     let labels: Vec<String> = std::iter::once("all".to_string())
         .chain(bar.names.iter().cloned())
         .collect();
     let focused = bar.focus && bar.on_agents;
+    let row = Rect {
+        x: area.x + 1,
+        width: area.width.saturating_sub(2),
+        ..area
+    };
 
     bar.tabs.i = bar
         .agent
         .as_ref()
         .and_then(|agent| bar.names.iter().position(|name| name == agent))
         .map_or(0, |i| i + 1);
-    bar.tabs.draw(frame, area, "agent", &labels, focused);
-
-    let keys = match (bar.focus, bar.on_agents) {
-        (false, _) => "",
-        (true, false) => "↑: older · shift+enter: newer · ↓: agents",
-        (true, true) => "←→: agent · ↑: query",
-    };
-
-    let Some(x) = bar.tabs.end() else {
-        return;
-    };
-
-    frame.render_widget(
-        Paragraph::new(Span::styled(keys, theme::muted())),
-        Rect {
-            x: x + 1,
-            width: area.right().saturating_sub(x + 1),
-            height: 1,
-            ..area
-        },
-    );
-}
-
-pub(super) struct SearchRunState<'render> {
-    pub(super) on: &'render [bool],
-    pub(super) highlighted: ratatui::prelude::Style,
-    pub(super) out: &'render mut Vec<Span<'static>>,
-    pub(super) at: &'render mut usize,
-    pub(super) buf: &'render mut String,
-    pub(super) cur: &'render mut Option<bool>,
+    bar.tabs.draw(frame, row, "agent", &labels, focused);
+    theme::fill(frame.buffer_mut(), area, theme::section());
 }

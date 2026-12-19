@@ -110,6 +110,10 @@ fn esc_closes_the_search_with_0_change() {
 
     settings.key(press(KeyCode::Esc));
 
+    assert!(settings.search.as_ref().is_some_and(|search| search.query.is_empty()));
+
+    settings.key(press(KeyCode::Esc));
+
     assert!(settings.search.is_none());
     assert_eq!(settings.form.specs[settings.form.focus].key, "styles");
     assert!(!settings.holds_esc());
@@ -126,7 +130,7 @@ fn the_results_show_1_per_row_with_section_and_key() {
     let rows = screen(&mut settings, 110, 30);
     let access = &rows[usize::from(row_of(&rows, "sandbox_access"))];
 
-    assert!(rows[0].contains("› san"));
+    assert!(rows[1].contains("› san") && rows[0].contains(&format!(" of {}", settings.searched())));
     assert!(access.contains("access") && access.contains("sandbox "));
     assert!(
         rows.iter()

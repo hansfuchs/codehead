@@ -1,3 +1,5 @@
+use crate::ui::filter_row;
+
 use super::{Body, Frame, Line, Paragraph, Rect, Span, View, code_bg, theme};
 
 impl View {
@@ -28,24 +30,20 @@ fn draw_bars(frame: &mut Frame, view: &mut View) {
     let summary = crate::ui::text_wrap::cut_spans(view.summary().spans, usize::from(summary_rect.width));
 
     frame.render_widget(Paragraph::new(Line::from(summary)), summary_rect);
-    let filtered = !view.filter_state.filter.trim().is_empty();
-    let row = Rect {
-        x: view.layout.filter_rect.x + 1,
-        width: view.layout.filter_rect.width.saturating_sub(1),
-        ..view.layout.filter_rect
+
+    let query = view.filter_state.filter.as_str();
+    let hits = view.filter_state.hits.len();
+    let look = filter_row::Look {
+        place: "changes",
+        focused: view.filter_state.filtering,
+        matches: "name or content",
+        count: &filter_row::count(query, hits, view.changes.files.len()),
+        ..Default::default()
     };
 
-    let filtering = view.filter_state.filtering;
+    let input = (&mut view.filter_state.filter_ta, query);
 
-    let (hint, keys) = match (filtering, filtered) {
-        (true, _) => ("", "enter: 1st hit · esc: clear "),
-        (false, true) => ("", "ctrl+f: edit · esc: clear "),
-        (false, false) => ("ctrl+f: filter by name or content", ""),
-    };
-
-    let input = (&mut view.filter_state.filter_ta, view.filter_state.filter.as_str());
-
-    crate::ui::filter_row::draw_query(frame, row, input, filtering, hint, keys);
+    filter_row::draw_query(frame, view.layout.filter_rect, input, &look);
 }
 
 /// The rows pinned on top while row TOP shows: its box's head (+ the why under it), once
@@ -138,7 +136,7 @@ fn tint_code_background(rect: Rect, buf: &mut ratatui::prelude::Buffer, bg: rata
 }
 
 fn layout_review_rows(area: Rect, view: &mut View) -> (bool, Rect) {
-    let bars = area.height >= 6;
+    let bars = area.height >= 7;
 
     view.layout.summary_rect = if bars {
         Rect { height: 1, ..area }
@@ -149,7 +147,7 @@ fn layout_review_rows(area: Rect, view: &mut View) -> (bool, Rect) {
     view.layout.filter_rect = if bars {
         Rect {
             y: area.y + 1,
-            height: 1,
+            height: filter_row::HEIGHT,
             ..area
         }
     } else {
@@ -158,8 +156,8 @@ fn layout_review_rows(area: Rect, view: &mut View) -> (bool, Rect) {
 
     let area = if bars {
         Rect {
-            y: area.y + 2,
-            height: area.height - 2,
+            y: area.y + 3,
+            height: area.height - 3,
             ..area
         }
     } else {

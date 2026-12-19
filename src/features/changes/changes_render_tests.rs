@@ -214,7 +214,7 @@ fn every_level_shows_and_the_summary_stays_on_top() {
     let text = screen(&mut view, 100, 12);
 
     assert!(
-        text[0].contains("4 files") && text[1].contains("filter by name"),
+        text[0].contains("4 files") && text[2].contains("ctrl+f: search"),
         "{text:#?}"
     );
 
@@ -248,9 +248,9 @@ fn every_level_shows_and_the_summary_stays_on_top() {
     let pinned = screen(&mut view, 100, 12);
 
     assert!(pinned[0].contains("4 files"), "{pinned:#?}");
-    assert!(pinned[2].contains("☐ src/a.rs"), "the head pinned: {pinned:#?}");
+    assert!(pinned[3].contains("☐ src/a.rs"), "the head pinned: {pinned:#?}");
     assert!(
-        !pinned.iter().skip(3).any(|line| line.contains("☐ src/a.rs")),
+        !pinned.iter().skip(4).any(|line| line.contains("☐ src/a.rs")),
         "{pinned:#?}"
     );
 

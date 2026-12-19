@@ -412,7 +412,7 @@ fn the_threads_key_puts_the_threads_over_the_editor() {
         let text = screen(&mut view, 100);
 
         assert!(view.threads_overlay.is_open());
-        assert!(text.contains("esc: close") && text.contains("type to filter"), "{text}");
+        assert!(text.contains("esc: close") && text.contains("type to search"), "{text}");
 
         press(&mut view, close.0, close.1);
 

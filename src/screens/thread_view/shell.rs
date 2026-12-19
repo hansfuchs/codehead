@@ -20,7 +20,7 @@ impl View {
         {
             Some((mode, false))
         } else if self.panes.pane == Pane::Files && view_keys && self.panes.files.typing() {
-            Some(("filter", false))
+            Some(("search", false))
         } else if self.shell_mode() && (!self.side_view() || self.panes.prompt_focus) {
             Some(("shell", true))
         } else {

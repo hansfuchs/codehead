@@ -110,9 +110,7 @@ pub(crate) struct View {
 
 impl View {
     pub(crate) fn new(id: &str, dir: &Path) -> View {
-        let mut filter = crate::ui::textarea::TextArea::new(true, "ctrl+f: filter by name or content");
-
-        filter.style = Some(theme::text());
+        let filter = crate::ui::textarea::TextArea::new(true, "");
 
         // the work dir (agent files) and the home repo (notes): their changes read the list again
         let roots: Vec<PathBuf> = std::iter::once(dir.to_path_buf())

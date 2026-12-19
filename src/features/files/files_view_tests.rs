@@ -510,7 +510,11 @@ fn assert_sections_then_filter(
         "marks"
     );
 
-    // esc: the filter off, all files again
+    // esc: the query goes first, then the search; all files again
+    view.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+
+    assert!(view.typing() && view.filter_input.filter.is_empty());
+
     view.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
 
     assert!(!view.typing());

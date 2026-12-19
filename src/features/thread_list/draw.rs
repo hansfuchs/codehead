@@ -2,6 +2,7 @@ use super::{
     Act, Clear, Focus, Frame, Line, Mode, Modifier, Paragraph, Rect, RepoTab, Span, StatusTab, ThreadList, View, theme,
 };
 use crate::domain::naming::counted;
+use crate::ui::filter_row;
 
 impl ThreadList {
     /// Filter, repo tabs, view tabs, the list (the host's views: `list`, the host draws them).
@@ -45,20 +46,28 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
     state.hit_regions.rows.clear();
     state.hit_regions.act_rows.clear();
 
-    if area.height < 5 {
+    if area.height < 6 {
         return;
     }
 
+    // the rows below the search box, from 0 on
     let row = |i: u16| Rect {
-        y: area.y + i,
+        y: area.y + filter_row::HEIGHT + i,
         height: 1,
         ..area
     };
 
-    draw_filter_header(state, frame, row(0));
+    draw_filter_header(
+        state,
+        frame,
+        Rect {
+            height: filter_row::HEIGHT,
+            ..area
+        },
+    );
 
     draw_tab_rows(state, frame, row);
-    let mut status = if state.has_repos() { 3 } else { 2 };
+    let mut status = if state.has_repos() { 2 } else { 1 };
 
     if state.has_spaces() {
         state.draw_space_row(frame, row(status));
@@ -66,8 +75,8 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
     }
 
     let mut list = Rect {
-        y: area.y + status + 1,
-        height: area.height.saturating_sub(status + 1),
+        y: row(status + 1).y,
+        height: area.height.saturating_sub(filter_row::HEIGHT + status + 1),
         ..area
     };
 
@@ -93,6 +102,8 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
     } else {
         0
     };
+
+    filter_row::mark(frame.buffer_mut(), list, &state.filter.text());
 
     // after the cards: the count of hidden cards sits at the row's right end, the tabs left of it
     draw_status_row(state, frame, row(status), count_width);
@@ -157,7 +168,7 @@ fn status_line(state: &ThreadList) -> Option<Line<'static>> {
     })
 }
 
-fn draw_filter_header(state: &mut ThreadList, frame: &mut Frame, filter_row: Rect) {
+fn draw_filter_header(state: &mut ThreadList, frame: &mut Frame, area: Rect) {
     let total = state
         .cards
         .iter()
@@ -165,19 +176,27 @@ fn draw_filter_header(state: &mut ThreadList, frame: &mut Frame, filter_row: Rec
         .count();
     let shown = state.visible().len();
 
-    let count = if state.view.cards() && shown != total {
-        format!("{shown} of {total} ")
+    let count = if state.view.cards() {
+        filter_row::count(&state.filter.text(), shown, total)
     } else {
         String::new()
     };
 
-    // switch: the filter is the keys' (typing filters); manage: ctrl+f gives them to the filter
-    let (focused, hint) = match state.mode {
-        Mode::Switch => (true, ""),
-        Mode::Manage => (state.filtering, "ctrl+f: filter by name"),
+    // switch: the search has the keys (typing searches); manage: ctrl+f gives them to it
+    let (focused, matches) = match state.mode {
+        Mode::Switch => (true, "type to search"),
+        Mode::Manage => (state.filtering, "name"),
     };
 
-    crate::ui::filter_row::draw_input(frame, filter_row, &mut state.filter, focused, hint, &count);
+    let look = filter_row::Look {
+        place: "threads",
+        focused,
+        matches,
+        count: &count,
+        ..Default::default()
+    };
+
+    filter_row::draw_input(frame, area, &mut state.filter, &look);
 }
 
 fn draw_tab_rows(state: &mut ThreadList, frame: &mut Frame, row: impl Fn(u16) -> Rect) {
@@ -192,7 +211,7 @@ fn draw_tab_rows(state: &mut ThreadList, frame: &mut Frame, row: impl Fn(u16) ->
     let repos = u16::from(state.has_repos());
     let repo_row = Rect {
         height: repos,
-        ..row(1)
+        ..row(0)
     };
 
     state
@@ -205,7 +224,7 @@ fn draw_tab_rows(state: &mut ThreadList, frame: &mut Frame, row: impl Fn(u16) ->
 
     state
         .views
-        .draw(frame, row(1 + repos), "show   ", &labels, state.focus == Focus::Views);
+        .draw(frame, row(repos), "show   ", &labels, state.focus == Focus::Views);
 }
 
 fn footer_line(state: &ThreadList) -> Option<Line<'static>> {

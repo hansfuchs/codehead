@@ -142,9 +142,11 @@ fn a_click_on_the_filter_row_types_in_it_and_one_below_ends_it() {
     tab.mouse(click(tab.hit_regions.filter));
     typed(&mut tab, "pl");
 
-    assert!(tab.filtering && tab.filter == "pl");
+    tab.paste("an");
+
+    assert!(tab.filtering && tab.filter == "plan");
 
     tab.mouse(click(tab.hit_regions.list_rect));
 
-    assert!(!tab.filtering && tab.filter == "pl");
+    assert!(!tab.filtering && tab.filter == "plan");
 }

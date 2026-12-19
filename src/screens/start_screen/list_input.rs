@@ -202,8 +202,15 @@ fn select_agent(app: &mut App, i: Option<usize>) {
 fn notes_filter_key(app: &mut App, key: KeyEvent) {
     match key.code {
         KeyCode::Esc => {
-            app.note_list.filter = None;
-            app.note_list.filter_editing = false;
+            // the query goes first, then the search
+            if app.note_list.filter_ta.is_empty() {
+                app.note_list.filter = None;
+                app.note_list.filter_editing = false;
+            } else {
+                app.note_list.filter_ta.set_text("");
+                app.sync_filter();
+            }
+
             app.rebuild();
         }
         KeyCode::Enter => app.note_list.filter_editing = false,
@@ -273,6 +280,10 @@ fn rows_up(app: &mut App) {
 
 fn agents_filter_key(app: &mut App, key: KeyEvent) {
     match key.code {
+        KeyCode::Esc if !app.agent_list.afilter_ta.is_empty() => {
+            app.agent_list.afilter_ta.set_text("");
+            app.sync_afilter();
+        }
         KeyCode::Esc | KeyCode::Enter => app.agent_list.afilter_editing = false,
         KeyCode::Up => {
             if let Some(i) = app.agent_step(0, -1) {

@@ -86,13 +86,14 @@ fn draw_title(frame: &mut Frame, area: Rect, title: &str, focused: bool) {
 
 /// The filter row: the typed text (the focused field: a cursor after it), else a muted hint.
 fn draw_filter(frame: &mut Frame, area: Rect, filter: &str, focused: bool) {
-    let row = Rect {
-        x: area.x + 1,
-        width: area.width.saturating_sub(1),
-        ..area
+    let look = crate::ui::filter_row::Look {
+        focused,
+        hint: "type to search",
+        matches: "type to search",
+        ..Default::default()
     };
 
-    crate::ui::filter_row::draw_text(frame, row, filter, focused, "type to filter", "");
+    crate::ui::filter_row::draw_text(frame, area, filter, &look);
 }
 
 /// 1 row per shown device: ◉ the one the thread runs on; the cursor row of the focused field.

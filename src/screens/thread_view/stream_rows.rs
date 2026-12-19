@@ -105,12 +105,6 @@ fn mark_stream_row(source: &Line<'static>, marked: bool) -> Line<'static> {
 
     line
 }
-fn mark_search_row(line: &mut Line<'static>, words: &[String], marked: bool) {
-    if marked {
-        *line = crate::features::chat::chat_search::mark(line, words);
-    }
-}
-
 fn marked_stream_rows(view: &View, start: usize, end: usize, flash: Option<(usize, usize)>) -> Vec<Line<'static>> {
     view.stream.drawn.rows[start..end]
         .iter()
@@ -136,8 +130,9 @@ fn mark_search_words(view: &View, lines: &mut [Line<'static>], start: usize) {
             .starts
             .partition_point(|&first_row| first_row <= start + offset)
             .checked_sub(1);
-        let hit = item.is_some_and(|i| view.find.is_hit(i));
 
-        mark_search_row(line, &words, hit);
+        if let Some(item) = item.filter(|&i| view.find.is_hit(i)) {
+            *line = crate::features::chat::chat_search::mark(line, &words, view.find.current() == Some(item));
+        }
     }
 }

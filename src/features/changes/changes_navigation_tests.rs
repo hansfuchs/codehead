@@ -301,7 +301,12 @@ fn f_filters_by_name_and_content_with_marks_esc_clears_enter_jumps() {
 
     let text = screen(&mut view, 100, 30);
 
-    assert!(text[1].contains("› fn t()"), "{}", text[1]);
+    assert!(
+        text[1].contains("search → changes") && text[1].contains("1 of "),
+        "{}",
+        text[1]
+    );
+    assert!(text[2].contains("› fn t()"), "{}", text[2]);
     assert!(text.iter().any(|line| line.contains("1 file found")), "{text:#?}");
     assert!(
         text.iter().any(|line| line.contains("tests/a_test.rs")) && !text.iter().any(|line| line.contains("src/a.rs")),
@@ -310,7 +315,11 @@ fn f_filters_by_name_and_content_with_marks_esc_clears_enter_jumps() {
 
     press(&mut view, KeyCode::Esc);
 
-    assert!(!view.typing() && view.filter_state.filter.is_empty());
+    assert!(view.typing() && view.filter_state.filter.is_empty());
+
+    press(&mut view, KeyCode::Esc);
+
+    assert!(!view.typing());
 
     // a name hit: its chars marked
     view.key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::CONTROL));

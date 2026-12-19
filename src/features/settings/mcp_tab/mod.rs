@@ -147,9 +147,7 @@ pub(crate) struct McpTab {
 impl McpTab {
     pub(crate) fn new() -> Self {
         let (sender, receiver) = crate::infra::bus::channel();
-        let mut filter = TextArea::new(true, "ctrl+f: filter by name");
-
-        filter.style = Some(theme::text());
+        let filter = TextArea::new(true, "");
         let mut tab = Self {
             filter,
             filtering: false,
@@ -550,9 +548,9 @@ fn help_mcp_tab(mcp_tab: &McpTab) -> &'static [(&'static str, &'static str)] {
         ],
         Some(Modal::Confirm { .. }) => &[("y enter", "yes"), ("n esc", "no")],
         Some(Modal::Info { .. }) => &[("l", "sign in"), ("enter esc", "close")],
-        None if mcp_tab.filtering => &[("type", "filter"), ("enter ↓", "list"), ("esc", "clear")],
+        None if mcp_tab.filtering => &[("type", "search"), ("enter ↓", "list"), ("esc", "clear")],
         None => &[
-            ("ctrl+f", "filter"),
+            ("ctrl+f", "search"),
             ("a", "add"),
             ("enter", "edit / details"),
             ("g", "agents"),

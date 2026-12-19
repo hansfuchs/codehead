@@ -99,8 +99,11 @@ fn least_rows(view: &View, area: Rect) -> u16 {
 
 /// The chat search's rows in AREA, right above row BOTTOM (0 rows: closed or 0 chat shown).
 fn search_rect(view: &View, area: Rect, bottom: u16) -> Rect {
-    // 2 rows: the query, the agent row
-    let height = 2 * u16::from(view.find.open && (!view.side_view() || view.layout.wide_split));
+    let height = if !view.side_view() || view.layout.wide_split {
+        view.find.rows()
+    } else {
+        0
+    };
 
     Rect {
         x: area.x,

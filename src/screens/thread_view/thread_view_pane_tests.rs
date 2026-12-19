@@ -308,6 +308,7 @@ fn changes_view_selects_lines_comments_on_them_and_filters_with_i_and_esc() {
     assert!(screen(&mut view).contains("› i "));
 
     press(&mut view, KeyCode::Esc, KeyModifiers::NONE);
+    press(&mut view, KeyCode::Esc, KeyModifiers::NONE);
 
     assert!(!view.panes.changes.typing() && view.keys.last_esc.is_none());
 

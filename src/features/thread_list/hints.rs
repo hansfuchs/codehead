@@ -34,13 +34,13 @@ fn hints_thread_list(state: &ThreadList) -> Vec<(&'static str, &'static str)> {
     }
 
     if state.filtering {
-        return vec![("type", "filter"), ("↑↓", "move"), ("enter / esc", "back to list")];
+        return vec![("type", "search"), ("↑↓", "move"), ("enter / esc", "back to list")];
     }
 
     match (state.mode, state.focus) {
         (Mode::Switch, Focus::List) => {
             let mut hints = vec![
-                ("type", "filter"),
+                ("type", "search"),
                 ("↑↓", "move"),
                 ("space", "select"),
                 ("enter", "open"),

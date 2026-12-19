@@ -37,8 +37,8 @@ fn key_mcp_tab(mcp_tab: &mut McpTab, key: KeyEvent) -> bool {
     if mcp_tab.filtering {
         match key.code {
             KeyCode::Esc => {
+                mcp_tab.filtering = !mcp_tab.filter.is_empty();
                 mcp_tab.filter.set_text("");
-                mcp_tab.filtering = false;
             }
             KeyCode::Enter | KeyCode::Down | KeyCode::Tab => mcp_tab.filtering = false,
             KeyCode::Up => return false,

@@ -84,7 +84,7 @@ fn the_footer_ends_at_a_whole_hint_and_has_the_keys_of_the_open_box() {
     let filtering = last(&drawn(&mut app, 80, 40));
 
     assert!(
-        filtering.contains("type: filter") && !filtering.contains("archive"),
+        filtering.contains("type: search") && !filtering.contains("archive"),
         "{filtering}"
     );
 }

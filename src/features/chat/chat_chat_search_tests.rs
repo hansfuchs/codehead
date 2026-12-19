@@ -1,6 +1,7 @@
 use super::*;
 use crate::engine::store::{Event, Kind};
 use ratatui::crossterm::event::KeyModifiers;
+use ratatui::text::Span;
 
 fn thread_of(texts: &[&str]) -> chat::Thread {
     let mut thread = chat::Thread::default();
@@ -38,7 +39,7 @@ fn matches_cycle_from_the_newest_and_wrap() {
         Act::Show(3),
         "the newest match first"
     );
-    assert_eq!(search.label(), "3/3");
+    assert_eq!(search.label(), "3 of 3");
 
     let older = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
 
@@ -86,7 +87,7 @@ fn new_items_keep_the_shown_match() {
     });
 
     assert_eq!(search.refresh(&thread), None, "a new message: 0 jump");
-    assert_eq!((search.current(), search.label().as_str()), (Some(0), "1/3"));
+    assert_eq!((search.current(), search.label().as_str()), (Some(0), "1 of 3"));
 }
 
 /// A rebuilt stream (the log's head in front) and items that grow in place: the matches
@@ -108,7 +109,7 @@ fn a_rebuilt_stream_and_grown_items_keep_the_matches_right() {
     search.refresh(&rebuilt);
 
     assert!(search.is_hit(2) && !search.is_hit(0), "{:?}", search.hits);
-    assert_eq!(search.label(), "1/1");
+    assert_eq!(search.label(), "1 of 1");
     assert_eq!(search.current(), Some(2), "the shown match stays");
 
     // an open run further back than the last items gets a call: found
@@ -151,7 +152,7 @@ fn a_rebuilt_stream_and_grown_items_keep_the_matches_right() {
 #[test]
 fn mark_splits_spans_at_the_hits() {
     let line = Line::from(vec![Span::raw("the De"), Span::raw("ploy ok")]);
-    let marked = mark(&line, &["deploy".into()]);
+    let marked = mark(&line, &["deploy".into()], true);
     let pieces: Vec<&str> = marked.spans.iter().map(|span| span.content.as_ref()).collect();
 
     assert_eq!(pieces, vec!["the ", "De", "ploy", " ok"]);
@@ -198,7 +199,7 @@ fn the_agent_row_keeps_the_messages_of_1_agent() {
     assert_eq!(press(&mut search, &thread, KeyCode::Right), Act::Show(1));
     assert_eq!(
         (search.hits.clone(), search.label()),
-        (vec![1], "1/1".into()),
+        (vec![1], "1 of 1".into()),
         "ZED: its message, 0 tool run"
     );
     assert!(search.filtering());
@@ -243,19 +244,38 @@ fn the_setup_script_is_no_agent_to_pick() {
 
     said(&mut thread, "setup", "worktree ready");
     said(&mut thread, "ada", "plan ready");
+    said(&mut thread, "bob", "on it");
     search.open();
     press(&mut search, &thread, KeyCode::Down);
     press(&mut search, &thread, KeyCode::Right);
     press(&mut search, &thread, KeyCode::Right);
+    press(&mut search, &thread, KeyCode::Right);
 
-    assert!(!search.filtering(), "all → ada → all: 0 setup between");
+    assert!(!search.filtering(), "all → ada → bob → all: 0 setup between");
+}
+
+#[test]
+fn one_agent_gets_no_agent_row() {
+    let thread = thread_of(&["deploy the app"]);
+    let mut search = ChatSearch::default();
+
+    assert_eq!(search.rows(), 0);
+
+    search.open();
+    press(&mut search, &thread, KeyCode::Down);
+
+    assert_eq!(search.rows(), 2);
+    assert!(!search.on_agents);
+    assert!(search.keys().is_some_and(|keys| !keys.contains("agents")));
 }
 
 #[test]
 fn a_click_sets_the_query_cursor_and_picks_an_agent() {
-    let thread = thread_of(&["deploy the app"]);
+    let mut thread = thread_of(&["deploy the app"]);
+
+    said(&mut thread, "bob", "on it");
     let mut search = ChatSearch::default();
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 2)).unwrap();
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 3)).unwrap();
     let click = |column: u16, row: u16| MouseEvent {
         kind: MouseEventKind::Down(MouseButton::Left),
         column,
@@ -274,7 +294,7 @@ fn a_click_sets_the_query_cursor_and_picks_an_agent() {
     assert_eq!(search.agent.as_deref(), Some("ada"));
 
     search.focus = false;
-    search.mouse(click(2, 0), &thread);
+    search.mouse(click(3, 1), &thread);
     typed(&mut search, &thread, "x");
 
     assert_eq!(search.input.text(), "xdeploy");

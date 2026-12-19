@@ -63,13 +63,13 @@ fn the_space_row_sits_above_the_status_tabs_and_up_walks_the_rows() {
     let drawn = rows(&draw(&mut list));
 
     assert!(
-        drawn[2].contains("space      all 3   work 2   personal 0"),
+        drawn[3].contains("space      all 3   work 2   personal 0"),
         "{drawn:#?}"
     );
-    assert!(drawn[3].contains("status"), "{drawn:#?}");
+    assert!(drawn[4].contains("status"), "{drawn:#?}");
     assert_eq!(
-        drawn[2].find(" all"),
-        drawn[3].find(" open"),
+        drawn[3].find(" all"),
+        drawn[4].find(" open"),
         "1 pill column: {drawn:#?}"
     );
 
@@ -130,19 +130,19 @@ fn zero_spaces_draw_no_space_row() {
     let drawn = rows(&draw(&mut list));
 
     assert!(drawn.iter().all(|row| !row.contains("space ")), "{drawn:#?}");
-    assert!(drawn[2].contains("status"), "{drawn:#?}");
+    assert!(drawn[3].contains("status"), "{drawn:#?}");
 }
 
 #[test]
 fn a_click_on_a_space_picks_it() {
     let mut list = spaced_list();
     let drawn = rows(&draw(&mut list));
-    let x = drawn[2].split("work").next().unwrap().chars().count() as u16;
+    let x = drawn[3].split("work").next().unwrap().chars().count() as u16;
 
     list.mouse(MouseEvent {
         kind: MouseEventKind::Down(MouseButton::Left),
         column: x,
-        row: 2,
+        row: 3,
         modifiers: KeyModifiers::NONE,
     });
 

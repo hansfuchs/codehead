@@ -25,7 +25,7 @@ fn help_flows_tab(state: &FlowsTab) -> &'static [(&'static str, &'static str)] {
     }
 
     if state.filtering {
-        return &[("type", "filter"), ("enter", "done"), ("esc", "clear")];
+        return &[("type", "search"), ("enter", "done"), ("esc", "clear")];
     }
 
     match state.focus {
@@ -49,7 +49,7 @@ const FLOW_LIST_HELP: &[(&str, &str)] = &[
     ("r", "read again"),
     ("ctrl+d", "reset"),
     ("m", "user ↔ repo"),
-    ("ctrl+f", "filter"),
+    ("ctrl+f", "search"),
 ];
 const STEP_LIST_HELP: &[(&str, &str)] = &[
     ("↑↓", "move"),
@@ -61,7 +61,7 @@ const STEP_LIST_HELP: &[(&str, &str)] = &[
     ("d d", "delete"),
     ("r", "read again"),
     ("ctrl+d", "reset"),
-    ("ctrl+f", "filter"),
+    ("ctrl+f", "search"),
 ];
 const RAIL_HELP: &[(&str, &str)] = &[
     ("a", "add"),

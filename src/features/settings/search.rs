@@ -118,6 +118,13 @@ fn of_form(form: &Form, query: &str, harness: bool) -> Vec<(i64, Found)> {
 }
 
 impl Settings {
+    /// What a search looks through: every setting, every other section.
+    pub(super) fn searched(&self) -> usize {
+        let sections = self.entries().iter().filter(|entry| entry.sub != Sub::Codehead).count();
+
+        self.form.specs.len() + self.harness.specs.len() + sections
+    }
+
     /// The results of the query, the best first (the same rank: in the order of the rail).
     fn find(&self, query: &str) -> Vec<Found> {
         let query = query.trim().to_lowercase();
@@ -178,7 +185,13 @@ impl Settings {
 
         match key.code {
             KeyCode::Esc => {
-                self.search = None;
+                // the query goes first, then the search
+                self.search = self
+                    .search
+                    .take()
+                    .filter(|search| !search.query.is_empty())
+                    .map(|_| Search::default());
+                self.refresh_search();
                 return;
             }
             KeyCode::Enter => {
@@ -283,6 +296,15 @@ impl Settings {
             );
             search.hits.push((rect, row));
         }
+
+        crate::ui::filter_row::mark(
+            frame.buffer_mut(),
+            Rect {
+                height: view as u16,
+                ..area
+            },
+            &search.query,
+        );
 
         let under = Rect {
             y: area.y + view as u16,

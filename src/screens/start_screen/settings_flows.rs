@@ -106,10 +106,9 @@ impl App {
         }
 
         // the search covers the section
-        self.sub_area = if self.settings_search() {
-            Rect::default()
-        } else {
-            theme::outdent(crate::features::settings::Settings::content(area))
+        self.sub_area = match &self.settings {
+            Some(settings) if !self.settings_search() => theme::outdent(settings.content(area)),
+            _ => Rect::default(),
         };
 
         (self.sub_area.width > 0).then_some(self.sub_area)
@@ -135,16 +134,15 @@ impl App {
             settings.draw(frame, area, !self.tabs_focus);
         }
 
-        let body = theme::outdent(crate::features::settings::Settings::content(area));
-
         // the search covers the section
-        if self.settings_search() {
-            self.sub_area = Rect::default();
-            return;
-        }
+        self.sub_area = match &self.settings {
+            Some(settings) if !self.settings_search() => theme::outdent(settings.content(area)),
+            _ => Rect::default(),
+        };
 
-        self.sub_area = body;
-        self.flows_tab.draw(frame, body, !self.tabs_focus && !bar);
+        if !self.sub_area.is_empty() {
+            self.flows_tab.draw(frame, self.sub_area, !self.tabs_focus && !bar);
+        }
     }
 
     /// Help keys of the flows sub-tab.

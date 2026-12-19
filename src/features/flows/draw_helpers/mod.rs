@@ -13,6 +13,8 @@ impl FlowsTab {
             draw_list_row(frame, list, active, offset, row, i, self);
         }
 
+        crate::ui::filter_row::mark(frame.buffer_mut(), list, &self.filter);
+
         if indices.is_empty() {
             frame.render_widget(
                 Paragraph::new(Line::styled(" 0 matches · n: new", theme::muted())),
