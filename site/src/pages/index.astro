@@ -29,8 +29,8 @@ const views = [
     body: 'Each thread has a diff view like a pull request. Files are grouped by risk, critical first. Mark a file read with 1 key, comment on a line for yourself or for the agents.',
     shot: 'review',
     width: 1139,
-    height: 931,
-    alt: 'the changes view of a thread: the changed files in groups by risk, the diff of 3 files and a comment on a line',
+    height: 956,
+    alt: 'the changes view of a thread: the changed files in groups by risk, the diff of 3 files and a comment on 2 lines',
     cloud: 'nebula-4',
   },
   {
@@ -110,7 +110,7 @@ const faq: [string, string][] = [
   ],
   [
     'I already use an IDE. Is this for me?',
-    'Yes: codehead sits next to it. From a thread, it opens the thread’s worktree in your IDE, or a file of the diff at the line under the cursor: VS Code, Cursor, Windsurf, Zed, JetBrains or <code>$EDITOR</code> in the terminal. You read and decide in codehead, and you edit by hand where you always do.',
+    'Yes: codehead sits next to it. From a thread, it opens the thread’s worktree in your IDE, or a file of the diff at the line under the cursor: VS Code, Cursor, Windsurf, Zed, JetBrains or <code>$EDITOR</code> in the terminal. For an edit without leaving the terminal, the code tab runs Helix or Neovim inside codehead. You read and decide in codehead, and you edit by hand where you always do.',
   ],
   [
     'How do threads running in parallel stay out of each other’s way?',

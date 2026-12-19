@@ -38,7 +38,7 @@ the lead with `send` in turn. You can step in at any time: a message with `@bob`
 only.
 
 <figure class="shot">
-<a href="/shots/docs-crew.webp"><img src="/shots/docs-crew.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="EVA tells HAL what it fixed, HAL checks the commit, approves and reports done"></a>
+<a href="/shots/docs-crew.webp"><img src="/shots/docs-crew.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="HAL checks the commit EVA sent it, approves and reports done"></a>
 </figure>
 
 ## Replacing an agent

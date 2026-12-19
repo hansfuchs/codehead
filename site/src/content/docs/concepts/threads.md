@@ -169,7 +169,7 @@ Sub-threads stay out.
   `→` unfolds the chain below it, a line in the left gutter: `┣━` handoff, `┣╍` branch, `start`
   for the 1st thread; `←` folds it.
 - Thread view: the view bar shows the chain right of the title (`↑ 2 earlier · ⑂ 1 branch`); a
-  click opens the menu's threads tab on the chain. The chat's 1st row: `continues <title>` (a
+  click opens the threads popup on the chain. The chat's 1st row: `continues <title>` (a
   branch: `branch of <title>`). `[` `]` in the chat with an empty prompt: the chain's previous /
   next thread.
 - Filter: `chain:<id>` (any id of the chain).

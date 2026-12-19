@@ -4,7 +4,8 @@ Recordings of the real codehead TUI for the website: scripted keys, fake harness
 
 ```sh
 just demo                  # every recording → site/public/demo/<name>.mp4
-just demo stream ask       # some
+just demo loop ask         # some
+just demo-gif              # the README's GIF, cut from the loop video: after `just demo loop`
 ```
 
 The videos come from Markdown scripts in `recordings/` (format: `recordings/README.md`):
@@ -13,7 +14,7 @@ record again.
 
 ## How it works
 
-1. `fixture.py` builds a demo world: a home folder with config, 5 agents, notes, the git
+1. `fixture.py` builds a demo world: a home folder with config, 4 agents, notes, the git
    repository of `acme` (a payments service) with a remote, branches and a worktree, seeded
    threads, and fake harnesses on `PATH`.
 2. `record.py` runs codehead in a pseudo terminal inside a user + mount + pid namespace, with

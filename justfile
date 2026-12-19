@@ -44,6 +44,10 @@ demo *flows:
     cargo build --release --locked
     ~/.cache/codehead-demo/venv/bin/python scripts/demo/demo.py {{flows}}
 
+# The README's GIF, cut from the loop video: just demo loop, then this. The cut times follow recordings/loop.md.
+demo-gif:
+    ffmpeg -y -loglevel error -ss 4.75 -to 48.95 -i site/public/demo/loop.mp4 -vf "setpts=PTS/1.59,fps=12,scale=1280:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" site/public/demo/readme.gif
+
 # ASCII lab (lab/, own crate: 0 CI, 0 git hook, 0 tidy). Tabs: avatars, experiments, app (codehead's screens on a mock world). Hero: just lab monolith-frames 6 64 34 21 > site/public/monolith.json; favicon: (cd lab && cargo run -q -- avatar-frames 10 1 regi:33) | python3 scripts/favicon_avatar.py > site/public/favicon.svg
 lab *args:
     @cargo run --release --quiet --manifest-path lab/Cargo.toml -- {{args}}

@@ -18,7 +18,7 @@ Rules on every screen:
   `d d` delete, `r` read again, `enter` act / edit.
 - `esc` goes 1 level back. It never saves. Edited text goes only on a 2nd `esc` within 2 s.
 - Outward or destructive keys ask first: a 2nd press (`d d`, `S S`, `enter enter`) or a yes / no box.
-- `ctrl+f` filters a list (the only key to a filter; in the chat: the search bar), `r` reads it again, `ctrl+d` puts a thing back to its default.
+- `ctrl+f` searches (a list, the chat, the settings): the same box everywhere, its place and the count on top, the query below; its keys are in the footer. In a list `esc` clears the text first, then leaves the search. `r` reads it again, `ctrl+d` puts a thing back to its default.
 - `ctrl+k` belongs to the text fields (delete to the end of the row), never to a screen.
 - `q` never quits.
 
@@ -73,8 +73,8 @@ and `F2`-`F5` too. codehead keeps only:
 | `ctrl+.` → flow | agents field: the flow of the card under the cursor (the flows, `→` its steps: the start step); the card shows it under its effort row. A flow picks the agent. The repo's last flow: the lead's default |
 | `enter`, `space` | the **branch** row: the list of places |
 | `enter` | the **repo** row: the repo picker (a repo not on disk gets cloned at the start) |
-| `←` `→` | threads tab: the previous / next repo (menu → filter by repo: the dropdown); on a chain's row: `→` unfolds its threads, `←` folds them |
-| `a` · `u` · `o` · `s` · `x` · `e` · `d` | threads tab: archive · unarchive · mark open · mark shipped · unmark · edit · delete (a yes / no box); `space` picks several, `enter` opens |
+| `←` `→` | the threads popup: the previous / next repo (menu → filter by repo: the dropdown); on a chain's row: `→` unfolds its threads, `←` folds them |
+| `a` · `u` · `o` · `s` · `x` · `e` · `d` | the threads popup: archive · unarchive · mark open · mark shipped · unmark · edit · delete (a yes / no box); `space` picks several, `enter` opens |
 | `backspace` | issue / notes picker: the issue off / the note out |
 | `ctrl+v` | paste a clipboard image |
 | `enter` / `space` | settings: edit the row (`enter` again saves it to the file, `esc` drops the edit) / its next option, saved at once |
@@ -82,7 +82,7 @@ and `F2`-`F5` too. codehead keeps only:
 | `esc` | agent form with edits: asks first |
 | `a` / `enter` / `d d` | settings, an open list (path aliases: menu → add path alias too): add / edit / remove an entry |
 | `ctrl+d` | settings: the row back to its default, saved at once (a list: `d d` per entry) |
-| `ctrl+f` | settings → mcp servers, notes, threads, agents, flows: filter; the other settings: a search over all of them (`↑` `↓` a result, `enter` goes to it, `esc` back) |
+| `ctrl+f` | settings → mcp servers, notes, threads, agents, flows: search the list; the other settings: a search over all of them (`↑` `↓` a result, `enter` goes to it, `esc` clears the text, then back) |
 | `n` · `R` · `d d` | settings → shortcuts: new · rename · delete; `enter` edits the text, `ctrl+s` saves |
 
 ## Spaces
@@ -91,7 +91,7 @@ With 1 [space](/docs/concepts/spaces/) or more:
 
 | Key | Action |
 | --- | --- |
-| `←` `→` on the row `space` | threads, agents and merge tabs, the threads list: the space filter (all, each space; the agents tab: `any space` too). 1 pick per session, the same on every tab |
+| `←` `→` on the row `space` | the threads popup, the merge tab, settings → agents: the space filter (all, each space; agents: `any space` too). 1 pick per session, the same everywhere |
 | `↑` from the 1st card | the status row, then the row `space`, then the tabs: the same order on every tab (a row that is not there is skipped). `↓` goes back down |
 | `←` `→` on the row `space` of the new tab | a repo in 0 space: pick its space; `enter` on `+ new space`: the new space form |
 | `←` `→` on the agent form's rows `space`, `subscription` | the agent's space (each space, `any space`) and its subscription there |
@@ -132,7 +132,7 @@ With 1 [space](/docs/concepts/spaces/) or more:
 | `pgup` `pgdn`, `shift+↑↓`, wheel | scroll the stream |
 | `F1`-`F5`, `alt+1`-`alt+5` | code / chat / changes / merge / files (the view bar on the top row), the keys go with it. The editor keeps `F2`-`F5`: use `alt+2`-`alt+5` there |
 | `ctrl+.` → `\` | changes view: the chat on its right on / off (from 160 columns; on by default) |
-| `ctrl+f` | the search bar above the prompt: the chat's messages, notes, shell, tool calls; `enter` / `↑` the next older match, `shift+enter` the next newer one (both wrap), `↓` the agents (`←→` or a click: only its messages), `esc` closes. Another view: its filter |
+| `ctrl+f` | the search box above the prompt: the chat's messages, notes, shell, tool calls; `enter` / `↑` the next older match, `shift+enter` the next newer one (both wrap), `↓` the agents (with 2 or more; `←→` or a click: only its messages), `esc` closes. Another view: its search |
 | `tab` → the agents box, a click on an agent | the agents box (above the prompt, chat tab) has the keys: `←` `→` an agent, its menu right above its name (a click on a row runs it, a click on the agent again or out of the menu closes it): `flow` (that agent's flow box), `remove` (`d d`, or `enter` twice), `replace with` (an agent off the thread takes over, its flow too); `1`-`3` pick a row, `esc` / `tab` back to the prompt |
 | agents box → flow, `> flow` | an agent's flow box: the steps (`s` skip, `j` jump, `c` change, `e` edit, `d d` remove); 0 flow: the flows to pick. `> flow`: the agent a message goes to |
 | a flow wait | a gate (approve or an outcome), a loop at its max (1 more round, move on): a question in the picker under the stream, after the agents' questions. It never takes the keys: write in the prompt, `ctrl+enter` sends it as a message (the wait stays); `shift+tab` then `1`-`9` / `↑↓` `enter` answers, the prompt's text goes along as your note. An outcome back to a step needs that note; `reply` sends the prompt's text, the wait stays |
@@ -208,7 +208,7 @@ The old HEAD stays at `refs/codehead/uncommit/<thread>` (with a reflog: older un
 | `v` | reviewed on / off: on a hunk, that hunk (`✓` on its head; the cursor goes to the next hunk), once every hunk is: the file (it folds); on a box head, the whole file. A hunk that changes later loses its mark, the others keep theirs |
 | `enter` | on a file: fold / open its box |
 | `←` | the keys to the panel |
-| `ctrl+f`, click | the filter: type, `enter` jumps to the 1st hit, `esc` clears |
+| `ctrl+f`, click | the search: type, `enter` jumps to the 1st hit, `esc` clears the text, then leaves |
 | `e` | edit in the IDE (setting `editor`): at the 1st selected line, else at the line under the cursor (a removed line: where it was); the window that has the worktree open, else a new one (VS Code family, Zed, JetBrains); `terminal`: full screen in codehead's terminal, back on quit |
 | `ctrl+.` → `w` | side by side / unified |
 | `r` | read git again (it also does when the checkout changes) |
@@ -264,7 +264,7 @@ click on an attachment's marker or `📎` row in the chat opens this view on it.
 | Key | Action |
 | --- | --- |
 | `j` / `k`, `↑` `↓` | pick a file |
-| `ctrl+f` | filter (fuzzy, names and content) |
+| `ctrl+f` | search (fuzzy, names and content) |
 | `g` `G`, `home` `end`, `pgup` `pgdn` | the 1st / last file |
 | `space` / `b` | the preview 1 page down / up (the wheel over it: 3 rows; over the list: the next / previous file) |
 | `enter` / `y` | the file's path into the prompt / copy it |
@@ -276,7 +276,7 @@ click on an attachment's marker or `📎` row in the chat opens this view on it.
 
 ## Pull request list
 
-The start screen's merge tab and the menu's merge tab: the pull requests of the GitHub account
+The start screen's merge tab: the pull requests of the GitHub account
 (`gh`) and the GitLab account (`glab`), 1 flat list, the latest activity first. The owner's own
 PRs, the PRs that involve them, the PRs of the repos of their account and orgs. A repo with 0 PRs
 never shows.

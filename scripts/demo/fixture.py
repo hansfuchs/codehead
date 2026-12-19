@@ -375,7 +375,7 @@ def build(root: Path, script: dict, threads: list | None = None, config: dict | 
 
     cfg = {"notes": f"{H}/notes", "styles": f"{H}/.config/codehead/styles", "agent": "EVA", "prefix": "fix",
            "models": "fable,opus,sonnet,haiku", "messages": "bubbles", "thoughts": "folded",
-           # 0 editor: a thread opens on its chat (wide: beside the changes), not on the code tab
+           # else the code tab shows whatever editor this machine has
            "code_editor": "off",
            # 0 model calls behind the scenes: the changes view sorts by path rules
            "classify": "off", "rank": "off", "review": "off"}
@@ -397,6 +397,10 @@ def build(root: Path, script: dict, threads: list | None = None, config: dict | 
 
         body.append("sprite = { id = %s, rows = [%s] }" % (json.dumps(a["sprite"]), ", ".join(json.dumps(r, ensure_ascii=False) for r in rows)))
         write(home / f".config/codehead/agents/{name}.toml", "\n".join(body) + "\n")
+
+    # the spaces of a fresh codehead; work has the logins: 0 subscription = 0 agent starts in it
+    write(home / ".config/codehead/spaces/personal.toml", 'name = "personal"\nsubscriptions = []\n[github]\nowners = ["dev"]\n')
+    write(home / ".config/codehead/spaces/work.toml", 'name = "work"\nsubscriptions = ["claude", "codex"]\n[github]\nowners = ["acme"]\n')
 
     # fake harnesses + codehead itself
     bin_ = home / "bin"
@@ -440,6 +444,10 @@ def build(root: Path, script: dict, threads: list | None = None, config: dict | 
 
     for t in threads or []:
         seed_thread(home, t)
+
+    # a plain `codehead` opens the thread viewed last: the 1st seed
+    if threads:
+        write(home / ".cache/codehead/seen.json", json.dumps({threads[0]["id"]: now * 1000}))
 
     return home
 

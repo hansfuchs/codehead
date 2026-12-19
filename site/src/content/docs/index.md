@@ -8,7 +8,7 @@ in your terminal, runs your tests, linters and benchmarks against what they wrot
 diff so you read the risky part first. 1 task, its agents and everything they do: a **thread**.
 
 <figure class="shot">
-<a href="/shots/docs-crew.webp"><img src="/shots/docs-crew.webp" width="1920" height="1080" decoding="async" alt="A thread: EVA tells HAL what it fixed, HAL checks the commit, approves and reports done"></a>
+<a href="/shots/docs-crew.webp"><img src="/shots/docs-crew.webp" width="1920" height="1080" decoding="async" alt="A thread: HAL checks the commit EVA sent it, approves and reports done"></a>
 </figure>
 
 <div class="hub">

@@ -77,7 +77,7 @@ sleep 0.9
 key tab
 sleep 0.6
 type " first, then tell me the plan. "
-# > : the command dropdown (files, notes, threads, skills), esc closes it
+# > : the command dropdown (context, skills), esc closes it
 type ">"
 sleep 1.6
 key down 2 0.3
@@ -91,11 +91,16 @@ sleep 1.2
 key enter
 type "reviews once it's done."
 sleep 1
-# title
-key tab
+# title, then the space: a repo in 0 space needs 1
+click 'what the thread is about'
 sleep 0.4
 type "Stop the 410 retry storm"
 sleep 0.5
+key down 2 0.2
+key right
+sleep 0.5
+click 'EVA'
+sleep 0.8
 key ctrl+enter
 wait 'Go ahead\?' 60
 sleep 2

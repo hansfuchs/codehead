@@ -8,7 +8,7 @@ the files you marked read. From 160 columns it
 sits left of the chat, so you read while the agents work.
 
 <figure class="shot">
-<a href="/shots/docs-review.webp"><img src="/shots/docs-review.webp" width="1139" height="931" loading="lazy" decoding="async" alt="The changes view: files by risk on the left, the diff with a comment on 2 lines on the right"></a>
+<a href="/shots/docs-review.webp"><img src="/shots/docs-review.webp" width="1139" height="956" loading="lazy" decoding="async" alt="The changes view: files by risk on the left, the diff with a comment on 2 lines on the right"></a>
 </figure>
 
 ## Sorted by risk

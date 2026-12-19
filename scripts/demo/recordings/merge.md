@@ -3,7 +3,6 @@ label: pull requests
 order: 7
 caption: All open pull requests on the start screen. 1 opens: a reply, then the merge.
 gh: 7c2e91
-cmd: codehead
 font: 24
 poster: list
 still: merge=list; docs-merge=list
@@ -20,8 +19,12 @@ agents EVA, HAL · branch fix/stop-the-410-retry-storm · age 7200 · span 3000 
 # keys
 
 ```keys
-wait 'Stop the 410'
+wait 'message the thread'
 sleep 1
+# esc esc: the start screen, its 3rd tab is merge
+key esc 2 0.12
+wait 'free text for the agents'
+sleep 0.5
 key alt+3
 wait 'pull requests'
 sleep 1.5
@@ -29,9 +32,8 @@ click 'acme   all' 7
 sleep 1
 click 'involves   all' 11
 sleep 1.5
+# a click opens it
 click 'fix\(webhook\)'
-sleep 0.5
-key enter
 sleep 2
 shot list
 key down 6 0.3

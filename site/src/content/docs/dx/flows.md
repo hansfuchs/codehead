@@ -110,7 +110,7 @@ The last layer wins per name. `r` in the flows editor resets an edited built-in.
 Settings (`F4`, `alt+4`) → **flows**. `←→` on the list: flows / steps. Every
 edit is saved at once.
 
-- flows: `n` new, `D` duplicate, `R` rename, `d d` delete, `m` user ↔ repo, `ctrl+f` filter,
+- flows: `n` new, `D` duplicate, `R` rename, `d d` delete, `m` user ↔ repo, `ctrl+f` search,
   `r` read the files again, `ctrl+d ctrl+d` an edited built-in back to its default,
   `enter` the rail.
 - the rail: `a` add a step (type: a shared step, a new shared step, or a one-off), `enter`

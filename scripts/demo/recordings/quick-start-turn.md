@@ -66,8 +66,6 @@ The new test `a_late_attempt_keeps_the_longest_delay` fails without the fix. All
 
 ```keys
 wait 'message the thread'
-key alt+2
-sleep 0.5
 type "Find a small bug in this repo and fix it.\n"
 type "Add a test that fails without the fix."
 key ctrl+enter

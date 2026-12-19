@@ -4,8 +4,8 @@
 `_` hold shared turns only (`_story.md`). Change a file, then record again:
 
 ```sh
-just demo stream                                                      # 1 video
-~/.cache/codehead-demo/venv/bin/python scripts/demo/demo.py --explore stream   # 4x, PNGs, 0 video
+just demo loop                                                        # 1 video
+~/.cache/codehead-demo/venv/bin/python scripts/demo/demo.py --explore loop     # 4x, PNGs, 0 video
 ```
 
 ## Frontmatter
