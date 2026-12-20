@@ -7,8 +7,10 @@
 //! tools, else the edits record) are in a commit since its start, or codehead committed for it
 //! (`landed_main`); a new turn of an agent after that without a done report: on main again.
 //! Until then on main (the owner archives it, or stale after 3 idle days). A dir without git: 0 code. A branch landed when its content is
-//! in `origin/<default>` or the local `<default>` (a local merge): ancestor, same patches
-//! (`git cherry`: rebase merges), or a merge that changes 0 (`git merge-tree`: squash merges).
+//! in `origin/<default>`: ancestor, same patches (`git cherry`: rebase merges), or a merge that
+//! changes 0 (`git merge-tree`: squash merges).
+//! Commits only in the local default branch (made there, or a local merge) never count as shipped
+//! while the repo has a remote: open until the push (`LocalBase`). 0 remote: landed there.
 //! A new branch (0 commit since its creation) counts as 0 code too. 0 code: shipped only when
 //! every agent reported done; until then a plain thread (a new thread has 0 changes yet).
 //! 0 code, agents not done, idle 3 days: stale (the owner decides); idle 30 days: archived.
@@ -81,6 +83,8 @@ pub(crate) enum Land {
     Dirty(usize),
     /// N commits on 0 remote.
     Unpushed(usize),
+    /// In the local default branch, N commits of it not pushed.
+    LocalBase(usize),
     /// Pushed, content not in the base, 0 open PR.
     Unmerged,
     /// The PR (label) is open / draft.
@@ -101,7 +105,7 @@ impl Land {
     pub(crate) fn open(&self) -> bool {
         matches!(
             self,
-            Land::Dirty(_) | Land::Unpushed(_) | Land::Unmerged | Land::PrOpen(_)
+            Land::Dirty(_) | Land::Unpushed(_) | Land::LocalBase(_) | Land::Unmerged | Land::PrOpen(_)
         )
     }
 
@@ -109,7 +113,7 @@ impl Land {
     pub(crate) fn badge(&self) -> String {
         match self {
             Land::Dirty(count) => format!("{count} uncommitted"),
-            Land::Unpushed(count) => format!("{count} unpushed"),
+            Land::Unpushed(count) | Land::LocalBase(count) => format!("{count} unpushed"),
             Land::Unmerged => "pushed, not merged".into(),
             Land::PrOpen(pr) => format!("{pr} open"),
             Land::Abandoned(pr) => format!("abandoned: {pr} closed"),
@@ -124,13 +128,14 @@ impl Land {
         match self {
             Land::Dirty(_) => 0,
             Land::Unpushed(_) => 1,
-            Land::Unmerged => 2,
-            Land::PrOpen(_) => 3,
+            Land::LocalBase(_) => 2,
+            Land::Unmerged => 3,
+            Land::PrOpen(_) => 4,
             // not open, never shipped: worse than a landed checkout of the same thread
-            Land::Main => 4,
-            Land::Abandoned(_) => 5,
-            Land::Landed => 6,
-            Land::NoCode => 7,
+            Land::Main => 5,
+            Land::Abandoned(_) => 6,
+            Land::Landed => 7,
+            Land::NoCode => 8,
         }
     }
 }
@@ -298,6 +303,8 @@ enum Refs {
     NoCode,
     /// Its content is in the base.
     Landed,
+    /// Its content is in the local base only, N commits on 0 remote.
+    LocalBase(usize),
     /// Its tip REV, N commits on 0 remote.
     Ahead { rev: String, unpushed: usize },
 }
@@ -420,7 +427,7 @@ struct Co {
     branch: Option<String>,
     /// Its state with 0 task branch: 0 code, on main.
     plain: Land,
-    /// The repo's default branch.
+    /// The repo's default branch (PLAIN on main: the branch it is on).
     def: Option<String>,
     dirty: usize,
     refs: Refs,

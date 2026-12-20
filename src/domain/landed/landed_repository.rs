@@ -1,4 +1,4 @@
-use super::{FETCH_MAX, Land, Path, PrSeen, Refs, Seen, State, git, store, worst};
+use super::{FETCH_MAX, HashSet, Land, Path, PrSeen, Refs, Seen, State, git, store, worst};
 
 /// The default branch of DIR's repo: `origin/HEAD`, else main / master (remote or local).
 pub(crate) fn default_branch(dir: &Path) -> Option<String> {
@@ -115,11 +115,8 @@ pub(super) fn refs(dir: &Path, branch: &str, def: Option<&str>, seen: &mut Seen)
         return Refs::NoCode;
     };
 
-    let bases: Vec<String> = def
-        .iter()
-        .flat_map(|name| [format!("origin/{name}"), name.to_string()])
-        .filter_map(|rev| oid(dir, &rev))
-        .collect();
+    let origin = def.and_then(|name| oid(dir, &format!("origin/{name}")));
+    let local = def.and_then(|name| oid(dir, name));
 
     // a new branch (0 move since its creation, its tip in the base): 0 work yet, not shipped
     let fresh = git(dir, &["reflog", "show", "--format=%H", &format!("refs/heads/{branch}")])
@@ -128,14 +125,15 @@ pub(super) fn refs(dir: &Path, branch: &str, def: Option<&str>, seen: &mut Seen)
         .count()
         == 1;
     if fresh
-        && bases
-            .iter()
+        && [&origin, &local]
+            .into_iter()
+            .flatten()
             .any(|base| git(dir, &["merge-base", "--is-ancestor", &rev, base]).0)
     {
         return Refs::NoCode;
     }
 
-    if bases.iter().any(|base| contained(dir, &rev, base, seen)) {
+    if origin.as_ref().is_some_and(|base| contained(dir, &rev, base, seen)) {
         return Refs::Landed;
     }
 
@@ -145,13 +143,48 @@ pub(super) fn refs(dir: &Path, branch: &str, def: Option<&str>, seen: &mut Seen)
         .parse()
         .unwrap_or(0);
 
+    if local.is_some_and(|base| contained(dir, &rev, &base, seen)) {
+        if unpushed > 0 && has_remote(dir) {
+            return Refs::LocalBase(unpushed);
+        }
+
+        if origin.is_none() {
+            return Refs::Landed;
+        }
+    }
+
     Refs::Ahead { rev, unpushed }
+}
+/// The repo of DIR can push: work in its local default branch alone is not shipped yet.
+fn has_remote(dir: &Path) -> bool {
+    !git(dir, &["remote"]).1.trim().is_empty()
+}
+/// The commits of DIR's HEAD (on a default branch) that are not pushed. 0 remote: none.
+pub(super) fn unpushed_commits(dir: &Path) -> HashSet<String> {
+    if !has_remote(dir) {
+        return HashSet::new();
+    }
+
+    let pushed = format!("refs/remotes/origin/{}", crate::domain::threads::current_branch(dir));
+
+    let pushed = if oid(dir, &pushed).is_some() {
+        pushed
+    } else {
+        "--remotes".into()
+    };
+
+    git(dir, &["rev-list", "HEAD", "--not", &pushed])
+        .1
+        .lines()
+        .map(String::from)
+        .collect()
 }
 /// The state of branch B with refs state R and the thread's PRS.
 pub(super) fn with_prs(refs: &Refs, branch: &str, prs: &[PrSeen]) -> Land {
     let (rev, unpushed) = match refs {
         Refs::NoCode => return Land::NoCode,
         Refs::Landed => return Land::Landed,
+        Refs::LocalBase(unpushed) => return Land::LocalBase(*unpushed),
         Refs::Ahead { rev, unpushed } => (rev, *unpushed),
     };
 

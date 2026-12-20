@@ -45,7 +45,7 @@ pub(crate) fn expected(
     now: Option<crate::domain::landed::Land>,
 ) -> Option<crate::domain::landed::Land> {
     use crate::domain::landed::Land;
-    let task = !matches!(now, None | Some(Land::NoCode | Land::Main));
+    let task = !matches!(now, None | Some(Land::NoCode | Land::Main | Land::LocalBase(_)));
 
     match op {
         Op::Commit(_) if task && !changes.staged.is_empty() => {

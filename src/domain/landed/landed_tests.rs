@@ -93,15 +93,29 @@ fn a_branch_goes_from_open_to_shipped() {
     std::fs::remove_dir_all(&base).unwrap();
 }
 
-/// A local merge into main (main unpushed): shipped (D2). A closed PR, branch as at the
+/// A local merge into main: open until main is pushed, shipped in a repo without a remote. A
+/// closed PR, branch as at the
 /// close: abandoned; a new commit after the close: unpushed.
 #[test]
-fn local_merge_ships_closed_pr_abandons() {
+fn local_merge_ships_with_the_push_closed_pr_abandons() {
     let (base, repo, worktree) = setup("local");
 
     sh(&repo, "git merge -q --no-ff -m m feat");
 
+    assert_eq!(land(&worktree, &[]), Land::LocalBase(1));
+    assert!(Land::LocalBase(1).open());
+
+    sh(&repo, "git push -q origin main");
+
     assert_eq!(land(&worktree, &[]), Land::Landed);
+
+    sh(&repo, "git remote remove origin");
+
+    assert_eq!(
+        land(&worktree, &[]),
+        Land::Landed,
+        "0 remote: the local base is the base"
+    );
 
     let (base2, _, wt2) = setup("closed");
 
@@ -302,6 +316,44 @@ fn worker_reads_what_a_topic_names() {
     worker.publish(&ids);
 
     assert_eq!(of(&thread.id), Some(Land::Unmerged));
+
+    std::fs::remove_dir_all(&base).unwrap();
+}
+
+/// A thread on main, its change committed there: open until the push, which reaches the worker as
+/// a topic of the remote branch.
+#[test]
+fn a_thread_on_main_ships_with_the_push() {
+    let (base, repo, _) = setup("main-push");
+    let threads = base.join("threads");
+    let mut thread = store::Thread::new("m", "x", &repo, vec!["ada".into()]);
+    let dir = threads.join(&thread.id);
+
+    // a commit's time has whole seconds: one in the thread's 1st second would read as older
+    thread.created -= 1000;
+    sh(&repo, "echo e >> f && git commit -q -am mine");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("thread.json"), serde_json::to_vec(&thread).unwrap()).unwrap();
+    std::fs::write(
+        dir.join("commits.json"),
+        serde_json::to_vec(&[oid(&repo, "HEAD").unwrap()]).unwrap(),
+    )
+    .unwrap();
+
+    let mut worker = Worker::new(threads);
+
+    worker.init();
+
+    assert_eq!(of(&thread.id), Some(Land::LocalBase(1)));
+
+    let common = canon(&crate::infra::watch::git_dirs(&repo).unwrap().1);
+
+    sh(&repo, "git push -q origin main");
+    let ids = worker.apply(vec![In::Bus(Topic::Git(common, bus::Git::Remote("main".into())))]);
+
+    worker.publish(&ids);
+
+    assert_eq!(of(&thread.id), Some(Land::Landed));
 
     std::fs::remove_dir_all(&base).unwrap();
 }

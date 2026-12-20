@@ -1,7 +1,8 @@
 //! A thread on the default branch: 0 branch tells its work from the base. Its own files (the
 //! edit tools of its log, else the record `engine::edits::own_paths`) and its own commits (the
 //! ones codehead made for it) decide: 0 file, 0 commit → 0 code; 1 file uncommitted → on main;
-//! all committed, 1 in a commit since its start (or 1 own commit) → landed; all back as they
+//! all committed, 1 in a commit since its start (or 1 own commit) → landed once those commits are
+//! pushed, until then in the local base; all back as they
 //! were → 0 code. Its files unknown (only shell commands wrote): landed only with an own commit,
 //! never on the commit of another thread or of the owner.
 
@@ -21,6 +22,8 @@ pub(super) struct MainRead {
     pub oid: String,
     /// Each uncommitted file: its path from the top dir, its last change (unix ms).
     pub dirty: Vec<(String, u64)>,
+    /// The commits on HEAD that are not pushed (ids; 0 remote: none).
+    pub unpushed: HashSet<String>,
 }
 
 /// A commit on HEAD since a thread's start.
@@ -53,6 +56,7 @@ impl MainRead {
             head,
             oid,
             dirty: dirty_files(top),
+            unpushed: super::unpushed_commits(top),
         }
     }
 
@@ -71,14 +75,24 @@ impl MainRead {
             return (Land::Main, 0);
         }
 
-        let landed = last_commit(&committed(), |commit| {
+        let landed = self.landed(&committed(), |commit| {
             thread.commits.contains(&commit.oid) || commit.files.iter().any(|path| own.contains(path))
         });
 
-        match landed {
-            0 => (Land::NoCode, 0),
-            at => (Land::Landed, at),
-        }
+        landed.unwrap_or((Land::NoCode, 0))
+    }
+
+    /// The state the OWN ones of COMMITS give, the time of the last one. None: 0 own commit.
+    fn landed(&self, commits: &[Commit], own: impl Fn(&Commit) -> bool) -> Option<(Land, u64)> {
+        let own: Vec<&Commit> = commits.iter().filter(|commit| own(commit)).collect();
+        let at = own.iter().map(|commit| commit.at).max()?;
+
+        let land = match own.iter().filter(|commit| self.unpushed.contains(&commit.oid)).count() {
+            0 => Land::Landed,
+            unpushed => Land::LocalBase(unpushed),
+        };
+
+        Some((land, at))
     }
 
     /// The state of a thread whose files are unknown. Landed: an own commit since its start, 0
@@ -91,21 +105,9 @@ impl MainRead {
             return (Land::Main, 0);
         }
 
-        match last_commit(&committed(), |commit| thread.commits.contains(&commit.oid)) {
-            0 => (Land::Main, 0),
-            at => (Land::Landed, at),
-        }
+        self.landed(&committed(), |commit| thread.commits.contains(&commit.oid))
+            .unwrap_or((Land::Main, 0))
     }
-}
-
-/// The time of the last of COMMITS that is OWN (0: none).
-fn last_commit(commits: &[Commit], own: impl Fn(&Commit) -> bool) -> u64 {
-    commits
-        .iter()
-        .filter(|commit| own(commit))
-        .map(|commit| commit.at)
-        .max()
-        .unwrap_or(0)
 }
 
 /// The commits on TOP's HEAD since SINCE (unix ms), each with its files.

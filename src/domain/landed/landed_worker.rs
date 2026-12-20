@@ -283,6 +283,7 @@ fn read_co(dir: &str, full: bool, worker: &mut Worker) {
 
     let (branch, def, plain) = match task_branch(path, None) {
         Ok((branch, def)) => (Some(branch), def, Land::NoCode),
+        Err(Land::Main) => (None, Some(crate::domain::threads::current_branch(path)), Land::Main),
         Err(state) => (None, None, state),
     };
 

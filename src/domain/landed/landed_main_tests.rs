@@ -11,6 +11,7 @@ fn read(head: u64, dirty: &[(&str, u64)]) -> MainRead {
             .iter()
             .map(|(path, changed)| (path.to_string(), *changed))
             .collect(),
+        unpushed: HashSet::new(),
     }
 }
 
@@ -99,6 +100,35 @@ fn a_thread_with_known_files_lands_when_they_are_committed() {
         "its file back as it was, 0 commit of it"
     );
     assert_eq!(before_a_commit, (Land::Main, 0));
+}
+
+/// A commit on main that is not pushed never ships its thread, its files known or not.
+#[test]
+fn an_unpushed_commit_on_main_is_open() {
+    let own = files(&["a.rs"]);
+    let own_commits = ["c1".to_string()];
+
+    let commits = || {
+        vec![
+            commit("c1", 112 * MINUTE, &["a.rs"]),
+            commit("c2", 118 * MINUTE, &["b.rs"]),
+        ]
+    };
+
+    let mut main = read(120 * MINUTE, &[]);
+
+    main.unpushed = HashSet::from(["c1".to_string(), "c2".to_string()]);
+
+    let known = main.land(&on_main(Some(&own), &[]), commits);
+    let unknown = main.land(&on_main(None, &own_commits), commits);
+
+    main.unpushed.remove("c1");
+
+    let pushed = main.land(&on_main(Some(&own), &[]), commits);
+
+    assert_eq!(known, (Land::LocalBase(1), 112 * MINUTE), "its own commits only");
+    assert_eq!(unknown, (Land::LocalBase(1), 112 * MINUTE));
+    assert_eq!(pushed, (Land::Landed, 112 * MINUTE));
 }
 
 #[test]
