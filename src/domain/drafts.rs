@@ -63,6 +63,8 @@ pub(crate) struct Draft {
     /// The thread's sandbox access (`thread_create`: the parent's, so a child thread never gets
     /// more than the thread that wrote it). Empty: the settings' defaults.
     pub access: crate::domain::sandbox_access::Access,
+    /// The place in the code it is about: file, first line, last line, selected text.
+    pub code: Option<(String, u32, u32, String)>,
 }
 
 pub(crate) fn dir() -> PathBuf {
@@ -130,6 +132,7 @@ impl Draft {
             "kept": self.kept,
             "author": self.author,
             "access": self.access,
+            "code": self.code,
         })
         .to_string()
     }
@@ -165,6 +168,7 @@ impl Draft {
             kept: value["kept"].as_bool().unwrap_or(false),
             author: field("author"),
             access,
+            code: serde_json::from_value(value["code"].clone()).unwrap_or_default(),
         })
     }
 }

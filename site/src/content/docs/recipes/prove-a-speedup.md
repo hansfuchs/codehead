@@ -15,7 +15,7 @@ install`), 1.19 or newer for `memory`.
 3. It commits `.codehead/bench.toml` as the 1st commit, so the same benchmark also measures the base.
 4. codehead builds the base and the branch apart from your worktree and runs them in swapped order, so a
    busy machine hits both sides.
-5. Press `B` in the changes view (`F3`) to measure again at any time.
+5. Press `B` in the changes view (`F2`) to measure again at any time.
 6. Ship. The table goes into the pull request. A regression holds the ship gate.
 
 ## The prompt

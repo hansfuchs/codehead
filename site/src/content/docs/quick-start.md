@@ -80,7 +80,7 @@ folder, and a 2nd thread can run next to it.
 
 ## 7. Review the work
 
-`F3` opens the changes view: the diff, the files to read first on top.
+`F2` opens the changes view: the diff, the files to read first on top.
 
 <figure class="shot">
 <a href="/shots/docs-review.webp"><img src="/shots/docs-review.webp" width="1139" height="956" loading="lazy" decoding="async" alt="The changes view: files by risk on the left, the diff with a comment on 2 lines on the right"></a>

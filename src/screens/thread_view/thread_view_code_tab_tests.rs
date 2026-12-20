@@ -148,7 +148,7 @@ fn alt_1_from_another_tab_gives_the_editor_the_keys() {
 
     view.start_editor(echo_editor());
     wait_for(&mut view, 200, "ready");
-    press(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
+    press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
     press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
     press(&mut view, KeyCode::Char('x'), KeyModifiers::NONE);
 
@@ -353,7 +353,7 @@ fn the_editor_keeps_f3_alt_3_and_alt_m_are_codeheads() {
     assert!(view.menu.is_some() && !touched(&view));
 
     press(&mut view, KeyCode::Char('m'), KeyModifiers::ALT);
-    press(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
+    press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
 
     assert_eq!(view.panes.pane, Pane::Changes);
     assert!(!view.panes.prompt_focus && !touched(&view));

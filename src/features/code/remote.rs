@@ -1,10 +1,10 @@
 //! A file into a running editor: through Neovim's own client, or typed into Helix.
 
-use std::io::Read;
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::editors::{self, Open};
+use super::helix::ANSWER;
 use super::session::Session;
 
 /// How long an editor may take to open a file.
@@ -16,69 +16,43 @@ pub(super) const WAIT: Duration = Duration::from_secs(3);
 pub(crate) fn open(session: &Session, file: &Path, line: u32, shown: &str) -> bool {
     let (name, file, shown) = (session.editor.name.clone(), file.to_path_buf(), shown.to_string());
 
-    let job: Box<dyn FnOnce() -> Result<(), String> + Send> = match (session.editor.open, &session.editor.socket) {
-        (Open::Typed, _) => {
-            let keyboard = session.keyboard();
-
-            Box::new(move || keyboard.open(&file, line))
-        }
-        (Open::Remote, Some(socket)) => {
-            let argv = editors::remote_open(socket, &file, line);
-
-            Box::new(move || run_remote(&argv))
-        }
-        _ => return false,
-    };
-
-    std::thread::spawn(move || {
-        if let Err(error) = job() {
+    let tell = move |done: Result<(), String>| {
+        if let Err(error) = done {
             *super::failed() = Some(format!("{name}: {error} · open {shown} in it"));
             crate::infra::bus::changed();
         }
-    });
+    };
+
+    match (session.editor.open, &session.editor.socket) {
+        (Open::Typed, _) if session.answers() => session.run(move |keyboard| {
+            tell(keyboard.veiled(|| {
+                let done = keyboard.open(&file, line);
+
+                // its answer proves that Helix drew the file
+                keyboard.here(ANSWER);
+                done
+            }));
+        }),
+        (Open::Typed, _) => session.run(move |keyboard| tell(keyboard.open(&file, line))),
+        (Open::Remote, Some(socket)) => {
+            let expression = editors::open_expression(&file, line);
+            let socket = socket.clone();
+
+            std::thread::spawn(move || tell(evaluate(&socket, &expression, WAIT).map(drop)));
+        }
+        _ => return false,
+    }
 
     true
 }
 
-fn no_answer() -> String {
-    "0 answer in 3 s (a prompt open in it?)".into()
-}
+/// EXPRESSION in the Neovim behind SOCKET: what it gave; Err: what its client printed, or 0
+/// answer within LIMIT (it waits for a key).
+pub(super) fn evaluate(socket: &Path, expression: &str, limit: Duration) -> Result<String, String> {
+    let mut client = std::process::Command::new("nvim");
 
-/// Neovim's client with ARGV; Err: what it printed.
-fn run_remote(argv: &[String]) -> Result<(), String> {
-    let mut child = std::process::Command::new(&argv[0])
-        .args(&argv[1..])
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
-        .map_err(|error| error.to_string())?;
-    let deadline = Instant::now() + WAIT;
-
-    let status = loop {
-        if let Some(status) = child.try_wait().map_err(|error| error.to_string())? {
-            break status;
-        }
-
-        if Instant::now() > deadline {
-            child.kill().ok();
-            child.wait().ok();
-            return Err(no_answer());
-        }
-
-        std::thread::sleep(Duration::from_millis(20));
-    };
-    if status.success() {
-        return Ok(());
-    }
-
-    let mut stderr = String::new();
-
-    if let Some(mut pipe) = child.stderr.take() {
-        pipe.read_to_string(&mut stderr).ok();
-    }
-
-    Err(stderr.trim().to_string())
+    client.arg("--server").arg(socket).args(["--remote-expr", expression]);
+    crate::infra::process::run(client, None, limit)?.text("a prompt open in it?", limit)
 }
 
 #[cfg(test)]

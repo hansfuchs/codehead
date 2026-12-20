@@ -465,16 +465,16 @@ fn a_replacement_joins_at_the_front() {
     assert_eq!(view.agents.order, ["nova", "zed"]);
 }
 
-/// alt+3 from the agents box and on the shown tab with the keys in the prompt: the view has them.
+/// alt+2 from the agents box and on the shown tab with the keys in the prompt: the view has them.
 #[test]
 fn a_tabs_key_gives_its_view_the_keys_from_every_region() {
     let mut view = view("agentsbox-0006");
 
-    key(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
+    key(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
 
     for region in [Region::Prompt, Region::Agents] {
         view.set_region(region);
-        key(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
+        key(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
 
         assert_eq!(view.region(), Region::View);
     }

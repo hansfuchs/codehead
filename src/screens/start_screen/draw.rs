@@ -84,6 +84,10 @@ impl App {
         if self.compose.screen == Screen::Compose && !agent_screen {
             draw_anchor(self, frame, area, body);
         }
+
+        if self.compose.screen == Screen::Compose && !agent_screen && self.unsaved_question() {
+            self.draw_unsaved(frame, super::code_unsaved::over(body));
+        }
     }
 
     /// A key / click of the notifications dropdown: a jump opens the thread at the note's event.
@@ -99,6 +103,19 @@ impl App {
         }
     }
 
+    /// The editor, the hand-off form beside it.
+    fn draw_code_screen(&mut self, frame: &mut Frame, area: Rect) {
+        if !self.code_form.open {
+            self.draw_code_tab(frame, area);
+            return;
+        }
+
+        let (editor, form) = super::code_form_draw::split(area);
+
+        self.draw_code_tab(frame, editor);
+        self.draw_code_form(frame, form, editor);
+    }
+
     pub(super) fn draw_pick(&mut self, frame: &mut Frame, area: Rect) {
         self.merge_area = Rect::default();
 
@@ -112,7 +129,7 @@ impl App {
         self.code_tab.area = Rect::default();
 
         if self.tab == Tab::Code {
-            self.draw_code_tab(frame, area);
+            self.draw_code_screen(frame, area);
             return;
         }
 

@@ -2,20 +2,39 @@
 //! a pseudo terminal, 1 per checkout. The sessions live for the process, not the view: switching
 //! threads and back keeps the editor, its undo, its open files.
 
+mod claims;
+#[cfg(test)]
+mod code_real_editor_tests;
+#[cfg(test)]
+mod code_trial_tests;
+mod context;
 mod editors;
 mod grid_draw;
+mod guard;
+mod helix;
 mod helix_theme;
 mod key_bytes;
+mod keyboard;
+mod locks;
+mod marks;
 mod mouse_bytes;
+mod neovim;
+mod overlay;
+mod private_keys;
 mod remote;
 mod repo_config;
+mod row;
 mod session;
+mod turns;
 mod typed;
+mod watch;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+pub(crate) use claims::{read_again, typed_beside};
+pub(crate) use context::{Known, Place};
 pub(crate) use editors::{Editor, Open, configured, no_remote};
 pub(crate) use remote::open as remote_open;
 pub(crate) use repo_config::Blocked;
@@ -82,6 +101,14 @@ pub(crate) fn keep_all() {
     MAX_SESSIONS.store(usize::MAX, Ordering::Relaxed);
 }
 
+/// 1 test with a Helix at a time: they share codehead's config for it and its selection file.
+#[cfg(test)]
+fn helix_alone() -> std::sync::MutexGuard<'static, ()> {
+    static HELIX: Mutex<()> = Mutex::new(());
+
+    HELIX.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// The live sessions, the most recently used last.
 static SESSIONS: Mutex<Vec<Session>> = Mutex::new(Vec::new());
 /// Checkouts whose editor restarts off the UI thread (the old one must end 1st).
@@ -139,6 +166,7 @@ pub(crate) fn start(dir: &Path, editor: Editor, columns: u16, lines: u16) -> Res
     let mut session = Session::start(dir, editor, columns, lines).map_err(Refused::Failed)?;
 
     session.worn = worn;
+    claims::listen();
     let mut all = sessions();
 
     all.push(session);

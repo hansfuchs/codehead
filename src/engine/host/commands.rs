@@ -27,6 +27,7 @@ impl Host {
             "move" => self.move_cmd(request),
             "status" => command_status(request, self),
             "tool" => command_tool(request, self),
+            "file_done" => self.file_done(request),
             "stop" => Ok(command_stop(self)),
             // a sub-thread of this thread started (the view made it): its agents' messages wait
             "sub_start" => command_sub_start(request, self),

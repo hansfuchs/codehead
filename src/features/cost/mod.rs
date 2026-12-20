@@ -154,8 +154,10 @@ pub(crate) use data::snapshot;
 use data::{fetch, names, now};
 
 mod render;
+use render::draw_at;
 pub(crate) use render::{box_rows, draw_in, draw_last, expanded_rows, human, morphing};
-use render::{dither_bar, draw_at, until, window, window_bar};
+
+use crate::ui::plan_window::{dither_bar, until, window, window_bar};
 
 mod compact;
 use compact::compact_lines;

@@ -22,7 +22,7 @@ pub(super) struct TaskSidebar {
     pub(super) device_cursor: usize,
     pub(super) device_filter: String,
     pub(super) agent_filter: String,
-    /// The 1st agent card in view: an index into the shown agents.
+    /// The 1st virtual row of the agents' grid in view.
     pub(super) agent_offset: usize,
     /// 0 width: hidden.
     pub(super) rect: Rect,
@@ -108,15 +108,20 @@ impl TaskSidebar {
 }
 
 impl App {
-    /// The agents the sidebar's filter matches: indexes into the agents.
-    pub(super) fn shown_agents(&self) -> Vec<usize> {
+    /// The agents the sidebar's filter matches, by harness and account: indexes into the agents.
+    pub(super) fn sidebar_groups(&self) -> Vec<(String, Vec<usize>)> {
         let filter = &self.compose.sidebar.agent_filter;
         let space = self.thread_space();
 
-        (0..self.agent_list.agents.len())
-            .filter(|&i| crate::ui::cards::matches(&self.agent_list.agents[i], filter))
-            .filter(|&i| crate::domain::spaces::meet(self.agent_list.agents[i].space.as_deref(), space.as_deref()))
-            .collect()
+        crate::ui::cards::groups(&self.agent_list.agents, |agent| {
+            crate::ui::cards::matches(agent, filter)
+                && crate::domain::spaces::meet(agent.space.as_deref(), space.as_deref())
+        })
+    }
+
+    /// The same agents in the order they show.
+    pub(super) fn shown_agents(&self) -> Vec<usize> {
+        self.sidebar_groups().into_iter().flat_map(|(_, group)| group).collect()
     }
 
     /// The sidebar has esc: a filter to clear.

@@ -16,6 +16,8 @@ impl App {
         self.flow_selection.flow_menu = None;
         self.repository.repo_pick = None;
 
+        self.carry_code_form(tab);
+
         // a tab picked: its content in view, not the threads popup over it
         self.close_threads_popup();
 

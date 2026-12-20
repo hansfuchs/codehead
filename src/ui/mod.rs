@@ -19,6 +19,7 @@ pub(crate) mod markdown;
 pub(crate) mod mention;
 pub(crate) mod padding;
 pub(crate) mod paths;
+pub(crate) mod plan_window;
 pub(crate) mod preview;
 pub(crate) mod screen_select;
 pub(crate) mod sidebar;

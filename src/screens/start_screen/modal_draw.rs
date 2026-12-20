@@ -93,8 +93,15 @@ impl App {
     fn focus_footer(&self) -> Option<(&'static str, String)> {
         let [sidebar, quick] = crate::infra::config::host_key_labels();
 
+        if self.form_keys() {
+            return Some((
+                "new thread",
+                format!("esc: editor · {}: start · alt+2: full form", crate::ui::keys::SEND_KEY),
+            ));
+        }
+
         self.editor_keys().then(|| {
-            let hints = format!("alt+1 / F1: tabs row · {sidebar}: threads · {quick}: quick · alt+2-4: tabs");
+            let hints = format!("alt+1 / F1: hand off · {sidebar}: threads · {quick}: quick · alt+2-4: tabs");
 
             ("editor", hints)
         })

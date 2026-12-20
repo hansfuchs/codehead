@@ -155,5 +155,14 @@
       "type": "object",
       "properties": {"budget": {"type": "integer", "description": "Max. chars, default 4000 (~1k tokens)"}}
     }
+  },
+  {
+    "name": "file_done",
+    "description": "The owner can type again in a file you changed (codehead locks it in their editor while you work). Mark a file done only if you will not change it again before your answer. If you are not sure, don't. A formatter or fix command you run later counts as a change. Call it in the same step as your last edit of the file.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {"file": {"type": "string", "description": "Its path"}},
+      "required": ["file"]
+    }
   }
 ]

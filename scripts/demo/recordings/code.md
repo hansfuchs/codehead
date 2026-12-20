@@ -45,7 +45,7 @@ I saw your edit: `MAX_WAIT_MS` is 15 min now. The boundary test uses the new cap
 wait 'Want it\?'
 sleep 1.2
 # before the video: the changes tab with the branch's commits
-key alt+3
+key alt+2
 sleep 1
 click 'all changes'
 sleep 1.5

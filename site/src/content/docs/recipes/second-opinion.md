@@ -13,7 +13,7 @@ description: Another model reviews the diff, the lead fixes what it finds, you r
 
 1. Let the lead finish its change. Its ledger row is green or names what is red.
 2. Send `#review` (below). The lead calls in an agent whose harness or model differs from its own.
-3. Open the changes view (`F3`). The reviewer writes 1 comment per finding, with a severity, on its
+3. Open the changes view (`F2`). The reviewer writes 1 comment per finding, with a severity, on its
    line.
 4. Watch the rounds in the chat: the lead fixes a finding or answers why not, then asks for the
    next round. It stops at 0 findings of medium or higher, or after 3 rounds.

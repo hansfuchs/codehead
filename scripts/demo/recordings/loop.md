@@ -67,7 +67,7 @@ Fixed the cause: the sender binds `DisableReason::Gone`, 1 new test for the roun
 wait 'Want it\?'
 sleep 1.2
 # the changes tab: the changes left, the chat right
-key alt+3
+key alt+2
 sleep 1
 # the branch's commits: the panel's "all changes" row (the default view: uncommitted only)
 click 'all changes'

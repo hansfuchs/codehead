@@ -152,7 +152,7 @@ fn draw_cards(
     let (_, body) = agent_frame(frame, area, off, view, group.height, mention.replace.is_none());
     let mut cur_rect = None;
 
-    let drawn = cards::draw_grid(frame, body, group, CARD_ROWS, off, |frame, rr, i| {
+    let drawn = cards::draw_grid(frame, body, group, CARD_ROWS, off, None, |frame, rr, i| {
         let agent = &agents[i];
         let highlighted = i == cur;
         let card = Rect {

@@ -1,22 +1,86 @@
 ---
 title: Code tab
-description: Edit a file of the thread yourself, in Helix or Neovim, next to the chat.
+description: Write in Helix or Neovim, hand the rest to an agent, and watch its edits live.
 ---
 
-The code tab (`F1`, `alt+1`) is [Helix](https://helix-editor.com) or Neovim inside the thread, on the
-files its agents work on. From 160 columns the chat sits right of it.
+The code tab (`F1`, `alt+1`) is [Helix](https://helix-editor.com) or Neovim inside codehead. On the
+start screen it is open on your checkout: write there, and hand a part to an agent without leaving the
+file. In a thread it is on the files its agents work on; from 160 columns the chat sits right of it.
 
 <figure class="shot">
-<a href="/shots/docs-code.webp"><img src="/shots/docs-code.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="The code tab: Helix with src/retry.rs open at the line that changed, the chat with the agent EVA on its right"></a>
+<video src="/demo/handoff-code.mp4" poster="/demo/handoff-code.png" width="1920" height="1080" controls muted playsinline preload="none" aria-label="The owner writes code in Helix, selects a function and hands it to EVA in the form beside the editor. They go on in their own file while EVA works, then watch its edits appear line by line and open the finished file."></video>
 </figure>
 
 ## Open a line
 
-- `e` in the changes view (`F3`): the file at the line under the cursor.
+- `e` in the changes view (`F2`): the file at the line under the cursor.
 - `e` in the files view (`F5`): the file at its first changed line.
-- `F1` / `alt+1`: the editor at the worktree's first change. In the editor: back to the prompt.
+- `F1` / `alt+1` in a thread: the editor at the worktree's first change. In the editor: back to the prompt.
 
 `e` on another file opens it in the editor that already runs.
+
+<figure class="shot">
+<video src="/demo/code.mp4" poster="/demo/code.png" width="1920" height="1080" controls muted playsinline preload="none" aria-label="A click on a line of the diff, e opens it in Helix in the code tab. The owner changes 30 minutes to 15, saves and writes to EVA. EVA saw the edit and moves the test."></video>
+</figure>
+
+## Hand off the rest
+
+1. Select the lines you don't want to write (or just leave the cursor there).
+2. `alt+1` opens the new-thread form beside the editor. The file, the line and the selected text go
+   along; `ctrl+enter` starts.
+3. The form closes, your cursor is where it was. The agent works in the background.
+
+The form is the [new tab](/docs/concepts/tasks/) in fewer rows: same draft, same fields. `alt+2` takes
+the draft to the full form, `esc` or `alt+1` goes back to the editor and keeps it. The agent works on
+your checkout; pick a new or existing worktree in the branch row if it should not.
+
+Files with unsaved edits: codehead asks first. Save them and start, or go back; nothing starts on a
+file the agent would read without your last edits.
+
+## While an agent edits
+
+The bottom row says what the agents on your checkout do.
+
+### Locked files
+
+An agent's 1st edit locks that file in your editor, and only that file. You can still move
+in it and open other files; text goes nowhere until it opens. It opens 400 ms after the agent says that it is done
+with the file, or when its turn ends, stops, crashes or asks you something.
+
+A lock cannot hang. A file also opens when
+
+- the agent runs a command for more than 3 s: all its files open,
+- the agent did not edit it for 30 s,
+- it was locked for 2 minutes in this turn. After that the agent needs your yes to edit it again.
+
+`ctrl+enter` in a locked file takes it back at once. The agent then has to ask before its next edit there.
+
+### The agent asks for your file
+
+A file with unsaved edits, or one you are typing in, is yours. The agent waits and the bottom row asks:
+`ctrl+enter` saves every file with unsaved edits and lets it go on. 0 answer in 30 s: the agent does the rest first and asks
+again. It never writes over your unsaved text.
+
+### Watch it live
+
+`alt+w` follows the agent in your editor: each file it edits opens at the edit, and the lines change in place.
+
+| Key | Action |
+| --- | --- |
+| `esc` | stop the agents of this thread |
+| `enter` | stay in this file |
+| type, `alt+w` | back to your own line |
+
+While an agent has a file, Helix starts 0 macros. A rename over the language server can still change
+a locked file's text in your editor; that text counts as your unsaved edit and stays.
+
+Locks and the live view need Helix or Neovim. Another command as `code_editor` has neither, nor does
+a Helix on a repo's own `.helix/config.toml`.
+
+### Take it back
+
+`> undo` in the thread takes back the agents' last turn, and keeps your own lines. See
+[undo a turn](/docs/dx/review/#undo-a-turn).
 
 ## Pick the editor
 
@@ -45,10 +109,9 @@ again before it edits them. See [your edits](/docs/concepts/threads/#your-edits)
 
 ## Files agents change
 
-Helix does not reload a file on its own. After a turn with edits codehead
-says so: `:reload-all` shows the new text and drops your unsaved edits. `e` on a file in the changes
-view always opens it as it is on disk, unless it has unsaved edits. Edits an agent makes through
-shell commands give no note.
+codehead reloads a file an agent changed in Helix and Neovim, once you are in normal mode and did not
+type for a moment. A file with unsaved edits stays as it is. Edits an agent makes through shell
+commands reload too, but they do not lock the file first.
 
 ## Helix
 
@@ -69,7 +132,8 @@ add `theme = "base16_terminal"`: remove it to get codehead's colors. A theme in 
 
 ### Settings that fit
 
-codehead never writes to your Helix config. It starts Helix on a copy of it with the theme added, so
+codehead never writes to your Helix config. It starts Helix on a copy of it with the theme and a few
+keys for itself (`ctrl+alt+shift+F2`-`F12` and arrows) added, so
 an edit of yours counts from the next start of Helix, and `:config-open` shows the copy. These lines
 in yours fit the tab well:
 
@@ -80,9 +144,6 @@ color-modes = true              # the mode as a pill in the bar
 
 [editor.auto-save]
 focus-lost = true               # alt+1 to the chat saves: agents see your edits
-
-[keys.normal]
-F5 = ":reload-all"
 ```
 
 `ctrl+p` is codehead's (the threads). `[keys] sidebar = "alt+t"` in codehead's config gives

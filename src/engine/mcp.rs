@@ -30,6 +30,12 @@ pub(crate) fn schema_bytes() -> usize {
     tools().to_string().len()
 }
 
+fn file_done(thread: &str, agent: &str, args: &Value) -> Result<String, String> {
+    let done = json!({"op": "file_done", "agent": agent, "file": args["file"]});
+
+    client::send(thread, &done).map(|_| "the owner can type in it again".into())
+}
+
 /// Tool NAME with ARGS of AGENT on THREAD. Inside the sandbox the ops that write codehead's
 /// records (read only there) run in the thread's host (`tool` command).
 pub(crate) fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Result<String, String> {
@@ -62,6 +68,7 @@ pub(crate) fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Resul
             args["id"].as_str(),
             args["question"].as_str().unwrap_or_default(),
         ),
+        ("file_done", _) => file_done(thread, agent, args),
         ("workers", _) => run_workers(thread, args),
         ("thread_create", _) => super::thread_create::create(thread, agent, args),
         ("repo_map", _) => {

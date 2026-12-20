@@ -96,6 +96,7 @@ fn new_host(thread: &store::Thread, htx: Sender<(String, Out)>) -> Host {
         repeats: HashMap::new(),
         watch: std::cell::RefCell::default(),
         inputs: None,
+        claims: std::cell::RefCell::default(),
         resume: thread.resume.clone().into_iter().collect(),
         models: HashMap::new(),
     }
@@ -150,6 +151,7 @@ fn receive_inputs(host: &mut Host, rx: &mpsc::Receiver<Input>, tx: &Sender<Input
             Ok(Input::Setup(label, ok, out)) => host.setup_done(&label, ok, out),
             Ok(Input::Pull(ok, out)) => host.pull_done(ok, out),
             Ok(Input::Worktree(result)) => host.worktree_done(result, tx.clone()),
+            Ok(Input::Claimed(claimed)) => host.claim_done(claimed),
             Ok(Input::Gate(gate)) => host.open_gate(gate),
             Ok(Input::Check(done)) => {
                 host.flow_check_done(done);

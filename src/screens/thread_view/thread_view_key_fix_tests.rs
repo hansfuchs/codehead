@@ -179,7 +179,7 @@ fn views_switch_on_f_keys_and_alt_digits() {
     let mut view = view("keyfix-pane-0000");
 
     typed(&mut view, "draft");
-    key(&mut view, KeyCode::F(3), KeyModifiers::NONE);
+    key(&mut view, KeyCode::F(2), KeyModifiers::NONE);
 
     assert_eq!(
         view.panes.pane,
@@ -189,7 +189,7 @@ fn views_switch_on_f_keys_and_alt_digits() {
 
     key(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
 
-    assert_eq!(view.panes.pane, Pane::Code, "alt+1: chat");
+    assert_eq!(view.panes.pane, Pane::Code, "alt+1: code");
 
     key(&mut view, KeyCode::Char('5'), KeyModifiers::ALT);
 

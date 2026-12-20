@@ -44,7 +44,7 @@ impl App {
             // asked first: the reset drops picked notes and context
             Act::Reset => action_reset(self),
             Act::Threads => self.toggle_threads_popup(),
-            Act::TabsRow => self.tabs_focus = true,
+            Act::HandOff => self.open_code_form(),
             Act::Editor => self.open_code_tab(),
             Act::Notifications => {
                 self.overlays.menu = None;

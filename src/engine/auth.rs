@@ -25,11 +25,12 @@ pub(crate) enum Role {
 }
 
 /// The ops an agent sends (its MCP tools, its git and gh shims). The rest: the owner's.
-const AGENT_OPS: [&str; 8] = [
+const AGENT_OPS: [&str; 9] = [
     "ping",
     "send",
     "status",
     "tool",
+    "file_done",
     "flow_step",
     "flow_suggest",
     "remote",

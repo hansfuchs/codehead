@@ -4,6 +4,7 @@
 
 use super::{Msg, Pane, View, json, store};
 use crate::domain::ship::Prepared;
+use crate::features::code;
 
 /// Context share (%) from which a commit compacts an agent: below it, a compaction (a ~20k-token
 /// summary on the agent's model) costs more than its cheaper turns save.
@@ -25,7 +26,7 @@ impl View {
         self.toast("compact: the agents' contexts shrink…");
     }
 
-    /// `> undo`: the files back as before the agents' last turn (`engine::undo`); the agent
+    /// `> undo`: takes back the edits of the agents' last turn (`engine::undo`); the agent
     /// hears of it at its next turn.
     pub(super) fn undo_turn(&mut self) {
         if !self.thread.busy.is_empty() {
@@ -34,7 +35,10 @@ impl View {
         }
 
         let dir = crate::engine::store::load(&self.id).map_or_else(|| self.cwd.clone(), |thread| thread.work_dir());
-        let done = crate::engine::undo::last_turn(&self.id, &dir);
+        let since = std::time::SystemTime::now();
+        let done = crate::engine::undo::last_turn(&self.id, &dir, |agent| code::typed_beside(&self.id, agent));
+
+        code::read_again(&self.panes.code.dir, since);
 
         self.toast(done.unwrap_or_else(|error| format!("undo: {error}")));
     }

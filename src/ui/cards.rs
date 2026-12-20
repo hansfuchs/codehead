@@ -11,6 +11,7 @@ use ratatui::widgets::Paragraph;
 use unicode_width::UnicodeWidthStr;
 
 use crate::domain::agents::{self, Agent};
+use crate::engine::limits::Window;
 use crate::ui::theme;
 
 /// Rows of a card with a border.
@@ -162,14 +163,16 @@ pub(crate) fn used(layout: &Grid, card_h: u16, offset: usize, view: usize) -> us
     heads.chain(cards).max().map_or(0, |bottom| bottom - offset)
 }
 
-/// Grid G in AREA from virtual row OFFSET: the headings (bold), each card in full view through
-/// CARD (frame, its area, agent index). Returns the drawn cards (clicks).
+/// Grid G in AREA from virtual row OFFSET: the headings (bold; PLANS: the login's plan windows
+/// right), each card in full view through CARD (frame, its area, agent index). Returns the drawn
+/// cards (clicks).
 pub(crate) fn draw_grid(
     frame: &mut Frame,
     area: Rect,
     layout: &Grid,
     card_h: u16,
     offset: usize,
+    plans: Option<&[Window]>,
     mut card: impl FnMut(&mut Frame, Rect, usize),
 ) -> Vec<(Rect, usize)> {
     let view = area.height as usize;
@@ -183,7 +186,7 @@ pub(crate) fn draw_grid(
                 ..area
             };
 
-            frame.render_widget(Paragraph::new(Line::styled(heading.clone(), theme::bold())), head_area);
+            draw_heading(frame, head_area, heading, plans);
         }
     }
 
@@ -206,6 +209,28 @@ pub(crate) fn draw_grid(
     }
 
     out
+}
+
+/// HEADING (`claude · 3`: the login, the count) left, the login's windows of PLANS right.
+fn draw_heading(frame: &mut Frame, area: Rect, heading: &str, plans: Option<&[Window]>) {
+    frame.render_widget(Paragraph::new(Line::styled(heading.to_string(), theme::bold())), area);
+
+    let Some((windows, (login, _))) = plans.zip(heading.rsplit_once(" · ")) else {
+        return;
+    };
+
+    let room = usize::from(area.width).saturating_sub(heading.width() + 3);
+    let now = crate::engine::now_ms() / 1000;
+    let usage = crate::ui::plan_window::heading(windows, login.trim(), now, usize::from(area.width), room);
+    let width = usage.iter().map(Span::width).sum::<usize>() as u16;
+
+    let right = Rect {
+        x: area.right().saturating_sub(width + 1),
+        width,
+        ..area
+    };
+
+    frame.render_widget(Paragraph::new(Line::from(usage)), right);
 }
 
 /// `harness · model`, `harness@account · model`.

@@ -13,14 +13,14 @@ fn auto_takes_helix_under_either_name_then_neovim() {
 #[test]
 fn neovim_listens_on_a_socket_and_opens_through_it() {
     let editor = known("nvim", Path::new("/repo"), Some((Path::new("/repo/a.rs"), 3)));
-    let socket = editor.socket.clone().expect("a socket");
 
-    let remote = remote_open(&socket, Path::new("/repo/it's.rs"), 7);
+    let opens = open_expression(Path::new("/repo/it's.rs"), 7);
 
+    assert!(editor.socket.is_some());
     assert_eq!(editor.argv[1], "--listen");
     assert_eq!(editor.argv[3..], ["+3", "/repo/a.rs"]);
     assert_eq!(
-        remote[4],
+        opens,
         "execute((&modified && !&hidden ? 'split' : 'edit') .. ' +7 ' .. fnameescape('/repo/it''s.rs'))"
     );
 }

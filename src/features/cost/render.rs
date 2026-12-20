@@ -1,8 +1,7 @@
 use super::{
-    Buffer, Frame, Instant, Limit, Line, MORPH, MORPH_TIME, Morph, Next, Paragraph, Rect, Show, Snap, Span, Style,
-    Widget, compact_lines, expanded_lines, now, theme,
+    Buffer, Frame, Instant, Limit, Line, MORPH, MORPH_TIME, Morph, Next, Paragraph, Rect, Show, Snap, Widget,
+    compact_lines, expanded_lines, now, theme,
 };
-use ratatui::style::Color;
 
 /// 250 → "250", 98049 → "98.0k", 12812803 → "12.8M".
 pub(crate) fn human(value: u64) -> String {
@@ -11,28 +10,6 @@ pub(crate) fn human(value: u64) -> String {
         1..1_000 => value.to_string(),
         1_000..1_000_000 => format!("{:.1}k", value as f64 / 1e3),
         _ => format!("{:.1}M", value as f64 / 1e6),
-    }
-}
-
-/// Short name of plan window LABEL: `five_hour` → `5h`, `seven_day` → `7d`, `seven_day_opus` → `7d opus`.
-pub(super) fn window(label: &str) -> String {
-    match label {
-        "five_hour" => "5h".into(),
-        "seven_day" | "week" => "7d".into(),
-        other => match other.strip_prefix("seven_day_") {
-            Some(rest) => format!("7d {}", rest.replace('_', " ")),
-            None => other.replace('_', " "),
-        },
-    }
-}
-
-pub(super) fn until(reset_at: u64, now: u64) -> String {
-    let remaining = reset_at.saturating_sub(now);
-
-    match remaining {
-        0..3600 => format!("{}m", remaining / 60),
-        3600..86400 => format!("{}h", remaining / 3600),
-        _ => format!("{}d", remaining / 86400),
     }
 }
 
@@ -64,41 +41,6 @@ pub(super) fn share_of(limit: &Limit, cost_next: Option<(u64, f64)>) -> f64 {
         (Some((_, usd)), Some(rate)) if rate > 0.0 => usd / rate,
         _ => 0.0,
     }
-}
-
-/// A plan window as a dithered bar of WIDTH cells: used on a solid gray (caution / error near the
-/// limit), the next message's share `▒` in info, the rest `░`.
-pub(super) fn window_bar(pct: f64, share: f64, width: usize) -> Vec<Span<'static>> {
-    let color = if pct >= 90.0 {
-        theme::pal().error()
-    } else if pct >= 70.0 {
-        theme::pal().caution()
-    } else {
-        theme::pal().overlay0
-    };
-
-    dither_bar(pct, share, width, color)
-}
-
-/// A bar of WIDTH cells: PCT % solid USED (background), the SHARE % `▒` in info, the rest `░`.
-pub(super) fn dither_bar(pct: f64, share: f64, width: usize, used_color: Color) -> Vec<Span<'static>> {
-    let cells = |percent: f64| ((percent.clamp(0.0, 100.0) / 100.0) * width as f64).round() as usize;
-    let used = cells(pct).min(width);
-
-    // a share > 0: 1 cell at least (visible)
-    let share = if share > 0.0 {
-        cells(share).max(1).min(width - used)
-    } else {
-        0
-    };
-
-    let rest = width - used - share;
-
-    vec![
-        Span::styled(" ".repeat(used), Style::default().bg(used_color)),
-        Span::styled("▒".repeat(share), theme::fg(theme::pal().info())),
-        Span::styled("░".repeat(rest), theme::line()),
-    ]
 }
 
 /// Rows of the compact box of a thread with HARNESSES and AGENTS: 1 per harness, 1 per agent.

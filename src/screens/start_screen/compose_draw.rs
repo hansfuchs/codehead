@@ -371,7 +371,7 @@ fn draw_task_repository(
     );
     app.preview.regions.repo_row = repo_row;
     draw_space_chip(app, frame, repo_row, &repo_text);
-    app.draw_space_row(frame, layout.space_row);
+    app.draw_space_row(frame, layout.space_row, " space  ");
 
     draw_task_branch(app, frame, issue_row, info, row);
 
@@ -566,11 +566,7 @@ fn draw_task_prompt(
 
     frame.render_widget(label(text, app.compose.field == Field::Prompt), l_prompt);
     frame.render_widget(Paragraph::new("").style(input_bg()), i_prompt);
-    let inner = Rect {
-        x: i_prompt.x + 1,
-        width: i_prompt.width.saturating_sub(2),
-        ..i_prompt
-    };
+    let inner = app.draw_place(frame, i_prompt.inner(ratatui::layout::Margin::new(1, 0)));
 
     app.compose.prompt.marks = app.agent_names();
     app.compose.prompt.style = Some(input_bg());

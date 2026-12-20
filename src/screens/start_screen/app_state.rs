@@ -15,6 +15,10 @@ pub(crate) struct App {
     pub(super) merge_area: Rect,
     /// The code tab: the checkout's editor.
     pub(super) code_tab: super::code_tab::CodeTab,
+    /// The new-thread form beside its editor.
+    pub(super) code_form: super::code_form::CodeForm,
+    /// A start that waits for the editor's unsaved edits.
+    pub(super) unsaved: super::code_unsaved::Unsaved,
     /// The new-thread view was open at the last tick (its windows warmed up: `engine::warm`).
     pub(super) warmed: bool,
     pub(super) tab: Tab,
@@ -102,6 +106,9 @@ pub(super) struct AgentListState {
     pub(super) agent_reads: Reads<(), AgentSnapshot>,
     pub(super) agents: Vec<Agent>,
     pub(super) usage: Option<HashMap<String, Vec<Use>>>,
+    /// The plan windows of the group headings, read again every 5 s while they show.
+    pub(super) plans: Vec<crate::engine::limits::Window>,
+    pub(super) plan_reads: Reads<(), Vec<crate::engine::limits::Window>>,
     pub(super) acursor: usize,
     /// Agents tab: first virtual row of the card grid in view.
     pub(super) aoffset: usize,

@@ -58,6 +58,8 @@ impl App {
             parts.push(crate::infra::config::expand_aliases(prompt.trim_end()));
         }
 
+        parts.extend(self.place_message());
+
         // pasted images, long texts: their markers in the prompt, the files here
         let files: Vec<String> = self
             .compose
@@ -74,34 +76,52 @@ impl App {
         parts.join("\n\n")
     }
 
+    /// The task's threads start; before: the question about the editor's unsaved edits.
     pub(super) fn start(&mut self) {
+        if self.start_ready() && !self.asks_unsaved() {
+            self.start_now();
+        }
+    }
+
+    /// The task has all it needs; else its field with the keys and a toast.
+    fn start_ready(&mut self) -> bool {
         // the title: optional (the prompt's 1st line); a prompt or a title: required
         if self.task_title().is_empty() {
             self.compose.field = Field::Prompt;
             self.toast("type the task first", true);
-            return;
+            return false;
         }
 
         if let Err(error) = self.space_ready() {
             self.compose.field = Field::Space;
             self.toast(error, true);
-            return;
+            return false;
         }
 
         match self.target() {
             Ok(_) if self.compose.picks.is_empty() => {
                 self.compose.field = Field::Agents;
                 self.toast("pick an agent (space)", true);
+                false
             }
-            Ok(target) => match self.space_adopt() {
-                Ok(()) => start_agents(self, target),
-                Err(error) => {
-                    self.compose.field = Field::Space;
-                    self.toast(error, true);
-                }
-            },
+            Ok(_) => true,
             Err(error) => {
-                self.compose.field = Field::Title;
+                let form = self.code_form.open;
+
+                self.compose.field = [Field::Title, Field::Prompt][usize::from(form)];
+                self.toast(error, true);
+                false
+            }
+        }
+    }
+
+    pub(super) fn start_now(&mut self) {
+        let Ok(target) = self.target() else { return };
+
+        match self.space_adopt() {
+            Ok(()) => start_agents(self, target),
+            Err(error) => {
+                self.compose.field = Field::Space;
                 self.toast(error, true);
             }
         }
@@ -143,13 +163,7 @@ fn start_agents(app: &mut App, target: super::Target) {
         title_set,
         access: Box::new(app.task_access.own.clone()),
         issue: app.issues.pick.take().map(Box::new),
-        device: app
-            .compose
-            .sidebar
-            .device
-            .as_deref()
-            .and_then(crate::infra::sandbox::Tier::parse)
-            .map(Box::new),
+        device: app.start_device().map(Box::new),
         space: app.thread_space(),
     });
 }

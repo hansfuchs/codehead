@@ -329,6 +329,7 @@ fn render_limits(now: u64) -> Vec<Limit> {
             label: "five_hour".into(),
             pct: 13.0,
             resets: Some(now + 7200),
+            seen: None,
             usd_per_pct: Some(2.0),
         },
         Limit {
@@ -336,6 +337,7 @@ fn render_limits(now: u64) -> Vec<Limit> {
             label: "seven_day".into(),
             pct: 95.0,
             resets: Some(now + 3 * 86_400),
+            seen: None,
             usd_per_pct: None,
         },
         Limit {
@@ -343,6 +345,7 @@ fn render_limits(now: u64) -> Vec<Limit> {
             label: "five_hour".into(),
             pct: 94.0,
             resets: Some(now + 7200),
+            seen: None,
             usd_per_pct: None,
         },
     ]

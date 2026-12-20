@@ -40,6 +40,20 @@ pub(crate) fn draw_grid<T: alacritty_terminal::event::EventListener>(
         .then(|| Position::new(area.x + column.0 as u16, area.y + line.0 as u16))
 }
 
+/// The first COLUMNS cells of ROW of TERM's screen.
+pub(super) fn row_cells<T>(term: &Term<T>, row: usize, columns: u16) -> Vec<ratatui::buffer::Cell> {
+    let line = &term.grid()[Line(row as i32)];
+
+    (0..usize::from(columns))
+        .map(|column| {
+            let mut cell = ratatui::buffer::Cell::default();
+
+            paint(&mut cell, &line[Column(column)], term.colors());
+            cell
+        })
+        .collect()
+}
+
 fn paint(target: &mut ratatui::buffer::Cell, cell: &Cell, colors: &Colors) {
     // the 2nd column of a wide char: ratatui's diff skips it after the wide one
     if cell.flags.contains(Flags::WIDE_CHAR_SPACER) {

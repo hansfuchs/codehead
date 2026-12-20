@@ -33,7 +33,7 @@ Write 1 draft thread each for 2, 3 and 5. Put the failing case into the task.
 
 ## Proof
 
-- **The changes view** (`F3`) shows 0 files.
+- **The changes view** (`F2`) shows 0 files.
 - **Each finding** names an input and the wrong result. Try 1 yourself before you trust the list.
 - **The last line**, `Not checked:`, names what the agent did not read.
 

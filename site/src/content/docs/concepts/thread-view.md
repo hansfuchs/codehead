@@ -4,7 +4,7 @@ description: The agents, the stream, your prompt and the cost, in 1 terminal.
 ---
 
 A thread opens on the **chat** tab, the keys in the prompt. `F1`-`F5` (`alt+1`-`alt+5`) pick a
-view: code, chat, changes, merge, files. From 160 columns each of them has the chat and the prompt on its
+view: code, changes, chat, merge, files. From 160 columns each of them has the chat and the prompt on its
 right; narrower, the prompt below it. `tab` walks the regions (the view, the prompt).
 
 <figure class="shot">
@@ -20,7 +20,7 @@ The thread view has these parts:
   selects several threads, `ctrl+.` runs an action on them (archive, mark shipped, …), `esc` clears
   the selection, then closes the popup.
 - **Code** (`alt+1`): Helix or Neovim on the thread's worktree, at its first change. The editor gets
-  every key except codehead's own few. See [the code tab](/docs/dx/code-tab/).
+  every key except codehead's own few; a file an agent edits is locked for that moment. See [the code tab](/docs/dx/code-tab/).
 - **Stream**: every message, tool run and question of the thread. Agent text streams in as
   the harness writes it (Claude Code's partial messages, ACP chunks). It renders
   Markdown (tables too) with syntax colors in code blocks. Links open on a click. Scrolled

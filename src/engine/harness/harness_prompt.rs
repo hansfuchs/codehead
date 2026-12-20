@@ -25,6 +25,14 @@ a fenced code block with a language tag (```sh), on its own lines, never inline 
 for names inside a sentence (a file, a function, a flag, a branch).",
     );
 
+    // a worktree is the thread's own: nobody else types in it
+    if thread.worktree.is_none() {
+        text.push_str(
+            "\n- The owner edits this checkout at the same time. Errors outside your edits are theirs: leave them, report them. \
+No stash, reset or branch switch here.",
+        );
+    }
+
     text.push_str(&super::lean_code::block(super::lean_code::level_for(&agent.harness)));
     append_project_context(agent, thread, text)
 }

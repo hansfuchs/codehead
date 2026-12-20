@@ -8,6 +8,8 @@ impl Host {
             self.note_watch();
         }
 
+        self.tell_windows(agent, &kind);
+
         if let Err(error) = store::append(&self.id, &Event::new(agent, kind)) {
             eprintln!("log: {error}");
         }

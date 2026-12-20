@@ -51,6 +51,10 @@ impl App {
             self.compose_files_release(at);
         }
 
+        if self.code_form_mouse(event, at, down) {
+            return;
+        }
+
         if self.code_mouse(event) {
             return;
         }

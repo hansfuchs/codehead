@@ -6,6 +6,7 @@ fn window(harness: &str, pct: f64) -> Window {
         label: "five_hour".into(),
         pct,
         resets: None,
+        seen: None,
         usd_per_pct: None,
     }
 }

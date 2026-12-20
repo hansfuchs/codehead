@@ -11,6 +11,7 @@
 //! - `interrupt`: stop the running turns.
 //! - `join` {agent, text?}, `leave` {agent}: thread members.
 //! - `status` {agent, state, note}: the `set_status` tool.
+//! - `file_done` {agent, file}: the tool of that name.
 //! - `reload` {agent, fresh?}: end the agent's idle session (its profile changed).
 //! - `compact` `{agents?, min_share?}`: compact the idle agents' contexts (`min_share`: only
 //!   those at that context share (%) or more).
@@ -69,6 +70,8 @@ enum Input {
     Gate(Gate),
     /// A flow step's check ended (`flow_checks`).
     Check(flow_checks::FlowCheck),
+    /// An agent's wait for files it wants to change ended (`edit_claims`).
+    Claimed(edit_claims::Claimed),
 }
 
 /// A call of a sandboxed agent that waits for the owner (`remote_calls`): who, what, why, where
@@ -157,6 +160,8 @@ struct Host {
     blocked: std::collections::HashSet<String>,
     /// The host loop's own inputs: background work (a step's check) reports back here.
     inputs: Option<Sender<Input>>,
+    /// The agents' files that the code tab of every window locks.
+    claims: std::cell::RefCell<edit_claims::EditClaims>,
 }
 
 /// What the host notes when the running turns started, to name at their end what changed.
@@ -453,6 +458,7 @@ mod setup;
 
 mod flows;
 
+mod edit_claims;
 mod flow_checks;
 mod flow_owner;
 

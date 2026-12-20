@@ -121,7 +121,9 @@ impl App {
                 !self.agent_list.afilter_editing
             };
 
-        let cards = crate::ui::cards::draw_grid(frame, area, &grid, CARD_H, offset, |frame, rect, i| {
+        let plans = Some(self.agent_list.plans.as_slice());
+
+        let cards = crate::ui::cards::draw_grid(frame, area, &grid, CARD_H, offset, plans, |frame, rect, i| {
             draw_grid_card(self, task, cursor, focused, frame, rect, i);
         });
 
@@ -247,15 +249,7 @@ fn draw_agent_grid_empty(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
     frame.render_widget(Paragraph::new(Line::styled(msg, theme::muted())), area);
 }
 
-fn draw_grid_card(
-    app: &mut App,
-    task: bool,
-    cursor: usize,
-    focused: bool,
-    frame: &mut Frame<'_>,
-    area: Rect,
-    i: usize,
-) {
+fn draw_grid_card(app: &App, task: bool, cursor: usize, focused: bool, frame: &mut Frame<'_>, area: Rect, i: usize) {
     let agent = &app.agent_list.agents[i];
 
     if task {

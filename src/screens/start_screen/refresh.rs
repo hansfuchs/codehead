@@ -151,7 +151,7 @@ impl App {
             && (matches!(self.overlays.modal, Some(Modal::Agent(_)))
                 || (self.compose.screen == Screen::Pick && self.tab == Tab::Agents)
                 || self.overlays.menu.is_some()
-                || (self.compose.screen == Screen::Compose && self.compose.sidebar.shown()))
+                || self.compose.sidebar.shown())
     }
 
     /// Background reads in. True: something on screen may change (a redraw is due).
@@ -169,12 +169,16 @@ impl App {
 
         poll_agent_jobs(self, &mut dirty);
 
+        poll_plans(self, &mut dirty);
+
         poll_previews(self, &mut dirty);
 
         poll_models(self, &mut dirty);
 
         dirty |= self.poll_issues();
         dirty |= self.poll_code();
+        dirty |= self.poll_code_form();
+        dirty |= self.poll_unsaved();
 
         // the merge tab's list read: its spinner and seconds move
         let reading = self.compose.screen == Screen::Pick && self.tab == Tab::Merge && self.merge_tab.reading();
@@ -216,7 +220,7 @@ fn poll_controls(app: &mut App, dirty: &mut bool) {
         }
     }
 
-    let compose = app.compose.screen == Screen::Compose && !app.cfg.copy_mode;
+    let compose = (app.compose.screen == Screen::Compose || app.form_shown()) && !app.cfg.copy_mode;
 
     if compose && !app.warmed {
         crate::engine::warm::warm();
@@ -374,6 +378,20 @@ fn poll_agent_jobs(app: &mut App, dirty: &mut bool) {
         if first && app.compose.picks.is_empty() {
             app.compose.picks = super::state_initialization::first_picks(&[], &app.agent_list.agents);
         }
+    }
+}
+
+/// The plan windows of the agents' headings (new thread, agents tab).
+fn poll_plans(app: &mut App, dirty: &mut bool) {
+    let shown = app.compose.screen == Screen::Compose || app.tab == Tab::Agents || app.form_shown();
+
+    if shown {
+        app.agent_list.plan_reads.request((), crate::engine::limits::read);
+    }
+
+    for ((), plans) in app.agent_list.plan_reads.poll() {
+        *dirty |= app.agent_list.plans != plans;
+        app.agent_list.plans = plans;
     }
 }
 

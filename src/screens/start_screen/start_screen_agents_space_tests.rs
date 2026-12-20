@@ -164,7 +164,7 @@ fn a_click_on_a_space_keeps_its_agents_and_a_click_on_a_card_takes_the_keys_back
         .enumerate()
         .find(|(_, row)| row.contains("work 1"))
         .unwrap();
-    let x = row.split("work").next().unwrap().chars().count() as u16;
+    let x = row.split("work 1").next().unwrap().chars().count() as u16;
 
     click(&mut app, x, y as u16);
     let work = drawn(&mut app, 140, 40);

@@ -35,6 +35,13 @@ impl App {
             return;
         }
 
+        if self.form_keys() {
+            let pasted = self.compose.paster.paste(text);
+
+            self.paste_prompt(pasted);
+            return;
+        }
+
         match self.compose.screen {
             Screen::Compose if self.compose.field == Field::Title => self.compose.title.insert(text),
             // like the thread view: a paste on any other field goes to the prompt

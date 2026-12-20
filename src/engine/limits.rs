@@ -106,7 +106,7 @@ pub(crate) fn record(harness: &str, windows: &[(String, f64, Option<u64>)]) {
 
 fn record_windows(value: &mut Value, harness: &str, windows: &[(String, f64, Option<u64>)]) {
     for (window, pct, resets) in windows {
-        value[harness][window] = json!({"pct": pct, "resets": resets});
+        value[harness][window] = json!({"pct": pct, "resets": resets, "seen": super::now_ms() / 1000});
     }
 
     let usd = harness_usd(value, harness);
@@ -130,6 +130,8 @@ pub(crate) struct Window {
     pub label: String,
     pub pct: f64,
     pub resets: Option<u64>,
+    /// When the harness reported it (None: an older file).
+    pub seen: Option<u64>,
     /// $ of codehead turns per 1 % of the window (None: too few samples yet).
     pub usd_per_pct: Option<f64>,
 }
@@ -173,6 +175,7 @@ fn parse_windows(samples: &[Value], out: &mut Vec<Window>, harness: &String, win
             label: label.clone(),
             pct: window["pct"].as_f64().unwrap_or(0.0),
             resets: window["resets"].as_u64(),
+            seen: window["seen"].as_u64(),
             usd_per_pct: rate(samples, &format!("{harness}/{label}")),
         });
     }

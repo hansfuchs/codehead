@@ -124,7 +124,7 @@ fn custom(command: &str) -> Option<Editor> {
 const SOCKET_PATH_MAX: usize = 104;
 
 /// The socket of editor BIN for DIR: 1 per codehead process and checkout. None: its path is too long.
-fn socket_path(bin: &str, dir: &Path) -> Option<PathBuf> {
+pub(super) fn socket_path(bin: &str, dir: &Path) -> Option<PathBuf> {
     use std::hash::{Hash, Hasher};
 
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
@@ -149,21 +149,19 @@ pub(crate) fn no_remote(editor: &Editor) -> &'static str {
     }
 }
 
-/// The argv that opens FILE at LINE in the Neovim behind SOCKET.
-pub(crate) fn remote_open(socket: &Path, file: &Path, line: u32) -> Vec<String> {
-    let path = file.display().to_string().replace('\'', "''");
+/// TEXT as a string of Vim's script.
+pub(super) fn vim_string(text: &str) -> String {
+    format!("'{}'", text.replace('\'', "''"))
+}
 
-    vec![
-        "nvim".into(),
-        "--server".into(),
-        socket.display().to_string(),
-        "--remote-expr".into(),
-        // a modified buffer under `nohidden` refuses `edit` (E37): a split keeps it
-        format!(
-            "execute((&modified && !&hidden ? 'split' : 'edit') .. ' +{} ' .. fnameescape('{path}'))",
-            line.max(1)
-        ),
-    ]
+/// The expression that opens FILE at LINE in Neovim.
+pub(super) fn open_expression(file: &Path, line: u32) -> String {
+    // a modified buffer under `nohidden` refuses `edit` (E37): a split keeps it
+    format!(
+        "execute((&modified && !&hidden ? 'split' : 'edit') .. ' +{} ' .. fnameescape({}))",
+        line.max(1),
+        vim_string(&file.display().to_string())
+    )
 }
 
 #[cfg(test)]

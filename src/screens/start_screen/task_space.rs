@@ -255,7 +255,7 @@ impl App {
     }
 
     /// The row `space` and its note: `personal  work  + new space`, `adds dotfiles to personal`.
-    pub(super) fn draw_space_row(&self, frame: &mut Frame, area: Rect) {
+    pub(super) fn draw_space_row(&self, frame: &mut Frame, area: Rect, label: &str) {
         if area.height == 0 {
             return;
         }
@@ -263,7 +263,7 @@ impl App {
         let on = self.compose.field == Field::Space;
         let space = &self.task_space;
         let mut spans = vec![Span::styled(
-            " space  ",
+            label.to_string(),
             if on { theme::accent_bold() } else { theme::muted() },
         )];
 
@@ -292,7 +292,10 @@ impl App {
         };
 
         frame.render_widget(
-            Paragraph::new(Line::styled(self.space_note(usize::from(note.width)), theme::muted())),
+            Paragraph::new(Line::styled(
+                self.space_note(usize::from(note.width), label.len() + 1),
+                theme::muted(),
+            )),
             note,
         );
     }
@@ -305,9 +308,9 @@ impl App {
         (space.picked.is_some() && space.suggested() == space.picked).then_some(owner.as_str())
     }
 
-    /// Under the row in WIDTH columns, from the value column on: what the pick does with the repo
+    /// Under the row in WIDTH columns, from column INDENT on: what the pick does with the repo
     /// (named as on the repo row), then who suggested it; `…` at the cut.
-    fn space_note(&self, width: usize) -> String {
+    fn space_note(&self, width: usize, indent: usize) -> String {
         let space = &self.task_space;
         let folder = self.repository.repo.as_ref().map_or("", |repo| repo.name.as_str());
 
@@ -324,8 +327,9 @@ impl App {
         };
 
         format!(
-            "         {}",
-            crate::ui::thread_card::fit(&note, width.saturating_sub(9))
+            "{:indent$}{}",
+            "",
+            crate::ui::thread_card::fit(&note, width.saturating_sub(indent))
         )
     }
 }

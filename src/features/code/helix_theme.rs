@@ -1,5 +1,5 @@
 //! Helix in codehead's look: a theme made from the palette in use and the changes view's syntax
-//! colors, and the owner's Helix config with that theme. Both lie in the data dir (agents cannot
+//! colors, and the owner's Helix config with that theme and codehead's own keys (`private_keys`). Both lie in the data dir (agents cannot
 //! write there); 0 file of the owner's Helix is touched.
 
 use std::fmt::Write;
@@ -72,19 +72,23 @@ const SYNTAX: [(&str, &str); 48] = [
 /// What a running Helix wears.
 #[derive(Debug, PartialEq)]
 pub(super) struct Worn {
-    pub palette: Palette,
+    /// None: the theme the owner's config names.
+    pub palette: Option<Palette>,
     /// The owner's Helix config, the base of codehead's copy.
     pub owner: PathBuf,
 }
 
 /// EDITOR, Helix dressed in the palette in use over the config OWNER; what it wears. None: another
-/// editor, or OWNER names a theme (or is broken: Helix says why).
+/// editor, or OWNER is broken (Helix says why).
 pub(super) fn dress(mut editor: Editor, owner: PathBuf) -> (Editor, Option<Worn>) {
     if editor.open != Open::Typed {
         return (editor, None);
     }
 
-    let worn = Worn { palette: pal(), owner };
+    let mut worn = Worn {
+        palette: Some(pal()),
+        owner,
+    };
     if !worn.write() {
         return (editor, None);
     }
@@ -100,16 +104,53 @@ impl Worn {
     /// The theme of the palette and the config that names it; false: Helix starts as the owner set it up.
     // shortcut: 1 pair of files for every codehead; with 2 open in other schemes, a `:config-reload` in
     // the 1st one's Helix takes the 2nd one's colors. Upgrade: a dir per process, once it is seen.
-    pub(super) fn write(&self) -> bool {
+    pub(super) fn write(&mut self) -> bool {
         let theme = dir().join("codehead");
-        let Some(config) = read(&self.owner).and_then(|text| config_text(&text, &self.owner, &theme)) else {
+        let Some((config, own)) = read(&self.owner).and_then(|text| config_text(&text, &self.owner, &theme)) else {
             return false;
         };
 
-        crate::engine::write_quick(&dir().join("codehead.toml"), theme_text(&self.palette).as_bytes())
+        if own {
+            self.palette = None;
+        }
+
+        let palette = self.palette.unwrap_or_else(pal);
+
+        crate::engine::write_quick(&dir().join("codehead.toml"), theme_text(&palette).as_bytes())
             .and_then(|()| crate::engine::write_quick(&dir().join("config.toml"), config.as_bytes()))
             .is_ok()
     }
+}
+
+/// Where Helix puts the selected text when codehead asks for it.
+pub(super) fn selection_path() -> PathBuf {
+    dir().join("selection")
+}
+
+/// codehead's config and a copy of it without language servers: Helix for a look at files.
+pub(super) fn live_config() -> Option<(PathBuf, PathBuf)> {
+    let (own, live) = (dir().join("config.toml"), dir().join("live.toml"));
+    let mut config: toml::Table = toml::from_str(&std::fs::read_to_string(&own).ok()?).ok()?;
+    let empty = || toml::Value::Table(toml::Table::new());
+    let editor = config.entry("editor").or_insert_with(empty).as_table_mut()?;
+    let servers = editor.entry("lsp").or_insert_with(empty).as_table_mut()?;
+
+    servers.insert("enable".into(), false.into());
+    crate::engine::write_quick(&live, toml::to_string(&config).ok()?.as_bytes()).ok()?;
+
+    Some((own, live))
+}
+
+/// A key without ctrl or alt runs a command in insert mode (`jk` for esc), as codehead's copy of
+/// the owner's config has it.
+pub(super) fn insert_remaps() -> bool {
+    let config = read(&dir().join("config.toml")).and_then(|text| text.parse::<toml::Table>().ok());
+    let Some(config) = config else { return true };
+
+    config
+        .get("keys")
+        .and_then(|keys| keys.get("insert")?.as_table())
+        .is_some_and(|keys| keys.keys().any(|key| !key.contains("C-") && !key.contains("A-")))
 }
 
 fn dir() -> PathBuf {
@@ -129,20 +170,25 @@ fn read(path: &Path) -> Option<String> {
     }
 }
 
-/// TEXT, the config in OWNER, with the theme THEME (a path without `.toml`); None: it names one, or
-/// is broken.
-fn config_text(text: &str, owner: &Path, theme: &Path) -> Option<String> {
-    let parsed: toml::Table = toml::from_str(text).ok()?;
-    if parsed.contains_key("theme") {
-        return None;
+/// TEXT, the config in OWNER, with codehead's keys and the theme THEME (a path without `.toml`);
+/// true: it names its own, which stays. None: it is broken.
+fn config_text(text: &str, owner: &Path, theme: &Path) -> Option<(String, bool)> {
+    let mut config: toml::Table = toml::from_str(text).ok()?;
+    let own = config.contains_key("theme");
+
+    if !own {
+        config.insert("theme".into(), theme.to_str()?.into());
     }
 
-    let theme = toml::Value::from(theme.to_str()?);
+    super::private_keys::bind(&mut config, selection_path().to_str()?)?;
 
-    Some(format!(
-        "# codehead wrote this from {} and its own color scheme: edit that file, not this one.\ntheme = {theme}\n\n{text}",
-        owner.display()
-    ))
+    let text = format!(
+        "# codehead wrote this from {} and its own color scheme: edit that file, not this one.\n{}",
+        owner.display(),
+        toml::to_string(&config).ok()?
+    );
+
+    Some((text, own))
 }
 
 /// PALETTE as a Helix theme.

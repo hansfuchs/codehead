@@ -1,5 +1,7 @@
 //! A `sh` script stands in for Helix: the real one is 0 part of CI.
 
+use std::time::{Duration, Instant};
+
 use super::*;
 use crate::features::code::{Editor, Open, Session};
 
@@ -27,11 +29,19 @@ fn helix(name: &str, script: &str) -> (Session, std::path::PathBuf) {
     (Session::start(&dir, editor, 20, 4).expect("a pty"), dir)
 }
 
+fn open(session: &Session, file: &'static str, line: u32) -> Result<(), String> {
+    let (tell, told) = std::sync::mpsc::channel();
+
+    session.run(move |keyboard| tell.send(keyboard.open(Path::new(file), line)).unwrap());
+
+    told.recv_timeout(Duration::from_secs(10)).expect("an answer")
+}
+
 #[test]
 fn a_file_is_typed_into_the_prompt_the_old_buffer_closed_first() {
     let (session, dir) = helix("open", FAKE);
 
-    let done = session.keyboard().open(Path::new("/repo/it's.rs"), 7);
+    let done = open(&session, "/repo/it's.rs", 7);
 
     let started = Instant::now();
     let mut typed = String::new();
@@ -59,7 +69,7 @@ fn a_file_is_typed_into_the_prompt_the_old_buffer_closed_first() {
 fn without_a_prompt_nothing_is_typed() {
     let (session, dir) = helix("silent", "stty -icanon -echo; printf '\\033[?1049h'; exec cat >keys");
 
-    let done = session.keyboard().open(Path::new("/repo/a.rs"), 1);
+    let done = open(&session, "/repo/a.rs", 1);
 
     let keys = std::fs::read_to_string(dir.join("keys")).unwrap();
 

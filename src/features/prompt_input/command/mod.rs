@@ -56,7 +56,7 @@ pub(crate) enum Action {
     /// The agents' contexts compacted (the harness's own compaction, else a fresh session with a
     /// summary).
     Compact,
-    /// The files back as before the agents' last turn that changed them (`engine::undo`).
+    /// Takes back the edits of the agents' last turn that changed files (`engine::undo`).
     Undo,
     /// The issue picker of the repo's tracker (task screen).
     Issue,
@@ -111,7 +111,7 @@ const COMMANDS: [(&str, &str, usize); 13] = [
     ("reload", "new harness sessions: MCP servers, settings", 2),
     ("compact", "shrink the agents' contexts, the thread stays", 2),
     ("tokens", "where this thread's tokens go", 2),
-    ("undo", "files back as before the agents' last turn", 2),
+    ("undo", "take back the edits of the agents' last turn", 2),
     ("sandbox", "exit the sandbox: per agent, this thread", 2),
     ("issue", "task from an issue", 3),
 ];

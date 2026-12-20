@@ -183,7 +183,7 @@ fn up_from_the_diffs_top_gives_the_repo_tabs_the_arrow_keys() {
 
     // another view: the focus resets
     key(&mut view, KeyCode::F(1), KeyModifiers::NONE);
-    key(&mut view, KeyCode::F(2), KeyModifiers::NONE);
+    key(&mut view, KeyCode::F(3), KeyModifiers::NONE);
 
     assert!(!view.checkout_state.repo_focus);
 

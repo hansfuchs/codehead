@@ -5,6 +5,17 @@ impl App {
     /// boxes: a git repo), issue, access, agents, notes. First run: prompt, works in,
     /// agents.
     pub(super) fn fields(&self) -> Vec<Field> {
+        if self.code_form.open {
+            let space = self.space_row_shown().then_some(Field::Space);
+            let place = (!self.repository.wheres.is_empty()).then_some(Field::Where);
+
+            return [Field::Prompt, Field::Agents]
+                .into_iter()
+                .chain(space)
+                .chain(place)
+                .collect();
+        }
+
         let simple = self.compose.simple;
         let mut fields = if simple { vec![] } else { vec![Field::Drafts] };
 
@@ -57,7 +68,7 @@ impl App {
         let at = fields.iter().position(|x| *x == self.compose.field).unwrap_or(0) as isize + delta;
 
         if at < 0 {
-            self.tabs_focus = true;
+            self.tabs_focus = !self.code_form.open;
         } else if let Some(&x) = fields.get(at as usize) {
             enter_field(self, delta, x);
         } else if self.compose.simple {
@@ -122,6 +133,11 @@ fn enter_field(app: &mut App, delta: isize, x: Field) {
 }
 
 fn compose_key_input(app: &mut App, key: KeyEvent) {
+    // the place in the code goes like an attachment under the text
+    if key.code == KeyCode::Backspace && app.compose.field == Field::Prompt && app.compose.prompt.is_empty() {
+        app.code_form.place = None;
+    }
+
     let input = if app.compose.field == Field::Title {
         &mut app.compose.title
     } else {

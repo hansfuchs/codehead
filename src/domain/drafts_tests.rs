@@ -14,6 +14,7 @@ fn save_load_remove() {
         checkout: true,
         files: vec![("[Image #1]".into(), "/tmp/i.png".into())],
         carry: vec![(Some("ab12".into()), "/t.jsonl".into(), "old thread".into())],
+        code: Some(("src/main.rs".into(), 3, 5, "fn main() {".into())),
         ..Default::default()
     };
 

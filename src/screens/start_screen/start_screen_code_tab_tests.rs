@@ -51,10 +51,10 @@ fn the_code_tab_starts_its_editor_and_hands_it_the_keys() {
     assert!(typed.contains("typed:hi"), "{typed}");
     assert_eq!(app.tab, Tab::Code);
 
-    // alt+1: the keys to the tabs row, alt+1 again: back to the editor
+    // alt+1: the keys to the new-thread form beside it, alt+1 again: back to the editor
     key(&mut app, KeyCode::Char('1'), KeyModifiers::ALT);
 
-    assert!(app.tabs_focus && !app.editor_keys());
+    assert!(app.form_keys() && !app.editor_keys());
 
     key(&mut app, KeyCode::Char('1'), KeyModifiers::ALT);
 
@@ -95,7 +95,7 @@ fn the_threads_key_opens_and_closes_them_f3_stays_in_the_editor() {
 
     assert!(app.editor_keys() && !app.threads_popup_open());
 
-    // from the tabs row: back to the tabs row
+    // from the form: back to the form
     key(&mut app, KeyCode::F(1), KeyModifiers::NONE);
     key(&mut app, KeyCode::Char('t'), KeyModifiers::ALT);
 
@@ -103,7 +103,7 @@ fn the_threads_key_opens_and_closes_them_f3_stays_in_the_editor() {
 
     key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
 
-    assert!(app.tabs_focus && !app.editor_keys());
+    assert!(app.form_keys() && !app.editor_keys());
 
     // from the threads: alt+1 is the editor
     key(&mut app, KeyCode::Char('t'), KeyModifiers::ALT);
@@ -186,7 +186,7 @@ fn a_toast_leaves_the_way_out_of_the_editor() {
 
         assert!(app.editor_keys(), "{width}");
         assert!(
-            [" EDITOR ", "alt+1 / F1: tabs row", "the threads"]
+            [" EDITOR ", "alt+1 / F1: hand off", "the threads"]
                 .iter()
                 .all(|part| footer.contains(part)),
             "{width}: {footer}"
@@ -196,9 +196,9 @@ fn a_toast_leaves_the_way_out_of_the_editor() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// The quick modal over the editor: its row brings the keys to the tabs row, 0 row starts one.
+/// The quick modal over the editor: its row opens the form beside it, 0 row starts one.
 #[test]
-fn the_quick_modal_over_the_editor_offers_the_tabs_row() {
+fn the_quick_modal_over_the_editor_offers_the_hand_off() {
     let mut app = test_app();
     let dir = crate::infra::fixture::temp_dir("start-quick");
 
@@ -210,12 +210,12 @@ fn the_quick_modal_over_the_editor_offers_the_tabs_row() {
     key(&mut app, KeyCode::Char('m'), KeyModifiers::ALT);
     let menu = drawn(&mut app, 120, 40);
 
-    assert!(menu.contains("tabs row: the keys out of the editor"), "{menu}");
+    assert!(menu.contains("hand off: a new thread beside the editor"), "{menu}");
     assert!(!menu.contains("start it"), "{menu}");
 
     key(&mut app, KeyCode::Char('1'), KeyModifiers::ALT);
 
-    assert!(app.overlays.menu.is_none() && app.tabs_focus && !app.editor_keys());
+    assert!(app.overlays.menu.is_none() && app.form_keys() && !app.editor_keys());
 
     key(&mut app, KeyCode::Char('m'), KeyModifiers::ALT);
     key(&mut app, KeyCode::F(1), KeyModifiers::NONE);

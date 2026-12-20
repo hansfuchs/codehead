@@ -384,7 +384,9 @@ fn record_turn_end(agent: &str, host: &mut Host, pending_resume: &mut Option<Str
     if let Ok(thread) = host.thread() {
         let idle = !host.sessions.values().any(|live| live.busy);
 
-        crate::engine::edits::turn_end(&host.id, &thread.work_dir(), agent, idle);
+        let steps = host.take_steps(agent);
+
+        crate::engine::edits::turn_end(&host.id, &thread.work_dir(), agent, idle, steps);
 
         // codehead runs the checks itself: the agent's word counts for 0
         crate::engine::checks::after_turn(&host.id, &thread.work_dir());
@@ -394,7 +396,26 @@ fn record_turn_end(agent: &str, host: &mut Host, pending_resume: &mut Option<Str
     }
 }
 
-fn handle_control_request(agent: &String, id: String, req: serde_json::Value, host: &mut Host) {
+fn handle_control_request(agent: &str, id: String, req: serde_json::Value, host: &mut Host) {
+    if req["subtype"] == "hook_callback" {
+        host.edit_hook(agent, id, &req);
+        return;
+    }
+
+    let files = crate::engine::checkouts::edited(req["tool_name"].as_str().unwrap_or_default(), &req["input"]);
+    let edits = !files.is_empty() && req["tool_name"] != "Bash";
+
+    // a harness with hooks claimed them already
+    if edits && host.sessions.get(agent).is_some_and(|live| !live.session.hooks()) {
+        host.claim(agent, id, files, super::edit_claims::Waits::Permission(req));
+        return;
+    }
+
+    decide(agent, id, req, host);
+}
+
+/// Request ID of AGENT: the host's own yes, else an ask for the owner.
+pub(super) fn decide(agent: &str, id: String, req: serde_json::Value, host: &mut Host) {
     // ACP agents: the mode decides what runs without the owner, auto-allowed MCP
     // servers run always
     if let Some(live) = host.sessions.get_mut(agent)
@@ -438,7 +459,7 @@ fn handle_control_request(agent: &String, id: String, req: serde_json::Value, ho
                 input,
             },
         );
-        host.asks.insert(id, (agent.clone(), req));
+        host.asks.insert(id, (agent.to_string(), req));
     }
 }
 

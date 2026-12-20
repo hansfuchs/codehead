@@ -269,7 +269,7 @@ fn commands_code(in_editor: bool) -> (Vec<Cmd>, Vec<(&'static str, &'static str)
     if in_editor {
         return (
             vec![
-                Cmd::new("alt+1", "tabs row: the keys out of the editor", Act::TabsRow),
+                Cmd::new("alt+1", "hand off: a new thread beside the editor", Act::HandOff),
                 Cmd::new("menu", "quit codehead", Act::Quit),
             ],
             vec![

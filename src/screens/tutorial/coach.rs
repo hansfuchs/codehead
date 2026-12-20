@@ -88,11 +88,11 @@ impl Coach {
             ),
             (Task::Mention, Some(reviewer)) => (
                 format!("back to the chat. call {reviewer} in with a shortcut: @{reviewer} #review"),
-                "F2 · @ · # · ctrl+enter",
+                "F3 · @ · # · ctrl+enter",
             ),
             (Task::Mention, None) => (
                 format!("back to the chat. ask for more with a shortcut: @{lead} #polish"),
-                "F2 · # · ctrl+enter",
+                "F3 · # · ctrl+enter",
             ),
             (Task::Watch, Some(reviewer)) => (format!("watch {reviewer} and {builder} work it out"), "wait"),
             (Task::Watch, None) => (String::new(), ""),
@@ -108,7 +108,7 @@ impl Coach {
             (Task::Commit, _) => ("write a commit message, commit".into(), "m · type · ctrl+enter"),
             (Task::Sub, _) => (
                 format!("a side check before the PR: >sub @{side} does README.md need a change?"),
-                "F2 · >sub · ctrl+enter",
+                "F3 · >sub · ctrl+enter",
             ),
             (Task::SubDone, _) => ("wait for the sub-thread's result in the chat".into(), "wait"),
             (Task::AskPr, _) => (format!("ask for a pull request: @{lead} open a PR"), "ctrl+enter"),

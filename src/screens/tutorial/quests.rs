@@ -47,7 +47,7 @@ fn quest_changes() -> Quest {
         title: "check and commit",
         tasks: vec![Task::Changes, Task::Ide, Task::Stage, Task::Commit],
         about: &[
-            "5 views per thread: code F1 · chat F2 · changes F3 · merge F4 · files F5.",
+            "5 views per thread: code F1 · changes F2 · chat F3 · merge F4 · files F5.",
             "changes: the diff of the checkout. comment, stage, commit, push.",
             "e: the line under the cursor in your IDE.",
             "threads in 1 checkout share it: commit only your task's files.",

@@ -163,18 +163,18 @@ pub(crate) enum Pane {
     /// The code tab's editor left of the chat (narrow: the editor over the prompt).
     #[default]
     Code,
+    Changes,
     /// The chat alone.
     Chat,
-    Changes,
     /// The pull requests of the thread (merge.rs).
     Merge,
     Files,
 }
 
 impl Pane {
-    const ALL: [Pane; 5] = [Pane::Code, Pane::Chat, Pane::Changes, Pane::Merge, Pane::Files];
+    const ALL: [Pane; 5] = [Pane::Code, Pane::Changes, Pane::Chat, Pane::Merge, Pane::Files];
 
-    /// Its F-key, for a hint: `F3`.
+    /// Its F-key, for a hint: `F2`.
     pub(crate) fn f_key(self) -> &'static str {
         ["F1", "F2", "F3", "F4", "F5"][self as usize]
     }

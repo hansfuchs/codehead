@@ -20,7 +20,9 @@ use serde::{Deserialize, Serialize};
 use super::{now_ms, store, write_atomic};
 
 mod diff_files;
+mod steps;
 use diff_files::{File, files};
+pub(crate) use steps::{Content, Kept, Steps};
 
 /// What an agent gets told (setting `edits`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -69,6 +71,9 @@ pub(crate) struct State {
     /// The last agent turn that changed files (`undo`): kept when the log drops it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     last_turn: Option<Change>,
+    /// The edits in it, 1 by 1.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    steps: Vec<Kept>,
     /// Files the agents' turns changed, from the repo's top dir → the end of the last such turn
     /// (unix ms): the landed check of a thread on main, the split of a ship. None: 0 turn ended
     /// since codehead keeps this record.
@@ -182,8 +187,8 @@ pub(crate) fn turn_start(id: &str, dir: &Path, agent: &str, others_busy: bool) -
 }
 
 /// AGENT's turn ended (`ALL_IDLE`: 0 agents at work now): the density check on its added
-/// lines (mode fix: in its files), its edits go in the log.
-pub(crate) fn turn_end(id: &str, dir: &Path, agent: &str, all_idle: bool) {
+/// lines (mode fix: in its files), its edits (STEPS: 1 by 1) go in the log.
+pub(crate) fn turn_end(id: &str, dir: &Path, agent: &str, all_idle: bool, steps: Steps) {
     let density = crate::infra::config::density();
     if crate::infra::config::edits() == Mode::Off && density == crate::engine::density::Mode::Off {
         return;
@@ -212,6 +217,10 @@ pub(crate) fn turn_end(id: &str, dir: &Path, agent: &str, all_idle: bool) {
         .get(agent)
         .map_or_default(|start| changed_paths(dir, start, &end));
     let ended = now_ms();
+
+    if !changed.is_empty() {
+        state.steps = steps.keep(dir, &changed);
+    }
 
     state
         .paths
@@ -252,11 +261,33 @@ fn changed_paths(dir: &Path, from: &str, to: &str) -> Vec<String> {
         .collect()
 }
 
-/// The last agent turn of thread ID that changed files: (agent, tree before, tree after).
-pub(crate) fn last_agent_change(id: &str) -> Option<(String, String, String)> {
-    let change = load(id).last_turn?;
+/// The last agent turn of a thread that changed files: the trees around it, its edits.
+pub(crate) struct LastTurn {
+    pub agent: String,
+    pub before: String,
+    pub after: String,
+    pub steps: Vec<Kept>,
+}
 
-    Some((change.by?, change.from, change.to))
+pub(crate) fn last_agent_change(id: &str) -> Option<LastTurn> {
+    let state = load(id);
+    let change = state.last_turn?;
+
+    Some(LastTurn {
+        agent: change.by?,
+        before: change.from,
+        after: change.to,
+        steps: state.steps,
+    })
+}
+
+/// The last agent turn of thread ID is undone: never twice.
+pub(crate) fn forget_last_turn(id: &str) {
+    let mut state = load(id);
+
+    state.last_turn = None;
+    state.steps.clear();
+    save(id, &state);
 }
 
 /// The agent whose turn last changed PATH in DIR (the edits log of thread ID). None: the

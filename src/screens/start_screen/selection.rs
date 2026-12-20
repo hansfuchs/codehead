@@ -127,7 +127,7 @@ impl App {
         self.toast(crate::features::code::quit_toast(), false);
     }
 
-    pub(super) fn toast(&mut self, msg: impl Into<String>, err: bool) {
+    pub(crate) fn toast(&mut self, msg: impl Into<String>, err: bool) {
         self.overlays.toast = Some((msg.into(), Instant::now(), err));
     }
 

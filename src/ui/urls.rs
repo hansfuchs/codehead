@@ -1,5 +1,5 @@
 //! ctrl+click on a URL anywhere on screen: the URL under the mouse, read from the last drawn
-//! frame (every view: chat, changes, merge, files, menus). A URL cut over 2+ rows (a wrap at the
+//! frame (every view: changes, chat, merge, files, menus). A URL cut over 2+ rows (a wrap at the
 //! row end) is joined from the rows above and below.
 
 use ratatui::buffer::Buffer;

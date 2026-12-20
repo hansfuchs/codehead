@@ -61,18 +61,18 @@ fn the_agents_filter_keeps_the_matches_and_space_picks_in_order() {
     app.compose.field = Field::Agents;
     typed(&mut app, "cla");
 
-    assert_eq!(app.shown_agents(), [1, 2]);
-    assert_eq!(app.compose.pick_cursor, 1);
+    assert_eq!(app.shown_agents(), [2, 1], "A→Z in the group");
+    assert_eq!(app.compose.pick_cursor, 2);
 
     key(&mut app, KeyCode::Char(' '), KeyModifiers::NONE);
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
     key(&mut app, KeyCode::Char(' '), KeyModifiers::NONE);
 
-    assert_eq!(app.compose.picks, ["lilith", "amon"]);
+    assert_eq!(app.compose.picks, ["amon", "lilith"]);
 
     let rows = drawn(&mut app, 160, 48);
 
-    assert!(rows.contains("lilith  1") && rows.contains("amon  2"), "{rows}");
+    assert!(rows.contains("amon  1") && rows.contains("lilith  2"), "{rows}");
     assert!(!rows.contains("paimon"), "{rows}");
 
     // ↓ past the last match: the next field; esc clears the filter, the form keeps the keys
@@ -94,6 +94,7 @@ fn a_picked_device_goes_into_the_new_thread() {
     app.compose.prompt.set_text("Fix the deploy script");
     app.compose.picks = vec!["lilith".into()];
     app.compose.field = Field::Agents;
+    app.compose.pick_cursor = 2;
     key(&mut app, KeyCode::Up, KeyModifiers::NONE);
 
     assert!(app.compose.field == Field::Devices);
@@ -224,7 +225,7 @@ fn left_and_shift_tab_return_where_tab_or_right_left_the_sidebar() {
     let mut app = wide_app();
 
     app.compose.field = Field::Agents;
-    app.compose.pick_cursor = 0;
+    app.compose.pick_cursor = 2;
     key(&mut app, KeyCode::Up, KeyModifiers::NONE);
     key(&mut app, KeyCode::Right, KeyModifiers::NONE);
 
@@ -240,7 +241,7 @@ fn left_and_shift_tab_return_where_tab_or_right_left_the_sidebar() {
     key(&mut app, KeyCode::BackTab, KeyModifiers::NONE);
 
     assert!(app.compose.field == Field::Agents);
-    assert_eq!(app.compose.pick_cursor, 0, "the agents cursor stays");
+    assert_eq!(app.compose.pick_cursor, 2, "the agents cursor stays");
 }
 
 #[test]
@@ -283,6 +284,33 @@ fn the_flow_menu_of_a_sidebar_agent_opens_right_of_the_sidebar_at_its_card() {
 
     assert_eq!(menu.x, app.compose.sidebar.rect.right(), "{menu:?}");
     assert_eq!(menu.y, card.y, "the menu's top at its card: {menu:?} {card:?}");
+}
+
+#[test]
+fn a_group_heading_shows_the_plan_window_of_its_login() {
+    let mut app = wide_app();
+
+    app.agent_list.plans = vec![crate::engine::limits::Window {
+        harness: "claude".into(),
+        label: "five_hour".into(),
+        pct: 38.0,
+        ..Default::default()
+    }];
+
+    for width in [160, 100] {
+        let out = drawn(&mut app, width, 48);
+
+        assert!(
+            out.lines()
+                .any(|line| line.contains("claude · 2") && line.contains("38% used")),
+            "{out}"
+        );
+        assert!(
+            out.lines()
+                .any(|line| line.contains("codex · 1") && line.contains("0 plan windows")),
+            "{out}"
+        );
+    }
 }
 
 #[test]

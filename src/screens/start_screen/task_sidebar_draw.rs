@@ -6,6 +6,17 @@ const CARD_ROWS: u16 = crate::ui::sprites::HEIGHT as u16 + 1;
 const DEVICE_ROWS: u16 = 6;
 
 impl App {
+    /// The shown agents under their group headings, 1 column of cards.
+    fn sidebar_grid(&self, width: u16) -> crate::ui::cards::Grid {
+        let mut grid = crate::ui::cards::tight_grid(&self.sidebar_groups(), width, CARD_ROWS, width);
+
+        for (_, heading) in &mut grid.heads {
+            heading.insert(0, ' ');
+        }
+
+        grid
+    }
+
     /// The sidebar in its columns on the section bg: the devices, the agents under them.
     pub(super) fn draw_task_sidebar(&mut self, frame: &mut Frame) {
         let area = self.compose.sidebar.rect;
@@ -17,14 +28,11 @@ impl App {
         let shown = self.compose.sidebar.shown_devices();
         let device_rows = (shown.len().max(1) as u16).min(DEVICE_ROWS);
 
-        let [d_title, d_filter, _, d_rows, _, a_title, a_filter, _, cards] = Layout::vertical([
+        let [d_title, d_filter, _, d_rows, _, agents] = Layout::vertical([
             Constraint::Length(1),
             Constraint::Length(1),
             Constraint::Length(1),
             Constraint::Length(device_rows),
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Length(1),
             Constraint::Length(1),
             Constraint::Min(0),
         ])
@@ -36,22 +44,30 @@ impl App {
         draw_title(frame, d_title, &devices_title(on_devices), on_devices);
         draw_filter(frame, d_filter, &self.compose.sidebar.device_filter, on_devices);
         draw_devices(self, frame, d_rows, &shown, on_devices);
-        draw_title(
-            frame,
-            a_title,
-            &agents_title(self.compose.picks.len(), on_agents),
-            on_agents,
-        );
-        draw_filter(frame, a_filter, &self.compose.sidebar.agent_filter, on_agents);
-        draw_agent_cards(self, frame, cards, on_agents);
+        self.draw_agents_section(frame, agents, on_agents);
+        self.compose.sidebar.regions.device_filter = d_filter;
+
+        theme::fill(frame.buffer_mut(), area, theme::section());
+    }
+
+    /// The agents in AREA: their title, the filter, the cards.
+    pub(super) fn draw_agents_section(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
+        let [title, filter, _, cards] = Layout::vertical([
+            Constraint::Length(1),
+            Constraint::Length(1),
+            Constraint::Length(1),
+            Constraint::Min(0),
+        ])
+        .areas(area);
+
+        draw_title(frame, title, &agents_title(self.compose.picks.len(), focused), focused);
+        draw_filter(frame, filter, &self.compose.sidebar.agent_filter, focused);
+        draw_agent_cards(self, frame, cards, focused);
 
         let regions = &mut self.compose.sidebar.regions;
 
-        regions.device_filter = d_filter;
-        regions.agent_filter = a_filter;
+        regions.agent_filter = filter;
         regions.agents_area = cards;
-
-        theme::fill(frame.buffer_mut(), area, theme::section());
     }
 }
 
@@ -147,7 +163,7 @@ fn device_line(device: &crate::domain::devices::Device, picked: bool) -> Line<'s
     Line::from(spans)
 }
 
-/// The shown agents as cards: sprite left, name (+ pick order), harness · model, effort, flow.
+/// The shown agents as cards under their harness: sprite left, name (+ pick order), harness · model, effort, flow.
 /// Picked: the card on a tint of the agent color; the cursor (focused field): the name on the
 /// accent pill. Scroll: the cursor in view.
 fn draw_agent_cards(app: &mut App, frame: &mut Frame, area: Rect, focused: bool) {
@@ -169,38 +185,38 @@ fn draw_agent_cards(app: &mut App, frame: &mut Frame, area: Rect, focused: bool)
         return;
     }
 
-    let in_view = usize::from((area.height + 1) / CARD_ROWS).max(1);
-    let cursor = shown.iter().position(|&i| i == app.compose.pick_cursor).unwrap_or(0);
-    let offset = scroll_to(app.compose.sidebar.agent_offset, cursor, in_view);
+    let grid = app.sidebar_grid(area.width);
+    let cursor = app.compose.pick_cursor;
+    let top = grid
+        .places
+        .iter()
+        .find(|place| place.0 == cursor)
+        .map_or(0, |place| place.2);
+    let offset = crate::ui::cards::scroll(
+        &grid,
+        top,
+        CARD_ROWS,
+        app.compose.sidebar.agent_offset,
+        usize::from(area.height),
+    );
+
+    let plans = Some(app.agent_list.plans.as_slice());
+
+    let cards = crate::ui::cards::draw_grid(frame, area, &grid, CARD_ROWS, offset, plans, |frame, rect, i| {
+        draw_agent_card(app, frame, card_of(rect), i, focused && i == cursor);
+    });
 
     app.compose.sidebar.agent_offset = offset;
-
-    for (slot, &i) in shown.iter().skip(offset).take(in_view).enumerate() {
-        let rect = Rect {
-            x: area.x + 1,
-            y: area.y + slot as u16 * CARD_ROWS,
-            width: area.width.saturating_sub(2),
-            height: CARD_ROWS - 1,
-        };
-        if rect.bottom() > area.bottom() {
-            break;
-        }
-
-        let cur = focused && i == app.compose.pick_cursor;
-
-        draw_agent_card(app, frame, rect, i, cur);
-        app.compose.sidebar.regions.agents.push((rect, i));
-    }
+    app.compose.sidebar.regions.agents = cards.into_iter().map(|(rect, i)| (card_of(rect), i)).collect();
 }
 
-/// The 1st card in view: the offset moved the least to keep the cursor's card in view.
-fn scroll_to(offset: usize, cursor: usize, in_view: usize) -> usize {
-    if cursor < offset {
-        cursor
-    } else if cursor >= offset + in_view {
-        cursor + 1 - in_view
-    } else {
-        offset
+/// The card in its cell RECT of the grid: 1 column each side, 0 empty row under it.
+fn card_of(rect: Rect) -> Rect {
+    Rect {
+        x: rect.x + 1,
+        width: rect.width.saturating_sub(2),
+        height: rect.height - 1,
+        ..rect
     }
 }
 

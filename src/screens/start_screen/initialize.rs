@@ -14,6 +14,8 @@ impl App {
             sub_area: Rect::default(),
             merge_area: Rect::default(),
             code_tab: super::code_tab::CodeTab::new(&cfg.cwd),
+            code_form: super::code_form::CodeForm::default(),
+            unsaved: super::code_unsaved::Unsaved::default(),
             tab: if cfg.copy_mode { Tab::Notes } else { Tab::New },
             settings: None,
             tabs_focus: false,

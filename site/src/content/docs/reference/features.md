@@ -12,7 +12,7 @@ focus, each with its letter.
 | --- | --- |
 | a path (`src/`, `~/x/`) | a dropdown of that folder's entries; names with spaces get quoted |
 | `@` | agents to add to the thread |
-| `>` | commands: `>sub <task>` starts a sub-thread, `> flow` picks a flow, `> undo` puts the files back as before the agents' last turn |
+| `>` | commands: `>sub <task>` starts a sub-thread, `> flow` picks a flow, `> undo` takes back the edits of the agents' last turn, yours stay |
 | `#` | your [shortcuts](/docs/dx/shortcuts/): saved prompt text |
 | `!` | shell mode: `enter` runs the command, the thread shows its output |
 | `ctrl+v` | paste a clipboard image |
@@ -29,7 +29,7 @@ focus, each with its letter.
 | `ctrl+.` → `o` / `t` / `c` | open or close all tool runs, all thoughts, the tokens box |
 | `ctrl+f` | search the chat: messages, notes, shell, tool calls |
 | `ctrl+n` | notifications: questions, blocked agents, failed checks, usage limits |
-| `F1`-`F5` | code, chat, changes, merge, files view |
+| `F1`-`F5` | code, changes, chat, merge, files view |
 
 ## Changes view
 

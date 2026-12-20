@@ -229,7 +229,7 @@ fn panel_shows_the_current_quest_page_only() {
         text.iter()
             .any(|line| line.starts_with("  › back to the chat. call NOVA in"))
     );
-    assert!(text.iter().any(|line| line.contains(" F2 · @ · # · ctrl+enter ")));
+    assert!(text.iter().any(|line| line.contains(" F3 · @ · # · ctrl+enter ")));
     assert!(
         text.iter()
             .any(|line| line.contains("codehead.sh/docs/concepts/messaging/"))

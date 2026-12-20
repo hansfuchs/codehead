@@ -146,6 +146,7 @@ class Claude:
         self.cancel = threading.Event()
         self.cost = 0.0
         self.ctx = ME.get("ctx", 18000)
+        self.hooks = False
 
         threading.Thread(target=self.read, daemon=True).start()
 
@@ -169,6 +170,8 @@ class Claude:
                 with self.resp_cv:
                     self.responses[r["request_id"]] = r.get("response", {})
                     self.resp_cv.notify_all()
+            elif t == "control_request" and v["request"].get("subtype") == "initialize":
+                self.hooks = "hooks" in v["request"]
             elif t == "control_request" and v["request"].get("subtype") == "interrupt":
                 self.cancel.set()
 
@@ -197,6 +200,19 @@ class Claude:
         emit({"type": "assistant", "parent_tool_use_id": None, "session_id": self.session,
               "message": {"id": "msg_" + uuid.uuid4().hex[:20], "role": "assistant", "model": self.model, "content": content,
                           "usage": {"input_tokens": 4, "cache_read_input_tokens": self.ctx - 900, "cache_creation_input_tokens": 896, "output_tokens": 120}}})
+
+    def may_edit(self, name, inp):
+        """Claude Code's hook before an edit: codehead locks the file in the owner's editor."""
+
+        if not self.hooks:
+            return True
+
+        rid = str(uuid.uuid4())
+
+        emit({"type": "control_request", "request_id": rid,
+              "request": {"subtype": "hook_callback", "callback_id": "pre", "input": {"tool_name": name, "tool_input": inp}}})
+
+        return "hookSpecificOutput" not in self.wait_response(rid)
 
     def tool(self, name, inp, output, ok=True, ms=800, ask=False):
         tid = "toolu_" + uuid.uuid4().hex[:22]
@@ -280,8 +296,15 @@ class Claude:
 
             self.assistant([{"type": "text", "text": s["say"]}], grow=len(s["say"]) // 3)
         elif "tool" in s:
-            apply(s)
             output = (lambda _inp: host_call(s["host"])) if "host" in s else s.get("output", "")
+
+            if s.get("apply"):
+                def output(inp):
+                    if not self.may_edit(s["tool"], inp):
+                        return "the owner has the file", False
+
+                    apply(s)
+                    return s.get("output", "")
 
             self.tool(s["tool"], s.get("input", {}), output, s.get("ok", True), s.get("ms", 800), s.get("ask", False))
         elif "question" in s:

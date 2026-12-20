@@ -3,7 +3,7 @@ title: Review
 description: The changes view, the comments, the reviewer, the checks codehead runs, the ship steps.
 ---
 
-The changes view (`F3`, `alt+3`) shows the diff sorted by risk, comments on the exact line and
+The changes view (`F2`, `alt+2`) shows the diff sorted by risk, comments on the exact line and
 the files you marked read. From 160 columns it
 sits left of the chat, so you read while the agents work.
 
@@ -128,9 +128,11 @@ into the ledger and the PR body (`Shipped with an override by owner: …`).
 
 ## Undo a turn
 
-`> undo` puts the files of the checkout back as they were before the agents' last turn that
-changed them. It works only while the files are still as that turn left them. The turn's state
-stays in `refs/codehead/undo/<thread>`, and the agent learns of the change at its next turn.
+`> undo` takes back what the agents' last turn changed, edit by edit. Lines you saved in the same
+files meanwhile, or since, stay. Where your change sits on the agent's own lines, codehead leaves
+the file as it is and names it. The same goes for a file a command wrote while you typed in the
+code tab: it can be yours. The files as they were before the undo stay in
+`refs/codehead/undo/<thread>`, and the agent learns of the change at its next turn.
 
 ## Ship
 

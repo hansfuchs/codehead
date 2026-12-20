@@ -14,8 +14,6 @@ pub(super) struct CodeTab {
     pending: Option<code::Editor>,
     /// Its editor waits for the owner's yes to the repo's config: the tab shows the question.
     pub(super) blocked: Option<Box<code::Blocked>>,
-    /// When the last turn with edits ended (unix ms).
-    pub(super) edits_ended: u64,
     /// The tab starts its editor once it shows: off after that try, so an editor the owner quit
     /// stays quit (alt+1 starts it again).
     auto: bool,
@@ -33,7 +31,6 @@ impl CodeTab {
             dir: super::workspot::top(cwd),
             pending: None,
             blocked: None,
-            edits_ended: 0,
             auto: true,
             resolve: code::configured,
             shape: None,
@@ -347,31 +344,7 @@ impl View {
             self.toast(format!("code tab: {error}"));
         }
 
-        let hinted = self.hint_reload();
-
-        !ended.is_empty() || failure.is_some() || hinted
-    }
-
-    /// The keys are in a Helix that shows files as they were before an agent's last turn with
-    /// edits (it never reloads on its own): said once per such turn. True: a toast.
-    fn hint_reload(&mut self) -> bool {
-        let ended = self.panes.code.edits_ended;
-        if ended == 0 || !self.editor_keys() {
-            return false;
-        }
-
-        let stale = code::with(&self.panes.code.dir, |session| {
-            let stale = session.editor.open == code::Open::Typed && ended > session.synced;
-
-            session.synced = session.synced.max(ended);
-            stale
-        });
-
-        if stale == Some(true) {
-            self.toast("agents changed files · :reload-all shows them, drops unsaved edits");
-        }
-
-        stale == Some(true)
+        !ended.is_empty() || failure.is_some()
     }
 
     /// FILE at LINE of the checkout into the code tab's editor; false: 0 editor runs there (the

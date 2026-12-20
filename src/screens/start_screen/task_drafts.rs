@@ -1,3 +1,5 @@
+use crate::features::code::Place;
+
 use super::{App, Draft, Field, Paster, PathBuf, Where, claude, drafts};
 
 impl App {
@@ -48,6 +50,11 @@ impl App {
             kept: self.draft_selection.draft_kept,
             author: self.draft_selection.draft_author.clone(),
             access: self.task_access.own.clone(),
+            code: self
+                .code_form
+                .place
+                .clone()
+                .map(|place| (place.file, place.first, place.last, place.text)),
         }
     }
 
@@ -111,6 +118,7 @@ impl App {
         self.compose.attachments = None;
         self.compose.carry.clear();
         self.compose.target = None;
+        self.code_form.place = None;
         self.repository.checkout = true;
         self.repository.stash = false;
         self.issues.menu = None;
@@ -199,6 +207,17 @@ impl App {
             .filter(|note| self.note_list.notes.files.contains(note))
             .cloned()
             .collect();
+        self.load_choices(&draft);
+        self.load_attached(&draft);
+        self.compose.target = None;
+        self.compose.field = Field::Prompt;
+        self.draft_selection.draft_saved = self.draft().content();
+        self.draft_selection.drafts = drafts::load(&self.cfg.drafts, &self.draft_selection.draft_id);
+        self.toast(format!("draft loaded: {}", draft.name()), false);
+    }
+
+    /// DRAFT's agents, checkout, access.
+    fn load_choices(&mut self, draft: &drafts::Draft) {
         let picks: Vec<String> = draft
             .picks
             .iter()
@@ -222,7 +241,16 @@ impl App {
         self.repository.checkout = draft.checkout;
         self.repository.stash = draft.stash;
         self.task_access.own = draft.access.clone();
-        self.compose.target = None;
+    }
+
+    /// DRAFT's lines of the editor, files, sessions.
+    fn load_attached(&mut self, draft: &drafts::Draft) {
+        self.code_form.place = draft.code.clone().map(|(file, first, last, text)| Place {
+            file,
+            first,
+            last,
+            text,
+        });
         self.compose.files = draft
             .files
             .iter()
@@ -242,9 +270,5 @@ impl App {
                 None => claude::from_transcript(std::path::Path::new(path)),
             })
             .collect();
-        self.compose.field = Field::Prompt;
-        self.draft_selection.draft_saved = self.draft().content();
-        self.draft_selection.drafts = drafts::load(&self.cfg.drafts, &self.draft_selection.draft_id);
-        self.toast(format!("draft loaded: {}", draft.name()), false);
     }
 }

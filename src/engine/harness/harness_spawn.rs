@@ -559,9 +559,13 @@ pub(crate) fn spawn_claude(spec: &Spec, tx: Sender<(String, Out)>) -> Result<Ses
         }
     });
 
+    let mut stream = ClaudeStream(stdin);
+
+    stream.ask_for_hooks()?;
+
     Ok(Session {
         child,
-        driver: Box::new(ClaudeStream(stdin)),
+        driver: Box::new(stream),
     })
 }
 

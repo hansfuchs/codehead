@@ -1,34 +1,35 @@
 ---
-/** The code tab: 1 wide clip (scripts/demo/recordings/code.md → public/demo/code.mp4) and its
+/** The code tab: 1 wide clip (scripts/demo/recordings/handoff-code.md → public/demo/handoff-code.mp4) and its
  * chapters below. The playing chapter is marked, a bar follows it; a click jumps there. It plays
  * while in view. With reduced motion: the poster and the video's controls, 0 autoplay. */
 import '../styles/code-tab.css';
 
 /** `at`: s into the clip */
 const chapters = [
-  { at: 0, name: 'Open the diff', body: 'Read what the agent wrote. Click the line you want to change.' },
-  { at: 3.05, name: 'Edit in your editor', body: '<kbd>e</kbd> opens Helix or Neovim at that line, with your own config.' },
-  { at: 8.2, name: 'The agent knows', body: 'It gets your files and lines before its next turn.' },
+  { at: 0, name: 'Write', body: 'Helix or Neovim with your own config, on your checkout.' },
+  { at: 10, name: 'Hand off the rest', body: 'Select the part you don’t want to write. <kbd>alt</kbd> <kbd>1</kbd> takes it along.' },
+  { at: 14.1, name: 'Keep going', body: 'The agent works on its files, you on yours.' },
+  { at: 21.2, name: 'Watch it live', body: '<kbd>alt</kbd> <kbd>w</kbd> shows each edit as it happens. <kbd>esc</kbd> stops the agent.' },
 ];
 ---
 
 <code-tab class="code-tab">
   <header class="sec-head">
     <p class="status"><i aria-hidden="true">●</i> code</p>
-    <h2 id="code">Edit the line yourself, <em class="serif">next to the agents</em></h2>
-    <p class="sub">Press <kbd>e</kbd> on a line of the diff: Helix or Neovim opens it there, inside the thread. Before its next turn, the agent hears which lines you changed.</p>
+    <h2 id="code">Write the code you care about. <em class="serif">Hand off the rest.</em></h2>
+    <p class="sub">Your editor, your keys, your files. Select what you don’t want to write, say what you want, and keep going.</p>
   </header>
   <div class="code-body">
     <div class="stage" style="--cloud:url(/stages/nebula-11.webp)">
       <video
-        src="/demo/code.mp4"
-        poster="/demo/code.png"
+        src="/demo/handoff-code.mp4"
+        poster="/demo/handoff-code.png"
         width="1920"
         height="1080"
         muted
         playsinline
         preload="metadata"
-        aria-label="A click on a line of the diff, e opens it in Helix in the code tab. The owner changes 30 minutes to 15, saves and writes to EVA. EVA saw the edit and moves the test."></video>
+        aria-label="The owner writes code in Helix, selects a function and hands it to EVA in the form beside the editor. They go on in their own file while EVA works, then watch its edits appear line by line and open the finished file."></video>
     </div>
     <ol class="chapters">
       {
@@ -46,7 +47,7 @@ const chapters = [
   </div>
   <div class="code-foot">
     <p class="hints kbds">
-      <span><kbd>e</kbd> open the line</span><span><kbd>alt</kbd><kbd>1</kbd> editor / prompt</span><span><a href="/docs/dx/code-tab/">how the code tab works →</a></span>
+      <span><kbd>alt</kbd><kbd>1</kbd> hand off</span><span><kbd>alt</kbd><kbd>w</kbd> watch</span><span><a href="/docs/dx/code-tab/">how the code tab works →</a></span>
     </p>
     <button class="demo-toggle" type="button">pause</button>
   </div>

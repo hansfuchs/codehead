@@ -56,6 +56,8 @@ impl AgentListState {
         AgentListState {
             effort: agents::effort_name(),
             agent_reads: Reads::default(),
+            plans: Vec::new(),
+            plan_reads: Reads::default(),
             agents,
             usage: background::snapshot("usage"),
             acursor: 0,

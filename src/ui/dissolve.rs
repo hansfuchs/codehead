@@ -26,7 +26,8 @@ pub(crate) fn active() -> bool {
     crate::engine::now_ms() < UNTIL.load(Ordering::Relaxed)
 }
 
-fn keep_alive() {
+/// A dissolve shows in this frame: the next one in `FRAME`.
+pub(crate) fn keep_alive() {
     UNTIL.fetch_max(
         crate::engine::now_ms() + TIME.as_millis() as u64 + 40,
         Ordering::Relaxed,
@@ -51,7 +52,7 @@ impl Dissolve {
 }
 
 /// The cells of AREA of BUF, at 0, 0.
-fn grab(buf: &Buffer, area: Rect) -> Buffer {
+pub(crate) fn grab(buf: &Buffer, area: Rect) -> Buffer {
     let mut out = Buffer::empty(Rect::new(0, 0, area.width, area.height));
 
     for y in 0..area.height {

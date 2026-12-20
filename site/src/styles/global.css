@@ -974,7 +974,8 @@ em.serif {
   margin: 0 0 40px;
   border: 1px solid var(--line);
 }
-.prose .shot img {
+.prose .shot img,
+.prose .shot video {
   display: block;
   width: 100%;
   height: auto;

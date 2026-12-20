@@ -14,7 +14,7 @@ and `gh` logged in for the pull request.
    issue's comments and images.
 2. Add 1 line of scope at the end of the prompt. Pick **+ new branch + worktree** on the **branch**
    row, then `ctrl+enter`. The issue moves to *In Progress*.
-3. Read the diff in the changes view (`F3`) while the agent works. codehead runs your checks after each
+3. Read the diff in the changes view (`F2`) while the agent works. codehead runs your checks after each
    turn that changed files.
 4. `←` to the panel, `ctrl+.` → **ship** → push and open the pull request. The issue moves to
    *In Review*.

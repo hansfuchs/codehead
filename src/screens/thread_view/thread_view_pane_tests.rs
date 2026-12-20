@@ -84,7 +84,7 @@ fn view_bar_shows_both_views_and_alt_digits_switch() {
     let text = screen(&mut view);
 
     assert!(
-        text.contains(" code   chat   changes") && text.contains("files  thread p"),
+        text.contains(" code   changes   chat") && text.contains("files  thread p"),
         "{text}"
     );
     assert!(
@@ -96,7 +96,7 @@ fn view_bar_shows_both_views_and_alt_digits_switch() {
     // the view bar on row 0
     assert!(text.lines().next().unwrap().contains(" code "), "{text}");
 
-    press(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
+    press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
 
     assert_eq!(view.panes.pane, Pane::Changes);
 
@@ -118,7 +118,7 @@ fn view_bar_shows_both_views_and_alt_digits_switch() {
 fn the_context_menu_opens_beside_the_thing_in_focus() {
     let mut view = view();
 
-    press(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
+    press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
     screen(&mut view);
 
     // the panel: right of it, its ship steps under "ship" (shift+tab: left of the review)
@@ -192,7 +192,7 @@ fn the_context_menu_opens_beside_the_thing_in_focus() {
 fn tab_moves_between_the_view_and_the_prompt_ctrl_i_is_quick() {
     let mut view = view();
 
-    press(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
+    press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
 
     // the ring: panel → review → prompt (left to right, then down); shift+tab: back
     press(&mut view, KeyCode::Tab, KeyModifiers::NONE);
@@ -231,7 +231,7 @@ fn tab_moves_between_the_view_and_the_prompt_ctrl_i_is_quick() {
     assert!(view.menu.is_none(), "alt+m again: closed");
 
     // the changes view with the keys: alt+m opens the quick modal there too
-    press(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
+    press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
     press(&mut view, KeyCode::Char('m'), KeyModifiers::ALT);
 
     assert!(view.menu.is_some());
@@ -241,7 +241,7 @@ fn tab_moves_between_the_view_and_the_prompt_ctrl_i_is_quick() {
 fn changes_view_keeps_letters_from_the_prompt_until_tab() {
     let mut view = view();
 
-    press(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
+    press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
     press(&mut view, KeyCode::Char('j'), KeyModifiers::NONE);
 
     assert_eq!(view.prompt.input.text(), "", "j: a view key");
@@ -266,7 +266,7 @@ fn changes_view_selects_lines_comments_on_them_and_filters_with_i_and_esc() {
     let id = "panetest-comment";
     let mut view = view_of(id);
 
-    press(&mut view, KeyCode::Char('3'), KeyModifiers::ALT);
+    press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
     view.panes.changes.set_files(crate::features::changes::parse(
         "diff --git a/src/a.rs b/src/a.rs\n--- a/src/a.rs\n+++ b/src/a.rs\n@@ -1,3 +1,3 @@\n x\n-a\n+b\n y\n",
     ));

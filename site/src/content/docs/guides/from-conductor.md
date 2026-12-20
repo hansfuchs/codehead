@@ -24,7 +24,7 @@ scripts from Conductor's settings you copy once. Chats stay in Conductor. Both c
 | run script | no equal; `portless run <command>` in the chat |
 | `.worktreeinclude` | the same file, 1 literal path per line: 0 patterns, see step 2 |
 | `CONDUCTOR_PORT` to `+9` | the same 10 ports, also as `CODEHEAD_PORT` |
-| diff view, comments | the [changes view](/docs/dx/review/) (`F3`) |
+| diff view, comments | the [changes view](/docs/dx/review/) (`F2`) |
 | checks of a pull request | the [merge view](/docs/dx/merge/) (`F4`); your local checks in the ledger |
 | archive a workspace | `a` on the thread's row |
 | Linear, GitHub issues | [issue trackers](/docs/guides/issue-trackers/), with `>issue` |

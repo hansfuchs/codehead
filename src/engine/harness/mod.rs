@@ -183,6 +183,14 @@ pub(crate) trait Driver {
     fn host_allows(&self) -> bool {
         false
     }
+    /// It asks the host before and after each edit (`hook_callback`), whatever its mode.
+    fn hooks(&self) -> bool {
+        false
+    }
+    /// OUTPUT for hook request ID.
+    fn answer_hook(&mut self, _id: &str, _output: &Value) -> Result<(), String> {
+        Err("0 hooks".into())
+    }
     /// Ask the harness to compact its context, FOCUS: what the summary keeps. False: the
     /// harness has 0 compaction of its own (the host restarts the session with a summary).
     fn compact(&mut self, _focus: &str) -> Result<bool, String> {
@@ -194,6 +202,18 @@ pub(crate) trait Driver {
 struct ClaudeStream(ChildStdin);
 
 impl ClaudeStream {
+    /// Claude Code asks before and after each edit, in every permission mode. HOOK (s): longer
+    /// than the host ever waits for the owner's file.
+    fn ask_for_hooks(&mut self) -> Result<(), String> {
+        const HOOK: u64 = 3600;
+        let edits = "Edit|Write|MultiEdit|NotebookEdit";
+
+        self.write(&json!({"type": "control_request", "request_id": super::new_id(), "request": {"subtype": "initialize", "hooks": {
+            "PreToolUse": [{"matcher": edits, "hookCallbackIds": ["pre"], "timeout": HOOK}],
+            "PostToolUse": [{"matcher": edits, "hookCallbackIds": ["post"]}],
+        }}}))
+    }
+
     fn write(&mut self, value: &Value) -> Result<(), String> {
         let mut line = value.to_string();
 
@@ -222,6 +242,14 @@ impl Driver for ClaudeStream {
         self.write(
             &json!({"type": "control_request", "request_id": super::new_id(), "request": {"subtype": "interrupt"}}),
         )
+    }
+
+    fn hooks(&self) -> bool {
+        true
+    }
+
+    fn answer_hook(&mut self, id: &str, output: &Value) -> Result<(), String> {
+        self.write(&json!({"type": "control_response", "response": {"subtype": "success", "request_id": id, "response": output}}))
     }
 
     // `/compact` runs headless too: `compact_boundary` (tokens before, after), then a result
@@ -266,6 +294,14 @@ impl Session {
     /// The host answers this session's permission requests per the agent's mode (ACP).
     pub(crate) fn host_allows(&self) -> bool {
         self.driver.host_allows()
+    }
+
+    pub(crate) fn hooks(&self) -> bool {
+        self.driver.hooks()
+    }
+
+    pub(crate) fn answer_hook(&mut self, id: &str, output: &Value) -> Result<(), String> {
+        self.driver.answer_hook(id, output)
     }
 
     pub(crate) fn prompt(&mut self, text: &str) -> Result<(), String> {

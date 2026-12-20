@@ -101,7 +101,19 @@ async fn main() -> anyhow::Result<()> {
 }
 """,
     "src/config.rs": "pub struct Config { pub database_url: String, pub webhook: crate::webhook::Settings }\n",
-    "src/idempotency.rs": "//! Idempotency keys: 24 h, per merchant.\n",
+    "src/idempotency.rs": """//! Idempotency keys: 24 h, per merchant.
+
+pub struct Request {
+    pub id: u64,
+    pub body: String,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Reply {
+    Same(u64),
+    Conflict,
+}
+""",
     "src/api/mod.rs": "pub mod intents;\npub mod refunds;\n",
     "src/api/intents.rs": "//! POST /v1/payment_intents\n",
     "src/api/refunds.rs": "//! POST /v1/refunds\n",

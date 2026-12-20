@@ -19,6 +19,7 @@ pub(crate) mod checks;
 pub(crate) mod client;
 pub(crate) mod codex;
 pub(crate) mod density;
+pub(crate) mod editor_link;
 pub(crate) mod edits;
 pub(crate) mod endpoints;
 pub(crate) mod flows;
@@ -254,6 +255,9 @@ fn sweep_host_temp(dir: &Path) {
     let day = std::time::Duration::from_hours(24);
 
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        // a window lives for days; a dead one's socket goes with the 1st look at it
+        let window = entry.file_name().to_string_lossy().starts_with(editor_link::PREFIX);
+
         let old = entry
             .metadata()
             .and_then(|meta| meta.modified())
@@ -261,7 +265,7 @@ fn sweep_host_temp(dir: &Path) {
             .and_then(|at| at.elapsed().ok())
             .is_some_and(|age| age > day);
 
-        if old {
+        if old && !window {
             let _ = std::fs::remove_file(entry.path());
         }
     }

@@ -20,6 +20,11 @@ impl App {
             return done;
         }
 
+        // a start that waits for the unsaved edits: enter, esc
+        if self.unsaved_key(key) {
+            return;
+        }
+
         // the new space form of the task (`+ new space`): every key
         if self.space_form_key(key) {
             return;
@@ -32,6 +37,11 @@ impl App {
 
         // @ and > dropdowns of the prompt: their keys first (esc closes them, 0 double esc)
         if key_prompt_controls(self, key) {
+            return;
+        }
+
+        // the form beside the editor (esc: back to the editor)
+        if self.code_form_key(key) {
             return;
         }
 

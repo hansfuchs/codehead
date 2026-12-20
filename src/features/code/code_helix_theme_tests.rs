@@ -53,13 +53,20 @@ fn code_has_the_colors_of_the_changes_view() {
 fn the_owners_settings_stay_and_their_theme_wins() {
     let owner = Path::new("/owner/config.toml");
     let theme = Path::new("/data/codehead");
-    let merged = config_text("[editor]\nmouse = false\n", owner, theme).expect("a config");
+    let config = "[editor]\nmouse = false\n[keys.normal]\nK = \"page_up\"\n";
+    let (merged, own) = config_text(config, owner, theme).expect("a config");
     let merged: toml::Table = toml::from_str(&merged).expect("valid TOML");
 
     assert_eq!(merged["theme"].as_str(), Some("/data/codehead"));
     assert_eq!(merged["editor"]["mouse"].as_bool(), Some(false));
+    assert_eq!(merged["keys"]["normal"]["K"].as_str(), Some("page_up"));
+    assert_eq!(merged["keys"]["insert"]["C-A-S-F8"].as_str(), Some(":write-all"));
+    assert!(!own);
+
+    let (nord, own) = config_text("theme = \"nord\"\n", owner, theme).expect("a config");
+
+    assert!(own && nord.contains("theme = \"nord\"") && nord.contains("C-A-S-F8"));
     assert!(config_text("", owner, theme).is_some());
-    assert_eq!(config_text("theme = \"nord\"\n", owner, theme), None);
     assert_eq!(config_text("[editor\n", owner, theme), None);
 }
 
@@ -73,7 +80,7 @@ fn only_helix_is_dressed() {
 }
 
 /// SESSION's row 0 has GROUND as bg within 10 s.
-fn turns(session: &Session, ground: Color) -> bool {
+fn turns(session: &mut Session, ground: Color) -> bool {
     let area = Rect::new(0, 0, 40, 6);
     let started = Instant::now();
 
@@ -94,6 +101,7 @@ fn turns(session: &Session, ground: Color) -> bool {
 
 #[test]
 fn a_running_helix_wears_the_palette_and_follows_it() {
+    let _alone = crate::features::code::helix_alone();
     let dir = crate::infra::fixture::temp_dir("helix-theme");
     let file = dir.join("a.rs");
 
@@ -107,24 +115,24 @@ fn a_running_helix_wears_the_palette_and_follows_it() {
     // the test's own empty config, never the developer's
     let owner = dir.join("owner.toml");
     let (mut editor, worn) = dress(editor, owner.clone());
-    let old = Worn {
-        palette: preset("lavender"),
+    let mut old = Worn {
+        palette: Some(preset("lavender")),
         owner,
     };
-    let ground = old.palette.surface0;
+    let ground = preset("lavender").surface0;
     let env = ["env".to_string(), format!("XDG_CACHE_HOME={}", dir.display())];
 
     editor.argv.splice(0..0, env);
 
-    assert!(worn.is_some_and(|worn| worn.palette == pal()) && old.write());
+    assert!(worn.is_some_and(|worn| worn.palette == Some(pal())) && old.write());
 
     let mut session = Session::start(&dir, editor, 40, 6).expect("a pty");
 
     session.worn = Some(old);
-    let wore_old = turns(&session, ground);
+    let wore_old = turns(&mut session, ground);
 
     session.recolor();
-    let wears_new = turns(&session, pal().surface0);
+    let wears_new = turns(&mut session, pal().surface0);
 
     session.stop(true);
 

@@ -147,6 +147,7 @@ fn new_thread(outcome: Outcome, application: &mut Application) -> Option<ReturnT
     // blank frame between the form and the view only flashes
     show_start_status(&picked, &plan, application);
 
+    let stays = application.app.hands_off();
     let start = crate::screens::start_screen::start::Start {
         repo: &repo,
         target: &target,
@@ -159,51 +160,66 @@ fn new_thread(outcome: Outcome, application: &mut Application) -> Option<ReturnT
         space: space.as_deref(),
     };
 
-    let (thread, note) = launch_or_quit(&start, &plan, application);
+    let launched = crate::screens::start_screen::start::launch(&start, &plan, engine::client::start);
+
+    // the form beside the editor: the owner keeps the editor, its unsaved edits, the draft
+    let (thread, note) = match launched {
+        Ok(launched) => launched,
+        Err(error) if stays => {
+            application.app.toast(error, true);
+            return Some(ReturnTarget::Current);
+        }
+        Err(error) => leave_failed(&error, application),
+    };
 
     if let Some(pick) = issue {
         crate::domain::issues::start(&pick, &thread);
     }
 
-    let title = thread.title.clone();
+    Some(after_start(&thread, &picked, note, stays, application))
+}
 
+/// THREAD started: its view, or the editor the form stands beside (STAYS).
+fn after_start(
+    thread: &crate::engine::store::Thread,
+    picked: &[String],
+    note: Option<String>,
+    stays: bool,
+    application: &mut Application,
+) -> ReturnTarget {
     // the thread has the message (or its draft): the form starts empty again
     application.app.clear_task();
 
-    Some(open_view(
+    if stays {
+        application.app.handed_off(picked, note);
+        return ReturnTarget::Current;
+    }
+
+    let title = thread.title.clone();
+
+    open_view(
         &mut application.session,
         &thread.id,
         &thread.work_dir(),
         &title,
         &application.cwd,
         note,
-    ))
+    )
+}
+
+fn leave_failed(error: &str, application: &mut Application) -> ! {
+    application.session.tty.leave(&mut application.session.out);
+    fail(error, 1)
 }
 
 /// A home repo not on disk yet: cloned before the start (failed: codehead ends with git's error).
-/// START along PLAN; a failed start: the terminal back, the error, exit 1.
-fn launch_or_quit(
-    start: &crate::screens::start_screen::start::Start,
-    plan: &crate::screens::start_screen::start::Plan,
-    application: &mut Application,
-) -> (crate::engine::store::Thread, Option<String>) {
-    match crate::screens::start_screen::start::launch(start, plan, engine::client::start) {
-        Ok(launched) => launched,
-        Err(error) => {
-            application.session.tty.leave(&mut application.session.out);
-            fail(&error, 1)
-        }
-    }
-}
-
 fn clone_home_repo(url: &str, path: &std::path::Path, application: &mut Application) {
     let _ = application.session.term.draw(|frame| {
         crate::screens::start_screen::draw_status(frame, &format!("cloning {url}…"), 0);
     });
 
     if let Err(error) = crate::infra::home::clone(url, path) {
-        application.session.tty.leave(&mut application.session.out);
-        fail(&error, 1)
+        leave_failed(&error, application);
     }
 }
 

@@ -14,7 +14,7 @@ description: A bug report in; a failing test, a fix and a green ledger row out.
 3. Start with `ctrl+enter`. The agent writes a test that fails because of the bug, finds the root cause
    and fixes it there.
 4. Wait for the ledger. codehead runs your tests itself and takes the result from their exit code.
-5. Open the changes view (`F3`) and read the test first: does it describe your bug?
+5. Open the changes view (`F2`) and read the test first: does it describe your bug?
 
 ## The prompt
 

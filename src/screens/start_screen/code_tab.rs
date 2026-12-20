@@ -52,11 +52,12 @@ impl App {
         !self.compose.simple && (self.code_tab.resolve)(&self.code_tab.dir, None).is_some()
     }
 
-    /// The code tab's editor has the keys: its tab, 0 overlay, 0 tabs row, 0 threads popup.
+    /// The code tab's editor has the keys: its tab, 0 overlay, 0 tabs row, 0 form beside it, 0 threads popup.
     pub(super) fn editor_keys(&self) -> bool {
         self.compose.screen == super::Screen::Pick
             && self.tab == Tab::Code
             && !self.tabs_focus
+            && !self.code_form.open
             && !self.threads_popup_open()
             && self.overlays.modal.is_none()
             && self.overlays.menu.is_none()
@@ -66,15 +67,14 @@ impl App {
     }
 
     /// A key for the editor: every key but codehead's (`host_key`);
-    /// alt+1 / F1 hands the keys to the tabs row (a thread's alt+1 swap), alt+1 there back to the
-    /// editor. True: the editor's.
+    /// alt+1 / F1 opens the new-thread form beside it. True: the editor's.
     pub(super) fn editor_key(&mut self, key: KeyEvent) -> bool {
         if !self.editor_keys() {
             return false;
         }
 
         if code::tab_key(&key, MAIN_TABS.len()) == Some(1) {
-            self.tabs_focus = true;
+            self.open_code_form();
             return true;
         }
 

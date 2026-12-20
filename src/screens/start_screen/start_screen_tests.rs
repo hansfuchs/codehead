@@ -182,6 +182,8 @@ mod task_sidebar;
 #[path = "start_screen_threads_popup_tests.rs"]
 mod threads_popup;
 
+#[path = "start_screen_code_form_tests.rs"]
+mod code_form;
 #[path = "start_screen_code_tab_tests.rs"]
 mod code_tab;
 
