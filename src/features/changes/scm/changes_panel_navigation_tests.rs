@@ -356,3 +356,33 @@ fn the_wheel_scrolls_the_panel_and_leaves_the_cursor_on_its_row() {
         "the key scrolled back to the cursor"
     );
 }
+
+#[test]
+fn y_on_a_panel_file_opens_yazi_on_it() {
+    let mut view = test_view();
+
+    draw(&mut view, 120, 30);
+    alt_tap(&mut view);
+    let first = view
+        .scm
+        .rows
+        .iter()
+        .position(|row| matches!(row, PRow::File(_, false)))
+        .unwrap();
+
+    let PRow::File(i, _) = view.scm.rows[first] else {
+        panic!()
+    };
+
+    let gone = std::path::Path::new("/tmp").join(&view.changes.files[i].path);
+
+    view.scm.at = first;
+
+    let act = view.key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
+
+    assert_eq!(
+        act,
+        Act::Yazi(gone.parent().unwrap().to_path_buf()),
+        "a file not on disk: its folder"
+    );
+}

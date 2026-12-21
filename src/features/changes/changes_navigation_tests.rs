@@ -473,3 +473,36 @@ fn a_cut_path_keeps_its_file_name_and_its_filter_marks() {
         "{rows:#?}"
     );
 }
+
+#[test]
+fn y_opens_yazi_on_the_file_or_its_folder_when_gone() {
+    let dir = std::env::temp_dir().join("changes-yazi-test");
+
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("src/a.rs"), "").unwrap();
+    let mut view = view(parse(DIFF));
+
+    view.dir = dir.clone();
+    view.rebuild_here();
+
+    let row_of = |view: &View, name: &str| {
+        let file = view.changes.files.iter().position(|file| file.path == name).unwrap();
+
+        view.layout.rows.iter().position(|row| row.file == file).unwrap()
+    };
+
+    view.at = row_of(&view, "src/a.rs");
+    let y = KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE);
+
+    let (_, items) = view.ctx_items();
+    let on_file = view.key(y);
+
+    view.at = row_of(&view, "tests/a_test.rs");
+    let on_gone = view.key(y);
+
+    assert!(items.iter().any(|item| item.hint == "y"));
+    assert_eq!(on_file, Act::Yazi(dir.join("src/a.rs")));
+    assert_eq!(on_gone, Act::Yazi(dir.join("tests")));
+
+    let _ = std::fs::remove_dir_all(dir);
+}

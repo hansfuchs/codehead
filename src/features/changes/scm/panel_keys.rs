@@ -280,6 +280,7 @@ fn panel_action_key(key: KeyEvent, last: usize, row: Option<PRow>, view: &mut Vi
             }
         }
         KeyCode::Char('m') => view.scm.msg_focus = true,
+        KeyCode::Char('y') => return super::super::context_menu::yazi_on(view, view.panel_file()),
         KeyCode::Char('e') => {
             if let Some(act) = open_panel_editor_key(row.as_ref(), view) {
                 return act;

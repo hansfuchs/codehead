@@ -64,6 +64,7 @@ fn file_context_items(view: &View, items: &mut Vec<Item<MenuAction>>) -> String 
     let lines = !view.selection_state.sel.is_empty();
 
     items.push(Item::new("open in the IDE", "e", key('e')));
+    items.push(Item::new("yazi on the file (rename, delete)", "y", key('y')));
     items.push(Item::new(
         if lines {
             "comment on the selected lines"
@@ -163,6 +164,22 @@ fn ctx_place_view(view: &View) -> crate::ui::context_menu::Place {
         y,
         height: 1,
         ..view.layout.area
+    })
+}
+
+/// yazi on FILE (its folder: the file is gone), to rename or delete it.
+pub(super) fn yazi_on(view: &View, file: Option<&super::FileDiff>) -> Act {
+    let Some(file) = file else {
+        return Act::Toast("0 file here".into());
+    };
+
+    let path = view.dir.join(&file.path);
+    let exists = path.exists();
+
+    Act::Yazi(if exists {
+        path
+    } else {
+        path.parent().map_or(view.dir.clone(), std::path::Path::to_path_buf)
     })
 }
 

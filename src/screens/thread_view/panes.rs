@@ -253,6 +253,7 @@ impl View {
                 );
                 self.toast(format!("comment sent to {}", to.join(", ")));
             }
+            crate::features::changes::Act::Yazi(path) => self.panes.yazi = Some(path),
             crate::features::changes::Act::Checkout(root) => {
                 self.load_checkouts();
 

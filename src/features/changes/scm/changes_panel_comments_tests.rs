@@ -262,7 +262,7 @@ fn changes_show_uncommitted_files_all_changes_shows_the_branch_with_comments() {
 
     assert_eq!(
         hints,
-        ["e", "c", "v", "ctrl+enter", "B", "w", "", "\\", "r"],
+        ["e", "y", "c", "v", "ctrl+enter", "B", "w", "", "\\", "r"],
         "0 git steps, 0 reviewer"
     );
 

@@ -2,6 +2,14 @@ use super::{KeyCode, KeyEvent, KeyModifiers, PRow, View};
 use crate::ui::context_menu::{Act as MenuAction, Item, key};
 
 impl View {
+    /// The file of the panel's row under the cursor.
+    pub(in crate::features::changes) fn panel_file(&self) -> Option<&super::super::FileDiff> {
+        match self.scm.rows.get(self.scm.at) {
+            Some(PRow::File(i, _)) => self.changes.files.get(*i),
+            _ => None,
+        }
+    }
+
     /// The context menu of the panel's row under the cursor.
     pub(in crate::features::changes) fn panel_ctx_items(
         &mut self,
@@ -79,6 +87,7 @@ fn panel_ctx_items_file(
 ) -> String {
     items.push(Item::new("jump to it in the review", "enter", *enter));
     items.push(Item::new("open in the IDE", "e", key('e')));
+    items.push(Item::new("yazi on the file (rename, delete)", "y", key('y')));
     items.push(Item::new("pick", "space", key(' ')));
     items.push(Item::new("stage the picked files (staged: unstage)", "s", key('s')));
     items.push(Item::new("stash the picked files", "z", key('z')));

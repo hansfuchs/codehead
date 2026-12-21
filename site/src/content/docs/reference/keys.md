@@ -214,6 +214,7 @@ The old HEAD stays at `refs/codehead/uncommit/<thread>` (with a reflog: older un
 | `←` | the keys to the panel |
 | `ctrl+f`, click | the search: type, `enter` jumps to the 1st hit, `esc` clears the text, then leaves |
 | `e` | edit in the code tab: at the 1st selected line, else at the line under the cursor (a removed line: where it was). 0 editor for the tab, or another checkout: the IDE (setting `editor`), the window that has the worktree open, else a new one (VS Code family, Zed, JetBrains); `terminal`: full screen in codehead's terminal, back on quit |
+| `y` | yazi on the file, to rename or delete it (a deleted file: its folder; full screen, back on quit) |
 | `ctrl+.` → `w` | side by side / unified |
 | `r` | read git again (it also does when the checkout changes) |
 | `ctrl+.` → classify again | the classifier again (setting `classify`) |
@@ -251,6 +252,7 @@ In the panel:
 | `d d` | delete the comment / remove the stash entry |
 | `enter` (stash entry) | restore the stash entry (its agent) |
 | `e` | the file / the comment's line in the code tab (or your IDE) |
+| `y` | yazi on the file, to rename or delete it (a deleted file: its folder; full screen, back on quit) |
 | `m` | the commit message |
 | `esc` | clear the picks |
 

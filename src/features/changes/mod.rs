@@ -75,6 +75,8 @@ pub(crate) enum Act {
     Commit(crate::domain::ship::Scope),
     /// The view on the checkout at this root (its comments).
     Checkout(PathBuf),
+    /// yazi on this file (its folder: the file is gone), to rename or delete it.
+    Yazi(PathBuf),
     /// An `@agent` in a comment / reply of the owner: TEXT to agents TO at once, CONTEXT (the
     /// comment's thread) for the agents only.
     Mention {

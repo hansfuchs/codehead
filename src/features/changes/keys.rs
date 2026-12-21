@@ -179,6 +179,7 @@ fn operation_key(view: &mut View, key: KeyEvent) -> Act {
         }
         KeyCode::Char('e') => view.open_spot().map_or(Act::None, |(path, line)| Act::Open(path, line)),
         KeyCode::Char('B') => view.start_bench(),
+        KeyCode::Char('y') => super::context_menu::yazi_on(view, view.file_at()),
         _ => Act::None,
     }
 }
