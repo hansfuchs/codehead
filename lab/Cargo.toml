@@ -32,6 +32,7 @@ hyperpolyglot = "0.1.7"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 ratatui-image = { version = "11.1", default-features = false }
 notify = "9"
+alacritty_terminal = "0.26"
 
 [profile.release]
 debug = false

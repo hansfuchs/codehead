@@ -40,47 +40,47 @@ const fn scene(path: &'static str, on: On, keys: &'static str) -> Scene {
 
 /// Keys: names split by spaces (`f2 down ctrl+p enter`), `type:text` types TEXT (`_`: a space).
 pub static SCENES: &[Scene] = &[
-    scene("app/screens/new", On::Start, "f1"),
-    scene("app/screens/threads", On::Start, "f2"),
+    scene("app/screens/new", On::Start, "f2"),
+    scene("app/screens/threads", On::Start, "alt+t"),
     scene("app/screens/merge", On::Start, "f3"),
-    scene("app/screens/agents", On::Start, "f4"),
-    scene("app/screens/settings", On::Start, "f5"),
+    scene("app/screens/agents", On::Start, "f4 down down down down down down down down down"),
+    scene("app/screens/settings", On::Start, "f4"),
     scene("app/screens/thread", On::Done, ""),
     scene("app/screens/crew", On::Crew, ""),
     scene("app/thread/chat", On::Done, ""),
     scene("app/thread/changes", On::Done, "f2"),
-    scene("app/thread/merge", On::Done, "f3"),
-    scene("app/thread/files", On::Done, "f4"),
+    scene("app/thread/merge", On::Done, "f4"),
+    scene("app/thread/files", On::Done, "f5"),
     scene("app/thread/tokens", On::Done, "type:>tokens enter"),
-    scene("app/settings/paths", On::Start, "f5 down"),
-    scene("app/settings/new-threads", On::Start, "f5 down down"),
-    scene("app/settings/thread-view", On::Start, "f5 down down down"),
-    scene("app/settings/side-jobs", On::Start, "f5 down down down down"),
-    scene("app/settings/sandbox", On::Start, "f5 down down down down down"),
-    scene("app/settings/sandbox-paths", On::Start, "f5 down down down down down down"),
-    scene("app/settings/keys", On::Start, "f5 down down down down down down down"),
-    scene("app/settings/colors", On::Start, "f5 down down down down down down down down"),
-    scene("app/settings/harnesses", On::Start, "f5 down down down down down down down down down"),
-    scene("app/settings/mcp", On::Start, "f5 down down down down down down down down down down"),
-    scene("app/settings/shortcuts", On::Start, "f5 down down down down down down down down down down down"),
-    scene("app/settings/flows", On::Start, "f5 down down down down down down down down down down down down"),
-    scene("app/settings/trackers", On::Start, "f5 down down down down down down down down down down down down down"),
-    scene("app/settings/projects", On::Start, "f5 down down down down down down down down down down down down down down"),
+    scene("app/settings/paths", On::Start, "f4 down"),
+    scene("app/settings/new-threads", On::Start, "f4 down down"),
+    scene("app/settings/thread-view", On::Start, "f4 down down down"),
+    scene("app/settings/side-jobs", On::Start, "f4 down down down down"),
+    scene("app/settings/sandbox", On::Start, "f4 down down down down down"),
+    scene("app/settings/sandbox-paths", On::Start, "f4 down down down down down down"),
+    scene("app/settings/keys", On::Start, "f4 down down down down down down down"),
+    scene("app/settings/colors", On::Start, "f4 down down down down down down down down"),
+    scene("app/settings/harnesses", On::Start, "f4 down down down down down down down down down down"),
+    scene("app/settings/mcp", On::Start, "f4 down down down down down down down down down down down"),
+    scene("app/settings/shortcuts", On::Start, "f4 down down down down down down down down down down down down"),
+    scene("app/settings/sequences", On::Start, "f4 down down down down down down down down down down down down down"),
+    scene("app/settings/trackers", On::Start, "f4 down down down down down down down down down down down down down down"),
+    scene("app/settings/spaces", On::Start, "f4 down up"),
     scene("app/menus/quick", On::Start, "alt+m"),
     scene("app/menus/task", On::Start, "ctrl+."),
-    scene("app/menus/commands", On::Start, "f1 type:>"),
-    scene("app/menus/threads", On::Start, "f2 ctrl+."),
+    scene("app/menus/commands", On::Start, "f2 type:>"),
+    scene("app/menus/threads", On::Start, "alt+t ctrl+."),
     scene("app/menus/thread-quick", On::Done, "alt+m"),
     scene("app/menus/thread-actions", On::Done, "ctrl+."),
     scene("app/menus/thread-commands", On::Done, "type:>"),
     scene("app/menus/diff", On::Done, "f2 ctrl+."),
-    scene("app/dropdowns/agents", On::Start, "f1 type:@"),
-    scene("app/dropdowns/repo", On::Start, "f1 down down enter"),
-    scene("app/dropdowns/branch", On::Start, "f1 down down down down enter"),
+    scene("app/dropdowns/agents", On::Start, "f2 type:@"),
+    scene("app/dropdowns/repo", On::Start, "f2 down down enter"),
+    scene("app/dropdowns/branch", On::Start, "f2 down down down down enter"),
     scene("app/dropdowns/thread-agents", On::Done, "type:@"),
-    scene("app/modals/agent", On::Start, "f4 enter"),
-    scene("app/modals/thread", On::Start, "f2 e"),
-    scene("app/modals/access", On::Start, "f1 down down down enter"),
+    scene("app/modals/agent", On::Start, "f4 down down down down down down down down down enter enter"),
+    scene("app/modals/thread", On::Start, "alt+t e"),
+    scene("app/modals/access", On::Start, "f2 down down down down down down down enter"),
 ];
 
 /// The events of script KEYS.
@@ -324,11 +324,11 @@ impl<B: Backend> Stage<B> {
     fn launch(&mut self, outcome: Outcome) -> Option<String> {
         use crate::screens::start_screen::start::{Start as Launch, launch, plan};
 
-        let Outcome::New { message, target, agents, flows, projects, title_set, access, device, .. } = outcome else { return None };
+        let Outcome::New { message, target, agents, sequences, title_set, access, device, space, .. } = outcome else { return None };
         let home = crate::infra::config::home();
         let repo = self.start.cfg.repo.clone().unwrap_or_else(|| home.clone());
         let plan = plan(&repo, &home, &target);
-        let start = Launch { repo: &repo, target: &target, message: &message, agents: &agents, flows: &flows, projects: projects.as_deref(), title_set, access: &access, device: device.as_deref() };
+        let start = Launch { repo: &repo, target: &target, message: &message, agents: &agents, sequences: &sequences, title_set, access: &access, device: device.as_deref(), space: space.as_deref() };
         let (thread, _) = launch(&start, &plan, crate::engine::client::start).ok()?;
 
         self.start.clear_task();
