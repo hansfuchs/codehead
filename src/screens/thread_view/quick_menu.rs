@@ -61,7 +61,7 @@ impl View {
 
         if self.editor_keys() {
             items.extend(Item::key_rows(
-                "all others: the editor's · F1: codehead's, not the editor's help",
+                "all others: the editor's · F1-F5: codehead's tabs, not the editor's",
                 "keys: view",
             ));
         }

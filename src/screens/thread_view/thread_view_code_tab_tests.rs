@@ -376,7 +376,7 @@ fn the_auto_start_opens_the_first_changed_file_at_its_line() {
 }
 
 #[test]
-fn the_editor_keeps_f3_alt_3_and_alt_m_are_codeheads() {
+fn the_editor_keeps_f6_f3_alt_2_and_alt_m_are_codeheads() {
     let mut view = view("escape");
 
     view.start_editor(echo_editor());
@@ -395,7 +395,14 @@ fn the_editor_keeps_f3_alt_3_and_alt_m_are_codeheads() {
 
     assert!(view.editor_keys());
 
+    // F3: a view, as from every other view
     press(&mut view, KeyCode::F(3), KeyModifiers::NONE);
+
+    assert_eq!(view.panes.pane, Pane::ALL[2]);
+    assert!(!touched(&view));
+
+    press(&mut view, KeyCode::F(1), KeyModifiers::NONE);
+    press(&mut view, KeyCode::F(6), KeyModifiers::NONE);
 
     assert!(view.editor_keys() && touched(&view));
 

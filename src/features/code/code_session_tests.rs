@@ -247,3 +247,17 @@ fn the_veil_leaves_out_an_old_answer() {
 
     assert_eq!(row.trim_end(), "mine");
 }
+
+/// The form opens beside the editor: codehead asks it only once it had time to redraw at its
+/// new size, else the screen kept for the question shows cut off.
+#[test]
+fn the_veil_waits_for_the_redraw_after_a_resize() {
+    let session = Session::start(Path::new("/"), shell("sleep 2"), 40, 4).expect("a pty");
+    let keyboard = session.keyboard.clone();
+    let resized = Instant::now();
+
+    session.resize(20, 4);
+    let waited = keyboard.veiled(|| resized.elapsed());
+
+    assert!(waited >= crate::features::code::keyboard::DRAWN, "{waited:?}");
+}

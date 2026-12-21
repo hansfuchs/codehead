@@ -100,7 +100,9 @@ impl View {
             Pane::Merge if side => self.merge_state.merge.hints(),
             Pane::Files if side => "j k: move · ctrl+f: search · e: IDE · S S: share · ctrl+.: actions".into(),
             Pane::Code if side && self.code_shown() => {
-                format!("alt+1 / F1: chat · {sidebar}: threads · {quick}: quick · alt+2-5: tabs · esc esc: codehead")
+                format!(
+                    "alt+1 / F1: chat · {sidebar}: threads · {quick}: quick · alt+2-5 / F2-F5: tabs · esc esc: codehead"
+                )
             }
             Pane::Code => "alt+1 / F1: editor · tab: chat · esc: interrupt · esc esc: codehead".into(),
             Pane::Chat => "tab / shift+tab: panes · F1-F5: views · esc: interrupt · esc esc: codehead".into(),

@@ -18,10 +18,20 @@ pub(super) struct CodeForm {
     back: bool,
     /// The lines the owner asks about.
     pub(super) place: Option<Place>,
-    asked: Option<Receiver<Known>>,
+    asked: Asked,
     /// The agents' list is open, next to the form.
     pub(super) agents: bool,
     pub(super) regions: FormRegions,
+}
+
+/// The question to the editor for the place in front of the owner.
+#[derive(Default)]
+enum Asked {
+    #[default]
+    Not,
+    /// At the next draw, once the editor has its size beside the form.
+    Next,
+    Waiting(Receiver<Known>),
 }
 
 /// Where the last draw put the form (the mouse).
@@ -50,12 +60,12 @@ impl App {
     }
 
     /// The form opens with the keys in its prompt; the editor is asked for the place in front of
-    /// the owner.
+    /// the owner at the next draw (`ask_code_place`).
     pub(super) fn open_code_form(&mut self) {
         self.show_code_form();
 
         self.code_form.place = None;
-        self.code_form.asked = code::with(&self.code_tab.dir, |session| session.know()).flatten();
+        self.code_form.asked = Asked::Next;
 
         // a task under way keeps its branch; a new one starts where the owner works
         if self.compose.prompt.is_empty() {
@@ -73,6 +83,7 @@ impl App {
 
     pub(super) fn close_code_form(&mut self) {
         self.code_form.open = false;
+        self.code_form.asked = Asked::Not;
         self.close_agents_list();
         self.drop_unsaved_question();
         self.overlays.last_esc = None;
@@ -117,15 +128,31 @@ impl App {
         self.repository.where_i = 0;
     }
 
-    /// The editor's answer. True: the form shows it.
-    pub(super) fn poll_code_form(&mut self) -> bool {
-        match self.code_form.asked.as_ref().map(Receiver::try_recv) {
-            Some(Ok(known)) => self.code_form.place = known.place,
-            None | Some(Err(TryRecvError::Empty)) => return false,
-            Some(Err(TryRecvError::Disconnected)) => {}
+    /// The place in front of the owner, asked once the editor got its size beside the form: a
+    /// screen kept for the question at the old size would show cut off.
+    pub(super) fn ask_code_place(&mut self) {
+        if !matches!(self.code_form.asked, Asked::Next) {
+            return;
         }
 
-        self.code_form.asked = None;
+        self.code_form.asked = code::with(&self.code_tab.dir, |session| session.know())
+            .flatten()
+            .map_or(Asked::Not, Asked::Waiting);
+    }
+
+    /// The editor's answer. True: the form shows it.
+    pub(super) fn poll_code_form(&mut self) -> bool {
+        let Asked::Waiting(asked) = &self.code_form.asked else {
+            return false;
+        };
+
+        match asked.try_recv() {
+            Ok(known) => self.code_form.place = known.place,
+            Err(TryRecvError::Empty) => return false,
+            Err(TryRecvError::Disconnected) => {}
+        }
+
+        self.code_form.asked = Asked::Not;
 
         true
     }

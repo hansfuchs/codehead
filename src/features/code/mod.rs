@@ -56,8 +56,10 @@ pub(crate) fn tab_key(key: &KeyEvent, tabs: usize) -> Option<usize> {
     (1..=tabs).contains(&number).then_some(number)
 }
 
-/// A key codehead keeps while an editor has the keys: alt+1-TABS, F1, the sidebar's (ctrl+p too
-/// while the owner set none), the quick modal's. Every other key is the editor's, F2-F5 too.
+/// A key codehead keeps while an editor has the keys, as on every other tab: alt+1-TABS and
+/// F1-TABS, the sidebar's (ctrl+p too while the owner set none), the quick modal's, the
+/// notifications' as an alt chord (ctrl+n: the editor's completion). Every other key is the
+/// editor's: esc, tab, ctrl+c too.
 pub(crate) fn host_key(key: &KeyEvent, tabs: usize) -> bool {
     let chord = match key.code {
         KeyCode::F(_) => true,
@@ -68,9 +70,13 @@ pub(crate) fn host_key(key: &KeyEvent, tabs: usize) -> bool {
         return false;
     }
 
-    tab_key(key, tabs).is_some_and(|tab| tab == 1 || key.modifiers == KeyModifiers::ALT)
+    let notifications =
+        key.modifiers.contains(KeyModifiers::ALT) && crate::infra::config::notifications_key().matches(key);
+
+    tab_key(key, tabs).is_some()
         || crate::infra::config::is_sidebar_key(key)
         || crate::infra::config::quick_key().matches(key)
+        || notifications
 }
 
 // thread-local: the UI runs on 1 thread; parallel tests keep their own flag

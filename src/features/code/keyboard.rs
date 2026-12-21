@@ -44,6 +44,8 @@ pub(super) struct Veil {
     read: bool,
     /// How often that happened: each time new text dissolves in.
     version: u64,
+    /// When the editor last got a new size: its screen of that size is drawn `DRAWN` later.
+    resized: Option<Instant>,
 }
 
 impl Veil {
@@ -148,8 +150,20 @@ impl Keyboard {
         self.veil.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// The editor draws at a new size from now on.
+    pub(super) fn resized(&self) {
+        self.veil().resized = Some(Instant::now());
+    }
+
     /// RUN with the screen as it was: 0 list of codehead's flashes up.
     pub(super) fn veiled<T>(&self, run: impl FnOnce() -> T) -> T {
+        // a screen kept before the editor redrew at its new size shows cut off (a form opened beside it)
+        let since = self.veil().resized.map(|resized| resized.elapsed());
+
+        if let Some(since) = since {
+            std::thread::sleep(DRAWN.saturating_sub(since));
+        }
+
         self.keep_bottom();
 
         let mut veil = self.veil();

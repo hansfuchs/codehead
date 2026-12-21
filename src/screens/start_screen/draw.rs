@@ -113,6 +113,7 @@ impl App {
         let (editor, form) = crate::features::code::beside(area, frame.area().width);
 
         self.draw_code_tab(frame, editor);
+        self.ask_code_place();
         self.draw_code_form(frame, form, editor);
     }
 

@@ -275,7 +275,7 @@ fn commands_code(in_editor: bool) -> (Vec<Cmd>, Vec<(&'static str, &'static str)
             vec![
                 ("all others", "the editor's"),
                 ("F1", "codehead's, not the editor's help"),
-                ("alt+2-4", "switch tab"),
+                ("alt+2-4 / F2-F4", "switch tab"),
             ],
         );
     }

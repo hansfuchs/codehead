@@ -63,17 +63,24 @@ fn codehead_keeps_its_own_chords_of_the_editor() {
         assert!(host(KeyCode::Char(letter), KeyModifiers::ALT), "alt+{letter}");
     }
 
-    assert!(host(KeyCode::F(1), KeyModifiers::NONE));
+    for number in 1..=5 {
+        assert!(
+            host(KeyCode::F(number), KeyModifiers::NONE),
+            "F{number}: a tab, as elsewhere"
+        );
+    }
+
     assert!(
         host(KeyCode::Char('p'), KeyModifiers::CONTROL),
         "the sidebar's older key"
     );
     assert!(!host(KeyCode::Char('6'), KeyModifiers::ALT));
     assert!(!host(KeyCode::Char('t'), KeyModifiers::NONE));
+    assert!(!host(KeyCode::F(6), KeyModifiers::NONE), "0 tab 6");
 
     for (code, modifiers) in [
-        (KeyCode::F(3), KeyModifiers::NONE),
         (KeyCode::Char('i'), KeyModifiers::CONTROL),
+        (KeyCode::Char('n'), KeyModifiers::CONTROL),
         (KeyCode::Esc, KeyModifiers::NONE),
         (KeyCode::Tab, KeyModifiers::NONE),
     ] {

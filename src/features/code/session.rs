@@ -490,6 +490,8 @@ impl Session {
 
         self.term.lock().resize(Size(columns, lines));
         let _ = self.sender.send(Msg::Resize(window_size(columns, lines)));
+
+        self.keyboard.resized();
     }
 
     /// FOCUSED as the program hears it: `CSI I` / `CSI O` once it asks for focus reports.

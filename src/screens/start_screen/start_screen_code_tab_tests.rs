@@ -29,7 +29,7 @@ fn wait_for(app: &mut App, want: &str) -> String {
     }
 }
 
-/// The start: the code tab starts its editor and hands it every key but alt+1-4, F1 and codehead's 2 chords.
+/// The start: the code tab starts its editor and hands it every key but alt+1-4, F1-F4 and codehead's 2 chords.
 #[test]
 fn the_code_tab_starts_its_editor_and_hands_it_the_keys() {
     let mut app = test_app();
@@ -60,17 +60,17 @@ fn the_code_tab_starts_its_editor_and_hands_it_the_keys() {
 
     assert!(app.editor_keys());
 
-    key(&mut app, KeyCode::Char('3'), KeyModifiers::ALT);
+    // F3: the merge tab, as from every other tab
+    key(&mut app, KeyCode::F(3), KeyModifiers::NONE);
 
     assert_eq!(app.tab, Tab::Merge);
 
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// alt+t opens the threads over the editor and closes them again, the keys back where they were;
-/// F3 is the editor's.
+/// alt+t opens the threads over the editor and closes them again, the keys back where they were.
 #[test]
-fn the_threads_key_opens_and_closes_them_f3_stays_in_the_editor() {
+fn the_threads_key_opens_and_closes_them_over_the_editor() {
     let mut app = test_app();
     let dir = std::env::temp_dir().join(format!("codehead-start-escape-{}", std::process::id()));
 
@@ -110,10 +110,6 @@ fn the_threads_key_opens_and_closes_them_f3_stays_in_the_editor() {
     key(&mut app, KeyCode::Char('1'), KeyModifiers::ALT);
 
     assert!(app.editor_keys());
-
-    key(&mut app, KeyCode::F(3), KeyModifiers::NONE);
-
-    assert!(app.editor_keys() && app.tab == Tab::Code);
 
     // the older key
     key(&mut app, KeyCode::Char('p'), KeyModifiers::CONTROL);
