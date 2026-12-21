@@ -70,6 +70,8 @@ pub(super) fn open_then(
 pub(super) fn evaluate(socket: &Path, expression: &str, limit: Duration) -> Result<String, String> {
     let mut client = std::process::Command::new("nvim");
 
+    // a read-only state dir (a sandbox) makes the client write nvim.log into the current dir
+    client.env("NVIM_LOG_FILE", "/dev/null");
     client.arg("--server").arg(socket).args(["--remote-expr", expression]);
     crate::infra::process::run(client, None, limit)?.text("a prompt open in it?", limit)
 }
