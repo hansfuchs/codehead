@@ -97,7 +97,8 @@ fn new_host(thread: &store::Thread, htx: Sender<(String, Out)>) -> Host {
         watch: std::cell::RefCell::default(),
         inputs: None,
         claims: std::cell::RefCell::default(),
-        resume: thread.resume.clone().into_iter().collect(),
+        effects: std::cell::RefCell::default(),
+        resume: super::resume::Comeback::saved(&thread.resume),
         models: HashMap::new(),
     }
 }
@@ -225,6 +226,7 @@ fn poll_host(host: &mut Host) -> bool {
 
     host.reap_exited();
     host.run_resumes();
+    host.resend_overdue();
     host.kid_check();
     host.kids_check();
     let busy = host.sessions.values().any(|live| live.busy);

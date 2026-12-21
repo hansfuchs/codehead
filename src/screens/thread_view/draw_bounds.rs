@@ -4,9 +4,6 @@ impl View {
     pub(super) fn prepare_draw(&mut self) {
         self.auto_code();
 
-        // an editor that ended, or never started, has 0 use for the keys
-        self.panes.prompt_focus |= self.panes.pane == Pane::Code && !self.code_shown();
-
         if self.agents.agents_focus.is_none() {
             self.agents.before = None;
         }
@@ -63,6 +60,12 @@ impl View {
 
         self.layout.columns = area.width;
 
+        if self.panes.pane == Pane::Code {
+            let (chat, editor) = self.code_bounds(area);
+
+            return (top, chat, editor);
+        }
+
         // wide changes / merge / files view: the view left at full height; the chat column right
         // of it (the stream, the prompt) is laid out below as the whole area
         let wide = self.side_view() && self.layout.split && area.width >= SPLIT_MIN;
@@ -76,6 +79,28 @@ impl View {
         };
 
         (top, area, changes_left)
+    }
+
+    /// The code tab in AREA: the editor alone, or (the chat with the footer's row, the editor).
+    fn code_bounds(&mut self, area: Rect) -> (Rect, Option<Rect>) {
+        self.layout.wide_split = !self.code_alone();
+
+        if self.code_alone() {
+            return (area, None);
+        }
+
+        let body = Rect {
+            height: area.height.saturating_sub(1),
+            ..area
+        };
+        let (editor, chat) = crate::features::code::beside(body, area.width);
+
+        let chat = Rect {
+            height: area.bottom() - chat.y,
+            ..chat
+        };
+
+        (chat, Some(editor))
     }
 }
 

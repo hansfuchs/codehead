@@ -20,6 +20,8 @@ fn owner_messages_have_0_copy_button_in_both_looks() {
         thoughts: Thoughts::Hidden,
         open_thoughts: &none,
         all_thoughts: false,
+        parts: &HashSet::new(),
+        steps: &HashSet::new(),
     };
 
     for look in [Look::Bubbles, Look::Lines] {
@@ -50,6 +52,8 @@ fn owner_messages_render_markdown_in_both_looks() {
         thoughts: Thoughts::Hidden,
         open_thoughts: &none,
         all_thoughts: false,
+        parts: &HashSet::new(),
+        steps: &HashSet::new(),
     };
 
     for look in [Look::Bubbles, Look::Lines] {

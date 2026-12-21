@@ -1,10 +1,9 @@
-use super::{ActivityLayout, Frame, PromptLayout, Rect, View, theme};
+use super::{Frame, Pane, Rect, View, theme};
 impl View {
     pub(super) fn draw(&mut self, frame: &mut Frame) {
         self.prepare_draw();
         let (top, area, changes_left) = self.draw_bounds(frame);
-        let prompt = PromptLayout::new(self, area);
-        let activity = ActivityLayout::new(self, &prompt);
+        let (prompt, activity) = super::draw_layout::layouts(self, area);
 
         self.layout.stream_rect = activity.stream;
         self.layout.view_rect = activity.stream;
@@ -21,7 +20,14 @@ impl View {
 
         self.draw_footer(frame, prompt.footer);
         self.draw_spawns(frame);
-        fill_chat_column(frame, area, changes_left.is_some());
+
+        // the code tab's footer runs under the editor too
+        let chat = Rect {
+            height: area.height.saturating_sub(u16::from(self.panes.pane == Pane::Code)),
+            ..area
+        };
+
+        fill_chat_column(frame, chat, changes_left.is_some());
         self.draw_overlays(frame, area, cwd, commands.as_deref());
         theme::backdrop(frame.buffer_mut());
         self.selection.last_frame.clone_from(frame.buffer_mut());

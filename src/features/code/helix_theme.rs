@@ -5,7 +5,9 @@
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
-use ratatui::style::Color;
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
+use ratatui::style::{Color, Style};
 
 use super::editors::{Editor, Open};
 use crate::ui::theme::{Palette, hex, pal, tint};
@@ -264,10 +266,30 @@ fn code_parts(palette: &Palette) -> Vec<(&'static str, String)> {
     ]
 }
 
+/// The bg of Helix's status line.
+fn bar(palette: &Palette) -> Color {
+    tint(palette.surface0, palette.base, 0.5)
+}
+
+/// Helix's last row in AREA of BUF on its status line's bg: 0 theme key of Helix paints that row.
+pub(super) fn paint_command_row(buf: &mut Buffer, area: Rect, worn: Option<&Worn>) {
+    let Some(palette) = worn.and_then(|worn| worn.palette.as_ref()) else {
+        return;
+    };
+
+    let row = Rect {
+        y: area.bottom().saturating_sub(1),
+        height: area.height.min(1),
+        ..area
+    };
+
+    buf.set_style(row, Style::new().bg(bar(palette)));
+}
+
 /// Bars, menus, pickers: codehead's bars, dropdowns and list rows.
 fn list_parts(palette: &Palette) -> Vec<(&'static str, String)> {
     let pill = format!("{}, modifiers = [\"bold\"]", on(palette.on_accent, palette.accent));
-    let bar = tint(palette.surface0, palette.base, 0.5);
+    let bar = bar(palette);
     let mode = |color| format!("{}, modifiers = [\"bold\"]", on(palette.on_accent, color));
 
     vec![

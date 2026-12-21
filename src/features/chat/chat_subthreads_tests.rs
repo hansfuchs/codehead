@@ -41,6 +41,8 @@ fn a_sub_thread_shows_in_the_chat_only_at_its_end_as_its_agents_message() {
         thoughts: Thoughts::Hidden,
         open_thoughts: &none,
         all_thoughts: false,
+        parts: &HashSet::new(),
+        steps: &HashSet::new(),
     };
 
     assert_ends_as_messages(&thread, fold);

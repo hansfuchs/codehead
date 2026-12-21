@@ -70,86 +70,34 @@ fn flow_lines_add_0_chat_items() {
         !thread
             .items
             .iter()
-            .any(|it| matches!(it, Item::Note { agent, .. } if agent == "flow"))
+            .any(|it| matches!(it, Item::Note(note) if note.agent == "flow"))
     );
 }
 
 #[test]
-fn the_edits_note_is_1_row_cut_with_an_ellipsis() {
-    let none = HashSet::new();
-    let fold = Fold {
-        runs: &none,
-        all_runs: false,
-        thoughts: Thoughts::Hidden,
-        open_thoughts: &none,
-        all_thoughts: false,
-    };
-    let long = (0..30)
-        .map(|i| format!("src/f{i}.rs:{i}-{}", i + 9))
-        .collect::<Vec<_>>()
-        .join(", ");
+fn the_edits_note_names_the_1st_file_and_counts_the_rest() {
+    let mut thread = Thread::default();
 
-    for look in [Look::Bubbles, Look::Lines] {
-        let mut thread = Thread::default();
-
+    for summary in ["owner: src/a.rs:1-4, src/b.rs:9, src/c.rs:2", "@bob: a.rs:4"] {
         thread.push(&event_of(
             Some("ada"),
             Kind::Edits {
-                summary: format!("owner: {long}"),
+                summary: summary.into(),
                 size: 0,
             },
         ));
-        thread.push(&event_of(
-            Some("bob"),
-            Kind::Edits {
-                summary: "owner: a.rs:4".into(),
-                size: 0,
-            },
-        ));
-        let dump = text(&draw(&thread, look, 60, &Colors::new(), &[], &fold, &Picker::default()));
-        let rows: Vec<&str> = dump.lines().filter(|row| row.contains("got the edits")).collect();
-
-        assert_eq!(rows.len(), 2, "{dump}");
-        assert!(
-            rows[0].starts_with("● ada got the edits") && rows[0].ends_with('…') && rows[0].width() <= 60,
-            "{dump}"
-        );
-        assert!(rows[1].ends_with("owner: a.rs:4"), "{dump}");
-        assert!(!dump.contains("src/f29.rs"), "{dump}");
     }
 
-    // other notes wrap as before; chat search reads the whole edits note
-    assert_other_notes_wrap(fold, &long);
-}
+    let heads: Vec<&str> = thread
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Note(note) => Some(note.head.as_str()),
+            _ => None,
+        })
+        .collect();
 
-fn assert_other_notes_wrap(fold: Fold<'_>, long: &str) {
-    let mut thread = Thread::default();
-
-    thread.push(&event_of(
-        Some("ada"),
-        Kind::Edits {
-            summary: format!("owner: {long}"),
-            size: 0,
-        },
-    ));
-    thread.push(&event_of(
-        Some("ada"),
-        Kind::Error {
-            message: format!("boom {long}"),
-        },
-    ));
-    let dump = text(&draw(
-        &thread,
-        Look::Lines,
-        60,
-        &Colors::new(),
-        &[],
-        &fold,
-        &Picker::default(),
-    ));
-
-    assert!(dump.contains("src/f29.rs"), "the error wraps in full: {dump}");
-    assert!(matches!(&thread.items[0], Item::Edits { text, .. } if text.contains("src/f29.rs:29-38")));
+    assert_eq!(heads, ["read your edits: a.rs and 2 more", "read bob’s edits: a.rs"]);
 }
 
 #[test]
@@ -170,12 +118,10 @@ fn interrupted_turns_are_no_errors() {
     thread.push(&event_of(Some("ada"), Kind::TurnStart));
     thread.push(&event_of(Some("ada"), end(crate::engine::host::INTERRUPTED)));
 
-    assert!(
-        matches!(thread.items.last(), Some(Item::Note { text, color, .. }) if text == "interrupted" && *color == theme::pal().subtext0)
-    );
+    assert!(matches!(thread.items.last(), Some(Item::Note(note)) if note.level == Level::Line));
 
     thread.push(&event_of(Some("ada"), Kind::TurnStart));
     thread.push(&event_of(Some("ada"), end("error_during_execution")));
 
-    assert!(matches!(thread.items.last(), Some(Item::Note { color, .. }) if *color == theme::pal().error()));
+    assert!(matches!(thread.items.last(), Some(Item::Note(note)) if note.level == Level::Turn));
 }

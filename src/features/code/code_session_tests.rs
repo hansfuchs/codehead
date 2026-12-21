@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 use ratatui::crossterm::event::{Event, KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 
 use super::*;
+use crate::features::code::keyboard::row_text;
 
 fn shell(script: &str) -> Editor {
     Editor {
@@ -185,4 +186,64 @@ fn the_focus_of_the_window_reaches_the_program() {
     assert!(heard.contains("^[I^[O^[I"), "{heard}");
 
     session.stop(true);
+}
+
+/// The new-thread form opens beside the editor while codehead asks it: 0 list of codehead's shows.
+#[test]
+fn a_resize_under_the_veil_keeps_the_screen_before_it() {
+    let mut session = Session::start(
+        Path::new("/"),
+        shell("stty -echo; printf ready; read line; printf list; sleep 2"),
+        40,
+        4,
+    )
+    .expect("a pty");
+    let keyboard = session.keyboard.clone();
+
+    let until = |text: &str| {
+        keyboard.wait(Duration::from_secs(10), |term| {
+            row_text(term, 0).contains(text).then_some(())
+        })
+    };
+
+    until("ready");
+
+    let row = keyboard.veiled(|| {
+        keyboard.write(b"\r".to_vec());
+        until("list");
+        first_row(&mut session)
+    });
+
+    assert_eq!(row.trim_end(), "ready");
+    assert!(first_row(&mut session).contains("list"));
+}
+
+/// An answer of the last question still in the bottom row is never part of what the owner sees.
+#[test]
+fn the_veil_leaves_out_an_old_answer() {
+    let script = r"stty -echo; printf '\033[4;1Hmine'; read line; printf '\033[4;1Hcodehead F7'; sleep 2";
+    let session = Session::start(Path::new("/"), shell(script), 40, 4).expect("a pty");
+    let keyboard = session.keyboard.clone();
+
+    let until = |text: &str| {
+        keyboard.wait(Duration::from_secs(10), |term| {
+            crate::features::code::keyboard::bottom_row(term)
+                .starts_with(text)
+                .then_some(())
+        })
+    };
+
+    until("mine").expect("the owner's row");
+    keyboard.keep_bottom();
+    keyboard.write(b"\r".to_vec());
+    until("codehead").expect("the answer");
+
+    let area = Rect::new(0, 0, 40, 4);
+    let mut buf = Buffer::empty(area);
+
+    keyboard.veiled(|| keyboard.draw(&mut buf, area));
+
+    let row: String = (0..area.width).map(|x| buf[(x, 3)].symbol()).collect();
+
+    assert_eq!(row.trim_end(), "mine");
 }

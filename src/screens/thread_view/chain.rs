@@ -12,6 +12,7 @@ use crate::engine::store::{self, Thread};
 
 #[derive(Default)]
 pub(super) struct ChainState {
+    id: String,
     /// The chain's threads, oldest first (this thread too).
     members: Vec<Thread>,
     /// This thread's index in MEMBERS.
@@ -23,13 +24,17 @@ pub(super) struct ChainState {
 impl ChainState {
     pub(super) fn read(id: &str) -> ChainState {
         let Some(thread) = store::load(id) else {
-            return ChainState::default();
+            return ChainState {
+                id: id.into(),
+                ..ChainState::default()
+            };
         };
 
         let members = lineage::members(&thread);
         let at = members.iter().position(|member| member.id == id).unwrap_or(0);
 
         ChainState {
+            id: id.into(),
             members,
             at,
             rect: None,
@@ -70,20 +75,21 @@ impl ChainState {
     pub(super) fn new_chat(&self) -> crate::features::chat::Thread {
         let mut chat = crate::features::chat::Thread::default();
 
+        chat.id.clone_from(&self.id);
+
         let (Some(me), Some(parent)) = (self.members.get(self.at), self.parent()) else {
             return chat;
         };
 
         let verb = ["continues", "branch of"][usize::from(lineage::relation_of(me) == Some(BRANCH))];
 
-        chat.add(crate::features::chat::Item::Note {
-            agent: "codehead".into(),
-            text: format!(
+        chat.add(crate::features::chat::Item::Note(crate::features::chat::Note::line(
+            "",
+            format!(
                 "{verb} {} · `[` `]`: the chain's threads",
                 parent.title.lines().next().unwrap_or_default()
             ),
-            color: crate::ui::theme::pal().subtext0,
-        });
+        )));
 
         chat
     }

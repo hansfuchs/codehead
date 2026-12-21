@@ -23,7 +23,7 @@ fn mentions_get_the_agent_color_in_every_message_and_both_looks() {
         Kind::Prompt {
             from: "ada".into(),
             to: vec!["bob".into()],
-            text: "@bob take the build".into(),
+            text: "Work.\n\n@bob take the build".into(),
         },
     ));
     thread.push(&event_of(
@@ -41,10 +41,12 @@ fn mentions_get_the_agent_color_in_every_message_and_both_looks() {
     let none = HashSet::new();
     let fold = Fold {
         runs: &none,
-        all_runs: false,
+        all_runs: true,
         thoughts: Thoughts::Hidden,
         open_thoughts: &none,
         all_thoughts: false,
+        parts: &HashSet::new(),
+        steps: &HashSet::new(),
     };
     let ada = Some(Color::Rgb(200, 10, 10));
     let bob = Some(Color::Rgb(10, 10, 200));
@@ -121,7 +123,7 @@ fn verify_mentions_in_look(
     assert_ne!(block.1[x], bob, "{look:?} code block: 0 mention");
 
     // agent → agent message, a status note
-    let send = rows.iter().position(|row| row.0.contains("take the build")).unwrap();
+    let send = rows.iter().rposition(|row| row.0.contains("take the build")).unwrap();
 
     assert!(all(mention_fg(&rows, "bob", send), bob), "{look:?} agent message");
 

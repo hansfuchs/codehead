@@ -109,6 +109,7 @@ fn answered(tag: &str, run: impl FnOnce(&mut Host)) -> String {
             login: String::new(),
             signed: 0,
             exited: None,
+            behind: crate::engine::host::compact::Behind::default(),
         },
     );
     run(&mut host);

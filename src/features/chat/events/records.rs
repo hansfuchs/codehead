@@ -1,6 +1,6 @@
 use super::{
-    Ask, Event, Item, Kind, Sub, Thread, end_subagent, end_turn, push_call, push_leave, push_prompt, push_status,
-    push_subthread, rerun_subagent, set_call_output, set_resume, settle_ask, theme, update_subagent,
+    Ask, Call, Event, Item, Kind, Note, Sub, Thread, end_subagent, end_turn, push_leave, push_prompt, push_status,
+    push_subthread, rerun_subagent, settle_ask, update_subagent,
 };
 
 pub(super) fn record_prompt(thread: &mut Thread, event: &Event, _agent: String) {
@@ -14,6 +14,12 @@ pub(super) fn record_text(thread: &mut Thread, event: &Event, agent: String) {
     let Kind::Text { text } = &event.kind else { return };
 
     thread.open_run.remove(&agent);
+
+    // the limit message itself, again on a retry, is no sign of being back
+    if !crate::domain::chat::usage_limit(text) {
+        thread.limit_over(&agent, "", event.ts);
+    }
+
     thread.text(agent, text.clone(), event.ts);
 }
 pub(super) fn record_thought(thread: &mut Thread, event: &Event, agent: String) {
@@ -23,19 +29,20 @@ pub(super) fn record_thought(thread: &mut Thread, event: &Event, agent: String) 
 
     thread.pending.entry(agent).or_default().push(text.clone());
 }
-pub(super) fn record_tool(thread: &mut Thread, event: &Event, agent: String) {
+pub(super) fn record_tool(thread: &mut Thread, event: &Event, agent: &str) {
     let Kind::Tool { id, name, input } = &event.kind else {
         return;
     };
 
-    push_call(event, agent, id, name, input, thread);
+    thread.limit_over(agent, "", event.ts);
+    thread.place_call(event, agent, Call::new(id, name, input, event.ts));
 }
 pub(super) fn record_tool_result(thread: &mut Thread, event: &Event, agent: &str) {
     let Kind::ToolResult { id, ok, output } = &event.kind else {
         return;
     };
 
-    set_call_output(thread, event, agent, id, *ok, output);
+    thread.place_result(event, agent, id, *ok, output);
 }
 pub(super) fn record_ask(thread: &mut Thread, event: &Event, agent: String) {
     let Kind::Ask { id, tool, input } = &event.kind else {
@@ -60,7 +67,9 @@ pub(super) fn record_answer(thread: &mut Thread, event: &Event, agent: String) {
 pub(super) fn record_turn_start(thread: &mut Thread, event: &Event, agent: String) {
     let Kind::TurnStart = &event.kind else { return };
 
-    thread.resumes.remove(&agent);
+    thread.settle_bands(&agent);
+    thread.close_red(&agent);
+    thread.open_run.remove(&agent);
     thread.scanning.remove(&agent);
     thread.turn_starts(&agent, event.ts);
     thread.busy.insert(agent);
@@ -75,9 +84,11 @@ pub(super) fn record_scan(thread: &mut Thread, event: &Event, agent: String) {
     }
 }
 pub(super) fn record_resume(thread: &mut Thread, event: &Event, agent: &str) {
-    let Kind::Resume { at } = &event.kind else { return };
+    let Kind::Resume { at, state, sub } = &event.kind else {
+        return;
+    };
 
-    set_resume(agent, *at, thread);
+    thread.limit_changed(agent, (*at, state, sub), event.ts);
 }
 pub(super) fn record_turn_end(thread: &mut Thread, event: &Event, agent: String) {
     let Kind::TurnEnd { error, .. } = &event.kind else {
@@ -103,11 +114,7 @@ pub(super) fn record_status(thread: &mut Thread, event: &Event, agent: String) {
 pub(super) fn record_join(thread: &mut Thread, event: &Event, agent: String) {
     let Kind::Join = &event.kind else { return };
 
-    thread.items.push(Item::Note {
-        agent,
-        text: "joined the thread".into(),
-        color: theme::pal().subtext0,
-    });
+    thread.note_crowd(agent, "joined");
 }
 pub(super) fn record_leave(thread: &mut Thread, event: &Event, agent: String) {
     let Kind::Leave = &event.kind else { return };
@@ -123,25 +130,17 @@ pub(super) fn record_moved(thread: &mut Thread, event: &Event, agent: String) {
         .file_name()
         .map_or_else(|| repo.clone(), |name| name.to_string_lossy().into_owned());
 
-    thread.items.push(Item::Note {
-        agent,
-        text: format!(
-            "moved to {name} · {branch} (was {})",
-            crate::infra::paths::tilde(std::path::Path::new(from))
-        ),
-        color: theme::pal().subtext0,
+    thread.note(Note {
+        under: format!("it was in {}", crate::infra::paths::tilde(std::path::Path::new(from))),
+        ..Note::line(agent, format!("moved to {name}, branch {branch}"))
     });
 }
-pub(super) fn record_error(thread: &mut Thread, event: &Event, agent: String) {
+pub(super) fn record_error(thread: &mut Thread, event: &Event, agent: &str) {
     let Kind::Error { message } = &event.kind else {
         return;
     };
 
-    thread.items.push(Item::Note {
-        agent,
-        text: message.clone(),
-        color: theme::pal().error(),
-    });
+    thread.note_error(agent, message);
 }
 pub(super) fn record_guard(thread: &mut Thread, event: &Event, agent: String) {
     let Kind::Guard { refs, later } = &event.kind else {
@@ -181,9 +180,10 @@ pub(super) fn record_edits(thread: &mut Thread, event: &Event, agent: String) {
         return;
     };
 
-    thread.items.push(Item::Edits {
-        agent,
-        text: format!("got the edits since its last turn · {summary}"),
+    thread.note_edits(agent, summary);
+    thread.edit_landed(super::stretch::Change {
+        at: event.ts,
+        call: String::new(),
     });
 }
 pub(super) fn record_compact(thread: &mut Thread, event: &Event, agent: String) {
@@ -197,19 +197,7 @@ pub(super) fn record_compact(thread: &mut Thread, event: &Event, agent: String) 
         return;
     };
 
-    let text = match how.as_str() {
-        "native" if *before > 0 => format!("context compacted · {}k → {}k tokens", before / 1000, after / 1000),
-        "native" => "context compacted".to_string(),
-        "restart" => "context compacted · fresh session, summary goes with the next message".to_string(),
-        "started" => format!("compacting the context · {note}"),
-        _ => format!("compact failed · {note}"),
-    };
-
-    thread.items.push(Item::Note {
-        agent,
-        text,
-        color: theme::pal().subtext0,
-    });
+    thread.note_memory(agent, how, (*before, *after), note);
 }
 pub(super) fn record_sub_thread(thread: &mut Thread, event: &Event, agent: String) {
     let Kind::SubThread { title, state, text, .. } = &event.kind else {

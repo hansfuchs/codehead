@@ -17,6 +17,7 @@ fn sleeper(busy: bool) -> Live {
         login: String::new(),
         signed: 0,
         exited: None,
+        behind: super::compact::Behind::default(),
     }
 }
 

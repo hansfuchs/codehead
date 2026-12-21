@@ -49,8 +49,8 @@ fn folds_runs_and_asks_verify_ask(mut thread: Thread) {
     ));
     thread.push(&event_of(Some("ada"), Kind::Ask { id: "q".into(), tool: "AskUserQuestion".into(), input: json!({"questions": [{"question": "color?", "header": "Color", "options": [{"label": "red", "description": ""}, {"label": "blue", "description": ""}], "multiSelect": false}]}) }));
 
-    // a Bash call, then a Read call: 2 kinds, 2 runs
-    assert_eq!(thread.items.len(), 4);
+    // a list, then a file: both look around, 1 run
+    assert_eq!(thread.items.len(), 3);
     assert!(thread.busy.contains("ada"));
 
     let mut ask = Picker::default();
@@ -69,6 +69,8 @@ fn folds_runs_and_asks_verify_ask(mut thread: Thread) {
             thoughts: Thoughts::Hidden,
             open_thoughts: &HashSet::new(),
             all_thoughts: false,
+            parts: &HashSet::new(),
+            steps: &HashSet::new(),
         },
         &ask,
     );
@@ -76,8 +78,7 @@ fn folds_runs_and_asks_verify_ask(mut thread: Thread) {
 
     assert!(dump.contains("  fix it"), "{dump}");
     assert!(dump.contains("📎 /tmp/a.png"), "{dump}");
-    assert!(dump.contains("▸ Bash: list · 1 call"), "{dump}");
-    assert!(dump.contains("◦ explore read x.rs · 1 call"), "{dump}");
+    assert!(dump.contains("▸ looking    at x.rs"), "{dump}");
     assert!(dump.contains("│ done now"), "{dump}");
     folds_runs_and_asks_verify_open(thread, &drawn, &dump);
 }
@@ -118,12 +119,14 @@ fn folds_runs_and_asks_verify_open(mut thread: Thread, drawn: &Drawn, dump: &str
             thoughts: Thoughts::Hidden,
             open_thoughts: &HashSet::new(),
             all_thoughts: false,
+            parts: &HashSet::new(),
+            steps: &HashSet::new(),
         },
         &Picker::default(),
     ));
 
     assert!(
-        open_dump.contains("│      sh") && open_dump.contains("│      ls") && open_dump.contains("│      b"),
+        open_dump.contains("│   saw        list") && open_dump.contains("│   read       x.rs"),
         "{open_dump}"
     );
 
@@ -167,7 +170,9 @@ fn folds_runs_and_asks_verify_state(mut thread: Thread) {
                 all_runs: false,
                 thoughts: Thoughts::Hidden,
                 open_thoughts: &HashSet::new(),
-                all_thoughts: false
+                all_thoughts: false,
+                parts: &HashSet::new(),
+                steps: &HashSet::new(),
             },
             &Picker::default()
         ))
@@ -218,10 +223,10 @@ fn open_runs_show_code_blocks() {
     ));
     let open: HashSet<usize> = [1, 2].into();
 
-    assert_code_blocks(&thread, cmd, &open);
+    assert_code_blocks(&thread, &open);
 }
 
-fn assert_code_blocks(thread: &Thread, cmd: &str, open: &HashSet<usize>) {
+fn assert_code_blocks(thread: &Thread, open: &HashSet<usize>) {
     for look in [Look::Bubbles, Look::Lines] {
         let drawn = draw(
             thread,
@@ -235,6 +240,8 @@ fn assert_code_blocks(thread: &Thread, cmd: &str, open: &HashSet<usize>) {
                 thoughts: Thoughts::Hidden,
                 open_thoughts: &HashSet::new(),
                 all_thoughts: false,
+                parts: &HashSet::new(),
+                steps: &HashSet::new(),
             },
             &Picker::default(),
         );
@@ -244,36 +251,17 @@ fn assert_code_blocks(thread: &Thread, cmd: &str, open: &HashSet<usize>) {
             eprintln!("{dump}");
         }
 
-        // the command: a sh block, wrapped (0 chars cut), with a copy button
+        // the command: whole, wrapped, 0 JSON around it
         assert!(
-            dump.contains(" sh ")
-                && dump.contains("copy")
-                && dump.contains("Bun.file")
-                && dump.contains("data/file.json"),
+            dump.contains("▾ ran        Show data") && dump.contains("command") && dump.contains("file.json"),
             "{dump}"
         );
+        assert!(dump.contains("output  1 line") && dump.contains("{\"a\": 1}"), "{dump}");
         assert!(
-            dump.contains(" - let a = 1;")
-                && dump.contains(" + let a = 2;")
-                && dump.contains("  +1 −1")
-                && !dump.contains("─┐"),
+            dump.contains("− let a = 1;") && dump.contains("+ let a = 2;") && !dump.contains("─┐"),
             "{dump}"
         );
-        assert!(dump.contains(" json ") && dump.contains("no match"), "{dump}");
+        assert!(dump.contains("no match"), "the edit failed: {dump}");
         assert!(widest(&drawn) <= 60, "{dump}");
-
-        // the copy button holds the whole command
-        assert!(drawn.rows.iter().any(|row| row.copies.iter().any(|copy| copy.2 == cmd)));
     }
-}
-
-#[test]
-fn a_running_run_counts_its_time_to_now_and_an_ended_one_to_its_end() {
-    let start = crate::engine::now_ms() - 5_000;
-
-    let running = run_secs(start, start, true);
-    let ended = run_secs(start, start + 1_200, false);
-
-    assert!((5.0..60.0).contains(&running), "{running}");
-    assert!((ended - 1.2).abs() < 0.001, "{ended}");
 }

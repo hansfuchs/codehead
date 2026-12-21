@@ -52,18 +52,17 @@ impl View {
             keys.push_str("alt+1 / F1: editor · ");
         }
 
-        let _ = write!(keys, "{sidebar}: threads · {quick}: quick · ctrl+.: actions");
-
-        if self.panes.pane != Pane::Code {
-            keys.push_str(" · ctrl+f: search the chat");
-        }
+        let _ = write!(
+            keys,
+            "{sidebar}: threads · {quick}: quick · ctrl+.: actions · ctrl+f: search the chat"
+        );
 
         keys
     }
 
-    /// The prompt takes the keys (not a side view, not the agents box).
+    /// The prompt takes the keys (not a side view, the agents box, an open question, a section).
     pub(super) fn prompt_keys(&self) -> bool {
-        (!self.side_view() || self.panes.prompt_focus) && self.agents.agents_focus.is_none()
+        self.region() == Region::Prompt
     }
 
     /// Where esc brings the keys back to.
@@ -72,6 +71,7 @@ impl View {
             Some(Region::View) if self.panes.pane == Pane::Code => "editor",
             Some(Region::View | Region::Panel | Region::Repos) => "view",
             Some(Region::Ask) => "question",
+            Some(Region::Sections) => "chat",
             _ => "prompt",
         }
     }
@@ -88,6 +88,10 @@ impl View {
             return format!("esc: {back} · ←→: agent · ↑↓: move · enter / 1-3: run · f: flow");
         }
 
+        if self.region() == Region::Sections {
+            return self.section_keys();
+        }
+
         match self.panes.pane {
             Pane::Changes if side && self.checkout_state.repo_focus => {
                 repo_hints(self.checkout_state.branch_focus, self.checkout_state.branch_pick()).into()
@@ -96,9 +100,9 @@ impl View {
             Pane::Merge if side => self.merge_state.merge.hints(),
             Pane::Files if side => "j k: move · ctrl+f: search · e: IDE · S S: share · ctrl+.: actions".into(),
             Pane::Code if side && self.code_shown() => {
-                format!("alt+1 / F1: prompt · {sidebar}: threads · {quick}: quick · alt+2-5: tabs")
+                format!("alt+1 / F1: chat · {sidebar}: threads · {quick}: quick · alt+2-5: tabs · esc esc: codehead")
             }
-            Pane::Code => "alt+1 / F1: editor · tab / shift+tab: panes · esc: interrupt · esc esc: codehead".into(),
+            Pane::Code => "alt+1 / F1: editor · tab: chat · esc: interrupt · esc esc: codehead".into(),
             Pane::Chat => "tab / shift+tab: panes · F1-F5: views · esc: interrupt · esc esc: codehead".into(),
             _ => "tab / shift+tab: panes · esc: back to the view · F1-F5: views".into(),
         }

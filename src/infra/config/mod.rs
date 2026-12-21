@@ -130,6 +130,17 @@ pub(crate) fn home() -> PathBuf {
     PathBuf::from(std::env::var("HOME").unwrap_or_default())
 }
 
+#[cfg(not(test))]
+pub(crate) fn config_home() -> PathBuf {
+    home().join(".config")
+}
+
+/// Tests never read or write the owner's agents.
+#[cfg(test)]
+pub(crate) fn config_home() -> PathBuf {
+    crate::engine::data_dir().join("config")
+}
+
 /// ~/.cache/codehead: snapshots, seen marks. A data dir in temp (tests, a test's host): its
 /// cache beside it, never the owner's (a test's 1-card snapshot was the owner's next sidebar list).
 pub(crate) fn cache_dir() -> PathBuf {

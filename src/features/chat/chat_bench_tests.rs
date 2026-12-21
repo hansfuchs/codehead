@@ -13,6 +13,8 @@ fn bench_draw() {
         thread.push(&error);
     }
 
+    thread.id = id;
+
     let all: HashSet<usize> = (0..=thread.runs).collect();
     let none = HashSet::new();
 
@@ -38,6 +40,8 @@ fn benchmark_case(thread: &Thread, name: &str, runs: &HashSet<usize>, none: &Has
         thoughts: Thoughts::Folded,
         open_thoughts: none,
         all_thoughts: false,
+        parts: &HashSet::new(),
+        steps: &HashSet::new(),
     };
     let mut ms = Vec::new();
     let mut rows = 0;
@@ -53,4 +57,49 @@ fn benchmark_case(thread: &Thread, name: &str, runs: &HashSet<usize>, none: &Has
         ms[1],
         ms[2]
     );
+}
+
+#[test]
+#[ignore = "prints a real thread: CODEHEAD_LOG=<events.jsonl> [CODEHEAD_OPEN=1]"]
+fn print_thread() {
+    let Ok(path) = std::env::var("CODEHEAD_LOG") else {
+        return;
+    };
+
+    let width = std::env::var("CODEHEAD_WIDTH")
+        .ok()
+        .and_then(|text| text.parse().ok())
+        .unwrap_or(120);
+
+    let mut thread = Thread::default();
+
+    for line in std::fs::read_to_string(path).unwrap().lines() {
+        if let Ok(event) = serde_json::from_str(line) {
+            thread.push(&event);
+        }
+    }
+
+    let fold = Fold {
+        runs: &HashSet::new(),
+        all_runs: std::env::var("CODEHEAD_OPEN").is_ok(),
+        thoughts: Thoughts::Folded,
+        open_thoughts: &HashSet::new(),
+        all_thoughts: false,
+        parts: &HashSet::new(),
+        steps: &HashSet::new(),
+    };
+
+    let drawn = draw(
+        &thread,
+        Look::Lines,
+        width,
+        &Colors::new(),
+        &[],
+        &fold,
+        &Picker::default(),
+    );
+
+    for row in &drawn.rows {
+        println!("{}", row.line);
+    }
 }

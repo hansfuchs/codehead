@@ -20,6 +20,8 @@ fn memo_redraw_shows_new_tool_output_and_equals_a_cold_draw() {
         thoughts: Thoughts::Hidden,
         open_thoughts: &none,
         all_thoughts: false,
+        parts: &HashSet::new(),
+        steps: &HashSet::new(),
     };
     let first = text(&draw(
         &thread,
@@ -132,6 +134,8 @@ fn a_full_draw_warms_exactly_the_bodies_it_draws() {
         thoughts: Thoughts::Hidden,
         open_thoughts: &none,
         all_thoughts: false,
+        parts: &HashSet::new(),
+        steps: &HashSet::new(),
     };
     let colors = Colors::from([("ada".to_string(), Color::Cyan), ("bob".to_string(), Color::Red)]);
 

@@ -1,12 +1,10 @@
 use self::messages::{AnswerContent, LineMessageContext, TextContent};
 use super::prefix::{Checkpoint, State};
 use super::{
-    Attachment, Call, Color, Colors, Drawn, Fold, HashMap, Hit, Item, Line, Picker, Row, Span, Style, Thoughts, Thread,
-    UnicodeWidthStr, ask_rows, ask_title, attachments, badge, call_summary, clip_row, clock, color_of, edits_row,
-    guard_rows, kid_rows, kid_tag, kinds, link_markers, markdown, memo, note_rows, run_secs, run_summary,
-    run_thought_rows, shell_rows, sub_rows, theme, thought_count, thought_rows, tool_label,
+    Attachment, Color, Colors, Drawn, Fold, HashMap, Item, Line, Message, Picker, Row, Run, Span, Style, Thoughts,
+    Thread, UnicodeWidthStr, ask_rows, ask_title, attachments, badge, clip_row, clock, color_of, draw_note, guard_rows,
+    kid_rows, kid_tag, link_markers, markdown, memo, sections, shell_rows, theme, thought_rows,
 };
-use std::fmt::Write as FormatWrite;
 
 /// The agents' message bodies of a full draw (`memo::warm_markdown`), as `draw_message_lines` lays them out.
 fn line_jobs<'text>(thread: &'text Thread, colors: &Colors, width: usize) -> Vec<memo::Job<'text>> {
@@ -75,7 +73,7 @@ pub(super) fn draw_lines(
             },
             blank,
             divider,
-            item,
+            (idx, item),
         );
     }
 
@@ -87,7 +85,7 @@ fn draw_line_item(
     mut context: LineRenderContext<'_>,
     blank: impl Fn(&mut Drawn),
     divider: impl Fn(&mut Drawn, Color, &str),
-    item: &Item,
+    (idx, item): (usize, &Item),
 ) {
     context.drawn.starts.push(context.drawn.rows.len());
 
@@ -95,20 +93,26 @@ fn draw_line_item(
         Item::Prompt { from, to, text, ts } if from == "owner" => {
             draw_owner_prompt(context.width, context.drawn, blank, context.last_agent, to, text, *ts);
         }
-        Item::Prompt { .. } => {
-            render_line_prompt(&mut context, &blank, &divider, item);
-        }
+        // the owner's alone is in this form
+        Item::Prompt { .. } => {}
+        Item::Message(message) => draw_agent_message(&mut context, &blank, idx, message),
         // only thoughts, hidden: 0 rows
         Item::Text { text, thoughts, .. }
             if text.trim().is_empty() && (thoughts.is_empty() || context.fold.thoughts == Thoughts::Hidden) => {}
         Item::Text { .. } => {
             render_line_text(&mut context, &blank, &divider, item);
         }
-        Item::Run { .. } => {
-            render_line_run(&mut context, &blank, &divider, item);
-        }
-        Item::Sub { .. } => {
-            render_line_sub(&mut context, &blank, &divider, item);
+        Item::Run(run) if sections::is_silent(context.thread, context.fold, idx, run) => {}
+        Item::Run(run) => draw_run_item(&mut context, &blank, idx, run),
+        Item::Sub { agent, sub, ts, key } => {
+            let color = color_of(context.colors, agent);
+
+            blank(context.drawn);
+            context
+                .drawn
+                .rows
+                .push(Row::plain(Line::from(badge(agent, color, *ts))));
+            draw_subagent_end(&mut context, (idx, color), *sub, *key);
         }
         Item::Kid { .. } => {
             render_line_kid(&mut context, &blank, &divider, item);
@@ -116,20 +120,25 @@ fn draw_line_item(
         Item::Shell { .. } => {
             render_line_shell(&mut context, &blank, &divider, item);
         }
-        Item::Note { .. } => {
-            render_line_note(&mut context, &blank, &divider, item);
-        }
-        Item::Guard { agent, refs, later } => {
-            let color = color_of(context.colors, agent);
-
-            context
-                .drawn
-                .rows
-                .extend(guard_rows((agent, color), refs, later, context.width));
+        Item::Note(note) => {
+            draw_note(context.drawn, note, context.fold, context.width);
             *context.last_agent = None;
         }
-        Item::Edits { .. } => {
-            render_line_edits(&mut context, &blank, &divider, item);
+        Item::Guard { agent, refs, later } => {
+            context.drawn.rows.extend(guard_rows(agent, refs, later, context.width));
+            *context.last_agent = None;
+        }
+        Item::House(house) => {
+            let site = sections::Site {
+                thread: context.thread,
+                fold: context.fold,
+                item: idx,
+                width: context.width,
+                margin: vec![Span::raw("  ")],
+            };
+
+            sections::draw_house(&site, context.drawn, house);
+            *context.last_agent = None;
         }
         Item::Settled { .. } => {
             render_line_settled(&mut context, &blank, &divider, item);
@@ -137,76 +146,36 @@ fn draw_line_item(
     }
 }
 
-fn draw_agent_prompt(
-    context: &mut LineRenderContext<'_>,
-    blank: &impl Fn(&mut Drawn),
-    from: &str,
-    to: &[String],
-    text: &str,
-    ts: u64,
-) {
-    blank(context.drawn);
-    let color = color_of(context.colors, from);
-    let mut head = badge(from, color, ts);
+fn draw_agent_message(context: &mut LineRenderContext<'_>, blank: &impl Fn(&mut Drawn), idx: usize, message: &Message) {
+    let color = color_of(context.colors, &message.from);
 
-    head.push(Span::styled(format!(" → {}", to.join(", ")), theme::muted()));
-    context.drawn.rows.push(Row::plain(Line::from(head)));
-    let bar = [Span::styled("┆ ", Style::default().fg(color))];
-
-    context
-        .drawn
-        .rows
-        .extend(markdown::plain(text.trim_end(), context.width, theme::muted(), &bar));
-    *context.last_agent = None;
-}
-
-fn draw_subagent_end(
-    context: &mut LineRenderContext<'_>,
-    blank: &impl Fn(&mut Drawn),
-    agent: &str,
-    sub: usize,
-    ts: u64,
-    key: usize,
-) {
-    let color = color_of(context.colors, agent);
-
-    blank(context.drawn);
-    context.drawn.rows.push(Row::plain(Line::from(badge(agent, color, ts))));
-
-    if let Some(subagent) = context.thread.subs.get(sub) {
-        sub_rows(
-            context.drawn,
-            subagent,
-            sub,
-            key,
-            context.fold,
-            context.width,
-            &[Span::styled("│ ", Style::default().fg(color))],
-        );
+    if !sections::follows_message(context.thread, idx) {
+        blank(context.drawn);
     }
 
+    let site = sections::Site {
+        thread: context.thread,
+        fold: context.fold,
+        item: idx,
+        width: context.width,
+        margin: vec![Span::styled("┆ ", Style::default().fg(color))],
+    };
+
+    sections::draw_message(&site, context.drawn, message, color);
     *context.last_agent = None;
 }
 
-fn draw_note_line(context: LineNoteContext<'_>, item: &Item, agent: &str, text: &str, color: Color) {
-    let LineNoteContext {
-        thread,
-        colors,
-        roster,
-        width,
-        drawn,
-        last_agent,
-    } = context;
+fn draw_subagent_end(context: &mut LineRenderContext<'_>, (idx, color): (usize, Color), sub: usize, key: usize) {
+    let site = sections::Site {
+        thread: context.thread,
+        fold: context.fold,
+        item: idx,
+        width: context.width,
+        margin: vec![Span::styled("│ ", Style::default().fg(color))],
+    };
 
-    drawn.rows.extend(note_rows(
-        thread,
-        item,
-        (agent, color_of(colors, agent)),
-        (text, color),
-        roster,
-        width,
-    ));
-    *last_agent = None;
+    sections::draw_sub(&site, context.drawn, sub, key);
+    *context.last_agent = None;
 }
 
 fn finish_draw_lines(
@@ -230,120 +199,32 @@ fn finish_draw_lines(
     drawn
 }
 
-fn draw_run_item(
-    layout: &mut RunRenderContext<'_>,
-    blank: impl Fn(&mut Drawn),
-    divider: impl Fn(&mut Drawn, Color, &str),
-    content: RunContent<'_>,
-) {
-    let RunContent {
-        agent,
-        key,
-        calls,
-        start,
-        end,
-        thoughts,
-    } = content;
+/// The row of RUN and what is open under it: under the agent's name, 0 rows between 2 of them.
+fn draw_run_item(context: &mut LineRenderContext<'_>, blank: &impl Fn(&mut Drawn), idx: usize, run: &Run) {
+    let color = color_of(context.colors, &run.agent);
+    let margin = vec![Span::styled("│ ", Style::default().fg(color))];
 
-    let color = begin_run(layout, &blank, &divider, agent, start);
-    let shown = layout.fold.run(key);
-    let running = calls.iter().any(|call| call.output.is_none()) && layout.thread.busy.contains(agent);
-    let mark = layout.fold.run_mark(key, running);
-    let summary = summary_with_thoughts(calls, run_secs(start, end, running), thoughts, layout.fold);
-
-    let fold: &Fold<'_> = layout.fold;
-    let width: usize = layout.width;
-    let drawn: &mut Drawn = layout.drawn;
-
-    let think = fold.thoughts != Thoughts::Hidden && (shown || fold.thoughts == Thoughts::Open);
-    let tbar = [Span::styled("│   ", Style::default().fg(color))];
-    let rest = [Span::styled("│   ", Style::default().fg(color))];
-
-    run_head_rows(drawn, key, calls, &summary, width, (color, mark));
-
-    let body_at = drawn.rows.len();
-
-    if !shown {
-        drawn.rows.extend(kinds::peek_rows(layout.thread, calls, width, &rest));
+    if context.last_agent.as_deref() != Some(&run.agent) {
+        blank(context.drawn);
+        context
+            .drawn
+            .rows
+            .push(Row::plain(Line::from(badge(&run.agent, color, run.start))));
+        *context.last_agent = Some(run.agent.clone());
+        *context.minute = clock(run.start);
+    } else if !sections::follows_run(context.thread, context.fold, idx) {
+        context.drawn.rows.push(Row::plain(Line::from(margin.clone())));
     }
 
-    if think && !shown {
-        for calls_before in 0..=calls.len() {
-            run_thought_rows(drawn, thoughts, calls_before, width, &tbar);
-        }
-    }
+    let site = sections::Site {
+        thread: context.thread,
+        fold: context.fold,
+        item: idx,
+        width: context.width,
+        margin,
+    };
 
-    if shown {
-        draw_run_calls(width, drawn, calls, thoughts, color, think, &tbar);
-    }
-
-    drawn.body(body_at, Hit::Run(key));
-}
-
-/// The row of run KEY: bar, MARK, the kind of its work, SUMMARY (wrapped: under the mark).
-fn run_head_rows(
-    drawn: &mut Drawn,
-    key: usize,
-    calls: &[Call],
-    summary: &str,
-    width: usize,
-    (color, mark): (Color, &'static str),
-) {
-    let row_at = drawn.rows.len();
-    let (word, word_style) = kinds::tag(calls);
-    let pre = [
-        Span::styled("│ ", Style::default().fg(color)),
-        Span::styled(mark, theme::accent()),
-        Span::styled(word, word_style),
-    ];
-    let rest = [Span::styled("│   ", Style::default().fg(color))];
-
-    for (i, row) in markdown::plain(summary, width, theme::muted(), &pre)
-        .into_iter()
-        .enumerate()
-    {
-        let row = if i == 0 {
-            row
-        } else {
-            Row {
-                line: Line::from([rest.to_vec(), row.line.spans[3..].to_vec()].concat()),
-                ..row
-            }
-        };
-
-        drawn.hits.insert(row_at + i, Hit::Run(key));
-        drawn.rows.push(row);
-    }
-}
-
-fn draw_run_calls(
-    width: usize,
-    drawn: &mut Drawn,
-    calls: &[Call],
-    thoughts: &[(usize, String)],
-    color: Color,
-    think: bool,
-    tbar: &[Span<'static>; 1],
-) {
-    for (i, call) in calls.iter().enumerate() {
-        if think {
-            run_thought_rows(drawn, thoughts, i, width, tbar);
-        }
-
-        let head = format!("{} {}", tool_label(&call.name), call_summary(&call.name, &call.input));
-        let bar = [Span::styled("│   ", Style::default().fg(color))];
-
-        drawn.rows.extend(markdown::plain(&head, width, theme::text(), &bar));
-        drawn.rows.extend(memo::call(
-            call,
-            width,
-            &[Span::styled("│     ", Style::default().fg(color))],
-        ));
-    }
-
-    if think {
-        run_thought_rows(drawn, thoughts, calls.len(), width, tbar);
-    }
+    sections::draw(&site, context.drawn, run);
 }
 
 mod messages;
@@ -360,79 +241,5 @@ pub(super) struct LineRenderContext<'render> {
     pub(super) minute: &'render mut String,
 }
 
-pub(super) struct LineNoteContext<'render> {
-    pub(super) thread: &'render Thread,
-    pub(super) colors: &'render HashMap<String, Color>,
-    pub(super) roster: &'render [(String, String)],
-    pub(super) width: usize,
-    pub(super) drawn: &'render mut Drawn,
-    pub(super) last_agent: &'render mut Option<String>,
-}
-
-pub(super) struct RunRenderContext<'render> {
-    pub(super) thread: &'render Thread,
-    pub(super) colors: &'render HashMap<String, Color>,
-    pub(super) fold: &'render Fold<'render>,
-    pub(super) width: usize,
-    pub(super) drawn: &'render mut Drawn,
-    pub(super) last_agent: &'render mut Option<String>,
-    pub(super) minute: &'render mut String,
-}
-
-#[derive(Clone, Copy)]
-pub(super) struct RunContent<'render> {
-    pub(super) agent: &'render String,
-    pub(super) key: usize,
-    pub(super) calls: &'render Vec<Call>,
-    pub(super) start: u64,
-    pub(super) end: u64,
-    pub(super) thoughts: &'render Vec<(usize, String)>,
-}
-
-fn begin_run(
-    layout: &mut RunRenderContext<'_>,
-    blank: &impl Fn(&mut Drawn),
-    divider: &impl Fn(&mut Drawn, Color, &str),
-    agent: &str,
-    start: u64,
-) -> Color {
-    let color = color_of(layout.colors, agent);
-
-    if layout.last_agent.as_deref() != Some(agent) {
-        blank(layout.drawn);
-        layout
-            .drawn
-            .rows
-            .push(Row::plain(Line::from(badge(agent, color, start))));
-        *layout.last_agent = Some(agent.to_string());
-    } else if *layout.minute != clock(start) {
-        blank(layout.drawn);
-        divider(layout.drawn, color, &clock(start));
-    }
-
-    *layout.minute = clock(start);
-
-    color
-}
-
-fn summary_with_thoughts(calls: &[Call], secs: f64, thoughts: &[(usize, String)], fold: &Fold) -> String {
-    let failed = calls
-        .iter()
-        .filter(|call| matches!(call.output, Some((false, _))))
-        .count();
-    let mut summary = run_summary(calls, secs);
-
-    summary.push_str(&thought_count(thoughts, fold));
-
-    if failed > 0 {
-        write!(summary, " · {failed} failed").unwrap();
-    }
-
-    summary
-}
-
 mod routes;
-use routes::{
-    render_line_edits, render_line_kid, render_line_note, render_line_prompt, render_line_run, render_line_settled,
-    render_line_shell, render_line_sub, render_line_text,
-};
+use routes::{render_line_kid, render_line_settled, render_line_shell, render_line_text};

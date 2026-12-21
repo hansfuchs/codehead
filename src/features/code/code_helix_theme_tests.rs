@@ -100,6 +100,35 @@ fn turns(session: &mut Session, ground: Color) -> bool {
 }
 
 #[test]
+fn helixs_last_row_has_the_bg_of_its_status_line() {
+    let area = Rect::new(2, 1, 10, 4);
+    let mut worn = Worn {
+        palette: Some(preset("lavender")),
+        owner: PathBuf::new(),
+    };
+
+    let painted = |worn: &Worn| {
+        let mut buf = Buffer::empty(Rect::new(0, 0, 14, 6));
+
+        paint_command_row(&mut buf, area, Some(worn));
+
+        (0..6).map(|y| buf[(5, y)].bg).collect::<Vec<_>>()
+    };
+
+    let ours = painted(&worn);
+
+    worn.palette = None;
+
+    let mut want = vec![Color::Reset; 6];
+
+    assert_eq!(painted(&worn), want, "the owner's theme");
+
+    want[4] = bar(&preset("lavender"));
+
+    assert_eq!(ours, want);
+}
+
+#[test]
 fn a_running_helix_wears_the_palette_and_follows_it() {
     let _alone = crate::features::code::helix_alone();
     let dir = crate::infra::fixture::temp_dir("helix-theme");

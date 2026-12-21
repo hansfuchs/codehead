@@ -234,7 +234,7 @@ fn hint_review(view: &mut View, event: &store::Event) {
 /// the view offers an agent on another harness or account to take over (ctrl+. → r), once per pair.
 fn offer_fallback(view: &mut View, event: &store::Event) {
     let Some(agent) = event.agent.as_deref() else { return };
-    let stopped = matches!(event.kind, store::Kind::Resume { .. });
+    let stopped = matches!(&event.kind, store::Kind::Resume { at, sub, .. } if *at > 0 && sub.is_empty());
     let ended = matches!(event.kind, store::Kind::TurnEnd { .. });
     if !(stopped || ended) || event.ts + HINT_AGE_MS < crate::engine::now_ms() {
         return;

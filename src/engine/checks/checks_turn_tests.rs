@@ -131,3 +131,33 @@ fn a_symlinked_test_file_never_reaches_the_base() {
 
     let _ = std::fs::remove_file(&secret);
 }
+
+#[test]
+fn a_round_logs_its_start_and_its_end_for_the_chat() {
+    let _lock = crate::engine::ENV_LOCK.lock();
+    let dir = repo("events");
+    let id = format!("turn-test-events-{}", std::process::id());
+    let mut config = Config::default();
+
+    config.set(Kind::Lint, "echo 'error: bad' ; echo ' --> src/lib.rs:2:1'; exit 1");
+    super::super::config::save(&dir, &config).unwrap();
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "checks"]);
+
+    let tree = crate::engine::edits::tree(&dir).unwrap();
+
+    check_all(&id, &dir, &tree);
+
+    let rounds: Vec<_> = crate::engine::store::events(&id)
+        .into_iter()
+        .filter_map(|event| match event.kind {
+            StoreKind::Checks { running, runs, .. } => Some((running, runs)),
+            _ => None,
+        })
+        .collect();
+
+    assert_eq!(rounds.len(), 2, "{rounds:?}");
+    assert_eq!(rounds[0].0, [Kind::Lint]);
+    assert_eq!(rounds[1].1[0].state, State::Fail);
+    assert_eq!(rounds[1].1[0].causes[0].title, "bad");
+}

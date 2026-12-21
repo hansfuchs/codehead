@@ -1,4 +1,4 @@
-use super::{Duration, Instant, Pane, Path, PathBuf, View, json, store};
+use super::{Duration, Instant, Pane, Path, PathBuf, Region, View, json, store};
 
 impl View {
     /// Switch to view PANE. The changes view: git read at once, keys to the view.
@@ -18,9 +18,8 @@ impl View {
         }
 
         self.panes.pane = pane;
-
-        // the code tab: the keys stay with the prompt until alt+1 hands them to the editor
-        self.panes.prompt_focus = pane == Pane::Code;
+        self.stream.cursor = None;
+        self.panes.prompt_focus = false;
         self.checkout_state.repo_focus = false;
         self.checkout_state.branch_focus = false;
         self.stream.dirty = true;
@@ -211,7 +210,7 @@ impl View {
             crate::screens::merge::Act::Toast(toast) => self.toast(toast),
             crate::screens::merge::Act::Open(file, line) => self.open_at(&file, line),
             crate::screens::merge::Act::Prompt(text) => {
-                self.stream.back = 0;
+                self.stream.go_live();
                 let to = self.default_to().join(", ");
 
                 self.send_prompt(&text);
@@ -229,14 +228,14 @@ impl View {
             crate::features::changes::Act::Commit(scope) => self.ship(scope),
             // the ship section's agent steps: a message to the thread's agents (0 sub-thread)
             crate::features::changes::Act::Task(task) => {
-                self.stream.back = 0;
+                self.stream.go_live();
                 let to = self.default_to().join(", ");
 
                 self.send_prompt(&task);
                 self.toast(format!("ship step sent to {to}"));
             }
             crate::features::changes::Act::Send(text) => {
-                self.stream.back = 0;
+                self.stream.go_live();
                 let to = self.default_to().join(", ");
 
                 self.send_prompt(&text);
@@ -244,7 +243,7 @@ impl View {
             }
             // an @agent in a comment / reply: to that agent now, the comment's thread along
             crate::features::changes::Act::Mention { to, text, context } => {
-                self.stream.back = 0;
+                self.stream.go_live();
                 self.bring_front(&to);
                 self.prompt.pending.push((text.clone(), Instant::now(), None));
                 self.stream.dirty = true;
@@ -301,6 +300,10 @@ impl View {
                     .map_or_else(|_| path.clone(), |relative| relative.display().to_string())
             })
             .collect();
+
+        if self.code_alone() {
+            self.set_region(Region::Prompt);
+        }
 
         self.prompt.input.insert(&format!("{} ", shown.join(" ")));
         self.toast(format!("in the prompt: {}", shown.join(" ")));

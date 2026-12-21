@@ -52,6 +52,8 @@ fn assert_owner_bubble(mut thread: Thread) {
             thoughts: Thoughts::Hidden,
             open_thoughts: &HashSet::new(),
             all_thoughts: false,
+            parts: &HashSet::new(),
+            steps: &HashSet::new(),
         },
         &Picker::default(),
     );
@@ -94,10 +96,13 @@ fn assert_agent_box(mut thread: Thread, drawn: &Drawn, dump: &str, rows: &[&str]
         "{dump}"
     );
 
-    let list = rows.iter().position(|row| row.starts_with("  ▸ List files")).unwrap();
+    let list = rows
+        .iter()
+        .position(|row| row.starts_with("  ▸ looked     List files"))
+        .unwrap();
 
     assert!(cells[list].width() == 50, "{dump}");
-    assert!(rows.iter().any(|row| row.starts_with("    1 call · 0.0s")), "{dump}");
+    assert!(rows[list].ends_with(" 0s"), "{dump}");
     assert!(
         rows.iter().any(|row| row.starts_with("  ※ SUMMARY"))
             && rows.iter().any(|row| row.starts_with("  DONE. it works.")),
@@ -137,6 +142,8 @@ fn assert_answered_question(mut thread: Thread) {
             thoughts: Thoughts::Hidden,
             open_thoughts: &HashSet::new(),
             all_thoughts: false,
+            parts: &HashSet::new(),
+            steps: &HashSet::new(),
         },
         &Picker::default(),
     ));
@@ -187,6 +194,8 @@ fn assert_declined_ask(mut thread: Thread) {
             thoughts: Thoughts::Hidden,
             open_thoughts: &HashSet::new(),
             all_thoughts: false,
+            parts: &HashSet::new(),
+            steps: &HashSet::new(),
         },
         &Picker::default(),
     ));
@@ -232,6 +241,8 @@ fn answers_to_several_questions_show_as_numbered_lists() {
             thoughts: Thoughts::Hidden,
             open_thoughts: &HashSet::new(),
             all_thoughts: false,
+            parts: &HashSet::new(),
+            steps: &HashSet::new(),
         },
         &Picker::default(),
     ));
@@ -280,6 +291,8 @@ fn agent_boxes_stop_at_120_columns_owner_bubbles_stay_right() {
             thoughts: Thoughts::Hidden,
             open_thoughts: &HashSet::new(),
             all_thoughts: false,
+            parts: &HashSet::new(),
+            steps: &HashSet::new(),
         },
         &Picker::default(),
     );

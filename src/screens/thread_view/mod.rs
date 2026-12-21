@@ -27,7 +27,7 @@ mod draw_layout;
 mod draw_overlays;
 mod draw_pane;
 mod draw_prompt;
-use draw_layout::{ActivityLayout, PromptLayout};
+use draw_layout::ActivityLayout;
 mod editor;
 mod events;
 mod flow;
@@ -72,6 +72,7 @@ mod keys_panes;
 mod keys_prompt;
 mod keys_scroll;
 mod keys_search;
+mod keys_sections;
 mod mouse;
 mod mouse_chrome;
 mod mouse_click;
@@ -101,6 +102,7 @@ mod stream_geometry;
 mod stream_overlays;
 mod stream_pending;
 mod stream_rows;
+mod stream_sections;
 mod stream_selection;
 mod subscription;
 
@@ -137,7 +139,7 @@ use runtime::to_main;
 pub(crate) use runtime::{code_key_frame, open_1st_frame};
 pub(crate) use runtime::{run, run_with};
 use shell_command::{busiest_checkout, cd_target, git_push, shell};
-use stream_geometry::{back_for, back_for_row, content_cols, item_ts, top_anchor, word_at};
+use stream_geometry::{back_for, content_cols, drawn_cols, item_ts, top_anchor, word_at};
 use subscription::subscribe;
 
 pub(crate) enum Exit {
@@ -273,6 +275,8 @@ enum Region {
     Repos,
     /// The picker of an open question.
     Ask,
+    /// The rows of work in the chat: a cursor on them (`keys_sections`).
+    Sections,
     /// The agents box above the prompt (the chat tab).
     Agents,
 }
@@ -452,6 +456,10 @@ mod select_tests;
 #[cfg(test)]
 #[path = "thread_view_section_tests.rs"]
 mod section_tests;
+
+#[cfg(test)]
+#[path = "thread_view_section_keys_tests.rs"]
+mod section_keys_tests;
 
 #[cfg(test)]
 #[path = "thread_view_subagent_tests.rs"]

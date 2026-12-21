@@ -80,7 +80,6 @@ pub(super) struct Runtime {
     pub(super) wake: bool,
     pub(super) flows_due: bool,
     pub(super) notes_version: u64,
-    pub(super) count_second: u64,
     _subscription: subscription::Unsub,
 }
 
@@ -140,7 +139,6 @@ impl Runtime {
             wake: true,
             flows_due: true,
             notes_version: crate::domain::notifications::version() + crate::infra::bus::version(),
-            count_second: 0,
             _subscription: subscription,
         })
     }

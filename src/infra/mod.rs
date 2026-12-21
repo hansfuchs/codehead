@@ -32,6 +32,7 @@ pub(crate) mod shim_writes;
 pub(crate) mod skills;
 pub(crate) mod spawn;
 pub(crate) mod ssh;
+pub(crate) mod stand_in;
 pub(crate) mod stray_paths;
 pub(crate) mod styles;
 pub(crate) mod terminal;

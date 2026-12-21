@@ -1,8 +1,6 @@
-use super::kinds::{CheckResult, Facts, check_command, kind_of, record_check, verdict};
-use super::{Ask, Call, Event, Item, KID, Kind, Sub, Thread, Value, theme};
-
-/// Most items back a tool result looks for its call.
-const RESULT_REACH: usize = 64;
+use super::run::Call;
+use super::{Ask, Event, Item, KID, Kind, Message, Note, Sub, Thread, usage_limit};
+use crate::domain::outcome::ended::Ended;
 use std::fmt::Write as FormatWrite;
 use std::ops::ControlFlow;
 
@@ -27,7 +25,7 @@ impl Thread {
     }
 
     /// Item I to change in place: the rows kept from I on are stale (`prefix`).
-    fn item_mut(&mut self, i: usize) -> Option<&mut Item> {
+    pub(super) fn item_mut(&mut self, i: usize) -> Option<&mut Item> {
         self.touched.set(self.touched.get().min(i));
         self.items.get_mut(i)
     }
@@ -49,7 +47,6 @@ impl Thread {
         sorted(self.scanning.iter().cloned().collect()).hash(&mut hasher);
         sorted(self.status.iter().map(|entry| format!("{entry:?}")).collect()).hash(&mut hasher);
         sorted(self.models.iter().map(|entry| format!("{entry:?}")).collect()).hash(&mut hasher);
-        sorted(self.resumes.iter().map(|entry| format!("{entry:?}")).collect()).hash(&mut hasher);
 
         // what changes in a subagent after its start: 0 prompt text hashed per event (a log
         // replay pushes each event)
@@ -70,7 +67,7 @@ impl Thread {
     }
     /// Items of the runs still open (an agent's calls append to them in place).
     pub(crate) fn open_runs(&self) -> Vec<usize> {
-        self.open_run.values().copied().collect()
+        self.open_run.values().flatten().copied().collect()
     }
     /// The owner's messages, oldest first (compose history).
     pub(crate) fn sent(&self) -> Vec<String> {
@@ -132,99 +129,45 @@ fn push_settled(event: &Event, agent: String, allow: bool, label: &str, thread: 
 fn end_turn(event: &Event, agent: String, error: Option<&str>, thread: &mut Thread) {
     // thoughts at the turn's end: into its open run, else a message of their own
     if let Some(rest) = thread.pending.remove(&agent) {
-        if let Some(Item::Run { calls, thoughts, .. }) =
-            thread.open_run.get(&agent).copied().and_then(|i| thread.item_mut(i))
-        {
-            thoughts.extend(rest.into_iter().map(|thought| (calls.len(), thought)));
+        if let Some(run) = thread.last_open(&agent) {
+            let at = run.calls.len();
+
+            run.thoughts.extend(rest.into_iter().map(|thought| (at, thought)));
         } else {
             thread.pending.insert(agent.clone(), rest);
             thread.text(agent.clone(), String::new(), event.ts);
         }
     }
 
-    cut_open_calls(thread, &agent);
+    let how = match error {
+        Some(crate::engine::host::INTERRUPTED) => Ended::ByOwner,
+        Some("session ended") => Ended::WithCodehead,
+        _ => Ended::Unseen,
+    };
+
+    thread.cut_calls(&agent, &how, event.ts);
     thread.open_run.remove(&agent);
     thread.busy.remove(&agent);
+    thread.open_red(&agent);
     thread.turn_ends(&agent, event.ts, error.is_none());
 
     // a turn ends: its open asks are moot
     thread.asks.retain(|ask| ask.agent != *agent);
 
+    thread.note_due(&agent);
+
     match error {
         None | Some("session ended") => {}
-        // the owner's esc: a note, 0 error hint
-        Some(crate::engine::host::INTERRUPTED) => thread.items.push(Item::Note {
-            agent,
-            text: "interrupted".into(),
-            color: theme::pal().subtext0,
-        }),
-        Some(err) => thread.items.push(Item::Note {
-            agent,
-            text: err.to_string(),
-            color: theme::pal().error(),
-        }),
+        Some(crate::engine::host::INTERRUPTED) => {
+            thread.note(Note::line(agent, "stopped, as you asked"));
+        }
+        Some(err) if usage_limit(err) => thread.limit_reached(&agent, err, event.ts),
+        Some(err) => thread.note_error(&agent, err),
     }
 }
 
-fn push_call(event: &Event, agent: String, id: &str, name: &str, input: &Value, thread: &mut Thread) {
-    let call = Call {
-        id: id.to_owned(),
-        name: name.to_owned(),
-        input: input.clone(),
-        output: None,
-        facts: Facts::default(),
-    };
-    let before = thread.pending.remove(&agent).unwrap_or_default();
-
-    let i = run_for(event, agent, &call, thread);
-
-    if let Some(Item::Run {
-        calls, end, thoughts, ..
-    }) = thread.item_mut(i)
-    {
-        thoughts.extend(before.into_iter().map(|thought| (calls.len(), thought)));
-        calls.push(call);
-        *end = event.ts;
-    }
-}
-
-/// The run CALL goes into: the open one of AGENT when it holds calls of the same kind, else a
-/// new one (a run row names 1 kind of work: explore, change, check).
-fn run_for(event: &Event, agent: String, call: &Call, thread: &mut Thread) -> usize {
-    let open = thread.open_run.get(&agent).copied();
-
-    let same = open.is_some_and(|i| match &thread.items[i] {
-        Item::Run { calls, .. } => calls.first().is_none_or(|first| kind_of(first) == kind_of(call)),
-        _ => false,
-    });
-    if let Some(i) = open.filter(|_| same) {
-        return i;
-    }
-
-    thread.runs += 1;
-    thread.open_run.insert(agent.clone(), thread.items.len());
-    thread.items.push(Item::Run {
-        agent,
-        key: thread.runs,
-        calls: Vec::new(),
-        start: event.ts,
-        end: event.ts,
-        thoughts: Vec::new(),
-    });
-
-    thread.items.len() - 1
-}
-
-fn set_resume(agent: &str, at: u64, thread: &mut Thread) {
-    if at == 0 {
-        thread.resumes.remove(agent);
-    } else {
-        thread.resumes.insert(agent.to_string(), at);
-    }
-}
-
-fn push_status(agent: String, state: &String, note: &String, thread: &mut Thread) {
-    thread.status.insert(agent.clone(), (state.clone(), note.clone()));
+fn push_status(agent: String, state: &str, note: &str, thread: &mut Thread) {
+    thread.status.insert(agent.clone(), (state.to_owned(), note.to_owned()));
 
     // `working`: 0 chat row (the agent card shows a turn as working…; the note says
     // what its next messages say anyway)
@@ -232,20 +175,7 @@ fn push_status(agent: String, state: &String, note: &String, thread: &mut Thread
         return;
     }
 
-    let text = if note.is_empty() {
-        state.clone()
-    } else {
-        format!("{state} · {note}")
-    };
-
-    let color = match state.as_str() {
-        "blocked" => theme::pal().attention(),
-        "review" => theme::pal().info(),
-        "done" => theme::pal().success(),
-        _ => theme::pal().subtext0,
-    };
-
-    thread.items.push(Item::Note { agent, text, color });
+    thread.note_status(agent, state, note);
 }
 
 fn end_subagent(event: &Event, agent: String, id: &String, state: &str, result: &String, thread: &mut Thread) {
@@ -256,8 +186,11 @@ fn end_subagent(event: &Event, agent: String, id: &String, state: &str, result: 
         sub.result.clone_from(result);
         sub.end = event.ts;
 
-        // the master's message: its own box ends here (the next text opens a new one)
-        thread.open_run.remove(&agent);
+        // its row is still among the last ones: it tells the report
+        if matches!(state, "done" | "failed") && thread.delegated_open(&agent, id) {
+            return;
+        }
+
         thread.runs += 1;
         thread.items.push(Item::Sub {
             agent,
@@ -324,11 +257,24 @@ fn rerun_subagent(event: &Event, id: &String, thread: &mut Thread) {
 }
 
 fn push_prompt(event: &Event, from: &String, to: &Vec<String>, text: &str, thread: &mut Thread) {
-    thread.open_run.remove(from);
-
-    // a message to a stopped agent: its turn, 0 auto resume
     for recipient in to {
-        thread.resumes.remove(recipient);
+        thread.settle_bands(recipient);
+    }
+
+    // the line of the limit tells it
+    if from == "codehead" && text == crate::engine::host::RESUME_NOTE {
+        return;
+    }
+
+    if from != "owner" {
+        thread.runs += 1;
+
+        let same = |item: &&Message| item.from == *from && item.to == *to && item.has_scores();
+        let before = thread.items.iter().rev().filter_map(Item::message).find(same);
+        let message = Message::new(from, to, text, (event.ts, thread.runs), before);
+
+        thread.items.push(Item::Message(Box::new(message)));
+        return;
     }
 
     thread.items.push(Item::Prompt {
@@ -365,7 +311,7 @@ fn record_event(thread: &mut Thread, event: &Event) {
         Kind::Prompt { .. } => record_prompt(thread, event, agent),
         Kind::Text { .. } => record_text(thread, event, agent),
         Kind::Thought { .. } => record_thought(thread, event, agent),
-        Kind::Tool { .. } => record_tool(thread, event, agent),
+        Kind::Tool { .. } => record_tool(thread, event, &agent),
         Kind::ToolResult { .. } => record_tool_result(thread, event, &agent),
         Kind::Ask { .. } => record_ask(thread, event, agent),
         Kind::Answer { .. } => record_answer(thread, event, agent),
@@ -377,7 +323,7 @@ fn record_event(thread: &mut Thread, event: &Event) {
         Kind::Status { .. } => record_status(thread, event, agent),
         Kind::Join => record_join(thread, event, agent),
         Kind::Leave => record_leave(thread, event, agent),
-        Kind::Error { .. } => record_error(thread, event, agent),
+        Kind::Error { .. } => record_error(thread, event, &agent),
         Kind::Guard { .. } => record_guard(thread, event, agent),
         Kind::Shell { .. } => record_shell(thread, event, agent),
         // flow lines: 0 chat rows (the agent card shows the step, a click on it the flow box)
@@ -396,81 +342,20 @@ fn record_event(thread: &mut Thread, event: &Event) {
         Kind::Moved { .. } => record_moved(thread, event, agent),
         // sizes for the token report: 0 chat rows
         Kind::Prefix { .. } => {}
-    }
-}
-
-/// The calls of AGENT's ended turn still without an output: cut off.
-fn cut_open_calls(thread: &mut Thread, agent: &str) {
-    let from = thread.items.len().saturating_sub(RESULT_REACH);
-
-    for i in from..thread.items.len() {
-        let open = matches!(&thread.items[i], Item::Run { agent: owner, calls, .. }
-            if owner == agent && calls.iter().any(|call| call.output.is_none()));
-
-        if open && let Some(Item::Run { calls, .. }) = thread.item_mut(i) {
-            calls
-                .iter_mut()
-                .filter(|call| call.output.is_none())
-                .for_each(super::kinds::cut_off);
-        }
+        Kind::Checks {
+            running,
+            runs,
+            moved,
+            pid,
+        } => thread.record_checks(event.ts, (running, runs, *moved), *pid),
+        Kind::Effect(effect) => thread.place_effect(event, &agent, effect),
     }
 }
 
 fn push_leave(thread: &mut Thread, agent: String) {
+    thread.open_run.remove(&agent);
     thread.busy.remove(&agent);
-    thread.items.push(Item::Note {
-        agent,
-        text: "left the thread".into(),
-        color: theme::pal().subtext0,
-    });
-}
-
-fn set_call_output(thread: &mut Thread, event: &Event, agent: &str, id: &String, ok: bool, output: &str) {
-    let Some(i) = run_of_call(thread, agent, id) else {
-        return;
-    };
-    let Some(Item::Run { calls, end, key, .. }) = thread.item_mut(i) else {
-        return;
-    };
-    let Some(call) = calls.iter_mut().find(|call| &call.id == id) else {
-        return;
-    };
-
-    call.output = Some((ok, output.to_owned()));
-    call.facts = Facts::default();
-    *end = event.ts;
-
-    let result = check_command(call).map(|command| (command, verdict(call), *key));
-
-    if let Some((command, (state, detail), key)) = result {
-        record_check(
-            thread,
-            CheckResult {
-                command,
-                state,
-                detail,
-                key,
-                item: i,
-                call: id.clone(),
-            },
-        );
-    }
-}
-
-/// The item of AGENT's run with call ID: the open run, else an earlier one of this turn (calls
-/// of 2 kinds in 1 message: 2 runs, the results come later).
-fn run_of_call(thread: &Thread, agent: &str, id: &String) -> Option<usize> {
-    let holds = |i: &usize| match &thread.items[*i] {
-        Item::Run {
-            agent: owner, calls, ..
-        } => owner == agent && calls.iter().any(|call| &call.id == id),
-        _ => false,
-    };
-
-    let open = thread.open_run.get(agent).copied().filter(holds);
-    let from = thread.items.len().saturating_sub(RESULT_REACH);
-
-    open.or_else(|| (from..thread.items.len()).rev().find(holds))
+    thread.note_crowd(agent, "left");
 }
 
 fn push_subthread(event: &Event, agent: String, title: &str, state: &str, text: &str, thread: &mut Thread) {
@@ -501,6 +386,9 @@ fn update_subagent(thread: &mut Thread, id: &str, transcript: &str, task: &str) 
         task.clone_into(&mut subagent.task);
     }
 }
+
+mod stretch;
+pub(crate) use stretch::Change;
 
 mod records;
 use records::{

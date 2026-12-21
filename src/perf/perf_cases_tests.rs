@@ -62,6 +62,8 @@ fn thread_draw_250_turns() {
         thoughts: Thoughts::Hidden,
         open_thoughts: &none,
         all_thoughts: false,
+        parts: &HashSet::new(),
+        steps: &HashSet::new(),
     };
     let colors = Colors::from([("ada".to_string(), ratatui::style::Color::Cyan)]);
 
@@ -87,6 +89,8 @@ fn thread_draw_2000_turns_streaming() {
         thoughts: Thoughts::Hidden,
         open_thoughts: &none,
         all_thoughts: false,
+        parts: &HashSet::new(),
+        steps: &HashSet::new(),
     };
     let colors = Colors::from([("ada".to_string(), ratatui::style::Color::Cyan)]);
     let mut chunk = 0;

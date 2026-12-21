@@ -73,10 +73,19 @@ fn enter_opens_the_place_in_the_owners_editor() {
         watched(open);
         shows(open);
         press(open, KeyCode::Enter, KeyModifiers::NONE);
-        pause();
 
-        let mine = open.until("the agent's 30");
+        let started = Instant::now();
+        let mut frames = vec![open.screen()];
 
+        while started.elapsed() < Duration::from_secs(1) {
+            frames.push(open.screen());
+            std::thread::sleep(Duration::from_millis(2));
+        }
+
+        let mine = open.screen();
+        let flash = frames.iter().find(|frame| !frame.contains("the agent's 30"));
+
+        assert!(flash.is_none(), "{bin}: the owner's old file flashed\n{flash:?}");
         assert!(open.with(|session| session.watch.is_none()), "{bin}");
         assert!(mine.contains("the agent's 30"), "{bin}\n{mine}");
     });

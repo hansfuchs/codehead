@@ -9,7 +9,15 @@ pub(super) struct StreamFrame {
 }
 impl View {
     pub(super) fn draw_stream(&mut self, frame: &mut Frame, area: Rect) {
-        if self.stream.dirty || self.stream.width != area.width {
+        let now = crate::engine::now_ms();
+        let stale = self
+            .stream
+            .drawn
+            .clocks
+            .iter()
+            .any(|clock| (1..=now).contains(&clock.stale_at));
+
+        if stale || self.stream.dirty || self.stream.width != area.width {
             self.refresh_stream(area);
         }
 
@@ -18,8 +26,11 @@ impl View {
 
         frame.render_widget(Paragraph::new(rows), window.shown);
         self.draw_stream_waves(frame, &window);
+        self.draw_stream_clocks(frame, &window);
+        self.draw_pinned_head(frame, &window);
         self.selection.draw(frame, self, &window);
         self.draw_stream_hover(frame, &window);
+        self.draw_stream_cursor(frame);
         self.draw_stream_fold(frame, area);
         self.draw_stream_empty(frame, &window);
     }

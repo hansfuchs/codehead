@@ -31,7 +31,7 @@ pub(crate) use config::Config;
 pub(crate) use discovery::{discover, node_exec, node_manager, pick};
 pub(crate) use gate::is_test;
 pub(crate) use gate::{Gate, add_override, evaluate, pr_section};
-pub(crate) use ledger::{Ledger, Marker, Run, State, load, stamp, update as ledger_update};
+pub(crate) use ledger::{Ledger, Marker, Run, State, alive, load, stamp, update as ledger_update};
 pub(crate) use notes::{confirm, nudge, red_note, review_section};
 pub(crate) use passed::{main as checked_main, record as record_passed, source as passed_source};
 pub(crate) use run::{collect_command, foreground, low_priority_in, shell};

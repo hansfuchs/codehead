@@ -9,6 +9,8 @@ pub(super) const ISSUE_SEND: usize = 20;
 pub(super) const ISSUE_DISMISS: usize = 21;
 /// The plan-limit offer (ctrl+. in the prompt): the offered agent takes over.
 pub(super) const LIMIT_REPLACE: usize = 22;
+/// Agent I of the thread does not go on after its usage limit: `RESUME_OFF` + I.
+pub(super) const RESUME_OFF: usize = 40;
 
 impl View {
     /// The issue of the thread's chain polled off the UI thread (0 issue: 0 message).
@@ -44,11 +46,10 @@ impl View {
             if count == 1 { "" } else { "s" }
         );
 
-        self.thread.add(crate::features::chat::Item::Note {
-            agent: "codehead".into(),
-            text,
-            color: crate::ui::theme::pal().subtext0,
-        });
+        self.thread
+            .add(crate::features::chat::Item::Note(crate::features::chat::Note::line(
+                "", text,
+            )));
         self.stream.dirty = true;
     }
 
@@ -91,7 +92,7 @@ impl View {
         let (chain, label) = (poll.chain.clone(), poll.label.clone());
 
         self.thread.items.retain(|item| {
-            !matches!(item, crate::features::chat::Item::Note { text, .. } if text.starts_with(&format!("{label}: ")) && text.contains(" new comment"))
+            !matches!(item, crate::features::chat::Item::Note(note) if note.head.starts_with(&format!("{label}: ")) && note.head.contains(" new comment"))
         });
 
         self.stream.dirty = true;

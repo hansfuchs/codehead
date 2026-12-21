@@ -1,9 +1,35 @@
 use super::stream::StreamFrame;
-use super::{Frame, Line, Paragraph, Rect, View, chat, theme};
+use super::{Frame, Line, Paragraph, Rect, View, chat, drawn_cols, theme};
 impl View {
     pub(super) fn draw_stream_waves(&self, frame: &mut Frame, window: &StreamFrame) {
         draw_waves(self, frame, window);
     }
+    /// The times that run: the rows are drawn once, their times each second.
+    pub(super) fn draw_stream_clocks(&self, frame: &mut Frame, window: &StreamFrame) {
+        let now = crate::engine::now_ms();
+
+        let seen = window.start + window.cut..window.end;
+        let running = |clock: &chat::Clock| match self.thread.items.get(clock.item)? {
+            _ if !seen.contains(&clock.row) => None,
+            chat::Item::Run(run) => Some((*clock, run.millis(now))),
+            chat::Item::House(house) => Some((*clock, now.saturating_sub(house.started))),
+            _ => None,
+        };
+
+        for (clock, millis) in self.stream.drawn.clocks.iter().filter_map(running) {
+            let y = window.shown.y + (clock.row - window.start - window.cut) as u16;
+            let area = Rect {
+                x: window.area.x + clock.end.saturating_sub(chat::TIME) as u16,
+                y,
+                width: chat::TIME as u16,
+                height: 1,
+            };
+            let time = Line::styled(chat::clock_text(millis), theme::muted());
+
+            frame.render_widget(Paragraph::new(time.right_aligned()), area.intersection(window.shown));
+        }
+    }
+
     pub(super) fn draw_stream_hover(&self, frame: &mut Frame, window: &StreamFrame) {
         let Some(at) = self.selection.hover.filter(|point| window.shown.contains(*point)) else {
             return;
@@ -17,7 +43,7 @@ impl View {
 
         let col = at.x - area.x;
         let row = &self.stream.drawn.rows[row_index];
-        let section = self.stream.drawn.section(row_index);
+        let target = self.stream.drawn.hits.contains_key(&row_index);
         let span = row
             .links
             .iter()
@@ -35,8 +61,25 @@ impl View {
                     height: 1,
                 },
             );
-        } else if let Some(rows) = section {
-            hover_section(self, buf, window, rows);
+        } else if target && drawn_cols(&row.line).contains(&col) {
+            hover_row(self, buf, area, (at.y, row_index));
+        }
+    }
+
+    /// The screen row of the sections' cursor.
+    pub(super) fn cursor_rect(&self) -> Option<Rect> {
+        let row = self.cursor_row()?;
+        let area = self.layout.stream_rect;
+        let y = (area.y..area.bottom()).find(|&y| self.row_at(y) == Some(row))?;
+
+        Some(Rect { y, height: 1, ..area })
+    }
+
+    pub(super) fn draw_stream_cursor(&self, frame: &mut Frame) {
+        let at = self.cursor_row().zip(self.cursor_rect());
+
+        if let Some((row, rect)) = at.filter(|_| self.region() == super::Region::Sections) {
+            hover_row(self, frame.buffer_mut(), rect, (rect.y, row));
         }
     }
 
@@ -78,22 +121,7 @@ impl View {
     }
 }
 
-/// The hover on every row of the section (first, last) on screen: the rows of the window, minus
-/// the rows cut on top.
-fn hover_section(view: &View, buf: &mut ratatui::buffer::Buffer, window: &StreamFrame, (first, last): (usize, usize)) {
-    let top = window.start + window.cut;
-    let last = last.min(window.end.saturating_sub(1));
-
-    for drawn_row in first.max(top)..=last {
-        let y = window.shown.y + (drawn_row - top) as u16;
-
-        if y < window.shown.bottom() {
-            hover_message(view, buf, window.area, (y, drawn_row));
-        }
-    }
-}
-
-fn hover_message(view: &View, buf: &mut ratatui::buffer::Buffer, area: Rect, (y, drawn_row): (u16, usize)) {
+fn hover_row(view: &View, buf: &mut ratatui::buffer::Buffer, area: Rect, (y, drawn_row): (u16, usize)) {
     let (x0, x1) = if view.stream.look == chat::Look::Bubbles {
         let line = view.stream.drawn.rows.get(drawn_row).map(|row| &row.line);
         let (left, right) = line.and_then(box_columns).unwrap_or((0, usize::from(area.width)));

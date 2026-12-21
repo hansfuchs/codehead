@@ -61,6 +61,12 @@ fn context_target(view: &mut View, event: MouseEvent, at: Position) -> bool {
         return view.mouse_act(event, at, true).is_break();
     }
 
+    if let Some(row) = view.row_at(at.y).filter(|_| view.layout.stream_rect.contains(at)) {
+        view.set_region(Region::Prompt);
+        view.focus_section_at(row);
+        return true;
+    }
+
     let prompt = view.layout.input_rect.contains(at) || view.prompt.input.area().contains(at);
 
     if prompt || view.layout.stream_rect.contains(at) {

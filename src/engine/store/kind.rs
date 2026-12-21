@@ -32,6 +32,20 @@ pub(crate) enum Kind {
         ok: bool,
         output: String,
     },
+    /// codehead's own checks after a turn: the start (RUNNING: their kinds) or the end (RUNS: the
+    /// repo's commands and the red scanners; MOVED: a file changed while they ran). PID: the host.
+    Checks {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        running: Vec<crate::engine::checks::Kind>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        runs: Vec<crate::engine::checks::Run>,
+        #[serde(default, skip_serializing_if = "crate::domain::serialization::is_default")]
+        moved: bool,
+        #[serde(default)]
+        pid: u32,
+    },
+    /// What codehead itself saw of a tool call, logged before its result.
+    Effect(super::effect::Effect),
     /// The agent waits on the owner: a permission request or a question (`AskUserQuestion`).
     Ask {
         id: String,
@@ -85,9 +99,15 @@ pub(crate) enum Kind {
         message: String,
     },
     /// The agent stopped on a usage limit: the host sends it `continue` at AT (unix ms), with
-    /// codehead open or not. AT 0: the resume is off (it ran, or the owner wrote first).
+    /// codehead open or not. AT 0: the wait is over, STATE says how: `back` (the agent works
+    /// again), `off` (a message came first, the owner's no), `failed` (it did not come back).
     Resume {
         at: u64,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        state: String,
+        /// The title of the sub-thread the agent waits in (empty: this thread).
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        sub: String,
     },
     /// The agent got a note of edits in its worktree since its last turn, not its own: SUMMARY
     /// (1 line: who, files, line ranges).

@@ -24,7 +24,7 @@ use super::private_keys::MARK;
 use super::session::Listener;
 
 /// How long Neovim's screen takes after its answer.
-const DRAWN: Duration = Duration::from_millis(40);
+pub(super) const DRAWN: Duration = Duration::from_millis(40);
 
 pub(super) enum Job {
     Bytes(Vec<u8>),
@@ -44,6 +44,23 @@ pub(super) struct Veil {
     read: bool,
     /// How often that happened: each time new text dissolves in.
     version: u64,
+}
+
+impl Veil {
+    /// TERM's screen into AREA of BUF, an answer to codehead in its bottom row left out.
+    fn draw_bare(&self, term: &Term<Listener>, buf: &mut Buffer, area: Rect) -> Option<Position> {
+        let cursor = super::grid_draw::draw_grid(term, buf, area);
+
+        if bottom_row(term).starts_with(MARK) {
+            let row = area.y + area.height.saturating_sub(1);
+
+            (area.x..area.right())
+                .zip(&self.bottom)
+                .for_each(|(column, cell)| buf[(column, row)].clone_from(cell));
+        }
+
+        cursor
+    }
 }
 
 /// A session's screen and keys, for its own writer thread.
@@ -135,16 +152,20 @@ impl Keyboard {
     pub(super) fn veiled<T>(&self, run: impl FnOnce() -> T) -> T {
         self.keep_bottom();
 
+        let mut veil = self.veil();
+
         let still = {
             let term = self.term.lock();
             let area = Rect::new(0, 0, term.columns() as u16, term.screen_lines() as u16);
             let mut buf = Buffer::empty(area);
-            let cursor = super::grid_draw::draw_grid(&term, &mut buf, area);
+            let cursor = veil.draw_bare(&term, &mut buf, area);
 
             (buf, cursor)
         };
 
-        self.veil().still = Some(still);
+        veil.still = Some(still);
+        drop(veil);
+
         let done = run();
 
         let mut veil = self.veil();
@@ -204,31 +225,17 @@ impl Keyboard {
     pub(super) fn draw(&self, buf: &mut Buffer, area: Rect) -> Option<Position> {
         let veil = self.veil();
 
-        if let Some((still, cursor)) = &veil.still
-            && still.area.as_size() == area.as_size()
-        {
+        // of another size (a form opened beside the editor): as much of it as fits
+        if let Some((still, cursor)) = &veil.still {
             let shown = |at: Position| Position::new(area.x + at.x, area.y + at.y);
+            let fits = still.area.intersection(Rect::new(0, 0, area.width, area.height));
 
-            still
-                .area
-                .positions()
-                .for_each(|at| buf[shown(at)].clone_from(&still[at]));
+            fits.positions().for_each(|at| buf[shown(at)].clone_from(&still[at]));
 
-            return cursor.map(shown);
+            return cursor.filter(|at| fits.contains(*at)).map(shown);
         }
 
-        let term = self.term.lock();
-        let cursor = super::grid_draw::draw_grid(&term, buf, area);
-
-        if bottom_row(&term).starts_with(MARK) {
-            let row = area.y + area.height.saturating_sub(1);
-
-            (area.x..area.right())
-                .zip(&veil.bottom)
-                .for_each(|(column, cell)| buf[(column, row)].clone_from(cell));
-        }
-
-        cursor
+        veil.draw_bare(&self.term.lock(), buf, area)
     }
 }
 

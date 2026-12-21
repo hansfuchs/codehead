@@ -19,6 +19,8 @@ fn redrawn(thread: &Thread, (look, width): (Look, u16), previous: Drawn) -> Draw
         thoughts: Thoughts::Hidden,
         open_thoughts: &none,
         all_thoughts: false,
+        parts: &HashSet::new(),
+        steps: &HashSet::new(),
     };
 
     draw_reusing(
@@ -53,6 +55,20 @@ fn rows_of(drawn: &Drawn) -> Vec<String> {
         .collect()
 }
 
+fn turn_end() -> Kind {
+    Kind::TurnEnd {
+        cost: 0.0,
+        input: 0,
+        output: 0,
+        cache_read: 0,
+        cache_write: 0,
+        ctx: 0,
+        window: 0,
+        ms: 1,
+        error: None,
+    }
+}
+
 fn guard_event() -> Event {
     event_of(
         Some("ada"),
@@ -68,58 +84,106 @@ fn guard_event() -> Event {
     )
 }
 
-/// A note of 1 row stays 1 row: `● ada text`.
-#[test]
-fn a_short_note_stays_on_its_agent_row() {
-    for look in [Look::Lines, Look::Bubbles] {
-        let rows = rows_of(&drawn_in(look, &[error("session ended")]));
+fn status(state: &str, text: &str) -> Event {
+    event_of(
+        Some("ada"),
+        Kind::Status {
+            state: state.into(),
+            note: text.into(),
+        },
+    )
+}
 
-        assert_eq!(rows[0], "● ada session ended", "{rows:#?}");
-        assert_eq!(rows[1], "  Send a message to continue.", "{rows:#?}");
+fn says(text: &str) -> Event {
+    event_of(Some("ada"), Kind::Text { text: text.into() })
+}
+
+/// An error is the owner's turn: a band as wide as the chat, what to press under what broke.
+#[test]
+fn an_error_is_a_band_over_the_whole_width() {
+    for look in [Look::Lines, Look::Bubbles] {
+        let drawn = drawn_in(look, &[error("session ended")]);
+        let rows = rows_of(&drawn);
+
+        assert_eq!(rows[0].trim_end(), " ada stopped:  session ended", "{rows:#?}");
+        assert_eq!(rows[1].trim_end(), " enter: send again", "{rows:#?}");
+        assert!(drawn.rows[..2].iter().all(|row| row.line.width() == 60), "{rows:#?}");
     }
 }
 
-/// A long note with 2 lines: `● ada` has its own row, every row of the text starts under the
-/// agent's name.
 #[test]
-fn a_long_note_starts_under_its_agent_row() {
-    let message = format!(
-        "{}\nsecond line",
-        "refs of other work moved during this turn ".repeat(3)
-    );
-
-    for look in [Look::Lines, Look::Bubbles] {
-        let rows = rows_of(&drawn_in(look, &[error(&message)]));
-        let second = rows.iter().position(|row| row.contains("second line")).unwrap();
-
-        assert_eq!(rows[0], "● ada", "{rows:#?}");
-        assert!(second > 2, "the message wraps: {rows:#?}");
-        assert!(
-            rows[1..=second]
-                .iter()
-                .all(|row| row.starts_with("  ") && !row[2..].starts_with(' ')),
-            "{rows:#?}"
-        );
-        assert_eq!(rows.join("\n").matches("ada").count(), 1, "{rows:#?}");
-    }
-}
-
-/// A narrower chat draws the note again in its width: 1 row at 60 columns, `● ada` alone at 20.
-#[test]
-fn a_note_wraps_again_after_a_resize() {
+fn a_band_wraps_again_after_a_resize() {
     let thread = thread_of(&[error("the session ended early")]);
 
     for look in [Look::Lines, Look::Bubbles] {
         let wide = redrawn(&thread, (look, 60), Drawn::default());
-        let wide_rows = rows_of(&wide);
         let narrow = rows_of(&redrawn(&thread, (look, 20), wide));
 
-        assert_eq!(wide_rows[0], "● ada the session ended early", "{wide_rows:#?}");
-        assert_eq!(narrow[..3], ["● ada", "  the session ended", "  early"], "{narrow:#?}");
+        assert!(narrow.len() > 2, "{narrow:#?}");
+        assert!(narrow.iter().all(|row| row.width() <= 20), "{narrow:#?}");
     }
 }
 
-/// A guard note: `● ada` alone, its headline, the moved ref with short ids and whose work it is,
+/// `waits for you` stands under the agent's last message, also when it said so before it.
+#[test]
+fn the_band_stands_under_the_last_message_of_the_turn() {
+    let turn = [
+        event_of(Some("ada"), Kind::TurnStart),
+        status("review", "please read the plan"),
+        says("here is the plan"),
+        event_of(Some("ada"), turn_end()),
+    ];
+    let rows = rows_of(&drawn_in(Look::Lines, &turn));
+    let last = rows.last().unwrap();
+
+    assert!(last.contains("ada waits for you  please read the plan"), "{rows:#?}");
+}
+
+#[test]
+fn an_answered_band_goes() {
+    let mut thread = thread_of(&[status("review", "please read the plan")]);
+
+    thread.push(&event_of(Some("ada"), Kind::TurnStart));
+    let rows = rows_of(&redrawn(&thread, (Look::Lines, 60), Drawn::default()));
+
+    assert!(!rows.iter().any(|row| row.contains("waits for you")), "{rows:#?}");
+}
+
+#[test]
+fn agents_that_join_at_once_share_a_line() {
+    let mut thread = Thread::default();
+
+    for agent in ["ada", "bob", "eve"] {
+        thread.note_crowd(agent.into(), "joined");
+    }
+
+    let rows = rows_of(&redrawn(&thread, (Look::Lines, 60), Drawn::default()));
+
+    assert_eq!(rows.len(), 1, "{rows:#?}");
+    assert!(rows[0].starts_with("──────── ada, bob and eve joined ──"), "{rows:#?}");
+}
+
+#[test]
+fn an_empty_enter_sends_the_message_again_only_if_nothing_was_done_since() {
+    let prompt = event_of(
+        None,
+        Kind::Prompt {
+            from: "owner".into(),
+            to: vec!["ada".into()],
+            text: "go".into(),
+        },
+    );
+    let mut thread = thread_of(&[prompt, error("Broken pipe (os error 32)")]);
+
+    assert_eq!(thread.retry_agent(), Some("ada"));
+    assert_eq!(thread.unanswered("ada"), Some("go"));
+
+    thread.push(&says("half of it"));
+
+    assert_eq!(thread.unanswered("ada"), None);
+}
+
+/// A guard note: a hairline, its headline, the moved ref with short ids and whose work it is,
 /// the put-back command behind a copy button; 0 error hint (the turn ended fine).
 #[test]
 fn a_guard_note_lists_each_ref_with_a_copy_button() {
@@ -133,15 +197,21 @@ fn a_guard_note_lists_each_ref_with_a_copy_button() {
             .flat_map(|row| row.copies.iter())
             .find(|copy| copy.2 == undo);
 
-        assert!(dump.contains("● ada\n  moved 1 branch of other work"), "{dump}");
-        assert!(dump.contains("\n  main  0e11649 → 15d5d2a · default branch"), "{dump}");
         assert!(
-            dump.contains("\n   copy  git update-ref refs/heads/main\n         0e11649"),
+            dump.contains("ada touched what is not its own") && dump.contains("\n    moved 1 branch of other work"),
             "{dump}"
         );
-        assert_eq!(copy.map(|copy| (copy.0, copy.1)), Some((2, 8)), "{dump}");
-        assert!(dump.contains("\n  changed 1 thing that runs as you later"), "{dump}");
-        assert!(dump.contains("\n  .envrc"), "{dump}");
+        assert!(
+            dump.contains("\n    main  0e11649 → 15d5d2a · default branch"),
+            "{dump}"
+        );
+        assert!(
+            dump.contains("\n     copy  git update-ref refs/heads/main\n           0e11649"),
+            "{dump}"
+        );
+        assert_eq!(copy.map(|copy| (copy.0, copy.1)), Some((4, 10)), "{dump}");
+        assert!(dump.contains("\n    changed 1 thing that runs as you later"), "{dump}");
+        assert!(dump.contains("\n    .envrc"), "{dump}");
         assert_eq!(dump.matches("ada").count(), 1, "{dump}");
         assert!(!dump.contains("Send a message"), "{dump}");
     }
@@ -159,10 +229,10 @@ fn a_guard_note_wraps_again_after_a_resize() {
         let copy = narrow.rows.iter().position(|row| !row.copies.is_empty()).unwrap();
 
         assert!(narrow.rows.iter().all(|row| row.line.width() <= 30), "{dump}");
+        assert!(dump.contains("\n     copy  git"), "{dump}");
         assert!(
-            dump.contains("\n   copy  git update-ref\n         refs/heads/main"),
+            narrow.rows[copy].line.to_string().starts_with("     copy  git"),
             "{dump}"
         );
-        assert!(narrow.rows[copy].line.to_string().starts_with("   copy  git"), "{dump}");
     }
 }

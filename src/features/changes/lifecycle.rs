@@ -127,6 +127,20 @@ impl View {
         view
     }
 
+    /// The review shows the commit HASH of the branch, read only (a link of the chat).
+    pub(crate) fn show_commit(&mut self, hash: &str) {
+        let commit = commits::Commit {
+            oid: hash.to_string(),
+            short: hash.chars().take(7).collect(),
+            ..Default::default()
+        };
+        let mut peek = View::for_commit(&self.dir, &commit);
+
+        peek.refresh(true);
+        self.peek = Some(Box::new(peek));
+        self.scm.focus = false;
+    }
+
     /// The branch's changes against its merge-base of thread ID (the panel's "all changes" row):
     /// the thread's comments, its own reviewed marks, 0 git steps.
     pub(crate) fn for_branch(id: &str, dir: &Path) -> View {

@@ -9,6 +9,7 @@
           "description": "Agent name(s)",
           "anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]
         },
+        "subject": {"type": "string", "description": "1 short sentence: what it is about or what you found. The owner reads this one"},
         "message": {"type": "string", "description": "What you need: file paths, exact actions"}
       },
       "required": ["to", "message"]

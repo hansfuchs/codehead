@@ -58,6 +58,9 @@ pub(crate) struct Run {
     /// Every skip line (`skips` keeps the first 50).
     #[serde(default)]
     pub skipped: u64,
+    /// What a red run found, in the formats codehead knows (`outcome::causes`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub causes: Vec<crate::domain::outcome::causes::Cause>,
 }
 
 impl Run {
@@ -250,7 +253,7 @@ impl Ledger {
 }
 
 /// Process PID exists (0: never).
-fn alive(pid: u32) -> bool {
+pub(crate) fn alive(pid: u32) -> bool {
     let Ok(pid) = libc::pid_t::try_from(pid) else {
         return false;
     };

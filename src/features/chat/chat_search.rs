@@ -239,16 +239,23 @@ impl ChatSearch {
 /// The searched text of ITEM of THREAD.
 fn item_text(thread: &chat::Thread, item: &Item) -> String {
     match item {
-        Item::Prompt { text, .. } | Item::Text { text, .. } | Item::Note { text, .. } | Item::Edits { text, .. } => {
-            text.clone()
-        }
-        Item::Run { calls, .. } => calls
+        Item::Prompt { text, .. } | Item::Text { text, .. } => text.clone(),
+        Item::Message(message) => message.text.clone(),
+        Item::Note(note) => note.full_text(),
+        Item::Run(run) => run
+            .calls
             .iter()
             .map(|call| chat::call_summary(&call.name, &call.input))
             .collect::<Vec<_>>()
             .join("\n"),
         Item::Shell { command, output, .. } => format!("{command}\n{output}"),
         Item::Guard { refs, later, .. } => super::guard::guard_text(refs, later),
+        Item::House(house) => house
+            .runs
+            .iter()
+            .map(|run| format!("{}\n{}", run.command, run.digest))
+            .collect::<Vec<_>>()
+            .join("\n"),
         Item::Settled { question, answer, .. } => format!("{question}\n{answer}"),
         Item::Kid { title, text, .. } => format!("{title}\n{text}"),
         Item::Sub { sub, .. } => thread
@@ -261,16 +268,15 @@ fn item_text(thread: &chat::Thread, item: &Item) -> String {
 /// The agent whose item ITEM is ("": the owner's).
 fn agent_of(item: &Item) -> &str {
     match item {
-        Item::Prompt { from, .. } if from != "owner" => from,
+        Item::Message(message) => &message.from,
         Item::Text { agent, .. }
-        | Item::Run { agent, .. }
-        | Item::Note { agent, .. }
+        | Item::Run(chat::Run { agent, .. })
+        | Item::Note(chat::Note { agent, .. })
         | Item::Guard { agent, .. }
-        | Item::Edits { agent, .. }
         | Item::Settled { agent, .. }
         | Item::Sub { agent, .. }
         | Item::Kid { agent, .. } => agent,
-        Item::Prompt { .. } | Item::Shell { .. } => "",
+        Item::Prompt { .. } | Item::Shell { .. } | Item::House(_) => "",
     }
 }
 
@@ -278,8 +284,13 @@ fn agent_of(item: &Item) -> &str {
 fn is_message(item: &Item) -> bool {
     match item {
         Item::Text { text, .. } => !text.trim().is_empty(),
-        Item::Prompt { .. } | Item::Note { .. } | Item::Settled { .. } | Item::Sub { .. } | Item::Kid { .. } => true,
-        Item::Run { .. } | Item::Guard { .. } | Item::Edits { .. } | Item::Shell { .. } => false,
+        Item::Prompt { .. }
+        | Item::Message(_)
+        | Item::Note(_)
+        | Item::Settled { .. }
+        | Item::Sub { .. }
+        | Item::Kid { .. } => true,
+        Item::Run(_) | Item::Guard { .. } | Item::Shell { .. } | Item::House(_) => false,
     }
 }
 

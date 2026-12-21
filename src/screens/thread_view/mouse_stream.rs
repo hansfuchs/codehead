@@ -48,7 +48,6 @@ fn mouse_release(view: &mut View) {
     view.selection.dragging = false;
 
     let Some((start, end)) = view.selection.sel else {
-        view.mouse_body();
         return;
     };
 

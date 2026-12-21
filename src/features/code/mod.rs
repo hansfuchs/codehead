@@ -2,6 +2,7 @@
 //! a pseudo terminal, 1 per checkout. The sessions live for the process, not the view: switching
 //! threads and back keeps the editor, its undo, its open files.
 
+mod beside;
 mod claims;
 #[cfg(test)]
 mod code_real_editor_tests;
@@ -33,6 +34,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+pub(crate) use beside::{SHEET_ROWS, beside};
 pub(crate) use claims::{read_again, typed_beside};
 pub(crate) use context::{Known, Place};
 pub(crate) use editors::{Editor, Open, configured, no_remote};
@@ -43,7 +45,7 @@ pub(crate) use session::Session;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 
 /// The tab (1-TABS) KEY picks: alt+1-TABS, F1-TABS. Codehead keeps them while an editor has the
-/// keys: alt+1 / F1 hands the keys back, the others switch tabs.
+/// keys: alt+1 / F1 opens what is beside the editor, the others switch tabs.
 pub(crate) fn tab_key(key: &KeyEvent, tabs: usize) -> Option<usize> {
     let number = match key.code {
         KeyCode::F(number) if key.modifiers.is_empty() => usize::from(number),

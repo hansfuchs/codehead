@@ -1,6 +1,6 @@
 use super::chat;
 use crate::ui::markdown::Row;
-use ratatui::text::Span;
+use ratatui::text::{Line, Span};
 
 /// The top row of a stream of TOTAL rows, BACK rows scrolled back, HEIGHT rows high, as (item, row in
 /// the item). STARTS: the 1st row of each item.
@@ -22,10 +22,15 @@ pub(super) fn back_for(starts: &[usize], total: usize, (item, off): (usize, usiz
     total.saturating_sub(top + height)
 }
 
-/// `back` that puts ROW on the top row of a stream of TOTAL rows, HEIGHT rows high. Fewer than
-/// HEIGHT rows from ROW to the end: 0, the stream stays on its last row (0 empty rows below).
-pub(super) fn back_for_row(total: usize, row: usize, height: usize) -> usize {
-    total.saturating_sub(row + height)
+/// The columns LINE is drawn in (end exclusive): its box (its bg), else its text.
+pub(super) fn drawn_cols(line: &Line) -> std::ops::Range<u16> {
+    let blank = |span: &&Span| span.content.trim().is_empty() && span.style.bg.is_none();
+    let width = |spans: &mut dyn Iterator<Item = &Span>| spans.map(Span::width).sum::<usize>() as u16;
+    let start = width(&mut line.spans.iter().take_while(blank));
+    let after = width(&mut line.spans.iter().rev().take_while(blank));
+    let end = (line.width() as u16).saturating_sub(after);
+
+    start.min(end)..end
 }
 
 /// The text columns of a stream ROW (chars, end exclusive): inside its box (right of the box's
@@ -114,6 +119,7 @@ pub(super) fn word_at(text: &str, col: u16) -> (u16, u16) {
 pub(super) fn item_ts(item: &chat::Item) -> Option<u64> {
     match item {
         chat::Item::Prompt { ts, .. } | chat::Item::Text { ts, .. } => Some(*ts),
+        chat::Item::Message(message) => Some(message.ts),
         _ => None,
     }
 }

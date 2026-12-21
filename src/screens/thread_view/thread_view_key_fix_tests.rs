@@ -97,6 +97,18 @@ fn a_new_ask_takes_the_focus_on_an_empty_idle_prompt_only() {
     assert!(!view.ask.focus);
 }
 
+/// The code tab hides the chat: an ask there must not take the editor's keys.
+#[test]
+fn a_new_ask_never_takes_the_keys_of_the_code_tab() {
+    let mut view = view("keyfix-ask-0002");
+
+    view.set_pane(Pane::Code);
+    ask(&mut view, "p1", false);
+
+    assert!(!view.ask.focus);
+    assert_eq!(view.region(), Region::View);
+}
+
 #[test]
 fn ctrl_w_in_other_edits_the_other_text_never_the_hidden_prompt() {
     crate::engine::flows::fixtures::install();

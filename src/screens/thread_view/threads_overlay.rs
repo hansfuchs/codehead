@@ -47,6 +47,7 @@ impl View {
         self.threads_overlay.list = Some(list);
         self.threads_overlay.open = true;
         self.agents.agents_focus = None;
+        self.stream.cursor = None;
         self.ctx = None;
         self.stream.dirty = true;
     }

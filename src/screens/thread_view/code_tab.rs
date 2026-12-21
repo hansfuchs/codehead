@@ -1,4 +1,6 @@
-use super::{Frame, KeyEvent, MouseEvent, MouseEventKind, Pane, Path, PathBuf, Rect, Region, View};
+use super::{
+    Frame, KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind, Pane, Path, PathBuf, Rect, Region, View,
+};
 use crate::features::code;
 use ratatui::layout::Margin;
 use ratatui::widgets::{Paragraph, Wrap};
@@ -40,14 +42,19 @@ impl CodeTab {
 }
 
 impl View {
-    /// The code tab shows the editor left of the chat: it runs, starts, or restarts.
+    /// The code tab shows the editor: it runs, starts, or restarts.
     pub(super) fn code_shown(&self) -> bool {
         self.panes.code.pending.is_some() || code::live(&self.panes.code.dir)
     }
 
-    /// A view left of the chat holds the tab: every tab but the chat.
+    /// A view holds the tab: every tab but the chat.
     pub(super) fn side_view(&self) -> bool {
         self.panes.pane != Pane::Chat
+    }
+
+    /// The code tab without the chat beside its editor: 0 prompt on the screen.
+    pub(super) fn code_alone(&self) -> bool {
+        self.panes.pane == Pane::Code && !self.panes.prompt_focus
     }
 
     /// The code tab's editor has the keys.
@@ -66,13 +73,14 @@ impl View {
     }
 
     /// While the editor has the keys it gets every key but codehead's (`host_key`); alt+1 / F1
-    /// hands them to the prompt (from everywhere else: to the editor, `go_to`).
+    /// opens the chat beside it (from everywhere else: to the editor, `go_to`). 0 editor runs:
+    /// only esc, tab and ctrl+c go on, the hidden prompt gets 0 text. esc esc leaves the thread.
     pub(super) fn key_editor(&mut self, key: KeyEvent) -> Option<bool> {
-        if !self.editor_keys() || self.overlay_open() {
+        if !self.code_alone() || self.overlay_open() {
             return None;
         }
 
-        if code::tab_key(&key, Pane::ALL.len()) == Some(1) {
+        if self.code_shown() && code::tab_key(&key, Pane::ALL.len()) == Some(1) {
             self.set_region(Region::Prompt);
             return Some(false);
         }
@@ -81,7 +89,20 @@ impl View {
             return None;
         }
 
+        let goes_on = matches!(key.code, KeyCode::Esc | KeyCode::Tab | KeyCode::BackTab)
+            || key == KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
+        if !self.code_shown() && goes_on {
+            return None;
+        }
+
         code::with(&self.panes.code.dir, |session| session.key(key));
+
+        if key == KeyEvent::from(KeyCode::Esc) {
+            return Some(self.escaped_twice());
+        }
+
+        // `esc o esc`, typed fast, is the editor's
+        self.keys.last_esc = None;
 
         Some(false)
     }
@@ -103,10 +124,13 @@ impl View {
 
         self.set_pane(Pane::Code);
         self.auto_code();
+        self.set_region(Region::View);
 
         if self.code_shown() {
-            self.set_region(Region::View);
-        } else if self.panes.code.auto {
+            return;
+        }
+
+        if self.panes.code.auto {
             self.toast("the thread's worktree is being made · the editor starts there");
         } else {
             self.start_code(None);
@@ -125,7 +149,7 @@ impl View {
     }
 
     /// The code tab shows 0 editor: it starts on the thread's worktree (once the host made it), at
-    /// the thread's first change; the keys stay put.
+    /// the thread's first change.
     pub(super) fn auto_code(&mut self) {
         if self.panes.pane != Pane::Code || !self.panes.code.auto || self.code_shown() {
             return;
@@ -148,7 +172,6 @@ impl View {
 
         self.panes.code.auto = false;
         self.panes.code.pending = self.first_editor(base.as_deref().unwrap_or("HEAD"));
-        self.panes.prompt_focus |= self.panes.code.pending.is_some();
     }
 
     /// The editor the code tab starts with, at the first file changed since BASE.
@@ -190,7 +213,7 @@ impl View {
         self.set_region(Region::View);
     }
 
-    /// The editor left of the chat (LEFT, wide), else in AREA over the prompt; 0 editor: what starts it.
+    /// The editor beside the chat (LEFT), else alone in AREA; 0 editor: what starts it.
     pub(super) fn draw_code_pane(&mut self, frame: &mut Frame, area: Rect, left: Option<Rect>) {
         let area = if let Some(left) = left {
             self.draw_stream(frame, area);
@@ -325,12 +348,12 @@ impl View {
         code::with(&self.panes.code.dir, |session| session.mouse(event, area));
     }
 
-    /// TEXT pasted into the editor when it has the keys; false: the prompt's.
+    /// TEXT pasted into the editor when it has the keys; false: it has not.
     pub(super) fn paste_editor(&mut self, text: &str) -> bool {
         self.editor_keys() && code::with(&self.panes.code.dir, |session| session.paste(text)).is_some()
     }
 
-    /// Editors that ended leave the code tab to the chat; a failed restart says why. True: a change.
+    /// Editors that ended leave the code tab; a failed restart says why. True: a change.
     pub(super) fn poll_code(&mut self) -> bool {
         let ended = code::reap();
         let failure = code::take_failure();

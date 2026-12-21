@@ -90,7 +90,7 @@ fn parse_user_event(value: &Value, out: &mut Vec<Out>) {
             out.push(Out::Event(Kind::ToolResult {
                 id: block["tool_use_id"].as_str().unwrap_or_default().into(),
                 ok: !block["is_error"].as_bool().unwrap_or(false),
-                output: crate::engine::store::cap_output(text_of(&block["content"])),
+                output: text_of(&block["content"]),
             }));
         }
     }

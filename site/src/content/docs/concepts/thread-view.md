@@ -4,8 +4,8 @@ description: The agents, the stream, your prompt and the cost, in 1 terminal.
 ---
 
 A thread opens on the **chat** tab, the keys in the prompt. `F1`-`F5` (`alt+1`-`alt+5`) pick a
-view: code, changes, chat, merge, files. From 160 columns each of them has the chat and the prompt on its
-right; narrower, the prompt below it. `tab` walks the regions (the view, the prompt).
+view: code, changes, chat, merge, files. From 160 columns changes, merge and files have the chat and the prompt
+on their right; narrower, the prompt below. The code tab is the editor alone. `tab` walks the regions (the view, the prompt).
 
 <figure class="shot">
 <a href="/shots/docs-ask.webp"><img src="/shots/docs-ask.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="A thread where the agent DMON asks which partition key to use, with 4 options to pick from below the chat"></a>
@@ -19,7 +19,8 @@ The thread view has these parts:
   the repo. A typed filter searches every repo. `↑` `↓` move, `enter` or a click switches, letters filter, `space` (empty filter)
   selects several threads, `ctrl+.` runs an action on them (archive, mark shipped, …), `esc` clears
   the selection, then closes the popup.
-- **Code** (`alt+1`): Helix or Neovim on the thread's worktree, at its first change. The editor gets
+- **Code** (`alt+1`): Helix or Neovim on the thread's worktree, at its first change, and nothing else;
+  `alt+1` again opens the chat beside it. The editor gets
   every key except codehead's own few; a file an agent edits is locked for that moment. See [the code tab](/docs/dx/code-tab/).
 - **Stream**: every message, tool run and question of the thread. Agent text streams in as
   the harness writes it (Claude Code's partial messages, ACP chunks). It renders
@@ -58,18 +59,27 @@ code block has a **copy** button on its top row. Links open on a click.
 
 ## Tool runs
 
-The tool calls of an agent between 2 of its messages fold into 1 row:
+The tool calls of an agent between 2 of its messages fold into 1 row per outcome, all in the
+same grammar: a verb, what it worked on, the facts, the verdict, the time.
 
 ```text
-│ ▸ Run the tests, read webhook.rs, edit main.rs and 2 more
-│   5 calls · 12.0s
+│ ▸ edited     chat/mod.rs, rows.rs and 1 more, 1 deleted      +24 −6        2s
+│ ▸ checked    clippy  this block is too nested  2 errors           ✗      2s
+│ ▸ looked     through 2 files                                             0s
+│ ▸ checked    tests, lint  2,058 passed, by codehead               ✓     20s
 ```
 
-(`lines`: 1 row, `▸ Bash: run the tests · Read: src/webhook.rs and 3 more · 5 calls · 12.0s`.)
+Only the verdict has a color: `✓` green, `✗` red, `◦` still running. A `✓` or `✗` needs an
+exit code codehead saw itself: from its own checks after a turn (the `by codehead` row), or from
+the stand-in, which runs `cargo`, `just`, `make`, `npm`, `pnpm`, `pytest` and `go` for the
+agents and notes how they ended. That note is a help for reading, not a security border: an
+agent can write to it. Words in the output never make a row green. After an edit an
+older verdict turns grey.
 
-A click opens the row: each call with its code and the tail of its output, as code blocks with
-syntax colors and a copy button (a Bash command, the text of a Write, an Edit as a diff).
-`ctrl+.` → `o` opens or closes all of them.
+A click or `enter` opens a row: the diff, the cause of a red check at its line,
+the end of an output (`▸ N more lines` opens the rest). A running call shows its time ticking,
+and after 3 runs of the same command how long it mostly takes. `ctrl+.` → `o` opens or closes
+all of them.
 
 ## Thoughts
 
@@ -113,7 +123,7 @@ so a branch switch by an agent shows within 3 s.
 - `esc esc`: back to the start screen. The thread keeps running.
 - `alt+t`: the threads popup. `enter` opens a thread, `esc` or `alt+t` goes back where you were.
 - `alt+m` (every screen): the quick commands, `n` in them: a new thread.
-- `alt+1`: the editor of the code tab, `alt+1` again: the prompt. See [keys](/docs/reference/keys/#code-tab).
+- `alt+1`: the editor of the code tab, `alt+1` again: the chat beside it. See [keys](/docs/reference/keys/#code-tab).
 - `>` **branch**: a copy of the thread, see [threads](/docs/concepts/threads/#branching).
 
 ## Notes in the stream

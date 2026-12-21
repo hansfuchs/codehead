@@ -232,16 +232,9 @@ fn a_report_is_a_message_of_the_master_folded_and_a_lost_one_can_be_picked_up() 
     let text = screen(&mut view);
     let at = |text: &[String], needle: &str| text.iter().position(|row| row.contains(needle));
 
-    assert!(
-        at(&text, "↳ subagent “scan the repo” · done · 1m10s").is_some(),
-        "{text:#?}"
-    );
-    assert!(
-        at(&text, "line 6").is_some() && at(&text, "line 7").is_none(),
-        "folded after 6 lines: {text:#?}"
-    );
+    assert!(at(&text, "line 1").is_none(), "0 report before a click: {text:#?}");
 
-    let more = at(&text, "3 more lines").unwrap();
+    let more = at(&text, "delegated  scan the repo").unwrap();
 
     assert!(!text.iter().any(|row| row.contains("subagents (")), "0 running: 0 row");
 
@@ -280,10 +273,7 @@ fn assert_subagent_recovery(mut view: View, at: impl Fn(&[String], &str) -> Opti
     view.stream.dirty = true;
     let text = screen(&mut view);
 
-    assert!(
-        at(&text, "ended without a report: the harness process of ada ended").is_some(),
-        "{text:#?}"
-    );
+    assert!(at(&text, "delegated  fix the build").is_some(), "{text:#?}");
 
     let pick = at(&text, "pick up: ada goes on").unwrap();
 
@@ -344,14 +334,9 @@ fn a_resumed_subagent_reports_in_a_2nd_block_at_the_bottom() {
         "the running row: {text:#?}"
     );
     assert_eq!(
-        count(&text, "↳ subagent “fix the flakes” · done · 1m00s"),
+        count(&text, "delegated  fix the flakes"),
         1,
         "the old block, as it was: {text:#?}"
-    );
-    assert_eq!(
-        count(&text, "↳ subagent “fix the flakes”"),
-        1,
-        "0 2nd block while it runs: {text:#?}"
     );
 
     assert_subagent_resume(view, count);
@@ -373,23 +358,11 @@ fn assert_subagent_resume(mut view: View, count: impl Fn(&[String], &str) -> usi
     view.stream.dirty = true;
     let text = screen(&mut view);
 
-    let at = |needle: &str| {
-        text.iter()
-            .position(|row| row.contains(needle))
-            .unwrap_or_else(|| panic!("{needle}: {text:#?}"))
-    };
-
-    let (old, first, new, second) = (
-        at("“fix the flakes” · done · 1m00s"),
-        at("fixed 12 of 13"),
-        at("“fix the flakes” · resumed · done · 30s"),
-        at("fixed the 13th"),
+    assert_eq!(
+        count(&text, "delegated  fix the flakes"),
+        2,
+        "the old row and the rerun's: {text:#?}"
     );
-
-    assert!(
-        old < first && first < new && new < second,
-        "old block, then the rerun's block below: {text:#?}"
-    );
-    assert_eq!(count(&text, "fixed 12 of 13"), 1, "{text:#?}");
+    assert_eq!(count(&text, "report of 1 line"), 2, "{text:#?}");
     assert!(!text.iter().any(|row| row.contains("subagents (")), "0 running: 0 row");
 }

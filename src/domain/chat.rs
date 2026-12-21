@@ -143,14 +143,41 @@ impl Look {
     }
 }
 
-pub(crate) fn clock(ts: u64) -> String {
+fn local_time(ts: u64) -> libc::tm {
     let secs = (ts / 1000) as libc::time_t;
 
     // SAFETY: localtime_r writes only into TM.
     let mut tm: libc::tm = unsafe { std::mem::zeroed() };
 
     unsafe { libc::localtime_r(&raw const secs, &raw mut tm) };
-    format!("{:02}:{:02}", tm.tm_hour, tm.tm_min)
+    tm
+}
+
+pub(crate) fn clock(ts: u64) -> String {
+    let time = local_time(ts);
+
+    format!("{:02}:{:02}", time.tm_hour, time.tm_min)
+}
+
+/// The local calendar day of TS.
+pub(crate) fn day(ts: u64) -> (i32, i32) {
+    let time = local_time(ts);
+
+    (time.tm_year, time.tm_yday)
+}
+
+pub(crate) fn weekday(ts: u64) -> &'static str {
+    const DAYS: [&str; 7] = [
+        "Sunday",
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+    ];
+
+    DAYS[local_time(ts).tm_wday as usize % 7]
 }
 
 /// 1 line of what a call does: the command, the file, the pattern.
@@ -217,17 +244,6 @@ pub(crate) fn needs_harness(text: &str) -> Option<(String, String)> {
         captures[1].to_ascii_lowercase(),
         captures.get(2).map_or("", |reason| reason.as_str()).trim().to_string(),
     ))
-}
-
-/// MS as `1h 05m 12s`, `12m 30s`, `45s`.
-pub(crate) fn countdown(ms: u64) -> String {
-    let secs = ms.div_ceil(1000);
-
-    match secs {
-        0..60 => format!("{secs}s"),
-        60..3600 => format!("{}m {:02}s", secs / 60, secs % 60),
-        _ => format!("{}h {:02}m {:02}s", secs / 3600, secs / 60 % 60, secs % 60),
-    }
 }
 
 /// A usage or rate limit in an error text.

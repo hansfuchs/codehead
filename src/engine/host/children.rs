@@ -11,6 +11,7 @@ impl Host {
             && self.later.is_empty()
             && self.queue.is_empty()
             && self.asks.is_empty()
+            && self.resume.is_empty()
             && !self.subagents.any()
             && !self.setup_running;
 

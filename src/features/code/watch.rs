@@ -48,6 +48,8 @@ pub(super) struct Watch {
     wheel: Option<Instant>,
     /// The last esc and what takes it back.
     esc: Option<(Instant, Arc<AtomicBool>)>,
+    /// The owner's editor opens the place on show: the view covers it until this is true.
+    opened: Option<Arc<AtomicBool>>,
 }
 
 impl Drop for Watch {
@@ -76,12 +78,18 @@ impl Watch {
             shown: None,
             wheel: None,
             esc: None,
+            opened: None,
         }
     }
 
     /// The editor on show; None: it has 0 place yet.
     pub(super) fn visible(&self) -> Option<&Session> {
         self.editor.as_deref().filter(|editor| editor.keyboard.version() > 0)
+    }
+
+    /// It has the owner's keys and follows the agents.
+    fn takes_keys(&self) -> bool {
+        self.opened.is_none() && self.visible().is_some()
     }
 
     fn over(&mut self, locks: &Locks, root: &Path, now: Instant) -> bool {
@@ -143,9 +151,9 @@ impl Session {
     /// The live view, as the row names it.
     pub(super) fn live(&self) -> Live {
         match &self.watch {
-            None => Live::Off,
-            Some(watch) if watch.visible().is_some() => Live::Shows,
-            Some(_) => Live::Waits,
+            Some(watch) if watch.takes_keys() => Live::Shows,
+            Some(watch) if watch.opened.is_none() => Live::Waits,
+            _ => Live::Off,
         }
     }
 
@@ -169,6 +177,10 @@ impl Session {
     }
 
     fn next_place(&self, mut watch: Watch, area: Rect, now: Instant) -> Option<Watch> {
+        if let Some(opened) = &watch.opened {
+            return (!opened.load(Ordering::Relaxed)).then_some(watch);
+        }
+
         let locks = locks();
         if watch.over(&locks, self.root(), now) {
             return None;
@@ -239,7 +251,7 @@ impl Session {
 
         let Some(watch) = &mut self.watch else { return Left::Key };
 
-        if watch.visible().is_none() {
+        if !watch.takes_keys() {
             // esc types nothing: the owner still waits
             self.watch.take_if(|_| key.code != KeyCode::Esc);
             return Left::Key;
@@ -261,13 +273,23 @@ impl Session {
         }
     }
 
-    /// The place on show in the owner's own editor.
+    /// The place on show in the owner's own editor; the view stays up until it is there.
     fn open_shown(&mut self) {
-        let shown = self.watch.take().and_then(|mut watch| watch.shown.take());
-        let Some((place, _)) = shown else { return };
+        let Some(mut watch) = self.watch.take() else { return };
+        let Some((place, _)) = watch.shown.take() else { return };
         let name = format!("{}:{}", super::row::name(&place.file), place.line);
+        let opened = Arc::new(AtomicBool::new(false));
+        let done = opened.clone();
 
-        remote::open(self, &place.file, place.line, &name);
+        let opens = remote::open_then(self, &place.file, place.line, &name, move || {
+            done.store(true, Ordering::Relaxed);
+            crate::infra::bus::changed();
+        });
+
+        if opens {
+            watch.opened = Some(opened);
+            self.watch = Some(watch);
+        }
     }
 
     /// alt+w; 0 agent works here: the key is the editor's.
@@ -297,7 +319,7 @@ impl Session {
         let press = matches!(event.kind, MouseEventKind::Down(_));
         let Some(watch) = &mut self.watch else { return false };
 
-        if watch.visible().is_none() {
+        if !watch.takes_keys() {
             self.watch.take_if(|_| wheel || press);
             return false;
         }

@@ -1,27 +1,20 @@
 //! A guard note at the end of an agent's turn (`Kind::Guard`): the refs of other work it moved,
 //! each with its put-back command behind a copy button, and what came or changed that runs as
-//! the owner later. `● agent` has its own row: the rows under it start at the agent's name.
+//! the owner later. A hairline opens it.
 
-use super::{
-    Color, Line, Row, Span, Style, UnicodeWidthStr, markdown,
-    metadata::{agent_lead, note_indent},
-    theme,
-};
+use super::{Row, Span, Style, UnicodeWidthStr, markdown, notes::hairline, theme};
 use crate::engine::store::{MovedRef, later_headline, refs_headline};
 
 const COPY: &str = " copy ";
 
-/// The rows of AGENT's guard note (REFS, LATER) in WIDTH, the agent's name in its color.
-pub(super) fn guard_rows(
-    (agent, agent_color): (&str, Color),
-    refs: &[MovedRef],
-    later: &[String],
-    width: usize,
-) -> Vec<Row> {
+/// The rows of AGENT's guard note (REFS, LATER) in WIDTH.
+pub(super) fn guard_rows(agent: &str, refs: &[MovedRef], later: &[String], width: usize) -> Vec<Row> {
     let attention = theme::fg(theme::pal().attention());
-    let indent = note_indent();
-    let lead = agent_lead(agent, (theme::pal().attention(), agent_color));
-    let mut rows = vec![Row::plain(Line::from(lead.to_vec()))];
+    let indent = [Span::raw("    ")];
+    let mut rows = vec![Row::plain(hairline(
+        &format!("{agent} touched what is not its own"),
+        width,
+    ))];
 
     if !refs.is_empty() {
         let head = format!("{} (not yours? put back with copy):", refs_headline(refs));

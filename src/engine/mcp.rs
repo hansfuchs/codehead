@@ -209,10 +209,23 @@ pub(crate) fn run() -> ! {
 #[path = "mcp_tests.rs"]
 mod tests;
 
+/// The subject is the first line of the message: the agent reads it, the chat shows it.
+fn with_subject(args: &Value) -> Value {
+    let (Some(subject), Some(message)) = (args["subject"].as_str(), args["message"].as_str()) else {
+        return args["message"].clone();
+    };
+    if subject.trim().is_empty() || message.trim_start().starts_with(subject.trim()) {
+        return message.into();
+    }
+
+    format!("{}\n\n{message}", subject.trim()).into()
+}
+
 fn send_message(thread: &str, agent: &str, args: &Value) -> Result<String, String> {
+    let text = with_subject(args);
     let reply = client::send(
         thread,
-        &json!({"op": "send", "from": agent, "to": args["to"], "text": args["message"]}),
+        &json!({"op": "send", "from": agent, "to": args["to"], "text": text}),
     )?;
 
     Ok(format!(

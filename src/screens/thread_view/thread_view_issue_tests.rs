@@ -33,7 +33,7 @@ fn notes(view: &View) -> Vec<String> {
         .items
         .iter()
         .filter_map(|item| match item {
-            Item::Note { text, .. } => Some(text.clone()),
+            Item::Note(note) => Some(note.head.clone()),
             _ => None,
         })
         .collect()

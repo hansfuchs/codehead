@@ -19,7 +19,11 @@ fn a_usage_limit_offers_an_agent_on_another_harness_and_its_prompt_row_replaces(
     let stopped = store::Event {
         ts: now,
         agent: Some("ada".into()),
-        kind: store::Kind::Resume { at: now + 60_000 },
+        kind: store::Kind::Resume {
+            at: now + 60_000,
+            state: String::new(),
+            sub: String::new(),
+        },
     };
 
     offer_fallback(&mut view, &stopped);

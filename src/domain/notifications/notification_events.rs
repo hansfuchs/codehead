@@ -58,7 +58,15 @@ impl EventNotes {
             Ev::Guard { refs, later } => {
                 self.agents.entry(name).or_default().error = Some((event.ts, store::guard_headline(refs, later)));
             }
-            Ev::Resume { at } => self.agents.entry(name).or_default().limit = (*at > 0).then_some((event.ts, *at)),
+            Ev::Resume { at, state, .. } => {
+                let agent = self.agents.entry(name).or_default();
+
+                agent.limit = (*at > 0).then_some((event.ts, *at));
+
+                agent.error = (state == "failed")
+                    .then(|| (event.ts, "did not come back after its limit".into()))
+                    .or(agent.error.take());
+            }
             Ev::Status { state, note } => {
                 self.agents.entry(name).or_default().status = Some((state.clone(), note.clone(), event.ts));
             }

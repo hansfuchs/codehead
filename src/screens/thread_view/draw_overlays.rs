@@ -55,6 +55,14 @@ impl View {
         cwd_rect: Rect,
         comp_cmds: Option<&[String]>,
     ) {
+        // the prompt is hidden: what its draft had open too
+        if self.code_alone() {
+            self.close_prompt_dropdowns();
+            self.prompt.comp.hide();
+            self.shell_state.cwd_paths.hide();
+            return;
+        }
+
         let shell = self.shell_mode();
 
         self.prompt.mention.render(

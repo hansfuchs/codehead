@@ -260,7 +260,7 @@ impl View {
         self.checks_pane.expanded = false;
         self.stream.open.insert(key);
         self.find_to = Some(item);
-        self.stream.to_section = Some((chat::Hit::Run(key), 0, None));
+        self.stream.sections.next = Some(super::stream_sections::Scroll::Jump(chat::Hit::Run(key)));
         self.stream.dirty = true;
 
         true

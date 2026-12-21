@@ -13,6 +13,7 @@
 //! - `status` {agent, state, note}: the `set_status` tool.
 //! - `file_done` {agent, file}: the tool of that name.
 //! - `reload` {agent, fresh?}: end the agent's idle session (its profile changed).
+//! - `resume_off` {agent}: the agent stopped on its usage limit stays stopped.
 //! - `compact` `{agents?, min_share?}`: compact the idle agents' contexts (`min_share`: only
 //!   those at that context share (%) or more).
 //! - `move` {repo, branch}: move the thread to a new worktree of REPO on BRANCH (the edit
@@ -49,6 +50,7 @@ use crate::engine::store::{self, Event, Kind};
 /// 60+ min 139k. A warm session would save 0 tokens here.
 const IDLE: Duration = Duration::from_mins(15);
 /// Error of a turn the owner interrupted (the stream shows it as a note, not an error).
+pub(crate) use resume::RESUME_NOTE;
 pub(crate) const INTERRUPTED: &str = "interrupted";
 
 pub(crate) fn socket(id: &str) -> PathBuf {
@@ -102,6 +104,8 @@ struct Live {
     signed: u64,
     /// When the host saw the harness process gone (`reap_exited`): its stdout can stay open.
     exited: Option<Instant>,
+    /// The messages that wait behind a compaction's turn.
+    behind: compact::Behind,
 }
 
 struct Host {
@@ -138,8 +142,8 @@ struct Host {
     /// Subagents of the agents (their start, steps, end into the log).
     subagents: crate::engine::subagents::Tracker,
     sub_scan: Instant,
-    /// Agents stopped on a usage limit: when each gets `continue` (unix ms; thread.json keeps it).
-    resume: HashMap<String, u64>,
+    /// Agents stopped on a usage limit: their way back (thread.json keeps the times).
+    resume: HashMap<String, resume::Comeback>,
     /// The model each agent's session logged last: a switch (ACP) logs the session again.
     models: HashMap<String, String>,
     /// Messages to this thread's agents while a sub-thread of it runs (same checkout): they go
@@ -162,6 +166,8 @@ struct Host {
     inputs: Option<Sender<Input>>,
     /// The agents' files that the code tab of every window locks.
     claims: std::cell::RefCell<edit_claims::EditClaims>,
+    /// What each tool call changed.
+    effects: std::cell::RefCell<crate::engine::effects::Effects>,
 }
 
 /// What the host notes when the running turns started, to name at their end what changed.
@@ -193,62 +199,6 @@ const KID_DONE: Duration = Duration::from_secs(3);
 
 /// A sub-thread's result to its thread: at most this many chars.
 const KID_TEXT: usize = 20_000;
-
-/// The text an agent gets when its usage window reset.
-pub(crate) const RESUME_TEXT: &str = "[codehead: your usage limit window reset. Continue the task where you stopped.]";
-
-/// When a usage limit of error ERR on HARNESS ends (unix ms): its plan window at 100 % that
-/// resets last, else the `resets 1:50pm` of ERR (local time, the next one), else 30 min; + 1 min.
-pub(crate) fn resume_at(err: &str, now: u64, harness: &str) -> u64 {
-    let harness = harness.split('/').next().unwrap_or_default();
-    let full = crate::engine::limits::read()
-        .into_iter()
-        .filter(|window| window.harness == harness && window.pct >= 99.5)
-        .filter_map(|window| window.resets)
-        .map(|seconds| seconds * 1000)
-        .filter(|&reset_ms| reset_ms > now)
-        .max();
-
-    let parsed = || {
-        static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-
-        let captures = RE
-            .get_or_init(|| {
-                regex::Regex::new(r"(?i)resets\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?").expect("valid regex")
-            })
-            .captures(err)?;
-
-        let mut hour: i32 = captures[1].parse().ok()?;
-        let minute: i32 = captures
-            .get(2)
-            .map_or(Some(0), |matched| matched.as_str().parse().ok())?;
-
-        match captures.get(3).map(|meridiem| meridiem.as_str().to_ascii_lowercase()) {
-            Some(meridiem) if meridiem == "pm" && hour < 12 => hour += 12,
-            Some(meridiem) if meridiem == "am" && hour == 12 => hour = 0,
-            _ => {}
-        }
-
-        let secs = (now / 1000) as libc::time_t;
-
-        // SAFETY: localtime_r / mktime read and write only TM.
-        let mut tm: libc::tm = unsafe { std::mem::zeroed() };
-
-        unsafe { libc::localtime_r(&raw const secs, &raw mut tm) };
-        tm.tm_hour = hour;
-        tm.tm_min = minute;
-        tm.tm_sec = 0;
-        let mut at = unsafe { libc::mktime(&raw mut tm) } as i64 * 1000;
-
-        if at <= now as i64 {
-            at += 86_400_000;
-        }
-
-        u64::try_from(at).ok()
-    };
-
-    full.or_else(parsed).unwrap_or(now + 30 * 60_000) + 60_000
-}
 
 /// @names in TEXT that name an active agent, in order, once each.
 pub(crate) fn mentions(text: &str, names: &[String]) -> Vec<String> {

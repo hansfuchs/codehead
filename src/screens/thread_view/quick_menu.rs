@@ -12,7 +12,7 @@ impl View {
     /// `menu_agents`, the agents the per-agent ids point to.
     pub(super) fn menu_items(&mut self) -> Vec<crate::screens::quick_menu::Item> {
         let swap = if self.editor_keys() {
-            "prompt: the keys out of the editor"
+            "chat: beside the editor"
         } else {
             "editor: the code tab, the keys in it"
         };
@@ -210,6 +210,11 @@ fn menu_command(view: &mut View, id: usize) -> bool {
                 view.replace_agent(new, old);
             }
         }
+        id if (super::issue::RESUME_OFF..AGENT_ITEMS).contains(&id) => {
+            let agent = view.agents.members.get(id - super::issue::RESUME_OFF);
+
+            view.host("resume_off", super::json!({"op": "resume_off", "agent": agent}));
+        }
         id if id >= AGENT_ITEMS => return menu_agent_row(view, id),
         _ => {}
     }
@@ -218,6 +223,10 @@ fn menu_command(view: &mut View, id: usize) -> bool {
 }
 
 fn menu_insert(view: &mut View, id: usize) {
+    if view.code_alone() {
+        view.set_region(super::Region::Prompt);
+    }
+
     view.prompt.input.move_end();
     let text = view.prompt.input.text();
 

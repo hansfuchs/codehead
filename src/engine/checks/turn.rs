@@ -6,6 +6,10 @@ use std::time::Duration;
 
 use super::ledger::{self, Ledger};
 use super::{Config, Kind, Run, State, base, gate, run, security};
+use crate::engine::store::Kind as StoreKind;
+
+/// Causes a run keeps: the chat shows a few, the rest is in its output.
+const CAUSES: usize = 50;
 
 /// Threads with a check run under way in this process.
 static RUNNING: crate::engine::runs::Runs = crate::engine::runs::Runs::new();
@@ -51,8 +55,11 @@ pub(crate) fn check_all(id: &str, dir: &Path, tree: &str) {
         _ => Config::default(),
     };
 
-    let mut runs: Vec<Run> = confirmed
-        .commands()
+    let commands = confirmed.commands();
+
+    log(id, commands.iter().map(|(kind, _)| *kind).collect(), Vec::new(), false);
+
+    let mut runs: Vec<Run> = commands
         .into_iter()
         .map(|(kind, command)| command_run(dir, kind, &command, &confirmed, &changed))
         .collect();
@@ -75,15 +82,47 @@ pub(crate) fn check_all(id: &str, dir: &Path, tree: &str) {
     });
 
     // a file changed during the runs: they checked a mix, 0 stamp
-    let still = || crate::engine::edits::tree(dir).as_deref() == Some(tree);
+    let moved = crate::engine::edits::tree(dir).as_deref() != Some(tree);
 
-    if config.as_ref().is_some_and(Result::is_ok) && all_passed(&ledger_runs) && still() {
+    log(id, Vec::new(), runs_told(&ledger_runs, id), moved);
+
+    if config.as_ref().is_some_and(Result::is_ok) && all_passed(&ledger_runs) && !moved {
         super::passed::record(tree, "checks.toml");
     }
 
     base_runs(id, dir, &base_commit, &confirmed);
     repro_run(id, dir, &base_commit, &confirmed, &changed);
     ledger::update(id, |ledger| ledger.running = 0);
+}
+
+/// What the chat tells of a round: the COMMANDS' runs and the red scanners of thread ID.
+fn runs_told(commands: &[Run], id: &str) -> Vec<Run> {
+    let scanners = ledger::load(id).unwrap_or_default().runs;
+    let red = scanners
+        .into_iter()
+        .filter(|run| matches!(run.kind, Kind::Secrets | Kind::Deps) && run.state == State::Fail);
+
+    commands.iter().cloned().chain(red).collect()
+}
+
+/// A round's start (RUNNING) or end (RUNS) in the log of thread ID: its chat draws the
+/// after-turn rows. 0 checks: 0 row.
+fn log(id: &str, running: Vec<Kind>, runs: Vec<Run>, moved: bool) {
+    if running.is_empty() && runs.is_empty() {
+        return;
+    }
+
+    let kind = StoreKind::Checks {
+        running,
+        runs,
+        moved,
+        pid: std::process::id(),
+    };
+    let event = crate::engine::store::Event::new(None, kind);
+
+    if crate::engine::store::append(id, &event).is_ok() {
+        crate::infra::bus::changed();
+    }
 }
 
 /// RUNS of the repo's commands: 1 at least, each passed.
@@ -191,8 +230,17 @@ fn command_run(dir: &Path, kind: Kind, command: &str, config: &Config, changed: 
         },
         skips: output.skips,
         skipped: output.skipped,
+        causes: if red { causes_of(&output.text) } else { Vec::new() },
         ..Run::default()
     }
+}
+
+/// The causes of a red run's TEXT, at most `CAUSES`.
+fn causes_of(text: &str) -> Vec<crate::domain::outcome::causes::Cause> {
+    let mut causes = crate::domain::outcome::causes::causes(text);
+
+    causes.truncate(CAUSES);
+    causes
 }
 
 /// osv-scanner only when the changed lockfiles differ from the last scan.

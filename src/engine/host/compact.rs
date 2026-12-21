@@ -3,7 +3,7 @@
 //! command). Else the restart: the session ends, the side model writes a summary of the thread's
 //! log, the agent's next message starts a fresh session with the summary on top.
 
-use super::{Host, Kind, Value, json, store};
+use super::{Duration, Host, Instant, Kind, Value, json, store};
 
 /// What every compaction keeps: the facts a summary loses first (Factory 2025: the file trail).
 pub(crate) const FOCUS: &str = "Keep: the goal and the owner's words that set it; decisions and why; \
@@ -68,6 +68,7 @@ impl Host {
         // Claude Code and ACP: `/compact` runs as a turn (its result ends it); Codex: 0 turn
         if thread_harness(agent) != "codex" {
             live.busy = true;
+            live.behind.compacts();
             self.log(Some(agent), Kind::TurnStart);
         }
 
@@ -122,6 +123,7 @@ impl Host {
         };
 
         if live.session.compact(FOCUS).is_ok() {
+            live.behind.compacts();
             self.log(Some(agent), compact_event("started", "native · cache cold"));
         }
     }
@@ -140,6 +142,132 @@ impl Host {
         });
 
         format!("{CARRY_HEAD}\n\n{carry}\n\n---\n\n{text}")
+    }
+}
+
+/// How long a message may wait for its turn after the compaction before it goes again.
+const START_GRACE: Duration = Duration::from_mins(1);
+
+/// The messages sent while a compaction runs: the harness starts them after the compaction's own
+/// turn, so the agent is not idle at that turn's end.
+#[derive(Default)]
+pub(super) struct Behind {
+    compacting: bool,
+    texts: Vec<String>,
+    /// The compaction ended, 0 sign of the messages' turn since.
+    since: Option<Instant>,
+    /// What the compaction cost: the next turn's end carries it.
+    cost: f64,
+}
+
+impl Behind {
+    pub(super) fn compacts(&mut self) {
+        self.compacting = true;
+    }
+
+    pub(super) fn sent(&mut self, text: &str) {
+        if self.compacting {
+            self.texts.push(text.to_string());
+        }
+    }
+
+    /// A turn ended at COST: true when it was the compaction's and a message waits behind it.
+    pub(super) fn compaction_ended(&mut self, cost: f64) -> bool {
+        if !std::mem::take(&mut self.compacting) || self.texts.is_empty() {
+            return false;
+        }
+
+        self.since = Some(Instant::now());
+        self.cost += cost;
+
+        true
+    }
+
+    /// The messages' turn runs (its first sign came).
+    pub(super) fn started(&mut self) {
+        if self.since.take().is_some() {
+            self.texts.clear();
+        }
+    }
+
+    pub(super) fn take_cost(&mut self) -> f64 {
+        std::mem::take(&mut self.cost)
+    }
+
+    /// The messages whose turn never started: their process is gone, they go to the next one.
+    pub(super) fn take_unstarted(&mut self) -> Option<String> {
+        self.since = None;
+        self.compacting = false;
+
+        (!self.texts.is_empty()).then(|| std::mem::take(&mut self.texts).join("\n\n"))
+    }
+
+    pub(super) fn take_overdue(&mut self) -> Option<String> {
+        if self.since?.elapsed() < START_GRACE {
+            return None;
+        }
+
+        self.take_unstarted()
+    }
+
+    #[cfg(test)]
+    pub(super) fn set_overdue(&mut self) {
+        self.since = Instant::now().checked_sub(START_GRACE);
+    }
+}
+
+impl Host {
+    /// Messages whose turn did not start `START_GRACE` after the compaction before them: again,
+    /// once. A started turn (any sign of it) took them already.
+    pub(super) fn resend_overdue(&mut self) {
+        let overdue: Vec<(String, String)> = self
+            .sessions
+            .iter_mut()
+            .filter_map(|(agent, live)| Some((agent.clone(), live.behind.take_overdue()?)))
+            .collect();
+
+        for (agent, text) in overdue {
+            let sent = self.sessions.get_mut(&agent).map(|live| live.session.prompt(&text));
+            let error = sent.and_then(Result::err);
+
+            self.log_error(&agent, error);
+        }
+    }
+
+    fn log_error(&mut self, agent: &str, error: Option<String>) {
+        if let Some(message) = error {
+            self.log(Some(agent), Kind::Error { message });
+        }
+    }
+
+    /// KIND ends the compaction before AGENT's waiting message. Else a turn's end: the cost of
+    /// the compaction before it is added.
+    pub(super) fn ends_compaction(&mut self, agent: &str, kind: &mut Kind) -> bool {
+        let Kind::TurnEnd { cost, error, .. } = kind else {
+            return false;
+        };
+        if self.compaction_ended(agent, *cost, error.as_deref()) {
+            return true;
+        }
+
+        *cost += self.sessions.get_mut(agent).map_or(0.0, |live| live.behind.take_cost());
+
+        false
+    }
+
+    /// The compaction before AGENT's waiting message ended (ERROR: it failed): the agent stays at
+    /// work, its message is next.
+    pub(super) fn compaction_ended(&mut self, agent: &str, cost: f64, error: Option<&str>) -> bool {
+        let waits = self
+            .sessions
+            .get_mut(agent)
+            .is_some_and(|live| live.behind.compaction_ended(cost));
+
+        if waits && let Some(error) = error {
+            self.log(Some(agent), compact_event("failed", error));
+        }
+
+        waits
     }
 }
 

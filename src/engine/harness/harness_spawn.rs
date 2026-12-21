@@ -21,9 +21,30 @@ fn shims_of(exe: &std::path::Path) -> std::path::PathBuf {
 /// The `codehead` in its name keeps its sockets out of the hidden ones (`session_sockets`).
 /// None: it can not be made, or another user owns it.
 pub(crate) fn private_temp(spec: &Spec) -> Option<std::path::PathBuf> {
+    private_temp_of(spec.thread, &spec.agent.name)
+}
+
+/// The agent's stand-in notes go to its private temp dir. In its own PID namespace (CONFINED)
+/// each harness gets the same pids: per-pid names in a shared /tmp collide (Claude Code's
+/// `srt-mux-<pid>-<n>.sock`, a stale one hidden under a mount): the dir is its TMPDIR too.
+fn set_temp(command: &mut Command, spec: &Spec, confined: bool) {
+    let Some(temp) = private_temp(spec) else { return };
+
+    command.env(
+        crate::infra::stand_in::NOTES_VAR,
+        temp.join(crate::engine::effects::RAN_NOTES),
+    );
+
+    if confined {
+        command.env("TMPDIR", temp);
+    }
+}
+
+/// The private temp dir of AGENT on THREAD (`private_temp`).
+pub(crate) fn private_temp_of(thread: &str, agent: &str) -> Option<std::path::PathBuf> {
     use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 
-    let name: String = format!("codehead-{}-{}", spec.thread, spec.agent.name)
+    let name: String = format!("codehead-{thread}-{agent}")
         .chars()
         .map(|letter| {
             if letter.is_ascii_alphanumeric() || letter == '_' {
@@ -145,13 +166,7 @@ pub(crate) fn harness_command(
         .stderr(Stdio::piped())
         .process_group(0);
 
-    // in its own PID namespace each harness gets the same pids: per-pid names in a shared /tmp
-    // collide (Claude Code's `srt-mux-<pid>-<n>.sock`, a stale one hidden under a mount)
-    if confined.is_some()
-        && let Some(temp) = private_temp(spec)
-    {
-        command.env("TMPDIR", temp);
-    }
+    set_temp(&mut command, spec, confined.is_some());
 
     // a keychain login stays hidden in the sandbox: the stored token instead
     crate::engine::accounts::apply(

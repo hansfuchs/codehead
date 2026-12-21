@@ -85,6 +85,20 @@ fn main() {
         crate::infra::shim_forward::gh_main();
     }
 
+    // called as cargo, just, …: the real program, how it ended noted for the chat
+    if let Some(name) = std::env::args_os()
+        .next()
+        .and_then(|arg0| {
+            Path::new(&arg0)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .map(String::from)
+        })
+        .filter(|name| crate::infra::stand_in::PROGRAMS.contains(&name.as_str()))
+    {
+        crate::infra::stand_in::main(&name);
+    }
+
     // the proxy bridge inside a sandbox with 0 network: before any write to the data dir
     if std::env::args().nth(1).as_deref() == Some("sandbox-bridge") {
         let args: Vec<String> = std::env::args().skip(2).collect();

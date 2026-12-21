@@ -6,6 +6,7 @@ use std::rc::Rc;
 
 use ratatui::text::Span;
 
+use crate::domain::changes::FileDiff;
 use crate::ui::markdown::Row;
 
 type Map = HashMap<u64, Rc<Vec<Row>>>;
@@ -62,41 +63,21 @@ pub(crate) fn markdown(text: &str, width: usize, prefix: &[Span<'static>]) -> Ve
     })
 }
 
-pub(crate) fn call(call: &super::Call, width: usize, margin: &[Span<'static>]) -> Vec<Row> {
-    // the input hashed in place: 0 JSON text built per call and frame
-    let memo_key = key("call", width, margin, |hasher| {
-        (&call.id, &call.name, &call.output).hash(hasher);
-        hash_json(&call.input, hasher);
-    });
+/// The hunks of FILE as MAKE lays them out.
+pub(crate) fn diff(
+    file: &FileDiff,
+    width: usize,
+    prefix: &[Span<'static>],
+    make: impl FnOnce() -> Vec<Row>,
+) -> Vec<Row> {
+    let of_file = |hasher: &mut DefaultHasher| (&file.path, file.hash).hash(hasher);
 
-    get(memo_key, || super::call_rows(call, width, margin))
+    get(key("diff", width, prefix, of_file), make)
 }
 
-/// VALUE into HASHER, its structure and every scalar (keys in order).
-fn hash_json(value: &serde_json::Value, hasher: &mut DefaultHasher) {
-    use serde_json::Value;
-
-    std::mem::discriminant(value).hash(hasher);
-
-    // the length too: `[[], []]` and `[[[]]]` differ
-    match value {
-        Value::Array(items) => items.len(),
-        Value::Object(fields) => fields.len(),
-        _ => 0,
-    }
-    .hash(hasher);
-
-    match value {
-        Value::Null => {}
-        Value::Bool(flag) => flag.hash(hasher),
-        Value::Number(number) => number.hash(hasher),
-        Value::String(text) => text.hash(hasher),
-        Value::Array(items) => items.iter().for_each(|item| hash_json(item, hasher)),
-        Value::Object(fields) => fields.iter().for_each(|(name, item)| {
-            name.hash(hasher);
-            hash_json(item, hasher);
-        }),
-    }
+/// What MAKE reads from the disk about ID.
+pub(crate) fn read(id: &str, width: usize, prefix: &[Span<'static>], make: impl FnOnce() -> Vec<Row>) -> Vec<Row> {
+    get(key("read", width, prefix, |hasher| id.hash(hasher)), make)
 }
 
 /// Fewer missing bodies than this: 0 worker threads (their start costs more than they save).

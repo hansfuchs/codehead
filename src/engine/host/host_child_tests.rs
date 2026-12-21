@@ -168,8 +168,6 @@ pub(crate) fn subagents_go_into_the_log_and_end_lost_with_their_process() {
     let (htx, harness_rx) = mpsc::channel();
     let mut host = test_host(thread.id.clone(), htx);
 
-    host.resume = thread.resume.clone().into_iter().collect();
-
     host.harness(
         "ada".into(),
         Out::Event(Kind::Tool {
@@ -253,6 +251,7 @@ fn the_end_of_a_replaced_session_leaves_the_new_one() {
             login: String::new(),
             signed: 0,
             exited: None,
+            behind: super::compact::Behind::default(),
         },
     );
 
@@ -313,6 +312,7 @@ fn a_harness_gone_with_its_stdout_held_ends_its_turn() {
             login: String::new(),
             signed: 0,
             exited,
+            behind: super::compact::Behind::default(),
         }
     };
 

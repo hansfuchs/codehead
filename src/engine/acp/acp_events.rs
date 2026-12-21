@@ -154,7 +154,7 @@ fn result_of(update: &Value, state: &mut State) {
         out.push(raw.as_str().map_or_else(|| raw.to_string(), String::from));
     }
 
-    let text = crate::engine::store::cap_output(out.join("\n"));
+    let text = out.join("\n");
 
     state.out(Out::Event(Kind::ToolResult {
         id: update["toolCallId"].as_str().unwrap_or_default().into(),

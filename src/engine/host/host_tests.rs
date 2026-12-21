@@ -53,6 +53,7 @@ pub(super) fn test_host(id: String, harness_tx: Sender<(String, Out)>) -> Host {
         watch: std::cell::RefCell::default(),
         inputs: None,
         claims: std::cell::RefCell::default(),
+        effects: std::cell::RefCell::default(),
         resume: HashMap::new(),
         models: HashMap::new(),
     }
@@ -118,4 +119,31 @@ fn a_repeated_tool_call_is_named_once() {
         .count();
 
     assert_eq!(stuck, 1);
+}
+
+/// "done": the owner's hairline says what the agent left uncommitted.
+#[test]
+fn done_tells_what_is_left_in_the_worktree() {
+    let dir = crate::infra::fixture::temp_dir("done-left");
+
+    crate::infra::fixture::sh(&dir, "git init -q && touch a.rs b.rs");
+
+    let thread = store::Thread::new("t", "task", &dir, vec!["ada".into()]);
+
+    std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
+    thread.save().unwrap();
+    let (htx, _harness_rx) = mpsc::channel();
+    let mut host = test_host(thread.id.clone(), htx);
+
+    host.cmd(&json!({"op": "status", "agent": "ada", "state": "done", "note": "all good."}))
+        .unwrap();
+    let notes: Vec<String> = store::events(&thread.id)
+        .into_iter()
+        .filter_map(|event| match event.kind {
+            Kind::Status { note, .. } => Some(note),
+            _ => None,
+        })
+        .collect();
+
+    assert_eq!(notes[0], "all good, 2 files left in the worktree");
 }

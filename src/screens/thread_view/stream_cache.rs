@@ -1,9 +1,9 @@
-use super::{Rect, View, back_for, back_for_row, chat, item_ts, top_anchor};
+use super::{Rect, View, back_for, chat, item_ts, top_anchor};
 impl View {
     pub(super) fn refresh_stream(&mut self, area: Rect) {
         let height = usize::from(area.height);
 
-        let anchor = (self.stream.back > 0)
+        let anchor = (self.stream.back > 0 || self.stream.sections.hold)
             .then(|| {
                 top_anchor(
                     &self.stream.drawn.starts,
@@ -26,6 +26,8 @@ impl View {
             thoughts: self.stream.thoughts,
             open_thoughts: &self.stream.open_thoughts,
             all_thoughts: self.stream.all_thoughts,
+            parts: &self.stream.parts,
+            steps: &self.stream.steps,
         };
 
         // the last frame's rows: its earlier turns stay, only the current one is drawn
@@ -59,7 +61,7 @@ impl View {
 
         apply_message_jump(self, height);
         apply_search_jump(self, height);
-        apply_section_scroll(self, height);
+        self.apply_section_scroll(height);
     }
 }
 
@@ -126,33 +128,4 @@ fn apply_search_jump(view: &mut View, height: usize) {
             .saturating_add(height / 3)
             .min(total.saturating_sub(height));
     }
-}
-
-/// A section the owner toggled or picked (a check). Open: its 1st row goes to the top row of the
-/// stream (HEIGHT rows, of this draw's area: every screen and layout); the stream ends before the
-/// 1st row reaches the top: its last row goes to the bottom row. Folded by a click: the stream
-/// stays (its 1st row on screen), else its 1st row goes to the top row (it was above); folded
-/// else: its last row goes to the bottom row.
-fn apply_section_scroll(view: &mut View, height: usize) {
-    let Some((hit, before, top)) = view.stream.to_section.take() else {
-        return;
-    };
-    let Some((first, rows)) = view.stream.drawn.section_rows(hit) else {
-        return;
-    };
-
-    let total = view.stream.drawn.rows.len();
-    let opened = rows > before;
-    let reaches_top = first + height <= total;
-
-    // scrolled back, the fold line covers the bottom row: the section ends 1 row above it
-    let to_bottom = total.saturating_sub(first + rows).saturating_sub(1);
-
-    let back = match top {
-        _ if opened && reaches_top => back_for_row(total, first, height),
-        Some(top) if !opened => back_for_row(total, top.min(first), height),
-        _ => to_bottom,
-    };
-
-    view.stream.back = back.min(total.saturating_sub(height));
 }

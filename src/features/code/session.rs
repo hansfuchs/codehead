@@ -531,6 +531,8 @@ impl Session {
 
         let keyboard = shown.map_or(&self.keyboard, |shown| &shown.keyboard);
         let cursor = keyboard.draw(buf, area);
+
+        super::helix_theme::paint_command_row(buf, area, self.worn.as_ref());
         let locks = locks();
 
         self.overlay

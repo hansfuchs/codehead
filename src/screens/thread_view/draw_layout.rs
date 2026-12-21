@@ -1,5 +1,6 @@
 use super::{INPUT_ROWS, MIN_HEADER_SCREEN, MIN_INPUT_ROWS, Pane, Rect, View, header_rows, input_width};
 
+#[derive(Default)]
 pub(super) struct PromptLayout {
     pub(super) area: Rect,
     pub(super) footer: Rect,
@@ -70,6 +71,53 @@ impl PromptLayout {
     }
 }
 
+/// The parts of the screen in AREA. The code tab has its footer at full width, and while its editor
+/// is alone, 0 rows for the rest.
+pub(super) fn layouts(view: &mut View, area: Rect) -> (PromptLayout, ActivityLayout) {
+    if view.code_alone() {
+        return editor_alone(view, area);
+    }
+
+    let mut prompt = PromptLayout::new(view, area);
+    let activity = ActivityLayout::new(view, &prompt);
+
+    if view.panes.pane == Pane::Code {
+        prompt.footer.x = 0;
+        prompt.footer.width = view.layout.columns;
+    }
+
+    (prompt, activity)
+}
+
+fn editor_alone(view: &View, area: Rect) -> (PromptLayout, ActivityLayout) {
+    let stream = Rect {
+        height: area.height.saturating_sub(1),
+        ..area
+    };
+    let footer = Rect {
+        y: stream.bottom(),
+        height: area.height.min(1),
+        ..area
+    };
+
+    let prompt = PromptLayout {
+        area,
+        footer,
+        // what opens at the prompt (the IDE picker) opens above the footer
+        hint: Rect { width: 0, ..footer },
+        input: Rect { height: 0, ..footer },
+        ..PromptLayout::default()
+    };
+
+    let activity = ActivityLayout {
+        flow_rows: vec![0; view.flowbars.len()],
+        stream,
+        ..ActivityLayout::default()
+    };
+
+    (prompt, activity)
+}
+
 /// Rows of the agent cards + the tokens box above the prompt: the chat tab only. 0: off.
 fn header_height(view: &View, area: Rect) -> u16 {
     if area.height < MIN_HEADER_SCREEN || view.agents.members.is_empty() || view.panes.pane != Pane::Chat {
@@ -122,6 +170,7 @@ fn checks_rect(bubble: Rect, side: u16) -> Rect {
     }
 }
 
+#[derive(Default)]
 pub(super) struct ActivityLayout {
     pub(super) flow_rows: Vec<u16>,
     pub(super) flow: Rect,

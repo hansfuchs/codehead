@@ -1,4 +1,4 @@
-use super::{KeyModifiers, MouseEvent, Pane, Position, View, open_url};
+use super::{KeyModifiers, MouseEvent, Pane, Position, Region, View, open_url};
 use std::ops::ControlFlow;
 impl View {
     pub(super) fn mouse_agents(&mut self, event: MouseEvent, at: Position, click: bool) -> bool {
@@ -116,7 +116,7 @@ impl View {
             self.checkout_state.repo_focus = self.checkout_state.repo_focus && !click;
             self.checkout_state.branch_focus = self.checkout_state.branch_focus && !click;
 
-            mouse_view(self, event);
+            mouse_view(self, event, click);
 
             return ControlFlow::Break(());
         }
@@ -130,10 +130,15 @@ impl View {
     }
 }
 
-fn mouse_view(view: &mut View, event: MouseEvent) {
+fn mouse_view(view: &mut View, event: MouseEvent, click: bool) {
     if view.panes.pane == Pane::Files {
         view.panes.files.mouse(event);
     } else if view.panes.pane == Pane::Code {
+        // the chat beside the editor closes, with the question or the search that had the keys
+        if click {
+            view.set_region(Region::View);
+        }
+
         view.mouse_editor(event);
     } else if view.panes.pane == Pane::Merge {
         let act = view.merge_state.merge.mouse(event);

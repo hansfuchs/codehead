@@ -116,3 +116,32 @@ fn a_click_off_the_mention_dropdown_closes_it() {
     assert!(!view.prompt_dropdown(), "a click off it closes it");
     assert_eq!(view.prompt.input.text(), "@", "the text stays");
 }
+
+/// An agent that waits for its limit: the prompt's menu offers to keep it from going on.
+#[test]
+fn the_prompt_menu_offers_do_not_resume_while_an_agent_waits_for_its_limit() {
+    let mut view = view();
+
+    view.agents.members = vec!["ada".into()];
+    view.thread.push(&crate::engine::store::Event {
+        ts: 1,
+        agent: Some("ada".into()),
+        kind: crate::engine::store::Kind::Resume {
+            at: 4_000_000_000_000,
+            state: String::new(),
+            sub: String::new(),
+        },
+    });
+    view.prompt.input.set_text("a draft stays");
+    screen(&mut view);
+    let input = view.layout.input_rect;
+
+    right_click(&mut view, input);
+    let menu = view.ctx.as_ref().expect("a menu");
+    let labels: Vec<String> = menu.items.iter().map(|item| item.label.clone()).collect();
+
+    assert!(
+        labels.contains(&"@ada: do not resume after its limit".to_string()),
+        "{labels:?}"
+    );
+}

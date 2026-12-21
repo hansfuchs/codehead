@@ -110,7 +110,7 @@ impl App {
             return;
         }
 
-        let (editor, form) = super::code_form_draw::split(area);
+        let (editor, form) = crate::features::code::beside(area, frame.area().width);
 
         self.draw_code_tab(frame, editor);
         self.draw_code_form(frame, form, editor);

@@ -1,54 +1,15 @@
 //! The form beside the editor: a column at its right, a sheet under it on a narrow screen.
 
 use super::{App, Field, Frame, Line, Modifier, Paragraph, Rect, Span, Style, agents, theme};
-use crate::features::code::Place;
+use crate::features::code::{Place, SHEET_ROWS};
 use crate::ui::keys::SEND_KEY;
 use ratatui::layout::{Constraint, Layout, Margin};
 use ratatui::widgets::Clear;
 use std::path::Path;
 use unicode_width::UnicodeWidthStr;
 
-/// The column on a wide screen, on a narrower one, the screen it needs.
-const WIDE: (u16, u16) = (46, 120);
-const NARROW: (u16, u16) = (38, 100);
-const SHEET_ROWS: u16 = 17;
 /// The prompt's text rows in the column: it grows from the 1st to the 2nd, then scrolls.
 const PROMPT_ROWS: (u16, u16) = (5, 8);
-
-/// AREA as the editor's part and the form's.
-pub(super) fn split(area: Rect) -> (Rect, Rect) {
-    let column = [WIDE, NARROW]
-        .into_iter()
-        .find(|(_, screen)| area.width + 2 >= *screen)
-        .map(|(width, _)| width);
-
-    let (editor_width, editor_height) = match column {
-        Some(width) => (area.width - width, area.height),
-        None => (area.width, area.height - SHEET_ROWS.min(area.height / 2)),
-    };
-
-    let editor = Rect {
-        width: editor_width,
-        height: editor_height,
-        ..area
-    };
-
-    let form = if column.is_some() {
-        Rect {
-            x: editor.right(),
-            width: area.width - editor_width,
-            ..area
-        }
-    } else {
-        Rect {
-            y: editor.bottom(),
-            height: area.height - editor_height,
-            ..area
-        }
-    };
-
-    (editor, form)
-}
 
 /// The rows of the form still free, top to bottom.
 struct Rows {

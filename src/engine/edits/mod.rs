@@ -123,18 +123,53 @@ fn git(dir: &Path, args: &[&str], index: Option<&Path>) -> Option<String> {
 /// Tree of DIR's worktree now (tracked + untracked files, ignored ones left out). None: not
 /// in a git worktree, or too many untracked files.
 pub(crate) fn tree(dir: &Path) -> Option<String> {
+    let (index, _) = git_paths(dir)?;
+
+    write_tree(dir, &index, &[])
+}
+
+/// `tree` with its new git objects in STORE: 0 write into the repo.
+pub(crate) fn tree_kept(dir: &Path, store: &Path) -> Option<String> {
+    let (index, objects) = git_paths(dir)?;
+
+    std::fs::create_dir_all(store).ok()?;
+
+    write_tree(
+        dir,
+        &index,
+        &[
+            ("GIT_OBJECT_DIRECTORY", store.as_os_str()),
+            ("GIT_ALTERNATE_OBJECT_DIRECTORIES", objects.as_os_str()),
+        ],
+    )
+}
+
+/// The index and the object folder of the repo at DIR.
+pub(crate) fn git_paths(dir: &Path) -> Option<(PathBuf, PathBuf)> {
+    let paths = git(
+        dir,
+        &[
+            "rev-parse",
+            "--path-format=absolute",
+            "--git-path",
+            "index",
+            "--git-path",
+            "objects",
+        ],
+        None,
+    )?;
+    let (index, objects) = paths.trim().split_once('\n')?;
+
+    Some((index.into(), objects.into()))
+}
+
+fn write_tree(dir: &Path, real: &Path, store: &[(&str, &std::ffi::OsStr)]) -> Option<String> {
     static NEXT_INDEX: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
     let untracked = git(dir, &["ls-files", "--others", "--exclude-standard", "-z"], None)?;
     if untracked.matches('\0').count() > MAX_UNTRACKED {
         return None;
     }
-
-    let real = git(
-        dir,
-        &["rev-parse", "--path-format=absolute", "--git-path", "index"],
-        None,
-    )?;
 
     // 1 name per call: 2 calls in 1 ms (threads, tests) never share a temp index
     let sequence = NEXT_INDEX.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -143,8 +178,16 @@ pub(crate) fn tree(dir: &Path) -> Option<String> {
     // a copy of the real index: its stat cache spares hashing unchanged files. With the real
     // index's mtime: git hashes again each entry not older than its index ("racily clean"); a
     // copy dated now would pass a same-size edit in the tick of the last index write as clean
-    copy_index(Path::new(real.trim()), &tmp);
-    let tree = git(dir, &["add", "-A"], Some(&tmp)).and_then(|_| git(dir, &["write-tree"], Some(&tmp)));
+    copy_index(real, &tmp);
+
+    let mut env = store.to_vec();
+
+    env.push(("GIT_INDEX_FILE", tmp.as_os_str()));
+
+    let wait = crate::infra::git::GIT_MAX;
+    let run = |args: &[&str]| crate::infra::git::finished(dir, args, &env, None, wait)?.text("git", wait);
+    let tree = run(&["add", "-A"]).and_then(|_| run(&["write-tree"])).ok();
+
     let _ = std::fs::remove_file(&tmp);
 
     tree.map(|tree| tree.trim().to_string()).filter(|tree| !tree.is_empty())

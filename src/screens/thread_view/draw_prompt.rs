@@ -10,8 +10,7 @@ impl View {
     ) -> Option<Vec<String>> {
         // the input box as a sidebar section: its title the accent while the prompt takes the
         // keys (the focused pane), the shell color in shell mode
-        let keys =
-            (!self.side_view() || self.panes.prompt_focus) && self.agents.agents_focus.is_none() && self.menu.is_none();
+        let keys = self.prompt_keys() && self.menu.is_none();
 
         let edge = if self.shell_mode() {
             theme::fg(theme::shell())
@@ -33,7 +32,7 @@ impl View {
 
         // an open ask with the focus: 0 cursor in the prompt (its keys go to the ask)
         let ask_keys = !self.thread.asks.is_empty() && self.ask.focus && !self.ask.sent;
-        let prompt_keys = !self.side_view() || self.panes.prompt_focus;
+        let prompt_keys = (!self.side_view() || self.panes.prompt_focus) && self.stream.cursor.is_none();
 
         self.prompt.input.render(
             frame,

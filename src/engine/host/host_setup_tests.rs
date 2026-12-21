@@ -260,7 +260,6 @@ pub(crate) fn a_pending_setup_runs_first_and_messages_wait_for_it() {
     let (htx, harness_rx) = mpsc::channel();
     let mut host = test_host(thread.id.clone(), htx);
 
-    host.resume = thread.resume.clone().into_iter().collect();
     let (tx, rx) = mpsc::channel();
 
     host.start_setup(&thread, tx);

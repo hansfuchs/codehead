@@ -105,8 +105,8 @@ impl View {
 
     /// Search match I (item index): its tool run open, the stream scrolls to it at the next draw.
     pub(super) fn find_show(&mut self, i: usize) {
-        if let Some(chat::Item::Run { key, .. }) = self.thread.items.get(i) {
-            self.stream.open.insert(*key);
+        if let Some(chat::Item::Run(run)) = self.thread.items.get(i) {
+            self.stream.open.insert(run.key);
         }
 
         self.find_to = Some(i);
@@ -122,6 +122,10 @@ impl View {
             .saturating_sub(usize::from(self.layout.stream_rect.height));
 
         self.stream.back = (self.stream.back as isize + delta).clamp(0, max as isize) as usize;
+
+        if self.stream.back == 0 {
+            self.stream.sections.hold = false;
+        }
     }
 
     /// ctrl+. → t: every thought open / folded. Hidden (setting): shown folded first.
@@ -154,7 +158,9 @@ impl View {
         let off = usize::from(y - self.layout.stream_rect.y).checked_sub(pad)?;
         let i = start + off;
 
-        (i < end).then_some(i)
+        let pinned = || (off == 0).then(|| self.pinned_head(i)).flatten();
+
+        (i < end).then(|| pinned().unwrap_or(i))
     }
 
     pub(super) fn tick(&self) -> usize {

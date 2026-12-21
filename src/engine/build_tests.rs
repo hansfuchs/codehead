@@ -94,3 +94,10 @@ fn the_running_test_binary_is_never_outdated_against_itself() {
     assert!(!outdated(&id));
     assert!(outdated("0-0-0"));
 }
+
+#[test]
+fn a_program_that_is_not_installed_has_no_stand_in() {
+    let shims = installed(&["sh", "codehead-0-such-program"]);
+
+    assert_eq!(shims, ["sh"]);
+}

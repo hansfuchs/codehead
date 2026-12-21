@@ -10,6 +10,8 @@ impl View {
 
         if self.agents.agents_focus.is_some() {
             Some(("agents", false))
+        } else if self.region() == super::Region::Sections {
+            Some(("sections", false))
         } else if self.editor_keys() {
             Some(("editor", false))
         } else if self.find.open && self.find.focus {

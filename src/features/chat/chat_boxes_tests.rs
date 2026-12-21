@@ -20,6 +20,8 @@ fn a_box_of_one_agent_splits_by_minute_with_a_timed_divider() {
         thoughts: Thoughts::Hidden,
         open_thoughts: &none,
         all_thoughts: false,
+        parts: &HashSet::new(),
+        steps: &HashSet::new(),
     };
 
     assert_minute_divider(&thread, base, fold);
@@ -113,6 +115,8 @@ fn a_new_turn_shows_no_box_until_its_1st_output() {
         thoughts: Thoughts::Hidden,
         open_thoughts: &HashSet::new(),
         all_thoughts: false,
+        parts: &HashSet::new(),
+        steps: &HashSet::new(),
     };
     let drawn = draw(
         &thread,
@@ -188,6 +192,8 @@ fn the_agent_name_sits_at_the_end_of_its_box() {
         thoughts: Thoughts::Hidden,
         open_thoughts: &HashSet::new(),
         all_thoughts: false,
+        parts: &HashSet::new(),
+        steps: &HashSet::new(),
     };
     let drawn = draw(
         &thread,
@@ -228,14 +234,17 @@ fn assert_box_padding(fold: Fold<'_>, drawn: &Drawn, dump: &str, rows: &[&str], 
             assert!(!rows[i + 1].trim().is_empty(), "row {}: {dump}", i + 1);
         }
 
-        if *row == "  ada" || *row == "  ada → bob" {
+        if *row == "  ada" {
             assert!(in_box(i) && rows[i - 1].is_empty() && in_box(i - 1), "row {i}: {dump}");
             assert!(rows[i + 1].is_empty() && in_box(i + 1), "row {}: {dump}", i + 1);
             assert!(!in_box(i + 2), "row {}: {dump}", i + 2);
         }
     }
 
-    assert!(rows.contains(&"  ada → bob"), "{dump}");
+    // agent to agent: 1 row, 0 box
+    let message = rows.iter().position(|row| row.contains("▸ ada")).expect(dump);
+
+    assert!(rows[message].contains("take it") && !in_box(message), "{dump}");
     assert!(rows.iter().any(|row| row.starts_with("  bob asks")), "{dump}");
     assert!(rows.iter().all(|row| row.chars().count() <= 40), "{dump}");
     assert!(

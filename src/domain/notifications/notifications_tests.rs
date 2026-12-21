@@ -116,7 +116,15 @@ fn limit_gate_context_mention() {
     };
     let events = vec![
         event_of("ada", 1, end(95)),
-        event_of("ada", 2, Ev::Resume { at: 9_000 }),
+        event_of(
+            "ada",
+            2,
+            Ev::Resume {
+                at: 9_000,
+                state: String::new(),
+                sub: String::new(),
+            },
+        ),
         event_of(
             "",
             3,

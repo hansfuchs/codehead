@@ -3,10 +3,10 @@ use crate::ui::padding;
 
 use super::prefix::{Checkpoint, State};
 use super::{
-    Call, Color, Colors, Drawn, Fold, HashMap, Hit, Item, Line, Modifier, Open, Picker, Row, Span, Style, Thoughts,
-    Thread, Wave, ask_rows, ask_title, box_style, call_summary, clock, color_of, edits_row, fill_bg, guard_rows,
-    head_row, kid_rows, kid_tag, markdown, memo, minute_divider, name_row, note_rows, owner_bubble, run_lines,
-    run_secs, run_thought_rows, shell_rows, sub_rows, theme, thought_count, thought_rows, tool_label,
+    Color, Colors, Drawn, Fold, HashMap, House, Item, Level, Line, Message, Modifier, Open, Picker, Row, Run, Span,
+    Style, Thoughts, Thread, Wave, ask_rows, ask_title, box_style, clock, color_of, draw_note, fill_bg, guard_rows,
+    head_row, kid_rows, kid_tag, markdown, memo, minute_divider, name_row, owner_bubble, sections, shell_rows, theme,
+    thought_rows,
 };
 
 /// Columns of an agent's box at most: lines past it are hard to read on a wide screen.
@@ -101,6 +101,17 @@ fn close_row(width: usize, border: Style, row: &mut Row) {
     fill_bg(row, border.bg, 0);
 }
 
+/// ITEM draws 0 rows: only hidden thoughts, a run that another row tells.
+fn is_silent(context: &BubbleRenderContext<'_>, idx: usize, item: &Item) -> bool {
+    match item {
+        Item::Text { text, thoughts, .. } => {
+            text.trim().is_empty() && (thoughts.is_empty() || context.fold.thoughts == Thoughts::Hidden)
+        }
+        Item::Run(run) => sections::is_silent(context.thread, context.fold, idx, run),
+        _ => false,
+    }
+}
+
 fn draw_bubble_item(
     context: BubbleRenderContext<'_>,
     drawn: &mut Drawn,
@@ -110,19 +121,12 @@ fn draw_bubble_item(
     idx: usize,
     item: &Item,
 ) {
-    let joins = match item {
-        Item::Text { text, thoughts, .. }
-            if text.trim().is_empty() && (thoughts.is_empty() || context.fold.thoughts == Thoughts::Hidden) =>
-        {
-            true
-        }
-        Item::Text { agent, .. } | Item::Run { agent, .. } | Item::Sub { agent, .. } => {
-            cur.as_ref().and_then(|open| open.agent.as_deref()) == Some(agent.as_str())
-        }
-        _ => false,
-    };
+    if is_silent(&context, idx, item) {
+        drawn.starts.push(drawn.rows.len());
+        return;
+    }
 
-    if !joins {
+    if !joins(cur.as_ref(), item) {
         close(drawn, cur);
     }
 
@@ -138,13 +142,18 @@ fn draw_bubble_item(
         Item::Settled { .. } => {
             render_bubble_settled(&context, drawn, cur, &close, &gap, idx, item);
         }
-        Item::Prompt { .. } => {
-            render_bubble_prompt(&context, drawn, cur, &close, &gap, idx, item);
+        // the owner's alone is in this form
+        Item::Prompt { .. } => {}
+        Item::Message(message) => {
+            close(drawn, cur);
+
+            if !sections::follows_message(context.thread, idx) {
+                gap(drawn);
+            }
+
+            draw_message_row(&context, drawn, idx, message);
         }
-        // only thoughts, hidden: 0 rows
-        Item::Text { text, thoughts, .. }
-            if text.trim().is_empty() && (thoughts.is_empty() || context.fold.thoughts == Thoughts::Hidden) => {}
-        Item::Text { .. } | Item::Run { .. } | Item::Sub { .. } => {
+        Item::Text { .. } | Item::Run(_) | Item::Sub { .. } => {
             render_bubble_text_run_sub(&context, drawn, cur, &close, &gap, idx, item);
         }
         Item::Kid { .. } => {
@@ -153,46 +162,30 @@ fn draw_bubble_item(
         Item::Shell { .. } => {
             render_bubble_shell(&context, drawn, cur, &close, &gap, idx, item);
         }
-        Item::Edits { .. } => {
-            render_bubble_edits(&context, drawn, cur, &close, &gap, idx, item);
-        }
-        Item::Note { .. } => {
-            render_bubble_note(&context, drawn, cur, &close, &gap, idx, item);
+        Item::Note(note) => {
+            if note.level != Level::Gone {
+                close(drawn, cur);
+                draw_note(drawn, note, context.fold, context.width);
+            }
         }
         Item::Guard { .. } => {
             render_bubble_guard(&context, drawn, cur, &close, &gap, idx, item);
         }
+        Item::House(house) => {
+            close(drawn, cur);
+            draw_house_row(&context, drawn, idx, house);
+        }
     }
 }
 
-fn draw_note_bubble(
-    context: BubbleNoteContext<'_>,
-    close: impl Fn(&mut Drawn, &mut Option<Open>),
-    gap: impl Fn(&mut Drawn),
-    item: &Item,
-    agent: &str,
-    text: &str,
-    color: Color,
-) {
-    let BubbleNoteContext {
-        thread,
-        colors,
-        roster,
-        width,
-        drawn,
-        cur,
-    } = context;
-
-    close(drawn, cur);
-    gap(drawn);
-    drawn.rows.extend(note_rows(
-        thread,
-        item,
-        (agent, color_of(colors, agent)),
-        (text, color),
-        roster,
-        width,
-    ));
+/// ITEM goes on in the open box CUR: the same agent's text or work.
+fn joins(cur: Option<&Open>, item: &Item) -> bool {
+    match item {
+        Item::Text { agent, .. } | Item::Run(Run { agent, .. }) | Item::Sub { agent, .. } => {
+            cur.and_then(|open| open.agent.as_deref()) == Some(agent.as_str())
+        }
+        _ => false,
+    }
 }
 
 fn finish_draw_bubbles(
@@ -250,15 +243,6 @@ pub(super) struct BubbleRenderContext<'render> {
     pub(super) width: usize,
     pub(super) inner: usize,
     pub(super) last_of: &'render HashMap<&'render str, usize>,
-}
-
-pub(super) struct BubbleNoteContext<'render> {
-    pub(super) thread: &'render Thread,
-    pub(super) colors: &'render HashMap<String, Color>,
-    pub(super) roster: &'render [(String, String)],
-    pub(super) width: usize,
-    pub(super) drawn: &'render mut Drawn,
-    pub(super) cur: &'render mut Option<Open>,
 }
 
 pub(super) struct BubbleFinishLayout {
@@ -342,14 +326,16 @@ fn last_working_items(thread: &Thread) -> HashMap<&str, usize> {
         .iter()
         .enumerate()
         .filter_map(|(i, item)| match item {
-            Item::Text { agent, .. } | Item::Run { agent, .. } | Item::Sub { agent, .. } => Some((agent.as_str(), i)),
+            Item::Text { agent, .. } | Item::Run(Run { agent, .. }) | Item::Sub { agent, .. } => {
+                Some((agent.as_str(), i))
+            }
             _ => None,
         })
         .collect();
     let turn_at = thread
         .items
         .iter()
-        .rposition(|item| matches!(item, Item::Prompt { .. } | Item::Settled { .. }));
+        .rposition(|item| matches!(item, Item::Prompt { .. } | Item::Message(_) | Item::Settled { .. }));
 
     last_of
         .into_iter()
@@ -359,6 +345,6 @@ fn last_working_items(thread: &Thread) -> HashMap<&str, usize> {
 
 mod routes;
 use routes::{
-    render_bubble_edits, render_bubble_guard, render_bubble_kid, render_bubble_note, render_bubble_prompt,
-    render_bubble_settled, render_bubble_shell, render_bubble_text_run_sub,
+    draw_house_row, draw_message_row, render_bubble_guard, render_bubble_kid, render_bubble_settled,
+    render_bubble_shell, render_bubble_text_run_sub,
 };

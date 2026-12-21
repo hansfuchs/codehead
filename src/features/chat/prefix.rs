@@ -17,6 +17,7 @@ pub(crate) struct Resume {
     rows: usize,
     starts: usize,
     waves: usize,
+    clocks: usize,
     state: State,
 }
 
@@ -52,7 +53,7 @@ impl Checkpoint {
         let logged = thread.logged.min(thread.items.len());
         let at = thread.items[..logged]
             .iter()
-            .rposition(|item| matches!(item, Item::Prompt { .. } | Item::Settled { .. }))
+            .rposition(|item| matches!(item, Item::Prompt { .. } | Item::Message(_) | Item::Settled { .. }))
             .unwrap_or(0);
         let mut hasher = DefaultHasher::new();
         let mut agents: Vec<_> = colors.iter().collect();
@@ -60,16 +61,25 @@ impl Checkpoint {
         let mut thoughts: Vec<_> = fold.open_thoughts.iter().collect();
 
         agents.sort_by_key(|(name, _)| *name);
+        let mut parts: Vec<_> = fold.parts.iter().collect();
+        let mut steps: Vec<_> = fold.steps.iter().collect();
+
         runs.sort();
+        parts.sort();
+        steps.sort();
         thoughts.sort();
         (look, width, agents, roster).hash(&mut hasher);
-        (runs, fold.all_runs, fold.thoughts, thoughts, fold.all_thoughts).hash(&mut hasher);
+        (
+            runs,
+            fold.all_runs,
+            fold.thoughts,
+            thoughts,
+            fold.all_thoughts,
+            parts,
+            steps,
+        )
+            .hash(&mut hasher);
         (crate::ui::theme::pal(), crate::ui::markdown::marks_hash()).hash(&mut hasher);
-
-        // a usage-limit note counts down ("resumes in 12m"): kept rows for 1 minute at most
-        if !thread.resumes.is_empty() {
-            (crate::engine::now_secs() / 60).hash(&mut hasher);
-        }
 
         Checkpoint {
             key: hasher.finish(),
@@ -90,6 +100,7 @@ impl Checkpoint {
         previous.rows.truncate(resume.rows);
         previous.starts.truncate(resume.starts);
         previous.waves.truncate(resume.waves);
+        previous.clocks.truncate(resume.clocks);
         previous.hits.retain(|row, _| *row < resume.rows);
         previous.bodies.retain(|row, _| *row < resume.rows);
         let state = resume.state.clone();
@@ -112,6 +123,7 @@ impl Checkpoint {
             rows: drawn.rows.len(),
             starts: drawn.starts.len(),
             waves: drawn.waves.len(),
+            clocks: drawn.clocks.len(),
             state: state(),
         });
     }

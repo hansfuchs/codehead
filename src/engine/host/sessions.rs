@@ -10,15 +10,65 @@ impl Host {
 
         self.tell_windows(agent, &kind);
 
-        if let Err(error) = store::append(&self.id, &Event::new(agent, kind)) {
-            eprintln!("log: {error}");
+        for effect in agent.map_or_default(|agent| self.effect_of(agent, &kind)) {
+            self.append(agent, Kind::Effect(effect));
         }
+
+        self.append(agent, self.kept(kind));
 
         self.push(&json!({"op": "wake"}));
 
         if turn_end {
             self.guard_watch(agent);
         }
+    }
+
+    fn append(&self, agent: Option<&str>, kind: Kind) {
+        if let Err(error) = store::append(&self.id, &Event::new(agent, kind)) {
+            eprintln!("log: {error}");
+        }
+    }
+
+    /// KIND as the log gets it: a long output whole on the disk, its ends in the log.
+    fn kept(&self, kind: Kind) -> Kind {
+        match kind {
+            Kind::ToolResult { id, ok, output } => {
+                let output = store::outputs::keep(&self.id, &id, &output);
+
+                Kind::ToolResult { id, ok, output }
+            }
+            _ => kind,
+        }
+    }
+
+    /// What codehead itself saw of KIND of AGENT (`engine::effects`).
+    fn effect_of(&self, agent: &str, kind: &Kind) -> Vec<store::effect::Effect> {
+        if !crate::engine::effects::counts(kind) {
+            return Vec::new();
+        }
+
+        let Ok(thread) = self.thread() else {
+            return Vec::new();
+        };
+
+        let dirs: Vec<PathBuf> = thread
+            .all_checkouts()
+            .iter()
+            .map(|checkout| PathBuf::from(&checkout.dir))
+            .collect();
+        let busy: Vec<String> = self
+            .sessions
+            .iter()
+            .filter(|(_, session)| session.busy)
+            .map(|(name, _)| name.clone())
+            .collect();
+        let site = crate::engine::effects::Site {
+            id: &self.id,
+            dirs: &dirs,
+            busy: &busy,
+        };
+
+        self.effects.borrow_mut().event(&site, agent, kind)
     }
 
     /// A turn starts: the repo's refs and what runs later as they are, unless another agent's
@@ -184,6 +234,7 @@ impl Host {
                 login,
                 signed,
                 exited: None,
+                behind: super::compact::Behind::default(),
             },
         );
 
@@ -220,6 +271,7 @@ impl Host {
         let live = self.sessions.get_mut(agent).ok_or("0 session")?;
 
         live.session.prompt(&text)?;
+        live.behind.sent(&text);
 
         if !live.busy {
             live.busy = true;
@@ -260,7 +312,7 @@ impl Host {
 }
 
 /// The sandbox access of THREAD as it applies now (its own + the settings' defaults).
-fn access_stamp(thread: &store::Thread) -> String {
+pub(super) fn access_stamp(thread: &store::Thread) -> String {
     serde_json::to_string(&crate::domain::sandbox_access::of_record(thread)).unwrap_or_default()
 }
 
@@ -399,7 +451,7 @@ fn hold_for_sub_thread(agent: &str, text: &str, host: &mut Host) -> Option<Resul
     None
 }
 
-fn deliver_or_fail(agent: &str, text: &str, host: &mut Host) {
+pub(super) fn deliver_or_fail(agent: &str, text: &str, host: &mut Host) {
     if let Err(error) = host.deliver(agent, text) {
         undelivered(agent, error, host);
     }

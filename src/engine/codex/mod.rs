@@ -224,7 +224,7 @@ fn result_of(item: &Value) -> (bool, String) {
         return (false, "declined".into());
     }
 
-    (ok, crate::engine::store::cap_output(text))
+    (ok, text)
 }
 
 /// A token breakdown of `thread/tokenUsage/updated` → codehead's numbers: input without the

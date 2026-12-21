@@ -53,6 +53,7 @@ impl View {
                     None => Place::At(self.layout.input_rect),
                 }
             }
+            Region::Sections => Place::At(self.cursor_rect().unwrap_or(self.layout.input_rect)),
             _ => Place::At(self.layout.input_rect),
         }
     }
@@ -90,6 +91,7 @@ fn context_items(view: &mut View) -> Option<(String, Vec<crate::ui::context_menu
         Region::Prompt => Some(prompt_context(view)),
         Region::Agents => agent_context(view),
         Region::Repos => Some(repo_context()),
+        Region::Sections => Some(view.section_context()),
         Region::Ask => Some((String::new(), Vec::new())),
         Region::View | Region::Panel => Some(pane_context(view)),
     }
@@ -105,6 +107,16 @@ fn prompt_context(view: &View) -> (String, Vec<crate::ui::context_menu::Item<Ctx
             "r",
             Ctx::Menu(super::issue::LIMIT_REPLACE),
         ));
+    }
+
+    for (i, agent) in view.agents.members.iter().enumerate() {
+        if view.thread.waits_for_limit(agent) {
+            items.push(Item::new(
+                format!("@{agent}: do not resume after its limit"),
+                "",
+                Ctx::Menu(super::issue::RESUME_OFF + i),
+            ));
+        }
     }
 
     if view.shell_mode() {

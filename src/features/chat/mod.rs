@@ -1,6 +1,6 @@
 //! The thread as the view shows it: the event log folded into items (messages, tool runs, asks),
-//! then drawn as rows of a width. Tool calls of an agent between 2 of its messages are 1 run:
-//! 1 row, opened by a click or ctrl+. → o (all).
+//! then drawn as rows of a width. Tool calls of an agent between 2 of its messages are 1 row per
+//! outcome (`run`), drawn in `sections`.
 
 pub(crate) mod chat_search;
 
@@ -11,24 +11,12 @@ use std::path::Path;
 
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use serde_json::Value;
 
 use crate::engine::store::{Event, Kind};
 use crate::features::chat::ask::Picker;
 use crate::ui::markdown::{self, Row};
 use crate::ui::theme;
 use unicode_width::UnicodeWidthStr;
-
-#[derive(Clone, Debug)]
-pub(crate) struct Call {
-    pub id: String,
-    pub name: String,
-    pub input: Value,
-    /// (ok, output) once the result came.
-    pub output: Option<(bool, String)>,
-    /// What the call is, how it ended: read 1 time per output (`kinds`).
-    pub(crate) facts: kinds::Facts,
-}
 
 #[derive(Clone, Debug)]
 pub(crate) enum Item {
@@ -39,6 +27,8 @@ pub(crate) enum Item {
         text: String,
         ts: u64,
     },
+    /// A message of an agent (or of codehead) to agents.
+    Message(Box<Message>),
     /// Agent text; THOUGHTS: the agent's thoughts right before it (KEY: their fold, 0: none).
     Text {
         agent: String,
@@ -47,31 +37,15 @@ pub(crate) enum Item {
         thoughts: Vec<String>,
         key: usize,
     },
-    /// Tool calls of an agent between 2 of its messages; THOUGHTS: (calls before it, text).
-    Run {
-        agent: String,
-        key: usize,
-        calls: Vec<Call>,
-        start: u64,
-        end: u64,
-        thoughts: Vec<(usize, String)>,
-    },
-    Note {
-        agent: String,
-        text: String,
-        color: Color,
-    },
+    /// The tool calls of 1 outcome, between 2 messages of an agent.
+    Run(Run),
+    Note(Note),
     /// The end of a turn of AGENT moved REFS of other work, or changed LATER, what runs as the owner
     /// later (`Kind::Guard`).
     Guard {
         agent: String,
         refs: Vec<crate::engine::store::MovedRef>,
         later: Vec<String>,
-    },
-    /// AGENT got the edits of others since its last turn: TEXT drawn as 1 row (cut with …).
-    Edits {
-        agent: String,
-        text: String,
     },
     /// The owner's shell command (`!` in the prompt): its output, its exit code.
     Shell {
@@ -101,6 +75,8 @@ pub(crate) enum Item {
         ts: u64,
         key: usize,
     },
+    /// A round of codehead's own checks after a turn.
+    House(Box<House>),
     /// A sub-thread (`>sub`) ended: a message of AGENT (its agent) tagged `subthread`. STATE
     /// `done`: TEXT its result (its last message); `failed` / `stopped`: TEXT why. TITLE: its task.
     Kid {
@@ -114,6 +90,8 @@ pub(crate) enum Item {
 
 #[derive(Default)]
 pub(crate) struct Thread {
+    /// Its folder on disk holds the whole outputs and the patches. Empty: 0 folder.
+    pub id: String,
     pub items: Vec<Item>,
     pub asks: Vec<Ask>,
     /// Agents in a turn now.
@@ -124,8 +102,13 @@ pub(crate) struct Thread {
     pub status: HashMap<String, (String, String)>,
     /// Per agent: model of the last session.
     pub models: HashMap<String, String>,
-    /// Open run index per agent (in items).
-    open_run: HashMap<String, usize>,
+    /// Per agent: the rows (in items) its next calls can still go to.
+    open_run: HashMap<String, Vec<usize>>,
+    /// The checks (in items) that ran since the last edit.
+    fresh: Vec<usize>,
+    /// The rows (in items) that opened on their own.
+    opened: Vec<usize>,
+    last_edit: events::Change,
     runs: usize,
     /// Per agent: thoughts not placed yet (the next tool call or message takes them).
     pending: HashMap<String, Vec<String>>,
@@ -133,8 +116,7 @@ pub(crate) struct Thread {
     thought_keys: usize,
     /// The subagents of the agents, in start order.
     pub subs: Vec<Sub>,
-    /// Per agent stopped on a usage limit: when the host resumes it (unix ms).
-    pub resumes: HashMap<String, u64>,
+    notes: notes::Notes,
     /// Per agent: its open turn's start, how long its finished turns took.
     turns: HashMap<String, progress::Turns>,
     /// The checks that failed in the thread, by 1st failure: failed, or fixed since.
@@ -146,10 +128,24 @@ pub(crate) struct Thread {
     pub(crate) logged: usize,
 }
 
+impl Item {
+    pub(crate) fn message(&self) -> Option<&Message> {
+        match self {
+            Item::Message(message) => Some(message),
+            _ => None,
+        }
+    }
+}
+
 /// What a row of the stream does on a click.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Hit {
     Run(usize),
+    /// Part PART (a file, a point, the rest of a list) inside run RUN.
+    Part {
+        run: usize,
+        part: usize,
+    },
     /// Pick up of lost subagent I (index in `Thread::subs`).
     PickUp(usize),
     /// The thoughts above message KEY.
@@ -166,6 +162,10 @@ pub(crate) struct Fold<'a> {
     pub thoughts: Thoughts,
     pub open_thoughts: &'a HashSet<usize>,
     pub all_thoughts: bool,
+    /// The parts (run, part) whose fold the owner turned: open ones closed, closed ones open.
+    pub parts: &'a HashSet<(usize, usize)>,
+    /// The runs that show what ran instead of what came out.
+    pub steps: &'a HashSet<usize>,
 }
 
 impl Fold<'_> {
@@ -173,15 +173,9 @@ impl Fold<'_> {
         self.all_runs || self.runs.contains(&key)
     }
 
-    /// The mark before run KEY: `▾` open, `◦` RUNNING, else `▸`.
-    fn run_mark(&self, key: usize, running: bool) -> &'static str {
-        if self.run(key) {
-            "▾ "
-        } else if running {
-            "◦ "
-        } else {
-            "▸ "
-        }
+    /// Part PART of run RUN: open, if it starts so (OPEN) or the owner turned it.
+    fn part(&self, run: usize, part: usize, open: bool) -> bool {
+        open != self.parts.contains(&(run, part))
     }
 
     /// The thoughts above message KEY: open.
@@ -197,11 +191,12 @@ pub(crate) struct Drawn {
     pub(crate) resume: Option<prefix::Resume>,
     pub rows: Vec<Row>,
     pub hits: HashMap<usize, Hit>,
-    /// The body rows of a section (an open run, a long report): a click on them toggles the
-    /// section on release, so a drag over them still selects text.
+    /// The body rows of a section (an open run, a long report): they scroll with its head.
     pub bodies: HashMap<usize, Hit>,
     /// Where the view draws the progress of an agent at work (bubbles: its box's bottom border).
     pub waves: Vec<Wave>,
+    /// The times that tick: the view draws them anew each second.
+    pub clocks: Vec<Clock>,
     /// Per item: its 1st row (the scroll anchor of a view scrolled back).
     pub starts: Vec<usize>,
 }
@@ -212,11 +207,6 @@ impl Drawn {
         for i in from..self.rows.len() {
             self.bodies.insert(i, hit);
         }
-    }
-
-    /// What a click on ROW toggles: its own hit, else the section of its body.
-    pub(crate) fn section_hit(&self, row: usize) -> Option<&Hit> {
-        self.hits.get(&row).or_else(|| self.bodies.get(&row))
     }
 
     /// Section HIT (its head and its body): its 1st row, how many rows.
@@ -233,24 +223,6 @@ impl Drawn {
         rows.dedup();
 
         Some((*rows.first()?, rows.len()))
-    }
-
-    /// The rows (first, last) of the section around ROW: its rows in a row with the same hit.
-    pub(crate) fn section(&self, row: usize) -> Option<(usize, usize)> {
-        let hit = self.section_hit(row)?;
-        let same = |i: usize| self.section_hit(i) == Some(hit);
-        let mut first = row;
-        let mut last = row;
-
-        while first > 0 && same(first - 1) {
-            first -= 1;
-        }
-
-        while same(last + 1) {
-            last += 1;
-        }
-
-        Some((first, last))
     }
 
     /// A copy with only the rows of the items KEEP takes: a hidden item keeps its index (0 rows),
@@ -280,13 +252,26 @@ impl Drawn {
         only.hits = moved(&self.hits);
         only.bodies = moved(&self.bodies);
 
+        let row = |at: usize| new_row.get(at).copied().flatten();
+
         only.waves = self
             .waves
             .iter()
             .filter_map(|wave| {
                 Some(Wave {
-                    row: new_row.get(wave.row).copied().flatten()?,
+                    row: row(wave.row)?,
                     ..wave.clone()
+                })
+            })
+            .collect();
+
+        only.clocks = self
+            .clocks
+            .iter()
+            .filter_map(|clock| {
+                Some(Clock {
+                    row: row(clock.row)?,
+                    ..*clock
                 })
             })
             .collect();
@@ -387,8 +372,11 @@ mod events;
 mod rows;
 use rows::ask_rows;
 use rows::run_thought_rows;
-use rows::sub_rows;
 use rows::thought_rows;
+
+mod notes;
+use notes::draw_note;
+pub(crate) use notes::{Level, Note};
 
 mod guard;
 use guard::guard_rows;
@@ -397,23 +385,26 @@ mod metadata;
 use metadata::ask_title;
 use metadata::badge;
 use metadata::color_of;
-use metadata::edits_row;
-use metadata::note_rows;
-use metadata::thought_count;
 
-mod kinds;
-pub(crate) use kinds::Check;
+mod run;
+pub(crate) use run::{Call, Run};
+
+mod call_diff;
+
+mod checks;
+pub(crate) use checks::Check;
+
+mod hints;
+
+mod house;
+pub(crate) use house::House;
+
+mod sections;
+pub(crate) use sections::{COMMIT, Clock, Message, TIME, clock_text};
 
 mod progress;
 pub(crate) use progress::Wave;
 pub(crate) use progress::bar as progress_bar;
-
-mod calls;
-mod change_rows;
-use calls::call_rows;
-use calls::run_lines;
-use calls::tool_label;
-use calls::{run_secs, run_summary};
 
 mod draw_lines;
 use draw_lines::draw_lines;

@@ -87,38 +87,68 @@ fn alt_1_swaps_the_keys_and_the_editor_gets_every_other_key() {
 }
 
 #[test]
-fn wide_the_editor_is_left_of_the_chat_narrow_over_the_prompt() {
+fn the_code_tab_is_the_editor_alone_and_alt_1_opens_the_chat_beside_it() {
     let mut view = view("layout");
 
+    view.prompt.input.set_text("my draft @");
     view.start_editor(echo_editor());
-    let text = wait_for(&mut view, 200, "ready");
-    let editor = view.layout.view_rect;
 
-    assert!(view.layout.wide_split, "{text}");
-    assert!(
-        editor.width > 0 && editor.right() < view.layout.input_rect.x,
-        "{editor:?}"
-    );
+    // the chat's place and size at each width: the new-thread form's
+    for (width, chat) in [
+        (200, Rect::new(154, 1, 46, 28)),
+        (110, Rect::new(72, 1, 38, 28)),
+        (90, Rect::new(0, 15, 90, 14)),
+    ] {
+        let alone = wait_for(&mut view, width, "ready");
 
-    let text = wait_for(&mut view, 100, "ready");
+        assert_eq!(view.layout.view_rect, Rect::new(0, 1, width, 28), "{alone}");
+        assert!(!alone.contains("my draft") && !alone.contains("checks"), "{alone}");
+        assert!(alone.contains("alt+1 / F1: chat"), "{alone}");
 
-    assert!(!view.layout.wide_split);
-    assert_eq!(view.layout.view_rect.width, 100, "{text}");
+        press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
+        let open = screen(&mut view, width);
+        let editor = view.layout.view_rect;
 
-    // narrow, the prompt's keys: the editor stays (the chat is its own tab)
+        assert!(open.contains("ready") && open.contains("my draft"), "{open}");
+        assert!(!open.contains("checks"), "{open}");
+        assert_eq!(view.layout.stream_rect.as_position(), chat.as_position());
+        assert!(chat.contains(view.layout.input_rect.as_position()) && !editor.intersects(chat));
+        assert_eq!(editor.area() + chat.area(), u32::from(width) * 28);
+
+        press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
+    }
+
+    press(&mut view, KeyCode::Enter, KeyModifiers::NONE);
+}
+
+/// The chat closes with a click in the editor, whatever had the keys in it.
+#[test]
+fn a_click_in_the_editor_closes_the_chat() {
+    let mut view = view("click");
+
+    view.start_editor(echo_editor());
+    wait_for(&mut view, 200, "ready");
     press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
-    let text = screen(&mut view, 100);
+    screen(&mut view, 200);
+    press(&mut view, KeyCode::Char('f'), KeyModifiers::CONTROL);
+    screen(&mut view, 200);
 
-    assert!(!view.editor_keys());
-    assert_eq!(view.layout.view_rect.width, 100);
-    assert!(text.contains("ready"), "{text}");
+    assert!(view.find.focus);
 
-    press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
+    view.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: 20,
+        row: 10,
+        modifiers: KeyModifiers::NONE,
+    });
+
+    assert!(view.editor_keys() && !view.find.focus);
+
     press(&mut view, KeyCode::Enter, KeyModifiers::NONE);
 }
 
 #[test]
-fn an_editor_that_ends_gives_the_keys_to_the_prompt() {
+fn after_the_editor_ends_the_hidden_prompt_gets_0_text() {
     let mut view = view("ends");
 
     view.start_editor(echo_editor());
@@ -138,8 +168,14 @@ fn an_editor_that_ends_gives_the_keys_to_the_prompt() {
     assert!(text.contains("0 editor runs · alt+1 / F1: start it"), "{text}");
 
     press(&mut view, KeyCode::Char('y'), KeyModifiers::NONE);
+    view.paste("pasted");
 
-    assert_eq!(view.prompt.input.text(), "y");
+    assert_eq!(view.prompt.input.text(), "");
+
+    press(&mut view, KeyCode::Tab, KeyModifiers::NONE);
+    press(&mut view, KeyCode::Char('y'), KeyModifiers::NONE);
+
+    assert_eq!(view.prompt.input.text(), "y", "tab: the chat");
 }
 
 #[test]
@@ -197,7 +233,7 @@ fn a_file_with_0_editor_goes_to_the_ide() {
 }
 
 #[test]
-fn the_code_tab_starts_its_editor_and_the_prompt_keeps_the_keys() {
+fn the_code_tab_starts_its_editor_with_the_keys_in_it() {
     let mut view = view("auto");
 
     view.panes.code.resolve = |_, _| Some(echo_editor());
@@ -207,10 +243,9 @@ fn the_code_tab_starts_its_editor_and_the_prompt_keeps_the_keys() {
     press(&mut view, KeyCode::Char('x'), KeyModifiers::NONE);
 
     assert!(text.contains("ready"), "{text}");
-    assert!(!view.editor_keys());
-    assert_eq!(view.prompt.input.text(), "x");
+    assert!(view.editor_keys());
+    assert_eq!(view.prompt.input.text(), "");
 
-    press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
     press(&mut view, KeyCode::Enter, KeyModifiers::NONE);
 }
 
@@ -221,7 +256,6 @@ fn an_editor_the_owner_quit_stays_quit() {
     view.panes.code.resolve = |_, _| Some(echo_editor());
     view.set_pane(Pane::Code);
     wait_for(&mut view, 200, "ready");
-    press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
     press(&mut view, KeyCode::Enter, KeyModifiers::NONE);
 
     let started = Instant::now();
@@ -338,7 +372,6 @@ fn the_auto_start_opens_the_first_changed_file_at_its_line() {
 
     assert!(text.contains("lib.rs:3"), "{text}");
 
-    press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
     press(&mut view, KeyCode::Enter, KeyModifiers::NONE);
 }
 
@@ -370,7 +403,7 @@ fn the_editor_keeps_f3_alt_3_and_alt_m_are_codeheads() {
 }
 
 #[test]
-fn esc_and_tab_in_the_prompt_never_enter_the_editor() {
+fn tab_stays_in_the_chat_and_esc_closes_it() {
     let mut view = view("walk");
 
     view.start_editor(echo_editor());
@@ -378,19 +411,19 @@ fn esc_and_tab_in_the_prompt_never_enter_the_editor() {
     press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
     press(&mut view, KeyCode::Char('d'), KeyModifiers::NONE);
 
-    for code in [KeyCode::Esc, KeyCode::Tab, KeyCode::BackTab] {
+    for code in [KeyCode::Tab, KeyCode::BackTab] {
         press(&mut view, code, KeyModifiers::NONE);
 
         assert!(!view.editor_keys(), "{code:?}");
     }
 
-    view.set_region(Region::Prompt);
     press(&mut view, KeyCode::Esc, KeyModifiers::NONE);
-    let back = view.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
 
-    assert!(back, "esc esc: codehead's start screen");
+    assert!(view.editor_keys());
     assert_eq!(view.prompt.input.text(), "d");
     assert!(!touched(&view));
+
+    press(&mut view, KeyCode::Enter, KeyModifiers::NONE);
 }
 
 /// The threads come over the editor, which gets its keys back.
@@ -426,7 +459,7 @@ fn the_threads_key_puts_the_threads_over_the_editor() {
 
 /// The quick modal over the editor offers the way out of it, not the way in.
 #[test]
-fn the_quick_modal_over_the_editor_offers_the_prompt() {
+fn the_quick_modal_over_the_editor_offers_the_chat() {
     let mut view = view("quick-row");
 
     view.start_editor(echo_editor());
@@ -439,7 +472,7 @@ fn the_quick_modal_over_the_editor_offers_the_prompt() {
 
     let menu = screen(&mut view, 200);
 
-    assert!(menu.contains("prompt: the keys out of the editor"), "{menu}");
+    assert!(menu.contains("chat: beside the editor"), "{menu}");
 
     press(&mut view, KeyCode::Enter, KeyModifiers::NONE);
 
@@ -485,4 +518,29 @@ fn a_thread_opens_on_the_chat_also_wide_with_a_live_editor() {
     assert!(again.editor_keys());
 
     press(&mut again, KeyCode::Enter, KeyModifiers::NONE);
+}
+
+/// Both esc reach the editor too; a key between them, or a 2nd one later, does not leave.
+#[test]
+fn a_2nd_esc_in_the_editor_or_its_chat_leaves_the_thread() {
+    let mut view = view("leave");
+    let escape = KeyEvent::from(KeyCode::Esc);
+
+    view.start_editor(echo_editor());
+    wait_for(&mut view, 200, "ready");
+
+    assert!(!view.key(escape));
+    assert!(!view.key(KeyEvent::from(KeyCode::Char('o'))));
+    assert!(!view.key(escape));
+    assert!(view.key(escape), "the 2nd esc in a row");
+
+    view.keys.last_esc = None;
+    press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
+
+    assert!(!view.key(escape));
+    assert!(view.editor_keys(), "the 1st esc closes the chat");
+    assert!(view.key(escape));
+    assert!(matches!(view.exit, Exit::Back));
+
+    press(&mut view, KeyCode::Enter, KeyModifiers::NONE);
 }

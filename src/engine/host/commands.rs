@@ -24,6 +24,11 @@ impl Host {
             // the owner's `>sandbox`: 0 agent op (`auth::AGENT_OPS`), 0 MCP tool
             "sandbox" => command_sandbox(request, self),
             "compact" => self.compact_cmd(request),
+            "resume_off" => {
+                self.cancel_resume(request["agent"].as_str().unwrap_or_default());
+                Ok(json!({}))
+            }
+            "sub_wait" => self.sub_wait(request),
             "move" => self.move_cmd(request),
             "status" => command_status(request, self),
             "tool" => command_tool(request, self),
@@ -445,6 +450,15 @@ fn command_status(request: &Value, host: &mut Host) -> Result<Value, String> {
 
     let mut note = request_text(request, "note");
 
+    if state == "done" {
+        note = [note.trim_end_matches('.'), &left_in_worktree(host)]
+            .iter()
+            .filter(|part| !part.is_empty())
+            .copied()
+            .collect::<Vec<_>>()
+            .join(", ");
+    }
+
     if !unverified.is_empty() {
         note = format!("{note} · not verified: {}", unverified.join(", "))
             .trim_start_matches(" · ")
@@ -454,6 +468,21 @@ fn command_status(request: &Value, host: &mut Host) -> Result<Value, String> {
     host.log(Some(&request_text(request, "agent")), Kind::Status { state, note });
 
     Ok(json!({"unverified": unverified}))
+}
+
+/// What a done agent left uncommitted: the owner's hairline tells it (empty: 0 repo).
+fn left_in_worktree(host: &Host) -> String {
+    let Ok(thread) = host.thread() else {
+        return String::new();
+    };
+    let Some(status) = crate::infra::git::stdout(&thread.work_dir(), &["status", "--porcelain"]) else {
+        return String::new();
+    };
+
+    match status.lines().count() {
+        0 => "nothing left in the worktree".into(),
+        count => format!("{} left in the worktree", crate::domain::naming::counted(count, "file")),
+    }
 }
 
 /// The checks of the thread's tree that are red or stale (the gate's items, 0 unread count).

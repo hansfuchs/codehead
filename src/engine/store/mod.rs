@@ -496,14 +496,16 @@ pub(crate) fn delete(id: &str) -> Result<(), String> {
 #[path = "store_tests.rs"]
 mod tests;
 
+pub(crate) mod effect;
 mod kind;
 pub(crate) mod log_migration;
 mod mark;
 mod output_cap;
+pub(crate) mod outputs;
 mod store_events;
 pub(crate) use kind::{Kind, MovedRef, guard_headline, later_headline, refs_headline};
 pub(crate) use mark::{Mark, MarkState};
-pub(crate) use output_cap::{cap_output, output_bytes};
+pub(crate) use output_cap::{OUTPUT_CAP, cap_output, cut_lines, cut_parts, output_bytes};
 pub(crate) use store_events::*;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

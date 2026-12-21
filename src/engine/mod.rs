@@ -21,6 +21,7 @@ pub(crate) mod codex;
 pub(crate) mod density;
 pub(crate) mod editor_link;
 pub(crate) mod edits;
+pub(crate) mod effects;
 pub(crate) mod endpoints;
 pub(crate) mod flows;
 pub(crate) mod guard;
@@ -90,7 +91,7 @@ pub(crate) fn data_dir() -> PathBuf {
 pub(crate) fn config_dir() -> PathBuf {
     std::env::var_os("XDG_CONFIG_HOME")
         .filter(|path| !path.is_empty())
-        .map_or_else(|| crate::infra::config::home().join(".config"), PathBuf::from)
+        .map_or_else(crate::infra::config::config_home, PathBuf::from)
         .join("codehead")
 }
 

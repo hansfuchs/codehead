@@ -15,6 +15,10 @@ pub(super) struct StreamState {
     pub(super) thoughts: chat::Thoughts,
     pub(super) open_thoughts: HashSet<usize>,
     pub(super) all_thoughts: bool,
+    /// Inside the open sections: the parts (run, part) the owner turned, the runs that show
+    /// what ran.
+    pub(super) parts: HashSet<(usize, usize)>,
+    pub(super) steps: HashSet<usize>,
     /// Per agent: live text not logged yet (token chunks), shown at the end of the stream.
     pub(super) live: Vec<(String, String)>,
     /// How the stream draws messages (setting `messages`).
@@ -22,10 +26,9 @@ pub(super) struct StreamState {
     /// A search result to scroll to (its message time); the item it found, marked until a key.
     pub(super) jump: Option<u64>,
     pub(super) flash: Option<usize>,
-    /// A section the owner toggled or picked, its rows before, the stream's top row then (a
-    /// click): the next draw scrolls to it (open: its 1st row to the top; folded: see
-    /// `apply_section_scroll`).
-    pub(super) to_section: Option<(chat::Hit, usize, Option<usize>)>,
+    pub(super) sections: super::stream_sections::SectionScroll,
+    /// The row with the keys (`Region::Sections`).
+    pub(super) cursor: Option<super::keys_sections::Cursor>,
 }
 
 impl StreamState {
@@ -41,11 +44,14 @@ impl StreamState {
             thoughts: crate::infra::config::thoughts(),
             open_thoughts: HashSet::new(),
             all_thoughts: false,
+            parts: HashSet::new(),
+            steps: HashSet::new(),
             live: Vec::new(),
             look: crate::infra::config::messages(),
             jump: crate::domain::search::take_jump(id),
             flash: None,
-            to_section: None,
+            sections: super::stream_sections::SectionScroll::default(),
+            cursor: None,
         }
     }
 }

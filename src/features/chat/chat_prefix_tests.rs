@@ -59,6 +59,8 @@ fn kept_rows_of_earlier_turns_draw_the_same_as_a_full_draw() {
         thoughts: Thoughts::Hidden,
         open_thoughts: &none,
         all_thoughts: false,
+        parts: &HashSet::new(),
+        steps: &HashSet::new(),
     };
     let colors = Colors::from([("ada".to_string(), Color::Cyan)]);
 
@@ -98,6 +100,8 @@ fn a_logged_event_keeps_earlier_turns_and_draws_the_same() {
         thoughts: Thoughts::Hidden,
         open_thoughts: &none,
         all_thoughts: false,
+        parts: &HashSet::new(),
+        steps: &HashSet::new(),
     };
     let colors = Colors::from([("ada".to_string(), Color::Cyan)]);
 
@@ -142,6 +146,8 @@ fn a_new_turn_goes_on_from_the_kept_rows() {
         thoughts: Thoughts::Hidden,
         open_thoughts: &none,
         all_thoughts: false,
+        parts: &HashSet::new(),
+        steps: &HashSet::new(),
     };
     let colors = Colors::from([("ada".to_string(), Color::Cyan)]);
 

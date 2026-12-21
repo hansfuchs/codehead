@@ -47,7 +47,7 @@ fn the_bar_shows_the_chain_and_brackets_walk_it() {
 
     assert!(bar.contains("↑ 1 earlier · ⑂ 1 branch"), "{bar}");
     assert!(
-        matches!(view.thread.items.first(), Some(crate::features::chat::Item::Note { text, .. }) if text.starts_with("continues stacks: but spike")),
+        matches!(view.thread.items.first(), Some(crate::features::chat::Item::Note(note)) if note.head.starts_with("continues stacks: but spike")),
         "the chat's 1st row"
     );
 

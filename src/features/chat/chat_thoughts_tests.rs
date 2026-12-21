@@ -28,7 +28,7 @@ fn thoughts_fold_into_runs_and_messages() {
     thread.push(&event_of(Some("ada"), Kind::Text { text: "Fixed.".into() }));
 
     // the 1st thought: in the run before its call; the 2nd: on the message
-    let Item::Run { thoughts, .. } = &thread.items[0] else {
+    let Item::Run(Run { thoughts, .. }) = &thread.items[0] else {
         panic!()
     };
 
@@ -53,6 +53,8 @@ fn thoughts_fold_into_runs_and_messages_verify_none(thread: Thread) {
             thoughts: mode,
             open_thoughts: open,
             all_thoughts: false,
+            parts: &HashSet::new(),
+            steps: &HashSet::new(),
         };
 
         text(&draw(
@@ -71,10 +73,8 @@ fn thoughts_fold_into_runs_and_messages_verify_none(thread: Thread) {
 
     assert!(!hidden.contains('∴') && !hidden.contains("thought"), "{hidden}");
 
-    // folded: a count on the run, 1 folded line on the message (cut to the box)
+    // folded: the run says nothing of its thoughts, 1 folded line on the message (cut to the box)
     let folded = fold(&thread, Thoughts::Folded, &none);
-
-    assert!(folded.contains("1 call · 1 thought · "), "{folded}");
 
     let line = folded.lines().find(|row| row.contains("▸ ∴")).expect(&folded);
 

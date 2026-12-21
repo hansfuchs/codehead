@@ -3,7 +3,6 @@ use super::{Duration, Runtime, client, store};
 impl Runtime {
     pub(super) fn refresh(&mut self) {
         self.dirty |= self.view.tick_esc();
-        self.resume_countdown();
         let mut roster_due = false;
 
         while let Some(topic) = self.topics.try_recv() {
@@ -22,16 +21,6 @@ impl Runtime {
         if roster_due {
             self.view.set_roster(crate::domain::agents::roster_only());
             crate::ui::thread_card::mark_seen(&self.id);
-        }
-    }
-
-    fn resume_countdown(&mut self) {
-        let second = crate::engine::now_ms() / 1000;
-
-        if !self.view.thread.resumes.is_empty() && second != self.count_second {
-            self.count_second = second;
-            self.view.stream.dirty = true;
-            self.dirty = true;
         }
     }
 

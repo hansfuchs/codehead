@@ -68,6 +68,8 @@ fn draw_attachment_thread(msg: &str, look: Look) -> Drawn {
             thoughts: Thoughts::Hidden,
             open_thoughts: &HashSet::new(),
             all_thoughts: false,
+            parts: &HashSet::new(),
+            steps: &HashSet::new(),
         },
         &Picker::default(),
     )

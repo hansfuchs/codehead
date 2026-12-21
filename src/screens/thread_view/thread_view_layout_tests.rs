@@ -242,8 +242,10 @@ fn a_click_on_a_check_opens_its_run_in_the_chat() {
     assert!(view.stream.open.contains(&view.thread.checks[0].key));
     assert_eq!(view.find_to, Some(view.thread.checks[0].item));
     assert_eq!(
-        view.stream.to_section,
-        Some((chat::Hit::Run(view.thread.checks[0].key), 0, None)),
+        view.stream.sections.next,
+        Some(super::stream_sections::Scroll::Jump(chat::Hit::Run(
+            view.thread.checks[0].key
+        ))),
         "the scroll of an opened section"
     );
 }
@@ -266,7 +268,7 @@ fn fail_checks(view: &mut View, commands: &[&str]) {
             kind: store::Kind::ToolResult {
                 id: format!("c{i}"),
                 ok: false,
-                output: "error: 2 errors".into(),
+                output: "error: this block is too nested\n  --> src/a.rs:4:2".into(),
             },
         });
     }
@@ -285,7 +287,7 @@ fn the_checks_box_is_as_high_as_the_prompt_box_and_opens_upwards() {
             "pnpm build",
             "just tidy",
             "just perf",
-            "cargo fmt",
+            "cargo fmt --check",
         ],
     );
 
@@ -320,7 +322,7 @@ fn the_checks_box_is_as_high_as_the_prompt_box_and_opens_upwards() {
     assert_eq!(open_top + 15, top + 6, "{rows:#?}");
     assert!(rows[open_top + 9].contains("✗ just tidy"), "{rows:#?}");
     assert!(
-        rows.iter().filter(|row| row.contains("   1 error")).count() == 7,
+        rows.iter().filter(|row| row.contains("   1 error   ")).count() == 7,
         "{rows:#?}"
     );
 

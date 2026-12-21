@@ -3,6 +3,7 @@ use super::{Duration, Host, INTERRUPTED, Instant, Kind, Out, json, roster, sessi
 impl Host {
     pub(crate) fn harness(&mut self, agent: String, output: Out) {
         self.last = Instant::now();
+        self.note_start(&agent, &output);
 
         match output {
             Out::Event(kind) => {
@@ -27,6 +28,29 @@ impl Host {
             Out::Exit { pid, err } => {
                 handle_harness_exit(&agent, pid, &err, self);
             }
+        }
+    }
+
+    /// OUTPUT of AGENT shows that a waiting message's turn runs, that it is back from its limit.
+    fn note_start(&mut self, agent: &str, output: &Out) {
+        let works = match output {
+            Out::Event(Kind::Text { text }) => !crate::domain::chat::usage_limit(text),
+            Out::Event(Kind::Tool { .. }) => true,
+            _ => false,
+        };
+
+        let runs = match output {
+            Out::Event(kind) => !matches!(kind, Kind::Compact { .. }),
+            Out::Delta(_) | Out::Usage(_) | Out::Control(..) => true,
+            Out::Limits(_) | Out::Mcp(..) | Out::Exit { .. } => false,
+        };
+
+        if runs && let Some(live) = self.sessions.get_mut(agent) {
+            live.behind.started();
+        }
+
+        if works {
+            self.resume_worked(agent);
         }
     }
 
@@ -55,9 +79,15 @@ impl Host {
 
         collect_open_turns(&mut open, self);
 
-        for agent in open {
-            self.log(Some(&agent), session_ended());
-            self.resume_cut(&agent);
+        for agent in &open {
+            self.log(Some(agent), session_ended());
+        }
+
+        // an agent back from its limit gets its `continue` again (`run_resumes`)
+        open.retain(|agent| !self.resume.contains_key(agent));
+
+        for agent in &open {
+            self.resume_cut(agent);
         }
     }
 }
@@ -193,7 +223,7 @@ fn finish_failed_session(agent: &str, err: &str, host: &mut Host) {
 
     // a crash mid-turn (the owner's stop removes the session first: 0 call here)
     if live.busy && !live.interrupted {
-        host.resume_cut(agent);
+        host.after_crash(agent, live.behind.take_unstarted());
     }
 }
 
@@ -238,6 +268,10 @@ fn record_session(agent: &str, session: &str, model: &str, host: &mut Host) -> b
 fn record_harness_event(agent: &String, mut kind: Kind, host: &mut Host) {
     let mut pending_resume: Option<String> = None;
 
+    if host.ends_compaction(agent, &mut kind) {
+        return;
+    }
+
     if matches!(kind, Kind::Text { .. } | Kind::Tool { .. } | Kind::TurnEnd { .. }) {
         host.live.remove(agent);
     }
@@ -252,11 +286,7 @@ fn record_harness_event(agent: &String, mut kind: Kind, host: &mut Host) {
     }
 
     match &kind {
-        Kind::Session { session, model } => {
-            if !record_session(agent, session, model, host) {
-                return;
-            }
-        }
+        Kind::Session { session, model } if !record_session(agent, session, model, host) => return,
         Kind::Text { .. } | Kind::Thought { .. } | Kind::Tool { .. } => {
             // an edit in another repo / worktree: that checkout joins the thread
             if let Kind::Tool { name, input, .. } = &kind
@@ -282,11 +312,13 @@ fn record_harness_event(agent: &String, mut kind: Kind, host: &mut Host) {
 
     // a task tool call starts a subagent, its result ends it
     let subs = host.subagents.event(agent, &kind);
+
     let boundary = matches!(kind, Kind::ToolResult { .. } | Kind::TurnEnd { .. });
 
-    let blocked = match &kind {
-        Kind::ToolResult { ok: false, output, .. } => crate::engine::sandbox::blocked_path(output),
-        _ => None,
+    let (ended, blocked) = match &kind {
+        Kind::TurnEnd { error, .. } => (Some(error.clone()), None),
+        Kind::ToolResult { ok: false, output, .. } => (None, crate::engine::sandbox::blocked_path(output)),
+        _ => (None, None),
     };
 
     host.log(Some(agent), kind);
@@ -298,6 +330,11 @@ fn record_harness_event(agent: &String, mut kind: Kind, host: &mut Host) {
 
     for (master, event) in subs {
         host.log(Some(&master), event);
+    }
+
+    if let Some(error) = ended {
+        check_after_turn(host);
+        host.resumed_turn_ended(agent, error.as_deref());
     }
 
     // a usage limit ended the turn: the resume goes in the log after the turn end
@@ -364,13 +401,14 @@ fn record_turn_end(agent: &str, host: &mut Host, pending_resume: &mut Option<Str
     // a sub-thread: its turns count towards its end; an error fails it
     host.kid.turns += 1;
 
-    if error.is_some() {
+    let limit = error.filter(|message| crate::domain::chat::usage_limit(message));
+
+    // a limit is a wait, not the end: the sub-thread goes on after it
+    if error.is_some() && limit.is_none() {
         host.kid.failed = error.map(String::from);
     }
 
-    if let Some(limit_error) = error.filter(|message| crate::domain::chat::usage_limit(message)) {
-        *pending_resume = Some(limit_error.to_string());
-    }
+    *pending_resume = limit.map(String::from);
 
     // the harness's $: the base of the $ per % of its plan windows
     if let Some(harness) = usage_key(agent, host) {
@@ -387,13 +425,22 @@ fn record_turn_end(agent: &str, host: &mut Host, pending_resume: &mut Option<Str
         let steps = host.take_steps(agent);
 
         crate::engine::edits::turn_end(&host.id, &thread.work_dir(), agent, idle, steps);
-
-        // codehead runs the checks itself: the agent's word counts for 0
-        crate::engine::checks::after_turn(&host.id, &thread.work_dir());
-
-        // benches: only once every agent stopped (never while an agent builds)
-        crate::engine::bench::after_turn(&host.id, &thread.work_dir(), idle);
     }
+}
+
+/// After the turn end is in the log: the checks' row lands under its band.
+fn check_after_turn(host: &Host) {
+    let Ok(thread) = host.thread() else {
+        return;
+    };
+
+    let idle = !host.sessions.values().any(|live| live.busy);
+
+    // codehead runs the checks itself: the agent's word counts for 0
+    crate::engine::checks::after_turn(&host.id, &thread.work_dir());
+
+    // benches: only once every agent stopped (never while an agent builds)
+    crate::engine::bench::after_turn(&host.id, &thread.work_dir(), idle);
 }
 
 fn handle_control_request(agent: &str, id: String, req: serde_json::Value, host: &mut Host) {

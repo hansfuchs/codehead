@@ -98,8 +98,9 @@ impl Lexer<'_> {
         self.word.push(escaped.unwrap_or('\\'));
     }
 
+    /// `\` before a line break joins the lines.
     fn escaped(&mut self) {
-        if let Some(character) = self.chars.next() {
+        if let Some(character) = self.chars.next().filter(|character| *character != '\n') {
             self.push(character);
         }
     }

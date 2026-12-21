@@ -89,7 +89,7 @@ pub(super) const SPECS: [Spec; 52] = [
     spec(
         "code_editor",
         "code tab editor",
-        "Editor left of the chat in the code tab: alt+1 starts it, alt+1 swaps the keys. Other: a command line.",
+        "The code tab: alt+1 starts it, again: the chat beside it. Other: a command line.",
     )
     .env("CODEHEAD_CODE_EDITOR")
     .kind(kinds::CODE_EDITOR),

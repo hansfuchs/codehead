@@ -99,7 +99,10 @@ fn stage(exe: &Path, build: &Build) -> std::io::Result<()> {
     std::fs::copy(exe, partial.join("codehead"))?;
     std::fs::set_permissions(partial.join("codehead"), std::fs::Permissions::from_mode(0o755))?;
 
-    for shim in ["git", "gh"] {
+    for shim in ["git", "gh"]
+        .into_iter()
+        .chain(installed(&crate::infra::stand_in::PROGRAMS))
+    {
         std::os::unix::fs::symlink("codehead", partial.join(shim))?;
     }
 
@@ -113,6 +116,16 @@ fn stage(exe: &Path, build: &Build) -> std::io::Result<()> {
         .is_file()
         .then_some(())
         .ok_or_else(|| std::io::Error::other("0 build dir"))
+}
+
+/// The PROGRAMS on PATH: a stand-in for a missing one would make `command -v` lie.
+/// shortcut: PATH at staging, once per build; a program installed later gets its stand-in with the next build.
+fn installed<'a>(programs: &[&'a str]) -> Vec<&'a str> {
+    programs
+        .iter()
+        .copied()
+        .filter(|name| crate::infra::pushlock::real_bin(name).is_some())
+        .collect()
 }
 
 /// A build dir this young is never swept.

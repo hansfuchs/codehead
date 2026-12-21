@@ -2,9 +2,27 @@ use super::{Duration, HANDOFF_CHARS, Instant, Msg, Pane, Pasted, Path, View, cha
 use std::fmt::Write;
 
 impl View {
+    /// `enter` in an empty prompt under a band that says so: the agent whose turn broke gets its
+    /// message again, or goes on where it stopped.
+    fn retry(&mut self) {
+        let Some(agent) = self.thread.retry_agent().map(String::from) else {
+            return;
+        };
+
+        let text = self
+            .thread
+            .unanswered(&agent)
+            .map_or_else(|| format!("@{agent} continue"), String::from);
+
+        self.stream.go_live();
+        self.send_prompt(&text);
+    }
+
     pub(super) fn submit(&mut self) {
         let mut text = crate::ui::textarea::without_empty_items(&self.prompt.input.text()).to_string();
+
         if text.trim().is_empty() {
+            self.retry();
             return;
         }
 
@@ -45,7 +63,7 @@ impl View {
         self.prompt.attachments.clear();
         self.prompt.input.set_text("");
         self.prompt.hist_at = None;
-        self.stream.back = 0;
+        self.stream.go_live();
         let replacing = self
             .prompt
             .replace
@@ -288,7 +306,8 @@ impl View {
             return;
         }
 
-        if self.paste_editor(text) {
+        // 0 editor runs, the prompt is hidden: the text goes nowhere
+        if self.paste_editor(text) || self.code_alone() {
             return;
         }
 
@@ -428,7 +447,7 @@ fn submit_shell(view: &mut View, cmd: &str) {
     view.prompt.input.set_text("");
     view.prompt.hist_at = None;
     view.shell_state.shell_at = None;
-    view.stream.back = 0;
+    view.stream.go_live();
     view.run_shell(cmd);
 }
 fn submit_subtask(view: &mut View, task: String) {
@@ -440,7 +459,7 @@ fn submit_subtask(view: &mut View, task: String) {
     view.prompt.attachments.clear();
     view.prompt.input.set_text("");
     view.prompt.hist_at = None;
-    view.stream.back = 0;
+    view.stream.go_live();
     view.start_sub(task);
 }
 fn spawn_sub_host(id: String, agents: Vec<String>, task: String, context: String) {

@@ -1,4 +1,4 @@
-use super::{Duration, HashSet, Hit, Instant, Pane, Path, Position, View, open_url, word_at};
+use super::{Duration, HashSet, Hit, Instant, Pane, Position, View, chat, drawn_cols, open_url, word_at};
 impl View {
     pub(super) fn mouse_row(&mut self, at: Position) {
         let Some(row) = self.row_at(at.y) else {
@@ -7,60 +7,81 @@ impl View {
         };
 
         let col = at.x - self.layout.stream_rect.x;
-        if mouse_link(self, row, col) || mouse_copy(self, row, col) || mouse_hit(self, row) {
+        if mouse_link(self, row, col) || mouse_copy(self, row, col) || mouse_hit(self, row, col) {
             return;
         }
 
         mouse_select(self, row, col);
     }
 
-    /// A click (0 drag) on the body of a section (an open run, a long report): it toggles the
-    /// section, as a click on its head.
-    pub(super) fn mouse_body(&mut self) {
-        let Some(((row, _), (_, _, 1))) = self.selection.drag_from.zip(self.selection.clicks) else {
-            return;
-        };
-
-        if let Some(hit) = self.stream.drawn.bodies.get(&row).copied() {
-            toggle_hit(self, hit);
+    /// Open URL: a file at its line in the editor, a whole file in the files view, a commit in the
+    /// changes view, a page in the browser.
+    pub(super) fn follow_link(&mut self, url: &str) {
+        if let Some(file) = url.strip_prefix("file://") {
+            self.follow_file(file);
+        } else if let Some(hash) = url.strip_prefix(chat::COMMIT) {
+            self.go_to(Pane::Changes);
+            self.panes.changes.show_commit(hash);
+        // an agent's link: web and mail only (a custom scheme runs a handler program)
+        } else if open_url(url) {
+            self.toast(format!("open {url}"));
+        } else {
+            self.toast(format!("not opened (only http, https, mailto): {url}"));
         }
     }
+
+    /// FILE: `path` or `path#L12`, a relative path is in the thread's folder.
+    fn follow_file(&mut self, file: &str) {
+        let line = file
+            .rsplit_once("#L")
+            .and_then(|(path, line)| Some((path, line.parse().ok()?)));
+
+        if let Some((path, line)) = line {
+            self.open_at(path, line);
+            return;
+        }
+
+        let path = self.cwd.join(file);
+
+        self.panes.files.show(&path);
+        self.set_pane(Pane::Files);
+    }
+
+    pub(super) fn toggle_hit(&mut self, hit: Hit) {
+        match hit {
+            Hit::Thought(key) => toggle_fold(&mut self.stream.open_thoughts, key),
+            Hit::Run(key) if self.thread.fold_auto(key) => {}
+            Hit::Run(key) => toggle_fold(&mut self.stream.open, key),
+            Hit::Part { run, part } => toggle_fold(&mut self.stream.parts, (run, part)),
+            Hit::PickUp(i) => {
+                self.pick_up(i);
+                return;
+            }
+            Hit::Choice(i) => {
+                mouse_choice(self, i);
+                return;
+            }
+        }
+
+        self.section_toggled(hit);
+    }
 }
-fn toggle_fold(folds: &mut HashSet<usize>, key: usize) {
+fn toggle_fold<Key: Eq + std::hash::Hash + Copy>(folds: &mut HashSet<Key>, key: Key) {
     if !folds.remove(&key) {
         folds.insert(key);
     }
 }
 
 fn mouse_link(view: &mut View, row: usize, col: u16) -> bool {
-    let drawn_row = &view.stream.drawn.rows[row];
-
-    if let Some(url) = drawn_row
+    let link = view.stream.drawn.rows[row]
         .links
         .iter()
         .find(|(start, end, _)| col >= *start && col < *end)
-        .map(|(_, _, url)| url.clone())
-    {
-        // a file of a message: the files view on it
-        if let Some(file) = url.strip_prefix("file://") {
-            let path = file.split("#L").next().unwrap_or(file);
+        .map(|(_, _, url)| url.clone());
+    let Some(url) = link else { return false };
 
-            view.panes.files.show(Path::new(path));
-            view.set_pane(Pane::Files);
-            return true;
-        }
-
-        // an agent's link: web and mail only (a custom scheme runs a handler program)
-        if open_url(&url) {
-            view.toast(format!("open {url}"));
-        } else {
-            view.toast(format!("not opened (only http, https, mailto): {url}"));
-        }
-
-        return true;
-    }
-
-    false
+    view.follow_link(&url);
+    true
 }
 
 fn mouse_copy(view: &mut View, row: usize, col: u16) -> bool {
@@ -79,38 +100,18 @@ fn mouse_copy(view: &mut View, row: usize, col: u16) -> bool {
     false
 }
 
-fn mouse_hit(view: &mut View, row: usize) -> bool {
+/// A click on the text or the box of a target; right of it on the same line is not on it.
+fn mouse_hit(view: &mut View, row: usize, col: u16) -> bool {
+    if !drawn_cols(&view.stream.drawn.rows[row].line).contains(&col) {
+        return false;
+    }
+
     let Some(hit) = view.stream.drawn.hits.get(&row).copied() else {
         return false;
     };
 
-    toggle_hit(view, hit);
+    view.toggle_hit(hit);
     true
-}
-
-fn toggle_hit(view: &mut View, hit: Hit) {
-    match hit {
-        Hit::Thought(key) => {
-            toggle_fold(&mut view.stream.open_thoughts, key);
-            section_toggled(view, hit);
-        }
-        Hit::Run(key) => {
-            toggle_fold(&mut view.stream.open, key);
-            section_toggled(view, hit);
-        }
-        Hit::PickUp(i) => view.pick_up(i),
-        Hit::Choice(i) => mouse_choice(view, i),
-    }
-}
-
-/// Section HIT changed its fold: the next draw has its new rows and scrolls to it.
-fn section_toggled(view: &mut View, hit: Hit) {
-    let rows = view.stream.drawn.section_rows(hit).map_or(0, |(_, rows)| rows);
-    let height = usize::from(view.layout.stream_rect.height);
-    let top = view.stream.drawn.rows.len().saturating_sub(view.stream.back + height);
-
-    view.stream.to_section = Some((hit, rows, Some(top)));
-    view.stream.dirty = true;
 }
 
 fn mouse_choice(view: &mut View, i: usize) {

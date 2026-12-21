@@ -83,22 +83,25 @@ fn prepare_runtime(args: &Args) {
         engine::warm::watch();
     }
 
-    // agents stopped on a usage limit whose host is gone (a reboot, a kill): their host again,
-    // it resumes them at the reset
     if !args.dry {
-        resume_hosts();
+        std::thread::spawn(resume_hosts);
     }
 }
 
-fn resume_hosts() -> std::thread::JoinHandle<()> {
-    std::thread::spawn(|| {
-        for thread in engine::store::all()
-            .into_iter()
-            .filter(|thread| !thread.resume.is_empty())
-        {
+/// Agents stopped on a usage limit whose host is gone (a reboot, a kill): their host again, it
+/// resumes them at the reset. Looked at every minute while codehead is open.
+fn resume_hosts() {
+    loop {
+        let mut threads = engine::store::all();
+
+        threads.retain(|thread| !thread.resume.is_empty());
+
+        for thread in threads {
             let _ = engine::client::ensure(&thread.id);
         }
-    })
+
+        std::thread::sleep(Duration::from_mins(1));
+    }
 }
 
 fn start_terminal() -> Session {

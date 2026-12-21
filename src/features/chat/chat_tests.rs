@@ -116,8 +116,8 @@ mod memo;
 mod notes;
 #[path = "chat_owners_tests.rs"]
 mod owners;
-#[path = "chat_kinds_tests.rs"]
-mod run_kinds;
+#[path = "chat_sections_tests.rs"]
+pub(crate) mod sections;
 #[path = "chat_subthreads_tests.rs"]
 mod subthreads;
 #[path = "chat_thoughts_tests.rs"]

@@ -19,6 +19,7 @@ impl View {
             at,
             ..Default::default()
         });
+        self.stream.cursor = None;
         self.find.focus = false;
         self.flowbars
             .iter_mut()
@@ -34,7 +35,7 @@ impl View {
 
     /// The regions tab walks, as they lie on screen, left to right, then top to bottom: the
     /// view (changes: its panel, the repo tabs, the review; merge; files), then the chat column
-    /// down to the prompt (the chat tab's agents box, an open question, the prompt). Shift+tab:
+    /// down to the prompt (the chat tab's agents box, an open question, the chat's sections, the prompt). Shift+tab:
     /// the same way back.
     pub(super) fn regions(&self) -> Vec<Region> {
         let mut regions = Vec::new();
@@ -49,6 +50,10 @@ impl View {
             regions.push(Region::Ask);
         }
 
+        if self.layout.stream_rect.height > 0 && self.has_sections() {
+            regions.push(Region::Sections);
+        }
+
         regions.push(Region::Prompt);
 
         regions
@@ -59,7 +64,7 @@ impl View {
     pub(super) fn tab_keys(&self) -> bool {
         match self.region() {
             Region::Agents => false,
-            Region::Prompt | Region::Ask => !self.side_view(),
+            Region::Prompt | Region::Ask | Region::Sections => !self.side_view(),
             Region::View | Region::Panel | Region::Repos => true,
         }
     }
@@ -70,6 +75,8 @@ impl View {
             Region::Agents
         } else if self.ask.focus && !self.thread.asks.is_empty() {
             Region::Ask
+        } else if self.stream.cursor.is_some() {
+            Region::Sections
         } else if self.side_view() && !self.panes.prompt_focus {
             view_region(self)
         } else {
@@ -89,6 +96,7 @@ impl View {
         self.ask.focus = false;
         self.checkout_state.repo_focus = false;
         self.checkout_state.branch_focus = false;
+        self.stream.cursor = None;
         self.find.focus = false;
         self.flowbars
             .iter_mut()
@@ -107,6 +115,10 @@ impl View {
             Region::Ask => {
                 self.panes.prompt_focus = side;
                 self.ask.focus = true;
+            }
+            Region::Sections => {
+                self.panes.prompt_focus = side;
+                self.focus_sections();
             }
             Region::Agents => {
                 self.panes.prompt_focus = side;
@@ -137,6 +149,7 @@ impl View {
     pub(super) fn go_to(&mut self, pane: Pane) {
         self.agents.agents_focus = None;
         self.ide.ide_pick = None;
+        self.stream.cursor = None;
 
         if pane == Pane::Code {
             self.open_code();

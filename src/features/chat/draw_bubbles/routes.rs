@@ -1,7 +1,7 @@
 use super::{
-    BubbleAgentContext, BubbleAnswerContent, BubbleAnswerLayout, BubbleNoteContext, BubbleRenderContext, Drawn, Item,
-    Modifier, Open, Span, Style, box_style, clock, color_of, draw_agent_bubble, draw_note_bubble, draw_settled_bubble,
-    edits_row, guard_rows, head_row, kid_rows, kid_tag, markdown, shell_rows, theme,
+    BubbleAgentContext, BubbleAnswerContent, BubbleAnswerLayout, BubbleRenderContext, Drawn, House, Item, Message,
+    Modifier, Open, Run, Span, Style, box_style, clock, color_of, draw_agent_bubble, draw_settled_bubble, guard_rows,
+    head_row, kid_rows, kid_tag, sections, shell_rows,
 };
 
 pub(super) fn render_bubble_settled(
@@ -47,44 +47,31 @@ pub(super) fn render_bubble_settled(
         },
     );
 }
-pub(super) fn render_bubble_prompt(
-    context: &BubbleRenderContext<'_>,
-    drawn: &mut Drawn,
-    cur: &mut Option<Open>,
-    close: &impl Fn(&mut Drawn, &mut Option<Open>),
-    gap: &impl Fn(&mut Drawn),
-    _idx: usize,
-    item: &Item,
-) {
-    let Item::Prompt { from, to, text, ts } = item else {
-        return;
+/// A message between agents: the row of a section, in 0 box.
+pub(super) fn draw_message_row(context: &BubbleRenderContext<'_>, drawn: &mut Drawn, idx: usize, message: &Message) {
+    let color = color_of(context.colors, &message.from);
+    let site = sections::Site {
+        thread: context.thread,
+        fold: context.fold,
+        item: idx,
+        width: context.inner,
+        margin: vec![Span::raw("  ")],
     };
 
-    close(drawn, cur);
-    gap(drawn);
-    let color = color_of(context.colors, from);
-    let border = box_style(color);
-    let name = vec![
-        Span::styled(from.clone(), Style::default().fg(color).add_modifier(Modifier::BOLD)),
-        Span::styled(format!(" → {}", to.join(", ")), theme::muted()),
-    ];
-    let top = head_row(context.width, border, Vec::new(), &clock(*ts));
+    sections::draw_message(&site, drawn, message, color);
+}
 
-    *cur = Some(Open {
-        start: drawn.rows.len(),
-        border,
-        agent: None,
-        minute: String::new(),
-        name,
-        wave: None,
-    });
-    drawn.rows.push(top);
-    let bar = [Span::styled("  ", border)];
+/// codehead's checks after a turn: under the band, in 0 box.
+pub(super) fn draw_house_row(context: &BubbleRenderContext<'_>, drawn: &mut Drawn, idx: usize, house: &House) {
+    let site = sections::Site {
+        thread: context.thread,
+        fold: context.fold,
+        item: idx,
+        width: context.inner,
+        margin: vec![Span::raw("  ")],
+    };
 
-    drawn
-        .rows
-        .extend(markdown::plain(text.trim_end(), context.inner, theme::muted(), &bar));
-    close(drawn, cur);
+    sections::draw_house(&site, drawn, house);
 }
 pub(super) fn render_bubble_text_run_sub(
     context: &BubbleRenderContext<'_>,
@@ -95,7 +82,8 @@ pub(super) fn render_bubble_text_run_sub(
     idx: usize,
     item: &Item,
 ) {
-    let (Item::Text { agent, ts, .. } | Item::Run { agent, start: ts, .. } | Item::Sub { agent, ts, .. }) = item else {
+    let (Item::Text { agent, ts, .. } | Item::Run(Run { agent, start: ts, .. }) | Item::Sub { agent, ts, .. }) = item
+    else {
         return;
     };
 
@@ -192,53 +180,6 @@ pub(super) fn render_bubble_shell(
         .rows
         .extend(shell_rows(command, output, *code, *ts, dir.as_deref(), context.width));
 }
-pub(super) fn render_bubble_edits(
-    context: &BubbleRenderContext<'_>,
-    drawn: &mut Drawn,
-    cur: &mut Option<Open>,
-    close: &impl Fn(&mut Drawn, &mut Option<Open>),
-    gap: &impl Fn(&mut Drawn),
-    _idx: usize,
-    item: &Item,
-) {
-    let Item::Edits { agent, text } = item else { return };
-
-    close(drawn, cur);
-    gap(drawn);
-    drawn
-        .rows
-        .push(edits_row(agent, text, color_of(context.colors, agent), context.width));
-}
-pub(super) fn render_bubble_note(
-    context: &BubbleRenderContext<'_>,
-    drawn: &mut Drawn,
-    cur: &mut Option<Open>,
-    close: &impl Fn(&mut Drawn, &mut Option<Open>),
-    gap: &impl Fn(&mut Drawn),
-    _idx: usize,
-    item: &Item,
-) {
-    let Item::Note { agent, text, color } = item else {
-        return;
-    };
-
-    draw_note_bubble(
-        BubbleNoteContext {
-            thread: context.thread,
-            colors: context.colors,
-            roster: context.roster,
-            width: context.width,
-            drawn,
-            cur,
-        },
-        close,
-        gap,
-        item,
-        agent,
-        text,
-        *color,
-    );
-}
 pub(super) fn render_bubble_guard(
     context: &BubbleRenderContext<'_>,
     drawn: &mut Drawn,
@@ -254,10 +195,5 @@ pub(super) fn render_bubble_guard(
 
     close(drawn, cur);
     gap(drawn);
-    drawn.rows.extend(guard_rows(
-        (agent, color_of(context.colors, agent)),
-        refs,
-        later,
-        context.width,
-    ));
+    drawn.rows.extend(guard_rows(agent, refs, later, context.width));
 }

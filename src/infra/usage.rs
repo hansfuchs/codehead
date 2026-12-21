@@ -203,10 +203,11 @@ engine:  codehead runs the agents itself. 1 host process per thread (codehead ho
          events.jsonl; $CODEHEAD_HOME). agents: ~/.config/codehead/agents/<name>.toml.
          sockets: $XDG_RUNTIME_DIR/codehead. logs: ~/.local/share/codehead/logs.
          codehead ctl <thread> '<json>': 1 command to a thread's host (scripts).
-editor:  alt+1 (F1) on every tab: the code tab, the keys in its editor; alt+1 there: the keys to the
-         prompt (start screen: the new-thread form, with the file and the selected lines). the editor
+editor:  alt+1 (F1) on every tab: the code tab, the keys in its editor; alt+1 there: the chat
+         beside it (start screen: the new-thread form, with the file and the selected lines), again or
+         esc: the editor alone. esc esc in a thread: the start screen. the editor
          gets every key but alt+1-5, F1, alt+m and the sidebar's (alt+t, ctrl+p): F2-F5, esc and tab
-         are the editor's. esc and tab never walk into it. ctrl+p for the editor too: set keys.sidebar (\"alt+t\" will do).
+         are the editor's. ctrl+p for the editor too: set keys.sidebar (\"alt+t\" will do).
          a terminal that keeps alt+digit for itself (its tabs): F1.
          an agent's edit locks that file here until the agent is done with it, 2 min at most;
          a command over 3 s or 30 s without an edit opens it. ctrl+enter: take it back, or save it
