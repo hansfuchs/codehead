@@ -49,8 +49,8 @@ pub(crate) enum Action {
     Branch,
     Handoff,
     Reload,
-    /// The flow box of the agent a message goes to now, on the flows (change / set its flow).
-    Flow,
+    /// The sequence box of the agent a message goes to now, on the sequences (change / set its sequence).
+    Sequence,
     /// The token report of the thread into its log.
     Tokens,
     /// The agents' contexts compacted (the harness's own compaction, else a fresh session with a
@@ -84,7 +84,7 @@ const BRANCH: usize = 2;
 const HANDOFF: usize = 3;
 const SUB: usize = 4;
 const SPLIT: usize = 5;
-const FLOW: usize = 6;
+const SEQUENCE: usize = 6;
 const RELOAD: usize = 7;
 const COMPACT: usize = 8;
 const TOKENS: usize = 9;
@@ -92,7 +92,7 @@ const UNDO: usize = 10;
 const SANDBOX: usize = 11;
 const ISSUE: usize = 12;
 /// Commands that run at once (the `>text` goes): only in a thread.
-const ACTIONS: [usize; 7] = [BRANCH, HANDOFF, RELOAD, FLOW, TOKENS, COMPACT, UNDO];
+const ACTIONS: [usize; 7] = [BRANCH, HANDOFF, RELOAD, SEQUENCE, TOKENS, COMPACT, UNDO];
 /// Commands that run at once: only on the task screen (0 thread).
 const STARTS: [usize; 1] = [ISSUE];
 /// Commands whose text stays: a task follows (`>sub task`, `>split task`).
@@ -107,7 +107,11 @@ const COMMANDS: [(&str, &str, usize); 13] = [
     ("handoff", "new thread from a summary of this one", 1),
     ("sub", "sub-thread: 0 history, same checkout, reports here", 1),
     ("split", "read-only workers explore, the agent writes", 1),
-    ("flow", "set / change the flow of the agent a message goes to", 2),
+    (
+        "sequence",
+        "set / change the sequence of the agent a message goes to",
+        2,
+    ),
     ("reload", "new harness sessions: MCP servers, settings", 2),
     ("compact", "shrink the agents' contexts, the thread stays", 2),
     ("tokens", "where this thread's tokens go", 2),

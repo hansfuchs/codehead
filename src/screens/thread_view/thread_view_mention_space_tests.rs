@@ -39,7 +39,7 @@ fn screen(view: &mut View) -> String {
 
 #[test]
 fn mention_on_a_work_thread_hides_a_personal_agent_and_shows_any_space_ones() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("mention-space-0001", Some("work"));
 
@@ -53,7 +53,7 @@ fn mention_on_a_work_thread_hides_a_personal_agent_and_shows_any_space_ones() {
 
 #[test]
 fn mention_of_a_personal_agent_on_a_work_thread_completes_nothing() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("mention-space-0002", Some("work"));
 
@@ -66,7 +66,7 @@ fn mention_of_a_personal_agent_on_a_work_thread_completes_nothing() {
 
 #[test]
 fn mention_on_a_member_of_another_space_still_shows_it() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("mention-space-0003", Some("work"));
 
@@ -79,7 +79,7 @@ fn mention_on_a_member_of_another_space_still_shows_it() {
 
 #[test]
 fn mention_on_a_thread_of_0_space_shows_every_agent() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("mention-space-0004", None);
 

@@ -88,7 +88,7 @@ impl Wizard {
                 "home: new {path} (git init, codehead home init, gh repo create --private when gh is logged in)"
             ),
             HomeChoice::Clone => format!("home: git clone {path}, codehead home init, this device's file"),
-            HomeChoice::Existing => format!("home: {path} (codehead home init: agents, flows, settings move in)"),
+            HomeChoice::Existing => format!("home: {path} (codehead home init: agents, sequences, settings move in)"),
             HomeChoice::Skip => "home: 0 (agents + settings in ~/.config/codehead)".into(),
         });
 

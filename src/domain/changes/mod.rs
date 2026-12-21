@@ -256,3 +256,16 @@ pub(crate) use comment_commands::*;
 
 mod categories;
 pub(crate) use categories::categorize;
+
+/// Review marks of thread ID: path → diff hash at the mark.
+pub(crate) fn marks_path(id: &str) -> std::path::PathBuf {
+    crate::engine::store::thread_dir(id).join("review.json")
+}
+
+pub(crate) fn read_marks(id: &str) -> std::collections::HashMap<String, u64> {
+    // host file: the thread dir, 0 agent writes there
+    std::fs::read(marks_path(id))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}

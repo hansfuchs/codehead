@@ -25,7 +25,7 @@ impl View {
         .into_iter()
         .max()
         .unwrap_or(0);
-        let flow = card_flow(self, name, &mut text_width);
+        let sequence = card_sequence(self, name, &mut text_width);
         let mut last = vec![Span::styled(format!("  {effort}"), theme::muted())];
         let mut tech_row = vec![Span::styled(format!("  {tech}"), theme::muted())];
 
@@ -33,9 +33,9 @@ impl View {
         tech_row.extend(badge);
         let mut side = vec![vec![], card_name(self, name, color), tech_row, last];
 
-        if let Some(flow) = flow {
+        if let Some(sequence) = sequence {
             side.remove(0);
-            side.push(flow);
+            side.push(sequence);
         }
 
         let side = decode_card(self, name, color, side);
@@ -53,7 +53,7 @@ impl View {
     pub(super) fn draw_header(&self, frame: &mut Frame, area: Rect, cost: Rect) {
         if area.height == 0 {
             self.agents.slots.borrow_mut().clear();
-            self.agents.flow_slots.borrow_mut().clear();
+            self.agents.sequence_slots.borrow_mut().clear();
             self.agents.cards.borrow_mut().clear();
             return;
         }
@@ -92,7 +92,7 @@ impl View {
             rows,
             x: area.x + 2,
             slots: Vec::new(),
-            flow_slots: Vec::new(),
+            sequence_slots: Vec::new(),
             cards: Vec::new(),
         };
         let _ = cards
@@ -101,7 +101,7 @@ impl View {
             .try_for_each(|(card, name)| layout.draw(frame, self, card, name));
 
         *self.agents.slots.borrow_mut() = layout.slots;
-        *self.agents.flow_slots.borrow_mut() = layout.flow_slots;
+        *self.agents.sequence_slots.borrow_mut() = layout.sequence_slots;
         *self.agents.cards.borrow_mut() = layout.cards;
     }
 
@@ -112,7 +112,7 @@ impl View {
         matches!(self.avatar_status(name), Status::Working | Status::Blocked)
     }
 
-    /// Who gets a message now: the agent whose flow waits and the @named agents of the input,
+    /// Who gets a message now: the agent whose sequence waits and the @named agents of the input,
     /// else the lead.
     pub(super) fn recipients(&self) -> Vec<String> {
         let text = self.prompt.input.text();
@@ -150,7 +150,7 @@ struct HeaderLayout {
     rows: Rect,
     x: u16,
     slots: Vec<(String, Rect)>,
-    flow_slots: Vec<(String, Rect)>,
+    sequence_slots: Vec<(String, Rect)>,
     cards: Vec<(String, Rect)>,
 }
 
@@ -188,11 +188,11 @@ impl HeaderLayout {
         ));
 
         if view
-            .flowbars
+            .sequence_bars
             .iter()
-            .any(|flow| flow.agent == name && flow.state.is_some())
+            .any(|sequence| sequence.agent == name && sequence.state.is_some())
         {
-            self.flow_slot(name, card.width);
+            self.sequence_slot(name, card.width);
         }
 
         self.x += card.width;
@@ -200,10 +200,10 @@ impl HeaderLayout {
         ControlFlow::Continue(())
     }
 
-    fn flow_slot(&mut self, name: &str, width: u16) {
+    fn sequence_slot(&mut self, name: &str, width: u16) {
         let sprite_width = crate::ui::sprites::WIDTH as u16;
 
-        self.flow_slots.push((
+        self.sequence_slots.push((
             name.to_string(),
             Rect {
                 x: self.x + sprite_width,
@@ -318,12 +318,12 @@ fn card_name(view: &View, name: &str, color: Color) -> Vec<Span<'static>> {
     }
 }
 
-fn card_flow(view: &View, name: &str, width: &mut usize) -> Option<Vec<Span<'static>>> {
+fn card_sequence(view: &View, name: &str, width: &mut usize) -> Option<Vec<Span<'static>>> {
     let (text, style) = view
-        .flowbars
+        .sequence_bars
         .iter()
-        .find(|flow| flow.agent == name)
-        .and_then(crate::features::flows::flow_bar::FlowBar::card_line)?;
+        .find(|sequence| sequence.agent == name)
+        .and_then(crate::features::sequences::sequence_bar::SequenceBar::card_line)?;
     let text = crate::ui::thread_card::fit(&text, (*width).max(34));
 
     *width = (*width).max(text.chars().count());

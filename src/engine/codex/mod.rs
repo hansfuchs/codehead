@@ -3,7 +3,7 @@
 //! with it ("requires a newer version of Codex", "not supported when using Codex with a `ChatGPT`
 //! account"). The app server is the installed CLI itself: its models, its login.
 //!
-//! Flow: `initialize` → `initialized` → `thread/start` (or `thread/resume`, `thread/fork`) → 1
+//! Sequence: `initialize` → `initialized` → `thread/start` (or `thread/resume`, `thread/fork`) → 1
 //! `turn/start` at a time. A turn streams `item/*` notifications (messages, reasoning, commands,
 //! file changes, MCP calls) and ends with `turn/completed`. The app server asks
 //! `item/commandExecution/requestApproval`, `item/fileChange/requestApproval`,

@@ -11,7 +11,7 @@ description: A ranked list of what is wrong, then the fixes as draft threads.
 ## Steps
 
 1. Start `codehead` in the repository and open the **new** tab (`F2`).
-2. Pick the flow `audit` on the agent's card (`ctrl+.` → flow). It changes 0 code.
+2. Pick the sequence `audit` on the agent's card (`ctrl+.` → sequence). It changes 0 code.
 3. Write what matters to you in the prompt, then `ctrl+enter`.
 4. Read the report: what the repository does, then findings to fix now, soon, or when there is
    time. Each one has a concrete case that goes wrong.
@@ -52,5 +52,5 @@ Write 1 draft thread each for 2, 3 and 5. Put the failing case into the task.
 
 ## See also
 
-[Flows](/docs/dx/flows/) · [Drafts](/docs/concepts/tasks/#drafts) ·
+[Sequences](/docs/dx/sequences/) · [Drafts](/docs/concepts/tasks/#drafts) ·
 [Fix a bug with a test](/docs/recipes/fix-a-bug/)

@@ -172,8 +172,8 @@ pub(super) fn record_shell(thread: &mut Thread, event: &Event, _agent: String) {
         dir: dir.clone(),
     });
 }
-pub(super) fn record_flow(_thread: &mut Thread, event: &Event, _agent: String) {
-    let Kind::Flow { .. } = &event.kind else { return };
+pub(super) fn record_sequence(_thread: &mut Thread, event: &Event, _agent: String) {
+    let Kind::Sequence { .. } = &event.kind else { return };
 }
 pub(super) fn record_edits(thread: &mut Thread, event: &Event, agent: String) {
     let Kind::Edits { summary, .. } = &event.kind else {

@@ -12,7 +12,7 @@ usage: codehead                    the thread you opened last (esc esc: the star
        codehead --cost <thread>   cost box of a thread, full screen
        codehead --tokens <thread> token report of a thread: where its input tokens go
        codehead --version         print the version
-       codehead home [init]       what codehead keeps in the home repo; init: move agents, flows, servers, settings there
+       codehead home [init]       what codehead keeps in the home repo; init: move agents, sequences, servers, settings there
        codehead setup [--dry]     the setup wizard; --dry: every screen, 0 writes, then the list of what a real run does
        codehead tools [install]   the tools codehead works with (gh, portless, yazi, …): found / missing, 1 install
                                   line each; install [name…]: the missing ones, 0 root; trust: portless trust (--help)
@@ -63,7 +63,7 @@ const MANUAL: &str = "config:  ~/.config/codehead.toml ($CODEHEAD_CONFIG overrid
            \"project:platform\" = \"~/projects/exampleorg/project/notes/platform/\"
            [prices.\"<model>\"] input = 1.25, cached = 0.125, output = 10.0   $ per 1M tokens, for
                                    harnesses that report 0 $ (codex, ACP); 0 entry: 0 $
-settings: 4th tab (F4); its sub-tabs agents (the agent cards) and flows too. enter edits a row, enter again saves it at once, esc: 0 change.
+settings: 4th tab (F4); its sub-tabs agents (the agent cards) and sequences too. enter edits a row, enter again saves it at once, esc: 0 change.
           space: the next option. ctrl+d: back to its default. ctrl+r: the file read again. ctrl+f: a search.
           path aliases (menu: add path alias): a adds one, enter edits it, d d removes it.
           path fields use the prompt's path suggestions: tab completes, esc closes suggestions.
@@ -130,14 +130,14 @@ inputs:  all text fields (title, prompt, agent form, filters, thread prompt): ct
          Markdown lists (`- `, `* `, `1. `, 2 spaces per layer): enter starts the next item at the same
          layer; enter / backspace on an empty item: 1 layer out (1st layer: the marker goes), space: 1 layer in.
 start:   the new tab: the prompt first (its 1st line: the thread title, unless the title field has one),
-         then title, repo, space, branch, options, issue, access, devices, agents (ctrl+. on a card: its flow), notes. type, ctrl+enter. notes: ↓ to the notes field, enter.
+         then title, repo, space, branch, options, issue, access, devices, agents (ctrl+. on a card: its sequence), notes. type, ctrl+enter. notes: ↓ to the notes field, enter.
 threads: worktrees, then recent Claude Code sessions. enter on a session:
          new thread in its dir, its last response as context.
 thread view: the thread's agents on top (sprite, model, working / idle / waits on you; ★ the lead),
          the stream (every message, tool run and open question, from the thread's event log), the
          prompt below, the cost box beside it (screens ≥ 100 columns).
          tab / shift+tab: the next / previous region: the threads, the agents box (←→ an agent, its menu
-         above it: flow, remove: 2 enters, replace with: an agent off the thread takes over, flow too),
+         above it: sequence, remove: 2 enters, replace with: an agent off the thread takes over, sequence too),
          the view (changes: the source control panel, the repo tabs, the review; merge; files), an open
          question, the prompt.
          ctrl+.: the context menu of the region (shift+F10, the menu key: any terminal).
@@ -171,11 +171,11 @@ thread view: the thread's agents on top (sprite, model, working / idle / waits o
          description (agent), merge it, CI log → agents (a stopped rebase: the agents resolve,
          continue, abort); outward steps: enter enter.
          ↑ on the 1st row of a PR's diff: its views row.
-         flow waits (gate, loop max, role with 0 agent): a question in the picker under the stream,
+         sequence waits (gate, loop max, role with 0 agent): a question in the picker under the stream,
          after the agents' ones; shift+tab: pick, text in the prompt goes along as the note.
          ctrl+enter: a message to the waiting agent, the wait stays (the prompt's border says so).
          a gate's `changes` with an empty prompt: type what to change, ctrl+enter sends, esc cancels.
-         > flow: the flow's steps.
+         > sequence: the sequence's steps.
          ctrl+f: the search bar below the chat (the chat's messages, notes, shell, tool calls);
          enter / ↑ the next older match, shift+enter the next newer one, esc closes.
          ↓: the agent row below it, ←→ picks 1: only its messages, the rest hides; ↑: back.

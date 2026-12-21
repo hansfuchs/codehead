@@ -87,13 +87,13 @@ fn a_perf_group_no_bench_covers_leaves_0_due_the_missing_bench_case() {
 }
 
 #[test]
-fn the_performance_flow_makes_every_bench_due() {
+fn the_performance_sequence_makes_every_bench_due() {
     let config = config_of(&[("a", bench(&["x/**"])), ("b", bench(&[]))]);
 
     let found = due_of(Some(Ok(config)), &["README.md".to_string()], &[], true);
 
     assert_eq!(found.names, ["a", "b"]);
-    assert_eq!(found.perf, "the performance flow");
+    assert_eq!(found.perf, "the performance sequence");
 }
 
 #[test]

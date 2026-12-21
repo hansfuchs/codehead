@@ -85,7 +85,7 @@ fn key_list(tab: &mut Tab, key: KeyEvent) -> bool {
             tab.focus = Focus::Text;
         }
         KeyCode::Char('n') if ctrl || key.modifiers.is_empty() => tab.add(),
-        // R: rename (as in the flows tab; r reads again on every screen)
+        // R: rename (as in the sequences tab; r reads again on every screen)
         KeyCode::Char('R') if tab.at < tab.list.len() => {
             tab.name.move_end();
             tab.focus = Focus::Name;

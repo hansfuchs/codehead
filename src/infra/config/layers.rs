@@ -116,7 +116,7 @@ pub(crate) fn layout_of(home: &std::path::Path) -> Option<PathBuf> {
     dir.is_dir().then_some(dir)
 }
 
-/// The home repo's codehead dir: agents, flows, mcp.toml, settings live there. None: 0 home
+/// The home repo's codehead dir: agents, sequences, mcp.toml, settings live there. None: 0 home
 /// repo or 0 codehead dir in it (tests: always None, never the owner's home).
 pub(crate) fn layout() -> Option<PathBuf> {
     if cfg!(test) {

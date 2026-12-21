@@ -15,7 +15,7 @@ impl Runtime {
         }
 
         self.activity();
-        self.flows();
+        self.sequences();
         self.dirty |= self.view.poll_code();
 
         if roster_due {
@@ -31,7 +31,7 @@ impl Runtime {
                 true
             }
             crate::infra::bus::Topic::Thread(id, crate::infra::bus::Part::Meta) if id == self.id => {
-                self.flows_due = true;
+                self.sequences_due = true;
                 true
             }
             _ => false,
@@ -47,13 +47,13 @@ impl Runtime {
         self.dirty |= self.view.subthreads.tick(&self.id);
     }
 
-    fn flows(&mut self) {
+    fn sequences(&mut self) {
         let expired = self.kickoff.is_some_and(|at| at.elapsed() > Duration::from_secs(5));
-        if !self.flows_due && !expired {
+        if !self.sequences_due && !expired {
             return;
         }
 
-        self.flows_due = false;
+        self.sequences_due = false;
 
         let Some(thread) = store::load(&self.id) else {
             return;
@@ -61,8 +61,8 @@ impl Runtime {
 
         let mut changed = false;
 
-        for flow in &mut self.view.flowbars {
-            changed |= flow.sync(&thread, false);
+        for sequence in &mut self.view.sequence_bars {
+            changed |= sequence.sync(&thread, false);
         }
 
         if !thread.kickoff {
@@ -72,7 +72,7 @@ impl Runtime {
         }
 
         if changed {
-            self.view.sync_flow_ask();
+            self.view.sync_sequence_ask();
             self.view.stream.dirty = true;
             self.dirty = true;
         }

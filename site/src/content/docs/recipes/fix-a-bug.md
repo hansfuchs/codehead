@@ -10,7 +10,7 @@ description: A bug report in; a failing test, a fix and a green ledger row out.
 ## Steps
 
 1. Paste the report on the **new** tab (`F2`): what you did, what happened, what you expected.
-2. End it with `#repro-fix`, or pick the flow `bug fix` on the agent's card (`ctrl+.` → flow).
+2. End it with `#repro-fix`, or pick the sequence `bug fix` on the agent's card (`ctrl+.` → sequence).
 3. Start with `ctrl+enter`. The agent writes a test that fails because of the bug, finds the root cause
    and fixes it there.
 4. Wait for the ledger. codehead runs your tests itself and takes the result from their exit code.
@@ -53,5 +53,5 @@ status.
 
 ## See also
 
-[Flows](/docs/dx/flows/) · [The evidence ledger](/docs/dx/review/#the-evidence-ledger) ·
+[Sequences](/docs/dx/sequences/) · [The evidence ledger](/docs/dx/review/#the-evidence-ledger) ·
 [Shortcuts](/docs/dx/shortcuts/)

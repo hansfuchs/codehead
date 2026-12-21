@@ -1,29 +1,29 @@
 use super::{Agent, BufRead, HashMap, PR_URL, Path, PathBuf, STEP, TASK, THINK, TOOL, Value, WORD, Write, io, json};
 
-/// The step name of a flow message: a line `[codehead flow: chore · step 1/3: implement]` →
+/// The step name of a sequence message: a line `[codehead sequence: chore · step 1/3: implement]` →
 /// implement. Only at a line's start: the system prompt names the form in its text.
 pub(super) fn step_of(text: &str) -> Option<String> {
-    let head = text.lines().find(|line| line.starts_with("[codehead flow:"))?;
+    let head = text.lines().find(|line| line.starts_with("[codehead sequence:"))?;
     let head = &head[..head.find(']')?];
 
     Some(head.rsplit(": ").next()?.trim().to_string())
 }
 
-/// The steps of a flow, 1 after the other, while they are this agent's.
-pub(super) fn flow_turn(agent: &mut Agent, text: &str) {
+/// The steps of a sequence, 1 after the other, while they are this agent's.
+pub(super) fn sequence_turn(agent: &mut Agent, text: &str) {
     let mut text = text.to_string();
 
     while let Some(step) = step_of(&text) {
         match step.as_str() {
             "implement" => {
                 agent.edit("hi crew.\nwelcome aboard.\nflows: 1 step at a time.\n");
-                agent.say("implemented: 1 line on flows.");
+                agent.say("implemented: 1 line on sequences.");
             }
             "verify" => {
                 agent.read();
                 agent.say("verified: hello.md reads right.");
             }
-            "report" => agent.say("report: hello.md got 1 line on flows. the flow is done."),
+            "report" => agent.say("report: hello.md got 1 line on sequences. the sequence is done."),
             other => agent.say(&format!("{other}: done.")),
         }
 
@@ -58,7 +58,7 @@ pub(super) fn turn(agent: &mut Agent, role: &str, kv: &HashMap<String, String>, 
     std::thread::sleep(THINK);
 
     if step_of(text).is_some() {
-        return flow_turn(agent, text);
+        return sequence_turn(agent, text);
     }
 
     // a sub-thread's task (any role): the check, the result as the last message
@@ -235,18 +235,21 @@ impl Agent {
         );
     }
 
-    /// The flow step done (as the MCP `flow` tool does, op step). The next step's text, if it is
+    /// The sequence step done (as the MCP `sequence` tool does, op step). The next step's text, if it is
     /// this agent's.
     fn step_done(&mut self) -> Option<String> {
         let (thread, me) = (self.thread.clone(), self.me.clone());
         let mut next = None;
 
-        let out = self.tool("flow", "other", &(json!({})), |_| {
-            match crate::engine::client::send(&thread, &json!({"op": "flow_step", "agent": me})) {
+        let out = self.tool(
+            "sequence",
+            "other",
+            &(json!({})),
+            |_| match crate::engine::client::send(&thread, &json!({"op": "flow_step", "agent": me})) {
                 Ok(result) => result.to_string(),
                 Err(error) => error,
-            }
-        });
+            },
+        );
 
         if let Ok(value) = serde_json::from_str::<Value>(&out) {
             next = value["text"].as_str().map(String::from);

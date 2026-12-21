@@ -5,9 +5,9 @@ pub(super) fn mouse_compose(app: &mut App, event: MouseEvent, at: Position, down
         return false;
     }
 
-    // the flow switch's steps: any click closes them, the click goes on
+    // the sequence switch's steps: any click closes them, the click goes on
     if down {
-        app.flow_selection.flow_switch = None;
+        app.sequence_selection.sequence_switch = None;
     }
 
     // drafts dropdown: a click on a row loads it, a click next to it closes it
@@ -36,10 +36,10 @@ pub(super) fn mouse_compose(app: &mut App, event: MouseEvent, at: Position, down
 }
 
 pub(super) fn mouse_compose_menus(app: &mut App, at: Position, down: bool) -> bool {
-    // flow dropdown: a click on a flow opens its steps, on a step picks it, next to them closes it
-    if app.flow_selection.flow_menu.is_some() {
+    // sequence dropdown: a click on a sequence opens its steps, on a step picks it, next to them closes it
+    if app.sequence_selection.sequence_menu.is_some() {
         if down {
-            app.flow_menu_click(at);
+            app.sequence_menu_click(at);
         }
 
         return true;
@@ -230,45 +230,45 @@ pub(super) fn mouse_task_focus(app: &mut App, at: Position, down: bool) -> bool 
 }
 
 impl App {
-    /// The wheel over an open dropdown of the task (flows + steps, issues, where, the repo
+    /// The wheel over an open dropdown of the task (sequences + steps, issues, where, the repo
     /// picker): its ↑ / ↓ key. True: a dropdown is open (its area takes the wheel).
     pub(super) fn menus_wheel(&mut self, event: MouseEvent) -> bool {
         if !matches!(event.kind, MouseEventKind::ScrollUp | MouseEventKind::ScrollDown) {
             return false;
         }
 
-        flow_menu_wheel(self, event)
+        sequence_menu_wheel(self, event)
             || issue_menu_wheel(self, event)
             || where_menu_wheel(self, event)
             || repo_pick_wheel(self, event)
     }
 }
 
-fn flow_menu_wheel(app: &mut App, event: MouseEvent) -> bool {
+fn sequence_menu_wheel(app: &mut App, event: MouseEvent) -> bool {
     use crate::ui::list_nav::{is_wheel, rows_area, wheel_key};
 
     let Some((cursor, sub)) = app
-        .flow_selection
-        .flow_menu
+        .sequence_selection
+        .sequence_menu
         .as_ref()
         .map(|menu| (menu.cursor, menu.sub))
     else {
         return false;
     };
 
-    let steps = rows_area(&app.preview.regions.flow_steps);
+    let steps = rows_area(&app.preview.regions.sequence_steps);
 
     let key = match sub {
-        Some((step, _)) if is_wheel(event, steps) => wheel_key(event, steps, step, app.flow_steps(cursor).len()),
+        Some((step, _)) if is_wheel(event, steps) => wheel_key(event, steps, step, app.sequence_steps(cursor).len()),
         _ => {
-            let count = app.flow_selection.flow_lib.flows.len() + 1;
+            let count = app.sequence_selection.sequence_lib.sequences.len() + 1;
 
-            wheel_key(event, app.preview.regions.flow_menu, cursor, count)
+            wheel_key(event, app.preview.regions.sequence_menu, cursor, count)
         }
     };
 
     if let Some(key) = key {
-        app.flow_menu_key(key);
+        app.sequence_menu_key(key);
     }
 
     true

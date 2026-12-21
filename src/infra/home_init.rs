@@ -2,7 +2,7 @@
 //! every device that clones home gets the same crew.
 //!
 //! - `codehead home`: what is where (home, device, the codehead dir and its counts).
-//! - `codehead home init`: makes the codehead dir, moves this machine's agents, flows, steps,
+//! - `codehead home init`: makes the codehead dir, moves this machine's agents, sequences, steps,
 //!   mcp.toml and shortcuts.toml into it (a symlink stays at the old place: an older codehead
 //!   binary still finds them), splits codehead.toml into the shared settings and this device's
 //!   file. codehead.toml keeps `home` and `device`. Runs again without harm.
@@ -13,14 +13,14 @@ use crate::infra::config;
 use crate::infra::git::line as git;
 
 /// What `init` moves from the config dir into the codehead dir.
-const MOVED: [&str; 5] = ["agents", "flows", "steps", "mcp.toml", "shortcuts.toml"];
+const MOVED: [&str; 6] = ["agents", "flows", "sequences", "steps", "mcp.toml", "shortcuts.toml"];
 
 const README: &str = "# codehead
 
 codehead keeps these files here: every device that clones this repo gets them.
 
 - `agents/<name>.toml`: the crew (harness, model, avatar, instructions)
-- `flows/`, `steps/`: own flows and flow steps
+- `sequences/`, `steps/`: own sequences and their steps
 - `mcp.toml`: MCP servers; secrets live in each device's keychain (`keychain:` refs), never here
 - `shortcuts.toml`: own shortcuts (`#name` prompt texts)
 - `settings.toml`: settings of every device (colors, keys, models, …)
@@ -123,8 +123,8 @@ pub(crate) fn status(home: &Path, device: &str) -> Vec<String> {
     out.push(format!("codehead dir: {}", dir.display()));
     out.push(format!("agents: {}", names("agents").join(", ")));
     out.push(format!(
-        "flows: {} · steps: {}",
-        names("flows").len(),
+        "sequences: {} · steps: {}",
+        names("sequences").len() + names("flows").len(),
         names("steps").len()
     ));
     let servers = std::fs::read_to_string(dir.join("mcp.toml"))

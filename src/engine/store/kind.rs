@@ -133,9 +133,9 @@ pub(crate) enum Kind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         dir: Option<String>,
     },
-    /// The thread's flow moved: OP `set`, `step`, `wait`, `answer`, `skip`, `jump`, `switch`,
+    /// The thread's sequence moved: OP `set`, `step`, `wait`, `answer`, `skip`, `jump`, `switch`,
     /// `queued`, `pending`, `role`, `finished`, `clear`; TEXT the line the thread shows.
-    Flow {
+    Sequence {
         op: String,
         text: String,
     },

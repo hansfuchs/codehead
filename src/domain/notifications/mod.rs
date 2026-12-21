@@ -12,7 +12,7 @@ pub(crate) enum Kind {
     /// A question / permission request waits on the owner.
     Ask,
     Blocked,
-    /// The flow waits on the owner (a gate, a loop at its max, a role with 0 agent).
+    /// The sequence waits on the owner (a gate, a loop at its max, a role with 0 agent).
     Gate,
     Error,
     /// A usage limit stopped an agent.

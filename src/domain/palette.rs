@@ -258,7 +258,7 @@ impl Palette {
     pub(crate) fn error(&self) -> Color {
         self.red
     }
-    /// Done, passed, added: a finished turn or flow, passed checks, added lines and files, an
+    /// Done, passed, added: a finished turn or sequence, passed checks, added lines and files, an
     /// open or mergeable PR, reviewed.
     pub(crate) fn success(&self) -> Color {
         self.green

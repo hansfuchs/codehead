@@ -1,6 +1,6 @@
 use super::{
     ACTIONS, Action, BRANCH, COMMANDS, COMPACT, Command, ControlFlow, HANDOFF, ISSUE, KINDS, Kind, Level, Pos, RELOAD,
-    STARTS, TASKS, TOKENS, TextArea, UNDO, UnicodeWidthStr,
+    SEQUENCE, STARTS, TASKS, TOKENS, TextArea, UNDO, UnicodeWidthStr,
 };
 
 pub(super) fn reset(command: &mut Command) {
@@ -73,6 +73,8 @@ fn ranked(level: Level, query: &str, command: &Command) -> Vec<usize> {
             .enumerate()
             .filter(|(i, _)| shown(*i, command))
             .map(|(i, row)| (i, row.0))
+            // `flow`: the command's name before the rename, so the old word still finds it
+            .chain(shown(SEQUENCE, command).then_some((SEQUENCE, "flow")))
             .collect(),
         Level::Sandbox => super::sandbox::names(command),
         Level::Repos => repos.iter().map(|(i, name)| (*i, name.as_str())).collect(),
@@ -92,6 +94,10 @@ fn ranked(level: Level, query: &str, command: &Command) -> Vec<usize> {
             .filter(|(_, name)| !name.starts_with(&lower) && crate::domain::matcher::fuzzy(&lower, name).is_some())
             .map(|(i, _)| *i),
     );
+
+    let mut seen = std::collections::HashSet::new();
+
+    rows.retain(|i| seen.insert(*i));
 
     rows
 }
@@ -243,6 +249,6 @@ fn action_of(i: usize) -> Action {
         COMPACT => Action::Compact,
         UNDO => Action::Undo,
         ISSUE => Action::Issue,
-        _ => Action::Flow,
+        _ => Action::Sequence,
     }
 }

@@ -34,7 +34,7 @@ impl View {
 
     pub(super) fn mouse_activity(&mut self, event: MouseEvent) -> bool {
         mouse_history(self, event)
-            || self.flow_mouse(event)
+            || self.sequence_mouse(event)
             || self.subthreads.mouse(event)
             || self.subagents.mouse(event)
             || self.ship_row.mouse(event)

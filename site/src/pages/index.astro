@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Demo from '../components/Demo.astro';
 import CodeTab from '../components/CodeTab.astro';
+import Sequences from '../components/Sequences.astro';
 import Tabs from '../components/Tabs.astro';
 import Install from '../components/Install.astro';
 import Closer from '../components/Closer.astro';
@@ -163,6 +164,8 @@ const jsonld = {
     <Demo />
 
     <section class="split" aria-labelledby="code"><CodeTab /></section>
+
+    <section class="split" aria-labelledby="sequences"><Sequences /></section>
 
     <section class="feature" aria-labelledby="review">
       <Views id="review" view="changes · merge" title="From the diff to the merge, in 1 place" steps={views}>

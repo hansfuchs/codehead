@@ -17,7 +17,7 @@ impl Host {
             "sub_stop" => command_sub_stop(request, self),
             "interrupt" => command_interrupt(self),
             "join" => command_join(request, self),
-            // AGENT leaves; its flow goes, or (TO: the agent that replaces it) goes to TO: the
+            // AGENT leaves; its sequence goes, or (TO: the agent that replaces it) goes to TO: the
             // current step again with TO's 1st message
             "leave" => command_leave(request, self),
             "reload" => command_reload(request, self),
@@ -40,7 +40,7 @@ impl Host {
             // message of AGENT (its agent; 0: unknown), the waiting messages go once 0 sub-thread
             // runs. An id not running: 0 effect.
             "sub_done" => command_sub_done(request, self),
-            op if op.starts_with("flow_") => self.flow_cmd(op, request),
+            op if op.starts_with("flow_") => self.sequence_cmd(op, request),
             op => Err(format!("unknown op {op:?}")),
         }
     }
@@ -132,14 +132,17 @@ fn command_prompt(request: &Value, host: &mut Host) -> Result<Value, String> {
         format!("{text}\n\n{ctx}")
     };
 
-    // a flow whose current step went to 0 agent yet: the step goes with this message
-    let steps = host.flow_unsent(&thread, &to, &full);
+    // a sequence whose current step went to 0 agent yet: the step goes with this message
+    let steps = host.sequence_unsent(&thread, &to, &full);
 
     host.later.extend(
         to.iter()
             .map(|agent| match steps.iter().find(|(step_agent, _)| step_agent == agent) {
                 Some((_, message)) => (agent.clone(), message.clone()),
-                None => (agent.clone(), super::flow_owner::with_wait_note(&thread, agent, &full)),
+                None => (
+                    agent.clone(),
+                    super::sequence_owner::with_wait_note(&thread, agent, &full),
+                ),
             }),
     );
 
@@ -363,26 +366,26 @@ fn command_leave(request: &Value, host: &mut Host) -> Result<Value, String> {
     }
 
     host.asks.retain(|_, (asker, _)| *asker != agent);
-    let flow = host.thread()?.flow_of(&agent);
+    let sequence = host.thread()?.sequence_of(&agent);
 
-    if let Some(current) = &flow {
+    if let Some(current) = &sequence {
         let line = if to.is_empty() {
-            format!("flow {} of @{agent} ended: it left", current.title)
+            format!("sequence {} of @{agent} ended: it left", current.title)
         } else {
-            format!("flow {} of @{agent} → @{to}", current.title)
+            format!("sequence {} of @{agent} → @{to}", current.title)
         };
 
-        host.flow_log(&agent, "clear", line);
+        host.sequence_log(&agent, "clear", line);
     }
 
     store::update(&host.id, |thread| {
-        thread.set_flow(&agent, None);
+        thread.set_sequence(&agent, None);
         thread.agents.retain(|member| *member != agent);
 
-        if let Some(mut moved) = flow.filter(|_| !to.is_empty()) {
+        if let Some(mut moved) = sequence.filter(|_| !to.is_empty()) {
             moved.sent = false;
             moved.pending = None;
-            thread.set_flow(&to, Some(moved));
+            thread.set_sequence(&to, Some(moved));
         }
     })?;
 

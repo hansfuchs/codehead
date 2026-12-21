@@ -8,7 +8,7 @@ impl View {
         self.menu = Some(crate::screens::quick_menu::Menu::new(items));
     }
 
-    /// The quick commands of the menu (per agent: its flow, remove, replace). Also sets
+    /// The quick commands of the menu (per agent: its sequence, remove, replace). Also sets
     /// `menu_agents`, the agents the per-agent ids point to.
     pub(super) fn menu_items(&mut self) -> Vec<crate::screens::quick_menu::Item> {
         let swap = if self.editor_keys() {
@@ -33,7 +33,7 @@ impl View {
             menu_item("interrupt the agents", "i", 12, "thread"),
             menu_item("yazi on the worktree (its pick: into the prompt)", "y", 14, "thread"),
             menu_item("sandbox access: what the agents read and write", "w", 19, "thread"),
-            menu_item("agents box: flow, remove, replace", "a", 17, "agents"),
+            menu_item("agents box: sequence, remove, replace", "a", 17, "agents"),
         ];
 
         self.agents.menu_agents.clone_from(&self.agents.order);
@@ -149,17 +149,17 @@ fn prompt_menu_items() -> Vec<crate::screens::quick_menu::Item> {
 }
 
 fn agent_menu_items(view: &View, index: usize, agent: &str) -> [crate::screens::quick_menu::Item; 3] {
-    let flow = view
-        .flowbars
+    let sequence = view
+        .sequence_bars
         .iter()
-        .find(|flow| flow.agent == agent)
-        .and_then(|flow| flow.state.as_ref())
+        .find(|sequence| sequence.agent == agent)
+        .and_then(|sequence| sequence.state.as_ref())
         .map_or_else(
-            || "0 flow".to_string(),
+            || "no sequence".to_string(),
             |state| format!("{} · step {}", state.title, state.node + 1),
         );
     let labels = [
-        format!("@{agent}: flow ({flow})"),
+        format!("@{agent}: sequence ({sequence})"),
         format!("@{agent}: remove"),
         format!("@{agent}: replace with …"),
     ];
@@ -278,7 +278,7 @@ fn menu_agent_row(view: &mut View, id: usize) -> bool {
     };
 
     if row == 0 {
-        view.open_flow(&agent, false);
+        view.open_sequence(&agent, false);
     } else {
         view.focus_agents(Some(&agent));
 

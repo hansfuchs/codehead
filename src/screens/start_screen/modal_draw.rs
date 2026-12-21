@@ -162,7 +162,7 @@ impl App {
                 ("↑↓", "move"),
                 ("space", "pick"),
                 ("type", "filter"),
-                ("ctrl+.", "flow"),
+                ("ctrl+.", "sequence"),
             ];
         }
 
@@ -171,7 +171,7 @@ impl App {
                 (SEND_KEY, "start"),
                 ("↑↓←→", "move"),
                 ("space", "pick"),
-                ("ctrl+.", "flow"),
+                ("ctrl+.", "sequence"),
                 ("enter", "notes"),
             ];
         }
@@ -300,18 +300,18 @@ fn dropdown_footer_hints(app: &App) -> Option<&[(&str, &str)]> {
         }
         Screen::Compose
             if app
-                .flow_selection
-                .flow_menu
+                .sequence_selection
+                .sequence_menu
                 .as_ref()
                 .is_some_and(|menu| menu.sub.is_some()) =>
         {
-            Some(&[("↑↓", "step"), ("enter", "start here"), ("← esc", "flows")])
+            Some(&[("↑↓", "step"), ("enter", "start here"), ("← esc", "sequences")])
         }
-        Screen::Compose if app.flow_selection.flow_menu.is_some() => Some(&[
-            ("↑↓", "flow"),
+        Screen::Compose if app.sequence_selection.sequence_menu.is_some() => Some(&[
+            ("↑↓", "sequence"),
             ("enter →", "its steps"),
             ("a-z", "jump"),
-            ("0", "0 flow"),
+            ("0", "no sequence"),
             ("esc", "close"),
         ]),
         Screen::Compose if app.repository.repo_pick.is_some() => Some(&[
@@ -353,7 +353,7 @@ fn pick_footer_hints(app: &App) -> &[(&str, &str)] {
         }
         Screen::Pick if app.tab == Tab::Code => &[("enter", "start the editor"), ("F1-F4", "tabs")],
         Screen::Pick if app.tab == Tab::Settings => app.settings.as_ref().map_or(&[], |settings| settings.help()),
-        Screen::Pick if app.tab == Tab::Flows => app.flows_help(),
+        Screen::Pick if app.tab == Tab::Sequences => app.sequences_help(),
         Screen::Pick if app.agent_list.afilter_editing => {
             &[("type", "search"), ("↑↓", "move"), ("enter", "done"), ("esc", "clear")]
         }

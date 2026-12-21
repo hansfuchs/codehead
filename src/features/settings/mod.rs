@@ -1,6 +1,6 @@
 //! The settings tab: a rail of sections on the left, the picked section right of it. The codehead
 //! sections and the harnesses are forms of codehead.toml (1 row per setting, its help below the
-//! rows); mcp servers, shortcuts, trackers and flows are tabs of their own.
+//! rows); mcp servers, shortcuts, trackers and sequences are tabs of their own.
 //! ctrl+f: a search over every setting.
 
 pub(crate) mod harness_tab;
@@ -100,9 +100,9 @@ pub(crate) enum Sub {
     Shortcuts,
     /// The repo's issue tracker: `.codehead/tracker.toml`, the Linear key.
     Trackers,
-    /// The flows editor: its own feature, the screen draws it right of the rail and routes its keys.
-    Flows,
-    /// The agent cards: the screen's, drawn right of the rail as the flows editor.
+    /// The sequences editor: its own feature, the screen draws it right of the rail and routes its keys.
+    Sequences,
+    /// The agent cards: the screen's, drawn right of the rail as the sequences editor.
     Agents,
 }
 
@@ -167,7 +167,7 @@ impl Settings {
             Sub::Mcp => self.mcp.enter(),
             Sub::Shortcuts => self.shortcuts.enter(),
             Sub::Trackers => self.trackers.enter(),
-            Sub::Flows | Sub::Agents => {}
+            Sub::Sequences | Sub::Agents => {}
         }
     }
 
@@ -175,7 +175,7 @@ impl Settings {
         match self.sub {
             Sub::Codehead => self.form.commit(),
             Sub::Harnesses => self.harness.commit(),
-            Sub::Spaces | Sub::Mcp | Sub::Shortcuts | Sub::Trackers | Sub::Flows | Sub::Agents => {}
+            Sub::Spaces | Sub::Mcp | Sub::Shortcuts | Sub::Trackers | Sub::Sequences | Sub::Agents => {}
         }
     }
 
@@ -192,7 +192,7 @@ impl Settings {
             Sub::Codehead => self.form.focus_input(),
             Sub::Harnesses => self.harness.focus_input(),
             Sub::Spaces => self.spaces.enter(),
-            Sub::Mcp | Sub::Shortcuts | Sub::Trackers | Sub::Flows | Sub::Agents => {}
+            Sub::Mcp | Sub::Shortcuts | Sub::Trackers | Sub::Sequences | Sub::Agents => {}
         }
     }
 
@@ -209,7 +209,7 @@ impl Settings {
             Sub::Mcp => self.mcp.paste(text),
             Sub::Shortcuts => self.shortcuts.paste(text),
             Sub::Trackers => self.trackers.paste(text),
-            Sub::Flows | Sub::Agents => {}
+            Sub::Sequences | Sub::Agents => {}
         }
     }
 
@@ -225,7 +225,7 @@ impl Settings {
         match self.sub {
             Sub::Codehead => self.form.row_at(at),
             Sub::Harnesses => self.harness.row_at(at),
-            Sub::Spaces | Sub::Mcp | Sub::Flows | Sub::Agents => None,
+            Sub::Spaces | Sub::Mcp | Sub::Sequences | Sub::Agents => None,
             Sub::Shortcuts => self.shortcuts.row_at(at),
             Sub::Trackers => self.trackers.row_at(at),
         }
@@ -236,7 +236,7 @@ impl Settings {
         match self.sub {
             Sub::Codehead => Some(&self.form),
             Sub::Harnesses => Some(&self.harness),
-            Sub::Spaces | Sub::Mcp | Sub::Shortcuts | Sub::Trackers | Sub::Flows | Sub::Agents => None,
+            Sub::Spaces | Sub::Mcp | Sub::Shortcuts | Sub::Trackers | Sub::Sequences | Sub::Agents => None,
         }
     }
 
@@ -286,7 +286,7 @@ impl Settings {
             Sub::Mcp => !self.mcp.key(key),
             Sub::Shortcuts => !self.shortcuts.key(key),
             Sub::Trackers => !self.trackers.key(key),
-            Sub::Flows | Sub::Agents => false,
+            Sub::Sequences | Sub::Agents => false,
         };
 
         if up {
@@ -322,7 +322,7 @@ impl Settings {
             Sub::Mcp => self.mcp.help(),
             Sub::Shortcuts => self.shortcuts.help(),
             Sub::Trackers => self.trackers.help(),
-            Sub::Flows | Sub::Agents => &[],
+            Sub::Sequences | Sub::Agents => &[],
         }
     }
 }

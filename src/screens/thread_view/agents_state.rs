@@ -21,8 +21,8 @@ pub(super) struct AgentState {
     pub(super) spawns: HashMap<String, crate::domain::avatar::Spawn>,
     /// The sprite slots of the last draw (agent, its 7x4 rect): who is in view, where a spawn goes.
     pub(super) slots: std::cell::RefCell<Vec<(String, Rect)>>,
-    /// The flow lines of the cards of the last draw (agent, its rect): a click opens its flow box.
-    pub(super) flow_slots: std::cell::RefCell<Vec<(String, Rect)>>,
+    /// The sequence lines of the cards of the last draw (agent, its rect): a click opens its sequence box.
+    pub(super) sequence_slots: std::cell::RefCell<Vec<(String, Rect)>>,
     /// The cards of the last draw (agent, sprite + text): a click opens the agent's menu.
     pub(super) cards: std::cell::RefCell<Vec<(String, Rect)>>,
     /// The rows of the agent's menu as drawn (rect, row): a click runs the row.
@@ -31,7 +31,7 @@ pub(super) struct AgentState {
     pub(super) agents_focus: Option<AgentsFocus>,
     /// The region that had the keys before the agents box: esc gives them back.
     pub(super) before: Option<super::Region>,
-    /// The next sent message goes to this agent (its flow waits) and the @named ones, not the
+    /// The next sent message goes to this agent (its sequence waits) and the @named ones, not the
     /// default.
     pub(super) reply_to: Option<String>,
     /// The agents of the menu's agent rows, as the menu opened (ids stay valid after a join).
@@ -59,7 +59,7 @@ impl AgentState {
             front: Vec::new(),
             spawns: HashMap::new(),
             slots: std::cell::RefCell::new(Vec::new()),
-            flow_slots: std::cell::RefCell::new(Vec::new()),
+            sequence_slots: std::cell::RefCell::new(Vec::new()),
             cards: std::cell::RefCell::new(Vec::new()),
             menu_rows: Vec::new(),
             agents_focus: None,

@@ -232,7 +232,7 @@ fn repo_guards(inputs: &Inputs) -> Vec<PathBuf> {
         }
     }
 
-    // the rules the agent is judged by: its checks, benches, flows (`thread checks` / `bench`
+    // the rules the agent is judged by: its checks, benches, sequences (`thread checks` / `bench`
     // write them through the host, never the agent itself)
     for checkout in &inputs.checkouts {
         protect.extend(checkout_guards(checkout));
@@ -354,7 +354,7 @@ pub(super) fn session_paths() -> (Vec<PathBuf>, Vec<PathBuf>) {
     (session, vec![crate::engine::run_dir()])
 }
 
-/// codehead's own files: the settings, the agents, flows, thread records, the shims.
+/// codehead's own files: the settings, the agents, sequences, thread records, the shims.
 pub(crate) fn codehead_files() -> Vec<PathBuf> {
     let mut files = vec![
         crate::infra::config::path(),

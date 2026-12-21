@@ -1,5 +1,5 @@
 //! The context menu (ctrl+., shift+F10): the actions of the thing in focus (an agent, a file, a
-//! line, a comment, a commit, a PR stop, a flow step, a card). 1 list in sections (a rule and a
+//! line, a comment, a commit, a PR stop, a sequence step, a card). 1 list in sections (a rule and a
 //! subheading between 2, e.g. the panel's "ship" steps): ↑↓ / j k move, enter runs (an outward
 //! row: enter enter), 1-9 and the hint key of a row run it too, esc or the key again closes. The
 //! host builds the rows per focus; a row's action is the host's (mostly the key the row stands

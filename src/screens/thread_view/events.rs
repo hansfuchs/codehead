@@ -25,7 +25,7 @@ impl View {
             self.worktree_landed();
         }
 
-        self.place_flow_ask();
+        self.place_sequence_ask();
 
         if self.thread.asks.first().map(|ask| ask.id.clone()) != asks {
             self.sync_ask();
@@ -100,7 +100,7 @@ impl View {
 
         // the head in front: every item index moved, the search's texts again
         self.find.reset(shift);
-        self.place_flow_ask();
+        self.place_sequence_ask();
 
         if self.thread.asks.first().map(|ask| ask.id.clone()) != asks {
             self.sync_ask();
@@ -178,15 +178,15 @@ fn read_event(view: &mut View, worktree: &mut bool, event: &store::Event) {
         view.agents.members = store::load(&view.id).map_or_default(|thread| thread.agents);
         view.prompt.mention.replaceable = view.agents.members.clone();
         view.sync_order();
-        view.sync_flowbars();
+        view.sync_sequencebars();
     }
 }
 
-/// A phase ended (an agent's flow finished): the view suggests `> handoff`, once. A handoff
+/// A phase ended (an agent's sequence finished): the view suggests `> handoff`, once. A handoff
 /// pays at phase changes, not at a context share: with the prompt cache a long context costs
 /// 0.05-0.1x per turn, and compaction (`> compact`) covers a long single task.
 fn hint_handoff(view: &mut View, event: &store::Event) {
-    let store::Kind::Flow { op, .. } = &event.kind else {
+    let store::Kind::Sequence { op, .. } = &event.kind else {
         return;
     };
 
@@ -198,7 +198,7 @@ fn hint_handoff(view: &mut View, event: &store::Event) {
 
     view.hints.handoff = true;
     view.toast(format!(
-        "{} finished its flow · next phase: `> handoff` (fresh thread, open comments + branch state)",
+        "{} finished its sequence · next phase: `> handoff` (fresh thread, open comments + branch state)",
         event.agent.as_deref().unwrap_or("agent")
     ));
 }

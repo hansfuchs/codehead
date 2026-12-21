@@ -26,7 +26,7 @@ fn a_prefix_event_goes_before_each_session_with_the_agent_and_time() {
 }
 
 #[test]
-fn flow_step_calls_get_the_current_tool_name() {
+fn sequence_step_calls_get_the_current_tool_name() {
     let migrated = migrate(OLD, prefix).unwrap();
 
     assert!(!migrated.contains("flow_step"));

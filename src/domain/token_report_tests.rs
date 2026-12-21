@@ -85,7 +85,7 @@ fn prefix_bills_once_per_model_call() {
 }
 
 #[test]
-fn flow_steps_and_edits_count_as_notices() {
+fn sequence_steps_and_edits_count_as_notices() {
     let events = vec![
         event(
             None,

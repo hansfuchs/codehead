@@ -92,7 +92,7 @@ codehead measures the branch against its base and takes the verdict from the mea
   ```
 
 - Due: a changed file matches `paths`; the classifier marks a group perf-relevant (benches with
-  0 `paths`); a flow named `performance` (every bench); `B`; before ship. Automatic runs only once
+  0 `paths`); a sequence named `performance` (every bench); `B`; before ship. Automatic runs only once
   every agent of the thread is idle.
 - How: 2 bench checkouts apart from the agents' worktrees (the base, the branch's snapshot), both
   built; hyperfine in rounds that swap the order, so drift hits both sides. 1 measurement per
@@ -148,4 +148,4 @@ All keys of the changes view: [keys reference](/docs/reference/keys/#changes-vie
 
 - [Get a second opinion before you merge](/docs/recipes/second-opinion/)
 - [Prove a speedup with numbers](/docs/recipes/prove-a-speedup/)
-- [Share flows and checks with your team](/docs/recipes/share-with-team/)
+- [Share sequences and checks with your team](/docs/recipes/share-with-team/)

@@ -43,7 +43,7 @@ assigns the issue to you and the merge closes it.
 - **3 issues at once**: start 3 threads, each in its own worktree. They never write to the same files.
 - **The issue changed**: new comments show as a row in the chat. `ctrl+.` in the prompt sends them to the
   lead.
-- **A bug report**: pick the flow `bug fix` on the agent's card, see
+- **A bug report**: pick the sequence `bug fix` on the agent's card, see
   [fix a bug](/docs/recipes/fix-a-bug/).
 
 ## See also

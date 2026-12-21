@@ -85,7 +85,7 @@ impl View {
         if self.agents.agents_focus.is_some() {
             let back = self.agents_back();
 
-            return format!("esc: {back} · ←→: agent · ↑↓: move · enter / 1-3: run · f: flow");
+            return format!("esc: {back} · ←→: agent · ↑↓: move · f: sequence · enter / 1-3: run");
         }
 
         if self.region() == Region::Sections {

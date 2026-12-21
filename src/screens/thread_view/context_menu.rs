@@ -143,7 +143,7 @@ fn agent_context(view: &mut View) -> Option<(String, Vec<crate::ui::context_menu
     let agent = view.agents.order.get(index)?.clone();
 
     view.agents.menu_agents.clone_from(&view.agents.order);
-    let items = [("flow", "f"), ("remove", ""), ("replace with …", "")]
+    let items = [("sequence", "f"), ("remove", ""), ("replace with …", "")]
         .iter()
         .enumerate()
         .map(|(row, (label, hint))| Item::new(*label, *hint, Ctx::Menu(AGENT_ITEMS + index * 3 + row)))

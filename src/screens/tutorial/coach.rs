@@ -121,9 +121,12 @@ impl Coach {
             ),
             (Task::Menu2, _) => ("open the quick modal again".into(), "alt+m"),
             (Task::New, _) => ("start a new thread".into(), "n"),
-            (Task::Flow, _) => ("pick the flow \"chore\" on an agent card".into(), "f on a card · enter"),
+            (Task::Sequence, _) => (
+                "pick the sequence \"chore\" on an agent card".into(),
+                "f on a card · enter",
+            ),
             (Task::Start, _) => ("start the thread".into(), "ctrl+enter"),
-            (Task::FlowRun, _) => ("watch the flow bar: 3 steps".into(), "wait"),
+            (Task::SequenceRun, _) => ("watch the sequence bar: 3 steps".into(), "wait"),
             (Task::Local, _) => (
                 format!("ask the agent on a local model: @{LOCAL} what runs you?"),
                 "@ · ctrl+enter",
@@ -250,7 +253,7 @@ fn observe_event(coach: &mut Coach, moved: &mut bool, event: &Event) {
         Kind::Text { text } if event.agent.is_some() && text.contains("/pull/") => {
             *moved |= coach.reach_from(Task::AskPr, Task::Commit);
         }
-        Kind::Flow { op, .. } if op == "finished" => *moved |= coach.tick(Task::FlowRun),
+        Kind::Sequence { op, .. } if op == "finished" => *moved |= coach.tick(Task::SequenceRun),
         Kind::Text { .. } if event.agent.as_deref() == Some(LOCAL) => *moved |= coach.tick(Task::LocalDone),
         _ => {}
     }

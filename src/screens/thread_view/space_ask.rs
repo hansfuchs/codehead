@@ -21,7 +21,7 @@ impl View {
         };
 
         self.agents.space_ask = Some(subscription_ask(provider, &space, &self.agents.spaces, accounts));
-        self.sync_flow_ask();
+        self.sync_sequence_ask();
         true
     }
 
@@ -32,7 +32,7 @@ impl View {
             return;
         };
 
-        self.sync_flow_ask();
+        self.sync_sequence_ask();
 
         let provider = ask.input["provider"].as_str().unwrap_or_default().to_string();
         let space = ask.input["space"].as_str().unwrap_or_default().to_string();

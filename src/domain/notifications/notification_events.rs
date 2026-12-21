@@ -73,7 +73,7 @@ impl EventNotes {
             Ev::Leave => {
                 self.agents.remove(&name);
             }
-            Ev::Flow { op, text } => self.flow(op, text, event.ts),
+            Ev::Sequence { op, text } => self.sequence(op, text, event.ts),
             _ => {}
         }
     }
@@ -108,7 +108,7 @@ impl EventNotes {
         agent.limit = None;
     }
 
-    fn flow(&mut self, operation: &str, text: &str, timestamp: u64) {
+    fn sequence(&mut self, operation: &str, text: &str, timestamp: u64) {
         match operation {
             "wait" => self.gate = Some((timestamp, text.to_string())),
             "pending" | "queued" | "role" => {}

@@ -93,7 +93,7 @@ fn live_quick_items_keep_the_cursor_on_its_command() {
 
     assert_eq!(menu.key(key_event(KeyCode::Enter)), Action::Command(103));
 
-    // @a leaves, @b's flow moves on: the cursor stays on @b's row, the label is new
+    // @a leaves, @b's sequence moves on: the cursor stays on @b's row, the label is new
     menu.set_items(vec![item("@b: flow (fix · step 2)", 103)]);
 
     assert_eq!(

@@ -249,7 +249,7 @@ pub(crate) fn place_beside(
     place_beside_max(parent, row_y, width, rows, MAX_ROWS, bounds, stack)
 }
 
-/// [`place_beside`] with max. MAX rows in view (a preview that shows a whole flow).
+/// [`place_beside`] with max. MAX rows in view (a preview that shows a whole sequence).
 pub(crate) fn place_beside_max(
     parent: Rect,
     row_y: u16,

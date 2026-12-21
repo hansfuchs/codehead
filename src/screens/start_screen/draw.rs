@@ -133,8 +133,8 @@ impl App {
             return;
         }
 
-        if self.tab == Tab::Flows {
-            self.draw_flows_sub(frame, area);
+        if self.tab == Tab::Sequences {
+            self.draw_sequences_sub(frame, area);
             return;
         }
 
@@ -160,7 +160,7 @@ impl App {
         match self.tab {
             Tab::Notes => self.draw_notes(frame, list),
             Tab::Agents | Tab::New => self.draw_agents(frame, list),
-            Tab::Settings | Tab::Merge | Tab::Flows | Tab::Code => {}
+            Tab::Settings | Tab::Merge | Tab::Sequences | Tab::Code => {}
         }
     }
 }
@@ -238,8 +238,8 @@ pub(super) fn draw_anchor(app: &mut App, frame: &mut Frame<'_>, area: Rect, body
         panel.draw(frame, area);
     }
 
-    app.draw_flow_menu(frame, area);
-    app.draw_flow_switch(frame, area);
+    app.draw_sequence_menu(frame, area);
+    app.draw_sequence_switch(frame, area);
     let anchor = app.preview.regions.repo_chip;
 
     if let Some(picker) = app.repository.repo_pick.as_mut() {

@@ -12,7 +12,7 @@ focus, each with its letter.
 | --- | --- |
 | a path (`src/`, `~/x/`) | a dropdown of that folder's entries; names with spaces get quoted |
 | `@` | agents to add to the thread |
-| `>` | commands: `>sub <task>` starts a sub-thread, `> flow` picks a flow, `> undo` takes back the edits of the agents' last turn, yours stay |
+| `>` | commands: `>sub <task>` starts a sub-thread, `> sequence` picks a sequence, `> undo` takes back the edits of the agents' last turn, yours stay |
 | `#` | your [shortcuts](/docs/dx/shortcuts/): saved prompt text |
 | `!` | shell mode: `enter` runs the command, the thread shows its output |
 | `ctrl+v` | paste a clipboard image |

@@ -28,17 +28,7 @@ mod scm;
 /// Side by side from this many columns.
 pub(crate) const SIDE_MIN: u16 = 170;
 
-/// Review marks of thread ID: path → diff hash at the mark.
-fn marks_path(id: &str) -> PathBuf {
-    crate::engine::store::thread_dir(id).join("review.json")
-}
-
-fn read_marks(id: &str) -> HashMap<String, u64> {
-    std::fs::read(marks_path(id))
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default()
-}
+use crate::domain::changes::{marks_path, read_marks};
 
 /// The review mark of hunk I of FILE: its key (`path#hash`: a changed hunk loses its mark, the
 /// others keep theirs) and its hash.

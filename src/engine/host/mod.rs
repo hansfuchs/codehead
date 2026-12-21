@@ -70,8 +70,8 @@ enum Input {
     Worktree(Result<(PathBuf, u16), String>),
     /// A sandboxed agent's call that runs only after the owner's yes.
     Gate(Gate),
-    /// A flow step's check ended (`flow_checks`).
-    Check(flow_checks::FlowCheck),
+    /// A sequence step's check ended (`sequence_checks`).
+    Check(sequence_checks::SequenceCheck),
     /// An agent's wait for files it wants to change ended (`edit_claims`).
     Claimed(edit_claims::Claimed),
 }
@@ -229,9 +229,9 @@ pub(crate) fn mentions(text: &str, names: &[String]) -> Vec<String> {
     out
 }
 
-// ---------- flows ----------
+// ---------- sequences ----------
 
-/// A flow move's result for the agent that reported (the `flow` tool's text, op step).
+/// A sequence move's result for the agent that reported (the `sequence` tool's text, op step).
 fn moved_reply(text: Option<&String>, handed: Option<&String>, wait: Option<&str>) -> Value {
     json!({"text": text, "handed": handed, "wait": wait})
 }
@@ -406,11 +406,15 @@ mod events;
 
 mod setup;
 
-mod flows;
+mod sequences;
 
 mod edit_claims;
-mod flow_checks;
-mod flow_owner;
+mod sequence_actions;
+mod sequence_checks;
+mod sequence_guest;
+mod sequence_owner;
+mod sequence_step;
+mod sequence_waits;
 
 mod children;
 

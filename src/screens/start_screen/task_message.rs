@@ -1,4 +1,4 @@
-use super::{App, Field, Outcome, claude, flow_default_set};
+use super::{App, Field, Outcome, claude, sequence_default_set};
 
 impl App {
     /// The thread's title: the title field, else the prompt's 1st line (max. 80 chars).
@@ -138,18 +138,18 @@ fn start_agents(app: &mut App, target: super::Target) {
         .map(|agent| agent.name.clone())
         .collect();
 
-    // each agent's flow (its start step); the lead's: the repo's next default
-    let flows: Vec<(String, String, usize)> = agents
+    // each agent's sequence (its start step); the lead's: the repo's next default
+    let sequences: Vec<(String, String, usize)> = agents
         .iter()
-        .map(|agent| (agent.clone(), app.flow_of(agent)))
+        .map(|agent| (agent.clone(), app.sequence_of(agent)))
         .filter(|(_, (slug, _))| !slug.is_empty())
         .map(|(agent, (slug, step))| (agent, slug, step))
         .collect();
 
     if let Some(lead) = agents.first()
-        && let Some((_, slug, _)) = flows.iter().find(|(agent, _, _)| agent == lead)
+        && let Some((_, slug, _)) = sequences.iter().find(|(agent, _, _)| agent == lead)
     {
-        flow_default_set(&app.flow_key(), slug);
+        sequence_default_set(&app.sequence_key(), slug);
     }
 
     let title_set = !app.compose.title.text().trim().is_empty();
@@ -159,7 +159,7 @@ fn start_agents(app: &mut App, target: super::Target) {
         target,
         agents,
         clone: app.clone_first(),
-        flows,
+        sequences,
         title_set,
         access: Box::new(app.task_access.own.clone()),
         issue: app.issues.pick.take().map(Box::new),

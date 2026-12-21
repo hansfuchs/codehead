@@ -5,7 +5,7 @@ impl App {
     pub(super) fn cur_tab(&self) -> Tab {
         match (self.compose.screen, self.tab) {
             (Screen::Compose, _) => Tab::New,
-            (_, Tab::Flows | Tab::Agents) => Tab::Settings,
+            (_, Tab::Sequences | Tab::Agents) => Tab::Settings,
             (_, tab) => tab,
         }
     }
@@ -13,7 +13,7 @@ impl App {
     pub(super) fn switch_tab(&mut self, tab: Tab) {
         self.repository.where_menu = None;
         self.issues.menu = None;
-        self.flow_selection.flow_menu = None;
+        self.sequence_selection.sequence_menu = None;
         self.repository.repo_pick = None;
 
         self.carry_code_form(tab);
@@ -28,7 +28,7 @@ impl App {
 
         if tab == Tab::New {
             self.compose.screen = Screen::Compose;
-            self.load_task_flows();
+            self.load_task_sequences();
             return;
         }
 
@@ -43,9 +43,9 @@ impl App {
             self.merge_tab.ensure();
         }
 
-        if tab == Tab::Flows {
-            self.open_settings_sub(crate::features::settings::Sub::Flows);
-            self.flows_tab.enter();
+        if tab == Tab::Sequences {
+            self.open_settings_sub(crate::features::settings::Sub::Sequences);
+            self.sequences_tab.enter();
         }
 
         if tab == Tab::Settings {
@@ -159,7 +159,7 @@ impl App {
             Tab::Agents => self.agents_sub_key(key),
             Tab::New => self.agents_key(key),
             Tab::Settings => self.settings_key(key),
-            Tab::Flows => self.flows_key(key),
+            Tab::Sequences => self.sequences_key(key),
         }
     }
 }
@@ -169,7 +169,7 @@ fn focus_content(app: &mut App) {
 
     if app.compose.screen == Screen::Compose {
         app.compose.field = app.fields()[0];
-    } else if matches!(app.tab, Tab::Settings | Tab::Flows | Tab::Agents)
+    } else if matches!(app.tab, Tab::Settings | Tab::Sequences | Tab::Agents)
         && let Some(settings) = &mut app.settings
     {
         // the rail first: ↑↓ picks a section, → goes in

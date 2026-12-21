@@ -1,15 +1,15 @@
 use super::{Exit, KeyEvent, View, json, store};
 
 impl View {
-    pub(super) fn key_flow(&mut self, key: KeyEvent) -> Option<bool> {
+    pub(super) fn key_sequence(&mut self, key: KeyEvent) -> Option<bool> {
         if let Some((agent, act)) = self
-            .flowbars
+            .sequence_bars
             .iter_mut()
             .find_map(|bar| bar.key(key).map(|act| (bar.agent.clone(), act)))
         {
-            let edit = matches!(act, crate::features::flows::flow_bar::Act::Edit(_));
+            let edit = matches!(act, crate::features::sequences::sequence_bar::Act::Edit(_));
 
-            self.flow_act(&agent, act);
+            self.sequence_act(&agent, act);
             self.stream.dirty = true;
             return Some(edit);
         }

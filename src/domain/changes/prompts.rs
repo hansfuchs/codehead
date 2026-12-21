@@ -43,6 +43,15 @@ pub(crate) fn pr_task(branch: &str, base: &str, draft: bool) -> String {
         d = if draft { " --draft" } else { "" }
     )
 }
+
+/// TASK + SECTION, the ledger's evidence the PR body must carry (overrides included).
+pub(crate) fn with_evidence(task: String, section: &str) -> String {
+    if section.is_empty() {
+        return task;
+    }
+
+    format!("{task}\n\nEnd the PR body with this section, unchanged (codehead's evidence):\n\n{section}")
+}
 /// The ship section's "update PR description" of BRANCH's PR P: the task for the agents.
 pub(crate) fn pr_desc_task(branch: &str, pr: &Pr) -> String {
     let number = pr.number;

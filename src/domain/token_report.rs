@@ -19,7 +19,7 @@ pub(crate) enum Part {
     System,
     /// codehead's MCP tool schemas.
     Tools,
-    /// Edits notes, flow steps (messages and `flow` op step replies).
+    /// Edits notes, sequence steps (messages and `sequence` op step replies).
     Notices,
     /// Messages of the owner and of other agents.
     Prompts,
@@ -181,7 +181,7 @@ pub(crate) fn tokens(bytes: u64) -> u64 {
 /// The report of THREAD from its EVENTS.
 pub(crate) fn report(thread: &Thread, events: &[Event]) -> Report {
     let mut agents: Vec<AgentTokens> = Vec::new();
-    let mut flow_calls: HashSet<String> = HashSet::new();
+    let mut sequence_calls: HashSet<String> = HashSet::new();
 
     for event in events {
         if let Kind::Prompt { to, text, .. } = &event.kind {
@@ -195,7 +195,7 @@ pub(crate) fn report(thread: &Thread, events: &[Event]) -> Report {
 
         let agent = agent_mut(&mut agents, name);
 
-        account(agent, &event.kind, &mut flow_calls);
+        account(agent, &event.kind, &mut sequence_calls);
     }
 
     Report {
@@ -223,14 +223,14 @@ fn add_prompt(agents: &mut Vec<AgentTokens>, to: &[String], text: &str) {
 }
 
 fn prompt_part(text: &str) -> Part {
-    if text.contains("[codehead flow:") {
+    if text.contains("[codehead sequence:") || text.contains("[codehead flow:") {
         Part::Notices
     } else {
         Part::Prompts
     }
 }
 
-fn account(agent: &mut AgentTokens, kind: &Kind, flow_calls: &mut HashSet<String>) {
+fn account(agent: &mut AgentTokens, kind: &Kind, sequence_calls: &mut HashSet<String>) {
     match kind {
         Kind::Prefix { system, tools } => agent.prefix(*system, *tools),
         Kind::Edits { summary, size } => {
@@ -243,13 +243,13 @@ fn account(agent: &mut AgentTokens, kind: &Kind, flow_calls: &mut HashSet<String
             agent.call();
             agent.add(Part::ModelText, input.to_string().len());
 
-            if name.ends_with("codehead__flow") {
-                flow_calls.insert(id.clone());
+            if name.ends_with("codehead__sequence") || name.ends_with("codehead__flow") {
+                sequence_calls.insert(id.clone());
             }
         }
         Kind::ToolResult { id, output, .. } => {
-            let flow = flow_calls.contains(id);
-            let part = if flow { Part::Notices } else { Part::ToolOutput };
+            let sequence = sequence_calls.contains(id);
+            let part = if sequence { Part::Notices } else { Part::ToolOutput };
 
             agent.add(part, crate::engine::store::output_bytes(output));
         }

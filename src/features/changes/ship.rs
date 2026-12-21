@@ -2,6 +2,7 @@ use super::{
     Act, Modal, Op, PUSH_RUNS, Ship, ShipRow, Then, View, base_branch, ci_fix_message, git, pr_desc_task,
     pr_rebase_task, pr_task, ship_task, stash,
 };
+use crate::domain::changes::with_evidence;
 
 impl View {
     /// The ship section's rows: the steps valid now (a stopped rebase: only its steps), by section.
@@ -162,7 +163,7 @@ fn ship_full(view: &mut View) -> Act {
     view.pull_request.pr_at = None;
     Act::Task(with_evidence(
         ship_task(&branch, &view.changes, view.pull_request.pr.as_ref()),
-        view,
+        &view.evidence_section(),
     ))
 }
 
@@ -216,17 +217,10 @@ fn ship_agentpr(view: &mut View, draft: bool) -> Act {
     };
 
     view.pull_request.pr_at = None;
-    Act::Task(with_evidence(pr_task(&branch, &view.changes.base, draft), view))
-}
-
-/// TASK + the ledger's section the PR body must carry (overrides included).
-fn with_evidence(task: String, view: &View) -> String {
-    let section = view.evidence_section();
-    if section.is_empty() {
-        return task;
-    }
-
-    format!("{task}\n\nEnd the PR body with this section, unchanged (codehead's evidence):\n\n{section}")
+    Act::Task(with_evidence(
+        pr_task(&branch, &view.changes.base, draft),
+        &view.evidence_section(),
+    ))
 }
 
 fn ship_resolve(view: &mut View) -> Act {

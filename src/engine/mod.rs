@@ -23,7 +23,6 @@ pub(crate) mod editor_link;
 pub(crate) mod edits;
 pub(crate) mod effects;
 pub(crate) mod endpoints;
-pub(crate) mod flows;
 pub(crate) mod guard;
 pub(crate) mod harness;
 pub(crate) mod harnesses;
@@ -44,6 +43,7 @@ pub(crate) mod roster;
 pub(crate) mod rpc_transport;
 pub(crate) mod runs;
 pub(crate) mod sandbox;
+pub(crate) mod sequences;
 pub(crate) mod servers;
 pub(crate) mod setup_snapshot;
 pub(crate) mod side_jobs;
@@ -95,7 +95,7 @@ pub(crate) fn config_dir() -> PathBuf {
         .join("codehead")
 }
 
-/// Agents, flows, steps, mcp.toml, shortcuts.toml: the home repo's codehead dir (synced to
+/// Agents, sequences, steps, mcp.toml, shortcuts.toml: the home repo's codehead dir (synced to
 /// every device), else the config dir.
 pub(crate) fn shared_dir() -> PathBuf {
     crate::infra::config::layout().unwrap_or_else(config_dir)

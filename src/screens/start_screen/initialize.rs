@@ -1,6 +1,6 @@
 use super::app_state::{
-    AgentListState, App, ComposeState, DraftSelectionState, FlowSelectionState, ModelCatalogState, NoteListState,
-    OverlaysState, PreviewState, RepositoryState, ThreadListState,
+    AgentListState, App, ComposeState, DraftSelectionState, ModelCatalogState, NoteListState, OverlaysState,
+    PreviewState, RepositoryState, SequenceSelectionState, ThreadListState,
 };
 use super::{Config, PathBuf, Reads, Rect, Tab, drafts, where_choices};
 
@@ -10,7 +10,7 @@ impl App {
         let mut app = App {
             warmed: false,
             merge_tab: crate::screens::merge::merge_tab::MergeTab::default(),
-            flows_tab: crate::features::flows::FlowsTab::new(Some(cfg.cwd.clone())),
+            sequences_tab: crate::features::sequences::SequencesTab::new(Some(cfg.cwd.clone())),
             sub_area: Rect::default(),
             merge_area: Rect::default(),
             code_tab: super::code_tab::CodeTab::new(&cfg.cwd),
@@ -31,7 +31,7 @@ impl App {
             agent_list,
             thread_list: ThreadListState::new(&cfg),
             repository: RepositoryState::load(&cfg),
-            flow_selection: FlowSelectionState::new(),
+            sequence_selection: SequenceSelectionState::new(),
             issues: super::issue_menu::IssueState::default(),
             task_access: super::app_state::TaskAccessState::default(),
             task_space: super::task_space::TaskSpace::load(cfg.spaces.as_deref()),

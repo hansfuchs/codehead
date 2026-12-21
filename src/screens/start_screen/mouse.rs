@@ -128,8 +128,8 @@ pub(super) fn mouse_navigation(app: &mut App, event: MouseEvent, at: Position, d
         return true;
     }
 
-    // the flows / agents sub-tab: the rail left of it is the settings'
-    let settings_bar = matches!(app.tab, Tab::Flows | Tab::Agents) && !app.sub_area.contains(at);
+    // the sequences / agents sub-tab: the rail left of it is the settings'
+    let settings_bar = matches!(app.tab, Tab::Sequences | Tab::Agents) && !app.sub_area.contains(at);
 
     if app.compose.screen == Screen::Pick && (app.tab == Tab::Settings || settings_bar) {
         app.tabs_focus = false;
@@ -182,13 +182,13 @@ pub(super) fn mouse_overlays(app: &mut App, event: MouseEvent, at: Position) -> 
 
     if app.overlays.modal.is_none()
         && app.compose.screen == Screen::Pick
-        && app.tab == Tab::Flows
+        && app.tab == Tab::Sequences
         && app.sub_area.contains(at)
     {
-        let output = app.flows_tab.mouse(event);
+        let output = app.sequences_tab.mouse(event);
 
         return {
-            app.flows_out(output);
+            app.sequences_out(output);
             Some(())
         };
     }

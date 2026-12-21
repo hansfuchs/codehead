@@ -232,7 +232,7 @@ fn where_row_branch_new_branch_worktree_verify_out(dir: &Path, mut app: App) {
     let codex = row("codex · 1");
 
     assert_eq!(lines[codex - 1].trim(), "", "{out}");
-    assert!(lines[codex - 2].contains("0 flow"), "{out}");
+    assert!(lines[codex - 2].contains("no sequence"), "{out}");
     assert!(!out.contains('└') && !out.contains('┌'), "{out}");
 
     println!("--- where row\n{out}");
@@ -535,7 +535,7 @@ fn starts_in_task_view() {
 fn enter_keeps_zero_notes() {
     let mut app = test_app();
 
-    // prompt → title → repo → flow → agents → notes field (↓), enter opens the picker
+    // prompt → title → repo → sequence → agents → notes field (↓), enter opens the picker
     for _ in 0..5 {
         key(&mut app, KeyCode::Down, KeyModifiers::NONE);
     }

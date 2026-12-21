@@ -21,9 +21,9 @@ impl View {
         });
         self.stream.cursor = None;
         self.find.focus = false;
-        self.flowbars
+        self.sequence_bars
             .iter_mut()
-            .for_each(crate::features::flows::flow_bar::FlowBar::close);
+            .for_each(crate::features::sequences::sequence_bar::SequenceBar::close);
 
         // the box shows in the chat tab only
         if self.side_view() {
@@ -98,9 +98,9 @@ impl View {
         self.checkout_state.branch_focus = false;
         self.stream.cursor = None;
         self.find.focus = false;
-        self.flowbars
+        self.sequence_bars
             .iter_mut()
-            .for_each(crate::features::flows::flow_bar::FlowBar::close);
+            .for_each(crate::features::sequences::sequence_bar::SequenceBar::close);
         let side = self.side_view();
 
         match region {

@@ -3,7 +3,7 @@ use super::*;
 /// Repo tabs over cards and this screen's rows; the claude view: the sessions of the repo.
 #[test]
 fn threads_popup_repo_tabs_and_the_claude_view() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut app = test_app();
 
@@ -81,12 +81,16 @@ fn threads_popup_repo_tabs_and_the_claude_view() {
 }
 
 #[test]
-fn the_flows_tab_draws_the_rail_with_its_arcs() {
-    crate::engine::flows::fixtures::install();
+fn the_sequences_tab_draws_the_rail_with_its_arcs() {
+    let _lock = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+    crate::engine::sequences::fixtures::install();
 
     let mut app = test_app();
 
-    // settings (alt+4), ↓: its rail; ↓ to its last entry: trackers; ↑: flows
+    // settings (alt+4), ↓: its rail; ↓ to its last entry: trackers; ↑: sequences
     key(&mut app, KeyCode::Char('4'), KeyModifiers::ALT);
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
 
@@ -98,10 +102,17 @@ fn the_flows_tab_draws_the_rail_with_its_arcs() {
 
     key(&mut app, KeyCode::Up, KeyModifiers::NONE);
 
-    assert_eq!(app.tab, Tab::Flows);
+    assert_eq!(app.tab, Tab::Sequences);
     assert!(
-        dump(&mut app, 130, 30).contains(" flows "),
+        dump(&mut app, 130, 30).contains(" sequences "),
         "the settings' rail shows the section"
+    );
+
+    let narrow = dump(&mut app, 80, 30);
+
+    assert!(
+        narrow.contains(" sequences "),
+        "80 columns: the section's name, 0 cut\n{narrow}"
     );
 
     // →: the keys in the editor; ↓ past the 4 built-ins and chore: new feature, its gate and loop
@@ -112,16 +123,22 @@ fn the_flows_tab_draws_the_rail_with_its_arcs() {
     }
 
     key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+
+    // the canvas scrolls with the cursor: down to the gate's card and its outcomes
+    for _ in 0..4 {
+        key(&mut app, KeyCode::Down, KeyModifiers::NONE);
+    }
+
     let screen = dump(&mut app, 130, 30);
 
-    println!("--- flows\n{screen}");
+    println!("--- sequences\n{screen}");
 
     assert!(
-        screen.contains(" flows ") && screen.contains("new feature") && screen.contains("plan approval"),
+        screen.contains(" sequences ") && screen.contains("new feature") && screen.contains("plan approval"),
         "{screen}"
     );
     assert!(
-        screen.contains("◀") && screen.contains("changes") && screen.contains("↺"),
+        screen.contains("◀┄┐") && screen.contains("┄┄┘") && screen.contains("changes"),
         "{screen}"
     );
 
@@ -143,7 +160,7 @@ fn the_flows_tab_draws_the_rail_with_its_arcs() {
 
 #[test]
 fn screens() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut app = test_app();
 
@@ -153,7 +170,7 @@ fn screens() {
         key(&mut app, KeyCode::Char(letter), KeyModifiers::NONE);
     }
 
-    // title → repo → flow → agents → notes, enter: the notes picker
+    // title → repo → sequence → agents → notes, enter: the notes picker
     for _ in 0..4 {
         key(&mut app, KeyCode::Down, KeyModifiers::NONE);
     }

@@ -87,7 +87,7 @@ impl View {
     }
 
     pub(super) fn draw_ask_hint(&mut self, frame: &mut Frame, bubble: Rect) {
-        // a flow's wait: what ctrl+enter (the prompt) or enter (the picker) does now
+        // a sequence's wait: what ctrl+enter (the prompt) or enter (the picker) does now
         if let Some(label) = self.wait_hint(usize::from(bubble.width.saturating_sub(7))) {
             draw_ask_hint_label(frame, bubble, &label);
             return;

@@ -1,10 +1,20 @@
 use super::{
-    Coach, Duration, FLOW_TASK, Form, Path, Rect, Spec, Task, Terminal, TerminalOptions, Viewport, chrome, json,
+    Coach, Duration, Form, Path, Rect, SEQUENCE_TASK, Spec, Task, Terminal, TerminalOptions, Viewport, chrome, json,
     layout, size, store, wipe,
 };
+use crate::screens::start_screen::Outcome;
 
-/// The real new-thread form in the frame, the prompt ready: a flow picked, started → the new
-/// thread (with its flow; 0 flow picked: the default pipeline). None: the terminal failed.
+/// A terminal that draws into VIEW only.
+fn fixed(view: Rect) -> Option<Terminal<ratatui::backend::CrosstermBackend<crate::ui::frames::Frames>>> {
+    let options = TerminalOptions {
+        viewport: Viewport::Fixed(view),
+    };
+
+    Terminal::with_options(crate::ui::frames::backend(), options).ok()
+}
+
+/// The real new-thread form in the frame, the prompt ready: a sequence picked, started → the new
+/// thread (with its sequence; 0 sequence picked: the default pipeline). None: the terminal failed.
 pub(super) fn new_thread(
     top: &mut Terminal<ratatui::backend::CrosstermBackend<crate::ui::frames::Frames>>,
     coach: &mut Coach,
@@ -13,17 +23,6 @@ pub(super) fn new_thread(
     root: &Path,
 ) -> Option<Form> {
     let mut app = tutorial_form(spec, repo, root);
-
-    let fixed = |view: Rect| {
-        Terminal::with_options(
-            crate::ui::frames::backend(),
-            TerminalOptions {
-                viewport: Viewport::Fixed(view),
-            },
-        )
-        .ok()
-    };
-
     let mut wh = size();
     let (mut view, mut side) = layout(wh.0, wh.1);
     let mut term = fixed(view)?;
@@ -45,17 +44,18 @@ pub(super) fn new_thread(
             crate::ui::theme::backdrop(frame.buffer_mut());
         });
 
-        let (_, flow) = app.flow_peek();
-
-        if flow.is_some() && coach.tick(Task::Flow) {
+        if app.sequence_peek().1.is_some() && coach.tick(Task::Sequence) {
             let _ = top.draw(|frame| chrome(frame, coach, spec.dry, view, side));
         }
 
         if let Some(outcome) = app.outcome.take() {
             return Some(match outcome {
-                crate::screens::start_screen::Outcome::New {
-                    message, agents, flows, ..
-                } => start_thread(coach, repo, &message, agents, flows, &spec.crew[0].name)
+                Outcome::New {
+                    message,
+                    agents,
+                    sequences,
+                    ..
+                } => start_thread(coach, repo, &message, agents, sequences, &spec.crew[0].name)
                     .map_or(Form::Back, Form::Started),
                 _ => Form::Back,
             });
@@ -115,14 +115,14 @@ fn form_event(
     None
 }
 
-/// The new thread of the form: in the sandbox repo, each agent's flow (0 picked: the default pipeline for the
+/// The new thread of the form: in the sandbox repo, each agent's sequence (0 picked: the default pipeline for the
 /// lead), the message to its agents. Its id.
 pub(super) fn start_thread(
     coach: &mut Coach,
     repo: &Path,
     message: &str,
     agents: Vec<String>,
-    flows: Vec<(String, String, usize)>,
+    sequences: Vec<(String, String, usize)>,
     lead: &str,
 ) -> Option<String> {
     let agents = if agents.is_empty() {
@@ -134,21 +134,21 @@ pub(super) fn start_thread(
     let title: String = message.lines().next().unwrap_or("flows").chars().take(60).collect();
     let mut thread = store::Thread::new(&title, message, repo, agents.clone());
 
-    let flows = if flows.is_empty() {
+    let sequences = if sequences.is_empty() {
         thread
             .lead()
             .map_or_default(|lead| vec![(lead.to_string(), "default".to_string(), 0)])
     } else {
-        flows
+        sequences
     };
 
-    let lib = crate::engine::flows::Library::load(Some(repo));
+    let lib = crate::engine::sequences::Library::load(Some(repo));
 
-    for (agent, slug, at) in flows {
-        if let Some(fl) = lib.flow(&slug) {
-            thread.set_flow(
+    for (agent, slug, at) in sequences {
+        if let Some(fl) = lib.sequence(&slug) {
+            thread.set_sequence(
                 &agent,
-                Some(crate::engine::flows::run::FlowState::new(
+                Some(crate::engine::sequences::run::SequenceState::new(
                     fl,
                     &lib,
                     at,
@@ -183,7 +183,7 @@ fn tutorial_form(spec: &Spec, repo: &Path, root: &Path) -> crate::screens::start
     let mut app = crate::screens::start_screen::App::new(cfg, "");
 
     app.go_home(&crate::screens::quick_menu::Home::New);
-    app.set_prompt(FLOW_TASK);
+    app.set_prompt(SEQUENCE_TASK);
 
     app
 }

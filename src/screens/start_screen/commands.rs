@@ -19,12 +19,12 @@ impl App {
             (Screen::Pick, Tab::Code) => commands_code(self.editor_keys()),
             (Screen::Pick, Tab::Agents | Tab::New) => commands_agents(),
             (Screen::Pick, Tab::Merge) => commands_merge(),
-            (Screen::Pick, Tab::Flows) => commands_flows(),
+            (Screen::Pick, Tab::Sequences) => commands_sequences(),
             (Screen::Pick, Tab::Settings) => commands_settings(),
         }
     }
 
-    /// Ctrl+.: the commands of this screen; the agents field: the card's flow first.
+    /// Ctrl+.: the commands of this screen; the agents field: the card's sequence first.
     pub(super) fn open_ctx(&mut self) {
         use crate::ui::context_menu::Item;
 
@@ -44,7 +44,7 @@ impl App {
             Tab::Notes => "notes",
             Tab::Merge => "merge",
             Tab::Agents => "agents",
-            Tab::Flows => "flows",
+            Tab::Sequences => "sequences",
             Tab::Settings => "settings",
         };
 
@@ -54,9 +54,9 @@ impl App {
             && self.agent_list.agents.get(self.compose.pick_cursor).is_some()
         {
             items.push(Item::new(
-                "flow of this agent (a flow picks the agent)",
+                "sequence of this agent (a sequence picks the agent)",
                 "f",
-                StartCtx::Flow,
+                StartCtx::Sequence,
             ));
         }
 
@@ -93,7 +93,7 @@ impl App {
                 self.overlays.ctx = None;
 
                 match action {
-                    StartCtx::Flow => self.open_flow_menu(),
+                    StartCtx::Sequence => self.open_sequence_menu(),
                     StartCtx::Run(act) => self.run(act),
                     StartCtx::Request(act) => self.run_request(act),
                 }
@@ -169,7 +169,7 @@ fn commands_compose() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
         ],
         vec![
             ("↑↓", "field (↑ on the prompt's 1st row leaves it)"),
-            ("ctrl+.", "actions of the field: agents card → its flow"),
+            ("ctrl+.", "actions of the field: agents card → its sequence"),
             ("F1-F4 · alt+1-4", "main tabs"),
             ("enter", "title: next field · notes: pick · prompt: new line"),
             ("x on notes", "drop notes + Claude Code context"),
@@ -336,21 +336,21 @@ fn commands_merge() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
     )
 }
 
-fn commands_flows() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
+fn commands_sequences() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
     (
         vec![
-            Cmd::new("r", "read the flow and step files again", Act::Reload),
+            Cmd::new("r", "read the sequence and step files again", Act::Reload),
             Cmd::new("menu", "quit codehead", Act::Quit),
         ],
         vec![
-            ("←→", "flows / steps"),
-            ("enter", "flow: its rail · step: edit"),
+            ("←→", "sequences / steps"),
+            ("enter", "sequence: its rail · step: edit"),
             ("n D R", "new · duplicate · rename"),
             (
                 "d d · ctrl+d ctrl+d · r",
                 "delete · reset an edited built-in · read again",
             ),
-            ("m", "flow: user ↔ repo (.codehead/flows)"),
+            ("m", "sequence: user ↔ repo (.codehead/sequences)"),
             ("rail: a enter J K", "add · edit · move a step"),
             ("rail: g o L + -", "gate · gate outcome · loop · loop max"),
             ("rail: s", "save a one-off as a shared step"),

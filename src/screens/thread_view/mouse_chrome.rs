@@ -23,19 +23,23 @@ impl View {
             return true;
         }
 
-        // the flow line of an agent card: its flow box opens (open: closes)
-        let flow_at = self
+        // the sequence line of an agent card: its sequence box opens (open: closes)
+        let sequence_at = self
             .agents
-            .flow_slots
+            .sequence_slots
             .borrow()
             .iter()
             .find(|(_, rect)| rect.contains(at))
             .map(|(agent, _)| agent.clone());
 
-        if click && let Some(agent) = flow_at {
-            match self.flowbars.iter_mut().find(|bar| bar.agent == agent && bar.is_open()) {
+        if click && let Some(agent) = sequence_at {
+            match self
+                .sequence_bars
+                .iter_mut()
+                .find(|bar| bar.agent == agent && bar.is_open())
+            {
                 Some(bar) => bar.close(),
-                None => self.open_flow(&agent, false),
+                None => self.open_sequence(&agent, false),
             }
 
             self.stream.dirty = true;

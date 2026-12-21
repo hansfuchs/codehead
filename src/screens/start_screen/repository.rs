@@ -136,8 +136,8 @@ impl App {
             path: root,
             url: entry.clone,
         });
-        self.flow_selection.flow_default = None;
-        self.load_task_flows();
+        self.sequence_selection.sequence_default = None;
+        self.load_task_sequences();
     }
 
     /// The setting `repo` (DIR): the where row starts on DIR's repo, as if picked. DIR in the

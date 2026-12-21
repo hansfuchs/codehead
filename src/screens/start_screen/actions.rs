@@ -406,7 +406,7 @@ fn reload_screen(app: &mut App) {
             reload_settings(app);
             return;
         }
-        Tab::Flows => app.flows_tab.enter(),
+        Tab::Sequences => app.sequences_tab.enter(),
     }
 
     app.toast("reloaded", false);

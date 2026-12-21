@@ -10,7 +10,7 @@ const HANDLERS: [KeyHandler; 20] = [
     View::key_focus,
     View::key_sections,
     View::key_search,
-    View::key_flow,
+    View::key_sequence,
     View::key_subthreads,
     View::key_activity,
     View::key_files_typing,

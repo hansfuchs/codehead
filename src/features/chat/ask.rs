@@ -152,8 +152,8 @@ impl Picker {
 fn push_choice_hints(ask: &Ask, hints: &mut Vec<&str>) {
     hints.push("enter / 1-9: pick");
 
-    // a flow's wait: the prompt's text goes along
-    if ask.tool == crate::engine::flows::run::WAIT_TOOL {
+    // a sequence's wait: the prompt's text goes along
+    if ask.tool == crate::engine::sequences::run::WAIT_TOOL {
         hints.push("text in the prompt: your note");
     }
 }
@@ -422,7 +422,7 @@ fn picker_hint(picker: &Picker, ask: &Ask) -> String {
         return "answer sent…".into();
     }
 
-    if !picker.focus && ask.tool == crate::engine::flows::run::WAIT_TOOL {
+    if !picker.focus && ask.tool == crate::engine::sequences::run::WAIT_TOOL {
         return "shift+tab: answer · ctrl+enter: your message (the wait stays)".into();
     }
 

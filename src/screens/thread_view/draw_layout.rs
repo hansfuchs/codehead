@@ -110,7 +110,7 @@ fn editor_alone(view: &View, area: Rect) -> (PromptLayout, ActivityLayout) {
     };
 
     let activity = ActivityLayout {
-        flow_rows: vec![0; view.flowbars.len()],
+        sequence_rows: vec![0; view.sequence_bars.len()],
         stream,
         ..ActivityLayout::default()
     };
@@ -172,8 +172,8 @@ fn checks_rect(bubble: Rect, side: u16) -> Rect {
 
 #[derive(Default)]
 pub(super) struct ActivityLayout {
-    pub(super) flow_rows: Vec<u16>,
-    pub(super) flow: Rect,
+    pub(super) sequence_rows: Vec<u16>,
+    pub(super) sequence: Rect,
     pub(super) ship: Rect,
     pub(super) monitors: Rect,
     pub(super) subagents: Rect,
@@ -186,20 +186,20 @@ pub(super) struct ActivityLayout {
 impl ActivityLayout {
     pub(super) fn new(view: &mut View, prompt: &PromptLayout) -> Self {
         let area = prompt.area;
-        let flow_rows: Vec<u16> = view
-            .flowbars
+        let sequence_rows: Vec<u16> = view
+            .sequence_bars
             .iter()
-            .map(|flow| flow.rows(area.width, area.height / 2))
+            .map(|sequence| sequence.rows(area.width, area.height / 2))
             .collect();
-        let flow_height = flow_rows.iter().sum::<u16>().min(area.height / 2);
-        let flow = Rect {
-            y: prompt.title.y.saturating_sub(flow_height),
-            height: flow_height,
+        let sequence_height = sequence_rows.iter().sum::<u16>().min(area.height / 2);
+        let sequence = Rect {
+            y: prompt.title.y.saturating_sub(sequence_height),
+            height: sequence_height,
             ..area
         };
         let ship_height = view.ship_row.rows(area.width, area.height / 3);
         let ship = Rect {
-            y: flow.y.saturating_sub(ship_height),
+            y: sequence.y.saturating_sub(ship_height),
             height: ship_height,
             ..area
         };
@@ -236,8 +236,8 @@ impl ActivityLayout {
         };
 
         Self {
-            flow_rows,
-            flow,
+            sequence_rows,
+            sequence,
             ship,
             monitors,
             subagents,

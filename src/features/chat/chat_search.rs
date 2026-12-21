@@ -1,6 +1,6 @@
 //! ctrl+f in the chat: a search bar right below the chat. Each query word must match a message (the
 //! rule of `search.rs`): a substring, else fuzzy inside 1 word. Searched: the
-//! owner's and the agents' messages, notes, flow lines, shell commands + output, answered asks, the tool calls
+//! owner's and the agents' messages, notes, sequence lines, shell commands + output, answered asks, the tool calls
 //! of a run (their 1-line summary), subagent reports. The matches go in stream order; the bar
 //! starts on the newest one. enter / ↑: the next older match, shift+enter: the next newer one
 //! (both wrap). Below the query, with 2 or more agents: the agents as tabs (the sidebar's status row). ↓: to that row, ←→: pick 1 (only its
@@ -127,7 +127,7 @@ impl ChatSearch {
 
     /// The matches again when the query or the items changed. A new query: the newest match.
     /// New items only: the shown match stays. Some(item): the match to show. The last items can
-    /// grow in place (a run's calls, a flow section's lines): their texts again each time.
+    /// grow in place (a run's calls, a sequence section's lines): their texts again each time.
     pub(crate) fn refresh(&mut self, thread: &chat::Thread) -> Option<usize> {
         refresh_chat_search(self, thread)
     }

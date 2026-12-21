@@ -28,7 +28,7 @@ impl View {
         self.draw_threads_overlay(frame);
 
         if self.menu.is_some() {
-            // live: an agent came or left, a flow moved on
+            // live: an agent came or left, a sequence moved on
             refresh_menu_items(self);
         }
 

@@ -46,7 +46,7 @@ An agent file's `space` key, the **space** row of the agent form:
 | `"work"` | `work only` | on threads of `work` only, on a subscription of `work` |
 | unset | `any space` | on any thread, on the subscription of the thread's space |
 
-An agent of 1 space never joins, replaces (`⇄`), takes a flow step or gets a `send` on a thread
+An agent of 1 space never joins, replaces (`⇄`), takes a sequence step or gets a `send` on a thread
 of another space: `@ada works in space work only: 0 agent of another space on this thread`.
 An agent from before spaces with `account = "work"` and 0 `space` works in the space that holds
 `<harness>@work`.
@@ -106,7 +106,7 @@ The host enforces each of these; the TUI shows them as `hidden`.
 - **Scratchpads.** Claude Code's scratchpads (`/tmp/claude-<uid>/<folder>`) of other spaces'
   folders are hidden.
 - **Threads and agents.** codehead's tools for agents (`agents`, `send`, `thread_read`,
-  `thread_create`, `repo_map`, `workers`, `stash`, `review`, `flow`), the `@` mention picker,
+  `thread_create`, `repo_map`, `workers`, `stash`, `review`, `sequence`), the `@` mention picker,
   handoffs and linked repos reach the same space only. A thread of 0 space reaches all.
 - **Secrets.** As in every sandbox: `~/.ssh`, `~/.aws`, `~/.config/gh` and the other key
   folders stay hidden.

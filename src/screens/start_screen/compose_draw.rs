@@ -110,18 +110,23 @@ impl App {
         crate::ui::cards::draw(frame, area, agent, &self.task_card_text(agent), look);
     }
 
-    /// New-thread card rows: name, harness · model, effort, the agent's flow.
+    /// New-thread card rows: name, harness · model, effort, the agent's sequence.
     pub(super) fn task_card_text(&self, agent: &Agent) -> [String; 4] {
         let [name, tech, effort] = self.card_text(agent);
-        let (slug, start) = self.flow_of(&agent.name);
+        let (slug, start) = self.sequence_of(&agent.name);
 
-        let flow = match self.flow_selection.flow_lib.flow(&slug).filter(|_| !slug.is_empty()) {
-            Some(flow) if start > 0 => format!("◆ {} › {}", flow.name, start + 1),
-            Some(flow) => format!("◆ {}", flow.name),
-            None => "0 flow".into(),
+        let sequence = match self
+            .sequence_selection
+            .sequence_lib
+            .sequence(&slug)
+            .filter(|_| !slug.is_empty())
+        {
+            Some(sequence) if start > 0 => format!("◆ {} › {}", sequence.name, start + 1),
+            Some(sequence) => format!("◆ {}", sequence.name),
+            None => "no sequence".into(),
         };
 
-        [name, tech, effort, flow]
+        [name, tech, effort, sequence]
     }
 }
 

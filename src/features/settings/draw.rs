@@ -38,7 +38,7 @@ impl Settings {
 
     /// The picked section draws a search box of its own in the place of the settings' one.
     fn own_search(&self) -> bool {
-        self.search.is_none() && matches!(self.sub, Sub::Mcp | Sub::Flows | Sub::Agents)
+        self.search.is_none() && matches!(self.sub, Sub::Mcp | Sub::Sequences | Sub::Agents)
     }
 
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, active: bool) {
@@ -80,7 +80,7 @@ impl Settings {
             Sub::Mcp => self.mcp.draw(frame, body, inner),
             Sub::Shortcuts => self.shortcuts.draw(frame, body, inner),
             Sub::Trackers => self.trackers.draw(frame, body, inner),
-            Sub::Flows | Sub::Agents => {}
+            Sub::Sequences | Sub::Agents => {}
         }
     }
 

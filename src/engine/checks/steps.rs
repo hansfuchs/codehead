@@ -1,4 +1,4 @@
-//! A flow step's `check`: what codehead runs after the agent reports the step done. Its exit
+//! A sequence step's `check`: what codehead runs after the agent reports the step done. Its exit
 //! code decides done; its failures go back to the agent.
 
 use std::path::Path;

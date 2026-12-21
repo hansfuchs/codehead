@@ -24,9 +24,9 @@ pub(crate) struct Due {
     pub config: Option<Result<Config, String>>,
     /// The benches the change makes due, by name.
     pub names: Vec<String>,
-    /// The classifier group or the flow that marks the change perf-relevant ("": none).
+    /// The classifier group or the sequence that marks the change perf-relevant ("": none).
     pub perf: String,
-    /// The changed files of the perf-relevant groups (all changed files for the flow).
+    /// The changed files of the perf-relevant groups (all changed files for the sequence).
     pub perf_files: Vec<String>,
 }
 
@@ -35,33 +35,33 @@ pub(crate) fn due(id: &str, dir: &Path) -> Due {
     let base = checks::base_commit(dir).unwrap_or_else(|| "HEAD".into());
     let changed = checks::changed_files(dir, &base);
     let groups = crate::domain::changes::rank::cached(id).map_or_default(|rank| rank.groups);
-    let perf_flow = crate::engine::store::load(id).is_some_and(|thread| performance_flow(&thread));
+    let perf_sequence = crate::engine::store::load(id).is_some_and(|thread| performance_sequence(&thread));
 
-    due_of(config::load(dir), &changed, &groups, perf_flow)
+    due_of(config::load(dir), &changed, &groups, perf_sequence)
 }
 
-fn performance_flow(thread: &crate::engine::store::Thread) -> bool {
+fn performance_sequence(thread: &crate::engine::store::Thread) -> bool {
     thread
-        .flows
+        .sequences
         .values()
-        .chain(thread.flow.iter())
-        .any(|state| state.flow == "performance")
+        .chain(thread.sequence.iter())
+        .any(|state| state.sequence == "performance")
 }
 
-/// The pure part of `due`: CONFIG, the CHANGED files, the classifier's GROUPS, the flow.
+/// The pure part of `due`: CONFIG, the CHANGED files, the classifier's GROUPS, the sequence.
 pub(crate) fn due_of(
     config: Option<Result<Config, String>>,
     changed: &[String],
     groups: &[crate::domain::changes::rank::Group],
-    perf_flow: bool,
+    perf_sequence: bool,
 ) -> Due {
     let perf_groups: Vec<_> = groups
         .iter()
         .filter(|group| group.perf && group.files.iter().any(|file| changed.contains(&file.path)))
         .collect();
 
-    let (perf, perf_files) = if perf_flow {
-        ("the performance flow".to_string(), changed.to_vec())
+    let (perf, perf_files) = if perf_sequence {
+        ("the performance sequence".to_string(), changed.to_vec())
     } else {
         let titles: Vec<&str> = perf_groups.iter().map(|group| group.title.as_str()).collect();
         let files = perf_groups
@@ -77,7 +77,7 @@ pub(crate) fn due_of(
         Some(Ok(confirmed)) => confirmed
             .bench
             .iter()
-            .filter(|(_, bench)| relevant(bench, changed, &perf_files, perf_flow))
+            .filter(|(_, bench)| relevant(bench, changed, &perf_files, perf_sequence))
             .map(|(name, _)| name.clone())
             .collect(),
         _ => Vec::new(),
@@ -91,9 +91,9 @@ pub(crate) fn due_of(
     }
 }
 
-/// BENCH is due: a changed file matches its paths; 0 paths and a perf-relevant change; the flow.
-fn relevant(bench: &Bench, changed: &[String], perf_files: &[String], perf_flow: bool) -> bool {
-    if perf_flow {
+/// BENCH is due: a changed file matches its paths; 0 paths and a perf-relevant change; the sequence.
+fn relevant(bench: &Bench, changed: &[String], perf_files: &[String], perf_sequence: bool) -> bool {
+    if perf_sequence {
         return true;
     }
 

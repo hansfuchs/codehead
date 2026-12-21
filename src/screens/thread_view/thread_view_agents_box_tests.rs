@@ -16,7 +16,7 @@ fn view(id: &str) -> View {
         .collect();
     view.sync_order();
     view.agents.spawns.clear();
-    view.sync_flowbars();
+    view.sync_sequencebars();
 
     view
 }
@@ -32,20 +32,24 @@ fn to_agents(view: &mut View) {
 }
 
 fn screen(view: &mut View) -> String {
-    let mut term = Terminal::new(TestBackend::new(140, 40)).unwrap();
+    screen_at(view, 140)
+}
+
+fn screen_at(view: &mut View, width: u16) -> String {
+    let mut term = Terminal::new(TestBackend::new(width, 40)).unwrap();
 
     term.draw(|frame| view.draw(frame)).unwrap();
     let buf = term.backend().buffer().clone();
 
     (0..40)
-        .map(|y| (0..140).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
+        .map(|y| (0..width).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
         .collect::<Vec<_>>()
         .join("\n")
 }
 
 #[test]
 fn tab_highlights_an_agent_and_its_menu_opens_above_it() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("agentsbox-0000");
 
@@ -64,10 +68,10 @@ fn tab_highlights_an_agent_and_its_menu_opens_above_it() {
 
     assert!(
         text.contains("@ada")
-            && text.contains("flow")
+            && text.contains("sequence")
             && text.contains("remove")
             && text.contains("replace with")
-            && text.contains("0 flow: pick one"),
+            && text.contains("no sequence: pick one"),
         "{text}"
     );
 
@@ -92,8 +96,8 @@ fn tab_highlights_an_agent_and_its_menu_opens_above_it() {
 }
 
 #[test]
-fn flow_opens_that_agents_flow_picker_and_sets_it_for_that_agent() {
-    crate::engine::flows::fixtures::install();
+fn sequence_opens_that_agents_sequence_picker_and_sets_it_for_that_agent() {
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("agentsbox-0001");
 
@@ -101,13 +105,13 @@ fn flow_opens_that_agents_flow_picker_and_sets_it_for_that_agent() {
     key(&mut view, KeyCode::Right, KeyModifiers::NONE);
     key(&mut view, KeyCode::Enter, KeyModifiers::NONE);
 
-    assert!(view.agents.agents_focus.is_none(), "the flow box has the keys");
+    assert!(view.agents.agents_focus.is_none(), "the sequence box has the keys");
 
     let text = screen(&mut view);
 
-    assert!(text.contains("pick a flow for @zed"), "{text}");
+    assert!(text.contains("pick a sequence for @zed"), "{text}");
 
-    // a flow, then its start step: flow_set for zed
+    // a sequence, then its start step: sequence_set for zed
     for character in "bug fix".chars() {
         key(&mut view, KeyCode::Char(character), KeyModifiers::NONE);
     }
@@ -130,7 +134,7 @@ fn flow_opens_that_agents_flow_picker_and_sets_it_for_that_agent() {
 
 #[test]
 fn remove_asks_a_2nd_enter_and_replace_picks_an_agent_off_the_thread() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("agentsbox-0002");
 
@@ -180,7 +184,7 @@ fn remove_asks_a_2nd_enter_and_replace_picks_an_agent_off_the_thread() {
 
 #[test]
 fn double_d_removes_the_agent_under_the_cursor() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("agentsbox-0006");
 
@@ -201,10 +205,10 @@ fn double_d_removes_the_agent_under_the_cursor() {
     assert!(left);
 }
 
-/// ctrl+p: per agent of the thread 3 rows (flow, remove, replace with), the agents box's actions.
+/// ctrl+p: per agent of the thread 3 rows (sequence, remove, replace with), the agents box's actions.
 #[test]
 fn the_menu_has_the_agents_box_actions_per_agent() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("agentsbox-0004");
 
@@ -219,20 +223,20 @@ fn the_menu_has_the_agents_box_actions_per_agent() {
         .collect();
 
     assert!(
-        text.contains("@zed: flow (0 flow)") && text.contains("@ada: remove"),
+        text.contains("@zed: sequence (no sequence)") && text.contains("@ada: remove"),
         "{text}"
     );
 
-    // zed's flow row: its flow box on the flows
+    // zed's sequence row: its sequence box on the sequences
     view.menu_action(crate::screens::quick_menu::Action::Command(AGENT_ITEMS + 3));
 
     assert!(
         view.menu.is_none()
             && view
-                .flowbars
+                .sequence_bars
                 .iter()
                 .find(|bar| bar.agent == "zed")
-                .is_some_and(crate::features::flows::flow_bar::FlowBar::is_open)
+                .is_some_and(crate::features::sequences::sequence_bar::SequenceBar::is_open)
     );
 
     // zed's remove row: the agents box on zed, remove armed (enter removes)
@@ -268,17 +272,17 @@ fn the_menu_has_the_agents_box_actions_per_agent() {
 /// A message at a gate of a non-lead agent: it goes to that agent, the gate stays.
 #[test]
 fn a_message_at_a_gate_goes_to_the_waiting_agent() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("agentsbox-0005");
 
-    view.flowbars[1].state = Some(crate::engine::flows::run::FlowState {
-        flow: "chore".into(),
+    view.sequence_bars[1].state = Some(crate::engine::sequences::run::SequenceState {
+        sequence: "chore".into(),
         title: "chore".into(),
-        wait: Some(crate::engine::flows::run::Wait::Gate),
+        wait: Some(crate::engine::sequences::run::Wait::Gate),
         ..Default::default()
     });
-    view.sync_flow_ask();
+    view.sync_sequence_ask();
     view.prompt.input.set_text("also cover X");
 
     // ctrl+enter from the prompt: the gate's picker is not asked
@@ -316,7 +320,7 @@ fn a_message_at_a_gate_goes_to_the_waiting_agent() {
 /// ctrl+f, then another view: the view gets the keys, 0 hidden search bar takes them.
 #[test]
 fn a_view_switch_takes_the_keys_from_the_search_bar() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("agentsbox-0006");
 
@@ -334,7 +338,7 @@ fn a_view_switch_takes_the_keys_from_the_search_bar() {
 /// The menu's agent rows keep their agent when the order changes before the pick.
 #[test]
 fn menu_agent_rows_keep_their_agent_after_a_join() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("agentsbox-0007");
 
@@ -354,7 +358,7 @@ fn menu_agent_rows_keep_their_agent_after_a_join() {
 
 #[test]
 fn tab_gives_the_prompt_back_from_another_view() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("agentsbox-0003");
 
@@ -372,16 +376,16 @@ fn tab_gives_the_prompt_back_from_another_view() {
 }
 
 #[test]
-fn a_click_on_the_row_of_a_closed_flow_box_keeps_it_closed() {
-    crate::engine::flows::fixtures::install();
+fn a_click_on_the_row_of_a_closed_sequence_box_keeps_it_closed() {
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("agentsbox-0005");
 
-    view.open_flow("ada", false);
+    view.open_sequence("ada", false);
     let open = screen(&mut view);
     let row = open.lines().position(|line| line.contains("◆ @ada")).unwrap();
 
-    view.flowbars[0].close();
+    view.sequence_bars[0].close();
     screen(&mut view);
     view.mouse(MouseEvent {
         kind: MouseEventKind::Down(MouseButton::Left),
@@ -390,12 +394,15 @@ fn a_click_on_the_row_of_a_closed_flow_box_keeps_it_closed() {
         modifiers: KeyModifiers::NONE,
     });
 
-    assert!(view.flowbars.iter().all(|flow| !flow.is_open()), "0 flow box opens");
+    assert!(
+        view.sequence_bars.iter().all(|sequence| !sequence.is_open()),
+        "no sequence box opens"
+    );
 }
 
 #[test]
 fn ctrl_e_is_the_prompt_line_end_0_tool_runs() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("agentsbox-0007");
 
@@ -405,10 +412,10 @@ fn ctrl_e_is_the_prompt_line_end_0_tool_runs() {
     assert!(!view.stream.all_runs);
 }
 
-/// ctrl+. on an agent: its flow row has the key f, f opens that agent's flow picker.
+/// ctrl+. on an agent: its sequence row has the key f, f opens that agent's sequence picker.
 #[test]
-fn f_in_the_agent_context_menu_opens_that_agents_flow_picker() {
-    crate::engine::flows::fixtures::install();
+fn f_in_the_agent_context_menu_opens_that_agents_sequence_picker() {
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("agentsbox-0009");
 
@@ -418,14 +425,15 @@ fn f_in_the_agent_context_menu_opens_that_agents_flow_picker() {
     let menu = screen(&mut view);
 
     assert!(
-        menu.lines().any(|line| line.contains("flow") && line.contains(" f │")),
+        menu.lines()
+            .any(|line| line.contains("sequence") && line.contains(" f │")),
         "{menu}"
     );
 
     key(&mut view, KeyCode::Char('f'), KeyModifiers::NONE);
     let text = screen(&mut view);
 
-    assert!(text.contains("pick a flow for @zed"), "{text}");
+    assert!(text.contains("pick a sequence for @zed"), "{text}");
 }
 
 /// The host scans $HOME before a spawn: the agent's card says `scanning…`, then `working…`
@@ -478,4 +486,23 @@ fn a_tabs_key_gives_its_view_the_keys_from_every_region() {
 
         assert_eq!(view.region(), Region::View);
     }
+}
+
+/// 80 columns: the longer word `sequence` fits the agent menu and the footer hint, 0 cut.
+#[test]
+fn sequence_rows_fit_80_columns() {
+    crate::engine::sequences::fixtures::install();
+
+    let mut view = view("agentsbox-0080");
+
+    view.prompt.input.set_text("draft");
+    to_agents(&mut view);
+
+    let text = screen_at(&mut view, 80);
+
+    assert!(
+        text.contains("no sequence: pick one") && text.contains("new agent, same sequence") && !text.contains('…'),
+        "{text}"
+    );
+    assert!(text.contains("f: sequence"), "{text}");
 }

@@ -4,7 +4,7 @@
 //!   tinybench `bench`, `hyperfine` lines in a justfile / Makefile, k6 / oha for HTTP. The lead
 //!   confirms them once into `.codehead/bench.toml` (git-tracked): `thread` op `bench`.
 //! - when: a changed file matches a bench's `paths`, the classifier marks a group perf-relevant,
-//!   the thread runs the performance flow, `B` in the changes view; before ship always, for the
+//!   the thread runs the performance sequence, `B` in the changes view; before ship always, for the
 //!   benches the change matches. Automatic runs only when every agent of the thread is idle.
 //! - how: 2 bench worktrees (base, branch snapshot), both built; hyperfine in rounds that swap the
 //!   order (base, branch · branch, base …) so drift hits both; `--export-json`. Lowest priority,

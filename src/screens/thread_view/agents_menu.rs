@@ -51,7 +51,7 @@ impl View {
             KeyCode::Up | KeyCode::Char('k') => focus.cur = focus.cur.saturating_sub(1),
             KeyCode::Down | KeyCode::Char('j') => focus.cur = (focus.cur + 1).min(AGENT_MENU.len() - 1),
             KeyCode::Char('f') => {
-                self.open_flow(&agent, false);
+                self.open_sequence(&agent, false);
                 return;
             }
             // d (row 2) d: remove the agent, as on every list
@@ -62,7 +62,7 @@ impl View {
             }
             KeyCode::Enter => match focus.cur {
                 0 => {
-                    self.open_flow(&agent, false);
+                    self.open_sequence(&agent, false);
                     return;
                 }
                 1 if self.agents.members.len() < 2 => self.toast("the thread's last agent: replace it instead"),
@@ -81,7 +81,7 @@ impl View {
         self.agents.agents_focus = Some(focus);
     }
 
-    /// NEW takes over from OLD: OLD leaves, NEW gets the handoff (and OLD's flow). OLD mid-turn:
+    /// NEW takes over from OLD: OLD leaves, NEW gets the handoff (and OLD's sequence). OLD mid-turn:
     /// after its turn.
     pub(super) fn replace_agent(&mut self, new: String, old: String) {
         let text = format!("@{new}");
@@ -106,9 +106,14 @@ impl View {
             .find(|(name, _)| name == agent)
             .map(|(_, rect)| *rect);
 
-        // the name: the card's 2nd row (a card with a flow line: its 1st)
-        let flow = self.agents.flow_slots.borrow().iter().any(|(name, _)| name == agent);
-        let above = u16::from(!flow);
+        // the name: the card's 2nd row (a card with a sequence line: its 1st)
+        let sequence = self
+            .agents
+            .sequence_slots
+            .borrow()
+            .iter()
+            .any(|(name, _)| name == agent);
+        let above = u16::from(!sequence);
 
         match slot {
             Some(slot) => Rect {
@@ -214,7 +219,7 @@ impl View {
     }
 }
 
-fn agent_flow_label(state: &crate::engine::flows::run::FlowState) -> String {
+fn agent_sequence_label(state: &crate::engine::sequences::run::SequenceState) -> String {
     if state.finished {
         format!("{} · finished", state.title)
     } else {
@@ -251,21 +256,21 @@ fn agents_key_cands(
 }
 
 fn agent_menu_details(view: &View, agent: &str, focus: &super::AgentsFocus) -> [String; 3] {
-    let flow = view
-        .flowbars
+    let sequence = view
+        .sequence_bars
         .iter()
         .find(|bar| bar.agent == agent)
         .and_then(|bar| bar.state.as_ref())
-        .map(agent_flow_label);
+        .map(agent_sequence_label);
 
     [
-        flow.unwrap_or_else(|| "0 flow: pick one".into()),
+        sequence.unwrap_or_else(|| "no sequence: pick one".into()),
         if focus.armed {
             format!("d again: remove @{agent}")
         } else {
             "leaves the thread".into()
         },
-        "a new agent, the flow goes along".into(),
+        "new agent, same sequence".into(),
     ]
 }
 

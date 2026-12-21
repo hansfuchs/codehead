@@ -52,7 +52,7 @@ merges. You like a terminal. If you run 1 agent now and then, its own CLI is eno
 1. You write a **[task](/docs/concepts/tasks/)** and start it. It is a
    **[thread](/docs/concepts/threads/)** now, on its own branch when you want.
 2. 1 or more **[agents](/docs/concepts/agents/)** work on it in a sandbox. They can talk to
-   [each other](/docs/concepts/messaging/) and follow the steps of a [flow](/docs/dx/flows/).
+   [each other](/docs/concepts/messaging/) and follow the steps of a [sequence](/docs/dx/sequences/).
 3. After each turn that changed files, codehead runs your
    **[checks](/docs/dx/review/#the-evidence-ledger)** and keeps the results.
 4. You **[review](/docs/dx/review/)** the diff, the risky files first. Comment on a line, or
@@ -66,7 +66,7 @@ merges. You like a terminal. If you run 1 agent now and then, its own CLI is eno
 | `codehead` | the screens: code, new thread, merge, settings, thread view; the threads on `alt+t` |
 | thread host | `codehead host <id>`: 1 detached process per thread, runs its agents |
 | agent session | 1 per agent: `claude -p` (stream-json), `codex app-server` for Codex, else the harness's ACP mode |
-| codehead MCP server | [10 tools](/docs/concepts/messaging/) for every agent: messages, status, review comments, flow steps, drafts |
+| codehead MCP server | [10 tools](/docs/concepts/messaging/) for every agent: messages, status, review comments, sequence steps, drafts |
 | records | `thread.json` + `events.jsonl` per thread, 1 TOML file per agent |
 
 The host keeps running when you close codehead. Its agents finish their turns, and the next

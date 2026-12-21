@@ -101,6 +101,13 @@ fn every_tool_is_listed_and_ops_dispatch() {
             .unwrap_err()
             .contains("no thread")
     );
+
+    // `flow`: the tool's old name still reaches the host (here: 0 host, so a send error)
+    for tool in ["sequence", "flow"] {
+        let error = call("no-such-thread", "ada", tool, &json!({"op": "step"})).unwrap_err();
+
+        assert!(!error.contains("unknown"), "{tool}: {error}");
+    }
 }
 
 #[test]

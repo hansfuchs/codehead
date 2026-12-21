@@ -1,0 +1,66 @@
+---
+/** Sequences: a thread's steps as nodes in the builder's marks and hues (◆ agent, $ check, ◇ if,
+ * ■ gate, ↑ action), the else arc below, then 2 runs as the run bar draws them: green (0
+ * questions) and red (1 question, with its evidence), then what each kind does. Static: 0 script,
+ * 0 motion. */
+import '../styles/sequences.css';
+
+const nodes = [
+  { mark: '▶', kind: 'start', title: 'the task', detail: 'issue · prompt' },
+  { mark: '◆', kind: 'agent', title: 'implement', detail: '@ada' },
+  { mark: '$', kind: 'check', title: 'run checks', detail: 'red: back' },
+  { mark: '◆', kind: 'agent', title: 'review', detail: '@dna · verdict' },
+  { mark: '◇', kind: 'if', title: 'both ✓?', detail: 'checks, review' },
+  { mark: '■', kind: 'gate', title: 'look first?', detail: 'skips if green' },
+  { mark: '↑', kind: 'action', title: 'draft PR', detail: 'only if green' },
+];
+
+const kinds = [
+  { mark: '◆', kind: 'agent', name: 'Agent', body: 'An agent does the step, or a guest from the roster reviews it.' },
+  { mark: '$', kind: 'check', name: 'Check', body: 'codehead runs your tests and lints itself. Red goes back to the agent, with the output.' },
+  { mark: '◇', kind: 'if', name: 'If / else', body: 'Facts, not vibes: checks passed, verdict pass. Else 1 more round, at most 3.' },
+  { mark: '■', kind: 'gate', name: 'Gate', body: 'The run waits for you, with the evidence under the question. It skips itself when all is green.' },
+  { mark: '↑', kind: 'action', name: 'Action', body: 'Opens the draft PR or the PR. A fixed job, 0 tokens.' },
+];
+---
+
+<div class="sequences">
+  <header class="sec-head">
+    <p class="status"><i aria-hidden="true">●</i> sequences</p>
+    <h2 id="sequences">Every thread runs the same way. <em class="serif">You step in when it’s red.</em></h2>
+    <p class="sub">Put steps together once: agents, checks, an if, a gate, the PR. Each thread follows them. You only see the runs that need you.</p>
+  </header>
+  <figure class="seq-graph">
+    <ol class="seq-nodes" aria-label="The ship sequence, in order">
+      {
+        nodes.map(({ mark, kind, title, detail }) => (
+          <li class={`seq-node seq-${kind}`}>
+            <b aria-hidden="true">{mark}</b>
+            <span class="seq-kind">{kind}</span>
+            <span class="seq-title">{title}</span>
+            <span class="seq-detail">{detail.split(' · ').map((part, i) => (<>{i > 0 && <span class="seq-sep"> · </span>}<span>{part}</span></>))}</span>
+          </li>
+        ))
+      }
+    </ol>
+    <p class="seq-arc"><span>↺ not both ✓: back to implement · max 3 rounds, then your call</span></p>
+    <div class="seq-runs">
+      <p class="seq-label">green: 0 questions</p>
+      <p class="seq-strip seq-done">◆ ship · finished</p>
+      <p class="seq-label">red: 1 question, with the evidence</p>
+      <p class="seq-strip"><span class="seq-wide">ship · @ada  <i class="ok">✓</i> implement ─ <i class="ok">✓</i> run checks ─ <i class="ok">✓</i> review ─ <i class="wait pause" role="img" aria-label="waiting"></i> <b>both ✓?</b> ─ ■ look first? ─ ↑ draft PR</span><span class="seq-narrow"><i class="wait pause" role="img" aria-label="waiting"></i> 4/6 <b>both ✓?</b></span>  <em class="wait">your call: answer below</em></p>
+      <p class="seq-strip seq-evidence"><span><i class="ok">✓</i> run checks · passed   </span><span><i class="fail">✗</i> review · fail   </span><span>src/host.rs:127 run lost when its agent leaves</span></p>
+    </div>
+  </figure>
+  <ul class="seq-kinds">
+    {
+      kinds.map(({ mark, kind, name, body }) => (
+        <li class={`seq-${kind}`}>
+          <b><i aria-hidden="true">{mark}</i> {name}</b>
+          <span>{body}</span>
+        </li>
+      ))
+    }
+  </ul>
+  <p class="hints"><a href="/docs/dx/sequences/">how sequences work →</a></p>
+</div>

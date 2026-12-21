@@ -53,9 +53,9 @@ fn leave_thread(agent: &Agent, out: &mut Vec<Line<'_>>, danger: Style, usage: &U
         )
         .map(|_| ())
     } else {
-        // as the host's leave: its flow goes first (the lead's old flow field too)
+        // as the host's leave: its sequence goes first (the lead's old sequence field too)
         store::update(&usage.thread_id, |thread| {
-            thread.set_flow(&agent.name, None);
+            thread.set_sequence(&agent.name, None);
             thread.agents.retain(|name| *name != agent.name);
         })
         .map(|_| ())

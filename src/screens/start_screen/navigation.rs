@@ -15,25 +15,25 @@ impl App {
         self.switch_tab(match home {
             Home::New => Tab::New,
             Home::Settings => Tab::Settings,
-            Home::Flows(_) => Tab::Flows,
+            Home::Sequences(_) => Tab::Sequences,
         });
 
         if *home != Home::Settings {
             self.tabs_focus = false;
         }
 
-        if let Home::Flows(Some(slug)) = home {
-            self.flows_tab.open(slug);
+        if let Home::Sequences(Some(slug)) = home {
+            self.sequences_tab.open(slug);
         }
     }
 
-    /// What the flows tab asked for.
-    pub(super) fn flows_out(&mut self, output: crate::features::flows::Out) {
+    /// What the sequences tab asked for.
+    pub(super) fn sequences_out(&mut self, output: crate::features::sequences::Out) {
         match output {
-            crate::features::flows::Out::None => {}
-            crate::features::flows::Out::Toast(text) => self.toast(text, false),
+            crate::features::sequences::Out::None => {}
+            crate::features::sequences::Out::Toast(text) => self.toast(text, false),
             // ↑ from the editor's top: the settings' sub-tab bar
-            crate::features::flows::Out::Up => match &mut self.settings {
+            crate::features::sequences::Out::Up => match &mut self.settings {
                 Some(settings) => settings.rail = true,
                 None => self.tabs_focus = true,
             },

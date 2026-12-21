@@ -197,7 +197,7 @@ pub(crate) fn rename(old: &str, new: &str) -> Result<(), String> {
     for thread in super::store::all().into_iter().filter(|thread| {
         thread.agents.iter().any(|agent| agent == old)
             || thread.sessions.contains_key(old)
-            || thread.flows.contains_key(old)
+            || thread.sequences.contains_key(old)
     }) {
         let _ = super::store::update(&thread.id, |stored| stored.rename_agent(old, new));
     }

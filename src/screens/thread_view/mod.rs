@@ -30,7 +30,6 @@ mod draw_prompt;
 use draw_layout::ActivityLayout;
 mod editor;
 mod events;
-mod flow;
 mod focus;
 mod gate;
 mod header;
@@ -43,6 +42,7 @@ mod merge_state;
 mod panes_state;
 mod prompt_state;
 mod selection_state;
+mod sequence;
 mod shell_state;
 mod ship;
 mod stream_state;
@@ -253,7 +253,7 @@ enum Msg {
 }
 
 /// tab: the agents box above the prompt has the keys. AT: the highlighted agent (index in
-/// the box order), CUR: its menu row (flow, remove, replace with), ARMED: remove asks a 2nd enter,
+/// the box order), CUR: its menu row (sequence, remove, replace with), ARMED: remove asks a 2nd enter,
 /// REPLACE: the agents to replace it with (cursor, 1st row in view).
 #[derive(Clone, Debug, Default, PartialEq)]
 struct AgentsFocus {
@@ -304,9 +304,9 @@ fn ctx_of(action: &crate::ui::context_menu::Act) -> Ctx {
 }
 
 /// The rows of the agents box's menu.
-const AGENT_MENU: [&str; 3] = ["flow", "remove", "replace with"];
+const AGENT_MENU: [&str; 3] = ["sequence", "remove", "replace with"];
 
-/// The 1st id of the menu's agent rows: 3 per agent (flow, remove, replace with).
+/// The 1st id of the menu's agent rows: 3 per agent (sequence, remove, replace with).
 const AGENT_ITEMS: usize = 1000;
 
 /// When keys came: double presses (esc esc, ctrl+c ctrl+c), the focus rule of a new ask.
@@ -323,7 +323,7 @@ struct KeyTimes {
 /// The one-time hints of a view.
 #[derive(Default)]
 struct Hints {
-    /// The handoff hint (a flow finished) showed: once per view.
+    /// The handoff hint (a sequence finished) showed: once per view.
     handoff: bool,
     /// An edit tool of an agent wrote a file: the next turn end can nudge to the review.
     edited: bool,
@@ -361,9 +361,9 @@ struct View {
     subagents: crate::features::activity_rows::subagents::Subagents,
     /// The running sub-threads of this thread (`>sub`): their row, their box.
     subthreads: crate::features::activity_rows::subthreads::SubThreads,
-    /// The flow rows + their boxes, 1 per agent of the thread (members' order; `> flow`, the
+    /// The sequence rows + their boxes, 1 per agent of the thread (members' order; `> sequence`, the
     /// agents box, a click).
-    flowbars: Vec<crate::features::flows::flow_bar::FlowBar>,
+    sequence_bars: Vec<crate::features::sequences::sequence_bar::SequenceBar>,
     /// A gate's outcome picked with an empty prompt: the next send answers the gate with it.
     gate_choice: Option<gate::ArmedChoice>,
     /// ctrl+f in the chat: the search bar above the prompt.
@@ -514,8 +514,8 @@ mod checkout_tests;
 mod branch_row_tests;
 
 #[cfg(test)]
-#[path = "thread_view_flow_gate_tests.rs"]
-mod flow_gate_tests;
+#[path = "thread_view_sequence_gate_tests.rs"]
+mod sequence_gate_tests;
 
 #[cfg(test)]
 #[path = "thread_view_cursor_tests.rs"]

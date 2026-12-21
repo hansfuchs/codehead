@@ -14,7 +14,7 @@ tools: a changed tool list would re-write the harness's prompt cache.
 | `thread_create` | `message`, `title?`, `agents?`, `where?` (`worktree`, `current`) | a new thread as a [draft](/docs/concepts/tasks/#drafts): 0 threads start, you start it from the new tab |
 | `thread_read` | `question`, `id?`, `search?` | the side model answers from the logs of the thread's [chain](/docs/concepts/threads/#chains) (`id`: another thread, only when you name it) |
 | `review` | `op` `comment`, `list`, `resolve`, `reply` | review comments on the changes |
-| `flow` | `op` `step`, `suggest` | the agent's [flow](/docs/dx/flows/) |
+| `sequence` (alias `flow`) | `op` `step`, `suggest` | the agent's [sequence](/docs/dx/sequences/) |
 | `stash` | `op` `name`, `restored`; `id` | entries of your stash |
 | `workers` | `briefs` (1 to 6) | read-only research on a cheap model, each answer with its quote |
 | `repo_map` | `budget?` | 1 line per tracked file with its top-level symbols |

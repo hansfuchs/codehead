@@ -129,14 +129,14 @@ pub(crate) struct Thread {
     /// are read only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unsandboxed: Vec<String>,
-    /// The flow of each agent (`flows::run`): agent → its flow. Read it with `flow_map` /
-    /// `flow_of`, write it with `set_flow`.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub flows: BTreeMap<String, super::flows::run::FlowState>,
-    /// The thread's 1 flow of older codehead versions: the lead's. `set_flow` keeps it equal to
-    /// the lead's entry of FLOWS (an older version reads it).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub flow: Option<super::flows::run::FlowState>,
+    /// The sequence of each agent (`sequences::run`): agent → its sequence. Read it with `sequence_map` /
+    /// `sequence_of`, write it with `set_sequence`.
+    #[serde(default, rename = "flows", skip_serializing_if = "BTreeMap::is_empty")]
+    pub sequences: BTreeMap<String, super::sequences::run::SequenceState>,
+    /// The thread's 1 sequence of older codehead versions: the lead's. `set_sequence` keeps it equal to
+    /// the lead's entry of SEQUENCES (an older version reads it).
+    #[serde(default, rename = "flow", skip_serializing_if = "Option::is_none")]
+    pub sequence: Option<super::sequences::run::SequenceState>,
 }
 
 /// A checkout of a thread: its dir (a git toplevel), its branch when added.
@@ -200,28 +200,28 @@ impl Thread {
         self.agents.first().map(String::as_str)
     }
 
-    /// The flow of each agent: FLOWS, + an older version's thread flow as the lead's.
-    pub(crate) fn flow_map(&self) -> BTreeMap<String, super::flows::run::FlowState> {
-        let mut flows = self.flows.clone();
+    /// The sequence of each agent: SEQUENCES, + an older version's thread sequence as the lead's.
+    pub(crate) fn sequence_map(&self) -> BTreeMap<String, super::sequences::run::SequenceState> {
+        let mut sequences = self.sequences.clone();
 
-        if let (Some(flow), Some(lead)) = (&self.flow, self.lead()) {
-            flows.entry(lead.to_string()).or_insert_with(|| flow.clone());
+        if let (Some(sequence), Some(lead)) = (&self.sequence, self.lead()) {
+            sequences.entry(lead.to_string()).or_insert_with(|| sequence.clone());
         }
 
-        flows
+        sequences
     }
 
-    /// The flow of AGENT.
-    pub(crate) fn flow_of(&self, agent: &str) -> Option<super::flows::run::FlowState> {
-        self.flow_map().remove(agent)
+    /// The sequence of AGENT.
+    pub(crate) fn sequence_of(&self, agent: &str) -> Option<super::sequences::run::SequenceState> {
+        self.sequence_map().remove(agent)
     }
 
-    /// Agent OLD is NEW now: its place, its session, its flow (an older thread's 1 flow: moved in
+    /// Agent OLD is NEW now: its place, its session, its sequence (an older thread's 1 sequence: moved in
     /// first).
     pub(crate) fn rename_agent(&mut self, old: &str, new: &str) {
-        let flow = self.flow_of(old);
+        let sequence = self.sequence_of(old);
 
-        self.set_flow(old, None);
+        self.set_sequence(old, None);
 
         for name in self.agents.iter_mut().filter(|agent| *agent == old) {
             *name = new.to_string();
@@ -236,21 +236,21 @@ impl Thread {
             self.set_outside_sandbox(new, true);
         }
 
-        if flow.is_some() {
-            self.set_flow(new, flow);
+        if sequence.is_some() {
+            self.set_sequence(new, sequence);
         }
     }
 
-    /// AGENT's flow is FLOW (None: 0 flow). The old thread flow moves into FLOWS first.
-    pub(crate) fn set_flow(&mut self, agent: &str, flow: Option<super::flows::run::FlowState>) {
-        self.flows = self.flow_map();
+    /// AGENT's sequence is SEQUENCE (None: 0 sequence). The old thread sequence moves into SEQUENCES first.
+    pub(crate) fn set_sequence(&mut self, agent: &str, sequence: Option<super::sequences::run::SequenceState>) {
+        self.sequences = self.sequence_map();
 
-        match flow {
-            Some(flow) => self.flows.insert(agent.to_string(), flow),
-            None => self.flows.remove(agent),
+        match sequence {
+            Some(sequence) => self.sequences.insert(agent.to_string(), sequence),
+            None => self.sequences.remove(agent),
         };
 
-        self.flow = self.lead().and_then(|lead| self.flows.get(lead)).cloned();
+        self.sequence = self.lead().and_then(|lead| self.sequences.get(lead)).cloned();
     }
 
     /// The owner let AGENT out of the sandbox for this thread (`>sandbox`).

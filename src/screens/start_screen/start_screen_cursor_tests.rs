@@ -12,7 +12,7 @@ fn cursor_areas(app: &mut App, width: u16, height: u16) -> Vec<ratatui::layout::
 /// 1 area on the accent bg, the 1 place the keys act.
 #[test]
 fn every_tab_has_max_1_cursor() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     for tab in [Tab::Code, Tab::New, Tab::Merge, Tab::Agents, Tab::Settings] {
         for tabs_focus in [true, false] {

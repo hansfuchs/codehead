@@ -20,7 +20,7 @@ Commits: the owner's \"commit thread\" / \"commit all\" in the changes view (cod
     );
 
     text.push_str(
-        "- A message that starts with `[codehead flow: ...]` is a flow step: do that step only, then `flow` op step.\n\
+        "- A message that starts with `[codehead sequence: ...]` is a sequence step: do that step only, then `sequence` op step.\n\
 - Code blocks: a command to run, a file's content, a snippet, any text the owner may copy: \
 a fenced code block with a language tag (```sh), on its own lines, never inline code. Inline code only \
 for names inside a sentence (a file, a function, a flag, a branch).",

@@ -1,4 +1,4 @@
-//! 1 thread, 2 records: the box's `thread.json` (its host writes sessions, flows, setup state)
+//! 1 thread, 2 records: the box's `thread.json` (its host writes sessions, sequences, setup state)
 //! and the local one (the owner's view: local paths, title, access). Each field has 1 owner.
 
 use serde_json::{Value, json};
@@ -53,7 +53,7 @@ pub(crate) fn apply_owner_fields(thread: &mut Thread, fields: &Value) {
 }
 
 /// The local record after the box's record `from_box` came: the box's host owns the sessions,
-/// agents, flows, setup and kickoff state; LOCAL keeps its paths, its remote, its lineage and
+/// agents, sequences, setup and kickoff state; LOCAL keeps its paths, its remote, its lineage and
 /// the owner's fields. The title: the box's when the owner set 0 title (an agent's `set_title`
 /// runs on the box).
 pub(crate) fn merged(local: &Thread, from_box: &Thread) -> Thread {

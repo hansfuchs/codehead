@@ -88,6 +88,7 @@
 .quit-view,
 .floor-box,
 .graph,
+.seq-graph,
 .install-row {
   color-scheme: dark;
   --paper: #120700;

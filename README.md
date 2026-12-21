@@ -57,7 +57,7 @@ Apache-2.0.
   Protocol) and keeps
   going when the terminal closes.
 - `codehead mcp`: the MCP server every agent gets: `send`, `agents`, `thread`, `review`,
-  `flow`, `stash`, ….
+  `sequence`, `stash`, ….
 - Records: `~/.local/share/codehead/threads/<id>/{thread.json,events.jsonl}`, agents in
   `~/.config/codehead/agents/<name>.toml`.
 

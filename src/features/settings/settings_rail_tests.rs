@@ -26,7 +26,7 @@ fn the_rail_lists_every_section_in_1_level() {
             "harnesses",
             "mcp servers",
             "shortcuts",
-            "flows",
+            "sequences",
             "trackers"
         ]
     );

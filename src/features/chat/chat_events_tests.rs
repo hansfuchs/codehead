@@ -37,10 +37,10 @@ fn a_working_status_adds_0_chat_rows() {
     assert_eq!(thread.items.len(), 2);
 }
 
-/// Flow lines (an agent's, an older log's thread flow): 0 chat items (the agent card shows
+/// Sequence lines (an agent's, an older log's thread sequence): 0 chat items (the agent card shows
 /// the step).
 #[test]
-fn flow_lines_add_0_chat_items() {
+fn sequence_lines_add_0_chat_items() {
     let mut thread = Thread::default();
 
     thread.push(&event_of(
@@ -51,14 +51,14 @@ fn flow_lines_add_0_chat_items() {
     ));
     thread.push(&event_of(
         Some("ada"),
-        Kind::Flow {
+        Kind::Sequence {
             op: "step".into(),
             text: "▶ refactor · step 3/8 plan approval · @ada".into(),
         },
     ));
     thread.push(&event_of(
         None,
-        Kind::Flow {
+        Kind::Sequence {
             op: "wait".into(),
             text: "owner: approve · plan approval".into(),
         },

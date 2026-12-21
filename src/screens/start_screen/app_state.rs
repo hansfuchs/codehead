@@ -1,6 +1,6 @@
 use super::{
-    Agent, AgentSnapshot, Choices, Cmd, Command, Config, Draft, Field, FlowMenu, HashMap, HashSet, Instant, Job,
-    Mention, Modal, Notes, OutStyle, Outcome, Paster, PathBuf, Position, Previews, Reads, Rect, Regions, Row, Screen,
+    Agent, AgentSnapshot, Choices, Cmd, Command, Config, Draft, Field, HashMap, HashSet, Instant, Job, Mention, Modal,
+    Notes, OutStyle, Outcome, Paster, PathBuf, Position, Previews, Reads, Rect, Regions, Row, Screen, SequenceMenu,
     Session, StartCtx, Suspend, Tab, Target, TextArea, Use, Where, WhereMenu, Worktree, background,
 };
 
@@ -8,9 +8,9 @@ pub(crate) struct App {
     pub cfg: Config,
     /// The merge tab: the owner's pull requests, 1 open.
     pub(super) merge_tab: crate::screens::merge::merge_tab::MergeTab,
-    /// The flows tab.
-    pub(super) flows_tab: crate::features::flows::FlowsTab,
-    /// The flows / agents section right of the settings' rail (0: neither open).
+    /// The sequences tab.
+    pub(super) sequences_tab: crate::features::sequences::SequencesTab,
+    /// The sequences / agents section right of the settings' rail (0: neither open).
     pub(super) sub_area: Rect,
     pub(super) merge_area: Rect,
     /// The code tab: the checkout's editor.
@@ -42,7 +42,7 @@ pub(crate) struct App {
     pub(super) agent_list: AgentListState,
     pub(super) thread_list: ThreadListState,
     pub(super) repository: RepositoryState,
-    pub(super) flow_selection: FlowSelectionState,
+    pub(super) sequence_selection: SequenceSelectionState,
     /// The issue row: the tracker's issues, the picked one.
     pub(super) issues: super::issue_menu::IssueState,
     pub(super) task_access: TaskAccessState,
@@ -176,16 +176,16 @@ pub(super) struct RepositoryState {
     pub(super) opt_i: usize,
 }
 
-pub(super) struct FlowSelectionState {
-    /// The flow per agent of the new thread (`f` on its card): agent → (flow slug, start step);
-    /// "" = 0 flow picked. 0 entry: the repo's last flow for the lead, else 0 flow.
-    pub(super) agent_flows: std::collections::BTreeMap<String, (String, usize)>,
-    /// The repo's last flow: the lead's until a pick.
-    pub(super) flow_default: Option<String>,
-    pub(super) flow_menu: Option<FlowMenu>,
-    /// The agent whose flow ←→ switched in the sidebar: its steps show below its card.
-    pub(super) flow_switch: Option<String>,
-    pub(super) flow_lib: crate::engine::flows::Library,
+pub(super) struct SequenceSelectionState {
+    /// The sequence per agent of the new thread (`f` on its card): agent → (sequence slug, start step);
+    /// "" = 0 sequence picked. 0 entry: the repo's last sequence for the lead, else 0 sequence.
+    pub(super) agent_sequences: std::collections::BTreeMap<String, (String, usize)>,
+    /// The repo's last sequence: the lead's until a pick.
+    pub(super) sequence_default: Option<String>,
+    pub(super) sequence_menu: Option<SequenceMenu>,
+    /// The agent whose sequence ←→ switched in the sidebar: its steps show below its card.
+    pub(super) sequence_switch: Option<String>,
+    pub(super) sequence_lib: crate::engine::sequences::Library,
 }
 
 /// The task's sandbox access (the access row): the thread's own, the defaults under it (the

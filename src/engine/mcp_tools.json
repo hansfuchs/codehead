@@ -72,16 +72,20 @@
     }
   },
   {
-    "name": "flow",
-    "description": "op step: the current step of your flow is done (its `Done when` holds); returns the next step or a gate. op suggest: the task changed kind, propose another flow to the owner; go on until the owner switches.",
+    "name": "sequence",
+    "description": "op step: the current step of your sequence is done (its `Done when` holds); returns the next step or a gate. op suggest: the task changed kind, propose another sequence to the owner; go on until the owner switches.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "op": {"type": "string", "enum": ["step", "suggest"]},
         "note": {"type": "string", "description": "op step: 1-line result"},
+        "of": {"type": "string", "description": "op step, a guest step: whose sequence (its owner's name)"},
+        "step": {"type": "string", "description": "op step, a guest step: the step id from its message"},
         "again": {"type": "boolean", "description": "op step, loop step: condition not met, back to the loop's start"},
         "pass_gate": {"type": "boolean", "description": "op step, autopilot only: pass a gate without the owner (why in note)"},
-        "flow": {"type": "string", "description": "op suggest: flow name, e.g. `refactor`"},
+        "verdict": {"type": "string", "enum": ["pass", "fail"], "description": "op step, a verdict step only"},
+        "findings": {"type": "array", "items": {"type": "object", "properties": {"file": {"type": "string"}, "line": {"type": "integer"}, "blocking": {"type": "boolean"}, "text": {"type": "string"}}}, "description": "op step, with verdict: only blocking ones at a file:line count"},
+        "sequence": {"type": "string", "description": "op suggest: sequence name, e.g. `refactor`"},
         "reason": {"type": "string", "description": "op suggest: 1 line"}
       },
       "required": ["op"]

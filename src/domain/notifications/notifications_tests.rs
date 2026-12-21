@@ -128,7 +128,7 @@ fn limit_gate_context_mention() {
         event_of(
             "",
             3,
-            Ev::Flow {
+            Ev::Sequence {
                 op: "wait".into(),
                 text: "⏸ gate plan approval".into(),
             },
@@ -165,7 +165,7 @@ fn verify_limit_gate_context_mention(members: &[String], end: impl Fn(u64) -> Ev
     answered.push(event_of(
         "",
         6,
-        Ev::Flow {
+        Ev::Sequence {
             op: "answer".into(),
             text: String::new(),
         },

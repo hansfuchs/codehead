@@ -87,8 +87,8 @@ pub(crate) struct Start<'a> {
     pub target: &'a Target,
     pub message: &'a str,
     pub agents: &'a [String],
-    /// (agent, flow slug, start step) per agent with a flow.
-    pub flows: &'a [(String, String, usize)],
+    /// (agent, sequence slug, start step) per agent with a sequence.
+    pub sequences: &'a [(String, String, usize)],
     /// The owner wrote the title: the agents' `set_title` leaves it.
     pub title_set: bool,
     /// The owner's sandbox access of the thread (empty: the settings' defaults).
@@ -137,10 +137,10 @@ pub(crate) fn launch(
         thread.branch = Some(threads::current_branch(&plan.dir)).filter(|branch| !branch.is_empty());
     }
 
-    // each agent's flow: its start step (the 1st, else the owner's pick) goes to the agent with
+    // each agent's sequence: its start step (the 1st, else the owner's pick) goes to the agent with
     // the task (the host's `prompt`)
-    if !start.flows.is_empty() {
-        set_flows(start, &mut thread);
+    if !start.sequences.is_empty() {
+        set_sequences(start, &mut thread);
     }
 
     // the tier before the 1st save: the host start then writes the record 0 times more
@@ -175,14 +175,19 @@ pub(crate) fn launch(
     Ok((thread, note))
 }
 
-fn set_flows(start: &Start<'_>, thread: &mut Thread) {
-    let lib = engine::flows::Library::load(Some(&thread.work_dir()));
+fn set_sequences(start: &Start<'_>, thread: &mut Thread) {
+    let lib = engine::sequences::Library::load(Some(&thread.work_dir()));
 
-    for (agent, slug, step) in start.flows {
-        if let Some(flow) = lib.flow(slug) {
-            thread.set_flow(
+    for (agent, slug, step) in start.sequences {
+        if let Some(sequence) = lib.sequence(slug) {
+            thread.set_sequence(
                 agent,
-                Some(engine::flows::run::FlowState::new(flow, &lib, *step, engine::now_ms())),
+                Some(engine::sequences::run::SequenceState::new(
+                    sequence,
+                    &lib,
+                    *step,
+                    engine::now_ms(),
+                )),
             );
         }
     }

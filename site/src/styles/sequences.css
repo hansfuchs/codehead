@@ -1,0 +1,264 @@
+/* ---------- the sequences section (components/Sequences.astro): the nodes on the TUI's dark
+ * screen, the retry arc under them, the kinds below ---------- */
+.seq-graph {
+  margin: 0;
+  padding: clamp(16px, 3vw, 40px);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--mono);
+}
+.seq-nodes {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.seq-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 1.4ch 14px;
+  border: 1px solid var(--line);
+  background: var(--raise);
+  font-size: 13px;
+  line-height: 1.4;
+}
+/* the edge to the next node */
+.seq-node + .seq-node::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -19px;
+  width: 18px;
+  border-top: 1px solid var(--line);
+}
+.seq-node b {
+  color: var(--soft);
+  font-weight: 400;
+  font-size: 16px;
+}
+.seq-kind,
+.seq-detail {
+  color: var(--soft);
+}
+.seq-title {
+  color: var(--ink);
+}
+/* the builder's hues (canvas.rs kind_look): agent and start in text color, 1 hue per other kind */
+.seq-graph,
+.seq-kinds {
+  /* the dark screen's paper and ink: the legend's marks are the graph's marks */
+  --dark-paper: #120700;
+  --dark-ink: #ece0d2;
+  --kind-check: #96be6e;
+  --kind-if: #c48cc8;
+  --kind-gate: #e8cc60;
+  --kind-action: #6eb4a0;
+}
+.seq-agent b,
+.seq-start b {
+  color: var(--ink);
+}
+.seq-check b,
+.seq-check i {
+  color: var(--kind-check);
+}
+.seq-if b,
+.seq-if i {
+  color: var(--kind-if);
+}
+.seq-gate b,
+.seq-gate i {
+  color: var(--kind-gate);
+}
+.seq-action b,
+.seq-action i {
+  color: var(--kind-action);
+}
+/* the else: from the if back to implement, dashed, under the row (.seq-graph: beats .tui p) */
+.seq-graph .seq-arc {
+  margin: 0 calc(100% / 7 * 2.5) 0 calc(100% / 7 * 1.5);
+  padding-top: 14px;
+  border: 1px dashed var(--line);
+  border-top: 0;
+  height: 22px;
+  color: var(--soft);
+  font-size: 12px;
+  text-align: center;
+}
+/* centered on the bracket, also when it is wider */
+.seq-arc span {
+  position: relative;
+  top: 18px;
+  left: 50%;
+  display: inline-block;
+  transform: translateX(-50%);
+  padding: 0 1ch;
+  white-space: nowrap;
+  background: var(--paper);
+}
+/* 2 runs as the run bar draws them */
+.seq-runs {
+  margin-top: 40px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-faint);
+  font-size: 13px;
+}
+.seq-runs p {
+  margin: 0;
+}
+.seq-label {
+  color: var(--soft);
+}
+.seq-label + .seq-strip {
+  margin: 4px 0 14px;
+}
+.seq-strip {
+  overflow-x: auto;
+  white-space: pre;
+  color: var(--soft);
+}
+.seq-strip i,
+.seq-strip em {
+  font-style: normal;
+}
+.seq-strip b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.seq-strip .ok {
+  color: var(--success);
+}
+.seq-strip .fail {
+  color: var(--error);
+}
+.seq-strip .now {
+  color: var(--accent);
+}
+/* the app draws a finished run in the success color */
+.seq-done {
+  color: var(--success);
+}
+.seq-strip .wait {
+  color: var(--attention);
+  font-weight: 600;
+}
+/* fonts draw ⏸ as a color emoji: 2 bars, like the terminal */
+.seq-strip .pause {
+  display: inline-block;
+  width: 0.55em;
+  height: 0.75em;
+  border-inline: 0.18em solid currentColor;
+  vertical-align: -0.05em;
+}
+.seq-narrow {
+  display: none;
+}
+.seq-evidence {
+  margin-top: -10px;
+  padding-left: 2ch;
+}
+.seq-kinds {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-top: 0;
+  list-style: none;
+}
+.seq-kinds li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 20px 3ch 26px;
+  color: var(--soft);
+}
+.seq-kinds li + li {
+  border-left: 1px solid var(--line);
+}
+.seq-kinds b {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 400;
+}
+.seq-kinds i {
+  padding: 0 0.5ch;
+  background: var(--dark-paper);
+  font-family: var(--mono);
+  font-style: normal;
+}
+.seq-kinds .seq-agent i {
+  color: var(--dark-ink);
+}
+
+@media (max-width: 859px) {
+  .seq-nodes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+  .seq-node + .seq-node::before {
+    display: none;
+  }
+  /* the box goes, its sentence stays */
+  .seq-graph .seq-arc {
+    margin: 18px 0 0;
+    padding: 0;
+    height: auto;
+    border: 0;
+    text-align: left;
+  }
+  .seq-arc span {
+    position: static;
+    display: inline;
+    transform: none;
+    padding: 0;
+    white-space: normal;
+  }
+  .seq-kinds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .seq-kinds li + li {
+    border-left: 0;
+  }
+  .seq-kinds li {
+    border-top: 1px solid var(--line);
+  }
+  .seq-kinds li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .seq-evidence {
+    white-space: normal;
+  }
+  .seq-evidence span {
+    display: block;
+  }
+}
+/* the strip's own narrow fit, as in the terminal: the full strip needs ~1180 px */
+@media (max-width: 1179px) {
+  .seq-wide {
+    display: none;
+  }
+  .seq-narrow {
+    display: inline;
+  }
+  .seq-node {
+    padding-inline: 1ch;
+  }
+  .seq-detail {
+    font-size: 12px;
+  }
+}
+/* 7 columns, narrow: a 2-part detail breaks between its parts, without a hanging dot */
+@media (min-width: 860px) and (max-width: 1179px) {
+  .seq-sep {
+    display: none;
+  }
+  .seq-detail > span:not(.seq-sep) {
+    display: block;
+  }
+}

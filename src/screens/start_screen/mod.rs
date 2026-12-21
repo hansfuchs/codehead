@@ -1,4 +1,4 @@
-//! Screens: code (the editor, the start) | new (compose) | merge | settings (agents, flows) | agent form (new / edit); notes = sub-screen of task. Modals: quick (alt+m), y/n confirm, info.
+//! Screens: code (the editor, the start) | new (compose) | merge | settings (agents, sequences) | agent form (new / edit); notes = sub-screen of task. Modals: quick (alt+m), y/n confirm, info.
 
 pub(crate) mod start;
 
@@ -40,7 +40,7 @@ use crate::ui::cards::CARD_H;
 /// Below this width the preview goes under the list (1/3 list, 2/3 preview).
 const THIN: u16 = 110;
 
-/// The main tabs in order (F1-F4, alt+1-4). Agents, flows: sub-tabs of the settings.
+/// The main tabs in order (F1-F4, alt+1-4). Agents, sequences: sub-tabs of the settings.
 const MAIN_TABS: [Tab; 4] = [Tab::Code, Tab::New, Tab::Merge, Tab::Settings];
 
 /// Choices of REPO (CWD: the dir codehead runs in): current branch, new branch, new branch +
@@ -250,19 +250,19 @@ pub(crate) fn draw_status(frame: &mut Frame, text: &str, tick: usize) {
     theme::backdrop(frame.buffer_mut());
 }
 
-/// The flow a new task of repo KEY starts with: the last one picked there.
-fn flow_defaults_path() -> PathBuf {
+/// The sequence a new task of repo KEY starts with: the last one picked there.
+fn sequence_defaults_path() -> PathBuf {
     crate::engine::data_dir().join("flow-defaults.json")
 }
 
-fn flow_default_get(key: &str) -> Option<String> {
-    let value: serde_json::Value = serde_json::from_slice(&std::fs::read(flow_defaults_path()).ok()?).ok()?;
+fn sequence_default_get(key: &str) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_slice(&std::fs::read(sequence_defaults_path()).ok()?).ok()?;
 
     value[key].as_str().map(String::from)
 }
 
-fn flow_default_set(key: &str, slug: &str) {
-    let path = flow_defaults_path();
+fn sequence_default_set(key: &str, slug: &str) {
+    let path = sequence_defaults_path();
     let mut value: serde_json::Value = std::fs::read(&path)
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
@@ -290,7 +290,6 @@ mod compose_files;
 mod compose_input;
 mod drafts_menu;
 mod draw;
-mod flow_switch;
 mod form_draw;
 mod form_models;
 mod initialize;
@@ -306,14 +305,15 @@ mod paste;
 mod refresh;
 mod repository;
 mod selection;
-mod settings_flows;
+mod sequence_switch;
+mod settings_sequences;
 mod state_initialization;
 mod tabs;
 mod task_access;
 mod task_context;
 mod task_drafts;
-mod task_flows;
 mod task_message;
+mod task_sequences;
 mod task_sidebar;
 mod task_sidebar_draw;
 mod task_space;
@@ -344,12 +344,12 @@ mod navigation_keys;
 mod preview_selection_tests;
 
 #[cfg(test)]
-#[path = "start_screen_flow_menu_tests.rs"]
-mod flow_menu_tests;
+#[path = "start_screen_sequence_menu_tests.rs"]
+mod sequence_menu_tests;
 
 #[cfg(test)]
-#[path = "start_screen_flow_switch_tests.rs"]
-mod flow_switch_tests;
+#[path = "start_screen_sequence_switch_tests.rs"]
+mod sequence_switch_tests;
 
 #[cfg(test)]
 #[path = "start_screen_keys_tests.rs"]
@@ -357,7 +357,7 @@ mod key_fix_tests;
 
 mod controls;
 use controls::{
-    Act, Choices, Cmd, ConfirmAction, Field, FlowMenu, Job, Modal, Region, Regions, Screen, StartCtx, Tab, Where,
+    Act, Choices, Cmd, ConfirmAction, Field, Job, Modal, Region, Regions, Screen, SequenceMenu, StartCtx, Tab, Where,
     WhereMenu,
 };
 pub(crate) use controls::{Config, Outcome, Suspend, Target};
@@ -365,7 +365,7 @@ pub(crate) use controls::{Config, Outcome, Suspend, Target};
 mod task_layout;
 mod task_start;
 
-mod flow_preview;
+mod sequence_preview;
 
 mod form_input;
 

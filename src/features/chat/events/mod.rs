@@ -326,8 +326,8 @@ fn record_event(thread: &mut Thread, event: &Event) {
         Kind::Error { .. } => record_error(thread, event, &agent),
         Kind::Guard { .. } => record_guard(thread, event, agent),
         Kind::Shell { .. } => record_shell(thread, event, agent),
-        // flow lines: 0 chat rows (the agent card shows the step, a click on it the flow box)
-        Kind::Flow { .. } => record_flow(thread, event, agent),
+        // sequence lines: 0 chat rows (the agent card shows the step, a click on it the sequence box)
+        Kind::Sequence { .. } => record_sequence(thread, event, agent),
         Kind::Edits { .. } => record_edits(thread, event, agent),
         // a running sub-thread: 0 chat rows (the sub-threads row shows it); its end: a message
         // of its agent
@@ -392,8 +392,8 @@ pub(crate) use stretch::Change;
 
 mod records;
 use records::{
-    record_answer, record_ask, record_compact, record_edits, record_error, record_flow, record_guard, record_join,
-    record_leave, record_moved, record_prompt, record_resume, record_scan, record_session, record_shell, record_status,
-    record_sub_end, record_sub_info, record_sub_resume, record_sub_start, record_sub_thread, record_text,
-    record_thought, record_tool, record_tool_result, record_turn_end, record_turn_start,
+    record_answer, record_ask, record_compact, record_edits, record_error, record_guard, record_join, record_leave,
+    record_moved, record_prompt, record_resume, record_scan, record_sequence, record_session, record_shell,
+    record_status, record_sub_end, record_sub_info, record_sub_resume, record_sub_start, record_sub_thread,
+    record_text, record_thought, record_tool, record_tool_result, record_turn_end, record_turn_start,
 };

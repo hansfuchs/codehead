@@ -71,7 +71,7 @@ fn prompt_command(view: &mut View) -> bool {
         Some(crate::features::prompt_input::command::Action::Branch) => return view.branch(),
         Some(crate::features::prompt_input::command::Action::Handoff) => view.handoff(),
         Some(crate::features::prompt_input::command::Action::Reload) => view.reload_sessions(),
-        Some(crate::features::prompt_input::command::Action::Flow) => prompt_flow(view),
+        Some(crate::features::prompt_input::command::Action::Sequence) => prompt_sequence(view),
         Some(crate::features::prompt_input::command::Action::Tokens) => view.token_report(),
         Some(crate::features::prompt_input::command::Action::Compact) => view.compact_sessions(),
         Some(crate::features::prompt_input::command::Action::Undo) => view.undo_turn(),
@@ -82,10 +82,10 @@ fn prompt_command(view: &mut View) -> bool {
     false
 }
 
-fn prompt_flow(view: &mut View) {
+fn prompt_sequence(view: &mut View) {
     let agent = view.default_to().into_iter().next().unwrap_or_default();
 
-    view.open_flow(&agent, true);
+    view.open_sequence(&agent, true);
 }
 
 fn shell_completion_key(view: &mut View, key: KeyEvent) -> bool {

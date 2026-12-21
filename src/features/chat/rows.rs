@@ -153,7 +153,8 @@ pub(super) fn ask_rows(drawn: &mut Drawn, open_ask: &Ask, width: usize, bar: &[S
             ));
         }
 
-        if let Some(plan) = open_ask.input["plan"].as_str() {
+        // a plan to leave plan mode for, the evidence of a sequence's wait
+        if let Some(plan) = open_ask.input["plan"].as_str().or(open_ask.input["evidence"].as_str()) {
             drawn.rows.extend(markdown::markdown(plan, width, bar));
         }
     }

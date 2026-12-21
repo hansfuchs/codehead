@@ -1,6 +1,6 @@
 use super::app_state::{
-    AgentListState, ComposeState, DraftSelectionState, FlowSelectionState, ModelCatalogState, NoteListState,
-    OverlaysState, PreviewState, RepositoryState, ThreadListState,
+    AgentListState, ComposeState, DraftSelectionState, ModelCatalogState, NoteListState, OverlaysState, PreviewState,
+    RepositoryState, SequenceSelectionState, ThreadListState,
 };
 use super::{
     Agent, Choices, Command, Config, Field, HashMap, HashSet, Mention, Notes, OutStyle, Paster, PathBuf, Previews,
@@ -150,14 +150,14 @@ impl RepositoryState {
     }
 }
 
-impl FlowSelectionState {
+impl SequenceSelectionState {
     pub(super) fn new() -> Self {
-        FlowSelectionState {
-            agent_flows: std::collections::BTreeMap::default(),
-            flow_default: None,
-            flow_menu: None,
-            flow_switch: None,
-            flow_lib: crate::engine::flows::Library::default(),
+        SequenceSelectionState {
+            agent_sequences: std::collections::BTreeMap::default(),
+            sequence_default: None,
+            sequence_menu: None,
+            sequence_switch: None,
+            sequence_lib: crate::engine::sequences::Library::default(),
         }
     }
 }

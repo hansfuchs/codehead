@@ -160,7 +160,7 @@ impl Host {
             .filter(|profile| !profile.archived)
             .ok_or_else(|| format!("no agent {agent}"))?;
 
-        // join, ⇄ replace, a flow step, `send`: each comes here before its 1st turn
+        // join, ⇄ replace, a sequence step, `send`: each comes here before its 1st turn
         if thread.space.is_some() {
             crate::engine::accounts::reach(&profile, thread.space.as_deref(), &crate::domain::spaces::all())?;
         }

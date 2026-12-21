@@ -128,16 +128,16 @@ fn assert_remaining_pair_quests(mut coach: Coach) {
     assert_eq!(coach.current(), Some(Task::Merged));
     assert!(coach.reach(Task::Merged));
 
-    // quest 6: alt+m, the switch; quest 7: the menu, n, a flow, the start, the flow's end
+    // quest 6: alt+m, the switch; quest 7: the menu, n, a sequence, the start, the sequence's end
     assert!(coach.see_view(&peek(Pane::Code, true)));
     assert!(coach.reach(Task::Switch));
     assert!(coach.see_view(&peek(Pane::Code, true)));
     assert!(coach.reach(Task::New));
-    assert!(coach.tick(Task::Flow));
+    assert!(coach.tick(Task::Sequence));
     assert!(coach.reach(Task::Start));
     assert!(coach.see(&[event_of(
         None,
-        Kind::Flow {
+        Kind::Sequence {
             op: "finished".into(),
             text: String::new()
         }
@@ -184,7 +184,7 @@ fn reach_marks_skipped_tasks_and_solo_has_0_watch() {
             && coach.is_done(Task::Merged)
             && coach.is_done(Task::Menu2)
     );
-    assert_eq!(coach.current(), Some(Task::Flow));
+    assert_eq!(coach.current(), Some(Task::Sequence));
     assert!(!coach.reach(Task::New), "again: 0 change");
 }
 
@@ -269,7 +269,7 @@ fn the_longest_page_fits_the_smallest_window() {
 
     assert!(
         text.iter()
-            .any(|line| line.contains("more: codehead.sh/docs/dx/flows/")),
+            .any(|line| line.contains("more: codehead.sh/docs/dx/sequences/")),
         "{}",
         text.join("\n")
     );
@@ -331,14 +331,14 @@ fn mock_pr_shows_the_owners_commits_and_merges() {
 }
 
 #[test]
-fn steps_of_flow_messages() {
+fn steps_of_sequence_messages() {
     assert_eq!(
-        step_of("[the owner] go\n\n[codehead flow: chore · step 2/3: verify]\n\nverify it").as_deref(),
+        step_of("[the owner] go\n\n[codehead sequence: chore · step 2/3: verify]\n\nverify it").as_deref(),
         Some("verify")
     );
     assert_eq!(step_of("[from @NOVA] fixed"), None);
     assert_eq!(
-        step_of("- a message that starts with `[codehead flow: ...]` is a step"),
+        step_of("- a message that starts with `[codehead sequence: ...]` is a step"),
         None,
         "the system prompt"
     );

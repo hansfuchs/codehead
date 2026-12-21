@@ -88,10 +88,10 @@ fn a_harness_setting_opens_the_harnesses() {
 fn a_section_of_the_rail_opens_by_its_name() {
     let (directory, mut settings) = settings("search-section");
 
-    search(&mut settings, "flows");
+    search(&mut settings, "sequences");
     settings.key(press(KeyCode::Enter));
 
-    assert_eq!(settings.sub, Sub::Flows);
+    assert_eq!(settings.sub, Sub::Sequences);
     assert!(settings.search.is_none());
 
     let _ = std::fs::remove_dir_all(directory);

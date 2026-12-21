@@ -195,7 +195,7 @@ fn the_task_screen_offers_issue_a_thread_its_actions() {
     assert_eq!(
         super::menu(Level::Commands, "", &command),
         [
-            MENTION, SKILLS, BRANCH, HANDOFF, SUB, SPLIT, FLOW, RELOAD, COMPACT, TOKENS, UNDO, SANDBOX
+            MENTION, SKILLS, BRANCH, HANDOFF, SUB, SPLIT, SEQUENCE, RELOAD, COMPACT, TOKENS, UNDO, SANDBOX
         ]
     );
 }
@@ -251,11 +251,17 @@ fn branch_only_with_a_thread_and_skills_insert_their_name() {
         ("", Some(Action::Reload))
     );
 
-    input.set_text(">flo");
-    input.move_end();
+    // `>flow`: the old name still finds the sequence command
+    for typed in [">seq", ">flow"] {
+        input.set_text(typed);
+        input.move_end();
 
-    assert!(key(&mut command, &mut input, KeyCode::Enter));
-    assert_eq!((input.text().as_str(), command.action.take()), ("", Some(Action::Flow)));
+        assert!(key(&mut command, &mut input, KeyCode::Enter));
+        assert_eq!(
+            (input.text(), command.action.take()),
+            (String::new(), Some(Action::Sequence))
+        );
+    }
 
     // `>hand` enter: the handoff action
     input.set_text(">hand");

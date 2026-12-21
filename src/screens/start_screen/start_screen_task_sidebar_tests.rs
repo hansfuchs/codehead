@@ -262,14 +262,14 @@ fn left_inside_the_task_text_moves_the_text_cursor() {
 }
 
 #[test]
-fn the_flow_menu_of_a_sidebar_agent_opens_right_of_the_sidebar_at_its_card() {
+fn the_sequence_menu_of_a_sidebar_agent_opens_right_of_the_sidebar_at_its_card() {
     let mut app = wide_app();
 
     app.compose.field = Field::Agents;
     app.compose.pick_cursor = 2;
     let _ = drawn(&mut app, 160, 48);
 
-    app.open_flow_menu();
+    app.open_sequence_menu();
     let _ = drawn(&mut app, 160, 48);
     let (card, _) = *app
         .compose
@@ -280,7 +280,7 @@ fn the_flow_menu_of_a_sidebar_agent_opens_right_of_the_sidebar_at_its_card() {
         .find(|(_, i)| *i == 2)
         .unwrap();
 
-    let menu = app.preview.regions.flow_menu;
+    let menu = app.preview.regions.sequence_menu;
 
     assert_eq!(menu.x, app.compose.sidebar.rect.right(), "{menu:?}");
     assert_eq!(menu.y, card.y, "the menu's top at its card: {menu:?} {card:?}");

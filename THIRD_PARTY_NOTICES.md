@@ -3,8 +3,8 @@
 ## ponytail
 
 The code rules of the agents' system prompt (`src/engine/harness/lean_code.md`), the audit step
-(`src/engine/flows/builtin/steps/audit.md`) and parts of the review steps
-(`src/engine/flows/builtin/steps/review-diff.md`, `peer-review.md`) are adapted from
+(`src/engine/sequences/builtin/steps/audit.md`) and parts of the review steps
+(`src/engine/sequences/builtin/steps/review-diff.md`, `peer-review.md`) are adapted from
 ponytail, <https://github.com/DietrichGebert/ponytail>, commit
 `ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10`.
 

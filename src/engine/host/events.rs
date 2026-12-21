@@ -325,7 +325,7 @@ fn record_harness_event(agent: &String, mut kind: Kind, host: &mut Host) {
     sandbox_hint(agent, blocked, host);
 
     if boundary {
-        host.flow_boundary(agent);
+        host.sequence_boundary(agent);
     }
 
     for (master, event) in subs {

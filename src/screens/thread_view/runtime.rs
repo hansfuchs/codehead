@@ -78,7 +78,7 @@ pub(super) struct Runtime {
     pub(super) drawn: Instant,
     pub(super) dirty: bool,
     pub(super) wake: bool,
-    pub(super) flows_due: bool,
+    pub(super) sequences_due: bool,
     pub(super) notes_version: u64,
     _subscription: subscription::Unsub,
 }
@@ -137,7 +137,7 @@ impl Runtime {
             drawn: Instant::now().checked_sub(Duration::from_secs(1)).unwrap(),
             dirty: true,
             wake: true,
-            flows_due: true,
+            sequences_due: true,
             notes_version: crate::domain::notifications::version() + crate::infra::bus::version(),
             _subscription: subscription,
         })

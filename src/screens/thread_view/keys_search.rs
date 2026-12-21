@@ -48,9 +48,9 @@ impl View {
 }
 
 fn open_chat_search(view: &mut View) {
-    view.flowbars
+    view.sequence_bars
         .iter_mut()
-        .for_each(crate::features::flows::flow_bar::FlowBar::close);
+        .for_each(crate::features::sequences::sequence_bar::SequenceBar::close);
     view.find.open();
     view.find_to = view.find.current();
     view.stream.dirty = true;

@@ -68,7 +68,7 @@ impl App {
         self.code_form.back = false;
         self.compose.field = Field::Prompt;
         self.close_agents_list();
-        self.load_task_flows();
+        self.load_task_sequences();
     }
 
     pub(super) fn close_code_form(&mut self) {

@@ -46,7 +46,7 @@ impl View {
             monitors: crate::features::activity_rows::monitors::Monitors::new(id),
             subagents: crate::features::activity_rows::subagents::Subagents::default(),
             subthreads: crate::features::activity_rows::subthreads::SubThreads::default(),
-            flowbars: Vec::new(),
+            sequence_bars: Vec::new(),
             gate_choice: None,
             find: crate::features::chat::chat_search::ChatSearch::default(),
             find_to: None,

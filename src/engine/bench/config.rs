@@ -18,7 +18,7 @@ pub(crate) struct Bench {
     #[serde(default)]
     pub build: String,
     /// A changed file that matches one of these makes the bench due (empty: only the classifier,
-    /// the performance flow, `B` and ship make it due).
+    /// the performance sequence, `B` and ship make it due).
     #[serde(default)]
     pub paths: Vec<String>,
     #[serde(default)]

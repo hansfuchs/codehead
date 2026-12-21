@@ -1,7 +1,7 @@
 //! Agent Client Protocol client: codehead drives any ACP agent (`OpenCode`, Goose, Cursor, Pi, …)
 //! over JSON-RPC 2.0 on the agent's stdio, 1 JSON message per line.
 //!
-//! Flow: `initialize` → `session/new` (or `session/load` to resume, `session/fork` to branch:
+//! Sequence: `initialize` → `session/new` (or `session/load` to resume, `session/fork` to branch:
 //! where the agent offers it, else a new session with the thread's log on top) → optional
 //! `session/set_model` → 1 `session/prompt` at a time. While a prompt runs, the agent streams
 //! `session/update` notifications (message chunks, tool calls) and asks

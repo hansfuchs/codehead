@@ -166,7 +166,7 @@ pub(crate) const AUTOSTART: [&str; 24] = [
 ];
 
 /// codehead's files in a checkout that judge the agent's work: read only for it.
-pub(super) const JUDGED: [&str; 4] = ["checks.toml", "bench.toml", "flows", "steps"];
+pub(super) const JUDGED: [&str; 5] = ["checks.toml", "bench.toml", "sequences", "flows", "steps"];
 
 /// What in a checkout runs as the owner later, outside the sandbox: the harnesses' project hooks,
 /// plugins and MCP servers there, direnv on `cd`, editor tasks. The owner's setup, so the agent

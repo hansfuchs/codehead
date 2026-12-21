@@ -26,7 +26,7 @@ fn ctx_letter(letter: char) -> [KeyEvent; 2] {
 
 #[test]
 fn every_tool_run_opens_in_2_keys() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view(&format!("budget-runs-{}", std::process::id()));
     let keys = press(&mut view, &ctx_letter('o'));
@@ -36,7 +36,7 @@ fn every_tool_run_opens_in_2_keys() {
 
 #[test]
 fn the_tokens_box_opens_in_2_keys() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view(&format!("budget-tokens-{}", std::process::id()));
 
@@ -48,7 +48,7 @@ fn the_tokens_box_opens_in_2_keys() {
 
 #[test]
 fn the_quick_modal_takes_1_key_and_esc_closes_it() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view(&format!("budget-quick-{}", std::process::id()));
 

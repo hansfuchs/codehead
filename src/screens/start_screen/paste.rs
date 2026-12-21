@@ -30,8 +30,8 @@ impl App {
             return;
         }
 
-        if self.compose.screen == Screen::Pick && self.tab == Tab::Flows {
-            self.flows_tab.paste(text);
+        if self.compose.screen == Screen::Pick && self.tab == Tab::Sequences {
+            self.sequences_tab.paste(text);
             return;
         }
 

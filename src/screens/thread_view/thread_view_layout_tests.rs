@@ -16,7 +16,7 @@ pub(super) fn view(id: &str) -> View {
         .collect();
     view.sync_order();
     view.agents.spawns.clear();
-    view.sync_flowbars();
+    view.sync_sequencebars();
     let cards = (0..9)
         .map(|i| crate::ui::thread_card::Card {
             id: if i == 0 {

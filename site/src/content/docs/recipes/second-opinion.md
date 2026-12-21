@@ -42,7 +42,7 @@ The 2nd line is yours: name the part you worry about.
 
 ## Variations
 
-- **Every time**: pick the flow `thorough` on the agent's card. It also has the plan challenged before
+- **Every time**: pick the sequence `thorough` on the agent's card. It also has the plan challenged before
   any code.
 - **1 read-only pass, 0 rounds**: `ctrl+.` → `V` in the changes view. A side job reviews the uncommitted
   diff and puts its findings under the lines.
@@ -51,4 +51,4 @@ The 2nd line is yours: name the part you worry about.
 ## See also
 
 [Shortcuts](/docs/dx/shortcuts/) · [Review and checks](/docs/dx/review/) ·
-[Agents together](/docs/concepts/messaging/) · [Flows](/docs/dx/flows/)
+[Agents together](/docs/concepts/messaging/) · [Sequences](/docs/dx/sequences/)

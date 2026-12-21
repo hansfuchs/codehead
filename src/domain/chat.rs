@@ -90,8 +90,8 @@ impl Ask {
             return "leave plan mode and start on the plan".into();
         }
 
-        // a flow's wait, the space's subscription ask: its question
-        if self.tool == crate::engine::flows::run::WAIT_TOOL || self.tool == SPACE_TOOL {
+        // a sequence's wait, the space's subscription ask: its question
+        if self.tool == crate::engine::sequences::run::WAIT_TOOL || self.tool == SPACE_TOOL {
             return self.input["question"].as_str().unwrap_or_default().to_string();
         }
 

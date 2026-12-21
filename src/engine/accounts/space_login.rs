@@ -28,7 +28,7 @@ pub(crate) fn in_space(harness: &str, account: Option<&str>, space: &Space) -> R
     resolve(&agent, space, &[])
 }
 
-/// AGENT may work on a thread of SPACE (`spaces::meet`): join, ⇄ replace, a flow step, `send`.
+/// AGENT may work on a thread of SPACE (`spaces::meet`): join, ⇄ replace, a sequence step, `send`.
 /// Err: the rule, never another space's paths or threads.
 pub(crate) fn reach(agent: &Agent, space: Option<&str>, spaces: &[Space]) -> Result<(), String> {
     let only = works_in(agent, spaces);

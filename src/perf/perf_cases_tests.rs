@@ -556,3 +556,41 @@ fn mention_repo_menu_500_threads() {
 fn sidebar_thread_cards() {
     super::thread_cards::read();
 }
+
+/// The sequences tab: a key on the canvas, then its frame (resolve, lint, cards, arcs, inspector).
+#[test]
+#[ignore = "perf: just perf"]
+fn sequences_canvas_key_to_frame_200x60() {
+    crate::engine::sequences::fixtures::install();
+
+    let mut tab = crate::features::sequences::SequencesTab::new(None);
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(200, 60)).unwrap();
+
+    let press = |tab: &mut crate::features::sequences::SequencesTab, code| {
+        tab.key(ratatui::crossterm::event::KeyEvent::new(
+            code,
+            ratatui::crossterm::event::KeyModifiers::NONE,
+        ))
+    };
+
+    // the longest built-in: new feature, 9 steps, gates and a loop
+    for _ in 0..5 {
+        press(&mut tab, ratatui::crossterm::event::KeyCode::Down);
+    }
+
+    press(&mut tab, ratatui::crossterm::event::KeyCode::Enter);
+    let mut down = true;
+
+    bench("sequences canvas key + frame", || {
+        down = !down;
+        press(
+            &mut tab,
+            if down {
+                ratatui::crossterm::event::KeyCode::Down
+            } else {
+                ratatui::crossterm::event::KeyCode::Up
+            },
+        );
+        terminal.draw(|frame| tab.draw(frame, frame.area(), true)).unwrap();
+    });
+}

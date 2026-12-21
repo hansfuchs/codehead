@@ -175,7 +175,7 @@ Sub-threads stay out.
 - Filter: `chain:<id>` (any id of the chain).
 - Agents: `thread_read` reads the chain's logs by default.
 
-When an agent's flow ends, the thread view suggests a handoff once (a toast): the next phase starts
+When an agent's sequence ends, the thread view suggests a handoff once (a toast): the next phase starts
 fresh, with a short document in place of the history.
 
 ## Token report
@@ -187,7 +187,7 @@ where its input tokens go, per agent and for the thread. The agents never get it
 | --- | --- |
 | codehead prompt | codehead's part of the system prompt |
 | codehead tools | the codehead MCP tool schemas |
-| codehead notices | edits notes, flow steps (messages and `flow` op step replies) |
+| codehead notices | edits notes, sequence steps (messages and `sequence` op step replies) |
 | messages | messages of the owner and of other agents |
 | tool output | tool results (the log keeps 4 KB of each: a lower bound) |
 | model text | agent text and tool call input (input again on the next model call) |

@@ -92,7 +92,7 @@ impl App {
     pub(super) fn compose_key(&mut self, key: KeyEvent) {
         self.sync_task_space();
 
-        if self.flow_switch_key(key) || self.sidebar_key(key) || compose_shortcut(self, key) {
+        if self.sequence_switch_key(key) || self.sidebar_key(key) || compose_shortcut(self, key) {
             return;
         }
 

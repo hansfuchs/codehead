@@ -75,7 +75,7 @@ impl View {
         self.prompt.mention.replaceable = self.agents.members.clone();
         self.changes_agents();
         self.sync_order();
-        self.sync_flowbars();
+        self.sync_sequencebars();
         self.sync_sandbox();
     }
 

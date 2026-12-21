@@ -155,7 +155,7 @@ fn receive_inputs(host: &mut Host, rx: &mpsc::Receiver<Input>, tx: &Sender<Input
             Ok(Input::Claimed(claimed)) => host.claim_done(claimed),
             Ok(Input::Gate(gate)) => host.open_gate(gate),
             Ok(Input::Check(done)) => {
-                host.flow_check_done(done);
+                host.sequence_check_done(done);
                 host.deliver_later();
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {}

@@ -1,10 +1,13 @@
 use super::*;
 
-#[path = "host_flow_tests.rs"]
-mod host_flow_tests;
+#[path = "host_sequence_tests.rs"]
+mod host_sequence_tests;
 
-#[path = "host_flow_check_tests.rs"]
-mod host_flow_check_tests;
+#[path = "host_sequence_check_tests.rs"]
+mod host_sequence_check_tests;
+
+#[path = "host_sequence_guest_tests.rs"]
+mod host_sequence_guest_tests;
 
 #[path = "host_child_tests.rs"]
 mod host_child_tests;

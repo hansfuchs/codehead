@@ -138,7 +138,7 @@ pub(super) fn sandbox(
     git(&home, &["commit", "-q", "-m", "home"])?;
     std::fs::write(repo.join("hello.md"), "hello\n").map_err(|error| error.to_string())?;
     std::fs::write(repo.join("README.md"), "# hello\n\nteh crew says hi.\n").map_err(|error| error.to_string())?;
-    write_chore_flow(&repo)?;
+    write_chore_sequence(&repo)?;
     git(&repo, &["init", "-q", "-b", "main"])?;
     git(&repo, &["add", "."])?;
     git(&repo, &["commit", "-q", "-m", "hello"])?;
@@ -157,16 +157,16 @@ pub(super) fn sandbox(
     Ok((thread.id, seeded, repo))
 }
 
-/// Quest 7's flow "chore" in REPO's own flows: 3 steps, 0 owner gate (the builtin default
+/// Quest 7's sequence "chore" in REPO's own sequences: 3 steps, 0 owner gate (the builtin default
 /// waits for the owner's approval of the approach).
-fn write_chore_flow(repo: &Path) -> Result<(), String> {
-    let dir = crate::engine::flows::repo_dir(repo, "flows");
+fn write_chore_sequence(repo: &Path) -> Result<(), String> {
+    let dir = crate::engine::sequences::repo_dir(repo, crate::engine::sequences::SEQUENCES);
 
     std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
-    std::fs::write(dir.join("chore.toml"), CHORE_FLOW).map_err(|error| error.to_string())
+    std::fs::write(dir.join("chore.toml"), CHORE_SEQUENCE).map_err(|error| error.to_string())
 }
 
-const CHORE_FLOW: &str = "name = \"chore\"
+const CHORE_SEQUENCE: &str = "name = \"chore\"
 description = \"small task: do, verify, report\"
 
 [[step]]

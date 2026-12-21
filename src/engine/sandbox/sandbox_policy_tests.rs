@@ -371,7 +371,7 @@ fn an_owner_rule_moves_its_path_to_its_level() {
 }
 
 /// What points host-side git elsewhere (the `.git` file, `commondir`) and the rules the agent
-/// is judged by (checks, benches, flows): read only in every template; the owner's session
+/// is judged by (checks, benches, sequences): read only in every template; the owner's session
 /// sockets and codehead's keys: hidden; the run dir: read only.
 #[test]
 fn git_pointers_judged_rules_and_session_sockets_are_out_of_reach() {

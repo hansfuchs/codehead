@@ -109,7 +109,7 @@ impl View {
             )
         };
 
-        // a message while a flow waits: to that flow's agent (+ the @named ones)
+        // a message while a sequence waits: to that sequence's agent (+ the @named ones)
         if let Some(agent) = self.agents.reply_to.take() {
             let to = super::gate::wait_recipients(named, agent);
 

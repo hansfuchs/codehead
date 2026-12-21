@@ -51,7 +51,7 @@ fn answers(view: &View) -> usize {
 
 #[test]
 fn a_new_ask_while_the_owner_types_waits_for_tab() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("keyfix-ask-0000");
 
@@ -80,7 +80,7 @@ fn a_new_ask_while_the_owner_types_waits_for_tab() {
 
 #[test]
 fn a_new_ask_takes_the_focus_on_an_empty_idle_prompt_only() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("keyfix-ask-0001");
 
@@ -111,7 +111,7 @@ fn a_new_ask_never_takes_the_keys_of_the_code_tab() {
 
 #[test]
 fn ctrl_w_in_other_edits_the_other_text_never_the_hidden_prompt() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("keyfix-ask-0002");
 
@@ -135,7 +135,7 @@ fn ctrl_w_in_other_edits_the_other_text_never_the_hidden_prompt() {
 
 #[test]
 fn tab_completes_an_open_mention_while_an_ask_waits() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("keyfix-ask-0003");
 
@@ -156,7 +156,7 @@ fn tab_completes_an_open_mention_while_an_ask_waits() {
 
 #[test]
 fn ctrl_c_keeps_the_prompt_text() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("keyfix-ctrlc-0000");
 
@@ -169,7 +169,7 @@ fn ctrl_c_keeps_the_prompt_text() {
 
 #[test]
 fn ctrl_y_redoes_in_the_prompt_0_yazi() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("keyfix-ctrly-0000");
 
@@ -186,7 +186,7 @@ fn ctrl_y_redoes_in_the_prompt_0_yazi() {
 
 #[test]
 fn views_switch_on_f_keys_and_alt_digits() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("keyfix-pane-0000");
 
@@ -223,31 +223,31 @@ fn views_switch_on_f_keys_and_alt_digits() {
 }
 
 #[test]
-fn a_flow_gate_waits_in_the_picker_behind_the_agents_asks() {
-    crate::engine::flows::fixtures::install();
+fn a_sequence_gate_waits_in_the_picker_behind_the_agents_asks() {
+    crate::engine::sequences::fixtures::install();
 
     let mut view = view("keyfix-gate-0000");
 
     typed(&mut view, "looks good");
-    view.flowbars = vec![crate::features::flows::flow_bar::FlowBar::new("ada")];
-    view.flowbars[0].state = Some(crate::engine::flows::run::FlowState {
-        flow: "chore".into(),
-        wait: Some(crate::engine::flows::run::Wait::Gate),
+    view.sequence_bars = vec![crate::features::sequences::sequence_bar::SequenceBar::new("ada")];
+    view.sequence_bars[0].state = Some(crate::engine::sequences::run::SequenceState {
+        sequence: "chore".into(),
+        wait: Some(crate::engine::sequences::run::Wait::Gate),
         ..Default::default()
     });
-    view.sync_flow_ask();
+    view.sync_sequence_ask();
 
     assert_eq!(view.thread.asks.len(), 1);
     assert!(!view.ask.focus, "the owner types: the gate waits for tab");
 
     // an agent's ask comes: it goes first, the gate stays last
     ask(&mut view, "p1", false);
-    view.sync_flow_ask();
+    view.sync_sequence_ask();
 
     assert_eq!(view.thread.asks.first().map(|ask| ask.id.as_str()), Some("p1"));
     assert_eq!(
         view.thread.asks.last().map(|ask| ask.tool.as_str()),
-        Some(crate::engine::flows::run::WAIT_TOOL)
+        Some(crate::engine::sequences::run::WAIT_TOOL)
     );
 
     // the agent's ask answered (its event): the gate; tab, 1: approve with the note

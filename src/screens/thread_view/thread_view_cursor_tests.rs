@@ -16,7 +16,7 @@ fn view(id: &str) -> View {
         .collect();
     view.sync_order();
     view.agents.spawns.clear();
-    view.sync_flowbars();
+    view.sync_sequencebars();
 
     view
 }
@@ -37,7 +37,7 @@ fn cursor_areas(view: &mut View) -> (Vec<ratatui::layout::Rect>, String) {
 /// on the accent bg, the 1 place the keys act.
 #[test]
 fn every_view_has_max_1_cursor() {
-    crate::engine::flows::fixtures::install();
+    crate::engine::sequences::fixtures::install();
 
     for pane in Pane::ALL {
         for prompt in [true, false] {

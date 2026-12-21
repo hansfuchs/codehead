@@ -2,14 +2,14 @@
 //! form) in a frame, a quest panel right of it: per quest a checklist, ✓ per task done, the keys
 //! of the next task. The agents are scripted (0 tokens, the same every time) but run the real
 //! way: ACP processes under a real host, real edits in a real git repo, `send` between them,
-//! flow steps reported with `flow_step`, the real changes tab.
+//! sequence steps reported with `sequence_step`, the real changes tab.
 //!
 //! Quests, in the order of 1 real task: basics: 1 start a task (send it with a style guide
 //! attached, the attachment in the files view) · 2 work with the crew (@mention + #shortcut,
 //! watch the review) · 3 check and commit (changes view, a line in the IDE (mocked), stage
 //! hello.md only, commit). Then the owner may stop (esc esc: done). Advanced: 4 side questions
 //! (`>sub`) · 5 ship it (the lead posts a mock PR, merge view, merge) · 6 many threads (the threads
-//! popup, the seeded thread) · 7 new thread with a flow (home repo, notes, the flow bar) · 8 local
+//! popup, the seeded thread) · 7 new thread with a sequence (home repo, notes, the sequence bar) · 8 local
 //! models (an agent on `OpenCode` + Ollama, side jobs on `api:`) · 9 finish.
 //! The quest panel shows the current quest only: its concept (what, when), tasks, docs link.
 //!
@@ -83,7 +83,7 @@ const PR_URL: &str = "https://github.com/crew/hello/pull/7";
 /// The seeded 2nd thread.
 const SEEDED: &str = "fix the readme";
 /// The new thread's prompt, ready in the form.
-const FLOW_TASK: &str = "add a line on flows to hello.md";
+const SEQUENCE_TASK: &str = "add a line on sequences to hello.md";
 /// The agent on a local model (`OpenCode` + Ollama), next to the crew.
 pub(crate) const LOCAL: &str = "local";
 /// Its model, as `OpenCode` names it.
@@ -126,12 +126,12 @@ pub(crate) enum Task {
     Menu2,
     /// The new-thread form open (n in the quick modal).
     New,
-    /// A flow picked in the form.
-    Flow,
+    /// A sequence picked in the form.
+    Sequence,
     /// The new thread started.
     Start,
-    /// The flow finished.
-    FlowRun,
+    /// The sequence finished.
+    SequenceRun,
     /// An owner message to the agent on a local model (`@local`).
     Local,
     /// Its answer.
@@ -183,7 +183,7 @@ enum Form {
 const WORD: Duration = Duration::from_millis(70);
 const TOOL: Duration = Duration::from_millis(1200);
 const THINK: Duration = Duration::from_millis(1200);
-/// Between 2 flow steps: the flow bar's move stays visible.
+/// Between 2 sequence steps: the sequence bar's move stays visible.
 const STEP: Duration = Duration::from_millis(1500);
 
 struct Agent {

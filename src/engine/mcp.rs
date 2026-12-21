@@ -85,8 +85,10 @@ pub(crate) fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Resul
         ("review", "list") => Ok(list_review_comments(thread, args)),
         ("review", "resolve") => set_review_comment_status(thread, agent, args),
         ("review", "reply") => reply_to_review_comment(thread, agent, args),
-        ("flow", "step") => advance_flow(thread, agent, args),
-        ("flow", "suggest") => suggest_flow(thread, agent, args),
+        // `flow`: the tool's name before the rename, kept for older prompts and sessions. It takes
+        // the old args only; new args (verdict, findings) exist on `sequence` alone.
+        ("sequence" | "flow", "step") => advance_sequence(thread, agent, args),
+        ("sequence" | "flow", "suggest") => suggest_sequence(thread, agent, args),
         ("stash", "name") => crate::domain::changes::stash::set_name(
             thread,
             args["id"].as_str().unwrap_or_default(),
@@ -95,7 +97,7 @@ pub(crate) fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Resul
         ("stash", "restored") => {
             crate::domain::changes::stash::restored(thread, args["id"].as_str().unwrap_or_default())
         }
-        ("thread" | "review" | "flow" | "stash", _) => Err(format!("{name}: unknown op `{op}`")),
+        ("thread" | "review" | "sequence" | "flow" | "stash", _) => Err(format!("{name}: unknown op `{op}`")),
         _ => Err(format!("unknown tool {name}")),
     }
 }
@@ -124,8 +126,8 @@ pub(crate) fn writes_records(name: &str, op: &str) -> bool {
     )
 }
 
-/// The `flow` op step reply for the agent: the next step's text, a handoff, a wait, the end.
-fn flow_reply(result: &Value) -> String {
+/// The `sequence` op step reply for the agent: the next step's text, a handoff, a wait, the end.
+fn sequence_reply(result: &Value) -> String {
     if let Some(next) = result["text"].as_str() {
         return format!("Step done. Your next step:\n\n{next}");
     }
@@ -138,14 +140,14 @@ fn flow_reply(result: &Value) -> String {
 
     if let Some(handed) = result["handed"].as_str() {
         return format!(
-            "Step done. The next step went to @{handed}. End your turn; codehead brings the flow back to you."
+            "Step done. The next step went to @{handed}. End your turn; codehead brings the sequence back to you."
         );
     }
 
     match result["wait"].as_str() {
-        Some("owner") => "Step done. The flow waits for the owner's decision. End your turn and wait.".into(),
+        Some("owner") => "Step done. The sequence waits for the owner's decision. End your turn and wait.".into(),
         Some("role") => "Step done. The next step's role has 0 agent: the owner picks one. End your turn.".into(),
-        _ if result["finished"].as_bool() == Some(true) => "Step done. The flow finished.".into(),
+        _ if result["finished"].as_bool() == Some(true) => "Step done. The sequence finished.".into(),
         _ => "Step done.".into(),
     }
 }
@@ -373,18 +375,20 @@ fn reply_to_review_comment(thread: &str, agent: &str, args: &Value) -> Result<St
 
     Ok(format!("reply added to {id}, sent to {}", to.join(", ")))
 }
-fn advance_flow(thread: &str, agent: &str, args: &Value) -> Result<String, String> {
+fn advance_sequence(thread: &str, agent: &str, args: &Value) -> Result<String, String> {
     let reply = client::send(
         thread,
-        &json!({"op": "flow_step", "agent": agent, "again": args["again"], "pass_gate": args["pass_gate"], "note": args["note"]}),
+        &json!({"op": "flow_step", "agent": agent, "of": args["of"], "step": args["step"], "again": args["again"], "pass_gate": args["pass_gate"], "note": args["note"], "verdict": args["verdict"], "findings": args["findings"]}),
     )?;
 
-    Ok(flow_reply(&reply))
+    Ok(sequence_reply(&reply))
 }
-fn suggest_flow(thread: &str, agent: &str, args: &Value) -> Result<String, String> {
+fn suggest_sequence(thread: &str, agent: &str, args: &Value) -> Result<String, String> {
+    let sequence = args.get("sequence").unwrap_or(&args["flow"]);
+
     client::send(
         thread,
-        &json!({"op": "flow_suggest", "agent": agent, "flow": args["flow"], "reason": args["reason"]}),
+        &json!({"op": "flow_suggest", "agent": agent, "flow": sequence, "reason": args["reason"]}),
     )?;
     Ok("suggestion shown to the owner. Go on with the current step until the owner switches.".into())
 }

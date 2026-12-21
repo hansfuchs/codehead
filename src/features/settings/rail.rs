@@ -25,7 +25,7 @@ const OTHERS: [(Sub, &str, &str); 6] = [
     (Sub::Harnesses, "harnesses", "agents"),
     (Sub::Mcp, "mcp servers", "agents"),
     (Sub::Shortcuts, "shortcuts", "agents"),
-    (Sub::Flows, "flows", "agents"),
+    (Sub::Sequences, "sequences", "agents"),
     (Sub::Trackers, "trackers", "repo"),
 ];
 

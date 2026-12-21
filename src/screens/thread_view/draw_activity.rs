@@ -8,24 +8,24 @@ impl View {
 
         self.ship_row.render(frame, layout.ship, tick);
         self.monitors.render(frame, layout.monitors, tick);
-        draw_flowbars(self, frame, layout);
+        draw_sequencebars(self, frame, layout);
         self.subagents.render(frame, layout.subagents, tick, &self.thread.subs);
         self.subthreads.render(frame, layout.subthreads, tick);
     }
 }
 
-fn draw_flowbars(view: &mut View, frame: &mut Frame<'_>, layout: &ActivityLayout) {
-    let mut y = layout.flow.y;
+fn draw_sequencebars(view: &mut View, frame: &mut Frame<'_>, layout: &ActivityLayout) {
+    let mut y = layout.sequence.y;
 
-    for (bar, height) in view.flowbars.iter_mut().zip(&layout.flow_rows) {
-        let height = (*height).min(layout.flow.bottom().saturating_sub(y));
+    for (bar, height) in view.sequence_bars.iter_mut().zip(&layout.sequence_rows) {
+        let height = (*height).min(layout.sequence.bottom().saturating_sub(y));
 
         bar.render(
             frame,
             Rect {
                 y,
                 height,
-                ..layout.flow
+                ..layout.sequence
             },
             true,
         );

@@ -102,10 +102,10 @@ impl App {
     }
 
     /// Tab (BACK: shift+tab): the keys to the next / previous region. False: tab is the
-    /// content's own here (the notes list, a flow being edited).
+    /// content's own here (the notes list, a sequence being edited).
     pub(super) fn cycle(&mut self, back: bool) -> bool {
         if self.compose.screen == Screen::Pick
-            && (self.tab == Tab::Notes || (self.tab == Tab::Flows && self.flows_tab.typing()))
+            && (self.tab == Tab::Notes || (self.tab == Tab::Sequences && self.sequences_tab.typing()))
         {
             return false;
         }
@@ -177,20 +177,20 @@ impl App {
         let notes = self.compose.screen == Screen::Pick && self.tab == Tab::Notes;
         let pr_open = self.compose.screen == Screen::Pick
             && ((self.tab == Tab::Merge && (self.merge_tab.holds_esc() || self.merge_tab.typing()))
-                || (matches!(self.tab, Tab::Settings | Tab::Flows)
+                || (matches!(self.tab, Tab::Settings | Tab::Sequences)
                     && self
                         .settings
                         .as_ref()
                         .is_some_and(crate::features::settings::Settings::holds_esc))
-                || (self.tab == Tab::Flows && self.flows_tab.typing()));
+                || (self.tab == Tab::Sequences && self.sequences_tab.typing()));
         let thread_controls = self.threads_popup_open();
 
         self.overlays.modal.is_none()
             && self.draft_selection.drafts_menu.is_none()
             && self.repository.where_menu.is_none()
             && self.issues.menu.is_none()
-            && self.flow_selection.flow_menu.is_none()
-            && self.flow_selection.flow_switch.is_none()
+            && self.sequence_selection.sequence_menu.is_none()
+            && self.sequence_selection.sequence_switch.is_none()
             && self.repository.repo_pick.is_none()
             && !notes
             && !pr_open
@@ -213,8 +213,8 @@ impl App {
         self.draft_selection.drafts_menu = None;
         self.repository.where_menu = None;
         self.issues.menu = None;
-        self.flow_selection.flow_menu = None;
-        self.flow_selection.flow_switch = None;
+        self.sequence_selection.sequence_menu = None;
+        self.sequence_selection.sequence_switch = None;
         self.repository.repo_pick = None;
         self.note_list.filter_editing = false;
         self.thread_list.tlist.filtering = false;
@@ -374,8 +374,8 @@ fn key_tabs(app: &mut App, key: KeyEvent, ctrl: bool) {
                 return;
             }
 
-            if app.tab == Tab::Flows && !app.tabs_focus {
-                app.flows_key(key);
+            if app.tab == Tab::Sequences && !app.tabs_focus {
+                app.sequences_key(key);
                 return;
             }
 
@@ -487,8 +487,8 @@ fn close_dropdowns(app: &mut App) {
     app.draft_selection.drafts_menu = None;
     app.repository.where_menu = None;
     app.issues.menu = None;
-    app.flow_selection.flow_menu = None;
-    app.flow_selection.flow_switch = None;
+    app.sequence_selection.sequence_menu = None;
+    app.sequence_selection.sequence_switch = None;
     app.merge_tab.close_menus();
 }
 
@@ -523,11 +523,11 @@ fn key_local_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
         return Some(());
     }
 
-    // flow dropdown (+ its steps): its keys first (esc closes 1 level, 0 double esc)
-    if app.flow_selection.flow_menu.is_some() && app.overlays.modal.is_none() {
+    // sequence dropdown (+ its steps): its keys first (esc closes 1 level, 0 double esc)
+    if app.sequence_selection.sequence_menu.is_some() && app.overlays.modal.is_none() {
         app.overlays.last_esc = None;
         return {
-            app.flow_menu_key(key);
+            app.sequence_menu_key(key);
             Some(())
         };
     }

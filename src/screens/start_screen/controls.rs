@@ -39,15 +39,15 @@ pub(crate) enum Outcome {
     Copy(Vec<PathBuf>),
     /// AGENTS: first starts the thread, the others join it.
     /// CLONE: a home repo to clone first (url, path).
-    /// FLOW: the slug of the flow the thread follows, the step it starts at.
-    /// FLOWS: (agent, flow slug, start step) per agent with a flow.
+    /// SEQUENCE: the slug of the sequence the thread follows, the step it starts at.
+    /// SEQUENCES: (agent, sequence slug, start step) per agent with a sequence.
     /// `TITLE_SET`: the owner wrote the title.
     New {
         message: String,
         target: Target,
         agents: Vec<String>,
         clone: Option<(String, PathBuf)>,
-        flows: Vec<(String, String, usize)>,
+        sequences: Vec<(String, String, usize)>,
         title_set: bool,
         /// The thread's own sandbox access (empty: the settings' defaults).
         access: Box<crate::domain::sandbox_access::Access>,
@@ -80,10 +80,10 @@ pub(super) enum Tab {
     Notes,
     /// The owner's pull requests (mergetab.rs).
     Merge,
-    /// The settings with their agents sub-tab open (`settings_flows.rs`).
+    /// The settings with their agents sub-tab open (`settings_sequences.rs`).
     Agents,
-    /// The settings with their flows sub-tab open (`settings_flows.rs`).
-    Flows,
+    /// The settings with their sequences sub-tab open (`settings_sequences.rs`).
+    Sequences,
     Settings,
 }
 
@@ -93,14 +93,14 @@ impl Tab {
         match self {
             Tab::Code => Tab::New,
             Tab::New | Tab::Notes => Tab::Merge,
-            Tab::Merge | Tab::Agents | Tab::Flows | Tab::Settings => Tab::Settings,
+            Tab::Merge | Tab::Agents | Tab::Sequences | Tab::Settings => Tab::Settings,
         }
     }
     pub(super) fn prev(self) -> Tab {
         match self {
             Tab::Code | Tab::New | Tab::Notes => Tab::Code,
             Tab::Merge => Tab::New,
-            Tab::Agents | Tab::Flows | Tab::Settings => Tab::Merge,
+            Tab::Agents | Tab::Sequences | Tab::Settings => Tab::Merge,
         }
     }
 }
@@ -129,10 +129,10 @@ pub(super) struct WhereMenu {
     pub(super) query: String,
 }
 
-/// The open flow dropdown of AGENT's card: the flows (0: 0 flow, I: the I-th flow), the 2nd
-/// dropdown of the flow under the cursor: its steps (the step the agent starts at).
+/// The open sequence dropdown of AGENT's card: the sequences (0: 0 sequence, I: the I-th sequence), the 2nd
+/// dropdown of the sequence under the cursor: its steps (the step the agent starts at).
 #[derive(Default)]
-pub(super) struct FlowMenu {
+pub(super) struct SequenceMenu {
     pub(super) agent: String,
     pub(super) cursor: usize,
     pub(super) offset: usize,
@@ -225,12 +225,12 @@ pub(super) enum Act {
     Quit,
 }
 
-/// A row of the start screen's context menu: a command of the screen, the flow of the agents
+/// A row of the start screen's context menu: a command of the screen, the sequence of the agents
 /// card under the cursor.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum StartCtx {
     Run(Act),
-    Flow,
+    Sequence,
     /// The open PR's own menu.
     Request(crate::ui::context_menu::Act),
 }
@@ -290,11 +290,11 @@ pub(super) struct Regions {
     pub(super) start_button: Rect,
     pub(super) more_button: Rect,
     pub(super) repo_pick: Rect,
-    /// The open flow dropdown: its area, rows (area, 0 = 0 flow / I = flow); the steps dropdown:
+    /// The open sequence dropdown: its area, rows (area, 0 = 0 sequence / I = sequence); the steps dropdown:
     /// its rows (area, step).
-    pub(super) flow_menu: Rect,
-    pub(super) flow_rows: Vec<(Rect, usize)>,
-    pub(super) flow_steps: Vec<(Rect, usize)>,
+    pub(super) sequence_menu: Rect,
+    pub(super) sequence_rows: Vec<(Rect, usize)>,
+    pub(super) sequence_steps: Vec<(Rect, usize)>,
     /// The where chip (anchor of the where dropdown), the rows of the open dropdown (area, choice).
     pub(super) where_chip: Rect,
     pub(super) where_rows: Vec<(Rect, usize)>,

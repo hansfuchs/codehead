@@ -66,7 +66,7 @@ pub(crate) fn migrate(text: &str, prefix: impl Fn(&str) -> (u64, u64)) -> Option
             out.push_str(&prefix_line(&event, &prefix));
         }
 
-        if rename && rename_flow(&mut event) {
+        if rename && rename_sequence(&mut event) {
             out.push_str(&event.to_string());
             out.push('\n');
             continue;
@@ -98,7 +98,7 @@ fn prefix_line(event: &Value, prefix: &impl Fn(&str) -> (u64, u64)) -> String {
 }
 
 /// True: EVENT was a `flow_step` tool call, now `codehead__flow`.
-fn rename_flow(event: &mut Value) -> bool {
+fn rename_sequence(event: &mut Value) -> bool {
     if !kind_is(event, "tool") {
         return false;
     }

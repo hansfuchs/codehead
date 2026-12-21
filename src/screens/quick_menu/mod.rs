@@ -1,5 +1,5 @@
 //! The quick modal (alt+m): 1 modal for the start screen and the thread view. Its rows: the
-//! codehead commands, the host's commands (in a thread: per agent its flow, remove, replace),
+//! codehead commands, the host's commands (in a thread: per agent its sequence, remove, replace),
 //! the keys of the screen. ↑↓ move, enter or a row's letter runs, esc, tab or alt+m closes.
 
 use ratatui::Frame;
@@ -17,8 +17,8 @@ use crate::ui::thread_card::{self, Card};
 pub(crate) enum Home {
     New,
     Settings,
-    /// The flows tab, a flow open on its rail.
-    Flows(Option<String>),
+    /// The sequences tab, a sequence open on its rail.
+    Sequences(Option<String>),
 }
 
 /// What the host does after a key / click.
@@ -128,7 +128,7 @@ impl Menu {
     }
 
     /// The host's quick commands again (they changed while the menu is open: an agent came,
-    /// left, its flow moved on). The cursor stays on its command.
+    /// left, its sequence moved on). The cursor stays on its command.
     pub(crate) fn set_items(&mut self, items: Vec<Item>) {
         let same = self.items.len() == builtins().len() + items.len()
             && self.items.iter().skip(builtins().len()).zip(&items).all(|(old, new)| {

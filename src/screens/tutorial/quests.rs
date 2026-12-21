@@ -8,7 +8,7 @@ pub(super) fn make_quests(crew_tasks: Vec<Task>) -> Vec<Quest> {
         quest_subthread(),
         quest_merge(),
         quest_threads(),
-        quest_flow(),
+        quest_sequence(),
         quest_local(),
         quest_finish(),
     ]
@@ -99,18 +99,18 @@ fn quest_threads() -> Quest {
     }
 }
 
-fn quest_flow() -> Quest {
+fn quest_sequence() -> Quest {
     Quest {
-        title: "new thread, with a flow",
-        tasks: vec![Task::Menu2, Task::New, Task::Flow, Task::Start, Task::FlowRun],
+        title: "new thread, with a sequence",
+        tasks: vec![Task::Menu2, Task::New, Task::Sequence, Task::Start, Task::SequenceRun],
         about: &[
-            "a flow: the steps an agent takes for a kind of task, 1 at a time.",
+            "a sequence: the steps an agent takes for a kind of task, 1 at a time.",
             "gates wait for your ok. loops go back until a condition holds.",
             "use one for repeat work: feature, bug fix, review. skip it for a quick question.",
             "home repo: 1 git repo for crew, notes, settings and repos, on every device.",
             "notes: the new tab attaches them. ask your agents to write them: 0 fixed format.",
         ],
-        doc: "dx/flows/",
+        doc: "dx/sequences/",
         advanced: true,
     }
 }

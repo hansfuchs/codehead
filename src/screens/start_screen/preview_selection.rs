@@ -90,9 +90,9 @@ pub(super) fn hover_task(app: &App, at: ratatui::prelude::Position) -> Option<Re
         return find_rows(&app.preview.regions.issue_rows, at);
     }
 
-    if app.flow_selection.flow_menu.is_some() {
-        return find_rows(&app.preview.regions.flow_rows, at)
-            .or_else(|| find_rows(&app.preview.regions.flow_steps, at));
+    if app.sequence_selection.sequence_menu.is_some() {
+        return find_rows(&app.preview.regions.sequence_rows, at)
+            .or_else(|| find_rows(&app.preview.regions.sequence_steps, at));
     }
 
     if let Some(pick) = app.repository.repo_pick.as_ref() {

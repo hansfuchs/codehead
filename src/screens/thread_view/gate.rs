@@ -1,5 +1,5 @@
-//! A flow's wait (a gate, a loop or a check at its max) and the prompt: what ctrl+enter does while
-//! the flow waits. A message goes to the waiting agent and the wait stays. A gate's outcome back
+//! A sequence's wait (a gate, a loop or a check at its max) and the prompt: what ctrl+enter does while
+//! the sequence waits. A message goes to the waiting agent and the wait stays. A gate's outcome back
 //! to a step (`changes`) picked with an empty prompt is armed: the next ctrl+enter answers the
 //! gate with it, the prompt's text says what to change.
 
@@ -7,7 +7,7 @@ use super::View;
 
 /// A gate's outcome picked with 0 text yet.
 pub(super) struct ArmedChoice {
-    /// The id of the flow's ask.
+    /// The id of the sequence's ask.
     ask: String,
     choice: String,
     /// The step the outcome goes back to.
@@ -15,15 +15,15 @@ pub(super) struct ArmedChoice {
 }
 
 impl View {
-    /// The agent whose flow's wait is the 1st open ask (the one the picker shows).
+    /// The agent whose sequence's wait is the 1st open ask (the one the picker shows).
     pub(super) fn waiting_agent(&self) -> Option<String> {
         let ask = self
             .thread
             .asks
             .first()
-            .filter(|ask| ask.tool == crate::engine::flows::run::WAIT_TOOL)?;
+            .filter(|ask| ask.tool == crate::engine::sequences::run::WAIT_TOOL)?;
 
-        self.flowbars
+        self.sequence_bars
             .iter()
             .find(|bar| bar.wait_ask().is_some_and(|wait| wait.id == ask.id))
             .map(|bar| bar.agent.clone())
@@ -36,10 +36,10 @@ impl View {
         self.gate_choice.as_ref().filter(|armed| armed.ask == ask.id)
     }
 
-    /// Outcome CHOICE of the gate of flow row BAR, picked with an empty prompt: the prompt takes
+    /// Outcome CHOICE of the gate of sequence row BAR, picked with an empty prompt: the prompt takes
     /// the keys, its next send answers the gate.
     pub(super) fn arm_choice(&mut self, bar: usize, ask: &str, choice: &str) {
-        let target = self.flowbars[bar].outcome_target(choice).unwrap_or_default();
+        let target = self.sequence_bars[bar].outcome_target(choice).unwrap_or_default();
 
         self.gate_choice = Some(ArmedChoice {
             ask: ask.to_string(),
@@ -59,14 +59,14 @@ impl View {
         armed
     }
 
-    /// The armed outcome whose wait is gone (answered, skipped, the flow switched) goes.
+    /// The armed outcome whose wait is gone (answered, skipped, the sequence switched) goes.
     pub(super) fn drop_stale_choice(&mut self) {
         if self.armed_choice().is_none() {
             self.gate_choice = None;
         }
     }
 
-    /// ctrl+enter: the armed outcome with the prompt's text, else the message (a flow waits: to
+    /// ctrl+enter: the armed outcome with the prompt's text, else the message (a sequence waits: to
     /// its agent, the wait stays).
     pub(super) fn submit_at_wait(&mut self) {
         let text = self.prompt.input.text();
@@ -79,7 +79,7 @@ impl View {
         if let Some(armed) = self.armed_choice() {
             let answer = serde_json::json!({"id": armed.ask, "option": armed.choice});
 
-            super::flow::answer_flow_wait(self, &answer);
+            super::sequence::answer_sequence_wait(self, &answer);
             return;
         }
 
@@ -88,7 +88,7 @@ impl View {
         self.agents.reply_to = None;
     }
 
-    /// What the keys do while a flow's wait shows, for the prompt's bottom border: the 1st text
+    /// What the keys do while a sequence's wait shows, for the prompt's bottom border: the 1st text
     /// that fits WIDTH columns. None: 0 wait shown, or the picker's own keys (0 prompt text).
     pub(super) fn wait_hint(&self, width: usize) -> Option<String> {
         let agent = self.waiting_agent()?;
@@ -105,7 +105,9 @@ impl View {
     }
 
     fn waits_gate(&self, agent: &str) -> bool {
-        self.flowbars.iter().any(|bar| bar.agent == agent && bar.waits_gate())
+        self.sequence_bars
+            .iter()
+            .any(|bar| bar.agent == agent && bar.waits_gate())
     }
 }
 
