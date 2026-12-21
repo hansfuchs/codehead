@@ -2,3 +2,6 @@
 
 # style: blank lines between steps (codehead density)
 499ea422ba374551dd83241535384c519cce0b67
+
+# style: comments are 1 line, max. 120 columns (codehead comments)
+522e3d68a1a0d491c69609d62a34a4e8863e9354

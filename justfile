@@ -8,9 +8,10 @@ check:
     cargo clippy --all-targets --locked -- -D warnings
     cargo test --locked
 
-# Git hooks of .githooks: pre-push runs the CI checks on each pushed commit.
+# Git setup: .githooks (pre-push runs the CI checks on each pushed commit), blame skips .git-blame-ignore-revs.
 hooks:
     git config core.hooksPath .githooks
+    git config blame.ignoreRevsFile ":(optional).git-blame-ignore-revs"
 
 # Build a release binary and link it into ~/.local/bin. Later release builds take effect at once.
 install:
