@@ -46,7 +46,9 @@ for (const [from, text] of pages) {
 }
 
 const listed = new Set(flat.map((page) => `${href(page.slug)}index.html`));
-for (const page of pages.keys()) {
+for (const [page, text] of pages) {
+  // a redirect of astro.config.mjs is a stub page, not docs
+  if (text.includes('http-equiv="refresh"')) continue;
   if (page.startsWith('/docs/') && page.endsWith('.html') && !listed.has(page)) errors.add(`${page}: not in src/nav.ts`);
 }
 
