@@ -29,7 +29,7 @@ Rules on every screen:
 | `alt+t` | the threads: `↑↓` a thread, `enter` opens it, letters filter (on the start screen `ctrl+f` does, letters run the actions), `ctrl+.` has its actions. A popup over every tab, in a thread and on the start screen: `↑` from the 1st thread goes to its filters (repo, show, space, status), `←→` switch the repo; `esc` or `alt+t` closes it, the keys go back where they were (the editor, the prompt, the view); `alt+m` switches to the quick commands |
 | `alt+m` | the quick commands: each with its letter (`n` new thread, `h` home, `,` settings, `u` notifications, `b` the threads popup; in a thread: `e` IDE, `i` interrupt, `y` yazi, `w` sandbox access, `a` agents box), then the keys of the part of the screen that has the keys now. `↑↓` `enter` or a letter runs, `esc` / `alt+m` closes |
 | `alt+1` / `F1` | the code tab, the keys in its editor. In the editor: the chat beside it (start screen: the new-thread form) |
-| `ctrl+n` (setting `[keys] notifications`) | notifications, from everywhere but the editor (there: `alt+m` → `u`; or a click on the counts in the header): questions, blocked agents, sequence gates, errors, usage limits, PR conflicts / failed checks / comments, `@owner` mentions, context ≥ 90 %, threads done, `system` (a missing tool: `enter` copies the command that fixes it) (`↑↓` move, `enter` jump to the event, `x` mark seen, `esc` close). The header shows the counts; a note goes once its event was on screen for 1 s |
+| `ctrl+n` (setting `[keys] notifications`) | notifications, from everywhere; in the editor only as an `alt` key, e.g. `notifications = "alt+n"` (`ctrl+n` is the editor's: there `alt+m` → `u`, or a click on the counts in the header): questions, blocked agents, sequence gates, errors, usage limits, PR conflicts / failed checks / comments, `@owner` mentions, context ≥ 90 %, threads done, `system` (a missing tool: `enter` copies the command that fixes it) (`↑↓` move, `enter` jump to the event, `x` mark seen, `esc` close). The header shows the counts; a note goes once its event was on screen for 1 s |
 | `tab` / `shift+tab` | the next / previous region: the focus key. Start screen: the tabs row ↔ the tab's content (settings: its sub-tabs too; the merge tab: the list → the open PR → its prompt). Thread view, as they lie on screen: the agents box (chat tab) → the view (changes: the source control panel → the repo tabs → the review) → an open question → the chat's rows → the prompt → the 1st again. The menu: its tab bar → tab groups → list. A dropdown of the prompt and shell mode keep `tab` (it completes). `↑` `↓` walk the fields |
 | `ctrl+.` | the context menu: the actions of the thing in focus (a line, a comment, a file, a commit, a PR stop, an agent, a card, the prompt), each with its letter (the letter runs the row; the actions with 0 key of their own live only here); beside / above / below the thing, never over it (the panel's: right of the panel). `↑↓` `enter`, `1`-`9`, a row's key; an outward row: `enter enter`. `shift+F10` and the menu key: the same, in any terminal (`ctrl+.` needs the kitty keyboard protocol) |
 | `F1`-`F4`, `alt+1`-`alt+4` | start screen: the tabs code, new, merge, settings (macOS: Option as Meta) |
@@ -40,15 +40,15 @@ Rules on every screen:
 
 ## Code tab
 
-The editor (setting `code_editor`: Helix, Neovim, a command) gets every key, `esc`, `tab`,
-and `F2`-`F5` too. codehead keeps only:
+The editor (setting `code_editor`: Helix, Neovim, a command) gets every key, `esc` and `tab`
+too. codehead keeps only:
 
 | Key | Action |
 | --- | --- |
 | `alt+1` / `F1` | the chat beside the editor; again, `esc` or a click in the editor: the editor alone. Start screen: the new-thread form beside the editor, with the file and the selected lines; `esc` or `alt+1`: back, the draft stays; `alt+2`: the draft in the full form |
 | `alt+w` | while an agent edits on this checkout: watch its edits live, again: back to your line. In the live view: `esc` stops the agents, `enter` stays in this file, typing goes back to your line |
 | `ctrl+enter` | the bottom row asks for a file: save it, the agent goes on. In a [locked file](/docs/dx/code-tab/#locked-files): take it back |
-| `alt+2`-`alt+5` | another tab (start screen: `alt+2`-`alt+4`) |
+| `alt+2`-`alt+5`, `F2`-`F5` | another tab, as everywhere (start screen: `alt+2`-`alt+4`, `F2`-`F4`) |
 | `alt+t`, `ctrl+p` | the threads popup (`esc`: back to the editor). `ctrl+p` goes to the editor once `[keys] sidebar` is set, also to `"alt+t"` |
 | `alt+m` | the quick commands |
 | `esc esc` (within 0.5 s) | in a thread: back to the start screen. The editor gets both `esc` and keeps running |
@@ -56,7 +56,7 @@ and `F2`-`F5` too. codehead keeps only:
 In the editor `esc` and `tab` are its own. The bottom row names who has the keys (`EDITOR`,
 `THREADS`) and the way out.
 
-- A terminal that keeps `alt+digit` for its own tabs: use `F1`, and the quick commands for the rest.
+- A terminal that keeps `alt+digit` for its own tabs: use `F1`-`F5`, and the quick commands for the rest.
 - macOS without Option as Meta: set both keys, e.g. `sidebar = "F7"` and `quick = "F8"`.
 - `e` on a file opens it at its line in the running Helix or Neovim. Helix: codehead types `:open`
   into its prompt, so `:` must be Helix's own key; a file with unsaved edits stays as it is.

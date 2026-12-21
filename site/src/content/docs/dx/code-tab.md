@@ -5,7 +5,7 @@ description: Write in Helix or Neovim, hand the rest to an agent, and watch its 
 
 The code tab (`F1`, `alt+1`) is [Helix](https://helix-editor.com) or Neovim inside codehead. On the
 start screen it is open on your checkout: write there, and hand a part to an agent without leaving the
-file. In a thread it is on the files its agents work on; from 160 columns the chat sits right of it.
+file. In a thread it is on the files its agents work on; the chat opens beside it when you ask.
 
 <figure class="shot">
 <video src="/demo/handoff-code.mp4" poster="/demo/handoff-code.png" width="1920" height="1080" controls muted playsinline preload="none" aria-label="The owner writes code in Helix, selects a function and hands it to EVA in the form beside the editor. They go on in their own file while EVA works, then watch its edits appear line by line and open the finished file."></video>
@@ -15,7 +15,8 @@ file. In a thread it is on the files its agents work on; from 160 columns the ch
 
 - `e` in the changes view (`F2`): the file at the line under the cursor.
 - `e` in the files view (`F5`): the file at its first changed line.
-- `F1` / `alt+1` in a thread: the editor at the worktree's first change. In the editor: back to the prompt.
+- `F1` / `alt+1` in a thread: the editor at the worktree's first change. In the editor: the chat opens beside
+  it; `alt+1` again, `esc` or a click in the editor closes it.
 
 `e` on another file opens it in the editor that already runs.
 
@@ -99,7 +100,8 @@ With `off`, or with neither of them installed, `e` opens [your IDE](/docs/guides
 
 ## Keys
 
-The editor gets every key except codehead's own few: the tabs, the threads, the quick commands.
+The editor gets every key except codehead's own few: the tabs (`F1`-`F4`, `alt+1`-`alt+4`, as on every
+other tab), the threads, the quick commands.
 [The list](/docs/reference/keys/#code-tab).
 
 ## What the agent hears
