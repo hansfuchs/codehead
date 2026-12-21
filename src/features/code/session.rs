@@ -482,10 +482,9 @@ impl Session {
         *size = (columns, lines);
         drop(size);
 
+        self.keyboard.resizes((columns, lines).into());
         self.term.lock().resize(Size(columns, lines));
         let _ = self.sender.send(Msg::Resize(window_size(columns, lines)));
-
-        self.keyboard.resized();
     }
 
     /// Tells the program FOCUSED once it asks for focus reports; 0 focus while the terminal's window has none.

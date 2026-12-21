@@ -259,3 +259,18 @@ fn the_veil_waits_for_the_redraw_after_a_resize() {
 
     assert!(waited >= crate::features::code::keyboard::DRAWN, "{waited:?}");
 }
+
+/// The new-thread form closes while codehead still asks the editor: 0 blank strip where the form was.
+#[test]
+fn a_size_that_comes_back_under_the_veil_shows_its_last_screen() {
+    let mut session =
+        Session::start(Path::new("/"), shell("printf 'left        right'; sleep 2"), 20, 4).expect("a pty");
+    let keyboard = session.keyboard.clone();
+
+    wait_for(&mut session, "right");
+    session.resize(10, 4);
+
+    let row = keyboard.veiled(|| first_row(&mut session));
+
+    assert_eq!(row.trim_end(), "left        right");
+}

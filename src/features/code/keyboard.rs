@@ -15,7 +15,7 @@ use alacritty_terminal::term::TermMode;
 use alacritty_terminal::term::cell::Flags;
 use ratatui::buffer::{Buffer, Cell};
 use ratatui::crossterm::event::KeyEvent;
-use ratatui::layout::{Position, Rect};
+use ratatui::layout::{Position, Rect, Size};
 
 use super::guard::{Guard, Input};
 use super::private_keys::MARK;
@@ -36,6 +36,8 @@ pub(super) enum Job {
 pub(super) struct Veil {
     /// The screen (and its cursor) before codehead asked; None: it does not ask now.
     still: Option<(Buffer, Option<Position>)>,
+    /// What the owner saw at the size before the last one: a form closed beside the editor brings that size back.
+    before: Option<(Buffer, Option<Position>)>,
     /// The editor's bottom row before an answer to codehead took its place.
     bottom: Vec<Cell>,
     /// The editor read a file again: it shows with the end of codehead's work.
@@ -148,9 +150,23 @@ impl Keyboard {
         self.veil.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The editor draws at a new size from now on.
-    pub(super) fn resized(&self) {
-        self.veil().resized = Some(Instant::now());
+    /// The editor draws at size NEXT from now on; TERM still has the old one.
+    pub(super) fn resizes(&self, next: Size) {
+        let area = screen_area(&self.term.lock());
+        let mut buf = Buffer::empty(area);
+        let cursor = self.draw(&mut buf, area);
+        let mut veil = self.veil();
+
+        // back at its size: the screen kept there stays, the one of the size in between is of no use
+        if veil
+            .before
+            .as_ref()
+            .is_none_or(|(before, _)| before.area.as_size() != next)
+        {
+            veil.before = Some((buf, cursor));
+        }
+
+        veil.resized = Some(Instant::now());
     }
 
     /// RUN with the screen as it was: 0 list of codehead's flashes up.
@@ -168,7 +184,7 @@ impl Keyboard {
 
         let still = {
             let term = self.term.lock();
-            let area = Rect::new(0, 0, term.columns() as u16, term.screen_lines() as u16);
+            let area = screen_area(&term);
             let mut buf = Buffer::empty(area);
             let cursor = veil.draw_bare(&term, &mut buf, area);
 
@@ -235,8 +251,11 @@ impl Keyboard {
     pub(super) fn draw(&self, buf: &mut Buffer, area: Rect) -> Option<Position> {
         let veil = self.veil();
 
-        // of another size (a form opened beside the editor): as much of it as fits
-        if let Some((still, cursor)) = &veil.still {
+        if let Some(still) = &veil.still {
+            // of another size (a form opened or closed beside the editor): the last screen of this one, else what fits
+            let sized = |screen: &&(Buffer, Option<Position>)| screen.0.area.as_size() == area.as_size();
+            let before = veil.before.as_ref().filter(sized).filter(|_| !sized(&still));
+            let (still, cursor) = before.unwrap_or(still);
             let shown = |at: Position| Position::new(area.x + at.x, area.y + at.y);
             let fits = still.area.intersection(Rect::new(0, 0, area.width, area.height));
 
@@ -247,6 +266,10 @@ impl Keyboard {
 
         veil.draw_bare(&self.term.lock(), buf, area)
     }
+}
+
+fn screen_area<T>(term: &Term<T>) -> Rect {
+    Rect::new(0, 0, term.columns() as u16, term.screen_lines() as u16)
 }
 
 /// ROW of TERM's screen as text, 1 char per cell (`\0`: the 2nd half of a wide one).
