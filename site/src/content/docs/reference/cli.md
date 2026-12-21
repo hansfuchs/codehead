@@ -13,6 +13,7 @@ codehead ctl <thread> '<json>'
 codehead setup [--dry]
 codehead side-jobs [--check]
 codehead density [--check] [path…]
+codehead comments [--strict] [--since <rev>] [path…]
 codehead account [list | add <claude|codex> <name> | remove <claude|codex> <name>]
 codehead space [list | add <id> | folder <id> <path>]
 codehead --version
@@ -34,6 +35,7 @@ codehead --update
 | `setup [--dry]` | the setup wizard, full screen: harnesses, home repo, crew, a tutorial in a sandbox (scripted agents, 0 tokens; your threads, agents and settings stay untouched), next steps. `--dry`: every screen, 0 writes |
 | `side-jobs [--check]` | who runs each [side job](/docs/concepts/models/#side-jobs); `--check`: 1 small call per job in the current dir, exit 1 on a fail |
 | `density [--check] [path…]` | the [density check](/docs/dx/code-quality/#density) on whole files: git's files below the paths (default: the current dir), every line counts. Fixes the blank lines; `--check`: lists them, exit 1 on a find |
+| `comments [--strict] [--since <rev>] [path…]` | the [one-line comments check](/docs/dx/code-quality/#one-line-comments): `path:line: size` per long comment, writes 0 bytes. Whole files of git below the paths, every line counts; `--since <rev>`: the lines added since that commit, untracked files whole. `--strict`: exit 1 on a find |
 | `account [list \| add … \| remove …]` | the [subscription accounts](/docs/concepts/agents/#subscription-accounts): `list` (each with its login and agents); `add <claude\|codex> <name>`: a browser sign-in (claude: piped stdin: a token of `claude setup-token`); `remove`: its login and dir gone. The agent form runs `add` on its own after a save |
 | `space [list \| add … \| folder …]` | the [spaces](/docs/concepts/spaces/): `list` (0 words too): 1 line per space with its folders, GitHub owners, subscriptions; `add <id>`: a new `spaces/<id>.toml`; `folder <id> <path>`: an existing folder into the space's `roots`. A missing spaces dir gets the shipped `personal` and `work` first |
 | `linear-key` | read a Linear API key from stdin into the keychain, see [issue trackers](/docs/guides/issue-trackers/) |

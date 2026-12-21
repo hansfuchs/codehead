@@ -1,0 +1,7 @@
+#!/bin/sh
+# one
+# two
+cat <<EOT
+# in heredoc
+EOT
+echo "#notcomment" # tail

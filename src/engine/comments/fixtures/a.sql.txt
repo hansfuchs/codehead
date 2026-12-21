@@ -1,0 +1,4 @@
+-- one
+-- two
+SELECT '-- no' FROM t; /* c
+d */

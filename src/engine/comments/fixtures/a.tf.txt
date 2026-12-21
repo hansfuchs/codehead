@@ -1,0 +1,7 @@
+# a
+// b
+/* c
+d */
+s = <<EOT
+# heredoc
+EOT

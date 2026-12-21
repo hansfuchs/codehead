@@ -20,6 +20,7 @@ thoughts = "hidden"                   # $CODEHEAD_THOUGHTS
 edits = "diff"                       # $CODEHEAD_EDITS
 lean_code = "full"                   # $CODEHEAD_LEAN_CODE
 density = "fix"                      # $CODEHEAD_DENSITY
+comments = "note"                    # $CODEHEAD_COMMENTS
 classify = ""                         # $CODEHEAD_CLASSIFY (empty: the 1st installed harness)
 review = ""                           # $CODEHEAD_REVIEW
 commit = ""                           # $CODEHEAD_COMMIT
@@ -68,6 +69,7 @@ output = 10.0
 | `edits` | `diff` | What an agent gets told, before its next turn, of edits in its worktree it did not make: `off`, `files` (files and line ranges) or `diff` (also your diff, max. 150 lines) |
 | `lean_code` | `full` | Code rules in the system prompt, new sessions only: `off`, `lite`, `full` or `ultra`. See [code quality](/docs/dx/code-quality/#lean-code) |
 | `density` | `fix` | Blank lines between the steps of an agent's added code, a guard directly under its variable: `off`, `note` (the agent gets the places) or `fix` (codehead changes the blank lines after the turn). See [code quality](/docs/dx/code-quality/#density) |
+| `comments` | `note` | Comments of an agent longer than 1 line or wider than the repo's width: `off` or `note` (the agent gets the places with its next message, once per comment). See [code quality](/docs/dx/code-quality/#one-line-comments) |
 | `classify` | the 1st installed harness | Side job: changes view tabs and order. Sorts the changed files into critical / high / medium / low and groups them (1 call per set of paths, in the background; cached in `threads/<id>/rank.json`), `off`: path rules only. Values of every side job: [models](/docs/concepts/models/#side-jobs) |
 | `review` | the 1st installed harness | Side job: changes view `V` reviews the branch diff (read-only tools on a harness) and returns findings (file, line, severity, title, body), kept in `threads/<id>/findings.json`; `off`: 0 reviews |
 | `commit` | the 1st installed harness | Side job: commit message drafts of `> ship` and the changes view |

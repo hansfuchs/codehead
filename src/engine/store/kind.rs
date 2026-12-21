@@ -112,8 +112,11 @@ pub(crate) enum Kind {
         #[serde(default, skip_serializing_if = "crate::domain::serialization::is_default")]
         size: u64,
     },
-    /// A harness session of the agent started (new or resumed): bytes of codehead's part of its
-    /// system prompt and of the codehead MCP tool schemas. The token report reads them.
+    /// The comments check after the agent's turn: SUMMARY, 1 line for the owner.
+    Comments {
+        summary: String,
+    },
+    /// A harness session started: bytes of codehead's system prompt part and MCP tool schemas, for the token report.
     Prefix {
         system: u64,
         tools: u64,

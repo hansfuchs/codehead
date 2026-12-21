@@ -9,6 +9,7 @@ pub(crate) mod checkouts;
 pub(crate) mod checks;
 pub(crate) mod client;
 pub(crate) mod codex;
+pub(crate) mod comments;
 pub(crate) mod density;
 pub(crate) mod editor_link;
 pub(crate) mod edits;

@@ -411,7 +411,9 @@ fn record_turn_end(agent: &str, host: &mut Host, pending_resume: &mut Option<Str
 
         let steps = host.take_steps(agent);
 
-        crate::engine::edits::turn_end(&host.id, &thread.work_dir(), agent, idle, steps);
+        if let Some(summary) = crate::engine::edits::turn_end(&host.id, &thread.work_dir(), agent, idle, steps) {
+            host.log(Some(agent), Kind::Comments { summary });
+        }
     }
 }
 

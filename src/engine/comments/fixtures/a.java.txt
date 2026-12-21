@@ -1,0 +1,7 @@
+/**
+ * Doc.
+ * More.
+ */
+class A { String s = """
+// text block
+"""; }

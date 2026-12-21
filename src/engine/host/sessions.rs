@@ -382,10 +382,17 @@ fn append_checks(agent: &str, text: &mut String, host: &mut Host) {
         .flatten();
 
     let density = crate::engine::edits::take_density(&host.id, agent);
+    let comments = crate::engine::edits::take_comments(&host.id, agent);
 
-    for note in [crate::engine::checks::red_note(&host.id), density, nudge, bench]
-        .into_iter()
-        .flatten()
+    for note in [
+        crate::engine::checks::red_note(&host.id),
+        density,
+        comments,
+        nudge,
+        bench,
+    ]
+    .into_iter()
+    .flatten()
     {
         text.push_str("\n\n");
         text.push_str(&note);

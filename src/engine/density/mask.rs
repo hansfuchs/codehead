@@ -36,15 +36,26 @@ enum State {
 
 /// Per line: true when it starts inside a string, block comment or heredoc of SYNTAX (the flags above).
 pub(crate) fn masked(lines: &[&str], syntax: u16) -> Vec<bool> {
+    starts(lines, syntax, |state| *state != State::Code)
+}
+
+/// Per line of LINES: true when the line starts inside a string or heredoc of SYNTAX.
+pub(crate) fn in_string(lines: &[&str], syntax: u16) -> Vec<bool> {
+    starts(lines, syntax, |state| {
+        matches!(state, State::Quote { .. } | State::Heredoc(_))
+    })
+}
+
+fn starts(lines: &[&str], syntax: u16, inside: fn(&State) -> bool) -> Vec<bool> {
     let mut state = State::Code;
 
     lines
         .iter()
         .map(|line| {
-            let inside = state != State::Code;
+            let at_start = inside(&state);
 
             scan_line(line, &mut state, syntax);
-            inside
+            at_start
         })
         .collect()
 }

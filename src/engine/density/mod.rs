@@ -3,13 +3,13 @@
 use std::path::Path;
 
 mod cli;
-mod mask;
+pub(crate) mod mask;
 mod rules;
 mod turn;
 
 pub(crate) use cli::main;
 pub(crate) use rules::Finding;
-pub(crate) use turn::after_turn;
+pub(crate) use turn::{added_lines, after_turn};
 
 /// What codehead does with dense code of an agent (setting `density`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -33,9 +33,8 @@ impl Mode {
     }
 }
 
-/// The comment and string syntax of PATH's language (`mask` flags). None: 0 code file the check
-/// knows (data, Markdown, lock files, minified code …).
-fn syntax(path: &str) -> Option<u16> {
+/// The comment and string syntax of PATH's language (`mask` flags). None: 0 code file the check knows.
+pub(crate) fn syntax(path: &str) -> Option<u16> {
     use mask::{BACKTICK, CHAR, HASH, HEREDOC, RAW, SLASH, SPANS, TRIPLE, VERBATIM_SINGLE};
 
     if path.contains(".min.") {
@@ -48,8 +47,8 @@ fn syntax(path: &str) -> Option<u16> {
         "rs" => Some(SLASH | RAW | CHAR | SPANS),
         "ts" | "tsx" | "mts" | "cts" | "js" | "jsx" | "mjs" | "cjs" => Some(SLASH | BACKTICK),
         "go" => Some(SLASH | BACKTICK | CHAR),
-        "c" | "h" | "cc" | "cpp" | "hpp" | "java" => Some(SLASH | CHAR),
-        "kt" | "kts" | "scala" | "swift" | "cs" => Some(SLASH | CHAR | TRIPLE),
+        "c" | "h" | "cc" | "cpp" | "hpp" => Some(SLASH | CHAR),
+        "java" | "kt" | "kts" | "scala" | "swift" | "cs" => Some(SLASH | CHAR | TRIPLE),
         "dart" => Some(SLASH | TRIPLE),
         "py" => Some(HASH | TRIPLE),
         "rb" => Some(HASH | SPANS | HEREDOC),
@@ -59,7 +58,7 @@ fn syntax(path: &str) -> Option<u16> {
 }
 
 /// Generated code: a marker in its first lines.
-fn generated(text: &str) -> bool {
+pub(crate) fn generated(text: &str) -> bool {
     text.lines()
         .take(5)
         .any(|line| line.contains("@generated") || line.contains("DO NOT EDIT"))

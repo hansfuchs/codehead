@@ -354,6 +354,11 @@ impl Thread {
         });
     }
 
+    /// The comments check after AGENT's turn (`Kind::Comments`): 1 line.
+    pub(super) fn note_comments(&mut self, agent: String, summary: &str) {
+        self.note(Note::line(agent, summary));
+    }
+
     /// AGENT's memory was summarized (`Kind::Compact`): 1 line until it speaks again.
     pub(super) fn note_memory(&mut self, agent: String, how: &str, (before, after): (u64, u64), why: &str) {
         self.notes.summarizing.remove(&agent);

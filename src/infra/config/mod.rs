@@ -27,6 +27,8 @@ pub(crate) struct File {
     pub lean_code: Option<String>,
     /// Blank lines between the steps of an agent's code: `off`, `note` (tells the agent) or `fix` (default).
     pub density: Option<String>,
+    /// An agent's long comments: `off` or `note` (default: tells the agent at its next turn).
+    pub comments: Option<String>,
     /// Old name of `classify`: `claude:<model>` or `off`.
     pub rank: Option<String>,
     /// Side jobs (`engine::side_jobs::Spec`). Unset: the 1st installed harness, its cheapest model.
@@ -172,7 +174,7 @@ fn get() -> File {
 }
 
 /// The plain keys of a settings file (the tables: colors, aliases, harness).
-const PLAIN_KEYS: [&str; 38] = [
+const PLAIN_KEYS: [&str; 39] = [
     "notes",
     "home",
     "device",
@@ -185,6 +187,7 @@ const PLAIN_KEYS: [&str; 38] = [
     "edits",
     "lean_code",
     "density",
+    "comments",
     "rank",
     "classify",
     "review",
@@ -213,6 +216,27 @@ const PLAIN_KEYS: [&str; 38] = [
     "colors.scheme",
 ];
 
+/// TRIMMED as the value of KEY, a setting of the code agents write: Err(why).
+fn code_check(key: &str, trimmed: &str) -> Result<(), String> {
+    let (known, choices) = match key {
+        "lean_code" => (
+            crate::engine::harness::LeanCode::parse(trimmed).is_some(),
+            "off, lite, full or ultra",
+        ),
+        "density" => (
+            crate::engine::density::Mode::parse(trimmed).is_some(),
+            "off, note or fix",
+        ),
+        _ => (crate::engine::comments::Mode::parse(trimmed).is_some(), "off or note"),
+    };
+
+    if known {
+        Ok(())
+    } else {
+        Err(format!("{key}: {choices}, not {trimmed}"))
+    }
+}
+
 /// Value V of setting KEY (a settings field: `messages`, `keys.sidebar`, `colors.accent` …): Err(why).
 pub(crate) fn validate(key: &str, value: &str) -> Result<(), String> {
     let trimmed = value.trim();
@@ -221,8 +245,7 @@ pub(crate) fn validate(key: &str, value: &str) -> Result<(), String> {
         "messages" if crate::domain::chat::Look::parse(trimmed).is_none() => Err(format!("messages: bubbles or lines, not {trimmed}")),
         "thoughts" if crate::domain::chat::Thoughts::parse(trimmed).is_none() => Err(format!("thoughts: hidden, folded or open, not {trimmed}")),
         "edits" if crate::engine::edits::Mode::parse(trimmed).is_none() => Err(format!("edits: off, files or diff, not {trimmed}")),
-        "lean_code" if crate::engine::harness::LeanCode::parse(trimmed).is_none() => Err(format!("lean_code: off, lite, full or ultra, not {trimmed}")),
-        "density" if crate::engine::density::Mode::parse(trimmed).is_none() => Err(format!("density: off, note or fix, not {trimmed}")),
+        "lean_code" | "density" | "comments" => code_check(key, trimmed),
         "ports" if crate::infra::portless::Mode::parse(trimmed).is_none() => Err(format!("ports: auto, portless or block, not {trimmed}")),
         "previews" if !matches!(trimmed, "auto" | "kitty" | "iterm2" | "sixel" | "off") => Err(format!("previews: auto, kitty, iterm2, sixel or off, not {trimmed}")),
         "motion" if !matches!(trimmed, "on" | "off") => Err(format!("motion: on or off, not {trimmed}")),
@@ -536,7 +559,7 @@ pub(crate) use prices::{Price, Tokens, price_of, prices};
 mod values;
 use values::env;
 pub(crate) use values::{
-    Sandbox, apply, code_editor, container_image, default_repo, defaults, density, editor, edits, endpoints,
+    Sandbox, apply, code_editor, comments, container_image, default_repo, defaults, density, editor, edits, endpoints,
     expand_aliases, home_repo, lean_code, messages, models, models_override, notes, ports, prefix, previews,
     prompt_rows, repaint, resolve_alias, sandbox, sandbox_tier, side_job, styles, thoughts,
 };

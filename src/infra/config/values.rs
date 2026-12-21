@@ -36,6 +36,7 @@ plain_keys! {
     "edits" => edits,
     "lean_code" => lean_code,
     "density" => density,
+    "comments" => comments,
     "rank" => rank,
     "classify" => classify,
     "review" => review,
@@ -183,6 +184,7 @@ pub(crate) fn defaults() -> File {
         edits: Some("diff".into()),
         lean_code: Some("full".into()),
         density: Some("fix".into()),
+        comments: Some("note".into()),
         editor: Some("auto".into()),
         code_editor: Some("auto".into()),
         ports: Some("auto".into()),
@@ -294,9 +296,15 @@ pub(crate) fn density() -> crate::engine::density::Mode {
         .unwrap_or_default()
 }
 
-/// Image + pdf previews in the files view: $`CODEHEAD_PREVIEWS`, else `previews`, else `auto`:
-/// `auto` (the protocol from the terminal's env), `kitty`, `iterm2`, `sixel`, or `off` (text
-/// previews only).
+/// Long comments of an agent: $`CODEHEAD_COMMENTS`, else `comments`, else note.
+pub(crate) fn comments() -> crate::engine::comments::Mode {
+    env("CODEHEAD_COMMENTS")
+        .or_else(|| get().comments.clone())
+        .and_then(|value| crate::engine::comments::Mode::parse(&value))
+        .unwrap_or_default()
+}
+
+/// Image + pdf previews in the files view: $`CODEHEAD_PREVIEWS`, else `previews`, else `auto`.
 pub(crate) fn previews() -> String {
     env("CODEHEAD_PREVIEWS")
         .or_else(|| get().previews.clone())

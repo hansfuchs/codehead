@@ -174,6 +174,10 @@ pub(crate) const DENSITY: Kind = Kind::Choice(&[
     ("note", "tells the agent at its next turn"),
     ("fix", "inserts the blank lines after its turn"),
 ]);
+pub(crate) const COMMENTS: Kind = Kind::Choice(&[
+    ("off", "0 check"),
+    ("note", "asks the agent at its next turn to shorten them"),
+]);
 pub(crate) const PORTS: Kind = Kind::Choice(&[
     ("auto", "portless when it is installed"),
     ("portless", "always portless"),

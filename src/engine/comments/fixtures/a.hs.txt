@@ -1,0 +1,5 @@
+{- block
+   two -}
+-- | Haddock one
+-- two
+main = putStrLn "-- no"

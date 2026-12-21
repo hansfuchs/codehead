@@ -1,0 +1,10 @@
+<!-- one
+two -->
+<script>
+// js one
+// js two
+</script>
+<style>
+/* css
+   two */
+</style>

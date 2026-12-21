@@ -35,6 +35,7 @@ pub(crate) mod ssh;
 pub(crate) mod stand_in;
 pub(crate) mod stray_paths;
 pub(crate) mod styles;
+pub(crate) mod syntax;
 pub(crate) mod terminal;
 pub(crate) mod tools;
 pub(crate) mod trackers;

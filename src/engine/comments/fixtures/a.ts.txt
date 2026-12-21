@@ -1,0 +1,9 @@
+/**
+ * One prose line.
+ */
+const t = `
+// in template
+`;
+// a
+// b
+const re = /\/\/ x/;

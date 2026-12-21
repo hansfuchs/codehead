@@ -56,7 +56,7 @@ fn file_findings(
 }
 
 /// Per file of a `git diff -U0` output: its path, its added lines (new side, 1-based).
-pub(super) fn added_lines(diff: &str) -> Vec<(String, BTreeSet<usize>)> {
+pub(crate) fn added_lines(diff: &str) -> Vec<(String, BTreeSet<usize>)> {
     let mut files: Vec<(String, BTreeSet<usize>)> = Vec::new();
 
     for line in diff.lines() {

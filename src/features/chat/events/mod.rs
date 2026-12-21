@@ -327,8 +327,8 @@ fn record_event(thread: &mut Thread, event: &Event) {
         // sequence lines: 0 chat rows (the agent card shows the step, a click on it the sequence box)
         Kind::Sequence { .. } => record_sequence(thread, event, agent),
         Kind::Edits { .. } => record_edits(thread, event, agent),
-        // a running sub-thread: 0 chat rows (the sub-threads row shows it); its end: a message
-        // of its agent
+        Kind::Comments { summary } => thread.note_comments(agent, summary),
+        // a running sub-thread has 0 chat rows (the sub-threads row shows it); its end is a message of its agent
         Kind::SubThread { .. } => record_sub_thread(thread, event, agent),
         Kind::SubStart { .. } => record_sub_start(thread, event, agent),
         Kind::SubInfo { .. } => record_sub_info(thread, event, agent),

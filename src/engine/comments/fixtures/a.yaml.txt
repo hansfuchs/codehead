@@ -1,0 +1,5 @@
+# one
+# two
+key: "# no"
+block: |
+  # in block scalar

@@ -1,6 +1,6 @@
 //! Each edit of an agent as it was made: `> undo` takes back exactly these, so the owner's lines stay.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -58,6 +58,27 @@ impl Steps {
             (Some(before), _) => self.done.push(Step { file, before, after }),
             (None, None) => {}
         }
+    }
+
+    /// Per file its edits changed (from DIR): the lines they added, trimmed.
+    pub(crate) fn added_lines(&self) -> HashMap<String, HashSet<String>> {
+        let mut added: HashMap<String, HashSet<String>> = HashMap::new();
+        let text = |content: &Content| String::from_utf8_lossy(content.as_deref().unwrap_or_default()).into_owned();
+
+        for (path, step) in self.done.iter().filter_map(|step| Some((step.file.to_str()?, step))) {
+            let before = text(&step.before);
+            let old: HashSet<&str> = before.lines().map(str::trim).collect();
+            let new = text(&step.after);
+
+            added.entry(path.to_string()).or_default().extend(
+                new.lines()
+                    .map(str::trim)
+                    .filter(|line| !old.contains(line))
+                    .map(String::from),
+            );
+        }
+
+        added
     }
 
     #[cfg(test)]

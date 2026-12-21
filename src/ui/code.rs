@@ -56,13 +56,7 @@ fn fences_language(out: &mut Vec<Source>, block: &mut Option<Source>, event: Eve
     }
 }
 
-fn syntaxes() -> &'static SyntaxSet {
-    static SET: OnceLock<SyntaxSet> = OnceLock::new();
-    SET.get_or_init(two_face::syntax::extra_newlines)
-}
-
-/// The syntax colors that fit the scheme: dark ones on a light base (paper), warm ones on a warm
-/// base (ember, amber), else cool ones.
+/// The syntax colors that fit the scheme: dark ones on a light base, warm ones on a warm base, else cool ones.
 fn theme(palette: &Palette) -> &'static Theme {
     static THEMES: OnceLock<[Theme; 3]> = OnceLock::new();
 
@@ -323,7 +317,7 @@ pub(crate) fn highlight(text: &str, language: &str) -> Lines {
 }
 
 fn highlight_all(text: &str, language: &str) -> Vec<Vec<(Color, char)>> {
-    let syntaxes = syntaxes();
+    let syntaxes = crate::infra::syntax::syntaxes();
     let language = language.to_lowercase();
     let syntax = syntaxes
         .find_syntax_by_token(token(&language))

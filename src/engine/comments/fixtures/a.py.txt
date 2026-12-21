@@ -1,0 +1,11 @@
+def f():
+    """Docstring one.
+
+    More.
+    """
+    s = """
+# not a comment
+"""
+    # c1
+    # c2
+    return s  # trailing

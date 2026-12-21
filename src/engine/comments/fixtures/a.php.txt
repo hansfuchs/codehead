@@ -1,0 +1,6 @@
+<?php
+# one
+// two
+/** doc
+ * x */
+$s = "// no";

@@ -1,0 +1,8 @@
+<template>
+  <!-- a
+  b -->
+</template>
+<script>
+// a
+// b
+</script>

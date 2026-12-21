@@ -1,0 +1,6 @@
+# a
+# b
+=pod
+doc
+=cut
+my $s = "# no";

@@ -1,0 +1,13 @@
+/// Doc line one.
+/// Doc line two.
+fn main() {
+    // one
+    // two
+    let url = "http://x // not";
+    let raw = r#"
+// inside raw
+"#;
+    /* block
+       two */
+    let x = 1; // trailing
+}

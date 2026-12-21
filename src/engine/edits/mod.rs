@@ -8,8 +8,11 @@ use serde::{Deserialize, Serialize};
 
 use super::{now_ms, store, write_atomic};
 
+mod checks;
 mod diff_files;
 mod steps;
+use checks::{checks_on, comments_check, density_check};
+pub(crate) use checks::{take_comments, take_density};
 use diff_files::{File, files};
 pub(crate) use steps::{Content, Kept, Steps};
 
@@ -69,6 +72,9 @@ pub(crate) struct State {
     /// Per agent: the density note of its last turn, for its next message.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     density: BTreeMap<String, String>,
+    /// The long comments check: its notes, what the agents heard of.
+    #[serde(default, skip_serializing_if = "crate::domain::serialization::is_default")]
+    comments: crate::engine::comments::Memory,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -191,15 +197,17 @@ fn copy_index(real: &Path, tmp: &Path) {
 pub(crate) fn turn_start(id: &str, dir: &Path, agent: &str, others_busy: bool) -> Option<Note> {
     let mode = crate::infra::config::edits();
 
-    // the density check needs the tree at the turn's start too
-    if mode == Mode::Off && crate::infra::config::density() == crate::engine::density::Mode::Off {
+    // the density and comments checks need the tree at the turn's start too
+    if mode == Mode::Off && !checks_on() {
         return None;
     }
 
     let now = tree(dir)?;
     let mut state = load(id);
+    let started = now_ms();
 
-    state.start(now, now_ms(), agent, others_busy);
+    state.start(now, started, agent, others_busy);
+    state.comments.start(agent, started);
     let note = state
         .seen
         .get(agent)
@@ -212,32 +220,18 @@ pub(crate) fn turn_start(id: &str, dir: &Path, agent: &str, others_busy: bool) -
     note
 }
 
-/// AGENT's turn ended (`ALL_IDLE`: 0 agents at work now): the density check on its added
-/// lines (mode fix: in its files), its edits (STEPS: 1 by 1) go in the log.
-pub(crate) fn turn_end(id: &str, dir: &Path, agent: &str, all_idle: bool, steps: Steps) {
-    let density = crate::infra::config::density();
-    if crate::infra::config::edits() == Mode::Off && density == crate::engine::density::Mode::Off {
-        return;
+/// AGENT's turn ended: runs the density and comments checks, logs its edits. Returns the comments line for the owner.
+pub(crate) fn turn_end(id: &str, dir: &Path, agent: &str, all_idle: bool, steps: Steps) -> Option<String> {
+    if crate::infra::config::edits() == Mode::Off && !checks_on() {
+        return None;
     }
 
-    let Some(mut end) = tree(dir) else { return };
+    let mut end = tree(dir)?;
     let mut state = load(id);
-    let density_note = state
-        .start
-        .get(agent)
-        .and_then(|start| crate::engine::density::after_turn(dir, start, &end, density));
 
-    if let Some(note) = density_note {
-        // mode fix changed files: they count as the agent's own edits
-        if density == crate::engine::density::Mode::Fix
-            && let Some(fixed) = tree(dir)
-        {
-            end = fixed;
-        }
+    density_check(&mut state, dir, agent, &mut end);
 
-        state.density.insert(agent.to_string(), note);
-    }
-
+    let comments = comments_check(&mut state, dir, agent, &end, &steps);
     let changed = state
         .start
         .get(agent)
@@ -255,15 +249,8 @@ pub(crate) fn turn_end(id: &str, dir: &Path, agent: &str, all_idle: bool, steps:
     state.end(end, ended, agent, all_idle);
     trim(&mut state);
     save(id, &state);
-}
 
-/// The density note of AGENT's last turn, once (`turn_end`).
-pub(crate) fn take_density(id: &str, agent: &str) -> Option<String> {
-    let mut state = load(id);
-    let note = state.density.remove(agent)?;
-
-    save(id, &state);
-    Some(note)
+    comments
 }
 
 /// Path → end (unix ms) of the last agent turn that changed it; others' edits meanwhile count too. None: 0 record.

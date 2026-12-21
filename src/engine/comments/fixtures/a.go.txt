@@ -1,0 +1,6 @@
+//go:build linux
+// Package x does.
+// More.
+package x
+var s = `
+// raw`

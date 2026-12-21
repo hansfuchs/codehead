@@ -1,0 +1,3 @@
+# a
+# b
+type Q { a: String }

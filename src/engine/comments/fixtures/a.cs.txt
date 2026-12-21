@@ -1,0 +1,5 @@
+/// <summary>
+/// x
+/// </summary>
+var s = @"
+// verbatim";

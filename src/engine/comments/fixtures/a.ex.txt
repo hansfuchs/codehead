@@ -1,0 +1,8 @@
+defmodule M do
+  @moduledoc """
+  Doc one.
+  Two.
+  """
+  # one
+  # two
+end
