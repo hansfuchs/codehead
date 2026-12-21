@@ -187,6 +187,7 @@ fn a_half_typed_command_stays_whole() {
     };
 
     types(&mut session, "3");
+    drawn(&mut session);
     let asked = answer(session.know());
 
     types(&mut session, "j");
