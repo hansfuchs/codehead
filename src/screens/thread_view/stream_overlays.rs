@@ -146,8 +146,7 @@ fn hover_row(view: &View, buf: &mut ratatui::buffer::Buffer, area: Rect, (y, dra
     );
 }
 
-/// The columns (left end, right end) of the box LINE is a row of: the blank pad before its bg,
-/// its width up to its bg's end. A row outside a box: none.
+/// The columns (left end, right end) of the box LINE is a row of, from its bg. A row outside a box: none.
 fn box_columns(line: &Line) -> Option<(usize, usize)> {
     let closed = line.spans.last().is_some_and(|span| span.style.bg.is_some());
     let pad: usize = line

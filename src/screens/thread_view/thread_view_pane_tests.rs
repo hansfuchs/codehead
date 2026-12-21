@@ -38,8 +38,7 @@ fn the_bar_starts_with_the_views() {
     assert!(!row0.contains("home"), "{row0}");
 }
 
-/// The threads popup → the card of this thread → ctrl+. → a → y: archived, the view goes
-/// to the start screen's threads popup; the prompt's draft stays.
+/// Archive from the threads popup: the view goes to the start screen's popup; the prompt's draft stays.
 #[test]
 fn archiving_this_thread_from_the_popup_goes_home() {
     let thread = crate::engine::store::Thread::new("archive from view", "task", Path::new("/tmp"), vec!["ada".into()]);
@@ -112,8 +111,7 @@ fn view_bar_shows_both_views_and_alt_digits_switch() {
     assert_eq!(view.panes.pane, Pane::Code);
 }
 
-/// Ctrl+.: the panel's menu right of the panel with its ship steps; the review's never over
-/// the cursor's row; the prompt's above the prompt; esc closes it, tab too and moves the focus on.
+/// ctrl+.: each region's menu has its own place, the review's never over the cursor's row; esc and tab close it.
 #[test]
 fn the_context_menu_opens_beside_the_thing_in_focus() {
     let mut view = view();

@@ -1,5 +1,4 @@
-//! Settings › harnesses: 1 group per installed harness, its defaults for codehead's agents
-//! (`[harness.<name>]` in codehead.toml). An agent's own value (agent form) wins.
+//! Settings › harnesses: each installed harness's defaults for codehead's agents; an agent's own value wins.
 
 use std::path::PathBuf;
 

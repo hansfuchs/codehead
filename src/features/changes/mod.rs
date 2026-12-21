@@ -1,8 +1,4 @@
-//! The changes view of a thread: the uncommitted changes (staged + unstaged + untracked; the
-//! panel's "all changes": the branch against its merge-base), 1 review box per file, ordered by what to
-//! review first (schema / API → logic → config → UI → docs → tests → generated). A box marked
-//! reviewed folds; a reviewed file whose diff changed shows `updated`. Unified or side by side by
-//! the room. Marks: `<thread dir>/review.json` (path → hash of the file's diff).
+//! The changes view of a thread: 1 review box per changed file, ordered by what to review first.
 
 pub(crate) mod review;
 
@@ -30,8 +26,7 @@ pub(crate) const SIDE_MIN: u16 = 170;
 
 use crate::domain::changes::{marks_path, read_marks};
 
-/// The review mark of hunk I of FILE: its key (`path#hash`: a changed hunk loses its mark, the
-/// others keep theirs) and its hash.
+/// The review mark of hunk I of FILE, (key, hash): a changed hunk loses its mark, the others keep theirs.
 fn hunk_mark(file: &FileDiff, i: usize) -> (String, u64) {
     use std::hash::{Hash, Hasher};
 
@@ -66,8 +61,7 @@ pub(crate) enum Act {
     Toast(String),
     /// Send this text to the thread (the review comments batch).
     Send(String),
-    /// The thread's agents do this task, as a message of the owner (the ship section's agent
-    /// steps): they know the thread's work, 0 sub-thread.
+    /// The thread's agents do this task, as a message of the owner: they know the thread's work, 0 sub-thread.
     Task(String),
     /// The chat right of the changes view: on / off (from 160 columns).
     ToggleSplit,
@@ -77,8 +71,7 @@ pub(crate) enum Act {
     Checkout(PathBuf),
     /// yazi on this file (its folder: the file is gone), to rename or delete it.
     Yazi(PathBuf),
-    /// An `@agent` in a comment / reply of the owner: TEXT to agents TO at once, CONTEXT (the
-    /// comment's thread) for the agents only.
+    /// An `@agent` in a comment of the owner: TEXT to agents TO at once, CONTEXT (its thread) for the agents only.
     Mention {
         to: Vec<String>,
         text: String,
@@ -86,8 +79,7 @@ pub(crate) enum Act {
     },
 }
 
-/// Lines of 1 file a comment is on: LINE (new side) shows it; LINES (`11-13, 15 · removed 14`)
-/// names a selection ("": LINE alone).
+/// Lines of 1 file a comment is on: LINE (new side) shows it; LINES names a selection ("": LINE alone).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Spot {
     pub path: String,
@@ -171,8 +163,7 @@ impl Row {
     }
 }
 
-/// A diff line of a file, for the selection: (old side, its number); added and context lines:
-/// the new side.
+/// A diff line of a file: (old side, its number). Added and context lines count on the new side.
 type LKey = (bool, u32);
 
 fn lkey(line: &DLine) -> Option<LKey> {
@@ -194,8 +185,7 @@ fn lines_label(keys: &std::collections::BTreeSet<LKey>) -> String {
     }
 }
 
-/// The review's own "all changes" view: 0 (or the branch has uncommitted changes), shown, closed
-/// by the owner (it stays closed until the branch is clean again).
+/// The review's own "all changes" view. Closed by the owner: it stays closed until the branch is clean again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum AutoAll {
     Off,
@@ -241,15 +231,13 @@ pub(crate) struct View {
     pending_cursor: Option<(String, usize)>,
     /// The source control panel (tab: the keys to it).
     scm: scm::Panel,
-    /// `d d`: the 1st `d` armed the delete of this row (panel: true, row index); the key before
-    /// this one's arm (any other key between: 0 delete).
+    /// `d d`: the 1st `d` armed the delete of this row (panel: true, row index); any other key between: 0 delete.
     del: Option<(bool, usize)>,
     del_prev: Option<(bool, usize)>,
     /// The commits a running push takes (oids, newest first): the PUSHING group, since when.
     pub(crate) pushing: Vec<String>,
     pub(crate) pushing_at: Option<Instant>,
-    /// The push of another process (an agent, shell mode) its lock shows: who. HOLD: it ended,
-    /// its commits stay in PUSHING until the read after it.
+    /// Who runs the push of another process. HOLD: it ended, its commits stay in PUSHING until the read after it.
     pub(crate) push_by: Option<String>,
     push_hold: bool,
     /// Tests: the branch the agent steps name (0 git repo).
@@ -264,8 +252,7 @@ pub(crate) struct View {
     /// The agents (the `@` dropdown of the comment modal), the thread's members.
     pub agents: Vec<crate::domain::agents::Agent>,
     pub members: Vec<String>,
-    /// The branch's changes against its merge-base (the panel's "all changes" row): comments and
-    /// reviewed marks (own file), 0 git steps. Else the uncommitted changes.
+    /// The branch's changes against its merge-base, 0 git steps. False: the uncommitted changes.
     all: bool,
     /// The "all changes" view the review opened by itself (0 uncommitted changes).
     auto_all: AutoAll,
@@ -317,8 +304,7 @@ fn read_only_key(key: KeyEvent) -> bool {
     }
 }
 
-/// The thread of comment C for the modal: the comment, then its replies (UPTO: the ones before
-/// that reply, the edited one).
+/// The thread of COMMENT for the modal: the comment, then its replies (UPTO: only the ones before that reply).
 fn thread_lines(comment: &Comment, upto: Option<usize>) -> Vec<QLine> {
     let mut out = vec![QLine::Gap];
 
@@ -345,8 +331,7 @@ fn stamp(at: u64) -> String {
     }
 }
 
-/// A row of a comment in the file view: its head, a text line, a reply's head, a reply's text
-/// line.
+/// A row of a comment in the file view: its head, a text line, a reply's head, a reply's text line.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum CLine {
     Head,
@@ -378,8 +363,7 @@ fn code_bg() -> ratatui::style::Color {
     theme::pal().surface0
 }
 
-/// The worktree line of each line of hunk H: added and context lines their own, a removed line
-/// the line it sat before.
+/// The worktree line of each line of HUNK: a removed line gets the line it sat before.
 fn worktree_lines(hunk: &Hunk) -> Vec<u32> {
     let mut next = hunk.new.max(1);
 
@@ -398,8 +382,7 @@ fn worktree_lines(hunk: &Hunk) -> Vec<u32> {
         .collect()
 }
 
-/// The patch pick of KEYS (selected lines) in FILE: added lines by number, removed lines by (the
-/// new-side line they sit before, their text).
+/// The patch pick of KEYS in FILE: added lines by number, removed lines by (the new-side line below, their text).
 fn pick_of(file: &FileDiff, keys: &std::collections::BTreeSet<LKey>) -> patch::Pick {
     let mut pick = patch::Pick::default();
 

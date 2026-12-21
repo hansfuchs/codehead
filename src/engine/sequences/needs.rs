@@ -4,9 +4,7 @@ use std::collections::BTreeMap;
 
 use super::Resolved;
 
-/// Problems of the nodes for AGENT (the sequence's agent): needs their agent lacks (a guest's own
-/// for its steps), a guest not in the roster, node errors. (node index, text). DIR: the work dir
-/// (skills of the project).
+/// (node index, problem) of the nodes for AGENT: missing needs, unknown guests. DIR: the work dir (project skills).
 pub(crate) fn warnings(
     nodes: &[Resolved],
     agent: &str,

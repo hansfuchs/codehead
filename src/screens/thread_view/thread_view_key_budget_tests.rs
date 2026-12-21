@@ -1,5 +1,4 @@
-//! The key budget of the thread view's tasks: a task with 0 key of its own takes `ctrl+.` and
-//! its letter, 2 keys, from the prompt.
+//! The key budget: a task with 0 key of its own takes `ctrl+.` and its letter, 2 keys, from the prompt.
 
 use super::*;
 

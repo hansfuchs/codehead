@@ -5,8 +5,7 @@ pub(super) fn open_url(url: &str) -> bool {
     crate::infra::browser::open_url(url)
 }
 
-/// Run yazi on TARGET full screen: the terminal modes off (raw, mouse, paste, keyboard flags,
-/// alternate screen), yazi, the modes on again, a full redraw. Returns yazi's picked paths.
+/// Run yazi on TARGET full screen, codehead's terminal modes off meanwhile. Returns yazi's picked paths.
 pub(super) fn run_outside<B: Backend>(term: &mut Terminal<B>, target: &Path) -> Result<Vec<String>, String> {
     if crate::infra::paths::which("yazi").is_none() {
         return Err("yazi: not on PATH (brew install yazi)".into());
@@ -32,8 +31,7 @@ pub(super) fn run_outside<B: Backend>(term: &mut Terminal<B>, target: &Path) -> 
         .collect())
 }
 
-/// Run ARGV (with ENV) full screen: codehead's terminal modes off (raw, mouse, paste,
-/// keyboard flags, alternate screen), the program, the modes on again, a full redraw.
+/// Run ARGV (with ENV) full screen: codehead's terminal modes off, the program, the modes on, a full redraw.
 pub(super) fn suspended<B: Backend>(
     term: &mut Terminal<B>,
     argv: &[std::ffi::OsString],

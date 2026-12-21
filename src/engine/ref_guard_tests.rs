@@ -20,8 +20,7 @@ fn names(refs: &[MovedRef]) -> Vec<&str> {
     refs.iter().map(|moved| moved.name.as_str()).collect()
 }
 
-/// An agent in a linked worktree points `main` at its own commit and adds a replace ref: both
-/// are reported with their put-back command; its own branch's new commit is not.
+/// `main` moved to the agent's commit and a new replace ref are reported; its own branch's new commit is not.
 #[test]
 fn a_moved_branch_and_a_replace_ref_are_reported() {
     let dir = crate::infra::fixture::temp_dir("refs");
@@ -64,8 +63,7 @@ fn a_moved_branch_and_a_replace_ref_are_reported() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The turn checks out an old branch in a new worktree and fast-forwards it to `main` (the
-/// owner asked): the worktree is the thread's now, so is the branch: 0 report.
+/// The turn checks out an old branch in a new worktree: it is the thread's now, so moving it gives 0 report.
 #[test]
 fn a_branch_of_a_new_checkout_of_the_thread_is_its_own() {
     let dir = crate::infra::fixture::temp_dir("refs-new-checkout");
@@ -95,8 +93,7 @@ fn a_branch_of_a_new_checkout_of_the_thread_is_its_own() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A moved branch of another open thread or of a worktree of 0 thread is other work; a branch
-/// of an archived thread or of 0 worktree is 0 one's.
+/// A branch of another open thread or a worktree of 0 thread is other work; of an archived thread or 0 worktree is not.
 #[test]
 fn only_branches_checked_out_by_others_are_reported() {
     let dir = crate::infra::fixture::temp_dir("refs-others");

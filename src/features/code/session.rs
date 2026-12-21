@@ -1,5 +1,4 @@
-//! 1 editor in a pseudo terminal: alacritty's PTY, its reader thread (the VT parser writes the
-//! grid), the bytes codehead's keys, mouse and pastes become.
+//! 1 editor in a pseudo terminal: alacritty's PTY and reader thread, and the bytes the owner's input becomes.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -28,8 +27,7 @@ use super::row::Live;
 use super::turns::Why;
 use super::watch::Left;
 
-/// The env a hosted editor must not see: it would think it runs in codehead's terminal, or in a
-/// multiplexer it can talk to.
+/// The env hidden from the editor: it would think it runs in codehead's terminal, or in a multiplexer.
 const HIDDEN_ENV: [&str; 7] = [
     "TMUX",
     "TMUX_PANE",
@@ -184,8 +182,7 @@ pub(crate) struct Session {
     focused: bool,
 }
 
-/// `env`'s ARGV: the hidden vars unset (alacritty's env only sets: "" would still count as
-/// set), then the editor's ARGV.
+/// ARGV under `env`, which unsets the hidden vars: alacritty can only set them, and "" would still count as set.
 fn env_argv(argv: &[String]) -> Vec<String> {
     let hidden = HIDDEN_ENV.iter().map(|key| (*key).to_string()).chain(
         std::env::vars()
@@ -283,8 +280,7 @@ impl Session {
         crate::infra::spawn::continue_stopped(self.pid);
     }
 
-    /// Helix in the palette in use: codehead's scheme changed while it ran. Only once it has the
-    /// alternate screen: before that the signal would end it.
+    /// Helix in the changed palette, only once it has the alternate screen: before that the signal would end it.
     pub(super) fn recolor(&mut self) {
         let palette = crate::domain::palette::pal();
         let same = self
@@ -352,8 +348,7 @@ impl Session {
         locks().pressed(&self.keyboard.root, Instant::now());
     }
 
-    /// The owner's yes to the agent that asks for a file here: unsaved text to the disk first.
-    /// False: 0 agent asks.
+    /// The owner's yes to the agent that asks for a file here: saves unsaved text first. False: 0 agent asks.
     fn grant(&self) -> bool {
         let now = Instant::now();
         let mut locks = locks();
@@ -406,8 +401,7 @@ impl Session {
         true
     }
 
-    /// EVENT over AREA (where the editor was drawn) to the program.
-    /// Hover and the wheel leave it untouched: they change 0 state worth keeping.
+    /// EVENT over AREA to the program; hover and the wheel leave it untouched: they change 0 state worth keeping.
     pub(crate) fn mouse(&mut self, event: MouseEvent, area: Rect) {
         let at = Position::new(event.column, event.row);
         let area = self.overlay.editor(area);
@@ -494,8 +488,7 @@ impl Session {
         self.keyboard.resized();
     }
 
-    /// FOCUSED as the program hears it: `CSI I` / `CSI O` once it asks for focus reports.
-    /// 0 focus while the terminal's window has none.
+    /// Tells the program FOCUSED once it asks for focus reports; 0 focus while the terminal's window has none.
     pub(crate) fn focus(&mut self, focused: bool) {
         let focused = focused && super::WINDOW_FOCUS.get();
         if self.focused == focused {
@@ -547,8 +540,7 @@ impl Session {
         cursor.filter(|_| shown.is_none())
     }
 
-    /// The DECSCUSR number of the cursor the program asked for (a beam in Neovim's insert mode);
-    /// 0: it asked for none, the terminal's own.
+    /// The DECSCUSR number of the cursor the program asked for; 0: it asked for none, the terminal's own.
     pub(crate) fn cursor_shape(&self) -> u8 {
         let style = self.term.lock().cursor_style();
         let steady = u8::from(!style.blinking);
@@ -561,8 +553,7 @@ impl Session {
         }
     }
 
-    /// The program gets SIGHUP; WAIT: back once it was reaped (2 s at most: one that ignores
-    /// SIGHUP keeps its reader thread, never the caller).
+    /// The program gets SIGHUP; WAIT: back once it was reaped, 2 s at most, as a program can ignore SIGHUP.
     pub(crate) fn stop(mut self, wait: bool) {
         let _ = self.sender.send(Msg::Shutdown);
 

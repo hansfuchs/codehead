@@ -3,8 +3,7 @@ use std::fs::{File, OpenOptions};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::OpenOptionsExt;
 
-/// A live pty: keys can come. Its other end closed (the window gone): gone, so no crossterm
-/// read spins on it. A pipe: no tty.
+/// A closed pty counts as gone, so no crossterm read spins on it.
 #[test]
 fn tty_gone_on_hang_up_and_on_no_tty() {
     if crate::infra::sandbox::skip_nested("a pty") {
@@ -66,8 +65,7 @@ fn input_flags(fd: i32) -> libc::tcflag_t {
     super::line_settings(fd).unwrap().c_iflag
 }
 
-/// A CLI that ends in raw mode (`stty raw`): run in the foreground, the terminal gets its line
-/// settings back (enter → newline); run plain, it stays raw.
+/// A CLI that ends in raw mode gets the line settings back only when run in the foreground.
 #[test]
 fn a_foreground_command_gets_the_line_settings_back() {
     if crate::infra::sandbox::skip_nested("a pty") {

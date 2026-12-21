@@ -36,8 +36,7 @@ fn host_view_key(key: KeyEvent, thread_list: &mut ThreadList) -> Out {
     }
 }
 
-/// The list keys on the cards (letters only in manage mode: switch mode types a filter).
-/// True: KEY moved the cursor.
+/// The list keys on the cards; letters only in manage mode (switch mode types a filter). True: KEY moved the cursor.
 fn cursor_key(thread_list: &mut ThreadList, key: &KeyEvent, count: usize) -> bool {
     use crate::ui::sidebar_nav::{Letters, Move};
 

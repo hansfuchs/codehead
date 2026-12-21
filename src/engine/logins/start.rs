@@ -1,5 +1,4 @@
-//! The interactive steps of the logins (`Source`): at codehead's start for each harness that is
-//! due, or `codehead login-token <harness>`.
+//! The interactive steps of the logins: at codehead's start for each harness that is due, or by `login-token`.
 
 use std::time::Duration;
 
@@ -18,8 +17,7 @@ fn skipped_lately(harness: &str) -> bool {
         .is_ok_and(|at| at.elapsed().is_ok_and(|age| age < SKIP_FOR))
 }
 
-/// LOGIN's login exists where its sandbox finds it: `FileStore` its file (or a sign-in codehead
-/// ran); every other source: yes (its values say).
+/// `FileStore`: its file exists, or codehead ran a sign-in. Every other source: yes (its values say).
 pub(super) fn signed_in(login: &Login) -> bool {
     match &login.source {
         Source::FileStore { file, .. } => {
@@ -29,8 +27,7 @@ pub(super) fn signed_in(login: &Login) -> bool {
     }
 }
 
-/// LOGIN needs its interactive step at codehead's start: its OS hides the login, the harness is
-/// installed and sandboxed, 0 variable in the env, 0 recent skip, and its source lacks a login.
+/// Hidden login, harness installed and sandboxed, 0 variable in the env, 0 recent skip, 0 login in its source.
 fn due(login: &Login) -> bool {
     let installed =
         crate::engine::harnesses::get(login.harness).is_some_and(|harness| crate::infra::paths::on_path(harness.bin));
@@ -54,8 +51,7 @@ fn due(login: &Login) -> bool {
     }
 }
 
-/// At codehead's start, on a terminal: the step of each harness that is due (`due`). A failed
-/// step says why and waits `SKIP_FOR`; codehead starts either way.
+/// Needs a terminal. A failed step says why and waits `SKIP_FOR`; codehead starts either way.
 pub(crate) fn ensure_at_start() {
     use std::io::IsTerminal as _;
 
@@ -104,8 +100,7 @@ pub(super) fn last_error(harness: &str) -> Option<String> {
         .filter(|text| !text.trim().is_empty())
 }
 
-/// LOGIN's interactive step; ASKED: the owner ran `codehead login-token` (a piped token counts).
-/// Ok: what was done.
+/// ASKED: the owner ran `codehead login-token` (a piped token counts). Ok: what was done.
 pub(super) fn sign_in(login: &Login, asked: bool) -> Result<String, String> {
     use std::io::IsTerminal as _;
 

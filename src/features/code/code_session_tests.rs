@@ -160,8 +160,7 @@ fn a_hidden_var_is_unset_not_empty() {
     assert!(row.starts_with("unset"), "{row:?}");
 }
 
-/// The editor hears the window's focus: out on a blur, in again at the next key (a terminal
-/// without focus reports).
+/// The editor hears the window's focus: out on a blur, in again at the next key (a terminal without reports).
 #[test]
 fn the_focus_of_the_window_reaches_the_program() {
     use crate::features::code::window_event;
@@ -248,8 +247,7 @@ fn the_veil_leaves_out_an_old_answer() {
     assert_eq!(row.trim_end(), "mine");
 }
 
-/// The form opens beside the editor: codehead asks it only once it had time to redraw at its
-/// new size, else the screen kept for the question shows cut off.
+/// The editor is asked only once it had time to redraw at its new size, else the kept screen shows cut off.
 #[test]
 fn the_veil_waits_for_the_redraw_after_a_resize() {
     let session = Session::start(Path::new("/"), shell("sleep 2"), 40, 4).expect("a pty");

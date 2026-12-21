@@ -1,6 +1,5 @@
 #!/bin/sh
-# CI's Codex-only profile: a stand-in `codex` (0 login, 0 network) with the `codex exec` interface
-# codehead's side jobs use. It answers every prompt with "ok": {"answer": "ok"} with a schema.
+# CI's Codex-only profile: a stand-in `codex` (0 login, 0 network) that answers every prompt with "ok".
 last=""
 schema=""
 while [ $# -gt 0 ]; do

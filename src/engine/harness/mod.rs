@@ -1,8 +1,4 @@
-//! 1 harness process per agent and thread. Claude Code: `claude -p` with stream-json in and out;
-//! prompts go in as user messages on stdin (the process queues them while a turn runs),
-//! permission requests and questions come out as `control_request`s, answered on stdin with a
-//! `control_response` once the owner picks. Codex: `codex app-server` (`engine::codex`). Every
-//! other harness: ACP (`engine::acp`).
+//! 1 harness process per agent and thread: Claude Code over stream-json, Codex over its app server, others over ACP.
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
@@ -23,19 +19,16 @@ pub(crate) enum Out {
     Control(String, Value),
     /// Plan limits: window → (used %, resets at).
     Limits(Vec<(String, f64, Option<u64>)>),
-    /// Agent text not final yet (a token chunk): shown live, 0 log line. The final text comes
-    /// as `Kind::Text`.
+    /// A token chunk of agent text: shown live, 0 log line. The final text comes as `Kind::Text`.
     Delta(String),
-    /// The process PID ended: its last stderr lines. The PID tells a session the host replaced
-    /// (its reader ends after the new session started) from the agent's live one.
+    /// The PID tells a session the host replaced (its reader ends late) from the agent's live one.
     Exit {
         pid: u32,
         err: String,
     },
     /// MCP servers as a harness saw them (harness, rows): for the settings' MCP tab.
     Mcp(String, Vec<(String, super::servers::Status)>),
-    /// Tokens of the running turn so far: the cost box shows them live, the turn end replaces
-    /// them with its final numbers.
+    /// Tokens of the running turn so far: the turn end replaces them with its final numbers.
     Usage(TurnUse),
 }
 
@@ -66,8 +59,7 @@ impl TurnUse {
     }
 }
 
-/// Model prices (`[prices]` of the config) for a new session: edits apply to the next one. Tests:
-/// 0 prices, never the machine's config.
+/// Edits of `[prices]` apply to the next session. Tests: 0 prices, never the machine's config.
 pub(super) fn price_table() -> Prices {
     if cfg!(test) {
         Prices::new()
@@ -90,8 +82,7 @@ pub(super) fn priced_usd(prices: &Prices, model: &str, usage: TurnUse) -> f64 {
     })
 }
 
-/// A resumed Claude Code session: its transcript into the project dir of SPEC's dir first (the
-/// thread moved to another work dir; `--resume` looks there). A failed copy: a note via TX.
+/// `--resume` looks in the project dir of SPEC's dir, and the thread may have moved. A failed copy: a note via TX.
 fn carry_transcript(spec: &Spec, tx: &Sender<(String, Out)>) {
     let Some(session) = spec.resume else {
         return;
@@ -147,8 +138,7 @@ pub(crate) struct Spec<'a> {
     pub exe: &'a Path,
     /// More dirs the agent may work in (the thread's other checkouts).
     pub extra: &'a [PathBuf],
-    /// The thread's space: its subscription (in `agent.account`), its claude state dir, its home
-    /// repo. None: 0 space.
+    /// The thread's space: its subscription, its claude state dir, its home repo. None: 0 space.
     pub space: Option<&'a crate::domain::spaces::Space>,
 }
 
@@ -173,8 +163,7 @@ impl Session {
 /// The protocol of a session on the harness's stdin: Claude Code's stream-json or ACP.
 pub(crate) trait Driver {
     fn prompt(&mut self, text: &str) -> Result<(), String>;
-    /// Allow request ID, with INPUT as the tool's input (a question's input carries the answers;
-    /// ACP: `_option`, the picked option id).
+    /// INPUT: the tool's input; a question's carries the answers, an ACP one `_option` (the picked option id).
     fn allow(&mut self, id: &str, input: &Value) -> Result<(), String>;
     fn deny(&mut self, id: &str, why: &str) -> Result<(), String>;
     /// Stop the running turn (the session stays).
@@ -191,8 +180,7 @@ pub(crate) trait Driver {
     fn answer_hook(&mut self, _id: &str, _output: &Value) -> Result<(), String> {
         Err("0 hooks".into())
     }
-    /// Ask the harness to compact its context, FOCUS: what the summary keeps. False: the
-    /// harness has 0 compaction of its own (the host restarts the session with a summary).
+    /// FOCUS: what the summary keeps. False: 0 compaction of its own, the host restarts the session with a summary.
     fn compact(&mut self, _focus: &str) -> Result<bool, String> {
         Ok(false)
     }
@@ -202,8 +190,7 @@ pub(crate) trait Driver {
 struct ClaudeStream(ChildStdin);
 
 impl ClaudeStream {
-    /// Claude Code asks before and after each edit, in every permission mode. HOOK (s): longer
-    /// than the host ever waits for the owner's file.
+    /// Claude Code asks before and after each edit. HOOK (s): longer than the host ever waits for the owner's file.
     fn ask_for_hooks(&mut self) -> Result<(), String> {
         const HOOK: u64 = 3600;
         let edits = "Edit|Write|MultiEdit|NotebookEdit";

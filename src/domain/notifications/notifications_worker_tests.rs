@@ -22,8 +22,7 @@ fn a_merged_pr_is_never_read_again_a_closed_one_rarely() {
     assert_eq!(reads(CLOSED_EVERY), [false, true, true]);
 }
 
-/// A merged PR is never read again: a pass carries its open conditions, never its merged note
-/// (`pr_pass` adds that one each pass: 1 copy more every time), 0 note of PR 61 for PR 6.
+/// A merged PR is never read again: a pass carries its open conditions, never its merged note (`pr_pass` adds it).
 #[test]
 fn a_pr_not_read_keeps_its_own_notes_but_not_the_merged_one() {
     let thread = store::Thread::new("carry", "task", std::path::Path::new("/tmp"), Vec::new());

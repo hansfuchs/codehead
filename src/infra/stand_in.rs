@@ -1,7 +1,4 @@
-//! The stand-in: codehead under the name of a build or check program (`cargo`, `just`, …) on the
-//! agents' PATH. It runs the real program with input, output, signals and exit code unchanged,
-//! and notes how it ended for the chat's rows: program, arguments, folder, times, exit code.
-//! Never the output.
+//! The stand-in: codehead as `cargo`, `just`, … on the agents' PATH, runs the real one and notes how it ended.
 
 use std::ffi::OsString;
 use std::io::Write;
@@ -12,8 +9,7 @@ use std::sync::atomic::{AtomicI32, Ordering};
 
 use serde::{Deserialize, Serialize};
 
-/// shortcut: a fixed list, not the programs `.codehead/checks.toml` names; add those once a
-/// project checks with another program.
+/// shortcut: a fixed list, not the programs of `.codehead/checks.toml`, add those once a project uses another one.
 pub(crate) const PROGRAMS: [&str; 7] = ["cargo", "just", "make", "npm", "pnpm", "pytest", "go"];
 /// The file the notes go to: set by the host for each agent.
 pub(crate) const NOTES_VAR: &str = "CODEHEAD_RAN";
@@ -79,8 +75,7 @@ pub(crate) fn main(name: &str) -> ! {
 
     CHILD.store(child.id() as i32, Ordering::SeqCst);
 
-    // after the spawn: an ignored signal stays ignored in the program
-    // SAFETY: plain handlers, set before the stand-in starts a thread
+    // SAFETY: plain handlers, set before a thread starts; after the spawn, as a child inherits an ignored signal
     unsafe {
         // the terminal sends ^C and ^\ to the program as well (1 process group): the stand-in waits
         libc::signal(libc::SIGINT, libc::SIG_IGN);
@@ -138,9 +133,7 @@ fn write_note(path: &Path, note: &Note) -> std::io::Result<()> {
         .write_all(line.as_bytes())
 }
 
-/// The notes in PATH of runs that started at FROM or later.
-/// shortcut: reads the whole file, which grows by 1 line per run for the life of the agent's
-/// temp dir; cut it at turn start once calls end slowly in long-lived threads.
+/// shortcut: reads the whole file (1 line per run), cut it at turn start once calls end slowly in long-lived threads.
 pub(crate) fn notes_since(path: &Path, from: u64) -> Vec<Note> {
     let Ok(text) = std::fs::read_to_string(path) else {
         return Vec::new();

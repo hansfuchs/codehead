@@ -144,8 +144,7 @@ impl App {
         });
     }
 
-    /// Avatars on screen (agents tab, agent form, picker, menu, new-thread sidebar): they animate
-    /// at 30 fps.
+    /// Avatars on screen: they animate at 30 fps.
     pub(crate) fn avatars_on_screen(&self) -> bool {
         crate::domain::motion::on()
             && (matches!(self.overlays.modal, Some(Modal::Agent(_)))
@@ -161,8 +160,7 @@ impl App {
         // the where row's branches: the pick stays on its choice
         poll_controls(self, &mut dirty);
 
-        // the thread list: its reads, its jobs (archive, delete, edit: this screen's rows again),
-        // the menu's jobs too
+        // the thread list: its reads and jobs, the menu's jobs too
         let shown = poll_thread_list(self, &mut dirty);
 
         poll_thread_rows(self, &mut dirty, shown);

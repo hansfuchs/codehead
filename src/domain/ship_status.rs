@@ -1,6 +1,4 @@
-//! What "commit thread" / "commit all" (changes view) does now, per thread, in this process: the chat's ship row, the commit box and
-//! the thread cards read it. A ship runs off the UI thread and outlives the thread view: its end
-//! (the drafted message, the error) stays here until the next ship or a dismiss.
+//! What a ship does now, per thread. It outlives the thread view: its end stays until the next ship or a dismiss.
 
 use std::collections::HashMap;
 use std::sync::Mutex;

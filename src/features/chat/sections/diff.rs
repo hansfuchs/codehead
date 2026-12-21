@@ -1,5 +1,4 @@
-//! The hunks of a changed file: old and new side by side where the lines fit in their half, else
-//! 1 column. Blocks with only added or only removed lines take the whole width.
+//! The hunks of a changed file: old and new side by side where the lines fit in their half, else 1 column.
 
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};

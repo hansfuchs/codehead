@@ -2,8 +2,7 @@ use super::{HashSet, chat};
 
 pub(super) struct StreamState {
     pub(super) drawn: chat::Drawn,
-    /// An agent picked in the search bar: the draw of all items (`drawn` shows its items only),
-    /// the one the next frame reuses.
+    /// An agent picked in the search bar: the draw of all items (`drawn` shows its items only), reused next frame.
     pub(super) full: Option<chat::Drawn>,
     pub(super) dirty: bool,
     pub(super) width: u16,
@@ -15,8 +14,7 @@ pub(super) struct StreamState {
     pub(super) thoughts: chat::Thoughts,
     pub(super) open_thoughts: HashSet<usize>,
     pub(super) all_thoughts: bool,
-    /// Inside the open sections: the parts (run, part) the owner turned, the runs that show
-    /// what ran.
+    /// Inside the open sections: the parts (run, part) the owner turned.
     pub(super) parts: HashSet<(usize, usize)>,
     pub(super) steps: HashSet<usize>,
     /// Per agent: live text not logged yet (token chunks), shown at the end of the stream.

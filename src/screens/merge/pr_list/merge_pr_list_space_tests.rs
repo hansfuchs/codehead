@@ -16,8 +16,7 @@ fn space(id: &str, owner: &str) -> Space {
     }
 }
 
-/// The crew's PRs with their URLs, `owner` scope on all: acme in work, me in personal, other in
-/// 0 space.
+/// The crew's PRs, `owner` scope on all: acme in work, me in personal, other in 0 space.
 fn spaced() -> super::PrList {
     let mut list = crew();
 

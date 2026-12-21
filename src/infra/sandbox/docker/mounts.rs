@@ -1,6 +1,4 @@
-//! What a container's bind mounts reach: what the sandbox reaches, 0 more. A bind of a hidden
-//! path is refused; inside a bind, each path the sandbox hides or keeps read only gets a mount of
-//! its own on top (a tmpfs, an empty file, a read-only bind).
+//! A container's bind mounts reach what the sandbox reaches: paths it hides or keeps read only get a mount on top.
 
 use std::path::{Path, PathBuf};
 
@@ -19,8 +17,7 @@ pub(super) enum Access {
 pub(crate) struct Guard {
     /// The sandbox's rules, parents first (`Policy::rules`).
     pub rules: Vec<(Rule, PathBuf)>,
-    /// Where a bind's source may lie besides the write paths: $HOME, temp. A container runs as
-    /// root: `/etc`, `/run` hold what the owner never reads (a root socket, a password hash).
+    /// Where a bind's source may lie besides the write paths: a container is root, `/etc` and `/run` hold secrets.
     pub roots: Vec<PathBuf>,
     /// An empty file: bound over a hidden file.
     pub empty: PathBuf,

@@ -5,8 +5,7 @@ pub(crate) fn git_in(dir: &Path, args: &[&str], stdin: &str) -> Result<String, S
     crate::infra::git::run(dir, args, None, Some(stdin.as_bytes()))
 }
 
-/// The diff of PATH in DIR: against REV (None: the index) to the worktree. A file outside the
-/// index (and outside REV): a new-file diff.
+/// The diff of PATH in DIR from REV (None: the index) to the worktree. Outside both: a new-file diff.
 pub(crate) fn file_diff(dir: &Path, rev: Option<&str>, path: &str) -> Result<String, String> {
     let in_index = git(dir, &["ls-files", "--error-unmatch", "--", path]).is_ok();
     let in_rev = rev.is_some_and(|rev| git(dir, &["cat-file", "-e", &format!("{rev}:{path}")]).is_ok());
@@ -33,8 +32,7 @@ pub(crate) fn file_diff(dir: &Path, rev: Option<&str>, path: &str) -> Result<Str
 
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
-/// PICK (on the worktree's DIFF) on the index's diff CACHED: the picked lines that are staged, by
-/// text, in order. None: 0 of them.
+/// The lines of PICK that are staged, matched by text, as a pick on the index's diff CACHED. None: 0 of them.
 pub(crate) fn index_pick(diff: &str, cached: &str, pick: &patch::Pick) -> Option<patch::Pick> {
     let (Some(worktree), Some(ix)) = (parse(diff).into_iter().next(), parse(cached).into_iter().next()) else {
         return None;
@@ -109,10 +107,7 @@ fn insert_pick(out: &mut patch::Pick, add: bool, line: u32, text: String) {
         out.dels.insert((line, text));
     }
 }
-/// Stash ITEMS of DIR (diffs against REV) in THREAD's stash: each picked part out of the worktree
-/// (and out of the index, where it is staged), its patch in a new entry. Each patch is checked
-/// before 1 line moves; an item that fails stops the rest, the ones done stay in the stash (0
-/// line taken out of the worktree without its patch saved). Ok: the entries' count.
+/// Stash ITEMS of DIR in THREAD's stash. A failed item stops the rest, 0 line is lost. Ok: the entries' count.
 pub(crate) fn stash_items(
     dir: &Path,
     thread: &str,
@@ -163,17 +158,14 @@ pub(crate) fn stash_items(
     }
 }
 
-/// The picked part PICK of PATH out of DIR's worktree and index. Ok(Some): its reverse patch
-/// (the stash entry); Ok(None): 0 such part. Err: a patch that does not apply (checked first:
-/// 0 line moved then).
+/// PICK of PATH out of DIR's worktree and index. Ok: the reverse patch, None: 0 such part. Err: 0 line moved.
 fn stash_one(dir: &Path, rev: &str, (path, pick): (&String, &patch::Pick)) -> Result<Option<String>, String> {
     let diff = file_diff(dir, Some(rev), path)?;
     let Some(reverse_patch) = patch::pick(&diff, pick, patch::Dir::Reverse) else {
         return Ok(None);
     };
 
-    // staged too: out of the index. The index has its own lines (0 unstaged one): the same
-    // picks on its diff, else 0 match there
+    // staged too: out of the index; its line numbers can differ, so the picks are matched on its own diff
     let cached = git(
         dir,
         &[
@@ -200,8 +192,7 @@ fn stash_one(dir: &Path, rev: &str, (path, pick): (&String, &patch::Pick)) -> Re
 
     git_in(dir, &["apply", "-R", "-"], &reverse_patch).map_err(|error| format!("{path}: {error}"))?;
 
-    // the worktree part is out: its patch is the entry. The index part checked above; a change
-    // between the 2 calls leaves it staged (0 line lost: the index still holds it)
+    // a change between the 2 calls leaves the index part staged: 0 line lost, the index still holds it
     if let Some(staged_patch) = staged {
         let _ = git_in(dir, &["apply", "-R", "--cached", "-"], &staged_patch);
     }

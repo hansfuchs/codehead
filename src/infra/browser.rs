@@ -1,6 +1,4 @@
-//! Links open in the owner's browser: web and mail links only. An agent's message can hold any
-//! link (`[src/main.rs](smb://…)`, a custom handler, a `.desktop` file): the label hides the
-//! target, the handler runs a program.
+//! Opens links in the owner's browser: web and mail only, any other scheme in an agent's link can run a program.
 
 /// Schemes a click opens.
 const SCHEMES: [&str; 3] = ["https://", "http://", "mailto:"];

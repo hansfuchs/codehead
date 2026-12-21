@@ -4,8 +4,7 @@ use super::{
 };
 
 impl App {
-    /// Rows of the harness dropdown: the installed harnesses (label, bin), each followed by its
-    /// subscription accounts, the form's login too when it is not listed. (value, row).
+    /// (value, row) of the installed harnesses, each with its accounts, and the form's login if it is not listed.
     pub(super) fn harness_items(form: &AgentForm) -> Vec<(String, dropdown::Row)> {
         let cur = form.login();
         let mut rows: Vec<(String, String, String)> = Vec::new();
@@ -40,8 +39,7 @@ impl App {
             .collect()
     }
 
-    /// Rows of the model dropdown of harness HARNESS (items, row), and a status: models being read, a
-    /// read error. Claude Code: aliases + exact ids; others: `default` + the cached list.
+    /// The model dropdown's items and a status (being read, a read error). Claude Code: aliases + exact ids.
     pub(super) fn model_items(
         &self,
         form: &AgentForm,
@@ -119,8 +117,7 @@ impl App {
             .collect()
     }
 
-    /// The model list of harness HARNESS: from the cache file; 0 list or older than a day (or FORCE,
-    /// `r`): read in the background.
+    /// The model list of HARNESS from the cache; 0 list, older than a day or FORCE: read in the background.
     pub(super) fn ensure_models(&mut self, harness: &str, force: bool) {
         if harness == "claude" && !crate::infra::models::claude_probes() {
             return;
@@ -183,8 +180,7 @@ impl App {
         }
     }
 
-    /// Keys of the open harness / model dropdown: ↑↓ move, type: filter, enter: pick (models: 0
-    /// match → the typed id), r (ctrl+r while typing): read the models again, esc: close.
+    /// Keys of the open harness / model dropdown. Enter with 0 model match takes the typed id.
     pub(super) fn form_pick_key(&mut self, form: &mut AgentForm, key: KeyEvent) {
         let items = self.pick_items(form);
         let count = items.len();
@@ -407,8 +403,7 @@ fn account_rows(harness: &str, label: &str) -> Vec<(String, String, String)> {
         .collect()
 }
 
-/// Why FORM's login has 0 row of its own: its harness is not installed, its account is new,
-/// or its harness has 0 accounts.
+/// Why FORM's login has 0 row of its own: harness not installed, account new, or a harness with 0 accounts.
 fn unlisted_detail(form: &AgentForm) -> &'static str {
     let harness = form.harness_name();
 

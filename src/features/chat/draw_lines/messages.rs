@@ -108,8 +108,7 @@ fn finish_message(
     ));
     *last_agent = Some(agent.to_string());
 }
-/// The recipients after the time of an owner message: when more than 1, or not the agent of
-/// the message above (`last_agent`).
+/// The recipients of an owner message: only when more than 1, or not the agent of the message above.
 fn owner_to_note(to: &[String], last_agent: Option<&str>) -> String {
     if to.len() > 1 || last_agent != to.first().map(String::as_str) {
         format!(" → {}", to.join(", "))

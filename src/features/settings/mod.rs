@@ -1,7 +1,4 @@
-//! The settings tab: a rail of sections on the left, the picked section right of it. The codehead
-//! sections and the harnesses are forms of codehead.toml (1 row per setting, its help below the
-//! rows); mcp servers, shortcuts, trackers and sequences are tabs of their own.
-//! ctrl+f: a search over every setting.
+//! The settings tab: a rail of sections on the left, the picked section (a form or its own tab) right of it.
 
 pub(crate) mod harness_tab;
 pub(crate) mod mcp_tab;
@@ -33,8 +30,7 @@ use kinds::Kind;
 
 use crate::infra::config;
 
-/// A setting: its key in codehead.toml, its label, what it does, the env var that overrides it
-/// ("": none), what it holds, what applies while it is unset ("": its default in the config).
+/// A setting of codehead.toml. Env var "": none; what applies while it is unset "": its default in the config.
 #[derive(Clone, Copy)]
 pub(crate) struct Spec {
     key: &'static str,
@@ -146,8 +142,7 @@ impl Settings {
         self.trackers.set_repo(repo);
     }
 
-    /// SUB opens: an open input of the form left applies, the form entered reads the file again
-    /// (the other form may have written it).
+    /// SUB opens: an open input of the form left applies, the new form reads the file again (it may have changed).
     pub(crate) fn switch(&mut self, sub: Sub) {
         if sub == self.sub {
             return;

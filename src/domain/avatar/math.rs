@@ -1,5 +1,4 @@
-//! Math and object bases of the geo family: Möbius strip, trefoil knot, tesseract, Borromean
-//! rings, hourglass, quartz cluster. Tubes ≥ 0.1 thick: 1 dot of a 7x4 avatar still catches them.
+//! Math and object bases of the geo family. Tubes ≥ 0.1 thick: 1 dot of a 7x4 avatar still catches them.
 
 use super::kit::{closed_path, len2, sector, seg};
 use super::sdf::Vector;

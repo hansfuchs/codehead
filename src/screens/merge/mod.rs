@@ -1,16 +1,4 @@
-//! The merge tab: the pull requests of a thread (the branches of its checkouts, the PR links in
-//! its log), or 1 PR without a thread (the start screen's merge tab). The host shows the PRs
-//! as a list left of the PR in view (`thread_tab.rs`, `merge_tab.rs`). A PR: the hero, the
-//! actions and the checks, then 1 of 3 views: comments, description, changes (the changes view
-//! on the PR's diff, a commit picker in its panel).
-//!
-//! Keys: ↑↓ (j k) move between the things to act on (not lines), ←→ along a row, enter acts,
-//! ctrl+enter / ctrl+click opens on GitHub, [ ] the previous / next PR, < > the view before / after,
-//! r reads again. Edits happen in place (inline inputs): ctrl+enter (alt+enter) saves, esc drops.
-//!
-//! gh use: 1 GraphQL call per read of a PR. The PR in view: every 30 s (every 12 s for 2 min
-//! after an edit, 20 s while checks run); 0 reads after 5 min without a key (sleep, until the
-//! next key) or with the tab out of view; max. 20 calls per minute; `r`: at once (3 s apart).
+//! The merge tab: the pull requests of a thread, or 1 PR without a thread, read and edited in place over `gh`.
 
 pub(crate) mod pr_list;
 
@@ -443,8 +431,7 @@ fn associate(sources: &Sources) -> Result<Vec<PrRef>, String> {
     }
 }
 
-/// (repo, branch) of the checkout DIR (detached: STORED, its branch on record). None: 0 GitHub
-/// repo, or the default branch (its PRs are other people's).
+/// (repo, branch) of checkout DIR (detached: STORED). None: 0 GitHub repo, or the default branch (others' PRs).
 fn branch_head(dir: &std::path::Path, stored: Option<&str>) -> Option<(String, String)> {
     let repo = gh::repo_of_dir(dir)?;
     let git = |args: &[&str]| crate::infra::git::line(dir, args);
@@ -528,8 +515,7 @@ struct MergeLayout {
 struct EditState {
     edit: Option<(Edit, TextArea)>,
     menu: Option<Menu>,
-    /// A 1st press on a stop that changes the PR at once (d: remove a label; enter: update
-    /// prompt, merge, auto-merge off, close): a 2nd press on it within ARM acts.
+    /// A 1st press on a stop that changes the PR at once: a 2nd press on it within ARM acts.
     armed: Option<(Stop, Instant)>,
     /// The last esc in an edit: a 2nd within 2 s drops edited text.
     esc_at: Option<Instant>,

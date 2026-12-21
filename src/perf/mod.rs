@@ -1,6 +1,4 @@
-//! Perf suite: every case must stay under BUDGET (20 ms), cold call included. Run: `just perf`
-//! (release build, 1 thread). A new hot path: 1 more `#[test]` with `bench(name, || ...)`.
-//! The cases are `#[ignore]`: `just check` (debug build) skips them.
+//! Perf suite (`just perf`): every case must stay under BUDGET (20 ms), cold call included.
 
 use std::hint::black_box;
 use std::time::{Duration, Instant};
@@ -24,9 +22,7 @@ fn bench_within<T>(name: &str, budget: Duration, mut run: impl FnMut() -> T) {
     });
 }
 
-/// A case over its budget fails its test. On a shared CI runner (`CODEHEAD_PERF_REPORT` set:
-/// 4 slow, noisy cores, 2 to 7 times the times of a dev machine) it is a warning on the run,
-/// never a red check.
+/// A case over its budget fails its test; on a slow, noisy CI runner (`CODEHEAD_PERF_REPORT` set) it only warns.
 fn within(ok: bool, message: impl FnOnce() -> String) {
     if ok {
         return;
@@ -38,14 +34,12 @@ fn within(ok: bool, message: impl FnOnce() -> String) {
     println!("::warning title=perf over budget::{message}");
 }
 
-/// `bench` without the assert: the slowest run (several cases in 1 test: each prints its line,
-/// the test asserts at its end).
+/// `bench` without the assert: the slowest run, for a test of several cases that asserts at its end.
 fn measure<T>(name: &str, mut run: impl FnMut() -> T) -> Duration {
     measure_split(name, || (), |()| run())
 }
 
-/// `measure` with an untimed PREP before each run (its value goes to RUN): a run's background work
-/// (a host's `git worktree add`) never slows the next run.
+/// `measure` with an untimed PREP before each run: a run's background work never slows the next one.
 fn measure_split<P, T>(name: &str, prep: impl FnMut() -> P, run: impl FnMut(P) -> T) -> Duration {
     measure_budget(name, BUDGET, prep, run)
 }

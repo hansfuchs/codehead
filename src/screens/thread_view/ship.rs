@@ -1,17 +1,13 @@
-//! Commit thread / commit all (the changes view's menu) and `> compact` of the thread view. Commit: codehead runs the repo's check, stages the
-//! changes, drafts the message (side model) and shows it in the changes view; the owner commits.
-//! A commit of an open thread compacts its agents above `COMPACT_AT`.
+//! Commit thread / commit all and `> compact`: codehead checks, stages and drafts the message, the owner commits.
 
 use super::{Msg, Pane, View, json, store};
 use crate::domain::ship::Prepared;
 use crate::features::code;
 
-/// Context share (%) from which a commit compacts an agent: below it, a compaction (a ~20k-token
-/// summary on the agent's model) costs more than its cheaper turns save.
+/// Context share (%) from which a commit compacts an agent: below it, a compaction costs more than it saves.
 const COMPACT_AT: u64 = 50;
 
-/// Net non-test lines of 1 ship from which the toast asks what they bought: every round of work
-/// adds code, 1 that removes as much as it adds keeps the tree its size.
+/// Net non-test lines of 1 ship from which the toast asks what they bought: every round of work adds code.
 const LINE_BUDGET: u64 = 200;
 
 impl View {
@@ -26,8 +22,7 @@ impl View {
         self.toast("compact: the agents' contexts shrink…");
     }
 
-    /// `> undo`: takes back the edits of the agents' last turn (`engine::undo`); the agent
-    /// hears of it at its next turn.
+    /// `> undo`: takes back the edits of the agents' last turn; the agent hears of it at its next turn.
     pub(super) fn undo_turn(&mut self) {
         if !self.thread.busy.is_empty() {
             self.toast("undo: wait for the turn to end");
@@ -43,8 +38,7 @@ impl View {
         self.toast(done.unwrap_or_else(|error| format!("undo: {error}")));
     }
 
-    /// TO's next turn after a cache gap at a big context: a hint (the message goes anyway; the
-    /// next one can compact or hand off first).
+    /// A hint at TO's next turn after a cache gap at a big context; the message goes anyway.
     pub(super) fn hint_cold_cache(&mut self, to: &[String]) {
         let Some(snap) = &self.cost_box.snap else { return };
         let cold = snap.cold(to, crate::engine::now_ms());
@@ -58,8 +52,7 @@ impl View {
         ));
     }
 
-    /// Commit thread / commit all (SCOPE): the check, staging and the message draft off the
-    /// UI thread.
+    /// Commit thread / commit all (SCOPE): the check, staging and the message draft off the UI thread.
     pub(super) fn ship(&mut self, scope: crate::domain::ship::Scope) {
         if !self.thread.busy.is_empty() {
             self.toast("commit: wait for the turn to end");
@@ -127,8 +120,7 @@ impl View {
         }
     }
 
-    /// A commit of the changes view ended well: the agents of an open thread at `COMPACT_AT` or
-    /// more compact (the cache is warm now), the next phase can hand off.
+    /// After a commit, the agents of an open thread at `COMPACT_AT` or more compact: the cache is warm now.
     pub(super) fn after_commit(&mut self) {
         crate::domain::ship_status::clear(&self.id);
         self.ship_row.tick();

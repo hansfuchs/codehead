@@ -1,7 +1,4 @@
 //! The folder tree: every module under a layer folder, tests in `*_tests.rs` files.
-//!
-//! Layers: `engine`, `infra`, `domain` (0 UI), `ui` (shared widgets), `features` (1 folder per
-//! feature), `screens` (compose features), `perf` (perf suite). `src/main.rs`: CLI dispatch only.
 
 use std::path::Component;
 

@@ -1,9 +1,4 @@
-//! The tools codehead works with: the 1 list behind `codehead tools`, the setup wizard's tools
-//! screen and the system notifications. codehead calls them, never bundles them.
-//!
-//! An install never runs unasked, and never as root: a recipe is a user-level install (npm -g,
-//! brew, go install, cargo) the owner picked; a system package (`sudo apt install …`) is only
-//! printed. portless's local CA goes into the OS trust store only after its own yes.
+//! The tools codehead calls but never bundles; an install never runs unasked and never as root.
 
 mod install;
 pub(crate) use install::run;

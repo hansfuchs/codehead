@@ -230,8 +230,7 @@ pub(crate) fn from_transcript(path: &Path) -> Option<Session> {
     (!session.last.is_empty()).then_some(session)
 }
 
-/// Transcript of session SID under ROOT (`~/.claude/projects`): `ROOT/*/<SID>.jsonl`. A resume in
-/// another dir (the thread moved repo) leaves a stale copy behind: the newest file (mtime) wins.
+/// Transcript of session SID under ROOT: the newest file wins, a resume in another dir leaves a stale copy.
 pub(crate) fn session_file(root: &Path, sid: &str) -> Option<PathBuf> {
     let name = format!("{sid}.jsonl");
 
@@ -259,8 +258,7 @@ pub(crate) fn projects_root() -> PathBuf {
     PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".claude/projects")
 }
 
-/// Claude Code's dir of the sessions started in DIR, under ROOT: each char of DIR but a letter or
-/// a digit as `-`. None: a name past 200 chars (Claude Code cuts it and adds a hash).
+/// Claude Code's dir of the sessions started in DIR. None: a name past 200 chars (Claude Code cuts it, adds a hash).
 pub(crate) fn project_dir(root: &Path, dir: &Path) -> Option<PathBuf> {
     let name = project_name(dir);
 
@@ -275,10 +273,7 @@ pub(crate) fn project_name(dir: &Path) -> String {
         .collect()
 }
 
-/// Session SID's newest transcript under ROOT (0 there: under the 1st of OTHERS that has it, the
-/// state dir of another space or the default one) into the project dir of DIR under ROOT: a
-/// `--resume` in DIR (the thread moved to another work dir or state dir) looks for it there.
-/// Ok(true): copied; Ok(false): 0 transcript, or the newest copy is there already.
+/// Copies SID's newest transcript to where a `--resume` in DIR looks. Ok(false): 0 transcript, or it is there.
 pub(crate) fn carry_session(root: &Path, others: &[PathBuf], sid: &str, dir: &Path) -> Result<bool, String> {
     let found = session_file(root, sid).or_else(|| others.iter().find_map(|other| session_file(other, sid)));
     let Some(newest) = found else {
@@ -296,8 +291,7 @@ pub(crate) fn carry_session(root: &Path, others: &[PathBuf], sid: &str, dir: &Pa
         return Ok(false);
     }
 
-    // a copy keeps the source's mtime on some systems: the new one must be the newest
-    // (`session_file`)
+    // a copy keeps the source's mtime on some systems: the new one must be the newest (`session_file`)
     std::fs::create_dir_all(&project)
         .and_then(|()| std::fs::copy(&newest, &target))
         .and_then(|_| std::fs::File::options().write(true).open(&target))
@@ -307,8 +301,7 @@ pub(crate) fn carry_session(root: &Path, others: &[PathBuf], sid: &str, dir: &Pa
     Ok(true)
 }
 
-/// Transcript of a thread's lead session: `<projects>/*/<session id>.jsonl` of its space's state
-/// dir (`accounts::claude_projects`).
+/// Transcript of a thread's lead session, in its space's state dir (`accounts::claude_projects`).
 fn thread_transcript(id: &str) -> Option<PathBuf> {
     let thread = crate::engine::store::load(id)?;
     let session = thread

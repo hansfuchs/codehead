@@ -299,8 +299,7 @@ fn a_comment_opens_a_modal_and_the_prompt_keeps_its_draft() {
     assert_eq!(view.panes.changes.comment_count(), 1);
     assert!(!view.panes.prompt_focus && view.prompt.input.text() == "half a message");
 
-    // esc on a typed comment: asks (the text stays); esc again cancels: 0 comment, 0
-    // interrupt timer
+    // esc on a typed comment asks (the text stays); esc again cancels: 0 comment, 0 interrupt timer
     view.key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::NONE));
     view.key(KeyEvent::new(KeyCode::Char('z'), KeyModifiers::NONE));
     view.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));

@@ -1,7 +1,6 @@
 use super::*;
 
-/// A worktree thread: archive removes its worktree (uncommitted files → stash) and its branch,
-/// remembers both for the next host start; unarchive opens it again, the branch on its tip.
+/// Archive removes the worktree (files → stash) and its branch; unarchive puts the branch back on its tip.
 #[test]
 fn archive_removes_the_worktree_and_the_branch() {
     let base = std::env::temp_dir().join(format!("ch-archive-{}", std::process::id()));
@@ -86,8 +85,7 @@ fn verify_archive_removes_the_worktree_and_the_branch(base: PathBuf, repo: &Path
     let _ = std::fs::remove_dir_all(base);
 }
 
-/// Archive: the linked worktrees of its other checkouts go (uncommitted files → stash, the
-/// branch goes); a detached one, one of another open thread, a main checkout: they stay.
+/// Archive drops other linked worktrees; a detached one, another open thread's and a main checkout stay.
 #[test]
 fn archive_drops_the_worktrees_of_its_other_checkouts() {
     let base = std::env::temp_dir().join(format!("ch-archive-extra-{}", std::process::id()));
@@ -266,8 +264,7 @@ fn a_start_on_main_pulls_main_first_other_branches_not() {
     let _ = std::fs::remove_dir_all(base);
 }
 
-/// The file system read of the checkouts: the same map as `git worktree list`, from the main
-/// checkout and from a linked worktree (a detached worktree: 0 entry in both).
+/// The file system read gives the same map as `git worktree list`, from the main and from a linked worktree.
 #[test]
 fn checkouts_by_the_file_system_match_git() {
     let base = crate::infra::fixture::temp_dir("checkouts");
@@ -309,8 +306,7 @@ fn checkouts_by_the_file_system_match_git() {
     let _ = std::fs::remove_dir_all(base);
 }
 
-/// Only the lines of the kinds that count get a parse: an ask still open, the last status per
-/// agent; a text that quotes a `"kind":"ask"` tag counts as text.
+/// Only lines of the kinds that count get a parse: a text that quotes a `"kind":"ask"` tag counts as text.
 #[test]
 fn activity_reads_the_kinds_that_count() {
     use crate::engine::store::{Event, Kind, append};

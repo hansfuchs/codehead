@@ -1,16 +1,11 @@
-//! `> tokens` / `codehead --tokens ID`: where a thread's input tokens go. Measured: each turn's
-//! input (fresh + cache read + cache write) and output. Estimated (4 bytes = 1 token): each
-//! part's size from the log, billed once per model call while it is in the context. The rest of
-//! the measured input: the harness (its own system prompt, its tools, thinking). A cut tool
-//! output counts whole: its mark names the cut bytes.
+//! `> tokens`: where a thread's input tokens go, measured per turn and estimated per part from the log.
 
 use std::collections::HashSet;
 use std::fmt::Write as _;
 
 use crate::engine::store::{Event, Kind, Thread};
 
-/// Bytes per token of the estimate: about 3 for the current Claude tokenizer (≈30 % more
-/// tokens per byte than the older one's 4).
+/// Bytes per token of the estimate: about 3 for the current Claude tokenizer (the older one: 4).
 const BYTES_PER_TOKEN: u64 = 3;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -322,9 +317,7 @@ fn prefix_sections(agent: &str, prefix: &Prefix) -> String {
     text
 }
 
-/// `12`, `3.4k`, `5.6M`.
-/// The COUNT largest tool outputs of EVENTS (bytes the model got): what to filter at the
-/// source first. 0 tool result: empty.
+/// The COUNT largest tool outputs of EVENTS (bytes the model got): what to filter at the source first.
 pub(crate) fn largest_outputs(events: &[Event], count: usize) -> String {
     let mut names = std::collections::HashMap::new();
     let mut sizes: Vec<(usize, String)> = Vec::new();
@@ -417,8 +410,7 @@ fn table(agent: &AgentTokens) -> String {
     text.push_str(&row("harness + rest", "-".into(), agent.harness()));
     text.push_str(&row("codehead total", "-".into(), agent.overhead()));
 
-    // the cache read share: the lever of cost (reads cost 0.05-0.1x); input per turn: the
-    // context each turn carries
+    // cache reads cost 0.05-0.1x, so their share is the lever of cost; input per turn is the context it carries
     let read_share = (agent.cache_read * 100).checked_div(agent.input).unwrap_or_default();
     let per_turn = agent.input.checked_div(agent.turns).unwrap_or_default();
 

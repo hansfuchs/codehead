@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""Threads in codehead's sandbox today (bwrap here) against 1 shared Lima VM (bwrap in the guest).
-
-  bench.py host [REPO]   the baseline
-  bench.py vm [REPO]     creates the VM `codehead-bench`, measures, deletes it
-
-The same agent process runs the same load on both sides; only where it runs differs.
-Memory is what the host pays (PSS): the sandboxes' processes, or QEMU + Lima's own processes.
-"""
+"""Threads in codehead's sandbox (bwrap) against 1 shared Lima VM (bwrap in the guest): the same load on both."""
 
 import json
 import os
@@ -19,6 +12,11 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+
+USAGE = """\
+bench.py host [REPO]   the baseline
+bench.py vm [REPO]     creates the VM `codehead-bench`, measures, deletes it
+"""
 
 VM = "codehead-bench"
 COUNTS = [1, 2, 4, 8]
@@ -323,7 +321,7 @@ def main():
         return agent(rest[0])
 
     if command not in ("host", "vm"):
-        sys.exit(__doc__)
+        sys.exit(USAGE)
 
     # ctrl+c and kill both delete the VM
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))

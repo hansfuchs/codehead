@@ -1,5 +1,4 @@
-//! Galaxies: 7 types, each a disk turning in place, and the sparse stars that trail off the ends
-//! of their arms.
+//! Galaxies: 7 types, each a disk turning in place, and the sparse stars that trail off their arms.
 
 use super::super::kit::{ellipsoid, len2, seg};
 use super::super::regi::hash;
@@ -18,8 +17,7 @@ enum Extra {
     Companion,
 }
 
-/// A galaxy: its disk tilted toward the camera by TILT (0: face on, 1.57: edge on), ARMS spiral
-/// arms winding by WIND, star knots along them, a BULGE, a BAR of that radius (0: none).
+/// A galaxy: its disk tilted toward the camera by TILT (0: face on, 1.57: edge on). BAR: its radius (0: none).
 struct Shape {
     name: &'static str,
     tilt: f32,
@@ -134,9 +132,7 @@ pub(super) fn dist(kind: u8, point: Vector, time: f32) -> f32 {
     }
 }
 
-/// The arms' continuation from radius 0.8 to 1.3, every 0.075, ~1/3 of the points left out (by a
-/// hash, fixed per point: 0 flicker), a little scatter across the arm; the disk turned by TURN,
-/// tilted by TILT about x (the inverse of the galaxy's own tilt).
+/// The arms' continuation from radius 0.8 to 1.3; a hash fixed per point leaves ~1/3 of them out (0 flicker).
 fn arm_points(arms: f32, wind: f32, turn: f32, tilt: f32, seed: u64) -> Vec<Vector> {
     (0..arms as u64)
         .flat_map(|arm| (0..8u64).map(move |step| (arm, step)))

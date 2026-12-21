@@ -183,8 +183,7 @@ fn an_empty_enter_sends_the_message_again_only_if_nothing_was_done_since() {
     assert_eq!(thread.unanswered("ada"), None);
 }
 
-/// A guard note: a hairline, its headline, the moved ref with short ids and whose work it is,
-/// the put-back command behind a copy button; 0 error hint (the turn ended fine).
+/// A guard note shows the moved ref, whose work it is and the put-back command; 0 error hint: the turn ended fine.
 #[test]
 fn a_guard_note_lists_each_ref_with_a_copy_button() {
     for look in [Look::Lines, Look::Bubbles] {

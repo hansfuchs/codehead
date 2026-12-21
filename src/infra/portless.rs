@@ -1,7 +1,4 @@
-//! portless (vercel-labs/portless): dev servers at stable `https://<name>.localhost` URLs, 1 per
-//! worktree (the branch's last segment as a subdomain). Setting `ports`: `auto` (default:
-//! portless when it is on PATH), `portless`, `block` (only the $`CODEHEAD_PORT` block). The port
-//! block stays for databases and other non-HTTP services.
+//! portless (vercel-labs/portless): dev servers at stable `https://<name>.localhost` URLs, 1 per worktree.
 
 use std::process::{Command, Stdio};
 
@@ -29,8 +26,7 @@ pub(crate) fn active() -> bool {
     crate::infra::config::ports() != Mode::Block && crate::infra::paths::on_path("portless")
 }
 
-/// The worktree label of BRANCH as portless makes it: its last segment, lower case, letters,
-/// digits and `-` (others: `-`), trimmed of `-`.
+/// The worktree label of BRANCH as portless makes it: its last segment, lower case, other chars as `-`.
 pub(crate) fn prefix(branch: &str) -> String {
     let last = branch.rsplit('/').next().unwrap_or(branch).to_lowercase();
 
@@ -91,9 +87,7 @@ pub(crate) fn urls_of(routes: &[(String, String)], prefix: &str) -> Vec<String> 
         .collect()
 }
 
-/// portless's local CA is in the OS trust store (`portless doctor`). None: 0 portless, or a
-/// doctor that says nothing of it. codehead only reads this: `portless trust` runs after the
-/// owner's own yes, never by itself.
+/// portless's local CA is in the OS trust store. None: unknown. codehead never runs `portless trust` by itself.
 pub(crate) fn ca_trusted() -> Option<bool> {
     if !crate::infra::paths::on_path("portless") {
         return None;
@@ -121,8 +115,7 @@ fn parse_ca_trusted(json: &str) -> Option<bool> {
     Some(finding["status"] == "ok")
 }
 
-/// The system prompt lines on dev servers: the same for every branch ($`PORTLESS_PREFIX`), so a
-/// renamed branch keeps the prompt (and the harness's prompt cache).
+/// The system prompt lines on dev servers: the same for every branch, so a rename keeps the harness's prompt cache.
 pub(crate) fn prompt() -> String {
     "\nDev servers: start them through portless (`portless run <command>`, e.g. `portless run pnpm dev`): it picks a free port (PORT) and serves the app at $PORTLESS_PREFIX.<app>.localhost (`portless get <app>` prints the full URL). Never pick HTTP ports by hand; give the owner the URL. Use $CODEHEAD_PORT only for non-HTTP services (databases, queues).".into()
 }

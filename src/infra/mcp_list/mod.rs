@@ -1,7 +1,4 @@
-//! MCP servers the harnesses have on their own (union with codehead's): their CLIs list them
-//! (`claude mcp list`, `codex mcp list --json`, `opencode mcp list`), sign in to them, remove
-//! them. A probe asks a codehead server for its tools (MCP `initialize` + `tools/list`). Every
-//! call here blocks: the settings tab runs them on a thread.
+//! MCP servers the harnesses have on their own: list, sign in, remove, probe. Every call here blocks.
 
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
@@ -24,8 +21,7 @@ pub(crate) struct Native {
     pub status: Status,
 }
 
-/// What 1 refresh found: the native servers of every installed harness with an MCP CLI, the
-/// errors of the CLIs that failed.
+/// What 1 refresh found: the native servers of every installed harness, the errors of the CLIs that failed.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Found {
     pub natives: Vec<Native>,
@@ -252,9 +248,7 @@ pub(crate) fn parse_opencode(text: &str) -> Vec<Native> {
 
 // ---------- sign-in, removal, import ----------
 
-/// The CLI call that signs in to server NAME of HARNESS (it opens the browser), None: the
-/// harness has none. It needs a terminal: claude refuses without one (the redirect URL may
-/// have to be pasted back), so the caller runs it in the foreground, never piped.
+/// The CLI call that signs in to server NAME. None: the harness has none. Run it in the foreground: claude needs a tty.
 pub(crate) fn login_command(harness: &str, name: &str) -> Option<Vec<String>> {
     let argv: Vec<&str> = match harness {
         "claude" => vec!["claude", "mcp", "login", name],
@@ -272,8 +266,7 @@ pub(crate) fn login_command(harness: &str, name: &str) -> Option<Vec<String>> {
     Some(argv.into_iter().map(String::from).collect())
 }
 
-/// Native server NAME of HARNESS as a codehead server (secrets still plain: the caller moves
-/// them into the keychain). Claude: `~/.claude.json` (user scope, local scope of a project).
+/// Native server NAME of HARNESS as a codehead server. Secrets are still plain: the caller moves them to the keychain.
 pub(crate) fn import(harness: &str, name: &str) -> Result<Server, String> {
     let entry = match harness {
         "claude" => {

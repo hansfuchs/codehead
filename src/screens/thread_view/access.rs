@@ -23,8 +23,7 @@ impl View {
         self.stream.dirty = true;
     }
 
-    /// A key / click of the access panel: a save goes to the thread's record; each agent's
-    /// session restarts in the new sandbox at its next turn (`Host::ensure`).
+    /// A save of the access panel goes to the thread's record; each agent's session restarts with it at its next turn.
     pub(super) fn access_pick(&mut self, pick: crate::ui::access_panel::Pick) {
         use crate::ui::access_panel::Pick;
 

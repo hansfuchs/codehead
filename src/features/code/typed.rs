@@ -1,5 +1,4 @@
-//! A file into a running Helix: it has 0 remote, so codehead types `:open` as the owner would,
-//! once Helix shows its prompt (0 blind keys: a text in insert mode stays as it is).
+//! Opens a file in a running Helix: it has 0 remote, so codehead types `:open` once Helix shows its prompt.
 
 use std::path::Path;
 
@@ -28,8 +27,7 @@ impl Keyboard {
         self.fill_prompt(command)
     }
 
-    /// COMMAND into Helix's prompt once it shows. Once a command ran, the empty prompt shows that
-    /// one behind it, as a hint.
+    /// COMMAND into Helix's prompt once it shows; once a command ran, an empty prompt shows that one as a hint.
     pub(super) fn fill_prompt(&self, command: &str) -> Result<(), String> {
         self.wait(WAIT, |term| keyboard::bottom_row(term).starts_with(':').then_some(()))
             .ok_or("0 prompt in 3 s (`:` bound to another command?)")?;
@@ -39,9 +37,7 @@ impl Keyboard {
     }
 }
 
-/// FILE's path inside the single quotes of a command of Helix.
-/// Security: Helix runs `%sh{…}` in a command unless it is in single quotes, and a control
-/// character would end the line: a file's name must never become a command.
+/// Security: quotes FILE's path for a Helix command, so a name with `%sh{…}` or a control character never runs.
 pub(super) fn quoted(file: &Path) -> Result<String, String> {
     let path = file.display().to_string();
     if path.contains(char::is_control) {
@@ -51,8 +47,7 @@ pub(super) fn quoted(file: &Path) -> Result<String, String> {
     Ok(path.replace('\'', "''"))
 }
 
-/// The commands that show FILE at LINE as it is on disk: an open buffer keeps the text it read
-/// before an agent's edit, so it closes first (0 `!`: one with unsaved edits stays).
+/// The commands that show FILE as on disk: its old buffer closes first (0 `!`: one with unsaved edits stays).
 fn commands(file: &Path, line: u32) -> Result<[String; 2], String> {
     let path = quoted(file)?;
 

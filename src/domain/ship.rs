@@ -1,7 +1,4 @@
-//! "commit thread" / "commit all" (changes view): codehead commits, the agents spend 0 turns on it. The repo's check runs (only its
-//! failures go to the agent), every change is staged, the side model drafts the message from the
-//! staged diff plus the thread's why (the owner's requests, the agents' `change:` lines since the
-//! last commit). The changes view shows the message; the owner edits it and commits.
+//! "commit thread" / "commit all": codehead checks, stages and drafts the message, so agents spend 0 turns on it.
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -33,8 +30,7 @@ pub(crate) enum Scope {
 /// What `prepare` found.
 #[derive(Debug, PartialEq)]
 pub(crate) enum Prepared {
-    /// Checks passed (or 0 check), the thread's changes staged: the drafted message, the staged
-    /// lines outside tests (`staged_lines`), the commits made for other threads on the checkout.
+    /// Checks passed, changes staged: the message, the staged lines outside tests, the commits for other threads.
     Message {
         message: String,
         lines: Lines,
@@ -58,9 +54,7 @@ pub(crate) fn check_command(dir: &Path) -> Option<Vec<String>> {
         .then(|| vec!["just".to_string(), "check".to_string()])
 }
 
-/// The failures of a check's OUTPUT: error / failure lines with their next line, then the
-/// output's tail. Max. `DIGEST_MAX` chars. A passed test (`… ok`) never counts, whatever its name
-/// says: it would push the failed one out.
+/// The failures of a check's OUTPUT, then its tail. A passed test never counts, or it pushes the failed one out.
 pub(crate) fn digest(output: &str) -> String {
     let lines: Vec<&str> = output.lines().collect();
     let mut kept: Vec<usize> = Vec::new();
@@ -137,8 +131,7 @@ pub(crate) fn last_commit_ms(dir: &Path) -> u64 {
         .map_or(0, |secs| secs * 1000)
 }
 
-/// Run the check, stage everything, draft the message (blocking: minutes on a big check). Each
-/// step and the check's output go to `ship_status` (ID's ship row).
+/// Runs the check, stages, drafts the message. Blocking: minutes on a big check; progress goes to `ship_status`.
 pub(crate) fn prepare(dir: &Path, id: &str, scope: Scope) -> Result<Prepared, String> {
     let prepared = run_steps(dir, id, scope);
 
@@ -191,9 +184,7 @@ fn draft(dir: &Path, id: &str, since: u64) -> Result<String, String> {
     Ok(message)
 }
 
-/// On a checkout that other open threads share: SCOPE all: 1 commit per other thread that wrote
-/// uncommitted files (`ship_split`); then only thread ID's files staged. Else every change
-/// staged. The commits made, the files staged for ID.
+/// Stages ID's files on a shared checkout (SCOPE all: commits the others' first), else every change.
 fn stage_split(dir: &Path, id: &str, since: u64, scope: Scope) -> Result<(usize, usize), String> {
     let groups = crate::domain::ship_split::top_dir(dir).map(|top| (crate::domain::ship_split::groups(&top, id), top));
 
@@ -233,10 +224,7 @@ fn stage_split(dir: &Path, id: &str, since: u64, scope: Scope) -> Result<(usize,
     Ok((others.len(), own.files.len()))
 }
 
-/// The check COMMAND in DIR through RUN, skipped when the tree passed before: this check, or
-/// every command of `checks.toml` after an agent turn (`checks::passed`). The tree holds the
-/// justfile and `checks.toml`: a changed recipe runs again. A pass on a tree that stayed the same
-/// through the run stamps it. Some: the failures.
+/// Runs the check unless this tree passed before; a pass stamps the tree if it stayed the same. Some: the failures.
 fn check_once(
     dir: &Path,
     id: &str,
@@ -265,16 +253,14 @@ fn check_once(
     Ok(None)
 }
 
-/// Lines a ship adds and removes outside tests: the size the owner reviews. A guard that adds
-/// lines should take an older one out (`+120 −40`).
+/// Lines a ship adds and removes outside tests: the size the owner reviews.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Lines {
     pub added: u64,
     pub removed: u64,
 }
 
-/// The staged lines of DIR outside test files (`*_tests.rs`, `tests/`, `test_*`, `*.test.*`,
-/// `*_test.*`, `*.spec.*`).
+/// The staged lines of DIR outside test files (`*_tests.rs`, `tests/`, `test_*`, `*.test.*`, …).
 pub(crate) fn staged_lines(dir: &Path) -> Lines {
     let numstat =
         crate::infra::git::stdout(dir, &["diff", "--cached", "--numstat", "--no-renames"]).unwrap_or_default();
@@ -293,10 +279,7 @@ pub(crate) fn staged_lines(dir: &Path) -> Lines {
         })
 }
 
-/// COMMAND in DIR, stdout + stderr line by line into ID's ship row, in the OS sandbox of the
-/// checks (the agent wrote the worktree's justfile), at most `CHECK_MAX`. Normal priority: the
-/// owner waits on it. True: it passed; its
-/// output.
+/// Runs COMMAND in the checks' OS sandbox, as the agent wrote the justfile. Returns (passed, output).
 fn run_check(dir: &Path, id: &str, command: &[String]) -> Result<(bool, String), String> {
     let mut sandboxed = crate::engine::checks::foreground(dir, &command[0]);
     let row = id.to_string();

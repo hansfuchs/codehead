@@ -30,8 +30,7 @@ impl Runtime {
             return Ok(());
         }
 
-        // 1 frame per `MIN_FRAME` at most: an agent's stream (100 chunks a second) redraws at
-        // 60 fps, not per chunk; a key waits 16 ms at most
+        // an agent's stream (100 chunks a second) redraws at 60 fps, not per chunk; a key waits 16 ms at most
         if self.drawn.elapsed() < MIN_FRAME {
             return Ok(());
         }

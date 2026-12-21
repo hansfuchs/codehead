@@ -1,13 +1,4 @@
-//! Subscription accounts: an agent with `account = "work"` in its file runs its harness signed
-//! in to that account, never to the harness's own login. An account is a (provider, name): the
-//! provider is the login a harness runs, `claude` (Claude Code's: claude, hermes, openclaw) or
-//! `codex`. Each account has a dir `<data>/accounts/<provider>/<name>`: the list of accounts is
-//! the list of dirs, 0 keychain read.
-//!
-//! - claude: the token `claude setup-token` minted (keychain `codehead` / `login/claude@<name>`)
-//!   in `CLAUDE_CODE_OAUTH_TOKEN`. Sessions, settings, MCP servers, skills stay in `~/.claude`.
-//! - codex: the dir is the account's `CODEX_HOME`: its own login and sessions, the owner's
-//!   config, rules, skills linked from `~/.codex`.
+//! Subscription accounts: an agent with `account = "work"` runs signed in to it, never to the harness's own login.
 
 mod identity;
 mod sign_in;
@@ -29,8 +20,7 @@ pub(crate) const PROVIDERS: [&str; 2] = ["claude", "codex"];
 /// The variable Claude Code reads a login token from.
 const CLAUDE_TOKEN: &str = "CLAUDE_CODE_OAUTH_TOKEN";
 
-/// Variables that sign Claude Code in ahead of a token (an API key, a cloud provider): an
-/// account agent runs without them.
+/// Variables that sign Claude Code in ahead of a token: an account agent runs without them.
 const CLAUDE_OTHER_LOGINS: [&str; 5] = [
     "ANTHROPIC_API_KEY",
     "ANTHROPIC_AUTH_TOKEN",
@@ -39,12 +29,10 @@ const CLAUDE_OTHER_LOGINS: [&str; 5] = [
     "CLAUDE_CODE_USE_FOUNDRY",
 ];
 
-/// Codex keeps an account's login in its dir, never in a keyring: the sandbox hides the
-/// keyring, and the owner's `config.toml` may name one.
+/// Keeps an account's login in its dir: the sandbox hides the keyring the owner's `config.toml` may name.
 const CODEX_FILE_STORE: [&str; 2] = ["-c", "cli_auth_credentials_store=\"file\""];
 
-/// What each codex account shares with `~/.codex`: config, instructions, hooks, rules, skills,
-/// plugins. Its login, sessions, history and databases stay its own.
+/// What each codex account shares with `~/.codex`. Its login, sessions, history and databases stay its own.
 const CODEX_SHARED: [&str; 7] = [
     "config.toml",
     "AGENTS.md",
@@ -74,8 +62,7 @@ pub(crate) fn dir(provider: &str, name: &str) -> PathBuf {
     root().join(provider).join(name)
 }
 
-/// The key of HARNESS's usage on ACCOUNT: `claude@work`, or `claude` for its own login. Limits
-/// and their fallbacks count per key: each account has its own.
+/// The key of HARNESS's usage: `claude@work`, or `claude` for its own login. Limits count per key.
 pub(crate) fn key(harness: &str, account: Option<&str>) -> String {
     // a harness field with its model (`claude/opus`): the key leaves the model out
     let harness = harness.split('/').next().unwrap_or(harness);
@@ -119,8 +106,7 @@ pub(crate) fn names(provider: &str) -> Vec<String> {
     names
 }
 
-/// Account NAME of PROVIDER has its login: claude its dir (made once the token is stored),
-/// codex its `auth.json`.
+/// Account NAME of PROVIDER has its login: claude its dir (made once the token is stored), codex its `auth.json`.
 pub(crate) fn signed_in(provider: &str, name: &str) -> bool {
     match provider {
         "codex" => dir(provider, name).join("auth.json").is_file(),
@@ -133,8 +119,7 @@ pub(crate) fn sign_in_hint(provider: &str, name: &str) -> String {
     format!("run `codehead account add {provider} {name}` in a terminal (a browser sign-in)")
 }
 
-/// The provider of account NAME of HARNESS. Err: HARNESS has 0 accounts, or NAME is one no
-/// account can have (a dir name, a keychain account).
+/// The provider of account NAME. Err: HARNESS has 0 accounts, or NAME is no valid dir or keychain name.
 pub(crate) fn validate(harness: &str, name: &str) -> Result<&'static str, String> {
     let Some(provider) = provider(harness) else {
         return Err(format!(
@@ -151,8 +136,7 @@ pub(crate) fn validate(harness: &str, name: &str) -> Result<&'static str, String
     Ok(provider)
 }
 
-/// Why HARNESS can not run on ACCOUNT: `validate`, or 0 login for the account (claude: its
-/// token read; expired after 1 year).
+/// Why HARNESS can not run on ACCOUNT: `validate`, or 0 login (a claude token expires after 1 year).
 pub(crate) fn check(harness: &str, account: Option<&str>) -> Result<(), String> {
     let Some(name) = account.filter(|name| !name.is_empty()) else {
         return Ok(());
@@ -176,9 +160,7 @@ pub(crate) fn check(harness: &str, account: Option<&str>) -> Result<(), String> 
     }
 }
 
-/// The login of HARNESS on COMMAND: ACCOUNT's, else, in a sandbox (CONFINED: the keychain
-/// hidden), the harness's stored token. Err (`check`): the harness's own login never stands in
-/// for an account's.
+/// Signs COMMAND in. Err: the harness's own login never stands in for an account's. CONFINED: the keychain is hidden.
 pub(crate) fn apply(command: &mut Command, harness: &str, account: Option<&str>, confined: bool) -> Result<(), String> {
     check(harness, account)?;
 
@@ -215,8 +197,7 @@ pub(crate) fn apply(command: &mut Command, harness: &str, account: Option<&str>,
     Ok(())
 }
 
-/// When HARNESS's ACCOUNT was last signed in: a new sign-in restarts an idle session. Only a
-/// claude account counts: its token goes in at the start, codex reads its `auth.json` live.
+/// When ACCOUNT was last signed in: a new claude token needs a session restart, codex reads its login live.
 pub(crate) fn stamp(harness: &str, account: Option<&str>) -> u64 {
     match (provider(harness), account.filter(|name| !name.is_empty())) {
         (Some("claude"), Some(name)) => {
@@ -226,8 +207,7 @@ pub(crate) fn stamp(harness: &str, account: Option<&str>) -> u64 {
     }
 }
 
-/// HARNESS's ACCOUNT, a claude one, has a token that turns 1 year old within 35 days: the
-/// step that renews it. 0 renewal: the token stops, the agent with it.
+/// The step that renews a claude ACCOUNT's token, once it turns 1 year old within 35 days.
 pub(crate) fn renewal(harness: &str, account: Option<&str>) -> Option<String> {
     let name = account.filter(|name| !name.is_empty())?;
     let due = provider(harness) == Some("claude") && crate::engine::logins::store::due(&key("claude", Some(name)));
@@ -248,8 +228,7 @@ pub(crate) fn codex_args(account: Option<&str>) -> &'static [&'static str] {
     }
 }
 
-/// HARNESS (Claude Code's login) on COMMAND signed in with TOKEN: 0 other login of the owner's
-/// env ahead of it. A `login_env` in the config: TOKEN there too.
+/// Signs COMMAND in with TOKEN (in the config's `login_env` too), without other logins of the owner's env.
 fn sign_claude_in(command: &mut Command, harness: &str, token: &str) {
     for variable in CLAUDE_OTHER_LOGINS {
         command.env_remove(variable);
@@ -274,10 +253,7 @@ fn codex_home() -> PathBuf {
         .map_or_else(|| crate::infra::config::home().join(".codex"), PathBuf::from)
 }
 
-/// The shared entries NAMES of OWN in the account home HOME: each a link to OWN's, at each start.
-/// An agent writes its account home (its login, sessions): a config, hook or rule it put in a
-/// link's place would run at the account's next start, maybe outside the sandbox. So anything
-/// else there moves aside (`<name>.replaced`), and an entry OWN has 0 of goes the same way.
+/// Links NAMES of OWN into HOME. Anything else there moves aside: an agent's hook could run outside the sandbox.
 fn link_shared(home: &Path, own: &Path, names: &[&str]) {
     for name in names {
         let source = own.join(name);
@@ -300,8 +276,7 @@ fn link_shared(home: &Path, own: &Path, names: &[&str]) {
     }
 }
 
-/// TARGET a link to SOURCE in 1 rename: an agent that starts at the same time on the account
-/// never finds TARGET missing.
+/// Links TARGET to SOURCE in 1 rename: an agent that starts at the same time never finds TARGET missing.
 fn swap_link(source: &Path, target: &Path) {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 

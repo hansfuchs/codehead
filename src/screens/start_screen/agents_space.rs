@@ -1,6 +1,4 @@
-//! The row `space` of the agents tab, under its filter: all · each space · any space (the
-//! agents of 0 space). ←→ step the session's pick (`ui::space_filter`), shared with the
-//! threads and merge tabs; only shown with 1+ space.
+//! The `space` row of the agents tab, only with 1+ space; its pick is shared with the threads and merge tabs.
 
 use ratatui::Frame;
 use ratatui::layout::{Position, Rect};
@@ -37,8 +35,7 @@ impl App {
         }
     }
 
-    /// The keys on the row: ←→ the pick (the cursor on the 1st agent it keeps), ↑ the tabs,
-    /// ↓ / enter the cards.
+    /// The keys on the row: ←→ the pick (the cursor on the 1st agent it keeps), ↑ the tabs, ↓ / enter the cards.
     pub(super) fn agent_space_key(&mut self, key: KeyEvent) {
         match key.code {
             KeyCode::Up | KeyCode::Char('k') => {

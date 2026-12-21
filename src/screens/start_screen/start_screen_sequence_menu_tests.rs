@@ -22,8 +22,7 @@ fn screen(app: &mut App) -> String {
         .join("\n")
 }
 
-/// `f` on an agent card: that agent's sequences, a sequence its steps (the start step); the card shows
-/// the sequence under its effort row; each agent keeps its own sequence.
+/// `f` on an agent card opens its sequences, then their steps; each agent keeps its own sequence.
 #[test]
 fn the_context_menu_on_a_card_opens_its_sequences_and_a_sequence_its_steps() {
     let mut app = app_with(None);

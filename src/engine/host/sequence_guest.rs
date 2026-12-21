@@ -1,12 +1,10 @@
-//! Guest steps: a step with `agent = "DNA"` runs on that agent; the sequence stays its owner's,
-//! and the owner goes on once the guest reports the step done (`sequence` op step, `of`: owner).
+//! Guest steps: a step with `agent = "DNA"` runs on that agent, the sequence stays its owner's.
 
 use crate::engine::roster;
 use crate::engine::sequences::{OUTLINE_HEAD, Resolved};
 use crate::engine::store::Thread;
 
-/// Who runs STEP of OWNER's sequence: its guest, else OWNER (also when the guest is not an active
-/// roster agent: the same rule as the rail's warning).
+/// STEP's guest, else OWNER (also when the guest is not an active roster agent, like the rail's warning).
 pub(super) fn runner<'a>(owner: &'a str, step: &'a Resolved) -> &'a str {
     if step.agent.is_empty() || roster::get(&step.agent).is_none_or(|guest| guest.archived) {
         owner

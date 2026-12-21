@@ -1,5 +1,4 @@
-//! The inspector right of the canvas: the card under the cursor, its fields per kind, then its
-//! errors and lint.
+//! The inspector right of the canvas: the card under the cursor, its fields per kind, its errors and lint.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;

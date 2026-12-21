@@ -1,6 +1,4 @@
-//! The code tab's editor: a terminal editor (Helix, Neovim, the owner's command) hosted in
-//! a pseudo terminal, 1 per checkout. The sessions live for the process, not the view: switching
-//! threads and back keeps the editor, its undo, its open files.
+//! The code tab's terminal editors, 1 per checkout: sessions live for the process, so a thread switch keeps them.
 
 mod beside;
 mod claims;
@@ -44,8 +42,7 @@ pub(crate) use session::Session;
 
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 
-/// The tab (1-TABS) KEY picks: alt+1-TABS, F1-TABS. Codehead keeps them while an editor has the
-/// keys: alt+1 / F1 opens what is beside the editor, the others switch tabs.
+/// The tab KEY picks (alt+1-TABS, F1-TABS): codehead keeps these keys while an editor has the others.
 pub(crate) fn tab_key(key: &KeyEvent, tabs: usize) -> Option<usize> {
     let number = match key.code {
         KeyCode::F(number) if key.modifiers.is_empty() => usize::from(number),
@@ -56,10 +53,7 @@ pub(crate) fn tab_key(key: &KeyEvent, tabs: usize) -> Option<usize> {
     (1..=tabs).contains(&number).then_some(number)
 }
 
-/// A key codehead keeps while an editor has the keys, as on every other tab: alt+1-TABS and
-/// F1-TABS, the sidebar's (ctrl+p too while the owner set none), the quick modal's, the
-/// notifications' as an alt chord (ctrl+n: the editor's completion). Every other key is the
-/// editor's: esc, tab, ctrl+c too.
+/// A key codehead keeps while an editor has the keys; every other one is the editor's: esc, tab, ctrl+c too.
 pub(crate) fn host_key(key: &KeyEvent, tabs: usize) -> bool {
     let chord = match key.code {
         KeyCode::F(_) => true,
@@ -84,8 +78,7 @@ thread_local! {
     static WINDOW_FOCUS: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
 }
 
-/// The terminal's window lost or got the focus (a key: it has it, also without focus reports):
-/// the editor hears it at the next draw (Neovim's autoread, an autosave).
+/// The terminal's window lost or got the focus: the editor hears it at the next draw (as Neovim's autoread).
 pub(crate) fn window_event(event: &Event) {
     match event {
         Event::FocusLost => WINDOW_FOCUS.set(false),
@@ -102,8 +95,7 @@ pub(crate) fn max_sessions() -> usize {
     MAX_SESSIONS.load(Ordering::Relaxed)
 }
 
-/// Tests share the process's sessions: 0 eviction, else a test's editor ends in the middle of
-/// another test.
+/// Tests share the process's sessions: 0 eviction, else a test's editor ends in the middle of another test.
 #[cfg(test)]
 pub(crate) fn keep_all() {
     MAX_SESSIONS.store(usize::MAX, Ordering::Relaxed);
@@ -166,8 +158,7 @@ pub(crate) enum Refused {
     Failed(String),
 }
 
-/// EDITOR on DIR in a COLUMNS x LINES terminal. The 1 way an editor starts: the check of the
-/// repo's config is here.
+/// The 1 way an editor starts, so the check of the repo's config is here.
 pub(crate) fn start(dir: &Path, editor: Editor, columns: u16, lines: u16) -> Result<(), Refused> {
     let editor = repo_config::check(dir, editor).map_err(Refused::Config)?;
     let (editor, worn) = helix_theme::dress(editor, helix_theme::owner_path());
@@ -188,8 +179,7 @@ pub(crate) fn start(dir: &Path, editor: Editor, columns: u16, lines: u16) -> Res
     Ok(())
 }
 
-/// DIR's untouched editor ends, EDITOR starts in its place once it did (off the UI thread: 2
-/// editors on 1 project fight over its session file).
+/// Starts EDITOR once DIR's untouched one ended: 2 editors on 1 project fight over its session file.
 pub(crate) fn restart(dir: &Path, editor: Editor, columns: u16, lines: u16) {
     let old = {
         let mut all = sessions();
@@ -222,8 +212,7 @@ pub(crate) fn restart(dir: &Path, editor: Editor, columns: u16, lines: u16) {
     });
 }
 
-/// The sessions whose program ended or whose checkout was removed (an archived worktree), gone
-/// from the list: (their checkout, their editor's name). A stopped one (ctrl+z) goes on.
+/// Removes sessions whose program ended or whose checkout is gone: (checkout, editor name). A stopped one stays.
 pub(crate) fn reap() -> Vec<(PathBuf, String)> {
     let mut all = sessions();
     let (ended, alive): (Vec<Session>, Vec<Session>) = std::mem::take(&mut *all)

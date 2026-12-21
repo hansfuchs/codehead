@@ -271,8 +271,7 @@ fn initialize_session(err: Option<&str>, result: &Value, state: &mut State) -> R
     Ok(())
 }
 
-/// `> branch`: `session/fork` of the resumed session where the agent offers it, else a new
-/// session with the thread's log on top of the preamble.
+/// `> branch`: `session/fork` where the agent offers it, else a new session with the thread's log on top.
 fn start_branch(state: &mut State) -> Result<(), String> {
     let cwd = state.setup.cwd.clone();
     let mcp = state.capabilities.mcp.clone();

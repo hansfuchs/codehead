@@ -1,5 +1,4 @@
-//! A sequence step's `check`: what codehead runs after the agent reports the step done. Its exit
-//! code decides done; its failures go back to the agent.
+//! A sequence step's `check`: its exit code decides done, its failures go back to the agent.
 
 use std::path::Path;
 use std::time::Duration;
@@ -16,9 +15,7 @@ pub(crate) struct StepCheck {
     pub digest: String,
 }
 
-/// The commands of CHECK in DIR: `checks` = every confirmed command; `tests` / `test`, `lint`,
-/// `types`, `format` = that one of `checks.toml`; anything else: the command itself. Empty: 0
-/// command (a kind the repo confirmed as none). Err: `checks.toml` is missing or broken.
+/// The commands of CHECK. Empty: a kind the repo confirmed as none. Err: `checks.toml` is missing or broken.
 pub(crate) fn step_commands(dir: &Path, check: &str) -> Result<Vec<String>, String> {
     let check = check.trim();
 

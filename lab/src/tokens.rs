@@ -1,10 +1,4 @@
-//! Tokens page: the tokens box of the thread header (cost.rs, compact) now and with line bars
-//! (━ used, ─ rest, after the ctx / tok lines of the big page). Each box at its real size in the
-//! header: 3 agents (62 wide, 7 rows) and 1 agent (44 wide, 4 rows). Mock numbers; REGI's context
-//! and the 5h window grow, the next message's share pulses.
-//!
-//! 1 line per agent for context: the context % is the context tokens over the model's window, so
-//! a 2nd bar for those tokens has the same length. The tok column (all turns) has 0 max: a number.
+//! Tokens page: the tokens box of the thread header now and with line bars, at its real size, mock numbers.
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;

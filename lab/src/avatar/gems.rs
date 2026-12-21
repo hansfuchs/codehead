@@ -1,7 +1,4 @@
-//! Lab only: gem and crystal bases for geo. Cuts (brilliant, emerald, princess, trillion,
-//! marquise, baguette, rose), crystal habits (point, geode, bismuth hopper, pyrite cubes,
-//! snowflake, twinned cubes, garnet, tourmaline) and 2 archimedean solids. Out after a look at
-//! 7x4: the geode (its open side does not show).
+//! Lab only: gem and crystal bases for geo: cuts, crystal habits and 2 archimedean solids.
 
 use super::kit::{len2, planes, rbox, ring, seg, sphere_dirs};
 use super::sdf::V;
@@ -33,8 +30,7 @@ fn hull(p: V, faces: &[(V, f32)]) -> f32 {
     faces.iter().map(|(n, r)| p.dot(*n) - r).fold(f32::MIN, f32::max)
 }
 
-/// A brilliant-like cut: N crown facets at CROWN tilt, N pavilion facets at PAVILION tilt, a
-/// table at TABLE, a girdle of radius 1 (scaled by K).
+/// A brilliant-like cut: N crown facets at CROWN tilt, N pavilion facets at PAVILION tilt, a girdle of radius K.
 fn cut(p: V, sides: usize, crown: f32, pavilion: f32, table: f32, k: f32) -> f32 {
     let q = p * (1.0 / k);
     let mut faces: Vec<(V, f32)> = ring(sides, crown, 0.0).into_iter().map(|n| (n, 0.92 * crown.cos() + 0.1 * crown.sin())).collect();
@@ -43,8 +39,7 @@ fn cut(p: V, sides: usize, crown: f32, pavilion: f32, table: f32, k: f32) -> f32
     hull(q, &faces).max(len2(q.0, q.2) - 1.0) * k
 }
 
-/// A faceted gem from its FOOTPRINT distance (≤ 0 inside) at height Y: bevels up to a table at
-/// TABLE, a girdle at y = 0, a pavilion down to a point.
+/// A faceted gem from its FOOTPRINT distance (≤ 0 inside) at height Y: the girdle at y = 0, a point below.
 fn step_profile(footprint: f32, y: f32, table: f32) -> f32 {
     footprint.max(y - table).max(footprint + y - 0.1).max(footprint * 1.2 - y) * 0.6
 }

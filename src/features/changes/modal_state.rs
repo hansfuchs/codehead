@@ -6,7 +6,6 @@ pub(super) struct ModalState {
     pub(super) modal_btns: Vec<(Rect, bool)>,
     /// The comment modal's selected lines on screen: the wheel scrolls them.
     pub(super) modal_quote: Rect,
-    /// An alt press with 0 key after it yet: its release toggles the focus.
     /// The last esc in the comment modal: a 2nd within 2 s drops an edited comment.
     pub(super) esc_at: Option<std::time::Instant>,
 }

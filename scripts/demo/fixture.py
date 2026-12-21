@@ -1,9 +1,4 @@
-"""Demo world: a home folder with codehead's config, 5 agents, notes, a git repository of a
-payments service (`acme`), fake harnesses on PATH and seeded threads.
-
-The recording bind-mounts ROOT over /home (user + mount namespace), so every path on screen
-reads /home/dev/..., never the real home folder.
-"""
+"""Demo world: a home folder, mounted over /home so every path on screen reads /home/dev/..., never the real one."""
 
 from __future__ import annotations
 
@@ -177,8 +172,6 @@ timeout = 30 # minutes per command
 }
 
 # `cargo` of the demo world: 0 compiler, the result comes from the state of the checkout.
-# base: 40 tests. The fix branch: 45. The base with the branch's tests (codehead's repro run):
-# they fail. An enum column in the migration while the sender still binds a string: 1 fails.
 CARGO = r"""#!/bin/sh
 tests=40
 grep -q '5 tests' tests/webhook_retry.rs 2>/dev/null && tests=45
@@ -361,8 +354,7 @@ def setup_git(root: Path):
 
 # ------------------------------------------------------------------ home folder
 def build(root: Path, script: dict, threads: list | None = None, config: dict | None = None, gh: str = ""):
-    """A fresh demo world under ROOT (mounted on /home). SCRIPT: the fake harness turns. GH: the id of
-    the seeded thread that owns acme/acme#212; the world then has a `gh` (fake_gh.py) that is logged in."""
+    """A fresh demo world under ROOT. SCRIPT: the fake harness turns. GH: the seeded thread that owns acme/acme#212."""
 
     if root.exists():
         subprocess.run(["chmod", "-R", "u+w", str(root)], check=False)
@@ -465,8 +457,7 @@ def build(root: Path, script: dict, threads: list | None = None, config: dict | 
 
 
 def seed_thread(home: Path, t: dict):
-    """A thread record with its events. T: id, title, agents, events [(agent|None, kind, {...})],
-    age (s), state, branch, worktree."""
+    """A thread record. T: id, title, agents, events [(agent|None, kind, {...})], age (s), state, branch, worktree."""
     now = int(time.time() * 1000)
     created = now - int(t.get("age", 3600) * 1000)
     d = home / ".local/share/codehead/threads" / t["id"]
@@ -502,8 +493,7 @@ def seed_thread(home: Path, t: dict):
 
 
 def run_dir(root: Path) -> Path:
-    """codehead's runtime dir of the demo world ROOT: outside the home folder. A sandbox hides the
-    owner's sockets below $HOME, the thread host's socket there too: 0 git call reaches the host."""
+    """The demo world's runtime dir, outside $HOME: a sandbox hides the sockets below it, the thread host's too."""
     return Path("/tmp/codehead-demo-run") / root.name
 
 
@@ -521,7 +511,5 @@ def env(root: Path) -> dict:
 def argv(root: Path, cmd: str, cwd: str = f"{H}/projects/acme") -> list[str]:
     """Run CMD in the demo world: a user + mount + pid namespace with ROOT on /home."""
     inner = f"mount --bind {root} /home && cd {cwd} && exec {cmd}"
-    # --mount-proc: a /proc of the new pid namespace. With the host's /proc, codehead's bwrap
-    # (`--unshare-pid --proc`) looks up its child's namespace at the wrong pid and exits 1: every
-    # sandboxed harness dies at start
+    # --mount-proc: with the host's /proc, codehead's bwrap exits 1 and every sandboxed harness dies at start
     return ["unshare", "-rm", "--pid", "--fork", "--mount-proc", "--kill-child", "/bin/sh", "-c", inner]

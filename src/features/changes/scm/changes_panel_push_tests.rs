@@ -209,8 +209,7 @@ fn an_agents_push_shows_as_pushing_with_its_name_and_blocks_the_panels_pushes() 
     crate::domain::changes::commits::fixture::drop(&dir);
 }
 
-/// Draws until the view sees the lock free, max. 2 s: a child that another test forks in the
-/// meantime holds a copy of the lock's fd until its exec, the lock a few ms longer.
+/// Draws until the lock is free, max. 2 s: a child another test forks holds a copy of its fd until its exec.
 fn released(view: &mut View) {
     let started = std::time::Instant::now();
 

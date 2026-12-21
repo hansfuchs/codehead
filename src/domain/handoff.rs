@@ -1,8 +1,4 @@
-//! `>` handoff: a new thread that goes on from this one with a compact handoff document instead
-//! of the full history. The side model (`harness.claude.side`) writes the document from the
-//! thread's log; codehead adds exact facts (branch, worktree, changed files). The new thread
-//! keeps the worktree, branch, ports and agents, starts fresh sessions, and opens with the
-//! document as its prompt draft: the owner edits it, adds the next goal, sends.
+//! `>` handoff: a new thread that goes on from this one with a compact document instead of the full history.
 
 use std::fmt::Write as _;
 
@@ -28,8 +24,7 @@ pub(crate) fn transcript(id: &str) -> String {
     transcript_since(id, 0, TRANSCRIPT_MAX, 0)
 }
 
-/// The log of thread ID from SINCE (unix ms) on, max. MAX chars (the latest kept). OUTPUTS:
-/// chars kept of each successful tool output (0: none).
+/// The log of thread ID from SINCE (unix ms) on, the latest MAX chars. OUTPUTS: chars kept per tool output.
 pub(crate) fn transcript_since(id: &str, since: u64, max: usize, outputs: usize) -> String {
     let mut out = String::new();
 
@@ -134,8 +129,7 @@ pub(crate) fn facts(thread: &Thread) -> String {
 /// Tools whose `file_path` / `path` input is a file the agent wrote.
 const WRITE_TOOLS: [&str; 5] = ["Edit", "Write", "MultiEdit", "NotebookEdit", "edit"];
 
-/// The files the agents of thread ID wrote, 1st write first: the file trail every summary loses
-/// first (Factory 2025), exact from the log.
+/// The files the agents of thread ID wrote, from the log: the file trail every summary loses first.
 fn append_files_touched(text: &mut String, id: &str) {
     let mut files: Vec<String> = Vec::new();
 
@@ -224,8 +218,7 @@ pub(crate) fn write(id: &str) -> Result<String, String> {
     ))
 }
 
-/// The answer of the `handoff` side job (`engine::side_jobs`, 0 tools) of thread ID to PROMPT
-/// with SYSTEM, run in DIR (blocking).
+/// The answer of thread ID's `handoff` side job (0 tools) to PROMPT with SYSTEM, run in DIR (blocking).
 pub(crate) fn ask(id: &str, dir: &std::path::Path, system: &str, prompt: &str) -> Result<String, String> {
     let runner = side_jobs::runner_for(Job::Handoff, id)?.ok_or("handoff: off (setting handoff)")?;
     let answer = side_jobs::ask(
@@ -247,8 +240,7 @@ pub(crate) fn draft_path(id: &str) -> std::path::PathBuf {
     store::thread_dir(id).join("draft.md")
 }
 
-/// The new thread after OLD: same place, branch, ports, agents; fresh sessions; TASK its task,
-/// 0 prompt draft yet.
+/// The new thread after OLD: same place, branch, ports, agents; fresh sessions, 0 prompt draft yet.
 fn create(old: &Thread, task: &str) -> Result<Thread, String> {
     let now = crate::engine::now_ms();
     let thread = Thread {
@@ -296,8 +288,7 @@ fn carry_open_comments(old: &str, new: &str) {
     }
 }
 
-/// Handoff documents on their way, per new thread: `None` while the model writes, the error
-/// when it failed. In-process: a restart forgets them (the thread keeps its facts).
+/// Handoff documents on their way, per new thread: `None` while the model writes, else the error.
 static WRITING: std::sync::Mutex<std::collections::BTreeMap<String, Option<String>>> =
     std::sync::Mutex::new(std::collections::BTreeMap::new());
 
@@ -312,8 +303,7 @@ pub(crate) enum Writing {
     Failed(String),
 }
 
-/// The new thread after OLD opens at once; the side model writes its document on a thread
-/// (then its prompt draft and its task). MODEL: the side model.
+/// The new thread after OLD opens at once; the side model writes its document in the background.
 pub(crate) fn start_writing(old: &Thread) -> Result<Thread, String> {
     let thread = create(old, "")?;
     let new = thread.id.clone();

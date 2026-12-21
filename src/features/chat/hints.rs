@@ -1,5 +1,4 @@
-//! The host's hints in an error's form (`Kind::Error`): a hairline each, never a band. The agent
-//! goes on, so the owner has nothing to answer.
+//! The host's hints in an error's form (`Kind::Error`): hairlines, as the agent goes on and needs 0 answer.
 
 use super::{Item, Level, Note, Thread};
 

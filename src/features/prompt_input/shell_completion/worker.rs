@@ -24,8 +24,7 @@ pub(super) fn work(req: Req) -> Res {
 
 /// fish's completions for LINE in DIR: (token, description). 0 fish, a timeout: 0 rows.
 pub(super) fn fish_complete(line: &str, dir: &Path) -> Vec<(String, String)> {
-    // in the checks' sandbox: fish's own `make` completion runs `make -prRn`, which runs the
-    // `$(shell …)` of a Makefile the agent wrote
+    // in the checks' sandbox: fish's `make` completion runs the `$(shell …)` of a Makefile the agent wrote
     let mut command = crate::engine::checks::low_priority_in(dir, &[], "fish");
 
     command.args(["--no-config", "-c", "complete -C -- $argv[1]", line]);

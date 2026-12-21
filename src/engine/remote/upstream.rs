@@ -1,12 +1,4 @@
-//! Credentials never enter the box: its agents' `git push`, `git fetch`, `gh pr …` come back
-//! here over a reverse socket (`<run>/<id>.up` on both ends, ssh `-R`) and run with the owner's
-//! keys in the local worktree, after the same checks as a local sandbox's calls
-//! (`engine::remote_calls`). Ops (1 JSON line, 1 reply line):
-//! - `push` {args, agent}: the box's commits into the local branch (`code::mirror`), then the
-//!   push here.
-//! - `sync` {remote}: `git fetch REMOTE` here, its refs into the box's clone: the box's own
-//!   `git fetch` / `pull` read them from there.
-//! - `gh` {args, cwd, agent}: gh here.
+//! 0 credentials on the box: its agents' push, fetch and gh calls come back here and run with the owner's keys.
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -103,8 +95,7 @@ fn sync(local: &Local, remote: &str, call: &dyn Fn(&str, Value) -> Value) -> Val
     }
 }
 
-/// On the box: CALL of thread ID's agent, when it needs the owner's keys, through the relay.
-/// None: it runs on the box (a `git config`, or the box's own fetch after a sync).
+/// On the box: CALL goes through the relay when it needs the owner's keys. None: it runs on the box.
 pub(crate) fn forward_call(id: &str, call: &Call) -> Option<Value> {
     let sub = call.args.first().map_or("", String::as_str);
     let args = json!(call.args);
@@ -124,8 +115,7 @@ pub(crate) fn forward_call(id: &str, call: &Call) -> Option<Value> {
     Some(send(id, &request))
 }
 
-/// The remote a fetch / pull / ls-remote of ARGS names: its 1st word after the subcommand that
-/// is not an option, else `origin`.
+/// The 1st word after the subcommand that is not an option, else `origin`.
 pub(crate) fn remote_name(args: &[String]) -> String {
     args.iter()
         .skip(1)

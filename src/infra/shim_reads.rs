@@ -1,6 +1,4 @@
-//! `git config` and `git remote` calls that only read: they run in the sandbox (it reads every
-//! config), never in the host. The host runs a call only in a checkout of the thread: a read in
-//! any other repo (a local CI worktree, a temp repo of a test) would fail there.
+//! `git config` and `git remote` reads run in the sandbox: the host would refuse them outside the thread's checkouts.
 
 use std::ffi::OsString;
 
@@ -64,8 +62,7 @@ pub(crate) fn local_read(command: &[OsString]) -> bool {
     }
 }
 
-/// `git config WORDS` reads: only known options, and a read option, a `get` / `list` action
-/// or 1 key alone.
+/// `git config WORDS` reads: only known options, and a read option, a `get` / `list` action or 1 key alone.
 fn config_read(words: &[String]) -> bool {
     let mut names = Vec::new();
     let mut options = Vec::new();

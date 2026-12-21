@@ -163,8 +163,7 @@ fn verify_background_launch_gives_the_task_id_then_the_meta_file_ends_it(
     let _ = std::fs::remove_dir_all(root);
 }
 
-/// Claude Code's default: a background subagent without `run_in_background` in the input.
-/// Its launch result keeps it running (its master stays busy); its meta file ends it.
+/// The launch result of a background subagent keeps it running, its meta file ends it.
 #[test]
 fn a_launch_result_without_run_in_background_keeps_it_running() {
     let (mut tracker, _) = Tracker::from_log(&[]);
@@ -261,8 +260,7 @@ fn a_dead_process_or_a_restarted_host_loses_its_subagents() {
     assert!(!restarted.any());
 }
 
-/// A background subagent ended; its master's `SendMessage` to its agent id resumes it. A
-/// `finished` meta file from before the resume does not end it; a new one does.
+/// `SendMessage` resumes an ended subagent. A `finished` meta file from before the resume does not end it.
 #[test]
 fn a_message_to_an_ended_subagent_resumes_it_until_its_meta_file_ends_it_again() {
     let root = std::env::temp_dir().join(format!("codehead-subs-resume-{}", std::process::id()));
@@ -368,8 +366,7 @@ fn verify_a_message_to_an_ended_subagent_resumes_it_until_its_meta_file_ends_it_
     let _ = std::fs::remove_dir_all(root);
 }
 
-/// A resume the events missed: the meta file of an ended subagent changed after its end, 0
-/// `finished`, its transcript grew: the scan resumes it.
+/// A resume the events missed: the meta file changed after the end and the transcript grew, so the scan resumes it.
 #[test]
 fn a_scan_resumes_an_ended_subagent_whose_files_changed_after_its_end() {
     let root = std::env::temp_dir().join(format!("codehead-subs-rescan-{}", std::process::id()));

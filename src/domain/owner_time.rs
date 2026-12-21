@@ -1,6 +1,4 @@
-//! The owner's time on a thread, from its log: how long each agent turn waited for the owner's
-//! next message (a review, an answer). Shown next to the tokens (`> tokens`): an agent's cost
-//! is tokens and the owner's attention.
+//! The owner's time on a thread: how long each agent turn waited for the owner's next message.
 
 use crate::engine::store::{Event, Kind};
 

@@ -1,5 +1,4 @@
-//! Sequences of the tests: the 2 sequences the built-ins had before the default pipeline (a 3-step
-//! chore, a 9-step new feature with a gate and a loop), as user files of the test data dir.
+//! Sequences of the tests: the 2 the built-ins had before the default pipeline, as user files of the test data dir.
 
 const CHORE: &str = r#"name = "chore"
 description = "small task: do, verify, report"
@@ -50,8 +49,7 @@ loop = { to = "review", until = "the reviewer reports 0 findings of severity med
 use = "report"
 "#;
 
-/// `chore` and `new-feature` into the user layer (the test data dir); again each call: a test
-/// may have cleared the dir.
+/// Writes `chore` and `new-feature` into the user layer on each call: a test may have cleared the dir.
 pub(crate) fn install() {
     let dir = super::user_dir(super::SEQUENCES);
 

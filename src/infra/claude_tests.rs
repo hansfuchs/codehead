@@ -57,8 +57,7 @@ fn live_of_thread() {
     );
 }
 
-/// A thread moved to another work dir: the session's newest transcript goes into the project dir
-/// of the new one (`--resume` looks there); once there, 0 copy again.
+/// A thread moved to another work dir: the newest transcript goes where `--resume` looks; once there, 0 copy again.
 #[test]
 fn carry_session_copies_the_newest_transcript_to_the_new_work_dir() {
     let base = std::env::temp_dir().join(format!("codehead-carry-session-{}", std::process::id()));

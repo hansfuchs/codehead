@@ -34,8 +34,7 @@ impl View {
     }
 }
 
-/// The wide changes / merge / files view: the chat column right of it (AREA) on the section
-/// bg.
+/// The wide changes / merge / files view: the chat column right of it (AREA) on the section bg.
 fn fill_chat_column(frame: &mut Frame, area: Rect, wide: bool) {
     if !wide {
         return;

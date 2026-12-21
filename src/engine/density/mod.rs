@@ -1,6 +1,4 @@
-//! Dense code check (setting `density`): the blank lines a function needs between its steps
-//! (setup, each multi-line block, the result), judged on the lines an agent added in its turn.
-//! `fix` inserts them after the turn, `note` tells the agent at its next turn.
+//! Dense code check (setting `density`): the blank lines a function needs between its steps, on added lines.
 
 use std::path::Path;
 
@@ -67,8 +65,7 @@ fn generated(text: &str) -> bool {
         .any(|line| line.contains("@generated") || line.contains("DO NOT EDIT"))
 }
 
-/// The blank lines missing in TEXT of PATH, on lines ADDED says (0-based). None: a file the
-/// check skips.
+/// The blank lines missing in TEXT, on lines ADDED says (0-based). None: a file the check skips.
 pub(crate) fn scan(path: &str, text: &str, added: impl Fn(usize) -> bool) -> Option<Vec<Finding>> {
     let syntax = syntax(path)?;
 
@@ -92,8 +89,7 @@ pub(crate) fn scan(path: &str, text: &str, added: impl Fn(usize) -> bool) -> Opt
     Some(rules::findings(&lines))
 }
 
-/// TEXT with a blank line above each line of FINDINGS, the blank lines above a guard gone (its
-/// line ending kept: `\r\n` stays).
+/// TEXT with a blank line above each finding, those above a guard gone. Line endings stay (`\r\n`).
 pub(crate) fn fix(text: &str, findings: &[Finding]) -> String {
     let lines: Vec<&str> = text.split('\n').collect();
     let mut out = String::with_capacity(text.len() + findings.len() * 2);
@@ -130,9 +126,7 @@ pub(crate) fn fix(text: &str, findings: &[Finding]) -> String {
     out
 }
 
-/// Languages whose padding rules the repo at ROOT runs itself (`ESLint`
-/// `padding-line-between-statements`, golangci-lint `wsl`, a codehead-style `tests/tidy`): file
-/// extensions the check leaves to them.
+/// File extensions the check leaves to the repo's own padding rules (`ESLint`, `wsl`, `tests/tidy`).
 fn own_linters(root: &Path) -> Vec<&'static str> {
     let holds = |names: &[&str], word: &str| names.iter().any(|name| file_holds(root, name, word));
     let mut skipped = Vec::new();

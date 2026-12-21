@@ -1,5 +1,4 @@
-//! The drafts dropdown of the task screen: repo tabs ("all", then each repo of a draft), the
-//! drafts of the picked repo; enter / a click loads one, d d deletes it, the wheel scrolls.
+//! The drafts dropdown of the task screen: repo tabs, and the drafts of the picked repo to load or delete.
 
 use super::{
     App, Draft, Duration, Field, Frame, KeyCode, KeyEvent, Line, Modifier, MouseEvent, MouseEventKind, Paragraph,
@@ -49,8 +48,7 @@ impl App {
         }
     }
 
-    /// The open drafts dropdown: a click on a repo tab picks it, on a row loads it, next to it
-    /// closes it; the wheel moves the cursor. True: the dropdown took the event.
+    /// A click on a tab picks it, on a row loads it, elsewhere closes the dropdown; the wheel moves. True: taken.
     pub(super) fn drafts_mouse(&mut self, event: MouseEvent, at: Position) -> bool {
         let Some((cur, _)) = self.draft_selection.drafts_menu else {
             return false;
@@ -139,7 +137,6 @@ impl App {
     }
 }
 
-/// A click: on a repo tab picks it, on a row loads it, next to the dropdown closes it.
 /// The row's detail of DRAFT: repo, the agent that wrote it (if any), age.
 fn draft_detail(draft: &Draft) -> String {
     let ago = crate::domain::notes::ago(std::time::UNIX_EPOCH + Duration::from_secs(draft.saved));

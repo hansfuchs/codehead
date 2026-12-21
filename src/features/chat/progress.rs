@@ -1,5 +1,4 @@
-//! How long an agent's open turn still takes: read from the agent's finished turns in the thread.
-//! The box of the open turn draws the working wave in its name row, the time left right of it.
+//! How long an agent's open turn still takes, read from the agent's finished turns in the thread.
 
 use super::{Thread, theme};
 use crate::ui::thread_card::WAVE;
@@ -21,8 +20,7 @@ const MIN_WORD_BOX: usize = 40;
 const TURNS: usize = 25;
 /// Finished turns longer than the open one that an estimate needs: 1 turn is a guess.
 const MIN_LONGER: usize = 2;
-/// The ms an open turn runs before the time spent stands in for its time left: a guess from 1 s
-/// flickers.
+/// The ms an open turn runs before the time spent stands in for its time left: a guess from 1 s flickers.
 const GUESS_FROM: u64 = 10_000;
 
 /// The turns of 1 agent.
@@ -75,11 +73,7 @@ impl Thread {
         }
     }
 
-    /// The ms the open turn of AGENT still takes at NOW: of the finished turns that took longer
-    /// than the open one runs by now (AGENT's, else every agent's of the thread), the median of
-    /// what they took from here. Fewer than `MIN_LONGER` such turns (a 1st turn, or one longer
-    /// than any the thread saw): the time spent so far, from `GUESS_FROM` on. Turn times have a
-    /// long tail: a turn that ran 4 min runs about as long again. None: 0 open turn.
+    /// The median ms left in longer finished turns; fewer than `MIN_LONGER`: the time spent. None: 0 open turn.
     pub(crate) fn time_left(&self, agent: &str, now: u64) -> Option<u64> {
         let turns = self.turns.get(agent)?;
         let spent = now.saturating_sub(turns.started?);
@@ -108,8 +102,7 @@ fn rest<'turns>(took: impl Iterator<Item = &'turns u64>, spent: u64) -> Option<u
     Some(rest[rest.len() / 2])
 }
 
-/// WAVE as drawn at TICK and NOW: the working wave, `working`, the time left (when the thread's
-/// turns give one), the box's bg on to the gap column right of the room (wide boxes: `room` + 1 columns).
+/// WAVE as drawn at TICK and NOW: the working wave, `working`, the time left when the thread's turns give one.
 pub(crate) fn bar(thread: &Thread, wave: &Wave, tick: usize, now: u64) -> Line<'static> {
     let moving = Span::styled(WAVE[tick % WAVE.len()], Style::default().fg(wave.color));
 

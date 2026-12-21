@@ -25,8 +25,7 @@ impl App {
         }
     }
 
-    /// Thread message: line 1 = the thread title, the notes to read, the Claude Code context, then the
-    /// prompt. 0 title: the prompt comes first (its 1st line: the title), 0 line twice.
+    /// Thread message: title, notes to read, Claude Code context, prompt. 0 title: the prompt first, 0 line twice.
     pub(crate) fn message(&self) -> String {
         let derived = self.compose.title.text().trim().is_empty();
 

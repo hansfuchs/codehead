@@ -1,6 +1,4 @@
-//! A repo's own Helix config (`.helix/`): its language servers, formatters and key bindings run
-//! as the owner as soon as a file opens, and Helix never asks. An agent or a pulled branch can
-//! write it, so codehead asks before Helix starts on one it has not seen.
+//! A repo's own Helix config (`.helix/`) runs programs as the owner, so codehead asks before Helix uses a new one.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -47,9 +45,7 @@ fn allowed_path() -> PathBuf {
 }
 
 /// EDITOR on checkout DIR, with the owner's yes to the repo's config (0 config: 0 question).
-// shortcut: the 2 files only. A script they name can change later, so can they between this look
-// and Helix's own; a wrapper with another name is not seen as Helix. Upgrade: Helix's own
-// workspace trust, once released.
+// shortcut: checks the 2 files only, not the scripts they name; Helix's own workspace trust, once released
 pub(super) fn check(dir: &Path, editor: Editor) -> Result<Editor, Box<Blocked>> {
     let program = editor.argv.first().and_then(|bin| Path::new(bin).file_name());
     if !program.is_some_and(|name| HELIX.iter().any(|helix| name == *helix)) {
@@ -93,8 +89,7 @@ fn workspace(dir: &Path) -> &Path {
         .unwrap_or(dir)
 }
 
-/// What PATH holds, tagged; None: 0 such file. Not a plain file (reading a pipe would hold
-/// codehead) or 0 right to read it: its own tag, so it never counts as a text the owner allowed.
+/// What PATH holds, tagged. None: 0 such file. An unreadable one has its own tag: never a text the owner allowed.
 fn content(path: &Path) -> Option<Vec<u8>> {
     let meta = std::fs::metadata(path).ok()?;
     let text = meta.is_file().then(|| std::fs::read(path).ok()).flatten();
@@ -102,8 +97,7 @@ fn content(path: &Path) -> Option<Vec<u8>> {
     Some(text.map_or_else(|| b"unreadable".to_vec(), |text| [b"text:".as_slice(), &text].concat()))
 }
 
-/// The config FOUND in WORKSPACE, as 1 line. The repo is part of it (its worktrees share it): a
-/// relative command is another program in another repo.
+/// The config FOUND as 1 line, with its repo: a relative command is another program in another repo.
 fn digest(workspace: &Path, found: &[(&str, Vec<u8>)]) -> String {
     let repo = crate::domain::threads::common_dir(workspace).unwrap_or_else(|| workspace.to_path_buf());
     let repo = repo.canonicalize().unwrap_or(repo);

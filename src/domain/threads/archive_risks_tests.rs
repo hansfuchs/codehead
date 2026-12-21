@@ -3,8 +3,7 @@ use super::*;
 
 use crate::infra::fixture::{sh, temp_dir};
 
-/// Repo `r` (main: `.gitignore` of `.env*`, a `.env`), its worktree `w` on branch `feat`, the
-/// `.env` copied in (the worktree setup's copy). A thread on `w`, saved.
+/// A saved thread on worktree `w` (branch `feat`) of repo `r`, with main's ignored `.env` copied in.
 fn thread_on_worktree(tag: &str) -> (PathBuf, store::Thread) {
     let base = temp_dir(tag);
 
@@ -80,8 +79,7 @@ fn submodule_work_holds_the_archive() {
     let _ = store::delete(&thread.id);
 }
 
-/// A nested repo's commits, an ignored file the agent wrote: risks. The setup's `.env` copy
-/// (the same as the main checkout's): 0 risk.
+/// A nested repo's commits and an ignored file are risks; a `.env` copy equal to the main checkout's is not.
 #[test]
 fn nested_repo_and_ignored_files_hold_the_archive() {
     let (base, thread) = thread_on_worktree("risk-nested");

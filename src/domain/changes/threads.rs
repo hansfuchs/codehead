@@ -1,13 +1,9 @@
-//! Comment threads: replies on the review comments of the changes view, `@agent` mentions in
-//! them (delivered at once), the owner's unseen agent replies (notifications).
+//! Comment threads of the changes view: replies, `@agent` mentions, the owner's unseen agent replies.
 
 use super::{CState, Comment, Reply, update_comments};
 use std::fmt::Write as _;
 
-/// Comment ID of THREAD gets reply TEXT by BY ("": the owner). The owner's reply: a resolved
-/// comment opens again (a resolved one is out of the file view); DELIVERED (a mention took the
-/// thread to its agents): the next batch skips it, else takes it. An agent's reply: unseen for the
-/// owner. Ok: the comment with the reply.
+/// A reply by BY ("": the owner). The owner's reopens a resolved comment. DELIVERED: the next batch skips it.
 pub(crate) fn reply(thread: &str, by: &str, id: &str, text: &str, delivered: bool) -> Result<Comment, String> {
     let text = text.trim();
     if text.is_empty() {
@@ -45,8 +41,7 @@ fn reopen(comment: &mut Comment) {
     }
 }
 
-/// The text of comment ID of THREAD (REPLY None) or of its reply REPLY: TEXT. 0 text: the
-/// comment / the reply goes.
+/// TEXT for comment ID of THREAD (REPLY None) or for its reply REPLY. 0 text: the comment / the reply goes.
 pub(crate) fn edit(thread: &str, id: &str, reply: Option<usize>, text: &str) -> Result<(), String> {
     let text = text.trim();
 
@@ -96,8 +91,7 @@ pub(crate) fn unseen(comment: &Comment) -> usize {
     comment.replies.iter().filter(|reply| reply.unseen).count()
 }
 
-/// The last reply of C is the owner's and names an agent: it waits on that agent (a commit leaves
-/// it open).
+/// The last reply of C is the owner's and names an agent: a commit leaves the comment open.
 pub(crate) fn waits_on_agent(comment: &Comment) -> bool {
     comment
         .replies
@@ -133,8 +127,7 @@ fn who(by: &str) -> &str {
     if by.is_empty() { "owner" } else { by }
 }
 
-/// Comment C with its whole thread, for the agents a mention names: where it is, the lines it is
-/// on, each text, the tools to answer.
+/// Comment C with its whole thread, for the agents a mention names: its place, lines, texts, the tools to answer.
 pub(crate) fn context(comment: &Comment) -> String {
     let mut message = format!(
         "[codehead: comment {} on `{}:{}` (the owner's changes view), {}. Its thread:\n",
@@ -173,8 +166,7 @@ pub(crate) fn context(comment: &Comment) -> String {
     message
 }
 
-/// The latest unseen agent reply of each comment of THREAD: (comment id, its time, its author,
-/// its 1st line).
+/// The latest unseen agent reply of each comment of THREAD: (comment id, its time, its author, its 1st line).
 pub(crate) fn unseen_replies(thread: &str) -> Vec<(String, u64, String, String)> {
     super::read_comments(thread)
         .iter()

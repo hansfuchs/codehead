@@ -69,8 +69,7 @@ pub(super) fn claude_answer(out: &str, structured: bool) -> Result<Answer, Strin
     }
 }
 
-/// Codex's own sandbox in the side jobs' one: read only; inside Seatbelt none (macOS refuses a
-/// sandbox in a sandbox), codehead's read-only one stays. codehead's off: Codex's own.
+/// Codex's own sandbox inside a side job's: none in Seatbelt, since macOS refuses a sandbox in a sandbox.
 fn nested_sandbox() -> &'static str {
     let seatbelt = matches!(
         crate::infra::sandbox::backend(),

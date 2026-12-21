@@ -1,18 +1,4 @@
-// Completions in shell mode (`!` in the prompt), like an IDE or fish:
-//
-// - project tasks: recipes of the nearest justfile, scripts of the nearest package.json (run with
-//   the package manager of its lockfile), targets of the nearest Makefile. As the 1st word
-//   (`bu` → `just build`), and after their runner (`just `, `pnpm `, `npm run `, `make `).
-// - commands and their arguments: fish's own completions (`fish --no-config -c 'complete -C …'`,
-//   in the background, descriptions included), commands ranked by their use in the history.
-//   0 fish on PATH: the commands on PATH (1st word only).
-// - a suggestion from the history after the cursor (gray, fish's autosuggestion): → / End
-//   take it, alt+→ its next word (ctrl+f: the chat search).
-//
-// The dropdown opens by itself once a word is typed (after a runner: at once), tab opens it for
-// any word. ↑↓ move (the row's text into the prompt at once), tab takes the row, enter only after
-// ↑↓ (else enter runs the command). esc: closed for this word. A word with a `/`: the path
-/// dropdown's.
+// Completions in shell mode (`!` in the prompt): project tasks, fish's completions, a history suggestion
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -45,8 +31,7 @@ pub(crate) struct Task {
     pub doc: String,
 }
 
-/// A row of the dropdown: TEXT replaces the word (a trailing space: the word is done), the
-/// detail right of it (muted).
+/// A row of the dropdown: TEXT replaces the word (a trailing space: the word is done), the detail is muted.
 #[derive(Clone, Debug, PartialEq)]
 struct Entry {
     text: String,
@@ -100,8 +85,7 @@ pub(crate) struct ShellComp {
     asked: String,
     pub(crate) catalog: CommandCatalog,
     tasks: Option<(PathBuf, Instant, Vec<Task>)>,
-    /// Per (the thread's `!commands`, history loaded): the uses of each command, and the last
-    /// suggestion (the line, the rest).
+    /// The uses of each command, per (the thread's `!commands`, history loaded).
     uses: Option<(CommandHistoryKey, CommandUsage)>,
     sugg: Option<Suggestion>,
     /// esc on the word at this position: closed until another word; tab: open for that word.
@@ -175,8 +159,7 @@ impl ShellComp {
         stale_shell_comp(self, ctx)
     }
 
-    /// The open dropdown: the context (the typed word: the filter while a preview is in the
-    /// text) and its rows. None: closed.
+    /// The open dropdown: the context (while a preview is in the text: the typed word) and its rows. None: closed.
     fn open(&mut self, input: &TextArea, dir: &Path, thread_commands: &[String]) -> Option<(Ctx, Vec<Entry>)> {
         open_shell_comp(self, input, dir, thread_commands)
     }
@@ -193,8 +176,7 @@ impl ShellComp {
         self.area = Rect::default();
     }
 
-    /// The history's suggestion for TA (the cursor at the text's end): the rest of the newest
-    /// command (the thread's `!commands` first, then the shell's history) that starts with the typed line.
+    /// The rest of the newest command that starts with the typed line, the thread's `!commands` first.
     pub(crate) fn suggestion(&mut self, input: &TextArea, thread_commands: &[String]) -> Option<String> {
         suggestion_shell_comp(self, input, thread_commands)
     }

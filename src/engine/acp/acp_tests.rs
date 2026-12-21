@@ -113,8 +113,7 @@ fn session_state(
     (state, lines, rx)
 }
 
-/// 1 prompt on STATE: the usage updates UPDATES (used, size, $ of the session) while it runs,
-/// then its end with the turn's own `totalTokens` (input + output) → (cost, ctx, window).
+/// 1 prompt with UPDATES (used, size, $ of the session) and its end → (cost, ctx, window).
 fn prompt_turn(
     state: &mut State,
     rx: &std::sync::mpsc::Receiver<(String, Out)>,

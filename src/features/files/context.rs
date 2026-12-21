@@ -5,8 +5,7 @@ impl View {
     pub(crate) fn ctx_items(&mut self) -> (String, Vec<crate::ui::context_menu::Item<crate::ui::context_menu::Act>>) {
         ctx_items_view(self)
     }
-    /// Where the context menu opens: above / below the cursor's row of the list (the preview
-    /// stays in view).
+    /// Opens the context menu above / below the cursor's row of the list: the preview stays in view.
     pub(crate) fn ctx_place(&self) -> crate::ui::context_menu::Place {
         let i = self.visible.get(self.at).map(|(i, _)| *i);
         let y = self

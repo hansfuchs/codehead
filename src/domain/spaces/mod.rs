@@ -1,5 +1,4 @@
-//! Spaces: the walls between work and private. 1 file per space, `spaces/<id>.toml` in the config
-//! dir: its folders, GitHub owners, subscriptions. A thread's space is fixed at its start.
+//! Spaces: the walls between work and private, 1 file each. A thread's space is fixed at its start.
 
 mod cli;
 pub(crate) mod file;
@@ -57,8 +56,7 @@ pub(crate) fn dir() -> PathBuf {
     crate::engine::config_dir().join("spaces")
 }
 
-/// The spaces of `dir()`; 0 dir: the shipped ones first (`seed`). shortcut: a broken file → 0
-/// spaces here (`codehead space` shows why); a wall (phase 3) must refuse instead.
+/// shortcut: a broken file → 0 spaces here (`codehead space` shows why); a wall (phase 3) must refuse instead.
 pub(crate) fn all() -> Vec<Space> {
     all_in(&dir())
 }
@@ -100,8 +98,7 @@ pub(crate) fn shipped(accounts: &[String]) -> Vec<(&'static str, Vec<String>)> {
         .collect()
 }
 
-/// DIR absent: the `shipped` spaces written. Other accounts and the default logins stay in 0
-/// space: the owner assigns them. DIR there (empty too: the owner deleted both): 0 write.
+/// Writes the `shipped` spaces only when DIR is absent: an empty DIR means the owner deleted them.
 pub(crate) fn seed(dir: &Path, accounts: &[String]) -> Result<(), String> {
     if dir.exists() {
         return Ok(());
@@ -119,8 +116,7 @@ pub(crate) fn seed(dir: &Path, accounts: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// The space ID of a thread. Ok(None): 0 space. Err: its file is gone or broken: a thread of a
-/// space never runs as 1 of 0 space.
+/// Ok(None): 0 space. Err: its file is gone or broken, and its thread must never run as 1 of 0 space.
 pub(crate) fn find(id: Option<&str>) -> Result<Option<Space>, String> {
     let Some(id) = id else {
         return Ok(None);
@@ -133,8 +129,7 @@ pub(crate) fn find(id: Option<&str>) -> Result<Option<Space>, String> {
         .ok_or_else(|| format!("space {id}: 0 such space (codehead space list)"))
 }
 
-/// The home repo of a thread in SPACE: its `home` (0 dir: none, never another space's), else the
-/// setting `home`.
+/// The home repo of a thread in SPACE: its `home` (0 dir: none, never another space's), else the setting `home`.
 pub(crate) fn home_repo(space: Option<&Space>) -> Option<PathBuf> {
     match space.map(|space| space.home.as_str()).filter(|home| !home.is_empty()) {
         Some(home) => Some(crate::infra::config::expand(home)).filter(|path| path.is_dir()),
@@ -216,8 +211,7 @@ fn unique(spaces: &[Space], what: &str, values: impl Fn(&Space) -> Vec<String>) 
     clash.map_or(Ok(()), Err)
 }
 
-/// The space of the repo at PATH: the space with the longest folder above it.
-/// shortcut: symlinks are not resolved; a folder reached by a link misses. Resolve when 1 does.
+/// shortcut: symlinks are not resolved, so a folder reached by a link misses. Resolve when 1 does.
 pub(crate) fn of_repo<'a>(spaces: &'a [Space], path: &Path) -> Option<&'a Space> {
     spaces
         .iter()
@@ -232,8 +226,7 @@ pub(crate) fn of_repo<'a>(spaces: &'a [Space], path: &Path) -> Option<&'a Space>
         .map(|(space, _)| space)
 }
 
-/// Host and owner of a git remote URL, lower case: `git@host:owner/repo`,
-/// `ssh://[user@]host[:port]/owner/repo`, `https://host/owner/repo`.
+/// Host and owner of a git remote URL (`git@…`, `ssh://…`, `https://…`), lower case.
 pub(crate) fn remote_owner(url: &str) -> Option<(String, String)> {
     let url = url.trim();
 
@@ -258,8 +251,7 @@ pub(crate) fn of_remote<'a>(spaces: &'a [Space], url: &str) -> Option<&'a Space>
     spaces.iter().find(|space| lists_owner(space, &host, &owner))
 }
 
-/// SPACE lists OWNER at HOST (lower case) among its GitHub owners: `owner` for github.com,
-/// `host/owner` elsewhere.
+/// SPACE lists OWNER at HOST (lower case): `owner` for github.com, `host/owner` elsewhere.
 pub(crate) fn lists_owner(space: &Space, host: &str, owner: &str) -> bool {
     space.github.owners.iter().any(|entry| {
         let entry = entry.to_lowercase();
@@ -271,16 +263,12 @@ pub(crate) fn lists_owner(space: &Space, host: &str, owner: &str) -> bool {
     })
 }
 
-/// A thread or agent of space ONE and 1 of space OTHER meet (a thread reads or hands off to the
-/// other, an agent joins the thread): the same space, or 1 of them in 0 space (a thread from
-/// before spaces sees every thread; an agent of 0 space works in any space).
+/// Threads or agents of the 2 spaces may meet: the same space, or 1 of them in 0 space.
 pub(crate) fn meet(one: Option<&str>, other: Option<&str>) -> bool {
     one.is_none() || other.is_none() || one == other
 }
 
-/// The tool NAME (a codehead MCP server, a tracker kind, an endpoint) reaches a thread of SPACE:
-/// 0 space, or SPACE lists it in `mcp`, or 0 space of SPACES does. shortcut: a tool in 0 space's
-/// list reaches every thread; the owner picks its space at its 1st use once the UI asks (phase 4).
+/// shortcut: a tool in 0 space's list reaches every thread; ask for its space at its 1st use (phase 4).
 pub(crate) fn tool_reaches(spaces: &[Space], name: &str, space: Option<&str>) -> bool {
     let listing: Vec<&str> = spaces
         .iter()
@@ -291,8 +279,7 @@ pub(crate) fn tool_reaches(spaces: &[Space], name: &str, space: Option<&str>) ->
     space.is_none() || listing.is_empty() || listing.iter().any(|id| Some(*id) == space)
 }
 
-/// The space of the repo at DIR: by folder, else by the owner of its origin. None: the owner
-/// picks (phase 4); until then the thread has 0 space.
+/// The space of the repo at DIR: by folder, else by the owner of its origin. None: the thread has 0 space.
 pub(crate) fn of_dir<'a>(spaces: &'a [Space], dir: &Path) -> Option<&'a Space> {
     if spaces.is_empty() {
         return None;

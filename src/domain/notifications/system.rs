@@ -1,6 +1,4 @@
-//! System notes: what the machine lacks, not a thread. A missing tool shows once in the
-//! notifications (0 dialog, 0 install): the note says what codehead does without the tool, enter
-//! copies the command that installs it, `x` dismisses it for as long as the tool stays missing.
+//! System notes: what the machine lacks. Each shows once, and enter copies the command that installs it.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -43,8 +41,7 @@ pub(super) fn notes() -> Vec<Note> {
     stamp(problems(machine, harnesses, sandbox))
 }
 
-/// What MACHINE lacks: 1 problem per thing codehead needs (HARNESSES on PATH, the sandbox:
-/// SANDBOX says why there is none), 1 for all optional tools (0 row per tool: 0 noise).
+/// 1 problem per thing codehead needs, 1 for all optional tools. SANDBOX: why there is none.
 pub(super) fn problems(machine: &Machine, harnesses: usize, sandbox: Option<String>) -> Vec<Problem> {
     let mut out = Vec::new();
     let missing = machine.missing();
@@ -98,8 +95,7 @@ pub(super) fn problems(machine: &Machine, harnesses: usize, sandbox: Option<Stri
     out
 }
 
-/// PROBLEMS as notes, each with the time codehead saw it first (a fixed problem: its time goes,
-/// so the same problem later is a new note).
+/// PROBLEMS as notes with their first-seen time; a fixed problem loses it, so its return is a new note.
 fn stamp(problems: Vec<Problem>) -> Vec<Note> {
     let mut first: HashMap<String, u64> = load_map(FIRST_SEEN);
     let before = first.clone();

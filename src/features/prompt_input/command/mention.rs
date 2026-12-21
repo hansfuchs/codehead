@@ -1,7 +1,6 @@
 use super::{Item, Kind, Pos, TextArea};
 
-/// The text ITEM of KIND puts in place of `>query` at AT (`mention_text`); a thread: its id
-/// after it, `thread "x" (id 6af1…)`: `thread_read` reads a thread of any repo by its id.
+/// The text ITEM puts in place of `>query` at AT; a thread adds its id, so `thread_read` finds it in any repo.
 pub(super) fn item_text(input: &TextArea, at: Pos, kind: Kind, item: &Item) -> String {
     let text = mention_text(input, at, kind, &item.insert);
 
@@ -12,8 +11,7 @@ pub(super) fn item_text(input: &TextArea, at: Pos, kind: Kind, item: &Item) -> S
     }
 }
 
-/// The word that names a mention of KIND in the text, and its plural. Skills: none (`/name`
-/// goes in as is).
+/// The word that names a mention of KIND in the text, and its plural. None: skills (`/name` goes in as is).
 fn words(kind: Kind) -> Option<(&'static str, &'static str)> {
     match kind {
         Kind::Files => Some(("file", "files")),
@@ -26,9 +24,7 @@ fn words(kind: Kind) -> Option<(&'static str, &'static str)> {
     }
 }
 
-/// The text a mention of KIND with VALUE puts in place of `>query` at AT: `branch "perf/test"`.
-/// The text before AT names the kind already (`the branch >`) or opens a quote (`branch ">`):
-/// 0 2nd word, 0 2nd quote.
+/// The text for `>query` at AT, as `branch "perf/test"`; a kind or quote typed before AT is not repeated.
 pub(super) fn mention_text(input: &TextArea, at: Pos, kind: Kind, value: &str) -> String {
     let Some((word, plural)) = words(kind) else {
         return value.to_string();

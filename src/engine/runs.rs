@@ -1,5 +1,4 @@
-//! Background runs per thread (its checks, its benches): 1 at a time; a request during a run
-//! asks for 1 more after it (with the names it asked for), never a 2nd run beside it.
+//! Background runs per thread (checks, benches): 1 at a time, a request during a run asks for 1 more after it.
 
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard};
@@ -18,9 +17,7 @@ impl Runs {
         self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// ID's rounds on a thread of their own: ROUND with NAMES, then again with the names asked
-    /// for meanwhile, while requests come (ROUND skips what did not change). A run under way:
-    /// NAMES join its next round. A panic in ROUND frees ID too.
+    /// ROUND runs again while requests come; a run under way takes NAMES into its next round. A panic frees ID too.
     pub(crate) fn start(&'static self, id: &str, names: Vec<String>, round: impl FnMut(&[String]) + Send + 'static) {
         if !self.claim(id, names.clone()) {
             return;
@@ -57,8 +54,7 @@ impl Runs {
         true
     }
 
-    /// ID's round ended: the names asked for meanwhile (Some), or None: 0 request since, its run
-    /// is over (in the same lock: a request right after starts a new run).
+    /// Some: the names asked for meanwhile. None: ID's run is over (same lock: the next request starts a new one).
     fn again(&self, id: &str) -> Option<Vec<String>> {
         let mut running = self.lock();
         let asked = running.get_mut(id).and_then(Option::take);

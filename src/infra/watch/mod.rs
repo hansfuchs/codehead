@@ -1,14 +1,4 @@
-//! File watcher: 1 OS stream (`FSEvents` on macOS, inotify on Linux) over the minimum set of roots,
-//! its events → bus topics. 0 read of anything that did not change.
-//!
-//! Roots: the threads dir (thread.json, logs, comments of every thread), the git dir of each
-//! repo with open threads (HEAD, index, refs), and the work tree of each checkout on a task
-//! branch (edits → dirty count). Main checkouts on the default branch: their git dir only.
-//!
-//! Filter, in the watcher thread, before any publish: `.git/objects`, `.git/logs`, locks, and every
-//! gitignored path (`git check-ignore`, 1 call per batch; the verdict of a dir covers all below
-//! it). A build / install / test that writes into `node_modules`, `target`, `dist`: 1 check for
-//! the dir, then 0 work per event.
+//! File watcher: 1 OS stream over the fewest roots, its events → bus topics, gitignored paths filtered out.
 
 use notify::Watcher;
 use std::collections::{HashMap, HashSet};
@@ -97,9 +87,7 @@ pub(crate) fn start_at(threads: PathBuf) {
         let _ = os_tx.send(message);
     };
 
-    // 0 access events: each git read opens the index, its open event → 1 more read, in a loop
-    // 0 symlink followed: a link to `/` (wine's `dosdevices/z:`) once walked `/proc` → 36 GB.
-    // Git tracks a link itself, never its target.
+    // 0 access events: each git read would cause 1 more. 0 symlink followed: a link to `/` walks the whole disk
     let config = notify::Config::default()
         .with_event_kinds(notify::EventKindMask::CORE)
         .with_follow_symlinks(false);
@@ -262,8 +250,7 @@ fn ancestors(rel: &Path) -> Vec<PathBuf> {
     dirs
 }
 
-/// The part of a git dir path REL that changes what a read shows: HEAD, index, refs, packed-refs
-/// (also of a linked worktree, `worktrees/<name>/`). Objects, logs, locks: None.
+/// The part of git dir path REL that changes what a read shows (HEAD, index, refs). Objects, logs, locks: None.
 fn git_part(rel: &Path) -> Option<Git> {
     let text = rel.to_string_lossy();
     if text.ends_with(".lock") || text.starts_with("objects/") || text.starts_with("logs/") {
@@ -285,8 +272,7 @@ fn git_part(rel: &Path) -> Option<Git> {
     }
 
     if let Some(remote_rest) = text.strip_prefix("refs/remotes/") {
-        // <remote>/<branch>; <remote>/HEAD: the default branch moved, every checkout; <remote>
-        // alone: its dir (its files come as events of their own)
+        // <remote>/HEAD: the default branch moved, for every checkout; <remote> alone: its files send own events
         let branch = remote_rest.split_once('/').map_or("", |(_, branch)| branch);
 
         return match branch {
@@ -462,8 +448,7 @@ fn add_plain_root(dir: &Path, shown: &[PathBuf], works: &mut HashSet<PathBuf>) {
     }
 }
 
-/// DIR is `/`, HOME or a dir above it: 1 watch per dir of the whole disk, 0 ignore rules to skip
-/// caches and builds (a thread in `~` once cost 500k inotify watches and 36 GB).
+/// DIR is `/`, HOME or above it: a watch there covers the whole disk with 0 ignore rules for caches and builds.
 fn holds_home(dir: &Path, home: Option<&Path>) -> bool {
     dir.parent().is_none() || home.is_some_and(|home| home.starts_with(dir))
 }
@@ -500,8 +485,7 @@ fn classify_work(
         return;
     }
 
-    // a nested repo or worktree came (its `.git`): its dir and all below it are not this work
-    // tree's (a verdict of the dir from before its `.git`: replaced)
+    // a nested repo or worktree came: its dir is not this work tree's, an older verdict of it is replaced
     if let Some(parent) = rel
         .parent()
         .filter(|_| rel.file_name().is_some_and(|name| name == ".git"))

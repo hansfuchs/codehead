@@ -20,8 +20,7 @@ fn draw(list: &mut ThreadList) -> ratatui::buffer::Buffer {
     terminal.backend().buffer().clone()
 }
 
-/// The threads as rows: 1 empty row between 2 threads, 0 rule, 0 border. The cursor's row: an
-/// accent bar at its left.
+/// 1 empty row between 2 threads, 0 rule, 0 border; an accent bar at the left of the cursor's row.
 #[test]
 fn threads_are_rows_with_an_empty_row_between() {
     let mut list = ThreadList::new(Mode::Switch, None, None, vec![card("one"), card("two")]);
@@ -85,8 +84,7 @@ fn a_step_to_review_shows_once_on_its_card() {
     );
 }
 
-/// More threads than rows, the last status tab picked: the count of hidden threads right of the
-/// tabs, never over them (`all 20` stays whole).
+/// The count of hidden threads stays right of the tabs, never over them (`all 20` stays whole).
 #[test]
 fn the_hidden_count_leaves_the_status_tabs_whole() {
     let cards = (0..20).map(|i| card(&format!("t{i}"))).collect();

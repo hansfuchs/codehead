@@ -1,5 +1,4 @@
-//! `threads/<id>/ledger.json`: what codehead ran on the thread's branch and base, with exit
-//! codes and numbers. The host writes it, the views read it.
+//! `threads/<id>/ledger.json`: the exit codes and numbers of what codehead ran. The host writes, the views read.
 
 use std::path::{Path, PathBuf};
 
@@ -134,8 +133,7 @@ pub(crate) struct Ledger {
     pub runs: Vec<Run>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base: Option<BaseRuns>,
-    /// The branch's test files on the base's code (`base::repro`): Fail there, Pass on the branch
-    /// → the tests reproduce what the branch fixes. Its `key`: the base commit and those files.
+    /// The branch's test files on the base's code: Fail there, Pass on the branch → they reproduce what it fixes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repro: Option<Run>,
     /// Source files changed, 0 test file changed (guardrail 4): the changed source files.
@@ -214,8 +212,7 @@ impl Ledger {
         parts.join(" · ")
     }
 
-    /// `repro ✓` (the branch's tests fail on the base), `repro ✗ (pass on base)`, `repro ?` (red
-    /// with 0 failed test counted: they did not build there); 0 run: None.
+    /// `repro ✓`: the tests fail on the base; `repro ?`: red with 0 failed test, they did not build. None: 0 run.
     fn repro_badge(&self) -> Option<String> {
         let repro = self.repro.as_ref()?;
 

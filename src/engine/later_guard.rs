@@ -1,12 +1,4 @@
-//! What runs as the owner later, outside the sandbox: `sandbox::runs_later` in the
-//! thread's checkouts and their main checkouts, the harnesses' programs in their state dirs,
-//! the MCP servers of `~/.claude.json`. The checkouts' ones are the owner's setup (editor,
-//! harness, direnv files): the agent writes them. The harnesses' programs stay read only; a
-//! missing one the sandbox cannot guard (0 path to bind), and Claude Code writes
-//! `~/.claude.json` itself. The host notes them when a turn starts; at its end each one that
-//! came or changed is named: the owner reads it before the next `claude` there.
-//! Claude Code's plugins dir gets a mark of its own (`plugins_mark`): Claude Code writes its
-//! bookkeeping there at each session start.
+//! Names what came or changed in a turn and runs later as the owner, outside the sandbox (hooks, MCP servers).
 
 use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
@@ -21,8 +13,7 @@ const CLAUDE_SERVERS: &str = "~/.claude.json MCP servers or trust";
 
 const CLAUDE_PLUGINS: &str = ".claude/plugins";
 
-/// Keys of `~/.claude.json` (the user's and each project's) that start programs: MCP servers,
-/// and the trust that runs a checkout's `.mcp.json` without asking.
+/// Keys of `~/.claude.json` that start programs: MCP servers, and the trust that runs `.mcp.json` without asking.
 const CLAUDE_KEYS: [&str; 4] = [
     "mcpServers",
     "enabledMcpjsonServers",
@@ -30,9 +21,7 @@ const CLAUDE_KEYS: [&str; 4] = [
     "hasTrustDialogAccepted",
 ];
 
-/// The marks of `runs_later` in DIRS, of the harnesses' programs in their state dirs (a
-/// symlinked `~/.claude/settings.json` gets 0 read-only bind of its own: a new file can take
-/// its place) and of the MCP servers in `~/.claude.json` now.
+/// The marks of `runs_later` in DIRS, of the harnesses' programs and of the MCP servers in `~/.claude.json` now.
 pub(crate) fn snapshot(dirs: &[PathBuf]) -> Marks {
     let home = crate::infra::config::home();
     let harness_programs = HARNESS_PROGRAMS
@@ -46,8 +35,7 @@ pub(crate) fn snapshot(dirs: &[PathBuf]) -> Marks {
         .filter_map(|(path, depth)| Some((path.display().to_string(), stamp(&path, depth)?)))
         .collect();
 
-    // `open` writes $HOME: a startup file or a dir on PATH that was not there gets 0 read-only
-    // bind (`~/bin/git`, `~/.zshenv`); 1 that came is named (an update of 1 there is not)
+    // `open` writes $HOME: a new startup file or dir on PATH gets 0 read-only bind, so name it (not an update of 1)
     marks.extend(
         AUTOSTART
             .iter()
@@ -84,9 +72,7 @@ pub(crate) fn changed(before: &Marks, now: &Marks) -> Vec<String> {
         .collect()
 }
 
-/// A hash of the files at PATH down to DEPTH levels below it: path, size, change time. None: 0
-/// file with content. Claude Code's sandbox puts empty mount points into `.claude` for each
-/// command and takes them away again: empty files, empty dirs and a dir's own time change 0.
+/// None: 0 file with content. Empty files and dirs change 0: Claude Code's sandbox makes them as mount points.
 fn stamp(path: &Path, depth: usize) -> Option<u64> {
     let meta = std::fs::symlink_metadata(path).ok()?;
     if meta.is_dir() && depth > 0 {
@@ -132,10 +118,7 @@ fn entries(dir: &Path) -> impl Iterator<Item = PathBuf> {
         .map(|entry| entry.path())
 }
 
-/// A hash of what starts programs in Claude Code's plugins DIR: the installed plugins, the
-/// marketplaces, the content of each installed plugin. Claude Code's own bookkeeping there
-/// (`store`, `.in_use`, its caches, the marketplaces' refresh time), written at each session
-/// start, changes 0. None: 0 DIR.
+/// Claude Code's own bookkeeping there, written at each session start, changes 0. None: 0 DIR.
 fn plugins_mark(dir: &Path) -> Option<u64> {
     dir.symlink_metadata().ok()?;
 
@@ -168,8 +151,7 @@ fn dirs_below(dir: &Path, depth: usize) -> Vec<PathBuf> {
     dirs
 }
 
-/// The files of the plugin at INSTALL as 1 mark: not of INSTALL itself and not of `.in_use`,
-/// where each Claude Code session leaves its mark.
+/// INSTALL itself and `.in_use` do not count: each Claude Code session leaves its mark there.
 fn install_mark(install: &Path) -> Option<u64> {
     stamp_all(entries(install).filter(|entry| !entry.ends_with(".in_use")), 2)
 }
@@ -189,8 +171,7 @@ fn marketplaces(file: &Path) -> Option<String> {
     Some(known.to_string())
 }
 
-/// A hash of `CLAUDE_KEYS` in the Claude config FILE that are set: a new project's entry with
-/// the defaults (each harness turn in a new worktree makes one) changes 0.
+/// Only the `CLAUDE_KEYS` that are set: a new project's entry with the defaults changes 0.
 fn claude_servers(file: &Path) -> Option<u64> {
     use serde_json::Value;
 

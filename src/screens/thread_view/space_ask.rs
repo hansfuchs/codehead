@@ -1,6 +1,4 @@
-//! A spawn refused for 0 subscription of its harness in the thread's space: the chat asks the
-//! owner for 1, a subscription of this machine no other space holds, or `+ sign in` (a new
-//! account named after the space). The answer goes into the space's file; the owner sends again.
+//! A spawn refused for 0 subscription in the thread's space: the chat asks the owner for 1, who then sends again.
 
 use super::{View, json};
 use crate::domain::spaces::Space;
@@ -9,8 +7,7 @@ use crate::domain::spaces::Space;
 const SIGN_IN: &str = "+sign-in";
 
 impl View {
-    /// ERROR of a send / join: 0 subscription in the thread's space → the ask, with ACCOUNTS
-    /// (`claude@work`) of this machine. True: the ask is open.
+    /// ERROR of a send / join: 0 subscription in the thread's space → the ask, with ACCOUNTS. True: the ask is open.
     pub(super) fn ask_subscription(&mut self, error: &str, accounts: &[String]) -> bool {
         let Some(provider) = refused_provider(error) else {
             return false;
@@ -25,8 +22,7 @@ impl View {
         true
     }
 
-    /// ANSWER of the subscription ask: the picked subscription joins the space, or `+ sign in`
-    /// joins `<provider>@<space>` and runs the sign-in in the terminal.
+    /// ANSWER of the ask: the picked subscription joins the space; `+ sign in`: `<provider>@<space>` + the sign-in.
     pub(super) fn answer_space_ask(&mut self, answer: &serde_json::Value) {
         let Some(ask) = self.agents.space_ask.take() else {
             return;
@@ -68,8 +64,7 @@ impl View {
     }
 }
 
-/// The provider of a spawn refused for 0 subscription in a space (`0 claude subscription in
-/// space work: …`). None: another error.
+/// The provider of a spawn refused for `0 claude subscription in space work: …`. None: another error.
 fn refused_provider(error: &str) -> Option<&'static str> {
     let (before, _) = error.split_once(" subscription in space ")?;
     let word = before.rsplit(' ').next()?;
@@ -80,8 +75,7 @@ fn refused_provider(error: &str) -> Option<&'static str> {
         .copied()
 }
 
-/// The ask of 0 PROVIDER subscription in SPACE (an id of SPACES): 1 option per subscription of
-/// ACCOUNTS 0 space holds, then `+ sign in`.
+/// The ask of 0 PROVIDER subscription in SPACE: 1 option per subscription of ACCOUNTS 0 space holds, `+ sign in`.
 fn subscription_ask(provider: &str, space: &str, spaces: &[Space], accounts: &[String]) -> crate::domain::chat::Ask {
     let name = spaces
         .iter()

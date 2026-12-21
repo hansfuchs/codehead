@@ -1,7 +1,4 @@
-//! Trees whose checks passed: `<data dir>/checked/<tree>`, its text the source (`just check`,
-//! `checks.toml`). A tree id names its content in every repo: an equal tree passes again, so
-//! `> ship` and the pre-push hook (`codehead --checked <tree>`) skip it. Host file: 0 agent writes
-//! there.
+//! Trees whose checks passed, 1 file per tree id: `> ship` and the pre-push hook skip them. 0 agent writes there.
 
 use std::path::PathBuf;
 use std::time::Duration;

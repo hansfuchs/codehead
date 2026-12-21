@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# codehead provider: E2B (https://e2b.dev). Untested: check the E2B SDK docs first.
-# E2B exposes ports over HTTPS only: sshd in the sandbox, websocat on both ends.
-# Needs: python3 with `e2b`, E2B_API_KEY, websocat; a template with sshd, git, codehead, your
-# public key (IMAGE: the template name, or CODEHEAD_E2B_TEMPLATE).
+# codehead provider: E2B (https://e2b.dev). Untested. HTTPS ports only: SSH goes through websocat on both ends.
 set -euo pipefail
 
 state="${XDG_STATE_HOME:-$HOME/.local/state}/codehead/e2b"

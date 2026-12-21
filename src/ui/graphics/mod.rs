@@ -1,6 +1,4 @@
-//! Images in the terminal (the files view's preview of images and pdfs): the protocol from the
-//! environment or the `previews` setting (0 query: 0 startup wait, 0 bytes read from stdin), the
-//! cell size from the tty; decode, scale and encode off the UI thread, 1x per (file, mtime, area).
+//! Images in the terminal: the protocol from the environment or `previews`, 0 query, so 0 bytes read from stdin.
 
 use std::ffi::OsString;
 use std::io::Write as _;
@@ -48,11 +46,7 @@ pub(crate) fn kind(path: &Path) -> Option<Kind> {
     }
 }
 
-/// The image protocol of the terminal from its environment. None: 0 images (a multiplexer, an
-/// unknown terminal).
-///
-/// `TERM` first: each terminal sets it for its shells (VS Code, Apple Terminal reset it), while
-/// window vars (`KITTY_WINDOW_ID`, `GHOSTTY_RESOURCES_DIR` …) leak into apps started from a shell.
+/// None: 0 images. `TERM` first: window vars like `KITTY_WINDOW_ID` leak into apps started from a shell.
 fn protocol_from(var: impl Fn(&str) -> Option<String>) -> Option<ProtocolType> {
     let set = |key: &str| var(key).is_some_and(|value| !value.is_empty());
 
@@ -82,8 +76,7 @@ fn protocol_from(var: impl Fn(&str) -> Option<String>) -> Option<ProtocolType> {
         return Some(ProtocolType::Sixel);
     }
 
-    // over ssh 0 TERM_PROGRAM, iTerm2 still says LC_TERMINAL; a TERM_PROGRAM of another
-    // terminal (vscode, Apple_Terminal): it wins over the leaked var
+    // over ssh 0 TERM_PROGRAM, but LC_TERMINAL; a TERM_PROGRAM of another terminal wins over the leaked var
     if program.is_empty() && var("LC_TERMINAL").is_some_and(|name| name.contains("iTerm")) {
         return Some(ProtocolType::Iterm2);
     }
@@ -117,8 +110,7 @@ fn font_size() -> FontSize {
     FontSize::new(10, 20)
 }
 
-/// A picker for this terminal (its cell size now: a zoom changes it; the setting now: a change
-/// applies at once). None: 0 images.
+/// A picker for this terminal, its cell size and the setting read now: a zoom changes them. None: 0 images.
 pub(crate) fn picker() -> Option<Picker> {
     if cfg!(test) {
         return None;
@@ -130,15 +122,12 @@ pub(crate) fn picker() -> Option<Picker> {
     Some(picker)
 }
 
-/// A preview ready to draw: the encoded image, its line (`1920×1080 px · 812 KB`), its kitty id
-/// (the terminal keeps kitty images until told to delete them) and its kitty transmit (until
-/// sent).
+/// A preview ready to draw, with its kitty id: the terminal keeps kitty images until told to delete them.
 pub(crate) struct Preview {
     pub protocol: Protocol,
     pub info: String,
     pub kitty: Option<u32>,
-    /// The image data for the terminal, sent 1x straight to it (`send`), not in a cell: an
-    /// overlay drawn over the image's 1st cell in that frame would drop it.
+    /// The image data, sent 1x straight to the terminal: in a cell, an overlay over the 1st cell would drop it.
     pub transmit: Option<String>,
 }
 
@@ -210,8 +199,7 @@ pub(crate) fn build(path: &Path, kind: Kind, picker: &Picker, cols: u16, rows: u
     })
 }
 
-/// The kitty transmit of PROTOCOL (SIZE cells): its 1st render, into a scratch buffer, puts it
-/// in cell 0 before the placeholder; later renders: placeholders only.
+/// The kitty transmit of PROTOCOL: only its 1st render puts it in cell 0, so that one goes into a scratch buffer.
 fn take_transmit(protocol: &Protocol, size: Size) -> Option<String> {
     use ratatui::widgets::Widget;
 
@@ -235,8 +223,7 @@ pub(crate) fn send(seq: &str) {
     let _ = out.flush();
 }
 
-/// P decoded within the limits (side, allocation), turned as its EXIF orientation says (phone
-/// photos).
+/// PATH decoded within the limits (side, allocation), turned as its EXIF orientation says (phone photos).
 fn decode(path: &Path) -> Result<DynamicImage, String> {
     let mut limits = image::Limits::default();
 
@@ -290,8 +277,7 @@ fn on_white(img: DynamicImage) -> DynamicImage {
     DynamicImage::ImageRgba8(rgba)
 }
 
-/// The rasterizers' dir: private (0700) under codehead's cache, made 1x. A tool never writes
-/// through a link someone put in a shared /tmp.
+/// The rasterizers' dir, private (0700): a tool never writes through a link someone put in a shared /tmp.
 fn raster_dir() -> Result<PathBuf, String> {
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 
@@ -306,8 +292,7 @@ fn raster_dir() -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-/// P (pdf page 1, heic) as an image ≤ MAX px: pdftoppm (pdf), else sips (macOS); a temp png,
-/// read, deleted.
+/// PATH (pdf page 1, heic) as an image ≤ MAX px: pdftoppm (pdf), else sips (macOS), through a temp png.
 fn raster(path: &Path, max: u32) -> Result<DynamicImage, String> {
     static NEXT_IMAGE: AtomicU64 = AtomicU64::new(0);
 
@@ -376,8 +361,7 @@ fn raster(path: &Path, max: u32) -> Result<DynamicImage, String> {
     img
 }
 
-/// Run ARGV (0 shell) on FILE, at most TIMEOUT, in the checks' sandbox (an agent wrote FILE: a
-/// parser bug runs its code), writing the raster dir only. True: exit 0.
+/// Run ARGV on FILE in the checks' sandbox: an agent wrote FILE, a parser bug runs its code. True: exit 0.
 fn run(argv: &[OsString], file: &Path, timeout: Duration) -> bool {
     let Some(dir) = file.parent() else {
         return false;

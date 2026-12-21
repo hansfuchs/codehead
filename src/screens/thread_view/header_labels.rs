@@ -1,8 +1,7 @@
 use super::{Card, HEADER_H, MAX_HEADER_H};
 use crate::ui::keys::SEND_KEY;
 
-/// Agents box of CARDS: left border + 1 space, the cards, 2 spaces + right border (the last card's
-/// 4 gap columns hold 3 of those). 0 cards: 0.
+/// Agents box of CARDS: the last card's 4 gap columns hold 3 of the right padding + border. 0 cards: 0.
 pub(super) fn cards_w(cards: &[Card]) -> u16 {
     if cards.is_empty() {
         0

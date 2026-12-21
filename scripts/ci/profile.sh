@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# CI profiles: codehead without Claude Code. The tutorial (scripted agents) and every side job
-# must pass with only Codex (codex-only: a stand-in `codex`, 0 login) or only an Ollama server
-# (ollama-only: 0 harness on PATH, side jobs over `api:ollama:<model>`).
-# Usage: scripts/ci/profile.sh codex-only|ollama-only   (after `cargo build --locked`)
+# CI profiles without Claude Code: scripts/ci/profile.sh codex-only|ollama-only (after `cargo build --locked`)
 set -euo pipefail
 
 profile="${1:?profile: codex-only or ollama-only}"

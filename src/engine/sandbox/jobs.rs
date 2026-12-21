@@ -1,5 +1,4 @@
-//! The sandboxes of codehead's own jobs in a checkout: the checks, the side jobs, the repo's
-//! commit hooks, a worktree's setup. Each runs code the agent wrote, never as the owner.
+//! The sandboxes of codehead's own jobs in a checkout: each runs code the agent wrote, never as the owner.
 
 use std::path::{Path, PathBuf};
 
@@ -21,21 +20,12 @@ pub(super) struct Job {
     pub git_config: Vec<(String, String)>,
 }
 
-/// The sandbox of the checks codehead runs in DIR (the ledger, the benches): writes in WRITES
-/// (DIR; a bench: its 2 sides and its output dir), temp and caches, reads the rest (template
-/// `read`, the owner's rules on top); secrets hidden; the network of the agents (a test run
-/// fetches; strict: through the proxy). Their git (a `.git` dir or file, the shared git dir)
-/// stays read only: a check is the agent's code, a moved ref or a hook there would reach the
-/// owner's next git call. Ok(None): off. Err: on, but 0 OS sandbox here (the agent wrote the
-/// checks: they never run unsandboxed).
+/// The sandbox of the checks codehead runs in DIR, git read only. Ok(None): off. Err: on, but 0 OS sandbox here.
 pub(crate) fn for_checks(dir: &Path, writes: &[PathBuf]) -> Result<Option<(Backend, Policy)>, String> {
     Ok(job(dir)?.map(|job| read_only(job, dir, writes, Vec::new())))
 }
 
-/// The sandbox of a side job (a review, a commit message) of HARNESS on ACCOUNT in DIR: the
-/// checks' with 0 write in DIR (WRITES only: its answer file), the harness's state written. The
-/// agent wrote DIR: a project plugin or hook there (`.opencode/plugin`, `opencode.json`) runs
-/// when the harness starts.
+/// The sandbox of a side job: 0 write in DIR, where the agent may have put a plugin the harness runs at its start.
 pub(crate) fn for_side_job(
     dir: &Path,
     harness: &crate::engine::harnesses::Harness,
@@ -47,27 +37,19 @@ pub(crate) fn for_side_job(
     Ok(job(dir)?.map(|job| read_only(job, dir, writes, state)))
 }
 
-/// The sandbox of a worktree's setup script in CHECKOUT: as the commit hooks' (the checkout and
-/// its git dirs written: a submodule update, an install), plus the paths of `setup_read` read
-/// (relative: to ROOT, the main checkout). Its `.env` copy reads a hidden file else: an empty
-/// copy, which codehead puts back (`worktree_setup::restore_emptied`).
+/// The sandbox of a worktree's setup script: as the commit hooks', plus `setup_read` (relative to ROOT) read.
 pub(crate) fn for_setup(checkout: &Path, root: &Path) -> Result<Option<(Backend, Policy)>, String> {
     let readable = crate::infra::config::sandbox().setup_read;
 
     Ok(job(checkout)?.map(|job| setup(job, checkout, root, &readable)))
 }
 
-/// The sandbox of the repo's commit hooks in DIR (a changes-view commit): the checkout and its
-/// git dirs written (a hook stages files: the index, objects), their config, hooks and refs
-/// read only (`policy::build` of its git dirs); the rest as for the checks. The agent wrote
-/// what a hook runs (`package.json` scripts, `.husky`): it never runs as the owner.
-/// Ok(None): off.
+/// The sandbox of the repo's commit hooks in DIR: the agent wrote what they run (`package.json`, `.husky`).
 pub(crate) fn for_hooks(dir: &Path) -> Result<Option<(Backend, Policy)>, String> {
     Ok(job(dir)?.map(|job| hooks(job, dir)))
 }
 
-/// `-c user.email=…` of the space of DIR's thread (`walls::job_thread`): the owner's commit there
-/// (a changes-view commit) as the space's identity. 0 space: none.
+/// `-c user.email=…` of the space of DIR's thread, for the owner's commit there. 0 space: none.
 pub(crate) fn commit_identity(dir: &Path) -> Vec<String> {
     let thread = super::walls::job_thread(dir);
 
@@ -77,8 +59,7 @@ pub(crate) fn commit_identity(dir: &Path) -> Vec<String> {
         .collect()
 }
 
-/// The OS sandbox for a job. Ok(None): the sandbox is off (tests: always, where bwrap may be
-/// there but unable to start; the policies have tests of their own). Err: on, 0 sandbox here.
+/// The OS sandbox for a job. Ok(None): off (always in tests: bwrap may be unable to start). Err: on, 0 sandbox here.
 fn job(dir: &Path) -> Result<Option<Job>, String> {
     let settings = crate::infra::config::sandbox();
     if settings.tier == "off" || cfg!(test) {
@@ -107,8 +88,7 @@ pub(super) fn read_only(job: Job, dir: &Path, writes: &[PathBuf], state: Vec<Pat
     (backend, policy)
 }
 
-/// The hooks' policy (`for_hooks`): HEAD and every ref read only too (the owner's commit goes on
-/// top of what HEAD names).
+/// The hooks' policy: HEAD and every ref read only too, the owner's commit goes on top of what HEAD names.
 pub(super) fn hooks(job: Job, dir: &Path) -> (Backend, Policy) {
     // the git dirs: written as git dirs (`policy::build` guards their programs), never as checkouts
     let git_dirs = git_dirs(dir);
@@ -141,8 +121,7 @@ fn setup_path(root: &Path, path: &str) -> PathBuf {
     }
 }
 
-/// The `read` template in DIR: writes in WRITES (its git dirs `GIT_DIRS` guarded) and STATE,
-/// temp and caches.
+/// The `read` template in DIR: writes in WRITES (its git dirs `GIT_DIRS` guarded), STATE, temp and caches.
 fn job_policy(
     job: Job,
     dir: &Path,

@@ -1,8 +1,4 @@
-/* The landing page, drawn with the TUI's own parts (src/ui, src/screens/thread_view): the tab
- * bar with a dotted rule, boxes with their label on the border line, status rows, the key hint
- * row. Switzer for all text, Server Mono only in terminals and code. Every picture of codehead is a frame of a recording. */
-
-/* ---------- the page: the TUI's parts, set in Switzer ---------- */
+/* ---------- the page: the TUI's parts in Switzer; every picture of codehead is a frame of a recording ---------- */
 .tabs,
 .tui,
 .keys {
@@ -552,7 +548,7 @@ ascii-monolith .monolith-keys {
   margin-top: 0;
 }
 
-/* ---------- a box in a box: a stage with a dithered painting (public/stages, --cloud), the product's box on it ---------- */
+/* ---------- a box in a box: a stage with a dithered painting, the product's box on it ---------- */
 .stage {
   position: relative;
   isolation: isolate;
@@ -638,8 +634,7 @@ ascii-monolith .monolith-keys {
   margin: 0;
 }
 
-/* the steps share 1 place that stays in the screen's middle while the page scrolls, 1 step in view.
- * --pin-top: set by the script in pages/index.astro from the pin's height */
+/* the steps share 1 place in the screen's middle, 1 step in view; pages/index.astro sets --pin-top */
 .scrolly.live .pin {
   position: sticky;
   top: var(--pin-top, 72px);
@@ -828,8 +823,8 @@ ascii-monolith .monolith-keys {
 }
 
 /* ---------- the final call: the prompt in the core of a nova, then the setup wizard ---------- */
-/* fixed sizes: the painting's dots stay 2px and its core stays behind the text */
 .closer {
+  /* fixed sizes: the painting's dots stay 2px and its core stays behind the text */
   padding: 176px var(--gutter) 0;
   border: 1px solid var(--line);
   background: url(/stages/nebula-closer.webp) center top / 1168px auto no-repeat;
@@ -931,8 +926,8 @@ ascii-monolith .monolith-keys {
 }
 
 /* ---------- tablets and phones ---------- */
-/* `.keys .keys-hint`: over `.keys p`, which sets display: flex */
 @media (hover: none), (max-width: 734px) {
+  /* `.keys .keys-hint`: over `.keys p`, which sets display: flex */
   .keys .keys-hint {
     display: none;
   }

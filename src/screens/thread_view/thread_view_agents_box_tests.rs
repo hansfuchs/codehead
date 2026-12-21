@@ -436,8 +436,7 @@ fn f_in_the_agent_context_menu_opens_that_agents_sequence_picker() {
     assert!(text.contains("pick a sequence for @zed"), "{text}");
 }
 
-/// The host scans $HOME before a spawn: the agent's card says `scanning…`, then `working…`
-/// once its turn starts.
+/// The host scans $HOME before a spawn: the card says `scanning…`, then `working…` once the turn starts.
 #[test]
 fn scanning_shows_on_the_card_until_the_turn_starts() {
     let mut view = view("agentsbox-scan");

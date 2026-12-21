@@ -4,8 +4,7 @@ fn alt_t(app: &mut App) {
     key(app, KeyCode::Char('t'), KeyModifiers::ALT);
 }
 
-/// alt+t over the new-thread form: the threads in a box, ctrl+f: its filter; esc, alt+t: back
-/// to the field.
+/// alt+t over the new-thread form: the threads in a box, ctrl+f: its filter; esc, alt+t: back to the field.
 #[test]
 fn alt_t_on_the_new_thread_form_opens_and_closes_the_threads() {
     let mut app = test_app();

@@ -1,16 +1,4 @@
-//! The sequences tab's canvas: the trigger row, then 1 card per step, top to bottom; loops and
-//! branches as dashed arcs right of the cards. The glyph says the kind; only the kinds that are
-//! not an agent take a hue.
-//!
-//! ```text
-//! ▶ start · new thread · /sequence
-//!               │
-//! ╭ ◆ agent ───────────── @DNA ╮
-//! │ review-diff                │
-//! │ second opinion     verdict │ ┄┐
-//! ╰────────────────────────────╯  ┆
-//!               │
-//! ```
+//! The sequences tab's canvas: the trigger row, then 1 card per step; loops and branches as arcs right of them.
 
 use std::collections::HashMap;
 
@@ -46,8 +34,7 @@ pub(crate) struct Card {
     pub tag: String,
 }
 
-/// What the canvas shows: the CURSOR card (FOCUS: accent), from slot OFFSET (0: the trigger),
-/// the steps with ERRORS in red.
+/// What the canvas shows: the CURSOR card (FOCUS: accent), from slot OFFSET (0: the trigger), ERRORS in red.
 pub(crate) struct View<'errors> {
     pub cursor: Option<usize>,
     pub focus: bool,
@@ -55,8 +42,7 @@ pub(crate) struct View<'errors> {
     pub errors: &'errors [usize],
 }
 
-/// Glyph, name and hue of a step KIND, the same on the canvas, the inspector and the picker: an
-/// agent step is the plain case, in text; a hue marks what is not an agent.
+/// Glyph, name and hue of a step KIND, the same everywhere: a hue marks what is not an agent.
 pub(crate) fn kind_look(kind: Kind) -> (&'static str, &'static str, Color) {
     let pal = theme::pal();
 
@@ -69,16 +55,14 @@ pub(crate) fn kind_look(kind: Kind) -> (&'static str, &'static str, Color) {
     }
 }
 
-/// Rows per card in HEIGHT for LEN steps: with the connector under each when all fit, else 4
-/// (cards stacked, 0 connector) so more fit before the canvas scrolls.
+/// Rows per card in HEIGHT for LEN steps: with a connector when all fit, else 4 (stacked) so more fit.
 pub(crate) fn stride(height: u16, len: usize) -> u16 {
     let all = TRIGGER_ROWS + len as u16 * CARD_ROWS;
 
     if all <= height + 1 { CARD_ROWS } else { CARD_ROWS - 1 }
 }
 
-/// Slots (the trigger, then 1 per card) HEIGHT shows at least, for LEN steps: 1 row less when
-/// some are cut (the `↓ 1 more` row).
+/// Slots (the trigger, then 1 per card) HEIGHT shows at least: 1 row less when some are cut (`↓ 1 more`).
 pub(crate) fn slots(height: u16, len: usize) -> usize {
     let stride = stride(height, len);
     let height = height.saturating_sub(u16::from(slot_y(len, stride) + 4 > height));
@@ -86,8 +70,7 @@ pub(crate) fn slots(height: u16, len: usize) -> usize {
     1 + usize::from((height.saturating_sub(slot_y(1, stride)) + stride - 4) / stride)
 }
 
-/// The row of SLOT (0: the trigger) below the canvas's top, STRIDE rows per card. Stacked cards
-/// (STRIDE 4) drop the connector under the trigger too.
+/// The row of SLOT (0: the trigger) below the canvas's top; stacked cards (STRIDE 4) have 0 connector.
 fn slot_y(slot: usize, stride: u16) -> u16 {
     let trigger = if stride == CARD_ROWS { TRIGGER_ROWS } else { 1 };
 
@@ -97,8 +80,7 @@ fn slot_y(slot: usize, stride: u16) -> u16 {
     }
 }
 
-/// The card of the step at AT of NODES (an if names the steps its facts read, a check the step
-/// it sends red back to).
+/// The card of the step at AT; an if names the steps its facts read, a check the step it sends red back to.
 pub(crate) fn card(nodes: &[Resolved], at: usize) -> Card {
     let node = &nodes[at];
     let (glyph, kind, hue) = kind_look(node.kind);
@@ -194,8 +176,7 @@ fn check_text(nodes: &[Resolved], at: usize) -> String {
     )
 }
 
-/// Draw the trigger and the cards of NODES in AREA, then their arcs. Returns the cards' rects:
-/// (rect, node index).
+/// Draws the trigger, the cards of NODES and their arcs; returns the cards as (rect, node index).
 pub(crate) fn draw(buf: &mut Buffer, area: Rect, nodes: &[Resolved], view: &View) -> Vec<(Rect, usize)> {
     let lanes = arcs(nodes, |_| 0);
     let room = area.width.saturating_sub(arcs_width(&lanes) + 12);
@@ -260,8 +241,7 @@ fn draw_more(buf: &mut Buffer, area: Rect, width: u16, (above, below): (usize, u
     put(buf, x, area.bottom().saturating_sub(1), &text, theme::muted());
 }
 
-/// The trigger in 1 row on top of AREA: what starts a run, a CONNECTOR down to the cards WIDTH
-/// wide.
+/// The trigger in 1 row on top of AREA: what starts a run; CONNECTOR: a line down to the cards.
 fn draw_trigger(buf: &mut Buffer, area: Rect, width: u16, connector: bool) {
     let x = put(buf, area.x, area.y, "▶ start", theme::text());
 
@@ -345,8 +325,7 @@ fn draw_connector(buf: &mut Buffer, rect: Rect, area: Rect) {
     }
 }
 
-/// Where the cards sit: their right edge, the first slot drawn, rows per card; the cursor's
-/// arcs take the accent.
+/// Where the cards sit: their right edge, the first slot drawn, rows per card.
 #[derive(Clone, Copy)]
 struct Place {
     area: Rect,
@@ -397,8 +376,7 @@ fn draw_arcs(buf: &mut Buffer, place: Place, lanes: &[Arc]) {
     }
 }
 
-/// An arc's lane in COLUMN from FROM to TO (row, on screen): `┄` out of the source card, `◀`
-/// into the target.
+/// An arc's lane in COLUMN from FROM to TO (row, on screen): `┄` out of the source card, `◀` into the target.
 fn draw_lane(buf: &mut Buffer, place: Place, column: u16, (from, to): ((u16, bool), (u16, bool)), style: Style) {
     let (top, bottom) = (from.0.min(to.0), from.0.max(to.0));
 

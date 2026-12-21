@@ -32,8 +32,7 @@ fn build_file_rows(side: bool, shown: &[usize], view: &mut View) {
         rows.push(Row::new(Body::Hits(shown.len()), 0, None));
     }
 
-    // group heads: the model's groups (title, why), else the path-rule categories; 0 heads
-    // for filter hits (in relevance order)
+    // group heads: the model's groups, else the path-rule categories; 0 heads for filter hits (relevance order)
     let mut last: Option<(Option<usize>, Cat)> = None;
     let mut num_w = HashMap::new();
 
@@ -89,8 +88,7 @@ fn append_group_rows(
     }
 }
 
-/// The rows of file I (FILE): its head, then (unfolded) the why, the hunks, findings and
-/// comments under their lines, the foot.
+/// The rows of file I (FILE): its head, then, unfolded, the why, the hunks with their notes, the foot.
 fn file_rows(rows: &mut Vec<Row>, i: usize, file: &FileDiff, side: bool, view: &View) {
     let first = file.first_line();
 
@@ -176,8 +174,7 @@ fn append_file_notes(rows: &mut Vec<Row>, i: usize, file: &FileDiff, view: &View
     let added = |row: &Row| row.comment.is_some() || row.finding.is_some() || matches!(row.body, Body::Gh(..));
 
     for (line, note_rows) in notes {
-        // the last row of the 1st run on that line (a removed line, then the added one)
-        // 0 why / note row (they carry the 1st changed line too)
+        // the last row of the 1st run on that line, 0 why / note row (they carry the 1st changed line too)
         let hit = |row: &Row| {
             !row.head
                 && !row.hunk

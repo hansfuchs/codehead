@@ -1,6 +1,4 @@
-//! Big page: the regis at 1.5x, 2x, 3x and 4x the avatar (7x4 cells), each size in 2 thread
-//! layouts after game UIs (not the avatar line above the prompt box). Mock threads: fixed text,
-//! the crew of the float page (REGI + 4 random), the line mode of the float page's columns.
+//! Big page: the regis at 1.5x to 4x the avatar, each size in 2 thread layouts after game UIs, on mock threads.
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -82,8 +80,7 @@ impl Big<'_> {
         }
     }
 
-    /// The log from line FIRST on, in RECT (wrapped), bottom-aligned; agent lines in INK, owner
-    /// lines in MUTED with a ›. Returns the rows it took.
+    /// The log from line FIRST on, wrapped and bottom-aligned in RECT. Returns the rows it took.
     fn log(&self, buf: &mut Buffer, rect: Rect, from: usize, to: usize, dim: f32) -> u16 {
         let mut rows: Vec<(String, Rgb)> = Vec::new();
         for &(who, text) in &LOG[from..to] {
@@ -115,8 +112,7 @@ impl Big<'_> {
 
     // ─── 1.5x ────────────────────────────────────────────────────────────────
 
-    /// RPG text box: the last agent line typed in beside the portrait, a name tab on the border,
-    /// ▼ when the text is out. The log above it, dim.
+    /// RPG text box: the last agent line typed in beside the portrait, ▼ when the text is out; the log above, dim.
     fn dialogue(&self, buf: &mut Buffer, r: Rect, (cw, ch): (usize, usize)) {
         let rest = self.prompt(buf, r);
         let bh = ch as u16 + 2;
@@ -141,8 +137,7 @@ impl Big<'_> {
         }
     }
 
-    /// Chat log with portraits: each agent message has the portrait in a gutter on its left, the
-    /// owner's lines right aligned.
+    /// Chat log: each agent message has the portrait on its left, the owner's lines are right aligned.
     fn log_portraits(&self, buf: &mut Buffer, r: Rect, (cw, ch): (usize, usize)) {
         let rest = self.prompt(buf, r);
         let mut y = rest.y + rest.height;
@@ -184,8 +179,7 @@ impl Big<'_> {
 
     // ─── 2x ──────────────────────────────────────────────────────────────────
 
-    /// Party sidebar: the agents of the thread stacked on the left, each with its name, status,
-    /// a context bar and a token bar; ▶ on the one with the turn.
+    /// Party sidebar: the thread's agents stacked on the left with context and token bars; ▶: it has the turn.
     fn party(&self, buf: &mut Buffer, r: Rect, (cw, ch): (usize, usize)) {
         let side = cw as u16 + 4;
         let slot = ch as u16 + 4;
@@ -211,8 +205,7 @@ impl Big<'_> {
         self.log(buf, rest, 0, LOG.len(), 1.0);
     }
 
-    /// Unit panel: a strategy-game HUD at the bottom instead of the prompt header; portrait,
-    /// stats, a 3x2 command grid; the prompt line inside the panel.
+    /// Unit panel: a strategy-game HUD at the bottom instead of the prompt header, the prompt line inside it.
     fn unit_panel(&self, buf: &mut Buffer, r: Rect, (cw, ch): (usize, usize)) {
         let ph = ch as u16 + 2;
         let py = r.y + r.height.saturating_sub(ph);
@@ -248,8 +241,7 @@ impl Big<'_> {
 
     // ─── 3x ──────────────────────────────────────────────────────────────────
 
-    /// Side stage: the agent stands on the right, the newest message in a bubble whose tail points
-    /// at it; a floor line under the agent, the status under the floor.
+    /// Side stage: the agent stands on the right, the newest message in a bubble whose tail points at it.
     fn side_stage(&self, buf: &mut Buffer, r: Rect, (cw, ch): (usize, usize)) {
         let rest = self.prompt(buf, r);
         let sx = rest.x + rest.width.saturating_sub(cw as u16 + 1);
@@ -273,8 +265,7 @@ impl Big<'_> {
         self.log(buf, Rect { x: rest.x, y: rest.y, width: bx.saturating_sub(rest.x) + bw, height: by.saturating_sub(rest.y + 1) }, 0, 4, 0.6);
     }
 
-    /// Cut-in: every 5 s a band sweeps in from the right with the agent at 3x and its name, holds,
-    /// sweeps out to the left; between the cut-ins the thread as now (7x4 above the prompt).
+    /// Cut-in: every 5 s a band with the agent at 3x sweeps in and out; between the cut-ins the thread as now.
     fn cut_in(&self, buf: &mut Buffer, r: Rect, (cw, ch): (usize, usize)) {
         let rest = self.prompt(buf, r);
         let p = self.t % 5.0;
@@ -324,8 +315,7 @@ impl Big<'_> {
 
     // ─── 4x ──────────────────────────────────────────────────────────────────
 
-    /// Character select: the picked agent big on the left, a stat sheet on the right, the crew
-    /// as 7x4 avatars in a row below with a cursor; the pick moves every 2.5 s.
+    /// Character select: the picked agent big beside a stat sheet, the crew below; the pick moves every 2.5 s.
     fn select(&self, buf: &mut Buffer, r: Rect, (cw, ch): (usize, usize)) {
         let n = self.crew.len().min(5);
         let pick = ((self.t / 2.5) as usize) % n;
@@ -355,8 +345,7 @@ impl Big<'_> {
         }
     }
 
-    /// Attract mode: an idle thread; the log dims, the agent floats over it at 4x, slowly from side
-    /// to side; a blinking hint to wake it.
+    /// Attract mode of an idle thread: the log dims, the agent floats over it at 4x, a blinking hint to wake it.
     fn attract(&self, buf: &mut Buffer, r: Rect, (cw, ch): (usize, usize)) {
         let rest = self.prompt(buf, r);
         self.log(buf, rest, 0, LOG.len(), 0.3);

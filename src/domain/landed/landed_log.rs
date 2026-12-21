@@ -1,8 +1,4 @@
-//! What a thread's log (`events.jsonl`) says about its work: the files its agents' edit tools
-//! wrote, the dirs their shell commands wrote in, each agent's last turn start and last `done`
-//! report. The landed check of a thread on main reads its files first: the record
-//! (`engine::edits`) of a shared checkout holds what other threads wrote meanwhile. It also tells
-//! new work after a commit. Read once, then only the bytes a log grew by.
+//! What a thread's log says about its work: the files its agents wrote, turn starts and `done` reports.
 
 use std::collections::{BTreeSet, HashMap};
 use std::io::{Read, Seek, SeekFrom};
@@ -26,8 +22,7 @@ pub(super) struct LogRead {
 }
 
 impl LogRead {
-    /// The files of the checkout with top dir TOP the thread's agents wrote, from TOP. None: a
-    /// shell command wrote there and 0 edit tool did (which files: unknown).
+    /// The files the thread's agents wrote, from TOP. None: only a shell command wrote there, the files are unknown.
     pub(super) fn own(&self, top: &Path) -> Option<BTreeSet<String>> {
         let files: BTreeSet<String> = self
             .files
@@ -42,8 +37,7 @@ impl LogRead {
         Some(files)
     }
 
-    /// An agent started a turn after the work landed at LANDED (unix ms) and did not report done
-    /// since: new work, the thread is open again.
+    /// An agent started a turn after LANDED (unix ms) and did not report done since: the thread is open again.
     pub(super) fn reopened(&self, landed: u64) -> bool {
         self.agents
             .values()
@@ -130,8 +124,7 @@ pub(super) struct Logs {
 }
 
 impl Logs {
-    /// The log of thread ID in dir THREADS, read up to now. True: it says more than at the last
-    /// read.
+    /// The log of thread ID in dir THREADS, read up to now. True: it says more than at the last read.
     pub(super) fn grow(&mut self, threads: &Path, id: &str) -> bool {
         let path = threads.join(id).join("events.jsonl");
 

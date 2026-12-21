@@ -1,13 +1,11 @@
 #!/bin/sh
-# Package the release build of TARGET as codehead-<VERSION>-<TARGET>.tar.gz + its .sha256.
-# Usage: scripts/package.sh <version> <target>
+# Package TARGET's release build as .tar.gz + .sha256: scripts/package.sh <version> <target>
 set -eu
 version=$1
 target=$2
 bin="target/$target/release/codehead"
 [ -f "$bin" ] || { echo "package: $bin missing" >&2; exit 1; }
-# the binary must be the one asked for: its arch and version (macOS: 1 runner builds both
-# arches, 1 of them cross-compiled: lipo + the version string, 0 run), else a run of it
+# a cross-compiled binary cannot run here: lipo + the version string check it, else a run of it
 case "$target" in
   aarch64-apple-darwin) lipo -archs "$bin" | grep -qx arm64 && grep -aqF "$version" "$bin" ;;
   x86_64-apple-darwin) lipo -archs "$bin" | grep -qx x86_64 && grep -aqF "$version" "$bin" ;;

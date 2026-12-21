@@ -299,8 +299,7 @@ fn draw_step_sequences_tab(state: &mut SequencesTab, frame: &mut Frame, area: Re
     draw_step_details(frame, area, &step, &users, lines);
 }
 
-/// The sequence's name row and its description (max. 2 rows). Returns AREA moved down by the
-/// description's 2nd row, if any: the rows below keep their offsets.
+/// The sequence's name row and description; returns AREA moved down by the description's 2nd row, if any.
 fn draw_sequence_header(
     frame: &mut Frame,
     area: Rect,
@@ -405,8 +404,7 @@ fn cursor_first(mut rows: Vec<(usize, String)>, cursor: usize) -> Vec<(usize, St
     rows
 }
 
-/// Under the canvas: its errors, else its lint (`⚠`), those of the card at CURSOR first, as rows
-/// of max. WIDTH columns.
+/// Under the canvas: its errors, else its lint (`⚠`), those of the card at CURSOR first.
 fn foot_rows(
     nodes: &[crate::engine::sequences::Resolved],
     errs: &[(usize, String)],

@@ -1,6 +1,4 @@
-//! The new-thread sidebar: left of the form on a wide screen, the devices (where the thread runs)
-//! over the agents (who works on it), each with its fuzzy filter. A narrow screen: the agents
-//! grid of the form, the settings' device.
+//! The new-thread sidebar of a wide screen: the devices (where the thread runs) over the agents (who works on it).
 
 use super::{App, Field, KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind, Position, Rect, Screen};
 use crate::domain::devices::{self, Device};
@@ -27,8 +25,7 @@ pub(super) struct TaskSidebar {
     /// 0 width: hidden.
     pub(super) rect: Rect,
     pub(super) regions: SidebarRegions,
-    /// The field the last tab / → out of the sidebar left: the next ← / shift+tab's. None: the
-    /// agents, the cursor on the 1st picked agent, else the 1st.
+    /// The field that tab / → last left, for the next ← / shift+tab. None: the agents, on the 1st picked one.
     pub(super) exit: Option<Field>,
 }
 
@@ -129,8 +126,7 @@ impl App {
         self.compose.screen == Screen::Compose && self.compose.sidebar.typed()
     }
 
-    /// The keys of the sidebar's fields: ↑↓ the rows (past the ends: the next field), space a
-    /// pick, text the field's filter, esc clears it. True: the key was the sidebar's.
+    /// The sidebar's keys: ↑↓ walk the rows, space picks, text filters, esc clears it. True: the key was the sidebar's.
     pub(super) fn sidebar_key(&mut self, key: KeyEvent) -> bool {
         let devices = match self.compose.field {
             Field::Devices => true,
@@ -166,9 +162,7 @@ impl App {
         true
     }
 
-    /// The sidebar's mouse: a click on a device picks it, on an agent toggles it, on a filter
-    /// gives it the keys; the wheel over the agents moves their cursor. True: the event was the
-    /// sidebar's.
+    /// The sidebar's mouse: a click picks a device, toggles an agent or focuses a filter. True: event taken.
     pub(super) fn sidebar_mouse(&mut self, event: MouseEvent, at: Position, down: bool) -> bool {
         let sidebar = &self.compose.sidebar;
         if !sidebar.rect.contains(at) {
@@ -220,7 +214,6 @@ impl App {
         true
     }
 
-    /// ↑↓ DELTA rows in the devices (DEVICES) or the agents; past an end: the next field.
     /// The sidebar move of KEY on the shown devices (DEVICES) or agents.
     fn sidebar_step_of(&self, devices: bool, key: &KeyEvent) -> Option<Move> {
         let shown = self.sidebar_shown(devices);
@@ -244,8 +237,7 @@ impl App {
         true
     }
 
-    /// ← / shift+tab into the sidebar: the field of the last tab / → out, else the agents with
-    /// the cursor on the 1st picked agent, else the 1st agent.
+    /// ← / shift+tab into the sidebar: the field left last, else the agents, on the 1st picked one or the 1st.
     pub(super) fn enter_sidebar(&mut self) {
         if let Some(field) = self.compose.sidebar.exit {
             self.compose.field = field;
@@ -263,8 +255,7 @@ impl App {
         }
     }
 
-    /// Tab / → out of the sidebar: its field kept for the next ← / shift+tab, the keys on the
-    /// form's 1st field.
+    /// Tab / → out of the sidebar: its field is kept for the next ← / shift+tab, the form's 1st field gets the keys.
     pub(super) fn leave_sidebar(&mut self) {
         self.compose.sidebar.exit = Some(self.compose.field);
 

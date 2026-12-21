@@ -1,6 +1,4 @@
-//! The JSON-RPC transport the ACP and Codex harness drivers share: a thread reads the harness's
-//! stdout line by line into its protocol state; a watchdog ends a session that never set up.
-//! The protocols differ (`acp_protocol`, `codex_protocol`); this part did not.
+//! The JSON-RPC transport the ACP and Codex harness drivers share: a stdout reader and a setup watchdog.
 
 use std::process::ChildStdout;
 use std::sync::{Arc, Mutex};
@@ -125,8 +123,7 @@ pub(super) fn exit_text(stderr: &std::sync::Mutex<Vec<String>>, why: &str) -> St
     }
 }
 
-/// A JSON-RPC error E as text: its message, the server's own message (`data.message`, e.g. the
-/// model API's 400) after it.
+/// The error's message, then the server's own (`data.message`, e.g. the model API's 400).
 pub(super) fn error_text(error: &Value) -> String {
     let msg = error["message"].as_str().unwrap_or("error").to_string();
     let data = error["data"]["message"]

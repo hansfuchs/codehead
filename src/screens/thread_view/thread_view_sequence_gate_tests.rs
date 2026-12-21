@@ -175,8 +175,7 @@ fn the_sequence_row_shows_a_gate_and_its_box_answers_and_switches() {
     view.agents.members = thread.agents.clone();
     view.sync_sequencebars();
 
-    // closed: 0 sequence row, the card's 4th row has the step; a click on it opens the box (the
-    // row of before on its bottom), a 2nd click closes it
+    // closed: 0 sequence row, the card's 4th row has the step; a click on it opens the box, a 2nd click closes it
     let text = screen(&mut view).join("\n");
 
     assert!(
@@ -210,8 +209,7 @@ fn the_sequence_row_shows_a_gate_and_its_box_answers_and_switches() {
 
     assert!(!text.contains("new feature · @ada  "), "{text}");
 
-    // the gate: a question in the picker under the stream; it never takes the keys (the owner
-    // may write first), tab gives them to it; the prompt's text goes along as the note
+    // the gate's question takes the keys only on tab (the owner may write first); the prompt's text goes as the note
     view.sync_sequence_ask();
 
     assert!(!view.ask.focus, "an empty prompt, 0 keys: the gate still waits for tab");

@@ -1,6 +1,4 @@
-//! The IDE codehead opens: the worktree (menu → IDE) or a file at a line (`e` in the changes / files view).
-//! Setting `editor` ($`CODEHEAD_EDITOR)`: `auto` (default: VS Code family, else Cursor, Zed,
-//! `JetBrains`, first on PATH or in /Applications), a command name, or a path.
+//! The IDE codehead opens, for a worktree or a file at a line: `auto`, a command name or a path.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -168,8 +166,7 @@ pub(crate) fn spawn(editor: &Editor, args: &[OsString]) -> Result<(), String> {
         .map_err(|err| format!("{}: {err}", editor.bin.display()))
 }
 
-/// Once per machine, for a worktree under codehead's worktrees dir: how to stop the trust
-/// prompt / restricted mode for every worktree at once.
+/// How to stop the trust prompt for every worktree at once: shown once per machine.
 pub(crate) fn trust_hint(checkout: &Path) -> Option<String> {
     let root = crate::engine::data_dir().join("worktrees");
     if !checkout.starts_with(&root) {

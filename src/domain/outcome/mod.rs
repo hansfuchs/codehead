@@ -1,5 +1,4 @@
-//! What a tool call is for the owner: the kind of work, what it belongs with, how it ended.
-//! Facts come from git and exit codes (`store::Effect`); text of an output proves no success.
+//! What a tool call is for the owner, from git and exit codes: text of an output proves no success.
 
 use serde_json::Value;
 

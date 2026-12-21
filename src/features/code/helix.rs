@@ -1,5 +1,4 @@
-//! Questions to a running Helix: codehead presses its own keys (`private_keys`) and reads the
-//! answer off Helix's screen. Every question has a limit; 0 answer is an answer of its own.
+//! Questions to a running Helix: codehead presses its own keys and reads the answer off Helix's screen.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -47,8 +46,7 @@ impl Here {
 }
 
 impl Keyboard {
-    /// What follows PRIVATE's mark in Helix's answer; None: a list, a prompt or half typed keys
-    /// are in the way.
+    /// What follows PRIVATE's mark in Helix's answer. None: a list, a prompt or half typed keys are in the way.
     fn ask(&self, private: Private, limit: Duration) -> Option<String> {
         let mark = private.mark();
 
@@ -192,8 +190,7 @@ impl Keyboard {
         Some(left)
     }
 
-    /// STALE as it is on the disk, where it is open and has 0 unsaved edits; the files whose
-    /// text stays for those. None: Helix can't now.
+    /// Reloads STALE from the disk; returns the files that stay for their unsaved edits. None: Helix can't now.
     pub(super) fn reload(&self, stale: &[Stale]) -> Option<Vec<PathBuf>> {
         // in the middle of other work: 0 flash of codehead's lists for a later
         let here = self.here(ANSWER)?;
@@ -280,9 +277,6 @@ fn answer<T>(term: &Term<T>, mark: &str) -> Option<String> {
 }
 
 /// 0 keys wait for their 2nd half and 0 macro records: both show at the right of the bottom row.
-/// A message that reaches there starts at the left, and each key of the owner's ends it; one of
-/// Helix's own (a language server's) can come between 2 keys.
-/// shortcut: a key drawn into a message that long is not seen, until Helix has a key state to ask
 fn idle<T>(term: &Term<T>) -> bool {
     let row: Vec<char> = bottom_row(term).chars().collect();
     let (left, right) = row.split_at(row.len().saturating_sub(PENDING));
@@ -296,8 +290,7 @@ fn idle<T>(term: &Term<T>) -> bool {
     right.iter().all(|cell| *cell == ' ') || row.iter().collect::<String>().starts_with(MARK) || reaches && !records
 }
 
-/// A prompt (`:`, `/`) or the filter of a list has the keys of TERM: the cursor is in the bottom
-/// row, or in front of the list's `12/40`, between 2 rules (a line of code can end in `1/2` too).
+/// A prompt or a list's filter has the keys: the cursor is in the bottom row or in front of the list's `12/40`.
 fn prompts<T>(term: &Term<T>) -> bool {
     let cursor = term.grid().cursor.point;
 
@@ -358,8 +351,7 @@ struct Page {
     rows: Vec<Row>,
 }
 
-/// Helix's list of open files on TERM's screen while its prompt holds FILTER; None: it does not
-/// show (that).
+/// Helix's list of open files on TERM's screen while its prompt holds FILTER. None: it does not show that.
 fn list<T>(term: &Term<T>, filter: &str) -> Option<Page> {
     let rows: Vec<Vec<char>> = (0..term.screen_lines())
         .map(|row| row_text(term, row).chars().collect())
@@ -400,8 +392,7 @@ fn list<T>(term: &Term<T>, filter: &str) -> Option<Page> {
     })
 }
 
-/// SHOWN, a name off Helix's screen, can be FILE: cut names (`…`) and letters a terminal's cell
-/// cannot hold count as a match (then the file is taken for the owner's).
+/// SHOWN, a name off Helix's screen, can be FILE: cut names (`…`) and letters a cell cannot hold match too.
 pub(super) fn same_file(shown: &str, file: &Path) -> bool {
     let plain = |text: &str| text.chars().filter(char::is_ascii).collect::<String>();
     let file = plain(&file.display().to_string());

@@ -84,8 +84,7 @@ fn a_harness_restart_ends_the_watches_of_its_run_before() {
     let _ = store::delete(&id);
 }
 
-/// codex: 0 background flag. A command with 0 result at its turn's end runs on: a watch until
-/// its result comes in.
+/// codex has 0 background flag: a command with 0 result at its turn's end is a watch until its result comes in.
 #[test]
 fn a_codex_command_that_outlives_its_turn_is_a_watch_until_its_result() {
     let _env = crate::engine::ENV_LOCK

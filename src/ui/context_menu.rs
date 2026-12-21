@@ -1,9 +1,4 @@
-//! The context menu (ctrl+., shift+F10): the actions of the thing in focus (an agent, a file, a
-//! line, a comment, a commit, a PR stop, a sequence step, a card). 1 list in sections (a rule and a
-//! subheading between 2, e.g. the panel's "ship" steps): ↑↓ / j k move, enter runs (an outward
-//! row: enter enter), 1-9 and the hint key of a row run it too, esc or the key again closes. The
-//! host builds the rows per focus; a row's action is the host's (mostly the key the row stands
-//! for, replayed). It opens beside or above / below the thing in focus, never over it.
+//! The context menu (ctrl+., shift+F10): the actions of the thing in focus, drawn beside it, never over it.
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
@@ -15,8 +10,7 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::ui::theme;
 
-/// The context menu key: ctrl+. (kitty keyboard protocol), ⌘., shift+F10 and the menu key (any
-/// terminal: shift+F10).
+/// ctrl+. (needs the kitty keyboard protocol), ⌘., the menu key, and shift+F10 for any terminal.
 pub(crate) fn is_key(key: &KeyEvent) -> bool {
     match key.code {
         KeyCode::Char('.') => {
@@ -34,10 +28,7 @@ pub(crate) fn is_click(event: MouseEvent) -> bool {
     matches!(event.kind, MouseEventKind::Down(MouseButton::Right))
 }
 
-/// 1 row: LABEL, its key in the menu (HINT, mostly the key outside it too, may be empty), ACT. A row
-/// of a later SECTION sits under a rule; `ship/git`: the subheading `ship` (a rule alone between
-/// 2 groups of 1 subheading). STATE: the row's state right of it (in
-/// place of the hint); AGENT: an agent does it (✦); OFF: grayed, 0 run; ASKS: enter enter.
+/// 1 row. SECTION `ship/git`: the subheading `ship`; AGENT: an agent does it (✦); OFF: grayed; ASKS: enter enter.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Item<A> {
     pub label: String,
@@ -84,8 +75,7 @@ impl<A> Item<A> {
     }
 }
 
-/// A row's action in a view: a key the view knows, a command with 0 key of its own, a step of
-/// the view's own list (the panel's ship steps: their index).
+/// A row's action in a view: a key it knows, a command with 0 key, a step of its own list (its index).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Act {
     Key(KeyEvent),
@@ -288,8 +278,7 @@ impl<A: Clone> Menu<A> {
         out.push(Some(i));
     }
 
-    /// The box at PLACE inside BOUNDS: the look of the ship menu (an accent frame, `›` on the
-    /// cursor, the hint / state right, a rule with the subheading between 2 sections).
+    /// The box at PLACE inside BOUNDS, the look of the ship menu.
     pub(crate) fn render(&mut self, frame: &mut Frame, place: Place, bounds: Rect) {
         let lines = self.lines();
 
@@ -431,8 +420,7 @@ fn draw_head(frame: &mut Frame, inner: Rect, head: Option<&str>) {
     }
 }
 fn draw_separator<A>(menu: &Menu<A>, frame: &mut Frame, lines: &[Option<usize>], area: Rect, y: u16, li: usize) {
-    // ├─ ship ──┤: the rule joins the border; a new subheading (`ship` of `ship/git`)
-    // on it, a group of the same subheading: the rule alone
+    // the rule joins the border: a new subheading (`ship` of `ship/git`) on it, the same one again: the rule alone
     let head = |i: Option<usize>| {
         i.map_or_default(|i| menu.items[i].section.split('/').next().unwrap_or_default().to_string())
     };

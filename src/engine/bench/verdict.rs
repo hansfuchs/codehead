@@ -1,5 +1,4 @@
-//! The verdict of 1 bench: base vs branch samples → a regression only beyond the noise. The
-//! ledger entry, its badge, the PR body's table.
+//! The verdict of 1 bench (a regression only beyond the noise), its ledger entry, badge and PR table.
 
 use std::fmt::Write as _;
 
@@ -96,8 +95,7 @@ impl Outcome {
     }
 }
 
-/// The verdict of BASE vs BRANCH samples: a regression only when the branch is worse by more
-/// than THRESHOLD percent and its mean − stddev lies above the base's mean + stddev.
+/// A regression only when the branch is worse by over THRESHOLD percent and the stddev ranges do not overlap.
 pub(crate) fn judge(base: &[f64], branch: &[f64], threshold: f64) -> (State, Stats, Stats, f64, f64) {
     let before = Stats::of(base);
     let after = Stats::of(branch);

@@ -36,9 +36,7 @@ fn screen(list: &mut ThreadList, width: u16, height: u16) -> String {
         .join("\n")
 }
 
-/// Sections: open (working, a question, code not landed, 0 code yet, 0 state read), stale
-/// (open with 0 code, idle 3 days: a question too), shipped; archived threads only in their
-/// view.
+/// Sections: open, stale (0 code, idle 3 days: a question too), shipped; archived threads only in their view.
 #[test]
 fn sections_and_the_archived_view() {
     use crate::domain::landed::Land;
@@ -95,8 +93,7 @@ fn sections_and_the_archived_view() {
     assert_eq!(list.stat_tab(), StatusTab::Open);
     assert_eq!(ids(&list), ["idle", "asks", "busy", "plan", "onmain", "new", "loose"]);
 
-    // 0 code: shipped only when the agents reported done; idle 3 days: stale (code: never);
-    // a step to review on 0 code: open; on main (0 commit since its start): stale after 3 days
+    // 0 code: shipped only when the agents reported done, stale after 3 idle days, open with a step to review
     list.stat_pick = Some(StatusTab::All);
 
     check_the_all_tab(list, ids);
@@ -300,8 +297,7 @@ fn archiving_the_thread_in_view_goes_home() {
     let _ = crate::engine::store::delete(&thread.id);
 }
 
-/// Archive of a thread with work not landed: the question names the work; 2 picks, 1 open:
-/// the count.
+/// Archive of a thread with work not landed: the question names the work; 2 picks, 1 open: the count.
 #[test]
 fn archive_of_an_open_thread_names_the_work() {
     use crate::domain::landed::Land;
@@ -330,8 +326,7 @@ fn archive_of_an_open_thread_names_the_work() {
     );
 }
 
-/// The start screen: space picks, a asks for every pick, esc says no; e opens the form,
-/// ctrl+s saves the title.
+/// The start screen: space picks, a asks for every pick, esc says no; e opens the form, ctrl+s saves the title.
 #[test]
 fn manage_mode_selects_asks_and_edits() {
     let dir = std::env::temp_dir();
@@ -418,8 +413,7 @@ fn the_repo_tab_of_the_thread_in_view_comes_first() {
     assert_eq!(list.visible().len(), 2);
 }
 
-/// Scrolled: the cards at the list's top and bottom edge show in part: only the 1 empty row
-/// between 2 threads is blank.
+/// Scrolled: cards at the list's edges show in part, only the 1 empty row between 2 threads is blank.
 #[test]
 fn cards_at_the_list_edges_show_in_part() {
     let cards: Vec<Card> = (0..30).map(|i| card(&format!("t{i:02}"), |_| {})).collect();
@@ -453,8 +447,7 @@ fn cards_at_the_list_edges_show_in_part() {
     );
 }
 
-/// Archive of a thread whose branch holds commits not merged: the yes runs the scan, the scan
-/// holds it, a 2nd question names the work; esc keeps it, the 2nd yes archives it.
+/// Archive with unmerged commits: the scan holds it, a 2nd question names the work; esc keeps, the 2nd yes archives.
 #[test]
 fn archive_of_unmerged_commits_asks_a_2nd_time() {
     let base = crate::infra::fixture::temp_dir("list-held");

@@ -1,8 +1,4 @@
-//! The rows of the turns before the current one, kept between frames. A streamed chunk or a new
-//! event changes only the current turn: the frame draws it on top of the last frame's rows of
-//! the earlier turns (truncated there), never all of the history again. An earlier item changed
-//! in place (`Thread::touched`), a new turn, width, look, fold, palette or agent color: the next
-//! frame draws all.
+//! The rows of the turns before the current one, kept between frames: a streamed chunk draws only its own turn.
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -40,8 +36,7 @@ pub(super) struct Checkpoint {
 }
 
 impl Checkpoint {
-    /// The checkpoint of THREAD drawn with these inputs: the last owner prompt or settled turn
-    /// among the logged items (the live text and pending sends come after them).
+    /// The checkpoint of THREAD with these inputs: the last owner prompt or settled turn among the logged items.
     pub(super) fn of(
         thread: &Thread,
         look: Look,
@@ -89,9 +84,7 @@ impl Checkpoint {
         }
     }
 
-    /// PREVIOUS (the last frame's rows) cut back to its checkpoint (this one's or an earlier
-    /// one: a new turn started since), with the draw's state and the item to go on from.
-    /// None: 0 earlier turn, an item changed before it, or PREVIOUS was drawn with other inputs.
+    /// PREVIOUS cut back to its checkpoint. None: 0 earlier turn, an item changed before it, or other inputs.
     pub(super) fn resume(self, mut previous: Drawn) -> Option<(Drawn, State, usize)> {
         let resume = previous.resume.take().filter(|resume| {
             resume.key == self.key && resume.at > 0 && resume.at <= self.at && self.touched >= resume.at

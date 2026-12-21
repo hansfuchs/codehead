@@ -85,8 +85,7 @@ impl App {
         [agent.name.clone(), tech, effort]
     }
 
-    /// Agent card: sprite left, text right, 0 lines. Picked: the card on a tint of the agent
-    /// color, the order right of the name (2+ picks). Cursor: the name on the accent pill.
+    /// Agent card. Picked: a tint of the agent color, the order right of the name (2+ picks). CUR: the accent pill.
     pub(super) fn draw_card(&self, frame: &mut Frame, area: Rect, agent: &Agent, cur: bool) {
         let color = agents::color(agent.color.as_deref());
         let order = self.compose.picks.iter().position(|pick| *pick == agent.name);
@@ -139,8 +138,7 @@ fn field_label(text: &str, focused: bool) -> Paragraph<'static> {
     .style(theme::panel())
 }
 
-/// A button: the accent pill with the keys on it, else bold text with 0 bg (a bg would read as
-/// picked, as a field's does).
+/// A button: the accent pill with the keys on it, else bold text with 0 bg (a bg would read as picked).
 fn draft_button_style(cur: bool) -> Style {
     if cur {
         theme::pill().add_modifier(Modifier::BOLD)
@@ -580,8 +578,7 @@ fn draw_task_prompt(
         .render(frame, inner, app.compose.field == Field::Prompt);
 }
 
-/// The repo's space at the end of the repo row (TEXT: the row's text after the chip); a long
-/// text: the chip over its end.
+/// The repo's space at the end of the repo row; a long TEXT (the row's text): the chip covers its end.
 fn draw_space_chip(app: &App, frame: &mut Frame<'_>, repo_row: Rect, text: &str) {
     let chip = Line::from(app.space_chip());
     let width = chip.width() as u16;

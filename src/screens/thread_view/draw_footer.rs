@@ -76,8 +76,7 @@ impl View {
         }
     }
 
-    /// The keys of the part that takes the keys now, as a hint line: the footer of a side
-    /// view, the quick modal.
+    /// The keys of the part that takes the keys now, as a hint line: a side view's footer, the quick modal.
     pub(super) fn pane_keys(&self) -> String {
         let side = !self.panes.prompt_focus;
         let [sidebar, quick] = crate::infra::config::host_key_labels();

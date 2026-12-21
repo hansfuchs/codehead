@@ -10,8 +10,7 @@ fn repo(name: &str) -> std::path::PathBuf {
     dir
 }
 
-/// Each hook runs through the wrapper, the commit-msg hook may edit the message, the commit
-/// itself runs 0 hook of the repo.
+/// Each hook runs through the wrapper, commit-msg may edit the message, the commit itself runs 0 hook.
 #[test]
 fn hooks_run_through_the_wrapper_and_the_commit_runs_none() {
     let dir = repo("commit-hooks");

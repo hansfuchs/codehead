@@ -42,8 +42,7 @@ fn publish_reaches_subscribers_and_changed_wakes_the_loop() {
     }
 }
 
-/// A subscriber that reads nothing holds each distinct topic once (a hidden view, hours of agent
-/// logs), in publish order; after a read the same topic queues again.
+/// A subscriber that reads nothing holds each topic once, in publish order; after a read it queues again.
 #[test]
 fn unread_topics_queue_once_each() {
     let topics = subscribe();

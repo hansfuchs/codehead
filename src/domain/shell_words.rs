@@ -1,5 +1,4 @@
-//! A shell command as the shell splits it: words, separators and redirects, with the variables
-//! the command sets itself expanded.
+//! A shell command as the shell splits it, with the variables the command sets itself expanded.
 use std::collections::HashMap;
 use std::iter::Peekable;
 use std::str::Chars;
@@ -9,13 +8,11 @@ pub(crate) enum Token {
     Word(String),
     /// `;`, `|`, `||`, `&&`, `&`, a new line, `(` or `)`: the end of a simple command.
     Separator,
-    /// A redirect operator with its file descriptor (`>`, `2>`, `&>>`, `2>&`): the next word
-    /// is its file (or, after `>&`, a descriptor).
+    /// A redirect operator with its descriptor (`2>`, `&>>`): the next word is its file or, after `>&`, a descriptor.
     Redirect(String),
 }
 
-/// The tokens of COMMAND. `$NAME` and `${NAME}` of a variable the command assigns before
-/// (`S=…;`, `export S=…`) expand to its value. Any other `$` stays: only the shell knows it.
+/// The tokens of COMMAND. Variables it assigns before expand; any other `$` stays, as only the shell knows it.
 pub(crate) fn tokens(command: &str) -> Vec<Token> {
     let mut lexer = Lexer {
         chars: command.chars().peekable(),

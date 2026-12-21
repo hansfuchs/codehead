@@ -2,8 +2,7 @@ use super::{Duration, HANDOFF_CHARS, Instant, Msg, Pane, Pasted, Path, View, cha
 use std::fmt::Write;
 
 impl View {
-    /// `enter` in an empty prompt under a band that says so: the agent whose turn broke gets its
-    /// message again, or goes on where it stopped.
+    /// `enter` in an empty prompt: the agent whose turn broke gets its message again, or goes on where it stopped.
     fn retry(&mut self) {
         let Some(agent) = self.thread.retry_agent().map(String::from) else {
             return;
@@ -127,9 +126,7 @@ impl View {
         }
     }
 
-    /// `>sub TASK`: a new thread for TASK in this thread's checkout (same dir, worktree, branch,
-    /// port), 0 history of this one, TASK's @agents (else the agents of the last message). This
-    /// thread's host holds its agents' messages until the sub-thread reports its end.
+    /// `>sub TASK`: a new thread in this checkout, 0 history. This host holds its agents' messages until the sub ends.
     pub(super) fn start_sub(&mut self, task: String) {
         let Some(main) = store::load(&self.id) else { return };
         let named = named_prompt_agents(self, &task);
@@ -227,8 +224,7 @@ impl View {
         self.toast(format!("sub-thread “{title}” stopped"));
     }
 
-    /// Lost subagent I: its master picks up its work (its transcript, its task), as a message of
-    /// the owner to the master.
+    /// Lost subagent I: its master picks up its work, as a message of the owner to the master.
     pub(super) fn pick_up(&mut self, i: usize) {
         let Some(subagent) = self.thread.subs.get(i).cloned() else {
             return;
@@ -261,8 +257,7 @@ impl View {
         self.toast(format!("{} picks up “{}”", subagent.master, subagent.description));
     }
 
-    /// NEW takes over from OLD: a handoff file (task, recent messages, changed files), OLD
-    /// leaves, NEW gets TEXT with the file's path.
+    /// NEW takes over from OLD through a handoff file: OLD leaves, NEW gets TEXT with the file's path.
     pub(super) fn run_replace(&mut self, new: String, old: String, text: &str) {
         let convo = self.thread.last_of(&old, HANDOFF_CHARS);
         let task = store::load(&self.id).map_or_default(|thread| thread.task);

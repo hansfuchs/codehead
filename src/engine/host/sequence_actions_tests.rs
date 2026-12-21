@@ -30,8 +30,7 @@ fn git(dir: &Path, args: &[&str]) {
     );
 }
 
-/// A repo NAME on `main` with 1 commit and `origin/main` at it; COMMITS more on BRANCH (`main`:
-/// none). Its sequence `ship`: build, then `do = ACT`.
+/// COMMITS go on BRANCH (`main`: none), on top of `origin/main`. Its sequence `ship`: build, then `do = ACT`.
 fn repo(name: &str, branch: &str, commits: usize, act: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("codehead-sequence-action-{name}-{}", std::process::id()));
     let sequences = dir.join(".codehead/sequences");

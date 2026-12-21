@@ -1,5 +1,4 @@
-//! The rows of codehead's own checks after a turn: 1 row for every green check, 1 per red one
-//! with its cause. They never open by themselves. A running or lost round has nothing to open.
+//! The rows of codehead's own checks after a turn: 1 for every green check, 1 per red one with its cause.
 
 use super::body::Body;
 use super::checked;

@@ -1,8 +1,6 @@
 name: release
 
-# A green main is a release. Each push that changes the app runs CI, builds 4 targets and
-# publishes GitHub release v<version>; the install script and `codehead --update` take the
-# newest one. Version: scripts/version.sh.
+# A green main is a release: each push that changes the app runs CI, builds 4 targets and publishes a release.
 
 on:
   workflow_dispatch:
@@ -10,9 +8,7 @@ on:
     branches: [main]
     paths-ignore: ['site/**', 'docs/**', 'notes/**', '**.md']
 
-# a newer push supersedes a running release: only the newest main gets published.
-# `gh release create` with assets publishes a draft only after every upload: a cancel
-# mid-publish leaves at most a draft, never a "latest" without its binaries.
+# only the newest main gets published; a cancel mid-publish leaves at most a draft: assets upload first
 concurrency:
   group: release
   cancel-in-progress: true

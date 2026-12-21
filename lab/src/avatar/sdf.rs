@@ -1,9 +1,4 @@
-//! Signed distance fields: the moai head (logo, mascot) and small solids (avatars), a ray
-//! marcher, and the light model. Units: the moai head spans y -1.6..1.05.
-//!
-//! The moai: a long block head, a heavy brow, deep eye sockets, a long nose with flared
-//! nostrils, pursed lips, a jutting chin, long ears, a neck stump. Real moai had eyes of white
-//! coral: here they glow in the accent (material EYE).
+//! Signed distance fields: the moai head (y -1.6..1.05) and small solids, a ray marcher and the light model.
 
 use std::ops::{Add, Mul, Neg, Sub};
 
@@ -93,9 +88,7 @@ fn ell(p: V, r: V) -> f32 {
 pub const STONE: u8 = 0;
 pub const EYE: u8 = 1;
 
-/// The moai, seen from below like a museum visitor: a tall block head, a short forehead
-/// leaning back, a brow shelf over 2 dark caves, a long wedge nose with a heavy flared tip, a
-/// long upper lip, a thin pursed mouth, a square jaw, a narrow neck, the top of the body.
+/// The moai, seen from below like a museum visitor: a block head, a brow over 2 dark caves, a long wedge nose.
 pub fn moai(p: V) -> (f32, u8) {
     let q = V(p.0, p.1, p.2 + (p.1 - 0.8).max(0.0) * 0.3);
     let m = V(q.0.abs(), q.1, q.2);

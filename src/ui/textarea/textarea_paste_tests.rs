@@ -61,8 +61,7 @@ fn paste_replaces_selection_and_keeps_lines() {
     assert_eq!(input.text(), "a b");
 }
 
-/// ⌥⌫ / ctrl+⌫ / ctrl+w: the string left of the cursor; in a path 1 segment.
-/// ⌘⌫ (alt+⌫ off macOS): to the row's start. ⌘←→ (alt off macOS): row start / end.
+/// Word delete: the string left of the cursor, in a path 1 segment. ⌘ (alt off macOS): the row's edges.
 #[test]
 fn word_and_row_deletes_in_every_terminal_encoding() {
     let word_keys = [

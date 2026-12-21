@@ -1,5 +1,4 @@
-//! A message of an agent as an outline: its subject, its scores, its points. Read from the text as
-//! it is: what has no clear shape stays text.
+//! A message of an agent as an outline: subject, scores, points. What has no clear shape stays text.
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Letter {

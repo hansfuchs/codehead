@@ -235,8 +235,7 @@ fn the_row_in_view_is_tinted_while_the_cursor_is_elsewhere() {
     }
 }
 
-/// Landed work with a step to review: `shipped`, never `step to review`. The tags: own line below
-/// the status line; the row above the title stays empty.
+/// Landed work with a step to review: `shipped`, never `step to review`. The tags: own line below the status.
 #[test]
 fn a_landed_card_shows_shipped_and_its_tags_below_the_status() {
     let base = card("t", "open", 0);

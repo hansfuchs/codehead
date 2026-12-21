@@ -135,14 +135,12 @@ fn horizontal_key(key: KeyEvent, input: &mut TextArea) {
     let shift = key.modifiers.contains(KeyModifiers::SHIFT);
 
     match key.code {
-        // the row: ⌘ (kitty protocol: super), alt off macOS. ⌫: from the cursor to the row's
-        // start, ←→: to the row's start / end
+        // the row: ⌘ (kitty protocol: super), alt off macOS
         KeyCode::Backspace if line_mod(key.modifiers) => input.kill_to_edge(false),
         KeyCode::Delete if line_mod(key.modifiers) => input.kill_to_edge(true),
         KeyCode::Left if line_mod(key.modifiers) => input.line_edge(false, shift),
         KeyCode::Right if line_mod(key.modifiers) => input.line_edge(true, shift),
-        // the string: ctrl, ⌥ (= alt on macOS). ⌫: the string left of the cursor (in a path:
-        // 1 segment), ←→: word jumps
+        // the string (in a path: 1 segment): ctrl, ⌥ (= alt on macOS)
         KeyCode::Backspace => input.backspace(ctrl || alt),
         KeyCode::Delete => input.delete(ctrl || alt),
         KeyCode::Left if ctrl || alt => input.move_to(input.word_left(input.cur), shift),

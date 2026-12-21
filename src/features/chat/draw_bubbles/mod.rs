@@ -46,8 +46,7 @@ pub(super) fn draw_bubbles(
         }
     };
 
-    // last item of each agent at work: its box gets the wave, unless a message or an answer came
-    // after it (a new turn: 0 output yet, the wave goes into a box of its own at the end)
+    // last item of each agent at work: its box gets the wave, unless a message or an answer came after it
     let last_of = last_working_items(thread);
 
     for (idx, item) in thread.items.iter().enumerate().skip(from) {
@@ -76,9 +75,7 @@ pub(super) fn draw_bubbles(
 
     close(&mut drawn, &mut cur);
 
-    // agents at work with 0 output in this turn yet: 0 box (their header card shows the work);
-    // the box comes with the 1st output (live text included)
-    // the 1st open ask: a yellow box below everything, its choices clickable
+    // agents at work with 0 output in this turn yet have 0 box: their header card shows the work
     finish_draw_bubbles(
         thread,
         colors,
@@ -300,8 +297,7 @@ fn to_note(to: &[String]) -> String {
     }
 }
 
-/// The markdown bodies of a full draw (`memo::warm_markdown`): the owner's messages and the
-/// agents' texts, each as its bubble lays it out.
+/// The markdown bodies of a full draw (`memo::warm_markdown`), each as its bubble lays it out.
 fn bubble_jobs<'text>(thread: &'text Thread, colors: &Colors, (full, width): (usize, usize)) -> Vec<memo::Job<'text>> {
     thread
         .items

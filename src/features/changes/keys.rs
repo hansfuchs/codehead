@@ -112,8 +112,7 @@ fn movement_key(view: &mut View, key: KeyEvent, ctrl: bool) -> Option<Act> {
     match key.code {
         KeyCode::Down if !ctrl => view.at = (view.at + 1).min(last),
         KeyCode::Up if !ctrl => view.at = view.at.saturating_sub(1),
-        // j k: the review's unit, 1 hunk (a box head counts: a new or binary file has 0 hunk);
-        // ctrl+↓↑: 1 file
+        // j k: 1 hunk (a box head counts: a new or binary file has 0 hunk); ctrl+↓↑: 1 file
         KeyCode::Char('j') => view.jump(true, |row| row.hunk || row.head),
         KeyCode::Char('k') => view.jump(false, |row| row.hunk || row.head),
         KeyCode::Down => view.jump(true, |row| row.head),

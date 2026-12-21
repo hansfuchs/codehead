@@ -1,6 +1,4 @@
-//! Gem and crystal bases of the geo family: cuts (brilliant, emerald, princess, trillion,
-//! marquise, baguette, rose), crystal habits (point, bismuth hopper, pyrite cubes, snowflake,
-//! twinned cubes, garnet, tourmaline), 2 archimedean solids.
+//! Gem and crystal bases of the geo family: cuts, crystal habits and 2 archimedean solids.
 
 use super::kit::{len2, planes, rbox, ring, sector, seg};
 use super::sdf::Vector;
@@ -122,8 +120,7 @@ fn brilliant(point: Vector) -> f32 {
     hull(local, &faces).max(len2(local.0, local.2) - 1.0) * scale
 }
 
-/// A faceted gem from its FOOTPRINT distance (≤ 0 inside) at HEIGHT: bevels up to a table at
-/// TABLE, a girdle at y 0, a pavilion down to a point.
+/// A faceted gem from its FOOTPRINT distance (≤ 0 inside) at HEIGHT: the girdle at y 0, a point below.
 fn step_profile(footprint: f32, height: f32, table: f32) -> f32 {
     footprint
         .max(height - table)

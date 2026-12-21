@@ -15,8 +15,7 @@ pub(crate) enum Source {
     Tree,
 }
 
-/// The repo tree's files at most: a larger repo shows its first ones (by path), the filter finds
-/// the rest by name in yazi.
+/// The repo tree's files at most: a larger repo shows its first ones by path, yazi finds the rest.
 const TREE_MAX: usize = 5000;
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Entry {
@@ -33,8 +32,7 @@ pub(super) const WRITE_TOOLS: [&str; 5] = [
     "NotebookEdit",
     "str_replace_based_edit_tool",
 ];
-/// The files of thread ID's log, 1 read: the agents wrote or edited (absolute; relative ones
-/// from DIR), the owner attached to messages (with markers); each once.
+/// The files of thread ID's log: those agents wrote (relative ones from DIR), those the owner attached.
 pub(crate) fn log_files(id: &str, dir: &Path) -> (Vec<PathBuf>, Vec<(PathBuf, Option<String>)>) {
     let mut wrote: Vec<PathBuf> = Vec::new();
     let mut attached: Vec<(PathBuf, Option<String>)> = Vec::new();
@@ -157,8 +155,7 @@ pub(crate) fn load(id: &str, dir: &Path) -> Vec<Entry> {
     entries
 }
 
-/// The files of DIR's repo (`git ls-files`: tracked + untracked, 0 ignored), by path, the ones
-/// listed already left out.
+/// Adds DIR's repo files (`git ls-files`: tracked + untracked, 0 ignored) that are not listed yet.
 fn add_tree(dir: &Path, entries: &mut Vec<Entry>) {
     let Some(out) = crate::infra::git::stdout(dir, &["ls-files", "--cached", "--others", "--exclude-standard", "-z"])
     else {

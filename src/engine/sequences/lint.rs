@@ -2,8 +2,7 @@
 
 use super::{Kind, Resolved, worker_above};
 
-/// (node index, what to change) of NODES: an action with 0 check above it, a gate after a check
-/// that asks on every run, an if whose else goes to a step that does not fix.
+/// (node index, what to change) of NODES that resolve but waste rounds or asks.
 pub(crate) fn lint(nodes: &[Resolved]) -> Vec<(usize, String)> {
     let mut out = Vec::new();
     let mut check: Option<&str> = None;
@@ -33,8 +32,7 @@ pub(crate) fn lint(nodes: &[Resolved]) -> Vec<(usize, String)> {
     out
 }
 
-/// The if at I sends its else to a verdict or guest step: that step judges or helps, 0 one fixes,
-/// and the rounds burn.
+/// The if at I sends its else to a verdict or guest step: that one never fixes, and the rounds burn.
 fn else_to_a_judge(nodes: &[Resolved], i: usize) -> Option<String> {
     let (to, _) = nodes[i].branch.as_ref()?.otherwise?;
     let target = nodes.get(to)?;

@@ -1,6 +1,4 @@
-//! GitLab issues over `glab api` (glab logged in; `:fullpath` = the checkout's project, self-hosted
-//! hosts too). Status: labels of the states (scoped labels such as `workflow::doing` work), done
-//! closes the issue.
+//! GitLab issues over `glab api`, self-hosted too: labels hold the states, done closes the issue.
 
 use std::path::PathBuf;
 

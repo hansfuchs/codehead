@@ -1,6 +1,4 @@
-//! The thread as the view shows it: the event log folded into items (messages, tool runs, asks),
-//! then drawn as rows of a width. Tool calls of an agent between 2 of its messages are 1 row per
-//! outcome (`run`), drawn in `sections`.
+//! The thread as the view shows it: the event log folded into items, then drawn as rows of a width.
 
 pub(crate) mod chat_search;
 
@@ -40,8 +38,7 @@ pub(crate) enum Item {
     /// The tool calls of 1 outcome, between 2 messages of an agent.
     Run(Run),
     Note(Note),
-    /// The end of a turn of AGENT moved REFS of other work, or changed LATER, what runs as the owner
-    /// later (`Kind::Guard`).
+    /// The turn of AGENT moved REFS of other work, or changed LATER: what runs as the owner later.
     Guard {
         agent: String,
         refs: Vec<crate::engine::store::MovedRef>,
@@ -55,8 +52,7 @@ pub(crate) enum Item {
         ts: u64,
         dir: Option<String>,
     },
-    /// An answered ask: what AGENT asked (QUESTION), the owner's ANSWER (allow false: declined /
-    /// denied). ASKED, TS: the times of the ask and of the answer.
+    /// An answered ask (allow false: declined / denied). ASKED, TS: the times of the ask and of the answer.
     Settled {
         agent: String,
         question: String,
@@ -66,9 +62,7 @@ pub(crate) enum Item {
         asked: u64,
         ts: u64,
     },
-    /// A subagent of AGENT (its master) ended: its report (done / failed) or why it ended (lost,
-    /// stopped); a message of the master. SUB: its index in `Thread::subs`; KEY: the fold of a
-    /// long report.
+    /// A subagent of AGENT ended. SUB: its index in `Thread::subs`; KEY: the fold of a long report.
     Sub {
         agent: String,
         sub: usize,
@@ -77,8 +71,7 @@ pub(crate) enum Item {
     },
     /// A round of codehead's own checks after a turn.
     House(Box<House>),
-    /// A sub-thread (`>sub`) ended: a message of AGENT (its agent) tagged `subthread`. STATE
-    /// `done`: TEXT its result (its last message); `failed` / `stopped`: TEXT why. TITLE: its task.
+    /// A sub-thread of AGENT ended. TEXT: its result if STATE is `done`, else why it ended. TITLE: its task.
     Kid {
         agent: String,
         title: String,
@@ -121,8 +114,7 @@ pub(crate) struct Thread {
     turns: HashMap<String, progress::Turns>,
     /// The checks that failed in the thread, by 1st failure: failed, or fixed since.
     pub checks: Vec<Check>,
-    /// The lowest item changed in place (or 0: state the rows read) since the last draw: a draw
-    /// keeps the earlier turns' rows (`prefix`) only below it. Appends change 0 item.
+    /// The lowest item changed in place since the last draw, which keeps the earlier turns' rows only below it.
     pub(crate) touched: std::cell::Cell<usize>,
     /// The items logged so far; items past them are the view's own for 1 draw (live text, sends).
     pub(crate) logged: usize,
@@ -225,8 +217,7 @@ impl Drawn {
         Some((*rows.first()?, rows.len()))
     }
 
-    /// A copy with only the rows of the items KEEP takes: a hidden item keeps its index (0 rows),
-    /// so hits, folds and jumps by item stay valid. 0 `resume`: the full draw is the one to reuse.
+    /// A copy with only the items KEEP takes: a hidden item keeps its index, so hits, folds and jumps stay valid.
     pub(crate) fn only(&self, keep: impl Fn(usize) -> bool) -> Drawn {
         let total = self.rows.len();
         let mut new_row = vec![None; total];
@@ -294,8 +285,7 @@ impl Drawn {
 /// Colors of the agents (name → color).
 pub(crate) type Colors = HashMap<String, Color>;
 
-/// Draw T at WIDTH in LOOK. FOLD: what is open (runs, thoughts). `ASK_AT`: the choice under the
-/// cursor of the 1st open ask; PICKS: its picked choices (multi).
+/// A full draw at WIDTH in LOOK. FOLD: what is open; `ASK_AT`, PICKS: the 1st open ask's cursor and picks.
 #[cfg(test)]
 pub(crate) fn draw(
     thread: &Thread,
@@ -309,8 +299,7 @@ pub(crate) fn draw(
     draw_reusing(thread, (look, width), colors, roster, fold, ask, Drawn::default())
 }
 
-/// `draw` on top of PREVIOUS (the last frame's rows of THREAD): the earlier turns' rows stay
-/// when nothing they depend on changed (`prefix`), only the current turn is drawn.
+/// `draw` on top of PREVIOUS: only the current turn, when nothing the earlier rows depend on changed (`prefix`).
 pub(crate) fn draw_reusing(
     thread: &Thread,
     (look, width): (Look, u16),
@@ -356,7 +345,7 @@ mod memo;
 #[path = "chat_tests.rs"]
 mod tests;
 
-/// Draw time of a thread on disk: `CODEHEAD_BENCH=<thread id> cargo test --release bench_draw -- --ignored --nocapture`.
+/// Draw time of a thread: `CODEHEAD_BENCH=<thread id> cargo test --release bench_draw -- --ignored --nocapture`.
 #[cfg(test)]
 #[path = "chat_bench_tests.rs"]
 mod bench;
@@ -438,8 +427,7 @@ pub(super) struct Open {
     start: usize,
     border: Style,
     agent: Option<String>,
-    /// The minute (local clock `HH:MM`) of the box's last item: an item of a later minute gets a
-    /// divider with its time.
+    /// The minute (local `HH:MM`) of the box's last item: an item of a later minute gets a divider.
     minute: String,
     /// The label of its bottom border (the agent's name): 0 spans, a plain bottom border.
     name: Vec<Span<'static>>,

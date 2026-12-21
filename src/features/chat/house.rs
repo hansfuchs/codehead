@@ -1,5 +1,4 @@
-//! codehead's own checks after a turn (`Kind::Checks`): 1 item per round, under the band. A
-//! round never changes a row further up: the next one is a new item.
+//! codehead's own checks after a turn (`Kind::Checks`): 1 new item per round, so 0 row further up changes.
 
 use super::{Item, Level, Note, Thread};
 use crate::engine::checks::{Kind, Run, State};

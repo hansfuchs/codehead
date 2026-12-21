@@ -141,8 +141,7 @@ impl<'site, 'fold> Body<'site, 'fold> {
         self.link(from, from + Span::raw(label).width(), place_url(path, line));
     }
 
-    /// The last LIMIT lines of the output of CALL; part PART opens its last `MOST`, a longer one
-    /// links its kept file.
+    /// The last LIMIT lines of CALL's output; part PART opens its last `MOST`, a longer one links its kept file.
     pub(super) fn output(&mut self, part: usize, call: &Call, limit: usize) {
         let output = call.whole(&self.site.thread.id);
         let open = self.is_open(part, false);
@@ -191,8 +190,7 @@ impl<'site, 'fold> Body<'site, 'fold> {
         }
     }
 
-    /// The line that links the kept file of CALL's whole output, if the disk has it: its path
-    /// would be 90 columns, so only the link holds it. 1 stat per draw of an open long output.
+    /// Links the kept file of CALL's whole output, if on disk; the path is not shown, it would be 90 columns.
     fn kept(&mut self, call: &Call) {
         let kept = call.kept(&self.site.thread.id);
         if !kept.exists() {

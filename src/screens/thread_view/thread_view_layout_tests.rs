@@ -360,9 +360,7 @@ fn every_part_of_the_screen_has_a_solid_background() {
     assert_eq!(buf[(200, 20)].bg, theme::section());
 }
 
-/// A short screen (under `SHORT_ROWS` rows) in the changes, merge and files views: the empty
-/// prompt and the checks box take 3 rows, 0 chat under the changes. More rows or
-/// the chat view: as before.
+/// Under `SHORT_ROWS` rows, but not in the chat view: empty prompt + checks box take 3 rows, 0 chat below.
 #[test]
 fn a_short_screen_gives_the_rows_of_the_prompt_and_the_chat_to_the_view() {
     let mut view = view("shorttest-0000");

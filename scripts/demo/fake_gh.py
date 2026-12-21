@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""`gh` of the demo world: the pull requests of the account `dev` and the org `acme`, 0 network.
-
-It answers the calls codehead's merge tab makes: the GraphQL queries of the list and of 1 pull
-request (`gh api graphql --input -`), the diff, the labels, and the edits (comment, label, review,
-merge), which it keeps in `$DEMO_STATE/gh.json`. The diff and the commits of acme/acme#212 come
-from the demo repository's branch `fix/stop-the-410-retry-storm`. Every other call: exit 1.
-"""
+"""`gh` of the demo world, 0 network: the merge tab's calls, edits kept in $DEMO_STATE/gh.json, else exit 1."""
 
 import json
 import os
@@ -236,9 +230,7 @@ def graphql(state):
 
 
 def batched(query, variables, aliases, state):
-    """1 call, many reads (codehead batches them): `b0:repository(…){pullRequests(headRefName:$b0)…}`
-    per checkout branch, `p0:repository(…){pullRequest(number:$n0)…}` per watched PR. Each alias
-    gets the answer of its 1-read form; a PR the fake does not know: null, as GitHub answers."""
+    """Batched reads: each alias (`b0`: a branch's PRs, `p0`: 1 PR) gets its 1-read answer; unknown PR: null."""
     out = {"viewer": {"login": ME}}
 
     for kind, i in aliases:

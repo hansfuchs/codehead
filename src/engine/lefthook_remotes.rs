@@ -1,8 +1,4 @@
-//! The clones of lefthook's remote configs (`remotes:` of `lefthook.yml`):
-//! `<common>/info/lefthook-remotes/<name>`. The owner's lefthook runs their scripts outside the
-//! sandbox: the sandbox only reads them (`engine::sandbox`), the host clones and updates them
-//! for a sandboxed `lefthook install` (`infra::shim_forward`), with the owner's keys (a private
-//! repo of the org). 0 other repo: a GitHub repo of a thread checkout's owner only.
+//! The clones of lefthook's `remotes:`: the sandbox only reads them, the host clones and updates them.
 
 use std::path::{Path, PathBuf};
 
@@ -12,8 +8,7 @@ pub(crate) const DIR: &str = "info/lefthook-remotes";
 /// The URL prefixes of a clone: GitHub over HTTPS or SSH.
 const GITHUB: [&str; 3] = ["https://github.com/", "git@github.com:", "ssh://git@github.com/"];
 
-/// The lefthook remotes dir CWD lies in (itself, or a clone right in it) of the shared git dir
-/// of one of CHECKOUTS.
+/// The lefthook remotes dir CWD lies in: itself, or a clone right in it.
 pub(crate) fn root_of(cwd: &Path, checkouts: &[PathBuf]) -> Option<PathBuf> {
     checkouts
         .iter()
@@ -24,8 +19,7 @@ pub(crate) fn root_of(cwd: &Path, checkouts: &[PathBuf]) -> Option<PathBuf> {
         .find(|root| cwd == root || cwd.parent() == Some(root.as_path()))
 }
 
-/// ARGS of git in CWD (ROOT: its lefthook remotes dir): Err(why) unless they clone a GitHub
-/// repo of OWNERS into ROOT (`clone`), or fetch from a clone's REMOTES, or check out in it.
+/// Err(why) unless ARGS clone a GitHub repo of OWNERS into ROOT, or fetch or check out in a clone there.
 pub(crate) fn check(
     args: &[String],
     cwd: &Path,

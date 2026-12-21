@@ -1,7 +1,4 @@
-//! The terminal writer of every screen: 1 frame = 1 write, inside a synchronized update (DEC
-//! mode 2026). Stdout alone (a 1 KB line buffer) sends a full frame in 1 KB writes: the terminal
-//! paints between them, half the screen old, half new (a screen change, a full repaint). A
-//! terminal without mode 2026 ignores it and still gets the frame in 1 write.
+//! The terminal writer: 1 frame = 1 write in a synchronized update, as stdout's 1 KB writes show half-drawn frames.
 
 use std::io::{self, Stdout, Write};
 

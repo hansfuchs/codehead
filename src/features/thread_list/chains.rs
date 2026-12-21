@@ -1,6 +1,4 @@
-//! Chains in the list (`domain::lineage`): 1 card per chain, its newest thread on top with
-//! `N threads` right on its status row. → unfolds the chain's other threads below it (a line in the
-//! left gutter, 1 glyph per relation: `┣━` handoff, `┣╍` branch), ← folds it.
+//! Chains in the list (`domain::lineage`): 1 card per chain, its newest thread on top; → unfolds the others, ← folds.
 
 use std::collections::{HashMap, HashSet};
 
@@ -52,8 +50,7 @@ impl Came {
 }
 
 impl ThreadList {
-    /// The threads of chain CHAIN (root id) only, unfolded, every status (the thread view's
-    /// chain label).
+    /// Shows only the threads of chain CHAIN (root id), unfolded, every status.
     pub(crate) fn show_chain(&mut self, chain: &str) {
         self.filter.set_text(&format!("chain:{chain}"));
         self.unfolded.insert(chain.to_string());
@@ -103,8 +100,7 @@ impl ThreadList {
     }
 }
 
-/// ROWS (card indices, in order) with 1 row per chain: the chain's first row, then (unfolded,
-/// OPEN) the chain's other threads of BASE in BASE's order.
+/// ROWS with 1 row per chain: its first row, then (when in OPEN) its other threads in the order of BASE.
 pub(super) fn fold_rows(
     cards: &[Card],
     rows: Vec<usize>,
@@ -169,8 +165,6 @@ fn members(cards: &[Card], others: &[usize]) -> Vec<(usize, Place)> {
         .collect()
 }
 
-/// The marks of PLACE on the card at RECT: the count tag of a chain's top card (status row),
-/// the relation (its rule) and the gutter line of an unfolded chain's thread.
 /// How the thread at PLACE came into its unfolded chain (a tag of its card); a head: None.
 pub(super) fn came_tag(place: Place) -> Option<&'static str> {
     match place {
@@ -179,8 +173,7 @@ pub(super) fn came_tag(place: Place) -> Option<&'static str> {
     }
 }
 
-/// The chain marks of the card in RECT: a head's `N threads` right on its status row, a
-/// member's gutter.
+/// The chain marks of the card in RECT: a head's `N threads` right on its status row, a member's gutter.
 pub(super) fn draw_place(buf: &mut Buffer, rect: Rect, place: Place) {
     match place {
         Place::Head { count, open } if count > 1 => {

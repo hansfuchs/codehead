@@ -1,5 +1,4 @@
-//! Lab only: bio bases. Microbes, cells, sea life, plants, fungi. Read at 7x4: a clear
-//! silhouette first, inner detail only where it is ≥ 1 dot thick.
+//! Lab only: bio bases (microbes, cells, sea life, plants, fungi) with a clear silhouette at 7x4.
 
 use super::kit::{cone, cylinder, ellipsoid, hash, len2, path, rbox, seg, smin, sphere_dirs, torus};
 use super::sdf::V;

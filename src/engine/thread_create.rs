@@ -1,6 +1,4 @@
-//! MCP `thread_create`: an agent writes a new thread as a kept draft of the new tab. The owner
-//! starts it (view drafts → load → ctrl+enter), so 0 thread starts without the owner and the
-//! owner sets its repo access. The draft carries the agent's thread as context.
+//! MCP `thread_create`: an agent writes a new thread as a draft, so 0 thread starts without the owner.
 
 use serde_json::Value;
 
@@ -54,8 +52,7 @@ pub(crate) fn draft(thread: &Thread, agent: &str, args: &Value, known: &[String]
     })
 }
 
-/// Spaces exist and THREAD's repo is in 0 of SPACES: refused, a repo in 0 space reaches both
-/// sides. 0 spaces: Ok.
+/// Refused when spaces exist and THREAD's repo is in none: it would reach both sides. 0 spaces: Ok.
 pub(crate) fn in_a_space(thread: &Thread, spaces: &[crate::domain::spaces::Space]) -> Result<(), String> {
     let repo = crate::domain::threads::repo_of_thread_store(thread).unwrap_or_else(|| thread.work_dir());
     if spaces.is_empty() || crate::domain::spaces::of_dir(spaces, &repo).is_some() {
@@ -71,8 +68,7 @@ pub(crate) fn in_a_space(thread: &Thread, spaces: &[crate::domain::spaces::Space
     ))
 }
 
-/// `thread_create` of AGENT on THREAD: the draft saved, the reply for the agent. Its agents:
-/// those the thread's space reaches.
+/// Saves the draft and returns the reply for the agent. Its agents: those the thread's space reaches.
 pub(crate) fn create(thread: &str, agent: &str, args: &Value) -> Result<String, String> {
     let loaded = super::store::load(thread).ok_or("0 thread")?;
 

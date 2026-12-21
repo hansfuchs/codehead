@@ -1,7 +1,4 @@
-//! The sandbox policy of 1 harness process: what the agent of a thread may write, what it never
-//! reads, how it reaches the network. The owner's access of the thread
-//! (`domain::sandbox_access`) sets what lies outside its checkouts; secrets stay hidden and
-//! codehead's own files read only in every template. The mechanism: `infra::sandbox`.
+//! The sandbox policy of 1 harness process: what its agent may write, what it never reads, how it reaches the network.
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -16,9 +13,7 @@ use super::home::{claude_scripts, codex_home_programs, ensure_caches, session_st
 use super::network::{network, published};
 use super::worktrees::Linked;
 
-/// git config of the sandbox's git (`GIT_CONFIG_COUNT`): `packed-refs` and `.git/config` are
-/// read only there. 0 auto gc after a commit (it fails), 0 upstream set at a branch's start
-/// (`git switch -c x origin/x` would fail; `git branch -u` runs in the host).
+/// `packed-refs` and `.git/config` are read only in the sandbox: auto gc and an upstream set at a branch's start fail.
 const GIT_CONFIG: [(&str, &str); 3] = [
     ("gc.auto", "0"),
     ("maintenance.auto", "false"),
@@ -47,11 +42,9 @@ pub(crate) struct Inputs {
     pub others: Vec<PathBuf>,
     /// codehead's worktrees dir: every thread's worktree.
     pub worktrees: PathBuf,
-    /// The linked worktrees of the checkouts' repos: write access to a repo covers them
-    /// (`worktrees`). None: they stay out of reach (a check, a hook, a side job).
+    /// The linked worktrees of the checkouts' repos. None: out of reach (a check, a hook, a side job).
     pub linked: Option<Vec<Linked>>,
-    /// codehead's own files (settings, agents, thread records): read only, so 0 agent changes
-    /// its own access.
+    /// codehead's own files (settings, agents, thread records): read only, so 0 agent changes its own access.
     pub codehead: Vec<PathBuf>,
     /// The owner's access of the thread (`sandbox_access::effective`).
     pub access: Access,
@@ -88,8 +81,7 @@ pub(crate) fn build(inputs: &Inputs) -> Policy {
 
     protect.extend(inputs.codehead.iter().cloned());
 
-    // the git dirs' programs (config, hooks), and what names a git dir: a `.git` file or a
-    // `commondir` that points elsewhere gives host-side git another config
+    // a `.git` file or a `commondir` that points elsewhere gives host-side git another config
     protect.extend(repo_guards(inputs));
 
     if let Some(peers) = peers(inputs) {
@@ -104,8 +96,7 @@ pub(crate) fn build(inputs: &Inputs) -> Policy {
             let others = others(inputs);
             let repos: Vec<PathBuf> = own_repos(inputs).into_iter().chain(others.iter().cloned()).collect();
 
-            // $HOME, and every known repo wherever it lies (/srv, /mnt …): the main checkout
-            // of the thread's worktree too
+            // $HOME, and every known repo wherever it lies: the main checkout of the thread's worktree too
             write.extend([home.clone(), inputs.worktrees.clone()]);
             write.extend(repos.iter().cloned());
             protect.extend(home_guards(inputs));
@@ -147,9 +138,7 @@ pub(crate) fn build(inputs: &Inputs) -> Policy {
     policy
 }
 
-/// What INPUTS' sandbox never reads: secrets, `.env` files, the owner's session sockets, its
-/// sockets and key files anywhere in $HOME (never the sandbox's own), other harnesses' logins,
-/// other threads' proxies and published ports.
+/// What INPUTS' sandbox never reads: secrets, `.env` files, sockets, other harnesses' logins, other threads' proxies.
 fn hidden(inputs: &Inputs) -> Vec<PathBuf> {
     let home = &inputs.home;
     let mut hide: Vec<PathBuf> = crate::infra::sandbox::SECRETS
@@ -157,8 +146,7 @@ fn hidden(inputs: &Inputs) -> Vec<PathBuf> {
         .map(|name| home.join(name))
         .collect();
 
-    // the sandbox's own checkouts and state only: another thread's worktree `.env` hides too;
-    // a checkout that is $HOME keeps 0 key file of it visible
+    // the sandbox's own checkouts and state only: another thread's worktree `.env` hides too
     let keep: Vec<PathBuf> = inputs
         .checkouts
         .iter()
@@ -190,13 +178,11 @@ fn hidden(inputs: &Inputs) -> Vec<PathBuf> {
     hide
 }
 
-/// What in the checkouts and their git dirs runs a program or names a rule outside the
-/// sandbox: read only.
+/// What in the checkouts and their git dirs runs a program or names a rule outside the sandbox: read only.
 fn repo_guards(inputs: &Inputs) -> Vec<PathBuf> {
     let mut protect = Vec::new();
 
-    // the other worktrees' git dirs in a shared one, as a whole (the own one is a write path:
-    // it wins inside); in reach of the agent (`repo_worktrees`): what runs or names a git dir
+    // the other worktrees' git dirs as a whole, or in reach of the agent only what runs or names a git dir
     let closed = peers(inputs).is_none();
 
     for dir in &inputs.git_dirs {
@@ -210,10 +196,7 @@ fn repo_guards(inputs: &Inputs) -> Vec<PathBuf> {
     let main_checkout = inputs.checkouts.iter().any(|checkout| checkout.join(".git").is_dir());
 
     for common in shared {
-        // remote-tracking refs: the Changes view, the checks and a new thread's base read
-        // `origin/*` (fetch, pull and push run in the host: the agent never writes them). Git
-        // packs refs into `packed-refs`: a line there moves `origin/main` as well (the agent's
-        // commits write loose refs; deleting a packed branch fails for it)
+        // the Changes view and the checks read `origin/*`, and a line in `packed-refs` moves `origin/main` as well
         protect.extend([
             common.join("refs/remotes"),
             common.join("packed-refs"),
@@ -222,8 +205,7 @@ fn repo_guards(inputs: &Inputs) -> Vec<PathBuf> {
             common.join(crate::engine::lefthook_remotes::DIR),
         ]);
 
-        // the hooks dir host-side git runs: a `core.hooksPath` may name one in a written place
-        // (`.husky` of the main checkout under `open`, `~/.githooks`)
+        // a `core.hooksPath` may name a dir in a written place (`.husky` of the main checkout, `~/.githooks`)
         protect.extend(hooks_dirs(&inputs.checkouts, common));
 
         // 0 checkout is the main one: the shared git dir's HEAD is the owner's (its branch)
@@ -232,8 +214,7 @@ fn repo_guards(inputs: &Inputs) -> Vec<PathBuf> {
         }
     }
 
-    // the rules the agent is judged by: its checks, benches, sequences (`thread checks` / `bench`
-    // write them through the host, never the agent itself)
+    // the rules the agent is judged by: only the host writes them (`thread checks` / `bench`), never the agent
     for checkout in &inputs.checkouts {
         protect.extend(checkout_guards(checkout));
     }
@@ -241,8 +222,7 @@ fn repo_guards(inputs: &Inputs) -> Vec<PathBuf> {
     protect
 }
 
-/// What in CHECKOUT names its git dir or judges the agent. Its editor, harness and direnv files
-/// are the owner's setup: written (`paths::RUNS_LATER`).
+/// What in CHECKOUT names its git dir or judges the agent. Editor, harness and direnv files stay written.
 fn checkout_guards(checkout: &Path) -> Vec<PathBuf> {
     let mut protect = Vec::new();
 
@@ -258,16 +238,14 @@ fn checkout_guards(checkout: &Path) -> Vec<PathBuf> {
     protect
 }
 
-/// The other worktrees of the checkouts' repos the agent reaches. None: 0 reach (a job's
-/// policy, or `private`: other worktrees stay hidden).
+/// The other worktrees of the checkouts' repos the agent reaches. None: 0 reach (a job's policy, or `private`).
 fn peers(inputs: &Inputs) -> Option<Vec<Linked>> {
     let linked = inputs.linked.as_ref()?;
 
     (inputs.access.template() != Template::Private).then(|| super::worktrees::peers(linked, &inputs.git_dirs))
 }
 
-/// The reach into PEERS (`worktrees::reach`): codehead's worktrees dir of each of the thread's
-/// repos takes the checkout of a new worktree, the main checkout of a worktree's repo its commits.
+/// The reach into PEERS: the worktrees dir takes a new worktree's checkout, the main checkout a worktree's commits.
 fn repo_worktrees(inputs: &Inputs, peers: &[Linked]) -> super::worktrees::Reach {
     let roots: Vec<PathBuf> = own_repos(inputs)
         .iter()
@@ -293,9 +271,7 @@ fn repo_worktrees(inputs: &Inputs, peers: &[Linked]) -> super::worktrees::Reach 
     reach
 }
 
-/// What in the peer CHECKOUT stays read only. A tool's own worktree (`worktrees::scratch`): its
-/// `.git` file only. 0 harness runs there as the owner, and the tool's `git reset --hard` must
-/// rewrite the repo's `.cursor/skills`, `.claude/commands`.
+/// What in the peer CHECKOUT stays read only. A tool's own worktree: its `.git` file only, `git reset` must pass.
 fn peer_guards(inputs: &Inputs, checkout: &Path) -> Vec<PathBuf> {
     let guards = checkout_guards(checkout);
 
@@ -309,8 +285,7 @@ fn peer_guards(inputs: &Inputs, checkout: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The owner's rules of ACCESS on top of POLICY: a rule's path leaves the lists it is in, then
-/// gets its level (its children's rules stay: a key inside a written repo stays hidden).
+/// A rule's path leaves the lists it is in, then gets its level: a key inside a written repo stays hidden.
 fn apply_rules(access: &Access, policy: &mut Policy) {
     for rule in &access.rules {
         let same = |path: &PathBuf| path == &rule.path || (real(path).is_some() && real(path) == real(&rule.path));
@@ -383,8 +358,7 @@ pub(super) fn own_repos(inputs: &Inputs) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The other repos: 0 checkout's own repo, 0 repo that holds a checkout (or is held by one).
-/// A checkout that is $HOME holds every repo there: it makes 0 of them its own.
+/// The other repos: none that holds a checkout or is held by one, except by a checkout that is $HOME.
 fn others(inputs: &Inputs) -> Vec<PathBuf> {
     let own: Vec<PathBuf> = inputs
         .checkouts
@@ -408,9 +382,7 @@ fn home_thread(inputs: &Inputs) -> bool {
     inputs.checkouts.iter().any(|dir| is_home(dir, &inputs.home))
 }
 
-/// What `open` keeps read only in the $HOME it writes: the shell's startup files and the other
-/// repos' git programs. A startup file that resolves into 1 of the thread's checkouts (a
-/// dotfiles repo: `~/.config/fish` → `dotfiles/fish`) stays written: the diff shows it.
+/// What `open` keeps read only in $HOME. A startup file inside a checkout of the thread stays written (in the diff).
 fn home_guards(inputs: &Inputs) -> Vec<PathBuf> {
     let others = others(inputs);
     let checkouts: Vec<PathBuf> = inputs
@@ -435,8 +407,7 @@ fn real(path: &Path) -> Option<PathBuf> {
     path.canonicalize().ok()
 }
 
-/// `.env*` files outside the checkouts (`env_files`): in the main checkouts of their repos, in
-/// the other worktrees the agent writes (their `.env` stays the other thread's), in $HOME.
+/// `.env*` files outside the checkouts: in their main checkouts, in the other worktrees the agent writes, in $HOME.
 fn env_files(inputs: &Inputs) -> Vec<PathBuf> {
     let own: Vec<PathBuf> = inputs.checkouts.iter().filter_map(|dir| real(dir)).collect();
     let mut roots: Vec<PathBuf> = inputs
@@ -459,8 +430,7 @@ fn env_files(inputs: &Inputs) -> Vec<PathBuf> {
     super::env_files::env_files(&roots, &inputs.home, &own)
 }
 
-/// The repos of the other threads and of the home repo's list, outside thread THREAD (the home
-/// repo itself stays: every agent reads its AGENTS.md).
+/// The repos of the other threads and of the home repo's list. The home repo stays: every agent reads its AGENTS.md.
 pub(crate) fn other_repos(thread: &str) -> Vec<PathBuf> {
     let home_repo = crate::infra::config::home_repo().and_then(|path| real(&path));
     let mut repos: Vec<PathBuf> = crate::infra::home::repos().into_iter().map(|repo| repo.path).collect();
@@ -479,8 +449,7 @@ pub(crate) fn other_repos(thread: &str) -> Vec<PathBuf> {
     repos
 }
 
-/// The sandbox of SPEC's harness HARNESS: None when off or 0 sandbox on this machine (the card
-/// says so).
+/// The sandbox of SPEC's harness HARNESS. None: off, or 0 sandbox on this machine (the card says so).
 pub(crate) fn of(
     spec: &crate::engine::harness::Spec,
     harness: &crate::engine::harnesses::Harness,
@@ -554,9 +523,7 @@ pub(crate) fn of(
     Some((backend, policy))
 }
 
-/// The container of a harness in the checkout DIR of THREAD: its setup snapshot, else the
-/// repo's devcontainer image (a Dockerfile: built now when the setup did not), else the
-/// `container_image` setting. None: 0 docker / podman, or the build failed (the card says so).
+/// The container of a harness: setup snapshot, else devcontainer, else `container_image`. None: 0 docker, build failed.
 fn container_of(
     dir: &Path,
     thread: Option<&crate::engine::store::Thread>,
@@ -572,8 +539,7 @@ fn container_of(
     Some(container::Container { engine, image })
 }
 
-/// The path a tool OUTPUT says the sandbox refused (`/x: Read-only file system`, `cannot
-/// open '/x': Permission denied`). None: 0 such refusal.
+/// The path a tool OUTPUT says the sandbox refused. None: 0 such refusal.
 pub(crate) fn blocked_path(output: &str) -> Option<String> {
     static PATTERN: OnceLock<regex::Regex> = OnceLock::new();
 

@@ -108,8 +108,7 @@ fn diff_hunks(text: &mut String) {
     }
 }
 
-/// A repo on main with an origin (bare, local: 0 network), 50 files, an ignored `.env`: ROOT
-/// holds `repo/` and `origin.git/`.
+/// A repo on main with 50 files, an ignored `.env` and a local bare origin: ROOT holds `repo/` and `origin.git/`.
 pub(super) fn repo_with_origin(root: &std::path::Path) -> std::path::PathBuf {
     let _ = std::fs::remove_dir_all(root);
     let repo = root.join("repo");

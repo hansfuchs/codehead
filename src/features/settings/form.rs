@@ -1,6 +1,4 @@
-//! A form of codehead.toml settings: the codehead sections, the harnesses. 1 row per setting;
-//! a change applies at once: codehead.toml is written, the app applies it. An invalid value:
-//! 0 write, the setting as it was, the error shows.
+//! A form of codehead.toml settings: a change is written and applies at once, an invalid value writes 0.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;

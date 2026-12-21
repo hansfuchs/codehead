@@ -58,8 +58,7 @@ impl App {
         }
     }
 
-    /// After every key, paste, click: the task to its draft file, if it changed. 0 title and
-    /// 0 prompt: 0 file.
+    /// After every key, paste, click: the task to its draft file, if it changed. 0 title and 0 prompt: 0 file.
     pub(super) fn backup(&mut self) {
         if self.cfg.copy_mode || self.outcome.is_some() {
             return;
@@ -85,8 +84,7 @@ impl App {
         drafts::remove(&self.cfg.drafts, &self.draft_selection.draft_id);
     }
 
-    /// ctrl+s: the task as a kept draft (0 cleanup by age), the form empty for the next one. The
-    /// drafts row loads it later.
+    /// ctrl+s: the task as a kept draft (0 cleanup by age), the form empty for the next one.
     pub(super) fn save_draft(&mut self) {
         let mut draft = self.draft();
         if draft.is_empty() {
@@ -151,8 +149,7 @@ impl App {
         self.compose.field = Field::Prompt;
     }
 
-    /// "n" of the menu: the form empty, also in a draft. The task on screen stays a draft (its
-    /// file: written by backup), listed in "view drafts (n)".
+    /// "n" of the menu: empties the form. The task on screen stays a draft, its file is written already (`backup`).
     pub(super) fn new_task(&mut self) {
         self.backup();
 
@@ -162,7 +159,6 @@ impl App {
         self.draft_selection.drafts = drafts::load(&self.cfg.drafts, &self.draft_selection.draft_id);
     }
 
-    /// The button of the drafts row under the cursor: "view drafts" only with 1+ drafts.
     /// The drafts row's button in focus: 0 view drafts (1+ drafts), 1 save as draft, 2 files.
     pub(super) fn draft_btn(&self) -> usize {
         let button = self.draft_selection.draft_btn.min(2);
@@ -187,8 +183,7 @@ impl App {
         self.draft_selection.drafts_menu = Some((self.draft_selection.drafts.len() - 1, 0));
     }
 
-    /// Draft I into the task screen. The task on screen stays a draft of its own (its file is
-    /// written already); the loaded draft's file is the task's file from now on.
+    /// Draft I into the task screen, its file is the task's from now on. The task on screen stays a draft of its own.
     pub(super) fn load_draft(&mut self, i: usize) {
         self.draft_selection.drafts_menu = None;
 

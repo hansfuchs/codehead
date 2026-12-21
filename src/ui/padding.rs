@@ -18,8 +18,7 @@ pub(crate) fn spaces(count: usize) -> Cow<'static, str> {
     }
 }
 
-/// The columns LINE takes. Printable ASCII counts its bytes (most chat rows, 1 scan instead of a
-/// width lookup per char); other text goes through `unicode_width`.
+/// The columns LINE takes. Printable ASCII counts its bytes: 1 scan instead of a width lookup per char.
 pub(crate) fn width(line: &Line) -> usize {
     line.spans
         .iter()

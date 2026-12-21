@@ -151,8 +151,7 @@ impl Thread {
         }
     }
 
-    /// AGENT goes on: its bands are answered. An error stays as a hairline, it tells why the
-    /// agent starts over.
+    /// AGENT goes on: its bands are answered. An error stays as a hairline: it tells why the agent starts over.
     pub(super) fn settle_bands(&mut self, agent: &str) {
         for i in 0..self.items.len() {
             self.settle_band(i, agent);

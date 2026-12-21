@@ -1,8 +1,4 @@
-//! A thread's ports seen from outside its own network: a dev server the agent starts inside the
-//! sandbox answers on the owner's `localhost:PORT` (portless URLs, a browser). Inside, each
-//! bridge listens on 1 Unix socket per port (`<port>-<id>` in the port block's dir) and connects
-//! to `localhost:PORT` there; outside, the host listens on `localhost:PORT` and connects to the
-//! newest live socket of that port (several agents of 1 thread, its sub-threads: 1 port block).
+//! A thread's ports seen from outside its own network: a dev server in the sandbox answers on the owner's localhost.
 
 use std::net::{TcpListener, TcpStream};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -108,8 +104,7 @@ fn newest(dir: &Path, port: u16) -> Option<UnixStream> {
     sockets.into_iter().find_map(|(_, path)| acked(&path))
 }
 
-/// A connection to the bridge socket at PATH whose sandbox runs a server on its port (it sends
-/// 1 byte when its `localhost:PORT` answered). A socket that refuses: an ended bridge's, gone.
+/// A connection to the bridge socket at PATH whose sandbox runs a server on its port. A socket that refuses is removed.
 fn acked(path: &Path) -> Option<UnixStream> {
     use std::io::Read;
 
@@ -128,8 +123,7 @@ fn acked(path: &Path) -> Option<UnixStream> {
     Some(stream)
 }
 
-/// Inside: CONN of the host → `localhost:PORT` here, after 1 byte that says it answered (the host
-/// tries the next sandbox of the block else).
+/// Inside: CONN of the host → `localhost:PORT` here, after 1 byte that says it answered (else the host tries the next).
 fn answer(mut conn: UnixStream, port: u16) {
     use std::io::Write;
 
@@ -140,9 +134,7 @@ fn answer(mut conn: UnixStream, port: u16) {
     }
 }
 
-/// A connection to the socket at PATH, never through a symlink: the agent writes the dir, a link
-/// to the docker socket there would hand its page the owner's docker. Opened once without
-/// following links, checked to be a socket, connected through that very file.
+/// Connects to PATH, never through a symlink: the agent writes the dir and could link to the docker socket.
 #[cfg(target_os = "linux")]
 fn socket_only(path: &Path) -> Option<UnixStream> {
     use std::os::unix::ffi::OsStrExt;

@@ -1,6 +1,4 @@
-//! Avatar picker of the agent form: the categories as tabs, the avatars of 1 as a grid, live.
-//! Keys as in the lab: tab / shift+tab: category · ←→↑↓: pick · s: status (preview only) ·
-//! f: float speed · e: eye pattern (regi) · enter: take it (with its speed, eyes) · esc: back.
+//! Avatar picker of the agent form: the categories as tabs, the avatars of 1 as a live grid.
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};

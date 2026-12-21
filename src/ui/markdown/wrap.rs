@@ -236,8 +236,7 @@ pub(crate) fn plain(text: &str, width: usize, style: Style, prefix: &[Span<'stat
     plain_hanging(text, width, style, prefix, prefix)
 }
 
-/// Plain TEXT wrapped to WIDTH in STYLE: FIRST before its 1st row, REST before each other row
-/// (wrapped rows and the later lines of TEXT).
+/// Plain TEXT wrapped to WIDTH: FIRST before its 1st row, REST before each other row (later lines of TEXT too).
 pub(crate) fn plain_hanging(
     text: &str,
     width: usize,

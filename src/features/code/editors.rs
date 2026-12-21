@@ -1,6 +1,4 @@
-//! The editors the code tab hosts: how each starts on a checkout (and a file), how a file gets
-//! into a running one. 0 config file of theirs is written: each starts with the owner's own, Helix in
-//! codehead's colors (`helix_theme`).
+//! The editors the code tab hosts: how each starts on a checkout and how a file gets into a running one.
 
 use std::path::{Path, PathBuf};
 
@@ -30,8 +28,7 @@ pub(crate) struct Editor {
 /// Helix's names: `hx` as upstream builds it, `helix` as Arch packages it.
 pub(super) const HELIX: [&str; 2] = ["hx", "helix"];
 
-/// The code tab's editor from the `code_editor` setting, for checkout DIR at TARGET (file, line).
-/// Tests: 0 editor, so 0 real program spawns from a view a test builds.
+/// The code tab's editor from the `code_editor` setting. Tests: None, so 0 real program spawns.
 pub(crate) fn configured(dir: &Path, target: Option<(&Path, u32)>) -> Option<Editor> {
     if cfg!(test) {
         return None;
@@ -40,8 +37,7 @@ pub(crate) fn configured(dir: &Path, target: Option<(&Path, u32)>) -> Option<Edi
     editor_for(&crate::infra::config::code_editor(), dir, target)
 }
 
-/// The code tab's editor for SETTING (`auto`, `off`, `hx`, `nvim`, a command line) on checkout
-/// DIR, at TARGET (file, line); None: off, or 0 such program on PATH.
+/// The editor for SETTING (`auto`, `off`, `hx`, `nvim`, a command line). None: off, or 0 such program on PATH.
 pub(crate) fn editor_for(setting: &str, dir: &Path, target: Option<(&Path, u32)>) -> Option<Editor> {
     match setting {
         "off" => None,
@@ -96,8 +92,7 @@ fn known(bin: &str, dir: &Path, target: Option<(&Path, u32)>) -> Editor {
     }
 }
 
-/// A command line of the owner's: its words, as given, `~/` as home (0 file argument: it opens
-/// on its own).
+/// The owner's command line as given, `~/` as home; it gets 0 file argument.
 // shortcut: split on whitespace, 0 quotes; parse quotes once a command needs a spaced argument.
 fn custom(command: &str) -> Option<Editor> {
     let argv: Vec<String> = command

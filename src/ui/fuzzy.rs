@@ -1,5 +1,4 @@
-//! Fuzzy filter: each word of the query matches a text as a substring (best) or as a
-//! subsequence; a score ranks the matches, char positions mark them in the drawn text.
+//! Fuzzy filter: each word of the query matches a text as a substring (best) or as a subsequence.
 
 use ratatui::style::Style;
 use ratatui::text::Span;

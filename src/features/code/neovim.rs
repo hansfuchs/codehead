@@ -85,8 +85,7 @@ pub(super) struct Sync<'context> {
     pub check: bool,
 }
 
-/// The locks of codehead in the Neovim behind SOCKET (1 step for it: 0 key comes in between);
-/// None: 0 answer.
+/// Syncs codehead's locks into the Neovim behind SOCKET in 1 step: 0 key comes in between. None: 0 answer.
 pub(super) fn sync(socket: &Path, sync: &Sync<'_>) -> Option<Synced> {
     let args = json!({
         "locked": sync.locked,

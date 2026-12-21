@@ -13,8 +13,7 @@ pub(crate) fn human(value: u64) -> String {
     }
 }
 
-/// The next message's least cost: (tokens, $). Each recipient reads its context + the message
-/// (1 model call; tools add more). 0 recipient with a known context: None.
+/// The next message's least cost (tokens, $): 1 model call per recipient. None: 0 recipient with a known context.
 pub(super) fn next_cost(snapshot: &Snap, next_message: &Next) -> Option<(u64, f64)> {
     let msg = (next_message.chars as u64).div_ceil(4);
     let rows: Vec<_> = snapshot
@@ -57,9 +56,7 @@ pub(crate) fn expanded_rows(snapshot: &Snap, show: Show, width: u16) -> u16 {
     lines as u16
 }
 
-/// The box in AREA: compact (the plan windows and contexts), or expanded (the details above
-/// them). Only the cells that change move: bars dither over, text decodes in. The last box stays
-/// over a thread switch (the next thread's box morphs out of it).
+/// The box in AREA; only the cells that change move, and the last box stays over a thread switch.
 pub(crate) fn draw_in(frame: &mut Frame, area: Rect, snapshot: &Snap, show: Show) {
     let at0 = Rect::new(0, 0, area.width, area.height);
     let mut fresh = Buffer::empty(at0);
@@ -93,8 +90,7 @@ fn settled(fresh: Buffer) -> Morph {
     }
 }
 
-/// The last box, in AREA (a new thread: its 1st snapshot not in yet). 0 box yet, or a box of
-/// another size: nothing.
+/// The last box in AREA, until a new thread's 1st snapshot is in; nothing if there is none of this size.
 pub(crate) fn draw_last(frame: &mut Frame, area: Rect) {
     let morph = MORPH.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
 
@@ -129,8 +125,7 @@ fn blit_row(area: Rect, shown: &Buffer, buf: &mut Buffer, y: u16) {
     }
 }
 
-/// The box into BUF at AREA: compact rows at its bottom; expanded: the details above them
-/// (scrolled; the compact rows stay).
+/// The box into BUF at AREA: compact rows at its bottom; expanded: the details scroll above them.
 pub(super) fn draw_at(buf: &mut Buffer, area: Rect, snapshot: &Snap, now: u64, show: Show) {
     Paragraph::new("").style(theme::text()).render(area, buf);
     let width = area.width as usize;

@@ -2,12 +2,11 @@ use super::{
     Agent, F_HARNESS, F_NAME, F_PROMPT, F_VOICE, FORM_FIELDS, OutStyle, Rect, Sprite, TextArea, agents, sprites,
 };
 
-/// New / edit agent form. Fields: name, harness, model, effort, color, mode, style, sprite set, sprite, voice, system prompt, buttons.
+/// New / edit agent form.
 pub(super) struct AgentForm {
     pub(super) edit: Option<Agent>,
     pub(super) name: TextArea,
-    /// Harness alone (`claude`), or harness/model for other harnesses (`codex/gpt-5.5`); an
-    /// account after `@` (`claude@work`, `codex@work/gpt-5.5`).
+    /// Harness alone (`claude`), harness/model (`codex/gpt-5.5`), an account after `@` (`codex@work/gpt-5.5`).
     pub(super) harness: TextArea,
     /// Claude models: "default" first, then `config::models()` (+ the agent's own, if not listed).
     pub(super) models: Vec<String>,
@@ -44,8 +43,7 @@ pub(super) struct AgentForm {
     pub(super) space: Option<String>,
 }
 
-/// The open dropdown of the agent form: harness list, or the model list of HARNESS; cursor,
-/// 1st row in view, typed filter.
+/// The open dropdown of the agent form: the harness list, or the model list of HARNESS.
 #[derive(Clone)]
 pub(super) struct FormPick {
     pub(super) model: bool,
@@ -164,8 +162,7 @@ impl AgentForm {
         !self.harness.text().contains('/') && self.harness_name() == "claude"
     }
 
-    /// The login of the harness field: the part before `/`, `claude` or `claude@work` (empty:
-    /// claude).
+    /// The login of the harness field: the part before `/`, `claude` or `claude@work` (empty: claude).
     pub(super) fn login(&self) -> String {
         let text = self.harness.text();
         let login = text.trim().split('/').next().unwrap_or_default().trim();
@@ -197,8 +194,7 @@ impl AgentForm {
             .unwrap_or_else(|| "default".into())
     }
 
-    /// LOGIN from the dropdown (`codex`, `claude@work`): the field holds it. Same harness: its
-    /// model stays.
+    /// LOGIN from the dropdown (`codex`, `claude@work`) into the field. Same harness: its model stays.
     pub(super) fn set_harness(&mut self, login: &str) {
         if login == self.login() {
             return;

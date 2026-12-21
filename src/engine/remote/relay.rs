@@ -1,5 +1,4 @@
-//! `codehead relay <id>`: the local stand-in of a remote thread's host (`engine::remote`). The
-//! client starts it where it would start the host; it ends when the box's host ends.
+//! `codehead relay <id>`: the local stand-in of a remote thread's host; it ends when the box's host ends.
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
@@ -14,8 +13,7 @@ use crate::engine::store::{self, Thread};
 use crate::infra::sandbox::Tier;
 use crate::infra::ssh::Target;
 
-/// A lost link: this many tries to attach again, then the relay ends (the next client call
-/// starts a new one).
+/// Tries to attach again after a lost link, then the relay ends (the next client call starts a new one).
 const RETRIES: u32 = 5;
 
 /// Runs the relay of thread ID until the box's host ends. Never returns.
@@ -71,8 +69,7 @@ fn relay(id: &str) -> Result<(), String> {
     ended
 }
 
-/// The thread's own worktree here, made when pending. A remote thread always has 1: the mirror
-/// resets it to the box's state, never the owner's main checkout.
+/// Always a worktree of its own: the mirror resets it to the box's state, never the owner's main checkout.
 fn local_worktree(thread: Thread) -> Result<Thread, String> {
     if thread.worktree.is_some() && thread.branch.is_some() {
         return Ok(thread);
@@ -101,8 +98,7 @@ fn local_worktree(thread: Thread) -> Result<Thread, String> {
     })
 }
 
-/// The box of TIER for THREAD: the `ssh:` host, or a box the provider boots; the setup
-/// snapshot it booted from.
+/// The `ssh:` host, or a box the provider boots, and the setup snapshot it booted from.
 fn box_target(tier: &Tier, thread: &Thread) -> Result<(Target, Option<String>), String> {
     match tier {
         Tier::Ssh(host) => Ok((Target::parse(host)?, None)),
@@ -307,8 +303,7 @@ fn start_forward(id: &str, remote: &Remote) -> Result<Child, String> {
     ))
 }
 
-/// The box's records into the local ones until the stream ends. Ok(true): the box's host
-/// ended (`X`); Ok(false): the link went.
+/// Runs until the stream ends. Ok(true): the box's host ended (`X`); Ok(false): the link went.
 fn stream(id: &str, remote: &Remote, mirror: &mpsc::Sender<()>, tier: &Tier) -> Result<bool, String> {
     let events = store::events_path(id);
     let offset = store::load(id)

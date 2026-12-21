@@ -1,5 +1,4 @@
-//! A plan window (5 h, 7 d) as text and a dithered bar: the tokens box, the group headings of the
-//! agent cards.
+//! A plan window (5 h, 7 d) as text and a dithered bar: the tokens box, the headings of the agent cards.
 
 use ratatui::style::{Color, Style};
 use ratatui::text::Span;
@@ -18,7 +17,6 @@ const GAP: usize = 4;
 const OLD: u64 = 3600;
 
 /// The plan windows of LOGIN at NOW for a heading of WIDTH columns, ROOM of them free.
-/// 0 window known: `0 plan windows`.
 pub(crate) fn heading(windows: &[Window], login: &str, now: u64, width: usize, room: usize) -> Vec<Span<'static>> {
     let mut own: Vec<&Window> = windows.iter().filter(|window| window.harness == login).collect();
 
@@ -122,8 +120,7 @@ pub(crate) fn until(reset_at: u64, now: u64) -> String {
     }
 }
 
-/// A plan window as a dithered bar of WIDTH cells: used on a solid gray (caution / error near the
-/// limit), the next message's share `▒` in info, the rest `░`.
+/// A plan window as a bar of WIDTH cells: used on a solid gray, the next message's share `▒`, the rest `░`.
 pub(crate) fn window_bar(pct: f64, share: f64, width: usize) -> Vec<Span<'static>> {
     let color = if pct >= 90.0 {
         theme::pal().error()

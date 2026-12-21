@@ -5,8 +5,7 @@ use crate::engine::store::effect::Ran;
 use crate::infra::stand_in::{self, Note};
 
 impl Effects {
-    /// What the stand-in saw run during CALL of SITE. A run that fits 2 calls of the agent (a
-    /// subagent's tests beside its own) belongs to neither.
+    /// A run that fits 2 calls of the agent (a subagent's tests beside its own) belongs to neither.
     pub(super) fn ran_of(&self, site: &Site, call: &Running) -> Vec<Ran> {
         let Some(dir) = crate::engine::harness::private_temp_of(site.id, &call.agent) else {
             return Vec::new();
@@ -56,8 +55,7 @@ fn names(command: &str, note: &Note) -> bool {
         .any(|word| word == program)
 }
 
-/// The run NOTE ran inside of, the outermost the stand-in saw: NOTE itself if none. None: a
-/// loop of pids (a pid used again).
+/// The outermost run NOTE ran inside of: NOTE itself if none. None: a loop of pids (a pid used again).
 fn outermost<'notes>(note: &'notes Note, all: &'notes [Note]) -> Option<&'notes Note> {
     let mut at = note;
 

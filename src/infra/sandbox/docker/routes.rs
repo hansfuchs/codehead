@@ -1,6 +1,4 @@
-//! Which Docker API calls a sandbox makes: reads, the life of containers and images, builds.
-//! Never the daemon's own setup (swarm, plugins, secrets), never a volume prune (the owner's
-//! data).
+//! Which Docker API calls a sandbox makes: never the daemon's setup, never a volume prune (the owner's data).
 
 /// What the proxy does with 1 call.
 #[derive(Clone, Debug, PartialEq, Eq)]

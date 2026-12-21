@@ -3,8 +3,7 @@ use super::{
 };
 
 impl Tracker {
-    /// Claude Code: the subagent files of SESSIONS ((master, session id)) under ROOT. Gives
-    /// transcripts, nested subagents, the ends of background and nested ones.
+    /// Reads the subagent files of SESSIONS ((master, session id)): nested subagents, ends of background ones.
     pub(crate) fn scan(&mut self, root: &Path, sessions: &[(String, String)]) -> Logs {
         let mut logs = Logs::new();
 
@@ -199,9 +198,7 @@ fn register_nested(entry: Metadata, agent: &str, tracker: &mut Tracker, logs: &m
     ));
 }
 
-/// The `subagents` dir of Claude Code session SID under ROOT (`~/.claude/projects`).
-/// A session resumed in another dir (the thread moved repo): the newest transcript copy, found
-/// again after REDIR.
+/// The `subagents` dir of session SID. A session resumed in another dir: the newest copy, found again after REDIR.
 fn dir_of(root: &Path, sid: &str, tracker: &mut Tracker) -> Option<PathBuf> {
     if let Some((cached, _)) = tracker.dirs.get(sid).filter(|(_, at)| at.elapsed() < REDIR) {
         return Some(cached.clone());

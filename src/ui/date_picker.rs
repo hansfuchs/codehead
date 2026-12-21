@@ -1,7 +1,4 @@
-//! A date picker: 1 month as a calendar in a popup at its field. ←→ a day, ↑↓ a week, page
-//! up / down a month, < > a year, enter picks, t picks today, backspace picks 0 date ("any"),
-//! esc closes. The mouse: a click on a day picks it, on ‹ › steps the month, on today / any
-//! picks that, beside the popup closes it; the wheel steps the month.
+//! A date picker: 1 month as a calendar in a popup at its field; backspace picks 0 date ("any").
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};

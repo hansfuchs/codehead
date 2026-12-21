@@ -1,7 +1,4 @@
-//! Findings of a reviewer on the changes view's diff (setting `review`, a side job: unset, the
-//! 1st installed harness on its cheapest model; `off`: 0 reviews): 1 call with read-only tools
-//! in the worktree where the runner has tools, structured output. Kept in
-//! `<thread dir>/findings.json`.
+//! Findings of a reviewer (setting `review`) on the changes view's diff, kept in `<thread dir>/findings.json`.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};

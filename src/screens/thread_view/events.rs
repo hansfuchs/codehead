@@ -37,8 +37,7 @@ impl View {
         true
     }
 
-    /// The thread's work dir changed (the host made its worktree after the view opened): the
-    /// shell, files, paths and changes views move there.
+    /// The host made the thread's worktree after the view opened: the shell, files and changes views move there.
     pub(super) fn worktree_landed(&mut self) {
         let Some(dir) = store::load(&self.id)
             .map(|thread| thread.work_dir())
@@ -182,9 +181,7 @@ fn read_event(view: &mut View, worktree: &mut bool, event: &store::Event) {
     }
 }
 
-/// A phase ended (an agent's sequence finished): the view suggests `> handoff`, once. A handoff
-/// pays at phase changes, not at a context share: with the prompt cache a long context costs
-/// 0.05-0.1x per turn, and compaction (`> compact`) covers a long single task.
+/// Suggests `> handoff` once, at a phase end: a handoff pays there, not at a context share (the cache is cheap).
 fn hint_handoff(view: &mut View, event: &store::Event) {
     let store::Kind::Sequence { op, .. } = &event.kind else {
         return;
@@ -203,8 +200,7 @@ fn hint_handoff(view: &mut View, event: &store::Event) {
     ));
 }
 
-/// The 1st turn end after an edit tool wrote a file: `F2: review the diff`, once per install
-/// (a marker in the data dir). New owners find the changes view.
+/// `F2: review the diff` at the 1st turn end after an edit, once per install (a marker in the data dir).
 fn hint_review(view: &mut View, event: &store::Event) {
     if let store::Kind::Tool { name, input, .. } = &event.kind
         && name != "Bash"
@@ -230,8 +226,7 @@ fn hint_review(view: &mut View, event: &store::Event) {
     view.toast(format!("{}: review the diff (the changes view)", Pane::Changes.f_key()));
 }
 
-/// An agent stopped on a usage limit, or ended a turn with its harness's plan window at 100 %:
-/// the view offers an agent on another harness or account to take over (ctrl+. → r), once per pair.
+/// An agent hit its usage limit: offer one on another harness or account to take over, once per pair.
 fn offer_fallback(view: &mut View, event: &store::Event) {
     let Some(agent) = event.agent.as_deref() else { return };
     let stopped = matches!(&event.kind, store::Kind::Resume { at, sub, .. } if *at > 0 && sub.is_empty());

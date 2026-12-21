@@ -1,10 +1,8 @@
-//! Kinds: a sequence with `extends = "default"` only adds steps to the default pipeline. Its nodes go
-//! `before` / `after` a node of the base (its id, else its step), else at the end.
+//! Kinds: a sequence with `extends` only adds steps to its base, `before` / `after` a node of it, else at the end.
 
 use super::{Library, Node, Sequence};
 
-/// Every sequence with `extends`: its base's nodes with its own in place, `extends` cleared. A base
-/// that is missing or extends itself: an error, the sequence keeps its own nodes.
+/// Puts the base's nodes into every sequence with `extends`. A missing base is an error, it keeps its own nodes.
 pub(crate) fn resolve_kinds(lib: &mut Library) {
     for i in 0..lib.sequences.len() {
         let Some(base) = lib.sequences[i].extends.clone() else {

@@ -28,9 +28,7 @@ impl App {
         self.draw_threads_popup(frame);
         self.draw_modal(frame, area);
 
-        // the context menu: at the threads popup's cursor, above / below the field in focus (the
-        // task), right of the list (a
-        // list tab), never over the cursor's row
+        // the context menu: next to the cursor's row or the field in focus, never over it
         draw_overlays(self, frame, area);
 
         self.preview.last_frame.clone_from(frame.buffer_mut());

@@ -5,10 +5,7 @@ use super::{
 };
 
 impl Command {
-    /// The dropdowns for the `>` of TA (TA rendered this frame), inside BOUNDS and never over AVOID
-    /// (the prompt box): above it (0 room there: below it). The 1st at the column of the `>`, each
-    /// next level beside its parent; 0 room beside: above the dropdowns; 0 room for every level:
-    /// the outer levels give way (`placement`).
+    /// The dropdowns for the `>` of INPUT (rendered this frame), inside BOUNDS and never over AVOID (the prompt box).
     pub(crate) fn render(&mut self, frame: &mut Frame, input: &TextArea, bounds: Rect, avoid: Rect) {
         render_command(self, frame, input, bounds, avoid);
     }
@@ -77,8 +74,7 @@ pub(super) struct MenuView<'query> {
     items: bool,
     menu: Vec<usize>,
     pub(super) len: usize,
-    /// The 1st level: its rows in sections (label lines between them, the 1st section's label on
-    /// the top border); else None: rows only.
+    /// The 1st level: its rows in sections, the 1st section's label on the top border. None: rows only.
     pub(super) lines: Option<Vec<dropdown::Entry<'static>>>,
     pub(super) cursor: usize,
     label: String,
@@ -188,8 +184,7 @@ fn draw_menu(command: &mut Command, frame: &mut Frame, menu_view: &MenuView<'_>,
     true
 }
 
-/// The 1st level: the section of the 1st line in view (lines above it scrolled out), its label on
-/// the top border. None: no rule above line OFF, the 1st section (the view's label).
+/// The section of the 1st line in view, for the top border. None: 0 rule above line OFF, the 1st section.
 fn top_section<'view>(menu: &'view MenuView<'_>, off: usize) -> Option<&'view str> {
     let lines = menu.lines.as_ref()?;
 

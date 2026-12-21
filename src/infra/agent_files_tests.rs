@@ -70,8 +70,7 @@ fn a_symlinked_parent_is_never_read_through() {
     assert_eq!(read, None);
 }
 
-/// 2000 generated paths: a path with `..`, an absolute part or the linked dir as a parent
-/// is None; any other stays below ROOT, joined as given.
+/// 2000 generated paths: `..`, an absolute part or a linked parent dir is None; any other stays below ROOT.
 #[test]
 fn generated_paths_never_leave_the_root() {
     const PARTS: [&str; 9] = ["a", "b", "..", ".", "", "link", "x y", "ü", "/"];
@@ -105,8 +104,7 @@ fn generated_paths_never_leave_the_root() {
     }
 }
 
-/// `copy_out`: a linked index copies 0 bytes; a link planted at the target is never written
-/// through; a regular file copies with its mtime.
+/// A linked index copies 0 bytes, a link at the target is never written through, a regular file keeps its mtime.
 #[test]
 fn copy_out_follows_0_links_on_either_side() {
     let git_dir = crate::infra::fixture::temp_dir("agent-files-copy-out");

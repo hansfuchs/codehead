@@ -6,8 +6,7 @@ use super::{
 };
 
 impl App {
-    /// The new / edit agent screen in the body: the form left, the agent's profile right (the
-    /// agents tab's sidebar, live from the form). Narrow: the form alone.
+    /// The new / edit agent screen: the form left, the agent's live profile right. Narrow: the form alone.
     pub(super) fn draw_agent_screen(&mut self, frame: &mut Frame, body: Rect) {
         let Some(Modal::Agent(form)) = &self.overlays.modal else {
             return;
@@ -40,8 +39,7 @@ impl App {
 
         frame.render_widget(Paragraph::new(Line::styled(title, theme::accent_bold())), head);
 
-        // 0-8 single-line fields (space, subscription: 0 rows when hidden), 9 note, 10 MCP
-        // servers, 12 sprite set, 13 sprite, 15-16 voice, 18-19 system prompt, 21 error, 22 buttons
+        // 0-8 single-line fields, 9 note, 10 MCP, 12-13 sprite, 15-16 voice, 18-19 prompt, 21 error, 22 buttons
         let rows = Layout::vertical(form_rows(form)).split(inner);
 
         let lab = |text: &str, on: bool| form_label(text, on);
@@ -224,8 +222,7 @@ fn push_choice(on: bool, cur: usize, spans: &mut Vec<Span<'_>>, j: usize, label:
     spans.push(Span::styled(format!(" {label} "), choice_style(j == cur, on, style)));
 }
 
-/// A choice of a choice row in STYLE: the CHOSEN one bold (ON: the row has the focus: the pill,
-/// the row's 1 cursor), the others muted.
+/// A choice in STYLE: the CHOSEN one bold (ON: the row has the focus, so it gets the pill), the others muted.
 pub(super) fn choice_style(chosen: bool, on: bool, style: Style) -> Style {
     if !chosen {
         return theme::muted();
@@ -513,8 +510,7 @@ fn form_rows(form: &super::AgentForm) -> Vec<Constraint> {
     rows
 }
 
-/// The model row of a harness with 0 model list of its own: the model id (ON: the pill) and `▾`,
-/// then how to pick 1.
+/// The model row of a harness with 0 model list of its own: the model id (ON: the pill), then how to pick 1.
 fn model_id_line(form: &super::AgentForm, on: bool) -> Line<'static> {
     let state = if on {
         theme::pill().add_modifier(Modifier::BOLD)

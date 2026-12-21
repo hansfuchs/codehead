@@ -1,18 +1,8 @@
-//! Successors of the regi sprites (sprites/regi.sprites): the 3 eye patterns of the regis, 7 dots
-//! each, in 2 kinds of avatar:
-//! - 3d: a 1-dot braille wireframe solid that floats, hovers or nods, the 7 dots on its front
-//!
-//! The dots talk as the regis do: they blink in patterns and rhythms, 1 rhythm per avatar.
-//! - working: the talk (sweep, chatter, center out, chase, morse, rows, halves, stutter)
-//! - thinking: 1 dot runs around the ring, the center on
-//! - idle: all on, a blink now and then (single, double, or row by row)
-//! - blocked: amber, the halves flash in turn
-//! - done: only the center dot, dim
+//! Successors of the regi sprites: 1-dot braille wireframe solids whose 7 eye dots talk by status.
 
 use super::glyph::{BG, CORAL, Cell, INK, MUTED, WARN, mix};
 
-/// Eye patterns in a -1..1 square (x right, y down, rows 0.5 apart = 1 dot row): the 3 regis,
-/// then 8 patterns of the regi sprites (sprites/regi.sprites, by number).
+/// Eye patterns in a -1..1 square (x right, y down, rows 0.5 apart = 1 dot row).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Pattern {
     /// Regirock: 2 columns of 3, 1 dot between (an H).
@@ -56,8 +46,7 @@ pub(crate) const PATTERNS: [Pattern; 12] = [
     Pattern::InvCross,
 ];
 
-/// The talk of the working status: 1 blink rhythm per avatar (tempo, how often, how short; see
-/// `blinks`). The names stay from the older animations.
+/// The talk of the working status: 1 blink rhythm per avatar. The names stay from the older animations.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Talk {
     Sweep,
@@ -225,8 +214,7 @@ impl Regi {
     }
 }
 
-/// How the regi page draws them all: an eye pattern for all (None: each its own), the speed of
-/// the float.
+/// How the regi page draws them all. An eye pattern of None: each its own.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Look {
     pub pattern: Option<Pattern>,
@@ -250,8 +238,7 @@ pub(crate) fn render(regi: &Regi, status: usize, time: f32, look: Look) -> Vec<C
     render_toned(regi, status, time, look).0
 }
 
-/// [`render`] and the tone of each cell (0..1 of its color; see [`tones`]): views that paint the
-/// avatar in 1 color of their own (the agent color) dim each cell by it.
+/// [`render`] and the tone of each cell (0..1): views that paint the avatar in 1 color dim each cell by it.
 pub(crate) fn render_toned(regi: &Regi, status: usize, time: f32, look: Look) -> (Vec<Cell>, Vec<f32>) {
     let pat = look.pattern.unwrap_or(regi.pattern);
 
@@ -282,8 +269,7 @@ fn render_with(
     (out, tones)
 }
 
-/// The 14x16 dots of R (0 off, 1 frame, 2 eye). The eyes: 1 rigid pattern, whatever the pose
-/// (only its anchor moves), a blink only takes dots out of it.
+/// The 14x16 dots of R (0 off, 1 frame, 2 eye). The eyes are 1 rigid pattern: a pose moves only its anchor.
 #[cfg(test)]
 fn dots_with(regi: &Regi, pat: Pattern, status: usize, time: f32, speed: f32, on: impl Fn(usize) -> bool) -> Vec<u8> {
     dots_cov(regi, pat, status, time, speed, on).0
@@ -327,10 +313,7 @@ fn dots_cov(
     }
 }
 
-/// The tone of each of the 7x4 cells: the mean coverage COV of its frame dots in DOTS, in 3 tones
-/// (0.53, 0.77, 1: a share of the color, the rest the background); 1 for a cell without frame
-/// dots. Pixel art's sub-pixel motion: a line that moves by less than 1 dot shows in the color
-/// first, the dots follow.
+/// The mean coverage of each cell's frame dots in 3 tones: a move by less than 1 dot shows in the color first.
 fn tones(dots: &[u8], cov: &[f32]) -> Vec<f32> {
     let mut out = vec![1.0; 28];
 
@@ -376,9 +359,7 @@ fn average_cell_light(out: &mut [f32], cy: usize, cx: usize, sum: f32, count: i3
 pub(crate) const DW: usize = 14;
 pub(crate) const DH: usize = 16;
 
-/// 14x16 dots (0 off, 1 frame, 2 eye) → 7x4 cells, every dot drawn (0
-/// gaps in the shape). 1 color per cell: the eye color only for eye dots alone; a cell of eye and
-/// frame dots takes the frame color (a frame dot in the eye color: a fake eye).
+/// 14x16 dots → 7x4 cells. A cell of eye and frame dots takes the frame color, else it shows a fake eye.
 pub(crate) fn cells(dots: &[u8], eye_c: super::glyph::Rgb, frame_c: super::glyph::Rgb) -> Vec<Cell> {
     let mut out = Vec::with_capacity(28);
 

@@ -1,5 +1,4 @@
-//! After an agent turn that changed the worktree: the checks run in the background (1 run per
-//! thread at a time; turns during a run → 1 more run after it), branch first, then the base.
+//! After an agent turn that changed the worktree: checks run in the background, branch first, then the base.
 
 use std::path::Path;
 use std::time::Duration;
@@ -14,8 +13,7 @@ const CAUSES: usize = 50;
 /// Threads with a check run under way in this process.
 static RUNNING: crate::engine::runs::Runs = crate::engine::runs::Runs::new();
 
-/// An agent turn of thread ID ended in DIR: the checks run when the worktree moved since the
-/// ledger's last run.
+/// An agent turn ended in DIR: the checks run when the worktree moved since the ledger's last run.
 pub(crate) fn after_turn(id: &str, dir: &Path) {
     let Some(tree) = crate::engine::edits::tree(dir) else {
         return;
@@ -105,8 +103,7 @@ fn runs_told(commands: &[Run], id: &str) -> Vec<Run> {
     commands.iter().cloned().chain(red).collect()
 }
 
-/// A round's start (RUNNING) or end (RUNS) in the log of thread ID: its chat draws the
-/// after-turn rows. 0 checks: 0 row.
+/// Logs a round's start (RUNNING) or end (RUNS): the chat draws the after-turn rows. 0 checks: 0 row.
 fn log(id: &str, running: Vec<Kind>, runs: Vec<Run>, moved: bool) {
     if running.is_empty() && runs.is_empty() {
         return;
@@ -153,8 +150,7 @@ fn base_runs(id: &str, dir: &Path, commit: &str, config: &Config) {
     ledger::update(id, |ledger: &mut Ledger| ledger.base = Some(base));
 }
 
-/// The branch's changed test files on the base's code, once per base commit and their content:
-/// only when the branch's tests pass (a red branch proves 0 fix).
+/// Runs the branch's tests on the base's code, only when they pass on the branch: a red branch proves 0 fix.
 fn repro_run(id: &str, dir: &Path, commit: &str, config: &Config, changed: &[String]) {
     let Some((kind, command)) = config.commands().into_iter().find(|(kind, _)| *kind == Kind::Test) else {
         return;

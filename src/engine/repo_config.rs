@@ -1,11 +1,6 @@
-//! `git config` and `git remote` of a sandboxed agent: `.git/config` is read only in the
-//! sandbox (a key like `core.fsmonitor` or `core.sshCommand` would run its program at the
-//! owner's next git call, outside the sandbox). The host runs them: reads and safe keys at once,
-//! every other change after the owner's yes in the thread view.
+//! `git config` and `git remote` of a sandboxed agent run on the host: a key can name a program git runs.
 
-/// Keys an agent sets without an ask, exact (`*`: 1 branch name): 0 of them names a program, a
-/// file or a merge option (`branch.<b>.mergeOptions -F ~/.ssh/id_ed25519` puts the key into a
-/// merge commit the host makes).
+/// Keys an agent sets without an ask, exact (`*`: 1 branch name): 0 names a program, a file or a merge option.
 const SAFE_KEYS: [&str; 9] = [
     "user.name",
     "user.email",
@@ -41,8 +36,7 @@ const READS: [&str; 8] = [
     "-l",
 ];
 
-/// `git config` options that take 0 value: any other option asks first (`--comment MSG` would
-/// make MSG the word read as the key, a safe one, and the next word the key set).
+/// Options that take 0 value; any other asks first: `--comment MSG` would make MSG the word read as the key.
 const PLAIN: [&str; 21] = [
     "--add",
     "--replace-all",
@@ -139,8 +133,7 @@ fn config_gate(args: &[String]) -> Result<Gate, String> {
 fn remote_gate(args: &[String]) -> Gate {
     let sub = args.iter().find(|arg| !arg.starts_with('-')).map(String::as_str);
 
-    // `show -n`: the config only; plain `show` asks the remote, and any name may lead to any
-    // repo (a URL, a path, an old `.git/remotes` file) with the owner's key
+    // `show -n` reads the config only; plain `show` asks the remote, and any name may lead to any repo
     let offline = args.iter().any(|arg| arg == "-n");
 
     match sub {

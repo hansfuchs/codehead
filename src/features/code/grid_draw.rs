@@ -1,5 +1,4 @@
-//! The editor's screen (alacritty's grid) into ratatui's buffer: each cell's char, colors and
-//! attributes. The 16 named colors stay indexed, so the editor wears the terminal's palette.
+//! Draws the editor's grid into ratatui's buffer; the 16 named colors stay indexed: the terminal's palette.
 
 use alacritty_terminal::Term;
 use alacritty_terminal::grid::Dimensions;
@@ -73,8 +72,7 @@ fn style(cell: &Cell, colors: &Colors) -> Style {
         (Flags::BOLD, Modifier::BOLD),
         (Flags::ITALIC, Modifier::ITALIC),
         (Flags::DIM, Modifier::DIM),
-        // shortcut: undercurl, double, dotted and dashed draw as a plain underline (ratatui has
-        // 1 kind); its color tells an LSP error from a link. Upgrade once ratatui gets the kinds.
+        // shortcut: every underline kind draws as a plain one, as ratatui has only 1, upgrade once it gets the kinds
         (Flags::ALL_UNDERLINES, Modifier::UNDERLINED),
         (Flags::INVERSE, Modifier::REVERSED),
         (Flags::STRIKEOUT, Modifier::CROSSED_OUT),
@@ -108,8 +106,7 @@ fn rgb_color(rgb: Rgb) -> Color {
     Color::Rgb(rgb.r, rgb.g, rgb.b)
 }
 
-/// A named color the program left as is: 0-15 as the terminal's, its dim ones as the plain
-/// ones (dim comes from the DIM flag), the default fg / bg as the terminal's own.
+/// A named color: 0-15 and the default fg / bg as the terminal's, dim ones as the plain ones (the DIM flag dims).
 fn named_color(named: NamedColor) -> Color {
     let index = named as usize;
 

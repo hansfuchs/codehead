@@ -1,5 +1,4 @@
-//! The module tree: every `.rs` file under `src` is a module of the crate (an orphan file is
-//! never compiled: 0 clippy, 0 test sees it); 0 `#[expect]` (CLAUDE.md: fix the code).
+//! The module tree: an orphan `.rs` file is never compiled, so 0 clippy and 0 test sees it; 0 `#[expect]`.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -75,8 +74,7 @@ fn children(source: &Source) -> Vec<PathBuf> {
     found
 }
 
-/// The file of `mod MODULE;` in a file of DIR whose children live in BASE: its `#[path]`
-/// (relative to DIR), else `BASE/MODULE.rs`, else `BASE/MODULE/mod.rs`.
+/// The file of `mod MODULE;` in DIR: its `#[path]` (relative to DIR), else `BASE/MODULE.rs` or `BASE/MODULE/mod.rs`.
 fn module_file(dir: &Path, base: &Path, module: &str, path: Option<String>) -> PathBuf {
     if let Some(file) = path {
         return dir.join(file);
@@ -107,8 +105,7 @@ pub(crate) fn expects(source: &Source) -> Vec<Finding> {
         .collect()
 }
 
-/// `#[path]` only attaches a test file (`#[cfg(test)] #[path = "x_tests.rs"] mod tests;`): a
-/// module is its file in its folder, `mod.rs` style.
+/// `#[path]` only attaches a test file: a module is its file in its folder, `mod.rs` style.
 pub(crate) fn paths(source: &Source) -> Vec<Finding> {
     source
         .lines()

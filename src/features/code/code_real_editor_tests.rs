@@ -1,5 +1,4 @@
-//! A real Helix or Neovim of codehead's for a test, and an agent beside it: its news over the same
-//! call a host makes.
+//! A real Helix or Neovim for a test, and an agent beside it: its news comes over the same call a host makes.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};

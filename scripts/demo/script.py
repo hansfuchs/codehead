@@ -1,9 +1,4 @@
-"""Recording scripts: 1 Markdown file per video in recordings/. Format: recordings/README.md.
-
-parse_all() reads every file; a turn or message with `name X` can be reused in any file with
-`use X`. Recording.script(): the fake harness turns, Recording.threads(): the seeded threads,
-Recording.drive(d): the keys.
-"""
+"""Recording scripts: 1 Markdown file per video in recordings/. Format: recordings/README.md."""
 
 from __future__ import annotations
 
@@ -151,8 +146,7 @@ def step(b: Block, subs: list[Block]) -> dict:
 
 @dataclass
 class Turn:
-    """An agent turn (`## EVA`), an owner message (`## owner`), or an agent message
-    (`## HAL → EVA`)."""
+    """An agent turn (`## EVA`), an owner message (`## owner`), or an agent message (`## HAL → EVA`)."""
     who: str
     to: list[str]
     opts: dict

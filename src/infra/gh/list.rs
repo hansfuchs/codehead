@@ -1,6 +1,4 @@
-//! The pull request list: the viewer's own PRs (every repo, every state), the PRs that involve
-//! the viewer, the PRs of the repos of the viewer's account and orgs (open ones first). GitHub's
-//! search reads them: 0 call per repo, a repo with 0 PRs never shows.
+//! The pull request list, read by GitHub's search: 0 call per repo, a repo with 0 PRs never shows.
 
 use std::collections::HashMap;
 
@@ -37,8 +35,7 @@ pub(crate) struct Listing {
     pub providers: Vec<Provider>,
     /// Orgs of the viewer the token has 0 access to (SAML SSO): 0 PRs of them in the list.
     pub blocked: Vec<String>,
-    /// The searches that failed (their PRs are missing): the errors. 0 in the cache: an old
-    /// failure is no news.
+    /// The errors of the searches that failed (their PRs are missing). Not in the cache: an old failure is no news.
     #[serde(skip)]
     pub failed: Vec<String>,
     /// Unix s: the read started (a refresh asks for the PRs updated since).
@@ -83,27 +80,23 @@ pub(super) fn parse_items(value: &Value) -> Vec<Item> {
         .collect()
 }
 
-/// ERROR is GitHub's gateway giving up on a slow search (HTTP 502, 503, 504): a 2nd try often
-/// gets through.
+/// ERROR is GitHub's gateway giving up on a slow search (HTTP 502, 503, 504): a 2nd try often gets through.
 pub(super) fn transient(error: &str) -> bool {
     ["HTTP 502", "HTTP 503", "HTTP 504"]
         .iter()
         .any(|code| error.contains(code))
 }
 
-/// PRs per later search page. Time grows with the page (gh-bench, `author:@me`): 25 PRs 3.2 s,
-/// 100 PRs 8.9 s; GitHub's gateway drops a page after ~10 s (HTTP 502).
+/// PRs per later search page: 100 PRs take ~9 s, GitHub's gateway drops a page after ~10 s (HTTP 502).
 const PAGE: u64 = 100;
 
-/// PRs of a search's 1st page (the list shows them in ~3 s, not ~9 s), and of each page after a
-/// dropped one.
+/// PRs of a search's 1st page (shown in ~3 s, not ~9 s), and of each page after a dropped one.
 const SMALL_PAGE: u64 = 25;
 
 /// A search's PRs as they arrive: the list shows them before the slower searches end.
 pub(crate) type Part<'part> = &'part (dyn Fn(Vec<Item>) + Sync);
 
-/// 1 page of TEXT after AFTER, FIRST PRs. A page the gateway drops (`transient`): 1 more try
-/// with `SMALL_PAGE` PRs, SHRUNK set (the search's next pages small too).
+/// 1 page of TEXT after AFTER. A dropped page: 1 more try with `SMALL_PAGE` PRs, SHRUNK set for the next pages.
 fn search_page(text: &str, after: &Value, first: u64, shrunk: &mut bool) -> Result<Value, String> {
     let query = format!(
         "query($q:String!,$after:String,$first:Int!){{search(query:$q,type:ISSUE,first:$first,after:$after){{pageInfo{{hasNextPage endCursor}} nodes{{... on PullRequest{{{FIELDS}}}}}}}}}"
@@ -119,9 +112,7 @@ fn search_page(text: &str, after: &Value, first: u64, shrunk: &mut bool) -> Resu
     }
 }
 
-/// The PRs GitHub's search finds for TEXT, max. PAGES pages; each page's PRs to `page_read` as it
-/// arrives. A later page that fails: the PRs of the pages before stay (the next full read tries
-/// again).
+/// The PRs GitHub finds for TEXT; each page goes to `PAGE_READ`. A later page fails: the PRs before it stay.
 fn search(text: &str, pages: usize, page_read: &dyn Fn(&[Item])) -> Result<Vec<Item>, String> {
     let mut out = Vec::new();
     let mut after = Value::Null;
@@ -180,8 +171,7 @@ pub(crate) fn absorb(items: &mut Vec<Item>, more: Vec<Item>, involved: bool) {
     }
 }
 
-/// The viewer's orgs that are not among ORGS. REST lists every org of the viewer, GraphQL (the
-/// search too) only the ones the token has access to: an org with SAML SSO needs its own grant.
+/// The viewer's orgs that are not among ORGS: an org with SAML SSO needs its own grant for the token.
 fn blocked_orgs(orgs: &[String]) -> Vec<String> {
     gh(&["api", "user/orgs", "--jq", ".[].login"], None)
         .unwrap_or_default()
@@ -200,9 +190,7 @@ pub(super) struct Search {
     pub involved: bool,
 }
 
-/// The searches of the list, in the order their PRs join it (a PR's 1st read stays): the viewer's
-/// own (max. PAGES x 100), the ones that involve the viewer, per space the open ones and the
-/// latest.
+/// The searches of the list, in the order their PRs join it: a PR's 1st read stays.
 pub(super) fn searches(login: &str, orgs: &[String], pages: usize) -> Vec<Search> {
     let one = |text: String, pages: usize, involved: bool| Search { text, pages, involved };
     let mut out = vec![
@@ -240,8 +228,7 @@ fn searched(one: &Search, part: Part) -> Result<Vec<Item>, String> {
     search(&one.text, one.pages, &page_read)
 }
 
-/// The reads of SEARCHES into 1 list. Err: every search failed (its 1st error). A failed
-/// search costs only its PRs: its error joins the failed ones.
+/// Reads SEARCHES into 1 list. Err: every search failed; 1 failed search costs only its PRs.
 pub(super) fn gather(
     searches: &[Search],
     reads: Vec<Result<Vec<Item>, String>>,
@@ -263,10 +250,7 @@ pub(super) fn gather(
     Ok((items, failed))
 }
 
-/// The list of GitHub: the viewer's PRs (max. PAGES x 100), the PRs that involve the viewer, the
-/// PRs of the account's and each org's repos. The searches run side by side: the read takes as
-/// long as its slowest search, not as all of them; each search's PRs go to PART as it ends. An
-/// org GitHub refuses (SSO): skipped.
+/// The list of GitHub. The searches run side by side, each one's PRs go to PART as it ends.
 pub(super) fn listing(pages: usize, part: Part) -> Result<Listing, String> {
     let viewer = graphql("query{viewer{login organizations(first:100){nodes{login}}}}", &[])?;
     let login = viewer["viewer"]["login"].as_str().ok_or("gh: 0 login")?.to_string();

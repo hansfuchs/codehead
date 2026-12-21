@@ -1,17 +1,4 @@
-//! Codex: `codex app-server`, the CLI's own JSON-RPC protocol on stdio, 1 JSON message per line.
-//! codex-acp (last release 0.16.0) bundles an old codex core: the API refuses every current model
-//! with it ("requires a newer version of Codex", "not supported when using Codex with a `ChatGPT`
-//! account"). The app server is the installed CLI itself: its models, its login.
-//!
-//! Sequence: `initialize` → `initialized` → `thread/start` (or `thread/resume`, `thread/fork`) → 1
-//! `turn/start` at a time. A turn streams `item/*` notifications (messages, reasoning, commands,
-//! file changes, MCP calls) and ends with `turn/completed`. The app server asks
-//! `item/commandExecution/requestApproval`, `item/fileChange/requestApproval`,
-//! `mcpServer/elicitation/request` and `item/tool/requestUserInput`: codehead answers once the
-//! owner (or the agent's mode) picks. `turn/interrupt` stops the running turn.
-//! `account/rateLimits/read` (after `initialized`) and `account/rateLimits/updated` give the
-//! plan's windows (`limits.json`); the app server reports 0 $: `[prices]` of the config prices a
-//! turn.
+//! Codex over `codex app-server`, JSON-RPC on stdio: codex-acp bundles an old core the API refuses.
 
 use std::collections::{HashMap, VecDeque};
 use std::process::ChildStdin;
@@ -47,8 +34,7 @@ pub(crate) struct Setup {
     pub instructions: String,
     /// Config overrides of the thread: `mcp_servers` (codehead's own + the agent's).
     pub config: Value,
-    /// `read-only` (mode plan) or `danger-full-access`: the host decides per call (approval
-    /// policy `untrusted`: every non-trusted call asks).
+    /// `read-only` (mode plan) or `danger-full-access`: there the host decides per call (policy `untrusted`).
     pub sandbox: &'static str,
 }
 
@@ -95,8 +81,7 @@ struct State {
 #[derive(Clone)]
 pub(crate) struct Conn(Arc<Mutex<State>>);
 
-/// The `mcp_servers` config of codehead's MCP server (EXE `mcp`, ENV) and the agent's servers
-/// (ACP entries of `servers::acp_config`) → codex config entries.
+/// Codex config entries of codehead's MCP server (EXE `mcp`, ENV) and the agent's servers (ACP entries).
 pub(crate) fn mcp_config(exe: &str, env: &[(String, String)], acp: &[Value]) -> Value {
     let mut all = serde_json::Map::new();
 
@@ -126,8 +111,7 @@ pub(crate) fn mcp_config(exe: &str, env: &[(String, String)], acp: &[Value]) -> 
     Value::Object(all)
 }
 
-/// A tool item of the app server → (codehead tool name, input). None: not a tool (messages,
-/// reasoning, the user's own message).
+/// A tool item of the app server → (codehead tool name, input). None: not a tool (messages, reasoning).
 fn tool_of(item: &Value) -> Option<(String, Value)> {
     let text = |key: &str| item[key].as_str().unwrap_or_default().to_string();
 
@@ -227,8 +211,7 @@ fn result_of(item: &Value) -> (bool, String) {
     (ok, text)
 }
 
-/// A token breakdown of `thread/tokenUsage/updated` → codehead's numbers: input without the
-/// cached part (`OpenAI` counts it in `inputTokens`).
+/// A token breakdown → codehead's numbers: input without the cached part, which `inputTokens` counts in.
 fn usage_of(breakdown: &Value) -> TurnUse {
     let count = |key: &str| breakdown[key].as_u64().unwrap_or(0);
 

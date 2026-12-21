@@ -9,8 +9,7 @@ use super::{Host, Kind, Value, json, moved_reply, store};
 use crate::engine::sequences::Arrive;
 
 impl Host {
-    /// A sequence line of AGENT's sequence in the log (the event is the agent's). Steps and waits name
-    /// their sequence after the mark (`▶ chore · step 1/3 implement · @ADA`).
+    /// The event is the agent's; steps and waits name their sequence after the mark.
     pub(crate) fn sequence_log(&self, agent: &str, op: &str, text: String) {
         let name = self
             .thread()
@@ -27,8 +26,7 @@ impl Host {
         self.log(Some(agent), Kind::Sequence { op: op.into(), text });
     }
 
-    /// AGENT reached a tool boundary (or its turn ended): a pending `now` switch of its sequence stops
-    /// its running turn and applies.
+    /// AGENT is at a tool boundary or its turn ended: a pending `now` switch stops its running turn and applies.
     pub(crate) fn sequence_boundary(&mut self, agent: &str) {
         let Ok(thread) = self.thread() else { return };
         let Some(switch) = thread.sequence_of(agent).and_then(|state| state.pending) else {
@@ -52,10 +50,7 @@ impl Host {
         self.deliver_later();
     }
 
-    /// The sequences of thread T whose current step went to 0 agent yet (a sequence set with the task):
-    /// each step goes with TEXT under it (the agent's 1st message). Agents in TO: (agent, step)
-    /// for the caller to send in place of TEXT; the others get theirs on their own. Marks the steps
-    /// sent.
+    /// The (agent, step) pairs for agents in TO, to send in place of TEXT; others get theirs here. Marks them sent.
     pub(crate) fn sequence_unsent(
         &mut self,
         thread: &store::Thread,
@@ -75,8 +70,7 @@ impl Host {
         let now = crate::engine::now_ms();
 
         match op {
-            // the owner sets / switches an agent's sequence: MODE `now` (at the agent's next tool
-            // boundary), `after` (once its current sequence ends); 0 sequence running: at once
+            // MODE `now`: at the agent's next tool boundary; `after`: once its sequence ends; 0 sequence runs: at once
             "flow_set" => command_sequence_set(request, text, self),
             "flow_cancel" => {
                 let agent = sequence_agent(request, self)?;
@@ -100,8 +94,7 @@ impl Host {
             }
             // an agent reports the current step of its sequence done (`sequence` tool, op step)
             "flow_step" => advance_agent_sequence(request, text, now, self),
-            // the owner answers the wait: CHOICE `approve` / an outcome (gate), `again` / `next`
-            // (loop max); NOTE: the owner's words to the agent
+            // CHOICE: `approve` or an outcome (gate), `again` or `next` (loop max); NOTE: the owner's words
             "flow_answer" => command_sequence_answer(request, text, now, self),
             "flow_skip" | "flow_jump" => command_sequence_skip(op, request, now, self),
             "flow_clear" => {
@@ -155,8 +148,7 @@ pub(super) fn sequence_ctx(
     Ok((thread, state, sequence, nodes))
 }
 
-/// A sequence that is gone (a removed built-in, a deleted file): the default, with a log line. STATE
-/// points to it, so the next save ends the fallback.
+/// For a sequence that is gone (a deleted file): the default. STATE points to it, the next save ends the fallback.
 fn fallback_sequence(
     agent: &str,
     state: &mut crate::engine::sequences::run::SequenceState,
@@ -189,8 +181,7 @@ pub(super) fn sequence_save(
     store::update(&host.id, move |thread| thread.set_sequence(&agent, Some(state))).map(|_| ())
 }
 
-/// The agent whose sequence an owner op means: `agent`, else the only agent with a sequence, else
-/// (0 sequence) the lead. 2+ sequences and 0 `agent`: an error that names them.
+/// `agent`, else the only agent with a sequence, else the lead. Err: 2+ sequences and 0 `agent`.
 pub(super) fn sequence_agent(request: &Value, host: &Host) -> Result<String, String> {
     if let Some(agent) = request["agent"].as_str().filter(|agent| !agent.is_empty()) {
         return Ok(agent.to_string());
@@ -216,9 +207,7 @@ pub(super) fn sequence_agent(request: &Value, host: &Host) -> Result<String, Str
     }
 }
 
-/// The current node of AGENT's sequence starts: the agent gets its text. CALLER: the agent whose
-/// `sequence` op step led here (its text goes back in the tool result, not as a message). NOTE: the
-/// owner's words on top. Returns the reply for the caller.
+/// CALLER gets its text in the tool result, not as a message. NOTE: the owner's words on top.
 pub(super) fn sequence_enter(
     agent: &str,
     caller: Option<&str>,

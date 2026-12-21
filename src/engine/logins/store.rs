@@ -1,6 +1,4 @@
-//! The tokens codehead minted (keychain service `codehead`, account `login/<harness>`), and the
-//! harnesses' own keyring items it reads. 0 keychain calls in tests. macOS: `infra::keychain`
-//! reads through `/usr/bin/security`: 0 password prompt after a new codehead build.
+//! The tokens codehead minted, in the keychain, and the harnesses' own keyring items it reads.
 
 use crate::infra::keychain;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -89,8 +87,7 @@ pub(crate) fn token(harness: &str) -> Option<String> {
     stored(harness).map(|stored| stored.token)
 }
 
-/// When HARNESS's token was minted, outside the keychain: codehead's start asks `fresh` with
-/// 0 keychain read.
+/// When HARNESS's token was minted, outside the keychain: `fresh` at codehead's start needs 0 keychain read.
 fn minted_file(harness: &str) -> std::path::PathBuf {
     crate::engine::data_dir().join(format!("login-minted-{harness}"))
 }
@@ -112,8 +109,7 @@ pub(crate) fn due(harness: &str) -> bool {
     minted_on_disk(harness).is_some_and(|minted| minted > 0 && now().saturating_sub(minted) >= TOKEN_FRESH.as_secs())
 }
 
-/// HARNESS has a token minted less than `TOKEN_FRESH` ago. 0 minted file (a token of an older
-/// codehead): the keychain says, once.
+/// Minted less than `TOKEN_FRESH` ago. 0 minted file (a token of an older codehead): asks the keychain once.
 pub(super) fn fresh(harness: &str) -> bool {
     if let Some(minted) = minted_on_disk(harness) {
         return minted > 0 && now().saturating_sub(minted) < TOKEN_FRESH.as_secs();
@@ -153,8 +149,7 @@ pub(crate) fn remove(harness: &str) -> Result<(), String> {
     keychain::delete(SERVICE, &format!("login/{harness}"))
 }
 
-/// A harness's own keyring item (SERVICE, ACCOUNT), a JSON map of secrets: (variable, value)
-/// pairs, the variable in upper case. Empty: 0 item, or not a map.
+/// The (variable, value) pairs of the item, a JSON map; the variable in upper case. Empty: 0 item, or not a map.
 pub(super) fn foreign(service: &str, account: &str) -> Vec<(String, String)> {
     if crate::infra::gh::test_offline() {
         return Vec::new();

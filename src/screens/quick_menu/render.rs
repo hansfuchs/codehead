@@ -3,8 +3,7 @@ use super::{Block, BorderType, Borders, Clear, Frame, Line, Menu, Paragraph, Rec
 const HINTS: &str = "↑↓: move · enter: run · esc: close";
 
 impl Menu {
-    /// The modal in AREA (the whole screen), as a command palette: centered on the screen's
-    /// width, its top on the row below the header row (row 0).
+    /// The modal in AREA (the whole screen): centered, its top on the row below the header row.
     pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect) {
         // wide screens: up to 100 columns (45% of the width), 76 at least
         let width = area.width.saturating_sub(4).min((area.width * 45 / 100).clamp(76, 100));

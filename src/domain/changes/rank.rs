@@ -1,8 +1,4 @@
-//! Review order and review levels of the changes view by a side job (setting `classify`, unset:
-//! the 1st installed harness, its cheapest model; `engine::side_jobs`): files in groups that
-//! do 1 thing, groups in reading order (schema / API → logic → glue → UI → docs → tests →
-//! generated), a title + why per group, a why and a level (critical · high · medium · low) per
-//! file. 1 call per set of changed paths (`<thread dir>/rank.json`), 0 tools, structured output.
+//! Review order and review levels of the changes view by a side job: 1 call per set of changed paths.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -68,9 +64,7 @@ impl Level {
     }
 }
 
-/// Files that run as the owner later, outside any sandbox: harness hooks and MCP servers,
-/// direnv, CI, git hooks, build scripts. Critical whatever a ranking says (an agent that writes
-/// one gets code run by the owner's next session, `cd`, CI or build).
+/// Files that run as the owner later, outside any sandbox: critical whatever a ranking says.
 const RUNS_LATER: [&str; 10] = [
     ".claude/",
     ".mcp.json",
@@ -176,8 +170,7 @@ fn store(id: &str, rank: &Rank) {
     }
 }
 
-/// The prompt for FILES: each file's path, category guess, size, and its diff cut to a share
-/// of BUDGET lines.
+/// The prompt for FILES: path, category guess, size, and the diff cut to a share of BUDGET lines.
 pub(crate) fn prompt(files: &[FileDiff]) -> String {
     let per = (BUDGET / files.len().max(1)).clamp(8, 60);
     let mut text = String::from(
@@ -254,8 +247,7 @@ fn line1(text: &str) -> String {
     text.lines().next().unwrap_or_default().trim().to_string()
 }
 
-/// The classifier of thread ID (setting `classify`, `side_jobs::runner_for`). None: `off` or 0
-/// runner (path rules).
+/// The classifier of thread ID (setting `classify`). None: `off` or 0 runner, so path rules decide.
 pub(crate) fn runner(id: &str) -> Option<Runner> {
     side_jobs::runner_for(Job::Classify, id).ok().flatten()
 }
@@ -344,8 +336,7 @@ pub(crate) fn run(id: &str, dir: &Path, files: &[FileDiff], by: &Runner) -> Resu
 const FIXES_RAISE: usize = 3;
 const FIX_WINDOW: &str = "--since=180.days";
 
-/// Per path of DIR: the commits of `FIX_WINDOW` whose subject starts with `fix` (git history:
-/// a file fixed often breaks often, whatever the model read in the diff).
+/// Per path of DIR: the `fix` commits of `FIX_WINDOW`: a file fixed often breaks often.
 pub(crate) fn fix_counts(dir: &Path) -> std::collections::HashMap<String, usize> {
     let log = crate::infra::git::stdout(
         dir,
@@ -368,8 +359,7 @@ pub(crate) fn fix_counts(dir: &Path) -> std::collections::HashMap<String, usize>
     counts
 }
 
-/// A file of GROUPS fixed `FIXES_RAISE` times or more (FIXES): its level 1 step up (low and
-/// medium only), its why names the fixes.
+/// A file fixed `FIXES_RAISE` times or more goes 1 level up (low and medium only), its why names the fixes.
 pub(crate) fn raise_by_fixes(groups: &mut [Group], fixes: &std::collections::HashMap<String, usize>) {
     for file in groups.iter_mut().flat_map(|group| group.files.iter_mut()) {
         let count = fixes.get(&file.path).copied().unwrap_or_default();

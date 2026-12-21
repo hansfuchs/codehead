@@ -86,8 +86,7 @@ pub(super) fn mouse_compose_menus(app: &mut App, at: Position, down: bool) -> bo
         return true;
     }
 
-    // repo picker: a click on a dir moves there (left: current dir, right: into it), a
-    // click outside of it closes it
+    // repo picker: a click on a dir moves there, a click outside of it closes it
     if let Some(picker) = app.repository.repo_pick.as_mut() {
         if down && !picker.click(at.x, at.y) && !app.preview.regions.repo_pick.contains(at) {
             app.repository.repo_pick = None;
@@ -230,8 +229,7 @@ pub(super) fn mouse_task_focus(app: &mut App, at: Position, down: bool) -> bool 
 }
 
 impl App {
-    /// The wheel over an open dropdown of the task (sequences + steps, issues, where, the repo
-    /// picker): its ↑ / ↓ key. True: a dropdown is open (its area takes the wheel).
+    /// The wheel over an open dropdown of the task acts as its ↑ / ↓ key. True: a dropdown is open.
     pub(super) fn menus_wheel(&mut self, event: MouseEvent) -> bool {
         if !matches!(event.kind, MouseEventKind::ScrollUp | MouseEventKind::ScrollDown) {
             return false;

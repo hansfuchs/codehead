@@ -1,7 +1,6 @@
 use super::{Changes, Path, commits, git, order, parse};
 
-/// The pull request of a PR-mode view: its commits (the panel's picker), the picked 1 (None:
-/// every commit, against the merge base), its GitHub threads (under their lines).
+/// The pull request of a PR-mode view; picked commit None: every commit, against the merge base.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct PrSrc {
     pub pr: crate::infra::gh::PrRef,
@@ -13,8 +12,7 @@ pub(crate) struct PrSrc {
     pub threads: Vec<crate::infra::gh::Thread>,
 }
 
-/// The lines of GitHub thread THREAD (head: the author row) in WIDTH columns: the 1st comment, then
-/// its replies, 6 text lines each at most.
+/// The lines of GitHub thread THREAD in WIDTH columns, max. 6 text lines per comment; true: the author row.
 pub(super) fn gh_lines(thread: &crate::infra::gh::Thread, width: usize) -> Vec<(bool, String)> {
     let mut out = Vec::new();
 
@@ -56,8 +54,7 @@ pub(super) fn gh_lines(thread: &crate::infra::gh::Thread, width: usize) -> Vec<(
     out
 }
 
-/// FINDING as rows of max. WIDTH columns: its head (true: `⚠ severity · title`), then its 1st 3
-/// body lines, indented 2.
+/// FINDING as rows of max. WIDTH columns: its head (true), then its 1st 3 body lines, indented 2.
 pub(super) fn finding_lines(finding: &super::review::Finding, width: usize) -> Vec<(bool, String)> {
     let head = format!("⚠ {} · {}", finding.severity, finding.title);
     let mut out: Vec<(bool, String)> = crate::ui::text_wrap::rows(&head, width)

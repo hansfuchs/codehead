@@ -1,7 +1,4 @@
-//! The walls between spaces (walls 1 and 7 of the spaces plan), host side. A sandbox of a thread
-//! of a space reads 0 folder of another space, 0 worktree of another space's thread, 0 record of
-//! a thread outside its space, 0 Claude scratchpad of a hidden folder. The spaces' files stay
-//! read only (`policy::codehead_files`: the config dir). A thread of 0 space: 0 wall.
+//! The walls between spaces: a thread's sandbox reads 0 folder, worktree or record of another space.
 
 use std::path::{Path, PathBuf};
 
@@ -13,8 +10,7 @@ use crate::infra::sandbox::{Policy, Rule};
 /// What a thread of a space hears when its agent's sandbox is off with 2+ spaces.
 pub(crate) const REFUSAL: &str = "sandbox off reaches other spaces: owner confirms with >sandbox";
 
-/// Data dir entries every sandbox reads: codehead's builds (its MCP server runs there), the git
-/// and gh shims, the model list, the usage limits.
+/// Data dir entries every sandbox reads: codehead's builds, the git and gh shims, the model list, the usage limits.
 const SHARED: [&str; 4] = ["bin", "shim", "models.json", "limits.json"];
 
 /// What the walls of 1 thread add to its policy.
@@ -22,8 +18,7 @@ const SHARED: [&str; 4] = ["bin", "shim", "models.json", "limits.json"];
 pub(crate) struct Walls {
     /// Other spaces' folders and their threads' checkouts, the data dir, the drafts.
     pub hide: Vec<PathBuf>,
-    /// Inside a hidden path, at its level: the own folders, what the space's threads keep in the
-    /// data dir, what every sandbox reads there.
+    /// Shown inside a hidden path, each at its level: the own folders, the space's data, what every sandbox reads.
     pub show: Vec<(PathBuf, Level)>,
     /// Claude's scratchpads by folder (`Policy::patterns`).
     pub patterns: Vec<(Rule, String)>,
@@ -35,8 +30,7 @@ pub(crate) struct Ground<'a> {
     /// Every thread record, sub-threads too.
     pub threads: &'a [Thread],
     pub data: PathBuf,
-    /// Claude Code's scratchpads (`/tmp/claude-<uid>`): 1 dir per folder it runs in, its name
-    /// `infra::claude::project_name` (the TMPDIR of the sandbox does not move it).
+    /// Claude Code's scratchpads (`/tmp/claude-<uid>`): 1 dir per folder; the sandbox's TMPDIR does not move it.
     pub scratch: PathBuf,
     /// The owner's unsent tasks (`domain::drafts`): 0 thread id in them.
     pub drafts: PathBuf,
@@ -106,8 +100,7 @@ pub(crate) fn of_thread(thread: Option<&Thread>, template: Template) -> Walls {
     of(thread, template, &ground)
 }
 
-/// The walls of THREAD on POLICY, built from INPUTS, and its space's git identity
-/// (`space_remotes::sandbox_config`: 0 token, 0 key path).
+/// The walls of THREAD on POLICY, and its space's git identity (0 token, 0 key path).
 pub(super) fn attach(thread: Option<&Thread>, inputs: &super::policy::Inputs, policy: &mut Policy) {
     policy
         .git_config
@@ -121,9 +114,7 @@ pub(super) fn attach(thread: Option<&Thread>, inputs: &super::policy::Inputs, po
     apply(&walls, &keep(inputs), policy);
 }
 
-/// The walls of a job of codehead's own in DIR (a check, a side job, a commit hook) of THREAD
-/// (`job_thread`): the thread's, the job's dir and the thread's checkouts read inside them (a
-/// side job writes only its answer file).
+/// The walls of a job of codehead's own in DIR: the thread's, with DIR and the thread's checkouts read inside them.
 pub(super) fn of_job(dir: &Path, thread: Option<&Thread>) -> Walls {
     let Some(thread) = thread else {
         return Walls::default();
@@ -145,8 +136,7 @@ pub(super) fn of_job(dir: &Path, thread: Option<&Thread>) -> Walls {
     walls
 }
 
-/// The thread of a job in DIR: the record with a checkout holding DIR, else 1 of DIR's space
-/// (a repo the owner opened). None: 0 space here.
+/// The thread with a checkout that holds DIR, else 1 of DIR's space (a repo the owner opened). None: 0 space here.
 pub(crate) fn job_thread(dir: &Path) -> Option<Thread> {
     let dir = real(dir);
     let records = crate::engine::store::records();
@@ -169,8 +159,7 @@ pub(crate) fn job_thread(dir: &Path) -> Option<Thread> {
     })
 }
 
-/// What INPUTS' thread writes as its own, inside a wall too: its checkouts, git dirs, harness
-/// state, repos, the worktrees dirs of its repos.
+/// What INPUTS' thread writes as its own, inside a wall too.
 pub(super) fn keep(inputs: &super::policy::Inputs) -> Vec<PathBuf> {
     let repos = super::policy::own_repos(inputs);
 
@@ -190,8 +179,7 @@ pub(super) fn keep(inputs: &super::policy::Inputs) -> Vec<PathBuf> {
         .collect()
 }
 
-/// WALLS on POLICY: a path inside a wall leaves it (bwrap binds a read or protect path again
-/// inside a hidden dir), unless KEEP or a shown path holds it at the wall's depth or deeper.
+/// A path inside a wall leaves POLICY, unless KEEP or a shown path holds it at the wall's depth or deeper.
 pub(super) fn apply(walls: &Walls, keep: &[PathBuf], policy: &mut Policy) {
     if walls.hide.is_empty() {
         return;
@@ -267,8 +255,7 @@ pub(crate) fn dropped_note(dropped: &[crate::domain::sandbox_access::Rule]) -> S
     )
 }
 
-/// THREAD with its grants into another space's folders dropped, at its host's start: its record
-/// changed, a note on its chat. 0 such grant: as is.
+/// THREAD with its grants into another space's folders dropped, its record changed and a note on its chat.
 pub(crate) fn drop_walled_grants(thread: Thread) -> Thread {
     let walls = of_thread(Some(&thread), Template::Read);
     let (access, dropped) = walled_grants(&thread.access, &walls);
@@ -289,8 +276,7 @@ pub(crate) fn drop_walled_grants(thread: Thread) -> Thread {
     updated
 }
 
-/// Wall 7: with SPACES (2+) an agent of THREAD that runs 0 sandbox (OFF: the thread's tier or
-/// the agent's file) starts only once the owner let it out for THREAD (`>sandbox`).
+/// With 2+ SPACES an agent without a sandbox starts only once the owner let it out for THREAD (`>sandbox`).
 pub(crate) fn refusal(
     agent: &crate::engine::roster::Agent,
     thread: &Thread,
@@ -305,8 +291,7 @@ pub(crate) fn refusal(
     Ok(())
 }
 
-/// PATH stays in reach: 0 wall of HIDDEN holds it, or 1 of KEPT holds it at the depth of its
-/// deepest wall or deeper.
+/// PATH stays in reach: 0 wall of HIDDEN holds it, or 1 of KEPT at the depth of its deepest wall or deeper.
 fn reaches(path: &Path, hidden: &[PathBuf], kept: &[PathBuf]) -> bool {
     let Some(wall) = hidden
         .iter()
@@ -321,8 +306,7 @@ fn reaches(path: &Path, hidden: &[PathBuf], kept: &[PathBuf]) -> bool {
         .any(|dir| path.starts_with(dir) && dir.components().count() >= wall)
 }
 
-/// What the sandbox shows inside HIDE: the own ROOTS nested in another space's (the longest
-/// folder wins), what every sandbox reads, the records and checkouts of the space's threads.
+/// What the sandbox shows inside HIDE: the own ROOTS nested in another space's (the longest folder wins).
 fn shown(
     thread: &Thread,
     template: Template,
@@ -425,8 +409,7 @@ fn roots(space: &Space) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The scratchpad dirs in SCRATCH of CLOSED folders, not of an OPEN one inside them (bwrap: 0
-/// regex; a dir Claude makes after the start stays in reach there).
+/// The scratchpad dirs of CLOSED folders (bwrap: 0 regex, a dir Claude makes after the start stays in reach).
 fn scratch_dirs(scratch: &Path, closed: &[PathBuf], open: &[PathBuf]) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(scratch) else {
         return Vec::new();
@@ -454,9 +437,7 @@ fn scratch_dirs(scratch: &Path, closed: &[PathBuf], open: &[PathBuf]) -> Vec<Pat
         .collect()
 }
 
-/// Seatbelt's regexes: the scratchpads of CLOSED folders hidden, of OPEN ones written, the
-/// longer name last (in a profile the last match wins). The threads dir of DATA lists its ids
-/// (`store::all`: the MCP server's thread search); each record dir stays hidden.
+/// Seatbelt's regexes, the longer name last: in a profile the last match wins.
 fn patterns(scratch: &Path, data: &Path, closed: &[PathBuf], open: &[PathBuf]) -> Vec<(Rule, String)> {
     let mut named: Vec<(Rule, String)> = names(closed)
         .into_iter()

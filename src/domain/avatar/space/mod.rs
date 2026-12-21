@@ -1,6 +1,4 @@
-//! Space bases: stars and bodies (`space_bodies.rs`), galaxies (`galaxy.rs`), craft and aliens
-//! (`space_craft.rs`). Read at 7x4: a clear silhouette first; thin parts (jets, booms, rings)
-//! ≥ 0.07 thick.
+//! Space bases (stars, bodies, galaxies, craft, aliens) with a clear silhouette at 7x4: thin parts ≥ 0.07 thick.
 
 mod bodies;
 mod craft;
@@ -96,8 +94,7 @@ impl Space {
         }
     }
 
-    /// Stars past the ends of a galaxy's arms (and its halo): sparse points in object space at
-    /// time TIME, drawn as single dots over the shape. Empty: 0 trail.
+    /// Stars past the ends of a galaxy's arms, in object space at time TIME. Empty: 0 trail.
     pub(crate) fn trail(self, time: f32) -> Vec<Vector> {
         match self {
             Space::MilkyWay => galaxy::milky_way_trail(time),

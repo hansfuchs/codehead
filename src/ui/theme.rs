@@ -1,7 +1,4 @@
-//! codehead's palette: the base16 / catppuccin slot model (surfaces, overlay, text ramp, 1
-//! accent, 7 hues) as a preset (ember, lavender, coral, amber, paper) + overrides, with roles over the
-//! hues, pills, panels, 0 cursor glyph. Every cell has a solid bg: `base` (`backdrop`, the last
-//! step of a frame), `section` for the parts next to the main one (a sidebar, a bar).
+//! codehead's palette: the base16 / catppuccin slot model as a preset + overrides; every cell has a solid bg.
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -26,14 +23,12 @@ pub(crate) fn outdent(area: Rect) -> Rect {
     }
 }
 
-/// The focused row R of a form: the hover's bg on the whole row, its label in accent; the 1
-/// cursor in it is the pill of its chosen value (a choice row) or the input's cursor.
+/// The focused row of a form: the hover's bg, its label in accent; the 1 cursor in it is its pill or input.
 pub(crate) fn focus_row(buf: &mut Buffer, area: Rect) {
     hover(buf, area);
 }
 
-/// The cursor row R of a list whose keys are in a pane next to it (a click opened its file
-/// there): solid pal().surface2, a step above the hover, accent cells kept.
+/// The cursor row of a list whose keys are in a pane next to it: a step above the hover, accent cells kept.
 pub(crate) fn cursor_row_idle(buf: &mut Buffer, area: Rect) {
     solid(buf, area, pal().surface2);
 }
@@ -49,14 +44,12 @@ fn solid(buf: &mut Buffer, area: Rect, color: Color) {
     }
 }
 
-/// The cursor row R of a list: on the accent (the text `on_accent`), as the menu rows. Accent
-/// text in it (filter marks): underlined, else it would vanish.
+/// The cursor row of a list: on the accent. Accent text in it (filter marks): underlined, else it would vanish.
 pub(crate) fn cursor_row(buf: &mut Buffer, area: Rect) {
     highlight(buf, area, pal().accent);
 }
 
-/// The 1 highlight of a row or a card R: a solid bg in COLOR (an agent's color, else the
-/// accent), its text `on_accent`. Text in COLOR: bold, else it would vanish.
+/// The 1 highlight of a row or a card: a solid bg in COLOR. Text in COLOR: bold, else it would vanish.
 pub(crate) fn highlight(buf: &mut Buffer, area: Rect, color: Color) {
     let clipped = area.intersection(buf.area);
 
@@ -94,9 +87,7 @@ pub(crate) fn bold() -> Style {
 pub(crate) fn accent_bold() -> Style {
     accent().add_modifier(Modifier::BOLD)
 }
-/// A tab of a tab row, the 1 look per state on every screen: the picked tab of the row that has
-/// the keys → the accent pill (the cursor: keys act here); picked, 0 keys → accent text,
-/// underlined, 0 bg (the tab in view); else muted.
+/// A tab, 1 look on every screen: picked with the keys → the accent pill; picked, 0 keys → underlined accent text.
 pub(crate) fn tab(picked: bool, focused: bool) -> Style {
     match (picked, focused) {
         (true, true) => pill().add_modifier(Modifier::BOLD),
@@ -115,8 +106,7 @@ pub(crate) fn pill_dim() -> Style {
 pub(crate) fn panel() -> Style {
     Style::default().bg(pal().surface0).fg(pal().text)
 }
-/// The bg of a part of the screen next to the main one (a sidebar, a bar): between `base` and
-/// `surface0`.
+/// The bg of a part next to the main one (a sidebar, a bar): between `base` and `surface0`.
 pub(crate) fn section() -> Color {
     tint(pal().surface0, pal().base, 0.5)
 }
@@ -143,8 +133,7 @@ pub(crate) fn fill_over(buf: &mut Buffer, area: Rect, color: Color) {
     }
 }
 
-/// The last step of a frame: `base` on every cell with 0 bg of its own, so the screen has the
-/// scheme's bg in every terminal.
+/// The last step of a frame: `base` on every cell with 0 bg of its own, so every terminal shows the scheme's bg.
 pub(crate) fn backdrop(buf: &mut Buffer) {
     fill(buf, buf.area, pal().base);
 }
@@ -157,8 +146,7 @@ fn fill_cell(buf: &mut Buffer, x: u16, y: u16, color: Color) {
     }
 }
 
-/// A picked row (of a multi-pick) in R: the accent's tint as bg, `▌` in the accent at BAR (a
-/// column of R, else 0 bar). Cells with a bg of their own keep it when `KEEP_BG`.
+/// A picked row (of a multi-pick): the accent's tint, `▌` at column BAR. `KEEP_BG`: cells keep a bg of their own.
 pub(crate) fn picked(buf: &mut Buffer, area: Rect, bar: Option<u16>, keep_bg: bool) {
     let clipped = area.intersection(buf.area);
     let bg = tint(pal().accent, pal().surface0, 0.28);
@@ -176,8 +164,7 @@ pub(crate) fn picked(buf: &mut Buffer, area: Rect, bar: Option<u16>, keep_bg: bo
     }
 }
 
-/// The backdrop of a modal: every cell of R faded halfway into `base`, so the modal drawn next
-/// stands out. Default colors (Reset) fade from `text` / stay the terminal's bg.
+/// The backdrop of a modal: every cell faded halfway into `base`. Reset colors fade from `text` / keep the bg.
 pub(crate) fn dim(buf: &mut Buffer, area: Rect) {
     let clipped = area.intersection(buf.area);
     let palette = pal();
@@ -235,8 +222,7 @@ pub(crate) fn way_out(hint_line: &str) -> &str {
     hint_line.split(" · ").next().unwrap_or_default()
 }
 
-/// A key hint line (`key: label · key label · …`) as spans: each key in text, its label and the
-/// ` · ` between in muted. A key: the text before `: `, else the 1st word.
+/// A key hint line (`key: label · key label · …`) as spans. A key: the text before `: `, else the 1st word.
 pub(crate) fn hints(hint_line: &str) -> Vec<ratatui::text::Span<'static>> {
     use ratatui::text::Span;
     let mut out = Vec::new();
@@ -262,9 +248,7 @@ pub(crate) fn hints(hint_line: &str) -> Vec<ratatui::text::Span<'static>> {
     out
 }
 
-/// A mode the keys are in, as a badge at the left of the key hint row: its label in capitals
-/// (` SHELL `), then 1 blank. A neutral mode: surface1 bg, text; a risky one (shell): the
-/// caution bg, `on_accent` text.
+/// A mode the keys are in, as a badge left of the key hint row. RISKY (shell): the caution bg.
 pub(crate) fn mode_badge(label: &str, risky: bool) -> Vec<ratatui::text::Span<'static>> {
     use ratatui::text::Span;
 
@@ -298,8 +282,7 @@ pub(crate) fn badge(on_pill: bool) -> Style {
     }
 }
 
-/// Ask the terminal (raw mode, before any other read) for palette colors 0-15. A DA1 query
-/// ends the replies; 0 reply in 200ms: xterm's colors.
+/// Ask the terminal for palette colors 0-15, before any other read. 0 reply in 200ms: xterm's colors.
 pub(crate) fn query_palette() {
     if PALETTE.get().is_some() {
         return;
@@ -325,8 +308,7 @@ fn da1_seen(bytes: &[u8]) -> bool {
         .any(|(i, window)| window == b"\x1b[?" && bytes[i..].contains(&b'c'))
 }
 
-/// `ESC ] 4 ; N ; rgb:RRRR/GGGG/BBBB` replies → (N, rgb), 1-4 hex digits per channel; the
-/// default fg (`ESC ] 10`) → 16, the default bg (`ESC ] 11`) → 17.
+/// `ESC ] 4 ; N ; rgb:RRRR/GGGG/BBBB` replies → (N, rgb); the default fg (`ESC ] 10`) → 16, bg (`ESC ] 11`) → 17.
 fn parse_osc4(text: &str) -> Vec<(usize, (u8, u8, u8))> {
     let re =
         regex::Regex::new(r"\x1b\](?:4;(\d+)|(1[01]));rgb:([0-9a-fA-F]{1,4})/([0-9a-fA-F]{1,4})/([0-9a-fA-F]{1,4})")
@@ -404,10 +386,7 @@ fn read_palette(tty: &mut std::fs::File, colors: &mut [(u8, u8, u8); 16]) {
     let end = std::time::Instant::now() + std::time::Duration::from_millis(200);
     let fd = tty.as_raw_fd();
 
-    // non-blocking reads in 1 ms steps: poll on /dev/tty answers at once on macOS
-    // (POLLNVAL), a blocking read then waits for the next key when 0 reply comes
-    // SAFETY: FD is open (TTY lives); F_GETFL / F_SETFL take an int. Its own open file
-    // description: stdin keeps its flags.
+    // SAFETY: FD is open (TTY lives). Non-blocking: on macOS poll on /dev/tty answers at once, a read would then wait
     unsafe { libc::fcntl(fd, libc::F_SETFL, libc::fcntl(fd, libc::F_GETFL) | libc::O_NONBLOCK) };
 
     // until DA1's `c` reply (`ESC [ ? … c`) or the deadline
@@ -449,8 +428,7 @@ fn palette_query() -> String {
     query
 }
 
-/// Tests: the areas on the accent bg in BUFFER (cells of 1 row in a run, runs of rows next to
-/// each other that overlap in x: 1 area). The 1-cursor rule: max. 1 per screen.
+/// Tests: the areas on the accent bg in BUFFER, touching runs as 1 area. The 1-cursor rule: max. 1 per screen.
 #[cfg(test)]
 pub(crate) fn cursor_areas(buffer: &Buffer) -> Vec<Rect> {
     let area = buffer.area;

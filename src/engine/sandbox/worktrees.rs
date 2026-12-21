@@ -1,10 +1,4 @@
-//! The linked worktrees of the thread's repos (`policy`): write access to a repo covers them.
-//! The agent runs `git worktree add` and writes every worktree checkout of that repo. What
-//! names a program or another git dir in each worktree's own git dir stays read only.
-//!
-//! A worktree the agent makes after the sandbox started gets 0 guard (0 path to bind yet): its
-//! git dir is the agent's, like a repo it makes in a checkout or in temp. Host-side git runs
-//! there only once the checkout joins a thread, with the guards of `infra::git`.
+//! The linked worktrees of the thread's repos: write access to a repo covers them, less what names a program there.
 
 use std::path::{Path, PathBuf};
 
@@ -15,9 +9,7 @@ pub(crate) struct Linked {
     pub checkout: PathBuf,
 }
 
-/// What stays read only in a linked worktree's own git dir: its config (with
-/// `extensions.worktreeConfig` it names programs), its hooks dir and pinned branch
-/// (`infra::branch_pin`), and what names the shared git dir and the checkout.
+/// What stays read only in a linked worktree's git dir: it names programs, the branch, the git dir or the checkout.
 pub(super) const GUARDED: [&str; 5] = [
     "config.worktree",
     "codehead-hooks",
@@ -26,8 +18,7 @@ pub(super) const GUARDED: [&str; 5] = [
     "gitdir",
 ];
 
-/// Dirs of $HOME a tool keeps its own worktrees in (local CI's slots in
-/// `~/.cache/doinstruct-local-ci`): 0 person opens a harness, an editor or a shell there.
+/// Dirs of $HOME a tool keeps its own worktrees in: 0 person opens a harness, an editor or a shell there.
 const SCRATCH: [&str; 1] = [".cache"];
 
 /// CHECKOUT is a tool's own worktree: under HOME's `SCRATCH` dirs or in TEMP.
@@ -42,9 +33,7 @@ pub(super) fn scratch(checkout: &Path, home: &Path, temp: &[PathBuf]) -> bool {
         .any(|dir| checkout.starts_with(dir))
 }
 
-/// The linked worktrees of the shared git dir COMMON, by the file system only: each
-/// `worktrees/<name>/gitdir` names its checkout's `.git` file. A stale one (`stale`) is left
-/// out.
+/// The linked worktrees of the shared git dir COMMON, by the file system only. A stale one is left out.
 pub(super) fn linked(common: &Path) -> Vec<Linked> {
     let Ok(entries) = std::fs::read_dir(common.join("worktrees")) else {
         return Vec::new();
@@ -63,15 +52,12 @@ pub(super) fn linked(common: &Path) -> Vec<Linked> {
         .collect()
 }
 
-/// The worktree git dir DIR is one `git worktree prune` deletes: its checkout's `.git`
-/// file (POINTER) is gone and 0 `locked` file keeps it. A guard there would fail the prune
-/// (local CI's slot setup), and it guards 0 checkout: host-side git never runs there.
+/// `git worktree prune` deletes DIR (POINTER is gone, 0 `locked` file): a guard there would fail the prune.
 fn stale(dir: &Path, pointer: &Path) -> bool {
     !pointer.exists() && !dir.join("locked").exists()
 }
 
-/// The worktrees of LINKED outside OWN (the thread's git dirs): the other threads' and the
-/// owner's.
+/// The worktrees of LINKED outside OWN (the thread's git dirs): the other threads' and the owner's.
 pub(super) fn peers(linked: &[Linked], own: &[PathBuf]) -> Vec<Linked> {
     let own: Vec<PathBuf> = own.iter().map(|dir| real(dir)).collect();
 
@@ -88,10 +74,7 @@ pub(super) struct Reach {
     pub protect: Vec<PathBuf>,
 }
 
-/// The reach into PEERS: their checkouts written, each guarded as the thread's own
-/// (`CHECKOUT_GUARDS`) with `GUARDED` in its git dir; ROOTS written, for the checkout of a new
-/// worktree (another repo's worktrees there, same repo name: read only). OWN: the thread's
-/// checkouts.
+/// The reach into PEERS: their checkouts and ROOTS written, another repo's worktrees in ROOTS read only.
 pub(super) fn reach(
     peers: &[Linked],
     roots: Vec<PathBuf>,
@@ -114,9 +97,7 @@ pub(super) fn reach(
     }
 }
 
-/// The linked worktrees of the shared git dirs in `GIT_DIRS`, ready for their guards: a rule
-/// needs its path (an empty `config.worktree` in each), a new worktree's checkout a written
-/// dir (codehead's worktrees dir of each repo of CHECKOUTS).
+/// The linked worktrees of `GIT_DIRS`, ready for their guards: a rule needs its path, so missing ones are made.
 pub(super) fn ready(git_dirs: &[PathBuf], checkouts: &[PathBuf]) -> Vec<Linked> {
     let found: Vec<Linked> = git_dirs
         .iter()
@@ -137,8 +118,7 @@ pub(super) fn ready(git_dirs: &[PathBuf], checkouts: &[PathBuf]) -> Vec<Linked> 
     found
 }
 
-/// The dirs in ROOT (codehead's worktrees dir of a repo name) outside KNOWN: the worktrees of
-/// another repo with the same name. Read only inside the written ROOT.
+/// The dirs in ROOT outside KNOWN: worktrees of another repo with the same name, read only inside the written ROOT.
 pub(super) fn foreign(root: &Path, known: &[PathBuf]) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(root) else {
         return Vec::new();

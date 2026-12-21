@@ -1,34 +1,4 @@
-//! `codehead host <thread>`: the detached process that owns a thread. It keeps 1 harness session
-//! per working agent, writes every event to the thread's log, and takes commands on a Unix socket
-//! (`<data>/run/<thread>.sock`, 1 JSON object per line, 1 reply line each). Each request carries
-//! a `token` (`engine::auth`): the owner's key, or an agent's token (only the agent ops).
-//!
-//! Commands (`op`):
-//! - `prompt` {text, to?}: an owner message. TO, else the @names in TEXT, else the lead.
-//! - `send` {from, to, text}: an agent's message (the `send` tool).
-//! - `answer` {id, allow, answers?, option?, label}: the owner's pick for an open ask
-//!   (OPTION: an ACP agent's option id).
-//! - `interrupt`: stop the running turns.
-//! - `join` {agent, text?}, `leave` {agent}: thread members.
-//! - `status` {agent, state, note}: the `set_status` tool.
-//! - `file_done` {agent, file}: the tool of that name.
-//! - `reload` {agent, fresh?}: end the agent's idle session (its profile changed).
-//! - `resume_off` {agent}: the agent stopped on its usage limit stays stopped.
-//! - `compact` `{agents?, min_share?}`: compact the idle agents' contexts (`min_share`: only
-//!   those at that context share (%) or more).
-//! - `move` {repo, branch}: move the thread to a new worktree of REPO on BRANCH (the edit
-//!   form); refused while an agent is mid-turn.
-//! - `ping`: live / busy agents, open asks.
-//! - `subscribe`: the connection stays open; the host writes 1 JSON line per push: `live`
-//!   {agent, text} (the live text so far, once), `delta` {agent, text} (a token chunk), `wake`
-//!   (new log lines).
-//! - `stop`: end every session, exit.
-//! - `git` {args}: a read of git in the thread's work dir (`remote::host_git`): a remote
-//!   thread's changes view reads the box's worktree with it.
-//!
-//! Sessions start on the first message to their agent and resume the agent's last harness
-//! session. 15 min. without a turn, an open ask or a command: the host exits (sessions resume
-//! on the next message).
+//! `codehead host <thread>`: the detached process that owns a thread, its harness sessions, its log and its socket.
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
@@ -44,10 +14,7 @@ use super::roster;
 use crate::engine::harness::{self, Out, Session};
 use crate::engine::store::{self, Event, Kind};
 
-/// The host's idle end. The harness's prompt cache outlives it: a resumed session sends the same
-/// prefix (the system prompt holds 0 per-turn text), and Claude Code's cache lives 1 h. Logs of
-/// 102 turns: a turn after a 15-60 min gap wrote a median 22k cache tokens (< 4 min: 14k), after
-/// 60+ min 139k. A warm session would save 0 tokens here.
+/// The host's idle end. Claude Code's prompt cache lives 1 h, so a warm session would save 0 tokens here.
 const IDLE: Duration = Duration::from_mins(15);
 /// Error of a turn the owner interrupted (the stream shows it as a note, not an error).
 pub(crate) use resume::RESUME_NOTE;
@@ -76,8 +43,7 @@ enum Input {
     Claimed(edit_claims::Claimed),
 }
 
-/// A call of a sandboxed agent that waits for the owner (`remote_calls`): who, what, why, where
-/// the answer goes.
+/// A call of a sandboxed agent that waits for the owner (`remote_calls`).
 pub(crate) struct Gate {
     agent: String,
     command: String,
@@ -90,17 +56,13 @@ struct Live {
     busy: bool,
     /// The owner interrupted the running turn: its end is no error.
     interrupted: bool,
-    /// The agent's MCP servers at the session's start (`servers::stamp`): another stamp at the
-    /// next message → a new process (resumed) with the new set.
+    /// The MCP servers at the session's start (`servers::stamp`): another stamp → a new process at the next message.
     mcp: String,
-    /// The thread's sandbox access at the session's start (`access_stamp`): the owner changed
-    /// it → a new process (resumed) in the new sandbox at the next message.
+    /// The sandbox access at the session's start (`access_stamp`): a change → a new process at the next message.
     access: String,
-    /// The usage key of the login it runs (`claude@work`): its limits and $ go there; another
-    /// in the roster → a new process at the next message.
+    /// The usage key of the login it runs: limits and $ go there; another in the roster → a new process next message.
     login: String,
-    /// When its account was signed in (`accounts::stamp`): a new token → a new process at the
-    /// next message.
+    /// When its account was signed in (`accounts::stamp`): a new token → a new process at the next message.
     signed: u64,
     /// When the host saw the harness process gone (`reap_exited`): its stdout can stay open.
     exited: Option<Instant>,
@@ -110,11 +72,9 @@ struct Live {
 
 struct Host {
     id: String,
-    /// The codehead binary of the host's build (`engine::build`): its agents' MCP servers,
-    /// shims and proxy bridge run it.
+    /// The codehead binary of the host's build: its agents' MCP servers, shims and proxy bridge run it.
     exe: PathBuf,
-    /// The build the host runs, the last look for a newer one (`poll_host`: idle on an older
-    /// build, the host ends; the next message starts it on the newest).
+    /// The build the host runs: idle on an older one, the host ends; the next message starts it on the newest.
     build: Option<String>,
     build_checked: Instant,
     sessions: HashMap<String, Live>,
@@ -132,12 +92,10 @@ struct Host {
     live: HashMap<String, String>,
     /// Per agent in a turn: its tokens so far (`ping` gives them to the cost box).
     turn_use: HashMap<String, crate::engine::harness::TurnUse>,
-    /// The worktree setup (or the pull of main) runs: messages wait in QUEUE (agent, text)
-    /// until it ends.
+    /// The worktree setup (or the pull of main) runs: messages wait in QUEUE until it ends.
     setup_running: bool,
     queue: Vec<(String, String)>,
-    /// Messages of the last command (agent, text): delivered after its reply. A harness start
-    /// and the edits snapshot take a second in a big repo; the sender never waits for them.
+    /// Messages (agent, text) delivered after the reply: a harness start can take a second, the sender never waits.
     later: Vec<(String, String)>,
     /// Subagents of the agents (their start, steps, end into the log).
     subagents: crate::engine::subagents::Tracker,
@@ -146,15 +104,13 @@ struct Host {
     resume: HashMap<String, resume::Comeback>,
     /// The model each agent's session logged last: a switch (ACP) logs the session again.
     models: HashMap<String, String>,
-    /// Messages to this thread's agents while a sub-thread of it runs (same checkout): they go
-    /// at its `sub_done`.
+    /// Messages held while a sub-thread runs in the same checkout: they go at its `sub_done`.
     held: Vec<(String, String)>,
     /// This thread as a sub-thread: its end.
     kid: Kid,
     /// The last look at this thread's running sub-threads (`kids_check`).
     kids_at: Instant,
-    /// Per agent: the thread facts it got last (`harness::thread_facts`): new ones go with its
-    /// next message.
+    /// Per agent: the thread facts it got last (`harness::thread_facts`); new ones go with its next message.
     told: HashMap<String, String>,
     /// What the running turns may change for later (`sessions::note_watch`).
     watch: std::cell::RefCell<Watch>,
@@ -184,8 +140,7 @@ struct Watch {
 /// A sub-thread whose host is down this long after its start: lost.
 const KID_LOST: u64 = 20_000;
 
-/// A sub-thread's run: turns ended, the error that failed it, idle since (its end: idle a while
-/// after 1+ turns).
+/// A sub-thread's run: it ends once idle for a while after 1+ turns.
 #[derive(Default)]
 struct Kid {
     turns: usize,
@@ -193,8 +148,7 @@ struct Kid {
     idle_at: Option<Instant>,
 }
 
-/// A sub-thread idle this long after its last turn: done (an agent's `send` starts the next
-/// turn within it).
+/// A sub-thread idle this long after its last turn is done; an agent's `send` starts the next turn within it.
 const KID_DONE: Duration = Duration::from_secs(3);
 
 /// A sub-thread's result to its thread: at most this many chars.
@@ -284,16 +238,13 @@ fn serve(conn: UnixStream, tx: &Sender<Input>, id: &str) {
                 serve_subscription(tx, &mut writer);
                 return;
             }
-            // a sandboxed agent's git push, gh pr …: here, outside the host loop (a push takes
-            // seconds)
+            // outside the host loop: a sandboxed agent's git push takes seconds
             Ok(request) if request["op"] == "remote" => {
                 crate::engine::remote_calls::run(id, &request, &|call, why| owner_says_yes(tx, call, why))
             }
-            // a message to an MCP server with codehead's OAuth sign-in: here, off the host loop (a
-            // tool call takes seconds to minutes)
+            // off the host loop: a tool call to an MCP server takes seconds to minutes
             Ok(request) if request["op"] == "mcp" => crate::engine::mcp_bridge::forward(&request),
-            // a read of git in the thread's worktree (a remote thread's changes view): here, off
-            // the host loop
+            // a remote thread's changes view reads git in the worktree: here, off the host loop
             Ok(request) if request["op"] == "git" => match store::load(id) {
                 Some(thread) => crate::engine::remote::host_git(&thread.work_dir(), &request),
                 None => json!({"ok": false, "error": format!("thread {id} gone")}),
@@ -311,8 +262,7 @@ fn serve(conn: UnixStream, tx: &Sender<Input>, id: &str) {
     }
 }
 
-/// CALL of a sandboxed agent as an ask in the thread (WHY on it): the owner's answer. 0 answer
-/// (the ask went with the turn, the host stopped): no.
+/// CALL of a sandboxed agent as an ask (WHY on it). 0 answer (the ask went with the turn, the host stopped): no.
 fn owner_says_yes(tx: &Sender<Input>, call: &crate::engine::remote_calls::Call, why: &str) -> bool {
     let (answer, answered) = mpsc::channel();
     let gate = Gate {
@@ -359,8 +309,7 @@ fn serve_subscription(tx: &Sender<Input>, writer: &mut UnixStream) {
     }
 }
 
-/// Bind the socket of thread ID. Err: another host serves it (or the bind failed).
-/// The lock file (held for the host's life) closes the race of 2 hosts started at once.
+/// Err: another host serves it, or the bind failed. The lock file closes the race of 2 hosts started at once.
 fn bind(id: &str) -> Result<(UnixListener, std::fs::File), String> {
     let path = socket(id);
 

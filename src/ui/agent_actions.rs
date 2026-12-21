@@ -5,8 +5,7 @@ use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use std::path::Path;
 
-/// Archive AGENT. It leaves its threads; a thread left with 0 agents keeps its history (the owner
-/// joins 1 later).
+/// Archive AGENT: it leaves its threads; a thread left with 0 agents keeps its history.
 pub(crate) fn delete(agent: &Agent, uses: &[Use], _logs: &Path) -> Vec<Line<'static>> {
     let mut out = vec![Line::from(vec![
         Span::styled(agent.name.clone(), Style::default().fg(color(agent.color.as_deref()))),

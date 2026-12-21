@@ -1,6 +1,4 @@
-//! The trackers sub-tab: the repo's `.codehead/tracker.toml` (kind, team, status back, state
-//! names) and the Linear API key. The key goes into the keychain: masked here, never on a
-//! command line, never read back onto the screen.
+//! The trackers sub-tab: the repo's `.codehead/tracker.toml` and the Linear API key (keychain only, masked here).
 
 use std::path::{Path, PathBuf};
 

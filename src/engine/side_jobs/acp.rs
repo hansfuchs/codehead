@@ -1,6 +1,4 @@
-//! A side job as 1 ACP session: `initialize`, `session/new` in the job's dir (0 MCP servers), the
-//! model, 1 `session/prompt`; the agent's message chunks are the answer. Permission requests:
-//! reads allowed for a job with tools, everything else rejected. The process goes in every case.
+//! A side job as 1 ACP session: 1 prompt, the message chunks are the answer; a job with tools may only read.
 
 use std::io::Write;
 use std::sync::mpsc;
@@ -104,8 +102,7 @@ impl Session {
         }
     }
 
-    /// MODEL for session SID: config option `model` where the session lists it, else
-    /// `session/set_model`.
+    /// Sets MODEL by the config option `model` where the session lists it, else by `session/set_model`.
     fn model(&mut self, sid: &str, session: &Value, model: &str) -> Result<(), String> {
         let options = session["configOptions"]
             .as_array()
@@ -210,8 +207,7 @@ impl Session {
     }
 }
 
-/// The outcome of a permission request with PARAMS: ALLOW → the 1st allow option, else the 1st
-/// reject option, else cancelled.
+/// The answer to a permission request: ALLOW → the 1st allow option, else the 1st reject option, else cancelled.
 pub(super) fn permission(params: &Value, allow: bool) -> Value {
     let options = params["options"].as_array().cloned().unwrap_or_default();
     let prefix = if allow { "allow" } else { "reject" };

@@ -1,12 +1,4 @@
-//! Agent Client Protocol client: codehead drives any ACP agent (`OpenCode`, Goose, Cursor, Pi, …)
-//! over JSON-RPC 2.0 on the agent's stdio, 1 JSON message per line.
-//!
-//! Sequence: `initialize` → `session/new` (or `session/load` to resume, `session/fork` to branch:
-//! where the agent offers it, else a new session with the thread's log on top) → optional
-//! `session/set_model` → 1 `session/prompt` at a time. While a prompt runs, the agent streams
-//! `session/update` notifications (message chunks, tool calls) and asks
-//! `session/request_permission`; codehead answers that request once the owner (or the agent's
-//! mode) picks an option. `session/cancel` stops the running prompt.
+//! Agent Client Protocol client: drives any ACP agent over JSON-RPC 2.0 on its stdio, 1 message per line.
 
 use std::collections::{HashMap, VecDeque};
 use std::process::ChildStdin;
@@ -39,8 +31,7 @@ pub(crate) struct Setup {
     /// The branched thread's log: on top of the preamble when the agent cannot fork.
     pub context: String,
     pub model: Option<String>,
-    /// codehead's mode of the agent (`autopilot`, `edits`, `supervised`, `plan`): the agent's own
-    /// mode where it lists a match (`agent_mode`).
+    /// codehead's mode of the agent, as the agent's own mode where it lists a match (`agent_mode`).
     pub mode: String,
     /// The codehead MCP server (command, args, env).
     pub mcp: (String, Vec<String>, Vec<(String, String)>),
@@ -49,14 +40,12 @@ pub(crate) struct Setup {
     /// The harness name (status rows) and the agent's codehead MCP servers.
     pub harness: String,
     pub servers: Vec<super::servers::Server>,
-    /// The MCP servers go in the harness's own config file (`OpenCode` on an endpoint's model:
-    /// `codemode: false`, which ACP cannot say): 0 servers in `session/new`.
+    /// The MCP servers go in the harness's own config file, which says what ACP cannot: 0 servers in `session/new`.
     pub mcp_in_config: bool,
 }
 
 struct State {
-    /// Lines for the agent's stdin: a writer thread writes them (a full pipe never blocks the
-    /// reader, which needs this state).
+    /// A writer thread writes these lines: a full pipe never blocks the reader, which needs this state.
     stdin: Sender<String>,
     next: u64,
     pending: HashMap<u64, Pending>,
@@ -88,8 +77,7 @@ struct State {
 }
 
 impl State {
-    /// COMMANDS (ACP `availableCommands`: `[{name, description}]`) as the agent's command list;
-    /// 0 array: the list stays.
+    /// Sets the agent's command list from ACP `availableCommands`. 0 array: the list stays.
     pub(super) fn set_commands(&mut self, commands: &Value) {
         let Some(list) = commands.as_array() else { return };
 
@@ -101,15 +89,13 @@ impl State {
     }
 }
 
-/// The session's context and $ as `usage_update` reports them; the model and its price for an
-/// agent that reports 0 $.
+/// The session's context and $ as `usage_update` reports them; model and price for an agent that reports 0 $.
 #[derive(Default)]
 struct Usage {
     /// Tokens in the context, the context window (0: unknown).
     used: u64,
     size: u64,
-    /// The session's $ so far (`cost.amount`, USD), and at the running turn's start (None:
-    /// unknown, the 1st turn of a loaded session).
+    /// The session's USD so far, and at the running turn's start (None: unknown, the 1st turn of a loaded session).
     cost: Option<f64>,
     base: Option<f64>,
     model: String,
@@ -119,8 +105,7 @@ struct Usage {
 #[derive(Clone)]
 pub(crate) struct Conn(Arc<Mutex<State>>);
 
-/// The model of a new session R and whether it sets models as config options: `configOptions`
-/// (id `model`, ACP config options) or the older `models.currentModelId`.
+/// The model of a new session, and whether it is a config option (else the older `models.currentModelId`).
 fn session_model(result: &Value) -> (String, bool) {
     let model_option = result["configOptions"].as_array().and_then(|options| {
         options
@@ -140,8 +125,7 @@ fn session_model(result: &Value) -> (String, bool) {
     }
 }
 
-/// Words of an agent's mode ids and names per codehead mode. Autopilot: 0 (an agent's own auto
-/// mode skips the permission requests codehead's guard answers).
+/// Autopilot has 0 words: an agent's own auto mode skips the permission requests codehead's guard answers.
 const MODE_WORDS: [(&str, &[&str]); 3] = [
     ("plan", &["plan", "architect", "read-only", "readonly"]),
     (
@@ -151,8 +135,7 @@ const MODE_WORDS: [(&str, &[&str]); 3] = [
     ("supervised", &["default", "ask", "normal"]),
 ];
 
-/// The agent's mode for codehead mode MODE in a new session R: (mode id, set as a config
-/// option). The modes: `configOptions` (category `mode`), else the older `modes.availableModes`.
+/// The agent's mode for codehead mode MODE: (mode id, set as a config option, else the older `modes`).
 pub(crate) fn agent_mode(mode: &str, result: &Value) -> Option<(String, bool)> {
     let words = MODE_WORDS.iter().find(|(name, _)| *name == mode)?.1;
 
@@ -186,8 +169,7 @@ pub(crate) fn agent_mode(mode: &str, result: &Value) -> Option<(String, bool)> {
         .map(|id| (id.to_string(), config))
 }
 
-/// `mcpServers`: codehead's own, then the agent's servers the harness can run (HTTP, SSE: its
-/// `mcpCapabilities`); the rest: (server, why).
+/// `mcpServers`: codehead's own, then those the harness can run (HTTP, SSE); the rest as (server, why).
 pub(crate) fn mcp_servers(setup: &Setup, http: bool, sse: bool) -> (Value, Vec<(String, String)>) {
     if setup.mcp_in_config {
         return (json!([]), Vec::new());
@@ -204,8 +186,7 @@ pub(crate) fn mcp_servers(setup: &Setup, http: bool, sse: bool) -> (Value, Vec<(
     (Value::Array(std::iter::once(own).chain(more).collect()), errors)
 }
 
-/// ACP tool call → (codehead tool name, input): its kind as a familiar name, the raw input
-/// with the title as description.
+/// ACP tool call → (codehead tool name, input with the title as description).
 pub(crate) fn tool_of(tc: &Value) -> (String, Value) {
     let title = tc["title"].as_str().unwrap_or_default().to_string();
 

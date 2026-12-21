@@ -69,8 +69,7 @@ fn poll_thread_list(thread_list: &mut ThreadList, shown: bool) {
         );
     }
 
-    // topics come in bursts (agents at work write their logs): 1 read of every card per
-    // `READ_EVERY` at most, never 1 read right after the other
+    // topics come in bursts (agents write their logs): max. 1 read of every card per `READ_EVERY`
     let due = match thread_list.card_reads.cards_at {
         None => true,
         Some(at) => thread_list.card_reads.cards_due && at.elapsed() >= READ_EVERY,

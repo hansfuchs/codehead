@@ -4,8 +4,6 @@ pub(super) fn lang_w(lang: &str) -> usize {
     if lang == "text" { 0 } else { lang.width() + 1 }
 }
 
-/// A code block: syntax colors on the panel color (FG: 1 color for every char instead), a head row
-/// with the language + a copy button. Long lines: cut at the row end, or WRAP (at a word end, `↪ ` rows).
 /// Code blocks up to this many lines get syntax colors (1 pass each, cached).
 pub(super) const MAX_HIGHLIGHT: usize = 4000;
 
@@ -22,8 +20,7 @@ pub(crate) fn code_rows(
     block_rows(text, lang, width, margin, wrap, fg)
 }
 
-/// A code block of prose (a Markdown text in a fence): its lines wrap at a word end, the next
-/// rows under the line's indent. 0 `↪ `: a mark per row of a paragraph says nothing.
+/// A code block of prose wraps at word ends under the line's indent. 0 `↪ `: a mark per row says nothing there.
 pub(super) fn prose_rows(text: &str, lang: &str, width: usize, margin: &[Span<'static>]) -> Vec<Row> {
     block_rows(text, lang, width, margin, Wrap::Hang, None)
 }
@@ -152,8 +149,7 @@ fn draw_code_line(out: &mut Vec<Row>, colored: Option<&CodeColors>, i: usize, li
         (None, None) => line.chars().map(|ch| (theme::pal().text, ch)).collect(),
     };
 
-    // the rows after the 1st start with this: `↪ ` (the line goes on, 0 new line in the source),
-    // or the line's indent
+    // the rows after the 1st start with `↪ ` (0 new line in the source) or the line's indent
     let lead = match wrap {
         Wrap::Hang => " ".repeat(indent(&chars, room)),
         _ => CONT.to_string(),
@@ -243,14 +239,12 @@ pub(super) fn cut_at(chars: &[(Color, char)], room: usize) -> usize {
 /// The chars a code line's row can end after (and a space).
 const SEPARATORS: &str = ",;:)]}/|&=>.-";
 
-/// Rows of 1 code line CHARS in ROOM columns: the 1st row full width, the next ones after `↪ `.
-/// A row ends after a space or a separator (`,` `;` `)` `/` …) in its 2nd half, else at the room.
+/// Rows of 1 code line in ROOM columns, the next ones after `↪ `. A row ends after a separator in its 2nd half.
 pub(super) fn wrap_code(chars: &[(Color, char)], room: usize) -> Vec<std::ops::Range<usize>> {
     wrap_line(chars, room, CONT.width(), SEPARATORS)
 }
 
-/// Rows of 1 line CHARS in ROOM columns, the rows after the 1st LEAD columns in. A row ends
-/// after a space or a char of SEPARATORS in its 2nd half, else at the room.
+/// Rows of 1 line, those after the 1st LEAD columns in. A row ends after a separator in its 2nd half, else at ROOM.
 fn wrap_line(chars: &[(Color, char)], room: usize, lead: usize, separators: &str) -> Vec<std::ops::Range<usize>> {
     let mut out = Vec::new();
     let mut start = 0;

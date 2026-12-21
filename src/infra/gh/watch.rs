@@ -1,6 +1,4 @@
-//! The PRs the threads remember, for the notification pass: state, conflicts, failed checks, the
-//! latest comments. 1 light GraphQL call per `CHUNK` PRs (aliases `p<i>`), not 1 full read
-//! (`fetch`) per PR: ~8x fewer points, 20x fewer gh processes.
+//! The PRs the threads remember, for the notification pass: 1 light GraphQL call per `CHUNK` PRs, not 1 read per PR.
 
 use std::collections::HashMap;
 
@@ -34,8 +32,7 @@ pub(super) fn watch_query(count: usize) -> String {
     format!("query({}){{viewer{{login}} {}}}", params.join(","), prs.concat())
 }
 
-/// Each PR of CHUNK from DATA (the answer of `watch_query`). A PR GitHub did not return (0
-/// access, deleted): Err.
+/// Each PR of CHUNK from DATA (the answer of `watch_query`). Err: GitHub did not return it (0 access, deleted).
 pub(super) fn parse_watch(chunk: &[PrRef], data: &Value) -> Vec<(PrRef, Result<Pr, String>)> {
     chunk
         .iter()
@@ -70,8 +67,7 @@ fn failed(chunk: &[PrRef], error: &str) -> Vec<(PrRef, Result<Pr, String>)> {
     chunk.iter().map(|pr| (pr.clone(), Err(error.to_string()))).collect()
 }
 
-/// PRS read for the notification pass: the chunks side by side. A PR not read: Err (the pass
-/// keeps what it knew).
+/// Reads PRS for the notification pass, the chunks side by side. Err: a PR not read (the pass keeps what it knew).
 pub(crate) fn watch(prs: &[PrRef]) -> HashMap<PrRef, Result<Pr, String>> {
     if let Some(repo) = crate::infra::tutorial::active() {
         return prs

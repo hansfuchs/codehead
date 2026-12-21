@@ -1,5 +1,4 @@
-//! Everything else in the shell, and tools without a section of their own: the agent's sentence or
-//! the programs; open, the command in steps and the end of its output.
+//! Everything else in the shell, and tools without a section of their own.
 
 use ratatui::text::Span;
 

@@ -13,8 +13,7 @@ fn fixed(view: Rect) -> Option<Terminal<ratatui::backend::CrosstermBackend<crate
     Terminal::with_options(crate::ui::frames::backend(), options).ok()
 }
 
-/// The real new-thread form in the frame, the prompt ready: a sequence picked, started → the new
-/// thread (with its sequence; 0 sequence picked: the default pipeline). None: the terminal failed.
+/// The real new-thread form in the frame, a sequence picked. The new thread; None: the terminal failed.
 pub(super) fn new_thread(
     top: &mut Terminal<ratatui::backend::CrosstermBackend<crate::ui::frames::Frames>>,
     coach: &mut Coach,
@@ -87,8 +86,7 @@ fn form_event(
 ) -> Option<Form> {
     match logged {
         ratatui::crossterm::event::Event::Key(key) if key.kind != ratatui::crossterm::event::KeyEventKind::Release => {
-            // esc esc: back to the at before (the real form goes to the start
-            // screen); ctrl+c ctrl+c: the tutorial ends, as in a at
+            // esc esc: back to before (the real form goes to the start screen); ctrl+c ctrl+c: the tutorial ends
             use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
             let twice = |last: &mut Option<std::time::Instant>| {
@@ -115,8 +113,7 @@ fn form_event(
     None
 }
 
-/// The new thread of the form: in the sandbox repo, each agent's sequence (0 picked: the default pipeline for the
-/// lead), the message to its agents. Its id.
+/// The form's new thread, in the sandbox repo (0 sequence picked: the default pipeline for the lead). Its id.
 pub(super) fn start_thread(
     coach: &mut Coach,
     repo: &Path,

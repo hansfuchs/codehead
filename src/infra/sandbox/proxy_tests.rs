@@ -176,8 +176,7 @@ fn any_request_head_parses_without_a_panic() {
     }
 }
 
-/// 2000 generated lists and hosts: a denied host never goes through; a named list lets only
-/// a host through that ends with a listed name; case and a trailing dot change nothing.
+/// 2000 generated lists and hosts: a denied host never goes through, case and a trailing dot change nothing.
 #[test]
 fn generated_lists_deny_first_and_name_only_their_hosts() {
     const PATTERNS: [&str; 6] = [

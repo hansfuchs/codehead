@@ -3,8 +3,7 @@ use super::*;
 use crate::infra::fixture::temp_dir;
 use crate::infra::sandbox::Policy;
 
-/// A home with a repo (written), keys (hidden), a `.env` and a git config in the repo (hidden,
-/// read only), and a dir outside the roots.
+/// A home with a repo (written), keys (hidden), a `.env` and git config in the repo, and a dir outside the roots.
 struct Tree {
     home: PathBuf,
     repo: PathBuf,

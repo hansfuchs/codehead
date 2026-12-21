@@ -1,13 +1,4 @@
 //! codehead's own agent engine: threads, agents, harness sessions, agent messages.
-//!
-//! - `store`: a thread = `thread.json` (what it is) + `events.jsonl` (what happened, append only).
-//! - `roster`: agents, 1 TOML file per agent.
-//! - `harness`, `harnesses`, `acp`: 1 harness process per agent and thread: Claude Code over
-//!   stream-json, every other harness over the Agent Client Protocol.
-//! - `host`: `codehead host <thread>`, the detached process that owns a thread's sessions.
-//! - `client`: the UI side of the host socket.
-//! - `mcp`: `codehead mcp`, the tools agents use to message each other.
-//! - `servers`: the MCP servers codehead owns and connects to every harness.
 
 pub(crate) mod accounts;
 pub(crate) mod acp;
@@ -56,8 +47,7 @@ pub(crate) mod warm;
 
 use std::path::{Path, PathBuf};
 
-/// Tests that need the data dir to stay put while they run. 0 test sets $`CODEHEAD_HOME`: a set
-/// var moves the data dir of every test of the process (1 process, tests in threads).
+/// For tests that need the data dir to stay put. 0 test sets $`CODEHEAD_HOME`: it moves the dir of all tests.
 #[cfg(test)]
 pub(crate) static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -67,8 +57,7 @@ pub(crate) fn data_dir() -> PathBuf {
         .filter(|path| !path.is_empty())
         .map(PathBuf::from);
 
-    // tests never write to the owner's data dir: 1 temp dir per test process ($CODEHEAD_HOME
-    // only inside temp: a test's host gets its test's dir; an exported owner's value never)
+    // tests never write to the owner's data dir: $CODEHEAD_HOME counts only inside temp, never an exported value
     if cfg!(test) {
         // temp dir: tests only
         return own
@@ -95,8 +84,7 @@ pub(crate) fn config_dir() -> PathBuf {
         .join("codehead")
 }
 
-/// Agents, sequences, steps, mcp.toml, shortcuts.toml: the home repo's codehead dir (synced to
-/// every device), else the config dir.
+/// The home repo's codehead dir (synced to every device), else the config dir.
 pub(crate) fn shared_dir() -> PathBuf {
     crate::infra::config::layout().unwrap_or_else(config_dir)
 }
@@ -106,9 +94,7 @@ pub(crate) fn logs_dir() -> PathBuf {
     data_dir().join("logs")
 }
 
-/// The data and run dir name of this test process: its pid and start (a sandbox's pid namespace
-/// gives the same small pids each run: 0 run reads the leftovers of another). The 1st call
-/// sweeps the dirs of test runs older than a day.
+/// Pid and start time: a sandbox's pid namespace gives the same small pids each run. Sweeps dirs older than a day.
 fn test_dir_name() -> String {
     static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
@@ -147,8 +133,7 @@ fn sweep_test_dirs() {
     }
 }
 
-/// Host sockets: $`XDG_RUNTIME_DIR/codehead`, else /tmp/codehead-<uid>. Not under the data dir:
-/// a Unix socket path holds max. 104-108 bytes.
+/// Host sockets. Not under the data dir: a Unix socket path holds max. 104-108 bytes.
 pub(crate) fn run_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("CODEHEAD_RUN").filter(|path| !path.is_empty()) {
         return PathBuf::from(dir);
@@ -168,12 +153,10 @@ pub(crate) fn run_dir() -> PathBuf {
     )
 }
 
-/// The host's run dir in an agent's env: a sandboxed agent's TMPDIR is its own
-/// (`harness::private_temp`), its codehead (MCP server, shims) finds 0 host socket from it.
+/// The host's run dir in an agent's env: from its own TMPDIR a sandboxed agent finds 0 host socket.
 pub(crate) const HOST_RUN_VAR: &str = "CODEHEAD_HOST_RUN";
 
-/// The run dir outside tests: `HOST_RUN` (in an agent), else RUNTIME/codehead, else
-/// TEMP/codehead-<uid>.
+/// The run dir outside tests: `HOST_RUN` (in an agent), else RUNTIME/codehead, else TEMP/codehead-<uid>.
 fn owner_run_dir(host_run: Option<std::ffi::OsString>, runtime: Option<std::ffi::OsString>, temp: &Path) -> PathBuf {
     if let Some(dir) = host_run.filter(|path| !path.is_empty()) {
         return PathBuf::from(dir);
@@ -181,14 +164,12 @@ fn owner_run_dir(host_run: Option<std::ffi::OsString>, runtime: Option<std::ffi:
 
     match runtime.filter(|path| !path.is_empty()) {
         Some(runtime) => PathBuf::from(runtime).join("codehead"),
-        // SAFETY: getuid has 0 failure modes.
-        // temp dir: 0 XDG_RUNTIME_DIR; `ensure_run_dir` checks owner and mode
+        // temp dir: 0 XDG_RUNTIME_DIR; `ensure_run_dir` checks owner and mode (SAFETY: getuid cannot fail)
         None => temp.join(format!("codehead-{}", unsafe { libc::getuid() })),
     }
 }
 
-/// The run dir, made 0700 when missing. Err: it belongs to another user or others may write in
-/// it (a /tmp fallback another user made first: their sockets would answer as hosts).
+/// Err: another user owns it or others may write in it (their sockets would answer as hosts).
 pub(crate) fn ensure_run_dir() -> Result<PathBuf, String> {
     use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 
@@ -218,16 +199,12 @@ pub(crate) fn ensure_run_dir() -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-/// The path of codehead's own temp file NAME (a temp index, the prompt for the editor): in
-/// `ensure_host_temp_dir`, never in `/tmp`, where an agent plants a link at a name it guesses.
-/// Err: 0 run dir of this user.
+/// Never in `/tmp`, where an agent plants a link at a name it guesses. Err: 0 run dir of this user.
 pub(crate) fn host_temp(name: &str) -> Result<PathBuf, String> {
     ensure_host_temp_dir().map(|dir| dir.join(name))
 }
 
-/// The dir of `host_temp` files, made 0700 when missing: `host` in the run dir. Every sandbox
-/// binds the run dir read only and hides this dir (the owner's prompt, another thread's index
-/// copy and setup log live there).
+/// Every sandbox hides this dir: the owner's prompt, another thread's index copy and setup log live there.
 pub(crate) fn ensure_host_temp_dir() -> Result<PathBuf, String> {
     use std::os::unix::fs::DirBuilderExt;
 
@@ -272,9 +249,7 @@ fn sweep_host_temp(dir: &Path) {
     }
 }
 
-/// The codehead binary to start hosts and MCP servers with. A rebuild while codehead runs
-/// deletes the running file (Linux: `current_exe` ends in " (deleted)"): then the binary at the
-/// same path, else `codehead` on $PATH.
+/// A rebuild deletes the running file: then the binary at the same path, else `codehead` on $PATH.
 pub(crate) fn exe() -> PathBuf {
     let current = std::env::current_exe().ok();
     if let Some(path) = &current
@@ -336,9 +311,7 @@ pub(crate) fn new_id() -> String {
     )
 }
 
-/// Write PATH atomically: a temp file next to it, then rename.
-/// BODY while this process holds an exclusive `flock` on PATH (made if missing): a read-modify-write
-/// of a file that hosts, views and the CLI share.
+/// BODY under an exclusive `flock` on PATH: a read-modify-write of a file that hosts, views and the CLI share.
 pub(crate) fn locked<T>(path: &std::path::Path, body: impl FnOnce() -> T) -> std::io::Result<T> {
     let held = lock(path, true)?;
     let result = body();
@@ -347,8 +320,7 @@ pub(crate) fn locked<T>(path: &std::path::Path, body: impl FnOnce() -> T) -> std
     Ok(result)
 }
 
-/// An exclusive `flock` on PATH (made if missing), held until the file drops. WAIT false: Err when
-/// another process holds it.
+/// An exclusive `flock`, held until the file drops. WAIT false: Err when another process holds it.
 pub(crate) fn lock(path: &std::path::Path, wait: bool) -> std::io::Result<std::fs::File> {
     use std::os::fd::AsRawFd;
 
@@ -376,9 +348,7 @@ pub(crate) fn lock(path: &std::path::Path, wait: bool) -> std::io::Result<std::f
     Ok(file)
 }
 
-/// The JSON record at PATH; 0 file: the default. A file that does not parse (written by a newer
-/// codehead, or broken) is set aside as `<name>.unreadable-<ms>` first: the next save starts
-/// anew but never overwrites what it could not read.
+/// 0 file: the default. A file that does not parse is set aside first, so the next save never overwrites it.
 pub(crate) fn read_record<T: serde::de::DeserializeOwned + Default>(path: &std::path::Path) -> T {
     let Ok(bytes) = std::fs::read(path) else {
         return T::default();
@@ -405,8 +375,7 @@ pub(crate) fn write_private(path: &std::path::Path, bytes: &[u8]) -> std::io::Re
     write_with_mode(path, bytes, 0o600, true)
 }
 
-/// `write_atomic` with 0 fsync, for the UI thread (an fsync under load takes 20 ms and more):
-/// a crash keeps the file before or the new one; a power loss may leave it empty.
+/// 0 fsync, for the UI thread (an fsync can take 20 ms and more): a power loss may leave the file empty.
 pub(crate) fn write_quick(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
     write_with_mode(path, bytes, 0o644, false)
 }
@@ -484,8 +453,7 @@ pub(crate) fn first_frame() {
 
 static TRANSITION: std::sync::Mutex<Option<(std::time::Instant, &'static str)>> = std::sync::Mutex::new(None);
 
-/// A screen change LABEL starts (e.g. the new-thread form's submit): the next screen's 1st frame
-/// ends it ([`transition_end`]).
+/// A screen change LABEL starts; the next screen's 1st frame ends it ([`transition_end`]).
 pub(crate) fn transition_begin(label: &'static str) {
     *TRANSITION.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((std::time::Instant::now(), label));
 }
@@ -512,8 +480,7 @@ fn start_instant() -> std::time::Instant {
     *START.get_or_init(std::time::Instant::now)
 }
 
-/// A UI step under watch: at its end, longer than BUDGET → `SLOW <ms> <label>` in the trace
-/// ($`CODEHEAD_TRACE=1`). LABEL runs only then.
+/// A UI step longer than BUDGET puts `SLOW <ms> <label>` in the trace ($`CODEHEAD_TRACE=1`). LABEL runs only then.
 pub(crate) struct Watch<F: FnOnce() -> String> {
     at: std::time::Instant,
     cpu: std::time::Duration,
@@ -530,8 +497,7 @@ pub(crate) fn watch<F: FnOnce() -> String>(label: F) -> Watch<F> {
     }
 }
 
-/// CPU time of the calling thread: a step's own work (its wall time also holds waits and a
-/// busy machine).
+/// CPU time of the calling thread: a step's own work (wall time also holds waits and a busy machine).
 pub(crate) fn thread_cpu() -> std::time::Duration {
     let mut spec = libc::timespec { tv_sec: 0, tv_nsec: 0 };
 

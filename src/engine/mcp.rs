@@ -1,5 +1,4 @@
-//! `codehead mcp`: the MCP server (stdio, JSON-RPC 2.0) every agent session gets. Its tools
-//! message the thread's host. $`CODEHEAD_THREAD`, $`CODEHEAD_AGENT`: the thread, the agent.
+//! `codehead mcp`: the MCP server (stdio, JSON-RPC 2.0) every agent session gets; it talks to the thread's host.
 
 use std::fmt::Write as _;
 use std::io::{BufRead, Write};
@@ -8,9 +7,7 @@ use serde_json::{Value, json};
 
 use super::client;
 
-/// The tool schemas. Every session gets the same list, always: a
-/// changed tool list re-writes the harness's whole prompt cache (logs: 12 of 41 sessions
-/// changed theirs, each a re-write of 100k+ tokens), all tools cost about 2k cached tokens.
+/// Every session gets the same list: a changed one re-writes the harness's whole prompt cache (100k+ tokens).
 fn tools() -> Value {
     serde_json::from_str(include_str!("mcp_tools.json")).expect("valid MCP tool definitions")
 }
@@ -36,8 +33,7 @@ fn file_done(thread: &str, agent: &str, args: &Value) -> Result<String, String> 
     client::send(thread, &done).map(|_| "the owner can type in it again".into())
 }
 
-/// Tool NAME with ARGS of AGENT on THREAD. Inside the sandbox the ops that write codehead's
-/// records (read only there) run in the thread's host (`tool` command).
+/// In the sandbox codehead's records are read only: the ops that write them run in the thread's host.
 pub(crate) fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Result<String, String> {
     let op = args["op"].as_str().unwrap_or_default();
 
@@ -85,8 +81,7 @@ pub(crate) fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Resul
         ("review", "list") => Ok(list_review_comments(thread, args)),
         ("review", "resolve") => set_review_comment_status(thread, agent, args),
         ("review", "reply") => reply_to_review_comment(thread, agent, args),
-        // `flow`: the tool's name before the rename, kept for older prompts and sessions. It takes
-        // the old args only; new args (verdict, findings) exist on `sequence` alone.
+        // `flow`: the old name, kept for older prompts and sessions; it takes 0 new args (verdict, findings)
         ("sequence" | "flow", "step") => advance_sequence(thread, agent, args),
         ("sequence" | "flow", "suggest") => suggest_sequence(thread, agent, args),
         ("stash", "name") => crate::domain::changes::stash::set_name(
@@ -102,9 +97,7 @@ pub(crate) fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Resul
     }
 }
 
-/// Tool NAME's op OP writes codehead's records (titles, checks, comments, stashes).
-/// The `thread` ops `checks` and `bench`: the lead confirms the repo's commands into
-/// `.codehead/checks.toml` / `bench.toml` of the thread's worktree.
+/// The lead confirms the repo's commands into `.codehead/checks.toml` or `bench.toml` of the thread's worktree.
 fn confirm_commands(thread: &str, op: &str, args: &Value) -> Result<String, String> {
     let dir = super::store::load(thread)
         .map(|loaded| loaded.work_dir())
@@ -290,9 +283,7 @@ fn add_review_comments(thread: &str, agent: &str, args: &Value) -> Result<String
     Ok(reply)
 }
 
-/// COMMENTS whose `quote` stands at their `file:line` in ROOT (`workers::quote_holds`), or
-/// that carry 0 quote; the dropped ones as `file:line`. A finding on a line it never read is a
-/// guess: the owner reads it as a fact.
+/// Keeps comments whose `quote` stands at `file:line` or that have none; the 2nd value names the dropped ones.
 pub(crate) fn quoted_comments(root: Option<&std::path::Path>, comments: &Value) -> (Value, Vec<String>) {
     // 0 array: `agent_comments` says what it needs
     if !comments.is_array() {

@@ -1,5 +1,4 @@
-//! Who a subscription is signed in as: its login e-mail, plan, account id. Read from the files
-//! the harness keeps (`.claude.json`, codex's `auth.json`), 0 network, 0 keychain.
+//! Who a subscription is signed in as, read from the files the harness keeps: 0 network, 0 keychain.
 
 use std::path::{Path, PathBuf};
 
@@ -15,9 +14,7 @@ pub(crate) struct Identity {
     pub(crate) id: String,
 }
 
-/// The login of KEY (`claude@work`, `codex`) in space SPACE. None: 0 file says.
-/// shortcut: a claude account signs in with a `setup-token`, which writes 0 identity: its
-/// `.claude.json` holds 1 once a thread of SPACE ran on it. Ask the API when that is too late.
+/// shortcut: a claude account has 0 identity until a thread of SPACE ran on it; ask the API when that is too late.
 pub(crate) fn identity(key: &str, space: &str) -> Option<Identity> {
     let account = key.split_once('@').map(|(_, name)| name);
 
@@ -125,8 +122,7 @@ pub(super) fn decode(text: &str) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-/// Account NAME of PROVIDER gone, its login with it: a sign-in a space form dropped. Tests: 0
-/// keychain.
+/// Removes an account and its login: a sign-in a space form dropped. Tests: 0 keychain.
 pub(crate) fn drop_account(provider: &str, name: &str) {
     if provider == "claude" && !crate::infra::gh::test_offline() {
         let _ = crate::engine::logins::store::remove(&super::key(provider, Some(name)));

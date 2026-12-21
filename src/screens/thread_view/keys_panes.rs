@@ -84,8 +84,7 @@ impl View {
     }
 }
 
-/// The repo tabs: ←→ a repo, ↓ the branch tabs (shown) or the changes. The branch tabs: ←→ a
-/// branch, ↑ the repo tabs, ↓ the changes. Enter / esc: the changes.
+/// The repo tabs and the branch tabs: ←→ a tab, ↑↓ between them and down to the changes; enter / esc: the changes.
 fn key_repo(view: &mut View, key: KeyEvent) {
     let modified = key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
     let branches = view.checkout_state.branch_focus;

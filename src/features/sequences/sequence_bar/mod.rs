@@ -1,11 +1,4 @@
-//! A sequence row of the thread view (above the subagents row), 1 per agent with a sequence: the
-//! agent's sequence, its current step, a wait (gate, loop max), a pending / queued switch, warnings.
-//! A click (or the agents box: sequence) opens its box:
-//! - steps: the rail (marks, arcs), enter: the step's text; s skip, j jump, c change the sequence,
-//!   e edit it in the sequences screen, d d removes it.
-//! - change sequence: the sequences (typed text filters) → `switch now` / `after current sequence` / cancel
-//!   (asked at once in the same box: 0 frame where the chat waits on a hidden choice) → the start
-//!   step. `now`: the host stops the running turn at its next tool boundary.
+//! A sequence row of the thread view, 1 per agent with a sequence; a click opens its box of steps.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -109,8 +102,7 @@ impl SequenceBar {
         self.state.as_ref().is_some_and(|run| run.wait == Some(Wait::Gate))
     }
 
-    /// The step a gate's outcome CHOICE goes back to. None: 0 such outcome (approve, a loop's
-    /// choice).
+    /// The step a gate's outcome CHOICE goes back to. None: 0 such outcome (approve, a loop's choice).
     pub(crate) fn outcome_target(&self, choice: &str) -> Option<String> {
         let run = self.state.as_ref()?;
         let (_, target) = self.nodes.get(run.node)?.edges.iter().find(|(key, _)| key == choice)?;
@@ -118,9 +110,7 @@ impl SequenceBar {
         self.nodes.get(*target).map(|node| node.title.clone())
     }
 
-    /// The sequence's wait as an ask for the question picker under the stream: a gate (approve or an
-    /// outcome), a loop at its max (1 more round, move on). Its choices: `_options` (id, name); the prompt's text goes along as the note.
-    /// None: 0 wait.
+    /// The sequence's wait (a gate, a loop at its max) as an ask for the question picker. None: 0 wait.
     pub(crate) fn wait_ask(&self) -> Option<crate::domain::chat::Ask> {
         wait_ask_sequence_bar(self)
     }
@@ -134,8 +124,7 @@ impl SequenceBar {
         Some(Act::Answer(option.to_string()))
     }
 
-    /// The agent's sequence of thread T (read by the caller: 1 read for every row). FORCE: also when
-    /// T is not newer. True: the sequence changed.
+    /// Takes the agent's sequence from THREAD; FORCE: also when it is not newer. True: the sequence changed.
     pub(crate) fn sync(&mut self, thread: &crate::engine::store::Thread, force: bool) -> bool {
         if thread.updated == self.updated && !force {
             return false;
@@ -224,8 +213,7 @@ impl SequenceBar {
         }
     }
 
-    /// Rows for the sequence area: 0 (closed: the agent card shows the step) or the row + the open
-    /// box (0 sequence: the row says so).
+    /// Rows for the sequence area: 0 when closed (the agent card shows the step), else the row + the open box.
     pub(crate) fn rows(&self, width: u16, max: u16) -> u16 {
         if !self.popup_state.open {
             return 0;
@@ -301,8 +289,7 @@ impl SequenceBar {
     }
 }
 
-/// A rail row of node N: MARK, its title, its tags (gate, verdict). The builder adds `one-off`:
-/// where a step's text lives matters there, not in the thread's sequence box.
+/// A rail row of NODE: MARK, title, tags; only the builder adds `one-off`, where a step's text lives matters there.
 pub(crate) fn rail_row(node: &Resolved, mark: &str, mark_style: Style) -> sequence_rail::Row {
     let mut tags = Vec::new();
 
@@ -334,8 +321,7 @@ pub(crate) fn rail_row(node: &Resolved, mark: &str, mark_style: Style) -> sequen
     }
 }
 
-/// The mark of a step that has not run: `$` codehead runs it, `◇` codehead decides, `■` the owner
-/// decides, `↑` an action, else DEFAULT.
+/// The mark of a step that has not run: `$` codehead runs it, `◇` it decides, `■` the owner decides, `↑` an action.
 pub(crate) fn kind_mark<'mark>(node: &Resolved, default: (&'mark str, Style)) -> (&'mark str, Style) {
     match node.kind {
         Kind::Check => ("$", theme::muted()),

@@ -1,16 +1,4 @@
-//! The setup wizard: full screen, 1 decision per screen, the concepts shown, not explained.
-//!
-//! 0 harnesses (only when 0 is ready, the dry run always) · 1 tools (only when 1 is missing, the
-//! dry run always) · 2 home · 3 spaces · 4 crew · 5 try it (the tutorial) · 6 next steps.
-//!
-//! `codehead setup --dry`: every screen, 0 writes; on exit the list of what a real run does. The
-//! tutorial plays a scripted thread (the real one runs on ephemeral sub-threads, not built yet).
-//! A run without `--dry`: the same screens, then the same list (the writes come with the home
-//! sync and sub-threads); only the spaces screen writes, on its enter.
-//!
-//! keys: enter next · esc back, always (1st screen: quit) · ctrl+c quit · each screen's own in
-//! its footer. 0 modes: text (path, name, prompt) takes typing and paste at once, so esc never
-//! only closes an input.
+//! The setup wizard: full screen, 1 decision per screen; esc always goes back; only the spaces screen writes.
 
 use std::time::Instant;
 
@@ -109,8 +97,7 @@ struct Member {
     spawn: Spawn,
 }
 
-/// Key K on line TEXT (the cursor at the end): a char, backspace, alt+backspace (the last word),
-/// ctrl+u (all). true: taken.
+/// KEY on line TEXT, the cursor always at the end. True: taken.
 fn edit(text: &mut String, key: &KeyEvent) -> bool {
     let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
     let alt = key.modifiers.contains(KeyModifiers::ALT);
@@ -186,8 +173,7 @@ impl Wizard {
 
         wizard.detect();
 
-        // a real run skips the harness screen when 1 harness is ready, the tools screen when
-        // 0 tools are missing
+        // a real run skips the harness screen when 1 harness is ready, the tools screen when 0 tools are missing
         if !dry && !wizard.harness_state.installed.is_empty() {
             wizard.screen = wizard.after_harness();
         }
@@ -258,8 +244,7 @@ impl Wizard {
         Spawn::random_except(&taken)
     }
 
-    /// The crew of the preset: names, avatars and colors new, harnesses from the installed ones
-    /// (the reviewer on a 2nd harness when there is one).
+    /// The crew of the preset, harnesses from the installed ones (the reviewer on a 2nd one when there is one).
     fn build_crew(&mut self) {
         rebuild_crew(self);
     }
@@ -325,8 +310,7 @@ impl Wizard {
 
     // ---------- keys ----------
 
-    /// Pasted TEXT (1st line) into the text of the screen: the home path, the agent's name, the
-    /// tutorial prompt.
+    /// Pasted TEXT (its 1st line only) into the text of the screen.
     fn paste(&mut self, text: &str) {
         let line = text.lines().next().unwrap_or_default().trim();
 
@@ -349,8 +333,7 @@ impl Wizard {
     }
 }
 
-/// S as an agent name while it is typed: upper case, letters, digits, `-`, `_`, a letter 1st,
-/// max. 32 (`roster::valid_name` once not empty).
+/// TEXT as an agent name while it is typed: valid for `roster::valid_name` once not empty.
 fn clean_name(text: &str) -> String {
     let mut out: String = text
         .chars()

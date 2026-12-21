@@ -116,8 +116,7 @@ fn told(report: &str, body: &mut Body<'_, '_>) {
     cut_part(body, REST, rows, REPORT);
 }
 
-/// Subagent INDEX ended after its row was out of sight: its own row (KEY opens it). A lost one
-/// tells how its master goes on from there.
+/// Subagent INDEX ended after its row was out of sight: its own row (KEY opens it).
 pub(in crate::features::chat) fn draw_sub(site: &Site<'_>, drawn: &mut Drawn, index: usize, key: usize) {
     let Some(sub) = site.thread.subs.get(index) else { return };
     let open = site.fold.run(key);

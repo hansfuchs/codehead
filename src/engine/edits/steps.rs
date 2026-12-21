@@ -1,5 +1,4 @@
-//! Each edit of an agent as it was made: `> undo` takes exactly these back, so a line the owner
-//! saved in the same file meanwhile stays.
+//! Each edit of an agent as it was made: `> undo` takes back exactly these, so the owner's lines stay.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

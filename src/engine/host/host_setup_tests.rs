@@ -111,9 +111,7 @@ fn kickoff_thread(base: &Path) -> (PathBuf, String, store::Thread) {
     (repo, branch, thread)
 }
 
-/// A new thread (`kickoff`, `worktree_pending`): the host logs the task at once, the task waits
-/// for the worktree; the worktree lands in thread.json (path, branch, port), then the task goes
-/// out. A failed worktree: the task goes with a note on it.
+/// The task is logged at once but waits for the worktree. A failed worktree: the task goes with a note on it.
 #[test]
 pub(crate) fn a_kickoff_logs_the_task_and_a_pending_worktree_holds_it() {
     let env_lock = crate::engine::ENV_LOCK

@@ -24,8 +24,7 @@ pub(crate) fn settings_model() -> Option<String> {
 pub(crate) fn effort_name() -> String {
     effort().unwrap_or_else(|| DEFAULT_EFFORT.into())
 }
-/// Model id or alias → full name: `claude-opus-5-5`, `opus` → `Opus 5.5`; `opus[1m]` → `Opus 5.5 (1M)`.
-/// Unknown: as is.
+/// Model id or alias → full name: `opus[1m]` → `Opus 5.5 (1M)`. Unknown: as is.
 pub(crate) fn model_name(model: &str) -> String {
     let lowered = model.trim().to_lowercase();
 

@@ -1,18 +1,8 @@
-//! Successors of the regi sprites (sprites/regi.sprites): the 3 eye patterns of the regis, 7 dots
-//! each, in 2 kinds of avatar:
-//! - 3d: a 1-dot braille wireframe solid that floats, hovers or nods, the 7 dots on its front
-//!
-//! The dots talk as the regis do: they blink in patterns and rhythms, 1 rhythm per avatar.
-//! - working: the talk (sweep, chatter, center out, chase, morse, rows, halves, stutter)
-//! - thinking: 1 dot runs around the ring, the center on
-//! - idle: all on, a blink now and then (single, double, or row by row)
-//! - blocked: amber, the halves flash in turn
-//! - done: only the center dot, dim
+//! Successors of the regi sprites: 1-dot braille wireframe solids whose 7 eye dots talk by status.
 
 use super::glyph::{BG, CORAL, Cell, INK, MUTED, WARN, mix};
 
-/// Eye patterns in a -1..1 square (x right, y down, rows 0.5 apart = 1 dot row): the 3 regis,
-/// then 8 patterns of the regi sprites (sprites/regi.sprites, by number).
+/// Eye patterns in a -1..1 square (x right, y down, rows 0.5 apart = 1 dot row).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Pattern {
     /// Regirock: 2 columns of 3, 1 dot between (an H).
@@ -81,8 +71,7 @@ impl Pattern {
     }
 }
 
-/// The talk of the working status: 1 blink rhythm per avatar (tempo, how often, how short; see
-/// `blinks`). The names stay from the older animations.
+/// The talk of the working status: 1 blink rhythm per avatar. The names stay from the older animations.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Talk {
     Sweep,
@@ -120,9 +109,7 @@ pub fn hash(n: u64) -> f32 {
     (x & 0xFFFF) as f32 / 65535.0
 }
 
-/// Working: dot K of TALK off at time T. Every dot blinks on its own: per slot (its own length
-/// and phase) a chance of 1 short blink at a random point, so the pattern stays in view and single
-/// dots wink in a pseudo random rhythm. TALK sets the tempo and how often.
+/// Working: dot K of TALK off at time T. Every dot blinks on its own, so the pattern stays in view.
 pub fn blinks(talk: Talk, k: usize, t: f32) -> bool {
     // (slot seconds, blink chance per slot, blink seconds)
     let (slot, chance, dur) = match talk {
@@ -138,14 +125,12 @@ pub fn blinks(talk: Talk, k: usize, t: f32) -> bool {
     blink((talk as u64 + 1) * 7919 + k as u64 * 104_729, slot, chance, dur, t)
 }
 
-/// Thinking: dot K of TALK off at time T. As `blinks`, slower: longer slots, longer blinks
-/// (a slow, heavy-lidded wink per dot), own phases per talk.
+/// Thinking: dot K of TALK off at time T. As `blinks`, with longer slots and longer blinks.
 pub fn blinks_slow(talk: Talk, k: usize, t: f32) -> bool {
     blink((talk as u64 + 41) * 7919 + k as u64 * 104_729, 1.5, 0.3, 0.26, t)
 }
 
-/// 1 dot of seed SEED off at time T: per slot (SLOT s, ±30 % per dot, its own phase) CHANCE of 1
-/// blink of DUR s at a random point of the slot.
+/// 1 dot of SEED off at time T: per slot (SLOT s, ±30 % per dot) CHANCE of 1 blink of DUR s at a random point.
 fn blink(seed: u64, slot: f32, chance: f32, dur: f32, t: f32) -> bool {
     let len = slot * (0.7 + 0.6 * hash(seed));
     let u = t + hash(seed + 1) * len;
@@ -159,8 +144,7 @@ fn blink(seed: u64, slot: f32, chance: f32, dur: f32, t: f32) -> bool {
     (start..start + dur).contains(&at)
 }
 
-/// Dot K of PAT on at time T, status S (0 working, 1 thinking, 2 idle, 3 blocked, 4 done).
-/// BLINK: the idle blink style (0 single, 1 double, 2 row by row).
+/// S: 0 working, 1 thinking, 2 idle, 3 blocked, 4 done. BLINK (idle): 0 single, 1 double, 2 row by row.
 pub fn lit(pat: Pattern, talk: Talk, blink: usize, s: usize, t: f32, k: usize) -> bool {
     let d = pat.dots();
     let (x, y) = d[k];
@@ -321,8 +305,7 @@ impl Mesh {
         Mesh { verts, faces }
     }
 
-    /// Prism of the outline OUT, depth D; the back outline scaled by BACK, shifted by OFF,
-    /// turned by TURN (rad).
+    /// Prism of the outline OUT, depth D; the back outline scaled by BACK, shifted by OFF, turned by TURN (rad).
     pub fn prism(out: &[(f32, f32)], d: f32, back: f32, off: (f32, f32), turn: f32) -> Mesh {
         let (s, c) = turn.sin_cos();
         let front: Vec<P3> = out.iter().map(|&(x, y)| (x, y, d / 2.0)).collect();
@@ -403,9 +386,7 @@ impl Solid {
     /// The mesh, the eye scale (x, y) in dots, the eye center y.
     pub fn mesh(self) -> (Mesh, (f32, f32), f32) {
         use std::f32::consts::{FRAC_PI_2, PI};
-        // lab: deeper solids (x 1.4, min. 3.8 dots): the side faces and the back edge show, a rock,
-        // not a plate
-        // and a plain prism's back face 1.25x its front (as the gem's): a 2nd contour rings the 1st
+        // lab: deeper solids and a larger back face, so the side faces and the back edge show: a rock, not a plate
         let p = |out: Vec<(f32, f32)>, d: f32, back: f32| Mesh::prism(&out, (d * 1.4).max(3.8), if back == 1.0 { 1.25 } else { back }, (0.0, 0.0), 0.0);
         let e = (4.0, 2.0);
         match self {
@@ -469,8 +450,7 @@ impl Solid {
             Solid::Kite => (Mesh::prism(&[(0.0, 7.6), (-6.4, 1.5), (0.0, -7.6), (6.4, 1.5)], 5.5, 1.25, (0.0, 0.8), 0.0), (3.5, 2.0), 0.8),
             Solid::Gem => (p(ngon(8, 5.4, 5.4, PI / 8.0), 3.0, 1.3), e, 0.0),
             Solid::Star4 => {
-                // 4 points (up, down, left, right), the inner corners on the diagonals; the
-                // loop starts on an inner corner: the 2nd vertex convex (the front normal +z)
+                // the loop starts on an inner corner, so the 2nd vertex is convex (the front normal +z)
                 let o: Vec<(f32, f32)> = (0..8)
                     .map(|i| {
                         let a = -PI / 4.0 + PI / 4.0 * i as f32;
@@ -515,8 +495,7 @@ impl Regi {
     }
 }
 
-/// How the regi page draws them all: an eye pattern for all (None: each its own), the speed of
-/// the float.
+/// How the regi page draws them all. An eye pattern of None: each its own.
 #[derive(Clone, Copy, Debug)]
 pub struct Look {
     pub pattern: Option<Pattern>,
@@ -532,8 +511,7 @@ impl Default for Look {
 // lab: 0.15 → 0.3, every solid turned enough that its depth shows
 const YAWS: [f32; 4] = [0.35, -0.35, 0.3, -0.5];
 
-/// The kept ones of the 1st sets (by their old number), then the new angular solids, then the
-/// 3rd round. Out: the flat frames, the obelisks, the arches.
+/// The kept ones of the 1st sets (by their old number), then the new angular solids, then the 3rd round.
 pub fn catalog() -> Vec<Regi> {
     let mut out = Vec::new();
     // k: the phase seed, as before the flat frames went out (the kept ones keep their phase)
@@ -572,8 +550,7 @@ pub fn catalog() -> Vec<Regi> {
             k += 1;
         }
     }
-    // 3rd round: a star, an ellipse, a wide trapezoid
-    // (eyes, motion, talk, turn)
+    // 3rd round: a star, an ellipse, a wide trapezoid, as (eyes, motion, talk, turn)
     let more = [(Pattern::Steel, Motion::Nod, Talk::Chase, 0.3), (Pattern::Steel, Motion::Hover, Talk::Morse, 0.35), (Pattern::Rock, Motion::Nod, Talk::Halves, 0.0)];
     for (si, (&solid, (pattern, motion, talk, yaw))) in MORE_SOLIDS.iter().zip(more).enumerate() {
         out.push(Regi { kind: Kind::Solid(solid, motion), pattern, talk, blink: si % 3, phase: hash(k) * 10.0, yaw, star: false, new: true });
@@ -603,8 +580,7 @@ pub fn render_lines(r: &Regi, s: usize, t: f32, look: &Look, lines: Lines) -> Ve
     render_sized(r, s, t, look, lines, (7, 4))
 }
 
-/// [`render_lines`] on CW x CH cells (7x4: the avatar; larger: the same solid scaled up, its eye
-/// dots as squares). The lab's big page.
+/// [`render_lines`] on CW x CH cells: larger than 7x4 is the same solid scaled up, its eye dots as squares.
 pub fn render_sized(r: &Regi, s: usize, t: f32, look: &Look, lines: Lines, (cw, ch): (usize, usize)) -> Vec<Cell> {
     let size = (cw * 2, ch * 4);
     let pat = look.pattern.unwrap_or(r.pattern);
@@ -638,8 +614,7 @@ fn render_with(r: &Regi, pat: Pattern, s: usize, t: f32, speed: f32, on: impl Fn
     cells(&dots_with(r, pat, s, t, speed, on), eye_c, frame_c)
 }
 
-/// The 14x16 dots of R (0 off, 1 frame, 2 eye). The eyes: 1 rigid pattern, whatever the pose
-/// (only its anchor moves), a blink only takes dots out of it.
+/// The 14x16 dots of R (0 off, 1 frame, 2 eye). The eyes are 1 rigid pattern: a pose moves only its anchor.
 fn dots_with(r: &Regi, pat: Pattern, s: usize, t: f32, speed: f32, on: impl Fn(usize) -> bool) -> Vec<u8> {
     dots_lines(r, pat, s, t, speed, Lines::Bresenham, on).0
 }
@@ -649,8 +624,7 @@ fn dots_lines(r: &Regi, pat: Pattern, s: usize, t: f32, speed: f32, lines: Lines
     dots_sized(r, pat, s, t, speed, lines, on, (DW, DH))
 }
 
-/// [`dots_lines`] on a canvas of DW x DH dots: the 14x16 fit scaled up, the eye offsets too, each
-/// eye dot a square (1.5x, 2x: 1 dot; 3x, 4x: 2x2 dots).
+/// [`dots_lines`] on DW x DH dots: the 14x16 fit scaled up, each eye dot 1 dot, or 2x2 dots from 3x.
 #[allow(clippy::too_many_arguments)]
 fn dots_sized(r: &Regi, pat: Pattern, s: usize, t: f32, speed: f32, lines: Lines, on: impl Fn(usize) -> bool, (dw, dh): (usize, usize)) -> (Vec<u8>, Vec<f32>) {
     match r.kind {
@@ -677,9 +651,7 @@ fn dots_sized(r: &Regi, pat: Pattern, s: usize, t: f32, speed: f32, lines: Lines
 pub const DW: usize = 14;
 pub const DH: usize = 16;
 
-/// 14x16 dots (0 off, 1 frame, 2 eye) → 7x4 cells, every dot drawn (0
-/// gaps in the shape). 1 color per cell: the eye color only for eye dots alone; a cell of eye and
-/// frame dots takes the frame color (a frame dot in the eye color: a fake eye).
+/// 14x16 dots → 7x4 cells. A cell of eye and frame dots takes the frame color, else it shows a fake eye.
 pub fn cells(dots: &[u8], eye_c: super::glyph::Rgb, frame_c: super::glyph::Rgb) -> Vec<Cell> {
     cells_sized(dots, eye_c, frame_c, (DW, DH))
 }
@@ -746,11 +718,7 @@ pub fn pose(m: Motion, s: usize, t: f32) -> (f32, f32, f32) {
     }
 }
 
-/// MESH as a 1-dot wireframe in 14x16 dots: the silhouette and the creases in view. WIRES:
-/// extra 3d segments (horns, pins), always drawn. MARKS: points on the front face plane
-/// (x, y, value: 1 line, 2 eye), drawn while the front looks at the viewer.
-/// MARKS: dot offsets (x right, y down) from ANCHOR (x, y on the front face), projected as 1 rigid
-/// group: a pose moves them together, 0 rounding per mark.
+/// MESH as a 1-dot wireframe. MARKS: dot offsets from ANCHOR, moved as 1 rigid group: 0 rounding per mark.
 pub fn draw3d(mesh: &Mesh, wires: &[(P3, P3)], anchor: (f32, f32), marks: &[(i32, i32, u8)], pose: (f32, f32, f32), bob: f32) -> Vec<u8> {
     draw3d_in(mesh, wires, anchor, marks, pose, bob, Fit::FREE)
 }
@@ -774,9 +742,7 @@ fn persp(p: P3, bob: f32) -> (f32, f32) {
     (p.0 * k, -(p.1 + bob) * k)
 }
 
-/// The fit of MESH in MOTION at turn YAW: every vertex over 1 whole motion (pitch, roll, bob,
-/// the blocked shake) inside the canvas, the swept area centered; a smaller scale only when that
-/// area is larger than the canvas. 0 dots cut off at the canvas edge while it floats.
+/// The fit of MESH at turn YAW: 0 dots cut off over 1 whole motion; a smaller scale only when it is too large.
 pub fn fit(mesh: &Mesh, motion: Motion, yaw: f32) -> Fit {
     let (mut x0, mut x1, mut y0, mut y1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
     let mut take = |yaw: f32, (pitch, roll, bob): (f32, f32, f32)| {
@@ -798,9 +764,7 @@ pub fn fit(mesh: &Mesh, motion: Motion, yaw: f32) -> Fit {
     Fit { scale, cx: w / 2.0 - (x0 + x1) / 2.0 * scale, cy: h / 2.0 - (y0 + y1) / 2.0 * scale }
 }
 
-/// How [`draw3d_lines`] draws the lines. The app: [`Lines::Bresenham`]. The lab's float page
-/// shows the others next to each other: each decides every dot from the float line (0 snap of
-/// the ends to whole dots), so a move by less than 1 dot flips single dots, not the outline.
+/// How [`draw3d_lines`] draws the lines. The app: [`Lines::Bresenham`]; the others: the lab's float page.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Lines {
     /// Now: Bresenham between the rounded ends, then clean.
@@ -809,22 +773,17 @@ pub enum Lines {
     Sampled,
     /// A dot on when its center lies 0.5 dots or less off a line.
     Band,
-    /// Dots on from 6/16 coverage (a 1-dot-wide line over the dot's square, 4x4 samples); a cell
-    /// of frame dots as bright as their mean coverage (a dot that comes or goes shows dim first:
-    /// sub-dot motion in the color, see [`shade`]).
+    /// Dots on from 6/16 coverage; a cell as bright as their mean coverage: sub-dot motion in the color.
     Shade,
     /// The dots of [`Lines::Sampled`], the cell colors of [`Lines::Shade`].
     SampledShade,
     /// The dots of [`Lines::Band`], the cell colors of [`Lines::Shade`].
     BandShade,
-    /// [`Lines::Shade`] with 3 tones, not a ramp (pixel art: 1-2 in-between shades for sub-pixel
-    /// motion, so a tone holds a while and the cells do not shimmer).
+    /// [`Lines::Shade`] with 3 tones, not a ramp: a tone holds a while and the cells do not shimmer.
     Shade3,
-    /// Constant ink per cell (shape matching, not 1 threshold per dot): k = the cell's summed
-    /// coverage, rounded; its k most covered dots on. The line weight stays, the dots slide.
+    /// Constant ink per cell: its k most covered dots on (k = the summed coverage), so the line weight stays.
     Ink,
-    /// The dots of [`Lines::Sampled`]; a cell whose glyph changed in the last [`FADE`] s dimmer,
-    /// back to full over that time (each flip eased in time: temporal anti-aliasing).
+    /// [`Lines::Sampled`]; a cell whose glyph changed in the last [`FADE`] s is dimmer: each flip eased in time.
     SampledFade,
 }
 
@@ -868,9 +827,7 @@ impl Lines {
     }
 }
 
-/// [`Lines::Shade`]: each cell of OUT with frame dots in FRAME_C, dimmed toward the background by
-/// the mean coverage COV of its frame dots in DOTS (a full dot: full color, a faint one: 0.3).
-/// LEVELS: that many tones (None: a ramp).
+/// [`Lines::Shade`]: frame cells dimmed by their mean coverage COV. LEVELS: that many tones (None: a ramp).
 pub fn shade(out: &mut [Cell], dots: &[u8], cov: &[f32], frame_c: super::glyph::Rgb, levels: Option<f32>) {
     shade_sized(out, dots, cov, frame_c, levels, (DW, DH));
 }
@@ -912,8 +869,7 @@ fn seg_dist(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
     (p.0 - a.0 - dx * u).hypot(p.1 - a.1 - dy * u)
 }
 
-/// [`draw3d_in`] with the lines drawn by LINES, and the line coverage per dot (0..1; 1 for the
-/// modes without one).
+/// [`draw3d_in`] with the lines drawn by LINES, and the coverage per dot (1 for the modes without one).
 #[allow(clippy::too_many_arguments)]
 pub fn draw3d_lines(mesh: &Mesh, wires: &[(P3, P3)], anchor: (f32, f32), marks: &[(i32, i32, u8)], pose: (f32, f32, f32), bob: f32, fit: Fit, lines: Lines) -> (Vec<u8>, Vec<f32>) {
     draw3d_sized(mesh, wires, anchor, marks, pose, bob, fit, lines, (DW, DH), 1)
@@ -984,8 +940,7 @@ pub fn draw3d_sized(mesh: &Mesh, wires: &[(P3, P3)], anchor: (f32, f32), marks: 
     };
     match lines {
         Lines::Bresenham => {
-            // Bresenham between the rounded ends: 1 dot per step, 0 doubled dots at the steps,
-            // and the edges of 1 vertex all end on the same dot (sharp corners)
+            // Bresenham between the rounded ends: the edges of 1 vertex all end on the same dot (sharp corners)
             for &(a, b) in &segs {
                 let (mut x, mut y) = (a.0.round() as i32, a.1.round() as i32);
                 let (x1, y1) = (b.0.round() as i32, b.1.round() as i32);
@@ -1074,8 +1029,7 @@ pub fn draw3d_sized(mesh: &Mesh, wires: &[(P3, P3)], anchor: (f32, f32), marks: 
     (dots, cov)
 }
 
-/// The line dots (1) of DOTS, cleaned: lone dots out, then (SPURS) 1-dot spurs off a line
-/// (a dot with 1 neighbor that has 4+ neighbors).
+/// The line dots (1) of DOTS without lone dots and, with SPURS, without 1-dot spurs off a line.
 pub fn clean(dots: &mut [u8], spurs: bool) {
     clean_in(dots, DW, DH, spurs);
 }
@@ -1145,8 +1099,7 @@ mod tests {
 
     #[test]
     fn lines_have_no_loose_ends() {
-        // every regi, every status, 20 s at 10 fps: each line dot touches 2+ dots (a closed
-        // wireframe: 0 lone dots, 0 spurs off a corner)
+        // 20 s at 10 fps: each line dot touches 2+ dots (a closed wireframe: 0 lone dots, 0 spurs off a corner)
         for (i, r) in all().iter().enumerate() {
             for s in 0..5 {
                 for f in 0..200 {
@@ -1192,8 +1145,7 @@ mod tests {
 
     #[test]
     fn eye_patterns_stay_rigid() {
-        // every regi, its own pattern and each override, every status, 10 s at 10 fps: the eyes
-        // all on: 1 shape (moved, never changed); a blink: a subset of it, 0 dot elsewhere
+        // 10 s at 10 fps: the eyes are 1 shape, moved but never changed; a blink is a subset of it
         let eyes = |d: &[u8]| -> Vec<(i32, i32)> { (0..DW * DH).filter(|&i| d[i] == 2).map(|i| ((i % DW) as i32, (i / DW) as i32)).collect() };
         let norm = |e: &[(i32, i32)]| -> Vec<(i32, i32)> {
             let (mx, my) = (e.iter().map(|p| p.0).min().unwrap_or(0), e.iter().map(|p| p.1).min().unwrap_or(0));

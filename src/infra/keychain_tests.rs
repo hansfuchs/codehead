@@ -47,8 +47,7 @@ fn the_password_line_is_plain_in_quotes_or_hex_first() {
     assert_eq!(none, None);
 }
 
-/// The real `security` on a keychain file of its own (never the owner's): `cargo test
-/// keychain -- --ignored`. A sandbox that hides the keychain service fails it.
+/// The real `security` on a keychain file of its own, never the owner's. A sandbox that hides the keychain fails it.
 #[test]
 #[ignore = "needs the macOS keychain service"]
 fn an_added_item_reads_back_with_the_creator_code() {

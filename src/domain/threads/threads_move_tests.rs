@@ -33,8 +33,7 @@ fn pick(repo: Option<&Path>) -> Edit {
     }
 }
 
-/// Auto, the work dir's repo, the repo the thread names already, a dir of 0 git: the label only.
-/// Another repo: the move.
+/// Only another git repo moves the thread; auto, its current repo or a dir of 0 git changes the label only.
 #[test]
 fn only_another_git_repo_moves_the_thread() {
     let (repo_a, repo_b, base) = two_repos("target");
@@ -82,8 +81,7 @@ fn edit_thread(id: &str, edit: &Edit) -> Result<String, String> {
     super::super::edit(id, edit)
 }
 
-/// 0 move for an archived thread, a sub-thread, a thread with running sub-threads, a worktree in
-/// the making.
+/// 0 move for an archived thread, a sub-thread, 1 with running sub-threads, or a worktree in the making.
 #[test]
 fn a_move_is_refused_where_the_checkout_is_not_the_threads_alone() {
     let thread = store::Thread::new("t", "task", Path::new("/repos/a"), vec!["ada".into()]);

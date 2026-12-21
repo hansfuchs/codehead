@@ -83,8 +83,7 @@ fn fixture(name: &str) -> Fixture {
     }
 }
 
-/// HARNESS's fake binary in FIXTURE, run in the sandbox of its policy under TEMPLATE: the
-/// probe's answers, and its stderr (why a try failed).
+/// Runs HARNESS's fake binary in the sandbox under TEMPLATE: the probe's answers, and its stderr (why a try failed).
 fn probe(fixture: &Fixture, harness: &crate::engine::harnesses::Harness, template: Template) -> (Vec<String>, String) {
     let backend = crate::infra::sandbox::backend().unwrap();
     let bin = fixture.base.join("bin").join(harness.bin);
@@ -205,8 +204,7 @@ fn a_sandboxed_agent_of_each_harness_reads_0_keys_and_writes_only_its_worktree()
     }
 }
 
-/// Every drive's spawn goes through the sandbox: the program is bwrap / sandbox-exec, the
-/// harness binary its argument, ~/.ssh hidden.
+/// Every drive's spawn goes through the sandbox: the harness binary is its argument, ~/.ssh hidden.
 #[test]
 fn each_harness_spawns_inside_the_sandbox() {
     let Ok(backend) = crate::infra::sandbox::backend() else {
@@ -370,9 +368,7 @@ fn an_owner_rule_moves_its_path_to_its_level() {
     assert!(!policy.protect.contains(&PathBuf::from("/home/ada/.config/codehead")));
 }
 
-/// What points host-side git elsewhere (the `.git` file, `commondir`) and the rules the agent
-/// is judged by (checks, benches, sequences): read only in every template; the owner's session
-/// sockets and codehead's keys: hidden; the run dir: read only.
+/// What points host-side git elsewhere and the rules the agent is judged by: read only in every template.
 #[test]
 fn git_pointers_judged_rules_and_session_sockets_are_out_of_reach() {
     let mut inputs = inputs(Template::Open, Vec::new());
@@ -404,8 +400,7 @@ fn git_pointers_judged_rules_and_session_sockets_are_out_of_reach() {
     assert!(policy.read.contains(&PathBuf::from("/run/user/1000/codehead")));
 }
 
-/// codehead's own temp files (the owner's prompt, another thread's index copy): 0 read from
-/// a sandbox, though the run dir around them is read only there.
+/// codehead's own temp files (the owner's prompt): 0 read from a sandbox, though the run dir is read only there.
 #[test]
 fn a_sandboxed_process_reads_0_host_temp_files() {
     let backend = match crate::infra::sandbox::backend() {
@@ -435,8 +430,7 @@ fn a_sandboxed_process_reads_0_host_temp_files() {
     assert!(!out.status.success());
 }
 
-/// A worktree's `.git` file is read only (it names the git dir host-side git uses); a main
-/// checkout's `.git` dir stays writable (git writes its index, refs, objects there).
+/// A worktree's `.git` file is read only (it names the git dir); a main checkout's `.git` dir stays writable.
 #[test]
 fn only_a_git_file_is_read_only() {
     let base = std::env::temp_dir().join(format!("codehead-gitfile-{}", std::process::id()));
@@ -472,8 +466,7 @@ fn a_refused_path_comes_out_of_the_tool_output() {
     assert_eq!(blocked_path("error: 3 tests failed"), None);
 }
 
-/// The shared git dir gets a `commondir` of `.`: git still finds itself, the agent finds a
-/// read-only file instead of 0 file (one it wrote would point host-side git at its config).
+/// The shared git dir gets a read-only `commondir` of `.`: one the agent wrote would point host-side git at its config.
 #[test]
 fn the_shared_git_dir_points_at_itself() {
     let dir = std::env::temp_dir().join(format!("codehead-commondir-{}", std::process::id()));
@@ -502,8 +495,7 @@ fn the_shared_git_dir_points_at_itself() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A relative `core.hooksPath` names an untracked dir of the main checkout: read only, also
-/// where the template lets the agent write that checkout (0 diff shows a change there).
+/// A relative `core.hooksPath` names an untracked dir: read only, since 0 diff shows a change there.
 #[test]
 fn the_hooks_dir_host_git_runs_is_read_only() {
     let dir = crate::infra::fixture::temp_dir("hookspath");
@@ -531,8 +523,7 @@ fn the_hooks_dir_host_git_runs_is_read_only() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A main checkout with the default hooks dir: `.git` itself stays written (the index, objects),
-/// its hooks dir read only.
+/// The default hooks dir is read only, `.git` itself stays written (the index, objects).
 #[test]
 fn the_default_hooks_dir_never_locks_the_whole_git_dir() {
     let dir = crate::infra::fixture::temp_dir("default-hooks");
@@ -551,8 +542,7 @@ fn the_default_hooks_dir_never_locks_the_whole_git_dir() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A hooks dir the checkout tracks (`.githooks`): the owner's setup, written. The diff shows
-/// each change, the Changes view ranks it critical.
+/// A hooks dir the checkout tracks (`.githooks`) is written: the diff shows each change.
 #[test]
 fn a_tracked_hooks_dir_is_written() {
     let dir = crate::infra::fixture::temp_dir("hookstracked");

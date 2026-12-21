@@ -1,8 +1,7 @@
 use super::{Command, MouseButton, MouseEvent, MouseEventKind, Position, TextArea};
 
 impl Command {
-    /// Click on a row: that level's row, opened / inserted. Wheel over the open level: its cursor.
-    /// true: used.
+    /// Click on a row: opens or inserts it. Wheel over the open level: moves its cursor. True: used.
     pub(crate) fn mouse(&mut self, event: MouseEvent, input: &mut TextArea) -> bool {
         mouse_command(self, event, input)
     }

@@ -2,8 +2,7 @@ use super::{
     Ask, Drawn, Fold, Hit, Line, Modifier, Picker, Row, Span, Style, Thoughts, UnicodeWidthStr, markdown, theme,
 };
 
-/// Rows of the thoughts above a message (fold KEY), BAR before each: `▸ ∴ 1st line…` folded,
-/// `▾ ∴ text` open (each thought wrapped). Clickable.
+/// Rows of the thoughts above a message (fold KEY), BAR before each: folded, only the 1st line. Clickable.
 pub(super) fn thought_rows(
     drawn: &mut Drawn,
     thoughts: &[String],
@@ -109,8 +108,7 @@ pub(super) fn run_thought_rows(
         drawn.rows.extend(rows);
     }
 }
-/// The rows of open ask A (answered questions, the shown one, its rows: clickable, the hint),
-/// BAR before each. ASK: the view's picker of A.
+/// The clickable rows of an open ask, BAR before each. ASK: the view's picker of `open_ask`.
 pub(super) fn ask_rows(drawn: &mut Drawn, open_ask: &Ask, width: usize, bar: &[Span<'static>], ask: &Picker) {
     // an ask of a subagent: whose it is
     if let Some(sub) = open_ask.input["_subagent"].as_str() {
@@ -229,8 +227,7 @@ fn question_tabs_row(
     ));
 }
 
-/// ROW of a choice, filled to WIDTH; the FOCUSED one: on the accent from the bar on, as the
-/// cursor row of a list.
+/// ROW of a choice, filled to WIDTH; the FOCUSED one is on the accent from the bar on, as a list's cursor row.
 fn close_choice(row: &mut Row, width: usize, bar: usize, focused: bool) {
     let used = crate::ui::padding::width(&row.line);
 

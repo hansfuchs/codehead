@@ -1,7 +1,6 @@
 use super::*;
 
-/// The file read once per content: the same stamp gives the memo's value; an atomic rewrite of
-/// the same size (a new inode) and an append read again.
+/// The same stamp gives the memo's value; an atomic rewrite of the same size and an append read again.
 #[test]
 fn a_file_is_read_again_only_after_a_change() {
     let dir = std::env::temp_dir().join(format!("codehead-memo-{}", std::process::id()));

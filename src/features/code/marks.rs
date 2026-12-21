@@ -1,6 +1,4 @@
-//! Where the lines of a file are on an editor's screen. No editor says it: a file's lines are
-//! found by their text, next to a row that names the file. A file that is not found for sure
-//! is not marked.
+//! Where a file's lines are on an editor's screen, found by their text; a file not found for sure gets 0 marks.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -235,8 +233,7 @@ pub(super) struct Edit {
     pub removed: usize,
 }
 
-// shortcut: 1 block from the first to the last changed line; a real diff once an edit tool
-// changes places far apart in 1 call.
+// shortcut: 1 block from the first to the last changed line; a real diff once 1 call changes places far apart
 pub(super) fn changed(before: &str, after: &str) -> Edit {
     let (old, new): (Vec<&str>, Vec<&str>) = (before.lines().collect(), after.lines().collect());
     let least = old.len().min(new.len());

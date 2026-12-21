@@ -1,12 +1,9 @@
-//! The login of an agent on a thread of a space: the space's subscription of its harness, never
-//! one of another space, never the default login in place of a missing one.
+//! The login of an agent on a thread of a space: the space's own subscription, never the default for a missing one.
 
 use crate::domain::spaces::Space;
 use crate::engine::roster::Agent;
 
-/// The account AGENT's harness signs in to on a thread in SPACE (None: the default login). 0
-/// space: the agent's `account`, as before spaces. Err: the agent works in another space only,
-/// or SPACE has 0 subscription of its harness.
+/// The account for AGENT in SPACE (None: the default login). Err: AGENT is of another space, or 0 subscription.
 pub(crate) fn login_for(agent: &Agent, space: Option<&Space>) -> Result<Option<String>, String> {
     let Some(space) = space else {
         return Ok(agent.account.clone());
@@ -15,8 +12,7 @@ pub(crate) fn login_for(agent: &Agent, space: Option<&Space>) -> Result<Option<S
     resolve(agent, space, &crate::domain::spaces::all())
 }
 
-/// The account of a side job on HARNESS and ACCOUNT for a thread in SPACE: ACCOUNT when SPACE
-/// holds it, else SPACE's 1st subscription of the harness. Err: 0 of the harness in SPACE.
+/// The account of a side job: ACCOUNT when SPACE holds it, else SPACE's 1st of the harness. Err: SPACE has none.
 pub(crate) fn in_space(harness: &str, account: Option<&str>, space: &Space) -> Result<Option<String>, String> {
     let agent = Agent {
         harness: harness.to_string(),
@@ -28,8 +24,7 @@ pub(crate) fn in_space(harness: &str, account: Option<&str>, space: &Space) -> R
     resolve(&agent, space, &[])
 }
 
-/// AGENT may work on a thread of SPACE (`spaces::meet`): join, ⇄ replace, a sequence step, `send`.
-/// Err: the rule, never another space's paths or threads.
+/// AGENT may work on a thread of SPACE. Err: the rule, never another space's paths or threads.
 pub(crate) fn reach(agent: &Agent, space: Option<&str>, spaces: &[Space]) -> Result<(), String> {
     let only = works_in(agent, spaces);
     if crate::domain::spaces::meet(only.as_deref(), space) {
@@ -85,8 +80,7 @@ fn resolve(agent: &Agent, space: &Space, spaces: &[Space]) -> Result<Option<Stri
     Ok(first.split_once('@').map(|(_, account)| account.to_string()))
 }
 
-/// The space AGENT works in only: its `space`, else (an agent from before spaces, on an account)
-/// the space that holds `<harness>@<account>`. None: any space.
+/// The only space AGENT works in: its `space`, else the one that holds its account. None: any space.
 pub(crate) fn works_in(agent: &Agent, spaces: &[Space]) -> Option<String> {
     if agent.space.is_some() {
         return agent.space.clone();

@@ -12,13 +12,11 @@ impl Host {
             "prompt" => command_prompt(request, self),
             "send" => command_send(request, self),
             "answer" => command_answer(request, self),
-            // the owner stops subagent ID: a background one of Claude Code through its master
-            // (TaskStop), a foreground one with its master's turn
+            // a background subagent stops through its master (TaskStop), a foreground one with its master's turn
             "sub_stop" => command_sub_stop(request, self),
             "interrupt" => command_interrupt(self),
             "join" => command_join(request, self),
-            // AGENT leaves; its sequence goes, or (TO: the agent that replaces it) goes to TO: the
-            // current step again with TO's 1st message
+            // TO replaces AGENT and gets its sequence, at the current step; without TO the sequence goes
             "leave" => command_leave(request, self),
             "reload" => command_reload(request, self),
             // the owner's `>sandbox`: 0 agent op (`auth::AGENT_OPS`), 0 MCP tool
@@ -36,9 +34,7 @@ impl Host {
             "stop" => Ok(command_stop(self)),
             // a sub-thread of this thread started (the view made it): its agents' messages wait
             "sub_start" => command_sub_start(request, self),
-            // a sub-thread ended (its host reports, or the view found it gone): its result as a
-            // message of AGENT (its agent; 0: unknown), the waiting messages go once 0 sub-thread
-            // runs. An id not running: 0 effect.
+            // the result comes as a message of AGENT (0: unknown); waiting messages go once 0 sub-thread runs
             "sub_done" => command_sub_done(request, self),
             op if op.starts_with("flow_") => self.sequence_cmd(op, request),
             op => Err(format!("unknown op {op:?}")),
@@ -395,8 +391,7 @@ fn command_leave(request: &Value, host: &mut Host) -> Result<Value, String> {
 }
 
 fn command_reload(request: &Value, host: &mut Host) -> Result<Value, String> {
-    // the agent's profile changed: its idle session ends, the next message starts
-    // the new one (fresh: the harness changed, the conversation does not carry over)
+    // the idle session ends, the next message starts the new one; a changed harness loses the conversation
     let agent = request_text(request, "agent");
     if host.sessions.get(&agent).is_some_and(|live| live.busy) {
         return Err(format!("{agent} is mid-turn"));
@@ -415,8 +410,7 @@ fn command_reload(request: &Value, host: &mut Host) -> Result<Value, String> {
     Ok(json!({}))
 }
 
-/// AGENT runs out of the sandbox for this thread (OUT), or back in it: its idle session ends, the
-/// next message resumes the conversation in the new box. Mid-turn: 0 change.
+/// AGENT's idle session ends, the next message resumes the conversation in the new box. Mid-turn: 0 change.
 fn command_sandbox(request: &Value, host: &mut Host) -> Result<Value, String> {
     let agent = request_text(request, "agent");
     let out = request["out"].as_bool().unwrap_or(false);
@@ -488,8 +482,7 @@ fn left_in_worktree(host: &Host) -> String {
     }
 }
 
-/// The checks of the thread's tree that are red or stale (the gate's items, 0 unread count).
-/// Empty: green, or 0 check confirmed in the repo.
+/// The checks of the thread's tree that are red or stale. Empty: green, or 0 check confirmed in the repo.
 fn unverified_checks(host: &Host) -> Vec<String> {
     let Some(ledger) = crate::engine::checks::load(&host.id) else {
         return Vec::new();
@@ -507,8 +500,7 @@ fn unverified_checks(host: &Host) -> Vec<String> {
 fn command_tool(request: &Value, host: &mut Host) -> Result<Value, String> {
     let name = request_text(request, "name");
 
-    // the host runs a tool outside the sandbox: only those that write codehead's records (read
-    // only in the sandbox); the rest runs in the agent's own MCP server
+    // only tools that write codehead's records run here: those are read only in the sandbox
     if !crate::engine::mcp::writes_records(&name, request["args"]["op"].as_str().unwrap_or_default()) {
         return Err(format!("tool {name}: runs in the agent's MCP server, not in the host"));
     }

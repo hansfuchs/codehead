@@ -75,8 +75,7 @@ fn attach_hands_the_filter_to_the_child_at_its_fd() {
     assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), program().len().to_string());
 }
 
-/// A start without `pre_exec` (`posix_spawn`): the filter of a `--seccomp FD` command reaches
-/// the child at `FD` too; another command gets 0 fd.
+/// A start without `pre_exec`: the filter of a `--seccomp FD` command reaches the child at `FD` too, others get 0 fd.
 #[test]
 fn a_spawned_child_gets_the_filter_at_its_fd() {
     let mut command = Command::new("sh");

@@ -31,8 +31,7 @@ pub(super) struct AgentState {
     pub(super) agents_focus: Option<AgentsFocus>,
     /// The region that had the keys before the agents box: esc gives them back.
     pub(super) before: Option<super::Region>,
-    /// The next sent message goes to this agent (its sequence waits) and the @named ones, not the
-    /// default.
+    /// The next sent message goes to this agent (its sequence waits) and the @named ones, not the default.
     pub(super) reply_to: Option<String>,
     /// The agents of the menu's agent rows, as the menu opened (ids stay valid after a join).
     pub(super) menu_agents: Vec<String>,
@@ -72,8 +71,7 @@ impl AgentState {
         }
     }
 
-    /// The agents the @ list shows: members, and those that work in the thread's space or in
-    /// any space.
+    /// The agents the @ list shows: members, and those that work in the thread's space or in any space.
     pub(super) fn reach(&self) -> Vec<crate::domain::agents::Agent> {
         self.roster
             .iter()

@@ -33,10 +33,7 @@ impl View {
         self.stream.dirty = true;
     }
 
-    /// The regions tab walks, as they lie on screen, left to right, then top to bottom: the
-    /// view (changes: its panel, the repo tabs, the review; merge; files), then the chat column
-    /// down to the prompt (the chat tab's agents box, an open question, the chat's sections, the prompt). Shift+tab:
-    /// the same way back.
+    /// The regions tab walks, left to right, then top to bottom: the view, then the chat column down to the prompt.
     pub(super) fn regions(&self) -> Vec<Region> {
         let mut regions = Vec::new();
 
@@ -59,8 +56,7 @@ impl View {
         regions
     }
 
-    /// The tab's content has the keys (the chat: its prompt), not the agents box, not the prompt
-    /// right of a view.
+    /// The tab's content has the keys (the chat: its prompt), not the agents box, not the prompt right of a view.
     pub(super) fn tab_keys(&self) -> bool {
         match self.region() {
             Region::Agents => false,
@@ -169,9 +165,7 @@ impl View {
         self.set_region(to);
     }
 
-    /// Tab stays inside: a dropdown of the prompt, shell mode (completion), the shell dir input,
-    /// the history search, a text box of a view (a comment, the commit message, a filter, a PR
-    /// title / body).
+    /// Tab stays inside: a prompt dropdown, shell mode, the shell dir input, the history search, a view's text box.
     pub(super) fn tab_is_local(&mut self) -> bool {
         match self.region() {
             Region::Prompt => {

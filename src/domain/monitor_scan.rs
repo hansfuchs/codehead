@@ -1,5 +1,4 @@
-//! The watch calls in a thread's event log, as rows for `monitors::parse`. Each read takes only
-//! the events written since the last one: a log grows to MBs, a read runs per log change.
+//! The watch calls in a thread's event log; each read takes only the new events, as a log grows to MBs.
 use std::collections::HashMap;
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
@@ -14,15 +13,13 @@ struct Scan {
     tail: Tail,
     /// The log file read (its inode): a rewrite (a new file at the path) reads again from 0.
     file: u64,
-    /// Watch rows (Monitor, background command, `TaskStop`, a command still running at its
-    /// turn's end), in log order.
+    /// Watch rows, in log order; a command still running at its turn's end is one too.
     rows: Vec<Value>,
     /// Tool call id → its row.
     at: HashMap<String, usize>,
     /// Commands of a harness with 0 background flag (codex) with 0 result yet, per agent.
     running: HashMap<String, Vec<(String, Value)>>,
-    /// Per agent: the start of its harness's last run (`Kind::Prefix`). Its harness ended the
-    /// tasks of the runs before: their rows count no more.
+    /// Per agent: the start of its harness's last run. The tasks of earlier runs ended with their harness.
     starts: HashMap<String, u64>,
 }
 
@@ -124,8 +121,7 @@ impl Scan {
     }
 }
 
-/// The watch rows of thread ID's LIVE agents, from its event log: the new events read, the
-/// rows of a harness run before the agent's last one left out.
+/// The watch rows of thread ID's LIVE agents, without the rows from before each agent's last harness run.
 pub(crate) fn rows(id: &str, live: &[String]) -> Vec<Value> {
     static CACHE: OnceLock<Mutex<HashMap<PathBuf, Scan>>> = OnceLock::new();
 

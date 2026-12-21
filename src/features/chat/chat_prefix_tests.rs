@@ -46,8 +46,7 @@ fn live(thread: &mut Thread, text: &str) {
     });
 }
 
-/// A streamed chunk on kept rows (`prefix`) draws exactly what a full draw draws, in both looks;
-/// a logged event draws all again.
+/// A streamed chunk on kept rows (`prefix`) draws exactly what a full draw draws; a logged event draws all again.
 #[test]
 fn kept_rows_of_earlier_turns_draw_the_same_as_a_full_draw() {
     let mut thread = turns(30);
@@ -87,8 +86,7 @@ fn kept_rows_of_earlier_turns_draw_the_same_as_a_full_draw() {
     }
 }
 
-/// A new logged message in the current turn keeps the earlier turns' rows; a turn change of
-/// state (an agent at work) draws all again. Both: the same rows as a full draw.
+/// A new message in the current turn keeps the earlier turns' rows; a turn change of state draws all again.
 #[test]
 fn a_logged_event_keeps_earlier_turns_and_draws_the_same() {
     let mut thread = turns(30);

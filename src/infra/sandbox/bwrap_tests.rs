@@ -88,8 +88,7 @@ fn a_layer_without_overlays_is_a_plain_write() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
-/// In a sandbox already: an outer layer takes the writes, a host overlay stays read only, the
-/// rest gets a layer of its own.
+/// In a sandbox already: an outer layer takes the writes, a host overlay stays read only, the rest gets its own layer.
 #[test]
 fn a_layer_on_an_overlay_binds_instead_of_a_nested_overlay() {
     let home = crate::infra::fixture::temp_dir("bwrap-layers");
@@ -127,8 +126,7 @@ fn a_layer_on_an_overlay_binds_instead_of_a_nested_overlay() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
-/// The mount of PATH by a plain scan: the longest point above it (0 `/`), the last one of
-/// equal points.
+/// The mount of PATH by a plain scan: the longest point above it (0 `/`), the last one of equal points.
 fn scanned(mounts: &[Mount], path: &Path) -> Option<bool> {
     let mut best: Option<&Mount> = None;
 

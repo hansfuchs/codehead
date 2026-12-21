@@ -1,6 +1,4 @@
-//! A guard note at the end of an agent's turn (`Kind::Guard`): the refs of other work it moved,
-//! each with its put-back command behind a copy button, and what came or changed that runs as
-//! the owner later. A hairline opens it.
+//! A guard note at the end of a turn (`Kind::Guard`): moved refs of other work and what runs as the owner later.
 
 use super::{Row, Span, Style, UnicodeWidthStr, markdown, notes::hairline, theme};
 use crate::engine::store::{MovedRef, later_headline, refs_headline};

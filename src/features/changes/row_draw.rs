@@ -118,8 +118,7 @@ fn comment_line(
         CLine::Head => {}
     }
 
-    // the 1st row: picked mark, severity, id, lines, author (you / @agent), sent; folded:
-    // the count of the lines and replies out of view, the unseen replies
+    // folded, the 1st row also counts the lines and replies out of view and the unseen replies
     comment_head_line(view, inner, bar, comment, style)
 }
 
@@ -359,7 +358,6 @@ fn diff_line(
 }
 
 /// The border style of file I's box: accent on the file of the cursor.
-/// The panel's keys on a file row: that file.
 fn border(i: usize, view: &View) -> Style {
     let on = match view.scm.file_at() {
         Some(file) => file == i,
@@ -371,8 +369,7 @@ fn border(i: usize, view: &View) -> Style {
     if on { theme::accent() } else { theme::line() }
 }
 
-/// The head row of file I (FILE): reviewed mark, staged mark, path (filter hits marked), level,
-/// category, size.
+/// The head row of file I (FILE).
 fn head_line(i: usize, file: &FileDiff, width: usize, view: &View) -> Line<'static> {
     let reviewed = view.is_reviewed(file);
     let updated = !reviewed && view.marks.contains_key(&file.path);
@@ -395,8 +392,7 @@ fn head_line(i: usize, file: &FileDiff, width: usize, view: &View) -> Line<'stat
         None => Span::raw(""),
     };
 
-    // 0 rule: the head's own bg sets the file apart, a bar marks the file of the cursor; on the
-    // cursor row 0 bar: the highlight would underline it
+    // a bar marks the file of the cursor, but not on the cursor row: the highlight would underline it
     let on_cursor = !view.scm.focus
         && view
             .layout

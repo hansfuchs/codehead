@@ -8,8 +8,7 @@ fn cursor_areas(app: &mut App, width: u16, height: u16) -> Vec<ratatui::layout::
     crate::ui::theme::cursor_areas(terminal.backend().buffer())
 }
 
-/// Every tab of the start screen, with the keys on the tab row and on the tab's content: max.
-/// 1 area on the accent bg, the 1 place the keys act.
+/// Every tab has max. 1 area on the accent bg: the 1 place the keys act.
 #[test]
 fn every_tab_has_max_1_cursor() {
     crate::engine::sequences::fixtures::install();

@@ -1,14 +1,4 @@
-//! The thread list of the threads popup: over a thread (a quick switch, type to filter), over the
-//! start screen (manage: multi-select, letter keys). 1 look: thread cards, the repo
-//! tabs, the view tabs (active · archived; the start screen also: worktrees
-//! without thread, claude sessions: their rows are the host's), the status tabs (open · stale ·
-//! shipped · all: a fixed row above the list, out of its scroll), a name filter.
-//!
-//! Actions on the card under the cursor (the start screen: or the selection): open, archive /
-//! unarchive, mark open / mark shipped / unmark (the owner's status where the derived one is
-//! wrong), edit, delete. ctrl+.: their dropdown (both tabs); the start screen also: a u o s x e d.
-//! Archive and delete ask first (1 row). Edit: a form (title, repo, linked repos, agents). The
-//! jobs run off the UI thread; their result shows on the list's last row.
+//! The thread list, as a quick switch over a thread and as the manage view over the start screen.
 
 use crate::ui::dissolve::Dissolve;
 use std::collections::{HashMap, HashSet};
@@ -189,8 +179,7 @@ fn repo_name(path: &Path) -> String {
     )
 }
 
-/// Archive / delete wait for a yes. HELD: threads an archive held (`NotArchived::Held`), their
-/// risks: the 2nd question, its yes archives them anyway.
+/// Archive / delete wait for a yes. HELD: threads an archive held, with risks; the 2nd yes archives them anyway.
 struct Pending {
     act: Act,
     ids: Vec<String>,
@@ -260,8 +249,7 @@ pub(crate) struct ThreadList {
     /// The picked status tab (None: the section of the thread in view, else open).
     pub stat_pick: Option<StatusTab>,
     pub focus: Focus,
-    /// Manage: rows of the host's views (worktrees, claude): the counts on the view tabs, their
-    /// repos in the repo tabs.
+    /// Manage: rows of the host's views (worktrees, claude): the counts on the view tabs, their repos in the repo tabs.
     pub extra: [(usize, Vec<Option<PathBuf>>); 2],
     /// Jobs run on their own thread (tests: at once, the perf case: on their thread).
     pub inline: bool,
@@ -362,8 +350,7 @@ impl ThreadList {
         self.reload();
     }
 
-    /// New cards (a read): the cursor stays on its thread. Moved cards (a job on its way) as
-    /// the job leaves them.
+    /// Takes the cards of a read: the cursor stays on its thread, cards of a running job stay as the job leaves them.
     pub(crate) fn set_cards(&mut self, cards: Vec<Card>) {
         set_cards_thread_list(self, cards);
     }
@@ -434,8 +421,7 @@ struct JobState {
     actions: Option<usize>,
     pending: Option<Pending>,
     job: Option<Receiver<JobEnd>>,
-    /// Cards a job acts on, as the job leaves them (Some: their new state; None: gone): shown at
-    /// once, over every read until the 1st read after the job's end.
+    /// Cards a job acts on (Some: new state, None: gone): they win over every read until the 1st after the job's end.
     moved: HashMap<String, Option<String>>,
     /// A job ended: the next read clears `moved`.
     settle: bool,

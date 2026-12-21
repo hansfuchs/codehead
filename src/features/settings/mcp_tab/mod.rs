@@ -1,8 +1,4 @@
-//! Settings › mcp servers. codehead's own servers (`mcp.toml`: every harness, the agents that
-//! list them) and the servers each harness has on its own (union), grouped by source. A filter
-//! on top; a "needs action" box (sign-in, failure, approval) above the groups. Entering the tab
-//! starts a refresh in the background: the harness CLIs (`claude mcp list` checks every server,
-//! up to 1 min.) and a probe of codehead's servers.
+//! Settings › mcp servers: codehead's own servers (`mcp.toml`) and those each harness has, grouped by source.
 
 use std::collections::BTreeMap;
 use std::collections::HashSet;
@@ -139,8 +135,7 @@ pub(crate) struct McpTab {
     saving: Option<Box<EditForm>>,
     /// A sign-in the screen runs in the plain terminal (its CLI needs one).
     login: Option<Login>,
-    /// The server signed in to last: the refresh after it tells whether it connects. true: a
-    /// refresh started before the sign-in still runs, its result is old.
+    /// The server signed in to last. True: a refresh from before the sign-in still runs, its result is old.
     checking: Option<(String, bool)>,
 }
 
@@ -497,8 +492,7 @@ fn run_mcp_tab(mcp_tab: &mut McpTab, then: Then) {
             mcp_tab.agents = roster::active();
             self::say(format!("{name}: deleted"), false, mcp_tab);
         }
-        // the harness CLI (`codex mcp list`, `claude mcp remove`), the keychain: seconds, off
-        // the UI thread (tests: at once)
+        // the harness CLI and the keychain take seconds: off the UI thread (tests: at once)
         Then::Import {
             harness,
             name,

@@ -10,9 +10,7 @@ fn branch_exists(dir: &Path, branch: &str) -> bool {
     .0
 }
 
-/// `git ARGS` in DIR with 0 hook: the git the host runs for an agent's branch ops (switch,
-/// rename, their fetch and push), whose checkout's hooks and what they read (`package.json`) are
-/// the agent's text.
+/// `git ARGS` in DIR with 0 hook: the host runs it, and the checkout's hooks are the agent's text.
 fn git_unhooked(dir: &Path, args: &[&str]) -> (bool, String, String) {
     let guards = crate::infra::git::agent_guard_args();
     let guards: Vec<&str> = guards.iter().map(String::as_str).collect();
@@ -114,9 +112,7 @@ pub(crate) fn check_branch(branch: &str) -> Result<(), String> {
 pub(crate) fn protected(branch: &str, default: Option<&str>) -> bool {
     matches!(branch, "main" | "master" | "develop" | "trunk") || Some(branch) == default
 }
-/// Rename branch OLD of checkout DIR to NEW: local (`git branch -m`), the worktree's pin, the
-/// remote branch when OLD has an upstream (GitHub: its rename API, open PRs follow; else NEW
-/// pushed, OLD kept there). Ok: what changed.
+/// Renames branch OLD to NEW: local, the worktree's pin, and the remote if OLD has an upstream. Ok: what changed.
 pub(crate) fn rename_branch(dir: &Path, old: &str, new: &str) -> Result<String, String> {
     if old == new {
         return Ok("branch unchanged".into());
@@ -208,8 +204,7 @@ fn rename_remote_branch(
 
     Ok(done.join(" · "))
 }
-/// `set_title`: thread ID's title TITLE, its branch BRANCH (a codehead worktree's own branch
-/// only). An owner-written title stays. Ok: what changed.
+/// Sets thread ID's title and its worktree's own branch. An owner-written title stays. Ok: what changed.
 pub(crate) fn set_title(id: &str, title: &str, branch: Option<&str>) -> Result<String, String> {
     use crate::engine::store;
     let thread = store::load(id).ok_or_else(|| format!("no thread {id}"))?;
@@ -264,10 +259,7 @@ pub(crate) fn set_title(id: &str, title: &str, branch: Option<&str>) -> Result<S
     })
 }
 
-/// The `title` op's BRANCH in an existing checkout DIR. Its branch landed (every commit in the
-/// default branch, e.g. `feat/x` at main's tip): NEW made at the same commit and switched to,
-/// files kept, so the thread's commits never go onto the landed branch. Else the branch stays:
-/// other work of the owner may sit on it.
+/// Switches DIR to NEW only when its branch landed; else the branch stays, as the owner's work may sit on it.
 pub(crate) fn branch_off_landed(dir: &Path, new: &str) -> String {
     let current = crate::domain::threads::current_branch(dir);
     let kept = format!("branch kept: {current}, an existing checkout (0 codehead worktree)");

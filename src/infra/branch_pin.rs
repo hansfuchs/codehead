@@ -1,13 +1,4 @@
-//! A thread's worktree stays on its thread's branch: a `post-checkout` hook of that worktree
-//! only switches back at once when a checkout (`git switch main`, an editor's branch picker, …)
-//! moves HEAD to another branch, and exits 1: a `git checkout main && git pull` stops there.
-//! Git has 0 hook before a checkout: a `reference-transaction` abort comes after the files changed
-//! (HEAD stays, the index and files of the other branch stay). A detached HEAD (rebase, bisect,
-//! `git switch --detach`) passes. Override once: `CODEHEAD_ALLOW_SWITCH=1 git switch …`.
-//!
-//! Only this worktree: its own `core.hooksPath` (`extensions.worktreeConfig`) →
-//! `<git-dir>/codehead-hooks/`, the other hooks of the repo (`core.hooksPath` of the repo or the
-//! user, else `<common-dir>/hooks`) as symlinks there: 0 extra process per hook.
+//! Keeps a thread's worktree on its branch: its own `post-checkout` hook switches back and exits 1.
 
 use std::path::{Path, PathBuf};
 
@@ -48,8 +39,7 @@ if [ "$3" = 1 ] && [ -n "$want" ] && [ -z "$CODEHEAD_ALLOW_SWITCH" ]; then
 fi
 "#;
 
-/// Pin the linked worktree WT to BRANCH (again: the hooks of the repo now). Err: git's message;
-/// the main checkout or a `core.worktree` repo: Ok, 0 pin.
+/// Pins the linked worktree to BRANCH. The main checkout or a `core.worktree` repo: Ok, 0 pin.
 pub(crate) fn pin(work_tree: &Path, branch: &str) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
 
@@ -124,9 +114,7 @@ pub(crate) fn pin(work_tree: &Path, branch: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// The hooks dir of the repo for worktree WT: the last `core.hooksPath` outside the worktree's
-/// own config, else `<COMMON>/hooks`. A relative one (`.husky`) resolves in the main checkout,
-/// never in WT: the agent writes WT, and the host's commits there run these hooks as the owner.
+/// The repo's hooks dir. A relative one resolves in the main checkout: the agent writes the worktree.
 pub(crate) fn repo_hooks(checkout: &Path, common: &Path) -> PathBuf {
     let (_, output, _) = git(
         checkout,
@@ -154,10 +142,7 @@ pub(crate) fn is_exec(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
 }
 
-/// GIT ARGS, a checkout or switch (GLOBALS: the options before it), with `GUARD`'s check: in
-/// the sandbox the sandbox's own hooks dir (`engine::sandbox::hooks`) replaces the worktree's,
-/// so the git shim checks there. HEAD moved to a branch off the pinned one: back, exit 1. Else
-/// git's exit code.
+/// Runs git ARGS (a checkout or switch) with `GUARD`'s check: in the sandbox the worktree's own hook does not run.
 pub(crate) fn held(git: &Path, args: &[std::ffi::OsString], globals: &[std::ffi::OsString]) -> i32 {
     let output = |words: &[&str]| -> Option<String> {
         let out = std::process::Command::new(git)

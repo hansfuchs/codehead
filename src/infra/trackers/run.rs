@@ -36,8 +36,7 @@ pub(super) fn glab(dir: &Path, args: &[&str]) -> Result<String, String> {
         .text("glab", CALL_MAX)
 }
 
-/// POST BODY (JSON) to URL with header HEADER (`Name: value`, a secret): the response text.
-/// The header goes through a 0600 file, never the command line.
+/// The response to BODY (JSON). HEADER is a secret: it goes through a 0600 file, never the command line.
 pub(super) fn post(url: &str, header: &str, body: &str) -> Result<String, String> {
     if let Some(why) = blocked("curl") {
         return Err(why);

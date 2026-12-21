@@ -38,8 +38,7 @@ fn an_error_is_its_cause_not_the_advice_after_it() {
     assert_eq!(text("first\nthe hook says no\n\n"), "the hook says no");
 }
 
-/// A child past its deadline ends with its group; a child that leaves a background process
-/// holding the pipes never blocks the caller.
+/// A child past its deadline ends with its group; a background process that holds the pipes never blocks the caller.
 #[test]
 fn a_late_child_and_its_background_end() {
     let mut late = Command::new("sh");

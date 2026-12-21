@@ -1,11 +1,4 @@
-/**
- * Renders the glyph-dither models (src/lib/glyph3d.ts) side by side into 1 PNG, as the site draws
- * them: ember glyphs on the graph's dark box. 0 dependency: Node strips the types, zlib packs the PNG.
- *
- *   node site/scripts/model-preview.ts [model…] [--time=1] > models.png
- *
- * 0 model: all of them.
- */
+/** Renders the glyph-dither models side by side into 1 PNG: model-preview.ts [model…] [--time=1] > models.png */
 
 import { deflateSync } from 'node:zlib';
 import { CELLS, MODELS, renderModel } from '../src/lib/glyph3d.ts';

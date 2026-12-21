@@ -1,6 +1,4 @@
-//! The bench's branch checkouts: 1 per thread, its build inside (0.8 to 1.6 GB for a cargo repo;
-//! 19 kept checkouts held 17 GB). They go with their thread (archive, delete) and after a day
-//! without a bench run.
+//! The bench's branch checkouts, 1 per thread: big (up to 1.6 GB), so they go with it or after a day unused.
 
 use super::{Path, client, drop_worktree, store};
 

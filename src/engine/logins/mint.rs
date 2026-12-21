@@ -1,7 +1,4 @@
-//! A harness command that mints a token (`claude setup-token`) runs on the owner's terminal
-//! under `script`: the owner sees its screen and types into it (a code to paste), `script` keeps
-//! a copy of the output, codehead reads the token from it. The copy lives in the host's temp dir
-//! (0700, hidden from every sandbox) and is gone right after.
+//! A harness command that mints a token runs on the owner's terminal under `script`; codehead reads its output.
 
 use std::path::Path;
 
@@ -37,9 +34,7 @@ pub(super) fn script_args(os: &str, file: &Path, command: &[&str]) -> Vec<String
     vec!["-q".into(), "-e".into(), "-c".into(), command.join(" "), file]
 }
 
-/// The token in the terminal output TEXT: from the last MARKS.0 (its prefix; a screen redraws)
-/// up to MARKS.1, its wrapped pieces joined. A screen that places text by cursor moves, not
-/// line breaks (Claude Code's), works too. None: 0 token there.
+/// From the last MARKS.0 (a screen redraws) up to MARKS.1, wrapped pieces joined. None: 0 token there.
 pub(super) fn token_in(text: &str, marks: (&str, &str)) -> Option<String> {
     let plain = strip_escapes(text);
     let from = &plain[plain.rfind(marks.0)?..];
@@ -54,8 +49,7 @@ pub(super) fn token_in(text: &str, marks: (&str, &str)) -> Option<String> {
     (token.len() >= marks.0.len() + 20).then_some(token)
 }
 
-/// TEXT without terminal escapes and carriage returns. A cursor move becomes a space (it
-/// separates what it moves between), a color code nothing.
+/// A cursor move becomes a space (it separates what it moves between), a color code nothing.
 pub(super) fn strip_escapes(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();

@@ -1,19 +1,4 @@
-//! Agents: 1 TOML file per agent in `<shared>/agents/<name>.toml` (`engine::shared_dir`). A file a person edits by
-//! hand is the same file codehead writes.
-//!
-//! ```toml
-//! harness = "claude"
-//! account = "work"     # optional: a subscription account (`codehead account`)
-//! space = "work"       # optional: works in this space only
-//! model = "opus"
-//! effort = "high"
-//! mode = "autopilot"   # autopilot | edits | supervised | plan
-//! color = "blue"
-//! style = "mecha"
-//! voice = "…"
-//! prompt = """…"""        # instructions
-//! sprite = { id = "regi:31 eyes=3", rows = [...] }
-//! ```
+//! Agents: 1 TOML file per agent in `<shared>/agents/<name>.toml`, for people and codehead to edit.
 
 use std::path::PathBuf;
 
@@ -26,13 +11,10 @@ pub(crate) struct Agent {
     pub name: String,
     #[serde(default = "claude")]
     pub harness: String,
-    /// The subscription account the harness signs in to (`engine::accounts`). Unset: the
-    /// harness's own login.
+    /// The subscription account the harness signs in to. Unset: the harness's own login.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub account: Option<String>,
-    /// The space it works in only (`domain::spaces` id). Unset: any space, on the subscription
-    /// of the thread's space; an agent on an account: the space that holds it
-    /// (`accounts::login_for`).
+    /// The only space it works in (`domain::spaces` id). Unset: any; an agent on an account: the space that holds it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub space: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -64,8 +46,7 @@ pub(crate) struct Agent {
     /// codehead MCP servers the agent gets (names in `mcp.toml`; empty: 0).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mcp: Vec<String>,
-    /// `off`: this agent runs 0 sandbox (its card says `⚠ unsandboxed`), for the work the
-    /// sandbox refuses. Unset: the setting `sandbox`.
+    /// `off`: this agent runs 0 sandbox, for the work the sandbox refuses. Unset: the setting `sandbox`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sandbox: Option<String>,
     /// Archived agents keep their file (old threads still show them) but leave every list.
@@ -74,8 +55,7 @@ pub(crate) struct Agent {
 }
 
 impl Agent {
-    /// The agent runs 0 sandbox on THREAD: its file says `sandbox = "off"`, or the owner let it
-    /// out of the sandbox for THREAD (`>sandbox`).
+    /// True: its file says `sandbox = "off"`, or the owner let it out of the sandbox for THREAD (`>sandbox`).
     pub(crate) fn sandbox_off(&self, thread: Option<&crate::engine::store::Thread>) -> bool {
         self.sandbox.as_deref() == Some("off") || thread.is_some_and(|thread| thread.outside_sandbox(&self.name))
     }

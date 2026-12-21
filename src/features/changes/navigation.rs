@@ -1,8 +1,7 @@
 use super::{Act, Body, Comment, FileDiff, Row, View, lkey, worktree_lines, write_marks};
 
 impl View {
-    /// Where the IDE opens: the 1st selected line (in the cursor's file, else the 1st file with
-    /// a selection), else the cursor's line; a removed line: the worktree line it sat before.
+    /// Where the IDE opens: the 1st selected line, else the cursor's; a removed line: the line it sat before.
     pub(super) fn open_spot(&self) -> Option<(String, u32)> {
         open_spot_view(self)
     }
@@ -72,8 +71,7 @@ impl View {
         self.scm.msg_focus = false;
     }
 
-    /// commit thread / all: MESSAGE in the commit box (an owner's own text stays), the keys on it, the
-    /// staged files read again.
+    /// Puts MESSAGE in the focused commit box (an owner's own text stays) and reads the staged files again.
     pub(crate) fn ship_message(&mut self, message: &str) {
         self.focus_panel(true);
 
@@ -134,8 +132,7 @@ impl View {
         }
     }
 
-    /// Enter / a click on comment row I: a folded comment unfolds (its whole thread), an unfolded
-    /// one names the keys (a click: edits the row's text).
+    /// Unfolds a folded comment's thread; an unfolded one names the keys, or a CLICK edits the row's text.
     pub(super) fn open_comment_row(&mut self, i: usize, click: bool) -> Act {
         open_comment_row_view(self, i, click)
     }

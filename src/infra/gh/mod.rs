@@ -1,8 +1,4 @@
-//! GitHub pull requests over the gh CLI: 1 GraphQL query per PR (everything the merge tab
-//! shows), 1 per list (the owner's PRs), the edits as `gh pr …` / REST calls. Every call blocks:
-//! the callers run them off the UI thread.
-//!
-//! The merge tab keeps the calls per minute down (merge.rs).
+//! GitHub pull requests over the gh CLI. Every call blocks: the callers run them off the UI thread.
 
 use std::path::Path;
 use std::process::Command;
@@ -176,8 +172,7 @@ pub(crate) struct Comment {
     pub reactions: Vec<(String, u32)>,
 }
 
-/// A comment of the conversation with its replies (a review thread: the 1st comment and the
-/// rest), PATH / LINE for a thread on the diff.
+/// A comment with its replies (a review thread: the 1st comment and the rest); PATH / LINE: a thread on the diff.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Thread {
     pub root: Comment,

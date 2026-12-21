@@ -1,6 +1,4 @@
-//! ctrl+click on a URL anywhere on screen: the URL under the mouse, read from the last drawn
-//! frame (every view: changes, chat, merge, files, menus). A URL cut over 2+ rows (a wrap at the
-//! row end) is joined from the rows above and below.
+//! ctrl+click on a URL anywhere on screen: read from the last drawn frame, joined when cut over 2+ rows.
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Position;
@@ -71,8 +69,7 @@ fn at_end(chars: &[char], end: usize) -> bool {
         .all(|ch| ch.is_whitespace() || matches!(ch, '│' | '┃' | '▐' | '█' | '░' | '┆'))
 }
 
-/// The URL at AT in BUF: a run of URL chars with `http://` / `https://` in it, its parts on the
-/// rows above / below joined when the run is cut at a row end. Trailing `.,;:)'` drop.
+/// The URL at AT in BUF, joined with the rows above / below when cut at a row end. Trailing `.,;:)'` drop.
 pub(crate) fn at(buf: &Buffer, at: Position) -> Option<String> {
     let area = buf.area;
     if !area.contains(at) {
@@ -111,8 +108,7 @@ pub(crate) fn at(buf: &Buffer, at: Position) -> Option<String> {
         let Some((ns, ne)) = first_run(&down) else { break };
         let piece: String = down[ns..ne].iter().collect();
 
-        // a URL-like piece (or a cut right after a URL separator) goes on the URL; a new URL or
-        // a plain word (the next sentence) does not
+        // a URL-like piece (or a cut right after a URL separator) goes on the URL; a new URL or a plain word does not
         let urlish = piece.contains(['/', '?', '=', '&', '#', '%', '_', '~'])
             || text.ends_with(['/', '-', '_', '.', '=', '&', '?', '#']);
         if piece.contains("://") || !urlish {

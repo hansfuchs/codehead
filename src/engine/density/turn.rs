@@ -9,9 +9,7 @@ use super::{Finding, Mode, fix, linted, own_linters, scan};
 /// Max. lines of a note in mode note.
 const MAX_NOTE_LINES: usize = 20;
 
-/// The check on the lines added from tree FROM to tree TO in the worktree DIR (`--relative`:
-/// files below DIR only). Mode fix: the blank lines go into the files. The note for the agent;
-/// None: 0 findings. Some in mode fix: files changed.
+/// The check on the lines added from tree FROM to TO: the agent's note (None: 0 findings). Mode fix edits the files.
 pub(crate) fn after_turn(dir: &Path, from: &str, to: &str, mode: Mode) -> Option<String> {
     if mode == Mode::Off || from == to {
         return None;
@@ -31,8 +29,7 @@ pub(crate) fn after_turn(dir: &Path, from: &str, to: &str, mode: Mode) -> Option
     note(&found, mode)
 }
 
-/// The findings of PATH, written into the file in mode fix. None: 0 findings, a file the check
-/// skips, a write that failed.
+/// The findings of PATH, fixed in mode fix. None: 0 findings, a file the check skips, a write that failed.
 fn file_findings(
     dir: &Path,
     path: &str,
@@ -135,8 +132,7 @@ fn note(found: &[(String, Vec<Finding>)], mode: Mode) -> Option<String> {
     Some(format!("{text}\n{rule}"))
 }
 
-/// The lines of the fixed places in the fixed file, 1-based: `12, 40` (an inserted blank line, a
-/// guard whose blank line went).
+/// The lines of the fixed places in the fixed file, 1-based: `12, 40`.
 fn fixed_at(findings: &[Finding]) -> String {
     let mut shift = 0_isize;
     let mut places = Vec::new();

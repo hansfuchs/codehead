@@ -85,8 +85,7 @@ fn run(lines: &str) -> Arc<Mutex<Fake>> {
     state
 }
 
-/// The lines reach the protocol; a broken line before the setup ends the session with why;
-/// stdout's end ends it.
+/// A broken line before the setup ends the session with why; stdout's end ends it.
 #[test]
 fn lines_reach_the_protocol_a_broken_setup_ends_it() {
     let good = run("{\"setup\": true}\n{\"n\": 1}\n");

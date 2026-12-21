@@ -1,11 +1,9 @@
-//! The token of 1 gh login (`gh auth token --user`): a thread of a space calls GitHub as its
-//! space's user. Host memory only: never in a file, a log or a sandbox's env.
+//! The token of 1 gh login, for the threads of a space. Host memory only: never in a file, a log or a sandbox's env.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-/// The token of gh login USER, read once per process. None: 0 user, 0 such login (asked again
-/// next time: the owner may log in meanwhile).
+/// The token of gh login USER, read once per process. None: 0 user or 0 such login (asked again next time).
 pub(crate) fn token(user: &str) -> Option<String> {
     static TOKENS: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
 

@@ -1,9 +1,4 @@
-//! codehead's Docker API proxy for sandboxes. The daemon's socket stays hidden (a container
-//! there runs as root on the host: privileged, the host's namespaces, a bind of any path); the
-//! sandbox gets a socket of its own (`DOCKER_HOST`) in the thread's host, which lets through
-//! what `docker run`, `compose`, `build`, `exec`, `pull` and `push` send, checks each container's
-//! config (`create`), its binds against the sandbox's own rules (`mounts`), and refuses the
-//! daemon's setup (`routes`). 1 request per connection: each one is checked.
+//! codehead's Docker API proxy for sandboxes: the daemon's socket stays hidden, a container there is root on the host.
 
 mod create;
 mod http;
@@ -46,8 +41,7 @@ pub(crate) fn set_env(command: &mut std::process::Command, docker: &Docker) {
 /// Max. wait for a body the proxy checks.
 const BODY_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
 
-/// The proxy at SOCKET (an old socket file goes first) to the daemon at UPSTREAM, in its own
-/// thread.
+/// The proxy at SOCKET (an old socket file goes first) to the daemon at UPSTREAM, in its own thread.
 pub(crate) fn serve(socket: &Path, upstream: PathBuf, guard: Guard) -> std::io::Result<()> {
     let _ = std::fs::remove_file(socket);
     let listener = UnixListener::bind(socket)?;
@@ -154,8 +148,7 @@ fn send(daemon: &mut UnixStream, head: &Head, body: &[u8]) -> std::io::Result<()
     daemon.write_all(body)
 }
 
-/// The daemon's reply to CLIENT. A client that sends more (a 2nd request) or hangs up ends the
-/// call: 0 byte of it reaches the daemon.
+/// The daemon's reply to CLIENT. A client that sends more or hangs up ends the call: 0 byte of it reaches the daemon.
 fn answer(client: UnixStream, mut daemon: UnixStream) {
     let (Ok(mut client_side), Ok(daemon_side)) = (client.duplicate(), daemon.duplicate()) else {
         return;
@@ -172,8 +165,7 @@ fn answer(client: UnixStream, mut daemon: UnixStream) {
     let _ = hangup.join();
 }
 
-/// The daemon's socket of the owner: $`DOCKER_HOST` (unix), the current context's, the usual
-/// paths (Docker Desktop, the system's, rootless). Found once. None: 0 Docker here.
+/// The owner's Docker socket: $`DOCKER_HOST`, the current context's, the usual paths. Found once. None: 0 Docker here.
 pub(crate) fn upstream() -> Option<PathBuf> {
     static UPSTREAM: OnceLock<Option<PathBuf>> = OnceLock::new();
 

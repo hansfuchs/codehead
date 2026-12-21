@@ -1,6 +1,4 @@
-//! What each tool call changed: the thread's checkouts compared after the call with how the call
-//! before it left them. That holds for any tool, `sed` as well as an edit tool. The copies of the
-//! files go into a git object folder of the thread, never into the repo.
+//! What each tool call changed, whatever the tool: the checkouts compared after each call with the call before.
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -46,8 +44,7 @@ struct Seen {
     head: String,
 }
 
-/// The files 1 row of the chat changes: all calls between 2 messages of an agent, or 1 call
-/// whose changes are not the agent's own hand (a formatter, a subagent).
+/// The files 1 chat row changes: all calls between 2 messages, or 1 call not of the agent's own hand (a formatter).
 struct Row {
     name: String,
     /// Each checkout before the row's first change, the paths it changed since.
@@ -190,8 +187,7 @@ impl Effects {
         })
     }
 
-    /// The last comparison of a turn: with slow ones it is the only one. Calls the turn cut keep
-    /// what the stand-in saw of them; the files go to the last.
+    /// The last comparison of a turn. Calls the turn cut keep what the stand-in saw; the files go to the last call.
     fn turn_ended(&mut self, site: &Site, agent: &str) -> Vec<Effect> {
         let whole = self.once_per_turn();
         let cut: Vec<String> = self

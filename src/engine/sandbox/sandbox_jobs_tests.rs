@@ -75,8 +75,7 @@ fn setup_reads_its_named_files_and_nothing_hidden_else() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// LINE via `sh -c` in DIR, in POLICY on this machine's OS sandbox: did it exit 0. None: 0
-/// sandbox that starts here (the skip names why).
+/// LINE via `sh -c` in DIR under POLICY: did it exit 0. None: 0 sandbox that starts here.
 fn run_in(policy: &Policy, dir: &Path, line: &str) -> Option<bool> {
     let backend = match crate::infra::sandbox::backend() {
         Ok(backend) => backend,

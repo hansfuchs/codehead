@@ -34,8 +34,7 @@ pub(super) fn draw_lines(
     let width = usize::from(width.max(10));
     let blank = |drawn: &mut Drawn| drawn.rows.push(Row::plain(Line::raw("")));
 
-    // the earlier turns' rows of the last frame (`prefix`), else from the 1st item; LAST_AGENT
-    // and the minute of its last item (a later one gets `│ ── 13:42`)
+    // start from the earlier turns' rows of the last frame (`prefix`), else from the 1st item
     let (mut drawn, mut last_agent, mut minute, from) = match start {
         Some((drawn, State::Lines(agent, minute), from)) => (drawn, agent, minute, from),
         _ => (Drawn::default(), None, String::new(), 0),

@@ -1,6 +1,4 @@
-//! Fallback on limits: the usage key of an agent (its harness, `claude@work` on an account) has a
-//! plan window at 100 % (`engine::limits`) → an agent on another key, with 0 full window, can
-//! take over (replace-agent): another harness, or the same harness on another account.
+//! Fallback on limits: when an agent's plan window is full, an agent on another usage key can take over.
 
 use crate::engine::limits::Window;
 
@@ -14,8 +12,7 @@ pub(crate) fn full(windows: &[Window], harness: &str) -> bool {
         .any(|window| window.harness == harness && window.pct >= FULL)
 }
 
-/// The agent to take over from an agent on usage key HARNESS: the 1st of ROSTER ((name, key)) not
-/// in MEMBERS, on another key with 0 full window in WINDOWS.
+/// The 1st of ROSTER ((name, key)) not in MEMBERS, on another key than HARNESS with 0 full window in WINDOWS.
 pub(crate) fn fallback(
     roster: &[(String, String)],
     members: &[String],

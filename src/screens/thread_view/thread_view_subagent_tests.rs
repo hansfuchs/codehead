@@ -290,9 +290,7 @@ fn assert_subagent_recovery(mut view: View, at: impl Fn(&[String], &str) -> Opti
     );
 }
 
-/// A message of the master resumes an ended subagent: the card shows `subagents…`, the
-/// running row lists it; the old block keeps the 1st report; the rerun's end: a 2nd block
-/// at the bottom.
+/// A message of the master resumes an ended subagent: the old block keeps the 1st report, its rerun adds a 2nd.
 #[test]
 fn a_resumed_subagent_reports_in_a_2nd_block_at_the_bottom() {
     let (tx, _rx) = crate::infra::bus::channel();

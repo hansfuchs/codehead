@@ -1,7 +1,4 @@
-//! `>sandbox`: the owner lets an agent of this thread out of its sandbox, or back in. Its idle
-//! session ends (the host's `sandbox` op, owner only), the next message resumes it in the new
-//! box. An agent never sets it: 0 agent op, 0 MCP tool, the thread record is read only inside
-//! the sandbox.
+//! `>sandbox`: the owner lets an agent out of its sandbox, or back in; an agent can never set it.
 
 use super::{Duration, Msg, View, client, store};
 use crate::features::prompt_input::command::{SandboxRow, SandboxState};
@@ -38,8 +35,7 @@ impl View {
         self.prompt.command.agents = rows;
     }
 
-    /// `>sandbox` row ROW (None: all agents): out of this thread's sandbox, or (all of them out
-    /// already) back in. A mid-turn agent: 0 change.
+    /// `>sandbox` row ROW (None: all agents): out, or back in if all are out already. A mid-turn agent: 0 change.
     pub(super) fn toggle_sandbox(&mut self, row: Option<usize>) {
         let rows = self.prompt.command.agents.clone();
 
@@ -73,9 +69,7 @@ impl View {
         self.move_sandbox(names, out);
     }
 
-    /// NAMES leave this thread's sandbox (OUT) or go back in. 0 host: 0 session runs, the record
-    /// is all. A host ends their idle sessions: its calls run off the UI thread (5 s max each),
-    /// the rows change at once, the result comes as a toast.
+    /// NAMES leave the sandbox (OUT) or go back in. The host's calls run off the UI thread: max. 5 s each.
     fn move_sandbox(&mut self, names: Vec<String>, out: bool) {
         let done = moved_toast(&names, out);
 
@@ -168,8 +162,7 @@ fn state_of(off: bool, outside: bool) -> SandboxState {
     }
 }
 
-/// STATE in a WALLED thread (a thread of a space, 2+ spaces: wall 7): 0 sandbox runs once the
-/// owner let it out here (OUTSIDE), else it waits on the owner.
+/// STATE in a thread of 2+ spaces (WALLED): 0 sandbox once the owner let it out (OUTSIDE), else it waits on that.
 fn behind_wall(state: SandboxState, outside: bool, walled: bool) -> SandboxState {
     match (state, outside) {
         (SandboxState::Off, true) if walled => SandboxState::Outside,

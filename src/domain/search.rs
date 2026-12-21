@@ -1,6 +1,4 @@
-//! Message search (the search tab of the menu): the owner's and the agents' messages of every
-//! thread. Each query word must match a message: a substring (best, more hits weigh more), else
-//! fuzzy inside 1 word of it (`dply` → `deploy`). Best first, then oldest first.
+//! Message search over every thread: each query word must match, as a substring or fuzzy inside 1 word.
 
 use std::sync::Mutex;
 use std::{ops::ControlFlow, path::PathBuf};
@@ -156,8 +154,7 @@ pub(crate) fn find(msgs: &[Msg], query: &str) -> Vec<usize> {
     scored.into_iter().map(|(_, _, i)| i).collect()
 }
 
-/// 1 line of M around its 1st match of QUERY, max. WIDTH chars (whitespace runs: 1 space), and
-/// the char positions of the matches in it.
+/// 1 line around the 1st match of QUERY, max. WIDTH chars, and the char positions of the matches in it.
 pub(crate) fn snippet(message: &Msg, query: &str, width: usize) -> (String, Vec<usize>) {
     let flat: String = message.text.split_whitespace().collect::<Vec<_>>().join(" ");
     let low = lower(&flat);

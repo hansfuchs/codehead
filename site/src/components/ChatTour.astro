@@ -1,8 +1,5 @@
 ---
-/** The chat section, built like trace.so's feature list: the heading;
- * below, the steps as a list left, the sentence and links under them (the open one: its text, its keys, a bar that fills while
- * its clip plays) and 1 stage right with the open step's clip. A clip's end opens the next step;
- * a click opens any. With reduced motion: the posters, 0 autoplay. */
+/** The chat section: the steps as a list, the open one's clip on 1 stage; a clip's end opens the next step. */
 import '../styles/chat-tour.css';
 
 interface Step {
@@ -73,8 +70,7 @@ const { id, view, title, sub, links, steps } = Astro.props;
 </chat-tour>
 
 <script>
-  /** 1 step open: its clip plays while the section is on screen, its bar follows the clip, the
-   * clip's end opens the next step. */
+  /** 1 step open: its clip plays while in view, its bar follows, the clip's end opens the next step. */
   class ChatTour extends HTMLElement {
     private at = 0;
     private seen = false;

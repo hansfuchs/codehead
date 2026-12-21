@@ -1,5 +1,4 @@
-//! What a setting holds, and so how its row edits: a text, a path, a color, a key, 1 of a set of
-//! options, a list of entries. The file keeps 1 string per setting: a list joins its entries.
+//! What a setting holds, and so how its row edits; the file keeps 1 string per setting, a list joins its entries.
 
 /// An option of a setting: its value in the file, what it does.
 #[derive(Clone, Debug, PartialEq)]
@@ -56,8 +55,7 @@ pub(crate) enum Kind {
         free: bool,
     },
     List(Entries),
-    /// Entries of 2 parts (name, value). ALIAS: the path aliases (their own table in the file),
-    /// else `name=value` joined with `, `.
+    /// Entries as (name, value). ALIAS: the path aliases (their own table), else `name=value` joined with `, `.
     Pairs {
         entries: Entries,
         alias: bool,

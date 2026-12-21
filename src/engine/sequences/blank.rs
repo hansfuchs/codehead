@@ -4,8 +4,7 @@ use std::collections::BTreeMap;
 
 use super::{Kind, Kinds, Library, Node, Sequence, kinds::Else, node_ids, resolve, save::free, worker_above};
 
-/// A node of KIND to insert at AT of SEQUENCE; each node it reads gets a fixed id. Err: an if
-/// with 0 check or verdict above it (it would read nothing), and the fix.
+/// A node of KIND to insert at AT of SEQUENCE. Err: an if with 0 check or verdict above it would read nothing.
 pub(crate) fn kind_node(kind: Kind, sequence: &mut Sequence, lib: &Library, at: usize) -> Result<Node, String> {
     let nodes = resolve(sequence, lib);
     let above = |matches: &dyn Fn(&super::Resolved) -> bool| nodes[..at.min(nodes.len())].iter().rposition(matches);

@@ -3,10 +3,7 @@ use super::{
     start_thread, store, style_path,
 };
 
-/// The quests without a screen: the owner's messages sent for the owner (shortcuts expanded,
-/// the attachment listed), the view tasks counted as done, the commit made with git, the mock
-/// PR merged through the gh mock, the sequence thread run, `@local` asked. Prints the threads' events and hello.md.
-/// 0: the script ran through.
+/// The quests without a screen: messages, commit and merge done for the owner, events printed. 0: it ran through.
 pub(super) fn headless(id: &str, repo: &Path, spec: &Spec, root: &Path) -> i32 {
     let mut scenario = Scenario {
         id,

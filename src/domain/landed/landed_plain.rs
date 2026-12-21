@@ -1,6 +1,4 @@
-//! The state of a thread on a checkout with 0 task branch (the worker's part of `landed_main`):
-//! its own files from its log's edit tools, else the record (shell only), its own commits, new
-//! work after the landing.
+//! The state of a thread on a checkout with 0 task branch: its own files, its own commits, new work after them.
 
 use std::collections::BTreeSet;
 
@@ -20,8 +18,7 @@ pub(super) fn on_main(id: &str, worker: &Worker) -> bool {
     })
 }
 
-/// The state of thread ID on checkout CO with 0 task branch: 0 code; on main, or landed there.
-/// Landed, then a new turn of an agent without a done report: on main again (new work).
+/// Thread ID on checkout CO with 0 task branch. Landed, then a new turn without a done report: on main again.
 pub(super) fn plain_land(co: &Co, id: &str, thread: &store::Thread, worker: &Worker) -> Land {
     if co.plain != Land::Main {
         return co.plain.clone();
@@ -52,8 +49,7 @@ pub(super) fn plain_land(co: &Co, id: &str, thread: &store::Thread, worker: &Wor
     }
 }
 
-/// The record of the files thread ID's agents changed (`engine::edits`): it holds the work dir's
-/// checkout only. None: another checkout, 0 record.
+/// The recorded files thread ID's agents changed. None: 0 record, or a checkout other than the work dir's.
 fn recorded(co: &Co, id: &str, thread: &store::Thread) -> Option<BTreeSet<String>> {
     if !canon(&thread.work_dir()).starts_with(&co.top) {
         return None;

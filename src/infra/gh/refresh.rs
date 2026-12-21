@@ -1,7 +1,4 @@
-//! The PR list again after a full read: only the PRs updated since the last read, in 1 GraphQL
-//! call of a few points, merged into the last list. A full read (`list::listing`, ~10 calls)
-//! only every `FULL_EVERY` (`RETRY_FULL` after a full read with a failed search), or when more
-//! PRs changed than 1 page holds.
+//! Refreshes the PR list: only the PRs updated since the last read, merged into it; a full read costs ~10 calls.
 
 use super::list::{FIELDS, Listing, Part, listing, parse_items};
 use super::requests::graphql;
@@ -10,9 +7,7 @@ use super::{Item, Value, json};
 /// A full read this long after the last one: PRs that left every search leave the list.
 pub(super) const FULL_EVERY: u64 = 30 * 60;
 
-/// A full read with a failed search: the next full read this long after it, refreshes until
-/// then. A full read at each poll (2 min) would cost ~10 calls each, and GitHub's slow search
-/// fails again.
+/// Wait after a full read with a failed search: a full read at each poll (2 min) would cost ~10 calls each.
 pub(super) const RETRY_FULL: u64 = 5 * 60;
 
 /// PRs per search of a refresh: more changed → a full read.
@@ -25,9 +20,7 @@ fn now_secs() -> u64 {
     crate::engine::now_ms() / 1000
 }
 
-/// The list of GitHub from BASE (the last list read, None: 0 cache): BASE with the PRs updated
-/// since, or a full read (`FULL_EVERY`; PART gets each search's PRs as it ends). A refresh that
-/// fails: BASE with its error.
+/// BASE with the PRs updated since, or a full read (each search's PRs to PART). A failed refresh: BASE with its error.
 pub(crate) fn listing_from(base: Option<Listing>, pages: usize, part: Part) -> Result<Listing, String> {
     let now = now_secs();
     let Some(base) = base.filter(|base| refreshable(base, now)) else {
@@ -63,8 +56,7 @@ fn full(pages: usize, now: u64, part: Part) -> Result<Listing, String> {
     Ok(read)
 }
 
-/// The `full_at` of a full read at NOW: a failed search (CLEAN false) dates it back, the next
-/// full read comes `RETRY_FULL` after NOW and brings the missing PRs.
+/// The `full_at` of a full read at NOW. CLEAN false: dated back, the next full read comes `RETRY_FULL` after NOW.
 pub(super) fn full_at(clean: bool, now: u64) -> u64 {
     if clean {
         return now;
@@ -73,8 +65,7 @@ pub(super) fn full_at(clean: bool, now: u64) -> u64 {
     now.saturating_sub(FULL_EVERY - RETRY_FULL).max(1)
 }
 
-/// The searches of a refresh (text, its PRs involve the viewer): `involves:` holds the viewer's
-/// own PRs too; 1 per space.
+/// The searches of a refresh (text, its PRs involve the viewer): `involves:` holds the viewer's own PRs too.
 pub(super) fn recent_searches(login: &str, orgs: &[String], from: &str) -> Vec<(String, bool)> {
     let mut out = vec![(format!("involves:@me is:pr updated:>={from}"), true)];
 

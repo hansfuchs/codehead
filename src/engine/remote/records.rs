@@ -1,12 +1,10 @@
-//! 1 thread, 2 records: the box's `thread.json` (its host writes sessions, sequences, setup state)
-//! and the local one (the owner's view: local paths, title, access). Each field has 1 owner.
+//! 1 thread, 2 records: the box's `thread.json` and the local one. Each field has 1 owner.
 
 use serde_json::{Value, json};
 
 use crate::engine::store::Thread;
 
-/// The record the box's host starts from: LOCAL with the box's paths (WORKTREE in CLONE), 0
-/// local checkout, 0 remote (the box's host runs the harnesses itself), PORT the box's.
+/// LOCAL with the box's paths and PORT: 0 local checkout, 0 remote (the box's host runs the harnesses itself).
 pub(crate) fn for_box(local: &Thread, worktree: &str, clone: &str, port: Option<u16>) -> Thread {
     let mut thread = local.clone();
 
@@ -52,10 +50,7 @@ pub(crate) fn apply_owner_fields(thread: &mut Thread, fields: &Value) {
     thread.owner_choices.title_set = fields["title_set"].as_bool().unwrap_or(thread.owner_choices.title_set);
 }
 
-/// The local record after the box's record `from_box` came: the box's host owns the sessions,
-/// agents, sequences, setup and kickoff state; LOCAL keeps its paths, its remote, its lineage and
-/// the owner's fields. The title: the box's when the owner set 0 title (an agent's `set_title`
-/// runs on the box).
+/// The box owns the sessions, agents, sequences and setup state; LOCAL keeps its paths and the owner's fields.
 pub(crate) fn merged(local: &Thread, from_box: &Thread) -> Thread {
     let mut thread = from_box.clone();
 

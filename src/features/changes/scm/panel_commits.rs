@@ -2,8 +2,7 @@ use super::{Act, Modal, Op, PRow, Then, View};
 use std::fmt::Write as _;
 
 impl View {
-    /// The cursor to row I; a row of a running push (0 keys): past it, DOWN or up (0 other row
-    /// that way: the other way).
+    /// The cursor to row I; a row of a running push takes 0 keys: past it in direction DOWN, else the other way.
     pub(super) fn move_to(&mut self, i: usize, down: bool) {
         let inert = |row: &PRow| matches!(row, PRow::Pushing(_) | PRow::PushingCommit(_));
         let rows = &self.scm.rows;
@@ -62,8 +61,7 @@ impl View {
         }
     }
 
-    /// The panel's rows again; a cursor on a commit or a commit's file stays on it (the files
-    /// of another commit come and go above it), on its commit when the file left.
+    /// Builds the panel's rows again; the cursor stays on its commit or file, or on the commit if the file left.
     pub(super) fn sync_rows(&mut self) {
         sync_rows_view(self);
     }
@@ -119,8 +117,7 @@ impl View {
         ask_push(oid, self)
     }
 
-    /// P / the UNPUSHED row's push: every unpushed commit to the upstream, after the question
-    /// (picks: up to the newest pick, as the ship section).
+    /// Asks, then pushes every unpushed commit to the upstream (with picks: up to the newest pick).
     pub(in crate::features::changes) fn ask_push_all(&mut self) -> Act {
         ask_push_all_view(self)
     }

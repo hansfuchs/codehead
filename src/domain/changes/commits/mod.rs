@@ -1,6 +1,4 @@
-//! The branch's commits for the panel's COMMITS section: unpushed (not on the upstream) and
-//! pushed, newest first. Uncommit: picked unpushed commits leave the history, their changes stay
-//! in the worktree as uncommitted changes (git plumbing: 0 worktree write); push up to a commit.
+//! The branch's commits, unpushed and pushed, newest first, for the COMMITS section: uncommit, push up to one.
 
 use std::collections::HashSet;
 use std::fmt::Write as _;
@@ -74,9 +72,7 @@ fn tracked_remote(dir: &Path, branch: &str) -> Option<String> {
     (!remote.is_empty() && rref == format!("refs/heads/{branch}")).then(|| remote.to_string())
 }
 
-/// The upstream of DIR's branch `x`: the tracked branch when its name is `x` too (`origin/x`,
-/// `fork/x`), else `origin/x` when it exists. A branch that tracks another name (`origin/main`,
-/// `origin/hans/x`): `origin/x`, so a push never lands on that other branch.
+/// The upstream of DIR's branch `x`: never a branch of another name it tracks, so a push never lands there.
 pub(crate) fn upstream(dir: &Path) -> Option<String> {
     let branch = branch(dir)?;
 
@@ -258,9 +254,7 @@ impl Uncommitted {
     }
 }
 
-/// Push DIR's commits up to OID (OID and the unpushed commits before it) to the branch of the
-/// same name (as `push origin HEAD`): on the upstream's remote, else on origin. Never to the
-/// branch of another name the local one may track.
+/// Push OID and the unpushed commits before it to the branch of the same name, never to another one it tracks.
 pub(crate) fn push_to(dir: &Path, oid: &str) -> Result<String, String> {
     let Some(branch) = branch(dir) else {
         return Err("detached HEAD: 0 branch to push to".into());

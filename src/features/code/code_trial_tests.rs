@@ -1,5 +1,4 @@
-//! Trials of the lock with the real editors, minutes long: run them by hand after a change to the
-//! guard, the claims or an editor's version (`cargo test trial -- --ignored --nocapture`).
+//! Trials of the lock with the real editors, minutes long: run by hand (`cargo test trial -- --ignored --nocapture`).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -184,8 +183,7 @@ fn trial_a_click_into_a_locked_file() {
     });
 }
 
-/// An agent that hangs, or whose host was killed, never says it is done: its file opens by itself,
-/// in the editor too.
+/// An agent that hangs, or whose host was killed, never says it is done: its file opens by itself.
 #[test]
 #[ignore = "a minute long, by hand"]
 fn trial_an_agent_that_goes_silent() {

@@ -1,16 +1,4 @@
-//! Window warm-up: the new-thread view opens, a harness' short plan window (`five_hour`) is not
-//! running yet → 1 tiny message on the harness' weakest model starts it. The owner writes the
-//! task at their own pace; the window's clock already runs.
-//!
-//! "Not running": `limits.json` has 0 report of the window, or its reset time is past. 1 try per
-//! usage key (a harness, or a harness on an account: `claude@work`) per [`GAP`] (every codehead
-//! process: the mark sits in `limits.json`). The reply's limit reports go into `limits.json`:
-//! the next check sees the new window.
-//!
-//! The watch ([`watch`]): every codehead process (the screen, each host) checks `limits.json`
-//! every [`TICK`]. A window whose reset time passed [`DELAY`] ago: 1 trigger message starts the new
-//! window. 1 process wins per window (the `_warm` mark under the file's lock). A harness without a
-//! report (0 plan window, an API key): 0 trigger.
+//! Window warm-up: 1 tiny message starts a harness' plan window early, so its clock runs before the task is written.
 
 use std::process::Command;
 
@@ -33,10 +21,7 @@ struct Warm {
     account: Option<String>,
 }
 
-/// The windows that report to codehead: Claude Code's, on its own login and on each claude
-/// account an active agent runs (signed in; installed only): 0 window started on an account
-/// 0 agent uses. Codex reports its windows (app server `account/rateLimits/*`) only while a
-/// codex agent runs: 0 warm-up message.
+/// Claude Code's windows, per login an active agent runs. Codex reports its own only while an agent runs: 0 warm-up.
 fn targets() -> Vec<Warm> {
     if !super::harnesses::get("claude").is_some_and(|harness| crate::infra::paths::on_path(harness.bin)) {
         return Vec::new();
@@ -71,8 +56,7 @@ fn targets() -> Vec<Warm> {
         .collect()
 }
 
-/// 1 message on the weakest model of WARM's login: 0 tools, 0 MCP servers, 0 settings (0 hooks),
-/// 0 saved session. None: the account's login is gone.
+/// 1 message on the weakest model of WARM's login: 0 tools, 0 hooks, 0 saved session. None: the login is gone.
 fn command(warm: &Warm) -> Option<Command> {
     let mut command = Command::new("claude");
 
@@ -113,8 +97,7 @@ fn due(limits: &Value, harness: &str, now: u64) -> bool {
             .is_none_or(|last_try| now.saturating_sub(last_try) >= GAP)
 }
 
-/// The watch's trigger of HARNESS at NOW is due: its window reset DELAY+ ago, 0 trigger since
-/// then (a trigger GAP+ ago that brought 0 new report: 1 more, up to `GIVE_UP`).
+/// The trigger of HARNESS is due: its window reset DELAY+ ago, 0 trigger since (0 new report: 1 more, up to `GIVE_UP`).
 fn due_new(limits: &Value, harness: &str, now: u64) -> bool {
     let Some(resets) = limits[harness][WINDOW]["resets"].as_u64() else {
         return false;

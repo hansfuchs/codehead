@@ -1,6 +1,4 @@
-//! The quick modal (alt+m): 1 modal for the start screen and the thread view. Its rows: the
-//! codehead commands, the host's commands (in a thread: per agent its sequence, remove, replace),
-//! the keys of the screen. ↑↓ move, enter or a row's letter runs, esc, tab or alt+m closes.
+//! The quick modal (alt+m) of the start screen and the thread view: codehead's, the host's and the screen's commands.
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
@@ -127,8 +125,7 @@ impl Menu {
         }
     }
 
-    /// The host's quick commands again (they changed while the menu is open: an agent came,
-    /// left, its sequence moved on). The cursor stays on its command.
+    /// The host's quick commands again, they changed while the menu is open. The cursor stays on its command.
     pub(crate) fn set_items(&mut self, items: Vec<Item>) {
         let same = self.items.len() == builtins().len() + items.len()
             && self.items.iter().skip(builtins().len()).zip(&items).all(|(old, new)| {

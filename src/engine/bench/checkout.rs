@@ -1,7 +1,4 @@
-//! The 2 bench checkouts of a repo: the base (1 per repo, detached at the base commit, its
-//! builds cached per commit + build + machine) and the branch (1 per thread, a snapshot of the
-//! thread's worktree tree). Both under `<data>/bench/<repo>`, apart from the agents' worktrees:
-//! a bench never builds where an agent works.
+//! The base and branch bench checkouts of a repo, apart from worktrees: a bench never builds where an agent works.
 
 use std::collections::BTreeSet;
 use std::hash::{Hash, Hasher};
@@ -83,8 +80,7 @@ pub(crate) fn branch(dir: &Path, id: &str, base_commit: &str, tree: &str) -> Res
         detached(dir, &worktree, base_commit)?;
     }
 
-    // a worktree of a gone repo at the same path (a test repo, a pid again in a sandbox) keeps
-    // its `.git` but 0 objects of TREE: made anew once
+    // a worktree left by a gone repo at the same path keeps its `.git` but 0 objects of TREE: made anew once
     if git(&worktree, &["read-tree", "-u", "--reset", tree]).is_none() {
         let _ = std::fs::remove_dir_all(&worktree);
 

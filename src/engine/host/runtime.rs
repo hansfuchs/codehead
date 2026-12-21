@@ -177,8 +177,7 @@ fn receive_inputs(host: &mut Host, rx: &mpsc::Receiver<Input>, tx: &Sender<Input
     }
 }
 
-/// A newer build than the host's is on disk (looked at every 10 s), and 0 monitor or
-/// background command runs: the host can end for it.
+/// Looked at every 10 s. False while a monitor or background command runs: the host cannot end then.
 fn newer_build(host: &mut Host) -> bool {
     if host.build_checked.elapsed() < Duration::from_secs(10) {
         return false;

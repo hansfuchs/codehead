@@ -163,9 +163,7 @@ fn device_line(device: &crate::domain::devices::Device, picked: bool) -> Line<'s
     Line::from(spans)
 }
 
-/// The shown agents as cards under their harness: sprite left, name (+ pick order), harness · model, effort, sequence.
-/// Picked: the card on a tint of the agent color; the cursor (focused field): the name on the
-/// accent pill. Scroll: the cursor in view.
+/// The shown agents as cards under their harness. Picked: a tint of the agent color; the cursor: the accent pill.
 fn draw_agent_cards(app: &mut App, frame: &mut Frame, area: Rect, focused: bool) {
     app.compose.sidebar.regions.agents.clear();
 

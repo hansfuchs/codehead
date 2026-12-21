@@ -3,8 +3,7 @@ use std::ops::ControlFlow;
 use super::{Card, Color, Frame, Modifier, Paragraph, Rect, Span, Style, View, WAVE, cards_w, chat, theme, title_case};
 
 impl View {
-    /// Header card of agent NAME (hell's): sprite, color, the lines right of the sprite (name,
-    /// `Claude · Opus 5.5`, effort + status), width incl. 4 columns gap to the next card.
+    /// Header card of agent NAME: sprite, color, the lines right of it, width incl. 4 columns gap to the next card.
     pub(super) fn card(&self, name: &str) -> Card {
         let color = self.color(name);
         let (sprite, effort) = self
@@ -48,8 +47,7 @@ impl View {
         }
     }
 
-    /// Header (hell's): 1 frame over the agents box (the cards) and the tokens box (COST:
-    /// the pane's area, 0 width: 0 tokens box), straight lines between them.
+    /// Header: 1 frame over the agents box and the tokens box (COST: its area, 0 width: 0 tokens box).
     pub(super) fn draw_header(&self, frame: &mut Frame, area: Rect, cost: Rect) {
         if area.height == 0 {
             self.agents.slots.borrow_mut().clear();
@@ -112,8 +110,7 @@ impl View {
         matches!(self.avatar_status(name), Status::Working | Status::Blocked)
     }
 
-    /// Who gets a message now: the agent whose sequence waits and the @named agents of the input,
-    /// else the lead.
+    /// Who gets a message now: the agent whose sequence waits and the @named agents of the input, else the lead.
     pub(super) fn recipients(&self) -> Vec<String> {
         let text = self.prompt.input.text();
         let named = crate::engine::host::mentions(&crate::ui::mention::strip_replaces(&text), &self.agents.members);
@@ -125,8 +122,7 @@ impl View {
         if named.is_empty() { self.default_to() } else { named }
     }
 
-    /// Who a message without @name goes to: the agents of the owner's last message (still on the
-    /// thread), else the lead.
+    /// Who a message without @name goes to: the agents of the owner's last message still on the thread, else the lead.
     pub(super) fn default_to(&self) -> Vec<String> {
         let last = self.thread.items.iter().rev().find_map(|item| match item {
             chat::Item::Prompt { from, to, .. } if from == "owner" => Some(
@@ -243,9 +239,7 @@ fn card_tech(view: &View, name: &str) -> String {
         .join(" · ")
 }
 
-/// ` · ⚠ unsandboxed` in yellow: the owner let NAME out of this thread's sandbox (`>sandbox`).
-/// A thread of a space with 2+ spaces (wall 7): `⚠ sandbox off · other spaces visible`, also
-/// before the owner confirms it.
+/// The owner let NAME out of the sandbox. With 2+ spaces the badge also shows before the owner confirms it.
 fn card_badge(view: &View, name: &str) -> Option<Span<'static>> {
     use crate::features::prompt_input::command::SandboxState;
 

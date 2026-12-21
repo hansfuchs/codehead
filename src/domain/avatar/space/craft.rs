@@ -83,8 +83,7 @@ fn dome_base(point: Vector) -> f32 {
     ground.min(big).min(small).min(tube).min(mast).min(dish)
 }
 
-/// A saucer, tilted toward the camera (the dome and the top of the hull show): a lens hull, a
-/// dome, lights under the rim that run around.
+/// A saucer, tilted toward the camera: the dome and the top of the hull show.
 fn saucer(point: Vector, time: f32) -> f32 {
     let local = point.rot_x(0.45);
     let hull = ellipsoid(local, Vector(1.05, 0.17, 1.05));
@@ -101,8 +100,7 @@ fn saucer(point: Vector, time: f32) -> f32 {
     hull.min(dome).min(lights)
 }
 
-/// A small saucer high up; while the agent works or thinks, a beam down to the ground with rings
-/// that sink through it (idle, blocked, done: the ship alone).
+/// A small saucer high up; its beam shows only while the agent works or thinks.
 fn ufo_beam(point: Vector, time: f32) -> f32 {
     let ship = saucer((point - Vector(0.0, 0.62, 0.0)) * (1.0 / 0.6), time) * 0.6;
 

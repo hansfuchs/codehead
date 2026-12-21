@@ -37,8 +37,7 @@ fn a_working_status_adds_0_chat_rows() {
     assert_eq!(thread.items.len(), 2);
 }
 
-/// Sequence lines (an agent's, an older log's thread sequence): 0 chat items (the agent card shows
-/// the step).
+/// Sequence lines give 0 chat items: the agent card shows the step.
 #[test]
 fn sequence_lines_add_0_chat_items() {
     let mut thread = Thread::default();

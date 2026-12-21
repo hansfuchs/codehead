@@ -13,8 +13,7 @@ fn picker_of(proto: ProtocolType) -> Picker {
     Picker::new(FontSize::new(10, 20), proto)
 }
 
-/// A png of W×H RGBA8 with 0 pixel data: signature, IHDR, an empty IDAT (the decoder reads
-/// the header up to it), IEND.
+/// A png with 0 pixel data: the decoder reads the header up to the empty IDAT.
 fn png_header(width: u32, height: u32) -> Vec<u8> {
     fn crc32(bytes: &[u8]) -> u32 {
         let mut crc = !0u32;
@@ -220,8 +219,7 @@ fn a_huge_canvas_in_a_small_file_never_decodes() {
         .save(&path)
         .unwrap();
 
-    // 16384×16384 RGBA: inside the side limit, 1 GiB of pixels; only the header (IHDR) is
-    // needed: the limit stops the decode before the pixel data
+    // inside the side limit, but 1 GiB of pixels: the limit stops the decode at the header, before the pixel data
     let big = dir.join("square.png");
 
     std::fs::write(&big, png_header(MAX_SIDE, MAX_SIDE)).unwrap();

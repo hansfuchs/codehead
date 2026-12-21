@@ -1,7 +1,4 @@
-//! Settings: ~/.config/codehead.toml ($`CODEHEAD_CONFIG` overrides the path); with a home repo that
-//! has its codehead dir also `<home>/codehead/settings.toml` (shared) and
-//! `<home>/codehead/devices/<device>.toml` (this device). Per key: env var first, then the files
-//! (device, shared, codehead.toml), then the built-in default.
+//! Settings. Per key: env var first, then the files (device, shared, codehead.toml), then the built-in default.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -24,20 +21,15 @@ pub(crate) struct File {
     pub messages: Option<String>,
     /// Thread view thoughts: `hidden` (default), `folded` or `open`.
     pub thoughts: Option<String>,
-    /// What an agent learns of edits in its worktree since its last turn, not its own: `off`,
-    /// `files` or `diff` (default).
+    /// What an agent learns of edits in its worktree that are not its own: `off`, `files` or `diff` (default).
     pub edits: Option<String>,
-    /// How hard the system prompt pushes for the smallest complete change: `off`, `lite`,
-    /// `full` (default) or `ultra`.
+    /// How hard the system prompt pushes for the smallest change: `off`, `lite`, `full` (default) or `ultra`.
     pub lean_code: Option<String>,
-    /// Blank lines between the steps of an agent's added code: `off`, `note` (tells the agent)
-    /// or `fix` (default: inserts them after its turn).
+    /// Blank lines between the steps of an agent's code: `off`, `note` (tells the agent) or `fix` (default).
     pub density: Option<String>,
     /// Old name of `classify`: `claude:<model>` or `off`.
     pub rank: Option<String>,
-    /// Side jobs (`engine::side_jobs::Spec`): the changes view classifier (tabs + order), the
-    /// reviewer, commit drafts, handoff documents, the `workers` tool. Unset: the 1st installed
-    /// harness, its cheapest model.
+    /// Side jobs (`engine::side_jobs::Spec`). Unset: the 1st installed harness, its cheapest model.
     pub classify: Option<String>,
     pub review: Option<String>,
     pub commit: Option<String>,
@@ -47,28 +39,23 @@ pub(crate) struct File {
     pub endpoints: Option<String>,
     /// The IDE: `auto` (default), a command name (code, cursor, zed, idea …) or a path.
     pub editor: Option<String>,
-    /// The editor of the code tab (`features::code`): `auto` (default: hx, then nvim),
-    /// `off`, `hx`, `nvim` or a command line.
+    /// The editor of the code tab: `auto` (default: hx, then nvim), `off`, `hx`, `nvim` or a command line.
     pub code_editor: Option<String>,
     /// Dev server ports: `auto` (default: portless when on PATH), `portless`, `block`.
     pub ports: Option<String>,
-    /// Files view image + pdf previews: `auto` (default: the protocol from the terminal's env),
-    /// `kitty`, `iterm2`, `sixel`, or `off`.
+    /// Files view image + pdf previews: `auto` (default: from the terminal's env), `kitty`, `iterm2`, `sixel` or `off`.
     pub previews: Option<String>,
     /// Animations: `on` (default) or `off` (`domain::motion`).
     pub motion: Option<String>,
-    /// The agents' sandbox (`infra::sandbox::Tier`): `os` (default: bubblewrap / Seatbelt
-    /// around every harness), `container`, `ssh:<host>`, `provider:<name>` or `off`.
+    /// The agents' sandbox: `os` (default), `container`, `ssh:<host>`, `provider:<name>` or `off`.
     pub sandbox: Option<String>,
     /// The image of `sandbox = "container"` when the repo has 0 `.devcontainer/`.
     pub container_image: Option<String>,
     /// Sandboxed network: `on` (default) or `allow` (only the hosts of `network_allow`).
     pub network: Option<String>,
-    /// Hosts of `network = "allow"`, space or comma separated (`crates.io *.npmjs.org`,
-    /// `localhost:4000`: that port only).
+    /// Hosts of `network = "allow"`, space or comma separated; `localhost:4000`: that port only.
     pub network_allow: Option<String>,
-    /// What agents get outside their thread's checkouts: `open` (default: read + write),
-    /// `read` (read only) or `private` (other repos hidden).
+    /// Agents outside their checkouts: `open` (default: read + write), `read` or `private` (other repos hidden).
     pub sandbox_access: Option<String>,
     /// More paths sandboxed agents write in, space separated.
     pub sandbox_write: Option<String>,
@@ -76,8 +63,7 @@ pub(crate) struct File {
     pub sandbox_read: Option<String>,
     /// More paths 0 sandboxed agent reads, space separated.
     pub sandbox_deny: Option<String>,
-    /// Paths a worktree's setup script reads in its sandbox (`.env` of the main checkout),
-    /// space separated; relative: to the main checkout. Default: none.
+    /// Paths a worktree's setup script reads in its sandbox, space separated; relative: to the main checkout.
     pub setup_read: Option<String>,
     /// `[keys] sidebar`: the threads (alt+t): the popup over every screen.
     pub sidebar_key: Option<String>,
@@ -94,17 +80,14 @@ pub(crate) struct File {
     pub aliases: BTreeMap<String, String>,
     /// `[harness.<name>]`: defaults of a harness's agents (`HARNESS_FIELDS`) → value.
     pub harness: BTreeMap<String, BTreeMap<String, String>>,
-    /// `[prices."<model>"]`: $ per 1M tokens of a model (`config_prices`). Saves leave the
-    /// table's text as it is.
+    /// `[prices."<model>"]`: $ per 1M tokens of a model. Saves leave the table's text as it is.
     pub prices: BTreeMap<String, Price>,
 }
 
-/// Fields of a `[harness.<name>]` table: the model, effort (Claude Code), the ACP command,
-/// extra arguments (Claude Code).
+/// Fields of a `[harness.<name>]` table.
 pub(crate) const HARNESS_FIELDS: [&str; 6] = ["model", "effort", "command", "args", "side", "subagent"];
 
-/// The model of side jobs (`engine::side_jobs`) on HARNESS: `harness.<name>.side`, else
-/// the cheapest model codehead knows of it (Claude: haiku), else None (the harness's default).
+/// The model of side jobs on HARNESS. None: the harness's default (codehead knows no cheapest model of it).
 pub(crate) fn side_model(harness: &str) -> Option<String> {
     let name = harness.split('/').next().unwrap_or_default();
 
@@ -141,8 +124,7 @@ pub(crate) fn config_home() -> PathBuf {
     crate::engine::data_dir().join("config")
 }
 
-/// ~/.cache/codehead: snapshots, seen marks. A data dir in temp (tests, a test's host): its
-/// cache beside it, never the owner's (a test's 1-card snapshot was the owner's next sidebar list).
+/// Snapshots, seen marks. A data dir in temp (tests) has its cache beside it, never the owner's.
 pub(crate) fn cache_dir() -> PathBuf {
     let data = crate::engine::data_dir();
 
@@ -347,8 +329,7 @@ impl Bind {
     }
 }
 
-/// The command trigger of S: 1 symbol, not a trigger of its own (@ agents, ! shell, # shortcuts,
-/// / ~ paths).
+/// The command trigger: 1 symbol that is not a trigger of its own (@ agents, ! shell, # shortcuts, / ~ paths).
 fn command_char(text: &str) -> Option<char> {
     let mut character = text.trim().chars();
     let ch = character.next()?;
@@ -422,8 +403,7 @@ const HOST_KEYS: [HostKey; 2] = [
 const SIDEBAR: usize = 0;
 const QUICK: usize = 1;
 
-/// The settings, read in place: a clone of the whole file per key press and frame else. Tests:
-/// None, never the machine's config.
+/// The settings, read in place: 0 clone of the file per key press and frame. Tests: None, never the machine's config.
 fn owner_file() -> Option<std::sync::RwLockReadGuard<'static, File>> {
     if cfg!(test) {
         return None;
@@ -450,8 +430,7 @@ fn set_keys() -> [Option<Bind>; 2] {
     })
 }
 
-/// The keys of SET, a default for each one not set: never the key of the other (on its default:
-/// the 2 defaults swap; both set to 1 key: the sidebar's, the quick modal gets a default).
+/// The 2 keys, a default for each one not set, never both the same. Both set to 1 key: the quick modal gets a default.
 fn host_keys([sidebar, quick]: [Option<Bind>; 2]) -> [Bind; 2] {
     let taken = |key: Option<&Bind>, label: &str| key.is_some_and(|bind| bind.label == label);
     let quick = quick.filter(|bind| !taken(sidebar.as_ref(), &bind.label));
@@ -511,8 +490,7 @@ pub(crate) fn is_quick_key(key: &ratatui::crossterm::event::KeyEvent) -> bool {
 
 const NOTIFICATIONS_KEY: &str = "ctrl+n";
 
-/// The key of the notifications list: `[keys] notifications`, else ctrl+n (also when the sidebar
-/// or the quick modal has that key).
+/// The key of the notifications list, else ctrl+n: also when the sidebar or the quick modal has that key.
 pub(crate) fn notifications_key() -> Bind {
     owner_file()
         .and_then(|file| file.notifications_key.as_deref().and_then(key_bind))

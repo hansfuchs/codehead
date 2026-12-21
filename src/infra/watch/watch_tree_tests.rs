@@ -41,8 +41,7 @@ fn sorted(dirs: Vec<PathBuf>) -> Vec<PathBuf> {
     dirs
 }
 
-/// 1 watch per dir git does not ignore: 0 in `target`, `node_modules`, `.git`, a nested repo, a
-/// link to `/`.
+/// 0 watches in ignored dirs, `.git`, a nested repo or a link to `/`.
 #[test]
 fn tree_dirs_skip_ignored_nested_and_links() {
     let work = repo("dirs");

@@ -1,5 +1,4 @@
-//! The closed row every section shares: mark, verb, object, facts, verdict, time. Each has its
-//! column, so that a glance down the chat reads 1 of them. Only the verdict has a color.
+//! The closed row every section shares: 1 column each for mark, verb, object, facts, verdict and time.
 
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};

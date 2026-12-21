@@ -1,5 +1,4 @@
-//! The page of a setting, in place of the rows: its options (1 to pick), or its entries (add,
-//! edit, delete 1 by 1). Each change applies at once.
+//! The page of a setting, in place of the rows: its options or its entries; each change applies at once.
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 

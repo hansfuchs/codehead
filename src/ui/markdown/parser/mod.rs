@@ -40,16 +40,12 @@ pub(crate) fn markdown(markdown: &str, width: usize, prefix: &[Span<'static>]) -
     render(markdown, width, prefix, None)
 }
 
-/// MARKDOWN of a PR (its description, a comment) as rows, on top of `markdown`: a `<details>` is
-/// a fold, closed as on GitHub (open: the `open` attribute), prose in a fence wraps at words.
-/// TOGGLED: the folds (by their order in the text) the reader flipped. A summary's rows carry
-/// `Row::fold`.
+/// MARKDOWN of a PR: `<details>` is a fold, closed as on GitHub. TOGGLED: the folds (by order) the reader flipped.
 pub(crate) fn markdown_folded(markdown: &str, width: usize, prefix: &[Span<'static>], toggled: &[usize]) -> Vec<Row> {
     render(markdown, width, prefix, Some(toggled))
 }
 
-/// The `<details>` of MARKDOWN at most (a tag in a code block counts too): the fold indexes
-/// are below it.
+/// The `<details>` of MARKDOWN at most (a tag in a code block counts too): the fold indexes are below it.
 pub(crate) fn fold_count(markdown: &str) -> usize {
     markdown.to_ascii_lowercase().matches("<details").count()
 }

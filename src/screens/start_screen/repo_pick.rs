@@ -1,8 +1,4 @@
-//! Repo picker of the task form (enter on the repo field), 2 panes like yazi. Left: the dirs of
-//! the parent dir, the cursor on the current dir. Right: the dirs of the current dir. ↑↓: the
-//! current dir moves in the parent; →: into the current dir; ←: up 1 dir; type: filter of the
-//! left pane; enter: pick the current dir. Home repos without a clone show in their parent dir
-//! (a pick clones them first).
+//! Repo picker of the task form, 2 panes like yazi: the parent's dirs left, the current dir's dirs right.
 
 use std::path::{Path, PathBuf};
 
@@ -54,8 +50,7 @@ pub(crate) struct Picker {
     pub right_rows: Vec<(Rect, usize)>,
 }
 
-/// Dirs of DIR, hidden ones out, sorted by name (case off); HOME repos not on disk with DIR as
-/// their parent too.
+/// Dirs of DIR, hidden ones out, sorted by name (case off), with the HOME repos of DIR that are not on disk.
 fn list(dir: &Path, home: &[crate::infra::home::Repo]) -> Vec<Entry> {
     let mut entries: Vec<Entry> = std::fs::read_dir(dir).map_or_default(|listing| {
         listing

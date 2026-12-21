@@ -1,5 +1,4 @@
-//! What each thread's processes use (`process::per_thread`): CPU, RAM, listening TCP ports.
-//! Linux reads `/proc` (paradev's port scanner does the same: 0 `lsof` child per scan).
+//! What each thread's processes use (`process::per_thread`): CPU, RAM, listening TCP ports. Linux reads `/proc`.
 // shortcut: Linux only (macOS: the counts only), add `proc_pidinfo` when a Mac user asks.
 
 use std::collections::HashMap;

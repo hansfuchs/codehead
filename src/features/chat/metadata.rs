@@ -1,7 +1,6 @@
 use super::{Color, Colors, Modifier, Row, Span, Style, Thread, clock, markdown, theme};
 
-/// The rows of an agent's ask for a harness it lacks (`needs_harness` in TEXT): what it needs,
-/// the roster's agents on it. LEAD opens each row (a bubble's bar). Empty: 0 such ask.
+/// The rows of an agent's ask for a harness it lacks (`needs_harness` in TEXT). Empty: 0 such ask.
 pub(super) fn needs_harness_rows(
     text: &str,
     agent: &str,

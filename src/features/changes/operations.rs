@@ -11,9 +11,7 @@ impl View {
         !self.pushing.is_empty() || self.push_by.is_some()
     }
 
-    /// The push lock of the checkout: another process (an agent, shell mode) takes it → its
-    /// commits (the unpushed ones now) into PUSHING; it ends → a read, then they leave. True:
-    /// the rows changed.
+    /// Shows the commits another process pushes (it holds the push lock) as PUSHING. True: the rows changed.
     pub(crate) fn poll_push_lock(&mut self) -> bool {
         poll_push_lock_view(self)
     }
@@ -145,9 +143,7 @@ fn poll_push_lock_view(view: &mut View) -> bool {
     }
 }
 
-/// How long the branch's PR read waits after PR (each `gh pr view`: 1-2 GraphQL calls): checks
-/// running 30 s, open 2 min, 0 PR 2 min (a ship step reads at once), merged or closed 10 min.
-/// Longer while the GitHub quota runs low.
+/// How long the PR read waits: each costs 1-2 GraphQL calls, so longer while the GitHub quota runs low.
 pub(super) fn pr_every(pr: Option<&crate::domain::changes::Pr>) -> Duration {
     let secs = match pr {
         Some(pr) if pr.state == "MERGED" || pr.state == "CLOSED" => 600,

@@ -1,6 +1,4 @@
-//! The row `space` over the filter lines: the owner's codehead spaces, only with 1+ space. A PR
-//! belongs to the space that lists its GitHub owner. ←→ step the session's pick
-//! (`ui::space_filter`, shared with the threads and agents tabs); ↓ the 1st filter line.
+//! The `space` row over the filter lines, only with 1+ space: a PR belongs to the space that lists its owner.
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};

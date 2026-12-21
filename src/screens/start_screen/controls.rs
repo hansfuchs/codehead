@@ -21,8 +21,7 @@ pub(crate) struct Config {
 pub(crate) enum Target {
     /// New worktree on this branch.
     Branch(String),
-    /// Existing branch: the checkout that has it. Else the main checkout: SWITCH → `git switch`
-    /// to it first (STASH: a switch that local changes block → `git stash`, then again), else as is.
+    /// The checkout that has BRANCH, else the main one: SWITCH runs `git switch` first, STASH stashes what blocks it.
     Checkout { branch: String, switch: bool, stash: bool },
     /// New branch in the main checkout (git switch -c), 0 worktrees.
     NewBranch(String),
@@ -37,11 +36,7 @@ pub(crate) enum Target {
 pub(crate) enum Outcome {
     Quit,
     Copy(Vec<PathBuf>),
-    /// AGENTS: first starts the thread, the others join it.
-    /// CLONE: a home repo to clone first (url, path).
-    /// SEQUENCE: the slug of the sequence the thread follows, the step it starts at.
-    /// SEQUENCES: (agent, sequence slug, start step) per agent with a sequence.
-    /// `TITLE_SET`: the owner wrote the title.
+    /// The 1st of AGENTS starts the thread, the others join it. `TITLE_SET`: the owner wrote the title.
     New {
         message: String,
         target: Target,
@@ -61,8 +56,7 @@ pub(crate) enum Outcome {
     Resume(Box<Worktree>),
 }
 
-/// The plain terminal for: $EDITOR on a note or the compose prompt, a harness CLI sign-in to
-/// an MCP server, the browser sign-in of a subscription account.
+/// What needs the plain terminal: $EDITOR, a harness CLI sign-in to an MCP server, an account's browser sign-in.
 pub(crate) enum Suspend {
     Note(PathBuf),
     Prompt,
@@ -129,8 +123,7 @@ pub(super) struct WhereMenu {
     pub(super) query: String,
 }
 
-/// The open sequence dropdown of AGENT's card: the sequences (0: 0 sequence, I: the I-th sequence), the 2nd
-/// dropdown of the sequence under the cursor: its steps (the step the agent starts at).
+/// The open sequence dropdown of AGENT's card (row 0: none), and the steps dropdown of the one under the cursor.
 #[derive(Default)]
 pub(super) struct SequenceMenu {
     pub(super) agent: String,
@@ -140,8 +133,7 @@ pub(super) struct SequenceMenu {
     pub(super) sub: Option<(usize, usize)>,
 }
 
-/// The where row's choices for a repo: the choices, branches checked out elsewhere, the repo's
-/// branch, the branch and top dir of the current directory.
+/// The where row's choices for a repo, with the branches checked out elsewhere and the current dir's checkout.
 #[derive(Default)]
 pub(super) struct Choices {
     pub(super) wheres: Vec<Where>,
@@ -225,8 +217,7 @@ pub(super) enum Act {
     Quit,
 }
 
-/// A row of the start screen's context menu: a command of the screen, the sequence of the agents
-/// card under the cursor.
+/// A row of the start screen's context menu: a command, or the sequence of the agent card under the cursor.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum StartCtx {
     Run(Act),
@@ -290,8 +281,7 @@ pub(super) struct Regions {
     pub(super) start_button: Rect,
     pub(super) more_button: Rect,
     pub(super) repo_pick: Rect,
-    /// The open sequence dropdown: its area, rows (area, 0 = 0 sequence / I = sequence); the steps dropdown:
-    /// its rows (area, step).
+    /// The area of the open sequence dropdown.
     pub(super) sequence_menu: Rect,
     pub(super) sequence_rows: Vec<(Rect, usize)>,
     pub(super) sequence_steps: Vec<(Rect, usize)>,

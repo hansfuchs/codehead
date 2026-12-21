@@ -1,5 +1,4 @@
-//! The HTTP framing the Docker proxy needs: 1 request head, its body (Content-Length or
-//! chunked), the reply of a refusal.
+//! The HTTP framing the Docker proxy needs: 1 request head, its body, the reply of a refusal.
 
 use std::io::{BufRead, Read, Write};
 
@@ -80,8 +79,7 @@ impl Head {
         Ok(self.header("content-length").and_then(|value| value.parse().ok()))
     }
 
-    /// The head as bytes, with LENGTH as its body's length (Some) and `Connection: close` (0
-    /// 2nd request on the connection: each one is checked).
+    /// The head as bytes, LENGTH as its body's length. `Connection: close`: each request is checked, 0 2nd one on it.
     pub(super) fn bytes(&self, length: Option<usize>) -> Vec<u8> {
         use std::fmt::Write;
 
@@ -114,8 +112,7 @@ fn api_version(word: &str) -> bool {
         .is_some_and(|rest| !rest.is_empty() && rest.chars().all(|letter| letter.is_ascii_digit() || letter == '.'))
 }
 
-/// The body of HEAD from READER: Content-Length bytes, or each chunk through the last one (0
-/// byte past the body: a 2nd request never goes through unchecked), raw to WRITER.
+/// Copies the body of HEAD raw, 0 byte past it: a 2nd request never goes through unchecked.
 pub(super) fn copy_body(head: &Head, reader: &mut impl BufRead, writer: &mut impl Write) -> std::io::Result<()> {
     match head.length() {
         Ok(None) => Ok(()),

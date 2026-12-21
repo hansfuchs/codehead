@@ -1,12 +1,8 @@
-//! The paths each rule of a sandbox policy covers (`policy::build`): under $HOME,
-//! in a checkout, and the harnesses' own hosts.
+//! The paths each rule of a sandbox policy covers: under $HOME, in a checkout, and the harnesses' own hosts.
 
 use std::path::{Path, PathBuf};
 
-/// Stores under $HOME that builds and installs write, and that hold 0 program the owner runs
-/// later (content-addressed, checked on use): never a tool's whole dir, whose `bin` sits on
-/// PATH (`~/.local/share/pnpm/pnpm`, `~/.bun/bin`). A missing path gets 0 bind: the dirs the
-/// tools make are made first (`home::ensure_caches`).
+/// Stores that builds write, with 0 program the owner runs later: never a tool's whole dir, its `bin` is on PATH.
 pub(super) const CACHES: [&str; 10] = [
     ".cargo/registry",
     ".cargo/git",
@@ -20,10 +16,7 @@ pub(super) const CACHES: [&str; 10] = [
     "go/pkg",
 ];
 
-/// Inside the harnesses' state (written by them): their programs and the configs that name
-/// programs (hooks, MCP servers, plugins). Read only: the owner's next plain `claude` or `codex`
-/// runs them outside any sandbox. Prompt files (skills, commands, agents, rules, `CLAUDE.md`)
-/// are the owner's setup: an agent writes them.
+/// Programs and configs that name programs: read only, the owner's next plain `claude` runs them outside any sandbox.
 pub(crate) const HARNESS_PROGRAMS: [&str; 36] = [
     ".local/share/claude/versions",
     ".claude/settings.json",
@@ -63,8 +56,7 @@ pub(crate) const HARNESS_PROGRAMS: [&str; 36] = [
     ".openclaw/extensions",
 ];
 
-/// The harnesses' logins: hidden, but the running harness's own (in its state dirs): a Codex
-/// agent never reads the Claude account's token.
+/// The harnesses' logins: hidden, except the running harness's own (a Codex agent never reads Claude's token).
 pub(super) const HARNESS_CREDENTIALS: [&str; 6] = [
     ".claude/.credentials.json",
     // its MCP servers' env holds API keys
@@ -75,15 +67,12 @@ pub(super) const HARNESS_CREDENTIALS: [&str; 6] = [
     ".local/share/amp/secrets.json",
 ];
 
-/// What the owner's next build or run executes (crates' `build.rs`, plugin jars, tool installs,
-/// pre-commit hook repos): the agent's writes stay in a layer of its sandbox
-/// (`Policy::layered`), the owner's copy stays as it was.
+/// What the owner's next build or run executes: the agent's writes stay in a layer of its sandbox.
 pub(super) const BUILT_LATER: [&str; 23] = [
     ".cargo/registry/src",
     ".cargo/registry/cache",
     ".cargo/git/checkouts",
-    // a git db's config (`core.sshCommand` with `git-fetch-with-cli`), npm's cache index (a
-    // packument and tarball the owner's next `npx` trusts)
+    // a git db's config can name a program (`core.sshCommand`), the owner's next `npx` trusts npm's cache index
     ".cargo/git/db",
     ".npm/_cacache",
     ".npm/_npx",
@@ -111,8 +100,7 @@ pub(super) const BUILT_LATER: [&str; 23] = [
     ".claude/session-env",
 ];
 
-/// Programs and configs inside the caches: read only (an agent that swaps `~/.cargo/bin/cargo`
-/// runs as the owner the next time).
+/// Programs and configs inside the caches, read only: a swapped `~/.cargo/bin/cargo` would run as the owner.
 pub(crate) const PROGRAMS: [&str; 12] = [
     ".cargo/bin",
     ".cargo/env",
@@ -128,11 +116,7 @@ pub(crate) const PROGRAMS: [&str; 12] = [
     ".hf-cli",
 ];
 
-/// Files under $HOME that run as the owner later with 0 step of the owner's own (shells,
-/// logins, git, PATH): read only with `open` (an agent that writes `~/.bashrc` runs at the
-/// owner's next shell). Editor, IDE, terminal and window manager configs are the owner's setup:
-/// an agent writes them. 1 that resolves into a checkout of the thread (a dotfiles repo) too:
-/// the diff shows it.
+/// Files under $HOME that run as the owner later with 0 step of the owner's own (shells, logins, git, PATH).
 pub(crate) const AUTOSTART: [&str; 24] = [
     ".bashrc",
     ".bash_profile",
@@ -157,8 +141,7 @@ pub(crate) const AUTOSTART: [&str; 24] = [
     ".local/lib",
     // fish's vendor functions and completions: a `git.fish` there wraps every `git`
     ".local/share/fish",
-    // run on each `cd` with 0 prompt (mise hooks, direnv's direnvrc), or swap the package
-    // index of each install (pip, uv)
+    // run on each `cd` with 0 prompt (mise hooks, direnvrc), or swap the package index of each install (pip, uv)
     ".config/mise",
     ".config/direnv",
     ".config/uv",
@@ -168,10 +151,7 @@ pub(crate) const AUTOSTART: [&str; 24] = [
 /// codehead's files in a checkout that judge the agent's work: read only for it.
 pub(super) const JUDGED: [&str; 5] = ["checks.toml", "bench.toml", "sequences", "flows", "steps"];
 
-/// What in a checkout runs as the owner later, outside the sandbox: the harnesses' project hooks,
-/// plugins and MCP servers there, direnv on `cd`, editor tasks. The owner's setup, so the agent
-/// writes them: `later_guard` names each 1 that came or changed at the turn's end, the Changes
-/// view ranks them critical (`changes::rank::RUNS_LATER`).
+/// What in a checkout runs as the owner later: the agent may write it, `later_guard` names each change.
 const RUNS_LATER: [&str; 17] = [
     ".claude",
     ".mcp.json",
@@ -192,9 +172,7 @@ const RUNS_LATER: [&str; 17] = [
     ".helix",
 ];
 
-/// `RUNS_LATER` in DIR. In HOME a harness's state dir is 1 of them (`.claude`, `.codex`): a
-/// read-only one leaves the harness 0 transcript to resume or compact. `HARNESS_PROGRAMS`
-/// keeps its programs there read only.
+/// `RUNS_LATER` in DIR. In HOME less the harness state dirs: read only, they leave 0 transcript to resume or compact.
 pub(crate) fn runs_later(dir: &Path, home: &Path) -> Vec<PathBuf> {
     let in_home = is_home(dir, home);
 

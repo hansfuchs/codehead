@@ -1,5 +1,4 @@
-/// QUERY's words (whitespace apart) each a match in TEXT (`word`): their summed score. The 1
-/// fuzzy score of codehead: every list ranks the same. None: a word matches 0.
+/// The summed score of QUERY's words in TEXT, the same for every list. None: a word matches 0.
 pub(crate) fn fuzzy(query: &str, text: &str) -> Option<i64> {
     query
         .split_whitespace()
@@ -84,8 +83,7 @@ fn plain(query: &[char], text: &str) -> Option<(i64, Vec<usize>)> {
     text.to_lowercase().contains(&needle).then(|| (500, Vec::new()))
 }
 
-/// Every word of QUERY must match NAME or BODY. Name hits weigh 4x. Returns the score and the
-/// matched char positions in NAME. None: a word matches neither.
+/// The score and the matched char positions in NAME (name hits weigh 4x). None: a word matches neither.
 pub(crate) fn score(query: &str, name: &str, body: &str) -> Option<(i64, Vec<usize>)> {
     let mut total = 0;
     let mut marks = Vec::new();
@@ -107,8 +105,7 @@ pub(crate) fn score(query: &str, name: &str, body: &str) -> Option<(i64, Vec<usi
     Some((total, marks))
 }
 
-/// A body (file content) matches as a substring only: fuzzy over 10k chars matches anything.
-/// More hits: more weight, up to 10.
+/// A body matches as a substring only: fuzzy over 10k chars matches anything.
 fn body_hit(term: &str, body: &str) -> Option<i64> {
     if body.is_empty() || term.is_empty() {
         return None;
@@ -120,8 +117,7 @@ fn body_hit(term: &str, body: &str) -> Option<i64> {
     (hits > 0).then(|| 50 + 10 * hits as i64)
 }
 
-/// The indices of ITEMS that match QUERY, best first (stable for equal scores), with name marks.
-/// An empty query: every index, in order.
+/// The indices of ITEMS that match QUERY, best first, with name marks. An empty query: every index, in order.
 pub(crate) fn rank<T>(
     items: &[T],
     query: &str,

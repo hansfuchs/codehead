@@ -1,8 +1,4 @@
-//! Event bus: the sources (the file watcher, own actions) publish what changed, the consumers
-//! (landed, notify, views) read again only that. 0 periodic pass.
-//!
-//! The UI loop sleeps in `read_ready` on the tty and on 1 self-pipe: `changed` (new data for the
-//! screen) writes 1 byte, the loop wakes in µs and draws.
+//! Event bus: sources publish what changed, consumers read again only that; `changed` wakes the UI loop. 0 polling.
 
 use std::collections::{HashSet, VecDeque};
 use std::os::fd::RawFd;
@@ -56,8 +52,7 @@ pub(crate) enum Topic {
 static SUBS: Mutex<Vec<Weak<Queue>>> = Mutex::new(Vec::new());
 static VERSION: AtomicU64 = AtomicU64::new(0);
 
-/// The topics a subscriber has not read yet: each one once (a view that is not drawn, a screen kept
-/// in memory, reads nothing for hours; its queue holds each distinct topic once, never 1 per publish).
+/// The topics a subscriber has not read yet, each one once: a hidden view reads nothing for hours.
 #[derive(Default)]
 struct Queue {
     pending: Mutex<(VecDeque<Topic>, HashSet<Topic>)>,

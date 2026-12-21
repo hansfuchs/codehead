@@ -1,14 +1,4 @@
-//! The branches, tags and replace refs of a thread's repo: the owner hears when an agent's turn
-//! moved one of other work. The sandbox lets an agent write its shared git dir (its commits land
-//! there), so it can move any branch: `main` at its own commit, and a thread started from `main`
-//! would start from the agent's code. The host notes the refs (and the branches the thread's
-//! checkouts are on: its own) when a turn starts; at its end each ref of other work that moved is
-//! named with the command that puts it back. Other work: tags, replace refs, the default branch,
-//! a branch checked out in a worktree of another open thread or of 0 thread. A branch the turn
-//! checked out in a new checkout of the thread is its own; a branch of an archived thread or of
-//! 0 checkout is 0 one's work. 0 automatic put-back: the owner may have moved it (a commit in the
-//! main checkout while the agent worked). Scripts codehead runs as the owner never come from a
-//! branch (`store::Thread::base_commit`).
+//! The owner hears when an agent's turn moved a branch, tag or replace ref of other work, with the put-back command.
 
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
@@ -40,9 +30,7 @@ pub(crate) fn snapshot(dir: &Path) -> Option<Refs> {
     )
 }
 
-/// The thread's own branches (it commits there): each checkout's branch in the thread record,
-/// else the one it is on now. Never HEAD when the record names one: the agent writes HEAD
-/// (`git symbolic-ref HEAD refs/heads/main` would make `main` its own).
+/// Never HEAD when the record names a branch: the agent writes HEAD and could make `main` its own.
 pub(crate) fn own_branches(checkouts: &[crate::engine::store::Checkout]) -> Vec<String> {
     checkouts
         .iter()
@@ -53,15 +41,13 @@ pub(crate) fn own_branches(checkouts: &[crate::engine::store::Checkout]) -> Vec<
         .collect()
 }
 
-/// The thread at the end of a turn: MINE, its checkouts now; THREADS, every thread record (read
-/// once, only for a moved branch checked out elsewhere).
+/// The thread at the end of a turn. MINE: its checkouts now; THREADS: every thread record, read only if needed.
 pub(crate) struct Mine<'threads> {
     pub dirs: Vec<PathBuf>,
     pub threads: &'threads dyn Fn() -> Vec<Thread>,
 }
 
-/// The refs of other work of DIR's repo that moved, went or (replace refs) came since BEFORE,
-/// never OWN (the thread's branches at the turn start).
+/// The refs of other work that moved, went or (replace refs) came since BEFORE. OWN: the branches at the turn start.
 pub(crate) fn report(dir: &Path, before: &Refs, own: &[String], mine: &Mine<'_>) -> Vec<MovedRef> {
     let Some(now) = snapshot(dir) else {
         return Vec::new();
@@ -153,8 +139,7 @@ impl<'threads> Work<'threads> {
             .find_map(|(dir, _)| self.owner_of(dir))
     }
 
-    /// Whose work worktree DIR is: an open thread's, else 0 thread's. None: an archived
-    /// thread's.
+    /// An open thread, or 0 thread, whose worktree DIR is. None: an archived thread's.
     fn owner_of(&self, dir: &Path) -> Option<String> {
         let threads = self.read.get_or_init(|| (self.threads)());
 

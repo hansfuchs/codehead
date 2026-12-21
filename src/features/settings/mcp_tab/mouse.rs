@@ -50,8 +50,7 @@ fn mouse_mcp_tab(mcp_tab: &mut McpTab, event: MouseEvent) {
         y: event.row,
     };
 
-    // the edit form: a click on a text field focuses it; the field takes its mouse
-    // (cursor, selection + copy)
+    // a click on a text field of the edit form focuses it; the field takes its mouse
     if let Some(Modal::Edit(form)) = &mut mcp_tab.modal {
         let click = matches!(event.kind, MouseEventKind::Down(MouseButton::Left));
         let hit = mcp_tab.modal_hits.iter().find(|(rect, _)| click && rect.contains(at));

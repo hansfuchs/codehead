@@ -1,8 +1,4 @@
-//! The source control panel left of the review (always shown): the commit message on top, then
-//! sections as VS Code has them: staged, changes (by level), comments (by severity, then file), stash,
-//! commits (unpushed, pushed; enter: the commit in the review's place, read only). Section
-//! and level labels stick to the top / bottom edge while their rows are out of view; a click
-//! on a stuck label scrolls to it.
+//! The source control panel left of the review: the commit message on top, then the sections as VS Code has them.
 
 use std::collections::{BTreeSet, HashSet};
 use std::path::PathBuf;
@@ -121,8 +117,7 @@ pub(super) struct Panel {
     rows: Vec<PRow>,
     pub(crate) at: usize,
     top: usize,
-    /// The cursor the last draw scrolled into view: the wheel scrolls away from it, only a cursor
-    /// move scrolls back to it.
+    /// The cursor the last draw scrolled into view: only a cursor move scrolls back to it, the wheel does not.
     followed: Option<usize>,
     folded: HashSet<Fold>,
     /// Picked files (space, shift+click): s / p take them.
@@ -137,8 +132,7 @@ pub(super) struct Panel {
     /// The list's screen rows: y, row index, a stuck label.
     pub(crate) lines: Vec<(u16, usize, bool)>,
     buttons: Vec<(Rect, Btn)>,
-    /// PR mode: the commit dropdown open, its cursor (0: every commit, k: the k-th newest);
-    /// its rows (clicks).
+    /// PR mode: the cursor of the open commit dropdown (0: every commit, k: the k-th newest).
     pub(super) pick: Option<usize>,
     pick_rows: Vec<(Rect, usize)>,
 }

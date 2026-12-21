@@ -1,17 +1,4 @@
-/**
- * Ordered-dither spotlight on hover/focus, ported from the e2b.dev buttons.
- *
- * A canvas behind the element's content draws 2×2 px cells. A cell is lit
- * when a smoothstep radial falloff around the pointer beats its 8×8 Bayer
- * threshold, so the spotlight edge breaks up into a dither pattern.
- *
- * Opt in with `data-dither` on any element, or call `ditherSpotlight` (sets `data-dither`, so
- * the `frame` utility drops its hover tint). Tune via CSS custom properties:
- * - `--dither-color`: cell color (default: the element's `color`)
- * - `--dither-alpha`: cell opacity at full hover (default: 0.16)
- * - `--dither-radius`: spotlight radius in px (default: 82)
- * Sets `--dither-progress` (0..1) on the element for CSS transitions.
- */
+/** Ordered-dither spotlight around the pointer on hover/focus, for `[data-dither]`; tuned by `--dither-*`. */
 
 export const BAYER_8 = [
   [0, 32, 8, 40, 2, 34, 10, 42],
@@ -24,11 +11,7 @@ export const BAYER_8 = [
   [63, 31, 55, 23, 61, 29, 53, 21],
 ];
 
-/**
- * Draws a cell grid at 1 px per cell: lit cells in `color`, the rest clear. Sizes the canvas to
- * `cols` × `rows`; CSS scales it up, with `image-rendering: pixelated` for sharp cell edges.
- * 1 `putImageData` + 1 fill, not 1 `fillRect` per lit cell.
- */
+/** Draws a cell grid at 1 px per cell with 1 `putImageData`; CSS scales it up with `image-rendering: pixelated`. */
 export function paintCells(
   canvas: HTMLCanvasElement,
   cols: number,

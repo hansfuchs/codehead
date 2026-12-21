@@ -443,8 +443,7 @@ fn a_window_shows_a_reset_of_3_characters_whole() {
     assert!(text.chars().count() <= 46, "{text}");
 }
 
-/// The sidebar's box (48 columns): 0 detail row loses its end. The table has 0 turns column, the
-/// long rows go on in a 2nd row.
+/// The sidebar's box (48 columns): 0 detail row loses its end, the long rows go on in a 2nd row.
 #[test]
 fn the_expanded_box_fits_its_details_into_the_sidebar() {
     let now = 1_000_000;

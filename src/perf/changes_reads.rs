@@ -1,6 +1,4 @@
-//! The changes view on an agent's worktree, the real watcher: how many git reads (and dissolves)
-//! an edit, a rewrite with the same text, an atomic write (temp file + rename, as Claude Code
-//! writes), a burst of edits and a nested worktree (a subagent's) cost.
+//! How many git reads and dissolves an edit, a burst or an atomic write costs the changes view of a worktree.
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};

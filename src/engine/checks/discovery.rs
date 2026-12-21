@@ -1,5 +1,4 @@
-//! Candidate check commands of a repo, 0 config: what its task runner, its package scripts, its
-//! CI and its language defaults say. Order = preference: the repo's own words first.
+//! Candidate check commands of a repo without config, in order of preference: the repo's own words first.
 
 use std::path::Path;
 
@@ -98,8 +97,7 @@ fn push(found: &mut Vec<Candidate>, kind: Kind, command: impl Into<String>, sour
     });
 }
 
-/// justfile recipes and Makefile targets. A `check` recipe with 0 test recipe: a test
-/// candidate (codehead's own `just check` runs fmt, clippy and the tests).
+/// justfile recipes and Makefile targets. A `check` recipe with 0 test recipe is a test candidate.
 fn runner_recipes(dir: &Path, found: &mut Vec<Candidate>) {
     let runners = [
         ("just", ["justfile", "Justfile", ".justfile"]),

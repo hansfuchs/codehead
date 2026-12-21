@@ -1,5 +1,4 @@
-//! What a thread keeps next to its log, 0600, gone with the thread: whole outputs the log holds
-//! cut (`<call>.txt`), what its calls changed (`<row>.patch`), pictures before and after.
+//! What a thread keeps next to its log, 0600, gone with the thread: whole outputs, patches, pictures.
 
 use std::fs;
 use std::io::Write as _;

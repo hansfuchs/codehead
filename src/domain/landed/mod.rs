@@ -1,27 +1,4 @@
-//! Landed state of each thread: work not yet in the base branch (open: uncommitted, unpushed,
-//! unmerged, PR open) or 0 work left (shipped: landed, abandoned, 0 code). The thread lists put
-//! open threads and shipped threads in 2 sections; shipped ones are ready to archive.
-//!
-//! 1 state per checkout, the worst wins. A checkout on the default branch (main / master): 0
-//! branch tells landed work from open work. A thread there landed when its own files (its log's edit
-//! tools, else the edits record) are in a commit since its start, or codehead committed for it
-//! (`landed_main`); a new turn of an agent after that without a done report: on main again.
-//! Until then on main (the owner archives it, or stale after 3 idle days). A dir without git: 0 code. A branch landed when its content is
-//! in `origin/<default>`: ancestor, same patches (`git cherry`: rebase merges), or a merge that
-//! changes 0 (`git merge-tree`: squash merges).
-//! Commits only in the local default branch (made there, or a local merge) never count as shipped
-//! while the repo has a remote: open until the push (`LocalBase`). 0 remote: landed there.
-//! A new branch (0 commit since its creation) counts as 0 code too. 0 code: shipped only when
-//! every agent reported done; until then a plain thread (a new thread has 0 changes yet).
-//! 0 code, agents not done, idle 3 days: stale (the owner decides); idle 30 days: archived.
-//! The owner's mark (`store::Mark`: open / shipped by hand) wins over all of it on the cards:
-//! 0 stale, 0 auto-archive. The states here stay what git says (commit, push, ship read them).
-//!
-//! Event driven, 0 pass: a worker reads every thread once at the start (the disk cache is on
-//! screen meanwhile), then only what a bus topic names: a work tree edit → `git status` of that
-//! checkout; a git dir change (commit, push, fetch, branch switch) → the checkouts of that repo;
-//! a thread.json change → that thread. Own actions set the expected state at once (`expect`).
-//! `git fetch` only for a thread list on screen (5 min per repo at most) and after a PR merge.
+//! Landed state of each thread: work not yet in the base branch (open), or 0 work left (shipped).
 
 use std::collections::{HashMap, HashSet};
 use std::ops::ControlFlow;
@@ -61,8 +38,7 @@ fn idle_kind(land: Option<&Land>, done: bool) -> bool {
     }
 }
 
-/// The uncommitted / untracked files of the checkout with top dir TOP, from TOP (0: a nested
-/// repo, a temp file).
+/// The uncommitted / untracked files of the checkout with top dir TOP, without nested repos and temp files.
 pub(crate) fn uncommitted(top: &Path) -> Vec<String> {
     landed_main::dirty_files(top)
         .into_iter()
@@ -75,8 +51,7 @@ pub(crate) fn archive_in_days(activity: u64, now: u64) -> u64 {
     (activity + ARCHIVE_MS).saturating_sub(now).div_ceil(DAY_MS)
 }
 
-/// The landed state of a thread (the worst of its checkouts; dirty: the sum of its dirty
-/// checkouts).
+/// The landed state of a thread: the worst of its checkouts, with the dirty checkouts summed.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) enum Land {
     /// N uncommitted / untracked files.
@@ -93,8 +68,7 @@ pub(crate) enum Land {
     Abandoned(String),
     /// The branch's content is in the base.
     Landed,
-    /// 0 task branch (0 git) or a new branch without a commit. Shipped only when every agent
-    /// reported done (`Card::shipped`).
+    /// 0 task branch (0 git) or a new branch without a commit: shipped only when every agent reported done.
     NoCode,
     /// A checkout on the default branch, its work not (all) in a commit yet.
     Main,
@@ -186,8 +160,7 @@ fn set_checkouts(id: &str, lands: &[(String, Land)]) -> bool {
     all.insert(id.to_string(), lands.to_vec()).as_deref() != Some(lands)
 }
 
-/// The state of a thread from the states of its checkouts LANDS: the sum of the dirty ones (the
-/// changes view's branch counts), else the worst.
+/// The state of a thread from its checkouts' LANDS: the sum of the dirty ones, else the worst.
 fn worst(lands: impl IntoIterator<Item = Land>) -> Land {
     let lands: Vec<Land> = lands.into_iter().collect();
     let dirty: usize = lands
@@ -204,8 +177,7 @@ fn worst(lands: impl IntoIterator<Item = Land>) -> Land {
     lands.into_iter().min_by_key(Land::rank).unwrap_or(Land::NoCode)
 }
 
-/// The PRs of thread ID (the PR pass). New ones: its state again; a new merge: a fetch (the
-/// merge commit on the base branch).
+/// Stores the PRs of thread ID: new ones refresh its state, a new merge also fetches the base branch.
 pub(crate) fn set_prs(id: &str, prs: &[PrSeen]) {
     let Ok(mut all) = PRS.lock() else { return };
     let old = all
@@ -330,8 +302,7 @@ fn kick(message: In) {
     }
 }
 
-/// Own action on thread ID with an expected result LAND (a commit: 1 more unpushed): on screen
-/// at once; the git read after the action confirms or corrects it.
+/// Shows the expected result LAND of an own action at once; the git read after it confirms or corrects it.
 pub(crate) fn expect(id: &str, land: Land) {
     if set(id, land) {
         bus::changed();

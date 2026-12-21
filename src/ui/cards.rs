@@ -1,7 +1,4 @@
-//! Agent cards, as every screen shows them: grouped by harness and account (groups and agents
-//! A→Z), a heading row per group (`claude · 3`, `claude@work · 2`), the cards in as many columns
-//! as fit. A card: sprite left, text right, 0 lines; padded (agents tab, task picker: empty rows
-//! part the cards) or not (the `@` dropdown, the new-thread sidebar).
+//! Agent cards, as every screen shows them: grouped by harness and account, in as many columns as fit.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -17,8 +14,7 @@ use crate::ui::theme;
 /// Rows of a card with a border.
 pub(crate) const CARD_H: u16 = crate::ui::sprites::HEIGHT as u16 + 2;
 
-/// Card positions of a grid: per card (agent index, x, virtual row of its top), the group headings
-/// (virtual row, text), the virtual height.
+/// A grid's card positions (agent index, x, virtual row of its top) and group headings (virtual row, text).
 pub(crate) struct Grid {
     pub card_width: u16,
     pub heads: Vec<(usize, String)>,
@@ -67,8 +63,7 @@ pub(crate) fn grid(groups: &[(String, Vec<usize>)], card_w: u16, card_h: u16, wi
     grid_gap(groups, card_w, card_h, width, 1)
 }
 
-/// [`grid`] with 0 blank rows between the groups: bordered cards (task screen, agents tab, F2
-/// menu), the border parts them already.
+/// [`grid`] with 0 blank rows between the groups: bordered cards, the border parts them already.
 pub(crate) fn tight_grid(groups: &[(String, Vec<usize>)], card_w: u16, card_h: u16, width: u16) -> Grid {
     grid_gap(groups, card_w, card_h, width, 0)
 }
@@ -102,8 +97,7 @@ fn grid_gap(groups: &[(String, Vec<usize>)], card_w: u16, card_h: u16, width: u1
     }
 }
 
-/// 1st virtual row to show so that the card at TOP (`CARD_H` rows) is in a VIEW of rows, its group
-/// heading too when it sits right above it. OFFSET: the last value.
+/// 1st virtual row to show so that the card at TOP is in VIEW, its group heading too when right above it.
 pub(crate) fn scroll(layout: &Grid, top: usize, card_h: u16, offset: usize, view: usize) -> usize {
     let bottom = top + card_h as usize;
 
@@ -163,9 +157,7 @@ pub(crate) fn used(layout: &Grid, card_h: u16, offset: usize, view: usize) -> us
     heads.chain(cards).max().map_or(0, |bottom| bottom - offset)
 }
 
-/// Grid G in AREA from virtual row OFFSET: the headings (bold; PLANS: the login's plan windows
-/// right), each card in full view through CARD (frame, its area, agent index). Returns the drawn
-/// cards (clicks).
+/// The grid in AREA from virtual row OFFSET: only cards in full view. Returns the drawn cards (clicks).
 pub(crate) fn draw_grid(
     frame: &mut Frame,
     area: Rect,
@@ -244,8 +236,7 @@ pub(crate) fn tech(agent: &Agent) -> String {
     }
 }
 
-/// Effort row of A: Claude Code's global effortLevel (CLAUDE) for claude agents; other harnesses:
-/// their own.
+/// Effort row of AGENT: Claude Code's global `effortLevel` (CLAUDE) for claude agents, else its own.
 pub(crate) fn effort(agent: &Agent, claude: &str) -> String {
     if agent.harness == "claude" {
         format!("effort {claude}")
@@ -260,9 +251,7 @@ pub(crate) struct Look<'a> {
     pub cur: bool,
     /// Picked: the whole card on a tint of the agent color, name + sprite in the agent color.
     pub lit: bool,
-    /// The grid's cards (task screen, agents tab): 0 lines, an empty row above and below the
-    /// text, 2 columns left. False: the text fills the card (the `@` dropdown, the new-thread
-    /// sidebar).
+    /// An empty row above and below the text, 2 columns left. False: the text fills the card (the `@` dropdown).
     pub pad: bool,
     /// The sprite's animation: working (picked in the new-thread sidebar), else idle.
     pub state: crate::domain::avatar::Status,
@@ -270,8 +259,7 @@ pub(crate) struct Look<'a> {
     pub title: Option<Span<'a>>,
 }
 
-/// Card of agent A in R: sprite left, ROWS right (the 1st: the name, bold, its mark right of
-/// it). 0 borders, 0 rules: the empty rows of a padded card part it from the next.
+/// Card of AGENT: sprite left, ROWS right (the 1st: the name). 0 borders: a padded card's empty rows part it.
 pub(crate) fn draw(frame: &mut Frame, area: Rect, agent: &Agent, rows: &[String], look: Look) {
     let color = agents::color(agent.color.as_deref());
     let lit = look.cur || look.lit;
@@ -309,8 +297,7 @@ pub(crate) fn draw(frame: &mut Frame, area: Rect, agent: &Agent, rows: &[String]
     frame.render_widget(Paragraph::new(lines), inner);
 }
 
-/// The text right of the sprite: the name row (+ its mark, + `⚠ unsandboxed` when off), the
-/// others in `row_st`. A sandboxed agent: 0 badge.
+/// The text right of the sprite. The name row gets `⚠ unsandboxed` when off; a sandboxed agent: 0 badge.
 fn side_rows(
     agent: &Agent,
     rows: &[String],
@@ -354,8 +341,7 @@ fn name_span(name: &str, room: usize, style: Style) -> Span<'static> {
     Span::styled(format!(" {} ", crate::ui::thread_card::fit(name, room)), style)
 }
 
-/// ROW (the name row, in its style) with the sandbox badge of STATUS at its end: `⛨ os`, or
-/// `⚠ unsandboxed` in yellow (never silently). The name row: short, the harness row stays whole.
+/// The name row with STATUS's sandbox badge: on this row as it is short, the harness row stays whole.
 fn badged_row(row: &str, room: usize, status: &crate::infra::sandbox::Status, row_style: Style) -> Vec<Span<'static>> {
     let badge = status.badge();
 

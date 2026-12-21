@@ -1,7 +1,4 @@
-//! `compact`: an agent's context shrinks, its thread stays. The harness compacts natively when it
-//! can (Claude Code `/compact`, Codex `thread/compact/start`, an ACP agent with a `compact`
-//! command). Else the restart: the session ends, the side model writes a summary of the thread's
-//! log, the agent's next message starts a fresh session with the summary on top.
+//! `compact`: an agent's context shrinks, natively or by a restart with a summary; its thread stays.
 
 use super::{Duration, Host, Instant, Kind, Value, json, store};
 
@@ -14,8 +11,7 @@ const CARRY_HEAD: &str =
     "[codehead compact] Your session was compacted: a fresh session. The summary of the work so far:";
 
 impl Host {
-    /// `compact` `{agents?, min_share?}`: AGENTS (default: every agent with a session), idle
-    /// ones only; `min_share`: only an agent whose last context share (%) reached it.
+    /// Idle agents only (default: all with a session); `min_share`: only those whose last context share (%) reached it.
     pub(crate) fn compact_cmd(&mut self, request: &Value) -> Result<Value, String> {
         let thread = self.thread()?;
         let named: Vec<String> = request["agents"]
@@ -99,10 +95,7 @@ impl Host {
         Ok(())
     }
 
-    /// AGENT's next turn after its cache went cold at a context of `HEAVY_TOKENS` or more: a
-    /// native compaction first. Its summary re-reads the context once, every later turn reads the
-    /// small one (logs: 42 cold turns at 150k+ re-wrote 11.2M tokens). Claude Code only: its
-    /// `/compact` is a turn, the message waits behind it in its input.
+    /// A cold turn re-writes the whole context: compact first, so later turns read a small one. Claude Code only.
     pub(crate) fn compact_if_cold(&mut self, agent: &str) {
         let harness = thread_harness(agent);
         if harness.split('/').next() != Some("claude") {
@@ -148,8 +141,7 @@ impl Host {
 /// How long a message may wait for its turn after the compaction before it goes again.
 const START_GRACE: Duration = Duration::from_mins(1);
 
-/// The messages sent while a compaction runs: the harness starts them after the compaction's own
-/// turn, so the agent is not idle at that turn's end.
+/// The harness starts these after the compaction's own turn, so the agent is not idle at that turn's end.
 #[derive(Default)]
 pub(super) struct Behind {
     compacting: bool,
@@ -217,8 +209,7 @@ impl Behind {
 }
 
 impl Host {
-    /// Messages whose turn did not start `START_GRACE` after the compaction before them: again,
-    /// once. A started turn (any sign of it) took them already.
+    /// Messages whose turn did not start `START_GRACE` after their compaction go again, once.
     pub(super) fn resend_overdue(&mut self) {
         let overdue: Vec<(String, String)> = self
             .sessions
@@ -240,8 +231,7 @@ impl Host {
         }
     }
 
-    /// KIND ends the compaction before AGENT's waiting message. Else a turn's end: the cost of
-    /// the compaction before it is added.
+    /// True: KIND ends the compaction before AGENT's waiting message. Else a turn's end gets that compaction's cost.
     pub(super) fn ends_compaction(&mut self, agent: &str, kind: &mut Kind) -> bool {
         let Kind::TurnEnd { cost, error, .. } = kind else {
             return false;
@@ -255,8 +245,7 @@ impl Host {
         false
     }
 
-    /// The compaction before AGENT's waiting message ended (ERROR: it failed): the agent stays at
-    /// work, its message is next.
+    /// The agent stays at work: its waiting message is next. ERROR: the compaction failed.
     pub(super) fn compaction_ended(&mut self, agent: &str, cost: f64, error: Option<&str>) -> bool {
         let waits = self
             .sessions
@@ -271,8 +260,7 @@ impl Host {
     }
 }
 
-/// The side model's summary of thread ID for AGENT into the thread (`carry`), its event in the
-/// log. Blocking: runs on its own thread.
+/// The side model's summary of the thread for AGENT (`carry`). Blocking: runs on its own thread.
 fn write_carry(id: &str, agent: &str) {
     let Some(thread) = store::load(id) else { return };
     let prompt = format!(
@@ -347,8 +335,7 @@ fn thread_harness(agent: &str) -> String {
     super::roster::get(agent).map_or_default(|profile| profile.harness)
 }
 
-/// Per agent of thread ID: the context share (%) of its last turn end, weighted by its size
-/// (`cache::weighted_share`). 0: unknown window.
+/// Per agent: the context share (%) of its last turn end, weighted by its size. 0: unknown window.
 pub(crate) fn context_shares(id: &str) -> std::collections::HashMap<String, u64> {
     let mut shares = std::collections::HashMap::new();
 

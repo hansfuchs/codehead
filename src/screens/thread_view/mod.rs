@@ -1,7 +1,4 @@
-//! Thread view (hell's layout): the view bar, the stream (every message, tool run and open
-//! question of the thread, from its event log), the title row, the agent cards + the tokens box
-//! (the chat tab only), the input bubble, the hint row, the footer. The threads: a popup.
-//! Messages go to the thread's host (`engine::client`); the host starts on the first one.
+//! Thread view: the view bar, the stream, the agent cards, the prompt; messages go to the thread's host.
 
 pub(crate) mod workspot;
 
@@ -158,8 +155,7 @@ pub(crate) enum Exit {
     },
 }
 
-/// Views of a thread: the view bar on row 0 (F1-F5, alt+1-5; only these while the code tab's
-/// editor has the keys).
+/// Views of a thread, on the view bar: F1-F5, alt+1-5 (only these while the code tab's editor has the keys).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Pane {
     /// The code tab's editor left of the chat (narrow: the editor over the prompt).
@@ -182,20 +178,15 @@ impl Pane {
     }
 }
 
-/// From this many columns, a thread opens in the changes view with the chat right of it: the
-/// changes left at full height, the stream and the prompt right. Narrower (a window
-/// that shrinks when the editor opens next to it): the chat alone.
+/// From this many columns, a thread opens in the changes view with the chat right of it. Narrower: the chat alone.
 const SPLIT_MIN: u16 = 160;
-/// 2 Esc presses within this time: back to the start screen. A single Esc interrupts once this time ends without a 2nd one.
+/// 2 Esc presses within this time: back to the start screen. A single Esc interrupts once it ends.
 const DOUBLE_ESC: Duration = Duration::from_millis(500);
 /// Most rows the prompt grows to; longer text scrolls.
 const INPUT_ROWS: u16 = 8;
-/// The prompt's text rows at least (its borders not incl.) on a screen with room: 1/4 of its rows
-/// over 16.
+/// The prompt's min. text rows (borders not incl.) on a screen with room: 1/4 of its rows over 16.
 const MIN_INPUT_ROWS: u16 = 5;
-/// A screen with fewer rows is short (1/2 the height of a 4k monitor: about 48 rows): the
-/// changes, merge and files views get the rows. The empty prompt: 1 text row (with the checks
-/// box next to it: 3 rows), the chat under the changes: folded.
+/// A screen with fewer rows is short (1/2 of a 4k monitor: about 48): the prompt and the chat shrink for the view.
 const SHORT_ROWS: u16 = 60;
 /// Below this width: 0 tokens box (the agents box takes the header row).
 const MIN_COST_WIDTH: u16 = 70;
@@ -241,8 +232,7 @@ enum Msg {
     Shell(String, String, i32, PathBuf),
     /// Shell mode's dir: the thread's checkout with the most line changes.
     ShellCwd(PathBuf),
-    /// The log's events before the tail the view opened with (a big log: read in the
-    /// background).
+    /// The log's events before the tail the view opened with (a big log: read in the background).
     Head(Vec<store::Event>),
     /// A 1-off action off the UI thread ended: its toast.
     Toast(String),
@@ -252,9 +242,7 @@ enum Msg {
     Shipped(Result<crate::domain::ship::Prepared, String>),
 }
 
-/// tab: the agents box above the prompt has the keys. AT: the highlighted agent (index in
-/// the box order), CUR: its menu row (sequence, remove, replace with), ARMED: remove asks a 2nd enter,
-/// REPLACE: the agents to replace it with (cursor, 1st row in view).
+/// The agents box has the keys. AT: the highlighted agent, CUR: its menu row, ARMED: remove asks a 2nd enter.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct AgentsFocus {
     at: usize,
@@ -281,8 +269,7 @@ enum Region {
     Agents,
 }
 
-/// A row of the context menu: a key for the region in focus, a quick command of the menu
-/// (its id), the shell history search.
+/// A row of the context menu: a key for the region in focus, a quick command (its id), the shell history search.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Ctx {
     Key(KeyEvent),
@@ -361,8 +348,7 @@ struct View {
     subagents: crate::features::activity_rows::subagents::Subagents,
     /// The running sub-threads of this thread (`>sub`): their row, their box.
     subthreads: crate::features::activity_rows::subthreads::SubThreads,
-    /// The sequence rows + their boxes, 1 per agent of the thread (members' order; `> sequence`, the
-    /// agents box, a click).
+    /// The sequence rows + their boxes, 1 per agent of the thread, in the members' order.
     sequence_bars: Vec<crate::features::sequences::sequence_bar::SequenceBar>,
     /// A gate's outcome picked with an empty prompt: the next send answers the gate with it.
     gate_choice: Option<gate::ArmedChoice>,
@@ -413,8 +399,7 @@ struct Card {
     width: u16,
 }
 
-/// What a hook of `run_with` sees each loop: the open pane, the menu open, an IDE open asked
-/// (the tutorial's mock).
+/// What a hook of `run_with` sees each loop (the tutorial's mock).
 pub(crate) struct Peek {
     pub pane: Pane,
     pub menu: bool,

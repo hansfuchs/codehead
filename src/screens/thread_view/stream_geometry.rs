@@ -2,8 +2,7 @@ use super::chat;
 use crate::ui::markdown::Row;
 use ratatui::text::{Line, Span};
 
-/// The top row of a stream of TOTAL rows, BACK rows scrolled back, HEIGHT rows high, as (item, row in
-/// the item). STARTS: the 1st row of each item.
+/// The top row of a stream scrolled BACK rows, as (item, row in the item). STARTS: the 1st row of each item.
 pub(super) fn top_anchor(starts: &[usize], total: usize, back: usize, height: usize) -> Option<(usize, usize)> {
     let top = total.saturating_sub(back).saturating_sub(height);
     let item = starts.partition_point(|&start| start <= top).checked_sub(1)?;
@@ -33,9 +32,7 @@ pub(super) fn drawn_cols(line: &Line) -> std::ops::Range<u16> {
     start.min(end)..end
 }
 
-/// The text columns of a stream ROW (chars, end exclusive): inside its box (right of the box's
-/// 2 columns of padding) or right of its bar, trailing spaces off. None: a box's frame row (its
-/// time, its name, its copy button).
+/// The text columns of a stream ROW (chars, end exclusive), trailing spaces off. None: a box's frame row.
 pub(super) fn content_cols(row: &Row) -> Option<(usize, usize)> {
     if row.frame {
         return None;

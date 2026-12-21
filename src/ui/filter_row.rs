@@ -1,7 +1,4 @@
-//! The search box, 1 look everywhere: a title row `search → PLACE` with the count right, below it
-//! the query on the section's bg: a chevron, the query (a [`TextArea`] or a `String` with the
-//! cursor at its end) or a muted hint while empty. The title is the accent while the box has the
-//! keys. In 1 row: the query alone.
+//! The search box, 1 look everywhere: a title row with the count, below it the query. In 1 row: the query alone.
 
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
@@ -71,8 +68,7 @@ pub(crate) fn draw_input(frame: &mut Frame, area: Rect, input: &mut TextArea, lo
     }
 }
 
-/// The box of LOOK in AREA around QUERY, edited in INPUT while focused. Else INPUT follows QUERY:
-/// a click sets the cursor where it lands.
+/// The box around QUERY, edited in INPUT while focused. Else INPUT follows QUERY: a click sets the cursor there.
 pub(crate) fn draw_query(frame: &mut Frame, area: Rect, (input, query): (&mut TextArea, &str), look: &Look) {
     if !look.focused && input.text() != query {
         input.set_text(query);
@@ -96,8 +92,7 @@ pub(crate) fn draw_text(frame: &mut Frame, area: Rect, text: &str, look: &Look) 
     frame.render_widget(Paragraph::new(Line::from(spans)), query);
 }
 
-/// The words of QUERY in AREA's drawn rows marked: underlined accent, on a pill underlined alone.
-/// shortcut: typed text only, a fuzzy match stays plain; take `fuzzy::spans` in a list that needs it.
+/// shortcut: marks typed words of QUERY only, a fuzzy match stays plain; take `fuzzy::spans` in a list that needs it.
 pub(crate) fn mark(buf: &mut Buffer, area: Rect, query: &str) {
     let area = area.intersection(buf.area);
     let words: Vec<Vec<char>> = query

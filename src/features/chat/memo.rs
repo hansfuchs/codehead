@@ -86,8 +86,7 @@ const WARM_MIN: usize = 64;
 /// A markdown body a draw is about to lay out: text, width, prefix.
 pub(crate) type Job<'text> = (&'text str, usize, Vec<Span<'static>>);
 
-/// The bodies of JOBS not in the memo yet, laid out on worker threads ahead of a full draw: a
-/// long thread opened, resized or refolded waits for the slowest worker, not for the sum.
+/// Lays out new bodies of JOBS on worker threads: a full draw waits for the slowest worker, not for the sum.
 pub(crate) fn warm_markdown(jobs: Vec<Job<'_>>) {
     let workers = std::thread::available_parallelism().map_or(1, usize::from).min(8);
     let mut seen = HashSet::new();
@@ -143,8 +142,7 @@ pub(crate) fn sweep() {
     FRAME.with_borrow_mut(HashSet::clear);
 }
 
-/// End of a frame on kept rows: the current turn's bodies it did not use go (a streamed
-/// text's earlier states); the kept rows' bodies stay for the next full draw.
+/// End of a frame on kept rows: drops the current turn's unused bodies (a streamed text's earlier states).
 pub(crate) fn sweep_frame() {
     let used = FRAME.take();
 

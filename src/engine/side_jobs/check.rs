@@ -1,5 +1,4 @@
-//! `codehead side-jobs [--check]`: the runner of each side job; `--check` also runs 1 small call
-//! per job in the current dir (CI: the Codex-only and Ollama-only profiles). Exit 1: a job failed.
+//! `codehead side-jobs [--check]`: the runner of each side job; `--check` runs 1 small call each. Exit 1: a job failed.
 
 use serde_json::json;
 

@@ -108,8 +108,7 @@ fn a_rank_orders_groups_and_shows_whys() {
     );
     assert!(rows.iter().any(|line| line.starts_with(" 2 · Core")), "{rows:#?}");
 
-    // the agent's levels: the 3 high; img.png (unranked, path rules: low) after them, under
-    // its category
+    // the agent's levels: the 3 high; img.png (unranked, path rules: low) after them, under its category
     assert_eq!(view.classifier.counts, [(0, 0), (0, 3), (0, 0), (0, 1)]);
 
     let img = rows.iter().position(|line| line.contains("img.png")).unwrap();

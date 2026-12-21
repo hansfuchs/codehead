@@ -1,6 +1,4 @@
-//! Paste like Claude Code, shared by the task prompt and the thread view: a clipboard image (ctrl+v)
-//! or a dropped image path → `[Image #n]`, text over 1024 chars (code: never) → `[Pasted text #n +L lines]`.
-//! Both are files in a paste dir; the caller attaches them (compose: the path, a new task: a list).
+//! Paste for the prompts: a clipboard image, a dropped image path or a long text becomes a file and a marker.
 
 use std::path::{Path, PathBuf};
 
@@ -59,8 +57,7 @@ pub(crate) struct Paster {
 }
 
 impl Paster {
-    /// The counters go on after the files already in DIR (`image-N.png`, `pasted-text-N.txt`):
-    /// a new paste never overwrites the file of an earlier message.
+    /// The counters go on after the files already in DIR: a new paste never overwrites an earlier message's file.
     pub(crate) fn new(dir: PathBuf) -> Paster {
         let mut paster = Paster {
             dir,

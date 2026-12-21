@@ -2,10 +2,7 @@ use super::{Cell, EYE, Opts, Px, Rgb, View, color};
 
 const DOT_BITS: [u32; 8] = [0x01, 0x08, 0x02, 0x10, 0x04, 0x20, 0x40, 0x80];
 
-/// Braille outline of the view in a W x H cell grid (2x4 dots per cell): only the edges on, the
-/// areas empty (the regi look). A dot is on when it hits and: a 4-neighbor misses (the
-/// silhouette), or a neighbor sits across a fold (normals apart by more than O.crease, min.
-/// 0.2; the nearer of the 2 on), or it is the near side of a depth step. Eye dots: all on. Then lone dots and 1-dot spurs out.
+/// Braille outline of the view in W x H cells: only the silhouette, the folds and the depth steps are on.
 pub(crate) fn outline(view: &View, width: usize, height: usize, opts: Opts) -> Vec<Cell> {
     let mut outline = Outline::new(view, width, height);
 

@@ -100,10 +100,7 @@ fn draw_pick_view(view: &mut View, frame: &mut Frame, area: Rect) {
     view.scm.pick_rows = hits;
 }
 
-/// The dropdown's area under the picker row (the 1st row of PANEL), from the panel's left
-/// edge: the panel is not always at the screen's left edge (the merge tab: right of the PR
-/// list). Min. 50 columns, over the diff right of the panel; at SCREEN's right edge: shifted
-/// left.
+/// The dropdown's area under the picker row, min. 50 columns; at SCREEN's right edge it is shifted left.
 fn pick_area(panel: Rect, count: usize, screen: Rect) -> Option<Rect> {
     let anchor = Rect { height: 1, ..panel };
 

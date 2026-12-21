@@ -1,9 +1,4 @@
-//! The start screen's merge tab: the owner's pull requests (prlist.rs); enter opens 1 as the
-//! thread view's merge tab shows it (merge.rs), a prompt input below it. A wide screen: the list
-//! stays left of the PR as a sidebar (as the start screen's threads), enter / a click opens the
-//! next PR, esc gives the keys back to the list; the latest PR is open from the start. 0 thread here: the
-//! prompt (and update / resolve) opens the new-thread view, the task written for the owner to
-//! send.
+//! The start screen's merge tab: the owner's pull requests, the open one right of the list, a prompt below it.
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
@@ -44,8 +39,7 @@ pub(super) struct Side {
     pub(super) keys: bool,
 }
 
-/// AREA as the sidebar and the PR right of it. 0 divider: the sidebar's solid bg ends 1 empty
-/// column left of the PR.
+/// AREA as the sidebar and the PR right of it. 0 divider: the sidebar's bg ends 1 empty column before the PR.
 pub(super) fn side_rects(area: Rect) -> (Rect, Rect) {
     let side = Rect {
         width: SIDE_WIDTH,
@@ -110,8 +104,7 @@ impl MergeTab {
         self.detail.is_none() || (self.side.rect.width > 0 && self.side.keys)
     }
 
-    /// The open PR has the keys: esc leaves it (else esc is the start screen's). The list's
-    /// date picker: esc closes it.
+    /// esc leaves the open PR or closes the list's date picker; else esc is the start screen's.
     pub(crate) fn holds_esc(&self) -> bool {
         !self.list_keys() || self.list.picking()
     }
@@ -256,8 +249,7 @@ impl MergeTab {
 
         self.list.narrow = wide;
 
-        // the sidebar: 0 empty side, the PR of the cursor (the latest at first) opens, the list
-        // keeps the keys
+        // the PR of the cursor opens, so the side is never empty; the list keeps the keys
         if let (true, None, Some(pr)) = (wide, &self.detail, self.list.picked()) {
             self.detail = Some(Merge::one(pr));
         }

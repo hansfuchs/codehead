@@ -1,11 +1,4 @@
-/**
- * `<ascii-monolith src="/monolith.json">`: the codehead mascot, a monolith ray marched in
- * braille. The stone comes from the Rust lab (examples/lab, `just lab monolith-frames 6 64 34 21
- * > site/public/monolith.json`): per eye pattern, 1 frame per turn step with every eye off (its
- * sockets), glyphs + 1 tone digit per cell, and per eye dot the cells it lights. The eyes talk
- * live, as the agents' avatars do in codehead. The stone stands still, turned to 1 side (`TURN`).
- * Keys: `s` status, `e` eye pattern (shown below it). Reduced motion: all eyes lit, still.
- */
+/** `<ascii-monolith>`: the mascot in braille; stone from `just lab monolith-frames 6 64 34 21`, live eyes. */
 
 interface Frame {
   c: string;
@@ -31,8 +24,7 @@ interface Data {
 const STATUSES = ['working', 'thinking', 'idle', 'blocked', 'done'] as const;
 /** The pattern at the start: the ice cross. */
 const START_PATTERN = 1;
-/** The stone's turn, 0..1 over the frames: its left side in view, the face to the right. Step 13
- * of 20, picked by the owner from all frames. */
+/** The stone's turn, 0..1 over the frames: step 13 of 20, picked by the owner. */
 const TURN = 0.65;
 
 /** The dot bits of a braille glyph (a blank or space: 0), -1 for any other glyph. */
@@ -64,8 +56,7 @@ const TEMPO: Record<string, [number, number, number]> = {
   stutter: [0.42, 0.22, 0.06],
 };
 
-/** Working: dot K off at time T. Each dot blinks on its own (its own slot length and phase, 1
- * short blink per slot by chance): the pattern stays in view, single dots wink. regi.rs `blinks`. */
+/** Working: dot K off at time T. Each dot has its own slot length and phase, so the pattern stays in view. */
 function blinks(talk: string, k: number, t: number): boolean {
   const [slot, chance, dur] = TEMPO[talk] ?? TEMPO.sweep!;
   return blink(Object.keys(TEMPO).indexOf(talk) + 1, k, slot, chance, dur, t);
@@ -115,9 +106,7 @@ function lit(p: Pattern, s: number, t: number, k: number): boolean {
   }
 }
 
-/** Per frame, per eye dot: the cells whose added dots touch 0 other added cell of the same eye
- * dot (8 neighbours). The ray march leaves such stray specks off the eye (the hero, step 13 of
- * the ice cross: 1 dot up right of the top eye); lit, they wink apart from the eye. */
+/** Per frame and eye dot: lit cells that touch 0 other cell of that dot; lit, they would wink apart. */
 const strays = new WeakMap<Frame, Set<number>[]>();
 
 function strayCells(f: Frame, cols: number): Set<number>[] {
@@ -240,8 +229,7 @@ export class AsciiMonolith extends HTMLElement {
     this.#last = key;
     const chars = [...f.c];
     const tones = [...f.t];
-    // the lit dots over the sockets, split per braille dot: dots in the socket glyph stay stone,
-    // the dots the eye adds go to the overlay, tone 6 (7: amber, blocked; 8: dim, done)
+    // dots in the socket glyph stay stone, the dots the eye adds go to the overlay: 6 lit, 7 blocked, 8 done
     const eye = this.#status === 3 ? '7' : this.#status === 4 ? '8' : '6';
     const over = new Map<number, string>();
     // cell index → string index: the rows are joined by \n

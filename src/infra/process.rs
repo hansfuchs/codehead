@@ -1,6 +1,4 @@
-//! A child process with a deadline: its own process group (a kill reaches its children), its
-//! input on stdin (0 secret or long text on a command line: `ps` shows argv to every user,
-//! Linux caps 1 argument at 128 KiB), killed with its group after the deadline.
+//! A child process with a deadline, in its own group. Input goes on stdin: `ps` shows argv to every user.
 
 use std::io::{Read, Write};
 use std::os::unix::process::CommandExt;
@@ -24,8 +22,7 @@ impl Finished {
         self.code == Some(0)
     }
 
-    /// Its stdout when it passed, else why NAME failed: 0 end within WAIT, or its error line
-    /// (`why`; stderr, else stdout: a hook prints there).
+    /// Its stdout when it passed, else why NAME failed: 0 end within WAIT, or its error line.
     pub(crate) fn text(&self, name: &str, wait: Duration) -> Result<String, String> {
         if self.success() {
             return Ok(String::from_utf8_lossy(&self.stdout).into_owned());
@@ -41,8 +38,7 @@ impl Finished {
     }
 }
 
-/// The line of OUTPUT that says what went wrong: the missing GitHub login by its fix, else git's
-/// own error line (its hints come after it), else the last line.
+/// The line of OUTPUT that says what went wrong: a missing GitHub login, else git's error line, else the last line.
 fn why(output: &str) -> Option<String> {
     if output.contains("gh auth login") {
         return Some("0 GitHub login: run gh auth login".into());
@@ -104,9 +100,7 @@ pub(crate) fn run(command: Command, input: Option<&[u8]>, wait: Duration) -> Res
     })
 }
 
-/// COMMAND with stdout and stderr in 1 pipe (the order it wrote), READ on a thread of its own
-/// (it reads to the end: a reader that stops early leaves the command with SIGPIPE), at most
-/// WAIT: (exit code, None when killed; timed out; what READ returned). Err: it did not start.
+/// Runs COMMAND, stdout + stderr in 1 pipe to READ. Exit code: None when killed. Err: it did not start.
 pub(crate) fn run_lines<T: Send + 'static>(
     command: Command,
     wait: Duration,
@@ -115,8 +109,7 @@ pub(crate) fn run_lines<T: Send + 'static>(
     let (reader, writer) = std::io::pipe().map_err(|error| error.to_string())?;
     let stderr = writer.try_clone().map_err(|error| error.to_string())?;
 
-    // the parent's copies of the write ends close after the spawn: EOF once the child and its
-    // children end
+    // the parent's write ends close after the spawn: EOF once the child and its children end
     let pid = spawn::spawn(
         &command,
         &[Stream::Null, Stream::Fd(writer.into()), Stream::Fd(stderr.into())],
@@ -158,8 +151,7 @@ pub(crate) fn each_line(reader: impl Read, mut line: impl FnMut(&str)) {
     }
 }
 
-/// READER's lines to LINE, and the last KEEP bytes or so of them (up to twice as many while it
-/// reads): a test run's summary and failures sit at its end.
+/// Sends READER's lines to LINE, returns about the last KEEP bytes: a test run's failures sit at its end.
 pub(crate) fn tail_lines(reader: impl Read, keep: usize, mut line: impl FnMut(&str)) -> String {
     let mut tail = String::new();
 
@@ -175,11 +167,7 @@ pub(crate) fn tail_lines(reader: impl Read, keep: usize, mut line: impl FnMut(&s
     tail
 }
 
-/// A child of its own session, without the terminal: an ssh passphrase or a gpg pin prompt
-/// fails at once instead of stopping the child (a background group that reads the terminal)
-/// until its deadline. A session leader leads its own group too (group id = its pid):
-/// `kill_group` reaches its children. 0 `process_group(0)` before it: a group leader may not
-/// start a session.
+/// A child of its own session: 0 terminal, so a passphrase prompt fails at once. 0 `process_group(0)` before it.
 pub(crate) trait Detached {
     fn detached(&mut self) -> &mut Self;
 }
@@ -196,8 +184,7 @@ impl Detached for Command {
     }
 }
 
-/// CHILD and its group ended gently: SIGTERM, up to GRACE to exit, then SIGKILL (what it left
-/// behind goes too), reaped.
+/// Ends CHILD and its group: SIGTERM, up to GRACE to exit, then SIGKILL, reaped.
 pub(crate) fn end_group(child: &mut std::process::Child, grace: Duration) {
     let Ok(group) = i32::try_from(child.id()) else {
         return;
@@ -226,9 +213,7 @@ pub(crate) fn kill_group(pid: u32) {
     unsafe { libc::kill(-group, libc::SIGKILL) };
 }
 
-/// Processes of this user whose environment names thread ID (`CODEHEAD_THREAD`): what its
-/// agents and setup started, also the ones that left the harness's group (`setsid`, `nohup`).
-/// Linux and macOS (`process_environ`); elsewhere: 0.
+/// This user's processes whose environment names thread ID, also those that left the harness's group (`setsid`).
 pub(crate) fn of_thread(id: &str) -> Vec<u32> {
     super::process_environ::values("CODEHEAD_THREAD")
         .into_iter()

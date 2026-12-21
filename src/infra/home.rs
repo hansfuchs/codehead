@@ -1,5 +1,4 @@
-//! The home repo's list of other repos (its AGENTS.md, "Other repos": 1 line per repo with its
-//! name, a local path and a clone URL in backticks): the repos a new thread can start in.
+//! The home repo's list of other repos (AGENTS.md, "Other repos"): the repos a new thread can start in.
 
 use std::path::{Path, PathBuf};
 

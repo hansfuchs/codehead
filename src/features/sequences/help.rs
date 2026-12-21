@@ -76,8 +76,7 @@ const RAIL_HELP: &[(&str, &str)] = &[
     ("s", "save as step"),
     ("esc", "list"),
 ];
-/// A check, an if, a gate or an action under the cursor: enter edits its fields; the agent-step
-/// keys (gate, outcome, loop, save) do not apply.
+/// On a check, an if, a gate or an action the agent-step keys (gate, outcome, loop, save) do not apply.
 const KIND_RAIL_HELP: &[(&str, &str)] = &[
     ("a", "add"),
     ("enter", "edit its fields"),

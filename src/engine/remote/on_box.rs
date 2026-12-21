@@ -1,11 +1,4 @@
-//! `codehead remote <op>` on the box, called by the relay over ssh (stdin: JSON, stdout: JSON
-//! or a stream):
-//! - `init` {key, forge}: the repo's clone (`code::init_clone`); its paths, codehead's version.
-//! - `up <id>` {thread}: the thread's record on the box, its worktree, its host started.
-//! - `tail <id> <offset>`: `E <line>` per event line from OFFSET, `T <json>` per change of
-//!   thread.json, `X` once the host ended.
-//! - `set <id>` {fields}: the owner's fields (`records::owner_fields`).
-//! - `snapshot <id>`: the worktree's HEAD + snapshot commit (`code::snapshot`).
+//! `codehead remote <op>` on the box, called by the relay over ssh: stdin JSON, stdout JSON or a stream.
 
 use std::io::{BufRead, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -123,8 +116,7 @@ fn up(id: &str, input: &Value) -> Result<Value, String> {
     Ok(json!({"socket": crate::engine::host::socket(id), "worktree": checkout}))
 }
 
-/// The thread's host on the box: its harnesses in the box's OS sandbox, its remote calls back
-/// to the relay (`MARK`). A box whose own settings move hosts: `os` here.
+/// Its harnesses run in the box's OS sandbox: `os`, even when the box's own settings move hosts.
 fn start_host(id: &str) -> Result<(), String> {
     let tier = crate::infra::sandbox::tier();
 

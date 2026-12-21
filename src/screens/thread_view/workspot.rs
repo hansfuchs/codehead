@@ -1,6 +1,4 @@
-//! Under the thread view's prompt: where the thread works. 1 entry per checkout of the thread
-//! (its work dir 1st, then the dirs agents edited in): the repo, the branch now checked out
-//! (read from `.git/HEAD`, 0 git call), a linked worktree or the repo's main checkout.
+//! Under the prompt: where the thread works, 1 entry per checkout: repo, branch (from `.git/HEAD`, 0 git call).
 
 use std::path::{Path, PathBuf};
 
@@ -96,8 +94,7 @@ pub(crate) fn of_thread(id: &str) -> Vec<Spot> {
         .collect()
 }
 
-/// `codehead ⎇ task/x (worktree), site ⎇ main`, in WIDTH columns. Too wide: shorter in steps,
-/// never cut mid-word: 0 `(worktree)`, the last checkouts as `+n`, then the branch with `…`.
+/// `codehead ⎇ task/x (worktree), site ⎇ main`; too wide for WIDTH: shorter in steps, never cut mid-word.
 pub(crate) fn spans(spots: &[Spot], width: usize) -> Vec<Span<'static>> {
     if spots.is_empty() {
         return Vec::new();

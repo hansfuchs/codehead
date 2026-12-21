@@ -203,8 +203,7 @@ fn a_pending_send_colors_its_mentions() {
     );
 }
 
-/// `>sub @agent task` + ctrl+enter: a sub-thread in the same checkout, 0 message to this
-/// thread's agents, its row at once; `>sub` alone: a hint, the text stays.
+/// `>sub @agent task`: a sub-thread in the same checkout, 0 message to this thread; `>sub` alone: a hint.
 #[test]
 fn sub_starts_a_sub_thread_of_this_thread() {
     let mut thread = store::Thread::new("main", "task", Path::new("/tmp"), vec!["ada".into(), "bob".into()]);

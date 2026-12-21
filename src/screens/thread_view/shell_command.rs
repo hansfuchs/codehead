@@ -1,8 +1,7 @@
 use super::{Duration, Instant, Path, PathBuf, SHELL_LOG_BYTES, SHELL_TIMEOUT, store};
 use std::fmt::Write;
 
-/// Run COMMAND in DIR with $SHELL -c (else sh): (stdout and stderr together, cut; exit code, -1:
-/// killed or 0 start).
+/// Run COMMAND in DIR with $SHELL (else sh): stdout and stderr together, cut; exit code, -1: killed or 0 start.
 pub(super) fn shell(dir: &Path, command: &str) -> (String, i32) {
     let sh = std::env::var("SHELL")
         .ok()
@@ -107,8 +106,7 @@ pub(super) fn cd_target(command: &str) -> Option<&str> {
     Some(rest.trim_matches(|ch| ch == '"' || ch == '\''))
 }
 
-/// The checkout of THREAD with the most line changes: the uncommitted ones plus the commits
-/// since the thread began. A tie, 0 changes: the work dir (a git repo first). None: 1 checkout.
+/// The checkout with the most line changes since the thread began. A tie, 0 changes: the work dir. None: 1 checkout.
 pub(super) fn busiest_checkout(thread: &store::Thread) -> Option<PathBuf> {
     let all = thread.all_checkouts();
     if all.len() < 2 {

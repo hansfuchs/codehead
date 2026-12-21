@@ -1,7 +1,6 @@
 use super::{Agent, BufRead, HashMap, PR_URL, Path, PathBuf, STEP, TASK, THINK, TOOL, Value, WORD, Write, io, json};
 
-/// The step name of a sequence message: a line `[codehead sequence: chore · step 1/3: implement]` →
-/// implement. Only at a line's start: the system prompt names the form in its text.
+/// The step of a line `[codehead sequence: …]`. Only at a line's start: the system prompt names the form too.
 pub(super) fn step_of(text: &str) -> Option<String> {
     let head = text.lines().find(|line| line.starts_with("[codehead sequence:"))?;
     let head = &head[..head.find(']')?];
@@ -235,8 +234,7 @@ impl Agent {
         );
     }
 
-    /// The sequence step done (as the MCP `sequence` tool does, op step). The next step's text, if it is
-    /// this agent's.
+    /// The sequence step done (as the MCP `sequence` tool does). The next step's text, if it is this agent's.
     fn step_done(&mut self) -> Option<String> {
         let (thread, me) = (self.thread.clone(), self.me.clone());
         let mut next = None;

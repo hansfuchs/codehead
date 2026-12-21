@@ -49,8 +49,7 @@ impl View {
         click && self.mouse_agent_menu(at)
     }
 
-    /// A click on a row of the open agent's menu, on an agent's card (its menu opens; open:
-    /// closes). A click out of both closes the menu (false: the click goes on).
+    /// A click on the open agent menu or an agent's card. Out of both: the menu closes, false (the click goes on).
     fn mouse_agent_menu(&mut self, at: Position) -> bool {
         if self.click_agents_menu(at) {
             return true;

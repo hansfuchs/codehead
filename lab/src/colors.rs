@@ -1,6 +1,4 @@
-//! Colors page: the chat with solid message bg (the "chat: solid bubbles" canvas), per theme.
-//! Left: a mock chat of 3 agents and the owner; agent bg = agent color into base at `mix`, owner
-//! bg = `owner`. Right: the 23 agent colors on base at 4 %, 6 % and 8 %. `gigas`: GIGAS's color.
+//! Colors page: the chat with solid message backgrounds per theme, beside the 23 agent colors on base.
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;

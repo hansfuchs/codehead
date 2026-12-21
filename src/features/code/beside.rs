@@ -5,8 +5,7 @@ const WIDE: (u16, u16) = (46, 120);
 const NARROW: (u16, u16) = (38, 100);
 pub(crate) const SHEET_ROWS: u16 = 17;
 
-/// AREA as the editor's part and the part of what opens beside it (the new-thread form, a thread's
-/// chat): a column at its right, a sheet under it on a narrow SCREEN (columns).
+/// AREA as the editor's part and the part beside it: a column at its right, a sheet under it on a narrow SCREEN.
 pub(crate) fn beside(area: Rect, screen: u16) -> (Rect, Rect) {
     let column = [WIDE, NARROW]
         .into_iter()

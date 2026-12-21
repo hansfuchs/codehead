@@ -17,8 +17,7 @@ pub(crate) fn checkout_of(path: &Path) -> Option<PathBuf> {
         .find(|dir| dir.join(".git").exists())
         .map(Path::to_path_buf)
 }
-/// Comment C's checkout and its path in it. None: an older comment with a relative path (the
-/// thread's work dir, any checkout of the view).
+/// Comment C's checkout and its path in it. None: an older comment with a relative path (any checkout).
 pub(crate) fn place(comment: &Comment) -> (Option<PathBuf>, String) {
     if !comment.root.is_empty() {
         return (Some(PathBuf::from(&comment.root)), comment.path.clone());
@@ -39,8 +38,7 @@ pub(crate) fn same_dir(left: &Path, right: &Path) -> bool {
     left == right
         || std::fs::canonicalize(left).is_ok_and(|canonical| std::fs::canonicalize(right).ok() == Some(canonical))
 }
-/// The paths of ROOT with uncommitted changes (staged, unstaged, untracked; both sides of a
-/// rename). None: 0 git read.
+/// The paths of ROOT with uncommitted changes, both sides of a rename. None: 0 git read.
 pub(crate) fn uncommitted(root: &Path) -> Option<HashSet<String>> {
     // 0 index refresh: a write of the index would come back as a watcher topic (a loop)
     let text = crate::infra::git::stdout(
@@ -72,9 +70,7 @@ pub(crate) fn uncommitted(root: &Path) -> Option<HashSet<String>> {
 
     Some(set)
 }
-/// The ids of the open comments of COMMENTS on a file with 0 uncommitted changes in its
-/// checkout (WORK: the checkout of older relative ones). A checkout git cannot read: 0 ids. A
-/// comment whose last reply (the owner's) names an agent waits on it: 0 id.
+/// The ids of open comments on a file with 0 uncommitted changes; 0 id while the comment waits on an agent.
 pub(crate) fn committed(comments: &[Comment], work: &Path) -> Vec<String> {
     let mut reads: HashMap<PathBuf, Option<HashSet<String>>> = HashMap::new();
     let mut ids = Vec::new();
@@ -181,8 +177,7 @@ pub(crate) fn write_comments(id: &str, comments: &[Comment]) {
         let _ = crate::engine::write_atomic(&comments_path(id), &bytes);
     }
 }
-/// EDIT on thread ID's comments, read and written under the comments lock: views, hosts and MCP
-/// servers write the same file (0 lost write). New comments get their id. A lock error: 0 lock.
+/// EDIT on thread ID's comments under the comments lock: views, hosts and MCP servers write the same file.
 pub(crate) fn update_comments<T>(id: &str, edit: impl FnOnce(&mut Vec<Comment>) -> T) -> T {
     let _lock = crate::engine::lock(&crate::engine::store::thread_dir(id).join("comments.lock"), true).ok();
     let mut all = read_comments(id);
@@ -197,10 +192,7 @@ pub(crate) fn update_comments<T>(id: &str, edit: impl FnOnce(&mut Vec<Comment>) 
 
     out
 }
-/// The view's comments MINE (read as BASE) onto the file's DISK: per comment (by id) and field,
-/// a field the view changed wins, else the file's. Comments the view dropped go, new ones (0 id or
-/// an id BASE lacks) come at the end. Replies: always the file's (the view writes replies only
-/// through `update_comments`).
+/// MINE (read as BASE) onto DISK: per field the view's change wins, else the file's. Replies: always the file's.
 pub(crate) fn merge_comments(base: &[Comment], mine: &[Comment], disk: Vec<Comment>) -> Vec<Comment> {
     let find = |list: &[Comment], id: &str| list.iter().find(|comment| !id.is_empty() && comment.id == id).cloned();
 

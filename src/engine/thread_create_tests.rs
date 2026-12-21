@@ -55,8 +55,7 @@ fn draft_refuses_0_message_unknown_agents_and_unknown_wheres() {
     assert!(refused(json!({"message": "x", "where": "moon"})).contains("unknown where `moon`"));
 }
 
-/// A child thread never gets more than its parent: the draft keeps the parent's access through
-/// its file (Codex 0.168 lost a child thread's sandbox rules).
+/// A child thread never gets more than its parent: the draft keeps the parent's access through its file.
 #[test]
 fn draft_keeps_the_parents_sandbox_access_through_its_file() {
     use crate::domain::sandbox_access::{Access, Level, Rule, Template};

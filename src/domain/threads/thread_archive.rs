@@ -5,8 +5,7 @@ use super::{Path, PathBuf, client, current_branch, drop_worktree, git, repo_of, 
 /// Why an archive did not run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum NotArchived {
-    /// Work the archive would delete or leave unmerged (`archive_risks`): 1 line per finding.
-    /// The owner confirms: `archive(id, true)`.
+    /// Work the archive would delete or leave unmerged, 1 line per finding. The owner confirms: `archive(id, true)`.
     Held(Vec<String>),
     Failed(String),
 }
@@ -17,12 +16,7 @@ impl From<String> for NotArchived {
     }
 }
 
-/// Archive thread ID: its host stops; a linked worktree goes (the teardown script first,
-/// uncommitted files → git stash), its branch goes (its tip in `archived_tip`, its name in
-/// `worktree_pending`): an unarchive makes the branch and the worktree again. The linked worktrees of its other checkouts go
-/// too (`drop_extra_worktrees`), the worktrees inside a dropped one first. In place: the thread
-/// only. ANYWAY false: work the archive would delete or leave unmerged (`archive_risks`) holds
-/// it (`NotArchived::Held`), 0 change. Ok: what happened.
+/// Archives thread ID; uncommitted files go to a git stash. ANYWAY false: work at risk holds it, with 0 change.
 pub(crate) fn archive(id: &str, anyway: bool) -> Result<String, NotArchived> {
     let thread = store::load(id).ok_or_else(|| format!("no thread {id}"))?;
     if thread.state == "archived" {
@@ -66,8 +60,7 @@ pub(crate) fn archive(id: &str, anyway: bool) -> Result<String, NotArchived> {
     save_archived_thread(&thread, branch.as_ref(), done, repo, out).map_err(NotArchived::Failed)
 }
 
-/// End what THREAD runs, drop its checkouts: the extra ones, then OWN (its worktree dir, its
-/// branch). REPO: the main checkout. DONE: what happened. Ok: the tip of the branch it deleted.
+/// Ends what THREAD runs and drops its checkouts, the extra ones first. Ok: the tip of the branch it deleted.
 fn drop_checkouts(
     thread: &store::Thread,
     own: Option<(&str, &str)>,
@@ -94,8 +87,7 @@ fn drop_checkouts(
     own.map_or(Ok(None), |(dir, branch)| drop_own(thread, dir, branch, repo, done))
 }
 
-/// Drop worktree DIR of THREAD (teardown, nested worktrees, stash), delete its BRANCH. Ok: the
-/// tip of the deleted branch.
+/// Drops worktree DIR of THREAD (teardown, nested worktrees, stash) and its BRANCH. Ok: the branch's tip.
 fn drop_own(
     thread: &store::Thread,
     dir: &str,
@@ -210,8 +202,7 @@ fn archive_branch(thread: &store::Thread, dir: &str) -> Result<String, String> {
     Ok(branch)
 }
 
-/// Thread ID back from the archive: open; its host starts and makes the worktree again (its
-/// branch), the 1st turn waits for it.
+/// Opens thread ID again: its host makes the worktree again, and the 1st turn waits for it.
 pub(crate) fn unarchive(id: &str) -> Result<String, String> {
     let free = crate::infra::worktree_setup::free_port(&store::all());
 
@@ -240,8 +231,7 @@ pub(crate) fn unarchive(id: &str) -> Result<String, String> {
     }
 }
 
-/// The branch the archive of THREAD deleted: back on its tip (`archived_tip`), while git has the
-/// commit and 0 branch of that name exists. The message part (empty: 0 change).
+/// Puts the deleted branch back on `archived_tip` if git has the commit and the name is free. Empty: 0 change.
 fn restore_branch(thread: &store::Thread) -> String {
     let (Some(branch), Some(tip)) = (&thread.worktree_pending, &thread.archived_tip) else {
         return String::new();

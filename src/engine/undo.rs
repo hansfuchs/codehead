@@ -1,9 +1,4 @@
-//! `> undo`: what the agents' last turn that changed files did, taken back. `edits` keeps the
-//! turn's trees and each edit in it, so lines the owner saved since, or in between, stay. Where
-//! that is not clear the file stays as it is and gets named. The files as they were right before
-//! the undo stay in a ref (`refs/codehead/undo/<thread>`): a redo is 1 `git read-tree` away and
-//! `git gc` keeps it. The agent hears of it at its next turn: the files differ from its last
-//! turn's end, `edits` sends it the owner's change.
+//! `> undo`: takes back the agents' last turn that changed files; lines the owner saved since, or in between, stay.
 
 use std::path::Path;
 
@@ -11,9 +6,7 @@ use super::edits::{Content, Kept, LastTurn};
 use crate::infra::agent_files::{read_regular, remove_inside, write_inside};
 use crate::infra::git::{GIT_MAX, finished, run as git};
 
-/// Undo the last agent turn of thread ID in DIR. `OWNER_TYPED`: the owner worked in codehead's
-/// editor during that agent's turn, so a file it has no edit of can be theirs. Ok: what happened
-/// (1 line).
+/// `OWNER_TYPED`: the owner used the editor in that turn, so a file with 0 agent edit can be theirs. Ok: 1 line.
 pub(crate) fn last_turn(id: &str, dir: &Path, owner_typed: impl Fn(&str) -> bool) -> Result<String, String> {
     // git names paths from the repo's top: a thread in a subdir of it works from there
     let top = git(dir, &["rev-parse", "--show-toplevel"], None, None)?;
@@ -172,8 +165,7 @@ fn content_steps(dir: &Path, steps: &[&Kept]) -> Option<Vec<(Content, Content)>>
         .collect()
 }
 
-/// STEPS of the file PATH taken back, the last one first; false: lines changed beside them are
-/// in the way, the file stays as it is.
+/// Takes back STEPS of the file PATH, the last one first. False: changed lines are in the way, the file stays.
 fn reverse(dir: &Path, path: &str, steps: &[(Content, Content)]) -> bool {
     let now = read_regular(dir, path);
     if now.is_none() && dir.join(path).symlink_metadata().is_ok() {

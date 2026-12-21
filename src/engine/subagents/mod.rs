@@ -1,8 +1,4 @@
-//! Subagents of the agents on a thread, host side. A subagent starts with its master's task
-//! tool call (Claude Code `Agent` / `Task`, an ACP agent's task tool). Claude Code keeps a file per
-//! subagent next to the session (`<session>/subagents/agent-<id>.jsonl` + `.meta.json`): its
-//! steps, nested subagents, the end of a background subagent and its report come from there.
-//! The tracker turns all of it into `sub_start` / `sub_info` / `sub_end` events of the log.
+//! Subagents of the agents on a thread, host side: tracked from task tool calls and Claude Code's subagent files.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -42,8 +38,7 @@ pub(crate) struct Run {
 /// An ended subagent whose files changed this long (ms) after its end: resumed.
 const RESUME_GAP: u64 = 2_000;
 
-/// A resumed subagent: its meta file stays `finished` and its transcript unchanged this long
-/// (ms): the resume never ran (it ends again).
+/// A resumed subagent whose files stay unchanged this long (ms) never ran: it ends again.
 const RESUME_WAIT: u64 = 30_000;
 
 /// Ended subagents this old (ms) count as done for good: 0 scans for a resume.
@@ -108,8 +103,7 @@ fn agent_id_in(output: &str) -> Option<String> {
     (!id.is_empty()).then_some(id)
 }
 
-/// OUTPUT is the launch of a background subagent (Claude Code: `Async agent launched
-/// successfully … agentId: …`), not its report.
+/// OUTPUT is the launch of a background subagent (Claude Code: `Async agent launched …`), not its report.
 fn async_launch(output: &str) -> bool {
     let head: String = output.chars().take(400).collect();
 
@@ -117,8 +111,7 @@ fn async_launch(output: &str) -> bool {
 }
 
 impl Tracker {
-    /// The tracker of a host that starts now, from the thread's log: subagents the log has open
-    /// ran in a process that is gone: they end as lost.
+    /// The tracker of a host that starts now: subagents the log has open ran in a gone process, they end as lost.
     pub(crate) fn from_log(events: &[Event]) -> (Tracker, Logs) {
         let mut tracker = Tracker {
             since: super::now_ms(),
@@ -157,8 +150,7 @@ impl Tracker {
     pub(crate) fn masters(&self) -> HashSet<String> {
         self.running.values().map(|run| run.agent.clone()).collect()
     }
-    /// Ended subagents with files (Claude Code), ended in the last RESUMABLE: a message of their
-    /// master can resume them.
+    /// Subagents with files, ended in the last RESUMABLE: a message of their master can resume them.
     pub(crate) fn resumable(&self) -> bool {
         let since = super::now_ms().saturating_sub(RESUMABLE);
 
@@ -189,8 +181,7 @@ impl Tracker {
 
         vec![(agent, Kind::SubResume { id: id.to_string() })]
     }
-    /// An event of AGENT: a task tool call starts a subagent; its result ends it (a background
-    /// one: its result is the launch, the meta file says when it ends).
+    /// A task tool call starts a subagent, its result ends it; of a background one the meta file says when it ends.
     pub(crate) fn event(&mut self, agent: &str, kind: &Kind) -> Logs {
         match kind {
             // a task tool, or any tool call with a subagent type (ACP agents name their tools freely)
@@ -382,8 +373,7 @@ mod subagent_scan;
 fn record_task_result(agent: &str, id: &String, ok: bool, output: &str, tracker: &mut Tracker) -> Vec<(String, Kind)> {
     let run = tracker.running.get_mut(id).expect("checked");
 
-    // Claude Code starts subagents in the background by default (0 `run_in_background`
-    // in the input): the result is the launch, not the end
+    // Claude Code starts subagents in the background by default: the result is the launch, not the end
     if ok && !run.background && async_launch(output) {
         run.background = true;
     }

@@ -1,9 +1,7 @@
 use super::{MouseEvent, Position, Region, View};
 
 impl View {
-    /// A right click: the thing under it takes the focus (0 action of its own), then its context
-    /// menu opens, as ctrl+. there. An open context menu: a right click out of it opens the one of
-    /// the thing there. True: the click is done.
+    /// A right click focuses the thing under it and opens its context menu, as ctrl+. there. True: the click is done.
     pub(super) fn mouse_context(&mut self, event: MouseEvent) -> bool {
         if !crate::ui::context_menu::is_click(event) {
             return false;
@@ -39,8 +37,7 @@ impl View {
     }
 }
 
-/// The focus to the thing at AT: an agent's card, a row of the view, the chat or the prompt.
-/// False: 0 thing with a context menu there.
+/// The focus to the thing at AT. False: 0 thing with a context menu there.
 fn context_target(view: &mut View, event: MouseEvent, at: Position) -> bool {
     let card = view
         .agents

@@ -90,8 +90,7 @@ fn new_items_keep_the_shown_match() {
     assert_eq!((search.current(), search.label().as_str()), (Some(0), "1 of 3"));
 }
 
-/// A rebuilt stream (the log's head in front) and items that grow in place: the matches
-/// follow (0 stale text by index).
+/// The matches follow a rebuilt stream and items that grow in place: 0 stale text by index.
 #[test]
 fn a_rebuilt_stream_and_grown_items_keep_the_matches_right() {
     let thread = thread_of(&["fix it", "other"]);

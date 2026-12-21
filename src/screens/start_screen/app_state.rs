@@ -24,8 +24,7 @@ pub(crate) struct App {
     pub(super) tab: Tab,
     pub(super) settings: Option<crate::features::settings::Settings>,
     pub(super) tabs_focus: bool,
-    /// 1-off actions off the UI thread (thread delete, agent delete, session restarts): their
-    /// results, 1 key per job.
+    /// The results of 1-off actions off the UI thread (deletes, session restarts), 1 key per job.
     pub(super) jobs: Reads<u64, Job>,
     pub(super) job_n: u64,
     /// codehead.toml of the settings tab (tests: a temp file, never the real one).
@@ -34,8 +33,7 @@ pub(crate) struct App {
     pub(super) home: PathBuf,
     pub outcome: Option<Outcome>,
     pub suspend: Option<Suspend>,
-    /// A key or paste (not esc) in the settings tab since it opened: its path suggestions came
-    /// from typing, so their esc does not count for esc esc.
+    /// A key or paste since the settings tab opened: esc on typed path suggestions does not count for esc esc.
     pub(super) settings_typed: bool,
     pub(super) compose: ComposeState,
     pub(super) note_list: NoteListState,
@@ -71,8 +69,7 @@ pub(super) struct ComposeState {
     pub(super) files: Vec<(String, PathBuf)>,
     /// The task's files tab, open: its attachments with their previews.
     pub(super) attachments: Option<crate::features::files::View>,
-    /// A wide screen: the files pane right of the task while the keys are on the task (the
-    /// files tab's view, kept for its next open).
+    /// A wide screen: the files pane right of the task while the keys are on the task.
     pub(super) side_files: Option<crate::features::files::View>,
     pub(super) mention: Mention,
     /// `>` dropdown of the prompt: commands (mention a file / note / thread / artifact).
@@ -83,8 +80,7 @@ pub(super) struct ComposeState {
     pub(super) shortcuts: crate::ui::shortcuts::Pick,
     /// A wide screen: the devices + agents left of the form.
     pub(super) sidebar: super::task_sidebar::TaskSidebar,
-    /// First run (0 threads on disk): the prompt, works in, the agents, start. ↓ past the last
-    /// field or a click on "more options": the full form.
+    /// First run (0 threads on disk): a short form; ↓ past the last field or "more options" opens the full one.
     pub(super) simple: bool,
 }
 
@@ -125,16 +121,14 @@ pub(super) struct AgentListState {
     pub(super) apreview: HashMap<String, Vec<String>>,
     pub(super) styles: Vec<OutStyle>,
     pub(super) global_style: Option<String>,
-    /// Agent cards per row (last draw), for ↑↓.
-    /// Global effort (~/.claude/settings.json effortLevel), for the cards.
+    /// Global effort (`effortLevel` in ~/.claude/settings.json), for the cards.
     pub(super) effort: String,
 }
 
 pub(super) struct ThreadListState {
     /// Rows of the threads popup: every thread (preview data), worktrees without a thread.
     pub(super) worktrees: Option<Vec<Worktree>>,
-    /// The thread list of the threads popup (cards, repo + view tabs, filter, actions); its views
-    /// `worktrees` / `claude` show this screen's rows (cursor, 1st row in view).
+    /// The thread list of the threads popup; its views `worktrees` / `claude` show this screen's rows.
     pub(super) tlist: crate::features::thread_list::ThreadList,
     pub(super) tcursor: usize,
     pub(super) toffset: usize,
@@ -153,8 +147,7 @@ pub(super) struct ThreadListState {
 pub(super) struct RepositoryState {
     /// Choices of the where row: branches (default branch first), new branch, new worktree.
     pub(super) wheres: Vec<Where>,
-    /// The home repo's repos (the picker shows the ones without a clone), the repo of the where
-    /// row (None: 0 git repo), the open repo picker, the dir codehead started in.
+    /// The home repo's repos (the picker shows the ones without a clone).
     pub(super) repos: Vec<crate::infra::home::Repo>,
     pub(super) repo: Option<crate::infra::home::Repo>,
     pub(super) repo_pick: Option<crate::screens::start_screen::repo_pick::Picker>,
@@ -177,8 +170,7 @@ pub(super) struct RepositoryState {
 }
 
 pub(super) struct SequenceSelectionState {
-    /// The sequence per agent of the new thread (`f` on its card): agent → (sequence slug, start step);
-    /// "" = 0 sequence picked. 0 entry: the repo's last sequence for the lead, else 0 sequence.
+    /// Agent → (sequence slug, start step), "" = none. 0 entry: the lead gets the repo's last sequence, others none.
     pub(super) agent_sequences: std::collections::BTreeMap<String, (String, usize)>,
     /// The repo's last sequence: the lead's until a pick.
     pub(super) sequence_default: Option<String>,
@@ -188,8 +180,7 @@ pub(super) struct SequenceSelectionState {
     pub(super) sequence_lib: crate::engine::sequences::Library,
 }
 
-/// The task's sandbox access (the access row): the thread's own, the defaults under it (the
-/// settings', the repo's: read every 2 s at most, 0 file read per frame), the open panel.
+/// The task's sandbox access: the thread's own over the defaults (read every 2 s at most, never per frame).
 #[derive(Default)]
 pub(super) struct TaskAccessState {
     pub(super) own: crate::domain::sandbox_access::Access,
@@ -198,8 +189,7 @@ pub(super) struct TaskAccessState {
 }
 
 pub(super) struct ModelCatalogState {
-    /// Model lists by harness (agent form; `<data dir>/models.json`), the reads under way, the
-    /// last read error by harness, the read itself (tests: a fake, 0 harness spawned).
+    /// Model lists by harness, for the agent form (`<data dir>/models.json`).
     pub(super) models: Option<HashMap<String, crate::infra::models::Entry>>,
     pub(super) model_reads: Reads<String, Result<crate::infra::models::Entry, String>>,
     pub(super) model_errors: HashMap<String, String>,
@@ -214,8 +204,7 @@ pub(super) struct DraftSelectionState {
     pub(super) draft_kept: bool,
     /// The agent that wrote the draft on screen (MCP `thread_create`); "": the owner.
     pub(super) draft_author: String,
-    /// The other drafts (oldest first), and the open drafts dropdown: cursor, 1st row in view
-    /// (both among the drafts of the picked repo).
+    /// The other drafts, oldest first.
     pub(super) drafts: Vec<Draft>,
     pub(super) drafts_menu: Option<(usize, usize)>,
     /// The drafts dropdown's repo tabs: "all", then each repo of a draft.
@@ -236,8 +225,7 @@ pub(super) struct OverlaysState {
     pub(super) toast: Option<(String, Instant, bool)>,
     /// The notifications dropdown (ctrl+n).
     pub(super) notes_panel: Option<crate::features::notifications::Panel>,
-    /// Time of the last plain esc, and whether it came on the start screen (a main tab, 0 local
-    /// controls). A 2nd esc within `DOUBLE_ESC`: start screen → the quit hint, else → close local controls.
+    /// Time of the last plain esc, and whether it came on the start screen. A 2nd within `DOUBLE_ESC` acts.
     pub(super) last_esc: Option<(Instant, bool)>,
     /// Time of the last ctrl+c that did not quit (unsent text: a 2nd within 1s quits).
     pub(super) last_ctrl_c: Option<Instant>,

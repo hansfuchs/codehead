@@ -116,8 +116,7 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
     state.draw_over(frame, area);
 }
 
-/// Status tabs (active) / the archived note: a fixed row, out of the list's scroll, left of the
-/// count of hidden cards (that many columns at the row's right end).
+/// Status tabs or the archived note: a fixed row outside the scroll; `COUNT_WIDTH` columns at its right stay free.
 fn draw_status_row(state: &mut ThreadList, frame: &mut Frame, row: Rect, count_width: u16) {
     let reserved = if count_width > 0 { count_width + 1 } else { 0 };
     let status_row = Rect {
@@ -287,8 +286,7 @@ fn footer_line(state: &ThreadList) -> Option<Line<'static>> {
     }
 }
 
-/// The 2nd question of an archive: HELD threads (id, risks) hold work it deletes or leaves
-/// unmerged. Per thread: its title, its risks.
+/// The 2nd question of an archive: HELD threads (id, risks) hold work it deletes or leaves unmerged.
 fn held_question(state: &ThreadList, held: &[(String, Vec<String>)]) -> Line<'static> {
     let ask = format!(" work at risk in {}: archive anyway? ", counted(held.len(), "thread"));
 

@@ -1,10 +1,7 @@
 use super::{App, Field, Frame, KeyCode, KeyEvent, KeyModifiers, Rect, dropdown};
 
 impl App {
-    /// shift+←→ on a sidebar agent (←→: in and out of the sidebar): its next / previous sequence,
-    /// picked at once; its steps show below the card. While they show: enter / esc close them
-    /// (0 other effect), any other key (tab too) closes them and goes on. True: the key was the
-    /// switch's.
+    /// shift+←→ on a sidebar agent picks its next / previous sequence at once. True: the key was the switch's.
     pub(super) fn sequence_switch_key(&mut self, key: KeyEvent) -> bool {
         let shown = self.sequence_selection.sequence_switch.take().is_some();
 

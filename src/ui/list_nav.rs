@@ -1,12 +1,9 @@
-//! The cursor keys and the mouse wheel of every list and dropdown, in 1 place: each list
-//! behaves the same. ↑↓: 1 row (wraps at the ends), pgup/pgdn: 1 page, home/end: the 1st / last
-//! row, the wheel over the list: 1 row (0 wrap).
+//! The cursor keys and the mouse wheel of every list and dropdown: keys wrap at the ends, the wheel does not.
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 
-/// Which keys a list takes. A list under a text input (the prompt's dropdowns) leaves home / end
-/// to the input's cursor.
+/// Which keys a list takes. A list under a text input leaves home / end to the input's cursor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Keys {
     All,
@@ -14,8 +11,7 @@ pub(crate) enum Keys {
     UnderInput,
 }
 
-/// The cursor after KEY on a list of LEN rows at CURSOR (PAGE rows a page). None: KEY moves 0
-/// list cursor (another key, a modifier, an empty list).
+/// The cursor after KEY on a list of LEN rows (PAGE rows a page). None: KEY moves 0 list cursor.
 pub(crate) fn key(key: &KeyEvent, cursor: usize, len: usize, page: usize, keys: Keys) -> Option<usize> {
     if len == 0 || !(key.modifiers - KeyModifiers::SHIFT).is_empty() {
         return None;
@@ -49,8 +45,7 @@ pub(crate) fn wheel(event: MouseEvent, area: Rect, cursor: usize, len: usize) ->
     }
 }
 
-/// The wheel EVENT over AREA as the list's ↑ / ↓ key (a list whose keys do the rest). None: 0
-/// wheel over AREA, or the list's end (the wheel never wraps).
+/// The wheel EVENT over AREA as the list's ↑ / ↓ key. None: 0 wheel there, or the list's end (0 wrap).
 pub(crate) fn wheel_key(event: MouseEvent, area: Rect, cursor: usize, len: usize) -> Option<KeyEvent> {
     let next = wheel(event, area, cursor, len)?;
 

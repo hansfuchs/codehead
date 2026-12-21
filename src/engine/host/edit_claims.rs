@@ -1,6 +1,4 @@
-//! Before an agent changes a file, every codehead window says whether the owner has it
-//! (`editor_link`); a file of the owner's makes the agent wait, then do the rest first. The
-//! windows hear what each agent does: they time the locks.
+//! Before an agent changes a file, every codehead window says whether the owner has it; the agent waits for those.
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -359,8 +357,7 @@ impl Host {
     }
 }
 
-/// Every file of ASKED is the agent's (true: locked for it) in time, at the LAST try longer; Err: why not. None:
-/// its turn ended meanwhile.
+/// True: every file of ASKED is locked for the agent. Err: why not. None: its turn ended meanwhile.
 fn wait(asked: &[Message], last: bool, alive: &Weak<()>) -> Option<Result<bool, String>> {
     let limit = if last { LAST_WAIT } else { FIRST_WAIT };
     let started = Instant::now();

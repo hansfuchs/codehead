@@ -76,8 +76,7 @@ fn unconfirmed_repo_runs_only_the_scanners() {
     assert!(ledger.base.is_none());
 }
 
-/// A branch fix with a new test: the test passes on the branch and fails on the base's code
-/// → `repro ✓`. The test reads `src/lib.rs`: the base's has 0 `fixed`.
+/// A new test that passes on the branch and fails on the base's code → `repro ✓`.
 #[test]
 fn a_new_test_that_fails_on_the_base_is_a_repro() {
     let _lock = crate::engine::ENV_LOCK.lock();
@@ -113,8 +112,7 @@ fn a_new_test_that_fails_on_the_base_is_a_repro() {
     assert!(ledger.row().contains("repro ✓"), "{}", ledger.row());
 }
 
-/// A test file that is a symlink (to a key outside): 0 copy into the base worktree, the repro
-/// says why.
+/// A test file that is a symlink (to a key outside): 0 copy into the base worktree, the repro says why.
 #[test]
 fn a_symlinked_test_file_never_reaches_the_base() {
     let _lock = crate::engine::ENV_LOCK.lock();

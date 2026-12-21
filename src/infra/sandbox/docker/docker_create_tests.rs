@@ -70,8 +70,7 @@ fn usual_dev_containers_pass() {
     assert_eq!(container(&mut json!({ "Image": "x" }), &guard), Ok(()));
 }
 
-/// A short bind: its real source, read only outside the write paths, the hidden keys under a
-/// tmpfs on top.
+/// A short bind: its real source, read only outside the write paths, the hidden keys under a tmpfs on top.
 #[test]
 fn binds_are_rewritten_to_the_sandboxs_rules() {
     let (home, guard) = guard("docker-binds");

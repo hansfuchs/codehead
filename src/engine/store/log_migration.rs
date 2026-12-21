@@ -1,8 +1,4 @@
-//! Older thread logs to the current format, once per data dir, on the host at start:
-//! - a `prefix` event before each `session` event (logs from before codehead logged the prefix).
-//! - `flow_step` tool calls renamed to `codehead__flow`.
-//!
-//! Every other line stays byte for byte. A thread with a live host waits for the next start.
+//! Older thread logs to the current format, once per data dir; a thread with a live host waits for the next start.
 
 use serde_json::Value;
 
@@ -45,8 +41,7 @@ pub(crate) fn run() {
     }
 }
 
-/// TEXT in the current format, or None: TEXT is current. PREFIX: an agent's prefix (system, tools
-/// bytes).
+/// TEXT in the current format, None: it is current. PREFIX: an agent's prefix (system, tools bytes).
 pub(crate) fn migrate(text: &str, prefix: impl Fn(&str) -> (u64, u64)) -> Option<String> {
     let add_prefix = !text.contains("\"kind\":\"prefix\"");
     let rename = text.contains("flow_step");
@@ -117,8 +112,7 @@ fn rename_sequence(event: &mut Value) -> bool {
     true
 }
 
-/// AGENT's codehead prefix today: the best guess for a session codehead did not log. An agent
-/// gone from the roster: the lead's.
+/// AGENT's codehead prefix today: the best guess for a session with none logged. An agent off the roster: the lead's.
 fn prefix_today(thread: &Thread, agent: &str) -> (u64, u64) {
     let tools = crate::engine::mcp::schema_bytes() as u64;
     let found = crate::engine::roster::get(agent)

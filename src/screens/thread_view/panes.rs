@@ -38,8 +38,7 @@ impl View {
         }
     }
 
-    /// The merge tab's sources: the thread's checkouts (their repos' dirs), the PR links of its
-    /// log (NOW: even when read less than 60 s ago).
+    /// The merge tab's sources: the thread's checkouts, the PR links of its log. NOW: even when read under 60 s ago.
     pub(super) fn merge_sources(&mut self, now: bool) {
         if !now
             && self
@@ -108,8 +107,7 @@ impl View {
             self.checkout_state.branch_focus = false;
         }
 
-        // the changes view on the checkout picked (the view opened on another dir: a work dir
-        // without git, the dir of the thread before)
+        // the view opened on another dir (a work dir without git, the dir of the thread before): to the checkout picked
         if let Some(dir) = self
             .checkout_state
             .checkouts
@@ -124,8 +122,7 @@ impl View {
         }
     }
 
-    /// The repo STEP tabs right (-1: left) of the picked one, wrapping: its branch picked last,
-    /// else its 1st branch with work left.
+    /// The repo STEP tabs right (-1: left), wrapping: its branch picked last, else its 1st branch with work left.
     pub(super) fn step_checkout(&mut self, step: isize) {
         self.load_checkouts();
         let count = self.checkout_state.repos().len();
@@ -400,8 +397,7 @@ fn set_checkouts(view: &mut View, thread: store::Thread) {
         .filter(|checkout| Path::new(&checkout.dir).is_dir())
         .collect();
 
-    // a work dir without git (codehead started outside of a repo), agents in a repo: the
-    // changes of the repos only
+    // a work dir without git (codehead started outside of a repo), agents in a repo: the changes of the repos only
     if all
         .iter()
         .any(|checkout| crate::domain::threads::repo_root(Path::new(&checkout.dir)).is_some())
@@ -432,11 +428,7 @@ fn set_checkouts(view: &mut View, thread: store::Thread) {
         .map(|branch| if branch.is_empty() { "detached".into() } else { branch })
         .collect();
 
-    // an agent moved the work to a worktree of the work dir's repo (`git worktree add`):
-    // the newest such worktree is the thread's work, unless the owner picked a checkout
-    // only from the main checkout to a linked worktree: a thread in its own worktree stays
-    // there when an agent edits the main checkout (git writes a worktree's gitdir as a
-    // real path: /var → /private/var on macOS)
+    // the newest `git worktree add` is the thread's work, unless the owner picked or the thread has its own worktree
     let work = thread.work_dir();
     let canon = |path: &Path| std::fs::canonicalize(path).ok();
     let real = |path: &Path| crate::domain::threads::repo_root(path).and_then(|root| canon(&root));

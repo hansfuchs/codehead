@@ -111,8 +111,7 @@ impl Worker {
         let lands = LANDS.lock().ok().and_then(|lands| lands.clone()).unwrap_or_default();
 
         if let Ok(bytes) = serde_json::to_vec(&lands) {
-            // a cache: the worker reads every state again at its start, 0 fsync (a full fsync on macOS
-            // holds every other write of the disk, the UI thread's too)
+            // a cache, so 0 fsync: a full one on macOS holds every other write of the disk, the UI thread's too
             let _ = crate::engine::write_quick(&cache_path(), &bytes);
         }
     }
@@ -353,8 +352,7 @@ fn checkout_lands(id: &str, worker: &Worker) -> Vec<(String, Land)> {
         .collect()
 }
 
-/// Fetch each repo of the threads whose last fetch is older than `FETCH_EVERY` (1 at a time per
-/// repo, off this thread). New remote refs come back as `Git` topics.
+/// Fetch each repo whose last fetch is older than `FETCH_EVERY`, off this thread: new refs come as `Git` topics.
 fn fetch_due(worker: &mut Worker) {
     let repos: HashSet<PathBuf> = worker
         .threads
@@ -407,8 +405,7 @@ pub(super) fn auto_archive(worker: &mut Worker) {
     let mut next = u64::MAX;
 
     for (id, thread) in &worker.threads {
-        // 0 code, agents not done / on main: archived at ACTIVITY + ARCHIVE_MS (stale since
-        // STALE_MS). A thread with the owner's mark: never
+        // archived at ACTIVITY + ARCHIVE_MS; a thread with the owner's mark: never
         if thread.state == "archived"
             || marked(id, thread)
             || !idle_kind(
@@ -431,8 +428,7 @@ pub(super) fn auto_archive(worker: &mut Worker) {
         }
     }
 
-    // the next deadline (new activity moves it: checked then again); 0 deadline: 1 day (a
-    // thread can turn 0 code later; a state change does not wake this timer)
+    // 0 deadline: 1 day, as a thread can turn 0 code later and a state change does not wake this timer
     let wait = Duration::from_millis(next.saturating_sub(now)).min(Duration::from_millis(DAY_MS));
 
     worker.archive_at = Instant::now() + wait;

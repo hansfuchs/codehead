@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# codehead provider: Daytona (https://daytona.io). Untested: check `daytona --help` first.
-# Needs: the `daytona` CLI, logged in. SSH: Daytona's gateway, 1 token per sandbox.
+# codehead provider: Daytona (https://daytona.io). Untested. Needs the `daytona` CLI, logged in.
 set -euo pipefail
 
 name="codehead-${THREAD_ID}"

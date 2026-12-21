@@ -30,8 +30,7 @@ impl Library {
         Ok(path)
     }
 
-    /// Write SEQUENCE to its layer's `sequences` dir. Ok(Some(old file)): the save moved it out of
-    /// the old `flows` dir.
+    /// Writes SEQUENCE to its layer's `sequences` dir. Ok(Some(old file)): moved out of the old `flows` dir.
     pub(crate) fn save_sequence(&self, sequence: &Sequence) -> Result<Option<PathBuf>, String> {
         if !valid_name(&sequence.slug) {
             return Err(format!(
@@ -86,8 +85,7 @@ impl Library {
         free(base, |name| self.sequences.iter().any(|sequence| sequence.slug == name))
     }
 
-    /// Rename step OLD to NEW: the file moves, each sequence that uses it (user / repo layer; a
-    /// built-in sequence gets a user copy) points to NEW.
+    /// Renames step OLD to NEW in each sequence that uses it; a built-in sequence gets a user copy.
     pub(crate) fn rename_step(&self, old: &str, new: &str) -> Result<(), String> {
         if !valid_name(new) {
             return Err(format!("step name {new:?}: letters, digits, - and _ only"));

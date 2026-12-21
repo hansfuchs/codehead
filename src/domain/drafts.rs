@@ -1,8 +1,4 @@
-//! Drafts. Task drafts (the new tab): 1 JSON file per unsent task in ~/.cache/codehead/drafts ($`CODEHEAD_DRAFTS`),
-//! written after every key that changed it. A started task (or an emptied one) drops its file.
-//! The task screen lists the other drafts ("view drafts (n)"): load 1, or delete it. ctrl+s keeps a
-//! draft on purpose (`kept`): it stays past `KEEP_DAYS`, the form starts over empty.
-//! Prompt drafts: the unsent prompt of a thread view.
+//! Drafts: 1 JSON file per unsent task ($`CODEHEAD_DRAFTS`), and the unsent prompt of each thread view.
 
 use std::path::{Path, PathBuf};
 
@@ -60,8 +56,7 @@ pub(crate) struct Draft {
     pub kept: bool,
     /// The agent that wrote the draft (MCP `thread_create`); "": the owner.
     pub author: String,
-    /// The thread's sandbox access (`thread_create`: the parent's, so a child thread never gets
-    /// more than the thread that wrote it). Empty: the settings' defaults.
+    /// The parent's sandbox access: a child thread never gets more than it. Empty: the settings' defaults.
     pub access: crate::domain::sandbox_access::Access,
     /// The place in the code it is about: file, first line, last line, selected text.
     pub code: Option<(String, u32, u32, String)>,
@@ -142,9 +137,7 @@ impl Draft {
         let field = |key: &str| value[key].as_str().unwrap_or_default().to_string();
         let pair = |x: &Value| Some((x[0].as_str()?.to_string(), x[1].as_str()?.to_string()));
 
-        // the parent's sandbox rules: a key that fails to parse refuses the draft (the
-        // settings' defaults can be wider than the parent's); only a missing key (a draft from
-        // before the key) takes the defaults
+        // a broken key refuses the draft: the defaults can be wider than the parent's rules; a missing key takes them
         let access = match value.get("access") {
             Some(access) => serde_json::from_value(access.clone()).ok()?,
             None => crate::domain::sandbox_access::Access::default(),

@@ -1,10 +1,4 @@
-//! A path typed in a prompt input (`src/`, `./docs/a`, `~/notes/`, `/usr/lo`): a dropdown above the
-//! prompt box with the entries of that directory, filtered as the name is typed. Like tab in a
-//! shell, without the tab. Relative paths: from the repo / worktree top, else from the thread's dir.
-//! ↑↓ move, tab inserts the entry (a dir: with `/`, the dropdown goes on with its entries). enter
-//! inserts only after ↑↓ picked a row (else: enter is the input's). esc: closed for this word.
-//! ↑↓ put the row's name into the text at once (live preview; the typed name stays the filter).
-//! Opens only when the directory exists (`and/or`, `https://…`: 0 dropdown).
+//! A path typed in a prompt input: a dropdown of that directory's entries, only when the directory exists.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -83,8 +77,7 @@ fn read(dir: &Path) -> Vec<(String, bool)> {
     entries
 }
 
-/// Entries that match NAME: those that start with it (case ignored), then those that hold it.
-/// Hidden entries: only for a NAME that starts with `.`.
+/// Entries that start with NAME (case ignored), then those that hold it. Hidden ones: only for a NAME with `.` first.
 fn filter(entries: &[(String, bool)], name: &str) -> Vec<(String, bool)> {
     let query = name.to_lowercase();
     let shown = |name: &str| query.starts_with('.') || !name.starts_with('.');
@@ -248,8 +241,7 @@ impl Paths {
         matched_entries(self, input)
     }
 
-    /// The entry into the text: a dir with `/` (its entries show next), a file with a space. A
-    /// name with a space (or a quote char): the path gets a `"` in front (a file: one after it).
+    /// The entry into the text: a dir with `/`, a file with a space. A name with a space gets a `"` in front.
     fn pick(&mut self, input: &mut TextArea, open: &Open, i: usize) {
         insert_entry(self, input, open, i);
     }
@@ -280,8 +272,7 @@ impl Paths {
         handle_mouse(self, event, input)
     }
 
-    /// The dropdown for the path word of TA (TA rendered this frame), inside BOUNDS: below the name,
-    /// 0 room there: above AVOID (the prompt box), at the column of the name (0 room above: below).
+    /// The dropdown for the path word of INPUT (rendered this frame): below the name, 0 room there: above AVOID.
     pub(crate) fn render(&mut self, frame: &mut Frame, input: &TextArea, bounds: Rect, avoid: Rect) {
         self.rows.clear();
         self.area = Rect::default();
@@ -396,8 +387,7 @@ fn handle_key(paths: &mut Paths, key: KeyEvent, field: &mut TextArea) -> bool {
         // enter stays the input's key, unless ↑↓ picked a row
         KeyCode::Enter if paths.moved => paths.pick(field, &open, paths.cursor),
         KeyCode::Esc => paths.closed = Some(open.word_at),
-        // a name char after a preview (not `/`: it goes into the previewed dir): the typed
-        // name again, the char after it
+        // a name char after a preview: the typed name again, the char after it (`/` goes into the previewed dir)
         KeyCode::Char(ch) if !ch.is_whitespace() && ch != '/' && paths.preview.revert(field) => {
             return false;
         }

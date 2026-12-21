@@ -44,8 +44,7 @@ fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
-/// A local repo on branch `feat` with 1 commit, the box's clone (fed by a push), the box's
-/// worktree of `feat`.
+/// A local repo on branch `feat` with 1 commit, the box's clone (fed by a push) and its worktree of `feat`.
 struct Setup {
     local: PathBuf,
     clone: PathBuf,

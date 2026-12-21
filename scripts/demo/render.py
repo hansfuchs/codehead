@@ -1,10 +1,4 @@
-"""Render a recording (.cast) to an MP4 video and a poster PNG.
-
-render.py <cast> <out.mp4> <width>x<height> [--fps 30] [--poster seconds]
-
-The cast replays into a pyte screen; frames are drawn at FPS with the pointer overlay
-(markers `pointer` and `click`). Frames that did not change are not drawn again.
-"""
+"""Render a recording to video: render.py <cast> <out.mp4> <width>x<height> [--fps 30] [--poster seconds]"""
 
 from __future__ import annotations
 

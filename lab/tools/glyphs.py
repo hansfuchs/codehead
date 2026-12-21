@@ -1,9 +1,4 @@
-"""Ink layout of every printable ASCII glyph in JetBrains Mono → lab/src/avatar/glyphs.rs.
-
-Each glyph is drawn into 1 terminal cell (advance width x 2 widths high, baseline as in a
-terminal), then split into 3 x 5 regions; a region's value = the share of its pixels inked.
-Run: python3 lab/tools/glyphs.py <JetBrainsMono-Regular.ttf>
-"""
+"""Ink layout of every printable ASCII glyph → lab/src/avatar/glyphs.rs: glyphs.py <JetBrainsMono-Regular.ttf>"""
 import sys, os
 from PIL import Image, ImageDraw, ImageFont
 

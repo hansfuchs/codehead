@@ -10,9 +10,7 @@ use super::session::Session;
 /// How long an editor may take to open a file.
 pub(super) const WAIT: Duration = Duration::from_secs(3);
 
-/// FILE at LINE into SESSION's running editor, off the UI thread (one in a prompt does not
-/// answer); a failure is the view's next toast, with the place (SHOWN) to open by hand.
-/// False: the editor takes 0 file.
+/// Opens FILE off the UI thread; a failure is the view's next toast, with SHOWN. False: the editor takes 0 file.
 pub(crate) fn open(session: &Session, file: &Path, line: u32, shown: &str) -> bool {
     open_then(session, file, line, shown, || {})
 }
@@ -65,8 +63,7 @@ pub(super) fn open_then(
     true
 }
 
-/// EXPRESSION in the Neovim behind SOCKET: what it gave; Err: what its client printed, or 0
-/// answer within LIMIT (it waits for a key).
+/// EXPRESSION in the Neovim behind SOCKET. Err: what its client printed, or 0 answer within LIMIT.
 pub(super) fn evaluate(socket: &Path, expression: &str, limit: Duration) -> Result<String, String> {
     let mut client = std::process::Command::new("nvim");
 

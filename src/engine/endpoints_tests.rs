@@ -81,13 +81,7 @@ fn opencode_config_in_the_format_of_its_major_version() {
     );
 }
 
-/// Live, a real host and an `OpenCode` agent on a llama.cpp model. Run with a sandbox env (the
-/// host process reads the same dirs):
-/// `CODEHEAD_HOME`=<tmp>/data `XDG_CONFIG_HOME`=<tmp>/config `CODEHEAD_RUN`=<short dir: a socket
-/// path holds max. 108 bytes>
-/// `CODEHEAD_CONFIG`=<tmp>/codehead.toml `CODEHEAD_LIVE_REPO`=<git repo>
-/// `CODEHEAD_LIVE_EXE`=<repo>/target/debug/codehead
-/// cargo test `local_agent_live` -- --ignored --nocapture
+/// Live, needs a real host and a llama.cpp model. Keep `CODEHEAD_RUN` short: a socket path holds max. 108 bytes.
 #[test]
 #[ignore = "requires llama-server on 127.0.0.1:8080 and opencode"]
 fn local_agent_live() {

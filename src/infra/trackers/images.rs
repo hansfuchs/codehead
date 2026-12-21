@@ -1,6 +1,4 @@
-//! The images of an issue text: their links (Markdown, `<img>`), downloaded for the agent to
-//! read. GitHub attachments with `gh`'s token, Linear uploads with the API key, GitLab uploads
-//! over the API (GitLab 17.4+) with `glab`'s token.
+//! The images of an issue text, downloaded for the agent to read with the tracker's own token.
 
 use std::path::{Path, PathBuf};
 
@@ -9,8 +7,7 @@ use super::Kind;
 /// Most images 1 issue downloads.
 const MAX_IMAGES: usize = 10;
 
-/// The image URLs in TEXT (`![alt](url)`, `<img src="url">`), in order, each once. A relative
-/// URL (GitLab's `/uploads/…`) joins BASE (the issue's project URL).
+/// The image URLs in TEXT, in order, each once. A relative URL (GitLab's `/uploads/…`) joins BASE.
 pub(crate) fn links(text: &str, base: &str) -> Vec<String> {
     let markdown = regex::Regex::new(r#"!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)"#).ok();
     let html = regex::Regex::new(r#"<img[^>]*\bsrc\s*=\s*["']([^"']+)["']"#).ok();
@@ -50,9 +47,7 @@ fn absolute(url: &str, base: &str) -> String {
     format!("{}/{}", base.trim_end_matches('/'), url.trim_start_matches('/'))
 }
 
-/// URLS into DEST (made if missing) as `image-<n>.<ext>`: (url, file) per downloaded image.
-/// KIND picks the auth header; REPO: the checkout `gh` / `glab` read their token in; BASE: the
-/// issue's project URL (GitLab: the only host its token goes to).
+/// URLS into DEST as `image-<n>.<ext>`: (url, file) per image. GitLab's token goes only to the host of BASE.
 pub(crate) fn download(kind: Kind, repo: &Path, base: &str, urls: &[String], dest: &Path) -> Vec<(String, PathBuf)> {
     if urls.is_empty() || std::fs::create_dir_all(dest).is_err() {
         return Vec::new();
@@ -126,8 +121,7 @@ fn authed(kind: Kind, url: &str, base: &str) -> Option<String> {
     own.then(|| url.to_string())
 }
 
-/// `https://HOST/<project>/uploads/<secret>/<file>` on BASE's host → its API URL, the one that
-/// takes a token (the web URL sends a token-only client to the sign-in page).
+/// An upload URL on BASE's host → its API URL: the web URL sends a token-only client to the sign-in page.
 fn gitlab_api_url(url: &str, base: &str) -> Option<String> {
     let (host, path) = url.strip_prefix("https://")?.split_once('/')?;
     if host_of(base) != Some(host) {

@@ -1,6 +1,4 @@
-//! The real command line of each harness, built from this machine's $HOME: Linux's limits of 1
-//! argument (`MAX_ARG_STRLEN`, 128 KiB) and of all arguments plus the environment (`ARG_MAX`).
-//! A home with many secrets once put Claude Code's sandbox settings past the 1st (E2BIG).
+//! Each harness's real command line stays under Linux's limits: 128 KiB for 1 argument, `ARG_MAX` for all plus env.
 
 use super::*;
 

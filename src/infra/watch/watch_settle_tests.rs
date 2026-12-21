@@ -1,7 +1,6 @@
 use super::*;
 
-/// The times (ms after START) at which the topic of 1 work tree goes out, for events at EVENTS
-/// ms; the loop wakes at each deadline, as the watcher thread does.
+/// The times (ms after START) at which the topic of 1 work tree goes out, for events at EVENTS ms.
 fn published(events: &[u64]) -> Vec<u64> {
     let start = Instant::now();
     let at = |ms: u64| start + Duration::from_millis(ms);

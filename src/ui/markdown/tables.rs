@@ -1,7 +1,6 @@
 use super::{Line, Piece, Row, Span, UnicodeWidthStr, theme, wrap};
 
-/// A Markdown table: columns as wide as their widest cell, shrunk to fit WIDTH (cells wrap),
-/// ` │ ` between columns, a `─┼─` line below the head rows.
+/// A Markdown table: columns as wide as their widest cell, shrunk to fit WIDTH (cells wrap).
 pub(super) fn table_rows(rows: &[Vec<Vec<Piece>>], head: usize, width: usize, margin: &[Span<'static>]) -> Vec<Row> {
     let cols = rows.iter().map(Vec::len).max().unwrap_or(0);
     if cols == 0 {

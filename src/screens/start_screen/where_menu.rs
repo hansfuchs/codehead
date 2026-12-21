@@ -27,9 +27,7 @@ impl App {
         }
     }
 
-    /// Rows of the where dropdown, top to bottom (indexes of WHERES): the branches (the 1st choice,
-    /// main or the newest, right above the rest), new branch + worktree, new branch, current
-    /// branch at the bottom. With Q: the matches in that order by score, the best at the bottom.
+    /// Rows of the where dropdown (indexes of `wheres`), current branch at the bottom. With QUERY: best match there.
     pub(super) fn where_rows(&self, query: &str) -> Vec<usize> {
         let mut rows: Vec<usize> = (0..self.repository.wheres.len())
             .filter(|&i| matches!(self.repository.wheres[i], Where::Branch(_)))
@@ -130,8 +128,7 @@ impl App {
         }
     }
 
-    /// Checkout box: (checked, enabled). Fixed on for the current branch and for branches that
-    /// another checkout has (work goes there); off + disabled for new branches.
+    /// Checkout box: (checked, enabled). Fixed on where a checkout has the branch, off + disabled for new branches.
     pub(super) fn checkout_box(&self) -> (bool, bool) {
         if self.compose.target.is_some() {
             return (false, false);
@@ -218,8 +215,7 @@ impl App {
         }
     }
 
-    /// The open where dropdown, above the where chip (its rows grow upwards: current branch at the
-    /// bottom, next to the chip). The current choice: `●`.
+    /// The open where dropdown, above its chip: rows grow upwards, the current branch next to the chip.
     pub(super) fn draw_where_menu(&mut self, frame: &mut Frame, bounds: Rect) {
         let Some((query, cur, off)) = self
             .repository

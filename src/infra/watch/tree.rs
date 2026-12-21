@@ -1,23 +1,17 @@
-//! The watches of a git work tree: 1 per dir that git does not ignore. A recursive watch puts 1
-//! on each dir of `target`, `node_modules`, `dist` too (70k watches for 30 checkouts), and the
-//! kernel limit (`max_user_watches`) is shared with every other app of the user.
+//! The watches of a git work tree: 1 per dir git does not ignore, as all apps share the kernel's watch limit.
 
 use super::{Class, HashSet, Path, PathBuf, Watch};
 
 /// The dirs of 1 work tree that get a watch, at most: a tree with more dirs is cut (traced).
 pub(super) const MAX_TREE_DIRS: usize = 20_000;
 
-/// 1 watch per dir: inotify only. `FSEvents` watches a whole tree at the cost of 1 root, and
-/// each root of a stream holds 1+ fd (`WatchRoot`): 5 trees of 20k dirs once held 200k fds,
-/// over 4096 roots the stream does not start, at the fd limit `FSEventStreamCreate` closes fd 0
-/// (the tty). The ignore check filters the events of ignored dirs and nested repos.
+/// inotify only: `FSEvents` watches a tree with 1 root, and too many roots use up the fds.
 pub(super) const PER_DIR: bool = cfg!(not(target_os = "macos"));
 
 /// The ignore check of a batch: (work tree, relative paths) → the ignored ones.
 pub(super) type Check<'check> = dyn FnMut(&Path, &[PathBuf]) -> HashSet<PathBuf> + 'check;
 
-/// The dirs of work tree WORK from REL down ("": the whole tree), relative to WORK: 0 ignored
-/// dir, 0 `.git`, 0 nested repo or worktree, 0 link. Their verdicts go into WATCH's ignore cache.
+/// The dirs of WORK from REL down, without ignored dirs, `.git`, nested repos and links. Verdicts go into the cache.
 pub(super) fn tree_dirs(watch: &mut Watch, work: &Path, rel: &Path, check: &mut Check<'_>) -> Vec<PathBuf> {
     let mut kept = Vec::new();
     let mut level = vec![rel.to_path_buf()];
@@ -81,8 +75,7 @@ pub(super) fn watch_tree(watch: &mut Watch, work: &Path, check: &mut Check<'_>) 
     ops
 }
 
-/// The unwatch ops of git work tree WORK (None: WORK is no tree, 1 root watch). A dir renamed
-/// away: 0 op, its watch moved with its inode to the new path.
+/// The unwatch ops of WORK, None: no tree. A dir renamed away needs 0 op: its watch moved with its inode.
 pub(super) fn unwatch_tree(watch: &mut Watch, work: &Path) -> Option<Vec<notify::PathOp>> {
     let dirs = watch.trees.remove(work)?;
 
@@ -94,8 +87,7 @@ pub(super) fn unwatch_tree(watch: &mut Watch, work: &Path) -> Option<Vec<notify:
     )
 }
 
-/// The watch ops of the dirs in CAME (created, renamed here) of a watched tree that git does not
-/// ignore, with their subdirs (`mkdir -p a/b/c`: 1 event for `a`).
+/// The watch ops of the dirs in CAME, with their subdirs: `mkdir -p a/b/c` sends 1 event, for `a`.
 pub(super) fn watch_came(watch: &mut Watch, came: &[PathBuf], check: &mut Check<'_>) -> Vec<notify::PathOp> {
     let mut ops = Vec::new();
 
@@ -104,8 +96,7 @@ pub(super) fn watch_came(watch: &mut Watch, came: &[PathBuf], check: &mut Check<
             continue;
         };
 
-        // a path of a known dir again: a dir removed and made again (a branch switch), 1 new inode
-        // → its watch again
+        // a known dir's path again: it was removed and made again (a branch switch), its new inode needs a watch
         let no_tree = !watch.trees.contains_key(&work);
         let real_dir = std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir());
         if no_tree || !real_dir || path.join(".git").exists() || ignored(watch, &work, &rel, check) {
@@ -129,8 +120,7 @@ pub(super) fn watch_came(watch: &mut Watch, came: &[PathBuf], check: &mut Check<
     ops
 }
 
-/// The ops after a `.gitignore` in PATHS changed: its tree walked again, dirs git ignores now
-/// unwatched, dirs git ignored before watched.
+/// The ops after a `.gitignore` in PATHS changed: newly ignored dirs unwatched, no longer ignored ones watched.
 pub(super) fn retree_ops(watch: &mut Watch, paths: &[PathBuf], check: &mut Check<'_>) -> Vec<notify::PathOp> {
     let works: HashSet<PathBuf> = paths
         .iter()
@@ -189,8 +179,7 @@ fn ignored(watch: &mut Watch, work: &Path, rel: &Path, check: &mut Check<'_>) ->
     watch.verdict(work, rel) == Some(true)
 }
 
-/// Apply OPS: an op that fails (a dir gone before its watch) is traced and skipped, the rest
-/// still apply.
+/// An op that fails (a dir gone before its watch) is traced and skipped, the rest still apply.
 pub(super) fn apply(watcher: &mut notify::RecommendedWatcher, ops: Vec<notify::PathOp>) {
     use notify::Watcher;
 

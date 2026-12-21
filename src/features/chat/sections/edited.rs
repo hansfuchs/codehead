@@ -1,5 +1,4 @@
-//! Files an agent changed: which ones and how much; open, their hunks, what was done without a
-//! hand (deleted, renamed, formatted) and what it read before.
+//! Files an agent changed: which ones and how much; open: their hunks and what was done without a hand.
 
 use ratatui::text::Span;
 

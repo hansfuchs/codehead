@@ -83,8 +83,7 @@ fn claude_code_sandbox_turns_on_where_it_can_start() {
     );
 }
 
-/// With a tools proxy, Claude Code's Bash finds the harness's own proxy socket hidden: it would
-/// reach the vendors' APIs through it.
+/// The harness's own proxy socket is hidden from Claude Code's Bash: it would reach the vendors' APIs through it.
 #[test]
 fn a_tools_proxy_hides_the_harness_proxy_from_bash() {
     let socket = crate::infra::fixture::temp_dir("harness-proxy").join("t.proxy");

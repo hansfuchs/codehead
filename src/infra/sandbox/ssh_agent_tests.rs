@@ -139,8 +139,7 @@ fn with_agent(program: &Path, agent: &Path) -> std::process::Command {
     command
 }
 
-/// `ssh-keygen -Y sign` through the proxy to a real agent: a receipt signed, a commit signature
-/// refused. 0 `ssh-agent` on this machine: skipped.
+/// `ssh-keygen -Y sign` through the proxy to a real agent: a receipt signed, a commit signature refused.
 #[test]
 fn ssh_keygen_signs_receipts_through_the_proxy() {
     let tools = ["ssh-agent", "ssh-add", "ssh-keygen"].map(crate::infra::paths::which);

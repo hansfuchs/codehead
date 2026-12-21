@@ -6,8 +6,7 @@ use super::View;
 use crate::ui::markdown::Row;
 use crate::ui::screen_select::ScreenSel;
 
-/// The text preview's mouse selection, as in a chat pane: a drag selects, 2 clicks a word, 3
-/// clicks the row; the release copies.
+/// The text preview's mouse selection, as in a chat pane: drag, 2 clicks a word, 3 the row; the release copies.
 #[derive(Default)]
 pub(super) struct TextSelect {
     sel: ScreenSel,
@@ -23,8 +22,7 @@ pub(super) struct TextSelect {
 }
 
 impl View {
-    /// After the body of the text preview of PATH is drawn in BODY (its ROWS): its cells and copy
-    /// buttons kept, the selection painted.
+    /// After the text preview of PATH is drawn in BODY: keeps its cells and copy buttons, paints the selection.
     pub(super) fn draw_text_select(&mut self, buf: &mut Buffer, body: Rect, path: &std::path::Path, rows: &[Row]) {
         let select = &mut self.text_preview.select;
         let on = format!("{} {} {body:?}", path.display(), self.text_preview.scroll);

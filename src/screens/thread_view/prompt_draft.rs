@@ -4,8 +4,7 @@ use super::{PathBuf, Value, View, json, prompt_path};
 const DRAFT_EVERY: std::time::Duration = std::time::Duration::from_millis(500);
 
 impl View {
-    /// The unsent prompt: the draft under a history step, else the prompt's text; with its
-    /// pasted files.
+    /// The unsent prompt: the draft under a history step, else the prompt's text; with its pasted files.
     pub(super) fn prompt_draft(&self) -> String {
         let text = if self.prompt.hist_at.is_some() {
             self.prompt.draft.clone()
@@ -30,8 +29,7 @@ impl View {
         json!({"text": text, "attachments": files, "unsent": unsent}).to_string()
     }
 
-    /// The unsent prompt to disk now, if it changed (0 text: 0 file). A crash, a closed terminal,
-    /// a kill: the next view of the thread has it back.
+    /// The unsent prompt to disk now, if it changed (0 text: 0 file): it survives a crash or a closed terminal.
     pub(super) fn save_prompt(&mut self) {
         let draft = self.prompt_draft();
 
@@ -40,9 +38,7 @@ impl View {
         }
     }
 
-    /// After every key, paste, click and each tick: `save_prompt`, at most 1 write per
-    /// `DRAFT_EVERY` while typing (each write wakes the watchers of the thread dir). A new send
-    /// and an emptied prompt: at once.
+    /// `save_prompt`, max. 1 write per `DRAFT_EVERY` (each wakes the thread dir's watchers). A send, 0 text: at once.
     pub(super) fn save_prompt_soon(&mut self) {
         let draft = self.prompt_draft();
         if draft == self.prompt.prompt_saved {

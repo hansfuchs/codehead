@@ -1,10 +1,4 @@
-/**
- * The glyph-dither 3D models of the site, as the hero star: an orthographic ray march against
- * rounded boxes (and smooth-joined blobs for a cloud), 1 glyph per cell, lit from the top left.
- * 0 DOM: the site draws the cells (src/lib/machines.ts), so does the preview tool
- * (site/scripts/model-preview.ts: just site-models > models.png). A new model: 1 entry in MODELS,
- * its face details in `detail`.
- */
+/** The site's glyph-dither 3D models: a ray march, 1 glyph per cell, 0 DOM. A new one: 1 entry in MODELS. */
 
 type Vec = [number, number, number];
 type Part =

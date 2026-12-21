@@ -70,8 +70,7 @@ fn a_pinned_worktree_switches_back_detached_and_rebase_pass_repo_hooks_run() {
     let _ = std::fs::remove_dir_all(base);
 }
 
-/// The shim's check in the sandbox (0 hook of the worktree runs there): a switch off the
-/// pinned branch goes back with exit 1, a detached HEAD and the way back pass.
+/// The shim's check in the sandbox: a switch off the pinned branch goes back with exit 1, a detached HEAD passes.
 #[test]
 fn held_switches_a_sandboxed_worktree_back() {
     let base = crate::infra::fixture::temp_dir("branchpin-held")

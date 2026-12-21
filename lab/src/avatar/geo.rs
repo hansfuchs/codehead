@@ -1,6 +1,4 @@
-//! ~100 animated geometric avatars: a base solid (platonic solids, n-gon prisms and pyramids,
-//! tori, frames, stars, stacks, cuts) times a motion (spin, tumble, snap, twist, pulse, morph,
-//! slice, orbit, wobble). Each fits a sphere of radius ~1.15. Rendered in braille, 7x4 cells.
+//! ~100 animated geometric avatars: a base solid times a motion, each inside a sphere of radius ~1.15.
 
 use super::bio::{self, Bio};
 use super::gems::{self, Gem};
@@ -307,7 +305,6 @@ impl Geo {
         }
     }
 
-    /// Distance at P, time T: the base, deformed or cut by the motion.
     /// Lab: sparse star points at time T (galaxies), drawn as single dots over the shape.
     pub fn trail(&self, t: f32) -> Vec<V> {
         let t = t * self.speed + self.phase;
@@ -399,8 +396,7 @@ pub fn catalog() -> Vec<Geo> {
             out.push(geo(out.len(), base, *m));
         }
     }
-    // lab only: the new bases take the dropped slots (the ids of the kept ones stay), the rest go
-    // to the end; the 2 last stand in the avatar slots 004-005 (`avatar_slots`)
+    // lab only: the new bases take the dropped slots, so the ids of the kept ones stay; the rest go to the end
     let mut fresh = novel::bases().into_iter().flat_map(|(novel, motions)| motions.iter().map(move |m| (Base::Novel(novel), motion(m))));
     for slot in DROPPED {
         let Some((base, m)) = fresh.next() else { break };
@@ -450,8 +446,7 @@ pub fn family(base: Base) -> Option<Family> {
 /// Geo indices the lab drops: 062, 076-081, 106-108 in the gallery (gallery = 6 + geo index + 1).
 const DROPPED: [usize; 10] = [55, 69, 70, 71, 72, 73, 74, 99, 100, 101];
 
-/// The 2 new geo entries that stand in the avatar slots 004-005 (monolith, hex pillar): the 2
-/// last entries of the classic catalog, out of the grid's tail.
+/// The 2 last entries of the classic catalog (monolith, hex pillar): they stand in the avatar slots 004-005.
 pub fn avatar_slots() -> [usize; 2] {
     let n = classic_len();
     [n - 2, n - 1]

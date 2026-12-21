@@ -7,8 +7,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Clear, Paragraph};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
-/// TEXT in rows of max. WIDTH display columns. Each `\n` starts a row; an empty line stays an
-/// empty row; a line's indent repeats on each of its rows. 0 width: 0 rows.
+/// TEXT in rows of max. WIDTH display columns; a line's indent repeats on each of its rows. 0 width: 0 rows.
 pub(crate) fn rows(text: &str, width: usize) -> Vec<String> {
     if width == 0 {
         return Vec::new();
@@ -39,8 +38,7 @@ pub(crate) fn rows_max(text: &str, width: usize, max: usize) -> Vec<String> {
     out
 }
 
-/// TEXT on the last rows of AREA (max. MAX, wrapped), over what AREA shows there: a status or
-/// an error under a form.
+/// TEXT on the last rows of AREA (max. MAX, wrapped), over what AREA shows there.
 pub(crate) fn draw_foot(frame: &mut Frame, area: Rect, text: &str, style: Style, max: usize) {
     let rows = rows_max(text, usize::from(area.width), max);
     let height = (rows.len() as u16).min(area.height);

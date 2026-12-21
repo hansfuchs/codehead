@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# codehead provider: Vercel Sandbox (https://vercel.com/docs/vercel-sandbox). Untested: check
-# `vercel sandbox --help` first. Vercel Sandbox exposes ports over HTTPS only: sshd in the
-# sandbox, websocat on both ends. Needs: the `vercel` CLI, logged in; websocat.
+# codehead provider: Vercel Sandbox. Untested. HTTPS ports only: SSH goes through websocat on both ends.
 set -euo pipefail
 
 state="${XDG_STATE_HOME:-$HOME/.local/state}/codehead/vercel"

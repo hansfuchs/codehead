@@ -1,5 +1,4 @@
-//! What codehead itself saw of a tool call: the files it left changed, git's HEAD, the programs
-//! it ran with their exit codes. An agent's own words and a shell's text prove none of it.
+//! What codehead itself saw of a tool call: an agent's own words and a shell's text prove none of it.
 
 use serde::{Deserialize, Serialize};
 

@@ -95,10 +95,7 @@ impl App {
         ));
     }
 
-    /// A pick of the repo picker: E's repo and its branch choices. The start dir (or a dir above
-    /// it in its repo): the dir codehead started in, current branch first; another repo: its dir,
-    /// a new branch + worktree first; a home repo without a clone: a new worktree after the clone.
-    /// 0 git repo: a toast, the repo stays.
+    /// Takes the repo of ENTRY and its branch choices. A repo without a clone: a new worktree after it. 0 git: a toast.
     pub(super) fn set_repo(&mut self, entry: crate::screens::start_screen::repo_pick::Entry) {
         let root = if entry.clone.is_some() {
             Some(entry.path.clone())
@@ -140,8 +137,7 @@ impl App {
         self.load_task_sequences();
     }
 
-    /// The setting `repo` (DIR): the where row starts on DIR's repo, as if picked. DIR in the
-    /// repo codehead started in: 0 change.
+    /// The setting `repo` (DIR): the where row starts on DIR's repo. DIR in the start repo: 0 change.
     pub(crate) fn use_default_repo(&mut self, dir: &Path) {
         let Some(root) = threads::repo_root(dir) else { return };
         if self.cfg.repo.as_ref() == Some(&root) {

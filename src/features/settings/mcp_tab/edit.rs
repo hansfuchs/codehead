@@ -3,8 +3,7 @@ use super::{
     say, servers,
 };
 
-/// Import HARNESS's server NAME (from SOURCE) into codehead's SERVERS: saved, secrets in the
-/// keychain, gone from the harness. (the server, the toast).
+/// Moves HARNESS's server NAME into codehead's SERVERS, secrets into the keychain; returns (the server, the toast).
 pub(super) fn import(
     harness: &str,
     name: &str,
@@ -55,9 +54,7 @@ pub(super) fn import(
     Ok((server, message))
 }
 
-/// A claude.ai connector or plugin server NAME at TARGET (`https://… (HTTP)`) as a codehead
-/// server with its own OAuth sign-in: `plugin:general:linear` → `linear`, `claude.ai Linear` →
-/// `Linear`.
+/// A claude.ai connector or plugin server as a codehead server: `plugin:general:linear` → `linear`.
 pub(super) fn copied(name: &str, target: &str) -> Server {
     let short = name
         .rsplit(':')
@@ -84,8 +81,7 @@ fn server_name_character(character: char) -> char {
     }
 }
 
-/// Server S of the edit form (OLD: before the edit, named `OLD_NAME`) into SERVERS: its secrets
-/// into the keychain, the file saved, a rename's agents follow. (the server, every server).
+/// Saves SERVER of the edit form, secrets in the keychain; a rename's agents follow. (the server, every server).
 pub(super) fn commit_edit(
     mut server: Server,
     old: Option<&Server>,
@@ -125,8 +121,7 @@ fn rename_agent_server(server: &Server, agent: &mut roster::Agent, old_name: &St
     }
 }
 
-/// The env / header values of S in the keychain: plain values move in (OLD's entries a new value
-/// replaces go). 0 keychain: Err, the owner writes `${VAR}` instead.
+/// Moves SERVER's plain env / header values into the keychain. Err: 0 keychain, the owner writes `${VAR}` instead.
 pub(super) fn secure(server: &mut Server, old: Option<&Server>) -> Result<(), String> {
     let name = server.name.clone();
 
@@ -165,8 +160,7 @@ fn store_secrets(name: &str, map: &mut BTreeMap<String, String>) -> Result<(), S
     Ok(())
 }
 
-/// The edit form saved: the server written (secrets into the keychain), then the agents
-/// picker for a new server. Err: the form stays, the error shows.
+/// Saves the edit form, then opens the agents picker for a new server. Err: the form stays, the error shows.
 pub(super) fn save_edit(edit_form: Box<EditForm>, mcp_tab: &mut McpTab) -> Option<Modal> {
     let old = edit_form
         .old
@@ -198,8 +192,7 @@ pub(super) fn save_edit(edit_form: Box<EditForm>, mcp_tab: &mut McpTab) -> Optio
         return Some(Modal::Edit(edit_form));
     }
 
-    // the keychain (tens of ms per secret, a prompt maybe), the file, the agents: off the UI
-    // thread (tests: at once); the form comes back on an error
+    // the keychain can take tens of ms per secret or prompt: off the UI thread (tests: at once)
     let servers = mcp_tab.servers.clone();
     let old_name = edit_form.old.clone();
     let run = move || commit_edit(server, old.as_ref(), old_name.as_ref(), servers);

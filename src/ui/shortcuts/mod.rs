@@ -1,11 +1,4 @@
-//! Shortcuts: `#name` in a prompt stands for a text the owner wrote (settings → shortcuts),
-//! e.g. `#review` → "bring in another agent to review the code you wrote …". The texts live in
-//! `<config>/shortcuts.toml` (`name = '''text'''`), read again when the file changes.
-//!
-//! `#` in a prompt: a dropdown of the shortcuts, filtered as the name is typed; a 2nd box beside
-//! it shows the current shortcut's text. ↑↓: `#name` into the text at once (live preview), tab /
-//! enter: the text in place of `#name`. A `#name` left in the prompt: expanded on send. The mouse
-//! over a `#name` of the prompt (or the cursor in it): a popup with its text.
+//! Shortcuts: `#name` in a prompt stands for a text of the owner in `<config>/shortcuts.toml`, expanded on send.
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
@@ -215,9 +208,7 @@ impl Pick {
     }
 }
 
-/// The popup of the `#name` (a shortcut) under the mouse AT, else at TA's cursor: its text in a
-/// box above it, inside BOUNDS. 0 popup while the `#` dropdown is open.
-/// CURSOR: TA has the keys (its cursor counts).
+/// The popup of the `#name` under the mouse AT, else at the cursor (CURSOR: INPUT has the keys).
 pub(crate) fn render_popup(
     frame: &mut Frame,
     field: &TextArea,

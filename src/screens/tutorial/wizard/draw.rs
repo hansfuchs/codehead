@@ -101,14 +101,12 @@ fn draw_screen_content(
     }
 }
 
-/// SPANS as the cursor line of a list: `draw_screen_content` puts the focus row's bg under the
-/// whole row.
+/// SPANS as the cursor line of a list: `draw_screen_content` puts the focus row's bg under the whole row.
 pub(super) fn focus_line(spans: Vec<Span<'static>>) -> Line<'static> {
     Line::from(spans).style(ratatui::style::Style::default().bg(theme::pal().surface1))
 }
 
-/// The rows of COL that LINES draws as cursor lines (`focus_line`): the focus row's bg over the
-/// whole row.
+/// The rows of COL that LINES draws as cursor lines (`focus_line`) get the focus bg over the whole row.
 fn mark_focus_lines(frame: &mut Frame, col: Rect, lines: &[Line<'static>]) {
     for (i, line) in lines.iter().enumerate() {
         let Ok(offset) = u16::try_from(i) else {

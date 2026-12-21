@@ -48,8 +48,7 @@ fn snapshots_of_tests_lie_in_the_temp_dir() {
     assert!(!snapshot.starts_with(crate::infra::config::home().join(".cache")));
 }
 
-/// A file another process wrote (a test, an older codehead) gets the value back, also when this
-/// process wrote the same value before.
+/// A file another process wrote gets the value back, also when this process wrote the same value before.
 #[test]
 fn a_save_repairs_a_file_another_process_wrote() {
     let name = format!("repair-{}", std::process::id());

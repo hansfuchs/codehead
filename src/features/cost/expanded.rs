@@ -10,8 +10,7 @@ const TABLE_WIDTH: usize = 47;
 /// Columns of the label left of a plan window, the sparklines, the next message.
 const LABEL_WIDTH: usize = 10;
 
-/// The expanded box's details, WIDTH columns: the thread, its harnesses (agents, plan windows),
-/// the next message. The compact rows go below them (`draw_at`).
+/// The expanded box's details; the compact rows go below them (`draw_at`).
 pub(super) fn expanded_lines(snapshot: &Snap, show: Show, now: u64, width: usize) -> Vec<Line<'static>> {
     let mut lines = thread_lines(snapshot, now, width);
 
@@ -136,8 +135,7 @@ fn group_lines(group: &Group, snapshot: &Snap, show: Show, now: u64, width: usiz
     lines
 }
 
-/// An agent's row of the table (TURNS: with its turns column), and its sessions + context below
-/// (as many rows as WIDTH asks).
+/// An agent's table row (TURNS: with its turns column), its sessions + context below in as many rows as needed.
 fn agent_lines(agent: &AgentRow, name_width: usize, turns: bool, width: usize) -> Vec<Line<'static>> {
     let usage = &agent.usage;
     let mut style = Style::default().fg(agents::color(agent.color.as_deref()));
@@ -190,8 +188,7 @@ fn agent_lines(agent: &AgentRow, name_width: usize, turns: bool, width: usize) -
     lines
 }
 
-/// The cells of a table row right of the name: in, out, cache read, cache write, turns (TURNS:
-/// shown), $.
+/// A table row right of the name: in, out, cache read, cache write, turns (TURNS: shown), $.
 fn table_row(cells: [&str; 6], turns: bool) -> String {
     let [input, output, cache_read, cache_write, count, usd] = cells;
     let count = if turns { format!("{count:>6}") } else { String::new() };
@@ -216,8 +213,7 @@ fn wrapped(parts: &[String], width: usize) -> Vec<String> {
     rows
 }
 
-/// A plan window in words: used %, its reset, the next message's share, $ per 1 % (as many rows
-/// as WIDTH asks).
+/// A plan window in words: used %, its reset, the next message's share, $ per 1 %.
 fn window_lines(limit: &Limit, cost_next: Option<(u64, f64)>, now: u64, width: usize) -> Vec<Line<'static>> {
     let fresh = limit.resets.is_some_and(|at| at <= now);
     let pct = if fresh { 0.0 } else { limit.pct };

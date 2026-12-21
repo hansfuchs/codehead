@@ -34,8 +34,7 @@ impl View {
         self.at == 0
     }
 
-    /// The mode the keys are in, for the footer's badge: the filter takes the letters, or lines
-    /// are selected.
+    /// The mode the keys are in, for the footer's badge.
     pub(crate) fn mode(&self) -> Option<&'static str> {
         if self.filter_state.filtering {
             Some("search")
@@ -55,8 +54,7 @@ impl View {
             || (self.scm.focus && self.scm.msg_focus)
     }
 
-    /// Esc is the view's: it closes a modal, leaves the filter or the message, clears the
-    /// filter, the selection or the panel's picks, closes the commit in the review's place.
+    /// Esc is the view's while it has something to close, leave or clear.
     pub(crate) fn takes_esc(&self) -> bool {
         let picks = (self.scm.focus && (!self.scm.picked.is_empty() || !self.scm.commit_picks.is_empty()))
             || !self.scm.comment_picks.is_empty();

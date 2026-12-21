@@ -36,9 +36,7 @@ pub(super) fn groups(snapshot: &Snap) -> Vec<Group<'_>> {
     groups
 }
 
-/// The compact box, WIDTH columns: per harness 1 row with its plan windows, then 1 row per agent
-/// with its context. Every bar starts in 1 column. `cost_next`: the next message (its share of
-/// each window).
+/// The compact box: 1 row per harness, then 1 per agent. `cost_next`: the next message, for its window share.
 pub(super) fn compact_lines(
     snapshot: &Snap,
     width: usize,

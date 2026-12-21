@@ -1,29 +1,4 @@
-//! MCP servers codehead owns: `<shared>/mcp.toml` (`engine::shared_dir`), 1 table per server. codehead connects each
-//! server to every agent whose profile lists it (`mcp = ["linear"]`), in any harness: Claude Code
-//! through `--mcp-config`, ACP agents through `mcpServers` of `session/new`. The servers of a
-//! harness's own config stay with the harness (union).
-//!
-//! ```toml
-//! [servers.linear]
-//! type = "http"                   # stdio | http | sse
-//! url = "https://mcp.linear.app/mcp"
-//! headers = { Authorization = "keychain:linear/Authorization" }
-//! auto_allow = true               # its tools run without an ask (default)
-//!
-//! [servers.files]
-//! type = "stdio"
-//! command = "npx"
-//! args = ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"]
-//! env = { TOKEN = "${FILES_TOKEN}" }
-//! ```
-//!
-//! `type = "http"` with `oauth = true`: codehead holds the server's OAuth sign-in (`codehead
-//! mcp-login <name>`, `engine::mcp_bridge`). Agents reach it through `codehead mcp-bridge <name>`
-//! (stdio, every harness), whose calls the thread's host sends on with the token: 0 token in a
-//! sandbox.
-//!
-//! Values of `env` and `headers`: 0 plain text. `keychain:<account>`: the OS keychain (service
-//! `codehead-mcp`); `${VAR}`: an env var of codehead, where 0 keychain works.
+//! MCP servers codehead owns (`<shared>/mcp.toml`), connected to every agent whose profile lists them, in any harness.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -88,8 +63,7 @@ pub(crate) fn path() -> PathBuf {
     super::shared_dir().join("mcp.toml")
 }
 
-/// Server names: a letter, then letters, digits, `-` or `_`; max. 40 chars (tool names:
-/// `mcp__<name>__<tool>`).
+/// A letter, then letters, digits, `-` or `_`; max. 40 chars, as it goes into tool names (`mcp__<name>__<tool>`).
 pub(crate) fn valid_name(name: &str) -> bool {
     let mut chars = name.chars();
 
@@ -204,8 +178,7 @@ fn env_ref(value: &str) -> Option<&str> {
     })
 }
 
-/// SECRET into the OS keychain as `<server>/<key>`: its reference, or Err(why) (0 keychain:
-/// the caller offers a `${VAR}` reference).
+/// SECRET into the OS keychain: its reference. Err: 0 keychain, the caller offers a `${VAR}` reference.
 pub(crate) fn store_secret(server: &str, key: &str, secret: &str) -> Result<String, String> {
     let account = format!("{server}/{key}");
 
@@ -270,9 +243,7 @@ pub(crate) fn stamp(agent: &Agent) -> String {
     format!("{:016x}", hasher.finish())
 }
 
-/// Claude Code: the `mcpServers` entries of SERVERS and the env the harness process gets. Secrets
-/// stay out of the config (it is a process argument): `${CODEHEAD_MCP_<n>}`, Claude Code
-/// expands them from its env. A server with a secret that does not resolve: left out, its error.
+/// The env that carries the servers' secrets: Claude Code's config is a process argument, it names `${VAR}`s only.
 type ProcessEnvironment = Vec<(String, String)>;
 type ServerErrors = Vec<(String, String)>;
 type ClaudeConfig = (serde_json::Map<String, Value>, ProcessEnvironment, ServerErrors);
@@ -331,9 +302,7 @@ pub(crate) fn claude_config(servers: &[Server], bridge: &Bridge) -> ClaudeConfig
     (entries, env, errors)
 }
 
-/// How an agent reaches a server with codehead's OAuth sign-in: EXE (codehead) `mcp-bridge
-/// <name>` with ENV (thread, agent, host run dir, token where the harness does not pass its own
-/// env on), like codehead's own MCP server.
+/// How an agent reaches a server with codehead's OAuth sign-in: EXE `mcp-bridge <name>` with ENV.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Bridge {
     pub exe: String,
@@ -346,9 +315,7 @@ fn bridge_args(server: &Server) -> Vec<String> {
 
 type AcpConfig = (Vec<Value>, Vec<(String, String)>);
 
-/// ACP: the `mcpServers` entries of SERVERS for an agent with HTTP / SSE support (`mcpCapabilities`),
-/// with resolved values (they go over the pipe, not the command line). Left out: servers the
-/// agent cannot run, servers with a secret that does not resolve; both with their error.
+/// The `mcpServers` entries for an ACP agent, with resolved secrets: they go over the pipe, not the command line.
 pub(crate) fn acp_config(servers: &[Server], bridge: &Bridge, http: bool, sse: bool) -> AcpConfig {
     let mut out = Vec::new();
     let mut errors = Vec::new();
@@ -435,8 +402,7 @@ pub(crate) fn statuses() -> BTreeMap<String, BTreeMap<String, Status>> {
         .unwrap_or_default()
 }
 
-/// HARNESS reported ROWS (server, status): merged into the file, under its lock (hosts of other
-/// threads write it too). A row without a tool count keeps the last count.
+/// Merges ROWS (server, status) into the file, under its lock. A row without a tool count keeps the last count.
 pub(crate) fn record(harness: &str, rows: Vec<(String, Status)>) {
     if rows.is_empty() {
         return;
@@ -468,9 +434,7 @@ fn retain_tool_count(known: &mut BTreeMap<String, Status>, name: &String, status
     }
 }
 
-/// Claude Code's `system`/`init` event V: (server, status) per entry of `mcp_servers`, the tool
-/// count from `tools` (`mcp__<server>__<tool>`). Claude Code sanitizes server names in tool
-/// names (`claude.ai Linear` → `claude_ai_Linear`).
+/// (server, status) of Claude Code's `init` event, which sanitizes names (`claude.ai Linear` → `claude_ai_Linear`).
 pub(crate) fn from_init(value: &Value) -> Vec<(String, Status)> {
     let tools: Vec<&str> = value["tools"]
         .as_array()

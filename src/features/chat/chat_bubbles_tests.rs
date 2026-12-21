@@ -80,8 +80,7 @@ fn assert_owner_bubble(mut thread: Thread) {
 fn assert_agent_box(mut thread: Thread, drawn: &Drawn, dump: &str, rows: &[&str]) {
     assert!(rows.iter().any(|row| row.ends_with("📎 a.png")), "{dump}");
 
-    // the agent's turn: 1 box, its time in the 1st row, its name at its end with 1 blank row
-    // below it (in view at the end of a box taller than the view), the run on 2 rows, the text
+    // the agent's turn: 1 box, its time in the 1st row, its name at its end with 1 blank row below it
     let cells = drawn_rows(drawn);
     let bottom = rows.iter().position(|row| *row == "  ada").unwrap();
 

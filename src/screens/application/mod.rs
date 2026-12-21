@@ -59,8 +59,7 @@ pub(crate) fn start(args: Args) {
 
     let app = create_start_screen(&args, cfg, back);
 
-    // draws only after an event, a background read or once per second (relative times):
-    // an idle start screen builds 1 frame per second, not 12
+    // draws only after an event, a background read or once per second (relative times)
     Application {
         app,
         args,
@@ -88,8 +87,7 @@ fn prepare_runtime(args: &Args) {
     }
 }
 
-/// Agents stopped on a usage limit whose host is gone (a reboot, a kill): their host again, it
-/// resumes them at the reset. Looked at every minute while codehead is open.
+/// Starts the gone hosts of agents stopped on a usage limit again: the host resumes them at the reset.
 fn resume_hosts() {
     loop {
         let mut threads = engine::store::all();

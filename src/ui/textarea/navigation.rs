@@ -35,9 +35,7 @@ impl TextArea {
         }
     }
 
-    /// Start of what a word delete (⌥⌫, ctrl+⌫, ctrl+w) takes left of P: the string back to the
-    /// whitespace before it; in a path (a `/` in the string) 1 segment, its `/` stays
-    /// (`cd ~/a/bc` → `cd ~/a/`, again → `cd ~/`).
+    /// Start of what a word delete takes left of POS: back to the whitespace, in a path 1 segment (its `/` stays).
     pub(super) fn string_left(&self, pos: Pos) -> Pos {
         if pos.col == 0 {
             return self.left_of(pos);
@@ -118,8 +116,7 @@ impl TextArea {
             .collect()
     }
 
-    /// Rebuild the visual rows from the text at the last render width. An edit + ↑/↓ in 1 event
-    /// batch reads the rows before the next render: stale rows point past the text.
+    /// Rebuild the visual rows: an edit + ↑/↓ in 1 event batch would read stale rows that point past the text.
     pub(super) fn layout(&mut self) {
         build_layout(self);
     }

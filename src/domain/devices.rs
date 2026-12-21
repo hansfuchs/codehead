@@ -1,5 +1,4 @@
-//! Devices: where a new thread runs (its sandbox tier). This machine (OS sandbox), a container,
-//! the SSH host of the settings, each provider script (`~/.config/codehead/providers/<name>`).
+//! Devices: where a new thread runs (this machine, a container, an SSH host or a provider script).
 
 use crate::infra::sandbox::Tier;
 
@@ -41,8 +40,7 @@ impl Device {
     }
 }
 
-/// The devices: this machine, a container, the settings' tier (an SSH host, a provider, off),
-/// then 1 per provider of PROVIDERS. Each tier once.
+/// This machine, a container, the settings' tier, then 1 per provider of PROVIDERS. Each tier once.
 pub(crate) fn list(settings: &Tier, providers: &[String]) -> Vec<Device> {
     let mut tiers = vec![Tier::Os, Tier::Container, settings.clone()];
 

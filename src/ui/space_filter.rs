@@ -1,6 +1,4 @@
-//! The space filter row: ` space      all 7   work 4   personal 3`. 1 pick per session, shared
-//! by the threads, agents and merge tabs and the threads popup. ←→ (the owner's widget
-//! routes them) step the pick; only shown with 1+ space.
+//! The space filter row: 1 pick per session, shared by the tabs and the threads popup; only shown with 1+ space.
 
 use std::cell::RefCell;
 
@@ -18,8 +16,7 @@ use crate::ui::theme;
 pub(crate) const ANY: &str = "";
 
 thread_local! {
-    /// The session's pick, None: all. The UI runs on 1 thread: 1 value for every tab (a test's
-    /// thread: its own value).
+    /// The session's pick, None: all. The UI runs on 1 thread: 1 value for every tab, a test has its own.
     static PICK: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
@@ -32,8 +29,7 @@ pub(crate) fn set_pick(choice: Option<String>) {
     PICK.with(|pick| *pick.borrow_mut() = choice);
 }
 
-/// The pick as a row of SPACES sees it (ANY: the row has `any space`): a pick it lacks (a
-/// deleted space, `any space` on the threads popup), or 0 spaces: all.
+/// The pick as a row of SPACES sees it (ANY: the row has `any space`). A pick it lacks, or 0 spaces: all.
 pub(crate) fn pick_in(spaces: &[Space], any: bool) -> Option<String> {
     pick().filter(|id| (any && id == ANY) || spaces.iter().any(|space| &space.id == id))
 }

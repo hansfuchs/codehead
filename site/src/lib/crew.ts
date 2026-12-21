@@ -1,17 +1,4 @@
-/**
- * The crew: codehead's agent avatars on the website, from the real renderer (examples/lab,
- * `just lab avatar-frames 10 4 "regi:47" "geob:20" "regi:20" "geob:27" >
- * site/public/crew.json`): per avatar, 4 s of frames per status and 1 spawn (the goo forming
- * the sprite). 1 scripted thread plays on a 24 s loop, the same clock for every element:
- *
- * - `<crew-stage src="/crew.json">`: 4 agent cards (avatar, name, harness, status), a `send`
- *   arrow between 2 cards, the last lines of the thread
- * - `<crew-strip src="/crew.json">`: the header cell: the avatars, small, and 1 status line
- * - `<crew-work src="/crew.json">`: 3 agents at work, each with the chat's working wave: 0 script,
- *   they never stop
- *
- * Reduced motion: every agent idle, 0 animation.
- */
+/** The crew: codehead's agent avatars on the website, from the real renderer's frames (public/crew.json). */
 
 type Status = 'working' | 'thinking' | 'idle' | 'blocked' | 'done';
 
@@ -38,8 +25,7 @@ interface Agent {
   color: string;
 }
 
-/** The crew, in crew.json's order. Colors: the TUI's agent pastels (src/domain/agents/mod.rs PALETTE: lavender,
- * glacier, orchid, sage); 0 yellow, yellow is a blocked agent. */
+/** In crew.json's order. Colors: the TUI's agent pastels (PALETTE); 0 yellow, yellow is a blocked agent. */
 const AGENTS: Agent[] = [
   { name: 'EVA', harness: 'Claude Code · opus', color: '#b8a6ff' },
   { name: 'HAL', harness: 'Codex · gpt-5.5', color: '#a0d0f0' },
@@ -284,8 +270,7 @@ class CrewStrip extends CrewBase {
 
     faces.className = 'strip-faces';
     faces.setAttribute('aria-hidden', 'true');
-    // 1 braille cell = 2x4 dots. Drawn as dots on 1 even grid of whole device pixels: braille
-    // glyphs come from a fallback font, whose cell and dot pitch differ per machine
+    // drawn as dots: braille glyphs come from a fallback font, whose cell and dot pitch differ per machine
     const ratio = window.devicePixelRatio || 1;
 
     this.#dot = Math.max(1, Math.round(STRIP_PITCH * ratio * 0.5));
@@ -337,8 +322,7 @@ const WORK_PITCH = 3;
 const WAVE = ['░▒▓', '▒▓▒', '▓▒░', '▒░▒'];
 const WAVE_TIME = 0.15;
 
-/** The agents at work (indexes into AGENTS), per crew: `<crew-work crew="mac-mini">` (default: core,
- * the host's 3 agents). */
+/** The agents at work (indexes into AGENTS), per `crew` attribute; `core` is the default. */
 const WORK: Record<string, number[]> = {
   core: [0, 1, 3],
   laptop: [2],
@@ -347,8 +331,7 @@ const WORK: Record<string, number[]> = {
   e2b: [1],
 };
 
-/** The background: the crew's agents, each avatar in its working frames, the chat's working wave
- * beside its name. */
+/** The background: each agent's avatar in its working frames, the chat's working wave beside its name. */
 class CrewWork extends CrewBase {
   #rows: { face: HTMLCanvasElement; wave: HTMLElement }[] = [];
   #dot = 3;

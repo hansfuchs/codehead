@@ -22,8 +22,7 @@ impl Kind {
     }
 }
 
-/// The name of each phase in the tracker: Linear's workflow states, GitHub / GitLab labels.
-/// Empty: GitHub / GitLab set 0 label for it (done still closes the issue).
+/// The tracker's name of each phase: Linear's workflow states, GitHub / GitLab labels. Empty: 0 label set.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub(crate) struct States {
     #[serde(default)]

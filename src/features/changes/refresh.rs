@@ -6,14 +6,12 @@ use super::{
 use crate::infra::bus::{Git, Topic};
 
 impl View {
-    /// The stash file changed (an agent named an entry, a stash ended): read it again; new
-    /// entries: their agent gets asked for a name (NOW: read even with 0 change seen).
+    /// Reads a changed stash file again and asks the agents of new entries for a name. NOW: read in any case.
     pub(super) fn sync_stash(&mut self, now: bool) -> bool {
         sync_stash_view(self, now)
     }
 
-    /// The view's changes of the comments onto their file (merged with writes of agents since
-    /// the view's read; the view's own write: 0 read again).
+    /// Merges the view's comment changes into their file, which agents may have written since the view's read.
     pub(super) fn save_comments(&mut self) {
         let (base, mine) = (
             std::mem::take(&mut self.comment_state.comments_base),
@@ -54,14 +52,12 @@ impl View {
         !self.changes.staged.is_empty()
     }
 
-    /// A bus topic since the last call touches this checkout: its work tree, its repo's refs, its
-    /// own HEAD / index (another worktree's: 0).
+    /// A bus topic since the last call touches this checkout (another worktree's HEAD or index does not).
     pub(super) fn git_changed(&mut self) -> bool {
         git_changed_view(self)
     }
 
-    /// Read git in the background (NOW: even if a read happened; else only the 1st read: later
-    /// ones come from bus topics).
+    /// Reads git in the background. NOW: even if a read happened; else only the 1st read, bus topics do the rest.
     pub(crate) fn refresh(&mut self, now: bool) {
         refresh_view(self, now);
     }
@@ -106,9 +102,7 @@ impl View {
     }
 }
 
-/// 0 uncommitted changes, commits on the branch: the review shows "all changes" by itself (an
-/// empty review shows nothing to read). New uncommitted changes take the review back; a closed
-/// auto view stays closed until the branch is clean again.
+/// Shows "all changes" by itself while 0 changes are uncommitted; closed, it stays closed until the next clean state.
 fn auto_all(view: &mut View) -> bool {
     if view.all || view.commit_src.is_some() || view.pr_src.is_some() {
         return false;
@@ -146,8 +140,7 @@ fn apply_read(mut read: Changes, view: &mut View) -> bool {
         view.layout.built = None;
     }
 
-    // the same diffs (the view's order is the agent's, the read's the path rules'):
-    // 0 new rows; the git state (staged, ahead, a stopped rebase) still applies
+    // the same diffs in any order give 0 new rows; the git state (staged, ahead, a stopped rebase) still applies
     let hashes = |files: &[FileDiff]| {
         let mut sorted: Vec<u64> = files.iter().map(|file| file.hash).collect();
 

@@ -43,8 +43,7 @@ fn assert_status_poses_inside(solid: Solid, mesh: &Mesh, motion: Motion, yaw: f3
 
 #[test]
 fn lines_have_no_loose_ends() {
-    // every regi, every status, 20 s at 10 fps: each line dot touches 2+ dots (a closed
-    // wireframe: 0 lone dots, 0 spurs off a corner)
+    // 20 s at 10 fps: each line dot touches 2+ dots (a closed wireframe: 0 lone dots, 0 spurs off a corner)
     assert_all_regis_closed();
 }
 
@@ -56,8 +55,7 @@ fn assert_all_regis_closed() {
     });
 }
 
-/// CHECK per regi, each on its own thread: the sweeps are the suite's longest tests (debug
-/// build: 127 s on 1 thread). A panic of 1 fails the test.
+/// CHECK per regi, each on its own thread: a debug build takes 127 s on 1. A panic of 1 fails the test.
 fn each_regi(check: impl Fn(usize, &Regi) + Sync) {
     std::thread::scope(|scope| {
         for (index, model) in all().iter().enumerate() {

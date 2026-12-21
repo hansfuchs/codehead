@@ -50,9 +50,7 @@ pub(crate) fn persp(point: P3, bob: f32) -> (f32, f32) {
 
     (point.0 * scale, -(point.1 + bob) * scale)
 }
-/// The fit of MESH in MOTION at turn YAW: every vertex over 1 whole motion (pitch, roll, bob,
-/// the blocked shake) inside the canvas, the swept area centered; a smaller scale only when that
-/// area is larger than the canvas. 0 dots cut off at the canvas edge while it floats.
+/// The fit of MESH at turn YAW: 0 dots cut off over 1 whole motion; a smaller scale only when it is too large.
 pub(crate) fn fit(mesh: &Mesh, motion: Motion, yaw: f32) -> Fit {
     let (mut x0, mut x1, mut y0, mut y1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
 
@@ -96,10 +94,7 @@ pub(crate) fn seg_dist(point: (f32, f32), start: (f32, f32), end: (f32, f32)) ->
 
     (point.0 - start.0 - dx * along).hypot(point.1 - start.1 - dy * along)
 }
-/// [`draw3d_in`] and the line coverage of each line dot (1 elsewhere). The lines: a 1-dot-wide
-/// strip along each float segment; a dot on where the strip covers 6/16 of its square (4x4
-/// samples). Every dot follows the float line on its own, 0 snap of the ends to whole dots: a
-/// move by less than 1 dot flips single dots (fluid), never the whole outline at once.
+/// [`draw3d_in`] and the coverage per line dot. Line ends never snap: a small move flips single dots (fluid).
 pub(crate) fn draw3d_cov(
     mesh: &Mesh,
     wires: &[(P3, P3)],
@@ -162,8 +157,7 @@ pub(crate) fn draw3d_cov(
     (dots, coverage)
 }
 
-// 4x4 samples per dot: sample (gx, gy) at ((gx - 1.5) / 4, (gy - 1.5) / 4); each segment marks
-// the samples of its box 0.5 or less off it
+// 4x4 samples per dot; each segment marks the samples of its box 0.5 or less off it
 type Segment = ((f32, f32), (f32, f32));
 
 fn raster_segment_hits(segs: &[Segment]) -> Vec<bool> {

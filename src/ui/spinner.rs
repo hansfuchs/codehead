@@ -1,5 +1,4 @@
-//! The spinner of a read on its way: 1 frame per `FRAME_MS`, from the clock (0 state to keep).
-//! The view that draws it asks for a redraw while the read runs.
+//! The spinner of a read on its way, from the clock (0 state); the view that draws it asks for the redraws.
 
 const FRAME_MS: u128 = 150;
 

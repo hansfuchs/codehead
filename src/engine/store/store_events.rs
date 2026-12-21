@@ -46,16 +46,13 @@ pub(crate) fn append(id: &str, event: &Event) -> Result<(), String> {
         .map_err(|error| format!("{}: {error}", path.display()))
 }
 
-/// A file's size, mtime and inode: a file with the same stamp holds the same bytes (a log
-/// grows; an atomic write is a new inode, also within 1 coarse mtime tick).
+/// A file's size, mtime and inode: the same stamp means the same bytes, as an atomic write is a new inode.
 pub(crate) type FileStamp = (u64, Option<std::time::SystemTime>, u64);
 
 /// Per file: its stamp at the last read, the value read from it.
 pub(crate) type FileMemo<T> = std::sync::Mutex<std::collections::HashMap<PathBuf, (FileStamp, T)>>;
 
-/// READ of the file at PATH (its path, its length), once per file content: a file of the same
-/// stamp as at the last call gives MEMO's value (the cards read every thread each second while
-/// agents work). None: 0 file.
+/// READ of the file at PATH, once per file content: the same stamp gives MEMO's value. None: 0 file.
 pub(crate) fn memo_of_file<T: Clone>(
     memo: &FileMemo<T>,
     path: PathBuf,
@@ -126,8 +123,7 @@ pub(crate) fn tail_bytes(id: &str, bytes: u64) -> Vec<u8> {
         .map_or_else(Vec::new, |i| buf.split_off(i + 1))
 }
 
-/// The `kind` of a log LINE without its parse (a parse of each line of a 512 KiB tail costs
-/// ms per log): the 1st `"kind":"…"` of the line, its tag (`ts`, `agent` come before it).
+/// The `kind` of a log LINE without a parse, which costs ms per log: the 1st `"kind":"…"` of the line is its tag.
 pub(crate) fn kind_of_line(line: &[u8]) -> Option<&str> {
     const TAG: &[u8] = b"\"kind\":\"";
 
@@ -152,8 +148,7 @@ impl Tail {
             partial: Vec::new(),
         }
     }
-    /// A tail from the last BYTES of the log (its 1st whole line on): the start of the 1st line it
-    /// reads, the events before it are `head`'s.
+    /// A tail from the last BYTES of the log, and the start of the 1st whole line it reads.
     pub(crate) fn from_end(id: &str, bytes: u64) -> (Tail, u64) {
         let path = events_path(id);
         let len = std::fs::metadata(&path).map_or(0, |metadata| metadata.len());

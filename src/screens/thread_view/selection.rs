@@ -1,8 +1,7 @@
 use super::{DOUBLE_ESC, Duration, Pane, View, chat, content_cols, json};
 
 impl View {
-    /// Plain text of the selection: the message's text only (0 borders, 0 time, 0 copy button);
-    /// rows a wrap split joined again (`Row::wrap`), so the copy has the source's lines.
+    /// Plain text of the selection: 0 borders, time, copy button; wrapped rows joined again (`Row::wrap`).
     pub(super) fn selected(&self) -> Option<String> {
         let ((r0, c0), (r1, c1)) = self.selection.sel?;
 

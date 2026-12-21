@@ -59,8 +59,7 @@ fn poll_merge(merge: &mut Merge, visible: bool) -> bool {
     read_visible_request(merge, dirty)
 }
 
-/// A PR of the thread with 0 data (0 read, 0 disk cache): the host's list has 0 row for it. 1 read
-/// per PR, the next poll takes the next PR.
+/// Reads 1 PR with 0 data (0 read, 0 disk cache), else the list has 0 row for it; the next poll takes the next.
 fn read_missing(merge: &mut Merge) {
     let missing = merge.prs.iter().find(|pr| {
         merge

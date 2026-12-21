@@ -81,8 +81,7 @@ fn navigate_overview(tab: &mut Tab, key: KeyEvent, ctrl: bool, stops: &[Stop]) -
     let mv = |tab: &mut Tab, i: usize| tab.focus = stops.get(i).copied();
 
     match key.code {
-        // a stop taller than the view (a long comment, the description): ↑↓ scroll through
-        // it, then walk on; the last stop: ↓ scrolls on to the page's end
+        // a stop taller than the view: ↑↓ scroll through it, then walk on; on the last stop ↓ scrolls to the end
         KeyCode::Down | KeyCode::Char('j') if cur.is_some() && (below || pos == last) => scroll_by(tab, 1),
         KeyCode::Down | KeyCode::Char('j') => move_down(tab, stops, pos, last),
         KeyCode::Up | KeyCode::Char('k') if free && above => scroll_by(tab, -1),

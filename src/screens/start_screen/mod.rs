@@ -1,4 +1,4 @@
-//! Screens: code (the editor, the start) | new (compose) | merge | settings (agents, sequences) | agent form (new / edit); notes = sub-screen of task. Modals: quick (alt+m), y/n confirm, info.
+//! The start screen: its tabs (code, new, merge, settings), the agent form, the notes list and its modals.
 
 pub(crate) mod start;
 
@@ -43,8 +43,7 @@ const THIN: u16 = 110;
 /// The main tabs in order (F1-F4, alt+1-4). Agents, sequences: sub-tabs of the settings.
 const MAIN_TABS: [Tab; 4] = [Tab::Code, Tab::New, Tab::Merge, Tab::Settings];
 
-/// Choices of REPO (CWD: the dir codehead runs in): current branch, new branch, new branch +
-/// worktree, default branch (main, else master), the other branches (newest commit first).
+/// Choices of REPO (CWD: the dir codehead runs in): current and new branch first, others by newest commit.
 fn where_choices(repo: &Path, cwd: &Path) -> Choices {
     // 2 git runs at once (~15 ms each): off the UI thread (`quick_choices` until then)
     let (branches, checkouts) = std::thread::scope(|scope| {
@@ -56,8 +55,7 @@ fn where_choices(repo: &Path, cwd: &Path) -> Choices {
     choices_of(repo, cwd, branches, checkouts)
 }
 
-/// The where choices by the file system only (0 git runs): current branch, new branch, new
-/// branch + worktree. The branches come with `where_choices`.
+/// The where choices by the file system only (0 git runs); the branches come with `where_choices`.
 fn quick_choices(repo: &Path, cwd: &Path) -> Choices {
     choices_of(repo, cwd, Vec::new(), HashMap::new())
 }

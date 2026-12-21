@@ -1,7 +1,4 @@
-//! The keys of every sidebar list, in 1 place: each sidebar walks as the changes sidebar does.
-//! ↑ / k: 1 row up, ↓ / j: 1 row down (0 wrap: past an end, the sidebar's owner decides),
-//! home / g / pgup: the 1st row, end / G / pgdn: the last row, [ / ]: the previous / next
-//! section, ← fold, → open.
+//! The keys of every sidebar list, in 1 place. 0 wrap: past an end, the sidebar's owner decides.
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 

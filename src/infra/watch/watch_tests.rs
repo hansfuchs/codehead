@@ -71,8 +71,7 @@ fn classify_maps_paths_to_topics() {
     assert_eq!(watch.classify(Path::new("/elsewhere/x")), Class::Drop);
 }
 
-/// 1 check per new dir: an install storm in `node_modules` costs 1 check, then 0; a tracked
-/// file edit publishes 1 `Work`.
+/// An install storm in `node_modules` costs 1 check, then 0; an edit of a tracked file publishes 1 `Work`.
 #[test]
 fn ignored_dirs_are_checked_once() {
     let mut watch = watch_state();
@@ -113,8 +112,7 @@ fn ignored_dirs_are_checked_once() {
     );
 }
 
-/// Git dirs of a main checkout and a linked worktree (common dir from `commondir`); the real
-/// `git check-ignore` on a dir.
+/// Git dirs of a main checkout and a linked worktree, with the real `git check-ignore`.
 #[test]
 fn git_dirs_and_check_ignore() {
     let base = std::env::temp_dir().join(format!("ch-watch-{}", std::process::id()));
@@ -164,8 +162,7 @@ fn git_dirs_and_check_ignore() {
     std::fs::remove_dir_all(&base).unwrap();
 }
 
-/// A nested repo or worktree (a subagent's, inside the checkout) and temp files of atomic writes:
-/// 0 `Work`; a repo that comes later (its `.git` event) replaces the dir's verdict.
+/// Nested repos and temp files of atomic writes: 0 `Work`; a later `.git` event replaces the dir's verdict.
 #[test]
 fn nested_repositories_and_temp_files_publish_nothing() {
     let base = std::env::temp_dir().join(format!("ch-watch-nested-{}", std::process::id()));

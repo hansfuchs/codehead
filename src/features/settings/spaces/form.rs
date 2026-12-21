@@ -1,5 +1,4 @@
-//! The new space form: the rows of a space page, then save / cancel; right of it a preview of
-//! what the space does. Cancel drops the accounts its sign-ins made and writes 0 file.
+//! The new space form: the rows of a space page and a preview; cancel drops its sign-ins' accounts, writes 0 file.
 
 use std::path::{Path, PathBuf};
 
@@ -46,8 +45,7 @@ impl SpaceForm {
         Self::new_with_folder(dir, None)
     }
 
-    /// A new space in DIR with FOLDER checked: a repo of 0 space asks for 1, the caller gets
-    /// the form's `Exit`.
+    /// A new space in DIR with FOLDER checked: a repo of 0 space asks for 1, the caller gets the form's `Exit`.
     pub(crate) fn new_with_folder(dir: &Path, folder: Option<&Path>) -> Self {
         let others = load(dir).unwrap_or_default();
         let mut editor = Editor::new(Space::default(), &FORM_ROWS, Vec::new());

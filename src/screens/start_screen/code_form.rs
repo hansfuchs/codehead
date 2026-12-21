@@ -1,6 +1,4 @@
-//! The new-thread form beside the code tab's editor (alt+1 there): the prompt with the place in
-//! the code, the agents, the branch. It is the task of the `new` tab in fewer rows: 1 draft, 1
-//! `start`. The thread it starts works in the background, the editor stays.
+//! The new-thread form beside the code tab's editor: the `new` tab's task in fewer rows, the editor stays.
 
 use super::{App, Field, KeyCode, KeyEvent, KeyModifiers, MAIN_TABS, MouseEvent, MouseEventKind, Position, Rect, Tab};
 use crate::domain::threads;
@@ -59,8 +57,7 @@ impl App {
         self.form_shown() && !self.tabs_focus && self.overlays.modal.is_none() && !self.threads_popup_open()
     }
 
-    /// The form opens with the keys in its prompt; the editor is asked for the place in front of
-    /// the owner at the next draw (`ask_code_place`).
+    /// Opens with the keys in its prompt; the next draw asks the editor for the owner's place (`ask_code_place`).
     pub(super) fn open_code_form(&mut self) {
         self.show_code_form();
 
@@ -128,8 +125,7 @@ impl App {
         self.repository.where_i = 0;
     }
 
-    /// The place in front of the owner, asked once the editor got its size beside the form: a
-    /// screen kept for the question at the old size would show cut off.
+    /// Asks for the owner's place once the editor got its size beside the form: at the old size it would show cut off.
     pub(super) fn ask_code_place(&mut self) {
         if !matches!(self.code_form.asked, Asked::Next) {
             return;
@@ -254,8 +250,7 @@ impl App {
         self.compose.sidebar.rect = Rect::default();
     }
 
-    /// A mouse event while the form shows. A press in the editor closes the form and is the
-    /// editor's; the wheel there scrolls it. True: the form took EVENT.
+    /// A mouse event while the form shows; a press in the editor closes the form. True: the form took EVENT.
     pub(super) fn code_form_mouse(&mut self, event: MouseEvent, at: Position, down: bool) -> bool {
         if !self.form_shown() {
             return false;

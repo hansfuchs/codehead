@@ -5,8 +5,7 @@ impl View {
         self.classifier.lv.get(i).copied().unwrap_or(Level::Medium)
     }
 
-    /// The comments of this view's checkout: (index, path in it); the open comments of other
-    /// checkouts: (root, count), in order of the 1st comment.
+    /// This checkout's comments as (index, path in it); other checkouts' open ones as (root, count).
     pub(in crate::features::changes) fn comments_here(&self) -> (LocalComments, CheckoutCounts) {
         comments_here_view(self)
     }
@@ -172,8 +171,7 @@ fn panel_comment_rows(panel: &Panel, rows: &mut Vec<PRow>, view: &View) {
             rows.push(PRow::Empty(3, "c on lines: a comment"));
         }
 
-        // OPEN (per severity, as the changes' levels: its files, their comments), RESOLVED
-        // (its files, their comments)
+        // OPEN (per severity, as the changes' levels), then RESOLVED: the files, their comments
         panel_comment_states(panel, rows, view, &here);
 
         rows.extend(away.into_iter().map(|(root, count)| PRow::Elsewhere(root, count)));
@@ -293,8 +291,7 @@ fn panel_rows_view(view: &View) -> Vec<PRow> {
 
     panel_file_rows(panel, &order, &mut rows, pr, view);
 
-    // the comments of this checkout (their path in it); the open ones of other checkouts:
-    // 1 row per checkout
+    // this checkout's comments by their path in it; other checkouts' open ones: 1 row per checkout
     panel_comment_rows(panel, &mut rows, view);
 
     if pr {

@@ -1,9 +1,4 @@
-"""Run codehead in a pseudo terminal, drive it with scripted keys, record the output.
-
-The recording is an asciicast v2 file (`.cast`): a header line, then `[t, "o", data]` per output
-chunk and `[t, "m", json]` markers (pointer moves and clicks, for the pointer overlay).
-A live pyte screen follows the output, so a script can wait for text on screen.
-"""
+"""Run codehead in a pseudo terminal with scripted keys, record it as asciicast v2 with `m` pointer markers."""
 
 from __future__ import annotations
 

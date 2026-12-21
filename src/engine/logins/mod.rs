@@ -1,12 +1,4 @@
-//! Harness logins the sandbox hides. The macOS sandbox hides `~/Library/Keychains` (1 file holds
-//! every item, the gh token too: Seatbelt allows a file whole or not at all), the Linux one the
-//! D-Bus bus (Secret Service). A harness with its login there says "not logged in" inside. So
-//! the host, outside the sandbox, gets the login to it in 1 of 4 ways (`Source`), at each
-//! sandboxed spawn. A harness with a login file in its state dir (`codex`, `opencode`, `pi`,
-//! `devin`, …) needs none.
-//!
-//! Interactive steps (a browser sign-in) run at codehead's start, before the 1st screen
-//! (`start`), or with `codehead login-token <harness>`.
+//! Harness logins the sandbox hides (keychain, Secret Service): the host hands them in at each sandboxed spawn.
 
 pub(crate) mod mint;
 mod start;
@@ -18,23 +10,19 @@ pub(crate) use start::{ensure_at_start, read_token};
 
 /// How the login of a harness reaches its sandbox.
 pub(crate) enum Source {
-    /// COMMAND mints a long-lived token (a browser sign-in) and prints it: MARKS.0 its prefix,
-    /// MARKS.1 the text after it. codehead keeps it (keychain `codehead/login/<harness>`), the
-    /// variable carries it.
+    /// COMMAND mints a long-lived token and prints it. MARKS.0: the token's prefix, MARKS.1: the text after it.
     Mint {
         command: &'static [&'static str],
         marks: (&'static str, &'static str),
     },
     /// The token another harness minted (a harness that runs Claude Code's login).
     Borrow(&'static str),
-    /// The harness's own keyring item (SERVICE, ACCOUNT): a JSON map of its secrets, each one
-    /// passed as its variable (upper case).
+    /// The harness's own keyring item: a JSON map of its secrets, each passed as its variable (upper case).
     Keyring {
         service: &'static str,
         account: &'static str,
     },
-    /// With the variable set to VALUE the harness keeps its login in FILE (under $HOME, in its
-    /// state dir: writable in the sandbox, refreshes stay). COMMAND signs in once outside.
+    /// With the variable set to VALUE the harness keeps its login in FILE, writable in the sandbox: refreshes stay.
     FileStore {
         value: &'static str,
         command: &'static [&'static str],
@@ -122,8 +110,7 @@ fn values(login: &Login) -> Vec<(String, String)> {
     }
 }
 
-/// HARNESS's login on COMMAND, in its sandbox on an OS that hides it. 0 change for a variable
-/// codehead's own env sets.
+/// HARNESS's login on COMMAND where the OS hides it. A variable codehead's own env sets stays as it is.
 pub(crate) fn apply(command: &mut Command, harness: &str) {
     let Some(login) = get(harness).filter(|login| login.hidden_on.contains(&std::env::consts::OS)) else {
         return;
@@ -178,8 +165,7 @@ pub(super) fn hint(login: &Login, os: &str, found: bool) -> Option<String> {
     ))
 }
 
-/// `codehead login-token <harness> [--remove]`: the interactive step of its source; piped stdin:
-/// a token from it (never an argument: shell history, `ps`). `--remove`: the stored token gone.
+/// `codehead login-token`: a token comes from piped stdin, never an argument (shell history, `ps`).
 pub(crate) fn main(args: &[String]) -> ! {
     let fail = crate::infra::terminal::fail;
     let harness = args.first().map_or("", String::as_str);

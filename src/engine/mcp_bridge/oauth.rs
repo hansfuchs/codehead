@@ -1,7 +1,4 @@
-//! The OAuth grant codehead holds per server: keychain `codehead-mcp` / `<server>/oauth`, a JSON
-//! `Grant`. Only processes outside the sandbox read it (the host, the settings tab): the sandbox
-//! hides the keychain. A refresh runs under a file lock: the hosts of several threads share 1
-//! grant, and a server may hand out a new refresh token per refresh (rotation).
+//! The OAuth grant codehead holds per server, in the keychain; a file lock guards its refresh across hosts.
 
 use std::collections::BTreeMap;
 use std::sync::{Mutex, OnceLock};
@@ -38,8 +35,7 @@ impl Grant {
         !self.access_token.is_empty() && (self.expires_at == 0 || self.expires_at > now + MARGIN_MS)
     }
 
-    /// The token endpoint's answer ANSWER on top of this grant (a refresh keeps the old refresh
-    /// token when the answer has 0 new one).
+    /// A refresh keeps the old refresh token when ANSWER has 0 new one.
     pub(crate) fn with_tokens(mut self, answer: &serde_json::Value, now: u64) -> Result<Grant, String> {
         let access = answer["access_token"]
             .as_str()
@@ -111,8 +107,7 @@ pub(crate) fn signed_in(server: &Server) -> bool {
     load(&server.name).is_some()
 }
 
-/// A valid access token of SERVER: the cached one, else the stored one, else a refresh. STALE: a
-/// token the server refused (401); a refresh replaces it even before its end.
+/// STALE: a token the server refused (401); a refresh replaces it even before its end.
 pub(crate) fn access_token(server: &Server, stale: Option<&str>) -> Result<String, String> {
     let now = crate::engine::now_ms();
     let usable = |grant: &Grant| grant.fresh(now) && Some(grant.access_token.as_str()) != stale;

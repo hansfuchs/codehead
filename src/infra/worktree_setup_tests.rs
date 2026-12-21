@@ -154,8 +154,7 @@ fn the_recipe_names_the_copied_files_and_the_setup_script() {
     let _ = std::fs::remove_dir_all(&repo);
 }
 
-/// A teardown the agent wrote into the worktree never runs: only the one committed in the main
-/// checkout.
+/// A teardown the agent wrote into the worktree never runs, only the committed one.
 #[test]
 fn a_teardown_comes_from_the_committed_main_checkout() {
     let repo_dir = repo("committed");
@@ -175,8 +174,7 @@ fn a_teardown_comes_from_the_committed_main_checkout() {
     let _ = std::fs::remove_dir_all(&repo_dir);
 }
 
-/// A sandboxed setup copied `.env` again from the main checkout, where the sandbox hides it: the
-/// empty copy goes, the main checkout's comes back.
+/// A sandboxed setup copied a hidden `.env` as an empty file: the main checkout's comes back.
 #[test]
 fn an_include_the_setup_emptied_comes_back() {
     let repo = crate::infra::fixture::temp_dir("restore-repo");
@@ -201,8 +199,7 @@ fn an_include_the_setup_emptied_comes_back() {
     let _ = std::fs::remove_dir_all(&worktree);
 }
 
-/// `.worktreeinclude` names `link/id_ed25519`, `link` a symlink in the repo to a hidden dir:
-/// 0 files copied, the hidden file never reaches the worktree.
+/// An include path through a symlink to a hidden dir copies 0 files.
 #[test]
 fn an_include_below_a_linked_dir_copies_0_files() {
     let repo_dir = repo("linked-include");

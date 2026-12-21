@@ -14,8 +14,7 @@ pub(super) struct Cursor {
 }
 
 impl View {
-    /// The rows the cursor stops at, from the top: the heads of the sections, inside an open one
-    /// its parts and its links.
+    /// The rows the cursor stops at, from the top: the section heads, inside an open one its parts and its links.
     fn section_stops(&self) -> Vec<(Cursor, usize)> {
         let drawn = &self.stream.drawn;
         let mut stops = Vec::new();
@@ -289,8 +288,7 @@ fn section_at(drawn: &chat::Drawn, row: usize) -> Option<Hit> {
     drawn.bodies.get(&row).or(on).copied()
 }
 
-/// The stop on row ROW, the one above it is LAST: a head, a part, a link. The rows of one link
-/// under each other are one stop.
+/// The stop on row ROW, the one above it is LAST. The rows of one link under each other are one stop.
 fn stop_at(drawn: &chat::Drawn, row: usize, last: Option<&(Cursor, usize)>) -> Option<(Cursor, usize)> {
     let section = section_at(drawn, row)?;
     let before = last.filter(|(cursor, _)| cursor.section == section);

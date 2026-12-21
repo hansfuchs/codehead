@@ -1,6 +1,4 @@
-//! `move` {repo, branch}: the owner moved the thread to another repo (the edit form). The idle
-//! sessions end, thread.json points at a new worktree of REPO on BRANCH, made like a new
-//! thread's (`start_worktree`); the next message resumes each agent's session there.
+//! `move` {repo, branch}: the owner moves the thread to a new worktree; the next message resumes the sessions there.
 
 use super::{Host, Kind, Value, json, store};
 

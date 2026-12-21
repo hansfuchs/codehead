@@ -22,9 +22,7 @@ impl App {
         self.thread_list.worktrees.as_ref().map_or(0, Vec::len)
     }
 
-    /// Rows of the threads popup's own views (worktrees without thread, Claude Code sessions) after the
-    /// repo tab and the filter: indices into worktrees ++ sessions, best match first. The
-    /// card views: 0 (the thread list has them).
+    /// Rows of the worktrees / claude views: indices into worktrees ++ sessions, best match first. Card views: 0.
     pub(super) fn tvisible(&self) -> Vec<usize> {
         use crate::features::thread_list::View;
         let worktrees = self.thread_list.worktrees.as_deref().unwrap_or(&[]);
@@ -55,8 +53,7 @@ impl App {
         self.tvisible().len()
     }
 
-    /// The row of a card: the full read of its thread (preview: changes, agents, task), else
-    /// the card's data.
+    /// The full read of the card's thread (preview: changes, agents, task), else the card's data.
     pub(super) fn wt_of_card(&self, card: &crate::ui::thread_card::Card) -> Worktree {
         self.thread_list
             .worktrees
@@ -99,8 +96,7 @@ impl App {
         }
     }
 
-    /// ctrl+c, everywhere: a selection in the focused input → copied. Else quit on a 2nd ctrl+c
-    /// within 1 s. It never clears a field: typed text is no thing to lose on a copy key.
+    /// ctrl+c copies a selection, else quits on a 2nd press within 1 s. It never clears a field: typed text stays.
     pub(super) fn ctrl_c(&mut self) {
         let sel = match (self.compose.screen, self.compose.field) {
             (Screen::Compose, Field::Title) => self.compose.title.selected_text(),
@@ -131,8 +127,7 @@ impl App {
         self.overlays.toast = Some((msg.into(), Instant::now(), err));
     }
 
-    /// Enter on the notes list: only the space-selected notes are the context (0 allowed).
-    /// Copy mode (-c) with 0 selected: copies the row under the cursor.
+    /// Enter on the notes list: only the selected notes are the context. Copy mode (-c) with 0 selected: the cursor's.
     pub(super) fn confirm_notes(&mut self) {
         if self.cfg.copy_mode {
             confirm_notes_row(self);

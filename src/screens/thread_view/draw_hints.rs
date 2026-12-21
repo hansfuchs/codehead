@@ -2,8 +2,7 @@ use super::header_labels::PromptHint;
 use super::{Duration, Frame, Instant, Line, Modifier, Paragraph, Rect, Span, Style, View, theme, tilde};
 
 impl View {
-    /// The row under the prompt: the state of the thread's work (shell mode: its dir). 0 keys:
-    /// the footer and the quick modal hold them.
+    /// The row under the prompt: the state of the thread's work. 0 keys here: footer and quick modal hold them.
     pub(super) fn draw_hints(&mut self, frame: &mut Frame, hint: Rect) -> Rect {
         let shell = self.shell_mode();
         let mut state = Vec::new();

@@ -1,10 +1,4 @@
-//! The host runs the git and gh calls of its sandboxed agents that need the owner's keys
-//! (`infra::shim_forward`): outside the sandbox, after checks. The cwd: a checkout of the
-//! thread. git: push / fetch / pull / ls-remote only to a configured remote, 0 options that
-//! run a program, 0 hooks (the agent writes the worktree's hook files); config / remote: reads
-//! and safe keys at once, the rest after the owner's yes (`engine::repo_config`); the writes of
-//! `shim_writes` after `engine::repo_writes`. gh: the commands of `shim_forward::GH`, `gh api`
-//! only to read.
+//! The host runs the git and gh calls of sandboxed agents that need the owner's keys, after checks.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -24,8 +18,7 @@ use crate::infra::shim_writes::WRITES;
 
 use super::repo_config::Gate;
 
-/// The reply to REQUEST (`op: remote`) of a sandboxed agent of thread THREAD. ASK: the owner's
-/// answer to a call that waits for it (the call, why); it blocks until then.
+/// ASK: the owner's answer to a call that waits for it (the call, why); it blocks until then.
 pub(crate) fn run(thread: &str, request: &Value, ask: &dyn Fn(&Call, &str) -> bool) -> Value {
     let result = checked(thread, request).and_then(|call| {
         if let Gate::Ask(why) = &call.gate
@@ -75,8 +68,7 @@ fn checked(thread: &str, request: &Value) -> Result<Call, String> {
     check(request, &checkouts, &remotes, space.as_ref())
 }
 
-/// REQUEST as a call: Err(why) when it leaves CHECKOUTS or does more than reach a remote.
-/// REMOTES: the configured remotes of a dir. SPACE: the thread's (`space_remotes`).
+/// Err(why): REQUEST leaves CHECKOUTS or does more than reach a remote. REMOTES: the configured remotes of a dir.
 pub(crate) fn check(
     request: &Value,
     checkouts: &[PathBuf],
@@ -101,8 +93,7 @@ pub(crate) fn check(
         return lefthook_call(request, &args, here, &root, checkouts, remotes, space);
     }
 
-    // the call runs at the checkout's root, never in the agent's cwd: a nested repo there (its
-    // own `.git`, its config naming programs) would be the repo git uses
+    // at the checkout's root, never the agent's cwd: git would use a nested repo there, its config naming programs
     let Some(cwd) = checkouts
         .iter()
         .filter_map(|dir| dir.canonicalize().ok())
@@ -152,8 +143,7 @@ fn gate(
     Ok((gate, args))
 }
 
-/// REQUEST (ARGS) in CWD, a lefthook remotes dir (ROOT) of the thread's CHECKOUTS
-/// (`lefthook_remotes`): Err unless git clones, fetches or checks out a repo of their owners.
+/// CWD is a lefthook remotes dir (ROOT). Err unless git clones, fetches or checks out a repo of the owners.
 fn lefthook_call(
     request: &Value,
     args: &[String],
@@ -186,9 +176,7 @@ fn lefthook_call(
     })
 }
 
-/// ARGS of git: a remote subcommand first, its options in full from an allowlist
-/// (`remote_rules`), a remote of REMOTES: the one named, else the one git takes (DEFAULT of the
-/// subcommand: `branch.<b>.pushRemote`, `branch.<b>.remote`, `origin`).
+/// ARGS must start with a remote subcommand and use allowed options in full. DEFAULT: the remote git takes if unnamed.
 pub(crate) fn check_git(args: &[String], remotes: &[String], default: &dyn Fn(&str) -> String) -> Result<(), String> {
     let Some((sub, rest)) = args.split_first() else {
         return Err("git: 0 subcommand".into());
@@ -210,8 +198,7 @@ pub(crate) fn check_git(args: &[String], remotes: &[String], default: &dyn Fn(&s
     ))
 }
 
-/// ARGS of gh: a command and action of `remote_rules`, 0 flag that reads a host file, sends
-/// elsewhere or (gh api) writes.
+/// Allows 0 flag that reads a host file, sends elsewhere or (gh api) writes.
 pub(crate) fn check_gh(args: &[String], repo: Option<&str>, space: Option<&Space>) -> Result<(), String> {
     super::remote_rules::check_gh(args, repo, space)
 }
@@ -253,8 +240,7 @@ impl Call {
         format!("{} {}", self.tool, self.args.join(" "))
     }
 
-    /// The call's reply. A repo write (`repo_writes`): a config change beyond its own keys undone,
-    /// exit code 1.
+    /// A repo write that changed the config beyond its own keys: that change is undone, exit code 1.
     fn run(&self) -> Result<Value, String> {
         let writes = self.tool == "git" && self.args.first().is_some_and(|sub| WRITES.contains(&sub.as_str()));
         let snapshot = writes.then(|| super::repo_writes::Snapshot::take(&self.cwd));
@@ -322,8 +308,7 @@ impl Call {
         }))
     }
 
-    /// The space's gh login and ssh key on COMMAND. Built here, never kept in the call: its
-    /// Debug and the ask never show the token.
+    /// The space's gh login and ssh key. Never kept in the call: its Debug and the ask never show the token.
     fn space_env(&self, command: &mut Command) -> Result<(), String> {
         let Some(space) = &self.space else {
             return Ok(());

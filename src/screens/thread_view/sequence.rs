@@ -84,9 +84,7 @@ impl View {
         self.ask.sync_with(self.thread.asks.first(), focus);
     }
 
-    /// The sequences' waits (gate, loop max), 1 per agent, and the space's subscription ask, as the
-    /// last open asks: the agents' asks
-    /// first, the question picker answers them. True: the asks changed.
+    /// The sequences' waits and the space's subscription ask as the last open asks, after the agents'. True: changed.
     pub(super) fn place_sequence_ask(&mut self) -> bool {
         let want: Vec<chat::Ask> = self
             .sequence_bars
@@ -205,8 +203,7 @@ pub(super) fn answer_sequence_wait(view: &mut View, answer: &serde_json::Value) 
         return true;
     };
 
-    // a gate's outcome back to a step: 0 send without the owner's words what to change. The
-    // prompt takes them, its next send answers the gate
+    // a gate's outcome back to a step needs the owner's words what to change: the prompt's next send answers the gate
     if empty && option != "approve" && view.sequence_bars[bar_index].waits_gate() {
         view.arm_choice(bar_index, &id, &option);
         view.stream.dirty = true;

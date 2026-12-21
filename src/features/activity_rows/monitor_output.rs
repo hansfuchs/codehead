@@ -32,8 +32,7 @@ pub(super) struct OutputPane {
 }
 
 impl OutputPane {
-    /// PATH: the file to show (None: the box is closed, or the watch has none). True: the
-    /// text changed.
+    /// PATH: the file to show (None: the box is closed, or the watch has none). True: the text changed.
     pub(super) fn tick(&mut self, path: Option<&str>) -> bool {
         if self.path.as_deref() != path {
             self.reads.invalidate();
@@ -184,8 +183,7 @@ fn kilobytes(size: u64) -> String {
     }
 }
 
-/// TEXT as a terminal would leave it on screen: of a line redrawn in place (`\r`, a progress
-/// bar) the last state, tabs as spaces, 0 other control character (ESC stays: colors).
+/// TEXT as a terminal would show it: the last state of a line redrawn with `\r`, 0 control characters but ESC.
 fn printable(text: &str) -> String {
     text.lines()
         .map(|line| {

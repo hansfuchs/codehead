@@ -1,7 +1,4 @@
-//! Tracker issues ↔ thread chains. An issue attaches to a chain (the threads of 1 root, see
-//! `lineage`), never to 1 thread: a handoff keeps the issue. `issues/links.json` in the data dir
-//! holds per issue its chain, the phase the tracker heard last, the PRs it got, the comments the
-//! owner saw.
+//! Tracker issues ↔ thread chains: an issue attaches to a chain, never to 1 thread, so a handoff keeps it.
 
 use std::path::{Path, PathBuf};
 

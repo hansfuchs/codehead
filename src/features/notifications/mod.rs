@@ -1,10 +1,4 @@
-//! Notifications: what needs the owner on a thread they do not look at.
-//!
-//! A background poll reads the tail of each open thread's log (only logs that changed) and the
-//! remembered PRs of each thread (every 3 min), and keeps the notes that hold now: a resolved
-//! state (an answered ask, a blocked agent at work again) drops its note. A note shows while its
-//! time is after the thread's seen mark; the thread view moves the mark when the owner has the
-//! event on screen for 1 s. The header shows the counts, ctrl+n the list.
+//! Notifications: what needs the owner on a thread they do not look at, polled from the logs and the PRs.
 
 use std::time::{Duration, Instant};
 
@@ -186,8 +180,7 @@ impl Panel {
         format!("↑↓: move · {filter}{keys} · esc: close")
     }
 
-    /// The panel at the top right of AREA, below its 1st row: the filter row (2 kinds or more),
-    /// the notes of the filter.
+    /// The panel at the top right of AREA, below its 1st row: the filter row (2 kinds or more), then the notes.
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect) {
         let shown = self.shown();
         let filter_rows = u16::from(self.kinds().len() > 1);
@@ -347,8 +340,7 @@ fn draw_note(frame: &mut Frame, row: Rect, note: &Note, cur: bool, tw: usize) {
     frame.render_widget(Paragraph::new(vec![l1, l2]), row);
 }
 
-/// ` all 5 · question 2 · done 3`: the filters, the one in use in the accent. Wider than WIDTH:
-/// ` ← question 2 →` only. Each part with the filter a click on it picks (a ` · `: the one in use).
+/// The filters as spans, each with the kind a click picks; wider than WIDTH: only ` ← question 2 →`.
 fn filter_parts(panel: &Panel, width: usize) -> Vec<(Span<'static>, Option<Kind>)> {
     let count = |kind: Kind| panel.notes.iter().filter(|note| note.kind == kind).count();
     let style = |on: bool| if on { theme::accent_bold() } else { theme::muted() };
@@ -378,8 +370,7 @@ fn filter_parts(panel: &Panel, width: usize) -> Vec<(Span<'static>, Option<Kind>
     ]
 }
 
-/// X on the cursor's note of SHOWN (indexes, 1 at least): seen. The last note of the filter's
-/// kind: all kinds show again.
+/// Marks the note under the cursor (index in SHOWN, never empty) seen; after a kind's last note all kinds show.
 fn mark_selected_seen(panel: &mut Panel, shown: &[usize]) -> Pick {
     let at = panel.cursor.min(shown.len() - 1);
     let note = panel.notes.remove(shown[at]);

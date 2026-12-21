@@ -1,23 +1,4 @@
-//! codehead lab: ASCII experiments for the mascot, agent avatars and loaders. Its own crate
-//! (lab/Cargo.toml): 0 CI, 0 git hook, 0 tidy.
-//!
-//! ```sh
-//! just lab                                            # the TUI
-//! just lab page avatars/bio/solid 1.2 160 48          # 1 page as plain text (page t w h [pick] [status 1-5])
-//! just lab print shape 72 34                          # 1 moai frame as ANSI text (mode w h [yaw])
-//! ```
-//!
-//! Tabs: avatars (regi › catalog, float · geo, bio, space › solid, outline) · experiments (loaders,
-//! monolith, big, tokens, colors) · app (screens, thread, settings, menus, dropdowns, modals).
-//! app: codehead's own screens on a mock world (stage.rs), compiled from codehead's files: 0 copies.
-//! Needs a built codehead for the hosts (`cargo build --release`, else `codehead` on PATH).
-//! ↓ / enter / click: into the screen, its keys are codehead's; esc esc: back to the tab bars.
-//! `just lab app/menus/quick`: the TUI at a page · `just lab scene app/menus/quick 150 40 3`: 1
-//! scene as text (w h seconds; `start:f2 e`, `done:f2`, `crew:ctrl+p`: an own key script).
-//! Checks: fit (zoom shares), fit check, jumps (animation seams), blocked (the warn yellow);
-//! family-sheet, regi-sheet (frames as text); export-live (the families for codehead).
-//! Keys: ↑↓ row (tab bars, filters, page) · ←→ change the row · tab next page · s status · p spawn ·
-//! e eyes · f float speed · space pause · esc tabs · q quit
+//! codehead lab: ASCII experiments for the mascot, agent avatars and loaders, and codehead's screens on a mock world.
 
 #![allow(dead_code, unused_imports, clippy::all)]
 // codehead's own tests compile here too (cfg(test)): their json! depth
@@ -40,8 +21,7 @@ mod app_tests;
 #[path = "avatar/mod.rs"]
 mod avatar;
 
-// codehead itself, compiled from its own files: the screens tab shows the app's screens and
-// components as they are, 0 copies. `crate::…` paths of codehead resolve here.
+// codehead itself, compiled from its own files (0 copies): its `crate::…` paths resolve here
 #[path = "../../src/domain/mod.rs"]
 mod domain;
 #[path = "../../src/engine/mod.rs"]
@@ -133,8 +113,7 @@ fn main() -> std::io::Result<()> {
     }
     let mut app = app::App::new();
 
-    // `lab app/screens/threads`: the TUI at that page (`lab app`: its 1st page); any other word:
-    // codehead's own command (the hosts and scripted agents of the mock world start this binary)
+    // any word but `app`: codehead's own command, as the hosts and scripted agents of the mock world start this binary
     if let Some(page) = args.first() {
         let first = nav::Nav::pages().into_iter().find(|path| path == page || path.starts_with(&format!("{page}/")));
         let Some(path) = first else { return Err(codehead(&args)) };
@@ -150,8 +129,7 @@ fn main() -> std::io::Result<()> {
     Ok(())
 }
 
-/// The real codehead with ARGS in place of this process: the build of this repo, else the one
-/// on $PATH.
+/// The real codehead with ARGS in place of this process: the build of this repo, else the one on $PATH.
 fn codehead(args: &[String]) -> std::io::Error {
     use std::os::unix::process::CommandExt;
 
@@ -201,8 +179,7 @@ fn frames(app: &mut app::App, term: &mut Screen, stage: &mut Option<LiveStage>) 
         }
         last = now;
 
-        // a new page: the cells of the page before are not the terminal's any more (a scene
-        // draws with its own terminal)
+        // a new page: a scene draws with its own terminal, so the cells of the page before are not this terminal's
         if leaf != app.nav.leaf() {
             leaf = app.nav.leaf();
             term.clear()?;
@@ -270,8 +247,7 @@ fn scene_frame(app: &mut app::App, stage: &mut Option<LiveStage>, leaf: &str, ar
     }
 }
 
-/// 1 scene as plain text, 0 lab rows: scene <path> [w h] [seconds] (a thread scene needs a
-/// terminal: `script -qc "lab scene …" /dev/null`).
+/// 1 scene as plain text: scene <path> [w h] [seconds]. A thread scene needs a terminal (`script -qc`).
 fn print_scene(args: &[String]) {
     let num = |i: usize, d: f32| args.get(i).and_then(|s| s.parse().ok()).unwrap_or(d);
     let path = args.first().map(String::as_str).unwrap_or("app/screens/new");
@@ -294,8 +270,7 @@ fn print_scene(args: &[String]) {
     stage.close();
 }
 
-/// A family as frames (working, 4 per entry), 1 line per entry: family-sheet <geo|bio|space>
-/// <solid|outline> [from] [to].
+/// A family as frames (4 per entry), 1 line per entry: family-sheet <geo|bio|space> <solid|outline> [from] [to].
 fn print_family(args: &[String]) {
     use avatar::geo::Family;
     use gallery::{Look, Render, Source};
@@ -322,9 +297,7 @@ fn print_family(args: &[String]) {
     }
 }
 
-/// The largest extent of SHAPE (gallery phase I) over its animation, as a share of the avatar box
-/// (1: it touches the edge; > 1: cut off). Rays on a grid around the box edge, the working pose
-/// at 30 times over 12 s, plus the blocked shake.
+/// The largest extent of SHAPE over its animation, as a share of the avatar box (> 1: cut off).
 fn extent(shape: avatar::sdf::Shape, i: usize, offset: f32) -> f32 {
     let (half_u, half_v) = (0.875f32, 1.0f32);
     let mut worst = 0.0f32;
@@ -359,8 +332,7 @@ fn extent(shape: avatar::sdf::Shape, i: usize, offset: f32) -> f32 {
     worst
 }
 
-/// fit [check]: per geo catalog entry the zoom share that keeps it inside the box over its whole
-/// animation → src/avatar/fit_table.rs. check: the entries still cut off with the table.
+/// fit [check]: writes the zoom share per geo entry to `fit_table.rs`; check: the entries still cut off with it.
 fn print_fit(args: &[String]) {
     let check = args.first().map(String::as_str) == Some("check");
     let at: f32 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0.33);
@@ -387,8 +359,7 @@ fn print_fit(args: &[String]) {
         }
         return;
     }
-    // the table already in use scales the measure: the new share builds on it (runs converge);
-    // 0.92: air for the moments between the samples
+    // the new share builds on the table in use, so runs converge; 0.92: air for the moments between the samples
     let next = |old: f32, e: f32| (old * 0.92 / e.max(0.01)).min(1.0);
     let geo: Vec<String> = shares.iter().enumerate().map(|(i, e)| format!("{:.3}", next(avatar::fit::geo(i), *e))).collect();
     let solids: Vec<String> = avatar::sdf::AVATARS.iter().enumerate().map(|(k, shape)| format!("{:.3}", next(avatar::fit::solid(k), [0.0, 0.13, 0.27].iter().map(|offset| extent(*shape, k, *offset)).fold(0.0, f32::max)))).collect();
@@ -402,10 +373,7 @@ fn print_fit(args: &[String]) {
     println!("{} of {n} measured over 0.92 of the box (zoom changed)", shares.iter().filter(|e| **e > 0.92).count());
 }
 
-/// jumps: per family entry and moving status, the seams of its animation over 12 s. Each frame
-/// step (1/30 s) that changes dots is halved 7 times toward its larger change: smooth motion
-/// shrinks to a few dots in 0.26 ms (a dither level flips on a flat face), a seam (a loop that
-/// restarts, a value that jumps) stays ≥ 10.
+/// jumps: the seams of each animation over 12 s. Halved steps shrink smooth motion to a few dots, a seam stays ≥ 10.
 fn print_jumps() {
     use avatar::geo::Family;
     use gallery::{Look, Render, Source};
@@ -468,8 +436,7 @@ fn print_regi(args: &[String]) {
     }
 }
 
-/// blocked: every gallery's avatars in the blocked status: the cells that are not the warn
-/// yellow (each drawn cell: a mix of the background and WARN).
+/// blocked: per gallery the cells of avatars in the blocked status that are not the warn yellow.
 fn print_blocked() {
     use avatar::geo::Family;
     use gallery::{Look, Render, Source};
@@ -498,8 +465,7 @@ fn print_blocked() {
     }
 }
 
-/// export-live: the 3 families as data for codehead (src/domain/avatar/families.rs): per entry
-/// the base, the motion, the speed, the phase and the zoom share, in gallery order.
+/// export-live: the 3 families as data for codehead (src/domain/avatar/families.rs), in gallery order.
 fn print_export() {
     use avatar::geo::Family;
     for group in [Family::Geo, Family::Bio, Family::Space] {

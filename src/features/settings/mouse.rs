@@ -75,8 +75,7 @@ impl Form {
         }
     }
 
-    /// A click on row ROW of the page: an option gets picked, an entry gets the cursor (a click
-    /// on the cursor's entry: its input).
+    /// A click on a row of the page: picks an option or moves the cursor to an entry (already there: its input).
     fn click_page(&mut self, row: usize, event: MouseEvent) {
         let enter = ratatui::crossterm::event::KeyEvent::from(ratatui::crossterm::event::KeyCode::Enter);
 

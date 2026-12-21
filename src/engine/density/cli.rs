@@ -1,6 +1,4 @@
-//! `codehead density [--check] [PATH …]`: the check on whole files (every line counts as added),
-//! for code that was there before the agents. Files: git's tracked and untracked files below
-//! the PATHs (the current dir without PATH), ignored files left out.
+//! `codehead density [--check] [PATH …]`: the check on whole files, for code that was there before the agents.
 
 use std::path::Path;
 

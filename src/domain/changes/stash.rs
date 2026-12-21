@@ -1,7 +1,4 @@
-//! The stash of a thread: lines (or whole files) the owner took out of the worktree, each with
-//! the patch that puts them back. Not a git stash: a loose list per thread in
-//! `<thread dir>/stash.json`. The agent that wrote the lines names an entry (MCP tool
-//! `stash` op name); a restore goes to an agent, which reports it done (`stash` op restored).
+//! The stash of a thread: lines the owner took out of the worktree, each with its restore patch. Not a git stash.
 
 use std::path::PathBuf;
 

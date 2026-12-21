@@ -38,8 +38,7 @@ fn hosts_in(dir: &Path) -> Vec<String> {
     ids
 }
 
-/// Stops every host (`stop`: each ends its harness sessions; their running subagents end too)
-/// and waits up to WAIT for them to end. Per host: (thread id, its error; None: ended).
+/// Stops every host and waits up to WAIT. Per host: (thread id, its error; None: ended).
 pub(crate) fn stop_all(wait: Duration) -> Vec<(String, Option<String>)> {
     stop_all_in(&super::run_dir(), wait)
 }
@@ -82,8 +81,7 @@ fn stop_all_in(dir: &Path, wait: Duration) -> Vec<(String, Option<String>)> {
     out
 }
 
-/// Start the host of thread ID (detached: it outlives this terminal) unless one runs; wait
-/// until it serves.
+/// Starts the host of thread ID unless one runs, and waits until it serves. Detached: it outlives this terminal.
 pub(crate) fn ensure(id: &str) -> Result<(), String> {
     ensure_with(id, &super::exe())
 }
@@ -115,8 +113,7 @@ pub(crate) fn ensure_with(id: &str, exe: &Path) -> Result<(), String> {
             return Ok(());
         }
 
-        // a host (or relay) that ends at once with 0: another one of the thread started at the
-        // same time and holds its lock; it binds still
+        // a host that ends at once with 0: another one of the thread holds its lock and is still binding
         if let Ok(Some(status)) = spawn::try_wait(pid)
             && !status.success()
         {
@@ -130,8 +127,7 @@ pub(crate) fn ensure_with(id: &str, exe: &Path) -> Result<(), String> {
     Err(format!("codehead host did not start. log: {}", log.display()))
 }
 
-/// Start the host of thread ID unless one runs, 0 wait for it (a new thread: the host sends the
-/// task itself, the view subscribes once the socket is there).
+/// Starts the host of thread ID unless one runs, 0 wait: the view subscribes once the socket is there.
 pub(crate) fn start(id: &str) -> Result<(), String> {
     start_with(id, &super::exe())
 }
@@ -148,8 +144,7 @@ pub(crate) fn start_with(id: &str, exe: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The host process of thread ID (detached, in its own session), its log file. A remote
-/// thread (`engine::remote`): its relay, the host runs on the box.
+/// The host process of thread ID (detached) and its log file. A remote thread: its relay, the host runs on the box.
 fn spawn_host(id: &str, exe: &Path) -> Result<(u32, std::path::PathBuf), String> {
     super::remote::stamp_tier(id);
     let role = if super::remote::moved(id) { "relay" } else { "host" };
@@ -166,8 +161,7 @@ fn spawn_host(id: &str, exe: &Path) -> Result<(u32, std::path::PathBuf), String>
 
     command.args([role, id]);
 
-    // a test's host: the test's data and run dirs (0 env var in prod: an agent's own `cargo
-    // test` would inherit them and write into the owner's data dir)
+    // a test's dirs; 0 env var in prod: an agent's `cargo test` would inherit it and write into the owner's data dir
     if cfg!(test) {
         command
             .env("CODEHEAD_HOME", super::data_dir())

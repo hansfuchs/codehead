@@ -58,8 +58,7 @@ pub(super) fn draw(view: &mut View, width: u16, height: u16) -> Vec<String> {
         .collect()
 }
 
-/// The panel's context menu (ctrl+. in the thread view) over the view, where the thread view
-/// puts it: the screen.
+/// The panel's context menu over the view, where the thread view puts it: the screen.
 pub(super) fn draw_ctx(view: &mut View, width: u16, height: u16) -> Vec<String> {
     view.focus_panel(true);
     draw(view, width, height);

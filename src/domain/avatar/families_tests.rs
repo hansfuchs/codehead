@@ -122,8 +122,7 @@ fn frames_text(avatar: Avatar, idx: usize) -> String {
     out
 }
 
-/// The frames of every family avatar in the lab's `family-sheet` format, into
-/// `$TMPDIR/live-<category>.txt`: diff them against the lab's.
+/// Writes every family avatar's frames to `$TMPDIR/live-<category>.txt`: diff them against the lab's `family-sheet`.
 #[test]
 #[ignore = "a dump for the lab diff: cargo test --release -- --ignored dump_family_frames"]
 fn dump_family_frames() {

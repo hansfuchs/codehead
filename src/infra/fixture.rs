@@ -11,8 +11,7 @@ pub(crate) fn temp_dir(tag: &str) -> PathBuf {
     dir
 }
 
-/// SCRIPT in DIR with a git identity and 0 guards of codehead's own git: its stdout. Panics with
-/// its stderr when it fails.
+/// Runs SCRIPT in DIR with a git identity and 0 guards of codehead's own git. Panics with its stderr when it fails.
 pub(crate) fn sh(dir: &Path, script: &str) -> String {
     let out = std::process::Command::new("sh")
         .args(["-c", script])
@@ -35,8 +34,7 @@ pub(crate) fn sh(dir: &Path, script: &str) -> String {
     String::from_utf8_lossy(&out.stdout).into_owned()
 }
 
-/// COUNT pseudo-random strings (a fixed seed: a failure repeats), made of the bytes and words
-/// a parser meets: the fuzz input of a property test.
+/// COUNT pseudo-random strings made of PIECES, the fuzz input of a property test. A fixed seed: a failure repeats.
 pub(crate) fn random_texts(count: usize, pieces: &[&str]) -> Vec<String> {
     let mut random = Random::default();
     let mut next = move || random.next();
@@ -83,9 +81,7 @@ impl Random {
     }
 }
 
-/// A copy of PROGRAM (an absolute path: `/bin/sleep`) in a temp dir of TAG: macOS hides the
-/// environment of Apple's own binaries; an ad-hoc signature makes the copy 0 platform binary
-/// (macOS kills a copied shell with the Apple one).
+/// A copy of PROGRAM in a temp dir: macOS hides the environment of Apple's own binaries.
 pub(crate) fn own_copy(tag: &str, program: &str) -> PathBuf {
     let source = Path::new(program);
     let copy = temp_dir(tag).join(source.file_name().unwrap());

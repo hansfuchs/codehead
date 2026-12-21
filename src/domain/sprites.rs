@@ -24,8 +24,7 @@ impl Sprite {
         }
     }
 
-    /// The sprite of agent NAME on a screen with other agents: its float speed ±6 % (stable per
-    /// name), so 2 agents never move in sync. The saved id stays.
+    /// The float speed varies ±6 % (stable per name), so 2 agents never move in sync. The saved id stays.
     pub(crate) fn desynced(mut self, name: &str) -> Sprite {
         let key = (fnv(name) % 1001) as f32 / 1000.0;
 

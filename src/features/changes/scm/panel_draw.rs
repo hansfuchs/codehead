@@ -56,8 +56,7 @@ fn stuck(top: usize, height: usize, view: &View) -> (Vec<usize>, Vec<usize>) {
     (above, below)
 }
 
-/// The cursor row in view (labels: always in view, stuck or not) once per cursor move: the wheel
-/// scrolls the list away from the cursor.
+/// Scrolls the cursor row into view once per cursor move, so the wheel can scroll the list away from it.
 fn panel_scroll(height: usize, view: &mut View) {
     let count = view.scm.rows.len();
 

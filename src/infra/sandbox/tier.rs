@@ -1,6 +1,4 @@
-//! The `sandbox` setting: where the agents of a thread run. `os` and `container` keep the host on
-//! this machine and wrap each harness; `ssh:<host>` and `provider:<name>` move the host (and its
-//! harnesses) to another box, the TUI attaches to its socket over SSH (`engine::remote`).
+//! The `sandbox` setting: where a thread's agents run, on this machine or (`ssh:`, `provider:`) on another box.
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Tier {
@@ -54,8 +52,7 @@ impl Tier {
     }
 }
 
-/// An SSH target: `user@host`, `host`, `host:port` never (`~/.ssh/config` holds ports). 0 option
-/// (`-oProxyCommand=…` runs a program), 0 space, 0 shell character.
+/// An SSH target: `user@host` or `host`, 0 port. 0 option: `-oProxyCommand=…` runs a program.
 pub(crate) fn valid_host(host: &str) -> bool {
     !host.is_empty()
         && !host.starts_with('-')
@@ -73,8 +70,7 @@ pub(crate) fn valid_name(name: &str) -> bool {
             .all(|character| character.is_ascii_alphanumeric() || "-_".contains(character))
 }
 
-/// The tier of the loaded settings ($`CODEHEAD_SANDBOX` first). An unknown text: `os` (the
-/// settings refuse it when written).
+/// The tier of the loaded settings ($`CODEHEAD_SANDBOX` first). An unknown text: `os`.
 pub(crate) fn current() -> Tier {
     Tier::parse(&crate::infra::config::sandbox_tier()).unwrap_or_default()
 }

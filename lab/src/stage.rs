@@ -1,7 +1,4 @@
-//! The app tab: codehead's own screens, menus and dropdowns on a mock world. 0 copies: the lab
-//! compiles codehead's files (main.rs), a scene = a real screen + the keys that lead to its state.
-//! The world: the tutorial's sandbox (`screens::tutorial::view::world`: a temp dir with data,
-//! config, a git repo, scripted agents, a mock PR), the owner's threads and settings untouched.
+//! The app tab: codehead's own screens on a mock world (the tutorial's sandbox), the owner's threads untouched.
 
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
@@ -216,8 +213,7 @@ impl<B: Backend> Stage<B> {
         self.world.close();
     }
 
-    /// What the scene in view opens, its keys. A page of the app tab, or an own one:
-    /// `start:f2 down`, `done:f2`, `crew:ctrl+p`.
+    /// What the scene in view opens, its keys: a page of the app tab, or an own one like `start:f2 down`.
     fn scene(&self) -> Option<(On, &str)> {
         let path = self.shown.0.as_str();
 
@@ -349,8 +345,7 @@ impl<B: Backend> Stage<B> {
         }
     }
 
-    /// The view of thread ID with the scene's keys typed. STAY: until the owner leaves it (esc
-    /// esc, the menu); else until the keys are typed and drawn (the preview). A resize ends it.
+    /// The view of thread ID with the scene's keys typed. STAY: until the owner leaves it, else until they are drawn.
     fn thread(&mut self, id: &str, stay: bool) -> Turn {
         let mut id = id.to_string();
         let mut script: VecDeque<Event> = self.scene().filter(|(on, _)| *on != On::Start).map(|(_, keys)| events(keys)).unwrap_or_default().into();

@@ -65,8 +65,7 @@ impl Host {
         });
     }
 
-    /// AGENT's wait in the log; a sub-thread's in its main thread's log too (the owner reads that
-    /// one).
+    /// A sub-thread's wait goes to its main thread's log too: the owner reads that one.
     fn log_resume(&self, agent: &str, at: u64, state: &str) {
         self.log(
             Some(agent),
@@ -103,8 +102,7 @@ impl Host {
         Ok(json!({}))
     }
 
-    /// AGENT's turn was cut (its harness process ended, the host restarted): `continue` once, in
-    /// its own session. 0 session to resume, or the cut turn came from such a `continue`: 0 retry.
+    /// A cut turn gets `continue` once in its own session; 0 retry if the cut turn came from such a `continue`.
     pub(crate) fn resume_cut(&mut self, agent: &str) {
         let known = self.thread().is_ok_and(|thread| thread.sessions.contains_key(agent));
         if !known || !retry_allowed(agent, &store::events(&self.id), crate::engine::now_ms()) {
@@ -130,8 +128,7 @@ impl Host {
         }
     }
 
-    /// AGENT's process ended mid-turn. UNSTARTED: the message that waited behind a compaction: it
-    /// goes to the next process.
+    /// UNSTARTED: the message that waited behind a compaction; it goes to the next process.
     pub(super) fn after_crash(&mut self, agent: &str, unstarted: Option<String>) {
         // back from its limit: the same `continue` again
         if self.resume.contains_key(agent) {
@@ -164,8 +161,7 @@ impl Host {
         }
     }
 
-    /// AGENT's turn ended (a usage limit: `schedule_resume` took it): with an ERROR the `continue`
-    /// goes again, the owner's stop ends the wait.
+    /// With an ERROR the `continue` goes again; the owner's stop ends the wait.
     pub(super) fn resumed_turn_ended(&mut self, agent: &str, error: Option<&str>) {
         if !self.resume.get(agent).is_some_and(|back| back.sent) {
             return;
@@ -232,9 +228,7 @@ impl Host {
     }
 }
 
-/// When usage limit ERR on HARNESS ends (unix ms, 1 min on top). The 5-hour limit: the `resets
-/// 1:50pm` of ERR (local time, the next one). Another limit, or 0 time in ERR: the full plan
-/// window that resets last. Neither: in 30 min.
+/// When usage limit ERR ends (unix ms, 1 min on top). 0 time in ERR and 0 full plan window: in 30 min.
 pub(super) fn resume_at(err: &str, now: u64, harness: &str) -> u64 {
     let harness = harness.split('/').next().unwrap_or_default();
 
@@ -312,9 +306,7 @@ const CUT_TEXT: &str = "[codehead: your harness process ended mid-turn. Continue
 /// A cut turn older than this stays cut (a host stopped for an archive, restarted days later).
 const CUT_FRESH: u64 = 30 * 60_000;
 
-/// AGENT's last turn in EVENTS came from a message other than a cut `continue` (paradev resumes
-/// up to 8 times in 5 min; 1 retry per turn stops a crash loop at once), its last event under
-/// `CUT_FRESH` before NOW.
+/// 1 retry per cut turn stops a crash loop at once; a last event older than `CUT_FRESH` gets none.
 pub(super) fn retry_allowed(agent: &str, events: &[store::Event], now: u64) -> bool {
     let mut prompt_was_retry = false;
     let mut turn_was_retry = false;

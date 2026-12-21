@@ -129,9 +129,7 @@ pub(super) fn wait_ask_sequence_bar(bar: &SequenceBar) -> Option<crate::domain::
     })
 }
 
-/// What the owner decides on, as markdown rows in the run's order: each fact
-/// (`✓ run checks · passed`), the blocking findings under the last verdict that failed. Empty:
-/// 0 fact yet.
+/// What the owner decides on, as markdown: each fact, the findings of the last failed verdict. Empty: 0 fact yet.
 fn evidence(bar: &SequenceBar, run: &SequenceState) -> String {
     let facts: Vec<(&str, &str)> = bar
         .nodes

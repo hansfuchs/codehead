@@ -1,8 +1,7 @@
 use super::Receiver;
 
 pub(super) struct Classification {
-    /// The agent's order (groups, whys, levels) of the current set of paths; a call on its way;
-    /// why 0; the rank holds for the current paths (set by `build`).
+    /// The agent's order (groups, whys, levels) of the current set of paths.
     pub(super) rank: Option<crate::domain::changes::rank::Rank>,
     pub(super) ranking: Option<Receiver<Result<crate::domain::changes::rank::Rank, String>>>,
     pub(super) rank_error: Option<String>,

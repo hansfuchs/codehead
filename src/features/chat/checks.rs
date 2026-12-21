@@ -19,9 +19,7 @@ pub(crate) struct Check {
     pub item: usize,
 }
 
-/// Call ID of run I into the checks of THREAD: a failure enters, a pass after it turns the check
-/// to fixed. Only its end counts: the text of an output proves nothing. The result takes
-/// the place of every earlier check it covers (the same command, or a narrower one).
+/// Records the result of call ID of run I, in place of every earlier check it covers; output text proves nothing.
 pub(super) fn record(thread: &mut Thread, i: usize, id: &str) {
     let Some(entry) = entry(thread, i, id) else { return };
 
@@ -80,8 +78,7 @@ fn errors(call: &Call) -> String {
     }
 }
 
-/// A run of LATER tests all EARLIER tested: each of its words is a word of EARLIER (`cargo test`
-/// covers `cargo test --test tidy`; `cargo test chat` covers 0 of `cargo test`).
+/// LATER tests all EARLIER tested: `cargo test` covers `cargo test --test tidy`, not the other way round.
 fn covers(later: &str, earlier: &str) -> bool {
     let words: Vec<&str> = earlier.split_whitespace().collect();
 

@@ -1,5 +1,4 @@
-//! A review comment in the diff view: its 1st line on its head row when it fits there, the rest
-//! wrapped on the rows below (a reply: the same, below its own head).
+//! A review comment in the diff view: its 1st line on its head row when it fits there, the rest wrapped below.
 
 use super::{Comment, UnicodeWidthStr, View, stamp};
 
@@ -9,8 +8,7 @@ impl View {
         usize::from(self.layout.built_w).saturating_sub(2)
     }
 
-    /// The head row of COMMENT: `● major ` (picked mark, severity), then
-    /// `✎ id lines · author · sent: `.
+    /// The head row of COMMENT: `● major ` (picked mark, severity), then `✎ id lines · author · sent: `.
     pub(super) fn comment_head(&self, comment: &Comment) -> (String, String) {
         let pick = if self.scm.comment_picks.contains(&comment.id) {
             "● "
@@ -61,8 +59,7 @@ pub(super) fn reply_head(reply: &crate::domain::changes::Reply) -> String {
     format!("  ↳ {dot}{} · {}: ", reply.author(), stamp(reply.at))
 }
 
-/// TEXT's 1st line on a head row of `head_room` columns when it fits (else 0 text there), the rest
-/// in rows of max. WIDTH.
+/// TEXT's 1st line on the head row when it fits in `head_room` columns (else empty), the rest in rows of max. WIDTH.
 fn text_rows(text: &str, head_room: usize, width: usize) -> (String, Vec<String>) {
     let mut lines = text.lines();
     let first = lines.next().unwrap_or_default();

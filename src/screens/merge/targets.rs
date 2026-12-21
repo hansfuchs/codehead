@@ -103,8 +103,7 @@ impl Merge {
     }
 }
 
-/// The text STOP is on: its id, the text, the fold of its head row (a resolved thread's panel,
-/// the text of a comment GitHub hides).
+/// The text STOP is on: its id, the text, the fold of its head row (a resolved or hidden comment).
 fn folded_text(tab: &Tab, stop: Stop) -> Option<(u64, String, Option<usize>)> {
     let pr = tab.pr.as_ref()?;
 

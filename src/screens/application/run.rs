@@ -143,8 +143,7 @@ fn new_thread(outcome: Outcome, application: &mut Application) -> Option<ReturnT
         return None;
     }
 
-    // a status frame only for a `git switch` (ms to s): else the start takes ~1 ms and a
-    // blank frame between the form and the view only flashes
+    // a status frame only for a `git switch` (ms to s): any other start takes ~1 ms, a blank frame would flash
     show_start_status(&picked, &plan, application);
 
     let stays = application.app.hands_off();
@@ -281,9 +280,7 @@ fn event_step(application: &mut Application) -> bool {
         return true;
     }
 
-    // every waiting event before the next draw: a burst (OS text substitution) stays 1 burst
-    // sleep until the next frame is due (1 per second: relative times; 60 per second: a dissolve;
-    // 30 per second: avatars on screen); keys, background results and bus changes wake the loop sooner
+    // sleep until the next frame is due; keys, background results and bus changes wake the loop sooner
     let wait = if application.dirty {
         // a frame held back by `MIN_FRAME`: wake for it
         MIN_FRAME
@@ -404,8 +401,7 @@ fn edit_prompt(application: &mut Application) {
     use std::io::Write;
     use std::os::unix::fs::OpenOptionsExt;
 
-    // the run dir, a new file: a link an agent planted at a guessed `/tmp` name never takes the
-    // prompt over an owner file
+    // a new file in the run dir: at a guessed `/tmp` name an agent could plant a link to an owner file
     let Ok(path) = crate::engine::host_temp(&format!("prompt-{}.md", std::process::id())) else {
         return;
     };
@@ -457,8 +453,7 @@ fn handle_event(event: Event, at: Instant, application: &mut Application) -> boo
     false
 }
 
-/// A harness CLI sign-in in the plain terminal: claude refuses one without a terminal, and the
-/// owner may have to paste the redirect URL back. Enter after it: back to codehead.
+/// A harness CLI sign-in in the plain terminal: claude refuses one without it, and the owner may paste a URL there.
 fn mcp_login(login: &crate::features::settings::mcp_tab::Login, application: &mut Application) {
     let argv: Vec<&str> = login.argv.iter().map(String::as_str).collect();
     let result = in_terminal(&format!("signing in to {}", login.name), &argv);
@@ -466,8 +461,7 @@ fn mcp_login(login: &crate::features::settings::mcp_tab::Login, application: &mu
     application.app.mcp_login_ended(&login.name, result);
 }
 
-/// The browser sign-in of account NAME of PROVIDER (`codehead account add`) in the plain
-/// terminal.
+/// The browser sign-in of account NAME of PROVIDER (`codehead account add`) in the plain terminal.
 fn account_sign_in(provider: &str, name: &str, application: &mut Application) {
     let exe = std::env::current_exe().map_or_else(|_| "codehead".into(), |exe| exe.display().to_string());
     let result = in_terminal(

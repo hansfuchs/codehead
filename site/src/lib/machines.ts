@@ -1,13 +1,4 @@
-/**
- * The remote section's machines, in the hero star's glyph dither (the models: src/lib/glyph3d.ts).
- * Between the models, faint glyph fibers; light pulses run out to the boxes and, dimmer, back home.
- *
- * `<remote-graph>` holds `canvas[data-model]` (the first one: home) and `canvas.graph-fibers`. It
- * measures where the models sit: boxes right of home → 1 curve per box; boxes below home → 1 trunk
- * down the left side, 1 branch per box. So every breakpoint gets its own routes from the CSS alone.
- *
- * Reduced motion: 1 still frame.
- */
+/** The remote section's machines and fibers: `<remote-graph>` routes by where the CSS puts the models. */
 
 import { CELLS, hash, renderModel } from './glyph3d.ts';
 

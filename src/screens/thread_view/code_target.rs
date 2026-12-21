@@ -2,8 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-/// The first file changed in checkout DIR since BASE, at its first changed line; else its first
-/// new file. None: 0 change, or 0 git.
+/// The first file changed in checkout DIR since BASE, at its first changed line. None: 0 change, or 0 git.
 pub(super) fn first_change(dir: &Path, base: &str) -> Option<(PathBuf, u32)> {
     let diff = crate::infra::git::stdout(dir, &["diff", "--unified=0", "--no-color", "--no-ext-diff", base, "--"]);
     if let Some(at) = diff.as_deref().and_then(first_hunk) {

@@ -1,8 +1,4 @@
-//! The container tier (`sandbox = "container"`): each harness in Docker or Podman. The image:
-//! the setup snapshot of the repo's base commit when there, else `.devcontainer/` (its `image`,
-//! or its Dockerfile built once), else the `container_image` setting. The policy's paths are
-//! bind-mounted at the same paths (write: read + write, read: read only, hidden: an empty tmpfs
-//! or /dev/null); the harness binary, codehead and the run dir (host sockets) read only.
+//! The container tier: each harness in Docker or Podman, the policy's paths bind-mounted at the same paths.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -13,8 +9,7 @@ use super::{Endpoint, Network, Policy, Rule};
 /// The image when the repo names none: a devcontainer base with git, curl, a shell.
 pub(crate) const DEFAULT_IMAGE: &str = "mcr.microsoft.com/devcontainers/base:ubuntu";
 
-/// Env vars the harness gets from codehead's environment (`-e NAME`: the value of the docker
-/// process, set by the host after this command).
+/// Env vars the harness gets from codehead's environment (`-e NAME`: the value of the docker process).
 const PASSED: [&str; 31] = [
     "CODEHEAD_THREAD",
     "CODEHEAD_AGENT",
@@ -66,11 +61,9 @@ pub(crate) fn engine() -> Result<PathBuf, String> {
         .ok_or_else(|| "0 docker or podman on PATH".into())
 }
 
-/// The `docker run` arguments of BIN under POLICY in CONTAINER, cwd CWD. EXE: codehead (its dir
-/// holds the git and gh shims).
+/// The `docker run` arguments of BIN under POLICY. EXE: codehead (its dir holds the git and gh shims).
 pub(crate) fn args(container: &Container, policy: &Policy, bin: &str, cwd: &Path, exe: &Path) -> Vec<OsString> {
-    // never the host's network: its loopback services, its abstract sockets. Through the proxy:
-    // 0 network, the proxy through codehead's bridge (as in bwrap)
+    // never the host's network (its loopback services, abstract sockets); a proxy: 0 network but codehead's bridge
     let network = match policy.network {
         Network::Proxy(_) => "none",
         Network::On => "bridge",
@@ -152,8 +145,7 @@ fn mount(rule: Rule, path: &Path) -> Vec<OsString> {
     }
 }
 
-/// The dirs the harness needs from this machine, read only: BIN's real dir, codehead's dir
-/// (the shims and the MCP server).
+/// The dirs the harness needs from this machine, read only: BIN's real dir, codehead's dir (shims, MCP server).
 fn tool_dirs(bin: &str, exe: &Path) -> Vec<PathBuf> {
     let real_bin = crate::infra::paths::which(bin)
         .or_else(|| Some(PathBuf::from(bin)).filter(|path| path.is_absolute()))
@@ -182,8 +174,7 @@ pub(crate) enum Source {
     Default(String),
 }
 
-/// The devcontainer file of the checkout DIR: `.devcontainer/devcontainer.json`, else
-/// `.devcontainer.json`.
+/// The devcontainer file of the checkout DIR: `.devcontainer/devcontainer.json`, else `.devcontainer.json`.
 fn devcontainer_file(dir: &Path) -> Option<PathBuf> {
     [".devcontainer/devcontainer.json", ".devcontainer.json"]
         .into_iter()
@@ -212,8 +203,7 @@ pub(crate) fn source(dir: &Path, fallback: &str) -> Source {
         return fallback();
     };
 
-    // the repo's file names the build context: never outside the checkout (`../..` = $HOME
-    // would copy the owner's hidden keys into the image)
+    // the repo's file names the build context: outside the checkout it would copy the owner's keys into the image
     let inside = |path: PathBuf| {
         let real = path.canonicalize().ok()?;
 
@@ -317,8 +307,7 @@ pub(crate) fn has_image(engine: &Path, image: &str) -> bool {
 /// An image build's deadline.
 const BUILD_MAX: std::time::Duration = std::time::Duration::from_mins(30);
 
-/// The image of SOURCE, built when a Dockerfile's tag is missing (blocking: the host's setup
-/// runs it before the 1st turn). Err: the build's output.
+/// The image of SOURCE, built when a Dockerfile's tag is missing (blocks). Err: the build's output.
 pub(crate) fn prepare(engine: &Path, source: &Source) -> Result<String, String> {
     let (file, context) = match source {
         Source::Image(image) | Source::Default(image) => return Ok(image.clone()),
@@ -354,8 +343,7 @@ pub(crate) fn prepare(engine: &Path, source: &Source) -> Result<String, String> 
     }
 }
 
-/// The image of the checkout DIR now (0 build): the setup snapshot of BASE (a commit) when
-/// ENGINE has it, else SOURCE's image or its built tag. None: a Dockerfile 0 build made yet.
+/// The image to use now, 0 build: the setup snapshot, else SOURCE's. None: a Dockerfile not built yet.
 pub(crate) fn image_now(engine: &Path, source: &Source, snapshot: Option<&str>) -> Option<String> {
     if let Some(tag) = snapshot.filter(|tag| has_image(engine, tag)) {
         return Some(tag.to_string());
@@ -371,9 +359,7 @@ pub(crate) fn image_now(engine: &Path, source: &Source, snapshot: Option<&str>) 
     }
 }
 
-/// A setup script in a container of IMAGE: ARGV in WT (bind-mounted) with ENV; COMMIT: then
-/// `docker commit` into that tag (the next thread on the same base commit starts from it).
-/// Ok / Err: the output.
+/// Runs a setup script in a container of IMAGE; COMMIT: the tag `docker commit` saves it to. Ok / Err: the output.
 pub(crate) fn run_script(
     engine: &Path,
     image: &str,

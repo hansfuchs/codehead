@@ -28,8 +28,7 @@ fn four_levels(text: &str) -> (TextArea, Command) {
     (input, command)
 }
 
-/// What is wrong with the dropdowns of 4 open levels on a WIDTH x HEIGHT screen, the `>` at the
-/// left or at the right edge of the prompt (3 rows, 1 row below it).
+/// What is wrong with the dropdowns of 4 open levels, the `>` at the left or at the RIGHT edge of the prompt.
 fn faults(width: u16, height: u16, right: bool) -> Vec<String> {
     let text = if right {
         format!("{} >", "x".repeat(width.saturating_sub(6) as usize))

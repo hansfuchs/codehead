@@ -22,8 +22,7 @@ fn dirty(files: &[&str]) -> Vec<String> {
     files.iter().copied().map(String::from).collect()
 }
 
-/// 3 threads on 1 checkout: each file to its last writer, the owner's file to the shipper,
-/// the shipper's group last.
+/// Each file goes to its last writer, the owner's file to the shipper, the shipper's group last.
 #[test]
 fn each_file_goes_to_the_thread_that_wrote_it_last() {
     let claims = [
@@ -61,8 +60,7 @@ fn a_tie_goes_to_the_shipper_and_its_group_stays_when_empty() {
     assert_eq!(none_own, [group("ship", &["b.rs"]), group("ui", &[])]);
 }
 
-/// Staging a group: only its files in the index (a new file, a deleted one, a glob-like name),
-/// every other change out of it.
+/// Only the group's files are in the index: a new file, a deleted one, a glob-like name.
 #[test]
 fn stage_puts_only_the_group_files_in_the_index() {
     let dir = crate::infra::fixture::temp_dir("ship-split-stage");

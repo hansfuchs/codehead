@@ -7,10 +7,7 @@ use super::sequences::{sequence_ctx, sequence_enter, sequence_finished, sequence
 use super::{Host, Value, roster};
 use crate::engine::sequences::run::Moved;
 
-/// A `sequence step` call of CALLER that must not move AGENT's sequence: a switch of the owner
-/// runs, another agent runs the STEP (a guest, or the owner while a guest runs), or it would pass
-/// the step without its check: AGAIN where the STEP has 0 loop, a 2nd call while its check runs
-/// (STATE). Err: why.
+/// Err: why the call must not move the sequence: an owner's switch, another runner, or a step without its check.
 fn refuse_step(
     (agent, caller, id): (&str, &str, &str),
     again: bool,

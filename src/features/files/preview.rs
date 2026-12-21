@@ -15,8 +15,7 @@ impl View {
         self.image_cache.image_order.retain(|cached| cached != key);
         self.image_cache.image_reads.forget(key);
     }
-    /// The encoded images out: the next draw encodes (and sends) them again. After another
-    /// program had the terminal (yazi, an editor): it may have deleted them.
+    /// Drops the encoded images: a program that had the terminal (yazi, an editor) may have deleted them there.
     pub(crate) fn forget_images(&mut self) {
         for key in std::mem::take(&mut self.image_cache.image_order) {
             self.drop_image(&key);
@@ -25,8 +24,7 @@ impl View {
         self.image_cache.images.clear();
         self.image_cache.image_reads.invalidate();
     }
-    /// FILES (a read of the list) + the named files: the list; the cursor stays on its file.
-    /// True: the list changed.
+    /// Puts FILES + the named files into the list, the cursor stays on its file. True: the list changed.
     pub(super) fn apply(&mut self, files: Vec<Entry>) -> bool {
         apply_view(self, files)
     }
@@ -48,8 +46,7 @@ impl View {
             Err(_) => path.display().to_string(),
         }
     }
-    /// The preview of P at WIDTH: from the cache, else None and a render off the UI thread
-    /// (tests: at once).
+    /// The preview from the cache, else None and a render off the UI thread (tests: at once).
     pub(super) fn preview_lines(
         &mut self,
         path: &Path,
@@ -158,8 +155,7 @@ fn apply_view(view: &mut View, mut files: Vec<Entry>) -> bool {
     false
 }
 
-/// A shared handle on the cached rows: a frame takes the rows in view only, never a copy of
-/// the whole file's.
+/// A shared handle on the cached rows: a frame takes the rows in view only, never a copy of the whole file's.
 fn preview_lines_view(view: &mut View, file: &Path, width: u16) -> Option<std::rc::Rc<Vec<crate::ui::markdown::Row>>> {
     let key = (file.to_path_buf(), width, mtime(file));
     if let Some(lines) = view.text_preview.cache.get(&key) {

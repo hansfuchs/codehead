@@ -6,8 +6,7 @@ fn words(texts: &[&str]) -> Vec<OsString> {
     texts.iter().map(OsString::from).collect()
 }
 
-/// `gh pr create --body-file F`: the host gets the text, never the path (it refuses
-/// `--body-file`).
+/// `gh pr create --body-file F`: the host gets the text, never the path (it refuses `--body-file`).
 #[test]
 fn body_files_go_inline() {
     let dir = temp_dir("shim-body");
@@ -62,8 +61,7 @@ fn git(dir: &std::path::Path, args: &[&str]) {
     assert!(status.success(), "git {args:?}");
 }
 
-/// A test's temp repo (`git -C TMP config user.email x`): its config is writable, git runs
-/// here. A dir without a repo: the host decides.
+/// A test's temp repo: its config is writable, git runs here. A dir without a repo: the host decides.
 #[test]
 fn writable_repo_runs_here() {
     let dir = temp_dir("shim-config");
@@ -91,8 +89,7 @@ fn only_dir_pairs_name_a_dir() {
     assert_eq!(dir_option(&config), None);
 }
 
-/// `git config` reads run in the sandbox (lefthook's `--local core.hooksPath` in a local CI
-/// slot); writes go to the host.
+/// `git config` reads run in the sandbox (lefthook's `--local core.hooksPath`); writes go to the host.
 #[test]
 fn config_reads_run_here_writes_in_the_host() {
     let read = |texts: &[&str]| config_read(&words(texts));

@@ -1,5 +1,4 @@
-//! An agent's sequence at run time: the state in `thread.json` (1 per agent of the thread) and its
-//! moves. Pure: the host does the I/O (log, delivery, interrupts).
+//! An agent's sequence at run time: its state and its moves. Pure: the host does the I/O.
 
 use std::collections::BTreeMap;
 
@@ -17,11 +16,9 @@ pub(crate) enum Wait {
     LoopMax,
     /// The step's check failed `CHECK_MAX` times: 1 more round, or move on (an override).
     CheckMax,
-    /// An if step's facts did not hold after its else rounds (or a round fixed 0 findings): the
-    /// owner's call: 1 more round, or go on (an override).
+    /// An if step's facts did not hold after its else rounds: the owner calls 1 more round, or goes on (an override).
     Call,
-    /// An action step cannot go out (0 own branch, 0 commit ahead, the ship gate blocks): try
-    /// again, open anyway (an override of the ship gate, logged), or skip.
+    /// An action step cannot go out: try again, open anyway (an override of the ship gate, logged), or skip.
     Action,
     /// The run took its sequence's budget: go on (no limit for the rest of the run), or stop.
     Budget,
@@ -99,8 +96,7 @@ pub(crate) struct SequenceState {
     /// Blocking findings of the last failed verdict, per node id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub blocking: BTreeMap<String, u32>,
-    /// Why the last verdict stalls its loop ("blocking findings did not go down (2 → 2)"): the
-    /// next if goes to the owner.
+    /// Why the last verdict stalls its loop ("blocking findings did not go down"): the next if goes to the owner.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stalled: Option<String>,
     /// Blocking findings of the last failed verdict: the next round and the owner's call list them.
@@ -112,8 +108,7 @@ pub(crate) struct SequenceState {
     /// Why the owner's call: the if, its facts, the reason.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
-    /// When the run started (ms), moved on by each wait on the owner: the budget counts working
-    /// time from here.
+    /// When the run started (ms), moved on by each wait on the owner: the budget counts working time only.
     #[serde(default)]
     pub started: u64,
     /// The sequence's budget for this run (ms; 0: no limit, or the owner let it go on).
@@ -206,8 +201,7 @@ impl SequenceState {
         self.enter(self.node + 1, now)
     }
 
-    /// The agent reports the current node done. AGAIN: the loop's exit criteria are not met (go
-    /// back). PASS: an autopilot agent passes the gate itself.
+    /// The current node is done. AGAIN: the loop's exit criteria are not met. PASS: an autopilot agent passes the gate.
     pub(crate) fn step_done(&mut self, nodes: &[Resolved], again: bool, pass: bool, now: u64) -> Moved {
         let Some(node) = nodes.get(self.node).cloned() else {
             self.finished = true;
@@ -231,8 +225,7 @@ impl SequenceState {
         self.next(nodes, now)
     }
 
-    /// The owner's answer to the wait: gate `approve` or an outcome label; loop max `again` or
-    /// `next`. Err: 0 such choice.
+    /// The owner's answer: gate `approve` or an outcome label; loop max `again` or `next`. Err: 0 such choice.
     pub(crate) fn answer(&mut self, nodes: &[Resolved], choice: &str, now: u64) -> Result<Moved, String> {
         let node = nodes.get(self.node).cloned().ok_or("0 current step")?;
 
@@ -264,9 +257,7 @@ impl SequenceState {
         self.step_done(nodes, false, false, now)
     }
 
-    /// The current node's check failed: Ok(the failed round, 1-based); at `CHECK_MAX`: the wait.
-    /// A check step goes back to the agent step above it: its agent fixes, its report runs the
-    /// check again.
+    /// The current node's check failed: Ok(the failed round, 1-based), Err(the wait) at `CHECK_MAX`.
     pub(crate) fn check_failed(&mut self, nodes: &[Resolved], now: u64) -> Result<u32, Wait> {
         self.checking = false;
 

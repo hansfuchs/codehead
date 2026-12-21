@@ -34,8 +34,7 @@ fn home_keys_and_sockets_are_hidden_but_the_checkouts_own() {
     std::fs::write(home.join(".tool/notes.txt"), "").unwrap();
     std::fs::write(checkout.join("test.pem"), "").unwrap();
 
-    // a socket path has a length limit (`SUN_LEN`, 104 bytes on macOS): a long $TMPDIR (an
-    // agent's own in a codehead sandbox) is over it before the test's dirs
+    // a long $TMPDIR is over the length limit of a socket path (`SUN_LEN`, 104 bytes on macOS)
     let Ok(_server) = std::os::unix::net::UnixListener::bind(home.join(".tool/ipc.sock")) else {
         crate::infra::sandbox::skip_unsandboxed("a socket under this $TMPDIR is over SUN_LEN");
         return;
@@ -57,8 +56,7 @@ fn home_keys_and_sockets_are_hidden_but_the_checkouts_own() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
-/// Login-named data files and SSH keys: hidden; source code with the same words: kept (10
-/// worktrees of `oauth.ts`, `token.go` once put the Seatbelt profile past `ARG_MAX`).
+/// Source code with login words is kept: 10 worktrees of `oauth.ts` once put the Seatbelt profile past `ARG_MAX`.
 #[test]
 fn login_named_source_code_stays_visible() {
     let home = crate::infra::fixture::temp_dir("home-logins");

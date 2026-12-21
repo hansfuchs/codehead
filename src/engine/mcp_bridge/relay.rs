@@ -1,8 +1,4 @@
-//! `codehead mcp-bridge <server>`: the stdio MCP server an agent's harness starts, in its
-//! sandbox. Each JSON-RPC message goes to the thread's host (op `mcp`, `super::forward`); the
-//! host's answers come out on stdout. Requests run in parallel (a harness sends several tool
-//! calls at once); `initialize` and notifications in order. A session the server dropped (HTTP
-//! 404): 1 new `initialize`, 1 more try.
+//! `codehead mcp-bridge <server>`: the stdio MCP server in an agent's sandbox that relays messages to the host.
 
 use std::io::{BufRead, Write};
 use std::sync::{Arc, Mutex};

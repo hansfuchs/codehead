@@ -1,6 +1,4 @@
-//! Mouse selection of drawn text in 1 area of the screen (the start screen's preview: a thread's
-//! chat, a note, an agent): a drag selects from cell to cell, 2 clicks a word, 3 clicks the row.
-//! The release copies the text of the drawn cells (rows trimmed at the end, joined by newlines).
+//! Mouse selection of drawn text in 1 area of the screen: a drag, 2 clicks a word, 3 clicks the row.
 
 use std::time::{Duration, Instant};
 
@@ -28,8 +26,7 @@ impl ScreenSel {
         self.drag
     }
 
-    /// A mouse event over AREA (BUF: the last drawn frame). Some(text): copy it (the release of a
-    /// drag, 2 or 3 clicks). The caller sends only events in AREA, or any while dragging.
+    /// A mouse event over AREA. Some(text): copy it. The caller sends only events in AREA, or any while dragging.
     pub(crate) fn mouse(&mut self, event: MouseEvent, area: Rect, buf: &Buffer) -> Option<String> {
         mouse_event(event, area, buf, self)
     }

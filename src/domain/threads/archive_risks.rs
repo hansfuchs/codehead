@@ -1,7 +1,4 @@
-//! What an archive puts at risk. The archive deletes the files of the worktrees it drops; a git
-//! stash keeps their uncommitted files, their branches go (the tips in the thread record). 0 copy elsewhere: a submodule's work
-//! (its git dir sits in the worktree's admin dir), a nested repo, ignored files, commits on 0
-//! branch. Commits not in the base yet: 1 line too, the owner decides.
+//! What an archive puts at risk: it deletes worktree files, and a git stash keeps only uncommitted ones.
 
 use std::collections::HashMap;
 
@@ -9,8 +6,7 @@ use super::{Path, PathBuf, current_branch, git, repo_of, store};
 use crate::domain::landed::{self, Land, PrSeen};
 use crate::domain::naming::counted;
 
-/// What an archive of THREAD would delete or leave unmerged: 1 line per finding, empty: 0 risk.
-/// Err: the archive must not run (a worktree inside it is another open thread's).
+/// What an archive would delete or leave unmerged (empty: 0 risk). Err: it must not run, another thread is inside.
 pub(crate) fn of(thread: &store::Thread) -> Result<Vec<String>, String> {
     let prs = landed::prs_of(&thread.id);
     let others = super::extra_worktrees::open_dirs_of_others(thread);
@@ -37,8 +33,7 @@ pub(crate) fn of(thread: &store::Thread) -> Result<Vec<String>, String> {
     Ok(lines)
 }
 
-/// The checkouts an archive of THREAD drops: its linked worktree (label None), its extra
-/// worktrees 0 other open thread works in (label: the dir name).
+/// The checkouts an archive drops: its linked worktree (label None) and extra ones 0 other open thread works in.
 fn dropped(thread: &store::Thread) -> Vec<(PathBuf, Option<String>)> {
     let own = thread
         .worktree
@@ -92,8 +87,7 @@ fn count(dir: &Path, args: &[&str]) -> usize {
     if ok { out.trim().parse().unwrap_or(0) } else { 0 }
 }
 
-/// The work of checkout DIR git keeps 0 copy of: N uncommitted files, M commits LOCAL counts
-/// (`git rev-list` args). None: 0 work.
+/// The work of checkout DIR git keeps 0 copy of; LOCAL: `git rev-list` args. None: 0 work.
 fn work(dir: &Path, local: &[&str]) -> Option<String> {
     let dirty = landed::dirty_count(dir);
     let mut args = vec!["rev-list", "--count"];
@@ -114,8 +108,7 @@ fn work(dir: &Path, local: &[&str]) -> Option<String> {
     }
 }
 
-/// A nested worktree PATH: on a branch, the drop stashes its files (its unmerged commits: 1
-/// line); detached, its files and its commits on 0 branch go.
+/// On a branch, the drop stashes the files of nested worktree PATH; detached, its files and loose commits go.
 fn nested_worktree(path: &Path, prs: &[PrSeen]) -> Option<String> {
     let branch = current_branch(path);
     if !branch.is_empty() && branch != "(detached)" {
@@ -140,8 +133,7 @@ fn submodules(dir: &Path) -> Vec<String> {
         .collect()
 }
 
-/// The git repos inside DIR (an agent's clone; NESTED: the repo's own worktrees, `of` reads
-/// them): uncommitted files, commits on 0 remote. `git ls-files --others` stops at each: `dir/`.
+/// Uncommitted files and unpushed commits of git repos inside DIR, without NESTED: `of` reads those.
 fn nested_repos(dir: &Path, nested: &[PathBuf]) -> Vec<String> {
     let listed = |extra: &[&str]| {
         let mut args = vec!["ls-files", "--others", "--exclude-standard", "-z"];
@@ -182,8 +174,7 @@ fn nested_repos(dir: &Path, nested: &[PathBuf]) -> Vec<String> {
         .collect()
 }
 
-/// Ignored files of DIR (0 dir: a build output, `node_modules`): 0 stash keeps them. 0 file the
-/// same as in the main checkout (the worktree setup's copies of `.env*`), 0 OS / editor files.
+/// Ignored files of DIR, as 0 stash keeps them; without build output, main checkout copies and OS / editor files.
 fn ignored_files(dir: &Path) -> Option<String> {
     let main = repo_of(dir);
     let listed = git(

@@ -1,5 +1,4 @@
-//! `codehead account`: list the accounts, sign 1 in (a browser sign-in on the terminal; the
-//! agent form runs it too), remove 1.
+//! `codehead account`: list the accounts, sign 1 in (in the browser), remove 1.
 
 use std::io::IsTerminal as _;
 
@@ -122,8 +121,7 @@ fn users<'a>(agents: &'a [crate::engine::roster::Agent], provider: &str, name: &
         .collect()
 }
 
-/// Account NAME of PROVIDER gone: its login, its dir (a codex account's sessions too). Agents
-/// on it: 0 remove (their next message would fail to sign in) without FORCE.
+/// Removes an account with its login and dir (codex: its sessions too). Without FORCE, not while agents use it.
 fn remove(provider: &str, name: &str, force: bool) -> Result<String, String> {
     valid(provider, name)?;
 

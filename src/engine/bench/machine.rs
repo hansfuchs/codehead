@@ -1,5 +1,4 @@
-//! The machine a bench runs on: its fingerprint (a base result holds only on the same CPU,
-//! kernel and governor), 1 measurement at a time, 0 measurement while a build runs.
+//! The machine a bench runs on: its fingerprint, 1 measurement at a time, none while a build runs.
 
 use std::hash::{Hash, Hasher};
 use std::path::PathBuf;

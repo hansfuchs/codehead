@@ -16,8 +16,7 @@ pub(super) struct CodeTab {
     pending: Option<code::Editor>,
     /// Its editor waits for the owner's yes to the repo's config: the tab shows the question.
     pub(super) blocked: Option<Box<code::Blocked>>,
-    /// The tab starts its editor once it shows: off after that try, so an editor the owner quit
-    /// stays quit (alt+1 starts it again).
+    /// The tab starts its editor once it shows; off after that try, so an editor the owner quit stays quit.
     auto: bool,
     /// The setting's editor (tests: 0 editor, 0 real program spawned).
     pub(super) resolve: Resolve,
@@ -72,9 +71,7 @@ impl View {
             || self.ide.ide_pick.is_some()
     }
 
-    /// While the editor has the keys it gets every key but codehead's (`host_key`); alt+1 / F1
-    /// opens the chat beside it (from everywhere else: to the editor, `go_to`). 0 editor runs:
-    /// only esc, tab and ctrl+c go on, the hidden prompt gets 0 text. esc esc leaves the thread.
+    /// The editor gets every key but codehead's (`host_key`). 0 editor: the hidden prompt still gets 0 text.
     pub(super) fn key_editor(&mut self, key: KeyEvent) -> Option<bool> {
         if !self.code_alone() || self.overlay_open() {
             return None;
@@ -107,8 +104,7 @@ impl View {
         Some(false)
     }
 
-    /// The code tab, the keys in its editor (started when none runs). While the tab shows the
-    /// question about the repo's config, this is the yes.
+    /// The code tab, the keys in its editor (started if none runs); also the yes to the question on the repo's config.
     pub(super) fn open_code(&mut self) {
         if self.panes.pane == Pane::Code
             && !self.code_shown()
@@ -137,8 +133,7 @@ impl View {
         }
     }
 
-    /// The code tab's editor at TARGET (file, line; None: on the checkout), started at the next
-    /// draw, the keys in it.
+    /// The code tab's editor at TARGET (file, line; None: on the checkout), started at the next draw.
     pub(super) fn start_code(&mut self, target: Option<(&Path, u32)>) {
         let Some(editor) = (self.panes.code.resolve)(&self.panes.code.dir, target) else {
             self.toast(code::no_editor());
@@ -148,8 +143,7 @@ impl View {
         self.start_editor(editor);
     }
 
-    /// The code tab shows 0 editor: it starts on the thread's worktree (once the host made it), at
-    /// the thread's first change.
+    /// Starts the editor of a code tab without one, on the worktree (once the host made it), at the first change.
     pub(super) fn auto_code(&mut self) {
         if self.panes.pane != Pane::Code || !self.panes.code.auto || self.code_shown() {
             return;
@@ -184,8 +178,7 @@ impl View {
         }
     }
 
-    /// TARGET of the checkout (file, line; None: the editor as it is) in the code tab, the
-    /// keys in its editor (started if none runs). False: 0 editor set or installed (the IDE's).
+    /// TARGET (file, line; None: as it is) in the code tab's editor. False: 0 editor set or installed (the IDE's).
     pub(super) fn open_in_code_tab(&mut self, target: Option<(&Path, u32)>) -> bool {
         match target {
             Some((file, line)) if code::live(&self.panes.code.dir) => return self.open_in_editor(file, line),
@@ -277,8 +270,7 @@ impl View {
         frame.render_widget(lines, area.inner(Margin::new(1, 0)));
     }
 
-    /// EDITOR started on DIR in AREA; false: it failed (a toast says why), or waits for the
-    /// owner's yes.
+    /// Starts EDITOR on DIR in AREA. False: it failed (a toast says why) or waits for the owner's yes.
     fn start_pending(&mut self, dir: &Path, editor: code::Editor, area: Rect) -> bool {
         let name = editor.name.clone();
 
@@ -307,8 +299,7 @@ impl View {
         true
     }
 
-    /// After a frame: the terminal's cursor takes the editor's shape while it has the keys
-    /// (Neovim: a beam in insert mode), the terminal's own else.
+    /// After a frame: the terminal's cursor takes the editor's shape while it has the keys, else its own.
     pub(super) fn send_cursor_shape(&mut self) {
         let shape = self.panes.code.shape.take().unwrap_or(0);
         if shape == self.panes.code.sent {
@@ -319,8 +310,7 @@ impl View {
         crate::infra::terminal::cursor_shape(shape);
     }
 
-    /// A drag that began in the editor: it gets the mouse until the button is up, out of its
-    /// pane too. True: it took EVENT.
+    /// A drag that began in the editor stays the editor's until the button is up, out of its pane too. True: taken.
     pub(super) fn mouse_editor_drag(&mut self, event: MouseEvent) -> bool {
         if self.panes.pane != Pane::Code {
             return false;
@@ -370,8 +360,7 @@ impl View {
         !ended.is_empty() || failure.is_some()
     }
 
-    /// FILE at LINE of the checkout into the code tab's editor; false: 0 editor runs there (the
-    /// IDE opens it).
+    /// FILE at LINE into the code tab's editor. False: 0 editor runs there (the IDE opens it).
     pub(super) fn open_in_editor(&mut self, file: &Path, line: u32) -> bool {
         let dir = self.panes.code.dir.clone();
 

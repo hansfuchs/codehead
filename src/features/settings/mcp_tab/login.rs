@@ -1,7 +1,6 @@
 use super::{McpTab, Modal, harness_label, mcp_list, say, start_refresh};
 
-/// A sign-in to a harness's own server: its CLI call. The screen runs it in the plain terminal
-/// (codehead's view suspended): claude refuses a sign-in without a terminal.
+/// A harness's CLI sign-in to its own server, run in the plain terminal: claude refuses one without a terminal.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Login {
     pub name: String,
@@ -14,8 +13,7 @@ impl McpTab {
         self.login.take()
     }
 
-    /// The sign-in's CLI ended (false: it failed or did not start): the toast, a refresh. Signed
-    /// in: the row leaves "needs action" as "checking" until the refresh tells (up to 1 min.).
+    /// The sign-in's CLI ended (false: it failed or did not start); the row shows "checking" until the refresh tells.
     pub(crate) fn login_ended(&mut self, name: &str, result: Result<bool, String>) {
         let refresh_running = self.jobs.refreshing;
 
@@ -54,8 +52,7 @@ pub(super) fn login_mcp_tab(mcp_tab: &mut McpTab, harness: &str, name: String) {
     mcp_tab.login = Some(Login { name, argv });
 }
 
-/// A refresh came after a sign-in: its server's state as the toast. A refresh that started
-/// before the sign-in ended lists the old state: 1 more refresh.
+/// The signed-in server's state as the toast; a refresh older than the sign-in lists the old state: 1 more.
 pub(super) fn report_checked(mcp_tab: &mut McpTab) {
     let Some((name, before_sign_in)) = mcp_tab.checking.take() else {
         return;

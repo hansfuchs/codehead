@@ -1,9 +1,7 @@
 use super::{Act, MouseButton, MouseEvent, MouseEventKind, View};
 
 impl View {
-    /// A click on the filter row: the filter takes the keys; a click (left or right) on a row:
-    /// only the cursor there (space selects lines, enter opens a comment); the right button's
-    /// context menu is the host's.
+    /// A click on a row only moves the cursor there; the right button's context menu is the host's.
     pub(crate) fn mouse(&mut self, event: MouseEvent) -> Act {
         mouse_view(self, event)
     }

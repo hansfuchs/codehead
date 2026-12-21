@@ -1,5 +1,4 @@
-//! What the rows show beyond the file: each subscription's login, plan, state and usage, the
-//! agents of a space.
+//! What the space rows show beyond the file: each subscription's login, plan, state, usage, and its agents.
 
 use std::path::Path;
 
@@ -66,9 +65,7 @@ fn state(key: &str) -> &'static str {
     }
 }
 
-/// The subscriptions of this machine that 0 of SPACES holds: the default logins (`claude`,
-/// `codex`) with their files, then the accounts. Only for the machine's spaces dir: spaces in
-/// DIR elsewhere (a test's) get 0.
+/// The machine's logins and accounts that 0 of SPACES holds; a DIR that is not the machine's spaces dir gets 0.
 pub(crate) fn free_subscriptions(dir: &Path, spaces: &[Space]) -> Vec<String> {
     if dir != crate::domain::spaces::dir() {
         return Vec::new();

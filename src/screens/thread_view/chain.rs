@@ -1,7 +1,4 @@
-//! The thread's chain (`domain::lineage`) in the view bar, right of the title: `↑ 2 earlier ·
-//! ⑂ 1 branch` (a click: the threads popup on the chain, unfolded); the chat's 1st row:
-//! `continues <title>`. `[` `]` in the chat with an empty prompt: the chain's previous / next thread (the changes
-//! and merge views keep theirs).
+//! The thread's chain (`domain::lineage`) in the view bar and the chat's 1st row; `[` `]` walk it.
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;

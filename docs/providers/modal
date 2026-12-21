@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# codehead provider: Modal (https://modal.com). Untested: check the Modal sandbox docs first.
-# SSH: sshd in the sandbox, an unencrypted Modal TCP tunnel on port 22.
-# Needs: python3 with `modal`, `modal token set`; an image with sshd, git, codehead, your key.
+# codehead provider: Modal (https://modal.com). Untested. SSH over an unencrypted Modal TCP tunnel on port 22.
 set -euo pipefail
 
 state="${XDG_STATE_HOME:-$HOME/.local/state}/codehead/modal"

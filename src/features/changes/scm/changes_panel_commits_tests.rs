@@ -342,8 +342,7 @@ fn uncommit_asks_then_uncommits_the_picked_commit_its_message_goes_to_the_box() 
     crate::domain::changes::commits::fixture::drop(&dir);
 }
 
-/// 0 uncommitted changes, commits on the branch: the review shows "all changes" by itself; new
-/// uncommitted changes take the review back.
+/// With 0 uncommitted changes the review shows "all changes" by itself; new ones take the review back.
 #[test]
 fn a_clean_branch_shows_all_changes_by_itself() {
     use crate::features::changes::{Changes, FileDiff};

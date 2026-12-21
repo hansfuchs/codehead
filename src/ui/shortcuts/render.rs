@@ -1,8 +1,7 @@
 use super::{Frame, Pick, Rect, TextArea, UnicodeWidthStr, box_size, dropdown, text_box};
 
 impl Pick {
-    /// The dropdown for the `#` of TA (TA rendered this frame) inside BOUNDS: below the `#`, 0 room
-    /// there: above or below AVOID (the prompt box), and the box with the current (hovered) shortcut's text beside it.
+    /// The dropdown for the `#` of INPUT (rendered this frame), below it, else beside AVOID, and the text's box.
     pub(crate) fn render(&mut self, frame: &mut Frame, input: &TextArea, bounds: Rect, avoid: Rect) {
         self.hide();
         let Some(open) = self.open(input) else { return };

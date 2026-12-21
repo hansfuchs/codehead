@@ -406,8 +406,7 @@ fn the_host_keys_have_their_older_key_outside_an_editor() {
     assert!(!sidebar_key().matches(&ctrl('p')), "the editor's");
 }
 
-/// A key on the other's default swaps the 2, never back to ctrl+p (the editor's); an older key
-/// counts only while its setting is unset.
+/// A key on the other's default swaps the 2, never back to ctrl+p; an older key counts only while its setting is unset.
 #[test]
 fn host_keys_never_collide_and_a_set_key_drops_the_older_one() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};

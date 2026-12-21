@@ -44,8 +44,7 @@ THREAD = os.environ.get("CODEHEAD_THREAD", "")
 SCRIPT = json.load(open(os.environ["DEMO_SCRIPT"])) if os.environ.get("DEMO_SCRIPT") else {}
 STATE = os.environ.get("DEMO_STATE", "/tmp")
 if not os.access(STATE, os.W_OK):
-    # codehead's sandbox: the home folder is read only. The state moves to the temp folder, 1 folder
-    # per demo world (the script file is new in each world)
+    # codehead's sandbox makes the home folder read only: the state goes to the temp folder, 1 folder per demo world
     made = os.stat(os.environ.get("DEMO_SCRIPT", __file__))
     STATE = os.path.join(tempfile.gettempdir(), f"codehead-demo-{made.st_ino}-{made.st_mtime_ns}")
 
@@ -104,8 +103,7 @@ def ctl(op, timeout=10):
 
 
 def host_call(call):
-    """A git / gh call the thread's host runs for a sandboxed agent (`op: remote`), as the shim
-    in a real sandbox sends it: (output, ok). The host asks the owner first where its rules say so."""
+    """A git / gh call the thread's host runs for a sandboxed agent, as the real shim sends it: (output, ok)."""
     done = ctl({"op": "remote", "agent": AGENT, "cwd": os.getcwd(), **call}, timeout=300)
 
     try:
@@ -121,8 +119,7 @@ def host_call(call):
 
 
 def stand_in(ran, ok, started):
-    """The note codehead's stand-in writes to $CODEHEAD_RAN when a step runs a check program (RAN:
-    its words, lib.ran): the chat's row reads the exit code from it."""
+    """The note in $CODEHEAD_RAN after a check program ran (RAN: its words): the chat reads the exit code there."""
 
     notes = os.environ.get("CODEHEAD_RAN")
     if not notes or not ran:
@@ -365,8 +362,7 @@ class Failed(Exception):
 
 
 def apply(step):
-    """A step with `apply`: its Edit / Write changes the file for real (codehead's checks run
-    on the worktree after the turn)."""
+    """A step with `apply` changes the file for real: codehead's checks run on the worktree after the turn."""
 
     if not step.get("apply"):
         return

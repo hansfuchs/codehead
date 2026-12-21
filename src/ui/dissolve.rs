@@ -1,7 +1,4 @@
-//! The dissolve: new data in an area of the screen (a background read, a cache refresh) comes in
-//! as a short morph from what was there. Only the changed cells move: bars and blocks dither over
-//! by a 4x4 Bayer order, text decodes in left to right (old, noise in the accent, new). A cursor
-//! move is no new data: it shows at once.
+//! The dissolve: new data in an area comes in as a short morph; a cursor move is no new data, it shows at once.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -44,8 +41,7 @@ pub(crate) struct Dissolve {
 }
 
 impl Dissolve {
-    /// AREA of FRAME is painted with the data of generation VERSION: a new generation dissolves in from
-    /// what the area showed (the 1st one, a resize: at once).
+    /// AREA is painted with generation VERSION: a new one dissolves in from the last (the 1st one, a resize: at once).
     pub(crate) fn apply(&mut self, frame: &mut Frame, area: Rect, version: u64) {
         apply_transition(self, frame, area, version);
     }
@@ -77,8 +73,7 @@ pub(crate) fn put(buf: &mut Buffer, area: Rect, src: &Buffer) {
     }
 }
 
-/// FROM → TO at PROGRESS (0..1): equal cells as they are; bar cells by a 4x4 Bayer order, text cells by
-/// a left-to-right decode. Buffers at 0, 0, of 1 size.
+/// FROM → TO at PROGRESS (0..1): bar cells by a 4x4 Bayer order, text left to right. Both at 0, 0, of 1 size.
 pub(crate) fn mix(from: &Buffer, to: &Buffer, progress: f32) -> Buffer {
     if progress >= 1.0 {
         return to.clone();

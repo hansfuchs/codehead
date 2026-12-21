@@ -403,8 +403,7 @@ fn a_click_moves_the_cursor_only_space_selects() {
     assert_eq!(view.selection_state.sel["src/a.rs"].len(), 1);
 }
 
-/// v on a hunk: that hunk reviewed (✓ on its head), the file not yet; v on its last hunk: the
-/// whole file reviewed.
+/// v on a hunk reviews that hunk only; v on the last hunk reviews the whole file.
 #[test]
 fn v_on_a_hunk_reviews_the_hunk_the_last_one_the_file() {
     let two = "diff --git a/src/b.rs b/src/b.rs

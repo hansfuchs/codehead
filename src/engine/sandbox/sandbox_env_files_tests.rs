@@ -15,8 +15,7 @@ fn repo(name: &str) -> PathBuf {
     dir
 }
 
-/// A worktree's tracked `.env*` files stay writable (local CI's `git reset --hard`); its own
-/// `.env`, `.env.local` stay hidden.
+/// Tracked `.env*` files stay writable for local CI's `git reset --hard`; `.env` and `.env.local` stay hidden.
 #[test]
 fn tracked_env_files_stay_visible_in_other_worktrees() {
     let own = repo("own");

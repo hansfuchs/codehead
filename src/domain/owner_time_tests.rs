@@ -19,8 +19,7 @@ fn turn_end() -> Kind {
     crate::engine::harness::TurnUse::default().turn_end(0.0, 0, 0, None)
 }
 
-/// Each owner message after a turn end counts once; an agent's message and a 2nd owner message
-/// count for 0; a 2 h break counts 30 min.
+/// Only the 1st owner message after a turn end counts, never an agent's; a 2 h break counts 30 min.
 #[test]
 fn owner_waits_after_turn_ends() {
     let minute = 60_000;

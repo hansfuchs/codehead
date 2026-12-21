@@ -1,9 +1,7 @@
 use super::{Act, App, Field, Input, KeyCode, KeyEvent, KeyModifiers};
 
 impl App {
-    /// The task's fields top to bottom: drafts row, prompt, title, works in (repo, branch + its
-    /// boxes: a git repo), issue, access, agents, notes. First run: prompt, works in,
-    /// agents.
+    /// The task's fields top to bottom. First run: only prompt, works in, agents.
     pub(super) fn fields(&self) -> Vec<Field> {
         if self.code_form.open {
             let space = self.space_row_shown().then_some(Field::Space);
@@ -61,8 +59,7 @@ impl App {
         fields
     }
 
-    /// ↑↓ to the field D steps away: above the top one the tabs row, below the last 0 move (the
-    /// first-run form: the full form, the keys on its next field).
+    /// ↑↓ to the field DELTA steps away: above the top the tabs row, below the last 0 move (first run: the full form).
     pub(super) fn go_field(&mut self, delta: isize) {
         let fields = self.fields();
         let at = fields.iter().position(|x| *x == self.compose.field).unwrap_or(0) as isize + delta;
@@ -183,8 +180,7 @@ fn compose_shortcut(app: &mut App, key: KeyEvent) -> bool {
     true
 }
 
-/// ← here leaves the form for the sidebar: a text field at its start, the drafts row on its 1st
-/// button, the space row on its 1st space, a form field with 0 own ←.
+/// ← here leaves the form for the sidebar: the field in focus has 0 own ← at this place.
 fn at_left_edge(app: &App) -> bool {
     match app.compose.field {
         Field::Prompt => app.compose.prompt.cursor() == (0, 0),

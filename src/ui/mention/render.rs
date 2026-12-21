@@ -3,8 +3,7 @@ use super::{
     cards, dropdown, order, theme, visible,
 };
 impl Mention {
-    /// Dropdown below the `@` of TA (TA rendered this frame) inside BOUNDS; 0 room there: above or
-    /// below AVOID (the box of TA). Replace mode: the 2nd dropdown beside it.
+    /// Dropdown below the `@` of INPUT (rendered this frame) inside BOUNDS; 0 room there: above or below AVOID.
     pub(crate) fn render(&mut self, frame: &mut Frame, input: &TextArea, agents: &[Agent], bounds: Rect, avoid: Rect) {
         self.rows.clear();
         self.sync(input);

@@ -1,12 +1,4 @@
-//! The agent's own git hooks dir: `<common>/codehead-sandbox/hooks` per shared git dir of the
-//! thread. A dev setup installs hooks (`lefthook install`, husky): the repo's hooks dir stays
-//! read only (host-side git runs its hooks as the owner), the sandbox's git runs this one. Its
-//! config names the dir; the sandbox's env includes the config (`GIT_CONFIG_COUNT`), host-side
-//! git never reads it. Seeded with links to the repo's hooks: the agent's commits run the
-//! owner's hooks (a secret scan) until a setup installs its own.
-//!
-//! The command scope beats a thread worktree's own `core.hooksPath` (`infra::branch_pin`): the
-//! git shim keeps the worktree on its branch in the sandbox (`infra::pushlock`).
+//! The agent's own git hooks dir: a setup installs its hooks here, the repo's hooks dir stays read only.
 
 use std::path::{Path, PathBuf};
 
@@ -43,8 +35,7 @@ fn common_dir(checkout: &Path) -> Option<PathBuf> {
     PathBuf::from(common).canonicalize().ok()
 }
 
-/// The sandbox config of COMMON, written; its hooks dir made, a link to each hook of REPO (the
-/// repo's hooks dir) where the dir has 0 such hook yet. None: 0 dir made.
+/// Writes the sandbox config of COMMON and links each hook of REPO its hooks dir lacks. None: 0 dir made.
 pub(super) fn seed(common: &Path, repo: &Path) -> Option<PathBuf> {
     let hooks = common.join(DIR).join("hooks");
     let config = common.join(DIR).join("config");
@@ -70,8 +61,7 @@ pub(super) fn seed(common: &Path, repo: &Path) -> Option<PathBuf> {
     Some(config)
 }
 
-/// The git config that includes CONFIG in the git dirs of COMMON: the main checkout's (COMMON
-/// itself) and each linked worktree's (below it; `gitdir:<dir>/` matches only below).
+/// Includes CONFIG for the main checkout (COMMON) and its linked worktrees: `gitdir:<dir>/` matches only below.
 pub(super) fn includes(common: &Path, config: &Path) -> [(String, String); 2] {
     let path = config.display().to_string();
 

@@ -1,5 +1,4 @@
-//! The spaces on the screen: the page, the form or the `+ new space` page, the rail's last word on
-//! a delete in the last rows (where the page puts its own).
+//! The spaces on the screen: the page, the form or the `+ new space` page.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;

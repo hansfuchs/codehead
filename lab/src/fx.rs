@@ -1,5 +1,4 @@
-//! Loaders: dithered bars, pulses, Game of Life, a spinning solid, decoding text. Each one
-//! draws 1 row of cells for time T (seconds).
+//! Loaders (dithered bars, pulses, Game of Life, a spinning solid, decoding text), each 1 row of cells.
 
 use crate::glyph::{self, BG, CORAL, Cell, INK, MUTED, Rgb, bayer, mix};
 use crate::sdf::V;

@@ -18,8 +18,7 @@ const ROW_MIN: u16 = 100;
 const REPO_MAX: usize = 24;
 const AUTHOR_MAX: usize = 16;
 
-/// Rows over the PR rows: the head (the sidebar: the orgs with 0 access on a row of their own),
-/// the filter lines, 1 blank.
+/// Rows over the PR rows: the head (the sidebar: 1 more row for orgs with 0 access), the filter lines, 1 blank.
 pub(super) fn head_rows(list: &PrList) -> u16 {
     FilterBar::height(&list.meta) + 2 + notice_rows(list) + space_rows(list)
 }
@@ -116,8 +115,7 @@ fn draw_rows(list: &mut PrList, frame: &mut Frame, area: Rect, shown: &[usize], 
     }
 }
 
-/// A read on its way: a spinner and its seconds (GitHub's search takes its time; the owner sees
-/// it work).
+/// A spinner and its seconds: GitHub's search takes its time, the owner sees it work.
 pub(super) fn reading_label(list: &PrList) -> Option<String> {
     list.read.receiver.as_ref()?;
 
@@ -127,8 +125,7 @@ pub(super) fn reading_label(list: &PrList) -> Option<String> {
     Some(format!("{spin} reading… {seconds}s"))
 }
 
-/// The head's state: reading, the error of a read that failed, else the age of the last read
-/// with the searches it missed.
+/// The head's state: reading, else a failed read's error, else the age of the last read and the searches it missed.
 fn read_state(list: &PrList) -> String {
     if let Some(reading) = reading_label(list) {
         return reading;
@@ -329,8 +326,7 @@ fn draw_request(frame: &mut Frame, entry: &Entry, columns: &Columns, rect: Rect,
     frame.render_widget(Paragraph::new(line).style(base), rect);
 }
 
-/// A PR of the sidebar: its title, below it where it is, who wrote it, its review, its age.
-/// OPENED: the host shows this PR.
+/// A PR of the sidebar: its title, below it where it is, its author, review and age. OPENED: the host shows it.
 fn draw_card(frame: &mut Frame, entry: &Entry, columns: &Columns, rect: Rect, base: Style, opened: bool) {
     let item = &entry.item;
     let (mark, color) = state_mark(item.state);

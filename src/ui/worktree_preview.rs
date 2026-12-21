@@ -88,13 +88,10 @@ fn remove_worktree(
         return;
     }
 
-    // the worktree's own repo (can differ from the repo codehead runs in)
-
-    // the teardown script (docker down, test DB …) before the worktree goes
-
     remove_branch(repo, &worktree.branch, up, out, warn, danger);
 }
 
+/// The teardown script (docker down, test DB …), before the worktree goes.
 fn teardown(worktree: &Worktree, out: &mut Vec<Line<'static>>, warn: Style) {
     if let Some(thread) = &worktree.thread
         && let Some(style) = store::load(&thread.id)

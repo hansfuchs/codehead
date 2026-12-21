@@ -1,10 +1,4 @@
-//! The builds of codehead that agents run. Each build has its own dir `<data>/bin/<id>/`
-//! (`codehead`, `git` and `gh` → `codehead`), written once and never changed. A host pins the
-//! build it started with: its MCP servers, git and gh shims and proxy bridge come from that
-//! dir, so a rebuild never changes a file under a running process and 0 process tree mixes 2
-//! builds. The data dir is never hidden by a sandbox (a build dir in a repo can be). A host on
-//! an older build ends once idle (`outdated`): the next message starts it on the newest. A
-//! build dir goes once 0 live host runs it (`sweep`).
+//! The builds of codehead that agents run: a host pins its own, so a rebuild changes 0 file under a running process.
 
 use std::path::{Path, PathBuf};
 
@@ -44,8 +38,7 @@ pub(crate) fn id_of(bin: &Path) -> Option<String> {
     ))
 }
 
-/// The build of the running binary, its dir made when missing. None: 0 copy possible (the
-/// caller runs `exe` itself); tests: always (0 copy of the test binary per spawn).
+/// The build of the running binary, its dir made when missing. None: 0 copy possible, the caller runs `exe` itself.
 pub(crate) fn current() -> Option<Build> {
     if cfg!(test) {
         return None;
@@ -118,7 +111,6 @@ fn stage(exe: &Path, build: &Build) -> std::io::Result<()> {
         .ok_or_else(|| std::io::Error::other("0 build dir"))
 }
 
-/// The PROGRAMS on PATH: a stand-in for a missing one would make `command -v` lie.
 /// shortcut: PATH at staging, once per build; a program installed later gets its stand-in with the next build.
 fn installed<'a>(programs: &[&'a str]) -> Vec<&'a str> {
     programs
@@ -146,8 +138,7 @@ fn sweep_in(root: &Path, keep: &[String]) {
         let staging = name.starts_with('.');
         let path = entry.path();
 
-        // a host that just started writes its marker a moment after its bind: a young build
-        // stays this round
+        // a host that just started writes its marker a moment after its bind: a young build stays this round
         let young = std::fs::metadata(&path)
             .and_then(|meta| meta.modified())
             .ok()

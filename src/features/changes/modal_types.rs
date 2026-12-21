@@ -2,9 +2,7 @@ use super::Spot;
 
 /// A modal over the changes view.
 pub(super) enum Modal {
-    /// A comment: on SPOTS (new), an edit, a reply (TARGET); the diff lines it is on (a reply:
-    /// the thread too).
-    /// LEVEL: its severity; `ON_LEVEL`: the keys go to the severity row (←→), else the text.
+    /// A comment on SPOTS (new), an edit, a reply (TARGET). `ON_LEVEL`: the keys go to the severity row, else the text.
     Comment {
         title: String,
         quote: Vec<QLine>,
@@ -22,8 +20,7 @@ pub(super) enum Modal {
 /// A step of the ship section.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Ship {
-    /// codehead commits (checks, a side-model message; 0 agent turns): the thread's files / every
-    /// change, 1 commit per thread that wrote some.
+    /// codehead commits, with a side-model message and 0 agent turns: 1 commit per thread that wrote files.
     Commit(crate::domain::ship::Scope),
     Push,
     /// Push up to the newest picked commit (a question lists the commits first).
@@ -57,8 +54,7 @@ pub(super) enum ShipGroup {
 }
 
 impl Ship {
-    /// The step's letter in the panel's `ctrl+.` menu (`p`: push), apart from the row actions'
-    /// keys there (`m`, `r`, `e`, `s`, `z`, `v`, `d`) and the cursor keys (`j`, `k`).
+    /// The step's letter in the panel's `ctrl+.` menu, apart from the row actions' keys and the cursor keys.
     pub(super) fn key(self) -> &'static str {
         match self {
             Ship::Commit(crate::domain::ship::Scope::Thread) => "w",
@@ -122,8 +118,7 @@ pub(super) struct ShipRow {
     pub(super) asks: bool,
 }
 
-/// A line of the comment modal's selected lines: a file's path, a diff line, a gap between
-/// files.
+/// A line of the comment modal's selected lines.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum QLine {
     Path(String),

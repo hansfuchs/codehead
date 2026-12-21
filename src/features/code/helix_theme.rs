@@ -1,6 +1,4 @@
-//! Helix in codehead's look: a theme made from the palette in use and the changes view's syntax
-//! colors, and the owner's Helix config with that theme and codehead's own keys (`private_keys`). Both lie in the data dir (agents cannot
-//! write there); 0 file of the owner's Helix is touched.
+//! Helix in codehead's look: a theme and a config copy in the data dir; 0 file of the owner's Helix is touched.
 
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
@@ -12,11 +10,7 @@ use ratatui::style::{Color, Style};
 use super::editors::{Editor, Open};
 use crate::ui::theme::{Palette, hex, pal, tint};
 
-/// Helix's scopes of code → the scope of the changes view's highlighter that colors the same
-/// text. The 2 parsers cut code differently: each pair is the one whose colors match the changes
-/// view in the most characters, over samples in 14 languages and every syntax theme. Helix falls
-/// back from `a.b.c` to `a.b`; `source` is plain text (a scope without a color would let the
-/// string or comment around it through).
+/// Helix's scopes of code → the scope of the changes view's highlighter whose colors match it best.
 const SYNTAX: [(&str, &str); 48] = [
     ("attribute", "entity.other.attribute-name"),
     ("comment", "comment"),
@@ -80,8 +74,7 @@ pub(super) struct Worn {
     pub owner: PathBuf,
 }
 
-/// EDITOR, Helix dressed in the palette in use over the config OWNER; what it wears. None: another
-/// editor, or OWNER is broken (Helix says why).
+/// EDITOR, dressed as Helix in the palette in use over the config OWNER. None: another editor, or OWNER is broken.
 pub(super) fn dress(mut editor: Editor, owner: PathBuf) -> (Editor, Option<Worn>) {
     if editor.open != Open::Typed {
         return (editor, None);
@@ -104,8 +97,7 @@ pub(super) fn dress(mut editor: Editor, owner: PathBuf) -> (Editor, Option<Worn>
 
 impl Worn {
     /// The theme of the palette and the config that names it; false: Helix starts as the owner set it up.
-    // shortcut: 1 pair of files for every codehead; with 2 open in other schemes, a `:config-reload` in
-    // the 1st one's Helix takes the 2nd one's colors. Upgrade: a dir per process, once it is seen.
+    // shortcut: 1 pair of files for all codeheads, so schemes can mix; a dir per process once that is seen
     pub(super) fn write(&mut self) -> bool {
         let theme = dir().join("codehead");
         let Some((config, own)) = read(&self.owner).and_then(|text| config_text(&text, &self.owner, &theme)) else {
@@ -143,8 +135,7 @@ pub(super) fn live_config() -> Option<(PathBuf, PathBuf)> {
     Some((own, live))
 }
 
-/// A key without ctrl or alt runs a command in insert mode (`jk` for esc), as codehead's copy of
-/// the owner's config has it.
+/// A key without ctrl or alt runs a command in insert mode (as `jk` for esc), by codehead's config copy.
 pub(super) fn insert_remaps() -> bool {
     let config = read(&dir().join("config.toml")).and_then(|text| text.parse::<toml::Table>().ok());
     let Some(config) = config else { return true };
@@ -172,8 +163,7 @@ fn read(path: &Path) -> Option<String> {
     }
 }
 
-/// TEXT, the config in OWNER, with codehead's keys and the theme THEME (a path without `.toml`);
-/// true: it names its own, which stays. None: it is broken.
+/// The config TEXT with codehead's keys and THEME; true: it names its own theme, which stays. None: broken.
 fn config_text(text: &str, owner: &Path, theme: &Path) -> Option<(String, bool)> {
     let mut config: toml::Table = toml::from_str(text).ok()?;
     let own = config.contains_key("theme");

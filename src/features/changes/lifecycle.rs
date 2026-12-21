@@ -15,8 +15,7 @@ impl View {
         view
     }
 
-    /// PR mode: the pull request's base, commits, threads (a new commit list: the picker keeps
-    /// its pick while it is still there).
+    /// PR mode: the pull request's base, commits, threads. The commit picker keeps its pick while it is still there.
     pub(crate) fn set_pr(&mut self, pr: &crate::infra::gh::Pr) {
         set_pr_view(self, pr);
     }
@@ -141,8 +140,7 @@ impl View {
         self.scm.focus = false;
     }
 
-    /// The branch's changes against its merge-base of thread ID (the panel's "all changes" row):
-    /// the thread's comments, its own reviewed marks, 0 git steps.
+    /// The branch's changes against its merge-base: thread ID's comments, its own reviewed marks, 0 git steps.
     pub(crate) fn for_branch(id: &str, dir: &Path) -> View {
         let mut view = View::new(id, dir);
 

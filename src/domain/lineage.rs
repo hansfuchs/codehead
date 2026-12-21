@@ -1,7 +1,4 @@
-//! Thread lineage: `> handoff` (goes on: same worktree, fresh sessions) and `> branch` (forked
-//! events and sessions) link a thread to its PARENT. The threads of 1 root form a chain: the
-//! thread list shows it as 1 card, the thread view walks it (`[` `]`), and the MCP tool
-//! `thread_read` lets an agent ask the chain's logs instead of carrying them.
+//! Thread lineage: `> handoff` and `> branch` link a thread to its PARENT; threads of 1 root form a chain.
 
 use std::collections::{HashMap, HashSet};
 
@@ -20,8 +17,7 @@ const READ_SYSTEM: &str = "You answer a coding agent's question from the logs of
 Exact facts only: file paths, commands, decisions and why, errors. Quote the logs where wording matters. \
 The logs do not answer it: say `not in the logs`. Max. 250 words. Output only the answer.";
 
-/// The root id of THREAD's chain: its `chain`, else the root up its parents (older threads),
-/// else its own id.
+/// The root id of THREAD's chain: its `chain`, else the root up its parents (older threads), else its own id.
 pub(crate) fn chain_of(thread: &Thread) -> String {
     root(thread, store::load)
 }
@@ -90,8 +86,7 @@ pub(crate) fn members(thread: &Thread) -> Vec<Thread> {
     members_in(&store::all(), thread)
 }
 
-/// `thread_read`: the side model answers QUESTION from the logs of TARGET (None: every other
-/// thread of ID's chain). Blocking. A thread of another space: refused (`spaces::meet`).
+/// The side model answers QUESTION from the logs of TARGET (None: every other thread of ID's chain). Blocking.
 pub(crate) fn read(id: &str, target: Option<&str>, question: &str) -> Result<String, String> {
     let thread = store::load(id).ok_or_else(|| format!("no thread {id}"))?;
     let meets = |other: &Thread| crate::domain::spaces::meet(thread.space.as_deref(), other.space.as_deref());
@@ -150,8 +145,7 @@ pub(crate) fn logs(sources: &[Thread]) -> String {
 /// Max. threads 1 `thread_read` search lists.
 const SEARCH_MAX: usize = 10;
 
-/// The other threads of thread ID's repo whose messages match QUERY: 1 line per thread (id,
-/// title, its best message), best first. 0 model call. Threads of another space: left out.
+/// The other threads of ID's repo and space that match QUERY, best first: 1 line each, 0 model call.
 pub(crate) fn search(id: &str, query: &str) -> Result<String, String> {
     let thread = store::load(id).ok_or_else(|| format!("no thread {id}"))?;
     let repo = super::threads::repo_of_thread_store(&thread);

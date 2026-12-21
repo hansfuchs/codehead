@@ -42,8 +42,7 @@ fn home_inputs(template: Template, home: &Path, checkouts: Vec<PathBuf>, others:
     }
 }
 
-/// A thread in $HOME: the harness writes its transcripts in its state dir there (else 0 resume,
-/// 0 compaction), while its programs and the other files that run later stay read only.
+/// A thread in $HOME: the harness writes its transcripts in its state dir there, its programs stay read only.
 #[test]
 fn a_home_thread_writes_the_harness_state_but_not_its_programs() {
     let home = PathBuf::from("/home/ada");
@@ -76,8 +75,7 @@ fn a_home_thread_writes_the_harness_state_but_not_its_programs() {
     }
 }
 
-/// A checkout writes its editor, harness and direnv files: the owner's setup, shown in the diff
-/// and named at the turn's end (`later_guard`). Its `.codehead` rules stay read only.
+/// A checkout writes its editor, harness and direnv files (the owner's setup); its `.codehead` rules stay read only.
 #[test]
 fn a_checkout_writes_its_editor_and_harness_files() {
     let home = PathBuf::from("/home/ada");
@@ -100,9 +98,7 @@ fn a_checkout_writes_its_editor_and_harness_files() {
     assert!(policy.protect.contains(&home.join("app/.codehead")));
 }
 
-/// A thread in $HOME writes all of it in every template: the shell's startup files and the
-/// other repos' git programs stay read only, their `.env` hidden. Their editor and harness files
-/// are the owner's setup: written.
+/// A thread in $HOME writes all of it, except the shell's startup files and the other repos' git programs.
 #[test]
 fn a_home_thread_guards_the_shell_and_the_other_repos_in_every_template() {
     let fixture = home_fixture("guards");
@@ -158,9 +154,7 @@ fn a_private_home_thread_hides_the_other_repos() {
     let _ = std::fs::remove_dir_all(&fixture.base);
 }
 
-/// `open` writes the editor, IDE, terminal and window manager configs in $HOME: the owner's
-/// setup. The shells' startup files stay read only, 1 in a dotfiles checkout of the thread too
-/// is written (the diff shows it).
+/// `open` writes editor and terminal configs in $HOME; a shell startup file only in a dotfiles checkout of the thread.
 #[test]
 fn open_writes_the_editor_configs_and_a_dotfiles_checkout() {
     let fixture = home_fixture("dotfiles");

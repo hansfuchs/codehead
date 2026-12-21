@@ -1,7 +1,4 @@
-//! The sub-threads row of the thread view (above the subagents row): the running sub-threads of
-//! the thread (`>sub`); a click opens a box with each one's agents, time and its last steps. `d`
-//! stops the selected one. The row and its box go by themselves once 0 sub-thread runs: a
-//! sub-thread reports its end to the thread and deletes itself.
+//! The sub-threads row of the thread view: the running sub-threads (`>sub`); a click opens a box with their steps.
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
@@ -105,8 +102,7 @@ pub(crate) fn steps(events: &[store::Event]) -> Vec<String> {
     out
 }
 
-/// The running sub-threads of thread MAIN, read from disk. A sub-thread whose host is gone a
-/// while after its start: its end reported for it (lost), the thread deleted.
+/// The running sub-threads of MAIN, from disk. One whose host is gone: its end reported (lost), the thread deleted.
 fn read(main: &str) -> Vec<Kid> {
     let Some(thread) = store::load(main) else {
         return Vec::new();
@@ -161,8 +157,7 @@ impl SubThreads {
         !self.kids.is_empty()
     }
 
-    /// The sub-threads of thread MAIN (in the background): read once, then after each change of
-    /// MAIN's or a kid's files (bus topics). True: news.
+    /// The sub-threads of MAIN: read once, then after each change of its or a kid's files. True: news.
     pub(crate) fn tick(&mut self, main: &str) -> bool {
         tick_sub_threads(self, main)
     }
@@ -198,8 +193,7 @@ impl SubThreads {
         mouse_sub_threads(self, event)
     }
 
-    /// The box text at WIDTH: per sub-thread its title row (agents, time, state) and its last
-    /// steps, a blank row between them.
+    /// The box text at WIDTH: per sub-thread its title row and its last steps, a blank row between them.
     fn lines(&self, width: usize) -> Vec<Line<'static>> {
         lines_sub_threads(self, width)
     }

@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
 import { href } from '../../nav';
 
-/** Heading id as Astro's Markdown gives it (github-slugger). shortcut: 0 `-1` suffix for a repeated heading, add it once 2 headings of 1 page share a text. */
+/** Heading id as github-slugger gives it. shortcut: 0 `-1` suffix, add it once 2 headings of 1 page share a text. */
 const slug = (heading: string) =>
   heading
     .toLowerCase()

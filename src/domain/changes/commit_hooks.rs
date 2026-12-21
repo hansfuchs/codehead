@@ -1,6 +1,4 @@
-//! A changes-view commit and the repo's commit hooks: the hooks run in the OS sandbox
-//! (`engine::sandbox::for_hooks`, `git hook run`), the commit itself as the owner with 0 hook.
-//! A hook runs what the agent wrote (`package.json` scripts, a linter config), never as the owner.
+//! The commit hooks of a changes-view commit run in the OS sandbox: a hook runs what the agent wrote.
 
 use std::path::Path;
 use std::process::Command;
@@ -14,8 +12,7 @@ const AFTER: &str = "post-commit";
 /// Max. bytes of a commit message read back after the hooks.
 const MESSAGE_MAX: u64 = 1024 * 1024;
 
-/// Commit the staged files of DIR with MESSAGE, the hooks sandboxed. Sandbox off: a plain
-/// `git commit` (its hooks as the owner set them up). On but 0 OS sandbox here: refused.
+/// Commit the staged files of DIR, the hooks sandboxed. Sandbox on but 0 OS sandbox here: refused.
 pub(crate) fn commit(dir: &Path, message: &str) -> Result<String, String> {
     conflict_markers(dir)?;
 
@@ -34,8 +31,7 @@ pub(crate) fn commit(dir: &Path, message: &str) -> Result<String, String> {
     }
 }
 
-/// Err: the staged files of DIR hold conflict markers. `git add -A` stages a file an agent's
-/// `git apply -3` left unmerged, and `git commit` refuses unmerged entries only, never markers.
+/// Err: staged conflict markers. `git commit` refuses unmerged entries only, never markers in a staged file.
 fn conflict_markers(dir: &Path) -> Result<(), String> {
     // exit 2 on any finding (whitespace too): stdout holds them
     let finished = crate::infra::git::finished(dir, &["diff", "--cached", "--check"], &[], None, GIT_MAX)?;
@@ -58,8 +54,7 @@ fn conflict_markers(dir: &Path) -> Result<(), String> {
     ))
 }
 
-/// The commit of MESSAGE in DIR: each hook through WRAP (`git` in the sandbox), the commit with
-/// `core.hooksPath` on an empty dir. A failed hook before the commit stops it (its output: Err).
+/// The commit runs with `core.hooksPath` on an empty dir, each hook through WRAP. A hook that fails before it: Err.
 pub(crate) fn commit_with(dir: &Path, message: &str, wrap: impl Fn(&str) -> Command) -> Result<String, String> {
     let git_dir =
         crate::infra::git::line(dir, &["rev-parse", "--path-format=absolute", "--git-dir"]).ok_or("0 git dir")?;
@@ -86,8 +81,7 @@ pub(crate) fn commit_with(dir: &Path, message: &str, wrap: impl Fn(&str) -> Comm
     std::fs::create_dir_all(&no_hooks).map_err(|error| error.to_string())?;
     let hooks_off = format!("core.hooksPath={}", no_hooks.display());
 
-    // the hooks may edit the message; a hook or agent may also swap it for a link to a key: the
-    // owner's git reads it from stdin, a regular file only
+    // a hook or agent may swap the message for a link to a key: git gets it on stdin, from a regular file only
     let edited = crate::infra::agent_files::read_capped(Path::new(&git_dir), "COMMIT_EDITMSG", MESSAGE_MAX)
         .ok_or("COMMIT_EDITMSG is no regular file after the hooks: commit refused")?;
 
@@ -105,8 +99,7 @@ pub(crate) fn commit_with(dir: &Path, message: &str, wrap: impl Fn(&str) -> Comm
     Ok(String::new())
 }
 
-/// The owner's git ARGS in DIR, MESSAGE on stdin, as the space of DIR's thread (its
-/// `user.email`; 0 space: the owner's own).
+/// The owner's git ARGS in DIR, MESSAGE on stdin, with the `user.email` of the space of DIR's thread.
 fn owner_commit(dir: &Path, args: &[&str], message: &[u8]) -> Result<String, String> {
     let identity = crate::engine::sandbox::commit_identity(dir);
     let mut all: Vec<&str> = identity.iter().map(String::as_str).collect();

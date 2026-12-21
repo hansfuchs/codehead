@@ -127,8 +127,7 @@ fn edit_server_key(key: KeyEvent, mcp_tab: &mut McpTab, mut form: Box<EditForm>)
     }
 }
 
-/// The save of form E ended with R (the server, every server): the lists, the agents picker
-/// for a new server; an error: the form again.
+/// A form's save ended: the lists, the agents picker for a new server; an error: the form again.
 pub(super) fn edit_saved(
     form: Box<EditForm>,
     result: Result<(Server, Vec<Server>), String>,

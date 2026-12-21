@@ -27,8 +27,7 @@ pub(crate) fn open_1st_frame<B: Backend>(term: &mut Terminal<B>, id: &str, cwd: 
         .map_err(|error| error.to_string())
 }
 
-/// Perf suite: a view on CWD with EDITOR in its code tab, the keys in it. Each call: 1 typed
-/// key to the editor, then 1 frame of WIDTH x HEIGHT.
+/// Perf suite: a view on CWD with EDITOR in its code tab. Each call: 1 typed key, then 1 frame of WIDTH x HEIGHT.
 #[cfg(test)]
 pub(crate) fn code_key_frame(
     cwd: &Path,
@@ -53,8 +52,7 @@ pub(crate) fn code_key_frame(
     }
 }
 
-/// EXIT of a sub-thread's view (MAIN: the thread it runs for): back (esc esc) goes to MAIN, not
-/// to the start screen.
+/// EXIT of a sub-thread's view: back (esc esc) goes to MAIN, the thread it runs for, not to the start screen.
 pub(super) fn to_main(exit: Exit, main: Option<&str>) -> Exit {
     match (exit, main.and_then(store::load)) {
         (Exit::Back, Some(thread)) => Exit::Open {
@@ -83,8 +81,7 @@ pub(super) struct Runtime {
     _subscription: subscription::Unsub,
 }
 
-/// A hook of `run_with`, run each loop: what it sees, the events it adds (handled as the
-/// terminal's: a scripted view). True: the view ends.
+/// A hook of `run_with`, run each loop: it adds events, handled as the terminal's. True: the view ends.
 pub(crate) type Hook<'hook> = dyn FnMut(&Peek, &mut Vec<ratatui::crossterm::event::Event>) -> bool + 'hook;
 
 pub(super) enum Step {

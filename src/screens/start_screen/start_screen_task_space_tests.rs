@@ -4,8 +4,7 @@ use crate::domain::spaces::{self, Space};
 use crate::infra::fixture::{sh, temp_dir};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
-/// An app on a new git repo (origin owner HANS) and its spaces dir: personal (GitHub user hans),
-/// work (owner acme, folder ROOT when given).
+/// An app on a new git repo (origin owner HANS) with the spaces personal (user hans) and work (owner acme).
 fn app_with_spaces(tag: &str, work_root: Option<&str>) -> (App, std::path::PathBuf) {
     let repo = temp_dir(&format!("task-space-{tag}"));
     let dir = temp_dir(&format!("task-space-{tag}-spaces"));
@@ -178,8 +177,7 @@ fn new_space_cancel_returns_with_0_change() {
     assert!(app.compose.field == Field::Space);
 }
 
-/// The wide form (sidebar shown): ← on work picks personal, the sidebar takes the keys only from
-/// the 1st space; space picks the space under the cursor.
+/// The wide form: ← on work picks personal, the sidebar takes the keys only from the 1st space.
 #[test]
 fn left_on_the_space_row_picks_the_space_before_then_enters_the_sidebar() {
     let (mut app, _) = app_with_spaces("left", None);

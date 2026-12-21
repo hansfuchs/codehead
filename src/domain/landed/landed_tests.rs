@@ -35,8 +35,7 @@ fn pr(state: State, oid: &str) -> PrSeen {
     }
 }
 
-/// The path of a branch: dirty → unpushed → pushed → PR open → squash merged on the remote:
-/// shipped. The main checkout: on main (dirty or not); a dir without git: 0 code.
+/// A branch: dirty → unpushed → pushed → PR open → squash merged: shipped. A dir without git: 0 code.
 #[test]
 fn a_branch_goes_from_open_to_shipped() {
     let (base, repo, work_tree) = setup("path");
@@ -52,8 +51,7 @@ fn a_branch_goes_from_open_to_shipped() {
     assert!(!Land::Main.open());
     assert_eq!(land(&base, &[]), Land::NoCode, "0 git");
 
-    // a new thread's branch, 0 commit yet: 0 code (not shipped); a branch made at commits
-    // not in the base (a colleague's, fetched): open
+    // a new thread's branch, 0 commit yet: 0 code; a branch at commits not in the base (a colleague's): open
     sh(&repo, "git worktree add -q -b fresh ../f && git branch theirs feat");
 
     assert_eq!(land(&base.join("f"), &[]), Land::NoCode);
@@ -79,8 +77,7 @@ fn a_branch_goes_from_open_to_shipped() {
     assert_eq!(land(&work_tree, &[pr(State::Open, &head)]), Land::PrOpen("r#7".into()));
     assert!(Land::PrOpen("r#7".into()).open() && !Land::Landed.open());
 
-    // squash merge of the 2 commits on the remote: 1 other commit, same content (0 cherry
-    // match: the merge-tree check finds it)
+    // squash merge on the remote: 1 other commit, same content; 0 cherry match, the merge-tree check finds it
     sh(
         &base,
         "git clone -q o.git s 2>/dev/null && cd s && printf 'd\\ne\\n' >> f && git commit -q -am squash && git push -q origin main",
@@ -93,9 +90,7 @@ fn a_branch_goes_from_open_to_shipped() {
     std::fs::remove_dir_all(&base).unwrap();
 }
 
-/// A local merge into main: open until main is pushed, shipped in a repo without a remote. A
-/// closed PR, branch as at the
-/// close: abandoned; a new commit after the close: unpushed.
+/// A local merge into main: open until the push. A closed PR: abandoned; a new commit after it: unpushed.
 #[test]
 fn local_merge_ships_with_the_push_closed_pr_abandons() {
     let (base, repo, worktree) = setup("local");
@@ -191,8 +186,7 @@ fn thread_takes_the_worst_checkout() {
     std::fs::remove_dir_all(&base).unwrap();
 }
 
-/// Dirty checkouts: the thread's count is their sum (the changes view's branch counts); each
-/// checkout keeps its own state.
+/// Dirty checkouts: the thread's count is their sum, each checkout keeps its own state.
 #[test]
 fn a_thread_sums_the_dirty_files_of_its_checkouts() {
     let (base, repo, work_tree) = setup("sum");
@@ -246,8 +240,7 @@ fn thread_land(thread: &store::Thread) -> Land {
     super::thread(thread, &[], &mut Seen::new())
 }
 
-/// The worker reads only what a topic names: a work tree edit → dirty, a git dir change →
-/// refs (a commit, a push); an own action's expected state shows at once.
+/// The worker reads only what a topic names; an own action's expected state shows at once.
 #[test]
 fn worker_reads_what_a_topic_names() {
     let (base, repo, work_tree) = setup("worker");
@@ -320,8 +313,7 @@ fn worker_reads_what_a_topic_names() {
     std::fs::remove_dir_all(&base).unwrap();
 }
 
-/// A thread on main, its change committed there: open until the push, which reaches the worker as
-/// a topic of the remote branch.
+/// A thread on main, its change committed there: open until the push reaches the worker as a topic.
 #[test]
 fn a_thread_on_main_ships_with_the_push() {
     let (base, repo, _) = setup("main-push");
@@ -358,8 +350,7 @@ fn a_thread_on_main_ships_with_the_push() {
     std::fs::remove_dir_all(&base).unwrap();
 }
 
-/// The auto-archive takes a thread with 0 code idle for 30+ days; with the owner's mark: never.
-/// A mark in thread.json reaches the worker's record.
+/// The auto-archive takes a thread with 0 code idle for 30+ days, never one with the owner's mark.
 #[test]
 fn the_auto_archive_leaves_a_marked_thread() {
     let base = std::env::temp_dir().join(format!("codehead-landed-mark-{}", std::process::id()));
@@ -403,8 +394,7 @@ fn the_auto_archive_leaves_a_marked_thread() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// Dirty count: a subagent's worktree and a nested repo inside the checkout, temp files of
-/// atomic writes: 0; each real untracked file and edit: 1.
+/// Dirty count: nested worktrees and repos, temp files of atomic writes: 0; each real file and edit: 1.
 #[test]
 fn nested_worktrees_and_temp_files_are_not_dirty() {
     let dir = std::env::temp_dir().join(format!("ch-landed-nested-{}", std::process::id()));

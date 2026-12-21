@@ -1,5 +1,4 @@
-//! Agents for the screens: list, create, edit, delete (archive), over the TOML roster
-//! (`engine::roster`). Delete takes the agent off its threads.
+//! Agents for the screens: list, create, edit, delete (archive), over the TOML roster (`engine::roster`).
 
 use ratatui::style::Color;
 use std::collections::HashMap;
@@ -8,10 +7,7 @@ use std::path::{Path, PathBuf};
 use crate::domain::palette as theme;
 use crate::engine::{client, roster, store};
 
-/// Agent colors: soft pastels of every hue that sit well next to the lavender accent, after
-/// 90s alpine fleece (sage, mint, glacier, raspberry, butter blocks on lilac). RGB, never ANSI
-/// names: a terminal theme repaints those (an amber theme turns magenta orange).
-/// 0 yellow: yellow is a blocked agent (a question waits on the owner).
+/// RGB, never ANSI names: a terminal theme repaints those. 0 yellow: yellow is a blocked agent.
 pub(crate) const PALETTE: [(&str, (u8, u8, u8)); 23] = [
     ("lavender", (184, 166, 255)),
     ("lilac", (214, 172, 240)),
@@ -94,15 +90,13 @@ pub(crate) struct Agent {
     pub model: Option<String>,
     pub color: Option<String>,
     pub mode: String,
-    /// The profile as 1 text (style, sprite, voice, instructions; see `compose`): what the
-    /// agent editor shows. On disk the parts are fields of the agent's TOML file.
+    /// The profile as 1 text for the agent editor; on disk its parts are fields of the agent's TOML file.
     pub prompt: Option<String>,
     /// Last activity on any thread, in seconds since the epoch.
     pub last_seen: Option<i64>,
     /// Its file says `sandbox = "off"`.
     pub unsandboxed: bool,
-    /// The space it works in (its file, else its account's space): it reaches threads of that
-    /// space and threads of 0 space. None: every thread.
+    /// The space it works in: it reaches threads of that space and of 0 space. None: every thread.
     #[serde(default)]
     pub space: Option<String>,
 }
@@ -216,8 +210,7 @@ pub(crate) fn load() -> Vec<Agent> {
         .collect()
 }
 
-/// `load` without `last_seen` (that reads every thread.json): the roster files only. For screen
-/// opens and ticks; the agents tab reads the full rows in the background.
+/// `load` without `last_seen` (that reads every thread.json): for screen opens and ticks.
 pub(crate) fn roster_only() -> Vec<Agent> {
     let spaces = crate::domain::spaces::all();
 
@@ -403,9 +396,7 @@ pub(crate) fn create(spec: &Spec) -> Result<(), String> {
     roster::save(&record)
 }
 
-/// First launch: 0 agents on disk (archived ones count) → nova on the 1st installed harness
-/// (`harnesses::ALL` order: claude first), the agent form's defaults. 0 menu, 0 form before the
-/// 1st task.
+/// First launch: 0 agents on disk (archived ones count) → nova on the 1st installed harness.
 pub(crate) fn first_agent() -> Result<(), String> {
     if !roster::all().is_empty() {
         return Ok(());
@@ -462,8 +453,7 @@ pub(crate) fn profile_changed(old: &Agent, new: &Agent) -> bool {
     (&old.harness_model(), &old.mode, &old.prompt) != (&new.harness_model(), &new.mode, &new.prompt)
 }
 
-/// A session of OLD resumes under NEW: the same harness, the same session store. Claude
-/// accounts share `~/.claude` (its sessions with them); each codex account keeps its own.
+/// A session of OLD resumes under NEW: Claude accounts share `~/.claude`, each codex account keeps its own.
 pub(crate) fn same_login(old: &Agent, new: &Agent) -> bool {
     let store = |agent: &Agent| match crate::engine::accounts::provider(&agent.harness) {
         Some("codex") => agent.account.clone(),
@@ -476,17 +466,16 @@ pub(crate) fn same_login(old: &Agent, new: &Agent) -> bool {
 /// What `restart` did.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Restart {
-    /// Sessions ended (the next message starts the new profile, the conversation kept), and
-    /// ended where the harness changed (the next message starts fresh).
+    /// Sessions ended: the next message starts the new profile, the conversation kept.
     pub resumed: usize,
+    /// Sessions ended because the harness changed: the next message starts fresh.
     pub stopped: usize,
     /// Mid-turn sessions: left as they are (old profile until their turn ends).
     pub busy: Vec<String>,
     pub failed: Vec<String>,
 }
 
-/// After an edit: the idle sessions of AGENT end, so its next message runs the new profile.
-/// Busy sessions stay: ending them would cut a turn or drop a pending question.
+/// The idle sessions of AGENT end, so its next message runs the new profile. Busy ones stay: 0 turn is cut.
 pub(crate) fn restart(agent: &Agent, same_harness: bool, uses: &[Use], _logs: &Path) -> Restart {
     let mut result = Restart::default();
 
@@ -517,7 +506,6 @@ const VOICE_HEAD: &str = "# Voice";
 const VOICE_INTRO: &str = "Your own voice, on top of the output style: its structure and rules still apply. On conflict, this voice wins for tone, word choice and persona.";
 const PROMPT_HEAD: &str = "# Instructions";
 const SPRITE_HEAD: &str = "# Sprite";
-/// Steps a harness can't do (a tool of another harness): hand off, or name the harness for codehead.
 /// codehead finds `needs harness: <harness>` in a message and suggests agents with that harness.
 const HANDOFF: &str = "# Handoff
 

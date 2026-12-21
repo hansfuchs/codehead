@@ -61,8 +61,7 @@ fn append_action_footer(overview: &mut OverviewRows<'_>, edge: Style, mut detail
     }
 }
 
-/// SPANS as a row of the box: the panel's bg under each span with 0 bg of its own (a button
-/// keeps its color).
+/// SPANS as a row of the box: the panel's bg only under spans with 0 bg of their own (a button keeps its color).
 fn on_panel(spans: Vec<Span<'static>>) -> Line<'static> {
     let bg = theme::pal().surface0;
 
@@ -151,8 +150,7 @@ fn status_button(overview: &OverviewRows<'_>) -> (String, Stop, Style) {
     )
 }
 
-/// A row of the box (a solid panel, its left edge in the state's color): LEFT from its left
-/// edge, BUTTONS up to its right edge.
+/// A row of the box, its left edge in the state's color: LEFT from its left edge, BUTTONS up to its right edge.
 fn boxed(width: usize, edge: Style, left: Vec<Span<'static>>, buttons: Vec<(String, Stop, Style)>) -> Row {
     let room = width.saturating_sub(4);
     let left_width: usize = left.iter().map(Span::width).sum();

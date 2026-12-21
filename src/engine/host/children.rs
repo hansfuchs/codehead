@@ -1,9 +1,7 @@
 use super::{Duration, Host, Instant, KID_DONE, KID_LOST, KID_TEXT, Kind, json, store};
 
 impl Host {
-    /// A sub-thread whose agents are done (1+ turns, 0 busy, 0 waiting message or ask, idle for
-    /// `KID_DONE)`: its result (the last agent text) to the thread it runs for, then it goes (thread
-    /// deleted, host ends).
+    /// A sub-thread whose agents are done and idle for `KID_DONE`: its result goes to its parent, then it is deleted.
     pub(crate) fn kid_check(&mut self) {
         // the cheap checks first: a host at work (each harness line) reads 0 record
         let idle = self.kid.turns > 0
@@ -64,9 +62,7 @@ impl Host {
         self.stopping = true;
     }
 
-    /// Every 5 s, while sub-threads of this thread run: one that is gone (its thread deleted
-    /// without its end) or whose host is down `KID_LOST` after its start ends as failed (thread
-    /// deleted); the held messages go once 0 runs. With or without an open view.
+    /// Every 5 s: a sub-thread that is gone, or whose host is down `KID_LOST` after its start, ends as failed.
     pub(crate) fn kids_check(&mut self) {
         if self.kids_at.elapsed() < Duration::from_secs(5) {
             return;

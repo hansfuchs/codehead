@@ -71,8 +71,7 @@ impl PromptLayout {
     }
 }
 
-/// The parts of the screen in AREA. The code tab has its footer at full width, and while its editor
-/// is alone, 0 rows for the rest.
+/// The parts of the screen in AREA. While the code tab's editor is alone, only it and the footer get rows.
 pub(super) fn layouts(view: &mut View, area: Rect) -> (PromptLayout, ActivityLayout) {
     if view.code_alone() {
         return editor_alone(view, area);
@@ -131,8 +130,7 @@ fn header_height(view: &View, area: Rect) -> u16 {
         .map_or(compact, |rows| rows.max(compact))
 }
 
-/// Text rows of the empty prompt in AREA: 1/4 of the rows over 16, max. `MIN_INPUT_ROWS`; 1 on a short
-/// screen in the changes, merge and files views; $`CODEHEAD_PROMPT_ROWS` over both.
+/// Text rows of the empty prompt in AREA: 1 on a short screen in a side view; `CODEHEAD_PROMPT_ROWS` wins.
 fn least_rows(view: &View, area: Rect) -> u16 {
     if let Some(rows) = crate::infra::config::prompt_rows() {
         return rows.min(INPUT_ROWS);

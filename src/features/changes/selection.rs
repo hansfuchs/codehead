@@ -33,8 +33,7 @@ impl View {
         spots_view(self)
     }
 
-    /// The selected lines per file as patch picks: (path, lines label, pick); 0 changed line
-    /// picked (context only): 0 entry.
+    /// The selected lines per file as (path, lines label, pick); a file with only context lines has 0 entry.
     pub(super) fn picks(&self) -> Vec<(String, String, patch::Pick)> {
         let mut paths: Vec<&String> = self.selection_state.sel.keys().collect();
 
@@ -67,8 +66,7 @@ impl View {
         })
     }
 
-    /// What the owner's message from the changes view takes along: the selected lines, the open
-    /// comments. None: neither.
+    /// What the owner's message takes along: the selected lines and the open comments. None: neither.
     pub(crate) fn context(&self) -> Option<String> {
         context_view(self)
     }
@@ -204,8 +202,7 @@ fn context_view(view: &View) -> Option<String> {
         }
     }
 
-    // only the comments the owner picked (space): 0 with each prompt; every comment: 1 batch
-    // on ctrl+enter, or an agent reads them (MCP `comments`)
+    // only the comments the owner picked: every comment goes as 1 batch on ctrl+enter, or by MCP `comments`
     let picked: Vec<&Comment> = view
         .comment_state
         .comments

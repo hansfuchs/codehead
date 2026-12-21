@@ -1,7 +1,4 @@
-//! A space's own Claude Code state dir (`CLAUDE_CONFIG_DIR`): transcripts, memory, history,
-//! `.claude.json`, todos and MCP servers of that space only. Codex needs 0 dir of its own: a codex
-//! subscription's account dir is its `CODEX_HOME` (its login lives there), and a subscription is
-//! in 1 space; only its `config.toml` is its own (`write_codex_config`: 0 other space's MCP).
+//! A space's own Claude Code state dir (`CLAUDE_CONFIG_DIR`); codex needs only its own `config.toml` per space.
 
 use std::path::{Path, PathBuf};
 
@@ -12,10 +9,7 @@ use crate::domain::spaces::Space;
 /// What a space's claude dir links from `~/.claude`: the owner's prompt files only.
 const CLAUDE_SHARED: [&str; 2] = ["skills", "CLAUDE.md"];
 
-/// The keys of the owner's `settings.json` a space's claude dir gets. Never `env`, `apiKeyHelper`,
-/// `awsAuthRefresh`, `awsCredentialExport`, `otelHeadersHelper` (tokens), `mcpServers`,
-/// `enabledPlugins` (per space), `hooks`, `statusLine` (programs: a work hook must not run on a
-/// personal thread).
+/// The `settings.json` keys a space's claude dir gets: never tokens, MCP servers, plugins or programs (hooks).
 const SETTINGS_KEYS: [&str; 6] = [
     "permissions",
     "model",
@@ -25,8 +19,7 @@ const SETTINGS_KEYS: [&str; 6] = [
     "includeCoAuthoredBy",
 ];
 
-/// The claude state dir of HARNESS on a thread in SPACE: `<data>/spaces/<id>/claude`. None: 0
-/// space, another harness, or SPACE holds the default login (its dir: `~/.claude`).
+/// The claude state dir of a thread in SPACE. None: 0 space, another harness, or SPACE holds the default login.
 pub(crate) fn claude_dir(space: Option<&Space>, harness: &str) -> Option<PathBuf> {
     let space = space?;
     let own = super::harness_of_key(harness) == "claude" && !space.subscriptions.iter().any(|key| key == "claude");
@@ -53,8 +46,7 @@ pub(crate) fn all_claude_projects() -> Vec<PathBuf> {
         .collect()
 }
 
-/// DIR ready for a claude start: `skills` + `CLAUDE.md` linked from `~/.claude`, `settings.json`
-/// copied (`copy_settings`) at each start: an owner edit arrives at the next one.
+/// Prepares DIR at each claude start: links and a `settings.json` copy, so an owner edit arrives at the next one.
 pub(crate) fn prepare_claude_dir(dir: &Path) -> Result<(), String> {
     prepare(dir, &crate::infra::config::home().join(".claude"))
 }
@@ -65,8 +57,7 @@ fn prepare(dir: &Path, own: &Path) -> Result<(), String> {
     super::link_shared(dir, own, &CLAUDE_SHARED);
     copy_settings(&own.join("settings.json"), &dir.join("settings.json"))?;
 
-    // shortcut: a fresh dir gets the onboarding mark only; unverified that a token start (`-p`,
-    // stream-json) needs more of `.claude.json`. Add what the 1st real start asks for.
+    // shortcut: a fresh dir gets the onboarding mark only; add what the 1st real token start asks for.
     let state = dir.join(".claude.json");
     if std::fs::symlink_metadata(&state).is_ok() {
         return Ok(());
@@ -91,8 +82,7 @@ fn copy_settings(own: &Path, target: &Path) -> Result<(), String> {
     crate::engine::write_atomic(target, &bytes).map_err(|error| format!("{}: {error}", target.display()))
 }
 
-/// At host start of THREAD: its space's claude dir takes over the transcripts and memory of the
-/// space's folders from `~/.claude/projects`.
+/// At host start, the space's claude dir takes its folders' transcripts and memory from `~/.claude/projects`.
 pub(crate) fn move_transcripts_of(thread: &crate::engine::store::Thread) {
     let Ok(Some(space)) = crate::domain::spaces::find(thread.space.as_deref()) else {
         return;
@@ -109,9 +99,7 @@ pub(crate) fn move_transcripts_of(thread: &crate::engine::store::Thread) {
     );
 }
 
-/// The project dirs of FROM (Claude Code's `projects`) whose folder lies in SPACE (its longest
-/// root among SPACES') into INTO: a rename, a dir there already merged. 0 file overwritten,
-/// 0-space folders stay.
+/// Moves the project dirs whose folder lies in SPACE from FROM to INTO: 0 file overwritten, 0-space folders stay.
 fn move_transcripts(from: &Path, into: &Path, space: &Space, spaces: &[Space]) {
     let roots: Vec<(&str, String, PathBuf)> = spaces
         .iter()
@@ -148,9 +136,7 @@ fn under(name: &str, encoded: &str) -> bool {
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('-'))
 }
 
-/// A folder beside ROOT encodes to a start of NAME too (`/p/work-old` beside `/p/work`: Claude's
-/// encoding writes `/` and `-` both as `-`): NAME stays. shortcut: a gone sibling or an ancestor
-/// clash (`/p-work` and `/p/work`) is not seen; check deeper when 1 turns up.
+/// shortcut: a gone sibling or an ancestor clash (`/p-work` and `/p/work`) is not seen; check deeper when 1 turns up.
 fn ambiguous(name: &str, root: &Path) -> bool {
     let (Some(parent), Some(own)) = (root.parent(), root.file_name()) else {
         return false;
@@ -164,8 +150,7 @@ fn ambiguous(name: &str, root: &Path) -> bool {
         .any(|entry| under(name, &crate::infra::claude::project_name(&entry.path())))
 }
 
-/// SOURCE into TARGET: a rename when TARGET is absent, else entry by entry (both real dirs); an
-/// entry TARGET holds already stays in SOURCE. SOURCE goes once empty.
+/// Moves SOURCE into TARGET; an entry TARGET holds already stays in SOURCE. SOURCE goes once empty.
 fn merge(source: &Path, target: &Path) {
     let real_dir = |path: &Path| std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir());
 
@@ -186,8 +171,7 @@ fn merge(source: &Path, target: &Path) {
     let _ = std::fs::remove_dir(source);
 }
 
-/// The owner's codex `config.toml` (TEXT) for an account of SPACE: 0 `mcp_servers` entry another
-/// space lists in `mcp` (wall 6). Err: TEXT is 0 TOML.
+/// The owner's codex config without the `mcp_servers` another space lists in `mcp`. Err: TEXT is 0 TOML.
 pub(crate) fn codex_config(text: &str, spaces: &[Space], space: &str) -> Result<String, String> {
     let mut document = text
         .parse::<toml_edit::DocumentMut>()
@@ -210,9 +194,7 @@ pub(crate) fn codex_config(text: &str, spaces: &[Space], space: &str) -> Result<
     Ok(document.to_string())
 }
 
-/// `config.toml` of the codex account home HOME, an account of SPACE: OWN's (`codex_config`), a
-/// file of its own written at each start in place of the link the other accounts get. OWN has
-/// 0 config, or 1 that is 0 TOML: 0 config in HOME either (codex's defaults).
+/// Writes HOME's own `config.toml` at each start, not a link. OWN's config missing or 0 TOML: 0 config in HOME.
 pub(crate) fn write_codex_config(home: &Path, own: &Path, spaces: &[Space], space: &str) {
     let target = home.join("config.toml");
     let text = std::fs::read_to_string(own.join("config.toml")).ok();

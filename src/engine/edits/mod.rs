@@ -1,15 +1,4 @@
-//! What an agent learns of edits in its worktree that it did not make: the owner's (in the IDE,
-//! between turns) and other agents' (their turns). Before a new turn of an agent, the host puts
-//! a note in front of its message: files, new-side line ranges, the owner's diff.
-//!
-//! Records: git trees of the worktree (tracked + untracked, ignored files left out), written
-//! through a temp index: 0 change to the real index, HEAD or a branch. State per thread in
-//! `<thread dir>/edits.json`: the tree at each running turn's start, the tree when the last
-//! agent at work stopped (`quiet`), each agent's last turn end, the changes since.
-//!
-//! - owner edits: from `quiet` to the next turn's start (0 agents at work in between). Edits of
-//!   the owner while an agent works count as that agent's.
-//! - agent edits: from its turn's start to its end.
+//! What an agent learns of edits in its worktree that it did not make: the owner's and other agents'.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -74,9 +63,7 @@ pub(crate) struct State {
     /// The edits in it, 1 by 1.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     steps: Vec<Kept>,
-    /// Files the agents' turns changed, from the repo's top dir → the end of the last such turn
-    /// (unix ms): the landed check of a thread on main, the split of a ship. None: 0 turn ended
-    /// since codehead keeps this record.
+    /// Path from the repo's top dir → end (unix ms) of the last agent turn that changed it. None: 0 turn on record.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     paths: Option<BTreeMap<String, u64>>,
     /// Per agent: the density note of its last turn, for its next message.
@@ -120,8 +107,7 @@ fn git(dir: &Path, args: &[&str], index: Option<&Path>) -> Option<String> {
     crate::infra::git::run(dir, args, index, None).ok()
 }
 
-/// Tree of DIR's worktree now (tracked + untracked files, ignored ones left out). None: not
-/// in a git worktree, or too many untracked files.
+/// Tree of DIR's worktree now, with untracked files. None: not in a git worktree, or too many untracked files.
 pub(crate) fn tree(dir: &Path) -> Option<String> {
     let (index, _) = git_paths(dir)?;
 
@@ -175,9 +161,7 @@ fn write_tree(dir: &Path, real: &Path, store: &[(&str, &std::ffi::OsStr)]) -> Op
     let sequence = NEXT_INDEX.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let tmp = crate::engine::host_temp(&format!("index-{}-{}-{sequence}", std::process::id(), now_ms())).ok()?;
 
-    // a copy of the real index: its stat cache spares hashing unchanged files. With the real
-    // index's mtime: git hashes again each entry not older than its index ("racily clean"); a
-    // copy dated now would pass a same-size edit in the tick of the last index write as clean
+    // keeps the real index's mtime: with a newer one git takes a same-size edit of the same tick as clean
     copy_index(real, &tmp);
 
     let mut env = store.to_vec();
@@ -203,8 +187,7 @@ fn copy_index(real: &Path, tmp: &Path) {
     let _ = crate::infra::agent_files::copy_out(git_dir, name, tmp);
 }
 
-/// A new turn of AGENT starts in DIR (`OTHERS_BUSY`: another agent is mid-turn). Records the
-/// turn's start, closes the owner's edits; returns the note for AGENT (0 changes: None).
+/// Records AGENT's turn start and closes the owner's edits. Returns the note for AGENT (None: 0 changes).
 pub(crate) fn turn_start(id: &str, dir: &Path, agent: &str, others_busy: bool) -> Option<Note> {
     let mode = crate::infra::config::edits();
 
@@ -283,9 +266,7 @@ pub(crate) fn take_density(id: &str, agent: &str) -> Option<String> {
     Some(note)
 }
 
-/// Files the agents of thread ID changed in their turns, from the repo's top dir → the end of
-/// the last such turn (unix ms). None: 0 record (edits off, or 0 turn ended since codehead keeps
-/// it). A shared checkout: a turn's files include what others changed in its time.
+/// Path → end (unix ms) of the last agent turn that changed it; others' edits meanwhile count too. None: 0 record.
 pub(crate) fn own_paths(id: &str) -> Option<BTreeMap<String, u64>> {
     load(id).paths
 }
@@ -333,8 +314,7 @@ pub(crate) fn forget_last_turn(id: &str) {
     save(id, &state);
 }
 
-/// The agent whose turn last changed PATH in DIR (the edits log of thread ID). None: the
-/// owner, or 0 record.
+/// The agent whose turn last changed PATH in DIR. None: the owner, or 0 record.
 pub(crate) fn writer(id: &str, dir: &Path, path: &str) -> Option<String> {
     let state = load(id);
 
@@ -355,8 +335,7 @@ pub(crate) fn writer(id: &str, dir: &Path, path: &str) -> Option<String> {
 }
 
 impl State {
-    /// A turn of AGENT starts at tree NOW, time TS: the owner's edits since the last agent
-    /// stopped (0 agents at work in between) go in the log.
+    /// A turn starts at tree NOW: the owner's edits since the last agent stopped go in the log.
     fn start(&mut self, now: String, ts: u64, agent: &str, others_busy: bool) {
         if !others_busy
             && let Some(quiet) = self.quiet.take()

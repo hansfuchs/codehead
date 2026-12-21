@@ -1,5 +1,4 @@
-//! GitHub Issues over `gh` (logged in already: 0 auth, 0 setup). Status: start assigns the
-//! owner (+ the started label), review sets its label, done closes the issue.
+//! GitHub Issues over `gh`: start assigns the owner, review sets its label, done closes the issue.
 
 use std::path::PathBuf;
 
@@ -23,8 +22,7 @@ impl Tracker for Github {
         Kind::Github
     }
 
-    /// `createLinkedBranch` at the thread's base commit: the remote branch the thread's push then
-    /// fast-forwards (`gh issue develop` branches off the default branch, not the base commit).
+    /// `createLinkedBranch`, as `gh issue develop` branches off the default branch, not the base commit.
     fn link_branch(&self, id: &str, branch: &str, oid: &str) -> Result<(), String> {
         let out = gh(&self.dir, &["issue", "view", id, "--json", "id"])?;
         let value: Value = serde_json::from_str(&out).map_err(|error| format!("gh: {error}"))?;

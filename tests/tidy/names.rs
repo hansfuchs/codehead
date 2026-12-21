@@ -1,6 +1,4 @@
-//! Names a mechanical rename makes: a `_value` or `_2` suffix, a word twice in a row
-//! (`PopupStateState`, `sweep_name_name`), a key code in a fn name (`key_keycode_char`), a
-//! trailing `_`. A leading `_` (`_guard`: held, never read) is fine. Name it after what it holds or does.
+//! Names a mechanical rename makes: a `_value` or `_2` suffix, a word twice, a key code, a trailing `_`.
 
 use syn::visit::Visit;
 use syn::{Field, ImplItemFn, ItemEnum, ItemFn, ItemStruct, PatIdent, TraitItemFn};

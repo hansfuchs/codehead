@@ -1,6 +1,4 @@
-//! Step kinds besides an agent's step: `check` (codehead runs a confirmed check), `if` (a branch
-//! on facts of earlier steps), `gate` (the owner decides), `action` (the sequence's agent does a
-//! fixed job: `do = "draft-pr"`). Their fields in a sequence file, and how they resolve.
+//! Step kinds besides an agent's step (`check`, `if`, `gate`, `action`): their fields and how they resolve.
 
 use std::collections::BTreeMap;
 
@@ -8,8 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Node, Resolved};
 
-/// The kind fields of a sequence file's `[[step]]`. 0 `kind`: the fields say it (`run` → check,
-/// `when` → if, `ask` → gate, `do` → action, else agent).
+/// The kind fields of a `[[step]]`. 0 `kind`: the fields say it (`run`: check, `when`: if, `ask`: gate, `do`: action).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct Kinds {
@@ -31,8 +28,7 @@ pub(crate) struct Kinds {
     /// gate: the owner's question.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ask: Option<String>,
-    /// gate: facts like `when`'s; all hold → the gate passes without the owner (a skipped step
-    /// does not count).
+    /// gate: facts like `when`'s; all hold → it passes without the owner (a skipped step does not count).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub skip_when: Option<BTreeMap<String, String>>,
     /// agent: `verdict`: the step ends with pass / fail and its findings.
@@ -60,8 +56,7 @@ pub(crate) enum Kind {
     Action,
 }
 
-/// An if step, resolved: the facts that must hold (step index, fact), the yes step (0: the next),
-/// the else step and its max rounds (0 else: the owner's call at once).
+/// An if step, resolved. 0 yes step: the next one; 0 else step: the owner's call at once.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Branch {
     pub when: Vec<(usize, String)>,
@@ -115,8 +110,7 @@ impl Kind {
     }
 }
 
-/// The nearest step above AT that does the work: an agent step of the sequence's own agent (a
-/// verdict step only judges, a guest only helps). A red check and an if's else go back there.
+/// The nearest agent step above AT of the sequence's own agent: a red check and an if's else go back there.
 pub(crate) fn worker_above(nodes: &[Resolved], at: usize) -> Option<usize> {
     nodes[..at.min(nodes.len())]
         .iter()
@@ -245,8 +239,7 @@ pub(super) fn branch(node: &Node, at: &impl Fn(&str) -> Option<usize>, errors: &
     Branch { when, yes, otherwise }
 }
 
-/// Errors of the if steps' facts, once every step is resolved: a fact names a step above, of a
-/// kind that has it.
+/// Errors of the if steps' facts, once every step is resolved: a fact names a step above, of a kind that has it.
 pub(super) fn check_facts(nodes: &mut [Resolved]) {
     let steps: Vec<(Kind, bool, String)> = nodes
         .iter()

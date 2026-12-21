@@ -8,8 +8,7 @@ impl View {
         self.menu = Some(crate::screens::quick_menu::Menu::new(items));
     }
 
-    /// The quick commands of the menu (per agent: its sequence, remove, replace). Also sets
-    /// `menu_agents`, the agents the per-agent ids point to.
+    /// The quick commands of the menu. Also sets `menu_agents`, the agents the per-agent ids point to.
     pub(super) fn menu_items(&mut self) -> Vec<crate::screens::quick_menu::Item> {
         let swap = if self.editor_keys() {
             "chat: beside the editor"
@@ -48,8 +47,7 @@ impl View {
         items
     }
 
-    /// The keys of the part that takes the keys now: the footer shows 3 keys only, the quick
-    /// tab the others.
+    /// The keys of the part in focus: the footer shows 3 keys only, the quick tab the others.
     fn key_items(&self) -> Vec<crate::screens::quick_menu::Item> {
         use crate::screens::quick_menu::Item;
 

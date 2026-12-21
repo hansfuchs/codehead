@@ -1,10 +1,4 @@
-//! 50 spawn animations: an agent's 7x4 sprite forms out of braille goo when a thread or codehead
-//! opens. 10 families x 5 variants. Each dot of the sprite's first frame is a blob of goo
-//! (box lines become dots too): blobs near each other melt into 1 mass (a metaball field), they
-//! stick at the start and lag behind (trails), overshoot their place and wobble to rest, then
-//! the blob shrinks to 1 dot and the sprite snaps in, alive.
-//!
-//! The canvas: 13x6 cells (26x24 dots), the sprite at cell (3, 1).
+//! 50 spawn animations: an agent's 7x4 sprite forms out of braille goo on a 13x6 canvas, then snaps in.
 
 use super::glyph::{BG, CORAL, Cell, INK, mix};
 use super::regi::hash;
@@ -54,8 +48,7 @@ pub(crate) fn count() -> usize {
     FAMILIES.len() * 5
 }
 
-/// Dots of a cell as bits (2x4, the braille layout): braille as is, box lines as dots on the
-/// line, inward (COL: the cell's column in the sprite).
+/// Dots of a cell as bits (2x4): braille as is, box lines as dots. COL: the cell's column in the sprite.
 fn mask(ch: char, col: usize) -> [[bool; 2]; 4] {
     let mut dots = [[false; 2]; 4];
     let code = ch as u32;

@@ -1,8 +1,4 @@
-//! What the PR list keeps: 1 pick per filter line (provider, space, scope, state, repo, author)
-//! and a window of days on the last line (updated: from, to).
-//! A line's choices come from the PRs the lines above it keep: the repos of the picked space, the
-//! authors of the picked repo. A picked repo / author / org stays a choice with 0 PRs too, so a
-//! change of a line above never drops a pick without a trace.
+//! What the PR list keeps: 1 pick per filter line, each line's choices from the PRs the lines above it keep.
 
 use serde::{Deserialize, Serialize};
 
@@ -239,8 +235,7 @@ impl Filters {
         self.from.is_none_or(|from| day >= from) && self.to.is_none_or(|to| day <= to)
     }
 
-    /// DAY (None: 0 limit) in the window's field (0: from, else: to). A window that ends before
-    /// it starts: the other field moves to DAY too (a window of 1 day).
+    /// DAY (None: 0 limit) in FIELD (0: from, else: to). A window that ends before it starts becomes 1 day: DAY.
     pub(super) fn set_day(&mut self, field: usize, day: Option<Day>) {
         if field == 0 {
             self.from = day;
@@ -260,9 +255,7 @@ impl Filters {
         self.passes(item, meta, None)
     }
 
-    /// The GitHub search of the PRs these filters show (true: its PRs involve the viewer): a
-    /// full read runs it first, the list shows its PRs in ~1 s. None: the filters keep too many
-    /// PRs for 1 small search (every scope, every space).
+    /// The GitHub search of these filters (true: its PRs involve the viewer). None: too many PRs for 1 small search.
     pub(super) fn search(&self) -> Option<(String, bool)> {
         if self.provider == Some(Provider::GitLab) {
             return None;
@@ -321,8 +314,7 @@ impl Filters {
         }
     }
 
-    /// CHOICE picked. The repos belong to a provider and a space, the authors to a repo: a new
-    /// pick above them puts them back on "all".
+    /// Picks CHOICE. Lines that depend on it (repos on provider and space, authors on repo) go back to "all".
     pub(super) fn set(&mut self, choice: Choice) {
         match choice {
             Choice::Provider(provider) => {

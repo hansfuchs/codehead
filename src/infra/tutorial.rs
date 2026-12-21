@@ -1,7 +1,6 @@
 use crate::infra::gh::{Check, Comment, Commit, Kind as CKind, Label, Pr, State, Thread, Verdict};
 use std::path::{Path, PathBuf};
-/// The tutorial's sandbox repo, when this process runs in the tutorial ($`CODEHEAD_TUTORIAL)`:
-/// 0 IDE opens, 0 browser opens, 0 GitHub call (a mock PR instead).
+/// The tutorial's sandbox repo, if this process runs in the tutorial: 0 IDE, 0 browser, 0 GitHub call there.
 pub(crate) fn active() -> Option<PathBuf> {
     std::env::var_os("CODEHEAD_TUTORIAL")
         .filter(|value| !value.is_empty())

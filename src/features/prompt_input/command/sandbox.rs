@@ -1,5 +1,4 @@
-//! `sandbox` (thread view) → 1 row per agent of the thread + `all agents`: the row's agent leaves
-//! this thread's sandbox, or (outside already) goes back in. The view runs it (`Action::Sandbox`).
+//! `sandbox` → 1 row per agent + `all agents`: leaves this thread's sandbox or goes back in (`Action::Sandbox`).
 
 use super::{Action, Command, Level, Pos, TextArea, UnicodeWidthStr};
 
@@ -14,8 +13,7 @@ pub(crate) enum SandboxState {
     Outside,
     /// 0 sandbox anyway: its profile (`sandbox = "off"`) or the setting.
     Off,
-    /// 0 sandbox on a thread of a space, 2+ spaces: it sees the other spaces, it starts once
-    /// the owner confirms it here (wall 7).
+    /// 0 sandbox on a thread of a space sees the other spaces: it starts once the owner confirms it here (wall 7).
     Unconfirmed,
 }
 

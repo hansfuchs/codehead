@@ -1,6 +1,4 @@
-//! Seatbelt profile of a policy (`sandbox-exec -p`): reads allowed, writes denied, then the
-//! rules (parents first: in a profile the last match wins). 0 Apple Event, 0 Launch Services
-//! open. A proxy endpoint: outbound network to the proxy's port only.
+//! Seatbelt profile of a policy: reads allowed, writes denied, then the rules, parents first (the last match wins).
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -8,8 +6,7 @@ use std::path::PathBuf;
 
 use super::{Endpoint, Network, Policy, Rule};
 
-/// The setuid tools agents and their tests run (a lock script's process check, local CI's CPU
-/// sampling): by name or by path, the system binary.
+/// The setuid tools agents and their tests run, by name or by path: the system binary.
 const SETUID_TOOLS: [&str; 2] = ["/bin/ps", "/usr/bin/top"];
 
 pub(super) fn profile(policy: &Policy) -> String {
@@ -34,9 +31,7 @@ pub(super) fn profile(policy: &Policy) -> String {
         let _ = writeln!(out, "{}", line(*rule, &format!("regex #\"{pattern}\"")));
     }
 
-    // the pinned dirs (bwrap: mount points) stay where they are: a rename or rmdir of the dir
-    // itself fails, writes inside pass. Else `mv .git/worktrees/peer x` takes the peer's
-    // protected files along to a writable name.
+    // a rename or rmdir of a pinned dir fails, else `mv` takes a peer's protected files along to a writable name
     for dir in policy.pins() {
         let _ = writeln!(
             out,
@@ -53,14 +48,10 @@ pub(super) fn profile(policy: &Policy) -> String {
         );
     }
 
-    // other apps run outside the sandbox: 0 Apple Event (`osascript … do script`), 0 Launch
-    // Services open (`open x.command`)
+    // other apps run outside the sandbox: 0 Apple Event (`osascript`), 0 Launch Services open (`open x.command`)
     out.push_str("(deny appleevent-send)\n(deny lsopen)\n");
 
-    // macOS refuses a setuid exec inside Seatbelt (`operation not permitted: /bin/ps`): the
-    // system tool runs outside the sandbox. It reads the process list, writes nothing; a
-    // setuid exec drops DYLD_* env. A copy without the setuid bit runs, but reads 0 CPU time
-    // of any process (`ps -o time=`: 0:00.00)
+    // macOS refuses a setuid exec inside Seatbelt: the tool runs outside it, reads the process list, writes nothing
     for tool in SETUID_TOOLS {
         let _ = writeln!(out, "(allow process-exec (with no-sandbox) (literal {}))", quote(tool));
     }
@@ -83,9 +74,7 @@ pub(super) fn profile(policy: &Policy) -> String {
     out
 }
 
-/// The dirs between a hidden dir and a rule's path inside it (the hidden dir too): a stat of
-/// them passes, their contents stay hidden. git resolves a worktree's real path dir by dir: a
-/// worktree inside the hidden worktrees dir fails else ("Invalid path"). bwrap: a tmpfs there.
+/// The dirs from a hidden dir down to a rule's path in it: a stat passes, as git resolves a worktree's path dir by dir.
 fn passages(rules: &[(Rule, PathBuf)]) -> BTreeSet<PathBuf> {
     let hidden: Vec<&PathBuf> = rules
         .iter()

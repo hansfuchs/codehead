@@ -1,9 +1,4 @@
-//! MCP servers whose OAuth sign-in codehead holds (`servers::Server::oauth`), for every agent in
-//! every harness, in the sandbox too. The sandbox hides the keychain, where the tokens live; so
-//! an agent's harness runs `codehead mcp-bridge <server>` (stdio, `relay`), which hands each
-//! JSON-RPC message to the thread's host (op `mcp`). The host, outside the sandbox, posts it to
-//! the server with the token (`forward`), refreshes a token the server refuses, and hands the
-//! answers back. 0 token ever enters a sandbox.
+//! MCP servers whose OAuth sign-in codehead holds: the host forwards the calls, so 0 token enters a sandbox.
 
 mod http;
 mod oauth;
@@ -30,8 +25,7 @@ pub(crate) fn sign_out(name: &str) {
     oauth::forget(name);
 }
 
-/// Host op `mcp` {server, message, session, agent}: MESSAGE posted to the server. Reply: the
-/// server's messages and its session id.
+/// Host op `mcp`: posts MESSAGE to the server. Reply: the server's messages and its session id.
 pub(crate) fn forward(request: &Value) -> Value {
     match call(request) {
         Ok((messages, session)) => json!({"ok": true, "messages": messages, "session": session}),
@@ -62,8 +56,7 @@ fn call(request: &Value) -> Result<(Vec<Value>, String), String> {
     exchange(&server, &request["message"].to_string(), session)
 }
 
-/// BODY (1 JSON-RPC message) to SERVER in SESSION: (the server's messages, its session id). A
-/// token the server refuses (401): 1 refresh, 1 more try.
+/// The server's messages and its session id. A token the server refuses (401): 1 refresh, 1 more try.
 pub(crate) fn exchange(server: &Server, body: &str, session: Option<&str>) -> Result<(Vec<Value>, String), String> {
     let token = oauth::access_token(server, None)?;
     let mut reply = post(server, &token, body, session)?;
@@ -104,8 +97,7 @@ fn post(server: &Server, token: &str, body: &str, session: Option<&str>) -> Resu
     http::request("POST", url, &headers, Some(body), CALL_SECONDS)
 }
 
-/// The JSON-RPC messages of an answer BODY: 1 object, a batch, or the events of a stream (an
-/// event's `data:` lines joined).
+/// BODY is 1 object, a batch, or the events of a stream (an event's `data:` lines joined).
 pub(crate) fn messages_of(body: &str) -> Vec<Value> {
     let trimmed = body.trim();
     if trimmed.is_empty() {

@@ -1,14 +1,11 @@
-//! The sequences editor and the agents as sections of the settings: the settings feature draws its
-//! rail, the sequences feature / the agent cards the rest. `Tab::Sequences`, `Tab::Agents` = the settings
-//! tab with that sub-tab open.
+//! The sequences editor and the agents as sub-tabs of the settings (`Tab::Sequences`, `Tab::Agents`).
 
 use super::{App, Frame, KeyEvent, Rect, Tab};
 use crate::features::settings::Sub;
 use crate::ui::theme;
 
 impl App {
-    /// The tab follows the settings' sub-tab: sequences open → `Tab::Sequences`, agents → `Tab::Agents`,
-    /// another → settings.
+    /// The tab follows the settings' sub-tab: `Tab::Sequences`, `Tab::Agents`, else settings.
     pub(super) fn sync_settings_sub(&mut self) {
         if !matches!(self.tab, Tab::Settings | Tab::Sequences | Tab::Agents) {
             return;
@@ -32,8 +29,7 @@ impl App {
         }
     }
 
-    /// A sign-in the mcp sub-tab or a space asked for: the plain terminal runs it
-    /// (`Suspend::Login`, `Suspend::SignIn`).
+    /// A sign-in the mcp sub-tab or a space asked for runs in the plain terminal.
     pub(super) fn take_mcp_login(&mut self) {
         let Some(settings) = self.settings.as_mut() else {
             return;

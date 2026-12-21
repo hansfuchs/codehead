@@ -1,15 +1,8 @@
-//! Paths in a work tree that are never the work of a checkout: the temp files of atomic writes
-//! and editor scratch files (they live for ms to s, then vanish: a row that comes and goes), and
-//! nested repos (a subagent's worktree inside the checkout: its own changes, its own view), and
-//! the empty mount points a sandboxed agent session leaves.
+//! Paths that are never the work of a checkout: temp and scratch files, nested repos, a sandbox's empty mount points.
 
 use std::path::Path;
 
-/// PATH (relative or absolute, `/` separated) names a temp or scratch file:
-/// - Claude Code's atomic write: `<file>.tmp.<pid>.<12 hex>`, older `<file>.tmp.<8 hex>`
-/// - vim: `4913` (its write test), `<file>~` (write backup), `.<file>.swp` … `.swa`, `.swx` (swap:
-///   a rewrite every 4 s while the buffer is open)
-/// - emacs: `.#<file>` (lock), `#<file>#` (auto save)
+/// PATH names a temp or scratch file: Claude Code's atomic write, vim's swap and backup, emacs's lock and auto save.
 pub(crate) fn transient(path: &str) -> bool {
     let name = path.trim_end_matches('/').rsplit('/').next().unwrap_or_default();
 
@@ -21,14 +14,12 @@ pub(crate) fn transient(path: &str) -> bool {
         || atomic_temp(name)
 }
 
-/// REL (a path git listed in TOP) is a nested repo or worktree: git lists one as `<dir>/` (a
-/// plain untracked dir: its files one by one), or the dir holds a `.git` entry.
+/// REL is a nested repo or worktree: git lists it as `<dir>/`, or the dir holds a `.git` entry.
 pub(crate) fn nested_repository(top: &Path, rel: &str) -> bool {
     rel.ends_with('/') || top.join(rel).join(".git").exists()
 }
 
-/// The paths a harness's sandbox (Claude Code's bubblewrap) masks in the session's work dir: 1
-/// absent in the checkout gets an empty file as the mount point, which stays after the session.
+/// The paths Claude Code's sandbox masks in the work dir: an absent one gets an empty file that outlives the session.
 const SANDBOX_MOUNTS: [&str; 24] = [
     ".bash_profile",
     ".bashrc",
@@ -56,8 +47,7 @@ const SANDBOX_MOUNTS: [&str; 24] = [
     ".claude/workflows",
 ];
 
-/// REL (an untracked path git listed in DIR) is a sandbox's mount point: a masked path, 0 bytes.
-/// The same path with text in it: the owner's file, it shows.
+/// REL (untracked, in DIR) is a sandbox's mount point: a masked path, 0 bytes. With text in it: the owner's file.
 pub(crate) fn sandbox_mount(dir: &Path, rel: &str) -> bool {
     SANDBOX_MOUNTS.contains(&rel)
         && std::fs::symlink_metadata(dir.join(rel)).is_ok_and(|entry| entry.is_file() && entry.len() == 0)

@@ -1,5 +1,4 @@
-# The ASCII lab: its own crate, outside codehead's package. 0 CI, 0 git hook, 0 tidy:
-# `cargo fmt`, `cargo clippy` and `cargo test` of the repo root do not see it.
+# The ASCII lab: its own crate, so `cargo fmt`, `clippy` and `test` of the repo root do not see it.
 [package]
 name = "lab"
 version = "0.0.0"

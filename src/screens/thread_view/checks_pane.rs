@@ -1,7 +1,4 @@
-//! The checks box right of the prompt: the checks that failed in the thread, red until a later
-//! run of the same command passes (then green). As high as the prompt box; a click on its
-//! frame or its `more` row opens it upwards (all checks, each with its result, wrapped), as the
-//! tokens box. A click on a check: the chat on the check's run, open.
+//! The checks box right of the prompt: a failed check stays red until a later run of the same command passes.
 
 use super::{Frame, KeyCode, KeyEvent, Line, Paragraph, Position, Rect, Span, View, chat, theme};
 use ratatui::widgets::Clear;
@@ -32,8 +29,7 @@ impl ChecksPane {
         }
     }
 
-    /// CHECKS as a box in AREA (next to the prompt box, as high), the failed ones first; more
-    /// than its rows: the last row counts the rest. Open: the box grows up to TOP.
+    /// CHECKS as a box in AREA, failed ones first, the last row counts the rest. Open: it grows up to TOP.
     pub(super) fn draw(&mut self, frame: &mut Frame, area: Rect, checks: &[chat::Check], top: u16) {
         self.rows.clear();
         self.rect = Rect::default();
@@ -107,8 +103,7 @@ impl ChecksPane {
     }
 }
 
-/// The box as a section: its title row ` checks … 2 ✗ 1 ✓` (red while a check fails, else
-/// green), the fold mark on its bottom row, the section bg under all.
+/// The box as a section: its title row is red while a check fails, else green.
 fn draw_frame(frame: &mut Frame, outer: Rect, checks: &[chat::Check], expanded: bool) {
     let pal = theme::pal();
     let failed = checks.iter().filter(|check| check.failed).count();
@@ -151,8 +146,7 @@ fn failed_first(checks: &[chat::Check]) -> Vec<usize> {
     order
 }
 
-/// How many checks of LINES (rows per check) fit in HEIGHT rows: all, else as many as leave 1
-/// row for the rest line.
+/// How many checks of LINES (rows per check) fit in HEIGHT rows: all, else 1 row stays free for the rest line.
 fn shown_count(lines: &[Vec<Line<'static>>], height: usize) -> usize {
     let fits = |room: usize| {
         lines
@@ -233,8 +227,7 @@ fn rest_line(rest: &[&chat::Check], width: u16) -> Line<'static> {
 }
 
 impl View {
-    /// A click on the checks box. On a check: the chat on the check's run, the run open. On the
-    /// rest of the box: the box opens / closes.
+    /// A click on a check: the chat on the check's run, open. On the rest of the box: it opens / closes.
     pub(super) fn mouse_checks(&mut self, at: Position, click: bool) -> bool {
         if !self.checks_pane.rect.contains(at) {
             return false;

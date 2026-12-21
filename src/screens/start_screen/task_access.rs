@@ -1,5 +1,4 @@
-//! The task's access row: the sandbox access of the new thread (the settings' defaults, the
-//! owner's changes for this task on top). Enter / click: the access panel.
+//! The task's access row: the new thread's sandbox access, the owner's changes on top of the settings' defaults.
 
 use super::{App, Field, Frame, KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind, Position, Rect, Style};
 

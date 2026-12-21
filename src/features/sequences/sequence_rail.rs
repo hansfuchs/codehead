@@ -1,14 +1,4 @@
-//! The rail of a sequence: 1 row per node (number, mark, title, tags), loops and gate outcomes as arcs
-//! right of the titles. Each arc has its own column (shorter arcs inside) so nested loops stay
-//! readable; the target end has `◀`, the label sits right of the arcs on the source row. The sequence
-//! builder and the thread's sequence box draw with it.
-//!
-//! ```text
-//!  3  plan              ◀──┐
-//!  4  owner-gate     ⏸  ───┘ changes
-//!  6  peer-review       ◀──┐
-//!  7  address-review    ───┘ ↺ until 0 findings · max 3
-//! ```
+//! The rail of a sequence: 1 row per node, loops and gate outcomes as arcs right of the titles.
 
 use std::ops::ControlFlow;
 
@@ -29,8 +19,7 @@ pub(crate) struct Row {
     pub tags: Vec<(String, Style)>,
 }
 
-/// Draw ROWS from OFFSET into AREA (1 row each), the arcs, row CURSOR highlighted (FOCUS: the
-/// accent pill, else the panel bg). Returns the rects of the drawn rows: (rect, row index).
+/// Draws ROWS from OFFSET into AREA, row CURSOR highlighted; returns the drawn rows as (rect, row index).
 pub(crate) fn draw(
     buf: &mut Buffer,
     area: Rect,
@@ -52,8 +41,7 @@ pub(crate) fn draw(
     order.sort_by_key(|&arc| (arcs[arc].from.abs_diff(arcs[arc].to), arcs[arc].from));
     let arcs_w = arcs_width(arcs).min(area.width / 2);
 
-    // the titles' column: as wide as the widest row (the arcs right next to it), the labels
-    // keep 12+ columns
+    // the titles' column: as wide as the widest row, but the labels keep 12+ columns
     let natural = rows
         .iter()
         .map(|row| {

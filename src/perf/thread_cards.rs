@@ -1,5 +1,4 @@
-//! The thread list: the card read (background). Sized
-//! like the owner's machine: 140 threads, 101 archived, logs of 600 KB.
+//! The thread list's background card read, sized like the owner's machine: 140 threads, 101 archived, 600 KB logs.
 
 use std::path::PathBuf;
 
@@ -58,8 +57,7 @@ fn threads() -> CardsFixture {
     CardsFixture { root, ids }
 }
 
-/// The background read of every card (`thread_card::load`): cold (1st read of the process) and
-/// warm (0 log changed). Its end puts the cards on screen.
+/// The background read of every card: cold (1st read of the process) and warm (0 log changed).
 pub(super) fn read() {
     let fixture = threads();
 

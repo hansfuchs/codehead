@@ -127,8 +127,7 @@ fn staged_lines_leave_out_test_files() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A pass stamps the tree: a 2nd ship on it skips the check, a changed file runs it again, a
-/// failure stamps 0, a tree the turn checks passed skips it.
+/// A pass stamps the tree: a 2nd ship skips the check, a changed file runs it again, a failure stamps 0.
 #[test]
 fn the_check_runs_once_per_tree() {
     let _env_lock = crate::engine::ENV_LOCK

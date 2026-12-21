@@ -1,21 +1,4 @@
-//! Issue trackers: GitHub Issues (`gh`), GitLab issues (`glab`), Linear (GraphQL over `curl`,
-//! personal API key). 1 trait, configured per repo in `.codehead/tracker.toml` (git-tracked):
-//!
-//! ```toml
-//! [tracker]
-//! kind = "linear"        # github | gitlab | linear
-//! team = "ENG"           # linear: the team key (empty: the issues assigned to the key's user)
-//! status = true          # status back: start → started, PR → review, merged → done
-//!
-//! [tracker.states]       # linear: workflow state names; github / gitlab: labels
-//! started = "In Progress"
-//! review = "In Review"
-//! done = "Done"
-//! ```
-//!
-//! The Linear key: `$LINEAR_API_KEY`, else the keychain (service `codehead`, account `linear`;
-//! `codehead linear-key` stores it).
-//! 0 webhook, 0 trigger: codehead polls when the owner opens a picker or a thread.
+//! Issue trackers (GitHub, GitLab, Linear) behind 1 trait, configured per repo in `.codehead/tracker.toml`.
 
 use std::path::{Path, PathBuf};
 
@@ -32,8 +15,7 @@ pub(crate) use config::{Config, Kind, States};
 pub(crate) use images::{download as download_images, links as image_links};
 pub(crate) use linear::{store_key as store_linear_key, stored as linear_key_stored};
 
-/// `codehead linear-key`: the Linear API key from stdin (never an argument: shell history, `ps`)
-/// into the keychain.
+/// The Linear API key from stdin into the keychain: an argument would show in the shell history and `ps`.
 pub(crate) fn linear_key_main() -> ! {
     use std::io::BufRead as _;
 
@@ -105,8 +87,7 @@ pub(crate) trait Tracker: Send + Sync {
     fn set_status(&self, id: &str, phase: Phase) -> Result<(), String>;
     fn link_pr(&self, id: &str, url: &str) -> Result<(), String>;
 
-    /// The thread's BRANCH linked to issue ID, made at commit OID (GitHub's "Development" box).
-    /// Others: 0 call (Linear links its own branch names, GitLab the MR's `Closes #n`).
+    /// Links BRANCH, made at commit OID, to issue ID on GitHub. Others: 0 call, they link by themselves.
     fn link_branch(&self, _id: &str, _branch: &str, _oid: &str) -> Result<(), String> {
         Ok(())
     }
@@ -120,8 +101,7 @@ pub(crate) trait Tracker: Send + Sync {
     }
 }
 
-/// The tracker of REPO: its `.codehead/tracker.toml`. None: 0 tracker configured, or a tracker
-/// kind another space lists in `mcp` (wall 6: it reaches that space's repos only).
+/// The tracker of REPO. None: 0 configured, or a kind another space lists in `mcp` (it reaches only its repos).
 pub(crate) fn open(repo: &Path) -> Option<Box<dyn Tracker>> {
     let config = Config::load(repo)?;
     let spaces = crate::domain::spaces::all();
@@ -157,8 +137,7 @@ pub(crate) fn config_path(repo: &Path) -> PathBuf {
     repo.join(".codehead").join("tracker.toml")
 }
 
-/// The branch name for ISSUE: the tracker's own, else `<prefix>/<id>-<title slug>` (GitHub,
-/// GitLab: the id first, as their "create branch" buttons name it).
+/// The branch name for ISSUE: the tracker's own, else `<prefix>/<id>-<title slug>`.
 pub(crate) fn branch_name(issue: &Issue, prefix: &str) -> String {
     if let Some(branch) = issue.branch.as_ref().filter(|branch| !branch.trim().is_empty()) {
         return branch.trim().to_string();

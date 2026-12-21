@@ -143,8 +143,7 @@ impl Act {
         }
     }
 
-    /// CARD is a target of the mark action: not archived, and the action changes its section
-    /// or its mark.
+    /// CARD is a target of the mark action: not archived, and the action changes its section or its mark.
     fn marks(self, card: &Card) -> bool {
         if card.archived() {
             return false;
@@ -169,8 +168,7 @@ impl Act {
     }
 }
 
-/// The cards as the job on IDS leaves them, on screen before its end: moved (archive, unarchive,
-/// delete: over every read until the job's end), marked.
+/// Shows the cards as the job on IDS leaves them, before its end.
 fn show_at_once(act: Act, ids: &[String], thread_list: &mut ThreadList) {
     let mut cards = thread_list.cards.clone();
 

@@ -12,8 +12,7 @@ const NO_SUMMARY: &str = "Details";
 
 /// The folds of a text: which are open, where the render is in them.
 pub(super) struct Folds<'source> {
-    /// The folds the reader flipped. None: 0 folds, `<details>` is a line break (every view
-    /// but a PR's).
+    /// The folds the reader flipped. None: 0 folds, `<details>` is a line break (every view but a PR's).
     toggled: Option<&'source [usize]>,
     /// The folds read so far: the index of the next one.
     seen: usize,
@@ -59,8 +58,7 @@ impl<'source> Folds<'source> {
     }
 }
 
-/// PART read as a part of a fold: its tags, the text a closed fold hides. False: 0 fold part,
-/// the HTML render draws it.
+/// PART read as a part of a fold. False: 0 fold part, the HTML render draws it.
 pub(super) fn fold_tag(state: &mut MarkdownState<'_>, part: &HtmlPart<'_>) -> bool {
     if state.table.is_some() || !state.folds.active() {
         return false;
@@ -209,8 +207,7 @@ fn fresh_block(state: &MarkdownState<'_>) -> Block {
     }
 }
 
-/// The HTML at AT starts a fold right below the summary of the fold before it: a list of folds,
-/// 0 gap between them.
+/// The HTML at AT starts a fold right below the summary of the fold before it: 0 gap in a list of folds.
 pub(super) fn joins_fold(state: &MarkdownState<'_>, at: usize) -> bool {
     let next = state.markdown.get(at..).unwrap_or_default().trim_start();
     let tag = "<details";

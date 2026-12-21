@@ -27,8 +27,7 @@ impl View {
         self.layout.short() && self.side_view()
     }
 
-    /// The columns the wide view left of the chat fills at most. The merge view's PR text has a
-    /// cap: the chat takes the columns right of it, else they stay empty.
+    /// The most columns the wide view fills; the merge view's PR text has a cap, the chat takes the rest.
     fn view_cap(&self, area: Rect) -> u16 {
         let room = left_share(area);
 
@@ -66,8 +65,7 @@ impl View {
             return (top, chat, editor);
         }
 
-        // wide changes / merge / files view: the view left at full height; the chat column right
-        // of it (the stream, the prompt) is laid out below as the whole area
+        // wide view: it takes the left at full height, the chat column right of it is laid out below as the whole area
         let wide = self.side_view() && self.layout.split && area.width >= SPLIT_MIN;
 
         self.layout.wide_split = wide;
@@ -109,8 +107,7 @@ fn left_share(area: Rect) -> u16 {
     area.width * 3 / 5
 }
 
-/// AREA as the view (left, `LEFT_W` columns), 1 empty column, the chat column right of it. 0
-/// divider: the chat column's solid bg sets it apart.
+/// AREA as the view (left, `left_w` columns), 1 empty column and the chat column, set apart by its solid bg.
 fn split_changes_left(area: Rect, left_w: u16) -> (Rect, Option<Rect>) {
     (
         Rect {

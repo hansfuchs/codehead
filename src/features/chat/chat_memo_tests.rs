@@ -150,8 +150,7 @@ fn a_full_draw_warms_exactly_the_bodies_it_draws() {
         crate::ui::markdown::set_marks(Vec::new());
         let again = text(&draw(&thread, look, 90, &colors, &[], &fold, &Picker::default()));
 
-        // 80 prompts, 80 answers: a warmed body under a key the draw never asks for would be 1
-        // entry more per message
+        // a warmed body under a key the draw never asks for would be 1 entry more per message
         assert_eq!(warmed, again, "{look:?}");
         assert_eq!(entries, 160, "{look:?}");
     }

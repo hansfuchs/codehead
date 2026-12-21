@@ -58,8 +58,7 @@ fn ref_deletes_and_maintenance_stay_inside_the_repo() {
     assert!(gate("commit -m x").is_err());
 }
 
-/// A path the agent names from its cwd: absolute for the host at the checkout's root. A live
-/// thread's checkout: never removed or moved.
+/// A path from the agent's cwd becomes absolute for the host. A live thread's checkout: never removed or moved.
 #[test]
 fn worktree_paths_go_absolute_and_live_checkouts_stay() {
     let here = Path::new("/repo/app/sub");

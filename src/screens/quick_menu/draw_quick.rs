@@ -1,5 +1,4 @@
-//! The quick tab's list: per section a heading and its commands. More lines than the body
-//! holds: the list follows the cursor, a `↑ n more` / `↓ n more` line at each cut edge.
+//! The quick tab's list: commands under section headings; it follows the cursor, cut edges show `n more`.
 
 use super::{Frame, Item, Line, Menu, Modifier, Paragraph, Rect, Span, Style, theme, thread_card};
 
@@ -51,8 +50,7 @@ impl Menu {
     }
 }
 
-/// Line AT of ROWS on a cut edge of the view (its 1st line: FIRST): the arrow to the commands
-/// out of view on that side, their count.
+/// Line AT on a cut edge of the view (FIRST: its 1st line): the arrow and the count of commands out of view there.
 fn cut_edge(rows: &[Row<'_>], first: usize, at: usize, height: usize) -> Option<(char, usize)> {
     let last = first + height - 1;
 
@@ -100,8 +98,7 @@ fn commands(rows: &[Row<'_>]) -> usize {
     rows.iter().filter(|row| matches!(row, Row::Command(..))).count()
 }
 
-/// The 1st line in view: WAS, moved so that line CURSOR shows (1 line off a cut edge: that
-/// edge holds the `more` line).
+/// The 1st line in view: WAS, moved so line CURSOR shows, 1 line off a cut edge (it holds the `more` line).
 fn offset(was: usize, cursor: usize, count: usize, height: usize) -> usize {
     if count <= height {
         return 0;

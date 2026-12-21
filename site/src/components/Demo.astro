@@ -1,7 +1,5 @@
 ---
-/** Recordings of the real TUI: 1 tab per script in scripts/demo/recordings/*.md (its
- * frontmatter: label, order, caption), the clip from site/public/demo/<name>.mp4. The clips play
- * in order: the tab of the playing clip fills as a progress bar, the next one starts at its end. */
+/** Recordings of the real TUI, 1 tab per script in scripts/demo/recordings/*.md; the clips play in order. */
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -106,8 +104,7 @@ const first = clips[0];
     // the end of a clip: the next tab
     video.addEventListener('ended', () => show(at + 1, true));
     tabs.forEach((b, i) => b.addEventListener('click', () => show(i, true)));
-    // play while in view only
-    // pause / play: a paused player stays paused when it scrolls back into view
+    // play while in view only; a paused player stays paused when it scrolls back into view
     toggle?.addEventListener('click', () => {
       held = !held;
       toggle.textContent = held ? 'play' : 'pause';

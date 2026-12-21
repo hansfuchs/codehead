@@ -1,14 +1,11 @@
-//! The PR links of a thread's log: every `github.com/owner/name/pull/123` an agent or a tool
-//! wrote, an example in a doc or a number that never was among them. Only the PRs GitHub knows
-//! get a tab.
+//! The PR links of a thread's log; only the PRs GitHub knows get a tab, as a log also has example links.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use crate::infra::gh::PrRef;
 
-/// LINKS without the PRs that are not on GitHub (EXISTS asks GitHub: once per PR, an answer
-/// stays for the session). 0 answer: the link stays, the next read asks again.
+/// LINKS without the PRs that are not on GitHub. 0 answer from EXISTS: the link stays, the next read asks again.
 pub(super) fn real(links: &[PrRef], exists: &dyn Fn(&PrRef) -> Result<bool, String>) -> Vec<PrRef> {
     static KNOWN: OnceLock<Mutex<HashMap<PrRef, bool>>> = OnceLock::new();
 

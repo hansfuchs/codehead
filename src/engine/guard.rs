@@ -1,5 +1,4 @@
-//! What an ACP agent in autopilot may run without the owner: everything but the calls that are
-//! hard to take back. Those wait for an answer, like in supervised mode.
+//! What an ACP agent in autopilot may run without the owner: everything but calls that are hard to take back.
 
 use serde_json::Value;
 
@@ -55,8 +54,7 @@ pub(crate) fn risky(input: &Value) -> bool {
     !cmd.is_empty() && patterns().iter().any(|pattern| pattern.is_match(&cmd))
 }
 
-/// The host answers this permission request of an ACP agent in MODE itself: TOOL its name,
-/// KIND the ACP kind (read, edit, execute, …).
+/// The host answers this permission request of an ACP agent itself. KIND: the ACP kind (read, edit, execute, …).
 pub(crate) fn auto_allow(mode: &str, tool: &str, kind: &str, input: &Value) -> bool {
     if own_tool(tool, kind) {
         return true;
@@ -71,9 +69,7 @@ pub(crate) fn auto_allow(mode: &str, tool: &str, kind: &str, input: &Value) -> b
     }
 }
 
-/// TOOL (of the ACP KIND) is 1 of codehead's own MCP tools: `codehead` as its server, then 1 of
-/// its tool names (`mcp__codehead__send`, `codehead_send`). A title that only mentions
-/// codehead (a shell command's text) is not.
+/// Needs `codehead` as the server, then 1 of its tool names: a title that only mentions codehead is not enough.
 pub(crate) fn own_tool(tool: &str, kind: &str) -> bool {
     // a familiar kind (execute, edit, …) is never an MCP tool of codehead
     if !matches!(kind, "" | "other") {

@@ -46,9 +46,7 @@ impl View {
         }
     }
 
-    /// The repo tabs: 1 row on top of the review column (right of the panel, which keeps its
-    /// full height); the branch tabs of the picked repo under them (1 branch too: the owner
-    /// sees which branch shows). The changes view keeps the rows free, the tabs go into them.
+    /// The repo tabs and the picked repo's branch tabs go into rows the changes view keeps free over the review.
     pub(super) fn draw_changes_with_repo_tabs(&mut self, frame: &mut Frame, area: Rect) {
         if self.checkout_state.checkouts.is_empty() {
             self.load_checkouts();
@@ -129,8 +127,7 @@ fn draw_merge_pane(view: &mut View, frame: &mut Frame<'_>, area: Rect, left: Opt
     }
 }
 
-/// The files view in AREA; wide (LEFT): the stream in the chat column, the files left (as the
-/// changes view).
+/// The files view in AREA; wide (LEFT): the files left, the stream in the chat column.
 fn draw_files_pane(view: &mut View, frame: &mut Frame, area: Rect, left: Option<Rect>) {
     let files_area = match left {
         Some(left) => {

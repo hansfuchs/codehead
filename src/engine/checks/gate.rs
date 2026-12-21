@@ -1,5 +1,4 @@
-//! The ship gate (guardrails 1, 3, 4, 6): what blocks a ship now, the overrides, the PR body's
-//! evidence section.
+//! The ship gate: what blocks a ship now, the overrides, the PR body's evidence section.
 
 use std::fmt::Write as _;
 
@@ -42,9 +41,7 @@ const TEST_DIRS: [&str; 8] = [
     "fixtures",
 ];
 
-/// PATH is a test file: in a test dir (`tests/`, `__tests__/`), or named like one (`test_x.py`,
-/// `x_test.go`, `x_tests.rs`, `x.test.ts`, `x.spec.js`, `XTest.java`). Not by a substring:
-/// `latest.rs`, `inspect.ts`, `attestation.rs` are code.
+/// PATH is in a test dir or named like a test. Not by a substring: `latest.rs`, `inspect.ts` are code.
 pub(crate) fn is_test(path: &str) -> bool {
     let mut parts: Vec<&str> = path.split('/').collect();
     let name = parts.pop().unwrap_or_default();
@@ -81,8 +78,7 @@ pub(crate) fn untested(changed: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// The gate for LEDGER, the worktree at TREE (None: unknown), UNREAD files in the changes view,
-/// EXTRA items (the benches' `bench due: x`, regressions).
+/// The gate at worktree TREE (None: unknown), with UNREAD files in the changes view and EXTRA bench items.
 pub(crate) fn evaluate(ledger: Option<&Ledger>, tree: Option<&str>, unread: usize, extra: Vec<String>) -> Gate {
     let mut items = Vec::new();
 
@@ -133,8 +129,7 @@ fn ledger_items(ledger: &Ledger, tree: Option<&str>, items: &mut Vec<String>) {
     }
 }
 
-/// The owner ships thread ID despite ITEMS at worktree TREE: the override goes into the ledger
-/// (and from there into the PR body).
+/// The owner ships despite ITEMS: the override goes into the ledger, and from there into the PR body.
 pub(crate) fn add_override(id: &str, items: &[String], tree: &str) {
     let record = Override {
         at: crate::engine::now_ms(),

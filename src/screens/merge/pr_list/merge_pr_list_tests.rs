@@ -180,8 +180,7 @@ fn the_repos_follow_the_space_and_the_authors_follow_the_repo() {
     list.bar.picked.scope = Scope::All;
     list.bar.picked.space = Space::Org("acme".into());
 
-    // the repo with the latest activity first, 0 owner in a space of 1 owner; a repo with 0 PRs
-    // never shows
+    // the repo with the latest activity first, 0 owner name in a space of 1 owner, 0 repo without PRs
     assert_eq!(labels(&list, Line::Repo), ["all", "api 3", "web 1"]);
     assert_eq!(labels(&list, Line::Author), ["all", "ann 2", "bob 1", "me 1"]);
 

@@ -47,8 +47,7 @@ impl SequencesTab {
     }
 }
 
-/// Gate, loop, outcome and save-as-step keys shape agent steps: on another kind they say what
-/// edits it.
+/// Gate, loop, outcome and save-as-step keys shape agent steps: on another kind they say what edits it.
 fn refuses_kind_edit(tab: &mut SequencesTab, key: KeyEvent) -> bool {
     let edits = matches!(key.code, KeyCode::Char('g' | 'L' | 'l' | 'o' | 'O' | '+' | '-' | 's'));
     let kind = tab

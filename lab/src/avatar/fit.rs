@@ -1,5 +1,4 @@
-//! Lab only: the zoom share per shape (fit_table.rs, made by `just lab fit`), so no shape leaves
-//! the 7x4 box while it moves. A catalog longer than the table: 1 (run `just lab fit`).
+//! Lab only: the zoom share per shape, so no shape leaves the 7x4 box while it moves.
 
 #[path = "fit_table.rs"]
 mod table;

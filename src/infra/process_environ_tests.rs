@@ -24,8 +24,7 @@ fn a_short_area_is_none() {
     assert_eq!(environ, None);
 }
 
-/// A hidden environment takes the value of the nearest readable parent; a readable parent
-/// without the variable, or 1 the scan did not see: 0 value.
+/// A hidden environment takes the nearest readable parent's value; 0 value: a parent without it or not in the scan.
 #[test]
 fn a_hidden_environment_takes_the_value_of_its_parent() {
     let seen = HashMap::from([
@@ -44,8 +43,7 @@ fn a_hidden_environment_takes_the_value_of_its_parent() {
     assert_eq!(values, vec![Some("t".into()), Some("t".into()), None, None]);
 }
 
-/// A shell with a variable, its `sleep` child (macOS: an Apple binary, its environment hidden):
-/// both found with the value.
+/// A shell with a variable and its `sleep` child (macOS: its environment is hidden): both found with the value.
 #[test]
 fn a_process_and_its_child_are_found() {
     let shell = if cfg!(target_os = "macos") {

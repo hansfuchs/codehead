@@ -1,7 +1,4 @@
-//! A sequence's wait (a gate, a loop or a check at its max) and the prompt: what ctrl+enter does while
-//! the sequence waits. A message goes to the waiting agent and the wait stays. A gate's outcome back
-//! to a step (`changes`) picked with an empty prompt is armed: the next ctrl+enter answers the
-//! gate with it, the prompt's text says what to change.
+//! What ctrl+enter does while a sequence waits: a message to the waiting agent, or the gate's armed outcome.
 
 use super::View;
 
@@ -36,8 +33,7 @@ impl View {
         self.gate_choice.as_ref().filter(|armed| armed.ask == ask.id)
     }
 
-    /// Outcome CHOICE of the gate of sequence row BAR, picked with an empty prompt: the prompt takes
-    /// the keys, its next send answers the gate.
+    /// Outcome CHOICE of the gate of row BAR, picked with an empty prompt: the prompt's next send answers the gate.
     pub(super) fn arm_choice(&mut self, bar: usize, ask: &str, choice: &str) {
         let target = self.sequence_bars[bar].outcome_target(choice).unwrap_or_default();
 
@@ -66,8 +62,7 @@ impl View {
         }
     }
 
-    /// ctrl+enter: the armed outcome with the prompt's text, else the message (a sequence waits: to
-    /// its agent, the wait stays).
+    /// ctrl+enter: the armed outcome with the prompt's text, else the message (to the waiting agent, the wait stays).
     pub(super) fn submit_at_wait(&mut self) {
         let text = self.prompt.input.text();
 
@@ -88,8 +83,7 @@ impl View {
         self.agents.reply_to = None;
     }
 
-    /// What the keys do while a sequence's wait shows, for the prompt's bottom border: the 1st text
-    /// that fits WIDTH columns. None: 0 wait shown, or the picker's own keys (0 prompt text).
+    /// The keys during a sequence's wait, the 1st text that fits WIDTH. None: 0 wait shown, or the picker has the keys.
     pub(super) fn wait_hint(&self, width: usize) -> Option<String> {
         let agent = self.waiting_agent()?;
         let filled = !self.prompt.input.is_empty();

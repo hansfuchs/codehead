@@ -85,8 +85,7 @@ fn a_pr_title_and_body_are_text_never_flags() {
     assert!(gh(&["api", "--title", "https://example.com"]).is_err());
 }
 
-/// The login checks agents and repo scripts run (`gh auth status`, a signer's `gh api user`):
-/// through the host, the token never printed.
+/// The login checks of agents and repo scripts (`gh auth status`) go through the host, the token never printed.
 #[test]
 fn gh_login_checks_run_token_stays_masked() {
     let gh = |words: &[&str]| check_gh(&strings(words), Some("o/r"), None);
@@ -289,8 +288,7 @@ fn gh_stays_in_the_checkouts_repo() {
     assert_eq!(super::super::remote_rules::github_repo("/srv/git/x.git"), None);
 }
 
-/// lefthook clones its remotes into the main checkout's `.git`: the host runs that clone for a
-/// repo of the checkout's owner, never another call there.
+/// lefthook clones into the main checkout's `.git`: the host runs that for a repo of its owner, 0 other call there.
 #[test]
 fn a_lefthook_clone_in_the_main_checkouts_git_dir_runs() {
     let base = std::env::temp_dir().join(format!("codehead-remote-lefthook-{}", std::process::id()));

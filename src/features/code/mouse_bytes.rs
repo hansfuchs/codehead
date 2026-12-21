@@ -1,6 +1,4 @@
-//! A mouse event over the editor as the bytes a terminal sends its program: SGR reports
-//! (`CSI < b;x;y M/m`) once the program turned mouse reporting on; the wheel as arrow keys on
-//! its alternate screen (alternate scroll) when it did not.
+//! A mouse event as the bytes a terminal sends: SGR reports, or arrow keys for the wheel if reporting is off.
 
 use alacritty_terminal::term::TermMode;
 use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};

@@ -1,10 +1,8 @@
-//! Sub-threads whose end never came (their parent's host died, the parent was archived or
-//! deleted): 0 host watches them, 0 list shows them. They go at the start.
+//! Sub-threads whose end never came (parent's host died, parent archived or deleted): they go at the start.
 
 use super::{client, store};
 
-/// The age a sub-thread needs before the sweep looks at it: a sub-thread in its start is in 0
-/// parent's `kids` yet.
+/// The age a sub-thread needs before the sweep looks at it: at its start it is in 0 parent's `kids` yet.
 const YOUNG_MS: u64 = 10 * 60 * 1000;
 
 /// The orphaned sub-threads (`orphans`) deleted, with what they left. How many.
@@ -18,8 +16,7 @@ pub(crate) fn sweep_orphan_subs() -> usize {
     gone.len()
 }
 
-/// The ids among THREADS of sub-threads older than `YOUNG_MS` (NOW: ms) with 0 host whose parent
-/// is gone, archived, or does not list them.
+/// The sub-threads older than `YOUNG_MS` with 0 host whose parent is gone, archived, or does not list them.
 fn orphans(threads: &[store::Thread], now: u64) -> Vec<String> {
     threads
         .iter()

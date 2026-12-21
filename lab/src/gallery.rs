@@ -1,5 +1,4 @@
-//! 1 avatar category as a gallery: the picked avatar in every status + its spawn on top, the
-//! grid of all below (by the status and spawn filters).
+//! 1 avatar category as a gallery: the picked avatar in every status + its spawn on top, the grid of all below.
 
 use std::cell::Cell as Shared;
 

@@ -1,7 +1,6 @@
 use super::*;
 
-/// A running sub-thread (and its held messages): 0 chat rows. Its end: a message of its agent
-/// tagged `subthread`, with its result (a box of its own, 0 merge with the agent's messages).
+/// A running sub-thread has 0 chat rows; its end is a message tagged `subthread` in a box of its own.
 #[test]
 fn a_sub_thread_shows_in_the_chat_only_at_its_end_as_its_agents_message() {
     let mut thread = Thread::default();

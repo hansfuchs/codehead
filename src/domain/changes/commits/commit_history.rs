@@ -15,10 +15,7 @@ pub(crate) fn backup_ref(thread: &str) -> String {
 
     format!("refs/codehead/uncommit/{safe}")
 }
-/// Uncommit PICKS (oids) in DIR: they leave the history, the later commits get replayed on top
-/// of what stays. The worktree stays byte for byte; the picked changes show as uncommitted. A
-/// later commit's change that conflicts with the change taken out: out of the history too
-/// (cascade). HEAD must still be HEAD (else an agent committed meanwhile: 0 change).
+/// PICKS leave the history, the worktree stays as is. HEAD must still be HEAD: an agent may commit meanwhile.
 pub(crate) fn uncommit(dir: &Path, picks: &[String], head: &str, thread: &str) -> Result<Uncommitted, String> {
     let now = git(dir, &["rev-parse", "HEAD"])?.trim().to_string();
     if now != head {
@@ -147,8 +144,7 @@ fn copy_index(index: &Path, tmp: &Path) -> Result<(), String> {
     crate::infra::agent_files::copy_out(git_dir, name, tmp).map_err(|error| format!("index copy: {error}"))
 }
 
-/// The merged index TMP written into LOCK (codehead's own file there). false: a read or write
-/// error, the old index stays.
+/// The merged index TMP written into LOCK. False: a read or write error, the old index stays.
 fn into_lock(tmp: &Path, lock: &mut std::fs::File) -> bool {
     use std::io::Write;
 
@@ -164,10 +160,7 @@ fn reject_root_commit(oid: &str, parents: &[String]) -> Option<Result<Uncommitte
     None
 }
 
-/// HEAD from OLD to NEW with the index along, under the index lock (0 agent `git commit` / `add`
-/// between the two): the new index = a 2-way merge (`read-tree -m OLD NEW`) of a copy of the
-/// index (staged entries, skip-worktree bits, stat data stay; a path both staged and changed by
-/// the move: the index stays as it was, DONE says so). The old HEAD: THREAD's backup ref.
+/// HEAD from OLD to NEW with a 2-way merged index, under the index lock: 0 agent `git commit` / `add` between.
 pub(crate) fn move_head(dir: &Path, old: &str, new: &str, thread: &str, done: &mut Uncommitted) -> Result<(), String> {
     let index =
         std::path::PathBuf::from(git(dir, &["rev-parse", "--path-format=absolute", "--git-path", "index"])?.trim());
@@ -176,16 +169,14 @@ pub(crate) fn move_head(dir: &Path, old: &str, new: &str, thread: &str, done: &m
     // the merge's index: codehead's own temp file, never 1 in the git dir the agent writes
     let tmp = temp_index("uncommit-index")?;
 
-    // host file: create_new: a planted link fails, never written through; the new index goes
-    // into this fd, never by the lock's path
+    // host file: create_new fails on a planted link; the new index goes into this fd, never by the lock's path
     let mut lock_file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&lock)
         .map_err(|_| "the index is locked (an agent's git runs): try again".to_string())?;
 
-    // the lock is ours until the rename puts it in the index's place (then another git may take a
-    // new one: 0 remove after that)
+    // after the rename another git may take a new lock: 0 remove then
     let mut renamed = false;
     let result = (|| {
         // a missing index (0 file yet): the merge starts from an empty one
@@ -212,9 +203,7 @@ pub(crate) fn move_head(dir: &Path, old: &str, new: &str, thread: &str, done: &m
         git(dir, &["update-ref", "-m", "codehead: uncommit", "HEAD", new, old])
             .map_err(|error| format!("HEAD moved meanwhile: {error}"))?;
 
-        // HEAD moved: the new index in place through the lock file (as git writes it); a write
-        // error: the old index stays (the note says so), 0 Err after HEAD moved
-        // host file: a rename moves the entry, 0 link followed
+        // host file: a rename moves the entry, 0 link followed. A write error: the old index stays, 0 Err
         renamed = merged && into_lock(&tmp, &mut lock_file) && std::fs::rename(&lock, &index).is_ok();
         done.index_kept = !renamed;
         Ok(())
@@ -232,8 +221,7 @@ pub(crate) fn move_head(dir: &Path, old: &str, new: &str, thread: &str, done: &m
 
     result
 }
-/// Commit C (parent P) replayed on CUR: its tree. A conflicted path keeps CUR's version (C's
-/// change of it: out of the history, noted in DONE).
+/// Commit C (parent P) replayed on CUR: its tree. A conflicted path keeps CUR's version, noted in DONE.
 pub(crate) fn replay(
     dir: &Path,
     cur: &str,

@@ -1,8 +1,4 @@
-//! Who sends a host command. Every sandbox reaches the host sockets (the git and gh shims need
-//! them), so a socket alone proves nothing: each request carries a token. The owner's key and
-//! the agents' tokens live in `<run>/keys` (0700), which every sandbox hides
-//! (`sandbox::build`). An agent gets its own token in its env ($`CODEHEAD_TOKEN`): its
-//! host binds the agent's name to it and takes only the agent ops from it.
+//! Who sends a host command: every sandbox reaches the host sockets, so each request carries a token.
 
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -84,8 +80,7 @@ pub(crate) fn owner_key() -> Option<String> {
     }
 }
 
-/// The token of AGENT on THREAD: made once, kept for the run dir's life (a host that starts
-/// again gives the same token to the same agent).
+/// The token of AGENT on THREAD, kept for the run dir's life: a host that starts again gives the same one.
 pub(crate) fn agent_token(thread: &str, agent: &str) -> Option<String> {
     let path = tokens_path(thread)?;
     let _lock = super::lock(&path.with_extension("lock"), true).ok()?;
@@ -121,8 +116,7 @@ pub(crate) fn role(thread: &str, token: Option<&str>) -> Role {
         .map_or(Role::Anyone, |(agent, _)| Role::Agent(agent))
 }
 
-/// REQUEST as ROLE may send it: the owner's as is; an agent's only with an agent op, its own
-/// name in every field that names the sender. Err: the op is not ROLE's.
+/// REQUEST as ROLE may send it: an agent's gets its own name as the sender. Err: the op is not ROLE's.
 pub(crate) fn authorize(role: &Role, mut request: Value) -> Result<Value, String> {
     let op = request["op"].as_str().unwrap_or_default().to_string();
 

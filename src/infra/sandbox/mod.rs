@@ -1,9 +1,4 @@
-//! The OS sandbox around each harness process (setting `sandbox = "os"`, the default):
-//! bubblewrap on Linux, Seatbelt on macOS. Write: the thread's checkouts, temp, the harness's
-//! state, tool caches, + what the owner's access allows. Hidden: secrets, `.env*` outside the
-//! checkouts, + what the access hides. Read only: what the access says. Network: on,
-//! or only through codehead's proxy (`network = "allow"`). The guard (`engine::guard`) stays as
-//! the 2nd layer; the policy of a thread comes from `engine::sandbox`.
+//! The OS sandbox around each harness process (`sandbox = "os"`, the default): bubblewrap on Linux, Seatbelt on macOS.
 
 mod bwrap;
 pub(crate) mod container;
@@ -44,8 +39,7 @@ pub(crate) enum Network {
     Proxy(Endpoint),
 }
 
-/// Where the proxy listens: a Unix socket (Linux: a bridge inside the sandbox listens on
-/// `BRIDGE_PORT`), or a TCP port on localhost (macOS).
+/// Where the proxy listens: a Unix socket (Linux: a bridge in the sandbox leads to it) or a localhost TCP port (macOS).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Endpoint {
     Unix(PathBuf),
@@ -63,13 +57,10 @@ pub(crate) struct Policy {
     pub read: Vec<PathBuf>,
     /// Read only, also inside a write path (`.git/config`, `.git/hooks`).
     pub protect: Vec<PathBuf>,
-    /// Written for the sandbox's life only, the owner's copy unchanged (bwrap; elsewhere: write):
-    /// sources the owner's next build runs (`~/.cargo/registry/src/*/build.rs`).
+    /// Written for the sandbox's life only (bwrap; elsewhere: write): sources the owner's next build runs.
     pub layered: Vec<PathBuf>,
     pub network: Network,
-    /// The proxy of the agent's own shell commands (the harness's sandbox sends them there):
-    /// `network` less the model vendors' API hosts. A harness reaches its API, a command it
-    /// runs never uploads there (an API key of the attacker's, a file of the owner's).
+    /// The proxy of the agent's own shell commands: 0 model vendor hosts, so a command never uploads there.
     pub tools: Option<PathBuf>,
     /// The thread's ports reached from outside its own network (a dev server it starts).
     pub publish: Option<Publish>,
@@ -77,11 +68,9 @@ pub(crate) struct Policy {
     pub docker: Option<docker::Docker>,
     /// codehead's SSH agent proxy (`ssh_agent`): the owner's own agent stays hidden.
     pub ssh_agent: Option<PathBuf>,
-    /// Git config of the sandbox's git, command scope (`GIT_CONFIG_COUNT`): the sandbox's own
-    /// hooks dir per repo (`engine::sandbox::hooks`).
+    /// Git config of the sandbox's git, command scope: the sandbox's own hooks dir per repo (`engine::sandbox::hooks`).
     pub git_config: Vec<(String, String)>,
-    /// Rules on paths by regex, after the path rules, in order (Seatbelt only; bwrap binds
-    /// paths, 0 regex): Claude's scratchpads of another space's folders (`engine::sandbox::walls`).
+    /// Rules on paths by regex, after the path rules, in order. Seatbelt only: bwrap binds paths, 0 regex.
     pub patterns: Vec<(Rule, String)>,
 }
 
@@ -96,8 +85,7 @@ pub(crate) enum Rule {
 }
 
 impl Policy {
-    /// The rules of the policy, parents before children (a child rule wins inside its parent):
-    /// the own worktree writes inside the hidden worktrees dir, a token hides inside a cache.
+    /// The rules of the policy, parents before children: a child rule wins inside its parent.
     pub(crate) fn rules(&self) -> Vec<(Rule, PathBuf)> {
         let mut rules = self.own_rules();
 
@@ -127,10 +115,7 @@ impl Policy {
     }
 }
 
-/// Each dir between a write path and a rule's path inside it, bound again (writable): a mount
-/// point, which rename(2) refuses to move. Else `mv ~/.claude x && mkdir ~/.claude` swaps a
-/// read-only `settings.json` for the agent's, `mv ~/go/pkg x` takes a layer away, `mv
-/// ~/projects x` puts a fake repo where host-side git looks.
+/// Dirs between a write path and a rule's path in it, bound again: else a `mv` of one takes the rule's path away.
 fn pinned(rules: &[(Rule, PathBuf)]) -> Vec<(Rule, PathBuf)> {
     let enclosing = |path: &Path| {
         rules
@@ -246,15 +231,12 @@ fn probe() -> Result<Backend, String> {
     }
 }
 
-/// The sandbox state for the cards: the loaded settings, the probe's result. None: the probe
-/// runs still (`probe_soon`).
-/// UNSANDBOXED: the agent's file says `sandbox = "off"`.
+/// The sandbox state for the cards. None: the probe runs still. UNSANDBOXED: the agent's file says `sandbox = "off"`.
 pub(crate) fn status(unsandboxed: bool) -> Option<Status> {
     status_of(&tier(), unsandboxed)
 }
 
-/// `status` of TIER. A remote tier: the box's own OS sandbox wraps the harnesses (the box's
-/// host checks it, this machine's probe says 0 about it).
+/// `status` of TIER. A remote tier: the box's host checks its own sandbox, this machine's probe says 0 about it.
 pub(crate) fn status_of(tier: &Tier, unsandboxed: bool) -> Option<Status> {
     match tier {
         _ if unsandboxed => Some(Status::Off),
@@ -271,15 +253,13 @@ pub(crate) fn status_of(tier: &Tier, unsandboxed: bool) -> Option<Status> {
     }
 }
 
-/// The fds a child of COMMAND (from `command`) needs beyond its streams, for a start without
-/// `pre_exec`: (fd here, its number in the child). Linux: a bwrap command's seccomp filter.
+/// The fds a child of COMMAND needs beyond its streams, for a start without `pre_exec`: (fd here, number in the child).
 #[cfg(target_os = "linux")]
 pub(crate) fn inherited(command: &Command) -> std::io::Result<Vec<(std::os::fd::OwnedFd, i32)>> {
     seccomp::inherited(command)
 }
 
-/// The command that runs BIN under POLICY in BACKEND, in CWD (a container's workdir). EXE:
-/// codehead (the proxy bridge, the shims).
+/// The command that runs BIN under POLICY in BACKEND, in CWD. EXE: codehead (the proxy bridge, the shims).
 pub(crate) fn command(backend: &Backend, policy: &Policy, bin: &str, cwd: &Path, exe: &Path) -> Command {
     let mut command = match backend {
         Backend::Bwrap(path) => {
@@ -358,9 +338,7 @@ pub(crate) fn set_git_config(command: &mut Command, pairs: &[(String, String)]) 
     command.envs(git_config_env(pairs, first));
 }
 
-/// PAIRS as git's env (`GIT_CONFIG_KEY_<n>`, `GIT_CONFIG_VALUE_<n>`, `GIT_CONFIG_COUNT`) from
-/// index FIRST. 0 pair: 0 var. Never `GIT_CONFIG_PARAMETERS`: the harness's spawn sets that one
-/// after this.
+/// PAIRS as git's env from index FIRST. Never `GIT_CONFIG_PARAMETERS`: the harness's spawn sets that one after this.
 pub(crate) fn git_config_env(pairs: &[(String, String)], first: usize) -> Vec<(String, String)> {
     if pairs.is_empty() {
         return Vec::new();
@@ -392,8 +370,7 @@ fn tools_args(socket: &Path) -> [std::ffi::OsString; 3] {
     ]
 }
 
-/// The localhost port the agent's own shell commands reach their proxy on (`Policy::tools`),
-/// else the harness's (`proxy_port`).
+/// The localhost port of the proxy for the agent's own shell commands (`Policy::tools`), else the harness's.
 pub(crate) fn tools_port(policy: &Policy) -> Option<u16> {
     match (&policy.tools, &policy.network) {
         (Some(_), Network::Proxy(Endpoint::Unix(_))) => Some(TOOLS_PORT),
@@ -431,8 +408,7 @@ fn set_proxy_env(command: &mut Command, port: u16) {
         .env("no_proxy", "localhost,127.0.0.1,::1");
 }
 
-/// A sandbox proof test skips on a machine without the sandbox (WHY), unless
-/// $`CODEHEAD_REQUIRE_SANDBOX` is set (CI): there a skip fails, never passes unseen.
+/// Skips a sandbox proof test on a machine without the sandbox (WHY); with $`CODEHEAD_REQUIRE_SANDBOX` (CI) it fails.
 #[cfg(test)]
 pub(crate) fn skip_unsandboxed(why: &str) {
     assert!(
@@ -451,14 +427,12 @@ pub(crate) fn skip_unsandboxed(why: &str) {
     }
 }
 
-/// A test that needs WHAT skips inside a macOS sandbox (an agent's check run), which forbids
-/// it: a sandbox of its own, loopback sockets, a pty, the process list. True: skipped.
+/// A test that needs WHAT skips inside a macOS sandbox, which forbids it. True: skipped.
 #[cfg(test)]
 pub(crate) fn skip_nested(what: &str) -> bool {
     static NESTED: OnceLock<bool> = OnceLock::new();
 
-    // asked of the OS, not of `MARK`: `.cargo/config.toml` empties it for every test. A
-    // sandboxed process may not start a sandbox of its own
+    // asked of the OS, not of `MARK` (tests empty it): a sandboxed process may not start a sandbox of its own
     let nested = *NESTED.get_or_init(|| {
         Command::new("/usr/bin/sandbox-exec")
             .args(["-p", "(version 1)(allow default)", "/usr/bin/true"])

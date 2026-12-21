@@ -1,5 +1,4 @@
-//! `.codehead/checks.toml`: the commands the lead confirmed, 1 per kind. An empty command = the
-//! kind has 0 check in this repo (confirmed, never asked again).
+//! `.codehead/checks.toml`: the commands the lead confirmed, 1 per kind. Empty: 0 check, never asked again.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};

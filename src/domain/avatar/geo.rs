@@ -1,8 +1,4 @@
-//! The geo, bio and space avatars: a base (platonic solids, prisms, pyramids, tori, frames, stacks
-//! (this file); math shapes, gems, life forms, space bodies and craft (math.rs, gems.rs, bio.rs,
-//! space.rs)) times a motion (spin, tumble, snap, twist, pulse, morph, slice, orbit, wobble,
-//! still). Each fits a sphere of radius ~1.15. Rendered in braille, 7x4 cells. The catalog: the
-//! 3 families of families.rs, in their order.
+//! The geo, bio and space avatars: a base times a motion, each inside a sphere of radius ~1.15.
 
 use super::bio::Bio;
 use super::gems::Gem;

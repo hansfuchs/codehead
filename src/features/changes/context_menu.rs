@@ -24,8 +24,7 @@ impl View {
             .flatten()
     }
 
-    /// Where the context menu opens: right of the panel at its cursor row (as the ship menu
-    /// did), else above / below the review's cursor row.
+    /// Where the context menu opens: right of the panel at its cursor row, else above / below the review's cursor row.
     pub(crate) fn ctx_place(&self) -> crate::ui::context_menu::Place {
         ctx_place_view(self.peek.as_deref().filter(|_| !self.scm.focus).unwrap_or(self))
     }

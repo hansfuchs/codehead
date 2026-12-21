@@ -22,8 +22,7 @@ pub(crate) fn repo_of(path: &Path) -> Option<PathBuf> {
 
     common.parent().map(Path::to_path_buf)
 }
-/// DIR is a linked worktree (`git worktree add`): its `.git` file points into
-/// `<repo>/.git/worktrees/` (a submodule's points into `.git/modules/`: 0). Filesystem only.
+/// DIR is a linked worktree: its `.git` file points into `.git/worktrees/` (a submodule's: `.git/modules/`).
 pub(crate) fn linked_worktree(dir: &Path) -> bool {
     let Ok(text) = std::fs::read_to_string(dir.join(".git")) else {
         return false;
@@ -43,9 +42,7 @@ pub(crate) fn linked_worktree(dir: &Path) -> bool {
 
     names.windows(2).any(|pair| pair[0] == ".git" && pair[1] == "worktrees")
 }
-/// Main checkout of the git repo that holds PATH, by the file system only (0 git runs: the threads
-/// tabs call it per row): the nearest `.git` dir, or for a linked worktree the repo its `.git`
-/// file points to (`gitdir: <repo>/.git/worktrees/<name>`).
+/// Main checkout of the repo that holds PATH, by the file system only: the threads tabs call it per row.
 pub(crate) fn repo_root(path: &Path) -> Option<PathBuf> {
     for dir in path.ancestors().filter(|dir| !dir.as_os_str().is_empty()) {
         let marker = dir.join(".git");
@@ -72,8 +69,7 @@ pub(crate) fn repo_root(path: &Path) -> Option<PathBuf> {
 fn resolve_git_directory(dir: &Path, gitdir: PathBuf) -> PathBuf {
     if gitdir.is_relative() { dir.join(gitdir) } else { gitdir }
 }
-/// Repo of a thread: the owner's pick, else its project dir's, else its worktree's, else the
-/// 1st repo its agents edited in (a thread in a dir without git, `engine::checkouts`).
+/// Repo of a thread: the owner's pick, else its project dir's, its worktree's, the 1st its agents edited in.
 pub(crate) fn repo_of_thread(thread: &Thread) -> Option<PathBuf> {
     picked_or_found(
         thread.repo.as_deref(),
@@ -164,8 +160,7 @@ pub(crate) fn branches(repo: &Path) -> Vec<String> {
         .map(String::from)
         .collect()
 }
-/// Branch checked out at PATH ("" when detached), by the file system only (a git run: ~13 ms):
-/// the HEAD of its checkout (a linked worktree: the HEAD in its git dir).
+/// Branch checked out at PATH ("" when detached), by the file system only: a git run takes ~13 ms.
 pub(crate) fn current_branch(path: &Path) -> String {
     let Some(top) = toplevel(path) else {
         return String::new();
@@ -193,16 +188,14 @@ pub(crate) fn current_branch(path: &Path) -> String {
         .and_then(|content| content.trim().strip_prefix("ref: refs/heads/").map(String::from))
         .unwrap_or_default()
 }
-/// Top dir of the checkout (main or linked worktree) that holds PATH, by the file system only:
-/// the nearest dir with a `.git` dir or file.
+/// Top dir of the checkout (main or linked worktree) that holds PATH, by the file system only.
 pub(crate) fn toplevel(path: &Path) -> Option<PathBuf> {
     path.ancestors()
         .filter(|dir| !dir.as_os_str().is_empty())
         .find(|dir| dir.join(".git").exists())
         .map(Path::to_path_buf)
 }
-/// DIR on the default branch (main, else master) with an upstream: `git pull --ff-only` first
-/// (30 s max, 0 prompt). None: another branch or 0 upstream (0 pull). Err: git's last line.
+/// Pulls the default branch at DIR (30 s max). None: another branch or 0 upstream. Err: git's last line.
 pub(crate) fn update_default(dir: &Path) -> Option<Result<String, String>> {
     let branch = current_branch(dir);
     if branch != "main" && branch != "master" {
@@ -219,14 +212,11 @@ pub(crate) fn update_default(dir: &Path) -> Option<Result<String, String>> {
 
     Some(pulled.map(|_| branch))
 }
-/// Checkouts (main checkout included) by branch: branch → path. The file system first (the
-/// repo's `HEAD`, `worktrees/*/{HEAD,gitdir}`: 0 git spawn on the UI thread), else `git
-/// worktree list`.
+/// All checkouts, branch → path. The file system first (0 git spawn on the UI thread), else `git worktree list`.
 pub(crate) fn checkouts(repo: &Path) -> std::collections::HashMap<String, String> {
     checkouts_fs(repo).unwrap_or_else(|| checkouts_git(repo))
 }
-/// The common git dir of the checkout at REPO (a linked worktree: its main repo's). None: 0 git
-/// repo there, or a layout the file system read does not know.
+/// The common git dir of the checkout at REPO. None: 0 git repo, or a layout this read does not know.
 pub(crate) fn common_dir(repo: &Path) -> Option<PathBuf> {
     let top = toplevel(repo)?;
     let marker = top.join(".git");
@@ -319,8 +309,7 @@ pub(crate) fn worktrees_dir(repo: &Path) -> PathBuf {
 pub(crate) fn worktree_path(repo: &Path, branch: &str) -> PathBuf {
     worktrees_dir(repo).join(branch.replace('/', "-"))
 }
-/// A new linked worktree of REPO on BRANCH (made from HEAD when it does not exist):
-/// `<data>/worktrees/<repo>/<branch>`. Returns its path.
+/// Adds a linked worktree of REPO on BRANCH (made from HEAD when it does not exist). Returns its path.
 pub(crate) fn add_worktree(repo: &Path, branch: &str) -> Result<PathBuf, String> {
     let path = worktree_path(repo, branch);
     if path.exists() {
@@ -361,10 +350,7 @@ pub(crate) fn unpushed(branch: &str, path: &Path) -> usize {
 
     if ok { out.trim().parse().unwrap_or(0) } else { 0 }
 }
-/// Linked worktree WT of repo MAIN out, in ms: the dir moves to the trash (1 rename), git forgets
-/// it (its admin dir under `.git/worktrees/` goes), `rm -rf` deletes the files in its own process
-/// (a 3 GB `node_modules`: ~30 s; it outlives the UI). Another file system (rename fails): `git
-/// worktree remove --force`, the slow way. Uncommitted files: the caller's (stash first).
+/// Moves the dir to the trash (`rm -rf` runs on its own, it can take 30 s). The caller stashes uncommitted files.
 pub(crate) fn drop_worktree(main: &Path, checkout: &Path) -> Result<(), String> {
     let admin = std::fs::read_to_string(checkout.join(".git"))
         .ok()

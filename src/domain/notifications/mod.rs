@@ -102,8 +102,7 @@ pub(crate) struct Note {
     /// Unix ms of the event: the jump target, the seen check.
     pub ts: u64,
     pub text: String,
-    /// A reply note: the comment (the jump opens the changes view on it). A system note: the
-    /// command that fixes it (enter copies it).
+    /// A reply note: the comment the jump opens. A system note: the command that fixes it (enter copies it).
     pub comment: String,
 }
 
@@ -117,8 +116,6 @@ impl Note {
         }
     }
 }
-
-// ---------- derive ----------
 
 // ---------- state ----------
 
@@ -204,9 +201,7 @@ fn save_marks(name: &str, marks: &mut HashMap<String, u64>, keep: impl Fn(&str, 
     }
 }
 
-/// Each codehead process holds its own copy of the marks: a write of 1 copy alone drops what the
-/// others marked, and their notes come back. So the later time of each key wins, in the file at
-/// PATH and in MARKS.
+/// Each process holds its own copy of the marks: the later time of each key wins, or others' marks are lost.
 fn join_file(path: &std::path::Path, marks: &mut HashMap<String, u64>, keep: impl Fn(&str, u64) -> bool) {
     let _ = crate::engine::locked(&path.with_extension("lock"), || {
         let stored: HashMap<String, u64> = std::fs::read(path)
@@ -248,8 +243,7 @@ pub(crate) fn mark_seen(thread: &str, ts: u64) {
     VERSION.fetch_add(1, Ordering::Relaxed);
 }
 
-/// Notes the owner dismissed 1 by 1 (`x` in the panel): their keys, with their ts (old ones
-/// pruned). A dismissal hides that note only, never the thread's other notes (a pending ask).
+/// Notes the owner dismissed 1 by 1: key → ts. It hides that note only, never the thread's other notes.
 static DISMISSED: OnceLock<Mutex<HashMap<String, u64>>> = OnceLock::new();
 
 /// Dismissals older than this go: their notes are long gone.
@@ -297,8 +291,7 @@ pub(crate) fn mark_all_seen(thread: &str) {
     }
 }
 
-/// Unseen notes, most urgent first, then the newest; EXCEPT: the thread in view (0 notes of it).
-/// Computed once per `version` and EXCEPT (a frame asks 2-3 times).
+/// Unseen notes, most urgent first, then newest, without thread EXCEPT (in view). Cached per `version`.
 pub(crate) fn unseen(except: Option<&str>) -> Vec<Note> {
     type Memo = Option<(u64, Option<String>, Vec<Note>)>;
     static MEMO: Mutex<Memo> = Mutex::new(None);
@@ -332,9 +325,7 @@ fn unseen_now(except: Option<&str>) -> Vec<Note> {
     let keys = dismissed().lock().map_or_default(|keys| keys.clone());
     let mut notes: Vec<Note> = NOTES.lock().map_or_default(|notes| notes.clone());
 
-    // a reply note: unseen until the owner sees the reply in the changes view (0 seen mark) or
-    // dismisses it. a system note has 0 thread to see: it stays until its tool is found, or
-    // dismissed
+    // a reply note stays until its reply is seen in the changes view, a system note until its tool is found
     notes.retain(|note| {
         let marked = matches!(note.kind, Kind::Reply | Kind::System);
 

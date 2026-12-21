@@ -81,8 +81,7 @@ fn a_falsely_shipped_thread_goes_open_and_back() {
     let _ = store::delete(&id);
 }
 
-/// The menu: letters filter, the marks are in the ctrl+. dropdown. Open work the owner gave up:
-/// shipped by hand, until an agent works on it again.
+/// Open work the owner gave up: shipped by hand, until an agent works on it again.
 #[test]
 fn the_menu_marks_open_work_shipped_from_the_dropdown() {
     let card = stored("left as it is", Land::Dirty(2));
@@ -140,8 +139,7 @@ fn a_selection_takes_the_mark_on_each_open_thread() {
     }
 }
 
-/// The sidebar and the menu: space on an empty filter picks, ctrl+. runs an action on the picks;
-/// a query keeps its spaces.
+/// Space on an empty filter picks, ctrl+. runs an action on the picks; a query keeps its spaces.
 #[test]
 fn the_switcher_picks_several_threads_with_space() {
     let cards = vec![

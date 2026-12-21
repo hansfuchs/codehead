@@ -100,8 +100,7 @@ impl App {
         }
     }
 
-    /// Card C of the thread list opens (an archived thread: the open unarchives it, its host
-    /// makes the worktree again).
+    /// Opens the thread of CARD; an archived one is unarchived by it, its host makes the worktree again.
     pub(super) fn open_card(&mut self, card: &crate::ui::thread_card::Card) {
         self.outcome = Some(Outcome::Resume(Box::new(self.wt_of_card(card))));
     }

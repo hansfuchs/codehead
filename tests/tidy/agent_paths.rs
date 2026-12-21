@@ -1,6 +1,4 @@
-//! Host code that reads or writes paths an agent can shape (a checkout, a check's output): every
-//! file call there goes through `infra::agent_files` (regular files only, 0 symlink, size caps).
-//! A call on codehead's own files says so in a `// host file: why` comment right above it.
+//! Host code on paths an agent can shape goes through `infra::agent_files`; else a `// host file: why` comment.
 
 use crate::{Finding, Source};
 
@@ -27,8 +25,7 @@ const RAW: [&str; 9] = [
     "OpenOptions::new(",
 ];
 
-/// Code where a `temp_dir()` is no host temp file: test fixtures, the perf suite, the sandbox
-/// policy and its hidden paths (they name the temp dirs a sandbox gets or loses).
+/// Code where a `temp_dir()` is no host temp file: tests, the perf suite, the sandbox policy (it names the dirs).
 const TEMP_FREE: [&str; 4] = [
     "src/perf/",
     "src/infra/fixture.rs",
@@ -61,9 +58,7 @@ pub(crate) fn check(source: &Source) -> Vec<Finding> {
         .collect()
 }
 
-/// `temp_dir()` in host code: `/tmp` is the agents' too, a guessed name there takes a planted
-/// link. Host temp files go to `engine::host_temp` (the run dir); any other use says why in a
-/// `// temp dir:` comment above it.
+/// `temp_dir()` in host code: `/tmp` is the agents' too, a guessed name takes a planted link. Use `engine::host_temp`.
 pub(crate) fn temp_check(source: &Source) -> Vec<Finding> {
     let path = source.path.to_string_lossy();
     let test = path.ends_with("_tests.rs");

@@ -1,7 +1,4 @@
-//! A key of codehead's terminal as the bytes a terminal sends its program. Legacy bytes, as
-//! xterm sends them; once the program asks for the kitty protocol (`DISAMBIGUATE_ESC_CODES`), the
-//! keys legacy can't tell apart (esc, ctrl / alt + a key, a modified enter / tab / backspace) as
-//! `CSI code ; modifiers u`.
+//! A key as the bytes a terminal sends: legacy as xterm, or kitty's `CSI u` once the program asks for it.
 
 use alacritty_terminal::term::TermMode;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -75,8 +72,7 @@ fn alt_prefixed(bytes: &[u8], modifiers: KeyModifiers) -> Vec<u8> {
     out
 }
 
-/// A typed char: ctrl folds it into a control byte (ctrl+a 0x01, ctrl+space 0x00, ctrl+/ 0x1f),
-/// alt puts esc in front.
+/// A typed char: ctrl folds it into a control byte (ctrl+a 0x01, ctrl+space 0x00), alt puts esc in front.
 fn char_bytes(typed: char, modifiers: KeyModifiers) -> Vec<u8> {
     let control = modifiers
         .contains(KeyModifiers::CONTROL)
@@ -103,8 +99,7 @@ fn control_byte(typed: char) -> Option<u8> {
     }
 }
 
-/// Arrows, home / end, page keys, insert / delete, F1-F12: `CSI 1;m X` / `CSI n;m ~` with
-/// modifiers; without: `CSI X` (app cursor mode: `SS3 X`), `SS3 P-S`, `CSI n ~`.
+/// Arrows, page keys, F1-F12 and the like: `CSI 1;m X` / `CSI n;m ~` with modifiers, shorter forms without.
 fn special_bytes(code: KeyCode, modifiers: KeyModifiers, app_cursor: bool) -> Option<Vec<u8>> {
     let param = modifier_param(modifiers);
 

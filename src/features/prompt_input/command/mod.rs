@@ -1,18 +1,4 @@
-//! `>` in a prompt input: a command dropdown above the prompt box (never over it), filtered as the
-//! text after the `>` is typed. The 1st level in sections (`context`, `thread`, `agents`, `task`),
-//! each under a rule with its label; a label is never a row, a section with 0 rows (this screen,
-//! this filter) shows 0 label. Levels, each a dropdown beside its parent (0 room beside: above them):
-//! - `mention` → kinds (files, notes, threads, artifacts, branches) → the items of the kind: oldest
-//!   on top, the latest at the bottom and current; typed text: fuzzy matches, the best at the
-//!   bottom. enter / tab inserts the item, quoted after its kind: `branch "perf/test"`. `threads`:
-//!   a repo menu first (`all repos` on top, the latest repo below, this repo at the bottom and
-//!   current; 1 repo: 0 menu), the id after the title: `thread "x" (id 6af1…)`.
-//! - `branch` (thread view): the thread copied into a new one, the view switches to it.
-//! - `skills` → the skills of the thread's harnesses, with their description; enter inserts `/name`.
-//! - `sandbox` (thread view) → the thread's agents + `all agents`: out of the sandbox, or back in.
-//!
-//! ↑↓ move (items: the item goes into the text at once, a live preview), enter / tab open the next level. esc (or ← / ⌫ on an empty filter): 1 level back; on
-//! the 1st level: closed until the next `>`.
+//! `>` in a prompt input: a command dropdown above the prompt box, each next level in a dropdown beside it.
 
 use std::collections::{HashMap, HashSet};
 use std::ops::ControlFlow;
@@ -53,15 +39,13 @@ pub(crate) enum Action {
     Sequence,
     /// The token report of the thread into its log.
     Tokens,
-    /// The agents' contexts compacted (the harness's own compaction, else a fresh session with a
-    /// summary).
+    /// Compacts the agents' contexts: the harness's own compaction, else a fresh session with a summary.
     Compact,
     /// Takes back the edits of the agents' last turn that changed files (`engine::undo`).
     Undo,
     /// The issue picker of the repo's tracker (task screen).
     Issue,
-    /// `sandbox` → a row: its agent (an index into `Command::agents`; None: all agents) leaves
-    /// the thread's sandbox, or goes back in.
+    /// A row of `sandbox`: its agent (an index into `Command::agents`; None: all) leaves the sandbox or goes back in.
     Sandbox(Option<usize>),
 }
 
@@ -219,8 +203,7 @@ fn age(time: u64) -> String {
     }
 }
 
-/// Fuzzy score of Q in a path-like LABEL, like the VS Code file picker: Q's chars in order, a run
-/// and a word start score more, a match in the last path part counts double. None: 0 match.
+/// Fuzzy score of QUERY in a path-like LABEL: a match in the last path part counts double. None: 0 match.
 pub(crate) fn score(query: &str, label: &str) -> Option<i64> {
     let lower = query.to_lowercase();
     let whole = crate::domain::matcher::fuzzy(&lower, label)?;
@@ -231,8 +214,7 @@ pub(crate) fn score(query: &str, label: &str) -> Option<i64> {
     Some(whole.max(in_base) * 4 - (label.chars().count() as i64).min(200) / 8)
 }
 
-/// Items in view order for Q: all by time (oldest first, the latest last); with text: the matches,
-/// the best last (ties: the newer last). A match in the long text (`info`) only: before the others.
+/// Items in view order: without QUERY by time, the latest last; with it the matches, the best last.
 pub(crate) fn matches(items: &[Item], query: &str) -> Vec<usize> {
     if query.is_empty() {
         return (0..items.len()).collect();

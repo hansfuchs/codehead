@@ -1,6 +1,4 @@
-//! The files view of a thread: the files its agents wrote or edited (their tool calls), and the
-//! home repo's notes of the thread (`thread: <id>` on line 1), newest first; a preview right
-//! (Markdown rendered, code in syntax colors). yazi (full screen) browses anything else.
+//! The files view of a thread: the files its agents wrote and its notes, newest first, with a preview right.
 
 use crate::ui::dissolve::Dissolve;
 use std::collections::HashMap;
@@ -23,8 +21,7 @@ type ImageKey = (PathBuf, u64, u16, u16);
 
 /// Image encodes kept (back and forth between files: 0 new encode).
 const MAX_IMAGES: usize = 4;
-/// The cursor (or a resize) rests this long before an encode starts: fast j k over 20 photos
-/// starts 1 encode, not 20.
+/// The cursor rests this long before an encode starts: fast j k over 20 photos starts 1 encode, not 20.
 const IMAGE_REST: Duration = if cfg!(test) {
     Duration::ZERO
 } else {
@@ -215,8 +212,7 @@ impl View {
         self.list
     }
 
-    /// E's name in the list: an attachment's marker + file name (its paste dir says 0), else
-    /// its path as shown.
+    /// ENTRY's name in the list: an attachment's marker + file name (its paste dir says 0), else its path as shown.
     fn label(&self, entry: &Entry) -> String {
         match &entry.source {
             Source::Attached(marker) => attachment_label(entry, marker.as_ref()),
@@ -281,8 +277,7 @@ pub(crate) use external::yazi_cmd;
 pub(crate) use external::yazi_config;
 
 struct ImageCacheState {
-    /// Image + pdf previews, encoded for the terminal per (path, mtime, cols, rows): off the UI
-    /// thread; the last `MAX_IMAGES` kept. Err: a line why 0 image.
+    /// Previews encoded off the UI thread, the last `MAX_IMAGES` kept. Err: a line why 0 image.
     images: HashMap<ImageKey, Result<Preview, String>>,
     image_reads: crate::infra::background::Reads<ImageKey, Result<Preview, String>>,
     /// The terminal's image picker (tests: a fixed one).

@@ -1,5 +1,4 @@
-//! Writes of a space file: only the keys that changed, its comments and other keys kept, the
-//! spaces checked after each write (a failed check puts the file back).
+//! Writes of a space file: only the changed keys, and the file goes back when the check after a write fails.
 
 use std::path::Path;
 
@@ -12,8 +11,7 @@ fn path_of(dir: &Path, id: &str) -> std::path::PathBuf {
     dir.join(format!("{id}.toml"))
 }
 
-/// AFTER into its file (`<id>.toml`, made when absent): the keys that differ from BEFORE, each
-/// other line as it was. Err: the write, or the check of every space after it (the file back).
+/// Writes the keys of AFTER that differ from BEFORE. Err: the write or the check of every space failed (file back).
 pub(crate) fn save(dir: &Path, before: &Space, after: &Space) -> Result<(), String> {
     let path = path_of(dir, &after.id);
     let label = format!("spaces/{}.toml", after.id);
@@ -91,8 +89,7 @@ fn set(doc: &mut DocumentMut, key: &[&str], item: Option<Item>, label: &str) -> 
     Ok(())
 }
 
-/// The repo at REPO joins space ID of DIR (a new thread's pick): its folder into `roots`, its
-/// origin OWNER (host, owner) into `github.owners` when 0 space lists that owner yet.
+/// REPO joins space ID: its folder into `roots`, its OWNER into `github.owners` when 0 space lists it yet.
 pub(crate) fn adopt(dir: &Path, id: &str, repo: &Path, owner: Option<(&str, &str)>) -> Result<(), String> {
     let spaces = load(dir)?;
     let before = spaces
@@ -151,8 +148,7 @@ pub(crate) fn remove(dir: &Path, id: &str) -> Result<(), String> {
     std::fs::remove_file(&path).map_err(|error| format!("{}: {error}", path.display()))
 }
 
-/// The file of space ID is a shipped one as `seed` wrote it: 0 key but name (its id),
-/// subscriptions and the color that older versions wrote.
+/// The file of space ID is as `seed` wrote it: only name, subscriptions and the color older versions wrote.
 pub(crate) fn untouched_seed(dir: &Path, id: &str) -> bool {
     if !SEEDS.iter().any(|(seed, _)| *seed == id) {
         return false;

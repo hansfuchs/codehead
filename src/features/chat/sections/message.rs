@@ -1,5 +1,4 @@
-//! A message of an agent to another one: who, the subject, the scores; open, the last rounds side
-//! by side and the points as an outline.
+//! A message of an agent to another one: who, the subject, the scores; open: the last rounds and the points.
 
 use ratatui::style::{Color, Modifier};
 use ratatui::text::Span;

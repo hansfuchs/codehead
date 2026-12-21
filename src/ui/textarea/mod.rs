@@ -1,7 +1,4 @@
-//! Text input: single line (title) or multiline with soft word wrap (prompt).
-//! Mouse: click places the cursor, drag selects (copied on release), double click = word,
-//! triple click = line, wheel scrolls. Keys: shift+move selects, backspace removes a selection,
-//! ctrl+shift+a (all), ctrl+c/x/v (⌘ too), ctrl+z / ⌘z undo, ctrl+shift+z / ⌘⇧z / ctrl+y redo, ctrl+a/e row start/end, ctrl+u/k delete to row start/end, ctrl+←→ words, bracketed paste (ctrl+shift+v in the terminal).
+//! Text input: single line (title) or multiline with soft word wrap (prompt), with mouse, selection and undo.
 
 use std::time::{Duration, Instant};
 
@@ -78,8 +75,7 @@ pub(crate) struct TextArea {
     pub marks: Vec<(String, Color)>,
 }
 
-/// Per char of LINE: the color of the `@name` mention it belongs to (a name of MARKS, the `@` at a
-/// line start or after a space / bracket, the name not followed by a name char).
+/// Per char of LINE: the color of the `@name` mention it belongs to (a name of MARKS, 0 name char after it).
 pub(crate) fn mention_colors(line: &[char], marks: &[(String, Color)]) -> Vec<Option<Color>> {
     let mut out = vec![None; line.len()];
 
@@ -144,8 +140,7 @@ const BURST: Duration = Duration::from_millis(12);
 const SAME_PRESS: Duration = Duration::from_millis(60);
 
 thread_local! {
-    /// Read time of the key in work (the event loop sets it): bursts stay bursts, however long
-    /// the keys before them took to handle.
+    /// Read time of the key in work: bursts stay bursts, however long the keys before them took to handle.
     static KEY_AT: std::cell::Cell<Option<Instant>> = const { std::cell::Cell::new(None) };
 }
 
@@ -154,8 +149,7 @@ pub(crate) fn stamp(at: Option<Instant>) {
     KEY_AT.with(|key_at| key_at.set(at));
 }
 
-/// Markdown list item at the start of LINE: (indent, marker width incl. its space, marker of the
-/// next item). `- `, `* `, `+ ` (+ `[ ] ` / `[x] `), `1. `, `1) `.
+/// Markdown list item at the start of LINE: (indent, marker width incl. its space, marker of the next item).
 fn list_item(line: &[char]) -> Option<(usize, usize, String)> {
     let indent = line.iter().take_while(|character| **character == ' ').count();
     let rest = &line[indent..];
@@ -242,8 +236,7 @@ fn color_fence_block(lines: &[Vec<char>], colors: &mut [Option<Vec<Color>>], fen
     *i = end + 1;
 }
 
-/// TEXT without its trailing empty Markdown list items (a marker an Enter left, e.g. `7.`), only
-/// after other lines, trimmed at the end. A sent message: 0 stray marker the view hides.
+/// TEXT without the trailing empty list items an Enter left: a sent message has 0 stray marker the view hides.
 pub(crate) fn without_empty_items(text: &str) -> &str {
     let mut rest = text.trim_end();
 
@@ -259,8 +252,7 @@ pub(crate) fn without_empty_items(text: &str) -> &str {
     rest
 }
 
-/// $`CODEHEAD_KEYLOG`=<file>: every key of every input goes there (ms since the 1st key, code, modifiers).
-/// For a report on keys the terminal sends in a way codehead does not expect.
+/// `CODEHEAD_KEYLOG=<file>`: logs every key, for a report on keys the terminal sends in an unexpected way.
 fn keylog(key: &KeyEvent, now: Instant) {
     static LOG: std::sync::OnceLock<Option<(std::sync::Mutex<std::fs::File>, Instant)>> = std::sync::OnceLock::new();
 
@@ -297,23 +289,19 @@ fn is_word(character: char) -> bool {
     character.is_alphanumeric() || character == '_'
 }
 
-/// The modifiers of the row keys (⌫: to the row's start, ←→: row start / end): ⌘ (super, kitty
-/// protocol), alt off macOS. On macOS a terminal's alt is ⌥, the key of the word keys.
+/// The modifiers of the row keys: ⌘ (super, kitty protocol), alt off macOS: there alt is ⌥, for the word keys.
 pub(crate) fn line_mod(modifiers: KeyModifiers) -> bool {
     modifiers.contains(KeyModifiers::SUPER) || (!cfg!(target_os = "macos") && modifiers.contains(KeyModifiers::ALT))
 }
 
-/// ctrl+f (⌘f with the kitty protocol): the only key that focuses a filter, in every list; in the
-/// chat: the search bar.
+/// ctrl+f (⌘f with the kitty protocol): the only key that focuses a filter; in the chat: the search bar.
 pub(crate) fn is_filter_key(key: &KeyEvent) -> bool {
     key.code == KeyCode::Char('f')
         && key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::SUPER)
         && !key.modifiers.contains(KeyModifiers::ALT)
 }
 
-/// Esc on unsaved edits (esc never drops edits unasked): DIRTY and 0 esc within 2 s before → false
-/// (the caller warns: "esc again: drop"); a 2nd esc in time or 0 edits → true (drop / close now).
-/// AT: the caller's last esc. Times: the read time of the key ([`stamp`]), not its handle time.
+/// Esc on DIRTY edits: false (the caller warns), a 2nd one within 2 s: true. AT: read time of the last esc ([`stamp`]).
 pub(crate) fn esc_drops(at: &mut Option<std::time::Instant>, dirty: bool) -> bool {
     let now = KEY_AT.with(std::cell::Cell::get).unwrap_or_else(Instant::now);
     if !dirty
@@ -328,9 +316,7 @@ pub(crate) fn esc_drops(at: &mut Option<std::time::Instant>, dirty: bool) -> boo
     false
 }
 
-/// Delete keys of a 1-line text kept as a String (dropdown filters): ⌫ 1 char; ⌥⌫ / ctrl+⌫ /
-/// ctrl+w the string left of the end (a path: 1 segment, as [`TextArea`]); ⌘⌫ (alt+⌫ off
-/// macOS) / ctrl+u all. True: S changed or the key was 1 of these.
+/// Delete keys of a 1-line text kept as a String, as in [`TextArea`]. True: TEXT changed or KEY was 1 of these.
 pub(crate) fn delete_key(text: &mut String, key: &KeyEvent) -> bool {
     let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
     let alt = key.modifiers.contains(KeyModifiers::ALT);
@@ -523,18 +509,6 @@ impl TextArea {
             .sum::<usize>()
             .max(1)
     }
-
-    // ---------- selection ----------
-
-    // ---------- undo ----------
-
-    // ---------- edits ----------
-
-    // ---------- movement ----------
-
-    // ---------- input ----------
-
-    // ---------- render ----------
 }
 
 #[cfg(test)]

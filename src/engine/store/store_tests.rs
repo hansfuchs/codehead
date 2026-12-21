@@ -43,8 +43,7 @@ fn a_tail_from_the_end_starts_at_a_whole_line_and_the_head_holds_the_rest() {
 
 #[test]
 fn events_round_trip_and_tail_reads_only_new_lines() {
-    // the test process's data dir: 0 $CODEHEAD_HOME (a set var moves every other test's
-    // threads mid-run: a stash written before it, read after it, is gone)
+    // the test process's data dir: a set $CODEHEAD_HOME moves every other test's threads mid-run
     let thread = Thread::new("t", "do it", Path::new("/tmp"), vec!["ada".into()]);
 
     thread.save().unwrap();
@@ -143,7 +142,6 @@ fn owner_choices_keep_the_legacy_json_fields() {
 }
 
 /// `> branch`: the copy keeps the parent's sandbox and access, never the settings' defaults.
-/// Agents the owner let out of the parent's sandbox run in the copy's again.
 #[test]
 fn a_branch_keeps_the_parents_sandbox_access() {
     use crate::domain::sandbox_access::{Access, Template};
@@ -169,8 +167,7 @@ fn a_branch_keeps_the_parents_sandbox_access() {
     );
 }
 
-/// A move: the record points at the new repo, its worktree comes (pending, on BRANCH); the old
-/// worktree stays as an added checkout, the old worktree's port block goes.
+/// A move: the new worktree is pending on BRANCH, the old one stays as an added checkout without its port block.
 #[test]
 fn relocate_points_the_thread_at_a_pending_worktree_of_the_new_repo() {
     let old = std::env::temp_dir().join(format!("codehead-relocate-{}", std::process::id()));

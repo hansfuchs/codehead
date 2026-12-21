@@ -1,7 +1,4 @@
-//! `codehead mcp-login <server>`: the OAuth sign-in of an MCP server (OAuth 2.1 as the MCP spec
-//! asks: protected resource metadata, authorization server metadata, dynamic client
-//! registration, PKCE S256, a loopback redirect). Runs on the owner's terminal, outside the
-//! sandbox; the grant goes into the keychain (`oauth`).
+//! `codehead mcp-login <server>`: the OAuth 2.1 sign-in of an MCP server, on the owner's terminal.
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
@@ -144,8 +141,7 @@ fn discover(url: &str) -> Endpoints {
     }
 }
 
-/// RFC 9728 metadata of the resource at URL: from the 401's `WWW-Authenticate`
-/// (`resource_metadata="…"`), else the well-known paths. 0 found: `null`.
+/// RFC 9728: from the 401's `WWW-Authenticate`, else the well-known paths. 0 found: `null`.
 fn resource_metadata(url: &str) -> Value {
     let probe = http::request(
         "POST",
@@ -220,8 +216,7 @@ fn initialize() -> Value {
     }})
 }
 
-/// RFC 7591: codehead as a public client of the server, REDIRECT its callback. (client id,
-/// client secret: empty for a public client).
+/// RFC 7591: (client id, client secret). The secret is empty for a public client.
 fn register(endpoints: &Endpoints, redirect: &str) -> Result<(String, String), String> {
     let body = json!({
         "client_name": "codehead",

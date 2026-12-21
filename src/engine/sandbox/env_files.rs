@@ -1,7 +1,4 @@
-//! The `.env*` files a sandbox hides outside its checkouts (`policy::hidden`): in the main
-//! checkouts of the thread's repos, in their other worktrees, in $HOME. A `.env*` file the
-//! thread's own checkout tracks (`.env.example`, `apps/app/.env.test`) lies in the repo's
-//! history: 0 secret, and a tool's worktree (local CI's `git reset --hard`) must write it.
+//! The `.env*` files a sandbox hides outside its checkouts; one the thread's own checkout tracks is 0 secret.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -9,8 +6,7 @@ use std::path::{Path, PathBuf};
 /// Levels below a repo root the scan reads: a monorepo app's `.env` lies at `apps/<app>/`.
 const REPO_DEPTH: usize = 3;
 
-/// The `.env*` files in ROOTS (`REPO_DEPTH` levels) and in HOME (its top level), less the
-/// paths OWN (the thread's checkouts) track.
+/// In ROOTS (`REPO_DEPTH` levels) and in HOME (its top level), less the paths OWN (the thread's checkouts) track.
 pub(super) fn env_files(roots: &[PathBuf], home: &Path, own: &[PathBuf]) -> Vec<PathBuf> {
     let tracked = tracked(own);
     let mut found = Vec::new();

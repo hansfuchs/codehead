@@ -1,7 +1,6 @@
 use super::{BTreeMap, File, path, read_layers};
 
-/// `[prices."<model>"]`: $ per 1M tokens of a model, for harnesses that report 0 $ (Codex, most
-/// ACP agents). 0 built-in prices: a model without an entry costs 0 $.
+/// $ per 1M tokens, for harnesses that report 0 $. 0 built-in prices: a model without an entry costs 0 $.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Price {
     pub input: f64,
@@ -44,8 +43,7 @@ pub(crate) fn prices() -> BTreeMap<String, Price> {
     read_layers(&path()).map_or_default(|layers| layers.merged().prices)
 }
 
-/// The price of MODEL in PRICES: its own entry, else the entry of its name without the provider
-/// (`openai/gpt-x` → `gpt-x`).
+/// The price of MODEL: its own entry, else the one of its name without the provider (`openai/gpt-x` → `gpt-x`).
 pub(crate) fn price_of(prices: &BTreeMap<String, Price>, model: &str) -> Option<Price> {
     let model = model.trim();
 

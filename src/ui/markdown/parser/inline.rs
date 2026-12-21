@@ -144,8 +144,7 @@ pub(super) fn inline_code(state: &mut MarkdownState<'_>, code: &str) {
         }
     });
 
-    // a panel background: inline code never reads as a link (same blue, links underlined);
-    // a path of an existing file: a file link (a click opens it in the files view)
+    // a panel background: inline code never reads as a link; a path of an existing file is a file link
     let file = state.link.is_none().then(|| file_link(code)).flatten();
     let style = Style::default().fg(code_fg()).bg(theme::pal().surface0);
 

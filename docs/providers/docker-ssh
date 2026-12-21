@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# codehead provider: a local Docker container with sshd. Tests the contract on 1 machine.
-# Needs: docker; an image with sshd, git, codehead and your public key (IMAGE, or
-# CODEHEAD_DOCKER_SSH_IMAGE).
+# codehead provider: a local Docker container; the image needs sshd, git, codehead and your public key.
 set -euo pipefail
 
 name="codehead-${THREAD_ID}"

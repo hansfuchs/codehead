@@ -23,8 +23,7 @@ const lead =
 /** Per hint: the keys (1 box per key, split at spaces), what they do. */
 type Keys = [string, string][];
 
-/** The 2 views that take a branch from the diff to the merge, 1 whole frame each (0 chat in the 1st:
- * scripts/demo/recordings/loop.md crops it). */
+/** The 2 views that take a branch from the diff to the merge, 1 whole frame each (loop.md crops the chat). */
 const views = [
   {
     name: 'A diff view per thread',
@@ -46,9 +45,7 @@ const views = [
   },
 ];
 
-/** The chat in 3 steps, 1 open at a time (components/ChatTour.astro): what happens, 1 sentence, a
- * clip of the real TUI at phone width (scripts/demo/recordings/<clip>.md → public/cards/<clip>.mp4, 840x1000 px) and
- * its keys. */
+/** The chat in 3 steps: what happens, 1 sentence, a clip (public/cards/<clip>.mp4, 840x1000 px), its keys. */
 const chat: { icon: string; name: string; body: string; keys: Keys; clip: string; cloud: string; alt: string }[] = [
   {
     icon: '?',

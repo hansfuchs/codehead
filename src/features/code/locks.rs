@@ -1,6 +1,4 @@
-//! Which files of the owner's editors are an agent's now, and for how long: 0 editor and 0
-//! clock in here. A file is locked from an agent's 1st edit until the agent is done with
-//! it, and never longer than the limits (`turns`), whatever the agent does or dies of.
+//! Which files of the owner's editors are an agent's now, and for how long, within the limits (`turns`).
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
@@ -14,8 +12,7 @@ const PAUSE: Duration = Duration::from_secs(2);
 const LINGER: Duration = Duration::from_secs(20);
 /// A turn with 0 news for this long is not shown: its host is gone.
 const GONE: Duration = Duration::from_mins(15);
-/// A changed file is read again once the owner did not type for this long (lists of codehead's
-/// open in the editor meanwhile).
+/// A changed file is read again once the owner did not type for this long: it opens lists in the editor.
 const STILL: Duration = Duration::from_millis(700);
 /// An editor that could not read a file again is asked again after this.
 const AGAIN: Duration = Duration::from_secs(1);
@@ -126,8 +123,7 @@ impl Locks {
         false
     }
 
-    /// The last answer for WHO's ask for FILE still holds: 0 key since the last look, or the
-    /// owner types right now. Asking an editor is never free: it closes a completion list.
+    /// The last answer to WHO's ask for FILE, while it holds: asking an editor closes its completion list.
     pub(super) fn waits(&mut self, who: &Who, file: &Path, now: Instant) -> Option<Why> {
         let typed = self.typed;
         let held = self
@@ -270,8 +266,7 @@ impl Locks {
         });
     }
 
-    /// The editors read every file under ROOT again that changed since then: a command can write
-    /// files codehead hears nothing of.
+    /// Reads every file under ROOT again that changed since SINCE: a command writes files codehead does not hear of.
     pub(super) fn sweep(&mut self, root: &Path, since: SystemTime, now: Instant) {
         self.reread(root, now);
 
@@ -294,8 +289,7 @@ impl Locks {
         self.stale.retain(|waits| waits != stale);
     }
 
-    /// The files to read again at NOW, of those MINE is true for; each once more after `AGAIN`,
-    /// until it is `fresh`.
+    /// The files to read again at NOW, of those MINE is true for; each once more after `AGAIN`, until it is `fresh`.
     pub(super) fn due(&mut self, now: Instant, mine: impl Fn(&Path) -> bool) -> Vec<Stale> {
         let due = |stale: &&mut Stale| stale.next <= now && mine(&stale.file);
 

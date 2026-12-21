@@ -1,15 +1,4 @@
-//! Blank lines between the blocks of a function body.
-//!
-//! 1. after a multi-line block statement (`if`, `for`, `while`, `loop`, `match`, block, closure body)
-//! 2. before a multi-line block statement
-//! 3. between a group of `let` bindings and the statement after it
-//! 4. before a comment line that opens a group
-//! 5. before the tail expression of a function with more than 5 statements
-//! 6. tests: between act and assert (an `assert*!` next to a statement that is not one)
-//! 7. 0 blank lines between a `let` and the guard under it that uses its variable (an `if` or a
-//!    `let … else` whose body only exits): the fix removes them
-//!
-//! rustfmt keeps the rest: max. 1 blank line in a row, 0 blank lines after `{` and before `}`.
+//! Blank lines between the blocks of a function body, the rules of CLAUDE.md; rustfmt keeps the rest.
 
 use std::path::Path;
 
@@ -232,8 +221,7 @@ fn is_assert(stmt: &Stmt) -> bool {
     })
 }
 
-/// SECOND is a guard of FIRST: FIRST a `let`, SECOND an `if` (0 `else`) or a `let … else` whose
-/// body only exits, on a variable FIRST sets.
+/// SECOND is a guard of FIRST: an `if` or `let … else` whose body only exits, on a variable the `let` FIRST sets.
 fn is_guard(first: &Stmt, second: &Stmt) -> bool {
     let Stmt::Local(local) = first else {
         return false;

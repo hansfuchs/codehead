@@ -1,5 +1,4 @@
-//! A form on the screen: 1 row per setting (its label, its value), a blank row between them;
-//! below the rows the focused setting in full: what it does, its default, its key, its env var.
+//! A form on the screen: 1 row per setting, below the rows the focused setting in full.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;

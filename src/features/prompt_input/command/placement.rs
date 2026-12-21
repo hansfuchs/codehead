@@ -1,6 +1,4 @@
-//! Where the dropdowns of the open levels go. Each level beside its parent (0 room beside: above
-//! the open ones). A screen too small for every level without overlap: the outer levels give way,
-//! the open level takes the place of the 1st one (its label names the path).
+//! Where the dropdowns of the open levels go: beside the parent, else above; outer levels give way first.
 
 use super::render::MenuView;
 use super::{COMMANDS, Command, Position, Rect, SECTIONS, dropdown};
@@ -83,8 +81,7 @@ pub(super) fn place_menu(command: &Command, view: &MenuView<'_>, layout: &Comman
     })
 }
 
-/// The 1st of VIEWS (the open levels, the outermost 1st) to draw: the outermost from which each
-/// dropdown finds a place beside or above the ones before it, 0 overlap. Else the open level only.
+/// The outermost of VIEWS from which every dropdown finds a place with 0 overlap, else the open level.
 pub(super) fn first_shown(command: &Command, views: &[MenuView<'_>], layout: CommandLayout) -> usize {
     let open = views.len().saturating_sub(1);
 

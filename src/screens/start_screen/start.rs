@@ -1,5 +1,4 @@
-//! Thread start: the work between the new-thread form's submit and the thread view. Budget: 20 ms,
-//! like every UI step (perf case `thread_start_submit_to_1st_frame`).
+//! Thread start: the work between the new-thread form's submit and the thread view, max. 20 ms.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -99,10 +98,7 @@ pub(crate) struct Start<'a> {
     pub space: Option<&'a str>,
 }
 
-/// Start thread S along PLAN: the branch switch (if any), thread.json, its host (HOST: starts the
-/// host of a thread id, 0 wait). The host makes the worktree, pulls main, runs the setup and
-/// sends the task (`kickoff`). Err: the switch or the save failed, 0 thread. Note: 0 host; the
-/// task waits as the thread's prompt draft.
+/// Starts a thread along PLAN, HOST never waits. Err: 0 thread. Note: 0 host, the task waits as the prompt draft.
 pub(crate) fn launch(
     start: &Start,
     plan: &Plan,
@@ -118,8 +114,7 @@ pub(crate) fn launch(
     thread.access = start.access.clone();
     thread.space = start.space.map(str::to_string);
 
-    // a thread on main in an existing checkout: the host pulls main (ff only) before the 1st turn,
-    // the view opens at once; a failed pull: the agents get a note on it
+    // a thread on main in a checkout: the host pulls (ff only) before the 1st turn; agents get a note if that fails
     thread.pull = plan.worktree.is_none()
         && matches!(start.target, Target::Checkout { .. } | Target::Worktree { .. })
         && (plan.label == "main" || plan.label == "master");
@@ -137,8 +132,7 @@ pub(crate) fn launch(
         thread.branch = Some(threads::current_branch(&plan.dir)).filter(|branch| !branch.is_empty());
     }
 
-    // each agent's sequence: its start step (the 1st, else the owner's pick) goes to the agent with
-    // the task (the host's `prompt`)
+    // each agent's start step (the 1st, else the owner's pick) goes to it with the task (the host's `prompt`)
     if !start.sequences.is_empty() {
         set_sequences(start, &mut thread);
     }
@@ -153,8 +147,7 @@ pub(crate) fn launch(
     thread.save_quick()?;
     engine::trace("start: thread saved");
 
-    // the host sends the task to every picked agent when it starts. 0 host (a failed spawn): the
-    // thread opens with the task as its prompt draft, never lost
+    // the host sends the task when it starts; 0 host: the thread opens with the task as its prompt draft, never lost
     let note = match host(&thread.id) {
         Ok(()) => None,
         Err(error) => {

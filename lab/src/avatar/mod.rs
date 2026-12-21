@@ -1,13 +1,4 @@
-//! Agent avatars: animated 7x4 braille portraits, 3 categories (the files are shared with the lab,
-//! lab/):
-//! - REGI: the regi successors (regi.rs): a 1-dot braille wireframe solid, eye dots that talk
-//!   and blink by status, the solids float
-//! - GEO A: ray marched solids (sdf.rs, geo.rs) in braille, each with its own motion
-//! - GEO B: the GEO A solids as outlines: only the silhouette and the folds on, the areas empty
-//!
-//! An avatar: a category, an index, an eye pattern (regi; None: its own) and a float speed.
-//! Saved as `regi:12`, `regi:12 eyes=3 speed=0.5`, `geo:40 speed=2`, `geob:40`.
-//! Spawn: spawn.rs, the agent forming out of braille goo on a 13x6 canvas.
+//! Agent avatars: animated 7x4 braille portraits in 3 categories (regi, geo, geob), shared with the lab.
 #![allow(dead_code)]
 
 pub mod bio;
@@ -207,8 +198,7 @@ pub fn freeze(t: Option<f32>) {
     FROZEN.with(|c| c.set(t));
 }
 
-/// Lab only: the shapes of FAMILY, in catalog order (0 roll: a turn about x never reads well): geo starts with 4 of the 6 first solids
-/// (pyramid, torus, octahedron, corner), then every geo entry of the family.
+/// Lab only: the shapes of FAMILY in catalog order; geo starts with 4 of the 6 first solids.
 pub fn family(family: geo::Family) -> &'static [sdf::Shape] {
     static LISTS: OnceLock<[Vec<sdf::Shape>; 3]> = OnceLock::new();
     let lists = LISTS.get_or_init(|| {
@@ -229,8 +219,7 @@ pub fn shape_name(shape: sdf::Shape) -> String {
     }
 }
 
-/// Gallery slot I: the 6 first solids (lab: 004-005 replaced by 2 new geo shapes), then the geo
-/// catalog without its 2 last entries (those stand in 004-005).
+/// Gallery slot I: the 6 first solids (004-005 replaced by 2 new geo shapes), then the rest of the geo catalog.
 pub fn geo_at(i: usize) -> (sdf::Shape, String) {
     let n = sdf::AVATARS.len();
     let slots = geo::avatar_slots();
@@ -243,8 +232,7 @@ pub fn geo_at(i: usize) -> (sdf::Shape, String) {
 }
 
 thread_local! {
-    /// Lab: how busy the shape in view is (working 1, thinking 0.4, idle 0.15, else 0): shapes
-    /// whose motion is inside them (the diatom's noise) read it while they render.
+    /// Lab: how busy the shape in view is (0..1); shapes whose motion is inside them read it while they render.
     static ACTIVITY: std::cell::Cell<f32> = const { std::cell::Cell::new(1.0) };
 }
 
@@ -252,8 +240,7 @@ pub fn activity() -> f32 {
     ACTIVITY.with(|cell| cell.get())
 }
 
-/// A geo avatar at time T in braille: the view and render options of status S. The 6 first
-/// solids turn by status; geo shapes play their own motion, slowed or stopped by status.
+/// A geo avatar at time T in braille; status S turns the 6 first solids and slows or stops the others.
 pub fn geo_view(shape: sdf::Shape, s: Status, t: f32, phase: f32, frame: usize) -> (sdf::View, glyph::Opts) {
     ACTIVITY.with(|cell| {
         cell.set(match s {
@@ -317,8 +304,7 @@ pub struct Spawn {
 /// Seconds of the text decode after a spawn.
 pub const REVEAL: f32 = 0.35;
 
-/// Line SPANS, decoded to progress P (0..1): noise resolves left to right (the lab `decode`).
-/// Not yet reached: dim dots; the noise band: NOISE color; resolved: the span styles.
+/// Line SPANS, decoded to progress P (0..1): noise resolves left to right, dim dots where it is not yet.
 pub fn decode(spans: Vec<ratatui::text::Span<'static>>, p: f32, noise: ratatui::style::Style, dim: ratatui::style::Style) -> Vec<ratatui::text::Span<'static>> {
     use ratatui::text::Span;
     if p >= 1.0 {
@@ -399,8 +385,7 @@ impl Spawn {
         self.reveal() >= 1.0
     }
 
-    /// The shape the goo forms: the frame of status S at the snap (the 1st frame the status
-    /// animation shows after the spawn: 0 jump at the snap).
+    /// The shape the goo forms: the 1st frame the status animation shows after the spawn, so 0 jump at the snap.
     fn target(&self, a: &Avatar, s: Status) -> Vec<glyph::Cell> {
         a.cells(s, self.start + spawn::timing(self.anim).2)
     }

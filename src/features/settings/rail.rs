@@ -113,8 +113,7 @@ impl Settings {
 
         Action::None
     }
-    /// The rail in AREA, as the sidebar of a thread: the section bg, lowercase titles on the
-    /// panel bg.
+    /// The rail in AREA, in the look of a thread's sidebar.
     pub(super) fn draw_rail(&mut self, frame: &mut Frame, area: Rect, active: bool) {
         self.rail_hits.clear();
         self.rail_area = area;
@@ -140,8 +139,7 @@ impl Settings {
         }
     }
 
-    /// The rows of the rail: the title of a group (None), then its entries. OPEN: the open
-    /// entry, a pill (KEYS: the rail has the keys).
+    /// The rows of the rail: a group's title (None), then its entries. OPEN: the open one; KEYS: the rail has the keys.
     fn rail_rows(&self, open: usize, keys: bool) -> Vec<(Line<'static>, Option<usize>)> {
         let entries = self.entries();
 

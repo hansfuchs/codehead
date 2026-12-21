@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""The favicon: the website's monolith (site/public/monolith.json) at an angle, its top with
-the eyes in the accent, cropped 1:1, as an SVG of dots on the paper color.
-
-favicon.py [frame] [pattern] [step] > site/public/favicon.svg
-  frame:   turn step of the monolith (0..20, default 15)
-  pattern: eye pattern (default 3: cross 4 rows, the site's start pattern)
-  step:    keep every Nth dot per axis (default 1: every dot)
-"""
+"""The favicon as an SVG of dots, from the site's monolith: favicon.py [frame 0..20] [eye pattern] [step]"""
 
 import json
 import sys

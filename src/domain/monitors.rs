@@ -27,10 +27,7 @@ impl Watch {
     }
 }
 
-/// End the processes running COMMAND (their command line holds its 1st line) that an agent
-/// started: each one a descendant of a codehead host, SIGTERM to its process group or to it and
-/// its children. Never codehead itself, never a process of the owner's own (a `cargo build` in
-/// another terminal with the same text). The number ended.
+/// Ends the processes running COMMAND below a codehead host, never the owner's own. Returns the number ended.
 pub(crate) fn kill(command: &str) -> usize {
     let needle = command
         .lines()
@@ -70,8 +67,7 @@ pub(crate) enum Target {
     Process(u32),
 }
 
-/// What ends PIDS of TABLE: the group a pid leads (its grandchildren too: `bun` → `turbo` → jobs),
-/// else the pid, then its children (the shell first: else it goes on to its next command).
+/// What ends PIDS: the group a pid leads, else the pid, then its children (shell first, or it runs its next command).
 pub(crate) fn targets(table: &[Process], pids: &[u32]) -> Vec<Target> {
     let mut out = Vec::new();
 
@@ -120,8 +116,7 @@ pub(crate) fn processes(text: &str) -> Vec<Process> {
         .collect()
 }
 
-/// The pids of TABLE that run NEEDLE below a codehead host (never ME, never `ps` naming it).
-/// A shell's `eval '…'` holds each `'` of NEEDLE as `'\''`.
+/// The pids of TABLE that run NEEDLE below a codehead host. A shell's `eval '…'` holds each `'` of it as `'\''`.
 pub(crate) fn agent_processes(table: &[Process], needle: &str, me: u32) -> Vec<u32> {
     let quoted = needle.replace('\'', r"'\''");
 
@@ -137,8 +132,7 @@ pub(crate) fn agent_processes(table: &[Process], needle: &str, me: u32) -> Vec<u
         .collect()
 }
 
-/// PID of TABLE has a codehead host (`…/codehead host <id>`) among its parents. A chain of 64
-/// at most: a cycle (a pid reused) never loops.
+/// PID has a codehead host among its parents. At most 64 steps: a cycle (a pid reused) never loops.
 fn below_host(table: &[Process], pid: u32) -> bool {
     let mut current = pid;
 
@@ -235,8 +229,7 @@ fn parse_watch(now: u64, watches: &mut HashMap<String, Watch>, row: &Value) {
         return;
     }
 
-    // a background command's `timeout`: how long it may run (0 default: a notice ends it); a
-    // codex command: 0 end notice, 30 min at most (else its host stays up for good)
+    // without a `timeout` a notice ends it; codex sends 0 notice: 30 min at most, else its host stays up for good
     let timeout = millis(&input["timeout_ms"])
         .or_else(|| background.then(|| millis(&input["timeout"])).flatten())
         .or((monitor || codex).then_some(1_800_000));
@@ -366,8 +359,7 @@ fn record_completed_task(ended: &mut HashSet<String>, text: &str) {
     }
 }
 
-/// Watches of thread ID and of its running sub-threads (their agents marked `(sub)`).
-/// None: a host did not answer in time (busy): its live agents unknown.
+/// Watches of thread ID and its running sub-threads. None: a host was too busy to answer, live agents unknown.
 pub(crate) fn load(id: &str) -> Option<Vec<Watch>> {
     let Some(thread) = crate::engine::store::load(id) else {
         return Some(Vec::new());
@@ -396,8 +388,7 @@ pub(crate) fn load(id: &str) -> Option<Vec<Watch>> {
     Some(out)
 }
 
-/// WATCHES of THREAD get their files: a Claude task's output file by its id (a Monitor's result
-/// names none), and the file the command follows, from the thread's work dir.
+/// Gives WATCHES their files: a Claude task's output file by its id, and the file the command follows.
 fn locate(thread: &crate::engine::store::Thread, watches: &mut [Watch]) {
     use super::monitor_output::{resolve, target_file, task_output, temp_roots};
     let roots = temp_roots(&thread.id);
@@ -436,8 +427,7 @@ pub(crate) fn watching(id: &str, live: &[String]) -> bool {
     crate::engine::store::load(id).is_some_and(|thread| !watches_of(&thread, live).is_empty())
 }
 
-/// Watches of thread T: its LIVE agents' Monitor calls and background commands, from the event
-/// log, minus the tasks their Claude transcripts report ended.
+/// The Monitor calls and background commands of LIVE agents, minus the tasks their transcripts report ended.
 pub(crate) fn watches_of(thread: &crate::engine::store::Thread, live: &[String]) -> Vec<Watch> {
     watches_at(thread, live, &crate::infra::config::home().join(".claude/projects"))
 }

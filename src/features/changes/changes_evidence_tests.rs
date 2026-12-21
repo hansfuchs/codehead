@@ -103,8 +103,7 @@ fn green_ledger_and_read_files_ship_at_once() {
     assert!(view.modal_state.modal.is_none());
 }
 
-/// VIEW's repo gets a confirmed bench `parse` over `*.rs`; its result on the current tree is
-/// 9 % slower (STATE decides the verdict).
+/// A confirmed bench `parse` over `*.rs`; its result on the current tree is 9 % slower (STATE decides the verdict).
 fn with_bench(view: &View, state: State) {
     let mut config = crate::engine::bench::Config::default();
 

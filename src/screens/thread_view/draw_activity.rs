@@ -1,8 +1,7 @@
 use super::{ActivityLayout, Frame, Rect, View};
 
 impl View {
-    /// Every row renders, also at 0 height: a render resets the row's click rects, so a row
-    /// that just closed never keeps a stale rect over the rows that move into its place.
+    /// Every row renders, also at 0 height: that resets its click rects, else a closed row keeps a stale one.
     pub(super) fn draw_activity(&mut self, frame: &mut Frame, layout: &ActivityLayout) {
         let tick = self.tick();
 

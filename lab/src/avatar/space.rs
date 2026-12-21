@@ -1,7 +1,4 @@
-//! Lab only: space bases. Stars, galaxies, planets, small bodies, spacecraft, aliens. Out after
-//! a look at 7x4: space telescope (a blob), standing grey alien (a thin stick figure); out on
-//! request: comet, ring nebula, ring station, rocket, deep space probe. Read at 7x4: a
-//! clear silhouette first; thin parts (jets, booms, rings) ≥ 0.07 thick.
+//! Lab only: space bases with a clear silhouette at 7x4; thin parts (jets, booms, rings) ≥ 0.07 thick.
 
 use super::kit::{cone, cylinder, ellipsoid, hash, len2, rbox, seg, smin, sphere_dirs, torus};
 use super::sdf::V;
@@ -86,8 +83,7 @@ impl Space {
     pub fn dist(self, p: V, t: f32) -> f32 {
         match self {
             Space::Supernova => {
-                // 2 shells of debris blow out in turn; each grows from nothing and fades to
-                // nothing, so the loop has 0 seam
+                // 2 shells of debris in turn, each grows from nothing and fades to nothing: the loop has 0 seam
                 let mut d = p.len() - 0.2;
                 for shell in 0..2 {
                     let age = (t * 0.3 + shell as f32 * 0.5).fract();
@@ -282,8 +278,7 @@ impl Space {
             Space::Ufo => saucer(p, t, 1.0),
             Space::UfoBeam => {
                 let ship = saucer((p - V(0.0, 0.62, 0.0)) * (1.0 / 0.6), t, 1.0) * 0.6;
-                // the beam: a widening shell down to the ground, rings sink through it
-                // only while the agent works or thinks: idle, blocked, done: the ship alone
+                // the beam shows only while the agent works or thinks; idle, blocked, done: the ship alone
                 let busy = super::activity();
                 if busy < 0.3 {
                     return ship;
@@ -335,8 +330,7 @@ impl Space {
                 ((hull + panels) * 0.8).min(spire).min(tower).min(lights)
             }
             Space::NewMoon => {
-                // the sliver that is left: a disk less a disk beside it, facing the camera; turned
-                // 30° to the left (counterclockwise)
+                // the sliver that is left: a disk less a disk beside it, turned 30° counterclockwise
                 let p = p.rot_z(-std::f32::consts::FRAC_PI_6);
                 let wax = 0.25 + 0.04 * (t * 0.5).sin();
                 let sliver = (len2(p.0, p.1) - 0.85).max(-(len2(p.0 - wax, p.1) - 0.82));
@@ -352,9 +346,7 @@ impl Space {
     }
 }
 
-/// A galaxy: its disk tilted toward the camera by TILT (0: face on, 1.57: edge on), ARMS spiral
-/// arms winding by WIND, star knots along them, a BULGE, a BAR, a dust LANE in the disk's mid
-/// plane, a RING, a COMPANION at the end of an arm.
+/// A galaxy: its disk tilted toward the camera by TILT (0: face on, 1.57: edge on).
 struct GalaxyShape {
     tilt: f32,
     arms: f32,
@@ -416,8 +408,7 @@ fn galaxy(p: V, t: f32, g: &GalaxyShape) -> f32 {
     d
 }
 
-/// Stars past the ends of a galaxy's arms (and its halo): sparse points in object space at time
-/// T, drawn as single dots over the shape. 0 points: SPACE has 0 trail.
+/// Stars past the ends of a galaxy's arms, in object space at time T. 0 points: SPACE has 0 trail.
 pub fn trail(space: Space, t: f32) -> Vec<V> {
     match space {
         Space::MilkyWay => arm_points(2.0, 2.2, -t * 0.5 / 2.0, 0.0, 0.0, 17),
@@ -434,9 +425,7 @@ pub fn trail(space: Space, t: f32) -> Vec<V> {
     }
 }
 
-/// The arms' continuation from r 0.8 to 1.3, every 0.075, ~1/3 of the points left out (by a
-/// hash, fixed per point: 0 flicker), a little scatter across the arm; the disk turned by TURN,
-/// tilted by TILT about x (the inverse of the galaxy's own tilt).
+/// The arms' continuation from r 0.8 to 1.3; a hash fixed per point leaves ~1/3 of them out (0 flicker).
 fn arm_points(arms: f32, wind: f32, turn: f32, tilt: f32, _bar: f32, seed: u64) -> Vec<V> {
     let mut out = Vec::new();
     for n in 0..arms as usize {

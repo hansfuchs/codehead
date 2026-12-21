@@ -1,7 +1,4 @@
-//! Releases: `codehead --version`, `codehead --update` (the public install script), and a
-//! background check for a newer release. The check never blocks: a thread asks GitHub at most
-//! once per day (cache: ~/.cache/codehead/release), the hint shows after codehead leaves the
-//! alternate screen. $`CODEHEAD_NO_UPDATE_CHECK=1` turns the check off.
+//! Releases: `--version`, `--update` and a background check, max. once per day (`CODEHEAD_NO_UPDATE_CHECK=1`: off).
 
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;

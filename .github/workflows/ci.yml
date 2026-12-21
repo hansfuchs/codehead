@@ -36,8 +36,7 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -yq bubblewrap socat
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           echo CODEHEAD_REQUIRE_SANDBOX=1 >> "$GITHUB_ENV"
-      # the code tab's tests type into a real Helix and Neovim, and skip without them. Pinned:
-      # codehead reads Helix's screen, a new version gets its own change here
+      # pinned: codehead reads Helix's screen; the code tab's tests skip without the editors
       - name: helix + neovim
         env:
           HELIX: 25.07.1
@@ -64,9 +63,7 @@ jobs:
           echo "$RUNNER_TEMP/$nvim/bin" >> "$GITHUB_PATH"
       - run: cargo test --locked
 
-  # the UI budget (`just perf`, every case under 20 ms): shared runners are 2 to 7 times slower
-  # and noisy, so a case over its budget is a warning on the run (CODEHEAD_PERF_REPORT), never a
-  # red check. A crash or a wrong result still fails the job.
+  # shared runners are 2 to 7 times slower: a case over its budget is a warning, a crash or wrong result is red
   perf:
     runs-on: ubuntu-24.04
     env:
@@ -79,8 +76,7 @@ jobs:
       - run: cargo build --release --locked
       - run: "cargo test --release --locked --bin codehead perf::cases:: -- --ignored --test-threads=1 --nocapture"
 
-  # codehead without Claude Code: the tutorial and every side job on Codex only, or on an Ollama
-  # server only (0 harness). scripts/ci/profile.sh.
+  # codehead without Claude Code: the tutorial and every side job on Codex only, or on an Ollama server only
   profiles:
     name: profile ${{ matrix.profile }}
     runs-on: ubuntu-24.04

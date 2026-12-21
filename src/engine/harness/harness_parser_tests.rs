@@ -14,8 +14,7 @@ fn turn_end(out: &[Out]) -> (f64, Option<String>, u64) {
         .expect("a turn end")
 }
 
-/// Claude Code's `total_cost_usd` is a running total of the process: each turn costs the
-/// difference; a new process (a smaller total) starts over.
+/// `total_cost_usd` is a running total of the process: a turn costs the difference, a smaller total starts over.
 #[test]
 fn a_turn_costs_the_difference_of_the_running_total() {
     let mut parser = Parser::default();
@@ -52,8 +51,7 @@ fn the_window_is_the_session_models_else_the_largest() {
     assert_eq!(window_of(&json!({}), "opus"), 0);
 }
 
-/// 1 message streamed in parts: its usage counts once (the last part's numbers), the turn sums
-/// its model calls.
+/// A message streamed in parts counts its usage once (the last part's numbers); the turn sums its model calls.
 #[test]
 fn a_message_in_parts_counts_once_in_the_turn() {
     let mut parser = Parser::default();
@@ -118,8 +116,7 @@ fn rate_limits_and_compaction_become_their_events() {
     ));
 }
 
-/// Any line Claude Code could print, also one of the wrong shape (a string for an object, a
-/// huge number): events or none, 0 panic.
+/// A line of the wrong shape (a string for an object, a huge number) gives events or none, 0 panic.
 #[test]
 fn any_stream_json_line_parses_without_a_panic() {
     let mut parser = Parser::default();

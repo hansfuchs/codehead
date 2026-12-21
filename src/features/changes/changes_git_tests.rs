@@ -213,8 +213,7 @@ fn check_restore_order(order: [usize; 2]) {
     for i in order {
         std::fs::write(dir.join("p.diff"), &stash[i].patch).unwrap();
 
-        // the restore's steps: `git apply`, else with 1 line of context (the context of an
-        // entry can hold the spot of an other entry)
+        // `-C1` as the 2nd try: the context of an entry can hold the spot of an other entry
         crate::infra::fixture::sh(&dir, "{ git apply p.diff || git apply -C1 p.diff; } && rm p.diff");
     }
 

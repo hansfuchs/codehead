@@ -1,7 +1,4 @@
-//! A child in a session of its own, started without fork: `posix_spawn` with its setsid flag.
-//! `pre_exec(setsid)` makes std fork, and a fork copies the page tables of the whole process
-//! while every other thread waits on the memory map: 10 to 30 ms per git call in a codehead
-//! with long threads open, on the start path and in every background read.
+//! Starts a child in its own session without fork: a fork of a big codehead process costs 10 to 30 ms per git call.
 
 use std::ffi::{CString, OsStr, OsString};
 use std::os::fd::{AsRawFd, OwnedFd};
@@ -21,9 +18,7 @@ pub(crate) enum Stream {
     Fd(OwnedFd),
 }
 
-/// COMMAND (its program, args, env changes, dir: 0 `env_clear`, 0 `pre_exec`: a sandbox fd comes
-/// from `sandbox::inherited`) as the leader of a new session
-/// and its process group, STREAMS on its stdin, stdout, stderr. Its pid.
+/// COMMAND as the leader of a new session, STREAMS as its stdio: its pid. 0 `env_clear`, 0 `pre_exec` in COMMAND.
 pub(crate) fn spawn(command: &Command, streams: &[Stream; 3]) -> Result<u32, String> {
     let env = environment(command);
     let program = resolve(command.get_program(), &env, command.get_current_dir())?;
@@ -44,8 +39,7 @@ pub(crate) fn spawn(command: &Command, streams: &[Stream; 3]) -> Result<u32, Str
     let inherited: Vec<(OwnedFd, i32)> = Vec::new();
     let mut pid: libc::pid_t = 0;
 
-    // SAFETY: attr and actions are initialized before use and destroyed after; every pointer
-    // (program, argv, envp, dir, null) outlives the call; argv and envp end with a null pointer.
+    // SAFETY: attr and actions are initialized, every pointer outlives the call, argv and envp end with a null pointer
     let code = unsafe {
         let mut attr = std::mem::MaybeUninit::<libc::posix_spawnattr_t>::uninit();
         let mut actions = std::mem::MaybeUninit::<libc::posix_spawn_file_actions_t>::uninit();
@@ -89,14 +83,12 @@ pub(crate) fn try_wait(pid: u32) -> std::io::Result<Option<ExitStatus>> {
     reap(pid, libc::WNOHANG)
 }
 
-/// Child PID, the leader of its process group, goes on if a signal stopped it. Its end stays for
-/// the one who waits for it.
+/// Child PID, a group leader, goes on if a signal stopped it. Its end stays for the one who waits for it.
 pub(crate) fn continue_stopped(pid: u32) {
     let Ok(group) = libc::pid_t::try_from(pid) else { return };
     let mut info = std::mem::MaybeUninit::<libc::siginfo_t>::zeroed();
 
-    // SAFETY: waitid(2) with WNOWAIT changes 0 state; INFO outlives the call and is valid zeroed
-    // (a child that did not stop leaves it so); a reaped child is an error: 0 foreign group.
+    // SAFETY: waitid(2) with WNOWAIT changes 0 state; INFO is valid zeroed; a reaped child is an error: 0 foreign group
     unsafe {
         let options = libc::WSTOPPED | libc::WNOHANG | libc::WNOWAIT;
         let seen = libc::waitid(libc::P_PID, pid, info.as_mut_ptr(), options) == 0;
@@ -111,8 +103,7 @@ pub(crate) fn continue_stopped(pid: u32) {
 pub(crate) fn reload(pid: u32) {
     let Ok(pid) = libc::pid_t::try_from(pid) else { return };
 
-    // SAFETY: waitid(2) with WNOWAIT changes 0 state; it fails for a pid that is 0 child of this
-    // process (any more), so kill(2) hits 0 foreign process.
+    // SAFETY: waitid(2) fails for a pid that is 0 child of this process (any more), so kill(2) hits 0 foreign process
     unsafe {
         let mut info = std::mem::MaybeUninit::<libc::siginfo_t>::zeroed();
         let options = libc::WEXITED | libc::WNOHANG | libc::WNOWAIT;
@@ -142,10 +133,7 @@ fn reap(pid: u32, options: libc::c_int) -> std::io::Result<Option<ExitStatus>> {
     }
 }
 
-/// A new session (0 terminal), SIGPIPE back to its default (this process ignores it, an exec
-/// keeps an ignored signal ignored), 0 blocked signal.
-///
-/// SAFETY: ATTR is an initialized spawn attribute set.
+/// A new session, SIGPIPE back to its default, 0 blocked signal. SAFETY: ATTR is an initialized spawn attribute set.
 unsafe fn session_attributes(attr: *mut libc::posix_spawnattr_t) {
     // SAFETY: the sets live on this stack up to the calls that copy them into ATTR.
     unsafe {
@@ -164,8 +152,6 @@ unsafe fn session_attributes(attr: *mut libc::posix_spawnattr_t) {
     }
 }
 
-/// The child's dir and its standard streams.
-///
 /// SAFETY: ACTIONS is an initialized file action list; DIR and NULL outlive the spawn.
 unsafe fn file_actions(
     actions: *mut libc::posix_spawn_file_actions_t,
@@ -203,8 +189,7 @@ fn environment(command: &Command) -> Vec<(OsString, OsString)> {
     env
 }
 
-/// PROGRAM as a path: as given with a `/` in it (relative: to DIR, as the child sees it), else
-/// the 1st executable file of that name on the child's PATH.
+/// PROGRAM as a path: as given with a `/` in it (relative: to DIR), else the 1st executable on the child's PATH.
 fn resolve(program: &OsStr, env: &[(OsString, OsString)], dir: Option<&Path>) -> Result<PathBuf, String> {
     if program.as_bytes().contains(&b'/') {
         return Ok(PathBuf::from(program));

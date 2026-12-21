@@ -41,8 +41,7 @@ fn findings(count: u64) -> Vec<Finding> {
         .collect()
 }
 
-/// Implement, a review with VERDICT (fail, blocking findings), the check passes: where the if
-/// sends it.
+/// Implement, a review with VERDICT (fail, blocking findings), the check passes: where the if sends it.
 fn round(state: &mut SequenceState, nodes: &[Resolved], verdict: (bool, u64)) -> Arrive {
     let mut log = Vec::new();
 

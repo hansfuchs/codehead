@@ -54,8 +54,7 @@ impl View {
 }
 
 impl View {
-    /// A click off the prompt's dropdowns (mentions, commands, shortcuts, paths): they close, as
-    /// with esc (the command menu: 1 esc per level, max. 8).
+    /// A click off the prompt's dropdowns closes them, as with esc (the command menu: 1 esc per level, max. 8).
     pub(super) fn close_prompt_dropdowns(&mut self) {
         let esc = super::KeyEvent::new(super::KeyCode::Esc, super::KeyModifiers::NONE);
 

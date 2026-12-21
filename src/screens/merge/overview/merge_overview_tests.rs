@@ -268,8 +268,7 @@ fn a_thread_on_the_diff_shows_the_last_rows_of_its_hunk() {
     assert!(!text.contains("@@"), "{text}");
 }
 
-/// A wide view: 2 tabs; the description left, the comments right of it, each under its label
-/// and with a scroll of its own.
+/// A wide view: 2 tabs, the description left and the comments right, each with its own label and scroll.
 #[test]
 fn a_wide_view_shows_the_description_left_of_the_comments() {
     let mut merge = with(pr());

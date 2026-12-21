@@ -1,13 +1,9 @@
-//! The open-file limit of the process. launchd starts GUI apps, and so the shells of their
-//! terminals, with a soft limit of 256. `FSEvents` takes about 10 fds per watched root: over
-//! that `FSEventStreamCreate` fails and closes fd 0, the tty, and the screen ends with
-//! `no terminal` (before that: a double free in notify, a bus error).
+//! The open-file limit: macOS GUI apps start with 256, and over it `FSEvents` closes fd 0, the tty.
 
 /// macOS `OPEN_MAX`: the soft limit `setrlimit` takes where it refuses a higher one.
 const OPEN_MAX: libc::rlim_t = 10240;
 
-/// The soft `RLIMIT_NOFILE` up to the hard limit, capped at the kernel's per-process maximum.
-/// Children (harnesses, git) inherit it.
+/// Raises the soft `RLIMIT_NOFILE` up to the hard limit (max. the kernel's per-process one). Children inherit it.
 pub(crate) fn raise_limit() {
     let Some(mut limit) = current() else {
         return;

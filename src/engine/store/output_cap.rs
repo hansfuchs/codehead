@@ -1,7 +1,4 @@
-//! A tool result's output in the log: its first `HEAD` and last `TAIL` bytes (a verdict stands at
-//! the end), with the cut's size in the mark between them. The whole output lies next to the log
-//! (`outputs`). The model got all of it: `> tokens` counts the bytes of the mark too. The mark
-//! names the lines of the whole output as well, so a closed row needs no read of the kept file.
+//! A tool result's output in the log: its first `HEAD` and last `TAIL` bytes, with the cut's size in the mark between.
 
 /// Output of a tool result kept in the log.
 pub(crate) const OUTPUT_CAP: usize = HEAD + TAIL;
@@ -37,8 +34,7 @@ pub(super) fn cut_middle(text: &str, head: usize, tail: usize) -> String {
     )
 }
 
-/// The kept start of OUTPUT, the bytes its mark names, its kept end. None: nothing is cut.
-/// Older logs have the mark at the end, so 0 kept end.
+/// The kept start of OUTPUT, the bytes its mark names, its kept end (empty in older logs). None: nothing is cut.
 pub(crate) fn cut_parts(output: &str) -> Option<(&str, usize, &str)> {
     mark(output).map(|(head, bytes, _, tail)| (head, bytes, tail))
 }
@@ -69,8 +65,7 @@ fn mark(output: &str) -> Option<(&str, usize, Option<usize>, &str)> {
     })
 }
 
-/// Bytes of the output the model got: the kept OUTPUT + the bytes its mark names (logs before
-/// the mark had a size: the kept bytes only).
+/// Bytes of the output the model got: kept + cut. Logs before the mark had a size: the kept bytes only.
 pub(crate) fn output_bytes(output: &str) -> usize {
     cut_parts(output).map_or(output.len(), |(head, cut, tail)| head.len() + cut + tail.len())
 }

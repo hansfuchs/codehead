@@ -126,8 +126,7 @@ fn launch_tutorial(
     Ok(())
 }
 
-/// The picked installs, then `portless trust` after the owner's yes: `codehead tools` in the
-/// plain terminal, so every command and its output shows (and sudo can ask).
+/// The picked installs run in the plain terminal, so every command and its output shows and sudo can ask.
 fn install_tools(
     wizard: &mut Wizard,
     tty: &mut crate::ui::terminal::Tty,

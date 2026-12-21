@@ -1,8 +1,6 @@
 use super::{Path, PathBuf, theme};
 
-/// Share the files of FILES under HOME (the home repo): `git add` + `git commit` of only those
-/// paths (message: notes of TITLE), then a push in the background when the branch has an
-/// upstream. Ok(what happened).
+/// Commits only FILES in the home repo, then pushes in the background if the branch has an upstream.
 pub(crate) fn share(home: &Path, files: &[PathBuf], title: &str) -> Result<String, String> {
     let rel: Vec<String> = files
         .iter()
@@ -70,8 +68,7 @@ pub(crate) fn yazi_config() -> PathBuf {
 }
 /// The yazi command for TARGET (a dir, or a file to reveal): argv, env, the chooser file.
 pub(crate) fn yazi_cmd(target: &Path) -> (Vec<String>, Vec<(String, String)>, PathBuf) {
-    // the run dir (0700): 0 other user swaps the pick in a shared temp dir
-    // temp dir: only when 0 run dir; the chooser goes before yazi writes it
+    // temp dir: only when there is no run dir (0700), where 0 other user swaps the pick
     let dir = crate::engine::ensure_run_dir().unwrap_or_else(|_| std::env::temp_dir());
     let chooser = dir.join(format!("yazi-{}", std::process::id()));
     let _ = std::fs::remove_file(&chooser);

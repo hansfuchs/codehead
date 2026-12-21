@@ -1,6 +1,4 @@
-//! A row of tabs, 1 picked: the repos of the threads popup, the PR states of the merge list, the
-//! repos of the changes view. ←→ (the owner's widget routes them) move the pick; a click picks.
-//! A row too narrow for every tab: the picked tab stays in view, ‹ › mark the hidden ones.
+//! A row of tabs, 1 picked. Too narrow for every tab: the picked one stays in view, ‹ › mark the hidden ones.
 
 use ratatui::Frame;
 use ratatui::layout::{Position, Rect};
@@ -56,8 +54,7 @@ impl TabGroup {
         }
     }
 
-    /// LABELS as tabs on row AREA (its 1st line), FOCUSED: the picked tab as an accent pill (else
-    /// a panel pill). LEAD: muted text before the tabs (`repo`).
+    /// LABELS as tabs on AREA's 1st line; FOCUSED: the picked tab as an accent pill. LEAD: muted text before them.
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, lead: &str, labels: &[String], focused: bool) {
         self.rects.clear();
 

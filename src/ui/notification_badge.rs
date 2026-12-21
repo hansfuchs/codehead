@@ -2,8 +2,7 @@ use crate::domain::notifications::Note;
 use crate::ui::theme;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::Span;
-/// Header count of NOTES: `2 notifications  ctrl+n`, 1 color, 0 icon; empty: 0 notes. The kinds
-/// show in the list (ctrl+n), not in the header.
+/// Header count of NOTES, empty for 0 notes. The kinds show in the list (ctrl+n), not in the header.
 pub(crate) fn badge(notes: &[Note]) -> Vec<Span<'static>> {
     if notes.is_empty() {
         return Vec::new();

@@ -148,8 +148,7 @@ fn a_label_opens_each_section_and_scrolls_in_with_its_1st_row() {
     assert_eq!((down, up), (4, 3));
 }
 
-/// Where `place_beside` puts a submenu of WIDTH x ROWS for PARENT on a SCREEN: out of the screen
-/// or over the parent.
+/// Where `place_beside` puts a submenu of WIDTH x ROWS wrongly: out of the screen or over the parent.
 fn beside_faults(screen: Rect, parent: Rect, width: u16, rows: usize) -> Option<String> {
     let area = place_beside(parent, parent.y + 1, width, rows, screen, parent)?;
 

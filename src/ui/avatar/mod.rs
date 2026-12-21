@@ -2,8 +2,7 @@ use ratatui::text::Span;
 const NOISE: [char; 10] = ['░', '▒', '▓', '/', '\\', '|', '-', '+', '*', '#'];
 const BAND: f32 = 0.15;
 pub(crate) use crate::domain::avatar::*;
-/// Line SPANS, decoded to PROGRESS (0..1): noise resolves left to right (the lab `decode`).
-/// Not yet reached: dim dots; the noise band: NOISE color; resolved: the span styles.
+/// Line SPANS decoded to PROGRESS (0..1), left to right: dim dots, then a band of NOISE color, then the text.
 pub(crate) fn decode(
     spans: Vec<ratatui::text::Span<'static>>,
     progress: f32,

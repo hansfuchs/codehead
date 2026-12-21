@@ -1,11 +1,4 @@
-//! The pull requests of the owner's accounts (GitHub, GitLab): their own, the ones that involve
-//! them, the ones of the repos of their account and orgs. 1 flat list, the latest activity first,
-//! under the filter lines (`filter_bar.rs`): the start screen's merge tab and the menu's. Each PR
-//! with its thread, if one has it: a checkout of the thread on the PR's branch, or the PR among
-//! the thread's PRs the merge tab found (`<data>/prs/threads.json`).
-//!
-//! Read in the background: the last list from `<data>/prs/all.json` at once, the providers again
-//! when it is older than 2 min (r: now, 3 s apart).
+//! The pull requests of the owner's accounts (GitHub, GitLab) in 1 list, each with its thread, read in the background.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -76,8 +69,7 @@ pub(crate) struct PrList {
 /// A read of the providers: the PRs and who reads them. Err: 0 provider answered.
 type Read = Result<(Vec<Entry>, Meta), String>;
 
-/// What a read sends: each search's PRs as it ends (a slow search holds back only its own), then
-/// the whole read.
+/// What a read sends: each search's PRs as it ends (a slow one holds back only its own), then the whole read.
 enum Message {
     Part(Vec<Item>),
     Done(Read),
@@ -188,8 +180,7 @@ impl PrList {
         self.bar.window.picking()
     }
 
-    /// The PR rows get the keys (the host's tab row hands them over, as the threads list: the
-    /// list first, ↑ from its 1st row reaches the filter lines).
+    /// The PR rows get the keys from the host's tab row; ↑ from the 1st row reaches the filter lines.
     pub(crate) fn focus_rows(&mut self) {
         self.bar.line = None;
         self.space_row.focus = false;
@@ -214,8 +205,7 @@ impl PrList {
         handle_mouse(self, event)
     }
 
-    /// The list in AREA: the cache at once, a read's new PRs dissolve in. FOCUSED: the list has
-    /// the keys (a filter line or the PR rows).
+    /// The list in AREA: the cache at once, a read's new PRs dissolve in. FOCUSED: the list has the keys.
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
         draw_now(self, frame, area, focused);
         let head = head_rows(self);
@@ -249,8 +239,7 @@ mod read_tests;
 
 pub(crate) use crate::domain::pull_requests::{remember, remembered};
 
-/// A read of the providers to TX: the PRs of FOCUS (the filters' search) and each search's as
-/// it ends, then the whole read.
+/// Sends a read of the providers to TX: the PRs of FOCUS and of each search as it ends, then the whole read.
 fn read_into(tx: &crate::infra::bus::Tx<Message>, focus: Option<(String, bool)>) {
     let part = |items| {
         let _ = tx.send(Message::Part(items));
@@ -279,8 +268,7 @@ fn poll_entries(list: &mut PrList) -> bool {
     dirty
 }
 
-/// ITEMS of 1 search into the list shown: a known PR updated (its thread stays), a new one at
-/// the end. The whole read replaces the list after.
+/// ITEMS of 1 search into the list shown: a known PR keeps its thread, a new one goes to the end.
 fn apply_part(list: &mut PrList, items: Vec<Item>) {
     let mut at: HashMap<(Provider, gh::PrRef), usize> = list
         .entries

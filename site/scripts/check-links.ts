@@ -1,4 +1,4 @@
-/** After `astro build`: every internal link, anchor, image and clip of dist/ exists, and every docs page is in the sidebar. */
+/** After `astro build`: every internal link, anchor and file of dist/ exists, every docs page is in the sidebar. */
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Glob } from 'bun';

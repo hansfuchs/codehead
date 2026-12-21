@@ -8,8 +8,7 @@ impl View {
         bubble: Rect,
         search: Rect,
     ) -> Option<Vec<String>> {
-        // the input box as a sidebar section: its title the accent while the prompt takes the
-        // keys (the focused pane), the shell color in shell mode
+        // the prompt's title: the accent while the prompt takes the keys, the shell color in shell mode
         let keys = self.prompt_keys() && self.menu.is_none();
 
         let edge = if self.shell_mode() {
@@ -149,8 +148,7 @@ fn draw_ask_hint_label(frame: &mut Frame<'_>, bubble: Rect, label: &str) {
     }
 }
 
-/// The box's title row: TITLE in STYLE on the section title bg (the rest of the box: the
-/// section bg, filled once all is drawn).
+/// The box's title row, on the section title bg; the rest of the box gets its bg once all is drawn.
 fn draw_section_title(frame: &mut Frame, bubble: Rect, title: &str, style: Style) {
     let buf = frame.buffer_mut();
     let bottom = bubble.bottom().saturating_sub(1);

@@ -1,6 +1,4 @@
-//! Repo rules that rustfmt and clippy cannot check: file size, fn length, blank lines between
-//! blocks, test file names, imports between layers, orphan files, `#[expect]`, fn bodies twice, raw file calls on agent paths. `TIDY_FIX=1 cargo test --test tidy` inserts
-//! the missing blank lines.
+//! Repo rules that rustfmt and clippy cannot check; `TIDY_FIX=1` inserts the missing blank lines.
 
 mod agent_paths;
 mod blank_lines;

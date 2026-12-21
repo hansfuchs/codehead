@@ -1,5 +1,4 @@
-//! What the lead reads of the benches: the 1 ask to confirm them, the ask for a missing bench,
-//! a regression once per tree. All ride along with a message already on its way: 0 extra turns.
+//! What the lead reads of the benches: it rides along with a message already on its way, 0 extra turns.
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -117,8 +116,7 @@ fn regression_note(id: &str, ledger: &checks::Ledger) -> Option<String> {
     Some(text)
 }
 
-/// The `thread` op `bench` of an agent in DIR: ARGS `bench` merges into `bench.toml` (a name →
-/// null removes it); 0 `bench`: the candidates and the file now.
+/// The `thread` op `bench`: ARGS `bench` merges into `bench.toml` (null removes a name); without it, lists both.
 pub(crate) fn confirm(dir: &Path, args: &Value) -> Result<String, String> {
     let Some(given) = args["bench"].as_object() else {
         let now = config::load(dir).map(|loaded| loaded.map(|config| config::render(&config)));

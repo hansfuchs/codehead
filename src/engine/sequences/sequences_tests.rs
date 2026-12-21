@@ -18,8 +18,7 @@ fn steps_round_trip_through_front_matter() {
     assert_eq!(parse_step("y", "just text").text, "just text");
 }
 
-/// Roles are gone: an old step / sequence file with roles parses, its role gives a warning (the
-/// step runs on the sequence's agent), a save drops it.
+/// Roles are gone: an old file with roles parses, its role gives a warning, a save drops it.
 #[test]
 fn old_roles_parse_warn_and_go_on_save() {
     let step = parse_step("rev", "---\nrole: reviewer\ngate: true\n---\nreview it");

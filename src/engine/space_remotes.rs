@@ -1,8 +1,4 @@
-//! Wall 3 of the spaces plan, host side: the git and gh calls the host runs for a thread of a
-//! space (`remote_calls`) reach only the space's GitHub owners (`github.owners`), with the
-//! space's gh login, ssh key and git identity. The owner check reads the URL git really uses
-//! (`pushurl`, `insteadOf`, `pushInsteadOf`, an ssh host alias). A refusal names the rule, never
-//! a path. A thread of 0 space: 0 wall.
+//! The git and gh calls the host runs for a thread of a space reach only the space's GitHub owners.
 
 use std::path::Path;
 
@@ -14,9 +10,7 @@ pub(crate) type Pairs = Vec<(String, String)>;
 /// The ssh host of github.com over port 443 (`Hostname ssh.github.com` in `~/.ssh/config`).
 const GITHUB_SSH: &str = "ssh.github.com";
 
-/// git's call ARGS (subcommand first) at DIR of a thread of SPACE: each URL it reaches is at an
-/// owner of SPACE. The remote: the one named, else DEFAULT's; `--all` of fetch / pull: each of
-/// REMOTES. 0 space: Ok.
+/// Checks that each URL git's call ARGS reaches is at an owner of SPACE. 0 remote named: DEFAULT's. 0 space: Ok.
 pub(crate) fn check_git(
     args: &[String],
     dir: &Path,
@@ -47,8 +41,7 @@ pub(crate) fn check_git(
     Ok(())
 }
 
-/// `git clone` ARGS (subcommand first) at DIR of a thread of SPACE: its URL, `insteadOf` applied
-/// (`ls-remote --get-url`), at an owner of SPACE. 0 space, another subcommand: Ok.
+/// Checks that the URL of `git clone` ARGS, `insteadOf` applied, is at an owner of SPACE. 0 space: Ok.
 pub(crate) fn check_clone(args: &[String], dir: &Path, space: Option<&Space>) -> Result<(), String> {
     let (Some(space), Some((sub, rest))) = (space, args.split_first()) else {
         return Ok(());
@@ -66,8 +59,7 @@ pub(crate) fn check_clone(args: &[String], dir: &Path, space: Option<&Space>) ->
     check_urls(space, sub, "its URL", &reached, &crate::infra::ssh::hostname)
 }
 
-/// The URLs git's call to REMOTE at DIR reaches, `insteadOf` applied: its push URLs (PUSH:
-/// `pushurl`, `pushInsteadOf`), else its fetch URLs.
+/// The URLs git reaches at REMOTE, `insteadOf` applied: its push URLs with PUSH, else its fetch URLs.
 pub(crate) fn urls(dir: &Path, remote: &str, push: bool) -> Vec<String> {
     let mut args = vec!["remote", "get-url", "--all"];
 
@@ -86,9 +78,7 @@ pub(crate) fn urls(dir: &Path, remote: &str, push: bool) -> Vec<String> {
     })
 }
 
-/// Each of URLS (of git's SUB, WHAT names them: `remote origin`) at an owner of SPACE.
-/// HOSTNAME: the host ssh reaches for an alias (`ssh -G`). 0 URL, 0 owner, an alias ssh does not
-/// know: refused.
+/// Checks that each of URLS is at an owner of SPACE. 0 URL, 0 owner, an alias ssh does not know: refused.
 pub(crate) fn check_urls(
     space: &Space,
     sub: &str,
@@ -117,8 +107,7 @@ pub(crate) fn refusal(sub: &str, owner: &str, space: &Space) -> String {
     format!("{sub} refused: {owner} is not a GitHub owner of space {}", space.name)
 }
 
-/// Host and owner of URL, lower case; an ssh URL's host as ssh reaches it (HOSTNAME: `ssh -G`
-/// of an alias, `github-work` → `github.com`). None: 0 owner, or ssh knows 0 such host.
+/// Host and owner of URL, lower case, an ssh alias resolved (HOSTNAME). None: 0 owner, or ssh knows 0 such host.
 pub(crate) fn resolve(url: &str, hostname: &dyn Fn(&str) -> Option<String>) -> Option<(String, String)> {
     let (host, owner) = remote_owner(url)?;
     let scheme = url.trim().split_once("://").map(|(scheme, _)| scheme);
@@ -138,9 +127,7 @@ pub(crate) fn resolve(url: &str, hostname: &dyn Fn(&str) -> Option<String>) -> O
     Some((real, owner))
 }
 
-/// The `-R` / `--repo` flags of gh's COMMAND in WORDS of a thread of SPACE: each names a repo of
-/// SPACE's owners (`OWNER/NAME`, `HOST/OWNER/NAME`). Ok: the indexes of the flags and their
-/// values (the refused-flag check skips them).
+/// Checks gh's `-R` / `--repo` flags against SPACE's owners. Ok: the indexes of the flags and their values.
 pub(crate) fn gh_repo_flags(command: &str, words: &[&String], space: &Space) -> Result<Vec<usize>, String> {
     let mut flags = Vec::new();
 
@@ -182,8 +169,7 @@ fn gh_repo_owner(value: &str) -> Option<(String, String)> {
     }
 }
 
-/// gh api's PATH (`repos/OWNER/…`, `orgs/OWNER/…`) or a repo (`OWNER/NAME`) of SPACE's owners at
-/// github.com.
+/// gh api's PATH (`repos/OWNER/…`, `orgs/OWNER/…`) or a repo (`OWNER/NAME`) is of SPACE's owners at github.com.
 pub(crate) fn owns_path(space: &Space, path: &str) -> bool {
     let parts: Vec<&str> = path.split(['/', '?']).collect();
     let (["repos" | "orgs", owner, ..] | [owner, _]) = parts.as_slice() else {
@@ -193,10 +179,7 @@ pub(crate) fn owns_path(space: &Space, path: &str) -> bool {
     !path.contains("..") && lists_owner(space, "github.com", &owner.to_lowercase())
 }
 
-/// The env of a host-run call of a thread of SPACE (`remote_calls`), host only: TOKEN (the
-/// space's gh login) as `GH_TOKEN`, and git's config (`GIT_CONFIG_COUNT`): the space's ssh key
-/// alone, its git identity, GitHub over HTTPS through gh (GH: its path) with TOKEN only. A space
-/// user without TOKEN: 0 HTTPS login at all, never the owner's default.
+/// The env of a host-run call for SPACE. Without TOKEN: 0 HTTPS login at all, never the owner's default.
 pub(crate) fn host_env(space: &Space, token: Option<&str>, gh: &Path) -> (Pairs, Pairs) {
     let env: Vec<(String, String)> = token
         .map(|token| ("GH_TOKEN".to_string(), token.to_string()))

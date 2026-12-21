@@ -71,8 +71,7 @@ fn a_thread_host_sees_the_monitors_of_its_live_agents() {
     let _ = store::delete(&thread.id);
 }
 
-/// A session resumed in another dir: 2 transcript copies, the end notice only in the newer one
-/// (the older one sorts 1st by name). The watch ends: 0 stale monitors row, the host may exit.
+/// A session resumed in another dir: 2 transcript copies, the end notice only in the newer one (sorted last).
 #[test]
 fn a_background_task_ends_by_the_newest_transcript_copy() {
     use crate::engine::store::{self, Event, Kind};
@@ -278,8 +277,7 @@ fn d_ends_the_selected_watch_and_its_process() {
         (crate::engine::now_ms() / 1000)
     );
 
-    // a stand-in host (`…/codehead host`: sh running the file `host`) runs the watch's shell;
-    // `; echo`: sh keeps running (0 exec of the last command), like a harness shell
+    // a stand-in host runs the watch's shell; `; echo` keeps sh running, as it would exec the last command
     let fake = std::env::temp_dir().join(&tag);
 
     std::fs::create_dir_all(&fake).unwrap();
@@ -324,8 +322,7 @@ fn d_ends_the_selected_watch_and_its_process() {
     let _ = std::fs::remove_dir_all(&fake);
 }
 
-/// Only an agent's process ends: below a codehead host. The owner's own process with the same
-/// command line stays.
+/// Only a process below a codehead host ends. The owner's own process with the same command line stays.
 #[test]
 fn a_watch_ends_only_processes_below_a_host() {
     let table = processes(
@@ -342,8 +339,7 @@ fn a_watch_ends_only_processes_below_a_host() {
     assert_eq!(pids, [12]);
 }
 
-/// Claude Code's background shell leads its own group: the group ends (grandchildren too). A
-/// shell in its parent's group: it, then its children.
+/// A shell that leads its own group: the group ends, grandchildren too. Else: the shell, then its children.
 #[test]
 fn a_shell_that_leads_its_group_ends_with_its_group() {
     let table = processes(

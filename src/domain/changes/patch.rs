@@ -1,15 +1,9 @@
-//! A part of a file's diff as a patch of its own: the picked lines alone, for `git apply`.
-//!
-//! - forward (stage): the old side stays the old file; picked changes apply, the rest of the
-//!   added lines go, the rest of the removed lines stay as context.
-//! - reverse (stash): the new side stays the worktree file; `git apply -R` takes the picked
-//!   changes out, the rest stays. The patch itself puts them back (restore).
+//! A part of a file's diff as a patch of its own: the picked lines alone, for `git apply` (stage, stash).
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
-/// The picked lines of 1 file: added lines by new-side number, removed lines by (the new-side
-/// line number they sit before, their text); ALL: every change.
+/// The picked lines of 1 file. A removed line: the new-side number it sits before, its text. ALL: every change.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Pick {
     pub adds: BTreeSet<u32>,
@@ -47,8 +41,7 @@ fn range(field: &str) -> Option<(u32, u32)> {
     Some((start, count))
 }
 
-/// The patch of the changes of DIFF (1 file, unified, any -U) that P picks, for DIR. None: 0
-/// picked change in DIFF.
+/// The patch of the changes of DIFF (1 file, unified, any -U) that P picks, for DIR. None: 0 picked change.
 pub(super) fn pick(diff: &str, pick: &Pick, direction: Dir) -> Option<String> {
     let mut selection = PatchSelection {
         pick,

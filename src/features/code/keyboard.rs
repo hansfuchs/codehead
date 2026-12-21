@@ -1,6 +1,4 @@
-//! What goes into an editor, in 1 order: the owner's keys and codehead's own are written by 1
-//! thread, so codehead's never land in the middle of a key sequence, and a key pressed while
-//! codehead asks the editor something waits for its turn.
+//! 1 thread writes the owner's and codehead's keys to an editor, so they never mix within a key sequence.
 
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
@@ -214,8 +212,7 @@ impl Keyboard {
         self.veil().version
     }
 
-    /// The bottom row, kept before an answer to codehead overwrites it. Under the veil it is
-    /// codehead's own prompt: the owner's row is kept already.
+    /// Keeps the bottom row before an answer to codehead overwrites it; under the veil it is kept already.
     pub(super) fn keep_bottom(&self) {
         if self.veil().still.is_some() {
             return;
@@ -234,8 +231,7 @@ impl Keyboard {
         self.veil().bottom = row;
     }
 
-    /// The screen of the editor into AREA of BUF, codehead's own work in it left out; the
-    /// cursor's position when it shows.
+    /// Draws the editor's screen without codehead's own work in it; returns the cursor's position when it shows.
     pub(super) fn draw(&self, buf: &mut Buffer, area: Rect) -> Option<Position> {
         let veil = self.veil();
 

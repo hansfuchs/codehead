@@ -54,13 +54,9 @@ fn kill_hosts() -> ! {
     std::process::exit(i32::from(failed != 0))
 }
 
-// ---------- terminal ----------
-
 // ---------- threads ----------
 
-/// Claude Code leaves the Artifact tools (web artifacts on claude.ai) out of SDK sessions, and
-/// codehead runs its agents as SDK sessions: $`CLAUDE_CODE_ARTIFACT=1` puts them back. Set here, for
-/// every session codehead starts (hosts and agents inherit it). A value set by the person stays.
+/// Claude Code leaves the Artifact tools out of SDK sessions: this puts them back. A value set by the person stays.
 fn enable_artifacts() {
     if std::env::var_os("CLAUDE_CODE_ARTIFACT").is_none() {
         // SAFETY: the 1st statement of main, 0 other threads yet.

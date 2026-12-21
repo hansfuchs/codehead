@@ -1,5 +1,4 @@
-//! The same fn body twice in `src` (tests aside): 1 fn, called from both places. A copy drifts:
-//! a fix reaches 1 of them (the output cap once lived in 3 harness drivers).
+//! The same fn body twice in `src` (tests aside): a copy drifts, a fix reaches 1 of them.
 
 use std::collections::HashMap;
 
@@ -92,8 +91,7 @@ impl<'ast> Visit<'ast> for Bodies {
     }
 }
 
-/// `cfg!(test)` in code of `src` (tests aside) at most this often: a test switch in the code is a
-/// path the tests never take. Lower it when one goes; never raise it.
+/// Max. `cfg!(test)` in `src`: a test switch is a path the tests never take. Lower it when one goes; never raise it.
 const MAX_TEST_SWITCHES: usize = 82;
 
 /// The test switches of SOURCES over `MAX_TEST_SWITCHES`: 1 finding at the last one.

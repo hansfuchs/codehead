@@ -1,7 +1,6 @@
 use super::*;
 
-/// The thread's host watches its sub-threads (0 view needed): one deleted without its end and
-/// one whose host is down 20 s after its start end as failed; the held messages go.
+/// A sub-thread deleted without its end, or with its host down 20 s after its start, ends as failed; 0 view needed.
 #[test]
 pub(crate) fn the_host_ends_gone_and_lost_sub_threads() {
     let env_lock = crate::engine::ENV_LOCK
@@ -44,8 +43,7 @@ pub(crate) fn the_host_ends_gone_and_lost_sub_threads() {
     host.kids_at = Instant::now().checked_sub(Duration::from_secs(6)).unwrap();
     host.kids_check();
 
-    // the gone one and the lost one end; the young one (host not up yet) runs on; the foreign
-    // one stays a kid, its thread stays
+    // the young one (host not up yet) runs on; the foreign one stays a kid, its thread stays
     assert_eq!(
         store::load(&thread.id).unwrap().kids,
         [young.id.clone(), foreign.id.clone()]
@@ -75,8 +73,7 @@ pub(crate) fn the_host_ends_gone_and_lost_sub_threads() {
     drop(env_lock);
 }
 
-/// A running sub-thread holds the thread's messages (same checkout); its end logs its result
-/// and lets them go; an end of a sub-thread not running: 0 effect.
+/// A running sub-thread holds the thread's messages (same checkout); its end logs its result and lets them go.
 #[test]
 pub(crate) fn a_sub_thread_holds_messages_until_it_reports_its_end() {
     let env_lock = crate::engine::ENV_LOCK
@@ -223,9 +220,7 @@ pub(crate) fn subagents_go_into_the_log_and_end_lost_with_their_process() {
     drop(env_lock);
 }
 
-/// A message that needs a new tool group restarts the idle session: the old reader's end comes
-/// after the new session started and leaves the new one alive (it once killed it: "session ended
-/// (exit None)").
+/// The old reader's end comes after the new session started and must leave the new one alive.
 #[test]
 fn the_end_of_a_replaced_session_leaves_the_new_one() {
     use std::os::unix::process::CommandExt;
@@ -280,9 +275,7 @@ fn the_end_of_a_replaced_session_leaves_the_new_one() {
     assert!(!host.sessions.contains_key("ada"), "its own end removes it");
 }
 
-/// A harness gone while a process it left holds its stdout (a bwrap that fails at start): 0
-/// reader end comes. The host ends the busy turn itself with an error, after a grace; a process
-/// just seen gone keeps its session for the reader's own end.
+/// A process the harness left holds its stdout: 0 reader end comes, the host ends the busy turn after a grace.
 #[test]
 fn a_harness_gone_with_its_stdout_held_ends_its_turn() {
     let thread = store::Thread::new("t", "task", Path::new("/tmp"), vec!["ada".into(), "bob".into()]);

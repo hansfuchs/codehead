@@ -1,8 +1,4 @@
-//! git calls of a sandboxed agent that write what the sandbox keeps read only: `.git/config`
-//! (upstreams, sparse checkout, submodules), `packed-refs` (a delete, a rename, a gc), a peer
-//! worktree's git dir (remove, move, prune). The git shim sends them to the host
-//! (`engine::repo_writes`), which checks and runs them. The rest of each subcommand (a listing,
-//! a new branch) runs in the sandbox.
+//! git calls of a sandboxed agent that write what the sandbox keeps read only: the shim sends them to the host.
 
 use std::ffi::OsString;
 
@@ -19,8 +15,7 @@ pub(crate) const WRITES: [&str; 9] = [
     "submodule",
 ];
 
-/// `git branch` options that delete, move or copy a branch or set its upstream (`--track=X`:
-/// the same option).
+/// `git branch` options that delete, move or copy a branch or set its upstream (`--track=X`: the same option).
 const BRANCH_LONG: [&str; 7] = [
     "--delete",
     "--move",

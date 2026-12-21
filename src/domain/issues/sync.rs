@@ -1,6 +1,4 @@
-//! Status back and comments in, by a local poll: a thread start moves its issue to started; when
-//! the thread view opens, codehead reads the branch's PRs (open → review + PR links, merged →
-//! done) and the issue's new comments. 0 webhook, 0 trigger, 0 auto-prompt.
+//! Issue status back and comments in, by a local poll: 0 webhook, 0 trigger, 0 auto-prompt.
 
 use super::{Link, Pick};
 use crate::engine::store::Thread;
@@ -20,8 +18,7 @@ pub(crate) struct Poll {
     pub error: Option<String>,
 }
 
-/// PICK starts THREAD: the link to its chain saved (the task's comments: seen), then, in the
-/// background, the thread's branch linked (GitHub) and the issue to started (status back on).
+/// PICK starts THREAD: its chain linked, then in the background the branch linked and the issue to started.
 pub(crate) fn start(pick: &Pick, thread: &Thread) {
     let chain = crate::domain::lineage::chain_of(thread);
 
@@ -81,8 +78,7 @@ fn report(id: &str, message: &str) {
 /// The name tracker errors show under in the chat and the notifications.
 const TRACKER: &str = "tracker";
 
-/// The issue of THREAD's chain: status back (if on) from the branch's PRs, then its new comments.
-/// Blocking (tracker + forge calls): run it off the UI thread. None: 0 issue on the chain.
+/// The issue of THREAD's chain. Blocking (tracker + forge calls): off the UI thread. None: 0 issue on it.
 pub(crate) fn poll(thread: &Thread) -> Option<Poll> {
     let chain = crate::domain::lineage::chain_of(thread);
     let link = super::of_chain(&chain)?;

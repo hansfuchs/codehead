@@ -1,5 +1,4 @@
-//! `.codehead/bench.toml`: the benches the lead confirmed. 0 `[bench.*]` table = this repo has 0
-//! bench (confirmed, never asked again).
+//! `.codehead/bench.toml`: the benches the lead confirmed. 0 `[bench.*]` table: confirmed as none, never asked again.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -17,8 +16,7 @@ pub(crate) struct Bench {
     /// What runs once per checkout before the measurement ("": 0 build).
     #[serde(default)]
     pub build: String,
-    /// A changed file that matches one of these makes the bench due (empty: only the classifier,
-    /// the performance sequence, `B` and ship make it due).
+    /// A changed file that matches one of these makes the bench due. Empty: no file change does.
     #[serde(default)]
     pub paths: Vec<String>,
     #[serde(default)]
@@ -30,8 +28,7 @@ pub(crate) struct Bench {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Config {
-    /// Where benches run: "" = here; `ssh:<host>` = a quiet box (not wired yet: runs here, the
-    /// ledger says so).
+    /// Where benches run: "" = here; `ssh:<host>` = a quiet box (not wired yet: runs here, the ledger says so).
     #[serde(default)]
     pub bench_host: String,
     /// Percent the branch may be slower before it counts (and it must be outside both stddevs).

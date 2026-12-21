@@ -1,10 +1,8 @@
-//! What 0 agent reaches: the secrets under $HOME, the session variables and sockets of the
-//! owner's desktop and tools.
+//! What 0 agent reaches: the secrets under $HOME, the session variables and sockets of the owner's desktop and tools.
 
 use std::path::{Path, PathBuf};
 
-/// Secrets under $HOME that 0 agent reads: keys, cloud logins, forge and registry tokens,
-/// keyrings, browser profiles (cookies), shell histories (pasted tokens).
+/// Secrets under $HOME that 0 agent reads: keys, logins, tokens, keyrings, browser profiles, shell histories.
 pub(crate) const SECRETS: [&str; 90] = [
     ".ssh",
     ".aws",
@@ -48,8 +46,7 @@ pub(crate) const SECRETS: [&str; 90] = [
     ".zhistory",
     ".local/share/fish/fish_history",
     ".python_history",
-    // tokens of other tools: GitHub Copilot, Hugging Face, sops keys, atuin's history key, Vercel,
-    // Cloudflare, npm-style configstores
+    // tokens of other tools: GitHub Copilot, Hugging Face, sops, atuin, Vercel, Cloudflare, npm-style configstores
     ".config/github-copilot",
     ".cache/huggingface",
     ".huggingface",
@@ -86,8 +83,7 @@ pub(crate) const SECRETS: [&str; 90] = [
     ".mcp.json",
     ".config/wireguard",
     ".steam",
-    // Claude Code's local control: IDE lock files (an MCP token of the editor), session keys,
-    // its daemon and remote bridge
+    // Claude Code's local control: IDE lock files (the editor's MCP token), session keys, daemon, remote bridge
     ".claude/ide",
     ".claude/sessions",
     ".claude/daemon",
@@ -108,9 +104,7 @@ pub(crate) const SECRETS: [&str; 90] = [
     "Library/Application Support/BraveSoftware",
 ];
 
-/// Env vars of the owner's session a sandboxed process never gets: its agents (ssh, gpg), its
-/// buses (D-Bus starts programs outside the sandbox), its displays (keystrokes into the owner's
-/// terminal), forge tokens (gh runs through the host).
+/// Env vars a sandboxed process never gets: agents, forge tokens, buses and displays that reach outside the sandbox.
 pub(crate) const SESSION_ENV: [&str; 12] = [
     "SSH_AUTH_SOCK",
     "SSH_AGENT_PID",
@@ -126,9 +120,7 @@ pub(crate) const SESSION_ENV: [&str; 12] = [
     "SSH_ASKPASS",
 ];
 
-/// The sockets of the owner's session (D-Bus, systemd, ssh-agent, gpg-agent, X11, Wayland,
-/// docker): hidden. Through them a process starts programs outside the sandbox. codehead's run dir
-/// inside $`XDG_RUNTIME_DIR` comes back read only (the host sockets).
+/// The sockets of the owner's session, hidden: through them a process starts programs outside the sandbox.
 pub(crate) fn session_sockets() -> Vec<PathBuf> {
     let mut paths: Vec<PathBuf> = ["XDG_RUNTIME_DIR"]
         .iter()
@@ -137,8 +129,7 @@ pub(crate) fn session_sockets() -> Vec<PathBuf> {
         .map(PathBuf::from)
         .collect();
 
-    // X11 and ICE; docker and podman: their socket is root on the host (an owner rule
-    // `read` on the socket gives it back)
+    // docker's and podman's socket is root on the host (an owner rule `read` on the socket gives it back)
     paths.extend(
         [
             "/tmp/.X11-unix",
@@ -170,9 +161,7 @@ pub(crate) fn session_sockets() -> Vec<PathBuf> {
     paths
 }
 
-/// The browser and app profiles in $HOME, `~/.config` and `~/.local/share` (2 levels deep): a dir with Chromium's
-/// `Cookies` / `Local Storage` or Firefox's `cookies.sqlite` / `key4.db` / `profiles.ini` holds
-/// logins (Discord, Signal, Zen, Librewolf, an editor's accounts).
+/// The browser and app profiles in $HOME, `~/.config` and `~/.local/share` (2 levels deep): they hold logins.
 fn app_sessions() -> Vec<PathBuf> {
     let home = crate::infra::config::home();
 
@@ -194,18 +183,14 @@ fn app_sessions() -> Vec<PathBuf> {
         .collect()
 }
 
-/// DIR is a browser or app profile. The marks must have their kind: macOS's `~/Library` has a
-/// `Cookies` dir (Safari's), 0 profile; hiding it hides every app's support files (sst's
-/// pulumi in `~/Library/Application Support`).
+/// DIR is a browser or app profile. Checks file or dir: macOS's `~/Library` has a `Cookies` dir and is 0 profile.
 fn is_session(dir: &Path) -> bool {
     const FILES: [&str; 4] = ["Cookies", "cookies.sqlite", "key4.db", "profiles.ini"];
 
     FILES.iter().any(|name| dir.join(name).is_file()) || dir.join("Local Storage").is_dir()
 }
 
-/// The owner's sockets in DIR and DEPTH levels below (a proxy of another tool, a password
-/// manager's, tmux's): a socket is a file, so a sandbox without a network still reaches it.
-/// codehead's own stay.
+/// The owner's sockets in DIR and DEPTH levels below: a sandbox without a network still reaches them. 0 codehead ones.
 fn tmp_sockets(dir: &Path, depth: usize) -> Vec<PathBuf> {
     use std::os::unix::fs::{FileTypeExt, MetadataExt};
 

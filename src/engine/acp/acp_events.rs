@@ -50,8 +50,7 @@ fn handle_usage_update(update: &Value, state: &mut State) {
 }
 
 impl Usage {
-    /// A `usage_update` (`used`, `size`: tokens; `cost`: the session's {amount, currency}): the
-    /// new values. Some(used): the context changed.
+    /// Takes the new values of a `usage_update` (tokens, the session's cost). Some(used): the context changed.
     fn update(&mut self, update: &Value) -> Option<u64> {
         if let Some(size) = update["size"].as_u64().filter(|size| *size > 0) {
             self.size = size;
@@ -74,8 +73,7 @@ impl Usage {
         Some(used)
     }
 
-    /// A session is up: NEW (its $ start at 0) or loaded (its $ so far unknown), on MODEL (the
-    /// agent's profile model first).
+    /// A session is up on MODEL: NEW (its $ start at 0) or loaded (its $ so far unknown).
     pub(crate) fn session_started(&mut self, new: bool, model: &str) {
         self.cost = None;
         self.base = new.then_some(0.0);
@@ -92,8 +90,7 @@ impl Usage {
         }
     }
 
-    /// The $ of the turn that ended with TOKENS: the rise of the session's $ the agent reported,
-    /// else the config's price of the model.
+    /// The $ of the turn that ended: the rise of the session's $ the agent reported, else the config's model price.
     pub(crate) fn turn_usd(&self, tokens: TurnUse) -> f64 {
         match (self.cost, self.base) {
             (Some(cost), Some(base)) if cost > base => cost - base,

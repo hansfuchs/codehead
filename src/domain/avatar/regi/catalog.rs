@@ -4,8 +4,7 @@ use super::{
     Kind, MORE_SOLIDS, MOTIONS, Motion, NEW_SOLIDS, PATTERNS, Pattern, Regi, SOLIDS, Solid, TALKS, Talk, YAWS, hash,
 };
 
-/// The kept ones of the 1st sets (by their old number), then the new angular solids, then the
-/// 3rd round. Out: the flat frames, the obelisks, the arches.
+/// The kept ones of the 1st sets (by their old number), then the new angular solids, then the 3rd round.
 pub(crate) fn catalog() -> Vec<Regi> {
     let mut out = Vec::new();
 
@@ -90,8 +89,7 @@ fn append_new_solids(mut out: Vec<Regi>, mut phase_seed: u64) -> Vec<Regi> {
         phase_seed += 1;
     }
 
-    // 3rd round: a star, an ellipse, a wide trapezoid
-    // (eyes, motion, talk, turn)
+    // 3rd round: a star, an ellipse, a wide trapezoid, as (eyes, motion, talk, turn)
     let more = [
         (Pattern::Steel, Motion::Nod, Talk::Chase, 0.3),
         (Pattern::Steel, Motion::Hover, Talk::Morse, 0.35),

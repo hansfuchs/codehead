@@ -1,13 +1,4 @@
-//! The sequences tab of the start screen: 2 sub-tabs, every edit saved at once (0 save buttons).
-//! - sequences: the sequences left (built-in, user, repo), the rail of the picked sequence right. On the
-//!   rail: a add a step (fuzzy picker: a shared step, a new shared step, a one-off), enter edit,
-//!   J K move, d remove, g gate, o gate outcome, L loop, + - loop max, s save a one-off as
-//!   a shared step. A shared step edited from a sequence changes every sequence that uses it (the editor
-//!   says which); f forks it into a one-off of this sequence.
-//! - steps: the step library: usage count, n new, enter edit, R rename (sequences follow), D
-//!   duplicate, d d delete (each sequence keeps the text as a one-off), ctrl+d ctrl+d resets an edited built-in, r reads the files again.
-//!
-//! ←→ on a list: the other sub-tab. ctrl+f searches the list.
+//! The sequences tab of the start screen: the sequences and the step library; every edit is saved at once.
 
 pub(crate) mod sequence_rail;
 
@@ -240,17 +231,9 @@ impl SequencesTab {
             .then(|| self.list().get(self.at).and_then(|&i| self.lib.steps.get(i)))
             .flatten()
     }
-
-    // ---------- keys ----------
-
-    // ---------- editors ----------
-
-    // ---------- draw ----------
 }
 
-/// The rail rows of NODES: ✓ a library step, ○ a one-off, the kind marks of the steps codehead
-/// runs or decides (`sequence_bar::kind_mark`), the tags. The sequences tab and the new thread's
-/// sequence dropdown draw them.
+/// The rail rows of NODES with their kind marks, for the sequences tab and the new thread's sequence dropdown.
 pub(crate) fn rail_rows(nodes: &[sequences::Resolved]) -> Vec<sequence_rail::Row> {
     nodes
         .iter()

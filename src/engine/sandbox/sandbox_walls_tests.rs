@@ -4,8 +4,7 @@ use crate::domain::sandbox_access::Rule as Grant;
 use crate::engine::sandbox::{Inputs, build};
 use crate::infra::sandbox::Backend;
 
-/// A home with 2 spaces: `personal` (`p`, its `blog` repo) and `work` (`work`, its `app` repo,
-/// and `p/client` inside personal's folder), codehead's data dir, Claude's scratchpads.
+/// A home with 2 spaces: `personal` and `work`, whose `p/client` repo lies inside personal's folder.
 struct Fixture {
     base: PathBuf,
     personal: PathBuf,
@@ -342,8 +341,7 @@ fn the_spaces_files_stay_read_only_in_every_sandbox() {
     assert!(files.iter().any(|dir| crate::domain::spaces::dir().starts_with(dir)));
 }
 
-/// bwrap binds a read or protect path again inside a tmpfs: under another space's folder only
-/// the own folder inside it, bound after the tmpfs.
+/// bwrap binds a path again inside a tmpfs: under another space's folder only the own folder, after the tmpfs.
 #[test]
 fn bwrap_mounts_a_tmpfs_on_another_spaces_folder_and_binds_only_the_own_inside() {
     let fixture = fixture("bwrap");

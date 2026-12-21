@@ -95,8 +95,7 @@ pub(crate) fn save<T: serde::Serialize>(name: &str, value: &T) {
     let _ = std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir);
     let Ok(bytes) = serde_json::to_vec(value) else { return };
 
-    // the file holds the value already: 0 disk write (pollers save every few s). The file, not
-    // this process's last write: a file another process wrote gets this value back.
+    // compare with the file, not this process's last write: another process may have written it
     if std::fs::read(&path).is_ok_and(|old| old == bytes) {
         return;
     }
@@ -153,8 +152,7 @@ pub(crate) fn par_map<T: Sync, R: Send>(items: &[T], apply: impl Fn(&T) -> R + S
         return items.iter().map(&apply).collect();
     }
 
-    // each worker takes the next item: costly items (open threads, newest first) spread over
-    // every worker, never 1 chunk of them on 1 worker
+    // each worker takes the next item: costly items spread over all workers, never 1 chunk of them on 1
     let next = std::sync::atomic::AtomicUsize::new(0);
 
     let take = || {

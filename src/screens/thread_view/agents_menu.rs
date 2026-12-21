@@ -81,8 +81,7 @@ impl View {
         self.agents.agents_focus = Some(focus);
     }
 
-    /// NEW takes over from OLD: OLD leaves, NEW gets the handoff (and OLD's sequence). OLD mid-turn:
-    /// after its turn.
+    /// NEW takes over from OLD with a handoff and OLD's sequence. OLD mid-turn: after its turn.
     pub(super) fn replace_agent(&mut self, new: String, old: String) {
         let text = format!("@{new}");
 
@@ -96,7 +95,7 @@ impl View {
         }
     }
 
-    /// Where the menu of AGENT opens: its name on its card (the menu right above it). 0 card drawn (a narrow or short screen): the prompt.
+    /// Where the menu of AGENT opens: at its name on its card. 0 card drawn (a narrow or short screen): the prompt.
     pub(super) fn agent_anchor(&self, agent: &str) -> Rect {
         let slot = self
             .agents
@@ -168,8 +167,7 @@ impl View {
         true
     }
 
-    /// The agents box's menu above the highlighted agent's name (or its replace picker). BOUNDS:
-    /// the screen.
+    /// The agents box's menu above the highlighted agent's name (or its replace picker). BOUNDS: the screen.
     pub(super) fn draw_agents_menu(&mut self, frame: &mut Frame, bounds: Rect) {
         self.agents.menu_rows.clear();
 

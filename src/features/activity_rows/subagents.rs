@@ -1,7 +1,4 @@
-//! The subagents row of the thread view (above the monitors row): the running subagents of the
-//! agents; a click opens a box, grouped by master (a blank row between masters, nested subagents
-//! indented under their parent), with what each does now (its transcript's last step). `d` stops
-//! the selected one.
+//! The subagents row of the thread view: the running subagents; a click opens a box with what each does now.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -29,8 +26,7 @@ struct TranscriptReads {
     /// What each running subagent does now (id → its last step), read in the background.
     now: HashMap<String, String>,
     read: Option<std::sync::mpsc::Receiver<HashMap<String, String>>>,
-    /// The transcript dirs of the running subagents, watched while they run (canonical dir,
-    /// its guard).
+    /// The transcript dirs of the running subagents, watched while they run (canonical dir, its guard).
     watched: Vec<(PathBuf, crate::infra::watch::Shown)>,
     topics: Option<crate::infra::bus::Topics>,
     /// A transcript changed (or a new subagent runs): 1 read.
@@ -53,8 +49,7 @@ pub(crate) struct Subagents {
     armed: bool,
 }
 
-/// The running subagents of SUBS in box order: by master (first start first), each master's
-/// tree depth first. (subagent, depth).
+/// The running ones of SUBS in box order, as (subagent, depth): by master (first start first), depth first.
 pub(crate) fn order(subs: &[Sub]) -> Vec<(&Sub, usize)> {
     let running: Vec<&Sub> = subs.iter().filter(|sub| sub.running()).collect();
     let mut masters: Vec<&str> = Vec::new();
@@ -98,8 +93,7 @@ impl Subagents {
         subs.iter().any(Sub::running)
     }
 
-    /// What the running subagents of SUBS do now (their transcripts): read when a transcript
-    /// changed (its dir is watched while it runs), 1 read at a time. True: news.
+    /// What the running subagents of SUBS do now: read when a transcript changed, 1 read at a time. True: news.
     pub(crate) fn tick(&mut self, subs: &[Sub]) -> bool {
         tick_subagents(self, subs)
     }
@@ -125,14 +119,12 @@ impl Subagents {
         mouse_subagents(self, event)
     }
 
-    /// The box text at WIDTH: per master a heading, its subagents (2 rows each: what, now), a
-    /// blank row between masters. Fills `rows`.
+    /// The box text at WIDTH: per master a heading and its subagents, a blank row between masters. Fills `rows`.
     fn lines(&mut self, subs: &[Sub], width: usize) -> Vec<Line<'static>> {
         lines_subagents(self, subs, width)
     }
 
-    /// Rows for the subagents area at WIDTH: 0 (0 running), 1 (the row) or the row + the open box
-    /// (at most MAX in all).
+    /// Rows for the subagents area: 0 (0 running), 1 (the row), or the row + the open box (at most MAX in all).
     pub(crate) fn rows(&mut self, subs: &[Sub], width: u16, max: u16) -> u16 {
         if !Self::active(subs) {
             return 0;

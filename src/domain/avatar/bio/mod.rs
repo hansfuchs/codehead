@@ -1,5 +1,4 @@
-//! Bio bases: microbes and cells (`bio_cells.rs`), sea life, plants and organs (`bio_life.rs`).
-//! Read at 7x4: a clear silhouette first, inner detail only where it is ≥ 1 dot thick.
+//! Bio bases: microbes, cells, sea life, plants and organs with a clear silhouette at 7x4.
 
 mod cells;
 mod life;
@@ -118,8 +117,7 @@ impl Bio {
 /// A branching tree of tubes: (start, end, radius).
 pub(crate) type Branches = Vec<(Vector, Vector, f32)>;
 
-/// 1 branch from START along DIRECTION, LENGTH long, then 2 children per level (DEPTH levels),
-/// each 0.68x as long, 0.78x as thick, bent apart by SPREAD (SEED: the jitter).
+/// 1 branch from START, then 2 children per level, each 0.68x as long and 0.78x as thick. SEED: the jitter.
 pub(crate) struct Branch {
     pub start: Vector,
     pub direction: Vector,

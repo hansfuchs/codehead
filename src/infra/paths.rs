@@ -1,5 +1,4 @@
-/// PATH with `~` for the owner's home (a whole leading component: `/home/adam` stays for a
-/// home `/home/ada`).
+/// PATH with `~` for the owner's home, a whole leading component: `/home/adam` stays for a home `/home/ada`.
 pub(crate) fn tilde(path: impl AsRef<std::path::Path>) -> String {
     let path = path.as_ref();
     let home = crate::infra::config::home();
@@ -17,8 +16,7 @@ pub(crate) fn on_path(bin: &str) -> bool {
     which(bin).is_some()
 }
 
-/// BIN as a program to run: an absolute path that is a file, else the 1st dir of $PATH that holds
-/// it. The 1 `which` of codehead.
+/// BIN as a program to run: an absolute path that is a file, else the 1st dir of $PATH that holds it.
 pub(crate) fn which(bin: &str) -> Option<std::path::PathBuf> {
     let path = std::path::Path::new(bin);
     if path.is_absolute() {
@@ -35,9 +33,7 @@ pub(crate) fn which(bin: &str) -> Option<std::path::PathBuf> {
 /// The scratch dirs' parent in the run dir: hidden in every sandbox (a side job's answer there).
 pub(crate) const SCRATCH: &str = "scratch";
 
-/// A new dir of its own (0700) in codehead's private run dir, gone when dropped (an early
-/// return or a panic too). Never the shared temp dir: every agent writes there, a report or an
-/// answer in it could be swapped before codehead reads it.
+/// A new private dir (0700), gone when dropped. Never in the shared temp dir: an agent could swap a file there.
 pub(crate) struct Scratch(std::path::PathBuf);
 
 impl Scratch {

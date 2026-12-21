@@ -187,8 +187,7 @@ pub(super) struct Form {
     pub(super) repo_i: usize,
     pub(super) links: Vec<(String, bool)>,
     pub(super) agents: Vec<(String, bool)>,
-    /// The last row: the thread's own sandbox access, the defaults under it (the settings', its
-    /// repo's: read at open, 0 file read per frame), its open panel.
+    /// The last row: the thread's own sandbox access; its defaults are read at open, 0 file read per frame.
     pub(super) access: crate::domain::sandbox_access::Access,
     pub(super) access_defaults: crate::domain::sandbox_access::Access,
     pub(super) access_panel: Option<crate::ui::access_panel::Panel>,

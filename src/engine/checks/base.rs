@@ -1,5 +1,4 @@
-//! The base's results: the merge-base with the default branch, checked once per commit in 1
-//! detached worktree per repo (its build cache stays warm), cached under the data dir.
+//! The base's results: the merge-base checked once per commit, in 1 worktree per repo (its build cache stays warm).
 
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
@@ -8,8 +7,7 @@ use super::ledger::BaseRuns;
 use super::{Config, Run};
 use crate::infra::git::stdout as git;
 
-/// The commit the branch in DIR forked from: merge-base with origin/HEAD, origin/main or
-/// origin/master; else HEAD.
+/// The commit the branch in DIR forked from: merge-base with origin's default branch; else HEAD.
 pub(crate) fn commit(dir: &Path) -> Option<String> {
     let default = ["origin/HEAD", "origin/main", "origin/master"]
         .into_iter()
@@ -57,9 +55,7 @@ pub(crate) fn runs(dir: &Path, commit: &str, config: &Config, check: impl Fn(&Pa
     base
 }
 
-/// FILES (the branch's test files, repo-relative) of DIR on the base's code at COMMIT, checked
-/// with CHECK in the base worktree (a file gone on the branch: gone there too). Err: 0 base
-/// worktree, or a file that is no regular file (a symlink to a key) or leaves the worktree.
+/// Checks the branch's test FILES on the base's code. Err: 0 base worktree, or a file is a symlink or outside it.
 pub(crate) fn repro(dir: &Path, commit: &str, files: &[String], check: impl Fn(&Path) -> Run) -> Result<Run, String> {
     let held = crate::engine::lock(&repo_dir(dir).join("base.lock"), true).ok();
     let worktree = checkout(dir, commit)?;
@@ -112,8 +108,7 @@ fn repo_dir(dir: &Path) -> PathBuf {
         .join(format!("{:016x}", hasher.finish()))
 }
 
-/// The cache file of COMMIT: the commands are part of the key (an edited `checks.toml` runs
-/// the base again).
+/// The cache file of COMMIT: the commands are part of the key, so an edited `checks.toml` runs the base again.
 fn cache_file(dir: &Path, commit: &str, config: &Config) -> PathBuf {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
 
@@ -121,8 +116,7 @@ fn cache_file(dir: &Path, commit: &str, config: &Config) -> PathBuf {
     repo_dir(dir).join(format!("{commit}-{:016x}.json", hasher.finish()))
 }
 
-/// The repo's base worktree, detached at COMMIT (made on first use; a broken one is made again:
-/// its repo moved, its git dir went).
+/// The repo's base worktree, detached at COMMIT: made on first use, a broken one is made again.
 fn checkout(dir: &Path, commit: &str) -> Result<PathBuf, String> {
     let worktree = repo_dir(dir).join("base");
 

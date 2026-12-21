@@ -1,11 +1,4 @@
-//! The home repo's codehead dir (`<home>/codehead`): what codehead keeps in the home repo, so
-//! every device that clones home gets the same crew.
-//!
-//! - `codehead home`: what is where (home, device, the codehead dir and its counts).
-//! - `codehead home init`: makes the codehead dir, moves this machine's agents, sequences, steps,
-//!   mcp.toml and shortcuts.toml into it (a symlink stays at the old place: an older codehead
-//!   binary still finds them), splits codehead.toml into the shared settings and this device's
-//!   file. codehead.toml keeps `home` and `device`. Runs again without harm.
+//! The home repo's codehead dir: what codehead keeps there, so every device that clones home gets the same crew.
 
 use std::path::Path;
 
@@ -202,8 +195,7 @@ fn move_one(config: &Path, dir: &Path, name: &str) -> Result<Vec<String>, String
     Ok(out)
 }
 
-/// Make the codehead dir of HOME, move the files of CONFIG (the config dir) into it, split
-/// codehead.toml LOCAL. Lines of what happened.
+/// Makes the codehead dir of HOME, moves the files of CONFIG into it, splits LOCAL. Lines of what happened.
 pub(crate) fn init(home: &Path, local: &Path, config: &Path) -> Result<Vec<String>, String> {
     if !home.join(".git").exists() {
         return Err(format!("{}: not a git repo (git init first)", home.display()));
@@ -245,8 +237,7 @@ pub(crate) fn init(home: &Path, local: &Path, config: &Path) -> Result<Vec<Strin
     Ok(out)
 }
 
-/// codehead.toml LOCAL → home + device in it, the rest into the shared settings and the device
-/// file. A `notes` setting that names home's notes/ goes (the default).
+/// Keeps home + device in LOCAL, moves the rest into the shared settings and the device file.
 fn split_settings(home: &Path, local: &Path) -> Result<Vec<String>, String> {
     let layers = config::read_layers(local)?;
     let mut file = layers.merged();

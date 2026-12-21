@@ -24,8 +24,7 @@ impl ThreadList {
     ) {
         let (pos, offset, place) = (context.pos, context.offset, context.place);
 
-        // the card drawn whole off screen; its rows inside the list copied in (a card at the
-        // list's top / bottom edge shows in part, 0 gap)
+        // draw the card whole off screen, copy its visible rows: a card at the list's edge shows in part, 0 gap
         let full = Rect {
             y: 0,
             height: card_height(pos),
@@ -87,8 +86,7 @@ impl ThreadList {
     }
 }
 
-/// Rows ROWS of the off-screen CARD and the SCREEN rows from `SCREEN_Y` on: `INTO_CARD` the
-/// screen's cells into the card (what lies under it), else the card onto the screen.
+/// Copies ROWS between CARD and SCREEN (from `SCREEN_Y` on); `INTO_CARD`: the screen's cells into the card.
 fn copy_card_rows(card: &mut Buffer, screen: &mut Buffer, rows: std::ops::Range<u16>, screen_y: u16, into_card: bool) {
     let area = card.area;
     let cells = rows
@@ -198,8 +196,7 @@ fn card_tops(count: usize, card_height: impl Fn(usize) -> u16) -> (Vec<u16>, u16
 
 /// The tags of CARD (on its status line): its top note, how it came into its chain.
 fn card_tags(card: &thread_card::Card, place: Place, notes: &[Note]) -> Vec<Span<'static>> {
-    // a shipped thread: its status line says so, 0 step waits on work that is in the base. A step
-    // to review: the status line says so, 0 tag repeats it
+    // the status line says shipped or review already: 0 tag repeats it, 0 step waits on landed work
     let hidden = |kind: Kind| match kind {
         Kind::Step => card.shipped() || card.completion.review,
         // marked open: the owner said its work is not in the base
@@ -255,8 +252,7 @@ impl CardRow<'_, '_, '_, '_> {
     }
 }
 
-/// OUTER for the cards: 1 column more on the left (the highlight's pad
-/// left of the text).
+/// OUTER for the cards: 1 column more on the left, the highlight's pad beside the text.
 fn flush(outer: Rect) -> Rect {
     let bleed = u16::from(outer.x > 0);
 

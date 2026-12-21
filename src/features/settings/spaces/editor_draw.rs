@@ -1,5 +1,4 @@
-//! A space's rows on the screen: the label left, the focused row on the focus bg, the last row what
-//! came of the last change.
+//! A space's rows on the screen; the last row says what came of the last change.
 
 use std::fmt::Write as _;
 
@@ -18,8 +17,7 @@ const LABEL: u16 = 13;
 /// The values start here: the label, then 2 blanks.
 const VALUE: u16 = LABEL + 2;
 
-/// 1 line of the rows: its row (the label on its 1st line), its value, its stop (None: a header),
-/// a 2nd stop from a column of the value on (2 buttons on 1 line).
+/// 1 line of the rows: its row, its value, its stop (None: a header), a 2nd stop for a 2nd button on it.
 struct Shown {
     row: Row,
     label: bool,
@@ -255,8 +253,7 @@ impl Editor {
         }
     }
 
-    /// The names that work here only (`+N` past WIDTH), then the count of any space:
-    /// `ENOCH  REGI · +3 of any space`, `none · 3 of any space`.
+    /// The names that work here only (`+N` past WIDTH), then the count of any space, as `none · 3 of any space`.
     fn agents_line(&self, width: usize) -> Vec<Span<'static>> {
         let (only, any) = &self.agents;
 
@@ -315,8 +312,7 @@ fn or_none(text: &str, why: &str) -> Vec<Span<'static>> {
     vec![Span::styled(text.to_string(), theme::text())]
 }
 
-/// The row of SUB in WIDTHS: its state cell in the color of the state, an empty `-` muted, the
-/// rest text.
+/// The row of SUB in WIDTHS: its state cell in the color of the state, an empty `-` muted.
 fn sub_spans(sub: &SubLine, widths: &[usize; 6]) -> Vec<Span<'static>> {
     let cells = cells(sub);
     let last = cells.len() - 1;

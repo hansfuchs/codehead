@@ -1,5 +1,4 @@
-//! The live view: a 2nd editor over the owner's own, that opens each file an agent edits at the
-//! edited line. The owner's editor runs on under it, their cursor where it was.
+//! The live view: a 2nd editor over the owner's own that opens each file an agent edits at the edited line.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -157,8 +156,7 @@ impl Session {
         }
     }
 
-    /// The owner sent work off from this editor, the cursor in FILE (from the checkout on): the agents may
-    /// have that file, their edits show here.
+    /// The owner sent work off with the cursor in FILE: the agents may have that file, their edits show here.
     pub(crate) fn watch_from(&mut self, file: Option<&str>) {
         if !self.answers() {
             return;
@@ -334,8 +332,7 @@ impl Session {
 }
 
 impl Watch {
-    /// Esc at NOW: the agent on show stops in a moment. False: the owner wants back (0 agent left
-    /// to stop, the 2nd esc).
+    /// Esc at NOW: the agent on show stops in a moment. False: the owner wants back (0 agent left, or the 2nd esc).
     fn stop(&mut self, now: Instant) -> bool {
         if let Some((_, taken_back)) = self.esc.take().filter(|(at, _)| now - *at < TWICE) {
             taken_back.store(true, Ordering::Relaxed);

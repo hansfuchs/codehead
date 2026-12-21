@@ -15,8 +15,7 @@ const TOOLS: [(&str, &[&str]); 4] = [
     ("pbcopy", &[]),
 ];
 
-/// Copy TEXT. false = 0 clipboard tools found. The tool runs off the UI thread (a spawn and its
-/// wait: 5-15 ms); the text is in the clipboard a few ms after the return.
+/// Copies TEXT off the UI thread (the tool takes 5-15 ms). false = 0 clipboard tools found.
 pub(crate) fn copy(text: &str) -> bool {
     // tests: 0 writes to the owner's clipboard; the text for asserts
     #[cfg(test)]
@@ -29,8 +28,7 @@ pub(crate) fn copy(text: &str) -> bool {
     copy_with(&TOOLS, text, false)
 }
 
-/// `copy` that waits for the tool: the process ends right after (`codehead -c`). false = 0 tool,
-/// or it failed.
+/// `copy` that waits for the tool: the process ends right after (`codehead -c`). false = 0 tool, or it failed.
 pub(crate) fn copy_wait(text: &str) -> bool {
     copy_with(&TOOLS, text, true)
 }
@@ -41,8 +39,7 @@ thread_local! {
     pub static LAST: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
 }
 
-/// TEXT to the 1st of TOOLS on $PATH. WAIT: the tool's end (its exit status), else off the
-/// calling thread (true: a tool runs). false = 0 tool.
+/// TEXT to the 1st of TOOLS on $PATH. false = 0 tool, or with WAIT: the tool failed.
 pub(crate) fn copy_with(tools: &[(&str, &[&str])], text: &str, wait: bool) -> bool {
     let Some((bin, args)) = tools
         .iter()
@@ -95,8 +92,7 @@ pub(crate) fn paste() -> Option<String> {
     first_output(&tools, |_| true).map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
 }
 
-/// Clipboard image → PNG file at DEST. false: 0 image in the clipboard (or 0 tools).
-/// macOS: osascript (`PNGf`). Wayland: wl-paste. X11: xclip.
+/// Saves the clipboard image as PNG at DEST. false: 0 image in the clipboard, or 0 tools.
 pub(crate) fn paste_image(dest: &std::path::Path) -> bool {
     if let Some(dir) = dest.parent() {
         let _ = std::fs::create_dir_all(dir);

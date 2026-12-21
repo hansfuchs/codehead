@@ -77,8 +77,7 @@ fn a_remap_out_of_insert_mode_leads_zero_keys_into_a_locked_file() {
     });
 }
 
-/// In a prompt and a list of the owner's file every letter lands, with 0 wait; a replayed macro
-/// does not start.
+/// In a prompt and a list of the owner's file every letter lands at once; a replayed macro does not start.
 #[test]
 fn prompts_and_lists_keep_their_keys_beside_a_lock() {
     with_helix("prompts", |open| {

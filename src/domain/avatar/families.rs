@@ -1,6 +1,4 @@
-//! The 3 avatar families as data, made by the lab (`just lab export-live`): per entry the base,
-//! the motion, the speed, the phase and the zoom share that keeps it inside the 7x4 box over its
-//! whole animation (the lab measures it: `just lab fit`). The lab and codehead draw the same.
+//! The 3 avatar families as data, made by the lab (`just lab export-live`), so the lab and codehead draw the same.
 
 use super::bio::Bio;
 use super::gems::Gem;

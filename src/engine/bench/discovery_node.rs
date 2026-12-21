@@ -10,8 +10,7 @@ use super::{Bench, Metric};
 /// Runs per side for a whole framework run.
 const FRAMEWORK_RUNS: u32 = 3;
 
-/// package.json: a script that runs `vitest bench` or is named `bench`; else vitest + a
-/// `*.bench.*` file → `vitest bench --run`.
+/// package.json: a script that runs `vitest bench` or is named `bench`; else vitest + a `*.bench.*` file.
 pub(super) fn node_bench(dir: &Path, files: &[String], paths: &[String], found: &mut Vec<Candidate>) {
     let Some(package) = std::fs::read_to_string(dir.join("package.json"))
         .ok()

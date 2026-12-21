@@ -75,8 +75,7 @@ fn poll_view(view: &mut View) -> bool {
         view.drop_image(&old);
     }
 
-    // the cursor rested on an image: 1 draw, which requests its encode (1x: 0 redraw per tick
-    // after yazi, a pane change, `previews = off`)
+    // the cursor rested on an image: 1 draw, which requests its encode
     if view.image_cache.image_kick
         && view
             .image_cache

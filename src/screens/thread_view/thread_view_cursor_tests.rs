@@ -33,8 +33,7 @@ fn cursor_areas(view: &mut View) -> (Vec<ratatui::layout::Rect>, String) {
     (crate::ui::theme::cursor_areas(&buffer), text)
 }
 
-/// Every view of a thread, the keys on the prompt and on the view, the menu open: max. 1 area
-/// on the accent bg, the 1 place the keys act.
+/// Every view, the keys on the prompt and on the view, the menu open: max. 1 area on the accent bg.
 #[test]
 fn every_view_has_max_1_cursor() {
     crate::engine::sequences::fixtures::install();

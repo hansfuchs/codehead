@@ -1,9 +1,5 @@
 ---
-/** 1 box, 1 view of the TUI per step: the whole frame of a recording on a stage (its own dithered
- * painting, public/stages/<cloud>.webp), a text pane right of it, the step's count in the pane's
- * top right corner. The steps share 1 place that stays in the middle of the screen while the page
- * scrolls (the script in pages/index.astro adds `live` and moves `on`); with reduced motion the
- * steps stand below each other. */
+/** 1 view of the TUI per step, all in 1 place while the page scrolls (the script in pages/index.astro). */
 interface Step {
   name: string;
   body: string;

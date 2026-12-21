@@ -1,7 +1,4 @@
-//! The thread view's merge tab: the thread's PRs as a list left of the PR in view, as the start
-//! screen's merge tab shows the owner's (`merge_tab.rs`), with the filters on the thread's scope
-//! (`pr_list/scoped.rs`). Enter / a click on a row opens its PR, esc in the PR gives the keys
-//! back to the list. A narrow pane: the PR alone, esc shows the list in its place.
+//! The thread view's merge tab: the thread's PRs as a list left of the PR in view (a narrow pane: 1 of the 2).
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
@@ -166,9 +163,7 @@ impl ThreadTab {
         }
     }
 
-    /// The columns the tab fills of ROOM: the list as a sidebar (wide) + the PR's text at its
-    /// cap. The host gives the columns right of them to the chat. None: the tab fills ROOM (0
-    /// PRs, the PR's changes, the list in the PR's place).
+    /// The columns the tab fills of ROOM, the chat gets the rest. None: it fills ROOM (0 PRs, changes, only the list).
     pub(crate) fn width_cap(&self, room: u16) -> Option<u16> {
         let diff = self.detail.tab_ref().is_some_and(|tab| tab.sub == Sub::Changes);
         if self.detail.prs.is_empty() || diff {

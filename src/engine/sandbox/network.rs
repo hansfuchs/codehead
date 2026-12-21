@@ -1,30 +1,19 @@
-//! The network of a sandbox (`policy`): the proxy of this host process per thread, the
-//! thread's published ports.
+//! The network of a sandbox: the proxy of this host process per thread, the thread's published ports.
 
 use std::sync::{Mutex, OnceLock};
 
 use super::paths::HARNESS_HOSTS;
 
-/// The proxies' sockets in the run dir: hidden in every sandbox but its own (another thread's
-/// proxy would lend its allowlist).
+/// The proxies' sockets in the run dir: another thread's is hidden, it would lend its allowlist.
 pub(super) const PROXIES: &str = "proxies";
 
-/// The published ports' sockets in the run dir: hidden in every sandbox but its own block's
-/// (another thread's dev server).
+/// The published ports' sockets in the run dir: another thread's dev server is hidden.
 pub(super) const PORTS: &str = "ports";
 use crate::infra::sandbox::{Allowlist, Backend, Endpoint, Network};
 
-/// The network of a sandbox: its own, through the proxy of this host (started once): every
-/// public host, or (`network = "allow"`) the allowlist's. Naming a loopback host (a model
-/// gateway on the owner's `localhost:4000`) keeps the owner's network: the sandbox's own
-/// localhost is not the owner's. The proxy fails to start: 0 network, never the owner's.
-/// Seatbelt and `on`: the owner's network as it is.
+/// The network of a sandbox, through this host's proxy. The proxy fails to start: 0 network, never the owner's.
 pub(super) fn network(backend: &Backend, thread: &str, settings: &crate::infra::config::Sandbox) -> Network {
-    // bwrap: `on` too through the proxy (every public host): a sandbox shares 0 network
-    // namespace with the owner (loopback services, abstract sockets: X11, session buses).
-    // macOS has 0 namespace: a proxy-only rule closes the sandbox's own loopback too (a test's
-    // dev server, a container's port) and every client that ignores the proxy env (JVM,
-    // browsers, databases, UDP)
+    // macOS has 0 network namespace: a proxy-only rule also closes the sandbox's own loopback (a test's dev server)
     let loopback = |host: &String| ["localhost", "127.0.0.1", "::1"].contains(&host.trim());
     let shared = matches!(backend, Backend::Seatbelt(_)) || settings.allow.iter().any(loopback);
     if !settings.strict && shared {
@@ -40,8 +29,7 @@ pub(super) fn network(backend: &Backend, thread: &str, settings: &crate::infra::
     match backend {
         // a container too: `--network none`, the bridge inside reaches the socket in the run dir
         Backend::Bwrap(_) | Backend::Container(_) => {
-            // 1 socket per host process and allowlist: 2 hosts of 1 label never take over each
-            // other's, an edited allowlist gets a proxy of its own
+            // 1 socket per host process and allowlist: 2 hosts of 1 label never take over each other's
             let dir = crate::engine::run_dir().join(PROXIES);
             let socket = dir.join(format!("{thread}-{}-{}.proxy", std::process::id(), key(&allow)));
             let _ = std::fs::create_dir_all(&dir);
@@ -69,9 +57,7 @@ pub(super) const VENDOR_APIS: [&str; 8] = [
     "api.deepseek.com",
 ];
 
-/// The socket of the tools proxy of THREAD (`Policy::tools`): the strict allowlist less
-/// `VENDOR_APIS`. `strict` only: on a public network an upload goes anywhere, the APIs too
-/// (an app's own tests may call one). None: not strict, not bwrap, 0 proxy.
+/// The socket of THREAD's tools proxy: the strict allowlist less `VENDOR_APIS`. None: not strict, not bwrap, 0 proxy.
 pub(super) fn tools(
     backend: &Backend,
     thread: &str,
@@ -105,9 +91,7 @@ fn strict_allowlist(settings: &crate::infra::config::Sandbox) -> Allowlist {
     )
 }
 
-/// The port block from FIRST of thread family FAMILY, published (`infra::sandbox::Publish`) when
-/// its sandbox (bwrap) has a network of its own; the host side listens once per family (a thread
-/// and its sub-threads share 1 block). None: a shared network, a container.
+/// The port block of thread family FAMILY, published on the host. None: a shared network, a container.
 pub(super) fn published(
     backend: &Backend,
     family: &str,
@@ -120,8 +104,7 @@ pub(super) fn published(
         return None;
     };
 
-    // per thread family (FAMILY: the root thread): 2 threads that got 1 block (a race) never share
-    // a dir, the 2nd one's host waits for the port instead
+    // 1 dir per thread family: 2 threads that got 1 block (a race) never share it, the 2nd one's host waits
     let dir = crate::engine::run_dir().join(PORTS).join(family);
     let publish = crate::infra::sandbox::Publish {
         dir: dir.clone(),
@@ -144,8 +127,7 @@ pub(super) fn published(
     Some(publish)
 }
 
-/// A proxy of this process with an allow-all list on localhost: Claude Code's own sandbox
-/// sends its traffic there with `network = "on"`.
+/// An allow-all proxy on localhost: Claude Code's own sandbox sends its traffic there with `network = "on"`.
 pub(crate) fn open_proxy_port() -> Option<u16> {
     match started("open", || {
         crate::infra::sandbox::serve_tcp(Allowlist::default()).map(Endpoint::Tcp)

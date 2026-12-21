@@ -1,29 +1,20 @@
-//! The harnesses' prompt cache as codehead sees it: warm while the last turn is younger than the
-//! cache's life. A cold cache re-writes the whole context at the write price on the next turn
-//! (1.25x-2x input, against 0.05-0.1x for a read): a big context is cheap only while warm.
+//! The harnesses' prompt cache as codehead sees it: warm while the last turn is younger than the cache's life.
 
-/// A context this big costs on each turn like a full window does (a read of it all; a re-write
-/// after a gap): the compaction and the cold hint count it half full at least. Logs of 240
-/// turns: 101 ran above 200k tokens on 1M windows and took 86 % of the cache reads, while a 50 %
-/// share (500k) was reached 11 times.
+/// From here a context counts as half full at least: each turn reads all of it, also in a 1M window.
 pub(crate) const HEAVY_TOKENS: u64 = 150_000;
 
-/// The window a harness compacts in by itself (Claude Code `CLAUDE_CODE_AUTO_COMPACT_WINDOW`,
-/// Codex `model_auto_compact_token_limit` less its summary room). The harnesses' default is the
-/// model's window: on 1M, Claude Code compacted past 950k tokens, each turn re-read all of it.
+/// The window a harness compacts in by itself: at the model's own 1M window each turn re-reads up to 950k tokens.
 pub(crate) const COMPACT_WINDOW: u64 = 200_000;
 
 /// The room a compaction's summary takes below `COMPACT_WINDOW` (Codex fires at the limit itself).
 pub(crate) const SUMMARY_ROOM: u64 = 30_000;
 
-/// The share (%) the compaction and the cold hint count for a context of TOKENS at SHARE (%) of
-/// its window: SHARE, or half per `HEAVY_TOKENS`, the larger.
+/// The share (%) a context of TOKENS counts for: SHARE, or half per `HEAVY_TOKENS`, the larger.
 pub(crate) fn weighted_share(share: u64, tokens: u64) -> u64 {
     share.max(tokens * 50 / HEAVY_TOKENS)
 }
 
-/// The cache life of HARNESS (ms). Claude Code: 1 h (its requests ask for the 1 h cache);
-/// others: 5 min (the providers' default; unverified per agent).
+/// The cache life of HARNESS (ms). Claude Code asks for 1 h; others: the providers' default of 5 min (unverified).
 pub(crate) fn ttl_ms(harness: &str) -> u64 {
     if crate::engine::accounts::harness_of_key(harness) == "claude" {
         3_600_000

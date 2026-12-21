@@ -16,8 +16,7 @@ fn thread(id: &str, of: Option<&str>, kids: &[&str], state: &str) -> store::Thre
     thread
 }
 
-/// A sub-thread its parent lists: kept. Parent gone, archived, or 0 listed: an orphan. A young
-/// sub-thread (its start): kept.
+/// A sub-thread is an orphan when its parent is gone, archived, or does not list it; a young one is kept.
 #[test]
 fn orphans_are_sub_threads_0_parent_watches() {
     let mut young = thread("young", Some("gone"), &[], "open");

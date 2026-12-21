@@ -54,8 +54,7 @@ pub(crate) fn result_of(transcript: &Path) -> Option<String> {
 
     None
 }
-/// What the subagent does now, from the end of its TRANSCRIPT: its last tool call (`Edit src/a.rs`)
-/// or the 1st line of its last text.
+/// What the subagent does now: its last tool call (`Edit src/a.rs`) or the 1st line of its last text.
 pub(crate) fn activity_of(transcript: &Path) -> Option<String> {
     tail_lines(transcript, 64 << 10)
         .iter()

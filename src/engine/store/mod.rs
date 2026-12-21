@@ -28,28 +28,22 @@ pub(crate) struct Thread {
     /// 1st port of the thread's block of 10 (worktree threads): $`CODEHEAD_PORT`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub port: Option<u16>,
-    /// The worktree's setup script: `pending` (the host runs it before the 1st turn), `done`,
-    /// `failed`.
+    /// The worktree's setup script: `pending` (the host runs it before the 1st turn), `done`, `failed`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setup: Option<String>,
-    /// A thread on main / master in an existing checkout: the host pulls (`git pull --ff-only`)
-    /// before the 1st turn; false once done.
+    /// A thread on main / master in an existing checkout: the host pulls before the 1st turn; false once done.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pull: bool,
-    /// A new thread's linked worktree on this branch: the host makes it (`git fetch`, `git
-    /// worktree add`, local files, port) before the 1st turn; None once done.
+    /// A new thread's linked worktree on this branch: the host makes it before the 1st turn; None once done.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worktree_pending: Option<String>,
-    /// The tip of the branch an archive deleted (`threads::archive`): an unarchive makes the
-    /// branch on it again (while git still has the commit).
+    /// The tip of the branch an archive deleted: an unarchive makes the branch on it again, while git has the commit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub archived_tip: Option<String>,
-    /// The commit the worktree started from: its teardown and resume scripts come from there,
-    /// never from a branch an agent can move.
+    /// The commit the worktree started from: its scripts come from there, never from a branch an agent can move.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_commit: Option<String>,
-    /// The task goes to the agents when the host starts (the UI never waits for a host): false
-    /// once the host logged it.
+    /// The task goes to the agents when the host starts (the UI never waits for a host): false once logged.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub kickoff: bool,
     /// The thread this one comes from: `> handoff` (goes on) or `> branch` (forked).
@@ -58,27 +52,22 @@ pub(crate) struct Thread {
     /// How the thread comes from PARENT: `handoff` or `branch` (`lineage`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relation: Option<String>,
-    /// The root's id of the thread's chain, copied down. None: a root, or an older thread
-    /// (`lineage::chain_of` walks PARENT).
+    /// The root's id of the thread's chain, copied down. None: a root, or an older thread (walk PARENT).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chain: Option<String>,
-    /// A sub-thread (`>sub`): the thread it runs for. 0 history of it, same checkout; it reports
-    /// to it and goes when its agents are done. Thread lists leave it out.
+    /// A sub-thread: the thread it runs for and reports to. It goes when its agents are done, lists leave it out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub of: Option<String>,
-    /// The space of the thread (`domain::spaces` id): fixed at its start, taken on by its
-    /// sub-threads and forks. None: 0 spaces, or 0 space matched its repo.
+    /// The space of the thread, fixed at its start. None: 0 spaces, or 0 space matched its repo.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub space: Option<String>,
     /// The running sub-threads of this thread (ids): its agents' messages wait while any runs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub kids: Vec<String>,
-    /// `open`, `done` or `archived` (0 worktree: `threads::archive` removed it and its branch;
-    /// `worktree_pending` holds the branch for the next host start).
+    /// `open`, `done` or `archived` (0 worktree: the archive removed it and its branch).
     #[serde(default = "open")]
     pub state: String,
-    /// The thread's repo (main checkout), set by the owner (edit form) or by an archive: it wins
-    /// over the repo of DIR / WORKTREE. None: the repo of DIR / WORKTREE.
+    /// The thread's repo (main checkout), set by the owner or an archive. None: the repo of DIR / WORKTREE.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repo: Option<String>,
     #[serde(flatten)]
@@ -91,31 +80,25 @@ pub(crate) struct Thread {
     /// Harness session id per agent: the next session of the agent resumes it.
     #[serde(default)]
     pub sessions: BTreeMap<String, String>,
-    /// Per agent: the summary of its compacted session (`> compact` by restart), for its next
-    /// message.
+    /// Per agent: the summary of its compacted session (`> compact` by restart), for its next message.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub carry: BTreeMap<String, String>,
-    /// Agents whose next session forks its resumed one (a branched thread): the original thread
-    /// keeps its own.
+    /// Agents whose next session forks its resumed one (a branched thread): the original thread keeps its own.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fork: Vec<String>,
     /// Agents stopped on a usage limit: the time (unix ms) the host resumes each.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub resume: BTreeMap<String, u64>,
-    /// More checkouts the thread works in (other repos, other worktrees): the agents' edits
-    /// there add them. The 1st checkout: DIR / WORKTREE / BRANCH.
+    /// More checkouts the thread works in, added by the agents' edits there. The 1st: DIR / WORKTREE / BRANCH.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub checkouts: Vec<Checkout>,
-    /// CHECKOUTS checked against the edits in the thread's events (`checkouts::prune`): older
-    /// versions added a checkout per `cd DIR` / `git -C DIR`, reads too.
+    /// CHECKOUTS checked against the thread's edits: older versions added one per `cd DIR`, reads too.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub checkouts_pruned: bool,
-    /// The sandbox tier the thread's host started with (`infra::sandbox::Tier`): a later change
-    /// of the setting never moves a running thread to another box.
+    /// The tier the thread's host started with: a changed setting never moves a running thread to another box.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sandbox: Option<String>,
-    /// `sandbox = "container"`: the image the setup made (`docker commit`), the harnesses start
-    /// from it.
+    /// `sandbox = "container"`: the image the setup made, the harnesses start from it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setup_image: Option<String>,
     /// The thread's host runs on another box (`engine::remote`): where, how its code gets there.
@@ -124,17 +107,13 @@ pub(crate) struct Thread {
     /// The owner's sandbox access of the thread, on top of the defaults of the settings.
     #[serde(default, skip_serializing_if = "crate::domain::sandbox_access::Access::is_empty")]
     pub access: crate::domain::sandbox_access::Access,
-    /// Agents the owner let out of the sandbox for this thread (`>sandbox`): their sessions run
-    /// 0 sandbox. Only the owner sets it: 0 agent op, and inside the sandbox the thread records
-    /// are read only.
+    /// Agents the owner let out of the sandbox for this thread (`>sandbox`). Only the owner sets it: 0 agent op.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unsandboxed: Vec<String>,
-    /// The sequence of each agent (`sequences::run`): agent → its sequence. Read it with `sequence_map` /
-    /// `sequence_of`, write it with `set_sequence`.
+    /// Agent → its sequence. Read it with `sequence_map` / `sequence_of`, write it with `set_sequence`.
     #[serde(default, rename = "flows", skip_serializing_if = "BTreeMap::is_empty")]
     pub sequences: BTreeMap<String, super::sequences::run::SequenceState>,
-    /// The thread's 1 sequence of older codehead versions: the lead's. `set_sequence` keeps it equal to
-    /// the lead's entry of SEQUENCES (an older version reads it).
+    /// The lead's sequence for older codehead versions: `set_sequence` keeps it equal to the lead's in SEQUENCES.
     #[serde(default, rename = "flow", skip_serializing_if = "Option::is_none")]
     pub sequence: Option<super::sequences::run::SequenceState>,
 }
@@ -216,8 +195,7 @@ impl Thread {
         self.sequence_map().remove(agent)
     }
 
-    /// Agent OLD is NEW now: its place, its session, its sequence (an older thread's 1 sequence: moved in
-    /// first).
+    /// Agent OLD is NEW now: its place, its session, its sequence.
     pub(crate) fn rename_agent(&mut self, old: &str, new: &str) {
         let sequence = self.sequence_of(old);
 
@@ -272,9 +250,7 @@ impl Thread {
         PathBuf::from(self.worktree.as_deref().unwrap_or(&self.dir))
     }
 
-    /// The thread moves to a new worktree of REPO (main checkout) on BRANCH: the host makes it
-    /// (`worktree_pending`), like a new thread's. Its own worktree so far stays, as an added
-    /// checkout (its archive takes it along); another work dir ($HOME, a main checkout): 0 trace.
+    /// The thread moves to a new worktree of REPO on BRANCH, made by the host. Its old worktree stays as a checkout.
     pub(crate) fn relocate(&mut self, repo: &str, branch: &str) {
         let old = self
             .worktree
@@ -334,8 +310,7 @@ impl Thread {
         write_atomic(&path, &text).map_err(|error| format!("{}: {error}", path.display()))
     }
 
-    /// `save` with 0 fsync: the 1st save of a new thread on the UI thread (an fsync takes 8 ms
-    /// and more); the host's next save makes it durable.
+    /// `save` with 0 fsync (8 ms and more) for the UI thread; the host's next save makes it durable.
     pub(crate) fn save_quick(&self) -> Result<(), String> {
         let path = thread_dir(&self.id).join("thread.json");
         let text = serde_json::to_vec_pretty(self).map_err(|error| error.to_string())?;
@@ -383,8 +358,7 @@ pub(crate) fn load(id: &str) -> Option<Thread> {
     serde_json::from_slice(&std::fs::read(path).ok()?).ok()
 }
 
-/// Change thread ID: read, CHANGE, write, under the thread's `flock` (host, views and the CLI write
-/// `thread.json`: 0 lost updates).
+/// Changes thread ID under its `flock`: host, views and the CLI write `thread.json`, 0 lost updates.
 pub(crate) fn update(id: &str, change: impl FnOnce(&mut Thread)) -> Result<Thread, String> {
     let full = load(id).ok_or_else(|| format!("no thread {id}"))?.id;
     let lock = thread_dir(&full).join("thread.lock");
@@ -424,8 +398,7 @@ fn records_in(dir: &Path) -> Vec<Thread> {
         .collect()
 }
 
-/// The thread record in DIR, parsed once per `thread.json` content (`memo_of_file`): the card
-/// reads list every thread each second while agents work.
+/// The thread record in DIR, parsed once per file content: the card reads list every thread each second.
 fn record(dir: &Path) -> Option<Thread> {
     static KNOWN: std::sync::LazyLock<FileMemo<Option<Thread>>> = std::sync::LazyLock::new(Default::default);
 
@@ -447,8 +420,7 @@ pub(crate) fn all_in(dir: &Path) -> Vec<Thread> {
     threads
 }
 
-/// A copy of thread ID: same members, dir and events; each agent's next session forks the
-/// session it resumes. Returns the new thread.
+/// A copy of thread ID: same members, dir and events; each agent's next session forks the one it resumes.
 pub(crate) fn fork(id: &str) -> Result<Thread, String> {
     let old = load(id).ok_or_else(|| format!("no thread {id}"))?;
     let now = now_ms();

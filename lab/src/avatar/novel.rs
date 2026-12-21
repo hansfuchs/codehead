@@ -1,10 +1,4 @@
-//! Lab only: new geo bases, shapes people find intriguing. Space (black hole, pulsar, wormhole,
-//! atom), life (DNA, virus, phage, jellyfish, mitosis, neuron), math (Möbius strip, trefoil knot,
-//! tesseract, Borromean rings), objects (hourglass, quartz, crescent).
-//! Each fits a sphere of radius ~1.15; tubes stay ≥ 0.1 thick, so 1 dot of a 7x4 avatar still
-//! catches them. Out after a look at 7x4 (lost in the box): nautilus, cinquefoil knot, Lorenz
-//! attractor, Sierpinski tetrahedron (reads as a plain tetrahedron), radiolarian (reads as the
-//! virus), spiral galaxy (a thin line), orb eye (a plain ball).
+//! Lab only: new geo bases from space, life, math and objects; tubes ≥ 0.1 thick, so a 7x4 avatar shows them.
 
 use super::sdf::V;
 use std::f32::consts::TAU;
@@ -129,8 +123,7 @@ impl Novel {
     pub fn dist(self, p: V, t: f32) -> f32 {
         match self {
             Novel::BlackHole => {
-                // tilted toward the camera: the void in the disk shows; clumps in spirals turn;
-                // the photon ring stands across it
+                // tilted toward the camera, so the void in the disk shows; the photon ring stands across it
                 let q = p.rot_x(0.85);
                 let r = len2(q.0, q.2);
                 let a = q.2.atan2(q.0);

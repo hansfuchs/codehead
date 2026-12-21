@@ -1,5 +1,4 @@
-//! `paths` patterns of `bench.toml`: `**` = any dirs, `*` = any chars but `/`, `?` = 1 char
-//! but `/`. A pattern with 0 `/` matches the file name in any dir (`*.go`).
+//! `paths` patterns of `bench.toml`: `**`, `*` and `?`; a pattern with 0 `/` matches the file name in any dir.
 
 /// PATH (repo-relative, `/`-separated) matches PATTERN.
 pub(crate) fn matches(pattern: &str, path: &str) -> bool {

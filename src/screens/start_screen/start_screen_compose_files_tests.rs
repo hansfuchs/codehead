@@ -2,8 +2,7 @@ use super::super::start_screen_tests::{dump, key, test_app};
 use super::*;
 use ratatui::crossterm::event::KeyModifiers;
 
-/// The drafts row's files button: the task's attachments with a preview; enter on one: its path into
-/// the prompt, back to the task. Esc: back too.
+/// The drafts row's files button opens the task's attachments; enter puts a path into the prompt, esc goes back.
 #[test]
 fn the_files_tab_shows_the_attachments_and_puts_a_path_into_the_prompt() {
     let dir = std::env::temp_dir().join(format!("codehead-compose-files-{}", crate::engine::new_id()));
@@ -47,8 +46,7 @@ fn the_files_tab_shows_the_attachments_and_puts_a_path_into_the_prompt() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A wide screen: a click on a file of the idle files pane previews it below the list; the keys
-/// stay on the task (0 files tab opened).
+/// A wide screen: a click on a file of the idle files pane previews it, the keys stay on the task.
 #[test]
 fn a_click_on_a_side_pane_file_previews_it_below_the_list_and_keeps_the_keys() {
     let dir = std::env::temp_dir().join(format!("codehead-compose-side-{}", crate::engine::new_id()));
@@ -91,8 +89,7 @@ fn a_click_on_a_side_pane_file_previews_it_below_the_list_and_keeps_the_keys() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A wide screen, the files pane holds the keys: a click into the prompt gives the keys to the
-/// prompt (0 esc first).
+/// A wide screen, the files pane holds the keys: a click into the prompt takes them, 0 esc first.
 #[test]
 fn a_click_into_the_prompt_takes_the_keys_from_the_open_files_pane() {
     let mut app = test_app();

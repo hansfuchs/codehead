@@ -5,8 +5,7 @@ use super::{
 use ratatui::crossterm::event::{Event as Ev, KeyCode, KeyEventKind, KeyModifiers};
 use std::ops::ControlFlow;
 
-/// The rects in a terminal of W x H: the view (inside its frame), the quest panel (None: too
-/// narrow).
+/// The view (inside its frame) and the quest panel (None: too narrow).
 pub(super) fn layout(width: u16, height: u16) -> (Rect, Option<Rect>) {
     let pw = if width >= PANEL_FROM {
         (width / 3).clamp(PANEL_MIN, PANEL_MAX)
@@ -39,16 +38,13 @@ pub(super) fn size() -> (u16, u16) {
     ratatui::crossterm::terminal::size().unwrap_or((120, 40))
 }
 
-/// The whole screen blank, TOP's buffers reset to the size now. Not `Terminal::clear`: it asks
-/// the terminal for the cursor (up to 2 s without an answer, keys typed then get lost).
+/// A blank screen. Not `Terminal::clear`: it asks for the cursor (up to 2 s, keys typed then get lost).
 pub(super) fn wipe(top: &mut Terminal<ratatui::backend::CrosstermBackend<crate::ui::frames::Frames>>) {
     let (width, height) = size();
     let _ = top.resize(Rect::new(0, 0, width, height));
 }
 
-/// A window under `MIN_W` x `MIN_H`: a screen that asks for a bigger one, until it is (the size is
-/// read again on each resize). None: go on (big enough, or enter: anyway); Some(code): esc
-/// back, ctrl+c quit.
+/// A window under `MIN_W` x `MIN_H` asks for a bigger one. None: go on (big enough, or enter); Some: the exit code.
 pub(super) fn size_gate(
     top: &mut Terminal<ratatui::backend::CrosstermBackend<crate::ui::frames::Frames>>,
 ) -> Option<i32> {
@@ -99,8 +95,7 @@ pub(super) fn size_gate(
             frame.render_widget(Paragraph::new(lines), card);
         });
 
-        // codehead's own reader (the one stdin reader of the process). Err: a signal or the
-        // terminal gone, the tutorial ends
+        // the one stdin reader of the process. Err: a signal or the terminal gone, the tutorial ends
         let Ok(batch) = crate::infra::terminal::read_ready(Duration::from_millis(200)) else {
             return Some(QUIT);
         };
@@ -135,8 +130,7 @@ fn handle_size_event(
     ControlFlow::Continue(())
 }
 
-/// TEXT in STYLE wrapped at word ends to WIDTH columns: HEAD before the 1st row, blanks of its
-/// width before the rest (a hanging indent; a `│` head repeats).
+/// TEXT wrapped at word ends to WIDTH columns: HEAD before the 1st row, blanks before the rest (`│` repeats).
 pub(super) fn wrap(head: &Span<'static>, text: &str, style: Style, width: usize) -> Vec<Line<'static>> {
     use unicode_width::UnicodeWidthStr;
     let hw = head.content.width();

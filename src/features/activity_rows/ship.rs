@@ -1,6 +1,4 @@
-//! The "commit thread" / "commit all" (changes view) row above the prompt: what runs (the check, staging, the message draft) and for
-//! how long; a click opens its details (the steps, the check's live output). An ended ship stays
-//! until the next ship, a commit or `d`.
+//! The "commit thread" / "commit all" row above the prompt: what runs and for how long; a click opens its details.
 
 use crate::domain::ship_status::{self, End, Status, Step};
 use crate::ui::theme;

@@ -72,8 +72,7 @@ impl Host {
         }
     }
 
-    /// Turns a crashed host left open (a `turn_start` with 0 `turn_end`): closed at start, each
-    /// resumed once (`resume_cut`).
+    /// Turns a crashed host left open (`turn_start` with 0 `turn_end`): closed at start, each resumed once.
     pub(crate) fn close_open_turns(&mut self) {
         let mut open: Vec<String> = Vec::new();
 
@@ -92,9 +91,7 @@ impl Host {
     }
 }
 
-/// The usage key of AGENT (`claude`, `claude@work`, `codex`, …): its plan windows and $ sums go
-/// under it. The login its session runs: the roster's can have changed since. None: 0 session,
-/// the agent gone from the roster.
+/// The login its session runs: the roster's can have changed since. None: 0 session and not in the roster.
 pub(super) fn usage_key(agent: &str, host: &Host) -> Option<String> {
     host.sessions
         .get(agent)
@@ -117,8 +114,7 @@ fn kill_unresponsive_session(killed: bool, live: &mut super::Live) {
 }
 
 fn handle_harness_exit(agent: &str, pid: u32, err: &str, host: &mut Host) {
-    // a session the host replaced (new tool groups, new MCP servers): its reader reports the
-    // end after the new session started; that end is not the new session's
+    // a session the host replaced: its reader reports the end after the new session started, so ignore that end
     if host
         .sessions
         .get(agent)
@@ -144,14 +140,11 @@ fn handle_harness_exit(agent: &str, pid: u32, err: &str, host: &mut Host) {
 /// How long the host loop waits for a harness that closed its stdout to end.
 const EXIT_GRACE: Duration = Duration::from_millis(300);
 
-/// How long a harness process may be gone with its stdout still open before the host ends the
-/// session itself: the reader's own end comes well within it.
+/// How long a harness process may be gone with its stdout still open; the reader's own end comes well within it.
 const ORPHAN_GRACE: Duration = Duration::from_secs(2);
 
 impl Host {
-    /// Harness processes that ended while a process they left holds their stdout (a bwrap that
-    /// fails at start leaves its inner stage): the reader sees 0 end, the turn would show
-    /// `working…` for good. The host ends such a session itself after `ORPHAN_GRACE`.
+    /// A process the harness left can hold its stdout: the reader sees 0 end, the turn would show `working…` for good.
     pub(crate) fn reap_exited(&mut self) {
         let gone: Vec<(String, u32)> = self
             .sessions
@@ -181,9 +174,7 @@ fn finish_failed_session(agent: &str, err: &str, host: &mut Host) {
         return;
     };
 
-    // stdout closed or the setup failed: the process can still run. A short grace (it ends
-    // at once, mostly), then kill: a wait here stops the host loop, every other agent's
-    // events wait with it
+    // the process can still run: a short grace, then kill, as a wait here stops the host loop for every agent
     let at = Instant::now();
     let mut status = None;
 
@@ -241,8 +232,7 @@ fn close_failed_turn(agent: &str, host: &mut Host, live: &super::Live) {
     }
 }
 
-/// AGENT's harness reported SESSION on MODEL: false when the log has it (stream-json repeats
-/// its init line every turn), else it goes into the thread: 1 event per new session or model.
+/// False: the log has it already (stream-json repeats its init line every turn).
 fn record_session(agent: &str, session: &str, model: &str, host: &mut Host) -> bool {
     let known = host
         .thread()
@@ -343,12 +333,10 @@ fn record_harness_event(agent: &String, mut kind: Kind, host: &mut Host) {
     }
 }
 
-/// Calls of 1 tool with the same input in a row from which the owner hears of it: an agent in
-/// a loop burns its context on 1 call.
+/// Calls of 1 tool with the same input in a row until the owner hears of it: a loop burns the context.
 const REPEATS: u32 = 4;
 
-/// AGENT called tool NAME with INPUT: the same call `REPEATS` times in a row → 1 line for the
-/// owner (a message steers the agent out).
+/// The same call `REPEATS` times in a row gives the owner 1 line: a message steers the agent out.
 fn note_repeat(agent: &str, name: &str, input: &serde_json::Value, host: &mut Host) {
     let call = format!("{name} {input}");
 
@@ -371,8 +359,7 @@ fn note_repeat(agent: &str, name: &str, input: &serde_json::Value, host: &mut Ho
     }
 }
 
-/// A tool call the sandbox refused (PATH): the owner hears it once per path, with where to
-/// grant it. The agent sees its own error and may try another way.
+/// The owner hears of a refused PATH once, with where to grant it. The agent sees its own error.
 fn sandbox_hint(agent: &str, path: Option<String>, host: &mut Host) {
     // 0 sandbox: a refusal is the file system's own
     if crate::infra::config::sandbox().tier == "off" {
@@ -463,8 +450,7 @@ fn handle_control_request(agent: &str, id: String, req: serde_json::Value, host:
 
 /// Request ID of AGENT: the host's own yes, else an ask for the owner.
 pub(super) fn decide(agent: &str, id: String, req: serde_json::Value, host: &mut Host) {
-    // ACP agents: the mode decides what runs without the owner, auto-allowed MCP
-    // servers run always
+    // ACP agents: the mode decides what runs without the owner, auto-allowed MCP servers run always
     if let Some(live) = host.sessions.get_mut(agent)
         && live.session.host_allows()
         && let Some(profile) = roster::get(agent)
@@ -511,8 +497,7 @@ pub(super) fn decide(agent: &str, id: String, req: serde_json::Value, host: &mut
 }
 
 impl Host {
-    /// GATE as an ask in the thread view: a command ask with its why; the owner's answer goes
-    /// to the waiting call (`command_answer`).
+    /// GATE as an ask in the thread view; the owner's answer goes to the waiting call (`command_answer`).
     pub(crate) fn open_gate(&mut self, gate: super::Gate) {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let count = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

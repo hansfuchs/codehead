@@ -14,8 +14,7 @@ impl View {
         mouse_select(self, row, col);
     }
 
-    /// Open URL: a file at its line in the editor, a whole file in the files view, a commit in the
-    /// changes view, a page in the browser.
+    /// Open URL: a file at its line in the editor, a whole file in the files view, a commit in the changes view.
     pub(super) fn follow_link(&mut self, url: &str) {
         if let Some(file) = url.strip_prefix("file://") {
             self.follow_file(file);

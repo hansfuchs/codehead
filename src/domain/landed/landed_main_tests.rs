@@ -36,8 +36,7 @@ fn commit(oid: &str, at: u64, paths: &[&str]) -> Commit {
     }
 }
 
-/// A thread whose files are unknown: the commit of another thread or of the owner never lands
-/// it; its own commit (codehead made it) does.
+/// Files unknown: the commit of another thread or of the owner never lands the thread, its own commit does.
 #[test]
 fn a_thread_with_unknown_files_lands_only_with_its_own_commit() {
     let none = || panic!("0 own commit: 0 read of the commits");

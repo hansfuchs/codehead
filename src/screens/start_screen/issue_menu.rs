@@ -1,6 +1,4 @@
-//! The issue row of the task screen (a repo with `.codehead/tracker.toml`): enter or `>issue`
-//! opens the picker of the tracker's issues. An issue with a thread opens that thread; another
-//! fills the task: title, text with comments and images, the tracker's branch.
+//! The issue row of the task screen: an issue with a thread opens that thread, another fills the task.
 
 use std::path::PathBuf;
 

@@ -1,6 +1,4 @@
-//! Markdown → styled terminal rows, wrapped to a width: the agents' messages in the thread view.
-//! Code blocks get syntax colors (`code::highlight`), links stay clickable (their rows carry the
-//! URL ranges).
+//! Markdown → styled terminal rows, wrapped to a width; links stay clickable (their rows carry the URL ranges).
 
 use pulldown_cmark::{BlockQuoteKind, CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 use ratatui::style::{Color, Modifier, Style};
@@ -9,8 +7,7 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::ui::theme;
 
-/// A rendered row: its spans, the links in it (start col, end col, url), the spans a click
-/// copies (start col, end col, text: inline code, a code block's copy button).
+/// A rendered row: its spans, its links (start col, end col, url), the spans a click copies (start, end, text).
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Row {
     pub line: Line<'static>,
@@ -74,8 +71,7 @@ pub(crate) fn marks_hash() -> u64 {
     MARKS_HASH.get()
 }
 
-/// TEXT in STYLE as spans, each `@name` of MARKS in its agent's color, bold. The matcher of the
-/// prompt (`textarea::mention_colors`): 1 rule for the prompt and the stream.
+/// TEXT with each `@name` of MARKS in its agent's color, by the prompt's matcher (`textarea::mention_colors`).
 pub(crate) fn mention_spans(text: &str, style: Style, marks: &[(String, Color)]) -> Vec<Span<'static>> {
     let chars: Vec<char> = text.chars().collect();
     let colors = crate::ui::textarea::mention_colors(&chars, marks);
@@ -103,8 +99,7 @@ pub(crate) fn mention_spans(text: &str, style: Style, marks: &[(String, Color)])
     out
 }
 
-/// PIECES with each `@name` mention of this draw's marks as its own colored piece. 0 change in
-/// code (inline code, copies) and links.
+/// PIECES with each `@name` mention as its own colored piece. 0 change in code and links.
 fn mention_pieces(pieces: &[Piece]) -> Vec<Piece> {
     MARKS.with_borrow(|marks| {
         if marks.is_empty() {
@@ -121,9 +116,7 @@ struct Block {
     rest: Vec<Span<'static>>,
 }
 
-/// `file://<abs path>#L<line>` for inline code T that names an existing file: absolute, `~/…`,
-/// or relative to the current dir (the thread view runs in the worktree), with an optional
-/// `:line` / `:line:col`. None: 0 file (a word, a command, a dir).
+/// A `file://` link for inline code that names an existing file, optional `:line:col`. None: 0 file (a word, a dir).
 pub(crate) fn file_link(text: &str) -> Option<String> {
     let trimmed = text.trim();
     if trimmed.is_empty() || trimmed.contains(char::is_whitespace) || trimmed.contains("://") || trimmed.len() > 300 {

@@ -1,5 +1,4 @@
-//! Candidate benches of a repo, 0 config: its bench frameworks, the `hyperfine` and `oha` lines
-//! of its task runner, its k6 scripts. Order = preference: the repo's own words first.
+//! Candidate benches of a repo without config, in order of preference: the repo's own words first.
 
 use std::path::Path;
 

@@ -5,9 +5,7 @@ use std::time::{Duration, Instant};
 use super::*;
 use crate::features::code::{Editor, Open, Session};
 
-/// A fake Helix on a 4 row screen: 3 keys (esc, esc, `:`) bring its prompt, the line typed into
-/// it goes to the file `typed` of its dir. An empty prompt hints at the last command, as Helix's.
-/// Byte by byte: `read` takes what comes after the line too.
+/// A fake Helix on a 4 row screen: esc, esc, `:` bring its prompt, the typed line goes to the file `typed`.
 const FAKE: &str = "stty -icanon -echo; printf '\\033[?1049h'
 while dd bs=1 count=3 2>/dev/null >>keys; do
   printf '\\033[4;1H:%.9s' \"$line\"

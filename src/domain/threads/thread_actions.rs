@@ -12,8 +12,7 @@ pub(crate) fn delete_thread(id: &str) -> bool {
     store::delete(id).is_ok()
 }
 
-/// What thread ID left outside its records: the processes of its agents (`setsid`, `nohup` ones
-/// too: `CODEHEAD_THREAD` in their environment) end, its bench checkouts go. How many processes.
+/// Ends the agents' processes (`setsid` ones too) and drops the bench checkouts. Returns the number of processes.
 pub(crate) fn drop_leftovers(id: &str) -> usize {
     let left = crate::infra::process::of_thread(id);
 
@@ -28,8 +27,7 @@ pub(crate) fn drop_leftovers(id: &str) -> usize {
 pub(crate) fn trash_dir() -> PathBuf {
     crate::engine::data_dir().join("trash")
 }
-/// Delete the trash's dirs (left over ones too) in 1 `rm -rf` of its own process group: a
-/// closed terminal or a quit UI never stops it.
+/// Deletes the trash's dirs in 1 `rm -rf` of its own process group: a closed terminal or a quit UI never stops it.
 pub(crate) fn empty_trash() {
     use std::os::unix::process::CommandExt;
     let Ok(rd) = std::fs::read_dir(trash_dir()) else { return };
@@ -51,8 +49,7 @@ pub(crate) fn empty_trash() {
         std::thread::spawn(move || rm.wait());
     }
 }
-/// The delete row of thread ID, from its record: its linked worktree (on disk), else its dir (in
-/// place: delete keeps the dir; an archived thread: its branch stays).
+/// The delete row of thread ID: its linked worktree, else its dir (in place: delete keeps the dir).
 pub(crate) fn row_of(id: &str) -> Option<Worktree> {
     let thread = store::load(id)?;
     let checkout = thread.worktree.clone().filter(|dir| Path::new(dir).is_dir());
@@ -106,9 +103,7 @@ pub(crate) fn mark(id: &str, state: Option<store::MarkState>) -> Result<String, 
     })
 }
 
-/// Save edit E of thread ID. A live host: agents that leave / join go through it (their
-/// sessions stop / start); else thread.json only. Another repo picked: the thread moves to a
-/// new worktree of it first (`move_thread`; refused: 0 change saved). Ok: what changed.
+/// Saves an edit of thread ID, through its live host if any. A refused repo move saves 0 change. Ok: what changed.
 pub(crate) fn edit(id: &str, edit: &Edit) -> Result<String, String> {
     let thread = store::load(id).ok_or_else(|| format!("no thread {id}"))?;
     let mut changes = edit_changes(&thread, edit);

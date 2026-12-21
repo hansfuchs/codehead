@@ -1,15 +1,4 @@
-//! A new worktree that works like the main checkout: gitignored local files copied in
-//! (`.worktreeinclude`), a setup script run before the 1st agent turn, a block of 10 ports per
-//! thread, a teardown script before the worktree goes.
-//!
-//! - `.worktreeinclude` (repo root, 1 path per line, `#` comments): files / dirs copied from the
-//!   main checkout (APFS clone on macOS, reflink where the file system has it). 0 file: every
-//!   gitignored `.env*` file outside an ignored dir, in the root and below.
-//! - setup: `.codehead/setup`, else `.agents/setup` (Amp), else `conductor.json` `scripts.setup`.
-//! - teardown: `.codehead/teardown`, else `conductor.json` `scripts.archive`: as committed in the
-//!   main checkout (the agent writes the worktree; a teardown runs outside the sandbox).
-//! - env of both: `CODEHEAD_ROOT`, `CODEHEAD_WORKTREE`, `CODEHEAD_THREAD`, `CODEHEAD_BRANCH`,
-//!   `CODEHEAD_PORT` (+ `CONDUCTOR_ROOT_PATH`, `_WORKSPACE_PATH`, `_WORKSPACE_NAME`, `_PORT`).
+//! Makes a new worktree work like the main checkout: copies local files, runs setup and teardown, gives ports.
 
 use crate::infra::git::stdout as git;
 use std::fmt::Write as FormatWrite;
@@ -51,11 +40,9 @@ pub(crate) fn includes(repo: &Path) -> Vec<String> {
     names
 }
 
-/// Copy PATH (relative) of REPO into WT: a clone where the file system can (APFS: `cp -c`,
-/// Linux: `--reflink=auto`), else a plain copy. A path already in WT (tracked) stays.
+/// Copy PATH (relative) of REPO into CHECKOUT, as a clone where possible. A path already there stays.
 fn copy_one(repo: &Path, checkout: &Path, path: &str) -> Result<bool, String> {
-    // a linked parent (`link/id_ed25519`, `link` → `~/.ssh`) would copy a hidden file into the
-    // next worktree: both sides inside their root, 0 link followed (`cp -P`)
+    // a linked parent dir would copy a hidden file (`~/.ssh`) into the worktree: both sides stay inside their root
     let agent_files = crate::infra::agent_files::inside;
     let (Some(src), Some(dst)) = (agent_files(repo, path), agent_files(checkout, path)) else {
         return Ok(false);
@@ -100,8 +87,7 @@ pub(crate) fn copy_includes(repo: &Path, worktree: &Path) -> Vec<String> {
         .collect()
 }
 
-/// The include files of REPO a sandboxed setup emptied in WORKTREE (it copied them again from
-/// REPO, where the sandbox hides them: an empty file): copied back from REPO. The paths.
+/// Include files a sandboxed setup emptied in WORKTREE (the sandbox hides REPO's), copied back. Returns the paths.
 pub(crate) fn restore_emptied(repo: &Path, worktree: &Path) -> Vec<String> {
     // the setup shaped WORKTREE: 0 symlink followed, 0 write outside it
     let empty = |path: &Path| std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_file() && meta.len() == 0);
@@ -154,9 +140,7 @@ fn conductor_script(text: &str, kind: &str) -> Option<(Vec<String>, String, bool
     ))
 }
 
-/// What a new worktree of REPO gets, 1 line for the new tab: the copied local files, the setup
-/// script, the ports (`copies .env, .env.local · runs .codehead/setup · 10 ports`). Cached 5 s
-/// per repo: the new tab draws it every frame, `includes` asks git per `.env` file.
+/// What a new worktree of REPO gets, in 1 line. Cached 5 s: the new tab draws it every frame, each read asks git.
 pub(crate) fn recipe(repo: &Path) -> String {
     type Cache = Option<(PathBuf, Instant, String)>;
     static CACHE: std::sync::Mutex<Cache> = std::sync::Mutex::new(None);
@@ -219,8 +203,7 @@ pub(crate) fn env(root: &Path, checkout: &Path, id: &str, branch: &str, port: Op
     env
 }
 
-/// Run ARGV in WT with ENV (stdout + stderr together), at most MAX. (ok, last `OUTPUT_MAX` bytes).
-/// WRAP: the command of a program (`Command::new`, or one in a sandbox).
+/// Run ARGV for at most MAX: (ok, last `OUTPUT_MAX` bytes of stdout + stderr). WRAP makes a program's command.
 pub(crate) fn run(
     argv: &[String],
     worktree: &Path,
@@ -228,9 +211,6 @@ pub(crate) fn run(
     (max, wrap): (Duration, &dyn Fn(&str) -> Command),
 ) -> (bool, String) {
     use std::os::unix::process::CommandExt;
-
-    // a file, not a pipe: a service the script starts (`npm run dev &`) outlives it and keeps
-    // its output open; only a timeout ends the group
 
     // 1 log per run: 2 runs in the same ms (tests in parallel) never share 1 file
     static RUNS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -247,6 +227,7 @@ pub(crate) fn run(
     let Ok(file) = new_log(&log) else {
         return (false, "0 log file".into());
     };
+    // a file, not a pipe: a service the script starts outlives it and keeps its output open
     let (Ok(err), Ok(reader)) = (file.try_clone(), file.try_clone()) else {
         return (false, "0 log file".into());
     };
@@ -299,8 +280,7 @@ pub(crate) fn run(
     (ok, out[cut..].to_string())
 }
 
-/// The setup of thread T (blocking), each program through WRAP: (label, ok, output). None: 0
-/// setup script.
+/// The setup of the thread (blocking), each program through WRAP: (label, ok, output). None: 0 setup script.
 pub(crate) fn run_setup(
     thread: &crate::engine::store::Thread,
     wrap: &dyn Fn(&str) -> Command,
@@ -319,9 +299,7 @@ pub(crate) fn run_setup(
     Some((label, ok, out))
 }
 
-/// The command of script KIND as committed at COMMIT (the worktree's base commit) in the repo of
-/// ROOT: never the worktree's copy. A teardown and a resume run after the agent wrote the
-/// worktree, outside the sandbox: the agent's version of them would run as the owner.
+/// Script KIND as committed at COMMIT, never the worktree's copy: the agent could edit it, and it runs unsandboxed.
 pub(crate) fn committed_script(root: &Path, commit: &str, kind: &str) -> Option<(Vec<String>, String, bool)> {
     let show = |path: &str| git(root, &["show", &format!("{commit}:{path}")]).filter(|text| !text.trim().is_empty());
     let own = format!(".codehead/{kind}");
@@ -332,8 +310,7 @@ pub(crate) fn committed_script(root: &Path, commit: &str, kind: &str) -> Option<
     conductor_script(&show("conductor.json")?, kind)
 }
 
-/// The teardown of thread T before its worktree goes (blocking, 2 min max): the committed one
-/// of its main checkout (`committed_script`). None: 0 script.
+/// The committed teardown of THREAD, before its worktree goes (blocking, 2 min max). None: 0 script.
 pub(crate) fn run_teardown(thread: &crate::engine::store::Thread) -> Option<(String, bool, String)> {
     let checkout = PathBuf::from(thread.worktree.as_deref()?);
     let (argv, label, _) = committed_script(
@@ -418,7 +395,7 @@ pub(crate) fn new_branch_base(repo: &Path) -> String {
     def.unwrap_or_else(|| "HEAD".into())
 }
 
-/// A new log file at PATH, owner only, read + write (the read goes through a clone of its fd): Err when anything is there already (a link too).
+/// A new log file at PATH, owner only, read + write. Err: anything is there already (a link too).
 fn new_log(path: &Path) -> std::io::Result<std::fs::File> {
     use std::os::unix::fs::OpenOptionsExt;
 
@@ -431,8 +408,7 @@ fn new_log(path: &Path) -> std::io::Result<std::fs::File> {
         .open(path)
 }
 
-/// The log the script wrote, read through FILE: its last `LOG_READ_MAX` bytes. `pread`: the
-/// fd shares its offset with a service the script left running, a seek would move its writes.
+/// The last `LOG_READ_MAX` bytes. `pread`: a seek would move the writes of a service that shares the fd's offset.
 fn read_log(file: &std::fs::File) -> Vec<u8> {
     use std::os::unix::fs::FileExt;
 

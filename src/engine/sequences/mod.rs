@@ -1,17 +1,4 @@
-//! Sequences: the steps an agent takes for a kind of task (default, bug fix, thorough, ...).
-//!
-//! - step: 1 Markdown file, front matter (`description`, `gate`, `done`, `needs`) + the
-//!   instruction text. Its file stem is its name. Sequences share steps: an edit reaches each sequence.
-//! - sequence: 1 TOML file, `[[step]]` nodes in order. A node uses a step (`use`) or holds a one-off
-//!   text (`text`); `gate`, `loop`, `label`, `note` per node. Every step runs on the agent the
-//!   sequence belongs to, or on its guest (`agent`); roles are gone: an old `role` key gives a
-//!   warning, 0 effect.
-//! - layers, the last wins per name: built-in (in the binary) → user (`<config>/sequences`,
-//!   `<config>/steps`) → repo (`<repo>/.codehead/sequences`, `.codehead/steps`). An edit of a built-in
-//!   writes a user file over it; reset removes that file.
-//! - an agent's sequence (`SequenceState` in `thread.json`, 1 per agent of a thread): the current node,
-//!   loop rounds, a wait (gate, loop max), a queued switch. The host moves it: the agent reports
-//!   a step done (`sequence` op step), the owner answers gates, skips, jumps, switches.
+//! Sequences: the steps an agent takes for a kind of task, from built-in, user and repo files (the last wins).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -57,8 +44,7 @@ pub(crate) struct Step {
     pub done: String,
     /// What the agent of the step needs: `skill:<name>`, `mcp:<server>`, `harness:<name>`.
     pub needs: Vec<String>,
-    /// What codehead runs after the step (`checks`, `tests`, `lint`, … of `checks.toml`, or a
-    /// command): its exit code decides done, not the agent.
+    /// What codehead runs after the step (a kind of `checks.toml` or a command): its exit code decides done.
     pub check: String,
     pub text: String,
     pub layer: Layer,
@@ -66,8 +52,7 @@ pub(crate) struct Step {
     pub edited: bool,
 }
 
-/// A node's gate: `gate = true` / `false`, or `gate = { changes = "plan" }` (more outcomes than
-/// approve → next: outcome → node id).
+/// A node's gate: `true` / `false`, or `{ changes = "plan" }` (more outcomes than approve: outcome → node id).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub(crate) enum Gate {
@@ -137,8 +122,7 @@ pub(crate) struct Sequence {
     pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
-    /// A kind: the sequence it adds its nodes to (`before` / `after` a node, else at the end).
-    /// Resolved at load: the loaded sequence holds every node, 0 `extends`.
+    /// The sequence this one adds its nodes to. Resolved at load: a loaded sequence holds every node, 0 `extends`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extends: Option<String>,
     /// An old sequence file's roles: 0 effect, never written again.
@@ -187,8 +171,6 @@ pub(crate) struct Resolved {
     /// A gate's `skip_when`, as the rail tags it: `checks passed`, `2 facts hold` (empty: 0).
     pub skip: String,
 }
-
-// ---------- steps: Markdown + front matter ----------
 
 // ---------- layers ----------
 
@@ -280,8 +262,7 @@ fn files(dir: &Path, ext: &str) -> Vec<(String, String)> {
     files
 }
 
-/// Every step and sequence of the layers (built-in, user, repo of REPO), the last layer wins per
-/// name. Sequences: built-ins in their order first, then the rest by name.
+/// Every step and sequence of the layers, the last wins per name. Built-in sequences come first, the rest by name.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Library {
     pub steps: Vec<Step>,

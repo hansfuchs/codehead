@@ -1,5 +1,4 @@
-//! The SSH agent proxies of the sandboxes (`infra::sandbox::ssh_agent`): 1 per host process, and
-//! 1 more per space of its threads that lists and signs with the space's key only.
+//! The sandboxes' SSH agent proxies: 1 per host process, and 1 per space that signs with the space's key only.
 
 use crate::engine::store::Thread;
 use crate::infra::sandbox::{Backend, Endpoint, Policy};
@@ -7,8 +6,7 @@ use crate::infra::sandbox::{Backend, Endpoint, Policy};
 /// The SSH agent proxies' sockets in the run dir.
 const SOCKETS: &str = "ssh-agent";
 
-/// POLICY with the SSH agent proxy of THREAD: `SSH_AUTH_SOCK` set, the socket read. 0 agent of
-/// the owner's, a container sandbox: as is.
+/// POLICY with the SSH agent proxy of THREAD. 0 agent of the owner's, or a container sandbox: as is.
 pub(super) fn attach(backend: &Backend, thread: Option<&Thread>, policy: &mut Policy) {
     if matches!(backend, Backend::Container(_)) {
         return;
@@ -42,8 +40,7 @@ pub(super) fn attach(backend: &Backend, thread: Option<&Thread>, policy: &mut Po
     policy.ssh_agent = Some(socket);
 }
 
-/// The keys of space SPACE (base64 blobs): its `ssh_key`'s public key. 0 key, 0 such space, 0
-/// `.pub` file: none (the agent lists 0 key, signs 0).
+/// The public keys of SPACE (base64 blobs). 0 key, 0 such space, 0 `.pub` file: none (the agent signs 0).
 fn space_keys(space: &str) -> Vec<String> {
     let Ok(Some(space)) = crate::domain::spaces::find(Some(space)) else {
         return Vec::new();

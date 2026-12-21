@@ -18,8 +18,7 @@ pub(crate) fn oid(dir: &Path, rev: &str) -> Option<String> {
 
     (ok && !output.is_empty()).then_some(output)
 }
-/// The content of commit REV is in commit BASE: ancestor, same patches, or a merge of REV into
-/// BASE changes 0 (squash merge).
+/// The content of REV is in BASE: ancestor, same patches, or a merge that changes 0 (squash merge).
 pub(crate) fn contained(dir: &Path, rev: &str, base: &str, seen: &mut Seen) -> bool {
     let key = (rev.to_string(), base.to_string());
     if let Some(&landed) = seen.get(&key) {
@@ -47,8 +46,7 @@ pub(crate) fn contained(dir: &Path, rev: &str, base: &str, seen: &mut Seen) -> b
 
     landed
 }
-/// The state of checkout DIR. BRANCH: the branch to read (an archived thread's kept branch in
-/// its repo; None: DIR's current one). DIRTY: count uncommitted files.
+/// The state of checkout DIR. BRANCH: an archived thread's kept branch, None: the current one.
 pub(crate) fn checkout(dir: &Path, branch: Option<&str>, dirty: bool, prs: &[PrSeen], seen: &mut Seen) -> Land {
     let (branch, def) = match task_branch(dir, branch) {
         Ok(found) => found,
@@ -64,9 +62,7 @@ pub(crate) fn checkout(dir: &Path, branch: Option<&str>, dirty: bool, prs: &[PrS
 
     with_prs(&refs(dir, &branch, def.as_deref(), seen), &branch, prs)
 }
-/// The task branch of checkout DIR (BRANCH: that one, None: DIR's current one) and the repo's
-/// default branch. Err: the state of a checkout with 0 task branch (0 git, 0 branch: 0 code;
-/// the default branch: on main).
+/// The task branch of DIR (BRANCH None: the current one) and the default branch. Err: the state with 0 task branch.
 pub(crate) fn task_branch(dir: &Path, branch: Option<&str>) -> Result<(String, Option<String>), Land> {
     if !dir.is_dir() || !git(dir, &["rev-parse", "--git-dir"]).0 {
         return Err(Land::NoCode);
@@ -87,9 +83,7 @@ pub(crate) fn task_branch(dir: &Path, branch: Option<&str>) -> Result<(String, O
 }
 /// Uncommitted + untracked files of checkout DIR.
 pub(crate) fn dirty_count(dir: &Path) -> usize {
-    // 0 index refresh: a write of the index would come back as a topic (a loop); every untracked
-    // file on its own line: a dir that holds only a nested worktree (`.claude/` of a subagent's)
-    // shows as that worktree's `dir/`, which counts 0
+    // 0 index refresh: a write of the index would come back as a topic (a loop)
     let status = git(
         dir,
         &["--no-optional-locks", "status", "--porcelain", "--untracked-files=all"],
@@ -98,8 +92,7 @@ pub(crate) fn dirty_count(dir: &Path) -> usize {
 
     status.lines().filter(|line| counts_as_dirty(dir, line)).count()
 }
-/// LINE of `git status --porcelain` in DIR: work of the checkout (0: a nested repo, a temp file,
-/// a sandbox's empty mount point).
+/// LINE of `git status --porcelain` is work: not a nested repo, a temp file or a sandbox's empty mount point.
 pub(crate) fn counts_as_dirty(dir: &Path, line: &str) -> bool {
     let Some(path) = line.strip_prefix("?? ") else {
         return !line.is_empty();

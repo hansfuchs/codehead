@@ -17,8 +17,7 @@ pub(crate) fn start() {
         return;
     }
 
-    // event driven: bus topics name the threads to read again; the PR pass (GitHub: 0 push) on
-    // its own timer
+    // bus topics name the threads to read again; GitHub has 0 push, so the PR pass runs on its own timer
     let topics = crate::infra::bus::subscribe();
 
     std::thread::Builder::new()
@@ -202,8 +201,7 @@ pub(super) fn publish(threads: &HashMap<String, store::Thread>, cache: &Cache) {
         crate::infra::bus::wake();
     }
 }
-/// The remembered PRs of each thread (the merge tab found them): conflicts, failed checks, the
-/// latest comment of someone else.
+/// The remembered PRs of each thread: conflicts, failed checks, the latest comment of someone else.
 #[derive(Default)]
 struct PullRequestNotes {
     notes: Vec<Note>,
@@ -219,8 +217,7 @@ static PASSES: AtomicU64 = AtomicU64::new(0);
 /// The PRs of a pass: each read, or why not.
 type Reads = HashMap<gh::PrRef, Result<gh::Pr, String>>;
 
-/// PR of THREAD is worth a read on pass PASS: 0 merged PR (final), a closed one every
-/// `CLOSED_EVERY` pass. The state: the last pass's (`landed`).
+/// PR is worth a read on pass PASS: a merged one never (final), a closed one every `CLOSED_EVERY` pass.
 fn due(seen: &[crate::domain::landed::PrSeen], pr: &gh::PrRef, pass: u64) -> bool {
     let label = pr.label();
 
@@ -351,9 +348,7 @@ fn read_pull_request_notes(
     }
 }
 
-/// A PR not read this pass (offline, a rate limit): what the last pass knew of it stays (its
-/// notes, their first-seen times, its state on the thread): 0 note comes back as new, 0 landed
-/// state flips for 1 pass.
+/// A PR not read this pass (offline, rate limit) keeps its last state: 0 note comes back as new.
 fn keep_unread(
     cache: &Cache,
     live: &mut HashSet<String>,

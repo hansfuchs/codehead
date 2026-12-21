@@ -1,9 +1,4 @@
-//! Local and hosted model servers that speak the `OpenAI` API (`<url>/chat/completions`,
-//! `<url>/models`): Ollama, LM Studio, vLLM, llama.cpp's `llama-server`, any hosted one. Presets
-//! by name, plus the `endpoints` setting (`gpu=http://gpu.lan:8000/v1, …`, a name there replaces
-//! a preset). Side jobs call them directly (`api:<name>:<model>`); an `OpenCode` agent with the
-//! model `<name>/<model>` gets them as a provider: codehead writes the provider config
-//! (`<data dir>/opencode/<endpoint>-<model>.json`) and points `OPENCODE_CONFIG` at it.
+//! Local and hosted model servers that speak the `OpenAI` API: presets by name, plus the `endpoints` setting.
 
 use std::process::{Command, Stdio};
 
@@ -72,8 +67,7 @@ pub(crate) fn get(name: &str) -> Option<Endpoint> {
     all().into_iter().find(|endpoint| endpoint.name == name)
 }
 
-/// The key of the endpoint at URL: `$CODEHEAD_API_KEY_<NAME>`, else `$CODEHEAD_API_KEY`. None:
-/// 0 key (local servers want none).
+/// `$CODEHEAD_API_KEY_<NAME>`, else `$CODEHEAD_API_KEY`. None: 0 key (local servers want none).
 pub(crate) fn key(url: &str) -> Option<String> {
     let named = all()
         .into_iter()
@@ -89,8 +83,7 @@ pub(crate) fn key(url: &str) -> Option<String> {
         .filter(|key| !key.trim().is_empty())
 }
 
-/// The model ids ENDPOINT serves (`GET <url>/models`, max. 2 s). Keys are not sent: a hosted
-/// server that wants one answers with an error, local ones list their models.
+/// Max. 2 s. The key is not sent: a hosted server that wants one answers with an error.
 pub(crate) fn models(endpoint: &Endpoint) -> Result<Vec<String>, String> {
     let out = Command::new("curl")
         .args(["--silent", "--show-error", "--fail", "--max-time", "2"])
@@ -130,8 +123,7 @@ pub(crate) fn model_ids(value: &Value) -> Vec<String> {
     ids
 }
 
-/// The endpoint and model of an agent's model MODEL (`llamacpp/local-model`): None when its
-/// prefix names 0 endpoint (`anthropic/…`, `opencode/…`: the harness's own providers).
+/// None: the prefix of MODEL names 0 endpoint (`anthropic/…`: the harness's own providers).
 pub(crate) fn of_model(model: &str) -> Option<(Endpoint, String)> {
     let (name, rest) = model.split_once('/')?;
 
@@ -140,10 +132,7 @@ pub(crate) fn of_model(model: &str) -> Option<(Endpoint, String)> {
         .map(|endpoint| (endpoint, rest.to_string()))
 }
 
-/// The `OpenCode` config with ENDPOINT as provider (its name) serving MODEL, in the format of
-/// `OpenCode` MAJOR (2: `providers` + `package` + `settings`; 1: `provider` + `npm` + `options`).
-/// The context window ENDPOINT serves (llama.cpp's `GET <base>/props`: `n_ctx`, max. 1 s).
-/// None: unknown (other servers).
+/// The context window from llama.cpp's `GET <base>/props` (max. 1 s). None: unknown (other servers).
 pub(crate) fn context_of(endpoint: &Endpoint) -> Option<u64> {
     let base = endpoint.url.trim_end_matches("/v1");
     let out = Command::new("curl")
@@ -160,8 +149,7 @@ pub(crate) fn context_of(endpoint: &Endpoint) -> Option<u64> {
         .filter(|size| *size > 0)
 }
 
-/// The `limit` of a model with a context window of SIZE: output 1/8 of it, max. 8192 (`OpenCode`
-/// keeps that much free before it compacts).
+/// Output is 1/8 of SIZE, max. 8192: `OpenCode` keeps that much free before it compacts.
 pub(crate) fn limit(size: u64) -> Value {
     json!({"context": size, "output": (size / 8).min(8192)})
 }
@@ -196,8 +184,7 @@ fn key_var(endpoint: &Endpoint) -> String {
     }
 }
 
-/// The major version of the `OpenCode` CLI (`opencode --version`: `opencode v2.0.18`), once per
-/// process. 0 answer: 2 (the current format).
+/// The major version of the `OpenCode` CLI, once per process. 0 answer: 2 (the current format).
 fn opencode_major() -> u32 {
     static MAJOR: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
 
@@ -223,9 +210,7 @@ fn opencode_major() -> u32 {
     })
 }
 
-/// The `OPENCODE_CONFIG` FILE for an `OpenCode` session on MODEL: written when MODEL's prefix
-/// names an endpoint, with SERVERS (ACP `mcpServers` entries) as its MCP servers. None: 0
-/// endpoint, or the owner set `OPENCODE_CONFIG` (theirs wins).
+/// None: the prefix of MODEL names 0 endpoint, or the owner set `OPENCODE_CONFIG` (theirs wins).
 pub(crate) fn opencode_env(
     model: Option<&str>,
     servers: &[Value],
@@ -259,8 +244,7 @@ pub(crate) fn opencode_env(
     Some(file.to_path_buf())
 }
 
-/// ACP `mcpServers` entries as `OpenCode` MCP servers, by name: `codemode: false` (the tools go
-/// to the model as tools, not behind `execute`).
+/// `codemode: false`: the tools go to the model as tools, not behind `execute`.
 pub(crate) fn opencode_mcp(servers: &[Value]) -> Value {
     let pairs = |list: &Value| -> serde_json::Map<String, Value> {
         list.as_array()

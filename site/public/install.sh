@@ -90,8 +90,7 @@ latest_tag() {
   esac
 }
 
-# The `rtk init` flags of harness binary $1, checked against rtk 97e68d5 (2026-11-25). 0 kimi,
-# 0 hermes: rtk writes their files into the current directory, here the directory of the install.
+# The `rtk init` flags of harness $1 (rtk 97e68d5). 0 kimi, 0 hermes: rtk writes theirs into the current directory.
 rtk_flags() {
   case "$1" in
     claude) echo "-g" ;;
@@ -241,12 +240,10 @@ install_codehead() {
   if [ -n "$extras" ]; then
     # each command printed before it runs, 0 root: a system package gets its line printed
     "$DEST/codehead" tools install </dev/null || warn "an install failed: codehead tools shows what is missing"
-    # rtk: filters tool output before it reaches the agent's context. `rtk init` per harness on
-    # PATH, after a yes
+    # rtk filters tool output before it reaches the agent's context: `rtk init` per harness, after a yes
     setup_rtk
   else
-    # the table: found / missing, 1 install line each. exit 1 (a required tool is missing) is
-    # the table's news, never the installer's failure
+    # exit 1 (a required tool is missing) is the table's news, never the installer's failure
     "$DEST/codehead" tools || true
   fi
 

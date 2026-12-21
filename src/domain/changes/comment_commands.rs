@@ -1,9 +1,7 @@
 use super::{CState, Comment, Path, checkout_of, give_ids, rank, read_comments, update_comments};
 use std::fmt::Write as _;
 
-/// MCP `comment`: AGENT's comments (`[{file, line, lines?, severity, text}]`) into the comments
-/// of THREAD (the changes view reads them at its next draw). ROOT: the worktree (absolute paths
-/// in it: relative). Returns the new comments' ids.
+/// MCP `comment`: AGENT's comments into those of THREAD. ROOT: the worktree. Returns the new comments' ids.
 pub(crate) fn agent_comments(
     thread: &str,
     agent: &str,
@@ -22,8 +20,7 @@ pub(crate) fn agent_comments(
             return Err("each comment needs file and text".into());
         }
 
-        // an absolute path: relative to its checkout (the work dir, a linked worktree of an
-        // agent); a relative one: relative to the work dir
+        // an absolute path: relative to its checkout (it can be an agent's linked worktree); else to the work dir
         let path = Path::new(file);
 
         let at = if path.is_absolute() {

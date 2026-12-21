@@ -1,7 +1,4 @@
-//! codehead's HTTP proxy for sandboxes: `CONNECT host:port` (HTTPS) and absolute-form HTTP
-//! requests, only to the hosts of its allowlist (empty: every host). It runs in the thread's
-//! host, outside the sandbox. A Linux sandbox with 0 network reaches it through
-//! `codehead sandbox-bridge` (a TCP port inside → the proxy's Unix socket outside).
+//! codehead's HTTP proxy for sandboxes, run outside in the thread's host: only to the hosts of its allowlist.
 
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
@@ -15,9 +12,7 @@ const HEAD_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
 /// Max. bytes of a request head.
 const HEAD_MAX: usize = 64 * 1024;
 
-/// The hosts the proxy lets through: `example.com` (that host), `*.example.com` (its sub
-/// hosts), `.example.com` (both). Empty, or `public`: every public host. A host on this machine
-/// or its network: only by name.
+/// The hosts the proxy lets through. Empty or `public`: every public host; a local or network host only by name.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct Allowlist {
     hosts: Vec<String>,
@@ -87,9 +82,7 @@ fn matches_any(patterns: &[String], host: &str, port: u16) -> bool {
     })
 }
 
-/// ADDR is on this machine or its local network: loopback, private, link-local, unique local.
-/// Only a host the allowlist names reaches it (a sandbox's network is its own: its proxy must
-/// not hand it the owner's local database or another tool's service).
+/// ADDR is on this machine or its local network: only a host the allowlist names reaches it.
 fn local(addr: &std::net::SocketAddr) -> bool {
     match addr.ip() {
         std::net::IpAddr::V4(ip) => local_v4(ip),
@@ -108,8 +101,7 @@ fn local_v4(ip: std::net::Ipv4Addr) -> bool {
         || (first == 100 && second & 0xc0 == 64)
 }
 
-/// Loopback, unspecified, unique local, link-local; an IPv4 inside one (`::ffff:127.0.0.1`,
-/// NAT64 `64:ff9b::7f00:1`): as that IPv4.
+/// Loopback, unspecified, unique local, link-local; an IPv4 inside one (`::ffff:127.0.0.1`, NAT64): as that IPv4.
 fn local_v6(ip: std::net::Ipv6Addr) -> bool {
     let [high, second, .., third, fourth] = ip.segments();
     let nat64 = (high == 0x64 && second == 0xff9b)
@@ -199,8 +191,7 @@ pub(super) fn relay<Opened: Duplex>(
     });
 }
 
-/// The next connection of LISTENER: a failed accept (0 fd left, an aborted connection) is a
-/// pause, never the listener's end.
+/// The next connection of LISTENER: a failed accept (0 fd left) is a pause, never the listener's end.
 fn accepted<L: Listener>(listener: &L) -> L::Conn {
     loop {
         if let Some(conn) = listener.take() {
@@ -274,8 +265,7 @@ fn handle(mut client: impl Duplex, allow: &Allowlist) {
     let on_this_network = addrs.iter().any(local);
     let named = allow.names(&target.host, target.port);
 
-    // through the owner's proxy, a name 0 local resolver knows could be an inside host of its
-    // network: only by name
+    // behind the owner's proxy, a name 0 local resolver knows could be an inside host of its network: only by name
     let unknown = addrs.is_empty() && super::upstream::Upstream::from_env().is_some();
 
     if !named && (on_this_network || unknown) {
@@ -433,10 +423,7 @@ fn reply(code: u16, text: &str) -> Vec<u8> {
     .into_bytes()
 }
 
-/// `codehead sandbox-bridge <socket> <port> [--publish …] -- <command…>`: inside a sandbox with
-/// its own network, localhost:PORT → the proxy's Unix SOCKET, the thread's published ports
-/// (`publish::Publish`) → localhost; the command runs as a child, its exit code is the bridge's.
-/// Never returns.
+/// `codehead sandbox-bridge`: localhost:PORT → the proxy's Unix socket, COMMAND as a child. Exits with its code.
 pub(crate) fn bridge_main(args: &[String]) -> ! {
     let usage = "usage: codehead sandbox-bridge <socket> <port> [--publish <dir> <first> <count>] \
 [--tools <socket> <port>] -- <command…>";

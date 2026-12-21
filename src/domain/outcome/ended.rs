@@ -1,5 +1,4 @@
-//! How a call ended: from the exit code codehead saw, the harness's own words, never from what a
-//! program printed.
+//! How a call ended: from the exit code or the harness's own words, never from what a program printed.
 
 use super::command::{Program, programs};
 use crate::engine::store::effect::Ran;
@@ -158,8 +157,7 @@ const PLUMBING: [&str; 36] = [
     "test", "touch", "type", "which", "xargs", "zsh", "function",
 ];
 
-/// The programs COMMAND starts that the owner would name, each once; the plumbing only when it is
-/// all there is.
+/// The programs COMMAND starts that the owner would name, each once; the plumbing only when it is all there is.
 pub(crate) fn names(command: &str) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
 

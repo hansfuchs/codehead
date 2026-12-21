@@ -1,8 +1,7 @@
 use super::{Instant, Receiver, Rect};
 
 pub(super) struct UrlState {
-    /// portless: the live URLs of this thread's worktree (read every 5 s), the read on its way, the
-    /// link on row 0.
+    /// portless: the live URLs of this thread's worktree, read every 5 s.
     pub(super) urls: Vec<String>,
     pub(super) urls_read: Option<Receiver<Vec<String>>>,
     pub(super) urls_at: Option<Instant>,

@@ -1,6 +1,4 @@
-//! The last filter line: a window of days over the PRs' last activity, `updated   from <day>
-//! to <day>`. ←→ walk the 2 fields, enter (or a click on a field) opens the date picker under
-//! it, backspace takes the field's day away ("any": 0 limit on that side).
+//! The last filter line: a window of days over the PRs' last activity; an empty field is "any" (0 limit).
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyEvent, MouseEvent};
@@ -102,8 +100,7 @@ impl Window {
         true
     }
 
-    /// The line on ROW, as the lines of choices: the lead, then each field's name and its day.
-    /// FOCUSED: the line has the keys.
+    /// The line on ROW: the lead, then each field's name and its day. FOCUSED: the line has the keys.
     pub(super) fn draw(&mut self, frame: &mut Frame, row: Rect, filters: &Filters, focused: bool) {
         let lead = format!("{}    ", filters::Line::Updated.lead());
         let mut x = row.x + lead.width() as u16;

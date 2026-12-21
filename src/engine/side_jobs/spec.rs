@@ -1,5 +1,4 @@
-//! The setting of a side job: `off`, empty (the default), `<harness>`, `<harness>:<model>`,
-//! `api:<endpoint>:<model>`, or an agent's name (its harness, cheapest model).
+//! The setting of a side job: `off`, empty, `<harness>[:<model>]`, `api:<endpoint>:<model>`, or an agent's name.
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Spec {
@@ -83,8 +82,7 @@ fn api(rest: &str) -> Result<Spec, String> {
     })
 }
 
-/// SETTING on a thread of SPACE: Err when it names an endpoint another space lists in `mcp`, or
-/// an agent of another space (wall 6, `accounts::reach`). A URL endpoint names 0 tool: Ok.
+/// Err when SETTING names an endpoint or an agent of another space. A URL endpoint names 0 tool: Ok.
 pub(crate) fn space_refusal(
     setting: &str,
     space: &str,

@@ -1,5 +1,4 @@
-//! The rows of an agent's work between 2 of its messages (a stretch): a call goes to the open row
-//! of its outcome. A call that changed files is an edit, whatever it was before.
+//! The rows of an agent's work between 2 of its messages (a stretch): a call goes to the open row of its outcome.
 
 use super::super::run::{Call, Run};
 use super::super::{Item, Thread};
@@ -220,8 +219,7 @@ impl Thread {
             .or_else(|| self.open_of(agent).iter().copied().find(nameless))
     }
 
-    /// What nobody wrote by hand has a row of its own: a formatter's files, a subagent's, what
-    /// was compared once for the whole turn.
+    /// What nobody wrote by hand has a row of its own, as a formatter's or a subagent's files.
     fn edited_class(&self, agent: &str, effect: &Effect, holder: Option<usize>) -> Class {
         let call = holder
             .and_then(|i| self.run_at(i))

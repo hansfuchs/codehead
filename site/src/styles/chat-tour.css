@@ -1,7 +1,6 @@
-/* ---------- the chat section (components/ChatTour.astro): the hero's tab group, upright, the steps
- * left of 1 stage ---------- */
-/* the steps on top, the sentence and the links at the bottom of the column */
+/* ---------- the chat section (components/ChatTour.astro): the steps left of 1 stage ---------- */
 .tour-side {
+  /* the steps on top, the sentence and the links at the bottom of the column */
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -121,8 +120,7 @@
   opacity: 1;
 }
 
-/* a clip of the TUI at phone width (840x1000): 528 px wide, 1.5 x the old card's; the width alone
- * sets the size, so the ratio holds */
+/* a clip at phone width (840x1000): the width alone sets the size, so the ratio holds */
 .tour-clip {
   display: block;
   width: min(100%, 528px);

@@ -361,8 +361,7 @@ fn carry_goes_into_message() {
     assert!(message.ends_with("DONE. 3 files"));
 }
 
-/// The start screen's threads popup: the menu's cards in sections, the view tabs; a asks
-/// first, esc says no (0 quit, 0 tab change), y archives.
+/// The threads popup: a asks first, esc says no (0 quit, 0 tab change), y archives.
 #[test]
 fn the_threads_popup_shows_cards_in_sections_and_archives_after_a_yes() {
     let mut app = test_app();

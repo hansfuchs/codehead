@@ -34,8 +34,7 @@ fn the_unsent_prompt_and_unlogged_sends_survive_a_new_view() {
     let _ = std::fs::remove_dir_all(store::thread_dir(id));
 }
 
-/// A new thread's view opens before its worktree: the host's `worktree` result moves the
-/// view (dir, changes, files) there. 0 host after the start: the task waits in the prompt.
+/// A new thread's view opens before its worktree: the host's `worktree` result moves the view there.
 #[test]
 fn the_hosts_worktree_moves_the_view_and_a_missing_host_puts_the_task_in_the_prompt() {
     let root = crate::infra::fixture::temp_dir("view-checkout");
@@ -120,8 +119,7 @@ fn assert_missing_host(root: &Path, repo: &Path, checkout: &Path, thread: &store
     let _ = std::fs::remove_dir_all(root);
 }
 
-/// While typing: 1 draft write per 500 ms (each write wakes the thread's watchers); a send
-/// at once.
+/// While typing: 1 draft write per 500 ms (each write wakes the thread's watchers); a send at once.
 #[test]
 fn typing_writes_the_draft_at_most_twice_a_second() {
     let id = "drafttest-soon";

@@ -1,6 +1,4 @@
-//! The arguments the host runs for a sandboxed agent (`remote_calls`): allowlists, never deny
-//! lists. git takes any unique prefix of a long option (`--upload-pa=` is `--upload-pack=`) and
-//! gh takes grouped short flags (`-iXPOST`): a list of what is refused misses both.
+//! Allowlists for a sandboxed agent's git and gh: a deny list misses option prefixes and grouped short flags.
 
 use crate::domain::spaces::Space;
 
@@ -99,8 +97,7 @@ const GIT_FLAGS: [(&str, &[&str]); 4] = [
     ),
 ];
 
-/// Long options of each git subcommand with a value (`--depth=1` or `--depth 1`). An optional
-/// value (`--rebase=merges`, `--force-with-lease=x`) only with `=`: those are flags here.
+/// Long options with a value. An optional value (`--rebase=merges`) needs `=`: those are flags here.
 const GIT_VALUES: [(&str, &[&str]); 4] = [
     ("push", &["--push-option"]),
     (
@@ -129,9 +126,7 @@ const GIT_SHORT: [(&str, &str); 4] = [
 /// Short flags of git with a value (alone: `-o x`).
 const GIT_SHORT_VALUES: [(&str, &str); 4] = [("push", "o"), ("fetch", "j"), ("pull", "j"), ("ls-remote", "")];
 
-/// gh commands and the actions of each that run in the host: reads, and writes the owner
-/// expects of an agent (a pull request, a comment). 0 that deletes, merges, writes host files
-/// or runs CI with its secrets.
+/// Reads, and writes the owner expects (a pull request, a comment). 0 that deletes, merges or runs CI with secrets.
 const GH_ACTIONS: [(&str, &[&str]); 8] = [
     (
         "pr",
@@ -149,8 +144,7 @@ const GH_ACTIONS: [(&str, &[&str]); 8] = [
     ("auth", &["status"]),
 ];
 
-/// gh flags that read a file of the host, send to another repo or host, open a browser, or
-/// (gh api) write: refused in every command.
+/// gh flags refused in every command: they read a host file, send elsewhere, open a browser or (gh api) write.
 const GH_REFUSED: [&str; 15] = [
     "--body-file",
     "--show-token",
@@ -188,8 +182,7 @@ fn letters(rows: &[(&str, &'static str)], sub: &str) -> &'static str {
     rows.iter().find(|(name, _)| *name == sub).map_or("", |(_, list)| list)
 }
 
-/// ARGS after git's SUB: each option allowed for SUB, spelled in full. Ok: the repository
-/// operand (the 1st word that is no option), if any.
+/// ARGS after git's SUB, only allowed options, spelled in full. Ok: the repository operand, if any.
 pub(crate) fn git_operand(sub: &str, args: &[String]) -> Result<Option<String>, String> {
     let mut operand = None;
     let mut words = args.iter();
@@ -247,8 +240,7 @@ fn short_option(sub: &str, short: &str) -> Result<bool, String> {
     Ok(false)
 }
 
-/// ARGS of gh (the command first): an action of `GH_ACTIONS`, 0 refused flag. A thread of SPACE
-/// reaches the repos of its owners too (`space_remotes`).
+/// An action of `GH_ACTIONS`, 0 refused flag. A thread of SPACE reaches the repos of its owners too.
 pub(crate) fn check_gh(args: &[String], repo: Option<&str>, space: Option<&Space>) -> Result<(), String> {
     let command = args.first().map_or_default(String::as_str);
     let Some((_, actions)) = GH_ACTIONS.iter().find(|(name, _)| *name == command) else {
@@ -287,8 +279,7 @@ pub(crate) fn check_gh(args: &[String], repo: Option<&str>, space: Option<&Space
 /// gh flags of `pr` and `issue` whose value is the agent's own text (a title, a body).
 const GH_TEXT: [&str; 4] = ["--title", "--body", "-t", "-b"];
 
-/// ARGS of gh's COMMAND less the texts of `GH_TEXT`: a body is never a flag or a URL of gh's (a
-/// list item starts with `-`, a link holds `://`). After `--` 0 flag takes a value.
+/// ARGS less the texts of `GH_TEXT`: a body can start with `-` or hold `://`. After `--` 0 flag takes a value.
 fn gh_words<'arg>(command: &str, args: &'arg [String]) -> Vec<&'arg String> {
     let mut texts = matches!(command, "pr" | "issue");
     let mut text = false;
@@ -310,8 +301,6 @@ fn gh_words<'arg>(command: &str, args: &'arg [String]) -> Vec<&'arg String> {
     words
 }
 
-/// `gh api PATH` and `gh repo view NAME` reach this checkout's GitHub REPO (`owner/name`) only:
-/// the owner's token reads every repo it may, the agent's call never leaves its own.
 /// PATH is a user's public keys: `users/LOGIN/keys`, `users/LOGIN/ssh_signing_keys`.
 fn public_keys(path: &str) -> bool {
     let parts: Vec<&str> = path.split('/').collect();
@@ -405,9 +394,7 @@ pub(crate) fn github_repo(url: &str) -> Option<String> {
     (path.split('/').count() == 2 && !path.starts_with('/')).then(|| path.to_string())
 }
 
-/// ARG of gh's COMMAND is a refused flag: a long one of `GH_REFUSED`, a short one (alone or in
-/// a group) of `gh_short_refused`; or a URL (`gh pr comment https://github.com/other/repo/…`
-/// reaches another repo, `--repo` refused or not).
+/// ARG is a refused flag (a short one also in a group) or a URL: a URL reaches another repo without `--repo`.
 fn gh_refused(command: &str, arg: &str) -> bool {
     if arg.contains("://") || arg.starts_with("github.com/") {
         return true;
@@ -423,8 +410,7 @@ fn gh_refused(command: &str, arg: &str) -> bool {
         .is_some_and(|short| short.chars().any(|letter| gh_short_refused(command).contains(letter)))
 }
 
-/// ARG names the long option FLAG: in full, with `=value`, or as a unique prefix git takes
-/// (`--fil` for `--file`).
+/// In full, with `=value`, or as a unique prefix git takes (`--fil` for `--file`).
 pub(crate) fn names_option(arg: &str, flag: &str) -> bool {
     if arg == flag || arg.starts_with(&format!("{flag}=")) {
         return true;

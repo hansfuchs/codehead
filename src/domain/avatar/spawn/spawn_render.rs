@@ -50,8 +50,7 @@ pub(crate) fn timing(i: usize) -> (f32, f32, f32) {
         stagger + dur + if fam == Family::Merge { 0.0 } else { SETTLE },
     )
 }
-/// The canvas of animation I at T: 13x6 cells. SPRITE: the 7x4 first frame of the agent; LIVE:
-/// the agent S seconds after the snap.
+/// Animation I at T, 13x6 cells. SPRITE: the agent's first frame; LIVE: the agent S seconds after the snap.
 pub(crate) fn render(i: usize, sprite: &[Cell], live: &dyn Fn(f32) -> Vec<Cell>, time: f32) -> Vec<Cell> {
     let (stagger, duration, end) = timing(i);
     let frame = SpawnFrame {

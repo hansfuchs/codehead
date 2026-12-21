@@ -1,9 +1,4 @@
-//! The owner's sandbox access of a thread: a template for everything outside the thread's
-//! checkouts, levels per path on top. 3 layers: the settings, the thread's repo (its default,
-//! `<data>/sandbox-repos.json`), the thread's own. Only the owner sets them (the settings, the
-//! access panel): 0 agent tool changes them, and the sandbox keeps codehead's own files (the
-//! data dir too) read only. A repo's default never lives in the repo: its agents write there.
-//! The policy built from it: `engine::sandbox`.
+//! The owner's sandbox access of a thread, in 3 layers: settings, repo, thread. 0 agent tool changes it.
 
 use std::path::{Path, PathBuf};
 
@@ -43,8 +38,7 @@ impl Level {
 pub(crate) enum Template {
     /// Read + write everywhere.
     Open,
-    /// Read everywhere, write in the thread's checkouts (the default: an agent that writes all
-    /// of $HOME finds a way to run code as the owner in a path 0 list names).
+    /// The default: an agent that writes all of $HOME finds a path 0 list names to run code as the owner.
     #[default]
     Read,
     /// Other repos and worktrees hidden, write in the thread's checkouts.
@@ -171,8 +165,7 @@ pub(crate) fn defaults(settings: &crate::infra::config::Sandbox) -> Access {
     access
 }
 
-/// What applies to a thread with access OWN: DEFAULTS, OWN on top (its template, its rule of
-/// each path).
+/// What applies to a thread: DEFAULTS with OWN on top (its template, its rule of each path).
 pub(crate) fn effective(defaults: &Access, own: &Access) -> Access {
     let mut access = defaults.clone();
 
@@ -224,8 +217,7 @@ pub(crate) fn repo_default(repo: &Path) -> Access {
     repo_defaults().remove(repo).unwrap_or_default()
 }
 
-/// REPO's default: ACCESS (empty: 0 own default). Under the file's lock: 2 views at once lose
-/// 0 repo.
+/// Sets REPO's default (empty ACCESS: none). Under the file's lock: 2 views at once lose 0 repo.
 pub(crate) fn set_repo_default(repo: &Path, access: &Access) -> Result<(), String> {
     let lock = repos_file().with_extension("lock");
 

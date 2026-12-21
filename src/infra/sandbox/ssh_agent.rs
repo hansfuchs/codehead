@@ -1,8 +1,4 @@
-//! codehead's SSH agent proxy for sandboxes. The owner's agent socket stays hidden (its keys log
-//! in to each host the owner reaches, sign commits as the owner); the sandbox gets a socket of its
-//! own (`SSH_AUTH_SOCK`) in the thread's host. It lists the keys and signs a file signature
-//! (`ssh-keygen -Y sign`) in a namespace other than git's or file's: a local CI receipt. 0 login
-//! (an SSH session's signature), 0 key added or removed: the agent answers those with a failure.
+//! codehead's SSH agent proxy for sandboxes: lists keys and signs files, 0 login, 0 git signature, 0 key change.
 
 use std::io::{Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -25,8 +21,7 @@ const SSHSIG: &[u8] = b"SSHSIG";
 /// Namespaces the sandbox never signs in: commits and tags (`git`), any file (`file`).
 const REFUSED_NAMESPACES: [&str; 2] = ["git", "file"];
 
-/// The proxy at SOCKET (an old socket file goes first) to the agent at UPSTREAM, in its own
-/// thread. KEYS: the only keys it lists and signs with (base64 blobs, a space's); None: each.
+/// The proxy at SOCKET to the agent at UPSTREAM, in its own thread. KEYS: the only keys it offers (base64); None: each.
 pub(crate) fn serve(socket: &Path, upstream: PathBuf, keys: Option<Vec<String>>) -> std::io::Result<()> {
     let _ = std::fs::remove_file(socket);
     let listener = UnixListener::bind(socket)?;
@@ -72,8 +67,7 @@ pub(crate) fn own_key(message: &[u8], keys: &[String]) -> Result<(), String> {
     }
 }
 
-/// The agent's key list REPLY with only the keys of KEYS (base64 blobs). A reply other than a
-/// key list: a failure.
+/// The agent's key list REPLY with only the keys of KEYS (base64 blobs). A reply other than a key list: a failure.
 pub(crate) fn only_keys(reply: &[u8], keys: &[String]) -> Vec<u8> {
     let Some((&IDENTITIES_ANSWER, body)) = reply.split_first() else {
         return vec![FAILURE];
@@ -111,8 +105,7 @@ fn identity(bytes: &[u8]) -> Option<(&[u8], &[u8])> {
     Some(bytes.split_at(bytes.len() - after.len()))
 }
 
-/// MESSAGE goes to the agent: a key list, a file signature outside the refused namespaces.
-/// Err: why not.
+/// MESSAGE may go to the agent: a key list, a file signature outside the refused namespaces. Err: why not.
 pub(crate) fn allowed(message: &[u8]) -> Result<(), String> {
     match message.split_first() {
         Some((&REQUEST_IDENTITIES, [])) => Ok(()),
@@ -187,8 +180,7 @@ fn write_message(stream: &mut impl Write, message: &[u8]) -> std::io::Result<()>
     stream.write_all(message)
 }
 
-/// The owner's agent: ssh's `IdentityAgent` for github.com (1Password, Secretive), else
-/// $`SSH_AUTH_SOCK`. Found once. None: 0 agent here.
+/// The owner's agent: ssh's `IdentityAgent` for github.com, else $`SSH_AUTH_SOCK`. Found once. None: 0 agent here.
 pub(crate) fn upstream() -> Option<PathBuf> {
     static UPSTREAM: OnceLock<Option<PathBuf>> = OnceLock::new();
 
@@ -215,8 +207,7 @@ fn configured() -> Option<PathBuf> {
     identity_agent(&String::from_utf8_lossy(&output.stdout), &crate::infra::config::home())
 }
 
-/// The agent socket `ssh -G` names in TEXT (`~` as HOME). None: 0 such line, `none`, or
-/// `SSH_AUTH_SOCK` (the env's).
+/// The agent socket `ssh -G` names in TEXT (`~` as HOME). None: 0 such line, `none`, or `SSH_AUTH_SOCK` (the env's).
 pub(crate) fn identity_agent(text: &str, home: &Path) -> Option<PathBuf> {
     let value = text.lines().find_map(|line| line.strip_prefix("identityagent "))?;
     let value = value.trim().trim_matches('"');

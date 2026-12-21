@@ -2,8 +2,7 @@ use super::{Line, Modifier, Resolved, SequenceBar, SequenceState, Span, Style, W
 use std::fmt::Write as FormatWrite;
 
 impl SequenceBar {
-    /// The agent card's sequence line: `◆ 4/8 implement` (a gate wait: ⏸, finished: ✓,
-    /// warnings: `!2`) and its style. None: 0 sequence.
+    /// The agent card's sequence line, as `◆ 4/8 implement`, and its style. None: 0 sequence.
     pub(crate) fn card_line(&self) -> Option<(String, Style)> {
         card_line_sequence_bar(self)
     }
@@ -12,8 +11,7 @@ impl SequenceBar {
         bar_line_sequence_bar(self, width)
     }
 }
-/// `· round 2/3` while the run is inside a loop that went round: the current step lies between
-/// a loop's target and the step (an if's else, a gate's loop) that sent it back.
+/// `· round 2/3` while the current step lies between a loop's target and the step that sent it back.
 fn loop_round(bar: &SequenceBar, run: &SequenceState) -> Option<String> {
     bar.nodes.iter().enumerate().find_map(|(at, node)| {
         let (target, max) = node
@@ -82,8 +80,7 @@ pub(super) fn push_wait_and_switches(
     (spans, style)
 }
 
-/// How much of the strip fits: every title, the current one's only, or `⏸ 4/9 title` (the card's,
-/// 0 head).
+/// How much of the strip fits: every title, the current one's only, or `⏸ 4/9 title`.
 #[derive(Clone, Copy, PartialEq)]
 enum Fit {
     Full,
@@ -135,8 +132,7 @@ fn strip(bar: &SequenceBar, run: &SequenceState, fit: Fit) -> Vec<Span<'static>>
     spans
 }
 
-/// Node I's mark in the strip: ✓ ran, – skipped or never ran (a later start, a jump), ● now
-/// (⏸ waits on the owner), ahead its kind's: ◆ an agent step, as in the builder.
+/// Node I's mark in the strip: ✓ ran, – skipped or never ran, ● now (⏸ waits on the owner), ahead its kind's.
 fn step_mark(run: &SequenceState, i: usize, node: &Resolved) -> &'static str {
     if i == run.node {
         return if run.wait.is_some() { "⏸" } else { "●" };
@@ -167,8 +163,7 @@ fn mark_style(run: &SequenceState, i: usize, node: &Resolved) -> Style {
     }
 }
 
-/// Node I's title; a guest step names who runs it (a guest not in the roster: 0, the owner's
-/// agent runs it and the warning says why).
+/// Node I's title; a guest step names who runs it, unless the guest is not in the roster: the owner's agent does.
 fn step_label(bar: &SequenceBar, i: usize) -> String {
     bar.nodes.get(i).map_or_default(|node| {
         if node.agent.is_empty() || bar.absent.contains(&node.agent) {

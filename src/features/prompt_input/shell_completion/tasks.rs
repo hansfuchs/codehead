@@ -2,8 +2,7 @@ use std::ops::ControlFlow;
 
 use super::{Path, Task};
 
-/// The tasks of the project around DIR: the nearest justfile, package.json and Makefile from
-/// DIR up to the repo top (else home, else the root).
+/// The tasks of the nearest justfile, package.json and Makefile from DIR up to the repo top (else home).
 pub(crate) fn tasks(dir: &Path) -> Vec<Task> {
     let home = crate::infra::config::home();
     let (mut just, mut pkg, mut make) = (None, None, None);
@@ -67,8 +66,7 @@ fn script_command(pm: &str, name: &String) -> String {
     }
 }
 
-/// The package manager of the package in DIR (its lockfile, up to the repo top): pnpm, yarn,
-/// bun, else npm.
+/// The package manager by the lockfile from DIR up to the repo top: pnpm, yarn, bun, else npm.
 pub(super) fn package_manager(dir: &Path) -> &'static str {
     for ancestor in dir.ancestors() {
         if let Some(pm) = lockfile_manager(ancestor) {
@@ -100,8 +98,7 @@ fn lockfile_manager(dir: &Path) -> Option<&'static str> {
     None
 }
 
-/// Recipes of a justfile: (name, doc: the comment line above it or `[doc("…")]`). Private ones
-/// (`_name`, `[private]`) left out.
+/// Recipes of a justfile as (name, doc), without the private ones (`_name`, `[private]`).
 pub(super) fn just_recipes(text: &str) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
     let (mut doc, mut private) = (String::new(), false);
@@ -191,8 +188,7 @@ pub(super) fn package_scripts(text: &str) -> Vec<(String, String)> {
         })
 }
 
-/// Targets of a Makefile: (name, doc: `## doc` after it, else the comment line above it).
-/// Special (`.PHONY`), pattern (`%.o`) and variable targets left out.
+/// Targets of a Makefile as (name, doc), without special (`.PHONY`), pattern (`%.o`) and variable ones.
 pub(super) fn make_targets(text: &str) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
     let mut doc = String::new();

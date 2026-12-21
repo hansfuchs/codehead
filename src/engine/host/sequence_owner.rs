@@ -1,5 +1,4 @@
-//! The owner's answers to a sequence (answer a wait, skip or jump a step) and an agent's proposal
-//! of another sequence.
+//! The owner's answers to a sequence (a wait, a skip, a jump) and an agent's proposal of another one.
 
 use super::sequence_actions::override_ship_gate;
 use super::sequences::{sequence_agent, sequence_ctx, sequence_enter, sequence_finished, sequence_save};
@@ -101,8 +100,7 @@ pub(super) fn command_sequence_answer(
     sequence_enter(&agent, None, Some(&text("note")), host)
 }
 
-/// The owner's message TEXT for AGENT. Its sequence waits for the owner: a line on top says the wait
-/// stays (a message is 0 approval: the agent must not go on to the next step).
+/// The line says the wait stays: a message is 0 approval, the agent must not go on to the next step.
 pub(super) fn with_wait_note(thread: &crate::engine::store::Thread, agent: &str, text: &str) -> String {
     let waits = thread
         .sequence_of(agent)

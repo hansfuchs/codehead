@@ -1,7 +1,4 @@
-//! The agent form's space rows: `space` (the space the agent works in, 1+ space) and
-//! `login` (the account of its harness in that space, 2+ there). The harness list has 0
-//! `@account` rows with spaces: the subscription follows the space. The profile sidebar's lines
-//! `runs on` (per space: yellow on 0 subscription) and `reaches`.
+//! The agent form's space rows (space, login): with spaces, the subscription follows the space the agent works in.
 
 use super::form_draw::choice_style;
 use super::{Agent, AgentForm, F_SPACE, F_SUBSCRIPTION, Line, Span, theme};
@@ -78,8 +75,7 @@ impl AgentForm {
         }
     }
 
-    /// The login row's chosen choice among `first of space` (0) and ACCOUNTS (1 on): the agent's
-    /// account, else `first of space`.
+    /// The login row's choice: 0 is `first of space`, ACCOUNTS from 1 on. The agent has none of them: 0.
     fn login_choice(&self, accounts: &[String]) -> usize {
         self.account()
             .and_then(|account| accounts.iter().position(|name| *name == account))
@@ -121,8 +117,7 @@ impl AgentForm {
         Line::from(spans)
     }
 
-    /// The subscription row: `first of space`, then the subscription keys of the harness in the
-    /// space as the settings table names them (`claude@work`), the agent's bold.
+    /// The subscription row: `first of space`, then the harness's subscription keys in the space, the agent's bold.
     pub(super) fn subscription_line(&self, on: bool) -> Line<'static> {
         let accounts = self.subscriptions();
         let chosen = self.login_choice(&accounts);
@@ -142,8 +137,7 @@ impl AgentForm {
     }
 }
 
-/// The profile's space lines of AGENT (0 spaces: none): its space, the login it runs on in each
-/// space it works in (yellow: 0 subscription of its harness there), the threads it reaches.
+/// The space lines of AGENT (0 spaces: none): where it works, its login per space (yellow: 0 there), its reach.
 pub(super) fn space_profile(spaces: &[Space], agent: &Agent) -> Vec<Line<'static>> {
     if spaces.is_empty() {
         return Vec::new();

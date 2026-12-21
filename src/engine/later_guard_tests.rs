@@ -24,8 +24,7 @@ fn a_new_or_changed_file_that_runs_later_is_named() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The sandbox's mount points in `.claude` (an empty file, an empty dir) come and go: 0 name. A
-/// removed file is named, the last one of the dir too.
+/// The sandbox's mount points in `.claude` come and go unnamed. A removed file is named, also the dir's last one.
 #[test]
 fn mount_points_of_a_sandbox_are_not_named() {
     let dir = std::env::temp_dir().join(format!("codehead-later-mounts-{}", std::process::id()));

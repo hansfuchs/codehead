@@ -233,8 +233,7 @@ fn a_click_on_a_panel_file_puts_the_cursor_on_its_head() {
     assert!(view.layout.rows[view.at].head && view.layout.rows[view.at].file == file);
 }
 
-/// `ctrl+.` on the panel: every ship step has its letter, shown right of its state; `p` `p` is
-/// the push (outward: a 2nd press), also on a file row (the file's stash: `z`).
+/// Every ship step has its letter in the `ctrl+.` menu; a push goes outward, so it needs a 2nd press.
 #[test]
 fn the_panel_menu_runs_the_push_on_p() {
     let mut view = test_view();
@@ -309,8 +308,7 @@ fn a_clicked_file_keeps_its_row_highlight_while_the_review_has_the_keys() {
     assert_ne!(below, theme::pal().surface2);
 }
 
-/// The wheel scrolls the list to its end and back, the cursor on its row all the way; a key
-/// brings the cursor row back into view.
+/// The wheel scrolls to the list's end and back, the cursor stays on its row; a key brings it into view.
 #[test]
 fn the_wheel_scrolls_the_panel_and_leaves_the_cursor_on_its_row() {
     let mut view = test_view();

@@ -51,8 +51,7 @@ fn a_move_is_refused_while_an_agent_is_mid_turn() {
     let _ = store::delete(&thread.id);
 }
 
-/// An idle thread: its sessions end (the next message resumes them in the new work dir), the
-/// record points at the pending worktree, the log says where it went.
+/// An idle thread: its sessions end, the record points at the pending worktree, the log says where it went.
 #[test]
 fn a_move_ends_the_idle_sessions_and_points_the_thread_at_the_new_repo() {
     let thread = store::Thread::new("t", "task", Path::new("/repos/a"), vec!["ada".into()]);

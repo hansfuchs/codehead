@@ -1,8 +1,4 @@
-//! What the threads' hosts tell this window (`engine::editor_link`) and what it does about it:
-//! asks the editor a file is open in, locks the file for the agent, opens it again in time, has
-//! the editor read what changed.
-//!
-//! Lock order: `SESSIONS`, then `LOCKS`. A job in an editor's queue takes `LOCKS` only.
+//! What this window does about news of the threads' hosts; lock order: `SESSIONS`, then `LOCKS`.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Sender, channel};
@@ -175,8 +171,7 @@ impl Session {
         &self.keyboard.root
     }
 
-    /// FILE for WHO, if the owner can spare it: asked and locked in 1 step of the editor's
-    /// queue, so 0 key of the owner comes in between.
+    /// Asks for FILE and locks it in 1 step of the editor's queue, so 0 key of the owner comes in between.
     fn claim(&self, who: Who, file: PathBuf) -> std::sync::mpsc::Receiver<Result<(), Why>> {
         let (answer, answered) = channel();
         let touched = self.touched;
@@ -236,8 +231,7 @@ impl Session {
         self.neovim().is_none() || !told.unsure && told.files == neovim_locks(self.root())
     }
 
-    /// The owner takes the file with the cursor back; BYTES are the key for it, the editor's if
-    /// 0 agent has the file. Helix: its guard does it.
+    /// The owner takes the file with the cursor back; BYTES are the key for it, the editor's if 0 agent has the file.
     pub(super) fn take_back(&self, bytes: Vec<u8>) {
         let keyboard = self.keyboard.clone();
         let told = self.told.clone();

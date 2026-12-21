@@ -24,9 +24,7 @@ pub(super) fn wake(id: &str) {
     }
 }
 
-/// Thread view.
-/// Esc esc: the retained start screen in HOME, without another process. Some(tab): the menu asked
-/// for that tab of the start screen.
+/// The thread view; esc esc opens the retained start screen in HOME. Some(tab): the menu asked for that tab of it.
 pub(super) fn open_view(
     session: &mut Session,
     id: &str,

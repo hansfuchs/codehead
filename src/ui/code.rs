@@ -278,15 +278,12 @@ const CACHE_CAP: usize = 256;
 /// The highlight cache: a use counter, per (text hash, language) its lines and last use.
 type Highlights = (u64, std::collections::HashMap<(u64, String), (Lines, u64)>);
 
-/// Each source line as colored characters, in 1 pass: the parser state goes through
-/// multiline strings and comments. Cached per (text, language): redraws and streamed
-/// continuations of other blocks cost 0 highlight.
+/// Each source line as colored characters. Cached per (text, language): a redraw costs 0 highlight.
 pub(crate) fn highlight(text: &str, language: &str) -> Lines {
     use std::hash::{Hash, Hasher};
     use std::sync::Mutex;
 
-    // each entry with its last use (a counter): a full cache drops its older half, never all
-    // (a code block typed in the prompt adds 1 entry per key)
+    // a full cache drops its least used half, never all: a code block typed in the prompt adds 1 entry per key
     static CACHE: OnceLock<Mutex<Highlights>> = OnceLock::new();
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
 

@@ -80,8 +80,7 @@ impl View {
         let tab = matches!(key.code, KeyCode::Tab | KeyCode::BackTab)
             && !key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
 
-        // tab on a dropdown (the IDE's repo picker, the commit picker, a PR's menu): it closes,
-        // the focus moves on
+        // tab on a dropdown closes it and the focus moves on
         if tab {
             self.ide.ide_pick = None;
             self.panes.changes.close_menus();

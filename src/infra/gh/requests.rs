@@ -13,9 +13,7 @@ pub(super) fn gh(args: &[&str], stdin: Option<&str>) -> Result<String, String> {
     in_dir(None, args, stdin)
 }
 
-/// `gh` ARGS in DIR (None: here), STDIN piped in: its stdout. Err: why it failed. 0 call in tests
-/// or the setup tutorial (its mock PR); 0 stalled GitHub holds a worker for good. 1 line in the
-/// gh log.
+/// Runs `gh` ARGS in DIR (None: here), STDIN piped in: its stdout. 0 call in tests or the setup tutorial.
 pub(crate) fn in_dir(dir: Option<&std::path::Path>, args: &[&str], stdin: Option<&str>) -> Result<String, String> {
     let started = std::time::Instant::now();
     let out = call(dir, args, stdin);
@@ -54,20 +52,17 @@ fn finished(
     crate::infra::process::run(command, stdin.map(str::as_bytes), GH_MAX).map_err(|error| format!("gh: {error}"))
 }
 
-/// QUERY with VARS: its `data`. The answer's quota is kept (`quota`), the call logged with its
-/// cost.
+/// QUERY with VARS: its `data`. Keeps the answer's quota (`quota`) and logs the call with its cost.
 pub(super) fn graphql(query: &str, vars: &[(&str, Value)]) -> Result<Value, String> {
     graphql_logged(query, vars, false)
 }
 
-/// `graphql`, but an answer with errors next to its data (1 alias of many failed: 0 access, 0
-/// such PR) keeps the data: the failed aliases are null.
+/// `graphql`, but an answer with errors next to its data keeps the data: the failed aliases are null.
 pub(super) fn graphql_partial(query: &str, vars: &[(&str, Value)]) -> Result<Value, String> {
     graphql_logged(query, vars, true)
 }
 
-/// 1 query for many reads (`graphql_partial`): row i's values as `$<prefix><i>` (PREFIXES[j]
-/// for ROWS[i][j]). A gateway error (`transient`): 1 more try.
+/// 1 query for many reads: `ROWS[i][j]` as `$<PREFIXES[j]><i>`. A gateway error (`transient`): 1 more try.
 pub(super) fn graphql_rows(query: &str, prefixes: &[&str], rows: Vec<Vec<Value>>) -> Result<Value, String> {
     let named: Vec<(String, Value)> = rows
         .into_iter()
@@ -159,8 +154,7 @@ pub(crate) fn fetch(pr: &PrRef) -> Result<Pr, String> {
     parse_detail(pr, &data).ok_or_else(|| format!("{}: 0 such pull request", pr.label()))
 }
 
-/// The PRs of each (REPO, BRANCH) as head, every state: 1 call for all (aliases `b<i>`). A head
-/// GitHub did not answer (0 such repo, 0 access): 0 PRs. Err: 0 answer.
+/// The PRs of each (REPO, BRANCH) as head, every state, in 1 call. 0 PRs: also a head with 0 access. Err: 0 answer.
 pub(crate) fn for_branches(heads: &[(String, String)]) -> Result<Vec<Vec<u64>>, String> {
     if heads.is_empty() {
         return Ok(Vec::new());

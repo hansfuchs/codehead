@@ -1,6 +1,4 @@
-//! The new task's files tab: its attachments (pasted images, long pastes, dropped files) with
-//! their previews, the files tab of a thread before the thread exists. enter: the path into the
-//! prompt; esc: back to the task.
+//! The new task's files tab: its attachments with previews, before the thread exists.
 
 use super::{App, Field, Frame, KeyCode, KeyEvent, MouseEvent, Position, Rect, Screen};
 use crate::features::files::{Act, View};
@@ -119,8 +117,7 @@ impl App {
         true
     }
 
-    /// A click outside the open files tab (the prompt, a sidebar, a tab): the files give the keys
-    /// back, the clicked element takes them. The files button: its own toggle.
+    /// A click outside the open files tab: the files give the keys back, the clicked element takes them.
     pub(super) fn compose_files_release(&mut self, at: Position) {
         let regions = &self.preview.regions;
         if !self.compose_files_open() || regions.attachments_area.contains(at) || regions.files_button.contains(at) {
@@ -136,8 +133,7 @@ impl App {
             return false;
         }
 
-        // the drafts row (its files button: back to the task) and the tabs row: their own clicks;
-        // a wide screen: the task left of the files pane, its own clicks too
+        // the drafts row, the tabs row and a wide screen's task left of the pane handle their own clicks
         let pane = self.preview.regions.attachments_area;
         if at.y < pane.y || at.x < pane.x {
             return false;
@@ -155,9 +151,7 @@ impl App {
         true
     }
 
-    /// The mouse over the wide screen's idle files pane: a click on a file previews it, the
-    /// wheel scrolls; the keys stay on the task. A click on the filter: the files take the keys
-    /// (typing). True: it took the event.
+    /// The mouse over a wide screen's idle files pane; only a click on the filter moves the keys. True: event taken.
     pub(super) fn compose_side_mouse(&mut self, event: MouseEvent, at: Position) -> bool {
         let pane = self.preview.regions.attachments_area;
         if self.compose.screen != Screen::Compose || self.compose.attachments.is_some() || !pane.contains(at) {

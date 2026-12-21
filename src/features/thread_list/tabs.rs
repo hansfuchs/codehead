@@ -17,8 +17,7 @@ impl ThreadList {
 
         format!("{} {count}", view.label())
     }
-    /// The repo tabs: the first repo (the thread in view's, else the start screen's), the other
-    /// repos (most threads first, then A→Z), outside of git repos (when a row is), all.
+    /// The repo tabs: the thread's (or start screen's) repo, the others (most threads first), outside of repos, all.
     pub(crate) fn repo_tabs(&self) -> Vec<RepoTab> {
         repo_tabs_thread_list(self)
     }

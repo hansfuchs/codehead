@@ -1,8 +1,7 @@
 use super::test_support::*;
 use super::*;
 
-/// `CODEHEAD_GH_LIVE=1 cargo test live_merge -- --ignored --nocapture`: a real PR drawn
-/// (`CODEHEAD_GH_PR=owner/repo#n`: that PR).
+/// Draws a real PR: `CODEHEAD_GH_LIVE=1 cargo test live_merge -- --ignored --nocapture` (`CODEHEAD_GH_PR`: which).
 #[test]
 #[ignore = "requires live GitHub pull request"]
 fn live_merge_draws_a_real_pr() {

@@ -1,5 +1,4 @@
-//! A diff's lines ready to draw: syntax colors, the sign column, the changed words on a tint.
-//! The changes view and the chat's open change runs draw with it.
+//! A diff's lines ready to draw, for the changes view and the chat's open change runs.
 
 use std::collections::HashMap;
 
@@ -65,9 +64,7 @@ pub(crate) fn tokens(chars: &[char]) -> Vec<std::ops::Range<usize>> {
     out
 }
 
-/// Changed chars of OLD and NEW (a removed line and the added line it pairs with): the tokens
-/// outside their longest common token run. 0 marks when the lines share under 1/3 of their
-/// tokens (a rewrite: the line tint says enough) or the lines are long.
+/// Changed chars of a removed line and its added pair. 0 marks under 1/3 shared tokens (a rewrite) or on long lines.
 pub(crate) fn word_marks(old: &[char], new: &[char]) -> (Vec<bool>, Vec<bool>) {
     let (old_tokens, new_tokens) = (tokens(old), tokens(new));
     let none = || (vec![false; old.len()], vec![false; new.len()]);
@@ -163,8 +160,7 @@ fn changed_chars(tokens: &[std::ops::Range<usize>], length: usize, kept: &[bool]
     marks
 }
 
-/// The lines of HUNK of FILE painted: syntax colors (old side / new side highlighted apart), the
-/// changed words of each removed line and the added line it pairs with.
+/// The lines of HUNK painted: old and new side highlighted apart, the changed words of paired lines marked.
 pub(crate) fn paint(file: &FileDiff, hunk: &Hunk) -> Vec<Painted> {
     let lang = lang_of(&file.path);
 

@@ -6,8 +6,7 @@ use std::path::{Path, PathBuf};
 use super::last_turn;
 use crate::engine::edits::{self, Steps};
 
-/// An agent's turn edits a file and adds 1: `> undo` puts both back (0 other file rewritten) and
-/// keeps the files before in a ref; the same turn is never undone twice.
+/// `> undo` keeps the files before it in a ref and never undoes the same turn twice.
 #[test]
 fn undo_puts_the_files_back_and_keeps_the_turn() {
     let id = format!("undo-{}", std::process::id());
@@ -130,8 +129,7 @@ fn undo_keeps_what_the_owner_saved_meanwhile() {
     );
 }
 
-/// The owner changed a line the agent wrote: that file stays as it is and is named, the others go
-/// back. A file the agent has no edit of stays too once the owner typed here.
+/// A file with an agent's line the owner changed stays and is named, the others go back.
 #[test]
 fn undo_names_the_files_it_leaves() {
     let (id, dir) = repo("left", &[("a.txt", LINES), ("b.txt", LINES), ("own.txt", LINES)]);
@@ -154,8 +152,7 @@ fn undo_names_the_files_it_leaves() {
     assert!(!dir.join("new.txt").exists());
 }
 
-/// 0 edit is known (a command wrote the file) and the owner did not type here: lines saved after
-/// the turn stay all the same.
+/// 0 edit is known (a command wrote the file), the owner did not type: lines saved after the turn stay all the same.
 #[test]
 fn undo_of_a_command_keeps_later_lines() {
     let (id, dir) = repo("command", &[("a.txt", LINES)]);
@@ -175,8 +172,7 @@ fn undo_of_a_command_keeps_later_lines() {
     );
 }
 
-/// A formatter ran over a file the agent edited: its lines are in 0 edit of the agent, so they stay
-/// and the answer says so.
+/// A formatter's lines are in 0 edit of the agent, so they stay and the answer says so.
 #[test]
 fn undo_names_the_file_a_command_changed_too() {
     let (id, dir) = repo("formatter", &[("a.txt", LINES), ("b.txt", LINES)]);

@@ -1,5 +1,4 @@
-//! The settings on the screen: the rail left, right of it a top line (the search, what changed)
-//! and the picked section.
+//! The settings on the screen: the rail left, right of it a top line and the picked section.
 
 use crate::ui::filter_row;
 use ratatui::Frame;
@@ -84,8 +83,7 @@ impl Settings {
         }
     }
 
-    /// The search box: its count, while closed the settings off their default and the file of the
-    /// open form.
+    /// The search box: its count; while closed, the settings off their default and the file of the open form.
     fn draw_top(&self, frame: &mut Frame, area: Rect) {
         let hint = format!("ctrl+f: search{}", self.missing());
         let query = self.search.as_ref().map(|search| search.query.as_str());
@@ -107,8 +105,7 @@ impl Settings {
         filter_row::draw_text(frame, area, query.unwrap_or_default(), &look);
     }
 
-    /// The right of the box's title in ROOM columns: the changed settings, the file. A long path:
-    /// the count alone.
+    /// The right of the box's title in ROOM columns: the changed settings, the file. A long path: the count alone.
     fn top_right(&self, room: usize) -> String {
         let Some(form) = self.open_form() else {
             return String::new();

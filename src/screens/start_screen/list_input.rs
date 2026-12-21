@@ -84,8 +84,7 @@ impl App {
         }
     }
 
-    /// Keys of the threads popup: the thread list's (cards, its tabs, its filter, its actions),
-    /// this screen's rows in the views worktrees / claude.
+    /// Keys of the threads popup: the thread list's, and this screen's rows in the views worktrees / claude.
     pub(super) fn threads_list_key(&mut self, key: KeyEvent) -> crate::features::thread_list::Out {
         use crate::features::thread_list::Focus;
         let rows = !self.thread_list.tlist.view.cards()
@@ -116,8 +115,7 @@ impl App {
         out
     }
 
-    /// Keys on the rows of the views worktrees / claude (↑ on the top row: the view tabs; ←→,
-    /// the filter: the thread list's).
+    /// Keys on the rows of the views worktrees / claude; the filter, ←→ and other keys are the thread list's.
     pub(super) fn rows_key(&mut self, key: KeyEvent) -> crate::features::thread_list::Out {
         use crate::features::thread_list::Out;
         let count = self.n_threads();

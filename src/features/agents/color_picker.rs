@@ -1,5 +1,4 @@
-//! Color picker of the agent form: every agent color as a swatch in 1 grid, the agent (avatar +
-//! name badge) live in the color under the cursor. ←→↑↓: pick · enter / click: take · esc: back.
+//! Color picker of the agent form: every agent color as a swatch, the agent live in the color under the cursor.
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};

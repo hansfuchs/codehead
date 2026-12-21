@@ -1,5 +1,4 @@
-/* ---------- the code tab's section (components/CodeTab.astro): 1 wide clip on a stage, its
- * chapters in a row below, in 1 frame ---------- */
+/* ---------- the code tab's section (components/CodeTab.astro): 1 wide clip, its chapters below ---------- */
 .code-tab {
   display: block;
 }

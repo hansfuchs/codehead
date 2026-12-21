@@ -1,7 +1,4 @@
-//! Thread cards: the thread header of the thread view and the thread lists.
-//! Sources: the thread records, the hosts (agents at work), the event logs (last agent event).
-//! Unread: an agent event newer than the last time codehead showed the thread (`seen.json` in
-//! `config::cache_dir`).
+//! Thread cards: the thread header of the thread view and the lists, from records, hosts and event logs.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -33,8 +30,7 @@ pub(crate) struct Card {
     pub worktree: bool,
     #[serde(flatten)]
     pub lineage: Lineage,
-    /// Processes its agents left running after they ended (a dev server, a watcher): archive
-    /// ends them. 0 while an agent runs (its own processes count there).
+    /// Processes its agents left running after they ended: archive ends them. 0 while an agent runs.
     #[serde(default)]
     pub leftover: usize,
     /// What its processes use (agents, dev servers): CPU, RAM, ports.
@@ -66,9 +62,7 @@ impl Card {
         self.state == "archived"
     }
 
-    /// 0 work left to land: the branch landed / abandoned, or 0 code and every agent done (a new
-    /// thread has 0 code too: not shipped; a step to review: not yet). Landed work stays shipped
-    /// with a step to review: 0 step waits on work that is in the base. The owner's mark wins.
+    /// 0 work left to land: the branch landed / abandoned, or 0 code and every agent done. The owner's mark wins.
     pub(crate) fn shipped(&self) -> bool {
         use crate::domain::landed::Land;
 
@@ -83,8 +77,7 @@ impl Card {
         }
     }
 
-    /// 0 code, agents not done, idle 3 days at NOW (unix ms): the owner decides. A marked thread:
-    /// the owner decided.
+    /// 0 code, agents not done, idle 3 days at NOW (unix ms), 0 owner mark: the owner decides.
     pub(crate) fn stale(&self, now: u64) -> bool {
         self.mark.is_none()
             && crate::domain::landed::stale(self.land.as_ref(), self.completion.done, self.activity, now)
@@ -117,8 +110,7 @@ fn seen_path() -> PathBuf {
     crate::infra::config::cache_dir().join("seen.json")
 }
 
-/// The marks of threads that are gone (deleted, a test's) out of SEEN: each card read parses the
-/// file. THREADS: the listed ones; a sub-thread (0 card) keeps its mark while its dir is there.
+/// Drops the marks of gone threads out of SEEN. A sub-thread (0 card) keeps its mark while its dir is there.
 fn prune_seen(seen: &mut HashMap<String, u64>, threads: &[crate::domain::threads::Thread]) -> bool {
     let listed: std::collections::HashSet<&str> = threads.iter().map(|thread| thread.id.as_str()).collect();
     let before = seen.len();
@@ -182,9 +174,7 @@ pub(crate) fn last_opened() -> Option<crate::engine::store::Thread> {
     newest_seen(read_seen())
 }
 
-/// The thread of SEEN's newest mark: 0 sub-thread, not archived, not deleted.
-/// shortcut: `load` also marks a thread never shown (its last item's time), so one that ran unopened
-/// after the owner's last view can win; its own last-opened file if that happens.
+/// shortcut: `load` also marks threads never shown, so 1 of them can win; store the last-opened one if it does.
 fn newest_seen(seen: HashMap<String, u64>) -> Option<crate::engine::store::Thread> {
     let mut marks: Vec<(String, u64)> = seen.into_iter().collect();
 
@@ -196,8 +186,7 @@ fn newest_seen(seen: HashMap<String, u64>) -> Option<crate::engine::store::Threa
         .find(|thread| thread.of.is_none() && thread.state != "archived" && thread.state != "deleted")
 }
 
-/// Thread ID has an unsent message: its prompt draft (`prompt.json`, written by the thread view
-/// after each key, gone once empty) has text, or a send the host has not taken yet.
+/// Thread ID has an unsent message: text in its prompt draft, or a send the host has not taken yet.
 pub(crate) fn has_draft(id: &str) -> bool {
     let Ok(raw) = std::fs::read_to_string(crate::engine::store::thread_dir(id).join("prompt.json")) else {
         return false;
@@ -212,8 +201,7 @@ pub(crate) fn has_draft(id: &str) -> bool {
     text || unsent
 }
 
-/// Time of the last agent event of thread ID (its text, error, question), unix ms. Reads
-/// only the tail of the log (64 KB), once per log content (`store::memo_of_log`).
+/// Time of the last agent event of thread ID, unix ms. Reads only the tail of the log (64 KB), once per content.
 pub(crate) fn last_item(id: &str) -> Option<u64> {
     static KNOWN: std::sync::LazyLock<crate::engine::store::FileMemo<Option<u64>>> =
         std::sync::LazyLock::new(Default::default);

@@ -43,8 +43,7 @@ enum StageChoice {
     Quit,
 }
 
-/// The screen: chrome + quests, then the stages (a thread's view, the new-thread form) in the
-/// frame. The exit code.
+/// The screen: chrome + quests, then the stages (a thread's view, the new-thread form). The exit code.
 pub(super) fn show(main: &str, seeded: &str, repo: &Path, spec: &Spec, root: &Path) -> i32 {
     let mut out = io::stdout();
     let mut tty = crate::ui::terminal::Tty { enhanced: false };
@@ -261,8 +260,7 @@ impl World {
     }
 }
 
-/// The sandbox with CREW as scripted agents, this process's env moved into it: the owner's
-/// threads, agents and settings stay untouched (the tutorial, the lab's screens).
+/// The sandbox with CREW as scripted agents, this process's env moved into it: the owner's data stays untouched.
 pub(crate) fn world(crew: &[Member]) -> Result<World, String> {
     // the owner's look before the env moves to the sandbox
     let look =
@@ -273,14 +271,12 @@ pub(crate) fn world(crew: &[Member]) -> Result<World, String> {
     let _ = std::fs::remove_dir_all(&root);
     let run = run_dir(std::process::id());
 
-    // `/tmp` is the agents' too: the root made new, owner only (a dir or link planted at the
-    // name: the tutorial stops), never a planted one followed into the owner's files
+    // `/tmp` is the agents' too: a dir or link planted at the name stops the tutorial, it is never followed
     new_private_dir(&root)
         .and_then(|()| std::fs::create_dir(root.join("home")))
         .map_err(|error| format!("{}: {error}", root.display()))?;
 
-    // 1 thread at this point: 0 other thread reads the env. HOME too: drafts, seen marks, paste
-    // dirs, snapshots (~/.cache/codehead/…) stay in the sandbox, 0 trace in the owner's lists
+    // 1 thread at this point: 0 other thread reads the env. HOME too: drafts, seen marks, snapshots stay in the sandbox
     unsafe {
         std::env::set_var("HOME", root.join("home"));
         std::env::set_var("CODEHEAD_DRAFTS", root.join("home/drafts"));

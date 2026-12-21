@@ -1,5 +1,4 @@
-//! The tab tree: 1 bar per level, the leaf is the page. Each node keeps its own pick, so a tab
-//! comes back as it was left.
+//! The tab tree: 1 bar per level, the leaf is the page; each node keeps its own pick.
 
 use std::collections::HashMap;
 
@@ -15,8 +14,7 @@ const fn leaf(name: &'static str) -> Node {
 /// The 2 renders of a family: solid (the lab renderer, solid2.rs), outline (GEO B).
 static RENDERS: [Node; 2] = [leaf("solid"), leaf("outline")];
 
-/// avatars: every avatar the app has (codehead's src/domain/avatar), 1 sub tab per category.
-/// experiments: everything else; new stuff goes there.
+/// avatars: every avatar the app has, 1 sub tab per category; experiments: everything else, new stuff too.
 pub static TREE: Node = Node {
     name: "",
     kids: &[

@@ -1,6 +1,4 @@
-//! The commits codehead made for a thread (a changes-view commit, a ship): their ids in
-//! `<thread dir>/commits.json`. A thread on main landed with 1 of them on HEAD, whatever its
-//! files (`landed_main`). A commit in a terminal or by an agent: 0 record, its files decide.
+//! The commits codehead made for a thread: a thread on main landed with 1 of them on HEAD, whatever its files.
 
 use std::path::Path;
 
@@ -16,8 +14,7 @@ pub(super) fn own_commits(threads: &Path, id: &str) -> Vec<String> {
     crate::engine::read_record(&path(threads, id))
 }
 
-/// Codehead committed for thread ID in DIR just now: HEAD's id goes in the thread's record, the
-/// thread's state is read again.
+/// Codehead committed for thread ID in DIR just now: HEAD's id goes in its record, its state is read again.
 pub(crate) fn own_commit(id: &str, dir: &Path) {
     let Some(oid) = crate::infra::git::line(dir, &["rev-parse", "HEAD"]) else {
         return;

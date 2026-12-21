@@ -7,8 +7,7 @@ pub(super) fn window_of(model: &str) -> u64 {
     if model.contains("[1m]") { 1_000_000 } else { 200_000 }
 }
 
-/// Per agent of thread ID, from its turn ends; live agents from its host, their running
-/// turns' tokens so far (the $ of a running turn: at the agent's last $ per token).
+/// Per agent of thread ID, from its turn ends and live host; a running turn's $ is at the agent's last $ per token.
 pub(crate) fn uses(id: &str) -> Vec<AgentUse> {
     let state = if crate::engine::client::alive(id) {
         crate::engine::client::state_full(id)
@@ -89,8 +88,7 @@ fn account_event(
     }
 }
 
-/// Running turn USAGE of AGENT at NOW: its tokens, $ (at the last $ per token), ctx (of WINDOW
-/// tokens, when the thread has no window of the agent yet).
+/// Adds AGENT's running turn USAGE; WINDOW counts when the thread has no window of the agent yet.
 pub(super) fn add_running(agent: &mut AgentUse, usage: &crate::engine::harness::TurnUse, window: u64, now: u64) {
     agent.input += usage.input;
     agent.output += usage.output;
@@ -116,8 +114,7 @@ pub(super) struct PastTurn {
     pub window: u64,
 }
 
-/// AGENT's last turn with a $ and its last with a window, in other threads than SKIP (newest
-/// threads first). Kept per process (a miss: read again after 60 s).
+/// AGENT's last turn with a $ and its last with a window, in other threads than SKIP; a miss is kept 60 s.
 pub(super) fn past_turn(agent: &str, skip: &str) -> PastTurn {
     use std::sync::{Mutex, OnceLock};
     static SEEN: OnceLock<Mutex<HashMap<String, (PastTurn, Instant)>>> = OnceLock::new();

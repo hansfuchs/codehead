@@ -4,8 +4,7 @@ use crate::domain::landed::Land;
 use crate::infra::fixture::sh;
 use ratatui::backend::TestBackend;
 
-/// Repo `platform`: its main checkout, 3 task branches (dirty, unpushed, landed); repo
-/// `bonfire`: its main checkout. `feat-a` picked.
+/// Repo `platform`: main + 3 task branches (dirty, unpushed, landed), `feat-a` picked; repo `bonfire`: main only.
 fn platform_and_bonfire() -> CheckoutState {
     let mut state = CheckoutState::new();
     let checkouts = [
@@ -27,8 +26,7 @@ fn platform_and_bonfire() -> CheckoutState {
     state
 }
 
-/// The repo tabs count a repo's branches with work left; the branch tabs show them with their
-/// dirty files; a repo with 0 work left shows its 1st checkout.
+/// The repo tabs count a repo's branches with work left; a repo with 0 work left shows its 1st checkout.
 #[test]
 fn the_tabs_count_branches_with_work_left_and_their_dirty_files() {
     let mut state = platform_and_bonfire();
@@ -113,9 +111,7 @@ fn press(view: &mut View, code: KeyCode) {
     view.key(KeyEvent::new(code, KeyModifiers::NONE));
 }
 
-/// 1 repo, 3 branches: 1 repo tab (`alpha 3`), the branch tabs under it; ↑ from the diff: the
-/// branch tabs, ←→ a branch, ↑ the repo tabs, ↓ the branch tabs, ↓ the changes; a click on a
-/// branch tab picks it.
+/// 1 repo, 3 branches: the keys walk repo tab, branch tabs and changes; a click on a branch tab picks it.
 #[test]
 fn the_branch_tabs_pick_a_checkout_of_the_repo() {
     let _g = crate::engine::ENV_LOCK
@@ -171,8 +167,7 @@ fn the_branch_tabs_pick_a_checkout_of_the_repo() {
     let _ = std::fs::remove_dir_all(root);
 }
 
-/// 1 repo, 1 branch: the branch row shows the branch, so the owner sees which one the
-/// changes view reads; ↑ from the diff: the repo tabs (0 branch to pick).
+/// 1 repo, 1 branch: the branch row still shows it, so the owner sees which one the changes view reads.
 #[test]
 fn one_branch_shows_its_branch_row() {
     let _g = crate::engine::ENV_LOCK

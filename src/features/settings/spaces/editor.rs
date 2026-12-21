@@ -1,5 +1,4 @@
-//! The rows of a space, on its page and in the new space form: 1 stop per value, 1 per item of a
-//! list. The page writes each change; the form holds them until save.
+//! The rows of a space: 1 stop per value or list item; the page writes each change, the form waits for save.
 
 use ratatui::layout::Rect;
 

@@ -1,8 +1,7 @@
 use super::{Focus, MouseButton, MouseEvent, MouseEventKind, Pick, Position, Tab, TextArea};
 
 impl Pick {
-    /// Click on a row: its text in place of `#query`. Hover: the row's text in the box. Wheel:
-    /// the cursor. true: used.
+    /// Click on a row: its text in place of `#query`. Hover: the row's text in the box. True: used.
     pub(crate) fn mouse(&mut self, event: MouseEvent, input: &mut TextArea) -> bool {
         pick_click(self, event, input)
     }

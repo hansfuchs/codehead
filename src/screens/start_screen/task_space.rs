@@ -1,6 +1,4 @@
-//! The space of the new thread: the repo's (its folder or its origin owner), else the owner's
-//! pick on the row `space` (only for a repo in 0 space while spaces exist). The pick takes the
-//! repo into the space at the start; `+ new space` opens the new space form with its folder.
+//! The space of the new thread: the repo's, else the owner's pick, which takes the repo into that space at the start.
 
 use std::path::{Path, PathBuf};
 
@@ -168,8 +166,7 @@ impl App {
         self.task_space.adopt(&repo)
     }
 
-    /// ←→ pick a space, space picks the space under the cursor, enter picks it and goes on;
-    /// enter or space on `+ new space` opens its form.
+    /// Keys of the space row: ←→ or space pick, enter picks and goes on; on `+ new space` it opens the form.
     pub(super) fn space_row_key(&mut self, key: KeyEvent) {
         let last = self.task_space.spaces.len();
 
@@ -239,8 +236,7 @@ impl App {
         true
     }
 
-    /// The repo row's end: `work`, `0 space` (yellow) while
-    /// spaces exist.
+    /// The repo row's end: the space's name, or `0 space` (yellow) while spaces exist.
     pub(super) fn space_chip(&self) -> Vec<Span<'static>> {
         let space = &self.task_space;
         if space.spaces.is_empty() || self.cfg.repo.is_none() {
@@ -308,8 +304,7 @@ impl App {
         (space.picked.is_some() && space.suggested() == space.picked).then_some(owner.as_str())
     }
 
-    /// Under the row in WIDTH columns, from column INDENT on: what the pick does with the repo
-    /// (named as on the repo row), then who suggested it; `…` at the cut.
+    /// Under the row, WIDTH columns from INDENT on: what the pick does with the repo, then who suggested it.
     fn space_note(&self, width: usize, indent: usize) -> String {
         let space = &self.task_space;
         let folder = self.repository.repo.as_ref().map_or("", |repo| repo.name.as_str());

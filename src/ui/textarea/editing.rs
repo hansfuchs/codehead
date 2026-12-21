@@ -61,8 +61,7 @@ impl TextArea {
         ));
     }
 
-    /// Delete from the cursor to the start (END: the end) of its visual row. A selection: the selection.
-    /// At the row's edge already: 1 char (joins the lines, like ⌘⌫ in macOS text fields).
+    /// Delete to the start (END: the end) of the visual row, or the selection. At the row's edge: 1 char (joins lines).
     pub(super) fn kill_to_edge(&mut self, end: bool) {
         kill_row_edge(self, end);
     }
@@ -84,8 +83,7 @@ impl TextArea {
         delete_after(self, word);
     }
 
-    /// Enter: a new line. In a Markdown list item: the next item at the same layer (same indent,
-    /// same marker; numbers count up). An empty item: 1 layer out (the 1st layer: the marker goes).
+    /// Enter: a new line, in a Markdown list the next item (numbers count up). An empty item: 1 layer out.
     pub(crate) fn newline(&mut self) {
         if self.single {
             return;
@@ -109,9 +107,7 @@ impl TextArea {
         self.want_x = None;
     }
 
-    /// Space on a Markdown list item, cursor right after its marker (empty item or text after the
-    /// cursor): 1 layer in (2 spaces of indent), the counterpart of backspace. false: not such an
-    /// item, the space goes in as text.
+    /// Space right after a list item's marker: 1 layer in. False: not such an item, the space goes in as text.
     pub(super) fn indent_item(&mut self) -> bool {
         if self.single || self.range().is_some() {
             return false;
@@ -134,8 +130,7 @@ impl TextArea {
         true
     }
 
-    /// List item of the cursor row (INDENT, marker width W): 2 spaces of indent go, at indent 0
-    /// (an empty item only) the marker goes.
+    /// List item of the cursor row (marker width WIDTH): 2 spaces of INDENT go, at 0 the marker (an empty item only).
     pub(super) fn outdent(&mut self, indent: usize, width: usize) {
         // a click leaves anchor = cursor (0 selection): past the new line end after the drain
         self.anchor = None;
@@ -152,9 +147,7 @@ impl TextArea {
         }
     }
 
-    /// macOS (text substitution "add period with double-space") turns a 2nd space into `.` + space,
-    /// some terminals as ⌫ `.` space, some with the 2nd space itself before or after it. All arrive
-    /// as 1 burst: undo the period, keep the 2 spaces the person typed.
+    /// macOS turns a double space into `.` + space, as 1 burst of keys: undo the period, keep the 2 typed spaces.
     pub(super) fn undo_auto_period(&mut self, now: Instant) {
         let recent = &self.recent;
         let count = recent.len();
@@ -225,8 +218,7 @@ fn kill_row_edge(input: &mut TextArea, end: bool) {
 }
 
 fn delete_before(input: &mut TextArea, word: bool) {
-    // Markdown list item, cursor right after its marker: 1 layer out (with text after the
-    // cursor too); at indent 0 only an empty item (its marker goes), else 1 char as usual
+    // right after a list marker: 1 layer out; at indent 0 only an empty item loses its marker, else 1 char as usual
     if input.range().is_none()
         && !input.single
         && let Some((indent, width, _)) = list_item(&input.lines[input.cur.row])

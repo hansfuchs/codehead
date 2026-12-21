@@ -55,8 +55,7 @@ impl Panel {
         self.step(true)
     }
 
-    /// The row under the cursor one level on (FORWARD) or back: the template, or the path's
-    /// own rule (a level equal to the default drops the rule).
+    /// The cursor row 1 level on (FORWARD) or back. A path's level equal to the default drops its rule.
     fn step(&mut self, forward: bool) -> Pick {
         if self.cursor == 0 {
             let next = next_template(self.template(), forward);
@@ -82,8 +81,7 @@ impl Panel {
         Pick::Stay
     }
 
-    /// The thread's own access as its repo's default: the repo's threads start with it (this
-    /// one too: its own access is empty after).
+    /// The thread's own access becomes its repo's default: this thread's own access is empty after.
     fn save_repo_default(&mut self) -> Pick {
         let Some(repo) = self.repo.clone() else {
             self.error = Some("0 repo: 0 repo default".into());

@@ -62,8 +62,7 @@ pub(super) fn test_host(id: String, harness_tx: Sender<(String, Out)>) -> Host {
     }
 }
 
-/// An agent's "done" while its checks are stale or red: logged and answered as not verified;
-/// "working": as it is.
+/// An agent's "done" while its checks are stale or red is logged and answered as not verified.
 #[test]
 fn done_with_stale_checks_is_marked_not_verified() {
     let thread = store::Thread::new("t", "task", Path::new("/tmp"), vec!["ada".into()]);

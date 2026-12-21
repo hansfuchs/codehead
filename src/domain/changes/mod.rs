@@ -143,8 +143,7 @@ pub(crate) enum Op {
     UnstageFiles(Vec<String>),
     /// Stage the picked lines of each file (a part of its change).
     StageLines(Vec<(String, patch::Pick)>),
-    /// Take the picked lines of each file out of the worktree into the stash of thread
-    /// THREAD: (path, lines label, pick); the diff against REV.
+    /// Take the picked lines of each file out of the worktree into the stash of THREAD: (path, lines label, pick).
     Stash {
         thread: String,
         rev: String,
@@ -163,8 +162,7 @@ pub(crate) enum Op {
 /// The toast of a push step while a push of the thread runs.
 pub(crate) const PUSH_RUNS: &str = "a push runs in this thread: wait for it to end";
 
-/// A review comment on LINE (new side) of PATH (LINES: the selected lines it is on), for the
-/// batch to an agent.
+/// A review comment on LINE (new side) of PATH, for the batch to an agent. LINES: the selected lines it is on.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Comment {
     pub path: String,

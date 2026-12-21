@@ -31,8 +31,7 @@ fn rules_go_parents_first_so_a_child_rule_wins() {
     );
 }
 
-/// The dirs between a write path and a read-only file in it get a bind of their own: a mount
-/// point, which `mv` cannot move (else a renamed parent takes the read-only file away).
+/// Dirs between a write path and a read-only file in it are mount points: a `mv` of one would take the file away.
 #[test]
 fn the_dirs_above_a_read_only_file_are_pinned() {
     let root = temp("pinned");
@@ -98,8 +97,7 @@ fn bwrap_with_a_proxy_socket_has_0_network() {
     assert!(args.iter().any(|arg| arg == "--unshare-net"));
 }
 
-/// Seatbelt: the own worktree inside the hidden worktrees dir. A stat of the dirs between
-/// passes (git resolves the worktree's real path), their contents stay hidden.
+/// Seatbelt: a stat of the dirs above the own worktree passes (git needs it), their contents stay hidden.
 #[test]
 fn seatbelt_lets_git_stat_the_way_to_a_worktree_in_a_hidden_dir() {
     let root = temp("seatbelt-passage");
@@ -123,8 +121,7 @@ fn seatbelt_lets_git_stat_the_way_to_a_worktree_in_a_hidden_dir() {
     assert!(!profile.contains(&stat(&root)), "{profile}");
 }
 
-/// Seatbelt: a dir between a write path and a protected file in it stays put. `mv` of the dir
-/// would take the file along to a writable name (bwrap: a mount point, rename(2) refuses).
+/// Seatbelt: a dir between a write path and a protected file stays put, a `mv` would make the file writable.
 #[test]
 fn seatbelt_pins_the_dirs_between_a_write_path_and_a_protected_file() {
     let root = temp("seatbelt-pin");
@@ -230,8 +227,7 @@ fn the_badge_warns_unless_sandboxed() {
     assert_eq!(Status::Missing("bwrap not installed".into()).badge(), "⚠ unsandboxed");
 }
 
-/// A read path inside a hidden one: readable again, never writable (Seatbelt: the last match
-/// wins, so it comes after the hide; bwrap: a read-only bind over the tmpfs).
+/// A read path inside a hidden one: readable again, never writable.
 #[test]
 fn a_read_path_inside_a_hidden_one_reads_but_never_writes() {
     let root = temp("read");
@@ -267,8 +263,7 @@ fn a_read_path_inside_a_hidden_one_reads_but_never_writes() {
     assert!(tmpfs.is_some() && bind.is_some() && tmpfs < bind, "{args:?}");
 }
 
-/// Seatbelt: 0 Apple Event and 0 Launch Services open (both run programs outside); strict
-/// network reaches the proxy's port only.
+/// Seatbelt: 0 Apple Event, 0 Launch Services open (both run programs outside); strict network: the proxy's port only.
 #[test]
 fn seatbelt_blocks_other_apps_and_other_localhost_ports() {
     let policy = Policy {
@@ -339,8 +334,7 @@ fn a_tools_proxy_gets_its_own_bridge_port() {
     assert_eq!(tools_port(&Policy { tools: None, ..policy }), Some(BRIDGE_PORT));
 }
 
-/// The sandbox's git config comes after the ones codehead's env has: index FIRST on, the count
-/// covers both.
+/// The sandbox's git config comes after the one of codehead's env: index FIRST on, the count covers both.
 #[test]
 fn git_config_pairs_follow_the_existing_ones() {
     let pairs = vec![("core.hooksPath".to_string(), "/hooks".to_string())];
@@ -358,8 +352,7 @@ fn git_config_pairs_follow_the_existing_ones() {
     assert_eq!(git_config_env(&[], 0), []);
 }
 
-/// Seatbelt: the setuid `/bin/ps` by its path (a test's `spawnSync`) starts outside the
-/// sandbox; 0 other program does.
+/// Seatbelt: the setuid `/bin/ps` by its path starts outside the sandbox; 0 other program does.
 #[test]
 fn seatbelt_starts_setuid_tools_outside_the_sandbox() {
     let profile = seatbelt::profile(&Policy::default());

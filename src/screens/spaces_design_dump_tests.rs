@@ -1,6 +1,4 @@
-//! The screens of spaces drawn at 100x30 for a design review: the rows, then the cells of the
-//! rows with a pill or a state, with their colors. 0 assert: run them by hand,
-//! `cargo test --bin codehead dump_ -- --ignored --nocapture --test-threads=1`.
+//! Draws the screens of spaces for a design review: 0 assert, run by hand with `dump_ -- --ignored --nocapture`.
 
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -28,8 +26,7 @@ const STATES: [&str; 12] = [
     "other spaces",
 ];
 
-/// BUFFER under its head NAME: the rows, then `colors:` with the styled cells of each row
-/// that holds a pill or a state.
+/// BUFFER under its head NAME: the rows, then the styled cells of each row that holds a pill or a state.
 fn print(name: &str, buffer: &Buffer) {
     println!("== {name} ==");
 
@@ -62,8 +59,7 @@ fn print(name: &str, buffer: &Buffer) {
     println!();
 }
 
-/// The cell at COLUMN of row Y sits on a pill: a short run of a background of its own, off the
-/// screen's edges (a pane's background or a rail runs from an edge or long).
+/// The cell sits on a pill: a short run of its own background, off the edges (a pane's or rail's is long or at one).
 fn is_pill(buffer: &Buffer, column: u16, y: u16) -> bool {
     let inside = buffer[(column, y)].bg;
     let same = |x: u16| buffer[(x, y)].bg == inside;

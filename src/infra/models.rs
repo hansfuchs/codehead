@@ -1,15 +1,4 @@
-//! Model lists of the harnesses, for the model dropdown of the agent form.
-//! - Claude Code: the `models` setting where set; else a probe of its ACP adapter
-//!   (`claude-agent-acp`) where installed; else the aliases with their exact ids, then the ids.
-//! - Codex: `~/.codex/models_cache.json`, else a codex account's (the codex CLI's server list: models
-//!   of the picker, by priority). The CLI refreshes it; codehead runs the same CLI (`codex app-server`).
-//! - `OpenCode`: the models of the OpenAI-compatible endpoints that answer (`engine::endpoints`),
-//!   then `opencode models`, else an ACP probe.
-//! - Other ACP harnesses: a probe: the ACP command, `initialize`, `session/new` in a temp dir,
-//!   the models of the session (config option `model`, else `models.availableModels`), kill.
-//!
-//! Probes run in a background thread (app.rs) and land in `<data dir>/models.json` with their
-//! time: older than [`MAX_AGE`] → read again.
+//! Model lists of the harnesses for the agent form, probed in a background thread and kept for [`MAX_AGE`].
 
 use crate::infra::process::Detached;
 use std::collections::HashMap;
@@ -146,8 +135,7 @@ pub(crate) fn read(harness: &str) -> Result<Vec<Model>, String> {
     }
 }
 
-/// Codex's models: the list in its own home, else in a codex account's (`engine::accounts`): an
-/// owner on accounts only has 0 list in `~/.codex`.
+/// Codex's models: its own home's list, else a codex account's (an owner on accounts only has 0 in `~/.codex`).
 fn codex_models() -> Result<Vec<Model>, String> {
     let accounts = crate::engine::accounts::names("codex");
     let homes = std::iter::once(crate::infra::config::home().join(".codex"))
@@ -163,8 +151,7 @@ fn codex_models() -> Result<Vec<Model>, String> {
     Err("0 models in ~/.codex/models_cache.json: run `codex` once".into())
 }
 
-/// OWN (`OpenCode`'s models) and the models of every endpoint that answers
-/// (`engine::endpoints`): `<endpoint>/<model>`, which codehead gives `OpenCode` as a provider.
+/// OWN and the models of every endpoint that answers, as `<endpoint>/<model>`: a provider codehead gives `OpenCode`.
 fn with_endpoints(own: Result<Vec<Model>, String>) -> Result<Vec<Model>, String> {
     let served: Vec<Model> = crate::engine::endpoints::all()
         .iter()
@@ -197,8 +184,7 @@ pub(crate) fn claude_probes() -> bool {
     crate::infra::config::models_override().is_none() && CLAUDE_ACP.iter().any(|bin| crate::infra::paths::on_path(bin))
 }
 
-/// Claude Code's models: the `models` setting, else its ACP adapter's session models, else the
-/// aliases.
+/// Claude Code's models: the `models` setting, else its ACP adapter's session models, else the aliases.
 fn claude_models() -> Vec<Model> {
     if let Some(set) = crate::infra::config::models_override() {
         return claude(&set);
@@ -260,8 +246,7 @@ pub(crate) fn lines(text: &str) -> Vec<Model> {
         .collect()
 }
 
-/// The models of a `session/new` result R: config option `model` (`options[]`: value + name,
-/// grouped or flat), else the older `models.availableModels[]` (modelId + name).
+/// The models of a `session/new` result: config option `model` (grouped or flat), else `models.availableModels[]`.
 pub(crate) fn session_models(result: &Value) -> Vec<Model> {
     let opt = result["configOptions"].as_array().and_then(|options| {
         options
@@ -319,9 +304,7 @@ pub(crate) fn spawn(
     Ok((child, rx))
 }
 
-/// COMMAND as a probe of a harness CLI: in a new dir of its own (`paths::Scratch`, never the
-/// shared temp dir or a checkout: an agent writes there, a harness loads the project config of
-/// its cwd), 0 project config. The dir lives as long as the guard returned.
+/// Runs a probe in a new dir of its own: a harness loads its cwd's config, and agents write the shared temp dir.
 pub(crate) fn isolate(command: &mut Command) -> Result<crate::infra::paths::Scratch, String> {
     let dir = crate::infra::paths::Scratch::new("probe").map_err(|error| error.to_string())?;
 

@@ -26,8 +26,7 @@ impl Tty {
             EnableFocusChange
         )?;
 
-        // always on, also when the support query got 0 answer in time: without it shift+enter
-        // comes as `ESC[27;2;13~`, which crossterm drops. Terminals without it ignore the request.
+        // always on, even with 0 answer to the support query: else crossterm drops shift+enter (`ESC[27;2;13~`)
         execute!(
             out,
             PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES)

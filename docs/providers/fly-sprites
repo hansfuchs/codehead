@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# codehead provider: Fly Sprites (https://sprites.dev). Untested: check `sprite --help` first.
-# A sprite sleeps when idle and keeps its disk: pause is a no-op, snapshot a checkpoint.
-# SSH: sshd in the sprite, the `sprite proxy` command as ProxyCommand.
+# codehead provider: Fly Sprites (https://sprites.dev). Untested. A sprite sleeps when idle: pause is a no-op.
 set -euo pipefail
 
 name="codehead-${THREAD_ID}"

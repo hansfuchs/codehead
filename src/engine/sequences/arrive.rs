@@ -1,5 +1,4 @@
-//! What a step does as it starts, for the kinds that are not an agent's: an if step decides at
-//! once, a gate step waits on the owner, a check step runs. And the verdicts if steps read.
+//! What a step that is not an agent's does as it starts (if, gate, check), and the verdicts if steps read.
 
 use std::fmt::Write as _;
 
@@ -43,8 +42,7 @@ pub(crate) enum Arrive {
 const IF_CHAIN: usize = 64;
 
 impl SequenceState {
-    /// The current step starts: past the budget it waits on the owner, unsent; if steps decide (a
-    /// log line each in LOG), a gate step waits.
+    /// The current step starts: past the budget it waits on the owner, unsent. If steps decide, a log line each in LOG.
     pub(crate) fn arrive(&mut self, nodes: &[Resolved], now: u64, log: &mut Vec<String>) -> Arrive {
         if self.over_budget(nodes, now) {
             return Arrive::Wait(Wait::Budget);
@@ -63,8 +61,7 @@ impl SequenceState {
         self.settle(nodes, now)
     }
 
-    /// Every way into a step (the next, a loop's round, an if's else, a jump) arrives here: past
-    /// the budget, the step waits on the owner's call.
+    /// Every way into a step arrives here: past the budget, the step waits on the owner's call.
     fn over_budget(&mut self, nodes: &[Resolved], now: u64) -> bool {
         let used = self.used_ms(now);
         if self.wait.is_some() || self.finished || self.budget_ms == 0 || used < self.budget_ms {
@@ -99,8 +96,7 @@ impl SequenceState {
         true
     }
 
-    /// A gate whose `skip_when` facts all hold passes without the owner (a skipped step: 0 fact).
-    /// Returns whether it passed.
+    /// A gate whose `skip_when` facts all hold passes without the owner. Returns whether it passed.
     fn skip_gate(&mut self, nodes: &[Resolved], now: u64, log: &mut Vec<String>) -> bool {
         let Some(node) = nodes.get(self.node).filter(|node| node.kind == Kind::Gate) else {
             return false;
@@ -144,9 +140,7 @@ impl SequenceState {
         }
     }
 
-    /// The current step's verdict: FAIL with its blocking FINDINGS (each at a `file:line`). A fail
-    /// with 0 of them is a pass. A fail whose blocking findings did not go down stalls the loop.
-    /// Returns the fact.
+    /// Returns the fact: a fail with 0 blocking FINDINGS is a pass. Findings that did not go down stall the loop.
     pub(crate) fn record_verdict(&mut self, nodes: &[Resolved], fail: bool, findings: Vec<Finding>) -> &'static str {
         let id = nodes.get(self.node).map_or_default(|node| node.id.clone());
         let blocking = findings.len() as u32;
@@ -172,8 +166,7 @@ impl SequenceState {
         "fail"
     }
 
-    /// A check step's agent: the nearest step above of the sequence's own agent, which fixes (a
-    /// verdict step only judges, a guest only helps; 0: 0 check step, or 0 such step above).
+    /// A check step's agent: the nearest step above of the sequence's own agent, which fixes. None: 0 such step.
     pub(super) fn agent_above(&self, nodes: &[Resolved]) -> Option<usize> {
         if nodes.get(self.node).is_none_or(|node| node.kind != Kind::Check) {
             return None;
@@ -182,8 +175,7 @@ impl SequenceState {
         super::kinds::worker_above(nodes, self.node)
     }
 
-    /// The owner's call at an if step: `again` (1 more else round) or `next` (the yes step, an
-    /// override).
+    /// The owner's call at an if step: `again` (1 more else round) or `next` (the yes step, an override).
     pub(super) fn answer_call(
         &mut self,
         nodes: &[Resolved],
@@ -214,8 +206,7 @@ impl SequenceState {
         }
     }
 
-    /// The owner's answer at an action that could not go out: `again` / `open` (the host logs the
-    /// override first) checks it again, `next` skips it.
+    /// The owner's answer at an action that could not go out: `again` / `open` checks it again, `next` skips it.
     pub(super) fn answer_action(&mut self, nodes: &[Resolved], choice: &str, now: u64) -> Result<Moved, String> {
         match choice {
             "again" | "open" => {
@@ -228,8 +219,7 @@ impl SequenceState {
         }
     }
 
-    /// The owner's answer past the budget: `next` sends the waiting step (no limit from now on),
-    /// `stop` ends the sequence, logged as stopped.
+    /// The owner's answer past the budget: `next` sends the waiting step (no limit from now on), `stop` ends all.
     pub(super) fn answer_budget(&mut self, nodes: &[Resolved], choice: &str, now: u64) -> Result<Moved, String> {
         self.wait = None;
         self.why = None;
@@ -252,8 +242,7 @@ impl SequenceState {
     }
 }
 
-/// If step NODE decides: every fact holds (a step the owner skipped counts) → yes; else → the
-/// else step, until its max or a stalled round: then the owner's call, with the why.
+/// If step NODE decides: every fact holds → yes, else → the else step, until its max or a stalled round: the owner.
 fn decide(nodes: &[Resolved], node: &Resolved, now: u64, log: &mut Vec<String>, state: &mut SequenceState) {
     let branch = node.branch.clone().unwrap_or_default();
     let fact = |j: &usize| state.facts.get(&nodes[*j].id).map(String::as_str);
@@ -335,8 +324,7 @@ fn fact_now(id: &str, state: &SequenceState) -> String {
     }
 }
 
-/// The message of a step an if sent back, in place of its text: the round, the facts, the
-/// blocking findings to fix (0: the step was not sent back).
+/// The message of a step an if sent back: the round, the facts, the findings to fix. None: it was not sent back.
 pub(crate) fn round_message(title: &str, nodes: &[Resolved], state: &SequenceState) -> Option<String> {
     let at = state.retry.as_deref()?;
     let decider = nodes.iter().find(|node| node.id == at)?;

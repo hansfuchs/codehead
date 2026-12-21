@@ -63,9 +63,7 @@ pub(super) fn draw_inline_input(merge: &mut Merge, frame: &mut Frame<'_>, focuse
     merge.draw_menu(frame, focused);
 }
 
-/// The scroll that keeps the focused stop in view: all its rows (a comment's panel, the
-/// description, an open editor); taller than the view: from its 1st row. RIGHT: ROWS are the
-/// right pane's, with its own scroll.
+/// The scroll that keeps the focused stop in view; one taller than the view shows from its 1st row.
 pub(super) fn scroll_overview(
     merge: &mut Merge,
     focus: Option<Stop>,

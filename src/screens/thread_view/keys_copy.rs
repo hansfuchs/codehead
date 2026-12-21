@@ -11,8 +11,7 @@ impl View {
                 self.selection.sel = None;
                 return Some(false);
             }
-            // ctrl+c: the prompt's selection → copy; else quit on a 2nd ctrl+c within 1 s. The
-            // prompt's text stays: a copy key never clears what was typed
+            // copies the prompt's selection, else a 2nd ctrl+c within 1 s quits; a copy key never clears the text
             KeyCode::Char('c') if ctrl => {
                 return Some(copy_or_quit(self));
             }

@@ -18,8 +18,7 @@ fn draw(frame: &mut Frame, snap: &Snap) {
 pub(super) fn run_loop(term: &mut DefaultTerminal, id: &str) -> std::io::Result<()> {
     let names = names();
 
-    // the log's changes come from the watcher (0 stat poll); the windows' resets move with the
-    // clock: 1 read per CLOCK anyway
+    // the watcher tells the log's changes; the windows' resets move with the clock: 1 read per CLOCK anyway
     crate::infra::watch::start();
     let topics = crate::infra::bus::subscribe();
     let mut snap = fetch(id, &names);

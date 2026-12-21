@@ -3,8 +3,7 @@ use std::process::Command;
 
 use super::guarded;
 
-/// An agent adds a nested repo whose config names an fsmonitor program: plain `git status`
-/// runs it (checked by hand), codehead's own (with the process guards) never.
+/// A nested repo's config names an fsmonitor program: plain `git status` runs it, codehead's guarded one never.
 #[test]
 fn a_nested_repos_fsmonitor_never_runs_under_the_guards() {
     let dir = crate::infra::fixture::temp_dir("git-guard");

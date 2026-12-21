@@ -3,8 +3,7 @@ use super::{
 };
 use std::fmt::Write as _;
 
-/// The system prompt part of agent NAME: its output style, handoff rule, sprite, voice and
-/// instructions. Claude agents skip a style that is already Claude Code's global output style.
+/// The system prompt part of agent NAME. Claude agents skip a style that is already Claude Code's global one.
 pub(crate) fn session_prompt(agent: &roster::Agent) -> String {
     let profile = Profile {
         style: agent.style.clone(),
@@ -29,9 +28,7 @@ pub(crate) fn session_prompt(agent: &roster::Agent) -> String {
     )
 }
 
-/// The sections of a composed profile an agent's session gets: 0 sprite (the avatar serves the
-/// owner), the handoff only when the roster has another harness to hand off to. The section
-/// marks serve the editor only.
+/// The profile sections an agent's session gets: 0 sprite; the handoff only when another harness can take over.
 pub(crate) fn session_sections(composed: &str, other_harness: bool) -> String {
     let mut keep = true;
 
@@ -95,8 +92,7 @@ pub(crate) fn parse_profile(raw: Option<&str>, default_style: Option<&str>) -> P
             .and_then(|body| crate::domain::sprites::from_id(body.split_once(" -->")?.0.trim())),
     }
 }
-/// Profile text for PROFILE. The style body goes in only where the harness lacks it already
-/// (Claude agents get the global `outputStyle` from ~/.claude/settings.json).
+/// Profile text for PROFILE. The style body goes in only where the harness lacks it already.
 pub(crate) fn compose(
     profile: &Profile,
     styles: &[crate::infra::styles::Style],
@@ -165,8 +161,7 @@ pub(crate) fn sprite(agent: &Agent) -> crate::domain::sprites::Sprite {
         .sprite
         .unwrap_or_else(|| crate::domain::sprites::default_for(&agent.name))
 }
-/// Style files changed: 0 work. Every session composes its prompt from the style files at its
-/// start, so nothing stored needs a rewrite.
+/// Style files changed: 0 work, every session composes its prompt from them at its start.
 pub(crate) fn sync(_all: &[Agent], _styles: &[crate::infra::styles::Style], _global: Option<&str>) -> Vec<String> {
     Vec::new()
 }

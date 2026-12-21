@@ -37,8 +37,7 @@ impl Op {
         }
     }
 }
-/// The landed state OP should leave (C: the changes before it, NOW: the state before it). None: 0
-/// guess (a step that keeps the state, a checkout on the default branch).
+/// The landed state OP should leave (C: the changes before it, NOW: the state before it). None: 0 guess.
 pub(crate) fn expected(
     op: &Op,
     changes: &Changes,

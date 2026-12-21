@@ -79,8 +79,7 @@ fn append_live_text(view: &mut View) {
     }
 }
 
-/// Sent messages the log does not show yet: owner messages at the end, drawn as the log's copy
-/// will be (0 jump when it comes).
+/// Sent messages the log does not show yet, drawn as the log's copy will be (0 jump when it comes).
 fn append_pending(view: &mut View) {
     let now = crate::engine::now_ms();
     let to = view.recipients();

@@ -3,8 +3,7 @@ use super::Rect;
 use std::path::PathBuf;
 
 pub(super) struct IdeState {
-    /// The IDE's repo picker (the IDE row with several repos): cursor, 1st row in view; its drawn rows;
-    /// the repos line below the prompt (its anchor).
+    /// The IDE's repo picker (the IDE row with several repos): cursor, 1st row in view.
     pub(super) ide_pick: Option<(usize, usize)>,
     pub(super) ide_rows: Vec<(Rect, usize)>,
     /// The setup tutorial: an IDE open was asked (0 IDE opens there, a toast says so).

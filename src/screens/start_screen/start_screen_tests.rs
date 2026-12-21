@@ -83,8 +83,7 @@ pub(super) fn dump(app: &mut App, width: u16, height: u16) -> String {
     drawn(app, width, height)
 }
 
-/// APP drawn once, 0 tick between: a toast (3 s) stays on a slow CI runner too.
-/// APP drawn on a WIDTH x HEIGHT screen: its cells, with their colors.
+/// APP drawn once on a WIDTH x HEIGHT screen, 0 tick between: a toast (3 s) stays on a slow CI runner too.
 pub(super) fn buffer(app: &mut App, width: u16, height: u16) -> ratatui::buffer::Buffer {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
 

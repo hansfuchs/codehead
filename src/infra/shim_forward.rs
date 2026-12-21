@@ -1,6 +1,4 @@
-//! Credentials stay outside the sandbox: inside it (`sandbox::MARK`), the git and gh shims send
-//! the calls that need the owner's keys and tokens to the thread's host, which runs them outside
-//! (`engine::remote_calls`) and checks them first. Outside a sandbox the shims run the real tools.
+//! Credentials stay outside the sandbox: its git and gh shims send calls that need them to the thread's host.
 
 use std::ffi::OsString;
 use std::os::unix::process::CommandExt;
@@ -13,8 +11,7 @@ pub(crate) const GH: [&str; 9] = [
     "pr", "issue", "run", "workflow", "search", "repo", "release", "api", "auth",
 ];
 
-/// This process runs in codehead's sandbox. Tests: never (checks run inside a sandbox, a
-/// test must behave the same in it as outside).
+/// This process runs in codehead's sandbox. Tests: never (a test must behave the same inside as outside).
 pub(crate) fn sandboxed() -> bool {
     !cfg!(test) && std::env::var_os(crate::infra::sandbox::MARK).is_some_and(|value| !value.is_empty())
 }
@@ -104,9 +101,7 @@ pub(crate) fn gh_main() -> ! {
     std::process::exit(code);
 }
 
-/// gh ARGS with each body file (`--body-file F`, `--body-file=F`, `-F F` of `pr` / `issue`; `-`:
-/// STDIN) read here and sent as `--body TEXT`: the shim reads what the sandbox reads, the host
-/// reads 0 file of its own (it refuses `--body-file`).
+/// gh ARGS with each body file sent as `--body TEXT`: the shim reads what the sandbox reads, the host refuses files.
 pub(crate) fn inline_bodies(args: &[OsString], stdin: &mut impl std::io::Read) -> Result<Vec<OsString>, String> {
     let command = args.first().map(|arg| arg.to_string_lossy().into_owned());
     let short = matches!(command.as_deref(), Some("pr" | "issue"));
@@ -150,10 +145,7 @@ fn read_body(file: &std::ffi::OsStr, stdin: &mut impl std::io::Read) -> Result<S
     std::fs::read_to_string(file).map_err(|error| format!("{}: {error}", file.to_string_lossy()))
 }
 
-/// git's host call ARGS (a remote call, `shim_writes`; GLOBALS: the options before the
-/// subcommand) in the sandbox. A repo whose `.git/config` the sandbox writes (a test's temp
-/// repo) needs 0 host: returns, the real GIT runs here. Else the host runs it in the dir `-C`
-/// names. Never returns then.
+/// Runs git's host call ARGS in the host, never returns then. A repo whose config the sandbox writes: returns.
 pub(crate) fn git_call(git: &std::path::Path, args: &[OsString], globals: &[OsString]) {
     if config_read(&args[globals.len()..]) || config_writable(git, globals) {
         return;
@@ -162,9 +154,7 @@ pub(crate) fn git_call(git: &std::path::Path, args: &[OsString], globals: &[OsSt
     forward_git(args, globals);
 }
 
-/// git ARGS (GLOBALS: the options before the subcommand) in a lefthook remotes dir of the
-/// sandbox (`engine::lefthook_remotes`): a clone or checkout there runs in the host, which
-/// owns the dir. Else returns.
+/// A clone or checkout in a lefthook remotes dir runs in the host, which owns the dir. Else returns.
 pub(crate) fn lefthook_call(args: &[OsString], globals: &[OsString], sub: Option<&str>) {
     let dir = globals
         .chunks(2)
@@ -241,9 +231,7 @@ const CONFIG_WRITES: [&str; 8] = [
 /// `git config` options whose value is the next arg.
 const CONFIG_VALUES: [&str; 6] = ["--file", "-f", "--blob", "--type", "--default", "--comment"];
 
-/// COMMAND (subcommand first) is a `git config` that only reads: the sandbox reads every
-/// `.git/config`, 0 host needed (a tool's worktree, local CI's slots, is 0 thread checkout).
-/// A write runs in the host, which checks it.
+/// COMMAND is a `git config` that only reads: 0 host needed. A write runs in the host, which checks it.
 fn config_read(command: &[OsString]) -> bool {
     let Some((sub, rest)) = command.split_first() else {
         return false;
@@ -270,9 +258,7 @@ fn config_read(command: &[OsString]) -> bool {
     option(&CONFIG_READS) || matches!(positional.as_slice(), ["get" | "list", ..] | [_])
 }
 
-/// The repo of GLOBALS (`-C`, `--git-dir`) has a `.git/config` this process may write: the
-/// sandbox's own repo (a temp one), never a thread's checkout (read only there). Opened for
-/// append, 0 byte written.
+/// The repo of GLOBALS has a `.git/config` this process may write: the sandbox's own repo, never a thread's checkout.
 fn config_writable(git: &std::path::Path, globals: &[OsString]) -> bool {
     let output = std::process::Command::new(git)
         .args(globals)

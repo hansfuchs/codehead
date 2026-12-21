@@ -127,8 +127,7 @@ fn reset_comes(host: &mut Host) {
     host.run_resumes();
 }
 
-/// The lost `continue` of 2026-12-19: limit, reset, a compaction before the message. Its turn end
-/// left the agent idle, a newer build ended the host, the message went with it.
+/// A compaction before the `continue` left the agent idle, a newer build ended the host, the message got lost.
 #[test]
 fn an_agent_goes_on_after_its_limit_also_behind_a_compaction() {
     let _env_lock = crate::engine::ENV_LOCK

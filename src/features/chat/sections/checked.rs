@@ -1,5 +1,4 @@
-//! A check: its result; red, the cause first and every place; green after red, what was wrong and
-//! the hunks that fixed it.
+//! A check's result; red: the cause first and every place; green after red: what was wrong and its fix.
 
 use ratatui::style::Modifier;
 use ratatui::text::Span;

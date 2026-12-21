@@ -1,6 +1,4 @@
-//! The bodies the proxy checks: a container's config (`containers/create`), an exec, a
-//! volume. A container gets 0 privilege, 0 host namespace, 0 device; its binds follow the
-//! sandbox's rules (`mounts`).
+//! The request bodies the proxy checks: 0 privilege, 0 host namespace, 0 device, binds by the sandbox's rules.
 
 use std::path::Path;
 
@@ -8,8 +6,7 @@ use serde_json::{Value, json};
 
 use super::mounts::{Bind, Guard};
 
-/// The capabilities a container may add: networking tools, a debugger, scheduling. 0 admin,
-/// 0 module, 0 raw I/O.
+/// The capabilities a container may add: networking tools, a debugger, scheduling. 0 admin, 0 module, 0 raw I/O.
 const CAPABILITIES: [&str; 5] = ["NET_ADMIN", "NET_RAW", "SYS_PTRACE", "SYS_NICE", "IPC_LOCK"];
 
 /// The namespace modes that share the host's.
@@ -22,8 +19,7 @@ const NAMESPACES: [&str; 6] = [
     "NetworkMode",
 ];
 
-/// The config of a new container, BODY: checked, its binds rewritten (real sources, read only
-/// where the sandbox reads only, mounts on top of what it hides). Err: why refused.
+/// Checks BODY, the config of a new container, and rewrites its binds to the sandbox's rules. Err: why refused.
 pub(super) fn container(body: &mut Value, guard: &Guard) -> Result<(), String> {
     let Some(host) = body.get_mut("HostConfig").filter(|host| !host.is_null()) else {
         return Ok(());
@@ -124,8 +120,7 @@ fn privileges(host: &Value) -> Result<(), String> {
     Ok(())
 }
 
-/// A `Binds` entry TEXT (`src:dst[:opts]`): a named volume as is, a path checked and rewritten.
-/// The mounts on top of it.
+/// A `Binds` entry TEXT: a named volume as is, a path checked and rewritten, with the mounts on top of it.
 fn short_bind(text: &str, guard: &Guard) -> Result<(String, Vec<Value>), String> {
     let mut parts = text.splitn(3, ':');
     let (source, target) = (parts.next().unwrap_or_default(), parts.next().unwrap_or_default());
@@ -157,8 +152,7 @@ fn short_bind(text: &str, guard: &Guard) -> Result<(String, Vec<Value>), String>
     Ok((rewritten, overlay_mounts(&bind)))
 }
 
-/// A `Mounts` entry MOUNT: a bind checked and rewritten, a volume without driver options, a
-/// tmpfs. The mounts on top of it.
+/// A `Mounts` entry: a bind checked and rewritten, a volume without driver options, a tmpfs. Ok: the mounts on top.
 fn long_mount(mount: &mut Value, guard: &Guard) -> Result<Vec<Value>, String> {
     let kind = mount
         .get("Type")

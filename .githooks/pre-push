@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-# The checks of CI (.github/workflows/ci.yml) on each pushed commit, in a clean worktree of that
-# commit: 0 uncommitted or untracked files in the build, as on the runner. Stable worktree path +
-# own target dir (target/pre-push): warm builds, 0 rebuilds of the main checkout's target.
-# A commit whose tree passed in codehead (`> ship`, or every checks.toml command after an agent
-# turn) skips: a tree id names its content, an equal tree checks the same. Older codehead: 0
-# `--checked` (exit 2) → the checks run. Skip once: git push --no-verify. Install: just hooks.
+# The checks of CI on each pushed commit, in a clean worktree: 0 uncommitted or untracked files in the build.
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)

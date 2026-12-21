@@ -1,7 +1,4 @@
-//! 1 variable of this user's processes' environments: Linux reads `/proc/<pid>/environ`, macOS
-//! `sysctl(KERN_PROCARGS2)` (the argument area: exec path, argv, then the environment). Another
-//! user's process: 0 read (the kernel refuses). macOS hides the environment of Apple's own
-//! binaries (`/bin/sh`, `/bin/sleep`): such a process takes the value of its nearest parent.
+//! Reads 1 env variable of this user's processes; one macOS hides (Apple's own binaries) takes its parent's value.
 
 use std::collections::HashMap;
 
@@ -14,8 +11,7 @@ enum Seen {
     Hidden,
 }
 
-/// (pid, value of NAME) of every process of this user with NAME in its environment (or hidden
-/// below a parent with NAME), this process left out. Sorted by pid.
+/// (pid, value of NAME) of this user's processes with NAME, own or inherited, without this process. Sorted by pid.
 pub(crate) fn values(name: &str) -> Vec<(u32, String)> {
     let me = std::process::id();
     let prefix = format!("{name}=");
@@ -50,9 +46,7 @@ fn seen_in(environ: &[u8], prefix: &str) -> Seen {
         })
 }
 
-/// The value of PID: its own; hidden: the one of its nearest parent with a readable
-/// environment (PARENT: the parent pid). A parent 0 scan saw (this process, another user's):
-/// None.
+/// The value of PID; hidden: its nearest readable parent's. None: a parent the scan did not see.
 fn inherited(pid: u32, seen: &HashMap<u32, Seen>, parent: impl Fn(u32) -> Option<u32>) -> Option<String> {
     let mut at = pid;
 
@@ -172,8 +166,7 @@ impl Reader {
         let mut mib = [libc::CTL_KERN, libc::KERN_PROCARGS2, i32::try_from(pid).ok()?];
         let mut size = self.buffer.len();
 
-        // SAFETY: MIB names 3 levels; the buffer holds SIZE bytes, the kernel writes at most that
-        // many and sets SIZE to the count it wrote
+        // SAFETY: MIB names 3 levels; the kernel writes at most SIZE bytes into the buffer and sets SIZE to the count
         let status = unsafe {
             libc::sysctl(
                 mib.as_mut_ptr(),
@@ -216,9 +209,7 @@ fn argmax() -> usize {
     usize::try_from(value).ok().filter(|_| status == 0).unwrap_or(1 << 20)
 }
 
-/// The environment in AREA (`KERN_PROCARGS2`): argc (4 bytes), the exec path, 0 bytes of
-/// padding, argc arguments, then the environment's `NAME=value` strings up to an empty one. 0
-/// separated, as `/proc/<pid>/environ`.
+/// The environment in AREA: argc (4 bytes), exec path, padding, argc arguments, then `NAME=value` strings, 0 separated.
 #[cfg_attr(not(target_os = "macos"), cfg(test))]
 fn environ_of_procargs(area: &[u8]) -> Option<Vec<u8>> {
     let argc = usize::try_from(i32::from_ne_bytes(area.get(..4)?.try_into().ok()?)).ok()?;

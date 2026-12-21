@@ -1,5 +1,4 @@
-# The built-in shortcuts: 1 goal each, run to its exit rule, a limit that ends as blocked.
-# A user file (`shortcuts.toml` in the shared dir) wins per name; `name = ''` hides a built-in.
+# The built-in shortcuts. A user file (`shortcuts.toml` in the shared dir) wins per name; `name = ''` hides one.
 
 address-pr-review = '''
 wait until CI and every reviewer (people and bots) settle on the PR head: poll the PR every 2 min in the background, never in a busy loop

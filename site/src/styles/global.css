@@ -1,9 +1,4 @@
-/* codehead.sh. The TUI's look on the web: sharp corners, 1px plain lines, flat surfaces, Switzer
- * for all text, a mono (Server Mono) only for code, terminals and ASCII art. Page: the light theme of
- * hansfuchs.dev (light paper, dark brown ink, burnt orange accent). Screens of the TUI (the
- * demo, terminals, code) keep its dark ember scheme (src/domain/palette.rs EMBER): `.screen`.
- * Rules from the TUI: the accent marks focus, selection and the 1 action; a hue means a state
- * (attention: waits on you, success, error, info). */
+/* The TUI's look on the web: the accent marks focus, selection and the 1 action; a hue means a state. */
 @import '@fontsource/ibm-plex-mono/latin-400.css';
 
 /* Server Mono (servermono.com, SIL OFL 1.1, public/fonts/ServerMono-LICENSE.md) */
@@ -15,8 +10,7 @@
   font-display: swap;
 }
 
-/* Switzer (Indian Type Foundry, fontshare.com, ITF Free Font License,
- * public/fonts/Switzer-LICENSE.md): variable, 100 to 900 */
+/* Switzer, variable, 100 to 900 (ITF Free Font License: public/fonts/Switzer-LICENSE.md) */
 @font-face {
   font-family: 'Switzer';
   src: url('/fonts/Switzer-Variable.woff2') format('woff2');
@@ -506,8 +500,8 @@ kbd {
 }
 
 /* ---------- prose ---------- */
-/* phones: a long inline code line wraps, it never leaves the page */
 @media (max-width: 734px) {
+  /* phones: a long inline code line wraps, it never leaves the page */
   .prose :is(p, li) > code {
     white-space: normal;
     overflow-wrap: anywhere;
@@ -928,8 +922,8 @@ h4 {
 
 
 /* ---------- TUI rules on the web (src/theme.rs) ---------- */
-/* hover: the surface1 bg; the current page keeps its accent pill, with the paper dither like .tab-cta */
 .side li a:not([aria-current='page']):hover {
+  /* hover: the surface1 bg; the current page keeps its accent pill, with the paper dither like .tab-cta */
   background: var(--hover);
 }
 .pager a:hover {

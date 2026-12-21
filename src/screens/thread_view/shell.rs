@@ -45,8 +45,7 @@ impl View {
         self.shell_mode() && self.shell_state.shell_at.is_none() && !self.prompt.hist.is_open()
     }
 
-    /// Run COMMAND (shell mode) in the worktree, off the UI thread: $SHELL -c, stdout and stderr
-    /// together, at most `SHELL_TIMEOUT`; `Msg::Shell` when it ends.
+    /// Run COMMAND in the worktree, off the UI thread, for at most `SHELL_TIMEOUT`; `Msg::Shell` when it ends.
     pub(super) fn run_shell(&mut self, command: String) {
         // `cd DIR` alone: shell mode's dir (every command runs in a new shell)
         if let Some(dir) = cd_target(&command) {
@@ -54,8 +53,7 @@ impl View {
             return;
         }
 
-        // a push of the checkout runs (the panel, an agent): 0 2nd push from shell mode (the
-        // shim on its PATH holds the line too; this says so at once)
+        // a push of the checkout runs: 0 2nd push (the shim on its PATH holds the line too; this says so at once)
         if git_push(&command)
             && let Some(holder) = crate::infra::pushlock::git_dir(&self.shell_state.shell_cwd, &[])
                 .and_then(|git_dir| crate::infra::pushlock::held_in(&git_dir))
@@ -74,8 +72,7 @@ impl View {
         });
     }
 
-    /// Shell mode's dir at the view's start: the owner's last pick, else (in the background) the
-    /// thread's checkout with the most line changes.
+    /// Shell mode's dir at the start: the owner's last pick, else (in the background) the busiest checkout.
     pub(super) fn load_shell_cwd(&mut self) {
         let saved = std::fs::read_to_string(store::thread_dir(&self.id).join("shell_cwd"))
             .ok()
@@ -99,8 +96,7 @@ impl View {
         }
     }
 
-    /// TYPED (`~/x`, `/x`, `x` from the dir now): shell mode's dir, kept for the thread. False: 0
-    /// such dir.
+    /// TYPED (`~/x`, `/x`, `x` from the dir now): shell mode's dir, kept for the thread. False: 0 such dir.
     pub(super) fn set_shell_cwd(&mut self, typed: &str) -> bool {
         let wanted = typed.trim().trim_matches('"');
 
@@ -171,8 +167,7 @@ impl View {
         edit
     }
 
-    /// KEY for the dir input (open). Enter: the dir (0 such dir: the input stays), esc / ↑:
-    /// back to the prompt.
+    /// KEY for the open dir input. Enter: the dir (0 such dir: the input stays), esc / ↑: back to the prompt.
     pub(super) fn cwd_key(&mut self, key: KeyEvent) {
         let Some(mut input) = self.shell_state.cwd_edit.take() else {
             return;
@@ -198,8 +193,7 @@ impl View {
         self.shell_state.cwd_edit = Some(input);
     }
 
-    /// ↑↓ in shell mode: the thread's `!commands` (UP: older), like a shell. True: taken (↓ past
-    /// the newest: the draft again; ↓ on the draft: false).
+    /// ↑↓ in shell mode: the thread's `!commands` (UP: older). ↓ past the newest: the draft; ↓ on the draft: false.
     pub(super) fn shell_history_step(&mut self, up: bool) -> bool {
         let mut cmds: Vec<String> = self.thread.items.iter().filter_map(shell_command_of).collect();
 
@@ -234,8 +228,7 @@ impl View {
         true
     }
 
-    /// The shell COMMAND ended: into the thread's log (all see it), its output along with the
-    /// owner's next message.
+    /// The shell COMMAND ended: into the thread's log, its output along with the owner's next message.
     pub(super) fn shell_done(&mut self, command: String, output: String, code: i32, dir: &Path) {
         self.shell_state.shell_running = self.shell_state.shell_running.saturating_sub(1);
         let cut: String = output.chars().take(SHELL_CTX_CHARS).collect();

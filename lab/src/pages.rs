@@ -10,9 +10,7 @@ use crate::sdf::{self, Shape, View};
 use crate::{blit, fx, mono, regi, write};
 
 impl App {
-    /// Line modes for the regi float, side by side: 1 column per mode, 1 row per avatar (REGI's,
-    /// then 4 random). Under each: the changes of the last FWINDOW s, the dots per change (a
-    /// whole-outline jump: many dots at once, then a long hold).
+    /// Line modes for the regi float side by side: 1 column per mode, 1 row per avatar (REGI's, then 4 random).
     pub fn floats(&mut self, buf: &mut Buffer, r: Rect) {
         let s = self.status.unwrap_or(2);
         let key = (self.fseed, self.status, self.speed);

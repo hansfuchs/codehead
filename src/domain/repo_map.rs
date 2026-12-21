@@ -1,7 +1,4 @@
-//! The repo map (MCP tool `repo_map`): 1 line per file with its top-level symbols, from
-//! universal-ctags over the tracked files, files with the most symbols first, cut to a budget
-//! (~1k tokens by default). The agent sees where things are without a grep walk. 0 ctags: an
-//! error that says so (0 map beats a wrong one).
+//! The repo map (MCP tool `repo_map`): 1 line per file with its top-level symbols from ctags, cut to a budget.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -51,8 +48,7 @@ pub(crate) fn symbols(lines: &str) -> BTreeMap<String, Vec<String>> {
     files
 }
 
-/// FILES as map lines, max. BUDGET chars: the files of TOUCHED first (the thread's own work,
-/// marked `*`), then the files with the most symbols.
+/// FILES as map lines, max. BUDGET chars: TOUCHED ones first (marked `*`), then those with the most symbols.
 pub(crate) fn render(files: &BTreeMap<String, Vec<String>>, budget: usize, touched: &[String]) -> String {
     let mut ranked: Vec<(String, &Vec<String>)> = files
         .iter()
@@ -97,9 +93,7 @@ pub(crate) fn render(files: &BTreeMap<String, Vec<String>>, budget: usize, touch
     text
 }
 
-/// The map of DIR's tracked files, max. BUDGET chars (blocking, ctags max. LIMIT). ctags runs in the checks'
-/// sandbox (the agent wrote DIR: a symlink to a key there, a `.ctags.d` regex that prints every
-/// line), on regular files only, with 0 option file and 0 file name read as an option.
+/// The map of DIR (blocking). ctags runs in the checks' sandbox: the agent wrote DIR, its symlinks and options.
 pub(crate) fn build(dir: &Path, budget: usize, limit: std::time::Duration) -> Result<String, String> {
     let staged = crate::domain::changes::git(dir, &["ls-files", "-s", "-z"])?;
     let files: Vec<&str> = staged

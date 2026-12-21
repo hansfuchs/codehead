@@ -1,6 +1,4 @@
-//! SSH to the box of a remote thread (`sandbox = "ssh:<host>"`, `provider:<name>`): 1 command
-//! on the box, the socket forward, git's transport. The owner's own SSH config and agent hold
-//! the keys: codehead never reads `~/.ssh`. `BatchMode`: 0 password prompt in a detached relay.
+//! SSH to the box of a remote thread. The owner's SSH config and agent hold the keys: codehead never reads `~/.ssh`.
 
 use std::path::Path;
 use std::process::Command;
@@ -23,8 +21,7 @@ pub(crate) struct Target {
     pub host: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub port: Option<u16>,
-    /// More `-o` options (a provider's `ProxyCommand`): only from the owner's own provider
-    /// script, never from a setting an agent writes.
+    /// More `-o` options: only from the owner's own provider script, never from a setting an agent writes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<String>,
 }
@@ -98,8 +95,7 @@ pub(crate) fn quote(arg: &str) -> String {
     format!("'{}'", arg.replace('\'', r"'\''"))
 }
 
-/// The box's shell line of `codehead ARGS`: codehead from the usual install dirs first (a
-/// non-login shell over ssh has a short PATH).
+/// The box's shell line of `codehead ARGS`, the usual install dirs first: a non-login shell has a short PATH.
 pub(crate) fn codehead_line(args: &[&str]) -> String {
     let quoted: Vec<String> = args.iter().map(|arg| quote(arg)).collect();
 
@@ -128,8 +124,7 @@ pub(crate) fn run(target: &Target, args: &[&str], input: &str) -> Result<String,
         .text(&format!("ssh {}", target.label()), RUN_MAX)
 }
 
-/// The forward of a remote thread: the box's host socket at LOCAL here, this machine's
-/// upstream socket (`engine::remote::upstream`) at `remote_up` on the box. 0 shell on the box.
+/// Forwards the box's host socket to LOCAL here, and this machine's upstream socket to the box. 0 shell on the box.
 pub(crate) fn forward(target: &Target, local: &Path, remote: &str, local_up: &Path, remote_up: &str) -> Command {
     let mut command = Command::new("ssh");
 
@@ -163,8 +158,7 @@ pub(crate) fn git_ssh_command(target: Option<&Target>) -> String {
     parts.join(" ")
 }
 
-/// The host ssh reaches for ALIAS (a `Host` of `~/.ssh/config`), as `ssh -G` resolves it. None: an
-/// option, ssh failed.
+/// The host ssh reaches for ALIAS, as `ssh -G` resolves it. None: an option, ssh failed.
 pub(crate) fn hostname(alias: &str) -> Option<String> {
     if alias.is_empty() || alias.starts_with('-') {
         return None;

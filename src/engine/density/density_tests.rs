@@ -2,8 +2,7 @@ use super::*;
 use Rule::{AboveComment, AboveGuard, AfterBlock, AfterSetup, BeforeBlock, BeforeResult};
 use rules::Rule;
 
-/// The findings in LINES of a file named PATH, 1-based. A line that starts with `~` is old
-/// (not added by the agent).
+/// The findings in LINES of PATH, 1-based. A line that starts with `~` is old (not added by the agent).
 fn found(path: &str, lines: &[&str]) -> Vec<(Rule, usize)> {
     let old: Vec<bool> = lines.iter().map(|line| line.starts_with('~')).collect();
     let text = lines

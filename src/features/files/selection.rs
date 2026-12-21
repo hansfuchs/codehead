@@ -14,8 +14,7 @@ impl View {
     pub(super) fn rebuild(&mut self) {
         rebuild_view(self);
     }
-    /// The list rows: per section a heading, its files, a blank row between sections; a filter:
-    /// the matches, best first, 0 headings.
+    /// The list rows: per section a heading and its files; with a filter: the matches, best first, 0 headings.
     pub(super) fn rows(&self) -> Vec<Row> {
         if !self.filter_input.filter.text().trim().is_empty() {
             return (0..self.visible.len()).map(Row::File).collect();

@@ -1,11 +1,4 @@
-//! Plan limits (`<data>/limits.json`): the windows the harnesses report (used %, reset time),
-//! 1 file for every host (the windows are the account's, not the thread's), under its lock.
-//!
-//! The calibration (`_cal`): the $ of every turn codehead ran, summed per harness (`_cal.usd`:
-//! harness → $; older files: 1 number, Claude's), and a sample of the reporting harness's sum per
-//! limits report. 2 samples of 1 window period: $ per 1 % of the window, the base of the next
-//! message's share of a window. Use outside codehead (claude.ai, other sessions) adds % without
-//! $: the share comes out high, never low.
+//! The plan limits the harnesses report, 1 file for every host, and the calibration of $ per 1 % of a window.
 
 use std::ops::ControlFlow;
 
@@ -20,8 +13,7 @@ fn path() -> std::path::PathBuf {
     super::data_dir().join("limits.json")
 }
 
-/// The label of a window of MINUTES: the labels Claude reports (`five_hour`, `seven_day`), else
-/// `<n>_day`, `<n>_hour`, `<n>_min` (the cost box shows `_` as a space).
+/// Claude's own labels (`five_hour`, `seven_day`), else `<n>_day`, `<n>_hour`, `<n>_min`.
 pub(crate) fn window_label(minutes: u64) -> String {
     match minutes {
         300 => "five_hour".into(),
@@ -51,8 +43,7 @@ fn edit(change: impl FnOnce(&mut Value)) {
     });
 }
 
-/// The warm-up of HARNESS (`engine::warm`) at NOW: DUE on the file → marked (`_warm`), true. 1
-/// process wins per try (the lock).
+/// True: DUE held and the warm-up of HARNESS is marked (`_warm`); the lock lets 1 process win per try.
 pub(crate) fn claim_warm(harness: &str, now: u64, due: impl FnOnce(&Value) -> bool) -> bool {
     let mut won = false;
 
@@ -98,8 +89,7 @@ fn harness_usd(value: &Value, harness: &str) -> f64 {
     }
 }
 
-/// HARNESS reported WINDOWS (window, used %, resets at): the new values, a calibration sample
-/// (HARNESS's sum of $).
+/// Stores the new values and a calibration sample (HARNESS's sum of $).
 pub(crate) fn record(harness: &str, windows: &[(String, f64, Option<u64>)]) {
     edit(|value| record_windows(value, harness, windows));
 }

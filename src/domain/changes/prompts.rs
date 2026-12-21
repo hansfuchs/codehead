@@ -14,8 +14,7 @@ pub(crate) fn pr_label(pr: &Pr) -> String {
         None => format!("#{}", pr.number),
     }
 }
-/// The 1st step of each agent task: the checkout must be on BRANCH, else the agent stops (a
-/// moved HEAD never gets pushed or a PR).
+/// The checkout must be on BRANCH, else the agent stops: a moved HEAD never gets pushed or a PR.
 pub(crate) fn branch_guard(branch: &str) -> String {
     format!(
         "0. Check: `git rev-parse --abbrev-ref HEAD` prints `{branch}`. Any other output: stop, change nothing, report it.\n"
@@ -66,8 +65,7 @@ pub(crate) fn pr_desc_task(branch: &str, pr: &Pr) -> String {
         url = pr.url
     )
 }
-/// The ship section's "update PR on the newest base" of BRANCH's PR P (BASE: `origin/main`): the
-/// task for the agents.
+/// The agents' task for "update PR on the newest base": BRANCH's PR P onto BASE (`origin/main`).
 pub(crate) fn pr_rebase_task(branch: &str, base: &str, pr: &Pr) -> String {
     let base_name = base_branch(base);
     let remote = base.split_once('/').map_or("origin", |(remote, _)| remote);
@@ -86,8 +84,7 @@ pub(crate) fn pr_rebase_task(branch: &str, base: &str, pr: &Pr) -> String {
         guard = branch_guard(branch)
     )
 }
-/// The ship section's "ship" of BRANCH: the task for the agents; the state of the branch now
-/// along, so the agent skips the steps done.
+/// The agents' task to ship BRANCH, with its state now, so the agent skips the steps done.
 pub(crate) fn ship_task(branch: &str, changes: &Changes, pr: Option<&Pr>) -> String {
     let base_name = base_branch(&changes.base);
     let unpushed = changes.commits.list.iter().filter(|commit| !commit.pushed).count();
@@ -131,10 +128,7 @@ pub(crate) fn files_label(paths: &[String]) -> String {
         format!("{} files", paths.len())
     }
 }
-/// A commit message for DIR's staged diff by the `commit` side job (blocking): subject + body, as the repo's
-/// recent subjects look. The owner edits it before the commit.
-/// WHY: the thread's requests and `change:` lines (`ship::intent`; empty: 0 thread). ID: the
-/// thread (`side_jobs::runner_for`; empty: 0 thread).
+/// Blocking: a commit message for DIR's staged diff. WHY: the thread's requests. Empty WHY or ID: 0 thread.
 pub(crate) fn draft_message(id: &str, dir: &Path, why: &str) -> Result<String, String> {
     let diff = git(dir, &["diff", "--cached", "--no-color", "--no-ext-diff", "-U2"])?;
     if diff.trim().is_empty() {

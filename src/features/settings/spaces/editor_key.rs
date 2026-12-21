@@ -36,8 +36,7 @@ impl Editor {
         Step::Stay
     }
 
-    /// A click: the stop under it focused and entered (a click into the open input: its cursor; a
-    /// click on another stop applies what the open input holds).
+    /// A click focuses and enters the stop under it; on another stop it first applies what the open input holds.
     pub(super) fn mouse(&mut self, event: MouseEvent) -> Step {
         if !matches!(event.kind, MouseEventKind::Down(MouseButton::Left)) {
             return Step::Stay;
@@ -62,8 +61,7 @@ impl Editor {
         if clicked == Step::Stay { applied } else { clicked }
     }
 
-    /// The open input applied before a click on STOP. (what it did, STOP after it: a new folder
-    /// moves the stops below it.)
+    /// Applies the open input before a click on STOP; returns STOP after it: a new folder moves the stops below.
     fn leave_input(&mut self, stop: usize) -> (Step, usize) {
         let Some(input) = self.input.take() else {
             return (Step::Stay, stop);

@@ -1,7 +1,6 @@
 use super::*;
 
-/// A git repo, linked (`.git` file) or main (`.git` dir): its top 3 levels. A worktree inside a
-/// repo (`.claude/worktrees/agent`): the outer repo's levels, 0 new 3.
+/// A git repo, linked or main: its top 3 levels. A worktree inside a repo: the outer repo's levels, 0 new 3.
 #[test]
 fn git_repos_are_scanned_3_levels_deep() {
     let home = crate::infra::fixture::temp_dir("scan-depth");
@@ -51,8 +50,7 @@ fn git_repos_are_scanned_3_levels_deep() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
-/// A hidden dir of $HOME: all levels; a visible one: 3 levels (Spotlight finds the rest); build
-/// output: 0.
+/// A hidden dir of $HOME: all levels; a visible one: 3 levels (Spotlight finds the rest); build output: 0.
 #[test]
 fn hidden_dirs_whole_visible_dirs_top_levels() {
     let home = crate::infra::fixture::temp_dir("scan-top");

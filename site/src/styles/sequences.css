@@ -1,5 +1,4 @@
-/* ---------- the sequences section (components/Sequences.astro): the nodes on the TUI's dark
- * screen, the retry arc under them, the kinds below ---------- */
+/* ---------- the sequences section (components/Sequences.astro): the nodes on the TUI's dark screen ---------- */
 .seq-graph {
   margin: 0;
   padding: clamp(16px, 3vw, 40px);

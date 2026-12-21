@@ -174,8 +174,7 @@ fn plain(harness: &str, account: Option<&str>) -> Runner {
     }
 }
 
-/// A runner of the lead agent's harness with 0 account signs in to the lead agent's account; 1
-/// of another harness or with an account of its own stays.
+/// A runner with 0 account signs in to the lead agent's account, if it is of the same harness.
 #[test]
 fn a_thread_side_job_signs_in_to_the_lead_agent_account() {
     let lead = crate::engine::roster::Agent {

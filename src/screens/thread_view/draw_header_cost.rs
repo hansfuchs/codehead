@@ -58,8 +58,7 @@ impl View {
         }
     }
 
-    /// Columns of the header's tokens box (borders incl.) in a header of HEADER columns: what the
-    /// cards leave; expanded: room for the agents table, the 1st card stays.
+    /// Columns of the header's tokens box (borders incl.): what the cards leave; expanded: only the 1st card stays.
     fn cost_box_width(&self, header: u16) -> u16 {
         let cards: Vec<Card> = self.agents.order.iter().map(|name| self.card(name)).collect();
         let (all, first) = (cards_w(&cards), cards_w(&cards[..cards.len().min(1)]));
@@ -77,8 +76,7 @@ impl View {
         room.clamp(min, MAX_COST_BOX.max(min)).min(header)
     }
 
-    /// Rows of the header with the expanded tokens box (borders incl.) in AREA, max. half of
-    /// its rows. Compact, or 0 box in the header: none.
+    /// Rows of the header with the expanded tokens box (borders incl.), max. half of AREA. None: compact, or 0 box.
     pub(super) fn expanded_header_rows(&self, area: Rect) -> Option<u16> {
         if area.width < MIN_COST_WIDTH {
             return None;

@@ -1,8 +1,4 @@
-/**
- * Docs search: `ctrl+k` / `⌘k` (or the sidebar button) opens a dialog over /docs/search.json,
- * 1 entry per page section. Every typed word must hit (page, heading or text); a hit in the
- * title or heading ranks first.
- */
+/** Docs search over /docs/search.json: every typed word must hit; a hit in the title or heading ranks first. */
 type Entry = { page: string; heading: string; url: string; text: string };
 
 const MAX = 20;

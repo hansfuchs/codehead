@@ -1,5 +1,4 @@
-//! A changed text as its reader sees it: the paragraphs around each change rendered, before left
-//! and after right. A new section takes the whole width.
+//! A changed text as its reader sees it: the paragraphs around each change rendered, before left, after right.
 
 use ratatui::text::{Line, Span};
 
@@ -57,8 +56,7 @@ pub(super) fn draw(body: &mut Body<'_, '_>, part: usize, file: &FileDiff) -> boo
     true
 }
 
-/// The text of FILE without the lines of kind BUT.
-/// The text of 1 side of FILE: the old one is all lines but the added ones.
+/// The text of 1 side of FILE: the lines not of kind BUT (the old side: all but the added ones).
 fn text_without(file: &FileDiff, but: Kind) -> String {
     let lines: Vec<&str> = file
         .hunks

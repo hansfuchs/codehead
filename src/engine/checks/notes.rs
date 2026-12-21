@@ -1,6 +1,4 @@
-//! What the agents and the reviewer model read of the ledger: the lead's 1 ask to confirm the
-//! checks, red checks once per tree, the reviewer's evidence section. All ride along with a
-//! message already on its way: 0 extra turns.
+//! What the agents and the reviewer read of the ledger, sent along with a message on its way: 0 extra turns.
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -39,8 +37,7 @@ pub(crate) fn nudge(id: &str, dir: &Path) -> Option<String> {
     Some(text)
 }
 
-/// The `thread` op `checks` of an agent in DIR: ARGS `checks` writes `checks.toml`; 0 `checks`:
-/// the candidates and the file now.
+/// The `thread` op `checks`: ARGS `checks` writes `checks.toml`; without it, lists the candidates and the file.
 pub(crate) fn confirm(dir: &Path, args: &Value) -> Result<String, String> {
     let Some(given) = args["checks"].as_object() else {
         let now = super::config::load(dir).map(|loaded| loaded.map(|config| config.commands()));

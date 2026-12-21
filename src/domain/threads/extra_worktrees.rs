@@ -1,12 +1,8 @@
-//! The other worktrees of a thread (an agent's `git worktree add`, a subagent's worktree): they
-//! go with its archive, unless another open thread works in them. A worktree inside a dropped
-//! worktree (`.claude/worktrees/x`) goes first: the outer drop would take its files, git would
-//! keep a stale entry of it.
+//! The other worktrees of a thread: they go with its archive, unless another open thread works in them.
 
 use super::{Path, PathBuf, current_branch, drop_worktree, git, linked_worktree, repo_of, store};
 
-/// A linked worktree among the extra checkouts of a thread: its path, its dir name, SHARED:
-/// another open thread works in it (it stays).
+/// A linked worktree among the extra checkouts of a thread. SHARED: another open thread works in it, it stays.
 pub(super) struct Extra {
     pub path: PathBuf,
     pub name: String,
@@ -32,8 +28,7 @@ pub(super) fn open_dirs_of_others(thread: &store::Thread) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The linked worktrees among the extra checkouts of THREAD: not its work dir, not its own
-/// worktree.
+/// The linked worktrees among the extra checkouts of THREAD: not its work dir, not its own worktree.
 pub(super) fn extras(thread: &store::Thread) -> Vec<Extra> {
     let own: Vec<PathBuf> = [Some(thread.dir.as_str()), thread.worktree.as_deref()]
         .into_iter()
@@ -61,8 +56,7 @@ pub(super) fn extras(thread: &store::Thread) -> Vec<Extra> {
         .collect()
 }
 
-/// Drop the extra worktrees of THREAD (`extras`), 0 shared one. Uncommitted files → git stash,
-/// the branch goes (`delete_branch`); a detached HEAD or a failure: the worktree stays. DONE: what happened.
+/// Drops the unshared extra worktrees, uncommitted files to a git stash. A detached HEAD or a failure: it stays.
 pub(super) fn drop_extra_worktrees(thread: &store::Thread, done: &mut Vec<String>) {
     for extra in extras(thread) {
         let name = &extra.name;
@@ -98,9 +92,7 @@ pub(super) fn nested_worktrees(dir: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Drop the worktrees inside DIR (`nested_worktrees`): uncommitted files → git stash, the branch
-/// goes (`delete_branch`). A detached one: out all the same (the archive asked first:
-/// `archive_risks`).
+/// Drops the worktrees inside DIR, uncommitted files to a git stash; detached ones too, as the archive asked first.
 pub(super) fn drop_nested_worktrees(dir: &Path, done: &mut Vec<String>) {
     for path in nested_worktrees(dir) {
         let name = path
@@ -151,9 +143,7 @@ fn drop_extra(path: &Path) -> Result<String, String> {
     Ok(branch)
 }
 
-/// Delete BRANCH of repo MAIN (its worktree gone): `git branch -D`. Never the default branch,
-/// never one a worktree has checked out (git refuses). Ok: the tip (short), for `archived_tip`
-/// and the message.
+/// Deletes BRANCH of repo MAIN, never the default or a checked out one. Ok: its short tip, for `archived_tip`.
 pub(super) fn delete_branch(main: &Path, branch: &str) -> Result<String, String> {
     let default = crate::domain::landed::default_branch(main);
     if branch == "main" || branch == "master" || default.as_deref() == Some(branch) {
@@ -176,8 +166,7 @@ pub(super) fn delete_branch(main: &Path, branch: &str) -> Result<String, String>
     if ok { Ok(tip) } else { Err(err.trim().to_string()) }
 }
 
-/// The message of a dropped worktree NAME on BRANCH of repo MAIN: its branch deleted (the tip in
-/// the message: `git branch <name> <tip>` brings it back while git has the commit), or kept.
+/// The message of a dropped worktree. It names the tip of a deleted branch, so `git branch` can bring it back.
 fn drop_message(main: Option<&Path>, name: &str, branch: &str) -> String {
     match main.map(|main| delete_branch(main, branch)) {
         Some(Ok(tip)) => format!(

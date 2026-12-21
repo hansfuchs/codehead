@@ -6,8 +6,7 @@ use super::{Line, OverviewRows, Span, Stop, theme};
 /// The rows of the diff a thread shows above its 1st comment (GitHub: 4).
 const HUNK_ROWS: usize = 4;
 
-/// The `path:line` of the thread, on its own row: the head row has 0 room for a long path. Cut
-/// from the left: the file's name and the line stay.
+/// The thread's `path:line` on its own row (the head has 0 room), cut from the left: file name and line stay.
 pub(super) fn append_place(overview: &mut OverviewRows<'_>, panel: &Panel) {
     let Some(place) = panel.on_line.as_ref() else {
         return;

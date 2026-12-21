@@ -1,5 +1,4 @@
-//! 1 check command: `sh -c` in the checkout at the lowest CPU and IO priority, stdout + stderr
-//! together, killed (its whole process group) after its timeout.
+//! 1 check command at the lowest CPU and IO priority, its whole process group killed after its timeout.
 
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -16,8 +15,7 @@ const OUTPUT_MAX: usize = 2 * 1024 * 1024;
 /// Max. markers per command: a broken build names every file.
 const MARKERS_MAX: usize = 200;
 
-/// The file a check's tests append 1 line per skipped test to (why): a skip passes in the
-/// runner's counts, the ledger names it (`skip_unsandboxed`).
+/// The file a check's tests append 1 line per skipped test to: a skip passes in the runner's counts.
 pub(crate) const SKIPS_ENV: &str = "CODEHEAD_SKIPS";
 
 /// Max. skip lines kept per command.
@@ -68,13 +66,11 @@ pub(crate) fn shell(dir: &Path, line: &str, timeout: Duration) -> Result<Output,
     output
 }
 
-/// A new dir of its own per check command, writable in the sandbox, for `SKIPS_ENV`. `/tmp` is
-/// the agents' too: a random name, made new (a planted dir or symlink there: Err), owner only.
+/// A new owner-only dir for `SKIPS_ENV`. Err: the path exists, as agents could plant a dir or symlink in `/tmp`.
 fn skips_dir() -> Result<std::path::PathBuf, String> {
     use std::os::unix::fs::DirBuilderExt;
 
-    // temp dir: the check's sandbox writes it, the run dir stays hidden from it; a random name,
-    // made new (0 planted dir taken)
+    // temp dir: the check's sandbox writes it, the run dir stays hidden; a random name takes 0 planted dir
     let dir = std::env::temp_dir().join(format!("codehead-skips-{}", crate::engine::new_id()));
 
     std::fs::DirBuilder::new()
@@ -85,8 +81,7 @@ fn skips_dir() -> Result<std::path::PathBuf, String> {
     Ok(dir)
 }
 
-/// The skip lines of the check's skip file in DIR (0 file: 0 skip): the first `SKIPS_MAX`, and
-/// how many there were. A regular file only: the check wrote it, a symlink never reads.
+/// The first `SKIPS_MAX` skip lines and how many there were. The check wrote the file: a symlink is never read.
 fn read_skips(dir: &Path) -> (Vec<String>, u64) {
     let bytes = crate::infra::agent_files::read_capped(dir, "skips", SKIPS_BYTES).unwrap_or_default();
     let text = String::from_utf8_lossy(&bytes);
@@ -101,8 +96,7 @@ fn read_skips(dir: &Path) -> (Vec<String>, u64) {
     (kept, skipped)
 }
 
-/// PROGRAM in DIR at the lowest priority (`nice -n 19`, + `ionice -c 3` on Linux), in the OS
-/// sandbox when on: a check runs the branch's code, the agent wrote it.
+/// PROGRAM at the lowest priority, in the OS sandbox when on: a check runs the branch's code, the agent wrote it.
 pub(crate) fn low_priority(dir: &Path, program: &str) -> Command {
     low_priority_in(dir, std::slice::from_ref(&dir.to_path_buf()), program)
 }
@@ -117,8 +111,7 @@ pub(crate) fn foreground(dir: &Path, program: &str) -> Command {
     sandboxed(dir, std::slice::from_ref(&dir.to_path_buf()), program, false)
 }
 
-/// PROGRAM in DIR in the checks' sandbox, writing only in WRITES. LOW: behind `nice -n 19` (+
-/// `ionice -c 3`).
+/// PROGRAM in the checks' sandbox, writing only in WRITES. LOW: behind `nice -n 19` (+ `ionice -c 3`).
 fn sandboxed(dir: &Path, writes: &[std::path::PathBuf], program: &str, low: bool) -> Command {
     let first = if low { "nice" } else { program };
 
@@ -186,8 +179,7 @@ pub(crate) fn collect_command(command: Command, name: &str, timeout: Duration) -
     })
 }
 
-/// Tests passed and failed in a test run's TEXT, summed over every summary line (cargo prints
-/// 1 per test binary). None: 0 summary line (the runner prints 0 counts).
+/// Tests passed and failed, summed over every summary line (cargo prints 1 per test binary). None: 0 such line.
 pub(crate) fn counts(text: &str) -> (Option<u64>, Option<u64>) {
     static PASSED: OnceLock<Regex> = OnceLock::new();
     static FAILED: OnceLock<Regex> = OnceLock::new();
@@ -205,8 +197,7 @@ pub(crate) fn counts(text: &str) -> (Option<u64>, Option<u64>) {
     (sum(passed), sum(failed))
 }
 
-/// `path:line` mentions in TEXT of a file in CHANGED: each with the last `error` / `warning`
-/// line above it (cargo prints the message first, the `--> path:line` after).
+/// `path:line` mentions of CHANGED files, each with the last `error` / `warning` line above it, as cargo prints.
 pub(crate) fn markers(text: &str, changed: &[String]) -> Vec<Marker> {
     static MENTION: OnceLock<Regex> = OnceLock::new();
 

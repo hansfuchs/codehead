@@ -1,5 +1,4 @@
-//! ctrl+f: the search over every setting of every section. Its label, its key, its help and
-//! its options count. Enter opens the found setting.
+//! ctrl+f: the search over every setting's label, key, help and options; enter opens the found one.
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};

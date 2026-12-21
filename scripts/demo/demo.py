@@ -1,15 +1,4 @@
-"""Record the demo videos from the Markdown scripts in recordings/.
-
-demo.py                     every recording → site/public/demo/<name>.{mp4,png}
-demo.py stream ask          some recordings
-demo.py --list              names and captions
-demo.py --explore stream    4x speed, 0 video: PNG + screen text at each `shot` key
-demo.py --jobs 3            recordings in parallel (default: 3)
-
-Per recording: a fresh demo world (fixture.py), the fake harness turns and seeded threads of
-its script, codehead in a pseudo terminal of 1920x1080 px (1 quarter of a 4K monitor), the
-cast rendered to H.264.
-"""
+"""Record the demo videos from recordings/*.md: demo.py [name…] [--list] [--explore name] [--jobs 3]"""
 
 from __future__ import annotations
 
@@ -30,7 +19,7 @@ from term import Painter, Style
 W, H = 1920, 1080
 OUT = HERE.parents[1] / "site/public/demo"
 STILLS = HERE.parents[1] / "site/public/shots"
-# frontmatter `video: card`: a looping clip for a card on the page, 0 tab in the player; 0 tab row, 0 key hints (render.py --bare)
+# frontmatter `video: card`: a looping clip for a card on the page, 0 tab row, 0 key hints
 CARDS = HERE.parents[1] / "site/public/cards"
 # the video starts here (s into the cast): codehead's 1st frame is drawn
 START = 0.4
@@ -41,8 +30,7 @@ PY = str(CACHE / "venv/bin/python")
 def run(name: str, explore: bool = False):
     rec = script.parse_all()[name]
     root = CACHE / f"w-{name}"
-    # frontmatter `sandbox: off`: the demo world is a namespace of its own, 0 nested OS sandbox starts
-    # there. A recording whose checks must run turns it off (the agent picker shows `unsandboxed` then).
+    # frontmatter `sandbox: off`: 0 nested OS sandbox starts in the demo world, a recording with checks needs it off
     config = {"sandbox": rec.meta["sandbox"]} if "sandbox" in rec.meta else None
 
     # frontmatter `editor: hx`: the code tab runs it (default: off)
@@ -51,8 +39,7 @@ def run(name: str, explore: bool = False):
 
     # frontmatter `gh: 7c2e91`: a fake gh with the pull requests of the demo world; that thread owns acme/acme#212
     fixture.build(root, rec.script(), rec.threads(), config, rec.meta.get("gh", ""))
-    # frontmatter `font: 26` (px): fewer, larger cells (default 17 px: about 190 columns)
-    # frontmatter `hide: ▏`: those characters are drawn as a blank
+    # frontmatter `font: 26` (px): fewer, larger cells; `hide: ▏`: those characters are drawn as a blank
     painter = Painter(Style(font_px=int(rec.meta.get("font", 17)), hide=rec.meta.get("hide", "")))
     # frontmatter `screen: 840x1000` (px): a narrower terminal, for stills that a phone shows 1:2
     width, height = screen(rec.meta.get("screen", ""))
@@ -110,7 +97,7 @@ def run(name: str, explore: bool = False):
         print(f"{name}: stills {', '.join(still for found in stills.values() for still, _ in found)}", flush=True)
         return
 
-    # frontmatter `bounce: 0,0,962,638`: that box of the frames from `start` on, forward then backward: a loop without a jump
+    # frontmatter `bounce: 0,0,962,638`: that box from `start` on, forward then backward: a loop without a jump
     if "bounce" in rec.meta:
         return bounce(cast, CARDS / f"{name}.mp4", (width, height), times[rec.meta["start"]], painter.s, rec.meta["bounce"])
 
@@ -145,8 +132,7 @@ def bounce(cast: Path, out: Path, size: tuple[int, int], start: float, style: St
 
 
 def loop_clip(text: str, times: dict, begin: float, video: Path):
-    """Frontmatter `loop: working 3`: the 3 s after `shot working` as <name>-loop.mp4, for a spot
-    of the site that plays 1 state in a loop (the screen must hold still there but for a spinner)."""
+    """Frontmatter `loop: working 3`: the 3 s after `shot working` as <name>-loop.mp4."""
 
     if not text.strip():
         return
@@ -172,8 +158,7 @@ def screen(text: str) -> tuple[int, int]:
 
 
 def still_boxes(text: str, width: int = W, height: int = H) -> dict:
-    """Frontmatter `still: review=green 0,0,1920,1080; ask=ask`: at `shot green` the frame, cropped to
-    x,y,width,height (0 box: the whole frame), goes to site/public/shots/review.webp."""
+    """Frontmatter `still: review=green 0,0,1920,1080`: `shot green`, cropped (0 box: whole), as review.webp."""
     found = {}
 
     for part in filter(None, (p.strip() for p in text.split(";"))):

@@ -1,23 +1,5 @@
 #!/usr/bin/env python3
-"""EVA's mark: 1 frame of the hero video (site/public/hero/eva.mp4) as a cutout, and the site's
-logo assets from that cutout.
-
-    python3 scripts/eva_mark.py cut [seconds]   # default 4.0 (frame F4)
-    python3 scripts/eva_mark.py assets
-
-cut: renders the frame again, lossless and without dust, into site/brand/eva/:
-  frame.png         the full 960x960 frame, paper background
-  frame@4x.png      same, 4x nearest neighbor
-  cutout@4x.png     the star only, transparent outside, 4x nearest neighbor: refine this by hand
-  mask@4x.png       the cutout's alpha as black and white
-
-assets: reads MARK_SOURCE (cutout-v1@4x.png: the refined cutout with larger glyph eyes and brighter
-accents; cutout@4x.png is the original, its assets in site/brand/eva/v0/) and writes into site/public/:
-  eva-mark.png          the star, 144 px tall (the header shows it at 72 px)
-  favicon-32.png        the star on paper, 32 px
-  favicon.png           64 px
-  apple-touch-icon.png  180 px
-"""
+"""EVA's mark: 1 frame of the hero video (site/public/hero/eva.mp4) as a cutout, and the site's logo assets from it."""
 
 import sys
 from pathlib import Path
@@ -27,6 +9,11 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import glyph_video as video  # noqa: E402
+
+USAGE = """\
+eva_mark.py cut [seconds]   the frame (default: 4.0) and its cutout into site/brand/eva/
+eva_mark.py assets          the mark and the favicons from MARK_SOURCE into site/public/
+"""
 
 ROOT = Path(__file__).resolve().parents[1]
 BRAND = ROOT / "site/brand/eva"
@@ -142,7 +129,7 @@ def main() -> None:
     elif command == "assets":
         assets()
     else:
-        sys.exit(__doc__)
+        sys.exit(USAGE)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,4 @@
-//! Read-only workers (`>split`, the MCP tool `workers`): a cheap model explores, the agent writes.
-//! Each worker is `claude -p` on the side model with only Read, Grep and Glob (read-only by its
-//! tool set, not by a prompt), a fixed brief and a JSON schema for its report. codehead checks
-//! every citation against the files: the agent reads a checked report, 0 turns on double checks.
+//! Read-only workers: a cheap model explores, codehead checks its citations against the files, the agent writes.
 
 use crate::engine::side_jobs::{self, Job, Runner};
 use std::fmt::Write as _;
@@ -16,8 +13,7 @@ const MAX_WORKERS: usize = 6;
 const QUOTE_SLACK: usize = 3;
 /// Max. chars of 1 rendered report (the agent carries it for the rest of its session).
 const REPORT_MAX: usize = 8000;
-/// Max. chars of all reports of 1 split together: 6 workers never add 48k chars to every
-/// later turn of the agent; each report gets its share.
+/// Max. chars of all reports of 1 split together, as they add to every later turn of the agent.
 const REPORTS_MAX: usize = 16_000;
 
 const SYSTEM: &str = "You are a read-only code explorer for a coding agent. Answer the brief's questions from the files, nothing else. \
@@ -109,8 +105,7 @@ pub(crate) fn brief_prompt(brief: &Brief) -> String {
     text
 }
 
-/// Whether QUOTE (whitespace-insensitive, its 1st line) stands in DIR's file at AT
-/// (`path:line`, ± `QUOTE_SLACK` lines). None: AT names 0 file or line.
+/// Whether QUOTE's 1st line stands in DIR's file at AT (± `QUOTE_SLACK` lines). None: AT names 0 file or line.
 pub(crate) fn quote_holds(dir: &Path, at: &str, quote: &str) -> Option<bool> {
     let (path, line) = at.trim().rsplit_once(':')?;
     let line: usize = line.trim().parse().ok()?;
@@ -200,8 +195,7 @@ pub(crate) fn run(dir: &Path, brief: &Brief, by: &Runner) -> Result<Report, Stri
     serde_json::from_value(answer.data.unwrap_or_default()).map_err(|error| format!("report: {error}"))
 }
 
-/// The `workers` tool of THREAD: BRIEFS (JSON array) in parallel in DIR on the `workers` side job; the
-/// checked reports. The runner must read files: an `api:` endpoint cannot.
+/// Runs BRIEFS in parallel, returns the checked reports. The runner must read files: an `api:` endpoint cannot.
 pub(crate) fn run_all(thread: &str, dir: &Path, briefs: &Value) -> Result<String, String> {
     let by = side_jobs::runner_for(Job::Workers, thread)?.ok_or("workers: off (setting workers)")?;
     if !by.has_tools() {

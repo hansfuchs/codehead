@@ -1,5 +1,4 @@
-//! CLI exports for the website and tools: hero frames, avatar frames, monolith frames, favicon,
-//! 1 frame as ANSI text, the raw shading as PPM.
+//! CLI exports for the website and tools: hero, avatar and monolith frames, the favicon, ANSI text, PPM.
 
 use std::io::Write;
 
@@ -17,9 +16,7 @@ pub fn moai_view(yaw: f32, pitch: f32) -> View {
     v
 }
 
-/// Frames for the website hero: frames <mode> <cols> <rows> <n> → JSON on stdout. 1 frame per
-/// turn step from -0.6 to 0.6 rad; per frame the glyphs and 1 tone digit per cell (0-5 by
-/// brightness, 6 an eye, space: blank).
+/// frames <mode> <cols> <rows> <n> → JSON: per frame glyphs + 1 tone digit per cell (0-5, 6 an eye, space blank).
 pub fn frames(args: &[String]) {
     let mode = MODES
         .iter()
@@ -67,9 +64,7 @@ pub fn frames(args: &[String]) {
     println!("{out}");
 }
 
-/// The website's crew: avatar-frames <fps> <seconds> <id>... → JSON on stdout. Per avatar id
-/// (`geo:40`, `regi:12 eyes=3`): its name, per status FPS*SECONDS frames of 4 rows (7 cells),
-/// and 1 spawn (the goo forming the sprite, 13x6 cells, then 0.5 s of the idle avatar).
+/// avatar-frames <fps> <seconds> <id>... → JSON: per avatar its name, FPS*SECONDS frames per status, 1 spawn.
 pub fn avatar_frames(args: &[String]) {
     use avatar::{Avatar, STATUSES, spawn};
     let fps: f32 = args.first().and_then(|s| s.parse().ok()).unwrap_or(12.0);
@@ -98,10 +93,7 @@ pub fn avatar_frames(args: &[String]) {
     println!("{}", serde_json::json!({ "fps": fps, "w": avatar::W, "h": avatar::H, "sw": spawn::CW, "sh": spawn::CH, "avatars": list }));
 }
 
-/// The website's monolith: monolith-frames <body> <cols> <rows> <n> → JSON on stdout. Braille.
-/// Per eye pattern, per turn step (-0.5..0.5 rad): the stone with every eye off (its sockets), as
-/// glyphs + 1 tone digit per cell (moai `frames`), and per eye dot the cells it lights (index,
-/// glyph). The page plays the talk of the dots live (status, pattern: hotkeys).
+/// monolith-frames <body> <cols> <rows> <n> → JSON: the stone with every eye off, and the cells each eye dot lights.
 pub fn monolith_frames(args: &[String]) {
     use std::sync::atomic::Ordering;
     let num = |i: usize, d: usize| args.get(i).and_then(|s| s.parse().ok()).unwrap_or(d);
@@ -199,9 +191,7 @@ pub fn monolith_frames(args: &[String]) {
     println!("{out}");
 }
 
-/// The favicon: the moai in braille, seen from below in profile, as an SVG of dots on the
-/// paper color. favicon <rows> <yaw> <pitch> <zoom> <focus>: rows of cells, 2x as many columns,
-/// so the dot grid is square.
+/// favicon <rows> <yaw> <pitch> <zoom> <focus>: the moai as an SVG of dots; 2x as many columns, a square grid.
 pub fn favicon(args: &[String]) {
     let num = |i: usize, d: f32| args.get(i).and_then(|s| s.parse().ok()).unwrap_or(d);
     let h = num(0, 8.0) as usize;

@@ -55,8 +55,7 @@ fn one_holder_at_a_time_a_dead_one_frees_the_lock() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The lock in DIR is free within 1 s: a child another test forks in parallel holds a copy of
-/// the lock's descriptor until its exec closes it (`O_CLOEXEC` acts at exec, not at fork).
+/// The lock is free within 1 s: a child forked by another test holds a copy of its descriptor until its exec.
 fn freed(dir: &std::path::Path) -> bool {
     (0..100).any(|_| {
         let free = held_in(dir).is_none();
@@ -69,8 +68,7 @@ fn freed(dir: &std::path::Path) -> bool {
     })
 }
 
-/// A git that prints its exec path: the git in that dir runs (0 xcrun trampoline); a git
-/// without one: itself.
+/// A git that prints its exec path: the git in that dir runs (0 xcrun trampoline); a git without one: itself.
 #[test]
 fn the_git_binary_is_the_one_in_its_exec_path() {
     use std::os::unix::fs::PermissionsExt;

@@ -1,6 +1,4 @@
-//! A sequence step's `check`: the agent reports the step done, codehead runs the check in the
-//! background, its exit code decides. Pass: the sequence moves on. Fail: the failures go to the
-//! agent; `CHECK_MAX` fails: the owner decides.
+//! A sequence step's `check`: codehead runs it once the agent reports the step done, its exit code decides.
 
 use super::sequence_guest::runner;
 use super::sequence_waits::report_owner_wait;
@@ -58,8 +56,7 @@ impl Host {
         Ok(json!({"checking": label}))
     }
 
-    /// A step's check ended: the sequence moves, or the failures go to the agent (`later`: the host
-    /// loop delivers them).
+    /// The sequence moves, or the failures go to the agent (`later`: the host loop delivers them).
     pub(super) fn sequence_check_done(&mut self, done: SequenceCheck) {
         let SequenceCheck { agent, node, result } = done;
         let Ok((_, mut state, _, nodes)) = sequence_ctx(&agent, self) else {
@@ -178,8 +175,7 @@ pub(super) fn read_verdict(request: &Value) -> Result<(bool, Vec<Finding>), Stri
     Ok((fail, blocking))
 }
 
-/// The 1st line of a finding's TEXT, at most `FINDING_CHARS`: the owner's call and the next round
-/// list 1 row per finding.
+/// At most `FINDING_CHARS`: the owner's call and the next round list 1 row per finding.
 fn first_line(text: &str) -> String {
     let line = text.trim().lines().next().unwrap_or_default().trim_end();
 

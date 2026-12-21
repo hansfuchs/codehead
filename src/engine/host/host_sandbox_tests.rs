@@ -33,8 +33,7 @@ fn saved_thread() -> store::Thread {
     thread
 }
 
-/// `>sandbox` on an idle agent: its session ends, the record lists it, its session id stays for
-/// the resume; again: back in the sandbox.
+/// `>sandbox` on an idle agent ends its session but keeps its session id for the resume; again: back in the sandbox.
 #[test]
 fn the_owner_lets_an_idle_agent_out_of_the_sandbox_and_back_in() {
     let thread = saved_thread();
@@ -83,8 +82,7 @@ fn a_busy_agent_or_a_stranger_stays_as_it_is() {
     let _ = store::delete(&thread.id);
 }
 
-/// The owner moved ada to another account mid-session: its windows and $ still go to the login
-/// its process runs.
+/// The owner moved ada to another account mid-session: windows and $ still go to the login its process runs.
 #[test]
 fn usage_goes_to_the_login_the_session_runs() {
     let thread = saved_thread();

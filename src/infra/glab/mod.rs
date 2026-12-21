@@ -1,5 +1,4 @@
-//! GitLab merge requests over the glab CLI: the list only (the merge tab's detail view reads
-//! GitHub). Every call blocks: the callers run them off the UI thread.
+//! GitLab merge requests over the glab CLI, the list only. Every call blocks: the callers run them off the UI thread.
 
 use std::process::Command;
 use std::time::Duration;
@@ -11,8 +10,7 @@ use crate::infra::gh::{Item, Listing, PrRef, Provider, State, absorb, iso};
 /// A glab call's deadline.
 const GLAB_MAX: Duration = Duration::from_secs(60);
 
-/// glab ARGS: its stdout. Err: why it failed. 0 call in the setup tutorial (tests: the PR list
-/// starts 0 read there).
+/// glab ARGS: its stdout. Err: why it failed. 0 call in the setup tutorial.
 fn glab(args: &[&str]) -> Result<String, String> {
     if crate::infra::tutorial::active().is_some() {
         return Err("tutorial: 0 GitLab calls".into());
@@ -83,8 +81,7 @@ fn parse_items(value: &Value) -> Vec<Item> {
         .collect()
 }
 
-/// The list of GitLab: the viewer's merge requests, the ones assigned to them or that wait for
-/// their review, the open ones of each group they belong to. A group GitLab refuses: skipped.
+/// The viewer's merge requests, those assigned or to review, the open ones of their groups. A refused group: skipped.
 pub(crate) fn listing() -> Result<Listing, String> {
     let login = api("user")?["username"].as_str().ok_or("glab: 0 login")?.to_string();
     let order = "order_by=updated_at&per_page=100";

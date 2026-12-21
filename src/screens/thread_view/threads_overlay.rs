@@ -1,5 +1,4 @@
-//! The threads key: the thread list in a box over the view, its filters on top. Typing filters,
-//! enter opens, esc or a click beside it closes.
+//! The threads key: the thread list in a box over the view, its filters on top.
 
 use super::{Exit, Frame, KeyCode, KeyEvent, MouseEvent, MouseEventKind, Position, Rect, View};
 use crate::features::thread_list::{Mode, Out, ThreadList};
@@ -110,8 +109,7 @@ impl View {
         true
     }
 
-    /// What the list's OUT means for the view. True: the view ends (another thread, the start
-    /// screen).
+    /// What the list's OUT means for the view. True: the view ends (another thread, the start screen).
     fn threads_overlay_out(&mut self, out: Out) -> bool {
         match out {
             // the thread in view picked: the box has done its job

@@ -32,8 +32,7 @@ pub(crate) enum Kind {
         ok: bool,
         output: String,
     },
-    /// codehead's own checks after a turn: the start (RUNNING: their kinds) or the end (RUNS: the
-    /// repo's commands and the red scanners; MOVED: a file changed while they ran). PID: the host.
+    /// codehead's own checks after a turn: RUNNING at the start, RUNS at the end. MOVED: a file changed while they ran.
     Checks {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         running: Vec<crate::engine::checks::Kind>,
@@ -60,8 +59,7 @@ pub(crate) enum Kind {
     },
     /// The agent started a turn.
     TurnStart,
-    /// The host scans the owner's $HOME for the agent's sandbox before its spawn (0 scan on
-    /// disk yet): the card shows `scanning…` until DONE.
+    /// The host scans the owner's $HOME before the agent's spawn: the card shows `scanning…` until DONE.
     Scan {
         done: bool,
     },
@@ -98,9 +96,7 @@ pub(crate) enum Kind {
     Error {
         message: String,
     },
-    /// The agent stopped on a usage limit: the host sends it `continue` at AT (unix ms), with
-    /// codehead open or not. AT 0: the wait is over, STATE says how: `back` (the agent works
-    /// again), `off` (a message came first, the owner's no), `failed` (it did not come back).
+    /// The agent hit a usage limit: the host sends `continue` at AT (unix ms). AT 0: the wait is over, STATE says how.
     Resume {
         at: u64,
         #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -109,8 +105,7 @@ pub(crate) enum Kind {
         #[serde(default, skip_serializing_if = "String::is_empty")]
         sub: String,
     },
-    /// The agent got a note of edits in its worktree since its last turn, not its own: SUMMARY
-    /// (1 line: who, files, line ranges).
+    /// The agent got a note of edits in its worktree that were not its own. SUMMARY: 1 line (who, files, line ranges).
     Edits {
         summary: String,
         /// Bytes of the note the agent got (0: older events).
@@ -123,9 +118,7 @@ pub(crate) enum Kind {
         system: u64,
         tools: u64,
     },
-    /// The owner ran COMMAND in the thread's worktree (shell mode, `!` in the prompt): its
-    /// OUTPUT (stdout and stderr, cut to 16 KB), its exit CODE (-1: 0 code, a signal / timeout),
-    /// the DIR it ran in (older events: none).
+    /// The owner ran COMMAND (`!` in the prompt). OUTPUT: cut to 16 KB; CODE -1: 0 code (a signal / timeout).
     Shell {
         command: String,
         output: String,
@@ -133,14 +126,12 @@ pub(crate) enum Kind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         dir: Option<String>,
     },
-    /// The thread's sequence moved: OP `set`, `step`, `wait`, `answer`, `skip`, `jump`, `switch`,
-    /// `queued`, `pending`, `role`, `finished`, `clear`; TEXT the line the thread shows.
+    /// The thread's sequence moved: OP says how (`set`, `step`, `wait`, …), TEXT is the line the thread shows.
     Sequence {
         op: String,
         text: String,
     },
-    /// A subagent of the agent (its master) started: ID (the tool call that started it), PARENT
-    /// (the subagent that started it; None: the master itself), what it does.
+    /// A subagent started. ID: the tool call that started it; PARENT: the subagent that did, None: the master itself.
     SubStart {
         id: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -166,14 +157,11 @@ pub(crate) enum Kind {
         state: String,
         result: String,
     },
-    /// Subagent ID, ended, runs again (its master sent it a message: Claude Code `SendMessage`).
-    /// A later `SubEnd` ends it again.
+    /// Subagent ID, ended, runs again (its master sent it a message). A later `SubEnd` ends it again.
     SubResume {
         id: String,
     },
-    /// The agent's context shrank (`> compact`): HOW `native` (the harness compacted, BEFORE →
-    /// AFTER tokens; 0: unknown) or `restart` (a fresh session, a side-model summary goes with its
-    /// next message), `started` (asked, the result comes later), `failed` (NOTE: why).
+    /// The agent's context shrank. HOW: `native`, `restart`, `started`, `failed` (NOTE: why). Tokens 0: unknown.
     Compact {
         how: String,
         #[serde(default, skip_serializing_if = "crate::domain::serialization::is_default")]
@@ -183,24 +171,20 @@ pub(crate) enum Kind {
         #[serde(default, skip_serializing_if = "String::is_empty")]
         note: String,
     },
-    /// A sub-thread of this thread (`>sub`): STATE `running` (started, TEXT: its task), `done` /
-    /// `failed` (TEXT: its result), `held` (a message waits for the sub-threads to end).
+    /// A sub-thread of this thread: STATE `running` (TEXT: its task), `done` / `failed` (TEXT: its result) or `held`.
     SubThread {
         id: String,
         title: String,
         state: String,
         text: String,
     },
-    /// The owner moved the thread to REPO (the edit form): a new worktree on BRANCH; FROM, the
-    /// work dir before, stays as it was.
+    /// The owner moved the thread to REPO: a new worktree on BRANCH; FROM, the work dir before, stays as it was.
     Moved {
         repo: String,
         branch: String,
         from: String,
     },
-    /// A turn of the agent ended, 0 other agent at work: REFS of other work it moved
-    /// (`engine::ref_guard`), LATER: what came or changed that runs as the owner later
-    /// (`engine::later_guard`).
+    /// A turn ended, 0 other agent at work. REFS: other work it moved; LATER: what runs as the owner later and changed.
     Guard {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         refs: Vec<MovedRef>,
@@ -209,9 +193,7 @@ pub(crate) enum Kind {
     },
 }
 
-/// A ref of other work an agent's turn moved: NAME (`refs/heads/main`), its object BEFORE the
-/// turn (empty: a replace ref that came), AFTER it (None: gone), WHOSE work it is (`default
-/// branch`, `thread "…"`, `checked out in ~/x`, `tag`, `replace ref`).
+/// A ref of other work an agent's turn moved. BEFORE empty: a replace ref that came; AFTER None: gone.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct MovedRef {
     pub name: String,

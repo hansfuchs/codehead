@@ -1,8 +1,4 @@
-//! "commit all" on a checkout that several threads share (main, a worktree): 1 commit per thread.
-//! Each uncommitted file goes to the thread that wrote it last: a file tool call of its agents
-//! (Edit, Write) counts before the end of a turn whose tree changed the file
-//! (`engine::edits::own_paths`: on a shared checkout it holds what others wrote meanwhile). A
-//! file 0 thread wrote (the owner's): the shipping thread's.
+//! "commit all" on a shared checkout: 1 commit per thread, each file to the thread that wrote it last.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -12,8 +8,7 @@ use crate::engine::store::{self, Kind};
 /// File tool calls: their input names the file they write.
 const FILE_TOOLS: [&str; 4] = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
 
-/// The evidence that a thread wrote a file. A file tool call outranks a turn's tree, then the
-/// later one wins.
+/// The evidence that a thread wrote a file. A file tool call outranks a turn's tree, then the later one wins.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Mark {
     pub tool: bool,
@@ -35,8 +30,7 @@ pub(crate) struct Group {
     pub files: Vec<String>,
 }
 
-/// DIRTY split among CLAIMS: the other threads' groups (0 empty, in CLAIMS order), last
-/// SHIPPER's (it can be empty). A tie goes to SHIPPER.
+/// DIRTY split among CLAIMS: SHIPPER's group is last and can be empty, the others never. A tie goes to SHIPPER.
 pub(crate) fn split(dirty: &[String], shipper: &str, claims: &[Claim]) -> Vec<Group> {
     let mut groups: Vec<Group> = claims
         .iter()
@@ -118,8 +112,7 @@ fn claim(top: &Path, id: &str) -> Claim {
     }
 }
 
-/// The file (from TOP) a call of tool NAME with INPUT writes. None: 0 file tool, a file
-/// outside TOP.
+/// The file (from TOP) a tool call writes. None: 0 file tool, or a file outside TOP.
 fn tool_file(top: &Path, name: &str, input: &serde_json::Value) -> Option<String> {
     if !FILE_TOOLS.contains(&name) {
         return None;

@@ -1,7 +1,4 @@
-//! A side job on an OpenAI-compatible server (`POST <endpoint>/chat/completions`): Ollama,
-//! LM Studio, vLLM, llama.cpp, any hosted one. Over `curl` (as the rest of codehead's HTTP).
-//! The key: `$CODEHEAD_API_KEY_<NAME>`, else `$CODEHEAD_API_KEY` (unset: 0 key, as local servers
-//! want), in a 0600 file for curl, never on the command line.
+//! A side job on an OpenAI-compatible server over `curl`; the key goes in a 0600 file, never on the command line.
 
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
@@ -38,8 +35,7 @@ pub(super) fn ask(endpoint: &str, model: &str, ask: &Ask) -> Result<String, Stri
     content(&result?)
 }
 
-/// The request: system + user message; with a schema also `response_format` (servers without
-/// it still get the rule in the prompt).
+/// The request. A schema also goes in as `response_format`; servers without it still get the rule in the prompt.
 pub(super) fn body(model: &str, ask: &Ask) -> Value {
     let mut body = json!({
         "model": model,

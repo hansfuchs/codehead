@@ -1,6 +1,4 @@
-//! The blank-line rules, by indentation and a few words: 0 parser per language. A body is the
-//! lines deeper than its opening line; its statements are the lines at its own indent, plus the
-//! lines that go on from them (deeper lines, closers, continuations).
+//! The blank-line rules, by indentation and a few words: 0 parser per language.
 
 use std::sync::LazyLock;
 
@@ -76,8 +74,7 @@ static DECL: LazyLock<Regex> = LazyLock::new(|| {
         r"^(let|const|var|val|auto|final|local|my|import)\s|^[A-Za-z_$][\w.$]*(\s*,\s*[A-Za-z_$][\w.$]*)*\s*:=|^[\w<>\[\],.?]+\s+[a-z_]\w*\s*(=([^=]|$)|;)",
     )
 });
-// an assignment sets up like a declaration where 0 keyword declares (Python, shell, Ruby): in a
-// language of `;` it is a step
+// an assignment is setup only where 0 keyword declares (Python, shell, Ruby); in a language of `;` it is a step
 static ASSIGN: LazyLock<Regex> = LazyLock::new(|| {
     regex(r"^[A-Za-z_$][\w.$]*(\[[^\]]*\])?(\s*,\s*[A-Za-z_$][\w.$]*)*\s*([-+*/|&^%]|<<|>>)?=([^=]|$)")
 });
@@ -370,8 +367,7 @@ fn setup(lines: &[Line], units: &[Unit]) -> Vec<bool> {
     setup
 }
 
-/// GUARD is an early exit that stays under BEFORE: a 1-line guard too, or the declaration of a
-/// variable it uses.
+/// GUARD, an early exit, stays under BEFORE: BEFORE is a 1-line guard too, or declares a variable GUARD uses.
 fn guards(lines: &[Line], before: &Unit, guard: &Unit) -> bool {
     let text = head(&lines[guard.head]);
     if guard.comment || guard.start != guard.head || !(GUARD.is_match(text) || exits(lines, guard)) {

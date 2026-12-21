@@ -3,9 +3,7 @@ use super::{
     wrap,
 };
 
-/// The quest panel: the page of the current quest only. A row of dots (1 per quest), its title,
-/// its concept (what, when), its tasks (✓ done, › next with its keys, ○ later), its docs link.
-/// The basics done, 0 advanced task yet: the stop offer on top.
+/// The quest panel: the current quest only. The basics done, 0 advanced task yet: the stop offer on top.
 pub(super) fn panel_lines(coach: &Coach, width: u16) -> Vec<Line<'static>> {
     let width = width as usize;
     let cur = coach.current();
@@ -134,8 +132,7 @@ fn append_quest_details(
     lines
 }
 
-/// The rows around the view: header, the border, the quest panel (or the task on the top row),
-/// the footer.
+/// The rows around the view: header, border, the quest panel (or the task on the top row), footer.
 pub(super) fn chrome(frame: &mut ratatui::Frame, coach: &Coach, dry: bool, view: Rect, side: Option<Rect>) {
     let geometry = draw_header(frame, dry, view, side);
 

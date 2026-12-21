@@ -1,6 +1,4 @@
-//! The PRs (GitLab: MRs) of a branch, for status back. The forge comes from the checkout's
-//! `origin`: github.com → `gh`, else `glab`. Until codehead has its `Forge` trait (stacks), this
-//! is the trackers' 1 forge read.
+//! The PRs (GitLab: MRs) of a branch, for status back; `origin` picks the forge: github.com → `gh`, else `glab`.
 
 use std::path::Path;
 

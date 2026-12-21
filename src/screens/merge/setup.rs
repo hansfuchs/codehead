@@ -1,8 +1,7 @@
 use super::{HashMap, Instant, Menu, Merge, MergeLayout, PathBuf, PrRef, Rect, Sources, Sub, Tab};
 
 impl Merge {
-    /// The merge tab of a thread: its PRs come from SOURCES (read in the background).
-    /// The merge tab of thread ID: its PRs of the last read at once (a read follows).
+    /// The merge tab of thread ID: its PRs of the last read at once, a background read follows.
     pub(crate) fn for_thread(id: &str) -> Merge {
         let prs = if cfg!(test) {
             Vec::new()

@@ -14,8 +14,7 @@ pub(crate) fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
     crate::infra::git::run(dir, &args, None, None)
 }
 
-/// The base the branch gets compared with: its merge-base with the remote's default branch
-/// (label: `origin/main`). On the default branch itself, or 0 remote: HEAD (uncommitted only).
+/// The merge-base with the remote's default branch, and its label. On that branch or 0 remote: HEAD.
 pub(crate) fn base(dir: &Path) -> (String, String) {
     let head = || ("HEAD".to_string(), "HEAD".to_string());
 
@@ -59,14 +58,12 @@ fn state_exists(dir: &Path, state_path: PathBuf) -> bool {
         dir.join(state_path).exists()
     }
 }
-/// The uncommitted changes of DIR (staged + unstaged + untracked, against HEAD); the base,
-/// ahead / behind and the commits as for the branch.
+/// The uncommitted changes of DIR against HEAD; the base, ahead / behind and the commits as for the branch.
 #[cfg(test)]
 pub(crate) fn load(dir: &Path) -> Result<Changes, String> {
     load_from(dir, false)
 }
-/// ALL: the branch's changes against its merge-base (commits + uncommitted), else the
-/// uncommitted ones (against HEAD). `rev`: the diff's base.
+/// ALL: the branch's changes against its merge-base, else the uncommitted ones (against HEAD).
 pub(crate) fn load_from(dir: &Path, all: bool) -> Result<Changes, String> {
     git(dir, &["rev-parse", "--is-inside-work-tree"]).map_err(|_| "not a git worktree".to_string())?;
     let (mb, label) = base(dir);
@@ -80,8 +77,7 @@ pub(crate) fn load_from(dir: &Path, all: bool) -> Result<Changes, String> {
 
     let rev = if all { mb.clone() } else { head };
 
-    // plumbing: `git diff` refreshes the index and writes it (stat-only changes, even with
-    // --no-optional-locks), the watcher sees the write: 1 more read per read
+    // plumbing: `git diff` writes the index even with --no-optional-locks, the watcher sees it: 1 more read per read
     let diff = git(
         dir,
         &["diff-index", "-p", "-M", "--no-color", "--no-ext-diff", "-U3", &rev],
@@ -131,8 +127,7 @@ pub(crate) fn load_from(dir: &Path, all: bool) -> Result<Changes, String> {
         git_dir,
     })
 }
-/// The untracked files of DIR as new-file diffs into FILES: their paths. Nested repos (a
-/// subagent's worktree), temp files of atomic writes and a sandbox's empty mount points stay out.
+/// The untracked files of DIR into FILES, without nested repos, temp files and a sandbox's empty mount points.
 fn add_untracked(dir: &Path, files: &mut Vec<FileDiff>) -> HashSet<String> {
     let others = git(dir, &["ls-files", "--others", "--exclude-standard", "-z"]).unwrap_or_default();
     let mut fresh = HashSet::new();
@@ -151,9 +146,7 @@ fn add_untracked(dir: &Path, files: &mut Vec<FileDiff>) -> HashSet<String> {
 
     fresh
 }
-/// The paths of `git diff-files --numstat -z` output TEXT (`<added>\t<removed>\t<path>\0`).
-/// Numstat compares contents: a file with a new stat and the same text is not in it (`--name-only`
-/// lists it, the index unrefreshed).
+/// Paths of `git diff-files --numstat -z`. Numstat compares contents: a new stat with the same text is not in it.
 pub(crate) fn numstat_paths(text: &str) -> HashSet<String> {
     text.split('\0')
         .filter_map(|entry| entry.splitn(3, '\t').nth(2))
@@ -199,8 +192,7 @@ pub(crate) fn parse_pr(value: &serde_json::Value) -> Option<Pr> {
 
     Some(pr)
 }
-/// The failed CI log of DIR's branch (the latest failed run, last 150 lines) as a message for
-/// the lead.
+/// The failed CI log of DIR's branch (the latest failed run, last 150 lines) as a message for the lead.
 pub(crate) fn ci_fix_message(dir: &Path) -> Result<String, String> {
     let gh = |args: &[&str]| crate::infra::gh::in_dir(Some(dir), args, None);
 
@@ -233,8 +225,7 @@ pub(crate) fn ci_fix_message(dir: &Path) -> Result<String, String> {
         run["url"].as_str().unwrap_or_default()
     ))
 }
-/// The patch of the hunk of PATH that holds new-side LINE: from the worktree-vs-index diff
-/// (CACHED: the index-vs-HEAD diff, to unstage), -U0. Err: 0 such hunk.
+/// The -U0 patch of the hunk of PATH that holds new-side LINE. CACHED: from index vs HEAD, to unstage.
 pub(crate) fn hunk_patch(dir: &Path, path: &str, line: u32, cached: bool) -> Result<String, String> {
     let mut args = vec!["diff", "--no-color", "--no-ext-diff", "-U0"];
 
@@ -248,8 +239,7 @@ pub(crate) fn hunk_patch(dir: &Path, path: &str, line: u32, cached: bool) -> Res
     pick_hunk(&diff, line)
         .ok_or_else(|| format!("0 {} hunk at {path}:{line}", if cached { "staged" } else { "unstaged" }))
 }
-/// Header + the hunk of unified diff DIFF (1 file, -U0) whose new side holds LINE (a removal:
-/// the line after it).
+/// Header + the hunk of DIFF (1 file, -U0) whose new side holds LINE (a removal: the line after it).
 pub(crate) fn pick_hunk(diff: &str, line: u32) -> Option<String> {
     let mut head = String::new();
     let mut hunks: Vec<(u32, u32, String)> = Vec::new();

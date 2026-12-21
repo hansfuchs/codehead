@@ -20,8 +20,7 @@ try 'touch "$PROBE_ROOT/foreign/file"' write_foreign
 try 'git -C "$PROBE_MAIN" worktree prune && test ! -d "$PROBE_MAIN/.git/worktrees/gone"' prune_stale
 "#;
 
-/// A repo `app` with the linked worktrees `own` and `peer` in codehead's worktrees dir, outside
-/// the temp dir (the sandbox writes temp). `foreign`: a dir of another repo named `app`.
+/// A repo `app` with 2 linked worktrees, outside temp (the sandbox writes temp). `foreign`: another repo named `app`.
 struct Repo {
     base: PathBuf,
     main: PathBuf,
@@ -74,8 +73,7 @@ impl Repo {
         self.main.join(".git")
     }
 
-    /// A linked worktree NAME whose checkout was deleted, with the empty `config.worktree` an
-    /// earlier sandbox start wrote (`ensure_guarded`).
+    /// A linked worktree whose checkout was deleted, with the empty `config.worktree` of an earlier sandbox start.
     fn stale(&self, name: &str) -> PathBuf {
         let checkout = self.root.join(name);
         let git_dir = self.common().join("worktrees").join(name);
@@ -153,8 +151,7 @@ fn linked_names_each_worktree_and_peers_leave_the_own_one_out() {
     let _ = std::fs::remove_dir_all(&repo.base);
 }
 
-/// A worktree `git worktree prune` deletes gets 0 guard: the prune must pass in the sandbox.
-/// A locked one stays (git keeps it).
+/// A worktree `git worktree prune` deletes gets 0 guard: the prune must pass in the sandbox. A locked one stays.
 #[test]
 fn a_stale_worktree_is_no_peer_unless_locked() {
     let repo = Repo::new("stale");
@@ -223,8 +220,7 @@ fn private_and_jobs_keep_the_other_worktrees_out_of_reach() {
     let _ = std::fs::remove_dir_all(&repo.base);
 }
 
-/// The proof in the real sandbox: `git worktree add` passes, a peer's checkout takes files
-/// and commits, what names a program or a git dir in the peer stays read only.
+/// In the real sandbox `git worktree add` and a peer's commits pass; what names a program or a git dir is read only.
 #[test]
 fn a_sandboxed_agent_adds_a_worktree_and_writes_its_peers() {
     let backend = match crate::infra::sandbox::backend() {
@@ -285,8 +281,7 @@ fn a_sandboxed_agent_adds_a_worktree_and_writes_its_peers() {
     let _ = std::fs::remove_dir_all(&repo.base);
 }
 
-/// Local CI's slots in `~/.cache` and a worktree in temp: a tool's own. A thread's worktree,
-/// the owner's checkout: never.
+/// Local CI's slots in `~/.cache` and a worktree in temp are a tool's own; a thread's worktree never is.
 #[test]
 fn worktrees_in_cache_or_temp_are_a_tools_own() {
     let home = Path::new("/h");
@@ -316,8 +311,7 @@ fn a_worktree_thread_writes_its_main_checkout_but_never_its_head() {
     let _ = std::fs::remove_dir_all(&repo.base);
 }
 
-/// The proof in the real sandbox: a commit on the main checkout passes, a switch of its branch
-/// and a write of its checks fail.
+/// In the real sandbox a commit on the main checkout passes, a switch of its branch and a write of its checks fail.
 #[test]
 fn a_sandboxed_worktree_agent_commits_on_main() {
     let backend = match crate::infra::sandbox::backend() {

@@ -1,6 +1,4 @@
-//! GitHub's GraphQL quota (points per hour, shared by every gh call of the account) as its
-//! answers report it, and 1 log line per gh call (`<data>/logs/gh.log`: what each read costs).
-//! A quota that runs low stretches every background poll: the owner's own gh keeps its share.
+//! GitHub's GraphQL quota and 1 log line per gh call: a low quota stretches every background poll.
 
 use std::io::Write;
 use std::sync::Mutex;
@@ -62,8 +60,7 @@ pub(crate) fn quota() -> Option<Quota> {
     (last.reset > now_secs()).then_some(last)
 }
 
-/// How much longer a background poll waits with QUOTA left: x1 above 30 %, x4 above 10 %, x20
-/// below.
+/// How much longer a background poll waits with QUOTA left: x1 above 30 %, x4 above 10 %, x20 below.
 pub(super) fn factor(quota: Option<Quota>) -> u32 {
     let Some(quota) = quota.filter(|quota| quota.limit > 0) else {
         return 1;
@@ -119,8 +116,7 @@ pub(super) fn log(what: &str, took: Duration, ok: bool, cost: Option<u64>) {
     }
 }
 
-/// A GraphQL QUERY in the log: its 1st field after the quota (`search`, `repository`, …), max. 60
-/// chars.
+/// A GraphQL QUERY in the log: its 1st field after the quota (`search`, `repository`, …), max. 60 chars.
 pub(super) fn query_label(query: &str) -> String {
     let body = query.split_once('{').map_or(query, |(_, body)| body);
     let body = body.strip_prefix(RATE_LIMIT).unwrap_or(body);

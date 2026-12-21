@@ -29,10 +29,7 @@ pub(super) fn level(depth: usize, command: &Command) -> Level {
     }
 }
 
-/// Rows of menu LEVEL that match Q: indices into COMMANDS / KINDS / the `sandbox` rows. The
-/// commands in their sections' order, in a section the best match first; the other menus: prefix
-/// first, then names that hold Q; the repos bottom-up, the best match at the bottom. `branch`:
-/// only with a thread.
+/// Rows of menu LEVEL that match QUERY, as indices into COMMANDS / KINDS / the `sandbox` rows or the repos.
 pub(super) fn menu(level: Level, query: &str, command: &Command) -> Vec<usize> {
     let mut rows = ranked(level, query, command);
 
@@ -205,8 +202,7 @@ pub(super) fn activate_command(input: &mut TextArea, at: Pos, query: &str, comma
     }
 
     if TASKS.contains(&i) {
-        // `>sub ` / `>split ` stays in the text: the task follows (@agent, #shortcut, any
-        // text); the send runs it
+        // `>sub ` / `>split ` stays in the text: the task follows, the send runs it
         input.replace_to_cursor(at, &format!(">{} ", COMMANDS[i].0));
         self::reset(command);
         return ControlFlow::Break(());

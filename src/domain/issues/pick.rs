@@ -1,5 +1,4 @@
-//! An issue → a task: its text, comments, images (downloaded for the agent), and the line that
-//! makes the tracker link the PR.
+//! An issue → a task: its text, comments, images, and the line that makes the tracker link the PR.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -43,8 +42,7 @@ pub(crate) fn fetch(repo: &Path, id: &str) -> Result<Pick, String> {
     })
 }
 
-/// The task of ISSUE: title (the thread's title), source line, body, comments, IMAGES (url,
-/// file), REFERENCE (`Closes #12`) for the PR text.
+/// The task of ISSUE. IMAGES: (url, file). REFERENCE: the line for the PR text (`Closes #12`).
 pub(crate) fn task_text(
     kind: Kind,
     issue: &Issue,
@@ -98,8 +96,7 @@ fn day(created: &str) -> &str {
     created.split('T').next().unwrap_or(created)
 }
 
-/// The project URL of issue URL (GitLab's relative `/uploads/…` join it): the part before
-/// `/-/issues/` or `/issues/`.
+/// The part of issue URL before `/-/issues/` or `/issues/`: GitLab's relative `/uploads/…` join it.
 fn project_url(url: &str) -> String {
     url.split("/-/issues/")
         .next()

@@ -107,8 +107,7 @@ impl View {
         toggle_resolved_view(self, ci)
     }
 
-    /// Add a comment TEXT on SPOTS (1 per file); the selection it was on clears; the rows show
-    /// it at once.
+    /// Adds a comment TEXT on SPOTS (1 per file); the selection it was on clears.
     #[cfg(test)]
     pub(crate) fn add_comment(&mut self, spots: &[Spot], text: &str) {
         self.add_comment_at(spots, text, crate::domain::changes::rank::Level::default());

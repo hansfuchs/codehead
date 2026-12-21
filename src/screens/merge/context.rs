@@ -54,8 +54,7 @@ impl Merge {
         Some(text)
     }
 
-    /// Where the context menu opens: the PR diff: as in the changes view; the overview: above /
-    /// below the stop in focus.
+    /// Where the context menu opens: in the PR diff as in the changes view, in the overview next to the stop in focus.
     pub(crate) fn ctx_place(&mut self, area: Rect) -> crate::ui::context_menu::Place {
         if self.tab_ref().is_some_and(|tab| tab.sub == Sub::Changes)
             && let Some(view) = self.changes_view()

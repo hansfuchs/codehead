@@ -228,8 +228,7 @@ fn update_watch_roots(
 
     tree::apply(watcher, ops);
 
-    // new roots: what happened before their watch is unknown (the 1st set: the readers read
-    // everything at their start)
+    // new roots: what happened before their watch is unknown (at the 1st set the readers read all anyway)
     if !roots_watched.is_empty() {
         publish_rescans(&added);
     }
@@ -237,9 +236,7 @@ fn update_watch_roots(
     *roots_watched = want;
 }
 
-/// The watch ops of root PATH: a git work tree 1 per dir it does not ignore (inotify; `FSEvents`:
-/// the whole tree, see `tree::PER_DIR`), a dir without git its own entries, the threads dir and
-/// a git dir all below them.
+/// The watch ops of root PATH: a work tree without its ignored dirs, a dir without git only its own entries.
 pub(super) fn root_ops(watch: &mut Watch, path: &Path) -> Vec<notify::PathOp> {
     if watch.plain.contains(path) {
         return vec![notify::PathOp::watch_non_recursive(path.to_path_buf())];

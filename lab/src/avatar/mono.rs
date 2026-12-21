@@ -1,8 +1,4 @@
-//! Monoliths: the moai's successor as a slab of stone in the style of the CONTROL monoliths and
-//! the regis' bodies. 16 bodies (slabs and columns at different angles and slopes, an inverted
-//! pyramid, slabs with moons or rocks that hover around them) x the eye patterns of regi.rs.
-//! Weathered, unpolished stone lit from above, as the moai. The eye dots sit on the front as
-//! coral lights; a dot that is off leaves its socket. They talk as in regi.rs.
+//! Monoliths: 16 weathered stone slabs and columns lit from above, with the eye patterns of regi.rs as lights.
 
 use super::regi::{PATTERNS, Pattern, TALKS, Talk, lit};
 use super::sdf::{EYE, STONE, V};

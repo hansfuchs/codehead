@@ -1,5 +1,4 @@
-//! 1 measurement: hyperfine in rounds that swap the order (base, branch · branch, base …), each
-//! round's `--export-json` read back; the samples of every round pooled per side.
+//! 1 measurement: hyperfine in rounds that swap the order of base and branch, the samples pooled per side.
 
 use std::path::Path;
 use std::time::Duration;
@@ -18,8 +17,7 @@ pub(crate) struct Samples {
     pub branch: Vec<f64>,
 }
 
-/// The 2 checkouts and where hyperfine runs (their common parent: the sandbox lets it write in
-/// both).
+/// The 2 checkouts and their common parent, where hyperfine runs: the sandbox lets it write in both.
 pub(crate) struct Sides<'paths> {
     pub root: &'paths Path,
     pub base: &'paths Path,
@@ -125,9 +123,7 @@ fn hyperfine(
     Ok(json)
 }
 
-/// The `base` and `branch` samples of 1 hyperfine export JSON: hyperfine 1.x (`command` = the
-/// name, `times`, `memory_usage_byte`) and 2.x (`name`, `measurements[].time_wall_clock`,
-/// `memory_peak_resident`).
+/// The `base` and `branch` samples of 1 hyperfine export JSON, in the 1.x or the 2.x format.
 pub(crate) fn parse_export(json: &str, metric: Metric) -> Result<(Vec<f64>, Vec<f64>), String> {
     let data: Value = serde_json::from_str(json).map_err(|error| format!("hyperfine json: {error}"))?;
 

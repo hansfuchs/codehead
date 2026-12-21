@@ -46,8 +46,7 @@ fn draw_bars(frame: &mut Frame, view: &mut View) {
     filter_row::draw_query(frame, view.layout.filter_rect, input, &look);
 }
 
-/// The rows pinned on top while row TOP shows: its box's head (+ the why under it), once
-/// the head scrolled out of view. 0: TOP is a head, between the boxes or after one.
+/// The rows pinned on top while row TOP shows: its box's head, once it scrolled out of view. Empty: TOP is a head.
 fn pinned(top: usize, view: &View) -> Vec<usize> {
     let Some(row) = view.layout.rows.get(top) else {
         return Vec::new();
@@ -83,8 +82,7 @@ fn draw_row(frame: &mut Frame, rect: Rect, i: usize, x0: u16, width: u16, view: 
     let buf = frame.buffer_mut();
 
     if view.selected(i) {
-        // a selected line: a bar in the gutter, its text on the selection tint (the sign
-        // column keeps its color)
+        // a selected line: a bar in the gutter, its text on the selection tint (the sign column keeps its color)
         theme::picked(buf, rect, Some(rect.x), true);
     }
 

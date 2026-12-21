@@ -1,5 +1,4 @@
-//! Which lines start inside a string, a block comment or a heredoc: a blank line inserted there
-//! changes what the program does. The scan judges code only, never such a line.
+//! Which lines start inside a string, block comment or heredoc: a blank line there changes what the program does.
 
 use std::sync::LazyLock;
 
@@ -35,8 +34,7 @@ enum State {
     Heredoc(String),
 }
 
-/// Per line of LINES: true when the line starts inside a string, block comment or heredoc of
-/// SYNTAX (the flags above).
+/// Per line: true when it starts inside a string, block comment or heredoc of SYNTAX (the flags above).
 pub(crate) fn masked(lines: &[&str], syntax: u16) -> Vec<bool> {
     let mut state = State::Code;
 

@@ -73,11 +73,7 @@ impl View {
         }
     }
 
-    /// `>reload`: the idle sessions of the thread's agents end; each agent's next message starts
-    /// a new harness process (resumed: the conversation stays) with the MCP servers and settings
-    /// of now. A busy agent: after its turn.
-    /// The token report into the thread's log as a shell block: the owner sees it, the agents
-    /// never get it (0 tokens).
+    /// The token report into the thread's log as a shell block: the agents never get it (0 tokens).
     pub(super) fn token_report(&mut self) {
         if cfg!(test) {
             return;
@@ -120,8 +116,7 @@ impl View {
         });
     }
 
-    /// `> handoff`: the new thread opens at once; the side model writes its handoff document
-    /// meanwhile (it lands in the new thread's prompt).
+    /// `> handoff`: the new thread opens at once, the side model's handoff document lands in its prompt later.
     pub(super) fn handoff(&mut self) {
         if !self.thread.busy.is_empty() {
             self.toast("handoff: wait for the turn to end");
@@ -152,8 +147,7 @@ impl View {
         self.handoff == Handoff::HandedOff
     }
 
-    /// The handoff document of this thread: on its way (the prompt waits), in the prompt, or
-    /// failed (a toast). True: it changed.
+    /// The handoff document of this thread: on its way, in the prompt, or failed (a toast). True: it changed.
     pub(super) fn poll_handoff(&mut self) -> bool {
         if self.handoff != Handoff::Waiting {
             return false;
@@ -243,8 +237,7 @@ fn log_token_report(id: &str) -> Result<(), String> {
     store::append(id, &event)
 }
 
-/// The toast of a branch of AGENTS ((name, harness)): Claude Code and Codex fork their sessions;
-/// an ACP agent forks with `session/fork` where it offers it, else its new session gets the log.
+/// The toast of a branch of AGENTS ((name, harness)): an ACP agent without `session/fork` gets the log instead.
 fn branch_toast(agents: &[(String, String)]) -> String {
     let fresh: Vec<&str> = agents
         .iter()

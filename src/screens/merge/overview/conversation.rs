@@ -345,8 +345,7 @@ fn append_comment(overview: &mut OverviewRows<'_>, panel: &Panel, position: usiz
     append_reactions(overview, panel, stop, comment);
 }
 
-/// The fold COMMENT's head row opens and closes, open?: a resolved thread's panel (`THREAD`),
-/// the text of a comment GitHub hides (`HIDDEN`).
+/// The fold COMMENT's head row toggles, open?: a resolved thread's panel or the text of a comment GitHub hides.
 fn comment_fold(
     overview: &OverviewRows<'_>,
     panel: &Panel,

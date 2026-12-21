@@ -1,8 +1,7 @@
 use super::{Frame, KeyCode, KeyEvent, Path, PathBuf, Rect, View, store, tilde};
 
 impl View {
-    /// The repo roots the thread works in (its work dir 1st), with their labels
-    /// (`repo ⎇ branch`); 0 repo: the work dir.
+    /// The repo roots the thread works in (its work dir 1st) with their labels; 0 repo: the work dir.
     pub(super) fn ide_dirs(&self) -> Vec<(PathBuf, String)> {
         let mut dirs: Vec<PathBuf> = Vec::new();
         let all = store::load(&self.id).map_or_default(|thread| thread.all_checkouts());
@@ -135,8 +134,7 @@ impl View {
         self.ide.ide_rows = drawn;
     }
 
-    /// Start the IDE with ARGS (by its kind); the toast names WHAT, else why not; once: the trust hint.
-    /// TARGET (file, line; None: the worktree): a window that has the worktree open gets it.
+    /// Start the IDE with ARGS; the toast names WHAT, else why not. A window with TARGET's worktree open gets it.
     pub(super) fn open_editor(
         &mut self,
         args: impl Fn(crate::infra::editor::Kind) -> Vec<std::ffi::OsString>,

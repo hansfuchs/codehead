@@ -1,5 +1,4 @@
-//! What the editor of the code tab knows: the file, the lines, the selection, the files with
-//! unsaved edits. Asked off the UI thread; an editor that does not answer is never guessed for.
+//! What the code tab's editor knows, asked off the UI thread; one that does not answer is never guessed for.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};

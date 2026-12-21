@@ -106,8 +106,7 @@ pub(crate) fn a_sandboxed_git_config_change_waits_for_the_owner_then_runs() {
     let _ = std::fs::remove_dir_all(&repo);
 }
 
-/// An agent's token: its own ops under its own name; the owner's ops refused; another thread's
-/// host refuses it.
+/// An agent's token allows its own ops under its own name only; another thread's host refuses it.
 #[test]
 pub(crate) fn an_agent_token_sends_only_agent_ops() {
     let (server, client) = UnixStream::pair().unwrap();

@@ -1,5 +1,4 @@
-//! Imports between layers. engine, infra, domain: 0 UI. ui: 0 features. features: 0 code of
-//! another feature, 0 screens. screens compose the features.
+//! Imports between layers: engine, infra, domain have 0 UI, ui 0 features, a feature 0 code of another one.
 
 use crate::tree::{feature_of, parts};
 use crate::{Finding, Source};

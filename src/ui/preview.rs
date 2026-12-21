@@ -25,8 +25,7 @@ pub(crate) const SHOWN_MAX: u64 = 2 * 1024 * 1024;
 /// Max. renders kept: 1 per file (its newest), this many files.
 const CACHED_MAX: usize = 64;
 
-/// The text of PATH for a preview: a regular file only (a FIFO or `/dev/zero` behind a link
-/// never blocks or fills the memory), its first `SHOWN_MAX` bytes. Err: why 0 text.
+/// The first `SHOWN_MAX` bytes of PATH, a regular file only: a FIFO or `/dev/zero` would block or fill the memory.
 pub(crate) fn read_shown(path: &std::path::Path) -> Result<String, String> {
     use std::fmt::Write;
     use std::io::Read;
@@ -150,8 +149,7 @@ fn poll_previews(previews: &mut Previews) -> bool {
             previews.pending = None;
         }
 
-        // 1 render per file (its newest), `CACHED_MAX` files: a file an agent rewrites each
-        // second never grows the cache
+        // 1 render per file, `CACHED_MAX` files: a file an agent rewrites each second never grows the cache
         previews.cache.retain(|cached, _| cached.0 != key.0);
 
         if previews.cache.len() >= CACHED_MAX

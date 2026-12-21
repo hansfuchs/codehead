@@ -76,8 +76,7 @@ fn thread_draw_250_turns() {
     }
 }
 
-/// A streamed chunk on a long thread (the live text is the only new item). At 60 frames a
-/// second this is the stream's CPU cost.
+/// A streamed chunk on a long thread: at 60 frames a second this is the stream's CPU cost.
 #[test]
 #[ignore = "perf: just perf"]
 fn thread_draw_2000_turns_streaming() {
@@ -96,8 +95,7 @@ fn thread_draw_2000_turns_streaming() {
     let mut chunk = 0;
     let mut previous = chat::Drawn::default();
 
-    // the 1st call: the thread opens (every row laid out once, about 21 ms at 2000 turns); each
-    // chunk after it keeps the earlier turns' rows (`chat::prefix`)
+    // the 1st call lays out every row once (about 21 ms at 2000 turns), each later chunk keeps the earlier rows
     bench_within(
         "thread draw 2000 turns, 1 streamed chunk",
         std::time::Duration::from_millis(40),
@@ -126,8 +124,7 @@ fn thread_draw_2000_turns_streaming() {
     );
 }
 
-/// ctrl+f in a long chat: 1 key of the query runs the match over every message (cold: the
-/// texts of the items built once).
+/// ctrl+f in a long chat: 1 key of the query runs the match over every message.
 #[test]
 #[ignore = "perf: just perf"]
 fn chat_search_1k_turns() {
@@ -163,8 +160,7 @@ fn frame_paint_200x60() {
     });
 }
 
-/// A key in the code tab's editor until its frame: the key's bytes to the PTY, then the whole
-/// view drawn, the editor's full 100x60 grid in it, the chat right of it.
+/// A key in the code tab's editor until its frame: its bytes to the PTY, then the whole view drawn.
 #[test]
 #[ignore = "perf: just perf"]
 fn code_tab_key_to_frame_200x60() {
@@ -177,8 +173,7 @@ fn code_tab_key_to_frame_200x60() {
     bench("code tab: key → frame 200x60", || step('x'));
 }
 
-/// A frame while the editor floods its PTY (5 MB, a build log in a terminal): the parser and
-/// the draw share the grid's lock.
+/// A frame while the editor floods its PTY (5 MB): the parser and the draw share the grid's lock.
 #[test]
 #[ignore = "perf: just perf"]
 fn code_tab_frame_in_a_flood_200x60() {
@@ -201,8 +196,7 @@ fn code_tab(script: &str) -> impl FnMut(char) {
     crate::screens::thread_view::code_key_frame(std::path::Path::new(env!("CARGO_MANIFEST_DIR")), editor, (200, 60))
 }
 
-/// 8 agents' avatars in 1 frame (a thread with a full crew): the solid render casts 4 rays per
-/// dot, the outline 1; the heaviest shapes of each family.
+/// 8 agents' avatars in 1 frame, the heaviest shapes of each family (the solid render casts 4 rays per dot).
 #[test]
 #[ignore = "perf: just perf"]
 fn avatars_8_agents_1_frame() {
@@ -284,8 +278,7 @@ fn highlight_rust_200_lines() {
     });
 }
 
-/// The 1st code block of a session: the syntax set loads. Valid only as the 1st case that
-/// highlights: libtest runs the cases by name, `a_` sorts it 1st.
+/// The syntax set loads at the 1st highlight: libtest runs the cases by name, `a_` sorts this one 1st.
 #[test]
 #[ignore = "perf: just perf"]
 fn a_syntax_set_load() {
@@ -316,19 +309,14 @@ fn word_marks_long_line() {
     });
 }
 
-/// The new-thread form's submit → the thread view's 1st frame: the plan, thread.json, the host
-/// start, the view (as `main.rs` runs it). 1 case per target kind. The host: the release
-/// binary (`just perf` builds it), 0 roster agent (its delivery fails, 0 harness runs).
-/// Between runs (untimed): the last host logged its task, made its worktree, pulled main.
+/// The new-thread form's submit → the thread view's 1st frame, 1 case per target kind, with the release host.
 #[test]
 #[ignore = "perf: just perf"]
 fn thread_start_submit_to_1st_frame() {
     super::start::run();
 }
 
-/// A copy key (selection, path, code block): the UI thread's part of `clip::copy` with 64 KB.
-/// The tool: `cat` (the same spawn, pipe and wait as pbcopy / wl-copy, 0 write to the
-/// owner's clipboard). The tool's own run (off the UI thread) prints for reference.
+/// A copy key: the UI thread's part of `clip::copy` with 64 KB. The tool is `cat`: 0 write to the owner's clipboard.
 #[test]
 #[ignore = "perf: just perf"]
 fn clipboard_copy_64k() {
@@ -344,9 +332,7 @@ fn clipboard_copy_64k() {
     });
 }
 
-/// The MCP tab's edit form (budget 50 ms per step): its open (`a` + a frame) and its save
-/// (ctrl+s + a frame: the file, the agents picker). The secret: a `${VAR}` reference (a
-/// keychain value: its write runs off the UI thread, 0 write to the owner's keychain here).
+/// The MCP tab's edit form, open and save: 50 ms per step. The secret is a `${VAR}`: 0 write to the owner's keychain.
 #[test]
 #[ignore = "perf: just perf"]
 fn mcp_edit_form_open_and_save() {
@@ -401,26 +387,21 @@ fn mcp_edit_form_open_and_save() {
     );
 }
 
-/// Archive from the thread list: the yes (enter) + 1 frame, the card gone from the list in
-/// that step. The thread: a worktree with 5k ignored files (a `node_modules`); the job (host
-/// stop, stash, worktree out) runs on its own thread, its time prints for reference.
+/// Archive from the thread list: the yes + 1 frame. The job runs on its own thread, its time prints for reference.
 #[test]
 #[ignore = "perf: just perf"]
 fn archive_yes_to_card_gone() {
     super::archive::run();
 }
 
-/// The owner's case: an agent commits in its worktree → the card's label. 80 threads, 30
-/// worktrees of 1 repo, the real watcher + landed worker. Budget: change → read start and
-/// read end → card on screen, each < 20 ms; the git read itself prints for reference.
+/// A commit in a worktree → the card's label: change → read start and read end → card on screen, each < 20 ms.
 #[test]
 #[ignore = "perf: just perf"]
 fn landed_refresh_after_commit() {
     super::landed::run();
 }
 
-/// The owner's case: the changes view on an agent's worktree, the real watcher. 1 edit, atomic
-/// writes (temp file + rename), a burst of edits: the git reads and dissolves they cost.
+/// The git reads and dissolves that edits in an agent's worktree cost the changes view, with the real watcher.
 #[test]
 #[ignore = "perf: just perf"]
 fn changes_reads_per_edit() {
@@ -549,8 +530,7 @@ fn mention_repo_menu_500_threads() {
     });
 }
 
-/// The background card read of the sidebar's thread list (140 threads, 101 archived, 600 KB
-/// logs; its end shows the cards): < 20 ms.
+/// The background card read of the thread list (140 threads, 101 archived, 600 KB logs): < 20 ms.
 #[test]
 #[ignore = "perf: just perf"]
 fn sidebar_thread_cards() {

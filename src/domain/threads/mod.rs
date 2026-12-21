@@ -1,5 +1,4 @@
-//! Rows of the threads popup: every thread (in a worktree or in place), then worktrees of the repo without a thread.
-//! Delete = thread + (linked worktree only) worktree + safe branch.
+//! Rows of the threads popup: every thread, then the worktrees of the repo without a thread.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -69,8 +68,7 @@ pub(crate) struct Thread {
 /// An open question, the last error, the last status per agent (`read_activity`).
 type Activity = (bool, Option<String>, Vec<(String, String, String)>);
 
-/// `activity` of THREAD. Not FULL (cards, mentions): an archived thread's is empty (its card
-/// shows 0 question, 0 error): 0 log read, 101 of 140 threads archived on a real machine.
+/// `activity` of THREAD. Not FULL: empty for an archived thread, whose card shows none, to save the log read.
 fn activity_of(thread: &store::Thread, full: bool) -> Activity {
     if !full && thread.state == "archived" {
         return Activity::default();
@@ -79,16 +77,14 @@ fn activity_of(thread: &store::Thread, full: bool) -> Activity {
     activity(&thread.id)
 }
 
-/// `read_activity` of thread ID, once per log content: the card reads parse 512 KiB per log
-/// otherwise, each read.
+/// `read_activity` of thread ID, once per log content: else each card read parses 512 KiB per log.
 fn activity(id: &str) -> Activity {
     static KNOWN: std::sync::LazyLock<store::FileMemo<Activity>> = std::sync::LazyLock::new(Default::default);
 
     store::memo_of_log(&KNOWN, id, |_, _| read_activity(id)).unwrap_or_default()
 }
 
-/// From the tail of thread ID's log: an open question, the last error (a turn that ended in
-/// one, after the last owner message), the last status per agent.
+/// From the log's tail: an open question, the last error after the last owner message, the last status per agent.
 fn read_activity(id: &str) -> Activity {
     use crate::engine::store::Kind;
     let mut open: Vec<(String, String)> = Vec::new();
@@ -122,8 +118,7 @@ fn read_activity(id: &str) -> Activity {
     (!open.is_empty(), error, notes)
 }
 
-/// The kinds `read_activity` counts: only their lines get a parse (text deltas, tool calls: most
-/// of a log).
+/// The kinds `read_activity` counts: only their lines get a parse, as text and tool calls are most of a log.
 const COUNTED: [&str; 6] = ["ask", "answer", "turn_end", "error", "prompt", "status"];
 
 /// The events of the last 400 lines of TAIL that `read_activity` counts, oldest first.
@@ -155,8 +150,7 @@ fn record_turn_error(
         .map(|message| format!("{agent}: {}", message.lines().next().unwrap_or_default()));
 }
 
-/// Changes of DIR against its merge-base with origin/<default> (else HEAD), untracked files
-/// counted as files: (files, added, removed). None: 0 git.
+/// (files, added, removed) of DIR against its merge-base with origin/<default>, else HEAD. None: 0 git.
 fn shortstat(dir: &Path) -> Option<(usize, usize, usize)> {
     if !git(dir, &["rev-parse", "--is-inside-work-tree"]).0 {
         return None;
@@ -420,8 +414,7 @@ fn in_place_row(thread: Thread, rp: Option<PathBuf>) -> Worktree {
     }
 }
 
-/// The owner's edit of a thread: title, repo (None: the repo of its dirs), linked repos (the
-/// checkouts kept), agents (lead first).
+/// The owner's edit of a thread. Repo None: the repo of its dirs; agents: lead first.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Edit {
     pub title: String,

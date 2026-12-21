@@ -1,7 +1,4 @@
-//! The tools screen: the tools codehead works with that this machine lacks, 1 row each. A row
-//! with a user-level install (npm -g, brew, go, cargo) has a checkbox; a system package shows its
-//! line for the owner to run (codehead never runs an install as root). `portless trust` is its
-//! own question and starts off: a CA in the OS trust store is the owner's call.
+//! The tools screen: the tools this machine lacks; codehead never runs an install as root, only shows its line.
 
 use super::{KeyCode, KeyEvent, Line, Span, Style, Wizard, theme};
 
@@ -18,8 +15,7 @@ pub(super) struct ToolRow {
     pub picked: bool,
 }
 
-/// What the screen reads of a machine: its facts, and whether portless's local CA is in the OS
-/// trust store (None: 0 portless).
+/// A machine's facts, and whether portless's local CA is in the OS trust store (None: 0 portless).
 pub(super) type Probe = fn() -> (crate::infra::tools::Machine, Option<bool>);
 
 pub(super) fn this_machine() -> (crate::infra::tools::Machine, Option<bool>) {

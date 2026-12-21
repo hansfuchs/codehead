@@ -54,8 +54,7 @@ impl App {
         key_tabs(self, key, ctrl);
     }
 
-    /// The regions of the screen in tab order: the tabs row, the settings' sub-tabs, the content,
-    /// a PR's prompt (merge tab).
+    /// The regions of the screen in tab order.
     pub(super) fn regions(&self) -> Vec<Region> {
         let mut regions = vec![Region::Tabs];
 
@@ -101,8 +100,7 @@ impl App {
         }
     }
 
-    /// Tab (BACK: shift+tab): the keys to the next / previous region. False: tab is the
-    /// content's own here (the notes list, a sequence being edited).
+    /// Tab (BACK: shift+tab): the keys to the next / previous region. False: tab is the content's own here.
     pub(super) fn cycle(&mut self, back: bool) -> bool {
         if self.compose.screen == Screen::Pick
             && (self.tab == Tab::Notes || (self.tab == Tab::Sequences && self.sequences_tab.typing()))
@@ -143,7 +141,6 @@ impl App {
     }
 
     /// The 1st field of region TO of the new-thread form: the sidebar's 1st, else the form's.
-    /// Shift+tab into the sidebar / tab out of it: `enter_sidebar` / `leave_sidebar`.
     fn enter_compose_region(&mut self, to: Region, back: bool) {
         if to == Region::Sidebar && back {
             self.enter_sidebar();
@@ -171,8 +168,7 @@ impl App {
         }
     }
 
-    /// The start screen: 1 of its main tabs (code, new, merge, settings), 0 local controls
-    /// for an Esc to close (modal, filter input, thread filter, the notes list of the task).
+    /// 1 of the main tabs shows (code, new, merge, settings), with 0 local controls for an Esc to close.
     pub(super) fn at_start(&self) -> bool {
         let notes = self.compose.screen == Screen::Pick && self.tab == Tab::Notes;
         let pr_open = self.compose.screen == Screen::Pick
@@ -288,8 +284,7 @@ fn key_escape(app: &mut App, key: KeyEvent, ctrl: bool) -> Option<()> {
         app.overlays.last_esc = None;
     }
 
-    // settings: Esc closes path suggestions. Typed ones: 0 double esc. Ones a path field
-    // shows on focus by itself: the esc still counts for esc esc.
+    // Esc closes path suggestions; ones shown on focus, not typed, still count for esc esc
     if key.code == KeyCode::Esc
         && app.overlays.modal.is_none()
         && !app.tabs_focus
@@ -354,8 +349,7 @@ fn key_tabs(app: &mut App, key: KeyEvent, ctrl: bool) {
         return;
     }
 
-    // tab / shift+tab: the next / previous region (the tabs row, the tab's content and its
-    // parts); arrows walk the fields inside
+    // tab / shift+tab: the next / previous region; arrows walk the fields inside
     if matches!(key.code, KeyCode::Tab | KeyCode::BackTab)
         && !ctrl
         && !key.modifiers.contains(KeyModifiers::ALT)
@@ -475,9 +469,7 @@ fn is_tab(key: KeyEvent) -> bool {
     matches!(key.code, KeyCode::Tab | KeyCode::BackTab)
 }
 
-/// Tab on a dropdown: it closes, the tab moves the focus on (`key_tabs`). Not closed: the
-/// dropdowns with tab inside (the repo picker's path
-/// segments, the prompt's @ and >) and the access panel (it holds edits).
+/// Tab closes a dropdown and moves on. Not closed: dropdowns with a tab of their own, the access panel (holds edits).
 fn close_dropdowns(app: &mut App) {
     if app.overlays.modal.is_some() {
         return;

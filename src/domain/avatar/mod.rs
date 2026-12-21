@@ -1,13 +1,4 @@
-//! Agent avatars: animated 7x4 braille portraits, 7 categories (made in the lab, lab/):
-//! - REGI: the regi successors (regi.rs): a 1-dot braille wireframe rock, eye dots that talk and
-//!   blink by status, the rocks float
-//! - GEO, BIO, SPACE (families.rs): ray marched shapes (sdf.rs, geo.rs and the bases' files),
-//!   each with its own motion; A solid (solid.rs), B outline: only the silhouette and the folds
-//!
-//! An avatar: a category, an index, an eye pattern (regi; None: its own) and a float speed.
-//! Saved as `regi:12`, `regi:12 eyes=3 speed=0.5`, `geo:40 speed=2`, `geob:40`, `bio:3`,
-//! `spaceb:12`. Regi ids: catalog indices (2 hidden from the picker); the others: the family's.
-//! Spawn: spawn.rs, the agent forming out of braille goo on a 13x6 canvas.
+//! Agent avatars: animated 7x4 braille portraits in 7 categories, saved as `regi:12 eyes=3 speed=0.5` or `geob:40`.
 
 use std::fmt::Write as _;
 pub(crate) mod bio;
@@ -140,8 +131,7 @@ impl Cat {
     }
 }
 
-/// The shapes of FAMILY in picker order: geo starts with 4 of the first solids, then the
-/// family's catalog entries (geo.rs: geo, bio, space in a row).
+/// The shapes of FAMILY in picker order: geo starts with 4 of the first solids, then its catalog entries.
 pub(crate) fn family(group: Family) -> &'static [sdf::Shape] {
     static LISTS: OnceLock<[Vec<sdf::Shape>; 3]> = OnceLock::new();
 
@@ -286,8 +276,7 @@ impl Avatar {
         rows(&self.cells(status, time))
     }
 
-    /// The 4 rows at time T for status S and the tone of each cell (0..1 of the color, row by row;
-    /// regi: by line coverage, see `regi::render_toned`; geo: 1).
+    /// The 4 rows at time T for status S and the tone of each cell (0..1 of the color, row by row; geo: 1).
     pub(crate) fn toned(&self, status: Status, time: f32) -> ([String; HEIGHT], Vec<f32>) {
         match self.cat {
             Cat::Regi => {
@@ -319,9 +308,7 @@ impl Avatar {
     }
 }
 
-/// The rows of AVATARS at TIME for STATUS, in order: a grid of them (the picker) on all cores,
-/// each thread takes the next avatar (a ray marched avatar: 0.1 to 1 ms; 60 in a row miss the
-/// frame).
+/// The rows of AVATARS, in order, on all cores: 60 ray marched avatars in a row miss the frame.
 pub(crate) fn rows_of(avatars: &[Avatar], status: Status, time: f32) -> Vec<[String; HEIGHT]> {
     let threads = std::thread::available_parallelism()
         .map_or(4, std::num::NonZero::get)
@@ -417,8 +404,7 @@ pub(crate) fn freeze(time: Option<f32>) {
 }
 
 thread_local! {
-    /// How busy the avatar in view is (working 1, thinking 0.4, idle 0.15, else 0): shapes whose
-    /// motion is inside them (the diatom's boil, the ufo's beam) read it while they render.
+    /// How busy the avatar in view is (0..1); shapes whose motion is inside them read it while they render.
     static ACTIVITY: std::cell::Cell<f32> = const { std::cell::Cell::new(1.0) };
 }
 
@@ -437,9 +423,7 @@ fn zoom_share(shape: sdf::Shape) -> f32 {
     }
 }
 
-/// A geo avatar at time T: the view and render options of status S. The first solids turn by
-/// status; the catalog's shapes play their own motion, slowed or stopped by status. Blocked: the
-/// warn yellow, a shake now and then; done: dim.
+/// A geo avatar at time T; status S turns the first solids and slows or stops the catalog's shapes.
 fn geo_view(shape: sdf::Shape, status: Status, time: f32, phase: f32) -> (sdf::View, glyph::Opts) {
     let mut view = sdf::View::new(shape);
     let mut opts = glyph::Opts::new();

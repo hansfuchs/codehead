@@ -1,6 +1,4 @@
-//! The owner picks another repo for a thread (the edit form): the thread moves to a new
-//! worktree of it. A pick of auto, of the work dir's repo or of the repo it names already, or a
-//! pick that is no git repo: the label only.
+//! The owner picks another git repo for a thread: it moves to a new worktree of it. Else only the label changes.
 
 use super::{Edit, Path, PathBuf, client, git, real, repo_of, store, worktree_path};
 
@@ -36,8 +34,7 @@ pub(crate) fn move_refusal(thread: &store::Thread) -> Option<String> {
     Some(format!("0 move: {why}"))
 }
 
-/// A branch for the thread's new worktree in REPO: `<prefix>/<slug of TITLE>` (the thread id
-/// for a title of 0 letters), `-2`, `-3`, … while a branch or a worktree dir of it exists.
+/// A free branch `<prefix>/<slug of TITLE>` in REPO (the thread id for a title of 0 letters), `-2`, `-3`, … if taken.
 pub(crate) fn move_branch(repo: &Path, title: &str, id: &str) -> String {
     let name = crate::domain::notes::slug(title);
 
@@ -67,8 +64,7 @@ pub(crate) fn move_branch(repo: &Path, title: &str, id: &str) -> String {
         .unwrap_or(base)
 }
 
-/// Move thread THREAD to a new worktree of REPO, named after TITLE: its host ends the idle
-/// sessions, makes the worktree. Ok: the line for the owner.
+/// Moves THREAD to a new worktree of REPO; its host ends the idle sessions first. Ok: the line for the owner.
 pub(crate) fn move_thread(thread: &store::Thread, repo: &Path, title: &str) -> Result<String, String> {
     if let Some(why) = move_refusal(thread) {
         return Err(why);

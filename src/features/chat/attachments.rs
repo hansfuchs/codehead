@@ -2,8 +2,7 @@
 use super::Drawn;
 use super::{Attachment, HashMap, Line, Modifier, Path, Row, Span, Style, UnicodeWidthStr, theme};
 
-/// The `file://` link of an attachment: None for a gone file (a cleared cache, /tmp). Its check
-/// is memoized 2 s: a redraw per streamed token does 0 stat calls.
+/// The `file://` link of FILE, None if it is gone; memoized 2 s, so a redraw per streamed token does 0 stat calls.
 pub(super) fn attach_link(file: &Attachment) -> Option<String> {
     use std::cell::RefCell;
     use std::time::{Duration, Instant};
@@ -40,8 +39,7 @@ fn check_file(file: &Attachment, mut seen: std::cell::RefMut<'_, HashMap<String,
     seen.insert(file.path.clone(), (std::time::Instant::now(), ok));
     ok
 }
-/// The `📎` row of attachment A: its LABEL, a link over it (0 link for a gone file: `· missing`).
-/// RIGHT > 0: right-aligned in RIGHT cols.
+/// The `📎` row of FILE, linked unless the file is gone (`· missing`). RIGHT > 0: right-aligned in RIGHT cols.
 pub(super) fn clip_row(file: &Attachment, label: &str, style: Style, right: usize) -> Row {
     let link = attach_link(file);
 
@@ -66,8 +64,7 @@ pub(super) fn clip_row(file: &Attachment, label: &str, style: Style, right: usiz
         ..Default::default()
     }
 }
-/// The markers of ATTS in ROWS (`[Image #1]` in the body): links to their files, underlined in
-/// the link color. A marker cut by a wrap: 0 link.
+/// Links the markers of ATTS in ROWS (`[Image #1]`) to their files; a marker cut by a wrap gets 0 link.
 pub(super) fn link_markers(rows: &mut [Row], atts: &[Attachment]) {
     let links: Vec<(&str, String)> = atts
         .iter()

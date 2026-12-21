@@ -1,6 +1,4 @@
-//! Work tree topics wait until their burst settles: an agent that writes 20 files (or 1 file in
-//! steps: a temp file, a rename) costs the readers 1 read, not 20. A constant stream still
-//! publishes every `MAX_WAIT`.
+//! Work tree topics wait until their burst settles (1 read, not 20); a constant stream publishes every `MAX_WAIT`.
 
 use std::collections::HashMap;
 use std::path::PathBuf;

@@ -1,6 +1,4 @@
-//! The spaces of the settings: 1 entry per space in the rail, its page (the file row by row,
-//! each change written and checked), `+ new space` (a form). `d d` on the rail deletes a space
-//! 0 thread is in.
+//! The spaces of the settings: a rail entry and a page per space, and the `+ new space` form.
 
 mod draw;
 mod editor;

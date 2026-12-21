@@ -81,8 +81,7 @@ fn a_wide_screen_keeps_the_list_left_of_the_open_pr() {
     let mut tab = listed();
     let rows = draw(&mut tab, 160);
 
-    // the list in its 60 columns, 2 rows per PR; the latest PR is open right of it from the
-    // start, the list has the keys
+    // the latest PR is open right of the list from the start, the list has the keys
     let title = row_of(&rows, "change 2");
 
     assert!(rows[0].starts_with(" pull requests · 2 "), "{:?}", rows[0]);
@@ -105,8 +104,7 @@ fn a_wide_screen_keeps_the_list_left_of_the_open_pr() {
     assert_eq!(tab.list.opened, Some(PrRef::new("me/app", 2)));
     assert!(!tab.holds_esc());
 
-    // the tab row hands the keys over: the PR rows have them, not a filter line. ↓ to the older
-    // PR, enter: it opens, it has the keys
+    // the tab row hands the keys to the PR rows, not to a filter line; enter opens the older PR, it has the keys
     tab.focus_list();
     tab.key(KeyEvent::from(KeyCode::Down));
     tab.key(KeyEvent::from(KeyCode::Enter));

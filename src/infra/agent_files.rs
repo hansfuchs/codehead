@@ -1,14 +1,10 @@
-//! Host-side reads and writes of paths an agent can name or shape (its worktree, the base
-//! worktree its tests run in). codehead runs outside the sandbox: a symlink the agent planted
-//! (`x_test.rs -> ~/.ssh/id_ed25519`, a dir link to `~/.config`) would make codehead read a
-//! hidden file for it, or write outside. Regular files only, parents inside the root.
+//! Host-side reads and writes of paths an agent can shape: 0 symlink followed out of the root, regular files only.
 
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Component, Path, PathBuf};
 
-/// ROOT joined with the relative path REL, when REL stays inside ROOT by its words (0 `..`, 0
-/// absolute part) and every existing parent of it below ROOT is a real dir (0 symlink).
+/// ROOT joined with REL. None: REL has a `..` or an absolute part, or a parent below ROOT is a symlink.
 pub(crate) fn inside(root: &Path, rel: &str) -> Option<PathBuf> {
     let rel = Path::new(rel);
     if rel.as_os_str().is_empty() || !rel.components().all(|part| matches!(part, Component::Normal(_))) {
@@ -34,8 +30,7 @@ pub(crate) fn inside(root: &Path, rel: &str) -> Option<PathBuf> {
 /// Max. bytes `read_regular` reads: a link to `/dev/zero` or a huge file never fills memory.
 const READ_MAX: u64 = 16 * 1024 * 1024;
 
-/// The bytes of REL in ROOT: a regular file inside ROOT only (a symlink, a FIFO: None), at most
-/// `READ_MAX` bytes.
+/// The bytes of REL in ROOT, at most `READ_MAX`. None: not a regular file inside ROOT (a symlink, a FIFO).
 pub(crate) fn read_regular(root: &Path, rel: &str) -> Option<Vec<u8>> {
     read_capped(root, rel, READ_MAX)
 }
@@ -64,9 +59,7 @@ pub(crate) fn read_capped(root: &Path, rel: &str, max: u64) -> Option<Vec<u8>> {
 /// Max. bytes `copy_out` copies (a git index of a huge repo: some 100 MB).
 const COPY_MAX: u64 = 1024 * 1024 * 1024;
 
-/// REL of ROOT copied to TO, a new file (`create_new`: 0 write through a link planted there),
-/// with REL's mtime (git's stat cache keeps working on a copied index). Err: REL is no regular
-/// file inside ROOT, larger than `COPY_MAX`, or TO is there already.
+/// Copies REL of ROOT to the new file TO, with its mtime: git's stat cache keeps working on a copied index.
 pub(crate) fn copy_out(root: &Path, rel: &str, to: &Path) -> Result<(), String> {
     let file = open_beneath(root, rel).ok_or_else(|| format!("{rel}: no regular file in {}", root.display()))?;
     let meta = file.metadata().map_err(|error| format!("{rel}: {error}"))?;
@@ -90,9 +83,7 @@ pub(crate) fn copy_out(root: &Path, rel: &str, to: &Path) -> Result<(), String> 
     Ok(())
 }
 
-/// REL opened for reading beneath ROOT, 0 symlink in any part of it: `openat2` with
-/// `RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS` (0 race with an agent that swaps a parent), else the
-/// parent checks and `O_NOFOLLOW`. `O_NONBLOCK`: a FIFO never hangs the open.
+/// Opens REL beneath ROOT for reading, 0 symlink in any part. `O_NONBLOCK`: a FIFO never hangs the open.
 fn open_beneath(root: &Path, rel: &str) -> Option<std::fs::File> {
     let path = inside(root, rel)?;
 
@@ -172,8 +163,7 @@ fn openat2_beneath(root: &Path, rel: &str, flags: i32) -> Beneath {
     }
 }
 
-/// BYTES into REL of ROOT, its missing dirs made: a symlink in its place goes first, 0 write
-/// through one (`O_NOFOLLOW`). Err: REL leaves ROOT.
+/// Writes BYTES into REL of ROOT, makes missing dirs, replaces a symlink in its place. Err: REL leaves ROOT.
 pub(crate) fn write_inside(root: &Path, rel: &str, bytes: &[u8]) -> Result<(), String> {
     let path = inside(root, rel).ok_or_else(|| format!("{rel}: outside {}", root.display()))?;
 
@@ -193,8 +183,7 @@ pub(crate) fn write_inside(root: &Path, rel: &str, bytes: &[u8]) -> Result<(), S
         .map_err(|error| format!("{rel}: {error}"))
 }
 
-/// REL of ROOT (at PATH) opened to write, truncated, made when missing, 0 link followed.
-/// `O_NONBLOCK`: a FIFO planted at the name with 0 reader fails the open (ENXIO), 0 hang.
+/// Opens REL of ROOT (at PATH) to write, 0 link followed. `O_NONBLOCK`: a planted FIFO fails the open, 0 hang.
 fn open_for_write(root: &Path, rel: &str, path: &Path) -> std::io::Result<std::fs::File> {
     #[cfg(target_os = "linux")]
     let beneath = create_beneath(root, rel);
@@ -225,9 +214,7 @@ fn open_for_write(root: &Path, rel: &str, path: &Path) -> std::io::Result<std::f
     Ok(file)
 }
 
-/// REL created by name in its parent dir, which `openat2` opened beneath ROOT: a parent the
-/// agent swaps for a link after the path checks never carries the write outside. None: 0
-/// `openat2` here (the path fallback opens).
+/// Creates REL in a parent opened by `openat2`: a parent swapped for a link never leads outside. None: 0 `openat2`.
 #[cfg(target_os = "linux")]
 fn create_beneath(root: &Path, rel: &str) -> Option<std::io::Result<std::fs::File>> {
     use std::ffi::CString;

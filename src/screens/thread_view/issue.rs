@@ -1,5 +1,4 @@
-//! The thread's tracker issue: on open, a background poll (status back, new comments). New
-//! comments show as a muted row; ctrl+. sends them to the lead or dismisses them. 0 auto-prompt.
+//! The thread's tracker issue: polled on open, new comments show as a muted row and never prompt an agent.
 
 use super::{Msg, View};
 use crate::domain::issues::{self, Poll};
@@ -75,8 +74,7 @@ impl View {
         ]
     }
 
-    /// The new comments: to the lead as an owner message (SEND), else dismissed. Either way: seen,
-    /// their row goes.
+    /// The new comments go to the lead as an owner message (SEND), else are dismissed; either way they are seen.
     pub(super) fn settle_issue_comments(&mut self, send: bool) {
         let Some(poll) = self.issue.as_mut() else {
             return;

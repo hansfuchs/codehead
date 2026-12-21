@@ -1,5 +1,4 @@
-//! The evidence ledger in the changes view: the per-file markers, the ship gate before every
-//! step that publishes.
+//! The evidence ledger in the changes view: the per-file markers, the ship gate before every step that publishes.
 
 use std::time::SystemTime;
 
@@ -51,8 +50,7 @@ impl Ship {
 }
 
 impl View {
-    /// The ship gate now: the ledger, the worktree's tree (git, blocking: only on a ship key),
-    /// the unread files, the benches the change makes due (a due one starts now).
+    /// The ship gate now. Blocking (git reads the worktree's tree): only on a ship key. A due bench starts now.
     pub(super) fn gate(&mut self) -> (Gate, Option<String>) {
         self.evidence.refresh(&self.id);
 

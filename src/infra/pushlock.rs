@@ -1,9 +1,4 @@
-//! 1 push per checkout at a time: an flock(2) on a file in the checkout's git dir
-//! (`<git-dir>/codehead-push.lock`, a worktree has its own) while a push runs. Every push of a
-//! thread takes it: the changes panel's steps, shell mode, the agents. The agents and shell
-//! mode run `git` through codehead's shim (`<data dir>/shim/git` → the codehead binary, first on
-//! their PATH): a push waits for the lock, any other git command runs as is. A held lock: the
-//! push stops with a message; the changes panel shows its commits as PUSHING.
+//! 1 push per checkout at a time: an flock on a file in its git dir, taken by the panel, the shell and the git shim.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -20,10 +15,7 @@ pub(crate) struct Holder {
     pub at: u64,
 }
 
-/// The lock while it lives: an flock(2) on the file, held by its open file (a crash, a kill
-/// frees it: 0 stale lock). Dropped: its text goes, the file stays (a removed file would let a
-/// 2nd process lock a new one while a 3rd still holds the old). None: 0 file (a git dir 0 one
-/// can write in, e.g. an agent's sandbox): the push runs unguarded rather than never.
+/// The flock while it lives (a crash frees it). Dropped: the file stays, else 2 processes could lock 2 files.
 #[derive(Debug)]
 pub(crate) struct Guard(Option<std::fs::File>);
 
@@ -57,8 +49,7 @@ fn holder_of(file: &mut std::fs::File) -> Holder {
     })
 }
 
-/// The git dir of the checkout DIR (a worktree: its own), GLOBALS the git options before the
-/// subcommand (`-C x`). None: 0 git repo.
+/// The git dir of the checkout DIR (a worktree: its own). GLOBALS: git options before the subcommand. None: 0 repo.
 pub(crate) fn git_dir(dir: &Path, globals: &[OsString]) -> Option<PathBuf> {
     let out = Command::new(real_git()?)
         .current_dir(dir)
@@ -131,8 +122,7 @@ pub(crate) fn busy_text(holder: &Holder) -> String {
     format!("a push of this thread runs ({}): wait for it to end", holder.by)
 }
 
-/// DIR holds codehead's shims: a build dir (`engine::build`), or the 1 shim dir of older
-/// codehead versions.
+/// DIR holds codehead's shims: a build dir (`engine::build`), or the 1 shim dir of older codehead versions.
 fn shim_like(dir: &Path) -> bool {
     dir.parent() == Some(crate::engine::build::root().as_path()) || dir == crate::engine::data_dir().join("shim")
 }
@@ -153,9 +143,7 @@ pub(crate) fn real_git() -> Option<PathBuf> {
     real_bin("git")
 }
 
-/// The git binary codehead's own git calls run: the real one, never the shim. A push holds the
-/// push lock, the shim waits for that lock: through the shim (codehead started from an agent's
-/// shell, the shim first on its PATH) the push would stop itself.
+/// The real git, never the shim: a push holds the push lock, the shim waits for it, so the push would stop itself.
 pub(crate) fn git_bin() -> PathBuf {
     static BIN: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
@@ -163,9 +151,7 @@ pub(crate) fn git_bin() -> PathBuf {
         .clone()
 }
 
-/// The git binary that GIT runs: macOS's `/usr/bin/git` is an xcrun trampoline (10 ms per call
-/// more; the changes and landed reads run 10 and more per refresh). Its `--exec-path` holds the
-/// real one. GIT itself when that fails.
+/// The git binary that GIT runs, else GIT: macOS's `/usr/bin/git` is an xcrun trampoline (10 ms more per call).
 fn direct(git: &Path) -> PathBuf {
     let wait = std::time::Duration::from_secs(5);
     let mut command = Command::new(git);
@@ -235,8 +221,7 @@ pub(crate) fn split_args(args: &[OsString]) -> (Vec<OsString>, Option<String>) {
     (globals, None)
 }
 
-/// The binary runs as `git` (the shim): a push takes the lock first, any other command runs
-/// as is. Never returns.
+/// The binary runs as `git` (the shim): a push takes the lock first, any other command runs as is. Never returns.
 pub(crate) fn shim_main() -> ! {
     use std::os::unix::process::CommandExt;
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();

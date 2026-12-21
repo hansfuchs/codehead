@@ -175,8 +175,7 @@ impl Call {
     }
 
     fn read_now(&self, thread: &str) -> Read {
-        // shortcut: a check's causes need its whole output from the disk, once per call; keep them with the output if long threads open slowly
-        // the mark counts the harness's `Exit code N` line, which the output shows without
+        // shortcut: causes need a check's whole output from disk, keep them with the output if threads open slowly
         let exit_line = usize::from(bare(self.logged()).len() < self.logged().len());
         let told = cut_lines(self.logged())
             .filter(|_| self.checks().is_empty())

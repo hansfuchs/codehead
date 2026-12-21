@@ -32,8 +32,7 @@ fn lefthooks_clone_fetch_and_checkout_pass() {
     assert_eq!(results, [Ok(()), Ok(()), Ok(()), Ok(())]);
 }
 
-/// A repo of another owner, another host, an option that runs a program, a dir outside the
-/// remotes dir, a push: refused.
+/// Refused: another owner or host, an option that runs a program, a dir outside the remotes dir, a push.
 #[test]
 fn other_repos_options_and_dirs_are_refused() {
     let root = "/r/.git/info/lefthook-remotes";

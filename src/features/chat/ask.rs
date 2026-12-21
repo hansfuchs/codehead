@@ -1,15 +1,4 @@
-//! The open ask of a thread view as a picker: its rows, the cursor, the picks, the "Other"
-//! text, and the keys. The view gives it the 1st open ask and sends the answer it returns.
-//!
-//! Kinds of asks:
-//! - questions (`AskUserQuestion`): 1-4 questions, each with options + an "Other" row (free
-//!   text), single or multi pick; answered 1 by 1, ←→ go between them, the last one sends all.
-//! - an ACP agent's own options: 1 pick each.
-//! - a permission request: allow / deny.
-//!
-//! Keys while the ask has the focus (the default; tab gives it to the prompt below it, shift+tab back):
-//! ↑↓ move (round), space picks (multi: toggles), enter answers, 1-9 pick a row (single: answer),
-//! ←→ previous / next question, letters type into "Other". Other keys: the view's.
+//! The open ask of a thread view as a picker: the view gives it the 1st open ask and sends its answer.
 
 use std::collections::BTreeSet;
 
@@ -66,8 +55,7 @@ fn questions(ask: &Ask) -> Vec<Question> {
     ask.questions()
 }
 
-/// K edits a text field with a modifier: ⌫ / Del, ctrl or ⌘ + a letter of the edit keys
-/// (u w h k a e d x z y), alt + a letter (alt+b/f/d), alt / ctrl / ⌘ + ←→ Home End.
+/// KEY edits a text field with a modifier (as ctrl+w, alt+⌫, ctrl+←).
 fn text_edit(key: &KeyEvent) -> bool {
     let modifiers = key.modifiers;
     let cmd = modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::SUPER);
@@ -88,8 +76,7 @@ impl Picker {
         self.sync_with(ask, true);
     }
 
-    /// As `sync`; FOCUS: a new ask takes the focus. False (the owner types in the prompt): the
-    /// ask waits for shift+tab, 0 typed key lands in the ask by surprise.
+    /// As `sync`; FOCUS false (the owner types in the prompt): the ask waits for shift+tab, so it gets 0 typed key.
     pub(crate) fn sync_with(&mut self, ask: Option<&Ask>, focus: bool) {
         sync_picker(self, ask, focus);
     }
@@ -124,8 +111,7 @@ impl Picker {
         picker_hint(self, ask)
     }
 
-    /// Key K for ask A. Tab moves the focus between the ask and the prompt; with the focus, the
-    /// ask takes every plain key but esc, page up / down and F-keys (0 key edits the hidden prompt).
+    /// With the focus, the ask takes every plain key but esc, page up / down and F-keys: 0 key edits the prompt.
     pub(crate) fn key(&mut self, ask: &Ask, key: KeyEvent) -> Act {
         picker_key(self, ask, key)
     }
@@ -455,8 +441,7 @@ fn picker_key(picker: &mut Picker, ask: &Ask, key: KeyEvent) -> Act {
     let other = other_row(ask, picker);
     let on_other = other == Some(picker.at);
 
-    // with the focus, a text edit key with a modifier (ctrl+w, alt+⌫, ctrl+u …): the Other
-    // text's, else 0 effect (never the hidden prompt's)
+    // with the focus, a text edit key with a modifier edits the Other text or nothing, never the hidden prompt
     if picker.focus && !typed && text_edit(&key) {
         if on_other
             && crate::ui::textarea::delete_key(&mut picker.others[picker.question], &key)

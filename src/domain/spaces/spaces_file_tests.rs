@@ -98,8 +98,7 @@ fn untouched_seed_knows_a_shipped_file_from_an_edited_one() {
     assert!(!untouched_seed(&dir, "lab"));
 }
 
-/// A new thread's pick: the repo folder into `roots`, the origin owner into `github.owners` only
-/// when 0 other space lists it.
+/// The folder goes into `roots`, the origin owner into `github.owners` only when 0 other space lists it.
 #[test]
 fn adopt_adds_the_folder_and_an_unlisted_owner() {
     let dir = temp_dir("spaces-file-adopt");

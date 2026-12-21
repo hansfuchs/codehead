@@ -1,8 +1,4 @@
-//! The OS keychain. macOS: through `/usr/bin/security`, never the keyring crate. A keychain
-//! item's access list names the programs that read it without a prompt, by code signature: a
-//! codehead build is ad-hoc signed, so each new build was a stranger to its own items (1
-//! password prompt per read). `security` is Apple-signed: its place on the list holds.
-//! Other OSes: the keyring crate. 0 guard for tests here: the callers keep tests off.
+//! The OS keychain. macOS: through `security`, as each new ad-hoc signed codehead build would prompt per read.
 
 use std::fmt::Write as _;
 use std::io::Write;
@@ -39,8 +35,7 @@ pub(crate) fn read(service: &str, account: &str) -> Option<String> {
 
     let secret = password(&String::from_utf8_lossy(&output.stderr))?;
 
-    // an item the keyring crate added lets only the codehead build of that day read it: the
-    // owner just allowed this read, so the item moves under `security`'s name for good
+    // an item the keyring crate added lets only that codehead build read it: move it under `security`'s name
     if !String::from_utf8_lossy(&output.stdout).contains(&creator_attribute()) {
         let _ = write(service, account, &secret);
     }
@@ -52,8 +47,7 @@ fn creator_attribute() -> String {
     format!("\"crtr\"<uint32>=\"{CREATOR}\"")
 }
 
-/// The secret in `find-generic-password -g`'s TEXT: its `password:` line holds a plain ASCII
-/// secret in quotes as it is, any other one in hex first.
+/// The secret in `find-generic-password -g`'s TEXT: plain ASCII is in quotes, any other secret in hex first.
 fn password(text: &str) -> Option<String> {
     let value = text.lines().find_map(|line| line.strip_prefix("password: "))?;
 
@@ -88,8 +82,7 @@ pub(crate) fn write(service: &str, account: &str, secret: &str) -> Result<(), St
 
     let line = add_line(service, account, secret)?;
 
-    // `add -U` on an old item asks the owner to confirm the new access list: a fresh item
-    // gets its list with 0 prompt
+    // `add -U` on an old item asks the owner to confirm the new access list: a fresh item gets it with 0 prompt
     remove_item(service, account)?;
 
     let mut child = Command::new(SECURITY)
@@ -159,9 +152,7 @@ fn quoted(name: &str) -> Option<String> {
     plain.then(|| format!("\"{}\"", name.replace('\\', "\\\\").replace('"', "\\\"")))
 }
 
-/// The `security -i` command line that adds SECRET as (SERVICE, ACCOUNT), readable by
-/// `security` with 0 prompt. On stdin, never in argv: `ps` shows argv to every process. The
-/// secret in hex: any text, 0 quoting.
+/// The `security -i` line that adds SECRET: on stdin, never in argv (`ps` shows it); in hex: any text, 0 quoting.
 fn add_line(service: &str, account: &str, secret: &str) -> Result<String, String> {
     let (Some(service_word), Some(account_word)) = (quoted(service), quoted(account)) else {
         return Err(format!(

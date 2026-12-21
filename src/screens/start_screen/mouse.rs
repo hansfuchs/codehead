@@ -84,8 +84,7 @@ impl App {
     }
 }
 
-/// A right click: on a thread card its actions (the cursor there), elsewhere the screen's
-/// context menu, as ctrl+.; an open one: a right click out of it opens it again there.
+/// A right click: a thread card's actions, elsewhere the screen's context menu. An open one moves to the click.
 fn mouse_context(app: &mut App, event: MouseEvent, at: Position) {
     if let Some(ctx) = app.overlays.ctx.as_mut() {
         let out = ctx.mouse(event);

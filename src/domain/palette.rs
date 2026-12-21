@@ -1,9 +1,5 @@
 use ratatui::style::Color;
-/// The colors of a scheme. A preset, then the `[colors]` overrides.
-///
-/// Slots, as catppuccin: `base` < `surface0` < `surface1` < `surface2` (backgrounds),
-/// `overlay0` (lines), `subtext0` < `text` (text), `accent` / `on_accent`, the hues. Call sites
-/// use the roles ([`Palette::error`], …), not the hues, wherever a color means a state.
+/// The colors of a scheme. Where a color means a state, use the roles ([`Palette::error`], …), not the hues.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct Palette {
     /// The terminal background the colors assume (0 cell is painted with it): tints mix into it.
@@ -33,8 +29,7 @@ pub(crate) struct Palette {
     pub mauve: Color,
 }
 
-/// Burnt orange #CC5C10 on dark brown #120700, bone text. The default. Its accent sits between
-/// its red and its peach: both are lighter and less saturated than it.
+/// The default: burnt orange on dark brown. Its red and peach are lighter and less saturated than its accent.
 pub(crate) const EMBER: Palette = Palette {
     base: Color::Rgb(18, 7, 0),
     surface0: Color::Rgb(36, 19, 10),
@@ -54,8 +49,7 @@ pub(crate) const EMBER: Palette = Palette {
     mauve: Color::Rgb(196, 140, 200),
 };
 
-/// Soft pastel lavender on cool violet grays. Its accent is 0 status hue, so red means "error"
-/// only.
+/// Soft pastel lavender on cool violet grays. Its accent is 0 status hue, so red means "error" only.
 pub(crate) const LAVENDER: Palette = Palette {
     base: Color::Rgb(29, 26, 40),
     surface0: Color::Rgb(43, 39, 57),
@@ -95,8 +89,7 @@ pub(crate) const CORAL: Palette = Palette {
     mauve: Color::Rgb(163, 113, 247),
 };
 
-/// Ancient amber, like codehead.sh: warm paper, bone ink, amber #EC8F1A. Its accent is close
-/// to its yellow.
+/// Ancient amber, like codehead.sh: warm paper, bone ink. Its accent is close to its yellow.
 pub(crate) const AMBER: Palette = Palette {
     base: Color::Rgb(21, 7, 0),
     surface0: Color::Rgb(42, 22, 12),
@@ -253,13 +246,11 @@ impl Palette {
 
     // Roles: what a color means. 1 role, 1 hue; a hue may serve 2 roles of 1 family.
 
-    /// Failed, broken, destructive: errors, failed checks, conflicts, deleted lines and files,
-    /// closed PRs, critical findings, a quota at 90%+.
+    /// Failed, broken, destructive: errors, conflicts, deletions, closed PRs, critical findings, a quota at 90%+.
     pub(crate) fn error(&self) -> Color {
         self.red
     }
-    /// Done, passed, added: a finished turn or sequence, passed checks, added lines and files, an
-    /// open or mergeable PR, reviewed.
+    /// Done, passed, added: a finished turn, passed checks, added lines, an open or mergeable PR, reviewed.
     pub(crate) fn success(&self) -> Color {
         self.green
     }
@@ -267,8 +258,7 @@ impl Palette {
     pub(crate) fn attention(&self) -> Color {
         self.yellow
     }
-    /// A risk, not yet a failure: a quota at 70%+, high / major findings, unsaved settings, a
-    /// small window, shell mode.
+    /// A risk, not yet a failure: a quota at 70%+, high / major findings, unsaved settings, shell mode.
     pub(crate) fn caution(&self) -> Color {
         self.peach
     }
@@ -396,8 +386,7 @@ pub(crate) fn rgb(color: Color) -> (u8, u8, u8) {
     }
 }
 
-/// C with its HSL saturation times KEEP (0.4: 60% less; 1.4: 40% more, at most full), same hue
-/// and lightness.
+/// Multiplies the HSL saturation by KEEP (0.4: 60% less; 1.4: 40% more, at most full).
 pub(crate) fn desaturate(color: Color, keep: f32) -> Color {
     let (red, green, blue) = rgb(color);
     let (red, green, blue) = (

@@ -48,8 +48,7 @@ fn app_cursor_mode_sends_ss3_arrows() {
     assert_eq!(bytes.as_deref(), Some(&b"\x1bOA"[..]));
 }
 
-/// An editor's ctrl + shift binds as a German layout delivers them through codehead's
-/// terminal (kitty, `DISAMBIGUATE` only: the unshifted key + its modifiers).
+/// Ctrl + shift binds as a German layout delivers them: kitty sends the unshifted key + its modifiers.
 #[test]
 fn kitty_mode_tells_apart_what_legacy_folds() {
     let cases: [(KeyEvent, &str); 12] = [

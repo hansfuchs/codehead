@@ -1,5 +1,4 @@
-//! Before a thread starts: the editor's unsaved edits. Agents read the disk, so the owner saves
-//! them or starts nothing.
+//! The editor's unsaved edits before a thread starts: agents read the disk, so the owner saves or starts nothing.
 
 use super::{App, Frame, KeyCode, KeyEvent, KeyModifiers, Line, Modifier, Paragraph, Rect, Span, theme};
 use crate::domain::naming::counted;
@@ -23,8 +22,7 @@ pub(super) enum Unsaved {
 }
 
 impl App {
-    /// The editor works on the repo of the task: is something in it not on the disk? True: the
-    /// start waits for the answer.
+    /// True: the editor on the task's repo has something that is not on the disk, the start waits for the answer.
     pub(super) fn asks_unsaved(&mut self) -> bool {
         let dir = self.code_tab.dir.clone();
         if !code::live(&dir) || threads::repo_root(&dir) != self.cfg.repo {
@@ -77,8 +75,7 @@ impl App {
         self.unsaved = Unsaved::Question(files);
     }
 
-    /// A key while the start waits: enter: save and start, esc: start nothing. False: not waiting,
-    /// or codehead's own key.
+    /// A key while the start waits: enter saves and starts, esc starts nothing. False: not waiting, or codehead's key.
     pub(super) fn unsaved_key(&mut self, key: KeyEvent) -> bool {
         let quits = key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL);
         if quits || matches!(self.unsaved, Unsaved::Clear) || self.overlays.modal.is_some() {

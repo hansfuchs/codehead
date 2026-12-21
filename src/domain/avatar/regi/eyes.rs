@@ -57,9 +57,7 @@ pub(crate) fn hash(seed: u64) -> f32 {
     x ^= x >> 32;
     (x & 0xFFFF) as f32 / 65535.0
 }
-/// Working: dot K of TALK off at time T. Every dot blinks on its own: per slot (its own length
-/// and phase) a chance of 1 short blink at a random point, so the pattern stays in view and single
-/// dots wink in a pseudo random rhythm. TALK sets the tempo and how often.
+/// Working: dot K of TALK off at time T. Every dot blinks on its own, so the pattern stays in view.
 pub(crate) fn blinks(talk: Talk, dot: usize, time: f32) -> bool {
     // (slot seconds, blink chance per slot, blink seconds)
     let (slot, chance, dur) = match talk {
@@ -75,13 +73,11 @@ pub(crate) fn blinks(talk: Talk, dot: usize, time: f32) -> bool {
 
     blink((talk as u64 + 1) * 7919 + dot as u64 * 104_729, slot, chance, dur, time)
 }
-/// Thinking: dot K of TALK off at time T. As `blinks`, slower: longer slots, longer blinks
-/// (a slow, heavy-lidded wink per dot), own phases per talk.
+/// Thinking: dot K of TALK off at time T. As `blinks`, with longer slots and longer blinks.
 pub(crate) fn blinks_slow(talk: Talk, dot: usize, time: f32) -> bool {
     blink((talk as u64 + 41) * 7919 + dot as u64 * 104_729, 1.5, 0.3, 0.26, time)
 }
-/// 1 dot of seed SEED off at time T: per slot (SLOT s, ±30 % per dot, its own phase) CHANCE of 1
-/// blink of DUR s at a random point of the slot.
+/// 1 dot of SEED off at time T: per slot (SLOT s, ±30 % per dot) CHANCE of 1 blink of DUR s at a random point.
 pub(crate) fn blink(seed: u64, slot: f32, chance: f32, dur: f32, time: f32) -> bool {
     let len = slot * (0.7 + 0.6 * hash(seed));
     let local = time + hash(seed + 1) * len;
@@ -96,8 +92,7 @@ pub(crate) fn blink(seed: u64, slot: f32, chance: f32, dur: f32, time: f32) -> b
 
     (start..start + dur).contains(&at)
 }
-/// Dot K of PAT on at time T, status S (0 working, 1 thinking, 2 idle, 3 blocked, 4 done).
-/// BLINK: the idle blink style (0 single, 1 double, 2 row by row).
+/// S: 0 working, 1 thinking, 2 idle, 3 blocked, 4 done. BLINK (idle): 0 single, 1 double, 2 row by row.
 pub(crate) fn lit(pat: Pattern, talk: Talk, blink: usize, status: usize, time: f32, dot: usize) -> bool {
     let dots = pat.dots();
     let (x, y) = dots[dot];

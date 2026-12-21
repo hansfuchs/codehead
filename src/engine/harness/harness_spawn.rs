@@ -3,8 +3,7 @@ use super::{
     report_mcp_errors, settle_tail, stderr_tail,
 };
 
-/// The host token of SPEC's agent (`engine::auth`); empty: the keys dir failed (its host then
-/// refuses the agent's ops).
+/// Empty: the keys dir failed (its host then refuses the agent's ops).
 fn token_of(spec: &Spec) -> String {
     crate::engine::auth::agent_token(spec.thread, &spec.agent.name).unwrap_or_default()
 }
@@ -17,16 +16,12 @@ fn shims_of(exe: &std::path::Path) -> std::path::PathBuf {
     }
 }
 
-/// SPEC's agent's own temp dir in the host's (0700, the owner's): `codehead-<thread>-<agent>`.
-/// The `codehead` in its name keeps its sockets out of the hidden ones (`session_sockets`).
-/// None: it can not be made, or another user owns it.
+/// `codehead` in its name keeps its sockets visible (`session_sockets`). None: not made, or another user owns it.
 pub(crate) fn private_temp(spec: &Spec) -> Option<std::path::PathBuf> {
     private_temp_of(spec.thread, &spec.agent.name)
 }
 
-/// The agent's stand-in notes go to its private temp dir. In its own PID namespace (CONFINED)
-/// each harness gets the same pids: per-pid names in a shared /tmp collide (Claude Code's
-/// `srt-mux-<pid>-<n>.sock`, a stale one hidden under a mount): the dir is its TMPDIR too.
+/// Agents in their own PID namespace get the same pids: per-pid socket names in a shared /tmp would collide.
 fn set_temp(command: &mut Command, spec: &Spec, confined: bool) {
     let Some(temp) = private_temp(spec) else { return };
 
@@ -55,8 +50,7 @@ pub(crate) fn private_temp_of(thread: &str, agent: &str) -> Option<std::path::Pa
         })
         .collect();
 
-    // temp dir: the agent's own, in the shared one its sandbox writes anyway (`host_temp` is
-    // hidden from it); the owner check below refuses a dir another user planted
+    // temp dir: the agent's own, its sandbox writes there anyway; the owner check refuses a dir another user planted
     let dir = std::env::temp_dir().join(name);
 
     std::fs::DirBuilder::new()
@@ -73,8 +67,7 @@ pub(crate) fn private_temp_of(thread: &str, agent: &str) -> Option<std::path::Pa
     (meta.is_dir() && meta.uid() == uid).then_some(dir)
 }
 
-/// HARNESS's login hidden in its sandbox (CONFINED) with 0 token: the hint in the log of SPEC's
-/// agent. An agent on an account: its account's token near its end, the step that renews it.
+/// The log of SPEC's agent gets the hint; an agent on an account gets the step that renews its token near its end.
 fn report_missing_login(confined: bool, harness: &str, tx: &Sender<(String, Out)>, spec: &Spec) {
     let account = spec.agent.account.as_deref();
 
@@ -103,8 +96,7 @@ fn owner_env(command: &mut Command, spec: &Spec) {
     command.env_remove("GIT_NO_REPLACE_OBJECTS");
     command.env_remove("GIT_GRAFT_FILE");
 
-    // paradev's (ex Superset) global hooks and PATH wrappers act on these: re-route the login,
-    // resume the session in a 2nd process, block tools
+    // paradev's (ex Superset) hooks act on these: re-route the login, resume the session in a 2nd process, block tools
     for (name, _) in std::env::vars_os() {
         if paradev_var(&name.to_string_lossy()) {
             command.env_remove(name);
@@ -126,9 +118,7 @@ pub(super) fn paradev_var(name: &str) -> bool {
     name.starts_with("SUPERSET_") || name.starts_with("PARADEV_")
 }
 
-/// Spawn options of a harness process: its own process group (a kill reaches its children), in
-/// the thread's OS sandbox when on (`engine::sandbox`); the policy, if so. Err: the agent's
-/// account has 0 login (`engine::accounts`).
+/// Its own process group: a kill reaches its children. Err: the agent's account has 0 login (`engine::accounts`).
 pub(crate) fn harness_command(
     bin: &str,
     spec: &Spec,
@@ -154,12 +144,10 @@ pub(crate) fn harness_command(
         .current_dir(spec.dir)
         .env("CODEHEAD_THREAD", spec.thread)
         .env("CODEHEAD_AGENT", &spec.agent.name)
-        // the host takes the agent ops from this token only, under this agent's name; Claude
-        // Code's MCP servers get it from this env (0 token on a command line)
+        // the host takes agent ops from this token only; in the env, so 0 token is on a command line
         .env(crate::engine::auth::TOKEN_VAR, token_of(spec))
         .env(crate::engine::HOST_RUN_VAR, crate::engine::run_dir())
-        // `git` through the shims of the host's build: 1 push per checkout at a time
-        // (crate::infra::pushlock)
+        // `git` runs through the shims of the host's build: 1 push per checkout at a time
         .env("PATH", crate::infra::pushlock::path_with_shims(&shims_of(spec.exe)))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -205,9 +193,7 @@ pub(crate) fn harness_command(
 
     Ok((command, confined.map(|(_, policy)| policy)))
 }
-/// Claude Code's arguments. SERVERS: the agent's codehead MCP servers (`servers::claude_config`),
-/// ALLOW: their tool prefixes that run without an ask.
-/// NATIVE: the file of Claude Code's own sandbox settings (`native_settings`), when on.
+/// ALLOW: tool prefixes that run without an ask. NATIVE: the file of Claude Code's own sandbox settings, when on.
 pub(crate) fn args(
     spec: &Spec,
     servers: serde_json::Map<String, Value>,
@@ -264,8 +250,7 @@ pub(crate) fn args(
     append_session_arguments(spec, allow, arguments)
 }
 
-/// Claude Code's own settings for SPEC: its sandbox (POLICY), the hook that hands its subagents
-/// the code rules. None: 0 of both.
+/// Its sandbox (POLICY) and the hook that hands its subagents the code rules. None: 0 of both.
 fn claude_settings(spec: &Spec, policy: Option<&crate::infra::sandbox::Policy>) -> Option<Value> {
     let mut settings = policy.and_then(crate::engine::sandbox::claude_sandbox);
 
@@ -278,8 +263,7 @@ fn claude_settings(spec: &Spec, policy: Option<&crate::infra::sandbox::Policy>) 
     settings
 }
 
-/// SETTINGS (Claude Code's own) in a file of SPEC's thread: its sandbox's `denyRead` lists every
-/// secret found in $HOME, past Linux's 128 KiB limit of 1 argument (E2BIG).
+/// A file, not an argument: `denyRead` lists every secret in $HOME, past Linux's 128 KiB limit of 1 argument.
 pub(crate) fn native_settings(spec: &Spec, settings: &Value) -> Result<std::path::PathBuf, String> {
     let dir = crate::engine::store::thread_dir(spec.thread);
     let file = dir.join(format!("claude-settings-{}.json", spec.agent.name));
@@ -466,8 +450,7 @@ pub(crate) fn spawn_acp(
 
     report_missing_login(confined.is_some(), harness.name, &tx, spec);
 
-    // an OpenCode agent on an endpoint's model (`llamacpp/local-model`): codehead's provider
-    // config, the MCP servers in it with `codemode: false` (local models miss Code Mode's calls)
+    // an endpoint's model gets its MCP servers with `codemode: false`: local models miss Code Mode's calls
     if harness.name == "opencode" {
         let (servers, _) = crate::engine::acp::mcp_servers(&setup, true, false);
         let file = crate::engine::store::thread_dir(spec.thread).join(format!("opencode-{}.json", spec.agent.name));
@@ -498,8 +481,7 @@ pub(crate) fn spawn_acp(
         driver: Box::new(conn),
     })
 }
-/// How SPEC's Claude Code starts `codehead mcp-bridge`: Claude Code passes its own env (the
-/// agent's token) on to stdio servers, so only codehead's entry vars.
+/// Only codehead's entry vars: Claude Code passes its own env (the agent's token) on to stdio servers.
 fn claude_bridge(spec: &Spec) -> crate::engine::servers::Bridge {
     crate::engine::servers::Bridge {
         exe: spec.exe.display().to_string(),

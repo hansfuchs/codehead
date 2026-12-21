@@ -1,6 +1,4 @@
-//! The line between a thread's host and the code tabs of every codehead window on this machine:
-//! before an agent changes a file, the host asks each window, and each tells what the agent
-//! does. 1 socket per window in the host's temp dir, which every sandbox hides.
+//! The line between a thread's host and all code tabs: the host asks each window before an agent changes a file.
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};

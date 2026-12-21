@@ -1,5 +1,4 @@
-//! Action steps: a fixed job the sequence's agent does; codehead writes its task from the repo,
-//! behind the same guards as the changes view's PR buttons.
+//! Action steps: a fixed job whose task codehead writes from the repo, behind the changes view's PR guards.
 
 use super::sequence_waits::report_owner_wait;
 use super::sequences::sequence_save;
@@ -9,8 +8,7 @@ use crate::engine::checks::{Gate, add_override, evaluate, pr_section};
 use crate::engine::sequences::run::{SequenceState, Wait};
 use crate::engine::sequences::{Kind, Resolved};
 
-/// The current step of STATE in NODES is an action: its task goes in (a log line says what it
-/// opens), or the sequence waits for the owner with why (the reply).
+/// An action step's task goes in, or the sequence waits for the owner with why (the reply).
 pub(super) fn prepare_action(
     agent: &str,
     thread: &store::Thread,
@@ -47,9 +45,7 @@ pub(super) fn prepare_action(
     }
 }
 
-/// STEP's PR task and its log line (`↑ open a draft PR · feat → main · 3 commits`), or why it
-/// cannot go out: 0 own branch, 0 commit ahead, the ship gate blocks (0 owner's override since
-/// SINCE, the step's start).
+/// STEP's PR task and its log line. Err: 0 own branch, 0 commit ahead, or the ship gate blocks.
 fn action_task(thread: &store::Thread, step: &Resolved, since: u64) -> Result<(String, String), String> {
     let dir = thread.work_dir();
     let changes = load_from(&dir, true)?;
@@ -83,8 +79,7 @@ fn action_task(thread: &store::Thread, step: &Resolved, since: u64) -> Result<(S
     Ok((task, format!("↑ {} · {branch} → {base} · {commits}", step.title)))
 }
 
-/// The changes view's ship gate for THREAD: red or stale checks, unread files (a draft PR is for
-/// reading: 0 unread count). With the tree it was read at.
+/// The changes view's ship gate, with the tree it was read at. A draft PR is for reading: 0 unread count.
 fn ship_gate(thread: &store::Thread, changes: &Changes, draft: bool) -> (Gate, Option<String>) {
     let tree = crate::engine::edits::tree(&thread.work_dir());
     let marks = read_marks(&thread.id);
@@ -104,17 +99,14 @@ fn ship_gate(thread: &store::Thread, changes: &Changes, draft: bool) -> (Gate, O
     (evaluate(ledger.as_ref(), tree.as_deref(), unread, Vec::new()), tree)
 }
 
-/// The owner chose `open anyway` at this step (since SINCE) for the tree as it is: the override
-/// covers the gate, even one whose items changed since (the override starts the ledger: 0 run →
-/// stale).
+/// The owner's `open anyway` since SINCE covers the gate for this tree, even when its items changed since.
 fn opened(thread: &store::Thread, tree: Option<&str>, since: u64) -> bool {
     crate::engine::checks::load(&thread.id)
         .and_then(|ledger| ledger.overrides.last().cloned())
         .is_some_and(|last| last.at >= since && Some(last.tree.as_str()) == tree)
 }
 
-/// The owner's `open` at the action STEP: the ship gate's items now go into the ledger's
-/// overrides (the PR body lists them), as the changes view's "ship anyway".
+/// The ship gate's items go into the ledger's overrides (the PR body lists them), as with "ship anyway".
 pub(super) fn override_ship_gate(thread: &store::Thread, step: &Resolved) -> Result<(), String> {
     let changes = load_from(&thread.work_dir(), true)?;
     let (gate, tree) = ship_gate(thread, &changes, step.act == "draft-pr");

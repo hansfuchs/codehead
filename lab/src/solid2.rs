@@ -1,10 +1,4 @@
-//! Lab only: GEO A, solid 2. The same shapes and motions, drawn to keep their shape while they
-//! move:
-//! - 4 rays per dot (2x2): a bar thinner than the dot grid still lands on a dot
-//! - thin parts and borders drawn whole (a bar, a rim: they hold while the shape moves); only
-//!   the inside of a face dithered by light, as before
-//! - 0 Bayer jitter while thinking (it broke the shape every frame): a slow light breath instead
-//! - motion with holds: the turn eases into a readable pose every 1.6 s instead of a constant spin
+//! Lab only: GEO A, solid 2: the same shapes and motions, drawn to keep their shape while they move.
 
 use crate::avatar::glyph::{Cell, bayer, color};
 use crate::avatar::sdf::{Px, Shape, V};
@@ -102,9 +96,7 @@ fn sample(view: &crate::avatar::sdf::View, floor: f32, gain: f32) -> Vec<Dot> {
     out
 }
 
-/// Dot on: a dot at least half on the shape, lit if it is a thin part or a border (a bar, an
-/// edge: drawn whole, so it holds while it moves); inside a face (4 neighbors on the shape too)
-/// dithered by light, as before.
+/// Dot on: thin parts and borders are drawn whole, so they hold while they move; a face is dithered by light.
 fn lit(dots: &[Dot]) -> Vec<bool> {
     let solid = |x: i32, y: i32| x >= 0 && y >= 0 && (x as usize) < DW && (y as usize) < DH && dots[y as usize * DW + x as usize].cover >= 0.5;
     let mut out = vec![false; DW * DH];

@@ -1,8 +1,4 @@
-//! The tokens box of the thread view (bottom right of the header), and `codehead --cost <thread>`.
-//! Compact: per harness its plan windows, per agent its context (dithered bars, 1 column grid).
-//! Expanded (a click, ctrl+. → c: its section takes more rows): everything else above it:
-//! tokens, $, cache, turns, the next message, every thread's cost.
-//! Sources: the thread's event log (turn ends), the host's live agents, `limits.json`.
+//! The tokens box of the thread view's header, compact or expanded, and `codehead --cost <thread>`.
 
 use crate::engine::client::State;
 use std::collections::HashMap;
@@ -47,13 +43,11 @@ pub(crate) struct Snap {
     limits: Vec<Limit>,
 }
 
-/// Context share (%, weighted by size: `cache::weighted_share`) from which a cold cache earns a
-/// hint before the next message.
+/// Context share (%, by `cache::weighted_share`) from which a cold cache earns a hint before the next message.
 const COLD_AT: u64 = 50;
 
 impl Snap {
-    /// Of the agents NAMES: those at `COLD_AT` %+ context whose prompt cache went cold at NOW:
-    /// (name, context tokens, idle minutes). Their next turn re-writes the whole context.
+    /// Agents whose large context went cold at NOW, as (name, context tokens, idle minutes): it is written again.
     pub(crate) fn cold(&self, names: &[String], now: u64) -> Vec<(String, u64, u64)> {
         self.agents
             .iter()

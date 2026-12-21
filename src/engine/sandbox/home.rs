@@ -1,12 +1,10 @@
-//! What of the owner's $HOME a sandbox policy must find (`policy::build`): the scripts
-//! the harnesses' own configs run, Codex's own home, the cache dirs the tools make.
+//! What of the owner's $HOME a sandbox policy must find: harness scripts, Codex's home, tool caches.
 
 use std::path::{Path, PathBuf};
 
 use super::paths::{BUILT_LATER, CACHES};
 
-/// Dirs the secret scan skips by name, anywhere: build output and package trees, 0 key there.
-/// By name, not by `.gitignore`: 1 git call per dir would cost more than the walk.
+/// Build output and package trees: 0 key there. By name: `.gitignore` would cost 1 git call per dir.
 pub(super) const SCAN_SKIPS: [&str; 18] = [
     ".git",
     "node_modules",
@@ -36,10 +34,7 @@ const DATA_EXTENSIONS: [&str; 15] = [
     "json", "yaml", "yml", "toml", "ini", "conf", "cfg", "txt", "xml", "plist", "db", "sqlite", "enc", "gpg", "asc",
 ];
 
-/// What an agent reading $HOME must not reach, at any depth (big tool trees skipped): the
-/// owner's sockets (a tool's server outside the sandbox: a file sync tool that uploads or writes
-/// files) and key files (`*.pem`, `*.pfx`, `id_*`, `*secret*`, `credentials*`, `session`, …).
-/// KEEP: what the sandbox writes (its checkouts, the harness's state): its own files stay.
+/// The owner's sockets and key files at any depth. KEEP: what the sandbox writes, its own files stay.
 pub(crate) fn home_secrets(home: &Path, keep: &[PathBuf]) -> Vec<PathBuf> {
     super::home_scan::found_in(home)
         .into_iter()
@@ -88,9 +83,7 @@ pub(super) fn secret_name(path: &Path) -> bool {
     // `.env`, `.env.production`, `.env.keys`: never `.env.example`
     let env = name.starts_with(".env") && !["example", "sample", "template"].contains(&extension.as_str());
 
-    // a login is data (`client_secret_….json`, `credentials`, `github-token`), never source
-    // code: `oauth.ts`, `token.go` in 10 worktrees once hid 26k files, the Seatbelt profile
-    // went past ARG_MAX and every spawn failed (E2BIG)
+    // a login is data, never source code: hiding `oauth.ts` files once put the Seatbelt profile past ARG_MAX
     let data = extension.is_empty() || DATA_EXTENSIONS.contains(&extension.as_str());
     let login = data
         && (name.contains("secret")
@@ -107,8 +100,7 @@ pub(super) fn secret_name(path: &Path) -> bool {
     !public && (key_file || ssh_key || env || login || name == "session")
 }
 
-/// The scripts Claude Code's SETTINGS run (its status line, its hooks): a protected
-/// `settings.json` that runs `~/.claude/statusline.sh` runs whatever the agent writes there.
+/// Its status line and hooks: a protected `settings.json` still runs whatever the agent writes into its scripts.
 pub(super) fn claude_scripts(settings: &Path, home: &Path) -> Vec<PathBuf> {
     let Some(config) = std::fs::read(settings)
         .ok()
@@ -140,8 +132,7 @@ pub(super) fn claude_scripts(settings: &Path, home: &Path) -> Vec<PathBuf> {
             },
         )
         .filter(|path| path.is_absolute() && path.is_file())
-        // a script in a dir of its own in `~/.claude` (`hud/index.js`): its dir, the modules it
-        // imports
+        // a script in a dir of its own in `~/.claude` (`hud/index.js`): its dir, for the modules it imports
         .map(|path| match path.parent() {
             Some(dir) if dir.starts_with(home.join(".claude")) && dir != home.join(".claude") => dir.to_path_buf(),
             _ => path,
@@ -149,9 +140,7 @@ pub(super) fn claude_scripts(settings: &Path, home: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Codex's programs in a codex home of its own (a writable state dir: `$CODEX_HOME`, each codex
-/// account's): its config (MCP servers, `notify`), hooks, rules (approved commands),
-/// instructions.
+/// The programs, rules and instructions in a codex home of its own (`$CODEX_HOME`, each codex account's).
 pub(super) fn codex_home_programs() -> Vec<PathBuf> {
     let accounts = crate::engine::accounts::names("codex");
 
@@ -164,9 +153,7 @@ pub(super) fn codex_home_programs() -> Vec<PathBuf> {
         .collect()
 }
 
-/// The cache and layer dirs of the tools HOME has (their parent dir there), made: a missing one
-/// gets 0 bind, so a tool could not write its cache, or would write past its layer. 0 new dir
-/// right in a shared one (`~/.cache/pre-commit`, `~/.local/share/uv`) for a tool not here.
+/// A missing dir gets 0 bind, so a tool could not write its cache. 0 new dir in a shared one for a tool not here.
 pub(super) fn ensure_caches(home: &Path) {
     for path in CACHES.iter().chain(BUILT_LATER.iter()) {
         let Some((parent, _)) = path.rsplit_once('/') else {
@@ -179,8 +166,7 @@ pub(super) fn ensure_caches(home: &Path) {
     }
 }
 
-/// HARNESS's state dirs under HOME, made when missing (a file: only when there), and the dir
-/// of its codex ACCOUNT (`engine::accounts`: its `CODEX_HOME`), when there.
+/// HARNESS's state dirs, made when missing (a file: only when there), and its codex ACCOUNT's dir, when there.
 pub(super) fn state_dirs(
     home: &Path,
     harness: &crate::engine::harnesses::Harness,
@@ -209,8 +195,7 @@ pub(super) fn state_dirs(
     dirs
 }
 
-/// The state dirs of HARNESS in SPEC's session: `state_dirs` of its login, and its space's own
-/// claude dir (`accounts::claude_dir`).
+/// `state_dirs` of SPEC's login, and its space's own claude dir (`accounts::claude_dir`).
 pub(super) fn session_state(
     home: &Path,
     spec: &crate::engine::harness::Spec,
@@ -222,8 +207,7 @@ pub(super) fn session_state(
     dirs
 }
 
-/// What of a space's claude dir among STATE runs later or as a rule: the `.claude` part of
-/// `HARNESS_PROGRAMS` in it. Its `settings.json` is the owner's copy, redone at each start.
+/// The parts of a space's claude dir that run later or act as a rule. `settings.json` is redone at each start.
 pub(super) fn space_programs(state: &[PathBuf]) -> Vec<PathBuf> {
     let spaces = crate::engine::data_dir().join("spaces");
 

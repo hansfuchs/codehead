@@ -1,6 +1,4 @@
-//! The code of a remote thread, both ways, all git: the branch into the box's clone (`git push`
-//! over ssh), the box's worktree back as commits + a snapshot commit of its files (`mirror`).
-//! URL: git's URL of the box's clone (`box:/path`; tests: a local path).
+//! The code of a remote thread, both ways, all git: the branch goes to the box's clone, its worktree comes back.
 
 use std::path::Path;
 
@@ -37,8 +35,7 @@ fn fetched_ref(id: &str, what: &str) -> String {
     format!("refs/codehead/remote/{id}/{what}")
 }
 
-/// git ARGS in DIR, 0 hook, 0 prompt, the box's ssh options: stdout. Err: all its stderr lines
-/// (a push names its rejection in the middle of them).
+/// 0 hook, 0 prompt. Err: all stderr lines (a push names its rejection in the middle of them).
 pub(crate) fn git(dir: &Path, args: &[&str], envs: &[(&str, &str)]) -> Result<String, String> {
     use std::ffi::OsStr;
 
@@ -67,9 +64,7 @@ pub(crate) fn git(dir: &Path, args: &[&str], envs: &[(&str, &str)]) -> Result<St
     Err(format!("git {}: {said}", args.get(2).unwrap_or(&"")))
 }
 
-/// The box's clone at CLONE, made when missing: a plain repo whose `origin` is itself (fed by
-/// the relay under `refs/codehead/origin/`), pushes update a checked-out worktree. FORGE: the
-/// real remote's URL, kept as `pushurl` for the owner's eyes only (0 token on the box).
+/// Its `origin` is itself, fed by the relay. FORGE is only shown to the owner (`pushurl`): 0 token on the box.
 pub(crate) fn init_clone(clone: &Path, forge: &str) -> Result<(), String> {
     if !clone.join(".git").exists() {
         std::fs::create_dir_all(clone).map_err(|error| format!("{}: {error}", clone.display()))?;
@@ -108,8 +103,7 @@ pub(crate) fn push_branch(local: &Path, clone: &BoxClone, branch: &str) -> Resul
     }
 }
 
-/// The forge refs LOCAL knows of REMOTE (`refs/remotes/<remote>/*`, tags) into the box's CLONE,
-/// under `refs/codehead/<remote>/`: a `git fetch` on the box reads them.
+/// Pushes LOCAL's refs of REMOTE under `refs/codehead/<remote>/`: a `git fetch` on the box reads them there.
 pub(crate) fn push_forge_refs(local: &Path, clone: &BoxClone, remote: &str) -> Result<(), String> {
     let heads = format!("+refs/remotes/{remote}/*:refs/codehead/{remote}/*");
     let args = ["push", "-q", "--force", &clone.url, &heads, "+refs/tags/*:refs/tags/*"];
@@ -128,8 +122,7 @@ pub(crate) fn add_worktree(clone: &Path, checkout: &Path, branch: &str) -> Resul
     git(clone, &["worktree", "add", "-q", &path, branch], &[]).map(|_| ())
 }
 
-/// The tree of WT's files as they are (tracked + untracked, 0 ignored), through a temp index:
-/// the worktree's own index stays.
+/// The tree of the files as they are (tracked + untracked, 0 ignored), through a temp index: the own index stays.
 pub(crate) fn files_tree(worktree: &Path) -> Result<String, String> {
     let index = git(
         worktree,
@@ -159,8 +152,7 @@ pub(crate) fn files_tree(worktree: &Path) -> Result<String, String> {
     tree
 }
 
-/// The box's side of a mirror: WT's HEAD and a snapshot commit of its files (parent HEAD) at
-/// `snapshot_ref(ID)`. (head, snapshot).
+/// (head, snapshot): HEAD and a snapshot commit of the files (parent HEAD) at `snapshot_ref(ID)`.
 pub(crate) fn snapshot(checkout: &Path, id: &str) -> Result<(String, String), String> {
     let head = git(checkout, &["rev-parse", "HEAD"], &[])?;
     let tree = files_tree(checkout)?;
@@ -188,10 +180,7 @@ pub(crate) enum Held {
     Failed(String),
 }
 
-/// The box's worktree (BRANCH in CLONE, its snapshot of thread ID) into the local worktree LOCAL:
-/// the branch moves to the box's HEAD, the files become the snapshot's (uncommitted where the
-/// box has them uncommitted). MIRRORED: the tree the last mirror wrote (None: 0 mirror yet,
-/// the local HEAD's tree counts). The new mirrored tree.
+/// Returns the new mirrored tree. MIRRORED: the tree the last mirror wrote; None: the local HEAD's tree counts.
 pub(crate) fn mirror(
     local: &Path,
     clone: &BoxClone,
@@ -227,8 +216,7 @@ pub(crate) fn mirror(
         return Ok(target);
     }
 
-    // the index as the files are, then 1 move to the snapshot: a file the box removed goes
-    // here too (untracked ones as well); the branch to the box's HEAD, its index unstaged
+    // the index holds the files first, so the move to the snapshot also deletes files the box removed, untracked too
     git(local, &["read-tree", "--reset", &now], &[]).map_err(failed)?;
     git(local, &["read-tree", "-u", "--reset", &snap_ref], &[]).map_err(failed)?;
     git(local, &["reset", "-q", "--soft", &head_ref], &[]).map_err(failed)?;

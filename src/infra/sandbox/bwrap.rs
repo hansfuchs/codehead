@@ -1,5 +1,4 @@
-//! bubblewrap arguments of a policy: the whole file system read-only, its own /dev, /proc and
-//! process ids, then the rules (parents first). A proxy: its own network, loopback only.
+//! bubblewrap arguments of a policy: the file system read-only, then the rules, parents first.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -14,8 +13,7 @@ pub(super) fn args(policy: &Policy) -> Vec<OsString> {
     args_on(policy, &mounts(&mountinfo), overlays())
 }
 
-/// Does this machine's bwrap take `--overlay-src` (0.10 on; Ubuntu 24.04 ships 0.9), and can its
-/// kernel mount an overlay.
+/// This machine's bwrap takes `--overlay-src` (0.10 on; Ubuntu 24.04 ships 0.9), and its kernel can mount an overlay.
 fn overlays() -> bool {
     static OVERLAYS: OnceLock<bool> = OnceLock::new();
 
@@ -33,8 +31,7 @@ fn overlays() -> bool {
     })
 }
 
-/// The running kernel has overlayfs built in, loaded, or as a module on disk. A kernel upgraded
-/// under a running system lost its own modules dir: every bwrap overlay then fails with ENODEV.
+/// The kernel can mount overlayfs: a kernel upgraded under a running system lost its modules dir (ENODEV).
 fn kernel_overlays() -> bool {
     let filesystems = std::fs::read_to_string("/proc/filesystems").unwrap_or_default();
     let release = std::fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default();
@@ -76,8 +73,7 @@ fn args_on(policy: &Policy, mounts: &[Mount], overlays: bool) -> Vec<OsString> {
         "--unshare-pid",
         "--proc",
         "/proc",
-        // 0 TIOCSTI into a terminal outside; 0 process left once the host ends; 0 shared
-        // memory or semaphores with the owner's processes; 0 capability, also as root inside
+        // 0 TIOCSTI into a terminal outside, 0 process left after the host, 0 shared IPC, 0 capability, also as root
         "--new-session",
         "--die-with-parent",
         "--unshare-ipc",
@@ -100,9 +96,7 @@ fn args_on(policy: &Policy, mounts: &[Mount], overlays: bool) -> Vec<OsString> {
                 continue;
             }
             Rule::Hide => ("--ro-bind", OsString::from("/dev/null")),
-            // an overlay can not be the lower dir of another: a layer of an outer bwrap (this
-            // runs in a sandbox) takes the writes for both, any other overlay stays read only.
-            // A bwrap without overlays: a plain write, as in Seatbelt
+            // an overlay can not be the lower dir of another: an outer bwrap's layer takes the writes for both
             Rule::Layered => match (overlay_at(mounts, &path), overlays) {
                 (Some(true), _) | (None, false) => ("--bind", path.clone().into_os_string()),
                 (Some(false), _) => ("--ro-bind", path.clone().into_os_string()),
@@ -127,8 +121,7 @@ fn args_on(policy: &Policy, mounts: &[Mount], overlays: bool) -> Vec<OsString> {
 /// 1 mount: its point, and Some(an outer bwrap made it) for an overlay (None: another fs).
 type Mount = (PathBuf, Option<bool>);
 
-/// The mounts in MOUNTINFO (`/proc/self/mountinfo`), in its order: each point, and for an overlay
-/// whether an outer bwrap made it (`--tmp-overlay`: its upper dir on bwrap's own tmpfs).
+/// The mounts in MOUNTINFO (`/proc/self/mountinfo`), in its order; for an overlay: whether an outer bwrap made it.
 fn mounts(mountinfo: &str) -> Vec<Mount> {
     mountinfo
         .lines()
@@ -147,8 +140,7 @@ fn mounts(mountinfo: &str) -> Vec<Mount> {
         .collect()
 }
 
-/// The mount PATH lives on: the longest point above it, the last of equal ones (the kernel shows
-/// the last mount on a point). Some(outer): an overlay; None: another fs, or 0 mount known.
+/// The mount PATH lives on, the last of equal points. Some(outer): an overlay; None: another fs, or 0 mount known.
 fn overlay_at(mounts: &[Mount], path: &Path) -> Option<bool> {
     mounts
         .iter()

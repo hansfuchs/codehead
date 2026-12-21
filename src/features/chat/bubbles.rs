@@ -4,8 +4,7 @@ use super::{
 };
 use crate::ui::padding;
 
-/// The box of the owner's message BODY in a WIDTH wide stream: (box width, cols left of it).
-/// Content-sized (max. an agent's box), wide enough for the STAMP (+ `to_note`) in its top border.
+/// The owner's message box as (box width, cols left of it), wide enough for STAMP and `to_note` in its top border.
 fn owner_box(width: usize, body: &str, to_note: &str, stamp: &str) -> (usize, usize) {
     let cap = width.min(super::draw_bubbles::AGENT_WIDTH);
     let want = body
@@ -45,8 +44,7 @@ pub(super) fn owner_job<'text>(width: usize, text: &'text str, to_note: &str, ts
     (body, left + bw - 2, owner_bar(left).to_vec())
 }
 
-/// The owner's message TEXT as a bubble on the right of a W wide stream: content-sized (max. an agent's box),
-/// the time (+ `TO_NOTE`) in its 1st row, a blank last row, attached files below it.
+/// The owner's message TEXT as a content-sized bubble on the right of the stream, attached files below it.
 pub(super) fn owner_bubble(drawn: &mut Drawn, width: usize, text: &str, to_note: &str, ts: u64) {
     let (body, files) = attachments(text);
     let body = body.trim_end();
@@ -102,8 +100,7 @@ fn finish_owner_bubble(
             .map(|file| clip_row(file, file.name(), theme::muted(), width)),
     );
 }
-/// A divider in an agent's box of width W: `──────── 13:42` in STYLE's rule color, the time where
-/// the box's 1st row has it.
+/// A divider in an agent's box: `──────── 13:42`, the time where the box's 1st row has it.
 pub(super) fn minute_divider(width: usize, style: Style, at: &str) -> Row {
     let fill = width.saturating_sub(2 + 2 + at.width() + 2);
 
@@ -117,8 +114,7 @@ pub(super) fn minute_divider(width: usize, style: Style, at: &str) -> Row {
 }
 /// The name of a sub-thread's end whose agent is unknown.
 pub(super) const KID: &str = "subthread";
-/// The tag next to AGENT of a sub-thread's end: ` subthread` (0 for agent KID), its state if not
-/// done.
+/// The tag next to AGENT at a sub-thread's end: ` subthread`, plus its state if not done.
 pub(super) fn kid_tag(agent: &str, state: &str) -> Vec<Span<'static>> {
     let mut out = Vec::new();
 
@@ -135,8 +131,7 @@ pub(super) fn kid_tag(agent: &str, state: &str) -> Vec<Span<'static>> {
 
     out
 }
-/// The body of a sub-thread's end at WIDTH: its task (1 muted row), its result (markdown) or why
-/// it ended.
+/// The body of a sub-thread's end: its task (1 muted row), then its result or why it ended.
 pub(super) fn kid_rows(title: &str, state: &str, text: &str, width: usize, bar: &[Span<'static>]) -> Vec<Row> {
     let mut rows = Vec::new();
 
@@ -173,15 +168,13 @@ pub(super) fn kid_rows(title: &str, state: &str, text: &str, width: usize, bar: 
 
     rows
 }
-/// The style of a box in COLOR: its bg (COLOR faint on the stream's bg), its rules (COLOR faint
-/// on the box's bg).
+/// The style of a box in COLOR: a faint bg on the stream's bg, faint rules on the box's bg.
 pub(super) fn box_style(color: Color) -> Style {
     let bg = theme::tint(color, theme::pal().base, 0.06);
 
     Style::default().fg(theme::tint(color, bg, 0.18)).bg(bg)
 }
-/// The box's bg on every span of ROW from SKIP on that has 0 bg of its own (code blocks keep
-/// theirs).
+/// Puts the box's bg on every span of ROW from SKIP on that has 0 bg of its own (code blocks keep theirs).
 pub(super) fn fill_bg(row: &mut Row, bg: Option<Color>, skip: usize) {
     for span in row.line.spans.iter_mut().skip(skip) {
         if span.style.bg.is_none() {
@@ -189,8 +182,7 @@ pub(super) fn fill_bg(row: &mut Row, bg: Option<Color>, skip: usize) {
         }
     }
 }
-/// The 1st row of a box of width W: LEFT (cut to fit), RIGHT (a time) 2 columns in from the
-/// right end.
+/// The 1st row of a box: LEFT (cut to fit), RIGHT (a time) 2 columns in from the right end.
 pub(super) fn head_row(width: usize, style: Style, left: Vec<Span<'static>>, right: &str) -> Row {
     let rw = if right.is_empty() { 0 } else { right.width() + 1 };
     let left = crate::ui::text_wrap::cut_spans(left, width.saturating_sub(2 + rw + 2).max(1));
@@ -219,8 +211,7 @@ fn framed(line: Line<'static>) -> Row {
         ..Default::default()
     }
 }
-/// The last row of a box of width W: NAME (the agent's, cut to fit), WAVE free columns right of
-/// it (the agent's progress). Returns the row and the column of the wave.
+/// The last row of a box: NAME (cut to fit), then WAVE free columns; returns the row and the wave's column.
 pub(super) fn name_row(width: usize, style: Style, name: Vec<Span<'static>>, wave: usize) -> (Row, u16) {
     let room = if wave > 0 { wave + 2 } else { 0 };
     let name = crate::ui::text_wrap::cut_spans(name, width.saturating_sub(2 + room + 2).max(1));

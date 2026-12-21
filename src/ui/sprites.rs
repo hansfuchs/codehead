@@ -1,16 +1,11 @@
-//! Agent sprites: animated 7x4 braille avatars (avatar/), 3 categories: regi (the default), geo
-//! and geob. Choice per agent: its profile (`agents::Profile`), else a stable regi pick by name. New
-//! agent: a random regi avatar. ROWS: the rest frame (every eye on, idle), the text an agent's
-//! prompt shows; the screens draw the live frame (`frame`, `lines`).
+//! Agent sprites: animated 7x4 braille avatars, from the agent's profile, else a stable pick by name.
 
 use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 
 use crate::domain::avatar::Status;
 
-/// H lines of the live frame (status S) in COLOR, SIDE[i] appended to row i. Each cell dimmed
-/// toward the background by its tone (regi: a line that moves by less than 1 dot fades first);
-/// 1 span per run of cells in 1 tone.
+/// HEIGHT lines of the live frame, `SIDE[i]` appended to row i. Each cell is dimmed toward the bg by its tone.
 pub(crate) fn lines_as(
     sprite: &Sprite,
     color: Color,

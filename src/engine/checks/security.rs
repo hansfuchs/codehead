@@ -1,5 +1,4 @@
-//! codehead's own scanners, 0 config: gitleaks on the lines the branch adds, osv-scanner on the
-//! lockfiles that differ from the base. A missing tool = a skip with the install hint.
+//! codehead's own scanners: gitleaks and osv-scanner on what the branch adds. A missing tool = a skip with a hint.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{Hash, Hasher};
@@ -57,8 +56,7 @@ pub(crate) fn parse_added(diff: &str) -> BTreeMap<String, Vec<(u32, String)>> {
     let mut path: Option<String> = None;
     let mut next = 0u32;
 
-    // a file's header: from `diff --git` to its 1st hunk; in a hunk, a `+++ b/x` line is an
-    // added line `++ b/x` (the agent's text), never a file name
+    // only outside a hunk is `+++ b/x` a file name; in a hunk it is an added line `++ b/x` (the agent's text)
     let mut header = false;
 
     for line in diff.lines() {
@@ -87,8 +85,7 @@ fn hunk_start(hunk: &str) -> u32 {
         .unwrap_or(1)
 }
 
-/// gitleaks over ADDED: each file rebuilt in a temp dir with only its added lines, at their own
-/// line numbers (a secret the base already had is not the branch's).
+/// gitleaks over ADDED lines only, at their line numbers: a secret the base already had is not the branch's.
 pub(crate) fn secrets(added: &BTreeMap<String, Vec<(u32, String)>>) -> Run {
     if !crate::infra::paths::on_path("gitleaks") {
         return Run::skipped(Kind::Secrets, "gitleaks not installed");
@@ -264,8 +261,7 @@ pub(crate) fn deps(dir: &Path, base: &str, lockfiles: &[String]) -> Run {
     }
 }
 
-/// The base's version of LOCKFILE in a temp dir (same file name: osv-scanner reads the format
-/// from it). 0 base version: 0 vulnerabilities.
+/// Vulnerabilities of the base's LOCKFILE, kept under its name: osv-scanner reads the format from it.
 fn base_vulnerabilities(dir: &Path, base: &str, lockfile: &str) -> BTreeSet<String> {
     let text = git(dir, &["show", &format!("{base}:{lockfile}")]);
     if text.is_empty() {

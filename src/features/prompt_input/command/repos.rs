@@ -1,6 +1,4 @@
-//! `>mention` → `threads` → a repo → its threads. Repo rows, like the other `mention` lists the
-//! latest at the bottom: `all repos` on top, threads outside git, the other repos (the latest
-//! thread last), this repo at the bottom and current. 1 repo only: 0 repo menu.
+//! `>mention` → `threads` → a repo → its threads; this repo at the bottom and current, 1 repo only: 0 repo menu.
 
 use std::collections::HashMap;
 use std::path::Path;

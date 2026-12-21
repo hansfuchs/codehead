@@ -1,10 +1,4 @@
-//! A thread on the default branch: 0 branch tells its work from the base. Its own files (the
-//! edit tools of its log, else the record `engine::edits::own_paths`) and its own commits (the
-//! ones codehead made for it) decide: 0 file, 0 commit → 0 code; 1 file uncommitted → on main;
-//! all committed, 1 in a commit since its start (or 1 own commit) → landed once those commits are
-//! pushed, until then in the local base; all back as they
-//! were → 0 code. Its files unknown (only shell commands wrote): landed only with an own commit,
-//! never on the commit of another thread or of the owner.
+//! A thread on the default branch: 0 branch tells its work from the base, its own files and commits decide.
 
 use std::collections::{BTreeSet, HashSet};
 
@@ -60,9 +54,7 @@ impl MainRead {
         }
     }
 
-    /// The state of THREAD on this checkout, and when its work landed (the time of the last
-    /// commit with it, unix ms; 0: not landed). COMMITTED: the commits since its start (read
-    /// only when its answer counts).
+    /// The state of THREAD here, and when its work landed (unix ms; 0: not landed). COMMITTED: read only if needed.
     pub(super) fn land(&self, thread: &MainThread, committed: impl FnOnce() -> Vec<Commit>) -> (Land, u64) {
         let Some(own) = thread.own else {
             return self.land_of_unknown_files(thread, committed);
@@ -95,9 +87,7 @@ impl MainRead {
         Some((land, at))
     }
 
-    /// The state of a thread whose files are unknown. Landed: an own commit since its start, 0
-    /// uncommitted file changed in its time (a file changed later is the work of another thread
-    /// or of the owner). The commit of someone else says 0 about its work: on main.
+    /// A thread whose files are unknown lands only with an own commit: someone else's says 0 about its work.
     fn land_of_unknown_files(&self, thread: &MainThread, committed: impl FnOnce() -> Vec<Commit>) -> (Land, u64) {
         let own_time = thread.created..=thread.activity.max(thread.created) + SLACK_MS;
         let open = self.head < thread.created || self.dirty.iter().any(|(_, changed)| own_time.contains(changed));
@@ -153,8 +143,7 @@ fn head_commit(top: &Path) -> (u64, String) {
     (seconds.parse::<u64>().unwrap_or(0) * 1000, oid.to_string())
 }
 
-/// Each uncommitted / untracked file of the checkout with top dir TOP: its path, its last change
-/// (unix ms).
+/// Each uncommitted / untracked file of the checkout with top dir TOP: its path, its last change (unix ms).
 pub(super) fn dirty_files(top: &Path) -> Vec<(String, u64)> {
     // as `dirty_count`: 0 index refresh; NUL ends each path (0 quotes), a rename as its 2 files
     let status = git(
@@ -178,8 +167,7 @@ pub(super) fn dirty_files(top: &Path) -> Vec<(String, u64)> {
         .collect()
 }
 
-/// Last change of PATH, unix ms. A deleted file: of the 1st dir above it that exists (the delete
-/// changed it).
+/// Last change of PATH, unix ms. A deleted file: of the 1st dir above it that exists (the delete changed it).
 fn changed_at(path: &Path) -> u64 {
     path.ancestors()
         .find_map(|at| std::fs::symlink_metadata(at).ok()?.modified().ok())

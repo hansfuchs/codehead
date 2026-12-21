@@ -2,11 +2,7 @@ import { BAYER_8, paintCells } from "./dither-spotlight.ts";
 
 const CELL = 2;
 
-/**
- * Static elliptic glow, broken up into an 8×8 Bayer dither. Fills its box: the ellipse
- * touches the edges. `data-peak` (0..1) sets the fill value at the center (default: 0.5).
- * Cell color: the element's `color`. Canvas at 1 px per cell, scaled up pixelated.
- */
+/** Static elliptic glow in an 8×8 Bayer dither, in the element's `color`; `data-peak` (0..1): fill at the center. */
 export class DitherGlow extends HTMLElement {
   #canvas?: HTMLCanvasElement;
   #observer?: ResizeObserver;

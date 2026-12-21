@@ -1,6 +1,4 @@
-//! When benches run and the run itself: which benches the change makes due, the automatic run
-//! after an idle turn, `B`, the ship gate's items. 1 run per thread at a time; a request during
-//! a run → 1 more run after it.
+//! When benches run, and the run itself: 1 per thread at a time, a request during a run → 1 more run after it.
 
 use std::path::Path;
 use std::time::Duration;
@@ -104,8 +102,7 @@ fn relevant(bench: &Bench, changed: &[String], perf_files: &[String], perf_seque
     changed.iter().any(|path| glob::any(&bench.paths, path))
 }
 
-/// An agent turn of thread ID ended in DIR; IDLE: every agent of the thread is idle now. Due
-/// benches whose result is older than the worktree run in the background.
+/// Runs due benches older than the worktree in the background. IDLE: every agent of the thread is idle now.
 pub(crate) fn after_turn(id: &str, dir: &Path, idle: bool) {
     if !idle || !config::path(dir).is_file() {
         return;
@@ -133,8 +130,7 @@ pub(crate) fn after_turn(id: &str, dir: &Path, idle: bool) {
     });
 }
 
-/// `B` / the ship gate: NAMES of thread ID run now (empty: the due ones, else every bench). The
-/// toast.
+/// `B` / the ship gate: runs NAMES now (empty: the due ones, else every bench). Ok: the toast.
 pub(crate) fn request(id: &str, dir: &Path, names: Vec<String>) -> Result<String, String> {
     let config = match config::load(dir) {
         Some(Ok(config)) => config,
@@ -320,8 +316,7 @@ fn judged(
     }
 }
 
-/// The ship gate's bench items of LEDGER at worktree TREE for the DUE benches: a regression, a
-/// due bench with 0 result for TREE.
+/// The ship gate's bench items at worktree TREE: a regression, or a due bench with 0 result for TREE.
 pub(crate) fn gate_items(ledger: Option<&Ledger>, tree: Option<&str>, due: &[String]) -> Vec<String> {
     let empty = Ledger::default();
     let ledger = ledger.unwrap_or(&empty);

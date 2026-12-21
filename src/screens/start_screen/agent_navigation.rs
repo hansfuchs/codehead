@@ -21,8 +21,7 @@ impl App {
         }
     }
 
-    /// Agents by harness (groups and agents A→Z). The agents tab: its filter and the space row's
-    /// pick; the new thread: the agents the thread's space reaches.
+    /// Agents by harness, A→Z: on the agents tab by filter and space pick, on a new thread those its space reaches.
     pub(super) fn avisible(&self) -> Vec<(String, Vec<usize>)> {
         let compose = self.compose.screen == Screen::Compose;
         let query = if compose {
@@ -77,8 +76,7 @@ impl App {
             && self.compose.field == Field::Prompt
     }
 
-    /// The agents of the @ list: those the space of the new thread reaches. Also the space of
-    /// the `>` threads list.
+    /// The agents of the @ list: those the space of the new thread reaches. Also sets the space of the `>` list.
     pub(super) fn mention_agents(&mut self) -> Vec<crate::domain::agents::Agent> {
         self.sync_task_space();
         let space = self.thread_space();
@@ -127,8 +125,7 @@ fn set_agent_filter(app: &mut App, query: String) {
     app.agent_list.aoffset = 0;
 }
 
-/// An agent of `agent_space` shows: on the new thread (COMPOSE) the thread's SPACE reaches it, on
-/// the agents tab it passes the space row's PICK.
+/// An agent of `agent_space` shows: on a new thread (COMPOSE) if SPACE reaches it, on the agents tab if it passes PICK.
 fn reaches(compose: bool, agent_space: Option<&str>, space: Option<&str>, pick: Option<&str>) -> bool {
     if compose {
         crate::domain::spaces::meet(agent_space, space)

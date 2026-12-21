@@ -2,8 +2,7 @@ use super::{HashMap, Line, Span, Style, View, theme};
 use std::fmt::Write as _;
 
 impl View {
-    /// The files in the model's order (its groups first, the rest after in path-rule order);
-    /// a rank of another set of paths: a new call.
+    /// The files in the model's order, the rest after in path-rule order. A rank of another set of paths: a new call.
     pub(super) fn apply_rank(&mut self, force: bool) {
         apply_rank_view(self, force);
     }

@@ -40,8 +40,7 @@ fn the_sandbox_hooks_dir_starts_with_the_repos_hooks() {
     assert_eq!(pre_commit(&root.join("wt"), &policy), "repo");
 }
 
-/// A setup's own hooks (`lefthook install`) land in the sandbox's dir: the sandbox's git runs
-/// them in the main checkout and the worktrees, host-side git still runs the repo's.
+/// A setup's own hooks land in the sandbox's dir: the sandbox's git runs them, host-side git still runs the repo's.
 #[test]
 fn installed_hooks_run_in_the_sandbox_only() {
     let root = repo("hooks-own");

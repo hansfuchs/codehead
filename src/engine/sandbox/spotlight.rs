@@ -1,6 +1,4 @@
-//! Spotlight (`mdfind`): the key-named files in $HOME's visible dirs below the walk's depth
-//! (`home_scan`), from the index in about 1 s. Spotlight indexes 0 hidden dir and 0 `.env`
-//! file: the walk reads those.
+//! Spotlight (`mdfind`): the key-named files in $HOME's visible dirs below the depth of the walk (`home_scan`).
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -10,16 +8,14 @@ use super::home::{SCAN_SKIPS, secret_name};
 /// A busy index answers in 1-2 s; a stuck `mdfind` never delays a scan longer.
 const WAIT: Duration = Duration::from_secs(10);
 
-/// The name patterns of `home::secret_name` as 1 query (`c`: any case). The rule itself
-/// filters the hits (`oauth.ts` matches here, never there).
+/// The name patterns of `home::secret_name` as 1 query (`c`: any case); the rule itself filters the hits.
 const QUERY: &str = "kMDItemFSName == \"*.pem\"c || kMDItemFSName == \"*.key\"c \
     || kMDItemFSName == \"*.pfx\"c || kMDItemFSName == \"*.p12\"c || kMDItemFSName == \"*.jks\"c \
     || kMDItemFSName == \"*.keystore\"c || kMDItemFSName == \"*.ppk\"c || kMDItemFSName == \"*.ovpn\"c \
     || kMDItemFSName == \"id_*\" || kMDItemFSName == \"*secret*\"c || kMDItemFSName == \"*oauth*\"c \
     || kMDItemFSName == \"*token\"c || kMDItemFSName == \"credentials*\"c || kMDItemFSName == \"session\"";
 
-/// The key-named files Spotlight knows in HOME, outside SKIPS and build output. Spotlight off
-/// or stuck: 0 files (the walk's results stay).
+/// The key-named files Spotlight knows in HOME, outside SKIPS and build output. Spotlight off or stuck: 0 files.
 pub(super) fn key_files(home: &Path, skips: &[PathBuf]) -> Vec<PathBuf> {
     let mut command = std::process::Command::new("/usr/bin/mdfind");
 
@@ -32,20 +28,17 @@ pub(super) fn key_files(home: &Path, skips: &[PathBuf]) -> Vec<PathBuf> {
         return Vec::new();
     }
 
-    // mdfind answers with resolved paths (`/private/var/…` for `/var/…`): the walk, the skips
-    // and the sandbox profile spell HOME as given
+    // mdfind answers with resolved paths (`/private/var/…` for `/var/…`): the sandbox profile spells HOME as given
     let real = home.canonicalize().unwrap_or_else(|_| home.to_path_buf());
 
-    // the query matches dirs too (`packages/mcp-oauth`, `lib/session`): a dir hidden whole
-    // hid its source code from the agent
+    // the query matches dirs too (`packages/mcp-oauth`): a dir hidden whole hid its source code from the agent
     kept(&String::from_utf8_lossy(&finished.stdout), (home, &real), skips)
         .into_iter()
         .filter(|path| path.symlink_metadata().is_ok_and(|meta| meta.is_file()))
         .collect()
 }
 
-/// The paths of LISTED (1 per line) that name a key file outside SKIPS and build output, under
-/// HOME's given spelling (REAL: its resolved one).
+/// The paths of LISTED (1 per line) that name a key file, under HOME's given spelling (REAL: its resolved one).
 fn kept(listed: &str, (home, real): (&Path, &Path), skips: &[PathBuf]) -> Vec<PathBuf> {
     listed
         .lines()

@@ -1,9 +1,7 @@
 use super::Agent;
 use std::fmt::Write as _;
 
-/// What the agent is told about codehead, appended to its system prompt. Only what stays fixed
-/// for the session: a changed system prompt re-writes the harness's whole prompt cache. What
-/// changes (title, agents of the thread) goes into the messages (`thread_facts`).
+/// Only what stays fixed for the session: a changed system prompt re-writes the harness's whole prompt cache.
 pub(crate) fn system_prompt(agent: &Agent, thread: &crate::engine::store::Thread) -> String {
     let mut text = format!(
         "You are {name}, an agent in codehead. codehead runs named agents on threads: 1 thread = 1 task, \
@@ -38,9 +36,7 @@ No stash, reset or branch switch here.",
     append_project_context(agent, thread, text)
 }
 
-/// The facts of THREAD that change during a session, for AGENT: the agents on it, its work dir
-/// (a move changes it), its sandbox access.
-/// The host adds them to a message when they differ from the last ones AGENT got.
+/// The facts of THREAD that change during a session: the host sends them when they differ from AGENT's last ones.
 pub(crate) fn thread_facts(agent: &str, thread: &crate::engine::store::Thread, roster: &[Agent]) -> String {
     let others: Vec<String> = thread
         .agents

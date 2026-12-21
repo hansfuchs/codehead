@@ -2,8 +2,7 @@
 
 use super::{BufRead, BufReader, Sender, Value};
 
-/// JSON lines of READER → HANDLE until READER ends or HANDLE says stop (false). Bytes, not
-/// text: a line with invalid UTF-8 is skipped, the reader goes on.
+/// Runs until READER ends or HANDLE returns false. Reads bytes: a line with invalid UTF-8 is skipped.
 pub(crate) fn json_lines(reader: impl std::io::Read, mut handle: impl FnMut(Value) -> bool) {
     let mut buffered = BufReader::new(reader);
     let mut buf = Vec::new();
@@ -46,8 +45,7 @@ pub(crate) fn stderr_tail(stderr: std::process::ChildStderr) -> std::sync::Arc<s
     tail
 }
 
-/// TAIL once the stderr reader is done: stdout ends first, the last stderr lines (the real
-/// error, mostly) come a moment later. Waits until 0 new line for 100 ms, 500 ms at most.
+/// The real error mostly comes after stdout ends: waits until 0 new line for 100 ms, 500 ms at most.
 pub(crate) fn settle_tail(tail: &std::sync::Mutex<Vec<String>>) {
     let snapshot = || tail.lock().map_or_default(|lines| (lines.len(), lines.last().cloned()));
     let mut last = snapshot();

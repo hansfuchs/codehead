@@ -1,7 +1,6 @@
 use super::{File, PLAIN_KEYS, PathBuf, expand, home_repo, read_file, save_file};
 
-/// Where setting KEY lives once the home repo has its codehead dir: codehead.toml of this
-/// machine (the pointer to home), this device's file in home, or home's shared settings.
+/// Where a setting lives: codehead.toml of this machine, this device's file in home, or home's shared settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Scope {
     Local,
@@ -37,9 +36,7 @@ impl Layer {
     }
 }
 
-/// The settings files of this machine: codehead.toml; with the home repo's codehead dir also
-/// home's shared settings (`codehead/settings.toml`) and this device's file
-/// (`codehead/devices/<device>.toml`). Per key: device, then shared, then codehead.toml.
+/// The settings files of this machine. Per key: device, then shared, then codehead.toml.
 #[derive(Clone, Debug)]
 pub(crate) struct Layers {
     pub local: Layer,
@@ -116,8 +113,7 @@ pub(crate) fn layout_of(home: &std::path::Path) -> Option<PathBuf> {
     dir.is_dir().then_some(dir)
 }
 
-/// The home repo's codehead dir: agents, sequences, mcp.toml, settings live there. None: 0 home
-/// repo or 0 codehead dir in it (tests: always None, never the owner's home).
+/// The home repo's codehead dir. None: 0 home repo or 0 codehead dir in it; tests: always None.
 pub(crate) fn layout() -> Option<PathBuf> {
     if cfg!(test) {
         return None;
@@ -165,8 +161,7 @@ pub(crate) fn device_of(file: &File) -> String {
         .map_or_else(host_device, slug)
 }
 
-/// The settings files of codehead.toml LOCAL (its `home` names the home repo; env never: a
-/// test inside a codehead thread must not reach the owner's home).
+/// The settings files of codehead.toml LOCAL. Env never names home: a test must not reach the owner's.
 pub(crate) fn read_layers(local: &std::path::Path) -> Result<Layers, String> {
     let local = Layer::read(local.to_path_buf())?;
     let Some(dir) = local
@@ -194,9 +189,7 @@ pub(crate) fn read_layers(local: &std::path::Path) -> Result<Layers, String> {
     })
 }
 
-/// Save F (all values, as `merged` gives them) into the files of LAYERS, each key into the file
-/// of its scope; only changed files are written. A new `home` or `device`: only the pointer in
-/// codehead.toml changes (the files of the new place stay). Ok: the files read again.
+/// Saves each key into the file of its scope. A new `home` or `device` changes only the pointer in codehead.toml.
 pub(crate) fn save_layers(layers: &Layers, file: &File) -> Result<Layers, String> {
     let (Some(shared), Some(device)) = (&layers.shared, &layers.device) else {
         save_file(&layers.local.path, &layers.local.text, file)?;

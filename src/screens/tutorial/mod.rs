@@ -1,27 +1,4 @@
-//! The setup tutorial: real threads in a sandbox, the real thread view (and the real new-thread
-//! form) in a frame, a quest panel right of it: per quest a checklist, ✓ per task done, the keys
-//! of the next task. The agents are scripted (0 tokens, the same every time) but run the real
-//! way: ACP processes under a real host, real edits in a real git repo, `send` between them,
-//! sequence steps reported with `sequence_step`, the real changes tab.
-//!
-//! Quests, in the order of 1 real task: basics: 1 start a task (send it with a style guide
-//! attached, the attachment in the files view) · 2 work with the crew (@mention + #shortcut,
-//! watch the review) · 3 check and commit (changes view, a line in the IDE (mocked), stage
-//! hello.md only, commit). Then the owner may stop (esc esc: done). Advanced: 4 side questions
-//! (`>sub`) · 5 ship it (the lead posts a mock PR, merge view, merge) · 6 many threads (the threads
-//! popup, the seeded thread) · 7 new thread with a sequence (home repo, notes, the sequence bar) · 8 local
-//! models (an agent on `OpenCode` + Ollama, side jobs on `api:`) · 9 finish.
-//! The quest panel shows the current quest only: its concept (what, when), tasks, docs link.
-//!
-//! Mocks ($`CODEHEAD_TUTORIAL`, see [`active`]): 0 IDE opens (a toast), 0 browser opens, 0 GitHub
-//! call (gh fetch / diff / run / labels answer with the mock PR of the sandbox repo).
-//!
-//! - `codehead tutorial <spec json>`: the wizard runs it as a child process. The sandbox (temp
-//!   dir: data, config, git repo) lives in its env only: the owner's threads, agents and settings
-//!   stay untouched. Exit: 0 done (next screen), 10 back, 130 quit. The sandbox goes at the end.
-//! - `codehead tutorial --check <spec json>`: quest 1 without a screen (events printed).
-//! - `codehead tutor-agent role=<role> builder=<name> reviewer=<name>`: 1 scripted agent, ACP
-//!   over stdin / stdout.
+//! The setup tutorial: real threads and the real thread view in a sandbox, scripted agents (0 tokens), a quest panel.
 
 pub(crate) mod wizard;
 
@@ -64,8 +41,7 @@ pub(crate) const QUIT: i32 = 130;
 
 /// The widest view: narrower than the split (changes + chat), so the changes tab is a tab.
 const VIEW_MAX: u16 = 130;
-/// The quest panel: a 3rd of the width, within these; under `PANEL_FROM` columns: 0 panel, the
-/// task on the top row.
+/// The quest panel: a 3rd of the width, within these; under `PANEL_FROM` columns: the task on the top row instead.
 const PANEL_MIN: u16 = 40;
 const PANEL_MAX: u16 = 60;
 const PANEL_FROM: u16 = 100;

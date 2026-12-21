@@ -1,5 +1,4 @@
-//! What agents do, over the editor's cells: the tint of a file an agent has, its new lines that
-//! dissolve in, the row below, the question for the owner.
+//! What agents do, over the editor's cells: tint, new lines, the row below, the question for the owner.
 
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -86,8 +85,7 @@ impl Overlay {
         editor
     }
 
-    /// The files of ROOT that agents have or left lines in, where AREA shows them; VERSION: how often the
-    /// editor read files again.
+    /// Paints the files of ROOT agents have or left lines in; VERSION: how often the editor read files again.
     pub(super) fn paint(&mut self, buf: &mut Buffer, area: Rect, locks: &Locks, root: &Path, version: u64) {
         let files = locks.marked(root);
 

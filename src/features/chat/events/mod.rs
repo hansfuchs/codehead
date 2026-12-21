@@ -48,8 +48,7 @@ impl Thread {
         sorted(self.status.iter().map(|entry| format!("{entry:?}")).collect()).hash(&mut hasher);
         sorted(self.models.iter().map(|entry| format!("{entry:?}")).collect()).hash(&mut hasher);
 
-        // what changes in a subagent after its start: 0 prompt text hashed per event (a log
-        // replay pushes each event)
+        // only what changes in a subagent after its start: a log replay pushes each event, so 0 prompt text is hashed
         for sub in &self.subs {
             (&sub.id, &sub.state, sub.end, sub.result.len(), sub.resumed).hash(&mut hasher);
         }
@@ -169,8 +168,7 @@ fn end_turn(event: &Event, agent: String, error: Option<&str>, thread: &mut Thre
 fn push_status(agent: String, state: &str, note: &str, thread: &mut Thread) {
     thread.status.insert(agent.clone(), (state.to_owned(), note.to_owned()));
 
-    // `working`: 0 chat row (the agent card shows a turn as working…; the note says
-    // what its next messages say anyway)
+    // `working` gets 0 chat row: the agent card shows it, and the note says what its next messages say anyway
     if state == "working" {
         return;
     }
@@ -335,8 +333,7 @@ fn record_event(thread: &mut Thread, event: &Event) {
         Kind::SubStart { .. } => record_sub_start(thread, event, agent),
         Kind::SubInfo { .. } => record_sub_info(thread, event, agent),
         Kind::SubEnd { .. } => record_sub_end(thread, event, agent),
-        // an ended subagent runs again: a new `Sub` (same id); the old one keeps its report
-        // and row, the rerun's end gets its own row
+        // an ended subagent runs again as a new `Sub` (same id): the old one keeps its report and row
         Kind::SubResume { .. } => record_sub_resume(thread, event, agent),
         Kind::Compact { .. } => record_compact(thread, event, agent),
         Kind::Moved { .. } => record_moved(thread, event, agent),

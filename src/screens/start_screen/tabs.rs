@@ -129,8 +129,7 @@ impl App {
             }
             // esc: the top level already (esc esc quits); q: 0 quit (menu → quit codehead)
             KeyCode::Up | KeyCode::Esc => {}
-            // any other key: the tab's own (its hotkeys, e.g. ctrl+f: filter), focus to the content.
-            // Settings: 0 (a letter there would edit a field)
+            // any other key goes to the tab's content; settings: 0, a letter there would edit a field
             _ if self.compose.screen == Screen::Compose => {
                 self.tabs_focus = false;
                 self.compose.field = self.fields()[0];

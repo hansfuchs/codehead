@@ -1,6 +1,3 @@
-/* The landing page's core section (components/Core.astro, Quit.astro) and remote section
- * (components/Remote.astro). */
-
 /* ---------- core: codehead closes, the shell is back (Quit.astro), 1 loop of 8 s ---------- */
 .quit {
   --loop: 8s;

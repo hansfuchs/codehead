@@ -61,8 +61,7 @@ impl Spawn {
         self.reveal() >= 1.0
     }
 
-    /// The shape the goo forms: the frame of status S at the snap (the 1st frame the status
-    /// animation shows after the spawn: 0 jump at the snap).
+    /// The shape the goo forms: the 1st frame the status animation shows after the spawn, so 0 jump at the snap.
     pub(crate) fn target(&self, avatar: &Avatar, status: Status) -> Vec<glyph::Cell> {
         avatar.cells(status, self.start + super::timing(self.anim).2)
     }

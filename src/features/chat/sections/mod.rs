@@ -1,5 +1,4 @@
-//! The rows of an agent's work, 1 kind of outcome per file: the closed row (`row`), the body that
-//! opens under it (`body`), what ran (`steps`).
+//! The rows of an agent's work, 1 kind of outcome per file.
 
 mod body;
 mod checked;

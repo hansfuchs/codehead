@@ -1,11 +1,4 @@
-//! Samples → terminal cells, 5 ways:
-//! - ramp: 1 sample per cell, a density ramp (classic donut.c)
-//! - shape: 15 samples per cell (3x5), the printable ASCII glyph whose ink layout, measured
-//!   on JetBrains Mono (glyphs.rs), matches best: silhouettes and shadow edges come out as the
-//!   glyphs that have ink on that side of the cell
-//! - edge: 2x2 samples, silhouette and depth breaks as / \ | _ lines, ramp inside
-//! - braille: 2x4 dots per cell, each dot on above its 4x4 Bayer threshold (ordered dither)
-//! - half: 2 truecolor pixels per cell (▀ fg top, bg bottom)
+//! Samples → terminal cells, 5 ways: ramp, shape, edge, braille and half blocks.
 
 use super::glyphs::{self, GLYPHS};
 use super::sdf::{EYE, Px, View};
@@ -134,8 +127,7 @@ fn ramp(l: f32) -> char {
     RAMP[((l.clamp(0.0, 1.0) * (RAMP.len() - 1) as f32).round() as usize).min(RAMP.len() - 1)]
 }
 
-/// Glyph table normalized per region: each region divided by its largest value over all glyphs,
-/// so a fully inked region asks for the inkiest glyph there (Alex Harri's shape vectors).
+/// Each region divided by its largest value over all glyphs: a fully inked region asks for the inkiest glyph.
 fn table() -> &'static Vec<(char, [f32; N])> {
     static T: std::sync::OnceLock<Vec<(char, [f32; N])>> = std::sync::OnceLock::new();
     T.get_or_init(|| {
@@ -155,12 +147,10 @@ fn table() -> &'static Vec<(char, [f32; N])> {
 
 const N: usize = glyphs::COLS * glyphs::ROWS;
 
-/// Glyphs the shape mode may use: printable ASCII minus the busy ones (@ $ & { } ? Q g O, digits but 0),
-/// so fills read as carved stone, not noise.
+/// Printable ASCII minus the busy glyphs (@ $ & and most digits), so fills read as carved stone, not noise.
 const ALPHABET: &str = " .,:;'\"`^-_~=+*!|/\\()[]<>ilrtfJLYTVxXznmwvuoaecsbdpqGhkKNMWBRD0#%";
 
-/// The glyph whose ink layout is closest to the sampled ink V (0..1 per region). Contrast K > 1
-/// pushes the regions of a cell apart, relative to its inkiest one: sharper edges.
+/// The glyph whose ink layout is closest to V (0..1 per region). Contrast K > 1: sharper edges.
 fn shape_glyph(v: &[f32; N], k: f32) -> (char, f32) {
     let max = v.iter().cloned().fold(0.0f32, f32::max);
     let v: [f32; N] = if max > 0.0 { v.map(|x| (x / max).powf(k) * max) } else { *v };
@@ -212,8 +202,7 @@ impl Opts {
     }
 }
 
-/// The view in a W x H cell grid, row-major. A cell: ~1:2 (w:h), so 1 cell = 1/H of the height
-/// in x, 2/H in y.
+/// The view in a W x H cell grid, row-major. A cell is ~1:2 (w:h): 1/H of the height in x, 2/H in y.
 pub fn render(view: &View, w: usize, h: usize, o: Opts) -> Vec<Cell> {
     let at = |cx: f32, cy: f32| -> Px {
         let u = (cx - w as f32 / 2.0) / h as f32;
@@ -281,9 +270,7 @@ pub fn render(view: &View, w: usize, h: usize, o: Opts) -> Vec<Cell> {
     out
 }
 
-/// Shape mode: 3x5 samples per cell over the whole grid, creases carved out as gaps (a depth
-/// step or a fold between 2 neighbor samples: the deeper one loses its ink), then 1 glyph per
-/// cell by its ink layout. The gaps read like the letter cuts in a neofetch logo.
+/// Shape mode: 3x5 samples per cell, creases carved out as gaps, then 1 glyph per cell by its ink layout.
 fn shape_pass(at: &impl Fn(f32, f32) -> Px, w: usize, h: usize, o: Opts) -> Vec<Cell> {
     let (gc, gr) = (glyphs::COLS, glyphs::ROWS);
     let (sw, sh) = (w * gc, h * gr);
@@ -355,8 +342,7 @@ fn shape_pass(at: &impl Fn(f32, f32) -> Px, w: usize, h: usize, o: Opts) -> Vec<
     out
 }
 
-/// 8 braille dots of cell (CX, CY): a dot is on when its ink beats its Bayer threshold; on the
-/// silhouette (edge mode) a dot is on when its ray hits.
+/// 8 braille dots of cell (CX, CY): on when the ink beats its Bayer threshold (edge mode: when its ray hits).
 fn braille_bits(at: &impl Fn(f32, f32) -> Px, cx: usize, cy: usize, o: Opts) -> u32 {
     const BIT: [[u32; 2]; 4] = [[0x01, 0x08], [0x02, 0x10], [0x04, 0x20], [0x40, 0x80]];
     let mut bits = 0;
@@ -413,10 +399,7 @@ fn edge_cell(at: &impl Fn(f32, f32) -> Px, fx: f32, fy: f32, o: Opts) -> Cell {
     Cell { ch, fg: color(o.tint, &p), bg: None }
 }
 
-/// Braille outline of the view in a W x H cell grid (2x4 dots per cell): only the edges on, the
-/// areas empty (the regi look). A dot is on when it hits and: a 4-neighbor misses (the
-/// silhouette), or a neighbor sits across a fold (normals apart by more than O.crease, min.
-/// 0.2; the nearer of the 2 on), or it is the near side of a depth step. Eye dots: all on. Then lone dots and 1-dot spurs out.
+/// Braille outline of the view in W x H cells: only the silhouette, the folds and the depth steps are on.
 pub fn outline(view: &View, w: usize, h: usize, o: Opts) -> Vec<Cell> {
     let (dw, dh) = (w * 2, h * 4);
     let px: Vec<Px> = (0..dw * dh)
@@ -458,8 +441,7 @@ pub fn outline(view: &View, w: usize, h: usize, o: Opts) -> Vec<Cell> {
                     dots[k] = dots[k].max(1);
                 }
             }
-            // a depth step: the depth bends (2nd difference) toward the viewer here; a plane
-            // seen at a slant keeps a straight depth (0 dots on it), the near side of a step on
+            // a depth step: the 2nd difference bends toward the viewer; a plane seen at a slant gets 0 dots
             for (ox, oy) in [(1, 0), (0, 1)] {
                 if hit(x - ox, y - oy) && hit(x + ox, y + oy) {
                     let d = |k: i32| px[(y + oy * k) as usize * dw + (x + ox * k) as usize].depth;

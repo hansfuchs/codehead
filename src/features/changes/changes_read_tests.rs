@@ -35,8 +35,7 @@ fn read_now(view: &mut View) {
     panic!("read: 0 end");
 }
 
-/// A subagent's worktree, a nested repo, temp files of atomic writes and editor swap files in
-/// the checkout: 0 rows; the real new file: a row.
+/// A subagent's worktree, a nested repo, temp files of atomic writes and editor swap files: 0 rows.
 #[test]
 fn nested_worktrees_and_temp_files_never_show() {
     let dir = temp_repo("read-strays");
@@ -62,9 +61,7 @@ fn nested_worktrees_and_temp_files_never_show() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// A file with a new stat and its old text (a formatter's rewrite): the read writes 0 index
-/// (`git diff` would: the watcher's topic, 1 more read), shows 0 row for it, and a staged file
-/// with a new stat stays fully staged.
+/// A file with a new stat and its old text: 0 row, and the read writes 0 index (that would trigger 1 more read).
 #[test]
 fn a_read_writes_no_index() {
     let dir = temp_repo("read-index");

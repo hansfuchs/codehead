@@ -1,8 +1,4 @@
-//! `@` in a prompt input: a dropdown of agent cards (0 border) above the `@` (below: 0 room above),
-//! grouped by harness like every other screen, filtered as the name is typed. ↑↓ move, tab / enter
-//! insert `@name `, esc closes it (until the `@` is gone). With `replaceable` agents (thread view):
-//! ←→ switch add / replace. Replace opens a 2nd dropdown of the thread's agents: ↑↓ pick 1, enter
-//! inserts `@name (replaces @old) ` and closes both, ← (or esc) goes back to add.
+//! `@` in a prompt input: a dropdown of agent cards; with `replaceable` agents, ←→ switch add / replace.
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
@@ -77,8 +73,7 @@ pub(crate) fn strip_replaces(text: &str) -> String {
     out
 }
 
-/// Agents (indexes of AGENTS) whose name starts with Q (0 such: contains Q), in dropdown order:
-/// by harness, A→Z.
+/// Agents whose name starts with QUERY (0 such: contains it), in dropdown order: by harness, A→Z.
 fn visible(agents: &[Agent], query: &str) -> Vec<(String, Vec<usize>)> {
     let query = query.to_lowercase();
     let prefix = agents.iter().any(|agent| agent.name.to_lowercase().starts_with(&query));
@@ -126,8 +121,7 @@ impl Mention {
         }
     }
 
-    /// The `@` of TA + its query. A live preview in the text: the query typed before it filters.
-    /// None: 0 `@`, or closed.
+    /// The `@` of INPUT + its query (during a live preview: the query typed before it). None: 0 `@`, or closed.
     fn query(&self, input: &TextArea) -> Option<(Pos, String)> {
         let (at, query) = input.mention()?;
         if self.closed == Some(at) {

@@ -1,7 +1,6 @@
 use super::{Block, Piece, Style};
 
-/// HTML elements hidden in rendered Markdown (their text stays), and custom elements (a `-` in
-/// the name: `<relative-time>`). Other `<…>` (`<Foo>`, `<T>`): plain text.
+/// HTML elements hidden in rendered Markdown (their text stays). Other `<…>` (`<Foo>`, `<T>`): plain text.
 pub(super) const HTML_TAGS: &[&str] = &[
     "a",
     "abbr",

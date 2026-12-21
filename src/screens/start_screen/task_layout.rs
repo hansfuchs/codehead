@@ -1,7 +1,6 @@
 use super::{App, CARD_H, Field, Rect};
 
-/// The new-thread form top to bottom: per section a label band, its field rows, a blank row.
-/// The first-run form: 0 rows for the drafts, the title, the boxes, issue, access and notes.
+/// The new-thread form top to bottom. First run: 0 rows for drafts, title, boxes, issue, access and notes.
 #[derive(Clone, Copy)]
 pub(super) struct TaskLayout {
     pub(super) n_notes: usize,
@@ -67,8 +66,7 @@ impl Stack {
 }
 
 impl App {
-    /// Rows of "works in": the space row + a blank (`space_h`), the branch row (`branch_h`, a git
-    /// repo only), all of it with the repo row and the 2 branch boxes (`works_h`).
+    /// Rows of "works in": the space row + a blank, the branch row (a git repo only), and all of it.
     fn works_heights(&self, full: u16) -> (u16, u16, u16) {
         let branch_h = u16::from(!self.repository.wheres.is_empty());
         let space_h = 2 * u16::from(self.space_row_shown());
@@ -76,8 +74,7 @@ impl App {
         (space_h, branch_h, 1 + space_h + branch_h + 2 * branch_h * full)
     }
 
-    /// The form in AREA. Too low for all of it: the start row stays at the bottom, the rows above
-    /// it scroll by whole sections until the section with the keys shows.
+    /// The form in AREA. Too low for all: the start row stays at the bottom, the sections above it scroll.
     pub(super) fn task_layout(&self, area: Rect) -> TaskLayout {
         let whole = self.task_rows(
             area,
@@ -260,8 +257,7 @@ fn task_agent_height(app: &App, area: Rect, available: u16) -> u16 {
     }
 }
 
-/// The prompt: 2/3 of the FREE rows (the rest stays empty below the form), min. 2 rows; a form
-/// that scrolls: 4.
+/// The prompt: 2/3 of the FREE rows (the rest stays empty below the form), min. 2; a form that scrolls: 4.
 fn prompt_height(free: u16) -> u16 {
     if free < 2 { 4 } else { (free * 2 / 3).max(free.min(3)) }
 }

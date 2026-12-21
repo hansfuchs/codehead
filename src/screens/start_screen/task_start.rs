@@ -1,5 +1,4 @@
-//! The form's last rows: the start button with its hotkey, the first-run form's "more options",
-//! and a warning per picked agent whose harness never signed in on this machine.
+//! The form's last rows: start, "more options", a warning per picked agent whose harness never signed in here.
 
 use super::{App, Frame, Line, Paragraph, Rect, Span, UnicodeWidthStr, theme};
 

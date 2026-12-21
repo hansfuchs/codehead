@@ -81,8 +81,7 @@ pub(super) fn draw_preview(app: &mut App, frame: &mut Frame<'_>, area: Rect) -> 
     (list, inner)
 }
 
-/// The preview's frame: 0 divider side by side in the threads and agents tabs, the gap between
-/// list and preview splits them. 0 TITLE: the agent's card has its name in it.
+/// The preview's frame: 0 divider side by side, a gap splits them. 0 TITLE: the agent's card has its name in it.
 fn preview_block(borders: Borders, title: Option<&str>) -> Block<'static> {
     let block = Block::new().borders(borders).border_style(theme::line());
 

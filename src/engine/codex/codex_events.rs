@@ -27,8 +27,7 @@ impl State {
         }
     }
 
-    /// A rate limit snapshot of the account (`account/rateLimits/read`, `…/updated`): its windows
-    /// to the host, which keeps them in `limits.json`.
+    /// Sends the windows of the account's rate limit SNAPSHOT to the host, which keeps them in `limits.json`.
     pub(crate) fn rate_limits(&self, snapshot: &Value) {
         let windows = plan_windows(snapshot);
 
@@ -87,9 +86,7 @@ impl State {
     }
 }
 
-/// The windows of SNAPSHOT (`primary`, `secondary`: `usedPercent`, `windowDurationMins`,
-/// `resetsAt` in unix s) → (label, used %, resets at). Only the `codex` bucket: other limit ids
-/// meter other things. A sparse update leaves a window null: 0 entry, the last value stays.
+/// (label, used %, resets at) of the `codex` bucket only. A null window gives 0 entry: the last value stays.
 pub(crate) fn plan_windows(snapshot: &Value) -> Vec<(String, f64, Option<u64>)> {
     if snapshot["limitId"].as_str().is_some_and(|limit| limit != "codex") {
         return Vec::new();

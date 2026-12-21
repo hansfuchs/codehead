@@ -1,9 +1,4 @@
-"""Terminal emulation (pyte) and frame rendering (Pillow) for the demo videos.
-
-The screen state comes from pyte; every cell is drawn in JetBrains Mono. Box drawing, block
-elements and braille are drawn as shapes (like Ghostty does), so sprites and frames line up
-pixel for pixel. Glyphs JetBrains Mono lacks come from fallback fonts, scaled to the cell.
-"""
+"""Terminal emulation (pyte) and frame rendering (Pillow): box drawing as shapes, so sprites line up."""
 
 from __future__ import annotations
 
@@ -95,8 +90,7 @@ class Screen(pyte.Screen):
 
 
 class Stream(pyte.ByteStream):
-    """ByteStream that also answers OSC 4 / OSC 10 / OSC 11 color queries and the kitty
-    keyboard query (`CSI ? u`), which pyte ignores."""
+    """ByteStream that also answers the OSC 4 / 10 / 11 color and kitty keyboard queries, which pyte ignores."""
 
     def __init__(self, screen: Screen):
         super().__init__(screen)

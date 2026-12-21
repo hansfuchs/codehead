@@ -19,8 +19,7 @@ impl View {
         open_comment_view(self, spots);
     }
 
-    /// The comment modal on comment CI (REPLY: on its reply REPLY): its text to edit (0 text:
-    /// it goes).
+    /// The comment modal on comment CI (REPLY: on that reply). Saved with 0 text: it goes.
     pub(crate) fn edit_comment(&mut self, ci: usize, reply: Option<usize>) {
         edit_comment_view(self, ci, reply);
     }
@@ -30,8 +29,7 @@ impl View {
         reply_comment_view(self, ci);
     }
 
-    /// The view's pending changes to the file, then WRITE (a write of `threads` under the lock, on
-    /// the thread's id), then the file read again.
+    /// Saves the view's pending changes, runs WRITE under the lock (on the thread's id), then reads the file again.
     pub(super) fn write_through<T>(&mut self, write: impl FnOnce(&str) -> T) -> T {
         if self.comment_state.comments != self.comment_state.comments_base {
             self.save_comments();
@@ -48,8 +46,7 @@ impl View {
         out
     }
 
-    /// The modal's save: a new comment, a reply, an edit (0 text: deleted). An `@agent` in the
-    /// text: that agent gets the comment at once.
+    /// The modal's save: a new comment, a reply, an edit (0 text: deleted). An `@agent` gets the comment at once.
     pub(super) fn save_comment(&mut self) -> Act {
         save_comment_view(self)
     }
@@ -184,8 +181,7 @@ fn agent_names(view: &View) -> Vec<String> {
     names
 }
 
-/// The owner's TEXT on comment ID names agents (0 of OLD, the text before an edit): they get
-/// it with the comment's thread at once.
+/// The agents TEXT names (not those in OLD, the text before an edit) get comment ID's thread at once.
 fn mention(id: &str, text: &str, old: &str, view: &View) -> Option<Act> {
     let names = agent_names(view);
     let before = threads::mentioned(old, &names, "");
@@ -297,8 +293,7 @@ fn open_comment_view(view: &mut View, spots: Vec<Spot>) {
     });
 }
 
-/// The modal on COMMENT for TARGET: its quoted code; the thread up to the reply edited, or all
-/// of it with its newest in view for a reply.
+/// The modal on COMMENT for TARGET: the thread up to the edited reply, or all of it for a new reply.
 fn comment_modal(
     comment: &crate::domain::changes::Comment,
     target: Target,

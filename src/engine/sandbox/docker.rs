@@ -1,17 +1,14 @@
-//! The Docker proxy of a sandbox (`infra::sandbox::docker`): 1 per policy of this host process,
-//! its binds checked against that policy's rules.
+//! The Docker proxy of a sandbox: 1 per policy of this host process, its binds checked against that policy.
 
 use std::path::PathBuf;
 
 use crate::infra::sandbox::docker::{Docker, Guard};
 use crate::infra::sandbox::{Backend, Endpoint, Policy};
 
-/// The Docker proxies' sockets in the run dir: hidden in every sandbox but its own (another
-/// sandbox's proxy binds what its rules let through).
+/// Hidden in every sandbox but its own: another sandbox's proxy binds what its own rules let through.
 pub(super) const SOCKETS: &str = "docker";
 
-/// POLICY of THREAD with its Docker proxy: `DOCKER_HOST` set, the socket read, the CLI's
-/// config dir written. 0 Docker on this machine, a container sandbox: as is.
+/// Sets `DOCKER_HOST`, the socket and the CLI's config dir. 0 Docker here or a container sandbox: as is.
 pub(super) fn attach(backend: &Backend, thread: &str, policy: &mut Policy) {
     if matches!(backend, Backend::Container(_)) {
         return;

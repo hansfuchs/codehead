@@ -146,8 +146,7 @@ fn verify_a_sequence_goes_with_the_task_moves_on_reports_and_waits_at_gates(thre
     let _ = std::fs::remove_dir_all(store::thread_dir(&thread.id));
 }
 
-/// 2 agents, 2 sequences: each step goes to its sequence's agent (with the task at the start), each
-/// `sequence_step` moves only its own sequence, owner ops name the agent once 2+ sequences run.
+/// 2 agents, 2 sequences: each `sequence_step` moves only its own; owner ops name the agent once 2+ run.
 #[test]
 pub(crate) fn each_agent_runs_its_own_sequence() {
     let env_lock = crate::engine::ENV_LOCK
@@ -277,8 +276,7 @@ fn verify_each_agent_runs_its_own_sequence(
     let _ = std::fs::remove_dir_all(store::thread_dir(&thread.id));
 }
 
-/// A rename keeps the sequence with its agent: the lead of an older thread (its 1 sequence) and a
-/// non-lead; 0 copy under the old name.
+/// A rename keeps the sequence with its agent, also the 1 sequence of an older thread's lead; 0 copy stays.
 #[test]
 pub(crate) fn a_renamed_agent_keeps_its_sequence() {
     let mut thread = store::Thread::new("rename", "task", Path::new("/tmp"), vec!["ada".into(), "zed".into()]);

@@ -2,9 +2,7 @@ use super::chains::Place;
 use super::{Card, Focus, KeyEvent, Mode, ThreadList, View, thread_card};
 
 impl ThreadList {
-    /// Section of card C: 0 open (working, a question, work not in the base yet, 0 code yet, 0
-    /// landed state read yet), 1 stale (open, 0 code, idle 3 days), 2 shipped. The owner's mark
-    /// wins over all but an agent at work.
+    /// Section of CARD: 0 open, 1 stale, 2 shipped. The owner's mark wins over all but an agent at work.
     pub(super) fn section(card: &Card) -> u8 {
         let stale = || card.stale(crate::engine::now_ms());
 
@@ -87,8 +85,7 @@ impl ThreadList {
         }
     }
 
-    /// The list is off the screen: its dropdown, its question and its filter give their keys back,
-    /// 0 rows take a click. The typed filter stays.
+    /// The list is off the screen: dropdown, question and filter give their keys back; the typed filter stays.
     pub(crate) fn put_away(&mut self) {
         self.job_state.actions = None;
         self.job_state.pending = None;

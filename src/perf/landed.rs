@@ -220,8 +220,7 @@ fn install(root: &std::path::Path) {
     }
 }
 
-/// The reads of 1 commit in wt0 alone (its index, its ref, its files: 1 to 4 batches, as the
-/// platform's file events split them).
+/// The reads of 1 commit in wt0 alone: 1 to 4 batches, as the platform splits its file events.
 fn commit_reads(fixture: &mut LandedFixture) -> u64 {
     let before = landed::batches();
 
@@ -272,8 +271,7 @@ pub(super) fn run() {
     let (idle_topics, idle_reads) = idle(&topics);
     let (storm, storm_work, storm_reads) = storm(&mut fixture, &topics);
 
-    // the worker and the watcher stay in the process: 0 record of this case left for the cases
-    // after it to read
+    // the worker and the watcher stay in the process: 0 record of this case left for the next cases to read
     for id in &fixture.ids {
         let _ = store::delete(id);
     }

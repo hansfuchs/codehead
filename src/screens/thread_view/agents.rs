@@ -79,9 +79,7 @@ impl View {
         self.sync_sandbox();
     }
 
-    /// The box order after a change of the members: gone ones out, new ones in (at the front
-    /// when @named, else at the end), each new one spawns. The 1st load: all spawn (the thread
-    /// opens).
+    /// The box order after the members change: new ones at the front when @named, else at the end; each spawns.
     pub(super) fn sync_order(&mut self) {
         let first = self.agents.order.is_empty();
 
@@ -131,8 +129,7 @@ impl View {
         self.agents.spawns.values().any(|spawn| !spawn.over()) || crate::features::cost::morphing()
     }
 
-    /// The color of agent NAME now: blocked (a question waits on the owner): all warn yellow,
-    /// else its own.
+    /// The color of agent NAME now: warn yellow while a question waits on the owner, else its own.
     pub(super) fn color(&self, name: &str) -> Color {
         if self.thread.asks.iter().any(|ask| ask.agent == name) {
             theme::pal().attention()

@@ -1,6 +1,4 @@
-//! The owner's own proxy (`HTTPS_PROXY` of codehead's process): codehead's proxy sends public
-//! hosts through it, as the owner's other tools do (a company network reaches the internet only
-//! that way). `NO_PROXY` hosts go direct.
+//! The owner's own proxy (`HTTPS_PROXY`): codehead's proxy sends public hosts through it, `NO_PROXY` hosts go direct.
 
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -20,8 +18,7 @@ pub(super) struct Upstream {
     auth: Option<String>,
     /// `NO_PROXY` patterns: `example.com`, `.example.com`, `*`.
     bypass: Vec<String>,
-    /// An `https://` proxy (TLS to the proxy) or another scheme (`socks5://`): codehead speaks
-    /// neither, every tunnel fails (never direct: the owner routed the traffic through it).
+    /// A scheme codehead does not speak (`https://`, `socks5://`): every tunnel fails, never goes direct.
     tls: bool,
 }
 
@@ -54,8 +51,7 @@ impl Upstream {
         }))
     }
 
-    /// `http[s]://[user:password@]host[:port][/]` (`[v6]:port` too) and the `NO_PROXY` list.
-    /// None: another scheme (`socks5://`).
+    /// Parses `http[s]://[user:password@]host[:port][/]` and the `NO_PROXY` list. None: another scheme (`socks5://`).
     pub(super) fn parse(url: &str, no_proxy: &str) -> Option<Upstream> {
         let url = url.trim();
         let tls = url.starts_with("https://");
@@ -103,8 +99,7 @@ impl Upstream {
         })
     }
 
-    /// A tunnel to HOST:PORT through this proxy (`CONNECT`). Err: 0 connection, or the proxy
-    /// refused.
+    /// A tunnel to HOST:PORT through this proxy (`CONNECT`). Err: 0 connection, or the proxy refused.
     pub(super) fn open(&self, host: &str, port: u16) -> std::io::Result<TcpStream> {
         if self.tls {
             return Err(std::io::Error::other(

@@ -21,8 +21,7 @@ impl Mesh {
 
         Mesh { verts, faces }
     }
-    /// Prism of the outline OUT, depth D; the back outline scaled by BACK, shifted by OFF,
-    /// turned by TURN (rad).
+    /// Prism of the outline OUT, depth D; the back outline scaled by BACK, shifted by OFF, turned by TURN (rad).
     pub(crate) fn prism(
         outline: impl IntoIterator<Item = (f32, f32)>,
         depth: f32,
@@ -198,8 +197,7 @@ fn wedge_mesh(prism: impl Fn(Vec<(f32, f32)>, f32, f32) -> Mesh, eyes: (f32, f32
 }
 
 fn star_mesh(prism: impl Fn(Vec<(f32, f32)>, f32, f32) -> Mesh) -> (Mesh, (f32, f32), f32) {
-    // 4 points (up, down, left, right), the inner corners on the diagonals; the
-    // loop starts on an inner corner: the 2nd vertex convex (the front normal +z)
+    // the loop starts on an inner corner, so the 2nd vertex is convex (the front normal +z)
     let outline: Vec<(f32, f32)> = (0..8)
         .map(|i| {
             let angle = -PI / 4.0 + PI / 4.0 * i as f32;
@@ -213,8 +211,7 @@ fn star_mesh(prism: impl Fn(Vec<(f32, f32)>, f32, f32) -> Mesh) -> (Mesh, (f32, 
 }
 
 const DEFAULT_EYES: (f32, f32) = (4.0, 2.0);
-/// A prism, deeper than drawn (x 1.4, min. 3.8 dots) and, when its back is as large as its front,
-/// the back 1.25x the front: the side faces and a 2nd contour show, a rock, not a plate.
+/// A prism, deeper than drawn and its back larger: the side faces and a 2nd contour show, a rock, not a plate.
 fn prism_mesh(outline: Vec<(f32, f32)>, depth: f32, back: f32) -> Mesh {
     let back = if (back - 1.0).abs() < f32::EPSILON { 1.25 } else { back };
 

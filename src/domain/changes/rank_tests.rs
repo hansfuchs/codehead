@@ -125,8 +125,7 @@ fn files_that_run_later_are_critical() {
     assert!(!super::runs_later("docs/claude.md"));
 }
 
-/// A file fixed 3 times in 180 days goes 1 level up; a high one stays; git history counts only
-/// `fix` subjects.
+/// A file fixed 3 times in 180 days goes 1 level up, a high one stays; only `fix` subjects count.
 #[test]
 fn files_fixed_often_rank_higher() {
     let dir = crate::infra::fixture::temp_dir("rank-fixes");

@@ -1,8 +1,4 @@
-//! The sandbox access panel: what the agents of 1 thread read and write outside its checkouts.
-//! The owner's only: the new-task form opens it for the task, the thread view and the thread
-//! list's edit form for a thread (applies at each agent's next turn). A template row, a row per known repo and per path with
-//! a rule, a row to add a path. Keys: ↑↓ move · space / → next level · ← back · d default ·
-//! r the repo's default (every thread of the repo starts with it) · enter save · esc cancel.
+//! The sandbox access panel: what the agents of 1 thread read and write outside its checkouts, the owner's only.
 
 mod draw;
 mod key;
@@ -46,8 +42,7 @@ pub(crate) struct Panel {
     error: Option<String>,
     /// What the last key did (`r`: the repo default saved).
     note: Option<String>,
-    /// A thread of a space: the other spaces, hidden from its sandbox (true) or not, and their
-    /// folders (`work: 1 folder`).
+    /// A thread of a space: the other spaces, hidden from its sandbox (true) or not, and their folders.
     other_spaces: Option<(bool, String)>,
     /// Click targets of the last draw: (row, cursor index).
     rows: Vec<(Rect, usize)>,
@@ -99,8 +94,7 @@ impl Panel {
         panel
     }
 
-    /// The row `other spaces` of a thread of SPACE among SPACES: HIDDEN, the thread's sandbox is
-    /// on. 0 space, 0 other space: 0 row.
+    /// The row `other spaces`. HIDDEN: the thread's sandbox is on. 0 space, 0 other space: 0 row.
     pub(crate) fn with_spaces(
         mut self,
         space: Option<&str>,
@@ -126,8 +120,7 @@ impl Panel {
         self.applied().template()
     }
 
-    /// PATH's level, and where it comes from: "this thread", "repo default", "settings" or
-    /// "template".
+    /// PATH's level, and where it comes from: "this thread", "repo default", "settings" or "template".
     fn level_of(&self, path: &Path) -> (Level, &'static str) {
         let level = self.applied().level(path);
 

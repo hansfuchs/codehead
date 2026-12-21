@@ -1,8 +1,7 @@
 use super::{Frame, IMAGE_REST, ImageKey, Instant, Line, Paragraph, Path, PathBuf, Rect, Span, View, mtime, theme};
 
 impl View {
-    /// The image preview of P in BODY (cols × rows): drawn (true), or a line while it encodes or
-    /// why 0 image. False: 0 image preview for P (a text file, 0 graphics terminal, 0 room).
+    /// Draws PATH's image preview, or a line on why there is none yet. False: 0 image preview for PATH.
     pub(super) fn draw_image(&mut self, frame: &mut Frame, path: &Path, head: Rect, body: Rect) -> bool {
         draw_image_view(self, frame, path, head, body)
     }

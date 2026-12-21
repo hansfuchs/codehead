@@ -1,7 +1,6 @@
 use super::{BTreeMap, CFG, File, Path, PathBuf, RwLock, expand, get, layout};
 
-/// The plain settings: each key with its field of `File`, listed once. `get` and `set` take
-/// them from here; harness and color keys are maps.
+/// The plain settings, each key with its field of `File`, listed once for `get` and `set`.
 macro_rules! plain_keys {
     ($($key:literal => $field:ident,)*) => {
         impl File {
@@ -161,8 +160,7 @@ pub(super) fn env(key: &str) -> Option<String> {
     std::env::var(key).ok().filter(|text| !text.is_empty())
 }
 
-/// The checkout codehead was built in; a downloaded build (its checkout was on another machine):
-/// the data dir.
+/// The checkout codehead was built in; a downloaded build: the data dir.
 pub(super) fn app_dir() -> PathBuf {
     app_dir_of(Path::new(env!("CARGO_MANIFEST_DIR")))
 }
@@ -201,8 +199,7 @@ pub(crate) fn defaults() -> File {
     }
 }
 
-/// $`CODEHEAD_NOTES`, else `notes`, else notes/ of the home repo (with its codehead dir), else
-/// notes/ of the app dir.
+/// $`CODEHEAD_NOTES`, else `notes`, else notes/ of the home repo, else notes/ of the app dir.
 pub(crate) fn notes() -> PathBuf {
     env("CODEHEAD_NOTES")
         .map(PathBuf::from)
@@ -227,8 +224,7 @@ pub(crate) fn default_repo() -> Option<PathBuf> {
         .filter(|path| path.is_dir())
 }
 
-/// $`CODEHEAD_STYLES`, else `styles`, else styles/ of home's codehead dir (when there), else
-/// output-styles/ of the app dir.
+/// $`CODEHEAD_STYLES`, else `styles`, else styles/ of home's codehead dir, else output-styles/ of the app dir.
 pub(crate) fn styles() -> PathBuf {
     env("CODEHEAD_STYLES")
         .map(PathBuf::from)
@@ -254,8 +250,7 @@ pub(crate) fn models() -> Vec<String> {
     })
 }
 
-/// The Claude Code models the owner set ($`CODEHEAD_MODELS`, `models`). None: unset (the list
-/// comes from Claude Code's ACP adapter where installed, else the aliases).
+/// The Claude Code models the owner set ($`CODEHEAD_MODELS`, `models`). None: unset.
 pub(crate) fn models_override() -> Option<Vec<String>> {
     let raw = env("CODEHEAD_MODELS").or_else(|| get().models.clone())?;
 
@@ -327,8 +322,7 @@ pub(crate) struct Sandbox {
     pub setup_read: Vec<String>,
 }
 
-/// $`CODEHEAD_SANDBOX`, $`CODEHEAD_NETWORK` first, then the files. Tests: the defaults, never
-/// the machine's settings.
+/// $`CODEHEAD_SANDBOX`, $`CODEHEAD_NETWORK` first, then the files. Tests: the defaults, never the machine's settings.
 pub(crate) fn sandbox() -> Sandbox {
     let file = if cfg!(test) {
         File::default()
@@ -403,9 +397,7 @@ pub(crate) fn endpoints() -> Option<String> {
     env("CODEHEAD_ENDPOINTS").or_else(|| get().endpoints.clone())
 }
 
-/// The setting of side job KEY (`review`, `classify`, `commit`, `handoff`, `workers`):
-/// $`CODEHEAD_<KEY>`, else the files. `classify` unset: the old `rank` key. None: unset (the
-/// 1st installed harness runs the job).
+/// The setting of side job KEY: $`CODEHEAD_<KEY>`, else the files. None: the 1st installed harness runs the job.
 pub(crate) fn side_job(key: &str) -> Option<String> {
     let value = env(&format!("CODEHEAD_{}", key.to_uppercase())).or_else(|| get().get(key));
 
@@ -421,8 +413,7 @@ pub(crate) fn side_job(key: &str) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
-/// Text rows of the empty thread prompt: $`CODEHEAD_PROMPT_ROWS` (min. 1), else None (1/4 of the
-/// screen's rows over 16, max. 5). For a short screen, e.g. a demo clip on the site.
+/// Text rows of the empty thread prompt: $`CODEHEAD_PROMPT_ROWS` (min. 1). None: sized from the screen's rows.
 pub(crate) fn prompt_rows() -> Option<u16> {
     static ROWS: std::sync::OnceLock<Option<u16>> = std::sync::OnceLock::new();
 

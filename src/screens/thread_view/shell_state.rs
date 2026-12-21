@@ -1,12 +1,10 @@
 use super::{Path, PathBuf, TextArea};
 
 pub(super) struct ShellState {
-    /// Shell mode: the owner's commands since the last message (the next one takes them to the
-    /// agents); the commands running now.
+    /// Shell mode: the owner's commands since the last message (the next one takes them to the agents).
     pub(super) shell_ctx: Vec<String>,
     pub(super) shell_running: usize,
-    /// Shell mode's dir: the owner's pick (`<thread dir>/shell_cwd`), else the thread's checkout
-    /// with the most line changes.
+    /// Shell mode's dir: the owner's pick (`<thread dir>/shell_cwd`), else the checkout with the most line changes.
     pub(super) shell_cwd: PathBuf,
     /// ↓ at the bottom of shell mode: the dir input (its own path dropdown, dirs only).
     pub(super) cwd_edit: Option<TextArea>,

@@ -86,8 +86,7 @@ fn diff(id: &str, (dir, root): (&Path, &str), trees: [&str; 2], context: &str, p
     patch
 }
 
-/// The files of PATCH, then those of PATHS that are as they were again. ROOT stands before their
-/// names.
+/// The files of PATCH, then those of PATHS that are as they were again. ROOT stands before their names.
 pub(super) fn touched(patch: &str, paths: &BTreeSet<String>, root: &str) -> Vec<Touched> {
     // block by block: a block that parses to 0 files takes its note along
     let files: Vec<(FileDiff, &str)> = blocks(patch)

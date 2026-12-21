@@ -1,5 +1,4 @@
-//! Motion on or off (setting `motion`): off, the waves, spinners and avatars hold 1 frame, new
-//! data shows at once.
+//! Motion on or off (setting `motion`): off, waves, spinners and avatars hold 1 frame, new data shows at once.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 

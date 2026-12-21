@@ -1,6 +1,4 @@
-//! Linear over its GraphQL API (`curl`), with a personal API key: `$LINEAR_API_KEY`, else the
-//! keychain (service `codehead`, account `linear`). Linear's `branchName` names the branch: its
-//! GitHub / GitLab integration links the branch and the PR by itself.
+//! Linear over its GraphQL API with a personal key; its `branchName` lets Linear link the branch and PR by itself.
 
 use serde_json::{Value, json};
 

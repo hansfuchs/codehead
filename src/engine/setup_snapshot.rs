@@ -1,13 +1,4 @@
-//! The setup snapshot: `.codehead/setup` (or the repo's setup script) runs once per base
-//! commit of a repo; the container and provider tiers keep its result and start the next thread
-//! on the same base from it. Then only `.codehead/resume` runs (when there): the worktree is
-//! new, the toolchains, packages and caches outside it are warm.
-//!
-//! - container: the setup runs in the container, `docker commit` keeps it as
-//!   `codehead-setup:<key>`; the thread's harnesses start from that image (`setup_image`).
-//! - provider: the relay asks the script for `OP=snapshot SNAPSHOT=<key>` after the setup;
-//!   the next `spawn` of the same base gets `SNAPSHOT=<key>`. `<data>/snapshots.json` lists the
-//!   keys each provider holds.
+//! The setup snapshot: the setup runs once per base commit of a repo, the next thread on it starts from the result.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -16,8 +7,7 @@ use std::path::{Path, PathBuf};
 use crate::engine::store::Thread;
 use crate::infra::sandbox::{Tier, container};
 
-/// The snapshot key of the checkout DIR: its repo, its base commit (the merge-base with the
-/// forge's default branch, else HEAD). None: 0 commit.
+/// The snapshot key of DIR: its repo and its merge-base with the default branch, else HEAD. None: 0 commit.
 pub(crate) fn key_of(dir: &Path) -> Option<String> {
     let git = |args: &[&str]| super::remote::git_in(dir, args).ok().filter(|out| !out.is_empty());
     let base = ["origin/HEAD", "origin/main", "origin/master"]
@@ -67,8 +57,7 @@ pub(crate) fn record(name: &str, key: &str) {
     }
 }
 
-/// The setup of THREAD for its tier (blocking, off the host loop): (label, ok, output). None: 0
-/// setup script and 0 resume script.
+/// The setup of THREAD (blocking, off the host loop): (label, ok, output). None: 0 setup and 0 resume script.
 pub(crate) fn run_setup(thread: &Thread) -> Option<(String, bool, String)> {
     let checkout = PathBuf::from(thread.worktree.as_deref()?);
 
@@ -84,8 +73,7 @@ pub(crate) fn run_setup(thread: &Thread) -> Option<(String, bool, String)> {
     Some(in_container(thread, &checkout))
 }
 
-/// The setup script of THREAD in the OS sandbox (`sandbox::for_setup`): it runs the repo's code
-/// (an install's scripts too) before any agent turn. On but 0 OS sandbox here: refused.
+/// The setup script in the OS sandbox: it runs the repo's code before any agent turn. On but 0 OS sandbox: refused.
 fn sandboxed_setup(thread: &Thread, checkout: &Path) -> Option<(String, bool, String)> {
     match super::sandbox::for_setup(checkout, Path::new(&thread.dir)) {
         Ok(None) => crate::infra::worktree_setup::run_setup(thread, &|program| std::process::Command::new(program)),
@@ -146,8 +134,7 @@ fn script_env(thread: &Thread, worktree: &Path) -> Vec<(String, String)> {
     )
 }
 
-/// The container tier's setup: from KEY's snapshot (resume only), else the setup in the
-/// container of the repo's image, committed as the snapshot.
+/// The container tier's setup: from KEY's snapshot (resume only), else a full setup, committed as the snapshot.
 fn in_container(thread: &Thread, worktree: &Path) -> (String, bool, String) {
     let failed = |why: String| ("container setup".to_string(), false, why);
 

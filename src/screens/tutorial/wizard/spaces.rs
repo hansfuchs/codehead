@@ -1,5 +1,4 @@
-//! The spaces screen: the 2 shipped spaces (work, personal) with the login of each, or 0 spaces.
-//! A real run writes them on enter; skip removes the shipped files the owner never edited.
+//! The spaces screen: the 2 shipped spaces with their logins, or 0; skip removes only files the owner never edited.
 
 use std::path::PathBuf;
 
@@ -96,8 +95,7 @@ impl SpacesState {
     }
 }
 
-/// The harness and login e-mail of the 1st of KEYS that has one (space ID: where a claude account
-/// keeps it).
+/// The harness and login e-mail of the 1st of KEYS that has one (space ID: where a claude account keeps it).
 fn login(id: &str, keys: &[String]) -> Option<(String, String)> {
     keys.iter()
         .find_map(|key| {

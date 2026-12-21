@@ -49,8 +49,7 @@ pub(crate) fn fit(text: &str, width: usize) -> String {
     out
 }
 
-/// CARD as a row in AREA: an empty row on top, then title and age, branch, status and tags.
-/// 0 borders, 0 rules: the empty row parts 2 threads and stays empty.
+/// CARD as a row in AREA: 0 borders, the empty row on top parts 2 threads and stays empty.
 pub(crate) fn draw_card(
     buf: &mut ratatui::buffer::Buffer,
     area: ratatui::layout::Rect,
@@ -86,8 +85,7 @@ pub(crate) fn draw_card(
         );
     }
 
-    // the cursor's row: solid on the accent; the open thread's row: the same while the cursor
-    // is off the list, the accent's tint while the cursor is on another row
+    // the open thread's row is solid while the cursor is off the list, tinted while the cursor is on another row
     let rows = ratatui::layout::Rect {
         y: area.y + 1,
         height: area.height - 1,

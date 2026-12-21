@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""The favicon: 1 avatar (7x4 braille cells) in the accent on the paper color, as an SVG of dots.
-
-cd lab && cargo run -q -- avatar-frames 10 1 regi:33 | python3 ../scripts/favicon_avatar.py > ../site/public/favicon.svg
-  stdin:  the lab's avatar-frames JSON (the 1st avatar)
-  argv:   [status] [frame] (default: idle 0)
-"""
+"""The favicon as an SVG of dots: `just lab avatar-frames 10 1 regi:33 | favicon_avatar.py [status] [frame]`"""
 
 import json
 import sys

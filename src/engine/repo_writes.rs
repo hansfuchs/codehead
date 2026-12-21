@@ -1,11 +1,4 @@
-//! The repo writes of a sandboxed agent (`infra::shim_writes`): `packed-refs`, `.git/config`
-//! and the peers' git dirs stay read only in the sandbox. The host runs these calls at the
-//! thread's checkout, with the guards of a remote call (`remote_calls`).
-//!
-//! Refused: a remote-tracking ref (the review base), a rename of a checked-out branch (codehead
-//! finds a thread's branch by name), the removal of a live thread's worktree, a maintenance
-//! schedule. Asked: a forced removal, a move, a submodule change. After the call a config change
-//! beyond the call's own keys is undone (`Snapshot`).
+//! The repo writes of a sandboxed agent run on the host, which refuses or asks for some, after checks.
 
 use std::path::{Path, PathBuf};
 
@@ -25,8 +18,7 @@ const OWN_KEYS: [&str; 5] = [
 /// Submodule keys `git submodule` sets (never `update`: `!command` runs a program).
 const SUBMODULE_KEYS: [&str; 6] = ["url", "active", "branch", "fetchrecursesubmodules", "ignore", "shallow"];
 
-/// ARGS (subcommand first) of an agent in HERE, run at ROOT (the thread's checkout around HERE)
-/// → its gate and its args, each path absolute. Err: never run.
+/// HERE: the agent's cwd; ROOT: the checkout around it, where the call runs (so paths get absolute). Err: never run.
 pub(crate) fn gate(args: &[String], here: &Path, root: &Path) -> Result<(Gate, Vec<String>), String> {
     gate_with(args, here, root, &live_checkouts)
 }
@@ -149,8 +141,7 @@ fn ref_gate(args: &[String]) -> Result<Gate, String> {
     }
 }
 
-/// `git worktree` ARGS of an agent in HERE: prune at once; remove, move and repair with their
-/// paths absolute. 0 removal or move of a LIVE thread's checkout.
+/// Prune runs at once; remove, move and repair get absolute paths. 0 removal or move of a LIVE thread's checkout.
 fn worktree_gate(args: &[String], here: &Path, live: &dyn Fn() -> Vec<PathBuf>) -> Result<(Gate, Vec<String>), String> {
     let Some(at) = args.iter().position(|word| !word.starts_with('-')) else {
         return Err("git worktree: 0 action".into());
@@ -235,8 +226,7 @@ fn live_checkouts() -> Vec<PathBuf> {
         .collect()
 }
 
-/// The config files a repo write may change (the shared `config`, the worktree's
-/// `config.worktree`) with their bytes before the call.
+/// The config files a repo write may change (`config`, `config.worktree`), with their bytes before the call.
 pub(crate) struct Snapshot {
     files: Vec<(PathBuf, Option<Vec<u8>>)>,
 }
@@ -345,8 +335,7 @@ pub(crate) fn beyond(before: &[(String, String)], after: &[(String, String)]) ->
     added.chain(removed).map(|(key, _)| key.clone()).collect()
 }
 
-/// KEY = VALUE is one a repo write sets: a safe key, a sparse or submodule key, an upstream
-/// to a remote of BEFORE, or a copy of a pair of BEFORE under another name (a branch's rename).
+/// A safe, sparse or submodule key, an upstream to a remote of BEFORE, or a pair of BEFORE under another name.
 fn allowed_new(key: &str, value: &str, before: &[(String, String)]) -> bool {
     let (section, name) = parts(key);
     let remote = value == "." || before.iter().any(|(other, _)| *other == format!("remote.{value}.url"));

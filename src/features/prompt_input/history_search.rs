@@ -1,11 +1,4 @@
-//! ctrl+r in shell mode: the command history, searched by fzf in the background (`fzf --filter`:
-//! 0 TTY, 0 suspend), the matches in a dropdown above the input, the best one at the bottom
-//! (right above the input). The input after `!` is the query; every change runs fzf again (an
-//! older run's result is dropped). ↑ (ctrl+r) worse matches, ↓ (ctrl+n) better ones,
-//! enter / tab put the match into the input, esc closes. 0 fzf on PATH: the built-in fuzzy filter.
-//!
-//! The history: the thread's `!commands` (newest first), then the shell's own history file
-//! (fish, zsh, bash; newest first), 1 row per command.
+//! ctrl+r in shell mode: the command history searched by fzf in the background, else by the built-in filter.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -114,8 +107,7 @@ impl HistSearch {
         }
     }
 
-    /// Key K while open. INPUT: the input text after the key went to the input (the query).
-    /// True: the key is taken (the input does not get it).
+    /// A key while open; True: the key is taken, the input does not get it.
     pub(crate) fn key(&mut self, key: KeyEvent) -> bool {
         key_hist_search(self, key)
     }
@@ -257,8 +249,7 @@ fn fish(history: &str) -> Vec<String> {
         .collect()
 }
 
-/// Commands of a zsh history file (oldest first): plain or extended (`: 1700000000:0;cmd`),
-/// a line ending in `\` goes on in the next.
+/// Commands of a zsh history file, oldest first: plain or extended (`: 1700000000:0;cmd`), `\` joins lines.
 fn zsh_lines(history: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut cont = false;

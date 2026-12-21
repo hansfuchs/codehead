@@ -1,9 +1,4 @@
-/**
- * `<ascii-moai src="/moai.json">`: the codehead mascot, a moai ray marched in text. The frames
- * come from the Rust lab (examples/lab, `just lab frames edge 64 34 41 > site/public/moai.json`):
- * 1 frame per turn step, glyphs + 1 tone digit per cell (0-5 brightness, 6 coral eye). The head
- * turns towards the pointer and sways a little. Reduced motion: the middle frame, still.
- */
+/** `<ascii-moai>`: a moai ray marched in text, frames from `just lab frames edge 64 34 41 > site/public/moai.json`. */
 
 interface Frames {
   cols: number;

@@ -1,5 +1,4 @@
-//! `codehead tools`: what is found and what is missing; `codehead tools install`: the missing
-//! ones, each command printed before it runs.
+//! `codehead tools`: what is found and missing; `codehead tools install` installs the missing ones.
 
 use std::process::Command;
 
@@ -156,8 +155,7 @@ fn install_tool(machine: &Machine, tool: &Tool) -> bool {
     done
 }
 
-/// portless's local CA into the OS trust store: the owner ran this command, or said yes in the
-/// setup. 0 other caller.
+/// portless's local CA into the OS trust store: only after the owner ran this command or said yes in the setup.
 fn trust_authority() -> bool {
     match crate::infra::portless::ca_trusted() {
         None => {

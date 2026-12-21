@@ -1,8 +1,7 @@
 use super::{Instant, Rect};
 use crate::features::cost::Snap;
 
-/// The tokens box: its numbers, compact or expanded (a click, ctrl+. → c: the stream gives it
-/// rows), the expanded box's scroll.
+/// The tokens box: its numbers, compact or expanded (the stream gives it rows), and its scroll.
 pub(super) struct CostBox {
     pub(super) snap: Option<Snap>,
     pub(super) read_at: Instant,

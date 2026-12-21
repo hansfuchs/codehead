@@ -1,9 +1,4 @@
-//! The owner's keys on their way into a Helix while an agent has files in it: Helix has 0 lock
-//! for a file, so a key that could change a locked one never gets there. Before such a key
-//! codehead asks Helix where the cursor is; with 0 file locked every key passes at once.
-//!
-//! shortcut: a rename of the language server started in an own file changes a locked one's buffer
-//! too (unsaved text, so 0 reload takes it), until Helix can say which files a command touches.
+//! Holds back the owner's keys that could change a file an agent has: Helix itself has 0 lock for a file.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -27,8 +22,7 @@ pub(super) enum Input {
     Press(MouseButton),
     /// The wheel, a drag, a button that goes up.
     Pointer,
-    /// The key or paste that closed the live view: only text lands, the owner did not see where
-    /// a command would go.
+    /// The key or paste that closed the live view: only text lands, the owner did not see where a command would go.
     First,
 }
 
@@ -184,8 +178,7 @@ impl Keyboard {
         guard.written = Some(Instant::now());
     }
 
-    /// The cursor's file, asked again; the last answer counts while a half typed command or a
-    /// prompt has the keys. False: Helix is too busy to say, the key goes nowhere.
+    /// Asks for the cursor's file again. False: Helix is too busy to say, the key goes nowhere.
     fn look(&self, guard: &mut Guard) -> bool {
         if guard.unseen > 0 {
             return true;

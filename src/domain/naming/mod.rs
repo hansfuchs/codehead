@@ -1,5 +1,4 @@
-//! Naming (the agents' `set_title`): title `area: outcome`, branch `<kind>/<area>-<slug>`. Kind
-//! and area of a thread: from its branch / title (thread list filters `kind:fix`, `area:menu`).
+//! Naming: title `area: outcome`, branch `<kind>/<area>-<slug>`, and a thread's kind and area read from them.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};

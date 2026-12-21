@@ -69,12 +69,7 @@ extern "C" fn on_signal(signal: libc::c_int) {
     }
 }
 
-/// SIGTERM / SIGHUP: the screen loops end and restore the tty. A closed terminal sends SIGHUP; its
-/// default action ended the process, this handler does not. So an exit guard: a thread asleep on a
-/// pipe the handler writes, which ends the process when the screen loop did not end within
-/// `EXIT_GRACE`. crossterm 0.29 spins on a hung-up tty, where no flag check reaches it, and the UI
-/// thread can enter it before the hang-up shows: a write to the closing tty wakes it before the
-/// kernel marks the tty hung up and before the handler runs.
+/// SIGTERM / SIGHUP end the screen loops; after `EXIT_GRACE` an exit guard ends the process (crossterm can spin).
 pub(crate) fn catch_signals() {
     let mut fds = [-1; 2];
 
@@ -121,8 +116,7 @@ fn start_exit_guard(fds: [i32; 2]) {
     }
 }
 
-/// The fd crossterm reads keys from: stdin when a tty, else /dev/tty (crossterm's own pick).
-/// -1: no terminal.
+/// The fd crossterm reads keys from: stdin when a tty, else /dev/tty. -1: no terminal.
 fn input_fd() -> std::os::fd::RawFd {
     static FD: std::sync::OnceLock<std::os::fd::RawFd> = std::sync::OnceLock::new();
     *FD.get_or_init(|| {
@@ -136,9 +130,7 @@ fn input_fd() -> std::os::fd::RawFd {
     })
 }
 
-/// Why FD can give no more keys: no tty (any more), or hung up (window closed, other pty end
-/// gone). None: live. crossterm 0.29 reads a hung-up tty in an endless loop (EOF reads as "more
-/// to come"): 100% CPU, a SIGTERM never reaches `read_ready`. So no crossterm call after a hang-up.
+/// Why FD can give no more keys, None: live. crossterm 0.29 reads a hung-up tty in an endless loop (100% CPU).
 fn tty_gone(fd: std::os::fd::RawFd) -> Option<String> {
     if fd < 0 {
         return Some("no terminal".into());
@@ -165,9 +157,7 @@ fn tty_gone(fd: std::os::fd::RawFd) -> Option<String> {
     None
 }
 
-/// Every event ready within WAIT (the 1st one) and right after it, each with its read time.
-/// Read first, handled after: the handling time of 1 key never splits a burst of the OS.
-/// Err: a signal came or the terminal is gone; every caller ends its screen loop.
+/// Every event ready within WAIT, read before any is handled. Err: a signal or a gone terminal ends the screen loop.
 pub(crate) fn read_ready(wait: Duration) -> Result<Vec<(Event, Instant)>, String> {
     if SIGNALED.load(std::sync::atomic::Ordering::Relaxed) {
         return Err("terminated by a signal".into());
@@ -181,16 +171,14 @@ pub(crate) fn read_ready(wait: Duration) -> Result<Vec<(Event, Instant)>, String
     let mut out = Vec::new();
     let mut wait = wait;
 
-    // sleep on the tty and on the bus's wake pipe: new data wakes the loop at once. Events
-    // crossterm buffered already: read first.
+    // sleep on the tty and the bus's wake pipe; events crossterm buffered already are read first
     if !wait.is_zero() && !event::poll(Duration::ZERO).map_err(|error| error.to_string())? {
         crate::infra::bus::wait(fd, wait);
         wait = Duration::ZERO;
     }
 
     while out.len() < 512 {
-        // a hang-up or a signal while asleep or within a burst: before crossterm reads again. A
-        // closed terminal's SIGHUP wakes the sleep before the tty reads as hung up.
+        // check for a hang-up or a signal before crossterm reads again: SIGHUP comes before the tty reads as hung up
         if SIGNALED.load(std::sync::atomic::Ordering::Relaxed) {
             return Err("terminated by a signal".into());
         }
@@ -213,8 +201,7 @@ pub(crate) fn read_ready(wait: Duration) -> Result<Vec<(Event, Instant)>, String
     Ok(out)
 }
 
-/// $`CODEHEAD_KEYLOG=1`: each key event as 1 line in ~/.cache/codehead/keys.log (what the terminal
-/// sends for a key).
+/// `CODEHEAD_KEYLOG=1`: each key event as 1 line in ~/.cache/codehead/keys.log.
 fn key_log(event: &Event) {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
 
@@ -241,9 +228,7 @@ fn key_log(event: &Event) {
     }
 }
 
-/// COMMAND in the foreground on the terminal of FD, its line settings (termios) back after it: a
-/// full-screen CLI (claude's MCP sign-in) can end with raw-mode bits still set, where enter comes
-/// as `^M` and a line read waits forever. Keys typed meanwhile are dropped.
+/// Restores the termios of FD after COMMAND: a CLI can end in raw mode, where a line read waits forever.
 pub(crate) fn run_foreground(
     command: &mut std::process::Command,
     fd: libc::c_int,

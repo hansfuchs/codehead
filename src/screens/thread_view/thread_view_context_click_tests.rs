@@ -45,8 +45,7 @@ fn a_right_click_on_the_prompt_opens_its_context_menu() {
     assert_eq!(title(&view), "prompt", "{text}");
 }
 
-/// The changes view: a right click on the review gives it the keys, its menu opens; a right
-/// click out of an open menu opens the menu of the thing there.
+/// The changes view: a right click opens the menu of the thing under it, also out of an open menu.
 #[test]
 fn a_right_click_on_the_changes_view_focuses_it_and_retargets_an_open_menu() {
     let mut view = view();

@@ -114,8 +114,7 @@ pub(super) fn codehead_item(server: &Server, mcp_tab: &McpTab) -> Item {
 }
 
 pub(super) fn native_item(native: &Native, mcp_tab: &McpTab) -> Item {
-    // a connector the account offers but Claude Code never connected: Claude Code's
-    // "unused connectors", 0 action needed
+    // a connector the account offers but Claude Code never connected: 0 action needed
     let unused =
         native.source == "claudeai" && native.status.state == "needs-auth" && !mcp_tab.ever.contains(&native.name);
 

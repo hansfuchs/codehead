@@ -1,5 +1,4 @@
-//! The threads popup of the start screen: the thread list in a box over every tab, as over a
-//! thread (alt+t opens and closes it).
+//! The threads popup of the start screen: the thread list in a box over every tab, as over a thread (alt+t).
 
 use super::{App, Frame, KeyCode, KeyEvent, MouseEvent, MouseEventKind, Position, Rect};
 use crate::features::thread_list::Out;
@@ -70,9 +69,7 @@ impl App {
         }
     }
 
-    /// A key while the popup is open: esc, tab close it; ctrl+. on a row of the views worktrees /
-    /// claude: its actions; a letter the list leaves: its command (`commands_threads`). True: the
-    /// key was the popup's.
+    /// A key while the popup is open; a letter the list leaves runs its command. True: the key was the popup's.
     pub(super) fn threads_popup_key(&mut self, key: KeyEvent) -> bool {
         if !self.threads_popup_open() || self.overlays.modal.is_some() {
             return false;

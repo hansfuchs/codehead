@@ -1,24 +1,19 @@
 use super::{Op, Pos, Position, TextArea, is_word};
 
 impl TextArea {
-    /// `@query` right before the cursor (the `@` at a line start or after a space / bracket, 0 selection):
-    /// the `@` position + the query. For the agent dropdown.
+    /// `@query` right before the cursor (`@` at a line start or after a space / bracket): the `@` position + the query.
     pub(crate) fn mention(&self) -> Option<(Pos, String)> {
         self.trigger('@', |character| is_word(character) || matches!(character, '-' | '.'))
     }
 
     /// `>query` right before the cursor (0 spaces in the query): the `>` position + the query.
-    /// For the command dropdown.
     pub(crate) fn command(&self) -> Option<(Pos, String)> {
         let key = crate::infra::config::command_key();
 
         self.trigger(key, |character| !character.is_whitespace() && character != key)
     }
 
-    /// A path being typed: the word that ends at the cursor (0 spaces, quotes, brackets in it; the
-    /// next char: none or a space / closer), if it holds a `/`. Its start + the word. Words of the
-    /// `@` and `>` dropdowns: not paths. For the path dropdown. Spaces after an open `"`
-    /// (`"~/My Notes/a`): the word starts after the quote. The 3rd value: inside such a quote.
+    /// The path word that ends at the cursor: its start, the word, true inside an open `"` (spaces allowed there).
     pub(crate) fn path_word_quoted(&self) -> Option<(Pos, String, bool)> {
         if self.range().is_some() {
             return None;
@@ -73,8 +68,7 @@ impl TextArea {
         ))
     }
 
-    /// MARK + query (chars that pass QUERY) right before the cursor; MARK at a line start or after
-    /// a space / bracket, 0 selection. The MARK position + the query.
+    /// MARK + query right before the cursor, MARK at a line start or after a space / bracket, 0 selection.
     pub(super) fn trigger(&self, mark: char, query: impl Fn(char) -> bool) -> Option<(Pos, String)> {
         if self.range().is_some() {
             return None;
@@ -121,14 +115,12 @@ impl TextArea {
             .map_or_default(|line| line[..at.col.min(line.len())].iter().collect())
     }
 
-    /// `#query` right before the cursor: the `#` position + the query (a shortcut name). For
-    /// the shortcut dropdown.
+    /// `#query` right before the cursor: the `#` position + the query (a shortcut name).
     pub(crate) fn shortcut(&self) -> Option<(Pos, String)> {
         self.trigger('#', |character| is_word(character) || character == '-')
     }
 
     /// The `#name` token at screen cell AT (None: at the cursor): its `#` position + the name.
-    /// For the shortcut popup.
     pub(crate) fn shortcut_at(&self, at: Option<Position>) -> Option<(Pos, String)> {
         locate_shortcut(self, at)
     }

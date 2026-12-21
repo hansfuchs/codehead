@@ -85,10 +85,7 @@ pub(super) fn seed(repo: &Path, builder: &str) -> Result<String, String> {
     Ok(thread.id)
 }
 
-/// Make the sandbox at ROOT (its env set already): settings with the owner's look, the crew
-/// as scripted agents, 2 shortcuts, a git repo with hello.md + README.md, a home repo (AGENTS.md
-/// that lists the repo, notes), the style guide to attach, the seeded thread, the thread.
-/// (thread, seeded thread, repo).
+/// Make the sandbox at ROOT, its env set already. Returns (thread, seeded thread, repo).
 pub(super) fn sandbox(
     root: &Path,
     look: &crate::infra::config::File,
@@ -103,8 +100,7 @@ pub(super) fn sandbox(
             .map_or_default(|member| member.name.clone())
     };
 
-    // git in the sandbox (HOME: the sandbox's): an identity, 0 signing. The changes view's
-    // commit runs plain git: 0 identity → "Author identity unknown", 0 commit
+    // HOME is the sandbox's and the changes view runs plain git: 0 identity here → "Author identity unknown", 0 commit
     std::fs::write(root.join("home/.gitconfig"), "[user]\n\tname = you\n\temail = you@tutorial.codehead.local\n[commit]\n\tgpgsign = false\n[tag]\n\tgpgsign = false\n").map_err(|error| error.to_string())?;
     crate::domain::shortcuts::save(&[
         crate::domain::shortcuts::Shortcut {
@@ -157,8 +153,7 @@ pub(super) fn sandbox(
     Ok((thread.id, seeded, repo))
 }
 
-/// Quest 7's sequence "chore" in REPO's own sequences: 3 steps, 0 owner gate (the builtin default
-/// waits for the owner's approval of the approach).
+/// Quest 7's sequence "chore": 3 steps, 0 owner gate (the builtin default waits for the owner's approval).
 fn write_chore_sequence(repo: &Path) -> Result<(), String> {
     let dir = crate::engine::sequences::repo_dir(repo, crate::engine::sequences::SEQUENCES);
 
@@ -196,8 +191,7 @@ pub(super) fn run_dir(pid: u32) -> PathBuf {
     PathBuf::from(format!("/tmp/codehead-tutorial-{pid}"))
 }
 
-/// Sandboxes of tutorials whose process is gone (a kill, a crash): their hosts stopped, the
-/// dirs deleted.
+/// Sandboxes of tutorials whose process is gone (a kill, a crash): their hosts stopped, the dirs deleted.
 pub(super) fn sweep() {
     // temp dir: dead tutorials' dirs, 0 file written
     for base in [std::env::temp_dir(), PathBuf::from("/tmp")] {

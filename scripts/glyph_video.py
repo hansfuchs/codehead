@@ -1,17 +1,4 @@
-"""Glyph-ramp videos (trace.so-style "dither"): a 3D subject ray marched, drawn as glyphs.
-
-Each frame: ray march the subject at cell resolution (2x2 supersampled), map each cell's light to
-1 glyph of a 7-step ramp, tint the glyph by the same light. Dust drifts in front and behind.
-Every motion is periodic in the clip length: the loop is seamless.
-
-Subjects:
-- eva: the agent EVA (regi:47): a 4-point star slab, the steel hexagon of 7 eyes on its front,
-  floating and nodding slowly; the eyes wake, stare, chase and die out (`eyes`).
-- blob: 7 metaballs on closed orbits.
-- monolith: a slab with a sloped front, 1 full turn.
-
-    python3 scripts/glyph_video.py out.mp4 --subject eva [--palette ember|lavender] [--seconds 12]
-"""
+"""Glyph-ramp videos: a ray marched 3D subject drawn as glyphs; every motion is periodic, so the loop is seamless."""
 
 import argparse
 import subprocess
@@ -49,7 +36,6 @@ STAR = np.array([
     for i in range(8)
 ]) / 5.0
 STAR_DEPTH = 0.18
-# Steel hexagon (regi.rs Pattern::Steel), x right, y down, 1 = 2 dots; on the star: 0.36 units.
 # Eye patterns (src/domain/avatar/regi/eyes.rs) × 0.4, each: its dots, its ring clockwise from the top.
 PATTERNS = {
     "steel": ([(-0.5, -1.0), (0.5, -1.0), (-1.0, 0.0), (0.0, 0.0), (1.0, 0.0), (-0.5, 1.0), (0.5, 1.0)], [0, 1, 4, 6, 5, 2]),
@@ -367,9 +353,7 @@ def flicker(seconds: float, seed: int) -> float:
 
 
 def eyes(seconds: float, length: float) -> np.ndarray:
-    """The 7 eyes' power at SECONDS on a timeline scaled to LENGTH (12 s at 1x): dark, the center
-    wakes, the ring lights 1 by 1, all stare with chase blinks, a dark gap runs the ring twice, the
-    ring dies and the center swells, a glare, then the ring dies out backwards. Ends dark: loops."""
+    """The 7 eyes' power at SECONDS on a timeline scaled to LENGTH (12 s at 1x): starts and ends dark, so it loops."""
     beat = seconds * 12.0 / length
     power = np.zeros(7)
     power[CENTER_EYE] = ramp(beat, 1.0, 0.8) * flicker(beat, 99) if beat < 2.2 else 1.0
@@ -425,7 +409,7 @@ def pose_at(subject: str, phase: float, length: float) -> dict:
 
 
 def draw(levels: np.ndarray, eyes: np.ndarray | None, atlas: np.ndarray, palette: str, eye_color: str = "hot") -> np.ndarray:
-    """Body cells in ink, eye cells hot: the body never reaches hot. 0 eyes (blob, monolith): brightest cells toward hot."""
+    """Body cells in ink, eye cells hot. 0 eyes (blob, monolith): the brightest cells toward hot."""
     ink, hot, paper = (np.array(color, dtype=np.float32) for color in PALETTES[palette])
 
     lit = None if eyes is None else eyes > 0.2

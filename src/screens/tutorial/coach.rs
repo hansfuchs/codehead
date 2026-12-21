@@ -164,8 +164,7 @@ impl Coach {
 
         moved
     }
-    /// The repo's git state, while a task waits on it (max. 1 read per `REPO_EVERY`). true: a
-    /// change.
+    /// The repo's git state, while a task waits on it (max. 1 read per `REPO_EVERY`). True: a change.
     pub(crate) fn see_repo(&mut self, repo: &Path) -> bool {
         let Some(task) = self
             .current()

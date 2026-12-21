@@ -35,8 +35,7 @@ pub(crate) struct Monitors {
     hover: bool,
     /// Watches ended here (`d`): hidden until their transcript says so too.
     ended: HashSet<String>,
-    /// Watches that ended on their own while selected in the open box: they stay (their last
-    /// output readable) until the box closes.
+    /// Watches that ended while selected in the open box: they stay until it closes, their last output readable.
     finished: HashSet<String>,
     /// A line for the view's toast (`d`: what ended, or why not).
     note: Option<String>,
@@ -73,8 +72,7 @@ impl Monitors {
         self.open
     }
 
-    /// Rows for the monitors area at WIDTH: 0 (0 watches), 1 (the row), or the row + the open
-    /// box (its lines + its output + 2 border rows, at most MAX in all).
+    /// Rows for the monitors area at WIDTH: 0 (0 watches), 1 (the row), or the row + the open box (at most MAX in all).
     pub(crate) fn rows(&self, width: u16, max: u16) -> u16 {
         if self.watches.is_empty() {
             return 0;
@@ -89,8 +87,7 @@ impl Monitors {
         (3 + lines).saturating_add(self.output.rows()).min(max.max(1))
     }
 
-    /// The open box's text above its output, at WIDTH: 1 row per watch, then the selected
-    /// one's task and method.
+    /// The open box's text above its output: 1 row per watch, then the selected one's task and method.
     fn lines(&self, width: usize) -> Vec<Line<'static>> {
         lines_monitors(self, width)
     }
@@ -169,8 +166,7 @@ fn select_clicked_monitor(event: MouseEvent, monitors: &mut Monitors) {
     }
 }
 
-/// NEXT watches in. The selection stays on its watch. The selected watch of the open box that
-/// is not in NEXT (it ended on its own) stays, marked: its last output is what the owner reads.
+/// Takes NEXT. A selected watch that ended on its own stays, marked: its last output is what the owner reads.
 fn replace_watches(monitors: &mut Monitors, mut next: Vec<Watch>) {
     let selected = monitors.watches.get(monitors.selected).map(Watch::key);
     let listed = |watches: &[Watch], key: &String| watches.iter().any(|watch| watch.key() == *key);
@@ -261,8 +257,7 @@ fn tick_monitors(monitors: &mut Monitors, thread: &str, kids: &[String]) -> bool
     tick_output(monitors) || changed
 }
 
-/// The output pane reads its file: the selected watch's output, or its target while it has 0
-/// output of its own (yet). True: the text changed.
+/// The output pane reads the selected watch's output, or its target while it has none. True: the text changed.
 fn tick_output(monitors: &mut Monitors) -> bool {
     let source = monitors.source();
     let changed = monitors.output.tick(source.as_deref());
@@ -353,8 +348,7 @@ fn toggle_target(monitors: &mut Monitors) {
     monitors.output.chosen = true;
 }
 
-/// The selected watch shows its target instead of its own output: it has one, 0 output of its
-/// own (yet), and the owner did not pick a file with tab.
+/// The selected watch shows its target: it has 0 output of its own, and the owner did not pick a file with tab.
 fn show_target(monitors: &Monitors) -> bool {
     let pane = &monitors.output;
     if !monitors.open || pane.target || pane.chosen {
@@ -506,8 +500,7 @@ fn render_monitors(monitors: &mut Monitors, frame: &mut Frame, area: Rect, tick:
     }
 }
 
-/// The open box in AREA above the monitors row: the watches, the selected one's method, its
-/// output.
+/// The open box in AREA above the monitors row: the watches, the selected one's method, its output.
 fn render_box(monitors: &mut Monitors, frame: &mut Frame, area: Rect) {
     let popup_area = Rect {
         height: area.height - 1,

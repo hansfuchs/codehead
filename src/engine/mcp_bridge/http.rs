@@ -1,5 +1,4 @@
-//! 1 HTTP request through curl: its config, headers and body included, on stdin (0 token in
-//! argv, where `ps` shows it).
+//! 1 HTTP request through curl, its config on stdin: 0 token in argv, where `ps` shows it.
 
 use std::fmt::Write as _;
 use std::io::Write as _;
@@ -102,8 +101,7 @@ fn config(method: &str, url: &str, headers: &[String], body: Option<&str>, secon
     config
 }
 
-/// curl's `--include` output: the last header block (a proxy's `200 Connection established`,
-/// a `100 Continue` come first), then the body.
+/// Takes the last header block: a proxy's `200 Connection established` or a `100 Continue` comes first.
 pub(crate) fn parse(text: &str) -> Reply {
     let mut rest = text;
     let mut head = "";

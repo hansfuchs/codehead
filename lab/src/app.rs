@@ -1,6 +1,4 @@
-//! The lab TUI: tab bars on top (1 per level of the tab tree), filter rows below them, then the
-//! page. Arrow keys only: ↑↓ move the focus from row to row (into the page last), ←→ change the
-//! focused row (a tab, a filter value) or act in the page.
+//! The lab TUI: tab bars on top (1 per level of the tab tree), filter rows below them, then the page.
 
 use std::collections::{HashMap, VecDeque};
 
@@ -92,8 +90,7 @@ pub struct App {
     /// Float page: the seed of the 4 random avatars (r: next), the 1st line mode in view.
     pub fseed: u64,
     pub fcol: usize,
-    /// Float page: per (row, line mode) the last cells and the changes (t, dots) of the last
-    /// FWINDOW seconds; its key (seed, status, speed) clears it when one of them changes.
+    /// Float page: per (row, line mode) the last cells and the changes (t, dots) of the last `FWINDOW` seconds.
     pub fhist: FloatHistory,
     pub fkey: (u64, Option<usize>, usize),
     /// Big page: the size, the layout, the line mode.
@@ -269,8 +266,7 @@ impl App {
         self.picks.insert(self.nav.leaf(), pick);
     }
 
-    /// Arrow key CODE in the page. False: the page does not take it (↑ at its top: the focus
-    /// goes up).
+    /// Arrow key CODE in the page. False: the page does not take it (↑ at its top: the focus goes up).
     fn page_key(&mut self, code: KeyCode) -> bool {
         if let Some(source) = self.source() {
             let (pick, n, per_row) = (self.pick(), source.count(), self.per_row.get());
@@ -409,8 +405,7 @@ impl App {
         }
     }
 
-    /// 1 row of chips: LABEL, then VALUES with AT picked. FOCUS: the row the arrows change. A row
-    /// too long for WIDTH: ‹ value › i/n.
+    /// 1 row of chips: LABEL, then VALUES with AT picked. A row too long for WIDTH: ‹ value › i/n.
     #[allow(clippy::too_many_arguments)]
     fn chips(&self, buf: &mut Buffer, y: u16, label: &str, values: &[String], at: usize, focus: bool, width: u16) {
         write(buf, 0, y, if focus { "▸" } else { " " }, CORAL);

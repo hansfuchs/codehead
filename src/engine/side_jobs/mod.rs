@@ -1,8 +1,4 @@
-//! Side jobs: codehead's own model calls (review, classify, commit drafts, handoff documents,
-//! workers). Each job has its setting (`Spec`); unset, the 1st installed harness runs it on its
-//! cheapest model. Runners: Claude Code (`claude -p`), Codex (`codex exec`), every other harness
-//! over a 1-shot ACP session, and OpenAI-compatible servers over HTTP (Ollama, LM Studio, vLLM,
-//! llama.cpp): 0 harness needed.
+//! Side jobs: codehead's own model calls (review, commit drafts, …), over a harness or an OpenAI-compatible server.
 
 mod acp;
 mod api;
@@ -49,8 +45,7 @@ const TIMEOUT: std::time::Duration = std::time::Duration::from_mins(10);
 /// Who runs a side job.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Runner {
-    /// A harness's CLI; MODEL None: the harness's default; COMMAND: an agent's own ACP command;
-    /// ACCOUNT: the agent's subscription account (`engine::accounts`).
+    /// A harness's CLI. MODEL None: its default; COMMAND: an agent's own ACP command; ACCOUNT: its subscription.
     Harness {
         harness: String,
         model: Option<String>,
@@ -79,8 +74,7 @@ impl Runner {
     }
 }
 
-/// 1 call: SYSTEM + PROMPT in DIR. SCHEMA: the answer is 1 JSON object of that schema. TOOLS:
-/// the runner may read files (read-only in every case).
+/// 1 call. SCHEMA: the answer is 1 JSON object of it. TOOLS: the runner may read files, never write.
 pub(crate) struct Ask<'a> {
     pub dir: &'a Path,
     pub system: &'a str,
@@ -110,10 +104,7 @@ pub(crate) fn runner(job: Job) -> Result<Option<Runner>, String> {
     resolve(&spec).map_err(|error| format!("{}: {}", job.key(), error.replace(NO_RUNNER_FIX, fix)))
 }
 
-/// `runner` of JOB for THREAD (an id; empty: 0 thread): unset, the thread's lead agent runs it
-/// (its harness, its account); a harness runner of the lead agent's harness with 0 account signs
-/// in to the lead agent's account. A thread's side jobs bill where its agents bill: in a space,
-/// on its subscriptions only (unset and 0 lead: the 1st installed harness with 1 there).
+/// The runner of JOB for THREAD (empty: 0 thread): unset, the lead agent runs it, so it bills where its agents bill.
 pub(crate) fn runner_for(job: Job, thread: &str) -> Result<Option<Runner>, String> {
     let thread = (!thread.is_empty())
         .then(|| crate::engine::store::load(thread))
@@ -168,8 +159,7 @@ fn lead_agent(
     Ok(Some(lead))
 }
 
-/// The 1st installed harness with a subscription in SPACE. Its error: 0 such harness, the job
-/// skipped (never on the default login).
+/// The 1st installed harness with a subscription in SPACE. Err: none, the job is skipped (never on the default login).
 fn space_runner(space: &crate::domain::spaces::Space) -> Result<Runner, String> {
     let name = &space.name;
 
@@ -284,8 +274,7 @@ impl Runner {
 /// Words of cheap model ids, in order of preference.
 const CHEAP: [&str; 7] = ["haiku", "mini", "flash", "nano", "lite", "small", "fast"];
 
-/// The cheapest model of HARNESS: `harness.<name>.side`, else (Claude) haiku, else the 1st cached
-/// model (`infra::models`) with a cheap word in its id. None: the harness's default.
+/// `harness.<name>.side`, else (Claude) haiku, else the 1st cached model with a cheap word. None: harness default.
 pub(crate) fn cheapest(harness: &str) -> Option<String> {
     if let Some(model) = crate::infra::config::side_model(harness) {
         return Some(model);
@@ -309,9 +298,7 @@ pub(super) struct Login<'a> {
     account: Option<&'a str>,
 }
 
-/// BIN of LOGIN's harness for a side job in DIR, in the side jobs' sandbox (`for_side_job`).
-/// Err: the sandbox is on, but 0 OS sandbox here: never unsandboxed in a checkout the agent
-/// wrote. Or: the account has 0 login (never the harness's own in its place).
+/// BIN in the side jobs' sandbox. Err: 0 OS sandbox here though it is on, or the account has 0 login.
 fn command(
     login: Login,
     bin: &str,
@@ -328,8 +315,7 @@ fn command(
         Some((backend, policy)) => crate::infra::sandbox::command(backend, policy, bin, dir, &exe),
     };
 
-    // the sandbox hides the keychain login (Claude Code: "Not logged in"): the stored token, as
-    // for the agents (`harness_spawn`)
+    // the sandbox hides the keychain login (Claude Code: "Not logged in"): the stored token, as for the agents
     crate::engine::accounts::apply(&mut command, harness.name, account, confined.is_some())?;
 
     Ok(command)

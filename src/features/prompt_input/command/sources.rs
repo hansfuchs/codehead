@@ -1,7 +1,6 @@
 use super::{Item, MAX_FILES, Path, PathBuf, age, secs};
 
-/// Skills of HARNESSES as items, by harness + name (the 1st on top). `/name` goes into the text
-/// (Codex: `$name`).
+/// Skills of HARNESSES as items, by harness + name; `/name` goes into the text (Codex: `$name`).
 pub(crate) fn skills(harnesses: &[String], cwd: &Path) -> Vec<Item> {
     let all = crate::infra::skills::load(harnesses, cwd);
     let many = all.iter().any(|skill| skill.harness != all[0].harness);
@@ -29,8 +28,7 @@ pub(crate) fn skills(harnesses: &[String], cwd: &Path) -> Vec<Item> {
         .collect()
 }
 
-/// Files of the git repo / worktree that holds CWD (tracked + untracked, ignored ones left out),
-/// paths relative to its top dir. 0 git: the files below CWD. Oldest first.
+/// Files of CWD's repo (tracked + untracked, 0 ignored), relative to its top dir; 0 git: those below CWD.
 pub(crate) fn files(cwd: &Path) -> Vec<Item> {
     let (ok, top, _) = crate::domain::threads::git(cwd, &["rev-parse", "--show-toplevel"]);
     let mut paths: Vec<(u64, String)> = Vec::new();
@@ -164,8 +162,7 @@ pub(super) fn branches(cwd: &Path) -> Vec<Item> {
         .collect()
 }
 
-/// The open GitHub issues of CWD's repo (`gh issue list`), newest last: `#12 title`, its body in
-/// the box above the dropdown. 0 gh, 0 GitHub remote: 0 items.
+/// The open GitHub issues of CWD's repo (`gh issue list`), newest last; 0 gh or 0 GitHub remote: 0 items.
 pub(super) fn issues(cwd: &Path) -> Vec<Item> {
     let args = [
         "issue",
@@ -210,8 +207,7 @@ pub(super) fn issue_items(json: &str) -> Vec<Item> {
     items
 }
 
-/// Every thread of every repo but the deleted ones. Oldest first.
-/// The threads of SPACE and of 0 space (None: all).
+/// The threads of SPACE and of 0 space (None: all), of every repo, oldest first, without the deleted ones.
 pub(super) fn threads(space: Option<&str>) -> Vec<Item> {
     let mut all = crate::domain::threads::all_threads_lite();
 
@@ -219,8 +215,7 @@ pub(super) fn threads(space: Option<&str>) -> Vec<Item> {
     thread_items(all)
 }
 
-/// THREADS as items: name (1st line of the title), its repo, its id; archived ones say so.
-/// Deleted threads and threads with 0 title left out. Oldest first.
+/// THREADS as items, oldest first; deleted threads and those with 0 title are left out, archived ones say so.
 pub(super) fn thread_items(threads: Vec<crate::domain::threads::Thread>) -> Vec<Item> {
     let mut items: Vec<Item> = threads
         .into_iter()

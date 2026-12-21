@@ -1,5 +1,4 @@
-//! An agent saved on a subscription account with 0 login: the account's browser sign-in runs
-//! in the plain terminal right after the save (`codehead account add`), then back to the list.
+//! An agent saved on an account with 0 login: its browser sign-in runs in the plain terminal after the save.
 
 use super::{App, Suspend};
 use crate::engine::accounts;

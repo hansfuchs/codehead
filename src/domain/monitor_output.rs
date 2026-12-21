@@ -11,8 +11,7 @@ pub(crate) struct Tail {
     pub size: u64,
 }
 
-/// The last MAX bytes of the file at PATH, from its 1st whole line on. None: 0 regular file
-/// (never a pipe or a device: a read of one blocks).
+/// The last MAX bytes of PATH, from a whole line on. None: 0 regular file (a read of a pipe or device blocks).
 pub(crate) fn tail(path: &Path, max: u64) -> Option<Tail> {
     let size = std::fs::metadata(path).ok().filter(std::fs::Metadata::is_file)?.len();
     let from = size.saturating_sub(max);
@@ -43,8 +42,7 @@ pub(crate) fn named_output(result: &str) -> Option<String> {
     (!path.is_empty()).then(|| path.to_string())
 }
 
-/// Claude Code's output file of task ID of SESSION below ROOTS (temp dirs):
-/// `ROOT/claude-<uid>/<project>/<SESSION>/tasks/<ID>.output`. A Monitor's result names 0 path.
+/// Claude Code's output file of a task, found below ROOTS (temp dirs): a Monitor's result names 0 path.
 pub(crate) fn task_output(roots: &[PathBuf], session: &str, id: &str) -> Option<PathBuf> {
     // both come from the event log (an agent wrote them): never a path of their own
     if !plain_name(session) || !plain_name(id) {
@@ -80,8 +78,7 @@ fn dirs(path: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The temp dirs the agents of THREAD write: the owner's, `/tmp`, and each sandboxed agent's
-/// own (`codehead-<THREAD>-<agent>` in the owner's).
+/// The temp dirs the agents of THREAD write: the owner's, `/tmp`, and each sandboxed agent's own.
 pub(crate) fn temp_roots(thread: &str) -> Vec<PathBuf> {
     // temp dir: read only, the dirs the harnesses of the agents write their task output to
     let temp = std::env::temp_dir();
@@ -100,9 +97,7 @@ pub(crate) fn temp_roots(thread: &str) -> Vec<PathBuf> {
     roots
 }
 
-/// The file COMMAND writes or watches: the file a `tail -f` follows (a Monitor), else the file
-/// its stdout goes to (`job > "$S/ci.log" 2>&1`), below the dir a `cd` before it went to. None:
-/// 0 such file, or a path only the shell knows (`$LOG` it does not set itself).
+/// The file COMMAND follows (`tail -f`) or sends stdout to. None: 0 such file, or a path only the shell knows.
 pub(crate) fn target_file(command: &str) -> Option<String> {
     let tokens = tokens(command);
     let (at, path) = followed_file(&tokens).or_else(|| written_file(&tokens))?;
@@ -186,8 +181,7 @@ fn followed_file(tokens: &[Token]) -> Option<(usize, String)> {
     None
 }
 
-/// The 1st file TOKENS send stdout to (`>`, `>>`, `1>`, `&>`), with its index: never a
-/// descriptor (`>&2`).
+/// The 1st file TOKENS send stdout to, with its index: never a descriptor (`>&2`).
 fn written_file(tokens: &[Token]) -> Option<(usize, String)> {
     tokens.windows(2).enumerate().find_map(|(i, pair)| match pair {
         [Token::Redirect(operator), Token::Word(word)]

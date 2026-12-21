@@ -6,11 +6,9 @@ use chat::Hit;
 #[derive(Default)]
 pub(super) struct SectionScroll {
     pub(super) next: Option<Scroll>,
-    /// A section opened at the end of the chat: new output must not push it away (the stream does
-    /// not follow the end until the owner goes back to it).
+    /// A section opened at the chat's end: 0 follow of new output until the owner goes back to the end.
     pub(super) hold: bool,
-    /// Per open section: the screen row of its head when it was opened. Gone once the owner
-    /// scrolled the whole section off the screen.
+    /// Per open section: the screen row of its head when it was opened. Gone once it scrolled off the screen.
     opened_at: HashMap<Hit, usize>,
 }
 
@@ -68,8 +66,7 @@ impl View {
         self.stream.drawn.rows.len().saturating_sub(self.stream.back + height)
     }
 
-    /// The head of the open section the top row of the stream is in the middle of: it stays on
-    /// that row while the owner reads the section.
+    /// The head of the open section the stream's top row is in the middle of: it stays there while the owner reads.
     pub(super) fn pinned_head(&self, top: usize) -> Option<usize> {
         let drawn = &self.stream.drawn;
         let hit = drawn.bodies.get(&top)?;

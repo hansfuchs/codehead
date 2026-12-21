@@ -71,8 +71,7 @@ impl Host {
         self.effects.borrow_mut().event(&site, agent, kind)
     }
 
-    /// A turn starts: the repo's refs and what runs later as they are, unless another agent's
-    /// turn noted them already.
+    /// Notes the repo's refs and what runs later, unless another agent's turn noted them already.
     fn note_watch(&self) {
         let mut watch = self.watch.borrow_mut();
 
@@ -88,9 +87,7 @@ impl Host {
         watch.later = Some(crate::engine::later_guard::snapshot(&watched_dirs(&thread)));
     }
 
-    /// A turn of AGENT ended, 0 other agent at work: the refs of other work that moved (each with
-    /// the command that puts it back) and what runs later that came or changed go into the log,
-    /// once, as 1 guard event.
+    /// Once 0 other agent is at work: moved refs of other work and changes in what runs later, as 1 guard event.
     fn guard_watch(&self, agent: Option<&str>) {
         if self.sessions.values().any(|session| session.busy) {
             return;
@@ -181,8 +178,7 @@ impl Host {
         let login = profile.login();
         let signed = crate::engine::accounts::stamp(&profile.harness, profile.account.as_deref());
 
-        // the MCP servers, the sandbox access, the login or its token changed: an idle session
-        // restarts (resumed: the conversation stays)
+        // the MCP servers, sandbox access, login or token changed: an idle session restarts and resumes
         let ready = self.sessions.get(agent).is_some_and(|live| {
             live.busy || (live.mcp == mcp && live.access == access && live.login == login && live.signed == signed)
         });
@@ -262,8 +258,7 @@ impl Host {
 
         append_map(agent, &mut text, self);
 
-        // a new turn: edits in the worktree since the agent's last turn (not its own) and new
-        // thread facts go last: the message's own text first
+        // edits since the agent's last turn (not its own) and new thread facts go last: the message's own text first
         append_edits(agent, &mut text, self)?;
         append_facts(agent, &mut text, self);
         append_checks(agent, &mut text, self);
@@ -316,18 +311,14 @@ pub(super) fn access_stamp(thread: &store::Thread) -> String {
     serde_json::to_string(&crate::domain::sandbox_access::of_record(thread)).unwrap_or_default()
 }
 
-/// A message to AGENT did not go (its harness did not start, …): the error in the log; a
-/// sub-thread fails with it (its end comes, 0 turn ever will).
+/// The error goes in the log; a sub-thread fails with it, as 0 turn ever will end.
 fn undelivered(agent: &str, error: String, host: &mut Host) {
     host.kid.failed = Some(error.clone());
     host.kid.turns += 1;
     host.log(Some(agent), Kind::Error { message: error });
 }
 
-/// The sizes of codehead's prefix of a new session: the token report reads them.
-/// The sandbox's scan of the owner's $HOME before AGENT's spawn, when 0 scan lies in memory or
-/// on disk (the 1st spawn after an install): seconds in which the agent looked idle, so the card
-/// shows `scanning…` (`Kind::Scan`). A saved scan: 0 wait, 0 event.
+/// The 1st scan of $HOME takes seconds in which AGENT looked idle: the card shows `scanning…`. Saved scan: 0 event.
 fn scan_home_first(agent: &str, host: &mut Host) {
     let home = crate::infra::config::home();
     if crate::engine::sandbox::scanned(&home) {
@@ -349,8 +340,7 @@ fn log_prefix(agent: &str, system: &str, host: &Host) {
     );
 }
 
-/// The thread facts (title, agents) go with AGENT's message when they changed since
-/// it got them last: they stay out of the system prompt (its cache).
+/// Only when they changed since AGENT got them last: they stay out of the system prompt (its cache).
 fn append_facts(agent: &str, text: &mut String, host: &mut Host) {
     let Ok(thread) = host.thread() else { return };
     let facts = harness::thread_facts(agent, &thread, &roster::active());
@@ -363,8 +353,7 @@ fn append_facts(agent: &str, text: &mut String, host: &mut Host) {
     host.told.insert(agent.to_string(), facts);
 }
 
-/// The repo map goes with AGENT's first message of a new conversation (0 session to resume,
-/// 0 facts told yet): the agent knows the code's layout before it writes new code.
+/// Only with the first message of a new conversation: the agent knows the layout before it writes new code.
 fn append_map(agent: &str, text: &mut String, host: &Host) {
     let Ok(thread) = host.thread() else { return };
     if host.told.contains_key(agent) || thread.sessions.contains_key(agent) {
@@ -381,8 +370,7 @@ fn append_map(agent: &str, text: &mut String, host: &Host) {
     }
 }
 
-/// Red checks since the last note (every agent), the density note of the agent's last turn, the
-/// 1 ask to confirm the checks, the bench notes (the lead).
+/// Red checks (every agent), the density note, the 1 ask to confirm the checks, the bench notes (the lead).
 fn append_checks(agent: &str, text: &mut String, host: &mut Host) {
     let Ok(thread) = host.thread() else { return };
     let lead = thread.agents.first().is_some_and(|first| first == agent);
@@ -466,8 +454,7 @@ fn stop_session(agent: &str, mut live: Live, host: &mut Host) {
     }
 }
 
-/// The dirs where what runs later is watched (`later_guard`): THREAD's checkouts and the
-/// main checkouts of their repos.
+/// The dirs where what runs later is watched: THREAD's checkouts and the main checkouts of their repos.
 fn watched_dirs(thread: &store::Thread) -> Vec<PathBuf> {
     let mut dirs = checkout_dirs(thread);
     let roots: Vec<PathBuf> = dirs
@@ -493,8 +480,7 @@ fn checkout_dirs(thread: &store::Thread) -> Vec<PathBuf> {
         .collect()
 }
 
-/// AGENT's profile with the login it uses in the thread's space, and that space: a thread's
-/// space never borrows a login of another.
+/// AGENT's profile with its login in the thread's space: a space never borrows a login of another.
 fn profile_in_space(
     agent: &str,
     thread: &store::Thread,

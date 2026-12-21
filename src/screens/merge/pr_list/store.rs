@@ -107,9 +107,7 @@ fn entries_of(listing: Listing, links: Vec<Option<Link>>) -> (Vec<Entry>, Meta) 
     (entries, meta)
 }
 
-/// GitHub's list: a refresh of the last one (`github.json`: only the PRs updated since), a full
-/// read when it is old. Kept for the next read. FOCUS (the search of the PRs the filters show):
-/// next to a full read (~10 searches, the slowest up to 20 s), its PRs to PART in ~1 s.
+/// GitHub's list: only the PRs updated since the last one, a full (slow) read when it is old. FOCUS: sent first.
 fn github(part: gh::Part, focus: Option<(String, bool)>) -> Result<Listing, String> {
     let path = dir().join("github.json");
     let base: Option<Listing> = std::fs::read(&path)
@@ -134,8 +132,7 @@ fn github(part: gh::Part, focus: Option<(String, bool)>) -> Result<Listing, Stri
     Ok(read)
 }
 
-/// The PRs of search TEXT to PART (INVOLVED: they involve the viewer). A failed search: the full
-/// read brings them.
+/// The PRs of search TEXT to PART (INVOLVED: they involve the viewer). A failed search: the full read brings them.
 fn focused(text: &str, involved: bool, part: gh::Part) {
     let Ok(items) = gh::search_prs(text) else {
         return;
@@ -152,8 +149,7 @@ fn focused(text: &str, involved: bool, part: gh::Part) {
     );
 }
 
-/// GitHub (each search's PRs to PART as it ends, FOCUS first: `github`), and GitLab when glab is
-/// logged in. Err: 0 provider answered.
+/// GitHub (each search's PRs to PART as it ends, FOCUS first) and GitLab if glab is logged in. Err: 0 answered.
 pub(super) fn load(part: gh::Part, focus: Option<(String, bool)>) -> Result<(Vec<Entry>, Meta), String> {
     // side by side: the read takes as long as the slower provider
     let reads = std::thread::scope(|scope| {

@@ -1,7 +1,4 @@
-//! The list of 1 thread's PRs (the thread view's merge tab): the host gives it the PRs, 0 read
-//! of the providers, 0 filter pick on the disk. Its filters start on the thread's scope (every
-//! space, every state) and on the viewer as the author; a filter line shows only when its pick
-//! can change the rows (2 authors: the author line). 0 scope line: a PR's read has 0 assignees.
+//! The list of 1 thread's PRs: the host gives them, 0 read of the providers, 0 filter pick saved to disk.
 
 use std::collections::BTreeSet;
 

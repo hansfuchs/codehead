@@ -473,8 +473,7 @@ fn codex_live_turn_on_the_current_model() {
     assert!(text.to_lowercase().contains("pong"), "{text}");
 }
 
-/// Live: a command asks (policy `untrusted`), the allow runs it, its result comes back.
-/// `cargo test codex_live -- --ignored`
+/// Live, run with `cargo test codex_live -- --ignored`: a command asks, the allow runs it, its result comes back.
 #[test]
 #[ignore = "requires a live Codex harness"]
 fn codex_live_command_asks_and_runs_on_allow() {

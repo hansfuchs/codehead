@@ -1,5 +1,4 @@
-//! The code tab: the editor of the start dir's checkout over the whole body, 0 LLM. It shares
-//! the editor of the thread view's code tab (1 per checkout, `features::code`).
+//! The code tab: the editor of the start dir's checkout, shared with the thread view's code tab (1 per checkout).
 
 use super::{App, Frame, KeyCode, KeyEvent, MAIN_TABS, MouseEvent, MouseEventKind, Paragraph, Rect, Tab, theme};
 use crate::features::code;
@@ -13,8 +12,7 @@ pub(super) type Resolve = fn(&Path, Option<(&Path, u32)>) -> Option<code::Editor
 pub(super) struct CodeTab {
     /// The top of the start dir's checkout.
     pub(super) dir: PathBuf,
-    /// The tab starts its editor once it shows: off after that try, so an editor the owner quit
-    /// stays quit (enter starts it again).
+    /// The tab starts its editor once it shows; off after that try, so an editor the owner quit stays quit.
     pub(super) auto: bool,
     /// Its editor waits for the owner's yes to the repo's config: the tab shows the question.
     blocked: Option<Box<code::Blocked>>,
@@ -46,8 +44,7 @@ impl App {
         self.tabs_focus = false;
     }
 
-    /// A start with 0 thread to open shows the code tab: an editor is there, 1+ threads (a first run:
-    /// the new-thread form).
+    /// A start with 0 thread to open shows the code tab if an editor is there and 1+ threads exist (not a first run).
     pub(crate) fn starts_on_code(&self) -> bool {
         !self.compose.simple && (self.code_tab.resolve)(&self.code_tab.dir, None).is_some()
     }
@@ -66,8 +63,7 @@ impl App {
             && code::live(&self.code_tab.dir)
     }
 
-    /// A key for the editor: every key but codehead's (`host_key`);
-    /// alt+1 / F1 opens the new-thread form beside it. True: the editor's.
+    /// Every key but codehead's (`host_key`) goes to the editor; alt+1 / F1 opens the form. True: the editor's.
     pub(super) fn editor_key(&mut self, key: KeyEvent) -> bool {
         if !self.editor_keys() {
             return false;
@@ -87,8 +83,7 @@ impl App {
         true
     }
 
-    /// A key of the tab while 0 editor runs: enter starts it. While the tab shows the question
-    /// about the repo's config, that is the yes.
+    /// A key while 0 editor runs: enter starts it, or says yes to the question about the repo's config.
     pub(super) fn code_key(&mut self, key: KeyEvent) {
         if key.code != KeyCode::Enter {
             return;
@@ -157,8 +152,7 @@ impl App {
         }
     }
 
-    /// The terminal's cursor takes the editor's SHAPE while it has the keys (Neovim: a beam in
-    /// insert mode), its own (0) else.
+    /// The terminal's cursor takes the editor's SHAPE while it has the keys, else its own (0).
     fn send_code_cursor(&mut self, shape: u8) {
         if shape == self.code_tab.sent {
             return;
@@ -169,8 +163,7 @@ impl App {
         crate::infra::terminal::cursor_shape(shape);
     }
 
-    /// A mouse event on the editor, or of a drag that began in it: the editor's, the keys to
-    /// it. True: it took EVENT.
+    /// A mouse event on the editor, or of a drag that began in it, also gives it the keys. True: it took EVENT.
     pub(super) fn code_mouse(&mut self, event: MouseEvent) -> bool {
         // another tab or the new-thread form over it: a hidden editor takes 0 clicks
         if self.compose.screen != super::Screen::Pick || self.tab != Tab::Code {

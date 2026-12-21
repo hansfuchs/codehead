@@ -1,8 +1,4 @@
-//! Skills of the harnesses (`> skills`): every SKILL.md the harness of an agent can load, with its
-//! name + description (front matter). Claude Code: ~/.claude/skills, installed plugins
-//! (~/.claude/plugins/synced + cache), the project's .claude/skills.
-//! Codex: ~/.codex/skills, its plugin cache, the project's .codex/skills + .agents/skills.
-//! Skills built into a harness binary have 0 file: not listed.
+//! Skills of the harnesses: every SKILL.md an agent's harness can load. Built-in skills have 0 file: not listed.
 
 use std::path::{Path, PathBuf};
 
@@ -96,8 +92,7 @@ fn plugin_of(dir: &Path, root: &Path, mark: &str) -> Option<String> {
     None
 }
 
-/// Every SKILL.md below ROOT (max. DEPTH levels) → OUT. MARK: the plugin manifest dir
-/// (`.claude-plugin`): a skill of a plugin is `plugin:skill`.
+/// Every SKILL.md below ROOT (max. DEPTH levels) → OUT. MARK: the plugin manifest dir (names them `plugin:skill`).
 fn scan(root: &Path, depth: usize, harness: &str, mark: Option<&str>, out: &mut Vec<Skill>) {
     let mut dirs: Vec<(PathBuf, usize)> = vec![(root.to_path_buf(), 0)];
 
@@ -201,8 +196,7 @@ fn project_dirs(cwd: &Path, rel: &str) -> Vec<PathBuf> {
     dirs
 }
 
-/// Skills of HARNESSES (`claude`, `codex`; others: 0 known skill dirs) for a thread in CWD, below
-/// HOME. By harness, then name; 1 row per name (plugin versions side by side: 1 of them).
+/// Skills of HARNESSES (`claude`, `codex`; others: 0) for a thread in CWD. By harness, then name; 1 row per name.
 pub(crate) fn load_in(home: &Path, harnesses: &[String], cwd: &Path) -> Vec<Skill> {
     let mut out = Vec::new();
     let has = |harness: &str| harnesses.iter().any(|name| name == harness);

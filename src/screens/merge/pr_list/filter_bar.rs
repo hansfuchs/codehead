@@ -1,6 +1,4 @@
-//! The filter lines over the PR list: 1 row of choices per line, ↑↓ walk the lines, ←→ the
-//! choices of the line with the keys, a click picks a choice and gives its line the keys. The
-//! last line has 0 choices: the 2 date fields of the window (`window.rs`).
+//! The filter lines over the PR list: 1 row of choices per line, the last one holds the window's 2 date fields.
 
 use ratatui::Frame;
 use ratatui::layout::{Position, Rect};
@@ -45,8 +43,7 @@ impl FilterBar {
         self.line = Line::shown(meta).len().checked_sub(1);
     }
 
-    /// ←→: DELTA choices on the line with the keys (the PR rows have them: the state line).
-    /// True: the pick changed.
+    /// Moves the pick by DELTA choices on the line with the keys (PR rows: the state line). True: it changed.
     pub(super) fn step(&mut self, delta: isize, entries: &[Entry], meta: &Meta) -> bool {
         let lines = Line::shown(meta);
         let line = self.line.and_then(|at| lines.get(at).copied()).unwrap_or(Line::State);
@@ -84,14 +81,12 @@ impl FilterBar {
         }
     }
 
-    /// A click at AT on a choice: picked, its line has the keys (a date field: its picker
-    /// opens). True: a choice was hit.
+    /// A click at AT picks a choice and gives its line the keys (a date field: its picker opens). True: hit.
     pub(super) fn click(&mut self, at: Position, entries: &[Entry], meta: &Meta) -> bool {
         click_choice(self, at, entries, meta)
     }
 
-    /// The lines of READ (the PRs, who reads them) from the top of AREA. BRIEF: the sidebar, a
-    /// choice as its 1st word (every scope fits its row). FOCUSED: the list has the keys.
+    /// The filter lines from the top of AREA. BRIEF: a choice as its 1st word, so every scope fits the sidebar.
     pub(super) fn draw(&mut self, frame: &mut Frame, area: Rect, read: (&[Entry], &Meta), brief: bool, focused: bool) {
         let shown = Line::shown(read.1);
 
@@ -112,8 +107,7 @@ impl FilterBar {
         }
     }
 
-    /// LINE on ROW: its choices (the window: its date fields). FLAGS: brief labels, the line has
-    /// the keys.
+    /// LINE on ROW: its choices (the window: its date fields). FLAGS: brief labels, the line has the keys.
     fn draw_line(&mut self, frame: &mut Frame, row: Rect, line: Line, read: (&[Entry], &Meta), flags: (bool, bool)) {
         let (entries, meta) = read;
         let (brief, on) = flags;

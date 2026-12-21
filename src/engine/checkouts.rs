@@ -1,11 +1,4 @@
-//! More checkouts per thread: an agent edits a file in a git repo outside the thread's work dir
-//! (another repo, another worktree) → that checkout joins the thread (`Thread::checkouts`), with
-//! its branch. The merge tab finds the PRs of every checkout's branch; Claude agents get each
-//! checkout as `--add-dir`.
-//!
-//! Edits only (Edit / Write / `MultiEdit` / `NotebookEdit`, ACP `edit` tools, Bash commands that
-//! write: `git commit`, `sed -i`, `> file`, `mv` …, in their `cd DIR` / `git -C DIR`): reads of
-//! other repos (research: `cd DIR && grep`, `git -C DIR status`) add 0 checkouts.
+//! A checkout an agent edits outside the thread's work dir joins the thread; reads of other repos add none.
 
 use std::collections::HashSet;
 use std::ops::ControlFlow;
@@ -150,9 +143,7 @@ fn path_of(word: &str, cwd: Option<&Path>) -> Option<PathBuf> {
     cwd.map(|dir| dir.join(path))
 }
 
-/// The dirs and files shell command CMD writes in: per segment (`&&`, `;`, `|` …) that writes,
-/// its dir (`cd DIR` before it, `git -C DIR`) and its absolute targets (`> /x`, `mv a /x`).
-/// Segments that only read (`cd DIR && grep`, `git -C DIR status`): 0 paths.
+/// The dirs and files shell command CMD writes in, per segment. Segments that only read: 0 paths.
 fn work_dirs(cmd: &str) -> Vec<PathBuf> {
     let cmd = strip_heredocs(cmd);
     let mut out = Vec::new();
@@ -279,16 +270,14 @@ fn toplevel(path: &Path) -> Option<(PathBuf, Option<String>)> {
     Some((top, branch))
 }
 
-/// Path P sits in a linked worktree nested inside checkout CHECKOUT (`.claude/worktrees/x`; a submodule
-/// or a nested repo: 0, they stay the checkout's). Filesystem only.
+/// Path P sits in a linked worktree nested inside CHECKOUT (not a submodule or nested repo). Filesystem only.
 fn nested(path: &Path, checkout: &Path) -> bool {
     path.ancestors()
         .take_while(|ancestor| *ancestor != checkout && ancestor.starts_with(checkout))
         .any(crate::domain::threads::linked_worktree)
 }
 
-/// Path P is a file of checkout CHECKOUT of the thread. A dir without git ($HOME as the work dir)
-/// holds 0 file of its own: a repo below it is a checkout of its own.
+/// Path P is a file of CHECKOUT. A dir without git holds 0 file of its own: a repo below it is its own checkout.
 fn covers(checkout: &Path, path: &Path) -> bool {
     path.starts_with(checkout) && crate::domain::threads::repo_root(checkout).is_some() && !nested(path, checkout)
 }
@@ -342,8 +331,7 @@ pub(crate) fn note(thread: &store::Thread, name: &str, input: &Value) {
     }
 }
 
-/// A thread of a space links repos of that space only: one of another space or of 0 space
-/// stays out (its edits are the sandbox's concern, not a link). 0 space: any repo.
+/// A thread of a space links repos of that space only; a thread of 0 space links any repo.
 fn in_thread_space(thread: &store::Thread, repo: &Path) -> bool {
     let Some(space) = thread.space.as_deref() else {
         return true;
@@ -362,9 +350,7 @@ fn claim_checkout_path(dir: PathBuf, mut seen: std::sync::MutexGuard<'_, Option<
     ControlFlow::Continue(())
 }
 
-/// Thread T in a work dir without git and 0 added checkout: the edits in its events add theirs
-/// (edits of an older version, which took a repo below the work dir as the work dir's own).
-/// Some: the thread as saved, with them.
+/// Adds the checkouts of older edits to a thread with a work dir without git. Some: the thread as saved.
 fn backfill(thread: &store::Thread) -> Option<store::Thread> {
     if !thread.checkouts.is_empty() || crate::domain::threads::repo_root(&thread.work_dir()).is_some() {
         return None;
@@ -379,8 +365,7 @@ fn backfill(thread: &store::Thread) -> Option<store::Thread> {
     store::load(&thread.id).filter(|saved| !saved.checkouts.is_empty())
 }
 
-/// Thread T before its agents start: the checkouts of older edits join (`backfill`), the ones
-/// without an edit go (`prune`). Some: the thread as saved, changed.
+/// Before the agents start: the checkouts of older edits join, the ones without an edit go. Some: it changed.
 pub(crate) fn settle(thread: &store::Thread) -> Option<store::Thread> {
     let filled = backfill(thread);
     let pruned = prune(filled.as_ref().unwrap_or(thread));
@@ -407,8 +392,7 @@ fn unedited(thread: &store::Thread, events: &[store::Event]) -> Vec<String> {
         .collect()
 }
 
-/// Thread T once: drops the checkouts its events hold 0 edit in. Changed: the thread as saved.
-/// 0 checkouts: 0 write (the checkouts of later edits hold their edit).
+/// Drops the checkouts the thread's events hold 0 edit in. Some: the thread as saved, changed.
 pub(crate) fn prune(thread: &store::Thread) -> Option<store::Thread> {
     if thread.checkouts_pruned || thread.checkouts.is_empty() {
         return None;
@@ -426,8 +410,7 @@ pub(crate) fn prune(thread: &store::Thread) -> Option<store::Thread> {
 
     let gone = unedited(thread, &events);
 
-    // under the thread's lock, not `store::update`: the thread's `updated` time stays (0 jump to
-    // the top of the thread list); a checkout added since the read stays, only GONE goes
+    // the thread's lock, not `store::update`: `updated` stays, so the thread does not jump to the top of the list
     super::locked(&store::thread_dir(&thread.id).join("thread.lock"), || {
         let mut saved = store::load(&thread.id)?;
 

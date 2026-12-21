@@ -1,8 +1,4 @@
-//! `sandbox = "provider:<name>"`: a user script `~/.config/codehead/providers/<name>` starts,
-//! pauses and deletes the box of a thread (the contract of Amp's self-hosted orbs). codehead
-//! sets `OP` (`spawn`, `pause`, `delete`, `snapshot`), `THREAD_ID`, `IMAGE`, `SNAPSHOT`; on
-//! `spawn` the script prints the box's SSH target (`user@host`, `user@host:port`) as its last
-//! stdout line. codehead holds 0 provider account: the script and its CLI do.
+//! `sandbox = "provider:<name>"`: a user script starts, pauses and deletes a thread's box, codehead holds 0 account.
 
 use std::io::Read;
 use std::path::PathBuf;
@@ -22,8 +18,7 @@ pub(crate) enum Op {
     Spawn,
     Pause,
     Delete,
-    /// After the setup ran on the box: keep the box's state as SNAPSHOT (a script without
-    /// snapshots exits 0 and prints nothing).
+    /// Keep the box's state as SNAPSHOT after the setup; a script without snapshots exits 0 and prints nothing.
     Snapshot,
 }
 
@@ -83,8 +78,7 @@ pub(crate) fn env(op: Op, job: &Job) -> Vec<(&'static str, String)> {
     ]
 }
 
-/// Runs OP of provider NAME for JOB: its stdout. Err: 0 script, its exit code and stderr, or
-/// a timeout.
+/// Runs OP of provider NAME for JOB: its stdout. Err: 0 script, its exit code and stderr, or a timeout.
 pub(crate) fn run(name: &str, op: Op, job: &Job) -> Result<String, String> {
     let path = script(name)?;
     let max = if op == Op::Spawn { SPAWN_MAX } else { OTHER_MAX };
@@ -142,8 +136,7 @@ fn drain(pipe: Option<impl Read + Send + 'static>) -> std::thread::JoinHandle<St
     })
 }
 
-/// The SSH target of a `spawn`'s OUTPUT: its last non-empty line, `user@host[:port]` or
-/// `{"target": "user@host[:port]", "options": ["ProxyCommand=…"]}` (a box behind a gateway).
+/// The SSH target in a `spawn`'s OUTPUT, its last non-empty line: `user@host[:port]` or JSON with `target`, `options`.
 pub(crate) fn target_of(output: &str) -> Result<Target, String> {
     let line = output
         .lines()

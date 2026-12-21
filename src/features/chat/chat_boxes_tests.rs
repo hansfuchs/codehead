@@ -162,8 +162,7 @@ fn assert_wave_waits_for_output(mut thread: Thread, fold: Fold<'_>, drawn: &Draw
     );
 }
 
-/// An agent's name: at the end of its box with 1 blank row below it (agent → agent too), cut to
-/// fit; the open ask keeps its label on top; a box's name row is its last item's row.
+/// An agent's name ends its box, cut to fit, with 1 blank row below it; the open ask keeps its label on top.
 #[test]
 fn the_agent_name_sits_at_the_end_of_its_box() {
     let mut thread = Thread::default();

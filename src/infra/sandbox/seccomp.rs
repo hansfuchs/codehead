@@ -1,9 +1,4 @@
-//! A seccomp filter for every bubblewrap sandbox (`--seccomp`): system calls an agent's code
-//! never needs and that reach past the sandbox's file rules or into the kernel's rarer paths
-//! fail with EPERM: `ptrace` and `process_vm_*` (another process's memory), `io_uring_*` (a
-//! second path for file and network calls), the kernel keyring, `bpf`, `userfaultfd`,
-//! `perf_event_open`, `kexec_*`, `pidfd_getfd`, `process_madvise`, and `socket(AF_VSOCK)` (the
-//! host side of a VM). A foreign architecture (32-bit calls on `x86_64`, x32) fails whole.
+//! A seccomp filter for every bubblewrap sandbox: system calls that reach past its file rules fail with EPERM.
 
 use std::os::fd::{FromRawFd, OwnedFd};
 use std::os::unix::process::CommandExt;
@@ -31,10 +26,7 @@ const X32_BIT: u32 = 0x4000_0000;
 const NATIVE: u32 = 0xC000_003E;
 #[cfg(target_arch = "x86_64")]
 const SOCKET: u32 = 41;
-/// `ptrace`, `process_vm_readv`, `process_vm_writev`, `io_uring_setup`, `io_uring_enter`,
-/// `io_uring_register`, `add_key`, `request_key`, `keyctl`, `bpf`, `userfaultfd`,
-/// `perf_event_open`, `kexec_load`, `kexec_file_load`, `pidfd_getfd` (another process's fd),
-/// `process_madvise`.
+/// `ptrace`, `process_vm_*`, `io_uring_*`, keys, `bpf`, `userfaultfd`, perf, `kexec_*`, `pidfd_getfd`, madvise.
 #[cfg(target_arch = "x86_64")]
 const DENIED: [u32; 16] = [
     101, 310, 311, 425, 426, 427, 248, 249, 250, 321, 323, 298, 246, 320, 438, 440,
@@ -122,8 +114,7 @@ fn jump(at: usize, to: usize) -> u8 {
 pub(super) fn attach(command: &mut Command) {
     let program = program();
 
-    // SAFETY: the closure runs in the child between fork and exec: only async-signal-safe
-    // calls (memfd_create, write, lseek, dup2, close) on a buffer made before the fork.
+    // SAFETY: runs in the child between fork and exec: only async-signal-safe calls, on a buffer made before the fork
     unsafe {
         command.pre_exec(move || {
             let fd = libc::memfd_create(c"codehead-seccomp".as_ptr(), 0);
@@ -143,8 +134,7 @@ pub(super) fn attach(command: &mut Command) {
     }
 }
 
-/// The filter for a COMMAND with `--seccomp FD` started by `posix_spawn` (0 `pre_exec` runs
-/// there): a memfd made here, FD in the child. Other commands: 0 fd.
+/// The filter for a `--seccomp FD` COMMAND started by `posix_spawn` (0 `pre_exec` runs there). Others: 0 fd.
 pub(super) fn inherited(command: &Command) -> std::io::Result<Vec<(OwnedFd, i32)>> {
     use std::io::{Seek, Write};
 

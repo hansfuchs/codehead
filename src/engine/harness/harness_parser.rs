@@ -1,7 +1,6 @@
 use super::{Kind, Out, Parser, TurnUse, Value};
 
-/// Context window of the result's `modelUsage`: the session model's entry, else the largest
-/// (subagents on other models add entries). 0: unknown.
+/// The session model's entry, else the largest (subagents on other models add entries). 0: unknown.
 pub(crate) fn window_of(usage: &Value, model: &str) -> u64 {
     let size = |entry: &Value| entry["contextWindow"].as_u64().unwrap_or(0);
 

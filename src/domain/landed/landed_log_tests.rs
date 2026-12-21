@@ -50,8 +50,7 @@ fn the_log_gives_the_files_of_each_checkout() {
     assert!(!read.grow(&path), "0 new bytes");
 }
 
-/// A turn after the landing without a done report opens the thread again; the turn of the commit
-/// itself and a done report never do. Only the new bytes of the log are read.
+/// A turn after the landing without a done report opens the thread again; the turn of the commit never does.
 #[test]
 fn a_turn_after_the_landing_without_done_reopens() {
     let path = log("turns", &[r#"{"ts":10000,"agent":"A","kind":"turn_start"}"#]);

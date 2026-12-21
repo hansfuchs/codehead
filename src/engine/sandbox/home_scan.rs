@@ -1,8 +1,4 @@
-//! The scan of the owner's $HOME for sockets and key files (`home::home_secrets`). A walk of
-//! every dir took a minute (557k dirs: 30 copies of a monorepo), so the walk stays where keys
-//! lie: hidden dirs (0 Spotlight there) whole, visible dirs and git repos their top levels, 0
-//! build output. Spotlight (`mdfind`) finds the key-named files deeper in visible dirs. The last
-//! scan lives in memory and on disk; an old one is used while a new one runs in the background.
+//! The scan of $HOME for sockets and key files: only where keys lie, as a walk of every dir took a minute.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -12,12 +8,10 @@ use super::home::{hidden_file, scan_skips};
 /// How old a $HOME scan may be before a new one starts (in the background).
 const SCAN_FRESH: std::time::Duration = std::time::Duration::from_secs(60);
 
-/// Levels below a git repo's root (a `.git` dir or file) the walk reads: its `.env` files and
-/// keys lie at the top, the rest is source code.
+/// Levels read below a git repo's root: its `.env` files and keys lie at the top, the rest is source code.
 const REPO_DEPTH: usize = 3;
 
-/// Levels below a visible dir of $HOME (`projects`, `Downloads`) the walk reads: Spotlight
-/// indexes the rest.
+/// Levels read below a visible dir of $HOME (`projects`, `Downloads`): Spotlight indexes the rest.
 const VISIBLE_DEPTH: usize = 3;
 
 type Scans = Vec<(PathBuf, std::time::Instant, Vec<PathBuf>)>;
@@ -27,8 +21,7 @@ static SCANS: std::sync::Mutex<Scans> = std::sync::Mutex::new(Vec::new());
 /// 1 background scan at a time.
 static SCANNING: AtomicBool = AtomicBool::new(false);
 
-/// The owner's $HOME scanned in advance (a host's start) and then every `SCAN_FRESH` for the
-/// host's life: a key saved meanwhile is hidden within a scan and a minute.
+/// Scans the owner's $HOME at a host's start, then every `SCAN_FRESH`: a key saved meanwhile gets hidden too.
 pub(crate) fn warm() {
     let home = crate::infra::config::home();
 
@@ -48,14 +41,12 @@ pub(crate) fn scanned(home: &Path) -> bool {
     in_memory(home).is_some() || cache_file(home).is_file()
 }
 
-/// HOME scanned now unless a scan of it is in memory or on disk (the host's 1st spawn shows
-/// `scanning…` meanwhile).
+/// Scans HOME now, unless a scan of it is in memory or on disk.
 pub(crate) fn scan_now(home: &Path) {
     let _ = found_in(home);
 }
 
-/// The last scan of HOME. Older than 2 × `SCAN_FRESH` (0 host refreshes it), or only on disk:
-/// used, and a new scan starts in the background. 0 scan at all: 1 scan now.
+/// The last scan of HOME: a stale one is used while a new one runs in the background, 0 scan at all: 1 scan now.
 pub(super) fn found_in(home: &Path) -> Vec<PathBuf> {
     let last = in_memory(home);
     if let Some((true, found)) = last {
@@ -80,8 +71,7 @@ fn in_memory(home: &Path) -> Option<(bool, Vec<PathBuf>)> {
     })
 }
 
-/// 0 scan of HOME anywhere: the running one's result (the host's `warm` at its start), else 1
-/// scan now. 0 2nd walk of the same $HOME at once.
+/// With 0 scan of HOME yet: the running one's result, else 1 scan now. Never 2 walks of the same $HOME at once.
 fn wait_or_rescan(home: &Path) -> Vec<PathBuf> {
     while SCANNING.load(Ordering::Acquire) {
         std::thread::sleep(std::time::Duration::from_millis(50));
@@ -129,8 +119,7 @@ fn rescan(home: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// HOME's sockets and key-named files into FOUND: a hidden dir (`.config`, `.local`) all levels
-/// (Spotlight skips it), a visible one `VISIBLE_DEPTH` levels.
+/// HOME's sockets and key-named files into FOUND: hidden dirs at all levels, since Spotlight skips them.
 pub(super) fn walk_home(home: &Path, skips: &[PathBuf], found: &mut Vec<PathBuf>) {
     for (path, kind) in entries(home) {
         let hidden_dir = path
@@ -146,10 +135,7 @@ pub(super) fn walk_home(home: &Path, skips: &[PathBuf], found: &mut Vec<PathBuf>
     }
 }
 
-/// The owner's sockets and key-named files in DIR and DEPTH levels below into FOUND. The
-/// entry's own type (0 stat per file); a git repo's root: `REPO_DEPTH` levels from there. A
-/// repo inside a repo (a Claude Code worktree in `.claude/worktrees`) keeps the outer depth: 1 reset
-/// per nested worktree once read 30 of them 3 levels deep.
+/// A repo inside a repo keeps the outer depth: a reset per nested worktree once read 30 of them 3 levels deep.
 pub(super) fn scan(dir: &Path, depth: usize, in_repo: bool, skips: &[PathBuf], found: &mut Vec<PathBuf>) {
     let entries = entries(dir);
     let root = !in_repo

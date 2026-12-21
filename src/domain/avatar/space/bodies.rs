@@ -31,8 +31,7 @@ pub(super) fn dist(space: Space, point: Vector, time: f32) -> f32 {
     }
 }
 
-/// Tilted toward the camera: the void in the disk shows; clumps in spirals turn; the photon ring
-/// stands across it.
+/// Tilted toward the camera, so the void in the disk shows; the photon ring stands across it.
 fn black_hole(point: Vector, time: f32) -> f32 {
     let local = point.rot_x(0.85);
     let radius = len2(local.0, local.2);
@@ -255,8 +254,7 @@ fn planet_moon(point: Vector, time: f32) -> f32 {
     (point.len() - 0.62).min(moon)
 }
 
-/// The sliver that is left: a disk less a disk beside it, facing the camera, turned 30° to the
-/// left; it waxes a little.
+/// The sliver that is left: a disk less a disk beside it, turned 30° to the left; it waxes a little.
 fn new_moon(point: Vector, time: f32) -> f32 {
     let local = point.rot_z(-FRAC_PI_6);
     let wax = 0.25 + 0.04 * (time * 0.5).sin();

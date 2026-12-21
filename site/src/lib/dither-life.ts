@@ -1,15 +1,4 @@
-/**
- * Loading dither: Conway's Game of Life in 2×2 px cells behind the element's content, while the
- * element has `aria-busy="true"`. A few random sparks per generation keep the board alive, so
- * the pattern never settles into still lifes or dies out.
- *
- * Attach with `ditherLife` (Svelte `{@attach}`). The attribute drives it: set or remove
- * `aria-busy` by hand or via a prop. Tune via CSS custom properties:
- * - `--life-color`: cell color (default: the element's `color`)
- * - `--life-alpha`: cell opacity (default: 0.32)
- * Reduced motion: 1 static random board, 0 generations.
- * Sets `data-life` on the element: callers check it to attach once.
- */
+/** Loading dither: Game of Life behind an element while `aria-busy`; random sparks keep it from dying out. */
 
 import { paintCells } from "./dither-spotlight.ts";
 

@@ -1,8 +1,7 @@
 use super::{Host, Input, Kind, Path, PathBuf, Sender, json, pin_branch, store};
 
 impl Host {
-    /// Thread T's setup is pending: it runs on a thread (a `setup` tool run in the log); the
-    /// messages wait until it ends.
+    /// The setup runs on a thread, as a `setup` tool run in the log; the messages wait until it ends.
     pub(crate) fn start_setup(&mut self, thread: &store::Thread, tx: Sender<Input>) {
         let Some(work_tree) = thread.worktree.as_deref() else {
             return;
@@ -37,8 +36,7 @@ impl Host {
             let _ = tx.send(Input::Setup(label, ok, out));
         });
     }
-    /// The setup ended: its result in the log, the waiting messages go out (a failed setup: with
-    /// a note on it).
+    /// The waiting messages go out; after a failed setup with a note on it.
     pub(crate) fn setup_done(&mut self, label: &str, ok: bool, out: String) {
         self.setup_running = false;
         self.log(
@@ -55,8 +53,7 @@ impl Host {
 
         self.release_queue(note.as_deref());
     }
-    /// A new thread (`kickoff`): its task to its agents, as the owner's `prompt` (the UI started
-    /// the host and opened the view at once, 0 wait for a reply).
+    /// A new thread's task goes to its agents as the owner's `prompt`: the UI does not wait for a reply.
     pub(crate) fn kickoff(&mut self, thread: &store::Thread) {
         if !thread.kickoff {
             return;
@@ -76,8 +73,7 @@ impl Host {
 
         self.deliver_later();
     }
-    /// A new thread's worktree (`worktree_pending`): `git fetch` + `git worktree add`, the local
-    /// files, a port, off the host loop; messages wait for its end.
+    /// Fetch, `git worktree add`, the local files and a port, off the host loop; messages wait for its end.
     pub(crate) fn start_worktree(&mut self, thread: &store::Thread, tx: Sender<Input>) {
         let Some(branch) = thread.worktree_pending.clone() else {
             return;
@@ -93,8 +89,7 @@ impl Host {
             let _ = tx.send(Input::Worktree(result));
         });
     }
-    /// The worktree is there (or failed): in thread.json, then its setup script, else the waiting
-    /// messages go out (a failed worktree: with a note, the agents are in the main checkout).
+    /// The setup script is next, else the messages go out; a failed worktree: with a note, in the main checkout.
     pub(crate) fn worktree_done(&mut self, created: Result<(PathBuf, u16), String>, tx: Sender<Input>) {
         let branch = self
             .thread()
@@ -128,8 +123,7 @@ impl Host {
         }
     }
 
-    /// The agents of the waiting messages: their sessions start now (a harness boots for seconds),
-    /// the messages still wait. 0 boot while the worktree is not there (the session's dir).
+    /// A harness boots for seconds, so sessions start while messages wait; 0 boot before the worktree is there.
     pub(crate) fn boot_queued(&mut self) {
         if self.thread().is_ok_and(|thread| thread.worktree_pending.is_some()) {
             return;
@@ -161,8 +155,7 @@ impl Host {
             let _ = tx.send(Input::Pull(ok, out));
         });
     }
-    /// The pull ended: its result in the log, the waiting messages go out (a failed pull: with a
-    /// note on it, the agents work on the local main).
+    /// The waiting messages go out; after a failed pull with a note: the agents work on the local main.
     pub(crate) fn pull_done(&mut self, ok: bool, out: String) {
         self.setup_running = false;
         self.log(

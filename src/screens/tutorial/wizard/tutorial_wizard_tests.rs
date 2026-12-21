@@ -138,8 +138,7 @@ fn esc_goes_back_1_screen_from_every_screen_and_state() {
         wizard.go(i);
     }
 
-    // the tutorial left early (esc esc in its terminal): back, as esc; a typed name, a typed
-    // path on the way: esc still goes back
+    // the tutorial left early (esc esc in its terminal) goes back, as esc; with a typed name or path too
     wizard.go(at(Screen::Try));
     wizard.tutorial_ended(Some(crate::screens::tutorial::BACK));
 

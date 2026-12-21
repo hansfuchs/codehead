@@ -28,8 +28,7 @@ fn merged(builtin: Vec<Shortcut>, file: Vec<Shortcut>) -> Vec<Shortcut> {
     list
 }
 
-/// What the file keeps of LIST: the entries that differ from a built-in, `name = ''` per hidden
-/// built-in. A built-in the owner left alone stays out, so a newer built-in text reaches them.
+/// Only entries that differ from a built-in: one the owner left alone stays out, so newer built-in texts reach them.
 fn stored(list: &[Shortcut]) -> Vec<Shortcut> {
     let builtin = defaults();
     let hidden = builtin

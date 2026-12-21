@@ -119,8 +119,7 @@ fn the_threads_key_opens_and_closes_them_over_the_editor() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// The editor ran, then the new-thread form: its inputs and buttons take the clicks, not the
-/// hidden editor; also before the form's 1st draw.
+/// After the editor ran, the new-thread form takes the clicks, not the hidden editor; also before its 1st draw.
 #[test]
 fn a_hidden_editor_takes_0_clicks_of_the_form() {
     let mut app = test_app();

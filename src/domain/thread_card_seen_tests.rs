@@ -1,7 +1,6 @@
 use super::*;
 
-/// Seen marks of gone threads (a test's, a deleted one) leave the file; a listed thread's and a
-/// sub-thread's (its dir there, 0 card) stay.
+/// Marks of gone threads leave the file; those of listed threads and of sub-threads (dir there, 0 card) stay.
 #[test]
 fn prune_keeps_the_marks_of_threads_that_are_there() {
     let sub = format!("seen-sub-{}", std::process::id());

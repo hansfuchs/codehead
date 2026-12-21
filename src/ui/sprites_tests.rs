@@ -33,8 +33,7 @@ fn old_ids_are_not_avatars() {
 
 #[test]
 fn regi_lines_dim_faint_cells() {
-    // a regi over 10 s of float: the text of the live frame, some cells in the agent color
-    // dimmed (the tones of the line coverage), never brighter than the agent color
+    // a regi over 10 s of float: some cells dimmed by their tone, never brighter than the agent color
     let sprite = from_id("regi:36 eyes=11").unwrap();
     let red = Color::Rgb(200, 10, 10);
     let mut dimmed = 0;

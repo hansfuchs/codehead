@@ -1,5 +1,4 @@
-//! What a check found, from the formats codehead knows: cargo, clippy, tsc, eslint, pytest.
-//! Equal errors are 1 cause with every place.
+//! What a check found in cargo, clippy, tsc, eslint and pytest output: equal errors are 1 cause with every place.
 
 use std::sync::OnceLock;
 
@@ -215,8 +214,7 @@ fn is_path(line: &str) -> bool {
     line.contains('/') && line.contains('.') && !line.contains(' ') && !line.contains(':')
 }
 
-/// (passed, failed) of a test OUTPUT: cargo's `test result:` lines summed, else the last line
-/// with a count (`=== 2 failed, 10 passed ===`, `Tests: 1 failed, 5 passed`).
+/// (passed, failed) of a test OUTPUT: cargo's `test result:` lines summed, else the last line with a count.
 pub(crate) fn test_counts(output: &str) -> Option<(usize, usize)> {
     let cargo: Vec<(usize, usize)> = output
         .lines()

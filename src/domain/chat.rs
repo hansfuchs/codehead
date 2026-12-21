@@ -29,8 +29,7 @@ impl Sub {
     }
 }
 
-/// The tool of the view's own ask after a spawn refused for 0 subscription in the thread's
-/// space: its options add 1, or sign 1 in.
+/// The tool of the view's own ask after a spawn refused for 0 subscription in the thread's space.
 pub(crate) const SPACE_TOOL: &str = "SpaceSubscription";
 
 /// An open question or permission request.
@@ -125,8 +124,7 @@ impl Thoughts {
 /// How the stream draws messages (setting `messages`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub(crate) enum Look {
-    /// hell's: an agent's turn in a box (name, time in its top border), the owner's
-    /// messages in a bubble on the right.
+    /// hell's: an agent's turn in a box, the owner's messages in a bubble on the right.
     #[default]
     Bubbles,
     /// A name badge, then the text behind a bar in the agent's color.
@@ -229,8 +227,7 @@ fn short_path(path: &str) -> String {
     path.strip_prefix(&cwd).unwrap_or(path).to_string()
 }
 
-/// `needs harness: claude (Artifact tool)` in an agent's text: (harness, what for). The agents'
-/// handoff rule asks for this line when 0 agent on the thread can do a step.
+/// `needs harness: claude (Artifact tool)` in an agent's text: (harness, what for).
 pub(crate) fn needs_harness(text: &str) -> Option<(String, String)> {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
 
@@ -272,8 +269,7 @@ pub(crate) struct Attachment {
 }
 
 impl Attachment {
-    /// 1 line under ATTACHMENTS: `[Image #1]: /p` (since the marker map), `/p` (older thread
-    /// messages: a clipboard image's marker from its name `image-N.png`).
+    /// 1 line under ATTACHMENTS: `[Image #1]: /p`, or `/p` in older messages (the marker from its name `image-N.png`).
     fn parse(line: &str) -> Attachment {
         if line.starts_with('[')
             && let Some((marker, path)) = line.split_once("]: ")

@@ -1,5 +1,4 @@
-//! The keys only codehead presses in Helix: it has 0 remote, but a bound key runs a command in
-//! every mode, without a word typed into the text. ctrl+alt+shift: 0 owner binds these.
+//! The keys only codehead presses in Helix (ctrl+alt+shift): it has 0 remote, but a bound key runs in every mode.
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 

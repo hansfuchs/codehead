@@ -28,8 +28,7 @@ fn repo_and_is_tokens_narrow_the_cards() {
     assert_eq!(filter(&cards, "repo:site fix"), vec![2]);
 }
 
-/// The owner's mark wins over the landed state and the agents' reports: shipped by hand, open by
-/// hand, never stale.
+/// The owner's mark wins over the landed state and the agents' reports.
 #[test]
 fn the_owners_mark_wins_over_the_derived_status() {
     use crate::domain::landed::Land;

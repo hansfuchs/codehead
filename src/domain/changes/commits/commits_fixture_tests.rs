@@ -15,8 +15,7 @@ pub(crate) fn out(dir: &Path, script: &str) -> String {
     String::from_utf8_lossy(&output.stdout).trim().to_string()
 }
 
-/// A checkout on branch `feat`: `init` on origin/main; c1, c2 pushed (origin/feat); c3, c4
-/// local. c1-c4 each add `<name>.txt`.
+/// A checkout on branch `feat`: `init` on origin/main; c1, c2 pushed; c3, c4 local. Each adds `<name>.txt`.
 pub(crate) fn repo(name: &str) -> PathBuf {
     let root = crate::infra::fixture::temp_dir(&format!("commits-{name}"));
 

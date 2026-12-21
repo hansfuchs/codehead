@@ -29,8 +29,7 @@ impl Sub {
     }
 }
 
-/// The views row: its line (SUB picked; FOCUSED: the row has the keys), each tab's (x, width).
-/// WIDE: the comments and the description show side by side, as 1 view.
+/// The views row: its line and each tab's (x, width). WIDE: comments and description side by side, as 1 view.
 pub(super) fn view_tabs(sub: Sub, comments: usize, focused: bool, wide: bool) -> (Line<'static>, Vec<(u16, u16, Sub)>) {
     let changes = (Sub::Changes, " changes ".to_string());
 
@@ -64,8 +63,7 @@ pub(super) fn view_tabs(sub: Sub, comments: usize, focused: bool, wide: bool) ->
     (Line::from(spans), cells)
 }
 
-/// An input's box in AREA, as the prompt of the chat: a title row (TITLE in STYLE), 0 border.
-/// Returns the room of its text; `fill_input_box` after the text is drawn.
+/// An input's box in AREA, 0 border. Returns the room of its text; call `fill_input_box` after the text is drawn.
 pub(super) fn input_box(frame: &mut Frame, area: Rect, title: &str, style: Style) -> Rect {
     frame.render_widget(
         Paragraph::new(Span::styled(title.to_string(), style)).style(theme::panel()),

@@ -471,8 +471,7 @@ pub(crate) fn work_page(width: u16, height: u16) -> ratatui::buffer::Buffer {
     buffer(&mut settings, width, height)
 }
 
-/// The dump's form of `+ new space`, reached as the app does (enter on the rail): `ops` typed
-/// into its name row, the keys still on it.
+/// The dump's form of `+ new space`, reached as the app does: `ops` typed into its name row, the keys still on it.
 pub(crate) fn new_space_form(width: u16, height: u16) -> ratatui::buffer::Buffer {
     let (_, mut settings) = settings("spaces-dump-form");
 

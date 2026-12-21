@@ -1,5 +1,4 @@
-//! The text of a PR (the description, a comment) as rows: Markdown as GitHub shows it, its
-//! folds, links and copy buttons as click targets.
+//! The text of a PR (the description, a comment) as rows: Markdown as GitHub shows it, with click targets.
 
 use super::{Line, OverviewRows, Span, Target};
 

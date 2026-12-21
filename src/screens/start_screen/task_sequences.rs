@@ -12,9 +12,7 @@ impl App {
         )
     }
 
-    /// The sequences of the task's repo read again; the lead's default: the repo's last sequence, else
-    /// the default pipeline (every thread runs it, 0 pick needed). A pick of a sequence the repo
-    /// lacks: 0 sequence.
+    /// Reads the sequences of the task's repo again. A pick of a sequence the repo lacks is dropped.
     pub(crate) fn load_task_sequences(&mut self) {
         let dir = self
             .repository
@@ -47,8 +45,7 @@ impl App {
             .map(|agent| agent.name.clone())
     }
 
-    /// AGENT's sequence for the new thread: (slug, start step); "" = 0 sequence. The lead with 0 pick: the
-    /// repo's last sequence.
+    /// AGENT's (slug, start step) for the new thread, "" = none. The lead with 0 pick: the repo's last sequence.
     pub(super) fn sequence_of(&self, agent: &str) -> (String, usize) {
         if let Some(picked) = self.sequence_selection.agent_sequences.get(agent) {
             return picked.clone();
@@ -85,8 +82,7 @@ impl App {
             })
     }
 
-    /// The sequence field for the setup tutorial's coach: (the sequence dropdown open, the picked sequence's
-    /// slug; None: 0 sequence).
+    /// For the setup tutorial's coach: (the sequence dropdown is open, the picked slug). None: 0 sequence.
     pub(crate) fn sequence_peek(&self) -> (bool, Option<String>) {
         let lead = self.task_lead().map(|name| self.sequence_of(&name).0);
         let slug = lead
@@ -123,8 +119,7 @@ impl App {
         });
     }
 
-    /// Sequence I picked for the dropdown's agent, from step START: the dropdown closes. A sequence for an
-    /// unpicked agent picks it.
+    /// Sequence I for the dropdown's agent, from step START. A sequence for an unpicked agent picks it.
     pub(super) fn pick_sequence(&mut self, i: usize, start: usize) {
         if let Some(agent) = self.sequence_selection.sequence_menu.take().map(|menu| menu.agent) {
             self.pick_sequence_for(agent, i, start);
@@ -151,8 +146,7 @@ impl App {
         self.sequence_selection.agent_sequences.insert(agent, (slug, start));
     }
 
-    /// Keys of the open sequence dropdown: ↑↓ move, enter / → the sequence's steps (0 sequence: picked),
-    /// a letter: the next sequence with it, esc / ← close. In the steps: ↑↓, enter picks, esc / ← back.
+    /// Keys of the open sequence dropdown and its steps; a letter jumps to the next sequence with it.
     pub(super) fn sequence_menu_key(&mut self, key: KeyEvent) {
         let Some(menu) = self.sequence_selection.sequence_menu.as_ref() else {
             return;
@@ -193,8 +187,7 @@ impl App {
         }
     }
 
-    /// A click with the sequence dropdown open: a sequence row opens its steps (0 sequence: picked), a step
-    /// row picks it, a click next to them closes the dropdown.
+    /// A click with the sequence dropdown open: on a row opens its steps, on a step picks it, elsewhere closes it.
     pub(super) fn sequence_menu_click(&mut self, at: Position) {
         if let Some(&(_, step)) = self
             .preview
@@ -246,8 +239,7 @@ impl App {
         });
     }
 
-    /// The open sequence dropdown at its agent's card, the steps dropdown of the sequence under the cursor
-    /// beside it.
+    /// The open sequence dropdown at its agent's card, the steps of the sequence under the cursor beside it.
     pub(super) fn draw_sequence_menu(&mut self, frame: &mut Frame, bounds: Rect) {
         let Some((agent, cur, off, sub)) = self
             .sequence_selection
@@ -301,8 +293,7 @@ impl App {
             menu.offset = off;
         }
 
-        // the sequence under the cursor: its rail beside the list at once (the sequences tab's look);
-        // enter / →: the rail takes the keys (the start step)
+        // the steps of the sequence under the cursor show at once; enter / → gives them the keys
         self.preview.regions.sequence_steps.clear();
 
         draw_sequence_steps(
@@ -390,8 +381,7 @@ fn sequence_menu_items(app: &mut App, fi: usize) -> Vec<dropdown::Row> {
     items
 }
 
-/// The row the sequence dropdown of AGENT opens under: its card in the agents grid; a card in the
-/// sidebar: the row above the card, right of the sidebar (the dropdown's top at the card).
+/// The row AGENT's sequence dropdown opens under: its card, or for a sidebar card the row above, right of the sidebar.
 fn sequence_menu_anchor(app: &mut App, agent: &String) -> Rect {
     let named = |i: &usize| app.agent_list.agents.get(*i).is_some_and(|card| card.name == *agent);
     let grid = app.preview.regions.menu_rows.iter().find(|(_, i)| named(i));

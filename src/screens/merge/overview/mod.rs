@@ -18,8 +18,7 @@ struct OverviewRows<'context> {
 }
 
 impl Merge {
-    /// The overview's rows of P in W columns; a wide view: the rows of its right pane (the
-    /// comments) 2nd, else 0 rows there.
+    /// The overview's rows of PR in WIDTH columns; 2nd: the right pane's (the comments), empty if the view is narrow.
     pub(super) fn rows(&self, pr: &Pr, width: usize, focused: bool) -> (Vec<Row>, Vec<Row>) {
         let tab = self.tab_ref();
         let focus = if focused { tab.and_then(|tab| tab.focus) } else { None };
@@ -79,8 +78,7 @@ mod text;
 /// The overview's columns at most: the comment panels' width, so every part ends on 1 edge.
 pub(super) const MAX_WIDTH: usize = conversation::TEXT_CAP + conversation::PANEL_PAD;
 
-/// TITLE split after its `feat(infra): ` prefix. 0 prefix: none, or one that takes over 1/2 of
-/// WIDTH.
+/// TITLE split after its `feat(infra): ` prefix. 0 prefix: none, or one that takes over 1/2 of WIDTH.
 fn split_prefix(title: &str, width: usize) -> (&str, &str) {
     let Some(at) = title.find(": ") else {
         return ("", title);

@@ -1,21 +1,4 @@
-//! Remote threads (`sandbox = "ssh:<host>"`, `provider:<name>`): the host moves. The thread's
-//! host (`codehead host <id>`) runs on the box, its harnesses in the box's own OS sandbox; here
-//! a relay (`codehead relay <id>`) stands in for the host:
-//!
-//! 1. the box: `ssh:` names it, `provider:` boots it (`infra::providers`);
-//! 2. the code: the thread's branch goes by `git push` into the box's clone, the box's host
-//!    makes the worktree there (`on_box`);
-//! 3. the socket: ssh forwards the box's host socket to this machine's host socket path, so
-//!    every client (view, MCP, `codehead ctl`) talks to the box's host unchanged;
-//! 4. the records: the box's `events.jsonl` streams here byte for byte, its `thread.json`
-//!    merges (`records`); the owner's edits here go to the box;
-//! 5. the code back: after each turn the box's worktree (commits + uncommitted files) mirrors
-//!    into the local worktree (`code::mirror`); the changes view reads git through the host RPC
-//!    (`git_through_host`);
-//! 6. credentials: pushes, fetches, gh calls of the box's agents come back here over a reverse
-//!    socket (`upstream`) and run with the owner's keys; the box holds 0 forge token.
-//! 7. subscription accounts (`engine::accounts`): their logins stay on this machine. A thread
-//!    with an account agent runs local only (`check_accounts`).
+//! Remote threads (`ssh:<host>`, `provider:<name>`): the host runs on the box, a local relay stands in for it.
 
 mod code;
 mod on_box;
@@ -51,12 +34,10 @@ pub(crate) struct Remote {
     pub worktree: String,
     /// The box's run dir (its host socket, the upstream socket).
     pub run: String,
-    /// The tree the last mirror wrote into the local worktree: a local tree that differs holds
-    /// the owner's edits, the next mirror waits.
+    /// The tree the last mirror wrote here: a local tree that differs holds the owner's edits, the next mirror waits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mirrored: Option<String>,
-    /// Bytes of the box's `events.jsonl` copied here: the next stream starts there (the local
-    /// log also holds lines of this machine, an owner's `!` shell run).
+    /// Bytes of the box's `events.jsonl` copied here: the next stream starts there (the local log has more lines).
     #[serde(default)]
     pub events: u64,
 }
@@ -85,8 +66,7 @@ pub(crate) fn on_box() -> bool {
     std::env::var_os(MARK).is_some_and(|value| !value.is_empty())
 }
 
-/// The tier of THREAD: the one it started with (`sandbox`), else the settings'. On a box: never
-/// a remote tier (the box's host runs the harnesses itself).
+/// The tier THREAD started with, else the settings'. On a box never a remote tier: its host runs the harnesses.
 pub(crate) fn tier_of(thread: Option<&super::store::Thread>) -> Tier {
     let tier = thread
         .and_then(|thread| thread.sandbox.as_deref())
@@ -115,14 +95,12 @@ pub(crate) fn tier_label(thread: &super::store::Thread) -> Option<String> {
     tier_label_under(thread, &crate::infra::sandbox::tier())
 }
 
-/// `tier_label` under TIER (the owner's device pick of the new-thread form) in place of the
-/// settings' tier.
+/// `tier_label` under TIER (the device pick of the new-thread form) in place of the settings' tier.
 pub(crate) fn tier_label_under(thread: &super::store::Thread, tier: &Tier) -> Option<String> {
     (!on_box() && thread.sandbox.is_none()).then(|| start_tier(thread, tier).label())
 }
 
-/// The tier THREAD starts with under the settings' TIER. A thread that ran here already (its
-/// harness sessions live in this machine's state) or has 0 worktree of its own stays here: `os`.
+/// `os` for a thread that ran here already (its harness sessions live here) or has 0 worktree of its own.
 pub(crate) fn start_tier(thread: &super::store::Thread, tier: &Tier) -> Tier {
     let own_worktree = thread.worktree.is_some() || thread.worktree_pending.is_some();
     if tier.moves_host() && (!thread.sessions.is_empty() || !own_worktree) {
@@ -132,8 +110,7 @@ pub(crate) fn start_tier(thread: &super::store::Thread, tier: &Tier) -> Tier {
     tier.clone()
 }
 
-/// Thread ID moves to another box with agents on a subscription account (their login lives on
-/// this machine only): Err before any box starts.
+/// Err, before any box starts, for agents on a subscription account: their login lives on this machine only.
 pub(crate) fn check_accounts(id: &str) -> Result<(), String> {
     let Some(thread) = super::store::load(id) else {
         return Ok(());
@@ -174,8 +151,7 @@ pub(crate) fn upstream_socket(id: &str) -> PathBuf {
     super::run_dir().join(format!("{id}.up"))
 }
 
-/// The remote threads by their local worktree, read at most every 2 s (a git call of the
-/// changes view asks per call).
+/// The remote threads by local worktree, read at most every 2 s: each git call of the changes view asks.
 fn remote_dirs() -> Vec<(PathBuf, String)> {
     type Cached = Option<(Instant, Vec<(PathBuf, String)>)>;
 
@@ -201,8 +177,7 @@ fn remote_dirs() -> Vec<(PathBuf, String)> {
     dirs
 }
 
-/// git subcommands the changes view reads with: they run in the box's worktree through the
-/// host RPC (`op: git`).
+/// The git subcommands the changes view reads with: they run in the box's worktree through the host RPC.
 pub(crate) const GIT_READS: [&str; 13] = [
     "diff",
     "diff-index",
@@ -219,8 +194,7 @@ pub(crate) const GIT_READS: [&str; 13] = [
     "for-each-ref",
 ];
 
-/// git ARGS in DIR through the box's host, when DIR is a remote thread's local worktree and
-/// ARGS only read. None: run git here.
+/// None: run git here (DIR is 0 remote thread's worktree, or ARGS do more than read).
 pub(crate) fn git_through_host(dir: &Path, args: &[&str]) -> Option<Result<String, String>> {
     if on_box() || !GIT_READS.contains(args.first()?) {
         return None;
@@ -286,8 +260,7 @@ pub(crate) fn check_read(args: &[String]) -> Result<(), String> {
         return Err(format!("git {sub}: not a read"));
     }
 
-    // options that write a file, run a program (diff driver, textconv, filters) or leave the
-    // repo; long ones also as git's unique prefixes (`--outp=x`)
+    // options that write a file, run a program or leave the repo; also as git's unique prefixes (`--outp=x`)
     let refused = [
         "--output",
         "--ext-diff",

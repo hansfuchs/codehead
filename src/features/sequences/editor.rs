@@ -269,8 +269,7 @@ fn gate_of(old: Option<Gate>, gate: bool, lib_gate: bool) -> Option<Gate> {
     }
 }
 
-/// The 1st error step I has with the editor's fields that it had 0 of as BEFORE: then the step
-/// stays BEFORE (the editor keeps the text to fix).
+/// The 1st error step I has now but not as BEFORE: then the step stays BEFORE, the editor keeps the text to fix.
 fn new_error(state: &mut SequencesTab, i: usize, before: Node) -> Option<String> {
     let sequence = state.sequence.as_mut()?;
 

@@ -1,7 +1,4 @@
-//! The harnesses codehead runs agents on: the coding agents' own CLIs. Claude Code goes over
-//! its stream-json mode, Codex over `codex app-server` (`engine::codex`), every other harness
-//! over the Agent Client Protocol (`engine::acp`). `$CODEHEAD_ACP_<NAME>` (or `command` in the
-//! agent file) replaces the ACP command; for Codex it runs that ACP agent instead.
+//! The harnesses codehead runs agents on: the coding agents' own CLIs.
 
 pub(crate) enum Drive {
     /// `claude -p`, stream-json.
@@ -203,9 +200,7 @@ pub(crate) fn logged_out(harness: &Harness, home: &std::path::Path) -> bool {
     !harness.state.iter().any(|path| home.join(path).exists())
 }
 
-/// The ACP command of HARNESS for an agent: the agent's own `command`, else
-/// `$CODEHEAD_ACP_<NAME>`, else `[harness.<name>] command`, else the default. None: Claude Code,
-/// Codex without an ACP command of its own (the app server).
+/// The agent's own `command`, else the env var, the config, the default. None: Claude Code, or Codex without one.
 pub(crate) fn acp_command(harness: &Harness, own: Option<&str>) -> Option<Vec<String>> {
     let default: &[&str] = match harness.drive {
         Drive::Claude => return None,
