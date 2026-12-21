@@ -827,43 +827,14 @@ ascii-monolith .monolith-keys {
   color: var(--soft);
 }
 
-/* ---------- the final call: the prompt, then the setup wizard, on a painting ---------- */
+/* ---------- the final call: the prompt in the core of a nova, then the setup wizard ---------- */
+/* fixed sizes: the painting's dots stay 2px and its core stays behind the text */
 .closer {
-  --top: clamp(56px, 9vw, 128px);
-  --rise: clamp(48px, 7vw, 88px);
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  padding: var(--top) var(--gutter) 0;
+  padding: 176px var(--gutter) 0;
   border: 1px solid var(--line);
+  background: url(/stages/nebula-closer.webp) center top / 1168px auto no-repeat;
+  image-rendering: pixelated;
   text-align: center;
-}
-.closer-text {
-  position: relative;
-}
-
-/* the painting fills the section */
-.closer::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--cloud) center bottom / cover;
-}
-
-/* a paper circle hides the painting behind the text: its center above the section, its 64px
- * fade ends just above the screenshot */
-.closer-text::before {
-  content: '';
-  position: absolute;
-  bottom: calc(-0.5 * var(--rise) - 48px);
-  left: 50%;
-  z-index: -1;
-  width: 4000px;
-  aspect-ratio: 1;
-  translate: -50% 0;
-  background: var(--paper) var(--grain);
-  mask-image: radial-gradient(circle closest-side, #000 calc(100% - 64px), transparent);
 }
 .closer h2 {
   margin: 16px 0 0;
@@ -887,13 +858,14 @@ ascii-monolith .monolith-keys {
 }
 .closer-rise {
   width: min(100%, 72ch);
-  margin: var(--rise) auto 0;
+  margin: 136px auto 0;
   border-bottom: 0;
   background: var(--paper);
   text-align: left;
 }
-.closer-rise img {
+.closer-rise video {
   display: block;
+  image-rendering: auto;
   width: 100%;
   height: auto;
 }
@@ -1030,6 +1002,19 @@ ascii-monolith .monolith-keys {
   .card,
   .hero .install-row {
     display: none;
+  }
+  .closer {
+    padding-top: 120px;
+    background-image: url(/stages/nebula-closer-phone.webp);
+    background-size: 704px auto;
+  }
+  .tui .closer-lead,
+  .closer .hints {
+    max-width: 42ch;
+    margin-inline: auto;
+  }
+  .closer-rise {
+    margin-top: 112px;
   }
   .closer .install-row .term {
     overflow-x: auto;

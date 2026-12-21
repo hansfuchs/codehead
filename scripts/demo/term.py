@@ -143,6 +143,7 @@ class Stream(pyte.ByteStream):
 class Style:
     font_px: int = 17
     pad: int = 6
+    hide: str = ""  # characters drawn as a blank
 
 
 class Painter:
@@ -395,7 +396,7 @@ class Painter:
             for x in range(screen.columns):
                 c = src[x]
 
-                line.append((c.data, c.fg, c.bg, c.bold, c.italics, c.underscore, c.reverse, c.strikethrough))
+                line.append((" " if c.data and c.data in self.s.hide else c.data, c.fg, c.bg, c.bold, c.italics, c.underscore, c.reverse, c.strikethrough))
 
             img.paste(self.row(line), (self.s.pad, self.s.pad + y * self.ch))
 

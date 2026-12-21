@@ -33,7 +33,7 @@ sleep 2
 type "Yes: write the backfill for the queued 410 deliveries, dry run first."
 sleep 0.5
 key ctrl+enter
-wait 'usage limit' 40
+wait 'waits for its limit' 40
 sleep 3
 # @ → the agent cards; en filters to ENOCH; → replace; enter picks EVA
 type "@"

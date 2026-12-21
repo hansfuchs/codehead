@@ -491,6 +491,10 @@ def seed_thread(home: Path, t: dict):
 
         e["kind"] = kind
 
+        # a run note of `lib.events`: it ended with its call, _ms before
+        for run in body.get("ran", []):
+            run["started"], run["ended"] = ts - run.pop("_ms"), ts
+
         e.update(body)
         evs.append(json.dumps(e, ensure_ascii=False))
 

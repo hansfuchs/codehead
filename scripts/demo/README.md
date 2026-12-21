@@ -5,7 +5,7 @@ Recordings of the real codehead TUI for the website: scripted keys, fake harness
 ```sh
 just demo                  # every recording → site/public/demo/<name>.mp4
 just demo loop ask         # some
-just demo-gif              # the README's GIF, cut from the loop video: after `just demo loop`
+just demo-gif              # the README's GIF, cut from the loop video (`just demo loop` does it, and `just site-og`)
 ```
 
 The videos come from Markdown scripts in `recordings/` (format: `recordings/README.md`):
@@ -26,6 +26,8 @@ record again.
    messages, thinking, tool calls, `can_use_tool` asks, rate limits, results with cost), all
    other names speak ACP. It plays the `# live` turns of the recording; `send` and
    `set_status` go to the host with `codehead ctl`, as the MCP server does.
+   A `bash` step that runs `cargo`, `just`, … writes the note of codehead's stand-in
+   (`$CODEHEAD_RAN`), so its row shows the exit code as for a real run.
    `fake_gh.py` is `gh` for a recording with `gh:` in its frontmatter: 10 pull requests of 4
    repos, 1 of them with checks, reviews and comments; comments, labels and the merge persist.
 5. `render.py` replays the cast into a pyte screen and draws each frame in JetBrains Mono;

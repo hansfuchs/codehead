@@ -14,6 +14,7 @@ Steps:
   {"think": text}                                  a thought (reasoning summary)
   {"say": markdown, "cps": 260}                    text, streamed in chunks
   {"tool": name, "input": {...}, "output": text, "ok": true, "ms": 900, "ask": false}
+                                                   "ran": ["cargo", "test"]: the stand-in's note of that run
                                                    "host": {"tool": "git", "args": [..]} (Claude): the thread's
                                                    host runs the call, its reply is the output
                                                    "apply": true: an Edit / Write changes the file
@@ -119,6 +120,21 @@ def host_call(call):
     return (reply.get("stdout", "") + reply.get("stderr", "")).strip(), reply.get("code", 1) == 0
 
 
+def stand_in(ran, ok, started):
+    """The note codehead's stand-in writes to $CODEHEAD_RAN when a step runs a check program (RAN:
+    its words, lib.ran): the chat's row reads the exit code from it."""
+
+    notes = os.environ.get("CODEHEAD_RAN")
+    if not notes or not ran:
+        return
+
+    note = {"words": ran, "dir": os.getcwd(), "started": started, "ended": int(time.time() * 1000),
+            "code": 0 if ok else 1, "pid": os.getpid(), "parent": None}
+
+    with open(notes, "a") as file:
+        file.write(json.dumps(note) + "\n")
+
+
 def chunks(text, cps):
     """Text in token-sized chunks with the pause per chunk."""
     i = 0
@@ -214,7 +230,7 @@ class Claude:
 
         return "hookSpecificOutput" not in self.wait_response(rid)
 
-    def tool(self, name, inp, output, ok=True, ms=800, ask=False):
+    def tool(self, name, inp, output, ok=True, ms=800, ask=False, ran=None):
         tid = "toolu_" + uuid.uuid4().hex[:22]
 
         self.assistant([{"type": "tool_use", "id": tid, "name": name, "input": inp}], grow=random.randint(300, 900))
@@ -236,13 +252,19 @@ class Claude:
 
             self.sleep(0.15)
 
-        self.sleep(ms / 1000)
+        # the program starts after the host read the call: a note from before it is not this call's
+        self.sleep(0.1)
+        started = int(time.time() * 1000)
+
+        self.sleep(max(ms / 1000 - 0.1, 0))
 
         if callable(output):
             output = output(inp)
 
         if isinstance(output, tuple):
             output, ok = output
+
+        stand_in(ran, ok, started)
 
         emit({"type": "user", "parent_tool_use_id": None, "session_id": self.session,
               "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": tid, "is_error": not ok, "content": output}]}})
@@ -306,7 +328,7 @@ class Claude:
                     apply(s)
                     return s.get("output", "")
 
-            self.tool(s["tool"], s.get("input", {}), output, s.get("ok", True), s.get("ms", 800), s.get("ask", False))
+            self.tool(s["tool"], s.get("input", {}), output, s.get("ok", True), s.get("ms", 800), s.get("ask", False), s.get("ran"))
         elif "question" in s:
             self.sleep(s.get("ms", 400) / 1000)
 
@@ -439,7 +461,7 @@ class Acp:
         if self.cancel.wait(s):
             raise Cancelled()
 
-    def tool(self, name, inp, output, ok=True, ms=800, ask=False):
+    def tool(self, name, inp, output, ok=True, ms=800, ask=False, ran=None):
         tid = "call_" + uuid.uuid4().hex[:16]
         kind = {"Bash": "execute", "Read": "read", "Edit": "edit", "Write": "edit", "Grep": "search", "Glob": "search", "WebFetch": "fetch"}.get(name, "other")
         title = inp.get("description") or name
@@ -459,11 +481,16 @@ class Acp:
                 self.update({"sessionUpdate": "tool_call_update", "toolCallId": tid, "status": "failed", "content": [{"type": "content", "content": {"type": "text", "text": "rejected by the user"}}]})
                 return
 
-        self.sleep(ms / 1000)
+        # the program starts after the host read the call: a note from before it is not this call's
+        self.sleep(0.1)
+        started = int(time.time() * 1000)
+
+        self.sleep(max(ms / 1000 - 0.1, 0))
 
         if callable(output):
             output = output(inp)
 
+        stand_in(ran, ok, started)
         self.update({"sessionUpdate": "tool_call_update", "toolCallId": tid, "status": "completed" if ok else "failed",
                      "content": [{"type": "content", "content": {"type": "text", "text": output}}]})
         self.ctx += len(output) // 4
@@ -483,7 +510,7 @@ class Acp:
             self.ctx += len(s["say"]) // 3
         elif "tool" in s:
             apply(s)
-            self.tool(s["tool"], s.get("input", {}), s.get("output", ""), s.get("ok", True), s.get("ms", 800), s.get("ask", False))
+            self.tool(s["tool"], s.get("input", {}), s.get("output", ""), s.get("ok", True), s.get("ms", 800), s.get("ask", False), s.get("ran"))
         elif "send" in s:
             inp = {"to": s["send"]["to"], "message": s["send"]["message"]}
 
@@ -594,7 +621,7 @@ class Codex(Acp):
 
         return {"type": "commandExecution", "id": iid, "status": "inProgress", "command": cmd.strip(), "cwd": os.getcwd()}
 
-    def tool(self, name, inp, output, ok=True, ms=800, ask=False):
+    def tool(self, name, inp, output, ok=True, ms=800, ask=False, ran=None):
         it = self.item(name, inp)
 
         self.note("item/started", {"item": it, "threadId": self.tid, "turnId": self.turn_id})

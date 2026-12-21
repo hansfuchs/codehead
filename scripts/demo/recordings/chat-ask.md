@@ -57,7 +57,6 @@ sleep 0.6
 key up
 sleep 1
 key enter
-# DMON goes on: the clip ends while DMON works, then loops
-wait '2 thoughts' 40
-sleep 2.5
+# DMON goes on: the clip ends after its read, then loops
+sleep 4
 ```

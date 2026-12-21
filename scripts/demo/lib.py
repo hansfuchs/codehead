@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 
 P = "/home/dev/projects/acme"
@@ -32,8 +33,24 @@ def grep(pattern, out, path=None, ms=300):
     return {"tool": "Grep", "input": inp, "output": out.strip("\n"), "ms": ms}
 
 
+# codehead's stand-in programs (src/infra/stand_in.rs), with their arguments up to a redirect or the next command
+STAND_IN = re.compile(r"(?:^|[\s;&|(])(cargo|just|make|npm|pnpm|pytest|go)((?:[ \t]+(?!\d*[<>])[^\s;&|)]+)*)(?=\s|[;&|)]|$)")
+
+
+def ran(cmd):
+    """The words of the 1st stand-in program CMD runs: what codehead's stand-in notes. None: 0 such program."""
+    found = STAND_IN.search(cmd)
+
+    return [found[1], *found[2].split()] if found else None
+
+
 def bash(cmd, out, desc, ms=1200, ok=True, ask=False):
-    return {"tool": "Bash", "input": {"command": cmd, "description": desc}, "output": out.strip("\n"), "ms": ms, "ok": ok, "ask": ask}
+    step = {"tool": "Bash", "input": {"command": cmd, "description": desc}, "output": out.strip("\n"), "ms": ms, "ok": ok, "ask": ask}
+
+    if words := ran(cmd):
+        step["ran"] = words
+
+    return step
 
 
 def edit(path, old, new, ms=250):
@@ -95,6 +112,10 @@ def events(agent: str, steps: list, model="claude-opus-5-5", cost=0.84, prompt=N
             total += ms
 
             ev.append((agent, "tool_result", {"id": tid, "ok": s.get("ok", True), "output": out, "_dt": ms}))
+
+            # the host's note of a check program the call ran: its row's exit code (fixture.seed_thread sets the times)
+            if s.get("ran"):
+                ev.append((agent, "effect", {"id": tid, "ran": [{"words": s["ran"], "dir": P, "code": 0 if s.get("ok", True) else 1, "_ms": ms}], "_dt": 0}))
 
     ev.append((agent, "turn_end", {"cost": cost, "input": 1800, "output": 4200, "cache_read": 61000, "cache_write": 5200,
                                    "ctx": 64000, "window": 200000, "ms": 52000, "_dt": 500}))

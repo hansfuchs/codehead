@@ -61,6 +61,7 @@ def main():
     ap.add_argument("--start", type=float, default=0.0, help="skip the first SECONDS")
     ap.add_argument("--hold", type=float, default=1.5, help="hold the last frame SECONDS")
     ap.add_argument("--font", type=int, default=17)
+    ap.add_argument("--hide", default="", help="characters drawn as a blank")
     ap.add_argument("--bare", action="store_true", help="0 tab row, 0 key hints (a toast in the footer stays): for a card")
     a = ap.parse_args()
     W, H = map(int, a.size.split("x"))
@@ -68,7 +69,7 @@ def main():
     lines = open(a.cast).read().splitlines()
     head = json.loads(lines[0])
     events = [json.loads(l) for l in lines[1:] if l.strip()]
-    painter = Painter(Style(a.font))
+    painter = Painter(Style(a.font, hide=a.hide))
     screen = Screen(head["width"], head["height"], lambda s: None)
     stream = Stream(screen)
     end = (events[-1][0] if events else 0) + a.hold

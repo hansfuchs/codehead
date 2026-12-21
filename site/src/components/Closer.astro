@@ -1,13 +1,13 @@
 ---
-/** The final call: a display heading, 1 sentence and the install prompt, centered. A dithered
- * painting fills the section; a paper circle over it keeps the text clear and leaves the setup
- * wizard's crew screen on the painting. */
+/** The final call: a display heading, 1 sentence and the install prompt, centered in the bright
+ * core of a nova. The core is transparent in the painting: the page's paper shows there. Below it
+ * the setup wizard's crew screen, a loop of 20 s (scripts/demo/recordings/setup.md). */
 import Install from './Install.astro';
 
 const repo = 'https://github.com/hansfuchs/codehead';
 ---
 
-<div class="closer" style="--cloud:url(/stages/nebula-3.webp)">
+<div class="closer">
   <div class="closer-text">
     <p class="status"><i aria-hidden="true">●</i> install</p>
     <h2 id="install-title">Let agents take the typing,<br /><em class="serif">not the thinking</em></h2>
@@ -16,6 +16,6 @@ const repo = 'https://github.com/hansfuchs/codehead';
     <p class="hints"><span>needs git + 1 agent CLI</span><span><a href="/docs/quick-start/">quick start →</a></span><span><a href={repo}>github →</a></span><span>0 telemetry</span><span>apache-2.0</span></p>
   </div>
   <figure class="closer-rise tbox">
-    <img src="/shots/setup-crew.webp" width="962" height="638" alt="codehead setup: pick a pair, NOVA the builder and VOLT the reviewer" loading="lazy" decoding="async" />
+    <video data-clip src="/cards/setup.mp4" poster="/shots/setup-crew.webp" width="962" height="638" muted loop playsinline preload="none" aria-label="codehead setup: pick a pair, NOVA the builder and VOLT the reviewer, their avatars in motion"></video>
   </figure>
 </div>

@@ -52,7 +52,8 @@ def run(name: str, explore: bool = False):
     # frontmatter `gh: 7c2e91`: a fake gh with the pull requests of the demo world; that thread owns acme/acme#212
     fixture.build(root, rec.script(), rec.threads(), config, rec.meta.get("gh", ""))
     # frontmatter `font: 26` (px): fewer, larger cells (default 17 px: about 190 columns)
-    painter = Painter(Style(font_px=int(rec.meta.get("font", 17))))
+    # frontmatter `hide: ▏`: those characters are drawn as a blank
+    painter = Painter(Style(font_px=int(rec.meta.get("font", 17)), hide=rec.meta.get("hide", "")))
     # frontmatter `screen: 840x1000` (px): a narrower terminal, for stills that a phone shows 1:2
     width, height = screen(rec.meta.get("screen", ""))
     cols, rows = painter.grid(width, height)
@@ -109,6 +110,10 @@ def run(name: str, explore: bool = False):
         print(f"{name}: stills {', '.join(still for found in stills.values() for still, _ in found)}", flush=True)
         return
 
+    # frontmatter `bounce: 0,0,962,638`: that box of the frames from `start` on, forward then backward: a loop without a jump
+    if "bounce" in rec.meta:
+        return bounce(cast, CARDS / f"{name}.mp4", (width, height), times[rec.meta["start"]], painter.s, rec.meta["bounce"])
+
     out = CARDS if rec.meta.get("video") == "card" else OUT
 
     out.mkdir(parents=True, exist_ok=True)
@@ -117,11 +122,26 @@ def run(name: str, explore: bool = False):
     # frontmatter `start: changes`: the video starts at that `shot` key, the keys before it are setup
     begin = times[rec.meta["start"]] if "start" in rec.meta else START
     r = subprocess.run([PY, str(HERE / "render.py"), str(cast), str(out / f"{name}.mp4"), f"{width}x{height}", "--start", str(begin),
-                        "--font", str(painter.s.font_px)] + (["--bare"] if out == CARDS else []) + (["--poster", str(max(0.0, poster - begin))] if poster else []),
+                        "--font", str(painter.s.font_px), "--hide", painter.s.hide] + (["--bare"] if out == CARDS else []) + (["--poster", str(max(0.0, poster - begin))] if poster else []),
                        capture_output=True, text=True)
 
     print(f"{name}: {r.stdout.strip() or r.stderr.strip()[-400:]}", flush=True)
     loop_clip(rec.meta.get("loop", ""), times, begin, out / f"{name}.mp4")
+
+
+def bounce(cast: Path, out: Path, size: tuple[int, int], start: float, style: Style, box: str):
+    """The cast from START on, cropped to BOX (x,y,width,height), forward then backward, as OUT."""
+    whole = cast.with_suffix(".mp4")
+    x, y, w, h = map(int, box.split(","))
+
+    out.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run([PY, str(HERE / "render.py"), str(cast), str(whole), f"{size[0]}x{size[1]}", "--start", str(start),
+                    "--font", str(style.font_px), "--hide", style.hide, "--hold", "0"], check=True, capture_output=True)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(whole), "-filter_complex",
+                    f"crop={w}:{h}:{x}:{y},split[a][b];[b]reverse[r];[a][r]concat", "-an",
+                    "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-tune", "animation", "-pix_fmt", "yuv420p",
+                    "-movflags", "+faststart", str(out)], check=True, capture_output=True)
+    print(f"{out.stem}: {out}", flush=True)
 
 
 def loop_clip(text: str, times: dict, begin: float, video: Path):
@@ -202,6 +222,10 @@ def main():
     with ThreadPoolExecutor(a.jobs) as ex:
         for line in ex.map(job, names):
             print(line, flush=True)
+
+    # the README's GIF and the link preview are cut from the loop video and its review still
+    if "loop" in names:
+        subprocess.run(["just", "demo-gif", "site-og"], check=False)
 
 
 if __name__ == "__main__":

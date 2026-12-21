@@ -21,8 +21,10 @@ cmd: env PS1='$ ' sh        # start in a shell, the keys type `codehead` (defaul
 poster: gate                # the video's poster: the frame at `shot gate` (default: 2 s before the end)
 gh: 7c2e91                  # a fake `gh` (scripts/demo/fake_gh.py) with 10 pull requests; #212 belongs to this seed thread
 loop: working 3             # the 3 s after `shot working` as site/public/demo/<name>-loop.mp4: 1 state in a loop, 0 tab
+bounce: 0,0,962,638         # with `video: card` and `start:`: that box (x,y,width,height) forward, then backward: a loop without a jump
 still: review=green 0,0,1920,1080; gate=gate   # at `shot green`: site/public/shots/review.webp, cropped to x,y,width,height (0 box: the whole frame)
 start: changes              # the video starts at `shot changes`: the keys before it are setup (default: the 1st frame)
+hide: ▏                     # those characters are drawn as a blank: the name caret of the setup wizard
 editor: hx                  # the editor of the code tab (default: off)
 sandbox: off                # codehead's sandbox setting in the demo world: `off` lets the repo's checks run there
 screen: 840x1000             # terminal size in px (default 1920x1080): a narrow terminal, for the chat cards at phone width

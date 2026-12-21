@@ -306,6 +306,15 @@ const jsonld = {
   </script>
 
   <script is:inline>
+    // looped clips play while on screen, 0 download before; reduced motion: the poster only
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const watch = new IntersectionObserver((entries) =>
+        entries.forEach(({ target, isIntersecting }) => (isIntersecting ? target.play().catch(() => {}) : target.pause())),
+      );
+      document.querySelectorAll('video[data-clip]').forEach((clip) => watch.observe(clip));
+    }
+  </script>
+  <script is:inline>
     // the whole install box copies, not only its button
     document.querySelectorAll('[data-copy]').forEach((b) =>
       (b.closest('.install-row') ?? b).addEventListener('click', async () => {
