@@ -1,11 +1,11 @@
 ---
 title: Code quality
-description: The code rules in each agent's prompt, and the blank-line check on the lines an agent added.
+description: The code rules in each agent's prompt, and the checks for blank lines and long comments in what an agent added.
 ---
 
-codehead holds agents to 2 rules on top of your own checks: the smallest complete change, and
-code with air between its steps. The 1st lives in the system prompt, the 2nd is a check on the
-lines each turn added.
+codehead holds agents to 3 rules on top of your own checks: the smallest complete change, code
+with air between its steps, and comments of 1 line. The 1st lives in the system prompt, the other
+2 are checks on the lines each turn added.
 
 ## Lean code
 
@@ -50,37 +50,12 @@ Setting `density`:
 | `note` | the agent gets the places with its next message |
 | `off` | 0 check |
 
-- Only lines the agent's edit tools added count: a comment it moved, restored with git or
-  pulled, the owner's lines and files a shell command wrote stay out. A line added to an old long
-  comment does not make it the agent's; a line reworded in it does not either.
-- Doc comments count too. Lines for tools never do: tags and fields of every doc convention
-  (JSDoc, Javadoc, Doxygen, YARD, reST `:param:`, Swift `- Parameter`, C# `<param>`, POD
-  `=head1`, Go `Deprecated:`; a known tag holds 2 deeper lines, an unknown one 0), doc lists of
-  names (`` - `a`: ``) and table rows, known doc sections and what they hold (`# Errors`, `Args:`),
-  directives (`eslint-disable`, `# noqa`, `//go:build`, `#region`), license headers, code in
-  fences or after `>>>`, settings and list items commented out in config files, and a `TODO:` under a comment
-  starts a new one.
-- A repo whose linter demands docs keeps them, when the rule is on: rustc `missing_docs`,
-  pydocstyle (ruff `D`), ESLint `jsdoc/require-*`, golangci `revive` exported (a `//` comment right above a top-level declaration), C#
-  `GenerateDocumentationFile` without `NoWarn` 1591.
-- Width: the widest of `.editorconfig` `max_line_length`, rustfmt `max_width`, Prettier
-  `printWidth`, Ruff `line-length`, clang-format `ColumnLimit`, golangci `lll`, RuboCop
-  `Layout/LineLength`, Checkstyle `LineLength`, ESLint `max-len` (when on), each section of a
-  file; else 100. Go has 0 width
-  unless the repo sets one (gofmt sets none). A URL or path that alone passes it is fine.
-- More than 20 long comments at once (a pull, a generator): the thread says so, the agent gets 0
-  note. Lookups in git history stop after 2 s: the thread counts the rest as not checked.
-- Languages with 0 grammar of their own borrow one with their comments (justfile, Bazel, Arduino,
-  HLSL, Prisma, Handlebars, …). Skipped: generated files, minified files, Markdown, files over
-  2 MiB, a comment that needs more than 4000 lines parsed in a turn, and languages with 0 grammar
-  (Astro, Visual Basic, Razor, Cap'n Proto, Gherkin, ReScript, Haxe, Dhall, COBOL, sed, Pug).
-- Missed on purpose, to stay quiet: JSX `{/* */}` comments, and in config files a comment line
-  that reads like a lowercase setting (`# see: the wiki`).
-- The agent fixes its comments in its next turn, not the same one: the last turn of a thread
-  leaves its notes unread. Run `codehead comments --since <rev>` before a merge.
-
-The thread line: `comments: long: src/cache.rs:42 (6 lines)`, then `kept long …` for comments
-the agent did not shorten and `N not checked` for what the turn had no time for.
+- Only the agent's lines count: old code stays as you left it.
+- 0 parser per language: the check reads indentation and brackets. TypeScript, JavaScript, Rust,
+  Go, Java, C, C++, Kotlin, Scala, Swift, C#, Dart, Python, Ruby and shell.
+- Skipped: generated files (`@generated`, `DO NOT EDIT`), minified files, data, Markdown.
+- A repo with its own padding linter keeps its language: ESLint
+  `padding-line-between-statements`, golangci-lint `wsl`, a `tests/tidy`.
 
 Code from before the agents: `codehead density` fixes whole files, `--check` only lists them (exit
 1 on a find). See the [CLI](/docs/reference/cli/).
@@ -107,20 +82,37 @@ Setting `comments`:
 | `note` | the agent gets the places with its next message (default) |
 | `off` | 0 check |
 
-- Only the agent's lines count: a comment it moved, restored with git or pulled stays yours. A
-  line added to an old long comment does not make it the agent's.
-- Doc comments count too. Lines for tools never do: tags (`@param`, `:returns:`), doc sections
-  and what follows them (`# Errors`, `Args:`), directives
-  (`eslint-disable`, `# noqa`, `//go:build`, `#region`), license headers, code examples in docs,
-  XML doc tags.
-- A repo whose linter demands docs keeps them: rustc `missing_docs`, pydocstyle (ruff `D`), ESLint
-  `jsdoc/require-*`, golangci `revive` exported.
+- Only lines the agent's edit tools added count: a comment it moved, restored with git or
+  pulled, the owner's lines and files a shell command wrote stay out. A line added to an old long
+  comment does not make it the agent's; a line reworded in it does not either.
+- Doc comments count too. Lines for tools never do: tags and fields of every doc convention
+  (JSDoc, Javadoc, Doxygen, YARD, reST `:param:`, Swift `- Parameter`, C# `<param>`, POD
+  `=head1`, Go `Deprecated:`; a known tag holds 2 deeper lines, an unknown one 0), doc lists of
+  names (`` - `a`: ``) and table rows, known doc sections and what they hold (`# Errors`, `Args:`),
+  directives (`eslint-disable`, `# noqa`, `//go:build`, `#region`), license headers, code in
+  fences or after `>>>`, settings and list items commented out in config files. A `TODO:` under a
+  comment starts a new one.
+- A repo whose linter demands docs keeps them, when the rule is on: rustc `missing_docs`,
+  pydocstyle (ruff `D`), ESLint `jsdoc/require-*`, golangci `revive` exported (a `//` comment
+  right above a top-level declaration), C# `GenerateDocumentationFile` without `NoWarn` 1591.
 - Width: the widest of `.editorconfig` `max_line_length`, rustfmt `max_width`, Prettier
-  `printWidth`, Ruff `line-length`; else 100. A URL or path that alone passes it is fine.
-- A turn shared with other agents counts only the files the agent's edit tools changed. More than
-  20 long comments at once (a pull, a generator): the thread says so, the agent gets 0 note.
-- Skipped: generated files, minified files, data, Markdown, files over 2 MiB, languages with 0
-  grammar (Astro, F#, Visual Basic). 4000 lines a turn at most: the thread names the files left.
+  `printWidth`, Ruff `line-length`, clang-format `ColumnLimit`, golangci `lll`, RuboCop
+  `Layout/LineLength`, Checkstyle `LineLength`, ESLint `max-len` (when on), each section of a
+  file; else 100. Go has 0 width unless the repo sets one (gofmt sets none). A URL or path that
+  alone passes it is fine.
+- More than 20 long comments at once (a pull, a generator): the thread says so, the agent gets 0
+  note. Lookups in git history stop after 2 s: the thread counts the rest as not checked.
+- Languages with 0 grammar of their own borrow one with their comments (justfile, Bazel, Arduino,
+  HLSL, Prisma, Handlebars, …). Skipped: generated files, minified files, Markdown, files over
+  2 MiB, a comment that needs more than 4000 lines parsed in a turn, and languages with 0 grammar
+  (Astro, Visual Basic, Razor, Cap'n Proto, Gherkin, ReScript, Haxe, Dhall, COBOL, sed, Pug).
+- Missed on purpose, to stay quiet: JSX `{/* */}` comments, and in config files a comment line
+  that reads like a lowercase setting (`# see: the wiki`).
+- The agent fixes its comments in its next turn, not the same one: the last turn of a thread
+  leaves its notes unread. Run `codehead comments --since <rev>` before a merge.
+
+The thread line: `comments: long: src/cache.rs:42 (6 lines)`, then `kept long …` for comments
+the agent did not shorten and `N not checked` for what the turn had no time for.
 
 Code from before the agents, or a CI gate: `codehead comments` lists the long comments of whole
 files, `--since <rev>` the ones added since a commit, `--strict` exits 1 on a find. It writes 0
