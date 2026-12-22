@@ -72,6 +72,9 @@ impl AgentListState {
             apreview: HashMap::new(),
             styles,
             global_style,
+            upgrades: HashMap::new(),
+            upgrade_marks: Vec::new(),
+            upgraded: Vec::new(),
         }
     }
 }
@@ -164,14 +167,17 @@ impl SequenceSelectionState {
 
 impl ModelCatalogState {
     pub(super) fn new() -> Self {
+        // tests: 0 read of the installed harnesses
+        let offline = cfg!(test);
+
         ModelCatalogState {
-            models: None,
+            checked: offline.then(std::time::Instant::now),
             model_reads: Reads::default(),
             model_errors: HashMap::new(),
-            probe: if cfg!(test) {
+            probe: if offline {
                 |_| Err("tests: 0 probe".into())
             } else {
-                crate::infra::models::read
+                crate::infra::model_reads::read
             },
         }
     }

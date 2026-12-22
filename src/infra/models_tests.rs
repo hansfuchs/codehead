@@ -14,11 +14,13 @@ fn session_models_of_both_shapes() {
         [
             Model {
                 id: "a".into(),
-                name: "A".into()
+                name: "A".into(),
+                ..Default::default()
             },
             Model {
                 id: "b".into(),
-                name: "B".into()
+                name: "B".into(),
+                ..Default::default()
             }
         ]
     );
@@ -27,36 +29,6 @@ fn session_models_of_both_shapes() {
 
     assert_eq!(ids(&session_models(&old)), ["x", "y"]);
     assert_eq!(session_models(&json!({})), [] as [crate::infra::models::Model; 0]);
-}
-
-#[test]
-fn codex_cache_lists_picker_models_by_priority() {
-    let json = r#"{"models": [{"slug": "b", "display_name": "B", "visibility": "list", "priority": 2},
-        {"slug": "hidden", "visibility": "hide", "priority": 0},
-        {"slug": "a", "display_name": "A", "visibility": "list", "priority": 1}]}"#;
-
-    assert_eq!(ids(&codex_cache(json)), ["a", "b"]);
-    assert_eq!(codex_cache("not json"), [] as [crate::infra::models::Model; 0]);
-}
-
-#[test]
-fn claude_aliases_with_exact_ids_then_ids() {
-    let models = claude(&["opus".into(), "fable".into()]);
-
-    assert_eq!(
-        ids(&models),
-        [
-            "default",
-            "opus",
-            "fable",
-            "claude-fable-5-2",
-            "claude-opus-5-5",
-            "claude-sonnet-5-5",
-            "claude-haiku-5-5"
-        ]
-    );
-    assert_eq!(models[1].name, "claude-opus-5-5");
-    assert_eq!(ids(&lines("a/b\n\n  c/d \nnot a model\n")), ["a/b", "c/d"]);
 }
 
 #[test]
@@ -70,7 +42,8 @@ fn probe_of_a_fake_acp_agent_and_its_end() {
         models,
         [Model {
             id: "m1".into(),
-            name: "M 1".into()
+            name: "M 1".into(),
+            ..Default::default()
         }]
     );
     assert!(at.elapsed() < Duration::from_secs(3));
@@ -86,42 +59,94 @@ fn probe_of_a_fake_acp_agent_and_its_end() {
     assert!(error.starts_with("initialize: 0 answer"), "{error}");
     assert!(at.elapsed() < Duration::from_secs(3));
     assert!(acp(&["/nonexistent/acp".into()], Duration::from_secs(1)).is_err());
-    assert_eq!(
-        run(
-            &["sh".into(), "-c".into(), "echo a; echo b".into()],
-            Duration::from_secs(5)
-        )
-        .unwrap(),
-        "a\nb\n"
-    );
 }
 
-#[test]
-#[ignore = "spawns the installed harnesses"]
-fn live_read() {
-    for harness in harnesses::installed() {
-        let at = Instant::now();
-
-        let result = read(harness.name).map(|models| models.into_iter().map(|model| model.id).collect::<Vec<_>>());
-
-        println!("{} ({} ms): {result:?}", harness.name, at.elapsed().as_millis());
+fn model(id: &str, exact: Option<&str>) -> Model {
+    Model {
+        id: id.into(),
+        exact: exact.map(String::from),
+        ..Default::default()
     }
 }
 
 #[test]
-fn cache_round_trip_and_age() {
-    let entry = store(
-        "probe-test",
-        &[Model {
-            id: "x".into(),
-            name: String::new(),
-        }],
+fn the_form_lists_aliases_with_what_they_run_then_exact_ids() {
+    let listed = [
+        model("default", Some("claude-opus-5-6")),
+        model("opus", Some("claude-opus-5-6")),
+        model("sonnet", Some("claude-sonnet-5-6")),
+    ];
+    let rows = claude(vec!["opus".into(), "sonnet".into()], &listed);
+
+    assert_eq!(ids(&rows), ["opus", "sonnet", "claude-opus-5-6", "claude-sonnet-5-6"]);
+    assert_eq!(rows[0].name, "claude-opus-5-6");
+    assert_eq!(rows[2].name, "Opus 5.6 · pinned");
+}
+
+#[test]
+fn a_new_family_is_an_alias_with_0_new_codehead() {
+    assert_eq!(claude_aliases(), ["fable", "opus", "sonnet", "haiku"], "0 list yet");
+
+    show(
+        "claude",
+        Entry {
+            at: 1,
+            models: vec![
+                model("default", Some("claude-saga-6")),
+                model("saga", Some("claude-saga-6")),
+            ],
+        },
     );
 
-    assert!(fresh(&entry));
-    assert_eq!(ids(&load()["probe-test"].models), ["x"]);
-    assert!(!fresh(&Entry {
-        at: crate::engine::now_secs() - MAX_AGE.as_secs() - 1,
-        models: Vec::new()
-    }));
+    assert_eq!(claude_aliases(), ["saga"]);
+    assert_eq!(exact("saga").as_deref(), Some("claude-saga-6"));
+    assert_eq!(crate::domain::agents::model_name("saga[1m]"), "Saga 6 (1M)");
+}
+
+#[test]
+fn two_logins_stored_at_once_keep_both() {
+    let work = std::thread::spawn(|| store("codex@both", vec![model("work", None)]));
+
+    store("codex-both", vec![model("own", None)]);
+    work.join().unwrap();
+    let all = load();
+
+    assert_eq!(ids(&all["codex@both"].models), ["work"]);
+    assert_eq!(ids(&all["codex-both"].models), ["own"]);
+}
+
+#[test]
+fn unsafe_ids_never_reach_a_command_line() {
+    let kept = store(
+        "unsafe",
+        vec![model("--yolo", None), model("a\nb", None), model("ok", Some("-x"))],
+    );
+
+    assert_eq!(kept.models, [model("ok", None)]);
+}
+
+#[test]
+fn a_fresh_list_counts_unless_forced_and_a_failed_read_keeps_it() {
+    let failing: fn(&str) -> Result<Vec<Model>, String> = |_| Err("offline".into());
+
+    store("codex@fresh", vec![model("opus", None)]);
+
+    assert_eq!(ids(&refresh("codex@fresh", false, failing).unwrap().models), ["opus"]);
+    assert_eq!(refresh("codex@fresh", true, failing).unwrap_err(), "offline");
+    assert_eq!(ids(&load()["codex@fresh"].models), ["opus"]);
+
+    let old = |hours: u64| Entry {
+        at: crate::engine::now_secs() - hours * 3600,
+        models: Vec::new(),
+    };
+
+    assert!(!fresh("codex@fresh", &old(1)) && fresh("gemini", &old(1)) && !fresh("gemini", &old(25)));
+}
+
+#[test]
+fn a_list_of_an_older_codehead_loads() {
+    let old: Lists =
+        serde_json::from_str(r#"{"codex": {"at": 1, "models": [{"id": "gpt-5.5", "name": "GPT"}]}}"#).unwrap();
+
+    assert_eq!(ids(&old["codex"].models), ["gpt-5.5"]);
 }

@@ -14,7 +14,7 @@ styles = "~/styles"                   # $CODEHEAD_STYLES
 home   = "~/home"                     # $CODEHEAD_HOME_REPO
 repo   = "~/projects/app"             # $CODEHEAD_REPO
 prefix = "task"                       # $CODEHEAD_PREFIX
-models = "fable,opus,sonnet,haiku"    # $CODEHEAD_MODELS
+models = "opus,claude-opus-5-5"       # $CODEHEAD_MODELS
 messages = "bubbles"                  # $CODEHEAD_MESSAGES
 thoughts = "hidden"                   # $CODEHEAD_THOUGHTS
 edits = "diff"                       # $CODEHEAD_EDITS
@@ -67,7 +67,7 @@ output = 10.0
 | `repo` | unset | The repo the new tab's where rows start on, as if picked in the repo picker (a new branch + worktree first). Unset, or a dir in the repo codehead starts in: that repo, its current branch first. `-b` ignores it |
 | `styles` | `~/.local/share/codehead/output-styles` (a build from a checkout: its `output-styles/`) | output styles folder |
 | `prefix` | `task` | branch prefix for new branches |
-| `models` | `fable,opus,sonnet,haiku` | Claude models in the agent form |
+| `models` | [Claude Code's own list](/docs/concepts/models/#model-lists) | Claude models in the agent form |
 | `messages` | `bubbles` | Thread view messages: `bubbles` (boxes, your messages on the right) or `lines` (name badge, a bar in the agent's color) |
 | `thoughts` | `hidden` | Agent thoughts in the thread view: `hidden`, `folded` (a click opens them) or `open` |
 | `edits` | `diff` | What an agent gets told, before its next turn, of edits in its worktree it did not make: `off`, `files` (files and line ranges) or `diff` (also your diff, max. 150 lines) |

@@ -1,6 +1,4 @@
-use super::{
-    App, Duration, HashMap, HashSet, Job, Modal, Notes, PathBuf, Screen, Tab, agents, background, claude, threads,
-};
+use super::{App, Duration, HashSet, Job, Modal, Notes, PathBuf, Screen, Tab, agents, background, claude, threads};
 
 impl App {
     pub(super) fn rebuild(&mut self) {
@@ -122,10 +120,10 @@ impl App {
                     scroll: 0,
                 });
             }
-            Job::Restarted(message) => {
+            Job::Restarted(message, failed) => {
                 self.agent_list.usage = None;
                 self.load_agents();
-                self.toast(message, false);
+                self.toast(message, failed);
             }
         }
     }
@@ -358,6 +356,7 @@ fn poll_agent_jobs(app: &mut App, dirty: &mut bool) {
         let first = app.agent_list.agents.is_empty();
 
         app.agent_list.agents = rows;
+        app.find_upgrades();
         app.agent_list.effort = effort;
         app.agent_list.usage = Some(usage);
 
@@ -420,19 +419,18 @@ fn poll_previews(app: &mut App, dirty: &mut bool) {
 }
 
 fn poll_models(app: &mut App, dirty: &mut bool) {
-    for (harness, result) in app.model_catalog.model_reads.poll() {
+    app.check_models();
+
+    for (login, result) in app.model_catalog.model_reads.poll() {
         *dirty = true;
 
         match result {
-            Ok(models) => {
-                app.model_catalog.model_errors.remove(&harness);
-                app.model_catalog
-                    .models
-                    .get_or_insert_with(HashMap::new)
-                    .insert(harness, models);
+            Ok(entry) => {
+                app.model_catalog.model_errors.remove(&login);
+                app.models_read(&login, entry);
             }
             Err(error) => {
-                app.model_catalog.model_errors.insert(harness, error);
+                app.model_catalog.model_errors.insert(login, error);
             }
         }
     }

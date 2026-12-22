@@ -12,8 +12,8 @@ fn written_by_us_marks() {
 #[test]
 fn full_model_names() {
     assert_eq!(model_name("claude-opus-5-5"), "Opus 5.5");
-    assert_eq!(model_name("opus"), "Opus 5.5");
-    assert_eq!(model_name("opus[1m]"), "Opus 5.5 (1M)");
+    assert_eq!(model_name("opus"), "Opus", "0 list yet");
+    assert_eq!(model_name("opus[1m]"), "Opus (1M)");
     assert_eq!(model_name("claude-opus-4-1-20250805"), "Opus 4.1");
     assert_eq!(model_name("claude-3-5-sonnet-20241022"), "Sonnet 3.5");
     assert_eq!(model_name("gpt-5.5"), "gpt-5.5");
@@ -162,6 +162,7 @@ fn the_login_names_the_account_and_survives_a_round_trip() {
         prompt: None,
         last_seen: None,
         unsandboxed: false,
+        skip_model: None,
         space: None,
     };
 
@@ -182,6 +183,7 @@ fn a_claude_account_keeps_the_conversation_and_a_codex_one_starts_fresh() {
         prompt: None,
         last_seen: None,
         unsandboxed: false,
+        skip_model: None,
         space: None,
     };
 

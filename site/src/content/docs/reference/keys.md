@@ -104,6 +104,7 @@ Drag to select: copied on release. Drag the panel's edge: its size.
 | `a` / `enter` / `d d` | settings, an open list (path aliases: menu → add path alias too): add / edit / remove an entry |
 | `ctrl+d` | settings: the row back to its default, saved at once (a list: `d d` per entry) |
 | `ctrl+f` | settings → mcp servers, notes, threads, agents, sequences: search the list; the other settings: a search over all of them (`↑` `↓` a result, `enter` goes to it, `esc` clears the text, then back) |
+| `u` · `U` · `x` · `z` | settings → agents, on a card with `↑ 5.6`: upgrade this agent to the newer model · every agent shown · skip this version · undo the last upgrade |
 | `n` · `R` · `d d` | settings → shortcuts: new · rename · delete; `enter` edits the text, `ctrl+s` saves |
 
 ## Spaces

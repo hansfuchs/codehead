@@ -275,6 +275,7 @@ mod actions;
 mod agent_form;
 mod agent_form_space;
 mod agent_navigation;
+mod agent_upgrades;
 mod agents_draw;
 mod agents_space;
 mod app_state;

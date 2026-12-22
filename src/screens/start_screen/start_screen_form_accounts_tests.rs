@@ -43,7 +43,7 @@ fn an_account_is_a_row_of_the_harness_dropdown_and_keeps_its_model() {
         form(&mut app)
             .pick
             .as_ref()
-            .is_some_and(|pick| pick.model && pick.harness == "claude")
+            .is_some_and(|pick| pick.model && pick.login == "claude@tst-form-work")
     );
 
     type_text(&mut app, "opus");

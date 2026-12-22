@@ -240,6 +240,7 @@ fn draw_agent_card(app: &App, frame: &mut Frame, rect: Rect, i: usize, cur: bool
             crate::domain::avatar::Status::Idle
         },
         title: mark.map(|mark| Span::styled(mark, Style::default().fg(color).add_modifier(Modifier::BOLD))),
+        upgrade: None,
     };
 
     crate::ui::cards::draw(frame, rect, agent, &app.task_card_text(agent), look);

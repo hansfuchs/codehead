@@ -1,16 +1,17 @@
-//! Model lists of the harnesses for the agent form, probed in a background thread and kept for [`MAX_AGE`].
+//! The harnesses' own model lists: read in a background thread, kept per login, 0 model known by codehead itself.
 
 use crate::infra::process::Detached;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::io::Write;
-use std::process::{Child, Command, Stdio};
-use std::sync::mpsc;
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::engine::harnesses::{self, Drive};
+use crate::engine::accounts::harness_of_key;
 
 /// A model of a harness: ID goes into the agent (`codex/<id>`), NAME is the detail of its row.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -18,232 +19,174 @@ pub(crate) struct Model {
     pub id: String,
     #[serde(default)]
     pub name: String,
+    /// The model an alias runs: `opus` → `claude-opus-5-6`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exact: Option<String>,
+    /// The model its provider names as the successor.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upgrade: Option<String>,
 }
 
-/// The models of 1 harness at a time (unix seconds).
+/// The models of 1 login (`codex`, `codex@work`) at a time (unix seconds).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Entry {
     pub at: u64,
     pub models: Vec<Model>,
 }
 
-/// A cached list older than this: read again.
-pub(crate) const MAX_AGE: Duration = Duration::from_hours(24);
+/// The lists by login.
+pub(crate) type Lists = HashMap<String, Entry>;
+
 /// Most time a probe gets; its process goes in every case.
 pub(crate) const TIMEOUT: Duration = Duration::from_secs(15);
 
-/// Exact ids of the Claude Code aliases (current family).
-pub(crate) const CLAUDE_IDS: [(&str, &str); 4] = [
-    ("fable", "claude-fable-5-2"),
-    ("opus", "claude-opus-5-5"),
-    ("sonnet", "claude-sonnet-5-5"),
-    ("haiku", "claude-haiku-5-5"),
-];
+thread_local! {
+    /// The lists as drawn: 0 disk reads per frame. The UI runs on 1 thread, a test has its own.
+    static SHOWN: RefCell<Option<Lists>> = const { RefCell::new(None) };
+}
 
 fn path() -> std::path::PathBuf {
     crate::engine::data_dir().join("models.json")
 }
 
-/// Every cached list, by harness.
-pub(crate) fn load() -> HashMap<String, Entry> {
+/// Every cached list.
+pub(crate) fn load() -> Lists {
     std::fs::read(path())
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default()
 }
 
-/// MODELS of HARNESS into the cache (now).
-pub(crate) fn store(harness: &str, models: &[Model]) -> Entry {
+/// READ on the lists as drawn (UI thread). READ may read them again.
+pub(crate) fn with_shown<T>(read: impl FnOnce(&Lists) -> T) -> T {
+    SHOWN.with(|shown| {
+        if shown.borrow().is_none() {
+            shown.replace(Some(load()));
+        }
+
+        read(shown.borrow().as_ref().unwrap_or(&Lists::new()))
+    })
+}
+
+/// ENTRY is LOGIN's list from now on (UI thread). Returns the one before.
+pub(crate) fn show(login: &str, entry: Entry) -> Option<Entry> {
+    SHOWN.with_borrow_mut(|lists| lists.get_or_insert_with(load).insert(login.to_string(), entry))
+}
+
+/// Claude Code's models, of its own login before an account's.
+fn shown_claude(lists: &Lists) -> &[Model] {
+    lists
+        .iter()
+        .filter(|(login, _)| harness_of_key(login) == "claude")
+        .min_by_key(|(login, _)| login.as_str())
+        .map_or(&[], |(_, entry)| &entry.models)
+}
+
+/// The model Claude Code runs for ALIAS. None: 0 list yet, or 0 alias.
+pub(crate) fn exact(alias: &str) -> Option<String> {
+    with_shown(|lists| {
+        shown_claude(lists)
+            .iter()
+            .find(|model| model.id == alias)?
+            .exact
+            .clone()
+    })
+}
+
+/// Claude Code's aliases: the owner's `models` setting, else its list's, else the ones known without a list.
+pub(crate) fn claude_aliases() -> Vec<String> {
+    if let Some(set) = crate::infra::config::models_override() {
+        return set;
+    }
+
+    let mut listed: Vec<String> =
+        with_shown(|lists| shown_claude(lists).iter().map(|model| model.id.clone()).collect());
+
+    listed.retain(|id| id != "default");
+
+    if listed.is_empty() {
+        return ["fable", "opus", "sonnet", "haiku"].map(String::from).to_vec();
+    }
+
+    listed
+}
+
+/// LOGIN's list, read with READ and kept. Another window's fresh one counts, unless FORCE.
+pub(crate) fn refresh(login: &str, force: bool, read: fn(&str) -> Result<Vec<Model>, String>) -> Result<Entry, String> {
+    if !force && let Some(entry) = load().remove(login).filter(|entry| fresh(login, entry)) {
+        return Ok(entry);
+    }
+
+    read(login).map(|models| store(login, models))
+}
+
+/// MODELS of LOGIN into the cache (now).
+pub(crate) fn store(login: &str, models: Vec<Model>) -> Entry {
+    // 2 logins read at once: neither drops the other's list
+    static WRITES: Mutex<()> = Mutex::new(());
+
+    let _guard = WRITES.lock();
     let mut all = load();
     let entry = Entry {
         at: crate::engine::now_secs(),
-        models: models.to_vec(),
+        models: models.into_iter().filter_map(checked).collect(),
     };
 
-    all.insert(harness.to_string(), entry.clone());
-    let file = path();
-
-    if let Some(dir) = file.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
+    all.insert(login.to_string(), entry.clone());
 
     if let Ok(bytes) = serde_json::to_vec_pretty(&all) {
-        let tmp = file.with_extension(format!("{}.tmp", std::process::id()));
-
-        if std::fs::write(&tmp, bytes).is_ok() {
-            let _ = std::fs::rename(tmp, file);
-        }
+        let _ = crate::engine::write_atomic(&path(), &bytes);
     }
 
     entry
 }
 
-/// E is younger than [`MAX_AGE`].
-pub(crate) fn fresh(entry: &Entry) -> bool {
-    crate::engine::now_secs().saturating_sub(entry.at) < MAX_AGE.as_secs()
+/// MODEL, if its ids are safe as a CLI argument and in 1 line of a file.
+fn checked(mut model: Model) -> Option<Model> {
+    let safe =
+        |id: &String| !id.is_empty() && !id.starts_with('-') && id.len() <= 200 && !id.contains(char::is_control);
+
+    model.exact = model.exact.filter(safe);
+    model.upgrade = model.upgrade.filter(safe);
+
+    safe(&model.id).then_some(model)
 }
 
-/// Claude Code: `default`, the ALIASES (exact id as name), then the exact ids.
-pub(crate) fn claude(aliases: &[String]) -> Vec<Model> {
-    let exact = |short: &str| CLAUDE_IDS.iter().find(|(name, _)| *name == short).map(|(_, id)| *id);
-    let mut models = vec![Model {
-        id: "default".into(),
-        name: "settings.json model".into(),
-    }];
+/// ENTRY needs 0 new read yet. The hourly check finds a list of the check before it stale.
+pub(crate) fn fresh(login: &str, entry: &Entry) -> bool {
+    let max_age = match harness_of_key(login) {
+        "claude" | "codex" | "opencode" => Duration::from_mins(50),
+        // a probe session of an ACP agent takes seconds
+        _ => Duration::from_hours(24),
+    };
 
-    for short in aliases {
-        models.push(Model {
-            id: short.clone(),
-            name: exact(short).map_or_else(|| crate::domain::agents::model_name(short), String::from),
-        });
-    }
+    crate::engine::now_secs().saturating_sub(entry.at) < max_age.as_secs()
+}
 
-    for (_, id) in CLAUDE_IDS {
+/// Claude Code's rows for the form: ALIASES with the model each runs, then every exact id of LISTED.
+pub(crate) fn claude(aliases: Vec<String>, listed: &[Model]) -> Vec<Model> {
+    let exact = |alias: &str| listed.iter().find(|model| model.id == alias)?.exact.clone();
+
+    let mut models: Vec<Model> = aliases
+        .into_iter()
+        .map(|id| Model {
+            name: exact(&id).unwrap_or_default(),
+            id,
+            ..Default::default()
+        })
+        .collect();
+
+    for id in listed.iter().filter_map(|model| model.exact.clone()) {
         if !models.iter().any(|model| model.id == id) {
             models.push(Model {
-                id: id.into(),
-                name: format!("{} · pinned", crate::domain::agents::model_name(id)),
+                name: format!("{} · pinned", crate::domain::agents::model_name(&id)),
+                id,
+                ..Default::default()
             });
         }
     }
 
     models
-}
-
-/// The models of HARNESS, read now (slow: a CLI or a probe). Claude Code: the fixed list.
-pub(crate) fn read(harness: &str) -> Result<Vec<Model>, String> {
-    let harness = harnesses::get(harness).ok_or_else(|| format!("unknown harness {harness}"))?;
-
-    let probe = || {
-        harnesses::acp_command(harness, None)
-            .ok_or_else(|| "0 ACP command".to_string())
-            .and_then(|command| acp(&command, TIMEOUT))
-    };
-
-    match (harness.name, &harness.drive) {
-        ("claude", _) | (_, Drive::Claude) => Ok(claude_models()),
-        ("codex", _) => codex_models(),
-        ("opencode", _) => {
-            let own = match run(&["opencode".into(), "models".into()], TIMEOUT).map(|text| lines(&text)) {
-                Ok(models) if !models.is_empty() => Ok(models),
-                _ => probe(),
-            };
-
-            with_endpoints(own)
-        }
-        _ => probe(),
-    }
-}
-
-/// Codex's models: its own home's list, else a codex account's (an owner on accounts only has 0 in `~/.codex`).
-fn codex_models() -> Result<Vec<Model>, String> {
-    let accounts = crate::engine::accounts::names("codex");
-    let homes = std::iter::once(crate::infra::config::home().join(".codex"))
-        .chain(accounts.iter().map(|name| crate::engine::accounts::dir("codex", name)));
-
-    for home in homes {
-        let cached = std::fs::read_to_string(home.join("models_cache.json")).map_or_default(|text| codex_cache(&text));
-        if !cached.is_empty() {
-            return Ok(cached);
-        }
-    }
-
-    Err("0 models in ~/.codex/models_cache.json: run `codex` once".into())
-}
-
-/// OWN and the models of every endpoint that answers, as `<endpoint>/<model>`: a provider codehead gives `OpenCode`.
-fn with_endpoints(own: Result<Vec<Model>, String>) -> Result<Vec<Model>, String> {
-    let served: Vec<Model> = crate::engine::endpoints::all()
-        .iter()
-        .flat_map(|endpoint| {
-            crate::engine::endpoints::models(endpoint)
-                .unwrap_or_default()
-                .into_iter()
-                .map(|id| Model {
-                    id: format!("{}/{id}", endpoint.name),
-                    name: format!("{} · {}", endpoint.name, endpoint.url),
-                })
-        })
-        .collect();
-
-    match own {
-        Ok(mut models) => {
-            models.splice(0..0, served);
-            Ok(models)
-        }
-        Err(_) if !served.is_empty() => Ok(served),
-        Err(error) => Err(error),
-    }
-}
-
-/// Claude Code's ACP adapters: the 1st on PATH answers the probe.
-pub(crate) const CLAUDE_ACP: [&str; 2] = ["claude-agent-acp", "claude-code-acp"];
-
-/// Claude Code's list comes from a probe: 0 `models` setting, an ACP adapter on PATH.
-pub(crate) fn claude_probes() -> bool {
-    crate::infra::config::models_override().is_none() && CLAUDE_ACP.iter().any(|bin| crate::infra::paths::on_path(bin))
-}
-
-/// Claude Code's models: the `models` setting, else its ACP adapter's session models, else the aliases.
-fn claude_models() -> Vec<Model> {
-    if let Some(set) = crate::infra::config::models_override() {
-        return claude(&set);
-    }
-
-    let probed = CLAUDE_ACP
-        .iter()
-        .find(|bin| crate::infra::paths::on_path(bin))
-        .and_then(|bin| acp(&[(*bin).to_string()], TIMEOUT).ok())
-        .filter(|models| !models.is_empty());
-
-    // the form puts its own `default` row first
-    match probed {
-        Some(models) => models.into_iter().filter(|model| model.id != "default").collect(),
-        None => claude(&crate::infra::config::models()),
-    }
-}
-
-/// `~/.codex/models_cache.json`: the models the codex picker lists (`visibility: list`), by priority.
-pub(crate) fn codex_cache(text: &str) -> Vec<Model> {
-    let root: Value = serde_json::from_str(text).unwrap_or_default();
-
-    let mut ranked: Vec<(i64, Model)> = root["models"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|model| {
-            model["visibility"]
-                .as_str()
-                .is_none_or(|visibility| visibility == "list")
-                && model["supported_in_api"].as_bool() != Some(false)
-        })
-        .filter_map(|model| {
-            let id = model["slug"].as_str()?.to_string();
-
-            Some((
-                model["priority"].as_i64().unwrap_or(i64::MAX),
-                Model {
-                    id,
-                    name: model["display_name"].as_str().unwrap_or_default().to_string(),
-                },
-            ))
-        })
-        .collect();
-
-    ranked.sort_by_key(|(priority, _)| *priority);
-    ranked.into_iter().map(|(_, model)| model).collect()
-}
-
-/// 1 model id per line (`opencode models`).
-pub(crate) fn lines(text: &str) -> Vec<Model> {
-    text.lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty() && !line.contains(' '))
-        .map(|line| Model {
-            id: line.into(),
-            name: String::new(),
-        })
-        .collect()
 }
 
 /// The models of a `session/new` result: config option `model` (grouped or flat), else `models.availableModels[]`.
@@ -265,6 +208,7 @@ pub(crate) fn session_models(result: &Value) -> Vec<Model> {
             Some(Model {
                 id: model["modelId"].as_str()?.into(),
                 name: model["name"].as_str().unwrap_or_default().into(),
+                ..Default::default()
             })
         })
         .collect()
@@ -324,89 +268,92 @@ pub(crate) fn probe(
     crate::infra::process::run(command, input, wait)
 }
 
-fn probe_spawn(
-    cmd: &[String],
-    stdin: bool,
-) -> Result<(Child, mpsc::Receiver<String>, crate::infra::paths::Scratch), String> {
-    let (bin, args) = cmd.split_first().ok_or("empty command")?;
-    let mut command = Command::new(bin);
-
-    command.args(args);
-    let dir = isolate(&mut command)?;
-    let (child, rx) = spawn(command, &dir, stdin, &[])?;
-
-    Ok((child, rx, dir))
+/// A running CLI that takes and gives 1 JSON message per line. Dropped: its process goes.
+pub(super) struct Talk {
+    child: Child,
+    stdin: ChildStdin,
+    messages: mpsc::Receiver<String>,
+    deadline: Instant,
+    calls: u64,
+    dir: crate::infra::paths::Scratch,
 }
 
-/// Stdout of CMD (max. TIMEOUT), as a probe; the process goes in every case.
-fn run(cmd: &[String], timeout: Duration) -> Result<String, String> {
-    let (bin, args) = cmd.split_first().ok_or("empty command")?;
-    let mut command = Command::new(bin);
-
-    command.args(args);
-
-    // a failed run's text never becomes model ids (cached for a day)
-    probe(command, None, timeout)?.text(bin, timeout)
+impl Drop for Talk {
+    fn drop(&mut self) {
+        crate::infra::process::end_group(&mut self.child, Duration::from_millis(500));
+    }
 }
 
-/// The result of request ID from the lines of RX (other messages: skipped), until DEADLINE.
-fn answer(rx: &mpsc::Receiver<String>, id: u64, deadline: Instant) -> Result<Value, String> {
-    loop {
-        let line = match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
-            Ok(line) => line,
-            Err(mpsc::RecvTimeoutError::Timeout) => return Err("0 answer in time · try again".into()),
-            Err(mpsc::RecvTimeoutError::Disconnected) => return Err("the agent quit".into()),
-        };
-        let Ok(value) = serde_json::from_str::<Value>(&line) else {
-            continue;
-        };
-        if value["id"].as_u64() != Some(id) || value.get("method").is_some() {
-            continue;
-        }
+impl Talk {
+    pub(super) fn start(mut command: Command, timeout: Duration) -> Result<Talk, String> {
+        let dir = isolate(&mut command)?;
+        let (mut child, messages) = spawn(command, &dir, true, &[])?;
+        let stdin = child.stdin.take().ok_or("0 stdin")?;
 
-        if let Some(error) = value.get("error") {
-            return Err(error["message"].as_str().unwrap_or("error").to_string());
-        }
+        Ok(Talk {
+            child,
+            stdin,
+            messages,
+            deadline: Instant::now() + timeout,
+            calls: 0,
+            dir,
+        })
+    }
 
-        return Ok(value["result"].clone());
+    pub(super) fn send(&mut self, message: &Value) -> Result<(), String> {
+        writeln!(self.stdin, "{message}")
+            .and_then(|()| self.stdin.flush())
+            .map_err(|error| format!("stdin: {error}"))
+    }
+
+    /// The 1st message PICK takes, the others skipped.
+    pub(super) fn until<T>(&self, pick: impl Fn(&Value) -> Option<T>) -> Result<T, String> {
+        let picked = |line: String| serde_json::from_str(&line).ok().and_then(|message| pick(&message));
+
+        std::iter::repeat_with(|| self.line())
+            .find_map(|line| line.map(picked).transpose())
+            .unwrap_or_else(|| Err("0 answer".into()))
+    }
+
+    fn line(&self) -> Result<String, String> {
+        let left = self.deadline.saturating_duration_since(Instant::now());
+
+        self.messages.recv_timeout(left).map_err(|error| match error {
+            mpsc::RecvTimeoutError::Timeout => "0 answer in time · try again".into(),
+            mpsc::RecvTimeoutError::Disconnected => "the agent quit".into(),
+        })
+    }
+
+    /// The result of JSON-RPC METHOD.
+    pub(super) fn call(&mut self, method: &str, params: &Value) -> Result<Value, String> {
+        self.calls += 1;
+        let id = self.calls;
+        let answers = |message: &Value| message["id"].as_u64() == Some(id) && message.get("method").is_none();
+
+        self.send(&json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}))
+            .and_then(|()| self.until(|message| answers(message).then(|| message.clone())))
+            .and_then(|message| match message.get("error") {
+                Some(error) => Err(error["message"].as_str().unwrap_or("error").to_string()),
+                None => Ok(message["result"].clone()),
+            })
+            .map_err(|error| format!("{method}: {error}"))
     }
 }
 
 /// ACP probe: CMD, `initialize`, `session/new` (temp dir, 0 MCP servers), the session's models.
 pub(crate) fn acp(cmd: &[String], timeout: Duration) -> Result<Vec<Model>, String> {
-    let (mut child, rx, dir) = probe_spawn(cmd, true)?;
-    let mut stdin = child.stdin.take();
-    let deadline = Instant::now() + timeout;
+    let (bin, args) = cmd.split_first().ok_or("empty command")?;
+    let mut command = Command::new(bin);
 
-    let mut send = |value: Value| -> Result<(), String> {
-        let writer = stdin.as_mut().ok_or("0 stdin")?;
+    command.args(args);
+    let mut talk = Talk::start(command, timeout)?;
+    let init = json!({"protocolVersion": 1, "clientCapabilities": {"fs": {"readTextFile": false, "writeTextFile": false}, "terminal": false},
+        "clientInfo": {"name": "codehead", "version": crate::infra::update::VERSION}});
 
-        writeln!(writer, "{value}")
-            .and_then(|()| writer.flush())
-            .map_err(|error| format!("stdin: {error}"))
-    };
+    talk.call("initialize", &init)?;
+    let session = json!({"cwd": &*talk.dir, "mcpServers": []});
 
-    let res = (|| {
-        let init = json!({"protocolVersion": 1, "clientCapabilities": {"fs": {"readTextFile": false, "writeTextFile": false}, "terminal": false},
-            "clientInfo": {"name": "codehead", "version": crate::infra::update::VERSION}});
-
-        send(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": init}))?;
-        answer(&rx, 1, deadline).map_err(|error| format!("initialize: {error}"))?;
-        send(json!({"jsonrpc": "2.0", "id": 2, "method": "session/new", "params": {"cwd": &*dir, "mcpServers": []}}))?;
-        let result = answer(&rx, 2, deadline).map_err(|error| format!("session/new: {error}"))?;
-        let models = session_models(&result);
-
-        if models.is_empty() {
-            Err("the session lists 0 models".to_string())
-        } else {
-            Ok(models)
-        }
-    })();
-
-    drop(stdin);
-    end(child);
-
-    res
+    Ok(session_models(&talk.call("session/new", &session)?))
 }
 
 #[cfg(test)]
@@ -427,6 +374,7 @@ fn option_models(option: &Value) -> Vec<Model> {
             Some(Model {
                 id: model["value"].as_str()?.into(),
                 name: model["name"].as_str().unwrap_or_default().into(),
+                ..Default::default()
             })
         })
         .collect()

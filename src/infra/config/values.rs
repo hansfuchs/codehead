@@ -246,16 +246,6 @@ pub(crate) fn prefix() -> String {
         .unwrap_or_else(|| "task".into())
 }
 
-/// Claude Code models for the agent form: $`CODEHEAD_MODELS`, else `models` (comma-separated), else the aliases.
-pub(crate) fn models() -> Vec<String> {
-    models_override().unwrap_or_else(|| {
-        crate::infra::models::CLAUDE_IDS
-            .iter()
-            .map(|(alias, _)| (*alias).to_string())
-            .collect()
-    })
-}
-
 /// The Claude Code models the owner set ($`CODEHEAD_MODELS`, `models`). None: unset.
 pub(crate) fn models_override() -> Option<Vec<String>> {
     let raw = env("CODEHEAD_MODELS").or_else(|| get().models.clone())?;

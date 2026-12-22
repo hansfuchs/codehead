@@ -202,6 +202,12 @@ pub(super) enum Act {
     NewAgent,
     EditAgent,
     DeleteAgent,
+    /// The agent under the cursor to the newer version of its model; every shown agent with one.
+    Upgrade,
+    UpgradeAll,
+    /// The last upgrade back; the offer under the cursor off / on.
+    UndoUpgrade,
+    SkipUpgrade,
     Start,
     EditPrompt,
     OpenNotes,
@@ -311,5 +317,6 @@ pub(super) enum Job {
     /// An agent deleted: the report.
     AgentDeleted(Vec<Line<'static>>),
     /// An agent saved: its live sessions restarted (the toast's text).
-    Restarted(String),
+    /// The toast; true: something failed.
+    Restarted(String, bool),
 }

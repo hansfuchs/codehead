@@ -183,6 +183,13 @@ pub(super) fn click_note_row(app: &mut App, i: usize) {
 
 pub(super) fn click_agent_card(app: &mut App, at: Position, i: usize) {
     let _ = i;
+    let marks = &app.agent_list.upgrade_marks;
+
+    if let Some(&(_, i)) = marks.iter().find(|(rect, _)| rect.contains(at)) {
+        app.agent_list.acursor = i;
+        app.run(Act::Upgrade);
+        return;
+    }
 
     if let Some(&(_, i)) = app.agent_list.acards.iter().find(|(rect, _)| rect.contains(at)) {
         if i == app.agent_list.acursor {

@@ -17,7 +17,7 @@ impl App {
             (Screen::Compose, _) => commands_compose(),
             (Screen::Pick, Tab::Notes) => commands_notes(),
             (Screen::Pick, Tab::Code) => commands_code(crate::features::code::live(&self.code_tab.dir)),
-            (Screen::Pick, Tab::Agents | Tab::New) => commands_agents(),
+            (Screen::Pick, Tab::Agents | Tab::New) => commands_agents(self),
             (Screen::Pick, Tab::Merge) => commands_merge(),
             (Screen::Pick, Tab::Sequences) => commands_sequences(),
             (Screen::Pick, Tab::Settings) => commands_settings(),
@@ -299,20 +299,41 @@ fn commands_code(in_editor: bool) -> (Vec<Cmd>, Vec<(&'static str, &'static str)
     )
 }
 
-fn commands_agents() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
+fn commands_agents(app: &App) -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
+    let mut commands = Vec::new();
+
+    if app.current_upgrade().is_some() {
+        commands.push(Cmd::new("u", "upgrade agent to the newer model", Act::Upgrade));
+        commands.push(Cmd::new(
+            "x",
+            "skip / unskip the newer model: 0 mark, U leaves it",
+            Act::SkipUpgrade,
+        ));
+    }
+
+    if app.shown_upgrades().len() > 1 {
+        commands.push(Cmd::new("U", "upgrade every agent shown with ↑", Act::UpgradeAll));
+    }
+
+    if !app.agent_list.upgraded.is_empty() {
+        commands.push(Cmd::new("z", "undo the last upgrade", Act::UndoUpgrade));
+    }
+
+    commands.extend([
+        Cmd::new(
+            "ctrl+f",
+            "search agents (fuzzy: name, harness, model)",
+            Act::AgentFilter,
+        ),
+        Cmd::new("n", "new agent", Act::NewAgent),
+        Cmd::new("e", "edit agent (also enter)", Act::EditAgent),
+        Cmd::new("d", "delete agent: it leaves its threads", Act::DeleteAgent),
+        Cmd::new("r", "reload", Act::Reload),
+        Cmd::new("menu", "quit codehead", Act::Quit),
+    ]);
+
     (
-        vec![
-            Cmd::new(
-                "ctrl+f",
-                "search agents (fuzzy: name, harness, model)",
-                Act::AgentFilter,
-            ),
-            Cmd::new("n", "new agent", Act::NewAgent),
-            Cmd::new("e", "edit agent (also enter)", Act::EditAgent),
-            Cmd::new("d", "delete agent: it leaves its threads", Act::DeleteAgent),
-            Cmd::new("r", "reload", Act::Reload),
-            Cmd::new("menu", "quit codehead", Act::Quit),
-        ],
+        commands,
         vec![
             ("↑↓←→", "move in the card grid · ↑ on top row: tabs"),
             ("enter", "edit agent"),

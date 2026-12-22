@@ -223,7 +223,7 @@ fn where_row_branch_new_branch_worktree_verify_out(dir: &Path, mut app: App) {
     assert_eq!((row("branch  current"), co), (co - 1, state - 1), "{out}");
     assert_eq!(lines[co].find("checkout"), lines[state].find("stash"), "{out}");
     assert!(
-        out.contains("claude · Opus 5.5") && out.contains("codex · gpt-5.5"),
+        out.contains("claude · Opus") && out.contains("codex · gpt-5.5"),
         "{out}"
     );
 

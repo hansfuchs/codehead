@@ -123,6 +123,12 @@ pub(super) struct AgentListState {
     pub(super) global_style: Option<String>,
     /// Global effort (`effortLevel` in ~/.claude/settings.json), for the cards.
     pub(super) effort: String,
+    /// Agent name → the newer version of its model (`find_upgrades`).
+    pub(super) upgrades: HashMap<String, String>,
+    /// Agents tab, last draw: the `↑ 5.6` of each card, for clicks.
+    pub(super) upgrade_marks: Vec<(Rect, usize)>,
+    /// The last upgrade, for its undo: agent, the model before, the one after.
+    pub(super) upgraded: Vec<[String; 3]>,
 }
 
 pub(super) struct ThreadListState {
@@ -189,8 +195,8 @@ pub(super) struct TaskAccessState {
 }
 
 pub(super) struct ModelCatalogState {
-    /// Model lists by harness, for the agent form (`<data dir>/models.json`).
-    pub(super) models: Option<HashMap<String, crate::infra::models::Entry>>,
+    /// The last hourly look at the logins' lists.
+    pub(super) checked: Option<std::time::Instant>,
     pub(super) model_reads: Reads<String, Result<crate::infra::models::Entry, String>>,
     pub(super) model_errors: HashMap<String, String>,
     pub(super) probe: fn(&str) -> Result<Vec<crate::infra::models::Model>, String>,

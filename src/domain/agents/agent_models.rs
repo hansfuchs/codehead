@@ -1,4 +1,4 @@
-use super::{ALIASES, Agent, DEFAULT_EFFORT, Path, PathBuf};
+use super::{Agent, Path, PathBuf};
 
 pub(crate) fn claude_settings() -> PathBuf {
     PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".claude/settings.json")
@@ -20,11 +20,11 @@ pub(crate) fn settings_model() -> Option<String> {
         .filter(|model| !model.is_empty())
         .map(String::from)
 }
-/// The effort Claude agents run at: `effortLevel`, else Claude Code's default.
+/// The effort Claude agents run at: `effortLevel`, else `default` (each model has its own).
 pub(crate) fn effort_name() -> String {
-    effort().unwrap_or_else(|| DEFAULT_EFFORT.into())
+    effort().unwrap_or_else(|| "default".into())
 }
-/// Model id or alias → full name: `opus[1m]` → `Opus 5.5 (1M)`. Unknown: as is.
+/// Model id or alias → full name: `opus[1m]` → `Opus 5.6 (1M)`. An alias 0 list names yet: `Opus`. Unknown: as is.
 pub(crate) fn model_name(model: &str) -> String {
     let lowered = model.trim().to_lowercase();
 
@@ -32,10 +32,9 @@ pub(crate) fn model_name(model: &str) -> String {
         Some(narrow) => (narrow.to_string(), " (1M)"),
         None => (lowered, ""),
     };
-    if let Some((_, full)) = ALIASES.iter().find(|(alias, _)| *alias == id) {
-        return format!("{full}{wide}");
-    }
 
+    let alias = crate::infra::models::exact(&id);
+    let id = alias.unwrap_or(id);
     let parts: Vec<&str> = id.trim_start_matches("claude-").split('-').collect();
     let family = parts
         .iter()
@@ -50,17 +49,20 @@ pub(crate) fn model_name(model: &str) -> String {
 
     match family {
         Some(name) if !version.is_empty() => {
-            let mut characters = name.chars();
-            let capitalized = characters
-                .next()
-                .map_or_default(|first| first.to_uppercase().collect::<String>() + characters.as_str());
-
-            format!("{capitalized} {}{wide}", version.join("."))
+            format!("{} {}{wide}", capitalized(name), version.join("."))
         }
+        Some(name) if *name == id => format!("{}{wide}", capitalized(name)),
         _ => format!("{id}{wide}"),
     }
 }
-/// Full model name of agent A: its own model, else (Claude) settings.json `model`, else the opus alias.
+fn capitalized(word: &str) -> String {
+    let mut characters = word.chars();
+
+    characters
+        .next()
+        .map_or_default(|first| first.to_uppercase().collect::<String>() + characters.as_str())
+}
+/// Full model name of agent A: its own model, else (Claude) settings.json `model`, else Claude Code's default.
 pub(crate) fn model_of(agent: &Agent) -> String {
     match agent
         .model
@@ -68,7 +70,7 @@ pub(crate) fn model_of(agent: &Agent) -> String {
         .filter(|model| !model.is_empty() && *model != "default")
     {
         Some(model) => model_name(model),
-        None if agent.harness == "claude" => model_name(&settings_model().unwrap_or_else(|| "opus".into())),
+        None if agent.harness == "claude" => model_name(&settings_model().unwrap_or_else(|| "default".into())),
         None => String::new(),
     }
 }

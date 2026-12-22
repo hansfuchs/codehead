@@ -19,6 +19,9 @@ pub(crate) struct Agent {
     pub space: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// The newer version of `model` the owner does not want: 0 offer until the one after it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skip_model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
     #[serde(default = "autopilot")]

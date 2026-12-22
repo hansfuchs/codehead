@@ -37,6 +37,10 @@ impl App {
             Act::DeleteAgent => {
                 action_delete_agent(self);
             }
+            Act::Upgrade => self.upgrade_current(),
+            Act::UpgradeAll => self.upgrade_shown(),
+            Act::UndoUpgrade => self.undo_upgrade(),
+            Act::SkipUpgrade => self.skip_current(),
             Act::Start => self.start(),
             Act::EditPrompt => self.suspend = Some(Suspend::Prompt),
             Act::OpenNotes => self.open_notes(),
@@ -361,20 +365,32 @@ fn after_agent_saved(app: &mut App, form: &AgentForm, spec: &agents::Spec) {
         && let Some(new) = agents::roster_only().into_iter().find(|agent| agent.name == spec.name)
         && agents::profile_changed(&old, &new)
     {
-        restart_changed_agent(app, msg, old, new);
+        restart_changed_agents(app, msg, false, vec![(old, new)]);
     }
 }
 
-fn restart_changed_agent(app: &mut App, msg: String, old: agents::Agent, new: agents::Agent) {
+/// The idle sessions of the CHANGED agents (before, after) start on their new profile; 1 toast: HEAD
+/// (FAILED: an error), what restarted.
+pub(super) fn restart_changed_agents(
+    app: &mut App,
+    head: String,
+    failed: bool,
+    changed: Vec<(agents::Agent, agents::Agent)>,
+) {
     let logs = app.cfg.logs.clone();
-    let head = msg;
 
     // a resumed session on another model sends its whole context at the write price once
-    let cache_break = old.model != new.model;
+    let cache_break = changed.iter().any(|(old, new)| old.model != new.model);
 
     app.job(move || {
-        let uses = agents::usage().remove(&new.name).unwrap_or_default();
-        let result = agents::restart(&new, agents::same_login(&old, &new), &uses, &logs);
+        let mut usage = agents::usage();
+        let mut result = agents::Restart::default();
+
+        for (old, new) in &changed {
+            let uses = usage.remove(&new.name).unwrap_or_default();
+
+            result.add(agents::restart(new, agents::same_login(old, new), &uses, &logs));
+        }
 
         let cache = if cache_break && result.resumed > 0 {
             " · model changed: each resumed session re-writes its prompt cache once"
@@ -382,7 +398,17 @@ fn restart_changed_agent(app: &mut App, msg: String, old: agents::Agent, new: ag
             ""
         };
 
-        Job::Restarted(format!("{head}{}{cache}", restart_note(&result)))
+        // a session that did not restart: 0 part of the toast is a success
+        let head = if result.failed.is_empty() {
+            head
+        } else {
+            head.replace(super::agent_upgrades::DONE, "")
+        };
+
+        Job::Restarted(
+            format!("{head}{}{cache}", restart_note(&result)),
+            failed || !result.failed.is_empty(),
+        )
     });
 }
 

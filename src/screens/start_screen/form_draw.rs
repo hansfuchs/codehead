@@ -248,11 +248,11 @@ fn draw_form_note(
     } else if form.field == F_HARNESS {
         "enter: harnesses + accounts · type a new one: codex@work, claude@home/opus".to_string()
     } else if form.field == F_MODEL {
-        format!(
-            "enter: the models of {}{}",
-            form.harness_name(),
-            if form.is_claude() { " · ←→ cycle" } else { "" }
-        )
+        if form.is_claude() {
+            "enter: all models · opus: always the newest · full id: you upgrade".to_string()
+        } else {
+            format!("enter: the models of {}", form.harness_name())
+        }
     } else {
         form.style_note(global)
     };

@@ -1,8 +1,10 @@
+use super::agent_upgrades::DONE;
 use super::{
     App, Block, BorderType, Borders, Clear, Constraint, Field, Frame, Layout, Line, Modal, Modifier, Paragraph, Rect,
     Screen, Span, Style, Tab, UnicodeWidthStr, hint_line, theme,
 };
 use crate::ui::keys::SEND_KEY;
+use std::borrow::Cow;
 
 /// Most columns of the footer.
 const FOOTER_MAX: u16 = 160;
@@ -62,7 +64,7 @@ impl App {
                     .then(|| hint_line(&self.thread_list.tlist.hints()))
             })
             .or_else(|| merge.then(|| self.merge_tab.hints()))
-            .unwrap_or_else(|| hint_line(hints));
+            .unwrap_or_else(|| hint_line(&hints));
 
         let used = Line::from(spans.clone()).width() as u16 + 2;
 
@@ -104,39 +106,72 @@ impl App {
     fn footer_hints<'hint>(
         &'hint self,
         prompt_hints: &'hint [(&'hint str, &'hint str)],
-    ) -> &'hint [(&'hint str, &'hint str)] {
+    ) -> Cow<'hint, [(&'hint str, &'hint str)]> {
         if !self.tabs_focus && self.compose.screen == Screen::Pick && self.tab == Tab::Merge {
-            return &[];
+            return Cow::default();
         }
 
         if self.threads_popup_open() || self.focus_footer().is_some() {
-            return &[];
+            return Cow::default();
         }
 
         if matches!(self.overlays.modal, Some(Modal::Agent(_))) {
-            return &[
+            return Cow::Borrowed(&[
                 ("↑↓", "field"),
                 ("←→", "choice"),
                 ("enter", "pick"),
                 ("ctrl+s", "save"),
                 ("esc", "cancel"),
-            ];
+            ]);
         }
 
         if self.tabs_focus && self.tab == Tab::Code && self.compose.screen == Screen::Pick {
-            return &[("alt+1 / F1", "editor"), ("←→", "tab"), ("esc esc", "quit")];
+            return Cow::Borrowed(&[("alt+1 / F1", "editor"), ("←→", "tab"), ("esc esc", "quit")]);
         }
 
         if self.tabs_focus {
-            return &[("←→", "tab"), ("↓", "content"), ("esc esc", "quit")];
+            return Cow::Borrowed(&[("←→", "tab"), ("↓", "content"), ("esc esc", "quit")]);
         }
 
         if self.compose.screen == Screen::Compose {
-            return self.compose_footer_hints(prompt_hints);
+            return self.compose_footer_hints(prompt_hints).into();
         }
 
-        pick_footer_hints(self)
+        let agents = self.tab == Tab::Agents && !self.agent_list.afilter_editing;
+        if agents {
+            return self.agents_footer_hints().into();
+        }
+
+        pick_footer_hints(self).into()
     }
+
+    /// The keys that depend on the card under the cursor are last: a cursor step moves 0 hint before them.
+    fn agents_footer_hints(&self) -> Vec<(&'static str, &'static str)> {
+        let mut hints = vec![("↑↓←→", "move"), ("enter", "edit")];
+        let many = self.shown_upgrades().len() > 1;
+
+        let skip = match self.current_agent().and_then(|agent| self.offer(agent)) {
+            Some(_) => "skip",
+            None => "offer again",
+        };
+
+        if many {
+            hints.push(("U", "upgrade all"));
+        }
+
+        if !self.agent_list.upgraded.is_empty() {
+            hints.push(("z", "undo"));
+        }
+
+        if self.current_upgrade().is_some() {
+            hints.extend([("u", "upgrade"), ("x", skip)]);
+        } else if !many {
+            hints.extend([("ctrl+f", "search"), ("F1-F4", "tabs")]);
+        }
+
+        hints
+    }
+
     fn compose_footer_hints<'hint>(
         &'hint self,
         prompt_hints: &'hint [(&'hint str, &'hint str)],
@@ -276,14 +311,18 @@ impl App {
     }
 }
 
+/// An error red, but what still worked (from its `✓` on) in the colour of a success.
 fn push_toast(right: &mut Vec<Span<'_>>, msg: &str, err: bool) {
+    let failed = if err { msg.find(DONE).unwrap_or(msg.len()) } else { 0 };
+    let (failed, done) = msg.split_at(failed);
+
     right.push(Span::styled(
-        format!("{msg}   "),
-        Style::default().fg(if err {
-            theme::pal().error()
-        } else {
-            theme::pal().success()
-        }),
+        failed.to_string(),
+        Style::default().fg(theme::pal().error()),
+    ));
+    right.push(Span::styled(
+        format!("{done}   "),
+        Style::default().fg(theme::pal().success()),
     ));
 }
 
@@ -351,12 +390,7 @@ fn pick_footer_hints(app: &App) -> &[(&str, &str)] {
         Screen::Pick if app.agent_list.afilter_editing => {
             &[("type", "search"), ("↑↓", "move"), ("enter", "done"), ("esc", "clear")]
         }
-        _ => &[
-            ("↑↓←→", "move"),
-            ("ctrl+f", "search"),
-            ("enter", "edit"),
-            ("F1-F4", "tabs"),
-        ],
+        _ => &[],
     }
 }
 

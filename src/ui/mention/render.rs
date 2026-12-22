@@ -270,6 +270,7 @@ fn draw_mention_card(frame: &mut Frame, card: Rect, agent: &Agent, text: &[Strin
             pad: false,
             state: crate::domain::avatar::Status::Idle,
             title: None,
+            upgrade: None,
         },
     );
 }

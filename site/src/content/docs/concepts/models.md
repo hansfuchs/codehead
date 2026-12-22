@@ -84,10 +84,38 @@ codehead side-jobs --check
 
 ## Model lists
 
-The model dropdown of the agent form reads each harness's own list: Codex its models cache,
-OpenCode `opencode models`, every other ACP harness the models of a probe session. Claude Code:
-the models of its ACP adapter (`claude-agent-acp`) where it is installed, else the aliases
-(`fable`, `opus`, `sonnet`, `haiku`). The `models` setting overrides the Claude Code list.
+codehead ships 0 model list: each harness says itself which models it has, per
+[account](/docs/concepts/agents/). A model released today is in the agent form today, without an
+update of codehead.
+
+| Harness | Its list comes from |
+| --- | --- |
+| Claude Code | its own answer to `initialize` (0 prompt sent, 0 tokens) |
+| Codex | `codex app-server`: `model/list`, else its models cache |
+| OpenCode | `opencode models`, plus your [endpoints](#endpoints-openai-compatible-servers) |
+| Every other ACP harness | the models of a probe session |
+
+codehead reads the lists of your agents' logins again in the background: it looks once an hour,
+and the agent form shows the last list at once. A failed read keeps the last list. The `models`
+setting overrides the rows of Claude Code.
+
+A harness that is itself too old for a model does not list it: update the harness.
+
+### New versions
+
+- **An alias** (`opus`) is always the newest version: 0 to do. The card shows the exact one
+  (`Opus 5.6`).
+- **A full id** (`claude-opus-5-5`) stays until you say so. Its card in settings → agents shows
+  `↑ 5.6`: `u` (or a click on the mark) upgrades this agent, `U` every agent shown. Idle sessions
+  go on with the new model; busy ones keep the old one until they restart (the message names them). `z` undoes the last upgrade, of
+  1 agent or of all.
+- **A version you do not want**: `x` skips it for this agent. 0 mark, and `U` leaves the agent
+  alone, until the next version. `x` again brings the offer back.
+- **A pin with `[1m]`** (`claude-opus-5-5[1m]`) gets an offer only when Claude Code lists a newer
+  `[1m]` id: codehead does not guess whether a new model has the long context.
+
+codehead never changes a model on its own. A new model that concerns one of your agents gives
+1 message, once.
 
 ## Plan limits
 

@@ -10,6 +10,7 @@ fn agent_form_harness_and_model_dropdowns() {
     let model = |id: &str, name: &str| Model {
         id: id.into(),
         name: name.into(),
+        ..Default::default()
     };
 
     // fixed installed harnesses; codex: a fresh cached list; reads: a fake, 0 harness spawned
@@ -20,27 +21,27 @@ fn agent_form_harness_and_model_dropdowns() {
     ]
     .map(|(name, label, bin)| (name.to_string(), label.to_string(), bin.to_string()))
     .to_vec();
-    let at = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_secs();
 
-    app.model_catalog.models = Some(HashMap::from([(
-        "codex".to_string(),
-        Entry {
-            at,
-            models: vec![
-                model("gpt-6.1-sol", "GPT-6.1-Sol"),
-                model("gpt-6.1-terra", "GPT-6.1 Terra"),
-            ],
-        },
-    )]));
+    let codex = vec![
+        model("gpt-6.1-sol", "GPT-6.1-Sol"),
+        model("gpt-6.1-terra", "GPT-6.1 Terra"),
+    ];
+    let opus = Model {
+        exact: Some("claude-opus-5-6".into()),
+        ..model("opus", "Opus")
+    };
+
+    for (login, models) in [("codex", codex), ("claude", vec![opus, model("sonnet", "Sonnet")])] {
+        let at = crate::engine::now_secs();
+
+        crate::infra::models::show(login, Entry { at, models });
+    }
 
     app.model_catalog.probe = |harness| {
         if harness == "opencode" {
             Ok(vec![Model {
                 id: "opencode/big-pickle".into(),
-                name: String::new(),
+                ..Default::default()
             }])
         } else {
             Err("probe failed".into())
@@ -88,7 +89,7 @@ fn agent_form_harness_and_model_dropdowns_verify_out(mut app: App) {
         agent_form
             .pick
             .as_ref()
-            .is_some_and(|pick| pick.model && pick.harness == "codex")
+            .is_some_and(|pick| pick.model && pick.login == "codex")
     );
     assert_eq!(app.model_catalog.model_reads.pending(), 0, "fresh cache: 0 read");
 
@@ -230,7 +231,7 @@ fn agent_form_harness_and_model_dropdowns_verify_buffer(mut app: App) {
     let out = dump(&mut app, 120, 44);
 
     assert!(
-        out.contains("models · claude") && out.contains("claude-opus-5-5") && out.contains("● default"),
+        out.contains("models · claude") && out.contains("claude-opus-5-6") && out.contains("● default"),
         "{out}"
     );
 

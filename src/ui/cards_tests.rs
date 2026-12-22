@@ -13,6 +13,7 @@ fn agent(name: &str, harness: &str) -> Agent {
         prompt: None,
         last_seen: None,
         unsandboxed: false,
+        skip_model: None,
         space: None,
     }
 }
@@ -104,6 +105,7 @@ fn drawn(cur: bool, picked: bool) -> ratatui::buffer::Buffer {
                 pad: true,
                 state: crate::domain::avatar::Status::Idle,
                 title: picked.then(|| Span::raw("2")),
+                upgrade: None,
             };
 
             draw(frame, area, &amon, &rows, look);

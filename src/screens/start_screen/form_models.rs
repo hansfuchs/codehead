@@ -2,6 +2,8 @@ use super::{
     AgentForm, App, F_HARNESS, F_MODEL, FormPick, Frame, KeyCode, KeyEvent, KeyModifiers, Modal, Position, Rect,
     UnicodeWidthStr, dropdown,
 };
+use crate::engine::accounts::harness_of_key;
+use crate::infra::models::{self, Model, with_shown};
 
 impl App {
     /// (value, row) of the installed harnesses, each with its accounts, and the form's login if it is not listed.
@@ -39,15 +41,11 @@ impl App {
             .collect()
     }
 
-    /// The model dropdown's items and a status (being read, a read error). Claude Code: aliases + exact ids.
-    pub(super) fn model_items(
-        &self,
-        form: &AgentForm,
-        harness: &str,
-    ) -> (Vec<(String, dropdown::Row)>, Option<String>) {
+    /// The model dropdown's items and a status (being read, a read error).
+    pub(super) fn model_items(&self, form: &AgentForm, login: &str) -> (Vec<(String, dropdown::Row)>, Option<String>) {
         let cur = form.model_id();
 
-        let row = |model: &crate::infra::models::Model| {
+        let row = |model: &Model| {
             (
                 model.id.clone(),
                 dropdown::Row {
@@ -62,15 +60,7 @@ impl App {
         let mut items: Vec<(String, dropdown::Row)> = Vec::new();
         let mut status = None;
 
-        if harness == "claude" && !crate::infra::models::claude_probes() {
-            items.extend(
-                crate::infra::models::claude(&crate::infra::config::models())
-                    .iter()
-                    .map(row),
-            );
-        } else {
-            push_cached_models(self, harness, row, &mut items, &mut status);
-        }
+        push_cached_models(self, login, row, &mut items, &mut status);
 
         if !items.iter().any(|(id, _)| *id == cur) {
             items.push((
@@ -92,7 +82,7 @@ impl App {
         let Some(pick) = &form.pick else { return Vec::new() };
 
         let all = if pick.model {
-            self.model_items(form, &pick.harness).0
+            self.model_items(form, &pick.login).0
         } else {
             Self::harness_items(form)
         };
@@ -117,43 +107,34 @@ impl App {
             .collect()
     }
 
-    /// The model list of HARNESS from the cache; 0 list, older than a day or FORCE: read in the background.
-    pub(super) fn ensure_models(&mut self, harness: &str, force: bool) {
-        if harness == "claude" && !crate::infra::models::claude_probes() {
-            return;
-        }
-
-        let fresh = self
-            .model_catalog
-            .models
-            .get_or_insert_with(crate::infra::models::load)
-            .get(harness)
-            .is_some_and(crate::infra::models::fresh);
+    /// LOGIN's model list from the cache; 0 list, an old one or FORCE: read in the background.
+    pub(super) fn ensure_models(&mut self, login: &str, force: bool) {
+        let fresh = with_shown(|lists| lists.get(login).is_some_and(|entry| models::fresh(login, entry)));
         if fresh && !force {
             return;
         }
 
-        let (probe, name) = (self.model_catalog.probe, harness.to_string());
+        let (probe, name) = (self.model_catalog.probe, login.to_string());
 
-        self.model_catalog.model_errors.remove(harness);
+        self.model_catalog.model_errors.remove(login);
 
-        self.model_catalog.model_reads.request(name.clone(), move || {
-            probe(&name).map(|models| crate::infra::models::store(&name, &models))
-        });
+        self.model_catalog
+            .model_reads
+            .request(name.clone(), move || models::refresh(&name, force, probe));
     }
 
     /// Enter / click on the harness (MODEL: model) field: its dropdown, the cursor on the current value.
     pub(super) fn open_form_pick(&mut self, form: &mut AgentForm, model: bool) {
-        let harness = form.harness_name();
+        let login = form.login();
 
         if model {
-            self.ensure_models(&harness, false);
+            self.ensure_models(&login, false);
             form.field = F_MODEL;
         }
 
         form.pick = Some(FormPick {
             model,
-            harness,
+            login,
             cursor: 0,
             offset: 0,
             query: String::new(),
@@ -189,7 +170,7 @@ impl App {
             .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER);
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         let Some(pick) = form.pick.as_mut() else { return };
-        let (model, harness, query) = (pick.model, pick.harness.clone(), pick.query.clone());
+        let (model, login, query) = (pick.model, pick.login.clone(), pick.query.clone());
 
         if let Some(cursor) = crate::ui::list_nav::key(
             &key,
@@ -209,7 +190,7 @@ impl App {
                 None if model && !query.trim().is_empty() => self.choose_form_pick(form, query.trim()),
                 None => {}
             },
-            KeyCode::Char('r') if model && (ctrl || query.is_empty()) => self.ensure_models(&harness, true),
+            KeyCode::Char('r') if model && (ctrl || query.is_empty()) => self.ensure_models(&login, true),
             KeyCode::Backspace | KeyCode::Char('u' | 'w' | 'h')
                 if crate::ui::textarea::delete_key(&mut pick.query, &key) =>
             {
@@ -259,8 +240,8 @@ impl App {
 impl FormPick {
     fn label(&self) -> String {
         match (self.model, self.query.is_empty()) {
-            (true, true) => format!("models · {}", self.harness),
-            (true, false) => format!("models · {} › {}", self.harness, self.query),
+            (true, true) => format!("models · {}", self.login),
+            (true, false) => format!("models · {} › {}", self.login, self.query),
             (false, true) => "harnesses · installed".to_string(),
             (false, false) => format!("harnesses › {}", self.query),
         }
@@ -270,7 +251,7 @@ impl FormPick {
         match (status, self.query.is_empty()) {
             (Some(text), _) => text,
             (None, false) => format!("{count} of {total}"),
-            (None, true) if self.model && self.harness != "claude" => "type: filter · r: read again".into(),
+            (None, true) if self.model => "type: filter · r: read again".into(),
             (None, true) => "type: filter".into(),
         }
     }
@@ -286,28 +267,38 @@ impl FormPick {
 
 fn push_cached_models(
     app: &App,
-    harness: &str,
-    row: impl Fn(&crate::infra::models::Model) -> (String, dropdown::Row),
+    login: &str,
+    row: impl Fn(&Model) -> (String, dropdown::Row),
     items: &mut Vec<(String, dropdown::Row)>,
     status: &mut Option<String>,
 ) {
-    items.push(row(&crate::infra::models::Model {
+    let harness = harness_of_key(login);
+
+    // an account without a list of its own (not signed in yet): the harness's
+    let listed = with_shown(|lists| {
+        lists
+            .get(login)
+            .or_else(|| lists.get(harness))
+            .map(|entry| entry.models.clone())
+    })
+    .unwrap_or_default();
+
+    let (default, listed) = if harness == "claude" {
+        ("settings.json model", models::claude(models::claude_aliases(), &listed))
+    } else {
+        ("harness default", listed)
+    };
+
+    items.push(row(&Model {
         id: "default".into(),
-        name: "harness default".into(),
+        name: default.into(),
+        ..Default::default()
     }));
+    items.extend(listed.iter().map(row));
 
-    if let Some(cached) = app
-        .model_catalog
-        .models
-        .as_ref()
-        .and_then(|catalog| catalog.get(harness))
-    {
-        items.extend(cached.models.iter().map(row));
-    }
-
-    if app.model_catalog.model_reads.waiting(&harness.to_string()) {
+    if app.model_catalog.model_reads.waiting(&login.to_string()) {
         *status = Some("reading models…".to_string());
-    } else if let Some(error) = app.model_catalog.model_errors.get(harness) {
+    } else if let Some(error) = app.model_catalog.model_errors.get(login) {
         *status = Some(format!("models: {error}"));
     }
 }
@@ -317,13 +308,13 @@ fn draw_form_pick_items(app: &mut App, frame: &mut Frame<'_>, bounds: Rect, form
     let count = items.len();
 
     let total = if pick.model {
-        app.model_items(form, &pick.harness).0.len()
+        app.model_items(form, &pick.login).0.len()
     } else {
         App::harness_items(form).len()
     };
 
     let status = if pick.model {
-        app.model_items(form, &pick.harness).1
+        app.model_items(form, &pick.login).1
     } else {
         None
     };

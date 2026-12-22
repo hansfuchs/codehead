@@ -52,7 +52,7 @@ const MANUAL: &str = "config:  ~/.config/codehead.toml ($CODEHEAD_CONFIG overrid
            home   = \"~/home\"    home repo ($CODEHEAD_HOME_REPO). with home/codehead/ (codehead home init): settings
                                    there too, shared: codehead/settings.toml, this device: codehead/devices/<device>.toml
            device = \"mbp\"       this device's name (default: the host name)
-           models = \"fable,opus,sonnet,haiku\"  Claude models ($CODEHEAD_MODELS; unset: Claude Code's ACP adapter, else these)
+           models = \"fable,opus,sonnet,haiku\"  Claude models ($CODEHEAD_MODELS; unset: Claude Code's own list)
            messages = \"bubbles\"  thread view messages: bubbles or lines ($CODEHEAD_MESSAGES)
            thoughts = \"hidden\"  thread view thoughts: hidden, folded or open ($CODEHEAD_THOUGHTS)
            [keys]   sidebar = \"alt+t\" ($CODEHEAD_SIDEBAR_KEY), quick = \"alt+m\" ($CODEHEAD_QUICK_KEY), command = \">\" ($CODEHEAD_COMMAND_KEY),

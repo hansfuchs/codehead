@@ -123,8 +123,12 @@ impl App {
 
         let plans = Some(self.agent_list.plans.as_slice());
 
+        let mut marks = Vec::new();
+
         let cards = crate::ui::cards::draw_grid(frame, area, &grid, CARD_H, offset, plans, |frame, rect, i| {
-            draw_grid_card(self, task, cursor, focused, frame, rect, i);
+            let mark = draw_grid_card(self, task, cursor, focused, frame, rect, i);
+
+            marks.extend(mark.map(|mark| (mark, i)));
         });
 
         let places = grid.places;
@@ -139,6 +143,7 @@ impl App {
         } else {
             self.agent_list.aplace = places;
             self.agent_list.acards = cards;
+            self.agent_list.upgrade_marks = marks;
         }
     }
 
@@ -163,16 +168,27 @@ impl App {
     }
 
     /// Agents tab card: like a task card, 0 pick mark.
-    pub(super) fn draw_agent_card(&self, frame: &mut Frame, area: Rect, agent: &Agent, cur: bool) {
+    pub(super) fn draw_agent_card(&self, frame: &mut Frame, area: Rect, agent: &Agent, cur: bool) -> Option<Rect> {
+        let mark = self.upgrade_mark(agent);
+
         let look = crate::ui::cards::Look {
             cur,
             lit: false,
             pad: true,
             state: crate::domain::avatar::Status::Idle,
             title: None,
+            upgrade: mark.as_deref(),
         };
 
-        crate::ui::cards::draw(frame, area, agent, &self.agent_card_text(agent), look);
+        let mut text = self.agent_card_text(agent);
+        let model = agents::model_of(agent);
+
+        // the group's heading has the login: its room holds the mark, so an offer moves 0 card
+        if !model.is_empty() {
+            text[1] = model;
+        }
+
+        crate::ui::cards::draw(frame, area, agent, &text, look)
     }
 }
 
@@ -210,7 +226,7 @@ fn draw_agent_profile(
     out.extend([
         Line::raw(""),
         kv("harness", agent.harness_model()),
-        kv("model", agents::model_of(agent)),
+        model_line(app, agent, kv("model", agents::model_of(agent))),
         kv("effort", format!("{} (global)", app.agent_list.effort)),
         kv("mode", agent.mode.clone()),
         kv("color", agent.color.clone().unwrap_or_else(|| "-".into())),
@@ -239,6 +255,20 @@ fn draw_agent_profile(
     ]);
 }
 
+/// LINE (the model) and its newer version, muted when skipped.
+fn model_line(app: &App, agent: &Agent, mut line: Line<'static>) -> Line<'static> {
+    if let Some(to) = app.agent_list.upgrades.get(&agent.name) {
+        let newer = format!(" ↑ {}", agents::model_name(to));
+
+        line.push_span(match app.offer(agent) {
+            Some(_) => Span::styled(newer, theme::accent()),
+            None => Span::styled(format!("{newer} · skipped"), theme::muted()),
+        });
+    }
+
+    line
+}
+
 fn draw_agent_grid_empty(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
     let msg = if app.agent_list.agents.is_empty() {
         &format!(" 0 agents. {} → n: new agent", crate::infra::config::quick_key().label)
@@ -249,12 +279,21 @@ fn draw_agent_grid_empty(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
     frame.render_widget(Paragraph::new(Line::styled(msg, theme::muted())), area);
 }
 
-fn draw_grid_card(app: &App, task: bool, cursor: usize, focused: bool, frame: &mut Frame<'_>, area: Rect, i: usize) {
+fn draw_grid_card(
+    app: &App,
+    task: bool,
+    cursor: usize,
+    focused: bool,
+    frame: &mut Frame<'_>,
+    area: Rect,
+    i: usize,
+) -> Option<Rect> {
     let agent = &app.agent_list.agents[i];
 
     if task {
         app.draw_card(frame, area, agent, focused && i == cursor);
-    } else {
-        app.draw_agent_card(frame, area, agent, focused && i == cursor);
+        return None;
     }
+
+    app.draw_agent_card(frame, area, agent, focused && i == cursor)
 }

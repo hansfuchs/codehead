@@ -12,7 +12,8 @@ harness field takes `harness[@account][/model]` (`claude/opus`, `claude@work/opu
 harness = "claude"        # claude · codex · opencode · goose · cursor · pi · omp · devin · grok · kimi · amp · hermes · openclaw · gemini · copilot · kiro · droid · vibe · muse
 space = "work"            # optional: works in this space only; unset: any space, see spaces
 account = "work"          # optional: a subscription account, see below
-model = "opus"            # an alias or a full model id; unset: Claude Code's default
+model = "opus"            # an alias (always the newest) or a full model id (stays, `u` upgrades); unset: Claude Code's default
+skip_model = "claude-opus-5-6"   # optional: a newer version it is not offered (`x`)
 effort = "high"           # low · medium · high · xhigh · max
 mode = "autopilot"        # autopilot · edits · supervised · plan
 color = "glacier"         # 1 of 23 pastels, see below (0 yellow: yellow is a blocked agent)

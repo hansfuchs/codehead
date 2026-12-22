@@ -70,17 +70,6 @@ pub(crate) const MODES: [&str; 4] = ["autopilot", "edits", "supervised", "plan"]
 /// Claude Code effort levels (`claude --effort`). "default": key unset, Claude Code decides.
 pub(crate) const EFFORTS: [&str; 6] = ["default", "low", "medium", "high", "xhigh", "max"];
 
-/// Claude Code's effort when `effortLevel` is unset (seen in its requests: `output_config.effort`).
-pub(crate) const DEFAULT_EFFORT: &str = "high";
-
-/// Latest model per alias (`claude --model opus`).
-const ALIASES: [(&str, &str); 4] = [
-    ("fable", "Fable 5.2"),
-    ("opus", "Opus 5.5"),
-    ("sonnet", "Sonnet 5.5"),
-    ("haiku", "Haiku 5.5"),
-];
-
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Agent {
     pub name: String,
@@ -88,6 +77,9 @@ pub(crate) struct Agent {
     /// The subscription account its harness signs in to (`engine::accounts`).
     pub account: Option<String>,
     pub model: Option<String>,
+    /// The newer version of `model` the owner skipped.
+    #[serde(default)]
+    pub skip_model: Option<String>,
     pub color: Option<String>,
     pub mode: String,
     /// The profile as 1 text for the agent editor; on disk its parts are fields of the agent's TOML file.
@@ -175,6 +167,7 @@ fn from_roster(record: &roster::Agent, seen: &HashMap<String, i64>, spaces: &[cr
         harness: record.harness.clone(),
         account: record.account.clone(),
         model: record.model.clone(),
+        skip_model: record.skip_model.clone(),
         color: record.color.clone(),
         mode: record.mode.clone(),
         prompt: (!text.is_empty()).then_some(text),
@@ -475,6 +468,15 @@ pub(crate) struct Restart {
     pub failed: Vec<String>,
 }
 
+impl Restart {
+    pub(crate) fn add(&mut self, other: Restart) {
+        self.resumed += other.resumed;
+        self.stopped += other.stopped;
+        self.busy.extend(other.busy);
+        self.failed.extend(other.failed);
+    }
+}
+
 /// The idle sessions of AGENT end, so its next message runs the new profile. Busy ones stay: 0 turn is cut.
 pub(crate) fn restart(agent: &Agent, same_harness: bool, uses: &[Use], _logs: &Path) -> Restart {
     let mut result = Restart::default();
@@ -539,6 +541,9 @@ mod restart_tests;
 
 mod agent_models;
 pub(crate) use agent_models::*;
+
+mod agent_upgrade;
+pub(crate) use agent_upgrade::*;
 
 mod agent_profiles;
 pub(crate) use agent_profiles::*;

@@ -8,7 +8,7 @@ pub(super) struct AgentForm {
     pub(super) name: TextArea,
     /// Harness alone (`claude`), harness/model (`codex/gpt-5.5`), an account after `@` (`codex@work/gpt-5.5`).
     pub(super) harness: TextArea,
-    /// Claude models: "default" first, then `config::models()` (+ the agent's own, if not listed).
+    /// Claude models: "default" first, then its aliases (+ the agent's own, if not listed).
     pub(super) models: Vec<String>,
     pub(super) model: usize,
     /// Index into `agents::EFFORTS`. Global: ~/.claude/settings.json `effortLevel`.
@@ -43,11 +43,11 @@ pub(super) struct AgentForm {
     pub(super) space: Option<String>,
 }
 
-/// The open dropdown of the agent form: the harness list, or the model list of HARNESS.
+/// The open dropdown of the agent form: the harness list, or the model list of LOGIN.
 #[derive(Clone)]
 pub(super) struct FormPick {
     pub(super) model: bool,
-    pub(super) harness: String,
+    pub(super) login: String,
     pub(super) cursor: usize,
     pub(super) offset: usize,
     pub(super) query: String,
@@ -58,7 +58,7 @@ impl AgentForm {
         let mut name = TextArea::new(true, "lowercase name, e.g. nova");
         let mut harness = TextArea::new(
             true,
-            "claude · claude@work · codex/gpt-5.5 · codex@work · opencode · goose · cursor · pi …",
+            "claude · claude@work · codex/<model> · codex@work · opencode · goose · cursor · pi …",
         );
         let mut voice = TextArea::new(false, "tone + persona, e.g. dry humour, calls the owner boss");
         let mut prompt = TextArea::new(false, "standing instructions: role, focus, rules (system prompt)");
@@ -67,7 +67,7 @@ impl AgentForm {
         opts.extend(styles.iter().map(|style| (Some(style.id.clone()), style.name.clone())));
         let (mut color, mut mode) = (0, 0);
         let mut models: Vec<String> = std::iter::once("default".to_string())
-            .chain(crate::infra::config::models())
+            .chain(crate::infra::models::claude_aliases())
             .collect();
         let mut model = 0;
         let effort = agents::effort()

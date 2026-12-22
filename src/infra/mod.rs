@@ -17,6 +17,7 @@ pub(crate) mod home;
 pub(crate) mod home_init;
 pub(crate) mod keychain;
 pub(crate) mod mcp_list;
+pub(crate) mod model_reads;
 pub(crate) mod models;
 pub(crate) mod open_files;
 pub(crate) mod portless;

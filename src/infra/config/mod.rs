@@ -373,8 +373,8 @@ mod values;
 use values::env;
 pub(crate) use values::{
     Sandbox, apply, code_editor, comments, container_image, default_repo, defaults, density, editor, edits, endpoints,
-    expand_aliases, home_repo, lean_code, messages, models, models_override, notes, ports, prefix, previews,
-    prompt_rows, repaint, resolve_alias, sandbox, sandbox_tier, save_plain, side_job, styles, terminals, thoughts,
+    expand_aliases, home_repo, lean_code, messages, models_override, notes, ports, prefix, previews, prompt_rows,
+    repaint, resolve_alias, sandbox, sandbox_tier, save_plain, side_job, styles, terminals, thoughts,
 };
 
 #[cfg(test)]

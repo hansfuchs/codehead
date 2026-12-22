@@ -257,10 +257,13 @@ pub(crate) struct Look<'a> {
     pub state: crate::domain::avatar::Status,
     /// Right of the name: its mark (the pick order `2`, `default`).
     pub title: Option<Span<'a>>,
+    /// Right of the model: the newer version it can go to (`↑ 5.6`).
+    pub upgrade: Option<&'a str>,
 }
 
 /// Card of AGENT: sprite left, ROWS right (the 1st: the name). 0 borders: a padded card's empty rows part it.
-pub(crate) fn draw(frame: &mut Frame, area: Rect, agent: &Agent, rows: &[String], look: Look) {
+/// Returns where the upgrade mark is (clicks).
+pub(crate) fn draw(frame: &mut Frame, area: Rect, agent: &Agent, rows: &[String], look: Look) -> Option<Rect> {
     let color = agents::color(agent.color.as_deref());
     let lit = look.cur || look.lit;
 
@@ -283,7 +286,10 @@ pub(crate) fn draw(frame: &mut Frame, area: Rect, agent: &Agent, rows: &[String]
 
     let row_st = if look.lit { theme::text() } else { theme::muted() };
     let room = (inner.width as usize).saturating_sub(crate::ui::sprites::WIDTH + 2);
-    let side = side_rows(agent, rows, room, (name_st, row_st), look.title);
+    let mut side = side_rows(agent, rows, room, (name_st, row_st), look.title);
+    let mark = look
+        .upgrade
+        .map(|mark| mark_row(&mut side[1], &rows[1], mark, room, row_st));
     let sprite = agents::sprite(agent).desynced(&agent.name);
 
     let ink = if lit { color } else { theme::pal().subtext0 };
@@ -295,6 +301,29 @@ pub(crate) fn draw(frame: &mut Frame, area: Rect, agent: &Agent, rows: &[String]
     }
 
     frame.render_widget(Paragraph::new(lines), inner);
+
+    mark.map(|(x, width)| {
+        Rect {
+            x: inner.x + crate::ui::sprites::WIDTH as u16 + x,
+            y: inner.y + 1,
+            width,
+            height: 1,
+        }
+        .intersection(inner)
+    })
+}
+
+/// SPANS of the model row TEXT with the upgrade MARK right of it. Returns the mark's column and width.
+fn mark_row(spans: &mut Vec<Span<'static>>, text: &str, mark: &str, room: usize, style: Style) -> (u16, u16) {
+    let text = crate::ui::thread_card::fit(text, room.saturating_sub(mark.width() + 1));
+    let column = text.width() + 3;
+
+    *spans = vec![
+        Span::styled(format!("  {text} "), style),
+        Span::styled(mark.to_string(), theme::accent()),
+    ];
+
+    (column as u16, mark.width() as u16)
 }
 
 /// The text right of the sprite. The name row gets `⚠ unsandboxed` when off; a sandboxed agent: 0 badge.
