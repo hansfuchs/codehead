@@ -20,9 +20,16 @@ impl Keyboard {
 
     /// COMMAND in Helix's prompt. esc twice: out of a picker, then out of insert mode.
     fn run(&self, command: &str) -> Result<(), String> {
-        for code in [KeyCode::Esc, KeyCode::Esc, KeyCode::Char(':')] {
-            self.press(KeyEvent::new(code, KeyModifiers::NONE));
-        }
+        let mode = *self.term.lock().mode();
+        let keys = [KeyCode::Esc, KeyCode::Esc, KeyCode::Char(':')].map(|code| KeyEvent::new(code, KeyModifiers::NONE));
+
+        // 1 write: a Helix that just started reads an esc apart from the next key as alt with that key
+        self.write(
+            keys.into_iter()
+                .filter_map(|key| crate::infra::pty::key_bytes(key, mode))
+                .flatten()
+                .collect(),
+        );
 
         self.fill_prompt(command)
     }
