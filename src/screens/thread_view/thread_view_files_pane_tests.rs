@@ -105,3 +105,20 @@ fn a_file_path_goes_into_the_prompt() {
 
     assert_eq!(view.prompt.input.text(), "look at src/a.rs ");
 }
+
+/// e / enter on a web page of the files tab: the browser, its link as is into the prompt.
+#[test]
+fn a_web_page_opens_in_the_browser_and_its_link_goes_into_the_prompt() {
+    let (tx, _rx) = crate::infra::bus::channel();
+    let mut view = View::new("filesweb-0000", Path::new("/tmp"), "t", tx);
+    let url = "https://claude.ai/artifact/abcdefgh";
+
+    view.prompt.input.insert("look at ");
+    view.files_act(crate::features::files::Act::Browse(url.into()));
+
+    assert_eq!(view.prompt.input.text(), "look at ");
+
+    view.files_act(crate::features::files::Act::Prompt(url.into()));
+
+    assert_eq!(view.prompt.input.text(), format!("look at {url} "));
+}

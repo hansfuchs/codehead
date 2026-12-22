@@ -1,3 +1,5 @@
+use crate::domain::artifacts::{Page, Pages};
+
 use super::{Kind, Path, PathBuf, SystemTime, store};
 
 /// Where a file comes from.
@@ -13,6 +15,8 @@ pub(crate) enum Source {
     Attached(Option<String>),
     /// A file of the work dir's repo (tracked, or untracked and not ignored): the repo's tree.
     Tree,
+    /// A web page an agent made or linked (an artifact): `Entry::path` is its url.
+    Web(Page),
 }
 
 /// The repo tree's files at most: a larger repo shows its first ones by path, yazi finds the rest.
@@ -32,12 +36,26 @@ pub(super) const WRITE_TOOLS: [&str; 5] = [
     "NotebookEdit",
     "str_replace_based_edit_tool",
 ];
-/// The files of thread ID's log: those agents wrote (relative ones from DIR), those the owner attached.
-pub(crate) fn log_files(id: &str, dir: &Path) -> (Vec<PathBuf>, Vec<(PathBuf, Option<String>)>) {
+
+/// What a thread's log names, each once.
+pub(crate) struct LogFiles {
+    /// Files the agents wrote or edited.
+    wrote: Vec<PathBuf>,
+    /// Files the owner attached to messages, with their markers.
+    attached: Vec<(PathBuf, Option<String>)>,
+    /// Web pages the agents made or linked.
+    pages: Vec<Page>,
+}
+
+/// The files and pages of thread ID's log (absolute paths; relative ones from DIR).
+pub(crate) fn log_files(id: &str, dir: &Path) -> LogFiles {
     let mut wrote: Vec<PathBuf> = Vec::new();
     let mut attached: Vec<(PathBuf, Option<String>)> = Vec::new();
+    let mut pages = Pages::default();
 
     for event in store::events(id) {
+        pages.read(&event);
+
         match event.kind {
             Kind::Tool { name, input, .. } if WRITE_TOOLS.contains(&name.as_str()) || input["_kind"] == "edit" => {
                 collect_written(dir, &mut wrote, &input);
@@ -49,7 +67,11 @@ pub(crate) fn log_files(id: &str, dir: &Path) -> (Vec<PathBuf>, Vec<(PathBuf, Op
         }
     }
 
-    (wrote, attached)
+    LogFiles {
+        wrote,
+        attached,
+        pages: pages.found,
+    }
 }
 
 fn collect_attachments(attached: &mut Vec<(PathBuf, Option<String>)>, text: &str) {
@@ -82,7 +104,7 @@ fn collect_written(dir: &Path, wrote: &mut Vec<PathBuf>, input: &serde_json::Val
 /// Files the agents of thread ID wrote or edited (absolute; relative ones from DIR), each once.
 #[cfg(test)]
 pub(crate) fn agent_files(id: &str, dir: &Path) -> Vec<PathBuf> {
-    log_files(id, dir).0
+    log_files(id, dir).wrote
 }
 /// Markdown files under ROOT whose line 1 names thread ID (`thread: <id>`), at most 4 dirs deep.
 pub(crate) fn notes_of(root: &Path, id: &str) -> Vec<PathBuf> {
@@ -121,9 +143,9 @@ pub(super) fn mtime(path: &Path) -> u64 {
         .and_then(|modified| modified.duration_since(SystemTime::UNIX_EPOCH).ok())
         .map_or(0, |elapsed| elapsed.as_secs())
 }
-/// The files of thread ID (DIR: its work dir): existing ones, newest first.
+/// The files (existing ones) and web pages of thread ID (DIR: its work dir), newest first.
 pub(crate) fn load(id: &str, dir: &Path) -> Vec<Entry> {
-    let (wrote, attached) = log_files(id, dir);
+    let LogFiles { wrote, attached, pages } = log_files(id, dir);
     let mut entries: Vec<Entry> = wrote
         .into_iter()
         .filter(|path| path.is_file())
@@ -148,6 +170,12 @@ pub(crate) fn load(id: &str, dir: &Path) -> Vec<Entry> {
             });
         }
     }
+
+    entries.extend(pages.into_iter().map(|page| Entry {
+        path: PathBuf::from(&page.url),
+        at: page.at,
+        source: Source::Web(page),
+    }));
 
     add_tree(dir, &mut entries);
     entries.sort_by_key(|entry| std::cmp::Reverse(entry.at));

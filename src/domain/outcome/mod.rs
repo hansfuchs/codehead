@@ -149,7 +149,7 @@ pub(crate) fn class(name: &str, input: &Value) -> Class {
     }
 }
 
-fn publishes(name: &str) -> bool {
+pub(crate) fn publishes(name: &str) -> bool {
     name == "Artifact"
         || name.contains("artifact")
             && ["publish_files", "publish_version", "edit_version"]

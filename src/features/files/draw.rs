@@ -74,6 +74,39 @@ fn draw_section_heading(frame: &mut Frame<'_>, area: Rect, section: Sec) {
     );
 }
 
+/// AT (unix s) as an age: `4m`.
+pub(super) fn age(at: u64) -> String {
+    crate::domain::notes::ago(SystemTime::UNIX_EPOCH + Duration::from_secs(at))
+}
+
+/// NAME in ROOM columns, its MARKS moved along: a long path shows its end, a page title (TITLE) its start.
+fn fit_name(name: String, marks: &[usize], room: usize, title: bool) -> (String, Vec<usize>) {
+    let length = name.chars().count();
+    if length <= room || room < 2 {
+        return (name, marks.to_vec());
+    }
+
+    if title {
+        let head: String = name.chars().take(room - 1).collect();
+
+        return (
+            format!("{head}…"),
+            marks.iter().copied().filter(|&mark| mark < room - 1).collect(),
+        );
+    }
+
+    let cut = length - (room - 1);
+
+    (
+        format!("…{}", name.chars().skip(cut).collect::<String>()),
+        marks
+            .iter()
+            .filter(|&&mark| mark >= cut)
+            .map(|mark| mark - cut + 1)
+            .collect(),
+    )
+}
+
 fn draw_file_row(frame: &mut Frame<'_>, lw: u16, now: u64, hit: Style, area: Rect, position: usize, view: &mut View) {
     let (i, marks) = &view.visible[position];
     let entry = &view.files[*i];
@@ -81,16 +114,17 @@ fn draw_file_row(frame: &mut Frame<'_>, lw: u16, now: u64, hit: Style, area: Rec
     let tag = match entry.source {
         Source::Agent => Span::styled("✎ ", theme::fg(theme::pal().info())),
         Source::Note => Span::styled("◆ ", theme::muted()),
-        Source::Named => Span::styled("↗ ", theme::muted()),
         Source::Attached(_) => Span::styled("⧉ ", theme::muted()),
         Source::Tree => Span::styled("  ", theme::muted()),
+        Source::Web(ref page) if page.made => Span::styled("◈ ", theme::fg(theme::pal().info())),
+        Source::Named | Source::Web(_) => Span::styled("↗ ", theme::muted()),
     };
 
     // 0: a repo file, its time never read
     let age = if entry.at == 0 {
         String::new()
     } else {
-        crate::domain::notes::ago(SystemTime::UNIX_EPOCH + Duration::from_secs(entry.at.min(now)))
+        age(entry.at.min(now))
     };
 
     let name = view.label(entry);
@@ -98,24 +132,7 @@ fn draw_file_row(frame: &mut Frame<'_>, lw: u16, now: u64, hit: Style, area: Rec
     let sel = position == view.at;
     let state = if sel { theme::pill() } else { Style::default() };
 
-    // a long path: its end shown (`…` + the tail), the marks moved along
-    let length = name.chars().count();
-
-    let (fitted, marks): (String, Vec<usize>) = if length <= room || room < 2 {
-        (name.clone(), marks.clone())
-    } else {
-        let cut = length - (room - 1);
-
-        (
-            format!("…{}", name.chars().skip(cut).collect::<String>()),
-            marks
-                .iter()
-                .filter(|&&mark| mark >= cut)
-                .map(|mark| mark - cut + 1)
-                .collect(),
-        )
-    };
-
+    let (fitted, marks) = fit_name(name, marks, room, entry.page().is_some());
     let marks = &marks[..];
     let mut spans = vec![Span::raw(" "), tag];
 
@@ -195,7 +212,7 @@ fn draw_view(view: &mut View, frame: &mut Frame, area: Rect) {
         let empty = if view.attached.is_some() {
             " 0 attachments yet: ctrl+v in the prompt pastes an image, a dropped file attaches it · esc: back"
         } else {
-            " 0 files yet: the files the agents write, and the home repo's notes of this thread · menu: yazi"
+            " 0 files yet: the files the agents write, the web pages they publish or link, and the home repo's notes of this thread · menu: yazi"
         };
 
         frame.render_widget(Paragraph::new(Line::styled(empty, theme::muted())), area);
@@ -264,9 +281,14 @@ fn draw_rows_and_preview(view: &mut View, frame: &mut Frame<'_>, file_rows_layou
         .list_fx
         .apply(frame, list, view.source_reads.list_version);
 
-    let Some(path) = view.cur().map(|entry| entry.path.clone()) else {
+    let Some((path, page)) = view.cur().map(|entry| (entry.path.clone(), entry.page().cloned())) else {
         return;
     };
+
+    if let Some(page) = page {
+        view.draw_page(frame, preview, &page);
+        return;
+    }
 
     let body = Rect {
         x: preview.x + 1,

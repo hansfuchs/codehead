@@ -184,6 +184,9 @@ fn compose_files_act(app: &mut App, act: Act) {
             app.compose.prompt.insert(&format!("{shown} "));
             app.toast(format!("in the prompt: {shown}"), false);
         }
+        Act::Browse(url) => {
+            crate::infra::browser::open_url(&url);
+        }
         Act::Open(path) | Act::Yazi(path) => open_outside(app, &path),
     }
 }

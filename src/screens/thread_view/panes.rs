@@ -279,8 +279,15 @@ impl View {
 
                 self.open_at(&file, 1);
             }
+            crate::features::files::Act::Browse(url) => self.browse(&url),
             crate::features::files::Act::Yazi(path) => self.panes.yazi = Some(path),
             crate::features::files::Act::Prompt(path) => self.yazi_picked(&[path.display().to_string()]),
+        }
+    }
+
+    fn browse(&mut self, url: &str) {
+        if !super::outside::open_url(url) {
+            self.toast(format!("not a web link: {url}"));
         }
     }
 

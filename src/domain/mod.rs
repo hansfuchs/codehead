@@ -1,6 +1,7 @@
 //! domain
 
 pub(crate) mod agents;
+pub(crate) mod artifacts;
 pub(crate) mod handoff;
 pub(crate) mod issues;
 pub(crate) mod landed;

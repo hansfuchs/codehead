@@ -1,4 +1,4 @@
-use super::{Act, KeyCode, KeyEvent, KeyModifiers, PathBuf, View, share, store};
+use super::{Act, Entry, KeyCode, KeyEvent, KeyModifiers, PathBuf, View, share, store};
 
 impl View {
     pub(crate) fn key(&mut self, key: KeyEvent) -> Act {
@@ -100,8 +100,8 @@ fn list_key(view: &mut View, key: KeyEvent, armed: Option<std::time::Instant>, p
         // space / b: the preview 1 page down / up, as in a pager
         KeyCode::Char(' ') => view.text_preview.scroll += page,
         KeyCode::Char('b') => view.text_preview.scroll = view.text_preview.scroll.saturating_sub(page),
-        // e: the file in the IDE, as on every screen
-        KeyCode::Char('e') => return view.cur().map_or(Act::None, |entry| Act::Open(entry.path.clone())),
+        // e: the file in the IDE, as on every screen; a web page in the browser
+        KeyCode::Char('e') => return view.cur().map_or(Act::None, Entry::open),
         // enter: the path into the prompt (a reference for the next message); y: the path copied
         KeyCode::Enter => return view.cur().map_or(Act::None, |entry| Act::Prompt(entry.path.clone())),
         KeyCode::Char('y') => return view.cur().map_or(Act::None, |entry| view.copy_path(entry)),

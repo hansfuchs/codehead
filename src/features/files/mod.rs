@@ -1,4 +1,4 @@
-//! The files view of a thread: the files its agents wrote and its notes, newest first, with a preview right.
+//! The files view of a thread: the web pages of its agents, the files they wrote, its notes; a preview right.
 
 use crate::ui::dissolve::Dissolve;
 use std::collections::HashMap;
@@ -35,6 +35,8 @@ pub(crate) enum Act {
     Toast(String),
     /// The IDE at line 1 of this file.
     Open(PathBuf),
+    /// The browser on this url.
+    Browse(String),
     /// yazi with this file revealed.
     Yazi(PathBuf),
     /// This file's path into the prompt (relative to the work dir).
@@ -44,6 +46,8 @@ pub(crate) enum Act {
 /// A section of the list: where a file sits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Sec {
+    /// A web page an agent made or linked.
+    Web,
     /// An agent's file in the thread's work dir.
     Repo,
     /// A home repo note of the thread.
@@ -63,6 +67,7 @@ pub(crate) enum Sec {
 impl Sec {
     pub(crate) fn label(self) -> &'static str {
         match self {
+            Sec::Web => "web artifacts",
             Sec::Repo => "repo changes",
             Sec::Notes => "agent notes",
             Sec::Home => "home repo",
@@ -216,6 +221,7 @@ impl View {
     fn label(&self, entry: &Entry) -> String {
         match &entry.source {
             Source::Attached(marker) => attachment_label(entry, marker.as_ref()),
+            Source::Web(page) => web::label(page),
             _ => self.shown(&entry.path),
         }
     }
@@ -249,6 +255,10 @@ mod view_tests;
 #[path = "files_select_tests.rs"]
 mod select_tests;
 
+#[cfg(test)]
+#[path = "files_web_tests.rs"]
+mod web_tests;
+
 mod draw;
 mod draw_helpers;
 mod key;
@@ -270,6 +280,8 @@ mod text_select;
 mod preview;
 
 mod context;
+
+mod web;
 
 mod external;
 pub(crate) use external::share;

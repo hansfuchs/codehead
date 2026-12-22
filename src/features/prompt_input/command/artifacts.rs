@@ -1,24 +1,6 @@
 use super::{Command, HashMap, Item, Path, SystemTime, age, secs};
+use crate::domain::artifacts::artifact_urls;
 use std::path::PathBuf;
-
-/// Artifact urls (`https://claude.ai/…artifact/<id>`) in TEXT, the share key (`?sk=…`) left out.
-pub(crate) fn artifact_urls(text: &[u8]) -> Vec<String> {
-    static RE: std::sync::OnceLock<regex::bytes::Regex> = std::sync::OnceLock::new();
-
-    let re = RE.get_or_init(|| {
-        regex::bytes::Regex::new(r"https://claude\.ai/(?:[a-z]+/)?artifact/[A-Za-z0-9_-]{8,}").expect("valid regex")
-    });
-
-    let mut urls: Vec<String> = re
-        .find_iter(text)
-        .map(|found| String::from_utf8_lossy(found.as_bytes()).into_owned())
-        .collect();
-
-    urls.sort();
-    urls.dedup();
-
-    urls
-}
 
 /// Titles explicitly attached to artifact links in decoded transcript text.
 pub(super) fn artifact_titles(text: &str, titles: &mut HashMap<String, String>) {

@@ -44,6 +44,7 @@ impl View {
 /// The section of E.
 fn sec(entry: &Entry, view: &View) -> Sec {
     match entry.source {
+        Source::Web(_) => Sec::Web,
         Source::Note => Sec::Notes,
         Source::Named => Sec::Named,
         Source::Attached(_) => Sec::Attached,
@@ -56,10 +57,14 @@ fn sec(entry: &Entry, view: &View) -> Sec {
     }
 }
 
-/// The filter's text of file I: its content, a repo tree file: 0 (thousands of reads per key).
+/// The filter's text of file I: its content, a web page: its url, a repo tree file: 0 (too many reads per key).
 fn body_of(i: usize, view: &mut View) -> String {
     if view.files[i].source == Source::Tree {
         return String::new();
+    }
+
+    if let Some(page) = view.files[i].page() {
+        return page.url.clone();
     }
 
     text_of(i, view)
@@ -114,9 +119,14 @@ fn rebuild_view(view: &mut View) {
     let cur = view.cur().map(|entry| entry.path.clone());
     let mut order: Vec<usize> = (0..view.files.len()).collect();
 
-    // newest first per section; the repo tree (0 time): by path
+    // newest first per section (pages: the made ones before the linked); the repo tree (0 time): by path
     order.sort_by(|&left, &right| {
-        let key = |i: usize| (sec(&view.files[i], view), std::cmp::Reverse(view.files[i].at));
+        let key = |i: usize| {
+            let entry = &view.files[i];
+            let linked = entry.page().is_some_and(|page| !page.made);
+
+            (sec(entry, view), linked, std::cmp::Reverse(entry.at))
+        };
 
         key(left)
             .cmp(&key(right))

@@ -23,7 +23,11 @@ impl View {
     /// A context menu command with 0 key of its own.
     pub(crate) fn ctx_cmd(&mut self, cmd: &str) -> Act {
         match cmd {
-            "yazi" => Act::Yazi(self.cur().map_or_else(|| self.dir.clone(), |entry| entry.path.clone())),
+            "yazi" => Act::Yazi(
+                self.cur()
+                    .filter(|entry| entry.page().is_none())
+                    .map_or_else(|| self.dir.clone(), |entry| entry.path.clone()),
+            ),
             "copy path" => match self.cur() {
                 Some(entry) => self.copy_path(entry),
                 None => Act::None,
@@ -64,31 +68,38 @@ fn ctx_items_view(view: &mut View) -> (String, Vec<crate::ui::context_menu::Item
 
     let title = view.cur().map_or_else(
         || "files".to_string(),
-        |entry| {
-            entry
+        |entry| match entry.page() {
+            Some(page) => super::web::label(page),
+            None => entry
                 .path
                 .file_name()
-                .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
+                .map_or_else(String::new, |name| name.to_string_lossy().into_owned()),
         },
     );
+    let web = view.cur().is_some_and(|entry| entry.page().is_some());
 
     let mut items = Vec::new();
 
     if view.cur().is_some() {
-        items.push(Item::new("open in the IDE", "e", key('e')));
-        items.push(Item::new(
-            "the path into the prompt",
-            "enter",
-            ContextAction::Cmd("prompt path"),
-        ));
-        items.push(Item::new("copy the path", "y", ContextAction::Cmd("copy path")));
+        let (open, prompt, copy) = if web {
+            ("open in the browser", "the link into the prompt", "copy the link")
+        } else {
+            ("open in the IDE", "the path into the prompt", "copy the path")
+        };
+
+        items.push(Item::new(open, "e", key('e')));
+        items.push(Item::new(prompt, "enter", ContextAction::Cmd("prompt path")));
+        items.push(Item::new(copy, "y", ContextAction::Cmd("copy path")));
     }
 
-    items.push(Item::new(
-        "yazi on the file (its pick: into the prompt)",
-        "",
-        ContextAction::Cmd("yazi"),
-    ));
+    if !web {
+        items.push(Item::new(
+            "yazi on the file (its pick: into the prompt)",
+            "",
+            ContextAction::Cmd("yazi"),
+        ));
+    }
+
     items.push(Item::new("share: commit + push the home repo files", "S S", key('S')));
     items.push(Item::new("read the list again", "r", key('r')));
 

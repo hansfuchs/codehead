@@ -184,6 +184,8 @@ thread view: the thread's agents on top (sprite, model, working / idle / waits o
          ctrl+v pastes a clipboard image as [Image #n], a dropped image path too. pasted text over
          1024 chars (code: never): [Pasted text #n +L lines]. both go in as attachments.
          a click on a marker or a 📎 row: the files view on the file (section attachments), ctrl+.: yazi.
+         files view, web artifacts on top: ◈ pages an agent published (Claude artifacts), ↗ pages it only
+         linked (claude.ai, chatgpt.site, grok.me, pages.grok.bot, devinapps.com). e: the browser.
          files view: images + pdf page 1 drawn in Ghostty, kitty, Rio, iTerm2, WezTerm, sixel
          terminals (setting previews = auto | kitty | iterm2 | sixel | off; 0 in tmux, zellij, screen).
          ⌘/ctrl+Enter (alt+Enter) sends, Enter: new line. ↑ on the 1st row of an empty

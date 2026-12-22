@@ -11,7 +11,8 @@ agents what you changed there. To edit inside codehead instead, see [the code ta
 In a thread, `e` and the quick menu (`alt+m`) → **IDE** open the code tab when Helix or Neovim is
 installed. To send them to your IDE instead, set `code_editor = "off"`: `e` in the changes view (`F2`)
 and the files view (`F5`) then opens the file at the line under the cursor, the menu opens the whole
-worktree. Both go to the window that already has the worktree.
+worktree. Both go to the window that already has the worktree. On a web artifact in the files
+view, `e` opens your browser.
 
 ```toml
 # ~/.config/codehead.toml
